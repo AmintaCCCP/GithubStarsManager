@@ -164,7 +164,7 @@ docker run -d \
   --name github-stars-backend \
   -v github-stars-data:/app/data \
   -p 3000:3000 \
-  ghcr.io/amintacccp/github-stars-manager-backend:0.9.1
+  ghcr.io/amintacccp/github-stars-manager-backend:0.9.2
 
 # 取回自动生成的 API Secret
 docker exec github-stars-backend cat /app/data/.api-secret
@@ -179,7 +179,7 @@ docker run -d \
   -p 8080:3000 \
   -e API_SECRET="your-secret-here" \
   -e ENCRYPTION_KEY="your-encryption-key" \
-  ghcr.io/amintacccp/github-stars-manager-backend:0.9.1
+  ghcr.io/amintacccp/github-stars-manager-backend:0.9.2
 ```
 
 ### 单独运行前端（`docker run`）
@@ -191,7 +191,7 @@ docker run -d \
   --name github-stars-frontend \
   -p 8080:80 \
   -e BACKEND_HOST=host.docker.internal:3000 \
-  ghcr.io/amintacccp/github-stars-manager-frontend:0.9.1
+  ghcr.io/amintacccp/github-stars-manager-frontend:0.9.2
 ```
 
 ### 本地自行构建镜像
