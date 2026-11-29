@@ -801,4 +801,19 @@
     </changelog>
     <downloadUrl>https://github.com/AmintaCCCP/GithubStarsManager/releases/tag/v0.9.1</downloadUrl>
   </version>
+  <version>
+    <number>0.9.2</number>
+    <releaseDate>2026-11-29</releaseDate>
+    <changelog>
+      <item>note: ⚠️ 本版本新增多账号支持。现有单账号数据升级后完全兼容、可随时降级，但仍建议升级前先通过 WebDAV 备份或导出 JSON 备份一次数据，以防万一。</item>
+      <item>feat: 新增多账号支持：顶栏新增账号切换器，可添加、切换、移除多个 GitHub 账号；各账号的仓库数据、会话凭据与搜索历史在存储边界完全隔离互不串扰，添加账号时可选复制 AI/主题/语言等通用设置（严格白名单，绝不复制 WebDAV 与 Token 等敏感配置）。(PR #628)</item>
+      <item>feat: 自托管后端同步支持多账号：每个账号对应独立 SQLite 文件并支持多设备发现与管理；多账号间强制使用不同的 WebDAV 备份目标与向量搜索地址，避免备份互相覆盖。(PR #628)</item>
+      <item>feat: 桌面端界面体系全面重构：建立五层表面层级设计体系，新增 16 套明暗双模式主题预设（旧主题自动迁移），默认主题回归黑白极简，全局控件统一高度、圆角与焦点环，深色模式改为中性暗底，字号令牌支持缩放。(PR #629)</item>
+      <item>style: 仓库页视觉打磨：页面容器统一、仓库/Release/Gist/复刻/发现五类列表悬停降噪、AI 分析改主色按钮与深色下拉、外观设置快捷操作支持拖拽排序。(PR #630)</item>
+      <item>fix: 修复非标准字重导致中文（PingFang SC、微软雅黑等）被渲染成伪粗体的问题，并统一侧栏标题对齐。(PR #620)</item>
+      <item>build: 升级 hono 4.13.18、better-sqlite3 13.2.0、express-rate-limit 8.7.5、axios 1.21.1、Vitest 5.1.1、@testing-library/jest-dom 8.0、Wrangler 等依赖与 CI 工具链。(PR #610, #613-#618, #621-#627)</item>
+      <item>ci: UI 预览测试桩模拟桌面端 gh-accounts 安全存储，PR 截图覆盖更真实的桌面场景。(PR #619)</item>
+    </changelog>
+    <downloadUrl>https://github.com/AmintaCCCP/GithubStarsManager/releases/tag/v0.9.2</downloadUrl>
+  </version>
 </versions>
