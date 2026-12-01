@@ -271,6 +271,21 @@ Electron 桌面客户端支持从**社区插件注册表**、自定义外部 Git
 
 ## 快速开始与部署
 
+### Android 客户端
+
+安装签名 APK 后，使用 GitHub 个人访问令牌登录，选择星标同步范围即可开始。Android 版本支持星标仓库浏览、搜索、分类、发布追踪以及本地备份导入和导出。已同步的库可离线查看。需要 Android 7.0 或以上，以及版本 111 或以上的 Android 系统 WebView。
+
+Android 版使用 Capacitor 运行项目的 React 前端。发布附件通过系统浏览器打开。桌面插件、桌面自动更新、托盘和本地 MCP 服务依赖 Electron。可选自托管后端请使用有效的 HTTPS 地址，并允许来自 `https://localhost` 的跨域请求。
+
+源码构建需要 Node.js 22.12 或以上、JDK 21、Android SDK 36 和 Build Tools 36.0.0，并将 `ANDROID_HOME` 指向 SDK。
+
+```sh
+npm ci
+npm run build:android
+```
+
+调试 APK 位于 `android/app/build/outputs/apk/debug/app-debug.apk`。运行 `npm run build:android:release` 可在 `android/app/build/outputs/apk/release/` 下生成未签名的发布 APK。分发前用 Android SDK 的 `apksigner` 签名，后续更新继续使用同一签名密钥，并递增 `android/app/build.gradle` 中的 `versionCode`。
+
 ### 桌面客户端
 
 推荐大多数用户直接下载桌面安装包，开箱即用，天然无浏览器 CORS 限制，并完整包含本地插件、原生 MCP 回环服务与系统托盘能力：

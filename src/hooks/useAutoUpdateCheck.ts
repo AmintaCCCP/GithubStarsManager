@@ -1,12 +1,15 @@
 import { useEffect } from 'react';
 import { UpdateService } from '../services/updateService';
 import { useAppStore } from '../store/useAppStore';
+import { isAndroidApp } from '../utils/appPlatform';
 
 // 用于应用启动时自动检查更新的 Hook
 // 用户可在 设置-通用-检查更新 关闭自动检查；对某版本点过"不再提示"后，
 // 该版本仍为最新时不再提示，出新版本后自动恢复提示。
 export const useAutoUpdateCheck = () => {
   useEffect(() => {
+    // The upstream feed currently points to desktop builds.
+    if (isAndroidApp()) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let unsubscribe: (() => void) | undefined;
 

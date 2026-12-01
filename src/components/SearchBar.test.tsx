@@ -198,6 +198,7 @@ describe('SearchBar', () => {
       expect(setSearchResults).not.toHaveBeenCalledWith([
         expect.objectContaining({ name: 'nested-rain' }),
       ]);
+      expect(currentState.setSearchFilters).not.toHaveBeenCalledWith({ query: 'rain' });
 
       fireEvent.compositionEnd(input);
 
@@ -208,6 +209,7 @@ describe('SearchBar', () => {
       expect(setSearchResults).toHaveBeenLastCalledWith([
         expect.objectContaining({ name: 'nested-rain' }),
       ]);
+      expect(currentState.setSearchFilters).toHaveBeenCalledWith({ query: 'rain' });
       expect(screen.getByText('实时搜索模式 - 匹配仓库名称')).toBeInTheDocument();
     } finally {
       vi.useRealTimers();

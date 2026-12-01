@@ -42,7 +42,7 @@ const BANNED_COMPONENT_SERVICE_DYNAMIC_SELECTORS = BANNED_COMPONENT_SERVICES.map
 );
 
 export default tseslint.config(
-  { ignores: ['dist'] },
+  { ignores: ['dist', 'android/app/src/main/assets/public/**'] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ['**/*.{ts,tsx}'],

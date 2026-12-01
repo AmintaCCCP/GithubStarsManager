@@ -2,6 +2,7 @@ import { Button } from './ui/button';
 import React, { Component, ReactNode } from 'react';
 import { PROJECT_ISSUES_URL } from '../constants/project';
 import { logger } from '../services/logger';
+import { openExternalUrl } from '../utils/openExternalUrl';
 
 interface Props {
   children: ReactNode;
@@ -52,7 +53,7 @@ export class ErrorBoundary extends Component<Props, State> {
   };
 
   handleReportIssue = () => {
-    window.open(PROJECT_ISSUES_URL, '_blank');
+    openExternalUrl(PROJECT_ISSUES_URL);
   };
 
   handleToggleDetails = () => {

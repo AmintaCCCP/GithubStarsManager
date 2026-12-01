@@ -7,6 +7,8 @@ import type { RepositoryChatMessage, RepositoryChatSession, ToolEvidence } from 
 import { useAppStore } from '../store/useAppStore';
 import { useDialog } from '../hooks/useDialog';
 import { safeWriteText } from '../utils/clipboardUtils';
+import { openExternalUrl } from '../utils/openExternalUrl';
+import { saveTextFile } from '../utils/saveTextFile';
 import { useRepositoryChatSessions } from '../features/repository-chat/hooks/useRepositoryChatSessions';
 import { useRepositoryChat } from '../features/repository-chat/hooks/useRepositoryChat';
 import { useTurnStatusAnnouncement } from '../features/repository-chat/hooks/useTurnStatusAnnouncement';
@@ -44,15 +46,6 @@ const markdownForSession = (
     return `## Assistant\n\n${formatAnswerForCopy(message.content, evidences, sourcesHeading)}`;
   }).filter(Boolean).join('\n\n');
   return `${header}\n${body}\n`;
-};
-
-const downloadMarkdown = (filename: string, content: string): void => {
-  const url = URL.createObjectURL(new Blob([content], { type: 'text/markdown;charset=utf-8' }));
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 0);
 };
 
 const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
@@ -311,8 +304,9 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
     try {
       const evidenceIds = Array.from(new Set(messages.flatMap((message) => message.evidenceIds)));
       const exportEvidence = await loadEvidence(evidenceIds);
-      downloadMarkdown(
+      await saveTextFile(
         `${repository.full_name.replace('/', '-')}-${activeSession.id}.md`,
+        'text/markdown',
         markdownForSession(repository, activeSession, messages, exportEvidence, t('repositoryChatSheet.sources')),
       );
     } catch {
@@ -380,7 +374,7 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
             onNew={startNewConversation}
             onToggleHistory={() => setShowHistory((previous) => !previous)}
             onToggleFullscreen={() => setRepositoryChatSettings({ layout: fullscreen ? 'sheet' : 'fullscreen' })}
-            onOpenGithub={() => window.open(repository.html_url, '_blank', 'noopener,noreferrer')}
+            onOpenGithub={() => openExternalUrl(repository.html_url)}
             onExport={() => void exportCurrent()}
             onSettings={navigateToAiSettings}
             onDelete={() => void handleDelete()}

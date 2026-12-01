@@ -15,6 +15,7 @@ versions
 LandingPage
 cloudflare-worker
 assets
+android
 templates
 *.md
 .DS_Store

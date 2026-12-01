@@ -13,6 +13,8 @@ import { useAppStore } from '../../../store/useAppStore';
 import { useDialog } from '../../../hooks/useDialog';
 import { computeRpcDownloadKey, useReleaseArtifactActions } from '../../../hooks/useReleaseArtifactActions';
 import type { ReleaseDownloadLink } from '../../../utils/releaseDownloadLinks';
+import { isAndroidApp } from '../../../utils/appPlatform';
+import { openExternalUrl } from '../../../utils/openExternalUrl';
 
 const REMOTE_RELEASE_PAGE_SIZE = 100;
 const MAX_LIVE_RELEASES = 200;
@@ -231,6 +233,10 @@ export const useRepositoryReleaseSheet = (repository: Repository) => {
       await sendAssetToRpc(link);
       return;
     }
+    if (isAndroidApp()) {
+      openExternalUrl(link.url);
+      return;
+    }
 
     const downloadKey = computeRpcDownloadKey(link);
     if (browserDownloadStates[downloadKey] === 'sending') return;
@@ -252,7 +258,7 @@ export const useRepositoryReleaseSheet = (repository: Repository) => {
       } else if (!shouldBypassBackend() && backend.isAvailable && link.authenticatedPath) {
         blob = await backend.downloadGitHubResource(link.authenticatedPath);
       } else {
-        window.open(link.url, '_blank', 'noopener,noreferrer');
+        openExternalUrl(link.url);
         setBrowserDownloadStates((previous) => ({ ...previous, [downloadKey]: 'idle' }));
         return;
       }

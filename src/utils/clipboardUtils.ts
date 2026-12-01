@@ -1,5 +1,7 @@
 import { makeT } from '../i18n/useT';
 import { getCurrentAppLanguage } from '../i18n';
+import { Clipboard } from '@capacitor/clipboard';
+import { isAndroidApp } from './appPlatform';
 
 
 
@@ -24,8 +26,8 @@ export const checkClipboardSupport = (): ClipboardSupport => {
   const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
 
   return {
-    writeText: isSecureContext && !!clipboard && typeof clipboard.writeText === 'function',
-    readText: isSecureContext && !!clipboard && typeof clipboard.readText === 'function',
+    writeText: isAndroidApp() || (isSecureContext && typeof clipboard?.writeText === 'function'),
+    readText: isAndroidApp() || (isSecureContext && typeof clipboard?.readText === 'function'),
     isSecureContext,
   };
 };
@@ -105,7 +107,8 @@ export const safeWriteText = async (text: string): Promise<{ success: boolean; e
   }
 
   try {
-    await navigator.clipboard.writeText(text);
+    if (isAndroidApp()) await Clipboard.write({ string: text });
+    else await navigator.clipboard.writeText(text);
     return { success: true };
   } catch {
     return {
@@ -130,7 +133,7 @@ export const safeReadText = async (): Promise<{ success: boolean; text?: string;
   }
 
   try {
-    const text = await navigator.clipboard.readText();
+    const text = isAndroidApp() ? (await Clipboard.read()).value : await navigator.clipboard.readText();
     return { success: true, text };
   } catch {
     return {

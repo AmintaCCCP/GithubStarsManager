@@ -25,6 +25,8 @@ import {
 } from 'lucide-react';
 import { logger, LogLevel, LogEntry } from '../../services/logger';
 import { maskUrlDomain } from '../../utils/logSanitizer';
+import { isAndroidApp } from '../../utils/appPlatform';
+import { saveTextFile } from '../../utils/saveTextFile';
 import { inferEventType, EVENT_TYPE_LABELS, LogEventType } from '../../utils/logEventTypes';
 import { getNetworkEntries } from '../../services/fetchCapture';
 import { version as appVersion } from '../../../package.json';
@@ -459,7 +461,7 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
       const state = useAppStore.getState();
       const isElectron = typeof window !== 'undefined' && window.electronAPI;
       const environment = {
-        platform: isElectron ? 'electron' : 'web',
+        platform: isElectron ? 'electron' : isAndroidApp() ? 'android' : 'web',
         electronVersion: isElectron ? navigator.userAgent.match(/Electron\/([\d.]+)/)?.[1] ?? 'unknown' : null,
         osPlatform: navigator.platform,
         screenResolution: `${screen.width}x${screen.height}`,
@@ -478,11 +480,11 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
         sanitizationNote: t('diagnosticLogsPanel.all-tokens-api-keys-passwords-and-emails-have-be'),
         frontendLogs, backendLogs,
       };
-      const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a'); a.href = url;
-      a.download = `github-stars-manager-logs-${new Date().toISOString().split('T')[0]}.json`;
-      document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+      await saveTextFile(
+        `github-stars-manager-logs-${new Date().toISOString().split('T')[0]}.json`,
+        'application/json',
+        JSON.stringify(exportData, null, 2),
+      );
     } catch { /* Export failed */ } finally { setIsExporting(false); }
   }, [selectedScope, selectedLevels, backendAvailable, backendDebug, backendUrl, fetchBackendLogs, frontendDebug, t]);
 

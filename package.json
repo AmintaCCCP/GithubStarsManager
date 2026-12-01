@@ -28,6 +28,9 @@
     "test:coverage": "vitest run --coverage",
     "eval:live": "cross-env REPO_CHAT_EVAL_LIVE=1 vitest run --config vitest.eval.config.ts",
     "build:desktop": "node scripts/build-desktop.js",
+    "android:sync": "npm run sync-version && vite build --mode android && npm run check:bundle-size -- --modern && cap sync android",
+    "build:android": "npm run android:sync && cd android && ./gradlew :app:assembleDebug",
+    "build:android:release": "npm run android:sync && cd android && ./gradlew :app:assembleRelease",
     "electron": "electron electron/main.js",
     "electron:dev": "NODE_ENV=development electron electron/main.js",
     "predist": "npm run sync-version",
@@ -42,10 +45,16 @@
     "deploy:vector": "node cloudflare-worker/deploy.mjs"
   },
   "dependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/app-launcher": "8.0.1",
+    "@capacitor/clipboard": "8.0.1",
+    "@capacitor/core": "8.6.3",
     "undici": "^8.13.1"
   },
   "devDependencies": {
     "@ai-sdk/openai-compatible": "^3.0.94",
+    "@capacitor/cli": "8.6.3",
     "@eslint/js": "^10.0.1",
     "@fontsource-variable/dm-sans": "^5.3.0",
     "@fontsource-variable/fira-code": "^5.3.0",
