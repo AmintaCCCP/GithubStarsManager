@@ -196,7 +196,7 @@ export default {
         sticky: '10',
         scrollbar: '15',
         panel: '20',
-        dropdown: '50',
+        dropdown: '55',
         modal: '50',
         tooltip: '60',
       },

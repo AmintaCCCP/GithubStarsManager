@@ -37,9 +37,16 @@ import { ThemeSettingsCard } from './ThemeSettingsCard';
 import { getThemePreset, THEME_PRESETS } from '../../constants/themePresets';
 import { DEFAULT_REPOSITORY_CARD_FIELDS } from '../../types/repositoryCardFields';
 import { DEFAULT_REPOSITORY_CARD_ACTIONS } from '../../types/repositoryCardActions';
-import { hslTripletToHex } from '../../utils/themeTokens';
+import { DEFAULT_THEME_TOKENS, hslTripletToHex } from '../../utils/themeTokens';
 
 const t = makeT('zh', 'app');
+
+async function selectRadixOption(user: ReturnType<typeof userEvent.setup>, comboboxName: string, optionName: string) {
+  const trigger = screen.getByRole('combobox', { name: comboboxName });
+  await user.click(trigger);
+  const option = await screen.findByRole('option', { name: optionName });
+  await user.click(option);
+}
 
 beforeEach(() => {
   Object.assign(mocks.state, {
@@ -52,7 +59,7 @@ beforeEach(() => {
     setThemePresetLight: vi.fn((preset: string) => mocks.setState({ themePresetLight: preset })),
     setThemePresetDark: vi.fn((preset: string) => mocks.setState({ themePresetDark: preset })),
     // Theme token（开发守则 §14）：局部更新，内部与当前值合并
-    themeTokens: { accentColor: null, fontScale: 1, radius: 'default', animation: 'normal' },
+    themeTokens: { ...DEFAULT_THEME_TOKENS },
     updateThemeTokens: vi.fn((patch: Record<string, unknown>) => mocks.setState({
       themeTokens: { ...(mocks.state.themeTokens as Record<string, unknown>), ...patch },
     })),
@@ -181,19 +188,36 @@ describe('ThemeSettingsCard', () => {
     expect(lightButton.closest('button')).toHaveAttribute('aria-checked', 'false');
   });
 
-  it('writes theme tokens through the store action', async () => {
+  it('writes theme tokens through the store action using Radix Select and Switch controls', async () => {
     const user = userEvent.setup();
     render(<ThemeSettingsCard t={t} />);
     await user.click(screen.getByRole('button', { name: '微调外观' }));
 
-    await user.click(screen.getByRole('button', { name: '绿色 (#16a34a)' }));
+    await user.click(screen.getByRole('button', { name: '强调色' }));
+    await user.click(await screen.findByRole('button', { name: '绿色 (#16a34a)' }));
+    await user.keyboard('{Escape}');
     expect(mocks.state.themeTokens).toMatchObject({ accentColor: '#16a34a', radius: 'default' });
 
-    await user.selectOptions(screen.getByRole('combobox', { name: '圆角' }), 'large');
+    const radiusTrigger = screen.getByRole('combobox', { name: '圆角' });
+    expect(radiusTrigger).toHaveClass('h-control', 'w-52', 'justify-between', 'text-left', '[&>span]:text-left');
+
+    await selectRadixOption(user, '字体', '等宽字体');
+    expect(mocks.state.themeTokens).toMatchObject({ fontFamily: 'mono' });
+
+    await selectRadixOption(user, '字号', '125%');
+    expect(mocks.state.themeTokens).toMatchObject({ fontScale: 1.25 });
+
+    await selectRadixOption(user, '圆角', '大');
     expect(mocks.state.themeTokens).toMatchObject({ accentColor: '#16a34a', radius: 'large' });
 
-    await user.selectOptions(screen.getByRole('combobox', { name: '字号' }), '1.25');
-    expect(mocks.state.themeTokens).toMatchObject({ fontScale: 1.25 });
+    await selectRadixOption(user, '界面密度', '紧凑');
+    expect(mocks.state.themeTokens).toMatchObject({ density: 'compact' });
+
+    await selectRadixOption(user, '边框对比度', '清晰');
+    expect(mocks.state.themeTokens).toMatchObject({ borderContrast: 'strong' });
+
+    await selectRadixOption(user, '阴影强度', '柔和');
+    expect(mocks.state.themeTokens).toMatchObject({ shadowStrength: 'subtle' });
 
     await user.click(screen.getByRole('switch', { name: '减弱动效' }));
     expect(mocks.state.themeTokens).toMatchObject({ animation: 'reduced' });
@@ -201,32 +225,115 @@ describe('ThemeSettingsCard', () => {
 
   it.each([1.5, 1.13])('shows a persisted font scale of %s', async (fontScale) => {
     const user = userEvent.setup();
-    mocks.state.themeTokens = { accentColor: null, fontScale, radius: 'default', animation: 'normal' };
+    mocks.state.themeTokens = { ...DEFAULT_THEME_TOKENS, fontScale };
     render(<ThemeSettingsCard t={t} />);
     await user.click(screen.getByRole('button', { name: '微调外观' }));
 
-    expect(screen.getByRole('combobox', { name: '字号' })).toHaveValue(String(fontScale));
-    expect((screen.getByRole('option', { name: `${Math.round(fontScale * 100)}%` }) as HTMLOptionElement).selected).toBe(true);
+    const fontScaleTrigger = screen.getByRole('combobox', { name: '字号' });
+    expect(fontScaleTrigger).toHaveTextContent(`${Math.round(fontScale * 100)}%`);
+    await user.click(fontScaleTrigger);
+    expect(await screen.findByRole('option', { name: `${Math.round(fontScale * 100)}%` })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('labels palette colors and shows the active preset color in the picker', async () => {
+  it('uses the unified ColorPicker row for accent color without inline swatches and shows the active preset color', async () => {
     const user = userEvent.setup();
     render(<ThemeSettingsCard t={t} />);
     await user.click(screen.getByRole('button', { name: '微调外观' }));
 
     const expectedAccentHex = hslTripletToHex(getThemePreset('default').darkColors.primary);
-    expect(screen.getByRole('button', { name: '蓝色 (#2563eb)' })).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByLabelText('自定义强调色')).toHaveValue(expectedAccentHex!);
+    expect(screen.queryByRole('button', { name: '蓝色 (#2563eb)' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '跟随主题预设' })).toBeNull();
+
+    const accentPickerTrigger = screen.getByRole('button', { name: '强调色' });
+    expect(accentPickerTrigger).toHaveClass('w-52');
+    expect(accentPickerTrigger).toHaveTextContent('跟随主题预设');
+    expect(accentPickerTrigger.parentElement).toHaveClass('flex', 'flex-wrap', 'items-center', 'justify-between', 'gap-3');
+
+    await user.click(accentPickerTrigger);
+    expect(await screen.findByRole('button', { name: '蓝色 (#2563eb)' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('textbox', { name: '十六进制色值' })).toHaveValue(expectedAccentHex!);
+    expect(screen.getByRole('slider', { name: '饱和度与亮度' })).toHaveAttribute('aria-roledescription', '二维取色板');
+    expect(screen.getByRole('slider', { name: '色相' })).toBeInTheDocument();
   });
 
-  it('resets every token back to the presets', async () => {
+  it('updates and resets accent, background, surface, text, and border colors via ColorPicker', async () => {
     const user = userEvent.setup();
-    mocks.state.themeTokens = { accentColor: '#2563eb', fontScale: 1.25, radius: 'large', animation: 'reduced' };
+    render(<ThemeSettingsCard t={t} />);
+    await user.click(screen.getByRole('button', { name: '微调外观' }));
+
+    const darkColors = getThemePreset('default').darkColors;
+    const cases: Array<{
+      label: string;
+      tokenKey: 'accentColor' | 'backgroundColor' | 'surfaceColor' | 'textColor' | 'borderColor';
+      fallbackTriplet: string;
+      nextHex: string;
+    }> = [
+      { label: '强调色', tokenKey: 'accentColor', fallbackTriplet: darkColors.primary, nextHex: '#123456' },
+      { label: '背景色', tokenKey: 'backgroundColor', fallbackTriplet: darkColors.background, nextHex: '#101820' },
+      { label: '表面色', tokenKey: 'surfaceColor', fallbackTriplet: darkColors.card, nextHex: '#202830' },
+      { label: '文字色', tokenKey: 'textColor', fallbackTriplet: darkColors.foreground, nextHex: '#f1f5f9' },
+      { label: '边框色', tokenKey: 'borderColor', fallbackTriplet: darkColors.border, nextHex: '#475569' },
+    ];
+
+    for (const item of cases) {
+      const trigger = screen.getByRole('button', { name: item.label });
+      await user.click(trigger);
+
+      const hexInput = await screen.findByRole('textbox', { name: '十六进制色值' });
+      expect(hexInput).toHaveValue(hslTripletToHex(item.fallbackTriplet)!);
+
+      await user.clear(hexInput);
+      await user.type(hexInput, `${item.nextHex}{Enter}`);
+      expect(mocks.state.themeTokens).toMatchObject({ [item.tokenKey]: item.nextHex });
+      expect(trigger).toHaveTextContent(item.nextHex);
+
+      await user.click(screen.getByRole('button', { name: '跟随主题预设' }));
+      expect(mocks.state.themeTokens).toMatchObject({ [item.tokenKey]: null });
+
+      await user.keyboard('{Escape}');
+    }
+  });
+
+  it('resets every token back to DEFAULT_THEME_TOKENS', async () => {
+    const user = userEvent.setup();
+    mocks.state.themeTokens = {
+      accentColor: '#2563eb',
+      backgroundColor: '#0f172a',
+      surfaceColor: '#182132',
+      textColor: '#f8fafc',
+      borderColor: '#334155',
+      fontFamily: 'mono',
+      fontScale: 1.25,
+      radius: 'large',
+      density: 'compact',
+      borderContrast: 'strong',
+      shadowStrength: 'strong',
+      animation: 'reduced',
+    };
     render(<ThemeSettingsCard t={t} />);
     await user.click(screen.getByRole('button', { name: '微调外观' }));
 
     await user.click(screen.getByRole('button', { name: '恢复默认外观' }));
 
-    expect(mocks.state.themeTokens).toEqual({ accentColor: null, fontScale: 1, radius: 'default', animation: 'normal' });
+    expect(mocks.state.themeTokens).toEqual(DEFAULT_THEME_TOKENS);
+  });
+
+  it('passes localized color preset labels to ColorPicker popovers', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<ThemeSettingsCard t={t} />);
+    await user.click(screen.getByRole('button', { name: '微调外观' }));
+
+    await user.click(screen.getByRole('button', { name: '背景色' }));
+    expect(await screen.findByRole('button', { name: '石板灰 50 (#f8fafc)' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+
+    await user.click(screen.getByRole('button', { name: '表面色' }));
+    expect(await screen.findByRole('button', { name: '象牙卡 (#fcfaf5)' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+
+    const enT = makeT('en', 'app');
+    rerender(<ThemeSettingsCard t={enT} />);
+    await user.click(screen.getByRole('button', { name: 'Background color' }));
+    expect(await screen.findByRole('button', { name: 'Slate 50 (#f8fafc)' })).toBeInTheDocument();
   });
 });

@@ -228,8 +228,16 @@ describe('PR-07 Store modularization compatibility', () => {
 
     expect(merged.themeTokens).toEqual({
       accentColor: null,
+      backgroundColor: null,
+      surfaceColor: null,
+      textColor: null,
+      borderColor: null,
+      fontFamily: 'default',
       fontScale: 1.5,
       radius: 'default',
+      density: 'default',
+      borderContrast: 'default',
+      shadowStrength: 'default',
       animation: 'normal',
     });
   });

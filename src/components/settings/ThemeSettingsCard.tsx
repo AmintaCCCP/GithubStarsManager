@@ -9,14 +9,29 @@ import type { ThemePresetId } from '../../constants/themePresets';
 import { getThemeSwatch } from '../../lib/themePresets';
 import { cn } from '../../lib/utils';
 import { Button } from '../ui/button';
+import { ColorPicker } from '../ui/ColorPicker';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Switch } from '../ui/switch';
 import {
   ACCENT_PRESETS,
   ACCENT_PRESET_NAME_KEYS,
+  BACKGROUND_PRESETS,
+  BORDER_CONTRAST_OPTIONS,
+  BORDER_PRESETS,
   DEFAULT_THEME_TOKENS,
+  DENSITY_OPTIONS,
+  FONT_FAMILY_OPTIONS,
   FONT_SCALE_OPTIONS,
+  RADIUS_OPTIONS,
+  SHADOW_STRENGTH_OPTIONS,
+  SURFACE_PRESETS,
+  TEXT_PRESETS,
   hslTripletToHex,
+  type ThemeBorderContrast,
+  type ThemeDensity,
+  type ThemeFontFamily,
   type ThemeRadius,
+  type ThemeShadowStrength,
 } from '../../utils/themeTokens';
 import { Label } from '../ui/label';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
@@ -25,6 +40,98 @@ import { REPOSITORY_CARD_FIELD_IDS } from '../../types/repositoryCardFields';
 import { isRepositoryCardFieldVisible } from '../../utils/repositoryCardFields';
 import { RepositoryCardActionsSettings } from './RepositoryCardActionsSettings';
 import { SettingsCard, SettingsDivider, SettingsSection } from './SettingsPrimitives';
+
+const FONT_FAMILY_LABEL_KEYS: Record<ThemeFontFamily, string> = {
+  default: 'themeSettingsCard.follow-the-theme-preset',
+  system: 'themeSettingsCard.font-family-system',
+  serif: 'themeSettingsCard.font-family-serif',
+  mono: 'themeSettingsCard.font-family-mono',
+};
+
+const RADIUS_LABEL_KEYS: Record<ThemeRadius, string> = {
+  default: 'themeSettingsCard.follow-the-theme-preset',
+  none: 'themeSettingsCard.radius-none',
+  small: 'themeSettingsCard.radius-small',
+  medium: 'themeSettingsCard.radius-medium',
+  large: 'themeSettingsCard.radius-large',
+};
+
+const DENSITY_LABEL_KEYS: Record<ThemeDensity, string> = {
+  default: 'themeSettingsCard.density-default',
+  compact: 'themeSettingsCard.density-compact',
+  comfortable: 'themeSettingsCard.density-comfortable',
+};
+
+const BORDER_CONTRAST_LABEL_KEYS: Record<ThemeBorderContrast, string> = {
+  default: 'themeSettingsCard.border-contrast-default',
+  subtle: 'themeSettingsCard.border-contrast-subtle',
+  strong: 'themeSettingsCard.border-contrast-strong',
+};
+
+const SHADOW_STRENGTH_LABEL_KEYS: Record<ThemeShadowStrength, string> = {
+  default: 'themeSettingsCard.shadow-strength-default',
+  none: 'themeSettingsCard.shadow-strength-none',
+  subtle: 'themeSettingsCard.shadow-strength-subtle',
+  strong: 'themeSettingsCard.shadow-strength-strong',
+};
+
+interface TokenSelectOption {
+  value: string;
+  label: string;
+}
+
+interface TokenSelectRowProps {
+  label: string;
+  value: string;
+  onValueChange: (value: string) => void;
+  options: readonly TokenSelectOption[];
+  triggerClassName?: string;
+}
+
+const TokenSelectRow: React.FC<TokenSelectRowProps> = ({
+  label,
+  value,
+  onValueChange,
+  options,
+  triggerClassName,
+}) => (
+  <div className="flex flex-wrap items-center justify-between gap-3">
+    <span className="text-label font-medium text-foreground">{label}</span>
+    <Select value={value} onValueChange={onValueChange}>
+      <SelectTrigger aria-label={label} className={cn('h-control w-52', triggerClassName)}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((opt) => (
+          <SelectItem key={opt.value} value={opt.value}>
+            {opt.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  </div>
+);
+
+interface FineTuneSubgroupProps {
+  title: string;
+  children: React.ReactNode;
+}
+
+const FineTuneSubgroup: React.FC<FineTuneSubgroupProps> = ({ title, children }) => (
+  <div className="space-y-3">
+    <p className="text-label-sm font-medium text-tertiary">{title}</p>
+    <div className="space-y-3">{children}</div>
+  </div>
+);
+
+type ColorTokenKey = 'accentColor' | 'backgroundColor' | 'surfaceColor' | 'textColor' | 'borderColor';
+
+interface ColorTokenConfig {
+  key: ColorTokenKey;
+  labelKey: string;
+  fallbackColor: string;
+  presets: readonly { hex: string; label: string }[];
+}
 
 const THEME_PRESET_LABEL_KEYS: Partial<Record<ThemePresetId, string>> = {
   default: 'themeSettingsCard.preset-default',
@@ -92,9 +199,99 @@ export const ThemeSettingsCard: React.FC<ThemeSettingsCardProps> = ({ t }) => {
     if (themeMode === 'light' || themeMode === 'dark') setEditMode(themeMode);
   }, [themeMode]);
 
-  const presetAccentColor = hslTripletToHex(
-    (editMode === 'dark' ? activePreset.darkColors : activePreset.lightColors).primary,
-  ) ?? '#2563eb';
+  const activeColors = editMode === 'dark' ? activePreset.darkColors : activePreset.lightColors;
+  const presetAccentColor = hslTripletToHex(activeColors.primary) ?? '#2563eb';
+  const presetBackgroundColor = hslTripletToHex(activeColors.background) ?? (editMode === 'dark' ? '#0f172a' : '#f8fafc');
+  const presetSurfaceColor = hslTripletToHex(activeColors.card) ?? (editMode === 'dark' ? '#182132' : '#ffffff');
+  const presetTextColor = hslTripletToHex(activeColors.foreground) ?? (editMode === 'dark' ? '#f8fafc' : '#0f172a');
+  const presetBorderColor = hslTripletToHex(activeColors.border) ?? (editMode === 'dark' ? '#334155' : '#e2e8f0');
+
+  const colorPickerLabels = React.useMemo(() => ({
+    resetLabel: t('themeSettingsCard.follow-the-theme-preset'),
+    defaultBadgeLabel: t('themeSettingsCard.follow-the-theme-preset'),
+    hexInputLabel: t('themeSettingsCard.hex-color-input'),
+    eyedropperLabel: t('themeSettingsCard.pick-color-from-screen'),
+    padAriaLabel: t('themeSettingsCard.color-pad-aria-label'),
+    padRoleDescription: t('themeSettingsCard.color-pad-role-description'),
+    padValueText: (saturation: number, brightness: number) =>
+      t('themeSettingsCard.color-pad-value-text', { saturation, brightness }),
+    hueAriaLabel: t('themeSettingsCard.color-hue-aria-label'),
+  }), [t]);
+
+  const colorTokenRows: readonly ColorTokenConfig[] = React.useMemo(
+    () => [
+      {
+        key: 'accentColor',
+        labelKey: 'themeSettingsCard.accent-color',
+        fallbackColor: presetAccentColor,
+        presets: ACCENT_PRESETS.map((hex) => ({ hex, label: t(ACCENT_PRESET_NAME_KEYS[hex]) })),
+      },
+      {
+        key: 'backgroundColor',
+        labelKey: 'themeSettingsCard.background-color',
+        fallbackColor: presetBackgroundColor,
+        presets: BACKGROUND_PRESETS.map((preset) => ({ hex: preset.hex, label: t(preset.labelKey) })),
+      },
+      {
+        key: 'surfaceColor',
+        labelKey: 'themeSettingsCard.surface-color',
+        fallbackColor: presetSurfaceColor,
+        presets: SURFACE_PRESETS.map((preset) => ({ hex: preset.hex, label: t(preset.labelKey) })),
+      },
+      {
+        key: 'textColor',
+        labelKey: 'themeSettingsCard.text-color',
+        fallbackColor: presetTextColor,
+        presets: TEXT_PRESETS.map((preset) => ({ hex: preset.hex, label: t(preset.labelKey) })),
+      },
+      {
+        key: 'borderColor',
+        labelKey: 'themeSettingsCard.border-color',
+        fallbackColor: presetBorderColor,
+        presets: BORDER_PRESETS.map((preset) => ({ hex: preset.hex, label: t(preset.labelKey) })),
+      },
+    ],
+    [presetAccentColor, presetBackgroundColor, presetBorderColor, presetSurfaceColor, presetTextColor, t],
+  );
+
+  const fontFamilyOptions = React.useMemo(
+    () => FONT_FAMILY_OPTIONS.map((value) => ({ value, label: t(FONT_FAMILY_LABEL_KEYS[value]) })),
+    [t],
+  );
+
+  const fontScaleOptions = React.useMemo(() => {
+    const base = FONT_SCALE_OPTIONS.map((scale) => ({
+      value: String(scale),
+      label: `${Math.round(scale * 100)}%`,
+    }));
+    if (!FONT_SCALE_OPTIONS.some((scale) => scale === themeTokens.fontScale)) {
+      base.push({
+        value: String(themeTokens.fontScale),
+        label: `${Math.round(themeTokens.fontScale * 100)}%`,
+      });
+    }
+    return base;
+  }, [themeTokens.fontScale]);
+
+  const radiusOptions = React.useMemo(
+    () => RADIUS_OPTIONS.map((value) => ({ value, label: t(RADIUS_LABEL_KEYS[value]) })),
+    [t],
+  );
+
+  const densityOptions = React.useMemo(
+    () => DENSITY_OPTIONS.map((value) => ({ value, label: t(DENSITY_LABEL_KEYS[value]) })),
+    [t],
+  );
+
+  const borderContrastOptions = React.useMemo(
+    () => BORDER_CONTRAST_OPTIONS.map((value) => ({ value, label: t(BORDER_CONTRAST_LABEL_KEYS[value]) })),
+    [t],
+  );
+
+  const shadowStrengthOptions = React.useMemo(
+    () => SHADOW_STRENGTH_OPTIONS.map((value) => ({ value, label: t(SHADOW_STRENGTH_LABEL_KEYS[value]) })),
+    [t],
+  );
 
   const handlePresetGridKeyDown = React.useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
     const keys = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End'];
@@ -329,110 +526,89 @@ export const ThemeSettingsCard: React.FC<ThemeSettingsCardProps> = ({ t }) => {
                 {t('themeSettingsCard.fine-tune-appearance')}
               </AccordionTrigger>
               <AccordionContent className="space-y-4 pb-3.5 pt-1">
-                <div>
-                  <p className="mb-2 text-label font-medium text-foreground">
-                    {t('themeSettingsCard.accent-color')}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      aria-pressed={themeTokens.accentColor === null}
-                      onClick={() => updateThemeTokens({ accentColor: null })}
-                      className={cn(
-                        'h-control-sm rounded-sm px-2.5 text-label-sm font-medium transition-[background-color,color,box-shadow] duration-micro ease-out-subtle hover:duration-instant',
-                        themeTokens.accentColor === null
-                          ? 'bg-fill-selected text-foreground shadow-elev-0 ring-1 ring-primary/50'
-                          : 'bg-sunken text-secondary shadow-elev-0 hover:bg-fill-hover hover:text-foreground',
-                      )}
-                    >
-                      {t('themeSettingsCard.follow-the-theme-preset')}
-                    </button>
-                    {ACCENT_PRESETS.map((hex) => (
-                      <button
-                        key={hex}
-                        type="button"
-                        aria-label={`${t(ACCENT_PRESET_NAME_KEYS[hex])} (${hex})`}
-                        aria-pressed={themeTokens.accentColor === hex}
-                        onClick={() => updateThemeTokens({ accentColor: hex })}
-                        className={cn(
-                          'size-6 rounded-full transition-transform duration-micro hover:scale-105',
-                          themeTokens.accentColor === hex
-                            ? 'ring-2 ring-foreground ring-offset-2 ring-offset-raised'
-                            : 'ring-1 ring-black/10 dark:ring-white/10',
-                        )}
-                        style={{ background: hex }}
+                <FineTuneSubgroup title={t('themeSettingsCard.group-colors')}>
+                  {colorTokenRows.map((config) => (
+                    <div key={config.key} className="flex flex-wrap items-center justify-between gap-3">
+                      <span className="text-label font-medium text-foreground">
+                        {t(config.labelKey)}
+                      </span>
+                      <ColorPicker
+                        value={themeTokens[config.key] ?? null}
+                        fallbackColor={config.fallbackColor}
+                        onChange={(hex) => updateThemeTokens({ [config.key]: hex })}
+                        onReset={() => updateThemeTokens({ [config.key]: null })}
+                        presets={config.presets}
+                        ariaLabel={t(config.labelKey)}
+                        {...colorPickerLabels}
+                        className="w-52"
                       />
-                    ))}
-                    <input
-                      type="color"
-                      aria-label={t('themeSettingsCard.custom-accent-color')}
-                      value={themeTokens.accentColor ?? presetAccentColor}
-                      onChange={(event) => updateThemeTokens({ accentColor: event.target.value })}
-                      className="h-control-sm w-9 cursor-pointer rounded-sm bg-sunken p-0.5 shadow-elev-0"
+                    </div>
+                  ))}
+                </FineTuneSubgroup>
+
+                <SettingsDivider />
+
+                <FineTuneSubgroup title={t('themeSettingsCard.group-typography-layout')}>
+                  <TokenSelectRow
+                    label={t('themeSettingsCard.font-family')}
+                    value={themeTokens.fontFamily ?? 'default'}
+                    onValueChange={(value) => updateThemeTokens({ fontFamily: value as ThemeFontFamily })}
+                    options={fontFamilyOptions}
+                  />
+                  <TokenSelectRow
+                    label={t('themeSettingsCard.font-scale')}
+                    value={String(themeTokens.fontScale)}
+                    onValueChange={(value) => updateThemeTokens({ fontScale: Number(value) })}
+                    options={fontScaleOptions}
+                    triggerClassName="tabular-nums"
+                  />
+                  <TokenSelectRow
+                    label={t('themeSettingsCard.border-radius')}
+                    value={themeTokens.radius ?? 'default'}
+                    onValueChange={(value) => updateThemeTokens({ radius: value as ThemeRadius })}
+                    options={radiusOptions}
+                  />
+                  <TokenSelectRow
+                    label={t('themeSettingsCard.density')}
+                    value={themeTokens.density ?? 'default'}
+                    onValueChange={(value) => updateThemeTokens({ density: value as ThemeDensity })}
+                    options={densityOptions}
+                  />
+                </FineTuneSubgroup>
+
+                <SettingsDivider />
+
+                <FineTuneSubgroup title={t('themeSettingsCard.group-depth-motion')}>
+                  <TokenSelectRow
+                    label={t('themeSettingsCard.border-contrast')}
+                    value={themeTokens.borderContrast ?? 'default'}
+                    onValueChange={(value) => updateThemeTokens({ borderContrast: value as ThemeBorderContrast })}
+                    options={borderContrastOptions}
+                  />
+                  <TokenSelectRow
+                    label={t('themeSettingsCard.shadow-strength')}
+                    value={themeTokens.shadowStrength ?? 'default'}
+                    onValueChange={(value) => updateThemeTokens({ shadowStrength: value as ThemeShadowStrength })}
+                    options={shadowStrengthOptions}
+                  />
+                  <div className="flex items-center justify-between gap-4">
+                    <div>
+                      <p className="text-label font-medium text-foreground">
+                        {t('themeSettingsCard.reduce-motion')}
+                      </p>
+                      <p className="mt-px text-label-sm leading-[18px] text-secondary">
+                        {t('themeSettingsCard.reduce-motion-hint')}
+                      </p>
+                    </div>
+                    <Switch
+                      aria-label={t('themeSettingsCard.reduce-motion')}
+                      checked={themeTokens.animation === 'reduced'}
+                      onCheckedChange={(checked) => updateThemeTokens({
+                        animation: checked ? 'reduced' : 'normal',
+                      })}
                     />
                   </div>
-                </div>
-
-                <SettingsDivider />
-
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <span className="text-label font-medium text-foreground">
-                    {t('themeSettingsCard.border-radius')}
-                  </span>
-                  <select
-                    aria-label={t('themeSettingsCard.border-radius')}
-                    value={themeTokens.radius}
-                    onChange={(event) => updateThemeTokens({ radius: event.target.value as ThemeRadius })}
-                    className="field-surface h-control rounded-md px-2.5 text-label text-foreground"
-                  >
-                    <option value="default">{t('themeSettingsCard.follow-the-theme-preset')}</option>
-                    <option value="none">{t('themeSettingsCard.radius-none')}</option>
-                    <option value="small">{t('themeSettingsCard.radius-small')}</option>
-                    <option value="medium">{t('themeSettingsCard.radius-medium')}</option>
-                    <option value="large">{t('themeSettingsCard.radius-large')}</option>
-                  </select>
-                </div>
-
-                <SettingsDivider />
-
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <span className="text-label font-medium text-foreground">
-                    {t('themeSettingsCard.font-scale')}
-                  </span>
-                  <select
-                    aria-label={t('themeSettingsCard.font-scale')}
-                    value={String(themeTokens.fontScale)}
-                    onChange={(event) => updateThemeTokens({ fontScale: Number(event.target.value) })}
-                    className="field-surface h-control rounded-md px-2.5 text-label text-foreground"
-                  >
-                    {FONT_SCALE_OPTIONS.map((scale) => (
-                      <option key={scale} value={String(scale)}>{`${Math.round(scale * 100)}%`}</option>
-                    ))}
-                    {!FONT_SCALE_OPTIONS.some((scale) => scale === themeTokens.fontScale) && (
-                      <option value={String(themeTokens.fontScale)}>{`${Math.round(themeTokens.fontScale * 100)}%`}</option>
-                    )}
-                  </select>
-                </div>
-
-                <SettingsDivider />
-
-                <div className="flex items-center justify-between gap-4">
-                  <div>
-                    <p className="text-label font-medium text-foreground">
-                      {t('themeSettingsCard.reduce-motion')}
-                    </p>
-                    <p className="mt-px text-label-sm leading-[18px] text-secondary">
-                      {t('themeSettingsCard.reduce-motion-hint')}
-                    </p>
-                  </div>
-                  <Switch
-                    aria-label={t('themeSettingsCard.reduce-motion')}
-                    checked={themeTokens.animation === 'reduced'}
-                    onCheckedChange={(checked) => updateThemeTokens({
-                      animation: checked ? 'reduced' : 'normal',
-                    })}
-                  />
-                </div>
+                </FineTuneSubgroup>
 
                 <div className="pt-1">
                   <Button
