@@ -2092,9 +2092,15 @@ button.ui-switch[data-state='checked'] .ui-switch-thumb {
   height: var(--h-control);
   min-height: var(--h-control);
   align-items: center;
-  justify-content: center;
   border-radius: var(--radius-md);
   font-size: var(--fs-label);
+}
+
+.app-command-row > .flex:last-child > button:not([role='radio']):not([role='checkbox']):not([role='switch']):not([role='combobox']):not([class*='bg-primary']):not([class*='bg-destructive']):not([class*='bg-accent-solid']):not([class*='bg-destructive-solid']),
+.app-command-controls button:not([role='radio']):not([role='checkbox']):not([role='switch']):not([role='combobox']):not([class*='bg-primary']):not([class*='bg-destructive']):not([class*='bg-accent-solid']):not([class*='bg-destructive-solid']),
+.app-page-toolbar button:not([role='radio']):not([role='checkbox']):not([role='switch']):not([role='combobox']):not([class*='bg-primary']):not([class*='bg-destructive']):not([class*='bg-accent-solid']):not([class*='bg-destructive-solid']),
+.app-repository-controls button:not([role='radio']):not([role='checkbox']):not([role='switch']):not([role='combobox']):not([class*='bg-primary']):not([class*='bg-destructive']):not([class*='bg-accent-solid']):not([class*='bg-destructive-solid']) {
+  justify-content: center;
 }
 
 .app-command-row > .flex:last-child > :is(button:not([role='radio']):not([role='checkbox']):not([role='switch']):not([class*='bg-primary']):not([class*='bg-destructive']):not([class*='bg-accent-solid']):not([class*='bg-destructive-solid']):not(:focus-visible), [role='combobox']:not(:focus):not(:focus-visible):not([data-state='open']):not([aria-invalid='true'])),

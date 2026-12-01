@@ -5,10 +5,17 @@
 import { useT } from '../i18n/useT';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bot,
+  ChevronDown,
   FileCode2,
   HelpCircle,
   Loader2,
@@ -333,25 +340,40 @@ export const GistView: React.FC = () => {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <Select
-                  value={gistSearchFilters.sortBy}
-                  onValueChange={(value) => {
-                    if (sortOptions.some((option) => option === value)) {
-                      setGistSearchFilters({ sortBy: value as typeof sortOptions[number] });
-                    }
-                  }}
-                >
-                  <SelectTrigger aria-label={t('gistView.gist-sort-order')} className="h-control w-40 px-2.5 text-label">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {sortOptions.map(option => (
-                      <SelectItem key={option} value={option}>
-                        {t(`gistView.sort-${option}`)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="md"
+                      aria-label={t('gistView.gist-sort-order')}
+                      className="h-control w-40 justify-between! gap-1.5 rounded-md border border-default bg-sunken px-2.5 text-left! font-medium hover:border-alpha-strong"
+                    >
+                      <span className="truncate text-left">{t(`gistView.sort-${gistSearchFilters.sortBy}`)}</span>
+                      <ChevronDown className="size-3.5 shrink-0 text-tertiary" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-48">
+                    <DropdownMenuRadioGroup
+                      value={gistSearchFilters.sortBy}
+                      onValueChange={(value) => {
+                        if (sortOptions.some((option) => option === value)) {
+                          setGistSearchFilters({ sortBy: value as typeof sortOptions[number] });
+                        }
+                      }}
+                    >
+                      {sortOptions.map((option) => (
+                        <DropdownMenuRadioItem
+                          key={option}
+                          value={option}
+                          className={gistSearchFilters.sortBy === option ? 'bg-fill-selected text-foreground font-medium' : undefined}
+                        >
+                          {t(`gistView.sort-${option}`)}
+                        </DropdownMenuRadioItem>
+                      ))}
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
                 <Button
                   type="button"
                   variant="outline"
