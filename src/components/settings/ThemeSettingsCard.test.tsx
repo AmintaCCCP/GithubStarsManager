@@ -193,7 +193,9 @@ describe('ThemeSettingsCard', () => {
     render(<ThemeSettingsCard t={t} />);
     await user.click(screen.getByRole('button', { name: '微调外观' }));
 
-    await user.click(screen.getByRole('button', { name: '绿色 (#16a34a)' }));
+    await user.click(screen.getByRole('button', { name: '强调色' }));
+    await user.click(await screen.findByRole('button', { name: '绿色 (#16a34a)' }));
+    await user.keyboard('{Escape}');
     expect(mocks.state.themeTokens).toMatchObject({ accentColor: '#16a34a', radius: 'default' });
 
     const radiusTrigger = screen.getByRole('combobox', { name: '圆角' });
@@ -233,18 +235,23 @@ describe('ThemeSettingsCard', () => {
     expect(await screen.findByRole('option', { name: `${Math.round(fontScale * 100)}%` })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('labels palette colors and shows the active preset color in the ColorPicker', async () => {
+  it('uses the unified ColorPicker row for accent color without inline swatches and shows the active preset color', async () => {
     const user = userEvent.setup();
     render(<ThemeSettingsCard t={t} />);
     await user.click(screen.getByRole('button', { name: '微调外观' }));
 
     const expectedAccentHex = hslTripletToHex(getThemePreset('default').darkColors.primary);
-    expect(screen.getByRole('button', { name: '蓝色 (#2563eb)' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByRole('button', { name: '蓝色 (#2563eb)' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '跟随主题预设' })).toBeNull();
 
-    const accentPickerTrigger = screen.getByRole('button', { name: '自定义强调色' });
+    const accentPickerTrigger = screen.getByRole('button', { name: '强调色' });
+    expect(accentPickerTrigger).toHaveClass('w-52');
     expect(accentPickerTrigger).toHaveTextContent('跟随主题预设');
+    expect(accentPickerTrigger.parentElement).toHaveClass('flex', 'flex-wrap', 'items-center', 'justify-between', 'gap-3');
+
     await user.click(accentPickerTrigger);
-    expect(await screen.findByRole('textbox', { name: '十六进制色值' })).toHaveValue(expectedAccentHex!);
+    expect(await screen.findByRole('button', { name: '蓝色 (#2563eb)' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('textbox', { name: '十六进制色值' })).toHaveValue(expectedAccentHex!);
     expect(screen.getByRole('slider', { name: '饱和度与亮度' })).toHaveAttribute('aria-roledescription', '二维取色板');
     expect(screen.getByRole('slider', { name: '色相' })).toBeInTheDocument();
   });
@@ -261,7 +268,7 @@ describe('ThemeSettingsCard', () => {
       fallbackTriplet: string;
       nextHex: string;
     }> = [
-      { label: '自定义强调色', tokenKey: 'accentColor', fallbackTriplet: darkColors.primary, nextHex: '#123456' },
+      { label: '强调色', tokenKey: 'accentColor', fallbackTriplet: darkColors.primary, nextHex: '#123456' },
       { label: '背景色', tokenKey: 'backgroundColor', fallbackTriplet: darkColors.background, nextHex: '#101820' },
       { label: '表面色', tokenKey: 'surfaceColor', fallbackTriplet: darkColors.card, nextHex: '#202830' },
       { label: '文字色', tokenKey: 'textColor', fallbackTriplet: darkColors.foreground, nextHex: '#f1f5f9' },
@@ -280,9 +287,7 @@ describe('ThemeSettingsCard', () => {
       expect(mocks.state.themeTokens).toMatchObject({ [item.tokenKey]: item.nextHex });
       expect(trigger).toHaveTextContent(item.nextHex);
 
-      // Reset via ColorPicker popover reset button (last matching button in DOM order; pill button is earlier if accent)
-      const resetButtons = screen.getAllByRole('button', { name: '跟随主题预设' });
-      await user.click(resetButtons[resetButtons.length - 1]);
+      await user.click(screen.getByRole('button', { name: '跟随主题预设' }));
       expect(mocks.state.themeTokens).toMatchObject({ [item.tokenKey]: null });
 
       await user.keyboard('{Escape}');

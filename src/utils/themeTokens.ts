@@ -347,30 +347,28 @@ const feasibleLightnessIntervals = (
   targetContrast: number,
 ): Array<[number, number]> => {
   const surfaceLum = relativeLuminance(surfaceRgb);
-  const satisfies = (lightness: number): boolean => (
-    contrastRatio(hslToRgb(hue, saturation / 100, lightness / 100), surfaceRgb) >= targetContrast
-  );
+  const sat = saturation / 100;
   const intervals: Array<[number, number]> = [];
 
   const maxLum = (surfaceLum + 0.05) / targetContrast - 0.05;
-  if (maxLum >= 0 && satisfies(0)) {
+  if (maxLum >= 0 && relativeLuminance(hslToRgb(hue, sat, 0)) <= maxLum) {
     let lo = 0;
     let hi = 100;
     for (let i = 0; i < 40; i += 1) {
       const mid = (lo + hi) / 2;
-      if (satisfies(mid)) lo = mid;
+      if (relativeLuminance(hslToRgb(hue, sat, mid / 100)) <= maxLum) lo = mid;
       else hi = mid;
     }
     intervals.push([0, lo]);
   }
 
   const minLum = targetContrast * (surfaceLum + 0.05) - 0.05;
-  if (minLum <= 1 && satisfies(100)) {
+  if (minLum <= 1 && relativeLuminance(hslToRgb(hue, sat, 1)) >= minLum) {
     let lo = 0;
     let hi = 100;
     for (let i = 0; i < 40; i += 1) {
       const mid = (lo + hi) / 2;
-      if (satisfies(mid)) hi = mid;
+      if (relativeLuminance(hslToRgb(hue, sat, mid / 100)) >= minLum) hi = mid;
       else lo = mid;
     }
     intervals.push([hi, 100]);

@@ -1,6 +1,6 @@
 import { TranslateFn } from '../../i18n/useT';
 import React, { useState } from 'react';
-import { ArrowRight, ExternalLink, Key, Mail, Monitor, Package, RefreshCw } from 'lucide-react';
+import { ArrowRight, ExternalLink, EyeOff, Key, Mail, Monitor, Package, PanelBottomClose, RefreshCw } from 'lucide-react';
 import { Github, Twitter } from '../ui/brand-icons';
 import { UpdateChecker } from '../UpdateChecker';
 import { useAppStore } from '../../store/useAppStore';
@@ -149,6 +149,7 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({ t }) => {
             </SettingsRow>
             <SettingsDivider />
             <SettingsRow
+              icon={<PanelBottomClose />}
               title={t('generalPanel.minimize-to-tray-on-close')}
               description={t('generalPanel.keep-running-in-the-tray-after-closing-right-cli')}
             >
@@ -161,6 +162,7 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({ t }) => {
             </SettingsRow>
             <SettingsDivider />
             <SettingsRow
+              icon={<EyeOff />}
               title={t('generalPanel.hide-to-tray-on-minimize')}
               description={t('generalPanel.hide-to-the-tray-when-minimizing-on-by-default')}
             >

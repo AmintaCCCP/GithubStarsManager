@@ -124,7 +124,7 @@ const FineTuneSubgroup: React.FC<FineTuneSubgroupProps> = ({ title, children }) 
   </div>
 );
 
-type ColorTokenKey = 'backgroundColor' | 'surfaceColor' | 'textColor' | 'borderColor';
+type ColorTokenKey = 'accentColor' | 'backgroundColor' | 'surfaceColor' | 'textColor' | 'borderColor';
 
 interface ColorTokenConfig {
   key: ColorTokenKey;
@@ -206,11 +206,6 @@ export const ThemeSettingsCard: React.FC<ThemeSettingsCardProps> = ({ t }) => {
   const presetTextColor = hslTripletToHex(activeColors.foreground) ?? (editMode === 'dark' ? '#f8fafc' : '#0f172a');
   const presetBorderColor = hslTripletToHex(activeColors.border) ?? (editMode === 'dark' ? '#334155' : '#e2e8f0');
 
-  const accentColorPresets = React.useMemo(
-    () => ACCENT_PRESETS.map((hex) => ({ hex, label: t(ACCENT_PRESET_NAME_KEYS[hex]) })),
-    [t],
-  );
-
   const colorPickerLabels = React.useMemo(() => ({
     resetLabel: t('themeSettingsCard.follow-the-theme-preset'),
     defaultBadgeLabel: t('themeSettingsCard.follow-the-theme-preset'),
@@ -223,8 +218,14 @@ export const ThemeSettingsCard: React.FC<ThemeSettingsCardProps> = ({ t }) => {
     hueAriaLabel: t('themeSettingsCard.color-hue-aria-label'),
   }), [t]);
 
-  const colorTokenConfigs: readonly ColorTokenConfig[] = React.useMemo(
+  const colorTokenRows: readonly ColorTokenConfig[] = React.useMemo(
     () => [
+      {
+        key: 'accentColor',
+        labelKey: 'themeSettingsCard.accent-color',
+        fallbackColor: presetAccentColor,
+        presets: ACCENT_PRESETS.map((hex) => ({ hex, label: t(ACCENT_PRESET_NAME_KEYS[hex]) })),
+      },
       {
         key: 'backgroundColor',
         labelKey: 'themeSettingsCard.background-color',
@@ -250,7 +251,7 @@ export const ThemeSettingsCard: React.FC<ThemeSettingsCardProps> = ({ t }) => {
         presets: BORDER_PRESETS.map((preset) => ({ hex: preset.hex, label: t(preset.labelKey) })),
       },
     ],
-    [presetBackgroundColor, presetBorderColor, presetSurfaceColor, presetTextColor, t],
+    [presetAccentColor, presetBackgroundColor, presetBorderColor, presetSurfaceColor, presetTextColor, t],
   );
 
   const fontFamilyOptions = React.useMemo(
@@ -526,54 +527,7 @@ export const ThemeSettingsCard: React.FC<ThemeSettingsCardProps> = ({ t }) => {
               </AccordionTrigger>
               <AccordionContent className="space-y-4 pb-3.5 pt-1">
                 <FineTuneSubgroup title={t('themeSettingsCard.group-colors')}>
-                  <div>
-                    <p className="mb-2 text-label font-medium text-foreground">
-                      {t('themeSettingsCard.accent-color')}
-                    </p>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        aria-pressed={themeTokens.accentColor === null}
-                        onClick={() => updateThemeTokens({ accentColor: null })}
-                        className={cn(
-                          'h-control-sm rounded-sm px-2.5 text-label-sm font-medium transition-[background-color,color,box-shadow] duration-micro ease-out-subtle hover:duration-instant',
-                          themeTokens.accentColor === null
-                            ? 'bg-fill-selected text-foreground shadow-elev-0 ring-1 ring-primary/50'
-                            : 'bg-sunken text-secondary shadow-elev-0 hover:bg-fill-hover hover:text-foreground',
-                        )}
-                      >
-                        {t('themeSettingsCard.follow-the-theme-preset')}
-                      </button>
-                      {ACCENT_PRESETS.map((hex) => (
-                        <button
-                          key={hex}
-                          type="button"
-                          aria-label={`${t(ACCENT_PRESET_NAME_KEYS[hex])} (${hex})`}
-                          aria-pressed={themeTokens.accentColor === hex}
-                          onClick={() => updateThemeTokens({ accentColor: hex })}
-                          className={cn(
-                            'size-6 rounded-full transition-transform duration-micro hover:scale-105',
-                            themeTokens.accentColor === hex
-                              ? 'ring-2 ring-foreground ring-offset-2 ring-offset-raised'
-                              : 'ring-1 ring-black/10 dark:ring-white/10',
-                          )}
-                          style={{ background: hex }}
-                        />
-                      ))}
-                      <ColorPicker
-                        value={themeTokens.accentColor ?? null}
-                        fallbackColor={presetAccentColor}
-                        onChange={(hex) => updateThemeTokens({ accentColor: hex })}
-                        onReset={() => updateThemeTokens({ accentColor: null })}
-                        presets={accentColorPresets}
-                        ariaLabel={t('themeSettingsCard.custom-accent-color')}
-                        {...colorPickerLabels}
-                        className="min-w-40"
-                      />
-                    </div>
-                  </div>
-
-                  {colorTokenConfigs.map((config) => (
+                  {colorTokenRows.map((config) => (
                     <div key={config.key} className="flex flex-wrap items-center justify-between gap-3">
                       <span className="text-label font-medium text-foreground">
                         {t(config.labelKey)}

@@ -314,6 +314,28 @@ describe('themeTokenStyle', () => {
     expect(tripletContrast(emphasis!, secondarySurface)).toBeGreaterThanOrEqual(4.5);
   });
 
+  it('uses one-sided luminance bisect for --ring on mid-gray card and white background (#808000)', () => {
+    const cardSurface = '0 0% 50.2%';
+    const backgroundSurface = '0 0% 100%';
+    const style = themeTokenStyle({
+      ...DEFAULT_THEME_TOKENS,
+      accentColor: '#808000',
+    }, backgroundSurface, cardSurface);
+
+    const ring = style.variables['--ring'];
+    expect(ring).not.toBeNull();
+    expect(ring).not.toBe('60 100% 0%');
+
+    const match = /^60 100% (\d+(?:\.\d+)?)%$/.exec(ring!);
+    expect(match).not.toBeNull();
+    const lightness = Number(match![1]);
+    expect(lightness).toBeGreaterThan(5);
+    expect(lightness).toBeLessThan(15);
+
+    expect(tripletContrast(ring!, cardSurface)).toBeGreaterThanOrEqual(3);
+    expect(tripletContrast(ring!, backgroundSurface)).toBeGreaterThanOrEqual(3);
+  });
+
   it('maps textColor to all foreground variables and derives readable --muted-foreground', () => {
     const lightStyle = themeTokenStyle({ ...DEFAULT_THEME_TOKENS, textColor: '#1e293b' }, '0 0% 100%');
     const expected = hexToHslTriplet('#1e293b');
