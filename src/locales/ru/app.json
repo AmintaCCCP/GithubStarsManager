@@ -1287,7 +1287,11 @@
     "shadow-strength-default": "Как в теме",
     "shadow-strength-none": "Нет",
     "shadow-strength-subtle": "Мягкая",
-    "shadow-strength-strong": "Сильная"
+    "shadow-strength-strong": "Сильная",
+    "color-pad-aria-label": "Насыщенность и яркость",
+    "color-pad-role-description": "Двумерная палитра",
+    "color-pad-value-text": "Насыщенность {{saturation}}%, яркость {{brightness}}%",
+    "color-hue-aria-label": "Оттенок"
   },
   "vectorSearchSettings": {
     "vector-semantic-search": "Векторный семантический поиск",

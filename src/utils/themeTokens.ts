@@ -258,15 +258,7 @@ export const normalizeThemeTokens = (value: unknown): ThemeTokens => {
   };
 };
 
-/** `#rrggbb` → `H S% L%`，与 index.css 里 HSL 三元组的写法一致。 */
-export const hexToHslTriplet = (hex: string): string | null => {
-  const match = HEX_RE.exec(hex.trim());
-  if (!match) return null;
-  const int = Number.parseInt(match[1], 16);
-  const r = ((int >> 16) & 0xff) / 255;
-  const g = ((int >> 8) & 0xff) / 255;
-  const b = (int & 0xff) / 255;
-
+const rgbToHslTriplet = ([r, g, b]: [number, number, number]): string => {
   const max = Math.max(r, g, b);
   const min = Math.min(r, g, b);
   const lightness = (max + min) / 2;
@@ -284,6 +276,12 @@ export const hexToHslTriplet = (hex: string): string | null => {
 
   const round = (value: number) => Math.round(value * 10) / 10;
   return `${round(hue)} ${round(saturation * 100)}% ${round(lightness * 100)}%`;
+};
+
+/** `#rrggbb` → `H S% L%`，与 index.css 里 HSL 三元组的写法一致。 */
+export const hexToHslTriplet = (hex: string): string | null => {
+  const rgb = parseHex(hex);
+  return rgb ? rgbToHslTriplet(rgb) : null;
 };
 
 const hslToRgb = (hue: number, saturation: number, lightness: number): [number, number, number] => {
@@ -371,6 +369,32 @@ export const pickAccentEmphasis = (
   return selectedTriplet;
 };
 
+const mixRgb = (
+  left: [number, number, number],
+  right: [number, number, number],
+  leftWeight: number,
+): [number, number, number] => [
+  left[0] * leftWeight + right[0] * (1 - leftWeight),
+  left[1] * leftWeight + right[1] * (1 - leftWeight),
+  left[2] * leftWeight + right[2] * (1 - leftWeight),
+];
+
+const deriveMutedForeground = (textHex: string, surfaceTriplet: string): string | null => {
+  const textRgb = parseHex(textHex);
+  const surfaceRgb = parseHslTriplet(surfaceTriplet);
+  if (!textRgb) return null;
+  if (!surfaceRgb) return rgbToHslTriplet(textRgb);
+
+  const targetContrast = Math.min(4.5, contrastRatio(textRgb, surfaceRgb));
+  for (let weight = 0.62; weight < 1; weight += 0.02) {
+    const candidate = mixRgb(textRgb, surfaceRgb, weight);
+    if (contrastRatio(candidate, surfaceRgb) >= targetContrast) {
+      return rgbToHslTriplet(candidate);
+    }
+  }
+  return rgbToHslTriplet(textRgb);
+};
+
 interface TokenStyle {
   /** 需要写入或删除的内联 CSS 变量；null 表示恢复默认（删掉内联值）。 */
   variables: Record<string, string | null>;
@@ -452,6 +476,9 @@ export const themeTokenStyle = (tokens: ThemeTokens, surfaceTriplet = '0 0% 100%
   variables['--popover-foreground'] = textTriplet;
   variables['--secondary-foreground'] = textTriplet;
   variables['--accent-foreground'] = textTriplet;
+  variables['--muted-foreground'] = normalized.textColor
+    ? deriveMutedForeground(normalized.textColor, effectiveSurface)
+    : null;
 
   const borderTriplet = normalized.borderColor ? hexToHslTriplet(normalized.borderColor) : null;
   variables['--border'] = borderTriplet;
@@ -492,28 +519,31 @@ export const themeTokenStyle = (tokens: ThemeTokens, surfaceTriplet = '0 0% 100%
 };
 
 /** 把 token 应用到根节点；恢复默认 = 删除内联属性，让预设与基础样式表接管。 */
-export const applyThemeTokens = (tokens: ThemeTokens, root: HTMLElement = document.documentElement): void => {
+export const applyThemeTokens = (tokens: ThemeTokens, root?: HTMLElement): void => {
+  const target = root ?? (typeof document !== 'undefined' ? document.documentElement : undefined);
+  if (!target) return;
+
   const normalized = normalizeThemeTokens(tokens);
-  if (!normalized.backgroundColor) root.style.removeProperty('--background');
+  if (!normalized.backgroundColor) target.style.removeProperty('--background');
   if (!normalized.surfaceColor) {
-    root.style.removeProperty('--card');
-    root.style.removeProperty('--popover');
+    target.style.removeProperty('--card');
+    target.style.removeProperty('--popover');
   }
   const computedSurface = typeof getComputedStyle === 'function'
-    ? (getComputedStyle(root).getPropertyValue('--card').trim()
-      || getComputedStyle(root).getPropertyValue('--background').trim())
+    ? (getComputedStyle(target).getPropertyValue('--card').trim()
+      || getComputedStyle(target).getPropertyValue('--background').trim())
     : '';
-  const fallbackSurface = root.classList.contains('dark') ? '220 10.7% 5.5%' : '210 33.3% 99.2%';
+  const fallbackSurface = target.classList.contains('dark') ? '220 10.7% 5.5%' : '210 33.3% 99.2%';
   const style = themeTokenStyle(normalized, computedSurface || fallbackSurface);
 
   for (const [name, value] of Object.entries(style.variables)) {
-    if (value === null) root.style.removeProperty(name);
-    else root.style.setProperty(name, value);
+    if (value === null) target.style.removeProperty(name);
+    else target.style.setProperty(name, value);
   }
 
-  if (style.fontScale === null) root.style.removeProperty('font-size');
-  else root.style.fontSize = `${Math.round(style.fontScale * 10_000) / 100}%`;
+  if (style.fontScale === null) target.style.removeProperty('font-size');
+  else target.style.fontSize = `${Math.round(style.fontScale * 10_000) / 100}%`;
 
-  if (style.animation === 'reduced') root.dataset.animation = 'reduced';
-  else delete root.dataset.animation;
+  if (style.animation === 'reduced') target.dataset.animation = 'reduced';
+  else delete target.dataset.animation;
 };

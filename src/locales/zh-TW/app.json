@@ -1287,7 +1287,11 @@
     "shadow-strength-default": "跟隨主題預設",
     "shadow-strength-none": "無",
     "shadow-strength-subtle": "輕微",
-    "shadow-strength-strong": "強烈"
+    "shadow-strength-strong": "強烈",
+    "color-pad-aria-label": "飽和度與亮度",
+    "color-pad-role-description": "二維取色盤",
+    "color-pad-value-text": "飽和度 {{saturation}}%，亮度 {{brightness}}%",
+    "color-hue-aria-label": "色相滑桿"
   },
   "vectorSearchSettings": {
     "vector-semantic-search": "向量語義搜尋",

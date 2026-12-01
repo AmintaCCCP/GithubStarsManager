@@ -1287,7 +1287,11 @@
     "shadow-strength-default": "테마 프리셋 따르기",
     "shadow-strength-none": "없음",
     "shadow-strength-subtle": "은은하게",
-    "shadow-strength-strong": "강하게"
+    "shadow-strength-strong": "강하게",
+    "color-pad-aria-label": "채도 및 밝기",
+    "color-pad-role-description": "2D 색상 패드",
+    "color-pad-value-text": "채도 {{saturation}}%, 밝기 {{brightness}}%",
+    "color-hue-aria-label": "색조"
   },
   "vectorSearchSettings": {
     "vector-semantic-search": "벡터 의미 검색",

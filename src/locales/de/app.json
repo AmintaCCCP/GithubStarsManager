@@ -1287,7 +1287,11 @@
     "shadow-strength-default": "Dem Theme folgen",
     "shadow-strength-none": "Keine",
     "shadow-strength-subtle": "Dezent",
-    "shadow-strength-strong": "Kräftig"
+    "shadow-strength-strong": "Kräftig",
+    "color-pad-aria-label": "Sättigung und Helligkeit",
+    "color-pad-role-description": "2D-Farbfeld",
+    "color-pad-value-text": "Sättigung {{saturation}} %, Helligkeit {{brightness}} %",
+    "color-hue-aria-label": "Farbton"
   },
   "vectorSearchSettings": {
     "vector-semantic-search": "Vektorsemantische Suche",

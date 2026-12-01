@@ -1287,7 +1287,11 @@
     "shadow-strength-default": "Follow the theme preset",
     "shadow-strength-none": "None",
     "shadow-strength-subtle": "Subtle",
-    "shadow-strength-strong": "Strong"
+    "shadow-strength-strong": "Strong",
+    "color-pad-aria-label": "Saturation and brightness",
+    "color-pad-role-description": "2D color pad",
+    "color-pad-value-text": "Saturation {{saturation}}%, Brightness {{brightness}}%",
+    "color-hue-aria-label": "Hue"
   },
   "vectorSearchSettings": {
     "vector-semantic-search": "Vector Semantic Search",

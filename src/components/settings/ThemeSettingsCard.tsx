@@ -99,7 +99,7 @@ const TokenSelectRow: React.FC<TokenSelectRowProps> = ({
   <div className="flex flex-wrap items-center justify-between gap-3">
     <span className="text-label font-medium text-foreground">{label}</span>
     <Select value={value} onValueChange={onValueChange}>
-      <SelectTrigger aria-label={label} className={cn('h-control w-44', triggerClassName)}>
+      <SelectTrigger aria-label={label} className={cn('h-control w-52', triggerClassName)}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -211,6 +211,18 @@ export const ThemeSettingsCard: React.FC<ThemeSettingsCardProps> = ({ t }) => {
     () => ACCENT_PRESETS.map((hex) => ({ hex, label: t(ACCENT_PRESET_NAME_KEYS[hex]) })),
     [t],
   );
+
+  const colorPickerLabels = React.useMemo(() => ({
+    resetLabel: t('themeSettingsCard.follow-the-theme-preset'),
+    defaultBadgeLabel: t('themeSettingsCard.follow-the-theme-preset'),
+    hexInputLabel: t('themeSettingsCard.hex-color-input'),
+    eyedropperLabel: t('themeSettingsCard.pick-color-from-screen'),
+    padAriaLabel: t('themeSettingsCard.color-pad-aria-label'),
+    padRoleDescription: t('themeSettingsCard.color-pad-role-description'),
+    padValueText: (saturation: number, brightness: number) =>
+      t('themeSettingsCard.color-pad-value-text', { saturation, brightness }),
+    hueAriaLabel: t('themeSettingsCard.color-hue-aria-label'),
+  }), [t]);
 
   const colorTokenConfigs: readonly ColorTokenConfig[] = React.useMemo(
     () => [
@@ -556,10 +568,7 @@ export const ThemeSettingsCard: React.FC<ThemeSettingsCardProps> = ({ t }) => {
                         onReset={() => updateThemeTokens({ accentColor: null })}
                         presets={accentColorPresets}
                         ariaLabel={t('themeSettingsCard.custom-accent-color')}
-                        resetLabel={t('themeSettingsCard.follow-the-theme-preset')}
-                        defaultBadgeLabel={t('themeSettingsCard.follow-the-theme-preset')}
-                        hexInputLabel={t('themeSettingsCard.hex-color-input')}
-                        eyedropperLabel={t('themeSettingsCard.pick-color-from-screen')}
+                        {...colorPickerLabels}
                         className="min-w-40"
                       />
                     </div>
@@ -577,11 +586,8 @@ export const ThemeSettingsCard: React.FC<ThemeSettingsCardProps> = ({ t }) => {
                         onReset={() => updateThemeTokens({ [config.key]: null })}
                         presets={config.presets}
                         ariaLabel={t(config.labelKey)}
-                        resetLabel={t('themeSettingsCard.follow-the-theme-preset')}
-                        defaultBadgeLabel={t('themeSettingsCard.follow-the-theme-preset')}
-                        hexInputLabel={t('themeSettingsCard.hex-color-input')}
-                        eyedropperLabel={t('themeSettingsCard.pick-color-from-screen')}
-                        className="w-44"
+                        {...colorPickerLabels}
+                        className="w-52"
                       />
                     </div>
                   ))}

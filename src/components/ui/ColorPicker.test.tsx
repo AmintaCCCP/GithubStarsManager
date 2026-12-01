@@ -343,9 +343,111 @@ describe('ColorPicker', () => {
     await user.click(dropperBtn);
 
     await waitFor(() => {
-      expect(openMock).toHaveBeenCalledTimes(1);
+      expect(openMock).toHaveBeenCalledWith({ signal: expect.any(AbortSignal) });
       expect(onChangeSpy).toHaveBeenCalledWith('#aabbcc');
     });
+  });
+
+  it('aborts pending EyeDropper call on unmount and ignores late resolution', async () => {
+    const user = userEvent.setup();
+    const onChangeSpy = vi.fn();
+    let capturedSignal: AbortSignal | undefined;
+    let resolveOpen!: (value: { sRGBHex: string }) => void;
+
+    const openMock = vi.fn((options?: { signal?: AbortSignal }) => {
+      capturedSignal = options?.signal;
+      return new Promise<{ sRGBHex: string }>((resolve) => {
+        resolveOpen = resolve;
+      });
+    });
+    (window as unknown as { EyeDropper?: unknown }).EyeDropper = vi.fn(function MockEyeDropper() {
+      return { open: openMock };
+    });
+
+    const { unmount } = render(<ControlledColorPicker onChangeSpy={onChangeSpy} />);
+    await user.click(screen.getByRole('button', { name: 'Accent color' }));
+    await user.click(screen.getByRole('button', { name: 'Pick color from screen' }));
+
+    expect(capturedSignal).toBeInstanceOf(AbortSignal);
+    expect(capturedSignal?.aborted).toBe(false);
+
+    unmount();
+    expect(capturedSignal?.aborted).toBe(true);
+
+    resolveOpen({ sRGBHex: '#112233' });
+    await Promise.resolve();
+    expect(onChangeSpy).not.toHaveBeenCalled();
+  });
+
+  it('resets invalid hex draft and focus state when closing via Escape', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <ColorPicker
+        value="#2563eb"
+        fallbackColor="#000000"
+        onChange={onChange}
+        ariaLabel="Accent color"
+      />,
+    );
+
+    const trigger = screen.getByRole('button', { name: 'Accent color' });
+    await user.click(trigger);
+
+    const hexInput = screen.getByRole('textbox', { name: 'Hex color' });
+    await user.clear(hexInput);
+    await user.type(hexInput, 'zzzzzz');
+    expect(hexInput).toHaveAttribute('aria-invalid', 'true');
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('textbox', { name: 'Hex color' })).not.toBeInTheDocument();
+    });
+
+    // External value change while closed should sync properly because isInputFocused was reset
+    rerender(
+      <ColorPicker
+        value="#10b981"
+        fallbackColor="#000000"
+        onChange={onChange}
+        ariaLabel="Accent color"
+      />,
+    );
+
+    await user.click(trigger);
+    const reopenedInput = screen.getByRole('textbox', { name: 'Hex color' });
+    expect(reopenedInput).toHaveValue('#10b981');
+    expect(reopenedInput).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('supports custom localized ARIA labels and 8-column preset grid', async () => {
+    const user = userEvent.setup();
+    const eightPresets = Array.from({ length: 8 }, (_, idx) => ({
+      hex: `#11111${idx}`,
+      label: `Color ${idx + 1}`,
+    }));
+    render(
+      <ColorPicker
+        value="#ff0000"
+        fallbackColor="#000000"
+        onChange={vi.fn()}
+        presets={eightPresets}
+        ariaLabel="Couleur"
+        padAriaLabel="Saturation et luminosité"
+        padRoleDescription="Sélecteur 2D"
+        padValueText={(s, v) => `S ${s}% / B ${v}%`}
+        hueAriaLabel="Teinte"
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Couleur' }));
+    const pad = screen.getByRole('slider', { name: 'Saturation et luminosité' });
+    expect(pad).toHaveAttribute('aria-roledescription', 'Sélecteur 2D');
+    expect(pad).toHaveAttribute('aria-valuetext', 'S 100% / B 100%');
+    expect(screen.getByRole('slider', { name: 'Teinte' })).toBeInTheDocument();
+
+    const firstSwatch = screen.getByRole('button', { name: 'Color 1 (#111110)' });
+    expect(firstSwatch.parentElement).toHaveClass('grid-cols-8');
   });
 
   it('preserves hue slider position when adjusting hue on white (#ffffff)', async () => {

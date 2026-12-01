@@ -1287,7 +1287,11 @@
     "shadow-strength-default": "Seguir el tema",
     "shadow-strength-none": "Ninguna",
     "shadow-strength-subtle": "Sutil",
-    "shadow-strength-strong": "Intensa"
+    "shadow-strength-strong": "Intensa",
+    "color-pad-aria-label": "Saturación y brillo",
+    "color-pad-role-description": "Panel de color 2D",
+    "color-pad-value-text": "Saturación {{saturation}} %, brillo {{brightness}} %",
+    "color-hue-aria-label": "Tono"
   },
   "vectorSearchSettings": {
     "vector-semantic-search": "Búsqueda semántica vectorial",

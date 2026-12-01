@@ -197,7 +197,7 @@ describe('ThemeSettingsCard', () => {
     expect(mocks.state.themeTokens).toMatchObject({ accentColor: '#16a34a', radius: 'default' });
 
     const radiusTrigger = screen.getByRole('combobox', { name: '圆角' });
-    expect(radiusTrigger).toHaveClass('h-control', 'w-44', 'justify-between', 'text-left', '[&>span]:text-left');
+    expect(radiusTrigger).toHaveClass('h-control', 'w-52', 'justify-between', 'text-left', '[&>span]:text-left');
 
     await selectRadixOption(user, '字体', '等宽字体');
     expect(mocks.state.themeTokens).toMatchObject({ fontFamily: 'mono' });
@@ -245,6 +245,8 @@ describe('ThemeSettingsCard', () => {
     expect(accentPickerTrigger).toHaveTextContent('跟随主题预设');
     await user.click(accentPickerTrigger);
     expect(await screen.findByRole('textbox', { name: '十六进制色值' })).toHaveValue(expectedAccentHex!);
+    expect(screen.getByRole('slider', { name: '饱和度与亮度' })).toHaveAttribute('aria-roledescription', '二维取色板');
+    expect(screen.getByRole('slider', { name: '色相' })).toBeInTheDocument();
   });
 
   it('updates and resets accent, background, surface, text, and border colors via ColorPicker', async () => {

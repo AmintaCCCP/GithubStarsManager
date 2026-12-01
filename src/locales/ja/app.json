@@ -1287,7 +1287,11 @@
     "shadow-strength-default": "テーマプリセットに従う",
     "shadow-strength-none": "なし",
     "shadow-strength-subtle": "控えめ",
-    "shadow-strength-strong": "強い"
+    "shadow-strength-strong": "強い",
+    "color-pad-aria-label": "彩度と明度",
+    "color-pad-role-description": "2D カラーパッド",
+    "color-pad-value-text": "彩度 {{saturation}}%、明度 {{brightness}}%",
+    "color-hue-aria-label": "色相"
   },
   "vectorSearchSettings": {
     "vector-semantic-search": "ベクトル意味検索",

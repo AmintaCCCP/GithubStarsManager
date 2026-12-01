@@ -16,6 +16,10 @@ export interface ColorPickerProps {
   defaultBadgeLabel?: string;
   hexInputLabel?: string;
   eyedropperLabel?: string;
+  padAriaLabel?: string;
+  padRoleDescription?: string;
+  padValueText?: (saturation: number, brightness: number) => string;
+  hueAriaLabel?: string;
   disabled?: boolean;
   className?: string;
 }
@@ -41,6 +45,8 @@ interface WindowWithEyeDropper extends Window {
 }
 
 const DEFAULT_FALLBACK_HEX = '#000000';
+const DEFAULT_PAD_VALUE_TEXT = (saturation: number, brightness: number) =>
+  `Saturation ${saturation}%, Brightness ${brightness}%`;
 const HUE_GRADIENT =
   'linear-gradient(to right, #ff0000 0%, #ffff00 17%, #00ff00 33%, #00ffff 50%, #0000ff 67%, #ff00ff 83%, #ff0000 100%)';
 
@@ -169,6 +175,10 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
   defaultBadgeLabel,
   hexInputLabel = 'Hex color',
   eyedropperLabel = 'Pick color from screen',
+  padAriaLabel = 'Saturation and brightness',
+  padRoleDescription = '2D color pad',
+  padValueText = DEFAULT_PAD_VALUE_TEXT,
+  hueAriaLabel = 'Hue',
   disabled = false,
   className,
 }) => {
@@ -184,6 +194,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
   const isDraggingPadRef = React.useRef(false);
   const isDraggingHueRef = React.useRef(false);
   const prevDisplayHexRef = React.useRef(displayHex);
+  const eyeDropperAbortRef = React.useRef<AbortController | null>(null);
 
   // Sync HSV only when the external color prop changes to a value that differs from the current HSV.
   React.useEffect(() => {
@@ -388,13 +399,30 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
   const supportsEyeDropper =
     typeof window !== 'undefined' && 'EyeDropper' in window;
 
+  React.useEffect(() => {
+    if (disabled) {
+      eyeDropperAbortRef.current?.abort();
+      eyeDropperAbortRef.current = null;
+      setIsInputFocused(false);
+    }
+  }, [disabled]);
+
+  React.useEffect(() => () => {
+    eyeDropperAbortRef.current?.abort();
+    eyeDropperAbortRef.current = null;
+  }, []);
+
   const handleEyeDropperClick = async () => {
     if (disabled || !supportsEyeDropper) return;
     const EyeDropperCtor = (window as WindowWithEyeDropper).EyeDropper;
     if (!EyeDropperCtor) return;
+    eyeDropperAbortRef.current?.abort();
+    const controller = new AbortController();
+    eyeDropperAbortRef.current = controller;
     try {
       const dropper = new EyeDropperCtor();
-      const result = await dropper.open();
+      const result = await dropper.open({ signal: controller.signal });
+      if (controller.signal.aborted) return;
       const picked = normalizeHex(result?.sRGBHex);
       if (picked) {
         setHsv(hexToHsv(picked));
@@ -403,7 +431,20 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
       }
     } catch {
       // User cancelled EyeDropper or platform aborted.
+    } finally {
+      if (eyeDropperAbortRef.current === controller) {
+        eyeDropperAbortRef.current = null;
+      }
     }
+  };
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (disabled) return;
+    if (!nextOpen) {
+      setIsInputFocused(false);
+      setHexDraft(displayHex);
+    }
+    setOpen(nextOpen);
   };
 
   const isFollowingPreset = normalizedValue === null;
@@ -416,7 +457,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
   const roundedH = Math.round(hsv.h);
 
   return (
-    <Popover open={open && !disabled} onOpenChange={(nextOpen) => !disabled && setOpen(nextOpen)}>
+    <Popover open={open && !disabled} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -450,18 +491,18 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
 
       <PopoverContent
         align="start"
-        className="popover-styled bg-floating shadow-elev-2 rounded-lg w-64 p-3 space-y-3"
+        className="popover-styled bg-floating shadow-elev-2 rounded-lg w-[17rem] p-3 space-y-3"
       >
         {/* 2D Saturation / Value gradient pad */}
         <div
           role="slider"
           tabIndex={disabled ? -1 : 0}
-          aria-label="Saturation and brightness"
-          aria-roledescription="2D color pad"
+          aria-label={padAriaLabel}
+          aria-roledescription={padRoleDescription}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={roundedS}
-          aria-valuetext={`Saturation ${roundedS}%, Brightness ${roundedV}%`}
+          aria-valuetext={padValueText(roundedS, roundedV)}
           onPointerDown={handlePadPointerDown}
           onPointerMove={handlePadPointerMove}
           onPointerUp={handlePadPointerEnd}
@@ -495,7 +536,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
         <div
           role="slider"
           tabIndex={disabled ? -1 : 0}
-          aria-label="Hue"
+          aria-label={hueAriaLabel}
           aria-valuemin={0}
           aria-valuemax={360}
           aria-valuenow={roundedH}
@@ -577,7 +618,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
 
         {/* Optional preset swatches grid */}
         {presets && presets.length > 0 && (
-          <div className="grid grid-cols-7 gap-2 border-t border-[var(--border-subtle)] pt-2.5">
+          <div className="grid grid-cols-8 gap-2 border-t border-[var(--border-subtle)] pt-2.5">
             {presets.map((preset, index) => {
               const presetHex = normalizeHex(preset.hex) ?? DEFAULT_FALLBACK_HEX;
               const isSelected = normalizedValue === presetHex;

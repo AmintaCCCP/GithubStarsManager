@@ -1287,7 +1287,11 @@
     "shadow-strength-default": "Suivre le thème",
     "shadow-strength-none": "Aucune",
     "shadow-strength-subtle": "Subtile",
-    "shadow-strength-strong": "Marquée"
+    "shadow-strength-strong": "Marquée",
+    "color-pad-aria-label": "Saturation et luminosité",
+    "color-pad-role-description": "Sélecteur de couleur 2D",
+    "color-pad-value-text": "Saturation {{saturation}} %, luminosité {{brightness}} %",
+    "color-hue-aria-label": "Teinte"
   },
   "vectorSearchSettings": {
     "vector-semantic-search": "Recherche sémantique vectorielle",

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   ACCENT_PRESETS,
   BACKGROUND_PRESETS,
@@ -182,6 +182,7 @@ describe('themeTokenStyle', () => {
       '--popover-foreground': null,
       '--secondary-foreground': null,
       '--accent-foreground': null,
+      '--muted-foreground': null,
       '--border': null,
       '--input': null,
       '--border-subtle': null,
@@ -243,14 +244,25 @@ describe('themeTokenStyle', () => {
     expect(both.variables['--primary-emphasis']).toBe(both.variables['--primary']);
   });
 
-  it('maps textColor to all foreground variables', () => {
-    const style = themeTokenStyle({ ...DEFAULT_THEME_TOKENS, textColor: '#1e293b' });
+  it('maps textColor to all foreground variables and derives readable --muted-foreground', () => {
+    const lightStyle = themeTokenStyle({ ...DEFAULT_THEME_TOKENS, textColor: '#1e293b' }, '0 0% 100%');
     const expected = hexToHslTriplet('#1e293b');
-    expect(style.variables['--foreground']).toBe(expected);
-    expect(style.variables['--card-foreground']).toBe(expected);
-    expect(style.variables['--popover-foreground']).toBe(expected);
-    expect(style.variables['--secondary-foreground']).toBe(expected);
-    expect(style.variables['--accent-foreground']).toBe(expected);
+    expect(lightStyle.variables['--foreground']).toBe(expected);
+    expect(lightStyle.variables['--card-foreground']).toBe(expected);
+    expect(lightStyle.variables['--popover-foreground']).toBe(expected);
+    expect(lightStyle.variables['--secondary-foreground']).toBe(expected);
+    expect(lightStyle.variables['--accent-foreground']).toBe(expected);
+    expect(lightStyle.variables['--muted-foreground']).toMatch(/^\d+(\.\d+)? \d+(\.\d+)?% \d+(\.\d+)?%$/);
+    expect(lightStyle.variables['--muted-foreground']).not.toBe(expected);
+
+    const darkStyle = themeTokenStyle({
+      ...DEFAULT_THEME_TOKENS,
+      surfaceColor: '#182132',
+      textColor: '#f8fafc',
+    });
+    expect(darkStyle.variables['--muted-foreground']).toMatch(/^\d+(\.\d+)? \d+(\.\d+)?% \d+(\.\d+)?%$/);
+    expect(darkStyle.variables['--muted-foreground']).not.toBe(hexToHslTriplet('#f8fafc'));
+    expect(darkStyle.variables['--muted-foreground']).not.toBe(lightStyle.variables['--muted-foreground']);
   });
 
   it('maps borderColor and borderContrast independently and together', () => {
@@ -394,6 +406,7 @@ describe('applyThemeTokens', () => {
       '--popover-foreground',
       '--secondary-foreground',
       '--accent-foreground',
+      '--muted-foreground',
       '--border',
       '--input',
       '--border-subtle',
@@ -412,5 +425,14 @@ describe('applyThemeTokens', () => {
     }
     expect(element.style.fontSize).toBe('');
     expect(element.dataset.animation).toBeUndefined();
+  });
+
+  it('returns early without throwing when document is undefined and root is omitted', () => {
+    vi.stubGlobal('document', undefined);
+    try {
+      expect(() => applyThemeTokens(DEFAULT_THEME_TOKENS)).not.toThrow();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

@@ -1287,7 +1287,11 @@
     "shadow-strength-default": "跟随主题预设",
     "shadow-strength-none": "无",
     "shadow-strength-subtle": "柔和",
-    "shadow-strength-strong": "强烈"
+    "shadow-strength-strong": "强烈",
+    "color-pad-aria-label": "饱和度与亮度",
+    "color-pad-role-description": "二维取色板",
+    "color-pad-value-text": "饱和度 {{saturation}}%，亮度 {{brightness}}%",
+    "color-hue-aria-label": "色相"
   },
   "vectorSearchSettings": {
     "vector-semantic-search": "向量语义搜索",
