@@ -193,6 +193,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
 
   const isDraggingPadRef = React.useRef(false);
   const isDraggingHueRef = React.useRef(false);
+  const isDraftDirtyRef = React.useRef(false);
   const prevDisplayHexRef = React.useRef(displayHex);
   const eyeDropperAbortRef = React.useRef<AbortController | null>(null);
 
@@ -209,6 +210,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
   React.useEffect(() => {
     if (!isInputFocused) {
       setHexDraft(displayHex);
+      isDraftDirtyRef.current = false;
     }
   }, [displayHex, isInputFocused]);
 
@@ -222,6 +224,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
       setHsv(clamped);
       const nextHex = hsvToHex(clamped.h, clamped.s, clamped.v);
       setHexDraft(nextHex);
+      isDraftDirtyRef.current = false;
       if (nextHex !== normalizedValue) {
         onChange(nextHex);
       }
@@ -359,8 +362,14 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
     commitHsv({ h: nextH, s: hsv.s, v: hsv.v });
   };
 
+  const handleHexInputFocus = () => {
+    isDraftDirtyRef.current = false;
+    setIsInputFocused(true);
+  };
+
   const handleHexInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const nextRaw = event.target.value;
+    isDraftDirtyRef.current = true;
     setHexDraft(nextRaw);
     const parsed = parseStrictHex6(nextRaw);
     if (parsed) {
@@ -371,7 +380,13 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
     }
   };
 
-  const syncHexInput = () => {
+  const commitHexDraft = () => {
+    if (!isDraftDirtyRef.current) {
+      setHexDraft(displayHex);
+      isDraftDirtyRef.current = false;
+      return;
+    }
+    isDraftDirtyRef.current = false;
     const parsed = parseStrictHex6(hexDraft);
     if (parsed) {
       setHexDraft(parsed);
@@ -386,13 +401,13 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
 
   const handleHexInputBlur = () => {
     setIsInputFocused(false);
-    syncHexInput();
+    commitHexDraft();
   };
 
   const handleHexInputKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter') {
       event.preventDefault();
-      syncHexInput();
+      commitHexDraft();
     }
   };
 
@@ -403,6 +418,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
     if (disabled) {
       eyeDropperAbortRef.current?.abort();
       eyeDropperAbortRef.current = null;
+      isDraftDirtyRef.current = false;
       setIsInputFocused(false);
     }
   }, [disabled]);
@@ -427,6 +443,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
       if (picked) {
         setHsv(hexToHsv(picked));
         setHexDraft(picked);
+        isDraftDirtyRef.current = false;
         onChange(picked);
       }
     } catch {
@@ -441,6 +458,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
   const handleOpenChange = (nextOpen: boolean) => {
     if (disabled) return;
     if (!nextOpen) {
+      isDraftDirtyRef.current = false;
       setIsInputFocused(false);
       setHexDraft(displayHex);
     }
@@ -571,7 +589,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
             aria-label={hexInputLabel}
             aria-invalid={isDraftInvalid || undefined}
             value={hexDraft}
-            onFocus={() => setIsInputFocused(true)}
+            onFocus={handleHexInputFocus}
             onChange={handleHexInputChange}
             onBlur={handleHexInputBlur}
             onKeyDown={handleHexInputKeyDown}
@@ -603,7 +621,10 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
               disabled={disabled}
               aria-label={resetLabel}
               title={resetLabel}
-              onClick={onReset}
+              onClick={() => {
+                isDraftDirtyRef.current = false;
+                onReset();
+              }}
               className={cn(
                 'size-control shrink-0',
                 isFollowingPreset
@@ -632,6 +653,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
                   aria-pressed={isSelected}
                   title={label}
                   onClick={() => {
+                    isDraftDirtyRef.current = false;
                     setHsv(hexToHsv(presetHex));
                     setHexDraft(presetHex);
                     onChange(presetHex);

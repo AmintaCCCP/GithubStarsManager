@@ -28,7 +28,6 @@ import {
   TEXT_PRESETS,
   hslTripletToHex,
   type ThemeBorderContrast,
-  type ThemeColorPreset,
   type ThemeDensity,
   type ThemeFontFamily,
   type ThemeRadius,
@@ -131,7 +130,7 @@ interface ColorTokenConfig {
   key: ColorTokenKey;
   labelKey: string;
   fallbackColor: string;
-  presets: readonly ThemeColorPreset[];
+  presets: readonly { hex: string; label: string }[];
 }
 
 const THEME_PRESET_LABEL_KEYS: Partial<Record<ThemePresetId, string>> = {
@@ -230,28 +229,28 @@ export const ThemeSettingsCard: React.FC<ThemeSettingsCardProps> = ({ t }) => {
         key: 'backgroundColor',
         labelKey: 'themeSettingsCard.background-color',
         fallbackColor: presetBackgroundColor,
-        presets: BACKGROUND_PRESETS,
+        presets: BACKGROUND_PRESETS.map((preset) => ({ hex: preset.hex, label: t(preset.labelKey) })),
       },
       {
         key: 'surfaceColor',
         labelKey: 'themeSettingsCard.surface-color',
         fallbackColor: presetSurfaceColor,
-        presets: SURFACE_PRESETS,
+        presets: SURFACE_PRESETS.map((preset) => ({ hex: preset.hex, label: t(preset.labelKey) })),
       },
       {
         key: 'textColor',
         labelKey: 'themeSettingsCard.text-color',
         fallbackColor: presetTextColor,
-        presets: TEXT_PRESETS,
+        presets: TEXT_PRESETS.map((preset) => ({ hex: preset.hex, label: t(preset.labelKey) })),
       },
       {
         key: 'borderColor',
         labelKey: 'themeSettingsCard.border-color',
         fallbackColor: presetBorderColor,
-        presets: BORDER_PRESETS,
+        presets: BORDER_PRESETS.map((preset) => ({ hex: preset.hex, label: t(preset.labelKey) })),
       },
     ],
-    [presetBackgroundColor, presetBorderColor, presetSurfaceColor, presetTextColor],
+    [presetBackgroundColor, presetBorderColor, presetSurfaceColor, presetTextColor, t],
   );
 
   const fontFamilyOptions = React.useMemo(

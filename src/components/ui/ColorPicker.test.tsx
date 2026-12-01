@@ -461,4 +461,53 @@ describe('ColorPicker', () => {
     expect(hueSlider).toHaveAttribute('aria-valuenow', '15');
     expect(hueSlider).toHaveAttribute('aria-valuetext', '15°');
   });
+
+  it('does not call onChange when focusing and blurring hex input without editing while value is null', async () => {
+    const user = userEvent.setup();
+    const onChangeSpy = vi.fn();
+    render(
+      <ControlledColorPicker
+        initialValue={null}
+        fallbackColor="#3b82f6"
+        defaultBadgeLabel="Follow preset"
+        onChangeSpy={onChangeSpy}
+      />,
+    );
+
+    const trigger = screen.getByRole('button', { name: 'Accent color' });
+    await user.click(trigger);
+
+    const hexInput = screen.getByRole('textbox', { name: 'Hex color' });
+    expect(hexInput).toHaveValue('#3b82f6');
+
+    await user.click(hexInput);
+    await user.keyboard('{Enter}');
+    await user.tab();
+
+    expect(onChangeSpy).not.toHaveBeenCalled();
+    expect(trigger).toHaveTextContent('Follow preset');
+  });
+
+  it('calls onChange with fallbackColor when actively editing the hex input to match fallbackColor while value is null', async () => {
+    const user = userEvent.setup();
+    const onChangeSpy = vi.fn();
+    render(
+      <ControlledColorPicker
+        initialValue={null}
+        fallbackColor="#3b82f6"
+        defaultBadgeLabel="Follow preset"
+        onChangeSpy={onChangeSpy}
+      />,
+    );
+
+    const trigger = screen.getByRole('button', { name: 'Accent color' });
+    await user.click(trigger);
+
+    const hexInput = screen.getByRole('textbox', { name: 'Hex color' });
+    await user.clear(hexInput);
+    await user.type(hexInput, '#3b82f6{Enter}');
+
+    expect(onChangeSpy).toHaveBeenCalledWith('#3b82f6');
+    expect(trigger).toHaveTextContent('#3b82f6');
+  });
 });

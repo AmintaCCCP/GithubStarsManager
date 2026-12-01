@@ -42,7 +42,7 @@ export const DEFAULT_THEME_TOKENS: ThemeTokens = {
 
 export interface ThemeColorPreset {
   hex: string;
-  label: string;
+  labelKey: string;
 }
 
 /** 可选的强调色（与主题预设的色相拉开，深浅两种模式都能看清）。 */
@@ -63,47 +63,47 @@ export const ACCENT_PRESET_NAME_KEYS: Record<(typeof ACCENT_PRESETS)[number], st
 };
 
 export const BACKGROUND_PRESETS: readonly ThemeColorPreset[] = [
-  { hex: '#f8fafc', label: 'Slate 50' },
-  { hex: '#f4f1ea', label: 'Warm Paper' },
-  { hex: '#eef2f6', label: 'Cool Mist' },
-  { hex: '#ffffff', label: 'Pure White' },
-  { hex: '#0f172a', label: 'Slate 900' },
-  { hex: '#111827', label: 'Gray 900' },
-  { hex: '#18181b', label: 'Zinc 900' },
-  { hex: '#09090b', label: 'Obsidian' },
+  { hex: '#f8fafc', labelKey: 'themeSettingsCard.preset-color-slate-50' },
+  { hex: '#f4f1ea', labelKey: 'themeSettingsCard.preset-color-warm-paper' },
+  { hex: '#eef2f6', labelKey: 'themeSettingsCard.preset-color-cool-mist' },
+  { hex: '#ffffff', labelKey: 'themeSettingsCard.preset-color-pure-white' },
+  { hex: '#0f172a', labelKey: 'themeSettingsCard.preset-color-slate-900' },
+  { hex: '#111827', labelKey: 'themeSettingsCard.preset-color-gray-900' },
+  { hex: '#18181b', labelKey: 'themeSettingsCard.preset-color-zinc-900' },
+  { hex: '#09090b', labelKey: 'themeSettingsCard.preset-color-obsidian' },
 ] as const;
 
 export const SURFACE_PRESETS: readonly ThemeColorPreset[] = [
-  { hex: '#ffffff', label: 'Pure White' },
-  { hex: '#fcfaf5', label: 'Ivory Card' },
-  { hex: '#f1f5f9', label: 'Slate 100' },
-  { hex: '#e2e8f0', label: 'Slate 200' },
-  { hex: '#182132', label: 'Slate 850' },
-  { hex: '#1f2937', label: 'Gray 800' },
-  { hex: '#27272a', label: 'Zinc 800' },
-  { hex: '#141417', label: 'Charcoal' },
+  { hex: '#ffffff', labelKey: 'themeSettingsCard.preset-color-pure-white' },
+  { hex: '#fcfaf5', labelKey: 'themeSettingsCard.preset-color-ivory-card' },
+  { hex: '#f1f5f9', labelKey: 'themeSettingsCard.preset-color-slate-100' },
+  { hex: '#e2e8f0', labelKey: 'themeSettingsCard.preset-color-slate-200' },
+  { hex: '#182132', labelKey: 'themeSettingsCard.preset-color-slate-850' },
+  { hex: '#1f2937', labelKey: 'themeSettingsCard.preset-color-gray-800' },
+  { hex: '#27272a', labelKey: 'themeSettingsCard.preset-color-zinc-800' },
+  { hex: '#141417', labelKey: 'themeSettingsCard.preset-color-charcoal' },
 ] as const;
 
 export const TEXT_PRESETS: readonly ThemeColorPreset[] = [
-  { hex: '#0f172a', label: 'Slate 900' },
-  { hex: '#1e293b', label: 'Slate 800' },
-  { hex: '#1c1917', label: 'Stone 900' },
-  { hex: '#334155', label: 'Slate 700' },
-  { hex: '#f8fafc', label: 'Slate 50' },
-  { hex: '#e2e8f0', label: 'Slate 200' },
-  { hex: '#f4f4f5', label: 'Zinc 100' },
-  { hex: '#e7e5e4', label: 'Stone 200' },
+  { hex: '#0f172a', labelKey: 'themeSettingsCard.preset-color-slate-900' },
+  { hex: '#1e293b', labelKey: 'themeSettingsCard.preset-color-slate-800' },
+  { hex: '#1c1917', labelKey: 'themeSettingsCard.preset-color-stone-900' },
+  { hex: '#334155', labelKey: 'themeSettingsCard.preset-color-slate-700' },
+  { hex: '#f8fafc', labelKey: 'themeSettingsCard.preset-color-slate-50' },
+  { hex: '#e2e8f0', labelKey: 'themeSettingsCard.preset-color-slate-200' },
+  { hex: '#f4f4f5', labelKey: 'themeSettingsCard.preset-color-zinc-100' },
+  { hex: '#e7e5e4', labelKey: 'themeSettingsCard.preset-color-stone-200' },
 ] as const;
 
 export const BORDER_PRESETS: readonly ThemeColorPreset[] = [
-  { hex: '#e2e8f0', label: 'Slate 200' },
-  { hex: '#cbd5e1', label: 'Slate 300' },
-  { hex: '#d6d3d1', label: 'Stone 300' },
-  { hex: '#94a3b8', label: 'Slate 400' },
-  { hex: '#475569', label: 'Slate 600' },
-  { hex: '#334155', label: 'Slate 700' },
-  { hex: '#27272a', label: 'Zinc 800' },
-  { hex: '#3f3f46', label: 'Zinc 700' },
+  { hex: '#e2e8f0', labelKey: 'themeSettingsCard.preset-color-slate-200' },
+  { hex: '#cbd5e1', labelKey: 'themeSettingsCard.preset-color-slate-300' },
+  { hex: '#d6d3d1', labelKey: 'themeSettingsCard.preset-color-stone-300' },
+  { hex: '#94a3b8', labelKey: 'themeSettingsCard.preset-color-slate-400' },
+  { hex: '#475569', labelKey: 'themeSettingsCard.preset-color-slate-600' },
+  { hex: '#334155', labelKey: 'themeSettingsCard.preset-color-slate-700' },
+  { hex: '#27272a', labelKey: 'themeSettingsCard.preset-color-zinc-800' },
+  { hex: '#3f3f46', labelKey: 'themeSettingsCard.preset-color-zinc-700' },
 ] as const;
 
 export const FONT_SCALE_OPTIONS = [0.9, 1, 1.1, 1.25] as const;
@@ -369,6 +369,55 @@ export const pickAccentEmphasis = (
   return selectedTriplet;
 };
 
+/**
+ * Adjust accent lightness to achieve minimum contrast on both primary (card) and
+ * secondary (background) surfaces when possible, falling back to the primary
+ * surface if no single lightness satisfies both.
+ */
+export const pickAccentEmphasisForSurfaces = (
+  hex: string,
+  primarySurface: string,
+  secondarySurface: string,
+  minimumContrast = 4.5,
+): string | null => {
+  if (primarySurface === secondarySurface) {
+    return pickAccentEmphasis(hex, primarySurface, minimumContrast);
+  }
+  const accent = parseHex(hex);
+  const primary = parseHslTriplet(primarySurface);
+  const secondary = parseHslTriplet(secondarySurface);
+  const selectedTriplet = hexToHslTriplet(hex);
+  if (!accent || !primary || !selectedTriplet) return null;
+  if (!secondary) return pickAccentEmphasis(hex, primarySurface, minimumContrast);
+
+  const targetContrast = Math.max(1, minimumContrast);
+  if (
+    contrastRatio(accent, primary) >= targetContrast
+    && contrastRatio(accent, secondary) >= targetContrast
+  ) {
+    return selectedTriplet;
+  }
+
+  const match = HSL_TRIPLET_RE.exec(selectedTriplet);
+  if (!match) return null;
+  const hue = Number(match[1]);
+  const saturation = Number(match[2]);
+  const lightness = Number(match[3]);
+  for (let distance = 0.5; distance <= 100; distance += 0.5) {
+    for (const candidate of [lightness - distance, lightness + distance]) {
+      if (candidate < 0 || candidate > 100) continue;
+      const candidateRgb = hslToRgb(hue, saturation / 100, candidate / 100);
+      if (
+        contrastRatio(candidateRgb, primary) >= targetContrast
+        && contrastRatio(candidateRgb, secondary) >= targetContrast
+      ) {
+        return `${hue} ${saturation}% ${Math.round(candidate * 10) / 10}%`;
+      }
+    }
+  }
+  return pickAccentEmphasis(hex, primarySurface, minimumContrast);
+};
+
 const mixRgb = (
   left: [number, number, number],
   right: [number, number, number],
@@ -448,21 +497,30 @@ const resolveBorderTokens = (
  * 把偏好翻译成"要写到根节点上的东西"。默认值一律用 null，交给调用方删除内联属性，
  * 这样主题预设的值能重新生效。
  */
-export const themeTokenStyle = (tokens: ThemeTokens, surfaceTriplet = '0 0% 100%'): TokenStyle => {
+export const themeTokenStyle = (
+  tokens: ThemeTokens,
+  surfaceTriplet = '0 0% 100%',
+  cardSurfaceTriplet?: string,
+): TokenStyle => {
   const normalized = normalizeThemeTokens(tokens);
   const variables: Record<string, string | null> = {};
 
   const backgroundTriplet = normalized.backgroundColor ? hexToHslTriplet(normalized.backgroundColor) : null;
-  const surfaceTripletValue = normalized.surfaceColor ? hexToHslTriplet(normalized.surfaceColor) : null;
-  const effectiveSurface = surfaceTripletValue ?? backgroundTriplet ?? surfaceTriplet;
+  const surfaceTripletCustom = normalized.surfaceColor ? hexToHslTriplet(normalized.surfaceColor) : null;
+  const effectiveBackgroundSurface = backgroundTriplet ?? surfaceTriplet;
+  const effectiveCardSurface = surfaceTripletCustom ?? cardSurfaceTriplet ?? surfaceTriplet;
 
   variables['--background'] = backgroundTriplet;
-  variables['--card'] = surfaceTripletValue;
-  variables['--popover'] = surfaceTripletValue;
+  variables['--card'] = surfaceTripletCustom;
+  variables['--popover'] = surfaceTripletCustom;
 
   const triplet = normalized.accentColor ? hexToHslTriplet(normalized.accentColor) : null;
-  const emphasis = normalized.accentColor ? pickAccentEmphasis(normalized.accentColor, effectiveSurface) : null;
-  const ring = normalized.accentColor ? pickAccentEmphasis(normalized.accentColor, effectiveSurface, 3) : null;
+  const emphasis = normalized.accentColor
+    ? pickAccentEmphasisForSurfaces(normalized.accentColor, effectiveCardSurface, effectiveBackgroundSurface, 4.5)
+    : null;
+  const ring = normalized.accentColor
+    ? pickAccentEmphasisForSurfaces(normalized.accentColor, effectiveCardSurface, effectiveBackgroundSurface, 3)
+    : null;
   variables['--primary'] = triplet;
   variables['--primary-emphasis'] = emphasis;
   variables['--ring'] = ring;
@@ -477,7 +535,7 @@ export const themeTokenStyle = (tokens: ThemeTokens, surfaceTriplet = '0 0% 100%
   variables['--secondary-foreground'] = textTriplet;
   variables['--accent-foreground'] = textTriplet;
   variables['--muted-foreground'] = normalized.textColor
-    ? deriveMutedForeground(normalized.textColor, effectiveSurface)
+    ? deriveMutedForeground(normalized.textColor, effectiveCardSurface)
     : null;
 
   const borderTriplet = normalized.borderColor ? hexToHslTriplet(normalized.borderColor) : null;
@@ -485,7 +543,7 @@ export const themeTokenStyle = (tokens: ThemeTokens, surfaceTriplet = '0 0% 100%
   variables['--input'] = borderTriplet;
   Object.assign(variables, resolveBorderTokens(borderTriplet, normalized.borderContrast));
 
-  const effectiveSurfaceRgb = parseHslTriplet(effectiveSurface);
+  const effectiveSurfaceRgb = parseHslTriplet(effectiveCardSurface);
   const isDarkSurface = effectiveSurfaceRgb ? relativeLuminance(effectiveSurfaceRgb) < 0.2 : false;
   if (normalized.shadowStrength === 'default') {
     variables['--elev-1'] = null;
@@ -529,12 +587,13 @@ export const applyThemeTokens = (tokens: ThemeTokens, root?: HTMLElement): void 
     target.style.removeProperty('--card');
     target.style.removeProperty('--popover');
   }
-  const computedSurface = typeof getComputedStyle === 'function'
-    ? (getComputedStyle(target).getPropertyValue('--card').trim()
-      || getComputedStyle(target).getPropertyValue('--background').trim())
-    : '';
-  const fallbackSurface = target.classList.contains('dark') ? '220 10.7% 5.5%' : '210 33.3% 99.2%';
-  const style = themeTokenStyle(normalized, computedSurface || fallbackSurface);
+  const computedStyles = typeof getComputedStyle === 'function' ? getComputedStyle(target) : null;
+  const computedBackground = computedStyles ? computedStyles.getPropertyValue('--background').trim() : '';
+  const computedCard = computedStyles ? computedStyles.getPropertyValue('--card').trim() : '';
+  const isDark = target.classList.contains('dark');
+  const bgFallback = isDark ? '220 10.7% 5.5%' : '210 10% 95.3%';
+  const cardFallback = isDark ? '220 10.7% 8%' : '210 33.3% 99.2%';
+  const style = themeTokenStyle(normalized, computedBackground || bgFallback, computedCard || cardFallback);
 
   for (const [name, value] of Object.entries(style.variables)) {
     if (value === null) target.style.removeProperty(name);

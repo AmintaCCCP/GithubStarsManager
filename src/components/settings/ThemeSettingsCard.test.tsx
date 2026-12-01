@@ -312,4 +312,23 @@ describe('ThemeSettingsCard', () => {
 
     expect(mocks.state.themeTokens).toEqual(DEFAULT_THEME_TOKENS);
   });
+
+  it('passes localized color preset labels to ColorPicker popovers', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<ThemeSettingsCard t={t} />);
+    await user.click(screen.getByRole('button', { name: '微调外观' }));
+
+    await user.click(screen.getByRole('button', { name: '背景色' }));
+    expect(await screen.findByRole('button', { name: '石板灰 50 (#f8fafc)' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+
+    await user.click(screen.getByRole('button', { name: '表面色' }));
+    expect(await screen.findByRole('button', { name: '象牙卡 (#fcfaf5)' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+
+    const enT = makeT('en', 'app');
+    rerender(<ThemeSettingsCard t={enT} />);
+    await user.click(screen.getByRole('button', { name: 'Background color' }));
+    expect(await screen.findByRole('button', { name: 'Slate 50 (#f8fafc)' })).toBeInTheDocument();
+  });
 });

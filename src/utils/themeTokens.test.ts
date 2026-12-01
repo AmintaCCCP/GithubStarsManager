@@ -16,9 +16,24 @@ import {
   hslTripletToHex,
   normalizeThemeTokens,
   pickAccentEmphasis,
+  pickAccentEmphasisForSurfaces,
   pickPrimaryForeground,
   themeTokenStyle,
 } from './themeTokens';
+
+const hslTripletToRelativeLuminance = (triplet: string): number => {
+  const hex = hslTripletToHex(triplet)!;
+  const int = Number.parseInt(hex.slice(1), 16);
+  const channels = [((int >> 16) & 0xff) / 255, ((int >> 8) & 0xff) / 255, (int & 0xff) / 255];
+  const toLinear = (ch: number) => (ch <= 0.03928 ? ch / 12.92 : ((ch + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * toLinear(channels[0]) + 0.7152 * toLinear(channels[1]) + 0.0722 * toLinear(channels[2]);
+};
+
+const tripletContrast = (left: string, right: string): number => {
+  const a = hslTripletToRelativeLuminance(left);
+  const b = hslTripletToRelativeLuminance(right);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+};
 
 describe('normalizeThemeTokens', () => {
   it('falls back to defaults for junk input', () => {
@@ -100,7 +115,7 @@ describe('preset and option catalogs', () => {
       expect(presetList.length).toBeGreaterThan(0);
       for (const preset of presetList) {
         expect(hexToHslTriplet(preset.hex)).not.toBeNull();
-        expect(preset.label.length).toBeGreaterThan(0);
+        expect(preset.labelKey).toMatch(/^themeSettingsCard\.preset-color-/);
       }
     }
     expect(FONT_FAMILY_OPTIONS).toEqual(['default', 'system', 'serif', 'mono']);
@@ -240,8 +255,28 @@ describe('themeTokenStyle', () => {
     expect(both.variables['--background']).toBe('0 0% 0%');
     expect(both.variables['--card']).toBe('0 0% 100%');
     expect(both.variables['--popover']).toBe('0 0% 100%');
-    // Surface takes precedence over background, and dark blue is already readable on white
-    expect(both.variables['--primary-emphasis']).toBe(both.variables['--primary']);
+    // Emphasis balances both the white card and black background for readability
+    expect(tripletContrast(both.variables['--primary-emphasis']!, '0 0% 100%')).toBeGreaterThanOrEqual(4.5);
+    expect(tripletContrast(both.variables['--primary-emphasis']!, '0 0% 0%')).toBeGreaterThanOrEqual(4.5);
+
+    // When backgroundColor is black, surfaceColor is null, and the card surface is light,
+    // --primary-emphasis falls back to the light card surface so card accent text stays readable.
+    const lightCardTriplet = '210 33.3% 99.2%';
+    const darkBgLightCard = themeTokenStyle({
+      ...DEFAULT_THEME_TOKENS,
+      accentColor: '#ffff00',
+      backgroundColor: '#000000',
+      surfaceColor: null,
+    }, '0 0% 100%', lightCardTriplet);
+    expect(darkBgLightCard.variables['--background']).toBe('0 0% 0%');
+    expect(darkBgLightCard.variables['--card']).toBeNull();
+    expect(tripletContrast(darkBgLightCard.variables['--primary-emphasis']!, lightCardTriplet)).toBeGreaterThanOrEqual(4.5);
+
+    // Direct helper check when single lightness can satisfy both vs falling back to primary surface
+    expect(pickAccentEmphasisForSurfaces('#2563eb', '0 0% 100%', '210 10% 95.3%', 4.5)).toBe('221.2 83.2% 53.3%');
+    const fallbackOnly = pickAccentEmphasisForSurfaces('#ffff00', lightCardTriplet, '0 0% 0%', 4.5);
+    expect(fallbackOnly).not.toBeNull();
+    expect(tripletContrast(fallbackOnly!, lightCardTriplet)).toBeGreaterThanOrEqual(4.5);
   });
 
   it('maps textColor to all foreground variables and derives readable --muted-foreground', () => {
@@ -434,5 +469,19 @@ describe('applyThemeTokens', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('uses both background and card surfaces when surfaceColor is null and backgroundColor is set', () => {
+    const element = root();
+    applyThemeTokens({
+      ...DEFAULT_THEME_TOKENS,
+      accentColor: '#ffff00',
+      backgroundColor: '#000000',
+      surfaceColor: null,
+    }, element);
+
+    const emphasis = element.style.getPropertyValue('--primary-emphasis');
+    expect(emphasis).not.toBe('');
+    expect(tripletContrast(emphasis, '210 33.3% 99.2%')).toBeGreaterThanOrEqual(4.5);
   });
 });
