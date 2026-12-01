@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
   ACCENT_PRESETS,
+  BACKGROUND_PRESETS,
+  BORDER_CONTRAST_OPTIONS,
+  BORDER_PRESETS,
   DEFAULT_THEME_TOKENS,
+  DENSITY_OPTIONS,
+  FONT_FAMILY_OPTIONS,
+  RADIUS_OPTIONS,
+  SHADOW_STRENGTH_OPTIONS,
+  SURFACE_PRESETS,
+  TEXT_PRESETS,
   applyThemeTokens,
   hexToHslTriplet,
   hslTripletToHex,
@@ -16,23 +25,89 @@ describe('normalizeThemeTokens', () => {
     expect(normalizeThemeTokens(undefined)).toEqual(DEFAULT_THEME_TOKENS);
     expect(normalizeThemeTokens(null)).toEqual(DEFAULT_THEME_TOKENS);
     expect(normalizeThemeTokens('nope')).toEqual(DEFAULT_THEME_TOKENS);
-    expect(normalizeThemeTokens({ accentColor: 'red', radius: 'huge', animation: 'fast', fontScale: 'big' }))
-      .toEqual(DEFAULT_THEME_TOKENS);
+    expect(normalizeThemeTokens([])).toEqual(DEFAULT_THEME_TOKENS);
+    expect(normalizeThemeTokens({
+      accentColor: 'red',
+      backgroundColor: '#fff',
+      surfaceColor: 'rgb(0,0,0)',
+      textColor: 'invalid',
+      borderColor: '123456',
+      fontFamily: 'comic-sans',
+      radius: 'huge',
+      density: 'packed',
+      borderContrast: 'ultra',
+      shadowStrength: 'heavy',
+      animation: 'fast',
+      fontScale: 'big',
+    })).toEqual(DEFAULT_THEME_TOKENS);
   });
 
-  it('keeps valid values and normalizes the accent to lower case', () => {
+  it('remains backward-compatible with old persisted snapshots and normalizes hex casing', () => {
     expect(normalizeThemeTokens({
       accentColor: '  #2563EB  ',
       fontScale: 1.1,
       radius: 'large',
       animation: 'reduced',
-    })).toEqual({ accentColor: '#2563eb', fontScale: 1.1, radius: 'large', animation: 'reduced' });
+    })).toEqual({
+      ...DEFAULT_THEME_TOKENS,
+      accentColor: '#2563eb',
+      fontScale: 1.1,
+      radius: 'large',
+      animation: 'reduced',
+    });
+  });
+
+  it('accepts and normalizes all extended design tokens', () => {
+    expect(normalizeThemeTokens({
+      accentColor: ' #7C3AED ',
+      backgroundColor: ' #0F172A ',
+      surfaceColor: ' #1E293B ',
+      textColor: ' #F8FAFC ',
+      borderColor: ' #334155 ',
+      fontFamily: 'mono',
+      fontScale: 1.25,
+      radius: 'small',
+      density: 'compact',
+      borderContrast: 'strong',
+      shadowStrength: 'none',
+      animation: 'reduced',
+    })).toEqual({
+      accentColor: '#7c3aed',
+      backgroundColor: '#0f172a',
+      surfaceColor: '#1e293b',
+      textColor: '#f8fafc',
+      borderColor: '#334155',
+      fontFamily: 'mono',
+      fontScale: 1.25,
+      radius: 'small',
+      density: 'compact',
+      borderContrast: 'strong',
+      shadowStrength: 'none',
+      animation: 'reduced',
+    });
   });
 
   it('clamps the font scale instead of accepting extremes', () => {
     expect(normalizeThemeTokens({ fontScale: 0.1 }).fontScale).toBe(0.75);
     expect(normalizeThemeTokens({ fontScale: 4 }).fontScale).toBe(1.5);
     expect(normalizeThemeTokens({ fontScale: Number.NaN }).fontScale).toBe(1);
+  });
+});
+
+describe('preset and option catalogs', () => {
+  it('exports valid hex color presets and option arrays', () => {
+    for (const presetList of [BACKGROUND_PRESETS, SURFACE_PRESETS, TEXT_PRESETS, BORDER_PRESETS]) {
+      expect(presetList.length).toBeGreaterThan(0);
+      for (const preset of presetList) {
+        expect(hexToHslTriplet(preset.hex)).not.toBeNull();
+        expect(preset.label.length).toBeGreaterThan(0);
+      }
+    }
+    expect(FONT_FAMILY_OPTIONS).toEqual(['default', 'system', 'serif', 'mono']);
+    expect(RADIUS_OPTIONS).toEqual(['default', 'none', 'small', 'medium', 'large']);
+    expect(DENSITY_OPTIONS).toEqual(['default', 'compact', 'comfortable']);
+    expect(BORDER_CONTRAST_OPTIONS).toEqual(['default', 'subtle', 'strong']);
+    expect(SHADOW_STRENGTH_OPTIONS).toEqual(['default', 'none', 'subtle', 'strong']);
   });
 });
 
@@ -87,16 +162,45 @@ describe('pickAccentEmphasis', () => {
 
 describe('themeTokenStyle', () => {
   it('asks for removal of every variable when everything is default', () => {
-    expect(themeTokenStyle(DEFAULT_THEME_TOKENS)).toEqual({
-      variables: {
-        '--primary': null,
-        '--primary-emphasis': null,
-        '--ring': null,
-        '--primary-foreground': null,
-        '--radius': null,
-      },
-      fontScale: null,
-      animation: 'normal',
+    const style = themeTokenStyle(DEFAULT_THEME_TOKENS);
+    expect(style.fontScale).toBeNull();
+    expect(style.animation).toBe('normal');
+    expect(Object.keys(style.variables).length).toBeGreaterThan(15);
+    for (const value of Object.values(style.variables)) {
+      expect(value).toBeNull();
+    }
+    expect(style.variables).toMatchObject({
+      '--primary': null,
+      '--primary-emphasis': null,
+      '--ring': null,
+      '--primary-foreground': null,
+      '--background': null,
+      '--card': null,
+      '--popover': null,
+      '--foreground': null,
+      '--card-foreground': null,
+      '--popover-foreground': null,
+      '--secondary-foreground': null,
+      '--accent-foreground': null,
+      '--border': null,
+      '--input': null,
+      '--border-subtle': null,
+      '--border-default': null,
+      '--border-alpha-strong': null,
+      '--elev-1': null,
+      '--elev-2': null,
+      '--elev-3': null,
+      '--font-sans': null,
+      '--radius': null,
+      '--gutter': null,
+      '--h-control-sm': null,
+      '--h-control': null,
+      '--h-control-lg': null,
+      '--row-sidebar': null,
+      '--row-menu': null,
+      '--row-list': null,
+      '--app-content-padding-block': null,
+      '--app-route-stack-gap': null,
     });
   });
 
@@ -114,6 +218,110 @@ describe('themeTokenStyle', () => {
     expect(style.variables['--ring']).toBe('142.1 76.2% 36.3%');
   });
 
+  it('maps backgroundColor and surfaceColor and keeps accent emphasis readable on custom surfaces', () => {
+    const bgOnly = themeTokenStyle({
+      ...DEFAULT_THEME_TOKENS,
+      accentColor: '#1e3a8a',
+      backgroundColor: '#000000',
+    }, '0 0% 100%');
+    expect(bgOnly.variables['--background']).toBe('0 0% 0%');
+    expect(bgOnly.variables['--card']).toBeNull();
+    expect(bgOnly.variables['--popover']).toBeNull();
+    // Dark blue accent on black background must be lightened for readability
+    expect(bgOnly.variables['--primary-emphasis']).not.toBe(bgOnly.variables['--primary']);
+
+    const both = themeTokenStyle({
+      ...DEFAULT_THEME_TOKENS,
+      accentColor: '#1e3a8a',
+      backgroundColor: '#000000',
+      surfaceColor: '#ffffff',
+    }, '220 10.7% 5.5%');
+    expect(both.variables['--background']).toBe('0 0% 0%');
+    expect(both.variables['--card']).toBe('0 0% 100%');
+    expect(both.variables['--popover']).toBe('0 0% 100%');
+    // Surface takes precedence over background, and dark blue is already readable on white
+    expect(both.variables['--primary-emphasis']).toBe(both.variables['--primary']);
+  });
+
+  it('maps textColor to all foreground variables', () => {
+    const style = themeTokenStyle({ ...DEFAULT_THEME_TOKENS, textColor: '#1e293b' });
+    const expected = hexToHslTriplet('#1e293b');
+    expect(style.variables['--foreground']).toBe(expected);
+    expect(style.variables['--card-foreground']).toBe(expected);
+    expect(style.variables['--popover-foreground']).toBe(expected);
+    expect(style.variables['--secondary-foreground']).toBe(expected);
+    expect(style.variables['--accent-foreground']).toBe(expected);
+  });
+
+  it('maps borderColor and borderContrast independently and together', () => {
+    const customBorder = themeTokenStyle({ ...DEFAULT_THEME_TOKENS, borderColor: '#3b82f6' });
+    const expectedBorder = hexToHslTriplet('#3b82f6');
+    expect(customBorder.variables['--border']).toBe(expectedBorder);
+    expect(customBorder.variables['--input']).toBe(expectedBorder);
+    expect(customBorder.variables['--border-default']).toContain('var(--border)');
+    expect(customBorder.variables['--border-subtle']).toContain('var(--border)');
+    expect(customBorder.variables['--border-alpha-strong']).toContain('var(--border)');
+
+    const subtle = themeTokenStyle({ ...DEFAULT_THEME_TOKENS, borderContrast: 'subtle' });
+    expect(subtle.variables['--border']).toBeNull();
+    expect(subtle.variables['--input']).toBeNull();
+    expect(subtle.variables['--border-subtle']).toBe('color-mix(in srgb, hsl(var(--foreground)) 4%, transparent)');
+    expect(subtle.variables['--border-default']).toBe('color-mix(in srgb, hsl(var(--foreground)) 6%, transparent)');
+    expect(subtle.variables['--border-alpha-strong']).toBe('color-mix(in srgb, hsl(var(--foreground)) 11%, transparent)');
+
+    const strong = themeTokenStyle({ ...DEFAULT_THEME_TOKENS, borderContrast: 'strong' });
+    expect(strong.variables['--border-subtle']).toBe('color-mix(in srgb, hsl(var(--foreground)) 12%, transparent)');
+    expect(strong.variables['--border-default']).toBe('color-mix(in srgb, hsl(var(--foreground)) 18%, transparent)');
+    expect(strong.variables['--border-alpha-strong']).toBe('color-mix(in srgb, hsl(var(--foreground)) 28%, transparent)');
+  });
+
+  it('maps shadowStrength none, subtle, and strong', () => {
+    const none = themeTokenStyle({ ...DEFAULT_THEME_TOKENS, shadowStrength: 'none' });
+    expect(none.variables['--elev-1']).toBe('0 0 0 1px var(--border-default)');
+    expect(none.variables['--elev-2']).toBe('0 0 0 1px var(--border-default)');
+    expect(none.variables['--elev-3']).toBe('0 0 0 1px var(--border-default)');
+
+    const subtle = themeTokenStyle({ ...DEFAULT_THEME_TOKENS, shadowStrength: 'subtle' });
+    expect(subtle.variables['--elev-1']).toContain('0.025');
+    expect(subtle.variables['--elev-2']).toContain('0.045');
+    expect(subtle.variables['--elev-3']).toContain('0.06');
+
+    const strong = themeTokenStyle({ ...DEFAULT_THEME_TOKENS, shadowStrength: 'strong' });
+    expect(strong.variables['--elev-1']).toContain('0.12');
+    expect(strong.variables['--elev-2']).toContain('0.24');
+    expect(strong.variables['--elev-3']).toContain('0.34');
+  });
+
+  it('maps density compact and comfortable to layout & control height tokens', () => {
+    const compact = themeTokenStyle({ ...DEFAULT_THEME_TOKENS, density: 'compact' });
+    expect(compact.variables['--gutter']).toBe('12px');
+    expect(compact.variables['--h-control-sm']).toBe('22px');
+    expect(compact.variables['--h-control']).toBe('26px');
+    expect(compact.variables['--h-control-lg']).toBe('30px');
+    expect(compact.variables['--row-sidebar']).toBe('24px');
+    expect(compact.variables['--row-menu']).toBe('26px');
+    expect(compact.variables['--row-list']).toBe('32px');
+    expect(compact.variables['--app-content-padding-block']).toBe('0.875rem');
+    expect(compact.variables['--app-route-stack-gap']).toBe('0.75rem');
+
+    const comfortable = themeTokenStyle({ ...DEFAULT_THEME_TOKENS, density: 'comfortable' });
+    expect(comfortable.variables['--gutter']).toBe('20px');
+    expect(comfortable.variables['--h-control-sm']).toBe('28px');
+    expect(comfortable.variables['--h-control']).toBe('32px');
+    expect(comfortable.variables['--h-control-lg']).toBe('36px');
+    expect(comfortable.variables['--row-sidebar']).toBe('32px');
+    expect(comfortable.variables['--row-menu']).toBe('34px');
+    expect(comfortable.variables['--row-list']).toBe('42px');
+    expect(comfortable.variables['--app-content-padding-block']).toBe('1.75rem');
+    expect(comfortable.variables['--app-route-stack-gap']).toBe('1.25rem');
+  });
+
+  it('maps fontFamily system, serif, and mono to --font-sans', () => {
+    expect(themeTokenStyle({ ...DEFAULT_THEME_TOKENS, fontFamily: 'system' }).variables['--font-sans']).toContain('system-ui');
+    expect(themeTokenStyle({ ...DEFAULT_THEME_TOKENS, fontFamily: 'serif' }).variables['--font-sans']).toContain('ui-serif');
+    expect(themeTokenStyle({ ...DEFAULT_THEME_TOKENS, fontFamily: 'mono' }).variables['--font-sans']).toContain('JetBrains Mono');
+  });
+
   it('maps radius and font scale', () => {
     const style = themeTokenStyle({ ...DEFAULT_THEME_TOKENS, radius: 'none', fontScale: 1.25 });
     expect(style.variables['--radius']).toBe('0rem');
@@ -126,24 +334,82 @@ describe('applyThemeTokens', () => {
 
   it('writes inline variables, the root font size and the animation attribute', () => {
     const element = root();
-    applyThemeTokens({ accentColor: '#2563eb', fontScale: 1.25, radius: 'large', animation: 'reduced' }, element);
+    applyThemeTokens({
+      accentColor: '#2563eb',
+      backgroundColor: '#0f172a',
+      surfaceColor: '#1e293b',
+      textColor: '#f8fafc',
+      borderColor: '#334155',
+      fontFamily: 'mono',
+      fontScale: 1.25,
+      radius: 'large',
+      density: 'compact',
+      borderContrast: 'strong',
+      shadowStrength: 'none',
+      animation: 'reduced',
+    }, element);
 
     expect(element.style.getPropertyValue('--primary')).toBe('221.2 83.2% 53.3%');
+    expect(element.style.getPropertyValue('--background')).toBe(hexToHslTriplet('#0f172a'));
+    expect(element.style.getPropertyValue('--card')).toBe(hexToHslTriplet('#1e293b'));
+    expect(element.style.getPropertyValue('--popover')).toBe(hexToHslTriplet('#1e293b'));
+    expect(element.style.getPropertyValue('--foreground')).toBe(hexToHslTriplet('#f8fafc'));
+    expect(element.style.getPropertyValue('--border')).toBe(hexToHslTriplet('#334155'));
+    expect(element.style.getPropertyValue('--font-sans')).toContain('JetBrains Mono');
     expect(element.style.getPropertyValue('--radius')).toBe('0.75rem');
+    expect(element.style.getPropertyValue('--gutter')).toBe('12px');
+    expect(element.style.getPropertyValue('--elev-1')).toBe('0 0 0 1px var(--border-default)');
     expect(element.style.fontSize).toBe('125%');
     expect(element.dataset.animation).toBe('reduced');
   });
 
   it('removes the inline overrides so the theme preset takes over again', () => {
     const element = root();
-    applyThemeTokens({ accentColor: '#2563eb', fontScale: 1.25, radius: 'large', animation: 'reduced' }, element);
+    applyThemeTokens({
+      accentColor: '#2563eb',
+      backgroundColor: '#0f172a',
+      surfaceColor: '#1e293b',
+      textColor: '#f8fafc',
+      borderColor: '#334155',
+      fontFamily: 'serif',
+      fontScale: 1.25,
+      radius: 'large',
+      density: 'comfortable',
+      borderContrast: 'strong',
+      shadowStrength: 'strong',
+      animation: 'reduced',
+    }, element);
     applyThemeTokens(DEFAULT_THEME_TOKENS, element);
 
-    expect(element.style.getPropertyValue('--primary')).toBe('');
-    expect(element.style.getPropertyValue('--ring')).toBe('');
-    expect(element.style.getPropertyValue('--primary-emphasis')).toBe('');
-    expect(element.style.getPropertyValue('--primary-foreground')).toBe('');
-    expect(element.style.getPropertyValue('--radius')).toBe('');
+    for (const variable of [
+      '--primary',
+      '--ring',
+      '--primary-emphasis',
+      '--primary-foreground',
+      '--background',
+      '--card',
+      '--popover',
+      '--foreground',
+      '--card-foreground',
+      '--popover-foreground',
+      '--secondary-foreground',
+      '--accent-foreground',
+      '--border',
+      '--input',
+      '--border-subtle',
+      '--border-default',
+      '--border-alpha-strong',
+      '--elev-1',
+      '--elev-2',
+      '--elev-3',
+      '--font-sans',
+      '--radius',
+      '--gutter',
+      '--h-control',
+      '--row-list',
+    ]) {
+      expect(element.style.getPropertyValue(variable), variable).toBe('');
+    }
     expect(element.style.fontSize).toBe('');
     expect(element.dataset.animation).toBeUndefined();
   });

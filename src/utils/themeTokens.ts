@@ -5,16 +5,45 @@
  * 主题预设是通过 `[data-theme='id']` 的样式表生效的，所以这里用**内联**变量覆盖它，
  * 优先级确定；用户把某项恢复默认时把内联属性删掉，预设的值自动重新生效。
  */
-import type { ThemeAnimation, ThemeRadius, ThemeTokens } from '../types/themeTokens';
+import type {
+  ThemeAnimation,
+  ThemeBorderContrast,
+  ThemeDensity,
+  ThemeFontFamily,
+  ThemeRadius,
+  ThemeShadowStrength,
+  ThemeTokens,
+} from '../types/themeTokens';
 
-export type { ThemeAnimation, ThemeRadius, ThemeTokens } from '../types/themeTokens';
+export type {
+  ThemeAnimation,
+  ThemeBorderContrast,
+  ThemeDensity,
+  ThemeFontFamily,
+  ThemeRadius,
+  ThemeShadowStrength,
+  ThemeTokens,
+} from '../types/themeTokens';
 
 export const DEFAULT_THEME_TOKENS: ThemeTokens = {
   accentColor: null,
+  backgroundColor: null,
+  surfaceColor: null,
+  textColor: null,
+  borderColor: null,
+  fontFamily: 'default',
   fontScale: 1,
   radius: 'default',
+  density: 'default',
+  borderContrast: 'default',
+  shadowStrength: 'default',
   animation: 'normal',
 };
+
+export interface ThemeColorPreset {
+  hex: string;
+  label: string;
+}
 
 /** 可选的强调色（与主题预设的色相拉开，深浅两种模式都能看清）。 */
 export const ACCENT_PRESETS = [
@@ -33,7 +62,61 @@ export const ACCENT_PRESET_NAME_KEYS: Record<(typeof ACCENT_PRESETS)[number], st
   '#0891b2': 'themeSettingsCard.color-cyan',
 };
 
+export const BACKGROUND_PRESETS: readonly ThemeColorPreset[] = [
+  { hex: '#f8fafc', label: 'Slate 50' },
+  { hex: '#f4f1ea', label: 'Warm Paper' },
+  { hex: '#eef2f6', label: 'Cool Mist' },
+  { hex: '#ffffff', label: 'Pure White' },
+  { hex: '#0f172a', label: 'Slate 900' },
+  { hex: '#111827', label: 'Gray 900' },
+  { hex: '#18181b', label: 'Zinc 900' },
+  { hex: '#09090b', label: 'Obsidian' },
+] as const;
+
+export const SURFACE_PRESETS: readonly ThemeColorPreset[] = [
+  { hex: '#ffffff', label: 'Pure White' },
+  { hex: '#fcfaf5', label: 'Ivory Card' },
+  { hex: '#f1f5f9', label: 'Slate 100' },
+  { hex: '#e2e8f0', label: 'Slate 200' },
+  { hex: '#182132', label: 'Slate 850' },
+  { hex: '#1f2937', label: 'Gray 800' },
+  { hex: '#27272a', label: 'Zinc 800' },
+  { hex: '#141417', label: 'Charcoal' },
+] as const;
+
+export const TEXT_PRESETS: readonly ThemeColorPreset[] = [
+  { hex: '#0f172a', label: 'Slate 900' },
+  { hex: '#1e293b', label: 'Slate 800' },
+  { hex: '#1c1917', label: 'Stone 900' },
+  { hex: '#334155', label: 'Slate 700' },
+  { hex: '#f8fafc', label: 'Slate 50' },
+  { hex: '#e2e8f0', label: 'Slate 200' },
+  { hex: '#f4f4f5', label: 'Zinc 100' },
+  { hex: '#e7e5e4', label: 'Stone 200' },
+] as const;
+
+export const BORDER_PRESETS: readonly ThemeColorPreset[] = [
+  { hex: '#e2e8f0', label: 'Slate 200' },
+  { hex: '#cbd5e1', label: 'Slate 300' },
+  { hex: '#d6d3d1', label: 'Stone 300' },
+  { hex: '#94a3b8', label: 'Slate 400' },
+  { hex: '#475569', label: 'Slate 600' },
+  { hex: '#334155', label: 'Slate 700' },
+  { hex: '#27272a', label: 'Zinc 800' },
+  { hex: '#3f3f46', label: 'Zinc 700' },
+] as const;
+
 export const FONT_SCALE_OPTIONS = [0.9, 1, 1.1, 1.25] as const;
+
+export const FONT_FAMILY_OPTIONS: readonly ThemeFontFamily[] = ['default', 'system', 'serif', 'mono'] as const;
+
+export const RADIUS_OPTIONS: readonly ThemeRadius[] = ['default', 'none', 'small', 'medium', 'large'] as const;
+
+export const DENSITY_OPTIONS: readonly ThemeDensity[] = ['default', 'compact', 'comfortable'] as const;
+
+export const BORDER_CONTRAST_OPTIONS: readonly ThemeBorderContrast[] = ['default', 'subtle', 'strong'] as const;
+
+export const SHADOW_STRENGTH_OPTIONS: readonly ThemeShadowStrength[] = ['default', 'none', 'subtle', 'strong'] as const;
 
 /** 与 Tailwind 的 `--radius` 派生链一致：只覆盖根变量，--ui-radius-* 会跟着变。 */
 const RADIUS_VALUES: Record<Exclude<ThemeRadius, 'default'>, string> = {
@@ -43,35 +126,135 @@ const RADIUS_VALUES: Record<Exclude<ThemeRadius, 'default'>, string> = {
   large: '0.75rem',
 };
 
+const FONT_FAMILY_VALUES: Record<Exclude<ThemeFontFamily, 'default'>, string> = {
+  system: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, "Helvetica Neue", Arial, sans-serif',
+  serif: 'ui-serif, "New York", "Source Serif 4", "Iowan Old Style", Charter, Georgia, serif',
+  mono: '"JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace',
+};
+
+const DENSITY_TOKENS = [
+  '--gutter',
+  '--h-control-sm',
+  '--h-control',
+  '--h-control-lg',
+  '--row-sidebar',
+  '--row-menu',
+  '--row-list',
+  '--app-content-padding-block',
+  '--app-route-stack-gap',
+] as const;
+
+type DensityToken = (typeof DENSITY_TOKENS)[number];
+
+const DENSITY_VALUES: Record<Exclude<ThemeDensity, 'default'>, Record<DensityToken, string>> = {
+  compact: {
+    '--gutter': '12px',
+    '--h-control-sm': '22px',
+    '--h-control': '26px',
+    '--h-control-lg': '30px',
+    '--row-sidebar': '24px',
+    '--row-menu': '26px',
+    '--row-list': '32px',
+    '--app-content-padding-block': '0.875rem',
+    '--app-route-stack-gap': '0.75rem',
+  },
+  comfortable: {
+    '--gutter': '20px',
+    '--h-control-sm': '28px',
+    '--h-control': '32px',
+    '--h-control-lg': '36px',
+    '--row-sidebar': '32px',
+    '--row-menu': '34px',
+    '--row-list': '42px',
+    '--app-content-padding-block': '1.75rem',
+    '--app-route-stack-gap': '1.25rem',
+  },
+};
+
+const BORDER_CONTRAST_PERCENTAGES: Record<
+  Exclude<ThemeBorderContrast, 'default'>,
+  { subtle: number; default: number; strong: number }
+> = {
+  subtle: { subtle: 4, default: 6, strong: 11 },
+  strong: { subtle: 12, default: 18, strong: 28 },
+};
+
+const SHADOW_VALUES_LIGHT: Record<
+  Exclude<ThemeShadowStrength, 'default'>,
+  { elev1: string; elev2: string; elev3: string }
+> = {
+  none: {
+    elev1: '0 0 0 1px var(--border-default)',
+    elev2: '0 0 0 1px var(--border-default)',
+    elev3: '0 0 0 1px var(--border-default)',
+  },
+  subtle: {
+    elev1: '0 0 0 1px var(--border-default), 0 1px 2px rgb(0 0 0 / 0.025)',
+    elev2: '0 0 0 1px var(--border-default), 0 2px 6px -2px rgb(0 0 0 / 0.045), 0 10px 22px -8px rgb(0 0 0 / 0.07)',
+    elev3: '0 0 0 1px var(--border-default), 0 4px 12px -4px rgb(0 0 0 / 0.06), 0 20px 40px -10px rgb(0 0 0 / 0.11)',
+  },
+  strong: {
+    elev1: '0 0 0 1px var(--border-default), 0 2px 4px rgb(0 0 0 / 0.08), 0 4px 12px -2px rgb(0 0 0 / 0.12)',
+    elev2: '0 0 0 1px var(--border-default), 0 2px 4px rgb(0 0 0 / 0.06), 0 8px 16px -4px rgb(0 0 0 / 0.14), 0 22px 44px -8px rgb(0 0 0 / 0.24)',
+    elev3: '0 0 0 1px var(--border-default), 0 4px 8px rgb(0 0 0 / 0.08), 0 16px 32px -6px rgb(0 0 0 / 0.2), 0 40px 80px -12px rgb(0 0 0 / 0.34)',
+  },
+};
+
+const SHADOW_VALUES_DARK: Record<
+  Exclude<ThemeShadowStrength, 'default'>,
+  { elev1: string; elev2: string; elev3: string }
+> = {
+  none: SHADOW_VALUES_LIGHT.none,
+  subtle: {
+    elev1: '0 0 0 1px var(--border-default), 0 1px 2px rgb(0 0 0 / 0.14)',
+    elev2: '0 0 0 1px var(--border-alpha-strong), 0 2px 6px rgb(0 0 0 / 0.16), 0 8px 20px -6px rgb(0 0 0 / 0.24)',
+    elev3: '0 0 0 1px var(--border-alpha-strong), 0 4px 12px rgb(0 0 0 / 0.2), 0 20px 44px -10px rgb(0 0 0 / 0.34)',
+  },
+  strong: {
+    elev1: '0 0 0 1px var(--border-default), 0 2px 6px rgb(0 0 0 / 0.45)',
+    elev2: '0 0 0 1px var(--border-alpha-strong), inset 0 1px 0 color-mix(in srgb, hsl(var(--foreground)) 7%, transparent), 0 4px 12px rgb(0 0 0 / 0.45), 0 18px 42px -6px rgb(0 0 0 / 0.72)',
+    elev3: '0 0 0 1px var(--border-alpha-strong), inset 0 1px 0 color-mix(in srgb, hsl(var(--foreground)) 8%, transparent), 0 8px 20px rgb(0 0 0 / 0.52), 0 36px 84px -12px rgb(0 0 0 / 0.85)',
+  },
+};
+
 const HEX_RE = /^#([0-9a-f]{6})$/i;
 const HSL_TRIPLET_RE = /^(-?\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)%\s+(\d+(?:\.\d+)?)%$/;
 
 const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
 
+const normalizeHexColor = (value: unknown): string | null => (
+  typeof value === 'string' && HEX_RE.test(value.trim())
+    ? value.trim().toLowerCase()
+    : null
+);
+
+const normalizeEnum = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T => (
+  allowed.includes(value as T) ? (value as T) : fallback
+);
+
 /** 把偏好收敛到合法范围；任何脏值（旧快照、手改的 localStorage）都回落到默认。 */
 export const normalizeThemeTokens = (value: unknown): ThemeTokens => {
-  if (!value || typeof value !== 'object') return { ...DEFAULT_THEME_TOKENS };
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return { ...DEFAULT_THEME_TOKENS };
   const record = value as Record<string, unknown>;
-
-  const accentColor = typeof record.accentColor === 'string' && HEX_RE.test(record.accentColor.trim())
-    ? record.accentColor.trim().toLowerCase()
-    : null;
 
   const rawScale = typeof record.fontScale === 'number' && Number.isFinite(record.fontScale)
     ? record.fontScale
     : DEFAULT_THEME_TOKENS.fontScale;
 
-  const radius = (['default', 'none', 'small', 'medium', 'large'] as const)
-    .includes(record.radius as ThemeRadius) ? record.radius as ThemeRadius : DEFAULT_THEME_TOKENS.radius;
-
-  const animation = record.animation === 'reduced' ? 'reduced' : 'normal';
-
   return {
-    accentColor,
+    accentColor: normalizeHexColor(record.accentColor),
+    backgroundColor: normalizeHexColor(record.backgroundColor),
+    surfaceColor: normalizeHexColor(record.surfaceColor),
+    textColor: normalizeHexColor(record.textColor),
+    borderColor: normalizeHexColor(record.borderColor),
+    fontFamily: normalizeEnum(record.fontFamily, FONT_FAMILY_OPTIONS, DEFAULT_THEME_TOKENS.fontFamily),
     // 允许一点余量，但挡住 0.5/3 这种会被误设的极端值
     fontScale: clamp(rawScale, 0.75, 1.5),
-    radius,
-    animation,
+    radius: normalizeEnum(record.radius, RADIUS_OPTIONS, DEFAULT_THEME_TOKENS.radius),
+    density: normalizeEnum(record.density, DENSITY_OPTIONS, DEFAULT_THEME_TOKENS.density),
+    borderContrast: normalizeEnum(record.borderContrast, BORDER_CONTRAST_OPTIONS, DEFAULT_THEME_TOKENS.borderContrast),
+    shadowStrength: normalizeEnum(record.shadowStrength, SHADOW_STRENGTH_OPTIONS, DEFAULT_THEME_TOKENS.shadowStrength),
+    animation: record.animation === 'reduced' ? 'reduced' : 'normal',
   };
 };
 
@@ -195,6 +378,48 @@ interface TokenStyle {
   animation: ThemeAnimation;
 }
 
+const resolveBorderTokens = (
+  borderTriplet: string | null,
+  borderContrast: ThemeBorderContrast,
+): Record<'--border-subtle' | '--border-default' | '--border-alpha-strong', string | null> => {
+  if (borderTriplet) {
+    if (borderContrast === 'subtle') {
+      return {
+        '--border-subtle': 'color-mix(in srgb, hsl(var(--border)) 45%, transparent)',
+        '--border-default': 'color-mix(in srgb, hsl(var(--border)) 70%, transparent)',
+        '--border-alpha-strong': 'hsl(var(--border))',
+      };
+    }
+    if (borderContrast === 'strong') {
+      return {
+        '--border-subtle': 'color-mix(in srgb, hsl(var(--border)) 85%, transparent)',
+        '--border-default': 'color-mix(in srgb, hsl(var(--border)) 85%, hsl(var(--foreground)))',
+        '--border-alpha-strong': 'color-mix(in srgb, hsl(var(--border)) 70%, hsl(var(--foreground)))',
+      };
+    }
+    return {
+      '--border-subtle': 'color-mix(in srgb, hsl(var(--border)) 65%, transparent)',
+      '--border-default': 'hsl(var(--border))',
+      '--border-alpha-strong': 'color-mix(in srgb, hsl(var(--border)) 82%, hsl(var(--foreground)))',
+    };
+  }
+
+  if (borderContrast === 'default') {
+    return {
+      '--border-subtle': null,
+      '--border-default': null,
+      '--border-alpha-strong': null,
+    };
+  }
+
+  const pct = BORDER_CONTRAST_PERCENTAGES[borderContrast];
+  return {
+    '--border-subtle': `color-mix(in srgb, hsl(var(--foreground)) ${pct.subtle}%, transparent)`,
+    '--border-default': `color-mix(in srgb, hsl(var(--foreground)) ${pct.default}%, transparent)`,
+    '--border-alpha-strong': `color-mix(in srgb, hsl(var(--foreground)) ${pct.strong}%, transparent)`,
+  };
+};
+
 /**
  * 把偏好翻译成"要写到根节点上的东西"。默认值一律用 null，交给调用方删除内联属性，
  * 这样主题预设的值能重新生效。
@@ -203,9 +428,17 @@ export const themeTokenStyle = (tokens: ThemeTokens, surfaceTriplet = '0 0% 100%
   const normalized = normalizeThemeTokens(tokens);
   const variables: Record<string, string | null> = {};
 
+  const backgroundTriplet = normalized.backgroundColor ? hexToHslTriplet(normalized.backgroundColor) : null;
+  const surfaceTripletValue = normalized.surfaceColor ? hexToHslTriplet(normalized.surfaceColor) : null;
+  const effectiveSurface = surfaceTripletValue ?? backgroundTriplet ?? surfaceTriplet;
+
+  variables['--background'] = backgroundTriplet;
+  variables['--card'] = surfaceTripletValue;
+  variables['--popover'] = surfaceTripletValue;
+
   const triplet = normalized.accentColor ? hexToHslTriplet(normalized.accentColor) : null;
-  const emphasis = normalized.accentColor ? pickAccentEmphasis(normalized.accentColor, surfaceTriplet) : null;
-  const ring = normalized.accentColor ? pickAccentEmphasis(normalized.accentColor, surfaceTriplet, 3) : null;
+  const emphasis = normalized.accentColor ? pickAccentEmphasis(normalized.accentColor, effectiveSurface) : null;
+  const ring = normalized.accentColor ? pickAccentEmphasis(normalized.accentColor, effectiveSurface, 3) : null;
   variables['--primary'] = triplet;
   variables['--primary-emphasis'] = emphasis;
   variables['--ring'] = ring;
@@ -213,7 +446,43 @@ export const themeTokenStyle = (tokens: ThemeTokens, surfaceTriplet = '0 0% 100%
     ? pickPrimaryForeground(normalized.accentColor)
     : null;
 
+  const textTriplet = normalized.textColor ? hexToHslTriplet(normalized.textColor) : null;
+  variables['--foreground'] = textTriplet;
+  variables['--card-foreground'] = textTriplet;
+  variables['--popover-foreground'] = textTriplet;
+  variables['--secondary-foreground'] = textTriplet;
+  variables['--accent-foreground'] = textTriplet;
+
+  const borderTriplet = normalized.borderColor ? hexToHslTriplet(normalized.borderColor) : null;
+  variables['--border'] = borderTriplet;
+  variables['--input'] = borderTriplet;
+  Object.assign(variables, resolveBorderTokens(borderTriplet, normalized.borderContrast));
+
+  const effectiveSurfaceRgb = parseHslTriplet(effectiveSurface);
+  const isDarkSurface = effectiveSurfaceRgb ? relativeLuminance(effectiveSurfaceRgb) < 0.2 : false;
+  if (normalized.shadowStrength === 'default') {
+    variables['--elev-1'] = null;
+    variables['--elev-2'] = null;
+    variables['--elev-3'] = null;
+    variables['--app-shadow-subtle'] = null;
+    variables['--app-shadow-elevated'] = null;
+    variables['--app-shadow-dialog'] = null;
+  } else {
+    const shadowSet = (isDarkSurface ? SHADOW_VALUES_DARK : SHADOW_VALUES_LIGHT)[normalized.shadowStrength];
+    variables['--elev-1'] = shadowSet.elev1;
+    variables['--elev-2'] = shadowSet.elev2;
+    variables['--elev-3'] = shadowSet.elev3;
+    variables['--app-shadow-subtle'] = 'var(--elev-1)';
+    variables['--app-shadow-elevated'] = 'var(--elev-2)';
+    variables['--app-shadow-dialog'] = 'var(--elev-3)';
+  }
+
+  variables['--font-sans'] = normalized.fontFamily === 'default' ? null : FONT_FAMILY_VALUES[normalized.fontFamily];
   variables['--radius'] = normalized.radius === 'default' ? null : RADIUS_VALUES[normalized.radius];
+
+  for (const token of DENSITY_TOKENS) {
+    variables[token] = normalized.density === 'default' ? null : DENSITY_VALUES[normalized.density][token];
+  }
 
   return {
     variables,
@@ -224,11 +493,18 @@ export const themeTokenStyle = (tokens: ThemeTokens, surfaceTriplet = '0 0% 100%
 
 /** 把 token 应用到根节点；恢复默认 = 删除内联属性，让预设与基础样式表接管。 */
 export const applyThemeTokens = (tokens: ThemeTokens, root: HTMLElement = document.documentElement): void => {
+  const normalized = normalizeThemeTokens(tokens);
+  if (!normalized.backgroundColor) root.style.removeProperty('--background');
+  if (!normalized.surfaceColor) {
+    root.style.removeProperty('--card');
+    root.style.removeProperty('--popover');
+  }
   const computedSurface = typeof getComputedStyle === 'function'
-    ? getComputedStyle(root).getPropertyValue('--background').trim()
+    ? (getComputedStyle(root).getPropertyValue('--card').trim()
+      || getComputedStyle(root).getPropertyValue('--background').trim())
     : '';
   const fallbackSurface = root.classList.contains('dark') ? '220 10.7% 5.5%' : '210 33.3% 99.2%';
-  const style = themeTokenStyle(tokens, computedSurface || fallbackSurface);
+  const style = themeTokenStyle(normalized, computedSurface || fallbackSurface);
 
   for (const [name, value] of Object.entries(style.variables)) {
     if (value === null) root.style.removeProperty(name);
