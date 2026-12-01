@@ -15,6 +15,8 @@ import { installGlobalErrorHandlers } from './services/globalErrorHandlers';
 import { ensureThemeStyleTag } from './lib/themePresets';
 import { useAppStore } from './store/useAppStore';
 import { ensureLanguageLoaded, FALLBACK_LANGUAGE } from './i18n';
+import { isAndroidApp } from './utils/appPlatform';
+import './styles/android.css';
 
 // Self-hosted webfonts used by built-in theme presets (families load on demand).
 import '@fontsource-variable/open-sans';
@@ -52,6 +54,10 @@ const bootstrap = async (): Promise<void> => {
     // Theme preset rules must exist before React renders so a persisted
     // non-default theme applies on first paint after hydration.
     ensureThemeStyleTag();
+    if (isAndroidApp()) {
+      const { installAndroidRuntime } = await import('./services/androidRuntime');
+      installAndroidRuntime();
+    }
 
     // 首帧前装载初始语言包与回退语言包，避免界面闪现 i18n key。
     // 持久化语言在水合完成后由 App 的 language 副作用切换。

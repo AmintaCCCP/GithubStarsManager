@@ -1,4 +1,5 @@
 import { getIntlLocale } from '../i18n/format';
+import { openExternalUrl } from '../utils/openExternalUrl';
 import { useT } from "../i18n/useT";
 import React, { useState, useMemo, useCallback } from 'react';
 import { Star, StarOff, ExternalLink, Bot, GitFork, Sparkles, BookOpen, AlertTriangle, FileText, Calendar } from 'lucide-react';
@@ -96,7 +97,7 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = ({ repo
   const handleOpenInZRead = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
     const zreadUrl = `https://zread.ai/${repo.full_name}`;
-    window.open(zreadUrl, '_blank');
+    openExternalUrl(zreadUrl);
   }, [repo.full_name]);
 
   // 处理单个项目AI分析（校验/中止/patch/toast 均在 hook）

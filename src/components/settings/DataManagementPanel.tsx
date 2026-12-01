@@ -18,6 +18,7 @@ import { abortXTweetSync } from '../../services/xTweetService';
 import { abortTelegramSync } from '../../services/telegramService';
 import { clearEncryptedXAuthViaDesktop } from '../../services/electronProxy';
 import { normalizeAssetFilters } from '../../utils/assetFilters';
+import { saveTextFile } from '../../utils/saveTextFile';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -699,15 +700,12 @@ export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({ t }) =
           : (store.backendApiSecret ? MASKED_SECRET : null);
       }
 
-      const blob = new Blob([JSON.stringify(exportDataObj, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `github-stars-manager-backup-${new Date().toISOString().split('T')[0]}.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      const saved = await saveTextFile(
+        `github-stars-manager-backup-${new Date().toISOString().split('T')[0]}.json`,
+        'application/json',
+        JSON.stringify(exportDataObj, null, 2),
+      );
+      if (!saved) return;
 
       addLog(t('dataManagementPanel.export-data'), true);
       showSuccess(t('dataManagementPanel.data-exported-successfully'));

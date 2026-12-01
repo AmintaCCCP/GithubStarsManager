@@ -20,6 +20,7 @@ import hljs from 'highlight.js';
 import MermaidBlock from './MermaidBlock';
 import { githubMarkdownSchema } from '../utils/sanitizeSchema';
 import { imageExtensionForMimeType } from '../utils/imageDownload';
+import { openExternalUrl } from '../utils/openExternalUrl';
 import 'highlight.js/styles/github.min.css';
 import '../styles/github-markdown.scoped.css';
 import { useAppStore } from '../store/useAppStore';
@@ -529,7 +530,7 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
   const handleImageClick = useCallback((e: React.MouseEvent) => {
     if (isInsideLink && parentLinkHref) {
       if (e.ctrlKey || e.metaKey) {
-        window.open(parentLinkHref, '_blank', 'noopener,noreferrer');
+        openExternalUrl(parentLinkHref);
         return;
       }
     }
@@ -764,7 +765,7 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
               onClick={(e) => {
                 e.stopPropagation();
                 e.preventDefault();
-                window.open(parentLinkHref, '_blank', 'noopener,noreferrer');
+                openExternalUrl(parentLinkHref);
               }}
             >
               <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -805,7 +806,7 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
                   size="icon"
                   onClick={(e) => {
                     e.stopPropagation();
-                    window.open(parentLinkHref, '_blank', 'noopener,noreferrer');
+                    openExternalUrl(parentLinkHref);
                   }}
                   className="h-8 w-8 p-0 bg-overlay-foreground/10 hover:bg-overlay-foreground/20 text-overlay-foreground/80 hover:text-overlay-foreground rounded-lg transition-colors backdrop-blur-sm"
                   title={t('markdownRenderer.open-link')}

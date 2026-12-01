@@ -152,7 +152,7 @@ export const Header: React.FC = () => {
   };
 
   return (
-    <header className="linear-header titlebar-drag-region hd-drag sticky top-0 z-(--app-z-header) !h-[44px] !min-h-[44px] border-b border-subtle bg-navigator">
+    <header className="linear-header titlebar-drag-region hd-drag sticky top-0 z-(--app-z-header) !h-[var(--mobile-header-height,44px)] !min-h-[var(--mobile-header-height,44px)] border-b border-subtle bg-navigator">
       <div className="h-full w-full px-3 sm:px-4">
         <div
           className={`flex h-full items-center justify-between gap-3 ${

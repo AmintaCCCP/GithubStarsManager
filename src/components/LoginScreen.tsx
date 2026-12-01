@@ -8,6 +8,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useLoginActions } from '../features/lifecycle/hooks/useLoginActions';
 import { safeReadText } from '../utils/clipboardUtils';
 import { normalizeBackendUrl } from '../utils/backendUrl';
+import { isAndroidApp } from '../utils/appPlatform';
 import { accountIdKey, workspaceHasData } from '../store/helpers/accountWorkspace';
 import { Button } from './ui/button';
 import { Card } from './ui/card';
@@ -87,7 +88,7 @@ export const LoginScreen: React.FC = () => {
     if (configuredBackendUrl) return configuredBackendUrl.replace(/\/api$/, '');
     // A desktop webview origin (file://, tauri://, …) is not a usable backend
     // address; only a web deployment can share its origin with the backend.
-    return /^https?:$/.test(window.location.protocol) ? window.location.origin : '';
+    return !isAndroidApp() && /^https?:$/.test(window.location.protocol) ? window.location.origin : '';
   });
   const [backendApiKey, setBackendApiKey] = useState('');
   const [backendGithubToken, setBackendGithubToken] = useState('');
@@ -146,7 +147,8 @@ export const LoginScreen: React.FC = () => {
   };
 
   const handleConnect = async () => {
-    if (!token.trim()) {
+    const githubToken = token.trim();
+    if (!githubToken) {
       setError(t('loginScreen.please-enter-a-valid-github-token'));
       return;
     }
@@ -155,14 +157,14 @@ export const LoginScreen: React.FC = () => {
     setError('');
 
     try {
-      const user = await authenticateWithGitHub(token);
-      setGitHubToken(token);
+      const user = await authenticateWithGitHub(githubToken);
+      setGitHubToken(githubToken);
       setUser(user);
 
       // syncTokenToBackend checks backend availability itself at call time and
       // returns { ok: true } when the backend is unreachable-by-design; only a
       // real failure surfaces the warning banner below.
-      const { ok } = await syncTokenToBackend(token);
+      const { ok } = await syncTokenToBackend(githubToken);
       if (!ok) {
         setError(t('loginScreen.signed-in-but-failed-to-save-github-token-to-bac'));
       }

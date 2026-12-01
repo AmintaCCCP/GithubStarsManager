@@ -1,0 +1,33 @@
+@media (max-width: 767px) {
+  :root[data-native-platform='android'] {
+    --mobile-header-height: 52px;
+    --app-header-height: var(--mobile-header-height);
+  }
+
+  [data-native-platform='android'] .linear-header .hd-btns > button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  [data-native-platform='android'] .app-mobile-quick-access .app-side-list {
+    display: flex;
+    flex-direction: row;
+    gap: 0.375rem;
+    overflow-x: auto;
+  }
+
+  [data-native-platform='android'] :is(.app-mobile-quick-access, .app-category-strip) .app-side-item {
+    min-height: 44px;
+    width: auto;
+    flex-shrink: 0;
+    gap: 0.5rem;
+  }
+
+  [data-native-platform='android'] :is(.app-mobile-quick-access, .app-category-strip) .app-side-item-label {
+    flex-shrink: 0;
+  }
+
+  [data-native-platform='android'] :is(input, textarea):not([type='checkbox'], [type='radio']) {
+    scroll-margin-block: 4rem;
+  }
+}

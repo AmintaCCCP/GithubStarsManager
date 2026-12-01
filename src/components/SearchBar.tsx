@@ -18,6 +18,7 @@ import { useDialog } from '../hooks/useDialog';
 import { isRepoCustomized } from '../utils/repoUtils';
 import { applyRepoFilters, performBasicTextSearch as basicTextSearch, sortRepositories } from '../utils/repoSearch';
 import { NO_LICENSE_SENTINEL, normalizeLicense } from '../utils/licenseFilter';
+import { isAndroidApp } from '../utils/appPlatform';
 import { NumberInput } from './ui/NumberInput';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
 import { Button } from './ui/button';
@@ -318,14 +319,15 @@ export const SearchBar: React.FC = () => {
 
   const performRealTimeSearch = (query: string) => {
     const startTime = performance.now();
-    
-    if (!query.trim()) {
+    const committedQuery = query.trim();
+
+    if (!committedQuery) {
       performBasicFilter();
       return;
     }
 
     // Real-time search only matches repository names for fast response
-    const normalizedQuery = query.toLowerCase();
+    const normalizedQuery = committedQuery.toLowerCase();
     const filtered = repositories.filter(repo => {
       return repo.name.toLowerCase().includes(normalizedQuery) ||
              repo.full_name.toLowerCase().includes(normalizedQuery);
@@ -333,6 +335,12 @@ export const SearchBar: React.FC = () => {
 
     // Apply other filters
     const finalFiltered = applyFilters(filtered);
+    if (searchFilters.query !== committedQuery) {
+      // The repository view only displays searchResults for an active filter.
+      // Keep these name matches when committing the debounced query.
+      skipNextTextSearchRef.current = true;
+      setSearchFilters({ query: committedQuery });
+    }
     setSearchResults(finalFiltered);
     
     const endTime = performance.now();
@@ -659,10 +667,13 @@ export const SearchBar: React.FC = () => {
         <Input
           ref={searchInputRef}
           type="text"
+          enterKeyHint="search"
           aria-label={t('searchBar.search-repositories')}
           aria-expanded={showSearchHistory || showSuggestions}
           aria-controls={showSearchHistory ? 'search-history-dropdown' : showSuggestions ? 'search-suggestions-dropdown' : undefined}
-          placeholder={t('searchBar.type-keywords-for-real-time-search-or-use-ai-sea')}
+          placeholder={t(isAndroidApp()
+            ? 'searchBar.search-repositories'
+            : 'searchBar.type-keywords-for-real-time-search-or-use-ai-sea')}
           value={searchQuery}
           onChange={handleInputChange}
           onKeyDown={handleKeyDown}

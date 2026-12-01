@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>GitHub Stars Manager</title>
+    <style>
+      body { font: 1rem/1.5 system-ui, sans-serif; margin: 2rem auto; max-width: 28rem; padding: 1rem; }
+      h1 { font-size: 1.25rem; }
+      button { font: inherit; min-height: 44px; padding: 0 1rem; }
+    </style>
+  </head>
+  <body>
+    <h1>GitHub Stars Manager</h1>
+    <p id="message">Update Android System WebView or Chrome, then reopen the app.</p>
+    <button id="reopen" type="button">Retry</button>
+    <script>
+      if (/^zh/i.test(navigator.language)) {
+        document.documentElement.lang = 'zh';
+        document.getElementById('message').textContent = '请更新 Android 系统 WebView 或 Chrome，然后重新打开应用。';
+        document.getElementById('reopen').textContent = '重试';
+      }
+      document.getElementById('reopen').onclick = function () { window.location.replace('./'); };
+    </script>
+  </body>
+</html>

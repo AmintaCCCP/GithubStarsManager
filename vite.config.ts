@@ -2,11 +2,11 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import legacy from '@vitejs/plugin-legacy';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: './',
   plugins: [
     react(),
-    legacy({
+    mode !== 'android' && legacy({
       targets: ['defaults', 'not IE 11', 'Chrome >= 60', 'Firefox >= 60', 'Safari >= 12', 'Edge >= 79'],
       additionalLegacyPolyfills: ['regenerator-runtime/runtime'],
       modernPolyfills: true,
@@ -16,6 +16,7 @@ export default defineConfig({
     include: ['lucide-react'],
   },
   build: {
+    target: mode === 'android' ? 'chrome111' : undefined,
     // Warn before the 3,000 KiB hard budget enforced by check:bundle-size.
     chunkSizeWarningLimit: 2900,
     rollupOptions: {
@@ -31,4 +32,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));

@@ -385,7 +385,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
       {/* 移动端：始终显示完整侧栏 */}
       {isMobile ? (
         <section aria-label={t('categorySidebar.categories')} className="context-sidebar-section">
-          <div className="app-side-section">
+          <div className="app-side-section app-mobile-quick-access">
             <p className="app-section-label app-side-group-label text-label-sm font-medium text-tertiary">
               {t('categorySidebar.quick-access')}
             </p>

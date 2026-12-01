@@ -7,6 +7,8 @@ import { useAppStore } from '../../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { version } from '../../../package.json';
 import { PROJECT_REPO_URL } from '../../constants/project';
+import { isAndroidApp } from '../../utils/appPlatform';
+import { openExternalUrl } from '../../utils/openExternalUrl';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Input } from '../ui/input';
@@ -39,29 +41,35 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({ t }) => {
 
   return (
     <SettingsPageStack>
-      <SettingsSection title={t('generalPanel.check-for-updates')}>
+      {isAndroidApp() ? (
         <SettingsCard>
-          <SettingsRow
-            icon={<RefreshCw />}
-            title={t('generalPanel.auto-update-check')}
-            description={t('generalPanel.auto-update-check-hint')}
-          >
-            <Switch
-              aria-label={t('generalPanel.auto-update-check')}
-              checked={autoUpdateCheckEnabled}
-              onCheckedChange={setAutoUpdateCheckEnabled}
-            />
-          </SettingsRow>
-          <SettingsDivider />
-          <SettingsRow
-            icon={<Package />}
-            title={t('generalPanel.current-version-v-version', { version })}
-            description={t('generalPanel.check-if-a-new-version-is-available')}
-          >
-            <UpdateChecker />
-          </SettingsRow>
+          <SettingsRow icon={<Package />} title={t('generalPanel.current-version-v-version', { version })} />
         </SettingsCard>
-      </SettingsSection>
+      ) : (
+        <SettingsSection title={t('generalPanel.check-for-updates')}>
+          <SettingsCard>
+            <SettingsRow
+              icon={<RefreshCw />}
+              title={t('generalPanel.auto-update-check')}
+              description={t('generalPanel.auto-update-check-hint')}
+            >
+              <Switch
+                aria-label={t('generalPanel.auto-update-check')}
+                checked={autoUpdateCheckEnabled}
+                onCheckedChange={setAutoUpdateCheckEnabled}
+              />
+            </SettingsRow>
+            <SettingsDivider />
+            <SettingsRow
+              icon={<Package />}
+              title={t('generalPanel.current-version-v-version', { version })}
+              description={t('generalPanel.check-if-a-new-version-is-available')}
+            >
+              <UpdateChecker />
+            </SettingsRow>
+          </SettingsCard>
+        </SettingsSection>
+      )}
 
       <SettingsSection
         title={t('generalPanel.github-token')}
@@ -194,10 +202,7 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({ t }) => {
                 type="button"
                 variant="outline"
                 size="md"
-                onClick={() => {
-                  const newWindow = window.open('https://x.com/GoodMan_Lee', '_blank', 'noopener,noreferrer');
-                  if (newWindow) newWindow.opener = null;
-                }}
+                onClick={() => openExternalUrl('https://x.com/GoodMan_Lee')}
               >
                 <Twitter className="size-4" />
                 <span>Twitter</span>
@@ -207,10 +212,7 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({ t }) => {
                 type="button"
                 variant="outline"
                 size="md"
-                onClick={() => {
-                  const newWindow = window.open(PROJECT_REPO_URL, '_blank', 'noopener,noreferrer');
-                  if (newWindow) newWindow.opener = null;
-                }}
+                onClick={() => openExternalUrl(PROJECT_REPO_URL)}
               >
                 <Github className="size-4" />
                 <span>{t('generalPanel.github')}</span>
