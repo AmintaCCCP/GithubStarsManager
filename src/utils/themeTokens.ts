@@ -340,33 +340,150 @@ export const pickPrimaryForeground = (hex: string): string => {
     : '0 0% 100%';
 };
 
-/** Keep the chosen hue/saturation, but adjust lightness until it is visible on the surface. */
-export const pickAccentEmphasis = (
+const feasibleLightnessIntervals = (
+  hue: number,
+  saturation: number,
+  surfaceRgb: [number, number, number],
+  targetContrast: number,
+): Array<[number, number]> => {
+  const surfaceLum = relativeLuminance(surfaceRgb);
+  const satisfies = (lightness: number): boolean => (
+    contrastRatio(hslToRgb(hue, saturation / 100, lightness / 100), surfaceRgb) >= targetContrast
+  );
+  const intervals: Array<[number, number]> = [];
+
+  const maxLum = (surfaceLum + 0.05) / targetContrast - 0.05;
+  if (maxLum >= 0 && satisfies(0)) {
+    let lo = 0;
+    let hi = 100;
+    for (let i = 0; i < 40; i += 1) {
+      const mid = (lo + hi) / 2;
+      if (satisfies(mid)) lo = mid;
+      else hi = mid;
+    }
+    intervals.push([0, lo]);
+  }
+
+  const minLum = targetContrast * (surfaceLum + 0.05) - 0.05;
+  if (minLum <= 1 && satisfies(100)) {
+    let lo = 0;
+    let hi = 100;
+    for (let i = 0; i < 40; i += 1) {
+      const mid = (lo + hi) / 2;
+      if (satisfies(mid)) hi = mid;
+      else lo = mid;
+    }
+    intervals.push([hi, 100]);
+  }
+
+  return intervals;
+};
+
+const intersectIntervals = (
+  left: ReadonlyArray<[number, number]>,
+  right: ReadonlyArray<[number, number]>,
+): Array<[number, number]> => {
+  const result: Array<[number, number]> = [];
+  for (const [lo1, hi1] of left) {
+    for (const [lo2, hi2] of right) {
+      const lo = Math.max(lo1, lo2);
+      const hi = Math.min(hi1, hi2);
+      if (lo <= hi) result.push([lo, hi]);
+    }
+  }
+  return result;
+};
+
+const pickClosestVerifiedLightness = (
+  hue: number,
+  saturation: number,
+  targetLightness: number,
+  surfaces: ReadonlyArray<[number, number, number]>,
+  targetContrast: number,
+): number | null => {
+  let feasible: Array<[number, number]> = [[0, 100]];
+  for (const surface of surfaces) {
+    feasible = intersectIntervals(
+      feasible,
+      feasibleLightnessIntervals(hue, saturation, surface, targetContrast),
+    );
+    if (feasible.length === 0) return null;
+  }
+
+  const meetsAllSurfaces = (candidate: number): boolean => {
+    const rgb = hslToRgb(hue, saturation / 100, candidate / 100);
+    return surfaces.every((surface) => contrastRatio(rgb, surface) >= targetContrast);
+  };
+
+  let best: number | null = null;
+  for (const [lo, hi] of feasible) {
+    const raw = clamp(targetLightness, lo, hi);
+    const tiers: number[][] = [
+      [Math.round(raw * 10) / 10, Math.ceil(lo * 10) / 10, Math.floor(hi * 10) / 10],
+      [Math.round(raw * 100) / 100, Math.ceil(lo * 100) / 100, Math.floor(hi * 100) / 100],
+      [Math.round(raw * 1000) / 1000],
+      [raw],
+    ];
+
+    let intervalBest: number | null = null;
+    for (const tier of tiers) {
+      for (const candidate of tier) {
+        if (candidate < 0 || candidate > 100 || !meetsAllSurfaces(candidate)) continue;
+        if (intervalBest === null || Math.abs(candidate - targetLightness) < Math.abs(intervalBest - targetLightness)) {
+          intervalBest = candidate;
+        }
+      }
+      if (intervalBest !== null) break;
+    }
+
+    if (
+      intervalBest !== null
+      && (best === null || Math.abs(intervalBest - targetLightness) < Math.abs(best - targetLightness))
+    ) {
+      best = intervalBest;
+    }
+  }
+  return best;
+};
+
+const resolveAccentEmphasis = (
   hex: string,
-  surfaceTriplet: string,
-  minimumContrast = 4.5,
+  surfaces: ReadonlyArray<[number, number, number]>,
+  minimumContrast: number,
 ): string | null => {
   const accent = parseHex(hex);
-  const surface = parseHslTriplet(surfaceTriplet);
   const selectedTriplet = hexToHslTriplet(hex);
-  if (!accent || !surface || !selectedTriplet) return null;
+  if (!accent || !selectedTriplet || surfaces.length === 0) return null;
+
   const targetContrast = Math.max(1, minimumContrast);
-  if (contrastRatio(accent, surface) >= targetContrast) return selectedTriplet;
+  if (surfaces.every((surface) => contrastRatio(accent, surface) >= targetContrast)) {
+    return selectedTriplet;
+  }
 
   const match = HSL_TRIPLET_RE.exec(selectedTriplet);
   if (!match) return null;
   const hue = Number(match[1]);
   const saturation = Number(match[2]);
   const lightness = Number(match[3]);
-  for (let distance = 0.5; distance <= 100; distance += 0.5) {
-    for (const candidate of [lightness - distance, lightness + distance]) {
-      if (candidate < 0 || candidate > 100) continue;
-      if (contrastRatio(hslToRgb(hue, saturation / 100, candidate / 100), surface) >= targetContrast) {
-        return `${hue} ${saturation}% ${Math.round(candidate * 10) / 10}%`;
-      }
-    }
+
+  const candidate = pickClosestVerifiedLightness(hue, saturation, lightness, surfaces, targetContrast);
+  if (candidate !== null) return `${hue} ${saturation}% ${candidate}%`;
+
+  if (surfaces.length > 1) {
+    return resolveAccentEmphasis(hex, [surfaces[0]], minimumContrast);
   }
   return selectedTriplet;
+};
+
+/** Keep the chosen hue/saturation, but adjust lightness until it is visible on the surface. */
+export const pickAccentEmphasis = (
+  hex: string,
+  surfaceTriplet: string,
+  minimumContrast = 4.5,
+): string | null => {
+  const surface = parseHslTriplet(surfaceTriplet);
+  if (!surface) return null;
+  return resolveAccentEmphasis(hex, [surface], minimumContrast);
 };
 
 /**
@@ -380,42 +497,14 @@ export const pickAccentEmphasisForSurfaces = (
   secondarySurface: string,
   minimumContrast = 4.5,
 ): string | null => {
-  if (primarySurface === secondarySurface) {
-    return pickAccentEmphasis(hex, primarySurface, minimumContrast);
-  }
-  const accent = parseHex(hex);
   const primary = parseHslTriplet(primarySurface);
+  if (!primary) return null;
+  if (primarySurface === secondarySurface) {
+    return resolveAccentEmphasis(hex, [primary], minimumContrast);
+  }
   const secondary = parseHslTriplet(secondarySurface);
-  const selectedTriplet = hexToHslTriplet(hex);
-  if (!accent || !primary || !selectedTriplet) return null;
-  if (!secondary) return pickAccentEmphasis(hex, primarySurface, minimumContrast);
-
-  const targetContrast = Math.max(1, minimumContrast);
-  if (
-    contrastRatio(accent, primary) >= targetContrast
-    && contrastRatio(accent, secondary) >= targetContrast
-  ) {
-    return selectedTriplet;
-  }
-
-  const match = HSL_TRIPLET_RE.exec(selectedTriplet);
-  if (!match) return null;
-  const hue = Number(match[1]);
-  const saturation = Number(match[2]);
-  const lightness = Number(match[3]);
-  for (let distance = 0.5; distance <= 100; distance += 0.5) {
-    for (const candidate of [lightness - distance, lightness + distance]) {
-      if (candidate < 0 || candidate > 100) continue;
-      const candidateRgb = hslToRgb(hue, saturation / 100, candidate / 100);
-      if (
-        contrastRatio(candidateRgb, primary) >= targetContrast
-        && contrastRatio(candidateRgb, secondary) >= targetContrast
-      ) {
-        return `${hue} ${saturation}% ${Math.round(candidate * 10) / 10}%`;
-      }
-    }
-  }
-  return pickAccentEmphasis(hex, primarySurface, minimumContrast);
+  if (!secondary) return resolveAccentEmphasis(hex, [primary], minimumContrast);
+  return resolveAccentEmphasis(hex, [primary, secondary], minimumContrast);
 };
 
 const mixRgb = (

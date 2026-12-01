@@ -22,9 +22,22 @@ import {
 } from './themeTokens';
 
 const hslTripletToRelativeLuminance = (triplet: string): number => {
-  const hex = hslTripletToHex(triplet)!;
-  const int = Number.parseInt(hex.slice(1), 16);
-  const channels = [((int >> 16) & 0xff) / 255, ((int >> 8) & 0xff) / 255, (int & 0xff) / 255];
+  const match = /^(-?\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)%\s+(\d+(?:\.\d+)?)%$/.exec(triplet.trim());
+  if (!match) throw new Error(`Invalid HSL triplet: ${triplet}`);
+  const hue = Number(match[1]);
+  const saturation = Math.min(1, Math.max(0, Number(match[2]) / 100));
+  const lightness = Math.min(1, Math.max(0, Number(match[3]) / 100));
+  const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation;
+  const segment = (((hue % 360) + 360) % 360) / 60;
+  const x = chroma * (1 - Math.abs((segment % 2) - 1));
+  const [r1, g1, b1] = segment < 1 ? [chroma, x, 0]
+    : segment < 2 ? [x, chroma, 0]
+      : segment < 3 ? [0, chroma, x]
+        : segment < 4 ? [0, x, chroma]
+          : segment < 5 ? [x, 0, chroma]
+            : [chroma, 0, x];
+  const offset = lightness - chroma / 2;
+  const channels = [r1 + offset, g1 + offset, b1 + offset];
   const toLinear = (ch: number) => (ch <= 0.03928 ? ch / 12.92 : ((ch + 0.055) / 1.055) ** 2.4);
   return 0.2126 * toLinear(channels[0]) + 0.7152 * toLinear(channels[1]) + 0.0722 * toLinear(channels[2]);
 };
@@ -171,7 +184,7 @@ describe('pickAccentEmphasis', () => {
     expect(pickAccentEmphasis('#2563eb', '0 0% 100%')).toBe('221.2 83.2% 53.3%');
     expect(pickAccentEmphasis('#16a34a', '0 0% 100%')).toMatch(/^142\.1 76\.2% (?!0%)\d+(?:\.\d+)?%$/);
     expect(pickAccentEmphasis('#ffffff', '0 0% 100%')).toBe('0 0% 46.5%');
-    expect(pickAccentEmphasis('#000000', '222.2 84% 4.9%')).toBe('0 0% 47%');
+    expect(pickAccentEmphasis('#000000', '222.2 84% 4.9%')).toBe('0 0% 46.9%');
   });
 });
 
@@ -260,7 +273,7 @@ describe('themeTokenStyle', () => {
     expect(tripletContrast(both.variables['--primary-emphasis']!, '0 0% 0%')).toBeGreaterThanOrEqual(4.5);
 
     // When backgroundColor is black, surfaceColor is null, and the card surface is light,
-    // --primary-emphasis falls back to the light card surface so card accent text stays readable.
+    // --primary-emphasis locates the narrow feasible dual-surface lightness interval so both surfaces stay readable.
     const lightCardTriplet = '210 33.3% 99.2%';
     const darkBgLightCard = themeTokenStyle({
       ...DEFAULT_THEME_TOKENS,
@@ -271,12 +284,34 @@ describe('themeTokenStyle', () => {
     expect(darkBgLightCard.variables['--background']).toBe('0 0% 0%');
     expect(darkBgLightCard.variables['--card']).toBeNull();
     expect(tripletContrast(darkBgLightCard.variables['--primary-emphasis']!, lightCardTriplet)).toBeGreaterThanOrEqual(4.5);
+    expect(tripletContrast(darkBgLightCard.variables['--primary-emphasis']!, '0 0% 0%')).toBeGreaterThanOrEqual(4.5);
 
-    // Direct helper check when single lightness can satisfy both vs falling back to primary surface
+    // Direct helper check when single lightness can satisfy both (including narrow and sub-0.1% intervals) vs falling back to primary surface
     expect(pickAccentEmphasisForSurfaces('#2563eb', '0 0% 100%', '210 10% 95.3%', 4.5)).toBe('221.2 83.2% 53.3%');
-    const fallbackOnly = pickAccentEmphasisForSurfaces('#ffff00', lightCardTriplet, '0 0% 0%', 4.5);
+    const narrowDual = pickAccentEmphasisForSurfaces('#ffff00', '0 0% 98.7%', '0 0% 0.4%', 4.5);
+    expect(narrowDual).not.toBeNull();
+    expect(tripletContrast(narrowDual!, '0 0% 98.7%')).toBeGreaterThanOrEqual(4.5);
+    expect(tripletContrast(narrowDual!, '0 0% 0.4%')).toBeGreaterThanOrEqual(4.5);
+
+    const fallbackOnly = pickAccentEmphasisForSurfaces('#ffff00', '0 0% 50%', '0 0% 45%', 4.5);
     expect(fallbackOnly).not.toBeNull();
-    expect(tripletContrast(fallbackOnly!, lightCardTriplet)).toBeGreaterThanOrEqual(4.5);
+    expect(tripletContrast(fallbackOnly!, '0 0% 50%')).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('computes exact feasible dual-surface --primary-emphasis for #ffff00 on 210 33.3% 99.2% and 0 0% 0%', () => {
+    const primarySurface = '210 33.3% 99.2%';
+    const secondarySurface = '0 0% 0%';
+    const style = themeTokenStyle({
+      ...DEFAULT_THEME_TOKENS,
+      accentColor: '#ffff00',
+      backgroundColor: '#000000',
+      surfaceColor: null,
+    }, secondarySurface, primarySurface);
+
+    const emphasis = style.variables['--primary-emphasis'];
+    expect(emphasis).not.toBeNull();
+    expect(tripletContrast(emphasis!, primarySurface)).toBeGreaterThanOrEqual(4.5);
+    expect(tripletContrast(emphasis!, secondarySurface)).toBeGreaterThanOrEqual(4.5);
   });
 
   it('maps textColor to all foreground variables and derives readable --muted-foreground', () => {
@@ -483,5 +518,6 @@ describe('applyThemeTokens', () => {
     const emphasis = element.style.getPropertyValue('--primary-emphasis');
     expect(emphasis).not.toBe('');
     expect(tripletContrast(emphasis, '210 33.3% 99.2%')).toBeGreaterThanOrEqual(4.5);
+    expect(tripletContrast(emphasis, '0 0% 0%')).toBeGreaterThanOrEqual(4.5);
   });
 });
