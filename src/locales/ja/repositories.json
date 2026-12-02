@@ -188,7 +188,8 @@
     "click-sync-to-load-your-starred-repositories": "「同期」をクリックして、スター付きリポジトリをロードします。",
     "switch-to-another-category-or-sync-to-load-more": "他のカテゴリに切り替えるか、同期を使用してさらに多くのウェアハウスを読み込みます。",
     "clear-all-filters": "すべてのフィルターをクリア",
-    "running-in-background": "バックグラウンド実行中"
+    "running-in-background": "バックグラウンド実行中",
+    "backend-reconnecting": "再接続中…"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "スター確認をキャンセルする",
@@ -230,8 +231,9 @@
     "will-analyze-v1-repositories-in-backend": "バックエンドで {{v1}} 件のリポジトリの AI 分析をバックグラウンド実行します。ページを閉じたり端末がスリープしても中断されず、後から進捗確認や停止が可能です。続行しますか？",
     "will-analyze-v1-actiontext-repositories-in-backend": "バックエンドで {{v1}} 件の{{actionText}}リポジトリの AI 分析をバックグラウンド実行します。ページを閉じたり端末がスリープしても中断されず、後から進捗確認や停止が可能です。続行しますか？",
     "attached-to-running-backend-job": "実行中のバックエンド一括 AI 分析ジョブに再接続しました。",
-    "backend-batch-unsupported-fallback-local": "接続中のバックエンドはバックグラウンド一括分析に未対応のため、フォアグラウンド実行に切り替えました。",
-    "backend-analysis-completed-success-failed": "バックエンド AI 分析が完了しました！成功: {{successCount}}、失敗: {{failedCount}}"
+    "backend-analysis-completed-success-failed": "バックエンド AI 分析が完了しました！成功: {{successCount}}、失敗: {{failedCount}}",
+    "backend-unsupported-confirm-local": "接続中のバックエンドはバックグラウンド一括分析に未対応です。\n\n代わりにフォアグラウンドで実行しますか（{{v1}} 件のリポジトリ）？実行中はページを開いたまま端末をスリープさせないでください。完了結果は即時保存されます。",
+    "backend-poll-connection-lost": "バックエンドから一括分析の進捗を取得できません。再試行しています…"
   },
   "useRepositoryCardActions": {
     "github-token-not-found-please-login-again": "GitHub トークンが見つかりません。再度ログインしてください。",

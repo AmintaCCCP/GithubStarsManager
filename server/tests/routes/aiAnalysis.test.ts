@@ -24,7 +24,7 @@ const migrations = await import('../../src/db/migrations.js');
 const { config } = await import('../../src/config.js');
 const { encrypt } = await import('../../src/services/crypto.js');
 const { createApp } = await import('../../src/index.js');
-const { resetBatchAnalysisJobsForTest } = await import('../../src/services/aiBatchAnalysisService.js');
+const { resetBatchAnalysisJobsForTest, defaultFetchReadme, defaultInvokeAi } = await import('../../src/services/aiBatchAnalysisService.js');
 const supertest = (await import('supertest')).default;
 
 const AUTH_HEADER = ['Bearer', TEST_API_SECRET].join(' ');
@@ -104,7 +104,7 @@ describe('Batch AI analysis routes (/api/ai/batch-analysis/*)', () => {
 
   it('runs a batch analysis job asynchronously and persists results in SQLite', async () => {
     proxyRequestMock.mockImplementation(async (opts: { url: string }) => {
-      if (opts.url.includes('api.github.com')) {
+      if (new URL(opts.url).hostname === 'api.github.com') {
         return {
           status: 200,
           headers: {},
@@ -157,7 +157,7 @@ describe('Batch AI analysis routes (/api/ai/batch-analysis/*)', () => {
 
   it('returns 409 when a job is already active and supports pause/resume/stop controls', async () => {
     proxyRequestMock.mockImplementation(async (opts: { url: string; signal?: AbortSignal }) => {
-      if (opts.url.includes('api.github.com')) {
+      if (new URL(opts.url).hostname === 'api.github.com') {
         return { status: 404, headers: {}, data: {} };
       }
       return await new Promise((_resolve, reject) => {
@@ -205,5 +205,50 @@ describe('Batch AI analysis routes (/api/ai/batch-analysis/*)', () => {
       .post('/api/ai/batch-analysis/unknown-id/stop')
       .set('Authorization', AUTH_HEADER);
     expect(missingStop.status).toBe(404);
+  });
+
+  it('distinguishes upstream HTTP 499 from local aborted cancellation in proxy responses', async () => {
+    const controller = new AbortController();
+    proxyRequestMock.mockResolvedValueOnce({ status: 499, headers: {}, data: { error: 'Client closed request' } });
+
+    await expect(defaultInvokeAi(
+      {
+        id: 'cfg-1',
+        name: 'Test',
+        apiType: 'openai',
+        baseUrl: 'https://ai.example.com/v1',
+        apiKey: 'secret',
+        model: 'gpt-4o-mini',
+        useCustomPrompt: false,
+        concurrency: 1,
+        reasoningEffort: null,
+      },
+      { system: 's', user: 'u', temperature: 0.2, maxTokens: 100 },
+      null,
+      controller.signal,
+    )).rejects.toThrow('AI API error: HTTP 499');
+
+    proxyRequestMock.mockResolvedValueOnce({ status: 499, headers: {}, data: {}, aborted: true });
+    await expect(defaultFetchReadme(
+      {
+        id: 101,
+        name: 'demo',
+        full_name: 'acme/demo',
+        description: null,
+        language: null,
+        stargazers_count: 1,
+        created_at: null,
+        updated_at: null,
+        pushed_at: null,
+        topics: [],
+        ai_summary: null,
+        custom_category: null,
+        category_locked: false,
+        license: null,
+      },
+      null,
+      null,
+      controller.signal,
+    )).rejects.toMatchObject({ name: 'AbortError' });
   });
 });

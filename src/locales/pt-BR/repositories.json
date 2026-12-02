@@ -188,7 +188,8 @@
     "click-sync-to-load-your-starred-repositories": "Clique em Sincronizar para carregar seu repositório marcado com estrela.",
     "switch-to-another-category-or-sync-to-load-more": "Mude para outras categorias ou use a sincronização para carregar mais armazéns.",
     "clear-all-filters": "Limpar todos os filtros",
-    "running-in-background": "Em segundo plano"
+    "running-in-background": "Em segundo plano",
+    "backend-reconnecting": "Reconectando…"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Cancelar confirmação de estrela",
@@ -230,8 +231,9 @@
     "will-analyze-v1-repositories-in-backend": "A análise com IA de {{v1}} repositórios será executada em segundo plano no servidor. Você pode fechar esta página ou deixar o dispositivo suspender sem interromper a tarefa, voltando depois para acompanhar ou parar. Continuar?",
     "will-analyze-v1-actiontext-repositories-in-backend": "A análise com IA de {{v1}} repositórios ({{actionText}}) será executada em segundo plano no servidor. Você pode fechar esta página ou deixar o dispositivo suspender sem interromper a tarefa, voltando depois para acompanhar ou parar. Continuar?",
     "attached-to-running-backend-job": "Reconectado à tarefa de análise com IA em andamento no servidor.",
-    "backend-batch-unsupported-fallback-local": "O servidor conectado não oferece suporte à análise em lote em segundo plano; alternado para execução em primeiro plano.",
-    "backend-analysis-completed-success-failed": "Análise de IA no servidor concluída! Sucesso: {{successCount}}, Falhas: {{failedCount}}"
+    "backend-analysis-completed-success-failed": "Análise de IA no servidor concluída! Sucesso: {{successCount}}, Falhas: {{failedCount}}",
+    "backend-unsupported-confirm-local": "O servidor conectado não oferece suporte à análise em lote em segundo plano.\n\nExecutar em primeiro plano ({{v1}} repositórios)? Mantenha esta página aberta e o dispositivo ativo; os resultados são salvos imediatamente.",
+    "backend-poll-connection-lost": "Não foi possível obter o progresso da análise do servidor; tentando novamente…"
   },
   "useRepositoryCardActions": {
     "github-token-not-found-please-login-again": "Token GitHub não encontrado, faça login novamente.",

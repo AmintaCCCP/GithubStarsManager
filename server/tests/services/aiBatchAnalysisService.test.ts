@@ -262,4 +262,43 @@ describe('aiBatchAnalysisService', () => {
   it('validates missing matching repositories', () => {
     expect(() => startBatchAnalysisJob({ repositoryIds: [9999], configId: 'ai-1' }, 'default')).toThrow(BatchAnalysisValidationError);
   });
+
+  it('checks live category_locked and empty custom_category before saving auto category', async () => {
+    seedRepo(41, 'acme/locked-midway', { categoryLocked: false, customCategory: null });
+    seedRepo(42, 'acme/cleared-midway', { categoryLocked: false, customCategory: null });
+
+    startBatchAnalysisJob(
+      {
+        repositoryIds: [41, 42],
+        configId: 'ai-1',
+        concurrency: 1,
+        categories: [{ id: 'c1', name: '命令行工具', keywords: ['cli'], isCustom: true }],
+      },
+      'default',
+      {
+        fetchReadme: async () => '',
+        invokeAi: async (_cfg, messages) => {
+          const db = conn.getDb();
+          if (messages.user.includes('acme/locked-midway')) {
+            db.prepare('UPDATE repositories SET category_locked = 1, custom_category = ? WHERE id = 41').run('UserLocked');
+          } else {
+            db.prepare('UPDATE repositories SET category_locked = 0, custom_category = ? WHERE id = 42').run('');
+          }
+          return JSON.stringify({ summary: 'Updated summary', tags: ['CLI'], platforms: ['cli'] });
+        },
+        waitMs: async () => undefined,
+      },
+    );
+
+    await waitUntil(() => getCurrentBatchAnalysisJob('default')?.status === 'completed');
+    const db = conn.getDb();
+    const row41 = db.prepare('SELECT ai_summary, custom_category, category_locked FROM repositories WHERE id = 41').get() as Record<string, unknown>;
+    expect(row41.ai_summary).toBe('Updated summary');
+    expect(row41.custom_category).toBe('UserLocked');
+    expect(row41.category_locked).toBe(1);
+
+    const row42 = db.prepare('SELECT ai_summary, custom_category FROM repositories WHERE id = 42').get() as Record<string, unknown>;
+    expect(row42.ai_summary).toBe('Updated summary');
+    expect(row42.custom_category).toBe('');
+  });
 });

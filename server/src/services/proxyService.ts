@@ -34,6 +34,8 @@ export interface ProxyResponse {
   status: number;
   headers: Record<string, string>;
   data: unknown;
+  /** 仅当本次请求因调用方传入的 AbortSignal 取消而中止时为 true（区别于上游真实返回 HTTP 499）。 */
+  aborted?: boolean;
 }
 
 const BLOCKED_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '0.0.0.0', '169.254.169.254']);
@@ -403,7 +405,7 @@ export async function proxyRequest(options: ProxyRequestOptions): Promise<ProxyR
       || (typeof axios.isCancel === 'function' && axios.isCancel(error))
       || (error instanceof Error && (error.name === 'CanceledError' || error.name === 'AbortError'))
     ) {
-      return { status: 499, headers: {}, data: { error: 'Request aborted', code: 'REQUEST_ABORTED' } };
+      return { status: 499, headers: {}, data: { error: 'Request aborted', code: 'REQUEST_ABORTED' }, aborted: true };
     }
     if (axios.isAxiosError(error)) {
       if (error.code === 'ECONNABORTED' || error.message.includes('timeout')) {

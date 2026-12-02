@@ -188,7 +188,8 @@
     "click-sync-to-load-your-starred-repositories": "Нажмите «Синхронизировать», чтобы загрузить избранный репозиторий.",
     "switch-to-another-category-or-sync-to-load-more": "Переключитесь на другие категории или используйте синхронизацию, чтобы загрузить больше складов.",
     "clear-all-filters": "Очистить все фильтры",
-    "running-in-background": "В фоне"
+    "running-in-background": "В фоне",
+    "backend-reconnecting": "Переподключение…"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Отменить звездное подтверждение",
@@ -230,8 +231,9 @@
     "will-analyze-v1-repositories-in-backend": "ИИ-анализ {{v1}} репозиториев запустится в фоновом режиме на сервере. Можно закрыть страницу или перевести устройство в сон без прерывания задачи и вернуться позже для проверки прогресса или остановки. Продолжить?",
     "will-analyze-v1-actiontext-repositories-in-backend": "ИИ-анализ {{v1}} репозиториев ({{actionText}}) запустится в фоновом режиме на сервере. Можно закрыть страницу или перевести устройство в сон без прерывания задачи и вернуться позже для проверки прогресса или остановки. Продолжить?",
     "attached-to-running-backend-job": "Подключено к активному фоновому пакетному ИИ-анализу на сервере.",
-    "backend-batch-unsupported-fallback-local": "Подключённый сервер не поддерживает фоновый пакетный анализ; переключено на выполнение на переднем плане.",
-    "backend-analysis-completed-success-failed": "Фоновый ИИ-анализ завершён! Успешно: {{successCount}}, с ошибкой: {{failedCount}}"
+    "backend-analysis-completed-success-failed": "Фоновый ИИ-анализ завершён! Успешно: {{successCount}}, с ошибкой: {{failedCount}}",
+    "backend-unsupported-confirm-local": "Подключённый сервер не поддерживает фоновый пакетный анализ.\n\nЗапустить на переднем плане ({{v1}} репозиториев)? Не закрывайте страницу и не переводите устройство в сон; готовые результаты сохраняются сразу.",
+    "backend-poll-connection-lost": "Не удаётся получить прогресс анализа от сервера, продолжаем повторные попытки…"
   },
   "useRepositoryCardActions": {
     "github-token-not-found-please-login-again": "Токен GitHub не найден. Войдите снова.",

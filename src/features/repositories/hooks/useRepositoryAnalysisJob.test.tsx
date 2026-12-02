@@ -393,7 +393,7 @@ describe('useRepositoryAnalysisJob', () => {
         expect.stringContaining('关闭网页或设备休眠不会中断任务'),
         { type: 'warning' },
       );
-      expect(mocks.forceSyncToBackend).toHaveBeenCalledTimes(1);
+      expect(mocks.forceSyncToBackend).toHaveBeenCalledWith({ reportFailures: true });
       expect(mocks.analyzeRepositoriesPipelined).not.toHaveBeenCalled();
       expect(result.current.executionMode).toBe('backend');
       expect(result.current.isRunning).toBe(true);
@@ -454,16 +454,144 @@ describe('useRepositoryAnalysisJob', () => {
     unmount();
     expect(mocks.backend.stopBatchAnalysis).not.toHaveBeenCalled();
 
-    // Now test 404 fallback to local optimizer
+    // Now test 404 fallback to local optimizer: requires foreground re-confirmation
     mocks.backend.getBatchAnalysisStatus.mockResolvedValue({ supported: true, job: null });
     mocks.backend.startBatchAnalysis.mockResolvedValue({ supported: false, job: null });
     mocks.analyzeRepositoriesPipelined.mockResolvedValue(undefined);
 
+    // 1) User declines foreground fallback -> stays idle, does not run local optimizer
+    mocks.confirm.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    const { result: resultDecline } = renderJob();
+    await act(async () => {
+      const started = await resultDecline.current.run(runOptions([repository(1)]));
+      expect(started).toBe(false);
+    });
+    expect(mocks.confirm).toHaveBeenLastCalledWith(
+      'AI分析确认',
+      expect.stringContaining('设备不休眠'),
+      { type: 'warning' },
+    );
+    expect(mocks.analyzeRepositoriesPipelined).not.toHaveBeenCalled();
+
+    // 2) User confirms foreground fallback -> runs local optimizer
+    mocks.confirm.mockResolvedValue(true);
     const { result: result2 } = renderJob();
     await act(async () => {
-      await result2.current.run(runOptions([repository(1)]));
+      const started = await result2.current.run(runOptions([repository(1)]));
+      expect(started).toBe(true);
     });
-    expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('暂不支持后台批量分析'), 'info');
     expect(mocks.analyzeRepositoriesPipelined).toHaveBeenCalledTimes(1);
+  });
+
+  it('aborts backend startup if forceSyncToBackend fails or stop is requested during pre-sync', async () => {
+    mocks.backend.isAvailable = true;
+
+    // 1) Pre-sync failure aborts startup without calling startBatchAnalysis
+    mocks.forceSyncToBackend.mockRejectedValueOnce(new Error('sync failed'));
+    const { result } = renderJob();
+    await act(async () => {
+      const started = await result.current.run(runOptions([repository(1)]));
+      expect(started).toBe(false);
+    });
+    expect(mocks.backend.startBatchAnalysis).not.toHaveBeenCalled();
+    expect(mocks.toast).toHaveBeenCalledWith('AI分析失败，请检查AI配置和网络连接。', 'error');
+
+    // 2) Stop requested while forceSyncToBackend is still in flight cancels submission
+    let resolveSync!: () => void;
+    mocks.forceSyncToBackend.mockImplementationOnce(() => new Promise<void>((res) => {
+      resolveSync = res;
+    }));
+    let runPromise!: Promise<boolean>;
+    act(() => {
+      runPromise = result.current.run(runOptions([repository(1)]));
+    });
+    await waitFor(() => expect(result.current.isRunning).toBe(true));
+
+    await act(async () => {
+      const stopped = await result.current.requestStop();
+      expect(stopped).toBe(true);
+    });
+    expect(mocks.abort).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolveSync();
+      const started = await runPromise;
+      expect(started).toBe(false);
+    });
+    expect(mocks.backend.startBatchAnalysis).not.toHaveBeenCalled();
+    expect(result.current.isRunning).toBe(false);
+  });
+
+  it('keeps running guard locked while finishBackendJob syncs and surfaces poll connection loss', async () => {
+    vi.useFakeTimers();
+    try {
+      mocks.backend.isAvailable = true;
+      const baseJob = {
+        jobId: 'job-poll',
+        status: 'running' as const,
+        scope: 'all' as const,
+        configId: 'ai-config',
+        language: 'zh',
+        total: 1,
+        completed: 0,
+        succeeded: 0,
+        failed: 0,
+        concurrency: 1,
+        currentRepoFullName: 'owner/repository-1',
+        startedAt: '2026-12-03T00:00:00.000Z',
+        updatedAt: '2026-12-03T00:00:00.000Z',
+        finishedAt: null,
+        lastError: null,
+      };
+      mocks.backend.startBatchAnalysis.mockResolvedValue({ supported: true, job: baseJob });
+      let resolveFinalSync!: () => void;
+      mocks.syncFromBackend.mockImplementationOnce(() => new Promise<void>((res) => {
+        resolveFinalSync = res;
+      }));
+
+      mocks.backend.getBatchAnalysisStatus
+        .mockResolvedValueOnce({ supported: true, job: null })
+        .mockRejectedValueOnce(new Error('network 1'))
+        .mockRejectedValueOnce(new Error('network 2'))
+        .mockResolvedValueOnce({
+          supported: true,
+          job: { ...baseJob, status: 'completed', completed: 1, succeeded: 1 },
+        });
+
+      const { result } = renderJob();
+      await act(async () => {
+        await result.current.run(runOptions([repository(1)]));
+      });
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2000);
+      });
+      expect(result.current.backendConnectionLost).toBe(false);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2000);
+      });
+      expect(result.current.backendConnectionLost).toBe(true);
+      expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('无法连接后端'), 'warning');
+
+      // Recovers on third poll -> enters finishBackendJob while syncFromBackend is pending
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2000);
+      });
+      expect(result.current.backendConnectionLost).toBe(false);
+      // Duplicate run() must still be rejected while final sync is settling
+      await act(async () => {
+        const dup = await result.current.run(runOptions([repository(1)]));
+        expect(dup).toBe(false);
+      });
+
+      await act(async () => {
+        resolveFinalSync();
+        await Promise.resolve();
+      });
+      expect(result.current.isRunning).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -188,7 +188,8 @@
     "click-sync-to-load-your-starred-repositories": "Cliquez sur Synchroniser pour charger votre référentiel favori.",
     "switch-to-another-category-or-sync-to-load-more": "Passez à d'autres catégories ou utilisez la synchronisation pour charger plus d'entrepôts.",
     "clear-all-filters": "Supprimer tous les filtres",
-    "running-in-background": "Arrière-plan"
+    "running-in-background": "Arrière-plan",
+    "backend-reconnecting": "Reconnexion…"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Annuler la confirmation d'étoile",
@@ -230,8 +231,9 @@
     "will-analyze-v1-repositories-in-backend": "L'analyse IA de {{v1}} dépôts sera exécutée en arrière-plan sur le serveur. Vous pouvez fermer cette page ou mettre l'appareil en veille sans interrompre la tâche, puis revenir suivre la progression ou l'arrêter à tout moment. Continuer ?",
     "will-analyze-v1-actiontext-repositories-in-backend": "L'analyse IA de {{v1}} dépôts ({{actionText}}) sera exécutée en arrière-plan sur le serveur. Vous pouvez fermer cette page ou mettre l'appareil en veille sans interrompre la tâche, puis revenir suivre la progression ou l'arrêter à tout moment. Continuer ?",
     "attached-to-running-backend-job": "Reconnexion effectuée à la tâche d'analyse IA en arrière-plan en cours.",
-    "backend-batch-unsupported-fallback-local": "Le serveur connecté ne prend pas en charge l'analyse en arrière-plan ; basculement vers l'exécution au premier plan.",
-    "backend-analysis-completed-success-failed": "Analyse IA serveur terminée ! Réussis : {{successCount}}, Échecs : {{failedCount}}"
+    "backend-analysis-completed-success-failed": "Analyse IA serveur terminée ! Réussis : {{successCount}}, Échecs : {{failedCount}}",
+    "backend-unsupported-confirm-local": "Le serveur connecté ne prend pas en charge l'analyse par lots en arrière-plan.\n\nExécuter au premier plan à la place ({{v1}} dépôts) ? Veuillez garder cette page ouverte et éviter la mise en veille de l'appareil ; les résultats sont enregistrés immédiatement.",
+    "backend-poll-connection-lost": "Impossible de joindre le serveur pour suivre la progression de l'analyse ; nouvelle tentative…"
   },
   "useRepositoryCardActions": {
     "github-token-not-found-please-login-again": "Jeton GitHub introuvable, veuillez vous reconnecter.",

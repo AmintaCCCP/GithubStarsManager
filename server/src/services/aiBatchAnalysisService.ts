@@ -651,7 +651,7 @@ function parseJsonStringArray(value: unknown): string[] {
   }
 }
 
-async function defaultFetchReadme(
+export async function defaultFetchReadme(
   repo: ServerRepositoryRecord,
   githubToken: string | null,
   proxyConfig: ProxyConfig | null,
@@ -677,7 +677,7 @@ async function defaultFetchReadme(
     signal,
   });
 
-  if (signal.aborted || response.status === 499) {
+  if (signal.aborted || response.aborted) {
     throw createAbortError();
   }
   if (response.status !== 200 || !response.data || typeof response.data !== 'object') {
@@ -745,7 +745,7 @@ function extractAiResponseText(apiType: string, model: string, data: unknown): s
   throw new Error('No content received from AI service');
 }
 
-async function defaultInvokeAi(
+export async function defaultInvokeAi(
   aiConfig: ServerAIConfigRecord,
   messages: { system: string; user: string; temperature: number; maxTokens: number },
   proxyConfig: ProxyConfig | null,
@@ -820,7 +820,7 @@ async function defaultInvokeAi(
     signal,
   });
 
-  if (signal.aborted || result.status === 499) {
+  if (signal.aborted || result.aborted) {
     throw createAbortError();
   }
 
@@ -840,6 +840,7 @@ interface InternalJob {
   profileId: string;
   abortController: AbortController;
   paused: boolean;
+  userStopped: boolean;
   pauseWaiters: Array<() => void>;
 }
 
@@ -909,6 +910,7 @@ export function stopBatchAnalysisJob(jobId: string, profileId?: string | null): 
   if (!job || job.snapshot.jobId !== jobId) return null;
   if (job.snapshot.status === 'running' || job.snapshot.status === 'paused') {
     job.paused = false;
+    job.userStopped = true;
     job.snapshot.status = 'stopped';
     job.snapshot.currentRepoFullName = null;
     job.snapshot.finishedAt = new Date().toISOString();
@@ -923,6 +925,7 @@ export function stopAllBatchAnalysisJobs(): void {
   for (const job of jobsByProfile.values()) {
     if (job.snapshot.status === 'running' || job.snapshot.status === 'paused') {
       job.paused = false;
+      job.userStopped = true;
       job.snapshot.status = 'stopped';
       job.snapshot.currentRepoFullName = null;
       job.snapshot.finishedAt = new Date().toISOString();
@@ -1058,6 +1061,7 @@ export function startBatchAnalysisJob(
     profileId: profileKey,
     abortController: new AbortController(),
     paused: false,
+    userStopped: false,
     pauseWaiters: [],
   };
 
@@ -1168,40 +1172,58 @@ function persistSuccessToDb(
   categories: BatchAnalysisCategoryInput[],
 ): void {
   const analyzedAt = new Date().toISOString();
-  const resolvedCategory = resolveServerCategoryAssignment(
-    { ...repo, ai_summary: result.summary },
-    result.tags,
-    categories,
-  );
 
   runWithProfileDb(profileId, () => {
     const db = getDb();
-    if (!repo.category_locked && resolvedCategory !== undefined) {
-      db.prepare(`
-        UPDATE repositories
-        SET ai_summary = ?, ai_tags = ?, ai_platforms = ?, analyzed_at = ?, analysis_failed = 0, custom_category = ?
-        WHERE id = ?
-      `).run(
-        result.summary,
-        JSON.stringify(result.tags),
-        JSON.stringify(result.platforms),
-        analyzedAt,
-        resolvedCategory,
-        repo.id,
+    const tx = db.transaction(() => {
+      // 在同一同步事务内读取最新 category_locked 与 custom_category，
+      // 防止用户在分析途中刚锁定或清空分类时被异步自动归类覆盖。
+      const currentRow = db
+        .prepare('SELECT category_locked, custom_category FROM repositories WHERE id = ?')
+        .get(repo.id) as { category_locked?: number; custom_category?: string | null } | undefined;
+      if (!currentRow) return;
+
+      const liveCategoryLocked = Boolean(currentRow.category_locked);
+      const liveCustomCategory = currentRow.custom_category ?? null;
+      const resolvedCategory = resolveServerCategoryAssignment(
+        {
+          ...repo,
+          ai_summary: result.summary,
+          category_locked: liveCategoryLocked,
+          custom_category: liveCustomCategory,
+        },
+        result.tags,
+        categories,
       );
-    } else {
-      db.prepare(`
-        UPDATE repositories
-        SET ai_summary = ?, ai_tags = ?, ai_platforms = ?, analyzed_at = ?, analysis_failed = 0
-        WHERE id = ?
-      `).run(
-        result.summary,
-        JSON.stringify(result.tags),
-        JSON.stringify(result.platforms),
-        analyzedAt,
-        repo.id,
-      );
-    }
+
+      if (!liveCategoryLocked && liveCustomCategory !== '' && resolvedCategory !== undefined) {
+        db.prepare(`
+          UPDATE repositories
+          SET ai_summary = ?, ai_tags = ?, ai_platforms = ?, analyzed_at = ?, analysis_failed = 0, custom_category = ?
+          WHERE id = ?
+        `).run(
+          result.summary,
+          JSON.stringify(result.tags),
+          JSON.stringify(result.platforms),
+          analyzedAt,
+          resolvedCategory,
+          repo.id,
+        );
+      } else {
+        db.prepare(`
+          UPDATE repositories
+          SET ai_summary = ?, ai_tags = ?, ai_platforms = ?, analyzed_at = ?, analysis_failed = 0
+          WHERE id = ?
+        `).run(
+          result.summary,
+          JSON.stringify(result.tags),
+          JSON.stringify(result.platforms),
+          analyzedAt,
+          repo.id,
+        );
+      }
+    });
+    tx();
   });
 }
 
@@ -1230,11 +1252,12 @@ async function runBatchWorkers(
   waitMs: NonNullable<BatchAnalysisRuntimeDeps['waitMs']>,
 ): Promise<void> {
   let cursor = 0;
+  let fatalError: unknown = null;
   const workerCount = Math.min(job.snapshot.concurrency, repositories.length);
 
   const worker = async () => {
     while (true) {
-      if (job.abortController.signal.aborted) break;
+      if (fatalError || job.abortController.signal.aborted) break;
       if (job.paused) {
         try {
           await waitWhilePaused(job);
@@ -1242,7 +1265,7 @@ async function runBatchWorkers(
           break;
         }
       }
-      if (job.abortController.signal.aborted) break;
+      if (fatalError || job.abortController.signal.aborted) break;
 
       const idx = cursor++;
       if (idx >= repositories.length) break;
@@ -1264,13 +1287,21 @@ async function runBatchWorkers(
           waitMs,
           job.abortController.signal,
         );
-        if (job.abortController.signal.aborted) break;
-        persistSuccessToDb(job.profileId, repo, result, categories);
+        if (fatalError || job.abortController.signal.aborted) break;
+        try {
+          persistSuccessToDb(job.profileId, repo, result, categories);
+        } catch (persistErr) {
+          fatalError = fatalError ?? persistErr;
+          job.paused = false;
+          job.abortController.abort();
+          wakePauseWaiters(job);
+          break;
+        }
         job.snapshot.succeeded += 1;
         job.snapshot.completed += 1;
         job.snapshot.updatedAt = new Date().toISOString();
       } catch (error) {
-        if (job.abortController.signal.aborted || isAbortLikeError(error)) {
+        if (fatalError || job.abortController.signal.aborted || isAbortLikeError(error)) {
           break;
         }
         const message = error instanceof Error ? error.message : String(error);
@@ -1278,7 +1309,15 @@ async function runBatchWorkers(
           jobId: job.snapshot.jobId,
           repoId: repo.id,
         });
-        persistFailureToDb(job.profileId, repo.id);
+        try {
+          persistFailureToDb(job.profileId, repo.id);
+        } catch (persistErr) {
+          fatalError = fatalError ?? persistErr;
+          job.paused = false;
+          job.abortController.abort();
+          wakePauseWaiters(job);
+          break;
+        }
         job.snapshot.failed += 1;
         job.snapshot.completed += 1;
         job.snapshot.lastError = message;
@@ -1287,23 +1326,17 @@ async function runBatchWorkers(
     }
   };
 
-  try {
-    await Promise.all(Array.from({ length: workerCount }, () => worker()));
-    const now = new Date().toISOString();
-    if (job.abortController.signal.aborted) {
-      job.snapshot.status = 'stopped';
-    } else if (job.snapshot.status !== 'stopped') {
-      job.snapshot.status = 'completed';
-    }
-    job.snapshot.currentRepoFullName = null;
-    job.snapshot.finishedAt = job.snapshot.finishedAt || now;
-    job.snapshot.updatedAt = now;
-  } catch (error) {
-    const now = new Date().toISOString();
-    job.snapshot.status = job.abortController.signal.aborted ? 'stopped' : 'failed';
-    job.snapshot.currentRepoFullName = null;
-    job.snapshot.lastError = error instanceof Error ? error.message : String(error);
-    job.snapshot.finishedAt = now;
-    job.snapshot.updatedAt = now;
+  await Promise.allSettled(Array.from({ length: workerCount }, () => worker()));
+  const now = new Date().toISOString();
+  if (job.userStopped) {
+    job.snapshot.status = 'stopped';
+  } else if (fatalError) {
+    job.snapshot.status = 'failed';
+    job.snapshot.lastError = fatalError instanceof Error ? fatalError.message : String(fatalError);
+  } else {
+    job.snapshot.status = 'completed';
   }
+  job.snapshot.currentRepoFullName = null;
+  job.snapshot.finishedAt = job.snapshot.finishedAt || now;
+  job.snapshot.updatedAt = now;
 }

@@ -188,7 +188,8 @@
     "switch-to-another-category-or-sync-to-load-more": "Wechseln Sie zu anderen Kategorien oder nutzen Sie die Synchronisierung, um weitere Lager zu laden.",
     "clear-all-filters": "Alle Filter löschen",
     "pause": "Pause",
-    "running-in-background": "Hintergrund"
+    "running-in-background": "Hintergrund",
+    "backend-reconnecting": "Neuverbindung…"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Star-Bestätigung abbrechen",
@@ -230,8 +231,9 @@
     "will-analyze-v1-repositories-in-backend": "Die KI-Analyse für {{v1}} Repositories wird im Hintergrund auf dem Server ausgeführt. Sie können diese Seite schließen oder das Gerät in den Ruhezustand versetzen, ohne den Auftrag zu unterbrechen. Fortfahren?",
     "will-analyze-v1-actiontext-repositories-in-backend": "Die KI-Analyse für {{v1}} {{actionText}}-Repositories wird im Hintergrund auf dem Server ausgeführt. Sie können diese Seite schließen oder das Gerät in den Ruhezustand versetzen, ohne den Auftrag zu unterbrechen. Fortfahren?",
     "attached-to-running-backend-job": "Laufender Backend-Stapelanalyseauftrag wurde wieder übernommen.",
-    "backend-batch-unsupported-fallback-local": "Das verbundene Backend unterstützt keine Hintergrund-Stapelanalyse; es wird im Vordergrund ausgeführt.",
-    "backend-analysis-completed-success-failed": "Backend-KI-Analyse abgeschlossen! Erfolgreich: {{successCount}}, Fehlgeschlagen: {{failedCount}}"
+    "backend-analysis-completed-success-failed": "Backend-KI-Analyse abgeschlossen! Erfolgreich: {{successCount}}, Fehlgeschlagen: {{failedCount}}",
+    "backend-unsupported-confirm-local": "Das verbundene Backend unterstützt keine Hintergrund-Stapelanalyse.\n\nStattdessen im Vordergrund ausführen ({{v1}} Repositories)? Bitte lassen Sie diese Seite geöffnet und verhindern Sie den Ruhezustand; Ergebnisse werden sofort gespeichert.",
+    "backend-poll-connection-lost": "Backend für Fortschritt der Stapelanalyse derzeit nicht erreichbar; weiterer Versuch läuft…"
   },
   "useRepositoryCardActions": {
     "github-token-not-found-please-login-again": "GitHub-Token nicht gefunden, bitte melden Sie sich erneut an.",

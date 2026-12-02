@@ -188,7 +188,8 @@
     "click-sync-to-load-your-starred-repositories": "點擊同步載入您的星標倉庫。",
     "switch-to-another-category-or-sync-to-load-more": "切換到其他分類，或使用同步載入更多倉庫。",
     "clear-all-filters": "清除全部篩選",
-    "running-in-background": "背景執行中"
+    "running-in-background": "背景執行中",
+    "backend-reconnecting": "後端重連中…"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "取消Star確認",
@@ -230,8 +231,9 @@
     "will-analyze-v1-repositories-in-backend": "將由後端在背景對 {{v1}} 個儲存庫執行 AI 分析，期間關閉網頁或裝置休眠不會中斷任務，可隨時回來查看進度或停止。是否繼續？",
     "will-analyze-v1-actiontext-repositories-in-backend": "將由後端在背景對 {{v1}} 個{{actionText}}儲存庫執行 AI 分析，期間關閉網頁或裝置休眠不會中斷任務，可隨時回來查看進度或停止。是否繼續？",
     "attached-to-running-backend-job": "偵測到後端正在執行批次 AI 分析，已自動接管進度顯示。",
-    "backend-batch-unsupported-fallback-local": "目前連線的後端尚未支援背景批次分析，已自動切換為前景執行。",
-    "backend-analysis-completed-success-failed": "後端 AI 分析完成！成功: {{successCount}}，失敗: {{failedCount}}"
+    "backend-analysis-completed-success-failed": "後端 AI 分析完成！成功: {{successCount}}，失敗: {{failedCount}}",
+    "backend-unsupported-confirm-local": "目前連線的後端尚未支援背景批次分析。\n\n是否改為在前景執行（共 {{v1}} 個儲存庫）？前景分析期間請保持此頁面開啟且裝置不要休眠，已分析的結果會即時儲存。",
+    "backend-poll-connection-lost": "暫時無法連線後端取得批次分析進度，正在持續重試…"
   },
   "useRepositoryCardActions": {
     "github-token-not-found-please-login-again": "GitHub token 找不到，請重新登入。",
