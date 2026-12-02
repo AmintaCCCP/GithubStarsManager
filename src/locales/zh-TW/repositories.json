@@ -90,7 +90,9 @@
     "deselect": "取消選擇",
     "select": "選擇",
     "analyzed-on-date": "分析於 {{date}}",
-    "last-pushed-time": "最近提交 {{time}}"
+    "last-pushed-time": "最近提交 {{time}}",
+    "unsubscribe-from-releases-multi-source": "取消星標訂閱（目前追蹤來源：{{sources}}）",
+    "tracked-by-external-release-sources": "已透過 {{sources}} 追蹤 Release（點擊開啟星標訂閱）"
   },
   "repositoryEditModal": {
     "edit-repository-info": "編輯倉庫訊息",
@@ -246,7 +248,8 @@
     "unstar-confirmation": "取消Star確認",
     "unstar": "取消Star",
     "successfully-unstarred": "已成功取消 Star",
-    "failed-to-unstar-repository-please-check-your-ne": "取消 Star 失敗，請檢查網路連線或重新登入。"
+    "failed-to-unstar-repository-please-check-your-ne": "取消 Star 失敗，請檢查網路連線或重新登入。",
+    "unsubscribed-starred-still-tracked-by-sources": "已取消星標訂閱，但此儲存庫仍透過 {{sources}} 追蹤 Release，如需停用請前往「發佈 → 來源設定」管理。"
   },
   "useRepositoryReleaseSheet": {
     "configure-a-github-token-in-settings-or-connect": "請先在設定中設定 GitHub Token，或連線後端服務。",

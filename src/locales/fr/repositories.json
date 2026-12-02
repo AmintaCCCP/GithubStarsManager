@@ -90,7 +90,9 @@
     "deselect": "Désélectionner",
     "select": "choisir",
     "analyzed-on-date": "Analysé le {{date}}",
-    "last-pushed-time": "Soumission récente {{time}}"
+    "last-pushed-time": "Soumission récente {{time}}",
+    "unsubscribe-from-releases-multi-source": "Se désabonner des notifications étoilées (suivi via : {{sources}})",
+    "tracked-by-external-release-sources": "Suivi via {{sources}} (cliquer pour ajouter l'abonnement étoilé)"
   },
   "repositoryEditModal": {
     "edit-repository-info": "Modifier les informations de l'entrepôt",
@@ -246,7 +248,8 @@
     "unstar-confirmation": "Annuler la confirmation d'étoile",
     "unstar": "AnnulerStar",
     "successfully-unstarred": "Étoile annulée avec succès",
-    "failed-to-unstar-repository-please-check-your-ne": "Échec de l'annulation de Star, veuillez vérifier la connexion réseau ou vous reconnecter."
+    "failed-to-unstar-repository-please-check-your-ne": "Échec de l'annulation de Star, veuillez vérifier la connexion réseau ou vous reconnecter.",
+    "unsubscribed-starred-still-tracked-by-sources": "Abonnement étoilé retiré, mais ce dépôt reste suivi via {{sources}}. Gérez-le dans Releases → Paramètres des sources."
   },
   "useRepositoryReleaseSheet": {
     "configure-a-github-token-in-settings-or-connect": "Veuillez d'abord configurer le jeton GitHub dans les paramètres ou vous connecter au service backend.",

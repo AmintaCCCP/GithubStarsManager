@@ -90,7 +90,9 @@
     "deselect": "Deselect",
     "select": "Select",
     "analyzed-on-date": "Analyzed on {{date}}",
-    "last-pushed-time": "Last pushed {{time}}"
+    "last-pushed-time": "Last pushed {{time}}",
+    "unsubscribe-from-releases-multi-source": "Unsubscribe starred notifications (tracked via: {{sources}})",
+    "tracked-by-external-release-sources": "Tracked via {{sources}} (click to add starred subscription)"
   },
   "repositoryEditModal": {
     "edit-repository-info": "Edit Repository Info",
@@ -246,7 +248,8 @@
     "unstar-confirmation": "Unstar Confirmation",
     "unstar": "Unstar",
     "successfully-unstarred": "Successfully unstarred",
-    "failed-to-unstar-repository-please-check-your-ne": "Failed to unstar repository. Please check your network connection or login again."
+    "failed-to-unstar-repository-please-check-your-ne": "Failed to unstar repository. Please check your network connection or login again.",
+    "unsubscribed-starred-still-tracked-by-sources": "Starred Release subscription removed, but this repository is still tracked via {{sources}}. Manage it in Releases → Source Settings."
   },
   "useRepositoryReleaseSheet": {
     "configure-a-github-token-in-settings-or-connect": "Configure a GitHub token in Settings or connect the backend service first.",

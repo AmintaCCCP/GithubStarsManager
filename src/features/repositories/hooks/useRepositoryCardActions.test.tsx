@@ -1,6 +1,12 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Repository } from '../../../types';
+import {
+  CUSTOM_RELEASE_SOURCE_ID,
+  STARRED_RELEASE_SOURCE_ID,
+  WATCH_CUSTOM_RELEASE_SOURCE_ID,
+  createCustomReleaseRepository,
+} from '../../../utils/releaseSources';
 import { useRepositoryCardActions } from './useRepositoryCardActions';
 import { useAppStore } from '../../../store/useAppStore';
 
@@ -93,6 +99,11 @@ const repository: Repository = {
 
 const createStoreState = () => ({
   releaseSubscriptions: new Set<number>(),
+  releaseSourceSettings: {
+    enabledSourceIds: [STARRED_RELEASE_SOURCE_ID],
+    watchCustomReleaseRepos: [] as ReturnType<typeof createCustomReleaseRepository>[],
+    customReleaseRepos: [] as ReturnType<typeof createCustomReleaseRepository>[],
+  },
   analyzingRepositoryIds: new Set<number>(),
   githubToken: 'github-token',
   activeAIConfig: 'ai-config',
@@ -343,5 +354,38 @@ describe('useRepositoryCardActions', () => {
     expect(storeState.deleteRepository).toHaveBeenCalledWith(repository.id);
     expect(mocks.forceSyncToBackend).toHaveBeenCalledOnce();
     expect(mocks.toast).toHaveBeenCalledWith('已成功取消 Star', 'success');
+  });
+
+  it('treats external watch/custom sources as tracked and shows a soft toast when removing starred subscription while external sources remain active', () => {
+    storeState.releaseSourceSettings = {
+      enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, WATCH_CUSTOM_RELEASE_SOURCE_ID, CUSTOM_RELEASE_SOURCE_ID],
+      watchCustomReleaseRepos: [createCustomReleaseRepository('owner/example-repository', WATCH_CUSTOM_RELEASE_SOURCE_ID)!],
+      customReleaseRepos: [],
+    };
+    const { result, rerender } = renderActions();
+
+    expect(result.current.isSubscribed).toBe(true);
+    expect(result.current.isStarredSubscribed).toBe(false);
+    expect(result.current.externalReleaseSources).toEqual([WATCH_CUSTOM_RELEASE_SOURCE_ID]);
+
+    act(() => {
+      result.current.toggleReleaseSubscription();
+    });
+    expect(storeState.toggleReleaseSubscription).toHaveBeenCalledWith(repository.id);
+    expect(mocks.toast).not.toHaveBeenCalled();
+
+    storeState.releaseSubscriptions = new Set([repository.id]);
+    rerender();
+    expect(result.current.isStarredSubscribed).toBe(true);
+    expect(result.current.activeReleaseSources).toEqual([STARRED_RELEASE_SOURCE_ID, WATCH_CUSTOM_RELEASE_SOURCE_ID]);
+
+    act(() => {
+      result.current.toggleReleaseSubscription();
+    });
+    expect(storeState.toggleReleaseSubscription).toHaveBeenLastCalledWith(repository.id);
+    expect(mocks.toast).toHaveBeenCalledWith(
+      expect.stringContaining('Watch 仓库'),
+      'info',
+    );
   });
 });

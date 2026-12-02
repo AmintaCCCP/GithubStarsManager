@@ -6,7 +6,9 @@ import {
   STARRED_RELEASE_SOURCE_ID,
   WATCH_CUSTOM_RELEASE_SOURCE_ID,
   createCustomReleaseRepository,
+  getActiveReleaseSourcesForRepository,
   getSourcesForReleaseRepository,
+  isRepositoryTrackedForReleases,
   normalizeGitHubRepoInput,
   resolveReleaseSources,
 } from './releaseSources';
@@ -127,5 +129,39 @@ describe('releaseSources utilities', () => {
     });
 
     expect(sources).toEqual([STARRED_RELEASE_SOURCE_ID, CUSTOM_RELEASE_SOURCE_ID]);
+  });
+
+  it('tracks active release sources per repository across starred, watch, and custom with enabled/hidden guards', () => {
+    const repo = createRepository(1, 'Owner/Repo');
+    const watchRepo = createCustomReleaseRepository('owner/repo', WATCH_CUSTOM_RELEASE_SOURCE_ID)!;
+    const customRepo = createCustomReleaseRepository('OWNER/REPO', CUSTOM_RELEASE_SOURCE_ID)!;
+
+    const fullState = createState({
+      repositories: [repo],
+      releaseSubscriptions: new Set([1]),
+      releaseSourceSettings: {
+        enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, WATCH_CUSTOM_RELEASE_SOURCE_ID, CUSTOM_RELEASE_SOURCE_ID],
+        watchCustomReleaseRepos: [watchRepo],
+        customReleaseRepos: [customRepo],
+      },
+    });
+    expect(getActiveReleaseSourcesForRepository(repo, fullState)).toEqual([
+      STARRED_RELEASE_SOURCE_ID,
+      WATCH_CUSTOM_RELEASE_SOURCE_ID,
+      CUSTOM_RELEASE_SOURCE_ID,
+    ]);
+    expect(isRepositoryTrackedForReleases(repo, fullState)).toBe(true);
+
+    const hiddenAndDisabledState = createState({
+      repositories: [repo],
+      releaseSubscriptions: new Set<number>(),
+      releaseSourceSettings: {
+        enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, WATCH_CUSTOM_RELEASE_SOURCE_ID],
+        watchCustomReleaseRepos: [{ ...watchRepo, release_hidden: true }],
+        customReleaseRepos: [customRepo],
+      },
+    });
+    expect(getActiveReleaseSourcesForRepository(repo, hiddenAndDisabledState)).toEqual([]);
+    expect(isRepositoryTrackedForReleases(repo, hiddenAndDisabledState)).toBe(false);
   });
 });

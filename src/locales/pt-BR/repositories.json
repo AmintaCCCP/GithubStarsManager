@@ -90,7 +90,9 @@
     "deselect": "Desmarcar",
     "select": "escolher",
     "analyzed-on-date": "Analisado em {{date}}",
-    "last-pushed-time": "Envio recente {{time}}"
+    "last-pushed-time": "Envio recente {{time}}",
+    "unsubscribe-from-releases-multi-source": "Cancelar assinatura de estrela (rastreado por: {{sources}})",
+    "tracked-by-external-release-sources": "Rastreado por {{sources}} (clique para adicionar assinatura de estrela)"
   },
   "repositoryEditModal": {
     "edit-repository-info": "Editar informações do armazém",
@@ -246,7 +248,8 @@
     "unstar-confirmation": "Cancelar confirmação de estrela",
     "unstar": "CancelStar",
     "successfully-unstarred": "Estrela cancelada com sucesso",
-    "failed-to-unstar-repository-please-check-your-ne": "Falha ao cancelar o Star, verifique a conexão de rede ou faça login novamente."
+    "failed-to-unstar-repository-please-check-your-ne": "Falha ao cancelar o Star, verifique a conexão de rede ou faça login novamente.",
+    "unsubscribed-starred-still-tracked-by-sources": "Assinatura por estrela removida, mas este repositório continua rastreado via {{sources}}. Gerencie em Releases → Configurações de fontes."
   },
   "useRepositoryReleaseSheet": {
     "configure-a-github-token-in-settings-or-connect": "Configure primeiro o GitHub Token nas configurações ou conecte-se ao serviço de back-end.",

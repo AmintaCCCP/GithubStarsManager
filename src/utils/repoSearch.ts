@@ -1,6 +1,7 @@
-import type { Category, Repository, SearchFilters } from '../types';
+import type { Category, ReleaseSourceSettings, Repository, SearchFilters } from '../types';
 import { isRepoCustomized } from './repoUtils';
 import { normalizeLicense } from './licenseFilter';
+import { buildActiveReleaseSourceIndex, isRepositoryTrackedInIndex } from './releaseSources';
 import {
   hasDeclaredLicense,
   hasRecentActivity,
@@ -109,6 +110,7 @@ export function sortRepositories<T extends Repository>(
 
 export interface ApplyFiltersOptions {
   releaseSubscriptions?: Set<number> | number[];
+  releaseSourceSettings?: ReleaseSourceSettings;
   allCategories?: Category[];
   /** When true, skip isEdited filter that needs categories */
   skipEditedFilter?: boolean;
@@ -175,11 +177,22 @@ export function applyRepoFilters<T extends Repository>(
   }
 
   if (searchFilters.isSubscribed !== undefined) {
-    filtered = filtered.filter((repo) =>
-      searchFilters.isSubscribed
-        ? releaseSubscriptions.has(repo.id)
-        : !releaseSubscriptions.has(repo.id)
-    );
+    if (options.releaseSourceSettings) {
+      const releaseSourceIndex = buildActiveReleaseSourceIndex({
+        releaseSubscriptions,
+        releaseSourceSettings: options.releaseSourceSettings,
+      });
+      filtered = filtered.filter((repo) => {
+        const isTracked = isRepositoryTrackedInIndex(repo, releaseSourceIndex);
+        return searchFilters.isSubscribed ? isTracked : !isTracked;
+      });
+    } else {
+      filtered = filtered.filter((repo) =>
+        searchFilters.isSubscribed
+          ? releaseSubscriptions.has(repo.id)
+          : !releaseSubscriptions.has(repo.id)
+      );
+    }
   }
 
   if (searchFilters.isEdited !== undefined && !options.skipEditedFilter) {

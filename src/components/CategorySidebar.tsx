@@ -20,6 +20,7 @@ import { CategoryEditModal } from './CategoryEditModal';
 import { useCategorySyncActions } from '../features/repositories/hooks/useCategorySyncActions';
 import { cancelActiveAiSearch } from '../features/repositories/hooks/useSearchActions';
 import { getAICategory, getDefaultCategory, computeCustomCategory, matchesCategory } from '../utils/categoryUtils';
+import { buildActiveReleaseSourceIndex, isRepositoryTrackedInIndex } from '../utils/releaseSources';
 import { useDialog } from '../hooks/useDialog';
 import { CategoryGlyph } from './CategoryGlyph';
 import { ContextSidebarBody } from './ContextSidebarBody';
@@ -47,6 +48,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
     language,
     updateRepository,
     releaseSubscriptions,
+    releaseSourceSettings,
     searchFilters,
     setSearchFilters,
     lastSync,
@@ -63,6 +65,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
     language: state.language,
     updateRepository: state.updateRepository,
     releaseSubscriptions: state.releaseSubscriptions,
+    releaseSourceSettings: state.releaseSourceSettings,
     searchFilters: state.searchFilters,
     setSearchFilters: state.setSearchFilters,
     lastSync: state.lastSync,
@@ -163,10 +166,13 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
     return counts;
   }, [repositories, allCategories, categoryMatchMode]);
 
-  const subscribedRepoCount = useMemo(
-    () => repositories.filter((repo) => releaseSubscriptions?.has(repo.id)).length,
-    [repositories, releaseSubscriptions],
-  );
+  const subscribedRepoCount = useMemo(() => {
+    const releaseSourceIndex = buildActiveReleaseSourceIndex({
+      releaseSubscriptions,
+      releaseSourceSettings,
+    });
+    return repositories.filter((repo) => isRepositoryTrackedInIndex(repo, releaseSourceIndex)).length;
+  }, [repositories, releaseSubscriptions, releaseSourceSettings]);
 
   const needsReviewCount = useMemo(
     () => repositories.filter((repo) => !repo.analyzed_at).length,
