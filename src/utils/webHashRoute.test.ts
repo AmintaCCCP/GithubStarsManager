@@ -33,11 +33,15 @@ describe('webHashRoute utilities', () => {
     });
   });
 
-  it('returns null for empty or unknown hashes', () => {
+  it('returns null for empty, unknown, or Object.prototype property hashes', () => {
     expect(parseWebHashRoute('')).toBeNull();
     expect(parseWebHashRoute('#')).toBeNull();
     expect(parseWebHashRoute('#/')).toBeNull();
     expect(parseWebHashRoute('#/nonexistent')).toBeNull();
+    expect(parseWebHashRoute('#/constructor')).toBeNull();
+    expect(parseWebHashRoute('#/toString')).toBeNull();
+    expect(parseWebHashRoute('#/__proto__')).toBeNull();
+    expect(parseWebHashRoute('#/valueOf')).toBeNull();
   });
 
   it('formats canonical hash routes and omits default query params', () => {

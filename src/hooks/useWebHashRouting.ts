@@ -79,6 +79,9 @@ export function useWebHashRouting({
         store.setCurrentView?.(parsed.view);
       }
       if (parsed.view === 'repositories') {
+        if (store.similarView?.active) {
+          store.exitSimilarView?.();
+        }
         const targetCategory = parsed.category ?? 'all';
         if (targetCategory !== store.selectedCategory) {
           store.setSelectedCategory?.(targetCategory);
@@ -153,6 +156,9 @@ export function useWebHashRouting({
         store.setCurrentView?.(parsed.view);
       }
       if (parsed.view === 'repositories') {
+        if (store.similarView?.active) {
+          store.exitSimilarView?.();
+        }
         const targetCategory = parsed.category ?? 'all';
         if (targetCategory !== store.selectedCategory) {
           store.setSelectedCategory?.(targetCategory);

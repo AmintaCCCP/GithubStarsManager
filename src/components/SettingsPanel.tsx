@@ -289,6 +289,11 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
       const detail = (e as CustomEvent<{ tab: SettingsTab; fromHash?: boolean }>).detail;
       const tab = detail?.tab;
       if (!tab || !VALID_TABS.has(tab)) return;
+      try {
+        sessionStorage.removeItem(PENDING_SETTINGS_TAB_KEY);
+      } catch {
+        // 忽略受限环境下的 sessionStorage 异常
+      }
       applyTabChange(tab, !detail?.fromHash);
     };
     window.addEventListener(NAVIGATE_SETTINGS_TAB_EVENT, onNavigate);

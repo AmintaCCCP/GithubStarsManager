@@ -12,11 +12,15 @@ const mocks = vi.hoisted(() => {
   const storeState = {
     currentView: 'repositories' as AppView,
     selectedCategory: 'all',
+    similarView: null as { active: boolean } | null,
     setCurrentView: vi.fn((view: AppView) => {
       storeState.currentView = view;
     }),
     setSelectedCategory: vi.fn((category: string) => {
       storeState.selectedCategory = category;
+    }),
+    exitSimilarView: vi.fn(() => {
+      storeState.similarView = null;
     }),
   };
 
@@ -41,8 +45,10 @@ describe('useWebHashRouting', () => {
     mocks.isElectron.mockReturnValue(false);
     mocks.storeState.currentView = 'repositories';
     mocks.storeState.selectedCategory = 'all';
+    mocks.storeState.similarView = null;
     mocks.storeState.setCurrentView.mockClear();
     mocks.storeState.setSelectedCategory.mockClear();
+    mocks.storeState.exitSimilarView.mockClear();
     sessionStorage.clear();
     window.history.replaceState(null, '', '/');
   });
@@ -141,5 +147,30 @@ describe('useWebHashRouting', () => {
 
     syncSettingsTabHash('ai');
     expect(window.location.hash).toBe('');
+  });
+
+  it('exits active similarView when navigating back to #/repos even if category stays unchanged', () => {
+    mocks.storeState.currentView = 'repositories';
+    mocks.storeState.selectedCategory = 'ai-tools';
+    mocks.storeState.similarView = { active: true };
+    window.history.replaceState(null, '', '/#/repos?category=ai-tools');
+
+    renderHook(() =>
+      useWebHashRouting({
+        hasHydrated: true,
+        isAuthenticated: true,
+        currentView: 'repositories',
+        selectedCategory: 'ai-tools',
+      })
+    );
+
+    expect(mocks.storeState.exitSimilarView).toHaveBeenCalledTimes(1);
+
+    mocks.storeState.similarView = { active: true };
+    act(() => {
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+
+    expect(mocks.storeState.exitSimilarView).toHaveBeenCalledTimes(2);
   });
 });

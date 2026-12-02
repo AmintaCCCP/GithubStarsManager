@@ -33,16 +33,16 @@ export const VIEW_TO_HASH_SLUG: Record<AppView, string> = {
   settings: 'settings',
 };
 
-const HASH_SLUG_TO_VIEW: Record<string, AppView> = {
-  repos: 'repositories',
-  repositories: 'repositories',
-  gists: 'gists',
-  releases: 'releases',
-  forks: 'forks',
-  discovery: 'subscription',
-  subscription: 'subscription',
-  settings: 'settings',
-};
+const HASH_SLUG_TO_VIEW: ReadonlyMap<string, AppView> = new Map<string, AppView>([
+  ['repos', 'repositories'],
+  ['repositories', 'repositories'],
+  ['gists', 'gists'],
+  ['releases', 'releases'],
+  ['forks', 'forks'],
+  ['discovery', 'subscription'],
+  ['subscription', 'subscription'],
+  ['settings', 'settings'],
+]);
 
 export interface WebHashRoute {
   view: AppView;
@@ -72,7 +72,7 @@ export const parseWebHashRoute = (rawHash: string): WebHashRoute | null => {
 
   // 仅取一级路径段，忽略多余尾段
   const [slug] = normalizedPath.split('/');
-  const view = HASH_SLUG_TO_VIEW[slug];
+  const view = HASH_SLUG_TO_VIEW.get(slug);
   if (!view) return null;
 
   const params = new URLSearchParams(rawQuery);
