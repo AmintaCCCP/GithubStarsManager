@@ -134,7 +134,14 @@
     "choose-the-sources-checked-when-refreshing-relea": "Selecione as fontes a serem verificadas ao atualizar a versão. A duplicação será removida automaticamente quando várias fontes contiverem o mesmo warehouse.",
     "custom-repositories": "Lista de armazém personalizada",
     "when-custom-source-is-enabled-refresh-checks-rep": "Quando as fontes personalizadas são verificadas, a atualização verificará os repositórios nesta lista.",
-    "done": "Terminar"
+    "done": "Terminar",
+    "watch-sync-api-limit-note": "Devido às limitações da API do GitHub, apenas repositórios acompanhados com \"All Activity\" são sincronizados. Adicione repositórios configurados como \"Custom → Releases only\" na lista personalizada abaixo.",
+    "batch-input-placeholder": "Um por linha: owner/repo ou URL de repositório do GitHub",
+    "batch-input-hint": "Suporta várias linhas ou itens separados por vírgula. Pressione Ctrl/Cmd + Enter para adicionar.",
+    "batch-added-summary": "{{added}} repositórios adicionados.",
+    "batch-added-with-skipped": "{{added}} repositórios adicionados ({{skipped}} duplicados, {{invalid}} inválidos).",
+    "batch-none-added-with-invalid": "Nenhum repositório adicionado ({{skipped}} duplicados, {{invalid}} inválidos).",
+    "batch-all-duplicates": "Todos os {{skipped}} repositórios já estão na lista."
   },
   "releaseTimeline": {
     "no-release-subscriptions": "Sem assinatura de lançamento",

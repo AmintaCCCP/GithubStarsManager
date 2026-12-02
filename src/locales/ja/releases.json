@@ -134,7 +134,14 @@
     "choose-the-sources-checked-when-refreshing-relea": "リリースを更新するときに確認するソースを選択します。複数のソースに同じウェアハウスが含まれている場合、重複は自動的に削除されます。",
     "custom-repositories": "カスタム倉庫リスト",
     "when-custom-source-is-enabled-refresh-checks-rep": "カスタム ソースがチェックされている場合、更新によりこのリスト内のリポジトリがチェックされます。",
-    "done": "仕上げる"
+    "done": "仕上げる",
+    "watch-sync-api-limit-note": "GitHub API の制限により、「All Activity」で Watch 中のリポジトリのみ同期されます。GitHub で「Custom → Releases only」に設定したリポジトリは下のカスタムリストから追加してください。",
+    "batch-input-placeholder": "1行に1件ずつ owner/repo または GitHub リポジトリ URL を入力",
+    "batch-input-hint": "複数行の貼り付けやカンマ区切りでの一括追加に対応（Ctrl/Cmd + Enter で追加）",
+    "batch-added-summary": "{{added}} 件のリポジトリを追加しました。",
+    "batch-added-with-skipped": "{{added}} 件のリポジトリを追加しました（重複 {{skipped}} 件、無効 {{invalid}} 件）。",
+    "batch-none-added-with-invalid": "追加されたリポジトリはありません（重複 {{skipped}} 件、無効 {{invalid}} 件）。",
+    "batch-all-duplicates": "入力された {{skipped}} 件のリポジトリはすべて既にリストにあります。"
   },
   "releaseTimeline": {
     "no-release-subscriptions": "リリースサブスクリプションなし",

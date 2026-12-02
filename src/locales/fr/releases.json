@@ -134,7 +134,14 @@
     "choose-the-sources-checked-when-refreshing-relea": "Sélectionnez les sources à vérifier lors de l'actualisation de la version. La duplication sera automatiquement supprimée lorsque plusieurs sources contiennent le même entrepôt.",
     "custom-repositories": "Liste d'entrepôt personnalisée",
     "when-custom-source-is-enabled-refresh-checks-rep": "Lorsque les sources personnalisées sont vérifiées, l'actualisation vérifiera les référentiels de cette liste.",
-    "done": "Finition"
+    "done": "Finition",
+    "watch-sync-api-limit-note": "En raison des limites de l'API GitHub, seuls les dépôts suivis avec « All Activity » sont synchronisés. Ajoutez les dépôts réglés sur « Custom → Releases only » via la liste personnalisée ci-dessous.",
+    "batch-input-placeholder": "Un par ligne : owner/repo ou URL de dépôt GitHub",
+    "batch-input-hint": "Prend en charge plusieurs lignes ou des entrées séparées par des virgules. Appuyez sur Ctrl/Cmd + Entrée pour ajouter.",
+    "batch-added-summary": "{{added}} dépôts ajoutés.",
+    "batch-added-with-skipped": "{{added}} dépôts ajoutés ({{skipped}} doublons, {{invalid}} invalides).",
+    "batch-none-added-with-invalid": "Aucun dépôt ajouté ({{skipped}} doublons, {{invalid}} invalides).",
+    "batch-all-duplicates": "Les {{skipped}} dépôts saisis figurent déjà dans la liste."
   },
   "releaseTimeline": {
     "no-release-subscriptions": "Abonnement sans version",
