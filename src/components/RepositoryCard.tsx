@@ -392,7 +392,7 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
         menuLabel: label,
       };
     }
-    if (isSubscribed) {
+    if (isStarredSubscribed) {
       return {
         buttonClass: 'bg-accent-tint text-accent-text hover:bg-accent-tint-strong',
         title: t('repositoryCard.unsubscribe-from-releases-2'),
@@ -424,7 +424,7 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
         className={subscribePresentation.buttonClass}
         title={subscribePresentation.title}
         aria-label={subscribePresentation.title}
-        aria-pressed={isSubscribed}>
+        aria-pressed={isStarredSubscribed}>
         {isSubscribed ? <Bell className="size-3.5" /> : <BellOff className="size-3.5" />}
       </SelectionAwareButton>
     ),

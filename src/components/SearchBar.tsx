@@ -355,26 +355,35 @@ export const SearchBar: React.FC = () => {
     basicTextSearch(repos, query);
 
   const applyFilters = (repos: typeof repositories) => {
-    const filtered = applyRepoFilters(repos, searchFilters, {
-      releaseSubscriptions,
-      releaseSourceSettings,
+    const latestState = typeof useAppStore.getState === 'function' ? useAppStore.getState() : undefined;
+    const currentSearchFilters = latestState?.searchFilters ?? searchFilters;
+    const currentReleaseSubscriptions = latestState?.releaseSubscriptions ?? releaseSubscriptions;
+    const currentReleaseSourceSettings = latestState?.releaseSourceSettings ?? releaseSourceSettings;
+
+    const filtered = applyRepoFilters(repos, currentSearchFilters, {
+      releaseSubscriptions: currentReleaseSubscriptions,
+      releaseSourceSettings: currentReleaseSourceSettings,
       allCategories,
     });
 
     // 如果分类锁定筛选导致结果为0，自动清除该筛选条件（UI 侧副作用保留在此）
-    if (searchFilters.isCategoryLocked !== undefined && filtered.length === 0) {
+    if (currentSearchFilters.isCategoryLocked !== undefined && filtered.length === 0) {
       const withoutLock = applyRepoFilters(
         repos,
-        { ...searchFilters, isCategoryLocked: undefined },
-        { releaseSubscriptions, releaseSourceSettings, allCategories }
+        { ...currentSearchFilters, isCategoryLocked: undefined },
+        {
+          releaseSubscriptions: currentReleaseSubscriptions,
+          releaseSourceSettings: currentReleaseSourceSettings,
+          allCategories,
+        }
       );
       if (withoutLock.length > 0) {
         console.log('分类锁定筛选导致结果为空，自动清除该筛选条件');
         setSearchFilters({ isCategoryLocked: undefined });
         return sortRepositories(
           withoutLock,
-          searchFilters.sortBy,
-          searchFilters.sortOrder
+          currentSearchFilters.sortBy,
+          currentSearchFilters.sortOrder
         );
       }
     }
