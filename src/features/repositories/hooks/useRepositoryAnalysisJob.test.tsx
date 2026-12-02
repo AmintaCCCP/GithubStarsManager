@@ -15,6 +15,16 @@ const mocks = vi.hoisted(() => ({
   abort: vi.fn(),
   getStats: vi.fn(() => ({ averageResponseTime: 12 })),
   forceSyncToBackend: vi.fn(),
+  syncFromBackend: vi.fn(),
+  shouldBypassBackend: vi.fn(() => false),
+  backend: {
+    isAvailable: false,
+    getBatchAnalysisStatus: vi.fn(),
+    startBatchAnalysis: vi.fn(),
+    pauseBatchAnalysis: vi.fn(),
+    resumeBatchAnalysis: vi.fn(),
+    stopBatchAnalysis: vi.fn(),
+  },
 }));
 
 vi.mock('../../../store/useAppStore', () => ({
@@ -48,6 +58,15 @@ vi.mock('../../../services/githubApi', () => ({
 
 vi.mock('../../../services/autoSync', () => ({
   forceSyncToBackend: mocks.forceSyncToBackend,
+  syncFromBackend: mocks.syncFromBackend,
+}));
+
+vi.mock('../../../services/backendAdapter', () => ({
+  backend: mocks.backend,
+}));
+
+vi.mock('../../../services/routeMode', () => ({
+  shouldBypassBackend: mocks.shouldBypassBackend,
 }));
 
 const repository = (id: number, overrides: Partial<Repository> = {}): Repository => ({
@@ -97,6 +116,14 @@ const renderJob = () => renderHook(() => useRepositoryAnalysisJob({ allCategorie
 describe('useRepositoryAnalysisJob', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.backend.isAvailable = false;
+    mocks.shouldBypassBackend.mockReturnValue(false);
+    mocks.backend.getBatchAnalysisStatus.mockResolvedValue({ supported: true, job: null });
+    mocks.backend.startBatchAnalysis.mockResolvedValue({ supported: false, job: null });
+    mocks.backend.pauseBatchAnalysis.mockResolvedValue(null);
+    mocks.backend.resumeBatchAnalysis.mockResolvedValue(null);
+    mocks.backend.stopBatchAnalysis.mockResolvedValue(null);
+    mocks.syncFromBackend.mockResolvedValue(undefined);
     storeState = createStoreState();
     mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) => (
       selector ? selector(storeState) : storeState
@@ -290,5 +317,153 @@ describe('useRepositoryAnalysisJob', () => {
 
     expect(mocks.abort).toHaveBeenCalledTimes(1);
     expect(storeState.updateRepository).not.toHaveBeenCalled();
+  });
+
+  it('shows sleep/keep-open warning and guards beforeunload during foreground local analysis', async () => {
+    const addSpy = vi.spyOn(window, 'addEventListener');
+    const removeSpy = vi.spyOn(window, 'removeEventListener');
+    let finishPipeline: (() => void) | undefined;
+    mocks.analyzeRepositoriesPipelined.mockImplementation(() => new Promise<void>((resolve) => {
+      finishPipeline = resolve;
+    }));
+    const { result } = renderJob();
+    let runningJob!: Promise<boolean>;
+
+    act(() => {
+      runningJob = result.current.run(runOptions([repository(1)]));
+    });
+    await waitFor(() => expect(result.current.isRunning).toBe(true));
+
+    expect(mocks.confirm).toHaveBeenCalledWith(
+      'AI分析确认',
+      expect.stringContaining('设备不休眠'),
+      { type: 'warning' },
+    );
+    expect(result.current.executionMode).toBe('local');
+    expect(addSpy).toHaveBeenCalledWith('beforeunload', expect.any(Function));
+
+    await act(async () => {
+      finishPipeline?.();
+      await runningJob;
+    });
+    expect(removeSpy).toHaveBeenCalledWith('beforeunload', expect.any(Function));
+  });
+
+  it('runs async backend batch job without beforeunload guard and keeps job running on unmount', async () => {
+    vi.useFakeTimers();
+    try {
+      mocks.backend.isAvailable = true;
+      const addSpy = vi.spyOn(window, 'addEventListener');
+      const runningJobSnapshot = {
+        jobId: 'job-1',
+        status: 'running' as const,
+        scope: 'all' as const,
+        configId: 'ai-config',
+        language: 'zh',
+        total: 2,
+        completed: 0,
+        succeeded: 0,
+        failed: 0,
+        concurrency: 1,
+        currentRepoFullName: 'owner/repository-1',
+        startedAt: '2026-12-03T00:00:00.000Z',
+        updatedAt: '2026-12-03T00:00:00.000Z',
+        finishedAt: null,
+        lastError: null,
+      };
+      mocks.backend.startBatchAnalysis.mockResolvedValue({ supported: true, job: runningJobSnapshot });
+      mocks.backend.getBatchAnalysisStatus
+        .mockResolvedValueOnce({ supported: true, job: null }) // initial mount check
+        .mockResolvedValueOnce({
+          supported: true,
+          job: { ...runningJobSnapshot, completed: 1, succeeded: 1 },
+        })
+        .mockResolvedValueOnce({
+          supported: true,
+          job: { ...runningJobSnapshot, status: 'completed', completed: 2, succeeded: 2, finishedAt: '2026-12-03T00:01:00.000Z' },
+        });
+
+      const { result, unmount } = renderJob();
+      await act(async () => {
+        await result.current.run(runOptions([repository(1), repository(2)]));
+      });
+
+      expect(mocks.confirm).toHaveBeenCalledWith(
+        'AI分析确认',
+        expect.stringContaining('关闭网页或设备休眠不会中断任务'),
+        { type: 'warning' },
+      );
+      expect(mocks.forceSyncToBackend).toHaveBeenCalledTimes(1);
+      expect(mocks.analyzeRepositoriesPipelined).not.toHaveBeenCalled();
+      expect(result.current.executionMode).toBe('backend');
+      expect(result.current.isRunning).toBe(true);
+      expect(addSpy).not.toHaveBeenCalledWith('beforeunload', expect.any(Function));
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2000);
+      });
+      expect(result.current.progress).toEqual({ current: 1, total: 2 });
+      expect(mocks.syncFromBackend).toHaveBeenCalledTimes(1);
+
+      act(() => result.current.pause());
+      expect(mocks.backend.pauseBatchAnalysis).toHaveBeenCalledWith('job-1');
+      act(() => result.current.resume());
+      expect(mocks.backend.resumeBatchAnalysis).toHaveBeenCalledWith('job-1');
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2000);
+      });
+      expect(result.current.isRunning).toBe(false);
+      expect(mocks.syncFromBackend).toHaveBeenCalledTimes(2);
+      expect(mocks.toast).toHaveBeenCalledWith('后端 AI 分析完成！成功: 2, 失败: 0', 'success');
+
+      unmount();
+      expect(mocks.backend.stopBatchAnalysis).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('reattaches to an active backend job on mount and falls back to local when backend returns unsupported (404)', async () => {
+    mocks.backend.isAvailable = true;
+    const activeJob = {
+      jobId: 'job-existing',
+      status: 'paused' as const,
+      scope: 'unanalyzed' as const,
+      configId: 'ai-config',
+      language: 'zh',
+      total: 5,
+      completed: 3,
+      succeeded: 3,
+      failed: 0,
+      concurrency: 2,
+      currentRepoFullName: null,
+      startedAt: '2026-12-03T00:00:00.000Z',
+      updatedAt: '2026-12-03T00:00:10.000Z',
+      finishedAt: null,
+      lastError: null,
+    };
+    mocks.backend.getBatchAnalysisStatus.mockResolvedValue({ supported: true, job: activeJob });
+
+    const { result, unmount } = renderJob();
+    await waitFor(() => expect(result.current.isRunning).toBe(true));
+    expect(result.current.executionMode).toBe('backend');
+    expect(result.current.isPaused).toBe(true);
+    expect(result.current.progress).toEqual({ current: 3, total: 5 });
+
+    unmount();
+    expect(mocks.backend.stopBatchAnalysis).not.toHaveBeenCalled();
+
+    // Now test 404 fallback to local optimizer
+    mocks.backend.getBatchAnalysisStatus.mockResolvedValue({ supported: true, job: null });
+    mocks.backend.startBatchAnalysis.mockResolvedValue({ supported: false, job: null });
+    mocks.analyzeRepositoriesPipelined.mockResolvedValue(undefined);
+
+    const { result: result2 } = renderJob();
+    await act(async () => {
+      await result2.current.run(runOptions([repository(1)]));
+    });
+    expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('暂不支持后台批量分析'), 'info');
+    expect(mocks.analyzeRepositoriesPipelined).toHaveBeenCalledTimes(1);
   });
 });

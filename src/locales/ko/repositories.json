@@ -187,7 +187,8 @@
     "try-different-keywords-use-ai-search-for-semanti": "다른 키워드를 사용해 보거나, 의미론적 일치를 위해 AI 검색을 사용하거나, 철자를 확인하세요.",
     "click-sync-to-load-your-starred-repositories": "동기화를 클릭하여 별표 표시된 저장소를 로드하세요.",
     "switch-to-another-category-or-sync-to-load-more": "다른 카테고리로 전환하거나 동기화를 사용하여 더 많은 창고를 로드하세요.",
-    "clear-all-filters": "모든 필터 지우기"
+    "clear-all-filters": "모든 필터 지우기",
+    "running-in-background": "백그라운드 실행"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "별표 확인 취소",
@@ -219,13 +220,18 @@
     "failed": "실패하다",
     "unanalyzed": "분석되지 않음",
     "all": "모두",
-    "will-analyze-v1-repositories-with-ai-this-may-ta": "AI 분석은 {{v1}} 창고에서 수행되며 몇 분 정도 걸릴 수 있습니다. 계속하다?",
-    "will-analyze-v1-actiontext-repositories-with-ai": "AI 분석은 {{v1}} {{actionText}} 창고에서 수행되며 몇 분 정도 걸릴 수 있습니다. 계속하다?",
+    "will-analyze-v1-repositories-with-ai-this-may-ta": "{{v1}}개 저장소를 AI로 분석합니다. 몇 분 정도 걸릴 수 있습니다.\n\n포그라운드 분석 중에는 중단되지 않도록 페이지를 열어 두고 기기가 절전 모드로 전환되지 않게 해 주세요. 완료된 결과는 실시간으로 저장되어 중단 후에도 이어서 진행할 수 있습니다. 계속할까요?",
+    "will-analyze-v1-actiontext-repositories-with-ai": "{{v1}}개의 {{actionText}} 저장소를 AI로 분석합니다. 몇 분 정도 걸릴 수 있습니다.\n\n포그라운드 분석 중에는 중단되지 않도록 페이지를 열어 두고 기기가 절전 모드로 전환되지 않게 해 주세요. 완료된 결과는 실시간으로 저장되어 중단 시 「미분석 항목 분석」으로 이어서 진행할 수 있습니다. 계속할까요?",
     "successfully-analyzed-successcount-repositories": "{{successCount}} 창고 분석 성공, {{failedCount}} 실패(평균 응답: {{v3}}ms)",
     "ai-analysis-stopped-success-successcount-failed": "AI 분석이 중지되었습니다! 성공: {{successCount}}, 실패: {{failedCount}}",
     "ai-analysis-completed-success-successcount-faile": "AI 분석 완료! 성공: {{successCount}}, 실패: {{failedCount}} (평균 응답: {{v3}}ms)",
     "bulk-ai-analysis-failed": "일괄 AI 분석 실패",
-    "ai-analysis-failed-please-check-ai-configuration": "AI 분석에 실패했습니다. AI 구성과 네트워크 연결을 확인해주세요."
+    "ai-analysis-failed-please-check-ai-configuration": "AI 분석에 실패했습니다. AI 구성과 네트워크 연결을 확인해주세요.",
+    "will-analyze-v1-repositories-in-backend": "백엔드에서 {{v1}}개 저장소의 AI 분석을 백그라운드로 실행합니다. 페이지를 닫거나 기기가 절전 상태가 되어도 중단되지 않으며 언제든 돌아와 진행 상황을 보거나 중지할 수 있습니다. 계속할까요?",
+    "will-analyze-v1-actiontext-repositories-in-backend": "백엔드에서 {{v1}}개의 {{actionText}} 저장소의 AI 분석을 백그라운드로 실행합니다. 페이지를 닫거나 기기가 절전 상태가 되어도 중단되지 않으며 언제든 돌아와 진행 상황을 보거나 중지할 수 있습니다. 계속할까요?",
+    "attached-to-running-backend-job": "실행 중인 백엔드 일괄 AI 분석 작업에 다시 연결했습니다.",
+    "backend-batch-unsupported-fallback-local": "연결된 백엔드가 백그라운드 일괄 분석을 지원하지 않아 포그라운드 실행으로 전환했습니다.",
+    "backend-analysis-completed-success-failed": "백엔드 AI 분석이 완료되었습니다! 성공: {{successCount}}, 실패: {{failedCount}}"
   },
   "useRepositoryCardActions": {
     "github-token-not-found-please-login-again": "GitHub 토큰을 찾을 수 없습니다. 다시 로그인하세요.",

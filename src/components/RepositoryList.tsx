@@ -125,7 +125,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   const analysisJob = useRepositoryAnalysisJob({ allCategories });
   const bulkActions = useBulkRepositoryActions({ allCategories });
   const isLoading = analysisJob.isRunning;
-  const { isPaused, progress: analysisProgress } = analysisJob;
+  const { isPaused, executionMode, progress: analysisProgress } = analysisJob;
 
   useEffect(() => {
     try {
@@ -666,6 +666,11 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
               >
                 {t('repositoryList.stop')}
               </Button>
+              {executionMode === 'backend' && (
+                <span className="inline-flex h-5 items-center rounded-sm bg-accent-tint px-1.5 text-label-sm font-medium text-accent-text">
+                  {t('repositoryList.running-in-background')}
+                </span>
+              )}
             </div>
           )}
 

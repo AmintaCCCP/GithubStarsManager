@@ -187,7 +187,8 @@
     "try-different-keywords-use-ai-search-for-semanti": "Tente usar palavras-chave diferentes, use a pesquisa de IA para correspondência semântica ou verifique a ortografia.",
     "click-sync-to-load-your-starred-repositories": "Clique em Sincronizar para carregar seu repositório marcado com estrela.",
     "switch-to-another-category-or-sync-to-load-more": "Mude para outras categorias ou use a sincronização para carregar mais armazéns.",
-    "clear-all-filters": "Limpar todos os filtros"
+    "clear-all-filters": "Limpar todos os filtros",
+    "running-in-background": "Em segundo plano"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Cancelar confirmação de estrela",
@@ -219,13 +220,18 @@
     "failed": "falhar",
     "unanalyzed": "Não analisado",
     "all": "todos",
-    "will-analyze-v1-repositories-with-ai-this-may-ta": "A análise de IA será realizada em {{v1}} armazéns, o que pode levar alguns minutos. Continuar?",
-    "will-analyze-v1-actiontext-repositories-with-ai": "A análise de IA será realizada em armazéns {{v1}} {{actionText}}, o que pode levar alguns minutos. Continuar?",
+    "will-analyze-v1-repositories-with-ai-this-may-ta": "{{v1}} repositórios serão analisados com IA, o que pode levar alguns minutos.\n\nMantenha esta página aberta e o dispositivo ativo durante a análise em primeiro plano. Os resultados concluídos são salvos na hora para retomar se houver interrupção. Continuar?",
+    "will-analyze-v1-actiontext-repositories-with-ai": "{{v1}} repositórios ({{actionText}}) serão analisados com IA, o que pode levar alguns minutos.\n\nMantenha esta página aberta e o dispositivo ativo durante a análise em primeiro plano. Os resultados concluídos são salvos na hora para retomar em \"Analisar não analisados\" se houver interrupção. Continuar?",
     "successfully-analyzed-successcount-repositories": "{{successCount}} armazéns analisados ​​com sucesso, falharam {{failedCount}} (resposta média: {{v3}}ms)",
     "ai-analysis-stopped-success-successcount-failed": "A análise de IA parou! Sucesso: {{successCount}}, Falha: {{failedCount}}",
     "ai-analysis-completed-success-successcount-faile": "Análise de IA concluída! Sucesso: {{successCount}}, Falha: {{failedCount}} (Resposta média: {{v3}}ms)",
     "bulk-ai-analysis-failed": "Falha na análise de IA em lote",
-    "ai-analysis-failed-please-check-ai-configuration": "A análise de IA falhou, verifique a configuração de IA e a conexão de rede."
+    "ai-analysis-failed-please-check-ai-configuration": "A análise de IA falhou, verifique a configuração de IA e a conexão de rede.",
+    "will-analyze-v1-repositories-in-backend": "A análise com IA de {{v1}} repositórios será executada em segundo plano no servidor. Você pode fechar esta página ou deixar o dispositivo suspender sem interromper a tarefa, voltando depois para acompanhar ou parar. Continuar?",
+    "will-analyze-v1-actiontext-repositories-in-backend": "A análise com IA de {{v1}} repositórios ({{actionText}}) será executada em segundo plano no servidor. Você pode fechar esta página ou deixar o dispositivo suspender sem interromper a tarefa, voltando depois para acompanhar ou parar. Continuar?",
+    "attached-to-running-backend-job": "Reconectado à tarefa de análise com IA em andamento no servidor.",
+    "backend-batch-unsupported-fallback-local": "O servidor conectado não oferece suporte à análise em lote em segundo plano; alternado para execução em primeiro plano.",
+    "backend-analysis-completed-success-failed": "Análise de IA no servidor concluída! Sucesso: {{successCount}}, Falhas: {{failedCount}}"
   },
   "useRepositoryCardActions": {
     "github-token-not-found-please-login-again": "Token GitHub não encontrado, faça login novamente.",

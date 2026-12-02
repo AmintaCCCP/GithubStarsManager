@@ -187,7 +187,8 @@
     "try-different-keywords-use-ai-search-for-semanti": "Попробуйте использовать разные ключевые слова, воспользуйтесь поиском AI для семантического соответствия или проверьте правописание.",
     "click-sync-to-load-your-starred-repositories": "Нажмите «Синхронизировать», чтобы загрузить избранный репозиторий.",
     "switch-to-another-category-or-sync-to-load-more": "Переключитесь на другие категории или используйте синхронизацию, чтобы загрузить больше складов.",
-    "clear-all-filters": "Очистить все фильтры"
+    "clear-all-filters": "Очистить все фильтры",
+    "running-in-background": "В фоне"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Отменить звездное подтверждение",
@@ -219,13 +220,18 @@
     "failed": "неудача",
     "unanalyzed": "Не анализируется",
     "all": "все",
-    "will-analyze-v1-repositories-with-ai-this-may-ta": "AI-анализ будет выполнен на складах {{v1}}, что может занять несколько минут. Продолжать?",
-    "will-analyze-v1-actiontext-repositories-with-ai": "AI-анализ будет выполнен на складах {{v1}} {{actionText}}, что может занять несколько минут. Продолжать?",
+    "will-analyze-v1-repositories-with-ai-this-may-ta": "Будет выполнен ИИ-анализ {{v1}} репозиториев, это может занять несколько минут.\n\nНе закрывайте страницу и не переводите устройство в спящий режим во время анализа на переднем плане. Готовые результаты сохраняются сразу, при сбое можно продолжить позже. Продолжить?",
+    "will-analyze-v1-actiontext-repositories-with-ai": "Будет выполнен ИИ-анализ {{v1}} репозиториев ({{actionText}}), это может занять несколько минут.\n\nНе закрывайте страницу и не переводите устройство в спящий режим во время анализа на переднем плане. Готовые результаты сохраняются сразу, после прерывания можно выбрать «Анализировать необработанные». Продолжить?",
     "successfully-analyzed-successcount-repositories": "Успешно проанализировано хранилище {{successCount}}, неудачно {{failedCount}} (средний ответ: {{v3}} мс)",
     "ai-analysis-stopped-success-successcount-failed": "Анализ ИИ остановлен! Успех: {{successCount}}, Ошибка: {{failedCount}}",
     "ai-analysis-completed-success-successcount-faile": "Анализ ИИ завершен! Успех: {{successCount}}, Ошибка: {{failedCount}} (средний ответ: {{v3}} мс)",
     "bulk-ai-analysis-failed": "Пакетный анализ ИИ не удался",
-    "ai-analysis-failed-please-check-ai-configuration": "Анализ AI не удался, проверьте конфигурацию AI и сетевое соединение."
+    "ai-analysis-failed-please-check-ai-configuration": "Анализ AI не удался, проверьте конфигурацию AI и сетевое соединение.",
+    "will-analyze-v1-repositories-in-backend": "ИИ-анализ {{v1}} репозиториев запустится в фоновом режиме на сервере. Можно закрыть страницу или перевести устройство в сон без прерывания задачи и вернуться позже для проверки прогресса или остановки. Продолжить?",
+    "will-analyze-v1-actiontext-repositories-in-backend": "ИИ-анализ {{v1}} репозиториев ({{actionText}}) запустится в фоновом режиме на сервере. Можно закрыть страницу или перевести устройство в сон без прерывания задачи и вернуться позже для проверки прогресса или остановки. Продолжить?",
+    "attached-to-running-backend-job": "Подключено к активному фоновому пакетному ИИ-анализу на сервере.",
+    "backend-batch-unsupported-fallback-local": "Подключённый сервер не поддерживает фоновый пакетный анализ; переключено на выполнение на переднем плане.",
+    "backend-analysis-completed-success-failed": "Фоновый ИИ-анализ завершён! Успешно: {{successCount}}, с ошибкой: {{failedCount}}"
   },
   "useRepositoryCardActions": {
     "github-token-not-found-please-login-again": "Токен GitHub не найден. Войдите снова.",

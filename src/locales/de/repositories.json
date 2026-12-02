@@ -187,7 +187,8 @@
     "click-sync-to-load-your-starred-repositories": "Klicken Sie auf „Synchronisieren“, um Ihr markiertes Repository zu laden.",
     "switch-to-another-category-or-sync-to-load-more": "Wechseln Sie zu anderen Kategorien oder nutzen Sie die Synchronisierung, um weitere Lager zu laden.",
     "clear-all-filters": "Alle Filter löschen",
-    "pause": "Pause"
+    "pause": "Pause",
+    "running-in-background": "Hintergrund"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Star-Bestätigung abbrechen",
@@ -219,13 +220,18 @@
     "failed": "scheitern",
     "unanalyzed": "Nicht analysiert",
     "all": "alle",
-    "will-analyze-v1-repositories-with-ai-this-may-ta": "Die KI-Analyse wird für {{v1}} Lagerhäuser durchgeführt, was einige Minuten dauern kann. Weitermachen?",
-    "will-analyze-v1-actiontext-repositories-with-ai": "Die KI-Analyse wird für {{v1}} {{actionText}} Lagerhäuser durchgeführt, was einige Minuten dauern kann. Weitermachen?",
+    "will-analyze-v1-repositories-with-ai-this-may-ta": "Es werden {{v1}} Repositories mit KI analysiert, was einige Minuten dauern kann.\n\nBitte lassen Sie diese Seite während der Vordergrundanalyse geöffnet und verhindern Sie den Ruhezustand des Geräts. Bereits fertige Ergebnisse werden sofort gespeichert und können nach einer Unterbrechung fortgesetzt werden. Fortfahren?",
+    "will-analyze-v1-actiontext-repositories-with-ai": "Es werden {{v1}} {{actionText}}-Repositories mit KI analysiert, was einige Minuten dauern kann.\n\nBitte lassen Sie diese Seite während der Vordergrundanalyse geöffnet und verhindern Sie den Ruhezustand des Geräts. Bereits fertige Ergebnisse werden sofort gespeichert, sodass Sie über „Nicht analysierte analysieren“ fortfahren können. Fortfahren?",
     "successfully-analyzed-successcount-repositories": "{{successCount}} Lagerhäuser erfolgreich analysiert, {{failedCount}} fehlgeschlagen (durchschnittliche Antwort: {{v3}} ms)",
     "ai-analysis-stopped-success-successcount-failed": "Die KI-Analyse wurde gestoppt! Erfolg: {{successCount}}, Fehler: {{failedCount}}",
     "ai-analysis-completed-success-successcount-faile": "KI-Analyse abgeschlossen! Erfolg: {{successCount}}, Fehler: {{failedCount}} (Durchschnittliche Antwort: {{v3}}ms)",
     "bulk-ai-analysis-failed": "Die Batch-KI-Analyse ist fehlgeschlagen",
-    "ai-analysis-failed-please-check-ai-configuration": "Die KI-Analyse ist fehlgeschlagen. Bitte überprüfen Sie die KI-Konfiguration und die Netzwerkverbindung."
+    "ai-analysis-failed-please-check-ai-configuration": "Die KI-Analyse ist fehlgeschlagen. Bitte überprüfen Sie die KI-Konfiguration und die Netzwerkverbindung.",
+    "will-analyze-v1-repositories-in-backend": "Die KI-Analyse für {{v1}} Repositories wird im Hintergrund auf dem Server ausgeführt. Sie können diese Seite schließen oder das Gerät in den Ruhezustand versetzen, ohne den Auftrag zu unterbrechen. Fortfahren?",
+    "will-analyze-v1-actiontext-repositories-in-backend": "Die KI-Analyse für {{v1}} {{actionText}}-Repositories wird im Hintergrund auf dem Server ausgeführt. Sie können diese Seite schließen oder das Gerät in den Ruhezustand versetzen, ohne den Auftrag zu unterbrechen. Fortfahren?",
+    "attached-to-running-backend-job": "Laufender Backend-Stapelanalyseauftrag wurde wieder übernommen.",
+    "backend-batch-unsupported-fallback-local": "Das verbundene Backend unterstützt keine Hintergrund-Stapelanalyse; es wird im Vordergrund ausgeführt.",
+    "backend-analysis-completed-success-failed": "Backend-KI-Analyse abgeschlossen! Erfolgreich: {{successCount}}, Fehlgeschlagen: {{failedCount}}"
   },
   "useRepositoryCardActions": {
     "github-token-not-found-please-login-again": "GitHub-Token nicht gefunden, bitte melden Sie sich erneut an.",

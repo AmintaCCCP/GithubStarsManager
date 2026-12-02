@@ -187,7 +187,8 @@
     "try-different-keywords-use-ai-search-for-semanti": "別のキーワードを使用したり、AI 検索を使用してセマンティック マッチングを行ったり、スペルをチェックしたりしてみてください。",
     "click-sync-to-load-your-starred-repositories": "「同期」をクリックして、スター付きリポジトリをロードします。",
     "switch-to-another-category-or-sync-to-load-more": "他のカテゴリに切り替えるか、同期を使用してさらに多くのウェアハウスを読み込みます。",
-    "clear-all-filters": "すべてのフィルターをクリア"
+    "clear-all-filters": "すべてのフィルターをクリア",
+    "running-in-background": "バックグラウンド実行中"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "スター確認をキャンセルする",
@@ -219,13 +220,18 @@
     "failed": "失敗",
     "unanalyzed": "分析されていない",
     "all": "全て",
-    "will-analyze-v1-repositories-with-ai-this-may-ta": "AI 分析は {{v1}} の倉庫で実行されます。これには数分かかる場合があります。続く？",
-    "will-analyze-v1-actiontext-repositories-with-ai": "AI 分析は {{v1}} {{actionText}} の倉庫で実行されます。これには数分かかる場合があります。続く？",
+    "will-analyze-v1-repositories-with-ai-this-may-ta": "{{v1}} 件のリポジトリを AI 分析します。数分かかる場合があります。\n\nフォアグラウンド実行中は中断を防ぐため、このページを開いたまま端末をスリープさせないでください。完了した結果は即時保存され、中断しても後から続行できます。続行しますか？",
+    "will-analyze-v1-actiontext-repositories-with-ai": "{{v1}} 件の{{actionText}}リポジトリを AI 分析します。数分かかる場合があります。\n\nフォアグラウンド実行中は中断を防ぐため、このページを開いたまま端末をスリープさせないでください。完了した結果は即時保存され、中断しても「未分析を分析」から続行できます。続行しますか？",
     "successfully-analyzed-successcount-repositories": "{{successCount}} 倉庫の分析に成功しましたが、{{failedCount}} は失敗しました (平均応答: {{v3}} ミリ秒)",
     "ai-analysis-stopped-success-successcount-failed": "AI解析が停止しました！成功: {{successCount}}、失敗: {{failedCount}}",
     "ai-analysis-completed-success-successcount-faile": "AI解析完了！成功: {{successCount}}、失敗: {{failedCount}} (平均応答: {{v3}} ミリ秒)",
     "bulk-ai-analysis-failed": "バッチ AI 分析が失敗しました",
-    "ai-analysis-failed-please-check-ai-configuration": "AI 分析に失敗しました。AI の構成とネットワーク接続を確認してください。"
+    "ai-analysis-failed-please-check-ai-configuration": "AI 分析に失敗しました。AI の構成とネットワーク接続を確認してください。",
+    "will-analyze-v1-repositories-in-backend": "バックエンドで {{v1}} 件のリポジトリの AI 分析をバックグラウンド実行します。ページを閉じたり端末がスリープしても中断されず、後から進捗確認や停止が可能です。続行しますか？",
+    "will-analyze-v1-actiontext-repositories-in-backend": "バックエンドで {{v1}} 件の{{actionText}}リポジトリの AI 分析をバックグラウンド実行します。ページを閉じたり端末がスリープしても中断されず、後から進捗確認や停止が可能です。続行しますか？",
+    "attached-to-running-backend-job": "実行中のバックエンド一括 AI 分析ジョブに再接続しました。",
+    "backend-batch-unsupported-fallback-local": "接続中のバックエンドはバックグラウンド一括分析に未対応のため、フォアグラウンド実行に切り替えました。",
+    "backend-analysis-completed-success-failed": "バックエンド AI 分析が完了しました！成功: {{successCount}}、失敗: {{failedCount}}"
   },
   "useRepositoryCardActions": {
     "github-token-not-found-please-login-again": "GitHub トークンが見つかりません。再度ログインしてください。",

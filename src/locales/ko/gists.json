@@ -92,7 +92,7 @@
     "ai-service-configuration-is-incomplete-please-ch": "AI 서비스 구성이 불완전합니다. 설정을 확인해주세요.",
     "no-gists-need-analysis-in-the-current-list": "현재 목록에는 분석해야 할 요점이 없습니다.",
     "batch-ai-analysis": "일괄 AI 분석",
-    "analyze-v1-gists-continue": "{{v1}}개 요점을 분석하겠습니다. 계속하시겠습니까?",
+    "analyze-v1-gists-continue": "{{v1}}개의 gist를 분석합니다. 실행 중에는 페이지를 열어 두고 기기가 절전되지 않도록 해 주세요. 완료된 결과는 실시간으로 저장됩니다. 계속할까요?",
     "ai-analysis-done-success-succeeded-failed-failed": "AI 분석 완료: 성공 {{success}}, 실패 {{failed}}",
     "github-gist-api-is-temporarily-unavailable-openi": "GitHub Gist API를 일시적으로 사용할 수 없으며 캐시된 데이터를 사용하여 열렸습니다. 파일 내용은 요청 시 로드됩니다.",
     "failed-to-load-gist-details-v1": "요지 세부정보를 가져오지 못했습니다.{{v1}}",

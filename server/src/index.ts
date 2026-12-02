@@ -27,6 +27,8 @@ import xtweetRouter from './routes/xtweet.js';
 import telegramRouter from './routes/telegram.js';
 import logsRouter from './routes/logs.js';
 import mcpAdminRouter from './routes/mcp.js';
+import aiAnalysisRouter from './routes/aiAnalysis.js';
+import { stopAllBatchAnalysisJobs } from './services/aiBatchAnalysisService.js';
 import { mountMcpRoutes } from './mcp/http.js';
 
 // Origins the SPA is allowed to call directly from the browser. 'self' covers
@@ -218,6 +220,7 @@ export function createApp(): express.Express {
 
   // Wave 3: Proxy routes
   app.use(proxyRouter);
+  app.use(aiAnalysisRouter);
   app.use(xtweetRouter);
   app.use(telegramRouter);
 
@@ -259,6 +262,7 @@ function startServer(): void {
   // Graceful shutdown
   const shutdown = () => {
     logger.info('server.shutdown', 'Shutting down...');
+    stopAllBatchAnalysisJobs();
     server.close(() => {
       closeDb();
       logger.info('server.shutdown', 'Server stopped');
