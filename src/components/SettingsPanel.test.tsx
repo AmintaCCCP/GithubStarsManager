@@ -197,4 +197,33 @@ describe('SettingsPanel pending tab and event navigation', () => {
       expect(screen.getByTestId('VectorSearchSettings-content')).toBeTruthy();
     });
   });
+
+  it('已挂载状态下收到 gsm:navigate-to-settings-tab 事件时消费并清除 pending tab', async () => {
+    render(<SettingsPanel isOpen />);
+
+    sessionStorage.setItem('gsm:pending-settings-tab', 'ai');
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent('gsm:navigate-to-settings-tab', {
+          detail: { tab: 'ai', fromHash: true },
+        })
+      );
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('AIConfigPanel-content')).toBeTruthy();
+    });
+    expect(sessionStorage.getItem('gsm:pending-settings-tab')).toBeNull();
+
+    // 导航到当前已激活的同一 tab 时同样必须清除 pending tab
+    sessionStorage.setItem('gsm:pending-settings-tab', 'ai');
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent('gsm:navigate-to-settings-tab', {
+          detail: { tab: 'ai', fromHash: true },
+        })
+      );
+    });
+    expect(sessionStorage.getItem('gsm:pending-settings-tab')).toBeNull();
+  });
 });
