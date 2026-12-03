@@ -211,7 +211,11 @@
     "all-releases": "Все Release",
     "release-count": "Release: {{count}}",
     "no-assets-for-device": "Не найдено файлов для {{device}}",
-    "disable-current-system-filter": "Отключить фильтр «Это устройство»"
+    "disable-current-system-filter": "Отключить фильтр «Это устройство»",
+    "unsubscribe-source": "Отписаться от {{repo}}",
+    "search-sources": "Поиск источников",
+    "search-source-repositories": "Поиск репозитория…",
+    "no-matching-source-repositories": "Нет подходящих исходных репозиториев"
   },
   "repositoryReleaseSheet": {
     "this-release-has-no-downloadable-assets": "Для этого выпуска нет загружаемых ресурсов.",
@@ -283,5 +287,15 @@
   "useWatchedSourcesSync": {
     "synced-v1-watch-repositories": "{{v1}} Репозитории часов синхронизированы.",
     "failed-to-sync-watch-repositories-check-network": "Не удалось синхронизировать хранилище Watch. Проверьте разрешения сети или токена."
+  },
+  "releaseSourceUnsubscribeModal": {
+    "title": "Отписаться от релизов",
+    "description-single": "Подтвердить отписку от активного источника релизов этого репозитория?",
+    "description-multiple": "Этот репозиторий добавлен из нескольких источников. Выберите источники для отписки:",
+    "source-starred-hint": "Отключить подписку на релизы избранного репозитория",
+    "source-watch-hint": "Скрыть из источника синхронизации Watch и прекратить проверку релизов",
+    "source-custom-hint": "Удалить из пользовательского списка репозиториев",
+    "confirm": "Подтвердить отписку",
+    "confirming": "Отписка…"
   }
 }

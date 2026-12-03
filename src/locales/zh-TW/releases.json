@@ -211,7 +211,11 @@
     "all-releases": "全部發布版本",
     "release-count": "{{count}} 則 Release",
     "no-assets-for-device": "找不到適用於 {{device}} 的資產",
-    "disable-current-system-filter": "關閉「目前系統」篩選器"
+    "disable-current-system-filter": "關閉「目前系統」篩選器",
+    "unsubscribe-source": "取消訂閱 {{repo}}",
+    "search-sources": "搜尋來源倉庫",
+    "search-source-repositories": "搜尋倉庫名稱…",
+    "no-matching-source-repositories": "沒有符合的來源倉庫"
   },
   "repositoryReleaseSheet": {
     "this-release-has-no-downloadable-assets": "該 Release 沒有可下載的資產。",
@@ -283,5 +287,15 @@
   "useWatchedSourcesSync": {
     "synced-v1-watch-repositories": "已同步 {{v1}} 個 Watch 倉庫。",
     "failed-to-sync-watch-repositories-check-network": "同步 Watch 倉庫失敗，請檢查網路或 Token 權限。"
+  },
+  "releaseSourceUnsubscribeModal": {
+    "title": "取消訂閱 Release",
+    "description-single": "確認取消訂閱該倉庫的目前 Release 來源？",
+    "description-multiple": "該倉庫來自多個訂閱來源，請選擇要取消訂閱的來源：",
+    "source-starred-hint": "取消星標倉庫的 Release 鈴鐺訂閱",
+    "source-watch-hint": "在 Watch 同步來源中隱藏並不再檢查 Release",
+    "source-custom-hint": "從自訂訂閱列表中移除",
+    "confirm": "確認取消訂閱",
+    "confirming": "取消訂閱中…"
   }
 }

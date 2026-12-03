@@ -211,7 +211,11 @@
     "all-releases": "Todas as releases",
     "release-count": "{{count}} lançamentos",
     "no-assets-for-device": "Nenhum recurso encontrado para {{device}}",
-    "disable-current-system-filter": "Desativar o filtro “Este dispositivo”"
+    "disable-current-system-filter": "Desativar o filtro “Este dispositivo”",
+    "unsubscribe-source": "Cancelar inscrição de {{repo}}",
+    "search-sources": "Pesquisar fontes",
+    "search-source-repositories": "Pesquisar repositório…",
+    "no-matching-source-repositories": "Nenhum repositório de origem correspondente"
   },
   "repositoryReleaseSheet": {
     "this-release-has-no-downloadable-assets": "Não há recursos para download para esta versão.",
@@ -283,5 +287,15 @@
   "useWatchedSourcesSync": {
     "synced-v1-watch-repositories": "{{v1}} Os repositórios de observação foram sincronizados.",
     "failed-to-sync-watch-repositories-check-network": "Falha ao sincronizar o armazém do Watch, verifique as permissões de rede ou token."
+  },
+  "releaseSourceUnsubscribeModal": {
+    "title": "Cancelar inscrição de releases",
+    "description-single": "Confirmar o cancelamento da assinatura da origem de release ativa deste repositório?",
+    "description-multiple": "Este repositório vem de múltiplas origens. Selecione de quais cancelar a inscrição:",
+    "source-starred-hint": "Cancelar a inscrição de releases do repositório com estrela",
+    "source-watch-hint": "Ocultar na origem sincronizada Watch e parar de verificar releases",
+    "source-custom-hint": "Remover da lista personalizada de repositórios",
+    "confirm": "Confirmar cancelamento",
+    "confirming": "Cancelando inscrição…"
   }
 }

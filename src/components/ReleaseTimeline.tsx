@@ -20,11 +20,14 @@ import {
   Inbox,
   Mail,
   BadgeCheck,
-  PackageOpen,
+  Bell,
+  Eye,
+  Link2,
+  Trash2,
   SlidersHorizontal,
   CheckCircle2,
 } from 'lucide-react';
-import { AssetFilter, Release, Repository } from '../types';
+import { AssetFilter, Release, ReleaseSourceId, Repository } from '../types';
 import { useReleaseTimelineActions } from '../features/releases/hooks/useReleaseTimelineActions';
 import { useAppStore } from '../store/useAppStore';
 import { formatDistanceToNow } from 'date-fns';
@@ -32,12 +35,15 @@ import { AssetFilterManager } from './AssetFilterManager';
 import { PRESET_FILTERS } from '../constants/presetFilters';
 import ReleaseCard from './ReleaseCard';
 import { ReleaseSourceSettingsModal } from './ReleaseSourceSettingsModal';
+import { ReleaseSourceUnsubscribeModal } from './ReleaseSourceUnsubscribeModal';
 import { WorkspacePageHeader } from './WorkspacePageHeader';
 import { ContextSidebarBody } from './ContextSidebarBody';
 import {
+  formatReleaseSourceLabels,
   releaseBelongsToResolvedSources,
   resolveReleaseSources,
   normalizeRepoKey,
+  type ResolvedReleaseSourceRepository,
 } from '../utils/releaseSources';
 import {
   effectiveReleaseTime,
@@ -103,6 +109,15 @@ function hintsSourcesUnchanged(
   });
 }
 
+const RELEASE_SOURCE_ICON_MAP: Record<
+  ReleaseSourceId,
+  React.ComponentType<{ className?: string }>
+> = {
+  'starred-release-subscription': Bell,
+  'watch-custom-release': Eye,
+  'custom-release': Link2,
+};
+
 export const ReleaseTimeline: React.FC = () => {
   const {
     releases,
@@ -135,6 +150,7 @@ export const ReleaseTimeline: React.FC = () => {
     handleRefresh,
     handleMarkAllRead,
     handleUnsubscribeRelease,
+    handleUnsubscribeReleaseSource,
   } = useReleaseTimelineActions();
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(20);
@@ -143,8 +159,13 @@ export const ReleaseTimeline: React.FC = () => {
   const [expandedReleaseNotes, setExpandedReleaseNotes] = useState<Set<number>>(new Set());
   const [fullContentReleases, setFullContentReleases] = useState<Set<number>>(new Set());
   const [isReleaseSourceSettingsOpen, setIsReleaseSourceSettingsOpen] = useState(false);
+  const [unsubscribeTarget, setUnsubscribeTarget] = useState<ResolvedReleaseSourceRepository | null>(null);
   const [releaseSourceRepoFilter, setReleaseSourceRepoFilter] = useState<string | null>(null);
   const [releaseSourcesExpanded, setReleaseSourcesExpanded] = useState(true);
+  const [isSourceSearchOpen, setIsSourceSearchOpen] = useState(false);
+  const [sourceSearchQuery, setSourceSearchQuery] = useState('');
+  const sourceSearchInputRef = useRef<HTMLInputElement | null>(null);
+  const shouldFocusSourceSearchRef = useRef(false);
   const device = useDeviceTarget();
   const tApp = useT('app');
   const hintsCacheRef = useRef<HintsCache | null>(null);
@@ -162,6 +183,21 @@ export const ReleaseTimeline: React.FC = () => {
     releaseSourceSettings,
   }), [repositories, releaseSubscriptions, releaseSourceSettings]);
   const activeReleaseRepoCount = resolvedReleaseSources.repositories.length;
+
+  const filteredReleaseSourceEntries = useMemo(() => {
+    const normalizedQuery = sourceSearchQuery.trim().toLowerCase();
+    if (!normalizedQuery) return resolvedReleaseSources.entries;
+    return resolvedReleaseSources.entries.filter((entry) =>
+      entry.repository.full_name.toLowerCase().includes(normalizedQuery),
+    );
+  }, [resolvedReleaseSources.entries, sourceSearchQuery]);
+
+  useEffect(() => {
+    if (isSourceSearchOpen && releaseSourcesExpanded && shouldFocusSourceSearchRef.current) {
+      shouldFocusSourceSearchRef.current = false;
+      sourceSearchInputRef.current?.focus();
+    }
+  }, [isSourceSearchOpen, releaseSourcesExpanded]);
 
   useEffect(() => {
     if (!releaseSourceRepoFilter) return;
@@ -991,6 +1027,29 @@ export const ReleaseTimeline: React.FC = () => {
             <p className="app-section-label">{t('releaseTimeline.sources')}</p>
             <div className="flex items-center gap-1">
               <Button
+                type="button"
+                onClick={() => {
+                  if (isSourceSearchOpen) {
+                    setIsSourceSearchOpen(false);
+                    setSourceSearchQuery('');
+                  } else {
+                    shouldFocusSourceSearchRef.current = true;
+                    setIsSourceSearchOpen(true);
+                    if (!releaseSourcesExpanded) {
+                      setReleaseSourcesExpanded(true);
+                    }
+                  }
+                }}
+                variant="ghost"
+                size="icon"
+                className="linear-icon-button"
+                aria-pressed={isSourceSearchOpen}
+                title={t('releaseTimeline.search-sources')}
+                aria-label={t('releaseTimeline.search-sources')}
+              >
+                <Search className="h-4 w-4" />
+              </Button>
+              <Button
                 onClick={() => setIsReleaseSourceSettingsOpen(true)}
                 variant="ghost"
                 size="icon"
@@ -1018,38 +1077,99 @@ export const ReleaseTimeline: React.FC = () => {
               </Button>
             </div>
           </div>
+          {isSourceSearchOpen && releaseSourcesExpanded && (
+            <div className="relative mb-1">
+              <Search
+                className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-tertiary"
+                aria-hidden="true"
+              />
+              <Input
+                ref={sourceSearchInputRef}
+                type="text"
+                value={sourceSearchQuery}
+                onChange={(e) => setSourceSearchQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    e.preventDefault();
+                    setIsSourceSearchOpen(false);
+                    setSourceSearchQuery('');
+                  }
+                }}
+                placeholder={t('releaseTimeline.search-source-repositories')}
+                aria-label={t('releaseTimeline.search-source-repositories')}
+                className="h-control w-full pl-7 pr-7 text-label-sm"
+              />
+              {sourceSearchQuery && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => {
+                    setSourceSearchQuery('');
+                    sourceSearchInputRef.current?.focus();
+                  }}
+                  aria-label={t('releaseTimeline.clear-search')}
+                  title={t('releaseTimeline.clear-search')}
+                  className="absolute right-0.5 top-1/2 -translate-y-1/2 text-tertiary hover:text-foreground"
+                >
+                  <X className="size-3.5" aria-hidden="true" />
+                </Button>
+              )}
+            </div>
+          )}
           {releaseSourcesExpanded && (
             <div id="release-source-list" className="app-side-list">
               {resolvedReleaseSources.entries.length === 0 ? (
                 <p className="app-side-empty">{t('releaseTimeline.sources-2')}</p>
-              ) : resolvedReleaseSources.entries.map((entry) => {
+              ) : filteredReleaseSourceEntries.length === 0 ? (
+                <p className="app-side-empty">{t('releaseTimeline.no-matching-source-repositories')}</p>
+              ) : filteredReleaseSourceEntries.map((entry) => {
                 const repoName = entry.repository.full_name;
                 const count = releaseCountByRepoName.get(normalizeRepoKey(repoName)) ?? 0;
+                const sourceLabels = formatReleaseSourceLabels(entry.sources, language);
+                const sourceTitle = sourceLabels ? `${repoName} · ${sourceLabels}` : repoName;
+                const isSelected = !!releaseSourceRepoFilter
+                  && normalizeRepoKey(releaseSourceRepoFilter) === normalizeRepoKey(repoName);
                 return (
-                  <Button
-                    key={repoName}
-                    variant="ghost"
-                    onClick={() => {
-                      setReleaseSourceRepoFilter((current) =>
-                        current && normalizeRepoKey(current) === normalizeRepoKey(repoName)
-                          ? null
-                          : repoName
-                      );
-                      setCurrentPage(1);
-                    }}
-                    aria-pressed={
-                      !!releaseSourceRepoFilter &&
-                      normalizeRepoKey(releaseSourceRepoFilter) === normalizeRepoKey(repoName)
-                    }
-                    className="app-side-item justify-between"
-                    title={repoName}
-                  >
-                    <span className="app-side-item-label">
-                      <PackageOpen className="h-4 w-4" />
-                      <span className="truncate">{repoName}</span>
-                    </span>
-                    <span className="app-side-count">{count}</span>
-                  </Button>
+                  <div key={repoName} className="app-side-source-row relative flex w-full items-center">
+                    <Button
+                      variant="ghost"
+                      onClick={() => {
+                        setReleaseSourceRepoFilter((current) =>
+                          current && normalizeRepoKey(current) === normalizeRepoKey(repoName)
+                            ? null
+                            : repoName
+                        );
+                        setCurrentPage(1);
+                      }}
+                      aria-pressed={isSelected}
+                      className="app-side-item w-full min-w-0 justify-between"
+                      title={sourceTitle}
+                      aria-label={sourceTitle}
+                    >
+                      <span className="app-side-item-label min-w-0 flex-1">
+                        <span className="app-side-source-icons inline-flex shrink-0 items-center gap-0.5" aria-hidden="true">
+                          {entry.sources.map((sourceId) => {
+                            const SourceIcon = RELEASE_SOURCE_ICON_MAP[sourceId];
+                            return <SourceIcon key={sourceId} className="h-3.5 w-3.5 shrink-0" />;
+                          })}
+                        </span>
+                        <span className="truncate">{repoName}</span>
+                      </span>
+                      <span className="app-side-count app-side-source-count">{count}</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setUnsubscribeTarget(entry)}
+                      className="linear-icon-button app-side-source-delete hover:text-destructive"
+                      title={t('releaseTimeline.unsubscribe-source', { repo: repoName })}
+                      aria-label={t('releaseTimeline.unsubscribe-source', { repo: repoName })}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Button>
+                  </div>
                 );
               })}
             </div>
@@ -1067,6 +1187,21 @@ export const ReleaseTimeline: React.FC = () => {
         </div>
       </div>
     </aside>
+  );
+
+  const releaseSourceModals = (
+    <>
+      <ReleaseSourceSettingsModal
+        isOpen={isReleaseSourceSettingsOpen}
+        onClose={() => setIsReleaseSourceSettingsOpen(false)}
+      />
+      <ReleaseSourceUnsubscribeModal
+        isOpen={unsubscribeTarget !== null}
+        entry={unsubscribeTarget}
+        onClose={() => setUnsubscribeTarget(null)}
+        onConfirm={handleUnsubscribeReleaseSource}
+      />
+    </>
   );
 
   if (subscribedReleases.length === 0) {
@@ -1120,10 +1255,7 @@ export const ReleaseTimeline: React.FC = () => {
             </div>
           </div>
         </div>
-        <ReleaseSourceSettingsModal
-          isOpen={isReleaseSourceSettingsOpen}
-          onClose={() => setIsReleaseSourceSettingsOpen(false)}
-        />
+        {releaseSourceModals}
       </>
     );
   }
@@ -1497,10 +1629,7 @@ export const ReleaseTimeline: React.FC = () => {
           </div>
         </div>
       )}
-      <ReleaseSourceSettingsModal
-        isOpen={isReleaseSourceSettingsOpen}
-        onClose={() => setIsReleaseSourceSettingsOpen(false)}
-      />
+      {releaseSourceModals}
         </div>
       </div>
       </div>

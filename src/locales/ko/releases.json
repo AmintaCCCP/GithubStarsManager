@@ -211,7 +211,11 @@
     "all-releases": "모든 Release",
     "release-count": "Release {{count}}개",
     "no-assets-for-device": "{{device}}에 사용할 수 있는 자산이 없습니다",
-    "disable-current-system-filter": "“이 기기” 필터 끄기"
+    "disable-current-system-filter": "“이 기기” 필터 끄기",
+    "unsubscribe-source": "{{repo}} 구독 취소",
+    "search-sources": "소스 검색",
+    "search-source-repositories": "저장소 이름 검색…",
+    "no-matching-source-repositories": "일치하는 소스 저장소가 없습니다"
   },
   "repositoryReleaseSheet": {
     "this-release-has-no-downloadable-assets": "이 릴리스에는 다운로드 가능한 자산이 없습니다.",
@@ -283,5 +287,15 @@
   "useWatchedSourcesSync": {
     "synced-v1-watch-repositories": "{{v1}} 감시 저장소가 동기화되었습니다.",
     "failed-to-sync-watch-repositories-check-network": "Watch Warehouse를 동기화하지 못했습니다. 네트워크 또는 토큰 권한을 확인하세요."
+  },
+  "releaseSourceUnsubscribeModal": {
+    "title": "릴리스 구독 취소",
+    "description-single": "이 저장소의 현재 릴리스 소스 구독을 취소하시겠습니까?",
+    "description-multiple": "이 저장소는 여러 구독 소스에 포함되어 있습니다. 구독 취소할 소스를 선택하세요:",
+    "source-starred-hint": "스타 저장소의 릴리스 알림 구독 취소",
+    "source-watch-hint": "Watch 동기화 소스에서 숨기고 릴리스 확인 중지",
+    "source-custom-hint": "커스텀 릴리스 저장소 목록에서 제거",
+    "confirm": "구독 취소 확인",
+    "confirming": "구독 취소 중…"
   }
 }

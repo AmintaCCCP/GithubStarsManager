@@ -211,7 +211,11 @@
     "all-releases": "全部 Release",
     "release-count": "{{count}} 条 Release",
     "no-assets-for-device": "没有找到适用于 {{device}} 的资产",
-    "disable-current-system-filter": "关闭「当前系统」过滤器"
+    "disable-current-system-filter": "关闭「当前系统」过滤器",
+    "unsubscribe-source": "取消订阅 {{repo}}",
+    "search-sources": "搜索来源仓库",
+    "search-source-repositories": "搜索仓库名…",
+    "no-matching-source-repositories": "没有匹配的来源仓库"
   },
   "repositoryReleaseSheet": {
     "this-release-has-no-downloadable-assets": "该 Release 没有可下载的资产。",
@@ -283,5 +287,15 @@
   "useWatchedSourcesSync": {
     "synced-v1-watch-repositories": "已同步 {{v1}} 个 Watch 仓库。",
     "failed-to-sync-watch-repositories-check-network": "同步 Watch 仓库失败，请检查网络或 Token 权限。"
+  },
+  "releaseSourceUnsubscribeModal": {
+    "title": "取消订阅 Release",
+    "description-single": "确认取消订阅该仓库的当前 Release 来源？",
+    "description-multiple": "该仓库来自多个订阅来源，请选择要取消订阅的来源：",
+    "source-starred-hint": "取消星标仓库的 Release 铃铛订阅",
+    "source-watch-hint": "在 Watch 同步来源中隐藏并不再检查 Release",
+    "source-custom-hint": "从自定义订阅列表中移除",
+    "confirm": "确认取消订阅",
+    "confirming": "取消订阅中…"
   }
 }

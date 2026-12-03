@@ -17,7 +17,18 @@ import {
   STARRED_RELEASE_SOURCE_ID,
   WATCH_CUSTOM_RELEASE_SOURCE_ID,
 } from '../../../utils/releaseSources';
+import type { ReleaseSourceId, Repository } from '../../../types';
 import { findReleasesWithChangedAssets } from '../../../utils/releaseAssets';
+
+const snapshotRollbackState = (s: ReturnType<typeof useAppStore.getState>) => ({
+  repositories: s.repositories,
+  searchResults: s.searchResults,
+  releaseSubscriptions: new Set(s.releaseSubscriptions),
+  releaseSourceSettings: s.releaseSourceSettings,
+  releases: s.releases,
+  readReleases: new Set(s.readReleases),
+  releaseExpandedRepositories: new Set(s.releaseExpandedRepositories),
+});
 
 /**
  * Keeps ReleaseTimeline presentation-only by owning remote refresh, optimistic
@@ -150,15 +161,7 @@ export const useReleaseTimelineActions = () => {
     const confirmed = await confirm(t('useReleaseTimelineActions.unsubscribe-confirmation'), confirmMessage, { type: 'warning' });
     if (!confirmed) return;
 
-    const rollbackState = {
-      repositories: stateBeforeConfirm.repositories,
-      searchResults: stateBeforeConfirm.searchResults,
-      releaseSubscriptions: new Set(stateBeforeConfirm.releaseSubscriptions),
-      releaseSourceSettings: stateBeforeConfirm.releaseSourceSettings,
-      releases: stateBeforeConfirm.releases,
-      readReleases: new Set(stateBeforeConfirm.readReleases),
-      releaseExpandedRepositories: new Set(stateBeforeConfirm.releaseExpandedRepositories),
-    };
+    const rollbackState = snapshotRollbackState(stateBeforeConfirm);
     if (sourcesToRemove.includes(STARRED_RELEASE_SOURCE_ID) && starredRepo) {
       state.updateRepository({ ...starredRepo, subscribed_to_releases: false });
       state.batchUnsubscribeReleases([starredRepo.id]);
@@ -179,6 +182,54 @@ export const useReleaseTimelineActions = () => {
     toast(t('useReleaseTimelineActions.unsubscribed-from-repository-releases'), 'success');
   }, [state, t, toast, confirm]);
 
+  const handleUnsubscribeReleaseSource = useCallback(async (
+    repository: Pick<Repository, 'id' | 'full_name'>,
+    sourcesToRemove: ReleaseSourceId[],
+  ): Promise<boolean> => {
+    if (sourcesToRemove.length === 0) return false;
+
+    const stateBeforeUpdate = useAppStore.getState();
+    const repoKey = normalizeRepoKey(repository.full_name);
+    const starredRepo = stateBeforeUpdate.repositories.find(
+      item => normalizeRepoKey(item.full_name) === repoKey || item.id === repository.id,
+    );
+    const rollbackState = snapshotRollbackState(stateBeforeUpdate);
+
+    if (sourcesToRemove.includes(STARRED_RELEASE_SOURCE_ID)) {
+      if (starredRepo) {
+        state.updateRepository({ ...starredRepo, subscribed_to_releases: false });
+        state.batchUnsubscribeReleases([starredRepo.id]);
+      } else if (stateBeforeUpdate.releaseSubscriptions.has(repository.id)) {
+        state.batchUnsubscribeReleases([repository.id]);
+      }
+    }
+    if (sourcesToRemove.includes(WATCH_CUSTOM_RELEASE_SOURCE_ID)) {
+      state.updateReleaseSourceRepository(WATCH_CUSTOM_RELEASE_SOURCE_ID, repository.full_name, { release_hidden: true });
+    }
+    if (sourcesToRemove.includes(CUSTOM_RELEASE_SOURCE_ID)) {
+      state.removeReleaseSourceRepository(CUSTOM_RELEASE_SOURCE_ID, repository.full_name);
+    }
+
+    const stillActive = resolveReleaseSources(useAppStore.getState()).entries.some(
+      entry => normalizeRepoKey(entry.repository.full_name) === repoKey,
+    );
+    if (!stillActive) {
+      state.removeReleasesByRepoFullName(repository.full_name);
+    }
+
+    try {
+      await forceSyncToBackend();
+    } catch (error) {
+      console.error('Failed to unsubscribe release source:', error);
+      useAppStore.setState(rollbackState);
+      toast(t('useReleaseTimelineActions.failed-to-unsubscribe-please-check-backend-conne'), 'error');
+      return false;
+    }
+
+    toast(t('useReleaseTimelineActions.unsubscribed-from-repository-releases'), 'success');
+    return true;
+  }, [state, t, toast]);
+
   return {
     ...state,
     lastRefreshTime,
@@ -186,6 +237,7 @@ export const useReleaseTimelineActions = () => {
     handleRefresh,
     handleMarkAllRead,
     handleUnsubscribeRelease,
+    handleUnsubscribeReleaseSource,
   };
 };
 

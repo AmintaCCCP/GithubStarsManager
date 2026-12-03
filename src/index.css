@@ -1861,6 +1861,96 @@ button.ui-switch[data-state='checked'] .ui-switch-thumb {
   }
 }
 
+.linear-icon-button[aria-pressed='true'] {
+  background: var(--fill-selected);
+  color: var(--text);
+}
+
+.app-side-source-row {
+  position: relative;
+  width: 100%;
+}
+
+.app-side-source-row > .app-side-item {
+  width: 100%;
+  padding-inline-end: 0.5rem;
+}
+
+.app-side-source-icons svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.app-side-source-row:hover > .app-side-item:not([aria-pressed='true']),
+.app-side-source-row:focus-within > .app-side-item:not([aria-pressed='true']) {
+  background: var(--fill-hover);
+  color: var(--text);
+  transition-duration: var(--dur-instant);
+}
+
+.app-side-source-row:hover > .app-side-item:not(:disabled),
+.app-side-source-row:focus-within > .app-side-item:not(:disabled) {
+  padding-inline-end: 2.25rem;
+}
+
+.app-side-source-count {
+  transition: opacity var(--dur-fast) var(--ease-out-subtle);
+}
+
+.app-side-source-delete {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: auto;
+  inset-inline-end: 0.375rem;
+  transform: translateY(-50%);
+  width: var(--h-control-sm);
+  height: var(--h-control-sm);
+  border-radius: var(--radius-xs);
+  color: var(--text-tertiary);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease-out-subtle), background-color var(--dur-micro) var(--ease-out-subtle), color var(--dur-micro) var(--ease-out-subtle);
+}
+
+.app-side-source-delete svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  stroke-width: 1.75;
+}
+
+.app-side-source-row:hover .app-side-source-count,
+.app-side-source-row:focus-within .app-side-source-count {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.app-side-source-row:hover .app-side-source-delete,
+.app-side-source-row:focus-within .app-side-source-delete {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.app-side-source-delete:hover {
+  background: var(--destructive-tint);
+  color: var(--destructive-text);
+}
+
+@media (hover: none) {
+  .app-side-source-row > .app-side-item:not(:disabled) {
+    padding-inline-end: 2.25rem;
+  }
+
+  .app-side-source-count {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .app-side-source-delete {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
 .app-route-scope {
   display: flex;
   align-items: center;
