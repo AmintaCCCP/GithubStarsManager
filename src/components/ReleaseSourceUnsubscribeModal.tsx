@@ -12,6 +12,7 @@ interface ReleaseSourceUnsubscribeModalProps {
   isOpen: boolean;
   entry: ResolvedReleaseSourceRepository | null;
   onClose: () => void;
+  onCloseAutoFocus?: React.ComponentProps<typeof Modal>['onCloseAutoFocus'];
   onConfirm: (
     repository: Pick<Repository, 'id' | 'full_name'>,
     sourcesToRemove: ReleaseSourceId[],
@@ -40,6 +41,7 @@ export const ReleaseSourceUnsubscribeModal: React.FC<ReleaseSourceUnsubscribeMod
   isOpen,
   entry,
   onClose,
+  onCloseAutoFocus,
   onConfirm,
 }) => {
   const t = useT('releases');
@@ -90,6 +92,7 @@ export const ReleaseSourceUnsubscribeModal: React.FC<ReleaseSourceUnsubscribeMod
       onClose={() => {
         if (!isSubmitting) onClose();
       }}
+      onCloseAutoFocus={onCloseAutoFocus}
       title={t('releaseSourceUnsubscribeModal.title')}
       maxWidth="max-w-md"
     >

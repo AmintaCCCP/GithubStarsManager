@@ -92,7 +92,9 @@
     "analyzed-on-date": "分析于 {{date}}",
     "last-pushed-time": "最近提交 {{time}}",
     "unsubscribe-from-releases-multi-source": "取消星标订阅（当前追踪来源：{{sources}}）",
-    "tracked-by-external-release-sources": "已通过 {{sources}} 追踪 Release（点击开启星标订阅）"
+    "tracked-by-external-release-sources": "已通过 {{sources}} 追踪 Release（点击开启星标订阅）",
+    "starred-release-source-disabled": "星标订阅来源已关闭，请在 Release 来源设置中启用",
+    "tracked-by-external-release-sources-starred-disabled": "已通过 {{sources}} 追踪 Release（星标订阅来源已关闭）"
   },
   "repositoryEditModal": {
     "edit-repository-info": "编辑仓库信息",
@@ -249,7 +251,8 @@
     "unstar": "取消Star",
     "successfully-unstarred": "已成功取消 Star",
     "failed-to-unstar-repository-please-check-your-ne": "取消 Star 失败，请检查网络连接或重新登录。",
-    "unsubscribed-starred-still-tracked-by-sources": "已取消星标订阅，但该仓库仍通过 {{sources}} 追踪 Release，如需停用请前往「发布 → 来源设置」管理。"
+    "unsubscribed-starred-still-tracked-by-sources": "已取消星标订阅，但该仓库仍通过 {{sources}} 追踪 Release，如需停用请前往「发布 → 来源设置」管理。",
+    "starred-release-source-disabled": "星标订阅来源已关闭，请在 Release 来源设置中启用后再订阅。"
   },
   "useRepositoryReleaseSheet": {
     "configure-a-github-token-in-settings-or-connect": "请先在设置中配置 GitHub Token，或连接后端服务。",

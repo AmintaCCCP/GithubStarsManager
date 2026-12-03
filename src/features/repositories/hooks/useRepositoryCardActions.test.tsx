@@ -388,4 +388,28 @@ describe('useRepositoryCardActions', () => {
       'info',
     );
   });
+
+  it('treats starred subscription as inactive and shows an info toast without mutating store when starred release source is disabled', () => {
+    storeState.releaseSubscriptions = new Set([repository.id]);
+    storeState.releaseSourceSettings = {
+      enabledSourceIds: [WATCH_CUSTOM_RELEASE_SOURCE_ID],
+      watchCustomReleaseRepos: [],
+      customReleaseRepos: [],
+    };
+    const { result } = renderActions();
+
+    expect(result.current.isStarredSourceEnabled).toBe(false);
+    expect(result.current.isStarredSubscribed).toBe(false);
+    expect(result.current.isSubscribed).toBe(false);
+
+    act(() => {
+      result.current.toggleReleaseSubscription();
+    });
+
+    expect(storeState.toggleReleaseSubscription).not.toHaveBeenCalled();
+    expect(mocks.toast).toHaveBeenCalledWith(
+      '星标订阅来源已关闭，请在 Release 来源设置中启用后再订阅。',
+      'info',
+    );
+  });
 });

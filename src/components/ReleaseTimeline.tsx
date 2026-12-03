@@ -166,6 +166,8 @@ export const ReleaseTimeline: React.FC = () => {
   const [sourceSearchQuery, setSourceSearchQuery] = useState('');
   const sourceSearchInputRef = useRef<HTMLInputElement | null>(null);
   const shouldFocusSourceSearchRef = useRef(false);
+  const unsubscribeTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const sourceSettingsButtonRef = useRef<HTMLButtonElement | null>(null);
   const device = useDeviceTarget();
   const tApp = useT('app');
   const hintsCacheRef = useRef<HintsCache | null>(null);
@@ -1050,6 +1052,7 @@ export const ReleaseTimeline: React.FC = () => {
                 <Search className="h-4 w-4" />
               </Button>
               <Button
+                ref={sourceSettingsButtonRef}
                 onClick={() => setIsReleaseSourceSettingsOpen(true)}
                 variant="ghost"
                 size="icon"
@@ -1162,7 +1165,10 @@ export const ReleaseTimeline: React.FC = () => {
                       type="button"
                       variant="ghost"
                       size="icon"
-                      onClick={() => setUnsubscribeTarget(entry)}
+                      onClick={(event) => {
+                        unsubscribeTriggerRef.current = event.currentTarget;
+                        setUnsubscribeTarget(entry);
+                      }}
                       className="linear-icon-button app-side-source-delete hover:text-destructive"
                       title={t('releaseTimeline.unsubscribe-source', { repo: repoName })}
                       aria-label={t('releaseTimeline.unsubscribe-source', { repo: repoName })}
@@ -1199,6 +1205,23 @@ export const ReleaseTimeline: React.FC = () => {
         isOpen={unsubscribeTarget !== null}
         entry={unsubscribeTarget}
         onClose={() => setUnsubscribeTarget(null)}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          const trigger = unsubscribeTriggerRef.current;
+          unsubscribeTriggerRef.current = null;
+          if (trigger?.isConnected) {
+            trigger.focus();
+            return;
+          }
+          const fallbackSourceButton = document.querySelector<HTMLElement>('#release-source-list .app-side-item');
+          if (fallbackSourceButton?.isConnected) {
+            fallbackSourceButton.focus();
+            return;
+          }
+          if (sourceSettingsButtonRef.current?.isConnected) {
+            sourceSettingsButtonRef.current.focus();
+          }
+        }}
         onConfirm={handleUnsubscribeReleaseSource}
       />
     </>
@@ -1629,10 +1652,10 @@ export const ReleaseTimeline: React.FC = () => {
           </div>
         </div>
       )}
-      {releaseSourceModals}
         </div>
       </div>
       </div>
+      {releaseSourceModals}
     </>
   );
 };

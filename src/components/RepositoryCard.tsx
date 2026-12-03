@@ -228,6 +228,7 @@ interface OverflowActionRowProps {
   isAnalyzing: boolean;
   isSubscribed: boolean;
   isStarredSubscribed?: boolean;
+  isStarredSourceEnabled?: boolean;
   activeReleaseSources?: ReleaseSourceId[];
   externalReleaseSources?: ReleaseSourceId[];
   unstarring: boolean;
@@ -270,6 +271,7 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
   isAnalyzing,
   isSubscribed,
   isStarredSubscribed = isSubscribed,
+  isStarredSourceEnabled = true,
   activeReleaseSources = [],
   externalReleaseSources = [],
   unstarring,
@@ -372,6 +374,28 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
     : {};
 
   const subscribePresentation = (() => {
+    if (!isStarredSourceEnabled) {
+      if (externalReleaseSources.length > 0) {
+        const label = t('repositoryCard.tracked-by-external-release-sources-starred-disabled', {
+          sources: formatReleaseSourceLabels(externalReleaseSources, language),
+        });
+        return {
+          buttonClass: 'bg-accent-tint/70 text-accent-text hover:bg-accent-tint',
+          title: label,
+          menuLabel: label,
+          isBellActive: true,
+          isPressed: false,
+        };
+      }
+      const label = t('repositoryCard.starred-release-source-disabled');
+      return {
+        buttonClass: mutedIconButtonClass,
+        title: label,
+        menuLabel: label,
+        isBellActive: false,
+        isPressed: false,
+      };
+    }
     if (isStarredSubscribed && externalReleaseSources.length > 0) {
       const label = t('repositoryCard.unsubscribe-from-releases-multi-source', {
         sources: formatReleaseSourceLabels(activeReleaseSources, language),
@@ -380,6 +404,8 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
         buttonClass: 'bg-accent-tint text-accent-text hover:bg-accent-tint-strong',
         title: label,
         menuLabel: label,
+        isBellActive: true,
+        isPressed: true,
       };
     }
     if (!isStarredSubscribed && externalReleaseSources.length > 0) {
@@ -390,6 +416,8 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
         buttonClass: 'bg-accent-tint/70 text-accent-text hover:bg-accent-tint',
         title: label,
         menuLabel: label,
+        isBellActive: true,
+        isPressed: false,
       };
     }
     if (isStarredSubscribed) {
@@ -397,12 +425,16 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
         buttonClass: 'bg-accent-tint text-accent-text hover:bg-accent-tint-strong',
         title: t('repositoryCard.unsubscribe-from-releases-2'),
         menuLabel: t('repositoryCard.unsubscribe-from-releases'),
+        isBellActive: true,
+        isPressed: true,
       };
     }
     return {
       buttonClass: mutedIconButtonClass,
       title: t('repositoryCard.subscribe-to-releases-2'),
       menuLabel: t('repositoryCard.subscribe-to-releases'),
+      isBellActive: false,
+      isPressed: false,
     };
   })();
 
@@ -424,8 +456,8 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
         className={subscribePresentation.buttonClass}
         title={subscribePresentation.title}
         aria-label={subscribePresentation.title}
-        aria-pressed={isStarredSubscribed}>
-        {isSubscribed ? <Bell className="size-3.5" /> : <BellOff className="size-3.5" />}
+        aria-pressed={subscribePresentation.isPressed}>
+        {subscribePresentation.isBellActive ? <Bell className="size-3.5" /> : <BellOff className="size-3.5" />}
       </SelectionAwareButton>
     ),
     edit: (
@@ -472,7 +504,7 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
     ),
     subscribe: (
       <DropdownMenuItem onSelect={onToggleReleaseSubscription}>
-        {isSubscribed ? <Bell className="mr-2 h-3.5 w-3.5" /> : <BellOff className="mr-2 h-3.5 w-3.5" />}
+        {subscribePresentation.isBellActive ? <Bell className="mr-2 h-3.5 w-3.5" /> : <BellOff className="mr-2 h-3.5 w-3.5" />}
         {subscribePresentation.menuLabel}
       </DropdownMenuItem>
     ),
@@ -648,6 +680,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
     toggleReleaseSubscription,
     isSubscribed,
     isStarredSubscribed,
+    isStarredSourceEnabled,
     activeReleaseSources,
     externalReleaseSources,
     isAnalyzing,
@@ -1265,6 +1298,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
                 isAnalyzing={isAnalyzing}
                 isSubscribed={isSubscribed}
                 isStarredSubscribed={isStarredSubscribed}
+                isStarredSourceEnabled={isStarredSourceEnabled}
                 activeReleaseSources={activeReleaseSources}
                 externalReleaseSources={externalReleaseSources}
                 unstarring={unstarring}
@@ -1364,6 +1398,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
           isAnalyzing={isAnalyzing}
           isSubscribed={isSubscribed}
           isStarredSubscribed={isStarredSubscribed}
+          isStarredSourceEnabled={isStarredSourceEnabled}
           activeReleaseSources={activeReleaseSources}
           externalReleaseSources={externalReleaseSources}
           unstarring={unstarring}

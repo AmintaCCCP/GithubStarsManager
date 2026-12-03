@@ -1167,10 +1167,135 @@ describe('ReleaseTimeline sidebar release source UX', () => {
     await user.click(within(dialog).getByRole('button', { name: '确认取消订阅' }));
 
     await waitFor(() => {
+      expect(forceSyncToBackend).toHaveBeenCalledWith({ reportFailures: true });
       expect(toastMock).toHaveBeenCalledWith('取消订阅失败，请检查后端连接。', 'error');
       expect(storeState.releaseSourceSettings.customReleaseRepos).toHaveLength(1);
     });
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('keeps the unsubscribe modal mounted with isSubmitting intact when unsubscribing the last repository empties releases', async () => {
+    const user = userEvent.setup();
+    const starredRepo = makeRepo(7, 'alpha', 'owner/alpha');
+    storeState.repositories = [starredRepo];
+    storeState.releaseSubscriptions = new Set([starredRepo.id]);
+    storeState.releases = [makeRepoRelease(101, starredRepo, ['alpha.zip'])];
+    storeState.releaseShowMode = 'all';
+
+    let resolveSync!: () => void;
+    vi.mocked(forceSyncToBackend).mockImplementationOnce(
+      () => new Promise<void>((resolve) => {
+        resolveSync = resolve;
+      }),
+    );
+
+    const { rerender } = render(<ReleaseTimeline />);
+
+    await user.click(screen.getByRole('button', { name: '取消订阅 owner/alpha' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: '确认取消订阅' }));
+
+    await waitFor(() => {
+      expect(forceSyncToBackend).toHaveBeenCalledWith({ reportFailures: true });
+    });
+
+    // Simulate store-driven re-render after optimistic removal empties subscribedReleases
+    rerender(<ReleaseTimeline />);
+
+    expect(screen.getByText('没有Release订阅')).toBeInTheDocument();
+    const pendingDialog = screen.getByRole('dialog');
+    const cancelButton = within(pendingDialog).getByRole('button', { name: '取消' });
+    const confirmingButton = within(pendingDialog).getByRole('button', { name: '取消订阅中…' });
+    expect(cancelButton).toBeDisabled();
+    expect(confirmingButton).toBeDisabled();
+
+    await user.click(confirmingButton);
+    expect(forceSyncToBackend).toHaveBeenCalledTimes(1);
+
+    resolveSync();
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  it('restores focus to the triggering delete button when closing the unsubscribe modal via Cancel or Escape', async () => {
+    const user = userEvent.setup();
+    const starredRepo = makeRepo(7, 'alpha', 'owner/alpha');
+    storeState.repositories = [starredRepo];
+    storeState.releaseSubscriptions = new Set([starredRepo.id]);
+    storeState.releases = [makeRepoRelease(101, starredRepo, ['alpha.zip'])];
+    storeState.releaseShowMode = 'all';
+
+    render(<ReleaseTimeline />);
+
+    const deleteButton = screen.getByRole('button', { name: '取消订阅 owner/alpha' });
+    await user.click(deleteButton);
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: '取消' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(deleteButton).toHaveFocus();
+    });
+    expect(document.body).not.toHaveFocus();
+
+    await user.click(deleteButton);
+    await screen.findByRole('dialog');
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(deleteButton).toHaveFocus();
+    });
+    expect(document.body).not.toHaveFocus();
+  });
+
+  it('moves focus to the next remaining source item or settings button after confirming full unsubscribe', async () => {
+    const user = userEvent.setup();
+    const alpha = makeRepo(7, 'alpha', 'owner/alpha');
+    const beta = makeRepo(8, 'beta', 'owner/beta');
+    storeState.repositories = [alpha, beta];
+    storeState.releaseSubscriptions = new Set([alpha.id, beta.id]);
+    storeState.releases = [
+      makeRepoRelease(101, alpha, ['alpha.zip']),
+      makeRepoRelease(102, beta, ['beta.zip']),
+    ];
+    storeState.releaseShowMode = 'all';
+
+    render(<ReleaseTimeline />);
+
+    // First unsubscribe alpha while beta remains -> focus moves to remaining source item
+    await user.click(screen.getByRole('button', { name: '取消订阅 owner/alpha' }));
+    const firstDialog = await screen.findByRole('dialog');
+    await user.click(within(firstDialog).getByRole('button', { name: '确认取消订阅' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    const remainingSourceButton = document.querySelector('#release-source-list .app-side-item') as HTMLElement;
+    expect(remainingSourceButton).not.toBeNull();
+    await waitFor(() => {
+      expect(remainingSourceButton).toHaveFocus();
+    });
+    expect(document.body).not.toHaveFocus();
+
+    // Unsubscribe last source beta -> focus moves to Release 来源设置 button
+    await user.click(screen.getByRole('button', { name: '取消订阅 owner/beta' }));
+    const secondDialog = await screen.findByRole('dialog');
+    await user.click(within(secondDialog).getByRole('button', { name: '确认取消订阅' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    const settingsButton = screen.getByRole('button', { name: 'Release 来源设置' });
+    await waitFor(() => {
+      expect(settingsButton).toHaveFocus();
+    });
+    expect(document.body).not.toHaveFocus();
   });
 
   it('renders search icon to the left of settings, auto-expands, filters case-insensitively, and clears on close', async () => {

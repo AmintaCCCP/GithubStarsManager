@@ -92,7 +92,9 @@
     "analyzed-on-date": "Analyzed on {{date}}",
     "last-pushed-time": "Last pushed {{time}}",
     "unsubscribe-from-releases-multi-source": "Unsubscribe starred notifications (tracked via: {{sources}})",
-    "tracked-by-external-release-sources": "Tracked via {{sources}} (click to add starred subscription)"
+    "tracked-by-external-release-sources": "Tracked via {{sources}} (click to add starred subscription)",
+    "starred-release-source-disabled": "Starred release source is disabled (enable in Release Source Settings)",
+    "tracked-by-external-release-sources-starred-disabled": "Tracked via {{sources}} (starred release source is disabled)"
   },
   "repositoryEditModal": {
     "edit-repository-info": "Edit Repository Info",
@@ -249,7 +251,8 @@
     "unstar": "Unstar",
     "successfully-unstarred": "Successfully unstarred",
     "failed-to-unstar-repository-please-check-your-ne": "Failed to unstar repository. Please check your network connection or login again.",
-    "unsubscribed-starred-still-tracked-by-sources": "Starred Release subscription removed, but this repository is still tracked via {{sources}}. Manage it in Releases → Source Settings."
+    "unsubscribed-starred-still-tracked-by-sources": "Starred Release subscription removed, but this repository is still tracked via {{sources}}. Manage it in Releases → Source Settings.",
+    "starred-release-source-disabled": "Starred release source is disabled. Enable it in Release Source Settings first."
   },
   "useRepositoryReleaseSheet": {
     "configure-a-github-token-in-settings-or-connect": "Configure a GitHub token in Settings or connect the backend service first.",
