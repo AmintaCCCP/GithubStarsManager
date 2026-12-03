@@ -2,7 +2,12 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SearchBar } from './SearchBar';
 import { useAppStore } from '../store/useAppStore';
-import type { Repository, SearchFilters } from '../types';
+import { defaultReleaseSourceSettings, type ReleaseSourceSettings, type Repository, type SearchFilters } from '../types';
+import {
+  CUSTOM_RELEASE_SOURCE_ID,
+  STARRED_RELEASE_SOURCE_ID,
+  createCustomReleaseRepository,
+} from '../utils/releaseSources';
 
 const runVectorSearchPipeline = vi.hoisted(() => vi.fn());
 
@@ -89,6 +94,7 @@ const baseStoreState = () => ({
   searchFilters: { ...defaultSearchFilters },
   repositories: [] as Repository[],
   releaseSubscriptions: new Set<number>(),
+  releaseSourceSettings: defaultReleaseSourceSettings,
   aiConfigs: [],
   activeAIConfig: null,
   language: 'zh',
@@ -410,5 +416,77 @@ describe('SearchBar', () => {
     rerender(<SearchBar />);
 
     expect(setSearchResults).toHaveBeenLastCalledWith([lowStarFirst, highStarSecond]);
+  });
+
+  it('retains both live repo-name filter and updated release source filter when releaseSourceSettings changes during real-time search', () => {
+    vi.useFakeTimers();
+    const rainStarred = createRepository({
+      id: 1,
+      name: 'rain-starred',
+      full_name: 'owner/rain-starred',
+      stargazers_count: 200,
+    });
+    const rainCustom = createRepository({
+      id: 2,
+      name: 'rain-custom',
+      full_name: 'owner/rain-custom',
+      stargazers_count: 100,
+    });
+    const sunCustom = createRepository({
+      id: 3,
+      name: 'sun-custom',
+      full_name: 'owner/sun-custom',
+      stargazers_count: 300,
+    });
+    const initialSettings: ReleaseSourceSettings = {
+      enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, CUSTOM_RELEASE_SOURCE_ID],
+      watchCustomReleaseRepos: [],
+      customReleaseRepos: [createCustomReleaseRepository('owner/sun-custom', CUSTOM_RELEASE_SOURCE_ID)!],
+    };
+    const setSearchResults = vi.fn();
+    const storeState = createStoreState({
+      repositories: [rainStarred, rainCustom, sunCustom],
+      releaseSubscriptions: new Set([1]),
+      releaseSourceSettings: initialSettings,
+      searchFilters: {
+        ...defaultSearchFilters,
+        query: '',
+        isSubscribed: true,
+      },
+      setSearchResults,
+    });
+    currentState = storeState;
+    mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+
+    try {
+      const { rerender } = render(<SearchBar />);
+      const input = screen.getByRole('textbox');
+
+      fireEvent.change(input, { target: { value: 'rain' } });
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+
+      expect(setSearchResults).toHaveBeenLastCalledWith([rainStarred]);
+
+      setSearchResults.mockClear();
+      storeState.releaseSourceSettings = {
+        ...initialSettings,
+        customReleaseRepos: [
+          createCustomReleaseRepository('owner/sun-custom', CUSTOM_RELEASE_SOURCE_ID)!,
+          createCustomReleaseRepository('owner/rain-custom', CUSTOM_RELEASE_SOURCE_ID)!,
+        ],
+      };
+      rerender(<SearchBar />);
+
+      expect(setSearchResults).toHaveBeenLastCalledWith([rainStarred, rainCustom]);
+
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(setSearchResults).toHaveBeenLastCalledWith([rainStarred, rainCustom]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

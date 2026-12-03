@@ -453,6 +453,36 @@ export const buildActiveReleaseSourceIndex = (state: {
   };
 };
 
+const UNDEFINED_RELEASE_SOURCE_SETTINGS_KEY = {};
+const activeReleaseSourceIndexCache = new WeakMap<
+  object,
+  WeakMap<Set<number> | number[], ActiveReleaseSourceIndex>
+>();
+
+/**
+ * 基于两级 WeakMap 缓存 ActiveReleaseSourceIndex，避免 N 张卡片各自重复构建索引：
+ * 第一级按 releaseSourceSettings 对象引用（undefined 使用模块级哨兵对象），
+ * 第二级按 releaseSubscriptions 引用缓存。
+ */
+export const getCachedActiveReleaseSourceIndex = (state: {
+  releaseSubscriptions: Set<number> | number[];
+  releaseSourceSettings?: ReleaseSourceSettings;
+}): ActiveReleaseSourceIndex => {
+  const settingsKey = state.releaseSourceSettings ?? UNDEFINED_RELEASE_SOURCE_SETTINGS_KEY;
+  let subscriptionCache = activeReleaseSourceIndexCache.get(settingsKey);
+  if (!subscriptionCache) {
+    subscriptionCache = new WeakMap<Set<number> | number[], ActiveReleaseSourceIndex>();
+    activeReleaseSourceIndexCache.set(settingsKey, subscriptionCache);
+  }
+  const cached = subscriptionCache.get(state.releaseSubscriptions);
+  if (cached) {
+    return cached;
+  }
+  const index = buildActiveReleaseSourceIndex(state);
+  subscriptionCache.set(state.releaseSubscriptions, index);
+  return index;
+};
+
 export const getActiveReleaseSourcesFromIndex = (
   repo: Pick<Repository, 'id' | 'full_name'>,
   index: ActiveReleaseSourceIndex,
@@ -489,7 +519,7 @@ export const getActiveReleaseSourcesForRepository = (
     releaseSubscriptions: Set<number> | number[];
     releaseSourceSettings?: ReleaseSourceSettings;
   },
-): ReleaseSourceId[] => getActiveReleaseSourcesFromIndex(repo, buildActiveReleaseSourceIndex(state));
+): ReleaseSourceId[] => getActiveReleaseSourcesFromIndex(repo, getCachedActiveReleaseSourceIndex(state));
 
 export const isRepositoryTrackedForReleases = (
   repo: Pick<Repository, 'id' | 'full_name'>,
@@ -497,7 +527,7 @@ export const isRepositoryTrackedForReleases = (
     releaseSubscriptions: Set<number> | number[];
     releaseSourceSettings?: ReleaseSourceSettings;
   },
-): boolean => isRepositoryTrackedInIndex(repo, buildActiveReleaseSourceIndex(state));
+): boolean => isRepositoryTrackedInIndex(repo, getCachedActiveReleaseSourceIndex(state));
 
 export const formatReleaseSourceLabels = (
   sources: ReleaseSourceId[],

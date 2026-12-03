@@ -262,10 +262,18 @@ export const SearchBar: React.FC = () => {
       if (!vsEnabled) {
         vectorScoreMapRef.current = null;
       }
+      if (isRealTimeSearch && searchQuery.trim() && !isComposing) {
+        vectorScoreMapRef.current = null;
+        const filtered = filterByRepoName(repositories, searchQuery);
+        setSearchResults(applyFilters(filtered));
+        return;
+      }
       if (!searchFilters.query) {
         vectorScoreMapRef.current = null;
         performBasicFilter();
-      } else if (vectorScoreMapRef.current && vectorScoreMapRef.current.query === searchFilters.query && vsEnabled) {
+        return;
+      }
+      if (vectorScoreMapRef.current && vectorScoreMapRef.current.query === searchFilters.query && vsEnabled) {
         // Vector results exist for this exact query and vector search is enabled — re-apply filters and re-sort by score
         const { scores } = vectorScoreMapRef.current;
         const reFiltered = applyFilters(repositories.filter(r => scores.has(String(r.id))));
@@ -273,15 +281,13 @@ export const SearchBar: React.FC = () => {
           (a, b) => (scores.get(String(b.id)) ?? 0) - (scores.get(String(a.id)) ?? 0)
         );
         setSearchResults(reSorted);
-      } else {
-        // Query changed or vector search disabled — clear stale ref and do text search
-        vectorScoreMapRef.current = null;
+        return;
       }
-      if (!vectorScoreMapRef.current) {
-        const textResults = performBasicTextSearch(repositories, searchFilters.query);
-        const finalFiltered = applyFilters(textResults);
-        setSearchResults(finalFiltered);
-      }
+      // Query changed or vector search disabled — clear stale ref and do text search
+      vectorScoreMapRef.current = null;
+      const textResults = performBasicTextSearch(repositories, searchFilters.query);
+      const finalFiltered = applyFilters(textResults);
+      setSearchResults(finalFiltered);
     };
 
     performSearch();
@@ -305,7 +311,7 @@ export const SearchBar: React.FC = () => {
     // Search helpers are intentionally kept as local closures; the explicit deps below
     // cover the state they read without causing a search loop on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchQuery, isRealTimeSearch, isComposing, repositories, allCategories]);
+  }, [searchQuery, isRealTimeSearch, isComposing, repositories, releaseSubscriptions, releaseSourceSettings, allCategories]);
 
   const updateRealTimeSearchState = (value: string) => {
     setIsRealTimeSearch(Boolean(value.trim()));
@@ -323,6 +329,14 @@ export const SearchBar: React.FC = () => {
     updateRealTimeSearchState(e.currentTarget.value);
   };
 
+  const filterByRepoName = (repos: typeof repositories, query: string) => {
+    const normalizedQuery = query.toLowerCase();
+    return repos.filter(repo =>
+      repo.name.toLowerCase().includes(normalizedQuery) ||
+      repo.full_name.toLowerCase().includes(normalizedQuery)
+    );
+  };
+
   const performRealTimeSearch = (query: string) => {
     const startTime = performance.now();
     
@@ -332,11 +346,7 @@ export const SearchBar: React.FC = () => {
     }
 
     // Real-time search only matches repository names for fast response
-    const normalizedQuery = query.toLowerCase();
-    const filtered = repositories.filter(repo => {
-      return repo.name.toLowerCase().includes(normalizedQuery) ||
-             repo.full_name.toLowerCase().includes(normalizedQuery);
-    });
+    const filtered = filterByRepoName(repositories, query);
 
     // Apply other filters
     const finalFiltered = applyFilters(filtered);

@@ -90,7 +90,7 @@
     "deselect": "Отменить выбор",
     "select": "выбирать",
     "analyzed-on-date": "Проанализировано на {{date}}",
-    "last-pushed-time": "Последняя подача {{time}}",
+    "last-pushed-time": "Последний push: {{time}}",
     "unsubscribe-from-releases-multi-source": "Отменить подписку по звезде (отслеживается через: {{sources}})",
     "tracked-by-external-release-sources": "Отслеживается через {{sources}} (нажмите, чтобы добавить подписку по звезде)"
   },

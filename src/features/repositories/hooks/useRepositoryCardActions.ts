@@ -15,7 +15,8 @@ import { createGitHubApiService } from '../../../services/githubApiFactory';
 import { logger } from '../../../services/logger';
 import {
   formatReleaseSourceLabels,
-  getActiveReleaseSourcesForRepository,
+  getActiveReleaseSourcesFromIndex,
+  getCachedActiveReleaseSourceIndex,
   isReleaseSourceId,
   STARRED_RELEASE_SOURCE_ID,
 } from '../../../utils/releaseSources';
@@ -58,12 +59,12 @@ export const useRepositoryCardActions = ({
   // 返回稳定字符串签名，避免 useAppStore 重跑选择器时破坏返回值引用稳定性
   const activeReleaseSourcesKey = useAppStore(
     useCallback(
-      (state) => getActiveReleaseSourcesForRepository(
+      (state) => getActiveReleaseSourcesFromIndex(
         { id: repoId, full_name: repoFullName },
-        {
+        getCachedActiveReleaseSourceIndex({
           releaseSubscriptions: state.releaseSubscriptions,
           releaseSourceSettings: state.releaseSourceSettings,
-        },
+        }),
       ).join(','),
       [repoId, repoFullName],
     ),
