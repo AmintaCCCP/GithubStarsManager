@@ -17,18 +17,168 @@ import {
   STARRED_RELEASE_SOURCE_ID,
   WATCH_CUSTOM_RELEASE_SOURCE_ID,
 } from '../../../utils/releaseSources';
-import type { ReleaseSourceId, Repository } from '../../../types';
+import type { AppState, CustomReleaseRepository, Release, ReleaseSourceId, Repository } from '../../../types';
 import { findReleasesWithChangedAssets } from '../../../utils/releaseAssets';
 
-const snapshotRollbackState = (s: ReturnType<typeof useAppStore.getState>) => ({
-  repositories: s.repositories,
-  searchResults: s.searchResults,
-  releaseSubscriptions: new Set(s.releaseSubscriptions),
-  releaseSourceSettings: s.releaseSourceSettings,
-  releases: s.releases,
-  readReleases: new Set(s.readReleases),
-  releaseExpandedRepositories: new Set(s.releaseExpandedRepositories),
-});
+interface ScopedEntryRollback {
+  entry: CustomReleaseRepository;
+  index: number;
+}
+
+interface ScopedUnsubscribeRollbackRecord {
+  repoKey: string;
+  starredRepoRollback?: {
+    repoId: number;
+    previousSubscribedToReleases: boolean | undefined;
+  };
+  removedSubscriptionId?: number;
+  watchEntryRollback?: ScopedEntryRollback;
+  customEntryRollback?: ScopedEntryRollback;
+  removedReleases: Release[];
+  removedReadReleaseIds: number[];
+  removedExpandedRepoIds: number[];
+}
+
+const findEntryRollback = (
+  list: CustomReleaseRepository[] | undefined,
+  repoKey: string,
+): ScopedEntryRollback | undefined => {
+  if (!Array.isArray(list)) return undefined;
+  const index = list.findIndex(item => normalizeRepoKey(item.full_name) === repoKey);
+  return index !== -1 ? { entry: { ...list[index] }, index } : undefined;
+};
+
+const patchSubscribedRepoInList = (
+  list: Repository[],
+  repoId: number,
+  previousSubscribedToReleases: boolean | undefined,
+): Repository[] => {
+  let changed = false;
+  const next = list.map((repo) => {
+    if (repo.id !== repoId) return repo;
+    changed = true;
+    return { ...repo, subscribed_to_releases: previousSubscribedToReleases };
+  });
+  return changed ? next : list;
+};
+
+const insertEntryAtIndex = (
+  list: CustomReleaseRepository[],
+  entry: CustomReleaseRepository,
+  index: number,
+): CustomReleaseRepository[] => {
+  const next = list.slice();
+  next.splice(Math.min(Math.max(index, 0), next.length), 0, entry);
+  return next;
+};
+
+const applyScopedUnsubscribeRollback = (record: ScopedUnsubscribeRollbackRecord): void => {
+  useAppStore.setState((current) => {
+    const nextState: Partial<AppState> = {};
+
+    if (record.starredRepoRollback) {
+      const { repoId, previousSubscribedToReleases } = record.starredRepoRollback;
+      nextState.repositories = patchSubscribedRepoInList(
+        current.repositories,
+        repoId,
+        previousSubscribedToReleases,
+      );
+      if (Array.isArray(current.searchResults)) {
+        nextState.searchResults = patchSubscribedRepoInList(
+          current.searchResults,
+          repoId,
+          previousSubscribedToReleases,
+        );
+      }
+      if (current.similarView) {
+        nextState.similarView = {
+          ...current.similarView,
+          similarResults: patchSubscribedRepoInList(
+            current.similarView.similarResults,
+            repoId,
+            previousSubscribedToReleases,
+          ),
+        };
+      }
+    }
+
+    if (record.removedSubscriptionId !== undefined) {
+      const nextSubscriptions = new Set(current.releaseSubscriptions);
+      nextSubscriptions.add(record.removedSubscriptionId);
+      nextState.releaseSubscriptions = nextSubscriptions;
+    }
+
+    if (record.watchEntryRollback || record.customEntryRollback) {
+      const currentSettings = current.releaseSourceSettings;
+      let watchCustomReleaseRepos = currentSettings.watchCustomReleaseRepos;
+      let customReleaseRepos = currentSettings.customReleaseRepos;
+
+      if (record.watchEntryRollback) {
+        const { entry, index } = record.watchEntryRollback;
+        const existingIdx = watchCustomReleaseRepos.findIndex(
+          item => normalizeRepoKey(item.full_name) === record.repoKey,
+        );
+        if (existingIdx !== -1) {
+          watchCustomReleaseRepos = watchCustomReleaseRepos.map((item, idx) =>
+            idx === existingIdx
+              ? { ...item, release_hidden: entry.release_hidden }
+              : item,
+          );
+        } else {
+          watchCustomReleaseRepos = insertEntryAtIndex(watchCustomReleaseRepos, entry, index);
+        }
+      }
+
+      if (record.customEntryRollback) {
+        const { entry, index } = record.customEntryRollback;
+        const alreadyExists = customReleaseRepos.some(
+          item => normalizeRepoKey(item.full_name) === record.repoKey,
+        );
+        if (!alreadyExists) {
+          customReleaseRepos = insertEntryAtIndex(customReleaseRepos, entry, index);
+        }
+      }
+
+      nextState.releaseSourceSettings = {
+        ...currentSettings,
+        watchCustomReleaseRepos,
+        customReleaseRepos,
+      };
+    }
+
+    if (record.removedReleases.length > 0) {
+      const existingReleaseIds = new Set(current.releases.map(release => release.id));
+      const releasesToRestore = record.removedReleases.filter(
+        release => !existingReleaseIds.has(release.id),
+      );
+      const mergedReleases = releasesToRestore.length > 0
+        ? [...current.releases, ...releasesToRestore]
+        : current.releases;
+      nextState.releases = mergedReleases;
+
+      if (record.removedReadReleaseIds.length > 0) {
+        const mergedReleaseIds = new Set(mergedReleases.map(release => release.id));
+        const nextReadReleases = new Set(current.readReleases);
+        record.removedReadReleaseIds.forEach((releaseId) => {
+          if (mergedReleaseIds.has(releaseId)) {
+            nextReadReleases.add(releaseId);
+          }
+        });
+        nextState.readReleases = nextReadReleases;
+      }
+
+      if (record.removedExpandedRepoIds.length > 0) {
+        const nextExpandedRepositories = new Set(current.releaseExpandedRepositories);
+        record.removedExpandedRepoIds.forEach((repoId) => {
+          nextExpandedRepositories.add(repoId);
+        });
+        nextState.releaseExpandedRepositories = nextExpandedRepositories;
+      }
+    }
+
+    return Object.keys(nextState).length > 0 ? nextState : current;
+  });
+};
 
 /**
  * Keeps ReleaseTimeline presentation-only by owning remote refresh, optimistic
@@ -133,6 +283,97 @@ export const useReleaseTimelineActions = () => {
     }
   }, [state, t, toast]);
 
+  const executeScopedUnsubscribe = useCallback(async (
+    repository: Pick<Repository, 'id' | 'full_name'>,
+    sourcesToRemove: ReleaseSourceId[],
+    watchAction: 'remove' | 'hide',
+    errorContext: string,
+  ): Promise<boolean> => {
+    const stateBeforeMutation = useAppStore.getState();
+    const repoKey = normalizeRepoKey(repository.full_name);
+    const starredRepo = stateBeforeMutation.repositories.find(
+      item => normalizeRepoKey(item.full_name) === repoKey || item.id === repository.id,
+    );
+
+    const record: ScopedUnsubscribeRollbackRecord = {
+      repoKey,
+      removedReleases: [],
+      removedReadReleaseIds: [],
+      removedExpandedRepoIds: [],
+    };
+
+    if (sourcesToRemove.includes(STARRED_RELEASE_SOURCE_ID)) {
+      if (starredRepo) {
+        record.starredRepoRollback = {
+          repoId: starredRepo.id,
+          previousSubscribedToReleases: starredRepo.subscribed_to_releases,
+        };
+        if (stateBeforeMutation.releaseSubscriptions.has(starredRepo.id)) {
+          record.removedSubscriptionId = starredRepo.id;
+        }
+        state.updateRepository({ ...starredRepo, subscribed_to_releases: false });
+        state.batchUnsubscribeReleases([starredRepo.id]);
+      } else if (stateBeforeMutation.releaseSubscriptions.has(repository.id)) {
+        record.removedSubscriptionId = repository.id;
+        state.batchUnsubscribeReleases([repository.id]);
+      }
+    }
+
+    if (sourcesToRemove.includes(WATCH_CUSTOM_RELEASE_SOURCE_ID)) {
+      record.watchEntryRollback = findEntryRollback(
+        stateBeforeMutation.releaseSourceSettings?.watchCustomReleaseRepos,
+        repoKey,
+      );
+      if (watchAction === 'hide') {
+        state.updateReleaseSourceRepository(WATCH_CUSTOM_RELEASE_SOURCE_ID, repository.full_name, { release_hidden: true });
+      } else {
+        state.removeReleaseSourceRepository(WATCH_CUSTOM_RELEASE_SOURCE_ID, repository.full_name);
+      }
+    }
+
+    if (sourcesToRemove.includes(CUSTOM_RELEASE_SOURCE_ID)) {
+      record.customEntryRollback = findEntryRollback(
+        stateBeforeMutation.releaseSourceSettings?.customReleaseRepos,
+        repoKey,
+      );
+      state.removeReleaseSourceRepository(CUSTOM_RELEASE_SOURCE_ID, repository.full_name);
+    }
+
+    const stateBeforeReleaseRemoval = useAppStore.getState();
+    const stillActive = resolveReleaseSources(stateBeforeReleaseRemoval).entries.some(
+      entry => normalizeRepoKey(entry.repository.full_name) === repoKey,
+    );
+    if (!stillActive) {
+      const matchingReleases = stateBeforeReleaseRemoval.releases.filter(
+        release => normalizeRepoKey(release.repository.full_name) === repoKey,
+      );
+      record.removedReleases = matchingReleases;
+      record.removedReadReleaseIds = matchingReleases
+        .map(release => release.id)
+        .filter(releaseId => stateBeforeReleaseRemoval.readReleases.has(releaseId));
+      record.removedExpandedRepoIds = Array.from(
+        new Set(
+          matchingReleases
+            .map(release => release.repository.id)
+            .filter(id => stateBeforeReleaseRemoval.releaseExpandedRepositories.has(id)),
+        ),
+      );
+      state.removeReleasesByRepoFullName(repository.full_name);
+    }
+
+    try {
+      await forceSyncToBackend({ reportFailures: true });
+    } catch (error) {
+      console.error(errorContext, error);
+      applyScopedUnsubscribeRollback(record);
+      toast(t('useReleaseTimelineActions.failed-to-unsubscribe-please-check-backend-conne'), 'error');
+      return false;
+    }
+
+    toast(t('useReleaseTimelineActions.unsubscribed-from-repository-releases'), 'success');
+    return true;
+  }, [state, t, toast]);
+
   const handleUnsubscribeRelease = useCallback(async (repoId: number) => {
     const release = state.releases.find(item => item.repository.id === repoId);
     const releaseRepo = release?.repository;
@@ -142,8 +383,6 @@ export const useReleaseTimelineActions = () => {
     }
 
     const stateBeforeConfirm = useAppStore.getState();
-    const repoKey = normalizeRepoKey(releaseRepo.full_name);
-    const starredRepo = stateBeforeConfirm.repositories.find(item => normalizeRepoKey(item.full_name) === repoKey);
     const sourcesToRemove = getSourcesForReleaseRepository(stateBeforeConfirm, releaseRepo);
     const sourceLabels = sourcesToRemove.map(sourceId => getReleaseSourceLabel(sourceId, state.language));
     let confirmMessage: string;
@@ -161,74 +400,31 @@ export const useReleaseTimelineActions = () => {
     const confirmed = await confirm(t('useReleaseTimelineActions.unsubscribe-confirmation'), confirmMessage, { type: 'warning' });
     if (!confirmed) return;
 
-    const rollbackState = snapshotRollbackState(stateBeforeConfirm);
-    if (sourcesToRemove.includes(STARRED_RELEASE_SOURCE_ID) && starredRepo) {
-      state.updateRepository({ ...starredRepo, subscribed_to_releases: false });
-      state.batchUnsubscribeReleases([starredRepo.id]);
-    }
-    if (sourcesToRemove.includes(WATCH_CUSTOM_RELEASE_SOURCE_ID)) state.removeReleaseSourceRepository(WATCH_CUSTOM_RELEASE_SOURCE_ID, releaseRepo.full_name);
-    if (sourcesToRemove.includes(CUSTOM_RELEASE_SOURCE_ID)) state.removeReleaseSourceRepository(CUSTOM_RELEASE_SOURCE_ID, releaseRepo.full_name);
-
-    const stillActive = resolveReleaseSources(useAppStore.getState()).entries.some(entry => normalizeRepoKey(entry.repository.full_name) === repoKey);
-    if (!stillActive) state.removeReleasesByRepoFullName(releaseRepo.full_name);
-    try {
-      await forceSyncToBackend({ reportFailures: true });
-    } catch (error) {
-      console.error('Failed to unsubscribe release:', error);
-      useAppStore.setState(rollbackState);
-      toast(t('useReleaseTimelineActions.failed-to-unsubscribe-please-check-backend-conne'), 'error');
-      return;
-    }
-    toast(t('useReleaseTimelineActions.unsubscribed-from-repository-releases'), 'success');
-  }, [state, t, toast, confirm]);
+    const stateBeforeMutation = useAppStore.getState();
+    const activeSourcesAfterConfirm = getSourcesForReleaseRepository(stateBeforeMutation, releaseRepo);
+    const currentSourcesToRemove = sourcesToRemove.filter(
+      sourceId => activeSourcesAfterConfirm.includes(sourceId),
+    );
+    await executeScopedUnsubscribe(
+      releaseRepo,
+      currentSourcesToRemove,
+      'remove',
+      'Failed to unsubscribe release:',
+    );
+  }, [state.releases, state.language, t, toast, confirm, executeScopedUnsubscribe]);
 
   const handleUnsubscribeReleaseSource = useCallback(async (
     repository: Pick<Repository, 'id' | 'full_name'>,
     sourcesToRemove: ReleaseSourceId[],
   ): Promise<boolean> => {
     if (sourcesToRemove.length === 0) return false;
-
-    const stateBeforeUpdate = useAppStore.getState();
-    const repoKey = normalizeRepoKey(repository.full_name);
-    const starredRepo = stateBeforeUpdate.repositories.find(
-      item => normalizeRepoKey(item.full_name) === repoKey || item.id === repository.id,
+    return executeScopedUnsubscribe(
+      repository,
+      sourcesToRemove,
+      'hide',
+      'Failed to unsubscribe release source:',
     );
-    const rollbackState = snapshotRollbackState(stateBeforeUpdate);
-
-    if (sourcesToRemove.includes(STARRED_RELEASE_SOURCE_ID)) {
-      if (starredRepo) {
-        state.updateRepository({ ...starredRepo, subscribed_to_releases: false });
-        state.batchUnsubscribeReleases([starredRepo.id]);
-      } else if (stateBeforeUpdate.releaseSubscriptions.has(repository.id)) {
-        state.batchUnsubscribeReleases([repository.id]);
-      }
-    }
-    if (sourcesToRemove.includes(WATCH_CUSTOM_RELEASE_SOURCE_ID)) {
-      state.updateReleaseSourceRepository(WATCH_CUSTOM_RELEASE_SOURCE_ID, repository.full_name, { release_hidden: true });
-    }
-    if (sourcesToRemove.includes(CUSTOM_RELEASE_SOURCE_ID)) {
-      state.removeReleaseSourceRepository(CUSTOM_RELEASE_SOURCE_ID, repository.full_name);
-    }
-
-    const stillActive = resolveReleaseSources(useAppStore.getState()).entries.some(
-      entry => normalizeRepoKey(entry.repository.full_name) === repoKey,
-    );
-    if (!stillActive) {
-      state.removeReleasesByRepoFullName(repository.full_name);
-    }
-
-    try {
-      await forceSyncToBackend({ reportFailures: true });
-    } catch (error) {
-      console.error('Failed to unsubscribe release source:', error);
-      useAppStore.setState(rollbackState);
-      toast(t('useReleaseTimelineActions.failed-to-unsubscribe-please-check-backend-conne'), 'error');
-      return false;
-    }
-
-    toast(t('useReleaseTimelineActions.unsubscribed-from-repository-releases'), 'success');
-    return true;
-  }, [state, t, toast]);
+  }, [executeScopedUnsubscribe]);
 
   return {
     ...state,

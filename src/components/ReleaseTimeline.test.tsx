@@ -174,7 +174,12 @@ const wireStoreMocks = () => {
     selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
   Object.assign(mockUseAppStore, {
     getState: vi.fn(() => storeState),
-    setState: vi.fn((update: Partial<typeof storeState>) => Object.assign(storeState, update)),
+    setState: vi.fn((
+      update: Partial<typeof storeState> | ((state: typeof storeState) => Partial<typeof storeState>),
+    ) => {
+      const next = typeof update === 'function' ? update(storeState) : update;
+      Object.assign(storeState, next);
+    }),
   });
 
   // 复刻真实 store 的 markReleaseAsRead 行为：标记已读并清空
@@ -915,9 +920,21 @@ describe('ReleaseTimeline sidebar release source UX', () => {
     });
     storeState.removeReleasesByRepoFullName = vi.fn((fullName: string) => {
       const targetKey = normalizeRepoKey(fullName);
+      const removedRepoIds = new Set(
+        storeState.releases
+          .filter(release => normalizeRepoKey(release.repository.full_name) === targetKey)
+          .map(release => release.repository.id),
+      );
       storeState.releases = storeState.releases.filter(
         release => normalizeRepoKey(release.repository.full_name) !== targetKey,
       );
+      const remainingReleaseIds = new Set(storeState.releases.map(release => release.id));
+      storeState.readReleases = new Set(
+        Array.from(storeState.readReleases).filter(releaseId => remainingReleaseIds.has(releaseId)),
+      );
+      const nextExpanded = new Set(storeState.releaseExpandedRepositories);
+      removedRepoIds.forEach(id => nextExpanded.delete(id));
+      storeState.releaseExpandedRepositories = nextExpanded;
     });
   };
 
@@ -1172,6 +1189,149 @@ describe('ReleaseTimeline sidebar release source UX', () => {
       expect(storeState.releaseSourceSettings.customReleaseRepos).toHaveLength(1);
     });
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('preserves concurrent store updates when handleUnsubscribeReleaseSource rolls back on sync failure', async () => {
+    const user = userEvent.setup();
+    const alpha = makeRepo(7, 'alpha', 'owner/alpha');
+    alpha.subscribed_to_releases = true;
+    const beta = makeRepo(8, 'beta', 'owner/beta');
+    const gamma = makeRepo(9, 'gamma', 'owner/gamma');
+    const alphaWatch = createCustomReleaseRepository('owner/alpha', WATCH_CUSTOM_RELEASE_SOURCE_ID)!;
+    const alphaCustom = createCustomReleaseRepository('owner/alpha', CUSTOM_RELEASE_SOURCE_ID)!;
+    const otherCustom = createCustomReleaseRepository('owner/other', CUSTOM_RELEASE_SOURCE_ID)!;
+    const concurrentCustom = createCustomReleaseRepository('owner/gamma', CUSTOM_RELEASE_SOURCE_ID)!;
+    const alphaRelease = makeRepoRelease(101, alpha, ['alpha.zip']);
+    const gammaRelease = makeRepoRelease(999, gamma, ['gamma.zip']);
+
+    storeState.repositories = [alpha, beta];
+    storeState.releaseSubscriptions = new Set([alpha.id]);
+    storeState.releases = [alphaRelease];
+    storeState.readReleases = new Set([alphaRelease.id]);
+    storeState.releaseExpandedRepositories = new Set([alpha.id]);
+    storeState.releaseShowMode = 'all';
+    storeState.releaseSourceSettings = {
+      enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, WATCH_CUSTOM_RELEASE_SOURCE_ID, CUSTOM_RELEASE_SOURCE_ID],
+      watchCustomReleaseRepos: [alphaWatch],
+      customReleaseRepos: [otherCustom, alphaCustom],
+    };
+
+    let rejectSync!: (err: Error) => void;
+    vi.mocked(forceSyncToBackend).mockImplementationOnce(
+      () => new Promise<void>((_resolve, reject) => {
+        rejectSync = reject;
+      }),
+    );
+
+    render(<ReleaseTimeline />);
+
+    await user.click(screen.getByRole('button', { name: '取消订阅 owner/alpha' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: '确认取消订阅' }));
+
+    await waitFor(() => {
+      expect(forceSyncToBackend).toHaveBeenCalledWith({ reportFailures: true });
+    });
+
+    // Simulate concurrent refresh / user updates while sync is in-flight
+    storeState.releases = [...storeState.releases, gammaRelease];
+    storeState.readReleases = new Set([...storeState.readReleases, gammaRelease.id]);
+    storeState.releaseSubscriptions = new Set([...storeState.releaseSubscriptions, beta.id]);
+    storeState.releaseSourceSettings = {
+      ...storeState.releaseSourceSettings,
+      customReleaseRepos: [...storeState.releaseSourceSettings.customReleaseRepos, concurrentCustom],
+    };
+
+    rejectSync(new Error('network error'));
+
+    await waitFor(() => {
+      expect(toastMock).toHaveBeenCalledWith('取消订阅失败，请检查后端连接。', 'error');
+    });
+
+    // Target repo state is restored
+    expect(storeState.repositories.find(r => r.id === alpha.id)?.subscribed_to_releases).toBe(true);
+    expect(storeState.releaseSubscriptions.has(alpha.id)).toBe(true);
+    expect(storeState.releaseSourceSettings.watchCustomReleaseRepos.find(r => r.full_name === 'owner/alpha')?.release_hidden).toBeUndefined();
+    expect(storeState.releaseSourceSettings.customReleaseRepos.map(r => r.full_name)).toEqual([
+      'owner/other',
+      'owner/alpha',
+      'owner/gamma',
+    ]);
+    expect(storeState.releases.map(r => r.id)).toEqual([gammaRelease.id, alphaRelease.id]);
+    expect(storeState.readReleases.has(alphaRelease.id)).toBe(true);
+    expect(storeState.releaseExpandedRepositories.has(alpha.id)).toBe(true);
+
+    // Concurrent updates are preserved
+    expect(storeState.releaseSubscriptions.has(beta.id)).toBe(true);
+    expect(storeState.readReleases.has(gammaRelease.id)).toBe(true);
+  });
+
+  it('preserves concurrent store updates when handleUnsubscribeRelease rolls back on sync failure', async () => {
+    const user = userEvent.setup();
+    const alpha = makeRepo(7, 'alpha', 'owner/alpha');
+    alpha.subscribed_to_releases = true;
+    const beta = makeRepo(8, 'beta', 'owner/beta');
+    const gamma = makeRepo(9, 'gamma', 'owner/gamma');
+    const alphaWatch = createCustomReleaseRepository('owner/alpha', WATCH_CUSTOM_RELEASE_SOURCE_ID)!;
+    const concurrentCustom = createCustomReleaseRepository('owner/delta', CUSTOM_RELEASE_SOURCE_ID)!;
+    const alphaRelease = makeRepoRelease(101, alpha, ['alpha.zip']);
+    const gammaRelease = makeRepoRelease(888, gamma, ['gamma.zip']);
+
+    storeState.repositories = [alpha, beta];
+    storeState.releaseSubscriptions = new Set([alpha.id]);
+    storeState.releases = [alphaRelease];
+    storeState.readReleases = new Set([alphaRelease.id]);
+    storeState.releaseExpandedRepositories = new Set([alpha.id]);
+    storeState.releaseShowMode = 'all';
+    storeState.releaseSourceSettings = {
+      enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, WATCH_CUSTOM_RELEASE_SOURCE_ID, CUSTOM_RELEASE_SOURCE_ID],
+      watchCustomReleaseRepos: [alphaWatch],
+      customReleaseRepos: [],
+    };
+    confirmMock.mockResolvedValueOnce(true);
+
+    let rejectSync!: (err: Error) => void;
+    vi.mocked(forceSyncToBackend).mockImplementationOnce(
+      () => new Promise<void>((_resolve, reject) => {
+        rejectSync = reject;
+      }),
+    );
+
+    render(<ReleaseTimeline />);
+
+    await user.click(screen.getByRole('button', { name: '取消订阅 Release' }));
+
+    await waitFor(() => {
+      expect(forceSyncToBackend).toHaveBeenCalledWith({ reportFailures: true });
+    });
+
+    // Simulate concurrent refresh / user updates while sync is in-flight
+    storeState.releases = [...storeState.releases, gammaRelease];
+    storeState.readReleases = new Set([...storeState.readReleases, gammaRelease.id]);
+    storeState.releaseSubscriptions = new Set([...storeState.releaseSubscriptions, beta.id]);
+    storeState.releaseSourceSettings = {
+      ...storeState.releaseSourceSettings,
+      customReleaseRepos: [concurrentCustom],
+    };
+
+    rejectSync(new Error('network error'));
+
+    await waitFor(() => {
+      expect(toastMock).toHaveBeenCalledWith('取消订阅失败，请检查后端连接。', 'error');
+    });
+
+    // Target repo state is restored
+    expect(storeState.repositories.find(r => r.id === alpha.id)?.subscribed_to_releases).toBe(true);
+    expect(storeState.releaseSubscriptions.has(alpha.id)).toBe(true);
+    expect(storeState.releaseSourceSettings.watchCustomReleaseRepos.map(r => r.full_name)).toEqual(['owner/alpha']);
+    expect(storeState.releases.map(r => r.id)).toEqual([gammaRelease.id, alphaRelease.id]);
+    expect(storeState.readReleases.has(alphaRelease.id)).toBe(true);
+    expect(storeState.releaseExpandedRepositories.has(alpha.id)).toBe(true);
+
+    // Concurrent updates are preserved
+    expect(storeState.releaseSubscriptions.has(beta.id)).toBe(true);
+    expect(storeState.readReleases.has(gammaRelease.id)).toBe(true);
+    expect(storeState.releaseSourceSettings.customReleaseRepos.map(r => r.full_name)).toEqual(['owner/delta']);
   });
 
   it('keeps the unsubscribe modal mounted with isSubmitting intact when unsubscribing the last repository empties releases', async () => {
