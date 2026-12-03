@@ -134,7 +134,14 @@
     "choose-the-sources-checked-when-refreshing-relea": "Release를 새로 고칠 때 확인할 소스를 선택하세요. 여러 소스에 동일한 창고가 포함되어 있으면 중복이 자동으로 제거됩니다.",
     "custom-repositories": "맞춤 창고 목록",
     "when-custom-source-is-enabled-refresh-checks-rep": "사용자 정의 소스를 선택하면 새로 고침을 통해 이 목록의 저장소가 확인됩니다.",
-    "done": "마치다"
+    "done": "마치다",
+    "watch-sync-api-limit-note": "GitHub API 제한으로 인해 \"All Activity\"로 Watch한 저장소만 동기화됩니다. GitHub에서 \"Custom → Releases only\"로 설정한 저장소는 아래 사용자 지정 목록에서 추가하세요.",
+    "batch-input-placeholder": "한 줄에 하나씩 owner/repo 또는 GitHub 저장소 URL 입력",
+    "batch-input-hint": "여러 줄 붙여넣기 또는 쉼표 구분 일괄 추가 지원 (Ctrl/Cmd + Enter로 빠른 추가)",
+    "batch-added-summary": "저장소 {{added}}개를 추가했습니다.",
+    "batch-added-with-skipped": "저장소 {{added}}개를 추가했습니다 (중복 {{skipped}}개, 잘못된 항목 {{invalid}}개).",
+    "batch-none-added-with-invalid": "추가된 저장소가 없습니다 (중복 {{skipped}}개, 잘못된 항목 {{invalid}}개).",
+    "batch-all-duplicates": "입력한 {{skipped}}개 저장소가 모두 이미 목록에 있습니다."
   },
   "releaseTimeline": {
     "no-release-subscriptions": "릴리스 구독 없음",

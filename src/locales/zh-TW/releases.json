@@ -134,7 +134,14 @@
     "choose-the-sources-checked-when-refreshing-relea": "選擇刷新 Release 時要檢查的來源。多個來源包含同一倉庫時會自動去重。",
     "custom-repositories": "自訂倉庫列表",
     "when-custom-source-is-enabled-refresh-checks-rep": "勾選自訂來源後，刷新會檢查此清單中的倉庫。",
-    "done": "完成"
+    "done": "完成",
+    "watch-sync-api-limit-note": "受限於 GitHub API，僅同步完整 Watch 的儲存庫；在 GitHub 網頁設為「Custom → Releases only」的儲存庫請透過下方自訂清單新增。",
+    "batch-input-placeholder": "支援貼上多行，每行一個 owner/repo 或 GitHub 儲存庫連結",
+    "batch-input-hint": "支援多行貼上或逗號分隔批次新增，按 Ctrl/Cmd + Enter 快速送出",
+    "batch-added-summary": "已新增 {{added}} 個儲存庫。",
+    "batch-added-with-skipped": "已新增 {{added}} 個儲存庫（略過 {{skipped}} 個重複，{{invalid}} 筆無效）。",
+    "batch-none-added-with-invalid": "未新增任何儲存庫（{{skipped}} 個重複，{{invalid}} 筆無效）。",
+    "batch-all-duplicates": "輸入的 {{skipped}} 個儲存庫均已在清單中。"
   },
   "releaseTimeline": {
     "no-release-subscriptions": "沒有Release訂閱",

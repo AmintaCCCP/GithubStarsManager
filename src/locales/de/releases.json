@@ -134,7 +134,14 @@
     "choose-the-sources-checked-when-refreshing-relea": "Wählen Sie die Quellen aus, die beim Aktualisieren der Version überprüft werden sollen. Duplikate werden automatisch entfernt, wenn mehrere Quellen dasselbe Warehouse enthalten.",
     "custom-repositories": "Benutzerdefinierte Lagerliste",
     "when-custom-source-is-enabled-refresh-checks-rep": "Wenn benutzerdefinierte Quellen überprüft werden, überprüft die Aktualisierung die Repositorys in dieser Liste.",
-    "done": "Beenden"
+    "done": "Beenden",
+    "watch-sync-api-limit-note": "Aufgrund von GitHub-API-Einschränkungen werden nur Repositories synchronisiert, die mit „All Activity“ beobachtet werden. Repositories mit „Custom → Releases only“ bitte unten in der benutzerdefinierten Liste hinzufügen.",
+    "batch-input-placeholder": "Eine Angabe pro Zeile: owner/repo oder GitHub-Repository-URL",
+    "batch-input-hint": "Mehrere Zeilen oder kommagetrennte Einträge werden unterstützt. Zum Hinzufügen Strg/Cmd + Enter drücken.",
+    "batch-added-summary": "{{added}} Repositories hinzugefügt.",
+    "batch-added-with-skipped": "{{added}} Repositories hinzugefügt ({{skipped}} Duplikate, {{invalid}} ungültig).",
+    "batch-none-added-with-invalid": "Keine Repositories hinzugefügt ({{skipped}} Duplikate, {{invalid}} ungültig).",
+    "batch-all-duplicates": "Alle {{skipped}} Repositories befinden sich bereits in der Liste."
   },
   "releaseTimeline": {
     "no-release-subscriptions": "Kein Release-Abonnement",

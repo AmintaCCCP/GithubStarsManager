@@ -134,7 +134,14 @@
     "choose-the-sources-checked-when-refreshing-relea": "Выберите источники для проверки при обновлении выпуска. Дублирование будет автоматически удалено, если несколько источников содержат один и тот же склад.",
     "custom-repositories": "Пользовательский список складов",
     "when-custom-source-is-enabled-refresh-checks-rep": "Когда пользовательские источники проверены, обновление проверит репозитории в этом списке.",
-    "done": "Заканчивать"
+    "done": "Заканчивать",
+    "watch-sync-api-limit-note": "Из-за ограничений GitHub API синхронизируются только репозитории с отслеживанием «All Activity». Репозитории в режиме «Custom → Releases only» добавляйте через пользовательский список ниже.",
+    "batch-input-placeholder": "По одному на строку: owner/repo или ссылка на репозиторий GitHub",
+    "batch-input-hint": "Поддерживается ввод нескольких строк или через запятую. Нажмите Ctrl/Cmd + Enter для добавления.",
+    "batch-added-summary": "Добавлено репозиториев: {{added}}.",
+    "batch-added-with-skipped": "Добавлено репозиториев: {{added}} (дубликатов: {{skipped}}, некорректных: {{invalid}}).",
+    "batch-none-added-with-invalid": "Новые репозитории не добавлены (дубликатов: {{skipped}}, некорректных: {{invalid}}).",
+    "batch-all-duplicates": "Все указанные репозитории ({{skipped}}) уже есть в списке."
   },
   "releaseTimeline": {
     "no-release-subscriptions": "Нет подписки на выпуск",
