@@ -149,6 +149,26 @@ describe('useWebHashRouting', () => {
     expect(window.location.hash).toBe('');
   });
 
+  it('clears the pending settings tab when browser navigation leaves the settings route', () => {
+    window.history.replaceState(null, '', '/#/repos');
+    renderHook(() =>
+      useWebHashRouting({
+        hasHydrated: true,
+        isAuthenticated: true,
+        currentView: 'repositories',
+        selectedCategory: 'all',
+      })
+    );
+
+    sessionStorage.setItem(PENDING_SETTINGS_TAB_KEY, 'ai');
+    act(() => {
+      window.history.replaceState(null, '', '/#/forks');
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+
+    expect(sessionStorage.getItem(PENDING_SETTINGS_TAB_KEY)).toBeNull();
+  });
+
   it('exits active similarView when navigating back to #/repos even if category stays unchanged', () => {
     mocks.storeState.currentView = 'repositories';
     mocks.storeState.selectedCategory = 'ai-tools';

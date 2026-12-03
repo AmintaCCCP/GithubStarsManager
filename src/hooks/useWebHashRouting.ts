@@ -175,6 +175,13 @@ export function useWebHashRouting({
             detail: { tab: targetTab, fromHash: true },
           })
         );
+      } else {
+        // 离开设置路由时清理未消费的挂载交接值，避免下次打开设置时误用
+        try {
+          sessionStorage.removeItem(PENDING_SETTINGS_TAB_KEY);
+        } catch {
+          // 忽略受限环境下的 sessionStorage 异常
+        }
       }
 
       queueMicrotask(() => {
