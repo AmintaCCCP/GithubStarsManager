@@ -17,6 +17,7 @@ import { useSearchActions } from '../features/repositories/hooks/useSearchAction
 import { useDialog } from '../hooks/useDialog';
 import { isRepoCustomized } from '../utils/repoUtils';
 import { applyRepoFilters, performBasicTextSearch as basicTextSearch, sortRepositories } from '../utils/repoSearch';
+import { buildActiveReleaseSourceIndex, isRepositoryTrackedInIndex } from '../utils/releaseSources';
 import { NO_LICENSE_SENTINEL, normalizeLicense } from '../utils/licenseFilter';
 import { NumberInput } from './ui/NumberInput';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
@@ -75,6 +76,7 @@ export const SearchBar: React.FC = () => {
     searchFilters,
     repositories,
     releaseSubscriptions,
+    releaseSourceSettings,
     activeAIConfig,
     language,
     setSearchFilters,
@@ -88,6 +90,7 @@ export const SearchBar: React.FC = () => {
     searchFilters: state.searchFilters,
     repositories: state.repositories,
     releaseSubscriptions: state.releaseSubscriptions,
+    releaseSourceSettings: state.releaseSourceSettings,
     activeAIConfig: state.activeAIConfig,
     language: state.language,
     setSearchFilters: state.setSearchFilters,
@@ -143,6 +146,10 @@ export const SearchBar: React.FC = () => {
   );
   
   const statusStats = useMemo(() => {
+    const releaseSourceIndex = buildActiveReleaseSourceIndex({
+      releaseSubscriptions,
+      releaseSourceSettings,
+    });
     const stats = {
       analyzed: 0,      // 已AI分析（成功）
       notAnalyzed: 0,   // 未AI分析
@@ -166,7 +173,7 @@ export const SearchBar: React.FC = () => {
       }
       
       // 订阅状态统计
-      if (releaseSubscriptions.has(repo.id)) {
+      if (isRepositoryTrackedInIndex(repo, releaseSourceIndex)) {
         stats.subscribed++;
       } else {
         stats.notSubscribed++;
@@ -189,7 +196,7 @@ export const SearchBar: React.FC = () => {
     });
     
     return stats;
-  }, [repositories, releaseSubscriptions, allCategories]);
+  }, [repositories, releaseSubscriptions, releaseSourceSettings, allCategories]);
   const [searchHistory, setSearchHistory] = useState<string[]>([]);
   const [showSearchHistory, setShowSearchHistory] = useState(false);
   const [searchSuggestions, setSearchSuggestions] = useState<string[]>([]);
@@ -255,10 +262,18 @@ export const SearchBar: React.FC = () => {
       if (!vsEnabled) {
         vectorScoreMapRef.current = null;
       }
+      if (isRealTimeSearch && searchQuery.trim() && !isComposing) {
+        vectorScoreMapRef.current = null;
+        const filtered = filterByRepoName(repositories, searchQuery);
+        setSearchResults(applyFilters(filtered));
+        return;
+      }
       if (!searchFilters.query) {
         vectorScoreMapRef.current = null;
         performBasicFilter();
-      } else if (vectorScoreMapRef.current && vectorScoreMapRef.current.query === searchFilters.query && vsEnabled) {
+        return;
+      }
+      if (vectorScoreMapRef.current && vectorScoreMapRef.current.query === searchFilters.query && vsEnabled) {
         // Vector results exist for this exact query and vector search is enabled — re-apply filters and re-sort by score
         const { scores } = vectorScoreMapRef.current;
         const reFiltered = applyFilters(repositories.filter(r => scores.has(String(r.id))));
@@ -266,22 +281,20 @@ export const SearchBar: React.FC = () => {
           (a, b) => (scores.get(String(b.id)) ?? 0) - (scores.get(String(a.id)) ?? 0)
         );
         setSearchResults(reSorted);
-      } else {
-        // Query changed or vector search disabled — clear stale ref and do text search
-        vectorScoreMapRef.current = null;
+        return;
       }
-      if (!vectorScoreMapRef.current) {
-        const textResults = performBasicTextSearch(repositories, searchFilters.query);
-        const finalFiltered = applyFilters(textResults);
-        setSearchResults(finalFiltered);
-      }
+      // Query changed or vector search disabled — clear stale ref and do text search
+      vectorScoreMapRef.current = null;
+      const textResults = performBasicTextSearch(repositories, searchFilters.query);
+      const finalFiltered = applyFilters(textResults);
+      setSearchResults(finalFiltered);
     };
 
     performSearch();
     // Search helpers are intentionally kept as local closures; the explicit deps below
     // cover the state they read without causing a search loop on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchFilters.languages, searchFilters.tags, searchFilters.platforms, searchFilters.licenses, searchFilters.isAnalyzed, searchFilters.isSubscribed, searchFilters.isEdited, searchFilters.isCategoryLocked, searchFilters.analysisFailed, searchFilters.minStars, searchFilters.maxStars, searchFilters.sortBy, searchFilters.sortOrder, searchFilters.query, searchFilters.healthArchived, searchFilters.healthRecentActivity, searchFilters.healthHasLicense, repositories, releaseSubscriptions, allCategories]);
+  }, [searchFilters.languages, searchFilters.tags, searchFilters.platforms, searchFilters.licenses, searchFilters.isAnalyzed, searchFilters.isSubscribed, searchFilters.isEdited, searchFilters.isCategoryLocked, searchFilters.analysisFailed, searchFilters.minStars, searchFilters.maxStars, searchFilters.sortBy, searchFilters.sortOrder, searchFilters.query, searchFilters.healthArchived, searchFilters.healthRecentActivity, searchFilters.healthHasLicense, repositories, releaseSubscriptions, releaseSourceSettings, allCategories]);
 
   // Real-time search effect for repository name matching
   useEffect(() => {
@@ -298,7 +311,7 @@ export const SearchBar: React.FC = () => {
     // Search helpers are intentionally kept as local closures; the explicit deps below
     // cover the state they read without causing a search loop on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchQuery, isRealTimeSearch, isComposing, repositories, allCategories]);
+  }, [searchQuery, isRealTimeSearch, isComposing, repositories, releaseSubscriptions, releaseSourceSettings, allCategories]);
 
   const updateRealTimeSearchState = (value: string) => {
     setIsRealTimeSearch(Boolean(value.trim()));
@@ -316,6 +329,14 @@ export const SearchBar: React.FC = () => {
     updateRealTimeSearchState(e.currentTarget.value);
   };
 
+  const filterByRepoName = (repos: typeof repositories, query: string) => {
+    const normalizedQuery = query.toLowerCase();
+    return repos.filter(repo =>
+      repo.name.toLowerCase().includes(normalizedQuery) ||
+      repo.full_name.toLowerCase().includes(normalizedQuery)
+    );
+  };
+
   const performRealTimeSearch = (query: string) => {
     const startTime = performance.now();
     
@@ -325,11 +346,7 @@ export const SearchBar: React.FC = () => {
     }
 
     // Real-time search only matches repository names for fast response
-    const normalizedQuery = query.toLowerCase();
-    const filtered = repositories.filter(repo => {
-      return repo.name.toLowerCase().includes(normalizedQuery) ||
-             repo.full_name.toLowerCase().includes(normalizedQuery);
-    });
+    const filtered = filterByRepoName(repositories, query);
 
     // Apply other filters
     const finalFiltered = applyFilters(filtered);
@@ -348,25 +365,35 @@ export const SearchBar: React.FC = () => {
     basicTextSearch(repos, query);
 
   const applyFilters = (repos: typeof repositories) => {
-    const filtered = applyRepoFilters(repos, searchFilters, {
-      releaseSubscriptions,
+    const latestState = typeof useAppStore.getState === 'function' ? useAppStore.getState() : undefined;
+    const currentSearchFilters = latestState?.searchFilters ?? searchFilters;
+    const currentReleaseSubscriptions = latestState?.releaseSubscriptions ?? releaseSubscriptions;
+    const currentReleaseSourceSettings = latestState?.releaseSourceSettings ?? releaseSourceSettings;
+
+    const filtered = applyRepoFilters(repos, currentSearchFilters, {
+      releaseSubscriptions: currentReleaseSubscriptions,
+      releaseSourceSettings: currentReleaseSourceSettings,
       allCategories,
     });
 
     // 如果分类锁定筛选导致结果为0，自动清除该筛选条件（UI 侧副作用保留在此）
-    if (searchFilters.isCategoryLocked !== undefined && filtered.length === 0) {
+    if (currentSearchFilters.isCategoryLocked !== undefined && filtered.length === 0) {
       const withoutLock = applyRepoFilters(
         repos,
-        { ...searchFilters, isCategoryLocked: undefined },
-        { releaseSubscriptions, allCategories }
+        { ...currentSearchFilters, isCategoryLocked: undefined },
+        {
+          releaseSubscriptions: currentReleaseSubscriptions,
+          releaseSourceSettings: currentReleaseSourceSettings,
+          allCategories,
+        }
       );
       if (withoutLock.length > 0) {
         console.log('分类锁定筛选导致结果为空，自动清除该筛选条件');
         setSearchFilters({ isCategoryLocked: undefined });
         return sortRepositories(
           withoutLock,
-          searchFilters.sortBy,
-          searchFilters.sortOrder
+          currentSearchFilters.sortBy,
+          currentSearchFilters.sortOrder
         );
       }
     }

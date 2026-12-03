@@ -90,7 +90,11 @@
     "deselect": "Отменить выбор",
     "select": "выбирать",
     "analyzed-on-date": "Проанализировано на {{date}}",
-    "last-pushed-time": "Последняя подача {{time}}"
+    "last-pushed-time": "Последний push: {{time}}",
+    "unsubscribe-from-releases-multi-source": "Отменить подписку по звезде (отслеживается через: {{sources}})",
+    "tracked-by-external-release-sources": "Отслеживается через {{sources}} (нажмите, чтобы добавить подписку по звезде)",
+    "starred-release-source-disabled": "Источник релизов по звёздам отключён (включите в настройках источников)",
+    "tracked-by-external-release-sources-starred-disabled": "Отслеживается через {{sources}} (источник релизов по звёздам отключён)"
   },
   "repositoryEditModal": {
     "edit-repository-info": "Редактировать информацию о складе",
@@ -246,7 +250,9 @@
     "unstar-confirmation": "Отменить звездное подтверждение",
     "unstar": "ОтменаЗвезда",
     "successfully-unstarred": "Звезда успешно отменена",
-    "failed-to-unstar-repository-please-check-your-ne": "Не удалось отменить Star. Проверьте сетевое соединение или войдите в систему еще раз."
+    "failed-to-unstar-repository-please-check-your-ne": "Не удалось отменить Star. Проверьте сетевое соединение или войдите в систему еще раз.",
+    "unsubscribed-starred-still-tracked-by-sources": "Подписка по звезде снята, но репозиторий всё ещё отслеживается через {{sources}}. Настройте источники в разделе «Релизы → Настройки источников».",
+    "starred-release-source-disabled": "Источник релизов по звёздам отключён. Сначала включите его в настройках источников релизов."
   },
   "useRepositoryReleaseSheet": {
     "configure-a-github-token-in-settings-or-connect": "Сначала настройте токен GitHub в настройках или подключитесь к серверной службе.",

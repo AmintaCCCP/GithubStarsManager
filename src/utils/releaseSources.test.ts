@@ -6,7 +6,10 @@ import {
   STARRED_RELEASE_SOURCE_ID,
   WATCH_CUSTOM_RELEASE_SOURCE_ID,
   createCustomReleaseRepository,
+  getActiveReleaseSourcesForRepository,
+  getCachedActiveReleaseSourceIndex,
   getSourcesForReleaseRepository,
+  isRepositoryTrackedForReleases,
   normalizeGitHubRepoInput,
   parseCustomReleaseRepositoriesInput,
   resolveReleaseSources,
@@ -128,6 +131,94 @@ describe('releaseSources utilities', () => {
     });
 
     expect(sources).toEqual([STARRED_RELEASE_SOURCE_ID, CUSTOM_RELEASE_SOURCE_ID]);
+  });
+
+  it('tracks active release sources per repository across starred, watch, and custom with enabled/hidden guards', () => {
+    const repo = createRepository(1, 'Owner/Repo');
+    const watchRepo = createCustomReleaseRepository('owner/repo', WATCH_CUSTOM_RELEASE_SOURCE_ID)!;
+    const customRepo = createCustomReleaseRepository('OWNER/REPO', CUSTOM_RELEASE_SOURCE_ID)!;
+
+    const fullState = createState({
+      repositories: [repo],
+      releaseSubscriptions: new Set([1]),
+      releaseSourceSettings: {
+        enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, WATCH_CUSTOM_RELEASE_SOURCE_ID, CUSTOM_RELEASE_SOURCE_ID],
+        watchCustomReleaseRepos: [watchRepo],
+        customReleaseRepos: [customRepo],
+      },
+    });
+    expect(getActiveReleaseSourcesForRepository(repo, fullState)).toEqual([
+      STARRED_RELEASE_SOURCE_ID,
+      WATCH_CUSTOM_RELEASE_SOURCE_ID,
+      CUSTOM_RELEASE_SOURCE_ID,
+    ]);
+    expect(isRepositoryTrackedForReleases(repo, fullState)).toBe(true);
+
+    const hiddenAndDisabledState = createState({
+      repositories: [repo],
+      releaseSubscriptions: new Set<number>(),
+      releaseSourceSettings: {
+        enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, WATCH_CUSTOM_RELEASE_SOURCE_ID],
+        watchCustomReleaseRepos: [{ ...watchRepo, release_hidden: true }],
+        customReleaseRepos: [customRepo],
+      },
+    });
+    expect(getActiveReleaseSourcesForRepository(repo, hiddenAndDisabledState)).toEqual([]);
+    expect(isRepositoryTrackedForReleases(repo, hiddenAndDisabledState)).toBe(false);
+  });
+
+  it('reuses cached ActiveReleaseSourceIndex for identical state references and undefined settings', () => {
+    const releaseSubscriptions = new Set<number>([1]);
+    const releaseSourceSettings = {
+      enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, CUSTOM_RELEASE_SOURCE_ID],
+      watchCustomReleaseRepos: [],
+      customReleaseRepos: [createCustomReleaseRepository('owner/custom-repo', CUSTOM_RELEASE_SOURCE_ID)!],
+    };
+
+    const firstIndex = getCachedActiveReleaseSourceIndex({ releaseSubscriptions, releaseSourceSettings });
+    const secondIndex = getCachedActiveReleaseSourceIndex({ releaseSubscriptions, releaseSourceSettings });
+    expect(secondIndex).toBe(firstIndex);
+
+    const undefinedFirst = getCachedActiveReleaseSourceIndex({ releaseSubscriptions });
+    const undefinedSecond = getCachedActiveReleaseSourceIndex({ releaseSubscriptions, releaseSourceSettings: undefined });
+    expect(undefinedSecond).toBe(undefinedFirst);
+    expect(undefinedFirst).not.toBe(firstIndex);
+    expect(undefinedFirst.starredEnabled).toBe(true);
+    expect(undefinedFirst.customEnabled).toBe(false);
+  });
+
+  it('invalidates cached ActiveReleaseSourceIndex when releaseSubscriptions or releaseSourceSettings changes', () => {
+    const initialSubscriptions = new Set<number>([1]);
+    const initialSettings = {
+      enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, CUSTOM_RELEASE_SOURCE_ID],
+      watchCustomReleaseRepos: [],
+      customReleaseRepos: [createCustomReleaseRepository('owner/alpha', CUSTOM_RELEASE_SOURCE_ID)!],
+    };
+
+    const initialIndex = getCachedActiveReleaseSourceIndex({
+      releaseSubscriptions: initialSubscriptions,
+      releaseSourceSettings: initialSettings,
+    });
+
+    const nextSubscriptions = new Set<number>([1, 2]);
+    const indexAfterSubscriptionsChange = getCachedActiveReleaseSourceIndex({
+      releaseSubscriptions: nextSubscriptions,
+      releaseSourceSettings: initialSettings,
+    });
+    expect(indexAfterSubscriptionsChange).not.toBe(initialIndex);
+    expect(indexAfterSubscriptionsChange.releaseSubscriptions.has(2)).toBe(true);
+
+    const nextSettings = {
+      ...initialSettings,
+      customReleaseRepos: [createCustomReleaseRepository('owner/beta', CUSTOM_RELEASE_SOURCE_ID)!],
+    };
+    const indexAfterSettingsChange = getCachedActiveReleaseSourceIndex({
+      releaseSubscriptions: nextSubscriptions,
+      releaseSourceSettings: nextSettings,
+    });
+    expect(indexAfterSettingsChange).not.toBe(indexAfterSubscriptionsChange);
+    expect(indexAfterSettingsChange.customKeys.has('owner/alpha')).toBe(false);
+    expect(indexAfterSettingsChange.customKeys.has('owner/beta')).toBe(true);
   });
 
   it('parses multi-line, URL, and comma-separated custom repository inputs with dedupe and invalid tracking', () => {

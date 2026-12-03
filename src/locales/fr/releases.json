@@ -211,7 +211,11 @@
     "all-releases": "Toutes les releases",
     "release-count": "{{count}} versions",
     "no-assets-for-device": "Aucune ressource trouvée pour {{device}}",
-    "disable-current-system-filter": "Désactiver le filtre « Cet appareil »"
+    "disable-current-system-filter": "Désactiver le filtre « Cet appareil »",
+    "unsubscribe-source": "Se désabonner de {{repo}}",
+    "search-sources": "Rechercher des sources",
+    "search-source-repositories": "Rechercher un dépôt…",
+    "no-matching-source-repositories": "Aucun dépôt source correspondant"
   },
   "repositoryReleaseSheet": {
     "this-release-has-no-downloadable-assets": "Il n'existe aucune ressource téléchargeable pour cette version.",
@@ -283,5 +287,15 @@
   "useWatchedSourcesSync": {
     "synced-v1-watch-repositories": "{{v1}} Les référentiels de surveillance ont été synchronisés.",
     "failed-to-sync-watch-repositories-check-network": "Échec de la synchronisation de l'entrepôt Watch, veuillez vérifier les autorisations du réseau ou du jeton."
+  },
+  "releaseSourceUnsubscribeModal": {
+    "title": "Se désabonner des releases",
+    "description-single": "Confirmer le désabonnement de la source de release active de ce dépôt ?",
+    "description-multiple": "Ce dépôt provient de plusieurs sources. Sélectionnez les sources à désabonner :",
+    "source-starred-hint": "Désactiver les notifications de release pour ce dépôt favori",
+    "source-watch-hint": "Masquer de la source synchronisée Watch et ne plus vérifier les releases",
+    "source-custom-hint": "Supprimer de la liste personnalisée de dépôts",
+    "confirm": "Confirmer le désabonnement",
+    "confirming": "Désabonnement…"
   }
 }

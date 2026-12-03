@@ -401,3 +401,138 @@ export const releaseBelongsToResolvedSources = (
   const repoKey = normalizeRepoKey(release.repository.full_name);
   return resolved.entries.some(entry => normalizeRepoKey(entry.repository.full_name) === repoKey);
 };
+
+export interface ActiveReleaseSourceIndex {
+  starredEnabled: boolean;
+  releaseSubscriptions: Set<number>;
+  watchEnabled: boolean;
+  watchKeys: Set<string>;
+  customEnabled: boolean;
+  customKeys: Set<string>;
+}
+
+/**
+ * 构建用于 O(1) 判断任意仓库当前已生效 Release 订阅来源的索引。
+ * 口径与 resolveReleaseSources 完全一致：受 enabledSourceIds 与 Watch 的 release_hidden 约束。
+ */
+export const buildActiveReleaseSourceIndex = (state: {
+  releaseSubscriptions: Set<number> | number[];
+  releaseSourceSettings?: ReleaseSourceSettings;
+}): ActiveReleaseSourceIndex => {
+  const settings = normalizeReleaseSourceSettings(state.releaseSourceSettings);
+  const enabled = new Set(settings.enabledSourceIds);
+  const releaseSubscriptions = state.releaseSubscriptions instanceof Set
+    ? state.releaseSubscriptions
+    : new Set(state.releaseSubscriptions);
+
+  const watchEnabled = enabled.has(WATCH_CUSTOM_RELEASE_SOURCE_ID);
+  const watchKeys = new Set<string>();
+  if (watchEnabled) {
+    for (const repo of settings.watchCustomReleaseRepos) {
+      if (!repo.release_hidden) {
+        watchKeys.add(normalizeRepoKey(repo.full_name));
+      }
+    }
+  }
+
+  const customEnabled = enabled.has(CUSTOM_RELEASE_SOURCE_ID);
+  const customKeys = new Set<string>();
+  if (customEnabled) {
+    for (const repo of settings.customReleaseRepos) {
+      customKeys.add(normalizeRepoKey(repo.full_name));
+    }
+  }
+
+  return {
+    starredEnabled: enabled.has(STARRED_RELEASE_SOURCE_ID),
+    releaseSubscriptions,
+    watchEnabled,
+    watchKeys,
+    customEnabled,
+    customKeys,
+  };
+};
+
+const UNDEFINED_RELEASE_SOURCE_SETTINGS_KEY = {};
+const activeReleaseSourceIndexCache = new WeakMap<
+  object,
+  WeakMap<Set<number> | number[], ActiveReleaseSourceIndex>
+>();
+
+/**
+ * 基于两级 WeakMap 缓存 ActiveReleaseSourceIndex，避免 N 张卡片各自重复构建索引：
+ * 第一级按 releaseSourceSettings 对象引用（undefined 使用模块级哨兵对象），
+ * 第二级按 releaseSubscriptions 引用缓存。
+ */
+export const getCachedActiveReleaseSourceIndex = (state: {
+  releaseSubscriptions: Set<number> | number[];
+  releaseSourceSettings?: ReleaseSourceSettings;
+}): ActiveReleaseSourceIndex => {
+  const settingsKey = state.releaseSourceSettings ?? UNDEFINED_RELEASE_SOURCE_SETTINGS_KEY;
+  let subscriptionCache = activeReleaseSourceIndexCache.get(settingsKey);
+  if (!subscriptionCache) {
+    subscriptionCache = new WeakMap<Set<number> | number[], ActiveReleaseSourceIndex>();
+    activeReleaseSourceIndexCache.set(settingsKey, subscriptionCache);
+  }
+  const cached = subscriptionCache.get(state.releaseSubscriptions);
+  if (cached) {
+    return cached;
+  }
+  const index = buildActiveReleaseSourceIndex(state);
+  subscriptionCache.set(state.releaseSubscriptions, index);
+  return index;
+};
+
+export const getActiveReleaseSourcesFromIndex = (
+  repo: Pick<Repository, 'id' | 'full_name'>,
+  index: ActiveReleaseSourceIndex,
+): ReleaseSourceId[] => {
+  const sources: ReleaseSourceId[] = [];
+  if (index.starredEnabled && index.releaseSubscriptions.has(repo.id)) {
+    sources.push(STARRED_RELEASE_SOURCE_ID);
+  }
+  const key = normalizeRepoKey(repo.full_name);
+  if (index.watchEnabled && index.watchKeys.has(key)) {
+    sources.push(WATCH_CUSTOM_RELEASE_SOURCE_ID);
+  }
+  if (index.customEnabled && index.customKeys.has(key)) {
+    sources.push(CUSTOM_RELEASE_SOURCE_ID);
+  }
+  return sources;
+};
+
+export const isRepositoryTrackedInIndex = (
+  repo: Pick<Repository, 'id' | 'full_name'>,
+  index: ActiveReleaseSourceIndex,
+): boolean => {
+  if (index.starredEnabled && index.releaseSubscriptions.has(repo.id)) {
+    return true;
+  }
+  const key = normalizeRepoKey(repo.full_name);
+  return (index.watchEnabled && index.watchKeys.has(key))
+    || (index.customEnabled && index.customKeys.has(key));
+};
+
+export const getActiveReleaseSourcesForRepository = (
+  repo: Pick<Repository, 'id' | 'full_name'>,
+  state: {
+    releaseSubscriptions: Set<number> | number[];
+    releaseSourceSettings?: ReleaseSourceSettings;
+  },
+): ReleaseSourceId[] => getActiveReleaseSourcesFromIndex(repo, getCachedActiveReleaseSourceIndex(state));
+
+export const isRepositoryTrackedForReleases = (
+  repo: Pick<Repository, 'id' | 'full_name'>,
+  state: {
+    releaseSubscriptions: Set<number> | number[];
+    releaseSourceSettings?: ReleaseSourceSettings;
+  },
+): boolean => isRepositoryTrackedInIndex(repo, getCachedActiveReleaseSourceIndex(state));
+
+export const formatReleaseSourceLabels = (
+  sources: ReleaseSourceId[],
+  language: AppLanguage,
+): string => {
+  const separator = language === 'zh' || language === 'zh-TW' ? '\u3001' : ', ';
+  return sources.map((sourceId) => getReleaseSourceLabel(sourceId, language)).join(separator);
+};

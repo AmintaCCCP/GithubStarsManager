@@ -211,7 +211,11 @@
     "all-releases": "Alle Releases",
     "release-count": "{{count}} Releases",
     "no-assets-for-device": "Keine Assets für {{device}} gefunden",
-    "disable-current-system-filter": "Filter „Dieses Gerät“ ausschalten"
+    "disable-current-system-filter": "Filter „Dieses Gerät“ ausschalten",
+    "unsubscribe-source": "{{repo}} abbestellen",
+    "search-sources": "Quellen durchsuchen",
+    "search-source-repositories": "Repository-Namen suchen…",
+    "no-matching-source-repositories": "Keine passenden Quell-Repositories"
   },
   "repositoryReleaseSheet": {
     "this-release-has-no-downloadable-assets": "Für diese Version gibt es keine herunterladbaren Assets.",
@@ -283,5 +287,15 @@
   "useWatchedSourcesSync": {
     "synced-v1-watch-repositories": "{{v1}} Watch-Repositorys wurden synchronisiert.",
     "failed-to-sync-watch-repositories-check-network": "Watch Warehouse konnte nicht synchronisiert werden. Bitte überprüfen Sie die Netzwerk- oder Token-Berechtigungen."
+  },
+  "releaseSourceUnsubscribeModal": {
+    "title": "Release-Abo kündigen",
+    "description-single": "Möchten Sie die aktive Release-Quelle dieses Repositorys abbestellen?",
+    "description-multiple": "Dieses Repository stammt aus mehreren Quellen. Wählen Sie die abzubestellenden Quellen aus:",
+    "source-starred-hint": "Release-Benachrichtigung für mit Stern markiertes Repository deaktivieren",
+    "source-watch-hint": "In der Watch-Synchronisierung ausblenden und keine Releases mehr prüfen",
+    "source-custom-hint": "Aus der benutzerdefinierten Release-Liste entfernen",
+    "confirm": "Abbestellen bestätigen",
+    "confirming": "Wird abbestellt…"
   }
 }

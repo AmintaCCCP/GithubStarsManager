@@ -3,8 +3,16 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReleaseTimeline } from './ReleaseTimeline';
 import { useAppStore } from '../store/useAppStore';
+import { forceSyncToBackend } from '../services/autoSync';
 import { defaultReleaseSourceSettings } from '../types';
-import type { AssetFilter, Release, Repository } from '../types';
+import type { AssetFilter, CustomReleaseRepository, Release, ReleaseSourceId, Repository } from '../types';
+import {
+  CUSTOM_RELEASE_SOURCE_ID,
+  STARRED_RELEASE_SOURCE_ID,
+  WATCH_CUSTOM_RELEASE_SOURCE_ID,
+  createCustomReleaseRepository,
+  normalizeRepoKey,
+} from '../utils/releaseSources';
 
 const { markAllReleasesOnBackend } = vi.hoisted(() => ({
   markAllReleasesOnBackend: vi.fn(),
@@ -166,7 +174,12 @@ const wireStoreMocks = () => {
     selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
   Object.assign(mockUseAppStore, {
     getState: vi.fn(() => storeState),
-    setState: vi.fn((update: Partial<typeof storeState>) => Object.assign(storeState, update)),
+    setState: vi.fn((
+      update: Partial<typeof storeState> | ((state: typeof storeState) => Partial<typeof storeState>),
+    ) => {
+      const next = typeof update === 'function' ? update(storeState) : update;
+      Object.assign(storeState, next);
+    }),
   });
 
   // 复刻真实 store 的 markReleaseAsRead 行为：标记已读并清空
@@ -684,7 +697,7 @@ describe('ReleaseTimeline context sidebar migration', () => {
     render(<ReleaseTimeline />);
 
     const sidebar = document.querySelector('[data-context-sidebar="releases"]') as HTMLElement;
-    const alphaSource = sidebar.querySelector('button[title="owner/alpha"]') as HTMLButtonElement;
+    const alphaSource = sidebar.querySelector('button[title^="owner/alpha"]') as HTMLButtonElement;
     expect(alphaSource).toHaveTextContent('1');
     expect(within(getMainContent()).getAllByText('owner/beta').length).toBeGreaterThan(0);
 
@@ -868,5 +881,640 @@ describe('ReleaseTimeline current-system built-in filter', () => {
     expect(await screen.findByText('当前过滤器没有匹配到任何资产，请尝试其他过滤条件'))
       .toBeInTheDocument();
     expect(screen.queryByText(/没有找到适用于/)).not.toBeInTheDocument();
+  });
+});
+
+describe('ReleaseTimeline sidebar release source UX', () => {
+  const wireMutatingSourceActions = () => {
+    vi.mocked(forceSyncToBackend).mockResolvedValue(undefined);
+
+    storeState.updateRepository = vi.fn((updated: Repository) => {
+      storeState.repositories = storeState.repositories.map(repo =>
+        repo.id === updated.id ? updated : repo,
+      );
+    });
+    storeState.batchUnsubscribeReleases = vi.fn((repoIds: number[]) => {
+      const next = new Set(storeState.releaseSubscriptions);
+      repoIds.forEach(id => next.delete(id));
+      storeState.releaseSubscriptions = next;
+    });
+    storeState.updateReleaseSourceRepository = vi.fn((sourceId: ReleaseSourceId, fullName: string, updates: Partial<CustomReleaseRepository>) => {
+      const listKey = sourceId === WATCH_CUSTOM_RELEASE_SOURCE_ID ? 'watchCustomReleaseRepos' : 'customReleaseRepos';
+      const targetKey = normalizeRepoKey(fullName);
+      storeState.releaseSourceSettings = {
+        ...storeState.releaseSourceSettings,
+        [listKey]: storeState.releaseSourceSettings[listKey].map(repo =>
+          normalizeRepoKey(repo.full_name) === targetKey ? { ...repo, ...updates } : repo,
+        ),
+      };
+    });
+    storeState.removeReleaseSourceRepository = vi.fn((sourceId: ReleaseSourceId, fullName: string) => {
+      const listKey = sourceId === WATCH_CUSTOM_RELEASE_SOURCE_ID ? 'watchCustomReleaseRepos' : 'customReleaseRepos';
+      const targetKey = normalizeRepoKey(fullName);
+      storeState.releaseSourceSettings = {
+        ...storeState.releaseSourceSettings,
+        [listKey]: storeState.releaseSourceSettings[listKey].filter(repo =>
+          normalizeRepoKey(repo.full_name) !== targetKey,
+        ),
+      };
+    });
+    storeState.removeReleasesByRepoFullName = vi.fn((fullName: string) => {
+      const targetKey = normalizeRepoKey(fullName);
+      const removedRepoIds = new Set(
+        storeState.releases
+          .filter(release => normalizeRepoKey(release.repository.full_name) === targetKey)
+          .map(release => release.repository.id),
+      );
+      storeState.releases = storeState.releases.filter(
+        release => normalizeRepoKey(release.repository.full_name) !== targetKey,
+      );
+      const remainingReleaseIds = new Set(storeState.releases.map(release => release.id));
+      storeState.readReleases = new Set(
+        Array.from(storeState.readReleases).filter(releaseId => remainingReleaseIds.has(releaseId)),
+      );
+      const nextExpanded = new Set(storeState.releaseExpandedRepositories);
+      removedRepoIds.forEach(id => nextExpanded.delete(id));
+      storeState.releaseExpandedRepositories = nextExpanded;
+    });
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    wireStoreMocks();
+    wireMutatingSourceActions();
+  });
+
+  it('renders Bell, Eye, and Link2 subscription source icons instead of PackageOpen and enriches titles', () => {
+    const starredRepo = makeRepo(7, 'starred-app', 'owner/starred-app');
+    const watchRepo = createCustomReleaseRepository('owner/watch-app', WATCH_CUSTOM_RELEASE_SOURCE_ID)!;
+    const customRepo = createCustomReleaseRepository('owner/custom-app', CUSTOM_RELEASE_SOURCE_ID)!;
+    const multiRepo = makeRepo(8, 'multi-app', 'owner/multi-app');
+    const multiWatch = createCustomReleaseRepository('owner/multi-app', WATCH_CUSTOM_RELEASE_SOURCE_ID)!;
+    const multiCustom = createCustomReleaseRepository('owner/multi-app', CUSTOM_RELEASE_SOURCE_ID)!;
+
+    storeState.repositories = [starredRepo, multiRepo];
+    storeState.releaseSubscriptions = new Set([starredRepo.id, multiRepo.id]);
+    storeState.releaseSourceSettings = {
+      enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, WATCH_CUSTOM_RELEASE_SOURCE_ID, CUSTOM_RELEASE_SOURCE_ID],
+      watchCustomReleaseRepos: [watchRepo, multiWatch],
+      customReleaseRepos: [customRepo, multiCustom],
+    };
+
+    render(<ReleaseTimeline />);
+
+    const sourceList = document.querySelector('#release-source-list') as HTMLElement;
+    expect(sourceList).not.toBeNull();
+    expect(sourceList.querySelector('svg.lucide-package-open')).toBeNull();
+
+    const rows = sourceList.querySelectorAll('.app-side-source-row');
+    expect(rows).toHaveLength(4);
+
+    // No nested button inside button
+    rows.forEach((row) => {
+      expect(row.querySelector('button button')).toBeNull();
+    });
+
+    const starredButton = sourceList.querySelector('button[title^="owner/starred-app"]') as HTMLButtonElement;
+    expect(starredButton).toHaveAttribute('title', expect.stringContaining('星标订阅'));
+    expect(starredButton.querySelector('svg.lucide-bell')).not.toBeNull();
+
+    const watchButton = sourceList.querySelector('button[title^="owner/watch-app"]') as HTMLButtonElement;
+    expect(watchButton).toHaveAttribute('title', expect.stringContaining('Watch 仓库'));
+    expect(watchButton.querySelector('svg.lucide-eye')).not.toBeNull();
+
+    const customButton = sourceList.querySelector('button[title^="owner/custom-app"]') as HTMLButtonElement;
+    expect(customButton).toHaveAttribute('title', expect.stringContaining('自定义订阅'));
+    expect(customButton.querySelector('svg[class*="lucide-link"]')).not.toBeNull();
+
+    const multiButton = sourceList.querySelector('button[title^="owner/multi-app"]') as HTMLButtonElement;
+    expect(multiButton).toHaveAttribute('title', expect.stringContaining('星标订阅'));
+    expect(multiButton).toHaveAttribute('title', expect.stringContaining('Watch 仓库'));
+    expect(multiButton).toHaveAttribute('title', expect.stringContaining('自定义订阅'));
+    expect(multiButton.querySelector('svg.lucide-bell')).not.toBeNull();
+    expect(multiButton.querySelector('svg.lucide-eye')).not.toBeNull();
+    expect(multiButton.querySelector('svg[class*="lucide-link"]')).not.toBeNull();
+  });
+
+  it('opens the unsubscribe modal from the delete button even when the repository has 0 releases', async () => {
+    const user = userEvent.setup();
+    const customRepo = createCustomReleaseRepository('owner/zero-release-repo', CUSTOM_RELEASE_SOURCE_ID)!;
+    storeState.repositories = [];
+    storeState.releaseSubscriptions = new Set();
+    storeState.releases = [];
+    storeState.releaseSourceSettings = {
+      enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, WATCH_CUSTOM_RELEASE_SOURCE_ID, CUSTOM_RELEASE_SOURCE_ID],
+      watchCustomReleaseRepos: [],
+      customReleaseRepos: [customRepo],
+    };
+
+    render(<ReleaseTimeline />);
+
+    const deleteButton = screen.getByRole('button', { name: '取消订阅 owner/zero-release-repo' });
+    await user.click(deleteButton);
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('取消订阅 Release')).toBeInTheDocument();
+    expect(within(dialog).getByText('owner/zero-release-repo')).toBeInTheDocument();
+    expect(within(dialog).getByText('自定义订阅')).toBeInTheDocument();
+    expect(within(dialog).getByText('从自定义订阅列表中移除')).toBeInTheDocument();
+  });
+
+  it('unsubscribes a starred repository on confirm and removes cached releases', async () => {
+    const user = userEvent.setup();
+    const starredRepo = makeRepo(7, 'alpha', 'owner/alpha');
+    storeState.repositories = [starredRepo];
+    storeState.releaseSubscriptions = new Set([starredRepo.id]);
+    storeState.releases = [makeRepoRelease(101, starredRepo, ['alpha.zip'])];
+    storeState.releaseShowMode = 'all';
+
+    render(<ReleaseTimeline />);
+
+    await user.click(screen.getByRole('button', { name: '取消订阅 owner/alpha' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: '确认取消订阅' }));
+
+    await waitFor(() => {
+      expect(storeState.updateRepository).toHaveBeenCalledWith(expect.objectContaining({
+        id: starredRepo.id,
+        subscribed_to_releases: false,
+      }));
+      expect(storeState.batchUnsubscribeReleases).toHaveBeenCalledWith([starredRepo.id]);
+      expect(storeState.removeReleasesByRepoFullName).toHaveBeenCalledWith('owner/alpha');
+      expect(forceSyncToBackend).toHaveBeenCalledTimes(1);
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  it('hides a Watch repository via release_hidden: true instead of deleting it', async () => {
+    const user = userEvent.setup();
+    const watchRepo = createCustomReleaseRepository('owner/watched-repo', WATCH_CUSTOM_RELEASE_SOURCE_ID)!;
+    storeState.repositories = [];
+    storeState.releaseSubscriptions = new Set();
+    storeState.releases = [makeRepoRelease(201, {
+      ...repository,
+      id: watchRepo.id,
+      name: watchRepo.name,
+      full_name: watchRepo.full_name,
+    }, ['watched.zip'])];
+    storeState.releaseShowMode = 'all';
+    storeState.releaseSourceSettings = {
+      enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, WATCH_CUSTOM_RELEASE_SOURCE_ID, CUSTOM_RELEASE_SOURCE_ID],
+      watchCustomReleaseRepos: [watchRepo],
+      customReleaseRepos: [],
+    };
+
+    render(<ReleaseTimeline />);
+
+    await user.click(screen.getByRole('button', { name: '取消订阅 owner/watched-repo' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: '确认取消订阅' }));
+
+    await waitFor(() => {
+      expect(storeState.updateReleaseSourceRepository).toHaveBeenCalledWith(
+        WATCH_CUSTOM_RELEASE_SOURCE_ID,
+        'owner/watched-repo',
+        { release_hidden: true },
+      );
+      expect(storeState.removeReleaseSourceRepository).not.toHaveBeenCalled();
+      expect(storeState.removeReleasesByRepoFullName).toHaveBeenCalledWith('owner/watched-repo');
+    });
+  });
+
+  it('removes a Custom repository via removeReleaseSourceRepository on confirm', async () => {
+    const user = userEvent.setup();
+    const customRepo = createCustomReleaseRepository('owner/custom-repo', CUSTOM_RELEASE_SOURCE_ID)!;
+    storeState.repositories = [];
+    storeState.releaseSubscriptions = new Set();
+    storeState.releases = [];
+    storeState.releaseSourceSettings = {
+      enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, WATCH_CUSTOM_RELEASE_SOURCE_ID, CUSTOM_RELEASE_SOURCE_ID],
+      watchCustomReleaseRepos: [],
+      customReleaseRepos: [customRepo],
+    };
+
+    render(<ReleaseTimeline />);
+
+    await user.click(screen.getByRole('button', { name: '取消订阅 owner/custom-repo' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: '确认取消订阅' }));
+
+    await waitFor(() => {
+      expect(storeState.removeReleaseSourceRepository).toHaveBeenCalledWith(
+        CUSTOM_RELEASE_SOURCE_ID,
+        'owner/custom-repo',
+      );
+      expect(storeState.removeReleasesByRepoFullName).toHaveBeenCalledWith('owner/custom-repo');
+    });
+  });
+
+  it('supports unsubscribing all or a subset of sources for multi-source repositories', async () => {
+    const user = userEvent.setup();
+    const starredRepo = makeRepo(7, 'shared-repo', 'owner/shared-repo');
+    const customRepo = createCustomReleaseRepository('owner/shared-repo', CUSTOM_RELEASE_SOURCE_ID)!;
+    storeState.repositories = [starredRepo];
+    storeState.releaseSubscriptions = new Set([starredRepo.id]);
+    storeState.releases = [makeRepoRelease(301, starredRepo, ['shared.zip'])];
+    storeState.releaseShowMode = 'all';
+    storeState.releaseSourceSettings = {
+      enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, WATCH_CUSTOM_RELEASE_SOURCE_ID, CUSTOM_RELEASE_SOURCE_ID],
+      watchCustomReleaseRepos: [],
+      customReleaseRepos: [customRepo],
+    };
+
+    const { rerender } = render(<ReleaseTimeline />);
+
+    await user.click(screen.getByRole('button', { name: '取消订阅 owner/shared-repo' }));
+    const dialog = await screen.findByRole('dialog');
+
+    const starredCheckbox = within(dialog).getByRole('checkbox', { name: /星标订阅/ });
+    const customCheckbox = within(dialog).getByRole('checkbox', { name: /自定义订阅/ });
+    expect(starredCheckbox).toBeChecked();
+    expect(customCheckbox).toBeChecked();
+
+    // Unchecking both disables Confirm
+    await user.click(starredCheckbox);
+    await user.click(customCheckbox);
+    expect(within(dialog).getByRole('button', { name: '确认取消订阅' })).toBeDisabled();
+
+    // Re-check only custom source: starred stays active so releases are kept
+    await user.click(customCheckbox);
+    expect(within(dialog).getByRole('button', { name: '确认取消订阅' })).toBeEnabled();
+    await user.click(within(dialog).getByRole('button', { name: '确认取消订阅' }));
+
+    await waitFor(() => {
+      expect(storeState.removeReleaseSourceRepository).toHaveBeenCalledWith(
+        CUSTOM_RELEASE_SOURCE_ID,
+        'owner/shared-repo',
+      );
+      expect(storeState.batchUnsubscribeReleases).not.toHaveBeenCalled();
+      expect(storeState.removeReleasesByRepoFullName).not.toHaveBeenCalled();
+    });
+
+    // Re-render and unsubscribe remaining starred source
+    rerender(<ReleaseTimeline />);
+    await user.click(screen.getByRole('button', { name: '取消订阅 owner/shared-repo' }));
+    const singleDialog = await screen.findByRole('dialog');
+    await user.click(within(singleDialog).getByRole('button', { name: '确认取消订阅' }));
+
+    await waitFor(() => {
+      expect(storeState.batchUnsubscribeReleases).toHaveBeenCalledWith([starredRepo.id]);
+      expect(storeState.removeReleasesByRepoFullName).toHaveBeenCalledWith('owner/shared-repo');
+    });
+  });
+
+  it('rolls back store state and keeps the modal open when backend sync fails', async () => {
+    const user = userEvent.setup();
+    const customRepo = createCustomReleaseRepository('owner/fail-repo', CUSTOM_RELEASE_SOURCE_ID)!;
+    storeState.repositories = [];
+    storeState.releaseSubscriptions = new Set();
+    storeState.releases = [];
+    storeState.releaseSourceSettings = {
+      enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, WATCH_CUSTOM_RELEASE_SOURCE_ID, CUSTOM_RELEASE_SOURCE_ID],
+      watchCustomReleaseRepos: [],
+      customReleaseRepos: [customRepo],
+    };
+    vi.mocked(forceSyncToBackend).mockRejectedValueOnce(new Error('network error'));
+
+    render(<ReleaseTimeline />);
+
+    await user.click(screen.getByRole('button', { name: '取消订阅 owner/fail-repo' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: '确认取消订阅' }));
+
+    await waitFor(() => {
+      expect(forceSyncToBackend).toHaveBeenCalledWith({ reportFailures: true });
+      expect(toastMock).toHaveBeenCalledWith('取消订阅失败，请检查后端连接。', 'error');
+      expect(storeState.releaseSourceSettings.customReleaseRepos).toHaveLength(1);
+    });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('preserves concurrent store updates when handleUnsubscribeReleaseSource rolls back on sync failure', async () => {
+    const user = userEvent.setup();
+    const alpha = makeRepo(7, 'alpha', 'owner/alpha');
+    alpha.subscribed_to_releases = true;
+    const beta = makeRepo(8, 'beta', 'owner/beta');
+    const gamma = makeRepo(9, 'gamma', 'owner/gamma');
+    const alphaWatch = createCustomReleaseRepository('owner/alpha', WATCH_CUSTOM_RELEASE_SOURCE_ID)!;
+    const alphaCustom = createCustomReleaseRepository('owner/alpha', CUSTOM_RELEASE_SOURCE_ID)!;
+    const otherCustom = createCustomReleaseRepository('owner/other', CUSTOM_RELEASE_SOURCE_ID)!;
+    const concurrentCustom = createCustomReleaseRepository('owner/gamma', CUSTOM_RELEASE_SOURCE_ID)!;
+    const alphaRelease = makeRepoRelease(101, alpha, ['alpha.zip']);
+    const gammaRelease = makeRepoRelease(999, gamma, ['gamma.zip']);
+
+    storeState.repositories = [alpha, beta];
+    storeState.releaseSubscriptions = new Set([alpha.id]);
+    storeState.releases = [alphaRelease];
+    storeState.readReleases = new Set([alphaRelease.id]);
+    storeState.releaseExpandedRepositories = new Set([alpha.id]);
+    storeState.releaseShowMode = 'all';
+    storeState.releaseSourceSettings = {
+      enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, WATCH_CUSTOM_RELEASE_SOURCE_ID, CUSTOM_RELEASE_SOURCE_ID],
+      watchCustomReleaseRepos: [alphaWatch],
+      customReleaseRepos: [otherCustom, alphaCustom],
+    };
+
+    let rejectSync!: (err: Error) => void;
+    vi.mocked(forceSyncToBackend).mockImplementationOnce(
+      () => new Promise<void>((_resolve, reject) => {
+        rejectSync = reject;
+      }),
+    );
+
+    render(<ReleaseTimeline />);
+
+    await user.click(screen.getByRole('button', { name: '取消订阅 owner/alpha' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: '确认取消订阅' }));
+
+    await waitFor(() => {
+      expect(forceSyncToBackend).toHaveBeenCalledWith({ reportFailures: true });
+    });
+
+    // Simulate concurrent refresh / user updates while sync is in-flight
+    storeState.releases = [...storeState.releases, gammaRelease];
+    storeState.readReleases = new Set([...storeState.readReleases, gammaRelease.id]);
+    storeState.releaseSubscriptions = new Set([...storeState.releaseSubscriptions, beta.id]);
+    storeState.releaseSourceSettings = {
+      ...storeState.releaseSourceSettings,
+      customReleaseRepos: [...storeState.releaseSourceSettings.customReleaseRepos, concurrentCustom],
+    };
+
+    rejectSync(new Error('network error'));
+
+    await waitFor(() => {
+      expect(toastMock).toHaveBeenCalledWith('取消订阅失败，请检查后端连接。', 'error');
+    });
+
+    // Target repo state is restored
+    expect(storeState.repositories.find(r => r.id === alpha.id)?.subscribed_to_releases).toBe(true);
+    expect(storeState.releaseSubscriptions.has(alpha.id)).toBe(true);
+    expect(storeState.releaseSourceSettings.watchCustomReleaseRepos.find(r => r.full_name === 'owner/alpha')?.release_hidden).toBeUndefined();
+    expect(storeState.releaseSourceSettings.customReleaseRepos.map(r => r.full_name)).toEqual([
+      'owner/other',
+      'owner/alpha',
+      'owner/gamma',
+    ]);
+    expect(storeState.releases.map(r => r.id)).toEqual([gammaRelease.id, alphaRelease.id]);
+    expect(storeState.readReleases.has(alphaRelease.id)).toBe(true);
+    expect(storeState.releaseExpandedRepositories.has(alpha.id)).toBe(true);
+
+    // Concurrent updates are preserved
+    expect(storeState.releaseSubscriptions.has(beta.id)).toBe(true);
+    expect(storeState.readReleases.has(gammaRelease.id)).toBe(true);
+  });
+
+  it('preserves concurrent store updates when handleUnsubscribeRelease rolls back on sync failure', async () => {
+    const user = userEvent.setup();
+    const alpha = makeRepo(7, 'alpha', 'owner/alpha');
+    alpha.subscribed_to_releases = true;
+    const beta = makeRepo(8, 'beta', 'owner/beta');
+    const gamma = makeRepo(9, 'gamma', 'owner/gamma');
+    const alphaWatch = createCustomReleaseRepository('owner/alpha', WATCH_CUSTOM_RELEASE_SOURCE_ID)!;
+    const concurrentCustom = createCustomReleaseRepository('owner/delta', CUSTOM_RELEASE_SOURCE_ID)!;
+    const alphaRelease = makeRepoRelease(101, alpha, ['alpha.zip']);
+    const gammaRelease = makeRepoRelease(888, gamma, ['gamma.zip']);
+
+    storeState.repositories = [alpha, beta];
+    storeState.releaseSubscriptions = new Set([alpha.id]);
+    storeState.releases = [alphaRelease];
+    storeState.readReleases = new Set([alphaRelease.id]);
+    storeState.releaseExpandedRepositories = new Set([alpha.id]);
+    storeState.releaseShowMode = 'all';
+    storeState.releaseSourceSettings = {
+      enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, WATCH_CUSTOM_RELEASE_SOURCE_ID, CUSTOM_RELEASE_SOURCE_ID],
+      watchCustomReleaseRepos: [alphaWatch],
+      customReleaseRepos: [],
+    };
+    confirmMock.mockResolvedValueOnce(true);
+
+    let rejectSync!: (err: Error) => void;
+    vi.mocked(forceSyncToBackend).mockImplementationOnce(
+      () => new Promise<void>((_resolve, reject) => {
+        rejectSync = reject;
+      }),
+    );
+
+    render(<ReleaseTimeline />);
+
+    await user.click(screen.getByRole('button', { name: '取消订阅 Release' }));
+
+    await waitFor(() => {
+      expect(forceSyncToBackend).toHaveBeenCalledWith({ reportFailures: true });
+    });
+
+    // Simulate concurrent refresh / user updates while sync is in-flight
+    storeState.releases = [...storeState.releases, gammaRelease];
+    storeState.readReleases = new Set([...storeState.readReleases, gammaRelease.id]);
+    storeState.releaseSubscriptions = new Set([...storeState.releaseSubscriptions, beta.id]);
+    storeState.releaseSourceSettings = {
+      ...storeState.releaseSourceSettings,
+      customReleaseRepos: [concurrentCustom],
+    };
+
+    rejectSync(new Error('network error'));
+
+    await waitFor(() => {
+      expect(toastMock).toHaveBeenCalledWith('取消订阅失败，请检查后端连接。', 'error');
+    });
+
+    // Target repo state is restored
+    expect(storeState.repositories.find(r => r.id === alpha.id)?.subscribed_to_releases).toBe(true);
+    expect(storeState.releaseSubscriptions.has(alpha.id)).toBe(true);
+    expect(storeState.releaseSourceSettings.watchCustomReleaseRepos.map(r => r.full_name)).toEqual(['owner/alpha']);
+    expect(storeState.releases.map(r => r.id)).toEqual([gammaRelease.id, alphaRelease.id]);
+    expect(storeState.readReleases.has(alphaRelease.id)).toBe(true);
+    expect(storeState.releaseExpandedRepositories.has(alpha.id)).toBe(true);
+
+    // Concurrent updates are preserved
+    expect(storeState.releaseSubscriptions.has(beta.id)).toBe(true);
+    expect(storeState.readReleases.has(gammaRelease.id)).toBe(true);
+    expect(storeState.releaseSourceSettings.customReleaseRepos.map(r => r.full_name)).toEqual(['owner/delta']);
+  });
+
+  it('keeps the unsubscribe modal mounted with isSubmitting intact when unsubscribing the last repository empties releases', async () => {
+    const user = userEvent.setup();
+    const starredRepo = makeRepo(7, 'alpha', 'owner/alpha');
+    storeState.repositories = [starredRepo];
+    storeState.releaseSubscriptions = new Set([starredRepo.id]);
+    storeState.releases = [makeRepoRelease(101, starredRepo, ['alpha.zip'])];
+    storeState.releaseShowMode = 'all';
+
+    let resolveSync!: () => void;
+    vi.mocked(forceSyncToBackend).mockImplementationOnce(
+      () => new Promise<void>((resolve) => {
+        resolveSync = resolve;
+      }),
+    );
+
+    const { rerender } = render(<ReleaseTimeline />);
+
+    await user.click(screen.getByRole('button', { name: '取消订阅 owner/alpha' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: '确认取消订阅' }));
+
+    await waitFor(() => {
+      expect(forceSyncToBackend).toHaveBeenCalledWith({ reportFailures: true });
+    });
+
+    // Simulate store-driven re-render after optimistic removal empties subscribedReleases
+    rerender(<ReleaseTimeline />);
+
+    expect(screen.getByText('没有Release订阅')).toBeInTheDocument();
+    const pendingDialog = screen.getByRole('dialog');
+    const cancelButton = within(pendingDialog).getByRole('button', { name: '取消' });
+    const confirmingButton = within(pendingDialog).getByRole('button', { name: '取消订阅中…' });
+    expect(cancelButton).toBeDisabled();
+    expect(confirmingButton).toBeDisabled();
+
+    await user.click(confirmingButton);
+    expect(forceSyncToBackend).toHaveBeenCalledTimes(1);
+
+    resolveSync();
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  it('restores focus to the triggering delete button when closing the unsubscribe modal via Cancel or Escape', async () => {
+    const user = userEvent.setup();
+    const starredRepo = makeRepo(7, 'alpha', 'owner/alpha');
+    storeState.repositories = [starredRepo];
+    storeState.releaseSubscriptions = new Set([starredRepo.id]);
+    storeState.releases = [makeRepoRelease(101, starredRepo, ['alpha.zip'])];
+    storeState.releaseShowMode = 'all';
+
+    render(<ReleaseTimeline />);
+
+    const deleteButton = screen.getByRole('button', { name: '取消订阅 owner/alpha' });
+    await user.click(deleteButton);
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: '取消' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(deleteButton).toHaveFocus();
+    });
+    expect(document.body).not.toHaveFocus();
+
+    await user.click(deleteButton);
+    await screen.findByRole('dialog');
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(deleteButton).toHaveFocus();
+    });
+    expect(document.body).not.toHaveFocus();
+  });
+
+  it('moves focus to the next remaining source item or settings button after confirming full unsubscribe', async () => {
+    const user = userEvent.setup();
+    const alpha = makeRepo(7, 'alpha', 'owner/alpha');
+    const beta = makeRepo(8, 'beta', 'owner/beta');
+    storeState.repositories = [alpha, beta];
+    storeState.releaseSubscriptions = new Set([alpha.id, beta.id]);
+    storeState.releases = [
+      makeRepoRelease(101, alpha, ['alpha.zip']),
+      makeRepoRelease(102, beta, ['beta.zip']),
+    ];
+    storeState.releaseShowMode = 'all';
+
+    render(<ReleaseTimeline />);
+
+    // First unsubscribe alpha while beta remains -> focus moves to remaining source item
+    await user.click(screen.getByRole('button', { name: '取消订阅 owner/alpha' }));
+    const firstDialog = await screen.findByRole('dialog');
+    await user.click(within(firstDialog).getByRole('button', { name: '确认取消订阅' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    const remainingSourceButton = document.querySelector('#release-source-list .app-side-item') as HTMLElement;
+    expect(remainingSourceButton).not.toBeNull();
+    await waitFor(() => {
+      expect(remainingSourceButton).toHaveFocus();
+    });
+    expect(document.body).not.toHaveFocus();
+
+    // Unsubscribe last source beta -> focus moves to Release 来源设置 button
+    await user.click(screen.getByRole('button', { name: '取消订阅 owner/beta' }));
+    const secondDialog = await screen.findByRole('dialog');
+    await user.click(within(secondDialog).getByRole('button', { name: '确认取消订阅' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    const settingsButton = screen.getByRole('button', { name: 'Release 来源设置' });
+    await waitFor(() => {
+      expect(settingsButton).toHaveFocus();
+    });
+    expect(document.body).not.toHaveFocus();
+  });
+
+  it('renders search icon to the left of settings, auto-expands, filters case-insensitively, and clears on close', async () => {
+    const user = userEvent.setup();
+    const alpha = makeRepo(7, 'alpha', 'owner/Alpha-Tool');
+    const beta = makeRepo(8, 'beta', 'other/Beta-App');
+    storeState.repositories = [alpha, beta];
+    storeState.releaseSubscriptions = new Set([alpha.id, beta.id]);
+    storeState.releases = [makeRepoRelease(101, alpha, ['alpha.zip'])];
+    storeState.releaseShowMode = 'all';
+
+    render(<ReleaseTimeline />);
+
+    const sidebar = document.querySelector('[data-context-sidebar="releases"]') as HTMLElement;
+    const sourcesSection = within(sidebar).getByRole('region', { name: '来源设置' });
+    const headerButtons = within(sourcesSection).getAllByRole('button').slice(0, 3);
+    expect(headerButtons[0]).toHaveAttribute('aria-label', '搜索来源仓库');
+    expect(headerButtons[1]).toHaveAttribute('aria-label', 'Release 来源设置');
+    expect(headerButtons[2]).toHaveAttribute('aria-label', '收起来源');
+
+    // Collapse first, then click search to verify auto-expand + focus
+    await user.click(headerButtons[2]);
+    expect(sidebar.querySelector('#release-source-list')).toBeNull();
+
+    const searchToggle = within(sourcesSection).getByRole('button', { name: '搜索来源仓库' });
+    await user.click(searchToggle);
+
+    expect(searchToggle).toHaveAttribute('aria-pressed', 'true');
+    const searchInput = within(sourcesSection).getByRole('textbox', { name: '搜索仓库名…' });
+    expect(searchInput).toHaveFocus();
+    expect(sidebar.querySelector('#release-source-list')).not.toBeNull();
+
+    // Case-insensitive filtering
+    await user.type(searchInput, 'alpha');
+    const sourceList = sidebar.querySelector('#release-source-list') as HTMLElement;
+    expect(within(sourceList).getByText('owner/Alpha-Tool')).toBeInTheDocument();
+    expect(within(sourceList).queryByText('other/Beta-App')).not.toBeInTheDocument();
+
+    // Empty match state
+    await user.clear(searchInput);
+    await user.type(searchInput, 'no-match-xyz');
+    expect(within(sourceList).getByText('没有匹配的来源仓库')).toBeInTheDocument();
+
+    // Escape closes and clears query
+    await user.keyboard('{Escape}');
+    expect(within(sourcesSection).queryByRole('textbox', { name: '搜索仓库名…' })).not.toBeInTheDocument();
+    expect(searchToggle).toHaveAttribute('aria-pressed', 'false');
+    expect(within(sourceList).getByText('owner/Alpha-Tool')).toBeInTheDocument();
+    expect(within(sourceList).getByText('other/Beta-App')).toBeInTheDocument();
+
+    // Re-open, type, and close via toggle button -> query clears
+    await user.click(searchToggle);
+    const reopenedInput = within(sourcesSection).getByRole('textbox', { name: '搜索仓库名…' });
+    expect(reopenedInput).toHaveValue('');
+    await user.type(reopenedInput, 'beta');
+    expect(within(sourceList).queryByText('owner/Alpha-Tool')).not.toBeInTheDocument();
+
+    await user.click(searchToggle);
+    expect(within(sourceList).getByText('owner/Alpha-Tool')).toBeInTheDocument();
+    expect(within(sourceList).getByText('other/Beta-App')).toBeInTheDocument();
   });
 });

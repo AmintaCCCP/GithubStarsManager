@@ -10,7 +10,8 @@ import {
 } from './platformMeta';
 import { useRepositoryPlatforms } from '../hooks/useRepositoryPlatforms';
 import { GripVertical, Star, StarOff, ExternalLink, Calendar, Bell, BellOff, Bot, Sparkles, Terminal, Edit3, BookOpen, Square, CheckSquare, Loader2, HelpCircle, Search, Scale, MoreHorizontal, PackageOpen, MessageSquareText } from 'lucide-react';
-import { Repository, Category } from '../types';
+import { Repository, Category, type ReleaseSourceId } from '../types';
+import { formatReleaseSourceLabels } from '../utils/releaseSources';
 import { useAppStore } from '../store/useAppStore';
 import { isRepositoryCardFieldVisible } from '../utils/repositoryCardFields';
 import { normalizeRepositoryCardActions } from '../utils/repositoryCardActions';
@@ -226,6 +227,10 @@ interface OverflowActionRowProps {
   aiButtonTitle: string;
   isAnalyzing: boolean;
   isSubscribed: boolean;
+  isStarredSubscribed?: boolean;
+  isStarredSourceEnabled?: boolean;
+  activeReleaseSources?: ReleaseSourceId[];
+  externalReleaseSources?: ReleaseSourceId[];
   unstarring: boolean;
   vectorSearchAvailable?: boolean;
   isFindingSimilar?: boolean;
@@ -265,6 +270,10 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
   aiButtonTitle,
   isAnalyzing,
   isSubscribed,
+  isStarredSubscribed = isSubscribed,
+  isStarredSourceEnabled = true,
+  activeReleaseSources = [],
+  externalReleaseSources = [],
   unstarring,
   vectorSearchAvailable = false,
   isFindingSimilar = false,
@@ -364,6 +373,71 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
     ? { open: isActionsMenuOpen, onOpenChange: onActionsMenuOpenChange }
     : {};
 
+  const subscribePresentation = (() => {
+    if (!isStarredSourceEnabled) {
+      if (externalReleaseSources.length > 0) {
+        const label = t('repositoryCard.tracked-by-external-release-sources-starred-disabled', {
+          sources: formatReleaseSourceLabels(externalReleaseSources, language),
+        });
+        return {
+          buttonClass: 'bg-accent-tint/70 text-accent-text hover:bg-accent-tint',
+          title: label,
+          menuLabel: label,
+          isBellActive: true,
+          isPressed: false,
+        };
+      }
+      const label = t('repositoryCard.starred-release-source-disabled');
+      return {
+        buttonClass: mutedIconButtonClass,
+        title: label,
+        menuLabel: label,
+        isBellActive: false,
+        isPressed: false,
+      };
+    }
+    if (isStarredSubscribed && externalReleaseSources.length > 0) {
+      const label = t('repositoryCard.unsubscribe-from-releases-multi-source', {
+        sources: formatReleaseSourceLabels(activeReleaseSources, language),
+      });
+      return {
+        buttonClass: 'bg-accent-tint text-accent-text hover:bg-accent-tint-strong',
+        title: label,
+        menuLabel: label,
+        isBellActive: true,
+        isPressed: true,
+      };
+    }
+    if (!isStarredSubscribed && externalReleaseSources.length > 0) {
+      const label = t('repositoryCard.tracked-by-external-release-sources', {
+        sources: formatReleaseSourceLabels(externalReleaseSources, language),
+      });
+      return {
+        buttonClass: 'bg-accent-tint/70 text-accent-text hover:bg-accent-tint',
+        title: label,
+        menuLabel: label,
+        isBellActive: true,
+        isPressed: false,
+      };
+    }
+    if (isStarredSubscribed) {
+      return {
+        buttonClass: 'bg-accent-tint text-accent-text hover:bg-accent-tint-strong',
+        title: t('repositoryCard.unsubscribe-from-releases-2'),
+        menuLabel: t('repositoryCard.unsubscribe-from-releases'),
+        isBellActive: true,
+        isPressed: true,
+      };
+    }
+    return {
+      buttonClass: mutedIconButtonClass,
+      title: t('repositoryCard.subscribe-to-releases-2'),
+      menuLabel: t('repositoryCard.subscribe-to-releases'),
+      isBellActive: false,
+      isPressed: false,
+    };
+  })();
+
   const inlineActionNodes: Record<BuiltinRepositoryCardActionId, React.ReactNode> = {
     analyze: (
       <SelectionAwareButton onClick={onAnalyze} disabled={isAnalyzing} selectionMode={selectionMode}
@@ -379,11 +453,11 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
     ),
     subscribe: (
       <SelectionAwareButton onClick={onToggleReleaseSubscription} selectionMode={selectionMode}
-        className={isSubscribed ? 'bg-accent-tint text-accent-text hover:bg-accent-tint-strong' : mutedIconButtonClass}
-        title={isSubscribed ? t('repositoryCard.unsubscribe-from-releases-2') : t('repositoryCard.subscribe-to-releases-2')}
-        aria-label={isSubscribed ? t('repositoryCard.unsubscribe-from-releases-2') : t('repositoryCard.subscribe-to-releases-2')}
-        aria-pressed={isSubscribed}>
-        {isSubscribed ? <Bell className="size-3.5" /> : <BellOff className="size-3.5" />}
+        className={subscribePresentation.buttonClass}
+        title={subscribePresentation.title}
+        aria-label={subscribePresentation.title}
+        aria-pressed={subscribePresentation.isPressed}>
+        {subscribePresentation.isBellActive ? <Bell className="size-3.5" /> : <BellOff className="size-3.5" />}
       </SelectionAwareButton>
     ),
     edit: (
@@ -430,8 +504,8 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
     ),
     subscribe: (
       <DropdownMenuItem onSelect={onToggleReleaseSubscription}>
-        {isSubscribed ? <Bell className="mr-2 h-3.5 w-3.5" /> : <BellOff className="mr-2 h-3.5 w-3.5" />}
-        {isSubscribed ? t('repositoryCard.unsubscribe-from-releases') : t('repositoryCard.subscribe-to-releases')}
+        {subscribePresentation.isBellActive ? <Bell className="mr-2 h-3.5 w-3.5" /> : <BellOff className="mr-2 h-3.5 w-3.5" />}
+        {subscribePresentation.menuLabel}
       </DropdownMenuItem>
     ),
     edit: (
@@ -605,6 +679,10 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
     unstar: handleUnstar,
     toggleReleaseSubscription,
     isSubscribed,
+    isStarredSubscribed,
+    isStarredSourceEnabled,
+    activeReleaseSources,
+    externalReleaseSources,
     isAnalyzing,
     isFindingSimilar,
     isUnstarring: unstarring,
@@ -1219,6 +1297,10 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
                 aiButtonTitle={aiButtonTitle}
                 isAnalyzing={isAnalyzing}
                 isSubscribed={isSubscribed}
+                isStarredSubscribed={isStarredSubscribed}
+                isStarredSourceEnabled={isStarredSourceEnabled}
+                activeReleaseSources={activeReleaseSources}
+                externalReleaseSources={externalReleaseSources}
                 unstarring={unstarring}
                 vectorSearchAvailable={vectorSearchAvailable}
                 isFindingSimilar={isFindingSimilar}
@@ -1315,6 +1397,10 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
           aiButtonTitle={aiButtonTitle}
           isAnalyzing={isAnalyzing}
           isSubscribed={isSubscribed}
+          isStarredSubscribed={isStarredSubscribed}
+          isStarredSourceEnabled={isStarredSourceEnabled}
+          activeReleaseSources={activeReleaseSources}
+          externalReleaseSources={externalReleaseSources}
           unstarring={unstarring}
           pluginActions={pluginActions.actions}
           pluginActionRunsRef={pluginActionRunsRef}

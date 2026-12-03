@@ -211,7 +211,11 @@
     "all-releases": "All releases",
     "release-count": "{{count}} releases",
     "no-assets-for-device": "No assets found for {{device}}",
-    "disable-current-system-filter": "Turn off \"This device\" filter"
+    "disable-current-system-filter": "Turn off \"This device\" filter",
+    "unsubscribe-source": "Unsubscribe {{repo}}",
+    "search-sources": "Search sources",
+    "search-source-repositories": "Search repositories…",
+    "no-matching-source-repositories": "No matching source repositories"
   },
   "repositoryReleaseSheet": {
     "this-release-has-no-downloadable-assets": "This release has no downloadable assets.",
@@ -283,5 +287,15 @@
   "useWatchedSourcesSync": {
     "synced-v1-watch-repositories": "Synced {{v1}} Watch repositories.",
     "failed-to-sync-watch-repositories-check-network": "Failed to sync Watch repositories. Check network or token permissions."
+  },
+  "releaseSourceUnsubscribeModal": {
+    "title": "Unsubscribe from Releases",
+    "description-single": "Confirm unsubscribing from this repository's active release source?",
+    "description-multiple": "This repository comes from multiple sources. Choose which source(s) to unsubscribe from:",
+    "source-starred-hint": "Unsubscribe from starred repository releases",
+    "source-watch-hint": "Hide from Watch sync source and stop checking releases",
+    "source-custom-hint": "Remove from custom release repository list",
+    "confirm": "Confirm Unsubscribe",
+    "confirming": "Unsubscribing…"
   }
 }

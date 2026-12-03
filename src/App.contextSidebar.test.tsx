@@ -226,6 +226,7 @@ vi.mock('./features/releases/hooks/useReleaseTimelineActions', async () => {
       handleRefresh: vi.fn(),
       handleMarkAllRead: vi.fn(),
       handleUnsubscribeRelease: vi.fn(),
+      handleUnsubscribeReleaseSource: vi.fn(),
     }),
   };
 });

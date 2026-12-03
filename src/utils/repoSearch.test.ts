@@ -7,6 +7,12 @@ import {
   projectRepoForAgent,
 } from './repoSearch';
 import { NO_LICENSE_SENTINEL, normalizeLicense } from './licenseFilter';
+import {
+  CUSTOM_RELEASE_SOURCE_ID,
+  STARRED_RELEASE_SOURCE_ID,
+  WATCH_CUSTOM_RELEASE_SOURCE_ID,
+  createCustomReleaseRepository,
+} from './releaseSources';
 
 function makeRepo(partial: Partial<Repository> & Pick<Repository, 'id' | 'name' | 'full_name'>): Repository {
   return {
@@ -147,6 +153,35 @@ describe('applyRepoFilters', () => {
     // "no license" filter. (sample[2] carries license: 'NOASSERTION' → sentinel.)
     const hits = applyRepoFilters(sample, { licenses: [NO_LICENSE_SENTINEL] });
     expect(hits.map((r) => r.id)).toEqual([3]);
+  });
+
+  it('filters by isSubscribed uniformly across starred, watch, and custom release sources', () => {
+    const releaseSourceSettings = {
+      enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, WATCH_CUSTOM_RELEASE_SOURCE_ID, CUSTOM_RELEASE_SOURCE_ID],
+      watchCustomReleaseRepos: [
+        createCustomReleaseRepository('ACME/Beta', WATCH_CUSTOM_RELEASE_SOURCE_ID)!,
+        { ...createCustomReleaseRepository('acme/gamma', WATCH_CUSTOM_RELEASE_SOURCE_ID)!, release_hidden: true },
+      ],
+      customReleaseRepos: [createCustomReleaseRepository('acme/gamma', CUSTOM_RELEASE_SOURCE_ID)!],
+    };
+
+    const subscribed = applyRepoFilters(
+      sample,
+      { isSubscribed: true },
+      { releaseSubscriptions: new Set([1]), releaseSourceSettings },
+    );
+    expect(subscribed.map((r) => r.id)).toEqual([1, 3, 2]);
+
+    const onlyStarredEnabled = {
+      ...releaseSourceSettings,
+      enabledSourceIds: [STARRED_RELEASE_SOURCE_ID],
+    };
+    const notSubscribed = applyRepoFilters(
+      sample,
+      { isSubscribed: false },
+      { releaseSubscriptions: new Set([1]), releaseSourceSettings: onlyStarredEnabled },
+    );
+    expect(notSubscribed.map((r) => r.id)).toEqual([3, 2]);
   });
 });
 

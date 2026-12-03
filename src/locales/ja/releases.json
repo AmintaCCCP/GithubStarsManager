@@ -211,7 +211,11 @@
     "all-releases": "すべての Release",
     "release-count": "{{count}} 件の Release",
     "no-assets-for-device": "{{device}} で利用できるアセットが見つかりません",
-    "disable-current-system-filter": "「このデバイス」フィルターをオフにする"
+    "disable-current-system-filter": "「このデバイス」フィルターをオフにする",
+    "unsubscribe-source": "{{repo}} の購読を解除",
+    "search-sources": "ソースを検索",
+    "search-source-repositories": "リポジトリ名を検索…",
+    "no-matching-source-repositories": "一致するソースリポジトリがありません"
   },
   "repositoryReleaseSheet": {
     "this-release-has-no-downloadable-assets": "このリリースにはダウンロード可能なアセットはありません。",
@@ -283,5 +287,15 @@
   "useWatchedSourcesSync": {
     "synced-v1-watch-repositories": "{{v1}} ウォッチ リポジトリが同期されました。",
     "failed-to-sync-watch-repositories-check-network": "Watch ウェアハウスの同期に失敗しました。ネットワークまたはトークンの権限を確認してください。"
+  },
+  "releaseSourceUnsubscribeModal": {
+    "title": "リリースの購読を解除",
+    "description-single": "このリポジトリの現在のリリース元の購読を解除しますか？",
+    "description-multiple": "このリポジトリは複数の購読元に含まれています。解除するソースを選択してください：",
+    "source-starred-hint": "スター済みリポジトリのリリース通知購読を解除",
+    "source-watch-hint": "Watch 同期ソースから非表示にし、リリースの確認を停止",
+    "source-custom-hint": "カスタム購読リストから削除",
+    "confirm": "購読解除を確認",
+    "confirming": "購読を解除中…"
   }
 }

@@ -90,7 +90,11 @@
     "deselect": "Abwählen",
     "select": "wählen",
     "analyzed-on-date": "Analysiert am {{date}}",
-    "last-pushed-time": "Zuletzt gepusht: {{time}}"
+    "last-pushed-time": "Zuletzt gepusht: {{time}}",
+    "unsubscribe-from-releases-multi-source": "Star-Abo beenden (verfolgt über: {{sources}})",
+    "tracked-by-external-release-sources": "Über {{sources}} verfolgt (klicken für Star-Abo)",
+    "starred-release-source-disabled": "Star-Release-Quelle deaktiviert (in den Release-Quelleneinstellungen aktivieren)",
+    "tracked-by-external-release-sources-starred-disabled": "Über {{sources}} verfolgt (Star-Release-Quelle deaktiviert)"
   },
   "repositoryEditModal": {
     "edit-repository-info": "Lagerinformationen bearbeiten",
@@ -246,7 +250,9 @@
     "unstar-confirmation": "Star-Bestätigung abbrechen",
     "unstar": "AbbrechenStar",
     "successfully-unstarred": "Star hat erfolgreich abgesagt",
-    "failed-to-unstar-repository-please-check-your-ne": "Star konnte nicht abgebrochen werden. Bitte überprüfen Sie die Netzwerkverbindung oder melden Sie sich erneut an."
+    "failed-to-unstar-repository-please-check-your-ne": "Star konnte nicht abgebrochen werden. Bitte überprüfen Sie die Netzwerkverbindung oder melden Sie sich erneut an.",
+    "unsubscribed-starred-still-tracked-by-sources": "Star-Abo beendet, aber dieses Repository wird weiterhin über {{sources}} verfolgt. Verwaltung unter Releases → Quelleneinstellungen.",
+    "starred-release-source-disabled": "Die Star-Release-Quelle ist deaktiviert. Aktivieren Sie sie zuerst in den Release-Quelleneinstellungen."
   },
   "useRepositoryReleaseSheet": {
     "configure-a-github-token-in-settings-or-connect": "Bitte konfigurieren Sie zuerst GitHub Token in den Einstellungen oder stellen Sie eine Verbindung zum Backend-Dienst her.",

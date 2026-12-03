@@ -2,7 +2,7 @@
 import { useT } from '../../../i18n/useT';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import type { Category, Repository } from '../../../types';
+import type { Category, ReleaseSourceId, Repository } from '../../../types';
 import { useAppStore } from '../../../store/useAppStore';
 import { useDialog } from '../../../hooks/useDialog';
 import { AIService, isAbortError } from '../../../services/aiService';
@@ -13,6 +13,13 @@ import { analyzeRepository, createFailedAnalysisResult } from '../../../services
 import { forceSyncToBackend } from '../../../services/autoSync';
 import { createGitHubApiService } from '../../../services/githubApiFactory';
 import { logger } from '../../../services/logger';
+import {
+  formatReleaseSourceLabels,
+  getActiveReleaseSourcesFromIndex,
+  getCachedActiveReleaseSourceIndex,
+  isReleaseSourceId,
+  STARRED_RELEASE_SOURCE_ID,
+} from '../../../utils/releaseSources';
 import { applyAnalysisFailure, applyAnalysisSuccess } from '../application/repositoryPatches';
 
 interface UseRepositoryCardActionsOptions {
@@ -26,6 +33,10 @@ export interface RepositoryCardActions {
   unstar: () => Promise<void>;
   toggleReleaseSubscription: () => void;
   isSubscribed: boolean;
+  isStarredSubscribed: boolean;
+  isStarredSourceEnabled: boolean;
+  activeReleaseSources: ReleaseSourceId[];
+  externalReleaseSources: ReleaseSourceId[];
   isAnalyzing: boolean;
   isFindingSimilar: boolean;
   isUnstarring: boolean;
@@ -42,9 +53,40 @@ export const useRepositoryCardActions = ({
 }: UseRepositoryCardActionsOptions): RepositoryCardActions => {
   const t = useT('repositories');
   const repoId = repository.id;
-  const isSubscribed = useAppStore(
-    useCallback((state) => state.releaseSubscriptions.has(repoId), [repoId]),
+  const repoFullName = repository.full_name;
+  const isStarredSourceEnabled = useAppStore(
+    useCallback(
+      (state) => getCachedActiveReleaseSourceIndex({
+        releaseSubscriptions: state.releaseSubscriptions,
+        releaseSourceSettings: state.releaseSourceSettings,
+      }).starredEnabled,
+      [],
+    ),
   );
+  // 返回稳定字符串签名，避免 useAppStore 重跑选择器时破坏返回值引用稳定性
+  const activeReleaseSourcesKey = useAppStore(
+    useCallback(
+      (state) => getActiveReleaseSourcesFromIndex(
+        { id: repoId, full_name: repoFullName },
+        getCachedActiveReleaseSourceIndex({
+          releaseSubscriptions: state.releaseSubscriptions,
+          releaseSourceSettings: state.releaseSourceSettings,
+        }),
+      ).join(','),
+      [repoId, repoFullName],
+    ),
+  );
+  const activeReleaseSources = useMemo<ReleaseSourceId[]>(() => (
+    activeReleaseSourcesKey
+      ? activeReleaseSourcesKey.split(',').filter(isReleaseSourceId)
+      : []
+  ), [activeReleaseSourcesKey]);
+  const isStarredSubscribed = activeReleaseSources.includes(STARRED_RELEASE_SOURCE_ID);
+  const externalReleaseSources = useMemo<ReleaseSourceId[]>(
+    () => activeReleaseSources.filter((sourceId) => sourceId !== STARRED_RELEASE_SOURCE_ID),
+    [activeReleaseSources],
+  );
+  const isSubscribed = activeReleaseSources.length > 0;
   const isStoreAnalyzing = useAppStore(
     useCallback((state) => state.analyzingRepositoryIds.has(repoId), [repoId]),
   );
@@ -375,8 +417,29 @@ export const useRepositoryCardActions = ({
     vectorSearchConfig, t]);
 
   const toggleReleaseSubscription = useCallback(() => {
+    if (!isStarredSourceEnabled) {
+      toast(t('useRepositoryCardActions.starred-release-source-disabled'), 'info');
+      return;
+    }
     toggleStoreReleaseSubscription(repoId);
-  }, [repoId, toggleStoreReleaseSubscription]);
+    if (isStarredSubscribed && externalReleaseSources.length > 0) {
+      toast(
+        t('useRepositoryCardActions.unsubscribed-starred-still-tracked-by-sources', {
+          sources: formatReleaseSourceLabels(externalReleaseSources, language),
+        }),
+        'info',
+      );
+    }
+  }, [
+    externalReleaseSources,
+    isStarredSourceEnabled,
+    isStarredSubscribed,
+    language,
+    repoId,
+    t,
+    toast,
+    toggleStoreReleaseSubscription,
+  ]);
 
   const unstar = useCallback(async () => {
     if (!githubToken) {
@@ -425,15 +488,23 @@ export const useRepositoryCardActions = ({
     unstar,
     toggleReleaseSubscription,
     isSubscribed,
+    isStarredSubscribed,
+    isStarredSourceEnabled,
+    activeReleaseSources,
+    externalReleaseSources,
     isAnalyzing: isLocallyAnalyzing || isStoreAnalyzing,
     isFindingSimilar,
     isUnstarring,
     vectorSearchAvailable,
   }), [
+    activeReleaseSources,
     analyze,
+    externalReleaseSources,
     findSimilar,
     isFindingSimilar,
     isLocallyAnalyzing,
+    isStarredSourceEnabled,
+    isStarredSubscribed,
     isStoreAnalyzing,
     isSubscribed,
     isUnstarring,
