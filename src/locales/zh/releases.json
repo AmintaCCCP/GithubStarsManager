@@ -134,7 +134,14 @@
     "choose-the-sources-checked-when-refreshing-relea": "选择刷新 Release 时要检查的来源。多个来源包含同一仓库时会自动去重。",
     "custom-repositories": "自定义仓库列表",
     "when-custom-source-is-enabled-refresh-checks-rep": "勾选自定义来源后，刷新会检查此列表中的仓库。",
-    "done": "完成"
+    "done": "完成",
+    "watch-sync-api-limit-note": "受 GitHub API 限制，仅同步全量 Watch 的仓库；在 GitHub 网页设为「Custom → Releases only」的仓库请通过下方自定义列表添加。",
+    "batch-input-placeholder": "支持粘贴多行，每行一个 owner/repo 或 GitHub 仓库链接",
+    "batch-input-hint": "支持多行粘贴或逗号分隔批量添加，按 Ctrl/Cmd + Enter 快速提交",
+    "batch-added-summary": "已添加 {{added}} 个仓库。",
+    "batch-added-with-skipped": "已添加 {{added}} 个仓库（跳过 {{skipped}} 个重复，{{invalid}} 条无效）。",
+    "batch-none-added-with-invalid": "未添加新仓库（{{skipped}} 个重复，{{invalid}} 条无效）。",
+    "batch-all-duplicates": "所输入的 {{skipped}} 个仓库均已在列表中。"
   },
   "releaseTimeline": {
     "no-release-subscriptions": "没有Release订阅",

@@ -107,6 +107,13 @@ export const getLocalReleaseRepoId = (fullName: string, sourceId?: ReleaseSource
   return -Math.abs(hash || 1);
 };
 
+export interface ParsedCustomReleaseRepositoriesResult {
+  added: CustomReleaseRepository[];
+  duplicates: string[];
+  invalid: string[];
+  totalTokens: number;
+}
+
 export const createCustomReleaseRepository = (
   input: string,
   sourceId: ReleaseSourceId = CUSTOM_RELEASE_SOURCE_ID,
@@ -125,6 +132,55 @@ export const createCustomReleaseRepository = (
       avatar_url: `https://github.com/${normalized.owner}.png`,
     },
     source_added_at: now,
+  };
+};
+
+/**
+ * 解析单行或多行批量仓库输入（支持换行、逗号、分号及空白分隔，自动跳过空行与 # 注释行）。
+ */
+export const parseCustomReleaseRepositoriesInput = (
+  input: string,
+  sourceId: ReleaseSourceId = CUSTOM_RELEASE_SOURCE_ID,
+  existingFullNames: Iterable<string> = [],
+  now = new Date().toISOString()
+): ParsedCustomReleaseRepositoriesResult => {
+  const seen = new Set<string>();
+  for (const fullName of existingFullNames) {
+    seen.add(normalizeRepoKey(fullName));
+  }
+
+  const tokens = input
+    .split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(line => line.length > 0 && !line.startsWith('#'))
+    .flatMap(line => line.split(/[,，;；\s]+/))
+    .map(token => token.trim())
+    .filter(Boolean);
+
+  const added: CustomReleaseRepository[] = [];
+  const duplicates: string[] = [];
+  const invalid: string[] = [];
+
+  for (const token of tokens) {
+    const repo = createCustomReleaseRepository(token, sourceId, now);
+    if (!repo) {
+      invalid.push(token);
+      continue;
+    }
+    const key = normalizeRepoKey(repo.full_name);
+    if (seen.has(key)) {
+      duplicates.push(repo.full_name);
+      continue;
+    }
+    seen.add(key);
+    added.push(repo);
+  }
+
+  return {
+    added,
+    duplicates,
+    invalid,
+    totalTokens: tokens.length,
   };
 };
 

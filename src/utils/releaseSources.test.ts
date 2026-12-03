@@ -10,6 +10,7 @@ import {
   getSourcesForReleaseRepository,
   isRepositoryTrackedForReleases,
   normalizeGitHubRepoInput,
+  parseCustomReleaseRepositoriesInput,
   resolveReleaseSources,
 } from './releaseSources';
 
@@ -163,5 +164,42 @@ describe('releaseSources utilities', () => {
     });
     expect(getActiveReleaseSourcesForRepository(repo, hiddenAndDisabledState)).toEqual([]);
     expect(isRepositoryTrackedForReleases(repo, hiddenAndDisabledState)).toBe(false);
+  });
+
+  it('parses multi-line, URL, and comma-separated custom repository inputs with dedupe and invalid tracking', () => {
+    const raw = [
+      '# My release watchlist',
+      '',
+      'owner/repo-a',
+      'https://github.com/owner/repo-b/',
+      'github.com/owner/repo-c.git, OWNER/REPO-A',
+      'existing/repo',
+      'not-a-valid-repo',
+      'https://example.com/foo/bar',
+    ].join('\n');
+
+    const result = parseCustomReleaseRepositoriesInput(
+      raw,
+      CUSTOM_RELEASE_SOURCE_ID,
+      ['Existing/Repo'],
+      '2026-12-02T00:00:00.000Z'
+    );
+
+    expect(result.added.map(repo => repo.full_name)).toEqual([
+      'owner/repo-a',
+      'owner/repo-b',
+      'owner/repo-c',
+    ]);
+    expect(result.duplicates).toEqual(['OWNER/REPO-A', 'existing/repo']);
+    expect(result.invalid).toEqual(['not-a-valid-repo', 'https://example.com/foo/bar']);
+    expect(result.totalTokens).toBe(7);
+  });
+
+  it('returns empty result when input only contains whitespace or comments', () => {
+    const result = parseCustomReleaseRepositoriesInput('  \n# comment\n  ', CUSTOM_RELEASE_SOURCE_ID);
+    expect(result.added).toEqual([]);
+    expect(result.duplicates).toEqual([]);
+    expect(result.invalid).toEqual([]);
+    expect(result.totalTokens).toBe(0);
   });
 });

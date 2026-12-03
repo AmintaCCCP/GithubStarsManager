@@ -134,7 +134,14 @@
     "choose-the-sources-checked-when-refreshing-relea": "Choose the sources checked when refreshing releases. Repositories appearing in multiple sources are deduplicated.",
     "custom-repositories": "Custom repositories",
     "when-custom-source-is-enabled-refresh-checks-rep": "When custom source is enabled, refresh checks repositories in this list.",
-    "done": "Done"
+    "done": "Done",
+    "watch-sync-api-limit-note": "Due to GitHub API limits, only repositories watched with \"All Activity\" are synced. Add repositories set to \"Custom → Releases only\" on GitHub using the custom list below.",
+    "batch-input-placeholder": "One per line: owner/repo or GitHub repository URL",
+    "batch-input-hint": "Paste multiple lines or comma-separated entries. Press Ctrl/Cmd + Enter to add.",
+    "batch-added-summary": "Added {{added}} repositories.",
+    "batch-added-with-skipped": "Added {{added}} repositories ({{skipped}} duplicate, {{invalid}} invalid).",
+    "batch-none-added-with-invalid": "No repositories added ({{skipped}} duplicate, {{invalid}} invalid).",
+    "batch-all-duplicates": "All {{skipped}} repositories are already in the list."
   },
   "releaseTimeline": {
     "filters": "Release filters",

@@ -5,8 +5,8 @@
 import { useT } from '../i18n/useT';
 import type { AppLanguage } from '../i18n/languages';
 import { Button } from './ui/button';
-import { Input } from './ui/input';
-import React, { useId, useMemo, useState } from 'react';
+import { Textarea } from './ui/textarea';
+import React, { useId, useState } from 'react';
 import { Bell, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import type { CustomReleaseRepository, ReleaseSourceId } from '../types';
 import { useAppStore } from '../store/useAppStore';
@@ -17,9 +17,9 @@ import {
   CUSTOM_RELEASE_SOURCE_ID,
   STARRED_RELEASE_SOURCE_ID,
   WATCH_CUSTOM_RELEASE_SOURCE_ID,
-  createCustomReleaseRepository,
   getReleaseSourceLabel,
   normalizeRepoKey,
+  parseCustomReleaseRepositoriesInput,
 } from '../utils/releaseSources';
 
 interface ReleaseSourceSettingsModalProps {
@@ -137,29 +137,78 @@ const RepoListEditor: React.FC<RepoListEditorProps> = ({
   language,
 }) => {
   const addReleaseSourceRepository = useAppStore(state => state.addReleaseSourceRepository);
+  const setReleaseSourceRepositories = useAppStore(state => state.setReleaseSourceRepositories);
   const removeReleaseSourceRepository = useAppStore(state => state.removeReleaseSourceRepository);
   const { toast } = useDialog();
   const [input, setInput] = useState('');
 
   const t = useT('releases');
 
-  const repoKeys = useMemo(() => new Set(repos.map(repo => normalizeRepoKey(repo.full_name))), [repos]);
-
   const handleAdd = () => {
-    const repo = createCustomReleaseRepository(input, sourceId);
-    if (!repo) {
+    const result = parseCustomReleaseRepositoriesInput(
+      input,
+      sourceId,
+      repos.map(repo => repo.full_name)
+    );
+
+    if (result.totalTokens === 0) {
       toast(t('releaseSourceSettingsModal.enter-a-valid-github-repository-for-example-owne'), 'error');
       return;
     }
 
-    if (repoKeys.has(normalizeRepoKey(repo.full_name))) {
-      toast(t('releaseSourceSettingsModal.this-repository-is-already-in-the-list'), 'info');
+    const isSingle = result.totalTokens === 1;
+    if (result.added.length === 0) {
+      if (isSingle && result.invalid.length === 1) {
+        toast(t('releaseSourceSettingsModal.enter-a-valid-github-repository-for-example-owne'), 'error');
+        return;
+      }
+      if (isSingle && result.duplicates.length === 1) {
+        toast(t('releaseSourceSettingsModal.this-repository-is-already-in-the-list'), 'info');
+        return;
+      }
+      if (result.invalid.length === 0) {
+        setInput('');
+        toast(t('releaseSourceSettingsModal.batch-all-duplicates', { skipped: result.duplicates.length }), 'info');
+        return;
+      }
+      setInput(result.invalid.join('\n'));
+      toast(
+        t('releaseSourceSettingsModal.batch-none-added-with-invalid', {
+          skipped: result.duplicates.length,
+          invalid: result.invalid.length,
+        }),
+        'error'
+      );
       return;
     }
 
-    addReleaseSourceRepository(sourceId, repo);
-    setInput('');
-    toast(t('releaseSourceSettingsModal.release-source-repository-added'), 'success');
+    if (result.added.length === 1) {
+      addReleaseSourceRepository(sourceId, result.added[0]);
+    } else {
+      setReleaseSourceRepositories(sourceId, [...repos, ...result.added]);
+    }
+
+    // 若批量输入中夹杂无效项，仅保留无效行方便用户就地修正；否则清空输入框。
+    setInput(result.invalid.length > 0 ? result.invalid.join('\n') : '');
+
+    if (isSingle) {
+      toast(t('releaseSourceSettingsModal.release-source-repository-added'), 'success');
+      return;
+    }
+
+    if (result.duplicates.length === 0 && result.invalid.length === 0) {
+      toast(t('releaseSourceSettingsModal.batch-added-summary', { added: result.added.length }), 'success');
+      return;
+    }
+
+    toast(
+      t('releaseSourceSettingsModal.batch-added-with-skipped', {
+        added: result.added.length,
+        skipped: result.duplicates.length,
+        invalid: result.invalid.length,
+      }),
+      result.invalid.length > 0 ? 'info' : 'success'
+    );
   };
 
   return (
@@ -169,27 +218,39 @@ const RepoListEditor: React.FC<RepoListEditorProps> = ({
         <p className="mt-0.5 text-label-sm text-secondary">{description}</p>
       </div>
 
-      <div className="flex items-center gap-2">
-        <Input
-          type="text"
-          aria-label={t('releaseSourceSettingsModal.repository-name')}
-          value={input}
-          onChange={(event) => setInput(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' && !event.nativeEvent.isComposing) handleAdd();
-          }}
-          placeholder={placeholder}
-          className="min-w-0 flex-1"
-        />
-        <Button
-          type="button"
-          variant="primary"
-          size="lg"
-          onClick={handleAdd}
-        >
-          <Plus className="size-4" />
-          {t('releaseSourceSettingsModal.add')}
-        </Button>
+      <div className="space-y-1.5">
+        <div className="flex items-start gap-2">
+          <Textarea
+            rows={2}
+            aria-label={t('releaseSourceSettingsModal.repository-name')}
+            value={input}
+            onChange={(event) => setInput(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+              const submitMultiLine = event.metaKey || event.ctrlKey;
+              const submitSingleLine = !event.shiftKey && !input.includes('\n');
+              if (submitMultiLine || submitSingleLine) {
+                event.preventDefault();
+                handleAdd();
+              }
+            }}
+            placeholder={placeholder}
+            className="min-h-[60px] min-w-0 flex-1 resize-y font-mono text-label-sm"
+          />
+          <Button
+            type="button"
+            variant="primary"
+            size="lg"
+            onClick={handleAdd}
+            className="shrink-0"
+          >
+            <Plus className="size-4" />
+            {t('releaseSourceSettingsModal.add')}
+          </Button>
+        </div>
+        <p className="text-label-sm text-tertiary">
+          {t('releaseSourceSettingsModal.batch-input-hint')}
+        </p>
       </div>
 
       <PaginatedRepoList
@@ -238,6 +299,9 @@ const WatchCustomReleaseSyncPanel: React.FC<WatchCustomReleaseSyncPanelProps> = 
           <h4 className="text-label font-semibold text-foreground">{t('releaseSourceSettingsModal.watch-repository-sync')}</h4>
           <p className="mt-0.5 text-label-sm text-secondary">
             {t('releaseSourceSettingsModal.sync-pulls-repositories-watched-by-the-current-g')}
+          </p>
+          <p className="mt-1 text-label-sm text-tertiary">
+            {t('releaseSourceSettingsModal.watch-sync-api-limit-note')}
           </p>
         </div>
         <Button
@@ -382,7 +446,7 @@ export const ReleaseSourceSettingsModal: React.FC<ReleaseSourceSettingsModalProp
             repos={releaseSourceSettings.customReleaseRepos}
             title={t('releaseSourceSettingsModal.custom-repositories')}
             description={t('releaseSourceSettingsModal.when-custom-source-is-enabled-refresh-checks-rep')}
-            placeholder="owner/repo or https://github.com/owner/repo"
+            placeholder={t('releaseSourceSettingsModal.batch-input-placeholder')}
             language={language}
           />
         )}

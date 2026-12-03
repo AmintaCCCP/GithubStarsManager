@@ -26,6 +26,13 @@ import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
 import { ContextSidebarBody } from './ContextSidebarBody';
 import { cn } from '../lib/utils';
 import { isElectron } from '../services/electronProxy';
+import {
+  NAVIGATE_SETTINGS_TAB_EVENT,
+  PENDING_SETTINGS_TAB_KEY,
+  readSettingsTabFromHash,
+  syncSettingsTabHash,
+} from '../hooks/useWebHashRouting';
+import { VALID_SETTINGS_TABS, type SettingsTabId } from '../utils/webHashRoute';
 import { useBackendAvailability } from '../features/settings/hooks/useBackendAvailability';
 import { useVectorSearchActions } from '../features/settings/hooks/useVectorSearchActions';
 import {
@@ -46,22 +53,7 @@ import {
   PluginSettingsPanel,
 } from './settings';
 
-type SettingsTab =
-  | 'general'
-  | 'appearance'
-  | 'starSync'
-  | 'ai'
-  | 'webdav'
-  | 'backup'
-  | 'backend'
-  | 'category'
-  | 'menu'
-  | 'data'
-  | 'logs'
-  | 'network'
-  | 'vectorSearch'
-  | 'mcp'
-  | 'plugins';
+type SettingsTab = SettingsTabId;
 
 interface SettingsTabItem {
   id: SettingsTab;
@@ -239,7 +231,13 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     language: state.language,
     setCurrentView: state.setCurrentView,
   })));
-  const [activeTab, setActiveTab] = useState<SettingsTab>('general');
+  const [activeTab, setActiveTab] = useState<SettingsTab>(() => {
+    if (!isModal) {
+      const fromHash = readSettingsTabFromHash();
+      if (fromHash) return fromHash;
+    }
+    return 'general';
+  });
 
   const t = useT('app');
   const backendAvailable = useBackendAvailability();
@@ -252,39 +250,55 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     }
   };
 
-  const handleTabChange = useCallback((tabId: SettingsTab) => {
+  const applyTabChange = useCallback((tabId: SettingsTab, syncHash: boolean) => {
     if (tabId === activeTab) return;
     setActiveTab(tabId);
     if (!isModal) {
+      if (syncHash) {
+        syncSettingsTabHash(tabId);
+      }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }, [activeTab, isModal]);
 
+  const handleTabChange = useCallback((tabId: SettingsTab) => {
+    applyTabChange(tabId, true);
+  }, [applyTabChange]);
+
   const VALID_TABS: ReadonlySet<string> = useMemo(
-    () => new Set(['general', 'appearance', 'starSync', 'ai', 'webdav', 'backup', 'backend', 'category', 'menu', 'data', 'logs', 'network', 'vectorSearch', 'mcp', 'plugins']),
+    () => new Set(VALID_SETTINGS_TABS),
     [],
   );
 
   useEffect(() => {
-    const stored = sessionStorage.getItem('gsm:pending-settings-tab');
+    const stored = sessionStorage.getItem(PENDING_SETTINGS_TAB_KEY);
     if (stored && VALID_TABS.has(stored)) {
-      sessionStorage.removeItem('gsm:pending-settings-tab');
+      sessionStorage.removeItem(PENDING_SETTINGS_TAB_KEY);
       setActiveTab(stored as SettingsTab);
+      if (!isModal) {
+        syncSettingsTabHash(stored as SettingsTab, 'replace');
+      }
     } else if (stored) {
-      sessionStorage.removeItem('gsm:pending-settings-tab');
+      sessionStorage.removeItem(PENDING_SETTINGS_TAB_KEY);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     const onNavigate = (e: Event) => {
-      const tab = (e as CustomEvent<{ tab: SettingsTab }>).detail?.tab;
+      const detail = (e as CustomEvent<{ tab: SettingsTab; fromHash?: boolean }>).detail;
+      const tab = detail?.tab;
       if (!tab || !VALID_TABS.has(tab)) return;
-      handleTabChange(tab);
+      try {
+        sessionStorage.removeItem(PENDING_SETTINGS_TAB_KEY);
+      } catch {
+        // 忽略受限环境下的 sessionStorage 异常
+      }
+      applyTabChange(tab, !detail?.fromHash);
     };
-    window.addEventListener('gsm:navigate-to-settings-tab', onNavigate);
-    return () => window.removeEventListener('gsm:navigate-to-settings-tab', onNavigate);
-  }, [handleTabChange, VALID_TABS]);
+    window.addEventListener(NAVIGATE_SETTINGS_TAB_EVENT, onNavigate);
+    return () => window.removeEventListener(NAVIGATE_SETTINGS_TAB_EVENT, onNavigate);
+  }, [applyTabChange, VALID_TABS]);
 
   const { unindexedRepoCount } = useVectorSearchActions();
 

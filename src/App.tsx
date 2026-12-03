@@ -19,6 +19,7 @@ import { applyThemePreset } from './lib/themePresets';
 import { applyThemeTokens } from './utils/themeTokens';
 import { changeAppLanguage } from './i18n';
 import { useAutoUpdateCheck } from './hooks/useAutoUpdateCheck';
+import { useWebHashRouting } from './hooks/useWebHashRouting';
 import { logger } from './services/logger';
 import { UpdateNotificationBanner } from './components/UpdateNotificationBanner';
 import { ProfileStatusBanners } from './components/ProfileStatusBanners';
@@ -346,6 +347,12 @@ function App() {
 
   useAutoUpdateCheck();
   useBackendLifecycle(hasHydrated);
+  useWebHashRouting({
+    hasHydrated,
+    isAuthenticated,
+    currentView,
+    selectedCategory,
+  });
 
   const theme = resolveTheme(themeMode, systemTheme);
   useSystemThemeSync(themeMode);
