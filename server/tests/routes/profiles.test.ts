@@ -131,6 +131,49 @@ describeIfDb('Multi-profile SQLite isolation & profile management', () => {
     expect(fs.existsSync(profilesDir)).toBe(false);
   });
 
+  it('keeps newer analysis results when a stale repository snapshot is synced', async () => {
+    const repo = makeRepo(301, 'demo', 'batch-result');
+    const syncRepository = (snapshot: typeof repo & Record<string, unknown>) => request(app)
+      .put('/api/repositories')
+      .set('Authorization', AUTH_HEADER)
+      .set('X-GSM-Profile', 'p_analysis_sync')
+      .send({ repositories: [snapshot], isFullSync: true })
+      .expect(200);
+    const readRepository = async () => {
+      const response = await request(app).get('/api/repositories')
+        .set('Authorization', AUTH_HEADER)
+        .set('X-GSM-Profile', 'p_analysis_sync')
+        .expect(200);
+      return response.body.repositories[0];
+    };
+
+    const serverAnalysis = {
+      ai_summary: 'Fresh summary',
+      ai_tags: ['fresh'],
+      ai_platforms: ['web'],
+      analyzed_at: '2026-12-02T10:00:00.000Z',
+      analysis_failed: false,
+    };
+    await syncRepository({ ...repo, ...serverAnalysis });
+    await syncRepository({
+      ...repo,
+      stargazers_count: 42,
+      ai_summary: 'Old summary',
+      ai_tags: ['old'],
+      ai_platforms: ['linux'],
+      analyzed_at: '2026-12-02T09:30:00.000Z',
+      analysis_failed: true,
+    });
+    expect(await readRepository()).toMatchObject({ ...serverAnalysis, stargazers_count: 42 });
+
+    await syncRepository({ ...repo, analysis_failed: true });
+    expect(await readRepository()).toMatchObject(serverAnalysis);
+
+    const newerAnalysis = { ...serverAnalysis, ai_summary: 'Newer summary', analyzed_at: '2026-12-02T11:00:00.000Z' };
+    await syncRepository({ ...repo, ...newerAnalysis });
+    expect(await readRepository()).toMatchObject(newerAnalysis);
+  });
+
   it('isolates repositories, settings, and isFullSync between default and p_123', async () => {
     // Write to p_123 with isFullSync: true
     await request(app)

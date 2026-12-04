@@ -159,6 +159,11 @@ router.put('/api/repositories', (req, res) => {
       }
     }
 
+    // A full snapshot can be older than analysis written directly by a background job.
+    // Compare analysis timestamps independently of the rest of the repository fields.
+    const preserveAnalysis = `julianday(repositories.analyzed_at) IS NOT NULL
+      AND (julianday(excluded.analyzed_at) IS NULL
+        OR julianday(excluded.analyzed_at) < julianday(repositories.analyzed_at))`;
     const stmt = db.prepare(`
       INSERT INTO repositories (
         id, name, full_name, description, html_url, stargazers_count, language,
@@ -183,11 +188,11 @@ router.put('/api/repositories', (req, res) => {
         owner_login = excluded.owner_login,
         owner_avatar_url = excluded.owner_avatar_url,
         topics = excluded.topics,
-        ai_summary = CASE WHEN excluded.ai_summary IS NOT NULL AND excluded.ai_summary != '' THEN excluded.ai_summary ELSE repositories.ai_summary END,
-        ai_tags = CASE WHEN excluded.ai_tags IS NOT NULL AND excluded.ai_tags != '[]' THEN excluded.ai_tags ELSE repositories.ai_tags END,
-        ai_platforms = CASE WHEN excluded.ai_platforms IS NOT NULL AND excluded.ai_platforms != '[]' THEN excluded.ai_platforms ELSE repositories.ai_platforms END,
-        analyzed_at = CASE WHEN excluded.analyzed_at IS NOT NULL AND excluded.analyzed_at != '' THEN excluded.analyzed_at ELSE repositories.analyzed_at END,
-        analysis_failed = excluded.analysis_failed,
+        ai_summary = CASE WHEN ${preserveAnalysis} THEN repositories.ai_summary ELSE COALESCE(NULLIF(excluded.ai_summary, ''), repositories.ai_summary) END,
+        ai_tags = CASE WHEN ${preserveAnalysis} THEN repositories.ai_tags ELSE COALESCE(NULLIF(excluded.ai_tags, '[]'), repositories.ai_tags) END,
+        ai_platforms = CASE WHEN ${preserveAnalysis} THEN repositories.ai_platforms ELSE COALESCE(NULLIF(excluded.ai_platforms, '[]'), repositories.ai_platforms) END,
+        analyzed_at = CASE WHEN ${preserveAnalysis} THEN repositories.analyzed_at ELSE COALESCE(NULLIF(excluded.analyzed_at, ''), repositories.analyzed_at) END,
+        analysis_failed = CASE WHEN ${preserveAnalysis} THEN repositories.analysis_failed ELSE excluded.analysis_failed END,
         -- 同步只接收整仓快照：字段缺省即表示客户端已无自定义内容，须照实覆盖，
         -- 否则「跟随列表设置/显示AI」保存后的清空无法同步到后端（#565）。
         custom_description = excluded.custom_description,

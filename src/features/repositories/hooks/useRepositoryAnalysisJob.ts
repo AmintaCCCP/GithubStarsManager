@@ -592,7 +592,15 @@ export const useRepositoryAnalysisJob = ({
       }
 
       try {
-        await forceSyncToBackend({ reportFailures: true });
+        const { job: currentJob } = await backend.getBatchAnalysisStatus();
+        if (!mountedRef.current) return false;
+        if (!stopRequestedRef.current && currentJob && !isTerminalBackendStatus(currentJob.status)) {
+          attachBackendJob(currentJob, true);
+          return true;
+        }
+        if (!stopRequestedRef.current) {
+          await forceSyncToBackend({ reportFailures: true });
+        }
 
         if (!mountedRef.current) return false;
         if (stopRequestedRef.current) {

@@ -374,6 +374,7 @@ describe('useRepositoryAnalysisJob', () => {
       mocks.backend.startBatchAnalysis.mockResolvedValue({ supported: true, job: runningJobSnapshot });
       mocks.backend.getBatchAnalysisStatus
         .mockResolvedValueOnce({ supported: true, job: null }) // initial mount check
+        .mockResolvedValueOnce({ supported: true, job: null }) // check again before syncing
         .mockResolvedValueOnce({
           supported: true,
           job: { ...runningJobSnapshot, completed: 1, succeeded: 1 },
@@ -481,6 +482,23 @@ describe('useRepositoryAnalysisJob', () => {
       expect(started).toBe(true);
     });
     expect(mocks.analyzeRepositoriesPipelined).toHaveBeenCalledTimes(1);
+  });
+
+  it('reattaches before pushing a snapshot when another client has started a batch', async () => {
+    mocks.backend.isAvailable = true;
+    mocks.backend.getBatchAnalysisStatus
+      .mockResolvedValueOnce({ supported: true, job: null })
+      .mockResolvedValueOnce({
+        supported: true,
+        job: { jobId: 'remote-job', status: 'running', completed: 1, total: 3 },
+      });
+    const { result } = renderJob();
+    await act(async () => {
+      expect(await result.current.run(runOptions([repository(1)]))).toBe(true);
+    });
+    expect(result.current.progress).toEqual({ current: 1, total: 3 });
+    expect(mocks.forceSyncToBackend).not.toHaveBeenCalled();
+    expect(mocks.backend.startBatchAnalysis).not.toHaveBeenCalled();
   });
 
   it('aborts backend startup if forceSyncToBackend fails or stop is requested during pre-sync', async () => {
@@ -594,6 +612,7 @@ describe('useRepositoryAnalysisJob', () => {
       }));
 
       mocks.backend.getBatchAnalysisStatus
+        .mockResolvedValueOnce({ supported: true, job: null })
         .mockResolvedValueOnce({ supported: true, job: null })
         .mockRejectedValueOnce(new Error('network 1'))
         .mockRejectedValueOnce(new Error('network 2'))
