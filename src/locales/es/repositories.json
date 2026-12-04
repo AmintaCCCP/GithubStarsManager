@@ -191,7 +191,9 @@
     "try-different-keywords-use-ai-search-for-semanti": "Intente utilizar diferentes palabras clave, utilice la búsqueda mediante IA para obtener coincidencias semánticas o revise la ortografía.",
     "click-sync-to-load-your-starred-repositories": "Haga clic en Sincronizar para cargar su repositorio destacado.",
     "switch-to-another-category-or-sync-to-load-more": "Cambie a otras categorías o utilice la sincronización para cargar más almacenes.",
-    "clear-all-filters": "Limpiar todos los filtros"
+    "clear-all-filters": "Limpiar todos los filtros",
+    "running-in-background": "Segundo plano",
+    "backend-reconnecting": "Reconectando…"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Cancelar confirmación de estrella",
@@ -223,13 +225,19 @@
     "failed": "fallar",
     "unanalyzed": "No analizado",
     "all": "todo",
-    "will-analyze-v1-repositories-with-ai-this-may-ta": "Se realizará un análisis de IA en {{v1}} almacenes, lo que puede tardar unos minutos. ¿Continuar?",
-    "will-analyze-v1-actiontext-repositories-with-ai": "Se realizará un análisis de IA en {{v1}} {{actionText}} almacenes, lo que puede tardar unos minutos. ¿Continuar?",
+    "will-analyze-v1-repositories-with-ai-this-may-ta": "Se analizarán {{v1}} repositorios con IA, lo que puede tardar varios minutos.\n\nMantén esta página abierta y el dispositivo activo durante el análisis en primer plano. Los resultados completados se guardan al instante para poder continuar si se interrumpe. ¿Continuar?",
+    "will-analyze-v1-actiontext-repositories-with-ai": "Se analizarán {{v1}} repositorios ({{actionText}}) con IA, lo que puede tardar varios minutos.\n\nMantén esta página abierta y el dispositivo activo durante el análisis en primer plano. Los resultados completados se guardan al instante para retomar con «Analizar pendientes» si se interrumpe. ¿Continuar?",
     "successfully-analyzed-successcount-repositories": "Se analizaron con éxito {{successCount}} almacenes, fallaron {{failedCount}} (respuesta promedio: {{v3}}ms)",
     "ai-analysis-stopped-success-successcount-failed": "¡El análisis de IA se ha detenido! Éxito: {{successCount}}, Fracaso: {{failedCount}}",
     "ai-analysis-completed-success-successcount-faile": "¡Análisis de IA completado! Éxito: {{successCount}}, Fracaso: {{failedCount}} (Respuesta promedio: {{v3}}ms)",
     "bulk-ai-analysis-failed": "El análisis de IA por lotes falló",
-    "ai-analysis-failed-please-check-ai-configuration": "El análisis de IA falló, verifique la configuración de IA y la conexión de red."
+    "ai-analysis-failed-please-check-ai-configuration": "El análisis de IA falló, verifique la configuración de IA y la conexión de red.",
+    "will-analyze-v1-repositories-in-backend": "El análisis con IA de {{v1}} repositorios se ejecutará en segundo plano en el servidor. Puedes cerrar la página o suspender el dispositivo sin interrumpir la tarea, y volver más tarde para ver el progreso o detenerla. ¿Continuar?",
+    "will-analyze-v1-actiontext-repositories-in-backend": "El análisis con IA de {{v1}} repositorios ({{actionText}}) se ejecutará en segundo plano en el servidor. Puedes cerrar la página o suspender el dispositivo sin interrumpir la tarea, y volver más tarde para ver el progreso o detenerla. ¿Continuar?",
+    "attached-to-running-backend-job": "Reconectado a la tarea de análisis con IA en segundo plano del servidor.",
+    "backend-analysis-completed-success-failed": "¡Análisis de IA en el servidor completado! Exitosos: {{successCount}}, Fallidos: {{failedCount}}",
+    "backend-unsupported-confirm-local": "El servidor conectado no admite análisis por lotes en segundo plano.\n\n¿Ejecutar en primer plano en su lugar ({{v1}} repositorios)? Mantén esta página abierta y el dispositivo activo; los resultados se guardan al instante.",
+    "backend-poll-connection-lost": "No se puede conectar con el servidor para consultar el progreso del análisis; reintentando…"
   },
   "useRepositoryCardActions": {
     "github-token-not-found-please-login-again": "No se encontró el token de GitHub. Inicie sesión nuevamente.",

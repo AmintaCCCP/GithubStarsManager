@@ -191,7 +191,9 @@
     "try-different-keywords-use-ai-search-for-semanti": "嘗試使用不同的關鍵字、使用AI搜尋進行語義匹配，或檢查拼字。",
     "click-sync-to-load-your-starred-repositories": "點擊同步載入您的星標倉庫。",
     "switch-to-another-category-or-sync-to-load-more": "切換到其他分類，或使用同步載入更多倉庫。",
-    "clear-all-filters": "清除全部篩選"
+    "clear-all-filters": "清除全部篩選",
+    "running-in-background": "背景執行中",
+    "backend-reconnecting": "後端重連中…"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "取消Star確認",
@@ -223,13 +225,19 @@
     "failed": "失敗",
     "unanalyzed": "未分析",
     "all": "全部",
-    "will-analyze-v1-repositories-with-ai-this-may-ta": "將對 {{v1}} 個倉庫進行 AI 分析，這可能需要幾分鐘。是否繼續？",
-    "will-analyze-v1-actiontext-repositories-with-ai": "將對 {{v1}} 個{{actionText}}倉庫進行AI分析，這可能需要幾分鐘。是否繼續？",
+    "will-analyze-v1-repositories-with-ai-this-may-ta": "將對 {{v1}} 個儲存庫進行 AI 分析，這可能需要幾分鐘時間。\n\n在前景分析期間請保持此頁面開啟且裝置不要休眠，以免任務中斷；已分析的結果會即時儲存，中斷後下次可繼續。是否繼續？",
+    "will-analyze-v1-actiontext-repositories-with-ai": "將對 {{v1}} 個{{actionText}}儲存庫進行 AI 分析，這可能需要幾分鐘時間。\n\n在前景分析期間請保持此頁面開啟且裝置不要休眠，以免任務中斷；已分析的結果會即時儲存，中斷後下次可選擇「分析未分析」繼續。是否繼續？",
     "successfully-analyzed-successcount-repositories": "成功分析 {{successCount}} 個倉庫，失敗 {{failedCount}} 個 (平均回應: {{v3}}ms)",
     "ai-analysis-stopped-success-successcount-failed": "AI分析已停止！成功: {{successCount}}, 失敗: {{failedCount}}",
     "ai-analysis-completed-success-successcount-faile": "AI分析完成！成功: {{successCount}}, 失敗: {{failedCount}} (平均回應: {{v3}}ms)",
     "bulk-ai-analysis-failed": "批量AI分析失敗",
-    "ai-analysis-failed-please-check-ai-configuration": "AI分析失敗，請檢查AI配置和網路連線。"
+    "ai-analysis-failed-please-check-ai-configuration": "AI分析失敗，請檢查AI配置和網路連線。",
+    "will-analyze-v1-repositories-in-backend": "將由後端在背景對 {{v1}} 個儲存庫執行 AI 分析，期間關閉網頁或裝置休眠不會中斷任務，可隨時回來查看進度或停止。是否繼續？",
+    "will-analyze-v1-actiontext-repositories-in-backend": "將由後端在背景對 {{v1}} 個{{actionText}}儲存庫執行 AI 分析，期間關閉網頁或裝置休眠不會中斷任務，可隨時回來查看進度或停止。是否繼續？",
+    "attached-to-running-backend-job": "偵測到後端正在執行批次 AI 分析，已自動接管進度顯示。",
+    "backend-analysis-completed-success-failed": "後端 AI 分析完成！成功: {{successCount}}，失敗: {{failedCount}}",
+    "backend-unsupported-confirm-local": "目前連線的後端尚未支援背景批次分析。\n\n是否改為在前景執行（共 {{v1}} 個儲存庫）？前景分析期間請保持此頁面開啟且裝置不要休眠，已分析的結果會即時儲存。",
+    "backend-poll-connection-lost": "暫時無法連線後端取得批次分析進度，正在持續重試…"
   },
   "useRepositoryCardActions": {
     "github-token-not-found-please-login-again": "GitHub token 找不到，請重新登入。",

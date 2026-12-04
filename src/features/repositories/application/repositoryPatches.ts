@@ -103,7 +103,7 @@ export const restoreRepositoryFields = (
     || updatedRepository.analysis_failed !== repository.analysis_failed;
 
   return hasChanges
-    ? { ...updatedRepository, last_edited: editedAt }
+    ? { ...updatedRepository, last_edited: editedAt, ...(config.category.enabled ? { category_edited_at: editedAt } : {}) }
     : undefined;
 };
 
@@ -116,6 +116,7 @@ export const applyCategoryAssignment = (
   custom_category: category,
   category_locked: category !== undefined && category !== '',
   last_edited: editedAt,
+  category_edited_at: editedAt,
 });
 
 export const lockRepositoryCategory = (
@@ -130,6 +131,7 @@ export const lockRepositoryCategory = (
     ...repository,
     category_locked: true,
     last_edited: editedAt,
+    category_edited_at: editedAt,
   };
 };
 
@@ -140,6 +142,7 @@ export const unlockRepositoryCategory = (
   ...repository,
   category_locked: false,
   last_edited: editedAt,
+  category_edited_at: editedAt,
 });
 
 export const setReleaseSubscriptionMarker = (

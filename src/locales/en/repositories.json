@@ -191,7 +191,9 @@
     "try-different-keywords-use-ai-search-for-semanti": "Try different keywords, use AI search for semantic matching, or check spelling.",
     "click-sync-to-load-your-starred-repositories": "Click sync to load your starred repositories.",
     "switch-to-another-category-or-sync-to-load-more": "Switch to another category, or sync to load more repositories.",
-    "clear-all-filters": "Clear all filters"
+    "clear-all-filters": "Clear all filters",
+    "running-in-background": "Background",
+    "backend-reconnecting": "Reconnecting…"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Unstar Confirmation",
@@ -223,13 +225,19 @@
     "failed": "failed",
     "unanalyzed": "unanalyzed",
     "all": "all",
-    "will-analyze-v1-repositories-with-ai-this-may-ta": "Will analyze {{v1}} repositories with AI. This may take several minutes. Continue?",
-    "will-analyze-v1-actiontext-repositories-with-ai": "Will analyze {{v1}} {{actionText}} repositories with AI. This may take several minutes. Continue?",
+    "will-analyze-v1-repositories-with-ai-this-may-ta": "This will analyze {{v1}} repositories with AI and may take several minutes.\n\nPlease keep this page open and your device awake while running in the foreground. Completed results are saved immediately so you can resume later if interrupted. Continue?",
+    "will-analyze-v1-actiontext-repositories-with-ai": "This will analyze {{v1}} {{actionText}} repositories with AI and may take several minutes.\n\nPlease keep this page open and your device awake while running in the foreground. Completed results are saved immediately so you can choose Analyze Unanalyzed to resume if interrupted. Continue?",
     "successfully-analyzed-successcount-repositories": "Successfully analyzed {{successCount}} repositories, {{failedCount}} failed (avg: {{v3}}ms)",
     "ai-analysis-stopped-success-successcount-failed": "AI analysis stopped! Success: {{successCount}}, Failed: {{failedCount}}",
     "ai-analysis-completed-success-successcount-faile": "AI analysis completed! Success: {{successCount}}, Failed: {{failedCount}} (avg: {{v3}}ms)",
     "bulk-ai-analysis-failed": "Bulk AI analysis failed",
-    "ai-analysis-failed-please-check-ai-configuration": "AI analysis failed. Please check AI configuration and network connection."
+    "ai-analysis-failed-please-check-ai-configuration": "AI analysis failed. Please check AI configuration and network connection.",
+    "will-analyze-v1-repositories-in-backend": "This will run AI analysis in the backend for {{v1}} repositories. You can close this page or let your device sleep without interrupting the job, and check progress or stop it anytime later. Continue?",
+    "will-analyze-v1-actiontext-repositories-in-backend": "This will run AI analysis in the backend for {{v1}} {{actionText}} repositories. You can close this page or let your device sleep without interrupting the job, and check progress or stop it anytime later. Continue?",
+    "attached-to-running-backend-job": "Reattached to an active backend batch AI analysis job.",
+    "backend-analysis-completed-success-failed": "Backend AI analysis completed! Succeeded: {{successCount}}, Failed: {{failedCount}}",
+    "backend-unsupported-confirm-local": "The connected backend does not support background batch analysis.\n\nRun in the foreground instead ({{v1}} repositories)? Please keep this page open and your device awake; completed results are saved immediately.",
+    "backend-poll-connection-lost": "Unable to reach the backend for batch analysis progress; retrying…"
   },
   "useRepositoryCardActions": {
     "github-token-not-found-please-login-again": "GitHub token not found. Please login again.",

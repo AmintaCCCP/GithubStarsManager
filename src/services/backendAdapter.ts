@@ -1145,6 +1145,110 @@ class BackendAdapter {
     // cleanup failure), so treat it as success instead of blocking removal.
     return res.ok || res.status === 404;
   }
+
+  // === Backend batch AI analysis job ===
+
+  async getBatchAnalysisStatus(): Promise<{
+    supported: boolean;
+    job: BackendBatchAnalysisJob | null;
+  }> {
+    if (!this._backendUrl) return { supported: false, job: null };
+    const res = await this.fetchWithTimeout(`${this._backendUrl}/ai/batch-analysis/current`, {
+      headers: this.getAuthHeaders(),
+    }, 8000);
+    if (res.status === 404) return { supported: false, job: null };
+    if (!res.ok) await this.throwTranslatedError(res, 'Fetch batch AI analysis status error');
+    const data = await res.json() as { job?: BackendBatchAnalysisJob | null };
+    return { supported: true, job: data.job ?? null };
+  }
+
+  async startBatchAnalysis(payload: StartBackendBatchAnalysisPayload): Promise<{
+    supported: boolean;
+    job: BackendBatchAnalysisJob | null;
+    alreadyRunning?: boolean;
+  }> {
+    if (!this._backendUrl) return { supported: false, job: null };
+    const res = await this.fetchWithTimeout(`${this._backendUrl}/ai/batch-analysis/start`, {
+      method: 'POST',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify(payload),
+    }, 15000);
+    if (res.status === 404) return { supported: false, job: null };
+    if (res.status === 409) {
+      const data = await res.json().catch(() => ({})) as { job?: BackendBatchAnalysisJob | null };
+      return { supported: true, job: data.job ?? null, alreadyRunning: true };
+    }
+    if (!res.ok) await this.throwTranslatedError(res, 'Start batch AI analysis error');
+    const data = await res.json() as { job?: BackendBatchAnalysisJob | null };
+    return { supported: true, job: data.job ?? null };
+  }
+
+  async pauseBatchAnalysis(jobId: string): Promise<BackendBatchAnalysisJob | null> {
+    if (!this._backendUrl) throw new Error('Backend not available');
+    const res = await this.fetchWithTimeout(`${this._backendUrl}/ai/batch-analysis/${encodeURIComponent(jobId)}/pause`, {
+      method: 'POST',
+      headers: this.getAuthHeaders(),
+    }, 8000);
+    if (res.status === 404) return null;
+    if (!res.ok) await this.throwTranslatedError(res, 'Pause batch AI analysis error');
+    const data = await res.json() as { job?: BackendBatchAnalysisJob | null };
+    return data.job ?? null;
+  }
+
+  async resumeBatchAnalysis(jobId: string): Promise<BackendBatchAnalysisJob | null> {
+    if (!this._backendUrl) throw new Error('Backend not available');
+    const res = await this.fetchWithTimeout(`${this._backendUrl}/ai/batch-analysis/${encodeURIComponent(jobId)}/resume`, {
+      method: 'POST',
+      headers: this.getAuthHeaders(),
+    }, 8000);
+    if (res.status === 404) return null;
+    if (!res.ok) await this.throwTranslatedError(res, 'Resume batch AI analysis error');
+    const data = await res.json() as { job?: BackendBatchAnalysisJob | null };
+    return data.job ?? null;
+  }
+
+  async stopBatchAnalysis(jobId: string): Promise<BackendBatchAnalysisJob | null> {
+    if (!this._backendUrl) throw new Error('Backend not available');
+    const res = await this.fetchWithTimeout(`${this._backendUrl}/ai/batch-analysis/${encodeURIComponent(jobId)}/stop`, {
+      method: 'POST',
+      headers: this.getAuthHeaders(),
+    }, 8000);
+    if (res.status === 404) return null;
+    if (!res.ok) await this.throwTranslatedError(res, 'Stop batch AI analysis error');
+    const data = await res.json() as { job?: BackendBatchAnalysisJob | null };
+    return data.job ?? null;
+  }
+}
+
+export type BackendBatchAnalysisScope = 'all' | 'unanalyzed' | 'failed' | 'selected';
+export type BackendBatchAnalysisStatus = 'running' | 'paused' | 'completed' | 'stopped' | 'failed';
+
+export interface BackendBatchAnalysisJob {
+  jobId: string;
+  status: BackendBatchAnalysisStatus;
+  scope: BackendBatchAnalysisScope;
+  configId: string;
+  language: string;
+  total: number;
+  completed: number;
+  succeeded: number;
+  failed: number;
+  concurrency: number;
+  currentRepoFullName: string | null;
+  startedAt: string;
+  updatedAt: string;
+  finishedAt: string | null;
+  lastError: string | null;
+}
+
+export interface StartBackendBatchAnalysisPayload {
+  repositoryIds: number[];
+  configId: string;
+  scope?: BackendBatchAnalysisScope;
+  language?: string;
+  concurrency?: number;
+  requestsPerMinute?: number;
+  categories?: Array<{ id?: string; name: string; keywords?: string[]; isCustom?: boolean }>;
 }
 
 export const backend = new BackendAdapter();

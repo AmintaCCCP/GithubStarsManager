@@ -191,7 +191,9 @@
     "try-different-keywords-use-ai-search-for-semanti": "尝试使用不同的关键词、使用AI搜索进行语义匹配，或检查拼写。",
     "click-sync-to-load-your-starred-repositories": "点击同步加载您的星标仓库。",
     "switch-to-another-category-or-sync-to-load-more": "切换到其他分类，或使用同步加载更多仓库。",
-    "clear-all-filters": "清除全部筛选"
+    "clear-all-filters": "清除全部筛选",
+    "running-in-background": "后台运行",
+    "backend-reconnecting": "后端重连中…"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "取消Star确认",
@@ -223,13 +225,19 @@
     "failed": "失败",
     "unanalyzed": "未分析",
     "all": "全部",
-    "will-analyze-v1-repositories-with-ai-this-may-ta": "将对 {{v1}} 个仓库进行 AI 分析，这可能需要几分钟时间。是否继续？",
-    "will-analyze-v1-actiontext-repositories-with-ai": "将对 {{v1}} 个{{actionText}}仓库进行AI分析，这可能需要几分钟时间。是否继续？",
+    "will-analyze-v1-repositories-with-ai-this-may-ta": "将对 {{v1}} 个仓库进行 AI 分析，这可能需要几分钟时间。\n\n在前台分析期间请保持当前页面打开且设备不休眠，避免任务中断；已分析结果会实时保存，中断后下次可继续。是否继续？",
+    "will-analyze-v1-actiontext-repositories-with-ai": "将对 {{v1}} 个{{actionText}}仓库进行 AI 分析，这可能需要几分钟时间。\n\n在前台分析期间请保持当前页面打开且设备不休眠，避免任务中断；已分析结果会实时保存，中断后下次可选择「分析未分析」继续。是否继续？",
     "successfully-analyzed-successcount-repositories": "成功分析 {{successCount}} 个仓库，失败 {{failedCount}} 个 (平均响应: {{v3}}ms)",
     "ai-analysis-stopped-success-successcount-failed": "AI分析已停止！成功: {{successCount}}, 失败: {{failedCount}}",
     "ai-analysis-completed-success-successcount-faile": "AI分析完成！成功: {{successCount}}, 失败: {{failedCount}} (平均响应: {{v3}}ms)",
     "bulk-ai-analysis-failed": "批量AI分析失败",
-    "ai-analysis-failed-please-check-ai-configuration": "AI分析失败，请检查AI配置和网络连接。"
+    "ai-analysis-failed-please-check-ai-configuration": "AI分析失败，请检查AI配置和网络连接。",
+    "will-analyze-v1-repositories-in-backend": "将由后端在后台对 {{v1}} 个仓库执行 AI 分析，期间关闭网页或设备休眠不会中断任务，可随时回来查看进度或停止。是否继续？",
+    "will-analyze-v1-actiontext-repositories-in-backend": "将由后端在后台对 {{v1}} 个{{actionText}}仓库执行 AI 分析，期间关闭网页或设备休眠不会中断任务，可随时回来查看进度或停止。是否继续？",
+    "attached-to-running-backend-job": "检测到后端正在执行批量 AI 分析，已自动恢复进度显示。",
+    "backend-analysis-completed-success-failed": "后端 AI 分析完成！成功: {{successCount}}, 失败: {{failedCount}}",
+    "backend-unsupported-confirm-local": "当前连接的后端暂不支持后台批量分析。\n\n是否切换为前台执行（共 {{v1}} 个仓库）？前台分析期间请保持当前页面打开且设备不休眠，已分析结果会实时保存。",
+    "backend-poll-connection-lost": "暂时无法连接后端查看批量分析进度，正在继续重试…"
   },
   "useRepositoryCardActions": {
     "github-token-not-found-please-login-again": "GitHub token 未找到，请重新登录。",

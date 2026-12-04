@@ -191,7 +191,9 @@
     "try-different-keywords-use-ai-search-for-semanti": "Essayez d'utiliser différents mots-clés, utilisez la recherche AI ​​pour la correspondance sémantique ou vérifiez l'orthographe.",
     "click-sync-to-load-your-starred-repositories": "Cliquez sur Synchroniser pour charger votre référentiel favori.",
     "switch-to-another-category-or-sync-to-load-more": "Passez à d'autres catégories ou utilisez la synchronisation pour charger plus d'entrepôts.",
-    "clear-all-filters": "Supprimer tous les filtres"
+    "clear-all-filters": "Supprimer tous les filtres",
+    "running-in-background": "Arrière-plan",
+    "backend-reconnecting": "Reconnexion…"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Annuler la confirmation d'étoile",
@@ -223,13 +225,19 @@
     "failed": "échouer",
     "unanalyzed": "Non analysé",
     "all": "tous",
-    "will-analyze-v1-repositories-with-ai-this-may-ta": "L'analyse de l'IA sera effectuée sur {{v1}} entrepôts, ce qui peut prendre quelques minutes. Continuer?",
-    "will-analyze-v1-actiontext-repositories-with-ai": "L'analyse de l'IA sera effectuée sur {{v1}} {{actionText}} entrepôts, ce qui peut prendre quelques minutes. Continuer?",
+    "will-analyze-v1-repositories-with-ai-this-may-ta": "{{v1}} dépôts vont être analysés par l'IA, ce qui peut prendre quelques minutes.\n\nVeuillez garder cette page ouverte et éviter la mise en veille de l'appareil pendant l'exécution au premier plan. Les résultats terminés sont enregistrés en temps réel pour pouvoir reprendre en cas d'interruption. Continuer ?",
+    "will-analyze-v1-actiontext-repositories-with-ai": "{{v1}} dépôts ({{actionText}}) vont être analysés par l'IA, ce qui peut prendre quelques minutes.\n\nVeuillez garder cette page ouverte et éviter la mise en veille de l'appareil pendant l'exécution au premier plan. Les résultats terminés sont enregistrés en temps réel afin de pouvoir reprendre via « Analyser les non analysés ». Continuer ?",
     "successfully-analyzed-successcount-repositories": "Analyse réussie de {{successCount}} entrepôts, échec de {{failedCount}} (réponse moyenne : {{v3}} ms)",
     "ai-analysis-stopped-success-successcount-failed": "L'analyse de l'IA s'est arrêtée ! Succès : {{successCount}}, Échec : {{failedCount}}",
     "ai-analysis-completed-success-successcount-faile": "Analyse de l'IA terminée ! Succès : {{successCount}}, Échec : {{failedCount}} (Réponse moyenne : {{v3}} ms)",
     "bulk-ai-analysis-failed": "L'analyse de l'IA par lots a échoué",
-    "ai-analysis-failed-please-check-ai-configuration": "L'analyse de l'IA a échoué, veuillez vérifier la configuration de l'IA et la connexion réseau."
+    "ai-analysis-failed-please-check-ai-configuration": "L'analyse de l'IA a échoué, veuillez vérifier la configuration de l'IA et la connexion réseau.",
+    "will-analyze-v1-repositories-in-backend": "L'analyse IA de {{v1}} dépôts sera exécutée en arrière-plan sur le serveur. Vous pouvez fermer cette page ou mettre l'appareil en veille sans interrompre la tâche, puis revenir suivre la progression ou l'arrêter à tout moment. Continuer ?",
+    "will-analyze-v1-actiontext-repositories-in-backend": "L'analyse IA de {{v1}} dépôts ({{actionText}}) sera exécutée en arrière-plan sur le serveur. Vous pouvez fermer cette page ou mettre l'appareil en veille sans interrompre la tâche, puis revenir suivre la progression ou l'arrêter à tout moment. Continuer ?",
+    "attached-to-running-backend-job": "Reconnexion effectuée à la tâche d'analyse IA en arrière-plan en cours.",
+    "backend-analysis-completed-success-failed": "Analyse IA serveur terminée ! Réussis : {{successCount}}, Échecs : {{failedCount}}",
+    "backend-unsupported-confirm-local": "Le serveur connecté ne prend pas en charge l'analyse par lots en arrière-plan.\n\nExécuter au premier plan à la place ({{v1}} dépôts) ? Veuillez garder cette page ouverte et éviter la mise en veille de l'appareil ; les résultats sont enregistrés immédiatement.",
+    "backend-poll-connection-lost": "Impossible de joindre le serveur pour suivre la progression de l'analyse ; nouvelle tentative…"
   },
   "useRepositoryCardActions": {
     "github-token-not-found-please-login-again": "Jeton GitHub introuvable, veuillez vous reconnecter.",

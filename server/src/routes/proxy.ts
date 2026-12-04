@@ -3,6 +3,7 @@ import { getDb } from '../db/connection.js';
 import { encrypt, decrypt } from '../services/crypto.js';
 import { config } from '../config.js';
 import { proxyRequest, ProxyConfig, validateUrl, isPrivateOrLoopback } from '../services/proxyService.js';
+import { buildAiRequestTarget, normalizeReasoningEffort } from '../services/aiEndpoint.js';
 import { logger } from '../services/logger.js';
 
 function getProxyConfig(): ProxyConfig | null {
@@ -61,61 +62,6 @@ function relayRateLimitHeaders(res: import('express').Response, headers: Record<
       } catch { /* ignore invalid header name */ }
     }
   }
-}
-
-// Helper: build API URL handling base already ending in version prefix
-function buildApiUrl(baseUrl: string, pathWithVersion: string): string {
-  const baseUrlWithSlash = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
-  const versionPrefix = pathWithVersion.split('/')[0] || '';
-
-  try {
-    const base = new URL(baseUrlWithSlash);
-    const basePath = base.pathname.replace(/\/$/, '');
-
-    // 检测 baseUrl 是否已经以任何版本号结尾（v1, v2, v3, v1beta, v1alpha 等）
-    // 这样可以兼容火山引擎（/v3）、OpenAI（/v1）、Gemini（/v1beta）等不同版本号
-    const anyVersionPattern = /\/v\d+(?:beta|alpha)?$/;
-    const hasVersionInBase = anyVersionPattern.test(basePath);
-
-    if (hasVersionInBase) {
-      // baseUrl 已包含版本号，只补全端点路径（去掉版本号部分）
-      const endpointPath = pathWithVersion.includes('/')
-        ? pathWithVersion.split('/').slice(1).join('/')
-        : pathWithVersion;
-      return new URL(endpointPath, baseUrlWithSlash).toString();
-    }
-
-    if (versionPrefix) {
-      if (basePath.endsWith(`/${versionPrefix}`) && pathWithVersion.startsWith(`${versionPrefix}/`)) {
-        const rest = pathWithVersion.slice(versionPrefix.length + 1);
-        return new URL(rest, baseUrlWithSlash).toString();
-      }
-    }
-
-    return new URL(pathWithVersion, baseUrlWithSlash).toString();
-  } catch {
-    return `${baseUrlWithSlash}${pathWithVersion}`;
-  }
-}
-
-// openai-compatible 与前端 buildFinalApiUrl 保持同一补全规则：仅当 baseUrl
-// 正好是版本根地址（https://host/v1）时补全 /chat/completions，更长路径视为
-// 完整端点保持原样，避免直连与代理请求不同地址。
-function completeOpenAiCompatibleUrl(baseUrl: string): string {
-  // `/\/+$/` 这类带量词的正则会被 CodeQL 判为对不可控输入的多项式回溯。
-  let trimmed = baseUrl;
-  while (trimmed.endsWith('/')) trimmed = trimmed.slice(0, -1);
-  try {
-    const url = new URL(trimmed);
-    const pathname = url.pathname.replace(/\/$/, '');
-    if (/^\/v\d+(?:beta|alpha)?$/i.test(pathname)) {
-      url.pathname = `${pathname}/chat/completions`;
-      return url.toString();
-    }
-  } catch {
-    // 非 URL 形式保持原样，由请求阶段报错。
-  }
-  return trimmed;
 }
 
 // POST /api/proxy/github/*
@@ -270,11 +216,6 @@ router.post('/api/proxy/github-raw', async (req, res) => {
   }
 });
 
-function normalizeReasoningEffort(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  return value === 'minimal' ? 'low' : value;
-}
-
 // POST /api/proxy/ai
 // Accepts either { configId, body } (lookup from DB) or { config, body } (inline config for one-time requests)
 router.post('/api/proxy/ai', async (req, res) => {
@@ -333,47 +274,14 @@ router.post('/api/proxy/ai', async (req, res) => {
       return;
     }
 
-    let targetUrl: string;
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-    };
-
-    if (apiType === 'openai' || apiType === 'openai-responses' || apiType === 'openai-compatible' || apiType === 'deepseek' || apiType === 'mimo') {
-      // openai-compatible 类型与前端使用同一套版本根地址补全规则
-      targetUrl = apiType === 'openai-compatible'
-        ? completeOpenAiCompatibleUrl(baseUrl)
-        : buildApiUrl(baseUrl, apiType === 'openai-responses' ? 'v1/responses' : 'v1/chat/completions');
-      headers['Authorization'] = `Bearer ${apiKey}`;
-    } else if (apiType === 'claude') {
-      targetUrl = buildApiUrl(baseUrl, 'v1/messages');
-      headers['x-api-key'] = apiKey;
-      headers['anthropic-version'] = '2023-06-01';
-    } else {
-      // gemini
-      const rawModel = model.trim();
-      const modelName = rawModel.startsWith('models/') ? rawModel.slice('models/'.length) : rawModel;
-      const path = `v1beta/models/${encodeURIComponent(modelName)}:generateContent`;
-      targetUrl = buildApiUrl(baseUrl, path);
-      const urlObj = new URL(targetUrl);
-      urlObj.searchParams.set('key', apiKey);
-      targetUrl = urlObj.toString();
-    }
-
-    // DeepSeek Reasoner does not support the reasoning parameter
-    const isDeepSeekReasoner = model.trim() === 'deepseek-reasoner';
-    const effectiveRequestBody = (
-      reasoningEffort
-      && !isDeepSeekReasoner
-      && typeof requestBody === 'object'
-      && requestBody !== null
-      && (apiType === 'openai' || apiType === 'openai-responses' || apiType === 'openai-compatible' || apiType === 'deepseek' || apiType === 'mimo')
-      && !('reasoning' in requestBody)
-    )
-      ? { ...requestBody, reasoning: { effort: reasoningEffort } }
-      : requestBody;
-
-    const timeout = apiType === 'openai-responses' || !!reasoningEffort ? 600000 : 60000;
+    const { targetUrl, headers, effectiveRequestBody, timeout } = buildAiRequestTarget({
+      apiType,
+      baseUrl,
+      apiKey,
+      model,
+      reasoningEffort,
+      requestBody,
+    });
 
     // 用户配置的 AI 服务（无论为已保存的 configId 还是测试连接的内联 config）均来自受信任的用户输入，
     // 放行回环/私有网段（如本地 Ollama 127.0.0.1、局域网服务等），支持 HTTP 与 HTTPS。

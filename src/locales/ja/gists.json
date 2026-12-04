@@ -92,7 +92,7 @@
     "ai-service-configuration-is-incomplete-please-ch": "AIサービスの設定が不完全です。設定を確認してください。",
     "no-gists-need-analysis-in-the-current-list": "現在のリストには分析が必要な要点はありません",
     "batch-ai-analysis": "バッチ AI 分析",
-    "analyze-v1-gists-continue": "{{v1}} 個の要点が分析されます。続行しますか?",
+    "analyze-v1-gists-continue": "{{v1}} 件の gist を分析します。実行中はページを開いたまま端末をスリープさせないでください。完了した結果は即時保存されます。続行しますか？",
     "ai-analysis-done-success-succeeded-failed-failed": "AI 分析が完了しました: 成功 {{success}}、失敗 {{failed}}",
     "github-gist-api-is-temporarily-unavailable-openi": "GitHub Gist API は一時的に利用できなくなっており、キャッシュされたデータを使用して開かれています。ファイルの内容はオンデマンドでロードされます。",
     "failed-to-load-gist-details-v1": "要点の詳細を取得できませんでした{{v1}}",

@@ -6,12 +6,15 @@ import { useAppStore } from '../../../store/useAppStore';
 import { useDialog } from '../../../hooks/useDialog';
 import { AIAnalysisOptimizer, type AnalysisResult } from '../../../services/aiAnalysisOptimizer';
 import { AIService } from '../../../services/aiService';
+import { backend, type BackendBatchAnalysisJob } from '../../../services/backendAdapter';
+import { shouldBypassBackend } from '../../../services/routeMode';
 import { createGitHubApiService } from '../../../services/githubApiFactory';
-import { forceSyncToBackend } from '../../../services/autoSync';
+import { forceSyncToBackend, syncFromBackend } from '../../../services/autoSync';
 import { buildCategoryHints, resolveCategoryAssignment } from '../../../utils/categoryUtils';
 import { applyAnalysisFailure, applyAnalysisSuccess } from '../application/repositoryPatches';
 
 export type RepositoryAnalysisScope = 'all' | 'unanalyzed' | 'failed' | 'selected';
+export type RepositoryAnalysisExecutionMode = 'local' | 'backend' | null;
 
 interface UseRepositoryAnalysisJobOptions {
   allCategories: Category[];
@@ -30,8 +33,13 @@ export interface RepositoryAnalysisJob {
   requestStop: () => Promise<boolean>;
   isRunning: boolean;
   isPaused: boolean;
+  executionMode: RepositoryAnalysisExecutionMode;
+  backendConnectionLost: boolean;
   progress: { current: number; total: number };
 }
+
+const BACKEND_POLL_INTERVAL_MS = 2000;
+const POLL_FAILURE_NOTICE_THRESHOLD = 2;
 
 const createOptimizer = (concurrency?: number, requestsPerMinute?: number) => new AIAnalysisOptimizer({
   initialConcurrency: concurrency || 3,
@@ -48,10 +56,14 @@ const createOptimizer = (concurrency?: number, requestsPerMinute?: number) => ne
   },
 });
 
+const isTerminalBackendStatus = (status: BackendBatchAnalysisJob['status']): boolean => (
+  status === 'completed' || status === 'stopped' || status === 'failed'
+);
+
 /**
- * Owns the lifecycle of one RepositoryList batch-analysis job. The hook keeps
- * the optimizer instance in a ref so pause, resume, stop, and unmount cleanup
- * always affect the active job without putting a mutable job in the store.
+ * Owns the lifecycle of one RepositoryList batch-analysis job. Supports both
+ * local foreground execution (with sleep/unload reminders) and asynchronous
+ * backend execution when connected to a compatible server.
  */
 export const useRepositoryAnalysisJob = ({
   allCategories,
@@ -76,44 +88,244 @@ export const useRepositoryAnalysisJob = ({
 
   const { toast, confirm } = useDialog();
   const optimizerRef = useRef<AIAnalysisOptimizer | null>(null);
+  const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const activeBackendJobIdRef = useRef<string | null>(null);
+  const finishingJobIdRef = useRef<string | null>(null);
+  const consecutivePollFailuresRef = useRef(0);
+  const lastSyncedCompletedRef = useRef(0);
+  const executionModeRef = useRef<RepositoryAnalysisExecutionMode>(null);
   const isRunningRef = useRef(false);
   const isPausedRef = useRef(false);
   const stopRequestedRef = useRef(false);
   const mountedRef = useRef(true);
   const [isRunning, setIsRunning] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
+  const [executionMode, setExecutionMode] = useState<RepositoryAnalysisExecutionMode>(null);
+  const [backendConnectionLost, setBackendConnectionLost] = useState(false);
   const [progress, setProgress] = useState({ current: 0, total: 0 });
 
   const t = useT('repositories');
 
+  const clearPollTimer = useCallback(() => {
+    if (pollTimerRef.current !== null) {
+      clearTimeout(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
+  }, []);
+
   const resetVisibleState = useCallback(() => {
+    clearPollTimer();
+    activeBackendJobIdRef.current = null;
+    finishingJobIdRef.current = null;
+    consecutivePollFailuresRef.current = 0;
+    lastSyncedCompletedRef.current = 0;
+    executionModeRef.current = null;
     setLoading(false);
     setAnalysisProgress({ current: 0, total: 0 });
     if (mountedRef.current) {
       setIsRunning(false);
+      setExecutionMode(null);
+      setBackendConnectionLost(false);
       isPausedRef.current = false;
       setIsPaused(false);
       setProgress({ current: 0, total: 0 });
     }
-  }, [setAnalysisProgress, setLoading]);
+  }, [clearPollTimer, setAnalysisProgress, setLoading]);
+
+  const finishBackendJob = useCallback(async (job: BackendBatchAnalysisJob) => {
+    if (finishingJobIdRef.current === job.jobId) return;
+    finishingJobIdRef.current = job.jobId;
+    clearPollTimer();
+
+    try {
+      await syncFromBackend();
+    } catch (error) {
+      console.warn('Failed to sync backend analysis results:', error);
+    }
+
+    if (!mountedRef.current || activeBackendJobIdRef.current !== job.jobId) {
+      if (finishingJobIdRef.current === job.jobId) {
+        finishingJobIdRef.current = null;
+      }
+      return;
+    }
+
+    if (job.status === 'stopped') {
+      toast(
+        t('useRepositoryAnalysisJob.ai-analysis-stopped-success-successcount-failed', {
+          successCount: job.succeeded,
+          failedCount: job.failed,
+        }),
+        'success',
+      );
+    } else if (job.status === 'failed') {
+      toast(
+        t('useRepositoryAnalysisJob.ai-analysis-failed-please-check-ai-configuration'),
+        'error',
+      );
+    } else {
+      toast(
+        t('useRepositoryAnalysisJob.backend-analysis-completed-success-failed', {
+          successCount: job.succeeded,
+          failedCount: job.failed,
+        }),
+        job.failed > 0 ? 'error' : 'success',
+      );
+    }
+
+    stopRequestedRef.current = false;
+    resetVisibleState();
+    isRunningRef.current = false;
+  }, [clearPollTimer, resetVisibleState, t, toast]);
+
+  const scheduleBackendPoll = useCallback((jobId: string) => {
+    clearPollTimer();
+    pollTimerRef.current = setTimeout(async () => {
+      if (!mountedRef.current || activeBackendJobIdRef.current !== jobId) return;
+      try {
+        const res = await backend.getBatchAnalysisStatus();
+        if (!mountedRef.current || activeBackendJobIdRef.current !== jobId) return;
+
+        if (consecutivePollFailuresRef.current > 0) {
+          consecutivePollFailuresRef.current = 0;
+          setBackendConnectionLost(false);
+        }
+
+        const latest = res.job;
+        if (!latest || latest.jobId !== jobId) {
+          resetVisibleState();
+          isRunningRef.current = false;
+          return;
+        }
+
+        const nextPaused = latest.status === 'paused';
+        isPausedRef.current = nextPaused;
+        setIsPaused(nextPaused);
+        setAnalysisProgress({ current: latest.completed, total: latest.total });
+        setProgress({ current: latest.completed, total: latest.total });
+
+        if (isTerminalBackendStatus(latest.status)) {
+          await finishBackendJob(latest);
+          return;
+        }
+
+        if (latest.completed > lastSyncedCompletedRef.current) {
+          lastSyncedCompletedRef.current = latest.completed;
+          void syncFromBackend();
+        }
+      } catch (error) {
+        console.warn('Backend batch analysis poll error:', error);
+        if (mountedRef.current && activeBackendJobIdRef.current === jobId) {
+          consecutivePollFailuresRef.current += 1;
+          if (consecutivePollFailuresRef.current >= POLL_FAILURE_NOTICE_THRESHOLD) {
+            setBackendConnectionLost(true);
+            if (consecutivePollFailuresRef.current === POLL_FAILURE_NOTICE_THRESHOLD) {
+              toast(t('useRepositoryAnalysisJob.backend-poll-connection-lost'), 'warning');
+            }
+          }
+        }
+      }
+
+      if (mountedRef.current && activeBackendJobIdRef.current === jobId) {
+        scheduleBackendPoll(jobId);
+      }
+    }, BACKEND_POLL_INTERVAL_MS);
+  }, [clearPollTimer, finishBackendJob, resetVisibleState, setAnalysisProgress, t, toast]);
+
+  const attachBackendJob = useCallback((job: BackendBatchAnalysisJob, notifyExisting = false) => {
+    clearPollTimer();
+    activeBackendJobIdRef.current = job.jobId;
+    finishingJobIdRef.current = null;
+    consecutivePollFailuresRef.current = 0;
+    lastSyncedCompletedRef.current = job.completed;
+    executionModeRef.current = 'backend';
+    isRunningRef.current = true;
+    const paused = job.status === 'paused';
+    isPausedRef.current = paused;
+    stopRequestedRef.current = false;
+
+    setLoading(true);
+    setAnalysisProgress({ current: job.completed, total: job.total });
+    if (mountedRef.current) {
+      setExecutionMode('backend');
+      setBackendConnectionLost(false);
+      setIsRunning(true);
+      setIsPaused(paused);
+      setProgress({ current: job.completed, total: job.total });
+    }
+    if (notifyExisting) {
+      toast(t('useRepositoryAnalysisJob.attached-to-running-backend-job'), 'info');
+    }
+    scheduleBackendPoll(job.jobId);
+  }, [clearPollTimer, scheduleBackendPoll, setAnalysisProgress, setLoading, t, toast]);
+
+  // 页面加载或切回视图时，若后端仍有活跃批量任务则自动恢复进度接管
+  useEffect(() => {
+    if (!backend.isAvailable || shouldBypassBackend()) return;
+    let cancelled = false;
+    void backend.getBatchAnalysisStatus()
+      .then((res) => {
+        if (cancelled || !mountedRef.current || isRunningRef.current) return;
+        const activeJob = res.job;
+        if (activeJob && !isTerminalBackendStatus(activeJob.status)) {
+          attachBackendJob(activeJob);
+        }
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [attachBackendJob]);
+
+  // 仅本地前台分析期间防误关页面；后端任务允许关闭页面或睡眠
+  useEffect(() => {
+    if (!isRunning || executionMode !== 'local' || typeof window === 'undefined') return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, [executionMode, isRunning]);
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      optimizerRef.current?.abort();
-      optimizerRef.current = null;
+      clearPollTimer();
+      activeBackendJobIdRef.current = null;
+      finishingJobIdRef.current = null;
+      consecutivePollFailuresRef.current = 0;
+      if (optimizerRef.current) {
+        optimizerRef.current.abort();
+        optimizerRef.current = null;
+      }
+      executionModeRef.current = null;
       isRunningRef.current = false;
       isPausedRef.current = false;
       stopRequestedRef.current = false;
       setLoading(false);
       setAnalysisProgress({ current: 0, total: 0 });
     };
-  }, [setAnalysisProgress, setLoading]);
+  }, [clearPollTimer, setAnalysisProgress, setLoading]);
 
   const pause = useCallback(() => {
+    if (!isRunningRef.current || isPausedRef.current) return;
+
+    if (executionModeRef.current === 'backend') {
+      const jobId = activeBackendJobIdRef.current;
+      if (!jobId) return;
+      isPausedRef.current = true;
+      setIsPaused(true);
+      void backend.pauseBatchAnalysis(jobId).catch(() => undefined);
+      return;
+    }
+
     const optimizer = optimizerRef.current;
-    if (!isRunningRef.current || !optimizer || isPausedRef.current) return;
+    if (!optimizer) return;
     optimizer.pause();
     isPausedRef.current = true;
     setIsPaused(true);
@@ -121,23 +333,64 @@ export const useRepositoryAnalysisJob = ({
   }, []);
 
   const resume = useCallback(() => {
+    if (!isRunningRef.current || !isPausedRef.current) return;
+
+    if (executionModeRef.current === 'backend') {
+      const jobId = activeBackendJobIdRef.current;
+      if (!jobId) return;
+      isPausedRef.current = false;
+      setIsPaused(false);
+      void backend.resumeBatchAnalysis(jobId).catch(() => undefined);
+      return;
+    }
+
     const optimizer = optimizerRef.current;
-    if (!isRunningRef.current || !optimizer || !isPausedRef.current) return;
+    if (!optimizer) return;
     optimizer.resume();
     isPausedRef.current = false;
     setIsPaused(false);
     console.log('Analysis resumed');
   }, []);
 
+  const stopBackendJob = useCallback(async (jobId: string) => {
+    try {
+      const job = await backend.stopBatchAnalysis(jobId);
+      if (!mountedRef.current || activeBackendJobIdRef.current !== jobId) return false;
+      if (!job || !isTerminalBackendStatus(job.status)) {
+        throw new Error('Backend did not confirm a terminal batch analysis status');
+      }
+      await finishBackendJob(job);
+      return job.status === 'stopped';
+    } catch (error) {
+      console.error('Failed to stop backend batch analysis:', error);
+      if (mountedRef.current && activeBackendJobIdRef.current === jobId) {
+        toast(t('settings:useMcpActions.operation-failed'), 'error');
+      }
+      return false;
+    }
+  }, [finishBackendJob, t, toast]);
+
   const requestStop = useCallback(async () => {
     if (!isRunningRef.current) return false;
+    const backendJobId = activeBackendJobIdRef.current;
 
     const confirmed = await confirm(
       t('useRepositoryAnalysisJob.stop-ai-analysis'),
       t('useRepositoryAnalysisJob.are-you-sure-you-want-to-stop-ai-analysis-analyz'),
       { type: 'warning' },
     );
-    if (!confirmed || !isRunningRef.current) return false;
+    if (!confirmed || !mountedRef.current || !isRunningRef.current) return false;
+    if (backendJobId && activeBackendJobIdRef.current !== backendJobId) return false;
+
+    if (executionModeRef.current === 'backend') {
+      const jobId = activeBackendJobIdRef.current;
+      // 尚在同步或提交途中、尚未拿到 jobId 时，仅标记 stopRequestedRef，交由 run() 消费退出
+      if (!jobId) {
+        stopRequestedRef.current = true;
+        return true;
+      }
+      return stopBackendJob(jobId);
+    }
 
     stopRequestedRef.current = true;
     optimizerRef.current?.abort();
@@ -147,70 +400,27 @@ export const useRepositoryAnalysisJob = ({
     }
     console.log('Stop requested by user');
     return true;
-  }, [confirm, t]);
+  }, [confirm, stopBackendJob, t]);
 
-  const run = useCallback(async ({
+  const runLocalOptimizer = useCallback(async ({
     repositories,
     scope,
     syncOnComplete,
-  }: RunRepositoryAnalysisOptions) => {
-    if (isRunningRef.current) return false;
-
-    if (!githubToken) {
-      toast(t('useRepositoryAnalysisJob.github-token-not-found-please-login-again'), 'error');
-      return false;
-    }
-
-    const activeConfig = aiConfigs.find((config) => config.id === activeAIConfig);
-    if (!activeConfig) {
-      toast(t('useRepositoryAnalysisJob.please-configure-ai-service-in-settings-first'), 'error');
-      return false;
-    }
-
-    if (scope !== 'selected' && (activeConfig.apiKeyStatus === 'decrypt_failed' || activeConfig.apiKeyStatus === 'empty')) {
-      toast(t('useRepositoryAnalysisJob.the-ai-service-api-key-could-not-be-decrypted-or'), 'error');
-      return false;
-    }
-
-    if (scope !== 'selected' && (!activeConfig.baseUrl || !activeConfig.apiKey || !activeConfig.model)) {
-      toast(t('useRepositoryAnalysisJob.ai-service-configuration-is-incomplete-please-ch'), 'error');
-      return false;
-    }
-
-    if (repositories.length === 0) {
-      const message = scope === 'failed'
-        ? t('useRepositoryAnalysisJob.no-failed-repositories-to-re-analyze')
-        : scope === 'unanalyzed'
-          ? t('useRepositoryAnalysisJob.all-repositories-have-been-analyzed')
-          : t('useRepositoryAnalysisJob.no-repositories-to-analyze');
-      toast(message, 'info');
-      return false;
-    }
-
-    const actionText = scope === 'failed'
-      ? (t('useRepositoryAnalysisJob.failed'))
-      : scope === 'unanalyzed'
-        ? (t('useRepositoryAnalysisJob.unanalyzed'))
-        : (t('useRepositoryAnalysisJob.all'));
-    const confirmationMessage = scope === 'selected'
-      ? (t('useRepositoryAnalysisJob.will-analyze-v1-repositories-with-ai-this-may-ta', { v1: repositories.length }))
-      : (t('useRepositoryAnalysisJob.will-analyze-v1-actiontext-repositories-with-ai', { v1: repositories.length, actionText: actionText }));
-
-    const confirmed = await confirm(
-      t('useRepositoryAnalysisJob.ai-analysis-confirmation'),
-      confirmationMessage,
-      { type: 'warning' },
-    );
-    if (!confirmed) return false;
-
+    activeConfig,
+  }: RunRepositoryAnalysisOptions & {
+    activeConfig: NonNullable<ReturnType<typeof aiConfigs.find>>;
+  }): Promise<boolean> => {
     const optimizer = createOptimizer(activeConfig.concurrency, activeConfig.requestsPerMinute);
     optimizerRef.current = optimizer;
+    executionModeRef.current = 'local';
     stopRequestedRef.current = false;
     isPausedRef.current = false;
     isRunningRef.current = true;
     setLoading(true);
     setAnalysisProgress({ current: 0, total: repositories.length });
     if (mountedRef.current) {
+      setExecutionMode('local');
+      setBackendConnectionLost(false);
       setIsRunning(true);
       setIsPaused(false);
       setProgress({ current: 0, total: repositories.length });
@@ -220,7 +430,7 @@ export const useRepositoryAnalysisJob = ({
     let failedCount = 0;
 
     try {
-      const githubApi = createGitHubApiService(githubToken);
+      const githubApi = createGitHubApiService(githubToken!);
       const aiService = new AIService(activeConfig, language);
       const categoryNames = allCategories.filter((category) => category.id !== 'all').map((category) => category.name);
       const aiCategoryHints = buildCategoryHints(allCategories);
@@ -276,14 +486,14 @@ export const useRepositoryAnalysisJob = ({
 
       if (scope === 'selected') {
         toast(
-          t('useRepositoryAnalysisJob.successfully-analyzed-successcount-repositories', { successCount: successCount, failedCount: failedCount, v3: stats.averageResponseTime }),
+          t('useRepositoryAnalysisJob.successfully-analyzed-successcount-repositories', { successCount, failedCount, v3: stats.averageResponseTime }),
           failedCount > 0 ? 'error' : 'success',
         );
       } else {
         toast(
           stopRequestedRef.current
-            ? (t('useRepositoryAnalysisJob.ai-analysis-stopped-success-successcount-failed', { successCount: successCount, failedCount: failedCount }))
-            : (t('useRepositoryAnalysisJob.ai-analysis-completed-success-successcount-faile', { successCount: successCount, failedCount: failedCount, v3: stats.averageResponseTime })),
+            ? (t('useRepositoryAnalysisJob.ai-analysis-stopped-success-successcount-failed', { successCount, failedCount }))
+            : (t('useRepositoryAnalysisJob.ai-analysis-completed-success-successcount-faile', { successCount, failedCount, v3: stats.averageResponseTime })),
           'success',
         );
       }
@@ -305,7 +515,197 @@ export const useRepositoryAnalysisJob = ({
         resetVisibleState();
       }
     }
-  }, [aiConfigs, activeAIConfig, allCategories, confirm, githubToken, language, resetVisibleState, setAnalysisProgress, setLoading, t, toast, updateRepository]);
+  }, [allCategories, githubToken, language, resetVisibleState, setAnalysisProgress, setLoading, t, toast, updateRepository]);
+
+  const run = useCallback(async ({
+    repositories,
+    scope,
+    syncOnComplete,
+  }: RunRepositoryAnalysisOptions) => {
+    if (isRunningRef.current) return false;
+
+    if (!githubToken) {
+      toast(t('useRepositoryAnalysisJob.github-token-not-found-please-login-again'), 'error');
+      return false;
+    }
+
+    const activeConfig = aiConfigs.find((config) => config.id === activeAIConfig);
+    if (!activeConfig) {
+      toast(t('useRepositoryAnalysisJob.please-configure-ai-service-in-settings-first'), 'error');
+      return false;
+    }
+
+    if (scope !== 'selected' && (activeConfig.apiKeyStatus === 'decrypt_failed' || activeConfig.apiKeyStatus === 'empty')) {
+      toast(t('useRepositoryAnalysisJob.the-ai-service-api-key-could-not-be-decrypted-or'), 'error');
+      return false;
+    }
+
+    if (scope !== 'selected' && (!activeConfig.baseUrl || !activeConfig.apiKey || !activeConfig.model)) {
+      toast(t('useRepositoryAnalysisJob.ai-service-configuration-is-incomplete-please-ch'), 'error');
+      return false;
+    }
+
+    if (repositories.length === 0) {
+      const message = scope === 'failed'
+        ? t('useRepositoryAnalysisJob.no-failed-repositories-to-re-analyze')
+        : scope === 'unanalyzed'
+          ? t('useRepositoryAnalysisJob.all-repositories-have-been-analyzed')
+          : t('useRepositoryAnalysisJob.no-repositories-to-analyze');
+      toast(message, 'info');
+      return false;
+    }
+
+    const canUseBackend = Boolean(backend.isAvailable && !shouldBypassBackend());
+    const actionText = scope === 'failed'
+      ? (t('useRepositoryAnalysisJob.failed'))
+      : scope === 'unanalyzed'
+        ? (t('useRepositoryAnalysisJob.unanalyzed'))
+        : (t('useRepositoryAnalysisJob.all'));
+
+    const confirmationMessage = canUseBackend
+      ? (scope === 'selected'
+          ? t('useRepositoryAnalysisJob.will-analyze-v1-repositories-in-backend', { v1: repositories.length })
+          : t('useRepositoryAnalysisJob.will-analyze-v1-actiontext-repositories-in-backend', { v1: repositories.length, actionText }))
+      : (scope === 'selected'
+          ? t('useRepositoryAnalysisJob.will-analyze-v1-repositories-with-ai-this-may-ta', { v1: repositories.length })
+          : t('useRepositoryAnalysisJob.will-analyze-v1-actiontext-repositories-with-ai', { v1: repositories.length, actionText }));
+
+    const confirmed = await confirm(
+      t('useRepositoryAnalysisJob.ai-analysis-confirmation'),
+      confirmationMessage,
+      { type: 'warning' },
+    );
+    if (!confirmed || !mountedRef.current || isRunningRef.current) return false;
+
+    if (canUseBackend) {
+      executionModeRef.current = 'backend';
+      stopRequestedRef.current = false;
+      isRunningRef.current = true;
+      setLoading(true);
+      setAnalysisProgress({ current: 0, total: repositories.length });
+      if (mountedRef.current) {
+        setExecutionMode('backend');
+        setBackendConnectionLost(false);
+        setIsRunning(true);
+        setIsPaused(false);
+        setProgress({ current: 0, total: repositories.length });
+      }
+
+      try {
+        const { job: currentJob } = await backend.getBatchAnalysisStatus();
+        if (!mountedRef.current) return false;
+        if (!stopRequestedRef.current && currentJob && !isTerminalBackendStatus(currentJob.status)) {
+          attachBackendJob(currentJob, true);
+          return true;
+        }
+        if (!stopRequestedRef.current) {
+          await forceSyncToBackend({ reportFailures: true });
+        }
+
+        if (!mountedRef.current) return false;
+        if (stopRequestedRef.current) {
+          stopRequestedRef.current = false;
+          isRunningRef.current = false;
+          resetVisibleState();
+          toast(
+            t('useRepositoryAnalysisJob.ai-analysis-stopped-success-successcount-failed', {
+              successCount: 0,
+              failedCount: 0,
+            }),
+            'success',
+          );
+          return false;
+        }
+
+        const startResult = await backend.startBatchAnalysis({
+          repositoryIds: repositories.map((repo) => repo.id),
+          configId: activeConfig.id,
+          scope,
+          language,
+          concurrency: activeConfig.concurrency,
+          requestsPerMinute: activeConfig.requestsPerMinute,
+          categories: allCategories
+            .filter((cat) => cat.id !== 'all')
+            .map((cat) => ({
+              id: cat.id,
+              name: cat.name,
+              keywords: cat.keywords,
+              isCustom: cat.isCustom,
+            })),
+        });
+
+        if (!mountedRef.current) return false;
+        if (startResult.supported && startResult.job) {
+          const shouldStop = stopRequestedRef.current && !startResult.alreadyRunning;
+          attachBackendJob(startResult.job, Boolean(startResult.alreadyRunning));
+          if (shouldStop) {
+            return !(await stopBackendJob(startResult.job.jobId));
+          }
+          return true;
+        }
+
+        if (stopRequestedRef.current) {
+          stopRequestedRef.current = false;
+          isRunningRef.current = false;
+          resetVisibleState();
+          if (mountedRef.current) {
+            toast(
+              t('useRepositoryAnalysisJob.ai-analysis-stopped-success-successcount-failed', {
+                successCount: 0,
+                failedCount: 0,
+              }),
+              'success',
+            );
+          }
+          return false;
+        }
+
+        // 旧版后端未实现异步任务接口：先释放占位态，再重新确认是否切换至前台运行
+        isRunningRef.current = false;
+        resetVisibleState();
+        if (!mountedRef.current) return false;
+
+        const confirmLocalFallback = await confirm(
+          t('useRepositoryAnalysisJob.ai-analysis-confirmation'),
+          t('useRepositoryAnalysisJob.backend-unsupported-confirm-local', { v1: repositories.length }),
+          { type: 'warning' },
+        );
+        if (!confirmLocalFallback || !mountedRef.current) {
+          return false;
+        }
+      } catch (error) {
+        console.error('Failed to start backend batch analysis:', error);
+        if (!mountedRef.current) return false;
+        stopRequestedRef.current = false;
+        isRunningRef.current = false;
+        resetVisibleState();
+        toast(
+          scope === 'selected'
+            ? t('useRepositoryAnalysisJob.bulk-ai-analysis-failed')
+            : t('useRepositoryAnalysisJob.ai-analysis-failed-please-check-ai-configuration'),
+          'error',
+        );
+        return false;
+      }
+    }
+
+    return runLocalOptimizer({ repositories, scope, syncOnComplete, activeConfig });
+  }, [
+    activeAIConfig,
+    aiConfigs,
+    allCategories,
+    attachBackendJob,
+    confirm,
+    githubToken,
+    language,
+    resetVisibleState,
+    runLocalOptimizer,
+    setAnalysisProgress,
+    setLoading,
+    stopBackendJob,
+    t,
+    toast,
+  ]);
 
   return useMemo(() => ({
     run,
@@ -314,6 +714,8 @@ export const useRepositoryAnalysisJob = ({
     requestStop,
     isRunning,
     isPaused,
+    executionMode,
+    backendConnectionLost,
     progress,
-  }), [isPaused, isRunning, pause, progress, requestStop, resume, run]);
+  }), [backendConnectionLost, executionMode, isPaused, isRunning, pause, progress, requestStop, resume, run]);
 };

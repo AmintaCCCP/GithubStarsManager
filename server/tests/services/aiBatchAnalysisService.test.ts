@@ -1,0 +1,331 @@
+import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-batch-svc-'));
+process.env.DB_PATH = path.join(tmpDir, 'data.db');
+process.env.ENCRYPTION_KEY = 'a'.repeat(64);
+process.env.API_SECRET = 'test-batch-svc-secret';
+
+const conn = await import('../../src/db/connection.js');
+const migrations = await import('../../src/db/migrations.js');
+const { config } = await import('../../src/config.js');
+const { encrypt } = await import('../../src/services/crypto.js');
+const {
+  startBatchAnalysisJob,
+  getCurrentBatchAnalysisJob,
+  pauseBatchAnalysisJob,
+  resumeBatchAnalysisJob,
+  stopBatchAnalysisJob,
+  resetBatchAnalysisJobsForTest,
+  BatchAnalysisConflictError,
+  BatchAnalysisValidationError,
+  UpstreamRateLimitError,
+  parseRepositoryAIResponse,
+} = await import('../../src/services/aiBatchAnalysisService.js');
+
+function seedAiConfig(profileId = 'default', id = 'ai-1'): void {
+  conn.runWithProfileDb(profileId, () => {
+    const db = conn.getDb();
+    db.prepare(`
+      INSERT OR REPLACE INTO ai_configs (id, name, api_type, base_url, api_key_encrypted, model, is_active, concurrency)
+      VALUES (?, ?, ?, ?, ?, ?, 1, 2)
+    `).run(id, 'Test AI', 'openai', 'https://ai.example.com/v1', encrypt('secret-key', config.encryptionKey), 'gpt-4o-mini');
+  });
+}
+
+function seedRepo(
+  id: number,
+  fullName: string,
+  options: { categoryLocked?: boolean; customCategory?: string | null; aiSummary?: string | null } = {},
+  profileId = 'default',
+): void {
+  const [owner, name] = fullName.split('/');
+  conn.runWithProfileDb(profileId, () => {
+    const db = conn.getDb();
+    db.prepare(`
+      INSERT OR REPLACE INTO repositories (
+        id, name, full_name, description, html_url, stargazers_count, language,
+        owner_login, owner_avatar_url, topics, ai_summary, custom_category, category_locked, analysis_failed
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+    `).run(
+      id,
+      name,
+      fullName,
+      'A helpful repo',
+      `https://github.com/${fullName}`,
+      100,
+      'TypeScript',
+      owner,
+      `https://github.com/${owner}.png`,
+      '[]',
+      options.aiSummary ?? null,
+      options.customCategory ?? null,
+      options.categoryLocked ? 1 : 0,
+    );
+  });
+}
+
+async function waitUntil(predicate: () => boolean, timeoutMs = 3000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (predicate()) return;
+    await new Promise((r) => setTimeout(r, 15));
+  }
+  throw new Error('Timed out waiting for condition');
+}
+
+describe('aiBatchAnalysisService', () => {
+  beforeAll(() => {
+    const db = conn.getDb();
+    migrations.runMigrations(db);
+    seedAiConfig('default');
+  });
+
+  afterEach(() => {
+    resetBatchAnalysisJobsForTest();
+    conn.runWithProfileDb('default', () => {
+      conn.getDb().prepare('DELETE FROM repositories').run();
+    });
+  });
+
+  afterAll(() => {
+    resetBatchAnalysisJobsForTest();
+    conn.closeDb();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it('parses thinking-tagged JSON and rejects prompt restatement', () => {
+    const ok = parseRepositoryAIResponse('<think>reasoning</think>\n```json\n{"summary":"Fast terminal multiplexer","tags":["CLI","Tool"],"platforms":["mac","linux","invalid"]}\n```', 'en');
+    expect(ok).toEqual({
+      isValid: true,
+      summary: 'Fast terminal multiplexer',
+      tags: ['CLI', 'Tool'],
+      platforms: ['mac', 'linux'],
+    });
+
+    const bad = parseRepositoryAIResponse('{"summary":"我们被要求只输出JSON","tags":[],"platforms":[]}', 'zh');
+    expect(bad.isValid).toBe(false);
+  });
+
+  it('analyzes repositories, persists results per repo, and preserves locked categories', async () => {
+    seedRepo(1, 'acme/locked-repo', { categoryLocked: true, customCategory: 'KeepMe' });
+    seedRepo(2, 'acme/cli-repo', { categoryLocked: false, customCategory: null });
+
+    const job = startBatchAnalysisJob(
+      {
+        repositoryIds: [1, 2],
+        configId: 'ai-1',
+        language: 'zh',
+        concurrency: 2,
+        categories: [{ id: 'c1', name: '命令行工具', keywords: ['cli'], isCustom: true }],
+      },
+      'default',
+      {
+        fetchReadme: async (repo) => `# ${repo.full_name}`,
+        invokeAi: async () => JSON.stringify({
+          summary: '好用的命令行开发工具',
+          tags: ['CLI', '工具'],
+          platforms: ['mac', 'linux'],
+        }),
+        waitMs: async () => undefined,
+      },
+    );
+
+    await waitUntil(() => getCurrentBatchAnalysisJob('default')?.status === 'completed');
+    const done = getCurrentBatchAnalysisJob('default')!;
+    expect(done.jobId).toBe(job.jobId);
+    expect(done.succeeded).toBe(2);
+    expect(done.failed).toBe(0);
+
+    const db = conn.getDb();
+    const row1 = db.prepare('SELECT ai_summary, custom_category, category_locked, analysis_failed FROM repositories WHERE id = 1').get() as Record<string, unknown>;
+    expect(row1.ai_summary).toBe('好用的命令行开发工具');
+    expect(row1.custom_category).toBe('KeepMe');
+    expect(row1.category_locked).toBe(1);
+    expect(row1.analysis_failed).toBe(0);
+
+    const row2 = db.prepare('SELECT ai_summary, custom_category, analysis_failed FROM repositories WHERE id = 2').get() as Record<string, unknown>;
+    expect(row2.ai_summary).toBe('好用的命令行开发工具');
+    expect(row2.custom_category).toBe('命令行工具');
+    expect(row2.analysis_failed).toBe(0);
+  });
+
+  it('retries 429 rate-limit errors and succeeds without marking failure', async () => {
+    seedRepo(10, 'acme/rate-limited');
+    let calls = 0;
+
+    startBatchAnalysisJob(
+      { repositoryIds: [10], configId: 'ai-1', concurrency: 1 },
+      'default',
+      {
+        fetchReadme: async () => 'readme',
+        invokeAi: async () => {
+          calls += 1;
+          if (calls === 1) {
+            throw new UpstreamRateLimitError('rate limited', 5);
+          }
+          return JSON.stringify({ summary: 'Recovered after 429', tags: ['util'], platforms: ['web'] });
+        },
+        waitMs: async () => undefined,
+      },
+    );
+
+    await waitUntil(() => getCurrentBatchAnalysisJob('default')?.status === 'completed');
+    const done = getCurrentBatchAnalysisJob('default')!;
+    expect(calls).toBe(2);
+    expect(done.succeeded).toBe(1);
+    expect(done.failed).toBe(0);
+  });
+
+  it('fails the batch if a worker rejects while handling an error', async () => {
+    seedRepo(21, 'acme/first');
+    seedRepo(22, 'acme/second');
+    startBatchAnalysisJob(
+      { repositoryIds: [21, 22], configId: 'ai-1', concurrency: 1 },
+      'default',
+      {
+        fetchReadme: async () => 'readme',
+        invokeAi: async () => { throw Object.create(null); },
+        waitMs: async () => undefined,
+      },
+    );
+
+    await waitUntil(() => Boolean(getCurrentBatchAnalysisJob('default')?.finishedAt));
+    const job = getCurrentBatchAnalysisJob('default');
+    expect(job?.status).toBe('failed');
+    expect(job?.completed).toBe(0);
+    expect(job?.lastError).toBeTruthy();
+  });
+
+  it('supports pause, resume, and stop without marking aborted items as failed', async () => {
+    seedRepo(21, 'acme/first');
+    seedRepo(22, 'acme/second', { aiSummary: 'existing summary' });
+
+    let startedSecond = false;
+    let secondSignal: AbortSignal | undefined;
+
+    const job = startBatchAnalysisJob(
+      { repositoryIds: [21, 22], configId: 'ai-1', concurrency: 1 },
+      'default',
+      {
+        fetchReadme: async () => 'readme',
+        invokeAi: async (_cfg, messages, _proxy, signal) => {
+          if (messages.user.includes('acme/first')) {
+            return JSON.stringify({ summary: 'First done', tags: ['a'], platforms: [] });
+          }
+          startedSecond = true;
+          secondSignal = signal;
+          return await new Promise<string>((_resolve, reject) => {
+            signal.addEventListener('abort', () => {
+              const err = new Error('aborted');
+              err.name = 'AbortError';
+              reject(err);
+            }, { once: true });
+          });
+        },
+        waitMs: async () => undefined,
+      },
+    );
+
+    await waitUntil(() => startedSecond);
+    const paused = pauseBatchAnalysisJob(job.jobId, 'default');
+    expect(paused?.status).toBe('paused');
+
+    const resumed = resumeBatchAnalysisJob(job.jobId, 'default');
+    expect(resumed?.status).toBe('running');
+
+    const stopped = stopBatchAnalysisJob(job.jobId, 'default');
+    expect(stopped?.status).toBe('stopped');
+    expect(secondSignal?.aborted).toBe(true);
+
+    await new Promise((r) => setTimeout(r, 30));
+
+    const db = conn.getDb();
+    const first = db.prepare('SELECT ai_summary, analysis_failed FROM repositories WHERE id = 21').get() as Record<string, unknown>;
+    expect(first.ai_summary).toBe('First done');
+    expect(first.analysis_failed).toBe(0);
+
+    const second = db.prepare('SELECT ai_summary, analysis_failed FROM repositories WHERE id = 22').get() as Record<string, unknown>;
+    expect(second.ai_summary).toBe('existing summary');
+    expect(second.analysis_failed).toBe(0);
+  });
+
+  it('rejects concurrent jobs on the same profile while isolating other profiles', () => {
+    seedRepo(31, 'acme/repo-default');
+    seedRepo(32, 'acme/repo-other', {}, 'p_other');
+    seedAiConfig('p_other', 'ai-1');
+
+    const blockForever = async (_cfg: unknown, _m: unknown, _p: unknown, signal: AbortSignal) => new Promise<string>((_res, rej) => {
+      signal.addEventListener('abort', () => {
+        const err = new Error('aborted');
+        err.name = 'AbortError';
+        rej(err);
+      }, { once: true });
+    });
+
+    startBatchAnalysisJob({ repositoryIds: [31], configId: 'ai-1' }, 'default', {
+      fetchReadme: async () => '',
+      invokeAi: blockForever,
+    });
+
+    expect(() => startBatchAnalysisJob({ repositoryIds: [31], configId: 'ai-1' }, 'default')).toThrow(BatchAnalysisConflictError);
+
+    const otherJob = startBatchAnalysisJob({ repositoryIds: [32], configId: 'ai-1' }, 'p_other', {
+      fetchReadme: async () => '',
+      invokeAi: blockForever,
+    });
+    expect(otherJob.status).toBe('running');
+  });
+
+  it('validates missing matching repositories', () => {
+    expect(() => startBatchAnalysisJob({ repositoryIds: [9999], configId: 'ai-1' }, 'default')).toThrow(BatchAnalysisValidationError);
+  });
+
+  it('checks live category_locked and empty custom_category before saving auto category', async () => {
+    seedRepo(41, 'acme/locked-midway', { categoryLocked: false, customCategory: null });
+    seedRepo(42, 'acme/cleared-midway', { categoryLocked: false, customCategory: null });
+    seedRepo(43, 'acme/reset-midway', { categoryLocked: false, customCategory: null });
+
+    startBatchAnalysisJob(
+      {
+        repositoryIds: [41, 42, 43],
+        configId: 'ai-1',
+        concurrency: 1,
+        categories: [{ id: 'c1', name: '命令行工具', keywords: ['cli'], isCustom: true }],
+      },
+      'default',
+      {
+        fetchReadme: async () => '',
+        invokeAi: async (_cfg, messages) => {
+          const db = conn.getDb();
+          if (messages.user.includes('acme/locked-midway')) {
+            db.prepare('UPDATE repositories SET category_locked = 1, custom_category = ? WHERE id = 41').run('UserLocked');
+          } else if (messages.user.includes('acme/cleared-midway')) {
+            db.prepare('UPDATE repositories SET category_locked = 0, custom_category = ? WHERE id = 42').run('');
+          } else {
+            db.prepare('UPDATE repositories SET custom_category = NULL, category_edited_at = ? WHERE id = 43')
+              .run('2026-12-02T11:02:00.000Z');
+          }
+          return JSON.stringify({ summary: 'Updated summary', tags: ['CLI'], platforms: ['cli'] });
+        },
+        waitMs: async () => undefined,
+      },
+    );
+
+    await waitUntil(() => getCurrentBatchAnalysisJob('default')?.status === 'completed');
+    const db = conn.getDb();
+    const row41 = db.prepare('SELECT ai_summary, custom_category, category_locked FROM repositories WHERE id = 41').get() as Record<string, unknown>;
+    expect(row41.ai_summary).toBe('Updated summary');
+    expect(row41.custom_category).toBe('UserLocked');
+    expect(row41.category_locked).toBe(1);
+
+    const row42 = db.prepare('SELECT ai_summary, custom_category FROM repositories WHERE id = 42').get() as Record<string, unknown>;
+    expect(row42.ai_summary).toBe('Updated summary');
+    expect(row42.custom_category).toBe('');
+
+    const row43 = db.prepare('SELECT ai_summary, custom_category FROM repositories WHERE id = 43').get();
+    expect(row43).toMatchObject({ ai_summary: 'Updated summary', custom_category: null });
+  });
+});

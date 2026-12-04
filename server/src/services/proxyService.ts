@@ -26,12 +26,16 @@ export interface ProxyRequestOptions {
   preserveRawResponse?: boolean;
   /** 放行回环/私有网段（仅用于用户自有配置来源的 URL）。 */
   allowPrivate?: boolean;
+  /** 可选中止信号，用于取消后台长任务的在途网络请求。 */
+  signal?: AbortSignal;
 }
 
 export interface ProxyResponse {
   status: number;
   headers: Record<string, string>;
   data: unknown;
+  /** 仅当本次请求因调用方传入的 AbortSignal 取消而中止时为 true（区别于上游真实返回 HTTP 499）。 */
+  aborted?: boolean;
 }
 
 const BLOCKED_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '0.0.0.0', '169.254.169.254']);
@@ -310,6 +314,7 @@ export async function proxyRequest(options: ProxyRequestOptions): Promise<ProxyR
         maxRedirects: 0, // 重定向由本循环处理，axios 只发单跳
         proxy: proxySetting,
         validateStatus: () => true, // 不抛出 HTTP 错误状态码
+        ...(options.signal ? { signal: options.signal } : {}),
       };
       if (httpAgent) {
         axiosConfig.httpAgent = httpAgent;
@@ -395,6 +400,13 @@ export async function proxyRequest(options: ProxyRequestOptions): Promise<ProxyR
       return { status: response.status, headers: responseHeaders, data };
     }
   } catch (error) {
+    if (
+      options.signal?.aborted
+      || (typeof axios.isCancel === 'function' && axios.isCancel(error))
+      || (error instanceof Error && (error.name === 'CanceledError' || error.name === 'AbortError'))
+    ) {
+      return { status: 499, headers: {}, data: { error: 'Request aborted', code: 'REQUEST_ABORTED' }, aborted: true };
+    }
     if (axios.isAxiosError(error)) {
       if (error.code === 'ECONNABORTED' || error.message.includes('timeout')) {
         return { status: 504, headers: {}, data: { error: 'Gateway Timeout', code: 'GATEWAY_TIMEOUT' } };

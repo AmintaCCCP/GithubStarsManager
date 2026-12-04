@@ -125,7 +125,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   const analysisJob = useRepositoryAnalysisJob({ allCategories });
   const bulkActions = useBulkRepositoryActions({ allCategories });
   const isLoading = analysisJob.isRunning;
-  const { isPaused, progress: analysisProgress } = analysisJob;
+  const { isPaused, executionMode, backendConnectionLost, progress: analysisProgress } = analysisJob;
 
   useEffect(() => {
     try {
@@ -666,6 +666,19 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
               >
                 {t('repositoryList.stop')}
               </Button>
+              {executionMode === 'backend' && (
+                <span
+                  className={
+                    backendConnectionLost
+                      ? 'inline-flex h-5 items-center rounded-sm bg-destructive-tint px-1.5 text-label-sm font-medium text-destructive'
+                      : 'inline-flex h-5 items-center rounded-sm bg-accent-tint px-1.5 text-label-sm font-medium text-accent-text'
+                  }
+                >
+                  {backendConnectionLost
+                    ? t('repositoryList.backend-reconnecting')
+                    : t('repositoryList.running-in-background')}
+                </span>
+              )}
             </div>
           )}
 
