@@ -94,15 +94,15 @@ export function mergeRepositoriesPreservingLocalMetadata(
     if (incomingRepository.tags_display !== undefined) {
       mergedRepository.tags_display = incomingRepository.tags_display;
     }
-    if (incomingRepository.category_edited_at !== undefined) {
+    if (incomingRepository.category_edited_at !== undefined || localRepository.category_edited_at != null) {
       const localCategoryEdit = Date.parse(localRepository.category_edited_at ?? '') || 0;
       const incomingCategoryEdit = Date.parse(incomingRepository.category_edited_at ?? '') || 0;
-      if (incomingCategoryEdit >= localCategoryEdit) {
-        mergedRepository.custom_category = incomingRepository.custom_category;
-        mergedRepository.category_locked = incomingRepository.category_locked;
-      } else {
-        mergedRepository.category_edited_at = localRepository.category_edited_at;
-      }
+      const categorySource = incomingRepository.category_edited_at !== undefined && incomingCategoryEdit >= localCategoryEdit
+        ? incomingRepository
+        : localRepository;
+      mergedRepository.custom_category = categorySource.custom_category;
+      mergedRepository.category_locked = categorySource.category_locked;
+      mergedRepository.category_edited_at = categorySource.category_edited_at;
     }
 
     return mergedRepository;

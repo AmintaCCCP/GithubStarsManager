@@ -65,6 +65,29 @@ const createRepository = (id: number, overrides: Partial<Repository> = {}): Repo
 });
 
 describe('backend sync hash convergence (Issue #304 loop-breaker)', () => {
+  it('keeps the category and version together across out-of-order pulls', () => {
+    const editA = '2026-12-02T10:00:00.000Z';
+    const editB = '2026-12-02T10:02:00.000Z';
+    const editC = '2026-12-02T10:01:00.000Z';
+    const a = createRepository(1, { custom_category: 'A', category_locked: true, category_edited_at: editA });
+    const b = createRepository(1, { custom_category: 'B', category_locked: true, category_edited_at: editB });
+    const c = createRepository(1, { custom_category: 'C', category_locked: true, category_edited_at: editC });
+    const afterNewer = mergeRepositoriesPreservingLocalMetadata([b], [a]);
+    expect(afterNewer[0]).toMatchObject({ custom_category: 'B', category_edited_at: editB });
+    expect(mergeRepositoriesPreservingLocalMetadata([c], afterNewer)[0])
+      .toMatchObject({ custom_category: 'B', category_edited_at: editB });
+  });
+
+  it.each([undefined, ''])('keeps a local category removal (%s) when a stale pull arrives', (customCategory) => {
+    const editAt = '2026-12-02T10:02:00.000Z';
+    const local = createRepository(1, { custom_category: customCategory, category_locked: false, category_edited_at: editAt });
+    const remote = createRepository(1, { custom_category: 'Old', category_locked: true, category_edited_at: null });
+    const [merged] = mergeRepositoriesPreservingLocalMetadata([remote], [local]);
+    expect(merged.custom_category).toBe(customCategory);
+    expect(merged.category_locked).toBe(false);
+    expect(merged.category_edited_at).toBe(editAt);
+  });
+
   it('merge output differs from the backend payload when local metadata exists', () => {
     const backendRepos = [createRepository(1)];
     const localRepos = [createRepository(1, { vector_indexed_at: '2026-08-01T00:00:00.000Z' })];
