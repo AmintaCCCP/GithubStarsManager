@@ -146,6 +146,7 @@ export const createRepositorySlice: AppStoreSlice<Pick<import('../types').AppAct
             custom_tags: existing.custom_tags,
             custom_category: existing.custom_category,
             category_locked: existing.category_locked,
+            category_edited_at: existing.category_edited_at,
             last_edited: existing.last_edited,
             subscribed_to_releases: existing.subscribed_to_releases,
             // 保留已完成的 AI 分析：入参来自 GitHub 详情 / 发现页数据，

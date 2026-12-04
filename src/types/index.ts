@@ -80,6 +80,7 @@ export interface Repository {
   custom_tags?: string[];
   custom_category?: string;
   category_locked?: boolean;
+  category_edited_at?: string | null;
   /** 描述显示偏好：follow=跟随列表页"显示内容"开关（默认），ai=固定显示AI总结，original=固定显示原始描述 */
   description_display?: 'follow' | 'ai' | 'original';
   /** 标签显示偏好：follow=跟随列表页"显示内容"开关（默认），ai=固定显示AI标签，topics=固定显示Topics */

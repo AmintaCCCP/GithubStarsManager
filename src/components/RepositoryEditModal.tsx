@@ -423,28 +423,20 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
      * - 自定义状态显示：只看是否与AI/默认一致（在 RepositoryCard 中判断）
      * - 分类锁定：独立设置，锁定时需要保存分类值
      */
-    const aiCat = getAICategory(repository, allCategories);
-    const defaultCat = getDefaultCategory(repository, allCategories);
-    const currentCat = formData.category;
-
-    // 锁定是独立设置
-    if (formData.categoryLocked && currentCat) {
-      // 用户锁定分类：保存分类值以便锁定生效
-      updatedRepo.custom_category = currentCat;
-      updatedRepo.category_locked = true;
-    } else {
-      // 用户未锁定分类：使用通用函数计算，与AI/默认一致时清除自定义标记
-      updatedRepo.custom_category = computeCustomCategory(currentCat, aiCat, defaultCat);
-
-      if (updatedRepo.custom_category === undefined || updatedRepo.custom_category === '') {
-        updatedRepo.category_locked = false;
-      } else {
-        updatedRepo.category_locked = formData.categoryLocked;
-      }
-    }
-
-    // 更新编辑时间
+    const categoryChanged = formData.category !== initialDataRef.current.category
+      || formData.categoryLocked !== initialDataRef.current.categoryLocked
+      || editIntent.category !== initialEditIntentRef.current.category;
     updatedRepo.last_edited = new Date().toISOString();
+    if (categoryChanged) {
+      const currentCat = formData.category;
+      const aiCat = getAICategory(repository, allCategories);
+      const defaultCat = getDefaultCategory(repository, allCategories);
+      updatedRepo.custom_category = formData.categoryLocked && currentCat
+        ? currentCat
+        : computeCustomCategory(currentCat, aiCat, defaultCat);
+      updatedRepo.category_locked = Boolean(updatedRepo.custom_category && formData.categoryLocked);
+      updatedRepo.category_edited_at = updatedRepo.last_edited;
+    }
 
     updateRepository(updatedRepo);
     await forceSyncToBackend();

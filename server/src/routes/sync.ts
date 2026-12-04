@@ -168,8 +168,8 @@ router.post('/api/sync/import', (req, res) => {
             ai_summary, ai_tags, ai_platforms, analyzed_at, analysis_failed,
             custom_description, custom_tags, custom_category, category_locked, last_edited,
             subscribed_to_releases, vector_indexed_at, license, vector_indexed_license,
-            description_display, tags_display
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            description_display, tags_display, category_edited_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
         for (const r of repos) {
           // 验证必需的字段
@@ -218,6 +218,8 @@ router.post('/api/sync/import', (req, res) => {
             vectorIndexedLicense
             , toDisplayPref(r.description_display, DESCRIPTION_DISPLAY_VALUES)
             , toDisplayPref(r.tags_display, TAGS_DISPLAY_VALUES)
+            , typeof r.category_edited_at === 'string' && Number.isFinite(Date.parse(r.category_edited_at))
+              ? new Date(r.category_edited_at).toISOString() : null
           );
         }
         counts.repositories = repos.length;

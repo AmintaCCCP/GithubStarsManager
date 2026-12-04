@@ -291,11 +291,13 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
       if (!hasAssignedCategory) return;
 
       const originalRepo = { ...repository };
+      const editedAt = new Date().toISOString();
       const nextRepo = {
         ...repository,
         custom_category: '',
         category_locked: false,
-        last_edited: new Date().toISOString(),
+        last_edited: editedAt,
+        category_edited_at: editedAt,
       };
       updateRepository(nextRepo);
 
@@ -308,6 +310,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
     }
 
     const originalRepo = { ...repository };
+    const editedAt = new Date().toISOString();
 
     const aiCat = getAICategory(repository, allCategoriesList);
     const defaultCat = getDefaultCategory(repository, allCategoriesList);
@@ -320,7 +323,8 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
       ...repository,
       custom_category: customCategoryValue,
       category_locked: customCategoryValue !== undefined && customCategoryValue !== '',
-      last_edited: new Date().toISOString(),
+      last_edited: editedAt,
+      category_edited_at: editedAt,
     };
 
     updateRepository(nextRepo);

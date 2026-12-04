@@ -59,6 +59,7 @@ export interface ServerRepositoryRecord {
   ai_summary: string | null;
   custom_category: string | null;
   category_locked: boolean;
+  category_edited_at?: string | null;
   license: string | null;
 }
 
@@ -1018,6 +1019,7 @@ export function startBatchAnalysisJob(
         ai_summary: (row.ai_summary as string | null) ?? null,
         custom_category: (row.custom_category as string | null) ?? null,
         category_locked: Boolean(row.category_locked),
+        category_edited_at: (row.category_edited_at as string | null) ?? null,
         license: (row.license as string | null) ?? null,
       });
     }
@@ -1179,8 +1181,8 @@ function persistSuccessToDb(
       // 在同一同步事务内读取最新 category_locked 与 custom_category，
       // 防止用户在分析途中刚锁定或清空分类时被异步自动归类覆盖。
       const currentRow = db
-        .prepare('SELECT category_locked, custom_category FROM repositories WHERE id = ?')
-        .get(repo.id) as { category_locked?: number; custom_category?: string | null } | undefined;
+        .prepare('SELECT category_locked, custom_category, category_edited_at FROM repositories WHERE id = ?')
+        .get(repo.id) as { category_locked?: number; custom_category?: string | null; category_edited_at?: string | null } | undefined;
       if (!currentRow) return;
 
       const liveCategoryLocked = Boolean(currentRow.category_locked);
@@ -1196,7 +1198,8 @@ function persistSuccessToDb(
         categories,
       );
 
-      if (!liveCategoryLocked && liveCustomCategory !== '' && resolvedCategory !== undefined) {
+      const categoryEditedDuringJob = (currentRow.category_edited_at ?? null) !== (repo.category_edited_at ?? null);
+      if (!categoryEditedDuringJob && !liveCategoryLocked && liveCustomCategory !== '' && resolvedCategory !== undefined) {
         db.prepare(`
           UPDATE repositories
           SET ai_summary = ?, ai_tags = ?, ai_platforms = ?, analyzed_at = ?, analysis_failed = 0, custom_category = ?

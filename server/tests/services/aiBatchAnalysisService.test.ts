@@ -286,10 +286,11 @@ describe('aiBatchAnalysisService', () => {
   it('checks live category_locked and empty custom_category before saving auto category', async () => {
     seedRepo(41, 'acme/locked-midway', { categoryLocked: false, customCategory: null });
     seedRepo(42, 'acme/cleared-midway', { categoryLocked: false, customCategory: null });
+    seedRepo(43, 'acme/reset-midway', { categoryLocked: false, customCategory: null });
 
     startBatchAnalysisJob(
       {
-        repositoryIds: [41, 42],
+        repositoryIds: [41, 42, 43],
         configId: 'ai-1',
         concurrency: 1,
         categories: [{ id: 'c1', name: '命令行工具', keywords: ['cli'], isCustom: true }],
@@ -301,8 +302,11 @@ describe('aiBatchAnalysisService', () => {
           const db = conn.getDb();
           if (messages.user.includes('acme/locked-midway')) {
             db.prepare('UPDATE repositories SET category_locked = 1, custom_category = ? WHERE id = 41').run('UserLocked');
-          } else {
+          } else if (messages.user.includes('acme/cleared-midway')) {
             db.prepare('UPDATE repositories SET category_locked = 0, custom_category = ? WHERE id = 42').run('');
+          } else {
+            db.prepare('UPDATE repositories SET custom_category = NULL, category_edited_at = ? WHERE id = 43')
+              .run('2026-12-02T11:02:00.000Z');
           }
           return JSON.stringify({ summary: 'Updated summary', tags: ['CLI'], platforms: ['cli'] });
         },
@@ -320,5 +324,8 @@ describe('aiBatchAnalysisService', () => {
     const row42 = db.prepare('SELECT ai_summary, custom_category FROM repositories WHERE id = 42').get() as Record<string, unknown>;
     expect(row42.ai_summary).toBe('Updated summary');
     expect(row42.custom_category).toBe('');
+
+    const row43 = db.prepare('SELECT ai_summary, custom_category FROM repositories WHERE id = 43').get();
+    expect(row43).toMatchObject({ ai_summary: 'Updated summary', custom_category: null });
   });
 });

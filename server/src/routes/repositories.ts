@@ -64,6 +64,7 @@ function transformRepo(row: Record<string, unknown>) {
     custom_tags: row.custom_tags ? parseJsonColumn(row.custom_tags) : undefined,
     custom_category: row.custom_category ?? undefined,
     category_locked: !!row.category_locked,
+    category_edited_at: row.category_edited_at ?? null,
     // 显式返回 null（而非省略字段），让客户端把「已重置为跟随」同步给其他设备。
     description_display: row.description_display ?? null,
     tags_display: row.tags_display ?? null,
@@ -164,6 +165,15 @@ router.put('/api/repositories', (req, res) => {
     const preserveAnalysis = `julianday(repositories.analyzed_at) IS NOT NULL
       AND (julianday(excluded.analyzed_at) IS NULL
         OR julianday(excluded.analyzed_at) < julianday(repositories.analyzed_at))`;
+    // Only an explicitly newer category edit may override a stale analysis snapshot.
+    const newerCategoryEdit = `julianday(excluded.category_edited_at) IS NOT NULL
+      AND (repositories.category_edited_at IS NULL
+        OR julianday(excluded.category_edited_at) > julianday(repositories.category_edited_at))`;
+    const preserveCategory = `NOT (${newerCategoryEdit}) AND (
+      (${preserveAnalysis}) OR (repositories.category_edited_at IS NOT NULL
+        AND (excluded.category_edited_at IS NULL
+          OR julianday(excluded.category_edited_at) < julianday(repositories.category_edited_at)))
+    )`;
     const stmt = db.prepare(`
       INSERT INTO repositories (
         id, name, full_name, description, html_url, stargazers_count, language,
@@ -172,8 +182,8 @@ router.put('/api/repositories', (req, res) => {
         ai_summary, ai_tags, ai_platforms, analyzed_at, analysis_failed,
         custom_description, custom_tags, custom_category, category_locked, last_edited,
         subscribed_to_releases, vector_indexed_at, license, vector_indexed_license,
-        description_display, tags_display
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        description_display, tags_display, category_edited_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         name = excluded.name,
         full_name = excluded.full_name,
@@ -197,8 +207,9 @@ router.put('/api/repositories', (req, res) => {
         -- 否则「跟随列表设置/显示AI」保存后的清空无法同步到后端（#565）。
         custom_description = excluded.custom_description,
         custom_tags = excluded.custom_tags,
-        custom_category = excluded.custom_category,
-        category_locked = excluded.category_locked,
+        custom_category = CASE WHEN ${preserveCategory} THEN repositories.custom_category ELSE excluded.custom_category END,
+        category_locked = CASE WHEN ${preserveCategory} THEN repositories.category_locked ELSE excluded.category_locked END,
+        category_edited_at = CASE WHEN ${newerCategoryEdit} THEN excluded.category_edited_at ELSE repositories.category_edited_at END,
         description_display = excluded.description_display,
         tags_display = excluded.tags_display,
         last_edited = CASE WHEN excluded.last_edited IS NOT NULL AND excluded.last_edited != '' THEN excluded.last_edited ELSE repositories.last_edited END,
@@ -267,6 +278,8 @@ router.put('/api/repositories', (req, res) => {
           typeof repo.vector_indexed_license === 'string' ? repo.vector_indexed_license || null : null,
           toDisplayPref(repo.description_display, DESCRIPTION_DISPLAY_VALUES),
           toDisplayPref(repo.tags_display, TAGS_DISPLAY_VALUES),
+          typeof repo.category_edited_at === 'string' && Number.isFinite(Date.parse(repo.category_edited_at))
+            ? new Date(repo.category_edited_at).toISOString() : null,
           { licenseProvided }
         );
         count++;
@@ -333,6 +346,11 @@ router.patch('/api/repositories/:id', (req, res) => {
         setClauses.push(`${key} = ?`);
         values.push(transform(updates[key]));
       }
+    }
+
+    if ('custom_category' in updates || 'category_locked' in updates) {
+      setClauses.push('category_edited_at = ?');
+      values.push(new Date().toISOString());
     }
 
     if (setClauses.length === 0) {

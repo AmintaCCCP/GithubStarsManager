@@ -14,6 +14,7 @@ const LOCAL_REPOSITORY_FIELDS: Array<keyof Repository> = [
   'custom_tags',
   'custom_category',
   'category_locked',
+  'category_edited_at',
   'description_display',
   'tags_display',
   'last_edited',
@@ -92,6 +93,16 @@ export function mergeRepositoriesPreservingLocalMetadata(
     }
     if (incomingRepository.tags_display !== undefined) {
       mergedRepository.tags_display = incomingRepository.tags_display;
+    }
+    if (incomingRepository.category_edited_at !== undefined) {
+      const localCategoryEdit = Date.parse(localRepository.category_edited_at ?? '') || 0;
+      const incomingCategoryEdit = Date.parse(incomingRepository.category_edited_at ?? '') || 0;
+      if (incomingCategoryEdit >= localCategoryEdit) {
+        mergedRepository.custom_category = incomingRepository.custom_category;
+        mergedRepository.category_locked = incomingRepository.category_locked;
+      } else {
+        mergedRepository.category_edited_at = localRepository.category_edited_at;
+      }
     }
 
     return mergedRepository;

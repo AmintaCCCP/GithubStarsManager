@@ -153,6 +153,8 @@ describeIfDb('Multi-profile SQLite isolation & profile management', () => {
       ai_platforms: ['web'],
       analyzed_at: '2026-12-02T10:00:00.000Z',
       analysis_failed: false,
+      custom_category: 'Automatic category',
+      category_locked: false,
     };
     await syncRepository({ ...repo, ...serverAnalysis });
     await syncRepository({
@@ -163,6 +165,8 @@ describeIfDb('Multi-profile SQLite isolation & profile management', () => {
       ai_platforms: ['linux'],
       analyzed_at: '2026-12-02T09:30:00.000Z',
       analysis_failed: true,
+      custom_category: '',
+      last_edited: '2026-12-02T10:15:00.000Z',
     });
     expect(await readRepository()).toMatchObject({ ...serverAnalysis, stargazers_count: 42 });
 
@@ -172,6 +176,23 @@ describeIfDb('Multi-profile SQLite isolation & profile management', () => {
     const newerAnalysis = { ...serverAnalysis, ai_summary: 'Newer summary', analyzed_at: '2026-12-02T11:00:00.000Z' };
     await syncRepository({ ...repo, ...newerAnalysis });
     expect(await readRepository()).toMatchObject(newerAnalysis);
+
+    const manualCategory = {
+      custom_category: 'Manual category',
+      category_locked: true,
+      category_edited_at: '2026-12-02T11:01:00.000Z',
+    };
+    await syncRepository({ ...repo, ...manualCategory });
+    expect(await readRepository()).toMatchObject({ ...newerAnalysis, ...manualCategory });
+
+    const manualClear = {
+      custom_category: '',
+      category_locked: false,
+      category_edited_at: '2026-12-02T11:02:00.000Z',
+    };
+    await syncRepository({ ...repo, ...manualClear });
+    await syncRepository({ ...repo, ...manualCategory });
+    expect(await readRepository()).toMatchObject({ ...newerAnalysis, ...manualClear });
   });
 
   it('isolates repositories, settings, and isFullSync between default and p_123', async () => {
