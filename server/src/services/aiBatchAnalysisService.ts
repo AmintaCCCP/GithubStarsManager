@@ -1252,12 +1252,19 @@ async function runBatchWorkers(
   waitMs: NonNullable<BatchAnalysisRuntimeDeps['waitMs']>,
 ): Promise<void> {
   let cursor = 0;
-  let fatalError: unknown = null;
+  const failure: { error?: Error } = {};
   const workerCount = Math.min(job.snapshot.concurrency, repositories.length);
+
+  const failBatch = (error: unknown) => {
+    failure.error ??= error instanceof Error ? error : new Error('Unexpected batch analysis worker failure');
+    job.paused = false;
+    job.abortController.abort();
+    wakePauseWaiters(job);
+  };
 
   const worker = async () => {
     while (true) {
-      if (fatalError || job.abortController.signal.aborted) break;
+      if (job.abortController.signal.aborted) break;
       if (job.paused) {
         try {
           await waitWhilePaused(job);
@@ -1265,7 +1272,7 @@ async function runBatchWorkers(
           break;
         }
       }
-      if (fatalError || job.abortController.signal.aborted) break;
+      if (job.abortController.signal.aborted) break;
 
       const idx = cursor++;
       if (idx >= repositories.length) break;
@@ -1287,21 +1294,18 @@ async function runBatchWorkers(
           waitMs,
           job.abortController.signal,
         );
-        if (fatalError || job.abortController.signal.aborted) break;
+        if (job.abortController.signal.aborted) break;
         try {
           persistSuccessToDb(job.profileId, repo, result, categories);
         } catch (persistErr) {
-          fatalError = fatalError ?? persistErr;
-          job.paused = false;
-          job.abortController.abort();
-          wakePauseWaiters(job);
+          failBatch(persistErr);
           break;
         }
         job.snapshot.succeeded += 1;
         job.snapshot.completed += 1;
         job.snapshot.updatedAt = new Date().toISOString();
       } catch (error) {
-        if (fatalError || job.abortController.signal.aborted || isAbortLikeError(error)) {
+        if (job.abortController.signal.aborted || isAbortLikeError(error)) {
           break;
         }
         const message = error instanceof Error ? error.message : String(error);
@@ -1312,10 +1316,7 @@ async function runBatchWorkers(
         try {
           persistFailureToDb(job.profileId, repo.id);
         } catch (persistErr) {
-          fatalError = fatalError ?? persistErr;
-          job.paused = false;
-          job.abortController.abort();
-          wakePauseWaiters(job);
+          failBatch(persistErr);
           break;
         }
         job.snapshot.failed += 1;
@@ -1326,13 +1327,13 @@ async function runBatchWorkers(
     }
   };
 
-  await Promise.allSettled(Array.from({ length: workerCount }, () => worker()));
+  await Promise.all(Array.from({ length: workerCount }, () => worker().catch(failBatch)));
   const now = new Date().toISOString();
   if (job.userStopped) {
     job.snapshot.status = 'stopped';
-  } else if (fatalError) {
+  } else if (failure.error) {
     job.snapshot.status = 'failed';
-    job.snapshot.lastError = fatalError instanceof Error ? fatalError.message : String(fatalError);
+    job.snapshot.lastError = failure.error.message;
   } else {
     job.snapshot.status = 'completed';
   }

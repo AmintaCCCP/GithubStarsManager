@@ -150,7 +150,7 @@ export const useRepositoryAnalysisJob = ({
       return;
     }
 
-    if (job.status === 'stopped' || stopRequestedRef.current) {
+    if (job.status === 'stopped') {
       toast(
         t('useRepositoryAnalysisJob.ai-analysis-stopped-success-successcount-failed', {
           successCount: job.succeeded,
@@ -352,40 +352,47 @@ export const useRepositoryAnalysisJob = ({
     console.log('Analysis resumed');
   }, []);
 
+  const stopBackendJob = useCallback(async (jobId: string) => {
+    try {
+      const job = await backend.stopBatchAnalysis(jobId);
+      if (!mountedRef.current || activeBackendJobIdRef.current !== jobId) return false;
+      if (!job || !isTerminalBackendStatus(job.status)) {
+        throw new Error('Backend did not confirm a terminal batch analysis status');
+      }
+      await finishBackendJob(job);
+      return job.status === 'stopped';
+    } catch (error) {
+      console.error('Failed to stop backend batch analysis:', error);
+      if (mountedRef.current && activeBackendJobIdRef.current === jobId) {
+        toast(t('settings:useMcpActions.operation-failed'), 'error');
+      }
+      return false;
+    }
+  }, [finishBackendJob, t, toast]);
+
   const requestStop = useCallback(async () => {
     if (!isRunningRef.current) return false;
+    const backendJobId = activeBackendJobIdRef.current;
 
     const confirmed = await confirm(
       t('useRepositoryAnalysisJob.stop-ai-analysis'),
       t('useRepositoryAnalysisJob.are-you-sure-you-want-to-stop-ai-analysis-analyz'),
       { type: 'warning' },
     );
-    if (!confirmed || !isRunningRef.current) return false;
-
-    stopRequestedRef.current = true;
+    if (!confirmed || !mountedRef.current || !isRunningRef.current) return false;
+    if (backendJobId && activeBackendJobIdRef.current !== backendJobId) return false;
 
     if (executionModeRef.current === 'backend') {
       const jobId = activeBackendJobIdRef.current;
       // 尚在同步或提交途中、尚未拿到 jobId 时，仅标记 stopRequestedRef，交由 run() 消费退出
       if (!jobId) {
+        stopRequestedRef.current = true;
         return true;
       }
-      try {
-        const stopped = await backend.stopBatchAnalysis(jobId);
-        if (stopped) {
-          await finishBackendJob(stopped);
-        } else {
-          stopRequestedRef.current = false;
-          resetVisibleState();
-          isRunningRef.current = false;
-        }
-      } catch (error) {
-        console.error('Failed to stop backend batch analysis:', error);
-        toast(t('useRepositoryAnalysisJob.ai-analysis-failed-please-check-ai-configuration'), 'error');
-      }
-      return true;
+      return stopBackendJob(jobId);
     }
 
+    stopRequestedRef.current = true;
     optimizerRef.current?.abort();
     isPausedRef.current = false;
     if (mountedRef.current) {
@@ -393,7 +400,7 @@ export const useRepositoryAnalysisJob = ({
     }
     console.log('Stop requested by user');
     return true;
-  }, [confirm, finishBackendJob, resetVisibleState, t, toast]);
+  }, [confirm, stopBackendJob, t]);
 
   const runLocalOptimizer = useCallback(async ({
     repositories,
@@ -568,7 +575,7 @@ export const useRepositoryAnalysisJob = ({
       confirmationMessage,
       { type: 'warning' },
     );
-    if (!confirmed) return false;
+    if (!confirmed || !mountedRef.current || isRunningRef.current) return false;
 
     if (canUseBackend) {
       executionModeRef.current = 'backend';
@@ -587,20 +594,18 @@ export const useRepositoryAnalysisJob = ({
       try {
         await forceSyncToBackend({ reportFailures: true });
 
-        if (!mountedRef.current || stopRequestedRef.current) {
-          const wasStopped = stopRequestedRef.current;
+        if (!mountedRef.current) return false;
+        if (stopRequestedRef.current) {
           stopRequestedRef.current = false;
           isRunningRef.current = false;
           resetVisibleState();
-          if (wasStopped && mountedRef.current) {
-            toast(
-              t('useRepositoryAnalysisJob.ai-analysis-stopped-success-successcount-failed', {
-                successCount: 0,
-                failedCount: 0,
-              }),
-              'success',
-            );
-          }
+          toast(
+            t('useRepositoryAnalysisJob.ai-analysis-stopped-success-successcount-failed', {
+              successCount: 0,
+              failedCount: 0,
+            }),
+            'success',
+          );
           return false;
         }
 
@@ -621,10 +626,17 @@ export const useRepositoryAnalysisJob = ({
             })),
         });
 
-        if (stopRequestedRef.current) {
-          if (startResult.supported && startResult.job && !startResult.alreadyRunning) {
-            await backend.stopBatchAnalysis(startResult.job.jobId).catch(() => undefined);
+        if (!mountedRef.current) return false;
+        if (startResult.supported && startResult.job) {
+          const shouldStop = stopRequestedRef.current && !startResult.alreadyRunning;
+          attachBackendJob(startResult.job, Boolean(startResult.alreadyRunning));
+          if (shouldStop) {
+            return !(await stopBackendJob(startResult.job.jobId));
           }
+          return true;
+        }
+
+        if (stopRequestedRef.current) {
           stopRequestedRef.current = false;
           isRunningRef.current = false;
           resetVisibleState();
@@ -638,11 +650,6 @@ export const useRepositoryAnalysisJob = ({
             );
           }
           return false;
-        }
-
-        if (startResult.supported && startResult.job) {
-          attachBackendJob(startResult.job, Boolean(startResult.alreadyRunning));
-          return true;
         }
 
         // 旧版后端未实现异步任务接口：先释放占位态，再重新确认是否切换至前台运行
@@ -660,6 +667,7 @@ export const useRepositoryAnalysisJob = ({
         }
       } catch (error) {
         console.error('Failed to start backend batch analysis:', error);
+        if (!mountedRef.current) return false;
         stopRequestedRef.current = false;
         isRunningRef.current = false;
         resetVisibleState();
@@ -686,6 +694,7 @@ export const useRepositoryAnalysisJob = ({
     runLocalOptimizer,
     setAnalysisProgress,
     setLoading,
+    stopBackendJob,
     t,
     toast,
   ]);

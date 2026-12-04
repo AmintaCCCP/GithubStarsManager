@@ -522,6 +522,50 @@ describe('useRepositoryAnalysisJob', () => {
     expect(result.current.isRunning).toBe(false);
   });
 
+  it('keeps a newly submitted job controllable when stopping it fails', async () => {
+    mocks.backend.isAvailable = true;
+    const job = { jobId: 'job-1', status: 'running', completed: 0, total: 1, succeeded: 0, failed: 0 };
+    let finishStart!: () => void;
+    mocks.backend.startBatchAnalysis.mockImplementationOnce(() => new Promise<{ supported: boolean; job: typeof job }>((resolve) => {
+      finishStart = () => resolve({ supported: true, job });
+    }));
+    mocks.backend.stopBatchAnalysis
+      .mockRejectedValueOnce(new Error('connection lost'))
+      .mockResolvedValueOnce({ ...job, status: 'stopped' });
+
+    const { result } = renderJob();
+    let running!: Promise<boolean>;
+    act(() => { running = result.current.run(runOptions([repository(1)])); });
+    await waitFor(() => expect(mocks.backend.startBatchAnalysis).toHaveBeenCalled());
+    await act(async () => { await result.current.requestStop(); });
+    await act(async () => { finishStart(); await running; });
+
+    expect(result.current.isRunning).toBe(true);
+    expect(mocks.toast).not.toHaveBeenCalledWith(expect.stringContaining('AI分析已停止'), 'success');
+
+    await act(async () => { await result.current.requestStop(); });
+    expect(mocks.backend.stopBatchAnalysis).toHaveBeenCalledTimes(2);
+    expect(result.current.isRunning).toBe(false);
+  });
+
+  it('does not restore loading when a backend start returns after unmount', async () => {
+    mocks.backend.isAvailable = true;
+    const job = { jobId: 'job-1', status: 'running', completed: 0, total: 1 };
+    let finishStart!: () => void;
+    mocks.backend.startBatchAnalysis.mockImplementationOnce(() => new Promise<{ supported: boolean; job: typeof job }>((resolve) => {
+      finishStart = () => resolve({ supported: true, job });
+    }));
+    const { result, unmount } = renderJob();
+    let running!: Promise<boolean>;
+    act(() => { running = result.current.run(runOptions([repository(1)])); });
+    await waitFor(() => expect(mocks.backend.startBatchAnalysis).toHaveBeenCalled());
+    unmount();
+    await act(async () => { finishStart(); await running; });
+    expect(storeState.setLoading).toHaveBeenLastCalledWith(false);
+    expect(storeState.setAnalysisProgress).toHaveBeenLastCalledWith({ current: 0, total: 0 });
+    expect(mocks.backend.stopBatchAnalysis).not.toHaveBeenCalled();
+  });
+
   it('keeps running guard locked while finishBackendJob syncs and surfaces poll connection loss', async () => {
     vi.useFakeTimers();
     try {

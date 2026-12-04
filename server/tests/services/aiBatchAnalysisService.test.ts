@@ -179,6 +179,26 @@ describe('aiBatchAnalysisService', () => {
     expect(done.failed).toBe(0);
   });
 
+  it('fails the batch if a worker rejects while handling an error', async () => {
+    seedRepo(21, 'acme/first');
+    seedRepo(22, 'acme/second');
+    startBatchAnalysisJob(
+      { repositoryIds: [21, 22], configId: 'ai-1', concurrency: 1 },
+      'default',
+      {
+        fetchReadme: async () => 'readme',
+        invokeAi: async () => { throw Object.create(null); },
+        waitMs: async () => undefined,
+      },
+    );
+
+    await waitUntil(() => Boolean(getCurrentBatchAnalysisJob('default')?.finishedAt));
+    const job = getCurrentBatchAnalysisJob('default');
+    expect(job?.status).toBe('failed');
+    expect(job?.completed).toBe(0);
+    expect(job?.lastError).toBeTruthy();
+  });
+
   it('supports pause, resume, and stop without marking aborted items as failed', async () => {
     seedRepo(21, 'acme/first');
     seedRepo(22, 'acme/second', { aiSummary: 'existing summary' });
