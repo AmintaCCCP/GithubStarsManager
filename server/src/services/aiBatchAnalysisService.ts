@@ -766,7 +766,6 @@ export async function defaultInvokeAi(
       ],
       temperature: messages.temperature,
       max_output_tokens: messages.maxTokens,
-      text: { format: { type: 'json_object' } },
       ...(reasoningEffort ? { reasoning: { effort: reasoningEffort } } : {}),
     };
   } else if (isOpenAiStyleApiType(apiType)) {

@@ -40,6 +40,7 @@ export interface RepositoryAnalysisJob {
 
 const BACKEND_POLL_INTERVAL_MS = 2000;
 const POLL_FAILURE_NOTICE_THRESHOLD = 2;
+const UNKNOWN_SUBMIT_MAX_ATTEMPTS = 15;
 
 const createOptimizer = (concurrency?: number, requestsPerMinute?: number) => new AIAnalysisOptimizer({
   initialConcurrency: concurrency || 3,
@@ -97,6 +98,7 @@ export const useRepositoryAnalysisJob = ({
   const isRunningRef = useRef(false);
   const isPausedRef = useRef(false);
   const stopRequestedRef = useRef(false);
+  const submitRecoveryRef = useRef<{ timer?: ReturnType<typeof setTimeout> } | null>(null);
   const mountedRef = useRef(true);
   const [isRunning, setIsRunning] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
@@ -113,8 +115,14 @@ export const useRepositoryAnalysisJob = ({
     }
   }, []);
 
+  const clearSubmitRecovery = useCallback(() => {
+    clearTimeout(submitRecoveryRef.current?.timer);
+    submitRecoveryRef.current = null;
+  }, []);
+
   const resetVisibleState = useCallback(() => {
     clearPollTimer();
+    clearSubmitRecovery();
     activeBackendJobIdRef.current = null;
     finishingJobIdRef.current = null;
     consecutivePollFailuresRef.current = 0;
@@ -130,7 +138,7 @@ export const useRepositoryAnalysisJob = ({
       setIsPaused(false);
       setProgress({ current: 0, total: 0 });
     }
-  }, [clearPollTimer, setAnalysisProgress, setLoading]);
+  }, [clearPollTimer, clearSubmitRecovery, setAnalysisProgress, setLoading]);
 
   const finishBackendJob = useCallback(async (job: BackendBatchAnalysisJob) => {
     if (finishingJobIdRef.current === job.jobId) return;
@@ -304,6 +312,7 @@ export const useRepositoryAnalysisJob = ({
     return () => {
       mountedRef.current = false;
       clearPollTimer();
+      clearSubmitRecovery();
       activeBackendJobIdRef.current = null;
       finishingJobIdRef.current = null;
       consecutivePollFailuresRef.current = 0;
@@ -318,7 +327,7 @@ export const useRepositoryAnalysisJob = ({
       setLoading(false);
       setAnalysisProgress({ current: 0, total: 0 });
     };
-  }, [clearPollTimer, setAnalysisProgress, setLoading]);
+  }, [clearPollTimer, clearSubmitRecovery, setAnalysisProgress, setLoading]);
 
   const pause = useCallback(() => {
     if (!isRunningRef.current || isPausedRef.current) return;
@@ -377,6 +386,45 @@ export const useRepositoryAnalysisJob = ({
       return false;
     }
   }, [finishBackendJob, t, toast]);
+
+  const scheduleUnknownSubmitRecovery = useCallback((previousJobId: string | undefined) => {
+    const recovery: NonNullable<typeof submitRecoveryRef.current> = {};
+    submitRecoveryRef.current = recovery;
+    let attemptsRemaining = UNKNOWN_SUBMIT_MAX_ATTEMPTS;
+    setBackendConnectionLost(true);
+    toast(t('useRepositoryAnalysisJob.backend-poll-connection-lost'), 'warning');
+
+    const checkStatus = async () => {
+      if (submitRecoveryRef.current !== recovery) return;
+      attemptsRemaining -= 1;
+      const status = await backend.getBatchAnalysisStatus().catch(() => null);
+      if (submitRecoveryRef.current !== recovery) return;
+
+      const job = status?.job;
+      if (job && job.jobId !== previousJobId) {
+        const shouldStop = stopRequestedRef.current;
+        clearSubmitRecovery();
+        attachBackendJob(job, !isTerminalBackendStatus(job.status));
+        if (isTerminalBackendStatus(job.status)) {
+          await finishBackendJob(job);
+        } else if (shouldStop) {
+          await stopBackendJob(job.jobId);
+        }
+        return;
+      }
+
+      if (attemptsRemaining === 0 || status?.supported === false) {
+        isRunningRef.current = false;
+        stopRequestedRef.current = false;
+        resetVisibleState();
+        toast(t('settings:useMcpActions.operation-failed'), 'error');
+        return;
+      }
+      recovery.timer = setTimeout(() => { void checkStatus(); }, BACKEND_POLL_INTERVAL_MS);
+    };
+
+    recovery.timer = setTimeout(() => { void checkStatus(); }, BACKEND_POLL_INTERVAL_MS);
+  }, [attachBackendJob, clearSubmitRecovery, finishBackendJob, resetVisibleState, stopBackendJob, t, toast]);
 
   const requestStop = useCallback(async () => {
     if (!isRunningRef.current) return false;
@@ -625,7 +673,10 @@ export const useRepositoryAnalysisJob = ({
           return false;
         }
 
-        const startResult = supported ? await backend.startBatchAnalysis({
+        const startResult: Awaited<ReturnType<typeof backend.startBatchAnalysis>> & {
+          recovered?: boolean;
+          submitUnknown?: boolean;
+        } = supported ? await backend.startBatchAnalysis({
           repositoryIds: repositories.map((repo) => repo.id),
           configId: activeConfig.id,
           scope,
@@ -645,20 +696,32 @@ export const useRepositoryAnalysisJob = ({
             && typeof error.statusCode === 'number' && error.statusCode >= 400 && error.statusCode < 500)) {
             throw error;
           }
-          const { job } = await backend.getBatchAnalysisStatus();
-          if (job && !isTerminalBackendStatus(job.status)) {
-            return { supported: true, job, alreadyRunning: true };
+          const status = await backend.getBatchAnalysisStatus().catch(() => null);
+          if (status?.supported === false) throw error;
+          const job = status?.job;
+          if (job && job.jobId !== currentJob?.jobId) {
+            return { supported: true, job, recovered: true };
           }
-          throw error;
+          return { supported: true, job: null, submitUnknown: true };
         }) : { supported: false, job: null };
 
         if (!mountedRef.current) return false;
         if (startResult.supported && startResult.job) {
           const shouldStop = stopRequestedRef.current && !startResult.alreadyRunning;
-          attachBackendJob(startResult.job, Boolean(startResult.alreadyRunning));
+          const terminal = isTerminalBackendStatus(startResult.job.status);
+          attachBackendJob(startResult.job, !terminal && Boolean(startResult.alreadyRunning || startResult.recovered));
+          if (terminal) {
+            await finishBackendJob(startResult.job);
+            return true;
+          }
           if (shouldStop) {
             return !(await stopBackendJob(startResult.job.jobId));
           }
+          return true;
+        }
+
+        if (startResult.submitUnknown) {
+          scheduleUnknownSubmitRecovery(currentJob?.jobId);
           return true;
         }
 
@@ -714,10 +777,12 @@ export const useRepositoryAnalysisJob = ({
     allCategories,
     attachBackendJob,
     confirm,
+    finishBackendJob,
     githubToken,
     language,
     resetVisibleState,
     runLocalOptimizer,
+    scheduleUnknownSubmitRecovery,
     setAnalysisProgress,
     setLoading,
     stopBackendJob,

@@ -502,6 +502,82 @@ describe('useRepositoryAnalysisJob', () => {
     expect(mocks.backend.startBatchAnalysis).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the job controllable when the start response and the status query both fail', async () => {
+    vi.useFakeTimers();
+    try {
+      mocks.backend.isAvailable = true;
+      let statusCalls = 0;
+      mocks.backend.getBatchAnalysisStatus.mockImplementation(async () => {
+        statusCalls += 1;
+        // 前两次：挂载时的恢复检查与 run() 启动前查询，均无活跃任务
+        if (statusCalls <= 2) return { supported: true, job: null };
+        // 之后两次：启动响应丢失后的重查与首次自动重连都不可达
+        if (statusCalls <= 4) throw new Error('status unreachable');
+        // 第二次自动重连找到已接受的任务
+        return { supported: true, job: { jobId: 'late-job', status: 'running', completed: 0, total: 1 } };
+      });
+      mocks.backend.startBatchAnalysis.mockRejectedValueOnce(new Error('Response lost'));
+
+      const { result } = renderJob();
+      await act(async () => {
+        expect(await result.current.run(runOptions([repository(1)]))).toBe(true);
+      });
+      expect(result.current.isRunning).toBe(true);
+      expect(result.current.backendConnectionLost).toBe(true);
+      expect(mocks.backend.startBatchAnalysis).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(4000);
+      });
+      expect(result.current.backendConnectionLost).toBe(false);
+      expect(result.current.isRunning).toBe(true);
+      expect(mocks.backend.startBatchAnalysis).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each(['completed', 'running'] as const)('ignores the previous job and handles a recovered %s job', async (status) => {
+    vi.useFakeTimers();
+    try {
+      const previousJob = { jobId: 'old-job', status: 'completed', completed: 1, total: 1 };
+      const recoveredJob = { jobId: 'new-job', status, completed: 1, total: 1 };
+      mocks.backend.isAvailable = true;
+      mocks.backend.getBatchAnalysisStatus
+        .mockResolvedValue({ supported: true, job: previousJob })
+        .mockResolvedValueOnce({ supported: true, job: previousJob })
+        .mockResolvedValueOnce({ supported: true, job: previousJob })
+        .mockRejectedValueOnce(new Error('Status unreachable'))
+        .mockResolvedValueOnce({ supported: true, job: previousJob })
+        .mockResolvedValueOnce({ supported: true, job: recoveredJob });
+      mocks.backend.startBatchAnalysis.mockRejectedValueOnce(new Error('Response lost'));
+      mocks.backend.stopBatchAnalysis.mockResolvedValueOnce({ ...recoveredJob, status: 'stopped' });
+
+      const { result } = renderJob();
+      await act(async () => {
+        expect(await result.current.run(runOptions([repository(1)]))).toBe(true);
+      });
+      if (status === 'running') {
+        await act(async () => { expect(await result.current.requestStop()).toBe(true); });
+      }
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+      expect(result.current.isRunning).toBe(true);
+      expect(mocks.syncFromBackend).not.toHaveBeenCalled();
+      expect(mocks.backend.stopBatchAnalysis).not.toHaveBeenCalled();
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+      expect(result.current.isRunning).toBe(false);
+      expect(mocks.syncFromBackend).toHaveBeenCalledTimes(1);
+      expect(mocks.backend.startBatchAnalysis).toHaveBeenCalledTimes(1);
+      if (status === 'running') {
+        expect(mocks.backend.stopBatchAnalysis).toHaveBeenCalledExactlyOnceWith('new-job');
+      }
+    } finally {
+      mocks.backend.stopBatchAnalysis.mockReset();
+      vi.useRealTimers();
+    }
+  });
+
   it('asks before falling back on an older backend without pushing a snapshot', async () => {
     mocks.backend.isAvailable = true;
     mocks.backend.getBatchAnalysisStatus.mockResolvedValue({ supported: false, job: null });
