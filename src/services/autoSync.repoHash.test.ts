@@ -65,6 +65,12 @@ const createRepository = (id: number, overrides: Partial<Repository> = {}): Repo
 });
 
 describe('backend sync hash convergence (Issue #304 loop-breaker)', () => {
+  it('preserves an offline legacy clear when the migrated backend returns no category edit version', () => {
+    const local = createRepository(1, { custom_category: '', category_locked: false });
+    const remote = createRepository(1, { custom_category: 'Old', category_locked: true, category_edited_at: null });
+    const [merged] = mergeRepositoriesPreservingLocalMetadata([remote], [local]);
+    expect(merged).toMatchObject({ custom_category: '', category_locked: false });
+  });
   it('keeps the category and version together across out-of-order pulls', () => {
     const editA = '2026-12-02T10:00:00.000Z';
     const editB = '2026-12-02T10:02:00.000Z';

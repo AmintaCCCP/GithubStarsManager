@@ -484,6 +484,37 @@ describe('useRepositoryAnalysisJob', () => {
     expect(mocks.analyzeRepositoriesPipelined).toHaveBeenCalledTimes(1);
   });
 
+  it('recovers a running backend job after its start response is lost', async () => {
+    mocks.backend.isAvailable = true;
+    mocks.backend.getBatchAnalysisStatus
+      .mockResolvedValueOnce({ supported: true, job: null })
+      .mockResolvedValueOnce({ supported: true, job: null })
+      .mockResolvedValueOnce({
+        supported: true,
+        job: { jobId: 'accepted-job', status: 'running', completed: 0, total: 1 },
+      });
+    mocks.backend.startBatchAnalysis.mockRejectedValueOnce(new Error('Response lost'));
+    const { result } = renderJob();
+    await act(async () => {
+      expect(await result.current.run(runOptions([repository(1)]))).toBe(true);
+    });
+    expect(result.current.executionMode).toBe('backend');
+    expect(mocks.backend.startBatchAnalysis).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks before falling back on an older backend without pushing a snapshot', async () => {
+    mocks.backend.isAvailable = true;
+    mocks.backend.getBatchAnalysisStatus.mockResolvedValue({ supported: false, job: null });
+    mocks.confirm.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    const { result } = renderJob();
+    await act(async () => {
+      expect(await result.current.run(runOptions([repository(1)]))).toBe(false);
+    });
+    expect(mocks.confirm).toHaveBeenCalledTimes(2);
+    expect(mocks.forceSyncToBackend).not.toHaveBeenCalled();
+    expect(mocks.backend.startBatchAnalysis).not.toHaveBeenCalled();
+  });
+
   it('reattaches before pushing a snapshot when another client has started a batch', async () => {
     mocks.backend.isAvailable = true;
     mocks.backend.getBatchAnalysisStatus

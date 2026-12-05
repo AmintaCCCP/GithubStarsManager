@@ -261,20 +261,28 @@ export const useRepositoryAnalysisJob = ({
 
   // 页面加载或切回视图时，若后端仍有活跃批量任务则自动恢复进度接管
   useEffect(() => {
-    if (!backend.isAvailable || shouldBypassBackend()) return;
     let cancelled = false;
-    void backend.getBatchAnalysisStatus()
-      .then((res) => {
-        if (cancelled || !mountedRef.current || isRunningRef.current) return;
-        const activeJob = res.job;
-        if (activeJob && !isTerminalBackendStatus(activeJob.status)) {
-          attachBackendJob(activeJob);
+    let checking = false;
+    const recoverActiveJob = async () => {
+      if (checking || !backend.isAvailable || shouldBypassBackend() || isRunningRef.current) return;
+      checking = true;
+      try {
+        const { job } = await backend.getBatchAnalysisStatus();
+        if (!cancelled && mountedRef.current && !isRunningRef.current
+          && job && !isTerminalBackendStatus(job.status)) {
+          attachBackendJob(job);
         }
-      })
-      .catch(() => undefined);
-
+      } catch {
+        // A later availability change or explicit start can check again.
+      } finally {
+        checking = false;
+      }
+    };
+    const unsubscribe = backend.subscribeAvailability?.(() => { void recoverActiveJob(); });
+    void recoverActiveJob();
     return () => {
       cancelled = true;
+      unsubscribe?.();
     };
   }, [attachBackendJob]);
 
@@ -592,13 +600,13 @@ export const useRepositoryAnalysisJob = ({
       }
 
       try {
-        const { job: currentJob } = await backend.getBatchAnalysisStatus();
+        const { job: currentJob, supported } = await backend.getBatchAnalysisStatus();
         if (!mountedRef.current) return false;
         if (!stopRequestedRef.current && currentJob && !isTerminalBackendStatus(currentJob.status)) {
           attachBackendJob(currentJob, true);
           return true;
         }
-        if (!stopRequestedRef.current) {
+        if (supported && !stopRequestedRef.current) {
           await forceSyncToBackend({ reportFailures: true });
         }
 
@@ -617,7 +625,7 @@ export const useRepositoryAnalysisJob = ({
           return false;
         }
 
-        const startResult = await backend.startBatchAnalysis({
+        const startResult = supported ? await backend.startBatchAnalysis({
           repositoryIds: repositories.map((repo) => repo.id),
           configId: activeConfig.id,
           scope,
@@ -632,7 +640,17 @@ export const useRepositoryAnalysisJob = ({
               keywords: cat.keywords,
               isCustom: cat.isCustom,
             })),
-        });
+        }).catch(async (error: unknown) => {
+          if (!mountedRef.current || (error && typeof error === 'object' && 'statusCode' in error
+            && typeof error.statusCode === 'number' && error.statusCode >= 400 && error.statusCode < 500)) {
+            throw error;
+          }
+          const { job } = await backend.getBatchAnalysisStatus();
+          if (job && !isTerminalBackendStatus(job.status)) {
+            return { supported: true, job, alreadyRunning: true };
+          }
+          throw error;
+        }) : { supported: false, job: null };
 
         if (!mountedRef.current) return false;
         if (startResult.supported && startResult.job) {

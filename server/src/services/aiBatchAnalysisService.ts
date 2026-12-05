@@ -60,6 +60,7 @@ export interface ServerRepositoryRecord {
   custom_category: string | null;
   category_locked: boolean;
   category_edited_at?: string | null;
+  analyzed_at?: string | null;
   license: string | null;
 }
 
@@ -776,11 +777,7 @@ export async function defaultInvokeAi(
         { role: 'user', content: messages.user },
       ],
       max_tokens: messages.maxTokens,
-      response_format: { type: 'json_object' },
       ...(!isDeepSeekReasoner ? { temperature: messages.temperature } : {}),
-      ...(!isDeepSeekReasoner && reasoningEffort && apiType !== 'openai-compatible'
-        ? { reasoning: { effort: reasoningEffort } }
-        : {}),
     };
   } else if (apiType === 'claude') {
     requestBody = {
@@ -1020,6 +1017,7 @@ export function startBatchAnalysisJob(
         custom_category: (row.custom_category as string | null) ?? null,
         category_locked: Boolean(row.category_locked),
         category_edited_at: (row.category_edited_at as string | null) ?? null,
+        analyzed_at: (row.analyzed_at as string | null) ?? null,
         license: (row.license as string | null) ?? null,
       });
     }
@@ -1172,18 +1170,18 @@ function persistSuccessToDb(
   repo: ServerRepositoryRecord,
   result: { summary: string; tags: string[]; platforms: string[] },
   categories: BatchAnalysisCategoryInput[],
-): void {
+): boolean {
   const analyzedAt = new Date().toISOString();
 
-  runWithProfileDb(profileId, () => {
+  return runWithProfileDb(profileId, () => {
     const db = getDb();
     const tx = db.transaction(() => {
       // 在同一同步事务内读取最新 category_locked 与 custom_category，
       // 防止用户在分析途中刚锁定或清空分类时被异步自动归类覆盖。
       const currentRow = db
-        .prepare('SELECT category_locked, custom_category, category_edited_at FROM repositories WHERE id = ?')
-        .get(repo.id) as { category_locked?: number; custom_category?: string | null; category_edited_at?: string | null } | undefined;
-      if (!currentRow) return;
+        .prepare('SELECT category_locked, custom_category, category_edited_at, analyzed_at FROM repositories WHERE id = ?')
+        .get(repo.id) as { category_locked?: number; custom_category?: string | null; category_edited_at?: string | null; analyzed_at?: string | null } | undefined;
+      if (!currentRow || (currentRow.analyzed_at ?? null) !== (repo.analyzed_at ?? null)) return false;
 
       const liveCategoryLocked = Boolean(currentRow.category_locked);
       const liveCustomCategory = currentRow.custom_category ?? null;
@@ -1225,20 +1223,21 @@ function persistSuccessToDb(
           repo.id,
         );
       }
+      return true;
     });
-    tx();
+    return tx();
   });
 }
 
-function persistFailureToDb(profileId: string, repoId: number): void {
+function persistFailureToDb(profileId: string, repo: ServerRepositoryRecord): boolean {
   const analyzedAt = new Date().toISOString();
-  runWithProfileDb(profileId, () => {
+  return runWithProfileDb(profileId, () => {
     const db = getDb();
-    db.prepare(`
+    return db.prepare(`
       UPDATE repositories
       SET analyzed_at = ?, analysis_failed = 1
-      WHERE id = ?
-    `).run(analyzedAt, repoId);
+      WHERE id = ? AND analyzed_at IS ?
+    `).run(analyzedAt, repo.id, repo.analyzed_at ?? null).changes > 0;
   });
 }
 
@@ -1299,12 +1298,11 @@ async function runBatchWorkers(
         );
         if (job.abortController.signal.aborted) break;
         try {
-          persistSuccessToDb(job.profileId, repo, result, categories);
+          if (persistSuccessToDb(job.profileId, repo, result, categories)) job.snapshot.succeeded += 1;
         } catch (persistErr) {
           failBatch(persistErr);
           break;
         }
-        job.snapshot.succeeded += 1;
         job.snapshot.completed += 1;
         job.snapshot.updatedAt = new Date().toISOString();
       } catch (error) {
@@ -1317,14 +1315,15 @@ async function runBatchWorkers(
           repoId: repo.id,
         });
         try {
-          persistFailureToDb(job.profileId, repo.id);
+          if (persistFailureToDb(job.profileId, repo)) {
+            job.snapshot.failed += 1;
+            job.snapshot.lastError = message;
+          }
         } catch (persistErr) {
           failBatch(persistErr);
           break;
         }
-        job.snapshot.failed += 1;
         job.snapshot.completed += 1;
-        job.snapshot.lastError = message;
         job.snapshot.updatedAt = new Date().toISOString();
       }
     }

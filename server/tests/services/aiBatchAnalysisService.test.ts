@@ -283,6 +283,30 @@ describe('aiBatchAnalysisService', () => {
     expect(() => startBatchAnalysisJob({ repositoryIds: [9999], configId: 'ai-1' }, 'default')).toThrow(BatchAnalysisValidationError);
   });
 
+  it.each([false, true])('keeps a newer analysis when in-flight work fails=%s', async (fails) => {
+    seedRepo(44, 'acme/concurrent-analysis');
+    const newerAt = '2026-12-02T11:02:00.000Z';
+    startBatchAnalysisJob(
+      { repositoryIds: [44], configId: 'ai-1', concurrency: 1 },
+      'default',
+      {
+        fetchReadme: async () => '',
+        invokeAi: async () => {
+          conn.getDb()
+            .prepare('UPDATE repositories SET ai_summary = ?, analyzed_at = ? WHERE id = 44')
+            .run('Newer summary', newerAt);
+          if (fails) throw new Error('Older analysis failed');
+          return JSON.stringify({ summary: 'Older summary', tags: ['CLI'], platforms: ['cli'] });
+        },
+        waitMs: async () => undefined,
+      },
+    );
+    await waitUntil(() => getCurrentBatchAnalysisJob('default')?.status === 'completed');
+    expect(getCurrentBatchAnalysisJob('default')).toMatchObject({ completed: 1, succeeded: 0, failed: 0 });
+    expect(conn.getDb().prepare('SELECT ai_summary, analyzed_at, analysis_failed FROM repositories WHERE id = 44').get())
+      .toMatchObject({ ai_summary: 'Newer summary', analyzed_at: newerAt, analysis_failed: 0 });
+  });
+
   it('checks live category_locked and empty custom_category before saving auto category', async () => {
     seedRepo(41, 'acme/locked-midway', { categoryLocked: false, customCategory: null });
     seedRepo(42, 'acme/cleared-midway', { categoryLocked: false, customCategory: null });

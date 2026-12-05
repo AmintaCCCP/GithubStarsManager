@@ -94,9 +94,13 @@ export function mergeRepositoriesPreservingLocalMetadata(
     if (incomingRepository.tags_display !== undefined) {
       mergedRepository.tags_display = incomingRepository.tags_display;
     }
-    if (incomingRepository.category_edited_at !== undefined || localRepository.category_edited_at != null) {
-      const localCategoryEdit = Date.parse(localRepository.category_edited_at ?? '') || 0;
-      const incomingCategoryEdit = Date.parse(incomingRepository.category_edited_at ?? '') || 0;
+    const localCategoryEdit = Date.parse(localRepository.category_edited_at ?? '') || 0;
+    const incomingCategoryEdit = Date.parse(incomingRepository.category_edited_at ?? '') || 0;
+    const incomingAnalysis = Date.parse(incomingRepository.analyzed_at ?? '') || 0;
+    const localAnalysis = Date.parse(localRepository.analyzed_at ?? '') || 0;
+    const hasLegacyLocalCategory = localRepository.custom_category !== undefined || localRepository.category_locked === true;
+    if (localCategoryEdit || incomingCategoryEdit
+      || (incomingRepository.category_edited_at === null && !hasLegacyLocalCategory && incomingAnalysis >= localAnalysis)) {
       const categorySource = incomingRepository.category_edited_at !== undefined && incomingCategoryEdit >= localCategoryEdit
         ? incomingRepository
         : localRepository;
