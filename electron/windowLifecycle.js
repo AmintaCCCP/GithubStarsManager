@@ -53,6 +53,18 @@ function restoreWindowFromTray({ win }) {
   win.focus();
 }
 
+/**
+ * The paint probe and its hide/show wake cycle exist to recover the Windows
+ * parked-compositor state (#533/#551) — Windows is the only platform that
+ * parks a compositor for iconized/occluded windows. Elsewhere (macOS/Linux)
+ * Chromium legitimately stops producing frames for occluded windows, so the
+ * probe's rAF check times out by design and the wake cycle would swallow
+ * input for seconds on window activation. Gate scheduling on this predicate.
+ */
+function isPaintProbePlatform(platform = process.platform) {
+  return platform === 'win32';
+}
+
 function registerDidFinishLoadPaintProbe({ webContents, getWindow, scheduleProbe }) {
   webContents.on('did-finish-load', () => {
     const win = getWindow();
@@ -316,4 +328,5 @@ module.exports = {
   restoreWindowFromTray,
   registerDidFinishLoadPaintProbe,
   probeWindowPaint,
+  isPaintProbePlatform,
 };
