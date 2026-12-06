@@ -75,6 +75,7 @@ const {
   restoreWindowFromTray,
   registerDidFinishLoadPaintProbe,
   probeWindowPaint,
+  isPaintProbePlatform,
 } = require('./windowLifecycle');
 
 let mainWindow;
@@ -1097,6 +1098,7 @@ function getMainWindowRendererCpuPercent(contents) {
 }
 
 function scheduleWindowPaintProbe(reason) {
+  if (!isPaintProbePlatform()) return;
   if (paintProbeTimer) clearTimeout(paintProbeTimer);
   paintProbeTimer = setTimeout(() => {
     paintProbeTimer = null;

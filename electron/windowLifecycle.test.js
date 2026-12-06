@@ -10,6 +10,7 @@ const {
   restoreWindowFromTray,
   registerDidFinishLoadPaintProbe,
   probeWindowPaint,
+  isPaintProbePlatform,
 } = require('./windowLifecycle');
 
 function withPlatform(platform, run) {
@@ -231,6 +232,31 @@ describe('restoreWindowFromTray', () => {
     restoreWindowFromTray({ win });
 
     assert.deepEqual(win.calls, ['show', 'focus']);
+  });
+});
+
+describe('isPaintProbePlatform', () => {
+  it('enables the paint probe only on Windows', () => {
+    // The probe + hide/show wake cycle recover the Windows parked-compositor
+    // state (#533/#551); Windows is the only platform that parks a compositor.
+    // On macOS Chromium legitimately stalls rAF for occluded windows, so the
+    // ungated probe timed out on window activation and its wake cycle ate
+    // clicks for seconds.
+    assert.equal(isPaintProbePlatform('win32'), true);
+    assert.equal(isPaintProbePlatform('darwin'), false);
+    assert.equal(isPaintProbePlatform('linux'), false);
+  });
+
+  it('gates paint-probe scheduling in the main process on the platform check', () => {
+    const source = fs.readFileSync(path.join(__dirname, 'main.js'), 'utf8');
+    const fnStart = source.indexOf('function scheduleWindowPaintProbe(reason) {');
+    assert.ok(fnStart >= 0, 'scheduleWindowPaintProbe must be defined');
+    const fnBody = source.slice(fnStart, source.indexOf('\n}\n', fnStart));
+    assert.match(fnBody, /if \(!isPaintProbePlatform\(\)\) return;/);
+    assert.ok(
+      fnBody.indexOf('isPaintProbePlatform()') < fnBody.indexOf('setTimeout('),
+      'the platform gate must run before the probe timer is armed',
+    );
   });
 });
 
