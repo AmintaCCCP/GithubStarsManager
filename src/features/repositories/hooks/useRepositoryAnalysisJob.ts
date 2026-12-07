@@ -9,13 +9,13 @@ import { AIService } from '../../../services/aiService';
 import { backend, type BackendBatchAnalysisJob } from '../../../services/backendAdapter';
 import { shouldBypassBackend } from '../../../services/routeMode';
 import { createGitHubApiService } from '../../../services/githubApiFactory';
-import { forceSyncToBackend, syncFromBackend } from '../../../services/autoSync';
+import { forceSyncToBackend, syncBatchAnalysisPrerequisites, syncFromBackend, type SyncFromBackendResult } from '../../../services/autoSync';
 import { buildCategoryHints, resolveCategoryAssignment } from '../../../utils/categoryUtils';
 import { applyAnalysisFailure, applyAnalysisSuccess } from '../application/repositoryPatches';
 
 export type RepositoryAnalysisScope = 'all' | 'unanalyzed' | 'failed' | 'selected';
-export type RepositoryAnalysisExecutionMode = 'local' | 'backend' | null;
-export type RepositoryAnalysisRunResult = 'started' | 'attached' | 'cancelled';
+export type RepositoryAnalysisExecutionMode = 'local' | 'submitting' | 'backend' | null;
+export type RepositoryAnalysisRunResult = 'started' | 'attached' | 'uncertain' | 'cancelled';
 
 interface UseRepositoryAnalysisJobOptions {
   allCategories: Category[];
@@ -69,6 +69,19 @@ const isTerminalBackendStatus = (status: BackendBatchAnalysisJob['status']): boo
   status === 'completed' || status === 'stopped' || status === 'failed'
 );
 
+const createClientRequestId = (): string => {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `batch-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+};
+
+interface PendingSubmission {
+  clientRequestId: string;
+  stopRequested: boolean;
+  previousJobId?: string;
+}
+
 /**
  * Owns the lifecycle of one RepositoryList batch-analysis job. Supports both
  * local foreground execution (with sleep/unload reminders) and asynchronous
@@ -110,7 +123,8 @@ export const useRepositoryAnalysisJob = ({
   const controlQueueRef = useRef<Promise<void>>(Promise.resolve());
   const pendingControlCountRef = useRef(0);
   const controlEpochRef = useRef(0);
-  const unknownSubmitPreviousJobIdRef = useRef<string | undefined>(undefined);
+  const operationVersionRef = useRef(0);
+  const pendingSubmissionRef = useRef<PendingSubmission | null>(null);
   const submitRecoveryRef = useRef<{ timer?: ReturnType<typeof setTimeout> } | null>(null);
   const mountedRef = useRef(true);
   const [isRunning, setIsRunning] = useState(false);
@@ -137,6 +151,7 @@ export const useRepositoryAnalysisJob = ({
   }, []);
 
   const resetVisibleState = useCallback(() => {
+    operationVersionRef.current += 1;
     clearPollTimer();
     clearSubmitRecovery();
     activeBackendJobIdRef.current = null;
@@ -166,7 +181,7 @@ export const useRepositoryAnalysisJob = ({
     clearPollTimer();
 
     let syncSucceeded = true;
-    let syncFailureReason: 'unavailable' | 'busy' | 'pending_local_changes' | 'error' = 'error';
+    let syncFailureReason: NonNullable<SyncFromBackendResult['reason']> = 'error';
     try {
       const syncResult = await syncFromBackend({ waitForInFlight: true });
       if (syncResult && !syncResult.repositoriesSynced) {
@@ -318,6 +333,7 @@ export const useRepositoryAnalysisJob = ({
   }, [clearPollTimer, finishBackendJob, resetVisibleState, setAnalysisProgress, t, toast]);
 
   const attachBackendJob = useCallback((job: BackendBatchAnalysisJob, notifyExisting = false) => {
+    operationVersionRef.current += 1;
     clearPollTimer();
     activeBackendJobIdRef.current = job.jobId;
     finishingJobIdRef.current = null;
@@ -380,9 +396,9 @@ export const useRepositoryAnalysisJob = ({
     };
   }, [attachBackendJob]);
 
-  // 仅本地前台分析期间防误关页面；后端任务允许关闭页面或睡眠
+  // 仅在本地前台分析或正在提交到后端确认前防误关页面；后端已接管任务允许关闭页面或睡眠
   useEffect(() => {
-    if (!isRunning || executionMode !== 'local' || typeof window === 'undefined') return;
+    if (!isRunning || (executionMode !== 'local' && executionMode !== 'submitting') || typeof window === 'undefined') return;
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = '';
@@ -397,8 +413,10 @@ export const useRepositoryAnalysisJob = ({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      operationVersionRef.current += 1;
       clearPollTimer();
       clearSubmitRecovery();
+      pendingSubmissionRef.current = null;
       activeBackendJobIdRef.current = null;
       finishingJobIdRef.current = null;
       consecutivePollFailuresRef.current = 0;
@@ -488,6 +506,7 @@ export const useRepositoryAnalysisJob = ({
   const pause = useCallback(() => {
     if (!isRunningRef.current) return;
 
+    if (executionModeRef.current === 'submitting') return;
     if (executionModeRef.current === 'backend') {
       enqueueBackendPauseToggle(true);
       return;
@@ -505,6 +524,7 @@ export const useRepositoryAnalysisJob = ({
   const resume = useCallback(() => {
     if (!isRunningRef.current) return;
 
+    if (executionModeRef.current === 'submitting') return;
     if (executionModeRef.current === 'backend') {
       enqueueBackendPauseToggle(false);
       return;
@@ -537,43 +557,74 @@ export const useRepositoryAnalysisJob = ({
     }
   }, [finishBackendJob, t, toast]);
 
-  const scheduleUnknownSubmitRecovery = useCallback((previousJobId: string | undefined) => {
+  const scheduleUnknownSubmitRecovery = useCallback(() => {
     const recovery: NonNullable<typeof submitRecoveryRef.current> = {};
     submitRecoveryRef.current = recovery;
-    unknownSubmitPreviousJobIdRef.current = previousJobId;
     let attemptsRemaining = UNKNOWN_SUBMIT_MAX_ATTEMPTS;
     setBackendConnectionLost(true);
     setNeedsReconnect(false);
     toast(t('useRepositoryAnalysisJob.backend-poll-connection-lost'), 'warning');
 
     const checkStatus = async () => {
-      if (submitRecoveryRef.current !== recovery) return;
+      if (submitRecoveryRef.current !== recovery || !mountedRef.current) return;
       attemptsRemaining -= 1;
       const status = await backend.getBatchAnalysisStatus().catch(() => null);
-      if (submitRecoveryRef.current !== recovery) return;
+      if (submitRecoveryRef.current !== recovery || !mountedRef.current) return;
 
+      const pending = pendingSubmissionRef.current;
       const job = status?.job;
-      if (job && job.jobId !== previousJobId) {
-        const shouldStop = stopRequestedRef.current;
-        clearSubmitRecovery();
-        unknownSubmitPreviousJobIdRef.current = undefined;
-        attachBackendJob(job, !isTerminalBackendStatus(job.status));
-        if (isTerminalBackendStatus(job.status)) {
-          await finishBackendJob(job);
-        } else if (shouldStop) {
-          await stopBackendJob(job.jobId);
+      if (job) {
+        const isOwnedByPending = Boolean(pending && job.clientRequestId === pending.clientRequestId);
+        if (isOwnedByPending) {
+          const shouldStop = stopRequestedRef.current || Boolean(pending?.stopRequested);
+          clearSubmitRecovery();
+          pendingSubmissionRef.current = null;
+          attachBackendJob(job, !isTerminalBackendStatus(job.status));
+          if (isTerminalBackendStatus(job.status)) {
+            await finishBackendJob(job);
+          } else if (shouldStop) {
+            await stopBackendJob(job.jobId);
+          }
+          return;
         }
-        return;
+
+        const isActiveOtherJob = !isTerminalBackendStatus(job.status);
+        const isNewTerminalOtherJob = isTerminalBackendStatus(job.status) && job.jobId !== pending?.previousJobId;
+        if (isActiveOtherJob || isNewTerminalOtherJob) {
+          const hadStopRequested = stopRequestedRef.current || Boolean(pending?.stopRequested);
+          clearSubmitRecovery();
+          pendingSubmissionRef.current = null;
+          if (hadStopRequested && isActiveOtherJob) {
+            attachBackendJob(job, false);
+            toast(t('useRepositoryAnalysisJob.backend-other-job-active-not-stopped'), 'warning');
+          } else {
+            attachBackendJob(job, !isTerminalBackendStatus(job.status));
+          }
+          if (isTerminalBackendStatus(job.status)) {
+            await finishBackendJob(job);
+          }
+          return;
+        }
       }
 
       if (attemptsRemaining === 0 || status?.supported === false) {
-        isRunningRef.current = false;
-        stopRequestedRef.current = false;
-        resetVisibleState();
+        clearSubmitRecovery();
         if (status?.supported === false) {
-          unknownSubmitPreviousJobIdRef.current = undefined;
+          pendingSubmissionRef.current = null;
+          isRunningRef.current = false;
+          stopRequestedRef.current = false;
+          resetVisibleState();
           toast(t('settings:useMcpActions.operation-failed'), 'error');
         } else {
+          if (pendingSubmissionRef.current) {
+            pendingSubmissionRef.current = {
+              ...pendingSubmissionRef.current,
+              stopRequested: pendingSubmissionRef.current.stopRequested || stopRequestedRef.current,
+            };
+          }
+          isRunningRef.current = false;
+          stopRequestedRef.current = false;
+          resetVisibleState();
           if (mountedRef.current) {
             setNeedsReconnect(true);
           }
@@ -588,42 +639,76 @@ export const useRepositoryAnalysisJob = ({
   }, [attachBackendJob, clearSubmitRecovery, finishBackendJob, resetVisibleState, stopBackendJob, t, toast]);
 
   const reconnect = useCallback(async (): Promise<boolean> => {
-    if (isRunningRef.current) return false;
+    if (isRunningRef.current || activeBackendJobIdRef.current !== null) return false;
     if (!backend.isAvailable) {
       toast(t('useRepositoryAnalysisJob.backend-reconnect-failed'), 'error');
       return false;
     }
+    const myVersion = ++operationVersionRef.current;
     try {
       const status = await backend.getBatchAnalysisStatus();
-      if (!mountedRef.current) return false;
+      if (
+        !mountedRef.current
+        || operationVersionRef.current !== myVersion
+        || isRunningRef.current
+        || activeBackendJobIdRef.current !== null
+      ) {
+        return false;
+      }
+      const pending = pendingSubmissionRef.current;
       const job = status?.job;
-      const previousJobId = unknownSubmitPreviousJobIdRef.current;
 
-      if (job && (!isTerminalBackendStatus(job.status) || job.jobId !== previousJobId)) {
-        setNeedsReconnect(false);
-        unknownSubmitPreviousJobIdRef.current = undefined;
-        attachBackendJob(job, !isTerminalBackendStatus(job.status));
-        if (isTerminalBackendStatus(job.status)) {
-          await finishBackendJob(job);
+      if (job) {
+        const isOwnedByPending = Boolean(pending && job.clientRequestId === pending.clientRequestId);
+        if (isOwnedByPending) {
+          const shouldStop = Boolean(pending?.stopRequested);
+          pendingSubmissionRef.current = null;
+          setNeedsReconnect(false);
+          attachBackendJob(job, !isTerminalBackendStatus(job.status));
+          if (isTerminalBackendStatus(job.status)) {
+            await finishBackendJob(job);
+          } else if (shouldStop) {
+            await stopBackendJob(job.jobId);
+          }
+          return true;
         }
-        return true;
+
+        const isActiveOtherJob = !isTerminalBackendStatus(job.status);
+        const isNewTerminalOtherJob = Boolean(
+          pending && isTerminalBackendStatus(job.status) && job.jobId !== pending.previousJobId,
+        );
+        if (isActiveOtherJob || isNewTerminalOtherJob) {
+          const hadStopRequested = Boolean(pending?.stopRequested);
+          pendingSubmissionRef.current = null;
+          setNeedsReconnect(false);
+          if (hadStopRequested && isActiveOtherJob) {
+            attachBackendJob(job, false);
+            toast(t('useRepositoryAnalysisJob.backend-other-job-active-not-stopped'), 'warning');
+          } else {
+            attachBackendJob(job, !isTerminalBackendStatus(job.status));
+          }
+          if (isTerminalBackendStatus(job.status)) {
+            await finishBackendJob(job);
+          }
+          return true;
+        }
       }
 
+      pendingSubmissionRef.current = null;
       setNeedsReconnect(false);
-      unknownSubmitPreviousJobIdRef.current = undefined;
       toast(t('useRepositoryAnalysisJob.backend-reconnect-no-active-job'), 'info');
       return false;
     } catch (error) {
       console.warn('Failed to reconnect to backend batch analysis:', error);
-      if (mountedRef.current) {
+      if (mountedRef.current && operationVersionRef.current === myVersion) {
         toast(t('useRepositoryAnalysisJob.backend-reconnect-failed'), 'error');
       }
       return false;
     }
-  }, [attachBackendJob, finishBackendJob, t, toast]);
+  }, [attachBackendJob, finishBackendJob, stopBackendJob, t, toast]);
 
   const dismissReconnect = useCallback(() => {
-    unknownSubmitPreviousJobIdRef.current = undefined;
+    pendingSubmissionRef.current = null;
     setNeedsReconnect(false);
   }, []);
 
@@ -633,16 +718,18 @@ export const useRepositoryAnalysisJob = ({
       return false;
     }
     try {
-      const syncResult = await syncFromBackend({ waitForInFlight: true });
+      const syncResult = await syncFromBackend({ waitForInFlight: true, flushPendingFirst: true });
       if (!mountedRef.current) return false;
       if (syncResult && !syncResult.repositoriesSynced) {
         const reason = syncResult.reason ?? 'error';
         setPendingResultSync(true);
         toast(
           t(
-            reason === 'pending_local_changes'
-              ? 'useRepositoryAnalysisJob.backend-sync-results-pending-local'
-              : 'useRepositoryAnalysisJob.backend-sync-results-failed',
+            reason === 'push_failed'
+              ? 'useRepositoryAnalysisJob.backend-sync-results-push-failed'
+              : reason === 'pending_local_changes'
+                ? 'useRepositoryAnalysisJob.backend-sync-results-pending-local'
+                : 'useRepositoryAnalysisJob.backend-sync-results-failed',
             { successCount: 0, failedCount: 0 },
           ),
           'warning',
@@ -677,11 +764,14 @@ export const useRepositoryAnalysisJob = ({
     if (!confirmed || !mountedRef.current || !isRunningRef.current) return false;
     if (backendJobId && activeBackendJobIdRef.current !== backendJobId) return false;
 
-    if (executionModeRef.current === 'backend') {
+    if (executionModeRef.current === 'submitting' || executionModeRef.current === 'backend') {
       const jobId = activeBackendJobIdRef.current;
-      // 尚在同步或提交途中、尚未拿到 jobId 时，仅标记 stopRequestedRef，交由 run() 消费退出
+      // 尚在同步或提交途中、尚未拿到 jobId 时，仅标记 stopRequested，交由 run() 或恢复流程消费
       if (!jobId) {
         stopRequestedRef.current = true;
+        if (pendingSubmissionRef.current) {
+          pendingSubmissionRef.current.stopRequested = true;
+        }
         return true;
       }
       return stopBackendJob(jobId);
@@ -873,13 +963,15 @@ export const useRepositoryAnalysisJob = ({
     if (!confirmed || !mountedRef.current || isRunningRef.current) return 'cancelled';
 
     if (canUseBackend) {
-      executionModeRef.current = 'backend';
+      operationVersionRef.current += 1;
+      pendingSubmissionRef.current = null;
+      executionModeRef.current = 'submitting';
       stopRequestedRef.current = false;
       isRunningRef.current = true;
       setLoading(true);
       setAnalysisProgress({ current: 0, total: repositories.length });
       if (mountedRef.current) {
-        setExecutionMode('backend');
+        setExecutionMode('submitting');
         setBackendConnectionLost(false);
         setNeedsReconnect(false);
         setPendingResultSync(false);
@@ -897,7 +989,7 @@ export const useRepositoryAnalysisJob = ({
           return 'attached';
         }
         if (supported && !stopRequestedRef.current) {
-          await forceSyncToBackend({ reportFailures: true });
+          await syncBatchAnalysisPrerequisites(repositories);
         }
 
         if (!mountedRef.current) return 'cancelled';
@@ -915,12 +1007,23 @@ export const useRepositoryAnalysisJob = ({
           return 'cancelled';
         }
 
+        const clientRequestId = createClientRequestId();
+        if (supported) {
+          pendingSubmissionRef.current = {
+            clientRequestId,
+            stopRequested: stopRequestedRef.current,
+            previousJobId: currentJob?.jobId,
+          };
+        }
+
         const startResult: Awaited<ReturnType<typeof backend.startBatchAnalysis>> & {
           recovered?: boolean;
+          recoveredOtherJob?: boolean;
           submitUnknown?: boolean;
         } = supported ? await backend.startBatchAnalysis({
           repositoryIds: repositories.map((repo) => repo.id),
           configId: activeConfig.id,
+          clientRequestId,
           scope,
           language,
           concurrency: activeConfig.concurrency,
@@ -942,10 +1045,14 @@ export const useRepositoryAnalysisJob = ({
             throw error;
           }
           const status = await backend.getBatchAnalysisStatus().catch(() => null);
+          if (!mountedRef.current) throw error;
           if (status?.supported === false) throw error;
           const job = status?.job;
-          if (job && job.jobId !== currentJob?.jobId) {
+          if (job && job.clientRequestId === clientRequestId) {
             return { supported: true, job, recovered: true };
+          }
+          if (job && (!isTerminalBackendStatus(job.status) || job.jobId !== currentJob?.jobId)) {
+            return { supported: true, job, recoveredOtherJob: true };
           }
           if (status !== null && statusCode !== undefined && statusCode !== 408 && statusCode !== 502 && statusCode !== 504) {
             throw error;
@@ -956,24 +1063,44 @@ export const useRepositoryAnalysisJob = ({
         if (!mountedRef.current) return 'cancelled';
         if (startResult.supported && startResult.job) {
           const wasAlreadyRunning = Boolean(startResult.alreadyRunning);
-          const shouldStop = stopRequestedRef.current && !wasAlreadyRunning;
+          const isOtherJob = Boolean(startResult.recoveredOtherJob);
+          const pendingStop = Boolean(pendingSubmissionRef.current?.stopRequested);
+          const hadStopRequested = stopRequestedRef.current || pendingStop;
+          const isOwnedByThisSubmission = !wasAlreadyRunning
+            && !isOtherJob
+            && (!startResult.job.clientRequestId || startResult.job.clientRequestId === clientRequestId);
+          pendingSubmissionRef.current = null;
+          const shouldStop = hadStopRequested && isOwnedByThisSubmission;
           const terminal = isTerminalBackendStatus(startResult.job.status);
-          attachBackendJob(startResult.job, !terminal && Boolean(wasAlreadyRunning || startResult.recovered));
+
+          if ((wasAlreadyRunning || isOtherJob) && hadStopRequested && !terminal) {
+            attachBackendJob(startResult.job, false);
+            toast(t('useRepositoryAnalysisJob.backend-other-job-active-not-stopped'), 'warning');
+          } else {
+            attachBackendJob(startResult.job, !terminal && Boolean(wasAlreadyRunning || startResult.recovered || isOtherJob));
+          }
+
           if (terminal) {
             await finishBackendJob(startResult.job);
-            return wasAlreadyRunning ? 'attached' : 'started';
+            return (wasAlreadyRunning || isOtherJob) ? 'attached' : 'started';
           }
           if (shouldStop) {
             const stopped = await stopBackendJob(startResult.job.jobId);
             return stopped ? 'cancelled' : 'started';
           }
-          return wasAlreadyRunning ? 'attached' : 'started';
+          return (wasAlreadyRunning || isOtherJob) ? 'attached' : 'started';
         }
 
         if (startResult.alreadyRunning) {
           const fallbackStatus = await backend.getBatchAnalysisStatus().catch(() => null);
+          if (!mountedRef.current) return 'cancelled';
+          const hadStopRequested = stopRequestedRef.current || Boolean(pendingSubmissionRef.current?.stopRequested);
+          pendingSubmissionRef.current = null;
           if (fallbackStatus?.job && !isTerminalBackendStatus(fallbackStatus.job.status)) {
-            attachBackendJob(fallbackStatus.job, true);
+            attachBackendJob(fallbackStatus.job, !hadStopRequested);
+            if (hadStopRequested) {
+              toast(t('useRepositoryAnalysisJob.backend-other-job-active-not-stopped'), 'warning');
+            }
             return 'attached';
           }
           stopRequestedRef.current = false;
@@ -984,10 +1111,17 @@ export const useRepositoryAnalysisJob = ({
         }
 
         if (startResult.submitUnknown) {
-          scheduleUnknownSubmitRecovery(currentJob?.jobId);
-          return 'started';
+          if (pendingSubmissionRef.current) {
+            pendingSubmissionRef.current = {
+              ...pendingSubmissionRef.current,
+              stopRequested: pendingSubmissionRef.current.stopRequested || stopRequestedRef.current,
+            };
+          }
+          scheduleUnknownSubmitRecovery();
+          return 'uncertain';
         }
 
+        pendingSubmissionRef.current = null;
         if (stopRequestedRef.current) {
           stopRequestedRef.current = false;
           isRunningRef.current = false;
@@ -1014,11 +1148,12 @@ export const useRepositoryAnalysisJob = ({
           t('useRepositoryAnalysisJob.backend-unsupported-confirm-local', { v1: repositories.length }),
           { type: 'warning' },
         );
-        if (!confirmLocalFallback || !mountedRef.current) {
+        if (!confirmLocalFallback || !mountedRef.current || isRunningRef.current) {
           return 'cancelled';
         }
       } catch (error) {
         console.error('Failed to start backend batch analysis:', error);
+        pendingSubmissionRef.current = null;
         if (!mountedRef.current) return 'cancelled';
         stopRequestedRef.current = false;
         isRunningRef.current = false;
@@ -1033,6 +1168,7 @@ export const useRepositoryAnalysisJob = ({
       }
     }
 
+    operationVersionRef.current += 1;
     return runLocalOptimizer({ repositories, scope, syncOnComplete, activeConfig });
   }, [
     activeAIConfig,

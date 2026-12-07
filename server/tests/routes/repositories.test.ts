@@ -114,6 +114,8 @@ describeIfDb('PUT /api/repositories conflict & analysis reset semantics', () => 
         {
           id: 1,
           full_name: 'owner/repo-1',
+          server_custom_category: 'Manual',
+          server_category_locked: true,
           server_category_edited_at: '2026-12-02T11:01:00.000Z',
         },
       ]);
@@ -140,9 +142,18 @@ describeIfDb('PUT /api/repositories conflict & analysis reset semantics', () => 
       ]).expect(200);
 
       // Unversioned clear
-      await putRepos([
+      const clearConflictRes = await putRepos([
         makeRepo(1, { custom_category: '', category_locked: false }),
       ]).expect(409);
+      expect(clearConflictRes.body.conflicts).toEqual([
+        {
+          id: 1,
+          full_name: 'owner/repo-1',
+          server_custom_category: 'Manual',
+          server_category_locked: true,
+          server_category_edited_at: '2026-12-02T11:01:00.000Z',
+        },
+      ]);
 
       // Unversioned unlock while keeping category name
       await putRepos([
@@ -385,6 +396,112 @@ describeIfDb('PUT /api/repositories conflict & analysis reset semantics', () => 
       ]).expect(400);
 
       expect(res.body.code).toBe('INVALID_ANALYSIS_RESET_AT');
+    });
+
+    it('persists analysis_reset_at, blocks stale snapshots from resurrecting cleared analysis, and allows strictly newer analysis', async () => {
+      // Device A had an analysis at 10:00 and resets it at 10:05
+      await putRepos([
+        makeRepo(1, {
+          ai_summary: 'Old summary',
+          ai_tags: ['old-tag'],
+          ai_platforms: ['web'],
+          analyzed_at: '2026-12-02T10:00:00.000Z',
+          analysis_failed: false,
+        }),
+      ]).expect(200);
+
+      await putRepos([
+        makeRepo(1, {
+          analysis_failed: false,
+          analysis_reset_at: '2026-12-02T10:05:00.000Z',
+        }),
+      ]).expect(200);
+
+      let [repo1] = await getRepos();
+      expect(repo1).toMatchObject({
+        ai_summary: null,
+        ai_tags: [],
+        ai_platforms: [],
+        analyzed_at: null,
+        analysis_failed: false,
+        analysis_reset_at: '2026-12-02T10:05:00.000Z',
+      });
+
+      // Device B pushes a stale snapshot with analyzed_at <= analysis_reset_at
+      await putRepos([
+        makeRepo(1, {
+          ai_summary: 'Resurrected summary',
+          ai_tags: ['stale'],
+          ai_platforms: ['cli'],
+          analyzed_at: '2026-12-02T10:00:00.000Z',
+          analysis_failed: true,
+        }),
+      ]).expect(200);
+
+      [repo1] = await getRepos();
+      expect(repo1).toMatchObject({
+        ai_summary: null,
+        ai_tags: [],
+        ai_platforms: [],
+        analyzed_at: null,
+        analysis_failed: false,
+        analysis_reset_at: '2026-12-02T10:05:00.000Z',
+      });
+
+      // Ordinary metadata push without analysis_reset_at preserves persisted analysis_reset_at
+      await putRepos([
+        makeRepo(1, { stargazers_count: 888 }),
+      ]).expect(200);
+      [repo1] = await getRepos();
+      expect(repo1.stargazers_count).toBe(888);
+      expect(repo1.analysis_reset_at).toBe('2026-12-02T10:05:00.000Z');
+
+      // Older analysis_reset_at does not overwrite newer analysis_reset_at
+      await putRepos([
+        makeRepo(1, { analysis_reset_at: '2026-12-02T10:03:00.000Z' }),
+      ]).expect(200);
+      [repo1] = await getRepos();
+      expect(repo1.analysis_reset_at).toBe('2026-12-02T10:05:00.000Z');
+
+      // Strictly newer analysis (10:10 > 10:05) writes normally
+      await putRepos([
+        makeRepo(1, {
+          ai_summary: 'Fresh analysis after reset',
+          ai_tags: ['fresh'],
+          ai_platforms: ['mac'],
+          analyzed_at: '2026-12-02T10:10:00.000Z',
+          analysis_failed: false,
+        }),
+      ]).expect(200);
+      [repo1] = await getRepos();
+      expect(repo1).toMatchObject({
+        ai_summary: 'Fresh analysis after reset',
+        ai_tags: ['fresh'],
+        ai_platforms: ['mac'],
+        analyzed_at: '2026-12-02T10:10:00.000Z',
+        analysis_failed: false,
+        analysis_reset_at: '2026-12-02T10:05:00.000Z',
+      });
+    });
+
+    it('adds analysis_reset_at column when migrating an existing v4 database to v5', async () => {
+      const Database = (await import('better-sqlite3')).default;
+      const migrations = await import('../../src/db/migrations.js');
+      const legacyDb = new Database(':memory:');
+      try {
+        legacyDb.exec(`
+          CREATE TABLE schema_version (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT (datetime('now')));
+          INSERT INTO schema_version (version) VALUES (4);
+          CREATE TABLE repositories (id INTEGER PRIMARY KEY, name TEXT NOT NULL, full_name TEXT NOT NULL UNIQUE, html_url TEXT NOT NULL, owner_login TEXT NOT NULL);
+        `);
+        migrations.runMigrations(legacyDb);
+        const columns = legacyDb.prepare('PRAGMA table_info(repositories)').all() as Array<{ name: string }>;
+        expect(columns.some((c) => c.name === 'analysis_reset_at')).toBe(true);
+        const versionRow = legacyDb.prepare('SELECT MAX(version) as version FROM schema_version').get() as { version: number };
+        expect(versionRow.version).toBe(5);
+      } finally {
+        legacyDb.close();
+      }
     });
   });
 });

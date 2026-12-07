@@ -30,6 +30,13 @@ interface CategorySidebarProps {
   onCategorySelect: (category: string) => void;
 }
 
+const createMonotonicTimestamp = (afterIso?: string | null): string => {
+  const afterMs = afterIso ? Date.parse(afterIso) : 0;
+  const nowMs = Date.now();
+  const nextMs = Number.isFinite(afterMs) && afterMs > 0 ? Math.max(nowMs, afterMs + 1) : nowMs;
+  return new Date(nextMs).toISOString();
+};
+
 export const CategorySidebar: React.FC<CategorySidebarProps> = ({
   repositories,
   selectedCategory,
@@ -247,8 +254,16 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
     setIsCreatingCategory(false);
   };
 
-  const handleSyncError = (originalRepo: Repository) => {
-    updateRepository(originalRepo);
+  const handleSyncError = (originalRepo: Repository, failedEditedAt: string) => {
+    const rollbackEditedAt = createMonotonicTimestamp(failedEditedAt);
+    // Repositories may already have been pushed before syncCategories() failed.
+    // Stamp a fresh monotonic category_edited_at instead of restoring a stale or
+    // missing timestamp so subsequent syncs do not hit 409 CATEGORY_EDIT_CONFLICT.
+    updateRepository({
+      ...originalRepo,
+      category_edited_at: rollbackEditedAt,
+      last_edited: rollbackEditedAt,
+    });
     setDragOverCategoryId(null);
     toast(
       t('categorySidebar.sync-failed-reverted'),
@@ -291,7 +306,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
       if (!hasAssignedCategory) return;
 
       const originalRepo = { ...repository };
-      const editedAt = new Date().toISOString();
+      const editedAt = createMonotonicTimestamp(repository.category_edited_at);
       const nextRepo = {
         ...repository,
         custom_category: '',
@@ -304,13 +319,13 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
       try {
         await syncCategories();
       } catch {
-        handleSyncError(originalRepo);
+        handleSyncError(originalRepo, editedAt);
       }
       return;
     }
 
     const originalRepo = { ...repository };
-    const editedAt = new Date().toISOString();
+    const editedAt = createMonotonicTimestamp(repository.category_edited_at);
 
     const aiCat = getAICategory(repository, allCategoriesList);
     const defaultCat = getDefaultCategory(repository, allCategoriesList);
@@ -332,7 +347,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
     try {
       await syncCategories();
     } catch {
-      handleSyncError(originalRepo);
+      handleSyncError(originalRepo, editedAt);
     }
   };
 

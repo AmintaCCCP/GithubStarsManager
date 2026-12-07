@@ -153,17 +153,40 @@ describe('CategorySidebar drop-to-uncategorize (issue #353 suggestion)', () => {
     expect(syncMocks.forceSyncToBackend).toHaveBeenCalledOnce();
   });
 
-  it('同步失败时回滚为原始仓库数据', async () => {
+  it('同步失败时回滚为原始分类并写入严格递增的 category_edited_at', async () => {
     syncMocks.forceSyncToBackend.mockRejectedValue(new Error('sync failed'));
     renderSidebar([categorizedRepo]);
 
     await dropOnCategory('全部仓库', String(categorizedRepo.id));
 
-    // 回滚：以原始仓库对象调用 updateRepository
+    // 回滚：恢复原分类并盖上严格晚于失败正向编辑的 category_edited_at，防止后续同步触发 409 死锁
     expect(storeState.updateRepository).toHaveBeenCalledTimes(2);
+    const forward = storeState.updateRepository.mock.calls[0][0] as Repository;
     const rollback = storeState.updateRepository.mock.calls[1][0] as Repository;
     expect(rollback.custom_category).toBe('分类B');
     expect(rollback.category_locked).toBe(true);
+    expect(typeof rollback.category_edited_at).toBe('string');
+    expect(Date.parse(rollback.category_edited_at!)).toBeGreaterThan(Date.parse(forward.category_edited_at!));
+    expect(rollback.last_edited).toBe(rollback.category_edited_at);
+    expect(syncMocks.toast).toHaveBeenCalledWith('同步到后端失败，已恢复分类更改。', 'error');
+  });
+
+  it('拖到目标分类同步失败时同样不恢复陈旧 category_edited_at，而是生成单调递增补偿时间戳', async () => {
+    const staleEditedAt = '2026-01-01T00:00:00.000Z';
+    syncMocks.forceSyncToBackend.mockRejectedValue(new Error('sync failed'));
+    renderSidebar([{ ...categorizedRepo, category_edited_at: staleEditedAt }]);
+
+    await dropOnCategory('分类C', String(categorizedRepo.id));
+
+    expect(storeState.updateRepository).toHaveBeenCalledTimes(2);
+    const forward = storeState.updateRepository.mock.calls[0][0] as Repository;
+    const rollback = storeState.updateRepository.mock.calls[1][0] as Repository;
+    expect(rollback.custom_category).toBe('分类B');
+    expect(rollback.category_locked).toBe(true);
+    expect(rollback.category_edited_at).not.toBe(staleEditedAt);
+    expect(Date.parse(forward.category_edited_at!)).toBeGreaterThan(Date.parse(staleEditedAt));
+    expect(Date.parse(rollback.category_edited_at!)).toBeGreaterThan(Date.parse(forward.category_edited_at!));
+    expect(rollback.last_edited).toBe(rollback.category_edited_at);
     expect(syncMocks.toast).toHaveBeenCalledWith('同步到后端失败，已恢复分类更改。', 'error');
   });
 });

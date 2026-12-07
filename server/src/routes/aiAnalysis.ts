@@ -46,6 +46,7 @@ router.post('/api/ai/batch-analysis/start', (req, res) => {
       concurrency?: unknown;
       requestsPerMinute?: unknown;
       categories?: unknown;
+      clientRequestId?: unknown;
     };
 
     if (!Array.isArray(body?.repositoryIds) || body.repositoryIds.length === 0) {
@@ -102,6 +103,21 @@ router.post('/api/ai/batch-analysis/start', (req, res) => {
         ))
       : [];
 
+    if (body.clientRequestId !== undefined && body.clientRequestId !== null) {
+      if (typeof body.clientRequestId !== 'string' || body.clientRequestId.trim().length > 128) {
+        res.status(400).json({
+          error: 'clientRequestId must be a string of at most 128 characters',
+          code: 'INVALID_CLIENT_REQUEST_ID',
+        });
+        return;
+      }
+    }
+
+    const clientRequestId =
+      typeof body.clientRequestId === 'string' && body.clientRequestId.trim()
+        ? body.clientRequestId.trim()
+        : undefined;
+
     const job = startBatchAnalysisJob(
       {
         repositoryIds: body.repositoryIds as number[],
@@ -111,6 +127,7 @@ router.post('/api/ai/batch-analysis/start', (req, res) => {
         concurrency: typeof body.concurrency === 'number' ? body.concurrency : undefined,
         requestsPerMinute: typeof body.requestsPerMinute === 'number' ? body.requestsPerMinute : undefined,
         categories,
+        clientRequestId,
       },
       getProfileId(req),
     );

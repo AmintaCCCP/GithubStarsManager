@@ -469,6 +469,37 @@ describe('proxyRequest redirect & DNS hardening', () => {
     expect(second.headers.Authorization).toBeUndefined();
   });
 
+  it('strips x-api-key on cross-origin redirect while preserving it on same-origin redirect', async () => {
+    axiosMock
+      .mockResolvedValueOnce({ status: 302, headers: { location: 'https://other.example.com/v1/messages' }, data: '' })
+      .mockResolvedValueOnce({ status: 200, headers: { 'content-type': 'application/json' }, data: { ok: true } });
+
+    const crossRes = await proxyRequest({
+      url: 'https://api.anthropic.com/v1/messages',
+      method: 'POST',
+      headers: { 'x-api-key': 'sk-ant-secret', 'Content-Type': 'application/json' },
+      body: { model: 'claude' },
+    });
+
+    expect(crossRes.status).toBe(200);
+    expect(axiosMock.mock.calls[1][0].headers['x-api-key']).toBeUndefined();
+
+    axiosMock.mockReset();
+    axiosMock
+      .mockResolvedValueOnce({ status: 307, headers: { location: 'https://api.anthropic.com/v1/messages-v2' }, data: '' })
+      .mockResolvedValueOnce({ status: 200, headers: { 'content-type': 'application/json' }, data: { ok: true } });
+
+    const sameRes = await proxyRequest({
+      url: 'https://api.anthropic.com/v1/messages',
+      method: 'POST',
+      headers: { 'x-api-key': 'sk-ant-secret', 'Content-Type': 'application/json' },
+      body: { model: 'claude' },
+    });
+
+    expect(sameRes.status).toBe(200);
+    expect(axiosMock.mock.calls[1][0].headers['x-api-key']).toBe('sk-ant-secret');
+  });
+
 
 });
 

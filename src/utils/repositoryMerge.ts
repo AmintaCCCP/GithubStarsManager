@@ -105,16 +105,44 @@ export function mergeRepositoriesPreservingLocalMetadata(
       mergedRepository.analysis_reset_at = undefined;
     }
 
-    const hasLegacyLocalCategory = localRepository.custom_category !== undefined || localRepository.category_locked === true;
-    if (localCategoryEdit || incomingCategoryEdit
-      || (incomingRepository.category_edited_at === null && !hasLegacyLocalCategory && incomingAnalysis >= localAnalysis)) {
-      const categorySource = incomingRepository.category_edited_at !== undefined && incomingCategoryEdit >= localCategoryEdit
-        ? incomingRepository
-        : localRepository;
+    if (localCategoryEdit || incomingCategoryEdit) {
+      let categorySource: Repository;
+      if (incomingCategoryEdit > localCategoryEdit) {
+        categorySource = incomingRepository;
+      } else if (localCategoryEdit > incomingCategoryEdit) {
+        categorySource = localRepository;
+      } else if (localAnalysis > incomingAnalysis) {
+        categorySource = localRepository;
+      } else if (incomingAnalysis > localAnalysis) {
+        categorySource = localRepository.category_locked ? localRepository : incomingRepository;
+      } else {
+        categorySource = localRepository.category_locked && !incomingRepository.category_locked
+          ? localRepository
+          : incomingRepository;
+      }
       mergedRepository.custom_category = categorySource.custom_category;
       mergedRepository.category_locked = categorySource.category_locked;
       mergedRepository.category_edited_at = categorySource.category_edited_at;
-    } else if (hasLegacyLocalCategory || localAnalysis > incomingAnalysis) {
+    } else if (localRepository.category_locked === true || localRepository.custom_category === '') {
+      // Both sides lack category_edited_at: preserve local locked categories (#17)
+      // and explicit legacy clears (#18) unconditionally.
+      mergedRepository.custom_category = localRepository.custom_category;
+      mergedRepository.category_locked = localRepository.category_locked;
+    } else if (
+      incomingRepository.category_edited_at == null
+      && incomingAnalysis > localAnalysis
+    ) {
+      // Both sides lack category_edited_at, local is unlocked and not explicitly cleared:
+      // adopt incoming auto-category when incoming analysis is strictly newer (#16).
+      mergedRepository.custom_category = incomingRepository.custom_category;
+      mergedRepository.category_locked = incomingRepository.category_locked;
+      mergedRepository.category_edited_at = incomingRepository.category_edited_at;
+    } else if (
+      localRepository.custom_category !== undefined
+      || localRepository.category_locked !== undefined
+      || localAnalysis > incomingAnalysis
+    ) {
+      // Preserve legacy local category and lock atomically without splitting fields.
       mergedRepository.custom_category = localRepository.custom_category;
       mergedRepository.category_locked = localRepository.category_locked;
     }

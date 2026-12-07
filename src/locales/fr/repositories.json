@@ -192,9 +192,10 @@
     "backend-reconnecting": "Reconnexion…",
     "backend-reconnect-banner": "Impossible de confirmer si la tâche d'analyse sur le serveur a démarré.",
     "backend-reconnect-action": "Vérifier l'état du serveur",
-    "backend-sync-pending-banner": "L'analyse sur le serveur est terminée, mais les derniers résultats n'ont pas encore été synchronisés.",
+    "backend-sync-pending-banner": "Les résultats enregistrés de l'analyse sur le serveur n'ont pas encore été synchronisés localement.",
     "retry-sync": "Réessayer la synchronisation",
-    "dismiss": "Fermer"
+    "dismiss": "Fermer",
+    "submitting-to-backend": "Envoi au serveur — gardez la page ouverte"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Annuler la confirmation d'étoile",
@@ -233,11 +234,11 @@
     "ai-analysis-completed-success-successcount-faile": "Analyse de l'IA terminée ! Succès : {{successCount}}, Échec : {{failedCount}} (Réponse moyenne : {{v3}} ms)",
     "bulk-ai-analysis-failed": "L'analyse de l'IA par lots a échoué",
     "ai-analysis-failed-please-check-ai-configuration": "L'analyse de l'IA a échoué, veuillez vérifier la configuration de l'IA et la connexion réseau.",
-    "will-analyze-v1-repositories-in-backend": "L'analyse IA de {{v1}} dépôts sera exécutée en arrière-plan sur le serveur. Vous pouvez fermer cette page ou mettre l'appareil en veille sans interrompre la tâche, puis revenir suivre la progression ou l'arrêter à tout moment. Continuer ?",
-    "will-analyze-v1-actiontext-repositories-in-backend": "L'analyse IA de {{v1}} dépôts ({{actionText}}) sera exécutée en arrière-plan sur le serveur. Vous pouvez fermer cette page ou mettre l'appareil en veille sans interrompre la tâche, puis revenir suivre la progression ou l'arrêter à tout moment. Continuer ?",
+    "will-analyze-v1-repositories-in-backend": "L'analyse IA de {{v1}} dépôts sera exécutée en arrière-plan sur le serveur. Vous pouvez fermer cette page ou mettre cet appareil client en veille sans interrompre la tâche, à condition que le serveur ou l'appareil hébergeant le backend reste éveillé et actif, puis revenir suivre la progression ou l'arrêter à tout moment. Continuer ?",
+    "will-analyze-v1-actiontext-repositories-in-backend": "L'analyse IA de {{v1}} dépôts ({{actionText}}) sera exécutée en arrière-plan sur le serveur. Vous pouvez fermer cette page ou mettre cet appareil client en veille sans interrompre la tâche, à condition que le serveur ou l'appareil hébergeant le backend reste éveillé et actif, puis revenir suivre la progression ou l'arrêter à tout moment. Continuer ?",
     "attached-to-running-backend-job": "Reconnexion effectuée à la tâche d'analyse IA en arrière-plan en cours.",
     "backend-analysis-completed-success-failed": "Analyse IA serveur terminée ! Réussis : {{successCount}}, Échecs : {{failedCount}}",
-    "backend-unsupported-confirm-local": "Le serveur connecté ne prend pas en charge l'analyse par lots en arrière-plan.\n\nExécuter au premier plan à la place ({{v1}} dépôts) ? Veuillez garder cette page ouverte et éviter la mise en veille de l'appareil. Les résultats terminés sont enregistrés automatiquement, mais un arrêt brutal peut nécessiter de réexécuter les éléments les plus récemment terminés.",
+    "backend-unsupported-confirm-local": "Le serveur connecté ne prend pas en charge l'analyse par lots en arrière-plan.\n\nExécuter au premier plan à la place ({{v1}} dépôts) ? Veuillez garder cette page ouverte et éviter la mise en veille de l'appareil. Les résultats terminés sont enregistrés automatiquement, mais un arrêt brutal peut nécessiter de réexécuter les éléments les plus récemment terminés. En cas d'interruption, utilisez « Analyser non analysé » pour les dépôts non analysés ou « Échec de l'analyse » pour ceux en échec (les dépôts déjà analysés auparavant doivent être resélectionnés ou relancés via « Analyser tout »).",
     "backend-poll-connection-lost": "Impossible de joindre le serveur pour suivre la progression de l'analyse ; nouvelle tentative…",
     "backend-submit-recovery-exhausted": "Impossible de confirmer si la tâche d'analyse par lots sur le serveur a démarré. Vérifiez l'état du serveur avant de lancer une autre tâche.",
     "backend-reconnect-no-active-job": "Connecté au serveur : aucune tâche d'analyse par lots active n'a été trouvée.",
@@ -247,7 +248,9 @@
     "backend-sync-retry-succeeded": "Derniers résultats d'analyse du serveur synchronisés.",
     "backend-job-missing": "La tâche d'analyse suivie sur le serveur n'est plus active ; récupération des résultats enregistrés.",
     "backend-pause-failed": "Échec de la mise en pause de la tâche d'analyse sur le serveur. Veuillez réessayer.",
-    "backend-resume-failed": "Échec de la reprise de la tâche d'analyse sur le serveur. Veuillez réessayer."
+    "backend-resume-failed": "Échec de la reprise de la tâche d'analyse sur le serveur. Veuillez réessayer.",
+    "backend-other-job-active-not-stopped": "Une autre tâche d'analyse par lots est active sur le serveur et n'a pas été arrêtée ; suivi basculé sur celle-ci.",
+    "backend-sync-results-push-failed": "Impossible d'envoyer les modifications locales en attente vers le serveur ; la récupération des derniers résultats d'analyse a donc été suspendue. Vérifiez votre connexion ou résolvez les erreurs de synchronisation, puis réessayez."
   },
   "useRepositoryCardActions": {
     "github-token-not-found-please-login-again": "Jeton GitHub introuvable, veuillez vous reconnecter.",

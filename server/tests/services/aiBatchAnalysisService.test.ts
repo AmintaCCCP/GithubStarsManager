@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -23,7 +23,9 @@ const {
   BatchAnalysisConflictError,
   BatchAnalysisValidationError,
   UpstreamRateLimitError,
+  RateLimitCoordinator,
   parseRepositoryAIResponse,
+  parseRetryAfterHeaderMs,
 } = await import('../../src/services/aiBatchAnalysisService.js');
 
 function seedAiConfig(profileId = 'default', id = 'ai-1'): void {
@@ -354,7 +356,7 @@ describe('aiBatchAnalysisService', () => {
     expect(row43).toMatchObject({ ai_summary: 'Updated summary', custom_category: null });
   });
 
-  it('does not inject reasoning for openai-compatible in buildAiRequestTarget while keeping openai and openai-responses consistent', () => {
+  it('injects reasoning for openai-compatible in buildAiRequestTarget when non-empty and omits when empty', () => {
     const compat = buildAiRequestTarget({
       apiType: 'openai-compatible',
       baseUrl: 'https://compat.example.com/v1',
@@ -364,7 +366,27 @@ describe('aiBatchAnalysisService', () => {
       requestBody: { model: 'qwen3-32b', messages: [] },
     });
     expect(compat.targetUrl).toBe('https://compat.example.com/v1/chat/completions');
-    expect(compat.effectiveRequestBody).not.toHaveProperty('reasoning');
+    expect(compat.effectiveRequestBody.reasoning).toEqual({ effort: 'high' });
+
+    const compatEmpty = buildAiRequestTarget({
+      apiType: 'openai-compatible',
+      baseUrl: 'https://compat.example.com/v1',
+      apiKey: 'secret',
+      model: 'qwen3-32b',
+      reasoningEffort: '',
+      requestBody: { model: 'qwen3-32b', messages: [] },
+    });
+    expect(compatEmpty.effectiveRequestBody).not.toHaveProperty('reasoning');
+
+    const compatNull = buildAiRequestTarget({
+      apiType: 'openai-compatible',
+      baseUrl: 'https://compat.example.com/v1',
+      apiKey: 'secret',
+      model: 'qwen3-32b',
+      reasoningEffort: null,
+      requestBody: { model: 'qwen3-32b', messages: [] },
+    });
+    expect(compatNull.effectiveRequestBody).not.toHaveProperty('reasoning');
 
     const compatExplicit = buildAiRequestTarget({
       apiType: 'openai-compatible',
@@ -602,5 +624,171 @@ describe('aiBatchAnalysisService', () => {
     finishUnwind();
     await waitUntil(() => conn.getProfileRefCount(profileId) === 0);
     expect(conn.deleteProfileDb(profileId)).toBe(true);
+  });
+
+  it.each([false, true])('blocks stale persist (fails=%s) when analysis_reset_at is set mid-job even if analyzed_at started as NULL', async (fails) => {
+    seedRepo(71, 'acme/reset-null-start');
+    const resetAt = '2026-12-02T11:05:00.000Z';
+
+    startBatchAnalysisJob(
+      { repositoryIds: [71], configId: 'ai-1', concurrency: 1 },
+      'default',
+      {
+        fetchReadme: async () => '',
+        invokeAi: async () => {
+          conn.getDb()
+            .prepare('UPDATE repositories SET ai_summary = NULL, analyzed_at = NULL, analysis_failed = 0, analysis_reset_at = ? WHERE id = 71')
+            .run(resetAt);
+          if (fails) throw new Error('Stale failure after reset');
+          return JSON.stringify({ summary: 'Resurrected summary', tags: ['CLI'], platforms: ['cli'] });
+        },
+        waitMs: async () => undefined,
+      },
+    );
+
+    await waitUntil(() => getCurrentBatchAnalysisJob('default')?.status === 'completed');
+    expect(getCurrentBatchAnalysisJob('default')).toMatchObject({
+      status: 'completed',
+      total: 1,
+      completed: 1,
+      succeeded: 0,
+      failed: 0,
+    });
+
+    const row = conn.getDb()
+      .prepare('SELECT ai_summary, analyzed_at, analysis_failed, analysis_reset_at FROM repositories WHERE id = 71')
+      .get() as Record<string, unknown>;
+    expect(row).toEqual({
+      ai_summary: null,
+      analyzed_at: null,
+      analysis_failed: 0,
+      analysis_reset_at: resetAt,
+    });
+  });
+
+  it('checks pause and abort before README fetch, AI dispatch, and retry dispatches', async () => {
+    seedRepo(72, 'acme/pause-before-ai');
+    seedRepo(73, 'acme/pause-before-retry');
+
+    // 1) Pause while fetchReadme is in flight -> invokeAi is NOT dispatched; stop wakes waiter without dispatching
+    let readmeEntered = false;
+    let releaseReadme!: () => void;
+    let aiDispatched = 0;
+
+    const job1 = startBatchAnalysisJob(
+      { repositoryIds: [72], configId: 'ai-1', concurrency: 1 },
+      'default',
+      {
+        fetchReadme: async () => {
+          readmeEntered = true;
+          await new Promise<void>((resolve) => {
+            releaseReadme = resolve;
+          });
+          return 'readme-content';
+        },
+        invokeAi: async () => {
+          aiDispatched += 1;
+          return JSON.stringify({ summary: 'Should not run', tags: [], platforms: [] });
+        },
+        waitMs: async () => undefined,
+      },
+    );
+
+    await waitUntil(() => readmeEntered);
+    pauseBatchAnalysisJob(job1.jobId, 'default');
+    releaseReadme();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(aiDispatched).toBe(0);
+
+    stopBatchAnalysisJob(job1.jobId, 'default');
+    await waitUntil(() => getCurrentBatchAnalysisJob('default')?.status === 'stopped');
+    expect(aiDispatched).toBe(0);
+
+    // 2) Pause while retry backoff waitMs is in flight -> retry is paused, then runs on resume
+    let retryWaitEntered = false;
+    let releaseRetryWait!: () => void;
+    let attempts = 0;
+
+    const job2 = startBatchAnalysisJob(
+      { repositoryIds: [73], configId: 'ai-1', concurrency: 1 },
+      'default',
+      {
+        fetchReadme: async () => '',
+        invokeAi: async () => {
+          attempts += 1;
+          if (attempts === 1) {
+            throw new Error('transient network error');
+          }
+          return JSON.stringify({ summary: 'Recovered on resume', tags: ['CLI'], platforms: ['cli'] });
+        },
+        waitMs: async () => {
+          retryWaitEntered = true;
+          await new Promise<void>((resolve) => {
+            releaseRetryWait = resolve;
+          });
+        },
+      },
+    );
+
+    await waitUntil(() => retryWaitEntered);
+    pauseBatchAnalysisJob(job2.jobId, 'default');
+    releaseRetryWait();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(attempts).toBe(1);
+
+    resumeBatchAnalysisJob(job2.jobId, 'default');
+    await waitUntil(() => getCurrentBatchAnalysisJob('default')?.status === 'completed');
+    expect(attempts).toBe(2);
+    expect(getCurrentBatchAnalysisJob('default')?.succeeded).toBe(1);
+  });
+
+  it('honors upstream Retry-After > 60s up to 30m cap while keeping local backoff capped at 60s', async () => {
+    expect(parseRetryAfterHeaderMs({ 'retry-after': '120' })).toBe(120000);
+    expect(parseRetryAfterHeaderMs({ 'retry-after': '999999' })).toBe(30 * 60 * 1000);
+
+    const realDateNow = Date.now.bind(Date);
+    let fakeNow = Date.UTC(2026, 11, 7, 10, 0, 0);
+    const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => fakeNow);
+
+    try {
+      // Local backoff without Retry-After remains capped at 60s
+      const coordinator = new RateLimitCoordinator(0);
+      coordinator.notifyRateLimit(undefined, 180000);
+      expect(coordinator.getCooldownRemainingMs()).toBe(60000);
+
+      // Upstream Retry-After: 120s waits the full 120s
+      seedRepo(74, 'acme/retry-after-120');
+      const observedWaits: number[] = [];
+      let calls = 0;
+
+      startBatchAnalysisJob(
+        { repositoryIds: [74], configId: 'ai-1', concurrency: 1 },
+        'default',
+        {
+          fetchReadme: async () => '',
+          invokeAi: async () => {
+            calls += 1;
+            if (calls === 1) {
+              throw new UpstreamRateLimitError('AI API rate limited (429)', 120000);
+            }
+            return JSON.stringify({ summary: 'Waited full 120s', tags: ['CLI'], platforms: ['cli'] });
+          },
+          waitMs: async (ms) => {
+            observedWaits.push(ms);
+            fakeNow += ms;
+          },
+        },
+      );
+
+      const realDeadline = realDateNow() + 3000;
+      while (realDateNow() < realDeadline && getCurrentBatchAnalysisJob('default')?.status !== 'completed') {
+        await new Promise((r) => setTimeout(r, 15));
+      }
+      expect(getCurrentBatchAnalysisJob('default')?.status).toBe('completed');
+      expect(calls).toBe(2);
+      expect(observedWaits).toEqual([120000]);
+    } finally {
+      nowSpy.mockRestore();
+    }
   });
 });

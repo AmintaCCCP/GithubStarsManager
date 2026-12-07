@@ -16,7 +16,9 @@ export interface BuiltAiRequestTarget {
 
 export function normalizeReasoningEffort(value: unknown): string | null {
   if (typeof value !== 'string') return null;
-  return value === 'minimal' ? 'low' : value;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  return trimmed === 'minimal' ? 'low' : trimmed;
 }
 
 export function buildApiUrl(baseUrl: string, pathWithVersion: string): string {
@@ -108,19 +110,19 @@ export function buildAiRequestTarget(input: BuildAiTargetInput): BuiltAiRequestT
   }
 
   const isDeepSeekReasoner = model.trim() === 'deepseek-reasoner';
+  const trimmedEffort = typeof reasoningEffort === 'string' ? reasoningEffort.trim() : '';
   const effectiveRequestBody = (
-    reasoningEffort
+    trimmedEffort
     && !isDeepSeekReasoner
-    && apiType !== 'openai-compatible'
     && typeof requestBody === 'object'
     && requestBody !== null
     && isOpenAiStyleApiType(apiType)
     && !('reasoning' in requestBody)
   )
-    ? { ...requestBody, reasoning: { effort: reasoningEffort } }
+    ? { ...requestBody, reasoning: { effort: trimmedEffort } }
     : requestBody;
 
-  const timeout = apiType === 'openai-responses' || !!reasoningEffort ? 600000 : 60000;
+  const timeout = apiType === 'openai-responses' || !!trimmedEffort ? 600000 : 60000;
 
   return { targetUrl, headers, effectiveRequestBody, timeout };
 }

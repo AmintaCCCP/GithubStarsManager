@@ -16,6 +16,9 @@ const migrations: Record<number, (db: Database.Database) => void> = {
   4: (db) => {
     addColumnIfMissing(db, 'repositories', 'category_edited_at', 'TEXT');
   },
+  5: (db) => {
+    addColumnIfMissing(db, 'repositories', 'analysis_reset_at', 'TEXT');
+  },
 };
 
 export function runMigrations(db: Database.Database): void {

@@ -147,4 +147,129 @@ describe('repositoryMerge', () => {
     const [mergedAfterAnalysis] = mergeRepositoriesPreservingLocalMetadata([remoteAnalyzed], [local]);
     expect(mergedAfterAnalysis.analysis_reset_at).toBeUndefined();
   });
+
+  it('aligns unlocked auto-category with analyzed_at source when category_edited_at is equal (Minor #15)', () => {
+    const editAt = '2026-12-01T10:00:00.000Z';
+
+    // Local analysis is newer -> keep local auto-category even when category_edited_at matches
+    const localNewer = createRepository(1, {
+      custom_category: 'Local Newer AI',
+      category_locked: false,
+      category_edited_at: editAt,
+      analyzed_at: '2026-12-02T12:00:00.000Z',
+    });
+    const remoteOlder = createRepository(1, {
+      custom_category: 'Server Older AI',
+      category_locked: false,
+      category_edited_at: editAt,
+      analyzed_at: '2026-12-02T10:00:00.000Z',
+    });
+    const [keptLocal] = mergeRepositoriesPreservingLocalMetadata([remoteOlder], [localNewer]);
+    expect(keptLocal).toMatchObject({
+      custom_category: 'Local Newer AI',
+      category_locked: false,
+      category_edited_at: editAt,
+    });
+
+    // Incoming analysis is newer and local is unlocked -> adopt incoming auto-category
+    const [adoptedIncoming] = mergeRepositoriesPreservingLocalMetadata([localNewer], [remoteOlder]);
+    expect(adoptedIncoming).toMatchObject({
+      custom_category: 'Local Newer AI',
+      category_locked: false,
+      category_edited_at: editAt,
+    });
+
+    // Incoming analysis is newer but local is locked -> keep local locked category
+    const localLocked = createRepository(1, {
+      custom_category: 'Pinned Category',
+      category_locked: true,
+      category_edited_at: editAt,
+      analyzed_at: '2026-12-02T10:00:00.000Z',
+    });
+    const remoteNewer = createRepository(1, {
+      custom_category: 'Server Newer AI',
+      category_locked: false,
+      category_edited_at: editAt,
+      analyzed_at: '2026-12-02T12:00:00.000Z',
+    });
+    const [keptLocked] = mergeRepositoriesPreservingLocalMetadata([remoteNewer], [localLocked]);
+    expect(keptLocked).toMatchObject({
+      custom_category: 'Pinned Category',
+      category_locked: true,
+      category_edited_at: editAt,
+    });
+  });
+
+  it('updates unlocked legacy auto-category when incoming unversioned analysis is strictly newer (Minor #16)', () => {
+    const local = createRepository(1, {
+      custom_category: 'Old AI Category',
+      category_locked: false,
+      analyzed_at: '2026-12-01T09:00:00.000Z',
+    });
+    const remote = createRepository(1, {
+      custom_category: 'New AI Category',
+      category_locked: false,
+      category_edited_at: null,
+      analyzed_at: '2026-12-01T10:00:00.000Z',
+    });
+
+    const [merged] = mergeRepositoriesPreservingLocalMetadata([remote], [local]);
+    expect(merged).toMatchObject({
+      custom_category: 'New AI Category',
+      category_locked: false,
+      category_edited_at: null,
+    });
+  });
+
+  it('always preserves local category_locked === true when both category_edited_at are empty (Minor #17)', () => {
+    const local = createRepository(1, {
+      custom_category: 'Manually Locked',
+      category_locked: true,
+      analyzed_at: '2026-12-01T09:00:00.000Z',
+    });
+    const remote = createRepository(1, {
+      custom_category: 'New Server Category',
+      category_locked: false,
+      category_edited_at: null,
+      analyzed_at: '2026-12-01T10:00:00.000Z',
+    });
+
+    const [merged] = mergeRepositoriesPreservingLocalMetadata([remote], [local]);
+    expect(merged.custom_category).toBe('Manually Locked');
+    expect(merged.category_locked).toBe(true);
+  });
+
+  it('always preserves local explicit legacy clear (custom_category === "") when both category_edited_at are empty (Minor #18)', () => {
+    const local = createRepository(1, {
+      custom_category: '',
+      category_locked: false,
+      analyzed_at: '2026-12-01T09:00:00.000Z',
+    });
+    const remote = createRepository(1, {
+      custom_category: 'Server AI Category',
+      category_locked: false,
+      category_edited_at: null,
+      analyzed_at: '2026-12-01T10:00:00.000Z',
+    });
+
+    const [merged] = mergeRepositoriesPreservingLocalMetadata([remote], [local]);
+    expect(merged.custom_category).toBe('');
+    expect(merged.category_locked).toBe(false);
+  });
+
+  it('preserves local category and lock atomically without splitting when neither side has newer analysis or edit timestamp', () => {
+    const local = createRepository(1, {
+      custom_category: undefined,
+      category_locked: false,
+    });
+    const remote = createRepository(1, {
+      custom_category: 'Server Category',
+      category_locked: true,
+      category_edited_at: null,
+    });
+
+    const [merged] = mergeRepositoriesPreservingLocalMetadata([remote], [local]);
+    expect(merged.custom_category).toBeUndefined();
+    expect(merged.category_locked).toBe(false);
+  });
 });

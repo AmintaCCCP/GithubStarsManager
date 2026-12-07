@@ -204,4 +204,26 @@ describe('POST /api/sync/import release upsert is_read semantics', () => {
     expect(statements[idx].params[13]).toBe('https://example.com/z2');
     expect(statements[idx].params[14]).toBe('https://example.com/t2');
   });
+
+  it('persists analysis_reset_at when importing repositories', async () => {
+    const { statements } = captureStatements();
+    await request(createTestApp())
+      .post('/api/sync/import')
+      .send({
+        repositories: [{
+          id: 101,
+          name: 'demo',
+          full_name: 'owner/demo',
+          html_url: 'https://github.com/owner/demo',
+          analysis_reset_at: '2026-12-02T10:05:00.000Z',
+        }],
+        releases: [],
+      })
+      .expect(200);
+
+    const repoStmt = statements.find((s) => s.sql.includes('INSERT OR REPLACE INTO repositories'));
+    expect(repoStmt).toBeDefined();
+    expect(repoStmt!.sql).toContain('analysis_reset_at');
+    expect(repoStmt!.params[repoStmt!.params.length - 1]).toBe('2026-12-02T10:05:00.000Z');
+  });
 });

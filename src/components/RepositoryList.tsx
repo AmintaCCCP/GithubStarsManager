@@ -555,6 +555,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
         variant="outline"
         size="icon-sm"
         onClick={handlePauseResume}
+        disabled={executionMode === 'submitting'}
         aria-busy={isPausePending}
         className={`size-control-sm rounded-sm text-secondary hover:text-foreground ${isPausePending ? 'opacity-70' : ''}`}
         aria-label={isPaused ? t('repositoryList.resume') : t('repositoryList.pause')}
@@ -571,17 +572,21 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
       >
         {t('repositoryList.stop')}
       </Button>
-      {executionMode === 'backend' && (
+      {(executionMode === 'submitting' || executionMode === 'backend') && (
         <span
           className={
             backendConnectionLost
               ? 'inline-flex h-5 items-center rounded-sm bg-destructive-tint px-1.5 text-label-sm font-medium text-destructive'
-              : 'inline-flex h-5 items-center rounded-sm bg-accent-tint px-1.5 text-label-sm font-medium text-accent-text'
+              : executionMode === 'submitting'
+                ? 'inline-flex h-5 items-center rounded-sm bg-warning-tint px-1.5 text-label-sm font-medium text-warning'
+                : 'inline-flex h-5 items-center rounded-sm bg-accent-tint px-1.5 text-label-sm font-medium text-accent-text'
           }
         >
           {backendConnectionLost
             ? t('repositoryList.backend-reconnecting')
-            : t('repositoryList.running-in-background')}
+            : executionMode === 'submitting'
+              ? t('repositoryList.submitting-to-backend')
+              : t('repositoryList.running-in-background')}
         </span>
       )}
     </div>

@@ -58,6 +58,7 @@ function transformRepo(row: Record<string, unknown>) {
     ai_tags: parseJsonColumn(row.ai_tags),
     ai_platforms: parseJsonColumn(row.ai_platforms),
     analyzed_at: row.analyzed_at,
+    analysis_reset_at: row.analysis_reset_at ?? null,
     analysis_failed: !!row.analysis_failed,
     custom_description: row.custom_description,
     // null 表示「未自定义」；空数组才是「明确清空」。二者语义不同，缺省时不能返回 []。
@@ -167,17 +168,26 @@ router.put('/api/repositories', (req, res) => {
     }
 
     // Explicit restore-to-original intent clears analysis/failure fields unless a newer
-    // background analysis completed after the reset timestamp.
-    const explicitAnalysisReset = `(@analysisResetAt IS NOT NULL
+    // background analysis or newer reset timestamp is already stored.
+    const explicitAnalysisReset = `(julianday(excluded.analysis_reset_at) IS NOT NULL
       AND (excluded.analyzed_at IS NULL OR excluded.analyzed_at = '')
       AND (julianday(repositories.analyzed_at) IS NULL
-        OR julianday(@analysisResetAt) >= julianday(repositories.analyzed_at)))`;
+        OR julianday(excluded.analysis_reset_at) >= julianday(repositories.analyzed_at))
+      AND (julianday(repositories.analysis_reset_at) IS NULL
+        OR julianday(excluded.analysis_reset_at) >= julianday(repositories.analysis_reset_at)))`;
+    // Reject/ignore stale snapshots whose analyzed_at is absent or not strictly newer than
+    // a persisted analysis_reset_at so cleared analysis cannot be resurrected by another device.
+    const blockedByAnalysisReset = `julianday(repositories.analysis_reset_at) IS NOT NULL
+      AND (julianday(excluded.analyzed_at) IS NULL
+        OR julianday(excluded.analyzed_at) <= julianday(repositories.analysis_reset_at))`;
     // A full snapshot can be older than analysis written directly by a background job.
     // Compare analysis timestamps independently of the rest of the repository fields.
-    const preserveAnalysis = `NOT (${explicitAnalysisReset})
-      AND julianday(repositories.analyzed_at) IS NOT NULL
-      AND (julianday(excluded.analyzed_at) IS NULL
-        OR julianday(excluded.analyzed_at) < julianday(repositories.analyzed_at))`;
+    const preserveAnalysis = `NOT (${explicitAnalysisReset}) AND (
+      (${blockedByAnalysisReset})
+      OR (julianday(repositories.analyzed_at) IS NOT NULL
+        AND (julianday(excluded.analyzed_at) IS NULL
+          OR julianday(excluded.analyzed_at) < julianday(repositories.analyzed_at)))
+    )`;
     // Only an explicitly newer category edit may override a stale analysis snapshot.
     const newerCategoryEdit = `julianday(excluded.category_edited_at) IS NOT NULL
       AND (repositories.category_edited_at IS NULL
@@ -195,8 +205,8 @@ router.put('/api/repositories', (req, res) => {
         ai_summary, ai_tags, ai_platforms, analyzed_at, analysis_failed,
         custom_description, custom_tags, custom_category, category_locked, last_edited,
         subscribed_to_releases, vector_indexed_at, license, vector_indexed_license,
-        description_display, tags_display, category_edited_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        description_display, tags_display, category_edited_at, analysis_reset_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         name = excluded.name,
         full_name = excluded.full_name,
@@ -227,14 +237,18 @@ router.put('/api/repositories', (req, res) => {
           ELSE COALESCE(NULLIF(excluded.ai_platforms, '[]'), repositories.ai_platforms)
         END,
         analyzed_at = CASE
-          WHEN ${explicitAnalysisReset} THEN excluded.analyzed_at
+          WHEN ${explicitAnalysisReset} THEN NULL
           WHEN ${preserveAnalysis} THEN repositories.analyzed_at
           ELSE COALESCE(NULLIF(excluded.analyzed_at, ''), repositories.analyzed_at)
         END,
         analysis_failed = CASE
-          WHEN ${explicitAnalysisReset} THEN excluded.analysis_failed
+          WHEN ${explicitAnalysisReset} THEN 0
           WHEN ${preserveAnalysis} THEN repositories.analysis_failed
           ELSE excluded.analysis_failed
+        END,
+        analysis_reset_at = CASE
+          WHEN ${explicitAnalysisReset} THEN excluded.analysis_reset_at
+          ELSE repositories.analysis_reset_at
         END,
         -- 同步只接收整仓快照：字段缺省即表示客户端已无自定义内容，须照实覆盖，
         -- 否则「跟随列表设置/显示AI」保存后的清空无法同步到后端（#565）。
@@ -274,7 +288,13 @@ router.put('/api/repositories', (req, res) => {
         : null;
 
     const upsert = db.transaction(() => {
-      const conflicts: Array<{ id: number; full_name: string; server_category_edited_at: string }> = [];
+      const conflicts: Array<{
+        id: number;
+        full_name: string;
+        server_custom_category: string | null;
+        server_category_locked: boolean;
+        server_category_edited_at: string;
+      }> = [];
       for (const repo of repositories) {
         const incomingCategoryEditedAt = normalizeOptionalIso(repo.category_edited_at);
         if (incomingCategoryEditedAt !== null) continue;
@@ -294,7 +314,9 @@ router.put('/api/repositories', (req, res) => {
         if (incomingCategory !== existingCategory || incomingLocked !== existingLocked) {
           conflicts.push({
             id: repo.id as number,
-            full_name: repo.full_name as string,
+            full_name: existing.full_name || (repo.full_name as string),
+            server_custom_category: existingCategory,
+            server_category_locked: Boolean(existingLocked),
             server_category_edited_at: existing.category_edited_at,
           });
         }
@@ -354,7 +376,8 @@ router.put('/api/repositories', (req, res) => {
           toDisplayPref(repo.description_display, DESCRIPTION_DISPLAY_VALUES),
           toDisplayPref(repo.tags_display, TAGS_DISPLAY_VALUES),
           categoryEditedAt,
-          { licenseProvided, analysisResetAt }
+          analysisResetAt,
+          { licenseProvided }
         );
         count++;
       }

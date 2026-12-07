@@ -192,9 +192,10 @@
     "backend-reconnecting": "Neuverbindung…",
     "backend-reconnect-banner": "Es konnte nicht bestätigt werden, ob der Backend-Analyseauftrag gestartet wurde.",
     "backend-reconnect-action": "Backend-Status prüfen",
-    "backend-sync-pending-banner": "Die Backend-Analyse ist abgeschlossen, aber die neuesten Ergebnisse wurden noch nicht synchronisiert.",
+    "backend-sync-pending-banner": "Gespeicherte Ergebnisse der Backend-Analyse wurden lokal noch nicht synchronisiert.",
     "retry-sync": "Synchronisierung wiederholen",
-    "dismiss": "Schließen"
+    "dismiss": "Schließen",
+    "submitting-to-backend": "Wird an das Backend übermittelt — Seite geöffnet lassen"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Star-Bestätigung abbrechen",
@@ -233,11 +234,11 @@
     "ai-analysis-completed-success-successcount-faile": "KI-Analyse abgeschlossen! Erfolg: {{successCount}}, Fehler: {{failedCount}} (Durchschnittliche Antwort: {{v3}}ms)",
     "bulk-ai-analysis-failed": "Die Batch-KI-Analyse ist fehlgeschlagen",
     "ai-analysis-failed-please-check-ai-configuration": "Die KI-Analyse ist fehlgeschlagen. Bitte überprüfen Sie die KI-Konfiguration und die Netzwerkverbindung.",
-    "will-analyze-v1-repositories-in-backend": "Die KI-Analyse für {{v1}} Repositories wird im Hintergrund auf dem Server ausgeführt. Sie können diese Seite schließen oder das Gerät in den Ruhezustand versetzen, ohne den Auftrag zu unterbrechen. Fortfahren?",
-    "will-analyze-v1-actiontext-repositories-in-backend": "Die KI-Analyse für {{v1}} {{actionText}}-Repositories wird im Hintergrund auf dem Server ausgeführt. Sie können diese Seite schließen oder das Gerät in den Ruhezustand versetzen, ohne den Auftrag zu unterbrechen. Fortfahren?",
+    "will-analyze-v1-repositories-in-backend": "Die KI-Analyse für {{v1}} Repositories wird im Hintergrund auf dem Server ausgeführt. Solange der Server bzw. das Gerät, auf dem das Backend läuft, wach und aktiv bleibt, können Sie diese Seite schließen oder dieses Client-Gerät in den Ruhezustand versetzen, ohne den Auftrag zu unterbrechen, und den Fortschritt später jederzeit prüfen oder den Auftrag stoppen. Fortfahren?",
+    "will-analyze-v1-actiontext-repositories-in-backend": "Die KI-Analyse für {{v1}} {{actionText}}-Repositories wird im Hintergrund auf dem Server ausgeführt. Solange der Server bzw. das Gerät, auf dem das Backend läuft, wach und aktiv bleibt, können Sie diese Seite schließen oder dieses Client-Gerät in den Ruhezustand versetzen, ohne den Auftrag zu unterbrechen, und den Fortschritt später jederzeit prüfen oder den Auftrag stoppen. Fortfahren?",
     "attached-to-running-backend-job": "Laufender Backend-Stapelanalyseauftrag wurde wieder übernommen.",
     "backend-analysis-completed-success-failed": "Backend-KI-Analyse abgeschlossen! Erfolgreich: {{successCount}}, Fehlgeschlagen: {{failedCount}}",
-    "backend-unsupported-confirm-local": "Das verbundene Backend unterstützt keine Hintergrund-Stapelanalyse.\n\nStattdessen im Vordergrund ausführen ({{v1}} Repositories)? Bitte lassen Sie diese Seite geöffnet und verhindern Sie den Ruhezustand. Fertige Ergebnisse werden automatisch gespeichert; bei einer abrupten Beendigung müssen die zuletzt abgeschlossenen Einträge möglicherweise erneut analysiert werden.",
+    "backend-unsupported-confirm-local": "Das verbundene Backend unterstützt keine Hintergrund-Stapelanalyse.\n\nStattdessen im Vordergrund ausführen ({{v1}} Repositories)? Bitte lassen Sie diese Seite geöffnet und verhindern Sie den Ruhezustand. Fertige Ergebnisse werden automatisch gespeichert; bei einer abrupten Beendigung müssen die zuletzt abgeschlossenen Einträge möglicherweise erneut analysiert werden. Bei einer Unterbrechung nutzen Sie „Nicht analysiert analysieren“ für nicht analysierte Repositories oder „Analyse fehlgeschlagen“ für fehlgeschlagene (bereits zuvor analysierte Repositories müssen neu ausgewählt oder über „Analysiere alle“ erneut gestartet werden).",
     "backend-poll-connection-lost": "Backend für Fortschritt der Stapelanalyse derzeit nicht erreichbar; weiterer Versuch läuft…",
     "backend-submit-recovery-exhausted": "Es konnte nicht bestätigt werden, ob der Backend-Stapelanalyseauftrag gestartet wurde. Prüfen Sie den Backend-Status, bevor Sie einen weiteren Auftrag starten.",
     "backend-reconnect-no-active-job": "Mit dem Backend verbunden: Es wurde kein aktiver Stapelanalyseauftrag gefunden.",
@@ -247,7 +248,9 @@
     "backend-sync-retry-succeeded": "Neueste Backend-Analyseergebnisse synchronisiert.",
     "backend-job-missing": "Der verfolgte Backend-Analyseauftrag ist nicht mehr aktiv; gespeicherte Ergebnisse werden abgerufen.",
     "backend-pause-failed": "Pausieren des Backend-Analyseauftrags fehlgeschlagen. Bitte versuchen Sie es erneut.",
-    "backend-resume-failed": "Fortsetzen des Backend-Analyseauftrags fehlgeschlagen. Bitte versuchen Sie es erneut."
+    "backend-resume-failed": "Fortsetzen des Backend-Analyseauftrags fehlgeschlagen. Bitte versuchen Sie es erneut.",
+    "backend-other-job-active-not-stopped": "Ein anderer Backend-Stapelanalyseauftrag ist aktiv und wurde nicht gestoppt; stattdessen wird dessen Fortschritt verfolgt.",
+    "backend-sync-results-push-failed": "Ausstehende lokale Änderungen konnten nicht an das Backend übertragen werden, daher wurde das Abrufen der neuesten Analyseergebnisse pausiert. Prüfen Sie Ihre Verbindung oder beheben Sie Sync-Fehler und wiederholen Sie die Synchronisierung."
   },
   "useRepositoryCardActions": {
     "github-token-not-found-please-login-again": "GitHub-Token nicht gefunden, bitte melden Sie sich erneut an.",

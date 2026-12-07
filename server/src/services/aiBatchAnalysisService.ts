@@ -25,10 +25,12 @@ export interface StartBatchAnalysisInput {
   concurrency?: number;
   requestsPerMinute?: number;
   categories?: BatchAnalysisCategoryInput[];
+  clientRequestId?: string;
 }
 
 export interface BatchAnalysisJobSnapshot {
   jobId: string;
+  clientRequestId?: string;
   status: BatchAnalysisJobStatus;
   scope: BatchAnalysisScope;
   configId: string;
@@ -61,6 +63,7 @@ export interface ServerRepositoryRecord {
   category_locked: boolean;
   category_edited_at?: string | null;
   analyzed_at?: string | null;
+  analysis_reset_at?: string | null;
   license: string | null;
 }
 
@@ -127,7 +130,8 @@ const ANALYSIS_MAX_ATTEMPTS = 3;
 const ANALYSIS_MAX_TOKENS = 4096;
 const MAX_NETWORK_RETRIES = 3;
 const RETRY_DELAY_BASE_MS = 1000;
-const MAX_RETRY_AFTER_MS = 60000;
+const MAX_BACKOFF_DELAY_MS = 60000;
+const MAX_RETRY_AFTER_MS = 30 * 60 * 1000;
 const LANGUAGE_DIRECTIVES: Record<string, { englishName: string; nativeName: string }> = {
   ja: { englishName: 'Japanese', nativeName: '日本語' },
   ko: { englishName: 'Korean', nativeName: '한국어' },
@@ -563,7 +567,7 @@ export function parseRetryAfterHeaderMs(headers: Record<string, string> | undefi
   return undefined;
 }
 
-class RateLimitCoordinator {
+export class RateLimitCoordinator {
   private readonly requestsPerMinute: number;
   private readonly requestTimestamps: number[] = [];
   private cooldownUntil = 0;
@@ -573,10 +577,11 @@ class RateLimitCoordinator {
   }
 
   notifyRateLimit(retryAfterMs?: number, baseDelayMs = RETRY_DELAY_BASE_MS): void {
-    const delayMs = Math.min(
-      MAX_RETRY_AFTER_MS,
-      Math.max(baseDelayMs, retryAfterMs ?? baseDelayMs),
-    );
+    const cappedBackoff = Math.min(MAX_BACKOFF_DELAY_MS, Math.max(0, baseDelayMs));
+    const cappedRetryAfter = retryAfterMs !== undefined && Number.isFinite(retryAfterMs)
+      ? Math.min(MAX_RETRY_AFTER_MS, Math.max(0, retryAfterMs))
+      : 0;
+    const delayMs = Math.max(cappedBackoff, cappedRetryAfter);
     const candidate = Date.now() + delayMs;
     if (candidate > this.cooldownUntil) {
       this.cooldownUntil = candidate;
@@ -702,13 +707,23 @@ function extractAiResponseText(apiType: string, model: string, data: unknown): s
     throw new Error('No content received from AI service');
   }
   const obj = data as Record<string, unknown>;
-  const gwErr = obj.error as { message?: unknown; code?: unknown; status?: unknown } | undefined;
-  if (gwErr && typeof gwErr === 'object') {
-    const msg = typeof gwErr.message === 'string' ? gwErr.message : JSON.stringify(gwErr);
-    if (gwErr.status === 429 || gwErr.code === 429 || /rate.?limit|429/i.test(msg)) {
-      throw new UpstreamRateLimitError(`AI gateway error: ${msg}`);
+  const rawErr = obj.error;
+  if (rawErr !== undefined && rawErr !== null && rawErr !== false && rawErr !== '') {
+    let inspectText = '';
+    let is429Status = false;
+    if (typeof rawErr === 'string') {
+      inspectText = rawErr;
+    } else if (typeof rawErr === 'object') {
+      const gwErr = rawErr as { message?: unknown; code?: unknown; status?: unknown; type?: unknown };
+      is429Status = gwErr.status === 429 || gwErr.code === 429 || gwErr.code === '429';
+      inspectText = [gwErr.message, gwErr.code, gwErr.type]
+        .filter((v): v is string => typeof v === 'string')
+        .join(' ');
     }
-    throw new Error(`AI gateway error: ${msg}`);
+    if (is429Status || /rate.?limit|too.?many.?requests|\b429\b/i.test(inspectText)) {
+      throw new UpstreamRateLimitError('AI API rate limited (upstream error)');
+    }
+    throw new Error('AI service returned an error response');
   }
 
   if (apiType === 'openai-responses') {
@@ -768,14 +783,17 @@ export async function defaultInvokeAi(
       max_output_tokens: messages.maxTokens,
     };
   } else if (isOpenAiStyleApiType(apiType)) {
+    const isGpt5 = /^gpt-5(?:$|-|\.)/i.test(model.trim());
     requestBody = {
       model,
       messages: [
         { role: 'system', content: messages.system },
         { role: 'user', content: messages.user },
       ],
-      max_tokens: messages.maxTokens,
-      ...(!isDeepSeekReasoner ? { temperature: messages.temperature } : {}),
+      ...(isGpt5
+        ? { max_completion_tokens: messages.maxTokens }
+        : { max_tokens: messages.maxTokens }),
+      ...(!isDeepSeekReasoner && !isGpt5 ? { temperature: messages.temperature } : {}),
     };
   } else if (apiType === 'claude') {
     requestBody = {
@@ -991,6 +1009,20 @@ export function startBatchAnalysisJob(
     throw new BatchAnalysisValidationError('CONFIG_ID_REQUIRED', 'configId is required');
   }
 
+  let clientRequestId: string | undefined;
+  if (input.clientRequestId !== undefined) {
+    if (typeof input.clientRequestId !== 'string') {
+      throw new BatchAnalysisValidationError('INVALID_CLIENT_REQUEST_ID', 'clientRequestId must be a string');
+    }
+    const trimmedClientRequestId = input.clientRequestId.trim();
+    if (trimmedClientRequestId.length > 128) {
+      throw new BatchAnalysisValidationError('INVALID_CLIENT_REQUEST_ID', 'clientRequestId must be at most 128 characters');
+    }
+    if (trimmedClientRequestId.length > 0) {
+      clientRequestId = trimmedClientRequestId;
+    }
+  }
+
   const language = typeof input.language === 'string' && input.language.trim() ? input.language.trim() : 'zh';
   const scope: BatchAnalysisScope = input.scope || 'all';
   const categories = Array.isArray(input.categories) ? input.categories : [];
@@ -1047,6 +1079,7 @@ export function startBatchAnalysisJob(
         category_locked: Boolean(row.category_locked),
         category_edited_at: (row.category_edited_at as string | null) ?? null,
         analyzed_at: (row.analyzed_at as string | null) ?? null,
+        analysis_reset_at: (row.analysis_reset_at as string | null) ?? null,
         license: (row.license as string | null) ?? null,
       });
     }
@@ -1072,6 +1105,7 @@ export function startBatchAnalysisJob(
   const job: InternalJob = {
     snapshot: {
       jobId: crypto.randomUUID(),
+      ...(clientRequestId ? { clientRequestId } : {}),
       status: 'running',
       scope,
       configId: loaded.aiConfig.id,
@@ -1142,8 +1176,12 @@ async function analyzeOneRepository(
   fetchReadme: NonNullable<BatchAnalysisRuntimeDeps['fetchReadme']>,
   invokeAi: NonNullable<BatchAnalysisRuntimeDeps['invokeAi']>,
   waitMs: NonNullable<BatchAnalysisRuntimeDeps['waitMs']>,
+  waitIfPaused: () => Promise<void>,
   signal: AbortSignal,
 ): Promise<{ summary: string; tags: string[]; platforms: string[] }> {
+  await waitIfPaused();
+  if (signal.aborted) throw createAbortError();
+
   const readmeContent = await fetchReadme(repo, githubToken, proxyConfig, signal).catch((err) => {
     if (signal.aborted || isAbortLikeError(err)) throw createAbortError();
     return '';
@@ -1167,6 +1205,7 @@ async function analyzeOneRepository(
       }, proxyConfig, signal),
       limiter,
       waitMs,
+      waitIfPaused,
       signal,
     );
 
@@ -1190,12 +1229,16 @@ async function invokeWithRetries(
   fn: () => Promise<string>,
   limiter: RateLimitCoordinator,
   waitMs: (ms: number, signal: AbortSignal) => Promise<void>,
+  waitIfPaused: () => Promise<void>,
   signal: AbortSignal,
 ): Promise<string> {
   let lastError: unknown;
   for (let retry = 0; retry <= MAX_NETWORK_RETRIES; retry++) {
     if (signal.aborted) throw createAbortError();
+    await waitIfPaused();
     await limiter.acquire(waitMs, signal);
+    await waitIfPaused();
+    if (signal.aborted) throw createAbortError();
 
     try {
       return await fn();
@@ -1205,10 +1248,10 @@ async function invokeWithRetries(
       }
       lastError = error;
       if (error instanceof UpstreamRateLimitError) {
-        const expDelay = Math.min(MAX_RETRY_AFTER_MS, RETRY_DELAY_BASE_MS * Math.pow(2, retry));
+        const expDelay = Math.min(MAX_BACKOFF_DELAY_MS, RETRY_DELAY_BASE_MS * Math.pow(2, retry));
         limiter.notifyRateLimit(error.retryAfterMs, expDelay);
       } else if (retry < MAX_NETWORK_RETRIES) {
-        const expDelay = Math.min(MAX_RETRY_AFTER_MS, RETRY_DELAY_BASE_MS * Math.pow(2, retry));
+        const expDelay = Math.min(MAX_BACKOFF_DELAY_MS, RETRY_DELAY_BASE_MS * Math.pow(2, retry));
         await waitMs(expDelay, signal);
       }
       if (retry >= MAX_NETWORK_RETRIES) {
@@ -1233,9 +1276,21 @@ function persistSuccessToDb(
       // 在同一同步事务内读取最新 category_locked 与 custom_category，
       // 防止用户在分析途中刚锁定或清空分类时被异步自动归类覆盖。
       const currentRow = db
-        .prepare('SELECT category_locked, custom_category, category_edited_at, analyzed_at FROM repositories WHERE id = ?')
-        .get(repo.id) as { category_locked?: number; custom_category?: string | null; category_edited_at?: string | null; analyzed_at?: string | null } | undefined;
-      if (!currentRow || (currentRow.analyzed_at ?? null) !== (repo.analyzed_at ?? null)) return false;
+        .prepare('SELECT category_locked, custom_category, category_edited_at, analyzed_at, analysis_reset_at FROM repositories WHERE id = ?')
+        .get(repo.id) as {
+          category_locked?: number;
+          custom_category?: string | null;
+          category_edited_at?: string | null;
+          analyzed_at?: string | null;
+          analysis_reset_at?: string | null;
+        } | undefined;
+      if (
+        !currentRow
+        || (currentRow.analyzed_at ?? null) !== (repo.analyzed_at ?? null)
+        || (currentRow.analysis_reset_at ?? null) !== (repo.analysis_reset_at ?? null)
+      ) {
+        return false;
+      }
 
       const liveCategoryLocked = Boolean(currentRow.category_locked);
       const liveCustomCategory = currentRow.custom_category ?? null;
@@ -1290,8 +1345,8 @@ function persistFailureToDb(profileId: string, repo: ServerRepositoryRecord): bo
     return db.prepare(`
       UPDATE repositories
       SET analyzed_at = ?, analysis_failed = 1
-      WHERE id = ? AND analyzed_at IS ?
-    `).run(analyzedAt, repo.id, repo.analyzed_at ?? null).changes > 0;
+      WHERE id = ? AND analyzed_at IS ? AND analysis_reset_at IS ?
+    `).run(analyzedAt, repo.id, repo.analyzed_at ?? null, repo.analysis_reset_at ?? null).changes > 0;
   });
 }
 
@@ -1350,6 +1405,7 @@ async function runBatchWorkers(
           fetchReadme,
           invokeAi,
           waitMs,
+          () => waitWhilePaused(job),
           job.abortController.signal,
         );
         if (job.abortController.signal.aborted) break;

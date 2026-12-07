@@ -33,6 +33,7 @@ export function initializeSchema(db: Database.Database): void {
       ai_tags TEXT,
       ai_platforms TEXT,
       analyzed_at TEXT,
+      analysis_reset_at TEXT,
       analysis_failed INTEGER DEFAULT 0,
       custom_description TEXT,
       custom_tags TEXT,
@@ -169,4 +170,6 @@ export function initializeSchema(db: Database.Database): void {
   // 上一次向量索引时采用的 license 值（SPDX id / null）。用于增量谓词判断 license 是否
   // 变化：当期 license 与此值不一致时需重新索引，保证 license 变更能使向量元数据失效。
   addColumnIfMissing(db, 'repositories', 'vector_indexed_license', 'TEXT');
+  addColumnIfMissing(db, 'repositories', 'category_edited_at', 'TEXT');
+  addColumnIfMissing(db, 'repositories', 'analysis_reset_at', 'TEXT');
 }

@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   abort: vi.fn(),
   getStats: vi.fn(() => ({ averageResponseTime: 12 })),
   forceSyncToBackend: vi.fn(),
+  syncBatchAnalysisPrerequisites: vi.fn(),
   syncFromBackend: vi.fn(),
   shouldBypassBackend: vi.fn(() => false),
   availabilityListeners: new Set<() => void>(),
@@ -65,6 +66,7 @@ vi.mock('../../../services/githubApi', () => ({
 
 vi.mock('../../../services/autoSync', () => ({
   forceSyncToBackend: mocks.forceSyncToBackend,
+  syncBatchAnalysisPrerequisites: mocks.syncBatchAnalysisPrerequisites,
   syncFromBackend: mocks.syncFromBackend,
 }));
 
@@ -125,19 +127,20 @@ describe('useRepositoryAnalysisJob', () => {
     vi.clearAllMocks();
     mocks.availabilityListeners.clear();
     mocks.backend.isAvailable = false;
-    mocks.shouldBypassBackend.mockReturnValue(false);
-    mocks.backend.getBatchAnalysisStatus.mockResolvedValue({ supported: true, job: null });
-    mocks.backend.startBatchAnalysis.mockResolvedValue({ supported: false, job: null });
-    mocks.backend.pauseBatchAnalysis.mockResolvedValue(null);
-    mocks.backend.resumeBatchAnalysis.mockResolvedValue(null);
-    mocks.backend.stopBatchAnalysis.mockResolvedValue(null);
-    mocks.syncFromBackend.mockResolvedValue({ repositoriesSynced: true, applied: true });
+    mocks.shouldBypassBackend.mockReset().mockReturnValue(false);
+    mocks.backend.getBatchAnalysisStatus.mockReset().mockResolvedValue({ supported: true, job: null });
+    mocks.backend.startBatchAnalysis.mockReset().mockResolvedValue({ supported: false, job: null });
+    mocks.backend.pauseBatchAnalysis.mockReset().mockResolvedValue(null);
+    mocks.backend.resumeBatchAnalysis.mockReset().mockResolvedValue(null);
+    mocks.backend.stopBatchAnalysis.mockReset().mockResolvedValue(null);
+    mocks.syncFromBackend.mockReset().mockResolvedValue({ repositoriesSynced: true, applied: true });
     storeState = createStoreState();
     mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) => (
       selector ? selector(storeState) : storeState
     )) as typeof useAppStore);
-    mocks.confirm.mockResolvedValue(true);
-    mocks.forceSyncToBackend.mockResolvedValue(undefined);
+    mocks.confirm.mockReset().mockResolvedValue(true);
+    mocks.forceSyncToBackend.mockReset().mockResolvedValue(undefined);
+    mocks.syncBatchAnalysisPrerequisites.mockReset().mockResolvedValue(undefined);
   });
 
   afterEach(() => {
@@ -357,11 +360,12 @@ describe('useRepositoryAnalysisJob', () => {
     expect(removeSpy).toHaveBeenCalledWith('beforeunload', expect.any(Function));
   });
 
-  it('runs async backend batch job without beforeunload guard and handles confirmed pause/resume and terminal sync', async () => {
+  it('guards beforeunload while submitting and drops it once backend confirms job, then handles pause/resume and terminal sync', async () => {
     vi.useFakeTimers();
     try {
       mocks.backend.isAvailable = true;
       const addSpy = vi.spyOn(window, 'addEventListener');
+      const removeSpy = vi.spyOn(window, 'removeEventListener');
       const runningJobSnapshot = {
         jobId: 'job-1',
         status: 'running' as const,
@@ -379,7 +383,10 @@ describe('useRepositoryAnalysisJob', () => {
         finishedAt: null,
         lastError: null,
       };
-      mocks.backend.startBatchAnalysis.mockResolvedValue({ supported: true, job: runningJobSnapshot });
+      let resolveStart!: (value: { supported: boolean; job: typeof runningJobSnapshot }) => void;
+      mocks.backend.startBatchAnalysis.mockImplementationOnce(() => new Promise((resolve) => {
+        resolveStart = resolve;
+      }));
       mocks.backend.pauseBatchAnalysis.mockResolvedValue({ ...runningJobSnapshot, status: 'paused', completed: 1, succeeded: 1 });
       mocks.backend.resumeBatchAnalysis.mockResolvedValue({ ...runningJobSnapshot, status: 'running', completed: 1, succeeded: 1 });
       mocks.backend.getBatchAnalysisStatus
@@ -395,20 +402,35 @@ describe('useRepositoryAnalysisJob', () => {
         });
 
       const { result } = renderJob();
+      let runPromise!: Promise<unknown>;
+      act(() => {
+        runPromise = result.current.run(runOptions([repository(1), repository(2)]));
+      });
+
       await act(async () => {
-        expect(await result.current.run(runOptions([repository(1), repository(2)]))).toBe('started');
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(mocks.backend.startBatchAnalysis).toHaveBeenCalledTimes(1);
+      // While startBatchAnalysis is still in flight, executionMode is 'submitting' and beforeunload is active
+      expect(result.current.executionMode).toBe('submitting');
+      expect(addSpy).toHaveBeenCalledWith('beforeunload', expect.any(Function));
+
+      await act(async () => {
+        resolveStart({ supported: true, job: runningJobSnapshot });
+        expect(await runPromise).toBe('started');
       });
 
       expect(mocks.confirm).toHaveBeenCalledWith(
         'AI分析确认',
-        expect.stringContaining('关闭网页或设备休眠不会中断任务'),
+        expect.stringMatching(/关闭.*不会中断任务/),
         { type: 'warning' },
       );
-      expect(mocks.forceSyncToBackend).toHaveBeenCalledWith({ reportFailures: true });
+      expect(mocks.syncBatchAnalysisPrerequisites).toHaveBeenCalledWith([repository(1), repository(2)]);
+      expect(mocks.forceSyncToBackend).not.toHaveBeenCalled();
       expect(mocks.analyzeRepositoriesPipelined).not.toHaveBeenCalled();
       expect(result.current.executionMode).toBe('backend');
       expect(result.current.isRunning).toBe(true);
-      expect(addSpy).not.toHaveBeenCalledWith('beforeunload', expect.any(Function));
+      expect(removeSpy).toHaveBeenCalledWith('beforeunload', expect.any(Function));
 
       await act(async () => {
         await vi.advanceTimersByTimeAsync(2000);
@@ -685,22 +707,27 @@ describe('useRepositoryAnalysisJob', () => {
     expect(mocks.analyzeRepositoriesPipelined).toHaveBeenCalledTimes(1);
   });
 
-  it('recovers a running backend job after its start response is lost', async () => {
+  it('recovers a running backend job after its start response is lost when clientRequestId matches', async () => {
     mocks.backend.isAvailable = true;
+    let capturedClientRequestId: string | undefined;
+    mocks.backend.startBatchAnalysis.mockImplementationOnce((payload: { clientRequestId?: string }) => {
+      capturedClientRequestId = payload.clientRequestId;
+      return Promise.reject(new Error('Response lost'));
+    });
     mocks.backend.getBatchAnalysisStatus
       .mockResolvedValueOnce({ supported: true, job: null })
       .mockResolvedValueOnce({ supported: true, job: null })
-      .mockResolvedValueOnce({
+      .mockImplementationOnce(async () => ({
         supported: true,
-        job: { jobId: 'accepted-job', status: 'running', completed: 0, total: 1 },
-      });
-    mocks.backend.startBatchAnalysis.mockRejectedValueOnce(new Error('Response lost'));
+        job: { jobId: 'accepted-job', clientRequestId: capturedClientRequestId, status: 'running', completed: 0, total: 1 },
+      }));
     const { result } = renderJob();
     await act(async () => {
       expect(await result.current.run(runOptions([repository(1)]))).toBe('started');
     });
     expect(result.current.executionMode).toBe('backend');
     expect(mocks.backend.startBatchAnalysis).toHaveBeenCalledTimes(1);
+    expect(capturedClientRequestId).toBeTruthy();
   });
 
   it('keeps the job controllable when the start response and the status query both fail', async () => {
@@ -708,6 +735,7 @@ describe('useRepositoryAnalysisJob', () => {
     try {
       mocks.backend.isAvailable = true;
       let statusCalls = 0;
+      let capturedClientRequestId: string | undefined;
       mocks.backend.getBatchAnalysisStatus.mockImplementation(async () => {
         statusCalls += 1;
         // 前两次：挂载时的恢复检查与 run() 启动前查询，均无活跃任务
@@ -715,15 +743,19 @@ describe('useRepositoryAnalysisJob', () => {
         // 之后两次：启动响应丢失后的重查与首次自动重连都不可达
         if (statusCalls <= 4) throw new Error('status unreachable');
         // 第二次自动重连找到已接受的任务
-        return { supported: true, job: { jobId: 'late-job', status: 'running', completed: 0, total: 1 } };
+        return { supported: true, job: { jobId: 'late-job', clientRequestId: capturedClientRequestId, status: 'running', completed: 0, total: 1 } };
       });
-      mocks.backend.startBatchAnalysis.mockRejectedValueOnce(new Error('Response lost'));
+      mocks.backend.startBatchAnalysis.mockImplementationOnce((payload: { clientRequestId?: string }) => {
+        capturedClientRequestId = payload.clientRequestId;
+        return Promise.reject(new Error('Response lost'));
+      });
 
       const { result } = renderJob();
       await act(async () => {
-        expect(await result.current.run(runOptions([repository(1)]))).toBe('started');
+        expect(await result.current.run(runOptions([repository(1)]))).toBe('uncertain');
       });
       expect(result.current.isRunning).toBe(true);
+      expect(result.current.executionMode).toBe('submitting');
       expect(result.current.backendConnectionLost).toBe(true);
       expect(mocks.backend.startBatchAnalysis).toHaveBeenCalledTimes(1);
 
@@ -731,6 +763,7 @@ describe('useRepositoryAnalysisJob', () => {
         await vi.advanceTimersByTimeAsync(4000);
       });
       expect(result.current.backendConnectionLost).toBe(false);
+      expect(result.current.executionMode).toBe('backend');
       expect(result.current.isRunning).toBe(true);
       expect(mocks.backend.startBatchAnalysis).toHaveBeenCalledTimes(1);
     } finally {
@@ -738,11 +771,12 @@ describe('useRepositoryAnalysisJob', () => {
     }
   });
 
-  it.each(['completed', 'running'] as const)('ignores the previous job and handles a recovered %s job', async (status) => {
+  it.each(['completed', 'running'] as const)('ignores the previous job and handles a recovered %s job matching clientRequestId', async (status) => {
     vi.useFakeTimers();
     try {
       const previousJob = { jobId: 'old-job', status: 'completed', completed: 1, total: 1 };
-      const recoveredJob = { jobId: 'new-job', status, completed: 1, total: 1 };
+      let capturedClientRequestId: string | undefined;
+      const recoveredJobBase = { jobId: 'new-job', status, completed: 1, total: 1 };
       mocks.backend.isAvailable = true;
       mocks.backend.getBatchAnalysisStatus
         .mockResolvedValue({ supported: true, job: previousJob })
@@ -750,13 +784,19 @@ describe('useRepositoryAnalysisJob', () => {
         .mockResolvedValueOnce({ supported: true, job: previousJob })
         .mockRejectedValueOnce(new Error('Status unreachable'))
         .mockResolvedValueOnce({ supported: true, job: previousJob })
-        .mockResolvedValueOnce({ supported: true, job: recoveredJob });
-      mocks.backend.startBatchAnalysis.mockRejectedValueOnce(new Error('Response lost'));
-      mocks.backend.stopBatchAnalysis.mockResolvedValueOnce({ ...recoveredJob, status: 'stopped' });
+        .mockImplementationOnce(async () => ({
+          supported: true,
+          job: { ...recoveredJobBase, clientRequestId: capturedClientRequestId },
+        }));
+      mocks.backend.startBatchAnalysis.mockImplementationOnce((payload: { clientRequestId?: string }) => {
+        capturedClientRequestId = payload.clientRequestId;
+        return Promise.reject(new Error('Response lost'));
+      });
+      mocks.backend.stopBatchAnalysis.mockResolvedValueOnce({ ...recoveredJobBase, status: 'stopped' });
 
       const { result } = renderJob();
       await act(async () => {
-        expect(await result.current.run(runOptions([repository(1)]))).toBe('started');
+        expect(await result.current.run(runOptions([repository(1)]))).toBe('uncertain');
       });
       if (status === 'running') {
         await act(async () => { expect(await result.current.requestStop()).toBe(true); });
@@ -824,11 +864,11 @@ describe('useRepositoryAnalysisJob', () => {
     expect(result.current.progress).toEqual({ current: 1, total: 4 });
   });
 
-  it('aborts backend startup if forceSyncToBackend fails or stop is requested during pre-sync', async () => {
+  it('aborts backend startup if syncBatchAnalysisPrerequisites fails or stop is requested during pre-sync', async () => {
     mocks.backend.isAvailable = true;
 
     // 1) Pre-sync failure aborts startup without calling startBatchAnalysis
-    mocks.forceSyncToBackend.mockRejectedValueOnce(new Error('sync failed'));
+    mocks.syncBatchAnalysisPrerequisites.mockRejectedValueOnce(new Error('sync failed'));
     const { result } = renderJob();
     await act(async () => {
       const started = await result.current.run(runOptions([repository(1)]));
@@ -837,9 +877,9 @@ describe('useRepositoryAnalysisJob', () => {
     expect(mocks.backend.startBatchAnalysis).not.toHaveBeenCalled();
     expect(mocks.toast).toHaveBeenCalledWith('AI分析失败，请检查AI配置和网络连接。', 'error');
 
-    // 2) Stop requested while forceSyncToBackend is still in flight cancels submission
+    // 2) Stop requested while syncBatchAnalysisPrerequisites is still in flight cancels submission
     let resolveSync!: () => void;
-    mocks.forceSyncToBackend.mockImplementationOnce(() => new Promise<void>((res) => {
+    mocks.syncBatchAnalysisPrerequisites.mockImplementationOnce(() => new Promise<void>((res) => {
       resolveSync = res;
     }));
     let runPromise!: Promise<unknown>;
@@ -1040,7 +1080,7 @@ describe('useRepositoryAnalysisJob', () => {
 
       const { result } = renderJob();
       await act(async () => {
-        expect(await result.current.run(runOptions([repository(1)]))).toBe('started');
+        expect(await result.current.run(runOptions([repository(1)]))).toBe('uncertain');
       });
       expect(result.current.isRunning).toBe(true);
       expect(result.current.needsReconnect).toBe(false);
@@ -1132,6 +1172,7 @@ describe('useRepositoryAnalysisJob', () => {
       });
       expect(result.current.pendingResultSync).toBe(false);
       expect(mocks.syncFromBackend).toHaveBeenCalledTimes(2);
+      expect(mocks.syncFromBackend).toHaveBeenLastCalledWith({ waitForInFlight: true, flushPendingFirst: true });
     } finally {
       vi.useRealTimers();
     }
@@ -1191,5 +1232,288 @@ describe('useRepositoryAnalysisJob', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('does not stop a different active job Y when stop was requested during uncertain recovery', async () => {
+    vi.useFakeTimers();
+    try {
+      mocks.backend.isAvailable = true;
+      let capturedClientRequestId: string | undefined;
+      const otherJob = {
+        jobId: 'other-client-job',
+        clientRequestId: 'different-client-req',
+        status: 'running' as const,
+        completed: 1,
+        total: 4,
+      };
+      mocks.backend.getBatchAnalysisStatus
+        .mockResolvedValueOnce({ supported: true, job: null })
+        .mockResolvedValueOnce({ supported: true, job: null })
+        .mockRejectedValueOnce(new Error('submit lost'))
+        .mockResolvedValueOnce({ supported: true, job: otherJob });
+      mocks.backend.startBatchAnalysis.mockImplementationOnce((payload: { clientRequestId?: string }) => {
+        capturedClientRequestId = payload.clientRequestId;
+        return Promise.reject(new Error('Response lost'));
+      });
+
+      const { result } = renderJob();
+      await act(async () => {
+        expect(await result.current.run(runOptions([repository(1)]))).toBe('uncertain');
+      });
+      expect(capturedClientRequestId).toBeTruthy();
+
+      await act(async () => {
+        expect(await result.current.requestStop()).toBe(true);
+      });
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2000);
+      });
+      expect(result.current.isRunning).toBe(true);
+      expect(result.current.executionMode).toBe('backend');
+      expect(mocks.backend.stopBatchAnalysis).not.toHaveBeenCalled();
+      expect(mocks.toast).toHaveBeenCalledWith(
+        expect.stringMatching(/未对其执行停止操作|backend-other-job-active-not-stopped/),
+        'warning',
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('persists pendingSubmission across exhausted recovery and auto-stops matching job on manual reconnect', async () => {
+    vi.useFakeTimers();
+    try {
+      mocks.backend.isAvailable = true;
+      let capturedClientRequestId: string | undefined;
+      mocks.backend.getBatchAnalysisStatus.mockRejectedValue(new Error('network down'));
+      mocks.backend.getBatchAnalysisStatus
+        .mockResolvedValueOnce({ supported: true, job: null })
+        .mockResolvedValueOnce({ supported: true, job: null });
+      mocks.backend.startBatchAnalysis.mockImplementationOnce((payload: { clientRequestId?: string }) => {
+        capturedClientRequestId = payload.clientRequestId;
+        return Promise.reject(new Error('Response lost'));
+      });
+
+      const { result } = renderJob();
+      await act(async () => {
+        expect(await result.current.run(runOptions([repository(1)]))).toBe('uncertain');
+      });
+      await act(async () => {
+        expect(await result.current.requestStop()).toBe(true);
+      });
+
+      for (let i = 0; i < 15; i++) {
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(2000);
+        });
+      }
+      expect(result.current.needsReconnect).toBe(true);
+      expect(result.current.isRunning).toBe(false);
+
+      // Manual reconnect fails first -> pendingSubmissionRef must remain intact
+      mocks.backend.getBatchAnalysisStatus.mockRejectedValueOnce(new Error('still offline'));
+      await act(async () => {
+        expect(await result.current.reconnect()).toBe(false);
+      });
+
+      // Manual reconnect now finds the job matching clientRequestId -> automatically stops it
+      const matchingJob = {
+        jobId: 'own-recovered-job',
+        clientRequestId: capturedClientRequestId,
+        status: 'running' as const,
+        completed: 0,
+        total: 1,
+        succeeded: 0,
+        failed: 0,
+      };
+      mocks.backend.getBatchAnalysisStatus.mockResolvedValueOnce({ supported: true, job: matchingJob });
+      mocks.backend.stopBatchAnalysis.mockResolvedValueOnce({ ...matchingJob, status: 'stopped' });
+
+      await act(async () => {
+        expect(await result.current.reconnect()).toBe(true);
+      });
+      expect(mocks.backend.stopBatchAnalysis).toHaveBeenCalledExactlyOnceWith('own-recovered-job');
+      expect(result.current.needsReconnect).toBe(false);
+      expect(result.current.isRunning).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('warns and attaches without stopping when manual reconnect after exhausted stop finds a different job', async () => {
+    vi.useFakeTimers();
+    try {
+      mocks.backend.isAvailable = true;
+      mocks.backend.getBatchAnalysisStatus.mockRejectedValue(new Error('network down'));
+      mocks.backend.getBatchAnalysisStatus
+        .mockResolvedValueOnce({ supported: true, job: null })
+        .mockResolvedValueOnce({ supported: true, job: null });
+      mocks.backend.startBatchAnalysis.mockRejectedValueOnce(new Error('Response lost'));
+
+      const { result } = renderJob();
+      await act(async () => {
+        expect(await result.current.run(runOptions([repository(1)]))).toBe('uncertain');
+      });
+      await act(async () => {
+        expect(await result.current.requestStop()).toBe(true);
+      });
+
+      for (let i = 0; i < 15; i++) {
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(2000);
+        });
+      }
+      expect(result.current.needsReconnect).toBe(true);
+
+      mocks.backend.getBatchAnalysisStatus.mockResolvedValueOnce({
+        supported: true,
+        job: { jobId: 'other-job', clientRequestId: 'other-client', status: 'running', completed: 2, total: 5 },
+      });
+      await act(async () => {
+        expect(await result.current.reconnect()).toBe(true);
+      });
+      expect(mocks.backend.stopBatchAnalysis).not.toHaveBeenCalled();
+      expect(result.current.isRunning).toBe(true);
+      expect(result.current.executionMode).toBe('backend');
+      expect(mocks.toast).toHaveBeenCalledWith(
+        expect.stringMatching(/未对其执行停止操作|backend-other-job-active-not-stopped/),
+        'warning',
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('aborts stale reconnect state writes when operationVersion changes or another job attaches while awaiting status', async () => {
+    mocks.backend.isAvailable = true;
+    let resolveReconnectStatus!: (val: { supported: boolean; job: Record<string, unknown> }) => void;
+    mocks.backend.getBatchAnalysisStatus
+      .mockResolvedValueOnce({ supported: true, job: null }) // mount
+      .mockImplementationOnce(() => new Promise((resolve) => {
+        resolveReconnectStatus = resolve;
+      })) // reconnect() awaiting
+      .mockResolvedValueOnce({ supported: true, job: null }); // run() status check
+    mocks.backend.startBatchAnalysis.mockResolvedValueOnce({
+      supported: true,
+      job: { jobId: 'newer-job', status: 'running', completed: 0, total: 1 },
+    });
+
+    const { result } = renderJob();
+    let reconnectPromise!: Promise<boolean>;
+    act(() => {
+      reconnectPromise = result.current.reconnect();
+    });
+
+    // While reconnect() is awaiting, start a new run() (increments operationVersionRef and attaches newer-job)
+    await act(async () => {
+      expect(await result.current.run(runOptions([repository(1)]))).toBe('started');
+    });
+    expect(result.current.isRunning).toBe(true);
+
+    // Stale reconnect resolves with a different job -> must abort without overwriting newer-job
+    await act(async () => {
+      resolveReconnectStatus({
+        supported: true,
+        job: { jobId: 'stale-reconnect-job', status: 'running', completed: 5, total: 9 },
+      });
+      expect(await reconnectPromise).toBe(false);
+    });
+    expect(result.current.progress).toEqual({ current: 0, total: 1 });
+  });
+
+  it('reports push_failed guidance when retryResultSync fails to flush pending local changes', async () => {
+    mocks.backend.isAvailable = true;
+    mocks.syncFromBackend.mockResolvedValueOnce({
+      repositoriesSynced: false,
+      applied: false,
+      reason: 'push_failed',
+    });
+
+    const { result } = renderJob();
+    await act(async () => {
+      expect(await result.current.retryResultSync()).toBe(false);
+    });
+    expect(mocks.syncFromBackend).toHaveBeenCalledWith({ waitForInFlight: true, flushPendingFirst: true });
+    expect(result.current.pendingResultSync).toBe(true);
+    expect(mocks.toast).toHaveBeenCalledWith(
+      expect.stringMatching(/无法将本地待同步的修改推送到后端|backend-sync-results-push-failed/),
+      'warning',
+    );
+  });
+
+  it('aborts 409 fallback attach when unmounted while getBatchAnalysisStatus resolves', async () => {
+    mocks.backend.isAvailable = true;
+    let resolveFallback!: (val: { supported: boolean; job: Record<string, unknown> }) => void;
+    mocks.backend.getBatchAnalysisStatus
+      .mockResolvedValueOnce({ supported: true, job: null }) // mount
+      .mockResolvedValueOnce({ supported: true, job: null }) // pre-start check
+      .mockImplementationOnce(() => new Promise((resolve) => {
+        resolveFallback = resolve;
+      }));
+    mocks.backend.startBatchAnalysis.mockResolvedValueOnce({
+      supported: true,
+      alreadyRunning: true,
+      job: null,
+    });
+
+    const { result, unmount } = renderJob();
+    let runPromise!: Promise<string>;
+    act(() => {
+      runPromise = result.current.run(runOptions([repository(1)]));
+    });
+    await waitFor(() => expect(resolveFallback).toBeDefined());
+    unmount();
+
+    await act(async () => {
+      resolveFallback({
+        supported: true,
+        job: { jobId: 'late-409-job', status: 'running', completed: 1, total: 2 },
+      });
+      expect(await runPromise).toBe('cancelled');
+    });
+    expect(mocks.toast).not.toHaveBeenCalledWith(
+      expect.stringContaining('已自动恢复进度显示'),
+      'info',
+    );
+  });
+
+  it('aborts legacy local fallback if a backend job attaches while the fallback confirm dialog is open', async () => {
+    mocks.backend.isAvailable = true;
+    mocks.backend.getBatchAnalysisStatus
+      .mockResolvedValueOnce({ supported: true, job: null }) // mount
+      .mockResolvedValueOnce({ supported: false, job: null }); // pre-start check -> unsupported
+
+    let resolveFallbackConfirm!: (ok: boolean) => void;
+    mocks.confirm
+      .mockResolvedValueOnce(true) // initial start confirm
+      .mockImplementationOnce(() => new Promise<boolean>((resolve) => {
+        resolveFallbackConfirm = resolve;
+      }));
+
+    const { result } = renderJob();
+    let runPromise!: Promise<string>;
+    act(() => {
+      runPromise = result.current.run(runOptions([repository(1)]));
+    });
+    await waitFor(() => expect(resolveFallbackConfirm).toBeDefined());
+
+    // While fallback confirm is open, availability flips and attaches a running backend job
+    mocks.backend.getBatchAnalysisStatus.mockResolvedValueOnce({
+      supported: true,
+      job: { jobId: 'concurrent-attached-job', status: 'running', completed: 1, total: 3 },
+    });
+    await act(async () => {
+      mocks.availabilityListeners.forEach((listener) => listener());
+      await Promise.resolve();
+    });
+    expect(result.current.isRunning).toBe(true);
+    expect(result.current.executionMode).toBe('backend');
+
+    await act(async () => {
+      resolveFallbackConfirm(true);
+      expect(await runPromise).toBe('cancelled');
+    });
+    expect(mocks.analyzeRepositoriesPipelined).not.toHaveBeenCalled();
   });
 });

@@ -890,6 +890,45 @@ describe('useAppStore repository performance guards', () => {
 
     expect(useAppStore.getState().searchResults).toBe(useAppStore.getState().repositories);
   });
+
+  it('preserves analysis_reset_at on metadata refresh and clears it only when incoming analyzed_at is strictly newer', () => {
+    const resetAt = '2026-12-02T10:00:00.000Z';
+    const existing = createRepository(77, {
+      analysis_reset_at: resetAt,
+      analysis_failed: false,
+    });
+    useAppStore.setState({ repositories: [existing], searchResults: [] });
+
+    // Normal metadata refresh (e.g., from GitHub details/discovery) has no analyzed_at -> keep analysis_reset_at
+    useAppStore.getState().addRepository(createRepository(77, {
+      description: 'Updated description from GitHub',
+      stargazers_count: 42,
+    }));
+    expect(useAppStore.getState().repositories[0]).toMatchObject({
+      description: 'Updated description from GitHub',
+      stargazers_count: 42,
+      analysis_reset_at: resetAt,
+    });
+
+    // Stale/equal analyzed_at does not clear analysis_reset_at
+    useAppStore.getState().addRepository(createRepository(77, {
+      analyzed_at: resetAt,
+    }));
+    expect(useAppStore.getState().repositories[0].analysis_reset_at).toBe(resetAt);
+
+    // Strictly newer analyzed_at clears analysis_reset_at
+    const newerAnalyzedAt = '2026-12-02T10:05:00.000Z';
+    useAppStore.getState().addRepository(createRepository(77, {
+      ai_summary: 'New summary',
+      analyzed_at: newerAnalyzedAt,
+      analysis_failed: false,
+    }));
+    expect(useAppStore.getState().repositories[0]).toMatchObject({
+      ai_summary: 'New summary',
+      analyzed_at: newerAnalyzedAt,
+    });
+    expect(useAppStore.getState().repositories[0].analysis_reset_at).toBeUndefined();
+  });
 });
 
 describe('useAppStore auth localStorage mirror (Issue #259)', () => {

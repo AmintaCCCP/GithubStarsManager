@@ -192,9 +192,10 @@
     "backend-reconnecting": "再接続中…",
     "backend-reconnect-banner": "バックエンドの分析ジョブが開始されたか確認できませんでした。",
     "backend-reconnect-action": "バックエンド状態を確認",
-    "backend-sync-pending-banner": "バックエンド分析は完了しましたが、最新の結果はまだ同期されていません。",
+    "backend-sync-pending-banner": "保存済みのバックエンド分析結果はまだローカルに同期されていません。",
     "retry-sync": "同期を再試行",
-    "dismiss": "閉じる"
+    "dismiss": "閉じる",
+    "submitting-to-backend": "バックエンドへ送信中 — ページを開いたままにしてください"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "スター確認をキャンセルする",
@@ -233,11 +234,11 @@
     "ai-analysis-completed-success-successcount-faile": "AI解析完了！成功: {{successCount}}、失敗: {{failedCount}} (平均応答: {{v3}} ミリ秒)",
     "bulk-ai-analysis-failed": "バッチ AI 分析が失敗しました",
     "ai-analysis-failed-please-check-ai-configuration": "AI 分析に失敗しました。AI の構成とネットワーク接続を確認してください。",
-    "will-analyze-v1-repositories-in-backend": "バックエンドで {{v1}} 件のリポジトリの AI 分析をバックグラウンド実行します。ページを閉じたり端末がスリープしても中断されず、後から進捗確認や停止が可能です。続行しますか？",
-    "will-analyze-v1-actiontext-repositories-in-backend": "バックエンドで {{v1}} 件の{{actionText}}リポジトリの AI 分析をバックグラウンド実行します。ページを閉じたり端末がスリープしても中断されず、後から進捗確認や停止が可能です。続行しますか？",
+    "will-analyze-v1-repositories-in-backend": "バックエンドで {{v1}} 件のリポジトリの AI 分析をバックグラウンド実行します。バックエンドが動作しているサーバーや端末がスリープせず稼働し続けている限り、このページを閉じたりこのクライアント端末がスリープしてもジョブは中断されず、後から進捗確認や停止が可能です。続行しますか？",
+    "will-analyze-v1-actiontext-repositories-in-backend": "バックエンドで {{v1}} 件の{{actionText}}リポジトリの AI 分析をバックグラウンド実行します。バックエンドが動作しているサーバーや端末がスリープせず稼働し続けている限り、このページを閉じたりこのクライアント端末がスリープしてもジョブは中断されず、後から進捗確認や停止が可能です。続行しますか？",
     "attached-to-running-backend-job": "実行中のバックエンド一括 AI 分析ジョブに再接続しました。",
     "backend-analysis-completed-success-failed": "バックエンド AI 分析が完了しました！成功: {{successCount}}、失敗: {{failedCount}}",
-    "backend-unsupported-confirm-local": "接続中のバックエンドはバックグラウンド一括分析に未対応です。\n\n代わりにフォアグラウンドで実行しますか（{{v1}} 件のリポジトリ）？実行中はページを開いたまま端末をスリープさせないでください。完了した結果は自動保存されますが、強制終了などで中断した場合は直近に完了した項目を再実行する必要がある場合があります。",
+    "backend-unsupported-confirm-local": "接続中のバックエンドはバックグラウンド一括分析に未対応です。\n\n代わりにフォアグラウンドで実行しますか（{{v1}} 件のリポジトリ）？実行中はページを開いたまま端末をスリープさせないでください。完了した結果は自動保存されますが、強制終了などで中断した場合は直近に完了した項目を再実行する必要がある場合があります。中断した場合は、未分析のリポジトリには「未分析の分析」、失敗したリポジトリには「再解析に失敗しました」をご利用ください（以前分析済みのリポジトリは再選択するか「すべてを分析する」を再実行する必要があります）。",
     "backend-poll-connection-lost": "バックエンドから一括分析の進捗を取得できません。再試行しています…",
     "backend-submit-recovery-exhausted": "バックエンドの一括分析ジョブが開始されたか確認できませんでした。別のジョブを開始する前にバックエンドの状態を確認してください。",
     "backend-reconnect-no-active-job": "バックエンドに接続しました：実行中の一括分析ジョブは見つかりませんでした。",
@@ -247,7 +248,9 @@
     "backend-sync-retry-succeeded": "バックエンドの最新分析結果を同期しました。",
     "backend-job-missing": "追跡中のバックエンド分析ジョブは終了しています。保存済みの結果を取得しています。",
     "backend-pause-failed": "バックエンド分析ジョブの一時停止に失敗しました。もう一度お試しください。",
-    "backend-resume-failed": "バックエンド分析ジョブの再開に失敗しました。もう一度お試しください。"
+    "backend-resume-failed": "バックエンド分析ジョブの再開に失敗しました。もう一度お試しください。",
+    "backend-other-job-active-not-stopped": "別のバックエンド一括分析ジョブが実行中のため停止しませんでした。代わりにそのジョブに接続しました。",
+    "backend-sync-results-push-failed": "未同期のローカル変更をバックエンドへ送信できなかったため、最新の分析結果の取得を一時停止しました。接続を確認するか同期エラーを解消してから、同期を再試行してください。"
   },
   "useRepositoryCardActions": {
     "github-token-not-found-please-login-again": "GitHub トークンが見つかりません。再度ログインしてください。",

@@ -137,6 +137,11 @@ export const createRepositorySlice: AppStoreSlice<Pick<import('../types').AppAct
           // 同一 GitHub 身份：更新现有仓库（沿用其 ID，保留 AI 分析与自定义字段）。
           // 入参是完整 GitHub 数据，full_name 等源字段随之刷新（改名即在此生效）。
           const existingRepoIndex = state.repositories.indexOf(existing);
+          const incomingAnalysis = Date.parse(repo.analyzed_at ?? '') || 0;
+          const existingAnalysisReset = Date.parse(existing.analysis_reset_at ?? '') || 0;
+          const preservedAnalysisResetAt = existingAnalysisReset && incomingAnalysis > existingAnalysisReset
+            ? undefined
+            : existing.analysis_reset_at;
           updatedRepositories = [...state.repositories];
           updatedRepositories[existingRepoIndex] = {
             ...repo,
@@ -158,6 +163,7 @@ export const createRepositorySlice: AppStoreSlice<Pick<import('../types').AppAct
             analyzed_at: repo.analyzed_at ?? existing.analyzed_at,
             analysis_failed: repo.analysis_failed ?? existing.analysis_failed,
             analysis_error: repo.analysis_error ?? existing.analysis_error,
+            analysis_reset_at: repo.analysis_reset_at ?? preservedAnalysisResetAt,
           };
         } else {
           // 新增为独立记录：本地没有该仓库，或同名但属于**另一个** GitHub 仓库。

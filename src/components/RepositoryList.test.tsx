@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RepositoryList } from './RepositoryList';
 import { useAppStore, getAllCategories } from '../store/useAppStore';
@@ -330,24 +330,68 @@ describe('RepositoryList batch analysis controls and recovery banners', () => {
     expect(screen.getByText('未找到与"no-match"相关的仓库')).toBeInTheDocument();
   });
 
-  it('preserves selected repositories when bulk AI analysis attaches to an existing job, and clears when started', async () => {
-    const run = vi.fn().mockResolvedValueOnce('attached').mockResolvedValueOnce('started');
-    analysisJobOverrides.current = { run };
+  it('renders submitting-to-backend indicator distinct from running-in-background', () => {
+    analysisJobOverrides.current = {
+      isRunning: true,
+      isPaused: false,
+      executionMode: 'submitting',
+      progress: { current: 0, total: 2 },
+    };
 
-    render(<RepositoryList repositories={[repository]} selectedCategory="all" />);
+    render(<RepositoryList repositories={[]} selectedCategory="all" />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'select-repo-1' }));
-    await waitFor(() => expect(screen.getByTestId('bulk-action-toolbar')).toHaveAttribute('data-selected-count', '1'));
+    expect(screen.getByTestId('active-analysis-controls')).toBeInTheDocument();
+    expect(screen.getByText(/正在提交到后端|Submitting to backend|submitting-to-backend/)).toBeInTheDocument();
+    expect(screen.queryByText('后台运行')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '暂停' })).toBeDisabled();
+  });
 
-    fireEvent.click(screen.getByRole('button', { name: 'bulk-ai-summary' }));
-    await waitFor(() => expect(run).toHaveBeenCalledTimes(1));
-    // Selection must remain intact because run() returned 'attached'
-    expect(screen.getByTestId('bulk-action-toolbar')).toHaveAttribute('data-selected-count', '1');
+  it('preserves selected repositories past the 250ms clear delay when bulk AI analysis returns attached or uncertain, and clears when started', async () => {
+    vi.useFakeTimers();
+    try {
+      const run = vi.fn()
+        .mockResolvedValueOnce('attached')
+        .mockResolvedValueOnce('uncertain')
+        .mockResolvedValueOnce('started');
+      analysisJobOverrides.current = { run };
 
-    fireEvent.click(screen.getByRole('button', { name: 'bulk-ai-summary' }));
-    await waitFor(() => expect(run).toHaveBeenCalledTimes(2));
-    // Selection clears after the user's selection is actually started
-    await waitFor(() => expect(screen.queryByTestId('bulk-action-toolbar')).not.toBeInTheDocument());
+      render(<RepositoryList repositories={[repository]} selectedCategory="all" />);
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'select-repo-1' }));
+        await vi.advanceTimersByTimeAsync(50);
+      });
+      expect(screen.getByTestId('bulk-action-toolbar')).toHaveAttribute('data-selected-count', '1');
+
+      // 1) 'attached': advance past the 250ms clear delay and verify selection stays intact
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'bulk-ai-summary' }));
+        await Promise.resolve();
+        await vi.advanceTimersByTimeAsync(300);
+      });
+      expect(run).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId('bulk-action-toolbar')).toHaveAttribute('data-selected-count', '1');
+
+      // 2) 'uncertain': advance past the 250ms clear delay and verify selection stays intact
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'bulk-ai-summary' }));
+        await Promise.resolve();
+        await vi.advanceTimersByTimeAsync(300);
+      });
+      expect(run).toHaveBeenCalledTimes(2);
+      expect(screen.getByTestId('bulk-action-toolbar')).toHaveAttribute('data-selected-count', '1');
+
+      // 3) 'started': selection clears after the 250ms exit delay
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'bulk-ai-summary' }));
+        await Promise.resolve();
+        await vi.advanceTimersByTimeAsync(300);
+      });
+      expect(run).toHaveBeenCalledTimes(3);
+      expect(screen.queryByTestId('bulk-action-toolbar')).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('renders reconnect and retry-sync recovery banners and wires their action buttons', () => {

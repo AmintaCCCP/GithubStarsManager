@@ -1,4 +1,4 @@
-import { backend } from './backendAdapter';
+import { backend, type CategoryEditConflictItem } from './backendAdapter';
 import { useAppStore } from '../store/useAppStore';
 import { mergeRepositoriesPreservingLocalMetadata, stripLocalRepositoryFields } from '../utils/repositoryMerge';
 import { normalizeAssetFilters } from '../utils/assetFilters';
@@ -104,7 +104,7 @@ export interface SyncFromBackendResult {
   /** Whether any store slice was updated during this pull. */
   applied: boolean;
   /** Reason why repositories were not synced when repositoriesSynced is false. */
-  reason?: 'unavailable' | 'busy' | 'pending_local_changes' | 'error';
+  reason?: 'unavailable' | 'busy' | 'pending_local_changes' | 'push_failed' | 'error';
 }
 
 // Track the current sync-from-backend promise so force sync can wait
@@ -153,6 +153,106 @@ export function resetSyncHashes(): void {
 
 function quickHash(data: unknown): string {
   return JSON.stringify(data);
+}
+
+function areStringArraysEqual(a?: string[], b?: string[]): boolean {
+  const left = a ?? [];
+  const right = b ?? [];
+  if (left.length !== right.length) return false;
+  for (let i = 0; i < left.length; i += 1) {
+    if (left[i] !== right[i]) return false;
+  }
+  return true;
+}
+
+function isCategoryEditConflictError(err: unknown): err is {
+  status?: number;
+  statusCode?: number;
+  code?: string;
+  conflicts: CategoryEditConflictItem[];
+} {
+  if (!err || typeof err !== 'object') return false;
+  const record = err as Record<string, unknown>;
+  const status = record.status ?? record.statusCode;
+  return (
+    status === 409
+    && record.code === 'CATEGORY_EDIT_CONFLICT'
+    && Array.isArray(record.conflicts)
+    && record.conflicts.length > 0
+  );
+}
+
+function applyCategoryConflictResolution(
+  repo: Repository,
+  conflict: CategoryEditConflictItem,
+): Repository {
+  if (repo.category_edited_at) {
+    return repo;
+  }
+  const nextCustomCategory = conflict.server_custom_category ?? undefined;
+  const categoryChanged = nextCustomCategory !== repo.custom_category;
+  return {
+    ...repo,
+    custom_category: nextCustomCategory,
+    category_locked: Boolean(conflict.server_category_locked),
+    category_edited_at: conflict.server_category_edited_at ?? null,
+    ...(categoryChanged ? { vector_indexed_at: undefined, vector_indexed_license: undefined } : {}),
+  };
+}
+
+function reconcileConflictedRepositoriesInStore(
+  conflictById: Map<number, CategoryEditConflictItem>,
+): void {
+  const currentRepositories = useAppStore.getState().repositories;
+  let storeChanged = false;
+  const updatedStoreRepositories = currentRepositories.map((repo) => {
+    const conflict = conflictById.get(repo.id);
+    if (!conflict || repo.category_edited_at) return repo;
+    storeChanged = true;
+    return applyCategoryConflictResolution(repo, conflict);
+  });
+  if (!storeChanged) return;
+
+  const previousSyncingFlag = _isSyncingFromBackend;
+  _isSyncingFromBackend = true;
+  try {
+    useAppStore.getState().setRepositories(updatedStoreRepositories);
+  } finally {
+    _isSyncingFromBackend = previousSyncingFlag;
+  }
+}
+
+async function pushRepositoriesWithConflictReconciliation(
+  repositories: Repository[],
+  options?: { isFullSync?: boolean },
+): Promise<Repository[]> {
+  const sync = (payload: Repository[]) => (
+    options ? backend.syncRepositories(payload, options) : backend.syncRepositories(payload)
+  );
+  try {
+    await sync(repositories);
+    return repositories;
+  } catch (err) {
+    if (!isCategoryEditConflictError(err)) {
+      throw err;
+    }
+
+    const conflictById = new Map<number, CategoryEditConflictItem>();
+    for (const conflict of err.conflicts) {
+      conflictById.set(conflict.id, conflict);
+    }
+
+    const reconciledSnapshot = repositories.map((repo) => {
+      const conflict = conflictById.get(repo.id);
+      return conflict ? applyCategoryConflictResolution(repo, conflict) : repo;
+    });
+
+    reconcileConflictedRepositoriesInStore(conflictById);
+
+    // Bounded max 1 retry per push using the reconciled snapshot (no pullFromBackend).
+    await sync(reconciledSnapshot);
+    return reconciledSnapshot;
+  }
 }
 
 /**
@@ -330,7 +430,7 @@ export async function syncLocalGitHubTokenToBackend(
  * Silent: errors logged to console only.
  */
 export async function syncFromBackend(
-  options: { force?: boolean; waitForInFlight?: boolean } = {},
+  options: { force?: boolean; waitForInFlight?: boolean; flushPendingFirst?: boolean } = {},
 ): Promise<SyncFromBackendResult> {
   if (!backend.isAvailable) {
     return { repositoriesSynced: false, applied: false, reason: 'unavailable' };
@@ -354,7 +454,24 @@ export async function syncFromBackend(
     return { repositoriesSynced: false, applied: false, reason: 'busy' };
   }
   if (!options.force && (_hasPendingLocalChanges || _debounceTimer)) {
-    return { repositoriesSynced: false, applied: false, reason: 'pending_local_changes' };
+    if (!options.flushPendingFirst) {
+      return { repositoriesSynced: false, applied: false, reason: 'pending_local_changes' };
+    }
+    if (_debounceTimer) {
+      clearTimeout(_debounceTimer);
+      _debounceTimer = null;
+    }
+    _hasPendingLocalChanges = true;
+    const pushed = await syncToBackend();
+    if (!pushed) {
+      return { repositoriesSynced: false, applied: false, reason: 'push_failed' };
+    }
+    if (_isSyncingFromBackendActive || _isPushingToBackend) {
+      return { repositoriesSynced: false, applied: false, reason: 'busy' };
+    }
+    if (_hasPendingLocalChanges || _debounceTimer) {
+      return { repositoriesSynced: false, applied: false, reason: 'pending_local_changes' };
+    }
   }
   if (options.force) {
     if (_debounceTimer) {
@@ -517,10 +634,17 @@ export async function syncFromBackend(
             const localRepo = localById.get(repo.id);
             const backendRepo = backendById.get(repo.id);
             if (!localRepo || !backendRepo) return repo;
+
+            let nextRepo = repo;
             const backendAnalyzedAt = Date.parse(backendRepo.analyzed_at ?? '') || 0;
             const localAnalyzedAt = Date.parse(localRepo.analyzed_at ?? '') || 0;
             if (backendAnalyzedAt > localAnalyzedAt) {
-              return {
+              const isLocalCategoryProtected = Boolean(
+                localRepo.category_edited_at
+                || localRepo.category_locked
+                || localRepo.custom_category === ''
+              );
+              nextRepo = {
                 ...repo,
                 ai_summary: backendRepo.ai_summary,
                 ai_tags: backendRepo.ai_tags,
@@ -528,9 +652,32 @@ export async function syncFromBackend(
                 analyzed_at: backendRepo.analyzed_at,
                 analysis_failed: backendRepo.analysis_failed,
                 analysis_error: backendRepo.analysis_failed ? repo.analysis_error : undefined,
+                ...(isLocalCategoryProtected ? {} : { custom_category: backendRepo.custom_category }),
               };
             }
-            return repo;
+
+            const indexedFieldsChanged = (
+              (nextRepo.ai_summary ?? '') !== (localRepo.ai_summary ?? '')
+              || !areStringArraysEqual(nextRepo.ai_tags, localRepo.ai_tags)
+              || !areStringArraysEqual(nextRepo.ai_platforms, localRepo.ai_platforms)
+              || nextRepo.custom_category !== localRepo.custom_category
+              || (nextRepo.analyzed_at ?? '') !== (localRepo.analyzed_at ?? '')
+              || Boolean(nextRepo.analysis_failed) !== Boolean(localRepo.analysis_failed)
+            );
+            if (indexedFieldsChanged) {
+              return {
+                ...nextRepo,
+                vector_indexed_at: undefined,
+                vector_indexed_license: undefined,
+              };
+            }
+            if (nextRepo.vector_indexed_license === undefined && localRepo.vector_indexed_license !== undefined) {
+              return {
+                ...nextRepo,
+                vector_indexed_license: localRepo.vector_indexed_license,
+              };
+            }
+            return nextRepo;
           });
         state.setRepositories(merged, options.force ? { allowEmpty: true } : undefined);
         // Commit the RAW backend hash, not the merged one. The merge preserves
@@ -827,6 +974,10 @@ async function pushToBackend(): Promise<boolean> {
   _isPushingToBackend = true;
   _hasPendingPush = false;
   _hasPendingLocalChanges = false;
+  if (_debounceTimer) {
+    clearTimeout(_debounceTimer);
+    _debounceTimer = null;
+  }
   setRepositorySyncVisualState(true);
   const pushStartTime = Date.now();
   try {
@@ -848,7 +999,7 @@ async function pushToBackend(): Promise<boolean> {
     };
 
     const results = await Promise.allSettled([
-      backend.syncRepositories(state.repositories),
+      pushRepositoriesWithConflictReconciliation(state.repositories),
       backend.syncReleases(state.releases),
       backend.syncAIConfigs(state.aiConfigs),
       backend.syncWebDAVConfigs(state.webdavConfigs),
@@ -870,7 +1021,7 @@ async function pushToBackend(): Promise<boolean> {
     // Hash the raw pushed payload (local-only fields like vector_indexed_at are
     // never stored by the backend), so the next pull compares against the same
     // projection and doesn't re-apply setRepositories after a push.
-    if (reposSync.status === 'fulfilled') _lastHash.repos = quickHash(stripLocalRepositoryFields(state.repositories));
+    if (reposSync.status === 'fulfilled') _lastHash.repos = quickHash(stripLocalRepositoryFields(reposSync.value));
     if (releasesSync.status === 'fulfilled') _lastHash.releases = quickHash(state.releases);
     if (aiSync.status === 'fulfilled') _lastHash.ai = quickHash(state.aiConfigs);
     if (webdavSync.status === 'fulfilled') _lastHash.webdav = quickHash(state.webdavConfigs);
@@ -918,6 +1069,57 @@ export async function forceSyncToBackend(options: { reportFailures?: boolean } =
   if (!await syncToBackend() && options.reportFailures) {
     throw new Error('Failed to sync to backend');
   }
+}
+
+/**
+ * Push ONLY the target repositories (with `isFullSync: false` so server repos
+ * absent from the local cache are never deleted) along with the AI, proxy, and
+ * category settings required by backend batch analysis. Throws if any required
+ * write fails.
+ */
+export async function syncBatchAnalysisPrerequisites(targetRepositories: Repository[]): Promise<void> {
+  if (!backend.isAvailable) return;
+
+  while (_isSyncingFromBackendActive || _pushPromise) {
+    if (!_syncPromise && !_pushPromise) break;
+    if (_syncPromise) {
+      await waitForInFlightSync();
+    }
+    if (_pushPromise) {
+      try {
+        await _pushPromise;
+      } catch {
+        // Unrelated slice failures in an earlier full push should not block
+        // explicitly syncing batch prerequisites; required writes below will
+        // throw if they fail.
+      }
+    }
+  }
+
+  const state = useAppStore.getState();
+  const profileMeta = buildProfileMeta(state.user);
+  const settingsPayload: Record<string, unknown> = {
+    activeAIConfig: state.activeAIConfig,
+    hiddenDefaultCategoryIds: state.hiddenDefaultCategoryIds,
+    categoryOrder: state.categoryOrder,
+    customCategories: state.customCategories,
+    defaultCategoryOverrides: state.defaultCategoryOverrides,
+    ...(state.githubToken ? { github_token: state.githubToken } : {}),
+    ...(profileMeta ? { profile_meta: profileMeta } : {}),
+  };
+
+  const writes: Array<Promise<unknown>> = [
+    backend.syncAIConfigs(state.aiConfigs),
+    backend.syncSettings(settingsPayload),
+  ];
+  if (targetRepositories.length > 0) {
+    writes.push(pushRepositoriesWithConflictReconciliation(targetRepositories, { isFullSync: false }));
+  }
+  if (typeof backend.syncProxyConfig === 'function' && state.proxyConfig) {
+    writes.push(backend.syncProxyConfig(state.proxyConfig));
+  }
+
+  await Promise.all(writes);
 }
 
 /**

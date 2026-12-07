@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Repository } from '../types';
 import { mergeRepositoriesPreservingLocalMetadata, stripLocalRepositoryFields } from '../utils/repositoryMerge';
 import { hasActiveSearchFilters } from '../utils/repoSearch';
-import { forceSyncToBackend, repositoryPayloadHash, resetSyncHashes, startAutoSync, stopAutoSync, syncFromBackend, syncToBackend } from './autoSync';
+import { forceSyncToBackend, repositoryPayloadHash, resetSyncHashes, startAutoSync, stopAutoSync, syncBatchAnalysisPrerequisites, syncFromBackend, syncToBackend } from './autoSync';
 import { backend } from './backendAdapter';
 import { useAppStore } from '../store/useAppStore';
 
@@ -23,6 +23,7 @@ vi.mock('./backendAdapter', () => ({
     syncEmbeddingConfigs: vi.fn().mockResolvedValue(undefined),
     syncVectorSearchConfig: vi.fn().mockResolvedValue(undefined),
     syncSettings: vi.fn().mockResolvedValue(undefined),
+    syncProxyConfig: vi.fn().mockResolvedValue(undefined),
   },
 }));
 
@@ -660,5 +661,373 @@ describe('backend pushes requested during another sync', () => {
     expect(pendingResult).toEqual({ repositoriesSynced: false, applied: false, reason: 'pending_local_changes' });
     expect(useAppStore.getState().repositories.map(repo => repo.id)).toContain(9);
     stopAutoSync(stop);
+  });
+});
+
+describe('autoSync 409 CATEGORY_EDIT_CONFLICT reconciliation, flushPendingFirst, prerequisites, and newer analysis adoption', () => {
+  const defaultFetchMocks = () => {
+    vi.mocked(backend.syncRepositories).mockReset().mockResolvedValue(undefined);
+    vi.mocked(backend.syncReleases).mockReset().mockResolvedValue(undefined);
+    vi.mocked(backend.syncAIConfigs).mockReset().mockResolvedValue(undefined);
+    vi.mocked(backend.syncWebDAVConfigs).mockReset().mockResolvedValue(undefined);
+    vi.mocked(backend.syncEmbeddingConfigs).mockReset().mockResolvedValue(undefined);
+    vi.mocked(backend.syncVectorSearchConfig).mockReset().mockResolvedValue(undefined);
+    vi.mocked(backend.syncSettings).mockReset().mockResolvedValue(undefined);
+    vi.mocked(backend.syncProxyConfig!).mockReset().mockResolvedValue(undefined);
+    vi.mocked(backend.fetchRepositories).mockReset().mockResolvedValue({ repositories: [], total: 0 });
+    vi.mocked(backend.fetchReleases).mockReset().mockResolvedValue({ releases: [], total: 0 });
+    vi.mocked(backend.fetchAIConfigs).mockReset().mockResolvedValue([]);
+    vi.mocked(backend.fetchWebDAVConfigs).mockReset().mockResolvedValue([]);
+    vi.mocked(backend.fetchEmbeddingConfigs).mockReset().mockResolvedValue([]);
+    vi.mocked(backend.fetchVectorSearchConfig).mockReset().mockResolvedValue({
+      enabled: false,
+      workerUrl: '',
+      authToken: '',
+      embeddingConfigId: '',
+      indexMode: 'readme',
+      readmeMaxChars: 6000,
+    });
+    vi.mocked(backend.fetchSettings).mockReset().mockResolvedValue({});
+  };
+
+  beforeEach(() => {
+    stopAutoSync();
+    resetSyncHashes();
+    defaultFetchMocks();
+  });
+
+  afterEach(() => {
+    stopAutoSync();
+  });
+
+  it('reconciles only conflicted unversioned repos on 409 CATEGORY_EDIT_CONFLICT, preserves other local edits, retries once without pulling, and clears pending state', async () => {
+    const conflicted = createRepository(1, {
+      custom_category: 'LocalStaleCat',
+      category_locked: false,
+      category_edited_at: null,
+      custom_description: 'keep-local-description',
+      vector_indexed_at: '2026-12-01T00:00:00.000Z',
+      vector_indexed_license: 'MIT',
+    });
+    const nonConflicted = createRepository(2, {
+      custom_category: 'OtherLocalCat',
+      category_edited_at: '2026-12-05T00:00:00.000Z',
+      custom_tags: ['keep-me'],
+    });
+    useAppStore.setState({ repositories: [conflicted, nonConflicted] });
+
+    const conflictErr = Object.assign(new Error('Conflict'), {
+      status: 409,
+      statusCode: 409,
+      code: 'CATEGORY_EDIT_CONFLICT',
+      conflicts: [
+        {
+          id: 1,
+          full_name: 'owner/repo-1',
+          server_custom_category: 'ServerCat',
+          server_category_locked: true,
+          server_category_edited_at: '2026-12-06T00:00:00.000Z',
+        },
+      ],
+    });
+    vi.mocked(backend.syncRepositories)
+      .mockRejectedValueOnce(conflictErr)
+      .mockResolvedValueOnce(undefined);
+
+    const stop = startAutoSync();
+    // Simulate a pending local edit before pushing
+    useAppStore.getState().updateRepository({ ...conflicted, custom_description: 'keep-local-description-v2' });
+
+    const pushed = await syncToBackend();
+    expect(pushed).toBe(true);
+    expect(backend.fetchRepositories).not.toHaveBeenCalled();
+    expect(backend.syncRepositories).toHaveBeenCalledTimes(2);
+
+    const retriedRepos = vi.mocked(backend.syncRepositories).mock.calls[1][0];
+    expect(retriedRepos[0]).toMatchObject({
+      id: 1,
+      custom_category: 'ServerCat',
+      category_locked: true,
+      category_edited_at: '2026-12-06T00:00:00.000Z',
+      custom_description: 'keep-local-description-v2',
+      vector_indexed_at: undefined,
+      vector_indexed_license: undefined,
+    });
+    expect(retriedRepos[1]).toMatchObject({
+      id: 2,
+      custom_category: 'OtherLocalCat',
+      category_edited_at: '2026-12-05T00:00:00.000Z',
+      custom_tags: ['keep-me'],
+    });
+
+    // Store reflects reconciled category while preserving pending description edit
+    expect(useAppStore.getState().repositories[0]).toMatchObject({
+      custom_category: 'ServerCat',
+      category_locked: true,
+      category_edited_at: '2026-12-06T00:00:00.000Z',
+      custom_description: 'keep-local-description-v2',
+    });
+
+    // _hasPendingLocalChanges cleared cleanly so a follow-up syncFromBackend pulls without pending_local_changes
+    vi.mocked(backend.fetchRepositories).mockResolvedValueOnce({
+      repositories: retriedRepos,
+      total: 2,
+    });
+    const pullResult = await syncFromBackend({ waitForInFlight: true });
+    expect(pullResult.reason).not.toBe('pending_local_changes');
+    expect(pullResult.repositoriesSynced).toBe(true);
+    stopAutoSync(stop);
+  });
+
+  it('bounds 409 CATEGORY_EDIT_CONFLICT retry to max 1 per push and keeps pending state when retry fails', async () => {
+    const conflicted = createRepository(1, { custom_category: 'LocalCat', category_edited_at: null });
+    useAppStore.setState({ repositories: [conflicted] });
+    const conflictErr = Object.assign(new Error('Conflict'), {
+      status: 409,
+      code: 'CATEGORY_EDIT_CONFLICT',
+      conflicts: [
+        {
+          id: 1,
+          full_name: 'owner/repo-1',
+          server_custom_category: 'ServerCat',
+          server_category_locked: false,
+          server_category_edited_at: '2026-12-06T00:00:00.000Z',
+        },
+      ],
+    });
+    vi.mocked(backend.syncRepositories).mockRejectedValue(conflictErr);
+
+    const stop = startAutoSync();
+    const pushed = await syncToBackend();
+    expect(pushed).toBe(false);
+    expect(backend.syncRepositories).toHaveBeenCalledTimes(2);
+
+    const pullResult = await syncFromBackend();
+    expect(pullResult).toEqual({ repositoriesSynced: false, applied: false, reason: 'pending_local_changes' });
+    stopAutoSync(stop);
+  });
+
+  it('syncFromBackend with flushPendingFirst pushes pending local changes (with 409 reconcile) before pulling, and reports push_failed on push error', async () => {
+    const localRepo = createRepository(1, {
+      custom_category: 'LocalUnversioned',
+      category_edited_at: null,
+      custom_description: 'unsynced-edit',
+    });
+    useAppStore.setState({ repositories: [localRepo] });
+
+    const stop = startAutoSync();
+    useAppStore.getState().updateRepository({ ...localRepo, custom_description: 'unsynced-edit-2' });
+
+    // 1) Push fails -> returns reason: 'push_failed' without wiping local edit
+    vi.mocked(backend.syncRepositories).mockRejectedValueOnce(new Error('push offline'));
+    const failedFlush = await syncFromBackend({ waitForInFlight: true, flushPendingFirst: true });
+    expect(failedFlush).toEqual({ repositoriesSynced: false, applied: false, reason: 'push_failed' });
+    expect(backend.fetchRepositories).not.toHaveBeenCalled();
+    expect(useAppStore.getState().repositories[0].custom_description).toBe('unsynced-edit-2');
+
+    // 2) Retry with flushPendingFirst: push hits 409 conflict, reconciles & retries, then pulls fresh backend results
+    const conflictErr = Object.assign(new Error('Conflict'), {
+      status: 409,
+      code: 'CATEGORY_EDIT_CONFLICT',
+      conflicts: [
+        {
+          id: 1,
+          full_name: 'owner/repo-1',
+          server_custom_category: 'ServerCat',
+          server_category_locked: true,
+          server_category_edited_at: '2026-12-06T00:00:00.000Z',
+        },
+      ],
+    });
+    vi.mocked(backend.syncRepositories)
+      .mockRejectedValueOnce(conflictErr)
+      .mockResolvedValueOnce(undefined);
+    vi.mocked(backend.fetchRepositories).mockResolvedValueOnce({
+      repositories: [
+        createRepository(1, {
+          custom_category: 'ServerCat',
+          category_locked: true,
+          category_edited_at: '2026-12-06T00:00:00.000Z',
+          custom_description: 'unsynced-edit-2',
+          ai_summary: 'Backend analysis summary',
+          analyzed_at: '2026-12-07T10:00:00.000Z',
+        }),
+      ],
+      total: 1,
+    });
+
+    const successFlush = await syncFromBackend({ waitForInFlight: true, flushPendingFirst: true });
+    expect(successFlush).toEqual({ repositoriesSynced: true, applied: true });
+    expect(useAppStore.getState().repositories[0]).toMatchObject({
+      custom_description: 'unsynced-edit-2',
+      custom_category: 'ServerCat',
+      ai_summary: 'Backend analysis summary',
+    });
+    stopAutoSync(stop);
+  });
+
+  it('syncBatchAnalysisPrerequisites pushes only targetRepositories with isFullSync: false plus AI/proxy/category settings and throws on failure', async () => {
+    const repo1 = createRepository(1);
+    const repo2 = createRepository(2);
+    useAppStore.setState({
+      repositories: [repo1, repo2],
+      aiConfigs: [{ id: 'ai-1', name: 'OpenAI', apiType: 'openai', baseUrl: 'https://api.example.com', apiKey: 'sk-1', model: 'gpt-4o', isActive: true }],
+      activeAIConfig: 'ai-1',
+      customCategories: [{ id: 'c1', name: 'Agents', icon: 'bot', keywords: ['agent'], isCustom: true }],
+      proxyConfig: { enabled: true, type: 'http', host: '127.0.0.1', port: 7890 },
+      githubToken: 'ghp_test',
+    });
+
+    await syncBatchAnalysisPrerequisites([repo1]);
+
+    expect(backend.syncRepositories).toHaveBeenCalledTimes(1);
+    expect(backend.syncRepositories).toHaveBeenCalledWith([repo1], { isFullSync: false });
+    expect(backend.syncAIConfigs).toHaveBeenCalledTimes(1);
+    expect(backend.syncSettings).toHaveBeenCalledWith(expect.objectContaining({
+      activeAIConfig: 'ai-1',
+      customCategories: [{ id: 'c1', name: 'Agents', icon: 'bot', keywords: ['agent'], isCustom: true }],
+      github_token: 'ghp_test',
+    }));
+    expect(backend.syncProxyConfig).toHaveBeenCalledWith({
+      enabled: true,
+      type: 'http',
+      host: '127.0.0.1',
+      port: 7890,
+    });
+
+    vi.mocked(backend.syncAIConfigs).mockRejectedValueOnce(new Error('ai write failed'));
+    await expect(syncBatchAnalysisPrerequisites([repo1])).rejects.toThrow('ai write failed');
+  });
+
+  it('adopts backend custom_category on newer analysis unless locally protected, and clears vector_indexed_at/license when indexed fields change', async () => {
+    const localUnlocked = createRepository(1, {
+      ai_summary: 'old summary',
+      ai_tags: ['old-tag'],
+      ai_platforms: ['Web'],
+      custom_category: 'OldAutoCat',
+      category_locked: false,
+      category_edited_at: null,
+      analyzed_at: '2026-12-01T00:00:00.000Z',
+      vector_indexed_at: '2026-12-02T00:00:00.000Z',
+      vector_indexed_license: 'MIT',
+    });
+    const localLocked = createRepository(2, {
+      ai_summary: 'old summary 2',
+      custom_category: 'LockedCat',
+      category_locked: true,
+      category_edited_at: null,
+      analyzed_at: '2026-12-01T00:00:00.000Z',
+      vector_indexed_at: '2026-12-02T00:00:00.000Z',
+      vector_indexed_license: 'Apache-2.0',
+    });
+    const localExplicitClear = createRepository(3, {
+      ai_summary: 'old summary 3',
+      custom_category: '',
+      category_locked: false,
+      category_edited_at: null,
+      analyzed_at: '2026-12-01T00:00:00.000Z',
+      vector_indexed_at: '2026-12-02T00:00:00.000Z',
+      vector_indexed_license: 'GPL-3.0',
+    });
+    const localVersioned = createRepository(4, {
+      ai_summary: 'old summary 4',
+      custom_category: 'VersionedCat',
+      category_locked: false,
+      category_edited_at: '2026-12-03T00:00:00.000Z',
+      analyzed_at: '2026-12-01T00:00:00.000Z',
+      vector_indexed_at: '2026-12-02T00:00:00.000Z',
+      vector_indexed_license: 'BSD-3-Clause',
+    });
+    const localUnchanged = createRepository(5, {
+      ai_summary: 'same summary',
+      ai_tags: ['same'],
+      ai_platforms: ['CLI'],
+      custom_category: 'SameCat',
+      analyzed_at: '2026-12-05T00:00:00.000Z',
+      vector_indexed_at: '2026-12-06T00:00:00.000Z',
+      vector_indexed_license: 'MIT',
+    });
+
+    useAppStore.setState({
+      repositories: [localUnlocked, localLocked, localExplicitClear, localVersioned, localUnchanged],
+    });
+
+    vi.mocked(backend.fetchRepositories).mockResolvedValueOnce({
+      repositories: [
+        createRepository(1, {
+          ai_summary: 'new summary',
+          ai_tags: ['new-tag'],
+          ai_platforms: ['CLI'],
+          custom_category: 'NewAutoCat',
+          category_locked: false,
+          category_edited_at: null,
+          analyzed_at: '2026-12-07T00:00:00.000Z',
+        }),
+        createRepository(2, {
+          ai_summary: 'new summary 2',
+          custom_category: 'BackendSuggestedCat',
+          category_locked: false,
+          category_edited_at: null,
+          analyzed_at: '2026-12-07T00:00:00.000Z',
+        }),
+        createRepository(3, {
+          ai_summary: 'new summary 3',
+          custom_category: 'BackendSuggestedCat3',
+          category_locked: false,
+          category_edited_at: null,
+          analyzed_at: '2026-12-07T00:00:00.000Z',
+        }),
+        createRepository(4, {
+          ai_summary: 'new summary 4',
+          custom_category: 'BackendSuggestedCat4',
+          category_locked: false,
+          category_edited_at: null,
+          analyzed_at: '2026-12-07T00:00:00.000Z',
+        }),
+        createRepository(5, {
+          ai_summary: 'same summary',
+          ai_tags: ['same'],
+          ai_platforms: ['CLI'],
+          custom_category: 'SameCat',
+          analyzed_at: '2026-12-05T00:00:00.000Z',
+          stargazers_count: 99,
+        }),
+      ],
+      total: 5,
+    });
+
+    await syncFromBackend();
+
+    const repos = useAppStore.getState().repositories;
+    expect(repos.find(r => r.id === 1)).toMatchObject({
+      ai_summary: 'new summary',
+      custom_category: 'NewAutoCat',
+      vector_indexed_at: undefined,
+      vector_indexed_license: undefined,
+    });
+    expect(repos.find(r => r.id === 2)).toMatchObject({
+      ai_summary: 'new summary 2',
+      custom_category: 'LockedCat',
+      category_locked: true,
+      vector_indexed_at: undefined,
+      vector_indexed_license: undefined,
+    });
+    expect(repos.find(r => r.id === 3)).toMatchObject({
+      ai_summary: 'new summary 3',
+      custom_category: '',
+      vector_indexed_at: undefined,
+      vector_indexed_license: undefined,
+    });
+    expect(repos.find(r => r.id === 4)).toMatchObject({
+      ai_summary: 'new summary 4',
+      custom_category: 'VersionedCat',
+      vector_indexed_at: undefined,
+      vector_indexed_license: undefined,
+    });
+    expect(repos.find(r => r.id === 5)).toMatchObject({
+      stargazers_count: 99,
+      vector_indexed_at: '2026-12-06T00:00:00.000Z',
+      vector_indexed_license: 'MIT',
+    });
   });
 });
