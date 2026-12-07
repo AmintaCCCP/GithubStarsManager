@@ -9,6 +9,7 @@ const LOCAL_REPOSITORY_FIELDS: Array<keyof Repository> = [
   'ai_platforms',
   'analyzed_at',
   'analysis_failed',
+  'analysis_reset_at',
   'subscribed_to_releases',
   'custom_description',
   'custom_tags',
@@ -40,6 +41,7 @@ export const CLIENT_ONLY_REPOSITORY_FIELDS: ReadonlySet<keyof Repository> = new 
   'forks_count',
   'forks',
   'analysis_error',
+  'analysis_reset_at',
   'has_fetched_releases',
   'last_release_fetch_time',
   // 见 LOCAL_REPOSITORY_FIELDS 中的同名字段：成对出现，缺一不可。
@@ -98,6 +100,11 @@ export function mergeRepositoriesPreservingLocalMetadata(
     const incomingCategoryEdit = Date.parse(incomingRepository.category_edited_at ?? '') || 0;
     const incomingAnalysis = Date.parse(incomingRepository.analyzed_at ?? '') || 0;
     const localAnalysis = Date.parse(localRepository.analyzed_at ?? '') || 0;
+    const localAnalysisReset = Date.parse(localRepository.analysis_reset_at ?? '') || 0;
+    if (localAnalysisReset && incomingAnalysis > localAnalysisReset) {
+      mergedRepository.analysis_reset_at = undefined;
+    }
+
     const hasLegacyLocalCategory = localRepository.custom_category !== undefined || localRepository.category_locked === true;
     if (localCategoryEdit || incomingCategoryEdit
       || (incomingRepository.category_edited_at === null && !hasLegacyLocalCategory && incomingAnalysis >= localAnalysis)) {
@@ -107,6 +114,9 @@ export function mergeRepositoriesPreservingLocalMetadata(
       mergedRepository.custom_category = categorySource.custom_category;
       mergedRepository.category_locked = categorySource.category_locked;
       mergedRepository.category_edited_at = categorySource.category_edited_at;
+    } else if (hasLegacyLocalCategory || localAnalysis > incomingAnalysis) {
+      mergedRepository.custom_category = localRepository.custom_category;
+      mergedRepository.category_locked = localRepository.category_locked;
     }
 
     return mergedRepository;

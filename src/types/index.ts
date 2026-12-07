@@ -75,6 +75,8 @@ export interface Repository {
   analyzed_at?: string;
   analysis_failed?: boolean;
   analysis_error?: string;
+  /** ISO timestamp recorded when the user explicitly restores AI fields to original, so backend PUT clears stale analysis/failure state without disabling stale-snapshot protection. */
+  analysis_reset_at?: string;
   subscribed_to_releases?: boolean;
   custom_description?: string;
   custom_tags?: string[];

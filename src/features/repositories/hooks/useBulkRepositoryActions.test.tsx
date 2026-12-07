@@ -119,6 +119,7 @@ describe('useBulkRepositoryActions', () => {
       ai_summary: 'AI summary',
       ai_tags: ['ai'],
       analyzed_at: '2026-02-01T00:00:00.000Z',
+      analysis_failed: true,
     });
     const { result } = renderActions();
 
@@ -137,6 +138,9 @@ describe('useBulkRepositoryActions', () => {
       custom_category: undefined,
       category_locked: false,
       ai_summary: undefined,
+      analyzed_at: undefined,
+      analysis_failed: undefined,
+      analysis_reset_at: expect.any(String),
     }));
     expect(mocks.forceSyncToBackend).toHaveBeenCalledTimes(1);
   });

@@ -23,8 +23,13 @@ const conn = await import('../../src/db/connection.js');
 const migrations = await import('../../src/db/migrations.js');
 const { config } = await import('../../src/config.js');
 const { encrypt } = await import('../../src/services/crypto.js');
-const { createApp } = await import('../../src/index.js');
-const { resetBatchAnalysisJobsForTest, defaultFetchReadme, defaultInvokeAi } = await import('../../src/services/aiBatchAnalysisService.js');
+const { createApp, createShutdownHandler } = await import('../../src/index.js');
+const {
+  beginBatchAnalysisShutdown,
+  resetBatchAnalysisJobsForTest,
+  defaultFetchReadme,
+  defaultInvokeAi,
+} = await import('../../src/services/aiBatchAnalysisService.js');
 const supertest = (await import('supertest')).default;
 
 const AUTH_HEADER = ['Bearer', TEST_API_SECRET].join(' ');
@@ -100,6 +105,68 @@ describe('Batch AI analysis routes (/api/ai/batch-analysis/*)', () => {
       .send({ repositoryIds: [999999], configId: 'cfg-1' });
     expect(noMatchingRepo.status).toBe(400);
     expect(noMatchingRepo.body.code).toBe('NO_MATCHING_REPOSITORIES');
+
+    const badKeywords = await supertest(app)
+      .post('/api/ai/batch-analysis/start')
+      .set('Authorization', AUTH_HEADER)
+      .send({
+        repositoryIds: [101],
+        configId: 'cfg-1',
+        categories: [{ id: 'c1', name: 'CLI', keywords: ['cli', 7], isCustom: true }],
+      });
+    expect(badKeywords.status).toBe(400);
+    expect(badKeywords.body.code).toBe('INVALID_CATEGORY_KEYWORDS');
+
+    const nonArrayKeywords = await supertest(app)
+      .post('/api/ai/batch-analysis/start')
+      .set('Authorization', AUTH_HEADER)
+      .send({
+        repositoryIds: [101],
+        configId: 'cfg-1',
+        categories: [{ id: 'c1', name: 'CLI', keywords: 'cli', isCustom: true }],
+      });
+    expect(nonArrayKeywords.status).toBe(400);
+    expect(nonArrayKeywords.body.code).toBe('INVALID_CATEGORY_KEYWORDS');
+  });
+
+  it('accepts omitted or string-array category keywords when starting batch analysis', async () => {
+    proxyRequestMock.mockResolvedValue({
+      status: 200,
+      headers: {},
+      data: {
+        choices: [{ message: { content: JSON.stringify({ summary: 'Valid summary', tags: ['CLI'], platforms: ['cli'] }) } }],
+      },
+    });
+
+    const omittedKeywords = await supertest(app)
+      .post('/api/ai/batch-analysis/start')
+      .set('Authorization', AUTH_HEADER)
+      .send({
+        repositoryIds: [101],
+        configId: 'cfg-1',
+        categories: [{ id: 'c1', name: 'CLI', isCustom: true }],
+      });
+    expect(omittedKeywords.status).toBe(202);
+
+    await waitUntil(async () => {
+      const cur = await supertest(app).get('/api/ai/batch-analysis/current').set('Authorization', AUTH_HEADER);
+      return cur.body?.job?.status === 'completed';
+    });
+
+    const validKeywords = await supertest(app)
+      .post('/api/ai/batch-analysis/start')
+      .set('Authorization', AUTH_HEADER)
+      .send({
+        repositoryIds: [101],
+        configId: 'cfg-1',
+        categories: [{ id: 'c1', name: 'CLI', keywords: ['cli', 'terminal'], isCustom: true }],
+      });
+    expect(validKeywords.status).toBe(202);
+
+    await waitUntil(async () => {
+      const cur = await supertest(app).get('/api/ai/batch-analysis/current').set('Authorization', AUTH_HEADER);
+      return cur.body?.job?.status === 'completed';
+    });
   });
 
   it('runs a batch analysis job asynchronously and persists results in SQLite', async () => {
@@ -229,6 +296,24 @@ describe('Batch AI analysis routes (/api/ai/batch-analysis/*)', () => {
     )).rejects.toThrow('AI API error: HTTP 499');
 
     proxyRequestMock.mockResolvedValueOnce({ status: 499, headers: {}, data: {}, aborted: true });
+    await expect(defaultInvokeAi(
+      {
+        id: 'cfg-1',
+        name: 'Test',
+        apiType: 'openai',
+        baseUrl: 'https://ai.example.com/v1',
+        apiKey: 'secret',
+        model: 'gpt-4o-mini',
+        useCustomPrompt: false,
+        concurrency: 1,
+        reasoningEffort: null,
+      },
+      { system: 's', user: 'u', temperature: 0.2, maxTokens: 100 },
+      null,
+      controller.signal,
+    )).rejects.toMatchObject({ name: 'AbortError' });
+
+    proxyRequestMock.mockResolvedValueOnce({ status: 499, headers: {}, data: {}, aborted: true });
     await expect(defaultFetchReadme(
       {
         id: 101,
@@ -250,5 +335,115 @@ describe('Batch AI analysis routes (/api/ai/batch-analysis/*)', () => {
       null,
       controller.signal,
     )).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
+  it('omits reasoning for openai-compatible in defaultInvokeAi while injecting it for openai and openai-responses', async () => {
+    const controller = new AbortController();
+    proxyRequestMock.mockResolvedValue({
+      status: 200,
+      headers: {},
+      data: { choices: [{ message: { content: '{"summary":"ok","tags":[],"platforms":[]}' } }], output_text: '{"summary":"ok","tags":[],"platforms":[]}' },
+    });
+
+    await defaultInvokeAi(
+      {
+        id: 'cfg-compat',
+        name: 'Compat',
+        apiType: 'openai-compatible',
+        baseUrl: 'https://compat.example.com/v1',
+        apiKey: 'secret',
+        model: 'qwen3-32b',
+        useCustomPrompt: false,
+        concurrency: 1,
+        reasoningEffort: 'high',
+      },
+      { system: 's', user: 'u', temperature: 0.2, maxTokens: 100 },
+      null,
+      controller.signal,
+    );
+    expect(proxyRequestMock.mock.calls[0][0].body).not.toHaveProperty('reasoning');
+
+    await defaultInvokeAi(
+      {
+        id: 'cfg-openai',
+        name: 'OpenAI',
+        apiType: 'openai',
+        baseUrl: 'https://api.openai.com/v1',
+        apiKey: 'secret',
+        model: 'gpt-5',
+        useCustomPrompt: false,
+        concurrency: 1,
+        reasoningEffort: 'medium',
+      },
+      { system: 's', user: 'u', temperature: 0.2, maxTokens: 100 },
+      null,
+      controller.signal,
+    );
+    expect(proxyRequestMock.mock.calls[1][0].body.reasoning).toEqual({ effort: 'medium' });
+
+    await defaultInvokeAi(
+      {
+        id: 'cfg-resp',
+        name: 'Responses',
+        apiType: 'openai-responses',
+        baseUrl: 'https://api.openai.com/v1',
+        apiKey: 'secret',
+        model: 'gpt-5',
+        useCustomPrompt: false,
+        concurrency: 1,
+        reasoningEffort: 'low',
+      },
+      { system: 's', user: 'u', temperature: 0.2, maxTokens: 100 },
+      null,
+      controller.signal,
+    );
+    expect(proxyRequestMock.mock.calls[2][0].body.reasoning).toEqual({ effort: 'low' });
+  });
+
+  it('rejects new batch jobs with 503 during graceful shutdown and stops active jobs before closeDb', async () => {
+    proxyRequestMock.mockImplementation(async (opts: { url: string; signal?: AbortSignal }) => {
+      if (new URL(opts.url).hostname === 'api.github.com') {
+        return { status: 404, headers: {}, data: {} };
+      }
+      return await new Promise((_resolve, reject) => {
+        opts.signal?.addEventListener('abort', () => {
+          const err = new Error('aborted');
+          err.name = 'AbortError';
+          reject(err);
+        }, { once: true });
+      });
+    });
+
+    const startRes = await supertest(app)
+      .post('/api/ai/batch-analysis/start')
+      .set('Authorization', AUTH_HEADER)
+      .send({ repositoryIds: [101], configId: 'cfg-1' });
+    expect(startRes.status).toBe(202);
+
+    const exitMock = vi.fn();
+    const closeMock = vi.fn((cb: () => void) => cb());
+    const shutdown = createShutdownHandler({ close: closeMock }, exitMock);
+    shutdown();
+
+    const rejectedRes = await supertest(app)
+      .post('/api/ai/batch-analysis/start')
+      .set('Authorization', AUTH_HEADER)
+      .send({ repositoryIds: [101], configId: 'cfg-1' });
+    expect(rejectedRes.status).toBe(503);
+    expect(rejectedRes.body.code).toBe('SERVER_SHUTTING_DOWN');
+
+    await waitUntil(async () => exitMock.mock.calls.length > 0);
+    expect(closeMock).toHaveBeenCalledTimes(1);
+    expect(exitMock).toHaveBeenCalledWith(0);
+
+    // Direct shutdown flag helper also gates new jobs
+    resetBatchAnalysisJobsForTest();
+    beginBatchAnalysisShutdown();
+    const directRejected = await supertest(app)
+      .post('/api/ai/batch-analysis/start')
+      .set('Authorization', AUTH_HEADER)
+      .send({ repositoryIds: [101], configId: 'cfg-1' });
+    expect(directRejected.status).toBe(503);
+    expect(directRejected.body.code).toBe('SERVER_SHUTTING_DOWN');
   });
 });

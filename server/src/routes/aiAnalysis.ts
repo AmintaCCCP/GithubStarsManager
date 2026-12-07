@@ -3,6 +3,7 @@ import {
   BatchAnalysisConflictError,
   BatchAnalysisValidationError,
   getCurrentBatchAnalysisJob,
+  isBatchAnalysisShuttingDown,
   pauseBatchAnalysisJob,
   resumeBatchAnalysisJob,
   startBatchAnalysisJob,
@@ -29,6 +30,14 @@ router.get('/api/ai/batch-analysis/current', (req, res) => {
 // POST /api/ai/batch-analysis/start
 router.post('/api/ai/batch-analysis/start', (req, res) => {
   try {
+    if (isBatchAnalysisShuttingDown()) {
+      res.status(503).json({
+        error: 'Server is shutting down',
+        code: 'SERVER_SHUTTING_DOWN',
+      });
+      return;
+    }
+
     const body = req.body as {
       repositoryIds?: unknown;
       configId?: unknown;
@@ -70,6 +79,22 @@ router.post('/api/ai/batch-analysis/start', (req, res) => {
       typeof body.scope === 'string' && VALID_SCOPES.has(body.scope as BatchAnalysisScope)
         ? (body.scope as BatchAnalysisScope)
         : 'all';
+
+    if (Array.isArray(body.categories)) {
+      const hasInvalidKeywords = body.categories.some((c) => {
+        if (!c || typeof c !== 'object') return false;
+        const keywords = (c as { keywords?: unknown }).keywords;
+        if (keywords === undefined) return false;
+        return !Array.isArray(keywords) || keywords.some((k) => typeof k !== 'string');
+      });
+      if (hasInvalidKeywords) {
+        res.status(400).json({
+          error: 'Each category.keywords must be an array of strings when provided',
+          code: 'INVALID_CATEGORY_KEYWORDS',
+        });
+        return;
+      }
+    }
 
     const categories: BatchAnalysisCategoryInput[] = Array.isArray(body.categories)
       ? body.categories.filter((c): c is BatchAnalysisCategoryInput => (

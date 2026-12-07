@@ -67,6 +67,7 @@ describe('repositoryPatches', () => {
         analyzed_at: analyzedAt,
         analysis_failed: false,
         analysis_error: undefined,
+        analysis_reset_at: undefined,
         custom_description: 'User description',
         custom_tags: ['user-tag'],
       }));
@@ -168,9 +169,32 @@ describe('repositoryPatches', () => {
         analyzed_at: undefined,
         analysis_failed: undefined,
         analysis_error: undefined,
+        analysis_reset_at: editedAt,
         last_edited: editedAt,
       }));
       expectInputUnchanged(repository, before);
+    });
+
+    it('sets analysis_reset_at when restoring only description to original on a failed analysis', () => {
+      const repository = createRepository({
+        analyzed_at: analyzedAt,
+        analysis_failed: true,
+        analysis_error: 'Timeout',
+      });
+
+      const result = restoreRepositoryFields(repository, {
+        description: { enabled: true, target: 'original' },
+        tags: { enabled: false, target: 'ai' },
+        category: { enabled: false, target: 'ai' },
+      }, editedAt);
+
+      expect(result).toEqual(expect.objectContaining({
+        analyzed_at: undefined,
+        analysis_failed: undefined,
+        analysis_error: undefined,
+        analysis_reset_at: editedAt,
+        last_edited: editedAt,
+      }));
     });
 
     it('restores user overrides to the AI view without clearing AI analysis results', () => {
@@ -205,6 +229,7 @@ describe('repositoryPatches', () => {
         analysis_failed: false,
         last_edited: editedAt,
       }));
+      expect(result?.analysis_reset_at).toBeUndefined();
       expectInputUnchanged(repository, before);
     });
 

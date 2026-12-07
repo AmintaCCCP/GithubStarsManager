@@ -270,3 +270,43 @@ describe('backendAdapter 探测源协议（file:// 桌面端不探测同源 /api
     expect(backend.isAvailable).toBe(true);
   });
 });
+
+describe('backendAdapter startBatchAnalysis 404 handling', () => {
+  const adapter = backend as unknown as BackendAdapterLike;
+
+  afterEach(() => {
+    vi.mocked(window.fetch).mockReset();
+    adapter._backendUrl = null;
+  });
+
+  it('returns { supported: false, job: null } when 404 has no business error code', async () => {
+    adapter._backendUrl = 'http://localhost:3000/api';
+    vi.mocked(window.fetch).mockResolvedValue({
+      ok: false,
+      status: 404,
+      json: async () => ({ error: 'Not Found' }),
+      headers: { get: () => null },
+    } as unknown as Response);
+
+    await expect(backend.startBatchAnalysis({ repositoryIds: [1], configId: 'cfg-1' })).resolves.toEqual({
+      supported: false,
+      job: null,
+    });
+  });
+
+  it('throws translated error instead of returning unsupported on business 404 (e.g. AI_CONFIG_NOT_FOUND)', async () => {
+    adapter._backendUrl = 'http://localhost:3000/api';
+    vi.mocked(window.fetch).mockResolvedValue({
+      ok: false,
+      status: 404,
+      json: async () => ({ error: 'AI configuration not found', code: 'AI_CONFIG_NOT_FOUND' }),
+      headers: { get: () => null },
+    } as unknown as Response);
+
+    await expect(backend.startBatchAnalysis({ repositoryIds: [1], configId: 'missing-cfg' })).rejects.toMatchObject({
+      statusCode: 404,
+      code: 'AI_CONFIG_NOT_FOUND',
+      message: expect.stringContaining('AI configuration not found'),
+    });
+  });
+});

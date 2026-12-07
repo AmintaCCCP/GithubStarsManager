@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import type Database from 'better-sqlite3';
 import { config } from '../config.js';
-import { getDb, runWithProfileDb } from '../db/connection.js';
+import { acquireProfileDb, getDb, releaseProfileDb, runWithProfileDb } from '../db/connection.js';
 import { buildAiRequestTarget, isOpenAiStyleApiType, normalizeReasoningEffort } from './aiEndpoint.js';
 import { decrypt } from './crypto.js';
 import { logger } from './logger.js';
@@ -766,7 +766,6 @@ export async function defaultInvokeAi(
       ],
       temperature: messages.temperature,
       max_output_tokens: messages.maxTokens,
-      ...(reasoningEffort ? { reasoning: { effort: reasoningEffort } } : {}),
     };
   } else if (isOpenAiStyleApiType(apiType)) {
     requestBody = {
@@ -839,9 +838,11 @@ interface InternalJob {
   paused: boolean;
   userStopped: boolean;
   pauseWaiters: Array<() => void>;
+  completionPromise?: Promise<void>;
 }
 
 const jobsByProfile = new Map<string, InternalJob>();
+let shuttingDown = false;
 
 function normalizeProfileKey(profileId?: string | null): string {
   if (!profileId || profileId === 'default') return 'default';
@@ -933,9 +934,34 @@ export function stopAllBatchAnalysisJobs(): void {
   }
 }
 
+export function isBatchAnalysisShuttingDown(): boolean {
+  return shuttingDown;
+}
+
+export function beginBatchAnalysisShutdown(): void {
+  shuttingDown = true;
+  stopAllBatchAnalysisJobs();
+}
+
+export async function waitForActiveBatchAnalysisJobs(timeoutMs = 2000): Promise<void> {
+  const pending = Array.from(jobsByProfile.values())
+    .map((job) => job.completionPromise)
+    .filter((p): p is Promise<void> => Boolean(p));
+  if (pending.length === 0) return;
+
+  await Promise.race([
+    Promise.allSettled(pending).then(() => undefined),
+    new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, Math.max(0, timeoutMs));
+      timer.unref?.();
+    }),
+  ]);
+}
+
 export function resetBatchAnalysisJobsForTest(): void {
   stopAllBatchAnalysisJobs();
   jobsByProfile.clear();
+  shuttingDown = false;
 }
 
 export function startBatchAnalysisJob(
@@ -943,6 +969,10 @@ export function startBatchAnalysisJob(
   profileId?: string | null,
   deps: BatchAnalysisRuntimeDeps = {},
 ): BatchAnalysisJobSnapshot {
+  if (shuttingDown) {
+    throw new BatchAnalysisValidationError('SERVER_SHUTTING_DOWN', 'Server is shutting down', 503);
+  }
+
   const profileKey = normalizeProfileKey(profileId);
   const existing = jobsByProfile.get(profileKey);
   if (existing && (existing.snapshot.status === 'running' || existing.snapshot.status === 'paused')) {
@@ -1064,14 +1094,39 @@ export function startBatchAnalysisJob(
     pauseWaiters: [],
   };
 
-  jobsByProfile.set(profileKey, job);
+  let acquiredProfileRef = false;
+  if (profileKey !== 'default') {
+    acquireProfileDb(profileKey);
+    acquiredProfileRef = true;
+  }
 
-  const limiter = new RateLimitCoordinator(input.requestsPerMinute || 0);
-  const fetchReadme = deps.fetchReadme || defaultFetchReadme;
-  const invokeAi = deps.invokeAi || defaultInvokeAi;
-  const waitMs = deps.waitMs || defaultWaitAbortable;
+  try {
+    jobsByProfile.set(profileKey, job);
 
-  void runBatchWorkers(job, loaded.repositories, loaded.aiConfig, loaded.githubToken, loaded.proxyConfig, categories, limiter, fetchReadme, invokeAi, waitMs);
+    const limiter = new RateLimitCoordinator(input.requestsPerMinute || 0);
+    const fetchReadme = deps.fetchReadme || defaultFetchReadme;
+    const invokeAi = deps.invokeAi || defaultInvokeAi;
+    const waitMs = deps.waitMs || defaultWaitAbortable;
+
+    job.completionPromise = runBatchWorkers(
+      job,
+      loaded.repositories,
+      loaded.aiConfig,
+      loaded.githubToken,
+      loaded.proxyConfig,
+      categories,
+      limiter,
+      fetchReadme,
+      invokeAi,
+      waitMs,
+      acquiredProfileRef,
+    );
+  } catch (err) {
+    if (acquiredProfileRef) {
+      releaseProfileDb(profileKey);
+    }
+    throw err;
+  }
 
   return cloneSnapshot(job.snapshot);
 }
@@ -1251,6 +1306,7 @@ async function runBatchWorkers(
   fetchReadme: NonNullable<BatchAnalysisRuntimeDeps['fetchReadme']>,
   invokeAi: NonNullable<BatchAnalysisRuntimeDeps['invokeAi']>,
   waitMs: NonNullable<BatchAnalysisRuntimeDeps['waitMs']>,
+  acquiredProfileRef: boolean,
 ): Promise<void> {
   let cursor = 0;
   const failure: { error?: Error } = {};
@@ -1266,6 +1322,7 @@ async function runBatchWorkers(
   const worker = async () => {
     while (true) {
       if (job.abortController.signal.aborted) break;
+      if (cursor >= repositories.length) break;
       if (job.paused) {
         try {
           await waitWhilePaused(job);
@@ -1328,17 +1385,24 @@ async function runBatchWorkers(
     }
   };
 
-  await Promise.all(Array.from({ length: workerCount }, () => worker().catch(failBatch)));
-  const now = new Date().toISOString();
-  if (job.userStopped) {
-    job.snapshot.status = 'stopped';
-  } else if (failure.error) {
-    job.snapshot.status = 'failed';
-    job.snapshot.lastError = failure.error.message;
-  } else {
-    job.snapshot.status = 'completed';
+  try {
+    await Promise.all(Array.from({ length: workerCount }, () => worker().catch(failBatch)));
+  } finally {
+    if (acquiredProfileRef) {
+      releaseProfileDb(job.profileId);
+    }
+    const now = new Date().toISOString();
+    job.paused = false;
+    if (job.userStopped) {
+      job.snapshot.status = 'stopped';
+    } else if (failure.error) {
+      job.snapshot.status = 'failed';
+      job.snapshot.lastError = failure.error.message;
+    } else {
+      job.snapshot.status = 'completed';
+    }
+    job.snapshot.currentRepoFullName = null;
+    job.snapshot.finishedAt = job.snapshot.finishedAt || now;
+    job.snapshot.updatedAt = now;
   }
-  job.snapshot.currentRepoFullName = null;
-  job.snapshot.finishedAt = job.snapshot.finishedAt || now;
-  job.snapshot.updatedAt = now;
 }

@@ -15,6 +15,7 @@ import { applyAnalysisFailure, applyAnalysisSuccess } from '../application/repos
 
 export type RepositoryAnalysisScope = 'all' | 'unanalyzed' | 'failed' | 'selected';
 export type RepositoryAnalysisExecutionMode = 'local' | 'backend' | null;
+export type RepositoryAnalysisRunResult = 'started' | 'attached' | 'cancelled';
 
 interface UseRepositoryAnalysisJobOptions {
   allCategories: Category[];
@@ -27,14 +28,21 @@ interface RunRepositoryAnalysisOptions {
 }
 
 export interface RepositoryAnalysisJob {
-  run: (options: RunRepositoryAnalysisOptions) => Promise<boolean>;
+  run: (options: RunRepositoryAnalysisOptions) => Promise<RepositoryAnalysisRunResult>;
   pause: () => void;
   resume: () => void;
   requestStop: () => Promise<boolean>;
+  reconnect: () => Promise<boolean>;
+  dismissReconnect: () => void;
+  retryResultSync: () => Promise<boolean>;
+  dismissResultSync: () => void;
   isRunning: boolean;
   isPaused: boolean;
+  isPausePending: boolean;
   executionMode: RepositoryAnalysisExecutionMode;
   backendConnectionLost: boolean;
+  needsReconnect: boolean;
+  pendingResultSync: boolean;
   progress: { current: number; total: number };
 }
 
@@ -98,12 +106,20 @@ export const useRepositoryAnalysisJob = ({
   const isRunningRef = useRef(false);
   const isPausedRef = useRef(false);
   const stopRequestedRef = useRef(false);
+  const queuedPausedTargetRef = useRef<boolean | null>(null);
+  const controlQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const pendingControlCountRef = useRef(0);
+  const controlEpochRef = useRef(0);
+  const unknownSubmitPreviousJobIdRef = useRef<string | undefined>(undefined);
   const submitRecoveryRef = useRef<{ timer?: ReturnType<typeof setTimeout> } | null>(null);
   const mountedRef = useRef(true);
   const [isRunning, setIsRunning] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
+  const [isPausePending, setIsPausePending] = useState(false);
   const [executionMode, setExecutionMode] = useState<RepositoryAnalysisExecutionMode>(null);
   const [backendConnectionLost, setBackendConnectionLost] = useState(false);
+  const [needsReconnect, setNeedsReconnect] = useState(false);
+  const [pendingResultSync, setPendingResultSync] = useState(false);
   const [progress, setProgress] = useState({ current: 0, total: 0 });
 
   const t = useT('repositories');
@@ -128,6 +144,9 @@ export const useRepositoryAnalysisJob = ({
     consecutivePollFailuresRef.current = 0;
     lastSyncedCompletedRef.current = 0;
     executionModeRef.current = null;
+    queuedPausedTargetRef.current = null;
+    pendingControlCountRef.current = 0;
+    controlEpochRef.current += 1;
     setLoading(false);
     setAnalysisProgress({ current: 0, total: 0 });
     if (mountedRef.current) {
@@ -136,6 +155,7 @@ export const useRepositoryAnalysisJob = ({
       setBackendConnectionLost(false);
       isPausedRef.current = false;
       setIsPaused(false);
+      setIsPausePending(false);
       setProgress({ current: 0, total: 0 });
     }
   }, [clearPollTimer, clearSubmitRecovery, setAnalysisProgress, setLoading]);
@@ -145,10 +165,18 @@ export const useRepositoryAnalysisJob = ({
     finishingJobIdRef.current = job.jobId;
     clearPollTimer();
 
+    let syncSucceeded = true;
+    let syncFailureReason: 'unavailable' | 'busy' | 'pending_local_changes' | 'error' = 'error';
     try {
-      await syncFromBackend();
+      const syncResult = await syncFromBackend({ waitForInFlight: true });
+      if (syncResult && !syncResult.repositoriesSynced) {
+        syncSucceeded = false;
+        syncFailureReason = syncResult.reason ?? 'error';
+      }
     } catch (error) {
       console.warn('Failed to sync backend analysis results:', error);
+      syncSucceeded = false;
+      syncFailureReason = 'error';
     }
 
     if (!mountedRef.current || activeBackendJobIdRef.current !== job.jobId) {
@@ -158,27 +186,44 @@ export const useRepositoryAnalysisJob = ({
       return;
     }
 
-    if (job.status === 'stopped') {
+    if (!syncSucceeded) {
+      setPendingResultSync(true);
       toast(
-        t('useRepositoryAnalysisJob.ai-analysis-stopped-success-successcount-failed', {
-          successCount: job.succeeded,
-          failedCount: job.failed,
-        }),
-        'success',
-      );
-    } else if (job.status === 'failed') {
-      toast(
-        t('useRepositoryAnalysisJob.ai-analysis-failed-please-check-ai-configuration'),
-        'error',
+        t(
+          syncFailureReason === 'pending_local_changes'
+            ? 'useRepositoryAnalysisJob.backend-sync-results-pending-local'
+            : 'useRepositoryAnalysisJob.backend-sync-results-failed',
+          {
+            successCount: job.succeeded,
+            failedCount: job.failed,
+          },
+        ),
+        'warning',
       );
     } else {
-      toast(
-        t('useRepositoryAnalysisJob.backend-analysis-completed-success-failed', {
-          successCount: job.succeeded,
-          failedCount: job.failed,
-        }),
-        job.failed > 0 ? 'error' : 'success',
-      );
+      setPendingResultSync(false);
+      if (job.status === 'stopped') {
+        toast(
+          t('useRepositoryAnalysisJob.ai-analysis-stopped-success-successcount-failed', {
+            successCount: job.succeeded,
+            failedCount: job.failed,
+          }),
+          'success',
+        );
+      } else if (job.status === 'failed') {
+        toast(
+          t('useRepositoryAnalysisJob.ai-analysis-failed-please-check-ai-configuration'),
+          'error',
+        );
+      } else {
+        toast(
+          t('useRepositoryAnalysisJob.backend-analysis-completed-success-failed', {
+            successCount: job.succeeded,
+            failedCount: job.failed,
+          }),
+          job.failed > 0 ? 'error' : 'success',
+        );
+      }
     }
 
     stopRequestedRef.current = false;
@@ -191,6 +236,7 @@ export const useRepositoryAnalysisJob = ({
     pollTimerRef.current = setTimeout(async () => {
       if (!mountedRef.current || activeBackendJobIdRef.current !== jobId) return;
       try {
+        const pollControlEpoch = controlEpochRef.current;
         const res = await backend.getBatchAnalysisStatus();
         if (!mountedRef.current || activeBackendJobIdRef.current !== jobId) return;
 
@@ -200,15 +246,46 @@ export const useRepositoryAnalysisJob = ({
         }
 
         const latest = res.job;
-        if (!latest || latest.jobId !== jobId) {
+        if (!latest) {
+          clearPollTimer();
+          toast(t('useRepositoryAnalysisJob.backend-job-missing'), 'warning');
+          let missingSyncOk = true;
+          try {
+            const syncResult = await syncFromBackend({ waitForInFlight: true });
+            if (syncResult && !syncResult.repositoriesSynced) {
+              missingSyncOk = false;
+            }
+          } catch {
+            missingSyncOk = false;
+          }
+          if (!mountedRef.current || activeBackendJobIdRef.current !== jobId) return;
+          if (!missingSyncOk) {
+            setPendingResultSync(true);
+          }
+          stopRequestedRef.current = false;
           resetVisibleState();
           isRunningRef.current = false;
           return;
         }
 
-        const nextPaused = latest.status === 'paused';
-        isPausedRef.current = nextPaused;
-        setIsPaused(nextPaused);
+        if (latest.jobId !== jobId) {
+          if (isTerminalBackendStatus(latest.status)) {
+            activeBackendJobIdRef.current = latest.jobId;
+            finishingJobIdRef.current = null;
+            setAnalysisProgress({ current: latest.completed, total: latest.total });
+            setProgress({ current: latest.completed, total: latest.total });
+            await finishBackendJob(latest);
+            return;
+          }
+          attachBackendJobRef.current(latest, true);
+          return;
+        }
+
+        if (pendingControlCountRef.current === 0 && controlEpochRef.current === pollControlEpoch) {
+          const nextPaused = latest.status === 'paused';
+          isPausedRef.current = nextPaused;
+          setIsPaused(nextPaused);
+        }
         setAnalysisProgress({ current: latest.completed, total: latest.total });
         setProgress({ current: latest.completed, total: latest.total });
 
@@ -250,6 +327,9 @@ export const useRepositoryAnalysisJob = ({
     isRunningRef.current = true;
     const paused = job.status === 'paused';
     isPausedRef.current = paused;
+    queuedPausedTargetRef.current = null;
+    pendingControlCountRef.current = 0;
+    controlEpochRef.current += 1;
     stopRequestedRef.current = false;
 
     setLoading(true);
@@ -257,8 +337,11 @@ export const useRepositoryAnalysisJob = ({
     if (mountedRef.current) {
       setExecutionMode('backend');
       setBackendConnectionLost(false);
+      setNeedsReconnect(false);
+      setPendingResultSync(false);
       setIsRunning(true);
       setIsPaused(paused);
+      setIsPausePending(false);
       setProgress({ current: job.completed, total: job.total });
     }
     if (notifyExisting) {
@@ -266,6 +349,9 @@ export const useRepositoryAnalysisJob = ({
     }
     scheduleBackendPoll(job.jobId);
   }, [clearPollTimer, scheduleBackendPoll, setAnalysisProgress, setLoading, t, toast]);
+
+  const attachBackendJobRef = useRef(attachBackendJob);
+  attachBackendJobRef.current = attachBackendJob;
 
   // 页面加载或切回视图时，若后端仍有活跃批量任务则自动恢复进度接管
   useEffect(() => {
@@ -329,45 +415,109 @@ export const useRepositoryAnalysisJob = ({
     };
   }, [clearPollTimer, clearSubmitRecovery, setAnalysisProgress, setLoading]);
 
+  const enqueueBackendPauseToggle = useCallback((targetPaused: boolean) => {
+    const jobId = activeBackendJobIdRef.current;
+    if (!jobId) return;
+
+    const effectiveTarget = queuedPausedTargetRef.current ?? isPausedRef.current;
+    if (effectiveTarget === targetPaused) return;
+
+    queuedPausedTargetRef.current = targetPaused;
+    pendingControlCountRef.current += 1;
+    controlEpochRef.current += 1;
+    if (mountedRef.current) {
+      setIsPausePending(true);
+    }
+
+    const runControl = async () => {
+      try {
+        if (!mountedRef.current || activeBackendJobIdRef.current !== jobId) return;
+        const job = targetPaused
+          ? await backend.pauseBatchAnalysis(jobId)
+          : await backend.resumeBatchAnalysis(jobId);
+        if (!mountedRef.current || activeBackendJobIdRef.current !== jobId) return;
+
+        if (!job) {
+          toast(
+            t(targetPaused ? 'useRepositoryAnalysisJob.backend-pause-failed' : 'useRepositoryAnalysisJob.backend-resume-failed'),
+            'error',
+          );
+          return;
+        }
+
+        if (isTerminalBackendStatus(job.status)) {
+          await finishBackendJob(job);
+          return;
+        }
+
+        const confirmedPaused = job.status === 'paused';
+        isPausedRef.current = confirmedPaused;
+        setIsPaused(confirmedPaused);
+        setAnalysisProgress({ current: job.completed, total: job.total });
+        setProgress({ current: job.completed, total: job.total });
+
+        if (confirmedPaused !== targetPaused) {
+          toast(
+            t(targetPaused ? 'useRepositoryAnalysisJob.backend-pause-failed' : 'useRepositoryAnalysisJob.backend-resume-failed'),
+            'error',
+          );
+        }
+      } catch (error) {
+        console.error(`Failed to ${targetPaused ? 'pause' : 'resume'} backend batch analysis:`, error);
+        if (mountedRef.current && activeBackendJobIdRef.current === jobId) {
+          toast(
+            t(targetPaused ? 'useRepositoryAnalysisJob.backend-pause-failed' : 'useRepositoryAnalysisJob.backend-resume-failed'),
+            'error',
+          );
+        }
+      } finally {
+        pendingControlCountRef.current = Math.max(0, pendingControlCountRef.current - 1);
+        controlEpochRef.current += 1;
+        if (pendingControlCountRef.current === 0) {
+          queuedPausedTargetRef.current = null;
+          if (mountedRef.current) {
+            setIsPausePending(false);
+          }
+        }
+      }
+    };
+
+    controlQueueRef.current = controlQueueRef.current.then(runControl, runControl);
+  }, [finishBackendJob, setAnalysisProgress, t, toast]);
+
   const pause = useCallback(() => {
-    if (!isRunningRef.current || isPausedRef.current) return;
+    if (!isRunningRef.current) return;
 
     if (executionModeRef.current === 'backend') {
-      const jobId = activeBackendJobIdRef.current;
-      if (!jobId) return;
-      isPausedRef.current = true;
-      setIsPaused(true);
-      void backend.pauseBatchAnalysis(jobId).catch(() => undefined);
+      enqueueBackendPauseToggle(true);
       return;
     }
 
+    if (isPausedRef.current) return;
     const optimizer = optimizerRef.current;
     if (!optimizer) return;
     optimizer.pause();
     isPausedRef.current = true;
     setIsPaused(true);
     console.log('Analysis paused');
-  }, []);
+  }, [enqueueBackendPauseToggle]);
 
   const resume = useCallback(() => {
-    if (!isRunningRef.current || !isPausedRef.current) return;
+    if (!isRunningRef.current) return;
 
     if (executionModeRef.current === 'backend') {
-      const jobId = activeBackendJobIdRef.current;
-      if (!jobId) return;
-      isPausedRef.current = false;
-      setIsPaused(false);
-      void backend.resumeBatchAnalysis(jobId).catch(() => undefined);
+      enqueueBackendPauseToggle(false);
       return;
     }
 
+    if (!isPausedRef.current) return;
     const optimizer = optimizerRef.current;
     if (!optimizer) return;
     optimizer.resume();
     isPausedRef.current = false;
     setIsPaused(false);
     console.log('Analysis resumed');
-  }, []);
+  }, [enqueueBackendPauseToggle]);
 
   const stopBackendJob = useCallback(async (jobId: string) => {
     try {
@@ -390,8 +540,10 @@ export const useRepositoryAnalysisJob = ({
   const scheduleUnknownSubmitRecovery = useCallback((previousJobId: string | undefined) => {
     const recovery: NonNullable<typeof submitRecoveryRef.current> = {};
     submitRecoveryRef.current = recovery;
+    unknownSubmitPreviousJobIdRef.current = previousJobId;
     let attemptsRemaining = UNKNOWN_SUBMIT_MAX_ATTEMPTS;
     setBackendConnectionLost(true);
+    setNeedsReconnect(false);
     toast(t('useRepositoryAnalysisJob.backend-poll-connection-lost'), 'warning');
 
     const checkStatus = async () => {
@@ -404,6 +556,7 @@ export const useRepositoryAnalysisJob = ({
       if (job && job.jobId !== previousJobId) {
         const shouldStop = stopRequestedRef.current;
         clearSubmitRecovery();
+        unknownSubmitPreviousJobIdRef.current = undefined;
         attachBackendJob(job, !isTerminalBackendStatus(job.status));
         if (isTerminalBackendStatus(job.status)) {
           await finishBackendJob(job);
@@ -417,7 +570,15 @@ export const useRepositoryAnalysisJob = ({
         isRunningRef.current = false;
         stopRequestedRef.current = false;
         resetVisibleState();
-        toast(t('settings:useMcpActions.operation-failed'), 'error');
+        if (status?.supported === false) {
+          unknownSubmitPreviousJobIdRef.current = undefined;
+          toast(t('settings:useMcpActions.operation-failed'), 'error');
+        } else {
+          if (mountedRef.current) {
+            setNeedsReconnect(true);
+          }
+          toast(t('useRepositoryAnalysisJob.backend-submit-recovery-exhausted'), 'error');
+        }
         return;
       }
       recovery.timer = setTimeout(() => { void checkStatus(); }, BACKEND_POLL_INTERVAL_MS);
@@ -425,6 +586,84 @@ export const useRepositoryAnalysisJob = ({
 
     recovery.timer = setTimeout(() => { void checkStatus(); }, BACKEND_POLL_INTERVAL_MS);
   }, [attachBackendJob, clearSubmitRecovery, finishBackendJob, resetVisibleState, stopBackendJob, t, toast]);
+
+  const reconnect = useCallback(async (): Promise<boolean> => {
+    if (isRunningRef.current) return false;
+    if (!backend.isAvailable) {
+      toast(t('useRepositoryAnalysisJob.backend-reconnect-failed'), 'error');
+      return false;
+    }
+    try {
+      const status = await backend.getBatchAnalysisStatus();
+      if (!mountedRef.current) return false;
+      const job = status?.job;
+      const previousJobId = unknownSubmitPreviousJobIdRef.current;
+
+      if (job && (!isTerminalBackendStatus(job.status) || job.jobId !== previousJobId)) {
+        setNeedsReconnect(false);
+        unknownSubmitPreviousJobIdRef.current = undefined;
+        attachBackendJob(job, !isTerminalBackendStatus(job.status));
+        if (isTerminalBackendStatus(job.status)) {
+          await finishBackendJob(job);
+        }
+        return true;
+      }
+
+      setNeedsReconnect(false);
+      unknownSubmitPreviousJobIdRef.current = undefined;
+      toast(t('useRepositoryAnalysisJob.backend-reconnect-no-active-job'), 'info');
+      return false;
+    } catch (error) {
+      console.warn('Failed to reconnect to backend batch analysis:', error);
+      if (mountedRef.current) {
+        toast(t('useRepositoryAnalysisJob.backend-reconnect-failed'), 'error');
+      }
+      return false;
+    }
+  }, [attachBackendJob, finishBackendJob, t, toast]);
+
+  const dismissReconnect = useCallback(() => {
+    unknownSubmitPreviousJobIdRef.current = undefined;
+    setNeedsReconnect(false);
+  }, []);
+
+  const retryResultSync = useCallback(async (): Promise<boolean> => {
+    if (!backend.isAvailable) {
+      toast(t('useRepositoryAnalysisJob.backend-reconnect-failed'), 'error');
+      return false;
+    }
+    try {
+      const syncResult = await syncFromBackend({ waitForInFlight: true });
+      if (!mountedRef.current) return false;
+      if (syncResult && !syncResult.repositoriesSynced) {
+        const reason = syncResult.reason ?? 'error';
+        setPendingResultSync(true);
+        toast(
+          t(
+            reason === 'pending_local_changes'
+              ? 'useRepositoryAnalysisJob.backend-sync-results-pending-local'
+              : 'useRepositoryAnalysisJob.backend-sync-results-failed',
+            { successCount: 0, failedCount: 0 },
+          ),
+          'warning',
+        );
+        return false;
+      }
+      setPendingResultSync(false);
+      toast(t('useRepositoryAnalysisJob.backend-sync-retry-succeeded'), 'success');
+      return true;
+    } catch (error) {
+      console.warn('Failed to retry syncing backend analysis results:', error);
+      if (mountedRef.current) {
+        toast(t('useRepositoryAnalysisJob.backend-sync-results-failed', { successCount: 0, failedCount: 0 }), 'warning');
+      }
+      return false;
+    }
+  }, [t, toast]);
+
+  const dismissResultSync = useCallback(() => {
+    setPendingResultSync(false);
+  }, []);
 
   const requestStop = useCallback(async () => {
     if (!isRunningRef.current) return false;
@@ -465,7 +704,7 @@ export const useRepositoryAnalysisJob = ({
     activeConfig,
   }: RunRepositoryAnalysisOptions & {
     activeConfig: NonNullable<ReturnType<typeof aiConfigs.find>>;
-  }): Promise<boolean> => {
+  }): Promise<RepositoryAnalysisRunResult> => {
     const optimizer = createOptimizer(activeConfig.concurrency, activeConfig.requestsPerMinute);
     optimizerRef.current = optimizer;
     executionModeRef.current = 'local';
@@ -553,7 +792,7 @@ export const useRepositoryAnalysisJob = ({
           'success',
         );
       }
-      return true;
+      return 'started';
     } catch (error) {
       console.error(scope === 'selected' ? 'Bulk AI analysis failed:' : 'AI analysis failed:', error);
       toast(
@@ -562,7 +801,7 @@ export const useRepositoryAnalysisJob = ({
           : (t('useRepositoryAnalysisJob.ai-analysis-failed-please-check-ai-configuration')),
         'error',
       );
-      return false;
+      return 'cancelled';
     } finally {
       if (optimizerRef.current === optimizer) {
         optimizerRef.current = null;
@@ -577,28 +816,28 @@ export const useRepositoryAnalysisJob = ({
     repositories,
     scope,
     syncOnComplete,
-  }: RunRepositoryAnalysisOptions) => {
-    if (isRunningRef.current) return false;
+  }: RunRepositoryAnalysisOptions): Promise<RepositoryAnalysisRunResult> => {
+    if (isRunningRef.current) return 'cancelled';
 
     if (!githubToken) {
       toast(t('useRepositoryAnalysisJob.github-token-not-found-please-login-again'), 'error');
-      return false;
+      return 'cancelled';
     }
 
     const activeConfig = aiConfigs.find((config) => config.id === activeAIConfig);
     if (!activeConfig) {
       toast(t('useRepositoryAnalysisJob.please-configure-ai-service-in-settings-first'), 'error');
-      return false;
+      return 'cancelled';
     }
 
     if (scope !== 'selected' && (activeConfig.apiKeyStatus === 'decrypt_failed' || activeConfig.apiKeyStatus === 'empty')) {
       toast(t('useRepositoryAnalysisJob.the-ai-service-api-key-could-not-be-decrypted-or'), 'error');
-      return false;
+      return 'cancelled';
     }
 
     if (scope !== 'selected' && (!activeConfig.baseUrl || !activeConfig.apiKey || !activeConfig.model)) {
       toast(t('useRepositoryAnalysisJob.ai-service-configuration-is-incomplete-please-ch'), 'error');
-      return false;
+      return 'cancelled';
     }
 
     if (repositories.length === 0) {
@@ -608,7 +847,7 @@ export const useRepositoryAnalysisJob = ({
           ? t('useRepositoryAnalysisJob.all-repositories-have-been-analyzed')
           : t('useRepositoryAnalysisJob.no-repositories-to-analyze');
       toast(message, 'info');
-      return false;
+      return 'cancelled';
     }
 
     const canUseBackend = Boolean(backend.isAvailable && !shouldBypassBackend());
@@ -631,7 +870,7 @@ export const useRepositoryAnalysisJob = ({
       confirmationMessage,
       { type: 'warning' },
     );
-    if (!confirmed || !mountedRef.current || isRunningRef.current) return false;
+    if (!confirmed || !mountedRef.current || isRunningRef.current) return 'cancelled';
 
     if (canUseBackend) {
       executionModeRef.current = 'backend';
@@ -642,23 +881,26 @@ export const useRepositoryAnalysisJob = ({
       if (mountedRef.current) {
         setExecutionMode('backend');
         setBackendConnectionLost(false);
+        setNeedsReconnect(false);
+        setPendingResultSync(false);
         setIsRunning(true);
         setIsPaused(false);
+        setIsPausePending(false);
         setProgress({ current: 0, total: repositories.length });
       }
 
       try {
         const { job: currentJob, supported } = await backend.getBatchAnalysisStatus();
-        if (!mountedRef.current) return false;
+        if (!mountedRef.current) return 'cancelled';
         if (!stopRequestedRef.current && currentJob && !isTerminalBackendStatus(currentJob.status)) {
           attachBackendJob(currentJob, true);
-          return true;
+          return 'attached';
         }
         if (supported && !stopRequestedRef.current) {
           await forceSyncToBackend({ reportFailures: true });
         }
 
-        if (!mountedRef.current) return false;
+        if (!mountedRef.current) return 'cancelled';
         if (stopRequestedRef.current) {
           stopRequestedRef.current = false;
           isRunningRef.current = false;
@@ -670,7 +912,7 @@ export const useRepositoryAnalysisJob = ({
             }),
             'success',
           );
-          return false;
+          return 'cancelled';
         }
 
         const startResult: Awaited<ReturnType<typeof backend.startBatchAnalysis>> & {
@@ -692,8 +934,11 @@ export const useRepositoryAnalysisJob = ({
               isCustom: cat.isCustom,
             })),
         }).catch(async (error: unknown) => {
-          if (!mountedRef.current || (error && typeof error === 'object' && 'statusCode' in error
-            && typeof error.statusCode === 'number' && error.statusCode >= 400 && error.statusCode < 500)) {
+          const statusCode = error && typeof error === 'object' && 'statusCode' in error
+            && typeof error.statusCode === 'number'
+            ? error.statusCode
+            : undefined;
+          if (!mountedRef.current || (statusCode !== undefined && statusCode >= 400 && statusCode < 500 && statusCode !== 408)) {
             throw error;
           }
           const status = await backend.getBatchAnalysisStatus().catch(() => null);
@@ -702,27 +947,45 @@ export const useRepositoryAnalysisJob = ({
           if (job && job.jobId !== currentJob?.jobId) {
             return { supported: true, job, recovered: true };
           }
+          if (status !== null && statusCode !== undefined && statusCode !== 408 && statusCode !== 502 && statusCode !== 504) {
+            throw error;
+          }
           return { supported: true, job: null, submitUnknown: true };
         }) : { supported: false, job: null };
 
-        if (!mountedRef.current) return false;
+        if (!mountedRef.current) return 'cancelled';
         if (startResult.supported && startResult.job) {
-          const shouldStop = stopRequestedRef.current && !startResult.alreadyRunning;
+          const wasAlreadyRunning = Boolean(startResult.alreadyRunning);
+          const shouldStop = stopRequestedRef.current && !wasAlreadyRunning;
           const terminal = isTerminalBackendStatus(startResult.job.status);
-          attachBackendJob(startResult.job, !terminal && Boolean(startResult.alreadyRunning || startResult.recovered));
+          attachBackendJob(startResult.job, !terminal && Boolean(wasAlreadyRunning || startResult.recovered));
           if (terminal) {
             await finishBackendJob(startResult.job);
-            return true;
+            return wasAlreadyRunning ? 'attached' : 'started';
           }
           if (shouldStop) {
-            return !(await stopBackendJob(startResult.job.jobId));
+            const stopped = await stopBackendJob(startResult.job.jobId);
+            return stopped ? 'cancelled' : 'started';
           }
-          return true;
+          return wasAlreadyRunning ? 'attached' : 'started';
+        }
+
+        if (startResult.alreadyRunning) {
+          const fallbackStatus = await backend.getBatchAnalysisStatus().catch(() => null);
+          if (fallbackStatus?.job && !isTerminalBackendStatus(fallbackStatus.job.status)) {
+            attachBackendJob(fallbackStatus.job, true);
+            return 'attached';
+          }
+          stopRequestedRef.current = false;
+          isRunningRef.current = false;
+          resetVisibleState();
+          toast(t('settings:useMcpActions.operation-failed'), 'error');
+          return 'cancelled';
         }
 
         if (startResult.submitUnknown) {
           scheduleUnknownSubmitRecovery(currentJob?.jobId);
-          return true;
+          return 'started';
         }
 
         if (stopRequestedRef.current) {
@@ -738,13 +1001,13 @@ export const useRepositoryAnalysisJob = ({
               'success',
             );
           }
-          return false;
+          return 'cancelled';
         }
 
         // 旧版后端未实现异步任务接口：先释放占位态，再重新确认是否切换至前台运行
         isRunningRef.current = false;
         resetVisibleState();
-        if (!mountedRef.current) return false;
+        if (!mountedRef.current) return 'cancelled';
 
         const confirmLocalFallback = await confirm(
           t('useRepositoryAnalysisJob.ai-analysis-confirmation'),
@@ -752,11 +1015,11 @@ export const useRepositoryAnalysisJob = ({
           { type: 'warning' },
         );
         if (!confirmLocalFallback || !mountedRef.current) {
-          return false;
+          return 'cancelled';
         }
       } catch (error) {
         console.error('Failed to start backend batch analysis:', error);
-        if (!mountedRef.current) return false;
+        if (!mountedRef.current) return 'cancelled';
         stopRequestedRef.current = false;
         isRunningRef.current = false;
         resetVisibleState();
@@ -766,7 +1029,7 @@ export const useRepositoryAnalysisJob = ({
             : t('useRepositoryAnalysisJob.ai-analysis-failed-please-check-ai-configuration'),
           'error',
         );
-        return false;
+        return 'cancelled';
       }
     }
 
@@ -795,10 +1058,34 @@ export const useRepositoryAnalysisJob = ({
     pause,
     resume,
     requestStop,
+    reconnect,
+    dismissReconnect,
+    retryResultSync,
+    dismissResultSync,
     isRunning,
     isPaused,
+    isPausePending,
     executionMode,
     backendConnectionLost,
+    needsReconnect,
+    pendingResultSync,
     progress,
-  }), [backendConnectionLost, executionMode, isPaused, isRunning, pause, progress, requestStop, resume, run]);
+  }), [
+    backendConnectionLost,
+    dismissReconnect,
+    dismissResultSync,
+    executionMode,
+    isPausePending,
+    isPaused,
+    isRunning,
+    needsReconnect,
+    pause,
+    pendingResultSync,
+    progress,
+    reconnect,
+    requestStop,
+    resume,
+    retryResultSync,
+    run,
+  ]);
 };

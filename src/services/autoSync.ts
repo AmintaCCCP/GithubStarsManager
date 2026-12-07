@@ -98,8 +98,17 @@ const _lastHash = {
   settings: '',
 };
 
+export interface SyncFromBackendResult {
+  /** Whether the repositories slice is confirmed in sync with the backend. */
+  repositoriesSynced: boolean;
+  /** Whether any store slice was updated during this pull. */
+  applied: boolean;
+  /** Reason why repositories were not synced when repositoriesSynced is false. */
+  reason?: 'unavailable' | 'busy' | 'pending_local_changes' | 'error';
+}
+
 // Track the current sync-from-backend promise so force sync can wait
-let _syncPromise: Promise<void> | null = null;
+let _syncPromise: Promise<SyncFromBackendResult> | null = null;
 
 /**
  * Wait for any current syncFromBackend pull to finish.
@@ -320,15 +329,32 @@ export async function syncLocalGitHubTokenToBackend(
  * Backend-first strategy: backend data overwrites local data.
  * Silent: errors logged to console only.
  */
-export async function syncFromBackend(options: { force?: boolean } = {}): Promise<void> {
-  if (!backend.isAvailable) return;
-  if (!options.force && (
-    _isSyncingFromBackendActive ||
-    _isPushingToBackend ||
-    _hasPendingLocalChanges ||
-    _debounceTimer
-  )) {
-    return;
+export async function syncFromBackend(
+  options: { force?: boolean; waitForInFlight?: boolean } = {},
+): Promise<SyncFromBackendResult> {
+  if (!backend.isAvailable) {
+    return { repositoriesSynced: false, applied: false, reason: 'unavailable' };
+  }
+  if (options.waitForInFlight && !options.force) {
+    while (_isSyncingFromBackendActive || _pushPromise) {
+      if (!_syncPromise && !_pushPromise) break;
+      if (_syncPromise) {
+        await waitForInFlightSync();
+      }
+      if (_pushPromise) {
+        try {
+          await _pushPromise;
+        } catch {
+          // Pending local changes will be surfaced below without clobbering edits.
+        }
+      }
+    }
+  }
+  if (!options.force && (_isSyncingFromBackendActive || _isPushingToBackend)) {
+    return { repositoriesSynced: false, applied: false, reason: 'busy' };
+  }
+  if (!options.force && (_hasPendingLocalChanges || _debounceTimer)) {
+    return { repositoriesSynced: false, applied: false, reason: 'pending_local_changes' };
   }
   if (options.force) {
     if (_debounceTimer) {
@@ -343,11 +369,13 @@ export async function syncFromBackend(options: { force?: boolean } = {}): Promis
     // Reset fingerprints so every shard is applied regardless of prior hash.
     resetSyncHashes();
   }
-  if (_isSyncingFromBackendActive) return;
+  if (_isSyncingFromBackendActive) {
+    return { repositoriesSynced: false, applied: false, reason: 'busy' };
+  }
 
   _isSyncingFromBackendActive = true;
 
-  const doSync = async () => {
+  const doSync = async (): Promise<SyncFromBackendResult> => {
   const startTime = Date.now();
   try {
     const repositoriesBeforeFetch = useAppStore.getState().repositories;
@@ -387,7 +415,7 @@ export async function syncFromBackend(options: { force?: boolean } = {}): Promis
       // must not trigger a push of an unverified list, which would delete
       // remotely arrived repositories. Pending local edits still sync through
       // their own change-driven push once the backend is reachable.
-      return;
+      return { repositoriesSynced: false, applied: false, reason: 'pending_local_changes' };
     }
 
     const changed = {
@@ -455,7 +483,9 @@ export async function syncFromBackend(options: { force?: boolean } = {}): Promis
     // Only update store if backend data actually changed
     if (!Object.values(changed).some(Boolean)) {
       _isSyncingFromBackendActive = false;
-      return;
+      return reposResult.status === 'fulfilled'
+        ? { repositoriesSynced: true, applied: false }
+        : { repositoriesSynced: false, applied: false, reason: 'error' };
     }
 
     _isSyncingFromBackend = true;
@@ -465,6 +495,8 @@ export async function syncFromBackend(options: { force?: boolean } = {}): Promis
     const state = useAppStore.getState();
 
     const reposFetched = reposResult.status === 'fulfilled';
+    let repositoriesSynced = reposFetched;
+    let applied = false;
 
     // Update store then commit hash — hash only changes if setter succeeds
     if (changed.repos && reposResult.status === 'fulfilled') {
@@ -475,16 +507,38 @@ export async function syncFromBackend(options: { force?: boolean } = {}): Promis
       // an empty list, because the user explicitly asked to restore from it.
       if (!options.force && backendRepos.length === 0 && localRepos.length > 0) {
         _hasPendingPush = true;
+        repositoriesSynced = false;
       } else {
+        const localById = new Map(localRepos.map((repo) => [repo.id, repo]));
+        const backendById = new Map(backendRepos.map((repo) => [repo.id, repo]));
         const merged = options.force
           ? backendRepos
-          : mergeRepositoriesPreservingLocalMetadata(backendRepos, localRepos);
+          : mergeRepositoriesPreservingLocalMetadata(backendRepos, localRepos).map((repo) => {
+            const localRepo = localById.get(repo.id);
+            const backendRepo = backendById.get(repo.id);
+            if (!localRepo || !backendRepo) return repo;
+            const backendAnalyzedAt = Date.parse(backendRepo.analyzed_at ?? '') || 0;
+            const localAnalyzedAt = Date.parse(localRepo.analyzed_at ?? '') || 0;
+            if (backendAnalyzedAt > localAnalyzedAt) {
+              return {
+                ...repo,
+                ai_summary: backendRepo.ai_summary,
+                ai_tags: backendRepo.ai_tags,
+                ai_platforms: backendRepo.ai_platforms,
+                analyzed_at: backendRepo.analyzed_at,
+                analysis_failed: backendRepo.analysis_failed,
+                analysis_error: backendRepo.analysis_failed ? repo.analysis_error : undefined,
+              };
+            }
+            return repo;
+          });
         state.setRepositories(merged, options.force ? { allowEmpty: true } : undefined);
         // Commit the RAW backend hash, not the merged one. The merge preserves
         // local-only metadata (e.g. vector_indexed_at) the backend never stores,
         // so hashing `merged` here made the next poll's backend hash differ
         // forever — re-applying setRepositories every poll cycle.
         _lastHash.repos = hashes.repos;
+        applied = true;
       }
     }
     if (changed.releases && releasesResult.status === 'fulfilled') {
@@ -496,6 +550,7 @@ export async function syncFromBackend(options: { force?: boolean } = {}): Promis
       } else {
         state.setReleases(backendReleases, options.force ? { allowEmpty: true } : undefined);
         _lastHash.releases = hashes.releases;
+        applied = true;
       }
     }
     if (changed.ai && aiResult.status === 'fulfilled') {
@@ -693,8 +748,12 @@ export async function syncFromBackend(options: { force?: boolean } = {}): Promis
     }
 
     logger.info('sync.pullFromBackend', 'Synced from backend (data changed)', { ...changed, durationMs: Date.now() - startTime });
+    return repositoriesSynced
+      ? { repositoriesSynced: true, applied: applied || changed.ai || changed.webdav || changed.embedding || changed.vectorSearch || changed.settings }
+      : { repositoriesSynced: false, applied: applied || changed.ai || changed.webdav || changed.embedding || changed.vectorSearch || changed.settings, reason: 'error' };
   } catch (err) {
     logger.errorFromError('sync.pullFromBackend', 'Failed to sync from backend', err, { durationMs: Date.now() - startTime });
+    return { repositoriesSynced: false, applied: false, reason: 'error' };
   } finally {
     setRepositorySyncVisualState(false);
     _isSyncingFromBackend = false;
@@ -710,7 +769,7 @@ export async function syncFromBackend(options: { force?: boolean } = {}): Promis
   const currentPromise = doSync();
   _syncPromise = currentPromise;
   try {
-    await currentPromise;
+    return await currentPromise;
   } finally {
     if (_syncPromise === currentPromise) {
       _syncPromise = null;

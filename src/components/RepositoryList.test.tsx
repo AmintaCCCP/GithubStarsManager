@@ -1,8 +1,24 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RepositoryList } from './RepositoryList';
 import { useAppStore, getAllCategories } from '../store/useAppStore';
+import type { RepositoryAnalysisJob } from '../features/repositories/hooks/useRepositoryAnalysisJob';
 import type { Category, Repository, SearchFilters, SimilarViewState } from '../types';
+
+const analysisJobOverrides = vi.hoisted(() => ({
+  current: null as Partial<RepositoryAnalysisJob> | null,
+}));
+
+vi.mock('../features/repositories/hooks/useRepositoryAnalysisJob', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../features/repositories/hooks/useRepositoryAnalysisJob')>();
+  return {
+    ...actual,
+    useRepositoryAnalysisJob: (options: Parameters<typeof actual.useRepositoryAnalysisJob>[0]) => {
+      const real = actual.useRepositoryAnalysisJob(options);
+      return analysisJobOverrides.current ? { ...real, ...analysisJobOverrides.current } : real;
+    },
+  };
+});
 
 vi.mock('../store/useAppStore', () => ({
   useAppStore: vi.fn(),
@@ -14,8 +30,22 @@ vi.mock('../hooks/useDialog', () => ({
 }));
 
 vi.mock('./RepositoryCard', () => ({
-  RepositoryCard: ({ repository, viewMode, showAISummary }: { repository: Repository; viewMode: string; showAISummary: boolean }) => (
-    <div data-testid={`repository-card-${repository.id}`} data-view-mode={viewMode} data-show-ai={String(showAISummary)}>{repository.name}</div>
+  RepositoryCard: ({ repository, viewMode, showAISummary, onSelect }: {
+    repository: Repository;
+    viewMode: string;
+    showAISummary: boolean;
+    onSelect?: (id: number) => void;
+  }) => (
+    <>
+      <div data-testid={`repository-card-${repository.id}`} data-view-mode={viewMode} data-show-ai={String(showAISummary)}>
+        {repository.name}
+      </div>
+      {onSelect && (
+        <button type="button" onClick={() => onSelect(repository.id)}>
+          select-repo-{repository.id}
+        </button>
+      )}
+    </>
   ),
 }));
 
@@ -24,7 +54,19 @@ vi.mock('./SimilarViewBanner', () => ({
     <button type="button" onClick={onReset}>重置相似仓库</button>
   ),
 }));
-vi.mock('./BulkActionToolbar', () => ({ BulkActionToolbar: () => null }));
+vi.mock('./BulkActionToolbar', () => ({
+  BulkActionToolbar: ({ selectedCount, repositories, onBulkAction }: {
+    selectedCount: number;
+    repositories: Repository[];
+    onBulkAction: (action: string, repos: Repository[]) => void;
+  }) => (
+    <div data-testid="bulk-action-toolbar" data-selected-count={selectedCount}>
+      <button type="button" onClick={() => void onBulkAction('ai-summary', repositories)}>
+        bulk-ai-summary
+      </button>
+    </div>
+  ),
+}));
 vi.mock('./BulkCategorizeModal', () => ({ BulkCategorizeModal: () => null }));
 vi.mock('./BulkRestoreModal', () => ({ BulkRestoreModal: () => null }));
 
@@ -86,6 +128,7 @@ const mockUseAppStore = vi.mocked(useAppStore);
 
 beforeEach(() => {
   vi.clearAllMocks();
+  analysisJobOverrides.current = null;
   storeState.repositoryViewMode = 'grid';
   storeState.similarView = null;
   Object.assign(searchFilters, { query: '', sortBy: 'stars', sortOrder: 'desc' });
@@ -247,5 +290,85 @@ describe('RepositoryList AI summary display toggle', () => {
     first.unmount();
     render(<RepositoryList repositories={[analyzedRepository]} selectedCategory="all" />);
     expect(screen.getByTestId('repository-card-10')).toHaveAttribute('data-show-ai', 'true');
+  });
+});
+
+describe('RepositoryList batch analysis controls and recovery banners', () => {
+  it('keeps active background batch analysis progress and controls visible when filteredRepositories is empty', () => {
+    const pause = vi.fn();
+    const requestStop = vi.fn().mockResolvedValue(true);
+    analysisJobOverrides.current = {
+      isRunning: true,
+      isPaused: false,
+      executionMode: 'backend',
+      progress: { current: 2, total: 5 },
+      pause,
+      requestStop,
+    };
+    searchFilters.query = 'nonexistent-query';
+
+    render(<RepositoryList repositories={[]} selectedCategory="all" />);
+
+    expect(screen.getByTestId('active-analysis-controls')).toBeInTheDocument();
+    expect(screen.getByText('40%')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '暂停' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '停止' })).toBeInTheDocument();
+    expect(screen.getByText('后台运行')).toBeInTheDocument();
+    expect(screen.getByText('未找到与"nonexistent-query"相关的仓库')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '暂停' }));
+    expect(pause).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: '停止' }));
+    expect(requestStop).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps existing empty state without active controls when no job is running', () => {
+    searchFilters.query = 'no-match';
+    render(<RepositoryList repositories={[]} selectedCategory="all" />);
+
+    expect(screen.queryByTestId('active-analysis-controls')).not.toBeInTheDocument();
+    expect(screen.getByText('未找到与"no-match"相关的仓库')).toBeInTheDocument();
+  });
+
+  it('preserves selected repositories when bulk AI analysis attaches to an existing job, and clears when started', async () => {
+    const run = vi.fn().mockResolvedValueOnce('attached').mockResolvedValueOnce('started');
+    analysisJobOverrides.current = { run };
+
+    render(<RepositoryList repositories={[repository]} selectedCategory="all" />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'select-repo-1' }));
+    await waitFor(() => expect(screen.getByTestId('bulk-action-toolbar')).toHaveAttribute('data-selected-count', '1'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'bulk-ai-summary' }));
+    await waitFor(() => expect(run).toHaveBeenCalledTimes(1));
+    // Selection must remain intact because run() returned 'attached'
+    expect(screen.getByTestId('bulk-action-toolbar')).toHaveAttribute('data-selected-count', '1');
+
+    fireEvent.click(screen.getByRole('button', { name: 'bulk-ai-summary' }));
+    await waitFor(() => expect(run).toHaveBeenCalledTimes(2));
+    // Selection clears after the user's selection is actually started
+    await waitFor(() => expect(screen.queryByTestId('bulk-action-toolbar')).not.toBeInTheDocument());
+  });
+
+  it('renders reconnect and retry-sync recovery banners and wires their action buttons', () => {
+    const reconnect = vi.fn().mockResolvedValue(true);
+    const retryResultSync = vi.fn().mockResolvedValue(true);
+    analysisJobOverrides.current = {
+      isRunning: false,
+      needsReconnect: true,
+      pendingResultSync: true,
+      reconnect,
+      retryResultSync,
+    };
+
+    render(<RepositoryList repositories={[]} selectedCategory="all" />);
+
+    const reconnectButton = screen.getByRole('button', { name: /检查后端状态|backend-reconnect-action/ });
+    const retrySyncButton = screen.getByRole('button', { name: /重试同步|retry-sync/ });
+    fireEvent.click(reconnectButton);
+    fireEvent.click(retrySyncButton);
+
+    expect(reconnect).toHaveBeenCalledTimes(1);
+    expect(retryResultSync).toHaveBeenCalledTimes(1);
   });
 });

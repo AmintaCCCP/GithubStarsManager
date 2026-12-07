@@ -111,6 +111,7 @@ export function buildAiRequestTarget(input: BuildAiTargetInput): BuiltAiRequestT
   const effectiveRequestBody = (
     reasoningEffort
     && !isDeepSeekReasoner
+    && apiType !== 'openai-compatible'
     && typeof requestBody === 'object'
     && requestBody !== null
     && isOpenAiStyleApiType(apiType)

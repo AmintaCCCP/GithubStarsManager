@@ -12,6 +12,7 @@ const conn = await import('../../src/db/connection.js');
 const migrations = await import('../../src/db/migrations.js');
 const { config } = await import('../../src/config.js');
 const { encrypt } = await import('../../src/services/crypto.js');
+const { buildAiRequestTarget } = await import('../../src/services/aiEndpoint.js');
 const {
   startBatchAnalysisJob,
   getCurrentBatchAnalysisJob,
@@ -351,5 +352,255 @@ describe('aiBatchAnalysisService', () => {
 
     const row43 = db.prepare('SELECT ai_summary, custom_category FROM repositories WHERE id = 43').get();
     expect(row43).toMatchObject({ ai_summary: 'Updated summary', custom_category: null });
+  });
+
+  it('does not inject reasoning for openai-compatible in buildAiRequestTarget while keeping openai and openai-responses consistent', () => {
+    const compat = buildAiRequestTarget({
+      apiType: 'openai-compatible',
+      baseUrl: 'https://compat.example.com/v1',
+      apiKey: 'secret',
+      model: 'qwen3-32b',
+      reasoningEffort: 'high',
+      requestBody: { model: 'qwen3-32b', messages: [] },
+    });
+    expect(compat.targetUrl).toBe('https://compat.example.com/v1/chat/completions');
+    expect(compat.effectiveRequestBody).not.toHaveProperty('reasoning');
+
+    const compatExplicit = buildAiRequestTarget({
+      apiType: 'openai-compatible',
+      baseUrl: 'https://compat.example.com/v1',
+      apiKey: 'secret',
+      model: 'qwen3-32b',
+      reasoningEffort: 'high',
+      requestBody: { model: 'qwen3-32b', messages: [], reasoning: { effort: 'low' } },
+    });
+    expect(compatExplicit.effectiveRequestBody.reasoning).toEqual({ effort: 'low' });
+
+    const openai = buildAiRequestTarget({
+      apiType: 'openai',
+      baseUrl: 'https://api.openai.com',
+      apiKey: 'secret',
+      model: 'gpt-5',
+      reasoningEffort: 'medium',
+      requestBody: { model: 'gpt-5', messages: [] },
+    });
+    expect(openai.effectiveRequestBody.reasoning).toEqual({ effort: 'medium' });
+
+    const responses = buildAiRequestTarget({
+      apiType: 'openai-responses',
+      baseUrl: 'https://api.openai.com',
+      apiKey: 'secret',
+      model: 'gpt-5',
+      reasoningEffort: 'low',
+      requestBody: { model: 'gpt-5', input: [] },
+    });
+    expect(responses.effectiveRequestBody.reasoning).toEqual({ effort: 'low' });
+
+    const deepseekReasoner = buildAiRequestTarget({
+      apiType: 'deepseek',
+      baseUrl: 'https://api.deepseek.com',
+      apiKey: 'secret',
+      model: 'deepseek-reasoner',
+      reasoningEffort: 'high',
+      requestBody: { model: 'deepseek-reasoner', messages: [] },
+    });
+    expect(deepseekReasoner.effectiveRequestBody).not.toHaveProperty('reasoning');
+  });
+
+  it('exits cleanly instead of sticking paused when paused while the last in-flight repo finishes', async () => {
+    seedRepo(51, 'acme/last-repo');
+    let releaseAi!: () => void;
+    let enteredAi = false;
+
+    const job = startBatchAnalysisJob(
+      { repositoryIds: [51], configId: 'ai-1', concurrency: 1 },
+      'default',
+      {
+        fetchReadme: async () => '',
+        invokeAi: async () => {
+          enteredAi = true;
+          await new Promise<void>((resolve) => {
+            releaseAi = resolve;
+          });
+          return JSON.stringify({ summary: 'Finished last repo', tags: ['CLI'], platforms: ['cli'] });
+        },
+        waitMs: async () => undefined,
+      },
+    );
+
+    await waitUntil(() => enteredAi);
+    const paused = pauseBatchAnalysisJob(job.jobId, 'default');
+    expect(paused?.status).toBe('paused');
+
+    releaseAi();
+    await waitUntil(() => getCurrentBatchAnalysisJob('default')?.status === 'completed');
+
+    expect(getCurrentBatchAnalysisJob('default')).toMatchObject({
+      status: 'completed',
+      total: 1,
+      completed: 1,
+      succeeded: 1,
+      failed: 0,
+    });
+  });
+
+  it('does not increment succeeded when a repository row is deleted mid-analysis', async () => {
+    seedRepo(52, 'acme/deleted-success');
+    seedRepo(53, 'acme/deleted-fail');
+
+    startBatchAnalysisJob(
+      { repositoryIds: [52, 53], configId: 'ai-1', concurrency: 1 },
+      'default',
+      {
+        fetchReadme: async () => '',
+        invokeAi: async (_cfg, messages) => {
+          const db = conn.getDb();
+          if (messages.user.includes('acme/deleted-success')) {
+            db.prepare('DELETE FROM repositories WHERE id = 52').run();
+            return JSON.stringify({ summary: 'Orphaned result', tags: ['CLI'], platforms: ['cli'] });
+          }
+          db.prepare('DELETE FROM repositories WHERE id = 53').run();
+          throw new Error('Deleted repo failure');
+        },
+        waitMs: async () => undefined,
+      },
+    );
+
+    await waitUntil(() => getCurrentBatchAnalysisJob('default')?.status === 'completed');
+    expect(getCurrentBatchAnalysisJob('default')).toMatchObject({
+      status: 'completed',
+      total: 2,
+      completed: 2,
+      succeeded: 0,
+      failed: 0,
+    });
+    expect(conn.getDb().prepare('SELECT id FROM repositories WHERE id IN (52, 53)').all()).toEqual([]);
+  });
+
+  it('persists genuine analysis failures for both unanalyzed and previously analyzed repositories', async () => {
+    seedRepo(54, 'acme/fail-fresh');
+    seedRepo(55, 'acme/fail-reanalyze');
+    conn.getDb()
+      .prepare('UPDATE repositories SET analyzed_at = ? WHERE id = 55')
+      .run('2026-12-01T00:00:00.000Z');
+
+    startBatchAnalysisJob(
+      { repositoryIds: [54, 55], configId: 'ai-1', concurrency: 1 },
+      'default',
+      {
+        fetchReadme: async () => '',
+        invokeAi: async () => {
+          throw new Error('Upstream 500 error');
+        },
+        waitMs: async () => undefined,
+      },
+    );
+
+    await waitUntil(() => getCurrentBatchAnalysisJob('default')?.status === 'completed');
+    expect(getCurrentBatchAnalysisJob('default')).toMatchObject({
+      status: 'completed',
+      total: 2,
+      completed: 2,
+      succeeded: 0,
+      failed: 2,
+      lastError: 'Upstream 500 error',
+    });
+
+    const row54 = conn.getDb().prepare('SELECT analysis_failed, analyzed_at FROM repositories WHERE id = 54').get() as Record<string, unknown>;
+    const row55 = conn.getDb().prepare('SELECT analysis_failed, analyzed_at FROM repositories WHERE id = 55').get() as Record<string, unknown>;
+    expect(row54.analysis_failed).toBe(1);
+    expect(typeof row54.analyzed_at).toBe('string');
+    expect(row55.analysis_failed).toBe(1);
+    expect(row55.analyzed_at).not.toBe('2026-12-01T00:00:00.000Z');
+  });
+
+  it('holds a profile DB reference until all workers exit across completed, failed, and stopped paths', async () => {
+    const profileId = 'p_ref_lifecycle';
+    seedAiConfig(profileId, 'ai-1');
+    seedRepo(61, 'acme/ref-complete', {}, profileId);
+    seedRepo(62, 'acme/ref-fail', {}, profileId);
+    seedRepo(63, 'acme/ref-stop-1', {}, profileId);
+    seedRepo(64, 'acme/ref-stop-2', {}, profileId);
+
+    // 1) Completed path (and held while paused)
+    let releaseComplete!: () => void;
+    let completeStarted = false;
+    const job1 = startBatchAnalysisJob(
+      { repositoryIds: [61, 62], configId: 'ai-1', concurrency: 1 },
+      profileId,
+      {
+        fetchReadme: async () => '',
+        invokeAi: async (_cfg, messages) => {
+          if (messages.user.includes('acme/ref-complete')) {
+            completeStarted = true;
+            await new Promise<void>((resolve) => {
+              releaseComplete = resolve;
+            });
+          }
+          return JSON.stringify({ summary: 'Done', tags: ['CLI'], platforms: ['cli'] });
+        },
+        waitMs: async () => undefined,
+      },
+    );
+
+    await waitUntil(() => completeStarted);
+    expect(conn.getProfileRefCount(profileId)).toBeGreaterThanOrEqual(1);
+    expect(() => conn.deleteProfileDb(profileId)).toThrow(conn.ProfileInUseError);
+
+    pauseBatchAnalysisJob(job1.jobId, profileId);
+    releaseComplete();
+    await waitUntil(() => getCurrentBatchAnalysisJob(profileId)?.completed === 1);
+    // Ref remains held while paused with repo 62 remaining
+    expect(getCurrentBatchAnalysisJob(profileId)?.status).toBe('paused');
+    expect(conn.getProfileRefCount(profileId)).toBeGreaterThanOrEqual(1);
+    expect(() => conn.deleteProfileDb(profileId)).toThrow(conn.ProfileInUseError);
+
+    resumeBatchAnalysisJob(job1.jobId, profileId);
+    await waitUntil(() => getCurrentBatchAnalysisJob(profileId)?.status === 'completed');
+    expect(conn.getProfileRefCount(profileId)).toBe(0);
+
+    // 2) Failed path
+    startBatchAnalysisJob(
+      { repositoryIds: [62], configId: 'ai-1', concurrency: 1 },
+      profileId,
+      {
+        fetchReadme: async () => '',
+        invokeAi: async () => {
+          throw Object.create(null);
+        },
+        waitMs: async () => undefined,
+      },
+    );
+    await waitUntil(() => getCurrentBatchAnalysisJob(profileId)?.status === 'failed');
+    expect(conn.getProfileRefCount(profileId)).toBe(0);
+
+    // 3) Stopped path: ref stays held until unwinding worker exits
+    let stopStarted = false;
+    let finishUnwind!: () => void;
+    const job3 = startBatchAnalysisJob(
+      { repositoryIds: [63, 64], configId: 'ai-1', concurrency: 1 },
+      profileId,
+      {
+        fetchReadme: async () => '',
+        invokeAi: async () => {
+          stopStarted = true;
+          await new Promise<void>((resolve) => {
+            finishUnwind = resolve;
+          });
+          return JSON.stringify({ summary: 'Ignored after stop', tags: [], platforms: [] });
+        },
+        waitMs: async () => undefined,
+      },
+    );
+    await waitUntil(() => stopStarted);
+    const stopped = stopBatchAnalysisJob(job3.jobId, profileId);
+    expect(stopped?.status).toBe('stopped');
+    // Worker is still unwinding inside invokeAi, so ref MUST still be held
+    expect(conn.getProfileRefCount(profileId)).toBeGreaterThanOrEqual(1);
+    expect(() => conn.deleteProfileDb(profileId)).toThrow(conn.ProfileInUseError);
+
+    finishUnwind();
+    await waitUntil(() => conn.getProfileRefCount(profileId) === 0);
+    expect(conn.deleteProfileDb(profileId)).toBe(true);
   });
 });

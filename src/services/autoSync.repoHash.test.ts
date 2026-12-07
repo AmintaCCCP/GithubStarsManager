@@ -623,4 +623,42 @@ describe('backend pushes requested during another sync', () => {
     expect(pushed.map(repo => repo.full_name)).toContain('owner/repo-2');
     expect(useAppStore.getState().repositories.map(repo => repo.full_name)).toContain('owner/repo-2');
   });
+
+  it('waits for an in-flight pull and re-pulls when waitForInFlight is set', async () => {
+    const firstFetch = deferred<{ repositories: Repository[]; total: number }>();
+    vi.mocked(backend.fetchRepositories)
+      .mockReturnValueOnce(firstFetch.promise)
+      .mockResolvedValueOnce({
+        repositories: [createRepository(1, { ai_summary: 'latest-analysis', analyzed_at: '2026-12-07T00:00:00.000Z' })],
+        total: 1,
+      });
+
+    const firstPull = syncFromBackend();
+    await vi.waitFor(() => expect(backend.fetchRepositories).toHaveBeenCalledTimes(1));
+
+    const secondPull = syncFromBackend({ waitForInFlight: true });
+    firstFetch.resolve({
+      repositories: [createRepository(1, { ai_summary: 'stale-before-finish', analyzed_at: '2026-12-01T00:00:00.000Z' })],
+      total: 1,
+    });
+
+    const [firstResult, secondResult] = await Promise.all([firstPull, secondPull]);
+    expect(firstResult).toEqual({ repositoriesSynced: true, applied: true });
+    expect(secondResult).toEqual({ repositoriesSynced: true, applied: true });
+    expect(backend.fetchRepositories).toHaveBeenCalledTimes(2);
+    expect(useAppStore.getState().repositories[0].ai_summary).toBe('latest-analysis');
+  });
+
+  it('reports repositoriesSynced: false when fetchRepositories fails or pending local edits block pull', async () => {
+    vi.mocked(backend.fetchRepositories).mockRejectedValueOnce(new Error('network error'));
+    const errorResult = await syncFromBackend();
+    expect(errorResult).toMatchObject({ repositoriesSynced: false, reason: 'error' });
+
+    const stop = startAutoSync();
+    useAppStore.getState().addRepository(createRepository(9, { ai_summary: 'unsaved-local' }));
+    const pendingResult = await syncFromBackend({ waitForInFlight: true });
+    expect(pendingResult).toEqual({ repositoriesSynced: false, applied: false, reason: 'pending_local_changes' });
+    expect(useAppStore.getState().repositories.map(repo => repo.id)).toContain(9);
+    stopAutoSync(stop);
+  });
 });

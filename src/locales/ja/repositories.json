@@ -189,7 +189,12 @@
     "switch-to-another-category-or-sync-to-load-more": "他のカテゴリに切り替えるか、同期を使用してさらに多くのウェアハウスを読み込みます。",
     "clear-all-filters": "すべてのフィルターをクリア",
     "running-in-background": "バックグラウンド実行中",
-    "backend-reconnecting": "再接続中…"
+    "backend-reconnecting": "再接続中…",
+    "backend-reconnect-banner": "バックエンドの分析ジョブが開始されたか確認できませんでした。",
+    "backend-reconnect-action": "バックエンド状態を確認",
+    "backend-sync-pending-banner": "バックエンド分析は完了しましたが、最新の結果はまだ同期されていません。",
+    "retry-sync": "同期を再試行",
+    "dismiss": "閉じる"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "スター確認をキャンセルする",
@@ -221,8 +226,8 @@
     "failed": "失敗",
     "unanalyzed": "分析されていない",
     "all": "全て",
-    "will-analyze-v1-repositories-with-ai-this-may-ta": "{{v1}} 件のリポジトリを AI 分析します。数分かかる場合があります。\n\nフォアグラウンド実行中は中断を防ぐため、このページを開いたまま端末をスリープさせないでください。完了した結果は即時保存され、中断しても後から続行できます。続行しますか？",
-    "will-analyze-v1-actiontext-repositories-with-ai": "{{v1}} 件の{{actionText}}リポジトリを AI 分析します。数分かかる場合があります。\n\nフォアグラウンド実行中は中断を防ぐため、このページを開いたまま端末をスリープさせないでください。完了した結果は即時保存され、中断しても「未分析を分析」から続行できます。続行しますか？",
+    "will-analyze-v1-repositories-with-ai-this-may-ta": "{{v1}} 件のリポジトリを AI 分析します。数分かかる場合があります。\n\nフォアグラウンド実行中はページを開いたまま端末をスリープさせないでください。完了した結果は自動保存されますが、強制終了などで中断した場合は直近に完了した項目を再実行する必要がある場合があります。中断した場合は、未分析のリポジトリには「未分析の分析」、失敗したリポジトリには「再解析に失敗しました」をご利用ください（以前分析済みのリポジトリは再選択するか「すべてを分析する」を再実行する必要があります）。続行しますか？",
+    "will-analyze-v1-actiontext-repositories-with-ai": "{{v1}} 件の{{actionText}}リポジトリを AI 分析します。数分かかる場合があります。\n\nフォアグラウンド実行中はページを開いたまま端末をスリープさせないでください。完了した結果は自動保存されますが、強制終了などで中断した場合は直近に完了した項目を再実行する必要がある場合があります。中断した場合は、未分析のリポジトリには「未分析の分析」、失敗したリポジトリには「再解析に失敗しました」を選択してください。「すべてを分析する」を中断した場合、すでに結果があるリポジトリを再分析するには「すべてを分析する」をやり直す必要があります。続行しますか？",
     "successfully-analyzed-successcount-repositories": "{{successCount}} 倉庫の分析に成功しましたが、{{failedCount}} は失敗しました (平均応答: {{v3}} ミリ秒)",
     "ai-analysis-stopped-success-successcount-failed": "AI解析が停止しました！成功: {{successCount}}、失敗: {{failedCount}}",
     "ai-analysis-completed-success-successcount-faile": "AI解析完了！成功: {{successCount}}、失敗: {{failedCount}} (平均応答: {{v3}} ミリ秒)",
@@ -232,8 +237,17 @@
     "will-analyze-v1-actiontext-repositories-in-backend": "バックエンドで {{v1}} 件の{{actionText}}リポジトリの AI 分析をバックグラウンド実行します。ページを閉じたり端末がスリープしても中断されず、後から進捗確認や停止が可能です。続行しますか？",
     "attached-to-running-backend-job": "実行中のバックエンド一括 AI 分析ジョブに再接続しました。",
     "backend-analysis-completed-success-failed": "バックエンド AI 分析が完了しました！成功: {{successCount}}、失敗: {{failedCount}}",
-    "backend-unsupported-confirm-local": "接続中のバックエンドはバックグラウンド一括分析に未対応です。\n\n代わりにフォアグラウンドで実行しますか（{{v1}} 件のリポジトリ）？実行中はページを開いたまま端末をスリープさせないでください。完了結果は即時保存されます。",
-    "backend-poll-connection-lost": "バックエンドから一括分析の進捗を取得できません。再試行しています…"
+    "backend-unsupported-confirm-local": "接続中のバックエンドはバックグラウンド一括分析に未対応です。\n\n代わりにフォアグラウンドで実行しますか（{{v1}} 件のリポジトリ）？実行中はページを開いたまま端末をスリープさせないでください。完了した結果は自動保存されますが、強制終了などで中断した場合は直近に完了した項目を再実行する必要がある場合があります。",
+    "backend-poll-connection-lost": "バックエンドから一括分析の進捗を取得できません。再試行しています…",
+    "backend-submit-recovery-exhausted": "バックエンドの一括分析ジョブが開始されたか確認できませんでした。別のジョブを開始する前にバックエンドの状態を確認してください。",
+    "backend-reconnect-no-active-job": "バックエンドに接続しました：実行中の一括分析ジョブは見つかりませんでした。",
+    "backend-reconnect-failed": "バックエンドに接続できません。接続を確認してもう一度お試しください。",
+    "backend-sync-results-failed": "バックエンド AI 分析は完了しました（成功: {{successCount}}、失敗: {{failedCount}}）が、最新結果の同期に失敗しました。ローカル表示が古い可能性があるため、同期を再試行してください。",
+    "backend-sync-results-pending-local": "バックエンド AI 分析は完了しました（成功: {{successCount}}、失敗: {{failedCount}}）が、未保存のローカル編集を保護するため結果の取得を保留しました。ローカル変更の同期完了後に同期を再試行してください。",
+    "backend-sync-retry-succeeded": "バックエンドの最新分析結果を同期しました。",
+    "backend-job-missing": "追跡中のバックエンド分析ジョブは終了しています。保存済みの結果を取得しています。",
+    "backend-pause-failed": "バックエンド分析ジョブの一時停止に失敗しました。もう一度お試しください。",
+    "backend-resume-failed": "バックエンド分析ジョブの再開に失敗しました。もう一度お試しください。"
   },
   "useRepositoryCardActions": {
     "github-token-not-found-please-login-again": "GitHub トークンが見つかりません。再度ログインしてください。",

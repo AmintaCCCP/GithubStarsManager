@@ -125,7 +125,15 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   const analysisJob = useRepositoryAnalysisJob({ allCategories });
   const bulkActions = useBulkRepositoryActions({ allCategories });
   const isLoading = analysisJob.isRunning;
-  const { isPaused, executionMode, backendConnectionLost, progress: analysisProgress } = analysisJob;
+  const {
+    isPaused,
+    isPausePending,
+    executionMode,
+    backendConnectionLost,
+    needsReconnect,
+    pendingResultSync,
+    progress: analysisProgress,
+  } = analysisJob;
 
   useEffect(() => {
     try {
@@ -457,11 +465,11 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
           setShowRestoreModal(true);
           return;
         case 'ai-summary':
-          completed = await analysisJob.run({
+          completed = (await analysisJob.run({
             repositories: selectedRepositories,
             scope: 'selected',
             syncOnComplete: true,
-          });
+          })) === 'started';
           break;
         case 'subscribe':
           completed = await bulkActions.subscribe(selectedRepositories);
@@ -527,6 +535,115 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     />
   );
 
+  const activeProgressControls = isLoading ? (
+    <div className="flex flex-wrap items-center gap-2" data-testid="active-analysis-controls">
+      {analysisProgress.total > 0 && (
+        <>
+          <div className="h-1.5 w-20 overflow-hidden rounded-full bg-fill-hover sm:w-28">
+            <div
+              className="h-full rounded-full bg-accent-solid transition-[width] duration-300"
+              style={{ width: `${(analysisProgress.current / analysisProgress.total) * 100}%` }}
+            />
+          </div>
+          <span className="text-label-sm text-secondary tabular-nums">
+            {Math.round((analysisProgress.current / analysisProgress.total) * 100)}%
+          </span>
+        </>
+      )}
+      <Button
+        type="button"
+        variant="outline"
+        size="icon-sm"
+        onClick={handlePauseResume}
+        aria-busy={isPausePending}
+        className={`size-control-sm rounded-sm text-secondary hover:text-foreground ${isPausePending ? 'opacity-70' : ''}`}
+        aria-label={isPaused ? t('repositoryList.resume') : t('repositoryList.pause')}
+        title={isPaused ? t('repositoryList.resume') : t('repositoryList.pause')}
+      >
+        {isPaused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
+      </Button>
+      <Button
+        type="button"
+        variant="danger"
+        size="sm"
+        onClick={handleStop}
+        className="h-control-sm rounded-sm px-2 text-label-sm"
+      >
+        {t('repositoryList.stop')}
+      </Button>
+      {executionMode === 'backend' && (
+        <span
+          className={
+            backendConnectionLost
+              ? 'inline-flex h-5 items-center rounded-sm bg-destructive-tint px-1.5 text-label-sm font-medium text-destructive'
+              : 'inline-flex h-5 items-center rounded-sm bg-accent-tint px-1.5 text-label-sm font-medium text-accent-text'
+          }
+        >
+          {backendConnectionLost
+            ? t('repositoryList.backend-reconnecting')
+            : t('repositoryList.running-in-background')}
+        </span>
+      )}
+    </div>
+  ) : null;
+
+  const recoveryBanners = !isLoading && (needsReconnect || pendingResultSync) ? (
+    <div className="mb-3 space-y-2">
+      {needsReconnect && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-paper px-3 py-2 text-label text-foreground shadow-elev-0"
+        >
+          <span className="text-secondary">{t('repositoryList.backend-reconnect-banner')}</span>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void analysisJob.reconnect()}
+            >
+              {t('repositoryList.backend-reconnect-action')}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={analysisJob.dismissReconnect}
+            >
+              {t('repositoryList.dismiss')}
+            </Button>
+          </div>
+        </div>
+      )}
+      {pendingResultSync && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-paper px-3 py-2 text-label text-foreground shadow-elev-0"
+        >
+          <span className="text-secondary">{t('repositoryList.backend-sync-pending-banner')}</span>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void analysisJob.retryResultSync()}
+            >
+              {t('repositoryList.retry-sync')}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={analysisJob.dismissResultSync}
+            >
+              {t('repositoryList.dismiss')}
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  ) : null;
+
   if (filteredRepositories.length === 0) {
     const selectedCategoryObj = allCategories.find(cat => cat.id === selectedCategory);
     const categoryName = selectedCategoryObj?.name || selectedCategory;
@@ -542,6 +659,16 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
             />
           </div>
         )}
+        {isLoading && (
+          <div className="ui-toolbar app-repository-controls mb-3 flex flex-wrap items-center gap-2.5 py-1">
+            <span className="inline-flex items-center gap-1.5 text-label font-medium text-foreground">
+              <Bot className="size-3.5 shrink-0" />
+              {t('repositoryList.analyzing-v1-v2', { v1: analysisProgress.current, v2: analysisProgress.total })}
+            </span>
+            {activeProgressControls}
+          </div>
+        )}
+        {recoveryBanners}
         <div className="flex min-w-0 flex-1 flex-col items-center justify-center gap-2 rounded-lg bg-paper px-6 py-14 text-center text-balance shadow-elev-0">
           <SearchX className="size-10 stroke-[1.5] text-tertiary" aria-hidden="true" />
           <p className="mt-1 text-label-lg font-medium text-foreground">
@@ -602,6 +729,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
       )}
 
       {/* Controls Bar */}
+      {recoveryBanners}
       <div className="ui-toolbar app-repository-controls flex flex-col gap-2.5 py-1 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2.5">
 
@@ -637,50 +765,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
           </DropdownMenu>
 
           {/* Progress Bar and Controls - 移动端优化 */}
-          {isLoading && analysisProgress.total > 0 && (
-            <div className="flex items-center gap-2">
-              <div className="h-1.5 w-20 overflow-hidden rounded-full bg-fill-hover sm:w-28">
-                <div
-                  className="h-full rounded-full bg-accent-solid transition-[width] duration-300"
-                  style={{ width: `${(analysisProgress.current / analysisProgress.total) * 100}%` }}
-                />
-              </div>
-              <span className="text-label-sm text-secondary tabular-nums">
-                {Math.round((analysisProgress.current / analysisProgress.total) * 100)}%
-              </span>
-              <Button
-                variant="outline"
-                size="icon-sm"
-                onClick={handlePauseResume}
-                className="size-control-sm rounded-sm text-secondary hover:text-foreground"
-                aria-label={isPaused ? t('repositoryList.resume') : t('repositoryList.pause')}
-                title={isPaused ? t('repositoryList.resume') : t('repositoryList.pause')}
-              >
-                {isPaused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
-              </Button>
-              <Button
-                variant="danger"
-                size="sm"
-                onClick={handleStop}
-                className="h-control-sm rounded-sm px-2 text-label-sm"
-              >
-                {t('repositoryList.stop')}
-              </Button>
-              {executionMode === 'backend' && (
-                <span
-                  className={
-                    backendConnectionLost
-                      ? 'inline-flex h-5 items-center rounded-sm bg-destructive-tint px-1.5 text-label-sm font-medium text-destructive'
-                      : 'inline-flex h-5 items-center rounded-sm bg-accent-tint px-1.5 text-label-sm font-medium text-accent-text'
-                  }
-                >
-                  {backendConnectionLost
-                    ? t('repositoryList.backend-reconnecting')
-                    : t('repositoryList.running-in-background')}
-                </span>
-              )}
-            </div>
-          )}
+          {activeProgressControls}
 
           {/* Description Toggle - Radio Style - 移动端优化 */}
           {!isLoading && (

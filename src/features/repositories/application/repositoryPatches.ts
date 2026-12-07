@@ -40,6 +40,7 @@ export const applyAnalysisSuccess = (
   analyzed_at: input.analyzedAt,
   analysis_failed: false,
   analysis_error: undefined,
+  analysis_reset_at: undefined,
 });
 
 export const applyAnalysisFailure = (
@@ -50,6 +51,7 @@ export const applyAnalysisFailure = (
   analyzed_at: input.analyzedAt,
   analysis_failed: true,
   analysis_error: input.error,
+  analysis_reset_at: undefined,
 });
 
 export const restoreRepositoryFields = (
@@ -102,8 +104,17 @@ export const restoreRepositoryFields = (
     || updatedRepository.analyzed_at !== repository.analyzed_at
     || updatedRepository.analysis_failed !== repository.analysis_failed;
 
+  const restoresOriginalAnalysis = (config.description.enabled && config.description.target === 'original')
+    || (config.tags.enabled && config.tags.target === 'original')
+    || (config.category.enabled && config.category.target === 'original');
+
   return hasChanges
-    ? { ...updatedRepository, last_edited: editedAt, ...(config.category.enabled ? { category_edited_at: editedAt } : {}) }
+    ? {
+        ...updatedRepository,
+        last_edited: editedAt,
+        ...(config.category.enabled ? { category_edited_at: editedAt } : {}),
+        ...(restoresOriginalAnalysis ? { analysis_reset_at: editedAt } : {}),
+      }
     : undefined;
 };
 

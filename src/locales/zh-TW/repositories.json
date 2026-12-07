@@ -189,7 +189,12 @@
     "switch-to-another-category-or-sync-to-load-more": "切換到其他分類，或使用同步載入更多倉庫。",
     "clear-all-filters": "清除全部篩選",
     "running-in-background": "背景執行中",
-    "backend-reconnecting": "後端重連中…"
+    "backend-reconnecting": "後端重連中…",
+    "backend-reconnect-banner": "暫時無法確認後端批次分析任務是否已啟動。",
+    "backend-reconnect-action": "檢查後端狀態",
+    "backend-sync-pending-banner": "後端分析已結束，但最新結果尚未同步到本機。",
+    "retry-sync": "重試同步",
+    "dismiss": "關閉"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "取消Star確認",
@@ -221,8 +226,8 @@
     "failed": "失敗",
     "unanalyzed": "未分析",
     "all": "全部",
-    "will-analyze-v1-repositories-with-ai-this-may-ta": "將對 {{v1}} 個儲存庫進行 AI 分析，這可能需要幾分鐘時間。\n\n在前景分析期間請保持此頁面開啟且裝置不要休眠，以免任務中斷；已分析的結果會即時儲存，中斷後下次可繼續。是否繼續？",
-    "will-analyze-v1-actiontext-repositories-with-ai": "將對 {{v1}} 個{{actionText}}儲存庫進行 AI 分析，這可能需要幾分鐘時間。\n\n在前景分析期間請保持此頁面開啟且裝置不要休眠，以免任務中斷；已分析的結果會即時儲存，中斷後下次可選擇「分析未分析」繼續。是否繼續？",
+    "will-analyze-v1-repositories-with-ai-this-may-ta": "將對 {{v1}} 個儲存庫進行 AI 分析，這可能需要幾分鐘時間。\n\n在前景分析期間請保持此頁面開啟且裝置不要休眠。已完成的結果會自動儲存，但若發生意外中斷或異常結束，可能需要重新分析最近完成的幾項。如果中斷，可使用「分析未分析的」繼續未分析的儲存庫，或使用「重新分析失敗的」重試失敗的儲存庫（先前已分析過的儲存庫需重新勾選或透過「分析全部」重新執行）。是否繼續？",
+    "will-analyze-v1-actiontext-repositories-with-ai": "將對 {{v1}} 個{{actionText}}儲存庫進行 AI 分析，這可能需要幾分鐘時間。\n\n在前景分析期間請保持此頁面開啟且裝置不要休眠。已完成的結果會自動儲存，但若發生意外中斷或異常結束，可能需要重新分析最近完成的幾項。如果中斷，可選擇「分析未分析的」繼續未分析的儲存庫，或選擇「重新分析失敗的」重試失敗的儲存庫；若中斷了「分析全部」，對於已有分析結果的儲存庫需要重新啟動「分析全部」。是否繼續？",
     "successfully-analyzed-successcount-repositories": "成功分析 {{successCount}} 個倉庫，失敗 {{failedCount}} 個 (平均回應: {{v3}}ms)",
     "ai-analysis-stopped-success-successcount-failed": "AI分析已停止！成功: {{successCount}}, 失敗: {{failedCount}}",
     "ai-analysis-completed-success-successcount-faile": "AI分析完成！成功: {{successCount}}, 失敗: {{failedCount}} (平均回應: {{v3}}ms)",
@@ -232,8 +237,17 @@
     "will-analyze-v1-actiontext-repositories-in-backend": "將由後端在背景對 {{v1}} 個{{actionText}}儲存庫執行 AI 分析，期間關閉網頁或裝置休眠不會中斷任務，可隨時回來查看進度或停止。是否繼續？",
     "attached-to-running-backend-job": "偵測到後端正在執行批次 AI 分析，已自動接管進度顯示。",
     "backend-analysis-completed-success-failed": "後端 AI 分析完成！成功: {{successCount}}，失敗: {{failedCount}}",
-    "backend-unsupported-confirm-local": "目前連線的後端尚未支援背景批次分析。\n\n是否改為在前景執行（共 {{v1}} 個儲存庫）？前景分析期間請保持此頁面開啟且裝置不要休眠，已分析的結果會即時儲存。",
-    "backend-poll-connection-lost": "暫時無法連線後端取得批次分析進度，正在持續重試…"
+    "backend-unsupported-confirm-local": "目前連線的後端尚未支援背景批次分析。\n\n是否改為在前景執行（共 {{v1}} 個儲存庫）？前景分析期間請保持此頁面開啟且裝置不要休眠。已完成的結果會自動儲存，但若發生意外中斷或異常結束，可能需要重新分析最近完成的幾項。",
+    "backend-poll-connection-lost": "暫時無法連線後端取得批次分析進度，正在持續重試…",
+    "backend-submit-recovery-exhausted": "無法確認後端批次分析任務是否已啟動。請先檢查後端狀態再決定是否重新發起。",
+    "backend-reconnect-no-active-job": "已連線後端：未發現正在執行的批次分析任務。",
+    "backend-reconnect-failed": "仍無法連線後端，請檢查連線後重試。",
+    "backend-sync-results-failed": "後端 AI 分析已結束（成功: {{successCount}}，失敗: {{failedCount}}），但同步最新結果失敗，本機顯示可能尚未更新，請重試同步。",
+    "backend-sync-results-pending-local": "後端 AI 分析已結束（成功: {{successCount}}，失敗: {{failedCount}}），因存在未同步的本機修改而暫緩拉取，以免覆蓋本機編輯；請在本機同步完成後重試同步。",
+    "backend-sync-retry-succeeded": "已同步後端最新分析結果。",
+    "backend-job-missing": "目前追蹤的後端批次分析任務已不在執行中，正在拉取已儲存的結果。",
+    "backend-pause-failed": "暫停後端分析任務失敗，請重試。",
+    "backend-resume-failed": "繼續後端分析任務失敗，請重試。"
   },
   "useRepositoryCardActions": {
     "github-token-not-found-please-login-again": "GitHub token 找不到，請重新登入。",

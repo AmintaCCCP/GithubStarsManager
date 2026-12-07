@@ -92,7 +92,7 @@
     "ai-service-configuration-is-incomplete-please-ch": "La configuración del servicio AI está incompleta, verifique la configuración.",
     "no-gists-need-analysis-in-the-current-list": "No hay puntos esenciales en la lista actual que deban analizarse",
     "batch-ai-analysis": "Análisis de IA por lotes",
-    "analyze-v1-gists-continue": "Se analizarán {{v1}} gists. Mantén esta página abierta y el dispositivo activo durante el proceso; los resultados completados se guardan al instante. ¿Continuar?",
+    "analyze-v1-gists-continue": "Se analizarán {{v1}} gists. Mantén esta página abierta y el dispositivo activo durante el proceso. Los resultados completados se guardan automáticamente, aunque una interrupción brusca o un fallo inesperado puede requerir volver a analizar los elementos más recientes. Si se interrumpe, vuelve a ejecutar «análisis de IA» para omitir los gists ya guardados y continuar con los no analizados o fallidos. ¿Continuar?",
     "ai-analysis-done-success-succeeded-failed-failed": "Análisis de IA completado: exitoso {{success}}, fallido {{failed}}",
     "github-gist-api-is-temporarily-unavailable-openi": "La API GitHub Gist no está disponible temporalmente y se abrió utilizando datos almacenados en caché. El contenido del archivo se cargará a pedido.",
     "failed-to-load-gist-details-v1": "No se pudieron obtener los detalles de Gist{{v1}}",

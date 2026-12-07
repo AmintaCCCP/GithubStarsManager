@@ -189,7 +189,12 @@
     "switch-to-another-category-or-sync-to-load-more": "Mude para outras categorias ou use a sincronização para carregar mais armazéns.",
     "clear-all-filters": "Limpar todos os filtros",
     "running-in-background": "Em segundo plano",
-    "backend-reconnecting": "Reconectando…"
+    "backend-reconnecting": "Reconectando…",
+    "backend-reconnect-banner": "Não foi possível confirmar se a tarefa de análise no servidor foi iniciada.",
+    "backend-reconnect-action": "Verificar status do servidor",
+    "backend-sync-pending-banner": "A análise no servidor foi concluída, mas os resultados mais recentes ainda não foram sincronizados.",
+    "retry-sync": "Tentar sincronizar novamente",
+    "dismiss": "Fechar"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Cancelar confirmação de estrela",
@@ -221,8 +226,8 @@
     "failed": "falhar",
     "unanalyzed": "Não analisado",
     "all": "todos",
-    "will-analyze-v1-repositories-with-ai-this-may-ta": "{{v1}} repositórios serão analisados com IA, o que pode levar alguns minutos.\n\nMantenha esta página aberta e o dispositivo ativo durante a análise em primeiro plano. Os resultados concluídos são salvos na hora para retomar se houver interrupção. Continuar?",
-    "will-analyze-v1-actiontext-repositories-with-ai": "{{v1}} repositórios ({{actionText}}) serão analisados com IA, o que pode levar alguns minutos.\n\nMantenha esta página aberta e o dispositivo ativo durante a análise em primeiro plano. Os resultados concluídos são salvos na hora para retomar em \"Analisar não analisados\" se houver interrupção. Continuar?",
+    "will-analyze-v1-repositories-with-ai-this-may-ta": "{{v1}} repositórios serão analisados com IA, o que pode levar alguns minutos.\n\nMantenha esta página aberta e o dispositivo ativo durante a análise em primeiro plano. Os resultados concluídos são salvos automaticamente, mas um encerramento abrupto pode exigir reexecutar os itens concluídos mais recentemente. Se houver interrupção, use \"Análise não analisada\" para repositórios não analisados ou \"Falha na nova análise\" para os que falharam (repositórios analisados anteriormente precisam ser selecionados novamente ou reexecutados com \"Analise tudo\"). Continuar?",
+    "will-analyze-v1-actiontext-repositories-with-ai": "{{v1}} repositórios ({{actionText}}) serão analisados com IA, o que pode levar alguns minutos.\n\nMantenha esta página aberta e o dispositivo ativo durante a análise em primeiro plano. Os resultados concluídos são salvos automaticamente, mas um encerramento abrupto pode exigir reexecutar os itens concluídos mais recentemente. Se houver interrupção, escolha \"Análise não analisada\" para repositórios não analisados ou \"Falha na nova análise\" para os que falharam; interromper \"Analise tudo\" exige reiniciar \"Analise tudo\" para repositórios que já tinham resultados anteriores. Continuar?",
     "successfully-analyzed-successcount-repositories": "{{successCount}} armazéns analisados ​​com sucesso, falharam {{failedCount}} (resposta média: {{v3}}ms)",
     "ai-analysis-stopped-success-successcount-failed": "A análise de IA parou! Sucesso: {{successCount}}, Falha: {{failedCount}}",
     "ai-analysis-completed-success-successcount-faile": "Análise de IA concluída! Sucesso: {{successCount}}, Falha: {{failedCount}} (Resposta média: {{v3}}ms)",
@@ -232,8 +237,17 @@
     "will-analyze-v1-actiontext-repositories-in-backend": "A análise com IA de {{v1}} repositórios ({{actionText}}) será executada em segundo plano no servidor. Você pode fechar esta página ou deixar o dispositivo suspender sem interromper a tarefa, voltando depois para acompanhar ou parar. Continuar?",
     "attached-to-running-backend-job": "Reconectado à tarefa de análise com IA em andamento no servidor.",
     "backend-analysis-completed-success-failed": "Análise de IA no servidor concluída! Sucesso: {{successCount}}, Falhas: {{failedCount}}",
-    "backend-unsupported-confirm-local": "O servidor conectado não oferece suporte à análise em lote em segundo plano.\n\nExecutar em primeiro plano ({{v1}} repositórios)? Mantenha esta página aberta e o dispositivo ativo; os resultados são salvos imediatamente.",
-    "backend-poll-connection-lost": "Não foi possível obter o progresso da análise do servidor; tentando novamente…"
+    "backend-unsupported-confirm-local": "O servidor conectado não oferece suporte à análise em lote em segundo plano.\n\nExecutar em primeiro plano ({{v1}} repositórios)? Mantenha esta página aberta e o dispositivo ativo. Os resultados concluídos são salvos automaticamente, mas um encerramento abrupto pode exigir reexecutar os itens concluídos mais recentemente.",
+    "backend-poll-connection-lost": "Não foi possível obter o progresso da análise do servidor; tentando novamente…",
+    "backend-submit-recovery-exhausted": "Não foi possível confirmar se a tarefa de análise em lote no servidor foi iniciada. Verifique o status do servidor antes de iniciar outra tarefa.",
+    "backend-reconnect-no-active-job": "Conectado ao servidor: nenhuma tarefa de análise em lote ativa foi encontrada.",
+    "backend-reconnect-failed": "Não foi possível alcançar o servidor. Verifique a conexão e tente novamente.",
+    "backend-sync-results-failed": "A análise de IA no servidor foi concluída (Sucesso: {{successCount}}, Falhas: {{failedCount}}), mas falhou ao sincronizar os resultados atualizados. A visualização local pode estar desatualizada; tente sincronizar novamente.",
+    "backend-sync-results-pending-local": "A análise de IA no servidor foi concluída (Sucesso: {{successCount}}, Falhas: {{failedCount}}), mas o download dos resultados foi adiado para proteger edições locais não salvas. Tente sincronizar novamente após a sincronização das alterações locais.",
+    "backend-sync-retry-succeeded": "Resultados mais recentes da análise do servidor sincronizados.",
+    "backend-job-missing": "A tarefa de análise acompanhada no servidor não está mais ativa; buscando resultados salvos.",
+    "backend-pause-failed": "Falha ao pausar a tarefa de análise no servidor. Tente novamente.",
+    "backend-resume-failed": "Falha ao retomar a tarefa de análise no servidor. Tente novamente."
   },
   "useRepositoryCardActions": {
     "github-token-not-found-please-login-again": "Token GitHub não encontrado, faça login novamente.",

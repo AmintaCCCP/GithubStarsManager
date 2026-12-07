@@ -189,7 +189,12 @@
     "switch-to-another-category-or-sync-to-load-more": "다른 카테고리로 전환하거나 동기화를 사용하여 더 많은 창고를 로드하세요.",
     "clear-all-filters": "모든 필터 지우기",
     "running-in-background": "백그라운드 실행",
-    "backend-reconnecting": "재연결 중…"
+    "backend-reconnecting": "재연결 중…",
+    "backend-reconnect-banner": "백엔드 분석 작업이 시작되었는지 확인할 수 없습니다.",
+    "backend-reconnect-action": "백엔드 상태 확인",
+    "backend-sync-pending-banner": "백엔드 분석이 완료되었지만 최신 결과가 아직 동기화되지 않았습니다.",
+    "retry-sync": "동기화 재시도",
+    "dismiss": "닫기"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "별표 확인 취소",
@@ -221,8 +226,8 @@
     "failed": "실패하다",
     "unanalyzed": "분석되지 않음",
     "all": "모두",
-    "will-analyze-v1-repositories-with-ai-this-may-ta": "{{v1}}개 저장소를 AI로 분석합니다. 몇 분 정도 걸릴 수 있습니다.\n\n포그라운드 분석 중에는 중단되지 않도록 페이지를 열어 두고 기기가 절전 모드로 전환되지 않게 해 주세요. 완료된 결과는 실시간으로 저장되어 중단 후에도 이어서 진행할 수 있습니다. 계속할까요?",
-    "will-analyze-v1-actiontext-repositories-with-ai": "{{v1}}개의 {{actionText}} 저장소를 AI로 분석합니다. 몇 분 정도 걸릴 수 있습니다.\n\n포그라운드 분석 중에는 중단되지 않도록 페이지를 열어 두고 기기가 절전 모드로 전환되지 않게 해 주세요. 완료된 결과는 실시간으로 저장되어 중단 시 「미분석 항목 분석」으로 이어서 진행할 수 있습니다. 계속할까요?",
+    "will-analyze-v1-repositories-with-ai-this-may-ta": "{{v1}}개 저장소를 AI로 분석합니다. 몇 분 정도 걸릴 수 있습니다.\n\n포그라운드 분석 중에는 페이지를 열어 두고 기기가 절전 모드로 전환되지 않게 해 주세요. 완료된 결과는 자동으로 저장되지만, 강제 종료 등으로 중단되면 가장 최근에 완료된 항목을 다시 실행해야 할 수 있습니다. 중단된 경우 미분석 저장소는 「분석되지 않은 분석」, 실패한 저장소는 「재분석 실패」를 사용하세요(이전에 분석된 저장소는 다시 선택하거나 「모두 분석」으로 재실행해야 합니다). 계속할까요?",
+    "will-analyze-v1-actiontext-repositories-with-ai": "{{v1}}개의 {{actionText}} 저장소를 AI로 분석합니다. 몇 분 정도 걸릴 수 있습니다.\n\n포그라운드 분석 중에는 페이지를 열어 두고 기기가 절전 모드로 전환되지 않게 해 주세요. 완료된 결과는 자동으로 저장되지만, 강제 종료 등으로 중단되면 가장 최근에 완료된 항목을 다시 실행해야 할 수 있습니다. 중단 시 미분석 저장소는 「분석되지 않은 분석」, 실패한 저장소는 「재분석 실패」를 선택하세요. 「모두 분석」이 중단된 경우 기존 결과가 있던 저장소는 「모두 분석」을 다시 시작해야 재분석됩니다. 계속할까요?",
     "successfully-analyzed-successcount-repositories": "{{successCount}} 창고 분석 성공, {{failedCount}} 실패(평균 응답: {{v3}}ms)",
     "ai-analysis-stopped-success-successcount-failed": "AI 분석이 중지되었습니다! 성공: {{successCount}}, 실패: {{failedCount}}",
     "ai-analysis-completed-success-successcount-faile": "AI 분석 완료! 성공: {{successCount}}, 실패: {{failedCount}} (평균 응답: {{v3}}ms)",
@@ -232,8 +237,17 @@
     "will-analyze-v1-actiontext-repositories-in-backend": "백엔드에서 {{v1}}개의 {{actionText}} 저장소의 AI 분석을 백그라운드로 실행합니다. 페이지를 닫거나 기기가 절전 상태가 되어도 중단되지 않으며 언제든 돌아와 진행 상황을 보거나 중지할 수 있습니다. 계속할까요?",
     "attached-to-running-backend-job": "실행 중인 백엔드 일괄 AI 분석 작업에 다시 연결했습니다.",
     "backend-analysis-completed-success-failed": "백엔드 AI 분석이 완료되었습니다! 성공: {{successCount}}, 실패: {{failedCount}}",
-    "backend-unsupported-confirm-local": "연결된 백엔드는 백그라운드 일괄 분석을 지원하지 않습니다.\n\n대신 포그라운드에서 실행할까요({{v1}}개 저장소)? 실행 중에는 페이지를 열어 두고 기기가 절전되지 않게 해 주세요. 완료된 결과는 실시간으로 저장됩니다.",
-    "backend-poll-connection-lost": "백엔드에서 일괄 분석 진행 상황을 가져올 수 없습니다. 계속 재시도 중…"
+    "backend-unsupported-confirm-local": "연결된 백엔드는 백그라운드 일괄 분석을 지원하지 않습니다.\n\n대신 포그라운드에서 실행할까요({{v1}}개 저장소)? 실행 중에는 페이지를 열어 두고 기기가 절전되지 않게 해 주세요. 완료된 결과는 자동으로 저장되지만, 강제 종료 등으로 중단되면 가장 최근에 완료된 항목을 다시 실행해야 할 수 있습니다.",
+    "backend-poll-connection-lost": "백엔드에서 일괄 분석 진행 상황을 가져올 수 없습니다. 계속 재시도 중…",
+    "backend-submit-recovery-exhausted": "백엔드 일괄 분석 작업이 시작되었는지 확인할 수 없습니다. 다른 작업을 시작하기 전에 백엔드 상태를 확인하세요.",
+    "backend-reconnect-no-active-job": "백엔드에 연결됨: 실행 중인 일괄 분석 작업을 찾을 수 없습니다.",
+    "backend-reconnect-failed": "백엔드에 연결할 수 없습니다. 연결 상태를 확인한 후 다시 시도해 주세요.",
+    "backend-sync-results-failed": "백엔드 AI 분석이 완료되었습니다(성공: {{successCount}}, 실패: {{failedCount}}). 하지만 업데이트된 결과 동기화에 실패해 로컬 화면이 최신 상태가 아닐 수 있습니다. 동기화를 다시 시도해 주세요.",
+    "backend-sync-results-pending-local": "백엔드 AI 분석이 완료되었습니다(성공: {{successCount}}, 실패: {{failedCount}}). 하지만 저장되지 않은 로컬 편집을 보호하기 위해 결과 가져오기가 보류되었습니다. 로컬 변경 사항 동기화가 완료된 후 동기화를 다시 시도하세요.",
+    "backend-sync-retry-succeeded": "최신 백엔드 분석 결과를 동기화했습니다.",
+    "backend-job-missing": "추적 중이던 백엔드 분석 작업이 더 이상 활성 상태가 아닙니다. 저장된 결과를 가져오는 중입니다.",
+    "backend-pause-failed": "백엔드 분석 작업을 일시 중지하지 못했습니다. 다시 시도해 주세요.",
+    "backend-resume-failed": "백엔드 분석 작업을 재개하지 못했습니다. 다시 시도해 주세요."
   },
   "useRepositoryCardActions": {
     "github-token-not-found-please-login-again": "GitHub 토큰을 찾을 수 없습니다. 다시 로그인하세요.",

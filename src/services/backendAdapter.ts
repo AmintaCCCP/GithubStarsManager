@@ -395,20 +395,26 @@ class BackendAdapter {
     }
     throw lastError!;
   }
-  private async throwTranslatedError(res: Response, fallbackPrefix: string): Promise<never> {
+  private buildTranslatedError(
+    res: Response,
+    data: unknown,
+    fallbackPrefix: string,
+  ): Error & { statusCode?: number; code?: string; retryAfterMs?: number } {
     let code: string | undefined;
     let detail = '';
-    try {
-      const data = await res.json();
-      code = data.code;
-      // Extract nested error details (e.g., DeepSeek returns { error: { message, type, code } })
-      if (data.error) {
-        const err = data.error;
-        detail = typeof err === 'string' ? err : (err.message || JSON.stringify(err));
-      } else if (data.message) {
-        detail = data.message;
+    if (data && typeof data === 'object' && !Array.isArray(data)) {
+      const record = data as Record<string, unknown>;
+      if (typeof record.code === 'string' && record.code.trim()) {
+        code = record.code;
       }
-    } catch { /* body not JSON */ }
+      // Extract nested error details (e.g., DeepSeek returns { error: { message, type, code } })
+      if (record.error) {
+        const err = record.error;
+        detail = typeof err === 'string' ? err : ((err as { message?: string }).message || JSON.stringify(err));
+      } else if (typeof record.message === 'string') {
+        detail = record.message;
+      }
+    }
     const translated = translateBackendError(code, `${fallbackPrefix}: ${res.status}`);
     const error = new Error(detail ? `${translated} - ${detail}` : translated) as Error & { statusCode?: number; code?: string; retryAfterMs?: number };
     error.statusCode = res.status;
@@ -436,7 +442,15 @@ class BackendAdapter {
         }
       }
     }
-    throw error;
+    return error;
+  }
+
+  private async throwTranslatedError(res: Response, fallbackPrefix: string): Promise<never> {
+    let data: unknown = null;
+    try {
+      data = await res.json();
+    } catch { /* body not JSON */ }
+    throw this.buildTranslatedError(res, data, fallbackPrefix);
   }
 
   // === GitHub Proxy ===
@@ -1156,7 +1170,15 @@ class BackendAdapter {
     const res = await this.fetchWithTimeout(`${this._backendUrl}/ai/batch-analysis/current`, {
       headers: this.getAuthHeaders(),
     }, 8000);
-    if (res.status === 404) return { supported: false, job: null };
+    if (res.status === 404) {
+      const data = await res.json().catch(() => null);
+      if (data && typeof data === 'object' && !Array.isArray(data)
+        && typeof (data as Record<string, unknown>).code === 'string'
+        && ((data as Record<string, unknown>).code as string).trim()) {
+        throw this.buildTranslatedError(res, data, 'Start batch AI analysis error');
+      }
+      return { supported: false, job: null };
+    }
     if (!res.ok) await this.throwTranslatedError(res, 'Fetch batch AI analysis status error');
     const data = await res.json() as { job?: BackendBatchAnalysisJob | null };
     return { supported: true, job: data.job ?? null };
@@ -1173,7 +1195,15 @@ class BackendAdapter {
       headers: this.getAuthHeaders(),
       body: JSON.stringify(payload),
     }, 15000);
-    if (res.status === 404) return { supported: false, job: null };
+    if (res.status === 404) {
+      const data = await res.json().catch(() => null);
+      if (data && typeof data === 'object' && !Array.isArray(data)
+        && typeof (data as Record<string, unknown>).code === 'string'
+        && ((data as Record<string, unknown>).code as string).trim()) {
+        throw this.buildTranslatedError(res, data, 'Start batch AI analysis error');
+      }
+      return { supported: false, job: null };
+    }
     if (res.status === 409) {
       const data = await res.json().catch(() => ({})) as { job?: BackendBatchAnalysisJob | null };
       return { supported: true, job: data.job ?? null, alreadyRunning: true };
