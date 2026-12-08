@@ -93,7 +93,10 @@
     "asset-emulated-tip-macos": "將透過 Rosetta 2 執行",
     "asset-emulated-tip-windows": "將透過模擬執行",
     "asset-unverified": "平台未確認",
-    "asset-unverified-tip": "檔名未宣告平台，也無法根據同版本資產或倉庫資訊推斷"
+    "asset-unverified-tip": "檔名未宣告平台，也無法根據同版本資產或倉庫資訊推斷",
+    "regenerate-ai-summary": "重新總結",
+    "summary-cached": "已快取",
+    "summary-cached-at": "快取於 {{time}}"
   },
   "releasePluginRecommendations": {
     "plugin-analysis-failed": "插件分析失敗",
@@ -243,7 +246,10 @@
     "retry": "重試",
     "this-repository-has-no-releases": "該倉庫暫無 Release。",
     "v1-live-releases-loaded": "已即時取得 {{v1}} 條 Release",
-    "release-pagination": "Release 分頁"
+    "release-pagination": "Release 分頁",
+    "regenerate-summary": "重新總結",
+    "summary-cached": "已快取",
+    "summary-cached-at": "快取於 {{time}}"
   },
   "subscriptionRepoCard": {
     "no-description": "暫無描述",

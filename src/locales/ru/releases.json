@@ -93,7 +93,10 @@
     "asset-emulated-tip-macos": "Запускается через Rosetta 2",
     "asset-emulated-tip-windows": "Запускается через эмуляцию",
     "asset-unverified": "Платформа не подтверждена",
-    "asset-unverified-tip": "Платформа не указана в имени файла и не определяется по файлам того же выпуска или сведениям о репозитории"
+    "asset-unverified-tip": "Платформа не указана в имени файла и не определяется по файлам того же выпуска или сведениям о репозитории",
+    "regenerate-ai-summary": "Пересоздать сводку",
+    "summary-cached": "Кэшировано",
+    "summary-cached-at": "Кэшировано {{time}}"
   },
   "releasePluginRecommendations": {
     "plugin-analysis-failed": "Анализ плагина не удался",
@@ -243,7 +246,10 @@
     "retry": "Попробуйте еще раз",
     "this-repository-has-no-releases": "В настоящее время в этом репозитории нет релиза.",
     "v1-live-releases-loaded": "{{v1}} Релизы были получены в режиме реального времени.",
-    "release-pagination": "Пейджинг релиза"
+    "release-pagination": "Пейджинг релиза",
+    "regenerate-summary": "Пересоздать сводку",
+    "summary-cached": "Кэшировано",
+    "summary-cached-at": "Кэшировано {{time}}"
   },
   "subscriptionRepoCard": {
     "no-description": "Описания пока нет",

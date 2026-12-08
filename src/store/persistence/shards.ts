@@ -58,6 +58,7 @@ export const PERSISTENCE_SHARD_FIELDS: Record<PersistenceShardName, readonly str
     'aiConfigs',
     'activeAIConfig',
     'repositoryChatSettings',
+    'aiCacheSettings',
     'embeddingConfigs',
     'activeEmbeddingConfig',
     'vectorSearchConfig',

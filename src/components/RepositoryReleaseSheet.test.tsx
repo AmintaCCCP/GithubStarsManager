@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Release, Repository } from '../types';
+import type { ReleaseArtifactSummaryState } from '../hooks/useReleaseArtifactActions';
 import { RepositoryReleaseSheet } from './RepositoryReleaseSheet';
 
 const hookMocks = vi.hoisted(() => ({
@@ -14,7 +15,7 @@ const hookMocks = vi.hoisted(() => ({
     releases: [] as Release[],
     isLoading: false,
     error: null as string | null,
-    summaries: {} as Record<number, { status: 'idle' | 'loading' | 'done' | 'error'; content?: string; error?: string }>,
+    summaries: {} as Record<number, ReleaseArtifactSummaryState>,
     downloadStates: {} as Record<string, 'idle' | 'sending' | 'sent'>,
     isRpcEnabled: false,
   },
@@ -186,5 +187,52 @@ describe('RepositoryReleaseSheet', () => {
       name: 'asset-1-1.zip',
       url: 'https://example.com/asset-1-1.zip',
     }));
+  });
+
+  it('shows cached badge with tooltip and triggers force regeneration from summary tab', async () => {
+    const user = userEvent.setup();
+    hookMocks.state.summaries = {
+      1: {
+        status: 'done',
+        content: '# 缓存总结',
+        fromCache: true,
+        cachedAt: Date.now() - 60_000,
+        model: 'gpt-4o',
+      },
+    };
+    renderSheet();
+
+    await user.click(releaseList().getByText('v1').closest('button')!);
+    await user.click(screen.getByRole('tab', { name: '总结' }));
+
+    const cachedBadge = screen.getByText('已缓存');
+    expect(cachedBadge).toHaveAttribute('title', expect.stringMatching(/^缓存于 /));
+    expect(screen.getByTestId('markdown')).toHaveTextContent('# 缓存总结');
+
+    await user.click(screen.getByRole('button', { name: '重新总结' }));
+    expect(hookMocks.generateSummary).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 1 }),
+      { force: true },
+    );
+  });
+
+  it('hides cached badge for freshly generated summaries while keeping regenerate button', async () => {
+    const user = userEvent.setup();
+    hookMocks.state.summaries = {
+      1: {
+        status: 'done',
+        content: '# 新生成总结',
+        fromCache: false,
+        cachedAt: Date.now(),
+        model: 'gpt-4o',
+      },
+    };
+    renderSheet();
+
+    await user.click(releaseList().getByText('v1').closest('button')!);
+    await user.click(screen.getByRole('tab', { name: '总结' }));
+
+    expect(screen.queryByText('已缓存')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '重新总结' })).toBeInTheDocument();
   });
 });

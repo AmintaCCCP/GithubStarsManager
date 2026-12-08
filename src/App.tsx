@@ -26,6 +26,7 @@ import { ProfileStatusBanners } from './components/ProfileStatusBanners';
 import { ListsPushIndicator } from './components/ListsPushIndicator';
 import { PluginPageHost } from './components/PluginPageHost';
 import { useBackendLifecycle } from './features/lifecycle/hooks/useBackendLifecycle';
+import { useAICacheMaintenance } from './hooks/useAICacheMaintenance';
 import type { AppState } from './types';
 import { hasActiveSearchFilters } from './utils/repoSearch';
 import { isElectron, loadEncryptedXAuthViaDesktop } from './services/electronProxy';
@@ -347,6 +348,7 @@ function App() {
 
   useAutoUpdateCheck();
   useBackendLifecycle(hasHydrated);
+  useAICacheMaintenance(hasHydrated);
   useWebHashRouting({
     hasHydrated,
     isAuthenticated,

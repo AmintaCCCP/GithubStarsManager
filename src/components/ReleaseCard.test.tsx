@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ReleaseCard from './ReleaseCard';
+import { hashReleaseBody, releaseSummaryCacheStorage } from '../services/releaseSummaryCacheStorage';
 import type { Release } from '../types';
 
 const storeState: Record<string, unknown> = {
@@ -367,6 +368,69 @@ describe('ReleaseCard current-system asset badges', () => {
       'title',
       '文件名未声明平台，也无法根据同版本资产或仓库信息推断',
     );
+  });
+});
+
+describe('ReleaseCard AI summary cache and regenerate', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    releaseSummaryCacheStorage.__resetForTests();
+    storeState.language = 'zh';
+    storeState.aiConfigs = [{
+      id: 'ai-config',
+      name: 'Test AI',
+      baseUrl: 'https://example.com/v1',
+      apiKey: 'ai-key',
+      model: 'ai-model',
+    }];
+    storeState.activeAIConfig = 'ai-config';
+  });
+
+  it('stays collapsed on mount, shows cached badge + regenerate button on cache hit, and forces regeneration on click', async () => {
+    const analyzeMock = vi.fn().mockResolvedValue('新的总结内容');
+    const { AIService } = await import('../services/aiService');
+    vi.mocked(AIService).mockImplementation(function () {
+      return { analyzeReleaseSummary: analyzeMock } as unknown as InstanceType<typeof AIService>;
+    });
+
+    const releaseWithBody = makeRelease(10, { body: 'Release notes body' });
+    await releaseSummaryCacheStorage.set({
+      releaseId: releaseWithBody.id,
+      repoFullName: releaseWithBody.repository.full_name,
+      tagName: releaseWithBody.tag_name,
+      language: 'zh',
+      bodyHash: hashReleaseBody('Release notes body'),
+      content: '缓存的总结内容',
+      model: 'ai-model',
+      updatedAt: Date.now() - 60_000,
+    });
+
+    renderCard({
+      release: releaseWithBody,
+      isAssetsExpanded: false,
+    });
+
+    // 挂载时不得预填充或自动展开 AI 总结面板
+    expect(screen.queryByText('AI 总结')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'AI 总结本次更新' }));
+
+    const cachedBadge = await screen.findByText('已缓存');
+    expect(cachedBadge).toHaveAttribute('title', expect.stringMatching(/^缓存于 /));
+    expect(analyzeMock).not.toHaveBeenCalled();
+
+    const regenerateButton = screen.getByRole('button', { name: '重新总结' });
+    fireEvent.click(regenerateButton);
+
+    await waitFor(() => expect(analyzeMock).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByText('已缓存')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: '重新总结' })).toBeInTheDocument();
+
+    // 清空缓存后已展开的总结面板应自动收起
+    await act(async () => {
+      await releaseSummaryCacheStorage.clearAll();
+    });
+    await waitFor(() => expect(screen.queryByText('AI 总结')).not.toBeInTheDocument());
   });
 });
 

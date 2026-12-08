@@ -13,7 +13,10 @@ import type {
   VectorSearchConfig,
   VectorSearchStatus,
   RepositoryChatSettings,
+  AICachePolicy,
+  AICacheSettings,
 } from '../types';
+import { DEFAULT_AI_CACHE_SETTINGS } from '../types';
 import { defaultRepositoryChatAgentBudget, defaultRepositoryChatSettings } from '../types/repositoryChat';
 import { EMBEDDING_FORMAT_VERSION } from '../services/vectorSearchService';
 import { MCP_DEFAULT_HOST, MCP_DEFAULT_PORT, normalizeMcpHost } from '../utils/mcpHost';
@@ -64,6 +67,7 @@ export type PersistedAppState = Partial<
     | 'aiConfigs'
     | 'activeAIConfig'
     | 'repositoryChatSettings'
+    | 'aiCacheSettings'
     | 'themeTokens'
     | 'embeddingConfigs'
     | 'activeEmbeddingConfig'
@@ -194,6 +198,29 @@ export const normalizeRepositoryChatSettings = (value: unknown): RepositoryChatS
     retainSessionDays,
     maxToolsPerTurn: maxToolCalls,
     agentBudget,
+  };
+};
+
+const normalizeAICachePolicy = (raw: unknown, fallback: AICachePolicy): AICachePolicy => {
+  const record = raw && typeof raw === 'object' && !Array.isArray(raw)
+    ? raw as Record<string, unknown>
+    : {};
+  const retentionDays = typeof record.retentionDays === 'number' && Number.isFinite(record.retentionDays)
+    ? Math.min(365, Math.max(0, Math.round(record.retentionDays)))
+    : fallback.retentionDays;
+  return {
+    enabled: typeof record.enabled === 'boolean' ? record.enabled : fallback.enabled,
+    retentionDays,
+  };
+};
+
+export const normalizeAICacheSettings = (value: unknown): AICacheSettings => {
+  const record = value && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {};
+  return {
+    releaseSummary: normalizeAICachePolicy(record.releaseSummary, DEFAULT_AI_CACHE_SETTINGS.releaseSummary),
+    discoveryAnalysis: normalizeAICachePolicy(record.discoveryAnalysis, DEFAULT_AI_CACHE_SETTINGS.discoveryAnalysis),
   };
 };
 

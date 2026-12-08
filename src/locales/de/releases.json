@@ -93,7 +93,10 @@
     "asset-emulated-tip-macos": "Wird über Rosetta 2 ausgeführt",
     "asset-emulated-tip-windows": "Wird über Emulation ausgeführt",
     "asset-unverified": "Plattform unbestätigt",
-    "asset-unverified-tip": "Plattform nicht im Dateinamen und aus Assets derselben Version oder Repository-Informationen nicht ableitbar"
+    "asset-unverified-tip": "Plattform nicht im Dateinamen und aus Assets derselben Version oder Repository-Informationen nicht ableitbar",
+    "regenerate-ai-summary": "Neu zusammenfassen",
+    "summary-cached": "Zwischengespeichert",
+    "summary-cached-at": "Zwischengespeichert {{time}}"
   },
   "releasePluginRecommendations": {
     "plugin-analysis-failed": "Die Plugin-Analyse ist fehlgeschlagen",
@@ -243,7 +246,10 @@
     "retry": "Versuchen Sie es erneut",
     "this-repository-has-no-releases": "Derzeit gibt es in diesem Repository kein Release.",
     "v1-live-releases-loaded": "{{v1}} Veröffentlichungen wurden in Echtzeit erhalten",
-    "release-pagination": "Paging freigeben"
+    "release-pagination": "Paging freigeben",
+    "regenerate-summary": "Neu zusammenfassen",
+    "summary-cached": "Zwischengespeichert",
+    "summary-cached-at": "Zwischengespeichert {{time}}"
   },
   "subscriptionRepoCard": {
     "no-description": "Noch keine Beschreibung",

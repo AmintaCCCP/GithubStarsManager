@@ -89,6 +89,7 @@ export const deleteProfileIndexedDbs = async (profileId: string): Promise<void> 
     deleteIndexedDbByName(scopedKey('github-stars-weekly', profileId)),
     deleteIndexedDbByName(scopedKey('github-stars-x-tweet', profileId)),
     deleteIndexedDbByName(scopedKey('github-stars-telegram', profileId)),
+    deleteIndexedDbByName(scopedKey('github-stars-release-summary-cache', profileId)),
   ]);
 };
 

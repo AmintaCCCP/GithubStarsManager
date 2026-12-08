@@ -1,7 +1,7 @@
 
 import type { PersistOptions, PersistStorage } from 'zustand/middleware';
 import type { Repository, SubscriptionChannel } from '../../types';
-import { defaultHeaderMenuConfig, defaultReleaseSourceSettings, defaultSubscriptionChannels } from '../../types';
+import { DEFAULT_AI_CACHE_SETTINGS, defaultHeaderMenuConfig, defaultReleaseSourceSettings, defaultSubscriptionChannels } from '../../types';
 import { defaultRepositoryChatSettings } from '../../types/repositoryChat';
 import { logger } from '../../services/logger';
 import { normalizeReleaseSourceSettings } from '../../utils/releaseSources';
@@ -11,6 +11,7 @@ import { normalizeExternalDiscoveryChannels } from '../../utils/discoveryFeeds';
 import type { AppStoreState } from '../types';
 import {
   defaultDiscoveryChannels,
+  normalizeAICacheSettings,
   normalizeMcpConfig,
   normalizeRepositoryChatSettings,
   normalizeVectorSearchConfig,
@@ -32,7 +33,7 @@ let pendingSeedAppliedOnBoot = false;
 
 export const appPersistenceOptions: PersistOptions<AppStoreState, PersistedAppState> = {
   name: scopedKey('github-stars-manager'),
-  version: 17,
+  version: 18,
   storage: debouncedPersistStorage as PersistStorage<PersistedAppState>,
 partialize: (state) => ({
   // 持久化用户信息和认证状态
@@ -62,6 +63,7 @@ sortOrder: state.gistSearchFilters.sortOrder,
   aiConfigs: state.aiConfigs,
   activeAIConfig: state.activeAIConfig,
   repositoryChatSettings: state.repositoryChatSettings,
+  aiCacheSettings: state.aiCacheSettings,
 
   // 持久化Embedding配置
   embeddingConfigs: state.embeddingConfigs,
@@ -437,6 +439,14 @@ stateRecord.mcpConfig = normalizeMcpConfig(stateRecord.mcpConfig);
       || Array.isArray(stateRecord.accountWorkspaces)) {
       stateRecord.accountWorkspaces = {};
     }
+  }
+
+  // v17→v18: AI cache settings defaults
+  if (state) {
+    const stateRecord = state as Record<string, unknown>;
+    stateRecord.aiCacheSettings = normalizeAICacheSettings(
+      stateRecord.aiCacheSettings ?? DEFAULT_AI_CACHE_SETTINGS,
+    );
   }
 
   return state as PersistedAppState;
