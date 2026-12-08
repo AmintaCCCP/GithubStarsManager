@@ -392,6 +392,21 @@ describe('useDiscoveryRepoActions.executeUnstar', () => {
     expect(mocks.toast).toHaveBeenCalledWith('取消 Star 失败，请检查网络连接或 GitHub Token 权限。', 'error');
   });
 
+  it('prefers explicit discovery repo archived=false over stale local archived=true', async () => {
+    mocks.unstarRepository.mockResolvedValue(undefined);
+    const unarchivedDiscoveryRepo: DiscoveryRepo = { ...repo, archived: false };
+    storeState.repositories = [{ id: repo.id, full_name: repo.full_name, archived: true }];
+    const { result } = renderHook(() => useDiscoveryRepoActions({ repo: unarchivedDiscoveryRepo }));
+    expect(result.current.isArchived).toBe(false);
+
+    await act(async () => { await result.current.executeUnstar(); });
+
+    expect(mocks.unstarRepository).toHaveBeenCalledWith('owner', 'discovered-repo');
+    expect(storeState.deleteRepository).toHaveBeenCalledWith(repo.id);
+    expect(mocks.forceSyncToBackend).toHaveBeenCalledTimes(1);
+    expect(mocks.toast).not.toHaveBeenCalled();
+  });
+
   it('pre-guards executeUnstar when the repo or matched local repo is archived', async () => {
     storeState.repositories = [{ id: repo.id, full_name: repo.full_name, archived: true }];
     const { result } = renderHook(() => useDiscoveryRepoActions({ repo }));

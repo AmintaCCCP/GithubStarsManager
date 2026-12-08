@@ -210,7 +210,8 @@
     "successfully-locked-categories-for-successcount": "{{successCount}} 倉庫のカテゴリ {{failures}}{{skipped}} が正常にロックされました",
     "successfully-unlocked-categories-for-successcoun": "{{successCount}} 倉庫のカテゴリ{{failures}}のロックを正常に解除しました",
     "all-selected-archived": "選択されたリポジトリはすべてアーカイブ済みのため、GitHub により Star/Unstar 操作が制限されています。",
-    "archived-repositories-skipped": "\nアーカイブ済みのリポジトリ {{count}} 件をスキップしました（GitHub により Star/Unstar 操作が制限されています）：\n{{repos}}",
+    "archived-repositories-skipped_one": "\nアーカイブ済みのリポジトリ {{count}} 件をスキップしました（GitHub により Star/Unstar 操作が制限されています）：\n{{repos}}",
+    "archived-repositories-skipped_other": "\nアーカイブ済みのリポジトリ {{count}} 件をスキップしました（GitHub により Star/Unstar 操作が制限されています）：\n{{repos}}",
     "failed-archived-reason": "{{repo}}（アーカイブ済み、GitHub により Star/Unstar が制限されています）"
   },
   "useRepositoryAnalysisJob": {

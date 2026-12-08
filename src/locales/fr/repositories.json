@@ -210,7 +210,8 @@
     "successfully-locked-categories-for-successcount": "Catégories {{failures}}{{skipped}} verrouillées avec succès pour {{successCount}} entrepôts",
     "successfully-unlocked-categories-for-successcoun": "Catégories débloquées avec succès{{failures}} pour {{successCount}} entrepôts",
     "all-selected-archived": "Tous les dépôts sélectionnés sont archivés. GitHub restreint les opérations Star/Unstar sur les dépôts archivés.",
-    "archived-repositories-skipped": "\n{{count}} dépôts archivés ignorés (GitHub restreint les opérations Star/Unstar) :\n{{repos}}",
+    "archived-repositories-skipped_one": "\n{{count}} dépôt archivé ignoré (GitHub restreint les opérations Star/Unstar) :\n{{repos}}",
+    "archived-repositories-skipped_other": "\n{{count}} dépôts archivés ignorés (GitHub restreint les opérations Star/Unstar) :\n{{repos}}",
     "failed-archived-reason": "{{repo}} (archivé, GitHub restreint Star/Unstar)"
   },
   "useRepositoryAnalysisJob": {

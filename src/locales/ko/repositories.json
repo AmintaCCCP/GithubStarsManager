@@ -210,7 +210,8 @@
     "successfully-locked-categories-for-successcount": "{{successCount}} 창고에 대한 카테고리 {{failures}}{{skipped}}을(를) 성공적으로 잠갔습니다.",
     "successfully-unlocked-categories-for-successcoun": "{{successCount}} 창고에 대한 카테고리{{failures}}를 성공적으로 잠금 해제했습니다.",
     "all-selected-archived": "선택한 저장소가 모두 보관됨 상태이며, GitHub에서 Star/Unstar 작업을 제한하고 있습니다.",
-    "archived-repositories-skipped": "\n보관된 저장소 {{count}}개를 건너뛰었습니다 (GitHub에서 Star/Unstar 작업을 제한함):\n{{repos}}",
+    "archived-repositories-skipped_one": "\n보관된 저장소 {{count}}개를 건너뛰었습니다 (GitHub에서 Star/Unstar 작업을 제한함):\n{{repos}}",
+    "archived-repositories-skipped_other": "\n보관된 저장소 {{count}}개를 건너뛰었습니다 (GitHub에서 Star/Unstar 작업을 제한함):\n{{repos}}",
     "failed-archived-reason": "{{repo}} (보관됨, GitHub에서 Star/Unstar 제한)"
   },
   "useRepositoryAnalysisJob": {

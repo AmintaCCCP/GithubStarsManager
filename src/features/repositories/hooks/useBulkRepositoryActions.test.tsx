@@ -165,6 +165,30 @@ describe('useBulkRepositoryActions', () => {
     );
   });
 
+  it('uses singular and plural English skipped-archived copy for 1 vs 2 archived repositories', async () => {
+    storeState.language = 'en' as unknown as typeof storeState.language;
+    const active = repository(1, { archived: false });
+    const archivedOne = repository(2, { archived: true });
+    const archivedTwo = repository(3, { archived: true });
+    const { result } = renderActions();
+
+    await act(async () => {
+      await result.current.unstar([active, archivedOne]);
+    });
+    expect(mocks.toast).toHaveBeenLastCalledWith(
+      expect.stringContaining('Skipped 1 archived repository (GitHub restricts Star/Unstar operations):\nowner/repository-2'),
+      'warning',
+    );
+
+    await act(async () => {
+      await result.current.unstar([active, archivedOne, archivedTwo]);
+    });
+    expect(mocks.toast).toHaveBeenLastCalledWith(
+      expect.stringContaining('Skipped 2 archived repositories (GitHub restricts Star/Unstar operations):\nowner/repository-2\nowner/repository-3'),
+      'warning',
+    );
+  });
+
   it('shows a success toast when all selected repositories are unstarred without archived skips or failures', async () => {
     const active = repository(1, { archived: false });
     const { result } = renderActions();

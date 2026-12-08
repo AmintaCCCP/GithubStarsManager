@@ -1751,6 +1751,11 @@ export class GitHubApiService {
         throw error;
       }
       if (error instanceof Error && error.message.startsWith('GitHub API error: 403 ')) {
+        // Skip the diagnostic probe when remaining quota is below the low-quota wait threshold (< 100),
+        // otherwise makeRequest() would block until X-RateLimit-Reset instead of returning the 403 immediately.
+        if (this.rateLimitRemaining !== null && this.rateLimitRemaining < 100) {
+          throw error;
+        }
         let repoDetail: { archived?: boolean } | null = null;
         try {
           repoDetail = await this.makeRequest<{ archived?: boolean }>(`/repos/${owner}/${repo}`);

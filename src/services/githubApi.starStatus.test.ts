@@ -225,6 +225,55 @@ describe('GitHubApiService star/unstar archived repository handling', () => {
     expect(cloneJson).toHaveBeenCalledTimes(1);
   });
 
+  it.each(starActions)(
+    '%s skips /repos/{owner}/{repo} probe and rethrows original 403 when X-RateLimit-Remaining is below 100',
+    async (_name, invoke) => {
+      const futureResetEpoch = Math.floor(Date.now() / 1000) + 600;
+      const fetchMock = vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ message: 'Forbidden' }), {
+          status: 403,
+          statusText: 'Forbidden',
+          headers: {
+            'X-RateLimit-Remaining': '99',
+            'X-RateLimit-Reset': String(futureResetEpoch),
+          },
+        }),
+      );
+      vi.stubGlobal('fetch', fetchMock);
+
+      const error = await invoke(new GitHubApiService('test-token')).catch((err) => err);
+      expect(isGitHubArchivedRepositoryError(error)).toBe(false);
+      expect(error).toBeInstanceOf(Error);
+      expect(error.message).toBe('GitHub API error: 403 Forbidden');
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each(starActions)(
+    '%s retains /repos/{owner}/{repo} probe when X-RateLimit-Remaining is 100',
+    async (_name, invoke) => {
+      const futureResetEpoch = Math.floor(Date.now() / 1000) + 600;
+      const fetchMock = vi.fn()
+        .mockResolvedValueOnce(new Response(JSON.stringify({ message: 'Forbidden' }), {
+          status: 403,
+          statusText: 'Forbidden',
+          headers: {
+            'X-RateLimit-Remaining': '100',
+            'X-RateLimit-Reset': String(futureResetEpoch),
+          },
+        }))
+        .mockResolvedValueOnce(new Response(JSON.stringify({ archived: true }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }));
+      vi.stubGlobal('fetch', fetchMock);
+
+      const error = await invoke(new GitHubApiService('test-token')).catch((err) => err);
+      expect(isGitHubArchivedRepositoryError(error)).toBe(true);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    },
+  );
+
   it('isGitHubArchivedRepositoryError matches instances and Error objects with matching name', () => {
     expect(isGitHubArchivedRepositoryError(new GitHubArchivedRepositoryError())).toBe(true);
     const crossRealm = new Error('Repository was archived so is read-only.');

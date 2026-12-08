@@ -86,11 +86,13 @@ export const useDiscoveryRepoActions = ({ repo }: UseDiscoveryRepoActionsOptions
     [repositories, repo],
   );
   const isStarredComputed = matchedLocalRepo !== undefined;
-  const isArchived = useMemo(
-    () => isArchivedRepository(repo) === true
-      || (matchedLocalRepo ? isArchivedRepository(matchedLocalRepo) === true : false),
-    [repo, matchedLocalRepo],
-  );
+  const isArchived = useMemo(() => {
+    const repoArchived = isArchivedRepository(repo);
+    if (repoArchived !== undefined) {
+      return repoArchived;
+    }
+    return matchedLocalRepo ? isArchivedRepository(matchedLocalRepo) === true : false;
+  }, [repo, matchedLocalRepo]);
 
   // 优先使用乐观状态，否则使用计算状态
   const isStarred = optimisticStarred !== null ? optimisticStarred : isStarredComputed;

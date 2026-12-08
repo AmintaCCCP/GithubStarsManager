@@ -210,7 +210,8 @@
     "successfully-locked-categories-for-successcount": "Категории {{failures}}{{skipped}} для складов {{successCount}} успешно заблокированы.",
     "successfully-unlocked-categories-for-successcoun": "Категории успешно разблокированы{{failures}} для складов {{successCount}}.",
     "all-selected-archived": "Все выбранные репозитории находятся в архиве. GitHub ограничивает операции Star/Unstar для архивных репозиториев.",
-    "archived-repositories-skipped": "\nПропущено архивных репозиториев: {{count}} (GitHub ограничивает операции Star/Unstar):\n{{repos}}",
+    "archived-repositories-skipped_one": "\nПропущен {{count}} архивный репозиторий (GitHub ограничивает операции Star/Unstar):\n{{repos}}",
+    "archived-repositories-skipped_other": "\nПропущено архивных репозиториев: {{count}} (GitHub ограничивает операции Star/Unstar):\n{{repos}}",
     "failed-archived-reason": "{{repo}} (в архиве, GitHub ограничивает Star/Unstar)"
   },
   "useRepositoryAnalysisJob": {

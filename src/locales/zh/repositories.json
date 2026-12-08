@@ -210,7 +210,8 @@
     "successfully-locked-categories-for-successcount": "成功锁定 {{successCount}} 个仓库的分类{{failures}}{{skipped}}",
     "successfully-unlocked-categories-for-successcoun": "成功解锁 {{successCount}} 个仓库的分类{{failures}}",
     "all-selected-archived": "所选仓库均已归档，GitHub 限制了对其的 Star/Unstar 操作。",
-    "archived-repositories-skipped": "\n已跳过 {{count}} 个已归档仓库（GitHub 限制了对其的 Star/Unstar 操作）：\n{{repos}}",
+    "archived-repositories-skipped_one": "\n已跳过 {{count}} 个已归档仓库（GitHub 限制了对其的 Star/Unstar 操作）：\n{{repos}}",
+    "archived-repositories-skipped_other": "\n已跳过 {{count}} 个已归档仓库（GitHub 限制了对其的 Star/Unstar 操作）：\n{{repos}}",
     "failed-archived-reason": "{{repo}}（已归档，GitHub 限制 Star/Unstar）"
   },
   "useRepositoryAnalysisJob": {
