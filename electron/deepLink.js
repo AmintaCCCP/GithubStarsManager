@@ -280,16 +280,22 @@ function getRawQueryParamPreservingPlus(search, keys) {
     try {
       decodedVal = decodeURIComponent(rawVal);
     } catch {
-      return fail('invalid-content');
+      byKey.set(decodedKey, { invalid: true });
+      continue;
     }
     if (decodedVal.trim() !== '') {
-      byKey.set(decodedKey, decodedVal);
+      byKey.set(decodedKey, { value: decodedVal });
     }
   }
   for (const key of keys) {
-    if (byKey.has(key)) {
-      return { ok: true, value: byKey.get(key) };
+    const entry = byKey.get(key);
+    if (!entry) {
+      continue;
     }
+    if (entry.invalid) {
+      return fail('invalid-content');
+    }
+    return { ok: true, value: entry.value };
   }
   return { ok: true, value: null };
 }

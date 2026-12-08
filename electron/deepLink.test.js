@@ -263,6 +263,25 @@ describe('parseDeepLinkUrl (batch-star)', () => {
       parseDeepLinkUrl('github-stars-manager://batch-star?content=YWJj%205Li+&encoding=base64'),
       { ok: false, errorCode: 'invalid-content' },
     );
+
+    // Lower-priority invalid alias must not reject a valid higher-priority alias
+    assert.deepEqual(
+      parseDeepLinkUrl('github-stars-manager://batch-star?content=YWJj&text=%FF&encoding=base64'),
+      { ok: true, action: 'batch-star', content: 'abc' },
+    );
+    assert.deepEqual(
+      parseDeepLinkUrl('github-stars-manager://batch-star?text=%FF&content=YWJj&encoding=base64'),
+      { ok: true, action: 'batch-star', content: 'abc' },
+    );
+    // Selected invalid alias must still fail as invalid-content
+    assert.deepEqual(
+      parseDeepLinkUrl('github-stars-manager://batch-star?content=%FF&text=YWJj&encoding=base64'),
+      { ok: false, errorCode: 'invalid-content' },
+    );
+    assert.deepEqual(
+      parseDeepLinkUrl('github-stars-manager://batch-star?content=%20&text=%FF&encoding=base64'),
+      { ok: false, errorCode: 'invalid-content' },
+    );
   });
 
   it('rejects missing or whitespace-only content as missing-content', () => {
