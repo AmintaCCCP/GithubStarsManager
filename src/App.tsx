@@ -25,6 +25,7 @@ import { UpdateNotificationBanner } from './components/UpdateNotificationBanner'
 import { ProfileStatusBanners } from './components/ProfileStatusBanners';
 import { ListsPushIndicator } from './components/ListsPushIndicator';
 import { PluginPageHost } from './components/PluginPageHost';
+import { DeepLinkHost } from './components/DeepLinkHost';
 import { useBackendLifecycle } from './features/lifecycle/hooks/useBackendLifecycle';
 import { useAICacheMaintenance } from './hooks/useAICacheMaintenance';
 import type { AppState } from './types';
@@ -490,6 +491,7 @@ function App() {
       <>
         <ProfileStatusBanners />
         <LoginScreen />
+        <DeepLinkHost hasHydrated={hasHydrated} />
       </>
     );
   }
@@ -515,6 +517,7 @@ function App() {
       <SyncModeChoiceModal />
       <ListsPushIndicator />
       <PluginPageHost />
+      <DeepLinkHost hasHydrated={hasHydrated} />
     </div>
   );
 }

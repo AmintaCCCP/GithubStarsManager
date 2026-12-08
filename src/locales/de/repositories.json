@@ -326,5 +326,21 @@
   },
   "bulkActionToolbar": {
     "all-selected-archived-unstar-disabled": "Alle ausgewählten Repositories sind archiviert; Star kann nicht entfernt werden (GitHub-Einschränkung)"
+  },
+  "deepLink": {
+    "sign-in-required": "Bitte melden Sie sich zuerst bei GitHub an, um diesen Link zu verarbeiten.",
+    "starred-success": "{{repo}} mit Star markiert",
+    "already-starred": "{{repo}} ist bereits mit einem Star markiert",
+    "star-failed": "Star für {{repo}} konnte nicht hinzugefügt werden: {{error}}",
+    "sync-failed": "{{repo}} auf GitHub mit Star markiert, aber Backend-Synchronisierung fehlgeschlagen: {{error}}",
+    "invalid-url": "Ungültige Deep-Link-URL.",
+    "missing-repo": "Im Link wurde keine Repository-Adresse angegeben.",
+    "invalid-repo": "Die Repository-Adresse im Link ist kein gültiges GitHub-Repository.",
+    "invalid-star-param": "Ungültiger Star-Parameter im Link.",
+    "unsupported-action": "Nicht unterstützte Link-Aktion.",
+    "notification-title": "GitHub-Sterne-Verwaltung",
+    "missing-content": "Im Link wurde kein Artikelinhalt angegeben.",
+    "invalid-content": "Der Artikelinhalt im Link ist ungültig oder konnte nicht dekodiert werden.",
+    "content-too-large": "Der Artikelinhalt im Link überschreitet die maximal zulässige Länge."
   }
 }

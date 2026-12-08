@@ -326,5 +326,21 @@
   },
   "bulkActionToolbar": {
     "all-selected-archived-unstar-disabled": "選択されたリポジトリはすべてアーカイブ済みのため、スターを解除できません（GitHub の制限）"
+  },
+  "deepLink": {
+    "sign-in-required": "このリンクを処理するには、先に GitHub にサインインしてください。",
+    "starred-success": "{{repo}} にスターを付けました",
+    "already-starred": "{{repo}} はすでにスター済みです",
+    "star-failed": "{{repo}} へのスター追加に失敗しました: {{error}}",
+    "sync-failed": "GitHub で {{repo}} にスターを付けましたが、バックエンド同期に失敗しました: {{error}}",
+    "invalid-url": "無効なディープリンク URL です。",
+    "missing-repo": "リンクにリポジトリのアドレスが含まれていません。",
+    "invalid-repo": "リンク内のリポジトリのアドレスは有効な GitHub リポジトリではありません。",
+    "invalid-star-param": "リンク内のスターパラメーターが無効です。",
+    "unsupported-action": "サポートされていないリンク操作です。",
+    "notification-title": "GitHub スター管理",
+    "missing-content": "リンクに記事の内容が含まれていません。",
+    "invalid-content": "リンク内の記事の内容が無効であるか、デコードできませんでした。",
+    "content-too-large": "リンク内の記事の内容が最大文字数制限を超えています。"
   }
 }

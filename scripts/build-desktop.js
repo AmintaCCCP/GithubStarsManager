@@ -13,7 +13,7 @@ execSync('npm run build', { stdio: 'inherit' });
 // 2. Electron sources are committed under electron/ (main.js, preload.js, mcpLocalServer.js).
 // Do NOT overwrite them with a generated shell — MCP + preload require first-class sources.
 const electronDir = path.join(__dirname, '../electron');
-const required = ['main.js', 'preload.js', 'mcpLocalServer.js', 'desktopPrefs.js', 'package.json'];
+const required = ['main.js', 'preload.js', 'mcpLocalServer.js', 'desktopPrefs.js', 'deepLink.js', 'package.json'];
 for (const file of required) {
   const p = path.join(electronDir, file);
   if (!fs.existsSync(p)) {

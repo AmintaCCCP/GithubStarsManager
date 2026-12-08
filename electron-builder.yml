@@ -11,6 +11,11 @@ appId: com.github-stars-manager.app
 productName: GitHub Stars Manager
 copyright: Copyright © 2024 GitHub Stars Manager
 
+protocols:
+  - name: GitHub Stars Manager
+    schemes:
+      - github-stars-manager
+
 directories:
   output: release
   buildResources: build
