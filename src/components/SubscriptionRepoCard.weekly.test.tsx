@@ -18,6 +18,7 @@ vi.mock('../features/discovery/hooks/useDiscoveryRepoActions', () => ({
     isAnalyzing: false,
     isStarring: false,
     isStarred: false,
+    isArchived: false,
   }),
 }));
 

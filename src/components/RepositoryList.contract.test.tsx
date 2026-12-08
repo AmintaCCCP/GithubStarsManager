@@ -28,11 +28,15 @@ vi.mock('../hooks/useDialog', () => ({
   useDialog: () => ({ toast: mocks.toast, confirm: mocks.confirm }),
 }));
 
-vi.mock('../services/githubApi', () => ({
-  GitHubApiService: vi.fn(function GitHubApiService() {
-    return { unstarRepository: mocks.unstarRepository };
-  }),
-}));
+vi.mock('../services/githubApi', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../services/githubApi')>();
+  return {
+    ...actual,
+    GitHubApiService: vi.fn(function GitHubApiService() {
+      return { unstarRepository: mocks.unstarRepository };
+    }),
+  };
+});
 
 vi.mock('../services/aiService', () => ({
   AIService: vi.fn(),
@@ -63,8 +67,16 @@ vi.mock('./RepositoryCard', () => ({
 }));
 
 vi.mock('./BulkActionToolbar', () => ({
-  BulkActionToolbar: ({ repositories, onBulkAction }: { repositories: Repository[]; onBulkAction: (action: string, repos: Repository[]) => void }) => (
-    <div>
+  BulkActionToolbar: ({
+    repositories,
+    allSelectedArchived,
+    onBulkAction,
+  }: {
+    repositories: Repository[];
+    allSelectedArchived?: boolean;
+    onBulkAction: (action: string, repos: Repository[]) => void;
+  }) => (
+    <div data-all-archived={String(Boolean(allSelectedArchived))}>
       <button type="button" aria-label="contract-run-bulk-ai" onClick={() => void onBulkAction('ai-summary', repositories)}>AI</button>
       <button type="button" aria-label="contract-run-unstar" onClick={() => void onBulkAction('unstar', repositories)}>Unstar</button>
       <button type="button" aria-label="contract-run-restore" onClick={() => void onBulkAction('restore', repositories)}>Restore</button>
@@ -302,6 +314,20 @@ describe('RepositoryList repository workflow contracts', () => {
     expect(storeState.deleteRepository).toHaveBeenCalledTimes(1);
     expect(storeState.deleteRepository).toHaveBeenCalledWith(first.id);
     expect(storeState.deleteRepository).not.toHaveBeenCalledWith(second.id);
+  });
+
+  it('passes allSelectedArchived to BulkActionToolbar when only archived repositories are selected', async () => {
+    const archivedRepo = createRepository(1, { archived: true });
+    const activeRepo = createRepository(2, { archived: false });
+
+    const user = userEvent.setup();
+    renderWithRepositories([archivedRepo, activeRepo]);
+    await selectRepositories(user, [archivedRepo]);
+
+    expect(screen.getByRole('button', { name: 'contract-run-unstar' }).parentElement).toHaveAttribute('data-all-archived', 'true');
+
+    await user.click(screen.getByRole('button', { name: `select-${activeRepo.id}` }));
+    expect(screen.getByRole('button', { name: 'contract-run-unstar' }).parentElement).toHaveAttribute('data-all-archived', 'false');
   });
 
   it('retains completed AI results after the user stops a running batch', async () => {

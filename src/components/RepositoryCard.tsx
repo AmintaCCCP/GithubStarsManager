@@ -31,6 +31,7 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import { NO_LICENSE_SENTINEL, normalizeLicense } from '../utils/licenseFilter';
+import { isArchivedRepository } from '../utils/repositoryHealth';
 import { useRepositoryCardActions } from '../features/repositories/hooks/useRepositoryCardActions';
 import { useTranslatedDescription } from '../hooks/useTranslatedDescription';
 import { Button } from './ui/button';
@@ -232,6 +233,7 @@ interface OverflowActionRowProps {
   activeReleaseSources?: ReleaseSourceId[];
   externalReleaseSources?: ReleaseSourceId[];
   unstarring: boolean;
+  isArchived?: boolean;
   vectorSearchAvailable?: boolean;
   isFindingSimilar?: boolean;
   onFindSimilar?: () => void;
@@ -275,6 +277,7 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
   activeReleaseSources = [],
   externalReleaseSources = [],
   unstarring,
+  isArchived = false,
   vectorSearchAvailable = false,
   isFindingSimilar = false,
   onFindSimilar,
@@ -620,10 +623,20 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
               </DropdownMenuItem>
             ) : null}
             {hasActionsAboveUnstar ? <DropdownMenuSeparator /> : null}
-            <DropdownMenuItem className="text-destructive focus:text-destructive" disabled={unstarring} onSelect={() => void onUnstar()}>
+            <DropdownMenuItem
+              className="text-destructive focus:text-destructive"
+              disabled={unstarring || isArchived}
+              title={isArchived ? t('repositoryCard.archived-unstar-disabled-hint') : undefined}
+              onSelect={() => void onUnstar()}
+            >
               <StarOff className={`mr-2 h-3.5 w-3.5 ${unstarring ? 'animate-pulse' : ''}`} />
               {t('repositoryCard.unstar')}
             </DropdownMenuItem>
+            {isArchived ? (
+              <p className="px-2 pb-1 text-caption leading-snug text-tertiary">
+                {t('repositoryCard.archived-unstar-disabled-hint')}
+              </p>
+            ) : null}
           </DropdownMenuContent>
       </DropdownMenu>
     </div>
@@ -686,8 +699,10 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
     isAnalyzing,
     isFindingSimilar,
     isUnstarring: unstarring,
+    isArchived: isArchivedFromActions,
     vectorSearchAvailable,
   } = useRepositoryCardActions({ repository, allCategories });
+  const isArchived = isArchivedFromActions ?? isArchivedRepository(repository) === true;
 
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [readmeModalOpen, setReadmeModalOpen] = useState(false);
@@ -1302,6 +1317,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
                 activeReleaseSources={activeReleaseSources}
                 externalReleaseSources={externalReleaseSources}
                 unstarring={unstarring}
+                isArchived={isArchived}
                 vectorSearchAvailable={vectorSearchAvailable}
                 isFindingSimilar={isFindingSimilar}
                 onFindSimilar={handleFindSimilar}
@@ -1402,6 +1418,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
           activeReleaseSources={activeReleaseSources}
           externalReleaseSources={externalReleaseSources}
           unstarring={unstarring}
+          isArchived={isArchived}
           pluginActions={pluginActions.actions}
           pluginActionRunsRef={pluginActionRunsRef}
           runningPluginActionIds={runningPluginActionIds}
@@ -1708,6 +1725,7 @@ export const RepositoryCard = React.memo(RepositoryCardComponent, (prevProps, ne
     prevProps.repository.pushed_at === nextProps.repository.pushed_at &&
     prevProps.repository.language === nextProps.repository.language &&
     prevProps.repository.updated_at === nextProps.repository.updated_at &&
+    prevProps.repository.archived === nextProps.repository.archived &&
     prevProps.showAISummary === nextProps.showAISummary &&
     prevProps.searchQuery === nextProps.searchQuery &&
     prevProps.isSelected === nextProps.isSelected &&

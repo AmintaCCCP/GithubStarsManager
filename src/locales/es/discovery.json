@@ -152,7 +152,8 @@
     "the-ai-service-api-key-could-not-be-decrypted-or": "La clave API del servicio AI no se puede descifrar o está vacía. Vuelva a ingresarlo en la configuración y guarde la configuración.",
     "ai-service-configuration-is-incomplete-please-ch": "La configuración del servicio de IA está incompleta; verifique el punto final de la API, la clave y el nombre del modelo.",
     "ai-analysis-failed-please-check-ai-configuration": "El análisis de IA falló; verifique la configuración de IA y la conexión de red",
-    "ai-analysis-failed-please-check-your-ai-configur": "El análisis de IA falló, verifique la configuración de IA."
+    "ai-analysis-failed-please-check-your-ai-configur": "El análisis de IA falló, verifique la configuración de IA.",
+    "archived-repository-star-restricted": "Este repositorio está archivado. GitHub restringe las operaciones de Star/Unstar en repositorios archivados."
   },
   "useTelegramProbe": {
     "connected-parsed-messagecount-channel-messages-w": "Conexión exitosa: se analizaron {{messageCount}} mensajes del canal, incluidos {{repoCount}} enlaces al repositorio de GitHub.",

@@ -14,6 +14,7 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { Repository } from '../types';
 import { useAppStore, getAllCategories } from '../store/useAppStore';
 import { matchesCategory } from '../utils/categoryUtils';
+import { isArchivedRepository } from '../utils/repositoryHealth';
 import { sortRepositories } from '../utils/repoSearch';
 import { useRepositoryAnalysisJob } from '../features/repositories/hooks/useRepositoryAnalysisJob';
 import { useBulkRepositoryActions } from '../features/repositories/hooks/useBulkRepositoryActions';
@@ -188,6 +189,11 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   const selectedRepositories = useMemo(() =>
     filteredRepositories.filter(repo => selectedRepoIds.has(repo.id)),
     [filteredRepositories, selectedRepoIds]
+  );
+  const allSelectedArchived = useMemo(
+    () => selectedRepositories.length > 0
+      && selectedRepositories.every((repo) => isArchivedRepository(repo) === true),
+    [selectedRepositories],
   );
 
   // 使用 useMemo 缓存统计计数，避免每次渲染重新计算
@@ -790,6 +796,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
         <BulkActionToolbar
           selectedCount={selectedRepoIds.size}
           repositories={selectedRepositories}
+          allSelectedArchived={allSelectedArchived}
           onSelectAll={handleSelectAll}
           onDeselectAll={handleDeselectAll}
           onBulkAction={handleBulkAction}

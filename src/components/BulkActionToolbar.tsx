@@ -14,10 +14,12 @@ import { usePluginExporters } from '../plugins/hooks/usePluginExporters';
 import { pluginClient } from '../plugins/pluginClient';
 import { PluginIcon } from '../plugins/pluginIcons';
 import type { RegisteredPluginAction } from '../plugins/types';
+import { isArchivedRepository } from '../utils/repositoryHealth';
 
 interface BulkActionToolbarProps {
   selectedCount: number;
   repositories: Repository[];
+  allSelectedArchived?: boolean;
   onSelectAll: () => void;
   onDeselectAll: () => void;
   onBulkAction: (action: string, repos: Repository[]) => Promise<void>;
@@ -127,6 +129,7 @@ const PluginBulkMenu: React.FC<{
 export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
   selectedCount,
   repositories,
+  allSelectedArchived,
   onSelectAll,
   onDeselectAll,
   onBulkAction,
@@ -269,6 +272,15 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
   };
 
   const t = useT('app');
+  const isUnstarDisabledByArchive = allSelectedArchived ?? (
+    repositories.length > 0 && repositories.every((repo) => isArchivedRepository(repo) === true)
+  );
+
+  React.useEffect(() => {
+    if (isUnstarDisabledByArchive && showConfirm === 'unstar') {
+      setShowConfirm(null);
+    }
+  }, [isUnstarDisabledByArchive, showConfirm]);
 
   if (!shouldRender) return null;
 
@@ -322,9 +334,17 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
               type="button"
               variant="ghost"
               size="icon"
-              aria-label={t('bulkActionToolbar.unstar-selected-repositories')}
-              onClick={(e) => handleAction('unstar', e)}
-              disabled={isProcessing}
+              aria-label={isUnstarDisabledByArchive
+                ? t('repositories:bulkActionToolbar.all-selected-archived-unstar-disabled')
+                : t('bulkActionToolbar.unstar-selected-repositories')}
+              title={isUnstarDisabledByArchive
+                ? t('repositories:bulkActionToolbar.all-selected-archived-unstar-disabled')
+                : t('bulkActionToolbar.unstar-selected-repositories')}
+              onClick={(e) => {
+                if (isUnstarDisabledByArchive) return;
+                void handleAction('unstar', e);
+              }}
+              disabled={isProcessing || isUnstarDisabledByArchive}
               className={`size-control shrink-0 rounded-md p-0 ${
                 showConfirm === 'unstar'
                   ? 'bg-destructive-solid text-on-destructive hover:bg-destructive-solid'

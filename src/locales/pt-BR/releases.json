@@ -261,7 +261,8 @@
     "confirm-unstar": "Confirmar Cancelar Estrela",
     "cancel": "Cancelar",
     "confirm-unstar-2": "Confirmar cancelamento",
-    "are-you-sure-you-want-to-unstar-v1-this-will-rem": "Tem certeza de que deseja cancelar a estrela \"{{v1}}\"? Isso removerá o repositório da sua coleção GitHub."
+    "are-you-sure-you-want-to-unstar-v1-this-will-rem": "Tem certeza de que deseja cancelar a estrela \"{{v1}}\"? Isso removerá o repositório da sua coleção GitHub.",
+    "archived-star-disabled-hint": "Este repositório está arquivado; o GitHub restringe operações de Star/Unstar"
   },
   "useReleaseTimelineActions": {
     "all-marked-as-read": "Todos marcados como lidos",

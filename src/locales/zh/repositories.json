@@ -94,7 +94,8 @@
     "unsubscribe-from-releases-multi-source": "取消星标订阅（当前追踪来源：{{sources}}）",
     "tracked-by-external-release-sources": "已通过 {{sources}} 追踪 Release（点击开启星标订阅）",
     "starred-release-source-disabled": "星标订阅来源已关闭，请在 Release 来源设置中启用",
-    "tracked-by-external-release-sources-starred-disabled": "已通过 {{sources}} 追踪 Release（星标订阅来源已关闭）"
+    "tracked-by-external-release-sources-starred-disabled": "已通过 {{sources}} 追踪 Release（星标订阅来源已关闭）",
+    "archived-unstar-disabled-hint": "已归档仓库无法取消 Star（GitHub 限制）"
   },
   "repositoryEditModal": {
     "edit-repository-info": "编辑仓库信息",
@@ -207,7 +208,11 @@
     "successfully-unsubscribed-successcount-repositor": "成功取消 {{successCount}} 个仓库的版本发布订阅{{failures}}",
     "skipped-skippedcount-repositories-without-custom": "\n\n跳过 {{skippedCount}} 个没有自定义分类的仓库",
     "successfully-locked-categories-for-successcount": "成功锁定 {{successCount}} 个仓库的分类{{failures}}{{skipped}}",
-    "successfully-unlocked-categories-for-successcoun": "成功解锁 {{successCount}} 个仓库的分类{{failures}}"
+    "successfully-unlocked-categories-for-successcoun": "成功解锁 {{successCount}} 个仓库的分类{{failures}}",
+    "all-selected-archived": "所选仓库均已归档，GitHub 限制了对其的 Star/Unstar 操作。",
+    "archived-repositories-skipped_one": "\n已跳过 {{count}} 个已归档仓库（GitHub 限制了对其的 Star/Unstar 操作）：\n{{repos}}",
+    "archived-repositories-skipped_other": "\n已跳过 {{count}} 个已归档仓库（GitHub 限制了对其的 Star/Unstar 操作）：\n{{repos}}",
+    "failed-archived-reason": "{{repo}}（已归档，GitHub 限制 Star/Unstar）"
   },
   "useRepositoryAnalysisJob": {
     "stop-ai-analysis": "停止AI分析",
@@ -252,7 +257,8 @@
     "successfully-unstarred": "已成功取消 Star",
     "failed-to-unstar-repository-please-check-your-ne": "取消 Star 失败，请检查网络连接或重新登录。",
     "unsubscribed-starred-still-tracked-by-sources": "已取消星标订阅，但该仓库仍通过 {{sources}} 追踪 Release，如需停用请前往「发布 → 来源设置」管理。",
-    "starred-release-source-disabled": "星标订阅来源已关闭，请在 Release 来源设置中启用后再订阅。"
+    "starred-release-source-disabled": "星标订阅来源已关闭，请在 Release 来源设置中启用后再订阅。",
+    "archived-repository-star-restricted": "该仓库已归档，GitHub 限制了对其的 Star/Unstar 操作。"
   },
   "useRepositoryReleaseSheet": {
     "configure-a-github-token-in-settings-or-connect": "请先在设置中配置 GitHub Token，或连接后端服务。",
@@ -317,5 +323,8 @@
     "v1-days-years-years": "{{v1}} 天（约 {{years}} 年）",
     "repository-health-facts": "仓库概况",
     "these-are-objective-facts-with-no-overall-score": "以上为客观事实，不含健康总分。「未知」表示尚未获得该事实。"
+  },
+  "bulkActionToolbar": {
+    "all-selected-archived-unstar-disabled": "所选仓库均已归档，无法取消 Star（GitHub 限制）"
   }
 }

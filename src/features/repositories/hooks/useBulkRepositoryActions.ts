@@ -11,6 +11,8 @@ import { useAppStore } from '../../../store/useAppStore';
 import { useDialog } from '../../../hooks/useDialog';
 import { forceSyncToBackend } from '../../../services/autoSync';
 import { createGitHubApiService } from '../../../services/githubApiFactory';
+import { isGitHubArchivedRepositoryError } from '../../../services/githubApi';
+import { isArchivedRepository } from '../../../utils/repositoryHealth';
 import { computeCustomCategory, getAICategory, getDefaultCategory } from '../../../utils/categoryUtils';
 import {
   applyCategoryAssignment,
@@ -81,9 +83,18 @@ export const useBulkRepositoryActions = ({
       return false;
     }
 
+    if (repositories.length === 0) return false;
+
+    const archivedRepos = repositories.filter((repo) => isArchivedRepository(repo) === true);
+    const unstarTargets = repositories.filter((repo) => isArchivedRepository(repo) !== true);
+    if (unstarTargets.length === 0) {
+      toast(t('useBulkRepositoryActions.all-selected-archived'), 'warning');
+      return false;
+    }
+
     const confirmed = await confirm(
       t('useBulkRepositoryActions.unstar-confirmation'),
-      t('useBulkRepositoryActions.are-you-sure-you-want-to-unstar-v1-repositories', { v1: repositories.length }),
+      t('useBulkRepositoryActions.are-you-sure-you-want-to-unstar-v1-repositories', { v1: unstarTargets.length }),
       { type: 'danger', confirmText: t('useBulkRepositoryActions.unstar') },
     );
     if (!confirmed) return false;
@@ -92,14 +103,20 @@ export const useBulkRepositoryActions = ({
     const successIds: number[] = [];
     const failedRepositories: string[] = [];
 
-    for (const repository of repositories) {
+    for (const repository of unstarTargets) {
       try {
         const [owner, name] = repository.full_name.split('/');
         await githubApi.unstarRepository(owner, name);
         successIds.push(repository.id);
       } catch (error) {
         console.error(`Failed to unstar ${repository.full_name}:`, error);
-        failedRepositories.push(repository.full_name);
+        if (isGitHubArchivedRepositoryError(error)) {
+          failedRepositories.push(
+            t('useBulkRepositoryActions.failed-archived-reason', { repo: repository.full_name }),
+          );
+        } else {
+          failedRepositories.push(repository.full_name);
+        }
       }
     }
 
@@ -109,9 +126,15 @@ export const useBulkRepositoryActions = ({
 
     await forceSyncToBackend();
     const failures = formatFailures(language, failedRepositories);
+    const skippedArchived = archivedRepos.length > 0
+      ? t('useBulkRepositoryActions.archived-repositories-skipped', {
+        count: archivedRepos.length,
+        repos: archivedRepos.map((repo) => repo.full_name).join('\n'),
+      })
+      : '';
     toast(
-      t('useBulkRepositoryActions.successfully-unstarred-v1-repositories-failures', { v1: successIds.length, failures: failures }),
-      failedRepositories.length > 0 ? 'error' : 'success',
+      `${t('useBulkRepositoryActions.successfully-unstarred-v1-repositories-failures', { v1: successIds.length, failures })}${skippedArchived}`,
+      failedRepositories.length > 0 ? 'error' : (archivedRepos.length > 0 ? 'warning' : 'success'),
     );
     return true;
   }, [confirm, deleteRepository, githubToken, language, t, toast]);

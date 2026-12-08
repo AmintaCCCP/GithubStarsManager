@@ -379,6 +379,19 @@ export class GitHubTokenPermissionError extends Error {
     this.name = 'GitHubTokenPermissionError';
   }
 }
+
+/** GitHub rejected a star/unstar mutation because the repository is archived and read-only. */
+export class GitHubArchivedRepositoryError extends Error {
+  constructor(message = 'Repository was archived so is read-only.') {
+    super(message);
+    this.name = 'GitHubArchivedRepositoryError';
+  }
+}
+
+/** Type guard for GitHubArchivedRepositoryError (handles cross-realm instances by name). */
+export function isGitHubArchivedRepositoryError(error: unknown): error is GitHubArchivedRepositoryError {
+  return error instanceof GitHubArchivedRepositoryError || (error instanceof Error && error.name === 'GitHubArchivedRepositoryError');
+}
 // Sentinel for 401s produced by the backend proxy's own auth middleware (its
 // body carries code: 'UNAUTHORIZED'). Kept distinct from the GitHub sentinel
 // so callers can tell a stale backend API key from a dead GitHub token.
@@ -685,11 +698,16 @@ export class GitHubApiService {
         this.log403Failure('API request failed: rate limit exceeded', { method, endpoint, status: response.status, durationMs });
         throw new Error(`GitHub API rate limit exceeded. Resets at ${resetDate}`);
       }
+      let body403: { message?: string } | null = null;
       if (response.status === 403) {
-        const body = await response.clone().json().catch(() => null) as { message?: string } | null;
-        if (body?.message === 'Resource not accessible by personal access token') {
+        body403 = await response.clone().json().catch(() => null) as { message?: string } | null;
+        if (body403?.message === 'Resource not accessible by personal access token') {
           this.log403Failure('API request failed: token permission', { method, endpoint, status: response.status, durationMs });
           throw new GitHubTokenPermissionError();
+        }
+        if (typeof body403?.message === 'string' && /\barchived\b/i.test(body403.message)) {
+          this.log403Failure(body403.message, { method, endpoint, status: response.status, durationMs });
+          throw new GitHubArchivedRepositoryError(body403.message);
         }
       }
 
@@ -699,8 +717,10 @@ export class GitHubApiService {
         const failureMeta = { method, endpoint, status: response.status, durationMs };
         if (response.status === 403) {
           // 与 log403Failure 的键约定一致：失败原因取响应体 message，不同成因各自 warn 一次。
-          const failureBody = await response.clone().json().catch(() => null) as { message?: string } | null;
-          this.log403Failure(failureBody?.message || 'API request failed', failureMeta);
+          const failureMessage = typeof body403?.message === 'string' && body403.message
+            ? body403.message
+            : 'API request failed';
+          this.log403Failure(failureMessage, failureMeta);
         } else {
           logger.warn('githubApi', 'API request failed', failureMeta);
         }
@@ -1723,16 +1743,39 @@ export class GitHubApiService {
     }
   }
 
+  private async mutateStarredRepository(owner: string, repo: string, method: 'PUT' | 'DELETE'): Promise<void> {
+    try {
+      await this.makeRequest<void>(`/user/starred/${owner}/${repo}`, { method });
+    } catch (error) {
+      if (isGitHubArchivedRepositoryError(error)) {
+        throw error;
+      }
+      if (error instanceof Error && error.message.startsWith('GitHub API error: 403 ')) {
+        // Skip the diagnostic probe when remaining quota is below the low-quota wait threshold (< 100),
+        // otherwise makeRequest() would block until X-RateLimit-Reset instead of returning the 403 immediately.
+        if (this.rateLimitRemaining !== null && this.rateLimitRemaining < 100) {
+          throw error;
+        }
+        let repoDetail: { archived?: boolean } | null = null;
+        try {
+          repoDetail = await this.makeRequest<{ archived?: boolean }>(`/repos/${owner}/${repo}`);
+        } catch {
+          // Best-effort probe failed; rethrow the original 403 error below.
+        }
+        if (repoDetail?.archived === true) {
+          throw new GitHubArchivedRepositoryError();
+        }
+      }
+      throw error;
+    }
+  }
+
   async unstarRepository(owner: string, repo: string): Promise<void> {
-    await this.makeRequest<void>(`/user/starred/${owner}/${repo}`, {
-      method: 'DELETE',
-    });
+    await this.mutateStarredRepository(owner, repo, 'DELETE');
   }
 
   async starRepository(owner: string, repo: string): Promise<void> {
-    await this.makeRequest<void>(`/user/starred/${owner}/${repo}`, {
-      method: 'PUT',
-    });
+    await this.mutateStarredRepository(owner, repo, 'PUT');
   }
 
   /** GitHub returns 204 for a starred repository and 404 when it is not starred. */

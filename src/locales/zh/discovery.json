@@ -152,7 +152,8 @@
     "the-ai-service-api-key-could-not-be-decrypted-or": "AI服务的API密钥无法解密或为空，请在设置中重新输入并保存该配置。",
     "ai-service-configuration-is-incomplete-please-ch": "AI服务配置不完整，请检查API端点、密钥和模型名称。",
     "ai-analysis-failed-please-check-ai-configuration": "AI分析失败，请检查AI配置和网络连接",
-    "ai-analysis-failed-please-check-your-ai-configur": "AI分析失败，请检查AI配置。"
+    "ai-analysis-failed-please-check-your-ai-configur": "AI分析失败，请检查AI配置。",
+    "archived-repository-star-restricted": "该仓库已归档，GitHub 限制了对其的 Star/Unstar 操作。"
   },
   "useTelegramProbe": {
     "connected-parsed-messagecount-channel-messages-w": "连接成功：解析到 {{messageCount}} 条频道消息，其中 {{repoCount}} 个 GitHub 仓库链接。",

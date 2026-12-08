@@ -94,7 +94,8 @@
     "unsubscribe-from-releases-multi-source": "スター通知を解除（追跡中のソース：{{sources}}）",
     "tracked-by-external-release-sources": "{{sources}} で Release を追跡中（クリックしてスター購読を追加）",
     "starred-release-source-disabled": "スター購読ソースが無効です（リリースソース設定で有効化）",
-    "tracked-by-external-release-sources-starred-disabled": "{{sources}} で Release を追跡中（スター購読ソースは無効）"
+    "tracked-by-external-release-sources-starred-disabled": "{{sources}} で Release を追跡中（スター購読ソースは無効）",
+    "archived-unstar-disabled-hint": "アーカイブ済みリポジトリはスターを解除できません（GitHub の制限）"
   },
   "repositoryEditModal": {
     "edit-repository-info": "倉庫情報の編集",
@@ -207,7 +208,11 @@
     "successfully-unsubscribed-successcount-repositor": "{{successCount}} ウェアハウスのバージョン公開サブスクリプション {{failures}} が正常にキャンセルされました",
     "skipped-skippedcount-repositories-without-custom": "カスタム カテゴリのない {{skippedCount}} リポジトリをスキップします",
     "successfully-locked-categories-for-successcount": "{{successCount}} 倉庫のカテゴリ {{failures}}{{skipped}} が正常にロックされました",
-    "successfully-unlocked-categories-for-successcoun": "{{successCount}} 倉庫のカテゴリ{{failures}}のロックを正常に解除しました"
+    "successfully-unlocked-categories-for-successcoun": "{{successCount}} 倉庫のカテゴリ{{failures}}のロックを正常に解除しました",
+    "all-selected-archived": "選択されたリポジトリはすべてアーカイブ済みのため、GitHub により Star/Unstar 操作が制限されています。",
+    "archived-repositories-skipped_one": "\nアーカイブ済みのリポジトリ {{count}} 件をスキップしました（GitHub により Star/Unstar 操作が制限されています）：\n{{repos}}",
+    "archived-repositories-skipped_other": "\nアーカイブ済みのリポジトリ {{count}} 件をスキップしました（GitHub により Star/Unstar 操作が制限されています）：\n{{repos}}",
+    "failed-archived-reason": "{{repo}}（アーカイブ済み、GitHub により Star/Unstar が制限されています）"
   },
   "useRepositoryAnalysisJob": {
     "stop-ai-analysis": "AI解析を停止する",
@@ -252,7 +257,8 @@
     "successfully-unstarred": "スターは正常にキャンセルされました",
     "failed-to-unstar-repository-please-check-your-ne": "スターのキャンセルに失敗しました。ネットワーク接続を確認するか、再度ログインしてください。",
     "unsubscribed-starred-still-tracked-by-sources": "スター購読を解除しましたが、このリポジトリは {{sources}} によって引き続き追跡されています。「リリース → ソース設定」で管理できます。",
-    "starred-release-source-disabled": "スター購読ソースが無効です。先にリリースソース設定で有効にしてください。"
+    "starred-release-source-disabled": "スター購読ソースが無効です。先にリリースソース設定で有効にしてください。",
+    "archived-repository-star-restricted": "このリポジトリはアーカイブ済みのため、GitHub により Star/Unstar 操作が制限されています。"
   },
   "useRepositoryReleaseSheet": {
     "configure-a-github-token-in-settings-or-connect": "最初に設定で GitHub トークンを構成するか、バックエンド サービスに接続してください。",
@@ -317,5 +323,8 @@
     "v1-days-years-years": "{{v1}} 日（約 {{years}} 年）",
     "repository-health-facts": "リポジトリの概要",
     "these-are-objective-facts-with-no-overall-score": "これらは客観的な事実であり、総合スコアはありません。「不明」はまだ取得していないことを意味します。"
+  },
+  "bulkActionToolbar": {
+    "all-selected-archived-unstar-disabled": "選択されたリポジトリはすべてアーカイブ済みのため、スターを解除できません（GitHub の制限）"
   }
 }

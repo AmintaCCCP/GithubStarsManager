@@ -6,9 +6,11 @@ import { useAppStore, getAllCategories } from '../../../store/useAppStore';
 import { analyzeRepository, createFailedAnalysisResult } from '../../../services/aiAnalysisHelper';
 import { forceSyncToBackend } from '../../../services/autoSync';
 import { createGitHubApiService } from '../../../services/githubApiFactory';
+import { isGitHubArchivedRepositoryError } from '../../../services/githubApi';
 import { useDialog } from '../../../hooks/useDialog';
 import { applyDiscoveryAnalysisFailure, applyDiscoveryAnalysisSuccess } from '../../repositories/application/discoveryRepoPatches';
 import { findIdentityMatch } from '../../../utils/repositoryIdentity';
+import { isArchivedRepository } from '../../../utils/repositoryHealth';
 
 export interface UseDiscoveryRepoActionsOptions {
   repo: DiscoveryRepo;
@@ -21,6 +23,7 @@ export interface DiscoveryRepoActions {
   isAnalyzing: boolean;
   isStarring: boolean;
   isStarred: boolean;
+  isArchived: boolean;
   optimisticStarred: boolean | null;
 }
 
@@ -78,9 +81,18 @@ export const useDiscoveryRepoActions = ({ repo }: UseDiscoveryRepoActionsOptions
   // 必须按 GitHub 身份判定（id 优先，合成 id 的名称兜底），不能只比 full_name：
   // 旧仓库被改名/删除后，其旧名可能被另一个仓库复用，仅比名称会把后者误判为
   // 已 Star，从而挡住用户 Star 它的操作。
-  const isStarredComputed = useMemo(() => {
-    return findIdentityMatch(repo, repositories) !== undefined;
-  }, [repositories, repo]);
+  const matchedLocalRepo = useMemo(
+    () => findIdentityMatch(repo, repositories),
+    [repositories, repo],
+  );
+  const isStarredComputed = matchedLocalRepo !== undefined;
+  const isArchived = useMemo(() => {
+    const repoArchived = isArchivedRepository(repo);
+    if (repoArchived !== undefined) {
+      return repoArchived;
+    }
+    return matchedLocalRepo ? isArchivedRepository(matchedLocalRepo) === true : false;
+  }, [repo, matchedLocalRepo]);
 
   // 优先使用乐观状态，否则使用计算状态
   const isStarred = optimisticStarred !== null ? optimisticStarred : isStarredComputed;
@@ -89,6 +101,10 @@ export const useDiscoveryRepoActions = ({ repo }: UseDiscoveryRepoActionsOptions
   // View 确认按钮负责清 unstarConfirmOpen/pendingUnstarAction 后调用本方法。
   const executeUnstar = useCallback(async () => {
     if (!githubToken) return;
+    if (isArchived) {
+      toast(t('useDiscoveryRepoActions.archived-repository-star-restricted'), 'warning');
+      return;
+    }
 
     setIsStarring(true);
 
@@ -118,16 +134,24 @@ export const useDiscoveryRepoActions = ({ repo }: UseDiscoveryRepoActionsOptions
       // 操作失败，回滚乐观状态
       setOptimisticStarred(null);
       console.error('Failed to unstar repository:', error);
-      const errorMessage = t('useDiscoveryRepoActions.failed-to-unstar-repository-please-check-your-ne');
-      toast(errorMessage, 'error');
+      if (isGitHubArchivedRepositoryError(error)) {
+        toast(t('useDiscoveryRepoActions.archived-repository-star-restricted'), 'warning');
+      } else {
+        const errorMessage = t('useDiscoveryRepoActions.failed-to-unstar-repository-please-check-your-ne');
+        toast(errorMessage, 'error');
+      }
     } finally {
       setIsStarring(false);
     }
-  }, [githubToken, repo, repositories, deleteRepository, t, toast]);
+  }, [githubToken, isArchived, repo, repositories, deleteRepository, t, toast]);
 
   // 添加Star（取消Star路径由 View 确认 Modal 承担，不在本方法内）
   const star = useCallback(async (onStar?: (repo: DiscoveryRepo) => void) => {
     if (!githubToken || isStarring) return;
+    if (isArchived) {
+      toast(t('useDiscoveryRepoActions.archived-repository-star-restricted'), 'warning');
+      return;
+    }
 
     setIsStarring(true);
 
@@ -156,12 +180,16 @@ export const useDiscoveryRepoActions = ({ repo }: UseDiscoveryRepoActionsOptions
       // 操作失败，回滚乐观状态
       setOptimisticStarred(null);
       console.error('Failed to star repository:', error);
-      const errorMessage = t('useDiscoveryRepoActions.failed-to-star-repository-please-check-your-netw');
-      toast(errorMessage, 'error');
+      if (isGitHubArchivedRepositoryError(error)) {
+        toast(t('useDiscoveryRepoActions.archived-repository-star-restricted'), 'warning');
+      } else {
+        const errorMessage = t('useDiscoveryRepoActions.failed-to-star-repository-please-check-your-netw');
+        toast(errorMessage, 'error');
+      }
     } finally {
       setIsStarring(false);
     }
-  }, [githubToken, isStarring, repo, t, toast, addRepository]);
+  }, [githubToken, isArchived, isStarring, repo, t, toast, addRepository]);
 
   // 单卡 AI 分析（无 forceSync、成功无 toast、重新分析无 confirm——与 RepositoryCard 不同，勿"补齐"）
   const analyze = useCallback(async (onAnalyzed?: (repo: DiscoveryRepo) => void) => {
@@ -249,6 +277,7 @@ export const useDiscoveryRepoActions = ({ repo }: UseDiscoveryRepoActionsOptions
     isAnalyzing,
     isStarring,
     isStarred,
+    isArchived,
     optimisticStarred,
-  }), [analyze, star, executeUnstar, isAnalyzing, isStarring, isStarred, optimisticStarred]);
+  }), [analyze, star, executeUnstar, isAnalyzing, isStarring, isStarred, isArchived, optimisticStarred]);
 };

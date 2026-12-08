@@ -261,7 +261,8 @@
     "confirm-unstar": "확인 취소 별표",
     "cancel": "취소",
     "confirm-unstar-2": "취소 확인",
-    "are-you-sure-you-want-to-unstar-v1-this-will-rem": "별표 \"{{v1}}\"을(를) 취소하시겠습니까? 그러면 GitHub 컬렉션에서 저장소가 제거됩니다."
+    "are-you-sure-you-want-to-unstar-v1-this-will-rem": "별표 \"{{v1}}\"을(를) 취소하시겠습니까? 그러면 GitHub 컬렉션에서 저장소가 제거됩니다.",
+    "archived-star-disabled-hint": "이 저장소는 보관됨 상태이며, GitHub에서 Star/Unstar 작업을 제한하고 있습니다"
   },
   "useReleaseTimelineActions": {
     "all-marked-as-read": "모두 읽음으로 표시됨",

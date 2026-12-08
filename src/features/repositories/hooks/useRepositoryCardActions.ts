@@ -12,6 +12,8 @@ import { EmbeddingClient, VectorSearchService } from '../../../services/vectorSe
 import { analyzeRepository, createFailedAnalysisResult } from '../../../services/aiAnalysisHelper';
 import { forceSyncToBackend } from '../../../services/autoSync';
 import { createGitHubApiService } from '../../../services/githubApiFactory';
+import { isGitHubArchivedRepositoryError } from '../../../services/githubApi';
+import { isArchivedRepository } from '../../../utils/repositoryHealth';
 import { logger } from '../../../services/logger';
 import {
   formatReleaseSourceLabels,
@@ -40,6 +42,7 @@ export interface RepositoryCardActions {
   isAnalyzing: boolean;
   isFindingSimilar: boolean;
   isUnstarring: boolean;
+  isArchived: boolean;
   vectorSearchAvailable: boolean;
 }
 
@@ -54,6 +57,7 @@ export const useRepositoryCardActions = ({
   const t = useT('repositories');
   const repoId = repository.id;
   const repoFullName = repository.full_name;
+  const isArchived = isArchivedRepository(repository) === true;
   const isStarredSourceEnabled = useAppStore(
     useCallback(
       (state) => getCachedActiveReleaseSourceIndex({
@@ -450,6 +454,14 @@ export const useRepositoryCardActions = ({
       return;
     }
 
+    if (isArchived) {
+      toast(
+        t('useRepositoryCardActions.archived-repository-star-restricted'),
+        'warning',
+      );
+      return;
+    }
+
     const confirmMessage = t('useRepositoryCardActions.are-you-sure-you-want-to-unstar-v1-this-will-rem', { v1: repository.full_name });
 
     if (!await confirm(
@@ -473,14 +485,17 @@ export const useRepositoryCardActions = ({
       toast(t('useRepositoryCardActions.successfully-unstarred'), 'success');
     } catch (error) {
       console.error('Failed to unstar repository:', error);
+      const isArchivedError = isGitHubArchivedRepositoryError(error);
       toast(
-        t('useRepositoryCardActions.failed-to-unstar-repository-please-check-your-ne'),
-        'error',
+        isArchivedError
+          ? t('useRepositoryCardActions.archived-repository-star-restricted')
+          : t('useRepositoryCardActions.failed-to-unstar-repository-please-check-your-ne'),
+        isArchivedError ? 'warning' : 'error',
       );
     } finally {
       setIsUnstarring(false);
     }
-  }, [confirm, deleteRepository, githubToken, repository, toast, t]);
+  }, [confirm, deleteRepository, githubToken, isArchived, repository, toast, t]);
 
   return useMemo(() => ({
     analyze,
@@ -495,12 +510,14 @@ export const useRepositoryCardActions = ({
     isAnalyzing: isLocallyAnalyzing || isStoreAnalyzing,
     isFindingSimilar,
     isUnstarring,
+    isArchived,
     vectorSearchAvailable,
   }), [
     activeReleaseSources,
     analyze,
     externalReleaseSources,
     findSimilar,
+    isArchived,
     isFindingSimilar,
     isLocallyAnalyzing,
     isStarredSourceEnabled,

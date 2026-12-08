@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Repository } from '../../../types';
+import { GitHubArchivedRepositoryError } from '../../../services/githubApi';
 import { useBulkRepositoryActions } from './useBulkRepositoryActions';
 import { useAppStore } from '../../../store/useAppStore';
 
@@ -20,11 +21,15 @@ vi.mock('../../../hooks/useDialog', () => ({
   useDialog: () => ({ toast: mocks.toast, confirm: mocks.confirm }),
 }));
 
-vi.mock('../../../services/githubApi', () => ({
-  GitHubApiService: vi.fn(function GitHubApiService() {
-    return { unstarRepository: mocks.unstarRepository };
-  }),
-}));
+vi.mock('../../../services/githubApi', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../services/githubApi')>();
+  return {
+    ...actual,
+    GitHubApiService: vi.fn(function GitHubApiService() {
+      return { unstarRepository: mocks.unstarRepository };
+    }),
+  };
+});
 
 vi.mock('../../../services/autoSync', () => ({
   forceSyncToBackend: mocks.forceSyncToBackend,
@@ -108,6 +113,113 @@ describe('useBulkRepositoryActions', () => {
     expect(storeState.deleteRepository).not.toHaveBeenCalledWith(second.id);
     expect(mocks.forceSyncToBackend).toHaveBeenCalledTimes(1);
     expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('失败 (1 个)'), 'error');
+  });
+
+  it('aborts batch unstar early without confirm or API calls when all selected repositories are archived', async () => {
+    const archivedA = repository(1, { archived: true });
+    const archivedB = repository(2, { archived: true });
+    const { result } = renderActions();
+
+    let completed = true;
+    await act(async () => {
+      completed = await result.current.unstar([archivedA, archivedB]);
+    });
+
+    expect(completed).toBe(false);
+    expect(mocks.confirm).not.toHaveBeenCalled();
+    expect(mocks.unstarRepository).not.toHaveBeenCalled();
+    expect(storeState.deleteRepository).not.toHaveBeenCalled();
+    expect(mocks.forceSyncToBackend).not.toHaveBeenCalled();
+    expect(mocks.toast).toHaveBeenCalledWith(
+      '所选仓库均已归档，GitHub 限制了对其的 Star/Unstar 操作。',
+      'warning',
+    );
+  });
+
+  it('skips archived repositories in mixed selections, confirms only unstarTargets, and reports skipped repos', async () => {
+    const active = repository(1, { archived: false });
+    const unknownState = repository(2, { archived: undefined });
+    const archived = repository(3, { archived: true });
+    const { result } = renderActions();
+
+    let completed = false;
+    await act(async () => {
+      completed = await result.current.unstar([active, unknownState, archived]);
+    });
+
+    expect(completed).toBe(true);
+    expect(mocks.confirm).toHaveBeenCalledWith(
+      '取消Star确认',
+      '确定要取消 2 个仓库的 Star 吗？此操作不可撤销！',
+      expect.any(Object),
+    );
+    expect(mocks.unstarRepository).toHaveBeenCalledTimes(2);
+    expect(mocks.unstarRepository).toHaveBeenCalledWith('owner', 'repository-1');
+    expect(mocks.unstarRepository).toHaveBeenCalledWith('owner', 'repository-2');
+    expect(storeState.deleteRepository).toHaveBeenCalledTimes(2);
+    expect(storeState.deleteRepository).not.toHaveBeenCalledWith(archived.id);
+    expect(mocks.forceSyncToBackend).toHaveBeenCalledTimes(1);
+    expect(mocks.toast).toHaveBeenCalledWith(
+      expect.stringContaining('已跳过 1 个已归档仓库（GitHub 限制了对其的 Star/Unstar 操作）：\nowner/repository-3'),
+      'warning',
+    );
+  });
+
+  it('uses singular and plural English skipped-archived copy for 1 vs 2 archived repositories', async () => {
+    storeState.language = 'en' as unknown as typeof storeState.language;
+    const active = repository(1, { archived: false });
+    const archivedOne = repository(2, { archived: true });
+    const archivedTwo = repository(3, { archived: true });
+    const { result } = renderActions();
+
+    await act(async () => {
+      await result.current.unstar([active, archivedOne]);
+    });
+    expect(mocks.toast).toHaveBeenLastCalledWith(
+      expect.stringContaining('Skipped 1 archived repository (GitHub restricts Star/Unstar operations):\nowner/repository-2'),
+      'warning',
+    );
+
+    await act(async () => {
+      await result.current.unstar([active, archivedOne, archivedTwo]);
+    });
+    expect(mocks.toast).toHaveBeenLastCalledWith(
+      expect.stringContaining('Skipped 2 archived repositories (GitHub restricts Star/Unstar operations):\nowner/repository-2\nowner/repository-3'),
+      'warning',
+    );
+  });
+
+  it('shows a success toast when all selected repositories are unstarred without archived skips or failures', async () => {
+    const active = repository(1, { archived: false });
+    const { result } = renderActions();
+
+    let completed = false;
+    await act(async () => {
+      completed = await result.current.unstar([active]);
+    });
+
+    expect(completed).toBe(true);
+    expect(mocks.toast).toHaveBeenCalledWith('成功取消 1 个仓库的 Star', 'success');
+  });
+
+  it('records archived failure reason when remote unstar throws GitHubArchivedRepositoryError', async () => {
+    const active = repository(1, { archived: false });
+    const staleArchived = repository(2, { archived: undefined });
+    mocks.unstarRepository
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new GitHubArchivedRepositoryError());
+    const { result } = renderActions();
+
+    await act(async () => {
+      await result.current.unstar([active, staleArchived]);
+    });
+
+    expect(storeState.deleteRepository).toHaveBeenCalledTimes(1);
+    expect(storeState.deleteRepository).toHaveBeenCalledWith(active.id);
+    expect(mocks.toast).toHaveBeenCalledWith(
+      expect.stringContaining('owner/repository-2（已归档，GitHub 限制 Star/Unstar）'),
+      'error',
+    );
   });
 
   it('restores original fields through the pure patch and syncs exactly once', async () => {

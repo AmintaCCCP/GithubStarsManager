@@ -94,7 +94,8 @@
     "unsubscribe-from-releases-multi-source": "Se désabonner des notifications étoilées (suivi via : {{sources}})",
     "tracked-by-external-release-sources": "Suivi via {{sources}} (cliquer pour ajouter l'abonnement étoilé)",
     "starred-release-source-disabled": "Source de releases étoilées désactivée (activer dans les paramètres des sources)",
-    "tracked-by-external-release-sources-starred-disabled": "Suivi via {{sources}} (source de releases étoilées désactivée)"
+    "tracked-by-external-release-sources-starred-disabled": "Suivi via {{sources}} (source de releases étoilées désactivée)",
+    "archived-unstar-disabled-hint": "Impossible de retirer l'étoile d'un dépôt archivé (restriction GitHub)"
   },
   "repositoryEditModal": {
     "edit-repository-info": "Modifier les informations de l'entrepôt",
@@ -207,7 +208,11 @@
     "successfully-unsubscribed-successcount-repositor": "L'abonnement à la publication de versions{{failures}} de {{successCount}} entrepôts a été annulé avec succès.",
     "skipped-skippedcount-repositories-without-custom": "Ignorer {{skippedCount}} dépôts sans catégories personnalisées",
     "successfully-locked-categories-for-successcount": "Catégories {{failures}}{{skipped}} verrouillées avec succès pour {{successCount}} entrepôts",
-    "successfully-unlocked-categories-for-successcoun": "Catégories débloquées avec succès{{failures}} pour {{successCount}} entrepôts"
+    "successfully-unlocked-categories-for-successcoun": "Catégories débloquées avec succès{{failures}} pour {{successCount}} entrepôts",
+    "all-selected-archived": "Tous les dépôts sélectionnés sont archivés. GitHub restreint les opérations Star/Unstar sur les dépôts archivés.",
+    "archived-repositories-skipped_one": "\n{{count}} dépôt archivé ignoré (GitHub restreint les opérations Star/Unstar) :\n{{repos}}",
+    "archived-repositories-skipped_other": "\n{{count}} dépôts archivés ignorés (GitHub restreint les opérations Star/Unstar) :\n{{repos}}",
+    "failed-archived-reason": "{{repo}} (archivé, GitHub restreint Star/Unstar)"
   },
   "useRepositoryAnalysisJob": {
     "stop-ai-analysis": "Arrêter l'analyse de l'IA",
@@ -252,7 +257,8 @@
     "successfully-unstarred": "Étoile annulée avec succès",
     "failed-to-unstar-repository-please-check-your-ne": "Échec de l'annulation de Star, veuillez vérifier la connexion réseau ou vous reconnecter.",
     "unsubscribed-starred-still-tracked-by-sources": "Abonnement étoilé retiré, mais ce dépôt reste suivi via {{sources}}. Gérez-le dans Releases → Paramètres des sources.",
-    "starred-release-source-disabled": "La source de releases étoilées est désactivée. Activez-la d'abord dans les paramètres des sources de releases."
+    "starred-release-source-disabled": "La source de releases étoilées est désactivée. Activez-la d'abord dans les paramètres des sources de releases.",
+    "archived-repository-star-restricted": "Ce dépôt est archivé. GitHub restreint les opérations Star/Unstar sur les dépôts archivés."
   },
   "useRepositoryReleaseSheet": {
     "configure-a-github-token-in-settings-or-connect": "Veuillez d'abord configurer le jeton GitHub dans les paramètres ou vous connecter au service backend.",
@@ -317,5 +323,8 @@
     "v1-days-years-years": "{{v1}} jours (~{{years}} ans)",
     "repository-health-facts": "Aperçu du dépôt",
     "these-are-objective-facts-with-no-overall-score": "Ce sont des faits objectifs, sans score global. « Inconnu » signifie que le fait n’a pas encore été obtenu."
+  },
+  "bulkActionToolbar": {
+    "all-selected-archived-unstar-disabled": "Tous les dépôts sélectionnés sont archivés et ne peuvent pas perdre leur étoile (restriction GitHub)"
   }
 }

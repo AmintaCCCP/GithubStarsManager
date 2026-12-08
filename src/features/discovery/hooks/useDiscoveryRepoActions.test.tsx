@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DiscoveryRepo } from '../../../types';
+import { GitHubArchivedRepositoryError } from '../../../services/githubApi';
 import { discoveryRepoToRepository, useDiscoveryRepoActions } from './useDiscoveryRepoActions';
 
 const mocks = vi.hoisted(() => ({
@@ -36,12 +37,16 @@ vi.mock('../../../services/autoSync', () => ({
   forceSyncToBackend: mocks.forceSyncToBackend,
 }));
 
-vi.mock('../../../services/githubApi', () => ({
-  GitHubApiService: class {
-    starRepository = mocks.starRepository;
-    unstarRepository = mocks.unstarRepository;
-  },
-}));
+vi.mock('../../../services/githubApi', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../services/githubApi')>();
+  return {
+    ...actual,
+    GitHubApiService: class {
+      starRepository = mocks.starRepository;
+      unstarRepository = mocks.unstarRepository;
+    },
+  };
+});
 
 const repo: DiscoveryRepo = {
   id: 7,
@@ -75,7 +80,7 @@ const createStoreState = () => ({
   activeAIConfig: 'ai-config',
   language: 'zh' as const,
   customCategories: [],
-  repositories: [] as { id: number; full_name: string }[],
+  repositories: [] as { id: number; full_name: string; archived?: boolean }[],
   updateDiscoveryRepo: vi.fn(),
   addRepository: vi.fn(),
   deleteRepository: vi.fn(),
@@ -271,6 +276,49 @@ describe('useDiscoveryRepoActions.star', () => {
     expect(result.current.isStarred).toBe(false); // repositories fixture 不含该仓库，乐观态已清
     expect(result.current.isStarring).toBe(false);
   });
+
+  it('pre-guards star when the discovery repo or matched local repo is archived', async () => {
+    const { result: archivedCardResult } = renderHook(() =>
+      useDiscoveryRepoActions({ repo: { ...repo, archived: true } }),
+    );
+    expect(archivedCardResult.current.isArchived).toBe(true);
+
+    await act(async () => { await archivedCardResult.current.star(); });
+    expect(mocks.starRepository).not.toHaveBeenCalled();
+    expect(storeState.addRepository).not.toHaveBeenCalled();
+    expect(mocks.toast).toHaveBeenCalledWith(
+      '该仓库已归档，GitHub 限制了对其的 Star/Unstar 操作。',
+      'warning',
+    );
+
+    vi.clearAllMocks();
+    storeState.repositories = [{ id: repo.id, full_name: repo.full_name, archived: true }];
+    const { result: matchedLocalArchivedResult } = renderHook(() =>
+      useDiscoveryRepoActions({ repo: { ...repo, archived: undefined } }),
+    );
+    expect(matchedLocalArchivedResult.current.isArchived).toBe(true);
+    await act(async () => { await matchedLocalArchivedResult.current.star(); });
+    expect(mocks.starRepository).not.toHaveBeenCalled();
+    expect(mocks.toast).toHaveBeenCalledWith(
+      '该仓库已归档，GitHub 限制了对其的 Star/Unstar 操作。',
+      'warning',
+    );
+  });
+
+  it('rolls back optimisticStarred and shows archived restriction toast when star rejects with GitHubArchivedRepositoryError', async () => {
+    mocks.starRepository.mockRejectedValue(new GitHubArchivedRepositoryError());
+    const { result } = renderHook(() => useDiscoveryRepoActions({ repo }));
+
+    await act(async () => { await result.current.star(); });
+
+    expect(result.current.optimisticStarred).toBeNull();
+    expect(storeState.addRepository).not.toHaveBeenCalled();
+    expect(mocks.forceSyncToBackend).not.toHaveBeenCalled();
+    expect(mocks.toast).toHaveBeenCalledWith(
+      '该仓库已归档，GitHub 限制了对其的 Star/Unstar 操作。',
+      'warning',
+    );
+  });
 });
 
 describe('useDiscoveryRepoActions.executeUnstar', () => {
@@ -342,6 +390,53 @@ describe('useDiscoveryRepoActions.executeUnstar', () => {
     expect(storeState.deleteRepository).not.toHaveBeenCalled();
     expect(mocks.forceSyncToBackend).not.toHaveBeenCalled();
     expect(mocks.toast).toHaveBeenCalledWith('取消 Star 失败，请检查网络连接或 GitHub Token 权限。', 'error');
+  });
+
+  it('prefers explicit discovery repo archived=false over stale local archived=true', async () => {
+    mocks.unstarRepository.mockResolvedValue(undefined);
+    const unarchivedDiscoveryRepo: DiscoveryRepo = { ...repo, archived: false };
+    storeState.repositories = [{ id: repo.id, full_name: repo.full_name, archived: true }];
+    const { result } = renderHook(() => useDiscoveryRepoActions({ repo: unarchivedDiscoveryRepo }));
+    expect(result.current.isArchived).toBe(false);
+
+    await act(async () => { await result.current.executeUnstar(); });
+
+    expect(mocks.unstarRepository).toHaveBeenCalledWith('owner', 'discovered-repo');
+    expect(storeState.deleteRepository).toHaveBeenCalledWith(repo.id);
+    expect(mocks.forceSyncToBackend).toHaveBeenCalledTimes(1);
+    expect(mocks.toast).not.toHaveBeenCalled();
+  });
+
+  it('pre-guards executeUnstar when the repo or matched local repo is archived', async () => {
+    storeState.repositories = [{ id: repo.id, full_name: repo.full_name, archived: true }];
+    const { result } = renderHook(() => useDiscoveryRepoActions({ repo }));
+    expect(result.current.isArchived).toBe(true);
+
+    await act(async () => { await result.current.executeUnstar(); });
+
+    expect(mocks.unstarRepository).not.toHaveBeenCalled();
+    expect(storeState.deleteRepository).not.toHaveBeenCalled();
+    expect(mocks.forceSyncToBackend).not.toHaveBeenCalled();
+    expect(mocks.toast).toHaveBeenCalledWith(
+      '该仓库已归档，GitHub 限制了对其的 Star/Unstar 操作。',
+      'warning',
+    );
+  });
+
+  it('rolls back optimisticStarred and shows archived restriction toast when executeUnstar rejects with GitHubArchivedRepositoryError', async () => {
+    mocks.unstarRepository.mockRejectedValue(new GitHubArchivedRepositoryError());
+    storeState.repositories = [{ id: repo.id, full_name: repo.full_name, archived: false }];
+    const { result } = renderHook(() => useDiscoveryRepoActions({ repo }));
+
+    await act(async () => { await result.current.executeUnstar(); });
+
+    expect(result.current.optimisticStarred).toBeNull();
+    expect(storeState.deleteRepository).not.toHaveBeenCalled();
+    expect(mocks.forceSyncToBackend).not.toHaveBeenCalled();
+    expect(mocks.toast).toHaveBeenCalledWith(
+      '该仓库已归档，GitHub 限制了对其的 Star/Unstar 操作。',
+      'warning',
+    );
   });
 });
 

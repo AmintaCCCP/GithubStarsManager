@@ -152,7 +152,8 @@
     "the-ai-service-api-key-could-not-be-decrypted-or": "The AI service API key could not be decrypted or is empty. Please re-enter and save the configuration in settings.",
     "ai-service-configuration-is-incomplete-please-ch": "AI service configuration is incomplete. Please check the API endpoint, key, and model name.",
     "ai-analysis-failed-please-check-ai-configuration": "AI analysis failed, please check AI configuration and network connection",
-    "ai-analysis-failed-please-check-your-ai-configur": "AI analysis failed. Please check your AI configuration."
+    "ai-analysis-failed-please-check-your-ai-configur": "AI analysis failed. Please check your AI configuration.",
+    "archived-repository-star-restricted": "This repository is archived. GitHub restricts Star/Unstar operations on archived repositories."
   },
   "useTelegramProbe": {
     "connected-parsed-messagecount-channel-messages-w": "Connected: parsed {{messageCount}} channel messages with {{repoCount}} GitHub repo links.",

@@ -152,7 +152,8 @@
     "the-ai-service-api-key-could-not-be-decrypted-or": "AI 서비스의 API 키를 복호화할 수 없거나 비어 있습니다. 설정에 다시 입력하고 구성을 저장하세요.",
     "ai-service-configuration-is-incomplete-please-ch": "AI 서비스 구성이 불완전합니다. API 엔드포인트, 키, 모델명을 확인하세요.",
     "ai-analysis-failed-please-check-ai-configuration": "AI 분석에 실패했습니다. AI 구성 및 네트워크 연결을 확인하세요.",
-    "ai-analysis-failed-please-check-your-ai-configur": "AI 분석에 실패했습니다. AI 구성을 확인해주세요."
+    "ai-analysis-failed-please-check-your-ai-configur": "AI 분석에 실패했습니다. AI 구성을 확인해주세요.",
+    "archived-repository-star-restricted": "이 저장소는 보관됨 상태이며, GitHub에서 Star/Unstar 작업을 제한하고 있습니다."
   },
   "useTelegramProbe": {
     "connected-parsed-messagecount-channel-messages-w": "연결 성공: {{repoCount}} GitHub 저장소 링크를 포함하여 {{messageCount}} 채널 메시지가 구문 분석되었습니다.",
