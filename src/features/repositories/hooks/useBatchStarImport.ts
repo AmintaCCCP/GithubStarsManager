@@ -53,7 +53,13 @@ export function useBatchStarImport() {
   const [isTranslating, setIsTranslating] = useState(false);
   const [translationError, setTranslationError] = useState('');
   const [translationsVisible, setTranslationsVisible] = useState(false);
-  const busyRef = useRef(false);
+  const resolvingRef = useRef(false);
+  const starringRef = useRef(false);
+  const translatingRef = useRef(false);
+  const previewRunIdRef = useRef(0);
+
+  const isNonPreviewBusy = () => starringRef.current || translatingRef.current;
+  const isAnyBusy = () => resolvingRef.current || starringRef.current || translatingRef.current;
 
   /** Clears the translation cache, failure message and visible-translation flag. */
   const resetTranslations = useCallback(() => {
@@ -64,34 +70,44 @@ export function useBatchStarImport() {
 
   /** Parses pasted text into candidate repositories and resolves their live
    *  details and star status without touching the GitHub account. */
-  const preview = useCallback(async (text: string) => {
-    if (busyRef.current) return;
+  const preview = useCallback(async (text: string, options?: { supersede?: boolean }) => {
+    if (isNonPreviewBusy()) return;
+    if (resolvingRef.current && !options?.supersede) return;
+    const runId = ++previewRunIdRef.current;
     setInputError('');
     setSyncError('');
     setRows([]);
     resetTranslations();
     if (!githubToken) {
+      resolvingRef.current = false;
+      setIsResolving(false);
       setInputError('sign-in');
       return;
     }
 
     const extracted = extractRepositoryCandidates(text);
     if (extracted.inputErrors.length > 0) {
+      resolvingRef.current = false;
+      setIsResolving(false);
       setInputError(extracted.inputErrors[0].code);
       return;
     }
     const candidates = extracted.candidates.filter(candidate => candidate.status !== 'duplicate');
     setDuplicateCount(extracted.stats.duplicates);
     if (candidates.length === 0) {
+      resolvingRef.current = false;
+      setIsResolving(false);
       setInputError('no-repositories');
       return;
     }
     if (candidates.length > MAX_CANDIDATES) {
+      resolvingRef.current = false;
+      setIsResolving(false);
       setInputError('too-many-repositories');
       return;
     }
 
-    busyRef.current = true;
+    resolvingRef.current = true;
     setIsResolving(true);
     try {
       const api = createGitHubApiService(githubToken);
@@ -99,6 +115,7 @@ export function useBatchStarImport() {
       const canonicalNames = new Set<string>();
       let canonicalDuplicates = 0;
       for (let start = 0; start < candidates.length; start += RESOLVE_BATCH_SIZE) {
+        if (previewRunIdRef.current !== runId) return;
         const batch = candidates.slice(start, start + RESOLVE_BATCH_SIZE);
         const batchRows = await Promise.all(batch.map(async (candidate): Promise<BatchStarRow> => {
           if (candidate.status === 'invalid') {
@@ -124,6 +141,7 @@ export function useBatchStarImport() {
             };
           }
         }));
+        if (previewRunIdRef.current !== runId) return;
         for (const row of batchRows) {
           const canonicalName = row.detail?.full_name.toLowerCase();
           if (canonicalName && canonicalNames.has(canonicalName)) {
@@ -137,14 +155,16 @@ export function useBatchStarImport() {
         setRows([...resolved]);
       }
     } finally {
-      busyRef.current = false;
-      setIsResolving(false);
+      if (previewRunIdRef.current === runId) {
+        resolvingRef.current = false;
+        setIsResolving(false);
+      }
     }
   }, [githubToken, language, resetTranslations]);
 
   /** Flips the selection of a starable row; other statuses cannot be toggled. */
   const toggleRow = useCallback((index: number) => {
-    if (busyRef.current) return;
+    if (isAnyBusy()) return;
     setRows(current => current.map((row, rowIndex) =>
       rowIndex === index && row.status === 'ready'
         ? { ...row, selected: !row.selected }
@@ -154,7 +174,7 @@ export function useBatchStarImport() {
 
   /** Selects every starable row, leaving starred and unavailable rows untouched. */
   const selectAll = useCallback(() => {
-    if (busyRef.current) return;
+    if (isAnyBusy()) return;
     setRows(current => current.map(row =>
       row.status === 'ready' ? { ...row, selected: true } : row
     ));
@@ -162,7 +182,7 @@ export function useBatchStarImport() {
 
   /** Inverts the selection of every starable row. */
   const invertSelection = useCallback(() => {
-    if (busyRef.current) return;
+    if (isAnyBusy()) return;
     setRows(current => current.map(row =>
       row.status === 'ready' ? { ...row, selected: !row.selected } : row
     ));
@@ -171,7 +191,7 @@ export function useBatchStarImport() {
   /** Drops the preview results together with every transient error and
    *  translation state. */
   const clearPreview = useCallback(() => {
-    if (busyRef.current) return;
+    if (isAnyBusy()) return;
     setRows([]);
     setInputError('');
     setSyncError('');
@@ -185,7 +205,7 @@ export function useBatchStarImport() {
    * 同语言或译文为空的描述保持原文。
    */
   const toggleTranslations = useCallback(async () => {
-    if (busyRef.current) return;
+    if (isAnyBusy()) return;
     if (translationsVisible) {
       setTranslationsVisible(false);
       return;
@@ -200,7 +220,7 @@ export function useBatchStarImport() {
       targets.push({ fullName: detail.full_name, description: detail.description });
     });
     if (targets.length > 0) {
-      busyRef.current = true;
+      translatingRef.current = true;
       setIsTranslating(true);
       setTranslationError('');
       try {
@@ -225,7 +245,7 @@ export function useBatchStarImport() {
         setTranslationError(error instanceof Error ? error.message : String(error));
         return;
       } finally {
-        busyRef.current = false;
+        translatingRef.current = false;
         setIsTranslating(false);
       }
     }
@@ -236,12 +256,12 @@ export function useBatchStarImport() {
    *  independently, then syncs the store to the backend when at least one
    *  star succeeded. */
   const starSelected = useCallback(async () => {
-    if (busyRef.current || !githubToken) return;
+    if (isAnyBusy() || !githubToken) return;
     const selected = rows.map((row, index) => ({ row, index }))
       .filter(({ row }) => row.status === 'ready' && row.selected && row.detail);
     if (selected.length === 0) return;
 
-    busyRef.current = true;
+    starringRef.current = true;
     setIsStarring(true);
     setSyncError('');
     const api = createGitHubApiService(githubToken);
@@ -283,7 +303,7 @@ export function useBatchStarImport() {
         }
       }
     } finally {
-      busyRef.current = false;
+      starringRef.current = false;
       setIsStarring(false);
     }
   }, [addRepository, githubToken, language, rows]);

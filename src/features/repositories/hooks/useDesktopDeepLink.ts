@@ -21,9 +21,33 @@ import type { Repository } from '../../../types';
 
 const MAX_HANDLED_IDS = 500;
 
+let pendingEventsBuffer: DeepLinkEvent[] = [];
+let activeEventHandler: ((event: DeepLinkEvent) => void) | null = null;
+let consumePendingInFlight: Promise<void> | null = null;
+
+function flushBufferedEvents(): void {
+  if (!activeEventHandler || pendingEventsBuffer.length === 0) return;
+  const events = pendingEventsBuffer;
+  pendingEventsBuffer = [];
+  for (const event of events) {
+    activeEventHandler(event);
+  }
+}
+
+export function resetDesktopDeepLinkBufferForTests(): void {
+  pendingEventsBuffer = [];
+  activeEventHandler = null;
+  consumePendingInFlight = null;
+}
+
 export interface DeepLinkPreviewRequest {
   id: string;
   text: string;
+}
+
+interface InitiatingSession {
+  token: string;
+  userId: number | null;
 }
 
 export interface UseDesktopDeepLinkOptions {
@@ -59,6 +83,7 @@ export function useDesktopDeepLink({ hasHydrated }: UseDesktopDeepLinkOptions): 
   const [previewRequest, setPreviewRequest] = useState<DeepLinkPreviewRequest | null>(null);
   const handledIdsRef = useRef<Set<string>>(new Set());
   const starQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const mountedRef = useRef(true);
 
   const closePreview = useCallback(() => {
     setPreviewRequest(null);
@@ -72,16 +97,22 @@ export function useDesktopDeepLink({ hasHydrated }: UseDesktopDeepLinkOptions): 
     });
   }, []);
 
-  const processStarEvent = useCallback(async (event: DeepLinkAddRepoEvent) => {
-    const { isAuthenticated, githubToken, language, repositories, addRepository } = useAppStore.getState();
-    const activeLanguage = language || 'en';
+  const processStarEvent = useCallback(async (event: DeepLinkAddRepoEvent, session: InitiatingSession) => {
+    const initial = useAppStore.getState();
+    const activeLanguage = initial.language || 'en';
     const t = makeT(activeLanguage, 'repositories');
 
-    if (!isAuthenticated || !githubToken) {
-      void desktopBridge.show();
-      const message = t('deepLink.sign-in-required');
-      dialogRef.current?.toast(message, 'error');
-      notify(activeLanguage, message);
+    const isSessionActive = (): boolean => {
+      if (!mountedRef.current) return false;
+      const current = useAppStore.getState();
+      return (
+        current.isAuthenticated &&
+        current.githubToken === session.token &&
+        (current.user?.id ?? null) === session.userId
+      );
+    };
+
+    if (!isSessionActive()) {
       return;
     }
 
@@ -95,16 +126,20 @@ export function useDesktopDeepLink({ hasHydrated }: UseDesktopDeepLinkOptions): 
     const [owner, repo] = parts;
 
     try {
-      const api = createGitHubApiService(githubToken);
+      const api = createGitHubApiService(session.token);
       const detail = await api.getRepositoryDetails(owner, repo);
+      if (!isSessionActive()) return;
+
       const alreadyStarred = await api.isRepositoryStarred(detail.owner.login, detail.name);
+      if (!isSessionActive()) return;
 
       if (alreadyStarred) {
+        const current = useAppStore.getState();
         const existing = findIdentityMatch(
           { id: detail.id, full_name: detail.full_name },
-          repositories,
+          current.repositories,
         );
-        addRepository({
+        current.addRepository({
           ...detail,
           starred_at: existing?.starred_at ?? new Date().toISOString(),
         } as Repository);
@@ -122,17 +157,21 @@ export function useDesktopDeepLink({ hasHydrated }: UseDesktopDeepLinkOptions): 
       }
 
       await api.starRepository(detail.owner.login, detail.name);
-      addRepository({
+      if (!isSessionActive()) return;
+
+      useAppStore.getState().addRepository({
         ...detail,
         starred_at: new Date().toISOString(),
       } as Repository);
 
       try {
         await forceSyncToBackend({ reportFailures: true });
+        if (!isSessionActive()) return;
         const body = t('deepLink.starred-success', { repo: detail.full_name });
         dialogRef.current?.toast(body, 'success');
         notify(activeLanguage, body);
       } catch (syncError) {
+        if (!isSessionActive()) return;
         logger.warn('deepLink', 'Starred repository via deep link, but backend sync failed', {
           repo: detail.full_name,
           error: syncError instanceof Error ? syncError.message : String(syncError),
@@ -143,6 +182,7 @@ export function useDesktopDeepLink({ hasHydrated }: UseDesktopDeepLinkOptions): 
         notify(activeLanguage, body);
       }
     } catch (error) {
+      if (!isSessionActive()) return;
       logger.errorFromError('deepLink', 'Failed to star repository from deep link', error, {
         repo: event.repositoryFullName,
       });
@@ -168,7 +208,7 @@ export function useDesktopDeepLink({ hasHydrated }: UseDesktopDeepLinkOptions): 
       }
     }
 
-    const { isAuthenticated, githubToken, language } = useAppStore.getState();
+    const { isAuthenticated, githubToken, user, language } = useAppStore.getState();
     const activeLanguage = language || 'en';
     const t = makeT(activeLanguage, 'repositories');
 
@@ -197,32 +237,60 @@ export function useDesktopDeepLink({ hasHydrated }: UseDesktopDeepLinkOptions): 
       return;
     }
 
+    const session: InitiatingSession = {
+      token: githubToken,
+      userId: user?.id ?? null,
+    };
+
     // Serialize star=true requests so rapid deep links never race forceSyncToBackend.
     starQueueRef.current = starQueueRef.current
       .catch(() => undefined)
-      .then(() => processStarEvent(event));
+      .then(() => processStarEvent(event, session));
   }, [notify, processStarEvent]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!hasHydrated || !deepLinkBridge.isSupported()) {
       return;
     }
 
-    let active = true;
-    const unsubscribe = deepLinkBridge.onOpen((event) => {
-      if (!active) return;
-      handleEvent(event);
-    });
+    activeEventHandler = handleEvent;
+    flushBufferedEvents();
 
-    void deepLinkBridge.consumePending().then((events) => {
-      if (!active) return;
-      for (const event of events) {
-        handleEvent(event);
+    const unsubscribe = deepLinkBridge.onOpen((event) => {
+      if (activeEventHandler) {
+        activeEventHandler(event);
+      } else {
+        pendingEventsBuffer.push(event);
       }
     });
 
+    if (!consumePendingInFlight) {
+      consumePendingInFlight = deepLinkBridge
+        .consumePending()
+        .then((events) => {
+          if (events.length === 0) return;
+          pendingEventsBuffer.push(...events);
+          flushBufferedEvents();
+        })
+        .catch((error: unknown) => {
+          logger.errorFromError('deepLink', 'Failed to consume pending deep links', error);
+        })
+        .finally(() => {
+          consumePendingInFlight = null;
+        });
+    }
+
     return () => {
-      active = false;
+      if (activeEventHandler === handleEvent) {
+        activeEventHandler = null;
+      }
       unsubscribe();
     };
   }, [hasHydrated, handleEvent]);

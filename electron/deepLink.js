@@ -5,8 +5,9 @@ const path = require('node:path');
 const DEEP_LINK_SCHEME = 'github-stars-manager';
 const MAX_DEEP_LINK_URL_LENGTH = 2048;
 const MAX_ADD_REPO_PARAM_LENGTH = 2048;
-const MAX_BATCH_STAR_CONTENT_LENGTH = 512 * 1024;
-const MAX_RAW_URL_LENGTH = 1024 * 1024;
+const MAX_BATCH_STAR_CONTENT_LENGTH = 10 * 1024 * 1024;
+// Percent-encoding UTF-8 CJK text can expand each character up to 9 ASCII chars.
+const MAX_RAW_URL_LENGTH = MAX_BATCH_STAR_CONTENT_LENGTH * 9 + 4096;
 
 const ADD_REPO_ACTIONS = new Set([
   'add-repo',
@@ -36,7 +37,23 @@ const STAR_PARAM_KEYS = ['star', 'starred', 'addStar', 'autoStar'];
 
 const STAR_TRUE_VALUES = new Set(['true', '1', 'yes', 'y', 'on']);
 const STAR_FALSE_VALUES = new Set(['false', '0', 'no', 'n', 'off']);
-const PLAIN_ENCODINGS = new Set(['', 'plain', 'utf8', 'utf-8']);
+const PLAIN_ENCODINGS = new Set([
+  '',
+  'plain',
+  'text',
+  'txt',
+  'utf8',
+  'utf-8',
+  'markdown',
+  'md',
+  'html',
+  'raw',
+  'url',
+  'uri',
+  'urlencode',
+  'urlencoded',
+  'percent',
+]);
 
 const RESERVED_GITHUB_ROOTS = new Set([
   'about',
@@ -203,21 +220,23 @@ function decodeBase64Content(rawContent, isBase64Url) {
     return fail('missing-content');
   }
 
+  // Unencoded `+` in query strings is parsed as a space by URLSearchParams.
+  const candidate = isBase64Url ? trimmed : trimmed.replace(/ /g, '+');
   const pattern = isBase64Url ? BASE64URL_RE : BASE64_RE;
-  if (!pattern.test(trimmed)) {
+  if (!pattern.test(candidate)) {
     return fail('invalid-content');
   }
 
-  if (trimmed.length % 4 === 1) {
+  if (candidate.length % 4 === 1) {
     return fail('invalid-content');
   }
-  if (trimmed.includes('=') && trimmed.length % 4 !== 0) {
+  if (candidate.includes('=') && candidate.length % 4 !== 0) {
     return fail('invalid-content');
   }
 
   let normalized = isBase64Url
-    ? trimmed.replace(/-/g, '+').replace(/_/g, '/')
-    : trimmed;
+    ? candidate.replace(/-/g, '+').replace(/_/g, '/')
+    : candidate;
   const remainder = normalized.length % 4;
   if (remainder !== 0) {
     normalized += '='.repeat(4 - remainder);
@@ -379,10 +398,24 @@ function sanitizeDeepLinkPreview(rawUrl) {
   if (typeof rawUrl !== 'string') {
     return `<${typeof rawUrl}>`;
   }
-  const singleLine = rawUrl.replace(/[\x00-\x1f\x7f]+/g, ' ').trim();
-  const queryIndex = singleLine.indexOf('?');
-  const head = queryIndex >= 0 ? `${singleLine.slice(0, queryIndex)}?<redacted>` : singleLine;
-  return head.length > 120 ? `${head.slice(0, 120)}…` : head;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) {
+    return '<empty>';
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === `${DEEP_LINK_SCHEME}:`) {
+      const action = normalizeAction(parsed);
+      const safeAction = ACCEPTED_ACTIONS.has(action) ? action : '<unsupported-action>';
+      const suffix = parsed.search ? '?<redacted>' : parsed.hash ? '#<redacted>' : '';
+      return `${DEEP_LINK_SCHEME}://${safeAction}${suffix}`;
+    }
+    return `${parsed.protocol}//<redacted>`;
+  } catch {
+    return trimmed.toLowerCase().startsWith(`${DEEP_LINK_SCHEME}:`)
+      ? `${DEEP_LINK_SCHEME}://<redacted>`
+      : '<invalid-url>';
+  }
 }
 
 function createDeepLinkCoordinator({

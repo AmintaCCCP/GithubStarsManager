@@ -194,7 +194,7 @@ describe('parseDeepLinkUrl (batch-star)', () => {
       });
     }
 
-    for (const enc of ['', 'plain', 'utf8', 'UTF-8']) {
+    for (const enc of ['', 'plain', 'text', 'txt', 'utf8', 'UTF-8', 'markdown', 'MD', 'html', 'raw', 'urlencoded']) {
       const url = `github-stars-manager://batch-star?content=${encodeURIComponent(markdown)}&encoding=${encodeURIComponent(enc)}`;
       assert.deepEqual(parseDeepLinkUrl(url), {
         ok: true,
@@ -204,13 +204,44 @@ describe('parseDeepLinkUrl (batch-star)', () => {
     }
   });
 
-  it('decodes UTF-8 base64 and base64url content accurately', () => {
+  it('accepts long percent-encoded CJK markdown articles within the decoded limit', () => {
+    const longBody = '中'.repeat(120_000) + '\nhttps://github.com/facebook/react';
+    const url = `github-stars-manager://batch-star?content=${encodeURIComponent(longBody)}&encoding=plain`;
+    assert.ok(Buffer.byteLength(longBody, 'utf8') < 512 * 1024);
+    assert.ok(url.length > 1024 * 1024);
+    const parsed = parseDeepLinkUrl(url);
+    assert.deepEqual(parsed, {
+      ok: true,
+      action: 'batch-star',
+      content: longBody,
+    });
+  });
+
+  it('accepts long markdown articles larger than 512 KiB', () => {
+    const longBody = `${'# 仓库推荐\n- https://github.com/facebook/react\n'.repeat(15000)}`;
+    assert.ok(longBody.length > 512 * 1024);
+    assert.ok(longBody.length < MAX_BATCH_STAR_CONTENT_LENGTH);
+    const parsed = parseDeepLinkUrl(
+      `github-stars-manager://batch-star?content=${encodeURIComponent(longBody)}&encoding=markdown`,
+    );
+    assert.deepEqual(parsed, {
+      ok: true,
+      action: 'batch-star',
+      content: longBody,
+    });
+  });
+
+  it('decodes UTF-8 base64 and base64url content accurately (including unencoded plus signs)', () => {
     const markdown = '## 每日精选 🚀\nhttps://github.com/vercel/next.js\nhttps://github.com/tailwindlabs/tailwindcss\n';
     const b64 = Buffer.from(markdown, 'utf8').toString('base64');
     const b64Url = Buffer.from(markdown, 'utf8').toString('base64url');
 
     assert.deepEqual(
       parseDeepLinkUrl(`github-stars-manager://batch-star?content=${encodeURIComponent(b64)}&encoding=base64`),
+      { ok: true, action: 'batch-star', content: markdown },
+    );
+    assert.deepEqual(
+      parseDeepLinkUrl(`github-stars-manager://batch-star?content=${b64}&encoding=base64`),
       { ok: true, action: 'batch-star', content: markdown },
     );
     assert.deepEqual(
@@ -424,5 +455,27 @@ describe('createDeepLinkCoordinator', () => {
       contentLength: secretArticle.length,
     });
     assert.ok(!JSON.stringify(logs[0]).includes('SECRET_ARTICLE_LINE'));
+  });
+
+  it('redacts fragments, non-allowlisted paths, and userinfo in diagnostic logs for rejected URLs', () => {
+    const logs = [];
+    const coordinator = createDeepLinkCoordinator({
+      onLog: (entry) => logs.push(entry),
+    });
+
+    coordinator.handleRawUrl('github-stars-manager://batch-star#content=PRIVATE_ARTICLE_FRAGMENT');
+    coordinator.handleRawUrl('https://user:secret@example.com/private-path#SECRET_FRAG');
+    coordinator.handleRawUrl('github-stars-manager://secret-action/private-token?foo=bar');
+
+    assert.equal(logs.length, 3);
+    assert.equal(logs[0].data.errorCode, 'missing-content');
+    assert.ok(!JSON.stringify(logs[0]).includes('PRIVATE_ARTICLE_FRAGMENT'));
+    assert.equal(logs[1].data.errorCode, 'invalid-url');
+    assert.ok(!JSON.stringify(logs[1]).includes('secret'));
+    assert.ok(!JSON.stringify(logs[1]).includes('private-path'));
+    assert.ok(!JSON.stringify(logs[1]).includes('SECRET_FRAG'));
+    assert.equal(logs[2].data.errorCode, 'unsupported-action');
+    assert.ok(!JSON.stringify(logs[2]).includes('secret-action'));
+    assert.ok(!JSON.stringify(logs[2]).includes('private-token'));
   });
 });

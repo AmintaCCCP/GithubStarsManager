@@ -32,7 +32,7 @@ import type {
   RepositoryImportExtractionResult,
 } from '../types/repositoryImport';
 
-const DEFAULT_MAX_INPUT_LENGTH = 512 * 1024;
+const DEFAULT_MAX_INPUT_LENGTH = 10 * 1024 * 1024;
 const DEFAULT_MAX_VALUES = 20_000;
 const DEFAULT_MAX_DEPTH = 32;
 

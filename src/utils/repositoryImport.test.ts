@@ -324,6 +324,16 @@ describe('extractRepositoryCandidates — 边界与本地数据', () => {
     });
   });
 
+  it('extracts repositories from long articles larger than 512 KiB by default', () => {
+    const padding = '这是一个很长的技术文章段落，介绍各种开源项目与实战经验。\n'.repeat(25_000);
+    const article = `${padding}\n推荐项目：https://github.com/facebook/react\n`;
+    expect(article.length).toBeGreaterThan(512 * 1024);
+
+    const result = extractRepositoryCandidates(article);
+    expect(result.inputErrors).toEqual([]);
+    expect(result.candidates.map((candidate) => candidate.repositoryFullName)).toEqual(['facebook/react']);
+  });
+
   it('rejects oversized input before scanning', () => {
     const result = extractRepositoryCandidates('https://github.com/foo/bar', { maxInputLength: 10 });
     expect(result.candidates).toEqual([]);

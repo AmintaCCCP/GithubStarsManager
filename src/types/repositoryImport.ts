@@ -121,7 +121,7 @@ export interface RepositoryImportExtractionOptions {
    * 这是纯函数输入，不做任何 IO。
    */
   localRepositoryFullNames?: ReadonlySet<string>;
-  /** 输入最大长度（JavaScript 字符串长度），超出则报 `input-too-large` 并放弃扫描。默认 524288。 */
+  /** 输入最大长度（JavaScript 字符串长度），超出则报 `input-too-large` 并放弃扫描。默认 10485760。 */
   maxInputLength?: number;
   /** 递归扫描 JSON 时最多处理多少个字符串值，防止病态输入。默认 20000。 */
   maxValues?: number;

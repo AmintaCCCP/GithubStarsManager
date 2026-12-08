@@ -1,13 +1,15 @@
+import { StrictMode } from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Repository } from '../../../types';
 import type { DeepLinkEvent } from '../../../services/electronProxy';
-import { useDesktopDeepLink } from './useDesktopDeepLink';
+import { resetDesktopDeepLinkBufferForTests, useDesktopDeepLink } from './useDesktopDeepLink';
 
 const mocks = vi.hoisted(() => {
   const storeState = {
     isAuthenticated: true,
     githubToken: 'ghp_test_token',
+    user: { id: 1001, login: 'alice' } as { id: number; login: string } | null,
     language: 'en',
     repositories: [] as Repository[],
     addRepository: vi.fn(),
@@ -121,8 +123,10 @@ function makeRepoDetail(overrides: Partial<Repository> = {}): Repository {
 describe('useDesktopDeepLink', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetDesktopDeepLinkBufferForTests();
     mocks.storeState.isAuthenticated = true;
     mocks.storeState.githubToken = 'ghp_test_token';
+    mocks.storeState.user = { id: 1001, login: 'alice' };
     mocks.storeState.language = 'en';
     mocks.storeState.repositories = [];
     mocks.useOptionalDialog.mockImplementation(() => ({ toast: mocks.toast, confirm: vi.fn() }));
@@ -454,4 +458,202 @@ describe('useDesktopDeepLink', () => {
       expect(mocks.starRepository).not.toHaveBeenCalled();
     },
   );
+
+  it('preserves queued consumePending deep links across StrictMode effect replay', async () => {
+    let resolvePending!: (events: DeepLinkEvent[]) => void;
+    mocks.consumePending.mockImplementationOnce(
+      () => new Promise<DeepLinkEvent[]>((resolve) => {
+        resolvePending = resolve;
+      }),
+    );
+
+    const startupEvent: DeepLinkEvent = {
+      id: 'dl-strict-1',
+      ok: true,
+      action: 'batch-star',
+      content: 'https://github.com/facebook/react',
+      receivedAt: '2026-12-08T00:00:00.000Z',
+    };
+
+    const { result } = renderHook(() => useDesktopDeepLink({ hasHydrated: true }), {
+      wrapper: ({ children }) => <StrictMode>{children}</StrictMode>,
+    });
+
+    await act(async () => {
+      resolvePending([startupEvent]);
+      await Promise.resolve();
+    });
+
+    await waitFor(() => {
+      expect(result.current.previewRequest).toEqual({
+        id: 'dl-strict-1',
+        text: 'https://github.com/facebook/react',
+      });
+    });
+    expect(mocks.consumePending).toHaveBeenCalledTimes(1);
+  });
+
+  it('delivers buffered consumePending links when DeepLinkHost unmounts and remounts before IPC resolves', async () => {
+    let resolvePending!: (events: DeepLinkEvent[]) => void;
+    mocks.consumePending.mockImplementationOnce(
+      () => new Promise<DeepLinkEvent[]>((resolve) => {
+        resolvePending = resolve;
+      }),
+    );
+
+    const startupEvent: DeepLinkEvent = {
+      id: 'dl-remount-1',
+      ok: true,
+      action: 'batch-star',
+      content: 'https://github.com/vuejs/core',
+      receivedAt: '2026-12-08T00:00:00.000Z',
+    };
+
+    const first = renderHook(() => useDesktopDeepLink({ hasHydrated: true }));
+    first.unmount();
+
+    await act(async () => {
+      resolvePending([startupEvent]);
+      await Promise.resolve();
+    });
+
+    const second = renderHook(() => useDesktopDeepLink({ hasHydrated: true }));
+    await waitFor(() => {
+      expect(second.result.current.previewRequest).toEqual({
+        id: 'dl-remount-1',
+        text: 'https://github.com/vuejs/core',
+      });
+    });
+  });
+
+  it('skips addRepository, sync, toast, and notification if user logs out while starring is in flight', async () => {
+    let resolveStar!: () => void;
+    mocks.starRepository.mockImplementationOnce(
+      () => new Promise<void>((resolve) => {
+        resolveStar = resolve;
+      }),
+    );
+
+    renderHook(() => useDesktopDeepLink({ hasHydrated: true }));
+    await waitFor(() => expect(mocks.consumePending).toHaveBeenCalled());
+
+    act(() => {
+      mocks.emitOpen({
+        id: 'dl-logout-midflight',
+        ok: true,
+        action: 'add-repo',
+        repositoryFullName: 'owner/repo',
+        repoUrl: 'https://github.com/owner/repo',
+        star: true,
+        receivedAt: '2026-12-08T00:00:00.000Z',
+      });
+    });
+
+    await waitFor(() => expect(mocks.starRepository).toHaveBeenCalledTimes(1));
+
+    // Simulate logout before starRepository resolves
+    mocks.storeState.isAuthenticated = false;
+    mocks.storeState.githubToken = '';
+    mocks.storeState.user = null;
+
+    await act(async () => {
+      resolveStar();
+      await Promise.resolve();
+    });
+
+    expect(mocks.storeState.addRepository).not.toHaveBeenCalled();
+    expect(mocks.forceSyncToBackend).not.toHaveBeenCalled();
+    expect(mocks.toast).not.toHaveBeenCalled();
+    expect(mocks.notifyResult).not.toHaveBeenCalled();
+  });
+
+  it('skips addRepository on already-starred branch if account switches or hook unmounts mid-flight', async () => {
+    let resolveAlreadyStarred!: (starred: boolean) => void;
+    mocks.isRepositoryStarred.mockImplementationOnce(
+      () => new Promise<boolean>((resolve) => {
+        resolveAlreadyStarred = resolve;
+      }),
+    );
+
+    const { unmount } = renderHook(() => useDesktopDeepLink({ hasHydrated: true }));
+    await waitFor(() => expect(mocks.consumePending).toHaveBeenCalled());
+
+    act(() => {
+      mocks.emitOpen({
+        id: 'dl-switch-midflight',
+        ok: true,
+        action: 'add-repo',
+        repositoryFullName: 'owner/repo',
+        repoUrl: 'https://github.com/owner/repo',
+        star: true,
+        receivedAt: '2026-12-08T00:00:00.000Z',
+      });
+    });
+
+    await waitFor(() => expect(mocks.isRepositoryStarred).toHaveBeenCalledTimes(1));
+
+    // Switch account and unmount before resolution
+    mocks.storeState.user = { id: 2002, login: 'bob' };
+    mocks.storeState.githubToken = 'ghp_bob_token';
+    unmount();
+
+    await act(async () => {
+      resolveAlreadyStarred(true);
+      await Promise.resolve();
+    });
+
+    expect(mocks.storeState.addRepository).not.toHaveBeenCalled();
+    expect(mocks.toast).not.toHaveBeenCalled();
+    expect(mocks.notifyResult).not.toHaveBeenCalled();
+  });
+
+  it('aborts a queued second star=true event if the account switches while the first is in flight', async () => {
+    let resolveFirstDetails!: (value: Repository) => void;
+    mocks.getRepositoryDetails.mockImplementationOnce(
+      () => new Promise<Repository>((resolve) => {
+        resolveFirstDetails = resolve;
+      }),
+    );
+
+    renderHook(() => useDesktopDeepLink({ hasHydrated: true }));
+    await waitFor(() => expect(mocks.consumePending).toHaveBeenCalled());
+
+    act(() => {
+      mocks.emitOpen({
+        id: 'dl-q-1',
+        ok: true,
+        action: 'add-repo',
+        repositoryFullName: 'owner/first',
+        repoUrl: 'https://github.com/owner/first',
+        star: true,
+        receivedAt: '2026-12-08T00:00:00.000Z',
+      });
+      mocks.emitOpen({
+        id: 'dl-q-2',
+        ok: true,
+        action: 'add-repo',
+        repositoryFullName: 'owner/second',
+        repoUrl: 'https://github.com/owner/second',
+        star: true,
+        receivedAt: '2026-12-08T00:00:01.000Z',
+      });
+    });
+
+    await waitFor(() => expect(mocks.getRepositoryDetails).toHaveBeenCalledTimes(1));
+
+    // Switch to another account before the first finishes and before the second starts
+    mocks.storeState.user = { id: 2002, login: 'bob' };
+    mocks.storeState.githubToken = 'ghp_bob_token';
+
+    await act(async () => {
+      resolveFirstDetails(makeRepoDetail({ id: 1, full_name: 'owner/first', name: 'first' }));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    // Second queued task must NOT call GitHub API under Alice's bound session after Bob signed in
+    expect(mocks.getRepositoryDetails).toHaveBeenCalledTimes(1);
+    expect(mocks.starRepository).not.toHaveBeenCalled();
+    expect(mocks.storeState.addRepository).not.toHaveBeenCalled();
+  });
 });

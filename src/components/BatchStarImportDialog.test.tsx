@@ -220,7 +220,7 @@ describe('BatchStarImportDialog', () => {
     );
     expect(screen.getByRole('textbox', { name: 'batchStar.input-label' })).toHaveValue('https://github.com/owner/repo');
     expect(mocks.preview).toHaveBeenCalledTimes(1);
-    expect(mocks.preview).toHaveBeenCalledWith('https://github.com/owner/repo');
+    expect(mocks.preview).toHaveBeenCalledWith('https://github.com/owner/repo', { supersede: true });
     expect(mocks.record).not.toHaveBeenCalled();
     expect(mocks.starSelected).not.toHaveBeenCalled();
   });
@@ -238,7 +238,7 @@ describe('BatchStarImportDialog', () => {
     );
     expect(screen.getByRole('textbox', { name: 'batchStar.input-label' })).toHaveValue('https://github.com/owner/first');
     expect(mocks.preview).toHaveBeenCalledTimes(1);
-    expect(mocks.preview).toHaveBeenLastCalledWith('https://github.com/owner/first');
+    expect(mocks.preview).toHaveBeenLastCalledWith('https://github.com/owner/first', { supersede: true });
 
     // Re-rendering with the same requestKey must not re-trigger preview.
     rerender(
@@ -263,7 +263,7 @@ describe('BatchStarImportDialog', () => {
     );
     expect(screen.getByRole('textbox', { name: 'batchStar.input-label' })).toHaveValue('https://github.com/owner/second');
     expect(mocks.preview).toHaveBeenCalledTimes(2);
-    expect(mocks.preview).toHaveBeenLastCalledWith('https://github.com/owner/second');
+    expect(mocks.preview).toHaveBeenLastCalledWith('https://github.com/owner/second', { supersede: true });
     expect(mocks.record).not.toHaveBeenCalled();
     expect(mocks.starSelected).not.toHaveBeenCalled();
   });
@@ -281,8 +281,35 @@ describe('BatchStarImportDialog', () => {
     );
     expect(screen.getByRole('textbox', { name: 'batchStar.input-label' })).toHaveValue(markdown);
     expect(mocks.preview).toHaveBeenCalledTimes(1);
-    expect(mocks.preview).toHaveBeenCalledWith(markdown);
+    expect(mocks.preview).toHaveBeenCalledWith(markdown, { supersede: true });
     expect(mocks.record).not.toHaveBeenCalled();
     expect(mocks.starSelected).not.toHaveBeenCalled();
+  });
+
+  it('defers deep-link auto-preview while a star batch is running and executes once idle', () => {
+    mocks.isStarring = true;
+    const { rerender } = render(
+      <BatchStarImportDialog
+        isOpen
+        onClose={vi.fn()}
+        initialText="https://github.com/owner/queued"
+        autoPreview
+        requestKey="dl-queued"
+      />,
+    );
+    expect(mocks.preview).not.toHaveBeenCalled();
+
+    mocks.isStarring = false;
+    rerender(
+      <BatchStarImportDialog
+        isOpen
+        onClose={vi.fn()}
+        initialText="https://github.com/owner/queued"
+        autoPreview
+        requestKey="dl-queued"
+      />,
+    );
+    expect(mocks.preview).toHaveBeenCalledTimes(1);
+    expect(mocks.preview).toHaveBeenCalledWith('https://github.com/owner/queued', { supersede: true });
   });
 });
