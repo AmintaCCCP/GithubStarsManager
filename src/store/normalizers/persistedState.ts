@@ -27,6 +27,7 @@ import {
   defaultPresetFilters,
   initialGistSearchFilters,
   initialSearchFilters,
+  normalizeAICacheSettings,
   normalizeMcpConfig,
   normalizeNumberSet,
   normalizeRepositoryChatSettings,
@@ -221,6 +222,7 @@ export const normalizePersistedState = (
     // unless the user explicitly resets the token.
     mcpConfig: normalizeMcpConfig((safePersisted as Record<string, unknown>).mcpConfig),
     repositoryChatSettings: normalizeRepositoryChatSettings((safePersisted as Record<string, unknown>).repositoryChatSettings),
+    aiCacheSettings: normalizeAICacheSettings((safePersisted as Record<string, unknown>).aiCacheSettings),
     customCategories: Array.isArray(safePersisted.customCategories) ? safePersisted.customCategories : [],
     hiddenDefaultCategoryIds: (() => {
       const persistedIds = (safePersisted as Record<string, unknown>).hiddenDefaultCategoryIds;

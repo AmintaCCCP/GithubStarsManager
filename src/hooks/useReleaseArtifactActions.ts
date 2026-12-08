@@ -1,9 +1,10 @@
 import { useT } from "../i18n/useT";
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import type { Release } from '../types';
+import { DEFAULT_AI_CACHE_SETTINGS, type Release } from '../types';
 import { sendToRpcDownload } from '../services/rpcDownloadService';
 import { AIService } from '../services/aiService';
+import { hashReleaseBody, releaseSummaryCacheStorage } from '../services/releaseSummaryCacheStorage';
 import { useAppStore } from '../store/useAppStore';
 import { useDialog } from '../hooks/useDialog';
 
@@ -11,6 +12,10 @@ export type ReleaseArtifactSummaryState = {
   status: 'idle' | 'loading' | 'done' | 'error';
   content?: string;
   error?: string;
+  fromCache?: boolean;
+  cachedAt?: number;
+  model?: string;
+  retryForce?: boolean;
 };
 
 export type RpcDownloadState = 'idle' | 'sending' | 'sent';
@@ -30,7 +35,7 @@ export interface ReleaseArtifactActions {
   summaries: Record<number, ReleaseArtifactSummaryState>;
   rpcDownloadStates: Record<string, RpcDownloadState>;
   sendRpcDownload: (link: RpcDownloadLink) => Promise<void>;
-  generateSummary: (release: Release) => Promise<void>;
+  generateSummary: (release: Release, options?: { force?: boolean }) => Promise<void>;
   cancelSummaryRequests: () => void;
   /** 清空 summaries 与 RPC 发送状态（sheet 在 loadReleases 时重置，原为其本地 state 置空）。 */
   reset: () => void;
@@ -41,11 +46,12 @@ export interface ReleaseArtifactActions {
  * useRepositoryReleaseSheet 委托本 hook（ADR 0001：同一逻辑不允许第三份拷贝）。
  */
 export const useReleaseArtifactActions = (): ReleaseArtifactActions => {
-  const { language, backendApiSecret, aiConfigs, activeAIConfig } = useAppStore(useShallow((state) => ({
+  const { language, backendApiSecret, aiConfigs, activeAIConfig, aiCacheSettings } = useAppStore(useShallow((state) => ({
     language: state.language,
     backendApiSecret: state.backendApiSecret,
     aiConfigs: state.aiConfigs,
     activeAIConfig: state.activeAIConfig,
+    aiCacheSettings: state.aiCacheSettings ?? DEFAULT_AI_CACHE_SETTINGS,
   })));
   const { toast } = useDialog();
   const t = useT('app');
@@ -69,6 +75,32 @@ export const useReleaseArtifactActions = (): ReleaseArtifactActions => {
   }, []);
 
   useEffect(() => cancelSummaryRequests, [cancelSummaryRequests]);
+
+  useEffect(() => {
+    return releaseSummaryCacheStorage.subscribe((event) => {
+      if (event.type !== 'clear') return;
+      setSummaries((previous) => {
+        const next: Record<number, ReleaseArtifactSummaryState> = {};
+        let changed = false;
+        for (const [idStr, entry] of Object.entries(previous)) {
+          if (entry.status === 'loading') {
+            next[Number(idStr)] = entry;
+          } else {
+            changed = true;
+          }
+        }
+        return changed ? next : previous;
+      });
+    });
+  }, []);
+
+  const previousLanguageRef = useRef(language);
+  useEffect(() => {
+    if (previousLanguageRef.current === language) return;
+    previousLanguageRef.current = language;
+    cancelSummaryRequests();
+    setSummaries({});
+  }, [language, cancelSummaryRequests]);
 
   const reset = useCallback(() => {
     // 先取消进行中的总结请求再清空：否则刷新（sheet 的 loadReleases）后，
@@ -107,37 +139,75 @@ export const useReleaseArtifactActions = (): ReleaseArtifactActions => {
     }
   }, [applyRpcDownloadState, backendApiSecret, t, toast]);
 
-  const generateSummary = useCallback(async (release: Release) => {
+  const generateSummary = useCallback(async (release: Release, options?: { force?: boolean }) => {
+    const force = options?.force === true;
     const existing = summaries[release.id];
-    // 前置守卫：loading 中或已有结论时不重跑。ReleaseCard 按钮在 loading 期间本就
-    // disabled（原实现的"取消上一请求"由此不可达，此处守卫化并兼容 sheet 委托）。
-    if (existing?.status === 'loading' || (existing?.status === 'done' && existing.content)) return;
+    // 前置守卫：loading 中不重跑；非 force 时已有结论也不重跑。
+    if (existing?.status === 'loading') return;
+    if (!force && existing?.status === 'done' && existing.content) return;
 
-    const activeConfig = aiConfigs.find((config) => config.id === activeAIConfig);
-    if (!activeConfig) {
-      toast(
-        t('useReleaseArtifactActions.please-configure-ai-service-in-settings-first'),
-        'error'
-      );
-      return;
-    }
+    // 若上次是强制重新生成失败，保留绕过缓存意图，使错误面板的「重试」按钮
+    // （调用无参 onGenerateSummary）不会误命中旧缓存而跳过 AI 请求。
+    const shouldBypassCache = force || (existing?.status === 'error' && existing.retryForce === true);
 
     // 同步门卫：loading 守卫读的是渲染快照，同一事件循环内的连续调用（双击/重复
     // 触发）拿到的还是旧快照、会双双通过；summaryAbortRefs 同步更新，可挡住并发
-    // 双请求。
+    // 双请求（包括异步缓存查询期间的重复点击）。
     if (summaryAbortRefs.current[release.id]) return;
 
-    // 请求取消仅经由 cancelSummaryRequests（unmount / reset）；同步门卫 + loading
-    // 守卫使同 id 并发不可达，无需"取消上一请求"。
     const controller = new AbortController();
     summaryAbortRefs.current[release.id] = controller;
 
-    const config = activeConfig;
-    setSummaries((previous) => ({ ...previous, [release.id]: { status: 'loading' } }));
+    const cachePolicy = aiCacheSettings?.releaseSummary ?? DEFAULT_AI_CACHE_SETTINGS.releaseSummary;
+    const bodyText = release.body || '';
+    const bodyHash = hashReleaseBody(bodyText);
+
     try {
+      if (!shouldBypassCache && cachePolicy.enabled) {
+        try {
+          const cached = await releaseSummaryCacheStorage.get(
+            release.id,
+            language,
+            bodyHash,
+            cachePolicy.retentionDays,
+          );
+          if (controller.signal.aborted) return;
+          if (cached) {
+            setSummaries((previous) => ({
+              ...previous,
+              [release.id]: {
+                status: 'done',
+                content: cached.content,
+                fromCache: true,
+                cachedAt: cached.updatedAt,
+                model: cached.model,
+              },
+            }));
+            return;
+          }
+        } catch (cacheReadError) {
+          if (controller.signal.aborted) return;
+          console.warn('[useReleaseArtifactActions] Failed to read release summary cache:', cacheReadError);
+        }
+      }
+
+      // 在进入 loading 态之前校验 activeConfig：force 重新生成时若缺少配置，
+      // 只弹错而不擦除当前已展示的总结。
+      const activeConfig = aiConfigs.find((config) => config.id === activeAIConfig);
+      if (!activeConfig) {
+        toast(
+          t('useReleaseArtifactActions.please-configure-ai-service-in-settings-first'),
+          'error'
+        );
+        return;
+      }
+
+      const config = activeConfig;
+      setSummaries((previous) => ({ ...previous, [release.id]: { status: 'loading' } }));
+
       const aiService = new AIService(config, language);
       const content = await aiService.analyzeReleaseSummary(
-        release.body || '',
+        bodyText,
         {
           repoName: release.repository.full_name,
           tagName: release.tag_name,
@@ -148,14 +218,52 @@ export const useReleaseArtifactActions = (): ReleaseArtifactActions => {
       // 对齐原 sheet 的 post-await 守卫：服务不响应 signal 而迟到 resolve 时
       // （如 reset()/unmount 之后），丢弃过期结果，不得回写刚清空的状态。
       if (controller.signal.aborted) return;
-      setSummaries((previous) => ({ ...previous, [release.id]: { status: 'done', content } }));
+
+      let cachedAt = Date.now();
+      if (cachePolicy.enabled) {
+        try {
+          const saved = await releaseSummaryCacheStorage.set({
+            releaseId: release.id,
+            repoFullName: release.repository.full_name,
+            tagName: release.tag_name,
+            language,
+            bodyHash,
+            content,
+            model: config.model,
+            configName: config.name,
+          });
+          cachedAt = saved.updatedAt;
+        } catch (cacheWriteError) {
+          console.warn('[useReleaseArtifactActions] Failed to persist release summary cache:', cacheWriteError);
+        }
+        if (controller.signal.aborted) return;
+      }
+
+      setSummaries((previous) => ({
+        ...previous,
+        [release.id]: {
+          status: 'done',
+          content,
+          fromCache: false,
+          cachedAt,
+          model: config.model,
+        },
+      }));
     } catch (error) {
-      // 主动取消（卸载/重置）时静默处理，不更新状态、不弹错误
+      // 主动取消（卸载/重置/语言切换）时静默处理，不更新状态、不弹错误；
+      // 失败时不删除存储中已有的旧缓存条目。
       if ((error instanceof Error && error.name === 'AbortError') || controller.signal.aborted) {
         return;
       }
       const message = error instanceof Error ? error.message : String(error);
-      setSummaries((previous) => ({ ...previous, [release.id]: { status: 'error', error: message } }));
+      setSummaries((previous) => ({
+        ...previous,
+        [release.id]: {
+          status: 'error',
+          error: message,
+          ...(shouldBypassCache ? { retryForce: true } : {}),
+        },
+      }));
       toast(
         t('useReleaseArtifactActions.summary-failed-message', { message: message }),
         'error'
@@ -165,7 +273,7 @@ export const useReleaseArtifactActions = (): ReleaseArtifactActions => {
         delete summaryAbortRefs.current[release.id];
       }
     }
-  }, [activeAIConfig, aiConfigs, language, summaries, toast, t]);
+  }, [activeAIConfig, aiCacheSettings, aiConfigs, language, summaries, toast, t]);
 
   return useMemo(() => ({
     summaries,

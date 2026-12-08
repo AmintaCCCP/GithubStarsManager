@@ -2,7 +2,7 @@ import { getDateFnsLocale, getIntlLocale } from '../i18n/format';
 import { useT } from "../i18n/useT";
 import type { AppLanguage } from '../i18n/languages';
 import React, { memo, useCallback, useMemo, useState, useEffect } from 'react';
-import { ExternalLink, GitBranch, Calendar, Download, ChevronDown, ChevronUp, BookOpen, ArrowUpRight, FolderOpen, Folder, BellOff, FileArchive, Code2, Loader2, CheckCircle2, Sparkles } from 'lucide-react';
+import { ExternalLink, GitBranch, Calendar, Download, ChevronDown, ChevronUp, BookOpen, ArrowUpRight, FolderOpen, Folder, BellOff, FileArchive, Code2, Loader2, CheckCircle2, Sparkles, RefreshCw } from 'lucide-react';
 import { Release } from '../types';
 import { formatDistanceToNow } from 'date-fns';
 import MarkdownRenderer from './MarkdownRenderer';
@@ -178,12 +178,15 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(({
     setIsTagExpanded(current => !current);
   }, []);
 
-  // 完成或失败后自动展开（原 runSummaryAnalysis 成功/失败分支的 setIsSummaryExpanded(true)）
+  // 完成或失败后自动展开；当缓存清空或语言切换使状态回到 idle 时自动收起面板
   useEffect(() => {
     if (summary.status === 'done' || summary.status === 'error') {
       setIsSummaryExpanded(true);
+    } else if (summary.status === 'idle') {
+      setIsSummaryExpanded(false);
     }
   }, [summary.status]);
+  const isSummaryLoading = summary.status === 'loading';
 
   // 判断是否有任何内容展开
   const isAnyExpanded = isAssetsExpanded || isReleaseNotesExpanded || isSummaryExpanded;
@@ -568,11 +571,43 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(({
           )}
           {isSummaryExpanded && release.body?.trim() && (
             <div className="py-1.5">
-              <div className="flex items-center gap-1.5 mb-2.5">
-                <Sparkles className="size-3.5 text-accent-text" />
-                <span className="text-label-sm font-medium text-secondary">
-                  {t('releaseCard.ai-summary')}
-                </span>
+              <div className="flex items-center justify-between gap-2 mb-2.5">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <Sparkles className="size-3.5 text-accent-text shrink-0" />
+                  <span className="text-label-sm font-medium text-secondary">
+                    {t('releaseCard.ai-summary')}
+                  </span>
+                  {summary.status === 'done' && summary.fromCache && (
+                    <Badge
+                      variant="secondary"
+                      className="h-5 border-0 px-1.5 text-caption font-normal text-tertiary"
+                      title={summary.cachedAt ? t('releaseCard.summary-cached-at', {
+                        time: formatDistanceToNow(new Date(summary.cachedAt), {
+                          addSuffix: true,
+                          locale: getDateFnsLocale(language),
+                        }),
+                      }) : undefined}
+                    >
+                      {t('releaseCard.summary-cached')}
+                    </Badge>
+                  )}
+                </div>
+                {(summary.status === 'done' || summary.status === 'error') && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void generateSummary(release, { force: true });
+                    }}
+                    disabled={isSummaryLoading}
+                    className="h-6 px-2 text-label-sm text-secondary hover:text-foreground shrink-0"
+                  >
+                    <RefreshCw className="size-3.5" />
+                    <span>{t('releaseCard.regenerate-ai-summary')}</span>
+                  </Button>
+                )}
               </div>
 
               <div className="relative rounded-md border border-default bg-paper px-4 py-3">

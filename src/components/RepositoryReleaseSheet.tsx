@@ -3,6 +3,7 @@
 
 
 import { useT } from '../i18n/useT';
+import { getDateFnsLocale } from '../i18n/format';
 import type { AppLanguage } from '../i18n/languages';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Calendar, CheckCircle2, ChevronLeft, ChevronRight, Code2, Download, ExternalLink, Loader2, PackageOpen, RefreshCw, Sparkles } from 'lucide-react';
@@ -13,10 +14,11 @@ import MarkdownRenderer from './MarkdownRenderer';
 import AssetLeadingIcon from './AssetLeadingIcon';
 import { useAppStore } from '../store/useAppStore';
 import { useRepositoryReleaseSheet } from '../features/repositories/hooks/useRepositoryReleaseSheet';
-import { computeRpcDownloadKey } from '../hooks/useReleaseArtifactActions';
+import { computeRpcDownloadKey, type ReleaseArtifactSummaryState } from '../hooks/useReleaseArtifactActions';
 import { buildReleaseDownloadLinks, type ReleaseDownloadLink } from '../utils/releaseDownloadLinks';
 import { formatFileSize } from '../utils/formatBytes';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from './ui/accordion';
+import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from './ui/sheet';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
@@ -154,11 +156,12 @@ const ReleaseContent: React.FC<{
   onAssetPageChange: (page: number) => void;
   downloadStates: Record<string, 'idle' | 'sending' | 'sent'>;
   onDownload: (link: ReleaseDownloadLink) => void;
-  summary: { status: 'idle' | 'loading' | 'done' | 'error'; content?: string; error?: string } | undefined;
+  summary: ReleaseArtifactSummaryState | undefined;
   onGenerateSummary: () => void;
+  onRegenerateSummary: () => void;
   language: AppLanguage;
   repository: Repository;
-}> = ({ release, assetPage, onAssetPageChange, downloadStates, onDownload, summary, onGenerateSummary, language, repository }) => {
+}> = ({ release, assetPage, onAssetPageChange, downloadStates, onDownload, summary, onGenerateSummary, onRegenerateSummary, language, repository }) => {
   const t = useT('releases');
   const [activeTab, setActiveTab] = useState('assets');
   const hasBody = Boolean(release.body?.trim());
@@ -209,8 +212,38 @@ const ReleaseContent: React.FC<{
             {t('repositoryReleaseSheet.generating-summary')}
           </div>
         ) : summary?.status === 'done' && summary.content ? (
-          <div className="rounded-md bg-sunken px-3 py-3 shadow-elev-0">
-            <MarkdownRenderer content={summary.content} shouldRender breaks fontSize="small" baseUrl={repository.html_url} />
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                {summary.fromCache && (
+                  <Badge
+                    variant="secondary"
+                    className="h-5 border-0 px-1.5 text-caption font-normal text-tertiary"
+                    title={summary.cachedAt ? t('repositoryReleaseSheet.summary-cached-at', {
+                      time: formatDistanceToNow(new Date(summary.cachedAt), {
+                        addSuffix: true,
+                        locale: getDateFnsLocale(language),
+                      }),
+                    }) : undefined}
+                  >
+                    {t('repositoryReleaseSheet.summary-cached')}
+                  </Badge>
+                )}
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={onRegenerateSummary}
+                className="h-6 px-2 text-label-sm text-secondary hover:text-foreground shrink-0"
+              >
+                <RefreshCw className="size-3.5" aria-hidden="true" />
+                <span>{t('repositoryReleaseSheet.regenerate-summary')}</span>
+              </Button>
+            </div>
+            <div className="rounded-md bg-sunken px-3 py-3 shadow-elev-0">
+              <MarkdownRenderer content={summary.content} shouldRender breaks fontSize="small" baseUrl={repository.html_url} />
+            </div>
           </div>
         ) : (
           <div className="flex flex-col items-center gap-3 py-5 text-center">
@@ -361,6 +394,7 @@ export const RepositoryReleaseSheet: React.FC<RepositoryReleaseSheetProps> = ({
                         onDownload={(link) => void downloadAsset(link)}
                         summary={summaries[release.id]}
                         onGenerateSummary={() => void generateSummary(release)}
+                        onRegenerateSummary={() => void generateSummary(release, { force: true })}
                         language={language}
                         repository={repository}
                       />

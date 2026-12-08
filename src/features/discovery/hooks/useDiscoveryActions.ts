@@ -1,7 +1,12 @@
 import { useT } from "../../../i18n/useT";
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import type { DiscoveryChannelId, DiscoveryRepo, PaginatedDiscoveryRepositories } from '../../../types';
+import {
+  DEFAULT_AI_CACHE_SETTINGS,
+  type DiscoveryChannelId,
+  type DiscoveryRepo,
+  type PaginatedDiscoveryRepositories,
+} from '../../../types';
 import { useAppStore } from '../../../store/useAppStore';
 import { selectDiscoveryViewState } from '../../../store/selectors';
 import { createGitHubApiService } from '../../../services/githubApiFactory';
@@ -14,7 +19,7 @@ import { AIService, isAbortError } from '../../../services/aiService';
 import { isGrepRateLimitError } from '../../../services/grepAppService';
 import { searchRepositoriesSemantically } from '../../../services/semanticRepoSearchService';
 import { AIAnalysisOptimizer } from '../../../services/aiAnalysisOptimizer';
-import { discoveryAnalysisStorage } from '../../../services/discoveryAnalysisStorage';
+import { discoveryAnalysisStorage, type DiscoveryAnalysisData } from '../../../services/discoveryAnalysisStorage';
 import { buildCategoryHints, resolveCategoryAssignment } from '../../../utils/categoryUtils';
 import { getAllCategories } from '../../../store/useAppStore';
 import { useDialog } from '../../../hooks/useDialog';
@@ -323,7 +328,15 @@ export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement
       const current = useAppStore.getState();
       const previousCount = current.discoveryRepos[channelId]?.length ?? 0;
       const currentRepos = current.discoveryRepos[channelId] || [];
-      const persistedAnalyses = await discoveryAnalysisStorage.loadAllAnalyses();
+      const discoveryCachePolicy = current.aiCacheSettings?.discoveryAnalysis ?? DEFAULT_AI_CACHE_SETTINGS.discoveryAnalysis;
+      let persistedAnalyses = new Map<number, DiscoveryAnalysisData>();
+      if (discoveryCachePolicy.enabled) {
+        if (discoveryCachePolicy.retentionDays > 0) {
+          await discoveryAnalysisStorage.purgeExpired?.(discoveryCachePolicy.retentionDays);
+          if (!isCurrentRequest()) return;
+        }
+        persistedAnalyses = await discoveryAnalysisStorage.loadAllAnalyses();
+      }
       if (!isCurrentRequest()) return;
       const mergedRepos = result.repos.map((newRepo) => {
         const existing = currentRepos.find(item => item.id === newRepo.id);
@@ -456,6 +469,7 @@ export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement
         result => {
           if (optimizer.isAborted() || !isCurrentSession(analysisSession) || !result.repo) return;
           const analyzedAt = new Date().toISOString();
+          const discoveryCachePolicy = useAppStore.getState().aiCacheSettings?.discoveryAnalysis ?? DEFAULT_AI_CACHE_SETTINGS.discoveryAnalysis;
           if (result.success) {
             const updatedRepo: DiscoveryRepo = {
               ...result.repo,
@@ -472,11 +486,15 @@ export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement
               analysis_error: undefined,
             };
             analysisState.updateDiscoveryRepo(updatedRepo);
-            void discoveryAnalysisStorage.saveAnalysis(updatedRepo.id, { ai_summary: result.summary, ai_tags: result.tags, ai_platforms: result.platforms, analyzed_at: analyzedAt, analysis_failed: false, analysis_error: undefined });
+            if (discoveryCachePolicy.enabled) {
+              void discoveryAnalysisStorage.saveAnalysis(updatedRepo.id, { ai_summary: result.summary, ai_tags: result.tags, ai_platforms: result.platforms, analyzed_at: analyzedAt, analysis_failed: false, analysis_error: undefined });
+            }
           } else {
             const failedRepo: DiscoveryRepo = { ...result.repo, rank: 0, channel: analysisState.selectedDiscoveryChannel, platform: analysisState.discoveryPlatform, analyzed_at: analyzedAt, analysis_failed: true, analysis_error: result.error?.message || undefined };
             analysisState.updateDiscoveryRepo(failedRepo);
-            void discoveryAnalysisStorage.saveAnalysis(failedRepo.id, { analyzed_at: analyzedAt, analysis_failed: true, analysis_error: failedRepo.analysis_error });
+            if (discoveryCachePolicy.enabled) {
+              void discoveryAnalysisStorage.saveAnalysis(failedRepo.id, { analyzed_at: analyzedAt, analysis_failed: true, analysis_error: failedRepo.analysis_error });
+            }
           }
         },
       );

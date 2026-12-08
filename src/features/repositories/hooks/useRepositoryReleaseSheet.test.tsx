@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Release, Repository, RouteMode } from '../../../types';
+import { releaseSummaryCacheStorage } from '../../../services/releaseSummaryCacheStorage';
 import { useRepositoryReleaseSheet } from './useRepositoryReleaseSheet';
 
 const mocks = vi.hoisted(() => ({
@@ -79,6 +80,7 @@ const rawRelease = {
 describe('useRepositoryReleaseSheet', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    releaseSummaryCacheStorage.__resetForTests();
     mocks.backend.isAvailable = false;
     mocks.store.githubToken = 'token';
     mocks.store.routeMode = 'auto';
@@ -287,6 +289,12 @@ describe('useRepositoryReleaseSheet', () => {
     resolveSummary('# Summary');
     await act(async () => { await pending; });
 
-    expect(result.current.summaries[sheetRelease.id]).toEqual({ status: 'done', content: '# Summary' });
+    expect(result.current.summaries[sheetRelease.id]).toMatchObject({
+      status: 'done',
+      content: '# Summary',
+      fromCache: false,
+      model: 'm',
+    });
+    expect(result.current.summaries[sheetRelease.id]?.cachedAt).toEqual(expect.any(Number));
   });
 });

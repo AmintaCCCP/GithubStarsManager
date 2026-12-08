@@ -93,7 +93,10 @@
     "asset-emulated-tip-macos": "Rosetta 2를 통해 실행됩니다",
     "asset-emulated-tip-windows": "에뮬레이션을 통해 실행됩니다",
     "asset-unverified": "플랫폼 미확인",
-    "asset-unverified-tip": "파일 이름에 플랫폼이 없고, 같은 릴리스의 자산이나 저장소 정보로도 판단할 수 없습니다"
+    "asset-unverified-tip": "파일 이름에 플랫폼이 없고, 같은 릴리스의 자산이나 저장소 정보로도 판단할 수 없습니다",
+    "regenerate-ai-summary": "다시 요약",
+    "summary-cached": "캐시됨",
+    "summary-cached-at": "{{time}} 캐시됨"
   },
   "releasePluginRecommendations": {
     "plugin-analysis-failed": "플러그인 분석 실패",
@@ -243,7 +246,10 @@
     "retry": "다시 시도해 보세요",
     "this-repository-has-no-releases": "현재 이 저장소에는 릴리스가 없습니다.",
     "v1-live-releases-loaded": "{{v1}} 릴리스가 실시간으로 획득되었습니다.",
-    "release-pagination": "릴리스 페이징"
+    "release-pagination": "릴리스 페이징",
+    "regenerate-summary": "다시 요약",
+    "summary-cached": "캐시됨",
+    "summary-cached-at": "{{time}} 캐시됨"
   },
   "subscriptionRepoCard": {
     "no-description": "아직 설명이 없습니다",

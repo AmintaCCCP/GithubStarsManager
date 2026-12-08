@@ -44,6 +44,7 @@ import type {
   RepositoryCardFieldId,
   RepositoryCardActionPreference,
   RepositoryChatSettings,
+  AICachePolicy,
   ThemeTokens,
   TrendingSnapshot,
 } from '../types';
@@ -91,6 +92,7 @@ export interface AppActions {
   setActiveAIConfig: (id: string | null) => void;
   setAIConfigs: (configs: AIConfig[]) => void;
   setRepositoryChatSettings: (settings: Partial<RepositoryChatSettings>) => void;
+  setAICacheSettings: (patch: { releaseSummary?: Partial<AICachePolicy>; discoveryAnalysis?: Partial<AICachePolicy> }) => void;
 
   // WebDAV actions
   addWebDAVConfig: (config: WebDAVConfig) => void;

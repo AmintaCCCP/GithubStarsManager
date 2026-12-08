@@ -1,6 +1,6 @@
 
 import type { AppStoreSlice } from '../types';
-import { mergeVectorSearchConfig, normalizeMcpConfig } from '../schema';
+import { mergeVectorSearchConfig, normalizeAICacheSettings, normalizeMcpConfig } from '../schema';
 import { syncActiveProfileMetadata } from '../../services/profileStorage';
 
 export const createConfigurationSlice: AppStoreSlice<Pick<import('../types').AppActions,
@@ -10,6 +10,7 @@ export const createConfigurationSlice: AppStoreSlice<Pick<import('../types').App
   | 'setActiveAIConfig'
   | 'setAIConfigs'
   | 'setRepositoryChatSettings'
+  | 'setAICacheSettings'
   | 'addWebDAVConfig'
   | 'updateWebDAVConfig'
   | 'deleteWebDAVConfig'
@@ -43,6 +44,16 @@ export const createConfigurationSlice: AppStoreSlice<Pick<import('../types').App
       setAIConfigs: (aiConfigs) => set({ aiConfigs }),
       setRepositoryChatSettings: (settings) => set((state) => ({
         repositoryChatSettings: { ...state.repositoryChatSettings, ...settings },
+      })),
+      setAICacheSettings: (patch) => set((state) => ({
+        aiCacheSettings: normalizeAICacheSettings({
+          releaseSummary: patch.releaseSummary
+            ? { ...state.aiCacheSettings.releaseSummary, ...patch.releaseSummary }
+            : state.aiCacheSettings.releaseSummary,
+          discoveryAnalysis: patch.discoveryAnalysis
+            ? { ...state.aiCacheSettings.discoveryAnalysis, ...patch.discoveryAnalysis }
+            : state.aiCacheSettings.discoveryAnalysis,
+        }),
       })),
 
       // WebDAV actions

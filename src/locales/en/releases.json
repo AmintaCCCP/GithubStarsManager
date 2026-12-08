@@ -93,7 +93,10 @@
     "asset-emulated-tip-macos": "Runs via Rosetta 2",
     "asset-emulated-tip-windows": "Runs via emulation",
     "asset-unverified": "Unverified platform",
-    "asset-unverified-tip": "Platform not in file name and could not be inferred from sibling assets or repository info"
+    "asset-unverified-tip": "Platform not in file name and could not be inferred from sibling assets or repository info",
+    "regenerate-ai-summary": "Re-summarize",
+    "summary-cached": "Cached",
+    "summary-cached-at": "Cached {{time}}"
   },
   "releasePluginRecommendations": {
     "plugin-analysis-failed": "Plugin analysis failed",
@@ -243,7 +246,10 @@
     "retry": "Retry",
     "this-repository-has-no-releases": "This repository has no releases.",
     "v1-live-releases-loaded": "{{v1}} live releases loaded",
-    "release-pagination": "Release pagination"
+    "release-pagination": "Release pagination",
+    "regenerate-summary": "Re-summarize",
+    "summary-cached": "Cached",
+    "summary-cached-at": "Cached {{time}}"
   },
   "subscriptionRepoCard": {
     "no-description": "No description available",

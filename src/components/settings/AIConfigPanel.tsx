@@ -8,11 +8,20 @@ import { Checkbox } from '../ui/checkbox';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
-import { Bot, Plus, Edit3, Trash2, Save, X, Plug, RefreshCw, MessageSquare, Eye, EyeOff, AlertCircle, Languages } from 'lucide-react';
-import { AIConfig, AIApiType, AIReasoningEffort, MiMoPlan, TranslationEngine } from '../../types';
+import { Bot, Plus, Edit3, Trash2, Save, X, Plug, RefreshCw, MessageSquare, Eye, EyeOff, AlertCircle, Languages, Database } from 'lucide-react';
+import {
+  AIConfig,
+  AIApiType,
+  AIReasoningEffort,
+  MiMoPlan,
+  TranslationEngine,
+  AI_CACHE_RETENTION_OPTIONS,
+  snapAICacheRetentionDays,
+} from '../../types';
 import { useAppStore } from '../../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { useAIConfigActions } from '../../features/settings/hooks/useAIConfigActions';
+import { useAICacheManagement } from '../../features/settings/hooks/useAICacheManagement';
 import { buildFinalApiUrl } from '../../utils/apiUrlBuilder';
 import { SliderInput } from '../ui/SliderInput';
 import { useDialog } from '../../hooks/useDialog';
@@ -64,6 +73,15 @@ const DEFAULT_API_ENDPOINTS: Record<AIApiType, string> = {
   deepseek: 'https://api.deepseek.com',
   mimo: MIMO_PLAN_ENDPOINTS.api,
   'openai-compatible': '',
+};
+
+const AI_CACHE_RETENTION_LABEL_KEYS: Record<(typeof AI_CACHE_RETENTION_OPTIONS)[number], string> = {
+  7: 'aIConfigPanel.cache-retention-7-days',
+  30: 'aIConfigPanel.cache-retention-30-days',
+  90: 'aIConfigPanel.cache-retention-90-days',
+  180: 'aIConfigPanel.cache-retention-180-days',
+  365: 'aIConfigPanel.cache-retention-365-days',
+  0: 'aIConfigPanel.cache-retention-never',
 };
 
 function getEndpointPlaceholder(apiType: AIApiType, mimoPlan: MiMoPlan): string {
@@ -135,6 +153,50 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
   const { toast, confirm } = useDialog();
   const tChat = i18n.getFixedT(language, 'chat');
   const { testingId, testingForm, testConfig, testDraft } = useAIConfigActions();
+  const {
+    aiCacheSettings,
+    releaseSummaryCount,
+    discoveryAnalysisCount,
+    isClearingReleaseSummary,
+    isClearingDiscoveryAnalysis,
+    setReleaseSummaryPolicy,
+    setDiscoveryAnalysisPolicy,
+    clearReleaseSummaryCache,
+    clearDiscoveryAnalysisCache,
+  } = useAICacheManagement();
+
+  const cacheBlocks = [
+    {
+      key: 'releaseSummary',
+      checkboxId: 'release-summary-cache-enabled',
+      retentionLabelId: 'release-summary-cache-retention-label',
+      title: t('aIConfigPanel.release-summary-cache'),
+      description: t('aIConfigPanel.release-summary-cache-desc'),
+      policy: aiCacheSettings.releaseSummary,
+      count: releaseSummaryCount,
+      isClearing: isClearingReleaseSummary,
+      onPolicyChange: setReleaseSummaryPolicy,
+      confirmTitle: t('aIConfigPanel.clear-release-summary-cache-title'),
+      confirmDesc: t('aIConfigPanel.clear-release-summary-cache-desc'),
+      clearedMessage: t('aIConfigPanel.release-summary-cache-cleared'),
+      onClear: clearReleaseSummaryCache,
+    },
+    {
+      key: 'discoveryAnalysis',
+      checkboxId: 'discovery-analysis-cache-enabled',
+      retentionLabelId: 'discovery-analysis-cache-retention-label',
+      title: t('aIConfigPanel.discovery-analysis-cache'),
+      description: t('aIConfigPanel.discovery-analysis-cache-desc'),
+      policy: aiCacheSettings.discoveryAnalysis,
+      count: discoveryAnalysisCount,
+      isClearing: isClearingDiscoveryAnalysis,
+      onPolicyChange: setDiscoveryAnalysisPolicy,
+      confirmTitle: t('aIConfigPanel.clear-discovery-analysis-cache-title'),
+      confirmDesc: t('aIConfigPanel.clear-discovery-analysis-cache-desc'),
+      clearedMessage: t('aIConfigPanel.discovery-analysis-cache-cleared'),
+      onClear: clearDiscoveryAnalysisCache,
+    },
+  ];
 
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -1137,6 +1199,96 @@ Repository information:
               onCheckedChange={(checked) => setAutoTranslateRepoDescription(checked === true)}
             />
           </SettingsRow>
+        </SettingsCard>
+      </SettingsSection>
+
+      <SettingsSection
+        title={t('aIConfigPanel.ai-cache')}
+        titleId="ai-cache-settings-heading"
+        description={t('aIConfigPanel.ai-cache-description')}
+      >
+        <SettingsCard aria-labelledby="ai-cache-settings-heading">
+          {cacheBlocks.map((block, index) => (
+            <React.Fragment key={block.key}>
+              {index > 0 && <SettingsDivider />}
+              <SettingsRow
+                icon={<Database aria-hidden="true" />}
+                title={(
+                  <label htmlFor={block.checkboxId} className="cursor-pointer">
+                    {block.title}
+                  </label>
+                )}
+                description={block.description}
+              >
+                <Checkbox
+                  id={block.checkboxId}
+                  aria-label={block.title}
+                  checked={block.policy.enabled}
+                  onCheckedChange={(checked) => {
+                    void block.onPolicyChange({ enabled: checked === true });
+                  }}
+                />
+              </SettingsRow>
+              <div className="flex flex-wrap items-end justify-between gap-4 px-3.5 pb-3.5 pt-0.5">
+                <div className="min-w-[200px] flex-1 max-w-xs">
+                  <label
+                    id={block.retentionLabelId}
+                    className="mb-1.5 block text-label-sm font-medium text-secondary"
+                  >
+                    {t('aIConfigPanel.cache-retention')}
+                  </label>
+                  <Select
+                    value={String(snapAICacheRetentionDays(block.policy.retentionDays))}
+                    onValueChange={(value) => {
+                      const parsed = Number(value);
+                      if (Number.isFinite(parsed)) {
+                        void block.onPolicyChange({ retentionDays: parsed });
+                      }
+                    }}
+                  >
+                    <SelectTrigger aria-labelledby={block.retentionLabelId} className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {AI_CACHE_RETENTION_OPTIONS.map((days) => (
+                        <SelectItem key={days} value={String(days)}>
+                          {t(AI_CACHE_RETENTION_LABEL_KEYS[days])}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="text-label-sm text-secondary tabular-nums">
+                    {t('aIConfigPanel.cached-items-count', { count: block.count })}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={block.isClearing}
+                    onClick={async () => {
+                      const confirmed = await confirm(
+                        block.confirmTitle,
+                        block.confirmDesc,
+                        { type: 'warning', confirmText: t('aIConfigPanel.clear-cache') },
+                      );
+                      if (!confirmed) return;
+                      try {
+                        await block.onClear();
+                        toast(block.clearedMessage, 'success');
+                      } catch {
+                        toast(t('aIConfigPanel.clear-cache-failed'), 'error');
+                      }
+                    }}
+                  >
+                    <Trash2 className="size-3.5" aria-hidden="true" />
+                    <span>{t('aIConfigPanel.clear-cache')}</span>
+                  </Button>
+                </div>
+              </div>
+            </React.Fragment>
+          ))}
         </SettingsCard>
       </SettingsSection>
     </SettingsPageStack>

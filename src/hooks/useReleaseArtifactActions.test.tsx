@@ -1,6 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Release } from '../types';
+import { DEFAULT_AI_CACHE_SETTINGS, type AICacheSettings, type Release } from '../types';
+import type { AppLanguage } from '../i18n/languages';
+import { hashReleaseBody, releaseSummaryCacheStorage } from '../services/releaseSummaryCacheStorage';
 import { computeRpcDownloadKey, useReleaseArtifactActions } from './useReleaseArtifactActions';
 
 const mocks = vi.hoisted(() => ({
@@ -29,7 +31,7 @@ vi.mock('../services/aiService', () => ({
 }));
 
 const createStoreState = () => ({
-  language: 'zh' as const,
+  language: 'zh' as AppLanguage,
   backendApiSecret: 'secret-1' as string | null,
   aiConfigs: [{
     id: 'ai-config',
@@ -39,6 +41,10 @@ const createStoreState = () => ({
     model: 'ai-model',
   }],
   activeAIConfig: 'ai-config' as string | null,
+  aiCacheSettings: {
+    releaseSummary: { ...DEFAULT_AI_CACHE_SETTINGS.releaseSummary },
+    discoveryAnalysis: { ...DEFAULT_AI_CACHE_SETTINGS.discoveryAnalysis },
+  } as AICacheSettings,
 });
 
 let storeState = createStoreState();
@@ -169,6 +175,7 @@ describe('useReleaseArtifactActions.sendRpcDownload', () => {
 describe('useReleaseArtifactActions.generateSummary', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    releaseSummaryCacheStorage.__resetForTests();
     storeState = createStoreState();
   });
 
@@ -190,7 +197,13 @@ describe('useReleaseArtifactActions.generateSummary', () => {
       { repoName: 'owner/repo', tagName: 'v1.0.0', releaseName: 'Version 1.0.0' },
       expect.any(AbortSignal),
     );
-    expect(result.current.summaries[100]).toEqual({ status: 'done', content: '# Summary' });
+    expect(result.current.summaries[100]).toMatchObject({
+      status: 'done',
+      content: '# Summary',
+      fromCache: false,
+      model: 'ai-model',
+    });
+    expect(result.current.summaries[100]?.cachedAt).toEqual(expect.any(Number));
   });
 
   it('skips regeneration while loading or when a done summary exists', async () => {
@@ -208,8 +221,9 @@ describe('useReleaseArtifactActions.generateSummary', () => {
     }));
     const second: Release = { ...release, id: 101 };
     let pending!: Promise<void>;
-    act(() => {
+    await act(async () => {
       pending = result.current.generateSummary(second);
+      await Promise.resolve();
     });
     await act(async () => { await result.current.generateSummary(second); });
     expect(result.current.summaries[101]?.status).toBe('loading');
@@ -219,12 +233,13 @@ describe('useReleaseArtifactActions.generateSummary', () => {
 
   it('collapses same-tick consecutive generateSummary calls into a single request', async () => {
     // loading 守卫读渲染快照：同一事件循环内（同步双调用）第二次仍看到旧快照，
-    // 依赖 summaryAbortRefs 的同步门卫去重。
+    // 依赖 summaryAbortRefs 的同步门卫去重（包含异步缓存读取窗口）。
     mocks.analyzeReleaseSummary.mockImplementation(() => new Promise<string>(() => undefined));
     const { result } = renderHook(() => useReleaseArtifactActions());
-    act(() => {
+    await act(async () => {
       void result.current.generateSummary(release);
       void result.current.generateSummary(release);
+      await Promise.resolve();
     });
     expect(mocks.analyzeReleaseSummary).toHaveBeenCalledTimes(1);
     expect(result.current.summaries[100]?.status).toBe('loading');
@@ -255,8 +270,9 @@ describe('useReleaseArtifactActions.generateSummary', () => {
       return new Promise<string>(() => undefined);
     });
     const { result, unmount } = renderHook(() => useReleaseArtifactActions());
-    act(() => {
+    await act(async () => {
       void result.current.generateSummary(release);
+      await Promise.resolve();
     });
     expect(signals[0].aborted).toBe(false);
     unmount();
@@ -270,8 +286,9 @@ describe('useReleaseArtifactActions.generateSummary', () => {
       return new Promise<string>(() => undefined);
     });
     const { result } = renderHook(() => useReleaseArtifactActions());
-    act(() => {
+    await act(async () => {
       void result.current.generateSummary(release);
+      await Promise.resolve();
     });
     act(() => {
       result.current.cancelSummaryRequests();
@@ -296,8 +313,9 @@ describe('useReleaseArtifactActions.generateSummary', () => {
       }));
     const { result } = renderHook(() => useReleaseArtifactActions());
 
-    act(() => {
+    await act(async () => {
       void result.current.generateSummary(release);
+      await Promise.resolve();
     });
     expect(result.current.summaries[100]?.status).toBe('loading');
 
@@ -322,8 +340,9 @@ describe('useReleaseArtifactActions.generateSummary', () => {
     }));
     const { result } = renderHook(() => useReleaseArtifactActions());
 
-    act(() => {
+    await act(async () => {
       void result.current.generateSummary(release);
+      await Promise.resolve();
     });
     expect(result.current.summaries[100]?.status).toBe('loading');
 
@@ -346,11 +365,268 @@ describe('useReleaseArtifactActions.generateSummary', () => {
       await result.current.sendRpcDownload({ url: 'https://x/a.zip', name: 'a.zip' });
       await result.current.generateSummary(release);
     });
-    expect(result.current.summaries[100]).toEqual({ status: 'done', content: '# Summary' });
+    expect(result.current.summaries[100]).toMatchObject({
+      status: 'done',
+      content: '# Summary',
+      fromCache: false,
+      model: 'ai-model',
+    });
     act(() => {
       result.current.reset();
     });
     expect(result.current.summaries).toEqual({});
     expect(result.current.rpcDownloadStates).toEqual({});
+  });
+
+  it('hits cached summary across hook remount without calling AI again', async () => {
+    mocks.analyzeReleaseSummary.mockResolvedValue('# Cached summary');
+    const firstMount = renderHook(() => useReleaseArtifactActions());
+    await act(async () => {
+      await firstMount.result.current.generateSummary(release);
+    });
+    expect(firstMount.result.current.summaries[100]?.fromCache).toBe(false);
+    firstMount.unmount();
+
+    const secondMount = renderHook(() => useReleaseArtifactActions());
+    expect(secondMount.result.current.summaries).toEqual({});
+    await act(async () => {
+      await secondMount.result.current.generateSummary(release);
+    });
+
+    expect(mocks.analyzeReleaseSummary).toHaveBeenCalledTimes(1);
+    expect(secondMount.result.current.summaries[100]).toMatchObject({
+      status: 'done',
+      content: '# Cached summary',
+      fromCache: true,
+      model: 'ai-model',
+    });
+    expect(secondMount.result.current.summaries[100]?.cachedAt).toEqual(expect.any(Number));
+  });
+
+  it('serves cached summary even when no active AI config is present', async () => {
+    const cachedAt = Date.now() - 60_000;
+    await releaseSummaryCacheStorage.set({
+      releaseId: release.id,
+      repoFullName: release.repository.full_name,
+      tagName: release.tag_name,
+      language: 'zh',
+      bodyHash: hashReleaseBody(release.body || ''),
+      content: '# Pre-cached',
+      model: 'cached-model',
+      configName: 'Saved AI',
+      updatedAt: cachedAt,
+    });
+    storeState.aiConfigs = [];
+    storeState.activeAIConfig = null;
+
+    const { result } = renderHook(() => useReleaseArtifactActions());
+    await act(async () => {
+      await result.current.generateSummary(release);
+    });
+
+    expect(mocks.analyzeReleaseSummary).not.toHaveBeenCalled();
+    expect(mocks.toast).not.toHaveBeenCalled();
+    expect(result.current.summaries[100]).toEqual({
+      status: 'done',
+      content: '# Pre-cached',
+      fromCache: true,
+      cachedAt,
+      model: 'cached-model',
+    });
+  });
+
+  it('force: true regenerates and overwrites cached summary, while missing config preserves displayed summary', async () => {
+    mocks.analyzeReleaseSummary.mockResolvedValueOnce('# First');
+    mocks.analyzeReleaseSummary.mockResolvedValueOnce('# Regenerated');
+
+    const { result, rerender, unmount } = renderHook(() => useReleaseArtifactActions());
+    await act(async () => {
+      await result.current.generateSummary(release);
+    });
+    expect(result.current.summaries[100]?.content).toBe('# First');
+
+    // Missing config on force must toast without wiping existing displayed summary
+    storeState.activeAIConfig = null;
+    act(() => {
+      rerender();
+    });
+    await act(async () => {
+      await result.current.generateSummary(release, { force: true });
+    });
+    expect(mocks.toast).toHaveBeenCalledWith('请先在设置中配置 AI 服务。', 'error');
+    expect(result.current.summaries[100]?.content).toBe('# First');
+
+    // Restore config and force regenerate
+    storeState.activeAIConfig = 'ai-config';
+    act(() => {
+      rerender();
+    });
+    await act(async () => {
+      await result.current.generateSummary(release, { force: true });
+    });
+    expect(mocks.analyzeReleaseSummary).toHaveBeenCalledTimes(2);
+    expect(result.current.summaries[100]).toMatchObject({
+      status: 'done',
+      content: '# Regenerated',
+      fromCache: false,
+      model: 'ai-model',
+    });
+    unmount();
+
+    // Fresh mount reads overwritten cache entry
+    const secondMount = renderHook(() => useReleaseArtifactActions());
+    await act(async () => {
+      await secondMount.result.current.generateSummary(release);
+    });
+    expect(mocks.analyzeReleaseSummary).toHaveBeenCalledTimes(2);
+    expect(secondMount.result.current.summaries[100]).toMatchObject({
+      status: 'done',
+      content: '# Regenerated',
+      fromCache: true,
+    });
+  });
+
+  it('preserves previous cached entry in storage when force: true regeneration fails, and explicit retry bypasses cache', async () => {
+    mocks.analyzeReleaseSummary.mockResolvedValueOnce('# Stable cached');
+    mocks.analyzeReleaseSummary.mockRejectedValueOnce(new Error('upstream timeout'));
+    mocks.analyzeReleaseSummary.mockResolvedValueOnce('# Retried fresh');
+
+    const firstMount = renderHook(() => useReleaseArtifactActions());
+    await act(async () => {
+      await firstMount.result.current.generateSummary(release);
+    });
+    await act(async () => {
+      await firstMount.result.current.generateSummary(release, { force: true });
+    });
+    expect(firstMount.result.current.summaries[100]).toEqual({
+      status: 'error',
+      error: 'upstream timeout',
+      retryForce: true,
+    });
+    expect(mocks.toast).toHaveBeenCalledWith('总结生成失败：upstream timeout', 'error');
+
+    // Clicking "Retry" (calls generateSummary without force) must bypass the old cache and invoke AI
+    await act(async () => {
+      await firstMount.result.current.generateSummary(release);
+    });
+    expect(mocks.analyzeReleaseSummary).toHaveBeenCalledTimes(3);
+    expect(firstMount.result.current.summaries[100]).toMatchObject({
+      status: 'done',
+      content: '# Retried fresh',
+      fromCache: false,
+    });
+    firstMount.unmount();
+
+    // If a forced failure is NOT retried and the user remounts, the previous cached entry still recovers
+    mocks.analyzeReleaseSummary.mockRejectedValueOnce(new Error('second failure'));
+    const secondMount = renderHook(() => useReleaseArtifactActions());
+    await act(async () => {
+      await secondMount.result.current.generateSummary(release, { force: true });
+    });
+    expect(secondMount.result.current.summaries[100]?.status).toBe('error');
+    secondMount.unmount();
+
+    const thirdMount = renderHook(() => useReleaseArtifactActions());
+    await act(async () => {
+      await thirdMount.result.current.generateSummary(release);
+    });
+    expect(thirdMount.result.current.summaries[100]).toMatchObject({
+      status: 'done',
+      content: '# Retried fresh',
+      fromCache: true,
+    });
+  });
+
+  it('skips cache reads and writes when releaseSummary cache is disabled', async () => {
+    storeState.aiCacheSettings.releaseSummary.enabled = false;
+    mocks.analyzeReleaseSummary.mockResolvedValueOnce('# Live 1');
+    mocks.analyzeReleaseSummary.mockResolvedValueOnce('# Live 2');
+
+    const firstMount = renderHook(() => useReleaseArtifactActions());
+    await act(async () => {
+      await firstMount.result.current.generateSummary(release);
+    });
+    expect(firstMount.result.current.summaries[100]).toMatchObject({
+      status: 'done',
+      content: '# Live 1',
+      fromCache: false,
+    });
+    await expect(releaseSummaryCacheStorage.count()).resolves.toBe(0);
+    firstMount.unmount();
+
+    const secondMount = renderHook(() => useReleaseArtifactActions());
+    await act(async () => {
+      await secondMount.result.current.generateSummary(release);
+    });
+    expect(mocks.analyzeReleaseSummary).toHaveBeenCalledTimes(2);
+    expect(secondMount.result.current.summaries[100]).toMatchObject({
+      status: 'done',
+      content: '# Live 2',
+      fromCache: false,
+    });
+  });
+
+  it('removes non-loading summaries on cache clear event while keeping loading entries', async () => {
+    mocks.analyzeReleaseSummary.mockResolvedValueOnce('# Done summary');
+    mocks.analyzeReleaseSummary.mockImplementationOnce(() => new Promise<string>(() => undefined));
+
+    const { result } = renderHook(() => useReleaseArtifactActions());
+    await act(async () => {
+      await result.current.generateSummary(release);
+    });
+    const secondRelease: Release = { ...release, id: 101 };
+    await act(async () => {
+      void result.current.generateSummary(secondRelease);
+      await Promise.resolve();
+    });
+    expect(result.current.summaries[100]?.status).toBe('done');
+    expect(result.current.summaries[101]?.status).toBe('loading');
+
+    await act(async () => {
+      await releaseSummaryCacheStorage.clearAll();
+    });
+
+    expect(result.current.summaries[100]).toBeUndefined();
+    expect(result.current.summaries[101]?.status).toBe('loading');
+  });
+
+  it('cancels in-flight requests and clears summaries when UI language changes', async () => {
+    const signals: AbortSignal[] = [];
+    mocks.analyzeReleaseSummary
+      .mockResolvedValueOnce('# 中文总结')
+      .mockImplementationOnce((_body: string, _meta: unknown, signal: AbortSignal) => {
+        signals.push(signal);
+        return new Promise<string>(() => undefined);
+      })
+      .mockResolvedValueOnce('# English summary');
+
+    const { result, rerender } = renderHook(() => useReleaseArtifactActions());
+    await act(async () => {
+      await result.current.generateSummary(release);
+    });
+    const secondRelease: Release = { ...release, id: 101 };
+    await act(async () => {
+      void result.current.generateSummary(secondRelease);
+      await Promise.resolve();
+    });
+    expect(result.current.summaries[100]?.content).toBe('# 中文总结');
+    expect(signals[0].aborted).toBe(false);
+
+    storeState.language = 'en';
+    act(() => {
+      rerender();
+    });
+
+    expect(signals[0].aborted).toBe(true);
+    expect(result.current.summaries).toEqual({});
+
+    await act(async () => {
+      await result.current.generateSummary(release);
+    });
+    expect(result.current.summaries[100]).toMatchObject({
+      status: 'done',
+      content: '# English summary',
+      fromCache: false,
+    });
   });
 });

@@ -16,6 +16,13 @@ export {
 } from './repositoryCardActions';
 import type { RepositoryChatSettings } from './repositoryChat';
 export type { RepositoryChatSettings } from './repositoryChat';
+import type { AICacheSettings } from './aiCache';
+export type { AICachePolicy, AICacheSettings } from './aiCache';
+export {
+  DEFAULT_AI_CACHE_SETTINGS,
+  AI_CACHE_RETENTION_OPTIONS,
+  snapAICacheRetentionDays,
+} from './aiCache';
 import type { ThemeTokens } from './themeTokens';
 export type { ThemeTokens } from './themeTokens';
 
@@ -543,6 +550,7 @@ export interface AppState {
   aiConfigs: AIConfig[];
   activeAIConfig: string | null;
   repositoryChatSettings: RepositoryChatSettings;
+  aiCacheSettings: AICacheSettings;
 
   // Embedding
   embeddingConfigs: EmbeddingConfig[];

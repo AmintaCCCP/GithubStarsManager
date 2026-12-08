@@ -14,6 +14,7 @@ import {
 import { weeklyIssuesStorage } from '../../services/weeklyIssuesStorage';
 import { xTweetStorage } from '../../services/xTweetStorage';
 import { telegramStorage } from '../../services/telegramStorage';
+import { releaseSummaryCacheStorage } from '../../services/releaseSummaryCacheStorage';
 import { abortXTweetSync } from '../../services/xTweetService';
 import { abortTelegramSync } from '../../services/telegramService';
 import { clearEncryptedXAuthViaDesktop } from '../../services/electronProxy';
@@ -37,7 +38,7 @@ import {
   DialogTitle,
 } from '../ui/dialog';
 import { Checkbox } from '../ui/checkbox';
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import {
   Trash2,
   AlertTriangle,
@@ -56,6 +57,7 @@ import {
   Search,
   Eye,
   Rss,
+  Database,
 } from 'lucide-react';
 import { Github } from '../ui/brand-icons';
 import { useAppStore } from '../../store/useAppStore';
@@ -67,6 +69,7 @@ import {
   scopedKey,
 } from '../../services/profileStorage';
 import { normalizePluginCustomIcons } from '../../store/normalizers/persistedState';
+import { normalizeAICacheSettings } from '../../store/schema';
 import { useShallow } from 'zustand/react/shallow';
 import { resolveKnownThemePresetId } from '../../constants/themePresets';
 import type { ThemePresetId } from '../../constants/themePresets';
@@ -84,7 +87,8 @@ import type {
   SearchFilters,
   ProxyConfig,
   RpcDownloadConfig,
-  ReleaseSourceSettings
+  ReleaseSourceSettings,
+  AICacheSettings
 } from '../../types';
 import {
   mergeReleaseSourceSettings,
@@ -105,6 +109,7 @@ type DeleteOperation =
   | 'discoveryData'
   | 'subscriptionData'
   | 'releaseSubscriptions'
+  | 'releaseSummaryCache'
   | 'searchHistory'
   | 'all';
 
@@ -159,6 +164,7 @@ interface ExportData {
     releaseSearchQuery?: string;
     releaseExpandedRepositories?: number[];
     pluginCustomIcons?: Record<string, string>;
+    aiCacheSettings?: AICacheSettings;
     proxyConfig?: ProxyConfig;
     rpcDownloadConfig?: RpcDownloadConfig;
     backendApiSecret?: string | null;
@@ -207,6 +213,7 @@ const UI_SETTINGS_DATA_KEYS = [
   'releaseSearchQuery',
   'releaseExpandedRepositories',
   'pluginCustomIcons',
+  'aiCacheSettings',
   'proxyConfig',
   'rpcDownloadConfig',
   'backendApiSecret',
@@ -310,6 +317,7 @@ export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({ t }) =
   const [operationLogs, setOperationLogs] = useState<OperationLog[]>([]);
   const [showSuccessMessage, setShowSuccessMessage] = useState<string | null>(null);
   const [, setSearchHistoryVersion] = useState(0);
+  const [releaseSummaryCacheCount, setReleaseSummaryCacheCount] = useState(0);
   const [showErrorMessage, setShowErrorMessage] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
@@ -352,6 +360,21 @@ export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({ t }) =
   const showError = useCallback((message: string) => {
     setShowErrorMessage(message);
     setTimeout(() => setShowErrorMessage(null), 5000);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const refreshCount = () => {
+      void releaseSummaryCacheStorage.count().then((count) => {
+        if (!cancelled) setReleaseSummaryCacheCount(count);
+      }).catch(() => {});
+    };
+    refreshCount();
+    const unsubscribe = releaseSummaryCacheStorage.subscribe(refreshCount);
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
   }, []);
 
   const clearAllStorage = async () => {
@@ -583,6 +606,23 @@ export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({ t }) =
     }
   };
 
+  const deleteReleaseSummaryCache = async () => {
+    try {
+      await releaseSummaryCacheStorage.clearAll();
+      setReleaseSummaryCacheCount(0);
+      addLog(t('dataManagementPanel.delete-release-summary-cache'), true);
+      showSuccess(t('dataManagementPanel.release-summary-cache-deleted'));
+    } catch (error) {
+      addLog(
+        t('dataManagementPanel.delete-release-summary-cache'),
+        false,
+        String(error)
+      );
+      showError(t('dataManagementPanel.delete-failed-please-try-again'));
+      throw error;
+    }
+  };
+
   const deleteSearchHistory = async () => {
     try {
       useAppStore.setState({ 
@@ -682,6 +722,7 @@ export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({ t }) =
         exportDataObj.data.releaseSearchQuery = store.releaseSearchQuery;
         exportDataObj.data.releaseExpandedRepositories = Array.from(store.releaseExpandedRepositories);
         exportDataObj.data.pluginCustomIcons = store.pluginCustomIcons;
+        exportDataObj.data.aiCacheSettings = store.aiCacheSettings;
       }
 
       // Export special configs (proxy, RPC, backend secret) only when uiSettings is selected
@@ -886,6 +927,11 @@ export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({ t }) =
           if (importedData.pluginCustomIcons !== undefined) {
             useAppStore.setState({
               pluginCustomIcons: normalizePluginCustomIcons(importedData.pluginCustomIcons),
+            });
+          }
+          if (importedData.aiCacheSettings !== undefined) {
+            useAppStore.setState({
+              aiCacheSettings: normalizeAICacheSettings(importedData.aiCacheSettings),
             });
           }
         }
@@ -1119,6 +1165,11 @@ export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({ t }) =
                   },
                 }
               : {}),
+            ...(importedUiSettings.aiCacheSettings !== undefined
+              ? {
+                  aiCacheSettings: normalizeAICacheSettings(importedUiSettings.aiCacheSettings),
+                }
+              : {}),
           });
           if (importedUiSettings.proxyConfig) {
             const restoredProxy = {
@@ -1325,6 +1376,12 @@ export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({ t }) =
         pendingStorages.push(t('dataManagementPanel.telegram-channel-data'));
         throw e;
       }
+      try {
+        await releaseSummaryCacheStorage.clearAll();
+      } catch (e) {
+        pendingStorages.push(t('dataManagementPanel.release-summary-cache-storage'));
+        throw e;
+      }
 
       // 清除 Electron 桌面端独立保存的加密凭据文件（x-auth.enc）
       try {
@@ -1449,6 +1506,9 @@ export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({ t }) =
         case 'releaseSubscriptions':
           await deleteReleaseSubscriptions();
           break;
+        case 'releaseSummaryCache':
+          await deleteReleaseSummaryCache();
+          break;
         case 'searchHistory':
           await deleteSearchHistory();
           break;
@@ -1496,6 +1556,8 @@ export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({ t }) =
         return t('dataManagementPanel.this-will-delete-cached-repos-from-subscription');
       case 'releaseSubscriptions':
         return t('dataManagementPanel.this-will-delete-all-release-subscriptions-and-r');
+      case 'releaseSummaryCache':
+        return t('dataManagementPanel.delete-release-summary-cache-confirm');
       case 'searchHistory':
         return t('dataManagementPanel.this-will-delete-search-history-and-current-filt');
       case 'all':
@@ -1525,6 +1587,8 @@ export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({ t }) =
         return t('dataManagementPanel.delete-subscription-feed-cache-2');
       case 'releaseSubscriptions':
         return t('dataManagementPanel.delete-release-subscriptions-read-2');
+      case 'releaseSummaryCache':
+        return t('dataManagementPanel.delete-release-summary-cache');
       case 'searchHistory':
         return t('dataManagementPanel.delete-search-history-2');
       case 'all':
@@ -1632,6 +1696,15 @@ export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({ t }) =
       description: t('dataManagementPanel.subscribed-repo-list-source-settings-and-read-ma'),
       count: releaseSubscriptions.size + releaseSourceSettings.watchCustomReleaseRepos.length + releaseSourceSettings.customReleaseRepos.length,
       icon: <Eye className="w-5 h-5" />,
+      color: 'text-muted-foreground dark:text-muted-foreground',
+      bgColor: 'bg-muted dark:bg-muted/40',
+    },
+    {
+      key: 'releaseSummaryCache',
+      label: t('dataManagementPanel.release-summary-cache'),
+      description: t('dataManagementPanel.release-summary-cache-desc'),
+      count: releaseSummaryCacheCount,
+      icon: <Database className="w-5 h-5" />,
       color: 'text-muted-foreground dark:text-muted-foreground',
       bgColor: 'bg-muted dark:bg-muted/40',
     },
@@ -1840,7 +1913,7 @@ export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({ t }) =
                   variant="danger"
                   size="sm"
                   onClick={() => openConfirmation(stat.key as DeleteOperation)}
-                  disabled={stat.key !== 'discoveryData' && stat.count === 0}
+                  disabled={stat.key !== 'discoveryData' && stat.key !== 'releaseSummaryCache' && stat.count === 0}
                 >
                   <Trash2 className="size-3.5" />
                   <span>{t('dataManagementPanel.delete')}</span>

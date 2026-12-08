@@ -1,0 +1,140 @@
+import 'fake-indexeddb/auto';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { discoveryAnalysisStorage } from './discoveryAnalysisStorage';
+
+describe('discoveryAnalysisStorage', () => {
+  beforeEach(async () => {
+    await discoveryAnalysisStorage.clearAll();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('saves, loads, counts, deletes, and clears entries', async () => {
+    await expect(discoveryAnalysisStorage.count()).resolves.toBe(0);
+
+    await discoveryAnalysisStorage.saveAnalysis(1, {
+      ai_summary: 'First repo',
+      ai_tags: ['cli'],
+      analyzed_at: '2026-01-10T00:00:00.000Z',
+    });
+    await discoveryAnalysisStorage.saveAnalysis(2, {
+      ai_summary: 'Second repo',
+      ai_tags: ['web'],
+      analyzed_at: '2026-01-20T00:00:00.000Z',
+    });
+
+    await expect(discoveryAnalysisStorage.count()).resolves.toBe(2);
+    await expect(discoveryAnalysisStorage.loadAnalysis(1)).resolves.toMatchObject({
+      ai_summary: 'First repo',
+      ai_tags: ['cli'],
+    });
+
+    await discoveryAnalysisStorage.deleteAnalysis(1);
+    await expect(discoveryAnalysisStorage.count()).resolves.toBe(1);
+    await expect(discoveryAnalysisStorage.loadAnalysis(1)).resolves.toBeNull();
+
+    await discoveryAnalysisStorage.clearAll();
+    await expect(discoveryAnalysisStorage.count()).resolves.toBe(0);
+  });
+
+  it('purges only expired entries with valid analyzed_at timestamps', async () => {
+    const now = Date.parse('2026-03-01T00:00:00.000Z');
+
+    await discoveryAnalysisStorage.saveAnalysis(10, {
+      ai_summary: 'Expired',
+      analyzed_at: '2026-01-01T00:00:00.000Z',
+    });
+    await discoveryAnalysisStorage.saveAnalysis(11, {
+      ai_summary: 'Recent',
+      analyzed_at: '2026-02-20T00:00:00.000Z',
+    });
+    await discoveryAnalysisStorage.saveAnalysis(12, {
+      ai_summary: 'Missing analyzed_at',
+    });
+    await discoveryAnalysisStorage.saveAnalysis(13, {
+      ai_summary: 'Invalid analyzed_at',
+      analyzed_at: 'not-a-date',
+    });
+
+    await expect(discoveryAnalysisStorage.purgeExpired(0, now)).resolves.toBe(0);
+    await expect(discoveryAnalysisStorage.count()).resolves.toBe(4);
+
+    await expect(discoveryAnalysisStorage.purgeExpired(30, now)).resolves.toBe(1);
+    await expect(discoveryAnalysisStorage.count()).resolves.toBe(3);
+    await expect(discoveryAnalysisStorage.loadAnalysis(10)).resolves.toBeNull();
+    await expect(discoveryAnalysisStorage.loadAnalysis(11)).resolves.toMatchObject({
+      ai_summary: 'Recent',
+    });
+    await expect(discoveryAnalysisStorage.loadAnalysis(12)).resolves.toMatchObject({
+      ai_summary: 'Missing analyzed_at',
+    });
+    await expect(discoveryAnalysisStorage.loadAnalysis(13)).resolves.toMatchObject({
+      ai_summary: 'Invalid analyzed_at',
+    });
+  });
+
+  it('notifies subscribers on save, delete, purge, and clear', async () => {
+    const events: string[] = [];
+    const unsubscribe = discoveryAnalysisStorage.subscribe((event) => {
+      events.push(event.type);
+    });
+
+    const now = Date.parse('2026-03-01T00:00:00.000Z');
+
+    await discoveryAnalysisStorage.saveAnalysis(100, {
+      ai_summary: 'Old',
+      analyzed_at: '2025-12-01T00:00:00.000Z',
+    });
+    await discoveryAnalysisStorage.saveAnalysis(101, {
+      ai_summary: 'Fresh',
+      analyzed_at: '2026-02-28T00:00:00.000Z',
+    });
+
+    // No-op purge does not emit
+    await expect(discoveryAnalysisStorage.purgeExpired(30, Date.parse('2025-12-02T00:00:00.000Z'))).resolves.toBe(0);
+
+    await discoveryAnalysisStorage.purgeExpired(30, now);
+    await discoveryAnalysisStorage.deleteAnalysis(101);
+    await discoveryAnalysisStorage.saveAnalysis(102, {
+      ai_summary: 'Another',
+      analyzed_at: '2026-02-28T00:00:00.000Z',
+    });
+    await discoveryAnalysisStorage.clearAll();
+
+    unsubscribe();
+    await discoveryAnalysisStorage.saveAnalysis(103, {
+      ai_summary: 'After unsubscribe',
+    });
+
+    expect(events).toEqual(['save', 'save', 'purge', 'delete', 'save', 'clear']);
+  });
+
+  it('propagates IndexedDB errors in clearAll without notifying subscribers and handles null indexedDB', async () => {
+    const events: string[] = [];
+    const unsubscribe = discoveryAnalysisStorage.subscribe((event) => {
+      events.push(event.type);
+    });
+
+    const openSpy = vi.spyOn(window.indexedDB, 'open').mockImplementation(() => {
+      throw new Error('IDB clear failed');
+    });
+
+    await expect(discoveryAnalysisStorage.clearAll()).rejects.toThrow('IDB clear failed');
+    expect(events).toEqual([]);
+    openSpy.mockRestore();
+
+    const descriptor = Object.getOwnPropertyDescriptor(window, 'indexedDB');
+    Object.defineProperty(window, 'indexedDB', { configurable: true, value: null });
+    try {
+      await expect(discoveryAnalysisStorage.clearAll()).resolves.toBeUndefined();
+      await expect(discoveryAnalysisStorage.count()).resolves.toBe(0);
+    } finally {
+      if (descriptor) {
+        Object.defineProperty(window, 'indexedDB', descriptor);
+      }
+    }
+    unsubscribe();
+  });
+});

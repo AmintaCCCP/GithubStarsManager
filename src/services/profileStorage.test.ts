@@ -55,7 +55,7 @@ describe('profileStorage', () => {
   });
 
   describe('single-account byte-for-byte invariants', () => {
-    it('keeps default profile ID, storage keys, DB name, version 17, and 7 shards untouched', () => {
+    it('keeps default profile ID, storage keys, DB name, version 18, and 7 shards untouched', () => {
       expect(ACTIVE_PROFILE_ID).toBe(DEFAULT_PROFILE_ID);
       expect(isDefaultProfile()).toBe(true);
       expect(getProfileHeader()).toEqual({});
@@ -63,7 +63,7 @@ describe('profileStorage', () => {
 
       expect(DB_NAME).toBe('github-stars-manager-db');
       expect(appPersistenceOptions.name).toBe('github-stars-manager');
-      expect(appPersistenceOptions.version).toBe(17);
+      expect(appPersistenceOptions.version).toBe(18);
       expect(PERSISTENCE_SHARD_FORMAT).toBe(1);
       expect(PERSISTENCE_SHARD_NAMES).toEqual([
         'core',

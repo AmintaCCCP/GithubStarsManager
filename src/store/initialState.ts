@@ -1,6 +1,6 @@
 
 import type { AppState, TrendingTimeRange } from '../types';
-import { defaultHeaderMenuConfig, defaultReleaseSourceSettings, defaultSubscriptionChannels } from '../types';
+import { DEFAULT_AI_CACHE_SETTINGS, defaultHeaderMenuConfig, defaultReleaseSourceSettings, defaultSubscriptionChannels } from '../types';
 import { defaultRepositoryChatSettings } from '../types/repositoryChat';
 import { DEFAULT_THEME_PRESET_ID } from '../constants/themePresets';
 import { DEFAULT_THEME_TOKENS } from '../utils/themeTokens';
@@ -48,6 +48,10 @@ export const createInitialState = (): AppState => ({
       aiConfigs: [],
       activeAIConfig: null,
       repositoryChatSettings: { ...defaultRepositoryChatSettings },
+      aiCacheSettings: {
+        releaseSummary: { ...DEFAULT_AI_CACHE_SETTINGS.releaseSummary },
+        discoveryAnalysis: { ...DEFAULT_AI_CACHE_SETTINGS.discoveryAnalysis },
+      },
       embeddingConfigs: [],
       activeEmbeddingConfig: null,
       vectorSearchConfig: { ...defaultVectorSearchConfig },

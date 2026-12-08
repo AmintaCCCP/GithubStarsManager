@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RefObject } from 'react';
+import type { DiscoveryRepo } from '../../../types';
 import { useAppStore } from '../../../store/useAppStore';
 import { buildDiscoverySearchKey, getLastSettledSearchKey, useDiscoveryActions } from './useDiscoveryActions';
 
@@ -13,6 +14,10 @@ const mocks = vi.hoisted(() => ({
   searchRepositories: vi.fn(),
   searchSemantically: vi.fn(),
   loadAllAnalyses: vi.fn(),
+  purgeExpired: vi.fn(),
+  saveAnalysis: vi.fn(),
+  prefetchReadmes: vi.fn(),
+  analyzeRepositories: vi.fn(),
 }));
 
 vi.mock('../../../hooks/useDialog', () => ({
@@ -35,7 +40,20 @@ vi.mock('../../../services/semanticRepoSearchService', () => ({
 }));
 
 vi.mock('../../../services/discoveryAnalysisStorage', () => ({
-  discoveryAnalysisStorage: { loadAllAnalyses: mocks.loadAllAnalyses },
+  discoveryAnalysisStorage: {
+    loadAllAnalyses: mocks.loadAllAnalyses,
+    purgeExpired: mocks.purgeExpired,
+    saveAnalysis: mocks.saveAnalysis,
+  },
+}));
+
+vi.mock('../../../services/aiAnalysisOptimizer', () => ({
+  AIAnalysisOptimizer: class {
+    abort = vi.fn();
+    isAborted = () => false;
+    prefetchReadmes = mocks.prefetchReadmes;
+    analyzeRepositories = mocks.analyzeRepositories;
+  },
 }));
 
 const setupStore = (mode: 'keyword' | 'semantic', query = 'markdown editor') => {
@@ -68,8 +86,18 @@ describe('useDiscoveryActions — 搜索生命周期', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.loadAllAnalyses.mockResolvedValue(new Map());
+    mocks.purgeExpired.mockResolvedValue(0);
+    mocks.saveAnalysis.mockResolvedValue(undefined);
+    mocks.prefetchReadmes.mockResolvedValue(new Map());
+    mocks.analyzeRepositories.mockResolvedValue([]);
     mocks.searchRepositories.mockResolvedValue(emptyPage);
     mocks.searchSemantically.mockResolvedValue(emptyPage);
+    useAppStore.setState({
+      aiCacheSettings: {
+        releaseSummary: { enabled: true, retentionDays: 30 },
+        discoveryAnalysis: { enabled: true, retentionDays: 30 },
+      },
+    });
   });
 
   it('刷新完成后记录查询键；模式变化不在 hook 内重复触发搜索', async () => {
@@ -239,5 +267,104 @@ describe('useDiscoveryActions — 搜索生命周期', () => {
       await newPending;
     });
     newHook.unmount();
+  });
+
+  it('respects discoveryAnalysis cache policy on refresh and analysis save', async () => {
+    const repo: DiscoveryRepo = {
+      id: 101,
+      name: 'demo',
+      full_name: 'owner/demo',
+      html_url: 'https://github.com/owner/demo',
+      description: 'demo repo',
+      stargazers_count: 10,
+      forks_count: 2,
+      forks: 2,
+      language: 'TypeScript',
+      topics: [],
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+      pushed_at: '2026-01-01T00:00:00Z',
+      owner: { login: 'owner', avatar_url: '' },
+      rank: 1,
+      channel: 'search',
+      platform: 'All',
+    };
+
+    setupStore('keyword');
+    useAppStore.setState({
+      aiCacheSettings: {
+        releaseSummary: { enabled: true, retentionDays: 30 },
+        discoveryAnalysis: { enabled: true, retentionDays: 14 },
+      },
+    });
+    mocks.searchRepositories.mockResolvedValueOnce({
+      repos: [repo],
+      hasMore: false,
+      nextPageIndex: 2,
+      totalCount: 1,
+    });
+    mocks.loadAllAnalyses.mockResolvedValueOnce(new Map([[101, {
+      ai_summary: 'cached summary',
+      ai_tags: ['Dev Tools'],
+      ai_platforms: ['cli'],
+      analyzed_at: '2026-01-02T00:00:00Z',
+    }]]));
+
+    const { result } = renderActions();
+    await act(async () => {
+      await result.current.refreshChannel('search', 1, false);
+    });
+
+    expect(mocks.purgeExpired).toHaveBeenCalledWith(14);
+    expect(mocks.loadAllAnalyses).toHaveBeenCalledTimes(1);
+    expect(mocks.purgeExpired.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.loadAllAnalyses.mock.invocationCallOrder[0],
+    );
+    expect(useAppStore.getState().discoveryRepos.search[0]?.ai_summary).toBe('cached summary');
+
+    // When disabled, skip purgeExpired, loadAllAnalyses, and saveAnalysis
+    vi.clearAllMocks();
+    act(() => {
+      useAppStore.setState({
+        aiCacheSettings: {
+          releaseSummary: { enabled: true, retentionDays: 30 },
+          discoveryAnalysis: { enabled: false, retentionDays: 14 },
+        },
+        discoveryRepos: {
+          ...useAppStore.getState().discoveryRepos,
+          search: [repo],
+        },
+      });
+    });
+    mocks.searchRepositories.mockResolvedValueOnce({
+      repos: [repo],
+      hasMore: false,
+      nextPageIndex: 2,
+      totalCount: 1,
+    });
+
+    await act(async () => {
+      await result.current.refreshChannel('search', 1, false);
+    });
+    expect(mocks.purgeExpired).not.toHaveBeenCalled();
+    expect(mocks.loadAllAnalyses).not.toHaveBeenCalled();
+
+    mocks.analyzeRepositories.mockImplementationOnce(async (
+      repos,
+      _readmeCache,
+      _aiService,
+      _categoryNames,
+      _hints,
+      _onProgress,
+      onItemResult,
+    ) => {
+      onItemResult?.({ repo: repos[0], success: true, summary: 'fresh', tags: [], platforms: [], duration: 10 });
+      return [{ repo: repos[0], success: true, summary: 'fresh', tags: [], platforms: [], duration: 10 }];
+    });
+
+    await act(async () => {
+      await result.current.handleAnalyzePage();
+    });
+    expect(mocks.saveAnalysis).not.toHaveBeenCalled();
   });
 });
