@@ -650,7 +650,7 @@
     "cache-retention-90-days": "Автоочистка через 90 дней",
     "cache-retention-180-days": "Автоочистка через 180 дней",
     "cache-retention-365-days": "Автоочистка через 365 дней",
-    "cache-retention-never": "Никогда не истекает (только ручная очистка)",
+    "cache-retention-never": "Без срока хранения (свыше 1 000 записей удаляются старые)",
     "cached-items-count": "В кэше: {{count}}",
     "clear-cache": "Очистить кэш",
     "clear-release-summary-cache-title": "Очистить кэш ИИ-сводок релизов",

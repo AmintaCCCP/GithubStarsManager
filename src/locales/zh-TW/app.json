@@ -650,7 +650,7 @@
     "cache-retention-90-days": "90 天後自動清除",
     "cache-retention-180-days": "180 天後自動清除",
     "cache-retention-365-days": "365 天後自動清除",
-    "cache-retention-never": "永不過期（僅手動清除）",
+    "cache-retention-never": "不依時間過期（超過 1,000 筆時自動清除舊項目）",
     "cached-items-count": "目前已快取 {{count}} 筆",
     "clear-cache": "清空快取",
     "clear-release-summary-cache-title": "清空發布頁 AI 總結快取",

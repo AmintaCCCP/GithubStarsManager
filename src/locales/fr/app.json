@@ -650,7 +650,7 @@
     "cache-retention-90-days": "Effacer automatiquement après 90 jours",
     "cache-retention-180-days": "Effacer automatiquement après 180 jours",
     "cache-retention-365-days": "Effacer automatiquement après 365 jours",
-    "cache-retention-never": "Ne jamais expirer (manuel uniquement)",
+    "cache-retention-never": "Sans expiration temporelle (les plus anciennes supprimées au-delà de 1 000 entrées)",
     "cached-items-count": "{{count}} en cache",
     "clear-cache": "Vider le cache",
     "clear-release-summary-cache-title": "Vider le cache des résumés IA de versions",

@@ -16,7 +16,7 @@ import type {
   AICachePolicy,
   AICacheSettings,
 } from '../types';
-import { DEFAULT_AI_CACHE_SETTINGS } from '../types';
+import { AI_CACHE_RETENTION_OPTIONS, DEFAULT_AI_CACHE_SETTINGS } from '../types';
 import { defaultRepositoryChatAgentBudget, defaultRepositoryChatSettings } from '../types/repositoryChat';
 import { EMBEDDING_FORMAT_VERSION } from '../services/vectorSearchService';
 import { MCP_DEFAULT_HOST, MCP_DEFAULT_PORT, normalizeMcpHost } from '../utils/mcpHost';
@@ -201,12 +201,34 @@ export const normalizeRepositoryChatSettings = (value: unknown): RepositoryChatS
   };
 };
 
+const POSITIVE_AI_CACHE_RETENTION_OPTIONS = AI_CACHE_RETENTION_OPTIONS.filter(
+  (days): days is Exclude<(typeof AI_CACHE_RETENTION_OPTIONS)[number], 0> => days > 0,
+);
+
+const snapAICacheRetentionDays = (days: number): number => {
+  const clamped = Math.min(365, Math.max(0, Math.round(days)));
+  if (clamped <= 0) return 0;
+  if ((AI_CACHE_RETENTION_OPTIONS as readonly number[]).includes(clamped)) {
+    return clamped;
+  }
+  let closest = POSITIVE_AI_CACHE_RETENTION_OPTIONS[0];
+  let minDiff = Math.abs(closest - clamped);
+  for (const option of POSITIVE_AI_CACHE_RETENTION_OPTIONS) {
+    const diff = Math.abs(option - clamped);
+    if (diff < minDiff) {
+      minDiff = diff;
+      closest = option;
+    }
+  }
+  return closest;
+};
+
 const normalizeAICachePolicy = (raw: unknown, fallback: AICachePolicy): AICachePolicy => {
   const record = raw && typeof raw === 'object' && !Array.isArray(raw)
     ? raw as Record<string, unknown>
     : {};
   const retentionDays = typeof record.retentionDays === 'number' && Number.isFinite(record.retentionDays)
-    ? Math.min(365, Math.max(0, Math.round(record.retentionDays)))
+    ? snapAICacheRetentionDays(record.retentionDays)
     : fallback.retentionDays;
   return {
     enabled: typeof record.enabled === 'boolean' ? record.enabled : fallback.enabled,

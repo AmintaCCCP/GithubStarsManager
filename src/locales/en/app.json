@@ -650,7 +650,7 @@
     "cache-retention-90-days": "Auto-clear after 90 days",
     "cache-retention-180-days": "Auto-clear after 180 days",
     "cache-retention-365-days": "Auto-clear after 365 days",
-    "cache-retention-never": "Never expire (manual only)",
+    "cache-retention-never": "Never expire by time (oldest pruned past 1,000 entries)",
     "cached-items-count": "{{count}} cached",
     "clear-cache": "Clear Cache",
     "clear-release-summary-cache-title": "Clear Release AI Summary Cache",

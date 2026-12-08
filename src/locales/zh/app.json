@@ -650,7 +650,7 @@
     "cache-retention-90-days": "90 天后自动清理",
     "cache-retention-180-days": "180 天后自动清理",
     "cache-retention-365-days": "365 天后自动清理",
-    "cache-retention-never": "永不过期（仅手动清理）",
+    "cache-retention-never": "不按时间过期（超过 1,000 条时自动清理旧条目）",
     "cached-items-count": "当前已缓存 {{count}} 条",
     "clear-cache": "清空缓存",
     "clear-release-summary-cache-title": "清空发布页 AI 总结缓存",

@@ -175,7 +175,8 @@ describe('AIConfigPanel checkbox controls', () => {
     });
 
     await waitFor(() => {
-      expect(clearButtons[0]).toBeDisabled();
+      expect(screen.getByText('aIConfigPanel.cached-items-count:0')).toBeInTheDocument();
+      expect(clearButtons[0]).toBeEnabled();
     });
 
     cacheStorageMocks.discoveryClearAll.mockRejectedValueOnce(new Error('clear failed'));
@@ -190,14 +191,29 @@ describe('AIConfigPanel checkbox controls', () => {
     });
   });
 
-  it('disables clear cache buttons when cached counts are zero', async () => {
+  it('keeps clear cache buttons enabled when cached counts are zero and disables them only while clearing', async () => {
+    let resolveClear!: () => void;
+    cacheStorageMocks.releaseClearAll.mockImplementationOnce(() => new Promise<void>((resolve) => {
+      resolveClear = resolve;
+    }));
+    dialogMocks.confirm.mockResolvedValue(true);
+
+    const user = userEvent.setup();
     render(<AIConfigPanel t={t} />);
 
+    const clearButtons = screen.getAllByRole('button', { name: 'aIConfigPanel.clear-cache' });
+    expect(clearButtons).toHaveLength(2);
+    expect(clearButtons[0]).toBeEnabled();
+    expect(clearButtons[1]).toBeEnabled();
+
+    await user.click(clearButtons[0]);
     await waitFor(() => {
-      const clearButtons = screen.getAllByRole('button', { name: 'aIConfigPanel.clear-cache' });
-      expect(clearButtons).toHaveLength(2);
       expect(clearButtons[0]).toBeDisabled();
-      expect(clearButtons[1]).toBeDisabled();
+    });
+
+    resolveClear();
+    await waitFor(() => {
+      expect(clearButtons[0]).toBeEnabled();
     });
   });
 });

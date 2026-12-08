@@ -1913,7 +1913,7 @@ export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({ t }) =
                   variant="danger"
                   size="sm"
                   onClick={() => openConfirmation(stat.key as DeleteOperation)}
-                  disabled={stat.key !== 'discoveryData' && stat.count === 0}
+                  disabled={stat.key !== 'discoveryData' && stat.key !== 'releaseSummaryCache' && stat.count === 0}
                 >
                   <Trash2 className="size-3.5" />
                   <span>{t('dataManagementPanel.delete')}</span>

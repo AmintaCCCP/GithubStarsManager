@@ -486,9 +486,10 @@ describe('useReleaseArtifactActions.generateSummary', () => {
     });
   });
 
-  it('preserves previous cached entry in storage when force: true regeneration fails', async () => {
+  it('preserves previous cached entry in storage when force: true regeneration fails, and explicit retry bypasses cache', async () => {
     mocks.analyzeReleaseSummary.mockResolvedValueOnce('# Stable cached');
     mocks.analyzeReleaseSummary.mockRejectedValueOnce(new Error('upstream timeout'));
+    mocks.analyzeReleaseSummary.mockResolvedValueOnce('# Retried fresh');
 
     const firstMount = renderHook(() => useReleaseArtifactActions());
     await act(async () => {
@@ -500,18 +501,38 @@ describe('useReleaseArtifactActions.generateSummary', () => {
     expect(firstMount.result.current.summaries[100]).toEqual({
       status: 'error',
       error: 'upstream timeout',
+      retryForce: true,
     });
     expect(mocks.toast).toHaveBeenCalledWith('总结生成失败：upstream timeout', 'error');
+
+    // Clicking "Retry" (calls generateSummary without force) must bypass the old cache and invoke AI
+    await act(async () => {
+      await firstMount.result.current.generateSummary(release);
+    });
+    expect(mocks.analyzeReleaseSummary).toHaveBeenCalledTimes(3);
+    expect(firstMount.result.current.summaries[100]).toMatchObject({
+      status: 'done',
+      content: '# Retried fresh',
+      fromCache: false,
+    });
     firstMount.unmount();
 
-    // Previous cache entry must still exist and serve on next mount
+    // If a forced failure is NOT retried and the user remounts, the previous cached entry still recovers
+    mocks.analyzeReleaseSummary.mockRejectedValueOnce(new Error('second failure'));
     const secondMount = renderHook(() => useReleaseArtifactActions());
     await act(async () => {
-      await secondMount.result.current.generateSummary(release);
+      await secondMount.result.current.generateSummary(release, { force: true });
     });
-    expect(secondMount.result.current.summaries[100]).toMatchObject({
+    expect(secondMount.result.current.summaries[100]?.status).toBe('error');
+    secondMount.unmount();
+
+    const thirdMount = renderHook(() => useReleaseArtifactActions());
+    await act(async () => {
+      await thirdMount.result.current.generateSummary(release);
+    });
+    expect(thirdMount.result.current.summaries[100]).toMatchObject({
       status: 'done',
-      content: '# Stable cached',
+      content: '# Retried fresh',
       fromCache: true,
     });
   });

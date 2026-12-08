@@ -650,7 +650,7 @@
     "cache-retention-90-days": "90일 후 자동 정리",
     "cache-retention-180-days": "180일 후 자동 정리",
     "cache-retention-365-days": "365일 후 자동 정리",
-    "cache-retention-never": "만료 안 함 (수동 정리만)",
+    "cache-retention-never": "시간 만료 없음 (1,000개 초과 시 오래된 항목 자동 정리)",
     "cached-items-count": "{{count}}개 캐시됨",
     "clear-cache": "캐시 비우기",
     "clear-release-summary-cache-title": "릴리스 AI 요약 캐시 비우기",

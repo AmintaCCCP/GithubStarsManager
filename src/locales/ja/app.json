@@ -650,7 +650,7 @@
     "cache-retention-90-days": "90日後に自動クリア",
     "cache-retention-180-days": "180日後に自動クリア",
     "cache-retention-365-days": "365日後に自動クリア",
-    "cache-retention-never": "無期限（手動クリアのみ）",
+    "cache-retention-never": "期限なし（1,000 件超過時は古い項目を自動削除）",
     "cached-items-count": "{{count}} 件キャッシュ済み",
     "clear-cache": "キャッシュをクリア",
     "clear-release-summary-cache-title": "リリース AI 要約キャッシュをクリア",

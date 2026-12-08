@@ -650,7 +650,7 @@
     "cache-retention-90-days": "Limpar automaticamente após 90 dias",
     "cache-retention-180-days": "Limpar automaticamente após 180 dias",
     "cache-retention-365-days": "Limpar automaticamente após 365 dias",
-    "cache-retention-never": "Nunca expirar (somente limpeza manual)",
+    "cache-retention-never": "Sem expiração por tempo (mais antigas removidas acima de 1.000 itens)",
     "cached-items-count": "{{count}} em cache",
     "clear-cache": "Limpar cache",
     "clear-release-summary-cache-title": "Limpar cache de resumos de IA de releases",

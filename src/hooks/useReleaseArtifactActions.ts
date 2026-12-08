@@ -15,6 +15,7 @@ export type ReleaseArtifactSummaryState = {
   fromCache?: boolean;
   cachedAt?: number;
   model?: string;
+  retryForce?: boolean;
 };
 
 export type RpcDownloadState = 'idle' | 'sending' | 'sent';
@@ -145,6 +146,10 @@ export const useReleaseArtifactActions = (): ReleaseArtifactActions => {
     if (existing?.status === 'loading') return;
     if (!force && existing?.status === 'done' && existing.content) return;
 
+    // 若上次是强制重新生成失败，保留绕过缓存意图，使错误面板的「重试」按钮
+    // （调用无参 onGenerateSummary）不会误命中旧缓存而跳过 AI 请求。
+    const shouldBypassCache = force || (existing?.status === 'error' && existing.retryForce === true);
+
     // 同步门卫：loading 守卫读的是渲染快照，同一事件循环内的连续调用（双击/重复
     // 触发）拿到的还是旧快照、会双双通过；summaryAbortRefs 同步更新，可挡住并发
     // 双请求（包括异步缓存查询期间的重复点击）。
@@ -158,7 +163,7 @@ export const useReleaseArtifactActions = (): ReleaseArtifactActions => {
     const bodyHash = hashReleaseBody(bodyText);
 
     try {
-      if (!force && cachePolicy.enabled) {
+      if (!shouldBypassCache && cachePolicy.enabled) {
         try {
           const cached = await releaseSummaryCacheStorage.get(
             release.id,
@@ -251,7 +256,14 @@ export const useReleaseArtifactActions = (): ReleaseArtifactActions => {
         return;
       }
       const message = error instanceof Error ? error.message : String(error);
-      setSummaries((previous) => ({ ...previous, [release.id]: { status: 'error', error: message } }));
+      setSummaries((previous) => ({
+        ...previous,
+        [release.id]: {
+          status: 'error',
+          error: message,
+          ...(shouldBypassCache ? { retryForce: true } : {}),
+        },
+      }));
       toast(
         t('useReleaseArtifactActions.summary-failed-message', { message: message }),
         'error'

@@ -1258,7 +1258,7 @@ Repository information:
                     type="button"
                     variant="outline"
                     size="sm"
-                    disabled={block.count === 0 || block.isClearing}
+                    disabled={block.isClearing}
                     onClick={async () => {
                       const confirmed = await confirm(
                         block.confirmTitle,

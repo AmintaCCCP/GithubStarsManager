@@ -262,22 +262,23 @@ const runCursorTx = async (
 };
 
 const ensureHydrated = async (): Promise<void> => {
-  if (hydrated || !canUseIndexedDB()) {
-    hydrated = true;
-    return;
-  }
+  if (hydrated || !canUseIndexedDB()) return;
   if (!hydratePromise) {
     hydratePromise = (async () => {
       try {
         await runCursorTx(10_000, (value, key) => {
           if (isValidCacheEntry(value)) {
-            memoryCache.set(String(key), value);
+            const entryKey = String(key);
+            const existing = memoryCache.get(entryKey);
+            if (!existing || value.updatedAt > existing.updatedAt) {
+              memoryCache.set(entryKey, value);
+            }
           }
         });
+        hydrated = true;
       } catch (error) {
         console.warn('[releaseSummaryCacheStorage] hydration failed:', error);
       } finally {
-        hydrated = true;
         hydratePromise = null;
       }
     })();
@@ -435,41 +436,50 @@ export const releaseSummaryCacheStorage = {
 
     const currentNow = now ?? Date.now();
     const ttlMs = retentionDays * MS_PER_DAY;
-    const expiredKeys: string[] = [];
+    const expiredEntries: Array<[string, number]> = [];
 
     for (const [key, entry] of memoryCache.entries()) {
       if (currentNow - entry.updatedAt > ttlMs) {
-        expiredKeys.push(key);
+        expiredEntries.push([key, entry.updatedAt]);
       }
     }
 
-    if (expiredKeys.length === 0) return 0;
-
-    mutationEpoch++;
-    for (const key of expiredKeys) {
-      memoryCache.delete(key);
-    }
+    if (expiredEntries.length === 0) return 0;
 
     if (canUseIndexedDB()) {
       try {
         await runWriteTx(DEFAULT_TX_TIMEOUT_MS, (store) => {
-          for (const key of expiredKeys) {
+          for (const [key] of expiredEntries) {
             store.delete(key);
           }
         });
       } catch (error) {
         console.warn('[releaseSummaryCacheStorage] purgeExpired failed:', error);
+        return 0;
       }
     }
 
-    notify({ type: 'purge' });
-    return expiredKeys.length;
+    mutationEpoch++;
+    let removed = 0;
+    for (const [key, updatedAt] of expiredEntries) {
+      const current = memoryCache.get(key);
+      if (current && current.updatedAt === updatedAt) {
+        memoryCache.delete(key);
+        removed++;
+      }
+    }
+
+    if (removed > 0) {
+      notify({ type: 'purge' });
+    }
+    return removed;
   },
 
   async count(): Promise<number> {
     if (!canUseIndexedDB()) return memoryCache.size;
     try {
-      return await runCountTx(DEFAULT_TX_TIMEOUT_MS);
+      const diskCount = await runCountTx(DEFAULT_TX_TIMEOUT_MS);
+      return Math.max(diskCount, memoryCache.size);
     } catch (error) {
       console.warn('[releaseSummaryCacheStorage] count failed:', error);
       return memoryCache.size;

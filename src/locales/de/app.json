@@ -650,7 +650,7 @@
     "cache-retention-90-days": "Nach 90 Tagen automatisch leeren",
     "cache-retention-180-days": "Nach 180 Tagen automatisch leeren",
     "cache-retention-365-days": "Nach 365 Tagen automatisch leeren",
-    "cache-retention-never": "Nie ablaufen (nur manuell)",
+    "cache-retention-never": "Kein Zeitablauf (älteste Einträge ab 1.000 automatisch entfernt)",
     "cached-items-count": "{{count}} zwischengespeichert",
     "clear-cache": "Cache leeren",
     "clear-release-summary-cache-title": "Cache für KI-Release-Zusammenfassungen leeren",

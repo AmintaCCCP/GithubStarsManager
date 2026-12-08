@@ -387,4 +387,93 @@ describe('releaseSummaryCacheStorage', () => {
     await expect(releaseSummaryCacheStorage.get(909, 'en', bodyHash, 30)).resolves.toBeNull();
     await expect(releaseSummaryCacheStorage.count()).resolves.toBe(0);
   });
+
+  it('retries hydration on subsequent operations after a transient IndexedDB failure', async () => {
+    const bodyHash = hashReleaseBody('hydrated');
+    await releaseSummaryCacheStorage.set({
+      releaseId: 505,
+      repoFullName: 'owner/repo',
+      tagName: 'v5.0.5',
+      language: 'en',
+      bodyHash,
+      content: 'persisted entry',
+      updatedAt: 1_700_000_000_000 - 60 * 86_400_000,
+    });
+
+    releaseSummaryCacheStorage.__resetForTests();
+
+    // First hydration fails transiently
+    const openSpy = vi.spyOn(window.indexedDB, 'open').mockImplementationOnce(() => {
+      throw new Error('transient open failure');
+    });
+    // Fallback set writes to memory even though hydration failed; hydrated must remain false
+    await releaseSummaryCacheStorage.set({
+      releaseId: 506,
+      repoFullName: 'owner/repo',
+      tagName: 'v5.0.6',
+      language: 'en',
+      bodyHash,
+      content: 'fallback entry',
+      updatedAt: 1_700_000_000_000,
+    });
+    openSpy.mockRestore();
+
+    // Once IndexedDB recovers, purgeExpired retries hydration and removes the expired disk entry 505
+    const purged = await releaseSummaryCacheStorage.purgeExpired(30, 1_700_000_000_000);
+    expect(purged).toBe(1);
+    await expect(releaseSummaryCacheStorage.get(505, 'en', bodyHash, 0)).resolves.toBeNull();
+    await expect(releaseSummaryCacheStorage.get(506, 'en', bodyHash, 0)).resolves.toMatchObject({
+      content: 'fallback entry',
+    });
+  });
+
+  it('retains expired entries in memoryCache when IndexedDB deletion fails so purgeExpired retries later', async () => {
+    const now = 1_700_000_000_000;
+    const bodyHash = hashReleaseBody('retry-purge');
+
+    await releaseSummaryCacheStorage.set({
+      releaseId: 606,
+      repoFullName: 'owner/repo',
+      tagName: 'v6.0.6',
+      language: 'en',
+      bodyHash,
+      content: 'expired entry',
+      updatedAt: now - 45 * 86_400_000,
+    });
+
+    const events: string[] = [];
+    const unsubscribe = releaseSummaryCacheStorage.subscribe((e) => events.push(e.type));
+
+    const openSpy = vi.spyOn(window.indexedDB, 'open').mockImplementationOnce(() => {
+      throw new Error('delete tx failed');
+    });
+    await expect(releaseSummaryCacheStorage.purgeExpired(30, now)).resolves.toBe(0);
+    expect(events).toEqual([]);
+    expect(await releaseSummaryCacheStorage.count()).toBe(1);
+    openSpy.mockRestore();
+
+    // Subsequent sweep succeeds after IDB recovers
+    await expect(releaseSummaryCacheStorage.purgeExpired(30, now)).resolves.toBe(1);
+    expect(events).toEqual(['purge']);
+    expect(await releaseSummaryCacheStorage.count()).toBe(0);
+    unsubscribe();
+  });
+
+  it('includes memory-fallback entries in count() when IndexedDB write failed on an empty DB', async () => {
+    const bodyHash = hashReleaseBody('fallback-count');
+    const openSpy = vi.spyOn(window.indexedDB, 'open').mockImplementation(() => {
+      throw new Error('IDB unavailable temporarily');
+    });
+    await releaseSummaryCacheStorage.set({
+      releaseId: 707,
+      repoFullName: 'owner/repo',
+      tagName: 'v7.0.7',
+      language: 'en',
+      bodyHash,
+      content: 'memory fallback only',
+    });
+    openSpy.mockRestore();
+
+    await expect(releaseSummaryCacheStorage.count()).resolves.toBe(1);
+  });
 });
