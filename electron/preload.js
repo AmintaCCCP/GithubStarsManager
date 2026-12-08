@@ -22,6 +22,16 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('electronAPI', {
     setLanguage: (language) => ipcRenderer.invoke('desktop:setLanguage', language),
     show: () => ipcRenderer.invoke('desktop:show'),
   },
+  deepLink: {
+    consumePending: () => ipcRenderer.invoke('deep-link:consumePending'),
+    onOpen: (listener) => {
+      if (typeof listener !== 'function') return () => {};
+      const handler = (_event, payload) => listener(payload);
+      ipcRenderer.on('deep-link:open', handler);
+      return () => ipcRenderer.removeListener('deep-link:open', handler);
+    },
+    notifyResult: (payload) => ipcRenderer.invoke('deep-link:notifyResult', payload),
+  },
   // 诊断日志桥：批量追加（invoke）与卸载前冲刷（send 单向，不 await）
   diagnostics: {
     append: (payload) => ipcRenderer.invoke('diagnostics:append', payload),

@@ -326,5 +326,21 @@
   },
   "bulkActionToolbar": {
     "all-selected-archived-unstar-disabled": "Tous les dépôts sélectionnés sont archivés et ne peuvent pas perdre leur étoile (restriction GitHub)"
+  },
+  "deepLink": {
+    "sign-in-required": "Veuillez d'abord vous connecter à GitHub pour traiter ce lien.",
+    "starred-success": "Étoile ajoutée à {{repo}}",
+    "already-starred": "{{repo}} a déjà une étoile",
+    "star-failed": "Échec de l'ajout d'une étoile à {{repo}} : {{error}}",
+    "sync-failed": "Étoile ajoutée à {{repo}} sur GitHub, mais la synchronisation avec le backend a échoué : {{error}}",
+    "invalid-url": "URL de lien profond invalide.",
+    "missing-repo": "Aucune adresse de dépôt n'a été fournie dans le lien.",
+    "invalid-repo": "L'adresse du dépôt dans le lien n'est pas un dépôt GitHub valide.",
+    "invalid-star-param": "Paramètre d'étoile invalide dans le lien.",
+    "unsupported-action": "Action de lien non prise en charge.",
+    "notification-title": "Gestionnaire d'étoiles GitHub",
+    "missing-content": "Aucun contenu d'article n'a été fourni dans le lien.",
+    "invalid-content": "Le contenu de l'article dans le lien est invalide ou n'a pas pu être décodé.",
+    "content-too-large": "Le contenu de l'article dans le lien dépasse la limite maximale de longueur."
   }
 }

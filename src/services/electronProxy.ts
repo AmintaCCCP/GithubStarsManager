@@ -98,6 +98,54 @@ export interface DesktopPrefs {
 
 export type DesktopPrefsResult = { success: boolean; prefs?: DesktopPrefs; error?: string };
 
+export interface DeepLinkResultNotification {
+  title: string;
+  body: string;
+}
+
+export type DeepLinkErrorCode =
+  | 'invalid-url'
+  | 'unsupported-action'
+  | 'missing-repo'
+  | 'invalid-repo'
+  | 'invalid-star-param'
+  | 'missing-content'
+  | 'invalid-content'
+  | 'content-too-large';
+
+export interface DeepLinkAddRepoEvent {
+  id: string;
+  ok: true;
+  action: 'add-repo';
+  repositoryFullName: string;
+  repoUrl: string;
+  star: boolean;
+  receivedAt: string;
+}
+
+export interface DeepLinkBatchStarEvent {
+  id: string;
+  ok: true;
+  action: 'batch-star';
+  content: string;
+  receivedAt: string;
+}
+
+export interface DeepLinkErrorEvent {
+  id: string;
+  ok: false;
+  errorCode: DeepLinkErrorCode;
+  receivedAt: string;
+}
+
+export type DeepLinkEvent = DeepLinkAddRepoEvent | DeepLinkBatchStarEvent | DeepLinkErrorEvent;
+
+export interface DeepLinkElectronAPI {
+  consumePending: () => Promise<DeepLinkEvent[]>;
+  onOpen: (listener: (event: DeepLinkEvent) => void) => () => void;
+  notifyResult: (payload: DeepLinkResultNotification) => Promise<{ success: boolean }>;
+}
+
 export interface DesktopElectronAPI {
   getPrefs: () => Promise<DesktopPrefs>;
   setAutoLaunch: (enabled: boolean) => Promise<DesktopPrefsResult>;
@@ -149,6 +197,7 @@ interface ElectronAPI {
     clear: (profileId?: string) => Promise<{ success: boolean; error?: string }>;
   };
   desktop?: DesktopElectronAPI;
+  deepLink?: DeepLinkElectronAPI;
   mcp?: McpElectronAPI;
   /** Diagnostics bridge (desktop only; absent in web builds). */
   diagnostics?: DiagnosticsElectronAPI;
@@ -332,5 +381,42 @@ export const desktopBridge = {
       return { success: false };
     }
     return window.electronAPI.desktop.show();
+  },
+};
+
+/** Desktop URL scheme (github-stars-manager://) bridge. No-op outside Electron. */
+export const deepLinkBridge = {
+  isSupported(): boolean {
+    return isElectron() && !!window.electronAPI?.deepLink;
+  },
+
+  async consumePending(): Promise<DeepLinkEvent[]> {
+    if (!window.electronAPI?.deepLink?.consumePending) {
+      return [];
+    }
+    try {
+      const pending = await window.electronAPI.deepLink.consumePending();
+      return Array.isArray(pending) ? pending : [];
+    } catch {
+      return [];
+    }
+  },
+
+  onOpen(listener: (event: DeepLinkEvent) => void): () => void {
+    if (!window.electronAPI?.deepLink?.onOpen) {
+      return () => {};
+    }
+    return window.electronAPI.deepLink.onOpen(listener);
+  },
+
+  async notifyResult(payload: DeepLinkResultNotification): Promise<{ success: boolean }> {
+    if (!window.electronAPI?.deepLink?.notifyResult) {
+      return { success: false };
+    }
+    try {
+      return await window.electronAPI.deepLink.notifyResult(payload);
+    } catch {
+      return { success: false };
+    }
   },
 };

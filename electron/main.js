@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, Tray, clipboard, nativeImage, nativeTheme, shell, globalShortcut, ipcMain, dialog, net, protocol, safeStorage, session, screen, powerMonitor } = require('electron');
+const { app, BrowserWindow, Menu, Tray, clipboard, nativeImage, nativeTheme, shell, globalShortcut, ipcMain, dialog, net, protocol, safeStorage, session, screen, powerMonitor, Notification } = require('electron');
 // Windows can leave a minimized or occluded window's compositor parked (#533).
 // A page reload keeps the same window, so it does not resume painting. This
 // must be set before ready.
@@ -77,6 +77,11 @@ const {
   probeWindowPaint,
   isPaintProbePlatform,
 } = require('./windowLifecycle');
+const {
+  findDeepLinkInArgv,
+  registerProtocolClient,
+  createDeepLinkCoordinator,
+} = require('./deepLink');
 
 let mainWindow;
 let tray = null;
@@ -133,6 +138,34 @@ app.on('child-process-gone', (_event, details) => {
 
 // `--hidden` is appended to our own Linux autostart entry so login starts in tray.
 const startHidden = process.argv.includes('--hidden');
+// Set when a deep link with `star=false` arrives before or during cold launch
+// so `--hidden` does not suppress showing the BatchStarImportDialog preview.
+let wakeWindowOnInitialLoad = false;
+
+const deepLinkCoordinator = createDeepLinkCoordinator({
+  onWakeWindow: () => {
+    wakeWindowOnInitialLoad = true;
+    if (app.isReady()) {
+      restoreMainWindow();
+    }
+  },
+  onEnsureWindow: () => {
+    if (!app.isReady()) return;
+    if (!mainWindow || mainWindow.isDestroyed()) {
+      createWindow();
+    }
+  },
+  onDispatch: (payload) => {
+    if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
+      mainWindow.webContents.send('deep-link:open', payload);
+    }
+  },
+  onLog: (entry) => {
+    try {
+      diagLog.record(entry);
+    } catch { /* diagnostics must not break deep-link handling */ }
+  },
+});
 
 // ── Single instance (#345): a second launch restores the existing window
 // instead of spawning a duplicate tray icon.
@@ -193,10 +226,18 @@ function createWindow() {
     mainWindow.webContents.insertCSS('body { background-color: #ffffff; }');
   });
 
+  mainWindow.webContents.on('did-start-navigation', (details, _url, isInPlace, isMainFrame) => {
+    const mainFrame = typeof details?.isMainFrame === 'boolean' ? details.isMainFrame : Boolean(isMainFrame);
+    const inPlace = typeof details?.isInPlace === 'boolean' ? details.isInPlace : Boolean(isInPlace);
+    if (mainFrame && !inPlace) {
+      deepLinkCoordinator.markRendererNotReady();
+    }
+  });
+
   mainWindow.webContents.on('did-finish-load', () => {
     if (isDev) console.log('Page finished loading');
     // 页面加载完成后显示窗口（--hidden 自启常驻托盘时不闪现）
-    if (!startHidden && !mainWindow.isVisible()) {
+    if ((!startHidden || wakeWindowOnInitialLoad) && !mainWindow.isVisible()) {
       mainWindow.show();
     }
   });
@@ -291,7 +332,7 @@ function createWindow() {
   }
 
   mainWindow.once('ready-to-show', () => {
-    if (!startHidden) mainWindow.show();
+    if (!startHidden || wakeWindowOnInitialLoad) mainWindow.show();
   });
 
   // 提供稳定的菜单与编辑快捷键（生产环境）
@@ -422,6 +463,7 @@ function createWindow() {
   mainWindow.on('focus', () => scheduleWindowPaintProbe('focus'));
 
   mainWindow.on('closed', () => {
+    deepLinkCoordinator.markRendererNotReady();
     mainWindow = null;
   });
 }
@@ -1254,6 +1296,45 @@ ipcMain.handle('desktop:show', () => {
   return { success: true };
 });
 
+ipcMain.handle('deep-link:consumePending', () => deepLinkCoordinator.consumePending());
+
+ipcMain.handle('deep-link:notifyResult', (_event, payload) => {
+  try {
+    const windowVisibleAndFocused = Boolean(
+      mainWindow &&
+      !mainWindow.isDestroyed() &&
+      mainWindow.isVisible() &&
+      mainWindow.isFocused(),
+    );
+    if (windowVisibleAndFocused || typeof Notification?.isSupported !== 'function' || !Notification.isSupported()) {
+      return { success: true };
+    }
+    const rawTitle = typeof payload?.title === 'string' ? payload.title : '';
+    const rawBody = typeof payload?.body === 'string' ? payload.body : '';
+    if (!rawTitle.trim() && !rawBody.trim()) {
+      return { success: true };
+    }
+    const title = rawTitle.replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, 120) || 'GitHub Stars Manager';
+    const body = rawBody.replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, 300);
+    const notification = new Notification({ title, body });
+    notification.on('click', () => {
+      restoreMainWindow();
+    });
+    notification.show();
+    return { success: true };
+  } catch (error) {
+    try {
+      diagLog.record({
+        level: 'warn',
+        module: 'electron.deepLink',
+        message: 'Failed to display deep-link notification',
+        data: { error: error instanceof Error ? error.message : String(error) },
+      });
+    } catch { /* ignore */ }
+    return { success: true };
+  }
+});
+
 
 // ── MCP local server (read-only tools for agents) ──
 let mcpConfig = {
@@ -1850,12 +1931,24 @@ function attachDiagnosticsWebRequestObserver(targetSession) {
 if (!gotSingleInstanceLock) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
-    restoreMainWindow();
+  // Register before app.whenReady() so macOS cold-launch URL events are captured.
+  app.on('open-url', (event, rawUrl) => {
+    event.preventDefault();
+    deepLinkCoordinator.handleRawUrl(rawUrl);
+  });
+
+  app.on('second-instance', (_event, commandLine) => {
+    const deepLinkUrl = findDeepLinkInArgv(commandLine);
+    if (deepLinkUrl) {
+      deepLinkCoordinator.handleRawUrl(deepLinkUrl);
+    } else {
+      restoreMainWindow();
+    }
   });
 }
 
 app.whenReady().then(() => {
+  registerProtocolClient({ app, processObj: process, pathModule: path });
   // Chromium 栈观察者：覆盖全部 net.fetch（插件市场/注册表/资源下载/X/Telegram/
   // WebDAV 回退栈）与渲染进程经 session 发出的请求；webSearch.js 的 node:https
   // 既不经 undici 也不经 Chromium，由该文件内手动补记（setNetworkRecorder）。
@@ -1890,8 +1983,12 @@ app.whenReady().then(() => {
   }
   createTray();
   createWindow();
+  const initialDeepLink = findDeepLinkInArgv(process.argv);
+  if (initialDeepLink) {
+    deepLinkCoordinator.handleRawUrl(initialDeepLink);
+  }
   // `--hidden` (Linux autostart) starts resident in tray without flashing.
-  if (startHidden && mainWindow && !mainWindow.isDestroyed()) mainWindow.hide();
+  if (startHidden && !wakeWindowOnInitialLoad && mainWindow && !mainWindow.isDestroyed()) mainWindow.hide();
   const savedProxy = loadProxyConfig();
   if (savedProxy.enabled && savedProxy.host && savedProxy.port) {
     applyProxy(savedProxy);

@@ -326,5 +326,21 @@
   },
   "bulkActionToolbar": {
     "all-selected-archived-unstar-disabled": "所選倉庫均已封存，無法取消 Star（GitHub 限制）"
+  },
+  "deepLink": {
+    "sign-in-required": "請先登入 GitHub 後再處理此連結。",
+    "starred-success": "已加星標 {{repo}}",
+    "already-starred": "{{repo}} 已在星標儲存庫中",
+    "star-failed": "為 {{repo}} 加星標失敗：{{error}}",
+    "sync-failed": "已在 GitHub 上為 {{repo}} 加星標，但後端同步失敗：{{error}}",
+    "invalid-url": "無效的深層連結網址。",
+    "missing-repo": "連結中缺少儲存庫網址參數。",
+    "invalid-repo": "連結中的儲存庫網址不是有效的 GitHub 儲存庫。",
+    "invalid-star-param": "連結中的是否加星標參數無效。",
+    "unsupported-action": "不支援的連結操作。",
+    "notification-title": "GitHub 星標管理",
+    "missing-content": "連結中缺少文章內容參數。",
+    "invalid-content": "連結中的文章內容參數無效或解碼失敗。",
+    "content-too-large": "連結中的文章內容過長，超出最大長度限制。"
   }
 }

@@ -326,5 +326,21 @@
   },
   "bulkActionToolbar": {
     "all-selected-archived-unstar-disabled": "선택한 저장소가 모두 보관되어 Star를 취소할 수 없습니다 (GitHub 제한)"
+  },
+  "deepLink": {
+    "sign-in-required": "이 링크를 처리하려면 먼저 GitHub에 로그인하세요.",
+    "starred-success": "{{repo}}에 스타를 추가했습니다",
+    "already-starred": "{{repo}}은(는) 이미 스타가 추가되어 있습니다",
+    "star-failed": "{{repo}} 스타 추가 실패: {{error}}",
+    "sync-failed": "GitHub에서 {{repo}}에 스타를 추가했으나 백엔드 동기화에 실패했습니다: {{error}}",
+    "invalid-url": "유효하지 않은 딥링크 URL입니다.",
+    "missing-repo": "링크에 저장소 주소가 제공되지 않았습니다.",
+    "invalid-repo": "링크의 저장소 주소가 올바른 GitHub 저장소가 아닙니다.",
+    "invalid-star-param": "링크의 스타 매개변수가 올바르지 않습니다.",
+    "unsupported-action": "지원되지 않는 링크 작업입니다.",
+    "notification-title": "GitHub 스타 관리자",
+    "missing-content": "링크에 글 내용이 제공되지 않았습니다.",
+    "invalid-content": "링크의 글 내용이 올바르지 않거나 디코딩할 수 없습니다.",
+    "content-too-large": "링크의 글 내용이 최대 길이 제한을 초과합니다."
   }
 }

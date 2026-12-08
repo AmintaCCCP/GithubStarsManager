@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, useState, type ErrorInfo, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useEffect, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { useT } from '../i18n/useT';
 import { useBatchStarImport } from '../features/repositories/hooks/useBatchStarImport';
@@ -38,6 +38,9 @@ class ReadmeLoadBoundary extends Component<{ title: string; closeLabel: string; 
 interface BatchStarImportDialogProps {
   isOpen: boolean;
   onClose: () => void;
+  initialText?: string;
+  autoPreview?: boolean;
+  requestKey?: string | number;
 }
 
 /**
@@ -46,7 +49,13 @@ interface BatchStarImportDialogProps {
  * descriptions into the interface language, then stars the selected ones
  * with per-repository results.
  */
-export function BatchStarImportDialog({ isOpen, onClose }: BatchStarImportDialogProps) {
+export function BatchStarImportDialog({
+  isOpen,
+  onClose,
+  initialText,
+  autoPreview = false,
+  requestKey,
+}: BatchStarImportDialogProps) {
   const t = useT('repositories');
   const [text, setText] = useState('');
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -58,6 +67,28 @@ export function BatchStarImportDialog({ isOpen, onClose }: BatchStarImportDialog
     translations, isTranslating, translationError, translationsVisible,
     preview, toggleRow, selectAll, invertSelection, clearPreview, starSelected, toggleTranslations,
   } = useBatchStarImport();
+  const lastHandledKeyRef = useRef<string | number | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) {
+      lastHandledKeyRef.current = null;
+      return;
+    }
+    if (initialText === undefined) return;
+    if (isStarring || isTranslating || (!autoPreview && isResolving)) return;
+    const effectiveKey = requestKey ?? initialText;
+    if (lastHandledKeyRef.current === effectiveKey) return;
+    lastHandledKeyRef.current = effectiveKey;
+    setText(initialText);
+    setEditingText(undefined);
+    setReadmeRepository(null);
+    setHistoryOpen(false);
+    if (autoPreview) {
+      void preview(initialText, { supersede: true });
+    } else {
+      clearPreview();
+    }
+  }, [isOpen, initialText, autoPreview, requestKey, isResolving, isStarring, isTranslating, preview, clearPreview]);
   const selectedCount = rows.filter(row => row.status === 'ready' && row.selected).length;
   const starredCount = rows.filter(row => row.status === 'starred').length;
   // locked 在解析与 Star 批处理期间同时禁用关闭，避免中途打断半完成的批次；

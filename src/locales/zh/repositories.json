@@ -326,5 +326,21 @@
   },
   "bulkActionToolbar": {
     "all-selected-archived-unstar-disabled": "所选仓库均已归档，无法取消 Star（GitHub 限制）"
+  },
+  "deepLink": {
+    "sign-in-required": "请先登录 GitHub 后再处理此链接。",
+    "starred-success": "已加星标 {{repo}}",
+    "already-starred": "{{repo}} 已在星标仓库中",
+    "star-failed": "为 {{repo}} 加星标失败：{{error}}",
+    "sync-failed": "已在 GitHub 上为 {{repo}} 加星标，但后端同步失败：{{error}}",
+    "invalid-url": "无效的深层链接地址。",
+    "missing-repo": "链接中缺少仓库地址参数。",
+    "invalid-repo": "链接中的仓库地址不是有效的 GitHub 仓库。",
+    "invalid-star-param": "链接中的是否加星标参数无效。",
+    "unsupported-action": "不支持的链接操作。",
+    "notification-title": "GitHub 星标管理",
+    "missing-content": "链接中缺少文章内容参数。",
+    "invalid-content": "链接中的文章内容参数无效或解码失败。",
+    "content-too-large": "链接中的文章内容过长，超出最大长度限制。"
   }
 }

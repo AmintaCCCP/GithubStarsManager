@@ -219,4 +219,35 @@ describe('useBatchStarImport', () => {
     expect(result.current.translations).toEqual({});
     expect(result.current.translationsVisible).toBe(false);
   });
+
+  it('supersedes an in-flight preview when called with supersede: true', async () => {
+    let resolveFirst!: (value: ReturnType<typeof detail>) => void;
+    mocks.getRepositoryDetails
+      .mockImplementationOnce(
+        () => new Promise((resolve) => {
+          resolveFirst = resolve;
+        }),
+      )
+      .mockImplementationOnce(async (owner, name) => detail(owner, name));
+
+    const { result } = renderHook(() => useBatchStarImport());
+    let firstPromise!: Promise<void>;
+    act(() => {
+      firstPromise = result.current.preview('https://github.com/owner/first');
+    });
+
+    expect(result.current.isResolving).toBe(true);
+
+    await act(() => result.current.preview('https://github.com/owner/second', { supersede: true }));
+    expect(result.current.isResolving).toBe(false);
+    expect(result.current.rows.map(row => row.detail?.full_name)).toEqual(['owner/second']);
+
+    await act(async () => {
+      resolveFirst(detail('owner', 'first'));
+      await firstPromise;
+    });
+
+    expect(result.current.isResolving).toBe(false);
+    expect(result.current.rows.map(row => row.detail?.full_name)).toEqual(['owner/second']);
+  });
 });

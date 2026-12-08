@@ -207,4 +207,109 @@ describe('BatchStarImportDialog', () => {
     expect(screen.getByRole('button', { name: 'batchStar.close' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'batchStar.starring' })).toBeDisabled();
   });
+
+  it('populates textarea and auto-previews when initialText and autoPreview are provided', () => {
+    render(
+      <BatchStarImportDialog
+        isOpen
+        onClose={vi.fn()}
+        initialText="https://github.com/owner/repo"
+        autoPreview
+        requestKey="dl-1"
+      />,
+    );
+    expect(screen.getByRole('textbox', { name: 'batchStar.input-label' })).toHaveValue('https://github.com/owner/repo');
+    expect(mocks.preview).toHaveBeenCalledTimes(1);
+    expect(mocks.preview).toHaveBeenCalledWith('https://github.com/owner/repo', { supersede: true });
+    expect(mocks.record).not.toHaveBeenCalled();
+    expect(mocks.starSelected).not.toHaveBeenCalled();
+  });
+
+  it('updates textarea and re-triggers preview when requestKey and initialText change', () => {
+    const onClose = vi.fn();
+    const { rerender } = render(
+      <BatchStarImportDialog
+        isOpen
+        onClose={onClose}
+        initialText="https://github.com/owner/first"
+        autoPreview
+        requestKey="dl-1"
+      />,
+    );
+    expect(screen.getByRole('textbox', { name: 'batchStar.input-label' })).toHaveValue('https://github.com/owner/first');
+    expect(mocks.preview).toHaveBeenCalledTimes(1);
+    expect(mocks.preview).toHaveBeenLastCalledWith('https://github.com/owner/first', { supersede: true });
+
+    // Re-rendering with the same requestKey must not re-trigger preview.
+    rerender(
+      <BatchStarImportDialog
+        isOpen
+        onClose={onClose}
+        initialText="https://github.com/owner/first"
+        autoPreview
+        requestKey="dl-1"
+      />,
+    );
+    expect(mocks.preview).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <BatchStarImportDialog
+        isOpen
+        onClose={onClose}
+        initialText="https://github.com/owner/second"
+        autoPreview
+        requestKey="dl-2"
+      />,
+    );
+    expect(screen.getByRole('textbox', { name: 'batchStar.input-label' })).toHaveValue('https://github.com/owner/second');
+    expect(mocks.preview).toHaveBeenCalledTimes(2);
+    expect(mocks.preview).toHaveBeenLastCalledWith('https://github.com/owner/second', { supersede: true });
+    expect(mocks.record).not.toHaveBeenCalled();
+    expect(mocks.starSelected).not.toHaveBeenCalled();
+  });
+
+  it('populates textarea with multi-line Markdown content and triggers preview without recording history', () => {
+    const markdown = '## Picks\n- [React](https://github.com/facebook/react)\n- [Vue](https://github.com/vuejs/core)';
+    render(
+      <BatchStarImportDialog
+        isOpen
+        onClose={vi.fn()}
+        initialText={markdown}
+        autoPreview
+        requestKey="dl-batch-1"
+      />,
+    );
+    expect(screen.getByRole('textbox', { name: 'batchStar.input-label' })).toHaveValue(markdown);
+    expect(mocks.preview).toHaveBeenCalledTimes(1);
+    expect(mocks.preview).toHaveBeenCalledWith(markdown, { supersede: true });
+    expect(mocks.record).not.toHaveBeenCalled();
+    expect(mocks.starSelected).not.toHaveBeenCalled();
+  });
+
+  it('defers deep-link auto-preview while a star batch is running and executes once idle', () => {
+    mocks.isStarring = true;
+    const { rerender } = render(
+      <BatchStarImportDialog
+        isOpen
+        onClose={vi.fn()}
+        initialText="https://github.com/owner/queued"
+        autoPreview
+        requestKey="dl-queued"
+      />,
+    );
+    expect(mocks.preview).not.toHaveBeenCalled();
+
+    mocks.isStarring = false;
+    rerender(
+      <BatchStarImportDialog
+        isOpen
+        onClose={vi.fn()}
+        initialText="https://github.com/owner/queued"
+        autoPreview
+        requestKey="dl-queued"
+      />,
+    );
+    expect(mocks.preview).toHaveBeenCalledTimes(1);
+    expect(mocks.preview).toHaveBeenCalledWith('https://github.com/owner/queued', { supersede: true });
+  });
 });

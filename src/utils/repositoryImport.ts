@@ -23,7 +23,6 @@
  */
 import type { Repository } from '../types';
 import type {
-  ImportCandidateConfidence,
   ImportCandidateMatchedBy,
   ImportFailureReason,
   ImportedRepositoryCandidate,
@@ -32,9 +31,13 @@ import type {
   RepositoryImportExtractionResult,
 } from '../types/repositoryImport';
 
-const DEFAULT_MAX_INPUT_LENGTH = 512 * 1024;
+const DEFAULT_MAX_INPUT_LENGTH = 10 * 1024 * 1024;
 const DEFAULT_MAX_VALUES = 20_000;
 const DEFAULT_MAX_DEPTH = 32;
+const DEFAULT_MAX_CANDIDATES = 5_000;
+
+const URL_TAIL_PUNCTUATION = new Set(['.', ',', ';', ':', '!', '?']);
+const BARE_REPO_TAIL_PUNCTUATION = new Set(['.', ';', ':', '!', '?']);
 
 /** GitHub 用户名：字母数字与连字符，且不能以连字符开头，最长 39 字符。 */
 const OWNER_PATTERN = /^(?=.{1,39}$)[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/;
@@ -110,9 +113,17 @@ const SCHEMELESS_GITHUB_URL_PATTERN =
 const BARE_SLUG_PATTERN =
   /(?<![A-Za-z0-9._/-])(?:(_{1,2})([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]{1,100})\1|([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]{1,100}))(?![A-Za-z0-9_/-])/g;
 
+function trimTrailingChars(value: string, chars: ReadonlySet<string>): string {
+  let end = value.length;
+  while (end > 0 && chars.has(value[end - 1])) {
+    end -= 1;
+  }
+  return end === value.length ? value : value.slice(0, end);
+}
+
 /** URL 尾部常见的标点/包裹字符（`owner/repo.`、`owner/repo,`）。括号与引号已被捕获组排除。 */
 function trimUrlTail(value: string): string {
-  return value.replace(/[.,;:!?]+$/, '');
+  return trimTrailingChars(value, URL_TAIL_PUNCTUATION);
 }
 
 /** 取扩展名（小写）；没有扩展名返回空串。`.git` 视为后缀而非扩展名，单独处理。 */
@@ -236,10 +247,10 @@ function collectJsonStrings(
 }
 
 /** 去重键：合法的按仓库名（大小写不敏感），非法的按原始片段，避免同一片段重复报错。 */
-function dedupeKey(candidate: ImportedRepositoryCandidate): string {
-  return candidate.repositoryFullName
-    ? candidate.repositoryFullName.toLowerCase()
-    : `invalid:${candidate.originalValue.trim().toLowerCase()}`;
+function candidateDedupeKey(repositoryFullName: string, originalValue: string): string {
+  return repositoryFullName
+    ? repositoryFullName.toLowerCase()
+    : `invalid:${originalValue.trim().toLowerCase()}`;
 }
 
 /**
@@ -256,6 +267,7 @@ export function extractRepositoryCandidates(
   const maxInputLength = options.maxInputLength ?? DEFAULT_MAX_INPUT_LENGTH;
   const maxValues = options.maxValues ?? DEFAULT_MAX_VALUES;
   const maxDepth = options.maxDepth ?? DEFAULT_MAX_DEPTH;
+  const maxCandidates = options.maxCandidates ?? DEFAULT_MAX_CANDIDATES;
   const local = options.localRepositoryFullNames;
 
   if (raw.length > maxInputLength) {
@@ -309,53 +321,56 @@ export function extractRepositoryCandidates(
 
   const candidates: ImportedRepositoryCandidate[] = [];
   const seen = new Map<string, ImportedRepositoryCandidate>();
-
-  /** 记录候选；同一键重复出现时追加 `duplicate`，并保持首次出现的顺序。 */
-  const push = (
-    repositoryFullName: string,
-    originalValue: string,
-    status: ImportedRepositoryCandidate['status'],
-    extra: {
-      reason?: ImportFailureReason;
-      matchedBy?: ImportCandidateMatchedBy;
-      confidence?: ImportCandidateConfidence;
-    } = {},
-  ) => {
-    const draft: ImportedRepositoryCandidate = {
-      repositoryFullName,
-      source,
-      originalValue,
-      status,
-      ...extra,
-    };
-    if (status === 'pending' && local?.has(repositoryFullName.toLowerCase())) {
-      draft.alreadyStarred = true;
-    }
-    const existing = seen.get(dedupeKey(draft));
-    if (existing) {
-      if (existing.confidence === 'low' && draft.confidence === 'high') {
-        existing.confidence = 'high';
-        existing.matchedBy = 'github-url';
-      }
-      candidates.push({ ...draft, status: 'duplicate' });
-      return;
-    }
-    seen.set(dedupeKey(draft), draft);
-    candidates.push(draft);
-  };
+  let duplicateCount = 0;
 
   for (const text of strings) {
     // 两类匹配要按**输入位置**合并排序后再去重：先扫完所有 URL 再扫裸写法会让
     // `owner/repo` 这类靠前的片段被排到后面，预览列表的顺序将不再反映用户粘贴的顺序。
-    // 屏蔽操作等长替换，因此两边拿到的 index 可以直接比较。
-    const found: Array<{
+    // 同时在提取阶段按去重键原地合并，避免超大重复文本产生海量中间对象与 duplicate 候选。
+    type FoundCandidate = {
       index: number;
       repositoryFullName: string;
       originalValue: string;
       status: ImportedRepositoryCandidate['status'];
       matchedBy: ImportCandidateMatchedBy;
       reason?: ImportFailureReason;
-    }> = [];
+      count: number;
+    };
+    const foundByKey = new Map<string, FoundCandidate>();
+
+    const recordMatch = (entry: Omit<FoundCandidate, 'count'>) => {
+      const key = candidateDedupeKey(entry.repositoryFullName, entry.originalValue);
+      const globalExisting = seen.get(key);
+      if (globalExisting) {
+        duplicateCount += 1;
+        if (globalExisting.confidence === 'low' && entry.matchedBy === 'github-url') {
+          globalExisting.confidence = 'high';
+          globalExisting.matchedBy = 'github-url';
+        }
+        return;
+      }
+
+      const localExisting = foundByKey.get(key);
+      if (localExisting) {
+        localExisting.count += 1;
+        if (entry.index < localExisting.index) {
+          localExisting.index = entry.index;
+          localExisting.repositoryFullName = entry.repositoryFullName;
+          localExisting.originalValue = entry.originalValue;
+          localExisting.status = entry.status;
+          localExisting.reason = entry.reason;
+        }
+        if (localExisting.matchedBy === 'bare-slug' && entry.matchedBy === 'github-url') {
+          localExisting.matchedBy = 'github-url';
+        }
+        return;
+      }
+
+      if (seen.size + foundByKey.size >= maxCandidates) {
+        return;
+      }
+      foundByKey.set(key, { ...entry, count: 1 });
+    };
 
     for (const match of text.matchAll(ABSOLUTE_URL_PATTERN)) {
       let url: URL;
@@ -370,7 +385,7 @@ export function extractRepositoryCandidates(
       const path = trimMarkdownUnderscoreDelimiter(text, matchStart, url.pathname.slice(1));
       const parsed = resolveRepositoryFromGitHubUrl(path);
       const resolved = 'repositoryFullName' in parsed;
-      found.push({
+      recordMatch({
         index: matchStart,
         repositoryFullName: resolved ? parsed.repositoryFullName : '',
         originalValue: match[0],
@@ -389,7 +404,7 @@ export function extractRepositoryCandidates(
       const path = trimMarkdownUnderscoreDelimiter(text, matchStart, match[1]);
       const parsed = resolveRepositoryFromGitHubUrl(path);
       const resolved = 'repositoryFullName' in parsed;
-      found.push({
+      recordMatch({
         index: matchStart,
         repositoryFullName: resolved ? parsed.repositoryFullName : '',
         originalValue: text.slice(matchStart, matchStart + match[0].length),
@@ -403,11 +418,11 @@ export function extractRepositoryCandidates(
     for (const match of maskUrls(text).matchAll(BARE_SLUG_PATTERN)) {
       const owner = match[2] ?? match[4];
       const repo = match[3] ?? match[5];
-      const trimmedRepo = repo.replace(/[.;:!?]+$/, '');
+      const trimmedRepo = trimTrailingChars(repo, BARE_REPO_TAIL_PUNCTUATION);
       if (!isPlausibleBareSlug(owner, trimmedRepo)) continue;
       const fullName = normalizeRepositoryFullName(owner, trimmedRepo);
       if (!fullName) continue;
-      found.push({
+      recordMatch({
         index: match.index ?? 0,
         repositoryFullName: fullName,
         originalValue: match[0],
@@ -416,14 +431,24 @@ export function extractRepositoryCandidates(
       });
     }
 
-    found.sort((left, right) => left.index - right.index);
+    const found = Array.from(foundByKey.values()).sort((left, right) => left.index - right.index);
 
     for (const entry of found) {
-      push(entry.repositoryFullName, entry.originalValue, entry.status, {
+      const draft: ImportedRepositoryCandidate = {
+        repositoryFullName: entry.repositoryFullName,
+        source,
+        originalValue: entry.originalValue,
+        status: entry.status,
         reason: entry.reason,
         matchedBy: entry.matchedBy,
         confidence: entry.matchedBy === 'github-url' ? 'high' : 'low',
-      });
+      };
+      if (entry.status === 'pending' && local?.has(entry.repositoryFullName.toLowerCase())) {
+        draft.alreadyStarred = true;
+      }
+      seen.set(candidateDedupeKey(draft.repositoryFullName, draft.originalValue), draft);
+      candidates.push(draft);
+      duplicateCount += entry.count - 1;
     }
   }
 
@@ -433,7 +458,7 @@ export function extractRepositoryCandidates(
     stats: {
       scanned: strings.length,
       valid: candidates.filter((candidate) => candidate.status === 'pending').length,
-      duplicates: candidates.filter((candidate) => candidate.status === 'duplicate').length,
+      duplicates: duplicateCount,
       invalid: candidates.filter((candidate) => candidate.status === 'invalid').length,
     },
   };
