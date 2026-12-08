@@ -105,8 +105,8 @@ describe('extractRepositoryCandidates — GitHub URL 形态', () => {
       'https://github.com/foo/bar/blob/main/index.ts',
     ].join('\n');
 
-    // 五条都指向同一个仓库：首条 pending，其余为 duplicate
-    expect(names(input)).toEqual(['foo/bar', 'foo/bar', 'foo/bar', 'foo/bar', 'foo/bar']);
+    // 五条都指向同一个仓库：原地去重后只保留首条，重复数记入 stats.duplicates
+    expect(names(input)).toEqual(['foo/bar']);
     const result = extractRepositoryCandidates(input);
     expect(result.stats).toEqual({ scanned: 1, valid: 1, duplicates: 4, invalid: 0 });
   });
@@ -240,7 +240,7 @@ describe('extractRepositoryCandidates — 裸 owner/repo', () => {
 });
 
 describe('extractRepositoryCandidates — 去重', () => {
-  it('keeps the first occurrence as pending and marks the rest as duplicate', () => {
+  it('merges duplicate occurrences in place and tracks duplicate counts in stats', () => {
     const input = [
       'https://github.com/foo/bar',
       'foo/bar',
@@ -248,7 +248,7 @@ describe('extractRepositoryCandidates — 去重', () => {
     ].join('\n');
 
     const result = extractRepositoryCandidates(input);
-    expect(result.candidates.map((c) => c.status)).toEqual(['pending', 'duplicate', 'duplicate']);
+    expect(result.candidates.map((c) => c.status)).toEqual(['pending']);
     // 保留首次出现的大小写
     expect(result.candidates[0].repositoryFullName).toBe('foo/bar');
     expect(result.stats).toEqual({ scanned: 1, valid: 1, duplicates: 2, invalid: 0 });
@@ -256,14 +256,39 @@ describe('extractRepositoryCandidates — 去重', () => {
 
   it('upgrades a first bare occurrence when a duplicate is an explicit URL', () => {
     const result = extractRepositoryCandidates('foo/bar then https://github.com/foo/bar');
-    expect(result.candidates.map((candidate) => candidate.confidence)).toEqual(['high', 'high']);
+    expect(result.candidates.map((candidate) => candidate.confidence)).toEqual(['high']);
+    expect(result.stats.duplicates).toBe(1);
   });
 
   it('deduplicates repeated invalid fragments too', () => {
     const result = extractRepositoryCandidates(
       'https://github.com/topics/a\nhttps://github.com/topics/a',
     );
-    expect(result.candidates.map((c) => c.status)).toEqual(['invalid', 'duplicate']);
+    expect(result.candidates.map((c) => c.status)).toEqual(['invalid']);
+    expect(result.stats.duplicates).toBe(1);
+  });
+
+  it('bounds memory on massive repeated inputs without emitting duplicate rows', () => {
+    const repeated = 'foo/bar '.repeat(120_000);
+    const result = extractRepositoryCandidates(repeated);
+    expect(result.candidates).toHaveLength(1);
+    expect(result.candidates[0].repositoryFullName).toBe('foo/bar');
+    expect(result.stats.duplicates).toBe(119_999);
+  });
+
+  it('handles long dotted URL paths in linear time without regex backtracking', () => {
+    const longDottedUrl = `https://github.com/foo/bar/${'.'.repeat(120_000)}a`;
+    const startedAt = performance.now();
+    const result = extractRepositoryCandidates(longDottedUrl);
+    expect(performance.now() - startedAt).toBeLessThan(1000);
+    expect(result.candidates.map((c) => c.repositoryFullName)).toEqual(['foo/bar']);
+  });
+
+  it('caps unique candidates when maxCandidates is reached', () => {
+    const result = extractRepositoryCandidates('acme/one acme/two acme/three', {
+      maxCandidates: 2,
+    });
+    expect(result.candidates.map((c) => c.repositoryFullName)).toEqual(['acme/one', 'acme/two']);
   });
 });
 
@@ -350,12 +375,13 @@ describe('extractRepositoryCandidates — 边界与本地数据', () => {
     expect(result.candidates[1].alreadyStarred).toBeUndefined();
   });
 
-  it('flags duplicate rows that are already in the local library', () => {
+  it('flags already-starred repositories even when duplicated across bare and URL forms', () => {
     const result = extractRepositoryCandidates('foo/bar https://github.com/foo/bar', {
       localRepositoryFullNames: new Set(['foo/bar']),
     });
 
-    expect(result.candidates.map((candidate) => candidate.alreadyStarred)).toEqual([true, true]);
+    expect(result.candidates.map((candidate) => candidate.alreadyStarred)).toEqual([true]);
+    expect(result.stats.duplicates).toBe(1);
   });
 
   it('does not reject a repository owned by the git organization', () => {

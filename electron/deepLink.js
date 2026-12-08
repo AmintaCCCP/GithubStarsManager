@@ -220,23 +220,21 @@ function decodeBase64Content(rawContent, isBase64Url) {
     return fail('missing-content');
   }
 
-  // Unencoded `+` in query strings is parsed as a space by URLSearchParams.
-  const candidate = isBase64Url ? trimmed : trimmed.replace(/ /g, '+');
   const pattern = isBase64Url ? BASE64URL_RE : BASE64_RE;
-  if (!pattern.test(candidate)) {
+  if (!pattern.test(trimmed)) {
     return fail('invalid-content');
   }
 
-  if (candidate.length % 4 === 1) {
+  if (trimmed.length % 4 === 1) {
     return fail('invalid-content');
   }
-  if (candidate.includes('=') && candidate.length % 4 !== 0) {
+  if (trimmed.includes('=') && trimmed.length % 4 !== 0) {
     return fail('invalid-content');
   }
 
   let normalized = isBase64Url
-    ? candidate.replace(/-/g, '+').replace(/_/g, '/')
-    : candidate;
+    ? trimmed.replace(/-/g, '+').replace(/_/g, '/')
+    : trimmed;
   const remainder = normalized.length % 4;
   if (remainder !== 0) {
     normalized += '='.repeat(4 - remainder);
@@ -252,30 +250,81 @@ function decodeBase64Content(rawContent, isBase64Url) {
   return { ok: true, content: decoded };
 }
 
-function parseBatchStarUrl(url) {
-  let rawContent = null;
-  for (const key of CONTENT_PARAM_KEYS) {
-    const candidate = url.searchParams.get(key);
-    if (typeof candidate === 'string' && candidate.trim() !== '') {
-      rawContent = candidate;
-      break;
+/**
+ * Reads the first non-whitespace query value for `keys` without turning
+ * unescaped `+` into spaces (required so standard Base64 payloads with `+`
+ * survive query parsing while `%20` still decodes as trimmable whitespace).
+ */
+function getRawQueryParamPreservingPlus(search, keys) {
+  if (typeof search !== 'string' || search.length <= 1) {
+    return { ok: true, value: null };
+  }
+  const keySet = new Set(keys);
+  const byKey = new Map();
+  const pairs = search.slice(1).split('&');
+  for (const pair of pairs) {
+    if (!pair) continue;
+    const eqIndex = pair.indexOf('=');
+    const rawKey = eqIndex >= 0 ? pair.slice(0, eqIndex) : pair;
+    const rawVal = eqIndex >= 0 ? pair.slice(eqIndex + 1) : '';
+    let decodedKey;
+    try {
+      decodedKey = decodeURIComponent(rawKey.replace(/\+/g, ' '));
+    } catch {
+      continue;
+    }
+    if (!keySet.has(decodedKey) || byKey.has(decodedKey)) {
+      continue;
+    }
+    let decodedVal;
+    try {
+      decodedVal = decodeURIComponent(rawVal);
+    } catch {
+      return fail('invalid-content');
+    }
+    if (decodedVal.trim() !== '') {
+      byKey.set(decodedKey, decodedVal);
     }
   }
-
-  if (rawContent === null) {
-    return fail('missing-content');
+  for (const key of keys) {
+    if (byKey.has(key)) {
+      return { ok: true, value: byKey.get(key) };
+    }
   }
+  return { ok: true, value: null };
+}
 
+function parseBatchStarUrl(url) {
   const encoding = (url.searchParams.get('encoding') || '').trim().toLowerCase();
-  let content = rawContent;
+  let content;
 
   if (encoding === 'base64' || encoding === 'base64url') {
-    const decoded = decodeBase64Content(rawContent, encoding === 'base64url');
+    const rawResult = getRawQueryParamPreservingPlus(url.search, CONTENT_PARAM_KEYS);
+    if (!rawResult.ok) {
+      return rawResult;
+    }
+    if (rawResult.value === null) {
+      return fail('missing-content');
+    }
+    const decoded = decodeBase64Content(rawResult.value, encoding === 'base64url');
     if (!decoded.ok) {
       return decoded;
     }
     content = decoded.content;
-  } else if (!PLAIN_ENCODINGS.has(encoding)) {
+  } else if (PLAIN_ENCODINGS.has(encoding)) {
+    let rawContent = null;
+    for (const key of CONTENT_PARAM_KEYS) {
+      const candidate = url.searchParams.get(key);
+      if (typeof candidate === 'string' && candidate.trim() !== '') {
+        rawContent = candidate;
+        break;
+      }
+    }
+    if (rawContent === null) {
+      return fail('missing-content');
+    }
+    content = rawContent;
+  } else {
     return fail('invalid-content');
   }
 

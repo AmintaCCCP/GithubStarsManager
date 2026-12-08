@@ -231,7 +231,7 @@ describe('parseDeepLinkUrl (batch-star)', () => {
     });
   });
 
-  it('decodes UTF-8 base64 and base64url content accurately (including unencoded plus signs)', () => {
+  it('decodes UTF-8 base64 and base64url content accurately (including unencoded plus signs and trailing +)', () => {
     const markdown = '## 每日精选 🚀\nhttps://github.com/vercel/next.js\nhttps://github.com/tailwindlabs/tailwindcss\n';
     const b64 = Buffer.from(markdown, 'utf8').toString('base64');
     const b64Url = Buffer.from(markdown, 'utf8').toString('base64url');
@@ -247,6 +247,21 @@ describe('parseDeepLinkUrl (batch-star)', () => {
     assert.deepEqual(
       parseDeepLinkUrl(`github-stars-manager://batch-star?content=${encodeURIComponent(b64Url)}&encoding=base64url`),
       { ok: true, action: 'batch-star', content: markdown },
+    );
+
+    // Trailing unescaped `+` (`abc举` -> `YWJj5Li+`) must not be stripped by trim()
+    assert.deepEqual(
+      parseDeepLinkUrl('github-stars-manager://batch-star?content=YWJj5Li+&encoding=base64'),
+      { ok: true, action: 'batch-star', content: 'abc举' },
+    );
+    // Leading/trailing %20 whitespace is trimmed, while internal %20 is rejected as invalid-content
+    assert.deepEqual(
+      parseDeepLinkUrl('github-stars-manager://batch-star?content=%20YWJj5Li+%20&encoding=base64'),
+      { ok: true, action: 'batch-star', content: 'abc举' },
+    );
+    assert.deepEqual(
+      parseDeepLinkUrl('github-stars-manager://batch-star?content=YWJj%205Li+&encoding=base64'),
+      { ok: false, errorCode: 'invalid-content' },
     );
   });
 

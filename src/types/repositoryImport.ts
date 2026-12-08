@@ -98,7 +98,7 @@ export interface RepositoryImportInputError {
 
 /** Extract + Normalize + Deduplicate 的结果。 */
 export interface RepositoryImportExtractionResult {
-  /** 按首次出现顺序排列的候选（含 `invalid` 与 `duplicate`）。 */
+  /** 按首次出现顺序排列的去重后候选（含 `invalid`，重复计数汇总在 `stats.duplicates`）。 */
   candidates: ImportedRepositoryCandidate[];
   /** 输入整体不合法或被截断时的问题列表；致命问题（见 {@link RepositoryImportInputError}）时 `candidates` 为空。 */
   inputErrors: RepositoryImportInputError[];
@@ -127,4 +127,6 @@ export interface RepositoryImportExtractionOptions {
   maxValues?: number;
   /** JSON 递归最大深度。默认 32。 */
   maxDepth?: number;
+  /** 保留去重后唯一候选的最大数量，防止超大文本下内存无界增长。默认 5000。 */
+  maxCandidates?: number;
 }
