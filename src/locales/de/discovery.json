@@ -152,7 +152,8 @@
     "the-ai-service-api-key-could-not-be-decrypted-or": "Der API-Schlüssel des AI-Dienstes kann nicht entschlüsselt werden oder ist leer. Bitte geben Sie es in den Einstellungen erneut ein und speichern Sie die Konfiguration.",
     "ai-service-configuration-is-incomplete-please-ch": "Die Konfiguration des AI-Dienstes ist unvollständig. Bitte überprüfen Sie den API-Endpunkt, den Schlüssel und den Modellnamen.",
     "ai-analysis-failed-please-check-ai-configuration": "Die KI-Analyse ist fehlgeschlagen. Bitte überprüfen Sie die KI-Konfiguration und die Netzwerkverbindung",
-    "ai-analysis-failed-please-check-your-ai-configur": "Die KI-Analyse ist fehlgeschlagen. Bitte überprüfen Sie die KI-Konfiguration."
+    "ai-analysis-failed-please-check-your-ai-configur": "Die KI-Analyse ist fehlgeschlagen. Bitte überprüfen Sie die KI-Konfiguration.",
+    "archived-repository-star-restricted": "Dieses Repository ist archiviert. GitHub schränkt Star/Unstar-Vorgänge für archivierte Repositories ein."
   },
   "useTelegramProbe": {
     "connected-parsed-messagecount-channel-messages-w": "Verbindung erfolgreich: {{messageCount}} Kanalnachrichten wurden analysiert, einschließlich {{repoCount}} GitHub-Repository-Links.",

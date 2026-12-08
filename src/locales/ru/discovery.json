@@ -152,7 +152,8 @@
     "the-ai-service-api-key-could-not-be-decrypted-or": "API-ключ службы AI не может быть расшифрован или пуст. Пожалуйста, введите его повторно в настройках и сохраните конфигурацию.",
     "ai-service-configuration-is-incomplete-please-ch": "Конфигурация службы AI не завершена. Проверьте конечную точку API, ключ и название модели.",
     "ai-analysis-failed-please-check-ai-configuration": "Анализ AI не удался. Проверьте конфигурацию AI и сетевое соединение.",
-    "ai-analysis-failed-please-check-your-ai-configur": "Анализ AI не удался, проверьте конфигурацию AI."
+    "ai-analysis-failed-please-check-your-ai-configur": "Анализ AI не удался, проверьте конфигурацию AI.",
+    "archived-repository-star-restricted": "Этот репозиторий находится в архиве. GitHub ограничивает операции Star/Unstar для архивных репозиториев."
   },
   "useTelegramProbe": {
     "connected-parsed-messagecount-channel-messages-w": "Соединение успешно: проанализировано {{messageCount}} сообщений канала, включая {{repoCount}} ссылки на репозиторий GitHub.",

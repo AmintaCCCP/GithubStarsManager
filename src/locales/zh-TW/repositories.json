@@ -94,7 +94,8 @@
     "unsubscribe-from-releases-multi-source": "取消星標訂閱（目前追蹤來源：{{sources}}）",
     "tracked-by-external-release-sources": "已透過 {{sources}} 追蹤 Release（點擊開啟星標訂閱）",
     "starred-release-source-disabled": "星標訂閱來源已關閉，請在 Release 來源設定中啟用",
-    "tracked-by-external-release-sources-starred-disabled": "已透過 {{sources}} 追蹤 Release（星標訂閱來源已關閉）"
+    "tracked-by-external-release-sources-starred-disabled": "已透過 {{sources}} 追蹤 Release（星標訂閱來源已關閉）",
+    "archived-unstar-disabled-hint": "已封存倉庫無法取消 Star（GitHub 限制）"
   },
   "repositoryEditModal": {
     "edit-repository-info": "編輯倉庫訊息",
@@ -207,7 +208,10 @@
     "successfully-unsubscribed-successcount-repositor": "成功取消 {{successCount}} 個倉庫的版本發布訂閱{{failures}}",
     "skipped-skippedcount-repositories-without-custom": "跳過 {{skippedCount}} 個沒有自訂分類的倉庫",
     "successfully-locked-categories-for-successcount": "成功鎖定 {{successCount}} 個倉儲的分類{{failures}}{{skipped}}",
-    "successfully-unlocked-categories-for-successcoun": "成功解鎖 {{successCount}} 個倉庫的分類{{failures}}"
+    "successfully-unlocked-categories-for-successcoun": "成功解鎖 {{successCount}} 個倉庫的分類{{failures}}",
+    "all-selected-archived": "所選倉庫均已封存，GitHub 限制了對其的 Star/Unstar 操作。",
+    "archived-repositories-skipped": "\n已略過 {{count}} 個已封存倉庫（GitHub 限制了對其的 Star/Unstar 操作）：\n{{repos}}",
+    "failed-archived-reason": "{{repo}}（已封存，GitHub 限制 Star/Unstar）"
   },
   "useRepositoryAnalysisJob": {
     "stop-ai-analysis": "停止AI分析",
@@ -252,7 +256,8 @@
     "successfully-unstarred": "已成功取消 Star",
     "failed-to-unstar-repository-please-check-your-ne": "取消 Star 失敗，請檢查網路連線或重新登入。",
     "unsubscribed-starred-still-tracked-by-sources": "已取消星標訂閱，但此儲存庫仍透過 {{sources}} 追蹤 Release，如需停用請前往「發佈 → 來源設定」管理。",
-    "starred-release-source-disabled": "星標訂閱來源已關閉，請先在 Release 來源設定中啟用後再訂閱。"
+    "starred-release-source-disabled": "星標訂閱來源已關閉，請先在 Release 來源設定中啟用後再訂閱。",
+    "archived-repository-star-restricted": "該倉庫已封存，GitHub 限制了對其的 Star/Unstar 操作。"
   },
   "useRepositoryReleaseSheet": {
     "configure-a-github-token-in-settings-or-connect": "請先在設定中設定 GitHub Token，或連線後端服務。",
@@ -317,5 +322,8 @@
     "v1-days-years-years": "{{v1}} 天（約 {{years}} 年）",
     "repository-health-facts": "倉庫概況",
     "these-are-objective-facts-with-no-overall-score": "以上為客觀事實，不含健康總分。「未知」表示尚未取得該事實。"
+  },
+  "bulkActionToolbar": {
+    "all-selected-archived-unstar-disabled": "所選倉庫均已封存，無法取消 Star（GitHub 限制）"
   }
 }

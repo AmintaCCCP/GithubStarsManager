@@ -29,6 +29,7 @@ const actionMocks = vi.hoisted(() => ({
     isAnalyzing: false,
     isFindingSimilar: false,
     isUnstarring: false,
+    isArchived: false,
     vectorSearchAvailable: true,
   },
 }));
@@ -224,6 +225,7 @@ beforeEach(() => {
     isAnalyzing: false,
     isFindingSimilar: false,
     isUnstarring: false,
+    isArchived: false,
     vectorSearchAvailable: true,
   });
   mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) => (
@@ -1311,5 +1313,67 @@ describe('RepositoryCard release subscription presentation', () => {
     });
     expect(subscribeButton).toHaveAttribute('aria-pressed', 'false');
     expect(subscribeButton.querySelector('svg.lucide-bell')).toBeInTheDocument();
+  });
+});
+
+describe('RepositoryCard archived unstar guard', () => {
+  it('disables the Unstar menu item with title and visible hint when archived in grid and list modes', async () => {
+    const user = userEvent.setup();
+    actionMocks.actions.isArchived = true;
+    const { rerender } = render(
+      <DialogProvider>
+        <TooltipProvider>
+          <RepositoryCard repository={{ ...repository, archived: true }} allCategories={[]} viewMode="grid" />
+        </TooltipProvider>
+      </DialogProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: '更多仓库操作' }));
+    const unstarItemGrid = screen.getByRole('menuitem', { name: '取消 Star' });
+    expect(unstarItemGrid).toHaveAttribute('aria-disabled', 'true');
+    expect(unstarItemGrid).toHaveAttribute('data-disabled');
+    expect(unstarItemGrid).toHaveAttribute('title', '已归档仓库无法取消 Star（GitHub 限制）');
+    expect(screen.getByText('已归档仓库无法取消 Star（GitHub 限制）')).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    rerender(
+      <DialogProvider>
+        <TooltipProvider>
+          <RepositoryCard repository={{ ...repository, archived: true }} allCategories={[]} viewMode="list" />
+        </TooltipProvider>
+      </DialogProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: '更多仓库操作' }));
+    const unstarItemList = screen.getByRole('menuitem', { name: '取消 Star' });
+    expect(unstarItemList).toHaveAttribute('aria-disabled', 'true');
+    expect(unstarItemList).toHaveAttribute('title', '已归档仓库无法取消 Star（GitHub 限制）');
+    expect(screen.getByText('已归档仓库无法取消 Star（GitHub 限制）')).toBeInTheDocument();
+    expect(actionMocks.actions.unstar).not.toHaveBeenCalled();
+  });
+
+  it('re-renders memoized RepositoryCard when repository.archived changes', async () => {
+    const user = userEvent.setup();
+    actionMocks.actions.isArchived = false;
+    const { rerender } = render(
+      <DialogProvider>
+        <TooltipProvider>
+          <RepositoryCard repository={{ ...repository, archived: false }} allCategories={[]} viewMode="grid" />
+        </TooltipProvider>
+      </DialogProvider>,
+    );
+
+    actionMocks.actions.isArchived = true;
+    rerender(
+      <DialogProvider>
+        <TooltipProvider>
+          <RepositoryCard repository={{ ...repository, archived: true }} allCategories={[]} viewMode="grid" />
+        </TooltipProvider>
+      </DialogProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: '更多仓库操作' }));
+    expect(screen.getByRole('menuitem', { name: '取消 Star' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByText('已归档仓库无法取消 Star（GitHub 限制）')).toBeInTheDocument();
   });
 });

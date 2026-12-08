@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
     isAnalyzing: false,
     isFindingSimilar: false,
     isUnstarring: false,
+    isArchived: false,
     vectorSearchAvailable: false,
   },
 }));

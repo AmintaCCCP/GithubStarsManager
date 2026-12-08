@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useBatchStarImport } from './useBatchStarImport';
-import { GitHubTokenPermissionError } from '../../../services/githubApi';
+import { GitHubArchivedRepositoryError, GitHubTokenPermissionError } from '../../../services/githubApi';
 
 const mocks = vi.hoisted(() => ({
   token: 'token',
@@ -80,6 +80,30 @@ describe('useBatchStarImport', () => {
     await act(() => result.current.starSelected());
     expect(result.current.rows[0].status).toBe('failed');
     expect(result.current.rows[0].error).toMatch(/Starring|starring/i);
+  });
+
+  it('explains an archived repository restriction when starring rejects with GitHubArchivedRepositoryError', async () => {
+    mocks.starRepository.mockRejectedValueOnce(new GitHubArchivedRepositoryError());
+    const { result } = renderHook(() => useBatchStarImport());
+    await act(() => result.current.preview('https://github.com/owner/archived https://github.com/owner/active'));
+    await act(() => result.current.starSelected());
+    expect(result.current.rows[0].status).toBe('failed');
+    expect(result.current.rows[0].selected).toBe(false);
+    expect(result.current.rows[0].error).toBe('该仓库已归档，GitHub 限制了对其的 Star/Unstar 操作。');
+    expect(result.current.rows[1].status).toBe('starred');
+  });
+
+  it('pre-guards archived repositories during starSelected without calling starRepository', async () => {
+    mocks.getRepositoryDetails.mockImplementationOnce(async (owner, name) => ({
+      ...detail(owner, name),
+      archived: true,
+    }));
+    const { result } = renderHook(() => useBatchStarImport());
+    await act(() => result.current.preview('https://github.com/owner/archived-repo'));
+    await act(() => result.current.starSelected());
+    expect(mocks.starRepository).not.toHaveBeenCalled();
+    expect(result.current.rows[0].status).toBe('failed');
+    expect(result.current.rows[0].error).toBe('该仓库已归档，GitHub 限制了对其的 Star/Unstar 操作。');
   });
 
   it('requires selection for bare names and renamed repositories, and deduplicates canonical names', async () => {

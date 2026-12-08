@@ -94,7 +94,8 @@
     "unsubscribe-from-releases-multi-source": "Star-Abo beenden (verfolgt über: {{sources}})",
     "tracked-by-external-release-sources": "Über {{sources}} verfolgt (klicken für Star-Abo)",
     "starred-release-source-disabled": "Star-Release-Quelle deaktiviert (in den Release-Quelleneinstellungen aktivieren)",
-    "tracked-by-external-release-sources-starred-disabled": "Über {{sources}} verfolgt (Star-Release-Quelle deaktiviert)"
+    "tracked-by-external-release-sources-starred-disabled": "Über {{sources}} verfolgt (Star-Release-Quelle deaktiviert)",
+    "archived-unstar-disabled-hint": "Star kann bei einem archivierten Repository nicht entfernt werden (GitHub-Einschränkung)"
   },
   "repositoryEditModal": {
     "edit-repository-info": "Lagerinformationen bearbeiten",
@@ -207,7 +208,10 @@
     "successfully-unsubscribed-successcount-repositor": "Das Versionsveröffentlichungsabonnement{{failures}} von {{successCount}} Warehouses wurde erfolgreich gekündigt",
     "skipped-skippedcount-repositories-without-custom": "Überspringen Sie {{skippedCount}} Repositorys ohne benutzerdefinierte Kategorien",
     "successfully-locked-categories-for-successcount": "Die Kategorien {{failures}}{{skipped}} für {{successCount}} Lagerhäuser wurden erfolgreich gesperrt",
-    "successfully-unlocked-categories-for-successcoun": "Kategorien{{failures}} für {{successCount}} Lagerhäuser wurden erfolgreich freigeschaltet"
+    "successfully-unlocked-categories-for-successcoun": "Kategorien{{failures}} für {{successCount}} Lagerhäuser wurden erfolgreich freigeschaltet",
+    "all-selected-archived": "Alle ausgewählten Repositories sind archiviert. GitHub schränkt Star/Unstar-Vorgänge für archivierte Repositories ein.",
+    "archived-repositories-skipped": "\n{{count}} archivierte Repositories übersprungen (GitHub schränkt Star/Unstar-Vorgänge ein):\n{{repos}}",
+    "failed-archived-reason": "{{repo}} (archiviert, GitHub schränkt Star/Unstar ein)"
   },
   "useRepositoryAnalysisJob": {
     "stop-ai-analysis": "Stoppen Sie die KI-Analyse",
@@ -252,7 +256,8 @@
     "successfully-unstarred": "Star hat erfolgreich abgesagt",
     "failed-to-unstar-repository-please-check-your-ne": "Star konnte nicht abgebrochen werden. Bitte überprüfen Sie die Netzwerkverbindung oder melden Sie sich erneut an.",
     "unsubscribed-starred-still-tracked-by-sources": "Star-Abo beendet, aber dieses Repository wird weiterhin über {{sources}} verfolgt. Verwaltung unter Releases → Quelleneinstellungen.",
-    "starred-release-source-disabled": "Die Star-Release-Quelle ist deaktiviert. Aktivieren Sie sie zuerst in den Release-Quelleneinstellungen."
+    "starred-release-source-disabled": "Die Star-Release-Quelle ist deaktiviert. Aktivieren Sie sie zuerst in den Release-Quelleneinstellungen.",
+    "archived-repository-star-restricted": "Dieses Repository ist archiviert. GitHub schränkt Star/Unstar-Vorgänge für archivierte Repositories ein."
   },
   "useRepositoryReleaseSheet": {
     "configure-a-github-token-in-settings-or-connect": "Bitte konfigurieren Sie zuerst GitHub Token in den Einstellungen oder stellen Sie eine Verbindung zum Backend-Dienst her.",
@@ -317,5 +322,8 @@
     "v1-days-years-years": "{{v1}} Tage (~{{years}} Jahre)",
     "repository-health-facts": "Repository-Überblick",
     "these-are-objective-facts-with-no-overall-score": "Das sind objektive Fakten ohne Gesamtpunktzahl. „Unbekannt“ bedeutet, dass der Fakt noch nicht vorliegt."
+  },
+  "bulkActionToolbar": {
+    "all-selected-archived-unstar-disabled": "Alle ausgewählten Repositories sind archiviert; Star kann nicht entfernt werden (GitHub-Einschränkung)"
   }
 }

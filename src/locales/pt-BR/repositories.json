@@ -94,7 +94,8 @@
     "unsubscribe-from-releases-multi-source": "Cancelar assinatura de estrela (rastreado por: {{sources}})",
     "tracked-by-external-release-sources": "Rastreado por {{sources}} (clique para adicionar assinatura de estrela)",
     "starred-release-source-disabled": "Fonte de releases com estrela desativada (ative nas configurações de fontes)",
-    "tracked-by-external-release-sources-starred-disabled": "Rastreado por {{sources}} (fonte de releases com estrela desativada)"
+    "tracked-by-external-release-sources-starred-disabled": "Rastreado por {{sources}} (fonte de releases com estrela desativada)",
+    "archived-unstar-disabled-hint": "Não é possível remover a estrela de um repositório arquivado (restrição do GitHub)"
   },
   "repositoryEditModal": {
     "edit-repository-info": "Editar informações do armazém",
@@ -207,7 +208,10 @@
     "successfully-unsubscribed-successcount-repositor": "A assinatura de publicação de versão{{failures}} de {{successCount}} armazéns foi cancelada com sucesso",
     "skipped-skippedcount-repositories-without-custom": "Ignorar {{skippedCount}} repositórios sem categorias personalizadas",
     "successfully-locked-categories-for-successcount": "Categorias {{failures}}{{skipped}} bloqueadas com sucesso para {{successCount}} armazéns",
-    "successfully-unlocked-categories-for-successcoun": "Categorias desbloqueadas com sucesso{{failures}} para {{successCount}} armazéns"
+    "successfully-unlocked-categories-for-successcoun": "Categorias desbloqueadas com sucesso{{failures}} para {{successCount}} armazéns",
+    "all-selected-archived": "Todos os repositórios selecionados estão arquivados. O GitHub restringe operações de Star/Unstar em repositórios arquivados.",
+    "archived-repositories-skipped": "\n{{count}} repositórios arquivados ignorados (o GitHub restringe operações de Star/Unstar):\n{{repos}}",
+    "failed-archived-reason": "{{repo}} (arquivado, o GitHub restringe Star/Unstar)"
   },
   "useRepositoryAnalysisJob": {
     "stop-ai-analysis": "Pare a análise de IA",
@@ -252,7 +256,8 @@
     "successfully-unstarred": "Estrela cancelada com sucesso",
     "failed-to-unstar-repository-please-check-your-ne": "Falha ao cancelar o Star, verifique a conexão de rede ou faça login novamente.",
     "unsubscribed-starred-still-tracked-by-sources": "Assinatura por estrela removida, mas este repositório continua rastreado via {{sources}}. Gerencie em Releases → Configurações de fontes.",
-    "starred-release-source-disabled": "A fonte de releases com estrela está desativada. Ative-a primeiro nas configurações de fontes de releases."
+    "starred-release-source-disabled": "A fonte de releases com estrela está desativada. Ative-a primeiro nas configurações de fontes de releases.",
+    "archived-repository-star-restricted": "Este repositório está arquivado. O GitHub restringe operações de Star/Unstar em repositórios arquivados."
   },
   "useRepositoryReleaseSheet": {
     "configure-a-github-token-in-settings-or-connect": "Configure primeiro o GitHub Token nas configurações ou conecte-se ao serviço de back-end.",
@@ -317,5 +322,8 @@
     "v1-days-years-years": "{{v1}} dias (~{{years}} anos)",
     "repository-health-facts": "Visão geral do repositório",
     "these-are-objective-facts-with-no-overall-score": "São fatos objetivos, sem pontuação geral. “Desconhecido” significa que o fato ainda não foi obtido."
+  },
+  "bulkActionToolbar": {
+    "all-selected-archived-unstar-disabled": "Todos os repositórios selecionados estão arquivados e não é possível remover a estrela (restrição do GitHub)"
   }
 }

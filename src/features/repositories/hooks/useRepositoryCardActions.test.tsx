@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Repository } from '../../../types';
+import { GitHubArchivedRepositoryError } from '../../../services/githubApi';
 import {
   CUSTOM_RELEASE_SOURCE_ID,
   STARRED_RELEASE_SOURCE_ID,
@@ -66,12 +67,16 @@ vi.mock('../../../services/autoSync', () => ({
   forceSyncToBackend: mocks.forceSyncToBackend,
 }));
 
-vi.mock('../../../services/githubApi', () => ({
-  GitHubApiService: class {
-    unstarRepository = mocks.unstarRepository;
-    getRepositoryReadme = mocks.getRepositoryReadme;
-  },
-}));
+vi.mock('../../../services/githubApi', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../services/githubApi')>();
+  return {
+    ...actual,
+    GitHubApiService: class {
+      unstarRepository = mocks.unstarRepository;
+      getRepositoryReadme = mocks.getRepositoryReadme;
+    },
+  };
+});
 
 vi.mock('../../../services/logger', () => ({
   logger: { info: mocks.loggerInfo },
@@ -354,6 +359,47 @@ describe('useRepositoryCardActions', () => {
     expect(storeState.deleteRepository).toHaveBeenCalledWith(repository.id);
     expect(mocks.forceSyncToBackend).toHaveBeenCalledOnce();
     expect(mocks.toast).toHaveBeenCalledWith('已成功取消 Star', 'success');
+  });
+
+  it('exposes strict tri-state isArchived and blocks unstar before confirm when repository is archived', async () => {
+    const { result: unknownResult } = renderActions({ ...repository, archived: undefined });
+    expect(unknownResult.current.isArchived).toBe(false);
+
+    const { result: unarchivedResult } = renderActions({ ...repository, archived: false });
+    expect(unarchivedResult.current.isArchived).toBe(false);
+
+    const { result: archivedResult } = renderActions({ ...repository, archived: true });
+    expect(archivedResult.current.isArchived).toBe(true);
+
+    await act(async () => {
+      await archivedResult.current.unstar();
+    });
+
+    expect(mocks.confirm).not.toHaveBeenCalled();
+    expect(mocks.unstarRepository).not.toHaveBeenCalled();
+    expect(storeState.deleteRepository).not.toHaveBeenCalled();
+    expect(mocks.forceSyncToBackend).not.toHaveBeenCalled();
+    expect(mocks.toast).toHaveBeenCalledWith(
+      '该仓库已归档，GitHub 限制了对其的 Star/Unstar 操作。',
+      'warning',
+    );
+  });
+
+  it('shows the archived restriction toast when remote unstar rejects with GitHubArchivedRepositoryError', async () => {
+    mocks.unstarRepository.mockRejectedValue(new GitHubArchivedRepositoryError());
+    const { result } = renderActions({ ...repository, archived: undefined });
+
+    await act(async () => {
+      await result.current.unstar();
+    });
+
+    expect(mocks.confirm).toHaveBeenCalledOnce();
+    expect(storeState.deleteRepository).not.toHaveBeenCalled();
+    expect(mocks.forceSyncToBackend).not.toHaveBeenCalled();
+    expect(mocks.toast).toHaveBeenCalledWith(
+      '该仓库已归档，GitHub 限制了对其的 Star/Unstar 操作。',
+      'warning',
+    );
   });
 
   it('treats external watch/custom sources as tracked and shows a soft toast when removing starred subscription while external sources remain active', () => {

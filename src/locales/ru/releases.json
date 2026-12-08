@@ -261,7 +261,8 @@
     "confirm-unstar": "Подтвердить Отменить Звездочку",
     "cancel": "Отмена",
     "confirm-unstar-2": "Подтвердить отмену",
-    "are-you-sure-you-want-to-unstar-v1-this-will-rem": "Вы уверены, что хотите отменить звезду \"{{v1}}\"? Это приведет к удалению репозитория из вашей коллекции GitHub."
+    "are-you-sure-you-want-to-unstar-v1-this-will-rem": "Вы уверены, что хотите отменить звезду \"{{v1}}\"? Это приведет к удалению репозитория из вашей коллекции GitHub.",
+    "archived-star-disabled-hint": "Этот репозиторий находится в архиве; GitHub ограничивает операции Star/Unstar"
   },
   "useReleaseTimelineActions": {
     "all-marked-as-read": "Все отмечено как прочитанное",

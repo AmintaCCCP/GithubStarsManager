@@ -94,7 +94,8 @@
     "unsubscribe-from-releases-multi-source": "Отменить подписку по звезде (отслеживается через: {{sources}})",
     "tracked-by-external-release-sources": "Отслеживается через {{sources}} (нажмите, чтобы добавить подписку по звезде)",
     "starred-release-source-disabled": "Источник релизов по звёздам отключён (включите в настройках источников)",
-    "tracked-by-external-release-sources-starred-disabled": "Отслеживается через {{sources}} (источник релизов по звёздам отключён)"
+    "tracked-by-external-release-sources-starred-disabled": "Отслеживается через {{sources}} (источник релизов по звёздам отключён)",
+    "archived-unstar-disabled-hint": "Нельзя отменить звезду у архивного репозитория (ограничение GitHub)"
   },
   "repositoryEditModal": {
     "edit-repository-info": "Редактировать информацию о складе",
@@ -207,7 +208,10 @@
     "successfully-unsubscribed-successcount-repositor": "Успешно отменена подписка на публикацию версии{{failures}} из {{successCount}} складов.",
     "skipped-skippedcount-repositories-without-custom": "Пропустить репозитории {{skippedCount}} без пользовательских категорий.",
     "successfully-locked-categories-for-successcount": "Категории {{failures}}{{skipped}} для складов {{successCount}} успешно заблокированы.",
-    "successfully-unlocked-categories-for-successcoun": "Категории успешно разблокированы{{failures}} для складов {{successCount}}."
+    "successfully-unlocked-categories-for-successcoun": "Категории успешно разблокированы{{failures}} для складов {{successCount}}.",
+    "all-selected-archived": "Все выбранные репозитории находятся в архиве. GitHub ограничивает операции Star/Unstar для архивных репозиториев.",
+    "archived-repositories-skipped": "\nПропущено архивных репозиториев: {{count}} (GitHub ограничивает операции Star/Unstar):\n{{repos}}",
+    "failed-archived-reason": "{{repo}} (в архиве, GitHub ограничивает Star/Unstar)"
   },
   "useRepositoryAnalysisJob": {
     "stop-ai-analysis": "Остановить анализ ИИ",
@@ -252,7 +256,8 @@
     "successfully-unstarred": "Звезда успешно отменена",
     "failed-to-unstar-repository-please-check-your-ne": "Не удалось отменить Star. Проверьте сетевое соединение или войдите в систему еще раз.",
     "unsubscribed-starred-still-tracked-by-sources": "Подписка по звезде снята, но репозиторий всё ещё отслеживается через {{sources}}. Настройте источники в разделе «Релизы → Настройки источников».",
-    "starred-release-source-disabled": "Источник релизов по звёздам отключён. Сначала включите его в настройках источников релизов."
+    "starred-release-source-disabled": "Источник релизов по звёздам отключён. Сначала включите его в настройках источников релизов.",
+    "archived-repository-star-restricted": "Этот репозиторий находится в архиве. GitHub ограничивает операции Star/Unstar для архивных репозиториев."
   },
   "useRepositoryReleaseSheet": {
     "configure-a-github-token-in-settings-or-connect": "Сначала настройте токен GitHub в настройках или подключитесь к серверной службе.",
@@ -317,5 +322,8 @@
     "v1-days-years-years": "{{v1}} дн. (~{{years}} лет)",
     "repository-health-facts": "Обзор репозитория",
     "these-are-objective-facts-with-no-overall-score": "Это объективные факты без общей оценки. «Неизвестно» означает, что факт ещё не получен."
+  },
+  "bulkActionToolbar": {
+    "all-selected-archived-unstar-disabled": "Все выбранные репозитории находятся в архиве, отмена звезды невозможна (ограничение GitHub)"
   }
 }

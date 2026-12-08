@@ -2,16 +2,33 @@ import { useCallback, useRef, useState } from 'react';
 import { useAppStore } from '../../../store/useAppStore';
 import { forceSyncToBackend } from '../../../services/autoSync';
 import { translateBatch } from '../../../services/translateService';
-import { GitHubTokenPermissionError, type GitHubRepoDetailRead } from '../../../services/githubApi';
+import {
+  GitHubTokenPermissionError,
+  isGitHubArchivedRepositoryError,
+  type GitHubRepoDetailRead,
+} from '../../../services/githubApi';
 import { makeT } from '../../../i18n/useT';
+import type { AppLanguage } from '../../../i18n/languages';
 import { createGitHubApiService } from '../../../services/githubApiFactory';
 import type { Repository } from '../../../types';
 import type { ImportedRepositoryCandidate } from '../../../types/repositoryImport';
+import { isArchivedRepository } from '../../../utils/repositoryHealth';
 import { extractRepositoryCandidates } from '../../../utils/repositoryImport';
 import { isLikelySameLanguage } from '../../../utils/textLanguage';
 
 const MAX_CANDIDATES = 50;
 const RESOLVE_BATCH_SIZE = 5;
+
+function formatBatchStarError(error: unknown, language: AppLanguage): string {
+  const t = makeT(language, 'repositories');
+  if (error instanceof GitHubTokenPermissionError) {
+    return t('batchStar.token-permission-error');
+  }
+  if (isGitHubArchivedRepositoryError(error)) {
+    return t('useRepositoryCardActions.archived-repository-star-restricted');
+  }
+  return error instanceof Error ? error.message : String(error);
+}
 
 export interface BatchStarRow {
   candidate: ImportedRepositoryCandidate;
@@ -103,9 +120,7 @@ export function useBatchStarImport() {
               candidate,
               status: 'unavailable',
               selected: false,
-              error: error instanceof GitHubTokenPermissionError
-                ? makeT(language, 'repositories')('batchStar.token-permission-error')
-                : error instanceof Error ? error.message : String(error),
+              error: formatBatchStarError(error, language),
             };
           }
         }));
@@ -234,6 +249,18 @@ export function useBatchStarImport() {
     try {
       for (const { row, index } of selected) {
         const detail = row.detail!;
+        if (isArchivedRepository(detail) === true) {
+          setRows(current => current.map((item, itemIndex) => itemIndex === index
+            ? {
+              ...item,
+              status: 'failed',
+              selected: false,
+              error: makeT(language, 'repositories')('useRepositoryCardActions.archived-repository-star-restricted'),
+            }
+            : item
+          ));
+          continue;
+        }
         try {
           await api.starRepository(detail.owner.login, detail.name);
           addRepository({ ...detail, starred_at: new Date().toISOString() } as Repository);
@@ -243,9 +270,7 @@ export function useBatchStarImport() {
           ));
         } catch (error) {
           setRows(current => current.map((item, itemIndex) => itemIndex === index
-            ? { ...item, status: 'failed', selected: false, error: error instanceof GitHubTokenPermissionError
-              ? makeT(language, 'repositories')('batchStar.token-permission-error')
-              : error instanceof Error ? error.message : String(error) }
+            ? { ...item, status: 'failed', selected: false, error: formatBatchStarError(error, language) }
             : item
           ));
         }

@@ -261,7 +261,8 @@
     "confirm-unstar": "確認取消 Star",
     "cancel": "取消",
     "confirm-unstar-2": "確認取消",
-    "are-you-sure-you-want-to-unstar-v1-this-will-rem": "確定要取消 Star \"{{v1}}\" 嗎？這將會從您的 GitHub 收藏中移除該倉庫。"
+    "are-you-sure-you-want-to-unstar-v1-this-will-rem": "確定要取消 Star \"{{v1}}\" 嗎？這將會從您的 GitHub 收藏中移除該倉庫。",
+    "archived-star-disabled-hint": "該倉庫已封存，GitHub 限制了對其的 Star/Unstar 操作"
   },
   "useReleaseTimelineActions": {
     "all-marked-as-read": "已全部標記為已讀",

@@ -94,7 +94,8 @@
     "unsubscribe-from-releases-multi-source": "Unsubscribe starred notifications (tracked via: {{sources}})",
     "tracked-by-external-release-sources": "Tracked via {{sources}} (click to add starred subscription)",
     "starred-release-source-disabled": "Starred release source is disabled (enable in Release Source Settings)",
-    "tracked-by-external-release-sources-starred-disabled": "Tracked via {{sources}} (starred release source is disabled)"
+    "tracked-by-external-release-sources-starred-disabled": "Tracked via {{sources}} (starred release source is disabled)",
+    "archived-unstar-disabled-hint": "Cannot unstar an archived repository (GitHub restriction)"
   },
   "repositoryEditModal": {
     "edit-repository-info": "Edit Repository Info",
@@ -207,7 +208,10 @@
     "successfully-unsubscribed-successcount-repositor": "Successfully unsubscribed {{successCount}} repositories from releases{{failures}}",
     "skipped-skippedcount-repositories-without-custom": "\n\nSkipped {{skippedCount}} repositories without custom category",
     "successfully-locked-categories-for-successcount": "Successfully locked categories for {{successCount}} repositories{{failures}}{{skipped}}",
-    "successfully-unlocked-categories-for-successcoun": "Successfully unlocked categories for {{successCount}} repositories{{failures}}"
+    "successfully-unlocked-categories-for-successcoun": "Successfully unlocked categories for {{successCount}} repositories{{failures}}",
+    "all-selected-archived": "All selected repositories are archived. GitHub restricts Star/Unstar operations on archived repositories.",
+    "archived-repositories-skipped": "\nSkipped {{count}} archived repositories (GitHub restricts Star/Unstar operations):\n{{repos}}",
+    "failed-archived-reason": "{{repo}} (archived, GitHub restricts Star/Unstar)"
   },
   "useRepositoryAnalysisJob": {
     "stop-ai-analysis": "Stop AI Analysis",
@@ -252,7 +256,8 @@
     "successfully-unstarred": "Successfully unstarred",
     "failed-to-unstar-repository-please-check-your-ne": "Failed to unstar repository. Please check your network connection or login again.",
     "unsubscribed-starred-still-tracked-by-sources": "Starred Release subscription removed, but this repository is still tracked via {{sources}}. Manage it in Releases → Source Settings.",
-    "starred-release-source-disabled": "Starred release source is disabled. Enable it in Release Source Settings first."
+    "starred-release-source-disabled": "Starred release source is disabled. Enable it in Release Source Settings first.",
+    "archived-repository-star-restricted": "This repository is archived. GitHub restricts Star/Unstar operations on archived repositories."
   },
   "useRepositoryReleaseSheet": {
     "configure-a-github-token-in-settings-or-connect": "Configure a GitHub token in Settings or connect the backend service first.",
@@ -317,5 +322,8 @@
     "v1-days-years-years": "{{v1}} days (~{{years}} years)",
     "repository-health-facts": "Repository overview",
     "these-are-objective-facts-with-no-overall-score": "These are objective facts with no overall score. “Unknown” means the fact has not been obtained yet."
+  },
+  "bulkActionToolbar": {
+    "all-selected-archived-unstar-disabled": "All selected repositories are archived and cannot be unstarred (GitHub restriction)"
   }
 }
