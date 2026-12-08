@@ -9,7 +9,15 @@ import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import { Bot, Plus, Edit3, Trash2, Save, X, Plug, RefreshCw, MessageSquare, Eye, EyeOff, AlertCircle, Languages, Database } from 'lucide-react';
-import { AIConfig, AIApiType, AIReasoningEffort, MiMoPlan, TranslationEngine, AI_CACHE_RETENTION_OPTIONS } from '../../types';
+import {
+  AIConfig,
+  AIApiType,
+  AIReasoningEffort,
+  MiMoPlan,
+  TranslationEngine,
+  AI_CACHE_RETENTION_OPTIONS,
+  snapAICacheRetentionDays,
+} from '../../types';
 import { useAppStore } from '../../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { useAIConfigActions } from '../../features/settings/hooks/useAIConfigActions';
@@ -1230,7 +1238,7 @@ Repository information:
                     {t('aIConfigPanel.cache-retention')}
                   </label>
                   <Select
-                    value={String(block.policy.retentionDays)}
+                    value={String(snapAICacheRetentionDays(block.policy.retentionDays))}
                     onValueChange={(value) => {
                       const parsed = Number(value);
                       if (Number.isFinite(parsed)) {

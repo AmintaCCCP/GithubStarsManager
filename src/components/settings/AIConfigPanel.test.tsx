@@ -216,4 +216,20 @@ describe('AIConfigPanel checkbox controls', () => {
       expect(clearButtons[0]).toBeEnabled();
     });
   });
+
+  it('snaps non-option retentionDays from store state so the Select trigger displays a valid option', () => {
+    const state = useAppStore.getState();
+    useAppStore.setState({
+      aiCacheSettings: {
+        ...state.aiCacheSettings,
+        releaseSummary: { enabled: true, retentionDays: 14 },
+        discoveryAnalysis: { enabled: true, retentionDays: 25 },
+      },
+    });
+
+    render(<AIConfigPanel t={t} />);
+    const retentionTriggers = screen.getAllByRole('combobox', { name: 'aIConfigPanel.cache-retention' });
+    expect(retentionTriggers[0]).toHaveTextContent('aIConfigPanel.cache-retention-7-days');
+    expect(retentionTriggers[1]).toHaveTextContent('aIConfigPanel.cache-retention-30-days');
+  });
 });

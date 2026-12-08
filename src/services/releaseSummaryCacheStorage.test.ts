@@ -476,4 +476,80 @@ describe('releaseSummaryCacheStorage', () => {
 
     await expect(releaseSummaryCacheStorage.count()).resolves.toBe(1);
   });
+
+  it('merges disk and memory keys in count() so distinct keys sum and shared keys deduplicate', async () => {
+    const bodyHash = hashReleaseBody('merge-count');
+    // Persist key A to disk
+    await releaseSummaryCacheStorage.set({
+      releaseId: 801,
+      repoFullName: 'owner/repo',
+      tagName: 'v8.0.1',
+      language: 'en',
+      bodyHash,
+      content: 'disk entry A',
+    });
+
+    // Simulate cold start so memoryCache is empty while A remains on disk
+    releaseSummaryCacheStorage.__resetForTests();
+
+    // Shared key A loaded into memoryCache via get() must still count as 1, not 2
+    await expect(releaseSummaryCacheStorage.get(801, 'en', bodyHash, 30)).resolves.toMatchObject({
+      content: 'disk entry A',
+    });
+    await expect(releaseSummaryCacheStorage.count()).resolves.toBe(1);
+
+    // Clear memory again, then fail IndexedDB during set(B) so B stays in memory while A is only on disk
+    releaseSummaryCacheStorage.__resetForTests();
+    const openSpy = vi.spyOn(window.indexedDB, 'open').mockImplementation(() => {
+      throw new Error('IDB temporarily unavailable');
+    });
+    await releaseSummaryCacheStorage.set({
+      releaseId: 802,
+      repoFullName: 'owner/repo',
+      tagName: 'v8.0.2',
+      language: 'en',
+      bodyHash,
+      content: 'memory entry B',
+    });
+    openSpy.mockRestore();
+
+    // Disk A + memory B = 2 distinct entries
+    await expect(releaseSummaryCacheStorage.count()).resolves.toBe(2);
+  });
+
+  it('fails clearAll() when persistent IndexedDB becomes unavailable after prior persistence', async () => {
+    const bodyHash = hashReleaseBody('clear-guard');
+    await releaseSummaryCacheStorage.set({
+      releaseId: 810,
+      repoFullName: 'owner/repo',
+      tagName: 'v8.1.0',
+      language: 'en',
+      bodyHash,
+      content: 'persisted summary',
+    });
+
+    const events: string[] = [];
+    const unsubscribe = releaseSummaryCacheStorage.subscribe((e) => events.push(e.type));
+
+    const descriptor = Object.getOwnPropertyDescriptor(window, 'indexedDB');
+    Object.defineProperty(window, 'indexedDB', { configurable: true, value: undefined });
+    try {
+      await expect(releaseSummaryCacheStorage.clearAll()).rejects.toThrow(
+        'IndexedDB unavailable: cannot verify persistent cache clear',
+      );
+      expect(events).toEqual([]);
+    } finally {
+      if (descriptor) {
+        Object.defineProperty(window, 'indexedDB', descriptor);
+      }
+    }
+
+    // Old persisted entry must still be readable and clearAll() succeeds once IDB is back
+    await expect(releaseSummaryCacheStorage.get(810, 'en', bodyHash, 30)).resolves.toMatchObject({
+      content: 'persisted summary',
+    });
+    await releaseSummaryCacheStorage.clearAll();
+    expect(events).toEqual(['clear']);
+    unsubscribe();
+  });
 });

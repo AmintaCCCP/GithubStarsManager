@@ -33,6 +33,7 @@ const listeners = new Set<ReleaseSummaryCacheListener>();
 let hydrated = false;
 let hydratePromise: Promise<void> | null = null;
 let mutationEpoch = 0;
+let hasPersistedBacking = false;
 
 const isValidCacheEntry = (value: unknown): value is ReleaseSummaryCacheEntry => {
   if (!value || typeof value !== 'object') return false;
@@ -71,7 +72,10 @@ const openDb = (): Promise<IDBDatabase> =>
         db.createObjectStore(STORE_NAME);
       }
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      hasPersistedBacking = true;
+      resolve(request.result);
+    };
     request.onerror = () => reject(request.error ?? new Error('Failed to open releaseSummaryCacheStorage'));
   });
 
@@ -195,16 +199,16 @@ const runGetTx = async <T>(
   }
 };
 
-const runCountTx = async (timeoutMs: number): Promise<number> => {
+const runGetAllKeysTx = async (timeoutMs: number): Promise<string[]> => {
   if (!canUseIndexedDB()) throw new Error('IndexedDB unavailable');
   const db = await withTimeout(openDb(), timeoutMs, (lateDb) => lateDb.close());
   try {
-    return await new Promise<number>((resolve, reject) => {
+    return await new Promise<string[]>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readonly');
       const settle = guardTx(tx, timeoutMs, reject);
-      const req = tx.objectStore(STORE_NAME).count();
+      const req = tx.objectStore(STORE_NAME).getAllKeys();
       req.onsuccess = () => {
-        if (settle()) resolve(req.result);
+        if (settle()) resolve(req.result.map((key) => String(key)));
       };
       req.onerror = () => {
         if (settle()) reject(req.error ?? new Error('request error'));
@@ -478,8 +482,12 @@ export const releaseSummaryCacheStorage = {
   async count(): Promise<number> {
     if (!canUseIndexedDB()) return memoryCache.size;
     try {
-      const diskCount = await runCountTx(DEFAULT_TX_TIMEOUT_MS);
-      return Math.max(diskCount, memoryCache.size);
+      const diskKeys = await runGetAllKeysTx(DEFAULT_TX_TIMEOUT_MS);
+      const mergedKeys = new Set<string>(diskKeys);
+      for (const key of memoryCache.keys()) {
+        mergedKeys.add(key);
+      }
+      return mergedKeys.size;
     } catch (error) {
       console.warn('[releaseSummaryCacheStorage] count failed:', error);
       return memoryCache.size;
@@ -495,12 +503,19 @@ export const releaseSummaryCacheStorage = {
       await runWriteTx(DEFAULT_TX_TIMEOUT_MS, (store) => {
         store.clear();
       });
+      mutationEpoch++;
+      memoryCache.clear();
+      hydrated = true;
+      notify({ type: 'clear' });
+      return;
+    }
+
+    if (hasPersistedBacking) {
+      throw new Error('IndexedDB unavailable: cannot verify persistent cache clear');
     }
 
     mutationEpoch++;
     memoryCache.clear();
-    hydrated = true;
-
     notify({ type: 'clear' });
   },
 
@@ -517,5 +532,6 @@ export const releaseSummaryCacheStorage = {
     hydrated = false;
     hydratePromise = null;
     mutationEpoch = 0;
+    hasPersistedBacking = false;
   },
 };
