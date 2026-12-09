@@ -82,11 +82,14 @@ export interface Repository {
   analyzed_at?: string;
   analysis_failed?: boolean;
   analysis_error?: string;
+  /** ISO timestamp recorded when the user explicitly restores AI fields to original, so backend PUT clears stale analysis/failure state without disabling stale-snapshot protection. */
+  analysis_reset_at?: string;
   subscribed_to_releases?: boolean;
   custom_description?: string;
   custom_tags?: string[];
   custom_category?: string;
   category_locked?: boolean;
+  category_edited_at?: string | null;
   /** 描述显示偏好：follow=跟随列表页"显示内容"开关（默认），ai=固定显示AI总结，original=固定显示原始描述 */
   description_display?: 'follow' | 'ai' | 'original';
   /** 标签显示偏好：follow=跟随列表页"显示内容"开关（默认），ai=固定显示AI标签，topics=固定显示Topics */

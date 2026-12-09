@@ -131,6 +131,70 @@ describeIfDb('Multi-profile SQLite isolation & profile management', () => {
     expect(fs.existsSync(profilesDir)).toBe(false);
   });
 
+  it('keeps newer analysis results when a stale repository snapshot is synced', async () => {
+    const repo = makeRepo(301, 'demo', 'batch-result');
+    const syncRepository = (snapshot: typeof repo & Record<string, unknown>) => request(app)
+      .put('/api/repositories')
+      .set('Authorization', AUTH_HEADER)
+      .set('X-GSM-Profile', 'p_analysis_sync')
+      .send({ repositories: [snapshot], isFullSync: true })
+      .expect(200);
+    const readRepository = async () => {
+      const response = await request(app).get('/api/repositories')
+        .set('Authorization', AUTH_HEADER)
+        .set('X-GSM-Profile', 'p_analysis_sync')
+        .expect(200);
+      return response.body.repositories[0];
+    };
+
+    const serverAnalysis = {
+      ai_summary: 'Fresh summary',
+      ai_tags: ['fresh'],
+      ai_platforms: ['web'],
+      analyzed_at: '2026-12-02T10:00:00.000Z',
+      analysis_failed: false,
+      custom_category: 'Automatic category',
+      category_locked: false,
+    };
+    await syncRepository({ ...repo, ...serverAnalysis });
+    await syncRepository({
+      ...repo,
+      stargazers_count: 42,
+      ai_summary: 'Old summary',
+      ai_tags: ['old'],
+      ai_platforms: ['linux'],
+      analyzed_at: '2026-12-02T09:30:00.000Z',
+      analysis_failed: true,
+      custom_category: '',
+      last_edited: '2026-12-02T10:15:00.000Z',
+    });
+    expect(await readRepository()).toMatchObject({ ...serverAnalysis, stargazers_count: 42 });
+
+    await syncRepository({ ...repo, analysis_failed: true });
+    expect(await readRepository()).toMatchObject(serverAnalysis);
+
+    const newerAnalysis = { ...serverAnalysis, ai_summary: 'Newer summary', analyzed_at: '2026-12-02T11:00:00.000Z' };
+    await syncRepository({ ...repo, ...newerAnalysis });
+    expect(await readRepository()).toMatchObject(newerAnalysis);
+
+    const manualCategory = {
+      custom_category: 'Manual category',
+      category_locked: true,
+      category_edited_at: '2026-12-02T11:01:00.000Z',
+    };
+    await syncRepository({ ...repo, ...manualCategory });
+    expect(await readRepository()).toMatchObject({ ...newerAnalysis, ...manualCategory });
+
+    const manualClear = {
+      custom_category: '',
+      category_locked: false,
+      category_edited_at: '2026-12-02T11:02:00.000Z',
+    };
+    await syncRepository({ ...repo, ...manualClear });
+    await syncRepository({ ...repo, ...manualCategory });
+    expect(await readRepository()).toMatchObject({ ...newerAnalysis, ...manualClear });
+  });
+
   it('isolates repositories, settings, and isFullSync between default and p_123', async () => {
     // Write to p_123 with isFullSync: true
     await request(app)
@@ -415,6 +479,105 @@ describeIfDb('Multi-profile SQLite isolation & profile management', () => {
       conn.releaseProfileDb(id);
     }
     expect(conn.getOpenProfileCount()).toBeLessThanOrEqual(16);
+  });
+
+  it('returns 409 PROFILE_IN_USE on DELETE while a profile batch analysis job is active or paused, and succeeds after completion', async () => {
+    const profileId = 'p_batch_guard';
+    const { encrypt } = await import('../../src/services/crypto.js');
+    const { config } = await import('../../src/config.js');
+    const {
+      startBatchAnalysisJob,
+      pauseBatchAnalysisJob,
+      resumeBatchAnalysisJob,
+      getCurrentBatchAnalysisJob,
+      resetBatchAnalysisJobsForTest,
+    } = await import('../../src/services/aiBatchAnalysisService.js');
+
+    conn.runWithProfileDb(profileId, () => {
+      const db = conn.getDb();
+      db.prepare(`
+        INSERT OR REPLACE INTO ai_configs (id, name, api_type, base_url, api_key_encrypted, model, is_active, concurrency)
+        VALUES (?, ?, ?, ?, ?, ?, 1, 1)
+      `).run('cfg-guard', 'Guard AI', 'openai', 'https://ai.example.com/v1', encrypt('secret', config.encryptionKey), 'gpt-4o-mini');
+
+      db.prepare(`
+        INSERT OR REPLACE INTO repositories (
+          id, name, full_name, description, html_url, stargazers_count, language,
+          owner_login, owner_avatar_url, topics
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(901, 'one', 'acme/one', 'One', 'https://github.com/acme/one', 1, 'TS', 'acme', 'https://github.com/acme.png', '[]');
+
+      db.prepare(`
+        INSERT OR REPLACE INTO repositories (
+          id, name, full_name, description, html_url, stargazers_count, language,
+          owner_login, owner_avatar_url, topics
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(902, 'two', 'acme/two', 'Two', 'https://github.com/acme/two', 2, 'TS', 'acme', 'https://github.com/acme.png', '[]');
+    });
+
+    let releaseFirst!: () => void;
+    let firstEntered = false;
+    try {
+      const job = startBatchAnalysisJob(
+        { repositoryIds: [901, 902], configId: 'cfg-guard', concurrency: 1 },
+        profileId,
+        {
+          fetchReadme: async () => '',
+          invokeAi: async (_cfg, messages) => {
+            if (messages.user.includes('acme/one')) {
+              firstEntered = true;
+              await new Promise<void>((resolve) => {
+                releaseFirst = resolve;
+              });
+            }
+            return JSON.stringify({ summary: 'Guard summary', tags: ['CLI'], platforms: ['cli'] });
+          },
+          waitMs: async () => undefined,
+        },
+      );
+
+      const deadline = Date.now() + 3000;
+      while (!firstEntered && Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 15));
+      }
+      expect(firstEntered).toBe(true);
+
+      // Active running job -> 409
+      const runningDelete = await request(app)
+        .delete(`/api/profiles/${profileId}`)
+        .set('Authorization', AUTH_HEADER)
+        .expect(409);
+      expect(runningDelete.body.code).toBe('PROFILE_IN_USE');
+
+      // Paused job -> still 409
+      pauseBatchAnalysisJob(job.jobId, profileId);
+      releaseFirst();
+      while (getCurrentBatchAnalysisJob(profileId)?.completed !== 1 && Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 15));
+      }
+      expect(getCurrentBatchAnalysisJob(profileId)?.status).toBe('paused');
+
+      const pausedDelete = await request(app)
+        .delete(`/api/profiles/${profileId}`)
+        .set('Authorization', AUTH_HEADER)
+        .expect(409);
+      expect(pausedDelete.body.code).toBe('PROFILE_IN_USE');
+
+      // Resume to completion -> 200 and DB file stays deleted
+      resumeBatchAnalysisJob(job.jobId, profileId);
+      while (getCurrentBatchAnalysisJob(profileId)?.status !== 'completed' && Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 15));
+      }
+      expect(getCurrentBatchAnalysisJob(profileId)?.status).toBe('completed');
+
+      await request(app)
+        .delete(`/api/profiles/${profileId}`)
+        .set('Authorization', AUTH_HEADER)
+        .expect(200);
+      expect(fs.existsSync(path.join(profilesDir, `${profileId}.db`))).toBe(false);
+    } finally {
+      resetBatchAnalysisJobsForTest();
+    }
   });
 
   it('isolates MCP endpoints and tokens per profile without creating phantom DBs', async () => {

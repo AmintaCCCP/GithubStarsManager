@@ -92,7 +92,7 @@
     "ai-service-configuration-is-incomplete-please-ch": "AI service configuration is incomplete. Please check settings.",
     "no-gists-need-analysis-in-the-current-list": "No gists need analysis in the current list",
     "batch-ai-analysis": "Batch AI Analysis",
-    "analyze-v1-gists-continue": "Analyze {{v1}} gists. Continue?",
+    "analyze-v1-gists-continue": "This will analyze {{v1}} gists. Please keep this page open and your device awake while running. Completed results are saved automatically, though an abrupt interruption or crash may require re-analyzing the most recent item(s). If interrupted, click \"AI analyze\" again to skip already-saved gists and continue with unanalyzed or failed ones. Continue?",
     "ai-analysis-done-success-succeeded-failed-failed": "AI analysis done: {{success}} succeeded, {{failed}} failed",
     "github-gist-api-is-temporarily-unavailable-openi": "GitHub Gist API is temporarily unavailable. Opening with cached data. File content will load on demand.",
     "failed-to-load-gist-details-v1": "Failed to load gist details{{v1}}",

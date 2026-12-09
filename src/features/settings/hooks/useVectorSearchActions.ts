@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import type { EmbeddingApiType } from '../../../types';
+import type { EmbeddingApiType, Repository } from '../../../types';
 import {
   EMBEDDING_FORMAT_VERSION,
   EmbeddingClient,
@@ -14,6 +14,24 @@ import { findConflictingVectorProfile, normalizeVectorWorkerUrl } from '../../..
 import { useT } from '../../../i18n/useT';
 import { LEGACY_EMBEDDING_FORMAT_VERSION, isKnownEmbeddingFormatVersion, useAppStore } from '../../../store/useAppStore';
 import { normalizeLicense } from '../../../utils/licenseFilter';
+
+const areStringArraysEqual = (a?: string[], b?: string[]): boolean => {
+  if (a === b) return true;
+  if (!a || !b) return (a?.length ?? 0) === 0 && (b?.length ?? 0) === 0;
+  if (a.length !== b.length) return false;
+  return a.every((value, index) => value === b[index]);
+};
+
+const hasIndexedContentChanged = (snapshot: Repository, current: Repository): boolean => (
+  (snapshot.analyzed_at ?? null) !== (current.analyzed_at ?? null)
+  || (snapshot.ai_summary ?? null) !== (current.ai_summary ?? null)
+  || !areStringArraysEqual(snapshot.ai_tags, current.ai_tags)
+  || !areStringArraysEqual(snapshot.ai_platforms, current.ai_platforms)
+  || (snapshot.custom_category ?? undefined) !== (current.custom_category ?? undefined)
+  || (snapshot.last_edited ?? null) !== (current.last_edited ?? null)
+  || Boolean(snapshot.analysis_failed) !== Boolean(current.analysis_failed)
+  || normalizeLicense(snapshot.license ?? null) !== normalizeLicense(current.license ?? null)
+);
 
 export interface EmbeddingDraft {
   apiType: EmbeddingApiType;
@@ -205,11 +223,26 @@ export const useVectorSearchActions = (): VectorSearchActions => {
       // 标记必须来自实际上传的副本：与 indexAllRepos 共用同一候选选择规则
       // （分析/增量过滤 + 按 id 首条去重），避免重复 id 时标记与向量元数据错位。
       const uploadCandidates = selectIndexableRepos(repositories, { incremental, formatVersion: currentFormatVersion, currentFormatVersion: EMBEDDING_FORMAT_VERSION });
-      const licenseById = new Map<number, string | null>();
+      const snapshotById = new Map<number, Repository>();
       for (const repository of uploadCandidates) {
-        if (!licenseById.has(repository.id)) licenseById.set(repository.id, repository.license ?? null);
+        if (!snapshotById.has(repository.id)) snapshotById.set(repository.id, repository);
       }
-      const stamp = (id: number) => ({ id, patch: { vector_indexed_at: now, vector_indexed_license: normalizeLicense(licenseById.get(id) ?? null) } });
+      const buildStampUpdates = (ids: number[]) => {
+        const latestRepos = useAppStore.getState().repositories;
+        const updates: Array<{ id: number; patch: { vector_indexed_at: string; vector_indexed_license: string | null } }> = [];
+        for (const id of ids) {
+          const snapshot = snapshotById.get(id);
+          if (!snapshot) continue;
+          const current = latestRepos.filter((repository) => repository.id === id)
+            .find((repository) => Boolean(repository.analyzed_at) && !repository.analysis_failed);
+          if (!current || hasIndexedContentChanged(snapshot, current)) continue;
+          updates.push({
+            id,
+            patch: { vector_indexed_at: now, vector_indexed_license: normalizeLicense(snapshot.license ?? null) },
+          });
+        }
+        return updates;
+      };
       const newlyIndexed = new Set(repositories.filter((repository) => !repository.vector_indexed_at).map((repository) => repository.id));
       if (!incremental) {
         state.updateRepositoriesMetadata(repositories.filter((repository) => (
@@ -230,10 +263,16 @@ export const useVectorSearchActions = (): VectorSearchActions => {
         ...(incremental ? { formatVersion: currentFormatVersion, currentFormatVersion: EMBEDDING_FORMAT_VERSION } : {}),
         onRepoIndexed: (id) => {
           stamped.push(id);
-          if (stamped.length % 32 === 0) state.updateRepositoriesMetadata(stamped.splice(0).map(stamp));
+          if (stamped.length % 32 === 0) {
+            const updates = buildStampUpdates(stamped.splice(0));
+            if (updates.length) state.updateRepositoriesMetadata(updates);
+          }
         },
       });
-      if (stamped.length) state.updateRepositoriesMetadata(stamped.map(stamp));
+      if (stamped.length) {
+        const updates = buildStampUpdates(stamped);
+        if (updates.length) state.updateRepositoriesMetadata(updates);
+      }
       if (controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
       if (!incremental && result.errors === 0) {
         const cleanupKeepIds = [...new Set([...result.indexedRepoIds.map(String), ...excludedVectorIds])];

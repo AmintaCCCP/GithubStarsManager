@@ -92,7 +92,7 @@
     "ai-service-configuration-is-incomplete-please-ch": "AI服務配置不完整，請檢查設定。",
     "no-gists-need-analysis-in-the-current-list": "目前清單沒有需要分析的 gist",
     "batch-ai-analysis": "批量 AI 分析",
-    "analyze-v1-gists-continue": "將分析 {{v1}} 個 gist，是否繼續？",
+    "analyze-v1-gists-continue": "將分析 {{v1}} 個 gist。分析期間請保持此頁面開啟且裝置不要休眠。已完成的結果會自動儲存，但若發生意外當機或突然中斷，可能需要重新分析最近完成的幾項。如果中斷，再次點擊「AI分析」即可略過已儲存的 gist，繼續分析未分析或失敗的項目。是否繼續？",
     "ai-analysis-done-success-succeeded-failed-failed": "AI分析完成：成功 {{success}}，失敗 {{failed}}",
     "github-gist-api-is-temporarily-unavailable-openi": "GitHub Gist API 暫時無法使用，已使用快取資料開啟。文件內容將按需加載。",
     "failed-to-load-gist-details-v1": "取得 Gist 詳情失敗{{v1}}",

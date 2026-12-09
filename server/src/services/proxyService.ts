@@ -26,12 +26,16 @@ export interface ProxyRequestOptions {
   preserveRawResponse?: boolean;
   /** 放行回环/私有网段（仅用于用户自有配置来源的 URL）。 */
   allowPrivate?: boolean;
+  /** 可选中止信号，用于取消后台长任务的在途网络请求。 */
+  signal?: AbortSignal;
 }
 
 export interface ProxyResponse {
   status: number;
   headers: Record<string, string>;
   data: unknown;
+  /** 仅当本次请求因调用方传入的 AbortSignal 取消而中止时为 true（区别于上游真实返回 HTTP 499）。 */
+  aborted?: boolean;
 }
 
 const BLOCKED_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '0.0.0.0', '169.254.169.254']);
@@ -45,8 +49,8 @@ const ALWAYS_BLOCKED_RESOLVED_IPS = new Set(['169.254.169.254', 'fd00:ec2::254',
 // axios 自动跟随重定向时不会重跑目标校验，改为手动逐跳处理（见 proxyRequest）。
 const MAX_REDIRECT_HOPS = 5;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
-// 跨主机重定向不携带的凭证头，防止 Authorization/Cookie 泄露到跳转目标。
-const CREDENTIAL_HEADERS = new Set(['authorization', 'cookie', 'proxy-authorization']);
+// 跨主机重定向不携带的凭证头，防止 Authorization/Cookie/x-api-key 泄露到跳转目标。
+const CREDENTIAL_HEADERS = new Set(['authorization', 'cookie', 'proxy-authorization', 'x-api-key']);
 
 /** 解析 hostname 并校验全部解析结果（IMDS 封禁 + 严格档私网段）。
  *  解析失败时放行——后续连接会以同样的 DNS 错误自然失败。
@@ -310,6 +314,7 @@ export async function proxyRequest(options: ProxyRequestOptions): Promise<ProxyR
         maxRedirects: 0, // 重定向由本循环处理，axios 只发单跳
         proxy: proxySetting,
         validateStatus: () => true, // 不抛出 HTTP 错误状态码
+        ...(options.signal ? { signal: options.signal } : {}),
       };
       if (httpAgent) {
         axiosConfig.httpAgent = httpAgent;
@@ -395,6 +400,13 @@ export async function proxyRequest(options: ProxyRequestOptions): Promise<ProxyR
       return { status: response.status, headers: responseHeaders, data };
     }
   } catch (error) {
+    if (
+      options.signal?.aborted
+      || (typeof axios.isCancel === 'function' && axios.isCancel(error))
+      || (error instanceof Error && (error.name === 'CanceledError' || error.name === 'AbortError'))
+    ) {
+      return { status: 499, headers: {}, data: { error: 'Request aborted', code: 'REQUEST_ABORTED' }, aborted: true };
+    }
     if (axios.isAxiosError(error)) {
       if (error.code === 'ECONNABORTED' || error.message.includes('timeout')) {
         return { status: 504, headers: {}, data: { error: 'Gateway Timeout', code: 'GATEWAY_TIMEOUT' } };

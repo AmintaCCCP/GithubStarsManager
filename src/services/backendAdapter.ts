@@ -4,7 +4,7 @@ import { logger } from './logger';
 import { getProfileHeader, isDefaultProfile } from './profileStorage';
 import { setBackendAvailability, setBackendProbed } from './scrapeSupport';
 
-import { Repository, Release, AIConfig, WebDAVConfig, EmbeddingConfig, VectorSearchConfig } from '../types';
+import { Repository, Release, AIConfig, WebDAVConfig, EmbeddingConfig, VectorSearchConfig, ProxyConfig } from '../types';
 import { useAppStore } from '../store/useAppStore';
 import { isReadmeCandidateItem, type GitHubReadmeCandidateItem } from '../utils/readmeVariants';
 
@@ -395,24 +395,46 @@ class BackendAdapter {
     }
     throw lastError!;
   }
-  private async throwTranslatedError(res: Response, fallbackPrefix: string): Promise<never> {
+  private buildTranslatedError(
+    res: Response,
+    data: unknown,
+    fallbackPrefix: string,
+  ): TranslatedBackendError {
     let code: string | undefined;
     let detail = '';
-    try {
-      const data = await res.json();
-      code = data.code;
-      // Extract nested error details (e.g., DeepSeek returns { error: { message, type, code } })
-      if (data.error) {
-        const err = data.error;
-        detail = typeof err === 'string' ? err : (err.message || JSON.stringify(err));
-      } else if (data.message) {
-        detail = data.message;
+    let conflicts: CategoryEditConflictItem[] | undefined;
+    if (data && typeof data === 'object' && !Array.isArray(data)) {
+      const record = data as Record<string, unknown>;
+      if (typeof record.code === 'string' && record.code.trim()) {
+        code = record.code;
       }
-    } catch { /* body not JSON */ }
+      // Extract nested error details (e.g., DeepSeek returns { error: { message, type, code } })
+      if (record.error) {
+        const err = record.error;
+        detail = typeof err === 'string' ? err : ((err as { message?: string }).message || JSON.stringify(err));
+      } else if (typeof record.message === 'string') {
+        detail = record.message;
+      }
+      if (res.status === 409 && code === 'CATEGORY_EDIT_CONFLICT' && Array.isArray(record.conflicts)) {
+        conflicts = record.conflicts
+          .filter((item): item is Record<string, unknown> => (
+            Boolean(item && typeof item === 'object' && typeof (item as Record<string, unknown>).id === 'number')
+          ))
+          .map((item) => ({
+            id: item.id as number,
+            ...(typeof item.full_name === 'string' ? { full_name: item.full_name } : {}),
+            server_custom_category: typeof item.server_custom_category === 'string' ? item.server_custom_category : null,
+            server_category_locked: Boolean(item.server_category_locked),
+            server_category_edited_at: typeof item.server_category_edited_at === 'string' ? item.server_category_edited_at : null,
+          }));
+      }
+    }
     const translated = translateBackendError(code, `${fallbackPrefix}: ${res.status}`);
-    const error = new Error(detail ? `${translated} - ${detail}` : translated) as Error & { statusCode?: number; code?: string; retryAfterMs?: number };
+    const error = new Error(detail ? `${translated} - ${detail}` : translated) as TranslatedBackendError;
+    error.status = res.status;
     error.statusCode = res.status;
     if (code) error.code = code;
+    if (conflicts) error.conflicts = conflicts;
     // 后端透传上游 Retry-After 头后，这里解析成毫秒供限流器使用（retry-after-ms 为毫秒，retry-after 为秒）
     if (res.status === 429) {
       const retryAfterMsHeader = res.headers.get('retry-after-ms');
@@ -436,7 +458,15 @@ class BackendAdapter {
         }
       }
     }
-    throw error;
+    return error;
+  }
+
+  private async throwTranslatedError(res: Response, fallbackPrefix: string): Promise<never> {
+    let data: unknown = null;
+    try {
+      data = await res.json();
+    } catch { /* body not JSON */ }
+    throw this.buildTranslatedError(res, data, fallbackPrefix);
   }
 
   // === GitHub Proxy ===
@@ -725,13 +755,14 @@ class BackendAdapter {
 
   // === Data Sync ===
 
-  async syncRepositories(repos: Repository[]): Promise<void> {
+  async syncRepositories(repos: Repository[], options?: { isFullSync?: boolean }): Promise<void> {
     if (!this._backendUrl) return;
+    const isFullSync = options?.isFullSync ?? true;
 
     const res = await this.fetchWithRetry(`${this._backendUrl}/repositories`, {
       method: 'PUT',
       headers: this.getAuthHeaders(),
-      body: JSON.stringify({ repositories: repos, isFullSync: true })
+      body: JSON.stringify({ repositories: repos, isFullSync })
     }, 120000, 3);
     if (!res.ok) await this.throwTranslatedError(res, 'Sync repositories error');
   }
@@ -933,6 +964,28 @@ class BackendAdapter {
       signal,
     });
     if (!res.ok) await this.throwTranslatedError(res, 'Sync settings error');
+  }
+
+  async syncProxyConfig(config: ProxyConfig): Promise<void> {
+    if (!this._backendUrl) return;
+
+    const payload: Record<string, unknown> = {
+      enabled: config.enabled,
+      type: config.type,
+      host: config.host,
+      port: config.port,
+      username: config.username,
+    };
+    if (config.password !== undefined) {
+      payload.password = config.password;
+    }
+
+    const res = await this.fetchWithTimeout(`${this._backendUrl}/settings/proxy`, {
+      method: 'PUT',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) await this.throwTranslatedError(res, 'Sync proxy config error');
   }
 
   /**
@@ -1145,6 +1198,212 @@ class BackendAdapter {
     // cleanup failure), so treat it as success instead of blocking removal.
     return res.ok || res.status === 404;
   }
+
+  // === Backend batch AI analysis job ===
+
+  private async fetchBatchAnalysisResponse(
+    url: string,
+    options: RequestInit,
+    timeoutMs: number,
+  ): Promise<{ res: Response; data: unknown; parseError: unknown }> {
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        controller.abort();
+        const abortError = new Error('Batch analysis request timed out');
+        abortError.name = 'AbortError';
+        reject(abortError);
+      }, timeoutMs);
+    });
+    try {
+      const res = await Promise.race([
+        this.fetchWithTimeout(
+          url,
+          { ...options, signal: controller.signal },
+          timeoutMs,
+        ),
+        deadline,
+      ]);
+      let data: unknown = null;
+      let parseError: unknown = null;
+      try {
+        if (typeof res.text === 'function') {
+          const text = await Promise.race([res.text(), deadline]);
+          data = JSON.parse(text);
+        } else {
+          data = await Promise.race([res.json(), deadline]);
+        }
+      } catch (err) {
+        if (controller.signal.aborted || (err instanceof Error && err.name === 'AbortError')) {
+          throw err;
+        }
+        parseError = err;
+      }
+      return { res, data, parseError };
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  async getBatchAnalysisStatus(): Promise<{
+    supported: boolean;
+    job: BackendBatchAnalysisJob | null;
+  }> {
+    if (!this._backendUrl) return { supported: false, job: null };
+    const { res, data, parseError } = await this.fetchBatchAnalysisResponse(
+      `${this._backendUrl}/ai/batch-analysis/current`,
+      { headers: this.getAuthHeaders() },
+      8000,
+    );
+    if (res.status === 404) {
+      if (data && typeof data === 'object' && !Array.isArray(data)
+        && typeof (data as Record<string, unknown>).code === 'string'
+        && ((data as Record<string, unknown>).code as string).trim()) {
+        throw this.buildTranslatedError(res, data, 'Start batch AI analysis error');
+      }
+      return { supported: false, job: null };
+    }
+    if (!res.ok) throw this.buildTranslatedError(res, data, 'Fetch batch AI analysis status error');
+    if (parseError) throw parseError;
+    const typedData = (data ?? {}) as { job?: BackendBatchAnalysisJob | null };
+    return { supported: true, job: typedData.job ?? null };
+  }
+
+  async startBatchAnalysis(payload: StartBackendBatchAnalysisPayload): Promise<{
+    supported: boolean;
+    job: BackendBatchAnalysisJob | null;
+    alreadyRunning?: boolean;
+  }> {
+    if (!this._backendUrl) return { supported: false, job: null };
+    const { res, data, parseError } = await this.fetchBatchAnalysisResponse(
+      `${this._backendUrl}/ai/batch-analysis/start`,
+      {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify(payload),
+      },
+      15000,
+    );
+    if (res.status === 404) {
+      if (data && typeof data === 'object' && !Array.isArray(data)
+        && typeof (data as Record<string, unknown>).code === 'string'
+        && ((data as Record<string, unknown>).code as string).trim()) {
+        throw this.buildTranslatedError(res, data, 'Start batch AI analysis error');
+      }
+      return { supported: false, job: null };
+    }
+    if (res.status === 409) {
+      const conflictData = (data && typeof data === 'object' ? data : {}) as { job?: BackendBatchAnalysisJob | null };
+      return { supported: true, job: conflictData.job ?? null, alreadyRunning: true };
+    }
+    if (!res.ok) throw this.buildTranslatedError(res, data, 'Start batch AI analysis error');
+    if (parseError) throw parseError;
+    const typedData = (data ?? {}) as { job?: BackendBatchAnalysisJob | null };
+    return { supported: true, job: typedData.job ?? null };
+  }
+
+  async pauseBatchAnalysis(jobId: string): Promise<BackendBatchAnalysisJob | null> {
+    if (!this._backendUrl) throw new Error('Backend not available');
+    const { res, data, parseError } = await this.fetchBatchAnalysisResponse(
+      `${this._backendUrl}/ai/batch-analysis/${encodeURIComponent(jobId)}/pause`,
+      {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+      },
+      8000,
+    );
+    if (res.status === 404) return null;
+    if (!res.ok) throw this.buildTranslatedError(res, data, 'Pause batch AI analysis error');
+    if (parseError) throw parseError;
+    const typedData = (data ?? {}) as { job?: BackendBatchAnalysisJob | null };
+    return typedData.job ?? null;
+  }
+
+  async resumeBatchAnalysis(jobId: string): Promise<BackendBatchAnalysisJob | null> {
+    if (!this._backendUrl) throw new Error('Backend not available');
+    const { res, data, parseError } = await this.fetchBatchAnalysisResponse(
+      `${this._backendUrl}/ai/batch-analysis/${encodeURIComponent(jobId)}/resume`,
+      {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+      },
+      8000,
+    );
+    if (res.status === 404) return null;
+    if (!res.ok) throw this.buildTranslatedError(res, data, 'Resume batch AI analysis error');
+    if (parseError) throw parseError;
+    const typedData = (data ?? {}) as { job?: BackendBatchAnalysisJob | null };
+    return typedData.job ?? null;
+  }
+
+  async stopBatchAnalysis(jobId: string): Promise<BackendBatchAnalysisJob | null> {
+    if (!this._backendUrl) throw new Error('Backend not available');
+    const { res, data, parseError } = await this.fetchBatchAnalysisResponse(
+      `${this._backendUrl}/ai/batch-analysis/${encodeURIComponent(jobId)}/stop`,
+      {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+      },
+      8000,
+    );
+    if (res.status === 404) return null;
+    if (!res.ok) throw this.buildTranslatedError(res, data, 'Stop batch AI analysis error');
+    if (parseError) throw parseError;
+    const typedData = (data ?? {}) as { job?: BackendBatchAnalysisJob | null };
+    return typedData.job ?? null;
+  }
 }
+
+export interface CategoryEditConflictItem {
+  id: number;
+  full_name?: string;
+  server_custom_category: string | null;
+  server_category_locked: boolean;
+  server_category_edited_at: string | null;
+}
+
+export type TranslatedBackendError = Error & {
+  status?: number;
+  statusCode?: number;
+  code?: string;
+  retryAfterMs?: number;
+  conflicts?: CategoryEditConflictItem[];
+};
+
+export type BackendBatchAnalysisScope = 'all' | 'unanalyzed' | 'failed' | 'selected';
+export type BackendBatchAnalysisStatus = 'running' | 'paused' | 'completed' | 'stopped' | 'failed';
+
+export interface BackendBatchAnalysisJob {
+  jobId: string;
+  clientRequestId?: string;
+  status: BackendBatchAnalysisStatus;
+  scope: BackendBatchAnalysisScope;
+  configId: string;
+  language: string;
+  total: number;
+  completed: number;
+  succeeded: number;
+  failed: number;
+  concurrency: number;
+  currentRepoFullName: string | null;
+  startedAt: string;
+  updatedAt: string;
+  finishedAt: string | null;
+  lastError: string | null;
+}
+
+export interface StartBackendBatchAnalysisPayload {
+  repositoryIds: number[];
+  configId: string;
+  clientRequestId?: string;
+  scope?: BackendBatchAnalysisScope;
+  language?: string;
+  concurrency?: number;
+  requestsPerMinute?: number;
+  categories?: Array<{ id?: string; name: string; keywords?: string[]; isCustom?: boolean }>;
+}
+
+export type StartBatchAnalysisRequest = StartBackendBatchAnalysisPayload;
 
 export const backend = new BackendAdapter();

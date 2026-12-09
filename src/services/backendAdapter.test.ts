@@ -270,3 +270,219 @@ describe('backendAdapter 探测源协议（file:// 桌面端不探测同源 /api
     expect(backend.isAvailable).toBe(true);
   });
 });
+
+describe('backendAdapter startBatchAnalysis 404 handling', () => {
+  const adapter = backend as unknown as BackendAdapterLike;
+
+  afterEach(() => {
+    vi.mocked(window.fetch).mockReset();
+    adapter._backendUrl = null;
+  });
+
+  it('returns { supported: false, job: null } when 404 has no business error code', async () => {
+    adapter._backendUrl = 'http://localhost:3000/api';
+    vi.mocked(window.fetch).mockResolvedValue({
+      ok: false,
+      status: 404,
+      json: async () => ({ error: 'Not Found' }),
+      headers: { get: () => null },
+    } as unknown as Response);
+
+    await expect(backend.startBatchAnalysis({ repositoryIds: [1], configId: 'cfg-1' })).resolves.toEqual({
+      supported: false,
+      job: null,
+    });
+  });
+
+  it('throws translated error instead of returning unsupported on business 404 (e.g. AI_CONFIG_NOT_FOUND)', async () => {
+    adapter._backendUrl = 'http://localhost:3000/api';
+    vi.mocked(window.fetch).mockResolvedValue({
+      ok: false,
+      status: 404,
+      json: async () => ({ error: 'AI configuration not found', code: 'AI_CONFIG_NOT_FOUND' }),
+      headers: { get: () => null },
+    } as unknown as Response);
+
+    await expect(backend.startBatchAnalysis({ repositoryIds: [1], configId: 'missing-cfg' })).rejects.toMatchObject({
+      statusCode: 404,
+      code: 'AI_CONFIG_NOT_FOUND',
+      message: expect.stringContaining('AI configuration not found'),
+    });
+  });
+});
+
+describe('backendAdapter syncRepositories conflict & isFullSync metadata', () => {
+  const adapter = backend as unknown as BackendAdapterLike;
+
+  afterEach(() => {
+    vi.mocked(window.fetch).mockReset();
+    adapter._backendUrl = null;
+  });
+
+  it('preserves structured 409 CATEGORY_EDIT_CONFLICT status, code, and conflicts', async () => {
+    adapter._backendUrl = 'http://localhost:3000/api';
+    const conflicts = [
+      {
+        id: 42,
+        full_name: 'owner/repo-42',
+        server_custom_category: 'AI Tools',
+        server_category_locked: true,
+        server_category_edited_at: '2026-12-07T10:00:00.000Z',
+      },
+    ];
+    vi.mocked(window.fetch).mockResolvedValue({
+      ok: false,
+      status: 409,
+      json: async () => ({
+        error: 'Unversioned category change conflicts with a versioned category edit on the server',
+        code: 'CATEGORY_EDIT_CONFLICT',
+        conflicts,
+      }),
+      headers: { get: () => null },
+    } as unknown as Response);
+
+    await expect(backend.syncRepositories([])).rejects.toMatchObject({
+      status: 409,
+      statusCode: 409,
+      code: 'CATEGORY_EDIT_CONFLICT',
+      conflicts,
+    });
+  });
+
+  it('defaults isFullSync to true and forwards explicit isFullSync: false', async () => {
+    adapter._backendUrl = 'http://localhost:3000/api';
+    vi.mocked(window.fetch).mockResolvedValue(makeJsonResponse({ upserted: 0 }));
+
+    await backend.syncRepositories([]);
+    expect(JSON.parse(String(vi.mocked(window.fetch).mock.calls[0][1]?.body))).toEqual({
+      repositories: [],
+      isFullSync: true,
+    });
+
+    await backend.syncRepositories([], { isFullSync: false });
+    expect(JSON.parse(String(vi.mocked(window.fetch).mock.calls[1][1]?.body))).toEqual({
+      repositories: [],
+      isFullSync: false,
+    });
+  });
+});
+
+describe('backendAdapter batch analysis body-read timeout & clientRequestId', () => {
+  const adapter = backend as unknown as BackendAdapterLike;
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.mocked(window.fetch).mockReset();
+    adapter._backendUrl = null;
+  });
+
+  it('forwards clientRequestId on startBatchAnalysis and rejects when body read hangs past timeout', async () => {
+    vi.useFakeTimers();
+    adapter._backendUrl = 'http://localhost:3000/api';
+    let capturedSignal: AbortSignal | undefined;
+    vi.mocked(window.fetch).mockImplementation((_url, init) => {
+      capturedSignal = init?.signal ?? undefined;
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        headers: { get: () => null, forEach: () => {} },
+        text: () => new Promise<string>(() => {}),
+      } as unknown as Response);
+    });
+
+    const promise = backend.startBatchAnalysis({
+      repositoryIds: [1],
+      configId: 'cfg-1',
+      clientRequestId: 'req-123',
+    });
+    const assertion = expect(promise).rejects.toMatchObject({ name: 'AbortError' });
+
+    const sentBody = JSON.parse(String(vi.mocked(window.fetch).mock.calls[0][1]?.body));
+    expect(sentBody.clientRequestId).toBe('req-123');
+    expect(capturedSignal?.aborted).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(15000);
+    await assertion;
+    expect(capturedSignal?.aborted).toBe(true);
+  });
+
+  it('aborts and rejects get/pause/resume/stop batch endpoints when body read stalls past 8s', async () => {
+    vi.useFakeTimers();
+    adapter._backendUrl = 'http://localhost:3000/api';
+
+    const calls: Array<() => Promise<unknown>> = [
+      () => backend.getBatchAnalysisStatus(),
+      () => backend.pauseBatchAnalysis('job-1'),
+      () => backend.resumeBatchAnalysis('job-1'),
+      () => backend.stopBatchAnalysis('job-1'),
+    ];
+
+    for (const call of calls) {
+      let capturedSignal: AbortSignal | undefined;
+      vi.mocked(window.fetch).mockImplementationOnce((_url, init) => {
+        capturedSignal = init?.signal ?? undefined;
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          headers: { get: () => null, forEach: () => {} },
+          text: () => new Promise<string>(() => {}),
+        } as unknown as Response);
+      });
+
+      const pending = call();
+      const assertion = expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+      await vi.advanceTimersByTimeAsync(8000);
+      await assertion;
+      expect(capturedSignal?.aborted).toBe(true);
+    }
+  });
+
+  it('parses response body and preserves clientRequestId when body completes before timeout', async () => {
+    vi.useFakeTimers();
+    adapter._backendUrl = 'http://localhost:3000/api';
+    const job = {
+      jobId: 'job-ok',
+      clientRequestId: 'req-ok',
+      status: 'running',
+      scope: 'selected',
+      configId: 'cfg-1',
+      language: 'en',
+      total: 1,
+      completed: 0,
+      succeeded: 0,
+      failed: 0,
+      concurrency: 1,
+      currentRepoFullName: null,
+      startedAt: '2026-12-07T00:00:00.000Z',
+      updatedAt: '2026-12-07T00:00:00.000Z',
+      finishedAt: null,
+      lastError: null,
+    };
+    let capturedSignal: AbortSignal | undefined;
+    vi.mocked(window.fetch).mockImplementationOnce((_url, init) => {
+      capturedSignal = init?.signal ?? undefined;
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        headers: { get: () => null, forEach: () => {} },
+        text: () => new Promise<string>((resolve) => {
+          setTimeout(() => resolve(JSON.stringify({ job })), 2000);
+        }),
+      } as unknown as Response);
+    });
+
+    const promise = backend.startBatchAnalysis({
+      repositoryIds: [1],
+      configId: 'cfg-1',
+      clientRequestId: 'req-ok',
+    });
+
+    await vi.advanceTimersByTimeAsync(2000);
+    await expect(promise).resolves.toEqual({ supported: true, job });
+    expect(capturedSignal?.aborted).toBe(false);
+
+    // Advancing past 15s should not abort after timer was cleared in finally
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(capturedSignal?.aborted).toBe(false);
+  });
+});

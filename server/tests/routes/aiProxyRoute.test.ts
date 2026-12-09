@@ -18,6 +18,16 @@ vi.mock('../../src/db/connection.js', () => ({
               model: 'llama3:latest',
             };
           }
+          if (keyOrId === 'ai-saved-reasoning') {
+            return {
+              id: 'ai-saved-reasoning',
+              api_type: 'openai-compatible',
+              base_url: 'http://127.0.0.1:11434/v1',
+              api_key_encrypted: 'mock-key',
+              model: 'qwen3-32b',
+              reasoning_effort: 'high',
+            };
+          }
           return undefined;
         }
         if (sql.includes('FROM settings')) {
@@ -141,5 +151,80 @@ describe('AI proxy route (/api/proxy/ai)', () => {
 
     expect(response.status).toBe(400);
     expect(response.body.code).toBe('CONFIG_ID_REQUIRED');
+  });
+
+  it('injects reasoning.effort for openai-compatible when non-empty and omits when empty', async () => {
+    const app = createTestApp();
+
+    await request(app)
+      .post('/api/proxy/ai')
+      .send({
+        config: {
+          apiType: 'openai-compatible',
+          baseUrl: 'https://compat.example.com/v1',
+          apiKey: 'test-key',
+          model: 'qwen3-32b',
+          reasoningEffort: 'high',
+        },
+        body: {
+          model: 'qwen3-32b',
+          messages: [{ role: 'user', content: 'hi' }],
+        },
+      })
+      .expect(200);
+
+    expect(proxyRequestMock.mock.calls[0][0].body.reasoning).toEqual({ effort: 'high' });
+
+    await request(app)
+      .post('/api/proxy/ai')
+      .send({
+        config: {
+          apiType: 'openai-compatible',
+          baseUrl: 'https://compat.example.com/v1',
+          apiKey: 'test-key',
+          model: 'qwen3-32b',
+          reasoningEffort: '',
+        },
+        body: {
+          model: 'qwen3-32b',
+          messages: [{ role: 'user', content: 'hi' }],
+        },
+      })
+      .expect(200);
+
+    expect(proxyRequestMock.mock.calls[1][0].body).not.toHaveProperty('reasoning');
+
+    await request(app)
+      .post('/api/proxy/ai')
+      .send({
+        configId: 'ai-saved-reasoning',
+        body: {
+          model: 'qwen3-32b',
+          messages: [{ role: 'user', content: 'hi' }],
+        },
+      })
+      .expect(200);
+
+    expect(proxyRequestMock.mock.calls[2][0].body.reasoning).toEqual({ effort: 'high' });
+
+    await request(app)
+      .post('/api/proxy/ai')
+      .send({
+        config: {
+          apiType: 'openai-compatible',
+          baseUrl: 'https://compat.example.com/v1',
+          apiKey: 'test-key',
+          model: 'qwen3-32b',
+          reasoningEffort: 'high',
+        },
+        body: {
+          model: 'qwen3-32b',
+          messages: [{ role: 'user', content: 'hi' }],
+          reasoning: { effort: 'low' },
+        },
+      })
+      .expect(200);
+
+    expect(proxyRequestMock.mock.calls[3][0].body.reasoning).toEqual({ effort: 'low' });
   });
 });

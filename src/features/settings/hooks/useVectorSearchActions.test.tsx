@@ -195,4 +195,77 @@ describe('useVectorSearchActions', () => {
     expect(mocks.setVectorIndexingState).toHaveBeenLastCalledWith({ isIndexing: false, phase: null, result: null });
     expect(mocks.setVectorSearchConfig).not.toHaveBeenCalled();
   });
+
+  it('skips stamping vector_indexed_at for repositories whose indexed content changed while indexing was in flight', async () => {
+    const unchangedRepo: Repository = {
+      ...repository,
+      id: 1,
+      ai_summary: 'Original summary',
+      ai_tags: ['tag-1'],
+      ai_platforms: ['web'],
+      custom_category: 'Tools',
+      last_edited: '2026-08-25T00:00:00.000Z',
+      license: 'MIT',
+    };
+    const reanalyzedRepo: Repository = {
+      ...unchangedRepo,
+      id: 2,
+      name: 'repo-2',
+      full_name: 'owner/repo-2',
+    };
+    const editedTagsRepo: Repository = {
+      ...unchangedRepo,
+      id: 3,
+      name: 'repo-3',
+      full_name: 'owner/repo-3',
+    };
+    const failedRepo: Repository = {
+      ...unchangedRepo,
+      id: 4,
+      name: 'repo-4',
+      full_name: 'owner/repo-4',
+    };
+    const licenseChangedRepo: Repository = {
+      ...unchangedRepo,
+      id: 5,
+      name: 'repo-5',
+      full_name: 'owner/repo-5',
+    };
+
+    storeState.repositories = [unchangedRepo, reanalyzedRepo, editedTagsRepo, failedRepo, licenseChangedRepo];
+    mocks.needsReindex.mockReturnValue(true);
+    mocks.indexAllRepos.mockImplementation(async (
+      repos: Repository[],
+      _embeddingClient: unknown,
+      _vectorService: unknown,
+      options: { onRepoIndexed?: (id: number) => void },
+    ) => {
+      // Simulate concurrent store updates arriving while embedding/uploading is in flight
+      storeState.repositories = [
+        unchangedRepo,
+        { ...reanalyzedRepo, analyzed_at: '2026-08-26T00:00:00.000Z', ai_summary: 'Newer analysis' },
+        { ...editedTagsRepo, ai_tags: ['tag-1', 'tag-2'], custom_category: 'AI', last_edited: '2026-08-26T01:00:00.000Z' },
+        { ...failedRepo, analysis_failed: true },
+        { ...licenseChangedRepo, license: 'Apache-2.0' },
+      ];
+      for (const repo of repos) {
+        options.onRepoIndexed?.(repo.id);
+      }
+      return { indexed: repos.length, skipped: 0, errors: 0, indexedRepoIds: repos.map((r) => r.id) };
+    });
+
+    const { result } = renderHook(() => useVectorSearchActions());
+    await act(async () => { await result.current.incrementalIndex(draft); });
+
+    expect(mocks.updateRepositoriesMetadata).toHaveBeenCalledTimes(1);
+    expect(mocks.updateRepositoriesMetadata).toHaveBeenCalledWith([
+      {
+        id: 1,
+        patch: {
+          vector_indexed_at: expect.any(String),
+          vector_indexed_license: 'MIT',
+        },
+      },
+    ]);
+  });
 });

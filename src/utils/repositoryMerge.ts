@@ -9,11 +9,13 @@ const LOCAL_REPOSITORY_FIELDS: Array<keyof Repository> = [
   'ai_platforms',
   'analyzed_at',
   'analysis_failed',
+  'analysis_reset_at',
   'subscribed_to_releases',
   'custom_description',
   'custom_tags',
   'custom_category',
   'category_locked',
+  'category_edited_at',
   'description_display',
   'tags_display',
   'last_edited',
@@ -39,6 +41,7 @@ export const CLIENT_ONLY_REPOSITORY_FIELDS: ReadonlySet<keyof Repository> = new 
   'forks_count',
   'forks',
   'analysis_error',
+  'analysis_reset_at',
   'has_fetched_releases',
   'last_release_fetch_time',
   // 见 LOCAL_REPOSITORY_FIELDS 中的同名字段：成对出现，缺一不可。
@@ -92,6 +95,56 @@ export function mergeRepositoriesPreservingLocalMetadata(
     }
     if (incomingRepository.tags_display !== undefined) {
       mergedRepository.tags_display = incomingRepository.tags_display;
+    }
+    const localCategoryEdit = Date.parse(localRepository.category_edited_at ?? '') || 0;
+    const incomingCategoryEdit = Date.parse(incomingRepository.category_edited_at ?? '') || 0;
+    const incomingAnalysis = Date.parse(incomingRepository.analyzed_at ?? '') || 0;
+    const localAnalysis = Date.parse(localRepository.analyzed_at ?? '') || 0;
+    const localAnalysisReset = Date.parse(localRepository.analysis_reset_at ?? '') || 0;
+    if (localAnalysisReset && incomingAnalysis > localAnalysisReset) {
+      mergedRepository.analysis_reset_at = undefined;
+    }
+
+    if (localCategoryEdit || incomingCategoryEdit) {
+      let categorySource: Repository;
+      if (incomingCategoryEdit > localCategoryEdit) {
+        categorySource = incomingRepository;
+      } else if (localCategoryEdit > incomingCategoryEdit) {
+        categorySource = localRepository;
+      } else if (localAnalysis > incomingAnalysis) {
+        categorySource = localRepository;
+      } else if (incomingAnalysis > localAnalysis) {
+        categorySource = localRepository.category_locked ? localRepository : incomingRepository;
+      } else {
+        categorySource = localRepository.category_locked && !incomingRepository.category_locked
+          ? localRepository
+          : incomingRepository;
+      }
+      mergedRepository.custom_category = categorySource.custom_category;
+      mergedRepository.category_locked = categorySource.category_locked;
+      mergedRepository.category_edited_at = categorySource.category_edited_at;
+    } else if (localRepository.category_locked === true || localRepository.custom_category === '') {
+      // Both sides lack category_edited_at: preserve local locked categories (#17)
+      // and explicit legacy clears (#18) unconditionally.
+      mergedRepository.custom_category = localRepository.custom_category;
+      mergedRepository.category_locked = localRepository.category_locked;
+    } else if (
+      incomingRepository.category_edited_at == null
+      && incomingAnalysis > localAnalysis
+    ) {
+      // Both sides lack category_edited_at, local is unlocked and not explicitly cleared:
+      // adopt incoming auto-category when incoming analysis is strictly newer (#16).
+      mergedRepository.custom_category = incomingRepository.custom_category;
+      mergedRepository.category_locked = incomingRepository.category_locked;
+      mergedRepository.category_edited_at = incomingRepository.category_edited_at;
+    } else if (
+      localRepository.custom_category !== undefined
+      || localRepository.category_locked !== undefined
+      || localAnalysis > incomingAnalysis
+    ) {
+      // Preserve legacy local category and lock atomically without splitting fields.
+      mergedRepository.custom_category = localRepository.custom_category;
+      mergedRepository.category_locked = localRepository.category_locked;
     }
 
     return mergedRepository;

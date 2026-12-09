@@ -92,7 +92,7 @@
     "ai-service-configuration-is-incomplete-please-ch": "Die Konfiguration des AI-Dienstes ist unvollständig. Bitte überprüfen Sie die Einstellungen.",
     "no-gists-need-analysis-in-the-current-list": "Die aktuelle Liste enthält keine wesentlichen Punkte, die analysiert werden müssen",
     "batch-ai-analysis": "Batch-KI-Analyse",
-    "analyze-v1-gists-continue": "{{v1}} Wesentliche werden analysiert, fortfahren?",
+    "analyze-v1-gists-continue": "{{v1}} Gists werden analysiert. Bitte lassen Sie diese Seite geöffnet und verhindern Sie den Ruhezustand des Geräts. Fertige Ergebnisse werden automatisch gespeichert; bei einem plötzlichen Abbruch oder Absturz müssen die zuletzt abgeschlossenen Einträge möglicherweise erneut analysiert werden. Bei einer Unterbrechung können Sie erneut „KI-Analyse“ ausführen, um bereits gespeicherte Gists zu überspringen und mit nicht analysierten oder fehlgeschlagenen fortzufahren. Fortfahren?",
     "ai-analysis-done-success-succeeded-failed-failed": "KI-Analyse abgeschlossen: erfolgreich {{success}}, fehlgeschlagen {{failed}}",
     "github-gist-api-is-temporarily-unavailable-openi": "Die GitHub Gist API ist vorübergehend nicht verfügbar und wurde mit zwischengespeicherten Daten geöffnet. Der Dateiinhalt wird bei Bedarf geladen.",
     "failed-to-load-gist-details-v1": "Kerndetails konnten nicht abgerufen werden{{v1}}",

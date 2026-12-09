@@ -36,9 +36,10 @@ export const createCategorySlice: AppStoreSlice<Pick<import('../types').AppActio
           return { customCategories: nextCategories };
         }
 
+        const editedAt = new Date().toISOString();
         const nextRepositories = state.repositories.map(repo =>
           repo.custom_category === targetCategory.name
-            ? { ...repo, custom_category: updates.name, last_edited: new Date().toISOString() }
+            ? { ...repo, custom_category: updates.name, last_edited: editedAt, category_edited_at: editedAt }
             : repo
         );
 
@@ -47,7 +48,7 @@ export const createCategorySlice: AppStoreSlice<Pick<import('../types').AppActio
           repositories: nextRepositories,
           searchResults: state.searchResults.map(repo =>
             repo.custom_category === targetCategory.name
-              ? { ...repo, custom_category: updates.name, last_edited: new Date().toISOString() }
+              ? { ...repo, custom_category: updates.name, last_edited: editedAt, category_edited_at: editedAt }
               : repo
           )
         };
@@ -114,9 +115,10 @@ export const createCategorySlice: AppStoreSlice<Pick<import('../types').AppActio
         const currentNameVariants = getCategoryNameVariants(originalName, currentName);
         // Avoid self-rewrite when newName already matches the displayed default name.
 
+        const editedAt = new Date().toISOString();
         const nextRepositories = state.repositories.map(repo =>
           currentNameVariants.includes(repo.custom_category || '')
-            ? { ...repo, custom_category: newName, last_edited: new Date().toISOString() }
+            ? { ...repo, custom_category: newName, last_edited: editedAt, category_edited_at: editedAt }
             : repo
         );
 
@@ -125,7 +127,7 @@ export const createCategorySlice: AppStoreSlice<Pick<import('../types').AppActio
           repositories: nextRepositories,
           searchResults: state.searchResults.map(repo =>
             currentNameVariants.includes(repo.custom_category || '')
-              ? { ...repo, custom_category: newName, last_edited: new Date().toISOString() }
+              ? { ...repo, custom_category: newName, last_edited: editedAt, category_edited_at: editedAt }
               : repo
           )
         };
@@ -149,9 +151,10 @@ export const createCategorySlice: AppStoreSlice<Pick<import('../types').AppActio
 
         const overriddenNameVariants = getCategoryNameVariants(originalName, overriddenName);
 
+        const editedAt = new Date().toISOString();
         const nextRepositories = state.repositories.map(repo =>
           overriddenNameVariants.includes(repo.custom_category || '')
-            ? { ...repo, custom_category: originalName, last_edited: new Date().toISOString() }
+            ? { ...repo, custom_category: originalName, last_edited: editedAt, category_edited_at: editedAt }
             : repo
         );
 
@@ -160,7 +163,7 @@ export const createCategorySlice: AppStoreSlice<Pick<import('../types').AppActio
           repositories: nextRepositories,
           searchResults: state.searchResults.map(repo =>
             overriddenNameVariants.includes(repo.custom_category || '')
-              ? { ...repo, custom_category: originalName, last_edited: new Date().toISOString() }
+              ? { ...repo, custom_category: originalName, last_edited: editedAt, category_edited_at: editedAt }
               : repo
           )
         };
@@ -192,9 +195,10 @@ export const createCategorySlice: AppStoreSlice<Pick<import('../types').AppActio
 
         const overriddenNameVariants = getCategoryNameVariants(originalName, overriddenName);
 
+        const editedAt = new Date().toISOString();
         const nextRepositories = state.repositories.map(repo =>
           overriddenNameVariants.includes(repo.custom_category || '')
-            ? { ...repo, custom_category: originalName, last_edited: new Date().toISOString() }
+            ? { ...repo, custom_category: originalName, last_edited: editedAt, category_edited_at: editedAt }
             : repo
         );
 
@@ -203,7 +207,7 @@ export const createCategorySlice: AppStoreSlice<Pick<import('../types').AppActio
           repositories: nextRepositories,
           searchResults: state.searchResults.map(repo =>
             overriddenNameVariants.includes(repo.custom_category || '')
-              ? { ...repo, custom_category: originalName, last_edited: new Date().toISOString() }
+              ? { ...repo, custom_category: originalName, last_edited: editedAt, category_edited_at: editedAt }
               : repo
           )
         };
@@ -235,9 +239,10 @@ export const createCategorySlice: AppStoreSlice<Pick<import('../types').AppActio
           };
         }
 
+        const editedAt = new Date().toISOString();
         const clearedRepositories = state.repositories.map(repo =>
           repo.custom_category === targetCategory.name
-            ? { ...repo, custom_category: undefined, category_locked: false, last_edited: new Date().toISOString() }
+            ? { ...repo, custom_category: undefined, category_locked: false, last_edited: editedAt, category_edited_at: editedAt }
             : repo
         );
 
@@ -246,7 +251,7 @@ export const createCategorySlice: AppStoreSlice<Pick<import('../types').AppActio
           repositories: clearedRepositories,
           searchResults: state.searchResults.map(repo =>
             repo.custom_category === targetCategory.name
-              ? { ...repo, custom_category: undefined, category_locked: false, last_edited: new Date().toISOString() }
+              ? { ...repo, custom_category: undefined, category_locked: false, last_edited: editedAt, category_edited_at: editedAt }
               : repo
           ),
           selectedCategory: nextSelectedCategory

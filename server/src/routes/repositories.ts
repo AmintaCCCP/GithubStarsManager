@@ -58,12 +58,14 @@ function transformRepo(row: Record<string, unknown>) {
     ai_tags: parseJsonColumn(row.ai_tags),
     ai_platforms: parseJsonColumn(row.ai_platforms),
     analyzed_at: row.analyzed_at,
+    analysis_reset_at: row.analysis_reset_at ?? null,
     analysis_failed: !!row.analysis_failed,
     custom_description: row.custom_description,
     // null 表示「未自定义」；空数组才是「明确清空」。二者语义不同，缺省时不能返回 []。
     custom_tags: row.custom_tags ? parseJsonColumn(row.custom_tags) : undefined,
     custom_category: row.custom_category ?? undefined,
     category_locked: !!row.category_locked,
+    category_edited_at: row.category_edited_at ?? null,
     // 显式返回 null（而非省略字段），让客户端把「已重置为跟随」同步给其他设备。
     description_display: row.description_display ?? null,
     tags_display: row.tags_display ?? null,
@@ -150,15 +152,51 @@ router.put('/api/repositories', (req, res) => {
         res.status(400).json({ error: 'Each repository must have a valid non-negative stargazers_count', code: 'INVALID_STARGAZERS_COUNT' });
         return;
       }
-      // 校验 vector_indexed_at：允许 null/undefined 或合法 ISO 8601 字符串
-      if (repo.vector_indexed_at !== null && repo.vector_indexed_at !== undefined && repo.vector_indexed_at !== '') {
-        if (typeof repo.vector_indexed_at !== 'string' || isNaN(Date.parse(repo.vector_indexed_at))) {
-          res.status(400).json({ error: 'vector_indexed_at must be an ISO 8601 string or null', code: 'INVALID_VECTOR_INDEXED_AT' });
-          return;
+      for (const [field, code] of [
+        ['vector_indexed_at', 'INVALID_VECTOR_INDEXED_AT'],
+        ['category_edited_at', 'INVALID_CATEGORY_EDITED_AT'],
+        ['analysis_reset_at', 'INVALID_ANALYSIS_RESET_AT'],
+      ] as const) {
+        const value = repo[field];
+        if (value !== null && value !== undefined && value !== '') {
+          if (typeof value !== 'string' || isNaN(Date.parse(value))) {
+            res.status(400).json({ error: `${field} must be an ISO 8601 string or null`, code });
+            return;
+          }
         }
       }
     }
 
+    // Explicit restore-to-original intent clears analysis/failure fields unless a newer
+    // background analysis or newer reset timestamp is already stored.
+    const explicitAnalysisReset = `(julianday(excluded.analysis_reset_at) IS NOT NULL
+      AND (excluded.analyzed_at IS NULL OR excluded.analyzed_at = '')
+      AND (julianday(repositories.analyzed_at) IS NULL
+        OR julianday(excluded.analysis_reset_at) >= julianday(repositories.analyzed_at))
+      AND (julianday(repositories.analysis_reset_at) IS NULL
+        OR julianday(excluded.analysis_reset_at) >= julianday(repositories.analysis_reset_at)))`;
+    // Reject/ignore stale snapshots whose analyzed_at is absent or not strictly newer than
+    // a persisted analysis_reset_at so cleared analysis cannot be resurrected by another device.
+    const blockedByAnalysisReset = `julianday(repositories.analysis_reset_at) IS NOT NULL
+      AND (julianday(excluded.analyzed_at) IS NULL
+        OR julianday(excluded.analyzed_at) <= julianday(repositories.analysis_reset_at))`;
+    // A full snapshot can be older than analysis written directly by a background job.
+    // Compare analysis timestamps independently of the rest of the repository fields.
+    const preserveAnalysis = `NOT (${explicitAnalysisReset}) AND (
+      (${blockedByAnalysisReset})
+      OR (julianday(repositories.analyzed_at) IS NOT NULL
+        AND (julianday(excluded.analyzed_at) IS NULL
+          OR julianday(excluded.analyzed_at) < julianday(repositories.analyzed_at)))
+    )`;
+    // Only an explicitly newer category edit may override a stale analysis snapshot.
+    const newerCategoryEdit = `julianday(excluded.category_edited_at) IS NOT NULL
+      AND (repositories.category_edited_at IS NULL
+        OR julianday(excluded.category_edited_at) > julianday(repositories.category_edited_at))`;
+    const preserveCategory = `NOT (${newerCategoryEdit}) AND (
+      (${preserveAnalysis}) OR (repositories.category_edited_at IS NOT NULL
+        AND (excluded.category_edited_at IS NULL
+          OR julianday(excluded.category_edited_at) < julianday(repositories.category_edited_at)))
+    )`;
     const stmt = db.prepare(`
       INSERT INTO repositories (
         id, name, full_name, description, html_url, stargazers_count, language,
@@ -167,8 +205,8 @@ router.put('/api/repositories', (req, res) => {
         ai_summary, ai_tags, ai_platforms, analyzed_at, analysis_failed,
         custom_description, custom_tags, custom_category, category_locked, last_edited,
         subscribed_to_releases, vector_indexed_at, license, vector_indexed_license,
-        description_display, tags_display
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        description_display, tags_display, category_edited_at, analysis_reset_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         name = excluded.name,
         full_name = excluded.full_name,
@@ -183,17 +221,42 @@ router.put('/api/repositories', (req, res) => {
         owner_login = excluded.owner_login,
         owner_avatar_url = excluded.owner_avatar_url,
         topics = excluded.topics,
-        ai_summary = CASE WHEN excluded.ai_summary IS NOT NULL AND excluded.ai_summary != '' THEN excluded.ai_summary ELSE repositories.ai_summary END,
-        ai_tags = CASE WHEN excluded.ai_tags IS NOT NULL AND excluded.ai_tags != '[]' THEN excluded.ai_tags ELSE repositories.ai_tags END,
-        ai_platforms = CASE WHEN excluded.ai_platforms IS NOT NULL AND excluded.ai_platforms != '[]' THEN excluded.ai_platforms ELSE repositories.ai_platforms END,
-        analyzed_at = CASE WHEN excluded.analyzed_at IS NOT NULL AND excluded.analyzed_at != '' THEN excluded.analyzed_at ELSE repositories.analyzed_at END,
-        analysis_failed = excluded.analysis_failed,
+        ai_summary = CASE
+          WHEN ${explicitAnalysisReset} THEN excluded.ai_summary
+          WHEN ${preserveAnalysis} THEN repositories.ai_summary
+          ELSE COALESCE(NULLIF(excluded.ai_summary, ''), repositories.ai_summary)
+        END,
+        ai_tags = CASE
+          WHEN ${explicitAnalysisReset} THEN excluded.ai_tags
+          WHEN ${preserveAnalysis} THEN repositories.ai_tags
+          ELSE COALESCE(NULLIF(excluded.ai_tags, '[]'), repositories.ai_tags)
+        END,
+        ai_platforms = CASE
+          WHEN ${explicitAnalysisReset} THEN excluded.ai_platforms
+          WHEN ${preserveAnalysis} THEN repositories.ai_platforms
+          ELSE COALESCE(NULLIF(excluded.ai_platforms, '[]'), repositories.ai_platforms)
+        END,
+        analyzed_at = CASE
+          WHEN ${explicitAnalysisReset} THEN NULL
+          WHEN ${preserveAnalysis} THEN repositories.analyzed_at
+          ELSE COALESCE(NULLIF(excluded.analyzed_at, ''), repositories.analyzed_at)
+        END,
+        analysis_failed = CASE
+          WHEN ${explicitAnalysisReset} THEN 0
+          WHEN ${preserveAnalysis} THEN repositories.analysis_failed
+          ELSE excluded.analysis_failed
+        END,
+        analysis_reset_at = CASE
+          WHEN ${explicitAnalysisReset} THEN excluded.analysis_reset_at
+          ELSE repositories.analysis_reset_at
+        END,
         -- 同步只接收整仓快照：字段缺省即表示客户端已无自定义内容，须照实覆盖，
         -- 否则「跟随列表设置/显示AI」保存后的清空无法同步到后端（#565）。
         custom_description = excluded.custom_description,
         custom_tags = excluded.custom_tags,
-        custom_category = excluded.custom_category,
-        category_locked = excluded.category_locked,
+        custom_category = CASE WHEN ${preserveCategory} THEN repositories.custom_category ELSE excluded.custom_category END,
+        category_locked = CASE WHEN ${preserveCategory} THEN repositories.category_locked ELSE excluded.category_locked END,
+        category_edited_at = CASE WHEN ${newerCategoryEdit} THEN excluded.category_edited_at ELSE repositories.category_edited_at END,
         description_display = excluded.description_display,
         tags_display = excluded.tags_display,
         last_edited = CASE WHEN excluded.last_edited IS NOT NULL AND excluded.last_edited != '' THEN excluded.last_edited ELSE repositories.last_edited END,
@@ -209,6 +272,9 @@ router.put('/api/repositories', (req, res) => {
         license = CASE WHEN @licenseProvided IS 1 THEN excluded.license ELSE repositories.license END
     `);
 
+    const selectExistingCategoryStmt = db.prepare(
+      'SELECT id, full_name, custom_category, category_locked, category_edited_at FROM repositories WHERE id = ?'
+    );
     const deleteAllReleases = db.prepare('DELETE FROM releases');
     const deleteAllRepositories = db.prepare('DELETE FROM repositories');
     const deleteReleasesNotIn = (placeholders: string) =>
@@ -216,7 +282,50 @@ router.put('/api/repositories', (req, res) => {
     const deleteRepositoriesNotIn = (placeholders: string) =>
       db.prepare(`DELETE FROM repositories WHERE id NOT IN (${placeholders})`);
 
+    const normalizeOptionalIso = (value: unknown): string | null =>
+      typeof value === 'string' && value !== '' && Number.isFinite(Date.parse(value))
+        ? new Date(value).toISOString()
+        : null;
+
     const upsert = db.transaction(() => {
+      const conflicts: Array<{
+        id: number;
+        full_name: string;
+        server_custom_category: string | null;
+        server_category_locked: boolean;
+        server_category_edited_at: string;
+      }> = [];
+      for (const repo of repositories) {
+        const incomingCategoryEditedAt = normalizeOptionalIso(repo.category_edited_at);
+        if (incomingCategoryEditedAt !== null) continue;
+        const existing = selectExistingCategoryStmt.get(repo.id) as {
+          id: number;
+          full_name: string;
+          custom_category: string | null;
+          category_locked: number;
+          category_edited_at: string | null;
+        } | undefined;
+        if (!existing?.category_edited_at) continue;
+
+        const incomingCategory = typeof repo.custom_category === 'string' ? repo.custom_category : null;
+        const incomingLocked = (repo.category_locked === true || repo.category_locked === 1) ? 1 : 0;
+        const existingCategory = existing.custom_category ?? null;
+        const existingLocked = existing.category_locked ? 1 : 0;
+        if (incomingCategory !== existingCategory || incomingLocked !== existingLocked) {
+          conflicts.push({
+            id: repo.id as number,
+            full_name: existing.full_name || (repo.full_name as string),
+            server_custom_category: existingCategory,
+            server_category_locked: Boolean(existingLocked),
+            server_category_edited_at: existing.category_edited_at,
+          });
+        }
+      }
+
+      if (conflicts.length > 0) {
+        return { count: 0, conflicts };
+      }
+
       const isFullSync = Boolean(req.body?.isFullSync);
 
       if (isFullSync) {
@@ -227,7 +336,7 @@ router.put('/api/repositories', (req, res) => {
         if (repoIds.length === 0) {
           deleteAllReleases.run();
           deleteAllRepositories.run();
-          return 0;
+          return { count: 0, conflicts: [] };
         }
 
         const placeholders = repoIds.map(() => '?').join(', ');
@@ -240,6 +349,10 @@ router.put('/api/repositories', (req, res) => {
         const owner = repo.owner as { login?: string; avatar_url?: string } | undefined;
         // 仅当 payload 显式提供 license 字段时才覆盖已存储值；省略（旧客户端/旧备份）则保留。
         const licenseProvided = Object.prototype.hasOwnProperty.call(repo, 'license') ? 1 : 0;
+        const analysisResetAt = normalizeOptionalIso(repo.analysis_reset_at);
+        const categoryEditedAt = normalizeOptionalIso(repo.category_edited_at);
+        const analyzedAt = typeof repo.analyzed_at === 'string' && repo.analyzed_at !== '' ? repo.analyzed_at : null;
+        const customCategory = typeof repo.custom_category === 'string' ? repo.custom_category : null;
         stmt.run(
           repo.id, repo.name, repo.full_name, repo.description ?? null,
           repo.html_url, repo.stargazers_count ?? 0, repo.language ?? null,
@@ -250,10 +363,10 @@ router.put('/api/repositories', (req, res) => {
           repo.ai_summary ?? null,
           JSON.stringify(Array.isArray(repo.ai_tags) ? repo.ai_tags : []),
           JSON.stringify(Array.isArray(repo.ai_platforms) ? repo.ai_platforms : []),
-          repo.analyzed_at ?? null, (repo.analysis_failed === true || repo.analysis_failed === 1) ? 1 : 0,
+          analyzedAt, (repo.analysis_failed === true || repo.analysis_failed === 1) ? 1 : 0,
           repo.custom_description ?? null,
           JSON.stringify(Array.isArray(repo.custom_tags) ? repo.custom_tags : []),
-          repo.custom_category ?? null, (repo.category_locked === true || repo.category_locked === 1) ? 1 : 0, repo.last_edited ?? null,
+          customCategory, (repo.category_locked === true || repo.category_locked === 1) ? 1 : 0, repo.last_edited ?? null,
           (repo.subscribed_to_releases === true || repo.subscribed_to_releases === 1) ? 1 : 0,
           repo.vector_indexed_at ?? null,
           toLicenseSpdxId(repo.license),
@@ -262,15 +375,25 @@ router.put('/api/repositories', (req, res) => {
           typeof repo.vector_indexed_license === 'string' ? repo.vector_indexed_license || null : null,
           toDisplayPref(repo.description_display, DESCRIPTION_DISPLAY_VALUES),
           toDisplayPref(repo.tags_display, TAGS_DISPLAY_VALUES),
+          categoryEditedAt,
+          analysisResetAt,
           { licenseProvided }
         );
         count++;
       }
-      return count;
+      return { count, conflicts: [] };
     });
 
-    const count = upsert();
-    res.json({ upserted: count });
+    const result = upsert();
+    if (result.conflicts.length > 0) {
+      res.status(409).json({
+        error: 'Unversioned category change conflicts with a versioned category edit on the server',
+        code: 'CATEGORY_EDIT_CONFLICT',
+        conflicts: result.conflicts,
+      });
+      return;
+    }
+    res.json({ upserted: result.count });
   } catch (err) {
     console.error('PUT /api/repositories error:', err);
     res.status(500).json({ error: 'Failed to upsert repositories', code: 'UPSERT_REPOSITORIES_FAILED' });
@@ -328,6 +451,11 @@ router.patch('/api/repositories/:id', (req, res) => {
         setClauses.push(`${key} = ?`);
         values.push(transform(updates[key]));
       }
+    }
+
+    if ('custom_category' in updates || 'category_locked' in updates) {
+      setClauses.push('category_edited_at = ?');
+      values.push(new Date().toISOString());
     }
 
     if (setClauses.length === 0) {
