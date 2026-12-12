@@ -224,22 +224,31 @@ export const useVectorSearchActions = (): VectorSearchActions => {
         })));
       }
       const stamped: number[] = [];
-      const result = await indexAllRepos(repositories, clients.embeddingClient, clients.vectorService, {
-        onProgress: (progress) => state.setVectorIndexingState({ phase: progress.phase, phaseDone: progress.done, phaseTotal: progress.total }),
-        signal: controller.signal,
-        readmeFetcher: clients.readmeFetcher,
-        indexMode: draft.indexMode,
-        readmeMaxChars: draft.readmeMaxChars,
-        batchSize: draft.batchSize,
-        embedConcurrency: draft.embedConcurrency,
-        incremental,
-        ...(incremental ? { formatVersion: currentFormatVersion, currentFormatVersion: EMBEDDING_FORMAT_VERSION } : {}),
-        onRepoIndexed: (id) => {
-          stamped.push(id);
-          if (stamped.length % 32 === 0) state.updateRepositoriesMetadata(stamped.splice(0).map(stamp));
-        },
-      });
-      if (stamped.length) state.updateRepositoriesMetadata(stamped.map(stamp));
+      const flushStamped = () => {
+        if (stamped.length) state.updateRepositoriesMetadata(stamped.splice(0).map(stamp));
+      };
+      let result: Awaited<ReturnType<typeof indexAllRepos>>;
+      try {
+        result = await indexAllRepos(repositories, clients.embeddingClient, clients.vectorService, {
+          onProgress: (progress) => state.setVectorIndexingState({ phase: progress.phase, phaseDone: progress.done, phaseTotal: progress.total }),
+          signal: controller.signal,
+          readmeFetcher: clients.readmeFetcher,
+          indexMode: draft.indexMode,
+          readmeMaxChars: draft.readmeMaxChars,
+          batchSize: draft.batchSize,
+          embedConcurrency: draft.embedConcurrency,
+          incremental,
+          ...(incremental ? { formatVersion: currentFormatVersion, currentFormatVersion: EMBEDDING_FORMAT_VERSION } : {}),
+          onRepoIndexed: (id) => {
+            stamped.push(id);
+            if (stamped.length % 32 === 0) flushStamped();
+          },
+        });
+      } finally {
+        // 取消或异常退出时也要落盘已确认上传的标记（可能不足 32 条），
+        // 否则下次增量索引会重复生成并上传这些向量。
+        flushStamped();
+      }
       if (controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
       if (!incremental && result.errors === 0) {
         const cleanupKeepIds = [...new Set([...result.indexedRepoIds.map(String), ...excludedVectorIds])];

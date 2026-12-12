@@ -149,6 +149,14 @@ describe('sanitizeEmbeddingText', () => {
     expect(sanitizeEmbeddingText(long).length).toBe(MAX_EMBEDDING_TEXT_CHARS);
   });
 
+  it('does not leave a lone high surrogate when truncating', () => {
+    // 截断点落在 emoji 的代理对中间时必须丢掉高代理，否则又会产出非法 JSON
+    const text = 'a'.repeat(MAX_EMBEDDING_TEXT_CHARS - 1) + '🚀';
+    const out = sanitizeEmbeddingText(text);
+    expect(out.length).toBeLessThanOrEqual(MAX_EMBEDDING_TEXT_CHARS);
+    expect(out).toBe('a'.repeat(MAX_EMBEDDING_TEXT_CHARS - 1));
+  });
+
   it('leaves normal text unchanged', () => {
     expect(sanitizeEmbeddingText('Repository: owner/repo\nREADME:\nhello'))
       .toBe('Repository: owner/repo\nREADME:\nhello');
@@ -441,6 +449,14 @@ describe('embedWithFallback', () => {
     controller.abort();
     const client = makeClient(async () => [vec(1)]);
     await expect(embedWithFallback(['a'], client, controller.signal, 6000)).rejects.toThrow('Aborted');
+  });
+
+  it('rethrows rate-limit errors instead of splitting or swallowing them', async () => {
+    // 429 的响应体也可能含 invalid_json 字样，不能被当成脏数据拆分/吞掉
+    const client = makeClient(async () => {
+      throw new Error('Embedding API error 429: {"error":{"code":"invalid_json"}}');
+    });
+    await expect(embedWithFallback(['a', 'b'], client, undefined, 6000)).rejects.toThrow(/429/);
   });
 
   it('bisects a batch on invalid_json and skips only the dirty item', async () => {

@@ -179,6 +179,28 @@ describe('useVectorSearchActions', () => {
     );
   });
 
+  it('saves confirmed index stamps when indexing is cancelled', async () => {
+    mocks.indexAllRepos.mockImplementation((_repos, _client, _worker, options: {
+      onRepoIndexed?: (id: number) => void;
+      signal: AbortSignal;
+    }) => new Promise((_resolve, reject) => {
+      options.onRepoIndexed?.(1);
+      options.signal.addEventListener('abort', () => reject(new Error('Aborted')));
+    }));
+    const { result } = renderHook(() => useVectorSearchActions());
+
+    let indexing!: Promise<void>;
+    act(() => { indexing = result.current.rebuildIndex(draft); });
+    await waitFor(() => expect(mocks.indexAllRepos).toHaveBeenCalledTimes(1));
+    act(() => { result.current.abortIndexing(); });
+    await act(async () => { await indexing; });
+
+    // 取消前已确认上传的仓库仍要写入标记，避免下次增量索引重复上传
+    expect(mocks.updateRepositoriesMetadata).toHaveBeenCalledWith([
+      expect.objectContaining({ id: 1, patch: expect.objectContaining({ vector_indexed_at: expect.any(String) }) }),
+    ]);
+  });
+
   it('treats an AbortError from cleanup as a cancelled index operation', async () => {
     mocks.indexAllRepos.mockResolvedValue({ indexed: 1, skipped: 0, errors: 0, indexedRepoIds: [1] });
     mocks.cleanup.mockImplementation((_ids: string[], signal: AbortSignal) => new Promise<void>((_, reject) => {

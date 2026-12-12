@@ -54,9 +54,13 @@ export function sanitizeEmbeddingText(text: string): string {
     out += text[i];
   }
   const normalized = out.replace(/\r\n/g, '\n').trim();
-  return normalized.length > MAX_EMBEDDING_TEXT_CHARS
-    ? normalized.slice(0, MAX_EMBEDDING_TEXT_CHARS)
-    : normalized;
+  if (normalized.length <= MAX_EMBEDDING_TEXT_CHARS) return normalized;
+  // 按 UTF-16 单元截断可能切开有效代理对：丢弃末尾残留的高代理，
+  // 避免清洗结果重新出现孤立代理。
+  let truncated = normalized.slice(0, MAX_EMBEDDING_TEXT_CHARS);
+  const last = truncated.charCodeAt(truncated.length - 1);
+  if (last >= 0xd800 && last <= 0xdbff) truncated = truncated.slice(0, -1);
+  return truncated;
 }
 
 /** Embedding 请求错误的类型化包装：保留 HTTP 状态码，供限流退避与批次拆分使用。 */
@@ -75,6 +79,8 @@ export class EmbeddingApiError extends Error {
 export const EMBEDDING_RATE_LIMIT_MAX_RETRIES = 5;
 /** 单次退避等待上限（毫秒），保证中止信号能及时生效。 */
 export const EMBEDDING_RATE_LIMIT_MAX_DELAY_MS = 60_000;
+/** 冷却等待的轮询粒度（毫秒），便于感知其他请求延长的冷却时间。 */
+export const EMBEDDING_COOLDOWN_POLL_MS = 250;
 
 /** 解析 Retry-After 头（秒数或 HTTP 日期）；无法解析时返回 undefined。 */
 export function parseRetryAfterMs(value: string | null, now = Date.now()): number | undefined {
@@ -88,11 +94,17 @@ export function parseRetryAfterMs(value: string | null, now = Date.now()): numbe
   return undefined;
 }
 
-/** 指数退避延迟：2s、4s、8s、16s、30s（上限 60s）。 */
+/**
+ * 指数退避延迟：2s、4s、8s、16s、30s（上限 60s）。
+ *
+ * 与 AI 分析的限流器保持一致：本地退避加 ±25% 抖动，避免多个并发批次
+ * 在同一时刻再次撞上限流；服务端 Retry-After 作为最短等待，不会被缩短。
+ */
 export function rateLimitDelayMs(attempt: number, retryAfterMs?: number): number {
   const exponential = Math.min(2000 * 2 ** Math.max(0, attempt), 30_000);
+  const jittered = Math.round(exponential * (0.75 + Math.random() * 0.5));
   return Math.min(
-    Math.max(exponential, retryAfterMs ?? 0),
+    Math.max(jittered, retryAfterMs ?? 0),
     EMBEDDING_RATE_LIMIT_MAX_DELAY_MS,
   );
 }
@@ -153,10 +165,17 @@ export class EmbeddingClient {
     }
   }
 
-  /** 等待共享冷却窗口结束；中止信号立即生效。 */
+  /**
+   * 等待共享冷却窗口结束；中止信号立即生效。
+   * 轮询而不是一次 sleep 到旧的截止时间：其他在途请求可能把
+   * cooldownUntil 再次延长，已经等待的请求也必须遵守最新截止时间。
+   */
   private async waitForCooldown(signal?: AbortSignal): Promise<void> {
-    const wait = this.cooldownUntil - Date.now();
-    if (wait > 0) await sleep(wait, signal);
+    for (;;) {
+      const wait = this.cooldownUntil - Date.now();
+      if (wait <= 0) return;
+      await sleep(Math.min(wait, EMBEDDING_COOLDOWN_POLL_MS), signal);
+    }
   }
 
   private dispatch(texts: string[], purpose: 'document' | 'query', signal?: AbortSignal): Promise<number[][]> {
@@ -697,6 +716,8 @@ export async function embedWithFallback(
         if (signal?.aborted || (err instanceof Error && err.message === 'Aborted')) {
           throw new Error('Aborted');
         }
+        // 限流错误必须原样向上抛出，交给 EmbeddingClient 退避；不能当成截断重试
+        if (isRateLimitError(err)) throw err;
         // 仍是长度错误 → 尝试更短的候选；非长度错误（5xx/network/auth）立即抛出
         if (!looksLikeLengthError(err)) {
           throw err;
@@ -717,6 +738,9 @@ export async function embedWithFallback(
       if (signal?.aborted || (err instanceof Error && err.message === 'Aborted')) {
         throw new Error('Aborted');
       }
+      // 先按 HTTP 状态码识别限流：429 不能被长度/body 规则拆分或吞掉，
+      // 否则会绕过共享冷却，继续放大限流雪崩。
+      if (isRateLimitError(err)) throw err;
       const lengthError = looksLikeLengthError(err);
       const bodyError = looksLikeSplitRetryError(err);
 
