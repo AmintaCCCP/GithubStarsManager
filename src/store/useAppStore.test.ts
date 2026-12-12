@@ -366,6 +366,8 @@ describe('useAppStore vector search config normalization', () => {
       embeddingConfigId: embeddingConfig.id,
       indexMode: 'description',
       readmeMaxChars: 4096,
+      batchSize: 32,
+      embedConcurrency: 1,
       searchThreshold: 0,
       searchTopK: 12,
       enableHyDE: false,

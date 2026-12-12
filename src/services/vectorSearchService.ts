@@ -12,7 +12,131 @@ import { NO_LICENSE_SENTINEL, normalizeLicense } from '../utils/licenseFilter';
 // EmbeddingClient
 // ============================================================
 
+/**
+ * 单条 embedding 文本的硬上限（字符）。
+ * UI 允许的最大 README 截取长度是 20000，加元数据后仍在上限内，
+ * 因此正常配置的文本不会被截断；只有异常脏数据才会被削到上限，
+ * 避免整批请求体过大被网关截断而返回 400 invalid_json。
+ */
+export const MAX_EMBEDDING_TEXT_CHARS = 20000;
+
+/** 清除孤立代理对（Lone Surrogates）与不可见控制字符，并限制单条长度。
+ *
+ * 孤立代理对无法被 JSON.stringify 编码成合法的 UTF-8；部分网关会直接
+ * 拒绝整个请求体（400 invalid_json）。这类字符没有语义，直接丢弃；
+ * C0/C1 控制字符（换行/制表符除外）替换为空格。
+ * 正常文本经此处理后保持不变。
+ */
+export function sanitizeEmbeddingText(text: string): string {
+  if (typeof text !== 'string') return '';
+  let out = '';
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = text.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        out += text[i] + text[i + 1];
+        i++;
+      }
+      // 孤立高代理：丢弃
+      continue;
+    }
+    if (code >= 0xdc00 && code <= 0xdfff) continue; // 孤立低代理：丢弃
+    if (
+      (code < 0x20 && code !== 0x09 && code !== 0x0a && code !== 0x0d) ||
+      (code >= 0x7f && code <= 0x9f) ||
+      code === 0xfffe ||
+      code === 0xffff
+    ) {
+      out += ' ';
+      continue;
+    }
+    out += text[i];
+  }
+  const normalized = out.replace(/\r\n/g, '\n').trim();
+  if (normalized.length <= MAX_EMBEDDING_TEXT_CHARS) return normalized;
+  // 按 UTF-16 单元截断可能切开有效代理对：丢弃末尾残留的高代理，
+  // 避免清洗结果重新出现孤立代理。
+  let truncated = normalized.slice(0, MAX_EMBEDDING_TEXT_CHARS);
+  const last = truncated.charCodeAt(truncated.length - 1);
+  if (last >= 0xd800 && last <= 0xdbff) truncated = truncated.slice(0, -1);
+  return truncated;
+}
+
+/** Embedding 请求错误的类型化包装：保留 HTTP 状态码，供限流退避与批次拆分使用。 */
+export class EmbeddingApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly retryAfterMs?: number,
+  ) {
+    super(message);
+    this.name = 'EmbeddingApiError';
+  }
+}
+
+/** 429 重试次数上限。 */
+export const EMBEDDING_RATE_LIMIT_MAX_RETRIES = 5;
+/** 单次退避等待上限（毫秒），保证中止信号能及时生效。 */
+export const EMBEDDING_RATE_LIMIT_MAX_DELAY_MS = 60_000;
+/** 冷却等待的轮询粒度（毫秒），便于感知其他请求延长的冷却时间。 */
+export const EMBEDDING_COOLDOWN_POLL_MS = 250;
+
+/** 解析 Retry-After 头（秒数或 HTTP 日期）；无法解析时返回 undefined。 */
+export function parseRetryAfterMs(value: string | null, now = Date.now()): number | undefined {
+  if (!value) return undefined;
+  const seconds = Number(value.trim());
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    return Math.min(seconds * 1000, EMBEDDING_RATE_LIMIT_MAX_DELAY_MS);
+  }
+  const date = Date.parse(value);
+  if (Number.isFinite(date)) return Math.min(Math.max(0, date - now), EMBEDDING_RATE_LIMIT_MAX_DELAY_MS);
+  return undefined;
+}
+
+/**
+ * 指数退避延迟：2s、4s、8s、16s、30s（上限 60s）。
+ *
+ * 与 AI 分析的限流器保持一致：本地退避加 ±25% 抖动，避免多个并发批次
+ * 在同一时刻再次撞上限流；服务端 Retry-After 作为最短等待，不会被缩短。
+ */
+export function rateLimitDelayMs(attempt: number, retryAfterMs?: number): number {
+  const exponential = Math.min(2000 * 2 ** Math.max(0, attempt), 30_000);
+  const jittered = Math.round(exponential * (0.75 + Math.random() * 0.5));
+  return Math.min(
+    Math.max(jittered, retryAfterMs ?? 0),
+    EMBEDDING_RATE_LIMIT_MAX_DELAY_MS,
+  );
+}
+
+export function isRateLimitError(err: unknown): boolean {
+  if (err instanceof EmbeddingApiError) return err.status === 429;
+  const msg = err instanceof Error ? err.message : String(err);
+  return /\b429\b/.test(msg) || /rate[_ ]?limit/i.test(msg) || /too many requests/i.test(msg);
+}
+
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new Error('Aborted'));
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new Error('Aborted'));
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
 export class EmbeddingClient {
+  /** 全客户端共享的限流冷却截止时间：任一请求被 429 后，后续请求都先等待。 */
+  private cooldownUntil = 0;
+
   constructor(private config: EmbeddingConfig) {}
 
   /**
@@ -20,6 +144,41 @@ export class EmbeddingClient {
    * @param purpose 'document' 用于索引, 'query' 用于搜索查询
    */
   async embed(texts: string[], purpose: 'document' | 'query' = 'document', signal?: AbortSignal): Promise<number[][]> {
+    // 发送前清洗非法 Unicode 字符并限制单条长度，避免 400 invalid_json。
+    // 正常文本清洗后保持不变，因此不会改变已索引向量的内容。
+    const sanitized = texts.map((text) => sanitizeEmbeddingText(text));
+    for (let attempt = 0; ; attempt++) {
+      await this.waitForCooldown(signal);
+      try {
+        return await this.dispatch(sanitized, purpose, signal);
+      } catch (err) {
+        if (signal?.aborted) throw new Error('Aborted');
+        if (!isRateLimitError(err) || attempt >= EMBEDDING_RATE_LIMIT_MAX_RETRIES) throw err;
+        // 429：暂停整个客户端（所有并发批次共享冷却时间）后指数退避重试。
+        const delay = rateLimitDelayMs(
+          attempt,
+          err instanceof EmbeddingApiError ? err.retryAfterMs : undefined,
+        );
+        this.cooldownUntil = Math.max(this.cooldownUntil, Date.now() + delay);
+        await this.waitForCooldown(signal);
+      }
+    }
+  }
+
+  /**
+   * 等待共享冷却窗口结束；中止信号立即生效。
+   * 轮询而不是一次 sleep 到旧的截止时间：其他在途请求可能把
+   * cooldownUntil 再次延长，已经等待的请求也必须遵守最新截止时间。
+   */
+  private async waitForCooldown(signal?: AbortSignal): Promise<void> {
+    for (;;) {
+      const wait = this.cooldownUntil - Date.now();
+      if (wait <= 0) return;
+      await sleep(Math.min(wait, EMBEDDING_COOLDOWN_POLL_MS), signal);
+    }
+  }
+
+  private dispatch(texts: string[], purpose: 'document' | 'query', signal?: AbortSignal): Promise<number[][]> {
     switch (this.config.apiType) {
       case 'openai':
       case 'openai-compatible':
@@ -79,7 +238,11 @@ export class EmbeddingClient {
 
     if (!response.ok) {
       const errText = await response.text().catch(() => '');
-      throw new Error(`Embedding API error ${response.status}: ${errText}`);
+      throw new EmbeddingApiError(
+        `Embedding API error ${response.status}: ${errText}`,
+        response.status,
+        parseRetryAfterMs(response.headers?.get?.('retry-after') ?? null),
+      );
     }
 
     const data = await response.json();
@@ -105,7 +268,11 @@ export class EmbeddingClient {
 
     if (!response.ok) {
       const errText = await response.text().catch(() => '');
-      throw new Error(`Ollama API error ${response.status}: ${errText}`);
+      throw new EmbeddingApiError(
+        `Ollama API error ${response.status}: ${errText}`,
+        response.status,
+        parseRetryAfterMs(response.headers?.get?.('retry-after') ?? null),
+      );
     }
 
     const data = await response.json();
@@ -137,7 +304,11 @@ export class EmbeddingClient {
 
     if (!response.ok) {
       const errText = await response.text().catch(() => '');
-      throw new Error(`Gemini API error ${response.status}: ${errText}`);
+      throw new EmbeddingApiError(
+        `Gemini API error ${response.status}: ${errText}`,
+        response.status,
+        parseRetryAfterMs(response.headers?.get?.('retry-after') ?? null),
+      );
     }
 
     const data = await response.json();
@@ -167,7 +338,11 @@ export class EmbeddingClient {
 
     if (!response.ok) {
       const errText = await response.text().catch(() => '');
-      throw new Error(`Cohere API error ${response.status}: ${errText}`);
+      throw new EmbeddingApiError(
+        `Cohere API error ${response.status}: ${errText}`,
+        response.status,
+        parseRetryAfterMs(response.headers?.get?.('retry-after') ?? null),
+      );
     }
 
     const data = await response.json();
@@ -469,6 +644,26 @@ export function looksLikeLengthError(err: unknown): boolean {
 }
 
 /**
+ * 判断错误是否属于「可以拆分批次重试」的请求体问题。
+ *
+ * 典型场景：上游网关拒绝整批 body（400 invalid_json / invalid request body），
+ * 往往只由一条脏数据或请求体过大引起。二分拆分后能够隔离出坏数据，
+ * 保住整批其余向量。只匹配明确的 body 类关键词，避免把参数缺失等
+ * 不可恢复的 400 也当成可重试。
+ */
+export function looksLikeSplitRetryError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return (
+    /invalid_json/i.test(msg) ||
+    /invalid json/i.test(msg) ||
+    /\u8bf7\u6c42\u4f53\u4e0d\u662f\u6709\u6548\u7684\s*JSON/i.test(msg) ||
+    /invalid request body/i.test(msg) ||
+    /body (?:is )?too large/i.test(msg) ||
+    /request entity too large/i.test(msg)
+  );
+}
+
+/**
  * 对文本做截断，保留下限 256 字符。
  */
 export function truncateForRetry(text: string, maxChars: number): string {
@@ -476,10 +671,12 @@ export function truncateForRetry(text: string, maxChars: number): string {
 }
 
 /**
- * 批量 embed，带单条失败隔离 + 截断重试。
+ * 批量 embed，带二分拆分重试 + 单条长度截断。
  * - 正常路径：一次 batch 调用，快。
- * - 若 batch 抛出"长度类"错误：降级为逐条 embed，只让真正超限的那条失败。
- * - 非 length 错误（auth/5xx/网络）：直接 rethrow，交由上层整批失败处理。
+ * - body 类错误（400 invalid_json / 请求体过大）：二分拆分批次重试，
+ *   递归到单条；单条仍被拒则跳过这条脏数据（返回 null），保住同批其余向量。
+ * - 长度类错误（如硅基流动 20015）：拆分到单条后按递减长度截断重试。
+ * - 其他错误（auth/5xx/网络/429）：直接 rethrow，交由上层处理。
  * 返回稀疏数组：成功位置为向量，彻底失败的位置为 null。
  */
 export async function embedWithFallback(
@@ -488,29 +685,18 @@ export async function embedWithFallback(
   signal: AbortSignal | undefined,
   retryMaxChars: number
 ): Promise<(number[] | null)[]> {
-  // 快路径：尝试整批
-  try {
-    if (signal?.aborted) throw new Error('Aborted');
-    const vectors = await embeddingClient.embed(texts, 'document', signal);
-    if (Array.isArray(vectors) && vectors.length >= texts.length) {
-      return vectors.slice(0, texts.length);
-    }
-    throw new Error(`Embedding API returned ${vectors?.length ?? 0} vectors for ${texts.length} texts`);
-  } catch (err) {
-    if (signal?.aborted || (err instanceof Error && err.message === 'Aborted')) {
-      throw new Error('Aborted');
-    }
-    // 仅对"长度类"错误降级为逐条；其他错误整批失败
-    if (!looksLikeLengthError(err)) {
-      throw err;
-    }
-  }
-
-  // 慢路径：逐条 embed，单条超限则截断重试
   const results: (number[] | null)[] = new Array(texts.length).fill(null);
-  for (let i = 0; i < texts.length; i++) {
-    if (signal?.aborted) throw new Error('Aborted');
-    const original = texts[i];
+  if (texts.length === 0) return results;
+
+  const embedSlice = async (slice: string[]): Promise<number[][]> => {
+    const vectors = await embeddingClient.embed(slice, 'document', signal);
+    if (Array.isArray(vectors) && vectors.length >= slice.length) {
+      return vectors.slice(0, slice.length);
+    }
+    throw new Error(`Embedding API returned ${vectors?.length ?? 0} vectors for ${slice.length} texts`);
+  };
+
+  const embedSingleWithTruncation = async (original: string): Promise<number[] | null> => {
     // 截断重试阶梯：每步严格递减，保留下限 256
     const firstLimit = Math.max(256, Math.min(retryMaxChars, Math.floor(original.length / 2)));
     const secondLimit = Math.max(256, Math.floor(firstLimit / 2));
@@ -519,30 +705,64 @@ export async function embedWithFallback(
       truncateForRetry(original, firstLimit),
       truncateForRetry(original, secondLimit),
     ].filter((c, idx, arr) => idx === 0 || c.length < (arr[idx - 1]?.length ?? Infinity));
-    let succeeded = false;
     for (const candidate of candidates) {
-      if (!candidate) { succeeded = true; break; } // 空文本直接跳过
+      if (!candidate) return null; // 空文本直接跳过
       try {
         const v = await embeddingClient.embed([candidate], 'document', signal);
         if (Array.isArray(v) && v.length === 1 && Array.isArray(v[0])) {
-          results[i] = v[0];
-          succeeded = true;
-          break;
+          return v[0];
         }
       } catch (err) {
         if (signal?.aborted || (err instanceof Error && err.message === 'Aborted')) {
           throw new Error('Aborted');
         }
-        // 仍是 length 错误 → 尝试更短的候选；非长度错误（5xx/network/auth）立即抛出
+        // 限流错误必须原样向上抛出，交给 EmbeddingClient 退避；不能当成截断重试
+        if (isRateLimitError(err)) throw err;
+        // 仍是长度错误 → 尝试更短的候选；非长度错误（5xx/network/auth）立即抛出
         if (!looksLikeLengthError(err)) {
           throw err;
         }
       }
     }
-    if (!succeeded) {
-      results[i] = null;
+    return null;
+  };
+
+  const runRange = async (start: number, end: number): Promise<void> => {
+    if (signal?.aborted) throw new Error('Aborted');
+    const slice = texts.slice(start, end);
+    try {
+      const vectors = await embedSlice(slice);
+      for (let i = 0; i < slice.length; i++) results[start + i] = vectors[i];
+      return;
+    } catch (err) {
+      if (signal?.aborted || (err instanceof Error && err.message === 'Aborted')) {
+        throw new Error('Aborted');
+      }
+      // 先按 HTTP 状态码识别限流：429 不能被长度/body 规则拆分或吞掉，
+      // 否则会绕过共享冷却，继续放大限流雪崩。
+      if (isRateLimitError(err)) throw err;
+      const lengthError = looksLikeLengthError(err);
+      const bodyError = looksLikeSplitRetryError(err);
+
+      if (slice.length === 1) {
+        if (lengthError) {
+          results[start] = await embedSingleWithTruncation(slice[0]);
+          return;
+        }
+        // 单条仍被判定为 body 非法：跳过这条脏数据，不拖垮整批
+        if (bodyError) return;
+        throw err;
+      }
+      if (!lengthError && !bodyError) throw err;
+
+      // 二分拆分重试：只让真正有问题的那条失败
+      const mid = start + Math.floor((end - start) / 2);
+      await runRange(start, mid);
+      await runRange(mid, end);
     }
-  }
+  };
+
+  await runRange(0, texts.length);
   return results;
 }
 
@@ -559,6 +779,8 @@ export async function indexAllRepos(
     readmeMaxChars?: number;
     incremental?: boolean;
     onRepoIndexed?: (repoId: number) => void;
+    /** 同时进行的 batch 数量，默认 1（串行，行为与旧版一致） */
+    embedConcurrency?: number;
     /** 当前存储的格式版本号 */
     formatVersion?: number;
     /** 最新格式版本号（EMBEDDING_FORMAT_VERSION） */
@@ -570,6 +792,9 @@ export async function indexAllRepos(
   if (!Number.isInteger(batchSize) || batchSize <= 0) {
     throw new Error('batchSize must be a positive integer');
   }
+  const embedConcurrency = Number.isInteger(options.embedConcurrency) && (options.embedConcurrency ?? 0) > 0
+    ? Math.min(options.embedConcurrency as number, 8)
+    : 1;
 
   const indexable = selectIndexableRepos(repos, { incremental, formatVersion: options.formatVersion, currentFormatVersion: options.currentFormatVersion });
   let indexed = 0;
@@ -608,17 +833,18 @@ export async function indexAllRepos(
   }
 
   const totalBatches = Math.ceil(indexable.length / batchSize);
-  for (let i = 0; i < indexable.length; i += batchSize) {
-    if (signal?.aborted) {
-      throw new Error('Aborted');
-    }
+  let completedBatches = 0;
+  // 限流熔断：退避重试耗尽后停止发送剩余批次，避免 429 雪崩。
+  let stopRequested = false;
+  let attemptedRepos = 0;
 
-    const batch = indexable.slice(i, i + batchSize);
+  const runBatch = async (start: number): Promise<void> => {
+    const batch = indexable.slice(start, start + batchSize);
     const texts = batch.map(repo => buildEmbeddingText(repo, readmeCache.get(repo.full_name), readmeMaxChars));
 
     try {
-      // 1. 调用 Embedding API 生成向量（带单条失败隔离 + 截断重试）
-      //    长度类错误（如硅基流动 20015）会降级为逐条 embed，避免整批失败
+      // 1. 调用 Embedding API 生成向量（带二分拆分重试 + 单条失败隔离 + 截断重试）
+      //    长度类 / body 类错误会拆分批次，避免一条脏数据拖垮整批
       const vectors = await embedWithFallback(texts, embeddingClient, signal, readmeMaxChars);
 
       // 2. 组装成功项的 Vectorize 格式（跳过 null 的失败项）
@@ -648,9 +874,8 @@ export async function indexAllRepos(
 
       // 3. upsert 到 Worker（仅当有成功向量时）
       //    Vectorize upsert 是原子的，但用返回的 upserted 数量计数更严谨
-      const currentBatch = Math.floor(i / batchSize) + 1;
       if (vectorizeVectors.length > 0) {
-        onProgress?.({ phase: 'uploading', done: currentBatch, total: totalBatches });
+        onProgress?.({ phase: 'uploading', done: completedBatches + 1, total: totalBatches });
         const upsertResult = await vectorService.upsert(vectorizeVectors, signal);
         const upsertedCount = typeof upsertResult?.upserted === 'number'
           ? Math.min(upsertResult.upserted, vectorizeVectors.length)
@@ -670,19 +895,49 @@ export async function indexAllRepos(
       }
       if (batchErrors > 0) {
         errors += batchErrors;
-        lastError = `${batchErrors} text(s) failed embedding (likely over token limit)`;
+        lastError = `${batchErrors} text(s) failed embedding (likely over token limit or invalid text)`;
       }
     } catch (err) {
       if (signal?.aborted || (err instanceof Error && err.message === 'Aborted')) {
         throw new Error('Aborted');
       }
       lastError = err instanceof Error ? err.message : String(err);
-      console.error(`Batch ${i}-${i + batch.length} failed:`, err);
+      console.error(`Batch ${start}-${start + batch.length} failed:`, err);
       errors += batch.length;
+      if (isRateLimitError(err)) {
+        // 退避重试仍被限流：暂停队例，不再向后续批次发请求
+        stopRequested = true;
+      }
+    } finally {
+      completedBatches++;
+      onProgress?.({ phase: 'embedding', done: completedBatches, total: totalBatches });
     }
+  };
 
-    const currentBatch = Math.floor(i / batchSize) + 1;
-    onProgress?.({ phase: 'embedding', done: currentBatch, total: totalBatches });
+  // 固定数量 worker 从同一个游标取批次：串行（concurrency=1）时与旧版完全一致
+  let nextStart = 0;
+  const worker = async (): Promise<void> => {
+    for (;;) {
+      if (signal?.aborted) throw new Error('Aborted');
+      if (stopRequested) return;
+      const start = nextStart;
+      if (start >= indexable.length) return;
+      nextStart += batchSize;
+      attemptedRepos += Math.min(batchSize, indexable.length - start);
+      await runBatch(start);
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(embedConcurrency, totalBatches) }, () => worker()),
+  );
+
+  if (stopRequested && attemptedRepos < indexable.length) {
+    // 未发送的批次也计为失败，让 UI 最终（增量模式）重新尝试这些仓库
+    const unattempted = indexable.length - attemptedRepos;
+    errors += unattempted;
+    lastError = lastError
+      ? `${lastError} — indexing paused by rate limit; ${unattempted} repo(s) not sent`
+      : `Indexing paused by rate limit; ${unattempted} repo(s) not sent`;
   }
 
   return { indexed, skipped: repos.length - indexable.length, errors, error: lastError || undefined, indexedRepoIds };
