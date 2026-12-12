@@ -60,7 +60,8 @@ export const isLikelySameLanguage = (text: string, target: AppLanguage): boolean
   if (target === 'ru') return cyrillic > 0 && cyrillic >= latin;
   if (target === 'ar') {
     const arabic = countMatches(trimmed, ARABIC_PATTERN);
-    return arabic > 0 && arabic >= latin;
+    // Arabic must lead every other counted script, not only Latin.
+    return arabic > 0 && arabic >= Math.max(latin, han, kana, hangul, cyrillic);
   }
 
   // 拉丁字母目标语言（en/fr/de/es/pt-BR）：文本以非拉丁为主时交给翻译。

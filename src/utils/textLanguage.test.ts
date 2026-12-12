@@ -36,6 +36,10 @@ describe('isLikelySameLanguage', () => {
     expect(isLikelySameLanguage('A blazing fast build tool for modern web apps', 'ar')).toBe(false);
     // Arabic punctuation alone must not count as Arabic text.
     expect(isLikelySameLanguage('一个快速构建工具،', 'ar')).toBe(false);
+    // A stray Arabic letter in mostly Chinese text is not Arabic text.
+    expect(isLikelySameLanguage('一个快速构建工具 ا', 'ar')).toBe(false);
+    expect(isLikelySameLanguage('مكتبة React و Vue لبناء الواجهات', 'ar')).toBe(true);
+    expect(isLikelySameLanguage('واجهة 微信 للمطورين', 'ar')).toBe(true);
   });
 
   it('skips English descriptions against the English target', () => {
