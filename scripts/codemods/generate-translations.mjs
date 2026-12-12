@@ -88,10 +88,13 @@ async function main() {
       let count = 0;
       const jobs = [];
       for (const [component, entries] of Object.entries(zhData)) {
+        if (component === '__proto__' || component === 'constructor' || component === 'prototype') continue;
         out[component] = {};
         // Walk nested objects leaf by leaf so every leaf is handled on its own.
         const walk = (zhNode, enNode, curNode, target, trail) => {
           for (const [key, zhValue] of Object.entries(zhNode)) {
+            // Never copy prototype-changing keys from parsed JSON into the output object.
+            if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
             const enValue = enNode?.[key] ?? zhValue;
             const currentValue = curNode?.[key];
             if (zhValue !== null && typeof zhValue === 'object') {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Category, Repository } from '../types';
-import { getAICategory, getEffectiveTags, matchesCategory, resolveCategoryAssignment, buildCategoryHints } from './categoryUtils';
+import { getAICategory, getEffectiveTags, matchesCategory, resolveCategoryAssignment, buildCategoryHints, containsCategoryKeyword } from './categoryUtils';
+import { categoryExtraKeywords } from '../constants/categoryI18n';
 
 const aiCategory: Category = {
   id: 'ai',
@@ -620,5 +621,37 @@ describe('category keyword direction', () => {
   it('preserves a locked manual game category', () => {
     const repository = { ...baseRepository, ai_tags: ['Go'], custom_category: '游戏', category_locked: true };
     expect(matchesCategory(repository, gameCategory, 'effective')).toBe(true);
+  });
+});
+
+describe('Arabic keyword word-end guard', () => {
+  const educationCategory: Category = {
+    id: 'education', name: 'التعليم', icon: '📚',
+    keywords: ['education', 'learning', ...categoryExtraKeywords('education', 'ar')],
+  };
+
+  it.each(['legacy', 'effective'] as const)('does not classify installation instructions as Education in %s mode', (mode) => {
+    const repository = { ...baseRepository, ai_tags: ['تعليمات التثبيت'] };
+    expect(matchesCategory(repository, educationCategory, mode)).toBe(false);
+    expect(getAICategory(repository, [educationCategory])).toBe('');
+  });
+
+  it.each(['تعليم', 'التعليم', 'منصة تعليمية', 'محتوى تعليمي'])('keeps matching the Arabic tag %s', (tag) => {
+    const repository = { ...baseRepository, ai_tags: [tag] };
+    expect(matchesCategory(repository, educationCategory, 'effective')).toBe(true);
+    expect(getAICategory(repository, [educationCategory])).toBe('التعليم');
+  });
+
+  it('containsCategoryKeyword unit cases', () => {
+    expect(containsCategoryKeyword('e-learning-platform', 'learning')).toBe(true);
+    expect(containsCategoryKeyword('تعليمات التثبيت', 'تعليم')).toBe(false);
+    expect(containsCategoryKeyword('تعليمات التثبيت، تعليم', 'تعليم')).toBe(true);
+  });
+
+  it('keeps the Design plural and adjective forms matching', () => {
+    const keywords = categoryExtraKeywords('design', 'ar');
+    for (const tag of ['تصميمات واجهات المستخدم', 'أداة تصميمية', 'تصميم']) {
+      expect(keywords.some(keyword => containsCategoryKeyword(tag, keyword))).toBe(true);
+    }
   });
 });
