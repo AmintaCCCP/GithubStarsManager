@@ -304,6 +304,9 @@ export interface VectorSearchConfig {
   embeddingConfigId: string;
   indexMode: VectorIndexMode;
   readmeMaxChars: number;  // README 截取字符数，默认 6000
+  // 索引批次参数（可选，有默认值）：批大小与并发数，用于适配上游限流
+  batchSize?: number;        // 每个 embedding 请求包含的仓库数，默认 32
+  embedConcurrency?: number; // 同时发送的 embedding 批次数，默认 1（串行）
   // 搜索参数（可选，有默认值）
   searchThreshold?: number;   // 相似度阈值，默认 0.35
   searchTopK?: number;        // 返回结果数，默认 30

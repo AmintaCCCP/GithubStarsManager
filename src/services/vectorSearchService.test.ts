@@ -2,11 +2,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { Repository } from '../types';
 import {
   looksLikeLengthError,
+  looksLikeSplitRetryError,
   truncateForRetry,
   embedWithFallback,
   indexAllRepos,
   needsReindex,
+  sanitizeEmbeddingText,
+  EmbeddingClient,
   EMBEDDING_FORMAT_VERSION,
+  MAX_EMBEDDING_TEXT_CHARS,
 } from './vectorSearchService';
 
 // Minimal mock: only the `.embed` method is used by embedWithFallback.
@@ -120,6 +124,53 @@ describe('looksLikeLengthError', () => {
     expect(looksLikeLengthError(new Error('Unauthorized'))).toBe(false);
     expect(looksLikeLengthError(new Error('Internal server error 500'))).toBe(false);
     expect(looksLikeLengthError(new Error('rate limit 429'))).toBe(false);
+  });
+});
+
+describe('sanitizeEmbeddingText', () => {
+  it('drops lone surrogates that make the JSON body invalid', () => {
+    // 孤立高/低代理无法编码为合法 UTF-8，是 400 invalid_json 的典型原因
+    expect(sanitizeEmbeddingText('a\ud800b')).toBe('ab');
+    expect(sanitizeEmbeddingText('a\udc00b')).toBe('ab');
+  });
+
+  it('keeps valid surrogate pairs (emoji/CJK ext)', () => {
+    const text = 'rocket 🚀 测试';
+    expect(sanitizeEmbeddingText(text)).toBe(text);
+  });
+
+  it('replaces control characters but keeps newlines and tabs', () => {
+    expect(sanitizeEmbeddingText('a\u0000b\u0007c\nline\ttab')).toBe('a b c\nline\ttab');
+    expect(sanitizeEmbeddingText('x\u009fy')).toBe('x y');
+  });
+
+  it('caps very long text at MAX_EMBEDDING_TEXT_CHARS', () => {
+    const long = 'x'.repeat(MAX_EMBEDDING_TEXT_CHARS + 500);
+    expect(sanitizeEmbeddingText(long).length).toBe(MAX_EMBEDDING_TEXT_CHARS);
+  });
+
+  it('does not leave a lone high surrogate when truncating', () => {
+    // 截断点落在 emoji 的代理对中间时必须丢掉高代理，否则又会产出非法 JSON
+    const text = 'a'.repeat(MAX_EMBEDDING_TEXT_CHARS - 1) + '🚀';
+    const out = sanitizeEmbeddingText(text);
+    expect(out.length).toBeLessThanOrEqual(MAX_EMBEDDING_TEXT_CHARS);
+    expect(out).toBe('a'.repeat(MAX_EMBEDDING_TEXT_CHARS - 1));
+  });
+
+  it('leaves normal text unchanged', () => {
+    expect(sanitizeEmbeddingText('Repository: owner/repo\nREADME:\nhello'))
+      .toBe('Repository: owner/repo\nREADME:\nhello');
+  });
+});
+
+describe('looksLikeSplitRetryError', () => {
+  it('matches invalid_json bodies (EN + ZH gateway messages)', () => {
+    expect(looksLikeSplitRetryError(new Error('Embedding API error 400: {"code":"invalid_json"}'))).toBe(true);
+    expect(looksLikeSplitRetryError(new Error('Embedding API error 400: {"message":"请求体不是有效的 JSON"}'))).toBe(true);
+  });
+
+  it('does not match unrelated 400s', () => {
+    expect(looksLikeSplitRetryError(new Error('400 Bad Request: model not found'))).toBe(false);
   });
 });
 
@@ -398,5 +449,91 @@ describe('embedWithFallback', () => {
     controller.abort();
     const client = makeClient(async () => [vec(1)]);
     await expect(embedWithFallback(['a'], client, controller.signal, 6000)).rejects.toThrow('Aborted');
+  });
+
+  it('rethrows rate-limit errors instead of splitting or swallowing them', async () => {
+    // 429 的响应体也可能含 invalid_json 字样，不能被当成脏数据拆分/吞掉
+    const client = makeClient(async () => {
+      throw new Error('Embedding API error 429: {"error":{"code":"invalid_json"}}');
+    });
+    await expect(embedWithFallback(['a', 'b'], client, undefined, 6000)).rejects.toThrow(/429/);
+  });
+
+  it('bisects a batch on invalid_json and skips only the dirty item', async () => {
+    const client = makeClient(async (texts) => {
+      if (texts.some((text) => text.includes('DIRTY'))) {
+        throw new Error('Embedding API error 400: {"error":{"code":"invalid_json"}}');
+      }
+      return texts.map((_, i) => vec(i));
+    });
+    const result = await embedWithFallback(['a', 'DIRTY', 'c', 'd'], client, undefined, 6000);
+    expect(result[1]).toBeNull();
+    expect(result[0]).not.toBeNull();
+    expect(result[2]).not.toBeNull();
+    expect(result[3]).not.toBeNull();
+  });
+});
+
+describe('EmbeddingClient 429 backoff', () => {
+  const makeConfig = () => ({
+    id: 'test',
+    name: 'test',
+    apiType: 'openai-compatible' as const,
+    baseUrl: 'https://example.com/v1/embeddings',
+    apiKey: 'k',
+    model: 'm',
+    dimensions: 3,
+    isActive: true,
+  });
+
+  it('waits for Retry-After and retries the request', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 429,
+        headers: { get: () => '3' },
+        text: async () => '{"error":{"code":"pool_exhausted"}}',
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: { get: () => null },
+        json: async () => ({ data: [{ index: 0, embedding: [1, 2, 3] }] }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    try {
+      const client = new EmbeddingClient(makeConfig());
+      const pending = client.embed(['a\ud800b']);
+      await vi.advanceTimersByTimeAsync(3100);
+      await expect(pending).resolves.toEqual([[1, 2, 3]]);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      const body = JSON.parse((fetchMock.mock.calls[1][1] as RequestInit).body as string);
+      // 孤立代理已在发送前清除
+      expect(body.input).toEqual(['ab']);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('indexAllRepos rate-limit circuit breaker', () => {
+  it('stops sending batches after a 429 and counts the remaining repos as errors', async () => {
+    const embed = vi.fn(async () => {
+      throw new Error('Embedding API error 429: {"error":{"code":"pool_exhausted"}}');
+    });
+    const client = { embed } as unknown as Parameters<typeof indexAllRepos>[1];
+    const repos = Array.from({ length: 10 }, (_, i) => makeRepository(i + 1));
+
+    const result = await indexAllRepos(repos, client, makeVectorService(), {
+      batchSize: 2,
+      indexMode: 'description',
+    });
+
+    // 只有第一批被发送，后续批次被熔断，避免 429 雪崩
+    expect(embed).toHaveBeenCalledTimes(1);
+    expect(result.errors).toBe(10);
   });
 });

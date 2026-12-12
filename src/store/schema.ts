@@ -247,6 +247,8 @@ export const defaultVectorSearchConfig: VectorSearchConfig = {
   embeddingConfigId: '',
   indexMode: 'readme',
   readmeMaxChars: 6000,
+  batchSize: 32,
+  embedConcurrency: 1,
   searchThreshold: 0.35,
   searchTopK: 30,
   enableHyDE: true,
@@ -360,6 +362,12 @@ export const normalizeVectorSearchConfig = (
     readmeMaxChars: typeof config.readmeMaxChars === 'number' && config.readmeMaxChars > 0
       ? config.readmeMaxChars
       : defaultVectorSearchConfig.readmeMaxChars,
+    batchSize: typeof config.batchSize === 'number' && Number.isInteger(config.batchSize) && config.batchSize >= 1 && config.batchSize <= 128
+      ? config.batchSize
+      : defaultVectorSearchConfig.batchSize,
+    embedConcurrency: typeof config.embedConcurrency === 'number' && Number.isInteger(config.embedConcurrency) && config.embedConcurrency >= 1 && config.embedConcurrency <= 8
+      ? config.embedConcurrency
+      : defaultVectorSearchConfig.embedConcurrency,
     searchThreshold,
     searchTopK,
     enableHyDE: typeof config.enableHyDE === 'boolean'
