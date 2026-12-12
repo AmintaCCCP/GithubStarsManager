@@ -18,6 +18,12 @@ const HAN_PATTERN = /[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]/g;
 const KANA_PATTERN = /[\u3040-\u309F\u30A0-\u30FF\u31F0-\u31FF]/g;
 const HANGUL_PATTERN = /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF]/g;
 const CYRILLIC_PATTERN = /[\u0400-\u04FF]/g;
+// Arabic letters only: excludes punctuation (e.g. U+060C) and Arabic-Indic digits.
+const ARABIC_PATTERN = /[\u0620-\u064A\u066E-\u06D3\u06FA-\u06FF\u0750-\u077F\u08A0-\u08FF]/g;
+// Letters that Persian and Urdu use but Arabic does not (پ چ ژ گ ک ی ے ں ھ ہ ٹ ڈ ڑ).
+const PERSIAN_URDU_PATTERN = /[\u067E\u0686\u0698\u06AF\u06A9\u06CC\u06D2\u06BA\u06BE\u06C1\u0679\u0688\u0691]/g;
+// Letters that Arabic uses where Persian and Urdu use another form (ة ي ك ى).
+const ARABIC_ONLY_PATTERN = /[\u0629\u064A\u0643\u0649]/g;
 // 拉丁字母：基础区 + 扩展区（法/德/西/葡的变音字母）。
 const LATIN_PATTERN = /[A-Za-z\u00C0-\u024F]/g;
 // 拉丁扩展区（波兰/捷克/土耳其/越南语等）：应用支持的 5 种拉丁语言都不使用。
@@ -56,6 +62,15 @@ export const isLikelySameLanguage = (text: string, target: AppLanguage): boolean
   if (target === 'zh' || target === 'zh-TW') return han > 0 && kana === 0 && hangul === 0;
   if (target === 'ko') return hangul > 0;
   if (target === 'ru') return cyrillic > 0 && cyrillic >= latin;
+  if (target === 'ar') {
+    const arabic = countMatches(trimmed, ARABIC_PATTERN);
+    // Arabic must lead every other counted script, not only Latin.
+    if (arabic === 0 || arabic < Math.max(latin, han, kana, hangul, cyrillic)) return false;
+    // Persian and Urdu share most letters with Arabic, so compare the letters only one side
+    // uses: Arabic-only letters must strictly lead Persian/Urdu-only letters when any are present.
+    const persianUrdu = countMatches(trimmed, PERSIAN_URDU_PATTERN);
+    return persianUrdu === 0 || countMatches(trimmed, ARABIC_ONLY_PATTERN) > persianUrdu;
+  }
 
   // 拉丁字母目标语言（en/fr/de/es/pt-BR）：文本以非拉丁为主时交给翻译。
   if (latin === 0 || latin < nonLatin) return false;

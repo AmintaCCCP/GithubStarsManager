@@ -30,6 +30,24 @@ describe('isLikelySameLanguage', () => {
     expect(isLikelySameLanguage('Быстрая библиотека для сборки', 'en')).toBe(false);
   });
 
+  it('detects Arabic by its script', () => {
+    expect(isLikelySameLanguage('مكتبة سريعة لبناء تطبيقات الويب', 'ar')).toBe(true);
+    expect(isLikelySameLanguage('مكتبة سريعة لبناء تطبيقات الويب', 'en')).toBe(false);
+    expect(isLikelySameLanguage('A blazing fast build tool for modern web apps', 'ar')).toBe(false);
+    // Arabic punctuation alone must not count as Arabic text.
+    expect(isLikelySameLanguage('一个快速构建工具،', 'ar')).toBe(false);
+    // A stray Arabic letter in mostly Chinese text is not Arabic text.
+    expect(isLikelySameLanguage('一个快速构建工具 ا', 'ar')).toBe(false);
+    expect(isLikelySameLanguage('مكتبة React و Vue لبناء الواجهات', 'ar')).toBe(true);
+    expect(isLikelySameLanguage('واجهة 微信 للمطورين', 'ar')).toBe(true);
+    // Persian and Urdu use the Arabic script but are other languages: translate them.
+    expect(isLikelySameLanguage('کتابخانه سریع برای ساخت برنامه‌های وب', 'ar')).toBe(false);
+    expect(isLikelySameLanguage('تیز رفتار لائبریری برائے ویب ایپس', 'ar')).toBe(false);
+    // Several Latin tool names outnumber the Arabic letters: translating is the harmless side
+    // (one extra request, no wrong output), so keep this false.
+    expect(isLikelySameLanguage('أدوات React و Vue و Angular و Svelte و Next.js لبناء التطبيقات', 'ar')).toBe(false);
+  });
+
   it('skips English descriptions against the English target', () => {
     expect(isLikelySameLanguage('A blazing fast build tool for modern web apps', 'en')).toBe(true);
     expect(isLikelySameLanguage('The fastest way to build and deploy your apps', 'en')).toBe(true);

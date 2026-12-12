@@ -1,0 +1,91 @@
+{
+  "telegramMessageModal": {
+    "channel-message-from-v1": "رسالة قناة من {{v1}}",
+    "open-in-telegram": "فتح في Telegram",
+    "this-message-is-media-only-and-has-no-text-conte": "هذه الرسالة تحتوي على وسائط فقط ولا تتضمن أي محتوى نصي"
+  },
+  "telegramSettingsModal": {
+    "enter-a-valid-channel-name-e-g-https-t-me-geekhu": "أدخل اسم قناة صالح، مثل https://t.me/geekhub23 أو @geekhub23.",
+    "this-channel-is-already-in-the-list": "هذه القناة موجودة بالفعل في القائمة.",
+    "channel-added-to-the-follow-list": "تمت إضافة القناة إلى قائمة المتابعة.",
+    "unfollowed-v1": "تم إلغاء متابعة @{{v1}}.",
+    "telegram-channels-settings": "إعدادات قنوات Telegram",
+    "refreshing-incrementally-pulls-the-latest-messag": "يؤدي التحديث التدريجي إلى جلب أحدث رسائل القنوات التي تتابعها؛ وتُدرج الرسائل التي تحتوي على روابط مستودعات GitHub، ويتيح زر «تحميل المزيد» التصفح عبر السجل السابق. يجلب التطبيق معاينة t.me العامة مباشرة، ويتطلب إصدار سطح المكتب أو الخادم (المتصفحات مقيّدة بـ CORS). لا يمكن جلب القنوات الخاصة.",
+    "follow-list": "قائمة المتابعة",
+    "accepts-a-t-me-channel-url-name-or-a-bare-channe": "يقبل رابط قناة t.me، أو الصيغة @name، أو اسم القناة فقط. تُجلب القنوات واحدة تلو الأخرى عند التحديث.",
+    "enter-a-valid-channel-name": "أدخل اسم قناة صالح.",
+    "fill-in-or-add-a-channel-to-test-first": "أدخل قناة أو أضفها لاختبارها أولًا.",
+    "fetch-a-channel-preview-once-to-verify-the-pipel": "جلب معاينة قناة مرة واحدة للتحقق من خط الأنابيب",
+    "testing": "جارٍ الاختبار…",
+    "test-connection": "اختبار الاتصال",
+    "channel-name": "اسم القناة",
+    "add": "إضافة",
+    "no-followed-channels-yet": "لا توجد قنوات متابَعة بعد.",
+    "unfollow": "إلغاء المتابعة",
+    "unfollow-v1": "إلغاء متابعة @{{v1}}",
+    "done": "تم"
+  },
+  "xTweetModal": {
+    "tweet-from-v1": "تغريدة من @{{v1}}",
+    "open-on-x": "فتح على X",
+    "this-tweet-has-no-text-content": "هذه التغريدة لا تحتوي على محتوى نصي"
+  },
+  "xTweetSettingsModal": {
+    "enter-a-valid-x-handle-e-g-geekbb-or-a-profile-u": "أدخل معرف X صالح، مثل @geekbb أو رابط ملف شخصي.",
+    "this-account-is-already-in-the-list": "هذا الحساب موجود بالفعل في القائمة.",
+    "account-added-to-the-follow-list": "تمت إضافة الحساب إلى قائمة المتابعة.",
+    "unfollowed-v1": "تم إلغاء متابعة @{{v1}}.",
+    "both-auth-token-and-ct0-must-contain-valid-value": "يجب أن يحتوي كل من auth_token و ct0 على قيم صالحة.",
+    "auth-cookies-saved-refreshes-now-use-the-graphql": "تم حفظ ملفات تعريف الارتباط للمصادقة؛ سيستخدم التحديث الآن وضع GraphQL.",
+    "auth-cookies-applied-but-failed-to-persist-to-di": "تم تطبيق ملفات تعريف الارتباط للمصادقة، لكن تعذّر حفظها على القرص؛ قد تُفقد عند إعادة التشغيل.",
+    "auth-cookies-saved-current-session-only": "تم حفظ ملفات تعريف الارتباط للمصادقة (للجلسة الحالية فقط).",
+    "auth-cookies-cleared-back-to-the-signed-out-mode": "تم مسح ملفات تعريف الارتباط للمصادقة؛ العودة إلى وضع تسجيل الخروج.",
+    "x-tweets-channel-settings": "إعدادات قناة تغريدات X",
+    "refreshing-incrementally-pulls-the-latest-tweets": "يؤدي التحديث التدريجي إلى جلب أحدث تغريدات الحسابات التي تتابعها؛ وتُدرج التغريدات التي تحتوي على روابط مستودعات GitHub. يجلب التطبيق x.com مباشرة، ويتطلب إصدار سطح المكتب أو الخادم (المتصفحات مقيّدة بـ CORS). ملفات تعريف الارتباط للمصادقة اختيارية، وتتيح المزيد من التغريدات والتصفح عبر السجل.",
+    "follow-list": "قائمة المتابعة",
+    "accepts-handle-handle-or-an-x-com-profile-url-ti": "يقبل الصيغة @handle أو handle أو رابط ملف شخصي على x.com. تُجلب الخطوط الزمنية حسابًا تلو الآخر عند التحديث.",
+    "enter-a-valid-x-handle": "أدخل معرف X صالح.",
+    "fill-in-or-add-an-account-to-test-first": "أدخل حسابًا أو أضفه لاختباره أولًا.",
+    "fetch-a-profile-once-to-verify-the-pipeline": "جلب ملف شخصي مرة واحدة للتحقق من خط الأنابيب",
+    "testing": "جارٍ الاختبار…",
+    "test-connection": "اختبار الاتصال",
+    "x-handle": "معرف X",
+    "add": "إضافة",
+    "no-followed-accounts-yet": "لا توجد حسابات متابَعة بعد.",
+    "unfollow": "إلغاء المتابعة",
+    "unfollow-v1": "إلغاء متابعة @{{v1}}",
+    "auth-cookies-optional": "ملفات تعريف الارتباط للمصادقة (اختياري)",
+    "once-set-fetching-switches-to-the-signed-in-grap": "بمجرد تعيينهما، يتحول الجلب إلى واجهة GraphQL API الخاصة بالمستخدم المسجَّل الدخول: حوالي 20 تغريدة لكل حساب في كل صفحة، ويتيح \"تحميل المزيد\" التصفح عبر السجل. اتركه فارغًا للجلب دون تسجيل دخول (دفعة صغيرة من أحدث التغريدات لكل حساب). انسخ auth_token و ct0 من DevTools ← Application ← Cookies بعد تسجيل الدخول إلى x.com؛ ويتم تخزينهما محليًا فقط.",
+    "auth-token": "auth_token",
+    "hide-auth-token": "إخفاء auth_token",
+    "show-auth-token": "إظهار auth_token",
+    "ct0": "ct0",
+    "hide-ct0": "إخفاء ct0",
+    "show-ct0": "إظهار ct0",
+    "authenticated-fetching-is-on": "الجلب المصادَق عليه مفعّل",
+    "signed-out-fetching-mode": "وضع الجلب دون تسجيل دخول",
+    "clear": "مسح",
+    "update-auth": "تحديث المصادقة",
+    "saved": "تم الحفظ",
+    "save-auth": "حفظ المصادقة",
+    "done": "تم"
+  },
+  "applyPluginActionResult": {
+    "opened-in-browser": "تم الفتح في المتصفح",
+    "plugin-result-copied": "تم نسخ نتيجة الإضافة",
+    "plugin-result-saved": "تم حفظ نتيجة الإضافة",
+    "plugin-action-completed": "اكتمل إجراء الإضافة"
+  },
+  "usePluginAI": {
+    "custom-endpoint": "نقطة نهاية مخصّصة",
+    "allow-plugin-ai-request": "السماح بطلب الذكاء الاصطناعي للإضافة؟",
+    "the-host-may-relay-this-through-its-configured-b": "قد يمرّر المضيف هذا الطلب عبر الخادم الخلفي المُهيَّأ لديه.",
+    "send-to-ai": "إرسال إلى الذكاء الاصطناعي",
+    "allow-plugin-ai-body": "تطلب الإضافة {{pluginName}} تهيئة الذكاء الاصطناعي \"{{configName}}\" (النموذج {{model}}).\nالوجهة: {{destination}}\n{{relayNote}}\n\nالنظام:\n{{system}}\n\nالمستخدم:\n{{user}}"
+  },
+  "usePluginWebSearch": {
+    "allow-plugin-web-search": "السماح بالبحث على الويب للإضافة؟",
+    "search-query": "استعلام البحث:",
+    "send-search-query": "إرسال استعلام البحث"
+  }
+}

@@ -16,6 +16,7 @@ const SUPPORTED_LANGUAGES = Object.freeze([
   'fr',
   'de',
   'ko',
+  'ar',
 ]);
 
 const DEFAULT_LANGUAGE = 'zh';
@@ -92,12 +93,20 @@ const TRAY_TRANSLATIONS = Object.freeze({
     restartApp: '앱 다시 시작',
     quit: '종료',
   }),
+  ar: Object.freeze({
+    showMainWindow: 'إظهار النافذة الرئيسية',
+    autoLaunch: 'التشغيل عند بدء النظام',
+    closeToTray: 'التصغير إلى علبة النظام عند الإغلاق',
+    restartApp: 'إعادة تشغيل التطبيق',
+    quit: 'إنهاء',
+  }),
 });
 
 const LANGUAGE_MATCHERS = [
   ['zh-TW', /^zh[-_](?:tw|hk|mo|hant)\b/i],
   ['ja', /^ja\b/i],
   ['ko', /^ko\b/i],
+  ['ar', /^ar\b/i],
   ['ru', /^ru\b/i],
   ['fr', /^fr\b/i],
   ['de', /^de\b/i],
