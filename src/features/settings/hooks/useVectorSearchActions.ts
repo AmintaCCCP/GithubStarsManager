@@ -31,6 +31,10 @@ export interface VectorWorkerDraft {
 export interface VectorIndexDraft extends EmbeddingDraft, VectorWorkerDraft {
   indexMode: 'description' | 'readme';
   readmeMaxChars: number;
+  /** 每个 embedding 请求的仓库数（缺省 32） */
+  batchSize?: number;
+  /** 同时发送的 embedding 请求数（缺省 1） */
+  embedConcurrency?: number;
 }
 
 export interface VectorSearchActions {
@@ -226,6 +230,8 @@ export const useVectorSearchActions = (): VectorSearchActions => {
         readmeFetcher: clients.readmeFetcher,
         indexMode: draft.indexMode,
         readmeMaxChars: draft.readmeMaxChars,
+        batchSize: draft.batchSize,
+        embedConcurrency: draft.embedConcurrency,
         incremental,
         ...(incremental ? { formatVersion: currentFormatVersion, currentFormatVersion: EMBEDDING_FORMAT_VERSION } : {}),
         onRepoIndexed: (id) => {
