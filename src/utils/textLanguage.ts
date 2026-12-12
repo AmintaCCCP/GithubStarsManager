@@ -18,7 +18,8 @@ const HAN_PATTERN = /[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]/g;
 const KANA_PATTERN = /[\u3040-\u309F\u30A0-\u30FF\u31F0-\u31FF]/g;
 const HANGUL_PATTERN = /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF]/g;
 const CYRILLIC_PATTERN = /[\u0400-\u04FF]/g;
-const ARABIC_PATTERN = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/g;
+// Arabic letters only: excludes punctuation (e.g. U+060C) and Arabic-Indic digits.
+const ARABIC_PATTERN = /[\u0620-\u064A\u066E-\u06D3\u06FA-\u06FF\u0750-\u077F\u08A0-\u08FF]/g;
 // 拉丁字母：基础区 + 扩展区（法/德/西/葡的变音字母）。
 const LATIN_PATTERN = /[A-Za-z\u00C0-\u024F]/g;
 // 拉丁扩展区（波兰/捷克/土耳其/越南语等）：应用支持的 5 种拉丁语言都不使用。
