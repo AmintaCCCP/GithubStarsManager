@@ -1664,6 +1664,7 @@ ${outputLanguageDirective ? `\n${outputLanguageDirective}` : ''}
       es: 'Spanish',
       ru: 'Russian',
       'zh-TW': 'Traditional Chinese',
+      ar: 'Arabic',
       pt: 'Portuguese',
     };
     const targetName = LANGUAGE_NAMES[targetLanguage] || targetLanguage;

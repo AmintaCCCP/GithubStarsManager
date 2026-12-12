@@ -3,7 +3,7 @@
  * 数据无需迁移），其余为 i18n 扩展语言。语言代码同时作为 i18next 的语言键
  * 与 `src/locales/{code}/` 目录名。
  */
-export type AppLanguage = 'zh' | 'en' | 'ja' | 'es' | 'pt-BR' | 'ru' | 'zh-TW' | 'fr' | 'de' | 'ko';
+export type AppLanguage = 'zh' | 'en' | 'ja' | 'es' | 'pt-BR' | 'ru' | 'zh-TW' | 'fr' | 'de' | 'ko' | 'ar';
 
 export interface LanguageDefinition {
   code: AppLanguage;
@@ -13,6 +13,8 @@ export interface LanguageDefinition {
   englishName: string;
   /** BCP 47 tag，用于 <html lang> 与 Intl 格式化 */
   intlLocale: string;
+  /** 文字方向，用于 <html dir>；缺省为 ltr */
+  dir?: 'ltr' | 'rtl';
 }
 
 export const APP_LANGUAGES: LanguageDefinition[] = [
@@ -26,6 +28,7 @@ export const APP_LANGUAGES: LanguageDefinition[] = [
   { code: 'fr', nativeName: 'Français', englishName: 'French', intlLocale: 'fr' },
   { code: 'de', nativeName: 'Deutsch', englishName: 'German', intlLocale: 'de' },
   { code: 'ko', nativeName: '한국어', englishName: 'Korean', intlLocale: 'ko' },
+  { code: 'ar', nativeName: 'العربية', englishName: 'Arabic', intlLocale: 'ar', dir: 'rtl' },
 ];
 
 export const DEFAULT_LANGUAGE: AppLanguage = 'zh';
@@ -49,6 +52,7 @@ const LANGUAGE_MATCHERS: Array<[AppLanguage, RegExp]> = [
   ['zh-TW', /^zh[-_](?:tw|hk|mo|hant)\b/i],
   ['ja', /^ja\b/i],
   ['ko', /^ko\b/i],
+  ['ar', /^ar\b/i],
   ['ru', /^ru\b/i],
   ['fr', /^fr\b/i],
   ['de', /^de\b/i],

@@ -30,6 +30,12 @@ describe('isLikelySameLanguage', () => {
     expect(isLikelySameLanguage('Быстрая библиотека для сборки', 'en')).toBe(false);
   });
 
+  it('detects Arabic by its script', () => {
+    expect(isLikelySameLanguage('مكتبة سريعة لبناء تطبيقات الويب', 'ar')).toBe(true);
+    expect(isLikelySameLanguage('مكتبة سريعة لبناء تطبيقات الويب', 'en')).toBe(false);
+    expect(isLikelySameLanguage('A blazing fast build tool for modern web apps', 'ar')).toBe(false);
+  });
+
   it('skips English descriptions against the English target', () => {
     expect(isLikelySameLanguage('A blazing fast build tool for modern web apps', 'en')).toBe(true);
     expect(isLikelySameLanguage('The fastest way to build and deploy your apps', 'en')).toBe(true);

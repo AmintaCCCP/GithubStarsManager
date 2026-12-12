@@ -104,6 +104,7 @@ const UI_LANGUAGE_README_PRIORITY: Record<AppLanguage, string[]> = {
   de: ['de', 'en', 'zh', 'zh-cn', 'zh-hans', 'zh-tw', 'zh-hant', 'cn'],
   es: ['es', 'en', 'zh', 'zh-cn', 'zh-hans', 'zh-tw', 'zh-hant', 'cn'],
   'pt-BR': ['pt-br', 'pt', 'en', 'zh', 'zh-cn', 'zh-hans', 'zh-tw', 'zh-hant', 'cn'],
+  ar: ['ar', 'en', 'zh', 'zh-cn', 'zh-hans', 'zh-tw', 'zh-hant', 'cn'],
 };
 
 const getLanguagePriority = (languageCode: string | undefined, uiLanguage: AppLanguage): number => {

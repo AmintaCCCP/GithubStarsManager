@@ -15,11 +15,11 @@ const localesDir = path.join(rootDir, 'src', 'locales');
 
 const argLangs = process.argv.find((a) => a.startsWith('--langs='));
 const argNs = process.argv.find((a) => a.startsWith('--ns='));
-const LANGS = (argLangs ? argLangs.split('=')[1].split(',') : ['ja', 'es', 'pt-BR', 'ru', 'zh-TW', 'fr', 'de', 'ko']);
+const LANGS = (argLangs ? argLangs.split('=')[1].split(',') : ['ja', 'es', 'pt-BR', 'ru', 'zh-TW', 'fr', 'de', 'ko', 'ar']);
 const ONLY_NS = argNs ? argNs.split('=')[1].split(',') : null;
 const FILL = process.argv.includes('--fill');
 
-const GTL = { 'pt-BR': 'pt-BR', 'zh-TW': 'zh-TW', ja: 'ja', es: 'es', ru: 'ru', fr: 'fr', de: 'de', ko: 'ko' };
+const GTL = { 'pt-BR': 'pt-BR', 'zh-TW': 'zh-TW', ja: 'ja', es: 'es', ru: 'ru', fr: 'fr', de: 'de', ko: 'ko', ar: 'ar' };
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
