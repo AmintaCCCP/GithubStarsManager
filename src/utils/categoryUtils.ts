@@ -29,20 +29,26 @@ export const validateCategoryName = (
 };
 
 /**
- * Arabic letters (same ranges as textLanguage.ts), used for the Arabic keyword end guard.
+ * Arabic letters, used for the Arabic word-end guard.
  */
 const ARABIC_LETTER = /[\u0620-\u064A\u066E-\u06D3\u06FA-\u06FF\u0750-\u077F\u08A0-\u08FF]/;
 
 /**
+ * Built-in Arabic keywords whose stem is also the start of a longer, different word.
+ * 'تعليم' (education) must not match 'تعليمات' (instructions). Other keywords, including
+ * user-configured ones, keep plain substring matching so 'تطبيق' still matches 'تطبيقات'.
+ */
+const ARABIC_WORD_END_KEYWORDS = new Set(['تعليم']);
+
+/**
  * Keyword containment used by category matching.
- * Non-Arabic keywords keep the plain substring rule. An Arabic keyword must end a word:
- * the next character may not be an Arabic letter, so 'تعليم' (education) no longer matches
- * 'تعليمات' (instructions). Prefixes such as 'ال' (the) still match.
+ * Keywords in ARABIC_WORD_END_KEYWORDS must end a word: the next character may not be an
+ * Arabic letter. Every other keyword uses a plain substring match.
  */
 export const containsCategoryKeyword = (text: string, keyword: string): boolean => {
   const haystack = text.toLowerCase();
   const needle = keyword.toLowerCase();
-  if (!needle || !ARABIC_LETTER.test(needle)) return haystack.includes(needle);
+  if (!needle || !ARABIC_WORD_END_KEYWORDS.has(needle)) return haystack.includes(needle);
   let from = 0;
   for (;;) {
     const index = haystack.indexOf(needle, from);

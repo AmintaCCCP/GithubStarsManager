@@ -648,6 +648,15 @@ describe('Arabic keyword word-end guard', () => {
     expect(containsCategoryKeyword('تعليمات التثبيت، تعليم', 'تعليم')).toBe(true);
   });
 
+  it('keeps plain substring matching for user-configured Arabic keywords', () => {
+    const customCategory: Category = {
+      id: 'custom-apps', name: 'My Apps', icon: '📦', isCustom: true, keywords: ['تطبيق'],
+    };
+    const repository = { ...baseRepository, ai_tags: ['تطبيقات'] };
+    expect(getAICategory(repository, [customCategory])).toBe('My Apps');
+    expect(containsCategoryKeyword('تطبيقات', 'تطبيق')).toBe(true);
+  });
+
   it('keeps the Design plural and adjective forms matching', () => {
     const keywords = categoryExtraKeywords('design', 'ar');
     for (const tag of ['تصميمات واجهات المستخدم', 'أداة تصميمية', 'تصميم']) {

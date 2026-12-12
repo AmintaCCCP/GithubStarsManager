@@ -46,6 +46,9 @@ describe('isLikelySameLanguage', () => {
     // Several Latin tool names outnumber the Arabic letters: translating is the harmless side
     // (one extra request, no wrong output), so keep this false.
     expect(isLikelySameLanguage('أدوات React و Vue و Angular و Svelte و Next.js لبناء التطبيقات', 'ar')).toBe(false);
+    // Combining marks and other non-letter code points in the Arabic script are not letters.
+    expect(isLikelySameLanguage('中\u0670', 'ar')).toBe(false);
+    expect(isLikelySameLanguage('一个快速构建工具 \u064B\u064C', 'ar')).toBe(false);
   });
 
   it('skips English descriptions against the English target', () => {
