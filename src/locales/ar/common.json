@@ -1,0 +1,18 @@
+{
+  "useForkTimelineActions": {
+    "github-token-not-found-please-login-again": "رمز الوصول لـ GitHub غير موجود. يرجى تسجيل الدخول مرة أخرى.",
+    "fork-owner-not-found-please-login-again": "مالك النسخة المتفرعة غير موجود. يرجى تسجيل الدخول مرة أخرى.",
+    "refresh-completed-found-newcount-new-forks": "تم التحديث! تم العثور على النسخ المتفرعة الجديدة: {{newCount}}",
+    "refresh-completed": "تم التحديث!",
+    "fork-refresh-failed-please-check-your-network-co": "تعذّر تحديث النسخ المتفرعة. يرجى التحقق من اتصالك بالشبكة.",
+    "failed-to-load-branches-please-check-your-networ": "تعذّر تحميل الفروع. يرجى التحقق من اتصالك بالشبكة والمحاولة مرة أخرى.",
+    "v1-is-already-up-to-date": "{{v1}} محدث بالفعل.",
+    "v1-has-been-successfully-updated-from-upstream": "تم تحديث {{v1}} بنجاح من المصدر الأصلي.",
+    "v1-is-not-a-fork-cannot-sync-upstream": "{{v1}} ليس نسخة متفرعة. لا يمكن مزامنة المصدر الأصلي.",
+    "sync-failed-v1-has-merge-conflicts-with-upstream": "تعذّرت المزامنة: {{v1}} به تعارضات دمج مع المصدر الأصلي. يرجى حلها يدويًا.",
+    "sync-failed-message": "تعذّرت المزامنة: {{message}}",
+    "triggered-workflow-workflowname-on-branch-branch": "تم تشغيل سير العمل \"{{workflowName}}\" على الفرع {{branch}}.",
+    "failed-to-run-workflow": "تعذّر تشغيل سير العمل.",
+    "failed-to-load-organizations-please-check-github": "تعذّر تحميل المؤسسات. يرجى التحقق من أذونات رمز الوصول لـ GitHub."
+  }
+}

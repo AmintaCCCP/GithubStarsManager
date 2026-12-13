@@ -1,4 +1,4 @@
-import { de, enUS, es, fr, ja, ko, ptBR, ru, zhCN, zhTW } from 'date-fns/locale';
+import { ar, de, enUS, es, fr, ja, ko, ptBR, ru, zhCN, zhTW } from 'date-fns/locale';
 import type { Locale } from 'date-fns';
 import { languageDefinition, type AppLanguage } from './languages';
 
@@ -25,6 +25,8 @@ export function getDateFnsLocale(language: AppLanguage): Locale {
       return de;
     case 'ko':
       return ko;
+    case 'ar':
+      return ar;
   }
 }
 

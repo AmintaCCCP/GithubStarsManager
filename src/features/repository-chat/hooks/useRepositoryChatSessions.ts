@@ -20,11 +20,11 @@ const createId = (): string => createSecureId('repository-chat');
 /** 会话默认标题集合：历史会话可能以任意语言创建，判断是否默认标题用集合比较 */
 export const DEFAULT_CHAT_TITLES = new Set([
   '新对话', 'New conversation', '新しい会話', 'Nueva conversación', 'Nova conversa',
-  'Новый диалог', '新對話', 'Nouvelle conversation', 'Neue Unterhaltung', '새 대화',
+  'Новый диалог', '新對話', 'Nouvelle conversation', 'Neue Unterhaltung', '새 대화', 'محادثة جديدة',
 ]);
 const DEFAULT_TITLE_BY_LANGUAGE: Record<AppLanguage, string> = {
   zh: '新对话', en: 'New conversation', ja: '新しい会話', es: 'Nueva conversación', 'pt-BR': 'Nova conversa',
-  ru: 'Новый диалог', 'zh-TW': '新對話', fr: 'Nouvelle conversation', de: 'Neue Unterhaltung', ko: '새 대화',
+  ru: 'Новый диалог', 'zh-TW': '新對話', fr: 'Nouvelle conversation', de: 'Neue Unterhaltung', ko: '새 대화', ar: 'محادثة جديدة',
 };
 const defaultTitle = (language: AppLanguage) => DEFAULT_TITLE_BY_LANGUAGE[language] ?? 'New conversation';
 

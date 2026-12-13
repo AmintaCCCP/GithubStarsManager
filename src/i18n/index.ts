@@ -80,7 +80,9 @@ export async function changeAppLanguage(language: AppLanguage): Promise<void> {
   if (requestId !== languageSwitchSeq) return;
   await i18next.changeLanguage(language);
   if (requestId !== languageSwitchSeq) return;
-  document.documentElement.lang = languageDefinition(language).intlLocale;
+  const definition = languageDefinition(language);
+  document.documentElement.lang = definition.intlLocale;
+  document.documentElement.dir = definition.dir ?? 'ltr';
   if (desktopBridge.isSupported()) {
     void desktopBridge.setLanguage(language);
   }

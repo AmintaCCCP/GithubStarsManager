@@ -15,11 +15,11 @@ const localesDir = path.join(rootDir, 'src', 'locales');
 
 const argLangs = process.argv.find((a) => a.startsWith('--langs='));
 const argNs = process.argv.find((a) => a.startsWith('--ns='));
-const LANGS = (argLangs ? argLangs.split('=')[1].split(',') : ['ja', 'es', 'pt-BR', 'ru', 'zh-TW', 'fr', 'de', 'ko']);
+const LANGS = (argLangs ? argLangs.split('=')[1].split(',') : ['ja', 'es', 'pt-BR', 'ru', 'zh-TW', 'fr', 'de', 'ko', 'ar']);
 const ONLY_NS = argNs ? argNs.split('=')[1].split(',') : null;
 const FILL = process.argv.includes('--fill');
 
-const GTL = { 'pt-BR': 'pt-BR', 'zh-TW': 'zh-TW', ja: 'ja', es: 'es', ru: 'ru', fr: 'fr', de: 'de', ko: 'ko' };
+const GTL = { 'pt-BR': 'pt-BR', 'zh-TW': 'zh-TW', ja: 'ja', es: 'es', ru: 'ru', fr: 'fr', de: 'de', ko: 'ko', ar: 'ar' };
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -88,21 +88,33 @@ async function main() {
       let count = 0;
       const jobs = [];
       for (const [component, entries] of Object.entries(zhData)) {
+        if (component === '__proto__' || component === 'constructor' || component === 'prototype') continue;
         out[component] = {};
-        for (const [key, zhValue] of Object.entries(entries)) {
-          const enValue = enData[component]?.[key] ?? zhValue;
-          const currentValue = existing?.[component]?.[key];
-          if (isMostlyAscii(zhValue)) {
-            out[component][key] = enValue;
-            continue;
+        // Walk nested objects leaf by leaf so every leaf is handled on its own.
+        const walk = (zhNode, enNode, curNode, target, trail) => {
+          for (const [key, zhValue] of Object.entries(zhNode)) {
+            // Never copy prototype-changing keys from parsed JSON into the output object.
+            if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
+            const enValue = enNode?.[key] ?? zhValue;
+            const currentValue = curNode?.[key];
+            if (zhValue !== null && typeof zhValue === 'object') {
+              target[key] = Array.isArray(zhValue) ? [] : {};
+              walk(zhValue, enNode?.[key], curNode?.[key], target[key], [...trail, key]);
+              continue;
+            }
+            // --fill must be checked before the ASCII shortcut: keep existing translations.
+            if (FILL && typeof currentValue === 'string' && currentValue !== '' && currentValue !== enValue) {
+              target[key] = currentValue;
+              continue;
+            }
+            if (typeof zhValue === 'string' && isMostlyAscii(zhValue)) {
+              target[key] = enValue;
+              continue;
+            }
+            jobs.push({ target, key, zhValue, enValue });
           }
-          // --fill：已是译文（≠ en 或 zh 本身就是 en 相同值）的跳过
-          if (FILL && typeof currentValue === 'string' && currentValue !== '' && currentValue !== enValue) {
-            out[component][key] = currentValue;
-            continue;
-          }
-          jobs.push({ component, key, zhValue, enValue });
-        }
+        };
+        walk(entries, enData[component], existing?.[component], out[component], []);
       }
       const CONCURRENCY = 2;
       let cursor = 0;
@@ -112,7 +124,7 @@ async function main() {
           cursor += 1;
           const { protectedText, names } = protectPlaceholders(job.zhValue);
           const translated = await translate(protectedText, lang);
-          out[job.component][job.key] = restorePlaceholders(translated, names, job.enValue) || job.enValue;
+          job.target[job.key] = restorePlaceholders(translated, names, job.enValue) || job.enValue;
           count += 1;
           if (count % 100 === 0) console.log(`  ${ns}: ${count}/${jobs.length}`);
           await sleep(150);

@@ -29,6 +29,41 @@ export const validateCategoryName = (
 };
 
 /**
+ * Arabic letters, used for the Arabic word-end guard.
+ */
+const ARABIC_LETTER = /[\u0620-\u064A\u066E-\u06D3\u06FA-\u06FF\u0750-\u077F\u08A0-\u08FF]/;
+const COMBINING_MARK = /\p{M}/u;
+
+/**
+ * Built-in Arabic keywords whose stem is also the start of a longer, different word.
+ * 'تعليم' (education) must not match 'تعليمات' (instructions). Other keywords, including
+ * user-configured ones, keep plain substring matching so 'تطبيق' still matches 'تطبيقات'.
+ */
+const ARABIC_WORD_END_KEYWORDS = new Set(['تعليم']);
+
+/**
+ * Keyword containment used by category matching.
+ * Keywords in ARABIC_WORD_END_KEYWORDS must end a word: the next character may not be an
+ * Arabic letter. Every other keyword uses a plain substring match.
+ */
+export const containsCategoryKeyword = (text: string, keyword: string): boolean => {
+  const haystack = text.toLowerCase();
+  const needle = keyword.toLowerCase();
+  if (!needle || !ARABIC_WORD_END_KEYWORDS.has(needle)) return haystack.includes(needle);
+  let from = 0;
+  for (;;) {
+    const index = haystack.indexOf(needle, from);
+    if (index === -1) return false;
+    // Skip combining marks (harakat such as U+064E) so 'تعليمَات' is still seen as a longer word.
+    let end = index + needle.length;
+    while (end < haystack.length && COMBINING_MARK.test(haystack.charAt(end))) end += 1;
+    const next = haystack.charAt(end);
+    if (!next || !ARABIC_LETTER.test(next)) return true;
+    from = index + 1;
+  }
+};
+
+/**
  * 归一化标签数组：去除前后空白并过滤空白项，避免空白标签匹配任意分类
  */
 const normalizeTags = (tags: string[] | undefined): string[] => {
@@ -64,7 +99,7 @@ export const getAICategory = (repo: Repository, allCategories: Category[]): stri
 
     const hasMatch = repo.ai_tags.some(tag =>
       category.keywords.some(keyword =>
-        tag.toLowerCase().includes(keyword.toLowerCase())
+        containsCategoryKeyword(tag, keyword)
       )
     );
 
@@ -91,7 +126,7 @@ export const getDefaultCategory = (repo: Repository, allCategories: Category[]):
     ].join(' ').toLowerCase();
 
     const hasMatch = category.keywords.some(keyword =>
-      repoText.includes(keyword.toLowerCase())
+      containsCategoryKeyword(repoText, keyword)
     );
 
     if (hasMatch) {
@@ -149,7 +184,7 @@ const tagMatchesCategory = (
 ): boolean => {
   const tagLower = tag.toLowerCase();
   const keywordMatch = getCategoryKeywords(category).some(keyword =>
-    tagLower.includes(keyword.toLowerCase())
+    containsCategoryKeyword(tagLower, keyword)
   );
   if (keywordMatch) return true;
 
@@ -198,7 +233,7 @@ export const matchesCategory = (
   ].join(' ').toLowerCase();
 
   return getCategoryKeywords(category).some(keyword =>
-    repoText.includes(keyword.toLowerCase())
+    containsCategoryKeyword(repoText, keyword)
   );
 };
 
@@ -245,7 +280,7 @@ const matchCustomCategoryByMetadata = (
   const repoText = getRepoText(repository);
   return customCategories.find(category => {
     const keywords = getCategoryKeywords(category);
-    const keywordMatch = keywords.length > 0 && keywords.some(keyword => repoText.includes(keyword.toLowerCase()));
+    const keywordMatch = keywords.length > 0 && keywords.some(keyword => containsCategoryKeyword(repoText, keyword));
     // 无有效关键词时才回退到分类名包含匹配，并保留现有语义
     const nameFallback = keywordMatch === false && keywords.length === 0 && repoText.includes(category.name.toLowerCase());
     return keywordMatch || nameFallback;
@@ -297,7 +332,7 @@ export const resolveCategoryAssignment = (
       category.name.toLowerCase().includes(tag.toLowerCase()) ||
       tag.toLowerCase().includes(category.name.toLowerCase()) ||
       keywords.some(keyword =>
-        tag.toLowerCase().includes(keyword.toLowerCase())
+        containsCategoryKeyword(tag, keyword)
       )
     );
   });
@@ -307,7 +342,7 @@ export const resolveCategoryAssignment = (
     return normalizedTags.some(tag =>
       category.name.toLowerCase() === tag.toLowerCase() ||
       keywords.some(keyword =>
-        tag.toLowerCase().includes(keyword.toLowerCase())
+        containsCategoryKeyword(tag, keyword)
       )
     );
   });

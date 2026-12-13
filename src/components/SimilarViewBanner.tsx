@@ -36,7 +36,7 @@ export const SimilarViewBanner: React.FC<SimilarViewBannerProps> = ({
             {anchorRepoName}
           </span>
           <span>
-            {t('similarViewBanner.text')}
+            {t('similarViewBanner.text', { defaultValue: '' })}
           </span>
         </p>
       </div>

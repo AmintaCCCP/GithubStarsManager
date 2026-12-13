@@ -19,17 +19,17 @@ export const RELEASE_SOURCE_LABELS: Record<ReleaseSourceId, ReleaseSourceLabelEn
   'starred-release-subscription': {
     zh: '星标订阅', en: 'Starred subscriptions', ja: 'スター購読', es: 'Suscripciones de estrellas',
     'pt-BR': 'Assinaturas de estrelas', ru: 'Подписки на звёзды', 'zh-TW': '星標訂閱',
-    fr: 'Abonnements étoiles', de: 'Star-Abos', ko: '스타 구독',
+    fr: 'Abonnements étoiles', de: 'Star-Abos', ko: '스타 구독', ar: 'اشتراكات النجوم',
   },
   'watch-custom-release': {
     zh: 'Watch 仓库', en: 'Watch repositories', ja: 'ウォッチ リポジトリ', es: 'Repositorios watch',
     'pt-BR': 'Repositórios monitorados', ru: 'Watch-репозитории', 'zh-TW': 'Watch 儲存庫',
-    fr: 'Dépôts watch', de: 'Watch-Repositories', ko: '워치 저장소',
+    fr: 'Dépôts watch', de: 'Watch-Repositories', ko: '워치 저장소', ar: 'المستودعات المراقَبة',
   },
   'custom-release': {
     zh: '自定义订阅', en: 'Custom subscriptions', ja: 'カスタム購読', es: 'Suscripciones personalizadas',
     'pt-BR': 'Assinaturas personalizadas', ru: 'Пользовательские подписки', 'zh-TW': '自訂訂閱',
-    fr: 'Abonnements personnalisés', de: 'Benutzerdefinierte Abos', ko: '커스텀 구독',
+    fr: 'Abonnements personnalisés', de: 'Benutzerdefinierte Abos', ko: '커스텀 구독', ar: 'اشتراكات مخصصة',
   },
 };
 

@@ -1,0 +1,81 @@
+{
+  "useAIConfigActions": {
+    "ai-service-connection-successful": "تم الاتصال بخدمة الذكاء الاصطناعي بنجاح!",
+    "ai-service-test-failed-please-check-network-conn": "تعذّر اختبار خدمة الذكاء الاصطناعي. يرجى التحقق من اتصال الشبكة والتهيئة."
+  },
+  "useBackendSettingsActions": {
+    "invalid-backend-url-remote-backends-must-use-htt": "عنوان URL للخادم الخلفي غير صالح: يجب أن تستخدم الخوادم الخلفية البعيدة HTTPS، ولا يُسمح باستخدام HTTP إلا مع localhost.",
+    "backend-connection-failed-please-check-the-serve": "تعذّر الاتصال بالخادم الخلفي. يرجى التحقق من حالة الخادم وصحة المفتاح السري لواجهة API.",
+    "backend-connection-successful": "تم الاتصال بالخادم الخلفي بنجاح!",
+    "backend-not-available": "الخادم الخلفي غير متاح",
+    "partial-sync-failure-v1-failed-v2-succeeded": "المزامنة جزئية. الفاشل: {{v1}}، الناجح: {{v2}}",
+    "synced-to-backend-repos-v1-releases-v2-ai-config": "تمت المزامنة إلى الخادم الخلفي. المستودعات: {{v1}}، والإصدارات: {{v2}}، وتهيئات الذكاء الاصطناعي: {{v3}}، وتهيئات WebDAV: {{v4}}",
+    "sync-failed": "تعذّرت المزامنة",
+    "sync-from-backend": "مزامنة من الخادم الخلفي",
+    "syncing-from-backend-will-overwrite-local-data-c": "ستؤدي المزامنة من الخادم الخلفي إلى استبدال البيانات المحلية. هل تريد المتابعة؟",
+    "synced-from-backend-repos-v1-releases-v2-ai-conf": "تمت المزامنة من الخادم الخلفي. المستودعات: {{v1}}، والإصدارات: {{v2}}، وتهيئات الذكاء الاصطناعي: {{v3}}، وتهيئات WebDAV: {{v4}}",
+    "webdav-sync-conflict-warning": "تتعارض تهيئة WebDAV للمزامنة مع الحساب {{account}}. استخدم مجلدًا فرعيًا منفصلًا لتجنب استبدال النسخ الاحتياطية."
+  },
+  "useBackupActions": {
+    "please-configure-and-activate-webdav-service-fir": "يرجى تهيئة خدمة WebDAV وتفعيلها أولًا.",
+    "data-backup-successful": "تم إنشاء النسخة الاحتياطية للبيانات بنجاح!",
+    "data-backup-failed": "تعذّر إنشاء النسخة الاحتياطية للبيانات!",
+    "backup-failed": "تعذّر إنشاء النسخة الاحتياطية",
+    "restore-data": "استعادة البيانات",
+    "restoring-data-will-overwrite-all-current-data-c": "ستؤدي استعادة البيانات إلى استبدال جميع البيانات الحالية. هل تريد المتابعة؟",
+    "no-backup-files-found": "لم يُعثر على ملفات نسخ احتياطية.",
+    "backup-file-is-empty-cannot-restore": "ملف النسخة الاحتياطية فارغ، ولا يمكن الاستعادة.",
+    "data-restored-from-backup-repositories-v1-releas": "تمت استعادة البيانات من النسخة الاحتياطية. المستودعات: {{v1}}، والإصدارات: {{v2}}، والفئات المخصّصة: {{v3}}.",
+    "restore-failed": "تعذّرت الاستعادة"
+  },
+  "useDesktopActions": {
+    "load-failed": "تعذّر التحميل",
+    "save-failed": "تعذّر الحفظ"
+  },
+  "useGitHubTokenActions": {
+    "please-enter-a-valid-github-access-token": "يرجى إدخال رمز وصول GitHub صالح",
+    "this-token-belongs-to-v1-but-you-are-signed-in-a": "ينتمي هذا الرمز إلى {{v1}}، لكنك مسجّل الدخول باسم {{v2}}. سجّل الخروج أولًا لتبديل الحسابات؛ تُحفظ البيانات المحلية لكل حساب GitHub على حدة.",
+    "failed-to-save-the-new-token-to-the-backend-loca": "تعذّر حفظ الرمز الجديد في الخادم الخلفي. لم يتم تحديث بيانات الاعتماد المحلية. يرجى المحاولة مرة أخرى لاحقًا.",
+    "github-token-updated": "تم تحديث رمز الوصول لـ GitHub",
+    "github-token-has-expired-or-is-invalid": "انتهت صلاحية رمز الوصول لـ GitHub أو أصبح غير صالح.",
+    "update-failed-please-try-again": "تعذّر التحديث. يرجى المحاولة مرة أخرى."
+  },
+  "useMcpActions": {
+    "mcp-server-enabled": "تم تفعيل خادم MCP",
+    "mcp-server-disabled": "تم تعطيل خادم MCP",
+    "mcp-server-enabled-local": "تم تفعيل خادم MCP (محلي)",
+    "backend-or-desktop-client-required-for-mcp": "يتطلب MCP خادمًا خلفيًا أو عميل سطح المكتب.",
+    "operation-failed": "تعذّرت العملية",
+    "enable-mcp-before-resetting-the-token": "فعّل MCP قبل إعادة تعيين الرمز",
+    "reset-mcp-token": "إعادة تعيين رمز MCP",
+    "the-old-token-will-stop-working-immediately-upda": "سيتوقف الرمز القديم عن العمل فورًا. حدّث تهيئة الوكيل. هل تريد المتابعة؟",
+    "token-reset": "تمت إعادة تعيين الرمز",
+    "reset-failed": "تعذّرت إعادة التعيين"
+  },
+  "useNetworkActions": {
+    "save-failed": "تعذّر الحفظ"
+  },
+  "useStarSyncActions": {
+    "not-connected-to-github-yet": "غير متصل بـ GitHub بعد",
+    "push-categories-to-github-lists": "دفع الفئات إلى قوائم GitHub",
+    "push-confirm-body-selected": "الفئات المحددة: {{count}}. سيتم كتابتها في قوائم GitHub التي تحمل الاسم نفسه:\n\n· سيتم استبدال القوائم الموجودة بالاسم نفسه (يتم إزالة المستودعات التي لم تعد مطابقة)\n· سيتم إنشاء القوائم المفقودة (خاصة افتراضيًا)\n· لن يُمس أي قائمة أخرى\n\nهل تريد المتابعة؟",
+    "push-confirm-body": "ستتم كتابة كل فئة محلية (افتراضية ومخصّصة) إلى قائمة GitHub تحمل الاسم نفسه:\n\n· سيتم استبدال القوائم الموجودة بالاسم نفسه (يتم إزالة المستودعات التي لم تعد مطابقة)\n· سيتم إنشاء القوائم المفقودة (خاصة افتراضيًا)\n· تتم إضافة المستودعات إلى القوائم المطابقة لفئتها\n· تُحفظ عضويات القوائم غير المدارة محليًا\n\nهل تريد المتابعة؟"
+  },
+  "useWebDAVActions": {
+    "webdav-url-is-required": "عنوان WebDAV مطلوب",
+    "webdav-url-must-start-with-http-or-https": "يجب أن يبدأ عنوان WebDAV بـ http:// أو https://",
+    "username-is-required": "اسم المستخدم مطلوب",
+    "password-is-required": "كلمة المرور مطلوبة",
+    "path-is-required": "المسار مطلوب",
+    "path-must-start-with": "يجب أن يبدأ المسار بـ /",
+    "custom-user-agent-invalid-chars": "يمكن أن يحتوي User-Agent المخصّص على أحرف Latin-1 فقط",
+    "webdav-connection-successful": "تم الاتصال بـ WebDAV بنجاح!",
+    "webdav-connection-failed-please-check-configurat": "تعذّر الاتصال بـ WebDAV. يرجى التحقق من التهيئة.",
+    "webdav-test-failed": "تعذّر اختبار WebDAV",
+    "webdav-target-conflict": "يستخدم الحساب {{account}} مسار WebDAV هذا بالفعل. استخدم مجلدًا فرعيًا منفصلًا، مثل {{suggestedPath}}، لتجنب الكتابة فوق النسخ الاحتياطية."
+  },
+  "generalPanel": {
+    "account-token-hint": "تم تسجيل الدخول باسم {{login}}. حدّث رمز الوصول المنتهي الصلاحية هنا دون تسجيل الخروج.",
+    "token-hint": "حدّث رمز الوصول المنتهي الصلاحية هنا دون تسجيل الخروج."
+  }
+}
