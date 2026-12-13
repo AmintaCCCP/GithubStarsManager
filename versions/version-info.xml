@@ -816,4 +816,20 @@
     </changelog>
     <downloadUrl>https://github.com/AmintaCCCP/GithubStarsManager/releases/tag/v0.9.2</downloadUrl>
   </version>
+  <version>
+    <number>0.9.3</number>
+    <releaseDate>2026-12-13</releaseDate>
+    <changelog>
+      <item>feat: 新增桌面端 URL Scheme（github-stars-manager://），支持外部应用（如 Papr）一键 Star 仓库与传入文章正文批量提取预览。(PR #656)</item>
+      <item>feat: 新增阿拉伯语（ar）界面语言支持，完整覆盖全部翻译命名空间并支持 RTL 从右到左排版。(PR #665 感谢 @moamen-ui 贡献)</item>
+      <item>feat: 发布页 AI 总结新增基于 IndexedDB 的持久化缓存、自动清理策略与手动重新总结功能。(PR #655)</item>
+      <item>feat: 统一仓库页「已订阅 Release」三来源筛选与多来源提示，补充 Watch 同步范围说明并支持自定义仓库多行批量导入。(PR #646, #648 感谢 @iamvicliu 贡献)</item>
+      <item>feat: 为 Web / Docker 部署模式补充轻量级 Hash URL 路由支持，支持刷新保留视图与浏览器前进/后退导航。(PR #647 感谢 @iamvicliu 贡献)</item>
+      <item>fix: 将窗口绘制探针限制仅在 Windows 运行，彻底修复 macOS（Apple Silicon）打包版约 19 秒点击延迟问题。(PR #651 感谢 @patrickrho-patty 贡献)</item>
+      <item>fix: 为已归档仓库的 Star / 取消 Star 操作增加 403 精准识别与前置守卫提示，并优化向量搜索防 429 雪崩与 invalid_json 清洗。(PR #654, #664)</item>
+      <item>fix: 修复外观微调设置下拉箭头对齐问题、升级颜色选择器并扩展 Design Tokens，统一 Gist 页面排序下拉样式。(PR #632)</item>
+      <item>build: 修复 minimatch 与 tar 开发依赖安全告警，并升级 axios、dompurify、vitest、wrangler 等依赖与 CI 工具链。(PR #634-#642, #650, #657-#658, #660-#661)</item>
+    </changelog>
+    <downloadUrl>https://github.com/AmintaCCCP/GithubStarsManager/releases/tag/v0.9.3</downloadUrl>
+  </version>
 </versions>
