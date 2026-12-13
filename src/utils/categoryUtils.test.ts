@@ -646,6 +646,8 @@ describe('Arabic keyword word-end guard', () => {
     expect(containsCategoryKeyword('e-learning-platform', 'learning')).toBe(true);
     expect(containsCategoryKeyword('تعليمات التثبيت', 'تعليم')).toBe(false);
     expect(containsCategoryKeyword('تعليمات التثبيت، تعليم', 'تعليم')).toBe(true);
+    expect(containsCategoryKeyword('تعليمَات التثبيت', 'تعليم')).toBe(false);
+    expect(containsCategoryKeyword('تعليمَ', 'تعليم')).toBe(true);
   });
 
   it('keeps plain substring matching for user-configured Arabic keywords', () => {

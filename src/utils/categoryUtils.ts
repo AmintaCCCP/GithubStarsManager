@@ -32,6 +32,7 @@ export const validateCategoryName = (
  * Arabic letters, used for the Arabic word-end guard.
  */
 const ARABIC_LETTER = /[\u0620-\u064A\u066E-\u06D3\u06FA-\u06FF\u0750-\u077F\u08A0-\u08FF]/;
+const COMBINING_MARK = /\p{M}/u;
 
 /**
  * Built-in Arabic keywords whose stem is also the start of a longer, different word.
@@ -53,7 +54,10 @@ export const containsCategoryKeyword = (text: string, keyword: string): boolean 
   for (;;) {
     const index = haystack.indexOf(needle, from);
     if (index === -1) return false;
-    const next = haystack.charAt(index + needle.length);
+    // Skip combining marks (harakat such as U+064E) so 'تعليمَات' is still seen as a longer word.
+    let end = index + needle.length;
+    while (end < haystack.length && COMBINING_MARK.test(haystack.charAt(end))) end += 1;
+    const next = haystack.charAt(end);
     if (!next || !ARABIC_LETTER.test(next)) return true;
     from = index + 1;
   }
