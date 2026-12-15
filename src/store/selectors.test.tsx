@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppStoreState } from './types';
-import { selectRepositoryListState } from './selectors';
+import { selectAppShellState, selectRepositoryListState } from './selectors';
 
 interface SelectorTestState {
   repositories: AppStoreState['repositories'];
@@ -57,5 +57,12 @@ describe('typed Store selectors', () => {
     });
 
     expect(renderSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('omits repositories, searchResults, and searchFilters from selectAppShellState', () => {
+    const shell = selectAppShellState(useSelectorTestStore.getState() as unknown as AppStoreState);
+    expect(shell).not.toHaveProperty('repositories');
+    expect(shell).not.toHaveProperty('searchResults');
+    expect(shell).not.toHaveProperty('searchFilters');
   });
 });

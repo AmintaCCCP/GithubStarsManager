@@ -135,27 +135,100 @@ export function inferPlatformsFromRepositoryMetadata(
   return signals;
 }
 
+export type ReleasePlatformInput = Pick<Release, 'repository' | 'assets' | 'published_at'>;
+
+export interface ReleasePlatformIndex {
+  readonly releasesByRepoId: Map<number, ReleasePlatformInput[]>;
+  readonly signalsByRepoId: Map<number, PlatformSignal[]>;
+}
+
+const EMPTY_SIGNALS: PlatformSignal[] = [];
+const EMPTY_RELEASE_PLATFORM_INDEX: ReleasePlatformIndex = {
+  releasesByRepoId: new Map(),
+  signalsByRepoId: new Map(),
+};
+
+const releasePlatformIndexCache = new WeakMap<
+  readonly ReleasePlatformInput[],
+  ReleasePlatformIndex
+>();
+
+const buildReleasePlatformIndex = (
+  releases: readonly ReleasePlatformInput[],
+): ReleasePlatformIndex => {
+  const releasesByRepoId = new Map<number, ReleasePlatformInput[]>();
+  for (const release of releases) {
+    const repoId = release.repository?.id;
+    if (typeof repoId !== 'number') continue;
+    const bucket = releasesByRepoId.get(repoId);
+    if (bucket) {
+      bucket.push(release);
+    } else {
+      releasesByRepoId.set(repoId, [release]);
+    }
+  }
+  return {
+    releasesByRepoId,
+    signalsByRepoId: new Map<number, PlatformSignal[]>(),
+  };
+};
+
 /**
- * 汇总 P1+P2 信号并按展示顺序输出确定性平台列表。
- * 只统计 `release.repository.id === repository.id` 的 release——调用方
- * （useRepositoryPlatforms）传入的是全局 releases 数组，若不过滤，
- * 其它仓库的资产信号会串台到当前仓库的平台列表。
+ * 基于 WeakMap 按 releases 数组引用缓存按 repository.id 分组的索引，
+ * 避免 N 张卡片各自 O(N_releases) 线性扫描全局 releases 数组。
+ */
+export function getCachedReleasePlatformIndex(
+  releases: readonly ReleasePlatformInput[],
+): ReleasePlatformIndex {
+  if (releases.length === 0) {
+    return EMPTY_RELEASE_PLATFORM_INDEX;
+  }
+  const cached = releasePlatformIndexCache.get(releases);
+  if (cached) {
+    return cached;
+  }
+  const index = buildReleasePlatformIndex(releases);
+  releasePlatformIndexCache.set(releases, index);
+  return index;
+}
+
+const getReleasePlatformSignalsFromIndex = (
+  repoId: number,
+  index: ReleasePlatformIndex,
+): PlatformSignal[] => {
+  // 共享空索引是只读单例：往它的 signalsByRepoId 写缓存会让模块级 Map
+  // 随出现过的仓库 id 无限增长（缓存泄漏）。空索引没有 release，直接返回。
+  if (index === EMPTY_RELEASE_PLATFORM_INDEX) {
+    return EMPTY_SIGNALS;
+  }
+  const cached = index.signalsByRepoId.get(repoId);
+  if (cached) {
+    return cached;
+  }
+  const ownReleases = index.releasesByRepoId.get(repoId);
+  if (!ownReleases || ownReleases.length === 0) {
+    index.signalsByRepoId.set(repoId, EMPTY_SIGNALS);
+    return EMPTY_SIGNALS;
+  }
+  const signals = inferPlatformsFromReleases(ownReleases);
+  index.signalsByRepoId.set(repoId, signals);
+  return signals;
+};
+
+/**
+ * 基于预构建的 ReleasePlatformIndex 汇总 P1+P2 信号并按展示顺序输出确定性平台列表。
  * 信号总分达到 PLATFORM_DISPLAY_THRESHOLD 的平台才入选；
  * 没有任何平台达标时回退 ai_platforms（保持旧行为）。
  */
-export function resolveRepositoryPlatforms(
+export function resolveRepositoryPlatformsFromIndex(
   repository: Pick<Repository, 'id' | 'topics' | 'description' | 'language' | 'ai_platforms'>,
-  releases: Array<Pick<Release, 'repository' | 'assets' | 'published_at'>>,
+  index: ReleasePlatformIndex,
 ): string[] {
-  const ownReleases = releases.filter(
-    release => release.repository?.id === repository.id,
-  );
-
   const totals = new Map<string, number>();
-  for (const signal of [
-    ...inferPlatformsFromReleases(ownReleases),
-    ...inferPlatformsFromRepositoryMetadata(repository),
-  ]) {
+  for (const signal of getReleasePlatformSignalsFromIndex(repository.id, index)) {
+    totals.set(signal.platform, (totals.get(signal.platform) ?? 0) + signal.weight);
+  }
+  for (const signal of inferPlatformsFromRepositoryMetadata(repository)) {
     totals.set(signal.platform, (totals.get(signal.platform) ?? 0) + signal.weight);
   }
 
@@ -168,8 +241,26 @@ export function resolveRepositoryPlatforms(
   }
 
   const order = (platform: string) => {
-    const index = PLATFORM_DISPLAY_ORDER.indexOf(platform);
-    return index === -1 ? PLATFORM_DISPLAY_ORDER.length : index;
+    const indexInOrder = PLATFORM_DISPLAY_ORDER.indexOf(platform);
+    return indexInOrder === -1 ? PLATFORM_DISPLAY_ORDER.length : indexInOrder;
   };
   return detected.sort((a, b) => order(a) - order(b));
+}
+
+/**
+ * 汇总 P1+P2 信号并按展示顺序输出确定性平台列表。
+ * 只统计 `release.repository.id === repository.id` 的 release——调用方
+ * （useRepositoryPlatforms）传入的是全局 releases 数组，若不过滤，
+ * 其它仓库的资产信号会串台到当前仓库的平台列表。
+ * 信号总分达到 PLATFORM_DISPLAY_THRESHOLD 的平台才入选；
+ * 没有任何平台达标时回退 ai_platforms（保持旧行为）。
+ */
+export function resolveRepositoryPlatforms(
+  repository: Pick<Repository, 'id' | 'topics' | 'description' | 'language' | 'ai_platforms'>,
+  releases: Array<Pick<Release, 'repository' | 'assets' | 'published_at'>>,
+): string[] {
+  return resolveRepositoryPlatformsFromIndex(
+    repository,
+    getCachedReleasePlatformIndex(releases),
+  );
 }
