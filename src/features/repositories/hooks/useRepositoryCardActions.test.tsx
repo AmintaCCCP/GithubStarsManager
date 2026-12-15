@@ -163,6 +163,9 @@ describe('useRepositoryCardActions', () => {
     mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) => (
       selector ? selector(storeState) : storeState
     )) as typeof useAppStore);
+    Object.assign(mockUseAppStore, {
+      getState: () => storeState,
+    });
     mocks.confirm.mockResolvedValue(true);
     mocks.forceSyncToBackend.mockResolvedValue(undefined);
     mocks.unstarRepository.mockResolvedValue(undefined);
@@ -309,6 +312,30 @@ describe('useRepositoryCardActions', () => {
     expect(storeState.enterSimilarView).toHaveBeenCalledWith([], repository);
     expect(mocks.forceSyncToBackend).not.toHaveBeenCalled();
     expect(mocks.toast).toHaveBeenCalledWith('未找到相似的仓库。', 'info');
+  });
+
+  it('reads the latest repositories snapshot via getState in findSimilar without subscribing to repositories', async () => {
+    mocks.runSimilarRepositoryPipeline.mockResolvedValue({
+      repositories: [],
+      diagnostics: {},
+    });
+    const { result } = renderActions();
+
+    // Update repositories in storeState without rerendering the hook
+    const updatedRepositories = [
+      repository,
+      { ...repository, id: 2, name: 'second-repo', full_name: 'owner/second-repo' },
+    ];
+    storeState = { ...storeState, repositories: updatedRepositories };
+
+    await act(async () => {
+      await result.current.findSimilar();
+    });
+
+    expect(mocks.runSimilarRepositoryPipeline).toHaveBeenCalledWith(expect.objectContaining({
+      source: repository,
+      repositories: updatedRepositories,
+    }));
   });
 
   it('aborts a superseded similar search without entering the view', async () => {

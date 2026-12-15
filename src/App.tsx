@@ -28,7 +28,6 @@ import { PluginPageHost } from './components/PluginPageHost';
 import { DeepLinkHost } from './components/DeepLinkHost';
 import { useBackendLifecycle } from './features/lifecycle/hooks/useBackendLifecycle';
 import { useAICacheMaintenance } from './hooks/useAICacheMaintenance';
-import type { AppState } from './types';
 import { hasActiveSearchFilters } from './utils/repoSearch';
 import { isElectron, loadEncryptedXAuthViaDesktop } from './services/electronProxy';
 import { useT } from './i18n/useT';
@@ -86,35 +85,35 @@ const LazyViewBoundary: React.FC<{ children: React.ReactNode }> = ({ children })
  * Switches between search results and full list based on active search filters.
  */
 const RepositoriesView = React.memo(({
-  repositories,
-  searchResults,
-  searchFilters,
   selectedCategory,
   onCategorySelect
 }: {
-  repositories: AppState['repositories'];
-  searchResults: AppState['searchResults'];
-  searchFilters: AppState['searchFilters'];
   selectedCategory: string;
   onCategorySelect: (category: string) => void;
 }) => {
   const t = useT('app');
-  const isActive = hasActiveSearchFilters(searchFilters);
   const similarView = useAppStore((state) => state.similarView);
   const exitSimilarView = useAppStore((state) => state.exitSimilarView);
   const {
+    repositories,
+    searchResults,
+    searchFilters,
     language,
     customCategories,
     hiddenDefaultCategoryIds,
     defaultCategoryOverrides,
     categoryMatchMode,
   } = useAppStore(useShallow((state) => ({
+    repositories: state.repositories,
+    searchResults: state.searchResults,
+    searchFilters: state.searchFilters,
     language: state.language,
     customCategories: state.customCategories,
     hiddenDefaultCategoryIds: state.hiddenDefaultCategoryIds,
     defaultCategoryOverrides: state.defaultCategoryOverrides,
     categoryMatchMode: state.categoryMatchMode,
   })));
+  const isActive = hasActiveSearchFilters(searchFilters);
   const allCategories = useMemo(
     () => getAllCategories(customCategories, language, hiddenDefaultCategoryIds, defaultCategoryOverrides),
     [customCategories, language, hiddenDefaultCategoryIds, defaultCategoryOverrides]
@@ -344,9 +343,6 @@ function App() {
     themeTokens,
     language,
     hasHydrated,
-    searchResults,
-    searchFilters,
-    repositories,
     setSelectedCategory,
   } = useAppStore(useShallow(selectAppShellState));
 
@@ -452,9 +448,6 @@ function App() {
       case 'repositories':
         return (
           <RepositoriesView
-            repositories={repositories}
-            searchResults={searchResults}
-            searchFilters={searchFilters}
             selectedCategory={selectedCategory}
             onCategorySelect={handleCategorySelect}
           />
@@ -476,7 +469,7 @@ function App() {
       default:
         return null;
     }
-  }, [deferredView, repositories, searchResults, searchFilters, selectedCategory, handleCategorySelect]);
+  }, [deferredView, selectedCategory, handleCategorySelect]);
 
   // Show loading state while store is hydrating to ensure correct theme is applied
   if (!hasHydrated) {

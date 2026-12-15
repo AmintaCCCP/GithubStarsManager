@@ -105,7 +105,6 @@ export const useRepositoryCardActions = ({
     vectorSearchStatus,
     embeddingConfigs,
     activeEmbeddingConfig,
-    repositories,
     enterSimilarView,
     aiConfigs,
     toggleReleaseSubscription: toggleStoreReleaseSubscription,
@@ -123,7 +122,6 @@ export const useRepositoryCardActions = ({
           vectorSearchStatus: state.vectorSearchStatus,
           embeddingConfigs: state.embeddingConfigs,
           activeEmbeddingConfig: state.activeEmbeddingConfig,
-          repositories: state.repositories,
           enterSimilarView: state.enterSimilarView,
           aiConfigs: state.aiConfigs,
           toggleReleaseSubscription: state.toggleReleaseSubscription,
@@ -370,7 +368,7 @@ export const useRepositoryCardActions = ({
         : null;
       const result = await runSimilarRepositoryPipeline({
         source: repository,
-        repositories,
+        repositories: useAppStore.getState().repositories,
         vectorConfig: vectorSearchConfig,
         embeddingClient,
         embeddingConfig: activeConfig,
@@ -414,7 +412,6 @@ export const useRepositoryCardActions = ({
     githubToken,
     isFindingSimilar,
     language,
-    repositories,
     repository,
     toast,
     vectorSearchAvailable,

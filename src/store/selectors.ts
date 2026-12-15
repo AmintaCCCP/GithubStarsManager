@@ -24,9 +24,6 @@ export const selectAppShellState = (state: AppStoreState) => ({
   themeTokens: state.themeTokens,
   language: state.language,
   hasHydrated: state.hasHydrated,
-  searchResults: state.searchResults,
-  searchFilters: state.searchFilters,
-  repositories: state.repositories,
   setSelectedCategory: state.setSelectedCategory,
 });
 
