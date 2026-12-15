@@ -4,6 +4,7 @@ import { getDb } from '../db/connection.js';
 import { encrypt, decrypt } from '../services/crypto.js';
 import { config } from '../config.js';
 import { logger } from '../services/logger.js';
+import { checkSliceNotModified } from '../services/syncRevisions.js';
 
 const router = Router();
 
@@ -217,6 +218,9 @@ router.get('/api/configs/ai', (req, res) => {
   try {
     const db = getDb();
     const shouldDecrypt = req.query.decrypt === 'true';
+    if (checkSliceNotModified(req, res, db, 'ai', shouldDecrypt ? 'd=1' : 'd=0')) {
+      return;
+    }
     const rows = db.prepare('SELECT * FROM ai_configs ORDER BY id ASC').all() as Record<string, unknown>[];
     const configs = rows.map((row) => {
       const { decryptedValue, status } = getMaskedSecretResult({
@@ -311,6 +315,9 @@ router.get('/api/configs/webdav', (req, res) => {
   try {
     const db = getDb();
     const shouldDecrypt = req.query.decrypt === 'true';
+    if (checkSliceNotModified(req, res, db, 'webdav', shouldDecrypt ? 'd=1' : 'd=0')) {
+      return;
+    }
     const rows = db.prepare('SELECT * FROM webdav_configs ORDER BY id ASC').all() as Record<string, unknown>[];
     const configs = rows.map((row) => {
       const { decryptedValue, status } = getMaskedSecretResult({
@@ -519,9 +526,12 @@ router.delete('/api/configs/webdav/:id', (req, res) => {
 // ── Settings ──
 
 // GET /api/settings
-router.get('/api/settings', (_req, res) => {
+router.get('/api/settings', (req, res) => {
   try {
     const db = getDb();
+    if (checkSliceNotModified(req, res, db, 'settings')) {
+      return;
+    }
     const rows = db.prepare('SELECT * FROM settings').all() as Record<string, unknown>[];
     const settings: Record<string, unknown> = {};
 
@@ -596,6 +606,9 @@ router.get('/api/configs/embedding', (req, res) => {
   try {
     const db = getDb();
     const shouldDecrypt = req.query.decrypt === 'true';
+    if (checkSliceNotModified(req, res, db, 'embedding', shouldDecrypt ? 'd=1' : 'd=0')) {
+      return;
+    }
     const rows = db.prepare('SELECT * FROM embedding_configs ORDER BY id ASC').all() as Record<string, unknown>[];
     const configs = rows.map((row) => {
       const { decryptedValue, status } = getMaskedSecretResult({
@@ -685,6 +698,9 @@ router.get('/api/configs/vector-search', (req, res) => {
   try {
     const db = getDb();
     const shouldDecrypt = req.query.decrypt === 'true';
+    if (checkSliceNotModified(req, res, db, 'vectorSearch', shouldDecrypt ? 'd=1' : 'd=0')) {
+      return;
+    }
     const row = db.prepare('SELECT * FROM vector_search_configs WHERE id = ?').get('default') as Record<string, unknown> | undefined;
 
     if (!row) {

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { getDb } from '../db/connection.js';
+import { checkSliceNotModified } from '../services/syncRevisions.js';
 
 const router = Router();
 
@@ -82,6 +83,10 @@ router.get('/api/repositories', (req, res) => {
     const page = Math.max(1, parseInt(req.query.page as string) || 1);
     const limit = Math.min(10000, Math.max(1, parseInt(req.query.limit as string) || 100));
     const search = req.query.search as string | undefined;
+    const variant = `p=${page}:l=${limit}:s=${search ?? ''}`;
+    if (checkSliceNotModified(req, res, db, 'repos', variant)) {
+      return;
+    }
     const offset = (page - 1) * limit;
 
     let sql = 'SELECT * FROM repositories';

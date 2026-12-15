@@ -169,4 +169,41 @@ export function initializeSchema(db: Database.Database): void {
   // 上一次向量索引时采用的 license 值（SPDX id / null）。用于增量谓词判断 license 是否
   // 变化：当期 license 与此值不一致时需重新索引，保证 license 变更能使向量元数据失效。
   addColumnIfMissing(db, 'repositories', 'vector_indexed_license', 'TEXT');
+
+  ensureSyncRevisionsSchema(db);
+}
+
+const SYNC_REVISION_TABLE_MAPPINGS: ReadonlyArray<{ slice: string; table: string }> = [
+  { slice: 'repos', table: 'repositories' },
+  { slice: 'releases', table: 'releases' },
+  { slice: 'ai', table: 'ai_configs' },
+  { slice: 'webdav', table: 'webdav_configs' },
+  { slice: 'embedding', table: 'embedding_configs' },
+  { slice: 'vectorSearch', table: 'vector_search_configs' },
+  { slice: 'settings', table: 'settings' },
+];
+
+export function ensureSyncRevisionsSchema(db: Database.Database): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS sync_revisions (
+      slice TEXT PRIMARY KEY,
+      revision INTEGER NOT NULL DEFAULT 0
+    );
+  `);
+
+  const seedStmt = db.prepare('INSERT OR IGNORE INTO sync_revisions (slice, revision) VALUES (?, 0)');
+  for (const { slice, table } of SYNC_REVISION_TABLE_MAPPINGS) {
+    seedStmt.run(slice);
+    for (const op of ['INSERT', 'UPDATE', 'DELETE'] as const) {
+      const triggerName = `trg_sync_rev_${table}_${op.toLowerCase()}`;
+      db.exec(`
+        CREATE TRIGGER IF NOT EXISTS ${triggerName}
+        AFTER ${op} ON ${table}
+        BEGIN
+          INSERT INTO sync_revisions (slice, revision) VALUES ('${slice}', 1)
+          ON CONFLICT(slice) DO UPDATE SET revision = revision + 1;
+        END;
+      `);
+    }
+  }
 }
