@@ -196,6 +196,11 @@ const getReleasePlatformSignalsFromIndex = (
   repoId: number,
   index: ReleasePlatformIndex,
 ): PlatformSignal[] => {
+  // 共享空索引是只读单例：往它的 signalsByRepoId 写缓存会让模块级 Map
+  // 随出现过的仓库 id 无限增长（缓存泄漏）。空索引没有 release，直接返回。
+  if (index === EMPTY_RELEASE_PLATFORM_INDEX) {
+    return EMPTY_SIGNALS;
+  }
   const cached = index.signalsByRepoId.get(repoId);
   if (cached) {
     return cached;

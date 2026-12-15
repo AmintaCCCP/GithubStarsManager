@@ -1,5 +1,5 @@
 import { Profiler } from 'react';
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.unmock('./store/useAppStore');
@@ -168,6 +168,29 @@ describe('App shell store subscription scoping', () => {
     expect(shellRenderCounts.profileStatusBanners).toBe(0);
     expect(shellRenderCounts.updateNotificationBanner).toBe(0);
     expect(shellRenderCounts.backToTop).toBe(0);
+  });
+
+  it('keeps the repository list updating after subscriptions moved into RepositoriesView', () => {
+    render(<App />);
+
+    expect(screen.getByTestId('mock-repo-list')).toHaveTextContent('2');
+
+    act(() => {
+      useAppStore.getState().setRepositories([
+        makeRepository(1),
+        makeRepository(2),
+        makeRepository(3),
+      ]);
+    });
+
+    expect(screen.getByTestId('mock-repo-list')).toHaveTextContent('3');
+
+    act(() => {
+      useAppStore.getState().setSearchResults([useAppStore.getState().repositories[0]]);
+      useAppStore.getState().setSearchFilters({ query: 'repo-1' });
+    });
+
+    expect(screen.getByTestId('mock-repo-list')).toHaveTextContent('1');
   });
 
   it('does not re-render App shell while on another view (releases) when repositories update', async () => {
