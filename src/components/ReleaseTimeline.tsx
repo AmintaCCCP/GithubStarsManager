@@ -338,7 +338,11 @@ export const ReleaseTimeline: React.FC = () => {
     [releases, resolvedReleaseSources, includePreRelease]
   );
 
+  const currentSystemSelected = selectedFilters.includes(BUILTIN_CURRENT_SYSTEM_FILTER_ID);
+  const currentSystemActive = currentSystemSelected && device.platform !== null;
+
   const hintsByReleaseId = useMemo(() => {
+    if (!currentSystemActive) return new Map<number, RepositoryHints>();
     if (hintsCacheRef.current
       && hintsSourcesUnchanged(hintsCacheRef.current, releases, repositories)) {
       return hintsCacheRef.current.hints;
@@ -380,11 +384,11 @@ export const ReleaseTimeline: React.FC = () => {
     }
     hintsCacheRef.current = { releases, repositories, hints };
     return hints;
-  }, [releases, repositories]);
+  }, [currentSystemActive, releases, repositories]);
 
   const systemEvaluations = useMemo(() => {
     const evaluations = new Map<number, CurrentSystemEvaluation>();
-    if (!device.platform) return evaluations;
+    if (!currentSystemActive || !device.platform) return evaluations;
     const cache = systemEvaluationCacheRef.current;
     const deviceKey = `${device.platform}:${device.architecture ?? 'unknown'}`;
     for (const release of subscribedReleases) {
@@ -419,10 +423,7 @@ export const ReleaseTimeline: React.FC = () => {
       if (!evaluations.has(releaseId)) cache.delete(releaseId);
     }
     return evaluations;
-  }, [subscribedReleases, getDownloadLinks, device, hintsByReleaseId]);
-
-  const currentSystemSelected = selectedFilters.includes(BUILTIN_CURRENT_SYSTEM_FILTER_ID);
-  const currentSystemActive = currentSystemSelected && device.platform !== null;
+  }, [currentSystemActive, subscribedReleases, getDownloadLinks, device, hintsByReleaseId]);
   const effectiveFilterIds = useMemo(
     () => selectedFilters.filter((filterId) =>
       isBuiltinFilterId(filterId)
