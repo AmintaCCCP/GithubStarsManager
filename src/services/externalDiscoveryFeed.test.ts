@@ -321,6 +321,40 @@ describe('external discovery feed', () => {
     expect(result.repos.map((repo) => repo.full_name)).toEqual(['old-org/new-name']);
   });
 
+  it('keeps already resolved entries when the REST recovery for null ones fails', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ repositories: ['owner0/repo-0', 'owner1/moved'] }), { status: 200 })));
+    const graphqlFetchRepositories = vi.fn().mockResolvedValue(new Map([
+      ['owner0/repo-0', { id: 1, name: 'repo-0', full_name: 'owner0/repo-0', description: 'ok' }],
+      ['owner1/moved', null],
+    ]));
+    // 复核请求撞上限流：不该把整批已解析的条目一起丢掉
+    const getRepositoryDetails = vi.fn().mockRejectedValue(new Error('GitHub API rate limit exceeded. Resets at unknown'));
+    const api = { graphqlFetchRepositories, getRepositoryDetails } as unknown as GitHubApiService;
+
+    const result = await loadExternalDiscoveryFeed('https://example.com/feed.json', 'external:partial', api);
+
+    expect(result.repos.map((repo) => repo.full_name)).toEqual(['owner0/repo-0']);
+  });
+
+  it('skips the REST recovery when the quota is inside the low-quota wait window', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ repositories: ['owner0/repo-0', 'owner1/moved'] }), { status: 200 })));
+    const graphqlFetchRepositories = vi.fn().mockResolvedValue(new Map([
+      ['owner0/repo-0', { id: 1, name: 'repo-0', full_name: 'owner0/repo-0', description: 'ok' }],
+      ['owner1/moved', null],
+    ]));
+    const getRepositoryDetails = vi.fn();
+    const api = {
+      graphqlFetchRepositories,
+      getRepositoryDetails,
+      isRateLimitLow: () => true,
+    } as unknown as GitHubApiService;
+
+    const result = await loadExternalDiscoveryFeed('https://example.com/feed.json', 'external:low-quota', api);
+
+    expect(getRepositoryDetails).not.toHaveBeenCalled();
+    expect(result.repos.map((repo) => repo.full_name)).toEqual(['owner0/repo-0']);
+  });
+
   it('throws the standard error when neither GraphQL nor the REST retry resolves the feed entries', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ repositories: ['owner/missing'] }), { status: 200 })));
     const graphqlFetchRepositories = vi.fn().mockResolvedValue(new Map([['owner/missing', null]]));

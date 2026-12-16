@@ -145,13 +145,21 @@ export async function loadExternalDiscoveryFeed(
   } else {
     // GraphQL 的 repository(owner:, name:) 不跟随仓库改名（REST 会 301 到新名），
     // 改名/迁移后的仓库在批量里只拿到 null。这些旧链接在用户 feed 里仍然有效，
-    // 再走一次 REST 补回，否则整条记录会被静默丢弃（每个 null 至多多一次请求）。
+    // 再走一次 REST 补回，否则整条记录会被静默丢弃（每个 null 至多多一次请求，
+    // 条目本身已由解析器去重并按 owner/repo 校验、上限 30 条）。
     const resolved = details;
     const unresolved = names.filter((fullName) => !resolved.get(fullName.toLowerCase()));
-    if (unresolved.length > 0) {
-      const recovered = await fetchExternalFeedDetailsViaRest(unresolved, api, signal);
-      for (const [key, detail] of recovered) {
-        if (detail) resolved.set(key, detail);
+    const quotaTooLowForRecovery = typeof api.isRateLimitLow === 'function' && api.isRateLimitLow();
+    if (unresolved.length > 0 && !quotaTooLowForRecovery) {
+      try {
+        const recovered = await fetchExternalFeedDetailsViaRest(unresolved, api, signal);
+        for (const [key, detail] of recovered) {
+          if (detail) resolved.set(key, detail);
+        }
+      } catch (error) {
+        // 复核只是补救，失败不应丢掉已经批量解析成功的条目；用户中止仍要向上抛。
+        if (signal?.aborted || isGitHubAbortError(error)) throw error;
+        logger.warn('externalDiscoveryFeed', 'REST recovery for unresolved feed entries failed', error);
       }
     }
   }

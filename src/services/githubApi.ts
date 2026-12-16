@@ -518,6 +518,11 @@ export class GitHubApiService {
     return Boolean(this.token.trim() || this.backendUrl);
   }
 
+  /** 是否已进入 makeRequest 的低配额预检区间：此时补全类请求会阻塞到 X-RateLimit-Reset（最长 1 小时）。 */
+  isRateLimitLow(): boolean {
+    return this.rateLimitRemaining !== null && this.rateLimitRemaining < 100 && this.rateLimitReset !== null;
+  }
+
   private getBackendHeaders(): Record<string, string> {
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
@@ -2188,11 +2193,10 @@ export class GitHubApiService {
           }
         }
 
-        // 配额接近耗尽时不再走 REST 兜底：makeRequest 的低配额预检会一直等到
+        // 配额进入低配额预检区间时跳过 REST 兜底：makeRequest 会一直等到
         // X-RateLimit-Reset（最长 1 小时），发现页会卡在加载中。保留 RSS 数据、
-        // 结束本次补全比挂起更可用（阈值与 makeRequest 预检保持一致）。
-        const quotaTooLowForRestFallback = this.rateLimitRemaining !== null && this.rateLimitRemaining < 100;
-        if (needsRestFallback && !quotaTooLowForRestFallback) {
+        // 结束本次补全比挂起更可用。
+        if (needsRestFallback && !this.isRateLimitLow()) {
           const concurrency = Math.min(5, reposNeedUpdate.length);
           let nextIndex = 0;
           let stopped = false;
