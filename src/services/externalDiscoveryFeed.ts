@@ -142,6 +142,18 @@ export async function loadExternalDiscoveryFeed(
 
   if (!details) {
     details = await fetchExternalFeedDetailsViaRest(names, api, signal);
+  } else {
+    // GraphQL 的 repository(owner:, name:) 不跟随仓库改名（REST 会 301 到新名），
+    // 改名/迁移后的仓库在批量里只拿到 null。这些旧链接在用户 feed 里仍然有效，
+    // 再走一次 REST 补回，否则整条记录会被静默丢弃（每个 null 至多多一次请求）。
+    const resolved = details;
+    const unresolved = names.filter((fullName) => !resolved.get(fullName.toLowerCase()));
+    if (unresolved.length > 0) {
+      const recovered = await fetchExternalFeedDetailsViaRest(unresolved, api, signal);
+      for (const [key, detail] of recovered) {
+        if (detail) resolved.set(key, detail);
+      }
+    }
   }
 
   const repos: DiscoveryRepo[] = [];

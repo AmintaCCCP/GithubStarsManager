@@ -336,6 +336,42 @@ describe('GitHubApiService.getTrendingRepositories description source', () => {
     expect(result.repos[0].description).toBeNull();
   });
 
+  it('skips the REST fallback when remaining quota is below the low-quota wait threshold', async () => {
+    const rssXml = buildRssXml(12);
+    let graphqlCalls = 0;
+    let restCalls = 0;
+    // 预检阈值是 remaining < 100 且已知 reset 时间：这时 makeRequest 会一直等到
+    // X-RateLimit-Reset，兜底池的后续波次会把发现页卡在加载中（最长 1 小时）。
+    const resetEpoch = String(Math.floor(Date.now() / 1000) + 3600);
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async (url: string) => {
+      if (isRssFeedUrl(url)) {
+        return { ok: true, status: 200, text: async () => rssXml };
+      }
+      if (url.endsWith('/graphql')) {
+        graphqlCalls++;
+        return {
+          ok: true,
+          status: 200,
+          headers: {
+            get: (name: string) => (name === 'X-RateLimit-Remaining' ? '60' : name === 'X-RateLimit-Reset' ? resetEpoch : null),
+          },
+          json: async () => ({ data: null, errors: [{ message: 'Proxy unsupported' }] }),
+        };
+      }
+      restCalls++;
+      return { ok: true, status: 200, headers: { get: () => null }, json: async () => apiRepoDetail('REST description') };
+    }));
+    const service = new GitHubApiService('token');
+
+    const result = await service.getTrendingRepositories('All', 1, 20, 'weekly');
+
+    expect(graphqlCalls).toBe(1);
+    expect(restCalls).toBe(0);
+    expect(result.repos).toHaveLength(12);
+    // 未补全时保留 RSS 数据；description 仍为 null，不回退 RSS README
+    expect(result.repos[0].description).toBeNull();
+  });
+
   it('rethrows AbortError immediately without falling back to REST', async () => {
     const rssXml = buildRssXml(5);
     let restCalls = 0;

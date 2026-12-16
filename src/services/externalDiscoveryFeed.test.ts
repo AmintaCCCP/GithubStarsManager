@@ -155,6 +155,10 @@ describe('external discovery feed', () => {
           json: async () => ({ data: graphqlData }),
         };
       }
+      if (String(url).includes('/repos/')) {
+        // GraphQL 返回 null 的两条（已删除）走 REST 复核后确认拿不到
+        return { ok: false, status: 404, statusText: 'Not Found', headers: { get: () => null }, json: async () => ({}) };
+      }
       throw new Error(`Unexpected request: ${url}`);
     });
     vi.stubGlobal('fetch', fetchMock);
@@ -170,7 +174,8 @@ describe('external discovery feed', () => {
 
     expect(feedCalls).toHaveLength(1);
     expect(graphqlCalls).toHaveLength(1);
-    expect(restRepoCalls).toHaveLength(0);
+    // GraphQL 为 null 的两条再做一次 REST 复核（改名仓库靠 301 救回），确认 404 后才跳过
+    expect(restRepoCalls).toHaveLength(2);
     expect(result.repos).toHaveLength(28);
     expect(result.totalCount).toBe(28);
     expect(result.hasMore).toBe(false);
@@ -298,14 +303,33 @@ describe('external discovery feed', () => {
     expect(getRepositoryDetails).not.toHaveBeenCalled();
   });
 
-  it('throws the standard error when GraphQL resolves zero repositories for a non-empty feed', async () => {
+  it('retries null GraphQL entries through REST and keeps renamed repositories in the feed', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ repositories: ['old-org/old-name'] }), { status: 200 })));
+    const graphqlFetchRepositories = vi.fn().mockResolvedValue(new Map([['old-org/old-name', null]]));
+    // REST /repos/old-org/old-name 会 301 到新名字，返回的是改名后的仓库
+    const getRepositoryDetails = vi.fn().mockResolvedValue({
+      id: 7,
+      name: 'new-name',
+      full_name: 'old-org/new-name',
+      description: 'moved',
+    });
+    const api = { graphqlFetchRepositories, getRepositoryDetails } as unknown as GitHubApiService;
+
+    const result = await loadExternalDiscoveryFeed('https://example.com/feed.json', 'external:renamed', api);
+
+    expect(getRepositoryDetails).toHaveBeenCalledWith('old-org', 'old-name', undefined);
+    expect(result.repos.map((repo) => repo.full_name)).toEqual(['old-org/new-name']);
+  });
+
+  it('throws the standard error when neither GraphQL nor the REST retry resolves the feed entries', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ repositories: ['owner/missing'] }), { status: 200 })));
     const graphqlFetchRepositories = vi.fn().mockResolvedValue(new Map([['owner/missing', null]]));
-    const getRepositoryDetails = vi.fn();
+    const getRepositoryDetails = vi.fn().mockRejectedValue(new Error('GitHub API error: 404 Not Found'));
     const api = { graphqlFetchRepositories, getRepositoryDetails } as unknown as GitHubApiService;
 
     await expect(loadExternalDiscoveryFeed('https://example.com/feed.json', 'external:empty', api))
       .rejects.toThrow('None of the feed repositories could be loaded from GitHub');
-    expect(getRepositoryDetails).not.toHaveBeenCalled();
+    // null 只代表"这一批没拿到"，改名/可访问性变化仍需 REST 复核一次
+    expect(getRepositoryDetails).toHaveBeenCalledTimes(1);
   });
 });

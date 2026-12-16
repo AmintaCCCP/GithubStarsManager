@@ -2188,7 +2188,11 @@ export class GitHubApiService {
           }
         }
 
-        if (needsRestFallback) {
+        // 配额接近耗尽时不再走 REST 兜底：makeRequest 的低配额预检会一直等到
+        // X-RateLimit-Reset（最长 1 小时），发现页会卡在加载中。保留 RSS 数据、
+        // 结束本次补全比挂起更可用（阈值与 makeRequest 预检保持一致）。
+        const quotaTooLowForRestFallback = this.rateLimitRemaining !== null && this.rateLimitRemaining < 100;
+        if (needsRestFallback && !quotaTooLowForRestFallback) {
           const concurrency = Math.min(5, reposNeedUpdate.length);
           let nextIndex = 0;
           let stopped = false;
