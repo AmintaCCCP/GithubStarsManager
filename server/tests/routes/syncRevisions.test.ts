@@ -287,6 +287,42 @@ describeIfDb('Per-slice sync_revisions, weak ETags, and 304 Not Modified', () =>
     expect(page1.headers.etag).not.toBe(page2.headers.etag);
   });
 
+  it('keeps ETags ASCII-safe for arbitrary query values and varies by profile/auth', async () => {
+    const search = '中文 "quoted", comma';
+    const first = await request(app)
+      .get(`/api/repositories?limit=10&search=${encodeURIComponent(search)}`)
+      .set('Authorization', AUTH_HEADER)
+      .expect(200);
+    expect(first.headers.etag).toMatch(/^W\/"repos:\d+:[A-Za-z0-9_-]+"$/);
+    expect(String(first.headers.vary ?? '').toLowerCase()).toContain('x-gsm-profile');
+    expect(String(first.headers.vary ?? '').toLowerCase()).toContain('authorization');
+
+    const second = await request(app)
+      .get(`/api/repositories?limit=10&search=${encodeURIComponent(search)}`)
+      .set('Authorization', AUTH_HEADER)
+      .set('If-None-Match', first.headers.etag)
+      .expect(304);
+    expect(second.headers.etag).toBe(first.headers.etag);
+
+    const other = await request(app)
+      .get('/api/repositories?limit=10&search=other')
+      .set('Authorization', AUTH_HEADER)
+      .expect(200);
+    expect(other.headers.etag).not.toBe(first.headers.etag);
+
+    const releases = await request(app)
+      .get('/api/releases?limit=10&repo_id=1&unread=%22x%2Cy%22')
+      .set('Authorization', AUTH_HEADER)
+      .expect(200);
+    expect(releases.headers.etag).toMatch(/^W\/"releases:\d+:[A-Za-z0-9_-]+"$/);
+
+    const revisions = await request(app)
+      .get('/api/sync/revisions')
+      .set('Authorization', AUTH_HEADER)
+      .expect(200);
+    expect(String(revisions.headers.vary ?? '').toLowerCase()).toContain('x-gsm-profile');
+  });
+
   it('invalidates ETag after a write and isolates revisions across profiles', async () => {
     const defaultBefore = await request(app)
       .get('/api/sync/revisions')

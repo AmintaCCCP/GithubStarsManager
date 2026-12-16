@@ -751,6 +751,9 @@ class BackendAdapter {
 
     const res = await this.fetchWithTimeout(`${this._backendUrl}/sync/revisions`, {
       headers,
+      // The manifest is tiny and drives conditional requests explicitly; bypass
+      // the browser HTTP cache so 200/304 status codes reach this code directly.
+      cache: 'no-store',
     }, 15000);
 
     if (res.status === 404) {

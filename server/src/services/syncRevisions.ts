@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type Database from 'better-sqlite3';
 import type { Request, Response } from 'express';
 
@@ -56,24 +57,48 @@ export function buildRevisionsEtag(revisions: SyncRevisions): string {
 }
 
 export function buildSliceEtag(slice: SyncSlice, revision: number, variant?: string): string {
-  return variant ? `W/"${slice}:${revision}:${variant}"` : `W/"${slice}:${revision}"`;
+  if (!variant) {
+    return `W/"${slice}:${revision}"`;
+  }
+  // Query variants can contain arbitrary UTF-8 (e.g. Chinese search terms) or
+  // quotes/commas that are illegal or ambiguous in an ETag header. Hash the
+  // variant so the opaque tag stays ASCII-safe and comma-free.
+  const variantHash = createHash('sha256').update(variant).digest('base64url').slice(0, 16);
+  return `W/"${slice}:${revision}:${variantHash}"`;
 }
 
 function normalizeEtagForWeakComparison(tag: string): string {
   return tag.trim().replace(/^W\//, '');
 }
 
+function splitEtagList(header: string): string[] {
+  const candidates: string[] = [];
+  let current = '';
+  let inQuotes = false;
+  for (const ch of header) {
+    if (ch === '"') {
+      inQuotes = !inQuotes;
+    }
+    if (ch === ',' && !inQuotes) {
+      candidates.push(current);
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  candidates.push(current);
+  return candidates.map((candidate) => candidate.trim()).filter(Boolean);
+}
+
 export function matchesIfNoneMatch(ifNoneMatchHeader: string | string[] | undefined, etag: string): boolean {
   if (!ifNoneMatchHeader) return false;
   const raw = Array.isArray(ifNoneMatchHeader) ? ifNoneMatchHeader.join(',') : ifNoneMatchHeader;
-  const trimmed = raw.trim();
-  if (!trimmed) return false;
-  if (trimmed === '*') return true;
+  if (!raw.trim()) return false;
 
   const target = normalizeEtagForWeakComparison(etag);
-  return trimmed
-    .split(',')
-    .some((candidate) => normalizeEtagForWeakComparison(candidate) === target);
+  return splitEtagList(raw).some(
+    (candidate) => candidate === '*' || normalizeEtagForWeakComparison(candidate) === target,
+  );
 }
 
 /**
@@ -96,6 +121,10 @@ export function checkSliceNotModified(
   }
 
   const etag = buildSliceEtag(slice, revision, variant);
+  // Cached responses differ by profile DB and auth context even at the same URL
+  // and revision number, so browser caches must key on these request headers.
+  res.vary('X-GSM-Profile');
+  res.vary('Authorization');
   res.setHeader('ETag', etag);
   res.setHeader('Cache-Control', 'no-cache');
 

@@ -470,6 +470,26 @@ export async function syncFromBackend(options: { force?: boolean } = {}): Promis
       return;
     }
 
+    // Forced pulls must snapshot revisions BEFORE fetching slices. Fetching the
+    // manifest in parallel with slices allows a write that lands between a
+    // slice response and the manifest query to mark stale slice data as current,
+    // so that write would never be pulled. A snapshot taken first can only be
+    // older than the slice data; the next poll then detects the newer revision.
+    if (options.force && canUseRevisions) {
+      try {
+        const revResult = await backend.fetchSyncRevisions();
+        if (revResult.status === 'unsupported') {
+          _revisionsUnsupported = true;
+        } else if (revResult.status === 'ok') {
+          fetchedRevisions = revResult.revisions;
+          fetchedRevisionsEtag = revResult.etag;
+        }
+      } catch {
+        // Keep the forced pull working if the manifest endpoint fails; cached
+        // revisions stay unset and the next poll retries the manifest.
+      }
+    }
+
     const repositoriesBeforeFetch = useAppStore.getState().repositories;
     const [
       reposResult,
@@ -479,7 +499,6 @@ export async function syncFromBackend(options: { force?: boolean } = {}): Promis
       embeddingResult,
       vectorSearchResult,
       settingsResult,
-      forceRevisionsResult,
     ] = await Promise.allSettled([
       needsFetch.repos ? backend.fetchRepositories() : Promise.resolve(null),
       needsFetch.releases ? backend.fetchReleases() : Promise.resolve(null),
@@ -488,17 +507,7 @@ export async function syncFromBackend(options: { force?: boolean } = {}): Promis
       needsFetch.embedding ? backend.fetchEmbeddingConfigs() : Promise.resolve(null),
       needsFetch.vectorSearch ? backend.fetchVectorSearchConfig() : Promise.resolve(null),
       needsFetch.settings ? backend.fetchSettings() : Promise.resolve(null),
-      options.force && canUseRevisions ? backend.fetchSyncRevisions() : Promise.resolve(null),
     ]);
-
-    if (options.force && forceRevisionsResult.status === 'fulfilled' && forceRevisionsResult.value) {
-      if (forceRevisionsResult.value.status === 'unsupported') {
-        _revisionsUnsupported = true;
-      } else if (forceRevisionsResult.value.status === 'ok') {
-        fetchedRevisions = forceRevisionsResult.value.revisions;
-        fetchedRevisionsEtag = forceRevisionsResult.value.etag;
-      }
-    }
 
     const commitSliceRevision = (slice: SyncSlice) => {
       if (fetchedRevisions) {
@@ -1265,7 +1274,9 @@ export function stopAutoSync(unsubscribe?: () => void): void {
  */
 export async function flushAutoSyncBeforeSwitch(timeoutMs = 3000): Promise<void> {
   const pendingSlices = new Set<SyncSlice>(_dirtySlices);
-  const hadPending = pendingSlices.size > 0 || _debounceTimer !== null || _pushPromise !== null;
+  const inFlightPush = _pushPromise;
+  const debouncePending = _debounceTimer !== null;
+  const hadPending = pendingSlices.size > 0 || debouncePending || inFlightPush !== null;
   stopAutoSync();
   if (!hadPending || !backend.isAvailable) return;
 
@@ -1275,8 +1286,14 @@ export async function flushAutoSyncBeforeSwitch(timeoutMs = 3000): Promise<void>
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
+    // If only an in-flight push is pending, wait for that snapshot instead of
+    // requesting another push: with no dirty slices left, pushToBackend would
+    // fall back to uploading all 7 slices on a profile switch.
+    const flushPromise = inFlightPush && pendingSlices.size === 0 && !debouncePending
+      ? inFlightPush
+      : syncToBackend();
     await Promise.race([
-      syncToBackend(),
+      flushPromise,
       new Promise<void>((resolve) => {
         timer = setTimeout(resolve, timeoutMs);
       }),

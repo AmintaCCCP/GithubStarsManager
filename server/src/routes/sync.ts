@@ -13,6 +13,9 @@ router.get('/api/sync/revisions', (req, res) => {
     const db = getDb();
     const revisions = getSyncRevisions(db);
     const etag = buildRevisionsEtag(revisions);
+    // Profile DBs and auth contexts share this URL but not their revisions.
+    res.vary('X-GSM-Profile');
+    res.vary('Authorization');
     res.setHeader('ETag', etag);
     res.setHeader('Cache-Control', 'no-cache');
 

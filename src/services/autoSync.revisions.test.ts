@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Repository } from '../types';
 import {
+  flushAutoSyncBeforeSwitch,
   forceSyncToBackend,
   resetSyncHashes,
   startAutoSync,
@@ -230,6 +231,11 @@ describe('autoSync per-slice revisions, visibility pause, and dirty-slice pushes
 
     await syncFromBackend({ force: true });
 
+    // Revisions must be snapshotted before slice fetches so a concurrent write
+    // cannot be marked as already-seen with stale slice data.
+    expect(backend.fetchSyncRevisions).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(backend.fetchSyncRevisions).mock.invocationCallOrder[0])
+      .toBeLessThan(vi.mocked(backend.fetchRepositories).mock.invocationCallOrder[0]);
     expect(backend.fetchRepositories).toHaveBeenCalledTimes(1);
     expect(backend.fetchReleases).toHaveBeenCalledTimes(1);
     expect(backend.fetchAIConfigs).toHaveBeenCalledTimes(1);
@@ -248,6 +254,38 @@ describe('autoSync per-slice revisions, visibility pause, and dirty-slice pushes
     expect(backend.syncEmbeddingConfigs).toHaveBeenCalledTimes(1);
     expect(backend.syncVectorSearchConfig).toHaveBeenCalledTimes(1);
     expect(backend.syncSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('flushes an in-flight push before profile switch without falling back to a full push', async () => {
+    vi.useFakeTimers();
+    let resolveSettings!: () => void;
+    const settingsPush = new Promise<void>((resolve) => {
+      resolveSettings = resolve;
+    });
+    vi.mocked(backend.syncSettings).mockReturnValueOnce(settingsPush);
+
+    unsubscribe = startAutoSync();
+    useAppStore.setState({ activeAIConfig: 'ai-before-switch' });
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(backend.syncSettings).toHaveBeenCalledTimes(1);
+
+    let flushed = false;
+    const flushPromise = flushAutoSyncBeforeSwitch(1000).then(() => {
+      flushed = true;
+    });
+    await Promise.resolve();
+    expect(flushed).toBe(false);
+
+    resolveSettings();
+    await flushPromise;
+
+    expect(backend.syncSettings).toHaveBeenCalledTimes(1);
+    expect(backend.syncRepositories).not.toHaveBeenCalled();
+    expect(backend.syncReleases).not.toHaveBeenCalled();
+    expect(backend.syncAIConfigs).not.toHaveBeenCalled();
+    expect(backend.syncWebDAVConfigs).not.toHaveBeenCalled();
+    expect(backend.syncEmbeddingConfigs).not.toHaveBeenCalled();
+    expect(backend.syncVectorSearchConfig).not.toHaveBeenCalled();
   });
 
   it('falls back cleanly to the 7-endpoint pull path when /api/sync/revisions returns 404 (unsupported)', async () => {
