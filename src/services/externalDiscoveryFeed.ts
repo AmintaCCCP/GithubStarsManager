@@ -1,10 +1,17 @@
 import type { DiscoveryChannelId, DiscoveryRepo, ExternalFeedKind, PaginatedDiscoveryRepositories } from '../types';
-import type { GitHubApiService } from './githubApi';
+import {
+  isGitHubAbortError,
+  isGitHubRateLimitError,
+  type GitHubApiService,
+  type GitHubRepoDetailRead,
+} from './githubApi';
+import { logger } from './logger';
 import { normalizeDiscoveryFeedUrl, parseDiscoveryFeedRepositories } from '../utils/discoveryFeeds';
 import { parseDiscoveryRssRepositories } from '../utils/discoveryRss';
 
 const MAX_RESPONSE_BYTES = 128_000;
 const FEED_TIMEOUT_MS = 15_000;
+const REST_FALLBACK_CONCURRENCY = 5;
 
 /** Fetch a feed body with a deadline that covers headers and full streamed reading, capped in size. */
 async function fetchFeedBytes(url: string): Promise<Uint8Array> {
@@ -74,6 +81,34 @@ export async function readExternalDiscoveryRssFeed(sourceUrl: string): Promise<s
   return parseDiscoveryRssRepositories(new TextDecoder().decode(bytes));
 }
 
+async function fetchExternalFeedDetailsViaRest(
+  names: string[],
+  api: GitHubApiService,
+  signal?: AbortSignal,
+): Promise<Map<string, GitHubRepoDetailRead | null>> {
+  const details = new Map<string, GitHubRepoDetailRead | null>();
+  for (let start = 0; start < names.length; start += REST_FALLBACK_CONCURRENCY) {
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+    const slice = names.slice(start, start + REST_FALLBACK_CONCURRENCY);
+    const batch = await Promise.all(slice.map(async (fullName) => {
+      const [owner, repo] = fullName.split('/');
+      if (!owner || !repo) return [fullName.toLowerCase(), null] as const;
+      try {
+        return [fullName.toLowerCase(), await api.getRepositoryDetails(owner, repo, signal)] as const;
+      } catch (error) {
+        if (signal?.aborted || isGitHubAbortError(error) || isGitHubRateLimitError(error)) {
+          throw error;
+        }
+        return [fullName.toLowerCase(), null] as const;
+      }
+    }));
+    for (const [key, detail] of batch) {
+      details.set(key, detail);
+    }
+  }
+  return details;
+}
+
 /** Resolve feed links through the existing GitHub API, keeping the feed itself read-only. */
 export async function loadExternalDiscoveryFeed(
   sourceUrl: string,
@@ -85,21 +120,54 @@ export async function loadExternalDiscoveryFeed(
   const names = kind === 'rss'
     ? await readExternalDiscoveryRssFeed(sourceUrl)
     : await readExternalDiscoveryFeed(sourceUrl);
-  const repos: DiscoveryRepo[] = [];
-  for (let start = 0; start < names.length; start += 5) {
-    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-    const batch = await Promise.all(names.slice(start, start + 5).map(async (fullName) => {
-      const [owner, repo] = fullName.split('/');
-      try {
-        return await api.getRepositoryDetails(owner, repo, signal);
-      } catch (error) {
-        if (signal?.aborted) throw error;
-        return null;
+  if (names.length === 0) {
+    return { repos: [], hasMore: false, nextPageIndex: 2, totalCount: 0 };
+  }
+  if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+
+  let details: Map<string, GitHubRepoDetailRead | null> | null = null;
+  const canUseGraphQL = typeof api.graphqlFetchRepositories === 'function'
+    && (typeof api.canUseGraphQL !== 'function' || api.canUseGraphQL());
+
+  if (canUseGraphQL) {
+    try {
+      details = await api.graphqlFetchRepositories(names, { signal });
+    } catch (error) {
+      if (signal?.aborted || isGitHubAbortError(error) || isGitHubRateLimitError(error)) {
+        throw error;
       }
-    }));
-    for (const detail of batch) {
-      if (detail) repos.push({ ...detail, rank: repos.length + 1, channel: channelId, platform: 'All' });
+      logger.warn('externalDiscoveryFeed', 'GraphQL batch enrichment failed, falling back to REST', error);
     }
+  }
+
+  if (!details) {
+    details = await fetchExternalFeedDetailsViaRest(names, api, signal);
+  } else {
+    // GraphQL 的 repository(owner:, name:) 不跟随仓库改名（REST 会 301 到新名），
+    // 改名/迁移后的仓库在批量里只拿到 null。这些旧链接在用户 feed 里仍然有效，
+    // 再走一次 REST 补回，否则整条记录会被静默丢弃（每个 null 至多多一次请求，
+    // 条目本身已由解析器去重并按 owner/repo 校验、上限 30 条）。
+    const resolved = details;
+    const unresolved = names.filter((fullName) => !resolved.get(fullName.toLowerCase()));
+    const quotaTooLowForRecovery = typeof api.isRateLimitLow === 'function' && api.isRateLimitLow();
+    if (unresolved.length > 0 && !quotaTooLowForRecovery) {
+      try {
+        const recovered = await fetchExternalFeedDetailsViaRest(unresolved, api, signal);
+        for (const [key, detail] of recovered) {
+          if (detail) resolved.set(key, detail);
+        }
+      } catch (error) {
+        // 复核只是补救，失败不应丢掉已经批量解析成功的条目；用户中止仍要向上抛。
+        if (signal?.aborted || isGitHubAbortError(error)) throw error;
+        logger.warn('externalDiscoveryFeed', 'REST recovery for unresolved feed entries failed', error);
+      }
+    }
+  }
+
+  const repos: DiscoveryRepo[] = [];
+  for (const fullName of names) {
+    const detail = details.get(fullName.toLowerCase());
+    if (detail) repos.push({ ...detail, rank: repos.length + 1, channel: channelId, platform: 'All' });
   }
   if (names.length > 0 && repos.length === 0) throw new Error('None of the feed repositories could be loaded from GitHub');
   return { repos, hasMore: false, nextPageIndex: 2, totalCount: repos.length };

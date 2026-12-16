@@ -45,6 +45,26 @@ function isTimeoutAbort(error: unknown, parentSignal: AbortSignal | undefined): 
   return (error as { name?: string } | null)?.name === 'AbortError' && !parentSignal?.aborted;
 }
 
+/** 判断错误是否为请求中止（AbortError 或手动抛出的 Aborted）。 */
+export function isGitHubAbortError(error: unknown): boolean {
+  if (typeof DOMException !== 'undefined' && error instanceof DOMException && error.name === 'AbortError') {
+    return true;
+  }
+  if (error instanceof Error) {
+    return error.name === 'AbortError' || error.message === 'Aborted';
+  }
+  return typeof error === 'object' && error !== null && (error as { name?: unknown }).name === 'AbortError';
+}
+
+/** 判断错误是否为 GitHub 配额限流（429 或主/次级限流提示）。 */
+export function isGitHubRateLimitError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  if ((error as { status?: unknown }).status === 429) return true;
+  return /rate limit exceeded/i.test(error.message)
+    || /GitHub API error:\s*429\b/.test(error.message)
+    || /too many requests/i.test(error.message);
+}
+
 /** 退避等待，可被父信号中止。 */
 function delayWithAbort(delayMs: number, signal: AbortSignal | undefined): Promise<void> {
   return new Promise<void>((resolve, reject) => {
@@ -491,6 +511,16 @@ export class GitHubApiService {
 
   setBackendAuthToken(token: string | null): void {
     this.backendAuthToken = token;
+  }
+
+  /** GitHub GraphQL 端点要求鉴权；无 token 且未启用后端代理时跳过 GraphQL 直走 REST 回退。 */
+  canUseGraphQL(): boolean {
+    return Boolean(this.token.trim() || this.backendUrl);
+  }
+
+  /** 是否已进入 makeRequest 的低配额预检区间：此时补全类请求会阻塞到 X-RateLimit-Reset（最长 1 小时）。 */
+  isRateLimitLow(): boolean {
+    return this.rateLimitRemaining !== null && this.rateLimitRemaining < 100 && this.rateLimitReset !== null;
   }
 
   private getBackendHeaders(): Record<string, string> {
@@ -2040,7 +2070,8 @@ export class GitHubApiService {
     platform: DiscoveryPlatform,
     page: number = 1,
     perPage: number = 20,
-    timeRange: TrendingTimeRange = 'weekly'
+    timeRange: TrendingTimeRange = 'weekly',
+    signal?: AbortSignal,
   ): Promise<PaginatedDiscoveryRepositories> {
     const startTime = Date.now();
     const rssUrlMap: Record<TrendingTimeRange, string> = {
@@ -2050,9 +2081,31 @@ export class GitHubApiService {
     };
     const rssUrl = rssUrlMap[timeRange];
 
+    const applyTrendingDetail = (
+      repo: DiscoveryRepo,
+      detail: Pick<
+        GitHubRepoDetailRead,
+        'id' | 'stargazers_count' | 'forks_count' | 'forks' | 'language' | 'topics' | 'created_at' | 'updated_at' | 'pushed_at' | 'description'
+      >,
+    ) => {
+      repo.id = detail.id;
+      repo.stargazers_count = detail.stargazers_count ?? repo.stargazers_count;
+      repo.forks_count = detail.forks_count ?? repo.forks_count;
+      repo.forks = detail.forks ?? repo.forks;
+      repo.language = detail.language ?? repo.language;
+      repo.topics = detail.topics ?? repo.topics;
+      repo.created_at = detail.created_at || repo.created_at;
+      repo.updated_at = detail.updated_at || repo.updated_at;
+      repo.pushed_at = detail.pushed_at || repo.pushed_at;
+      // 仓库描述一律以 GitHub API 为准；null（仓库未填写描述）保持 null，
+      // 由 UI 显示「暂无描述」，不允许回退到 RSS 携带的 README 内容
+      repo.description = detail.description;
+    };
+
     try {
       const response = await fetch(rssUrl, {
-        headers: { 'Accept': 'application/rss+xml, application/xml, text/xml' }
+        headers: { 'Accept': 'application/rss+xml, application/xml, text/xml' },
+        ...(signal ? { signal } : {}),
       });
       if (!response.ok) {
         throw new Error(`RSS fetch failed: ${response.status}`);
@@ -2115,43 +2168,74 @@ export class GitHubApiService {
         });
       }
 
-      // Supplement missing fields via GitHub API
+      // Supplement missing fields via GitHub GraphQL batch (falling back to bounded REST)
       const reposNeedUpdate = repos.filter(r => r.id === 0 || r.stargazers_count === 0 || r.forks_count === 0 || !r.language);
       if (reposNeedUpdate.length > 0) {
-        await Promise.all(reposNeedUpdate.map(async (r) => {
+        let needsRestFallback = !this.canUseGraphQL();
+        if (!needsRestFallback) {
           try {
-            const [owner, repo] = r.full_name.split('/');
-            if (!owner || !repo) return;
-            const data = await this.makeRequest<{
-              id: number;
-              stargazers_count: number;
-              forks_count: number;
-              forks: number;
-              language: string | null;
-              description: string | null;
-              topics: string[];
-              created_at: string;
-              updated_at: string;
-              pushed_at: string;
-            }>(`/repos/${owner}/${repo}`, { operationTag: 'trending' });
-            r.id = data.id;
-            r.stargazers_count = data.stargazers_count ?? r.stargazers_count;
-            r.forks_count = data.forks_count ?? r.forks_count;
-            r.forks = data.forks ?? r.forks;
-            r.language = data.language ?? r.language;
-            r.topics = data.topics ?? r.topics;
-            r.created_at = data.created_at ?? r.created_at;
-            r.updated_at = data.updated_at ?? r.updated_at;
-            r.pushed_at = data.pushed_at ?? r.pushed_at;
-            // 仓库描述一律以 GitHub API 为准；null（仓库未填写描述）保持 null，
-            // 由 UI 显示「暂无描述」，不允许回退到 RSS 携带的 README 内容
-            r.description = data.description;
-          } catch (e) {
-            logger.warn('githubApi', `Failed to fetch repo details for ${r.full_name}`, e);
+            const details = await this.graphqlFetchRepositories(
+              reposNeedUpdate.map(r => r.full_name),
+              { signal },
+            );
+            for (const r of reposNeedUpdate) {
+              const detail = details.get(r.full_name.toLowerCase());
+              if (detail) {
+                applyTrendingDetail(r, detail);
+              }
+            }
+          } catch (error) {
+            if (signal?.aborted || isGitHubAbortError(error) || isGitHubRateLimitError(error)) {
+              throw error;
+            }
+            logger.warn('githubApi', 'GraphQL trending batch enrichment failed, falling back to REST', error);
+            needsRestFallback = true;
           }
-          // Avoid GitHub API rate limiting
-          await new Promise(resolve => setTimeout(resolve, 80));
-        }));
+        }
+
+        // 配额进入低配额预检区间时跳过 REST 兜底：makeRequest 会一直等到
+        // X-RateLimit-Reset（最长 1 小时），发现页会卡在加载中。保留 RSS 数据、
+        // 结束本次补全比挂起更可用。
+        if (needsRestFallback && !this.isRateLimitLow()) {
+          const concurrency = Math.min(5, reposNeedUpdate.length);
+          let nextIndex = 0;
+          let stopped = false;
+          const workers = Array.from({ length: concurrency }, async () => {
+            while (!stopped) {
+              if (signal?.aborted) {
+                stopped = true;
+                throw new DOMException('Aborted', 'AbortError');
+              }
+              const currentIndex = nextIndex++;
+              if (currentIndex >= reposNeedUpdate.length) break;
+              const r = reposNeedUpdate[currentIndex];
+              const [owner, repo] = r.full_name.split('/');
+              if (!owner || !repo) continue;
+              try {
+                const data = await this.makeRequest<{
+                  id: number;
+                  stargazers_count: number;
+                  forks_count: number;
+                  forks: number;
+                  language: string | null;
+                  description: string | null;
+                  topics: string[];
+                  created_at: string;
+                  updated_at: string;
+                  pushed_at: string;
+                }>(`/repos/${owner}/${repo}`, { operationTag: 'trending' }, signal);
+                applyTrendingDetail(r, data);
+              } catch (error) {
+                if (signal?.aborted || isGitHubAbortError(error) || isGitHubRateLimitError(error)) {
+                  stopped = true;
+                  throw error;
+                }
+                logger.warn('githubApi', `Failed to fetch repo details for ${r.full_name}`, error);
+              }
+            }
+          });
+          await Promise.all(workers);
+        }
       }
 
       // Assign rank based on position
@@ -2166,6 +2250,9 @@ export class GitHubApiService {
         totalCount: items.length,
       };
     } catch (error) {
+      if (signal?.aborted || isGitHubAbortError(error) || isGitHubRateLimitError(error)) {
+        throw error;
+      }
       logger.error('githubApi', 'Failed to fetch trending from RSS', error);
       return { repos: [], hasMore: false, nextPageIndex: 1, totalCount: 0 };
     }
