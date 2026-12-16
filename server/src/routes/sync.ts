@@ -3,8 +3,33 @@ import { getDb } from '../db/connection.js';
 import { encrypt, decrypt } from '../services/crypto.js';
 import { config } from '../config.js';
 import { toDisplayPref, DESCRIPTION_DISPLAY_VALUES, TAGS_DISPLAY_VALUES } from './repositories.js';
+import { buildRevisionsEtag, getSyncRevisions, matchesIfNoneMatch } from '../services/syncRevisions.js';
 
 const router = Router();
+
+// GET /api/sync/revisions
+router.get('/api/sync/revisions', (req, res) => {
+  try {
+    const db = getDb();
+    const revisions = getSyncRevisions(db);
+    const etag = buildRevisionsEtag(revisions);
+    // Profile DBs and auth contexts share this URL but not their revisions.
+    res.vary('X-GSM-Profile');
+    res.vary('Authorization');
+    res.setHeader('ETag', etag);
+    res.setHeader('Cache-Control', 'no-cache');
+
+    if (matchesIfNoneMatch(req.headers['if-none-match'], etag)) {
+      res.status(304).end();
+      return;
+    }
+
+    res.json(revisions);
+  } catch (err) {
+    console.error('GET /api/sync/revisions error:', err);
+    res.status(500).json({ error: 'Failed to fetch sync revisions', code: 'FETCH_SYNC_REVISIONS_FAILED' });
+  }
+});
 
 // 控制字符或 Latin-1 以外的码位会被 undici 拒绝，直接拒绝存储
 const sanitizeUserAgent = (value: unknown): string | null =>

@@ -143,6 +143,7 @@ export function createApp(): express.Express {
   app.use(
     cors({
       exposedHeaders: [
+        'ETag',
         'X-Log-Count',
         'Mcp-Session-Id',
         'mcp-session-id',
@@ -159,6 +160,7 @@ export function createApp(): express.Express {
       allowedHeaders: [
         'Content-Type',
         'Authorization',
+        'If-None-Match',
         'X-GSM-Profile',
         'X-MCP-Token',
         'Mcp-Session-Id',

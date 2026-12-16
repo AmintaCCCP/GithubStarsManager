@@ -8,6 +8,22 @@ import { Repository, Release, AIConfig, WebDAVConfig, EmbeddingConfig, VectorSea
 import { useAppStore } from '../store/useAppStore';
 import { isReadmeCandidateItem, type GitHubReadmeCandidateItem } from '../utils/readmeVariants';
 
+export type SyncSlice =
+  | 'repos'
+  | 'releases'
+  | 'ai'
+  | 'webdav'
+  | 'embedding'
+  | 'vectorSearch'
+  | 'settings';
+
+export type SyncRevisions = Record<SyncSlice, number>;
+
+export type SyncRevisionsResult =
+  | { status: 'ok'; revisions: SyncRevisions; etag: string | null }
+  | { status: 'not_modified'; etag: string | null }
+  | { status: 'unsupported' };
+
 interface GitHubContentResponse {
   content?: string;
   encoding?: string;
@@ -724,6 +740,47 @@ class BackendAdapter {
   }
 
   // === Data Sync ===
+
+  async fetchSyncRevisions(ifNoneMatch?: string): Promise<SyncRevisionsResult> {
+    if (!this._backendUrl) throw new Error('Backend not available');
+
+    const headers = this.getAuthHeaders();
+    if (ifNoneMatch) {
+      headers['If-None-Match'] = ifNoneMatch;
+    }
+
+    const res = await this.fetchWithTimeout(`${this._backendUrl}/sync/revisions`, {
+      headers,
+      // The manifest is tiny and drives conditional requests explicitly; bypass
+      // the browser HTTP cache so 200/304 status codes reach this code directly.
+      cache: 'no-store',
+    }, 15000);
+
+    if (res.status === 404) {
+      return { status: 'unsupported' };
+    }
+    const etag = res.headers?.get?.('etag') ?? null;
+    if (res.status === 304) {
+      return { status: 'not_modified', etag };
+    }
+    if (!res.ok) await this.throwTranslatedError(res, 'Fetch sync revisions error');
+
+    const data = await res.json() as Partial<SyncRevisions> | null;
+    if (!data || typeof data !== 'object') {
+      throw new Error('Invalid sync revisions response');
+    }
+
+    const revisions: SyncRevisions = {
+      repos: typeof data.repos === 'number' ? data.repos : 0,
+      releases: typeof data.releases === 'number' ? data.releases : 0,
+      ai: typeof data.ai === 'number' ? data.ai : 0,
+      webdav: typeof data.webdav === 'number' ? data.webdav : 0,
+      embedding: typeof data.embedding === 'number' ? data.embedding : 0,
+      vectorSearch: typeof data.vectorSearch === 'number' ? data.vectorSearch : 0,
+      settings: typeof data.settings === 'number' ? data.settings : 0,
+    };
+    return { status: 'ok', revisions, etag };
+  }
 
   async syncRepositories(repos: Repository[]): Promise<void> {
     if (!this._backendUrl) return;

@@ -270,3 +270,66 @@ describe('backendAdapter 探测源协议（file:// 桌面端不探测同源 /api
     expect(backend.isAvailable).toBe(true);
   });
 });
+
+describe('backendAdapter fetchSyncRevisions', () => {
+  const adapter = backend as unknown as BackendAdapterLike;
+
+  afterEach(() => {
+    vi.mocked(window.fetch).mockReset();
+    adapter._backendUrl = null;
+  });
+
+  it('returns revisions and ETag on 200 OK', async () => {
+    adapter._backendUrl = 'http://localhost:3000/api';
+    const payload = { repos: 2, releases: 1, ai: 0, webdav: 0, embedding: 0, vectorSearch: 0, settings: 3 };
+    vi.mocked(window.fetch).mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => payload,
+      headers: { get: (k: string) => (k.toLowerCase() === 'etag' ? 'W/"revisions:2-1-0-0-0-0-3"' : null), forEach: () => {} },
+      clone: () => ({ text: async () => JSON.stringify(payload) }),
+    } as unknown as Response);
+
+    await expect(backend.fetchSyncRevisions()).resolves.toEqual({
+      status: 'ok',
+      revisions: payload,
+      etag: 'W/"revisions:2-1-0-0-0-0-3"',
+    });
+  });
+
+  it('sends If-None-Match and returns not_modified on 304', async () => {
+    adapter._backendUrl = 'http://localhost:3000/api';
+    const etag = 'W/"revisions:2-1-0-0-0-0-3"';
+    vi.mocked(window.fetch).mockResolvedValue({
+      ok: false,
+      status: 304,
+      headers: { get: (k: string) => (k.toLowerCase() === 'etag' ? etag : null), forEach: () => {} },
+      clone: () => ({ text: async () => '' }),
+    } as unknown as Response);
+
+    await expect(backend.fetchSyncRevisions(etag)).resolves.toEqual({
+      status: 'not_modified',
+      etag,
+    });
+    expect(window.fetch).toHaveBeenCalledWith(
+      'http://localhost:3000/api/sync/revisions',
+      expect.objectContaining({
+        headers: expect.objectContaining({ 'If-None-Match': etag }),
+      }),
+    );
+  });
+
+  it('returns unsupported on 404 for older server fallback', async () => {
+    adapter._backendUrl = 'http://localhost:3000/api';
+    vi.mocked(window.fetch).mockResolvedValue({
+      ok: false,
+      status: 404,
+      headers: { get: () => null, forEach: () => {} },
+      clone: () => ({ text: async () => '' }),
+    } as unknown as Response);
+
+    await expect(backend.fetchSyncRevisions()).resolves.toEqual({
+      status: 'unsupported',
+    });
+  });
+});
