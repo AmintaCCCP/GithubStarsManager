@@ -7,6 +7,14 @@ const PRIOR_TRENDING_SLEEP_MS = 80;
 
 const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+const isRssFeedUrl = (url: string): boolean => {
+  try {
+    return new URL(url).hostname === 'mshibanami.github.io';
+  } catch {
+    return false;
+  }
+};
+
 const makeRssXml = (count: number): string => {
   const items = Array.from({ length: count }, (_, i) => `
   <item>
@@ -77,7 +85,7 @@ describe('Discovery GraphQL batching before-and-after benchmark', () => {
     const graphqlData = makeGraphqlBatchData(20);
 
     vi.stubGlobal('fetch', vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
-      if (url.includes('mshibanami.github.io')) {
+      if (isRssFeedUrl(url)) {
         rssFetchCount++;
         return { ok: true, status: 200, text: async () => rssXml };
       }
