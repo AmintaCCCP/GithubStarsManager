@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3';
-import { initializeSchema, addColumnIfMissing, ensureSyncRevisionsSchema } from './schema.js';
+import { initializeSchema, addColumnIfMissing, ensureSyncRevisionsSchema, ensureSecondaryIndexes } from './schema.js';
 import { logger } from '../services/logger.js';
 
 const migrations: Record<number, (db: Database.Database) => void> = {
@@ -15,6 +15,10 @@ const migrations: Record<number, (db: Database.Database) => void> = {
   },
   4: (db) => {
     ensureSyncRevisionsSchema(db);
+  },
+  5: (db) => {
+    ensureSecondaryIndexes(db);
+    db.exec('ANALYZE');
   },
 };
 

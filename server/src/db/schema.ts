@@ -171,6 +171,26 @@ export function initializeSchema(db: Database.Database): void {
   addColumnIfMissing(db, 'repositories', 'vector_indexed_license', 'TEXT');
 
   ensureSyncRevisionsSchema(db);
+  ensureSecondaryIndexes(db);
+}
+
+export function ensureSecondaryIndexes(db: Database.Database): void {
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_repositories_stargazers_count
+      ON repositories(stargazers_count DESC);
+
+    CREATE INDEX IF NOT EXISTS idx_repositories_full_name_nocase
+      ON repositories(full_name COLLATE NOCASE);
+
+    CREATE INDEX IF NOT EXISTS idx_releases_published_at
+      ON releases(published_at DESC);
+
+    CREATE INDEX IF NOT EXISTS idx_releases_repo_id_published_at
+      ON releases(repo_id, published_at DESC, id DESC);
+
+    CREATE INDEX IF NOT EXISTS idx_releases_is_read_published_at
+      ON releases(is_read, published_at DESC);
+  `);
 }
 
 const SYNC_REVISION_TABLE_MAPPINGS: ReadonlyArray<{ slice: string; table: string }> = [
