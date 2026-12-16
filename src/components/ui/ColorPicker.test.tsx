@@ -313,11 +313,11 @@ describe('ColorPicker', () => {
     const pad = screen.getByRole('slider', { name: 'Saturation and brightness' });
     const padRectSpy = vi.spyOn(pad, 'getBoundingClientRect').mockReturnValue(padRect);
 
-    fireEvent.pointerDown(pad, { clientX: 0, clientY: 0, pointerId: 2 });
+    fireEvent.pointerDown(pad, { clientX: 0, clientY: 0, pointerId: 1 });
     expect(onChangeSpy).toHaveBeenLastCalledWith('#ffffff');
 
-    fireEvent.pointerMove(pad, { clientX: 200, clientY: 100, pointerId: 2 });
-    fireEvent.pointerUp(pad, { clientX: 200, clientY: 100, pointerId: 2 });
+    fireEvent.pointerMove(pad, { clientX: 200, clientY: 100, pointerId: 1 });
+    fireEvent.pointerUp(pad, { clientX: 200, clientY: 100, pointerId: 1 });
     expect(onChangeSpy).toHaveBeenLastCalledWith('#000000');
     padRectSpy.mockRestore();
   });
