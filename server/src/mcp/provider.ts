@@ -99,10 +99,13 @@ export function getLatestRelease(repoId: number): McpReleaseEvidence | null {
   const db = getDb();
   const row = db
     .prepare(
+      // SQLite orders NULLs last under DESC, so this matches
+      // idx_releases_repo_id_published_at(repo_id, published_at DESC, id DESC)
+      // and needs no temp B-tree sort.
       `SELECT id, tag_name, name, html_url, published_at, prerelease, draft
        FROM releases
        WHERE repo_id = ?
-       ORDER BY (published_at IS NULL) ASC, published_at DESC, id DESC
+       ORDER BY published_at DESC, id DESC
        LIMIT 1`
     )
     .get(repoId) as Record<string, unknown> | undefined;
@@ -142,7 +145,7 @@ export function getRepositoryReleases(repoId: number): HealthReleaseInput[] {
       `SELECT repo_id, tag_name, published_at, prerelease
        FROM releases
        WHERE repo_id = ?
-       ORDER BY (published_at IS NULL) ASC, published_at DESC, id DESC
+       ORDER BY published_at DESC, id DESC
        LIMIT ?`
     )
     .all(repoId, MAX_RELEASES_PER_REPO_EVIDENCE) as Array<Record<string, unknown>>;

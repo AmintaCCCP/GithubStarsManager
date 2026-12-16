@@ -372,17 +372,18 @@ describeIfDb('SQLite secondary indexes and migration v5', () => {
     expect(deleteReleasesPlan.join('\n')).toContain('idx_releases_repo_id_published_at');
     expect(deleteReleasesPlan.join('\n')).not.toContain('SCAN releases');
 
-    // 8. MCP getLatestRelease
+    // 8. MCP getLatestRelease (NULLs sort last under DESC, so the composite index order holds)
     const mcpLatestReleasePlan = getQueryPlanDetails(
       db,
       `SELECT id, tag_name, name, html_url, published_at, prerelease, draft
        FROM releases
        WHERE repo_id = ?
-       ORDER BY (published_at IS NULL) ASC, published_at DESC, id DESC
+       ORDER BY published_at DESC, id DESC
        LIMIT 1`,
       [1]
     );
     expect(mcpLatestReleasePlan.join('\n')).toContain('SEARCH releases USING INDEX idx_releases_repo_id_published_at');
+    expect(mcpLatestReleasePlan.join('\n')).not.toContain('USE TEMP B-TREE FOR ORDER BY');
 
     // 9. MCP getRepositoryReleases
     const mcpRepoReleasesPlan = getQueryPlanDetails(
@@ -390,11 +391,20 @@ describeIfDb('SQLite secondary indexes and migration v5', () => {
       `SELECT repo_id, tag_name, published_at, prerelease
        FROM releases
        WHERE repo_id = ?
-       ORDER BY (published_at IS NULL) ASC, published_at DESC, id DESC
+       ORDER BY published_at DESC, id DESC
        LIMIT ?`,
       [1, 500]
     );
     expect(mcpRepoReleasesPlan.join('\n')).toContain('SEARCH releases USING INDEX idx_releases_repo_id_published_at');
+    expect(mcpRepoReleasesPlan.join('\n')).not.toContain('USE TEMP B-TREE FOR ORDER BY');
+
+    // Rows with NULL published_at must still come last (repo 20 has a NULL release).
+    const orderedRows = db
+      .prepare('SELECT published_at FROM releases WHERE repo_id = ? ORDER BY published_at DESC, id DESC')
+      .all(20) as Array<{ published_at: string | null }>;
+    expect(orderedRows.length).toBe(5);
+    expect(orderedRows.at(-1)?.published_at).toBeNull();
+    expect(orderedRows[0]?.published_at).not.toBeNull();
   });
 
   it('allows clean rollback via DROP INDEX IF EXISTS without losing table data', async () => {
