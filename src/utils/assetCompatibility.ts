@@ -375,15 +375,9 @@ function isAlnumCharCode(code: number): boolean {
   return (code >= 97 && code <= 122) || (code >= 48 && code <= 57);
 }
 
-const EMPTY_VARIANTS: string[] = [];
-
 function scanName(name: string, lower = name.toLowerCase()): ScannedName {
   const cached = scanNameCache.get(name);
-  if (cached) {
-    scanNameCache.delete(name);
-    scanNameCache.set(name, cached);
-    return cached;
-  }
+  if (cached) return cached;
   const normalized = normalizeName(lower);
   const tokens: string[] = [];
   const declaredPlatforms = new Set<InstallablePlatform>();
@@ -513,25 +507,23 @@ function scanName(name: string, lower = name.toLowerCase()): ScannedName {
     hasStore = true;
   }
 
-  let variants = EMPTY_VARIANTS;
+  // Always allocate: exposing a shared empty array through cached scan results
+  // lets one consumer mutate the "empty" variants of every other asset.
+  const variants: string[] = [];
   let variantScore = 0;
   let variantTie = 0;
-  if (hasServerComponent || hasCli || hasPacked || hasUnsigned || hasReduced
-    || hasNoUpdate || hasDebugBuild || hasStore || hasMusl || hasGnuWindows) {
-    variants = [];
-    if (hasServerComponent) { variants.push('server-component'); variantScore += 1; }
-    if (hasCli) { variants.push('cli'); variantScore += 1; }
-    if (hasPacked) { variants.push('packed'); variantScore += 1; }
-    // Unsigned remains a variant for explanation, but does not jump ahead of a
-    // separate package form solely because of this flag.
-    if (hasUnsigned) { variants.push('unsigned'); variantTie += 1; }
-    if (hasReduced) { variants.push('reduced'); variantScore += 1; }
-    if (hasNoUpdate) { variants.push('no-update'); variantTie += 1; }
-    if (hasDebugBuild) { variants.push('debug-build'); variantScore += 2; }
-    if (hasStore) { variants.push('store', 'google-play'); variantScore += 1; }
-    if (hasMusl) { variants.push('musl'); variantScore += 1; }
-    if (hasGnuWindows) { variants.push('gnu-windows'); variantScore += 1; }
-  }
+  if (hasServerComponent) { variants.push('server-component'); variantScore += 1; }
+  if (hasCli) { variants.push('cli'); variantScore += 1; }
+  if (hasPacked) { variants.push('packed'); variantScore += 1; }
+  // Unsigned remains a variant for explanation, but does not jump ahead of a
+  // separate package form solely because of this flag.
+  if (hasUnsigned) { variants.push('unsigned'); variantTie += 1; }
+  if (hasReduced) { variants.push('reduced'); variantScore += 1; }
+  if (hasNoUpdate) { variants.push('no-update'); variantTie += 1; }
+  if (hasDebugBuild) { variants.push('debug-build'); variantScore += 2; }
+  if (hasStore) { variants.push('store', 'google-play'); variantScore += 1; }
+  if (hasMusl) { variants.push('musl'); variantScore += 1; }
+  if (hasGnuWindows) { variants.push('gnu-windows'); variantScore += 1; }
 
   let nonUniversalArchCount = 0;
   for (const arch of declaredArchitectures) {
@@ -573,8 +565,10 @@ function scanName(name: string, lower = name.toLowerCase()): ScannedName {
     variantTie,
   };
   if (scanNameCache.size >= SCAN_NAME_CACHE_LIMIT) {
-    const oldestKey = scanNameCache.keys().next().value;
-    if (oldestKey !== undefined) scanNameCache.delete(oldestKey);
+    // Clearing is far cheaper than evicting entries one by one at capacity:
+    // per-insert `delete(oldest)` turns every cold scan into a slow Map update
+    // and can be an order of magnitude slower than rebuilding the cache.
+    scanNameCache.clear();
   }
   scanNameCache.set(name, result);
   return result;
@@ -991,8 +985,8 @@ export function evaluateCurrentSystem(
   if (hasUnlabelledArchCandidate) {
     const siblingArchIndex = new Map<string, Set<InstallableArchitecture>>();
     for (const sibling of classified) {
-      if (sibling.nonInstallable || !sibling.platform || !sibling.packageInfo
-        || sibling.archSource !== 'declared' || !sibling.architecture) continue;
+      if (sibling.nonInstallable || sibling.incompatibleDetail || !sibling.platform
+        || !sibling.packageInfo || sibling.archSource !== 'declared' || !sibling.architecture) continue;
       const key = `${sibling.platform}\0${sibling.packageInfo.packageType}\0${productStem(sibling.scan)}`;
       let archs = siblingArchIndex.get(key);
       if (!archs) {
