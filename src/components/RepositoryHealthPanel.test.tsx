@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Release, Repository } from '../types';
@@ -58,17 +58,23 @@ describe('RepositoryHealthPanel', () => {
   });
 
   it('相对时间跟随 language 使用对应 date-fns locale', async () => {
-    render(
-      <RepositoryHealthPanel
-        repository={makeRepo({ created_at: '2020-09-17T00:00:00.000Z' })}
-        releases={[release]}
-        language="ja"
-      />,
-    );
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-09-17T00:00:00.000Z'));
+    try {
+      render(
+        <RepositoryHealthPanel
+          repository={makeRepo({ created_at: '2020-09-17T00:00:00.000Z' })}
+          releases={[release]}
+          language="ja"
+        />,
+      );
 
-    await expandPanel();
-    // language 只驱动 date-fns；ja locale 用「約N年前」，可与中文「约N年前」区分。
-    expect(screen.getByText(/約\d+(\.\d+)?年前/)).toBeInTheDocument();
+      await expandPanel();
+      // language 只驱动 date-fns；ja locale 用「約N年前」，可与中文「约N年前」区分。
+      expect(screen.getByText(/約\d+(\.\d+)?年前/)).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('按固定四个分组展示事实', async () => {

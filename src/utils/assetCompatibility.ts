@@ -104,6 +104,85 @@ const KNOWN_SIGNATURE_EXTENSIONS = new Set(['sig', 'asc', 'minisig', 'p7s', 'pem
 const KNOWN_DEBUG_EXTENSIONS = new Set(['pdb', 'dsym', 'dbg', 'debug']);
 const KNOWN_UPDATE_EXTENSIONS = new Set(['yml', 'yaml', 'json', 'jsonl', 'xml', 'blockmap', 'zsync', 'asar', 'nupkg', 'delta']);
 const KNOWN_LIBRARY_EXTENSIONS = new Set(['whl', 'gem', 'crate', 'nupkg', 'jar', 'vsix', 'xpi', 'crx', 'aab']);
+const KNOWN_DOCUMENT_MIME_TYPES = new Set(['application/pdf', 'text/markdown', 'text/html']);
+const GENERIC_MIME_TYPES = new Set([
+  'application/zip',
+  'application/x-zip-compressed',
+  'application/octet-stream',
+  'application/gzip',
+]);
+const COMPOUND_EXTENSIONS: readonly string[] = [
+  '.tar.gz',
+  '.tar.xz',
+  '.tar.bz2',
+  '.tar.zst',
+  '.app.zip',
+  '.app.tar.gz',
+];
+const SERVER_VARIANT_TOKENS = new Set(['reh', 'server', 'headless', 'daemon', 'agent']);
+const REDUCED_VARIANT_TOKENS = new Set(['minimal', 'minimalist', 'lite', 'slim']);
+const ANDROID_UNIVERSAL_PACKAGES = new Set(['apk', 'xapk', 'apks']);
+const ARCHITECTURE_TOKENS = new Set([
+  'x86x64', 'x64', 'amd64', 'x86',
+  'arm64', 'arm64e', 'arm64v8', 'aarch64',
+  'ia32', '386', '32bit', '64bit',
+  'universal', 'universal2', 'multiarch',
+  'fat', 'allarch', 'arm32v7',
+]);
+const MACOS_PACKAGE_RANK: ReadonlyMap<string, number> = new Map([
+  ['dmg', 0],
+  ['pkg', 1],
+  ['app-archive', 2],
+  ['raw-binary', 3],
+  ['zip', 4],
+  ['tar', 5],
+  ['compressed-binary', 6],
+]);
+const WINDOWS_PACKAGE_RANK: ReadonlyMap<string, number> = new Map([
+  ['msi', 3],
+  ['msix', 4],
+  ['raw-binary', 5],
+  ['7z', 6],
+  ['zip', 7],
+  ['rar', 8],
+]);
+const LINUX_PACKAGE_RANK: ReadonlyMap<string, number> = new Map([
+  ['appimage', 0],
+  ['deb', 1],
+  ['rpm', 2],
+  ['flatpak', 3],
+  ['snap', 4],
+  ['pacman', 5],
+  ['raw-binary', 6],
+  ['tar', 7],
+  ['zip', 8],
+  ['compressed-binary', 9],
+]);
+const ANDROID_PACKAGE_RANK: ReadonlyMap<string, number> = new Map([
+  ['apk', 0],
+  ['xapk', 1],
+  ['apks', 2],
+]);
+const PLATFORM_NAME_PATTERN = /\b(?:windows|macos|linux|android)\b/;
+const RAW_BINARY_PACKAGE_INFO: PackageInfo = {
+  packageType: 'raw-binary',
+  extension: '',
+  decisivePlatform: null,
+};
+const CHECKSUM_NAME_PATTERN = /(?:^|[^a-z0-9])(?:checksums?|sha\d*sums?|sha2-\d+sums|md5sums?)(?=$|[^a-z0-9])/;
+const ARCHIVE_SIGNATURE_PATTERN = /\.(?:sig|asc|minisig|p7s)\.(?:zip|7z|tar\.gz|tgz)$/;
+const ARCHIVE_DEBUG_PATTERN = /\.(?:pdb|dsym|dbg|debug)\.(?:zip|7z|tar\.gz|tgz)$/;
+const DEBUG_NAME_PATTERN = /(?:^|[^a-z0-9])(?:dsym|symbols?|debuginfo|dbgsym)(?=$|[^a-z0-9])/;
+const SBOM_NAME_PATTERN = /(?:^|[^a-z0-9])(?:sbom|spdx|cyclonedx|attestation|provenance|intoto)(?=$|[^a-z0-9])/;
+const ARCHIVE_UPDATE_PATTERN = /\.(?:blockmap|zsync|asar)\.(?:zip|7z|tar\.gz|tgz)$/;
+const LATEST_YAML_PATTERN = /(?:^|[/\\])latest(?:-[a-z0-9]+)?\.ya?ml$/;
+const SOURCE_NAME_PATTERN = /(?:^|[^a-z0-9])(?:source|src|sources)(?:[^a-z0-9]|$)/;
+const ARCHIVE_WRAPPER_EXTENSIONS = new Set(['zip', '7z', 'tar.gz', 'tgz']);
+const SOURCE_ARCHIVE_EXTENSIONS = new Set(['tar.gz', 'tgz', 'tar.xz', 'tar.bz2', 'zip']);
+const NORMALIZE_PATTERN = /x86[-_]64|arm[-_]64|aarch[-_]64|arm[-_]32|apple[-_]?silicon|64[-_]?bit|32[-_]?bit/g;
+const DISTRO_TOKEN_PATTERN = /^(?:fc\d+|el\d+)$/;
+const I386_PATTERN = /^i[3-6]86$/;
+const M_CHIP_PATTERN = /^m[1-4]$/;
 
 interface PackageInfo {
   packageType: string;
@@ -158,9 +237,13 @@ const PACKAGE_TYPE_ENTRIES: PackageTypeEntry[] = [
   { suffix: '.zst', packageType: 'compressed-binary', decisivePlatform: null },
 ];
 
-const PACKAGE_TYPES = [...PACKAGE_TYPE_ENTRIES].sort(
-  (left, right) => right.suffix.length - left.suffix.length,
+const PACKAGE_INFO_BY_EXTENSION: ReadonlyMap<string, PackageTypeEntry> = new Map(
+  PACKAGE_TYPE_ENTRIES.map((entry) => [entry.suffix.slice(1), entry]),
 );
+const APP_TAR_GZ_INFO = PACKAGE_INFO_BY_EXTENSION.get('app.tar.gz')!;
+const APP_ZIP_INFO = PACKAGE_INFO_BY_EXTENSION.get('app.zip')!;
+const PKG_TAR_ZST_INFO = PACKAGE_INFO_BY_EXTENSION.get('pkg.tar.zst')!;
+const PKG_TAR_XZ_INFO = PACKAGE_INFO_BY_EXTENSION.get('pkg.tar.xz')!;
 
 interface ScannedName {
   normalized: string;
@@ -181,19 +264,26 @@ interface ScannedName {
 const SCAN_NAME_CACHE_LIMIT = 5000;
 const scanNameCache = new Map<string, ScannedName>();
 
-function fileExtension(name: string): string {
-  const lower = name.toLowerCase();
-  const compound = ['.tar.gz', '.tar.xz', '.tar.bz2', '.tar.zst', '.app.zip', '.app.tar.gz']
-    .find((suffix) => lower.endsWith(suffix));
-  if (compound) return compound.slice(1);
+function fileExtensionFromLower(lower: string): string {
+  for (let i = 0; i < COMPOUND_EXTENSIONS.length; i++) {
+    const suffix = COMPOUND_EXTENSIONS[i];
+    if (lower.endsWith(suffix)) return suffix.slice(1);
+  }
   const index = lower.lastIndexOf('.');
   return index >= 0 ? lower.slice(index + 1) : '';
 }
 
-function detectPackageInfo(name: string): PackageInfo | null {
-  const lower = name.toLowerCase();
-  const found = PACKAGE_TYPES.find((entry) => lower.endsWith(entry.suffix));
-  return found ? { ...found } : null;
+function fileExtension(name: string): string {
+  return fileExtensionFromLower(name.toLowerCase());
+}
+
+function detectPackageInfo(lower: string, extension: string): PackageInfo | null {
+  if (!extension) return null;
+  if (extension === 'tar.gz' && lower.endsWith('.app.tar.gz')) return APP_TAR_GZ_INFO;
+  if (extension === 'zip' && lower.endsWith('.app.zip')) return APP_ZIP_INFO;
+  if (extension === 'tar.zst' && lower.endsWith('.pkg.tar.zst')) return PKG_TAR_ZST_INFO;
+  if (extension === 'tar.xz' && lower.endsWith('.pkg.tar.xz')) return PKG_TAR_XZ_INFO;
+  return PACKAGE_INFO_BY_EXTENSION.get(extension) ?? null;
 }
 
 function basename(url: string): string {
@@ -211,154 +301,253 @@ function displayName(link: AssetLinkInput): string {
   return fileExtension(fromUrl) ? fromUrl : link.name;
 }
 
-function sourceArchiveReason(name: string): boolean {
-  const lower = name.toLowerCase();
-  if (/源码/.test(name)) return true;
-  if (!/\.(?:tar\.gz|tgz|tar\.xz|tar\.bz2|zip)$/.test(lower)) return false;
-  return /(?:^|[^a-z0-9])(?:source|src|sources)(?:[^a-z0-9]|$)/.test(lower);
+function sourceArchiveReason(lower: string, extension: string): boolean {
+  if (lower.includes('源码')) return true;
+  if (!SOURCE_ARCHIVE_EXTENSIONS.has(extension)) return false;
+  return SOURCE_NAME_PATTERN.test(lower);
 }
 
-function nonInstallableReason(name: string, contentType: string | undefined, isSourceCode: boolean): NonInstallableReason | null {
+function nonInstallableReason(
+  lower: string,
+  extension: string,
+  contentType: string | undefined,
+  isSourceCode: boolean,
+): NonInstallableReason | null {
   if (isSourceCode) return 'source-archive';
-  const lower = name.toLowerCase();
-  const extension = fileExtension(lower);
-  const type = (contentType ?? '').toLowerCase();
+  const type = contentType ? contentType.toLowerCase() : '';
 
   if (KNOWN_IMAGES.has(extension) || KNOWN_VIDEO_AUDIO.has(extension)
-    || type.startsWith('image/') || type.startsWith('video/') || type.startsWith('audio/')) {
+    || (type && (type.startsWith('image/') || type.startsWith('video/') || type.startsWith('audio/')))) {
     return 'media';
   }
-  if (KNOWN_DOCUMENTS.has(extension) || ['application/pdf', 'text/markdown', 'text/html'].includes(type)) {
+  if (KNOWN_DOCUMENTS.has(extension) || (type && KNOWN_DOCUMENT_MIME_TYPES.has(type))) {
     return 'document';
   }
   if (KNOWN_CHECKSUM_EXTENSIONS.has(extension)
-    || /(?:^|[^a-z0-9])(?:checksums?|sha\d*sums?|sha2-\d+sums|md5sums?)(?=$|[^a-z0-9])/.test(lower)
-    || /\.sha256\.txt$/.test(lower)) {
+    || CHECKSUM_NAME_PATTERN.test(lower)
+    || (extension === 'txt' && lower.endsWith('.sha256.txt'))) {
     return 'checksum';
   }
-  if (KNOWN_SIGNATURE_EXTENSIONS.has(extension) || /\.sig$/.test(lower)
-    || /\.(?:sig|asc|minisig|p7s)\.(?:zip|7z|tar\.gz|tgz)$/.test(lower)) return 'signature';
+  const isArchiveWrapper = ARCHIVE_WRAPPER_EXTENSIONS.has(extension);
+  if (KNOWN_SIGNATURE_EXTENSIONS.has(extension)
+    || (isArchiveWrapper && ARCHIVE_SIGNATURE_PATTERN.test(lower))) {
+    return 'signature';
+  }
   if (KNOWN_DEBUG_EXTENSIONS.has(extension)
-    || /\.(?:pdb|dsym|dbg|debug)\.(?:zip|7z|tar\.gz|tgz)$/.test(lower)
-    || /(?:^|[^a-z0-9])(?:dsym|symbols?|debuginfo|dbgsym)(?=$|[^a-z0-9])/.test(lower)) {
+    || (isArchiveWrapper && ARCHIVE_DEBUG_PATTERN.test(lower))
+    || DEBUG_NAME_PATTERN.test(lower)) {
     return 'debug-symbols';
   }
-  if (/(?:^|[^a-z0-9])(?:sbom|spdx|cyclonedx|attestation|provenance|intoto)(?=$|[^a-z0-9])/.test(lower)) {
+  if (SBOM_NAME_PATTERN.test(lower)) {
     return 'sbom-attestation';
   }
   if (KNOWN_UPDATE_EXTENSIONS.has(extension)
-    || /\.asar\.gz$/.test(lower)
-    || /\.(?:blockmap|zsync|asar)\.(?:zip|7z|tar\.gz|tgz)$/.test(lower)
+    || (extension === 'gz' && lower.endsWith('.asar.gz'))
+    || (isArchiveWrapper && ARCHIVE_UPDATE_PATTERN.test(lower))
     || lower === 'releases' || lower === '_update_spec'
-    || /(?:^|[/\\])latest(?:-[a-z0-9]+)?\.ya?ml$/.test(lower)
-    || /\.appcast\.xml$/.test(lower)) {
+    || ((extension === 'yml' || extension === 'yaml') && LATEST_YAML_PATTERN.test(lower))
+    || (extension === 'xml' && lower.endsWith('.appcast.xml'))) {
     return 'update-metadata';
   }
-  if (sourceArchiveReason(lower)) return 'source-archive';
+  if (sourceArchiveReason(lower, extension)) return 'source-archive';
   if (KNOWN_LIBRARY_EXTENSIONS.has(extension)
-    || /\.d\.ts$/.test(lower)
-    || /\.(?:whl|gem|crate)$/.test(lower)) {
+    || (extension === 'ts' && lower.endsWith('.d.ts'))) {
     return 'library-package';
   }
   return null;
 }
 
-function normalizeName(name: string): string {
-  return name.toLowerCase()
-    .replace(/x86[-_]64/g, 'x86x64')
-    .replace(/arm[-_]64/g, 'arm64')
-    .replace(/aarch[-_]64/g, 'aarch64')
-    .replace(/arm[-_]32/g, 'arm32')
-    .replace(/apple[-_]?silicon/g, 'applesilicon')
-    .replace(/64[-_]?bit/g, '64bit')
-    .replace(/32[-_]?bit/g, '32bit');
+function normalizeMatch(match: string): string {
+  const first = match.charCodeAt(0);
+  if (first === 120) return 'x86x64'; // x
+  if (first === 54) return '64bit'; // 6
+  if (first === 51) return '32bit'; // 3
+  if (match.charCodeAt(1) === 112) return 'applesilicon'; // ap...
+  if (match.charCodeAt(1) === 97) return 'aarch64'; // aa...
+  return match.charCodeAt(match.length - 1) === 52 ? 'arm64' : 'arm32';
 }
 
-function scanName(name: string): ScannedName {
+function normalizeName(lower: string): string {
+  return lower.replace(NORMALIZE_PATTERN, normalizeMatch);
+}
+
+function isAlnumCharCode(code: number): boolean {
+  return (code >= 97 && code <= 122) || (code >= 48 && code <= 57);
+}
+
+function scanName(name: string, lower = name.toLowerCase()): ScannedName {
   const cached = scanNameCache.get(name);
   if (cached) return cached;
-  const normalized = normalizeName(name);
-  const parts = normalized.match(/[a-z0-9]+|[^a-z0-9]+/g) ?? [];
-  const tokens = parts.filter((part) => /^[a-z0-9]+$/.test(part));
+  const normalized = normalizeName(lower);
+  const tokens: string[] = [];
   const declaredPlatforms = new Set<InstallablePlatform>();
+  const declaredArchitectures = new Set<InstallableArchitecture>();
   let hasForeignOs = false;
   let hasWasm = false;
-
-  for (const token of tokens) {
-    if (MACOS_TOKENS.has(token) || token === 'applesilicon') declaredPlatforms.add('macos');
-    else if (WINDOWS_TOKENS.has(token)) declaredPlatforms.add('windows');
-    else if (LINUX_TOKENS.has(token) || /^(?:fc\d+|el\d+)$/.test(token)
-      || token.startsWith('android')) declaredPlatforms.add(token.startsWith('android') ? 'android' : 'linux');
-    if (token === 'android') declaredPlatforms.add('android');
-    if (token === 'wasm') hasWasm = true;
-    if (FOREIGN_OS_TOKENS.has(token)) hasForeignOs = true;
-  }
-  if (hasWasm && tokens.includes('js')) hasForeignOs = true;
-  if (tokens.includes('gnu') && (tokens.includes('unknown') || tokens.includes('linux'))) {
-    declaredPlatforms.add('linux');
-  }
-
-  const declaredArchitectures = new Set<InstallableArchitecture>();
+  let hasJs = false;
+  let hasGnu = false;
+  let hasUnknown = false;
+  let hasLinux = false;
   let hasForeignArchitecture = false;
   let hasWin32 = false;
-  const hasWin64 = tokens.includes('win64');
+  let hasWin64 = false;
 
-  parts.forEach((part, partIndex) => {
-    if (!/^[a-z0-9]+$/.test(part)) return;
-    const token = part;
+  // Variant flags tracked in the same single pass to avoid allocating a Set
+  let hasServerComponent = false;
+  let hasCli = false;
+  let hasPacked = false;
+  let hasUnsigned = false;
+  let hasReduced = false;
+  let hasNoUpdate = false;
+  let hasDebugBuild = false;
+  let hasStore = false;
+  let hasMusl = false;
+  let hasGnuWindows = false;
+  let hasUpdatesToken = false;
+  let hasDisabledToken = false;
+  let hasGoogleToken = false;
+
+  const len = normalized.length;
+  let prevTokenEnd = -1;
+  let prevTokenAllDigits = false;
+  let i = 0;
+
+  while (i < len) {
+    while (i < len && !isAlnumCharCode(normalized.charCodeAt(i))) i++;
+    if (i >= len) break;
+    const start = i;
+    let allDigits = true;
+    while (i < len) {
+      const code = normalized.charCodeAt(i);
+      if (!isAlnumCharCode(code)) break;
+      if (code > 57) allDigits = false;
+      i++;
+    }
+    const token = normalized.slice(start, i);
+    const firstChar = token.charCodeAt(0);
+    tokens.push(token);
+
+    if (MACOS_TOKENS.has(token) || token === 'applesilicon') declaredPlatforms.add('macos');
+    else if (WINDOWS_TOKENS.has(token)) declaredPlatforms.add('windows');
+    else if (LINUX_TOKENS.has(token)
+      || ((firstChar === 102 || firstChar === 101) && DISTRO_TOKEN_PATTERN.test(token))) {
+      declaredPlatforms.add('linux');
+    } else if (firstChar === 97 && token.startsWith('android')) {
+      declaredPlatforms.add('android');
+    }
+    if (token === 'wasm') hasWasm = true;
+    else if (token === 'js') hasJs = true;
+    else if (token === 'gnu') { hasGnu = true; hasGnuWindows = true; }
+    else if (token === 'unknown') hasUnknown = true;
+    else if (token === 'linux') hasLinux = true;
+    if (FOREIGN_OS_TOKENS.has(token)) hasForeignOs = true;
     if (token === 'win32') hasWin32 = true;
+    else if (token === 'win64') hasWin64 = true;
+
     if (token === 'win64' || token === 'linux64' || token === 'osx64' || token === ('darwin' + '64')
       || token === 'x86x64' || token === 'amd64' || token === 'x64') {
       declaredArchitectures.add('x64');
-    }
-    if (token === 'arm64' || token === 'aarch64' || token === 'arm64e' || token === 'arm64v8'
+    } else if (token === 'arm64' || token === 'aarch64' || token === 'arm64e' || token === 'arm64v8'
       || token === 'applesilicon') {
       declaredArchitectures.add('arm64');
-    }
-    if (token === 'x86' || /^i[3-6]86$/.test(token) || token === 'ia32' || token === '32bit') {
+    } else if (token === 'x86' || (firstChar === 105 && token.length === 4 && I386_PATTERN.test(token))
+      || token === 'ia32' || token === '32bit') {
       declaredArchitectures.add('x86');
-    }
-    if (token === '386') {
-      const previous = parts[partIndex - 1] ?? '';
-      const previousToken = parts[partIndex - 2] ?? '';
-      if ((previous === '-' || previous === '_') && !/^\d+$/.test(previousToken)) {
-        declaredArchitectures.add('x86');
+    } else if (token === '386') {
+      if (start > 0) {
+        const sep = normalized.charCodeAt(start - 1);
+        const singleSep = prevTokenEnd === -1 ? start === 1 : start - prevTokenEnd === 1;
+        if (singleSep && (sep === 45 || sep === 95) && !(prevTokenEnd !== -1 && prevTokenAllDigits)) {
+          declaredArchitectures.add('x86');
+        }
       }
-    }
-    if (ARM32_PATTERN.test(token) || token === 'arm32v7' || token === 'gnueabihf'
-      || token === 'musleabi' || token === 'musleabihf') {
+    } else if ((firstChar === 97 && (token === 'arm32v7' || ARM32_PATTERN.test(token)))
+      || token === 'gnueabihf' || token === 'musleabi' || token === 'musleabihf') {
       declaredArchitectures.add('arm');
-    }
-    if (token === 'universal' || token === 'universal2' || token === 'multiarch'
+    } else if (token === 'universal' || token === 'universal2' || token === 'multiarch'
       || token === 'fat' || token === 'allarch') {
       declaredArchitectures.add('universal');
     }
-    if (FOREIGN_ARCH_PATTERN.test(token)) hasForeignArchitecture = true;
-  });
+    if ((firstChar === 109 || firstChar === 112 || firstChar === 115 || firstChar === 114 || firstChar === 108)
+      && FOREIGN_ARCH_PATTERN.test(token)) {
+      hasForeignArchitecture = true;
+    }
 
+    // Variant token flags
+    if (SERVER_VARIANT_TOKENS.has(token)) hasServerComponent = true;
+    else if (REDUCED_VARIANT_TOKENS.has(token)) hasReduced = true;
+    else if (token === 'cli') hasCli = true;
+    else if (token === 'upx') hasPacked = true;
+    else if (token === 'unsigned') hasUnsigned = true;
+    else if (token === 'noupdate') hasNoUpdate = true;
+    else if (token === 'debug' || token === 'dbg') hasDebugBuild = true;
+    else if (token === 'play' || token === 'fdroid') hasStore = true;
+    else if (token === 'mingw') hasGnuWindows = true;
+    else if (token === 'updates') hasUpdatesToken = true;
+    else if (token === 'disabled') hasDisabledToken = true;
+    else if (token === 'google') hasGoogleToken = true;
+
+    if (token === 'musl' || token === 'musllinux' || token === 'alpine'
+      || (firstChar === 109 && token.startsWith('musleabi'))) {
+      hasMusl = true;
+    }
+
+    prevTokenEnd = i;
+    prevTokenAllDigits = allDigits;
+  }
+
+  if (hasWasm && hasJs) hasForeignOs = true;
+  if (hasGnu && (hasUnknown || hasLinux)) {
+    declaredPlatforms.add('linux');
+  }
+  if (!hasNoUpdate && hasUpdatesToken && hasDisabledToken && normalized.includes('updates-disabled')) {
+    hasNoUpdate = true;
+  }
+  if (!hasStore && hasGoogleToken && normalized.includes('google-play')) {
+    hasStore = true;
+  }
+
+  // Always allocate: exposing a shared empty array through cached scan results
+  // lets one consumer mutate the "empty" variants of every other asset.
   const variants: string[] = [];
   let variantScore = 0;
-  const addVariant = (variant: string, score: number) => {
-    if (!variants.includes(variant)) variants.push(variant);
-    variantScore += score;
-  };
-  const variantTokens = new Set(tokens);
-  if (['reh', 'server', 'headless', 'daemon', 'agent'].some((token) => variantTokens.has(token))) {
-    addVariant('server-component', 1);
-  }
-  if (variantTokens.has('cli')) addVariant('cli', 1);
-  if (variantTokens.has('upx')) addVariant('packed', 1);
+  let variantTie = 0;
+  if (hasServerComponent) { variants.push('server-component'); variantScore += 1; }
+  if (hasCli) { variants.push('cli'); variantScore += 1; }
+  if (hasPacked) { variants.push('packed'); variantScore += 1; }
   // Unsigned remains a variant for explanation, but does not jump ahead of a
   // separate package form solely because of this flag.
-  if (variantTokens.has('unsigned')) addVariant('unsigned', 0);
-  if (['minimal', 'minimalist', 'lite', 'slim'].some((token) => variantTokens.has(token))) addVariant('reduced', 1);
-  if (normalized.includes('updates-disabled') || variantTokens.has('noupdate')) addVariant('no-update', 0);
-  if (variantTokens.has('debug') || variantTokens.has('dbg')) addVariant('debug-build', 2);
-  if (normalized.includes('google-play') || variantTokens.has('play') || variantTokens.has('fdroid')) addVariant('store', 1);
-  if (variants.includes('store')) addVariant('google-play', 0);
-  if (variantTokens.has('musl') || variantTokens.has('musllinux') || variantTokens.has('alpine')
-    || [...variantTokens].some((token) => token.startsWith('musleabi'))) addVariant('musl', 1);
-  if (variantTokens.has('gnu') || variantTokens.has('mingw')) addVariant('gnu-windows', 1);
+  if (hasUnsigned) { variants.push('unsigned'); variantTie += 1; }
+  if (hasReduced) { variants.push('reduced'); variantScore += 1; }
+  if (hasNoUpdate) { variants.push('no-update'); variantTie += 1; }
+  if (hasDebugBuild) { variants.push('debug-build'); variantScore += 2; }
+  if (hasStore) { variants.push('store', 'google-play'); variantScore += 1; }
+  if (hasMusl) { variants.push('musl'); variantScore += 1; }
+  if (hasGnuWindows) { variants.push('gnu-windows'); variantScore += 1; }
+
+  let nonUniversalArchCount = 0;
+  for (const arch of declaredArchitectures) {
+    if (arch !== 'universal') nonUniversalArchCount++;
+  }
+
+  // Rust/NDK triples end with `-android` (aarch64-linux-android). A product
+  // merely named after Android (`android-studio-…-linux`) is not a triple,
+  // and neither is a name that keeps going after the target
+  // (`tool-linux-android-sdk`).
+  let androidTriple = false;
+  if (declaredPlatforms.has('android') && declaredPlatforms.has('linux')) {
+    for (let index = 0; index < tokens.length; index++) {
+      if (tokens[index] === 'linux') {
+        const target = tokens[index + 1] ?? '';
+        const afterTarget = tokens[index + 2];
+        if (target.startsWith('android')
+          && (afterTarget === undefined || ANDROID_TRIPLE_TAIL.test(afterTarget))) {
+          androidTriple = true;
+          break;
+        }
+      }
+    }
+  }
 
   const result: ScannedName = {
     normalized,
@@ -369,29 +558,25 @@ function scanName(name: string): ScannedName {
     hasForeignArchitecture,
     hasWin32,
     hasWin64,
-    // Rust/NDK triples end with `-android` (aarch64-linux-android). A product
-    // merely named after Android (`android-studio-…-linux`) is not a triple,
-    // and neither is a name that keeps going after the target
-    // (`tool-linux-android-sdk`).
-    androidTriple: tokens.some((token, index) => {
-      const target = tokens[index + 1] ?? '';
-      const afterTarget = tokens[index + 2];
-      return token === 'linux' && target.startsWith('android')
-        && (afterTarget === undefined || ANDROID_TRIPLE_TAIL.test(afterTarget));
-    }),
-    ambiguousArchitecture: [...declaredArchitectures].filter((arch) => arch !== 'universal').length > 1,
+    androidTriple,
+    ambiguousArchitecture: nonUniversalArchCount > 1,
     variants,
     variantScore,
-    variantTie: Number(variants.includes('unsigned')) + Number(variants.includes('no-update')),
+    variantTie,
   };
-  if (scanNameCache.size >= SCAN_NAME_CACHE_LIMIT) scanNameCache.clear();
+  if (scanNameCache.size >= SCAN_NAME_CACHE_LIMIT) {
+    // Clearing is far cheaper than evicting entries one by one at capacity:
+    // per-insert `delete(oldest)` turns every cold scan into a slow Map update
+    // and can be an order of magnitude slower than rebuilding the cache.
+    scanNameCache.clear();
+  }
   scanNameCache.set(name, result);
   return result;
 }
 
 function platformFromContentType(contentType: string | undefined, extension: string): InstallablePlatform | null {
-  const type = (contentType ?? '').toLowerCase();
-  if (!type || ['application/zip', 'application/x-zip-compressed', 'application/octet-stream', 'application/gzip'].includes(type)) {
+  const type = contentType ? contentType.toLowerCase() : '';
+  if (!type || GENERIC_MIME_TYPES.has(type)) {
     return null;
   }
   if (/android\.package-archive/.test(type)) return 'android';
@@ -405,6 +590,7 @@ interface Classified {
   index: number;
   input: AssetLinkInput;
   name: string;
+  lower: string;
   packageInfo: PackageInfo | null;
   scan: ScannedName;
   platform: InstallablePlatform | null;
@@ -425,24 +611,38 @@ interface Classified {
 
 function applyPlatformArchitecture(entry: Classified, releaseHasWin64: boolean): void {
   if (!entry.platform || entry.nonInstallable || entry.incompatibleDetail) return;
-  const declared = new Set(entry.scan.declaredArchitectures);
+  let declared: ReadonlySet<InstallableArchitecture> = entry.scan.declaredArchitectures;
+  let hasNonUniversal = false;
+  for (const architecture of declared) {
+    if (architecture !== 'universal') {
+      hasNonUniversal = true;
+      break;
+    }
+  }
   if ((entry.platform === 'windows' || entry.platform === 'linux')
-    && ![...declared].some((architecture) => architecture !== 'universal')
+    && !hasNonUniversal
     && entry.scan.tokens.includes('64bit')) {
-    declared.add('x64');
+    const next = new Set(declared);
+    next.add('x64');
+    declared = next;
   }
   if (entry.platform === 'macos'
-    && entry.scan.tokens.some((token) => /^m[1-4]$/.test(token))) {
-    declared.add('arm64');
+    && entry.scan.tokens.some((token) => M_CHIP_PATTERN.test(token))) {
+    const next = declared === entry.scan.declaredArchitectures ? new Set(declared) : (declared as Set<InstallableArchitecture>);
+    next.add('arm64');
+    declared = next;
   }
 
-  entry.ambiguousArchitecture = [...declared]
-    .filter((architecture) => architecture !== 'universal').length > 1;
+  let nonUniversalCount = 0;
+  for (const architecture of declared) {
+    if (architecture !== 'universal') nonUniversalCount++;
+  }
+  entry.ambiguousArchitecture = nonUniversalCount > 1;
   if (declared.size > 0) {
     entry.architecture = declared.has('universal')
       ? 'universal'
       : declared.size === 1
-        ? [...declared][0]
+        ? declared.values().next().value
         : 'universal';
     entry.archSource = 'declared';
   } else if (entry.scan.hasWin32 && releaseHasWin64 && entry.platform === 'windows') {
@@ -452,7 +652,7 @@ function applyPlatformArchitecture(entry: Classified, releaseHasWin64: boolean):
     entry.architecture = 'x64';
     entry.archSource = 'declared';
   } else if (entry.platform === 'android'
-    && ['apk', 'xapk', 'apks'].includes(entry.packageInfo?.packageType ?? '')) {
+    && ANDROID_UNIVERSAL_PACKAGES.has(entry.packageInfo?.packageType ?? '')) {
     entry.architecture = 'universal';
     entry.archSource = 'none';
   }
@@ -460,31 +660,40 @@ function applyPlatformArchitecture(entry: Classified, releaseHasWin64: boolean):
   if (entry.platform === 'macos' && entry.architecture === 'arm') entry.architecture = 'arm64';
   if (entry.platform === 'windows' && entry.architecture === 'arm') entry.architecture = 'arm64';
 
+  const decisivePlatform = entry.packageInfo?.decisivePlatform ?? null;
+  if (entry.platformSource === 'token'
+    || entry.platformSource === 'extension'
+    || entry.platformSource === 'content-type') {
+    if (decisivePlatform && entry.platform === decisivePlatform && entry.architecture
+      && !entry.ambiguousArchitecture) {
+      entry.confidence = 'high';
+    } else {
+      entry.confidence = 'medium';
+    }
+  }
+
   const platformLabel = entry.platform === 'macos'
     ? 'macOS'
     : entry.platform[0].toUpperCase() + entry.platform.slice(1);
-  entry.detail = [
-    platformLabel,
-    entry.packageInfo?.packageType ?? 'unknown package',
-    entry.architecture ?? 'architecture not declared',
-  ].join('; ');
+  entry.detail = `${platformLabel}; ${entry.packageInfo?.packageType ?? 'unknown package'}; ${entry.architecture ?? 'architecture not declared'}`;
 }
 
 function classifyLink(
   link: AssetLinkInput,
-  releaseHasWin64: boolean,
   devicePlatform: InstallablePlatform | null,
-  name = displayName(link),
-  scan = scanName(name),
+  name: string,
+  lower: string,
+  scan: ScannedName,
 ): Classified {
-  const packageInfo = detectPackageInfo(name);
-  const exclusion = nonInstallableReason(name, link.contentType, link.isSourceCode === true);
-  const extension = fileExtension(name);
+  const extension = fileExtensionFromLower(lower);
+  const packageInfo = detectPackageInfo(lower, extension);
+  const exclusion = nonInstallableReason(lower, extension, link.contentType, link.isSourceCode === true);
 
   const base: Classified = {
     index: link.index,
     input: link,
     name,
+    lower,
     packageInfo,
     scan,
     platform: null,
@@ -506,21 +715,25 @@ function classifyLink(
       && !scan.hasForeignArchitecture && !platformFromContentType(link.contentType, extension)) {
       return base;
     }
-    base.packageInfo = { packageType: 'raw-binary', extension: '', decisivePlatform: null };
+    base.packageInfo = RAW_BINARY_PACKAGE_INFO;
   }
 
   const decisivePlatform = base.packageInfo?.decisivePlatform ?? null;
-  const declared = new Set(scan.declaredPlatforms);
+  let declared: ReadonlySet<InstallablePlatform> = scan.declaredPlatforms;
   // Android shares the Linux kernel, so `*-linux-android` triples are Android.
   // Otherwise keep both tokens: an Android-named product can still ship a
   // Linux build, and dropping Linux would hide it from Linux users.
-  if (declared.has('android') && declared.has('linux') && scan.androidTriple) declared.delete('linux');
+  if (scan.androidTriple && declared.has('android') && declared.has('linux')) {
+    const next = new Set(declared);
+    next.delete('linux');
+    declared = next;
+  }
 
   if (declared.size === 0 && scan.hasForeignOs) {
     return { ...base, incompatibleDetail: 'targets an unsupported operating system' };
   }
   if (declared.size === 1) {
-    const tokenPlatform = [...declared][0];
+    const tokenPlatform = declared.values().next().value!;
     // Alpine Linux also ships .apk packages, so an explicit Linux token wins.
     const alpineApk = decisivePlatform === 'android' && tokenPlatform === 'linux'
       && base.packageInfo?.packageType === 'apk';
@@ -558,23 +771,10 @@ function classifyLink(
     return { ...base, incompatibleDetail: 'targets an unsupported architecture' };
   }
 
-  applyPlatformArchitecture(base, releaseHasWin64);
-
-  if (decisivePlatform && base.platform === decisivePlatform && base.architecture
-    && !base.ambiguousArchitecture) base.confidence = 'high';
-  else if (base.platform) base.confidence = base.architecture ? 'medium' : 'medium';
-  const platformLabel = base.platform === 'macos'
-    ? 'macOS'
-    : base.platform
-      ? base.platform[0].toUpperCase() + base.platform.slice(1)
-      : 'Unknown platform';
-  base.detail = [
-    platformLabel,
-    base.packageInfo?.packageType ?? 'unknown package',
-    base.architecture ?? 'architecture not declared',
-  ].join('; ');
-  if (!base.platform && declared.size > 1) {
-    base.detail = `filename declares multiple platforms (${[...declared].join(', ')})`;
+  if (!base.platform) {
+    base.detail = declared.size > 1
+      ? `filename declares multiple platforms (${[...declared].join(', ')})`
+      : `Unknown platform; ${base.packageInfo?.packageType ?? 'unknown package'}; architecture not declared`;
   }
   return base;
 }
@@ -647,11 +847,9 @@ function repoPlatforms(hints: RepositoryHints | undefined): Array<{ platform: In
     .map(([platform, value]) => ({ platform, source: value.source }));
 }
 
-function packageRank(platform: InstallablePlatform, packageType: string, name: string): number {
-  const lower = name.toLowerCase();
+function packageRank(platform: InstallablePlatform, packageType: string, lower: string): number {
   if (platform === 'macos') {
-    const order = ['dmg', 'pkg', 'app-archive', 'raw-binary', 'zip', 'tar', 'compressed-binary'];
-    return order.indexOf(packageType) === -1 ? order.length : order.indexOf(packageType);
+    return MACOS_PACKAGE_RANK.get(packageType) ?? MACOS_PACKAGE_RANK.size;
   }
   if (platform === 'windows') {
     if (packageType === 'exe') {
@@ -659,16 +857,12 @@ function packageRank(platform: InstallablePlatform, packageType: string, name: s
       if (lower.includes('setup') || lower.includes('installer')) return 1;
       return 2;
     }
-    const order = ['msi', 'msix', 'raw-binary', '7z', 'zip', 'rar'];
-    const index = order.indexOf(packageType);
-    return index === -1 ? order.length + 3 : index + 3;
+    return WINDOWS_PACKAGE_RANK.get(packageType) ?? (WINDOWS_PACKAGE_RANK.size + 3);
   }
   if (platform === 'linux') {
-    const order = ['appimage', 'deb', 'rpm', 'flatpak', 'snap', 'pacman', 'raw-binary', 'tar', 'zip', 'compressed-binary'];
-    return order.indexOf(packageType) === -1 ? order.length : order.indexOf(packageType);
+    return LINUX_PACKAGE_RANK.get(packageType) ?? LINUX_PACKAGE_RANK.size;
   }
-  const order = ['apk', 'xapk', 'apks'];
-  return order.indexOf(packageType) === -1 ? order.length : order.indexOf(packageType);
+  return ANDROID_PACKAGE_RANK.get(packageType) ?? ANDROID_PACKAGE_RANK.size;
 }
 
 function architectureRank(
@@ -691,12 +885,9 @@ function confidenceRank(confidence: 'high' | 'medium' | 'low'): number {
 }
 
 function isArchitectureToken(token: string): boolean {
-  return token === 'x86x64' || token === 'x64' || token === 'amd64' || token === 'x86'
-    || token === 'arm64' || token === 'arm64e' || token === 'arm64v8' || token === 'aarch64'
-    || token === 'ia32' || token === '386' || token === '32bit' || token === '64bit'
-    || token === 'universal' || token === 'universal2' || token === 'multiarch'
-    || token === 'fat' || token === 'allarch' || token === 'arm32v7'
-    || /^i[3-6]86$/.test(token) || ARM32_PATTERN.test(token);
+  return ARCHITECTURE_TOKENS.has(token)
+    || /^i[3-6]86$/.test(token)
+    || ARM32_PATTERN.test(token);
 }
 
 /** Product identity with architecture markers removed, so only same-product siblings vote. */
@@ -704,8 +895,8 @@ function productStem(scan: ScannedName): string {
   return scan.tokens.filter((token) => !isArchitectureToken(token)).join('');
 }
 
-function platformNameRank(name: string): number {
-  return /\b(?:windows|macos|linux|android)\b/.test(normalizeName(name)) ? 0 : 1;
+function platformNameRank(normalizedName: string): number {
+  return PLATFORM_NAME_PATTERN.test(normalizedName) ? 0 : 1;
 }
 
 export function evaluateCurrentSystem(
@@ -715,15 +906,21 @@ export function evaluateCurrentSystem(
   options: EvaluationOptions = {},
 ): CurrentSystemEvaluation {
   const filterUnknownArchitecture = options.filterUnknownArchitecture !== false;
-  const preparedLinks = links.map((link) => {
+  let releaseHasWin64 = false;
+  let isSorted = true;
+  const preparedLinks = links.map((link, position) => {
+    if (position > 0 && links[position - 1].index > link.index) isSorted = false;
     const name = displayName(link);
-    return { link, name, scan: scanName(name) };
+    const lower = name.toLowerCase();
+    const scan = scanName(name, lower);
+    if (scan.hasWin64) releaseHasWin64 = true;
+    return { link, name, lower, scan };
   });
-  const releaseHasWin64 = preparedLinks.some(({ scan }) => scan.hasWin64);
-  const classified = preparedLinks
-    .slice()
-    .sort((left, right) => left.link.index - right.link.index)
-    .map(({ link, name, scan }) => classifyLink(link, releaseHasWin64, device.platform, name, scan));
+  if (!isSorted) {
+    preparedLinks.sort((left, right) => left.link.index - right.link.index);
+  }
+  const classified = preparedLinks.map(({ link, name, lower, scan }) =>
+    classifyLink(link, device.platform, name, lower, scan));
 
   // .jar/.vsix/.xpi/.crx are normally library packages. If the release has no
   // other installable product, retain them as unconfirmed candidates.
@@ -731,8 +928,8 @@ export function evaluateCurrentSystem(
   if (!hasNonLibraryInstallable) {
     for (const entry of classified) {
       if (entry.nonInstallable === 'library-package'
-        && /\.(?:jar|vsix|xpi|crx)$/i.test(entry.name)
-        && !/sources?/.test(entry.name.toLowerCase())) {
+        && /\.(?:jar|vsix|xpi|crx)$/.test(entry.lower)
+        && !/sources?/.test(entry.lower)) {
         entry.nonInstallable = undefined;
         entry.detail = 'library package treated as an unconfirmed runnable artifact';
       }
@@ -748,7 +945,7 @@ export function evaluateCurrentSystem(
     if (entry.nonInstallable || entry.incompatibleDetail || entry.ambiguousPlatform) continue;
     if (!entry.platform) {
       if (knownPlatforms.size === 1) {
-        entry.platform = [...knownPlatforms][0];
+        entry.platform = knownPlatforms.values().next().value!;
         entry.platformSource = 'sibling';
         entry.confidence = 'medium';
       } else if (knownPlatforms.size >= 2) {
@@ -775,35 +972,49 @@ export function evaluateCurrentSystem(
     }
   }
 
+  let hasUnlabelledArchCandidate = false;
   for (const entry of classified) {
     applyPlatformArchitecture(entry, releaseHasWin64);
+    if (!entry.nonInstallable && !entry.incompatibleDetail && entry.platform
+      && !entry.architecture && entry.packageInfo) {
+      hasUnlabelledArchCandidate = true;
+    }
   }
 
   // Infer the unlabelled sibling's architecture within the same package family.
-  for (const entry of classified) {
-    if (entry.nonInstallable || entry.incompatibleDetail || !entry.platform
-      || entry.architecture || !entry.packageInfo) continue;
-    const siblingArchitectures = new Set<InstallableArchitecture>();
-    const stem = productStem(entry.scan);
+  if (hasUnlabelledArchCandidate) {
+    const siblingArchIndex = new Map<string, Set<InstallableArchitecture>>();
     for (const sibling of classified) {
-      if (sibling === entry || sibling.nonInstallable || sibling.platform !== entry.platform
-        || sibling.packageInfo?.packageType !== entry.packageInfo.packageType
-        || sibling.archSource !== 'declared' || !sibling.architecture
-        || productStem(sibling.scan) !== stem) continue;
-      siblingArchitectures.add(sibling.architecture);
+      if (sibling.nonInstallable || sibling.incompatibleDetail || !sibling.platform
+        || !sibling.packageInfo || sibling.archSource !== 'declared' || !sibling.architecture) continue;
+      const key = `${sibling.platform}\0${sibling.packageInfo.packageType}\0${productStem(sibling.scan)}`;
+      let archs = siblingArchIndex.get(key);
+      if (!archs) {
+        archs = new Set<InstallableArchitecture>();
+        siblingArchIndex.set(key, archs);
+      }
+      archs.add(sibling.architecture);
     }
-    let inferred: InstallableArchitecture | undefined;
-    if (entry.platform === 'windows') {
-      if (siblingArchitectures.has('x64')) inferred = 'x86';
-      else if (siblingArchitectures.size === 1 && siblingArchitectures.has('arm64')) inferred = 'x64';
-    } else if ((entry.platform === 'linux' || entry.platform === 'macos')
-      && siblingArchitectures.has('arm64') && !siblingArchitectures.has('x64')) {
-      inferred = 'x64';
-    }
-    if (inferred) {
-      entry.architecture = inferred;
-      entry.archSource = 'sibling-implied';
-      entry.confidence = 'medium';
+
+    for (const entry of classified) {
+      if (entry.nonInstallable || entry.incompatibleDetail || !entry.platform
+        || entry.architecture || !entry.packageInfo) continue;
+      const key = `${entry.platform}\0${entry.packageInfo.packageType}\0${productStem(entry.scan)}`;
+      const siblingArchitectures = siblingArchIndex.get(key);
+      if (!siblingArchitectures) continue;
+      let inferred: InstallableArchitecture | undefined;
+      if (entry.platform === 'windows') {
+        if (siblingArchitectures.has('x64')) inferred = 'x86';
+        else if (siblingArchitectures.size === 1 && siblingArchitectures.has('arm64')) inferred = 'x64';
+      } else if ((entry.platform === 'linux' || entry.platform === 'macos')
+        && siblingArchitectures.has('arm64') && !siblingArchitectures.has('x64')) {
+        inferred = 'x64';
+      }
+      if (inferred) {
+        entry.architecture = inferred;
+        entry.archSource = 'sibling-implied';
+        entry.confidence = 'medium';
+      }
     }
   }
 
@@ -838,36 +1049,61 @@ export function evaluateCurrentSystem(
 
   // Prefer native builds when the same platform offers one. Emulated builds
   // remain available through "Show all", but are not part of the default list.
-  for (const platform of SUPPORTED_PLATFORMS) {
-    const entries = classified.filter((entry) =>
-      entry.platform === platform && !entry.nonInstallable && !entry.incompatibleDetail);
-    if (platform !== 'android' && entries.some((entry) => !entry.emulated)) {
-      for (const entry of entries) if (entry.emulated) entry.suppressed = true;
+  const nativePlatforms = new Set<InstallablePlatform>();
+  for (const entry of classified) {
+    if (entry.platform && entry.platform !== 'android'
+      && !entry.nonInstallable && !entry.incompatibleDetail && !entry.emulated) {
+      nativePlatforms.add(entry.platform);
+    }
+  }
+  if (nativePlatforms.size > 0) {
+    for (const entry of classified) {
+      if (entry.platform && !entry.nonInstallable && !entry.incompatibleDetail
+        && entry.emulated && nativePlatforms.has(entry.platform)) {
+        entry.suppressed = true;
+      }
     }
   }
 
-  const compatible = classified.filter((entry) =>
-    entry.platform && !entry.nonInstallable && !entry.incompatibleDetail && !entry.suppressed);
-  compatible.sort((left, right) =>
-    Number(!!left.emulated) - Number(!!right.emulated)
-    || left.scan.variantScore - right.scan.variantScore
-    || packageRank(left.platform!, left.packageInfo?.packageType ?? '', left.name) -
-      packageRank(right.platform!, right.packageInfo?.packageType ?? '', right.name)
-    || architectureRank(left.architecture, device.architecture, left.platform!) -
-      architectureRank(right.architecture, device.architecture, right.platform!)
-    || left.scan.variantTie - right.scan.variantTie
-    || confidenceRank(left.confidence) - confidenceRank(right.confidence)
-    || (right.input.downloadCount ?? 0) - (left.input.downloadCount ?? 0)
-    || platformNameRank(left.name) - platformNameRank(right.name)
-    || left.index - right.index,
-  );
+  const compatible: Classified[] = [];
+  const unknowns: Classified[] = [];
+  for (const entry of classified) {
+    if (entry.nonInstallable || entry.incompatibleDetail || entry.suppressed) continue;
+    if (entry.platform) compatible.push(entry);
+    else unknowns.push(entry);
+  }
 
-  const unknowns = classified.filter((entry) =>
-    !entry.platform && !entry.nonInstallable && !entry.incompatibleDetail && !entry.suppressed);
-  const orderedIndexes = [...compatible, ...unknowns].map((entry) => entry.index);
+  let orderedCompatible = compatible;
+  if (compatible.length > 1) {
+    const rankedCompatible = compatible.map((entry) => ({
+      entry,
+      emulated: entry.emulated ? 1 : 0,
+      variantScore: entry.scan.variantScore,
+      packageRank: packageRank(entry.platform!, entry.packageInfo?.packageType ?? '', entry.lower),
+      architectureRank: architectureRank(entry.architecture, device.architecture, entry.platform!),
+      variantTie: entry.scan.variantTie,
+      confidenceRank: confidenceRank(entry.confidence),
+      downloadCount: entry.input.downloadCount ?? 0,
+      platformNameRank: platformNameRank(entry.scan.normalized),
+    }));
+    rankedCompatible.sort((left, right) =>
+      left.emulated - right.emulated
+      || left.variantScore - right.variantScore
+      || left.packageRank - right.packageRank
+      || left.architectureRank - right.architectureRank
+      || left.variantTie - right.variantTie
+      || left.confidenceRank - right.confidenceRank
+      || right.downloadCount - left.downloadCount
+      || left.platformNameRank - right.platformNameRank
+      || left.entry.index - right.entry.index,
+    );
+    orderedCompatible = rankedCompatible.map((item) => item.entry);
+  }
+
+  const orderedIndexes = [...orderedCompatible, ...unknowns].map((entry) => entry.index);
   const matchedLinkIndexes = new Set(orderedIndexes);
   const badges = new Map<number, 'recommended' | 'emulated' | 'unverified'>();
-  const first = compatible[0];
+  const first = orderedCompatible[0];
   if (first && first.confidence === 'high' && !first.emulated
     && (first.archSource !== 'none' || first.architecture === 'universal')) {
     badges.set(first.index, 'recommended');

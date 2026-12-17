@@ -13,6 +13,7 @@ import {
   createCustomReleaseRepository,
   normalizeRepoKey,
 } from '../utils/releaseSources';
+import * as assetCompatibility from '../utils/assetCompatibility';
 
 const { markAllReleasesOnBackend } = vi.hoisted(() => ({
   markAllReleasesOnBackend: vi.fn(),
@@ -881,6 +882,47 @@ describe('ReleaseTimeline current-system built-in filter', () => {
     expect(await screen.findByText('当前过滤器没有匹配到任何资产，请尝试其他过滤条件'))
       .toBeInTheDocument();
     expect(screen.queryByText(/没有找到适用于/)).not.toBeInTheDocument();
+  });
+
+  it('skips evaluateCurrentSystem while inactive on mount and refresh, and evaluates once active', async () => {
+    const evaluateSpy = vi.spyOn(assetCompatibility, 'evaluateCurrentSystem');
+    try {
+      deviceState.current = macDevice;
+      storeState.repositories = [alpha];
+      storeState.releaseSubscriptions = new Set([alpha.id]);
+      storeState.releaseSelectedFilters = [];
+      storeState.releaseShowMode = 'all';
+      storeState.releaseViewMode = 'timeline';
+      storeState.releaseLatestMode = 'all';
+      storeState.releases = [
+        makeRepoRelease(707, alpha, ['App-arm64.dmg', 'App-setup.exe']),
+      ];
+
+      const { rerender } = render(<ReleaseTimeline />);
+      await expectMainText('owner/alpha');
+      expect(evaluateSpy).not.toHaveBeenCalled();
+
+      // Simulating a refresh with new release objects while filter stays inactive
+      storeState.releases = [
+        makeRepoRelease(707, alpha, ['App-arm64.dmg', 'App-setup.exe']),
+        makeRepoRelease(708, alpha, ['App-v2-arm64.dmg', 'App-v2-setup.exe']),
+      ];
+      rerender(<ReleaseTimeline />);
+      expect(evaluateSpy).not.toHaveBeenCalled();
+
+      // Enabling the current system filter evaluates all subscribed releases
+      storeState.releaseSelectedFilters = ['builtin-current-system'];
+      rerender(<ReleaseTimeline />);
+      expect(evaluateSpy).toHaveBeenCalledTimes(2);
+
+      // Disabling it again performs no additional evaluations
+      evaluateSpy.mockClear();
+      storeState.releaseSelectedFilters = [];
+      rerender(<ReleaseTimeline />);
+      expect(evaluateSpy).not.toHaveBeenCalled();
+    } finally {
+      evaluateSpy.mockRestore();
+    }
   });
 });
 
