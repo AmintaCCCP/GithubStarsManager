@@ -15,11 +15,12 @@ const LIST_ITEMS_CONCURRENCY = 3;
 /**
  * 受控并发映射：对 items 中每个元素调用 mapper，至多 concurrency 个并发执行，
  * 保持结果顺序与输入一致。任一 mapper 抛错会向上抛出（整体失败语义，与原串行
- * 实现一致——单 list 拉取失败即视为本次同步失败）。
- * 支持 AbortSignal：若 signal 已取消则立即抛出 AbortError，已在途的请求仍会
- * 完成（fetch 由其自身的 signal 控制中止）。
+ * 实现一致——单 list 拉取失败即视为本次同步失败）；出错后不再派发新元素，并等待
+ * 所有已在途 worker 结束再抛出首个错误，避免调用方已收到失败后仍有后台任务在跑。
+ * 支持 AbortSignal：若 signal 已取消则立即抛出 AbortError，并等待已在途的 mapper
+ * 结束（请求类 mapper 可通过该 signal 自行中止 fetch）。
  */
-async function mapPool<T, R>(
+export async function mapPool<T, R>(
   items: readonly T[],
   mapper: (item: T, index: number) => Promise<R>,
   concurrency: number,
@@ -27,22 +28,45 @@ async function mapPool<T, R>(
 ): Promise<R[]> {
   const results: R[] = new Array(items.length);
   let nextIndex = 0;
+  let failed = false;
+  let firstError: unknown;
+  const isAbortError = (err: unknown) => err instanceof Error && err.name === 'AbortError';
+  const recordError = (err: unknown) => {
+    if (!failed) {
+      failed = true;
+      firstError = err;
+    } else if (!isAbortError(err) && isAbortError(firstError)) {
+      // 优先保留真实失败原因，而非随后被取消的兄弟任务抛出的 AbortError
+      firstError = err;
+    }
+  };
   const worker = async () => {
-    while (true) {
+    while (!failed) {
       if (signal?.aborted) {
         const err = new Error('Aborted');
         err.name = 'AbortError';
-        throw err;
+        recordError(err);
+        return;
       }
       const index = nextIndex++;
       if (index >= items.length) return;
-      results[index] = await mapper(items[index], index);
+      try {
+        results[index] = await mapper(items[index], index);
+      } catch (err) {
+        recordError(err);
+        return;
+      }
     }
   };
   const workers: Promise<void>[] = [];
-  const n = Math.max(1, Math.min(concurrency, items.length || 1));
+  // 防止 NaN / 小数 / 非正数导致 worker 数量为 0 或超过 concurrency 的向上取整
+  const limit = concurrency === Infinity
+    ? items.length
+    : Number.isFinite(concurrency) ? Math.floor(concurrency) : 1;
+  const n = Math.max(1, Math.min(limit, items.length || 1));
   for (let i = 0; i < n; i++) workers.push(worker());
   await Promise.all(workers);
+  if (failed) throw firstError;
   return results;
 }
 
@@ -789,45 +813,86 @@ export class GitHubListsApiService {
   /**
    * 通过 GraphQL 批量解析仓库的 node id（itemId）。
    * @param ownerNamePairs 仓库的 owner/name（保持 GitHub 原始大小写传入，GraphQL 匹配区分大小写）
+   * @param signal 可选 AbortSignal，用于取消未开始与在途的批次请求
+   * @param options.concurrency 批次间并发数（默认 LIST_ITEMS_CONCURRENCY）
    * @returns Map<full_name 小写, node_id> —— 以小写为键便于调用方统一查找
    */
-  async resolveRepositoryNodeIds(ownerNamePairs: Array<{ owner: string; name: string }>, signal?: AbortSignal): Promise<Map<string, string>> {
+  async resolveRepositoryNodeIds(
+    ownerNamePairs: Array<{ owner: string; name: string }>,
+    signal?: AbortSignal,
+    options: { concurrency?: number } = {}
+  ): Promise<Map<string, string>> {
     const result = new Map<string, string>();
     const BATCH = 50;
-
+    const chunks: Array<Array<{ owner: string; name: string }>> = [];
     for (let i = 0; i < ownerNamePairs.length; i += BATCH) {
-      const batch = ownerNamePairs.slice(i, i + BATCH);
-      const aliases: string[] = [];
-      const variables: Record<string, string> = {};
-      batch.forEach(({ owner, name }, idx) => {
-        const alias = `r${idx}`;
-        const ownerVar = `${alias}Owner`;
-        const nameVar = `${alias}Name`;
-        variables[ownerVar] = owner;
-        variables[nameVar] = name;
-        aliases.push(
-          `${alias}: repository(owner: $${ownerVar}, name: $${nameVar}) { id nameWithOwner }`
-        );
-      });
-
-      const variableDecls = Object.keys(variables).map(v => `$${v}: String!`).join(', ');
-      const data = await this.request<Record<string, { id?: string; nameWithOwner?: string } | null>>(
-        `query(${variableDecls}) { ${aliases.join(' ')} }`,
-        variables,
-        // 容忍部分失败：个别仓库解析失败（如已被删除/改名）不应丢弃整批已成功的结果。
-        // 鉴权类错误仍会抛出。
-        { toleratePartialErrors: true, signal }
-      );
-
-      for (const key of Object.keys(data)) {
-        const node = data[key];
-        if (node?.id && node.nameWithOwner) {
-          // 以 full_name 的小写为 key，便于调用方统一查找
-          result.set(node.nameWithOwner.toLowerCase(), node.id);
-        }
-      }
+      chunks.push(ownerNamePairs.slice(i, i + BATCH));
     }
 
-    return result;
+    const requestedConcurrency = options.concurrency ?? LIST_ITEMS_CONCURRENCY;
+    const concurrency = Number.isFinite(requestedConcurrency)
+      ? Math.max(1, Math.floor(requestedConcurrency))
+      : LIST_ITEMS_CONCURRENCY;
+    // 内部控制器：任一批次失败时中止其余在途批次，避免失败后继续消耗 GraphQL 配额；
+    // 同时转发外部 signal，并在 finally 中 abort 以释放父信号监听器。
+    const batchController = createCombinedAbortController(signal, 0);
+    let firstBatchError: unknown;
+    let hasBatchError = false;
+    try {
+      const batchResults = await mapPool(
+        chunks,
+        async (batch) => {
+          try {
+            const aliases: string[] = [];
+            const variables: Record<string, string> = {};
+            batch.forEach(({ owner, name }, idx) => {
+              const alias = `r${idx}`;
+              const ownerVar = `${alias}Owner`;
+              const nameVar = `${alias}Name`;
+              variables[ownerVar] = owner;
+              variables[nameVar] = name;
+              aliases.push(
+                `${alias}: repository(owner: $${ownerVar}, name: $${nameVar}) { id nameWithOwner }`
+              );
+            });
+
+            const variableDecls = Object.keys(variables).map(v => `$${v}: String!`).join(', ');
+            return await this.request<Record<string, { id?: string; nameWithOwner?: string } | null>>(
+              `query(${variableDecls}) { ${aliases.join(' ')} }`,
+              variables,
+              // 容忍部分失败：个别仓库解析失败（如已被删除/改名）不应丢弃整批已成功的结果。
+              // 鉴权类错误仍会抛出。
+              { toleratePartialErrors: true, signal: batchController.signal }
+            );
+          } catch (err) {
+            if (!hasBatchError) {
+              hasBatchError = true;
+              firstBatchError = err;
+            }
+            batchController.abort();
+            throw err;
+          }
+        },
+        concurrency,
+        batchController.signal
+      );
+
+      for (const data of batchResults) {
+        for (const key of Object.keys(data)) {
+          const node = data[key];
+          if (node?.id && node.nameWithOwner) {
+            // 以 full_name 的小写为 key，便于调用方统一查找
+            result.set(node.nameWithOwner.toLowerCase(), node.id);
+          }
+        }
+      }
+
+      return result;
+    } catch (err) {
+      // 兄弟批次被中止时抛出的 AbortError 不应掩盖最初的真实失败原因
+      throw hasBatchError ? firstBatchError : err;
+    } finally {
+      batchController.abort();
+    }
   }
 }

@@ -1,6 +1,7 @@
 import { i18n } from '../../i18n';
 import type { Repository } from '../../types';
 import { logger } from '../../services/logger';
+import { mapPool } from '../../services/githubListsApi';
 import { matchesCategory } from '../../utils/categoryUtils';
 import type { AppStoreSlice } from '../types';
 import { initialSearchFilters } from '../schema';
@@ -10,6 +11,8 @@ import { hasActiveSearchFilters } from '../../utils/repoSearch';
 import { areRepositoryRecordsEqual, replaceRepositoryInList } from '../helpers/repositoryRecords';
 import { shouldPreserveExisting } from '../helpers/accountWorkspace';
 import { findIdentityMatch, isValidGitHubRepositoryId } from '../../utils/repositoryIdentity';
+
+const LIST_MUTATIONS_CONCURRENCY = 3;
 
 /** 合成一个不与现有记录冲突的本地 id（timestamp + random，避免并发竞态）。 */
 const generateFallbackRepositoryId = (existingRepositories: Repository[]): number => {
@@ -364,23 +367,9 @@ export const createRepositorySlice: AppStoreSlice<Pick<import('../types').AppAct
             return;
           }
 
-          // 8. 解析仓库 node id
-          const ownerNamePairs = [...reposToUpdate.keys()].map(key => {
-            const original = lowerToOriginal.get(key) || key;
-            const idx = original.indexOf('/');
-            return { owner: original.slice(0, idx), name: original.slice(idx + 1) };
-          });
-          const nodeIdMap = await api.resolveRepositoryNodeIds(ownerNamePairs);
-
-          // 9. 覆盖写入（保留非托管 list 成员），逐仓库更新进度
-          let updatedCount = 0;
-          let done = 0;
-          const total = reposToUpdate.size;
+          // 8. 预计算最终 list 成员集合并过滤未变化仓库，避免对无变更仓库发起 node id 解析与写入
+          const changedRepos: Array<{ key: string; finalListIds: string[] }> = [];
           for (const [key, targetIds] of reposToUpdate) {
-            done++;
-            set({ listsPush: { isRunning: true, total, done, currentLabel: key, message: null, error: null } });
-            const itemId = nodeIdMap.get(key);
-            if (!itemId) continue;
             const currentIds = repoCurrentListIds.get(key) || new Set<string>();
             // 与未选分类共享的 list 即使同时被选中分类托管，其成员关系也按"未选"保留
             const preservedIds = [...currentIds].filter(
@@ -390,8 +379,63 @@ export const createRepositorySlice: AppStoreSlice<Pick<import('../types').AppAct
             if (finalListIds.length === currentIds.size && finalListIds.every(id => currentIds.has(id))) {
               continue;
             }
-            await api.updateUserListsForItem(itemId, finalListIds);
-            updatedCount++;
+            changedRepos.push({ key, finalListIds });
+          }
+
+          if (changedRepos.length === 0) {
+            set({
+              listsPush: {
+                isRunning: false,
+                total: 0,
+                done: 0,
+                currentLabel: null,
+                message: t('repositorySlice.pushed-v1-lists-updated-updatedcount-repos', { v1: listIdByCategoryId.size, updatedCount: 0 }),
+                error: null,
+              },
+              categoryListIdMap: nextCategoryListIdMap,
+            });
+            return;
+          }
+
+          // 9. 仅为变更仓库解析 node id
+          const ownerNamePairs = changedRepos.map(({ key }) => {
+            const original = lowerToOriginal.get(key) || key;
+            const idx = original.indexOf('/');
+            return { owner: original.slice(0, idx), name: original.slice(idx + 1) };
+          });
+          const nodeIdMap = await api.resolveRepositoryNodeIds(ownerNamePairs);
+
+          // 10. 受控并发覆盖写入（保留非托管 list 成员），按完成顺序单调更新进度
+          let updatedCount = 0;
+          let done = 0;
+          let failed = false;
+          const total = changedRepos.length;
+          set({ listsPush: { isRunning: true, total, done: 0, currentLabel: null, message: null, error: null } });
+          try {
+            await mapPool(
+              changedRepos,
+              async ({ key, finalListIds }) => {
+                const itemId = nodeIdMap.get(key);
+                if (itemId) {
+                  try {
+                    await api.updateUserListsForItem(itemId, finalListIds);
+                    updatedCount++;
+                  } catch (err) {
+                    // 立即标记失败，阻止其余在途任务完成时覆盖后续的错误状态
+                    failed = true;
+                    throw err;
+                  }
+                }
+                done++;
+                if (!failed) {
+                  set({ listsPush: { isRunning: true, total, done, currentLabel: key, message: null, error: null } });
+                }
+              },
+              LIST_MUTATIONS_CONCURRENCY
+            );
+          } catch (err) {
+            failed = true;
+            throw err;
           }
 
           set({ listsPush: { isRunning: false, total, done, currentLabel: null, message: t('repositorySlice.pushed-v1-lists-updated-updatedcount-repos', { v1: listIdByCategoryId.size, updatedCount: updatedCount }), error: null }, categoryListIdMap: nextCategoryListIdMap });

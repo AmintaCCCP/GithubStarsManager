@@ -371,3 +371,159 @@ describe('pushCategoriesToLists 仅推送选中分类', () => {
     expect(state.listsPush.error).toBe('No categories selected to push');
   });
 });
+
+describe('pushCategoriesToLists 预 diff 与受控并发写入', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('成员关系无变更时跳过 resolveRepositoryNodeIds 与 updateUserListsForItem，但持久化 categoryListIdMap 并报告 0 更新', async () => {
+    const repos = Array.from({ length: 5 }, (_, i) =>
+      makeRepo({ id: i + 1, name: `cli-${i}`, full_name: `owner/cli-${i}` })
+    );
+    const { push, api, state } = makeSliceHarness({
+      // 通过名称匹配既有 list，验证即使无成员变更也会持久化新写入的 categoryListIdMap
+      currentLists: [{ id: 'L_dev', name: 'Development Tools', items: repos.map(r => r.full_name) }],
+      repositories: repos,
+    });
+
+    await push();
+
+    expect(api.resolveRepositoryNodeIds).not.toHaveBeenCalled();
+    expect(api.updateUserListsForItem).not.toHaveBeenCalled();
+    expect(state.listsPush.isRunning).toBe(false);
+    expect(state.listsPush.error).toBeNull();
+    expect(state.listsPush.message).toContain('0');
+    expect(state.categoryListIdMap).toEqual({ devtools: 'L_dev' });
+  });
+
+  it('2500 个命中仓库中仅 1 个变更时，只解析该 1 个仓库的 node id 并执行 1 次写入', async () => {
+    const repos = Array.from({ length: 2500 }, (_, i) =>
+      makeRepo({ id: i + 1, name: `cli-${i}`, full_name: `owner/cli-${i}` })
+    );
+    const unchangedItems = repos.slice(0, 2499).map(r => r.full_name);
+    const { push, api, state } = makeSliceHarness({
+      currentLists: [{ id: 'L_dev', name: 'Development Tools', items: unchangedItems }],
+      categoryListIdMap: { devtools: 'L_dev' },
+      repositories: repos,
+      nodeIdMap: new Map([['owner/cli-2499', 'node_2499']]),
+    });
+
+    await push();
+
+    expect(api.resolveRepositoryNodeIds).toHaveBeenCalledTimes(1);
+    expect(api.resolveRepositoryNodeIds).toHaveBeenCalledWith([{ owner: 'owner', name: 'cli-2499' }]);
+    expect(api.updateUserListsForItem).toHaveBeenCalledTimes(1);
+    expect(api.updateUserListsForItem).toHaveBeenCalledWith('node_2499', ['L_dev']);
+    expect(state.listsPush.isRunning).toBe(false);
+    expect(state.listsPush.error).toBeNull();
+    expect(state.listsPush.total).toBe(1);
+    expect(state.listsPush.done).toBe(1);
+  });
+
+  it('并发执行 updateUserListsForItem 时峰值并发 > 1 且 <= 3，进度单调递增并跳过缺失 nodeId 的仓库', async () => {
+    const repos = Array.from({ length: 10 }, (_, i) =>
+      makeRepo({ id: i + 1, name: `cli-${i}`, full_name: `owner/cli-${i}` })
+    );
+    // 省略 cli-9 的 nodeId，验证 skipped 不计入 updatedCount 但计入 done
+    const nodeIdMap = new Map(
+      repos.slice(0, 9).map((r, i) => [r.full_name.toLowerCase(), `node_${i}`])
+    );
+
+    const state: HarnessState = {
+      listsPush: { isRunning: false, total: 0, done: 0, currentLabel: null, message: null, error: null },
+      githubToken: 'token',
+      user: { login: 'octocat' },
+      repositories: repos,
+      customCategories: [],
+      language: 'en',
+      hiddenDefaultCategoryIds: defaultCategories.filter(c => c.id !== 'devtools').map(c => c.id),
+      defaultCategoryOverrides: {},
+      categoryListIdMap: { devtools: 'L_dev' },
+    };
+
+    const doneSnapshots: number[] = [];
+    const set = (partial: unknown) => {
+      const next = typeof partial === 'function'
+        ? (partial as (s: HarnessState) => Partial<HarnessState>)(state)
+        : partial as Partial<HarnessState>;
+      Object.assign(state, next);
+      if (next.listsPush && next.listsPush.isRunning && next.listsPush.total > 0) {
+        doneSnapshots.push(next.listsPush.done);
+      }
+    };
+    const get = () => state;
+
+    let inFlight = 0;
+    let peakInFlight = 0;
+    const api: MockListsApi = {
+      getUserLists: vi.fn().mockResolvedValue([{ id: 'L_dev', name: 'Development Tools', items: [] }]),
+      createUserList: vi.fn().mockResolvedValue('L_new'),
+      updateUserList: vi.fn().mockResolvedValue(undefined),
+      resolveRepositoryNodeIds: vi.fn().mockResolvedValue(nodeIdMap),
+      updateUserListsForItem: vi.fn().mockImplementation(async () => {
+        inFlight++;
+        peakInFlight = Math.max(peakInFlight, inFlight);
+        try {
+          await new Promise((resolve) => setTimeout(resolve, 15));
+        } finally {
+          inFlight--;
+        }
+      }),
+    };
+
+    const slice = createRepositorySlice(set as never, get as never);
+    await slice.pushCategoriesToLists(api as never);
+
+    expect(peakInFlight).toBeGreaterThan(1);
+    expect(peakInFlight).toBeLessThanOrEqual(3);
+    expect(api.updateUserListsForItem).toHaveBeenCalledTimes(9);
+    // 进度从 0 单调递增到 10
+    expect(doneSnapshots).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(state.listsPush.isRunning).toBe(false);
+    expect(state.listsPush.error).toBeNull();
+    expect(state.listsPush.total).toBe(10);
+    expect(state.listsPush.done).toBe(10);
+    expect(state.listsPush.message).toContain('9');
+  });
+
+  it('并发写入任一任务失败时传播错误、重置 isRunning 为 false，且在途任务完成不会覆盖错误状态', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const repos = Array.from({ length: 6 }, (_, i) =>
+      makeRepo({ id: i + 1, name: `cli-${i}`, full_name: `owner/cli-${i}` })
+    );
+    const nodeIdMap = new Map(repos.map((r, i) => [r.full_name.toLowerCase(), `node_${i}`]));
+    const { push, api, state } = makeSliceHarness({
+      currentLists: [{ id: 'L_dev', name: 'Development Tools', items: [] }],
+      categoryListIdMap: { devtools: 'L_dev' },
+      repositories: repos,
+      nodeIdMap,
+    });
+
+    let resolveSibling!: () => void;
+    const siblingDeferred = new Promise<void>((resolve) => {
+      resolveSibling = resolve;
+    });
+
+    api.updateUserListsForItem.mockImplementation(async (itemId: string) => {
+      if (itemId === 'node_0') {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        throw new Error('boom mutation failure');
+      }
+      await siblingDeferred;
+    });
+
+    const pushPromise = push();
+    // 等 node_0 的失败发生，此时仍有兄弟任务在途：整体仍应保持 isRunning，不能提前放行重入
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(state.listsPush.isRunning).toBe(true);
+
+    // 在途兄弟任务随后 resolve（mapPool 需等其结束后再抛出错误），且不应覆盖错误状态
+    resolveSibling();
+    await pushPromise;
+
+    expect(state.listsPush.isRunning).toBe(false);
+    expect(state.listsPush.error).toContain('boom mutation failure');
+    errorSpy.mockRestore();
+  });
+});
