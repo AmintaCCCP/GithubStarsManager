@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GitHubListsApiService } from './githubListsApi';
+import { GitHubListsApiService, mapPool } from './githubListsApi';
 
 function makeJsonResponse(status: number, body: unknown, statusText = '', headers: Record<string, string> = {}): Response {
   return {
@@ -486,5 +486,83 @@ describe('GitHubListsApiService.resolveRepositoryNodeIds', () => {
 
     await expect(api.resolveRepositoryNodeIds(makePairs(200), midController.signal, { concurrency: 1 })).rejects.toMatchObject({ name: 'AbortError' });
     expect(vi.mocked(window.fetch)).toHaveBeenCalledTimes(1);
+  });
+
+  it('任一批次失败时中止其余在途批次，并抛出原始错误而非兄弟批次的 AbortError', async () => {
+    const api = makeService(null);
+    let calls = 0;
+    let siblingAborted = false;
+
+    vi.mocked(window.fetch).mockImplementation((_input, init) => {
+      const call = calls++;
+      if (call === 0) {
+        return Promise.resolve(makeJsonResponse(403, { errors: [{ message: 'Forbidden' }] }));
+      }
+      return new Promise((_resolve, reject) => {
+        const signal = (init as RequestInit)?.signal;
+        const onAbort = () => {
+          siblingAborted = true;
+          reject(new DOMException('The operation was aborted.', 'AbortError'));
+        };
+        if (signal?.aborted) {
+          onAbort();
+        } else {
+          signal?.addEventListener('abort', onAbort, { once: true });
+        }
+      });
+    });
+
+    await expect(
+      api.resolveRepositoryNodeIds(makePairs(100), undefined, { concurrency: 2 })
+    ).rejects.toThrow(/缺少操作星标列表/);
+
+    expect(calls).toBe(2);
+    expect(siblingAborted).toBe(true);
+  });
+
+  it('concurrency 为非整数或 NaN 时不会超出上限或启动 0 个 worker', async () => {
+    const results = await mapPool([1, 2, 3, 4, 5, 6], async (item) => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      return item * 2;
+    }, 2.9);
+    expect(results).toEqual([2, 4, 6, 8, 10, 12]);
+
+    let inFlight = 0;
+    let peakInFlight = 0;
+    const nanResults = await mapPool([1, 2, 3], async (item) => {
+      inFlight++;
+      peakInFlight = Math.max(peakInFlight, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      inFlight--;
+      return item;
+    }, Number.NaN);
+    expect(nanResults).toEqual([1, 2, 3]);
+    expect(peakInFlight).toBe(1);
+  });
+
+  it('失败后停止派发新元素，并等待在途任务结束再抛出首个错误', async () => {
+    const started: number[] = [];
+    let releaseSibling!: () => void;
+    const siblingDeferred = new Promise<void>((resolve) => {
+      releaseSibling = resolve;
+    });
+    const pool = mapPool([0, 1, 2], async (item) => {
+      started.push(item);
+      if (item === 0) {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        throw new Error('first failure');
+      }
+      if (item === 1) await siblingDeferred;
+      return item;
+    }, 2);
+
+    let settled = false;
+    pool.then(() => { settled = true; }, () => { settled = true; });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(started).toEqual([0, 1]);
+    expect(settled).toBe(false);
+
+    releaseSibling();
+    await expect(pool).rejects.toThrow('first failure');
   });
 });

@@ -417,8 +417,14 @@ export const createRepositorySlice: AppStoreSlice<Pick<import('../types').AppAct
               async ({ key, finalListIds }) => {
                 const itemId = nodeIdMap.get(key);
                 if (itemId) {
-                  await api.updateUserListsForItem(itemId, finalListIds);
-                  updatedCount++;
+                  try {
+                    await api.updateUserListsForItem(itemId, finalListIds);
+                    updatedCount++;
+                  } catch (err) {
+                    // 立即标记失败，阻止其余在途任务完成时覆盖后续的错误状态
+                    failed = true;
+                    throw err;
+                  }
                 }
                 done++;
                 if (!failed) {

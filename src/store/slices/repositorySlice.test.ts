@@ -513,14 +513,14 @@ describe('pushCategoriesToLists 预 diff 与受控并发写入', () => {
       await siblingDeferred;
     });
 
-    await push();
+    const pushPromise = push();
+    // 等 node_0 的失败发生，此时仍有兄弟任务在途：整体仍应保持 isRunning，不能提前放行重入
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(state.listsPush.isRunning).toBe(true);
 
-    expect(state.listsPush.isRunning).toBe(false);
-    expect(state.listsPush.error).toContain('boom mutation failure');
-
-    // 在途兄弟任务随后 resolve，不应把 error 清空或把 isRunning 改回 true
+    // 在途兄弟任务随后 resolve（mapPool 需等其结束后再抛出错误），且不应覆盖错误状态
     resolveSibling();
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await pushPromise;
 
     expect(state.listsPush.isRunning).toBe(false);
     expect(state.listsPush.error).toContain('boom mutation failure');
