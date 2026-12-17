@@ -366,3 +366,125 @@ describe('GitHubListsApiService 后端代理回退直连', () => {
     await expect(api.createUserList('t')).rejects.toThrow(/后端代理：ECONNREFUSED/);
   });
 });
+
+describe('GitHubListsApiService.resolveRepositoryNodeIds', () => {
+  afterEach(() => {
+    vi.mocked(window.fetch).mockReset();
+    vi.restoreAllMocks();
+  });
+
+  function makePairs(count: number) {
+    return Array.from({ length: count }, (_, i) => ({ owner: 'OctoOrg', name: `Repo-${i}` }));
+  }
+
+  function buildResolveResponse(variables: Record<string, string>, nullAliases: Set<string> = new Set()) {
+    const data: Record<string, { id: string; nameWithOwner: string } | null> = {};
+    for (const varName of Object.keys(variables)) {
+      if (varName.endsWith('Owner')) {
+        const alias = varName.slice(0, -'Owner'.length);
+        if (nullAliases.has(alias)) {
+          data[alias] = null;
+        } else {
+          const owner = variables[varName];
+          const name = variables[`${alias}Name`];
+          data[alias] = { id: `NODE_${name}`, nameWithOwner: `${owner}/${name}` };
+        }
+      }
+    }
+    return data;
+  }
+
+  it('将超过 50 个仓库分批并发解析，默认并发度 > 1 且 <= 3，并合并小写 key 映射', async () => {
+    const api = makeService(null);
+    const pairs = makePairs(250); // 5 个 50 仓库批次
+    let inFlight = 0;
+    let peakInFlight = 0;
+
+    vi.mocked(window.fetch).mockImplementation(async (_input, init) => {
+      inFlight++;
+      peakInFlight = Math.max(peakInFlight, inFlight);
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 15));
+        const { variables } = JSON.parse(String((init as RequestInit)?.body ?? '{}')) as { variables: Record<string, string> };
+        return makeJsonResponse(200, { data: buildResolveResponse(variables) });
+      } finally {
+        inFlight--;
+      }
+    });
+
+    const resolved = await api.resolveRepositoryNodeIds(pairs);
+
+    expect(vi.mocked(window.fetch)).toHaveBeenCalledTimes(5);
+    expect(peakInFlight).toBeGreaterThan(1);
+    expect(peakInFlight).toBeLessThanOrEqual(3);
+    expect(resolved.size).toBe(250);
+    expect(resolved.get('octoorg/repo-0')).toBe('NODE_Repo-0');
+    expect(resolved.get('octoorg/repo-249')).toBe('NODE_Repo-249');
+  });
+
+  it('支持通过 options.concurrency 覆盖默认并发度', async () => {
+    const api = makeService(null);
+    const pairs = makePairs(200); // 4 批
+    let inFlight = 0;
+    let peakInFlight = 0;
+
+    vi.mocked(window.fetch).mockImplementation(async (_input, init) => {
+      inFlight++;
+      peakInFlight = Math.max(peakInFlight, inFlight);
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 15));
+        const { variables } = JSON.parse(String((init as RequestInit)?.body ?? '{}')) as { variables: Record<string, string> };
+        return makeJsonResponse(200, { data: buildResolveResponse(variables) });
+      } finally {
+        inFlight--;
+      }
+    });
+
+    const resolved = await api.resolveRepositoryNodeIds(pairs, undefined, { concurrency: 2 });
+
+    expect(vi.mocked(window.fetch)).toHaveBeenCalledTimes(4);
+    expect(peakInFlight).toBe(2);
+    expect(resolved.size).toBe(200);
+  });
+
+  it('容忍部分仓库解析失败（toleratePartialErrors），保留同批及其他批次已解析的仓库', async () => {
+    const api = makeService(null);
+    const pairs = makePairs(75); // 2 批：50 + 25
+
+    vi.mocked(window.fetch).mockImplementation(async (_input, init) => {
+      const { variables } = JSON.parse(String((init as RequestInit)?.body ?? '{}')) as { variables: Record<string, string> };
+      const data = buildResolveResponse(variables, new Set(['r0']));
+      return makeJsonResponse(200, {
+        data,
+        errors: [{ type: 'NOT_FOUND', message: 'Could not resolve to a Repository' }],
+      });
+    });
+
+    const resolved = await api.resolveRepositoryNodeIds(pairs);
+
+    expect(vi.mocked(window.fetch)).toHaveBeenCalledTimes(2);
+    expect(resolved.size).toBe(73);
+    expect(resolved.has('octoorg/repo-0')).toBe(false);
+    expect(resolved.has('octoorg/repo-50')).toBe(false);
+    expect(resolved.get('octoorg/repo-1')).toBe('NODE_Repo-1');
+    expect(resolved.get('octoorg/repo-74')).toBe('NODE_Repo-74');
+  });
+
+  it('尊重 AbortSignal：已中止信号直接抛 AbortError 且不发请求，途中取消中止后续批次', async () => {
+    const api = makeService(null);
+    const preAborted = new AbortController();
+    preAborted.abort();
+
+    await expect(api.resolveRepositoryNodeIds(makePairs(10), preAborted.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    expect(vi.mocked(window.fetch)).not.toHaveBeenCalled();
+
+    const midController = new AbortController();
+    vi.mocked(window.fetch).mockImplementationOnce(() => {
+      midController.abort();
+      return Promise.reject(new DOMException('The operation was aborted.', 'AbortError'));
+    });
+
+    await expect(api.resolveRepositoryNodeIds(makePairs(200), midController.signal, { concurrency: 1 })).rejects.toMatchObject({ name: 'AbortError' });
+    expect(vi.mocked(window.fetch)).toHaveBeenCalledTimes(1);
+  });
+});

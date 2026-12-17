@@ -19,7 +19,7 @@ const LIST_ITEMS_CONCURRENCY = 3;
  * 支持 AbortSignal：若 signal 已取消则立即抛出 AbortError，已在途的请求仍会
  * 完成（fetch 由其自身的 signal 控制中止）。
  */
-async function mapPool<T, R>(
+export async function mapPool<T, R>(
   items: readonly T[],
   mapper: (item: T, index: number) => Promise<R>,
   concurrency: number,
@@ -27,8 +27,9 @@ async function mapPool<T, R>(
 ): Promise<R[]> {
   const results: R[] = new Array(items.length);
   let nextIndex = 0;
+  let failed = false;
   const worker = async () => {
-    while (true) {
+    while (!failed) {
       if (signal?.aborted) {
         const err = new Error('Aborted');
         err.name = 'AbortError';
@@ -36,7 +37,12 @@ async function mapPool<T, R>(
       }
       const index = nextIndex++;
       if (index >= items.length) return;
-      results[index] = await mapper(items[index], index);
+      try {
+        results[index] = await mapper(items[index], index);
+      } catch (err) {
+        failed = true;
+        throw err;
+      }
     }
   };
   const workers: Promise<void>[] = [];
@@ -789,36 +795,53 @@ export class GitHubListsApiService {
   /**
    * 通过 GraphQL 批量解析仓库的 node id（itemId）。
    * @param ownerNamePairs 仓库的 owner/name（保持 GitHub 原始大小写传入，GraphQL 匹配区分大小写）
+   * @param signal 可选 AbortSignal，用于取消未开始与在途的批次请求
+   * @param options.concurrency 批次间并发数（默认 LIST_ITEMS_CONCURRENCY）
    * @returns Map<full_name 小写, node_id> —— 以小写为键便于调用方统一查找
    */
-  async resolveRepositoryNodeIds(ownerNamePairs: Array<{ owner: string; name: string }>, signal?: AbortSignal): Promise<Map<string, string>> {
+  async resolveRepositoryNodeIds(
+    ownerNamePairs: Array<{ owner: string; name: string }>,
+    signal?: AbortSignal,
+    options: { concurrency?: number } = {}
+  ): Promise<Map<string, string>> {
     const result = new Map<string, string>();
     const BATCH = 50;
-
+    const chunks: Array<Array<{ owner: string; name: string }>> = [];
     for (let i = 0; i < ownerNamePairs.length; i += BATCH) {
-      const batch = ownerNamePairs.slice(i, i + BATCH);
-      const aliases: string[] = [];
-      const variables: Record<string, string> = {};
-      batch.forEach(({ owner, name }, idx) => {
-        const alias = `r${idx}`;
-        const ownerVar = `${alias}Owner`;
-        const nameVar = `${alias}Name`;
-        variables[ownerVar] = owner;
-        variables[nameVar] = name;
-        aliases.push(
-          `${alias}: repository(owner: $${ownerVar}, name: $${nameVar}) { id nameWithOwner }`
+      chunks.push(ownerNamePairs.slice(i, i + BATCH));
+    }
+
+    const concurrency = Math.max(1, options.concurrency ?? LIST_ITEMS_CONCURRENCY);
+    const batchResults = await mapPool(
+      chunks,
+      async (batch) => {
+        const aliases: string[] = [];
+        const variables: Record<string, string> = {};
+        batch.forEach(({ owner, name }, idx) => {
+          const alias = `r${idx}`;
+          const ownerVar = `${alias}Owner`;
+          const nameVar = `${alias}Name`;
+          variables[ownerVar] = owner;
+          variables[nameVar] = name;
+          aliases.push(
+            `${alias}: repository(owner: $${ownerVar}, name: $${nameVar}) { id nameWithOwner }`
+          );
+        });
+
+        const variableDecls = Object.keys(variables).map(v => `$${v}: String!`).join(', ');
+        return this.request<Record<string, { id?: string; nameWithOwner?: string } | null>>(
+          `query(${variableDecls}) { ${aliases.join(' ')} }`,
+          variables,
+          // 容忍部分失败：个别仓库解析失败（如已被删除/改名）不应丢弃整批已成功的结果。
+          // 鉴权类错误仍会抛出。
+          { toleratePartialErrors: true, signal }
         );
-      });
+      },
+      concurrency,
+      signal
+    );
 
-      const variableDecls = Object.keys(variables).map(v => `$${v}: String!`).join(', ');
-      const data = await this.request<Record<string, { id?: string; nameWithOwner?: string } | null>>(
-        `query(${variableDecls}) { ${aliases.join(' ')} }`,
-        variables,
-        // 容忍部分失败：个别仓库解析失败（如已被删除/改名）不应丢弃整批已成功的结果。
-        // 鉴权类错误仍会抛出。
-        { toleratePartialErrors: true, signal }
-      );
-
+    for (const data of batchResults) {
       for (const key of Object.keys(data)) {
         const node = data[key];
         if (node?.id && node.nameWithOwner) {
