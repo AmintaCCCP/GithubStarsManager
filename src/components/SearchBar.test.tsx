@@ -489,4 +489,41 @@ describe('SearchBar', () => {
       vi.useRealTimers();
     }
   });
+
+  it('calls setSearchResults at most once when repositories update with an empty query', () => {
+    const repoA = createRepository({ id: 1, name: 'alpha', full_name: 'owner/alpha', pushed_at: '2025-01-01T00:00:00Z' });
+    const repoB = createRepository({ id: 2, name: 'beta', full_name: 'owner/beta', pushed_at: '2025-02-01T00:00:00Z' });
+    const setSearchResults = vi.fn();
+    const storeState = createStoreState({
+      repositories: [repoA],
+      searchFilters: {
+        ...defaultSearchFilters,
+        query: '',
+        sortBy: 'updated',
+      },
+      setSearchResults,
+    });
+    currentState = storeState;
+    mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+
+    const { rerender } = render(<SearchBar />);
+    expect(setSearchResults).toHaveBeenCalledTimes(1);
+
+    setSearchResults.mockClear();
+    storeState.repositories = [repoA, repoB];
+    rerender(<SearchBar />);
+
+    expect(setSearchResults).toHaveBeenCalledTimes(1);
+    expect(setSearchResults).toHaveBeenCalledWith([repoB, repoA]);
+
+    // When no search filters or non-default sort are active, updating repositories skips redundant filter passes.
+    setSearchResults.mockClear();
+    storeState.searchFilters = { ...defaultSearchFilters };
+    rerender(<SearchBar />);
+    expect(setSearchResults).not.toHaveBeenCalled();
+
+    storeState.repositories = [repoA, repoB, createRepository({ id: 3, name: 'gamma', full_name: 'owner/gamma' })];
+    rerender(<SearchBar />);
+    expect(setSearchResults).not.toHaveBeenCalled();
+  });
 });

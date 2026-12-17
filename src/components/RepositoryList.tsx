@@ -30,11 +30,13 @@ const LazyRepositoryChatSheet = React.lazy(() =>
 interface RepositoryListProps {
   repositories: Repository[];
   selectedCategory: string;
+  isPreSorted?: boolean;
 }
 
 export const RepositoryList: React.FC<RepositoryListProps> = ({
   repositories,
-  selectedCategory
+  selectedCategory,
+  isPreSorted = false,
 }) => {
   const {
     language,
@@ -153,8 +155,9 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     // relevance ordering after the card action has entered similar-view mode.
     if (similarView?.active) return categoryRepositories;
     if (searchFilters.query) return categoryRepositories;
+    if (isPreSorted) return categoryRepositories;
     return sortRepositories(categoryRepositories, searchFilters.sortBy, searchFilters.sortOrder);
-  }, [repositories, selectedCategory, allCategories, categoryMatchMode, searchFilters.query, searchFilters.sortBy, searchFilters.sortOrder, similarView?.active]);
+  }, [repositories, selectedCategory, allCategories, categoryMatchMode, searchFilters.query, searchFilters.sortBy, searchFilters.sortOrder, similarView?.active, isPreSorted]);
 
   // 根据当前筛选的仓库中是否有AI分析内容来动态设置默认显示模式
   const hasAnalyzedRepos = useMemo(() => 

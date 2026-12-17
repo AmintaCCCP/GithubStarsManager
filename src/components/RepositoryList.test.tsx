@@ -109,6 +109,39 @@ describe('RepositoryList view mode controls', () => {
     ]);
   });
 
+  it('skips re-sorting when isPreSorted is true while still sorting when isPreSorted is false', () => {
+    const lowerStarRepository = { ...repository, id: 2, name: 'lower-star', full_name: 'owner/lower-star', stargazers_count: 1 };
+    const higherStarRepository = { ...repository, id: 3, name: 'higher-star', full_name: 'owner/higher-star', stargazers_count: 999 };
+
+    const { rerender } = render(
+      <RepositoryList
+        repositories={[lowerStarRepository, higherStarRepository, repository]}
+        selectedCategory="all"
+        isPreSorted
+      />
+    );
+
+    expect(screen.getAllByTestId(/repository-card-/).map((card) => card.textContent)).toEqual([
+      'lower-star',
+      'higher-star',
+      'repository-one',
+    ]);
+
+    rerender(
+      <RepositoryList
+        repositories={[lowerStarRepository, higherStarRepository, repository]}
+        selectedCategory="all"
+        isPreSorted={false}
+      />
+    );
+
+    expect(screen.getAllByTestId(/repository-card-/).map((card) => card.textContent)).toEqual([
+      'higher-star',
+      'repository-one',
+      'lower-star',
+    ]);
+  });
+
   it('preserves the incoming order while a relevance query is active', () => {
     const lowerStarRepository = { ...repository, id: 2, name: 'first-by-relevance', full_name: 'owner/first-by-relevance', stargazers_count: 1 };
     const higherStarRepository = { ...repository, id: 3, name: 'second-by-relevance', full_name: 'owner/second-by-relevance', stargazers_count: 999 };
