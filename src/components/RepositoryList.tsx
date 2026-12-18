@@ -813,49 +813,55 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
 
       {/* Bulk Action Toolbar */}
       {showBulkToolbar && (
-        <React.Suspense fallback={null}>
-          <LazyBulkActionToolbar
-            selectedCount={selectedRepoIds.size}
-            repositories={selectedRepositories}
-            allSelectedArchived={allSelectedArchived}
-            onSelectAll={handleSelectAll}
-            onDeselectAll={handleDeselectAll}
-            onBulkAction={handleBulkAction}
-            onClose={() => {
-              setIsExitingSelection(true);
-              setTimeout(() => {
-                setShowBulkToolbar(false);
-                setSelectedRepoIds(new Set());
-                requestAnimationFrame(() => {
-                  setIsExitingSelection(false);
-                });
-              }, 250);
-            }}
-          />
-        </React.Suspense>
+        <ErrorBoundary>
+          <React.Suspense fallback={null}>
+            <LazyBulkActionToolbar
+              selectedCount={selectedRepoIds.size}
+              repositories={selectedRepositories}
+              allSelectedArchived={allSelectedArchived}
+              onSelectAll={handleSelectAll}
+              onDeselectAll={handleDeselectAll}
+              onBulkAction={handleBulkAction}
+              onClose={() => {
+                setIsExitingSelection(true);
+                setTimeout(() => {
+                  setShowBulkToolbar(false);
+                  setSelectedRepoIds(new Set());
+                  requestAnimationFrame(() => {
+                    setIsExitingSelection(false);
+                  });
+                }, 250);
+              }}
+            />
+          </React.Suspense>
+        </ErrorBoundary>
       )}
 
       {/* Bulk Categorize Modal */}
       {showCategorizeModal && (
-        <React.Suspense fallback={null}>
-          <LazyBulkCategorizeModal
-            isOpen={showCategorizeModal}
-            onClose={() => setShowCategorizeModal(false)}
-            repositories={selectedRepositories}
-            onCategorize={handleBulkCategorize}
-          />
-        </React.Suspense>
+        <ErrorBoundary>
+          <React.Suspense fallback={null}>
+            <LazyBulkCategorizeModal
+              isOpen={showCategorizeModal}
+              onClose={() => setShowCategorizeModal(false)}
+              repositories={selectedRepositories}
+              onCategorize={handleBulkCategorize}
+            />
+          </React.Suspense>
+        </ErrorBoundary>
       )}
 
       {showRestoreModal && (
-        <React.Suspense fallback={null}>
-          <LazyBulkRestoreModal
-            isOpen={showRestoreModal}
-            onClose={() => setShowRestoreModal(false)}
-            repositories={selectedRepositories}
-            onRestore={handleBulkRestore}
-          />
-        </React.Suspense>
+        <ErrorBoundary>
+          <React.Suspense fallback={null}>
+            <LazyBulkRestoreModal
+              isOpen={showRestoreModal}
+              onClose={() => setShowRestoreModal(false)}
+              repositories={selectedRepositories}
+              onRestore={handleBulkRestore}
+            />
+          </React.Suspense>
+        </ErrorBoundary>
       )}
 
       {chatPortal}

@@ -8,7 +8,6 @@ import type { AppLanguage } from '../i18n/languages';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Calendar, CheckCircle2, ChevronLeft, ChevronRight, Code2, Download, ExternalLink, Loader2, PackageOpen, RefreshCw, Sparkles } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
-import { zhCN } from 'date-fns/locale';
 import type { Release, Repository } from '../types';
 import MarkdownRenderer from './MarkdownRenderer';
 import AssetLeadingIcon from './AssetLeadingIcon';
@@ -382,7 +381,7 @@ export const RepositoryReleaseSheet: React.FC<RepositoryReleaseSheetProps> = ({
                       </span>
                       <span className="mr-1 flex shrink-0 items-center gap-1 text-label-sm font-normal text-tertiary tabular-nums">
                         <Calendar className="size-3.5" aria-hidden="true" />
-                        {formatDistanceToNow(new Date(release.published_at), { addSuffix: true, locale: language === 'zh' ? zhCN : undefined })}
+                        {formatDistanceToNow(new Date(release.published_at), { addSuffix: true, locale: getDateFnsLocale(language) })}
                       </span>
                     </AccordionTrigger>
                     <AccordionContent>

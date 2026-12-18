@@ -4,6 +4,7 @@
 
 import { getIntlLocale } from '../i18n/format';
 import { useT } from '../i18n/useT';
+import { ErrorBoundary } from './ErrorBoundary';
 import { Input } from './ui/input';
 import React, { Suspense, useState, useEffect, useRef, useMemo } from 'react';
 import { Search, X, SlidersHorizontal, CheckCircle, Bell, BellOff, Bot, Edit3, Lock, Unlock, AlertCircle, ChevronDown, RefreshCw, Clock, ArrowDown, ArrowUp, History, Archive, Link2 } from 'lucide-react';
@@ -1066,9 +1067,11 @@ export const SearchBar: React.FC = () => {
           </div>
         </div>
         {batchStarOpen && (
-          <Suspense fallback={null}>
-            <LazyBatchStarImportDialog isOpen onClose={() => setBatchStarOpen(false)} />
-          </Suspense>
+          <ErrorBoundary>
+            <Suspense fallback={null}>
+              <LazyBatchStarImportDialog isOpen onClose={() => setBatchStarOpen(false)} />
+            </Suspense>
+          </ErrorBoundary>
         )}
       </div>
 

@@ -1,4 +1,5 @@
 import React, { Suspense } from 'react';
+import { ErrorBoundary } from './ErrorBoundary';
 import { useDesktopDeepLink } from '../features/repositories/hooks/useDesktopDeepLink';
 
 const LazyBatchStarImportDialog = React.lazy(() =>
@@ -21,14 +22,16 @@ export function DeepLinkHost({ hasHydrated }: DeepLinkHostProps) {
   }
 
   return (
-    <Suspense fallback={null}>
-      <LazyBatchStarImportDialog
-        isOpen
-        initialText={previewRequest.text}
-        autoPreview
-        requestKey={previewRequest.id}
-        onClose={closePreview}
-      />
-    </Suspense>
+    <ErrorBoundary>
+      <Suspense fallback={null}>
+        <LazyBatchStarImportDialog
+          isOpen
+          initialText={previewRequest.text}
+          autoPreview
+          requestKey={previewRequest.id}
+          onClose={closePreview}
+        />
+      </Suspense>
+    </ErrorBoundary>
   );
 }
