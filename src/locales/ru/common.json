@@ -13,6 +13,8 @@
     "sync-failed-message": "Синхронизация не удалась: {{message}}",
     "triggered-workflow-workflowname-on-branch-branch": "Рабочий процесс \"{{workflowName}}\" запущен в ветке {{branch}}.",
     "failed-to-run-workflow": "Не удалось запустить рабочий процесс.",
-    "failed-to-load-organizations-please-check-github": "Не удалось загрузить список организаций. Проверьте разрешения токена GitHub."
+    "failed-to-load-organizations-please-check-github": "Не удалось загрузить список организаций. Проверьте разрешения токена GitHub.",
+    "batch-sync-completed": "Пакетная синхронизация завершена: обновлено {{updated}} из {{total}} (ошибок: {{failed}}).",
+    "batch-sync-cancelled": "Пакетная синхронизация отменена после {{completed}} из {{total}} репозиториев."
   }
 }

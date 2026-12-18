@@ -1,7 +1,7 @@
-
 import { getDateFnsLocale } from '../i18n/format';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
+import { Badge } from './ui/badge';
 import React, { useState, useMemo, useEffect } from 'react';
 import {
   Package,
@@ -18,15 +18,29 @@ import {
   CheckCheck,
   CircleHelp,
   UserRound,
+  GitCompare,
+  AlertTriangle,
+  Unlink,
+  Layers,
+  ExternalLink,
 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import ForkCard from './ForkCard';
+import { ForkBatchSyncModal } from './ForkBatchSyncModal';
 import { useForkTimelineActions } from '../features/forks/hooks/useForkTimelineActions';
+import {
+  enrichForkSyncResult,
+  getForkSidebarBucket,
+  partitionForksForSafeBatchSync,
+  type ForkSidebarBucket,
+} from '../features/forks/application/forkSyncClassification';
 import { useT } from '../i18n/useT';
 import { Modal } from './Modal';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { WorkspacePageHeader } from './WorkspacePageHeader';
 import { ContextSidebarBody } from './ContextSidebarBody';
+
+type ForkSyncFilter = 'all' | ForkSidebarBucket;
 
 export const ForkTimeline: React.FC = () => {
   const t = useT('releases');
@@ -47,23 +61,31 @@ export const ForkTimeline: React.FC = () => {
     workflowsMap,
     loadingWorkflows,
     syncingForks,
+    retryingForks,
     runningWorkflows,
-    needsSyncMap,
+    forkSyncMap,
     syncModal,
     setSyncModal,
     syncModalBranches,
     isFetchingBranches,
+    isBatchSyncOpen,
+    batchSyncState,
     handleRefresh,
+    retryForkSyncCheck,
     handleForkOwnerChange,
     toggleWorkflows,
     handleSyncUpstream,
     confirmSyncUpstream,
+    openBatchSync,
+    closeBatchSync,
+    runSafeBatchSync,
+    cancelSafeBatchSync,
     handleRunWorkflow,
   } = useForkTimelineActions();
 
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(20);
-  const [forkSyncFilter, setForkSyncFilter] = useState<'all' | 'update' | 'current' | 'unchecked'>('all');
+  const [forkSyncFilter, setForkSyncFilter] = useState<ForkSyncFilter>('all');
   const searchQuery = forkSearchQuery;
   const isForkUnread = (forkId: number) => !readForks.has(forkId);
   const handleForkOwnerSelection = (ownerLogin: string) => {
@@ -71,7 +93,7 @@ export const ForkTimeline: React.FC = () => {
     setCurrentPage(1);
   };
 
-  // Sort forks by source.updated_at desc (upstream latest update first) with pre-parsed timestamps
+  // Pre-parse sort timestamps once (decoupled from forkSyncMap updates)
   const sortedOwnerForks = useMemo(() => {
     const withTimestamps = ownerForks.map((fork) => ({
       fork,
@@ -81,19 +103,36 @@ export const ForkTimeline: React.FC = () => {
     return withTimestamps.map((entry) => entry.fork);
   }, [ownerForks]);
 
+  // Single-pass sidebar status counts
+  const forkSyncCounts = useMemo(() => {
+    const counts: Record<ForkSidebarBucket, number> = {
+      update: 0,
+      diverged: 0,
+      current: 0,
+      detached: 0,
+      failed: 0,
+      unchecked: 0,
+    };
+    for (const fork of ownerForks) {
+      const bucket = getForkSidebarBucket(forkSyncMap[fork.id]);
+      counts[bucket] += 1;
+    }
+    return counts;
+  }, [ownerForks, forkSyncMap]);
+
+  const batchSyncPartition = useMemo(
+    () => partitionForksForSafeBatchSync(sortedOwnerForks, forkSyncMap, workflowsMap),
+    [sortedOwnerForks, forkSyncMap, workflowsMap],
+  );
+
   // Filter forks
   const filteredForks = useMemo(() => {
     let filtered = sortedOwnerForks;
 
-    if (forkSyncFilter === 'update') {
-      filtered = filtered.filter((fork) => needsSyncMap[fork.id] === true);
-    } else if (forkSyncFilter === 'current') {
-      filtered = filtered.filter((fork) => needsSyncMap[fork.id] === false);
-    } else if (forkSyncFilter === 'unchecked') {
-      filtered = filtered.filter((fork) => needsSyncMap[fork.id] === undefined);
+    if (forkSyncFilter !== 'all') {
+      filtered = filtered.filter((fork) => getForkSidebarBucket(forkSyncMap[fork.id]) === forkSyncFilter);
     }
 
-    // Search filter
     if (searchQuery.trim()) {
       const query = searchQuery.toLowerCase();
       filtered = filtered.filter(fork =>
@@ -107,20 +146,7 @@ export const ForkTimeline: React.FC = () => {
     }
 
     return filtered;
-  }, [sortedOwnerForks, needsSyncMap, forkSyncFilter, searchQuery]);
-
-  const forkSyncCounts = useMemo(() => {
-    let update = 0;
-    let current = 0;
-    let unchecked = 0;
-    for (const fork of ownerForks) {
-      const status = needsSyncMap[fork.id];
-      if (status === true) update += 1;
-      else if (status === false) current += 1;
-      else unchecked += 1;
-    }
-    return { update, current, unchecked };
-  }, [ownerForks, needsSyncMap]);
+  }, [sortedOwnerForks, forkSyncMap, forkSyncFilter, searchQuery]);
 
   // Pagination
   const totalPages = Math.ceil(filteredForks.length / itemsPerPage);
@@ -175,6 +201,18 @@ export const ForkTimeline: React.FC = () => {
     return rangeWithDots;
   };
 
+  const syncModalFork = useMemo(
+    () => (syncModal.forkId ? ownerForks.find((f) => f.id === syncModal.forkId) : undefined),
+    [ownerForks, syncModal.forkId],
+  );
+  const syncModalResult = useMemo(
+    () =>
+      syncModalFork
+        ? enrichForkSyncResult(forkSyncMap[syncModalFork.id], syncModalFork, workflowsMap[syncModalFork.id])
+        : undefined,
+    [syncModalFork, forkSyncMap, workflowsMap],
+  );
+
   const forkContextSidebar = (
     <aside
       data-context-sidebar="forks"
@@ -226,6 +264,21 @@ export const ForkTimeline: React.FC = () => {
             <Button
               variant="ghost"
               onClick={() => {
+                setForkSyncFilter('diverged');
+                setCurrentPage(1);
+              }}
+              aria-pressed={forkSyncFilter === 'diverged'}
+              className="app-side-item justify-between"
+            >
+              <span className="app-side-item-label">
+                <GitCompare className="h-4 w-4" />
+                <span>{t('forkTimeline.diverged')}</span>
+              </span>
+              <span className="app-side-count">{forkSyncCounts.diverged}</span>
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => {
                 setForkSyncFilter('current');
                 setCurrentPage(1);
               }}
@@ -237,6 +290,38 @@ export const ForkTimeline: React.FC = () => {
                 <span>{t('forkTimeline.up-to-date')}</span>
               </span>
               <span className="app-side-count">{forkSyncCounts.current}</span>
+            </Button>
+            {forkSyncCounts.detached > 0 && (
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setForkSyncFilter('detached');
+                  setCurrentPage(1);
+                }}
+                aria-pressed={forkSyncFilter === 'detached'}
+                className="app-side-item justify-between"
+              >
+                <span className="app-side-item-label">
+                  <Unlink className="h-4 w-4" />
+                  <span>{t('forkTimeline.detached')}</span>
+                </span>
+                <span className="app-side-count">{forkSyncCounts.detached}</span>
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setForkSyncFilter('failed');
+                setCurrentPage(1);
+              }}
+              aria-pressed={forkSyncFilter === 'failed'}
+              className="app-side-item justify-between"
+            >
+              <span className="app-side-item-label">
+                <AlertTriangle className="h-4 w-4" />
+                <span>{t('forkTimeline.check-failed')}</span>
+              </span>
+              <span className="app-side-count">{forkSyncCounts.failed}</span>
             </Button>
             <Button
               variant="ghost"
@@ -343,6 +428,23 @@ export const ForkTimeline: React.FC = () => {
             </div>
             <Button
               type="button"
+              variant="secondary"
+              onClick={openBatchSync}
+              disabled={forkIsRefreshing || batchSyncPartition.candidates.length === 0}
+              className="shrink-0 gap-1.5"
+              title={t('forkBatchSync.toolbar-button')}
+              aria-label={t('forkBatchSync.toolbar-button')}
+            >
+              <Layers className="size-3.5" />
+              <span>{t('forkBatchSync.toolbar-button')}</span>
+              {batchSyncPartition.candidates.length > 0 && (
+                <Badge variant="default" className="tabular-nums">
+                  {batchSyncPartition.candidates.length}
+                </Badge>
+              )}
+            </Button>
+            <Button
+              type="button"
               variant="primary"
               onClick={handleRefresh}
               disabled={forkIsRefreshing}
@@ -416,7 +518,9 @@ export const ForkTimeline: React.FC = () => {
             const workflows = workflowsMap[fork.id] || [];
             const isLoadingWf = loadingWorkflows.has(fork.id);
             const isSyncing = syncingForks.has(fork.id);
+            const isRetrying = retryingForks.has(fork.id);
             const isRunningWf = runningWorkflows.has(fork.id);
+            const enrichedSyncResult = enrichForkSyncResult(forkSyncMap[fork.id], fork, workflowsMap[fork.id]);
             return (
               <ForkCard
                 key={fork.id}
@@ -425,13 +529,15 @@ export const ForkTimeline: React.FC = () => {
                 isWorkflowsExpanded={isWorkflowsExpanded}
                 onToggleWorkflows={() => toggleWorkflows(fork.id)}
                 onSyncUpstream={() => handleSyncUpstream(fork)}
+                onRetryCheck={() => void retryForkSyncCheck(fork)}
                 onMarkAsRead={() => markForkAsRead(fork.id)}
                 onRunWorkflow={(workflowPath, workflowName) => handleRunWorkflow(fork.id, workflowPath, workflowName)}
                 workflows={workflows}
                 isLoadingWorkflows={isLoadingWf}
                 isSyncing={isSyncing}
+                isRetryingCheck={isRetrying}
                 isRunningWorkflow={isRunningWf}
-                needsSync={needsSyncMap[fork.id]}
+                syncResult={enrichedSyncResult}
                 language={language}
               />
             );
@@ -510,7 +616,7 @@ export const ForkTimeline: React.FC = () => {
     </div>
   </div>
 
-      {/* Sync Branch Modal */}
+      {/* Single-Fork Sync Branch Modal */}
       <Modal
         isOpen={syncModal.isOpen}
         onClose={() => setSyncModal(prev => ({ ...prev, isOpen: false }))}
@@ -520,6 +626,76 @@ export const ForkTimeline: React.FC = () => {
           <p className="text-label text-secondary">
             {t('forkTimeline.select-the-branch-to-merge-upstream-changes-into', { v1: syncModal.full_name })}
           </p>
+
+          {syncModalResult && (
+            <div className="ui-inset-surface p-3 space-y-2 text-label-sm">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant={syncModalResult.status === 'diverged' ? 'destructive' : 'default'}>
+                  {syncModalResult.status === 'diverged'
+                    ? t('forkCard.status-diverged')
+                    : t('forkCard.status-behind')}
+                </Badge>
+                {syncModalResult.behindBy > 0 && (
+                  <span className="text-secondary tabular-nums">
+                    {t('forkCard.commits-behind', { count: syncModalResult.behindBy })}
+                  </span>
+                )}
+                {syncModalResult.aheadBy > 0 && (
+                  <span className="text-secondary tabular-nums">
+                    {t('forkCard.commits-ahead', { count: syncModalResult.aheadBy })}
+                  </span>
+                )}
+              </div>
+
+              {syncModalResult.status === 'diverged' && (
+                <div className="flex items-start gap-1.5 text-destructive">
+                  <AlertTriangle className="size-3.5 mt-0.5 shrink-0" aria-hidden="true" />
+                  <span>{t('forkTimeline.sync-modal-diverged-warning')}</span>
+                </div>
+              )}
+
+              {syncModalResult.riskSignals.totalChangedFiles > 0 && (
+                <p className="text-secondary tabular-nums">
+                  {t('forkTimeline.sync-modal-file-summary', {
+                    removed: syncModalResult.riskSignals.removedFilesCount,
+                    total: syncModalResult.riskSignals.totalChangedFiles,
+                  })}
+                </p>
+              )}
+
+              {syncModalResult.riskSignals.highDeletionRisk && (
+                <div className="flex items-start gap-1.5 text-destructive">
+                  <AlertTriangle className="size-3.5 mt-0.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {t('forkTimeline.sync-modal-high-deletion-warning', {
+                      count: syncModalResult.riskSignals.removedFilesCount,
+                    })}
+                  </span>
+                </div>
+              )}
+
+              {(syncModalResult.riskSignals.workflowFilesChanged ||
+                syncModalResult.riskSignals.hasActiveWorkflows) && (
+                <div className="flex items-start gap-1.5 text-secondary">
+                  <AlertTriangle className="size-3.5 mt-0.5 shrink-0" aria-hidden="true" />
+                  <span>{t('forkTimeline.sync-modal-workflow-notice')}</span>
+                </div>
+              )}
+
+              {syncModalResult.compareUrl && (
+                <a
+                  href={syncModalResult.compareUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-accent-text hover:underline"
+                >
+                  <GitCompare className="size-3.5" aria-hidden="true" />
+                  <span>{t('forkCard.compare-changes')}</span>
+                  <ExternalLink className="size-3" aria-hidden="true" />
+                </a>
+              )}
+            </div>
+          )}
 
           <div className="flex flex-col gap-1.5">
             <span id="fork-target-branch-label" className="text-label font-medium text-foreground">
@@ -555,6 +731,17 @@ export const ForkTimeline: React.FC = () => {
           </div>
         </div>
       </Modal>
+
+      {/* Safe Batch Sync Modal */}
+      <ForkBatchSyncModal
+        isOpen={isBatchSyncOpen}
+        onClose={closeBatchSync}
+        candidates={batchSyncPartition.candidates}
+        excludedCount={batchSyncPartition.excludedCount}
+        batchSyncState={batchSyncState}
+        onStartBatchSync={(forkIds) => void runSafeBatchSync(forkIds)}
+        onCancelBatchSync={cancelSafeBatchSync}
+      />
     </>
   );
 };

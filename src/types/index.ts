@@ -186,6 +186,7 @@ export interface ForkRepo {
   updated_at: string;
   pushed_at: string;
   default_branch: string;
+  archived?: boolean;
   owner: {
     login: string;
     avatar_url: string;
@@ -199,6 +200,7 @@ export interface ForkRepo {
     stargazers_count: number;
     forks_count: number;
     updated_at: string;
+    archived?: boolean;
     owner: {
       login: string;
       avatar_url: string;
@@ -209,9 +211,61 @@ export interface ForkRepo {
     full_name: string;
     name: string;
     html_url: string;
+    archived?: boolean;
   };
   has_unread?: boolean;
   upstream_updated_at?: string; // last time we checked/fetched upstream updates
+}
+
+export type ForkSyncStatus =
+  | 'behind'
+  | 'diverged'
+  | 'ahead'
+  | 'identical'
+  | 'detached'
+  | 'check_failed'
+  | 'unchecked';
+
+export interface ForkSyncRiskSignals {
+  totalChangedFiles: number;
+  removedFilesCount: number;
+  removedFilesRatio: number;
+  highDeletionRisk: boolean;
+  workflowFilesChanged: boolean;
+  changedWorkflowPaths: string[];
+  hasActiveWorkflows: boolean;
+  forkArchived: boolean;
+  parentArchived: boolean;
+  hasAnyRisk: boolean;
+}
+
+export interface ForkSyncCheckResult {
+  status: ForkSyncStatus;
+  behindBy: number;
+  aheadBy: number;
+  compareUrl?: string;
+  parentFullName?: string;
+  parentHtmlUrl?: string;
+  parentArchived?: boolean;
+  riskSignals: ForkSyncRiskSignals;
+  errorReason?: string;
+}
+
+export type ForkBatchSyncItemStatus =
+  | 'pending'
+  | 'syncing'
+  | 'updated'
+  | 'up_to_date'
+  | 'conflict'
+  | 'failed'
+  | 'cancelled';
+
+export interface ForkBatchSyncItemResult {
+  forkId: number;
+  fullName: string;
+  branch: string;
+  status: ForkBatchSyncItemStatus;
+  error?: string;
 }
 
 export interface WorkflowDefinition {

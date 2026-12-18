@@ -11,7 +11,22 @@
     "loading-workflows": "جارٍ تحميل سير العمل…",
     "no-workflows": "لا توجد عمليات سير عمل",
     "workflow-disabled": "سير العمل معطَّل",
-    "run-workflow": "تشغيل سير العمل"
+    "run-workflow": "تشغيل سير العمل",
+    "status-behind": "يتوفر تحديث",
+    "status-diverged": "متفرع ومتباعد",
+    "status-ahead": "متقدم",
+    "status-up-to-date": "محدّث",
+    "status-detached": "منفصل عن الأصل",
+    "status-check-failed": "فشل الفحص",
+    "status-check-pending": "بانتظار الفحص",
+    "commits-behind": "متأخر بـ {{count}}",
+    "commits-ahead": "متقدم بـ {{count}}",
+    "risk-high-deletions": "حذف {{count}} ملف",
+    "risk-workflow-changes": "تغييرات سير العمل",
+    "risk-active-workflows": "سير عمل نشط",
+    "risk-archived": "مؤرشف",
+    "compare-changes": "المقارنة على GitHub",
+    "retry-check": "إعادة الفحص"
   },
   "forkTimeline": {
     "personal-account": "حساب شخصي",
@@ -57,7 +72,14 @@
     "show-all-upstreams": "عرض الكل ({{count}})",
     "show-fewer-upstreams": "عرض عدد أقل من المستودعات الأصلية",
     "fork-count": "النسخ المتفرعة: {{count}}",
-    "update-count": "التحديثات: {{count}}"
+    "update-count": "التحديثات: {{count}}",
+    "diverged": "متفرع ومتباعد",
+    "detached": "منفصل عن الأصل",
+    "check-failed": "فشل الفحص",
+    "sync-modal-diverged-warning": "تباعد هذا التفرع عن المستودع الأصلي. قد يؤدي الدمج إلى تعارضات.",
+    "sync-modal-file-summary": "يؤثر الفرق مع الأصل على {{total}} ملف (تم حذف {{removed}}).",
+    "sync-modal-high-deletion-warning": "خطر حذف مرتفع: يتم حذف {{count}} ملف في هذا التحديث. راجع التغييرات على GitHub قبل المزامنة.",
+    "sync-modal-workflow-notice": "تم اكتشاف تغييرات في ملفات سير العمل أو مسارات GitHub Actions نشطة في هذا التفرع."
   },
   "releaseCard": {
     "assets-updated": "تم تحديث الأصول",
@@ -304,5 +326,32 @@
     "source-custom-hint": "إزالة من قائمة مستودعات الإصدارات المخصصة",
     "confirm": "تأكيد إلغاء الاشتراك",
     "confirming": "جارٍ إلغاء الاشتراك…"
+  },
+  "forkBatchSync": {
+    "toolbar-button": "مزامنة مجمّعة آمنة",
+    "title": "مزامنة مجمّعة آمنة",
+    "safety-notice": "تُعرض فقط التفرعات القابلة للتقديم السريع (متأخرة عن الأصل، 0 متقدمة، غير مؤرشفة، وأصلها سليم). تُستخدم واجهة merge-upstream غير القسرية فقط.",
+    "excluded-notice": "تم استبعاد {{count}} تفرع (متباعد، محدّث، منفصل، مؤرشف، فشل فحصه، أو غير مفحوص).",
+    "no-eligible-forks": "لا توجد تفرعات مؤهلة للمزامنة المجمّعة الآمنة.",
+    "select-clean": "تحديد الآمنة فقط",
+    "select-all": "تحديد الكل",
+    "clear-selection": "مسح التحديد",
+    "selected-count": "تم تحديد {{selected}} من {{total}}",
+    "confirm-sync": "مزامنة المحدد ({{count}})",
+    "progress": "جارٍ مزامنة {{completed}} من {{total}}…",
+    "cancel-run": "إلغاء المتبقي",
+    "close": "إغلاق",
+    "outcome-pending": "قيد الانتظار",
+    "outcome-syncing": "جارٍ المزامنة…",
+    "outcome-updated": "تم التحديث",
+    "outcome-up-to-date": "محدّث بالفعل",
+    "outcome-conflict": "تعارض",
+    "outcome-failed": "فشل",
+    "outcome-cancelled": "ملغى",
+    "summary-updated": "محدّث {{count}}",
+    "summary-up-to-date": "محدّث مسبقًا {{count}}",
+    "summary-conflict": "تعارض {{count}}",
+    "summary-failed": "فشل {{count}}",
+    "summary-cancelled": "ملغى {{count}}"
   }
 }

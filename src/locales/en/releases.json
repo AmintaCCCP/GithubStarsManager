@@ -11,7 +11,22 @@
     "loading-workflows": "Loading workflows…",
     "no-workflows": "No workflows",
     "workflow-disabled": "Workflow disabled",
-    "run-workflow": "Run workflow"
+    "run-workflow": "Run workflow",
+    "status-behind": "Update available",
+    "status-diverged": "Diverged",
+    "status-ahead": "Ahead",
+    "status-up-to-date": "Up to date",
+    "status-detached": "Detached",
+    "status-check-failed": "Check failed",
+    "status-check-pending": "Check pending",
+    "commits-behind": "{{count}} behind",
+    "commits-ahead": "{{count}} ahead",
+    "risk-high-deletions": "{{count}} files removed",
+    "risk-workflow-changes": "Workflow changes",
+    "risk-active-workflows": "Active workflows",
+    "risk-archived": "Archived",
+    "compare-changes": "Compare on GitHub",
+    "retry-check": "Retry check"
   },
   "forkTimeline": {
     "personal-account": "Personal account",
@@ -57,7 +72,14 @@
     "show-all-upstreams": "Show all {{count}}",
     "show-fewer-upstreams": "Show fewer upstreams",
     "fork-count": "{{count}} forks",
-    "update-count": "{{count}} updates"
+    "update-count": "{{count}} updates",
+    "diverged": "Diverged",
+    "detached": "Detached",
+    "check-failed": "Check failed",
+    "sync-modal-diverged-warning": "This fork has diverged from upstream. Merging upstream may fail with conflicts.",
+    "sync-modal-file-summary": "Upstream diff touches {{total}} files ({{removed}} removed).",
+    "sync-modal-high-deletion-warning": "High deletion risk: {{count}} files are removed in this diff. Review on GitHub before syncing.",
+    "sync-modal-workflow-notice": "Workflow files or active GitHub Actions workflows were detected on this fork."
   },
   "releaseCard": {
     "assets-updated": "Assets updated",
@@ -304,5 +326,32 @@
     "source-custom-hint": "Remove from custom release repository list",
     "confirm": "Confirm Unsubscribe",
     "confirming": "Unsubscribing…"
+  },
+  "forkBatchSync": {
+    "toolbar-button": "Safe Batch Sync",
+    "title": "Safe Batch Sync",
+    "safety-notice": "Only strictly fast-forwardable forks (behind upstream, 0 ahead, non-archived, intact parent) are listed. Uses non-force merge-upstream only.",
+    "excluded-notice": "{{count}} fork(s) were excluded (diverged, up to date, detached, archived, failed, or unchecked).",
+    "no-eligible-forks": "No fast-forwardable forks are eligible for safe batch sync.",
+    "select-clean": "Select clean only",
+    "select-all": "Select all",
+    "clear-selection": "Clear",
+    "selected-count": "{{selected}} of {{total}} selected",
+    "confirm-sync": "Sync Selected ({{count}})",
+    "progress": "Syncing {{completed}} of {{total}}…",
+    "cancel-run": "Cancel Remaining",
+    "close": "Close",
+    "outcome-pending": "Pending",
+    "outcome-syncing": "Syncing…",
+    "outcome-updated": "Updated",
+    "outcome-up-to-date": "Already up to date",
+    "outcome-conflict": "Conflict",
+    "outcome-failed": "Failed",
+    "outcome-cancelled": "Cancelled",
+    "summary-updated": "{{count}} updated",
+    "summary-up-to-date": "{{count}} up to date",
+    "summary-conflict": "{{count}} conflict",
+    "summary-failed": "{{count}} failed",
+    "summary-cancelled": "{{count}} cancelled"
   }
 }

@@ -1,7 +1,13 @@
 import { useT } from "../../../i18n/useT";
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import type { ForkRepo, GitHubOrganization, WorkflowDefinition } from '../../../types';
+import type {
+  ForkBatchSyncItemResult,
+  ForkRepo,
+  ForkSyncCheckResult,
+  GitHubOrganization,
+  WorkflowDefinition,
+} from '../../../types';
 import { useAppStore } from '../../../store/useAppStore';
 import { selectForkTimelineState } from '../../../store/selectors';
 import type { GitHubApiService } from '../../../services/githubApi';
@@ -9,6 +15,14 @@ import { createGitHubApiService } from '../../../services/githubApiFactory';
 import { logger } from '../../../services/logger';
 import { useDialog } from '../../../hooks/useDialog';
 import { useAuthSessionGeneration, type AuthSessionGeneration } from '../../../hooks/useAuthSessionGeneration';
+import {
+  createFailedForkResult,
+  createSyncedForkResult,
+  isSafeBatchSyncCandidate,
+} from '../application/forkSyncClassification';
+
+export const FORK_SYNC_CHECK_CONCURRENCY = 5;
+export const FORK_SYNC_STATE_BATCH_SIZE = 10;
 
 interface SyncModalState {
   isOpen: boolean;
@@ -19,14 +33,33 @@ interface SyncModalState {
   full_name: string;
 }
 
-export const FORK_SYNC_CHECK_CONCURRENCY = 5;
-export const FORK_SYNC_STATE_BATCH_SIZE = 10;
+export interface BatchSyncRunState {
+  isRunning: boolean;
+  isCancelled: boolean;
+  items: ForkBatchSyncItemResult[];
+  completedCount: number;
+  totalCount: number;
+}
+
+const INITIAL_BATCH_SYNC_STATE: BatchSyncRunState = {
+  isRunning: false,
+  isCancelled: false,
+  items: [],
+  completedCount: 0,
+  totalCount: 0,
+};
 
 const isSameGitHubLogin = (left?: string | null, right?: string | null): boolean =>
   Boolean(left && right && left.toLowerCase() === right.toLowerCase());
 
 const matchesOwnerLogins = (login: string, owners: Iterable<string>): boolean =>
   [...owners].some(owner => isSameGitHubLogin(login, owner));
+
+const isAbortError = (error: unknown, signal?: AbortSignal): boolean =>
+  Boolean(
+    signal?.aborted ||
+    (error instanceof Error && (error.name === 'AbortError' || error.message === 'Aborted')),
+  );
 
 /** Owns ForkTimeline's remote GitHub workflows while the view remains presentational. */
 export const useForkTimelineActions = () => {
@@ -42,19 +75,33 @@ export const useForkTimelineActions = () => {
   const [workflowsMap, setWorkflowsMap] = useState<Record<number, WorkflowDefinition[]>>({});
   const [loadingWorkflows, setLoadingWorkflows] = useState<Set<number>>(new Set());
   const workflowLoadInFlightRef = useRef<Map<number, AuthSessionGeneration>>(new Map());
-  const refreshRequestRef = useRef<{ id: number; session: AuthSessionGeneration; abortController: AbortController } | null>(null);
+  const refreshRequestRef = useRef<{
+    id: number;
+    session: AuthSessionGeneration;
+    controller: AbortController;
+  } | null>(null);
   const refreshRequestIdRef = useRef(0);
   const branchRequestRef = useRef<{ id: number; forkId: number; session: AuthSessionGeneration } | null>(null);
   const branchRequestIdRef = useRef(0);
   const [syncingForks, setSyncingForks] = useState<Set<number>>(new Set());
+  const [retryingForks, setRetryingForks] = useState<Set<number>>(new Set());
   const [runningWorkflows, setRunningWorkflows] = useState<Set<number>>(new Set());
-  const [needsSyncMap, setNeedsSyncMap] = useState<Record<number, boolean>>({});
+  const [forkSyncMap, setForkSyncMap] = useState<Record<number, ForkSyncCheckResult>>({});
+  const forkSyncMapRef = useRef(forkSyncMap);
+  useEffect(() => {
+    forkSyncMapRef.current = forkSyncMap;
+  }, [forkSyncMap]);
   const [loadedForkOwners, setLoadedForkOwners] = useState<Set<string>>(new Set());
   const [syncModal, setSyncModal] = useState<SyncModalState>({
     isOpen: false, forkId: null, owner: '', repo: '', branch: 'main', full_name: '',
   });
   const [syncModalBranches, setSyncModalBranches] = useState<string[]>([]);
   const [isFetchingBranches, setIsFetchingBranches] = useState(false);
+  const [isBatchSyncOpen, setIsBatchSyncOpen] = useState(false);
+  const [batchSyncState, setBatchSyncState] = useState<BatchSyncRunState>(INITIAL_BATCH_SYNC_STATE);
+  const batchCancelRequestedRef = useRef(false);
+  const batchSyncInFlightIdRef = useRef<number | null>(null);
+  const nextBatchSyncRunIdRef = useRef(0);
   const t = useT('common');
   const activeForkOwner = selectedForkOwner || personalOwnerLogin;
 
@@ -65,9 +112,10 @@ export const useForkTimelineActions = () => {
 
   const authSessionIdentity = `${state.githubToken ?? ''}\u0000${state.user?.id ?? ''}`;
   const { captureSession, isCurrentSession } = useAuthSessionGeneration(authSessionIdentity);
+
   useEffect(() => {
     if (refreshRequestRef.current && !isCurrentSession(refreshRequestRef.current.session)) {
-      refreshRequestRef.current.abortController.abort();
+      refreshRequestRef.current.controller.abort();
       refreshRequestRef.current = null;
       setForkIsRefreshing(false);
     }
@@ -76,11 +124,19 @@ export const useForkTimelineActions = () => {
       setIsFetchingBranches(false);
       setSyncModalBranches([]);
     }
+    batchCancelRequestedRef.current = true;
+    batchSyncInFlightIdRef.current = null;
     setSyncingForks(new Set());
+    setRetryingForks(new Set());
+    setBatchSyncState(INITIAL_BATCH_SYNC_STATE);
+    setIsBatchSyncOpen(false);
   }, [authSessionIdentity, isCurrentSession, setForkIsRefreshing]);
 
-  useEffect(() => () => {
-    refreshRequestRef.current?.abortController.abort();
+  useEffect(() => {
+    return () => {
+      refreshRequestRef.current?.controller.abort();
+      batchCancelRequestedRef.current = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -113,6 +169,7 @@ export const useForkTimelineActions = () => {
   const ownerForks = useMemo(() => activeForkOwner
     ? state.forks.filter(fork => fork.fork === true && isSameGitHubLogin(fork.owner.login, activeForkOwner))
     : [], [state.forks, activeForkOwner]);
+
   const forkOwnerOptions = useMemo(() => {
     const options = new Map<string, { id: string; login: string; isPersonal: boolean }>();
     if (personalOwnerLogin) options.set(personalOwnerLogin, { id: `user-${personalOwnerLogin}`, login: personalOwnerLogin, isPersonal: true });
@@ -162,23 +219,28 @@ export const useForkTimelineActions = () => {
       toast(t('useForkTimelineActions.fork-owner-not-found-please-login-again'), 'error');
       return;
     }
+    refreshRequestRef.current?.controller.abort();
+    const controller = new AbortController();
     const requestSession = captureSession();
-    refreshRequestRef.current?.abortController.abort();
-    const abortController = new AbortController();
-    const refreshRequest = { id: ++refreshRequestIdRef.current, session: requestSession, abortController };
+    const refreshRequest = {
+      id: ++refreshRequestIdRef.current,
+      session: requestSession,
+      controller,
+    };
     refreshRequestRef.current = refreshRequest;
-    const isCurrentRefresh = () => (
-      isCurrentSession(requestSession)
-      && refreshRequestRef.current?.id === refreshRequest.id
-      && !abortController.signal.aborted
-    );
+    const isActiveRefresh = () =>
+      refreshRequestRef.current?.id === refreshRequest.id &&
+      isCurrentSession(requestSession) &&
+      !controller.signal.aborted;
+
     const startTime = Date.now();
     state.setForkIsRefreshing(true);
     try {
       const api = createGitHubApiService(state.githubToken);
       const isPersonalOwner = isSameGitHubLogin(ownerLogin, personalOwnerLogin);
       const fetchedForks = isPersonalOwner ? await api.getUserForks() : await api.getOrganizationForks(ownerLogin);
-      if (!isCurrentRefresh()) return;
+      if (!isActiveRefresh()) return;
+
       let resolvedOwnerLogin = ownerLogin;
       let refreshedUser: Awaited<ReturnType<GitHubApiService['getCurrentUser']>> | null = null;
       if (isPersonalOwner) {
@@ -187,16 +249,18 @@ export const useForkTimelineActions = () => {
           resolvedOwnerLogin = matchingFork.owner.login;
         } else {
           refreshedUser = await api.getCurrentUser();
-          if (!isCurrentRefresh()) return;
+          if (!isActiveRefresh()) return;
           if (refreshedUser.login) resolvedOwnerLogin = refreshedUser.login;
         }
         if (!isSameGitHubLogin(resolvedOwnerLogin, ownerLogin)) {
           setSelectedForkOwner(resolvedOwnerLogin);
         }
       }
+
       const newForks = fetchedForks.filter(fork => fork.fork === true && isSameGitHubLogin(fork.owner.login, resolvedOwnerLogin));
       const replacedOwnerLogins = new Set([ownerLogin, resolvedOwnerLogin]);
       logger.info('githubApi', 'Refresh forks completed', { owner: resolvedOwnerLogin, forkCount: newForks.length, durationMs: Date.now() - startTime });
+
       let updatedForks: ForkRepo[] = [];
       let newCount = 0;
       useAppStore.setState(current => {
@@ -234,6 +298,7 @@ export const useForkTimelineActions = () => {
           readForks: nextReadForks,
         };
       });
+
       setLoadedForkOwners(previous => {
         const next = new Set(previous);
         replacedOwnerLogins.forEach(login => next.add(login));
@@ -241,84 +306,101 @@ export const useForkTimelineActions = () => {
       });
       setLastRefreshTime(new Date().toISOString());
 
-      const forksToCheck = updatedForks.filter(fork => fork.fork);
-      const pendingNeedsSync = new Map<number, boolean | undefined>();
+      // Bounded worker pool with batched state flushes
+      const pendingSyncUpdates = new Map<number, ForkSyncCheckResult>();
       const pendingParentPatches = new Map<number, NonNullable<ForkRepo['parent']>>();
       let completedSinceFlush = 0;
 
-      const flushPendingBatch = () => {
-        if (!isCurrentRefresh()) {
-          pendingNeedsSync.clear();
+      const flushPendingUpdates = () => {
+        if (!isActiveRefresh()) {
+          pendingSyncUpdates.clear();
           pendingParentPatches.clear();
           completedSinceFlush = 0;
           return;
         }
-        if (pendingNeedsSync.size > 0) {
-          const needsSyncEntries = Array.from(pendingNeedsSync.entries());
-          pendingNeedsSync.clear();
-          setNeedsSyncMap(previous => {
+        if (pendingSyncUpdates.size > 0) {
+          const syncSnapshot = new Map(pendingSyncUpdates);
+          pendingSyncUpdates.clear();
+          setForkSyncMap(previous => {
             const next = { ...previous };
-            for (const [forkId, needsSync] of needsSyncEntries) {
-              if (needsSync === undefined) delete next[forkId];
-              else next[forkId] = needsSync;
-            }
+            syncSnapshot.forEach((value, forkId) => {
+              next[forkId] = value;
+            });
             return next;
           });
         }
         if (pendingParentPatches.size > 0) {
-          const parentPatches = new Map(pendingParentPatches);
+          const parentSnapshot = new Map(pendingParentPatches);
           pendingParentPatches.clear();
           useAppStore.setState(current => ({
             forks: current.forks.map(item => {
-              const patch = parentPatches.get(item.id);
-              return patch ? { ...item, parent: patch } : item;
+              const parentPatch = parentSnapshot.get(item.id);
+              return parentPatch ? { ...item, parent: parentPatch } : item;
             }),
           }));
         }
         completedSinceFlush = 0;
       };
 
+      const checkQueue = updatedForks.filter(fork => fork.fork);
       let nextIndex = 0;
-      const workerCount = Math.min(FORK_SYNC_CHECK_CONCURRENCY, forksToCheck.length);
-      const workers = Array.from({ length: workerCount }, async () => {
-        while (true) {
-          if (!isCurrentRefresh()) break;
-          const currentIndex = nextIndex++;
-          if (currentIndex >= forksToCheck.length) break;
-          const fork = forksToCheck[currentIndex];
+      const workerCount = Math.min(FORK_SYNC_CHECK_CONCURRENCY, checkQueue.length);
+
+      const runWorker = async () => {
+        while (nextIndex < checkQueue.length) {
+          if (!isActiveRefresh()) return;
+          const fork = checkQueue[nextIndex++];
           const [owner, repo] = fork.full_name.split('/');
+          const parentFullName = fork.parent?.full_name || fork.source?.full_name;
           try {
             const result = await api.checkForkSyncNeeded(
               owner,
               repo,
               fork.default_branch || 'main',
-              fork.parent?.full_name || fork.source?.full_name,
-              abortController.signal,
+              parentFullName,
+              controller.signal,
+              {
+                forkArchived: fork.archived,
+                parentArchived: fork.parent?.archived ?? fork.source?.archived,
+                parentHtmlUrl: fork.parent?.html_url || fork.source?.html_url,
+              },
             );
-            if (!isCurrentRefresh()) return;
-            pendingNeedsSync.set(fork.id, result.needsSync);
+            if (!isActiveRefresh()) return;
+            pendingSyncUpdates.set(fork.id, result);
             if (result.parentFullName && result.parentHtmlUrl && !fork.parent && !fork.source) {
               pendingParentPatches.set(fork.id, {
                 id: 0,
                 full_name: result.parentFullName,
-                name: result.parentFullName.split('/')[1],
+                name: result.parentFullName.split('/')[1] || result.parentFullName,
                 html_url: result.parentHtmlUrl,
+                archived: result.parentArchived,
               });
             }
-          } catch {
-            if (!isCurrentRefresh()) return;
-            pendingNeedsSync.set(fork.id, undefined);
+          } catch (error) {
+            if (isAbortError(error, controller.signal) || !isActiveRefresh()) return;
+            const errorReason = error instanceof Error ? error.message : String(error);
+            pendingSyncUpdates.set(
+              fork.id,
+              createFailedForkResult(errorReason, {
+                parentFullName,
+                parentHtmlUrl: fork.parent?.html_url || fork.source?.html_url,
+                forkArchived: fork.archived,
+                parentArchived: fork.parent?.archived ?? fork.source?.archived,
+              }),
+            );
           }
+
           completedSinceFlush += 1;
           if (completedSinceFlush >= FORK_SYNC_STATE_BATCH_SIZE) {
-            flushPendingBatch();
+            flushPendingUpdates();
           }
         }
-      });
+      };
 
-      await Promise.all(workers);
-      flushPendingBatch();
-      if (!isCurrentRefresh()) return;
+      await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+      flushPendingUpdates();
+
+      if (!isActiveRefresh()) return;
       if (refreshedUser?.login) {
         const storedUser = useAppStore.getState().user;
         if (storedUser && storedUser.login !== refreshedUser.login) {
@@ -334,7 +416,7 @@ export const useForkTimelineActions = () => {
       }
       toast(newCount > 0 ? t('useForkTimelineActions.refresh-completed-found-newcount-new-forks', { newCount: newCount }) : t('useForkTimelineActions.refresh-completed'), newCount > 0 ? 'success' : 'info');
     } catch (error) {
-      if (!isCurrentRefresh()) return;
+      if (isAbortError(error, controller.signal) || !isActiveRefresh()) return;
       console.error('Fork refresh failed:', error);
       logger.error('githubApi', 'Refresh forks failed', { owner: ownerLogin, error: error instanceof Error ? error.message : String(error), durationMs: Date.now() - startTime });
       toast(t('useForkTimelineActions.fork-refresh-failed-please-check-your-network-co'), 'error');
@@ -345,6 +427,68 @@ export const useForkTimelineActions = () => {
       }
     }
   }, [captureSession, isCurrentSession, state, personalOwnerLogin, t, toast]);
+
+  const retryForkSyncCheck = useCallback(async (fork: ForkRepo) => {
+    const githubToken = useAppStore.getState().githubToken;
+    if (!githubToken) {
+      toast(t('useForkTimelineActions.github-token-not-found-please-login-again'), 'error');
+      return;
+    }
+    const requestSession = captureSession();
+    setRetryingForks(previous => new Set(previous).add(fork.id));
+    try {
+      const [owner, repo] = fork.full_name.split('/');
+      const parentFullName = fork.parent?.full_name || fork.source?.full_name;
+      const result = await createGitHubApiService(githubToken).checkForkSyncNeeded(
+        owner,
+        repo,
+        fork.default_branch || 'main',
+        parentFullName,
+        undefined,
+        {
+          forkArchived: fork.archived,
+          parentArchived: fork.parent?.archived ?? fork.source?.archived,
+          parentHtmlUrl: fork.parent?.html_url || fork.source?.html_url,
+        },
+      );
+      if (!isCurrentSession(requestSession)) return;
+      setForkSyncMap(previous => ({ ...previous, [fork.id]: result }));
+      if (result.parentFullName && result.parentHtmlUrl && !fork.parent && !fork.source) {
+        useAppStore.setState(current => ({
+          forks: current.forks.map(item => item.id === fork.id ? {
+            ...item,
+            parent: {
+              id: 0,
+              full_name: result.parentFullName!,
+              name: result.parentFullName!.split('/')[1] || result.parentFullName!,
+              html_url: result.parentHtmlUrl!,
+              archived: result.parentArchived,
+            },
+          } : item),
+        }));
+      }
+    } catch (error) {
+      if (!isCurrentSession(requestSession)) return;
+      const errorReason = error instanceof Error ? error.message : String(error);
+      setForkSyncMap(previous => ({
+        ...previous,
+        [fork.id]: createFailedForkResult(errorReason, {
+          parentFullName: fork.parent?.full_name || fork.source?.full_name,
+          parentHtmlUrl: fork.parent?.html_url || fork.source?.html_url,
+          forkArchived: fork.archived,
+          parentArchived: fork.parent?.archived ?? fork.source?.archived,
+        }),
+      }));
+    } finally {
+      if (isCurrentSession(requestSession)) {
+        setRetryingForks(previous => {
+          const next = new Set(previous);
+          next.delete(fork.id);
+          return next;
+        });
+      }
+    }
+  }, [captureSession, isCurrentSession, t, toast]);
 
   const handleForkOwnerChange = useCallback((ownerLogin: string) => {
     setSelectedForkOwner(ownerLogin);
@@ -427,7 +571,10 @@ export const useForkTimelineActions = () => {
           readForks,
         };
       });
-      setNeedsSyncMap(previous => ({ ...previous, [fork.id]: false }));
+      setForkSyncMap(previous => ({
+        ...previous,
+        [fork.id]: createSyncedForkResult(previous[fork.id]),
+      }));
       toast(result.mergeType === 'none' ? t('useForkTimelineActions.v1-is-already-up-to-date', { v1: fork.name }) : t('useForkTimelineActions.v1-has-been-successfully-updated-from-upstream', { v1: fork.name }), result.mergeType === 'none' ? 'info' : 'success');
     } catch (error) {
       if (!isCurrentSession(requestSession)) return;
@@ -446,6 +593,189 @@ export const useForkTimelineActions = () => {
       }
     }
   }, [captureSession, isCurrentSession, syncModal, t, toast]);
+
+  const openBatchSync = useCallback(() => {
+    setBatchSyncState(INITIAL_BATCH_SYNC_STATE);
+    batchCancelRequestedRef.current = false;
+    setIsBatchSyncOpen(true);
+  }, []);
+
+  const closeBatchSync = useCallback(() => {
+    if (batchSyncState.isRunning) {
+      batchCancelRequestedRef.current = true;
+      return;
+    }
+    setIsBatchSyncOpen(false);
+    setBatchSyncState(INITIAL_BATCH_SYNC_STATE);
+  }, [batchSyncState.isRunning]);
+
+  const cancelSafeBatchSync = useCallback(() => {
+    batchCancelRequestedRef.current = true;
+  }, []);
+
+  const runSafeBatchSync = useCallback(async (forkIds: number[]) => {
+    if (batchSyncInFlightIdRef.current !== null) return;
+
+    const githubToken = useAppStore.getState().githubToken;
+    if (!githubToken) {
+      toast(t('useForkTimelineActions.github-token-not-found-please-login-again'), 'error');
+      return;
+    }
+    if (forkIds.length === 0) return;
+
+    const requestSession = captureSession();
+    const currentForks = useAppStore.getState().forks;
+    const forkById = new Map(currentForks.map(fork => [fork.id, fork]));
+    const selectedForks = forkIds
+      .map(id => forkById.get(id))
+      .filter((fork): fork is ForkRepo => (
+        fork !== undefined && isSafeBatchSyncCandidate(fork, forkSyncMapRef.current[fork.id])
+      ));
+
+    if (selectedForks.length === 0) return;
+
+    const runId = ++nextBatchSyncRunIdRef.current;
+    batchSyncInFlightIdRef.current = runId;
+    batchCancelRequestedRef.current = false;
+
+    const initialItems: ForkBatchSyncItemResult[] = selectedForks.map(fork => ({
+      forkId: fork.id,
+      fullName: fork.full_name,
+      branch: fork.default_branch || 'main',
+      status: 'pending',
+    }));
+
+    setBatchSyncState({
+      isRunning: true,
+      isCancelled: false,
+      items: initialItems,
+      completedCount: 0,
+      totalCount: selectedForks.length,
+    });
+
+    try {
+      const api = createGitHubApiService(githubToken);
+      const workingItems: ForkBatchSyncItemResult[] = initialItems.map(item => ({ ...item }));
+      let completedCount = 0;
+
+      for (let i = 0; i < selectedForks.length; i += 1) {
+        if (!isCurrentSession(requestSession)) return;
+
+        if (batchCancelRequestedRef.current) {
+          for (let j = i; j < workingItems.length; j += 1) {
+            workingItems[j] = { ...workingItems[j], status: 'cancelled' };
+          }
+          setBatchSyncState({
+            isRunning: false,
+            isCancelled: true,
+            items: workingItems.map(item => ({ ...item })),
+            completedCount,
+            totalCount: selectedForks.length,
+          });
+          toast(
+            t('useForkTimelineActions.batch-sync-cancelled', {
+              completed: completedCount,
+              total: selectedForks.length,
+            }),
+            'info',
+          );
+          return;
+        }
+
+        const fork = selectedForks[i];
+        const [owner, repo] = fork.full_name.split('/');
+        const branch = fork.default_branch || 'main';
+
+        workingItems[i] = { ...workingItems[i], status: 'syncing' };
+        setBatchSyncState({
+          isRunning: true,
+          isCancelled: false,
+          items: workingItems.map(item => ({ ...item })),
+          completedCount,
+          totalCount: selectedForks.length,
+        });
+        setSyncingForks(previous => new Set(previous).add(fork.id));
+
+        try {
+          const result = await api.syncFork(owner, repo, branch);
+          if (!isCurrentSession(requestSession)) return;
+
+          useAppStore.setState(current => {
+            const readForks = new Set(current.readForks);
+            readForks.add(fork.id);
+            return {
+              forks: current.forks.map(item => item.id === fork.id ? {
+                ...item,
+                has_unread: false,
+                upstream_updated_at: result.sourceUpdatedAt || item.upstream_updated_at,
+              } : item),
+              readForks,
+            };
+          });
+
+          setForkSyncMap(previous => ({
+            ...previous,
+            [fork.id]: createSyncedForkResult(previous[fork.id]),
+          }));
+
+          workingItems[i] = {
+            ...workingItems[i],
+            status: result.mergeType === 'none' ? 'up_to_date' : 'updated',
+          };
+        } catch (error) {
+          if (!isCurrentSession(requestSession)) return;
+          const message = error instanceof Error ? error.message : String(error);
+          logger.error('githubApi', 'Batch sync fork failed', { repo: fork.full_name, error: message });
+          workingItems[i] = {
+            ...workingItems[i],
+            status: message === 'MERGE_CONFLICT' ? 'conflict' : 'failed',
+            error: message,
+          };
+        } finally {
+          if (isCurrentSession(requestSession)) {
+            setSyncingForks(previous => {
+              const next = new Set(previous);
+              next.delete(fork.id);
+              return next;
+            });
+          }
+        }
+
+        completedCount += 1;
+        setBatchSyncState({
+          isRunning: true,
+          isCancelled: false,
+          items: workingItems.map(item => ({ ...item })),
+          completedCount,
+          totalCount: selectedForks.length,
+        });
+      }
+
+      if (!isCurrentSession(requestSession)) return;
+
+      const updatedCount = workingItems.filter(item => item.status === 'updated').length;
+      const failedCount = workingItems.filter(item => item.status === 'failed' || item.status === 'conflict').length;
+      setBatchSyncState({
+        isRunning: false,
+        isCancelled: false,
+        items: workingItems.map(item => ({ ...item })),
+        completedCount,
+        totalCount: selectedForks.length,
+      });
+      toast(
+        t('useForkTimelineActions.batch-sync-completed', {
+          updated: updatedCount,
+          total: selectedForks.length,
+          failed: failedCount,
+        }),
+        failedCount > 0 ? 'info' : 'success',
+      );
+    } finally {
+      if (batchSyncInFlightIdRef.current === runId) {
+        batchSyncInFlightIdRef.current = null;
+      }
+    }
+  }, [captureSession, isCurrentSession, t, toast]);
 
   const handleRunWorkflow = useCallback(async (forkId: number, workflowPath: string, workflowName: string) => {
     const current = useAppStore.getState();
@@ -486,19 +816,27 @@ export const useForkTimelineActions = () => {
     workflowsMap,
     loadingWorkflows,
     syncingForks,
+    retryingForks,
     runningWorkflows,
-    needsSyncMap,
+    forkSyncMap,
     syncModal,
     setSyncModal,
     syncModalBranches,
     isFetchingBranches,
+    isBatchSyncOpen,
+    batchSyncState,
     t,
     loadForksForOwner,
     handleRefresh: () => loadForksForOwner(activeForkOwner),
+    retryForkSyncCheck,
     handleForkOwnerChange,
     toggleWorkflows,
     handleSyncUpstream,
     confirmSyncUpstream,
+    openBatchSync,
+    closeBatchSync,
+    runSafeBatchSync,
+    cancelSafeBatchSync,
     handleRunWorkflow,
   };
 };

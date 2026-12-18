@@ -11,7 +11,22 @@
     "loading-workflows": "Chargement du flux de travail…",
     "no-workflows": "Pas encore de flux de travail",
     "workflow-disabled": "Le flux de travail est désactivé",
-    "run-workflow": "Exécuter le flux de travail"
+    "run-workflow": "Exécuter le flux de travail",
+    "status-behind": "Mise à jour disponible",
+    "status-diverged": "Divergent",
+    "status-ahead": "En avance",
+    "status-up-to-date": "À jour",
+    "status-detached": "Détaché",
+    "status-check-failed": "Échec de vérification",
+    "status-check-pending": "Vérification en attente",
+    "commits-behind": "{{count}} en retard",
+    "commits-ahead": "{{count}} en avance",
+    "risk-high-deletions": "{{count}} fichiers supprimés",
+    "risk-workflow-changes": "Workflows modifiés",
+    "risk-active-workflows": "Workflows actifs",
+    "risk-archived": "Archivé",
+    "compare-changes": "Comparer sur GitHub",
+    "retry-check": "Réessayer"
   },
   "forkTimeline": {
     "personal-account": "Compte personnel",
@@ -57,7 +72,14 @@
     "show-all-upstreams": "Afficher les {{count}}",
     "show-fewer-upstreams": "Afficher moins de dépôts",
     "fork-count": "{{count}} dépôts forkés",
-    "update-count": "{{count}} mises à jour"
+    "update-count": "{{count}} mises à jour",
+    "diverged": "Divergent",
+    "detached": "Détaché",
+    "check-failed": "Échec de vérification",
+    "sync-modal-diverged-warning": "Ce fork a divergé du dépôt amont. La fusion peut provoquer des conflits.",
+    "sync-modal-file-summary": "Le diff amont touche {{total}} fichiers ({{removed}} supprimés).",
+    "sync-modal-high-deletion-warning": "Risque élevé de suppression : {{count}} fichiers sont supprimés. Vérifiez sur GitHub avant de synchroniser.",
+    "sync-modal-workflow-notice": "Des modifications de workflow ou des workflows GitHub Actions actifs ont été détectés."
   },
   "releaseCard": {
     "assets-updated": "Actif mis à jour",
@@ -304,5 +326,32 @@
     "source-custom-hint": "Supprimer de la liste personnalisée de dépôts",
     "confirm": "Confirmer le désabonnement",
     "confirming": "Désabonnement…"
+  },
+  "forkBatchSync": {
+    "toolbar-button": "Synchro groupée sûre",
+    "title": "Synchronisation groupée sûre",
+    "safety-notice": "Seuls les forks strictement fast-forward (en retard, 0 en avance, non archivés, parent intact) sont listés. Utilise uniquement merge-upstream sans forcer.",
+    "excluded-notice": "{{count}} fork(s) exclu(s) (divergents, à jour, détachés, archivés, en échec ou non vérifiés).",
+    "no-eligible-forks": "Aucun fork éligible pour la synchronisation groupée sûre.",
+    "select-clean": "Sans risque uniquement",
+    "select-all": "Tout sélectionner",
+    "clear-selection": "Effacer",
+    "selected-count": "{{selected}} sur {{total}} sélectionnés",
+    "confirm-sync": "Synchroniser la sélection ({{count}})",
+    "progress": "Synchronisation {{completed}} sur {{total}}…",
+    "cancel-run": "Annuler le reste",
+    "close": "Fermer",
+    "outcome-pending": "En attente",
+    "outcome-syncing": "Synchronisation…",
+    "outcome-updated": "Mis à jour",
+    "outcome-up-to-date": "Déjà à jour",
+    "outcome-conflict": "Conflit",
+    "outcome-failed": "Échec",
+    "outcome-cancelled": "Annulé",
+    "summary-updated": "{{count}} mis à jour",
+    "summary-up-to-date": "{{count}} à jour",
+    "summary-conflict": "{{count}} conflits",
+    "summary-failed": "{{count}} échecs",
+    "summary-cancelled": "{{count}} annulés"
   }
 }

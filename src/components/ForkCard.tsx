@@ -1,15 +1,25 @@
-
-
-
-
 import { getDateFnsLocale } from '../i18n/format';
 import { useT } from '../i18n/useT';
 import type { AppLanguage } from '../i18n/languages';
 import React, { memo } from 'react';
-import { ExternalLink, GitFork, RefreshCw, ChevronDown, ChevronUp, FolderOpen, Folder, Play, Loader2 } from 'lucide-react';
-import { ForkRepo, WorkflowDefinition } from '../types';
+import {
+  ExternalLink,
+  GitFork,
+  RefreshCw,
+  ChevronDown,
+  ChevronUp,
+  FolderOpen,
+  Folder,
+  Play,
+  Loader2,
+  AlertTriangle,
+  GitCompare,
+  RotateCcw,
+} from 'lucide-react';
+import type { ForkRepo, ForkSyncCheckResult, WorkflowDefinition } from '../types';
 import { formatDistanceToNow } from 'date-fns';
 import { Button } from './ui/button';
+import { Badge } from './ui/badge';
 
 interface ForkCardProps {
   fork: ForkRepo;
@@ -17,13 +27,15 @@ interface ForkCardProps {
   isWorkflowsExpanded: boolean;
   onToggleWorkflows: () => void;
   onSyncUpstream: () => void;
+  onRetryCheck?: () => void;
   onMarkAsRead: () => void;
   onRunWorkflow: (workflowPath: string, workflowName: string) => void;
   workflows: WorkflowDefinition[];
   isLoadingWorkflows: boolean;
   isSyncing: boolean;
+  isRetryingCheck?: boolean;
   isRunningWorkflow: boolean;
-  needsSync?: boolean; // true = out-of-date; false = current; undefined = check failed
+  syncResult?: ForkSyncCheckResult;
   language: AppLanguage;
 }
 
@@ -33,18 +45,60 @@ const ForkCard: React.FC<ForkCardProps> = memo(({
   isWorkflowsExpanded,
   onToggleWorkflows,
   onSyncUpstream,
+  onRetryCheck,
   onMarkAsRead,
   onRunWorkflow,
   workflows,
   isLoadingWorkflows,
   isSyncing,
+  isRetryingCheck = false,
   isRunningWorkflow,
-  needsSync,
+  syncResult,
   language,
 }) => {
   const t = useT('releases');
 
-  const sourceFullName = fork.source?.full_name || fork.parent?.full_name || '';
+  const sourceFullName = fork.source?.full_name || fork.parent?.full_name || syncResult?.parentFullName || '';
+  const parentUrl = fork.parent?.html_url || fork.source?.html_url || syncResult?.parentHtmlUrl;
+  const status = syncResult?.status ?? 'unchecked';
+  const riskSignals = syncResult?.riskSignals;
+  const isArchived = Boolean(fork.archived || riskSignals?.forkArchived || riskSignals?.parentArchived);
+  const canSync = (status === 'behind' || status === 'diverged') && !isArchived;
+
+  const syncButtonLabel = canSync
+    ? t('forkCard.update-branch')
+    : isArchived
+      ? t('forkCard.risk-archived')
+      : status === 'identical' || status === 'ahead'
+        ? t('forkCard.already-up-to-date')
+        : status === 'detached'
+          ? t('forkCard.status-detached')
+          : status === 'check_failed'
+            ? t('forkCard.status-check-failed')
+            : t('forkTimeline.check-pending');
+
+  const renderStatusBadge = () => {
+    switch (status) {
+      case 'behind':
+        return <Badge variant="default">{t('forkCard.status-behind')}</Badge>;
+      case 'diverged':
+        return <Badge variant="destructive">{t('forkCard.status-diverged')}</Badge>;
+      case 'ahead':
+        return <Badge variant="outline">{t('forkCard.status-ahead')}</Badge>;
+      case 'identical':
+        return <Badge variant="success">{t('forkCard.status-up-to-date')}</Badge>;
+      case 'detached':
+        return <Badge variant="outline">{t('forkCard.status-detached')}</Badge>;
+      case 'check_failed':
+        return (
+          <Badge variant="destructive" title={syncResult?.errorReason}>
+            {t('forkCard.status-check-failed')}
+          </Badge>
+        );
+      default:
+        return <Badge variant="secondary">{t('forkCard.status-check-pending')}</Badge>;
+    }
+  };
 
   return (
     <div
@@ -73,31 +127,86 @@ const ForkCard: React.FC<ForkCardProps> = memo(({
                     {fork.language}
                   </span>
                 )}
+                {renderStatusBadge()}
+                {syncResult && syncResult.behindBy > 0 && (
+                  <span className="text-label-sm text-secondary tabular-nums">
+                    {t('forkCard.commits-behind', { count: syncResult.behindBy })}
+                  </span>
+                )}
+                {syncResult && syncResult.aheadBy > 0 && (
+                  <span className="text-label-sm text-secondary tabular-nums">
+                    {t('forkCard.commits-ahead', { count: syncResult.aheadBy })}
+                  </span>
+                )}
+                {riskSignals?.highDeletionRisk && (
+                  <Badge variant="destructive" className="gap-1">
+                    <AlertTriangle className="size-3" aria-hidden="true" />
+                    <span>{t('forkCard.risk-high-deletions', { count: riskSignals.removedFilesCount })}</span>
+                  </Badge>
+                )}
+                {riskSignals?.workflowFilesChanged && (
+                  <Badge variant="outline" className="gap-1">
+                    <AlertTriangle className="size-3" aria-hidden="true" />
+                    <span>{t('forkCard.risk-workflow-changes')}</span>
+                  </Badge>
+                )}
+                {riskSignals?.hasActiveWorkflows && (
+                  <Badge variant="outline">
+                    {t('forkCard.risk-active-workflows')}
+                  </Badge>
+                )}
+                {isArchived && (
+                  <Badge variant="outline">
+                    {t('forkCard.risk-archived')}
+                  </Badge>
+                )}
               </div>
               <p className="app-list-row-meta font-mono truncate mt-0.5">
                 {fork.full_name}
               </p>
-              {sourceFullName && (
-                <p className="app-list-row-meta truncate mt-0.5 flex items-center gap-1">
-                  <span>{t('forkCard.forked-from')}</span>
-                  {fork.parent?.html_url || fork.source?.html_url ? (
-                    <a
-                      href={fork.parent?.html_url || fork.source?.html_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-accent-text hover:underline font-mono truncate"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onMarkAsRead();
-                      }}
-                    >
-                      {sourceFullName}
-                    </a>
-                  ) : (
-                    <span className="text-accent-text font-mono truncate">{sourceFullName}</span>
-                  )}
-                </p>
-              )}
+              <div className="app-list-row-meta mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                {sourceFullName && (
+                  <span className="inline-flex items-center gap-1 min-w-0">
+                    <span>{t('forkCard.forked-from')}</span>
+                    {parentUrl ? (
+                      <a
+                        href={parentUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-accent-text hover:underline font-mono truncate"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onMarkAsRead();
+                        }}
+                      >
+                        {sourceFullName}
+                      </a>
+                    ) : (
+                      <span className="text-accent-text font-mono truncate">{sourceFullName}</span>
+                    )}
+                  </span>
+                )}
+                {syncResult?.compareUrl && (
+                  <a
+                    href={syncResult.compareUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-accent-text hover:underline shrink-0"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onMarkAsRead();
+                    }}
+                  >
+                    <GitCompare className="size-3" aria-hidden="true" />
+                    <span>{t('forkCard.compare-changes')}</span>
+                  </a>
+                )}
+                {status === 'check_failed' && syncResult?.errorReason && (
+                  <span className="text-destructive truncate max-w-md" title={syncResult.errorReason}>
+                    {syncResult.errorReason}
+                  </span>
+                )}
+              </div>
             </div>
           </div>
 
@@ -121,6 +230,27 @@ const ForkCard: React.FC<ForkCardProps> = memo(({
               )}
             </div>
             <div className="app-row-actions flex items-center shrink-0">
+              {status === 'check_failed' && onRetryCheck && (
+                <Button
+                  variant="ghost"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onRetryCheck();
+                    onMarkAsRead();
+                  }}
+                  disabled={isRetryingCheck}
+                  className="app-row-action"
+                  title={t('forkCard.retry-check')}
+                  aria-label={t('forkCard.retry-check')}
+                >
+                  {isRetryingCheck ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <RotateCcw className="size-3.5" />
+                  )}
+                </Button>
+              )}
+
               {/* Workflows dropdown */}
               <Button
                 variant={isWorkflowsExpanded ? 'secondary' : 'ghost'}
@@ -139,7 +269,7 @@ const ForkCard: React.FC<ForkCardProps> = memo(({
                 {isWorkflowsExpanded ? <ChevronUp className="size-3" /> : <ChevronDown className="size-3" />}
               </Button>
 
-              {/* Sync Upstream button — enabled only when fork needs sync (out-of-date) */}
+              {/* Sync Upstream button */}
               <Button
                 variant="ghost"
                 onClick={(e) => {
@@ -147,20 +277,12 @@ const ForkCard: React.FC<ForkCardProps> = memo(({
                   onSyncUpstream();
                   onMarkAsRead();
                 }}
-                disabled={isSyncing || needsSync !== true}
+                disabled={isSyncing || !canSync}
                 className={`app-row-action disabled:cursor-not-allowed ${
-                  needsSync === true ? '' : 'opacity-45'
+                  canSync ? '' : 'opacity-45'
                 } ${isSyncing ? 'opacity-50' : ''}`}
-                title={needsSync === true
-                  ? t('forkCard.update-branch')
-                  : needsSync === false
-                    ? t('forkCard.already-up-to-date')
-                    : t('forkTimeline.check-pending')}
-                aria-label={needsSync === true
-                  ? t('forkCard.update-branch')
-                  : needsSync === false
-                    ? t('forkCard.already-up-to-date')
-                    : t('forkTimeline.check-pending')}
+                title={syncButtonLabel}
+                aria-label={syncButtonLabel}
               >
                 {isSyncing ? (
                   <Loader2 className="size-3.5 animate-spin" />

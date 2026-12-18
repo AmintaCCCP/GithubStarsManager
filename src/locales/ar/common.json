@@ -13,6 +13,8 @@
     "sync-failed-message": "تعذّرت المزامنة: {{message}}",
     "triggered-workflow-workflowname-on-branch-branch": "تم تشغيل سير العمل \"{{workflowName}}\" على الفرع {{branch}}.",
     "failed-to-run-workflow": "تعذّر تشغيل سير العمل.",
-    "failed-to-load-organizations-please-check-github": "تعذّر تحميل المؤسسات. يرجى التحقق من أذونات رمز الوصول لـ GitHub."
+    "failed-to-load-organizations-please-check-github": "تعذّر تحميل المؤسسات. يرجى التحقق من أذونات رمز الوصول لـ GitHub.",
+    "batch-sync-completed": "اكتملت المزامنة المجمّعة: تم تحديث {{updated}} من {{total}} (فشل {{failed}}).",
+    "batch-sync-cancelled": "تم إلغاء المزامنة المجمّعة بعد معالجة {{completed}} من {{total}} مستودعًا."
   }
 }

@@ -11,7 +11,22 @@
     "loading-workflows": "Загрузка рабочего процесса…",
     "no-workflows": "Пока нет рабочего процесса",
     "workflow-disabled": "Рабочий процесс отключен",
-    "run-workflow": "Запустить рабочий процесс"
+    "run-workflow": "Запустить рабочий процесс",
+    "status-behind": "Есть обновление",
+    "status-diverged": "Разошёлся",
+    "status-ahead": "Впереди",
+    "status-up-to-date": "Актуален",
+    "status-detached": "Без родителя",
+    "status-check-failed": "Ошибка проверки",
+    "status-check-pending": "Ожидает проверки",
+    "commits-behind": "отстаёт на {{count}}",
+    "commits-ahead": "впереди на {{count}}",
+    "risk-high-deletions": "удалено файлов: {{count}}",
+    "risk-workflow-changes": "Изменения workflow",
+    "risk-active-workflows": "Активные workflow",
+    "risk-archived": "В архиве",
+    "compare-changes": "Сравнить на GitHub",
+    "retry-check": "Повторить проверку"
   },
   "forkTimeline": {
     "personal-account": "Личный кабинет",
@@ -57,7 +72,14 @@
     "show-all-upstreams": "Показать все ({{count}})",
     "show-fewer-upstreams": "Свернуть исходные репозитории",
     "fork-count": "Форков: {{count}}",
-    "update-count": "Обновлений: {{count}}"
+    "update-count": "Обновлений: {{count}}",
+    "diverged": "Разошёлся",
+    "detached": "Без родителя",
+    "check-failed": "Ошибка проверки",
+    "sync-modal-diverged-warning": "Этот форк разошёлся с upstream. Слияние может завершиться конфликтом.",
+    "sync-modal-file-summary": "Изменения upstream затрагивают {{total}} файлов (удалено: {{removed}}).",
+    "sync-modal-high-deletion-warning": "Высокий риск удаления: удаляется {{count}} файлов. Проверьте изменения на GitHub перед синхронизацией.",
+    "sync-modal-workflow-notice": "Обнаружены изменения файлов workflow или активные рабочие процессы GitHub Actions."
   },
   "releaseCard": {
     "assets-updated": "Объект обновлен",
@@ -304,5 +326,32 @@
     "source-custom-hint": "Удалить из пользовательского списка репозиториев",
     "confirm": "Подтвердить отписку",
     "confirming": "Отписка…"
+  },
+  "forkBatchSync": {
+    "toolbar-button": "Безопасная синхронизация",
+    "title": "Безопасная пакетная синхронизация",
+    "safety-notice": "Показаны только форки со строгим fast-forward (отстают от upstream, 0 впереди, не в архиве, родитель доступен). Используется только merge-upstream без force.",
+    "excluded-notice": "Исключено форков: {{count}} (разошлись, актуальны, без родителя, в архиве, с ошибкой или не проверены).",
+    "no-eligible-forks": "Нет форков, подходящих для безопасной пакетной синхронизации.",
+    "select-clean": "Только без риска",
+    "select-all": "Выбрать все",
+    "clear-selection": "Сбросить",
+    "selected-count": "Выбрано {{selected}} из {{total}}",
+    "confirm-sync": "Синхронизировать ({{count}})",
+    "progress": "Синхронизация {{completed}} из {{total}}…",
+    "cancel-run": "Отменить оставшиеся",
+    "close": "Закрыть",
+    "outcome-pending": "Ожидание",
+    "outcome-syncing": "Синхронизация…",
+    "outcome-updated": "Обновлено",
+    "outcome-up-to-date": "Уже актуален",
+    "outcome-conflict": "Конфликт",
+    "outcome-failed": "Ошибка",
+    "outcome-cancelled": "Отменено",
+    "summary-updated": "обновлено: {{count}}",
+    "summary-up-to-date": "актуально: {{count}}",
+    "summary-conflict": "конфликтов: {{count}}",
+    "summary-failed": "ошибок: {{count}}",
+    "summary-cancelled": "отменено: {{count}}"
   }
 }

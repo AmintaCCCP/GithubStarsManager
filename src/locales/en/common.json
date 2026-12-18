@@ -13,6 +13,8 @@
     "sync-failed-message": "Sync failed: {{message}}",
     "triggered-workflow-workflowname-on-branch-branch": "Triggered workflow \"{{workflowName}}\" on branch {{branch}}.",
     "failed-to-run-workflow": "Failed to run workflow.",
-    "failed-to-load-organizations-please-check-github": "Failed to load organizations. Please check GitHub token permissions."
+    "failed-to-load-organizations-please-check-github": "Failed to load organizations. Please check GitHub token permissions.",
+    "batch-sync-completed": "Batch sync completed: {{updated}} of {{total}} updated ({{failed}} failed).",
+    "batch-sync-cancelled": "Batch sync cancelled after {{completed}} of {{total}} repositories."
   }
 }

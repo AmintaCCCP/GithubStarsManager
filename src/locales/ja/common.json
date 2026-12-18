@@ -13,6 +13,8 @@
     "sync-failed-message": "同期に失敗しました: {{message}}",
     "triggered-workflow-workflowname-on-branch-branch": "ワークフロー「{{workflowName}}」が {{branch}} ブランチでトリガーされました。",
     "failed-to-run-workflow": "ワークフローの実行に失敗しました。",
-    "failed-to-load-organizations-please-check-github": "組織リストの読み込みに失敗しました。GitHub トークンの権限を確認してください。"
+    "failed-to-load-organizations-please-check-github": "組織リストの読み込みに失敗しました。GitHub トークンの権限を確認してください。",
+    "batch-sync-completed": "一括同期が完了しました：{{total}}件中{{updated}}件を更新（失敗 {{failed}}件）。",
+    "batch-sync-cancelled": "一括同期をキャンセルしました：{{total}}件中{{completed}}件を処理済み。"
   }
 }

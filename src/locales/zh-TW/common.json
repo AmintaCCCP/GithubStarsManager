@@ -13,6 +13,8 @@
     "sync-failed-message": "同步失敗: {{message}}",
     "triggered-workflow-workflowname-on-branch-branch": "已觸發工作流程 \"{{workflowName}}\" 在 {{branch}} 分支。",
     "failed-to-run-workflow": "運行工作流程失敗。",
-    "failed-to-load-organizations-please-check-github": "組織清單載入失敗，請檢查 GitHub token 權限。"
+    "failed-to-load-organizations-please-check-github": "組織清單載入失敗，請檢查 GitHub token 權限。",
+    "batch-sync-completed": "批次同步完成：已更新 {{updated}}/{{total}} 個儲存庫（失敗 {{failed}} 個）。",
+    "batch-sync-cancelled": "批次同步已取消：已完成 {{completed}}/{{total}} 個儲存庫。"
   }
 }

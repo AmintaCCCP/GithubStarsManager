@@ -1,11 +1,26 @@
-import { fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ForkTimeline } from './ForkTimeline';
+import { ForkBatchSyncModal } from './ForkBatchSyncModal';
 import { useForkTimelineActions } from '../features/forks/hooks/useForkTimelineActions';
 import { useAppStore } from '../store/useAppStore';
 import { GitHubApiService } from '../services/githubApi';
-import type { ForkRepo } from '../types';
+import type { ForkRepo, ForkSyncCheckResult } from '../types';
+import { createEmptyRiskSignals } from '../features/forks/application/forkSyncClassification';
+
+const makeSyncResult = (
+  status: ForkSyncCheckResult['status'],
+  overrides: Partial<ForkSyncCheckResult> = {},
+): ForkSyncCheckResult => ({
+  status,
+  behindBy: status === 'behind' || status === 'diverged' ? 2 : 0,
+  aheadBy: status === 'diverged' || status === 'ahead' ? 1 : 0,
+  compareUrl: 'https://github.com/tamina/personal-fork/compare/upstream:main...tamina:main',
+  parentFullName: 'upstream/personal-fork',
+  riskSignals: createEmptyRiskSignals(),
+  ...overrides,
+});
 
 vi.mock('../store/useAppStore', () => ({
   useAppStore: vi.fn(),
@@ -131,7 +146,7 @@ describe('ForkTimeline owner filtering', () => {
       getUserForks: vi.fn().mockResolvedValue([personalFork, orgFork]),
       getOrganizationForks: vi.fn().mockResolvedValue([orgFork]),
       getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
-      checkForkSyncNeeded: vi.fn().mockResolvedValue({ needsSync: false }),
+      checkForkSyncNeeded: vi.fn().mockResolvedValue(makeSyncResult('identical')),
       getRepositoryWorkflows: vi.fn().mockResolvedValue([]),
       getBranches: vi.fn().mockResolvedValue(['main']),
       syncFork: vi.fn().mockResolvedValue({ hasUpdates: false, sourceUpdatedAt: null, mergeType: 'none' }),
@@ -197,7 +212,7 @@ describe('ForkTimeline owner filtering', () => {
       getUserForks: vi.fn().mockResolvedValue([renamedFork]),
       getOrganizationForks: vi.fn().mockResolvedValue([]),
       getCurrentUser,
-      checkForkSyncNeeded: vi.fn().mockResolvedValue({ needsSync: false }),
+      checkForkSyncNeeded: vi.fn().mockResolvedValue(makeSyncResult('identical')),
     } as unknown as GitHubApiService; });
 
     const { rerender } = render(<ForkTimeline />);
@@ -227,7 +242,7 @@ describe('ForkTimeline owner filtering', () => {
       getUserForks: vi.fn().mockResolvedValue([casedFork, orgFork]),
       getOrganizationForks: vi.fn().mockResolvedValue([]),
       getCurrentUser,
-      checkForkSyncNeeded: vi.fn().mockResolvedValue({ needsSync: false }),
+      checkForkSyncNeeded: vi.fn().mockResolvedValue(makeSyncResult('identical')),
     } as unknown as GitHubApiService; });
 
     render(<ForkTimeline />);
@@ -287,7 +302,7 @@ describe('ForkTimeline owner filtering', () => {
     expect(await screen.findByText(/上次刷新:/)).toBeInTheDocument();
   });
 
-  it('keeps a fork unchecked when the sync-status request fails', async () => {
+  it('preserves check_failed status instead of collapsing into unchecked when the sync-status request fails', async () => {
     storeState.forks = [personalFork];
     let rejectCheck: (error: Error) => void = () => undefined;
     const checkForkSyncNeeded = vi.fn().mockReturnValue(new Promise((_, reject) => {
@@ -311,7 +326,8 @@ describe('ForkTimeline owner filtering', () => {
       expect(toastMock).toHaveBeenCalledWith('刷新完成！', 'info');
     });
     const sidebar = screen.getByRole('complementary', { name: '复刻' });
-    expect(within(sidebar).getByRole('button', { name: '待检查1' })).toBeInTheDocument();
+    expect(within(sidebar).getByRole('button', { name: '检查失败1' })).toBeInTheDocument();
+    expect(within(sidebar).getByRole('button', { name: '待检查0' })).toBeInTheDocument();
     expect(within(sidebar).getByRole('button', { name: '已同步0' })).toBeInTheDocument();
   });
 
@@ -379,7 +395,7 @@ describe('ForkTimeline async session and sync contracts', () => {
       getUserForks: vi.fn().mockResolvedValue([personalFork]),
       getOrganizationForks: vi.fn().mockResolvedValue([]),
       getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
-      checkForkSyncNeeded: vi.fn().mockResolvedValue({ needsSync: false }),
+      checkForkSyncNeeded: vi.fn().mockResolvedValue(makeSyncResult('identical')),
       getRepositoryWorkflows: vi.fn().mockResolvedValue([]),
       getBranches: vi.fn().mockResolvedValue(['main']),
       syncFork: vi.fn().mockResolvedValue({ hasUpdates: true, sourceUpdatedAt: '2026-02-01T00:00:00.000Z', mergeType: 'fast-forward' }),
@@ -419,7 +435,7 @@ describe('ForkTimeline async session and sync contracts', () => {
   });
 
   it('closes the upstream-sync modal and reports a localized error when branches cannot load', async () => {
-    const checkForkSyncNeeded = vi.fn().mockResolvedValue({ needsSync: true });
+    const checkForkSyncNeeded = vi.fn().mockResolvedValue(makeSyncResult('behind'));
     MockGitHubApiService.mockImplementation(function () { return {
       getUserOrganizations: vi.fn().mockResolvedValue([]),
       getUserForks: vi.fn().mockResolvedValue([personalFork]),
@@ -439,7 +455,7 @@ describe('ForkTimeline async session and sync contracts', () => {
   });
 
   it('persists synced upstream time and read state to avoid re-reporting the same update', async () => {
-    const checkForkSyncNeeded = vi.fn().mockResolvedValue({ needsSync: true });
+    const checkForkSyncNeeded = vi.fn().mockResolvedValue(makeSyncResult('behind'));
     MockGitHubApiService.mockImplementation(function () { return {
       getUserOrganizations: vi.fn().mockResolvedValue([]),
       getUserForks: vi.fn().mockResolvedValue([personalFork]),
@@ -486,7 +502,7 @@ describe('ForkTimeline branch request ordering', () => {
       getUserForks: vi.fn().mockResolvedValue([personalFork]),
       getOrganizationForks: vi.fn().mockResolvedValue([orgFork]),
       getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
-      checkForkSyncNeeded: vi.fn().mockResolvedValue({ needsSync: false }),
+      checkForkSyncNeeded: vi.fn().mockResolvedValue(makeSyncResult('identical')),
     } as unknown as GitHubApiService; });
   });
 
@@ -500,7 +516,7 @@ describe('ForkTimeline branch request ordering', () => {
     const getBranches = vi.fn()
       .mockReturnValueOnce(firstRequest)
       .mockReturnValueOnce(secondRequest);
-    const checkForkSyncNeeded = vi.fn().mockResolvedValue({ needsSync: true });
+    const checkForkSyncNeeded = vi.fn().mockResolvedValue(makeSyncResult('behind'));
     MockGitHubApiService.mockImplementation(function () { return {
       getUserOrganizations: vi.fn().mockResolvedValue([]),
       getUserForks: vi.fn().mockResolvedValue([personalFork]),
@@ -522,7 +538,14 @@ describe('ForkTimeline branch request ordering', () => {
     expect(refreshButton).not.toBeNull();
     fireEvent.click(refreshButton);
     await waitFor(() => {
-      expect(checkForkSyncNeeded).toHaveBeenCalledWith('team-org', 'org-fork', 'main', 'upstream/org-fork', expect.any(AbortSignal));
+      expect(checkForkSyncNeeded).toHaveBeenCalledWith(
+        'team-org',
+        'org-fork',
+        'main',
+        'upstream/org-fork',
+        expect.any(AbortSignal),
+        expect.any(Object),
+      );
     });
     fireEvent.click(await screen.findByRole('button', { name: '更新分支' }));
 
@@ -533,6 +556,328 @@ describe('ForkTimeline branch request ordering', () => {
       expect(screen.getByText('加载分支列表中…')).toBeInTheDocument();
     });
     expect(toastMock).not.toHaveBeenCalledWith('加载分支失败，请检查网络连接后重试。', 'error');
+  });
+});
+
+describe('ForkTimeline rich status taxonomy, single-fork modal, and Safe Batch Sync', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    storeState = createStoreState();
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+    Object.assign(mockUseAppStore, {
+      getState: vi.fn(() => storeState),
+      setState: vi.fn((updater: unknown) => {
+        if (typeof updater === 'function') {
+          Object.assign(storeState, (updater as (state: typeof storeState) => Partial<typeof storeState>)(storeState));
+        } else if (updater && typeof updater === 'object') {
+          Object.assign(storeState, updater);
+        }
+      }),
+    });
+    storeState.setForkIsRefreshing = vi.fn((refreshing: boolean) => {
+      storeState.forkIsRefreshing = refreshing;
+    });
+  });
+
+  it('distinguishes behind, diverged, identical, detached, and check_failed in sidebar and cards', async () => {
+    const behindFork = createFork(10, 'tamina', 'behind-repo');
+    const divergedFork = createFork(11, 'tamina', 'diverged-repo');
+    const identicalFork = createFork(12, 'tamina', 'identical-repo');
+    const detachedFork = createFork(13, 'tamina', 'detached-repo');
+    const failedFork = createFork(14, 'tamina', 'failed-repo');
+    const forks = [behindFork, divergedFork, identicalFork, detachedFork, failedFork];
+    storeState.forks = forks;
+
+    const checkForkSyncNeeded = vi.fn().mockImplementation(async (_owner: string, repo: string) => {
+      if (repo === 'behind-repo') return makeSyncResult('behind', { behindBy: 4, aheadBy: 0 });
+      if (repo === 'diverged-repo') return makeSyncResult('diverged', { behindBy: 3, aheadBy: 2 });
+      if (repo === 'identical-repo') return makeSyncResult('identical');
+      if (repo === 'detached-repo') return makeSyncResult('detached', { compareUrl: undefined });
+      return makeSyncResult('check_failed', { compareUrl: undefined, errorReason: 'HTTP 403' });
+    });
+
+    MockGitHubApiService.mockImplementation(function () { return {
+      getUserOrganizations: vi.fn().mockResolvedValue([]),
+      getUserForks: vi.fn().mockResolvedValue(forks),
+      getOrganizationForks: vi.fn().mockResolvedValue([]),
+      getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+      checkForkSyncNeeded,
+      getRepositoryWorkflows: vi.fn().mockResolvedValue([]),
+      getBranches: vi.fn().mockResolvedValue(['main']),
+      syncFork: vi.fn(),
+      triggerWorkflowRun: vi.fn(),
+    } as unknown as GitHubApiService; });
+
+    render(<ForkTimeline />);
+    fireEvent.click(screen.getByRole('button', { name: '刷新' }));
+
+    const sidebar = screen.getByRole('complementary', { name: '复刻' });
+    await waitFor(() => {
+      expect(within(sidebar).getByRole('button', { name: '有更新1' })).toBeInTheDocument();
+      expect(within(sidebar).getByRole('button', { name: '已分叉1' })).toBeInTheDocument();
+      expect(within(sidebar).getByRole('button', { name: '已同步1' })).toBeInTheDocument();
+      expect(within(sidebar).getByRole('button', { name: '无上游1' })).toBeInTheDocument();
+      expect(within(sidebar).getByRole('button', { name: '检查失败1' })).toBeInTheDocument();
+      expect(within(sidebar).getByRole('button', { name: '待检查0' })).toBeInTheDocument();
+    });
+
+    expect(screen.getByText('落后 4 个提交')).toBeInTheDocument();
+    expect(screen.getByText('落后 3 个提交')).toBeInTheDocument();
+    expect(screen.getByText('领先 2 个提交')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '重试检查' })).toBeInTheDocument();
+  });
+
+  it('shows commit counts, risk warnings, and compare link inside the single-fork sync modal', async () => {
+    const riskyFork = createFork(20, 'tamina', 'risky-fork');
+    storeState.forks = [riskyFork];
+
+    const checkForkSyncNeeded = vi.fn().mockResolvedValue(
+      makeSyncResult('diverged', {
+        behindBy: 5,
+        aheadBy: 2,
+        compareUrl: 'https://github.com/tamina/risky-fork/compare/upstream:main...tamina:main',
+        riskSignals: createEmptyRiskSignals({
+          totalChangedFiles: 12,
+          removedFilesCount: 10,
+          removedFilesRatio: 10 / 12,
+          highDeletionRisk: true,
+          workflowFilesChanged: true,
+          changedWorkflowPaths: ['.github/workflows/ci.yml'],
+        }),
+      }),
+    );
+
+    MockGitHubApiService.mockImplementation(function () { return {
+      getUserOrganizations: vi.fn().mockResolvedValue([]),
+      getUserForks: vi.fn().mockResolvedValue([riskyFork]),
+      getOrganizationForks: vi.fn().mockResolvedValue([]),
+      getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+      checkForkSyncNeeded,
+      getBranches: vi.fn().mockResolvedValue(['main']),
+      syncFork: vi.fn().mockResolvedValue({ hasUpdates: true, sourceUpdatedAt: '2026-02-01T00:00:00Z', mergeType: 'merge' }),
+    } as unknown as GitHubApiService; });
+
+    render(<ForkTimeline />);
+    fireEvent.click(screen.getByRole('button', { name: '刷新' }));
+    await waitFor(() => expect(checkForkSyncNeeded).toHaveBeenCalledOnce());
+
+    fireEvent.click(await screen.findByRole('button', { name: '更新分支' }));
+    const dialog = await screen.findByRole('dialog');
+
+    expect(within(dialog).getByText('此复刻已与上游分叉，直接合并上游可能会产生冲突。')).toBeInTheDocument();
+    expect(within(dialog).getByText('上游差异共涉及 12 个文件（其中删除 10 个）。')).toBeInTheDocument();
+    expect(within(dialog).getByText(/高删除风险/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/工作流/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('link', { name: '在 GitHub 对比变更' })).toHaveAttribute(
+      'href',
+      'https://github.com/tamina/risky-fork/compare/upstream:main...tamina:main',
+    );
+  });
+
+  it('runs Safe Batch Sync only on fast-forwardable forks, leaves risky forks unchecked by default, and supports mid-run cancellation', async () => {
+    const cleanForkA = createFork(30, 'tamina', 'clean-a');
+    const cleanForkB = createFork(31, 'tamina', 'clean-b');
+    const riskyDeletionFork = createFork(32, 'tamina', 'risky-deletion');
+    const divergedFork = createFork(33, 'tamina', 'diverged-excluded');
+    const forks = [cleanForkA, cleanForkB, riskyDeletionFork, divergedFork];
+    storeState.forks = forks;
+
+    const checkForkSyncNeeded = vi.fn().mockImplementation(async (_owner: string, repo: string) => {
+      if (repo === 'clean-a') return makeSyncResult('behind', { behindBy: 2, aheadBy: 0 });
+      if (repo === 'clean-b') return makeSyncResult('behind', { behindBy: 3, aheadBy: 0 });
+      if (repo === 'risky-deletion') {
+        return makeSyncResult('behind', {
+          behindBy: 1,
+          aheadBy: 0,
+          riskSignals: createEmptyRiskSignals({
+            totalChangedFiles: 10,
+            removedFilesCount: 10,
+            removedFilesRatio: 1,
+            highDeletionRisk: true,
+          }),
+        });
+      }
+      return makeSyncResult('diverged', { behindBy: 2, aheadBy: 1 });
+    });
+
+    let resolveFirstSync: (val: { hasUpdates: boolean; sourceUpdatedAt: string | null; mergeType: string }) => void = () => undefined;
+    const syncFork = vi.fn().mockImplementationOnce(
+      () => new Promise((resolve) => { resolveFirstSync = resolve; }),
+    );
+
+    MockGitHubApiService.mockImplementation(function () { return {
+      getUserOrganizations: vi.fn().mockResolvedValue([]),
+      getUserForks: vi.fn().mockResolvedValue(forks),
+      getOrganizationForks: vi.fn().mockResolvedValue([]),
+      getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+      checkForkSyncNeeded,
+      getBranches: vi.fn().mockResolvedValue(['main']),
+      syncFork,
+    } as unknown as GitHubApiService; });
+
+    render(<ForkTimeline />);
+    fireEvent.click(screen.getByRole('button', { name: '刷新' }));
+
+    const batchButton = await screen.findByRole('button', { name: '安全批量同步' });
+    await waitFor(() => expect(batchButton).not.toBeDisabled());
+
+    fireEvent.click(batchButton);
+    const dialog = await screen.findByRole('dialog');
+
+    // Diverged fork is excluded
+    expect(within(dialog).queryByLabelText('tamina/diverged-excluded')).not.toBeInTheDocument();
+
+    // Clean forks are pre-selected; risky fork is unchecked by default
+    expect(within(dialog).getByRole('checkbox', { name: 'tamina/clean-a' })).toBeChecked();
+    expect(within(dialog).getByRole('checkbox', { name: 'tamina/clean-b' })).toBeChecked();
+    expect(within(dialog).getByRole('checkbox', { name: 'tamina/risky-deletion' })).not.toBeChecked();
+
+    // Start batch sync of the 2 selected clean forks
+    fireEvent.click(within(dialog).getByRole('button', { name: '同步已选 (2)' }));
+
+    await waitFor(() => expect(syncFork).toHaveBeenCalledTimes(1));
+    expect(syncFork).toHaveBeenCalledWith('tamina', 'clean-a', 'main');
+
+    // Cancel remaining while first fork is still syncing
+    fireEvent.click(within(dialog).getByRole('button', { name: '取消剩余任务' }));
+
+    resolveFirstSync({ hasUpdates: true, sourceUpdatedAt: '2026-02-02T00:00:00Z', mergeType: 'fast-forward' });
+
+    await waitFor(() => {
+      expect(within(dialog).getByText('已更新 1')).toBeInTheDocument();
+      expect(within(dialog).getByText('已取消 1')).toBeInTheDocument();
+    });
+
+    // Second fork was never synced because run was cancelled
+    expect(syncFork).toHaveBeenCalledTimes(1);
+    expect(storeState.readForks.has(cleanForkA.id)).toBe(true);
+    expect(storeState.readForks.has(cleanForkB.id)).toBe(false);
+  });
+
+  it('preserves user checkbox toggles in ForkBatchSyncModal when background checks update candidates', () => {
+    const forkA = createFork(40, 'tamina', 'bg-a');
+    const forkB = createFork(41, 'tamina', 'bg-b');
+    const baseCandidates = [
+      {
+        fork: forkA,
+        syncResult: makeSyncResult('behind', { behindBy: 2, aheadBy: 0 }),
+        preselected: true,
+      },
+      {
+        fork: forkB,
+        syncResult: makeSyncResult('behind', { behindBy: 3, aheadBy: 0 }),
+        preselected: true,
+      },
+    ];
+    const idleBatchState = {
+      isRunning: false,
+      isCancelled: false,
+      items: [],
+      completedCount: 0,
+      totalCount: 0,
+    };
+
+    const { rerender } = render(
+      <ForkBatchSyncModal
+        isOpen
+        onClose={vi.fn()}
+        candidates={baseCandidates}
+        excludedCount={0}
+        batchSyncState={idleBatchState}
+        onStartBatchSync={vi.fn()}
+        onCancelBatchSync={vi.fn()}
+      />,
+    );
+
+    const checkboxA = screen.getByRole('checkbox', { name: 'tamina/bg-a' });
+    const checkboxB = screen.getByRole('checkbox', { name: 'tamina/bg-b' });
+    expect(checkboxA).toBeChecked();
+    expect(checkboxB).toBeChecked();
+
+    // User unchecks fork A
+    fireEvent.click(checkboxA);
+    expect(checkboxA).not.toBeChecked();
+
+    // Simulate background workflowsMap / forkSyncMap update producing a new candidates array
+    // with preselected flipped for forkB (hasActiveWorkflows -> preselected: false)
+    rerender(
+      <ForkBatchSyncModal
+        isOpen
+        onClose={vi.fn()}
+        candidates={[
+          { ...baseCandidates[0] },
+          {
+            fork: forkB,
+            syncResult: makeSyncResult('behind', {
+              behindBy: 3,
+              aheadBy: 0,
+              riskSignals: createEmptyRiskSignals({ hasActiveWorkflows: true }),
+            }),
+            preselected: false,
+          },
+        ]}
+        excludedCount={0}
+        batchSyncState={idleBatchState}
+        onStartBatchSync={vi.fn()}
+        onCancelBatchSync={vi.fn()}
+      />,
+    );
+
+    // User's manual selection on both forks must be preserved
+    expect(screen.getByRole('checkbox', { name: 'tamina/bg-a' })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'tamina/bg-b' })).toBeChecked();
+  });
+
+  it('guards runSafeBatchSync against concurrent runs and filters out non-safe forks', async () => {
+    const safeFork = createFork(50, 'tamina', 'safe-behind');
+    const divergedFork = createFork(51, 'tamina', 'unsafe-diverged');
+    const forks = [safeFork, divergedFork];
+    storeState.forks = forks;
+
+    const checkForkSyncNeeded = vi.fn().mockImplementation(async (_owner: string, repo: string) => (
+      repo === 'safe-behind'
+        ? makeSyncResult('behind', { behindBy: 2, aheadBy: 0 })
+        : makeSyncResult('diverged', { behindBy: 2, aheadBy: 1 })
+    ));
+
+    let resolveSync!: (val: { hasUpdates: boolean; sourceUpdatedAt: string | null; mergeType: string }) => void;
+    const syncFork = vi.fn().mockImplementation(
+      () => new Promise((resolve) => { resolveSync = resolve; }),
+    );
+
+    MockGitHubApiService.mockImplementation(function () { return {
+      getUserOrganizations: vi.fn().mockResolvedValue([]),
+      getUserForks: vi.fn().mockResolvedValue(forks),
+      getOrganizationForks: vi.fn().mockResolvedValue([]),
+      getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+      checkForkSyncNeeded,
+      getBranches: vi.fn().mockResolvedValue(['main']),
+      syncFork,
+    } as unknown as GitHubApiService; });
+
+    const { result } = renderHook(() => useForkTimelineActions());
+    await act(async () => {
+      await result.current.loadForksForOwner('tamina');
+    });
+
+    // Attempt concurrent runs and include an unsafe diverged fork ID
+    let firstRun!: Promise<void>;
+    let secondRun!: Promise<void>;
+    act(() => {
+      firstRun = result.current.runSafeBatchSync([safeFork.id, divergedFork.id]);
+      secondRun = result.current.runSafeBatchSync([safeFork.id]);
+    });
+
+    await waitFor(() => expect(syncFork).toHaveBeenCalledTimes(1));
+    expect(syncFork).toHaveBeenCalledWith('tamina', 'safe-behind', 'main');
+
+    resolveSync({ hasUpdates: true, sourceUpdatedAt: '2026-02-02T00:00:00Z', mergeType: 'fast-forward' });
+    await act(async () => {
+      await Promise.all([firstRun, secondRun]);
+    });
+
+    // Only the single safe fork was synced once; second concurrent call was ignored
+    expect(syncFork).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -583,11 +928,10 @@ describe('ForkTimeline bounded sync worker pool and batched state', () => {
         pendingResolvers.push(resolve);
       });
       inFlight -= 1;
-      return {
-        needsSync: false,
+      return makeSyncResult('identical', {
         parentFullName: `upstream/${repo}`,
         parentHtmlUrl: `https://github.com/upstream/${repo}`,
-      };
+      });
     });
 
     MockGitHubApiService.mockImplementation(function () { return {
@@ -635,11 +979,12 @@ describe('ForkTimeline bounded sync worker pool and batched state', () => {
     const refreshedWithoutParent = createRestListFork(1, 'tamina', 'cached-fork');
     storeState.forks = [cachedFork];
 
-    const checkForkSyncNeeded = vi.fn().mockResolvedValue({
-      needsSync: true,
-      parentFullName: 'upstream/cached-fork',
-      parentHtmlUrl: undefined,
-    });
+    const checkForkSyncNeeded = vi.fn().mockResolvedValue(
+      makeSyncResult('behind', {
+        parentFullName: 'upstream/cached-fork',
+        parentHtmlUrl: undefined,
+      }),
+    );
 
     MockGitHubApiService.mockImplementation(function () { return {
       getUserOrganizations: vi.fn().mockResolvedValue([]),
@@ -659,6 +1004,7 @@ describe('ForkTimeline bounded sync worker pool and batched state', () => {
         'main',
         'upstream/cached-fork',
         expect.any(AbortSignal),
+        expect.any(Object),
       );
     });
     expect(storeState.forks[0].parent).toEqual(cachedFork.parent);
@@ -671,11 +1017,12 @@ describe('ForkTimeline bounded sync worker pool and batched state', () => {
     );
     storeState.forks = [];
 
-    const checkForkSyncNeeded = vi.fn(async (_owner: string, repo: string) => ({
-      needsSync: false,
-      parentFullName: `upstream/${repo}`,
-      parentHtmlUrl: `https://github.com/upstream/${repo}`,
-    }));
+    const checkForkSyncNeeded = vi.fn(async (_owner: string, repo: string) =>
+      makeSyncResult('identical', {
+        parentFullName: `upstream/${repo}`,
+        parentHtmlUrl: `https://github.com/upstream/${repo}`,
+      }),
+    );
 
     MockGitHubApiService.mockImplementation(function () { return {
       getUserOrganizations: vi.fn().mockResolvedValue([]),
@@ -713,11 +1060,10 @@ describe('ForkTimeline bounded sync worker pool and batched state', () => {
       await new Promise<void>(resolve => {
         resolvers.push(resolve);
       });
-      return {
-        needsSync: true,
+      return makeSyncResult('behind', {
         parentFullName: `upstream/${repo}`,
         parentHtmlUrl: `https://github.com/upstream/${repo}`,
-      };
+      });
     });
 
     MockGitHubApiService.mockImplementation(function () { return {
@@ -772,17 +1118,15 @@ describe('ForkTimeline bounded sync worker pool and batched state', () => {
         await new Promise<void>(resolve => {
           firstResolvers.push(resolve);
         });
-        return {
-          needsSync: true,
+        return makeSyncResult('behind', {
           parentFullName: `upstream/${repo}`,
           parentHtmlUrl: `https://github.com/upstream/${repo}`,
-        };
+        });
       }
-      return {
-        needsSync: false,
+      return makeSyncResult('identical', {
         parentFullName: `upstream/${repo}`,
         parentHtmlUrl: `https://github.com/upstream/${repo}`,
-      };
+      });
     });
 
     MockGitHubApiService.mockImplementation(function () { return {

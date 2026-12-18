@@ -13,6 +13,8 @@
     "sync-failed-message": "동기화 실패: {{message}}",
     "triggered-workflow-workflowname-on-branch-branch": "워크플로 \"{{workflowName}}\"이(가) {{branch}} 분기에서 트리거되었습니다.",
     "failed-to-run-workflow": "워크플로를 실행하지 못했습니다.",
-    "failed-to-load-organizations-please-check-github": "조직 목록을 로드하지 못했습니다. GitHub 토큰 권한을 확인하세요."
+    "failed-to-load-organizations-please-check-github": "조직 목록을 로드하지 못했습니다. GitHub 토큰 권한을 확인하세요.",
+    "batch-sync-completed": "일괄 동기화 완료: {{total}}개 중 {{updated}}개 업데이트됨(실패 {{failed}}개).",
+    "batch-sync-cancelled": "{{total}}개 중 {{completed}}개 저장소 처리 후 일괄 동기화가 취소되었습니다."
   }
 }

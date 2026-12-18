@@ -11,7 +11,22 @@
     "loading-workflows": "加载工作流中…",
     "no-workflows": "暂无工作流",
     "workflow-disabled": "工作流已禁用",
-    "run-workflow": "运行工作流"
+    "run-workflow": "运行工作流",
+    "status-behind": "有更新",
+    "status-diverged": "已分叉",
+    "status-ahead": "领先上游",
+    "status-up-to-date": "已同步",
+    "status-detached": "无上游",
+    "status-check-failed": "检查失败",
+    "status-check-pending": "待检查",
+    "commits-behind": "落后 {{count}} 个提交",
+    "commits-ahead": "领先 {{count}} 个提交",
+    "risk-high-deletions": "删除 {{count}} 个文件",
+    "risk-workflow-changes": "工作流变更",
+    "risk-active-workflows": "已启用工作流",
+    "risk-archived": "已归档",
+    "compare-changes": "在 GitHub 对比变更",
+    "retry-check": "重试检查"
   },
   "forkTimeline": {
     "personal-account": "个人账号",
@@ -57,7 +72,14 @@
     "show-all-upstreams": "显示全部 {{count}} 个",
     "show-fewer-upstreams": "收起上游仓库",
     "fork-count": "{{count}} 个复刻",
-    "update-count": "{{count}} 个待更新"
+    "update-count": "{{count}} 个待更新",
+    "diverged": "已分叉",
+    "detached": "无上游",
+    "check-failed": "检查失败",
+    "sync-modal-diverged-warning": "此复刻已与上游分叉，直接合并上游可能会产生冲突。",
+    "sync-modal-file-summary": "上游差异共涉及 {{total}} 个文件（其中删除 {{removed}} 个）。",
+    "sync-modal-high-deletion-warning": "高删除风险：此次差异删除了 {{count}} 个文件，建议同步前先在 GitHub 核对。",
+    "sync-modal-workflow-notice": "检测到此复刻包含工作流文件变更或已启用的 GitHub Actions 工作流。"
   },
   "releaseCard": {
     "assets-updated": "资产已更新",
@@ -304,5 +326,32 @@
     "source-custom-hint": "从自定义订阅列表中移除",
     "confirm": "确认取消订阅",
     "confirming": "取消订阅中…"
+  },
+  "forkBatchSync": {
+    "toolbar-button": "安全批量同步",
+    "title": "安全批量同步",
+    "safety-notice": "仅列出可严格快进的复刻（落后上游、领先 0、未归档且上游完整），仅使用非强制 merge-upstream 接口。",
+    "excluded-notice": "已自动排除 {{count}} 个复刻（已分叉、已同步、无上游、已归档、检查失败或待检查）。",
+    "no-eligible-forks": "暂无符合安全批量同步条件的复刻仓库。",
+    "select-clean": "仅选无风险",
+    "select-all": "全选",
+    "clear-selection": "清空",
+    "selected-count": "已选 {{selected}} / {{total}} 个",
+    "confirm-sync": "同步已选 ({{count}})",
+    "progress": "正在同步 {{completed}} / {{total}}…",
+    "cancel-run": "取消剩余任务",
+    "close": "关闭",
+    "outcome-pending": "等待中",
+    "outcome-syncing": "同步中…",
+    "outcome-updated": "已更新",
+    "outcome-up-to-date": "已是最新",
+    "outcome-conflict": "存在冲突",
+    "outcome-failed": "同步失败",
+    "outcome-cancelled": "已取消",
+    "summary-updated": "已更新 {{count}}",
+    "summary-up-to-date": "已是最新 {{count}}",
+    "summary-conflict": "冲突 {{count}}",
+    "summary-failed": "失败 {{count}}",
+    "summary-cancelled": "已取消 {{count}}"
   }
 }

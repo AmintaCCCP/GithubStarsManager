@@ -13,6 +13,8 @@
     "sync-failed-message": "Synchronisierung fehlgeschlagen: {{message}}",
     "triggered-workflow-workflowname-on-branch-branch": "Der Workflow „{{workflowName}}“ wurde im Zweig {{branch}} ausgelöst.",
     "failed-to-run-workflow": "Der Workflow konnte nicht ausgeführt werden.",
-    "failed-to-load-organizations-please-check-github": "Die Organisationsliste konnte nicht geladen werden. Bitte überprüfen Sie die GitHub-Token-Berechtigungen."
+    "failed-to-load-organizations-please-check-github": "Die Organisationsliste konnte nicht geladen werden. Bitte überprüfen Sie die GitHub-Token-Berechtigungen.",
+    "batch-sync-completed": "Stapelsynchronisierung abgeschlossen: {{updated}} von {{total}} aktualisiert ({{failed}} fehlgeschlagen).",
+    "batch-sync-cancelled": "Stapelsynchronisierung nach {{completed}} von {{total}} Repositories abgebrochen."
   }
 }

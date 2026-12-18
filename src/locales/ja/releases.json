@@ -11,7 +11,22 @@
     "loading-workflows": "ワークフローを読み込み中…",
     "no-workflows": "まだワークフローがありません",
     "workflow-disabled": "ワークフローが無効になっています",
-    "run-workflow": "ワークフローの実行"
+    "run-workflow": "ワークフローの実行",
+    "status-behind": "更新あり",
+    "status-diverged": "分岐済み",
+    "status-ahead": "先行中",
+    "status-up-to-date": "最新",
+    "status-detached": "親なし",
+    "status-check-failed": "確認失敗",
+    "status-check-pending": "確認待ち",
+    "commits-behind": "{{count}}件遅れ",
+    "commits-ahead": "{{count}}件先行",
+    "risk-high-deletions": "{{count}}件のファイル削除",
+    "risk-workflow-changes": "ワークフロー変更",
+    "risk-active-workflows": "有効なワークフロー",
+    "risk-archived": "アーカイブ済み",
+    "compare-changes": "GitHub で差分を比較",
+    "retry-check": "再確認"
   },
   "forkTimeline": {
     "personal-account": "個人アカウント",
@@ -57,7 +72,14 @@
     "show-all-upstreams": "すべて表示（{{count}}）",
     "show-fewer-upstreams": "上流リポジトリを折りたたむ",
     "fork-count": "{{count}} 件のフォーク",
-    "update-count": "{{count}} 件の更新"
+    "update-count": "{{count}} 件の更新",
+    "diverged": "分岐済み",
+    "detached": "親なし",
+    "check-failed": "確認失敗",
+    "sync-modal-diverged-warning": "このフォークはアップストリームと分岐しています。マージ時に競合が発生する可能性があります。",
+    "sync-modal-file-summary": "アップストリームとの差分は {{total}} ファイル（削除 {{removed}} 件）です。",
+    "sync-modal-high-deletion-warning": "大量削除リスク：この差分では {{count}} ファイルが削除されます。同期前に GitHub で確認してください。",
+    "sync-modal-workflow-notice": "このフォークでワークフローファイルの変更または有効な GitHub Actions ワークフローが検出されました。"
   },
   "releaseCard": {
     "assets-updated": "アセットが更新されました",
@@ -304,5 +326,32 @@
     "source-custom-hint": "カスタム購読リストから削除",
     "confirm": "購読解除を確認",
     "confirming": "購読を解除中…"
+  },
+  "forkBatchSync": {
+    "toolbar-button": "安全な一括同期",
+    "title": "安全な一括同期",
+    "safety-notice": "厳密にファストフォワード可能なフォーク（遅れあり・先行0・未アーカイブ・親あり）のみ対象です。非強制の merge-upstream のみを使用します。",
+    "excluded-notice": "{{count}}件のフォークを除外しました（分岐・最新・親なし・アーカイブ・確認失敗・未確認）。",
+    "no-eligible-forks": "安全な一括同期の対象となるフォークはありません。",
+    "select-clean": "リスクなしのみ選択",
+    "select-all": "すべて選択",
+    "clear-selection": "選択解除",
+    "selected-count": "{{total}}件中 {{selected}}件を選択",
+    "confirm-sync": "選択した {{count}} 件を同期",
+    "progress": "{{total}}件中 {{completed}}件を同期中…",
+    "cancel-run": "残りをキャンセル",
+    "close": "閉じる",
+    "outcome-pending": "待機中",
+    "outcome-syncing": "同期中…",
+    "outcome-updated": "更新済み",
+    "outcome-up-to-date": "すでに最新",
+    "outcome-conflict": "競合",
+    "outcome-failed": "失敗",
+    "outcome-cancelled": "キャンセル済み",
+    "summary-updated": "更新 {{count}}",
+    "summary-up-to-date": "最新 {{count}}",
+    "summary-conflict": "競合 {{count}}",
+    "summary-failed": "失敗 {{count}}",
+    "summary-cancelled": "キャンセル {{count}}"
   }
 }
