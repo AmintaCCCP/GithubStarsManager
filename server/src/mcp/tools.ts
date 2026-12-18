@@ -2,13 +2,13 @@ import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import {
   getRepository,
+  getRepositoryCount,
   getRepositories,
   getRepoEvidence,
   getStats,
   getVectorAvailability,
   findSimilarRepositories,
   listCategories,
-  loadAllRepositories,
   searchRepos,
   vectorSearch,
 } from './provider.js';
@@ -58,14 +58,14 @@ export function registerMcpTools(server: McpServer): void {
         'Get GithubStarsManager MCP status: repo count, vector availability, and version.',
     },
     async () => {
-      const repos = loadAllRepositories();
+      const repositoryCount = getRepositoryCount();
       const vector = getVectorAvailability();
       const toolAvailability = getMcpToolAvailability(vector.available);
       return textResult({
         name: 'github-stars-manager',
         version: MCP_SERVER_VERSION,
         mode: 'backend-sqlite',
-        repositoryCount: repos.length,
+        repositoryCount,
         vector: {
           available: vector.available,
           reason: vector.reason,

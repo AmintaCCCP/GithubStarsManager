@@ -64,6 +64,8 @@ export function transformRepoRow(row: Record<string, unknown>): McpRepository {
 
 /** Soft cap to avoid unbounded memory if a DB ever holds extreme row counts. */
 const MAX_REPOS_IN_MEMORY = 50_000;
+/** Safe chunk size for SQLite IN (...) parameter lists. */
+const SQLITE_IN_CHUNK_SIZE = 500;
 
 export function loadAllRepositories(): McpRepository[] {
   const db = getDb();
@@ -71,6 +73,42 @@ export function loadAllRepositories(): McpRepository[] {
     .prepare('SELECT * FROM repositories ORDER BY stargazers_count DESC LIMIT ?')
     .all(MAX_REPOS_IN_MEMORY) as Record<string, unknown>[];
   return rows.map(transformRepoRow);
+}
+
+export function getRepositoryCount(): number {
+  const db = getDb();
+  const row = db
+    .prepare('SELECT COUNT(*) AS count FROM repositories')
+    .get() as { count?: unknown } | undefined;
+  return Number(row?.count ?? 0);
+}
+
+export function getRepositoriesByIds(ids: ReadonlyArray<string | number>): McpRepository[] {
+  const numericIds: number[] = [];
+  const seen = new Set<number>();
+  for (const raw of ids) {
+    const str = String(raw).trim();
+    if (!/^\d+$/.test(str)) continue;
+    const num = Number(str);
+    if (!Number.isSafeInteger(num) || seen.has(num)) continue;
+    seen.add(num);
+    numericIds.push(num);
+  }
+  if (numericIds.length === 0) return [];
+
+  const db = getDb();
+  const results: McpRepository[] = [];
+  for (let offset = 0; offset < numericIds.length; offset += SQLITE_IN_CHUNK_SIZE) {
+    const chunk = numericIds.slice(offset, offset + SQLITE_IN_CHUNK_SIZE);
+    const placeholders = chunk.map(() => '?').join(', ');
+    const rows = db
+      .prepare(`SELECT * FROM repositories WHERE id IN (${placeholders})`)
+      .all(...chunk) as Record<string, unknown>[];
+    for (const row of rows) {
+      results.push(transformRepoRow(row));
+    }
+  }
+  return results;
 }
 
 export function getRepository(idOrFullName: string | number): McpRepository | null {
@@ -92,7 +130,78 @@ export function getRepositories(inputs: string[]) {
   if (inputs.length > MCP_BATCH_LIMIT) {
     throw new Error(`A maximum of ${MCP_BATCH_LIMIT} repositories may be requested`);
   }
-  return buildBatchLookupResult(inputs, (input) => getRepository(input));
+  if (inputs.length === 0) {
+    return buildBatchLookupResult([], () => null);
+  }
+
+  const numericIds: number[] = [];
+  const seenIds = new Set<number>();
+  const fullNames: string[] = [];
+  const seenFullNames = new Set<string>();
+
+  for (const input of inputs) {
+    if (/^\d+$/.test(input)) {
+      const id = Number(input);
+      if (Number.isSafeInteger(id) && !seenIds.has(id)) {
+        seenIds.add(id);
+        numericIds.push(id);
+      }
+    } else {
+      const lower = input.toLowerCase();
+      if (!seenFullNames.has(lower)) {
+        seenFullNames.add(lower);
+        fullNames.push(input);
+      }
+    }
+  }
+
+  const byId = new Map<number, McpRepository>();
+  if (numericIds.length > 0) {
+    for (const repo of getRepositoriesByIds(numericIds)) {
+      byId.set(repo.id, repo);
+    }
+  }
+
+  const byFullName = new Map<string, McpRepository>();
+  if (fullNames.length > 0) {
+    const db = getDb();
+    const placeholders = fullNames.map(() => '?').join(', ');
+    const rows = db
+      .prepare(`SELECT * FROM repositories WHERE full_name COLLATE NOCASE IN (${placeholders})`)
+      .all(...fullNames) as Record<string, unknown>[];
+    for (const row of rows) {
+      const repo = transformRepoRow(row);
+      byFullName.set(repo.full_name.toLowerCase(), repo);
+    }
+  }
+
+  return buildBatchLookupResult(inputs, (input) => {
+    if (/^\d+$/.test(input)) {
+      return byId.get(Number(input)) ?? null;
+    }
+    return byFullName.get(input.toLowerCase()) ?? null;
+  });
+}
+
+function mapReleaseEvidenceRow(row: Record<string, unknown>): McpReleaseEvidence {
+  return {
+    id: row.id as number,
+    tag_name: (row.tag_name as string | null) ?? null,
+    name: (row.name as string | null) ?? null,
+    html_url: (row.html_url as string | null) ?? null,
+    published_at: (row.published_at as string | null) ?? null,
+    prerelease: !!row.prerelease,
+    draft: !!row.draft,
+  };
+}
+
+function mapHealthReleaseRow(row: Record<string, unknown>): HealthReleaseInput {
+  return {
+    repo_id: typeof row.repo_id === 'number' ? row.repo_id : Number(row.repo_id),
+    tag_name: typeof row.tag_name === 'string' ? row.tag_name : null,
+    published_at: typeof row.published_at === 'string' ? row.published_at : null,
+    prerelease: row.prerelease === 1 || row.prerelease === true,
+  };
 }
 
 export function getLatestRelease(repoId: number): McpReleaseEvidence | null {
@@ -109,26 +218,31 @@ export function getLatestRelease(repoId: number): McpReleaseEvidence | null {
        LIMIT 1`
     )
     .get(repoId) as Record<string, unknown> | undefined;
-  if (!row) return null;
-  return {
-    id: row.id as number,
-    tag_name: (row.tag_name as string | null) ?? null,
-    name: (row.name as string | null) ?? null,
-    html_url: (row.html_url as string | null) ?? null,
-    published_at: (row.published_at as string | null) ?? null,
-    prerelease: !!row.prerelease,
-    draft: !!row.draft,
-  };
-}
-
-export function getRepoEvidence(idOrFullName: string | number) {
-  const repo = getRepository(idOrFullName);
-  if (!repo) return { error: 'not_found' as const, idOrFullName: String(idOrFullName) };
-  return buildRepoEvidence(repo, getLatestRelease(repo.id), getRepositoryReleases(repo.id));
+  return row ? mapReleaseEvidenceRow(row) : null;
 }
 
 /** Soft cap on how many cached releases feed the health facts of a single repository. */
 const MAX_RELEASES_PER_REPO_EVIDENCE = 500;
+
+export function getRepoEvidence(idOrFullName: string | number) {
+  const repo = getRepository(idOrFullName);
+  if (!repo) return { error: 'not_found' as const, idOrFullName: String(idOrFullName) };
+
+  const db = getDb();
+  const rows = db
+    .prepare(
+      `SELECT id, repo_id, tag_name, name, html_url, published_at, prerelease, draft
+       FROM releases
+       WHERE repo_id = ?
+       ORDER BY published_at DESC, id DESC
+       LIMIT ?`
+    )
+    .all(repo.id, MAX_RELEASES_PER_REPO_EVIDENCE) as Array<Record<string, unknown>>;
+
+  const latestRelease = rows.length > 0 ? mapReleaseEvidenceRow(rows[0]) : null;
+  const releases = rows.map(mapHealthReleaseRow);
+  return buildRepoEvidence(repo, latestRelease, releases);
+}
 
 /**
  * 单个仓库的轻量 Release 行（已按发布时间降序）。
@@ -150,12 +264,7 @@ export function getRepositoryReleases(repoId: number): HealthReleaseInput[] {
     )
     .all(repoId, MAX_RELEASES_PER_REPO_EVIDENCE) as Array<Record<string, unknown>>;
 
-  return rows.map((row) => ({
-    repo_id: typeof row.repo_id === 'number' ? row.repo_id : Number(row.repo_id),
-    tag_name: typeof row.tag_name === 'string' ? row.tag_name : null,
-    published_at: typeof row.published_at === 'string' ? row.published_at : null,
-    prerelease: row.prerelease === 1 || row.prerelease === true,
-  }));
+  return rows.map(mapHealthReleaseRow);
 }
 
 export function listCategories(): Array<Record<string, unknown>> {
@@ -174,9 +283,79 @@ export function listCategories(): Array<Record<string, unknown>> {
   }));
 }
 
+function buildSearchReposWhereClause(filters: McpSearchFilters): {
+  whereSql: string;
+  params: unknown[];
+} {
+  const clauses: string[] = [];
+  const params: unknown[] = [];
+
+  if (filters.category && filters.category !== 'all') {
+    clauses.push('custom_category = ?');
+    params.push(filters.category);
+  }
+  if (filters.languages?.length) {
+    const nonEmpty = filters.languages.filter((lang) => lang.length > 0);
+    if (nonEmpty.length === 0) {
+      clauses.push('1 = 0');
+    } else {
+      const placeholders = nonEmpty.map(() => '?').join(', ');
+      clauses.push(`language IN (${placeholders})`);
+      params.push(...nonEmpty);
+    }
+  }
+  if (typeof filters.minStars === 'number' && !Number.isNaN(filters.minStars)) {
+    clauses.push('COALESCE(stargazers_count, 0) >= ?');
+    params.push(filters.minStars);
+  }
+  if (typeof filters.maxStars === 'number' && !Number.isNaN(filters.maxStars)) {
+    clauses.push('COALESCE(stargazers_count, 0) <= ?');
+    params.push(filters.maxStars);
+  }
+  // Keep exact mutual-exclusion semantics with matchesRepoFilters() in repoSearch.ts.
+  if (filters.isAnalyzed !== undefined && filters.analysisFailed === undefined) {
+    if (filters.isAnalyzed) {
+      clauses.push("(analyzed_at IS NOT NULL AND analyzed_at != '' AND COALESCE(analysis_failed, 0) = 0)");
+    } else {
+      clauses.push("(analyzed_at IS NULL OR analyzed_at = '')");
+    }
+  }
+  if (filters.analysisFailed !== undefined && filters.isAnalyzed === undefined) {
+    if (filters.analysisFailed) {
+      clauses.push("(analyzed_at IS NOT NULL AND analyzed_at != '' AND COALESCE(analysis_failed, 0) != 0)");
+    } else {
+      clauses.push("(analyzed_at IS NULL OR analyzed_at = '' OR COALESCE(analysis_failed, 0) = 0)");
+    }
+  }
+  if (filters.isSubscribed !== undefined) {
+    clauses.push(
+      filters.isSubscribed
+        ? 'COALESCE(subscribed_to_releases, 0) != 0'
+        : 'COALESCE(subscribed_to_releases, 0) = 0'
+    );
+  }
+  if (filters.isCategoryLocked !== undefined) {
+    clauses.push(
+      filters.isCategoryLocked
+        ? 'COALESCE(category_locked, 0) != 0'
+        : 'COALESCE(category_locked, 0) = 0'
+    );
+  }
+
+  return {
+    whereSql: clauses.length > 0 ? ` WHERE ${clauses.join(' AND ')}` : '',
+    params,
+  };
+}
+
 export function searchRepos(filters: McpSearchFilters) {
-  const all = loadAllRepositories();
-  const { items, total } = searchRepositories(all, filters);
+  const db = getDb();
+  const { whereSql, params } = buildSearchReposWhereClause(filters);
+  const rows = db
+    .prepare(`SELECT * FROM repositories${whereSql} ORDER BY stargazers_count DESC LIMIT ?`)
+    .all(...params, MAX_REPOS_IN_MEMORY) as Record<string, unknown>[];
+  const filtered = rows.map(transformRepoRow);
+  const { items, total } = searchRepositories(filtered, filters);
   return {
     total,
     count: items.length,
@@ -187,7 +366,13 @@ export function searchRepos(filters: McpSearchFilters) {
 }
 
 export function getStats() {
-  const repos = loadAllRepositories();
+  const db = getDb();
+  const rows = db
+    .prepare(
+      `SELECT language, license, analyzed_at, analysis_failed, subscribed_to_releases, ai_tags, custom_tags
+       FROM repositories`
+    )
+    .all() as Record<string, unknown>[];
   const byLanguage: Record<string, number> = {};
   const byLicense: Record<string, number> = {};
   const tagCounts: Record<string, number> = {};
@@ -195,15 +380,20 @@ export function getStats() {
   let subscribed = 0;
   let failed = 0;
 
-  for (const r of repos) {
-    const lang = r.language || 'Unknown';
+  for (const row of rows) {
+    const lang = (row.language as string | null) || 'Unknown';
     byLanguage[lang] = (byLanguage[lang] || 0) + 1;
-    const lic = normalizeLicense(r.license);
+    const lic = normalizeLicense((row.license as string | null) ?? null);
     byLicense[lic] = (byLicense[lic] || 0) + 1;
-    if (r.analyzed_at && !r.analysis_failed) analyzed += 1;
-    if (r.analyzed_at && r.analysis_failed) failed += 1;
-    if (r.subscribed_to_releases) subscribed += 1;
-    for (const tag of [...(r.ai_tags || []), ...(r.custom_tags || [])]) {
+    const analyzedAt = (row.analyzed_at as string | null) ?? null;
+    const analysisFailed = !!row.analysis_failed;
+    if (analyzedAt && !analysisFailed) analyzed += 1;
+    if (analyzedAt && analysisFailed) failed += 1;
+    if (row.subscribed_to_releases) subscribed += 1;
+    for (const tag of parseJsonColumn(row.ai_tags) as string[]) {
+      tagCounts[tag] = (tagCounts[tag] || 0) + 1;
+    }
+    for (const tag of parseJsonColumn(row.custom_tags) as string[]) {
       tagCounts[tag] = (tagCounts[tag] || 0) + 1;
     }
   }
@@ -215,10 +405,10 @@ export function getStats() {
     .map(([tag, count]) => ({ tag, count }));
 
   return {
-    totalRepositories: repos.length,
+    totalRepositories: rows.length,
     analyzed,
     analysisFailed: failed,
-    unanalyzed: repos.length - analyzed - failed,
+    unanalyzed: rows.length - analyzed - failed,
     subscribedToReleases: subscribed,
     byLanguage,
     byLicense,
@@ -480,7 +670,7 @@ export async function vectorSearch(
     return { available: false, reason: 'worker_query_failed' };
   }
   const matches = data.matches;
-  const repos = loadAllRepositories();
+  const repos = matches.length > 0 ? getRepositoriesByIds(matches.map((m) => m.id)) : [];
   const byId = new Map(repos.map((r) => [String(r.id), r]));
 
   const candidates = matches

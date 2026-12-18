@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const providerMocks = vi.hoisted(() => ({
   getRepository: vi.fn(),
+  getRepositoryCount: vi.fn(() => 0),
   getRepositories: vi.fn(),
   getRepoEvidence: vi.fn(),
   getStats: vi.fn(),

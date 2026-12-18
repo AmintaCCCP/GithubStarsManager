@@ -1,4 +1,7 @@
+import Database from 'better-sqlite3';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { initializeSchema } from '../../src/db/schema.js';
+import { projectRepoForAgent, searchRepositories } from '../../src/mcp/repoSearch.js';
 
 const { getDbMock } = vi.hoisted(() => ({ getDbMock: vi.fn() }));
 
@@ -75,11 +78,26 @@ function configureDb(options: {
   getDbMock.mockReturnValue({
     prepare(sql: string) {
       return {
-        all: () => {
+        all: (...params: unknown[]) => {
+          if (sql.includes('FROM releases')) {
+            const repoId = Number(params[0]);
+            return releases.filter((release) => Number(release.repo_id) === repoId);
+          }
+          if (sql.includes('FROM repositories') && sql.includes('WHERE id IN')) {
+            const idSet = new Set(params.map((value) => Number(value)));
+            return repos.filter((repo) => idSet.has(Number(repo.id)));
+          }
+          if (sql.includes('FROM repositories') && sql.includes('full_name COLLATE NOCASE IN')) {
+            const nameSet = new Set(params.map((value) => String(value).toLowerCase()));
+            return repos.filter((repo) => nameSet.has(String(repo.full_name).toLowerCase()));
+          }
           if (sql.includes('FROM repositories')) return repos;
           return [];
         },
         get: (value?: unknown) => {
+          if (sql.includes('COUNT(*)') && sql.includes('FROM repositories')) {
+            return { count: repos.length };
+          }
           if (sql.includes('FROM vector_search_configs')) return vectorConfig;
           if (sql.includes('FROM embedding_configs')) return embeddingConfig;
           if (sql.includes('FROM releases')) {
@@ -292,5 +310,490 @@ describe('MCP provider discovery', () => {
 
     const result = await provider.vectorSearch('retrieval', {});
     expect(result).toEqual({ available: false, reason: 'worker_query_failed' });
+  });
+});
+
+function createTrackedSqliteDb() {
+  const db = new Database(':memory:');
+  initializeSchema(db);
+  const queries: string[] = [];
+  const originalPrepare = db.prepare.bind(db);
+  const trackedDb = new Proxy(db, {
+    get(target, prop, receiver) {
+      if (prop === 'prepare') {
+        return (sql: string) => {
+          queries.push(sql);
+          return originalPrepare(sql);
+        };
+      }
+      const value = Reflect.get(target, prop, receiver);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+  return {
+    db,
+    trackedDb,
+    queries,
+    resetQueries() {
+      queries.length = 0;
+    },
+  };
+}
+
+function insertRepo(db: Database.Database, overrides: Record<string, unknown> = {}) {
+  const row = repoRow(overrides);
+  db.prepare(
+    `INSERT INTO repositories (
+      id, name, full_name, description, html_url, stargazers_count, language,
+      created_at, updated_at, pushed_at, starred_at, owner_login, owner_avatar_url,
+      topics, ai_summary, ai_tags, ai_platforms, analyzed_at, analysis_failed,
+      custom_description, custom_tags, custom_category, category_locked,
+      subscribed_to_releases, license
+    ) VALUES (
+      @id, @name, @full_name, @description, @html_url, @stargazers_count, @language,
+      @created_at, @updated_at, @pushed_at, @starred_at, @owner_login, @owner_avatar_url,
+      @topics, @ai_summary, @ai_tags, @ai_platforms, @analyzed_at, @analysis_failed,
+      @custom_description, @custom_tags, @custom_category, @category_locked,
+      @subscribed_to_releases, @license
+    )`
+  ).run(row);
+}
+
+function insertRelease(db: Database.Database, overrides: Record<string, unknown> = {}) {
+  const row = {
+    repo_id: 1,
+    repo_full_name: 'acme/alpha',
+    repo_name: 'alpha',
+    ...releaseRow(overrides),
+  };
+  db.prepare(
+    `INSERT INTO releases (
+      id, tag_name, name, published_at, html_url, repo_id, repo_full_name, repo_name, prerelease, draft
+    ) VALUES (
+      @id, @tag_name, @name, @published_at, @html_url, @repo_id, @repo_full_name, @repo_name, @prerelease, @draft
+    )`
+  ).run(row);
+}
+
+function seedVectorConfig(db: Database.Database) {
+  db.prepare(
+    `INSERT INTO embedding_configs (id, name, api_type, base_url, api_key_encrypted, model, is_active)
+     VALUES ('embedding-1', 'local', 'ollama', 'http://127.0.0.1:11434', '', 'bge-m3', 1)`
+  ).run();
+  db.prepare(
+    `INSERT INTO vector_search_configs (id, enabled, worker_url, auth_token_encrypted, embedding_config_id)
+     VALUES ('default', 1, 'https://worker.example', 'worker-token', 'embedding-1')`
+  ).run();
+}
+
+describe('MCP provider SQLite query pushdown', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('uses a single COUNT(*) query for getRepositoryCount without scanning full rows', () => {
+    const { db, trackedDb, queries, resetQueries } = createTrackedSqliteDb();
+    try {
+      for (let i = 1; i <= 5; i += 1) {
+        insertRepo(db, { id: i, name: `repo-${i}`, full_name: `acme/repo-${i}` });
+      }
+      getDbMock.mockReturnValue(trackedDb);
+      resetQueries();
+
+      expect(provider.getRepositoryCount()).toBe(5);
+      expect(queries).toHaveLength(1);
+      expect(queries[0]).toMatch(/SELECT COUNT\(\*\) AS count FROM repositories/i);
+      expect(queries.some((sql) => sql.includes('SELECT * FROM repositories'))).toBe(false);
+    } finally {
+      db.close();
+    }
+  });
+
+  it('hydrates vectorSearch matches with 1 IN query and skips SQL when matches is empty', async () => {
+    const { db, trackedDb, queries, resetQueries } = createTrackedSqliteDb();
+    try {
+      seedVectorConfig(db);
+      for (let i = 1; i <= 10; i += 1) {
+        insertRepo(db, {
+          id: i,
+          name: `repo-${i}`,
+          full_name: `acme/repo-${i}`,
+          language: i % 2 === 0 ? 'TypeScript' : 'Rust',
+        });
+      }
+      getDbMock.mockReturnValue(trackedDb);
+
+      // 1) Non-empty matches: exactly 1 repositories hydration query, no full-table scan
+      const fetchNonEmpty = vi.fn()
+        .mockResolvedValueOnce(jsonResponse({ embeddings: [[0.1, 0.2]] }))
+        .mockResolvedValueOnce(jsonResponse({
+          matches: [
+            { id: '3', score: 0.92 },
+            { id: '7', score: 0.85 },
+            { id: '3', score: 0.80 },
+          ],
+        }));
+      vi.stubGlobal('fetch', fetchNonEmpty);
+      resetQueries();
+
+      const result = await provider.vectorSearch('retrieval', { topK: 5 });
+      expect(result).toMatchObject({ available: true });
+      const repoQueries = queries.filter((sql) => sql.includes('FROM repositories'));
+      expect(repoQueries).toHaveLength(1);
+      expect(repoQueries[0]).toMatch(/WHERE id IN \(\?, \?\)/);
+      expect(repoQueries[0]).not.toMatch(/ORDER BY stargazers_count DESC LIMIT/i);
+
+      // 2) Empty matches (unfiltered): 0 repositories queries
+      const fetchEmpty = vi.fn()
+        .mockResolvedValueOnce(jsonResponse({ embeddings: [[0.1, 0.2]] }))
+        .mockResolvedValueOnce(jsonResponse({ matches: [] }));
+      vi.stubGlobal('fetch', fetchEmpty);
+      resetQueries();
+
+      const emptyResult = await provider.vectorSearch('nothing', { topK: 5 });
+      expect(emptyResult).toEqual({ available: true, matches: [] });
+      expect(queries.filter((sql) => sql.includes('FROM repositories'))).toHaveLength(0);
+
+      // 3) Empty matches (filtered): 0 repositories queries, preserves filtering metadata
+      const fetchEmptyFiltered = vi.fn()
+        .mockResolvedValueOnce(jsonResponse({ embeddings: [[0.1, 0.2]] }))
+        .mockResolvedValueOnce(jsonResponse({ matches: [] }));
+      vi.stubGlobal('fetch', fetchEmptyFiltered);
+      resetQueries();
+
+      const emptyFilteredResult = await provider.vectorSearch('nothing', {
+        topK: 5,
+        languages: ['Rust'],
+      });
+      expect(emptyFilteredResult).toEqual({
+        available: true,
+        matches: [],
+        filtering: {
+          mode: 'local_candidate_set',
+          candidateLimit: 50,
+          exactCorpusFilteredTopK: false,
+          candidateCount: 0,
+          filteredCount: 0,
+        },
+      });
+      expect(queries.filter((sql) => sql.includes('FROM repositories'))).toHaveLength(0);
+    } finally {
+      db.close();
+    }
+  });
+
+  it('resolves 50-item getRepositories in at most 2 queries with order, duplicates, mixed IDs, and NOCASE names', () => {
+    const { db, trackedDb, queries, resetQueries } = createTrackedSqliteDb();
+    try {
+      for (let i = 1; i <= 60; i += 1) {
+        insertRepo(db, {
+          id: i,
+          name: `Repo-${i}`,
+          full_name: `Acme/Repo-${i}`,
+          stargazers_count: i * 10,
+        });
+      }
+      getDbMock.mockReturnValue(trackedDb);
+
+      // 50 mixed numeric IDs + case-insensitive full_names + duplicates + missing entries
+      const inputs: string[] = [
+        '1',
+        'acme/repo-2',
+        'ACME/REPO-2',
+        '1',
+        'missing/repo',
+        '9999',
+        ...Array.from({ length: 22 }, (_, idx) => String(idx + 3)),
+        ...Array.from({ length: 22 }, (_, idx) => `ACME/repo-${idx + 25}`),
+      ];
+      expect(inputs).toHaveLength(50);
+
+      resetQueries();
+      const result = provider.getRepositories(inputs);
+      expect(queries.length).toBeLessThanOrEqual(2);
+      expect(queries).toHaveLength(2);
+      expect(result.requested).toBe(50);
+      expect(result.foundCount).toBe(48);
+      expect(result.notFoundCount).toBe(2);
+      expect(result.notFound).toEqual(['missing/repo', '9999']);
+      expect(result.items.map((item) => item.input)).toEqual(inputs);
+      expect(result.items[0]).toMatchObject({ input: '1', status: 'found', repository: { id: 1 } });
+      expect(result.items[1]).toMatchObject({ input: 'acme/repo-2', status: 'found', repository: { id: 2 } });
+      expect(result.items[2]).toMatchObject({ input: 'ACME/REPO-2', status: 'found', repository: { id: 2 } });
+      expect(result.items[3]).toMatchObject({ input: '1', status: 'found', repository: { id: 1 } });
+      expect(result.items[4]).toEqual({ input: 'missing/repo', status: 'not_found', repository: null });
+      expect(result.items[5]).toEqual({ input: '9999', status: 'not_found', repository: null });
+
+      // All numeric -> 1 query
+      resetQueries();
+      const numericOnly = provider.getRepositories(Array.from({ length: 50 }, (_, idx) => String(idx + 1)));
+      expect(queries).toHaveLength(1);
+      expect(numericOnly.foundCount).toBe(50);
+
+      // All full_name -> 1 query
+      resetQueries();
+      const namesOnly = provider.getRepositories(Array.from({ length: 50 }, (_, idx) => `acme/repo-${idx + 1}`));
+      expect(queries).toHaveLength(1);
+      expect(namesOnly.foundCount).toBe(50);
+    } finally {
+      db.close();
+    }
+  });
+
+  it('queries releases exactly once in getRepoEvidence and preserves latest_release and health facts', () => {
+    const { db, trackedDb, queries, resetQueries } = createTrackedSqliteDb();
+    try {
+      insertRepo(db, { id: 1, name: 'alpha', full_name: 'acme/alpha' });
+      insertRelease(db, {
+        id: 101,
+        repo_id: 1,
+        tag_name: 'v1.0.0',
+        name: 'Stable 1.0',
+        published_at: '2026-01-10T00:00:00.000Z',
+        prerelease: 0,
+        draft: 0,
+      });
+      insertRelease(db, {
+        id: 102,
+        repo_id: 1,
+        tag_name: 'v2.0.0-beta.1',
+        name: 'Beta 2.0',
+        published_at: '2026-03-10T00:00:00.000Z',
+        prerelease: 1,
+        draft: 0,
+      });
+      getDbMock.mockReturnValue(trackedDb);
+      resetQueries();
+
+      const result = provider.getRepoEvidence('acme/alpha');
+      expect(result).not.toHaveProperty('error');
+      const releaseQueries = queries.filter((sql) => sql.includes('FROM releases'));
+      expect(releaseQueries).toHaveLength(1);
+
+      const evidence = (result as {
+        evidence: {
+          latest_release: unknown;
+          health: {
+            release_count: number;
+            latest_stable_version: string | null;
+            latest_prerelease_version: string | null;
+          };
+        };
+      }).evidence;
+      expect(evidence.latest_release).toEqual({
+        id: 102,
+        tag_name: 'v2.0.0-beta.1',
+        name: 'Beta 2.0',
+        html_url: 'https://github.com/acme/alpha/releases/tag/v1.0.0',
+        published_at: '2026-03-10T00:00:00.000Z',
+        prerelease: true,
+        draft: false,
+      });
+      expect(evidence.health.release_count).toBe(2);
+      expect(evidence.health.latest_stable_version).toBe('v1.0.0');
+      expect(evidence.health.latest_prerelease_version).toBe('v2.0.0-beta.1');
+    } finally {
+      db.close();
+    }
+  });
+
+  it('computes getStats with narrow column projection while handling malformed JSON and license sentinels', () => {
+    const { db, trackedDb, queries, resetQueries } = createTrackedSqliteDb();
+    try {
+      insertRepo(db, {
+        id: 1,
+        name: 'a',
+        full_name: 'acme/a',
+        language: 'Rust',
+        license: 'MIT',
+        analyzed_at: '2026-02-01T00:00:00.000Z',
+        analysis_failed: 0,
+        subscribed_to_releases: 1,
+        ai_tags: JSON.stringify(['cli', 'fast']),
+        custom_tags: JSON.stringify(['favorite']),
+      });
+      insertRepo(db, {
+        id: 2,
+        name: 'b',
+        full_name: 'acme/b',
+        language: null,
+        license: ' NOASSERTION ',
+        analyzed_at: '2026-02-02T00:00:00.000Z',
+        analysis_failed: 1,
+        subscribed_to_releases: 0,
+        ai_tags: '{not-valid-json',
+        custom_tags: '"not-an-array"',
+      });
+      insertRepo(db, {
+        id: 3,
+        name: 'c',
+        full_name: 'acme/c',
+        language: 'TypeScript',
+        license: '',
+        analyzed_at: null,
+        analysis_failed: 0,
+        subscribed_to_releases: 1,
+        ai_tags: null,
+        custom_tags: JSON.stringify(['cli']),
+      });
+      getDbMock.mockReturnValue(trackedDb);
+      resetQueries();
+
+      const stats = provider.getStats();
+      expect(queries).toHaveLength(1);
+      expect(queries[0]).not.toContain('SELECT *');
+      expect(stats).toEqual({
+        totalRepositories: 3,
+        analyzed: 1,
+        analysisFailed: 1,
+        unanalyzed: 1,
+        subscribedToReleases: 2,
+        byLanguage: { Rust: 1, Unknown: 1, TypeScript: 1 },
+        byLicense: { MIT: 1, __NO_LICENSE__: 2 },
+        topTags: [
+          { tag: 'cli', count: 2 },
+          { tag: 'fast', count: 1 },
+          { tag: 'favorite', count: 1 },
+        ],
+      });
+    } finally {
+      db.close();
+    }
+  });
+
+  it('pushes structured WHERE filters in searchRepos with byte-for-byte parity to in-memory searchRepositories', () => {
+    const { db, trackedDb, queries, resetQueries } = createTrackedSqliteDb();
+    try {
+      insertRepo(db, {
+        id: 1,
+        name: 'alpha',
+        full_name: 'acme/alpha',
+        language: 'Rust',
+        stargazers_count: 500,
+        custom_category: 'infra',
+        analyzed_at: '2026-02-01T00:00:00.000Z',
+        analysis_failed: 0,
+        subscribed_to_releases: 1,
+        category_locked: 1,
+        license: 'MIT',
+        ai_tags: JSON.stringify(['vector', 'fast']),
+      });
+      insertRepo(db, {
+        id: 2,
+        name: 'beta',
+        full_name: 'acme/beta',
+        language: 'TypeScript',
+        stargazers_count: 150,
+        custom_category: 'frontend',
+        analyzed_at: '2026-02-02T00:00:00.000Z',
+        analysis_failed: 1,
+        subscribed_to_releases: 0,
+        category_locked: 0,
+        license: 'Apache-2.0',
+        ai_tags: JSON.stringify(['ui']),
+      });
+      insertRepo(db, {
+        id: 3,
+        name: 'gamma',
+        full_name: 'acme/gamma',
+        language: null,
+        stargazers_count: 0,
+        custom_category: null,
+        analyzed_at: null,
+        analysis_failed: 0,
+        subscribed_to_releases: 0,
+        category_locked: 0,
+        license: null,
+        ai_tags: JSON.stringify([]),
+      });
+      insertRepo(db, {
+        id: 4,
+        name: 'delta',
+        full_name: 'acme/delta',
+        language: 'Rust',
+        stargazers_count: 150,
+        custom_category: 'infra',
+        analyzed_at: '',
+        analysis_failed: 0,
+        subscribed_to_releases: 1,
+        category_locked: 0,
+        license: 'NOASSERTION',
+        ai_tags: JSON.stringify(['vector']),
+      });
+      getDbMock.mockReturnValue(trackedDb);
+
+      const allRepos = provider.loadAllRepositories();
+      const filterCases = [
+        {},
+        { category: 'all' },
+        { category: 'infra' },
+        { languages: ['Rust'] },
+        { languages: ['Rust', 'TypeScript'] },
+        { languages: [''] },
+        { minStars: 150, maxStars: 500 },
+        { minStars: 0, maxStars: 0 },
+        { isAnalyzed: true },
+        { isAnalyzed: false },
+        { analysisFailed: true },
+        { analysisFailed: false },
+        { isAnalyzed: true, analysisFailed: true },
+        { isSubscribed: true },
+        { isSubscribed: false },
+        { isCategoryLocked: true },
+        { isCategoryLocked: false },
+        {
+          category: 'infra',
+          languages: ['Rust'],
+          minStars: 100,
+          isSubscribed: true,
+          tags: ['vector'],
+          query: 'acme',
+          sortBy: 'stars' as const,
+          sortOrder: 'desc' as const,
+          limit: 10,
+          offset: 0,
+        },
+        {
+          licenses: ['__NO_LICENSE__'],
+          healthHasLicense: false,
+          sortBy: 'name' as const,
+          sortOrder: 'asc' as const,
+        },
+      ];
+
+      for (const filters of filterCases) {
+        resetQueries();
+        const pushed = provider.searchRepos(filters);
+        const baselineRaw = searchRepositories(allRepos, filters);
+        const baseline = {
+          total: baselineRaw.total,
+          count: baselineRaw.items.length,
+          offset: filters.offset ?? 0,
+          limit: Math.min(100, Math.max(1, filters.limit ?? 20)),
+          items: baselineRaw.items.map((r) => projectRepoForAgent(r)),
+        };
+        expect(JSON.stringify(pushed)).toBe(JSON.stringify(baseline));
+      }
+
+      // Verify structured filter actually generates SQL WHERE clause
+      resetQueries();
+      provider.searchRepos({
+        category: 'infra',
+        languages: ['Rust'],
+        minStars: 100,
+        isAnalyzed: true,
+        isSubscribed: true,
+        isCategoryLocked: true,
+      });
+      expect(queries).toHaveLength(1);
+      expect(queries[0]).toContain('WHERE');
+      expect(queries[0]).toContain('custom_category = ?');
+      expect(queries[0]).toContain('language IN (?)');
+      expect(queries[0]).toContain('COALESCE(stargazers_count, 0) >= ?');
+      expect(queries[0]).toContain('COALESCE(subscribed_to_releases, 0) != 0');
+      expect(queries[0]).toContain('COALESCE(category_locked, 0) != 0');
+    } finally {
+      db.close();
+    }
   });
 });
