@@ -82,11 +82,14 @@ interface SettingsRowProps {
   children?: React.ReactNode;
   className?: string;
   align?: 'center' | 'start';
+  controlLayout?: 'inline' | 'stack-on-mobile';
 }
 
 /**
  * Standard preference row (`min-h-14 gap-4 px-3.5 py-2.5`) with 13px title,
  * 12px secondary description, and right-aligned control slot.
+ * Use `controlLayout="stack-on-mobile"` for wide or multi-button controls so
+ * descriptions retain full width on narrow viewports.
  */
 export const SettingsRow: React.FC<SettingsRowProps> = ({
   icon,
@@ -97,35 +100,56 @@ export const SettingsRow: React.FC<SettingsRowProps> = ({
   children,
   className,
   align = 'center',
-}) => (
-  <div
-    className={cn(
-      'flex min-h-14 justify-between gap-4 px-3.5 py-2.5',
-      align === 'start' ? 'items-start' : 'items-center',
-      className,
-    )}
-  >
-    <div className={cn('flex min-w-0 flex-1 gap-3', align === 'start' ? 'items-start' : 'items-center')}>
-      {icon && (
-        <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center text-tertiary [&_svg]:size-4">
-          {icon}
-        </span>
+  controlLayout = 'inline',
+}) => {
+  const stackOnMobile = controlLayout === 'stack-on-mobile';
+  return (
+    <div
+      className={cn(
+        'flex min-h-14 px-3.5 py-2.5',
+        stackOnMobile
+          ? cn(
+            'flex-col items-stretch gap-3 sm:flex-row sm:justify-between sm:gap-4',
+            align === 'start' ? 'sm:items-start' : 'sm:items-center',
+          )
+          : cn(
+            'justify-between gap-4',
+            align === 'start' ? 'items-start' : 'items-center',
+          ),
+        className,
       )}
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span id={titleId} className="text-label font-medium text-foreground">
-            {title}
+    >
+      <div className={cn('flex min-w-0 flex-1 gap-3', align === 'start' ? 'items-start' : 'items-center')}>
+        {icon && (
+          <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center text-tertiary [&_svg]:size-4">
+            {icon}
           </span>
-          {badge}
-        </div>
-        {description && (
-          <p className="mt-px text-label-sm leading-[18px] text-secondary">{description}</p>
         )}
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span id={titleId} className="text-label font-medium text-foreground">
+              {title}
+            </span>
+            {badge}
+          </div>
+          {description && (
+            <p className="mt-px text-label-sm leading-[18px] text-secondary">{description}</p>
+          )}
+        </div>
       </div>
+      {children && (
+        <div
+          className={cn(
+            'flex shrink-0 items-center gap-2',
+            stackOnMobile && icon && 'pl-7 sm:pl-0',
+          )}
+        >
+          {children}
+        </div>
+      )}
     </div>
-    {children && <div className="flex shrink-0 items-center gap-2">{children}</div>}
-  </div>
-);
+  );
+};
 
 type SettingsNoticeTone = 'neutral' | 'warning' | 'destructive' | 'success';
 

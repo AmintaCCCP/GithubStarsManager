@@ -442,7 +442,18 @@
     "settings": "設定",
     "close-settings": "設定を閉じる",
     "settings-tabs": "タブを設定する",
-    "preferences-label": "環境設定"
+    "preferences-label": "環境設定",
+    "ai-search": "AI と検索",
+    "sync-data": "同期とデータ",
+    "workspace": "ワークスペース",
+    "diagnostics": "診断",
+    "extensions": "拡張機能",
+    "search-placeholder": "設定を検索...",
+    "search-settings": "設定を検索",
+    "clear-search": "検索をクリア",
+    "search-results": "検索結果",
+    "no-search-results": "一致する設定が見つかりません",
+    "select-section": "設定セクションを選択"
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "見る",
@@ -916,7 +927,22 @@
     "delete-release-summary-cache": "Release AI 要約キャッシュを削除",
     "release-summary-cache-deleted": "Release AI 要約キャッシュを削除しました",
     "delete-release-summary-cache-confirm": "ローカルにキャッシュされたすべての Release AI 要約が削除されます。次回必要になった際に AI が再生成します。",
-    "release-summary-cache-storage": "Release AI 要約キャッシュ"
+    "release-summary-cache-storage": "Release AI 要約キャッシュ",
+    "subsections-label": "データ管理セクション",
+    "subtab-backup": "バックアップと出力",
+    "subtab-cache": "キャッシュ削除",
+    "subtab-storage": "フィードと保存領域",
+    "subtab-reset": "初期化と削除",
+    "no-cleanup-needed": "データはクリーンです。削除可能なキャッシュはありません。",
+    "cache-storage-section": "キャッシュ保存領域",
+    "cleanup-old-releases-label": "古いリリース履歴",
+    "cleanup-old-releases-desc": "90日以上更新されていないリリース履歴",
+    "cleanup-discovery-cache-label": "ディスカバリーキャッシュ",
+    "cleanup-discovery-cache-desc": "ディスカバリー画面のキャッシュデータ（安全に削除可能）",
+    "cleanup-unanalyzed-repos-label": "未分析のリポジトリ",
+    "cleanup-unanalyzed-repos-desc": "AIによる分析がまだ行われていないリポジトリ",
+    "cleanup-read-releases-label": "既読リリース記録",
+    "cleanup-read-releases-desc": "存在しないリリースの既読マーク（安全に削除可能）"
   },
   "diagnosticLogsPanel": {
     "level": "レベル",

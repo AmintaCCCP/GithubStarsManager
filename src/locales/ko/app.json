@@ -442,7 +442,18 @@
     "settings": "설정",
     "close-settings": "설정 닫기",
     "settings-tabs": "탭 설정",
-    "preferences-label": "환경설정"
+    "preferences-label": "환경설정",
+    "ai-search": "AI 및 검색",
+    "sync-data": "동기화 및 데이터",
+    "workspace": "작업 공간",
+    "diagnostics": "진단",
+    "extensions": "확장 기능",
+    "search-placeholder": "설정 검색...",
+    "search-settings": "설정 검색",
+    "clear-search": "검색 지우기",
+    "search-results": "검색 결과",
+    "no-search-results": "일치하는 설정이 없습니다",
+    "select-section": "설정 섹션 선택"
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "보기",
@@ -916,7 +927,22 @@
     "delete-release-summary-cache": "Release AI 요약 캐시 삭제",
     "release-summary-cache-deleted": "Release AI 요약 캐시가 삭제되었습니다",
     "delete-release-summary-cache-confirm": "로컬에 캐시된 모든 Release AI 요약이 삭제됩니다. 이후 필요할 때 AI를 다시 호출하여 생성합니다.",
-    "release-summary-cache-storage": "Release AI 요약 캐시"
+    "release-summary-cache-storage": "Release AI 요약 캐시",
+    "subsections-label": "데이터 관리 섹션",
+    "subtab-backup": "백업 및 내보내기",
+    "subtab-cache": "캐시 정리",
+    "subtab-storage": "피드 및 저장소",
+    "subtab-reset": "전체 초기화",
+    "no-cleanup-needed": "상태가 깨끗합니다. 정리할 불필요한 캐시가 없습니다.",
+    "cache-storage-section": "캐시 저장소",
+    "cleanup-old-releases-label": "오래된 릴리스 기록",
+    "cleanup-old-releases-desc": "90일 이상 업데이트되지 않은 릴리스 기록",
+    "cleanup-discovery-cache-label": "탐색 페이지 캐시",
+    "cleanup-discovery-cache-desc": "탐색 페이지에 캐시된 저장소 데이터로 안전하게 삭제 가능",
+    "cleanup-unanalyzed-repos-label": "미분석 저장소",
+    "cleanup-unanalyzed-repos-desc": "아직 AI 분석이 완료되지 않은 저장소 수",
+    "cleanup-read-releases-label": "읽은 릴리스 표시",
+    "cleanup-read-releases-desc": "더 이상 존재하지 않는 릴리스의 읽음 표시로 안전하게 삭제 가능"
   },
   "diagnosticLogsPanel": {
     "level": "수준",

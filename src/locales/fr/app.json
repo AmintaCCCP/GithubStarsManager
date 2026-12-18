@@ -442,7 +442,18 @@
     "settings": "installation",
     "close-settings": "Fermer les paramètres",
     "settings-tabs": "Configurer les onglets",
-    "preferences-label": "Préférences"
+    "preferences-label": "Préférences",
+    "ai-search": "IA et recherche",
+    "sync-data": "Synchronisation et données",
+    "workspace": "Espace de travail",
+    "diagnostics": "Diagnostics",
+    "extensions": "Extensions",
+    "search-placeholder": "Rechercher dans les paramètres...",
+    "search-settings": "Rechercher dans les paramètres",
+    "clear-search": "Effacer la recherche",
+    "search-results": "Résultats de recherche",
+    "no-search-results": "Aucun paramètre correspondant",
+    "select-section": "Sélectionner une section de paramètres"
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "Affichage",
@@ -916,7 +927,22 @@
     "delete-release-summary-cache": "Supprimer le cache des résumés IA de Release",
     "release-summary-cache-deleted": "Cache des résumés IA de Release supprimé",
     "delete-release-summary-cache-confirm": "Cela supprimera tous les résumés IA de Release mis en cache localement. Ils seront régénérés lors de la prochaine demande.",
-    "release-summary-cache-storage": "Cache des résumés IA de Release"
+    "release-summary-cache-storage": "Cache des résumés IA de Release",
+    "subsections-label": "Sections de gestion des données",
+    "subtab-backup": "Sauvegarde et export",
+    "subtab-cache": "Nettoyage du cache",
+    "subtab-storage": "Flux et stockage",
+    "subtab-reset": "Réinitialisation complète",
+    "no-cleanup-needed": "Tout est propre. Aucun élément de cache superflu détecté.",
+    "cache-storage-section": "Stockage du cache",
+    "cleanup-old-releases-label": "Anciennes publications",
+    "cleanup-old-releases-desc": "Publications non mises à jour depuis plus de 90 jours",
+    "cleanup-discovery-cache-label": "Cache de la page Découverte",
+    "cleanup-discovery-cache-desc": "Dépôts mis en cache depuis Découverte, nettoyables en toute sécurité",
+    "cleanup-unanalyzed-repos-label": "Dépôts non analysés",
+    "cleanup-unanalyzed-repos-desc": "Dépôts qui n'ont pas encore été analysés par l'IA",
+    "cleanup-read-releases-label": "Marqueurs de publications lues",
+    "cleanup-read-releases-desc": "Marqueurs de lecture pour des publications supprimées, nettoyables sans risque"
   },
   "diagnosticLogsPanel": {
     "level": "niveau",

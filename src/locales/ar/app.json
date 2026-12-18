@@ -442,7 +442,18 @@
     "settings": "الإعدادات",
     "preferences-label": "التفضيلات",
     "close-settings": "إغلاق الإعدادات",
-    "settings-tabs": "تبويبات الإعدادات"
+    "settings-tabs": "تبويبات الإعدادات",
+    "ai-search": "الذكاء الاصطناعي والبحث",
+    "sync-data": "المزامنة والبيانات",
+    "workspace": "مساحة العمل",
+    "diagnostics": "التشخيص",
+    "extensions": "الإضافات",
+    "search-placeholder": "ابحث في الإعدادات...",
+    "search-settings": "البحث في الإعدادات",
+    "clear-search": "مسح البحث",
+    "search-results": "نتائج البحث",
+    "no-search-results": "لا توجد إعدادات مطابقة",
+    "select-section": "اختر قسم الإعدادات"
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "عرض مستودعات مشابهة لـ ",
@@ -916,7 +927,22 @@
     "delete-release-summary-cache": "حذف ذاكرة التخزين المؤقت لملخصات الإصدار بالذكاء الاصطناعي",
     "release-summary-cache-deleted": "تم حذف ذاكرة التخزين المؤقت لملخصات الإصدار بالذكاء الاصطناعي",
     "delete-release-summary-cache-confirm": "سيؤدي هذا إلى حذف جميع ملخصات الإصدار بالذكاء الاصطناعي المخزنة محليًا. سيتم إعادة إنشاؤها عند طلبها مرة أخرى.",
-    "release-summary-cache-storage": "ذاكرة التخزين المؤقت لملخصات الإصدار بالذكاء الاصطناعي"
+    "release-summary-cache-storage": "ذاكرة التخزين المؤقت لملخصات الإصدار بالذكاء الاصطناعي",
+    "subsections-label": "أقسام إدارة البيانات",
+    "subtab-backup": "النسخ الاحتياطي والتصدير",
+    "subtab-cache": "تنظيف الذاكرة المؤقتة",
+    "subtab-storage": "الخلاصات والتخزين",
+    "subtab-reset": "إعادة التعيين الكاملة",
+    "no-cleanup-needed": "كل شيء نظيف. لم يتم العثور على عناصر ذاكرة مؤقتة زائدة.",
+    "cache-storage-section": "تخزين الذاكرة المؤقتة",
+    "cleanup-old-releases-label": "سجلات الإصدارات القديمة",
+    "cleanup-old-releases-desc": "سجلات إصدارات لم تُحدَّث منذ أكثر من 90 يوماً",
+    "cleanup-discovery-cache-label": "ذاكرة صفحة الاستكشاف المؤقتة",
+    "cleanup-discovery-cache-desc": "بيانات المستودعات المؤقتة من صفحة الاستكشاف ويمكن تنظيفها بأمان",
+    "cleanup-unanalyzed-repos-label": "المستودعات غير المحللة",
+    "cleanup-unanalyzed-repos-desc": "المستودعات التي لم يتم تحليلها بعد بالذكاء الاصطناعي",
+    "cleanup-read-releases-label": "علامات الإصدارات المقروءة",
+    "cleanup-read-releases-desc": "علامات قراءة لإصدارات لم تعد موجودة ويمكن تنظيفها بأمان"
   },
   "diagnosticLogsPanel": {
     "level": "المستوى",

@@ -442,7 +442,18 @@
     "settings": "Settings",
     "preferences-label": "Preferences",
     "close-settings": "Close settings",
-    "settings-tabs": "Settings tabs"
+    "settings-tabs": "Settings tabs",
+    "ai-search": "AI & Search",
+    "sync-data": "Sync & Data",
+    "workspace": "Workspace",
+    "diagnostics": "Diagnostics",
+    "extensions": "Extensions",
+    "search-placeholder": "Search settings...",
+    "search-settings": "Search settings",
+    "clear-search": "Clear search",
+    "search-results": "Search results",
+    "no-search-results": "No matching settings",
+    "select-section": "Select settings section"
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "Viewing similar repositories of ",
@@ -916,7 +927,22 @@
     "delete-release-summary-cache": "Delete Release AI Summary Cache",
     "release-summary-cache-deleted": "Release AI summary cache deleted",
     "delete-release-summary-cache-confirm": "This will delete all locally cached Release AI summaries. They will be regenerated when requested again.",
-    "release-summary-cache-storage": "Release AI summary cache"
+    "release-summary-cache-storage": "Release AI summary cache",
+    "subsections-label": "Data management sections",
+    "subtab-backup": "Backup & Export",
+    "subtab-cache": "Cache Cleanup",
+    "subtab-storage": "Feed & Storage",
+    "subtab-reset": "Destructive Reset",
+    "no-cleanup-needed": "Everything looks clean. No redundant cache items found.",
+    "cache-storage-section": "Cache Storage",
+    "cleanup-old-releases-label": "Outdated Release Records",
+    "cleanup-old-releases-desc": "Release records not updated in over 90 days",
+    "cleanup-discovery-cache-label": "Discovery Page Cache",
+    "cleanup-discovery-cache-desc": "Cached repository data from discovery page, safe to clean",
+    "cleanup-unanalyzed-repos-label": "Unanalyzed Repositories",
+    "cleanup-unanalyzed-repos-desc": "Repositories that have not been analyzed by AI",
+    "cleanup-read-releases-label": "Read Release Marks",
+    "cleanup-read-releases-desc": "Read markers for releases that no longer exist, safe to clean"
   },
   "diagnosticLogsPanel": {
     "level": "Level",

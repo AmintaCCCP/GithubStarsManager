@@ -442,7 +442,18 @@
     "settings": "configuración",
     "close-settings": "Cerrar configuración",
     "settings-tabs": "Configurar pestañas",
-    "preferences-label": "Preferencias"
+    "preferences-label": "Preferencias",
+    "ai-search": "IA y búsqueda",
+    "sync-data": "Sincronización y datos",
+    "workspace": "Espacio de trabajo",
+    "diagnostics": "Diagnóstico",
+    "extensions": "Extensiones",
+    "search-placeholder": "Buscar ajustes...",
+    "search-settings": "Buscar ajustes",
+    "clear-search": "Limpiar búsqueda",
+    "search-results": "Resultados de búsqueda",
+    "no-search-results": "No se encontraron ajustes",
+    "select-section": "Seleccionar sección de ajustes"
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "Visita",
@@ -916,7 +927,22 @@
     "delete-release-summary-cache": "Eliminar caché de resúmenes de IA de Release",
     "release-summary-cache-deleted": "Caché de resúmenes de IA de Release eliminada",
     "delete-release-summary-cache-confirm": "Esto eliminará todos los resúmenes de IA de Release en caché local. Se volverán a generar cuando se soliciten de nuevo.",
-    "release-summary-cache-storage": "Caché de resúmenes de IA de Release"
+    "release-summary-cache-storage": "Caché de resúmenes de IA de Release",
+    "subsections-label": "Secciones de gestión de datos",
+    "subtab-backup": "Respaldo y exportación",
+    "subtab-cache": "Limpieza de caché",
+    "subtab-storage": "Fuentes y almacenamiento",
+    "subtab-reset": "Restablecimiento total",
+    "no-cleanup-needed": "Todo está limpio. No se encontraron elementos de caché redundantes.",
+    "cache-storage-section": "Almacenamiento en caché",
+    "cleanup-old-releases-label": "Registros de lanzamientos antiguos",
+    "cleanup-old-releases-desc": "Registros de lanzamientos sin actualizar en más de 90 días",
+    "cleanup-discovery-cache-label": "Caché de la página de descubrimiento",
+    "cleanup-discovery-cache-desc": "Repositorios en caché de descubrimiento, seguros de limpiar",
+    "cleanup-unanalyzed-repos-label": "Repositorios sin analizar",
+    "cleanup-unanalyzed-repos-desc": "Repositorios que aún no han sido analizados por IA",
+    "cleanup-read-releases-label": "Marcas de lanzamientos leídos",
+    "cleanup-read-releases-desc": "Marcadores de lectura de lanzamientos inexistentes, seguros de limpiar"
   },
   "diagnosticLogsPanel": {
     "level": "nivel",

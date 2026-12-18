@@ -1,5 +1,5 @@
 import { useT } from '../i18n/useT';
-import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Settings,
   Globe,
@@ -18,11 +18,26 @@ import {
   Cable,
   Star,
   Plug,
+  ChevronDown,
+  Check,
+  HardDrive,
+  SlidersHorizontal,
+  Activity,
+  Puzzle,
 } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu';
 import { ContextSidebarBody } from './ContextSidebarBody';
 import { cn } from '../lib/utils';
 import { isElectron } from '../services/electronProxy';
@@ -32,7 +47,13 @@ import {
   readSettingsTabFromHash,
   syncSettingsTabHash,
 } from '../hooks/useWebHashRouting';
-import { VALID_SETTINGS_TABS, type SettingsTabId } from '../utils/webHashRoute';
+import {
+  VALID_SETTINGS_TABS,
+  resolveSettingsTabTarget,
+  type ConsolidatedSettingsSectionId,
+  type SettingsSubTabId,
+  type SettingsTabId,
+} from '../utils/webHashRoute';
 import { useBackendAvailability } from '../features/settings/hooks/useBackendAvailability';
 import { useVectorSearchActions } from '../features/settings/hooks/useVectorSearchActions';
 import {
@@ -52,15 +73,36 @@ import {
   McpSettingsPanel,
   PluginSettingsPanel,
 } from './settings';
+import type { DataManagementSubSection } from './settings/DataManagementPanel';
+import {
+  buildSettingsSearchIndex,
+  filterSettingsSearchEntries,
+  type SettingsSearchEntry,
+} from './settings/settingsSearchIndex';
 
-type SettingsTab = SettingsTabId;
+type SettingsSectionGroupId = 'app' | 'ai-data' | 'connection';
 
-interface SettingsTabItem {
-  id: SettingsTab;
-  section: 'app' | 'ai-data' | 'connection';
+interface SettingsSubTabItem {
+  id: SettingsSubTabId;
   label: string;
   icon: React.ReactNode;
   badge?: number;
+}
+
+interface ConsolidatedSectionItem {
+  id: ConsolidatedSettingsSectionId;
+  group: SettingsSectionGroupId;
+  groupLabel: string;
+  label: string;
+  icon: React.ReactNode;
+  badge?: number;
+  subTabs?: SettingsSubTabItem[];
+}
+
+interface SettingsSectionGroup {
+  id: SettingsSectionGroupId;
+  label: string;
+  items: ConsolidatedSectionItem[];
 }
 
 interface SettingsPanelProps {
@@ -69,155 +111,204 @@ interface SettingsPanelProps {
   isModal?: boolean;
 }
 
-interface MobileTabNavProps {
-  tabs: SettingsTabItem[];
-  activeTab: SettingsTab;
-  onTabChange: (tab: SettingsTab) => void;
+interface SettingsSearchInputProps {
+  value: string;
+  onChange: (value: string) => void;
+  onSubmitFirst: () => void;
+  placeholder: string;
+  ariaLabel: string;
+  clearLabel: string;
+  className?: string;
 }
 
-const MobileTabNav: React.FC<MobileTabNavProps> = ({ tabs, activeTab, onTabChange }) => {
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const tabRefs = useRef<Map<SettingsTab, HTMLButtonElement>>(new Map());
-  const [indicatorStyle, setIndicatorStyle] = useState({ translateX: 0, width: 0 });
-  const isScrollingRef = useRef(false);
-  const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const rafRef = useRef<number | null>(null);
+const SettingsSearchInput: React.FC<SettingsSearchInputProps> = ({
+  value,
+  onChange,
+  onSubmitFirst,
+  placeholder,
+  ariaLabel,
+  clearLabel,
+  className,
+}) => (
+  <div className={cn('relative', className)}>
+    <Search
+      aria-hidden="true"
+      className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-tertiary"
+    />
+    <input
+      type="search"
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          onSubmitFirst();
+        } else if (event.key === 'Escape' && value) {
+          event.preventDefault();
+          onChange('');
+        }
+      }}
+      placeholder={placeholder}
+      aria-label={ariaLabel}
+      className="h-9 w-full rounded-lg border border-subtle bg-raised pl-9 pr-8 text-label text-foreground placeholder:text-tertiary focus:border-default focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 [&::-webkit-search-cancel-button]:appearance-none"
+    />
+    {value && (
+      <button
+        type="button"
+        onClick={() => onChange('')}
+        aria-label={clearLabel}
+        className="absolute right-2 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground"
+      >
+        <X className="size-3.5" />
+      </button>
+    )}
+  </div>
+);
 
-  const updateIndicator = useCallback(() => {
-    if (rafRef.current) {
-      cancelAnimationFrame(rafRef.current);
-    }
+interface MobileSettingsNavProps {
+  groups: SettingsSectionGroup[];
+  activeSectionItem: ConsolidatedSectionItem;
+  onSelectSection: (sectionId: ConsolidatedSettingsSectionId) => void;
+  searchQuery: string;
+  onSearchChange: (value: string) => void;
+  searchResults: SettingsSearchEntry[];
+  onSelectSearchResult: (entry: SettingsSearchEntry) => void;
+  searchPlaceholder: string;
+  searchAriaLabel: string;
+  clearSearchLabel: string;
+  pickerAriaLabel: string;
+  noResultsLabel: string;
+}
 
-    rafRef.current = requestAnimationFrame(() => {
-      const activeButton = tabRefs.current.get(activeTab);
-      if (activeButton && scrollContainerRef.current) {
-        const container = scrollContainerRef.current;
-        const translateX = activeButton.offsetLeft - container.scrollLeft;
-        const width = activeButton.offsetWidth;
-
-        setIndicatorStyle({ translateX, width });
-      }
-    });
-  }, [activeTab]);
-
-  const scrollToActiveTab = useCallback(() => {
-    const activeButton = tabRefs.current.get(activeTab);
-    if (activeButton && scrollContainerRef.current) {
-      const container = scrollContainerRef.current;
-      const scrollLeft = activeButton.offsetLeft - (container.offsetWidth / 2) + (activeButton.offsetWidth / 2);
-
-      container.scrollTo({
-        left: Math.max(0, scrollLeft),
-        behavior: 'smooth',
-      });
-    }
-  }, [activeTab]);
-
-  useEffect(() => {
-    updateIndicator();
-  }, [updateIndicator]);
-
-  useEffect(() => {
-    scrollToActiveTab();
-    const timer = setTimeout(() => {
-      updateIndicator();
-    }, 350);
-    return () => clearTimeout(timer);
-  }, [activeTab, scrollToActiveTab, updateIndicator]);
-
-  const handleScroll = useCallback(() => {
-    if (!isScrollingRef.current) {
-      isScrollingRef.current = true;
-    }
-
-    if (scrollTimeoutRef.current) {
-      clearTimeout(scrollTimeoutRef.current);
-    }
-
-    scrollTimeoutRef.current = setTimeout(() => {
-      isScrollingRef.current = false;
-      updateIndicator();
-    }, 150);
-  }, [updateIndicator]);
-
-  useEffect(() => {
-    return () => {
-      if (scrollTimeoutRef.current) {
-        clearTimeout(scrollTimeoutRef.current);
-      }
-      if (rafRef.current) {
-        cancelAnimationFrame(rafRef.current);
-      }
-    };
-  }, []);
+const MobileSettingsNav: React.FC<MobileSettingsNavProps> = ({
+  groups,
+  activeSectionItem,
+  onSelectSection,
+  searchQuery,
+  onSearchChange,
+  searchResults,
+  onSelectSearchResult,
+  searchPlaceholder,
+  searchAriaLabel,
+  clearSearchLabel,
+  pickerAriaLabel,
+  noResultsLabel,
+}) => {
+  const hasQuery = searchQuery.trim().length > 0;
 
   return (
-    <div className="relative w-full border-b border-subtle bg-navigator/95 backdrop-blur-sm">
-      <div
-        ref={scrollContainerRef}
-        onScroll={handleScroll}
-        role="tablist"
-        className="flex snap-x snap-mandatory gap-1 overflow-x-auto px-2 py-2 scrollbar-hide"
-        style={{
-          scrollbarWidth: 'none',
-          msOverflowStyle: 'none',
-          WebkitOverflowScrolling: 'touch',
+    <div className="w-full space-y-2.5 border-b border-subtle bg-navigator/95 px-4 py-3 backdrop-blur-sm">
+      <SettingsSearchInput
+        value={searchQuery}
+        onChange={onSearchChange}
+        onSubmitFirst={() => {
+          if (searchResults[0]) {
+            onSelectSearchResult(searchResults[0]);
+          }
         }}
-      >
-        {tabs.map((tab) => {
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              ref={(el) => {
-                if (el) {
-                  tabRefs.current.set(tab.id, el);
-                } else {
-                  tabRefs.current.delete(tab.id);
-                }
-              }}
-              type="button"
-              onClick={() => onTabChange(tab.id)}
-              role="tab"
-              id={`settings-tab-mobile-${tab.id}`}
-              aria-selected={isActive}
-              aria-controls={`settings-tabpanel-${tab.id}`}
-              className={cn(
-                'inline-flex h-control shrink-0 snap-center items-center gap-1.5 rounded-sm px-2.5 text-label touch-manipulation select-none transition-[background-color,color] duration-micro ease-out-subtle hover:duration-instant',
-                isActive
-                  ? 'bg-fill-selected font-medium text-foreground'
-                  : 'text-secondary hover:bg-fill-hover hover:text-foreground',
-              )}
-              style={{ WebkitTapHighlightColor: 'transparent' }}
-            >
-              <span className={cn('size-4 shrink-0 [&_svg]:size-4', isActive ? 'text-foreground' : 'text-tertiary')}>
-                {tab.icon}
-              </span>
-              <span className="whitespace-nowrap">{tab.label}</span>
-              {tab.badge != null && (
-                <span
-                  aria-hidden={false}
-                  aria-label={`${tab.label}: ${tab.badge}`}
-                  className="ml-0.5 text-label-sm text-tertiary tabular-nums"
-                >
-                  {tab.badge > 99 ? '99+' : tab.badge}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      <div
-        className="absolute bottom-0 left-0 h-0.5 w-[96px] rounded-full bg-accent-solid transition-transform duration-200 ease-out will-change-transform"
-        style={{
-          transform: `translateX(${indicatorStyle.translateX}px) scaleX(${indicatorStyle.width / 96})`,
-          transformOrigin: 'left center',
-        }}
+        placeholder={searchPlaceholder}
+        ariaLabel={searchAriaLabel}
+        clearLabel={clearSearchLabel}
       />
 
-      <div className="pointer-events-none absolute bottom-0 left-0 top-0 w-4 bg-gradient-to-r from-navigator/95 to-transparent md:hidden" />
-      <div className="pointer-events-none absolute bottom-0 right-0 top-0 w-4 bg-gradient-to-l from-navigator/95 to-transparent md:hidden" />
+      {hasQuery ? (
+        <div
+          role="listbox"
+          aria-label={searchAriaLabel}
+          className="max-h-60 overflow-y-auto rounded-lg border border-subtle bg-raised p-1 shadow-elev-1"
+        >
+          {searchResults.length > 0 ? (
+            searchResults.map((entry) => (
+              <button
+                key={entry.id}
+                type="button"
+                role="option"
+                aria-selected={false}
+                onClick={() => onSelectSearchResult(entry)}
+                className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-label text-foreground transition-colors hover:bg-fill-hover focus-visible:bg-fill-hover focus-visible:outline-none"
+              >
+                <span className="truncate font-medium">{entry.title}</span>
+                <span className="shrink-0 text-label-sm text-tertiary">
+                  {entry.sectionLabel}
+                </span>
+              </button>
+            ))
+          ) : (
+            <p className="px-2.5 py-2 text-label-sm text-tertiary">{noResultsLabel}</p>
+          )}
+        </div>
+      ) : (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label={pickerAriaLabel}
+              className="flex h-10 w-full items-center justify-between gap-2 rounded-lg border border-subtle bg-raised px-3 text-left transition-colors hover:border-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            >
+              <span className="flex min-w-0 flex-1 items-center gap-2.5">
+                <span className="flex size-4 shrink-0 items-center justify-center text-foreground [&_svg]:size-4">
+                  {activeSectionItem.icon}
+                </span>
+                <span className="truncate text-label font-semibold text-foreground">
+                  {activeSectionItem.label}
+                </span>
+                <span className="truncate text-label-sm text-tertiary">
+                  {activeSectionItem.groupLabel}
+                </span>
+              </span>
+              <span className="flex shrink-0 items-center gap-2">
+                {activeSectionItem.badge != null && (
+                  <span className="text-label-sm text-tertiary tabular-nums">
+                    {activeSectionItem.badge > 99 ? '99+' : activeSectionItem.badge}
+                  </span>
+                )}
+                <ChevronDown className="size-4 text-tertiary" aria-hidden="true" />
+              </span>
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="start"
+            className="w-[var(--radix-dropdown-menu-trigger-width)] max-h-[70vh] overflow-y-auto"
+          >
+            {groups.map((group, groupIndex) => (
+              <React.Fragment key={group.id}>
+                {groupIndex > 0 && <DropdownMenuSeparator />}
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>{group.label}</DropdownMenuLabel>
+                  {group.items.map((item) => {
+                    const isActive = item.id === activeSectionItem.id;
+                    return (
+                      <DropdownMenuItem
+                        key={item.id}
+                        onSelect={() => onSelectSection(item.id)}
+                        className={cn(
+                          'flex items-center justify-between gap-2 py-2',
+                          isActive && 'bg-fill-selected font-medium text-foreground',
+                        )}
+                      >
+                        <span className="flex min-w-0 flex-1 items-center gap-2.5">
+                          <span className="flex size-4 shrink-0 items-center justify-center [&_svg]:size-4">
+                            {item.icon}
+                          </span>
+                          <span className="truncate">{item.label}</span>
+                        </span>
+                        <span className="flex shrink-0 items-center gap-2">
+                          {item.badge != null && (
+                            <span className="text-label-sm text-tertiary tabular-nums">
+                              {item.badge > 99 ? '99+' : item.badge}
+                            </span>
+                          )}
+                          {isActive && <Check className="size-3.5 text-foreground" aria-hidden="true" />}
+                        </span>
+                      </DropdownMenuItem>
+                    );
+                  })}
+                </DropdownMenuGroup>
+              </React.Fragment>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
     </div>
   );
 };
@@ -231,16 +322,202 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     language: state.language,
     setCurrentView: state.setCurrentView,
   })));
-  const [activeTab, setActiveTab] = useState<SettingsTab>(() => {
-    if (!isModal) {
-      const fromHash = readSettingsTabFromHash();
-      if (fromHash) return fromHash;
-    }
-    return 'general';
-  });
 
   const t = useT('app');
   const backendAvailable = useBackendAvailability();
+  const electronMode = isElectron();
+  const showNetwork = electronMode || backendAvailable;
+  const showMcp = electronMode || backendAvailable;
+  const showPlugins = electronMode;
+  const showExtensions = showMcp || showPlugins;
+
+  const { unindexedRepoCount } = useVectorSearchActions();
+
+  const initialTarget = useMemo(() => {
+    if (!isModal) {
+      const fromHash = readSettingsTabFromHash();
+      if (fromHash) return resolveSettingsTabTarget(fromHash);
+    }
+    return { section: 'general' as ConsolidatedSettingsSectionId };
+  }, [isModal]);
+
+  const [activeSection, setActiveSection] = useState<ConsolidatedSettingsSectionId>(
+    initialTarget.section,
+  );
+  const [subTabBySection, setSubTabBySection] = useState<
+    Partial<Record<ConsolidatedSettingsSectionId, SettingsSubTabId>>
+  >(() => (
+    initialTarget.subTab ? { [initialTarget.section]: initialTarget.subTab } : {}
+  ));
+  const [dataSubSection, setDataSubSection] = useState<DataManagementSubSection>('backup');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const sections: ConsolidatedSectionItem[] = useMemo(() => {
+    const appGroupLabel = t('settingsPanel.section-app');
+    const aiDataGroupLabel = t('settingsPanel.section-ai-data');
+    const connectionGroupLabel = t('settingsPanel.section-connection');
+
+    const diagnosticsSubTabs: SettingsSubTabItem[] = [
+      {
+        id: 'logs',
+        label: t('settingsPanel.diagnostic-logs'),
+        icon: <ScrollText className="size-3.5" strokeWidth={1.75} />,
+      },
+      ...(showNetwork
+        ? [{
+          id: 'network' as SettingsSubTabId,
+          label: t('settingsPanel.network'),
+          icon: <Wifi className="size-3.5" strokeWidth={1.75} />,
+        }]
+        : []),
+    ];
+
+    const extensionsSubTabs: SettingsSubTabItem[] = [
+      ...(showMcp
+        ? [{
+          id: 'mcp' as SettingsSubTabId,
+          label: t('settingsPanel.mcp-server'),
+          icon: <Cable className="size-3.5" strokeWidth={1.75} />,
+        }]
+        : []),
+      ...(showPlugins
+        ? [{
+          id: 'plugins' as SettingsSubTabId,
+          label: t('settingsPanel.plugins'),
+          icon: <Plug className="size-3.5" strokeWidth={1.75} />,
+        }]
+        : []),
+    ];
+
+    return [
+      {
+        id: 'general',
+        group: 'app',
+        groupLabel: appGroupLabel,
+        label: t('settingsPanel.general'),
+        icon: <Globe className="size-4" strokeWidth={1.75} />,
+      },
+      {
+        id: 'appearance',
+        group: 'app',
+        groupLabel: appGroupLabel,
+        label: t('settingsPanel.appearance'),
+        icon: <Palette className="size-4" strokeWidth={1.75} />,
+      },
+      {
+        id: 'starSync',
+        group: 'app',
+        groupLabel: appGroupLabel,
+        label: t('settingsPanel.star-sync'),
+        icon: <Star className="size-4" strokeWidth={1.75} />,
+      },
+      {
+        id: 'aiSearch',
+        group: 'ai-data',
+        groupLabel: aiDataGroupLabel,
+        label: t('settingsPanel.ai-search'),
+        icon: <Bot className="size-4" strokeWidth={1.75} />,
+        badge: unindexedRepoCount > 0 ? unindexedRepoCount : undefined,
+        subTabs: [
+          {
+            id: 'ai',
+            label: t('settingsPanel.ai-config'),
+            icon: <Bot className="size-3.5" strokeWidth={1.75} />,
+          },
+          {
+            id: 'vectorSearch',
+            label: t('settingsPanel.vector-search'),
+            icon: <Search className="size-3.5" strokeWidth={1.75} />,
+            badge: unindexedRepoCount > 0 ? unindexedRepoCount : undefined,
+          },
+        ],
+      },
+      {
+        id: 'syncData',
+        group: 'ai-data',
+        groupLabel: aiDataGroupLabel,
+        label: t('settingsPanel.sync-data'),
+        icon: <HardDrive className="size-4" strokeWidth={1.75} />,
+        subTabs: [
+          {
+            id: 'webdav',
+            label: t('settingsPanel.webdav'),
+            icon: <Cloud className="size-3.5" strokeWidth={1.75} />,
+          },
+          {
+            id: 'backup',
+            label: t('settingsPanel.backup'),
+            icon: <Database className="size-3.5" strokeWidth={1.75} />,
+          },
+          {
+            id: 'backend',
+            label: t('settingsPanel.backend'),
+            icon: <Server className="size-3.5" strokeWidth={1.75} />,
+          },
+          {
+            id: 'data',
+            label: t('settingsPanel.data-management'),
+            icon: <Trash2 className="size-3.5" strokeWidth={1.75} />,
+          },
+        ],
+      },
+      {
+        id: 'workspace',
+        group: 'ai-data',
+        groupLabel: aiDataGroupLabel,
+        label: t('settingsPanel.workspace'),
+        icon: <SlidersHorizontal className="size-4" strokeWidth={1.75} />,
+        subTabs: [
+          {
+            id: 'category',
+            label: t('settingsPanel.categories'),
+            icon: <Package className="size-3.5" strokeWidth={1.75} />,
+          },
+          {
+            id: 'menu',
+            label: t('settingsPanel.menu'),
+            icon: <Layout className="size-3.5" strokeWidth={1.75} />,
+          },
+        ],
+      },
+      {
+        id: 'diagnostics',
+        group: 'connection',
+        groupLabel: connectionGroupLabel,
+        label: t('settingsPanel.diagnostics'),
+        icon: <Activity className="size-4" strokeWidth={1.75} />,
+        subTabs: diagnosticsSubTabs,
+      },
+      ...(showExtensions
+        ? [{
+          id: 'extensions' as ConsolidatedSettingsSectionId,
+          group: 'connection' as const,
+          groupLabel: connectionGroupLabel,
+          label: t('settingsPanel.extensions'),
+          icon: <Puzzle className="size-4" strokeWidth={1.75} />,
+          subTabs: extensionsSubTabs,
+        }]
+        : []),
+    ];
+  }, [t, unindexedRepoCount, showNetwork, showMcp, showPlugins, showExtensions]);
+
+  const sectionById = useMemo(
+    () => new Map(sections.map((section) => [section.id, section])),
+    [sections],
+  );
+
+  const resolvedActiveSectionItem = sectionById.get(activeSection) ?? sections[0];
+  const resolvedActiveSection = resolvedActiveSectionItem.id;
+
+  const activeSubTab: SettingsSubTabId | undefined = useMemo(() => {
+    const subTabs = resolvedActiveSectionItem.subTabs;
+    if (!subTabs || subTabs.length === 0) return undefined;
+    const saved = subTabBySection[resolvedActiveSection];
+    if (saved && subTabs.some((item) => item.id === saved)) {
+      return saved;
+    }
+    return subTabs[0].id;
+  }, [resolvedActiveSection, resolvedActiveSectionItem.subTabs, subTabBySection]);
 
   const handleClose = () => {
     if (onClose) {
@@ -250,20 +527,63 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     }
   };
 
-  const applyTabChange = useCallback((tabId: SettingsTab, syncHash: boolean) => {
-    if (tabId === activeTab) return;
-    setActiveTab(tabId);
-    if (!isModal) {
-      if (syncHash) {
-        syncSettingsTabHash(tabId);
-      }
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-  }, [activeTab, isModal]);
+  const navigateToTarget = useCallback(
+    (
+      tabId: SettingsTabId,
+      options: { syncHash: boolean; hashMode?: 'push' | 'replace'; dataSub?: DataManagementSubSection } = {
+        syncHash: true,
+      },
+    ) => {
+      const target = resolveSettingsTabTarget(tabId);
+      const targetSectionItem = sectionById.get(target.section) ?? sections[0];
+      const nextSection = targetSectionItem.id;
+      const validSubTab =
+        target.subTab && targetSectionItem.subTabs?.some((item) => item.id === target.subTab)
+          ? target.subTab
+          : targetSectionItem.subTabs?.[0]?.id;
 
-  const handleTabChange = useCallback((tabId: SettingsTab) => {
-    applyTabChange(tabId, true);
-  }, [applyTabChange]);
+      const changed =
+        nextSection !== resolvedActiveSection ||
+        (validSubTab !== undefined && validSubTab !== activeSubTab) ||
+        (options.dataSub !== undefined && options.dataSub !== dataSubSection);
+
+      setActiveSection(nextSection);
+      if (validSubTab) {
+        setSubTabBySection((prev) => ({ ...prev, [nextSection]: validSubTab }));
+      }
+      if (options.dataSub) {
+        setDataSubSection(options.dataSub);
+      }
+
+      if (!isModal) {
+        if (options.syncHash) {
+          const hashTab: SettingsTabId = validSubTab ?? nextSection;
+          syncSettingsTabHash(hashTab, options.hashMode ?? 'push');
+        }
+        if (changed) {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      }
+    },
+    [sectionById, sections, resolvedActiveSection, activeSubTab, dataSubSection, isModal],
+  );
+
+  const handleSelectSection = useCallback(
+    (sectionId: ConsolidatedSettingsSectionId) => {
+      const sectionItem = sectionById.get(sectionId);
+      const preferredSubTab =
+        subTabBySection[sectionId] ?? sectionItem?.subTabs?.[0]?.id;
+      navigateToTarget(preferredSubTab ?? sectionId, { syncHash: true });
+    },
+    [navigateToTarget, sectionById, subTabBySection],
+  );
+
+  const handleSelectSubTab = useCallback(
+    (subTabId: SettingsSubTabId) => {
+      navigateToTarget(subTabId, { syncHash: true });
+    },
+    [navigateToTarget],
+  );
 
   const VALID_TABS: ReadonlySet<string> = useMemo(
     () => new Set(VALID_SETTINGS_TABS),
@@ -274,10 +594,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     const stored = sessionStorage.getItem(PENDING_SETTINGS_TAB_KEY);
     if (stored && VALID_TABS.has(stored)) {
       sessionStorage.removeItem(PENDING_SETTINGS_TAB_KEY);
-      setActiveTab(stored as SettingsTab);
-      if (!isModal) {
-        syncSettingsTabHash(stored as SettingsTab, 'replace');
-      }
+      navigateToTarget(stored as SettingsTabId, { syncHash: !isModal, hashMode: 'replace' });
     } else if (stored) {
       sessionStorage.removeItem(PENDING_SETTINGS_TAB_KEY);
     }
@@ -286,187 +603,232 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
 
   useEffect(() => {
     const onNavigate = (e: Event) => {
-      const detail = (e as CustomEvent<{ tab: SettingsTab; fromHash?: boolean }>).detail;
+      const detail = (e as CustomEvent<{ tab: SettingsTabId; fromHash?: boolean }>).detail;
       const tab = detail?.tab;
       if (!tab || !VALID_TABS.has(tab)) return;
       try {
         sessionStorage.removeItem(PENDING_SETTINGS_TAB_KEY);
       } catch {
-        // 忽略受限环境下的 sessionStorage 异常
+        // Ignore sessionStorage errors in restricted environments
       }
-      applyTabChange(tab, !detail?.fromHash);
+      navigateToTarget(tab, { syncHash: !detail?.fromHash });
     };
     window.addEventListener(NAVIGATE_SETTINGS_TAB_EVENT, onNavigate);
     return () => window.removeEventListener(NAVIGATE_SETTINGS_TAB_EVENT, onNavigate);
-  }, [applyTabChange, VALID_TABS]);
+  }, [navigateToTarget, VALID_TABS]);
 
-  const { unindexedRepoCount } = useVectorSearchActions();
-
-  const tabs: SettingsTabItem[] = [
-    {
-      id: 'general',
-      section: 'app',
-      label: t('settingsPanel.general'),
-      icon: <Globe className="size-4" strokeWidth={1.75} />,
-    },
-    {
-      id: 'appearance',
-      section: 'app',
-      label: t('settingsPanel.appearance'),
-      icon: <Palette className="size-4" strokeWidth={1.75} />,
-    },
-    {
-      id: 'starSync',
-      section: 'app',
-      label: t('settingsPanel.star-sync'),
-      icon: <Star className="size-4" strokeWidth={1.75} />,
-    },
-    {
-      id: 'ai',
-      section: 'ai-data',
-      label: t('settingsPanel.ai-config'),
-      icon: <Bot className="size-4" strokeWidth={1.75} />,
-    },
-    {
-      id: 'webdav',
-      section: 'ai-data',
-      label: t('settingsPanel.webdav'),
-      icon: <Cloud className="size-4" strokeWidth={1.75} />,
-    },
-    {
-      id: 'backup',
-      section: 'ai-data',
-      label: t('settingsPanel.backup'),
-      icon: <Database className="size-4" strokeWidth={1.75} />,
-    },
-    {
-      id: 'backend',
-      section: 'ai-data',
-      label: t('settingsPanel.backend'),
-      icon: <Server className="size-4" strokeWidth={1.75} />,
-    },
-    {
-      id: 'category',
-      section: 'ai-data',
-      label: t('settingsPanel.categories'),
-      icon: <Package className="size-4" strokeWidth={1.75} />,
-    },
-    {
-      id: 'menu',
-      section: 'ai-data',
-      label: t('settingsPanel.menu'),
-      icon: <Layout className="size-4" strokeWidth={1.75} />,
-    },
-    {
-      id: 'data',
-      section: 'ai-data',
-      label: t('settingsPanel.data-management'),
-      icon: <Trash2 className="size-4" strokeWidth={1.75} />,
-    },
-    {
-      id: 'logs',
-      section: 'connection',
-      label: t('settingsPanel.diagnostic-logs'),
-      icon: <ScrollText className="size-4" strokeWidth={1.75} />,
-    },
-    ...((isElectron() || backendAvailable) ? [{
-      id: 'network' as SettingsTab,
-      section: 'connection' as const,
-      label: t('settingsPanel.network'),
-      icon: <Wifi className="size-4" strokeWidth={1.75} />,
-    }] : []),
-    ...(isElectron() ? [{
-      id: 'plugins' as SettingsTab,
-      section: 'connection' as const,
-      label: t('settingsPanel.plugins'),
-      icon: <Plug className="size-4" strokeWidth={1.75} />,
-    }] : []),
-    {
-      id: 'vectorSearch' as SettingsTab,
-      section: 'connection' as const,
-      label: t('settingsPanel.vector-search'),
-      icon: <Search className="size-4" strokeWidth={1.75} />,
-      badge: unindexedRepoCount > 0 ? unindexedRepoCount : undefined,
-    },
-    ...((isElectron() || backendAvailable) ? [{
-      id: 'mcp' as SettingsTab,
-      section: 'connection' as const,
-      label: t('settingsPanel.mcp-server'),
-      icon: <Cable className="size-4" strokeWidth={1.75} />,
-    }] : []),
-  ];
-
-  const activeTabItem = tabs.find((tab) => tab.id === activeTab);
-
-  const sidebarSections = (
-    [
-      { id: 'app', label: t('settingsPanel.section-app') },
-      { id: 'ai-data', label: t('settingsPanel.section-ai-data') },
-      { id: 'connection', label: t('settingsPanel.section-connection') },
-    ] as const
-  )
-    .map((section) => ({
-      ...section,
-      items: tabs.filter((tab) => tab.section === section.id),
-    }))
-    .filter((section) => section.items.length > 0);
-
-  const renderSidebarRows = () => (
-    sidebarSections.map((section) => (
-      <div key={section.id} className="app-side-section">
-        <p
-          className="app-section-label app-side-group-label text-label-sm font-medium text-tertiary select-none"
-          aria-hidden="true"
-        >
-          {section.label}
-        </p>
-        <div className="app-side-list">
-          {section.items.map((tab) => {
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => handleTabChange(tab.id)}
-                role="tab"
-                id={`settings-tab-${tab.id}`}
-                aria-selected={isActive}
-                aria-controls={`settings-tabpanel-${tab.id}`}
-                className={cn(
-                  'app-side-item flex h-row-sidebar min-h-row-sidebar w-full items-center justify-between gap-2 rounded-sm px-2 text-left text-label select-none -outline-offset-2 transition-[background-color,color] duration-micro ease-out-subtle hover:duration-instant',
-                  isActive
-                    ? 'bg-fill-selected font-medium text-foreground'
-                    : 'font-normal text-secondary hover:bg-fill-hover hover:text-foreground',
-                )}
-              >
-                <span className="app-side-item-label min-w-0 flex-1">
-                  <span className={cn('flex size-4 shrink-0 items-center justify-center [&_svg]:size-4', isActive ? 'text-foreground' : 'text-tertiary')}>
-                    {tab.icon}
-                  </span>
-                  <span className="truncate">{tab.label}</span>
-                </span>
-                {tab.badge != null && (
-                  <span
-                    aria-label={`${tab.label}: ${tab.badge}`}
-                    className={cn(
-                      'app-side-count ml-auto shrink-0 text-label-sm tabular-nums',
-                      isActive ? 'font-medium text-foreground' : 'font-normal text-tertiary',
-                    )}
-                  >
-                    {tab.badge > 99 ? '99+' : tab.badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-    ))
+  const searchIndex = useMemo(
+    () => buildSettingsSearchIndex({ t, showNetwork, showMcp, showPlugins }),
+    [t, showNetwork, showMcp, showPlugins],
   );
 
+  const searchResults = useMemo(
+    () => filterSettingsSearchEntries(searchIndex, searchQuery),
+    [searchIndex, searchQuery],
+  );
+
+  const matchedSectionIds = useMemo(() => {
+    if (!searchQuery.trim()) return null;
+    const ids = new Set<ConsolidatedSettingsSectionId>();
+    for (const result of searchResults) {
+      ids.add(result.section);
+    }
+    return ids;
+  }, [searchQuery, searchResults]);
+
+  const handleSelectSearchResult = useCallback(
+    (entry: SettingsSearchEntry) => {
+      const targetTab: SettingsTabId = entry.subTab ?? entry.section;
+      navigateToTarget(targetTab, {
+        syncHash: true,
+        dataSub: entry.dataSubSection,
+      });
+      setSearchQuery('');
+    },
+    [navigateToTarget],
+  );
+
+  const allSectionGroups: SettingsSectionGroup[] = useMemo(
+    () =>
+      (
+        [
+          { id: 'app', label: t('settingsPanel.section-app') },
+          { id: 'ai-data', label: t('settingsPanel.section-ai-data') },
+          { id: 'connection', label: t('settingsPanel.section-connection') },
+        ] as const
+      )
+        .map((group) => ({
+          ...group,
+          items: sections.filter((section) => section.group === group.id),
+        }))
+        .filter((group) => group.items.length > 0),
+    [sections, t],
+  );
+
+  const filteredSidebarGroups: SettingsSectionGroup[] = useMemo(() => {
+    if (!matchedSectionIds) return allSectionGroups;
+    return allSectionGroups
+      .map((group) => ({
+        ...group,
+        items: group.items.filter((item) => matchedSectionIds.has(item.id)),
+      }))
+      .filter((group) => group.items.length > 0);
+  }, [allSectionGroups, matchedSectionIds]);
+
+  const renderDesktopSearch = () => (
+    <div className="px-3 pb-2 pt-1">
+      <SettingsSearchInput
+        value={searchQuery}
+        onChange={setSearchQuery}
+        onSubmitFirst={() => {
+          if (searchResults[0]) {
+            handleSelectSearchResult(searchResults[0]);
+          }
+        }}
+        placeholder={t('settingsPanel.search-placeholder')}
+        ariaLabel={t('settingsPanel.search-settings')}
+        clearLabel={t('settingsPanel.clear-search')}
+      />
+      {searchQuery.trim().length > 0 && (
+        <div
+          role="listbox"
+          aria-label={t('settingsPanel.search-results')}
+          className="mt-2 max-h-48 overflow-y-auto rounded-lg border border-subtle bg-raised p-1 shadow-elev-1"
+        >
+          {searchResults.length > 0 ? (
+            searchResults.map((entry) => (
+              <button
+                key={entry.id}
+                type="button"
+                role="option"
+                aria-selected={false}
+                onClick={() => handleSelectSearchResult(entry)}
+                className="flex w-full flex-col rounded-md px-2 py-1.5 text-left transition-colors hover:bg-fill-hover focus-visible:bg-fill-hover focus-visible:outline-none"
+              >
+                <span className="truncate text-label font-medium text-foreground">
+                  {entry.title}
+                </span>
+                <span className="truncate text-label-sm text-tertiary">
+                  {entry.sectionLabel}
+                </span>
+              </button>
+            ))
+          ) : (
+            <p className="px-2 py-1.5 text-label-sm text-tertiary">
+              {t('settingsPanel.no-search-results')}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
+  const renderSidebarRows = () => (
+    filteredSidebarGroups.length > 0 ? (
+      filteredSidebarGroups.map((group) => (
+        <div key={group.id} className="app-side-section">
+          <p
+            className="app-section-label app-side-group-label text-label-sm font-medium text-tertiary select-none"
+            aria-hidden="true"
+          >
+            {group.label}
+          </p>
+          <div className="app-side-list">
+            {group.items.map((section) => {
+              const isActive = resolvedActiveSection === section.id;
+              return (
+                <button
+                  key={section.id}
+                  type="button"
+                  onClick={() => handleSelectSection(section.id)}
+                  role="tab"
+                  id={`settings-tab-${section.id}`}
+                  aria-selected={isActive}
+                  aria-controls={`settings-tabpanel-${section.id}`}
+                  className={cn(
+                    'app-side-item flex h-row-sidebar min-h-row-sidebar w-full items-center justify-between gap-2 rounded-sm px-2 text-left text-label select-none -outline-offset-2 transition-[background-color,color] duration-micro ease-out-subtle hover:duration-instant',
+                    isActive
+                      ? 'bg-fill-selected font-medium text-foreground'
+                      : 'font-normal text-secondary hover:bg-fill-hover hover:text-foreground',
+                  )}
+                >
+                  <span className="app-side-item-label min-w-0 flex-1">
+                    <span className={cn('flex size-4 shrink-0 items-center justify-center [&_svg]:size-4', isActive ? 'text-foreground' : 'text-tertiary')}>
+                      {section.icon}
+                    </span>
+                    <span className="truncate">{section.label}</span>
+                  </span>
+                  {section.badge != null && (
+                    <span
+                      aria-label={`${section.label}: ${section.badge}`}
+                      className={cn(
+                        'app-side-count ml-auto shrink-0 text-label-sm tabular-nums',
+                        isActive ? 'font-medium text-foreground' : 'font-normal text-tertiary',
+                      )}
+                    >
+                      {section.badge > 99 ? '99+' : section.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))
+    ) : (
+      <p className="px-3 py-4 text-label-sm text-tertiary">
+        {t('settingsPanel.no-search-results')}
+      </p>
+    )
+  );
+
+  const renderSubTabBar = () => {
+    const subTabs = resolvedActiveSectionItem.subTabs;
+    if (!subTabs || subTabs.length <= 1) return null;
+
+    return (
+      <div
+        role="tablist"
+        aria-label={resolvedActiveSectionItem.label}
+        className="mb-5 flex flex-wrap items-center gap-1 rounded-lg bg-fill-hover p-1"
+      >
+        {subTabs.map((subTab) => {
+          const isSelected = activeSubTab === subTab.id;
+          return (
+            <button
+              key={subTab.id}
+              type="button"
+              role="tab"
+              id={`settings-subtab-${subTab.id}`}
+              aria-selected={isSelected}
+              onClick={() => handleSelectSubTab(subTab.id)}
+              className={cn(
+                'inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-label-sm font-medium transition-[background-color,color,box-shadow] duration-micro ease-out-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+                isSelected
+                  ? 'bg-floating text-foreground shadow-elev-1'
+                  : 'text-secondary hover:text-foreground',
+              )}
+            >
+              <span className={cn('shrink-0 [&_svg]:size-3.5', isSelected ? 'text-foreground' : 'text-tertiary')}>
+                {subTab.icon}
+              </span>
+              <span>{subTab.label}</span>
+              {subTab.badge != null && (
+                <span className="ml-0.5 text-label-sm text-tertiary tabular-nums">
+                  {subTab.badge > 99 ? '99+' : subTab.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    );
+  };
+
   const renderTabContent = () => {
+    const activeViewKey = activeSubTab ?? resolvedActiveSection;
     const content = (() => {
-      switch (activeTab) {
+      switch (activeViewKey) {
         case 'general':
           return <GeneralPanel t={t} />;
         case 'appearance':
@@ -475,48 +837,70 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           return <StarSyncPanel t={t} />;
         case 'ai':
           return <AIConfigPanel t={t} />;
+        case 'vectorSearch':
+          return <VectorSearchSettings t={t} />;
         case 'webdav':
           return <WebDAVPanel t={t} />;
         case 'backup':
           return <BackupPanel t={t} />;
         case 'backend':
           return <BackendPanel t={t} />;
+        case 'data':
+          return (
+            <DataManagementPanel
+              t={t}
+              activeSubSection={dataSubSection}
+              onSubSectionChange={setDataSubSection}
+            />
+          );
         case 'category':
           return <CategoryPanel t={t} />;
         case 'menu':
           return <MenuManagementPanel t={t} />;
-        case 'data':
-          return <DataManagementPanel t={t} />;
         case 'logs':
           return <DiagnosticLogsPanel t={t} />;
         case 'network':
           return <NetworkPanel t={t} />;
-        case 'vectorSearch':
-          return <VectorSearchSettings t={t} />;
         case 'mcp':
           return <McpSettingsPanel t={t} />;
         case 'plugins':
           return <PluginSettingsPanel t={t} />;
         default:
-          return null;
+          return <GeneralPanel t={t} />;
       }
     })();
 
     return (
       <div
-        key={activeTab}
+        key={`${resolvedActiveSection}-${activeViewKey}`}
         role="tabpanel"
-        id={`settings-tabpanel-${activeTab}`}
-        aria-label={activeTabItem?.label ?? t('settingsPanel.settings-content')}
+        id={`settings-tabpanel-${resolvedActiveSection}`}
+        aria-label={resolvedActiveSectionItem.label ?? t('settingsPanel.settings-content')}
         data-settings-sections
         className="motion-safe:animate-tab-fade"
       >
+        {renderSubTabBar()}
         {content}
       </div>
     );
   };
 
   if (!isOpen && !isModal) return null;
+
+  const mobileNavProps: MobileSettingsNavProps = {
+    groups: allSectionGroups,
+    activeSectionItem: resolvedActiveSectionItem,
+    onSelectSection: handleSelectSection,
+    searchQuery,
+    onSearchChange: setSearchQuery,
+    searchResults,
+    onSelectSearchResult: handleSelectSearchResult,
+    searchPlaceholder: t('settingsPanel.search-placeholder'),
+    searchAriaLabel: t('settingsPanel.search-settings'),
+    clearSearchLabel: t('settingsPanel.clear-search'),
+    pickerAriaLabel: t('settingsPanel.select-section'),
+    noResultsLabel: t('settingsPanel.no-search-results'),
+  };
 
   if (isModal) {
     return (
@@ -535,6 +919,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   {t('settingsPanel.settings')}
                 </DialogTitle>
               </div>
+              {renderDesktopSearch()}
               <nav
                 className="context-sidebar-body"
                 role="tablist"
@@ -562,13 +947,13 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   <X className="size-4 text-secondary" />
                 </Button>
               </div>
-              <MobileTabNav tabs={tabs} activeTab={activeTab} onTabChange={handleTabChange} />
+              <MobileSettingsNav {...mobileNavProps} />
             </div>
 
             <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-paper">
               <div className="hidden h-12 shrink-0 items-center justify-between border-b border-subtle px-6 md:flex">
                 <h2 className="truncate text-label-lg font-semibold text-foreground">
-                  {activeTabItem?.label ?? t('settingsPanel.settings')}
+                  {resolvedActiveSectionItem.label ?? t('settingsPanel.settings')}
                 </h2>
                 <Button
                   type="button"
@@ -601,6 +986,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           <div className="context-sidebar-head h-12 px-4">
             <h2 className="app-side-title">{t('settingsPanel.settings')}</h2>
           </div>
+          {renderDesktopSearch()}
           <ContextSidebarBody
             as="nav"
             role="tablist"
@@ -611,20 +997,16 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         </aside>
 
         <div className="lg:hidden">
-          <MobileTabNav
-            tabs={tabs}
-            activeTab={activeTab}
-            onTabChange={handleTabChange}
-          />
+          <MobileSettingsNav {...mobileNavProps} />
         </div>
 
-        <div className="min-w-0 flex-1 bg-paper min-h-[calc(100dvh-var(--app-header-offset))]">
-          <header className="flex h-12 items-center border-b border-subtle px-5 sm:px-6">
+        <div className="min-h-[calc(100dvh-var(--app-header-offset))] min-w-0 flex-1 bg-paper">
+          <header className="hidden h-12 items-center border-b border-subtle px-5 sm:px-6 lg:flex">
             <h1 className="truncate text-label-lg font-semibold text-foreground">
-              {activeTabItem?.label ?? t('settingsPanel.settings')}
+              {resolvedActiveSectionItem.label ?? t('settingsPanel.settings')}
             </h1>
           </header>
-          <div className="px-5 py-6 sm:px-6">
+          <div className="px-4 py-5 sm:px-6 sm:py-6">
             <div className="mx-auto max-w-3xl">
               {renderTabContent()}
             </div>
