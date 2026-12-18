@@ -192,7 +192,15 @@
     "try-different-keywords-use-ai-search-for-semanti": "Essayez d'utiliser différents mots-clés, utilisez la recherche AI ​​pour la correspondance sémantique ou vérifiez l'orthographe.",
     "click-sync-to-load-your-starred-repositories": "Cliquez sur Synchroniser pour charger votre référentiel favori.",
     "switch-to-another-category-or-sync-to-load-more": "Passez à d'autres catégories ou utilisez la synchronisation pour charger plus d'entrepôts.",
-    "clear-all-filters": "Supprimer tous les filtres"
+    "clear-all-filters": "Supprimer tous les filtres",
+    "load-your-starred-repositories": "Chargez vos dépôts mis en favoris",
+    "sync-stars-empty-description": "Synchronisez vos étoiles GitHub pour organiser vos catégories, rechercher avec l’IA et suivre les versions.",
+    "sync-starred-repositories": "Synchroniser les dépôts mis en favoris",
+    "syncing-starred-repositories": "Synchronisation des dépôts mis en favoris…",
+    "sync-scope-label": "Portée de synchronisation : {{scope}}",
+    "sync-scope-stars-only": "Dépôts mis en favoris uniquement",
+    "sync-scope-stars-and-lists": "Dépôts mis en favoris et GitHub Lists",
+    "change-scope": "Modifier la portée"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Annuler la confirmation d'étoile",

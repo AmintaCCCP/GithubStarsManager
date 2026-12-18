@@ -494,11 +494,12 @@
   },
   "syncModeChoiceModal": {
     "choose-sync-scope": "Выберите область синхронизации",
-    "what-should-be-synced-you-can-change-this-anytim": "Какие данные вы хотите синхронизировать? Этот выбор можно переключить в любой момент в настройках.",
-    "starred-repos-only": "Синхронизировать только звездные репозитории",
-    "sync-all-your-starred-repositories-default-same": "Синхронизируйте все избранные репозитории (по умолчанию, в соответствии с предыдущим поведением).",
-    "starred-repos-lists": "Синхронизировать звездный склад и список",
-    "also-fetch-your-lists-and-categorize-by-tags-unl": "Помимо помеченных складов, ваши списки (помеченные списки) также будут извлекаться и классифицироваться по тегам; склады с разблокированными категориями будут автоматически заблокированы."
+    "what-should-be-synced-you-can-change-this-anytim": "Выберите, что импортировать из GitHub для начала работы. Это можно изменить в любое время в Настройках.",
+    "starred-repos-only": "Только избранные репозитории",
+    "sync-all-your-starred-repositories-default-same": "Импортировать все ваши избранные репозитории GitHub.",
+    "starred-repos-lists": "Избранные репозитории и GitHub Lists",
+    "also-fetch-your-lists-and-categorize-by-tags-unl": "Импортировать избранные репозитории вместе с вашими GitHub Lists в виде категорий и тегов.",
+    "close": "Закрыть"
   },
   "updateChecker": {
     "you-are-already-using-the-latest-version": "На данный момент это последняя версия!",

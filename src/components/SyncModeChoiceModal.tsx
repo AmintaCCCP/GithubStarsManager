@@ -5,27 +5,42 @@
 import { useT } from '../i18n/useT';
 import { ListChecks, Star } from 'lucide-react';
 import React, { useRef } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useAppStore } from '../store/useAppStore';
+import { useSearchActions } from '../features/repositories/hooks/useSearchActions';
+import { Button } from './ui/button';
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from './ui/alert-dialog';
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from './ui/dialog';
 
 /**
- * 首次登录 / 首次使用 GitHub Lists 同步时，选择同步范围。
+ * 首次登录 / 切换同步范围时，选择同步范围并立即开始同步星标仓库。
  * 必须渲染在已认证的组件树内（例如 App 的已登录 shell），
  * 不能在 LoginScreen 里触发——因为 setUser 后 LoginScreen 会被卸载，弹窗无法显示。
  *
- * 该弹窗是阻塞式（blocking）模态：必须完成选择，不可关闭、不可点背景跳过。
+ * 支持按 Escape 或点击关闭按钮退出，默认使用仅同步星标仓库模式。
  */
 export const SyncModeChoiceModal: React.FC = () => {
-  const syncModeConfigured = useAppStore((state) => state.syncModeConfigured);
-  const setSyncMode = useAppStore((state) => state.setSyncMode);
-  const setSyncModeConfigured = useAppStore((state) => state.setSyncModeConfigured);
+  const {
+    syncMode,
+    syncModeConfigured,
+    setSyncMode,
+    setSyncModeConfigured,
+    isSyncingStars,
+    githubToken,
+  } = useAppStore(useShallow((state) => ({
+    syncMode: state.syncMode,
+    syncModeConfigured: state.syncModeConfigured,
+    setSyncMode: state.setSyncMode,
+    setSyncModeConfigured: state.setSyncModeConfigured,
+    isSyncingStars: state.isSyncingStars,
+    githubToken: state.githubToken,
+  })));
+  const { syncStars } = useSearchActions();
 
   const t = useT('app');
   const isOpen = !syncModeConfigured;
@@ -35,53 +50,73 @@ export const SyncModeChoiceModal: React.FC = () => {
   const handleChooseSyncMode = (mode: 'stars' | 'stars-and-lists') => {
     setSyncMode(mode);
     setSyncModeConfigured(true);
+    if (!isSyncingStars && githubToken) {
+      void syncStars(mode === 'stars-and-lists' ? 'stars-and-lists' : 'stars-only');
+    }
+  };
+
+  const handleDismiss = () => {
+    setSyncMode(syncMode || 'stars');
+    setSyncModeConfigured(true);
   };
 
   return (
-    <AlertDialog open={isOpen} onOpenChange={() => undefined}>
-      <AlertDialogContent
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) {
+          handleDismiss();
+        }
+      }}
+    >
+      <DialogContent
+        showClose
+        closeLabel={t('syncModeChoiceModal.close')}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           firstActionRef.current?.focus();
         }}
-        onEscapeKeyDown={(event) => event.preventDefault()}
-        className="max-w-md rounded-xl border-0 bg-floating p-5 shadow-elev-3"
+        className="max-w-md gap-4 rounded-xl border-0 bg-floating p-5 shadow-elev-3"
       >
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t('syncModeChoiceModal.choose-sync-scope')}</AlertDialogTitle>
-          <AlertDialogDescription>
+        <DialogHeader>
+          <DialogTitle>{t('syncModeChoiceModal.choose-sync-scope')}</DialogTitle>
+          <DialogDescription>
             {t('syncModeChoiceModal.what-should-be-synced-you-can-change-this-anytim')}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
+          </DialogDescription>
+        </DialogHeader>
         <div className="space-y-2.5">
-          <AlertDialogAction
+          <Button
             ref={firstActionRef}
+            type="button"
+            variant="ghost"
             onClick={() => handleChooseSyncMode('stars')}
             className={optionClassName}
           >
-            <Star className="mt-0.5 size-4 shrink-0 text-accent-text" />
+            <Star className="mt-0.5 size-4 shrink-0 text-accent-text" aria-hidden="true" />
             <span>
               <span className="block text-label font-medium text-foreground">{t('syncModeChoiceModal.starred-repos-only')}</span>
               <span className="mt-0.5 block text-label-sm font-normal text-secondary">
                 {t('syncModeChoiceModal.sync-all-your-starred-repositories-default-same')}
               </span>
             </span>
-          </AlertDialogAction>
-          <AlertDialogAction
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
             onClick={() => handleChooseSyncMode('stars-and-lists')}
             className={optionClassName}
           >
-            <ListChecks className="mt-0.5 size-4 shrink-0 text-accent-text" />
+            <ListChecks className="mt-0.5 size-4 shrink-0 text-accent-text" aria-hidden="true" />
             <span>
               <span className="block text-label font-medium text-foreground">{t('syncModeChoiceModal.starred-repos-lists')}</span>
               <span className="mt-0.5 block text-label-sm font-normal text-secondary">
                 {t('syncModeChoiceModal.also-fetch-your-lists-and-categorize-by-tags-unl')}
               </span>
             </span>
-          </AlertDialogAction>
+          </Button>
         </div>
-      </AlertDialogContent>
-    </AlertDialog>
+      </DialogContent>
+    </Dialog>
   );
 };
 

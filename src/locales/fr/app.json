@@ -493,12 +493,13 @@
     "sorted-by-default-rules": "Trier par règles par défaut"
   },
   "syncModeChoiceModal": {
-    "choose-sync-scope": "Sélectionnez l'étendue de la synchronisation",
-    "what-should-be-synced-you-can-change-this-anytim": "Quelles données souhaitez-vous synchroniser ? Cette sélection peut être basculée à tout moment dans les paramètres.",
-    "starred-repos-only": "Synchronisez uniquement les référentiels étoiles",
-    "sync-all-your-starred-repositories-default-same": "Synchronisez tous vos référentiels favoris (par défaut, cohérent avec le comportement précédent).",
-    "starred-repos-lists": "Synchronisez l'entrepôt d'étoiles et la liste",
-    "also-fetch-your-lists-and-categorize-by-tags-unl": "En plus des entrepôts étoilés, vos listes (listes étoilées) seront également extraites et classées par balises ; les entrepôts avec des catégories déverrouillées seront automatiquement verrouillés."
+    "choose-sync-scope": "Choisir la portée de synchronisation",
+    "what-should-be-synced-you-can-change-this-anytim": "Choisissez ce que vous souhaitez importer depuis GitHub pour commencer. Vous pourrez le modifier à tout moment dans les Paramètres.",
+    "starred-repos-only": "Dépôts suivis par étoile uniquement",
+    "sync-all-your-starred-repositories-default-same": "Importer tous vos dépôts GitHub mis en favoris.",
+    "starred-repos-lists": "Dépôts mis en favoris et GitHub Lists",
+    "also-fetch-your-lists-and-categorize-by-tags-unl": "Importer vos dépôts mis en favoris ainsi que vos GitHub Lists sous forme de catégories et d’étiquettes.",
+    "close": "Fermer"
   },
   "updateChecker": {
     "you-are-already-using-the-latest-version": "C'est actuellement la dernière version !",

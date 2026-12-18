@@ -494,11 +494,12 @@
   },
   "syncModeChoiceModal": {
     "choose-sync-scope": "Choose sync scope",
-    "what-should-be-synced-you-can-change-this-anytim": "What should be synced? You can change this anytime in Settings.",
-    "starred-repos-only": "Starred repos only",
-    "sync-all-your-starred-repositories-default-same": "Sync all your starred repositories (default, same as before).",
-    "starred-repos-lists": "Starred repos & lists",
-    "also-fetch-your-lists-and-categorize-by-tags-unl": "Also fetch your Lists and categorize by tags; unlocked repos will be auto-locked."
+    "what-should-be-synced-you-can-change-this-anytim": "Choose what to import from GitHub to get started. You can change this anytime in Settings.",
+    "starred-repos-only": "Starred repositories only",
+    "sync-all-your-starred-repositories-default-same": "Import all of your starred GitHub repositories.",
+    "starred-repos-lists": "Starred repositories and GitHub Lists",
+    "also-fetch-your-lists-and-categorize-by-tags-unl": "Import your starred repositories along with your GitHub Lists as categories and tags.",
+    "close": "Close"
   },
   "updateChecker": {
     "you-are-already-using-the-latest-version": "You are already using the latest version!",

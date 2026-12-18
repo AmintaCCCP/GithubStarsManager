@@ -192,7 +192,15 @@
     "try-different-keywords-use-ai-search-for-semanti": "別のキーワードを使用したり、AI 検索を使用してセマンティック マッチングを行ったり、スペルをチェックしたりしてみてください。",
     "click-sync-to-load-your-starred-repositories": "「同期」をクリックして、スター付きリポジトリをロードします。",
     "switch-to-another-category-or-sync-to-load-more": "他のカテゴリに切り替えるか、同期を使用してさらに多くのウェアハウスを読み込みます。",
-    "clear-all-filters": "すべてのフィルターをクリア"
+    "clear-all-filters": "すべてのフィルターをクリア",
+    "load-your-starred-repositories": "スター済みリポジトリを読み込む",
+    "sync-stars-empty-description": "GitHub のスターを同期して、カテゴリ整理・AI 検索・リリース追跡を始めましょう。",
+    "sync-starred-repositories": "スター済みリポジトリを同期",
+    "syncing-starred-repositories": "スター済みリポジトリを同期中…",
+    "sync-scope-label": "同期範囲: {{scope}}",
+    "sync-scope-stars-only": "スター済みリポジトリのみ",
+    "sync-scope-stars-and-lists": "スター済みリポジトリと GitHub Lists",
+    "change-scope": "範囲を変更"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "スター確認をキャンセルする",

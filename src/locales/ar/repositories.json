@@ -192,7 +192,15 @@
     "try-different-keywords-use-ai-search-for-semanti": "جرّب كلمات مفتاحية مختلفة، أو استخدم البحث بالذكاء الاصطناعي للمطابقة الدلالية، أو تحقّق من الإملاء.",
     "click-sync-to-load-your-starred-repositories": "انقر «مزامنة» لتحميل المستودعات المميّزة بنجمة.",
     "switch-to-another-category-or-sync-to-load-more": "انتقل إلى فئة أخرى، أو زامن لتحميل المزيد من المستودعات.",
-    "clear-all-filters": "مسح كل المرشّحات"
+    "clear-all-filters": "مسح كل المرشّحات",
+    "load-your-starred-repositories": "حمّل مستودعاتك المميزة بنجمة",
+    "sync-stars-empty-description": "زامن نجوم GitHub لتنظيم الفئات والبحث بالذكاء الاصطناعي ومتابعة الإصدارات.",
+    "sync-starred-repositories": "مزامنة المستودعات المميزة بنجمة",
+    "syncing-starred-repositories": "جارٍ مزامنة المستودعات المميزة بنجمة…",
+    "sync-scope-label": "نطاق المزامنة: {{scope}}",
+    "sync-scope-stars-only": "المستودعات المميزة بنجمة فقط",
+    "sync-scope-stars-and-lists": "المستودعات المميزة بنجمة وقوائم GitHub",
+    "change-scope": "تغيير النطاق"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "تأكيد إزالة النجمة",

@@ -82,7 +82,10 @@
     "analyzed": "Analysés",
     "needs-analysis": "Analyse requise",
     "gist-count": "{{count}} Gists",
-    "analyzed-count": "{{count}} analysés"
+    "analyzed-count": "{{count}} analysés",
+    "sync-gists": "Synchroniser les Gists",
+    "create-new-gist": "Créer un nouveau Gist",
+    "clear-all-filters": "Effacer tous les filtres"
   },
   "useGistActions": {
     "github-token-not-found-please-login-again": "Jeton GitHub introuvable, veuillez vous reconnecter.",

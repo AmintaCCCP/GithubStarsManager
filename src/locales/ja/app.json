@@ -493,12 +493,13 @@
     "sorted-by-default-rules": "デフォルトルールによる並べ替え"
   },
   "syncModeChoiceModal": {
-    "choose-sync-scope": "同期範囲の選択",
-    "what-should-be-synced-you-can-change-this-anytim": "どのデータを同期したいですか?この選択は、設定でいつでも切り替えることができます。",
-    "starred-repos-only": "スターリポジトリのみを同期する",
-    "sync-all-your-starred-repositories-default-same": "スター付きリポジトリをすべて同期します (デフォルト、以前の動作と一致します)。",
-    "starred-repos-lists": "スターウェアハウスとリストを同期する",
-    "also-fetch-your-lists-and-categorize-by-tags-unl": "スター付きウェアハウスに加えて、リスト (スター付きリスト) もタグによって取得され、分類されます。カテゴリがロックされていない倉庫は自動的にロックされます。"
+    "choose-sync-scope": "同期範囲を選択",
+    "what-should-be-synced-you-can-change-this-anytim": "最初に GitHub からインポートする内容を選んでください。設定からいつでも変更できます。",
+    "starred-repos-only": "スター済みリポジトリのみ",
+    "sync-all-your-starred-repositories-default-same": "GitHub でスターしたすべてのリポジトリをインポートします。",
+    "starred-repos-lists": "スター済みリポジトリと GitHub Lists",
+    "also-fetch-your-lists-and-categorize-by-tags-unl": "スター済みリポジトリと GitHub Lists をインポートし、カテゴリとタグとして整理します。",
+    "close": "閉じる"
   },
   "updateChecker": {
     "you-are-already-using-the-latest-version": "現在の最新バージョンです！",

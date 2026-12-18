@@ -192,7 +192,15 @@
     "try-different-keywords-use-ai-search-for-semanti": "Try different keywords, use AI search for semantic matching, or check spelling.",
     "click-sync-to-load-your-starred-repositories": "Click sync to load your starred repositories.",
     "switch-to-another-category-or-sync-to-load-more": "Switch to another category, or sync to load more repositories.",
-    "clear-all-filters": "Clear all filters"
+    "clear-all-filters": "Clear all filters",
+    "load-your-starred-repositories": "Load your starred repositories",
+    "sync-stars-empty-description": "Sync your GitHub stars to organize categories, search with AI, and track releases.",
+    "sync-starred-repositories": "Sync Starred Repositories",
+    "syncing-starred-repositories": "Syncing starred repositories…",
+    "sync-scope-label": "Sync scope: {{scope}}",
+    "sync-scope-stars-only": "Starred repos only",
+    "sync-scope-stars-and-lists": "Starred repos & GitHub Lists",
+    "change-scope": "Change scope"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Unstar Confirmation",

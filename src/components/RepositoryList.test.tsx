@@ -4,9 +4,26 @@ import { RepositoryList } from './RepositoryList';
 import { useAppStore, getAllCategories } from '../store/useAppStore';
 import type { Category, Repository, SearchFilters, SimilarViewState } from '../types';
 
+const syncStarsMock = vi.fn().mockResolvedValue(undefined);
+
 vi.mock('../store/useAppStore', () => ({
   useAppStore: vi.fn(),
   getAllCategories: vi.fn(() => []),
+}));
+
+vi.mock('../features/repositories/hooks/useSearchActions', () => ({
+  useSearchActions: () => ({
+    syncStars: syncStarsMock,
+  }),
+}));
+
+vi.mock('./BatchStarImportDialog', () => ({
+  BatchStarImportDialog: ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) =>
+    isOpen ? (
+      <div data-testid="batch-star-import-dialog">
+        <button type="button" onClick={onClose}>Close batch star</button>
+      </div>
+    ) : null,
 }));
 
 vi.mock('../hooks/useDialog', () => ({
@@ -73,6 +90,10 @@ const storeState = {
   analysisProgress: { current: 0, total: 0 },
   setAnalysisProgress: vi.fn(),
   searchFilters,
+  setSearchFilters: vi.fn(),
+  isSyncingStars: false,
+  syncMode: 'stars' as 'stars' | 'stars-and-lists',
+  setSyncModeConfigured: vi.fn(),
   toggleReleaseSubscription: vi.fn(),
   batchSubscribeReleases: vi.fn(),
   batchUnsubscribeReleases: vi.fn(),
@@ -91,7 +112,24 @@ beforeEach(() => {
   vi.clearAllMocks();
   storeState.repositoryViewMode = 'grid';
   storeState.similarView = null;
-  Object.assign(searchFilters, { query: '', sortBy: 'stars', sortOrder: 'desc' });
+  storeState.isSyncingStars = false;
+  storeState.syncMode = 'stars';
+  Object.assign(searchFilters, {
+    query: '',
+    tags: [],
+    languages: [],
+    platforms: [],
+    licenses: [],
+    minStars: undefined,
+    maxStars: undefined,
+    isAnalyzed: undefined,
+    isSubscribed: undefined,
+    isEdited: undefined,
+    isCategoryLocked: undefined,
+    analysisFailed: undefined,
+    sortBy: 'stars',
+    sortOrder: 'desc',
+  });
   mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
   Object.assign(mockUseAppStore, {
     getState: () => storeState,
@@ -283,5 +321,55 @@ describe('RepositoryList AI summary display toggle', () => {
     first.unmount();
     render(<RepositoryList repositories={[analyzedRepository]} selectedCategory="all" />);
     expect(screen.getByTestId('repository-card-10')).toHaveAttribute('data-show-ai', 'true');
+  });
+});
+
+describe('RepositoryList actionable empty state', () => {
+  it('shows primary Sync Starred Repositories, secondary Star from links, and Change scope controls when unfiltered and empty', async () => {
+    render(<RepositoryList repositories={[]} selectedCategory="all" />);
+
+    const syncButton = screen.getByRole('button', { name: '同步星标仓库' });
+    expect(syncButton).toBeEnabled();
+    fireEvent.click(syncButton);
+    expect(syncStarsMock).toHaveBeenCalledTimes(1);
+
+    const starFromLinksButton = screen.getByRole('button', { name: '从链接批量 Star' });
+    fireEvent.click(starFromLinksButton);
+    expect(await screen.findByTestId('batch-star-import-dialog')).toBeInTheDocument();
+
+    const changeScopeButton = screen.getByRole('button', { name: '更改范围' });
+    fireEvent.click(changeScopeButton);
+    expect(storeState.setSyncModeConfigured).toHaveBeenCalledWith(false);
+  });
+
+  it('keeps BatchStarImportDialog mounted when repositories transitions from empty to non-empty', async () => {
+    const { rerender } = render(<RepositoryList repositories={[]} selectedCategory="all" />);
+
+    fireEvent.click(screen.getByRole('button', { name: '从链接批量 Star' }));
+    expect(await screen.findByTestId('batch-star-import-dialog')).toBeInTheDocument();
+
+    rerender(<RepositoryList repositories={[repository]} selectedCategory="all" />);
+    expect(await screen.findByTestId('batch-star-import-dialog')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close batch star' }));
+    expect(screen.queryByTestId('batch-star-import-dialog')).not.toBeInTheDocument();
+  });
+
+  it('disables the inline sync button and shows syncing feedback while isSyncingStars is true', () => {
+    storeState.isSyncingStars = true;
+    render(<RepositoryList repositories={[]} selectedCategory="all" />);
+
+    const syncingButton = screen.getByRole('button', { name: '正在同步星标仓库…' });
+    expect(syncingButton).toBeDisabled();
+  });
+
+  it('keeps the Clear all filters recovery action instead of first-run sync prompts when filters are active', () => {
+    searchFilters.languages = ['Rust'];
+    render(<RepositoryList repositories={[]} selectedCategory="all" />);
+
+    expect(screen.queryByRole('button', { name: '同步星标仓库' })).not.toBeInTheDocument();
+    const clearButton = screen.getByRole('button', { name: '清除全部筛选' });
+    fireEvent.click(clearButton);
+    expect(storeState.setSearchFilters).toHaveBeenCalledTimes(1);
   });
 });

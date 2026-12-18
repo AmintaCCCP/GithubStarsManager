@@ -192,7 +192,15 @@
     "try-different-keywords-use-ai-search-for-semanti": "Попробуйте использовать разные ключевые слова, воспользуйтесь поиском AI для семантического соответствия или проверьте правописание.",
     "click-sync-to-load-your-starred-repositories": "Нажмите «Синхронизировать», чтобы загрузить избранный репозиторий.",
     "switch-to-another-category-or-sync-to-load-more": "Переключитесь на другие категории или используйте синхронизацию, чтобы загрузить больше складов.",
-    "clear-all-filters": "Очистить все фильтры"
+    "clear-all-filters": "Очистить все фильтры",
+    "load-your-starred-repositories": "Загрузите избранные репозитории",
+    "sync-stars-empty-description": "Синхронизируйте звёзды GitHub, чтобы распределять категории, искать с ИИ и отслеживать релизы.",
+    "sync-starred-repositories": "Синхронизировать избранные репозитории",
+    "syncing-starred-repositories": "Синхронизация избранных репозиториев…",
+    "sync-scope-label": "Область синхронизации: {{scope}}",
+    "sync-scope-stars-only": "Только избранные репозитории",
+    "sync-scope-stars-and-lists": "Избранные репозитории и GitHub Lists",
+    "change-scope": "Изменить область"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Отменить звездное подтверждение",

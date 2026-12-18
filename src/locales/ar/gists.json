@@ -82,7 +82,10 @@
     "analyzed": "تم التحليل",
     "needs-analysis": "يحتاج إلى تحليل",
     "gist-count": "عدد Gists: {{count}}",
-    "analyzed-count": "عدد Gists المُحلَّلة: {{count}}"
+    "analyzed-count": "عدد Gists المُحلَّلة: {{count}}",
+    "sync-gists": "مزامنة مقتطفات Gist",
+    "create-new-gist": "إنشاء مقتطف Gist جديد",
+    "clear-all-filters": "مسح جميع عوامل التصفية"
   },
   "useGistActions": {
     "github-token-not-found-please-login-again": "رمز الوصول GitHub غير موجود. يرجى تسجيل الدخول مرة أخرى.",
