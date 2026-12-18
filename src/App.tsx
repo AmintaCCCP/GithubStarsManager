@@ -296,7 +296,7 @@ const RepositoriesView = React.memo(({
           <RepositoryList
             repositories={listRepositories}
             selectedCategory={similarView?.active ? 'all' : selectedCategory}
-            isPreSorted={isActive}
+            isPreSorted={isActive && !similarView?.active && searchResults !== repositories}
           />
         </div>
       </div>

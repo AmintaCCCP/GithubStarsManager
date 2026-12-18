@@ -250,24 +250,45 @@ export const SearchBar: React.FC = () => {
     }
   }, [repositories]);
 
-  const prevRealTimeInputRef = useRef({
-    searchQuery,
-    isRealTimeSearch,
-    isComposing,
-  });
+  const realTimeDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hasRealTimeResultsRef = useRef(false);
+  const hasFilteredResultsRef = useRef(false);
+
+  const clearRealTimeDebounce = () => {
+    if (realTimeDebounceTimerRef.current !== null) {
+      clearTimeout(realTimeDebounceTimerRef.current);
+      realTimeDebounceTimerRef.current = null;
+    }
+  };
+
+  const resetOrPerformBasicFilter = () => {
+    const latestState = typeof useAppStore.getState === 'function' ? useAppStore.getState() : undefined;
+    const currentSearchFilters = latestState?.searchFilters ?? searchFilters;
+    if (hasActiveSearchFilters(currentSearchFilters)) {
+      hasRealTimeResultsRef.current = false;
+      hasFilteredResultsRef.current = true;
+      performBasicFilter();
+      return;
+    }
+    const needsStoreReset =
+      hasRealTimeResultsRef.current ||
+      hasFilteredResultsRef.current ||
+      (Array.isArray(latestState?.searchResults) && latestState.searchResults !== repositories);
+    if (needsStoreReset) {
+      hasRealTimeResultsRef.current = false;
+      hasFilteredResultsRef.current = false;
+      setSearchResults(repositories);
+    }
+  };
 
   useEffect(() => {
-    const prevInput = prevRealTimeInputRef.current;
-    const realTimeInputChanged =
-      prevInput.searchQuery !== searchQuery ||
-      prevInput.isRealTimeSearch !== isRealTimeSearch ||
-      prevInput.isComposing !== isComposing;
-    prevRealTimeInputRef.current = { searchQuery, isRealTimeSearch, isComposing };
+    clearRealTimeDebounce();
 
     // Skip if vector search just set results
     if (skipNextTextSearchRef.current) {
       skipNextTextSearchRef.current = false;
+      hasRealTimeResultsRef.current = false;
+      hasFilteredResultsRef.current = true;
       return;
     }
 
@@ -279,35 +300,16 @@ export const SearchBar: React.FC = () => {
 
     if (isRealTimeSearch && searchQuery.trim() && !isComposing) {
       vectorScoreMapRef.current = null;
-      if (realTimeInputChanged) {
-        const timeoutId = setTimeout(() => {
-          performRealTimeSearch(searchQuery);
-        }, 300); // 300ms debounce to avoid too frequent searches
-
-        return () => clearTimeout(timeoutId);
-      }
       const filtered = filterByRepoName(repositories, searchQuery);
       hasRealTimeResultsRef.current = true;
+      hasFilteredResultsRef.current = true;
       setSearchResults(applyFilters(filtered));
-      return;
-    }
-
-    // Pause real-time search while IME preedit composition is active
-    if (isComposing && searchQuery.trim() && realTimeInputChanged) {
       return;
     }
 
     if (!searchFilters.query) {
       vectorScoreMapRef.current = null;
-      const latestState = typeof useAppStore.getState === 'function' ? useAppStore.getState() : undefined;
-      const currentSearchFilters = latestState?.searchFilters ?? searchFilters;
-      if (hasActiveSearchFilters(currentSearchFilters)) {
-        hasRealTimeResultsRef.current = false;
-        performBasicFilter();
-      } else if (hasRealTimeResultsRef.current) {
-        hasRealTimeResultsRef.current = false;
-        setSearchResults(repositories);
-      }
+      resetOrPerformBasicFilter();
       return;
     }
 
@@ -319,6 +321,7 @@ export const SearchBar: React.FC = () => {
         (a, b) => (scores.get(String(b.id)) ?? 0) - (scores.get(String(a.id)) ?? 0)
       );
       hasRealTimeResultsRef.current = false;
+      hasFilteredResultsRef.current = true;
       setSearchResults(reSorted);
       return;
     }
@@ -328,11 +331,12 @@ export const SearchBar: React.FC = () => {
     const textResults = performBasicTextSearch(repositories, searchFilters.query);
     const finalFiltered = applyFilters(textResults);
     hasRealTimeResultsRef.current = false;
+    hasFilteredResultsRef.current = true;
     setSearchResults(finalFiltered);
     // Search helpers are intentionally kept as local closures; the explicit deps below
     // cover the state they read without causing a search loop on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchQuery, isRealTimeSearch, isComposing, searchFilters.languages, searchFilters.tags, searchFilters.platforms, searchFilters.licenses, searchFilters.isAnalyzed, searchFilters.isSubscribed, searchFilters.isEdited, searchFilters.isCategoryLocked, searchFilters.analysisFailed, searchFilters.minStars, searchFilters.maxStars, searchFilters.sortBy, searchFilters.sortOrder, searchFilters.query, searchFilters.healthArchived, searchFilters.healthRecentActivity, searchFilters.healthHasLicense, repositories, releaseSubscriptions, releaseSourceSettings, allCategories]);
+  }, [searchFilters.languages, searchFilters.tags, searchFilters.platforms, searchFilters.licenses, searchFilters.isAnalyzed, searchFilters.isSubscribed, searchFilters.isEdited, searchFilters.isCategoryLocked, searchFilters.analysisFailed, searchFilters.minStars, searchFilters.maxStars, searchFilters.sortBy, searchFilters.sortOrder, searchFilters.query, searchFilters.healthArchived, searchFilters.healthRecentActivity, searchFilters.healthHasLicense, repositories, releaseSubscriptions, releaseSourceSettings, allCategories]);
 
   const updateRealTimeSearchState = (value: string) => {
     setIsRealTimeSearch(Boolean(value.trim()));
@@ -360,11 +364,13 @@ export const SearchBar: React.FC = () => {
 
   const performRealTimeSearch = (query: string) => {
     const startTime = performance.now();
-    
+
     if (!query.trim()) {
-      performBasicFilter();
+      resetOrPerformBasicFilter();
       return;
     }
+
+    skipNextTextSearchRef.current = false;
 
     // Real-time search only matches repository names for fast response
     const filtered = filterByRepoName(repositories, query);
@@ -372,11 +378,34 @@ export const SearchBar: React.FC = () => {
     // Apply other filters
     const finalFiltered = applyFilters(filtered);
     hasRealTimeResultsRef.current = true;
+    hasFilteredResultsRef.current = true;
     setSearchResults(finalFiltered);
-    
+
     const endTime = performance.now();
     console.log(`Real-time search completed in ${(endTime - startTime).toFixed(2)}ms`);
   };
+
+  const latestRealTimeSearchRef = useRef(performRealTimeSearch);
+  latestRealTimeSearchRef.current = performRealTimeSearch;
+
+  useEffect(() => {
+    clearRealTimeDebounce();
+
+    if (searchQuery.trim() && isRealTimeSearch && !isComposing) {
+      realTimeDebounceTimerRef.current = setTimeout(() => {
+        realTimeDebounceTimerRef.current = null;
+        latestRealTimeSearchRef.current(searchQuery);
+      }, 300); // 300ms debounce to avoid too frequent searches
+
+      return () => {
+        clearRealTimeDebounce();
+      };
+    } else if (!searchQuery.trim() && hasRealTimeResultsRef.current) {
+      // Reset to show all/filtered repositories when real-time search becomes empty or whitespace-only
+      resetOrPerformBasicFilter();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchQuery, isRealTimeSearch, isComposing]);
 
   const performBasicFilter = () => {
     const filtered = applyFilters(repositories);
@@ -508,6 +537,8 @@ export const SearchBar: React.FC = () => {
 
     const textResults = performBasicTextSearch(repositories, historyQuery);
     const finalFiltered = applyFilters(textResults);
+    hasRealTimeResultsRef.current = false;
+    hasFilteredResultsRef.current = true;
     setSearchResults(finalFiltered);
   };
 
