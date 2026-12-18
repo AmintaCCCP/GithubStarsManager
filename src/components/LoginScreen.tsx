@@ -1,5 +1,5 @@
 import { useT } from "../i18n/useT";
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { AlertCircle, AlertTriangle, ArrowLeft, ArrowRight, Database, Eye, EyeOff, Key, Link, Loader2, Moon, Sun } from 'lucide-react';
 import { Github } from './ui/brand-icons';
 import { useAppStore } from '../store/useAppStore';
@@ -100,6 +100,13 @@ export const LoginScreen: React.FC = () => {
   const [conflictDialogOpen, setConflictDialogOpen] = useState(false);
   // Ref to resolve the conflict dialog promise
   const conflictResolveRef = useRef<((overwrite: boolean) => void) | null>(null);
+  const isMountedRef = useRef(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
   const {
     setUser, setGitHubToken, setBackendApiSecret, backendApiSecret,
     repositories, gists, starredGists, releases, forks,
@@ -165,11 +172,13 @@ export const LoginScreen: React.FC = () => {
 
     try {
       const user = await authenticateWithGitHub(token);
+      if (!isMountedRef.current) return;
 
       // syncTokenToBackend checks backend availability itself at call time and
       // returns { ok: true } when the backend is unreachable-by-design; only a
       // real failure keeps LoginScreen mounted with retry/local-continue actions.
       const { ok } = await syncTokenToBackend(token);
+      if (!isMountedRef.current) return;
       if (!ok) {
         setPendingAuth({ token, user });
         return;
@@ -179,6 +188,7 @@ export const LoginScreen: React.FC = () => {
       setUser(user);
       console.log('Successfully authenticated user:', user);
     } catch (error) {
+      if (!isMountedRef.current) return;
       console.error('Authentication failed:', error);
       setError(
         error instanceof Error
@@ -186,7 +196,9 @@ export const LoginScreen: React.FC = () => {
           : (t('loginScreen.failed-to-authenticate-please-check-your-token'))
       );
     } finally {
-      setIsLoading(false);
+      if (isMountedRef.current) {
+        setIsLoading(false);
+      }
     }
   };
 
@@ -197,14 +209,25 @@ export const LoginScreen: React.FC = () => {
     setError('');
     try {
       const { ok } = await syncTokenToBackend(pendingAuth.token);
+      if (!isMountedRef.current) return;
       if (ok) {
         const { token: verifiedToken, user } = pendingAuth;
         setPendingAuth(null);
         setGitHubToken(verifiedToken);
         setUser(user);
       }
+    } catch (error) {
+      if (!isMountedRef.current) return;
+      console.error('Failed to retry backend token sync:', error);
+      setError(
+        error instanceof Error
+          ? error.message
+          : t('loginScreen.failed-to-authenticate-please-check-your-token')
+      );
     } finally {
-      setIsRetryingSync(false);
+      if (isMountedRef.current) {
+        setIsRetryingSync(false);
+      }
     }
   };
 
@@ -608,8 +631,10 @@ export const LoginScreen: React.FC = () => {
             </div>
 
             {showsTokenPermissions && (
-              <div className="flex flex-col justify-center border-t border-subtle bg-raised/50 px-6 py-6 sm:px-7 lg:max-h-[calc(100vh-11rem)] lg:overflow-y-auto lg:border-l lg:border-t-0">
-                <GitHubTokenPermissions />
+              <div className="flex flex-col border-t border-subtle bg-raised/50 px-6 py-6 sm:px-7 lg:max-h-[calc(100vh-11rem)] lg:overflow-y-auto lg:border-l lg:border-t-0">
+                <div className="my-auto w-full">
+                  <GitHubTokenPermissions />
+                </div>
               </div>
             )}
           </div>

@@ -393,3 +393,51 @@ describe('LoginScreen 后端 URL 预填', () => {
     expect(urlInput).toHaveValue('https://stored.example');
   });
 });
+
+describe('LoginScreen token sync retry & unmount safety', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('surfaces unexpected syncTokenToBackend rejection during retry via alert', async () => {
+    mocks.authenticateWithGitHub.mockResolvedValue({ id: 1, login: 'octocat' });
+    mocks.syncTokenToBackend
+      .mockResolvedValueOnce({ ok: false })
+      .mockRejectedValueOnce(new Error('network timeout'));
+
+    render(<TooltipProvider><LoginScreen /></TooltipProvider>);
+    fireEvent.change(screen.getByLabelText('GitHub Personal Access Token'), {
+      target: { value: 'ghp_test_token' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '连接到GitHub' }));
+
+    const retryButton = await screen.findByRole('button', { name: /重试同步/ });
+    fireEvent.click(retryButton);
+
+    expect(await screen.findByText('network timeout')).toBeInTheDocument();
+    expect(mocks.store.setUser).not.toHaveBeenCalled();
+    expect(mocks.store.setGitHubToken).not.toHaveBeenCalled();
+  });
+
+  it('does not commit auth state when unmounted while syncTokenToBackend is pending', async () => {
+    let resolveSync!: (value: { ok: boolean }) => void;
+    mocks.authenticateWithGitHub.mockResolvedValue({ id: 1, login: 'octocat' });
+    mocks.syncTokenToBackend.mockImplementation(
+      () => new Promise<{ ok: boolean }>((resolve) => { resolveSync = resolve; })
+    );
+
+    const { unmount } = render(<TooltipProvider><LoginScreen /></TooltipProvider>);
+    fireEvent.change(screen.getByLabelText('GitHub Personal Access Token'), {
+      target: { value: 'ghp_test_token' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '连接到GitHub' }));
+
+    await waitFor(() => expect(mocks.syncTokenToBackend).toHaveBeenCalledOnce());
+    unmount();
+    resolveSync({ ok: true });
+    await Promise.resolve();
+
+    expect(mocks.store.setGitHubToken).not.toHaveBeenCalled();
+    expect(mocks.store.setUser).not.toHaveBeenCalled();
+  });
+});
