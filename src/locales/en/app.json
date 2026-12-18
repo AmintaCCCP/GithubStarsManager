@@ -228,6 +228,7 @@
   "header": {
     "menu": "Menu",
     "toggle-theme": "Toggle theme",
+    "theme-cycle": "Theme: {{current}} (click to switch to {{next}})",
     "logout-confirmation": "Logout Confirmation",
     "logout": "Logout",
     "logout-only-clears-credentials-repositories-ai-a": "Logout only clears credentials. Repositories, AI analysis, and categories stay on this device; signing back in with the same GitHub account (even a new token) restores them. To completely clear all data, go to Settings → Data Management.",

@@ -228,6 +228,7 @@
   "header": {
     "menu": "메뉴",
     "toggle-theme": "테마 전환",
+    "theme-cycle": "테마: {{current}} (클릭하여 {{next}} 모드로 전환)",
     "logout-confirmation": "로그아웃 확인",
     "logout": "로그아웃",
     "logout-only-clears-credentials-repositories-ai-a": "로그아웃 후에는 로그인 자격 증명만 지워집니다. 창고, AI 분석, 분류 등의 로컬 데이터는 유지됩니다. 토큰을 변경하고 동일한 GitHub 계정으로 다시 로그인하면 자동으로 상속됩니다. 모든 데이터를 완전히 삭제하려면 \"설정 → 데이터 관리\"로 이동하세요.",

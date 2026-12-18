@@ -228,6 +228,7 @@
   "header": {
     "menu": "menu",
     "toggle-theme": "changer de thème",
+    "theme-cycle": "Thème : {{current}} (cliquer pour passer à {{next}})",
     "logout-confirmation": "Confirmation de déconnexion",
     "logout": "Se déconnecter",
     "logout-only-clears-credentials-repositories-ai-a": "Seules les informations de connexion sont effacées après la déconnexion. Les données locales telles que les entrepôts, l'analyse de l'IA et la classification seront conservées ; il sera automatiquement hérité si vous modifiez le jeton et vous reconnectez avec le même compte GitHub. Pour effacer complètement toutes les données, allez dans « Paramètres → Gestion des données ».",

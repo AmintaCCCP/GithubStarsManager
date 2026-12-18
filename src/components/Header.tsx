@@ -3,11 +3,12 @@
 
 
 import { useT } from '../i18n/useT';
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Settings,
   Calendar,
-  Search,
+  FolderGit2,
+  MonitorCog,
   Moon,
   Sun,
   LogOut,
@@ -35,7 +36,6 @@ import {
 } from './ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import { useAppStore } from '../store/useAppStore';
-import { resolveTheme } from '../store/selectors';
 import { useShallow } from 'zustand/react/shallow';
 import { useDialog } from '../hooks/useDialog';
 import { useAccountProfiles } from '../hooks/useAccountProfiles';
@@ -49,7 +49,7 @@ const MENU_META: Record<HeaderMenuId, {
   labelZh: string;
   labelEn: string;
 }> = {
-  repositories: { icon: Search, labelZh: '仓库', labelEn: 'Repositories' },
+  repositories: { icon: FolderGit2, labelZh: '仓库', labelEn: 'Repositories' },
   gists: { icon: FileCode2, labelZh: 'Gist', labelEn: 'Gist' },
   releases: { icon: Calendar, labelZh: '发布', labelEn: 'Releases' },
   forks: { icon: GitFork, labelZh: '复刻', labelEn: 'Forks' },
@@ -57,11 +57,27 @@ const MENU_META: Record<HeaderMenuId, {
   settings: { icon: Settings, labelZh: '设置', labelEn: 'Settings' },
 };
 
+const NEXT_THEME_MODE: Record<AppState['themeMode'], AppState['themeMode']> = {
+  system: 'light',
+  light: 'dark',
+  dark: 'system',
+};
+
+const THEME_MODE_META: Record<AppState['themeMode'], {
+  icon: React.ComponentType<{ className?: string }>;
+  labelKey: 'themeSettingsCard.system' | 'themeSettingsCard.light' | 'themeSettingsCard.dark';
+}> = {
+  system: { icon: MonitorCog, labelKey: 'themeSettingsCard.system' },
+  light: { icon: Sun, labelKey: 'themeSettingsCard.light' },
+  dark: { icon: Moon, labelKey: 'themeSettingsCard.dark' },
+};
+
+const LG_MEDIA_QUERY = '(min-width: 1024px)';
+
 export const Header: React.FC = () => {
   const {
     user,
     themeMode,
-    systemTheme,
     currentView,
     headerMenuConfig,
     setThemeMode,
@@ -71,7 +87,6 @@ export const Header: React.FC = () => {
   } = useAppStore(useShallow((state) => ({
     user: state.user,
     themeMode: state.themeMode,
-    systemTheme: state.systemTheme,
     currentView: state.currentView,
     headerMenuConfig: state.headerMenuConfig,
     setThemeMode: state.setThemeMode,
@@ -79,7 +94,6 @@ export const Header: React.FC = () => {
     logout: state.logout,
     language: state.language,
   })));
-  const theme = resolveTheme(themeMode, systemTheme);
 
   const { confirm, toast } = useDialog();
   const {
@@ -94,6 +108,29 @@ export const Header: React.FC = () => {
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [addAccountOpen, setAddAccountOpen] = useState(false);
+  const [isLgViewport, setIsLgViewport] = useState(() => (
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia(LG_MEDIA_QUERY).matches
+      : false
+  ));
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mediaQuery = window.matchMedia(LG_MEDIA_QUERY);
+    const handleChange = (event: MediaQueryListEvent) => {
+      setIsLgViewport(event.matches);
+    };
+    setIsLgViewport(mediaQuery.matches);
+    if (typeof mediaQuery.addEventListener === 'function') {
+      mediaQuery.addEventListener('change', handleChange);
+      return () => mediaQuery.removeEventListener('change', handleChange);
+    }
+    if (typeof mediaQuery.addListener === 'function') {
+      mediaQuery.addListener(handleChange);
+      return () => mediaQuery.removeListener(handleChange);
+    }
+    return undefined;
+  }, []);
 
   const visibleMenus = useMemo(() =>
     [...headerMenuConfig]
@@ -103,6 +140,15 @@ export const Header: React.FC = () => {
   );
 
   const t = useT('app');
+
+  const currentThemeMeta = THEME_MODE_META[themeMode] ?? THEME_MODE_META.system;
+  const nextThemeMode = NEXT_THEME_MODE[themeMode] ?? 'light';
+  const nextThemeMeta = THEME_MODE_META[nextThemeMode];
+  const ThemeIcon = currentThemeMeta.icon;
+  const themeCycleLabel = t('header.theme-cycle', {
+    current: t(currentThemeMeta.labelKey),
+    next: t(nextThemeMeta.labelKey),
+  });
 
   const needsStoplightClearance = useMemo(() => {
     if (typeof window === 'undefined' || !isElectron()) return false;
@@ -161,6 +207,42 @@ export const Header: React.FC = () => {
         >
           {/* Logo and Title */}
           <div className="flex min-w-0 items-center gap-2">
+            {/* Mobile Dropdown Menu (<768px) */}
+            <DropdownMenu open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="titlebar-no-drag hd-btns size-control shrink-0 text-secondary hover:bg-fill-hover hover:text-foreground md:hidden"
+                  aria-label={t('header.menu')}
+                >
+                  {mobileMenuOpen ? <X className="size-4" /> : <Menu className="size-4" />}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-52 md:hidden">
+                {visibleMenus.map(menuItem => {
+                  const meta = MENU_META[menuItem.id];
+                  const Icon = meta.icon;
+                  const isActive = currentView === menuItem.id;
+                  return (
+                    <DropdownMenuItem
+                      key={menuItem.id}
+                      onSelect={() => {
+                        setCurrentView(menuItem.id as AppState['currentView']);
+                        setMobileMenuOpen(false);
+                      }}
+                      aria-current={isActive ? 'page' : undefined}
+                      className={isActive ? 'bg-fill-selected text-foreground' : undefined}
+                    >
+                      <Icon className="mr-2 size-4" />
+                      {t(`header.menu-${menuItem.id}`)}
+                    </DropdownMenuItem>
+                  );
+                })}
+              </DropdownMenuContent>
+            </DropdownMenu>
+
             <div className="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-paper shadow-elev-0">
               <img
                 src="./icon.png"
@@ -190,13 +272,11 @@ export const Header: React.FC = () => {
               const Icon = meta.icon;
               const label = t(`header.menu-${menuItem.id}`);
               const isActive = currentView === menuItem.id;
-              return (
+              const navButton = (
                 <button
-                  key={menuItem.id}
                   type="button"
                   onClick={() => setCurrentView(menuItem.id as AppState['currentView'])}
                   aria-pressed={isActive}
-                  title={label}
                   aria-label={label}
                   className={`motion-press inline-flex h-7 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-label font-medium select-none outline-none transition-colors duration-micro ease-out-subtle focus-visible:ring-2 focus-visible:ring-ring/50 ${
                     isActive
@@ -205,47 +285,22 @@ export const Header: React.FC = () => {
                   }`}
                 >
                   <Icon className={`size-3.5 shrink-0 ${isActive ? 'text-foreground' : 'text-tertiary'}`} />
-                  <span className="hidden xl:inline">{label}</span>
+                  <span className="hidden lg:inline">{label}</span>
                 </button>
+              );
+
+              if (isLgViewport) {
+                return <React.Fragment key={menuItem.id}>{navButton}</React.Fragment>;
+              }
+
+              return (
+                <Tooltip key={menuItem.id}>
+                  <TooltipTrigger asChild>{navButton}</TooltipTrigger>
+                  <TooltipContent className="lg:hidden">{label}</TooltipContent>
+                </Tooltip>
               );
             })}
           </nav>
-
-          {/* Mobile Dropdown Menu (<768px) */}
-          <DropdownMenu open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="titlebar-no-drag hd-btns size-control text-secondary hover:bg-fill-hover hover:text-foreground md:hidden"
-                aria-label={t('header.menu')}
-              >
-                {mobileMenuOpen ? <X className="size-4" /> : <Menu className="size-4" />}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52 md:hidden">
-              {visibleMenus.map(menuItem => {
-                const meta = MENU_META[menuItem.id];
-                const Icon = meta.icon;
-                const isActive = currentView === menuItem.id;
-                return (
-                  <DropdownMenuItem
-                    key={menuItem.id}
-                    onSelect={() => {
-                      setCurrentView(menuItem.id as AppState['currentView']);
-                      setMobileMenuOpen(false);
-                    }}
-                    aria-current={isActive ? 'page' : undefined}
-                    className={isActive ? 'bg-fill-selected text-foreground' : undefined}
-                  >
-                    <Icon className="mr-2 size-4" />
-                    {t(`header.menu-${menuItem.id}`)}
-                  </DropdownMenuItem>
-                );
-              })}
-            </DropdownMenuContent>
-          </DropdownMenu>
 
           {/* User Actions */}
           <div className="titlebar-no-drag hd-btns flex items-center gap-1">
@@ -256,14 +311,14 @@ export const Header: React.FC = () => {
                   type="button"
                   variant="ghost"
                   size="icon"
-                  onClick={() => setThemeMode(theme === 'light' ? 'dark' : 'light')}
-                  aria-label={t('header.toggle-theme')}
+                  onClick={() => setThemeMode(nextThemeMode)}
+                  aria-label={themeCycleLabel}
                   className="size-control rounded-md text-secondary hover:bg-fill-hover hover:text-foreground"
                 >
-                  {theme === 'light' ? <Moon className="size-4" /> : <Sun className="size-4" />}
+                  <ThemeIcon className="size-4" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>{t('header.toggle-theme')}</TooltipContent>
+              <TooltipContent>{themeCycleLabel}</TooltipContent>
             </Tooltip>
 
             {/* User Profile */}

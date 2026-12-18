@@ -228,6 +228,7 @@
   "header": {
     "menu": "Speisekarte",
     "toggle-theme": "Thema wechseln",
+    "theme-cycle": "Design: {{current}} (klicken zum Wechseln zu {{next}})",
     "logout-confirmation": "Abmeldebestätigung",
     "logout": "Abmelden",
     "logout-only-clears-credentials-repositories-ai-a": "Nach der Abmeldung werden nur die Anmeldedaten gelöscht. Lokale Daten wie Lager, KI-Analyse und Klassifizierung bleiben erhalten; Es wird automatisch vererbt, wenn Sie das Token ändern und sich erneut mit demselben GitHub-Konto anmelden. Um alle Daten vollständig zu löschen, gehen Sie zu „Einstellungen → Datenverwaltung“.",

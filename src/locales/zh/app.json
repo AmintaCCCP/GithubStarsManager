@@ -228,6 +228,7 @@
   "header": {
     "menu": "菜单",
     "toggle-theme": "切换主题",
+    "theme-cycle": "主题：{{current}}（点击切换为{{next}}）",
     "logout-confirmation": "退出登录确认",
     "logout": "退出登录",
     "logout-only-clears-credentials-repositories-ai-a": "退出后仅清除登录凭证。仓库、AI 分析和分类等本地数据会保留；同一 GitHub 账号换 token 再登录会自动继承。如需完全清除所有数据，请前往「设置 → 数据管理」。",

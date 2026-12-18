@@ -228,6 +228,7 @@
   "header": {
     "menu": "menu",
     "toggle-theme": "mudar tema",
+    "theme-cycle": "Tema: {{current}} (clique para mudar para {{next}})",
     "logout-confirmation": "Confirmação de logout",
     "logout": "Sair",
     "logout-only-clears-credentials-repositories-ai-a": "Somente as credenciais de login são apagadas após o logout. Dados locais, como armazéns, análise de IA e classificação, serão retidos; ele será herdado automaticamente se você alterar o token e fazer login novamente com a mesma conta GitHub. Para limpar completamente todos os dados, vá em “Configurações → Gerenciamento de Dados”.",

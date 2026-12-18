@@ -228,6 +228,7 @@
   "header": {
     "menu": "メニュー",
     "toggle-theme": "テーマを切り替える",
+    "theme-cycle": "テーマ：{{current}}（クリックして{{next}}に切り替え）",
     "logout-confirmation": "ログアウトの確認",
     "logout": "ログアウト",
     "logout-only-clears-credentials-repositories-ai-a": "ログアウト後にクリアされるのは、ログイン資格情報のみです。倉庫、AI 分析、分類などのローカル データは保持されます。トークンを変更して同じGitHubアカウントで再度ログインすると自動的に引き継がれます。すべてのデータを完全に消去するには、「設定→データ管理」に移動します。",
