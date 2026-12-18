@@ -137,6 +137,8 @@ beforeEach(() => {
     languages: [],
     platforms: [],
     licenses: [],
+    sortBy: 'stars',
+    sortOrder: 'desc',
     minStars: undefined,
     maxStars: undefined,
     isAnalyzed: undefined,
@@ -144,8 +146,9 @@ beforeEach(() => {
     isEdited: undefined,
     isCategoryLocked: undefined,
     analysisFailed: undefined,
-    sortBy: 'stars',
-    sortOrder: 'desc',
+    healthArchived: undefined,
+    healthRecentActivity: undefined,
+    healthHasLicense: undefined,
   });
   mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
   Object.assign(mockUseAppStore, {
@@ -397,8 +400,57 @@ describe('RepositoryList actionable empty state', () => {
     render(<RepositoryList repositories={[]} selectedCategory="all" />);
 
     expect(screen.queryByRole('button', { name: '同步星标仓库' })).not.toBeInTheDocument();
-    const clearButton = screen.getByRole('button', { name: '清除全部筛选' });
+    const clearButton = screen.getByRole('button', { name: '清除搜索和筛选' });
     fireEvent.click(clearButton);
     expect(storeState.setSearchFilters).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('RepositoryList empty-state full reset', () => {
+  it.each([
+    ['healthArchived', { healthArchived: true }],
+    ['healthRecentActivity', { healthRecentActivity: true }],
+    ['healthHasLicense', { healthHasLicense: false }],
+    ['query', { query: 'nonexistent-keyword' }],
+  ] as const)('shows the reset button when only %s is active and clears all filters and query on click', (_label, activeOverride) => {
+    Object.assign(searchFilters, activeOverride);
+    const dispatchSpy = vi.spyOn(window, 'dispatchEvent');
+
+    try {
+      render(<RepositoryList repositories={[]} selectedCategory="all" />);
+
+      const resetButton = screen.getByRole('button', { name: '清除搜索和筛选' });
+      expect(resetButton).toBeInTheDocument();
+
+      fireEvent.click(resetButton);
+
+      expect(storeState.setSearchFilters).toHaveBeenCalledWith({
+        query: '',
+        tags: [],
+        languages: [],
+        platforms: [],
+        licenses: [],
+        sortBy: 'stars',
+        sortOrder: 'desc',
+        minStars: undefined,
+        maxStars: undefined,
+        isAnalyzed: undefined,
+        isSubscribed: undefined,
+        isEdited: undefined,
+        isCategoryLocked: undefined,
+        analysisFailed: undefined,
+        healthArchived: undefined,
+        healthRecentActivity: undefined,
+        healthHasLicense: undefined,
+      });
+      expect(dispatchSpy).toHaveBeenCalledWith(expect.objectContaining({ type: 'gsm:reset-search-filters' }));
+    } finally {
+      dispatchSpy.mockRestore();
+    }
+  });
+
+  it('does not show the empty-state reset button when no query or filters are active', () => {
+    render(<RepositoryList repositories={[]} selectedCategory="all" />);
+    expect(screen.queryByRole('button', { name: '清除搜索和筛选' })).not.toBeInTheDocument();
   });
 });

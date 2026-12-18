@@ -201,7 +201,8 @@
     "sync-scope-stars-only": "Только избранные репозитории",
     "sync-scope-stars-and-lists": "Избранные репозитории и GitHub Lists",
     "change-scope": "Изменить область",
-    "foreground-keep-tab-open-hint": "Выполняется на переднем плане — не закрывайте вкладку и не переводите устройство в сон"
+    "foreground-keep-tab-open-hint": "Выполняется на переднем плане — не закрывайте вкладку и не переводите устройство в сон",
+    "clear-search-and-filters": "Очистить поиск и фильтры"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Отменить звездное подтверждение",

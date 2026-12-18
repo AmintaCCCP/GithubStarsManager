@@ -201,7 +201,8 @@
     "sync-scope-stars-only": "스타 표시한 저장소만",
     "sync-scope-stars-and-lists": "스타 표시한 저장소 및 GitHub Lists",
     "change-scope": "범위 변경",
-    "foreground-keep-tab-open-hint": "포그라운드 실행 중 — 이 탭을 열어 두고 절전 모드를 방지하세요"
+    "foreground-keep-tab-open-hint": "포그라운드 실행 중 — 이 탭을 열어 두고 절전 모드를 방지하세요",
+    "clear-search-and-filters": "검색 및 필터 지우기"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "별표 확인 취소",

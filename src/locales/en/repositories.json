@@ -201,7 +201,8 @@
     "sync-scope-stars-only": "Starred repos only",
     "sync-scope-stars-and-lists": "Starred repos & GitHub Lists",
     "change-scope": "Change scope",
-    "foreground-keep-tab-open-hint": "Runs in foreground — keep this tab open and awake"
+    "foreground-keep-tab-open-hint": "Runs in foreground — keep this tab open and awake",
+    "clear-search-and-filters": "Clear search and filters"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Unstar Confirmation",

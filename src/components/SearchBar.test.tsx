@@ -1212,4 +1212,182 @@ describe('SearchBar', () => {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
     }
   });
+
+  it('sorts languages and tags by frequency descending with counts, expands with inline filter, and keeps selected overflow visible', () => {
+    const languageNames = [
+      'Lang01', 'Lang02', 'Lang03', 'Lang04', 'Lang05', 'Lang06',
+      'Lang07', 'Lang08', 'Lang09', 'Lang10', 'Lang11', 'Lang12',
+      'Lang13', 'Zig',
+    ];
+    const tagNames = Array.from({ length: 17 }, (_, i) => `tag-${String(i + 1).padStart(2, '0')}`);
+
+    const repositories: Repository[] = [];
+    let nextId = 1;
+    // Give earlier languages higher counts so Lang01..Lang12 are top 12, Lang13 & Zig have count 1.
+    languageNames.forEach((lang, index) => {
+      const count = index < 12 ? 14 - index : 1;
+      for (let i = 0; i < count; i++) {
+        repositories.push(createRepository({
+          id: nextId++,
+          name: `repo-${nextId}`,
+          full_name: `owner/repo-${nextId}`,
+          language: lang,
+          topics: index === 0 ? tagNames.slice(0, 15) : [tagNames[index % tagNames.length]],
+          custom_tags: index === 13 ? ['tag-16', 'tag-17'] : [],
+        }));
+      }
+    });
+
+    const storeState = createStoreState({
+      repositories,
+      searchFilters: {
+        ...defaultSearchFilters,
+        languages: ['Zig'],
+      },
+    });
+    const setSearchFilters = vi.fn((filters: Partial<SearchFilters>) => {
+      storeState.searchFilters = { ...storeState.searchFilters, ...filters };
+    });
+    storeState.setSearchFilters = setSearchFilters;
+    currentState = storeState;
+    mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+
+    render(<SearchBar />);
+    fireEvent.click(screen.getByRole('button', { name: /过滤器/ }));
+
+    // Top language has highest count (14) and selected overflow language ('Zig') stays visible while collapsed
+    expect(screen.getByRole('button', { name: /Lang01.*\(14\)/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Zig.*\(1\)/ })).toHaveAttribute('aria-pressed', 'true');
+    // Unselected 13th language is hidden until expanded
+    expect(screen.queryByRole('button', { name: /Lang13/ })).not.toBeInTheDocument();
+
+    // Expand Programming Languages
+    const showAllLangs = screen.getByRole('button', { name: '展开全部 (14)' });
+    fireEvent.click(showAllLangs);
+
+    expect(screen.getByRole('button', { name: /Lang13.*\(1\)/ })).toBeInTheDocument();
+    const langFilterInput = screen.getByPlaceholderText('筛选语言…');
+    fireEvent.change(langFilterInput, { target: { value: 'zig' } });
+    expect(screen.getByRole('button', { name: /Zig.*\(1\)/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Lang01/ })).not.toBeInTheDocument();
+
+    // Collapse back with Show less
+    fireEvent.click(screen.getByRole('button', { name: '收起' }));
+    expect(screen.queryByPlaceholderText('筛选语言…')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Zig.*\(1\)/ })).toBeInTheDocument();
+
+    // Tags section shows Show all (17) and reveals inline tag filter when expanded
+    const showAllTags = screen.getByRole('button', { name: '展开全部 (17)' });
+    fireEvent.click(showAllTags);
+    const tagFilterInput = screen.getByPlaceholderText('筛选标签…');
+    fireEvent.change(tagFilterInput, { target: { value: 'tag-17' } });
+    expect(screen.getByRole('button', { name: /tag-17.*\(1\)/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /tag-01/ })).not.toBeInTheDocument();
+  });
+
+  it('hides the Status Filters heading when repositories is empty and no status filter is active', () => {
+    currentState = createStoreState({
+      repositories: [],
+      searchFilters: { ...defaultSearchFilters },
+    });
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(currentState) : currentState)) as unknown as typeof useAppStore);
+
+    render(<SearchBar />);
+    fireEvent.click(screen.getByRole('button', { name: /过滤器/ }));
+
+    expect(screen.queryByText('状态过滤')).not.toBeInTheDocument();
+  });
+
+  it('clears the visible search input when searchFilters.query is externally reset to empty', () => {
+    const storeState = createStoreState({
+      searchFilters: {
+        ...defaultSearchFilters,
+        query: 'react',
+      },
+    });
+    currentState = storeState;
+    mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+
+    const { rerender } = render(<SearchBar />);
+    const input = screen.getByRole('textbox');
+    expect(input).toHaveValue('react');
+
+    // Even if user modified the input locally before an external reset fires
+    fireEvent.change(input, { target: { value: 'react-query' } });
+    expect(input).toHaveValue('react-query');
+
+    // External reset clears searchFilters.query
+    storeState.searchFilters = { ...defaultSearchFilters, query: '' };
+    rerender(<SearchBar />);
+
+    expect(input).toHaveValue('');
+  });
+
+  it('clears an active fallback banner when external search reset fires or stored query clears', async () => {
+    const repo = createRepository({ id: 1, name: 'ollama', full_name: 'ollama/ollama' });
+    const storeState = createStoreState({
+      repositories: [repo],
+      vectorSearchConfig: {
+        enabled: true,
+        workerUrl: 'https://worker.example',
+        authToken: 'token',
+        embeddingConfigId: 'emb-1',
+        indexMode: 'readme',
+        readmeMaxChars: 6000,
+      },
+      embeddingConfigs: [{
+        id: 'emb-1',
+        name: 'Test Emb',
+        apiType: 'openai-compatible',
+        baseUrl: 'https://emb.example/v1',
+        apiKey: 'key',
+        model: 'text-embedding',
+        dimensions: 1536,
+        isActive: true,
+      }],
+    });
+    storeState.setSearchFilters = vi.fn((filters: Partial<SearchFilters>) => {
+      storeState.searchFilters = { ...storeState.searchFilters, ...filters };
+    });
+    currentState = storeState;
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+
+    runVectorSearchPipeline.mockResolvedValue({
+      repositories: [],
+      scoreMap: new Map(),
+      diagnostics: {},
+      degradation: {
+        degraded: true,
+        fallbackToKeyword: true,
+        reason: 'embedding_failed',
+        rawEmbeddingFailed: true,
+        idealEmbeddingFailed: false,
+        rawDenseFailed: false,
+        idealDenseFailed: false,
+        emptyFusedRecall: true,
+      },
+    });
+
+    const { rerender } = render(<SearchBar />);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'ollama' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'AI搜索' }));
+    });
+    expect(screen.getByRole('status')).toBeInTheDocument();
+
+    act(() => {
+      window.dispatchEvent(new CustomEvent('gsm:reset-search-filters'));
+    });
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'ollama' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'AI搜索' }));
+    });
+    expect(screen.getByRole('status')).toBeInTheDocument();
+
+    storeState.searchFilters = { ...defaultSearchFilters, query: '' };
+    rerender(<SearchBar />);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
 });

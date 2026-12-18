@@ -201,7 +201,8 @@
     "sync-scope-stars-only": "スター済みリポジトリのみ",
     "sync-scope-stars-and-lists": "スター済みリポジトリと GitHub Lists",
     "change-scope": "範囲を変更",
-    "foreground-keep-tab-open-hint": "フォアグラウンド実行中 — タブを開いたままスリープを防いでください"
+    "foreground-keep-tab-open-hint": "フォアグラウンド実行中 — タブを開いたままスリープを防いでください",
+    "clear-search-and-filters": "検索とフィルターをクリア"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "スター確認をキャンセルする",

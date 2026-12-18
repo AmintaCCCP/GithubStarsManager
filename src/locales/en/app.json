@@ -369,7 +369,12 @@
     "no-declared-license": "No declared license",
     "retry-search": "Retry",
     "ai-settings": "AI Settings",
-    "dismiss-search-notice": "Dismiss notice"
+    "dismiss-search-notice": "Dismiss notice",
+    "show-all-count": "Show all ({{count}})",
+    "show-less": "Show less",
+    "filter-languages-placeholder": "Filter languages...",
+    "filter-tags-placeholder": "Filter tags...",
+    "no-matching-facets": "No matching options"
   },
   "searchDemo": {
     "search-feature-upgrade": "Search Feature Upgrade",

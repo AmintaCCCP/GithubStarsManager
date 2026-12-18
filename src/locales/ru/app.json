@@ -369,7 +369,12 @@
     "no-declared-license": "Лицензия не объявлена",
     "retry-search": "Повторить",
     "ai-settings": "Настройки ИИ",
-    "dismiss-search-notice": "Закрыть уведомление"
+    "dismiss-search-notice": "Закрыть уведомление",
+    "show-all-count": "Показать все ({{count}})",
+    "show-less": "Свернуть",
+    "filter-languages-placeholder": "Фильтр языков…",
+    "filter-tags-placeholder": "Фильтр тегов…",
+    "no-matching-facets": "Нет подходящих вариантов"
   },
   "searchDemo": {
     "search-feature-upgrade": "Обновление функции поиска",

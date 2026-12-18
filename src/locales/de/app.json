@@ -369,7 +369,12 @@
     "no-declared-license": "Keine deklarierte Lizenz",
     "retry-search": "Erneut versuchen",
     "ai-settings": "KI-Einstellungen",
-    "dismiss-search-notice": "Hinweis schließen"
+    "dismiss-search-notice": "Hinweis schließen",
+    "show-all-count": "Alle anzeigen ({{count}})",
+    "show-less": "Weniger anzeigen",
+    "filter-languages-placeholder": "Sprachen filtern…",
+    "filter-tags-placeholder": "Tags filtern…",
+    "no-matching-facets": "Keine passenden Optionen"
   },
   "searchDemo": {
     "search-feature-upgrade": "Upgrade der Suchfunktion",

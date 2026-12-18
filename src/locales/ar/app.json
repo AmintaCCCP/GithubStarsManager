@@ -369,7 +369,12 @@
     "no-declared-license": "بدون ترخيص معلن",
     "retry-search": "إعادة المحاولة",
     "ai-settings": "إعدادات الذكاء الاصطناعي",
-    "dismiss-search-notice": "إغلاق الإشعار"
+    "dismiss-search-notice": "إغلاق الإشعار",
+    "show-all-count": "عرض الكل ({{count}})",
+    "show-less": "عرض أقل",
+    "filter-languages-placeholder": "تصفية اللغات…",
+    "filter-tags-placeholder": "تصفية الوسوم…",
+    "no-matching-facets": "لا توجد خيارات مطابقة"
   },
   "searchDemo": {
     "search-feature-upgrade": "ترقية ميزة البحث",

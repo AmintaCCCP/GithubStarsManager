@@ -201,7 +201,8 @@
     "sync-scope-stars-only": "Solo repositorios con estrella",
     "sync-scope-stars-and-lists": "Repositorios con estrella y GitHub Lists",
     "change-scope": "Cambiar alcance",
-    "foreground-keep-tab-open-hint": "Ejecutándose en primer plano: mantén esta pestaña abierta y el equipo activo"
+    "foreground-keep-tab-open-hint": "Ejecutándose en primer plano: mantén esta pestaña abierta y el equipo activo",
+    "clear-search-and-filters": "Limpiar búsqueda y filtros"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Cancelar confirmación de estrella",

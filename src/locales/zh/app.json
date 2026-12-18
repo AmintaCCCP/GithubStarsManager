@@ -369,7 +369,12 @@
     "no-declared-license": "未声明许可证",
     "retry-search": "重试",
     "ai-settings": "AI 设置",
-    "dismiss-search-notice": "关闭提示"
+    "dismiss-search-notice": "关闭提示",
+    "show-all-count": "展开全部 ({{count}})",
+    "show-less": "收起",
+    "filter-languages-placeholder": "筛选语言…",
+    "filter-tags-placeholder": "筛选标签…",
+    "no-matching-facets": "没有匹配的选项"
   },
   "searchDemo": {
     "search-feature-upgrade": "搜索功能升级",

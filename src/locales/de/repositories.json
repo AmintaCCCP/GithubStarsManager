@@ -201,7 +201,8 @@
     "sync-scope-stars-only": "Nur markierte Repositories",
     "sync-scope-stars-and-lists": "Markierte Repositories & GitHub Lists",
     "change-scope": "Umfang ändern",
-    "foreground-keep-tab-open-hint": "Läuft im Vordergrund — Tab geöffnet und Gerät aktiv halten"
+    "foreground-keep-tab-open-hint": "Läuft im Vordergrund — Tab geöffnet und Gerät aktiv halten",
+    "clear-search-and-filters": "Suche und Filter zurücksetzen"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Star-Bestätigung abbrechen",
