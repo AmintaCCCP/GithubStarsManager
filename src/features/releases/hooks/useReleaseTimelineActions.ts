@@ -4,6 +4,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useAppStore } from '../../../store/useAppStore';
 import { selectReleaseTimelineState } from '../../../store/selectors';
 import { createGitHubApiService } from '../../../services/githubApiFactory';
+import type { LocalReleaseSnapshot } from '../../../services/githubApi';
 import { forceSyncToBackend } from '../../../services/autoSync';
 import { backend } from '../../../services/backendAdapter';
 import { useDialog } from '../../../hooks/useDialog';
@@ -297,6 +298,35 @@ const applyScopedUnsubscribeRollback = (record: ScopedUnsubscribeRollbackRecord)
   });
 };
 
+const buildLocalLatestReleasesByRepo = (
+  releases: Release[],
+  includePreRelease: boolean,
+): Map<string, LocalReleaseSnapshot> => {
+  const latestByRepo = new Map<string, LocalReleaseSnapshot>();
+  const latestTimeByRepo = new Map<string, number>();
+
+  for (const release of releases) {
+    if (!includePreRelease && release.prerelease) continue;
+    const repoKey = normalizeRepoKey(release.repository.full_name);
+    if (!repoKey) continue;
+    const publishedMs = Date.parse(release.published_at);
+    const normalizedTime = Number.isNaN(publishedMs) ? -Infinity : publishedMs;
+    const existingTime = latestTimeByRepo.get(repoKey);
+    const existing = latestByRepo.get(repoKey);
+
+    if (
+      existing === undefined ||
+      normalizedTime > (existingTime ?? -Infinity) ||
+      (normalizedTime === existingTime && release.id > existing.id)
+    ) {
+      latestByRepo.set(repoKey, release);
+      latestTimeByRepo.set(repoKey, normalizedTime);
+    }
+  }
+
+  return latestByRepo;
+};
+
 /**
  * Keeps ReleaseTimeline presentation-only by owning remote refresh, optimistic
  * unsubscribe with rollback, and backend read-state synchronization.
@@ -316,7 +346,6 @@ export const useReleaseTimelineActions = () => {
       updateReleaseSourceRepository,
       addReleases,
       upsertReleases,
-      includePreRelease,
     } = state;
     if (!githubToken) {
       toast(t('useReleaseTimelineActions.github-token-not-found-please-login-again'), 'error');
@@ -324,6 +353,7 @@ export const useReleaseTimelineActions = () => {
     }
 
     const currentState = useAppStore.getState();
+    const { includePreRelease } = currentState;
     const resolvedSources = resolveReleaseSources(currentState);
     const subscribedRepos = resolvedSources.repositories;
     if (resolvedSources.enabledSourceIds.length === 0) {
@@ -338,9 +368,10 @@ export const useReleaseTimelineActions = () => {
     setReleaseIsRefreshing(true);
     try {
       const githubApi = createGitHubApiService(githubToken);
+      const localLatestReleasesByRepo = buildLocalLatestReleasesByRepo(currentState.releases, includePreRelease);
       const { releases: newReleases, latestReleases, failedRepos } = await githubApi.getMultipleRepositoryReleases(
         subscribedRepos,
-        { includePreRelease, refreshExistingAssets: true },
+        { includePreRelease, refreshExistingAssets: true, localLatestReleasesByRepo },
       );
       const stateAfterFetch = useAppStore.getState();
       if (accountIdKey(stateAfterFetch.user) !== accountIdKey(currentState.user)) {
