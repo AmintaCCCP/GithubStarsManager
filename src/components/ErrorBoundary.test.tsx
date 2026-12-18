@@ -284,4 +284,52 @@ describe('ErrorBoundary', () => {
     );
     expect(screen.getByText(`${enErrors.errorBoundary.stackTrace}:`)).toBeInTheDocument();
   });
+
+  it('assigns unique ARIA heading and details IDs per ErrorBoundary instance', () => {
+    render(
+      <div>
+        <ErrorBoundary scope="view">
+          <ThrowOnRender shouldThrow message="First failure" />
+        </ErrorBoundary>
+        <ErrorBoundary scope="view">
+          <ThrowOnRender shouldThrow message="Second failure" />
+        </ErrorBoundary>
+      </div>,
+    );
+
+    const headings = screen.getAllByRole('heading');
+    expect(headings).toHaveLength(2);
+    expect(headings[0].id).not.toBe(headings[1].id);
+
+    const toggles = screen.getAllByRole('button', { name: enErrors.errorBoundary.showDetails });
+    expect(toggles).toHaveLength(2);
+    expect(toggles[0].getAttribute('aria-controls')).not.toBe(toggles[1].getAttribute('aria-controls'));
+  });
+
+  it('prefers i18n.language over navigator.language for inline fallback strings', async () => {
+    await i18n.changeLanguage('zh');
+    i18n.removeResourceBundle('en', 'errors');
+    i18n.removeResourceBundle('zh', 'errors');
+    i18n.removeResourceBundle('ja', 'errors');
+
+    const originalLanguage = navigator.language;
+    Object.defineProperty(navigator, 'language', {
+      configurable: true,
+      value: 'en-US',
+    });
+
+    try {
+      render(
+        <ErrorBoundary scope="view">
+          <ThrowOnRender shouldThrow />
+        </ErrorBoundary>,
+      );
+      expect(screen.getByRole('button', { name: '重试' })).toBeInTheDocument();
+    } finally {
+      Object.defineProperty(navigator, 'language', {
+        configurable: true,
+        value: originalLanguage,
+      });
+    }
+  });
 });

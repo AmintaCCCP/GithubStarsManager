@@ -88,9 +88,12 @@ const FALLBACK_STRINGS: Record<'en' | 'zh', LocalizedErrorStrings> = {
 
 const ERROR_STRING_KEYS = Object.keys(FALLBACK_STRINGS.en) as ErrorBoundaryStringKey[];
 
+let nextErrorBoundaryId = 0;
+
 const getLocalizedStrings = (): LocalizedErrorStrings => {
-  const fallbackLang: 'en' | 'zh' =
-    typeof navigator !== 'undefined' && navigator.language?.startsWith('zh') ? 'zh' : 'en';
+  const activeLang =
+    i18n?.language || (typeof navigator !== 'undefined' ? navigator.language : '') || '';
+  const fallbackLang: 'en' | 'zh' = activeLang.startsWith('zh') ? 'zh' : 'en';
   const fallback = FALLBACK_STRINGS[fallbackLang];
 
   const resolved = {} as LocalizedErrorStrings;
@@ -113,6 +116,7 @@ const getLocalizedStrings = (): LocalizedErrorStrings => {
 };
 
 export class ErrorBoundary extends Component<ErrorBoundaryProps, State> {
+  private readonly instanceId = ++nextErrorBoundaryId;
   private copyTimer: ReturnType<typeof setTimeout> | null = null;
   private isUnmounted = false;
 
@@ -259,6 +263,8 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, State> {
       const showBrowserHint = !isElectron();
       const headingText = isViewScope ? strings.viewTitle : strings.title;
       const descriptionText = isViewScope ? strings.viewDescription : strings.description;
+      const headingId = `error-boundary-heading-${this.instanceId}`;
+      const detailsId = `error-boundary-technical-details-${this.instanceId}`;
 
       return (
         <div
@@ -271,7 +277,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, State> {
         >
           <section
             role="alert"
-            aria-labelledby="error-boundary-heading"
+            aria-labelledby={headingId}
             className="w-full max-w-[460px] bg-paper border border-default rounded-xl p-6 sm:p-8 shadow-elev-1"
           >
             {/* Warning Icon Badge */}
@@ -287,7 +293,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, State> {
             {/* Heading & Subtitle */}
             <div className="text-center mb-6">
               <h1
-                id="error-boundary-heading"
+                id={headingId}
                 className="text-title font-semibold text-foreground mb-2"
               >
                 {headingText}
@@ -331,7 +337,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, State> {
                 type="button"
                 onClick={this.handleToggleDetails}
                 aria-expanded={showDetails}
-                aria-controls="error-boundary-technical-details"
+                aria-controls={detailsId}
                 className="inline-flex items-center gap-1 text-label-sm font-medium text-secondary hover:text-foreground transition-colors"
               >
                 <span>{showDetails ? strings.hideDetails : strings.showDetails}</span>
@@ -342,7 +348,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, State> {
               </button>
               {showDetails && (
                 <div
-                  id="error-boundary-technical-details"
+                  id={detailsId}
                   className="mt-2.5 bg-sunken border border-default rounded-lg p-3 text-left overflow-auto max-h-60"
                 >
                   <p className="text-caption font-semibold text-foreground mb-1.5">
