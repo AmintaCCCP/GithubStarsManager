@@ -41,6 +41,44 @@ const COMBINING_MARK = /\p{M}/u;
  */
 const ARABIC_WORD_END_KEYWORDS = new Set(['تعليم']);
 
+interface PreparedKeyword {
+  value: string;
+  requiresArabicWordEnd: boolean;
+}
+
+interface PreparedCategory {
+  id: string;
+  name: string;
+  nameLower: string;
+  isCustom: boolean;
+  keywords: PreparedKeyword[];
+  builtinVariants: Set<string> | null;
+}
+
+/**
+ * Internal keyword matcher on pre-lowercased haystack and needle strings.
+ * Keywords flagged with requiresArabicWordEnd must end a word: the next character
+ * may not be an Arabic letter (ignoring combining marks).
+ */
+const containsLowercasedKeyword = (
+  haystackLower: string,
+  needleLower: string,
+  requiresArabicWordEnd: boolean
+): boolean => {
+  if (!needleLower || !requiresArabicWordEnd) return haystackLower.includes(needleLower);
+  let from = 0;
+  for (;;) {
+    const index = haystackLower.indexOf(needleLower, from);
+    if (index === -1) return false;
+    // Skip combining marks (harakat such as U+064E) so 'تعليمَات' is still seen as a longer word.
+    let end = index + needleLower.length;
+    while (end < haystackLower.length && COMBINING_MARK.test(haystackLower.charAt(end))) end += 1;
+    const next = haystackLower.charAt(end);
+    if (!next || !ARABIC_LETTER.test(next)) return true;
+    from = index + 1;
+  }
+};
+
 /**
  * Keyword containment used by category matching.
  * Keywords in ARABIC_WORD_END_KEYWORDS must end a word: the next character may not be an
@@ -49,18 +87,84 @@ const ARABIC_WORD_END_KEYWORDS = new Set(['تعليم']);
 export const containsCategoryKeyword = (text: string, keyword: string): boolean => {
   const haystack = text.toLowerCase();
   const needle = keyword.toLowerCase();
-  if (!needle || !ARABIC_WORD_END_KEYWORDS.has(needle)) return haystack.includes(needle);
-  let from = 0;
-  for (;;) {
-    const index = haystack.indexOf(needle, from);
-    if (index === -1) return false;
-    // Skip combining marks (harakat such as U+064E) so 'تعليمَات' is still seen as a longer word.
-    let end = index + needle.length;
-    while (end < haystack.length && COMBINING_MARK.test(haystack.charAt(end))) end += 1;
-    const next = haystack.charAt(end);
-    if (!next || !ARABIC_LETTER.test(next)) return true;
-    from = index + 1;
+  return containsLowercasedKeyword(haystack, needle, ARABIC_WORD_END_KEYWORDS.has(needle));
+};
+
+/**
+ * Precompile category keywords (trimmed, non-empty, lowercased) and built-in name variants once.
+ */
+const prepareCategory = (category: Category): PreparedCategory => {
+  const rawKeywords = category.keywords || [];
+  const keywords: PreparedKeyword[] = [];
+  const seen = new Set<string>();
+  for (let i = 0; i < rawKeywords.length; i += 1) {
+    const trimmed = rawKeywords[i].trim();
+    if (trimmed.length === 0) continue;
+    const value = trimmed.toLowerCase();
+    if (seen.has(value)) continue;
+    seen.add(value);
+    keywords.push({
+      value,
+      requiresArabicWordEnd: ARABIC_WORD_END_KEYWORDS.has(value),
+    });
   }
+
+  return {
+    id: category.id,
+    name: category.name,
+    nameLower: category.name.toLowerCase(),
+    isCustom: !!category.isCustom,
+    keywords,
+    builtinVariants: category.isCustom ? null : new Set(builtinCategoryNameVariants(category.name)),
+  };
+};
+
+const matchesPreparedKeywords = (textLower: string, keywords: PreparedKeyword[]): boolean => {
+  for (let i = 0; i < keywords.length; i += 1) {
+    const keyword = keywords[i];
+    if (containsLowercasedKeyword(textLower, keyword.value, keyword.requiresArabicWordEnd)) {
+      return true;
+    }
+  }
+  return false;
+};
+
+const matchesRawKeywords = (textLower: string, rawKeywords: string[] | undefined): boolean => {
+  if (!rawKeywords || rawKeywords.length === 0) return false;
+  for (let i = 0; i < rawKeywords.length; i += 1) {
+    const trimmed = rawKeywords[i].trim();
+    if (trimmed.length === 0) continue;
+    const value = trimmed.toLowerCase();
+    if (containsLowercasedKeyword(textLower, value, ARABIC_WORD_END_KEYWORDS.has(value))) {
+      return true;
+    }
+  }
+  return false;
+};
+
+const anyLowerTagMatchesRawKeywords = (
+  lowerTags: string[],
+  rawKeywords: string[] | undefined
+): boolean => {
+  if (!rawKeywords || rawKeywords.length === 0 || lowerTags.length === 0) return false;
+  for (let i = 0; i < rawKeywords.length; i += 1) {
+    const trimmed = rawKeywords[i].trim();
+    if (trimmed.length === 0) continue;
+    const value = trimmed.toLowerCase();
+    const requiresArabicWordEnd = ARABIC_WORD_END_KEYWORDS.has(value);
+    for (let t = 0; t < lowerTags.length; t += 1) {
+      if (containsLowercasedKeyword(lowerTags[t], value, requiresArabicWordEnd)) {
+        return true;
+      }
+    }
+  }
+  return false;
+};
+
+const buildRepoFallbackText = (repo: Repository): string => {
+  const topics = repo.topics;
+  const topicsText = topics && topics.length > 0 ? ` ${topics.join(' ')}` : '';
+  return `${repo.name || ''} ${repo.description || ''} ${repo.language || ''}${topicsText} ${repo.ai_summary || ''}`.toLowerCase();
 };
 
 /**
@@ -92,18 +196,19 @@ export const getEffectiveTags = (repo: Repository): string[] => {
  * 基于AI标签匹配分类关键词
  */
 export const getAICategory = (repo: Repository, allCategories: Category[]): string => {
-  if (!repo.ai_tags || repo.ai_tags.length === 0) return '';
+  if (!repo.ai_tags || repo.ai_tags.length === 0 || allCategories.length === 0) return '';
 
-  for (const category of allCategories) {
+  let lowerTags: string[] | null = null;
+
+  for (let i = 0; i < allCategories.length; i += 1) {
+    const category = allCategories[i];
     if (category.id === 'all') continue;
 
-    const hasMatch = repo.ai_tags.some(tag =>
-      category.keywords.some(keyword =>
-        containsCategoryKeyword(tag, keyword)
-      )
-    );
+    if (lowerTags === null) {
+      lowerTags = repo.ai_tags.map(tag => tag.toLowerCase());
+    }
 
-    if (hasMatch) {
+    if (anyLowerTagMatchesRawKeywords(lowerTags, category.keywords)) {
       return category.name;
     }
   }
@@ -114,22 +219,19 @@ export const getAICategory = (repo: Repository, allCategories: Category[]): stri
  * 获取默认分类（基于仓库信息传统匹配）
  */
 export const getDefaultCategory = (repo: Repository, allCategories: Category[]): string => {
-  for (const category of allCategories) {
+  if (allCategories.length === 0) return '';
+
+  let repoText: string | null = null;
+
+  for (let i = 0; i < allCategories.length; i += 1) {
+    const category = allCategories[i];
     if (category.id === 'all') continue;
 
-    const repoText = [
-      repo.name,
-      repo.description || '',
-      repo.language || '',
-      ...(repo.topics || []),
-      repo.ai_summary || ''
-    ].join(' ').toLowerCase();
+    if (repoText === null) {
+      repoText = buildRepoFallbackText(repo);
+    }
 
-    const hasMatch = category.keywords.some(keyword =>
-      containsCategoryKeyword(repoText, keyword)
-    );
-
-    if (hasMatch) {
+    if (matchesRawKeywords(repoText, category.keywords)) {
       return category.name;
     }
   }
@@ -174,22 +276,20 @@ const getCategoryKeywords = (category: Category): string[] => {
 };
 
 /**
- * 判断某个标签是否命中分类
+ * 判断某个已转小写的标签是否命中预编译分类
  * @param matchCategoryName - 是否参与分类名匹配（effective 模式开启，保证自定义标签等于分类名时也能命中）
  */
-const tagMatchesCategory = (
-  tag: string,
-  category: Category,
+const tagMatchesPreparedCategory = (
+  tagLower: string,
+  prepared: PreparedCategory,
   matchCategoryName: boolean
 ): boolean => {
-  const tagLower = tag.toLowerCase();
-  const keywordMatch = getCategoryKeywords(category).some(keyword =>
-    containsCategoryKeyword(tagLower, keyword)
-  );
-  if (keywordMatch) return true;
+  if (matchesPreparedKeywords(tagLower, prepared.keywords)) {
+    return true;
+  }
 
   if (matchCategoryName) {
-    const nameLower = category.name.toLowerCase();
+    const nameLower = prepared.nameLower;
     return nameLower === tagLower ||
       nameLower.includes(tagLower) ||
       tagLower.includes(nameLower);
@@ -221,20 +321,120 @@ export const matchesCategory = (
 
   const tags = mode === 'effective' ? getEffectiveTags(repo) : normalizeTags(repo.ai_tags);
   if (tags.length > 0) {
-    return tags.some(tag => tagMatchesCategory(tag, category, mode === 'effective' && !!category.isCustom));
+    const lowerTags = tags.map(tag => tag.toLowerCase());
+    if (anyLowerTagMatchesRawKeywords(lowerTags, category.keywords)) {
+      return true;
+    }
+    if (mode === 'effective' && category.isCustom) {
+      const nameLower = category.name.toLowerCase();
+      for (let i = 0; i < lowerTags.length; i += 1) {
+        const tagLower = lowerTags[i];
+        if (
+          nameLower === tagLower ||
+          nameLower.includes(tagLower) ||
+          tagLower.includes(nameLower)
+        ) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
-  const repoText = [
-    repo.name,
-    repo.description || '',
-    repo.language || '',
-    ...(repo.topics || []),
-    repo.ai_summary || ''
-  ].join(' ').toLowerCase();
+  const repoText = buildRepoFallbackText(repo);
+  return matchesRawKeywords(repoText, category.keywords);
+};
 
-  return getCategoryKeywords(category).some(keyword =>
-    containsCategoryKeyword(repoText, keyword)
-  );
+/**
+ * Single-pass category counter equivalent to counting matchesCategory(repo, category, mode)
+ * for every category in allCategories, while precompiling categories once and normalizing
+ * each repository's tags or fallback metadata text at most once.
+ */
+export const countRepositoriesByCategory = (
+  repositories: Repository[],
+  allCategories: Category[],
+  mode: CategoryMatchMode = 'legacy'
+): Map<string, number> => {
+  const counts = new Map<string, number>();
+  counts.set('all', repositories.length);
+
+  if (repositories.length === 0) {
+    for (let i = 0; i < allCategories.length; i += 1) {
+      const category = allCategories[i];
+      if (category.id === 'all') continue;
+      counts.set(category.id, 0);
+    }
+    return counts;
+  }
+
+  const preparedCategories: PreparedCategory[] = [];
+  for (let i = 0; i < allCategories.length; i += 1) {
+    const category = allCategories[i];
+    if (category.id === 'all') continue;
+    preparedCategories.push(prepareCategory(category));
+  }
+
+  if (preparedCategories.length === 0) {
+    return counts;
+  }
+
+  const categoryCounts = new Int32Array(preparedCategories.length);
+  const isEffectiveMode = mode === 'effective';
+
+  for (let r = 0; r < repositories.length; r += 1) {
+    const repo = repositories[r];
+
+    if (repo.custom_category === '') {
+      continue;
+    }
+
+    if (repo.category_locked && repo.custom_category != null) {
+      const lockedCategory = repo.custom_category;
+      for (let c = 0; c < preparedCategories.length; c += 1) {
+        const prepared = preparedCategories[c];
+        if (
+          prepared.name === lockedCategory ||
+          (prepared.builtinVariants !== null && prepared.builtinVariants.has(lockedCategory))
+        ) {
+          categoryCounts[c] += 1;
+        }
+      }
+      continue;
+    }
+
+    const tags = isEffectiveMode ? getEffectiveTags(repo) : normalizeTags(repo.ai_tags);
+    if (tags.length > 0) {
+      const lowerTags: string[] = new Array(tags.length);
+      for (let t = 0; t < tags.length; t += 1) {
+        lowerTags[t] = tags[t].toLowerCase();
+      }
+
+      for (let c = 0; c < preparedCategories.length; c += 1) {
+        const prepared = preparedCategories[c];
+        const matchCategoryName = isEffectiveMode && prepared.isCustom;
+        for (let t = 0; t < lowerTags.length; t += 1) {
+          if (tagMatchesPreparedCategory(lowerTags[t], prepared, matchCategoryName)) {
+            categoryCounts[c] += 1;
+            break;
+          }
+        }
+      }
+      continue;
+    }
+
+    const repoText = buildRepoFallbackText(repo);
+    for (let c = 0; c < preparedCategories.length; c += 1) {
+      if (matchesPreparedKeywords(repoText, preparedCategories[c].keywords)) {
+        categoryCounts[c] += 1;
+      }
+    }
+  }
+
+  for (let c = 0; c < preparedCategories.length; c += 1) {
+    counts.set(preparedCategories[c].id, categoryCounts[c]);
+  }
+
+  return counts;
 };
 
 /**
