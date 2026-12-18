@@ -51,8 +51,10 @@ vi.mock('./components/DeepLinkHost', () => ({ DeepLinkHost: () => null }));
 vi.mock('./components/SearchBar', () => ({ SearchBar: () => <div data-testid="mock-search-bar" /> }));
 vi.mock('./components/CategorySidebar', () => ({ CategorySidebar: () => <aside data-testid="mock-sidebar" /> }));
 vi.mock('./components/RepositoryList', () => ({
-  RepositoryList: ({ repositories }: { repositories: Repository[] }) => (
-    <div data-testid="mock-repo-list">{repositories.length}</div>
+  RepositoryList: ({ repositories, isPreSorted }: { repositories: Repository[]; isPreSorted?: boolean }) => (
+    <div data-testid="mock-repo-list" data-pre-sorted={String(Boolean(isPreSorted))}>
+      {repositories.length}
+    </div>
   ),
 }));
 vi.mock('./components/WorkspacePageHeader', () => ({ WorkspacePageHeader: () => <div /> }));
@@ -217,5 +219,33 @@ describe('App shell store subscription scoping', () => {
     expect(shellRenderCounts.profileStatusBanners).toBe(0);
     expect(shellRenderCounts.updateNotificationBanner).toBe(0);
     expect(shellRenderCounts.backToTop).toBe(0);
+  });
+
+  it('passes isPreSorted only when active searchResults is distinct from repositories and similarView is inactive', () => {
+    const repos = [makeRepository(1), makeRepository(2)];
+    useAppStore.setState({
+      repositories: repos,
+      searchResults: repos,
+      searchFilters: {
+        ...initialState.searchFilters,
+        sortBy: 'updated',
+      },
+      similarView: null,
+    });
+
+    render(<App />);
+
+    // searchResults === repositories means initial/unsorted reference, so RepositoryList must still sort.
+    expect(screen.getByTestId('mock-repo-list')).toHaveAttribute('data-pre-sorted', 'false');
+
+    act(() => {
+      useAppStore.getState().setSearchResults([repos[1], repos[0]]);
+    });
+    expect(screen.getByTestId('mock-repo-list')).toHaveAttribute('data-pre-sorted', 'true');
+
+    act(() => {
+      useAppStore.getState().enterSimilarView([repos[0]], repos[1]);
+    });
+    expect(screen.getByTestId('mock-repo-list')).toHaveAttribute('data-pre-sorted', 'false');
   });
 });

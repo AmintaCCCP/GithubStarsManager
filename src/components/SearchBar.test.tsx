@@ -489,4 +489,273 @@ describe('SearchBar', () => {
       vi.useRealTimers();
     }
   });
+
+  it('calls setSearchResults at most once when repositories update with an empty query', () => {
+    const repoA = createRepository({ id: 1, name: 'alpha', full_name: 'owner/alpha', pushed_at: '2025-01-01T00:00:00Z' });
+    const repoB = createRepository({ id: 2, name: 'beta', full_name: 'owner/beta', pushed_at: '2025-02-01T00:00:00Z' });
+    const setSearchResults = vi.fn();
+    const storeState = createStoreState({
+      repositories: [repoA],
+      searchFilters: {
+        ...defaultSearchFilters,
+        query: '',
+        sortBy: 'updated',
+      },
+      setSearchResults,
+    });
+    currentState = storeState;
+    mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+
+    const { rerender } = render(<SearchBar />);
+    expect(setSearchResults).toHaveBeenCalledTimes(1);
+
+    setSearchResults.mockClear();
+    storeState.repositories = [repoA, repoB];
+    rerender(<SearchBar />);
+
+    expect(setSearchResults).toHaveBeenCalledTimes(1);
+    expect(setSearchResults).toHaveBeenCalledWith([repoB, repoA]);
+
+    // When clearing non-default sort back to defaults, reset searchResults once to the repositories reference;
+    // subsequent repositories updates then skip redundant filter passes.
+    setSearchResults.mockClear();
+    storeState.searchFilters = { ...defaultSearchFilters };
+    rerender(<SearchBar />);
+    expect(setSearchResults).toHaveBeenCalledTimes(1);
+    expect(setSearchResults.mock.calls[0][0]).toBe(storeState.repositories);
+
+    setSearchResults.mockClear();
+    storeState.repositories = [repoA, repoB, createRepository({ id: 3, name: 'gamma', full_name: 'owner/gamma' })];
+    rerender(<SearchBar />);
+    expect(setSearchResults).not.toHaveBeenCalled();
+  });
+
+  it('keeps real-time results intact and does not re-run a prior committed query while AI search is in flight', async () => {
+    vi.useFakeTimers();
+    const rainRepo = createRepository({ id: 1, name: 'nested-rain', full_name: 'owner/nested-rain' });
+    const otherRepo = createRepository({ id: 2, name: 'other-lib', full_name: 'owner/other-lib' });
+    const setSearchResults = vi.fn();
+
+    let resolvePipeline!: (value: { repositories: Repository[]; scoreMap: Map<string, number>; diagnostics: Record<string, never> }) => void;
+    runVectorSearchPipeline.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolvePipeline = resolve;
+        })
+    );
+
+    const storeState = createStoreState({
+      repositories: [rainRepo, otherRepo],
+      searchFilters: {
+        ...defaultSearchFilters,
+        query: 'other',
+      },
+      setSearchResults,
+      vectorSearchConfig: {
+        enabled: true,
+        workerUrl: 'https://worker.example',
+        authToken: 'token',
+        embeddingConfigId: 'emb',
+        indexMode: 'readme',
+        readmeMaxChars: 6000,
+      },
+      embeddingConfigs: [{
+        id: 'emb',
+        name: 'emb',
+        apiType: 'openai-compatible',
+        baseUrl: 'https://embedding.example',
+        apiKey: 'key',
+        model: 'model',
+        dimensions: 2,
+        isActive: true,
+      } as never],
+    });
+    storeState.setSearchFilters = vi.fn((filters: Partial<SearchFilters>) => {
+      storeState.searchFilters = { ...storeState.searchFilters, ...filters };
+    });
+    currentState = storeState;
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+
+    try {
+      render(<SearchBar />);
+      const input = screen.getByRole('textbox');
+
+      setSearchResults.mockClear();
+      fireEvent.change(input, { target: { value: 'rain' } });
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(setSearchResults).toHaveBeenCalledWith([rainRepo]);
+
+      setSearchResults.mockClear();
+      fireEvent.click(screen.getByRole('button', { name: 'AI搜索' }));
+
+      // While AI search is still pending, neither the prior committed query ('other')
+      // nor an empty-filter reset to full repositories should overwrite real-time results.
+      expect(setSearchResults).not.toHaveBeenCalled();
+
+      await act(async () => {
+        resolvePipeline({
+          repositories: [otherRepo],
+          scoreMap: new Map([['2', 0.9]]),
+          diagnostics: {},
+        });
+      });
+
+      expect(setSearchResults).toHaveBeenLastCalledWith([otherRepo]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not let a dangling skipNextTextSearchRef drop a subsequent real-time search', async () => {
+    vi.useFakeTimers();
+    const rainRepo = createRepository({ id: 1, name: 'nested-rain', full_name: 'owner/nested-rain' });
+    const relevanceRepo = createRepository({ id: 2, name: 'relevance-core', full_name: 'owner/relevance-core' });
+    const setSearchResults = vi.fn();
+
+    const storeState = createStoreState({
+      repositories: [rainRepo, relevanceRepo],
+      searchFilters: {
+        ...defaultSearchFilters,
+        query: 'relevance',
+      },
+      setSearchResults,
+      vectorSearchConfig: {
+        enabled: true,
+        workerUrl: 'https://worker.example',
+        authToken: 'token',
+        embeddingConfigId: 'emb',
+        indexMode: 'readme',
+        readmeMaxChars: 6000,
+      },
+      embeddingConfigs: [{
+        id: 'emb',
+        name: 'emb',
+        apiType: 'openai-compatible',
+        baseUrl: 'https://embedding.example',
+        apiKey: 'key',
+        model: 'model',
+        dimensions: 2,
+        isActive: true,
+      } as never],
+    });
+    storeState.setSearchFilters = vi.fn((filters: Partial<SearchFilters>) => {
+      storeState.searchFilters = { ...storeState.searchFilters, ...filters };
+    });
+    currentState = storeState;
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+    runVectorSearchPipeline.mockResolvedValue({
+      repositories: [relevanceRepo],
+      scoreMap: new Map([['2', 0.95]]),
+      diagnostics: {},
+    });
+
+    try {
+      const { rerender } = render(<SearchBar />);
+
+      // Re-running vector search on the already-committed query leaves skipNextTextSearchRef armed
+      // because searchFilters.query did not change.
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'AI搜索' }));
+      });
+      rerender(<SearchBar />);
+
+      setSearchResults.mockClear();
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'rain' } });
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+
+      expect(setSearchResults).toHaveBeenCalledWith([rainRepo]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('resets searchResults to the repositories reference without sorting when non-realtime filters are cleared', () => {
+    const olderHighStar = createRepository({
+      id: 1,
+      name: 'alpha',
+      full_name: 'owner/alpha',
+      language: 'Rust',
+      stargazers_count: 500,
+      pushed_at: '2025-01-01T00:00:00Z',
+    });
+    const newerLowStar = createRepository({
+      id: 2,
+      name: 'beta',
+      full_name: 'owner/beta',
+      language: 'TypeScript',
+      stargazers_count: 10,
+      pushed_at: '2025-02-01T00:00:00Z',
+    });
+    const setSearchResults = vi.fn();
+    const storeState = createStoreState({
+      repositories: [newerLowStar, olderHighStar],
+      searchFilters: {
+        ...defaultSearchFilters,
+        languages: ['Rust'],
+      },
+      setSearchResults,
+    });
+    currentState = storeState;
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+
+    const { rerender } = render(<SearchBar />);
+    expect(setSearchResults).toHaveBeenCalledWith([olderHighStar]);
+
+    const dateParseSpy = vi.spyOn(Date, 'parse');
+    try {
+      setSearchResults.mockClear();
+      dateParseSpy.mockClear();
+
+      storeState.searchFilters = { ...defaultSearchFilters };
+      rerender(<SearchBar />);
+
+      expect(setSearchResults).toHaveBeenCalledTimes(1);
+      expect(setSearchResults.mock.calls[0][0]).toBe(storeState.repositories);
+      expect(dateParseSpy).not.toHaveBeenCalled();
+
+      setSearchResults.mockClear();
+      storeState.repositories = [newerLowStar, olderHighStar, createRepository({ id: 3, name: 'gamma', full_name: 'owner/gamma' })];
+      rerender(<SearchBar />);
+      expect(setSearchResults).not.toHaveBeenCalled();
+    } finally {
+      dateParseSpy.mockRestore();
+    }
+  });
+
+  it('cancels a pending real-time debounce timer when repositories update before 300ms', () => {
+    vi.useFakeTimers();
+    const rainA = createRepository({ id: 1, name: 'rain-a', full_name: 'owner/rain-a', stargazers_count: 10 });
+    const rainB = createRepository({ id: 2, name: 'rain-b', full_name: 'owner/rain-b', stargazers_count: 20 });
+    const setSearchResults = vi.fn();
+    const storeState = createStoreState({
+      repositories: [rainA],
+      setSearchResults,
+    });
+    currentState = storeState;
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+
+    try {
+      const { rerender } = render(<SearchBar />);
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'rain' } });
+
+      setSearchResults.mockClear();
+      storeState.repositories = [rainA, rainB];
+      rerender(<SearchBar />);
+
+      expect(setSearchResults).toHaveBeenCalledTimes(1);
+      expect(setSearchResults).toHaveBeenCalledWith([rainB, rainA]);
+
+      setSearchResults.mockClear();
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(setSearchResults).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

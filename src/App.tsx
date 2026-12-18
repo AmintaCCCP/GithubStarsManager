@@ -126,9 +126,13 @@ const RepositoriesView = React.memo(({
       ? repositories.filter((repository) => matchesCategory(repository, category, categoryMatchMode))
       : [];
   }, [repositories, selectedCategory, allCategories, categoryMatchMode]);
-  const analyzedRepositoryCount = currentCategoryRepositories.filter(
-    (repository) => repository.analyzed_at && !repository.analysis_failed
-  ).length;
+  const analyzedRepositoryCount = useMemo(
+    () => currentCategoryRepositories.reduce(
+      (count, repository) => count + (repository.analyzed_at && !repository.analysis_failed ? 1 : 0),
+      0
+    ),
+    [currentCategoryRepositories]
+  );
   // Similar view preserves the user's sort preference, which is not a search
   // filter and must not trigger the "search takes precedence" exit.
   const hasActiveQueryOrFilter = hasActiveSearchFilters({
@@ -292,6 +296,7 @@ const RepositoriesView = React.memo(({
           <RepositoryList
             repositories={listRepositories}
             selectedCategory={similarView?.active ? 'all' : selectedCategory}
+            isPreSorted={isActive && !similarView?.active && searchResults !== repositories}
           />
         </div>
       </div>

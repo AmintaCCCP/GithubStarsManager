@@ -97,15 +97,18 @@ export function sortRepositories<T extends Repository>(
   sortBy: SearchFilters['sortBy'] = 'stars',
   sortOrder: SearchFilters['sortOrder'] = 'desc'
 ): T[] {
-  const sorted = [...repos];
-  sorted.sort((a, b) => {
-    const aValue = getSortValue(a, sortBy);
-    const bValue = getSortValue(b, sortBy);
-    if (aValue < bValue) return sortOrder === 'desc' ? 1 : -1;
-    if (aValue > bValue) return sortOrder === 'desc' ? -1 : 1;
-    return a.full_name.localeCompare(b.full_name);
+  if (repos.length <= 1) return [...repos];
+  const direction = sortOrder === 'desc' ? -1 : 1;
+  const decorated = repos.map((repo) => ({
+    repo,
+    key: getSortValue(repo, sortBy),
+  }));
+  decorated.sort((a, b) => {
+    if (a.key < b.key) return -direction;
+    if (a.key > b.key) return direction;
+    return a.repo.full_name.localeCompare(b.repo.full_name);
   });
-  return sorted;
+  return decorated.map((item) => item.repo);
 }
 
 export interface ApplyFiltersOptions {
@@ -135,36 +138,36 @@ export function applyRepoFilters<T extends Repository>(
 
   const languages = searchFilters.languages ?? [];
   if (languages.length > 0) {
+    const languageSet = new Set(languages);
     filtered = filtered.filter(
-      (repo) => repo.language && languages.includes(repo.language)
+      (repo) => Boolean(repo.language && languageSet.has(repo.language))
     );
   }
 
   const tags = searchFilters.tags ?? [];
   if (tags.length > 0) {
-    filtered = filtered.filter((repo) => {
-      const repoTags = [
-        ...(repo.ai_tags || []),
-        ...(repo.topics || []),
-        ...(repo.custom_tags || []),
-      ];
-      return tags.some((tag) => repoTags.includes(tag));
-    });
+    const tagSet = new Set(tags);
+    filtered = filtered.filter((repo) =>
+      (repo.ai_tags?.some((tag) => tagSet.has(tag)) ?? false) ||
+      (repo.topics?.some((tag) => tagSet.has(tag)) ?? false) ||
+      (repo.custom_tags?.some((tag) => tagSet.has(tag)) ?? false)
+    );
   }
 
   const platforms = searchFilters.platforms ?? [];
   if (platforms.length > 0) {
-    filtered = filtered.filter((repo) => {
-      const repoPlatforms = repo.ai_platforms || [];
-      return platforms.some((platform) => repoPlatforms.includes(platform));
-    });
+    const platformSet = new Set(platforms);
+    filtered = filtered.filter((repo) =>
+      repo.ai_platforms?.some((platform) => platformSet.has(platform)) ?? false
+    );
   }
 
   const licenses = searchFilters.licenses ?? [];
   if (licenses.length > 0) {
+    const licenseSet = new Set(licenses);
     // 归一化后比对：SPDX id 精确匹配，无 license（含 NOASSERTION/Other/null）落入 NO_LICENSE_SENTINEL
     filtered = filtered.filter((repo) =>
-      licenses.includes(normalizeLicense(repo.license))
+      licenseSet.has(normalizeLicense(repo.license))
     );
   }
 

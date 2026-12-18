@@ -1,8 +1,9 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import type { Repository } from '../types';
 import {
   performBasicTextSearch,
   applyRepoFilters,
+  sortRepositories,
   searchRepositories,
   projectRepoForAgent,
 } from './repoSearch';
@@ -182,6 +183,110 @@ describe('applyRepoFilters', () => {
       { releaseSubscriptions: new Set([1]), releaseSourceSettings: onlyStarredEnabled },
     );
     expect(notSubscribed.map((r) => r.id)).toEqual([3, 2]);
+  });
+
+  it('filters across topics, custom_tags, platforms, and multiple languages via Set lookups', () => {
+    const customTagged = makeRepo({
+      id: 4,
+      name: 'delta',
+      full_name: 'acme/delta',
+      language: 'Python',
+      stargazers_count: 150,
+      custom_tags: ['workflow'],
+      ai_platforms: ['web'],
+    });
+    const list = [...sample, customTagged];
+
+    expect(applyRepoFilters(list, { tags: ['database', 'workflow'] }).map((r) => r.id)).toEqual([1, 4]);
+    expect(applyRepoFilters(list, { platforms: ['cli', 'web'] }).map((r) => r.id)).toEqual([1, 4]);
+    expect(applyRepoFilters(list, { languages: ['Rust', 'Python'] }).map((r) => r.id)).toEqual([1, 4]);
+  });
+});
+
+describe('sortRepositories', () => {
+  it('precomputes Date.parse and toLocaleLowerCase keys once per repository instead of per comparison', () => {
+    const count = 200;
+    const base = Date.parse('2024-01-01T00:00:00Z');
+    const repos: Repository[] = Array.from({ length: count }, (_, i) => {
+      const ts = new Date(base + ((i * 7919) % count) * 86_400_000).toISOString();
+      return makeRepo({
+        id: i + 1,
+        name: `Repo-${(i * 37) % count}`,
+        full_name: `owner/Repo-${(i * 37) % count}-${i}`,
+        stargazers_count: (i * 53) % count,
+        created_at: ts,
+        updated_at: ts,
+        pushed_at: ts,
+        starred_at: ts,
+      });
+    });
+
+    const dateParseSpy = vi.spyOn(Date, 'parse');
+    const toLowerSpy = vi.spyOn(String.prototype, 'toLocaleLowerCase');
+
+    try {
+      dateParseSpy.mockClear();
+      sortRepositories(repos, 'updated', 'desc');
+      expect(dateParseSpy.mock.calls.length).toBeLessThanOrEqual(count);
+
+      dateParseSpy.mockClear();
+      sortRepositories(repos, 'starred', 'asc');
+      expect(dateParseSpy.mock.calls.length).toBeLessThanOrEqual(count);
+
+      dateParseSpy.mockClear();
+      sortRepositories(repos, 'created', 'desc');
+      expect(dateParseSpy.mock.calls.length).toBeLessThanOrEqual(count);
+
+      toLowerSpy.mockClear();
+      sortRepositories(repos, 'name', 'asc');
+      expect(toLowerSpy.mock.calls.length).toBeLessThanOrEqual(count);
+    } finally {
+      dateParseSpy.mockRestore();
+      toLowerSpy.mockRestore();
+    }
+  });
+
+  it('preserves exact ordering across all five sort modes, both directions, and full_name tie-breaker', () => {
+    const repos = [
+      makeRepo({
+        id: 1,
+        name: 'Bravo',
+        full_name: 'org-b/bravo',
+        stargazers_count: 100,
+        pushed_at: '2025-02-01T00:00:00Z',
+        starred_at: '2025-03-01T00:00:00Z',
+        created_at: '2023-01-01T00:00:00Z',
+      }),
+      makeRepo({
+        id: 2,
+        name: 'alpha',
+        full_name: 'org-a/alpha',
+        stargazers_count: 100,
+        pushed_at: '2025-03-01T00:00:00Z',
+        starred_at: '2025-01-01T00:00:00Z',
+        created_at: '2024-01-01T00:00:00Z',
+      }),
+      makeRepo({
+        id: 3,
+        name: 'charlie',
+        full_name: 'org-c/charlie',
+        stargazers_count: 300,
+        pushed_at: '2025-01-01T00:00:00Z',
+        starred_at: '2025-02-01T00:00:00Z',
+        created_at: '2022-01-01T00:00:00Z',
+      }),
+    ];
+
+    expect(sortRepositories(repos, 'stars', 'desc').map((r) => r.id)).toEqual([3, 2, 1]);
+    expect(sortRepositories(repos, 'stars', 'asc').map((r) => r.id)).toEqual([2, 1, 3]);
+    expect(sortRepositories(repos, 'updated', 'desc').map((r) => r.id)).toEqual([2, 1, 3]);
+    expect(sortRepositories(repos, 'updated', 'asc').map((r) => r.id)).toEqual([3, 1, 2]);
+    expect(sortRepositories(repos, 'name', 'asc').map((r) => r.id)).toEqual([2, 1, 3]);
+    expect(sortRepositories(repos, 'name', 'desc').map((r) => r.id)).toEqual([3, 1, 2]);
+    expect(sortRepositories(repos, 'starred', 'desc').map((r) => r.id)).toEqual([1, 3, 2]);
+    expect(sortRepositories(repos, 'starred', 'asc').map((r) => r.id)).toEqual([2, 3, 1]);
+    expect(sortRepositories(repos, 'created', 'desc').map((r) => r.id)).toEqual([2, 1, 3]);
+    expect(sortRepositories(repos, 'created', 'asc').map((r) => r.id)).toEqual([3, 1, 2]);
   });
 });
 
