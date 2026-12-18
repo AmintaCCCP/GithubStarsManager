@@ -1,5 +1,9 @@
-import { BatchStarImportDialog } from './BatchStarImportDialog';
+import React, { Suspense } from 'react';
 import { useDesktopDeepLink } from '../features/repositories/hooks/useDesktopDeepLink';
+
+const LazyBatchStarImportDialog = React.lazy(() =>
+  import('./BatchStarImportDialog').then((module) => ({ default: module.BatchStarImportDialog }))
+);
 
 interface DeepLinkHostProps {
   hasHydrated: boolean;
@@ -17,12 +21,14 @@ export function DeepLinkHost({ hasHydrated }: DeepLinkHostProps) {
   }
 
   return (
-    <BatchStarImportDialog
-      isOpen
-      initialText={previewRequest.text}
-      autoPreview
-      requestKey={previewRequest.id}
-      onClose={closePreview}
-    />
+    <Suspense fallback={null}>
+      <LazyBatchStarImportDialog
+        isOpen
+        initialText={previewRequest.text}
+        autoPreview
+        requestKey={previewRequest.id}
+        onClose={closePreview}
+      />
+    </Suspense>
   );
 }

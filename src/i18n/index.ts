@@ -1,5 +1,6 @@
 import i18next, { type i18n as I18nInstance } from 'i18next';
 import { desktopBridge } from '../services/electronProxy';
+import { ensureDateFnsLocaleLoaded } from './format';
 import {
   APP_LANGUAGES,
   FALLBACK_LANGUAGE,
@@ -45,19 +46,23 @@ void i18next.init({
   returnEmptyString: false,
 });
 
-/** 装载某语言的全部命名空间资源（幂等）。 */
+/** 装载某语言的全部命名空间资源与对应 date-fns locale（幂等）。 */
 export async function ensureLanguageLoaded(language: AppLanguage): Promise<void> {
-  if (loadedLanguages.has(language)) return;
+  if (loadedLanguages.has(language)) {
+    await ensureDateFnsLocaleLoaded(language);
+    return;
+  }
   const prefix = `/locales/${language}/`;
   const entries = Object.entries(localeModules).filter(([filePath]) => filePath.includes(prefix));
-  await Promise.all(
-    entries.map(async ([filePath, loader]) => {
+  await Promise.all([
+    ...entries.map(async ([filePath, loader]) => {
       const namespace = filePath.slice(filePath.lastIndexOf('/') + 1).replace(/\.json$/, '');
       if (!(I18N_NAMESPACES as readonly string[]).includes(namespace)) return;
       const module = await loader();
       i18next.addResourceBundle(language, namespace, module.default, true, true);
     }),
-  );
+    ensureDateFnsLocaleLoaded(language),
+  ]);
   loadedLanguages.add(language);
 }
 
@@ -75,7 +80,11 @@ let languageSwitchSeq = 0;
 
 export async function changeAppLanguage(language: AppLanguage): Promise<void> {
   const requestId = ++languageSwitchSeq;
-  await Promise.all([ensureLanguageLoaded(language), ensureLanguageLoaded(FALLBACK_LANGUAGE)]);
+  await Promise.all([
+    ensureLanguageLoaded(language),
+    ensureLanguageLoaded(FALLBACK_LANGUAGE),
+    ensureDateFnsLocaleLoaded(language),
+  ]);
   // 快速连续切换时仅应用最后一次请求，避免旧请求晚到覆盖新语言
   if (requestId !== languageSwitchSeq) return;
   await i18next.changeLanguage(language);

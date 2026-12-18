@@ -12,26 +12,13 @@ import { logger } from './services/logger';
 import { installFetchCapture } from './services/fetchCapture';
 import { installDiagnosticsBridge } from './services/diagnosticsBridge';
 import { installGlobalErrorHandlers } from './services/globalErrorHandlers';
-import { ensureThemeStyleTag } from './lib/themePresets';
+import { ensureThemeStyleTag, observeInterFontAttribute } from './lib/themePresets';
 import { useAppStore } from './store/useAppStore';
 import { ensureLanguageLoaded, FALLBACK_LANGUAGE } from './i18n';
 
-// Self-hosted webfonts used by built-in theme presets (families load on demand).
-import '@fontsource-variable/open-sans';
-import '@fontsource-variable/inter';
-import '@fontsource-variable/outfit';
-import '@fontsource-variable/geist';
-import '@fontsource-variable/geist-mono';
-import '@fontsource-variable/montserrat';
-import '@fontsource-variable/dm-sans';
-import '@fontsource-variable/plus-jakarta-sans';
+// Self-hosted monospace webfont for the base --font-mono token;
+// preset-specific and optional UI fonts (paper / inter) load on demand.
 import '@fontsource-variable/jetbrains-mono';
-import '@fontsource-variable/fira-code';
-import '@fontsource/ibm-plex-mono';
-import '@fontsource/space-mono';
-import '@fontsource/merriweather';
-import '@fontsource/lora';
-import '@fontsource/playfair-display';
 
 logger.info('app', 'Main.tsx loading');
 
@@ -52,6 +39,7 @@ const bootstrap = async (): Promise<void> => {
     // Theme preset rules must exist before React renders so a persisted
     // non-default theme applies on first paint after hydration.
     ensureThemeStyleTag();
+    observeInterFontAttribute();
 
     // 首帧前装载初始语言包与回退语言包，避免界面闪现 i18n key。
     // 持久化语言在水合完成后由 App 的 language 副作用切换。
