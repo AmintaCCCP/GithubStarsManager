@@ -775,6 +775,7 @@ export async function indexAllRepos(
     onProgress?: (progress: IndexProgress) => void;
     signal?: AbortSignal;
     readmeFetcher?: (owner: string, repo: string, signal?: AbortSignal) => Promise<string>;
+    readmeBatchFetcher?: (fullNames: string[], signal?: AbortSignal) => Promise<Map<string, string>>;
     indexMode?: 'description' | 'readme';
     readmeMaxChars?: number;
     incremental?: boolean;
@@ -787,7 +788,17 @@ export async function indexAllRepos(
     currentFormatVersion?: number;
   } = {}
 ): Promise<{ indexed: number; skipped: number; errors: number; error?: string; indexedRepoIds: number[] }> {
-  const { batchSize = 32, onProgress, signal, readmeFetcher, indexMode = 'readme', readmeMaxChars = 6000, incremental, onRepoIndexed } = options;
+  const {
+    batchSize = 32,
+    onProgress,
+    signal,
+    readmeFetcher,
+    readmeBatchFetcher,
+    indexMode = 'readme',
+    readmeMaxChars = 6000,
+    incremental,
+    onRepoIndexed,
+  } = options;
 
   if (!Number.isInteger(batchSize) || batchSize <= 0) {
     throw new Error('batchSize must be a positive integer');
@@ -802,35 +813,69 @@ export async function indexAllRepos(
   let lastError = '';
   const indexedRepoIds: number[] = [];
 
-  // 仅在 readme 模式下获取 README 内容
-  const shouldFetchReadme = indexMode === 'readme' && readmeFetcher;
-  const readmeCache = new Map<string, string>();
-  if (shouldFetchReadme) {
-    const CONCURRENCY = 5;
-    let completed = 0;
+  // 仅在 readme 模式下按批流式获取 README，避免整库预抓取和全量 readmeCache 常驻内存
+  const shouldFetchReadme = indexMode === 'readme' && Boolean(readmeBatchFetcher || readmeFetcher);
+  let fetchedReadmes = 0;
+  let uploadStarted = false;
+  let readmeFetchChain: Promise<void> = Promise.resolve();
 
-    for (let i = 0; i < indexable.length; i += CONCURRENCY) {
-      if (signal?.aborted) throw new Error('Aborted');
+  const isAbortReason = (err: unknown): boolean => (
+    Boolean(signal?.aborted)
+    || (err instanceof Error && (err.name === 'AbortError' || err.message === 'Aborted'))
+  );
 
-      const batch = indexable.slice(i, i + CONCURRENCY);
-      const results = await Promise.allSettled(
-        batch.map(async (repo) => {
-          const [owner, name] = repo.full_name.split('/');
-          const readme = await readmeFetcher(owner, name, signal);
-          return { fullName: repo.full_name, readme };
-        })
-      );
+  const fetchBatchReadmes = async (batch: Repository[]): Promise<Map<string, string>> => {
+    if (!shouldFetchReadme || batch.length === 0) {
+      return new Map();
+    }
+    if (signal?.aborted) throw new Error('Aborted');
 
-      for (const result of results) {
-        if (result.status === 'fulfilled' && result.value.readme) {
-          readmeCache.set(result.value.fullName, result.value.readme);
+    if (readmeBatchFetcher) {
+      try {
+        const fetched = await readmeBatchFetcher(batch.map((repo) => repo.full_name), signal);
+        if (signal?.aborted) throw new Error('Aborted');
+        return fetched;
+      } catch (err) {
+        if (isAbortReason(err)) throw new Error('Aborted');
+        if (!readmeFetcher) {
+          return new Map();
         }
       }
-
-      completed = Math.min(completed + batch.length, indexable.length);
-      onProgress?.({ phase: 'readme', done: completed, total: indexable.length });
     }
-  }
+
+    const batchReadmes = new Map<string, string>();
+    if (!readmeFetcher) return batchReadmes;
+
+    const REST_CONCURRENCY = 5;
+    let cursor = 0;
+    const workers = Array.from({ length: Math.min(REST_CONCURRENCY, batch.length) }, async () => {
+      while (cursor < batch.length) {
+        if (signal?.aborted) throw new Error('Aborted');
+        const repo = batch[cursor++];
+        const [owner, name] = repo.full_name.split('/');
+        try {
+          const readme = await readmeFetcher(owner, name, signal);
+          if (signal?.aborted) throw new Error('Aborted');
+          if (readme) {
+            batchReadmes.set(repo.full_name, readme);
+          }
+        } catch (err) {
+          if (isAbortReason(err)) throw new Error('Aborted');
+        }
+      }
+    });
+    await Promise.all(workers);
+    return batchReadmes;
+  };
+
+  const fetchBatchReadmesSerialized = (batch: Repository[]): Promise<Map<string, string>> => {
+    const run = readmeFetchChain.then(() => fetchBatchReadmes(batch));
+    readmeFetchChain = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  };
 
   const totalBatches = Math.ceil(indexable.length / batchSize);
   let completedBatches = 0;
@@ -840,7 +885,18 @@ export async function indexAllRepos(
 
   const runBatch = async (start: number): Promise<void> => {
     const batch = indexable.slice(start, start + batchSize);
-    const texts = batch.map(repo => buildEmbeddingText(repo, readmeCache.get(repo.full_name), readmeMaxChars));
+    let texts: string[];
+    if (shouldFetchReadme) {
+      const batchReadmes = await fetchBatchReadmesSerialized(batch);
+      if (signal?.aborted) throw new Error('Aborted');
+      fetchedReadmes = Math.min(fetchedReadmes + batch.length, indexable.length);
+      if (!uploadStarted) {
+        onProgress?.({ phase: 'readme', done: fetchedReadmes, total: indexable.length });
+      }
+      texts = batch.map(repo => buildEmbeddingText(repo, batchReadmes.get(repo.full_name), readmeMaxChars));
+    } else {
+      texts = batch.map(repo => buildEmbeddingText(repo, undefined, readmeMaxChars));
+    }
 
     try {
       // 1. 调用 Embedding API 生成向量（带二分拆分重试 + 单条失败隔离 + 截断重试）
@@ -875,6 +931,7 @@ export async function indexAllRepos(
       // 3. upsert 到 Worker（仅当有成功向量时）
       //    Vectorize upsert 是原子的，但用返回的 upserted 数量计数更严谨
       if (vectorizeVectors.length > 0) {
+        uploadStarted = true;
         onProgress?.({ phase: 'uploading', done: completedBatches + 1, total: totalBatches });
         const upsertResult = await vectorService.upsert(vectorizeVectors, signal);
         const upsertedCount = typeof upsertResult?.upserted === 'number'
@@ -910,9 +967,14 @@ export async function indexAllRepos(
       }
     } finally {
       completedBatches++;
+      uploadStarted = true;
       onProgress?.({ phase: 'embedding', done: completedBatches, total: totalBatches });
     }
   };
+
+  if (shouldFetchReadme && indexable.length > 0) {
+    onProgress?.({ phase: 'readme', done: 0, total: indexable.length });
+  }
 
   // 固定数量 worker 从同一个游标取批次：串行（concurrency=1）时与旧版完全一致
   let nextStart = 0;
