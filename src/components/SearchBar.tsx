@@ -7,12 +7,13 @@ import { useT } from '../i18n/useT';
 import { ErrorBoundary } from './ErrorBoundary';
 import { Input } from './ui/input';
 import React, { Suspense, useState, useEffect, useRef, useMemo } from 'react';
-import { Search, X, SlidersHorizontal, CheckCircle, Bell, BellOff, Bot, Edit3, Lock, Unlock, AlertCircle, ChevronDown, RefreshCw, Clock, ArrowDown, ArrowUp, History, Archive, Link2 } from 'lucide-react';
+import { Search, X, SlidersHorizontal, CheckCircle, Bell, BellOff, Bot, Edit3, Lock, Unlock, AlertCircle, AlertTriangle, ChevronDown, RefreshCw, Clock, ArrowDown, ArrowUp, History, Archive, Link2 } from 'lucide-react';
 import { getPlatformDisplayName, getPlatformIcon } from './platformMeta';
 import { useAppStore, getAllCategories } from '../store/useAppStore';
 import { scopedKey } from '../services/profileStorage';
 import { useShallow } from 'zustand/react/shallow';
 import { useSearchShortcuts } from '../hooks/useSearchShortcuts';
+import { NAVIGATE_SETTINGS_TAB_EVENT, PENDING_SETTINGS_TAB_KEY } from '../hooks/useWebHashRouting';
 import { useSearchActions } from '../features/repositories/hooks/useSearchActions';
 import { useDialog } from '../hooks/useDialog';
 import { isRepoCustomized } from '../utils/repoUtils';
@@ -21,6 +22,7 @@ import { buildActiveReleaseSourceIndex, isRepositoryTrackedInIndex } from '../ut
 import { NO_LICENSE_SENTINEL, normalizeLicense } from '../utils/licenseFilter';
 import { NumberInput } from './ui/NumberInput';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
+import { Alert } from './ui/alert';
 import { Button } from './ui/button';
 import {
   DropdownMenu,
@@ -95,6 +97,7 @@ export const SearchBar: React.FC = () => {
     releaseSourceSettings,
     activeAIConfig,
     language,
+    setCurrentView,
     setSearchFilters,
     setSearchResults,
     customCategories,
@@ -109,6 +112,7 @@ export const SearchBar: React.FC = () => {
     releaseSourceSettings: state.releaseSourceSettings,
     activeAIConfig: state.activeAIConfig,
     language: state.language,
+    setCurrentView: state.setCurrentView,
     setSearchFilters: state.setSearchFilters,
     setSearchResults: state.setSearchResults,
     customCategories: state.customCategories,
@@ -124,6 +128,8 @@ export const SearchBar: React.FC = () => {
   const {
     isSearching,
     searchPhase,
+    searchOutcome,
+    clearSearchOutcome,
     vectorScoreMapRef,
     skipNextTextSearchRef,
     aiSearch,
@@ -150,7 +156,10 @@ export const SearchBar: React.FC = () => {
     // 输入框已有未提交修改时不回写：异步到达的旧查询不得覆盖正在输入的内容
     if (searchQuery !== previousStoredQuery) return;
     setSearchQuery(searchFilters.query);
-  }, [searchFilters.query, searchQuery]);
+    if (!searchFilters.query.trim()) {
+      clearSearchOutcome();
+    }
+  }, [searchFilters.query, searchQuery, clearSearchOutcome]);
 
   const openGlobalChatHistory = () => {
     window.dispatchEvent(new CustomEvent('gsm:open-global-chat-history'));
@@ -478,15 +487,41 @@ export const SearchBar: React.FC = () => {
     await aiSearch(searchQuery, applyFilters);
   };
 
+  const handleRetryAISearch = async () => {
+    const activeQuery = searchQuery.trim() || searchFilters.query.trim();
+    if (!activeQuery) return;
+
+    setIsRealTimeSearch(false);
+    setShowSearchHistory(false);
+    setShowSuggestions(false);
+    await aiSearch(activeQuery, applyFilters);
+  };
+
+  const handleNavigateToAISettings = () => {
+    const targetTab = searchOutcome?.status === 'fallback' ? 'vectorSearch' : 'ai';
+    try {
+      sessionStorage.setItem(PENDING_SETTINGS_TAB_KEY, targetTab);
+    } catch {
+      // Ignore storage restrictions and still attempt view + event navigation.
+    }
+    setCurrentView?.('settings');
+    window.dispatchEvent(new CustomEvent(NAVIGATE_SETTINGS_TAB_EVENT, { detail: { tab: targetTab } }));
+  };
+
   const handleClearSearch = () => {
     setSearchQuery('');
     setIsRealTimeSearch(false);
+    clearSearchOutcome();
     setSearchFilters({ query: '' });
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
     setSearchQuery(value);
+
+    if (searchOutcome) {
+      clearSearchOutcome();
+    }
 
     if (!value.trim() && searchFilters.query) {
       setSearchFilters({ query: '' });
@@ -542,6 +577,7 @@ export const SearchBar: React.FC = () => {
   const handleHistoryItemClick = (historyQuery: string) => {
     setSearchQuery(historyQuery);
     setIsRealTimeSearch(false);
+    clearSearchOutcome();
     setSearchFilters({ query: historyQuery });
     setShowSearchHistory(false);
 
@@ -555,6 +591,7 @@ export const SearchBar: React.FC = () => {
   const handleSuggestionClick = (suggestion: string) => {
     setSearchQuery(suggestion);
     setIsRealTimeSearch(true);
+    clearSearchOutcome();
     setShowSuggestions(false);
   };
 
@@ -651,6 +688,7 @@ export const SearchBar: React.FC = () => {
   const clearFilters = () => {
     setSearchQuery('');
     setIsRealTimeSearch(false);
+    clearSearchOutcome();
     setSearchFilters({
       query: '',
       tags: [],
@@ -733,6 +771,16 @@ export const SearchBar: React.FC = () => {
       setShowFilters(prev => !prev);
     },
   });
+
+  const showSearchOutcomeBanner = Boolean(
+    searchOutcome
+    && (searchOutcome.status === 'fallback' || searchOutcome.status === 'error')
+    && searchOutcome.reason,
+  );
+  const isSearchOutcomeError = searchOutcome?.status === 'error';
+  const showSearchStatusIndicator = Boolean(
+    searchQuery && (isRealTimeSearch || (searchFilters.query && !showSearchOutcomeBanner)),
+  );
 
   return (
     <TooltipProvider>
@@ -904,8 +952,67 @@ export const SearchBar: React.FC = () => {
         </div>
       </div>
 
+      {/* Search Fallback / Error Banner */}
+      {showSearchOutcomeBanner && searchOutcome?.reason && (
+        <Alert
+          variant={isSearchOutcomeError ? 'destructive' : 'warning'}
+          role={isSearchOutcomeError ? 'alert' : 'status'}
+          className="flex flex-wrap items-center justify-between gap-2.5 rounded-md px-3 py-2 text-label-sm sm:flex-nowrap"
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            {isSearchOutcomeError ? (
+              <AlertCircle className="size-4 shrink-0 text-destructive" aria-hidden="true" />
+            ) : (
+              <AlertTriangle className="size-4 shrink-0 text-status-amber" aria-hidden="true" />
+            )}
+            <span className="truncate sm:whitespace-normal">{searchOutcome.reason}</span>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleRetryAISearch}
+              disabled={isSearching || !(searchQuery.trim() || searchFilters.query.trim())}
+              className={
+                isSearchOutcomeError
+                  ? 'h-7 gap-1.5 rounded border-destructive/35 bg-destructive/10 px-2.5 text-label-sm text-foreground hover:bg-destructive/20'
+                  : 'h-7 gap-1.5 rounded border-warning/35 bg-warning/10 px-2.5 text-label-sm text-foreground hover:bg-warning/20'
+              }
+            >
+              <RefreshCw className="size-3" aria-hidden="true" />
+              <span>{t('searchBar.retry-search')}</span>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={handleNavigateToAISettings}
+              className={
+                isSearchOutcomeError
+                  ? 'h-7 px-2 text-label-sm font-medium text-destructive hover:bg-transparent hover:text-destructive hover:underline'
+                  : 'h-7 px-2 text-label-sm font-medium text-status-amber hover:bg-transparent hover:text-status-amber hover:underline'
+              }
+            >
+              {t('searchBar.ai-settings')}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={clearSearchOutcome}
+              aria-label={t('searchBar.dismiss-search-notice')}
+              title={t('searchBar.dismiss-search-notice')}
+              className="size-6 rounded text-secondary hover:bg-fill-hover hover:text-foreground"
+            >
+              <X className="size-3.5" aria-hidden="true" />
+            </Button>
+          </div>
+        </Alert>
+      )}
+
       {/* Search Status Indicator */}
-      {searchQuery && (
+      {showSearchStatusIndicator && (
         <div className="app-command-status flex flex-wrap items-center justify-between gap-2 text-label-sm">
           <div className="flex items-center gap-1.5">
             {isRealTimeSearch ? (

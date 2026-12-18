@@ -366,7 +366,10 @@
     "show-only-repositories-pushed-within-the-last-12": "Показывать только репозитории с пушем за последние 12 месяцев",
     "pushed-in-12-months": "Пуш за 12 месяцев",
     "show-only-repositories-without-a-declared-licens": "Показывать только репозитории без объявленной лицензии",
-    "no-declared-license": "Лицензия не объявлена"
+    "no-declared-license": "Лицензия не объявлена",
+    "retry-search": "Повторить",
+    "ai-settings": "Настройки ИИ",
+    "dismiss-search-notice": "Закрыть уведомление"
   },
   "searchDemo": {
     "search-feature-upgrade": "Обновление функции поиска",

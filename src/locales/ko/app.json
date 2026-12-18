@@ -366,7 +366,10 @@
     "show-only-repositories-pushed-within-the-last-12": "최근 12개월 이내에 푸시된 저장소만 표시",
     "pushed-in-12-months": "12개월 내 푸시",
     "show-only-repositories-without-a-declared-licens": "라이선스가 선언되지 않은 저장소만 표시",
-    "no-declared-license": "라이선스 미선언"
+    "no-declared-license": "라이선스 미선언",
+    "retry-search": "다시 시도",
+    "ai-settings": "AI 설정",
+    "dismiss-search-notice": "알림 닫기"
   },
   "searchDemo": {
     "search-feature-upgrade": "검색 기능 업그레이드",

@@ -292,7 +292,12 @@
     "sync-failed-please-check-your-network-connection": "Error de sincronización. Verifique su conexión de red o vuelva a intentarlo más tarde.",
     "list-sync-new-categories_one": " ({{count}} categoría nueva creada)",
     "list-sync-new-categories_other": " ({{count}} categorías nuevas creadas)",
-    "list-sync-complete": "Se sincronizaron {{lists}} listas ({{newCount}} categorías nuevas creadas)."
+    "list-sync-complete": "Se sincronizaron {{lists}} listas ({{newCount}} categorías nuevas creadas).",
+    "vector-fallback-unavailable": "Búsqueda vectorial no disponible; se muestran resultados por palabras clave.",
+    "vector-fallback-embedding-failed": "Búsqueda vectorial no disponible (error del servicio de embeddings); se muestran resultados por palabras clave.",
+    "vector-fallback-dense-failed": "Búsqueda vectorial no disponible (error del índice vectorial); se muestran resultados por palabras clave.",
+    "vector-fallback-no-matches": "La búsqueda vectorial no encontró coincidencias semánticas; se muestran resultados por palabras clave.",
+    "search-unexpected-error": "La búsqueda falló debido a un error inesperado. Inténtalo de nuevo."
   },
   "repositoryHealthPanel": {
     "activity": "Actividad",

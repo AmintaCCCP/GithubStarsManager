@@ -292,7 +292,12 @@
     "sync-failed-please-check-your-network-connection": "Sync failed. Please check your network connection or try again later.",
     "list-sync-new-categories_one": " ({{count}} new category created)",
     "list-sync-new-categories_other": " ({{count}} new categories created)",
-    "list-sync-complete": "Synced {{lists}} lists ({{newCount}} new categories created)."
+    "list-sync-complete": "Synced {{lists}} lists ({{newCount}} new categories created).",
+    "vector-fallback-unavailable": "Vector search unavailable — showing keyword results.",
+    "vector-fallback-embedding-failed": "Vector search unavailable (embedding service failed) — showing keyword results.",
+    "vector-fallback-dense-failed": "Vector search unavailable (vector index error) — showing keyword results.",
+    "vector-fallback-no-matches": "Vector search returned no semantic matches — showing keyword results.",
+    "search-unexpected-error": "Search failed due to an unexpected error. Please try again."
   },
   "repositoryHealthPanel": {
     "activity": "Activity",

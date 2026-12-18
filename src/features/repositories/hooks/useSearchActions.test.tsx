@@ -279,6 +279,113 @@ describe('useSearchActions.aiSearch (vector pipeline)', () => {
     expect(storeState.setSearchResults).not.toHaveBeenCalled();
     expect(storeState.setSearchFilters).not.toHaveBeenCalled();
     expect(result.current.isSearching).toBe(false);
+    expect(result.current.searchOutcome).toBeNull();
+  });
+
+  it('records vector searchOutcome on healthy vector search and clears it via clearSearchOutcome', async () => {
+    mocks.runVectorSearchPipeline.mockResolvedValue({
+      repositories: [storeState.repositories[0]],
+      scoreMap: new Map([['1', 1]]),
+      diagnostics: {},
+      degradation: {
+        degraded: false,
+        fallbackToKeyword: false,
+        reason: null,
+        rawEmbeddingFailed: false,
+        idealEmbeddingFailed: false,
+        rawDenseFailed: false,
+        idealDenseFailed: false,
+        emptyFusedRecall: false,
+      },
+    });
+
+    const { result } = renderHook(() => useSearchActions());
+    await act(async () => { await result.current.aiSearch('foo', identity); });
+    expect(result.current.searchOutcome).toEqual({ status: 'vector', reason: null });
+
+    act(() => { result.current.clearSearchOutcome(); });
+    expect(result.current.searchOutcome).toBeNull();
+  });
+
+  it('records fallback searchOutcome when pipeline returns fallbackToKeyword degradation', async () => {
+    mocks.runVectorSearchPipeline.mockResolvedValue({
+      repositories: [],
+      scoreMap: new Map(),
+      diagnostics: {},
+      degradation: {
+        degraded: true,
+        fallbackToKeyword: true,
+        reason: 'embedding_failed',
+        rawEmbeddingFailed: true,
+        idealEmbeddingFailed: false,
+        rawDenseFailed: false,
+        idealDenseFailed: false,
+        emptyFusedRecall: true,
+      },
+    });
+    mocks.searchRepositoriesWithSelection.mockResolvedValue([storeState.repositories[0]]);
+
+    const { result } = renderHook(() => useSearchActions());
+    await act(async () => { await result.current.aiSearch('foo', identity); });
+
+    expect(mocks.searchRepositoriesWithSelection).toHaveBeenCalledTimes(1);
+    expect(result.current.searchOutcome).toEqual({
+      status: 'fallback',
+      reason: '向量搜索不可用（向量模型请求失败），已切换为关键词搜索结果。',
+    });
+  });
+
+  it('records fallback searchOutcome when pipeline throws a non-abort error', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      mocks.runVectorSearchPipeline.mockRejectedValue(new Error('worker 502'));
+      mocks.searchRepositoriesWithSelection.mockResolvedValue([storeState.repositories[0]]);
+
+      const { result } = renderHook(() => useSearchActions());
+      await act(async () => { await result.current.aiSearch('foo', identity); });
+
+      expect(result.current.searchOutcome).toEqual({
+        status: 'fallback',
+        reason: '向量搜索不可用，已切换为关键词搜索结果。',
+      });
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  it('shows an error toast and records error searchOutcome on unexpected non-abort failure', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      mocks.runVectorSearchPipeline.mockResolvedValue({
+        repositories: [storeState.repositories[0]],
+        scoreMap: new Map([['1', 1]]),
+        diagnostics: {},
+      });
+
+      const { result } = renderHook(() => useSearchActions());
+      await act(async () => {
+        await result.current.aiSearch('foo', () => {
+          throw new Error('unexpected filter crash');
+        });
+      });
+
+      expect(mocks.toast).toHaveBeenCalledWith('搜索遇到意外错误，请重试。', 'error');
+      expect(result.current.searchOutcome).toEqual({
+        status: 'error',
+        reason: '搜索遇到意外错误，请重试。',
+      });
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  it('does not set fallback/error outcome or show error toast when aborted', async () => {
+    mocks.runVectorSearchPipeline.mockRejectedValue(new DOMException('cancel', 'AbortError'));
+    const { result } = renderHook(() => useSearchActions());
+    await act(async () => { await result.current.aiSearch('foo', identity); });
+
+    expect(result.current.searchOutcome).toBeNull();
+    expect(mocks.toast).not.toHaveBeenCalled();
   });
 });
 

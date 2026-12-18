@@ -477,5 +477,126 @@ describe('vectorSearchPipeline', () => {
     if (item.denseMatches.length >= 3) expect(rerankMock).toHaveBeenCalledTimes(1);
     else expect(rerankMock).not.toHaveBeenCalled();
     expect(result?.repositories.map(repo => String(repo.id))).toEqual(item.expectedTopIds);
+    expect(result?.degradation).toMatchObject({
+      degraded: false,
+      fallbackToKeyword: false,
+      reason: null,
+    });
+  });
+
+  it('returns structured degradation metadata when raw embedding fails and fused recall is empty', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    try {
+      const result = await runVectorSearchPipeline({
+        query: 'nonexistent-query-xyz',
+        repositories: [makeRepo({ id: 1, full_name: 'acme/other', description: 'unrelated' })],
+        vectorConfig: {
+          enabled: true,
+          workerUrl: 'https://worker',
+          authToken: 'token',
+          embeddingConfigId: 'emb',
+          indexMode: 'description',
+          readmeMaxChars: 6000,
+          enableHyDE: false,
+          enableReranking: false,
+        },
+        embeddingConfig: {} as never,
+        aiService: null,
+        embeddingClient: { embed: vi.fn().mockRejectedValue(new Error('embed 503')) } as unknown as EmbeddingClient,
+        vectorService: { query: vi.fn() } as unknown as VectorSearchService,
+        crossEncoder: null,
+        signal: new AbortController().signal,
+      });
+
+      expect(result).not.toBeNull();
+      expect(result?.repositories).toEqual([]);
+      expect(result?.degradation).toEqual({
+        degraded: true,
+        fallbackToKeyword: true,
+        reason: 'embedding_failed',
+        rawEmbeddingFailed: true,
+        idealEmbeddingFailed: false,
+        rawDenseFailed: false,
+        idealDenseFailed: false,
+        emptyFusedRecall: true,
+      });
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('returns dense_recall_failed degradation metadata when vector worker query throws', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    try {
+      const result = await runVectorSearchPipeline({
+        query: 'readme skill',
+        repositories: [makeRepo({ id: 1, full_name: 'acme/readme-skill', ai_tags: ['skill'] })],
+        vectorConfig: {
+          enabled: true,
+          workerUrl: 'https://worker',
+          authToken: 'token',
+          embeddingConfigId: 'emb',
+          indexMode: 'description',
+          readmeMaxChars: 6000,
+          enableHyDE: false,
+          enableReranking: false,
+        },
+        embeddingConfig: {} as never,
+        aiService: null,
+        embeddingClient: { embed: vi.fn().mockResolvedValue([[0.1, 0.2]]) } as unknown as EmbeddingClient,
+        vectorService: { query: vi.fn().mockRejectedValue(new Error('worker unreachable')) } as unknown as VectorSearchService,
+        crossEncoder: null,
+        signal: new AbortController().signal,
+      });
+
+      expect(result?.repositories.map(repo => repo.id)).toEqual([1]);
+      expect(result?.degradation).toEqual({
+        degraded: true,
+        fallbackToKeyword: false,
+        reason: 'dense_recall_failed',
+        rawEmbeddingFailed: false,
+        idealEmbeddingFailed: false,
+        rawDenseFailed: true,
+        idealDenseFailed: false,
+        emptyFusedRecall: false,
+      });
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('returns empty_recall degradation metadata when dense recall and fused recall are empty', async () => {
+    const result = await runVectorSearchPipeline({
+      query: 'nonexistent-query-xyz',
+      repositories: [makeRepo({ id: 1, full_name: 'acme/other', description: 'unrelated' })],
+      vectorConfig: {
+        enabled: true,
+        workerUrl: 'https://worker',
+        authToken: 'token',
+        embeddingConfigId: 'emb',
+        indexMode: 'description',
+        readmeMaxChars: 6000,
+        enableHyDE: false,
+        enableReranking: false,
+      },
+      embeddingConfig: {} as never,
+      aiService: null,
+      embeddingClient: { embed: vi.fn().mockResolvedValue([[0.1, 0.2]]) } as unknown as EmbeddingClient,
+      vectorService: { query: vi.fn().mockResolvedValue([]) } as unknown as VectorSearchService,
+      crossEncoder: null,
+      signal: new AbortController().signal,
+    });
+
+    expect(result?.repositories).toEqual([]);
+    expect(result?.degradation).toEqual({
+      degraded: true,
+      fallbackToKeyword: true,
+      reason: 'empty_recall',
+      rawEmbeddingFailed: false,
+      idealEmbeddingFailed: false,
+      rawDenseFailed: false,
+      idealDenseFailed: false,
+      emptyFusedRecall: true,
+    });
   });
 });

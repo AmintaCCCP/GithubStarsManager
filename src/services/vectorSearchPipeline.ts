@@ -47,6 +47,22 @@ export type GradedRerankResult =
   | { status: 'empty'; grades: Map<number, RelevanceGrade> }
   | { status: 'invalid'; grades: Map<number, RelevanceGrade> };
 
+export type VectorSearchDegradationReason =
+  | 'embedding_failed'
+  | 'dense_recall_failed'
+  | 'empty_recall';
+
+export interface VectorSearchDegradation {
+  degraded: boolean;
+  fallbackToKeyword: boolean;
+  reason: VectorSearchDegradationReason | null;
+  rawEmbeddingFailed: boolean;
+  idealEmbeddingFailed: boolean;
+  rawDenseFailed: boolean;
+  idealDenseFailed: boolean;
+  emptyFusedRecall: boolean;
+}
+
 export interface VectorSearchPipelineResult {
   repositories: Repository[];
   scoreMap: Map<string, number>;
@@ -66,6 +82,7 @@ export interface VectorSearchPipelineResult {
       number
     >>;
   };
+  degradation?: VectorSearchDegradation;
 }
 
 export const RECALL_TOP_K = 50;
@@ -648,15 +665,30 @@ export async function runVectorSearchPipeline(
     : Promise.resolve(null);
 
   options.onPhase?.('embedding');
+  let rawEmbeddingFailed = false;
+  let rawDenseFailed = false;
+  let idealEmbeddingFailed = false;
+  let idealDenseFailed = false;
+
   const rawEmbeddingStarted = Date.now();
   const rawEmbeddingPromise = withBudget(
     stageSignal => options.embeddingClient.embed([query], 'query', stageSignal),
     EMBEDDING_TIMEOUT_MS,
     signal,
     [],
-  ).finally(() => {
-    timingsMs.rawEmbedding = Date.now() - rawEmbeddingStarted;
-  });
+    () => {
+      rawEmbeddingFailed = true;
+    },
+  )
+    .finally(() => {
+      timingsMs.rawEmbedding = Date.now() - rawEmbeddingStarted;
+    })
+    .catch(error => {
+      if (isAbortError(error)) throw error;
+      rawEmbeddingFailed = true;
+      logger.warn('vector-search', 'Raw embedding or dense recall failed, continuing without it', { error });
+      return [];
+    });
 
   let rawDenseStarted = 0;
   const rawDensePromise = rawEmbeddingPromise
@@ -672,6 +704,9 @@ export async function runVectorSearchPipeline(
         WORKER_TIMEOUT_MS,
         signal,
         [],
+        () => {
+          rawDenseFailed = true;
+        },
       );
     })
     .finally(() => {
@@ -679,6 +714,7 @@ export async function runVectorSearchPipeline(
     })
     .catch(error => {
       if (isAbortError(error)) throw error;
+      rawDenseFailed = true;
       logger.warn('vector-search', 'Raw embedding or dense recall failed, continuing without it', { error });
       return [];
     });
@@ -701,9 +737,19 @@ export async function runVectorSearchPipeline(
           EMBEDDING_TIMEOUT_MS,
           signal,
           [],
-        ).finally(() => {
-          timingsMs.idealEmbedding = Date.now() - idealEmbeddingStarted;
-        });
+          () => {
+            idealEmbeddingFailed = true;
+          },
+        )
+          .finally(() => {
+            timingsMs.idealEmbedding = Date.now() - idealEmbeddingStarted;
+          })
+          .catch(error => {
+            if (isAbortError(error)) throw error;
+            idealEmbeddingFailed = true;
+            logger.warn('vector-search', 'Ideal embedding or dense recall failed, continuing without it', { error });
+            return [];
+          });
       })()
         .then(vectors => {
           if (!vectors[0]) return [];
@@ -717,12 +763,16 @@ export async function runVectorSearchPipeline(
             WORKER_TIMEOUT_MS,
             signal,
             [],
+            () => {
+              idealDenseFailed = true;
+            },
           ).finally(() => {
             timingsMs.idealDense = Date.now() - started;
           });
         })
         .catch(error => {
           if (isAbortError(error)) throw error;
+          idealDenseFailed = true;
           logger.warn('vector-search', 'Ideal embedding or dense recall failed, continuing without it', { error });
           return [];
         })
@@ -743,7 +793,50 @@ export async function runVectorSearchPipeline(
   const structured = rankStructuredCandidates(repositories, analysis, query);
   const fused = fuseCandidates({ rawMatches, idealMatches, lexical, structured })
     .slice(0, RECALL_TOP_K);
-  if (fused.length === 0) return null;
+
+  const embeddingFailed = rawEmbeddingFailed || idealEmbeddingFailed;
+  const denseFailed = rawDenseFailed || idealDenseFailed;
+  const emptyDenseRecall = rawMatches.length === 0 && idealMatches.length === 0;
+  const emptyFusedRecall = fused.length === 0;
+  const degraded = embeddingFailed || denseFailed || emptyDenseRecall || emptyFusedRecall;
+  const reason: VectorSearchDegradationReason | null = embeddingFailed
+    ? 'embedding_failed'
+    : denseFailed
+      ? 'dense_recall_failed'
+      : (emptyDenseRecall || emptyFusedRecall)
+        ? 'empty_recall'
+        : null;
+  const degradation: VectorSearchDegradation = {
+    degraded,
+    fallbackToKeyword: emptyFusedRecall,
+    reason,
+    rawEmbeddingFailed,
+    idealEmbeddingFailed,
+    rawDenseFailed,
+    idealDenseFailed,
+    emptyFusedRecall,
+  };
+
+  if (emptyFusedRecall) {
+    return {
+      repositories: [],
+      scoreMap: new Map(),
+      diagnostics: {
+        analysisUsed: Boolean(analysis),
+        rawDenseCount: rawMatches.length,
+        idealDenseCount: idealMatches.length,
+        lexicalCount: lexical.length,
+        structuredCount: structured.length,
+        fusedCount: 0,
+        crossEncoderUsed: false,
+        crossEncoderPartial: false,
+        llmStatus: 'skipped',
+        fallback: 'none',
+        timingsMs,
+      },
+      degradation,
+    };
+  }
 
   const finished = await finishRankedCandidates({
     fused,
@@ -782,5 +875,6 @@ export async function runVectorSearchPipeline(
       ...finished.diagnostics,
       timingsMs,
     },
+    degradation,
   };
 }

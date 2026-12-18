@@ -366,7 +366,10 @@
     "show-only-repositories-pushed-within-the-last-12": "Show only repositories pushed within the last 12 months",
     "pushed-in-12-months": "Pushed in 12 months",
     "show-only-repositories-without-a-declared-licens": "Show only repositories without a declared license",
-    "no-declared-license": "No declared license"
+    "no-declared-license": "No declared license",
+    "retry-search": "Retry",
+    "ai-settings": "AI Settings",
+    "dismiss-search-notice": "Dismiss notice"
   },
   "searchDemo": {
     "search-feature-upgrade": "Search Feature Upgrade",
