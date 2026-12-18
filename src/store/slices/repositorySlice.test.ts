@@ -527,3 +527,91 @@ describe('pushCategoriesToLists 预 diff 与受控并发写入', () => {
     errorSpy.mockRestore();
   });
 });
+
+describe('batched repository slice mutations', () => {
+  it('updateRepositoriesMetadata preserves unchanged searchResults and similarView references', () => {
+    const repo1 = makeRepo({ id: 1, name: 'one', full_name: 'owner/one' });
+    const repo2 = makeRepo({ id: 2, name: 'two', full_name: 'owner/two' });
+    const searchResults = [repo2];
+    const similarResults = [repo2];
+    const similarView = {
+      active: true,
+      anchorRepoFullName: 'owner/anchor',
+      anchorRepoName: 'anchor',
+      similarResults,
+      originalSearchResults: searchResults,
+      originalSearchFilters: initialSearchFilters,
+    };
+
+    const state: Record<string, unknown> = {
+      repositories: [repo1, repo2],
+      searchResults,
+      similarView,
+    };
+    const set = (partial: unknown) => {
+      const next = typeof partial === 'function'
+        ? (partial as (current: Record<string, unknown>) => Record<string, unknown>)(state)
+        : partial as Record<string, unknown>;
+      if (next !== state) {
+        Object.assign(state, next);
+      }
+    };
+    const slice = createRepositorySlice(set as never, (() => state) as never);
+
+    slice.updateRepositoriesMetadata([{ id: 1, patch: { custom_category: 'Tools' } }]);
+
+    expect((state.repositories as Repository[])[0].custom_category).toBe('Tools');
+    expect(state.searchResults).toBe(searchResults);
+    expect(state.similarView).toBe(similarView);
+    expect((state.similarView as typeof similarView).similarResults).toBe(similarResults);
+  });
+
+  it('deleteRepositories filters all slices in one pass and is a no-op for empty input', () => {
+    const repo1 = makeRepo({ id: 1, name: 'one', full_name: 'owner/one' });
+    const repo2 = makeRepo({ id: 2, name: 'two', full_name: 'owner/two' });
+    const repo3 = makeRepo({ id: 3, name: 'three', full_name: 'owner/three' });
+    const release1 = { id: 101, repository: { id: 1, full_name: 'owner/one', name: 'one' } };
+    const release2 = { id: 102, repository: { id: 2, full_name: 'owner/two', name: 'two' } };
+    const release3 = { id: 103, repository: { id: 3, full_name: 'owner/three', name: 'three' } };
+
+    const state: Record<string, unknown> = {
+      repositories: [repo1, repo2, repo3],
+      searchResults: [repo1, repo3],
+      similarView: {
+        active: true,
+        anchorRepoFullName: 'owner/anchor',
+        anchorRepoName: 'anchor',
+        similarResults: [repo2, repo3],
+        originalSearchResults: [repo1, repo3],
+        originalSearchFilters: initialSearchFilters,
+      },
+      releases: [release1, release2, release3],
+      releaseSubscriptions: new Set([1, 2, 3]),
+      readReleases: new Set([101, 102, 103]),
+    };
+
+    let transitions = 0;
+    const set = (partial: unknown) => {
+      const next = typeof partial === 'function'
+        ? (partial as (current: Record<string, unknown>) => Record<string, unknown>)(state)
+        : partial as Record<string, unknown>;
+      if (next !== state) {
+        transitions++;
+        Object.assign(state, next);
+      }
+    };
+    const slice = createRepositorySlice(set as never, (() => state) as never);
+
+    slice.deleteRepositories([]);
+    expect(transitions).toBe(0);
+
+    slice.deleteRepositories([1, 2]);
+    expect(transitions).toBe(1);
+    expect((state.repositories as Repository[]).map(r => r.id)).toEqual([3]);
+    expect((state.searchResults as Repository[]).map(r => r.id)).toEqual([3]);
+    expect(((state.similarView as { similarResults: Repository[] }).similarResults).map(r => r.id)).toEqual([3]);
+    expect((state.releases as Array<{ id: number }>).map(r => r.id)).toEqual([103]);
+    expect(Array.from(state.releaseSubscriptions as Set<number>)).toEqual([3]);
+    expect(Array.from(state.readReleases as Set<number>)).toEqual([103]);
+  });
+});

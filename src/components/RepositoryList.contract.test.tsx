@@ -113,7 +113,9 @@ type StoreState = {
   isLoading: boolean;
   setLoading: (loading: boolean) => void;
   updateRepository: ReturnType<typeof vi.fn>;
+  updateRepositoriesMetadata: ReturnType<typeof vi.fn>;
   deleteRepository: ReturnType<typeof vi.fn>;
+  deleteRepositories: ReturnType<typeof vi.fn>;
   language: 'zh' | 'en';
   customCategories: never[];
   hiddenDefaultCategoryIds: never[];
@@ -123,6 +125,7 @@ type StoreState = {
   setAnalysisProgress: (progress: { current: number; total: number }) => void;
   searchFilters: { query: string };
   toggleReleaseSubscription: ReturnType<typeof vi.fn>;
+  batchSubscribeReleases: ReturnType<typeof vi.fn>;
   batchUnsubscribeReleases: ReturnType<typeof vi.fn>;
   releaseSubscriptions: Set<number>;
   similarView: null;
@@ -185,7 +188,9 @@ beforeEach(() => {
     isLoading: false,
     setLoading: (isLoading) => setStoreState({ isLoading }),
     updateRepository: vi.fn(),
+    updateRepositoriesMetadata: vi.fn(),
     deleteRepository: vi.fn(),
+    deleteRepositories: vi.fn(),
     language: 'zh',
     customCategories: [],
     hiddenDefaultCategoryIds: [],
@@ -195,6 +200,7 @@ beforeEach(() => {
     setAnalysisProgress: (analysisProgress) => setStoreState({ analysisProgress }),
     searchFilters: { query: '' },
     toggleReleaseSubscription: vi.fn(),
+    batchSubscribeReleases: vi.fn(),
     batchUnsubscribeReleases: vi.fn(),
     releaseSubscriptions: new Set(),
     similarView: null,
@@ -284,20 +290,25 @@ describe('RepositoryList repository workflow contracts', () => {
     await user.click(screen.getByRole('button', { name: 'contract-run-restore' }));
     await user.click(await screen.findByRole('button', { name: 'contract-confirm-restore' }));
 
-    await waitFor(() => expect(storeState.updateRepository).toHaveBeenCalledTimes(1));
-    expect(storeState.updateRepository).toHaveBeenCalledWith(expect.objectContaining({
-      id: repository.id,
-      custom_description: undefined,
-      custom_tags: undefined,
-      custom_category: undefined,
-      category_locked: false,
-      ai_summary: undefined,
-      ai_tags: undefined,
-      ai_platforms: undefined,
-      analyzed_at: undefined,
-      analysis_failed: undefined,
-      analysis_error: undefined,
-    }));
+    await waitFor(() => expect(storeState.updateRepositoriesMetadata).toHaveBeenCalledTimes(1));
+    expect(storeState.updateRepositoriesMetadata).toHaveBeenCalledWith([
+      {
+        id: repository.id,
+        patch: expect.objectContaining({
+          id: repository.id,
+          custom_description: undefined,
+          custom_tags: undefined,
+          custom_category: undefined,
+          category_locked: false,
+          ai_summary: undefined,
+          ai_tags: undefined,
+          ai_platforms: undefined,
+          analyzed_at: undefined,
+          analysis_failed: undefined,
+          analysis_error: undefined,
+        }),
+      },
+    ]);
   });
 
   it('keeps local repositories whose remote batch unstar operation fails', async () => {
@@ -311,9 +322,8 @@ describe('RepositoryList repository workflow contracts', () => {
     await user.click(screen.getByRole('button', { name: 'contract-run-unstar' }));
 
     await waitFor(() => expect(mocks.unstarRepository).toHaveBeenCalledTimes(2));
-    expect(storeState.deleteRepository).toHaveBeenCalledTimes(1);
-    expect(storeState.deleteRepository).toHaveBeenCalledWith(first.id);
-    expect(storeState.deleteRepository).not.toHaveBeenCalledWith(second.id);
+    expect(storeState.deleteRepositories).toHaveBeenCalledTimes(1);
+    expect(storeState.deleteRepositories).toHaveBeenCalledWith([first.id]);
   });
 
   it('passes allSelectedArchived to BulkActionToolbar when only archived repositories are selected', async () => {

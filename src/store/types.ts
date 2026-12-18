@@ -73,6 +73,8 @@ export interface AppActions {
   setListsPushError: (error: string | null) => void;
   setCategoryListIdMap: (categoryId: string, listId: string) => void;
   deleteRepository: (repoId: number) => void;
+  /** 批量删除多个仓库及其关联 Release/订阅/已读记录 */
+  deleteRepositories: (repoIds: number[]) => void;
   setAnalyzingRepository: (repoId: number, isAnalyzing: boolean) => void;
 
   // Gist actions
@@ -132,6 +134,7 @@ export interface AppActions {
   /** 按 id 合并更新已存在 Release 的资产/元数据；内容变化后重置为未读（is_read=false 并从 readReleases 移除） */
   upsertReleases: (releases: Release[]) => void;
   toggleReleaseSubscription: (repoId: number) => void;
+  batchSubscribeReleases: (repoIds: number[]) => void;
   batchUnsubscribeReleases: (repoIds: number[]) => void;
   removeReleasesByRepoId: (repoId: number) => void;
   removeReleasesByRepoFullName: (fullName: string) => void;
@@ -147,6 +150,9 @@ export interface AppActions {
   addReleaseSourceRepository: (sourceId: ReleaseSourceId, repo: CustomReleaseRepository) => void;
   removeReleaseSourceRepository: (sourceId: ReleaseSourceId, fullName: string) => void;
   updateReleaseSourceRepository: (sourceId: ReleaseSourceId, fullName: string, updates: Partial<CustomReleaseRepository>) => void;
+  updateReleaseSourceRepositories: (
+    updates: Array<{ sourceId: ReleaseSourceId; fullName: string; updates: Partial<CustomReleaseRepository> }>,
+  ) => void;
 
   // Fork actions
   setForks: (forks: ForkRepo[], options?: { allowEmpty?: boolean }) => void;

@@ -39,6 +39,7 @@ export const createRepositorySlice: AppStoreSlice<Pick<import('../types').AppAct
   | 'setListsPushError'
   | 'setCategoryListIdMap'
   | 'deleteRepository'
+  | 'deleteRepositories'
   | 'setAnalyzingRepository'
   | 'enterSimilarView'
   | 'resetSimilarView'
@@ -84,9 +85,14 @@ export const createRepositorySlice: AppStoreSlice<Pick<import('../types').AppAct
       }),
       updateRepositoriesMetadata: (updates) => set((state) => {
         if (!updates.length) return state;
-        const patchMap = new Map(updates.map((u) => [u.id, u.patch]));
+        const patchMap = new Map<number, Partial<Repository>>();
+        for (const u of updates) {
+          const existing = patchMap.get(u.id);
+          patchMap.set(u.id, existing ? { ...existing, ...u.patch } : u.patch);
+        }
 
         const applyPatches = (list: Repository[]): { repositories: Repository[]; changed: boolean } => {
+          if (list.length === 0) return { repositories: list, changed: false };
           let changed = false;
           // 用 Map 索引避免多次 findIndex；重复 id 的所有记录统一应用补丁：
           // 向量按 id 唯一，索引标记是 id 级事实，只标首条/末条都会让增量
@@ -97,17 +103,19 @@ export const createRepositorySlice: AppStoreSlice<Pick<import('../types').AppAct
             if (indices) indices.push(i);
             else indicesById.set(r.id, [i]);
           });
-          const next = list.slice();
+          let next: Repository[] | null = null;
           for (const [id, patch] of patchMap) {
             for (const idx of indicesById.get(id) ?? []) {
-              const merged = { ...next[idx], ...patch };
-              if (!areRepositoryRecordsEqual(next[idx], merged)) {
+              const current = next ? next[idx] : list[idx];
+              const merged = { ...current, ...patch };
+              if (!areRepositoryRecordsEqual(current, merged)) {
+                if (!next) next = list.slice();
                 next[idx] = merged;
                 changed = true;
               }
             }
           }
-          return { repositories: next, changed };
+          return { repositories: next ?? list, changed };
         };
 
         const repositoriesResult = applyPatches(state.repositories);
@@ -126,7 +134,9 @@ export const createRepositorySlice: AppStoreSlice<Pick<import('../types').AppAct
           repositories: repositoriesResult.repositories,
           searchResults: searchResultsResult.repositories,
           similarView: state.similarView
-            ? { ...state.similarView, similarResults: similarResultsResult.repositories }
+            ? (similarResultsResult.changed
+                ? { ...state.similarView, similarResults: similarResultsResult.repositories }
+                : state.similarView)
             : state.similarView,
         };
       }),
@@ -462,6 +472,74 @@ export const createRepositorySlice: AppStoreSlice<Pick<import('../types').AppAct
             ? { ...state.similarView, similarResults: state.similarView.similarResults.filter(r => r.id !== repoId) }
             : state.similarView,
           releases: filteredReleases,
+          releaseSubscriptions: nextReleaseSubscriptions,
+          readReleases: nextReadReleases,
+        };
+      }),
+      deleteRepositories: (repoIds) => set((state) => {
+        if (repoIds.length === 0) return state;
+        const idSet = new Set(repoIds);
+
+        const nextRepositories = state.repositories.filter(r => !idSet.has(r.id));
+        const reposChanged = nextRepositories.length !== state.repositories.length;
+        const resolvedRepositories = reposChanged ? nextRepositories : state.repositories;
+
+        const nextSearchResults = state.searchResults === state.repositories
+          ? resolvedRepositories
+          : (() => {
+              const filtered = state.searchResults.filter(r => !idSet.has(r.id));
+              return filtered.length !== state.searchResults.length ? filtered : state.searchResults;
+            })();
+        const searchChanged = nextSearchResults !== state.searchResults;
+
+        let similarChanged = false;
+        let nextSimilarView = state.similarView;
+        if (state.similarView) {
+          const filteredSimilar = state.similarView.similarResults.filter(r => !idSet.has(r.id));
+          if (filteredSimilar.length !== state.similarView.similarResults.length) {
+            similarChanged = true;
+            nextSimilarView = { ...state.similarView, similarResults: filteredSimilar };
+          }
+        }
+
+        const filteredReleases = state.releases.filter(release => !idSet.has(release.repository.id));
+        const releasesChanged = filteredReleases.length !== state.releases.length;
+        const resolvedReleases = releasesChanged ? filteredReleases : state.releases;
+
+        let nextReadReleases = state.readReleases;
+        let readReleasesChanged = false;
+        if (releasesChanged) {
+          const remainingReleaseIds = new Set(resolvedReleases.map(release => release.id));
+          const prunedReadReleases = new Set(
+            Array.from(state.readReleases).filter(releaseId => remainingReleaseIds.has(releaseId)),
+          );
+          if (prunedReadReleases.size !== state.readReleases.size) {
+            nextReadReleases = prunedReadReleases;
+            readReleasesChanged = true;
+          }
+        }
+
+        let nextReleaseSubscriptions = state.releaseSubscriptions;
+        let subscriptionsChanged = false;
+        for (const repoId of idSet) {
+          if (state.releaseSubscriptions.has(repoId)) {
+            if (!subscriptionsChanged) {
+              nextReleaseSubscriptions = new Set(state.releaseSubscriptions);
+              subscriptionsChanged = true;
+            }
+            nextReleaseSubscriptions.delete(repoId);
+          }
+        }
+
+        if (!reposChanged && !searchChanged && !similarChanged && !releasesChanged && !readReleasesChanged && !subscriptionsChanged) {
+          return state;
+        }
+
+        return {
+          repositories: resolvedRepositories,
+          searchResults: nextSearchResults,
+          similarView: nextSimilarView,
+          releases: resolvedReleases,
           releaseSubscriptions: nextReleaseSubscriptions,
           readReleases: nextReadReleases,
         };
