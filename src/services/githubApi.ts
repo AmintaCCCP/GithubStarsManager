@@ -39,6 +39,9 @@ const GITHUB_SEARCH_INTERVAL_MS = 2100;
 // 没有批次上限时持续断网会让刷新一直占住。超预算后跳过剩余仓库，
 // 已完成的仓库结果照常返回，跳过的仓库不推进 watermark、下次刷新重试。
 const REFRESH_BATCH_BUDGET_MS = 10 * 60_000;
+const RELEASE_GRAPHQL_BATCH_SIZE = 40;
+const DEFAULT_INITIAL_RELEASE_SYNC_MAX_PAGES = 1;
+const MAX_PRERELEASE_SCAN_PAGES = 5;
 
 /** 超时中止与用户主动取消都表现为 AbortError；父信号未中止时才算超时。 */
 function isTimeoutAbort(error: unknown, parentSignal: AbortSignal | undefined): boolean {
@@ -80,6 +83,12 @@ function delayWithAbort(delayMs: number, signal: AbortSignal | undefined): Promi
     signal?.addEventListener('abort', onAbort);
     if (signal?.aborted) onAbort();
   });
+}
+
+const GRAPHQL_FULL_NAME_PATTERN = /^[^/\s]+\/[^/\s]+$/;
+
+function escapeGraphQlString(value: string): string {
+  return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 }
 
 // Search has a separate, per-token quota bucket. Keep every /search/* caller
@@ -464,6 +473,46 @@ export interface GistUpdateInput {
   files?: Array<GistFileInput & { previousFilename?: string; deleted?: boolean }>;
 }
 
+export interface LocalReleaseAssetSnapshot {
+  name: string;
+  size: number;
+  updated_at: string;
+}
+
+export interface LocalReleaseSnapshot {
+  id: number;
+  tag_name: string;
+  name: string | null;
+  body: string | null;
+  published_at: string;
+  prerelease?: boolean;
+  assets: LocalReleaseAssetSnapshot[];
+}
+
+export interface GraphQLReleaseAssetSnapshot {
+  name: string;
+  size: number;
+  updatedAt: string;
+}
+
+export interface GraphQLReleaseNodeSnapshot {
+  databaseId: number | null;
+  tagName: string;
+  name: string | null;
+  description: string | null;
+  publishedAt: string | null;
+  updatedAt: string | null;
+  isDraft: boolean;
+  isPrerelease: boolean;
+  assets: GraphQLReleaseAssetSnapshot[];
+  hasMoreAssets?: boolean;
+}
+
+export interface GraphQLRepositoryReleaseSnapshot {
+  releases: GraphQLReleaseNodeSnapshot[];
+  latestRelease: GraphQLReleaseNodeSnapshot | null;
+}
+
 export interface ReleaseFetchOptions {
   includePreRelease?: boolean;
   /**
@@ -472,6 +521,193 @@ export interface ReleaseFetchOptions {
    * 不产生额外网络请求：最新一条 Release 由增量分支第一页（per_page=10）即可获得。
    */
   refreshExistingAssets?: boolean;
+  /**
+   * 可选：各仓库本地已知的最新一条符合过滤条件的 Release 快照（键为 full_name 小写）。
+   * 传入后，GraphQL 批量预检可与本地最新 Release 比对正文、标题、标签与资产元信息，
+   * 无变化时跳过该仓库的 REST 水合请求；不传时保持向后兼容。
+   */
+  localLatestReleasesByRepo?: ReadonlyMap<string, LocalReleaseSnapshot>;
+}
+
+function normalizeReleaseTimestamp(value: string | null | undefined): string {
+  if (!value) return '';
+  const parsed = Date.parse(value);
+  return Number.isNaN(parsed) ? value : String(parsed);
+}
+
+function mapGraphqlReleaseNode(raw: unknown): GraphQLReleaseNodeSnapshot | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const node = raw as Record<string, unknown>;
+  if (typeof node.tagName !== 'string') return null;
+
+  const assetsConn = node.releaseAssets as { totalCount?: unknown; nodes?: unknown } | null | undefined;
+  const rawAssetNodes = Array.isArray(assetsConn?.nodes) ? assetsConn.nodes : [];
+  const assets: GraphQLReleaseAssetSnapshot[] = [];
+  for (const item of rawAssetNodes) {
+    if (!item || typeof item !== 'object') continue;
+    const asset = item as Record<string, unknown>;
+    if (typeof asset.name !== 'string') continue;
+    assets.push({
+      name: asset.name,
+      size: typeof asset.size === 'number' ? asset.size : 0,
+      updatedAt: typeof asset.updatedAt === 'string' ? asset.updatedAt : '',
+    });
+  }
+  const totalCount = typeof assetsConn?.totalCount === 'number' ? assetsConn.totalCount : undefined;
+  const hasMoreAssets = totalCount !== undefined && totalCount > assets.length;
+
+  return {
+    databaseId: typeof node.databaseId === 'number' ? node.databaseId : null,
+    tagName: node.tagName,
+    name: typeof node.name === 'string' ? node.name : null,
+    description: typeof node.description === 'string' ? node.description : null,
+    publishedAt: typeof node.publishedAt === 'string' ? node.publishedAt : null,
+    updatedAt: typeof node.updatedAt === 'string' ? node.updatedAt : null,
+    isDraft: node.isDraft === true,
+    isPrerelease: node.isPrerelease === true,
+    assets,
+    hasMoreAssets,
+  };
+}
+
+function mapGraphqlReleaseSnapshot(node: Record<string, unknown>): GraphQLRepositoryReleaseSnapshot {
+  const releasesConn = node.releases as { nodes?: unknown } | null | undefined;
+  const rawNodes = Array.isArray(releasesConn?.nodes) ? releasesConn.nodes : [];
+  const releases = rawNodes
+    .map(mapGraphqlReleaseNode)
+    .filter((item): item is GraphQLReleaseNodeSnapshot => item !== null);
+  const latestRelease = mapGraphqlReleaseNode(node.latestRelease);
+  return { releases, latestRelease };
+}
+
+function doesGraphqlReleaseMatchLocal(
+  remote: GraphQLReleaseNodeSnapshot,
+  local: LocalReleaseSnapshot,
+): boolean {
+  if (remote.databaseId !== null && remote.databaseId !== local.id) return false;
+  if (remote.tagName !== local.tag_name) return false;
+
+  const remoteDisplayName = remote.name || remote.tagName;
+  const localDisplayName = local.name || local.tag_name;
+  if (remoteDisplayName !== localDisplayName) return false;
+
+  if ((remote.description ?? '') !== (local.body ?? '')) return false;
+
+  if (remote.hasMoreAssets) return false;
+  const localAssets = Array.isArray(local.assets) ? local.assets : [];
+  if (remote.assets.length !== localAssets.length) return false;
+
+  if (remote.assets.length === 0) return true;
+
+  const serializeAsset = (name: string, size: number, updatedAt: string) =>
+    `${name}\u0000${size}\u0000${normalizeReleaseTimestamp(updatedAt)}`;
+
+  const remoteFingerprints = remote.assets
+    .map((asset) => serializeAsset(asset.name, asset.size, asset.updatedAt))
+    .sort();
+  const localFingerprints = localAssets
+    .map((asset) => serializeAsset(asset.name, asset.size, asset.updated_at))
+    .sort();
+
+  for (let i = 0; i < remoteFingerprints.length; i++) {
+    if (remoteFingerprints[i] !== localFingerprints[i]) return false;
+  }
+  return true;
+}
+
+function shouldHydrateRepositoryReleases(
+  repo: Repository,
+  snapshot: GraphQLRepositoryReleaseSnapshot | null | undefined,
+  options: {
+    includePreRelease: boolean;
+    refreshExistingAssets: boolean;
+    localLatest?: LocalReleaseSnapshot;
+  },
+): boolean {
+  // Unresolved repository (GraphQL skipped, failed, or returned null): hydrate via REST.
+  if (!snapshot) return true;
+
+  const publishedReleases = snapshot.releases.filter(
+    (release) => !release.isDraft && typeof release.publishedAt === 'string' && release.publishedAt.length > 0,
+  );
+  const latestStable =
+    snapshot.latestRelease &&
+    !snapshot.latestRelease.isDraft &&
+    !snapshot.latestRelease.isPrerelease &&
+    typeof snapshot.latestRelease.publishedAt === 'string' &&
+    snapshot.latestRelease.publishedAt.length > 0
+      ? snapshot.latestRelease
+      : null;
+
+  // Newly subscribed repository: skip REST when GraphQL shows zero published releases.
+  if (!repo.has_fetched_releases) {
+    if (publishedReleases.length === 0 && !latestStable) {
+      // If GraphQL returned 10 draft releases, we cannot prove there are no older published releases.
+      return snapshot.releases.length >= 10;
+    }
+    return true;
+  }
+
+  // Already-synced repository
+  const sinceTime = repo.last_release_fetch_time ? new Date(repo.last_release_fetch_time) : null;
+  const hasValidSinceTime = sinceTime !== null && !Number.isNaN(sinceTime.getTime());
+
+  if (!hasValidSinceTime) {
+    if (publishedReleases.length === 0 && !latestStable) {
+      return snapshot.releases.length >= 10;
+    }
+    return true;
+  }
+
+  const sinceMs = sinceTime.getTime();
+  const hasNewQualifyingRelease = publishedReleases.some((release) => {
+    if (!options.includePreRelease && release.isPrerelease) return false;
+    return Date.parse(release.publishedAt!) > sinceMs;
+  }) || (
+    latestStable !== null && Date.parse(latestStable.publishedAt!) > sinceMs
+  );
+
+  if (hasNewQualifyingRelease) return true;
+
+  // If includePreRelease is false and the first 10 releases are all prereleases/drafts
+  // newer than sinceTime, a new stable release could sit beyond the first 10.
+  if (
+    !options.includePreRelease &&
+    snapshot.releases.length >= 10 &&
+    publishedReleases.length > 0 &&
+    publishedReleases.every((release) => release.isPrerelease)
+  ) {
+    const oldestPublishedMs = Date.parse(publishedReleases[publishedReleases.length - 1].publishedAt!);
+    if (!Number.isNaN(oldestPublishedMs) && oldestPublishedMs > sinceMs) {
+      return true;
+    }
+  }
+
+  if (!options.refreshExistingAssets) {
+    return false;
+  }
+
+  // Determine the latest qualifying release from GraphQL for asset/body/meta comparison.
+  let remoteLatest: GraphQLReleaseNodeSnapshot | null;
+  if (options.includePreRelease) {
+    remoteLatest = publishedReleases[0] ?? latestStable;
+    if (!remoteLatest) {
+      return snapshot.releases.length >= 10;
+    }
+  } else {
+    remoteLatest = publishedReleases.find((release) => !release.isPrerelease) ?? latestStable;
+    if (!remoteLatest) {
+      // No stable release in top 10 and no latestRelease: only scan REST if top 10 was full.
+      return snapshot.releases.length >= 10;
+    }
+  }
+
+  // Without a local snapshot to compare against, hydrate via REST to preserve latestReleases semantics.
+  if (!options.localLatest) {
+    return true;
+  }
+
+  return !doesGraphqlReleaseMatchLocal(remoteLatest, options.localLatest);
 }
 
 export interface MultipleReleasesResult {
@@ -1396,20 +1632,33 @@ export class GitHubApiService {
   }
 
   /**
-   * Fetch all releases for a repository with pagination.
-   * New repos (never synced) use this for full sync - paginates until exhausted.
+   * Fetch initial releases for a newly subscribed repository with bounded pagination.
+   * Defaults to 1 page of 30 releases; older releases remain loadable on demand.
    */
-  async fetchAllReleasesForRepo(owner: string, repo: string): Promise<Release[]> {
+  async fetchAllReleasesForRepo(
+    owner: string,
+    repo: string,
+    options: { maxPages?: number; batchDeadline?: number; signal?: AbortSignal } = {},
+  ): Promise<Release[]> {
+    const maxPages = Math.max(1, options.maxPages ?? DEFAULT_INITIAL_RELEASE_SYNC_MAX_PAGES);
     const allReleases: Release[] = [];
     let page = 1;
 
-    while (true) {
-      const { releases, hasMore } = await this.getRepositoryReleasesPage(owner, repo, page, 30);
+    while (page <= maxPages) {
+      if (options.batchDeadline !== undefined && performance.now() >= options.batchDeadline) {
+        break;
+      }
+
+      const { releases, hasMore } = await this.getRepositoryReleasesPage(owner, repo, page, 30, options.signal);
 
       allReleases.push(...releases);
 
-      if (!hasMore) break;
+      if (!hasMore || page >= maxPages) break;
       page++;
+
+      if (options.batchDeadline !== undefined && performance.now() >= options.batchDeadline) {
+        break;
+      }
 
       // Rate limiting protection between pages
       await new Promise(resolve => setTimeout(resolve, 100));
@@ -1559,8 +1808,7 @@ export class GitHubApiService {
     options: { signal?: AbortSignal; batchSize?: number; onBatchDone?: (doneBatches: number, totalBatches: number) => void } = {},
   ): Promise<Map<string, GitHubRepoDetailRead | null>> {
     const result = new Map<string, GitHubRepoDetailRead | null>();
-    const fullNamePattern = /^[^/\s]+\/[^/\s]+$/;
-    const validFullNames = fullNames.filter((fullName) => fullNamePattern.test(fullName));
+    const validFullNames = fullNames.filter((fullName) => GRAPHQL_FULL_NAME_PATTERN.test(fullName));
     const validSet = new Set(validFullNames);
     for (const fullName of fullNames) {
       if (!validSet.has(fullName)) result.set(fullName.toLowerCase(), null);
@@ -1570,7 +1818,6 @@ export class GitHubApiService {
     for (let i = 0; i < validFullNames.length; i += batchSize) {
       batches.push(validFullNames.slice(i, i + batchSize));
     }
-    const escapeGraphQlString = (value: string) => value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
     for (let batchIndex = 0; batchIndex < batches.length; batchIndex++) {
       const batch = batches[batchIndex];
       const aliases = batch.map((fullName, idx) => {
@@ -1622,10 +1869,9 @@ export class GitHubApiService {
     }
 
     const result = new Map<string, string>();
-    const fullNamePattern = /^[^/\s]+\/[^/\s]+$/;
     const validFullNames: string[] = [];
     for (const fullName of fullNames) {
-      if (fullNamePattern.test(fullName)) {
+      if (GRAPHQL_FULL_NAME_PATTERN.test(fullName)) {
         validFullNames.push(fullName);
       } else {
         result.set(fullName, '');
@@ -1652,7 +1898,6 @@ export class GitHubApiService {
         chunks.push(validFullNames.slice(i, i + chunkSize));
       }
 
-      const escapeGraphQlString = (value: string) => value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
       const standardBlobFields = ['readmeMd', 'readmeLowerMd', 'readmeUpperMd', 'readmeRst', 'readmePlain'] as const;
       const readmeEntryPattern = /^readme(?:[._-].*)?$/i;
 
@@ -1774,6 +2019,88 @@ export class GitHubApiService {
     return result;
   }
 
+  /**
+   * 批量抓取仓库轻量级 Release 快照（GraphQL alias 批处理，默认 40 个/请求，每批间隔 150ms）。
+   * 返回 Map 以 full_name 小写为键；仓库不存在/不可访问时值为 null。
+   * 整批请求失败（网络/代理不支持/鉴权）时抛错，由调用方回退到有界 REST 同步。
+   */
+  async graphqlFetchReleaseSnapshots(
+    fullNames: string[],
+    options: {
+      signal?: AbortSignal;
+      batchSize?: number;
+      batchDeadline?: number;
+      onBatchDone?: (doneBatches: number, totalBatches: number) => void;
+    } = {},
+  ): Promise<Map<string, GraphQLRepositoryReleaseSnapshot | null>> {
+    if (options.signal?.aborted) {
+      throw new Error('Aborted');
+    }
+    const result = new Map<string, GraphQLRepositoryReleaseSnapshot | null>();
+    const validFullNames: string[] = [];
+    const seenKeys = new Set<string>();
+    for (const fullName of fullNames) {
+      const key = fullName.toLowerCase();
+      if (!GRAPHQL_FULL_NAME_PATTERN.test(fullName)) {
+        result.set(key, null);
+        continue;
+      }
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      validFullNames.push(fullName);
+    }
+
+    const batchSize = Math.min(50, Math.max(1, options.batchSize ?? RELEASE_GRAPHQL_BATCH_SIZE));
+    const batches: string[][] = [];
+    for (let i = 0; i < validFullNames.length; i += batchSize) {
+      batches.push(validFullNames.slice(i, i + batchSize));
+    }
+
+    for (let batchIndex = 0; batchIndex < batches.length; batchIndex++) {
+      if (options.signal?.aborted) {
+        throw new Error('Aborted');
+      }
+      if (options.batchDeadline !== undefined && performance.now() >= options.batchDeadline) {
+        break;
+      }
+      const batch = batches[batchIndex];
+      const aliases = batch.map((fullName, idx) => {
+        const [owner, name] = fullName.split('/');
+        return `a${idx}: repository(owner: "${escapeGraphQlString(owner)}", name: "${escapeGraphQlString(name)}") { ...ReleaseSnapshotRepoFragment }`;
+      });
+      const query = `query ReleaseSnapshotBatch {\n${aliases.join('\n')}\n}\nfragment ReleaseSnapshotFields on Release {\n  databaseId\n  tagName\n  name\n  description\n  publishedAt\n  updatedAt\n  isDraft\n  isPrerelease\n  releaseAssets(first: 50) {\n    totalCount\n    nodes {\n      name\n      size\n      updatedAt\n    }\n  }\n}\nfragment ReleaseSnapshotRepoFragment on Repository {\n  latestRelease {\n    ...ReleaseSnapshotFields\n  }\n  releases(first: 10, orderBy: { field: CREATED_AT, direction: DESC }) {\n    nodes {\n      ...ReleaseSnapshotFields\n    }\n  }\n}`;
+      const response = await this.makeRequest<{ data?: Record<string, unknown> | null; errors?: Array<{ message?: string }> }>(
+        '/graphql',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query }),
+          operationTag: 'graphql-release-batch',
+        },
+        options.signal,
+      );
+      if (!response.data || typeof response.data !== 'object') {
+        const message = response.errors?.map((e) => e.message ?? '').filter(Boolean).join('; ');
+        throw new Error(message ? `GraphQL release batch failed: ${message}` : 'GraphQL release batch failed: empty data');
+      }
+      batch.forEach((fullName, idx) => {
+        const node = response.data![`a${idx}`];
+        result.set(
+          fullName.toLowerCase(),
+          node && typeof node === 'object' ? mapGraphqlReleaseSnapshot(node as Record<string, unknown>) : null,
+        );
+      });
+      options.onBatchDone?.(batchIndex + 1, batches.length);
+      if (batchIndex < batches.length - 1) {
+        if (options.batchDeadline !== undefined && performance.now() >= options.batchDeadline) {
+          break;
+        }
+        await delayWithAbort(150, options.signal);
+      }
+    }
+    return result;
+  }
+
   async getMultipleRepositoryReleases(
     repositories: Repository[],
     options: ReleaseFetchOptions = {}
@@ -1781,21 +2108,48 @@ export class GitHubApiService {
     const startTime = Date.now();
     // 用单调时钟，避免系统时钟回拨导致批次预算失效；startTime 仅用于日志。
     const batchDeadline = performance.now() + REFRESH_BATCH_BUDGET_MS;
-    const { includePreRelease = true, refreshExistingAssets = false } = options;
+    const {
+      includePreRelease = true,
+      refreshExistingAssets = false,
+      localLatestReleasesByRepo,
+    } = options;
     const allReleases: Release[] = [];
     const latestReleases: Release[] = [];
     const failedRepos: { repoId: number; full_name: string; error: string }[] = [];
+
+    let graphqlSnapshots: Map<string, GraphQLRepositoryReleaseSnapshot | null> | null = null;
+    if (repositories.length > 0 && this.canUseGraphQL()) {
+      try {
+        graphqlSnapshots = await this.graphqlFetchReleaseSnapshots(
+          repositories.map((repo) => repo.full_name),
+          { batchDeadline },
+        );
+      } catch (error) {
+        logger.warn('githubApi', 'GraphQL release pre-filter failed, falling back to REST', error);
+      }
+    }
+
+    const reposToHydrate = graphqlSnapshots
+      ? repositories.filter((repo) => {
+          const repoKey = repo.full_name.toLowerCase();
+          return shouldHydrateRepositoryReleases(repo, graphqlSnapshots!.get(repoKey), {
+            includePreRelease,
+            refreshExistingAssets,
+            localLatest: localLatestReleasesByRepo?.get(repoKey),
+          });
+        })
+      : repositories;
 
     // Controlled concurrency: process 3 repos at a time
     const concurrency = 3;
     let index = 0;
 
-    const workers = Array.from({ length: Math.min(concurrency, repositories.length) }, async () => {
+    const workers = Array.from({ length: Math.min(concurrency, reposToHydrate.length) }, async () => {
       while (true) {
         const currentIndex = index++;
-        if (currentIndex >= repositories.length) break;
+        if (currentIndex >= reposToHydrate.length) break;
 
-        const repo = repositories[currentIndex];
+        const repo = reposToHydrate[currentIndex];
         if (performance.now() >= batchDeadline) {
           failedRepos.push({
             repoId: repo.id,
@@ -1810,8 +2164,11 @@ export class GitHubApiService {
           let releases: Release[];
 
           if (!repo.has_fetched_releases) {
-            // New subscription: full sync (fetch up to 30)
-            releases = await this.fetchAllReleasesForRepo(owner, name);
+            // New subscription: bounded initial sync (up to 1 page of 30 releases)
+            releases = await this.fetchAllReleasesForRepo(owner, name, {
+              maxPages: DEFAULT_INITIAL_RELEASE_SYNC_MAX_PAGES,
+              batchDeadline,
+            });
           } else {
             // Already synced: incremental sync with pagination until we cross the watermark
             const sinceTime = repo.last_release_fetch_time
@@ -1822,9 +2179,14 @@ export class GitHubApiService {
             releases = [];
             // 资产刷新：收集“每仓最新一条、且符合预发布过滤的 Release”。
             // 当 includePreRelease=false 且前几页全是预发布时，需继续翻页找最新正式版，
-            // 不能只看 page=1 就停（否则正式版资产变化会被漏掉）。
+            // 但受 MAX_PRERELEASE_SCAN_PAGES 与 batchDeadline 约束。
             let collectedLatest = false;
+            let hitBudgetDuringPagination = false;
             while (true) {
+              if (performance.now() >= batchDeadline) {
+                hitBudgetDuringPagination = true;
+                break;
+              }
               const { releases: batch, hasMore } = await this.getRepositoryReleasesPage(owner, name, page, 10);
 
               if (batch.length === 0 && !hasMore) break;
@@ -1846,23 +2208,34 @@ export class GitHubApiService {
 
               releases.push(...fresh);
 
+              const crossedWatermark = Boolean(
+                sinceTime && batch.some(r => new Date(r.published_at) <= sinceTime)
+              );
+
               // 未收集到符合过滤条件的最新 Release 时，即使已触达水印也继续翻页，
-              // 直到找到候选或耗尽分页（避免前 10 条全是预发布时漏掉正式版）。
-              const needMoreForLatest = refreshExistingAssets && !collectedLatest && hasMore;
+              // 直到找到候选、耗尽分页或达到 MAX_PRERELEASE_SCAN_PAGES 上限。
+              const needMoreForLatest =
+                refreshExistingAssets && !collectedLatest && hasMore && page < MAX_PRERELEASE_SCAN_PAGES;
               if (needMoreForLatest) {
                 page++;
                 continue;
               }
 
               // Stop if we hit the watermark or ran out of data
-              if (
-                !hasMore ||
-                (sinceTime && batch.some(r => new Date(r.published_at) <= sinceTime))
-              ) {
+              if (!hasMore || crossedWatermark) {
                 break;
               }
 
               page++;
+            }
+
+            if (hitBudgetDuringPagination) {
+              failedRepos.push({
+                repoId: repo.id,
+                full_name: repo.full_name,
+                error: `刷新批次超过 ${REFRESH_BATCH_BUDGET_MS / 60_000} 分钟上限，已跳过以保留已完成结果`,
+              });
+              continue;
             }
           }
 
@@ -1897,7 +2270,13 @@ export class GitHubApiService {
       new Date(b.published_at).getTime() - new Date(a.published_at).getTime()
     );
 
-    logger.info('githubApi', 'Update releases completed', { repoCount: repositories.length, releaseCount: sortedReleases.length, latestReleaseCount: latestReleases.length, durationMs: Date.now() - startTime });
+    logger.info('githubApi', 'Update releases completed', {
+      repoCount: repositories.length,
+      hydratedRepoCount: reposToHydrate.length,
+      releaseCount: sortedReleases.length,
+      latestReleaseCount: latestReleases.length,
+      durationMs: Date.now() - startTime,
+    });
 
     if (refreshExistingAssets) {
       const latest = includePreRelease

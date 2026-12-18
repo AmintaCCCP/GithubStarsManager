@@ -685,4 +685,50 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
     expect(useAppStore.getState().repositories.map(r => r.id)).toEqual([beta.id]);
     expect(Array.from(useAppStore.getState().releaseSubscriptions)).toEqual([beta.id]);
   });
+
+  it('passes localLatestReleasesByRepo matching includePreRelease to getMultipleRepositoryReleases', async () => {
+    const alpha = makeRepo(1, 'alpha', 'owner/Alpha', { subscribed_to_releases: true, has_fetched_releases: true });
+    const olderStable = makeRelease(901, alpha, {
+      tag_name: 'v1.0.0',
+      published_at: '2026-01-01T00:00:00.000Z',
+      prerelease: false,
+    });
+    const newerStable = makeRelease(902, alpha, {
+      tag_name: 'v1.1.0',
+      published_at: '2026-01-05T00:00:00.000Z',
+      prerelease: false,
+    });
+    const newestPrerelease = makeRelease(903, alpha, {
+      tag_name: 'v2.0.0-rc.1',
+      published_at: '2026-01-10T00:00:00.000Z',
+      prerelease: true,
+    });
+
+    useAppStore.setState({
+      githubToken: 'token',
+      includePreRelease: false,
+      repositories: [alpha],
+      searchResults: [alpha],
+      releaseSubscriptions: new Set([alpha.id]),
+      releases: [olderStable, newestPrerelease, newerStable],
+    });
+
+    githubApiMocks.getMultipleRepositoryReleases.mockResolvedValueOnce({
+      releases: [],
+      latestReleases: [],
+      failedRepos: [],
+    });
+
+    const { result } = renderHook(() => useReleaseTimelineActions());
+    await act(async () => {
+      await result.current.handleRefresh();
+    });
+
+    expect(githubApiMocks.getMultipleRepositoryReleases).toHaveBeenCalledTimes(1);
+    const [, options] = githubApiMocks.getMultipleRepositoryReleases.mock.calls[0];
+    expect(options.includePreRelease).toBe(false);
+    expect(options.refreshExistingAssets).toBe(true);
+    expect(options.localLatestReleasesByRepo).toBeInstanceOf(Map);
+    expect(options.localLatestReleasesByRepo.get('owner/alpha')?.id).toBe(902);
+  });
 });
