@@ -26,6 +26,20 @@ vi.mock('./BatchStarImportDialog', () => ({
     ) : null,
 }));
 
+const mockAnalysisJob = {
+  run: vi.fn(),
+  pause: vi.fn(),
+  resume: vi.fn(),
+  requestStop: vi.fn(),
+  isRunning: false,
+  isPaused: false,
+  progress: { current: 0, total: 0 },
+};
+
+vi.mock('../features/repositories/hooks/useRepositoryAnalysisJob', () => ({
+  useRepositoryAnalysisJob: () => mockAnalysisJob,
+}));
+
 vi.mock('../hooks/useDialog', () => ({
   useDialog: () => ({ toast: vi.fn(), confirm: vi.fn() }),
 }));
@@ -114,6 +128,9 @@ beforeEach(() => {
   storeState.similarView = null;
   storeState.isSyncingStars = false;
   storeState.syncMode = 'stars';
+  mockAnalysisJob.isRunning = false;
+  mockAnalysisJob.isPaused = false;
+  mockAnalysisJob.progress = { current: 0, total: 0 };
   Object.assign(searchFilters, {
     query: '',
     tags: [],
@@ -321,6 +338,18 @@ describe('RepositoryList AI summary display toggle', () => {
     first.unmount();
     render(<RepositoryList repositories={[analyzedRepository]} selectedCategory="all" />);
     expect(screen.getByTestId('repository-card-10')).toHaveAttribute('data-show-ai', 'true');
+  });
+
+  it('shows the foreground execution hint while batch AI analysis progress is active', () => {
+    mockAnalysisJob.isRunning = false;
+    mockAnalysisJob.progress = { current: 0, total: 0 };
+    const { rerender } = render(<RepositoryList repositories={[plainRepository]} selectedCategory="all" />);
+    expect(screen.queryByText(/前台运行中/)).not.toBeInTheDocument();
+
+    mockAnalysisJob.isRunning = true;
+    mockAnalysisJob.progress = { current: 2, total: 10 };
+    rerender(<RepositoryList repositories={[plainRepository]} selectedCategory="all" />);
+    expect(screen.getByText(/前台运行中/)).toBeInTheDocument();
   });
 });
 

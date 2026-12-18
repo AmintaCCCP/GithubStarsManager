@@ -118,8 +118,31 @@ function isReleaseReadOnlyChange(prev: Release, next: Release): boolean {
   );
 }
 
-// Debounce timer for push-to-backend
+// Debounce and max-wait timers for push-to-backend
 let _debounceTimer: ReturnType<typeof setTimeout> | null = null;
+let _maxWaitTimer: ReturnType<typeof setTimeout> | null = null;
+let _pendingChangeCount = 0;
+
+const PUSH_DEBOUNCE_MS = 2000;
+const PUSH_MAX_WAIT_MS = 15_000;
+const PUSH_MAX_PENDING_CHANGES = 10;
+
+function clearPushTimers(): void {
+  if (_debounceTimer) {
+    clearTimeout(_debounceTimer);
+    _debounceTimer = null;
+  }
+  if (_maxWaitTimer) {
+    clearTimeout(_maxWaitTimer);
+    _maxWaitTimer = null;
+  }
+  _pendingChangeCount = 0;
+}
+
+function triggerDebouncedPush(): void {
+  clearPushTimers();
+  void syncToBackend();
+}
 
 // Polling timer for pull-from-backend
 let _pollTimer: ReturnType<typeof setInterval> | null = null;
@@ -1271,10 +1294,7 @@ async function pushToBackend(): Promise<boolean> {
  * synchronization warning (e.g. the batch star import dialog).
  */
 export async function forceSyncToBackend(options: { reportFailures?: boolean } = {}): Promise<void> {
-  if (_debounceTimer) {
-    clearTimeout(_debounceTimer);
-    _debounceTimer = null;
-  }
+  clearPushTimers();
   markAllSlicesDirty();
   if (!await syncToBackend() && options.reportFailures) {
     throw new Error('Failed to sync to backend');
@@ -1300,10 +1320,7 @@ export function startAutoSync(options: { preservePending?: boolean } = {}): () =
     _visibilityCleanup();
     _visibilityCleanup = null;
   }
-  if (_debounceTimer) {
-    clearTimeout(_debounceTimer);
-    _debounceTimer = null;
-  }
+  clearPushTimers();
   // Reset in-flight state flags to prevent permanent sync blocking,
   // but preserve pull activity if an actual pull Promise is currently executing.
   if (!_syncPromise) {
@@ -1318,9 +1335,8 @@ export function startAutoSync(options: { preservePending?: boolean } = {}): () =
     // The switch aborted with edits still waiting to reach the backend. No new
     // store change will arm the debounce, so retry the preserved push here.
     _debounceTimer = setTimeout(() => {
-      _debounceTimer = null;
-      void syncToBackend();
-    }, 2000);
+      triggerDebouncedPush();
+    }, PUSH_DEBOUNCE_MS);
   }
   // 1. Subscribe to local changes → push only dirty slices/items to backend (2s debounce)
   const unsubscribe = useAppStore.subscribe((state, prevState) => {
@@ -1426,14 +1442,26 @@ export function startAutoSync(options: { preservePending?: boolean } = {}): () =
 
     if (!changed) return;
 
+    _pendingChangeCount += 1;
+    if (_pendingChangeCount >= PUSH_MAX_PENDING_CHANGES) {
+      triggerDebouncedPush();
+      return;
+    }
+
     // Debounce: wait 2s after last change before pushing
     if (_debounceTimer) {
       clearTimeout(_debounceTimer);
     }
     _debounceTimer = setTimeout(() => {
-      _debounceTimer = null;
-      void syncToBackend();
-    }, 2000);
+      triggerDebouncedPush();
+    }, PUSH_DEBOUNCE_MS);
+
+    // Max-wait ceiling: ensure continuous updates faster than 2s still flush periodically
+    if (!_maxWaitTimer) {
+      _maxWaitTimer = setTimeout(() => {
+        triggerDebouncedPush();
+      }, PUSH_MAX_WAIT_MS);
+    }
   });
   _storeUnsubscribe = unsubscribe;
 
@@ -1484,10 +1512,7 @@ export function startAutoSync(options: { preservePending?: boolean } = {}): () =
  * Stop auto-sync: clear debounce timer and unsubscribe from store.
  */
 export function stopAutoSync(unsubscribe?: () => void): void {
-  if (_debounceTimer) {
-    clearTimeout(_debounceTimer);
-    _debounceTimer = null;
-  }
+  clearPushTimers();
   stopPollInterval();
   if (_visibilityCleanup) {
     _visibilityCleanup();
@@ -1528,7 +1553,7 @@ export async function flushAutoSyncBeforeSwitch(timeoutMs = 3000): Promise<void>
   const pendingDirtyReleaseIds = new Set<number>(_dirtyReleaseIds);
   const pendingDirtyReleaseReadIds = new Set<number>(_dirtyReleaseReadIds);
   const inFlightPush = _pushPromise;
-  const debouncePending = _debounceTimer !== null;
+  const debouncePending = _debounceTimer !== null || _maxWaitTimer !== null;
   const hadPending = pendingSlices.size > 0 || debouncePending || inFlightPush !== null;
   stopAutoSync();
   if (!hadPending || !backend.isAvailable) return;

@@ -200,7 +200,8 @@
     "sync-scope-label": "同期範囲: {{scope}}",
     "sync-scope-stars-only": "スター済みリポジトリのみ",
     "sync-scope-stars-and-lists": "スター済みリポジトリと GitHub Lists",
-    "change-scope": "範囲を変更"
+    "change-scope": "範囲を変更",
+    "foreground-keep-tab-open-hint": "フォアグラウンド実行中 — タブを開いたままスリープを防いでください"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "スター確認をキャンセルする",
@@ -242,7 +243,8 @@
     "ai-analysis-stopped-success-successcount-failed": "AI解析が停止しました！成功: {{successCount}}、失敗: {{failedCount}}",
     "ai-analysis-completed-success-successcount-faile": "AI解析完了！成功: {{successCount}}、失敗: {{failedCount}} (平均応答: {{v3}} ミリ秒)",
     "bulk-ai-analysis-failed": "バッチ AI 分析が失敗しました",
-    "ai-analysis-failed-please-check-ai-configuration": "AI 分析に失敗しました。AI の構成とネットワーク接続を確認してください。"
+    "ai-analysis-failed-please-check-ai-configuration": "AI 分析に失敗しました。AI の構成とネットワーク接続を確認してください。",
+    "foreground-execution-warning": "注意：分析はブラウザのフォアグラウンドで実行されます。タブを閉じる、別アプリへ切り替える、または端末がスリープすると中断されます。完了したリポジトリは順次保存されるため、後で「未分析の分析」から再開できます。"
   },
   "useRepositoryCardActions": {
     "github-token-not-found-please-login-again": "GitHub トークンが見つかりません。再度ログインしてください。",

@@ -109,7 +109,7 @@ describe('useRepositoryAnalysisJob', () => {
     vi.restoreAllMocks();
   });
 
-  it('stores successful analysis results without syncing toolbar jobs', async () => {
+  it('stores successful analysis results and flushes backend sync when at least one repository completes', async () => {
     const target = repository(1, { custom_description: 'Keep me' });
     mocks.analyzeRepositoriesPipelined.mockImplementation(async (...args: unknown[]) => {
       const onProgress = args[5] as (current: number, total: number, concurrency: number) => void;
@@ -130,8 +130,25 @@ describe('useRepositoryAnalysisJob', () => {
       custom_description: 'Keep me',
       analysis_failed: false,
     }));
-    expect(mocks.forceSyncToBackend).not.toHaveBeenCalled();
+    expect(mocks.forceSyncToBackend).toHaveBeenCalledTimes(1);
+    expect(mocks.confirm).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.stringContaining('前台运行'),
+      { type: 'warning' },
+    );
     expect(result.current).toMatchObject({ isRunning: false, isPaused: false, progress: { current: 0, total: 0 } });
+  });
+
+  it('skips forceSyncToBackend when syncOnComplete is false and no repositories completed', async () => {
+    const target = repository(1);
+    mocks.analyzeRepositoriesPipelined.mockResolvedValue(undefined);
+    const { result } = renderJob();
+
+    await act(async () => {
+      await result.current.run(runOptions([target], false));
+    });
+
+    expect(mocks.forceSyncToBackend).not.toHaveBeenCalled();
   });
 
   it('stores both successful and failed results from a partially failing job and syncs once when requested', async () => {
@@ -207,8 +224,73 @@ describe('useRepositoryAnalysisJob', () => {
     });
 
     expect(mocks.abort).toHaveBeenCalledTimes(1);
+    expect(mocks.forceSyncToBackend).toHaveBeenCalledTimes(1);
     expect(storeState.updateRepository).toHaveBeenCalledWith(expect.objectContaining({ id: target.id, ai_summary: 'Completed before stop', custom_description: 'User value' }));
     expect(result.current).toMatchObject({ isRunning: false, isPaused: false });
+  });
+
+  it('flushes completed repositories on pause and toggles foreground guard on pause and resume', async () => {
+    const sentinel = {
+      released: false,
+      release: vi.fn(async () => {
+        sentinel.released = true;
+      }),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    };
+    const requestWakeLock = vi.fn().mockResolvedValue(sentinel);
+    const originalWakeLockDescriptor = Object.getOwnPropertyDescriptor(navigator, 'wakeLock');
+    Object.defineProperty(navigator, 'wakeLock', {
+      configurable: true,
+      value: { request: requestWakeLock },
+    });
+
+    try {
+      const target = repository(1);
+      let finishPipeline: (() => void) | undefined;
+      mocks.analyzeRepositoriesPipelined.mockImplementation((...args: unknown[]) => {
+        const onResult = args[6] as (result: Record<string, unknown>) => void;
+        onResult({ success: true, repo: target, summary: 'Done before pause', tags: [], platforms: [] });
+        return new Promise<void>((resolve) => {
+          finishPipeline = resolve;
+        });
+      });
+      const { result } = renderJob();
+      let runningJob!: Promise<boolean>;
+
+      act(() => {
+        runningJob = result.current.run(runOptions([target]));
+      });
+      await waitFor(() => expect(result.current.isRunning).toBe(true));
+      await waitFor(() => expect(requestWakeLock).toHaveBeenCalledTimes(1));
+
+      const runningEvent = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(runningEvent);
+      expect(runningEvent.defaultPrevented).toBe(true);
+
+      act(() => result.current.pause());
+      expect(mocks.forceSyncToBackend).toHaveBeenCalledTimes(1);
+      expect(sentinel.release).toHaveBeenCalledTimes(1);
+
+      const pausedEvent = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(pausedEvent);
+      expect(pausedEvent.defaultPrevented).toBe(false);
+
+      act(() => result.current.resume());
+      await waitFor(() => expect(requestWakeLock).toHaveBeenCalledTimes(2));
+
+      await act(async () => {
+        finishPipeline?.();
+        await runningJob;
+      });
+      expect(mocks.forceSyncToBackend).toHaveBeenCalledTimes(1);
+    } finally {
+      if (originalWakeLockDescriptor) {
+        Object.defineProperty(navigator, 'wakeLock', originalWakeLockDescriptor);
+      } else {
+        delete (navigator as unknown as { wakeLock?: unknown }).wakeLock;
+      }
+    }
   });
 
   it('does not abort or change task state when stop confirmation is cancelled', async () => {

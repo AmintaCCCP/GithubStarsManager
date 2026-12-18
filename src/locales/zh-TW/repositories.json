@@ -200,7 +200,8 @@
     "sync-scope-label": "同步範圍：{{scope}}",
     "sync-scope-stars-only": "僅星標儲存庫",
     "sync-scope-stars-and-lists": "星標儲存庫與 GitHub Lists",
-    "change-scope": "變更範圍"
+    "change-scope": "變更範圍",
+    "foreground-keep-tab-open-hint": "前景執行中 — 請保持此分頁開啟且裝置不進入休眠"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "取消Star確認",
@@ -242,7 +243,8 @@
     "ai-analysis-stopped-success-successcount-failed": "AI分析已停止！成功: {{successCount}}, 失敗: {{failedCount}}",
     "ai-analysis-completed-success-successcount-faile": "AI分析完成！成功: {{successCount}}, 失敗: {{failedCount}} (平均回應: {{v3}}ms)",
     "bulk-ai-analysis-failed": "批量AI分析失敗",
-    "ai-analysis-failed-please-check-ai-configuration": "AI分析失敗，請檢查AI配置和網路連線。"
+    "ai-analysis-failed-please-check-ai-configuration": "AI分析失敗，請檢查AI配置和網路連線。",
+    "foreground-execution-warning": "提示：分析任務會在瀏覽器前景執行，關閉分頁、切換應用程式或裝置進入休眠皆會中斷任務。已完成分析的儲存庫會逐步儲存，後續可透過「分析未分析的」繼續。"
   },
   "useRepositoryCardActions": {
     "github-token-not-found-please-login-again": "GitHub token 找不到，請重新登入。",

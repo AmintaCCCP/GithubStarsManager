@@ -766,7 +766,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
 
           {/* Progress Bar and Controls - 移动端优化 */}
           {isLoading && analysisProgress.total > 0 && (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <div className="h-1.5 w-20 overflow-hidden rounded-full bg-fill-hover sm:w-28">
                 <div
                   className="h-full rounded-full bg-accent-solid transition-[width] duration-300"
@@ -794,6 +794,9 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
               >
                 {t('repositoryList.stop')}
               </Button>
+              <span className="text-label-sm text-tertiary">
+                {t('repositoryList.foreground-keep-tab-open-hint')}
+              </span>
             </div>
           )}
 

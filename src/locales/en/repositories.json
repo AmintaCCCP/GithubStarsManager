@@ -200,7 +200,8 @@
     "sync-scope-label": "Sync scope: {{scope}}",
     "sync-scope-stars-only": "Starred repos only",
     "sync-scope-stars-and-lists": "Starred repos & GitHub Lists",
-    "change-scope": "Change scope"
+    "change-scope": "Change scope",
+    "foreground-keep-tab-open-hint": "Runs in foreground — keep this tab open and awake"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Unstar Confirmation",
@@ -242,7 +243,8 @@
     "ai-analysis-stopped-success-successcount-failed": "AI analysis stopped! Success: {{successCount}}, Failed: {{failedCount}}",
     "ai-analysis-completed-success-successcount-faile": "AI analysis completed! Success: {{successCount}}, Failed: {{failedCount}} (avg: {{v3}}ms)",
     "bulk-ai-analysis-failed": "Bulk AI analysis failed",
-    "ai-analysis-failed-please-check-ai-configuration": "AI analysis failed. Please check AI configuration and network connection."
+    "ai-analysis-failed-please-check-ai-configuration": "AI analysis failed. Please check AI configuration and network connection.",
+    "foreground-execution-warning": "Note: Analysis runs in the browser foreground. Closing this tab, switching apps, or letting your device sleep will stop the run. Completed repositories are saved incrementally, so you can resume later with \"Analyze Unanalyzed\"."
   },
   "useRepositoryCardActions": {
     "github-token-not-found-please-login-again": "GitHub token not found. Please login again.",

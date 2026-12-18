@@ -200,7 +200,8 @@
     "sync-scope-label": "Synchronisierungsumfang: {{scope}}",
     "sync-scope-stars-only": "Nur markierte Repositories",
     "sync-scope-stars-and-lists": "Markierte Repositories & GitHub Lists",
-    "change-scope": "Umfang ändern"
+    "change-scope": "Umfang ändern",
+    "foreground-keep-tab-open-hint": "Läuft im Vordergrund — Tab geöffnet und Gerät aktiv halten"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Star-Bestätigung abbrechen",
@@ -242,7 +243,8 @@
     "ai-analysis-stopped-success-successcount-failed": "Die KI-Analyse wurde gestoppt! Erfolg: {{successCount}}, Fehler: {{failedCount}}",
     "ai-analysis-completed-success-successcount-faile": "KI-Analyse abgeschlossen! Erfolg: {{successCount}}, Fehler: {{failedCount}} (Durchschnittliche Antwort: {{v3}}ms)",
     "bulk-ai-analysis-failed": "Die Batch-KI-Analyse ist fehlgeschlagen",
-    "ai-analysis-failed-please-check-ai-configuration": "Die KI-Analyse ist fehlgeschlagen. Bitte überprüfen Sie die KI-Konfiguration und die Netzwerkverbindung."
+    "ai-analysis-failed-please-check-ai-configuration": "Die KI-Analyse ist fehlgeschlagen. Bitte überprüfen Sie die KI-Konfiguration und die Netzwerkverbindung.",
+    "foreground-execution-warning": "Hinweis: Die Analyse läuft im Vordergrund des Browsers. Das Schließen des Tabs, ein App-Wechsel oder der Ruhezustand stoppt den Vorgang. Bereits analysierte Repositories werden laufend gespeichert und können später über „Nicht analysiert analysieren“ fortgesetzt werden."
   },
   "useRepositoryCardActions": {
     "github-token-not-found-please-login-again": "GitHub-Token nicht gefunden, bitte melden Sie sich erneut an.",

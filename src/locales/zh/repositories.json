@@ -200,7 +200,8 @@
     "sync-scope-label": "同步范围：{{scope}}",
     "sync-scope-stars-only": "仅星标仓库",
     "sync-scope-stars-and-lists": "星标仓库与 GitHub Lists",
-    "change-scope": "更改范围"
+    "change-scope": "更改范围",
+    "foreground-keep-tab-open-hint": "前台运行中 — 请保持此标签页打开且设备不休眠"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "取消Star确认",
@@ -242,7 +243,8 @@
     "ai-analysis-stopped-success-successcount-failed": "AI分析已停止！成功: {{successCount}}, 失败: {{failedCount}}",
     "ai-analysis-completed-success-successcount-faile": "AI分析完成！成功: {{successCount}}, 失败: {{failedCount}} (平均响应: {{v3}}ms)",
     "bulk-ai-analysis-failed": "批量AI分析失败",
-    "ai-analysis-failed-please-check-ai-configuration": "AI分析失败，请检查AI配置和网络连接。"
+    "ai-analysis-failed-please-check-ai-configuration": "AI分析失败，请检查AI配置和网络连接。",
+    "foreground-execution-warning": "提示：分析任务在浏览器前台运行，关闭标签页、切换应用或设备休眠都会导致任务中断。已分析完成的仓库会逐步保存，后续可通过「分析未分析的」继续。"
   },
   "useRepositoryCardActions": {
     "github-token-not-found-please-login-again": "GitHub token 未找到，请重新登录。",

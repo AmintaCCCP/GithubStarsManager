@@ -200,7 +200,8 @@
     "sync-scope-label": "Alcance de sincronización: {{scope}}",
     "sync-scope-stars-only": "Solo repositorios con estrella",
     "sync-scope-stars-and-lists": "Repositorios con estrella y GitHub Lists",
-    "change-scope": "Cambiar alcance"
+    "change-scope": "Cambiar alcance",
+    "foreground-keep-tab-open-hint": "Ejecutándose en primer plano: mantén esta pestaña abierta y el equipo activo"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Cancelar confirmación de estrella",
@@ -242,7 +243,8 @@
     "ai-analysis-stopped-success-successcount-failed": "¡El análisis de IA se ha detenido! Éxito: {{successCount}}, Fracaso: {{failedCount}}",
     "ai-analysis-completed-success-successcount-faile": "¡Análisis de IA completado! Éxito: {{successCount}}, Fracaso: {{failedCount}} (Respuesta promedio: {{v3}}ms)",
     "bulk-ai-analysis-failed": "El análisis de IA por lotes falló",
-    "ai-analysis-failed-please-check-ai-configuration": "El análisis de IA falló, verifique la configuración de IA y la conexión de red."
+    "ai-analysis-failed-please-check-ai-configuration": "El análisis de IA falló, verifique la configuración de IA y la conexión de red.",
+    "foreground-execution-warning": "Nota: El análisis se ejecuta en primer plano en el navegador. Cerrar esta pestaña, cambiar de aplicación o suspender el dispositivo detendrá el proceso. Los repositorios completados se guardan de forma incremental y podrás reanudar después con «Analizar no analizado»."
   },
   "useRepositoryCardActions": {
     "github-token-not-found-please-login-again": "No se encontró el token de GitHub. Inicie sesión nuevamente.",
