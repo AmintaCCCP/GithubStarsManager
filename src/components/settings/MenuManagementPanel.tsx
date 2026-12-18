@@ -2,7 +2,7 @@ import { TranslateFn } from '../../i18n/useT';
 import { Button } from '../ui/button';
 import React, { useState, useRef, useCallback, useMemo } from 'react';
 import {
-  Search,
+  FolderGit2,
   FileCode2,
   Calendar,
   GitFork,
@@ -37,7 +37,7 @@ const MENU_META: Record<HeaderMenuId, {
   labelEn: string;
   canHide: boolean;
 }> = {
-  repositories: { icon: Search, labelZh: '仓库', labelEn: 'Repositories', canHide: false },
+  repositories: { icon: FolderGit2, labelZh: '仓库', labelEn: 'Repositories', canHide: false },
   gists: { icon: FileCode2, labelZh: 'Gist', labelEn: 'Gist', canHide: true },
   releases: { icon: Calendar, labelZh: '发布', labelEn: 'Releases', canHide: true },
   forks: { icon: GitFork, labelZh: '复刻', labelEn: 'Forks', canHide: true },
