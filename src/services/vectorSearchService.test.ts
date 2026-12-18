@@ -661,4 +661,66 @@ describe('indexAllRepos streaming per-batch README fetches', () => {
     expect(upsert).toHaveBeenCalledTimes(1);
     expect(indexedIds).toEqual([1, 2]);
   });
+
+  it('serializes README fetches and prevents phase regression back to readme when embedConcurrency > 1', async () => {
+    const repos = Array.from({ length: 4 }, (_, i) => makeRepository(i + 1, { vector_indexed_at: undefined }));
+    let activeReadmeFetches = 0;
+    let maxConcurrentReadmeFetches = 0;
+    let activeEmbeds = 0;
+    let maxConcurrentEmbeds = 0;
+    let resolveBatch2Readme!: () => void;
+    const batch2ReadmeGate = new Promise<void>((resolve) => { resolveBatch2Readme = resolve; });
+
+    const readmeBatchFetcher = vi.fn(async (fullNames: string[]) => {
+      activeReadmeFetches += 1;
+      maxConcurrentReadmeFetches = Math.max(maxConcurrentReadmeFetches, activeReadmeFetches);
+      if (fullNames[0] === 'owner/repo-3') {
+        await batch2ReadmeGate;
+      }
+      activeReadmeFetches -= 1;
+      return new Map(fullNames.map((name) => [name, `# ${name}`]));
+    });
+
+    const embed = vi.fn(async (texts: string[]) => {
+      activeEmbeds += 1;
+      maxConcurrentEmbeds = Math.max(maxConcurrentEmbeds, activeEmbeds);
+      await new Promise((r) => setTimeout(r, 15));
+      activeEmbeds -= 1;
+      return texts.map((_, i) => vec(i));
+    });
+
+    const upsert = vi.fn(async (vectors: Array<{ id: string }>) => {
+      // Release batch 2 README fetch AFTER batch 1 has already emitted phase: 'uploading'.
+      resolveBatch2Readme();
+      return { upserted: vectors.length };
+    });
+
+    const phases: Array<{ phase: string; done: number; total: number }> = [];
+    const result = await indexAllRepos(
+      repos,
+      { embed } as unknown as Parameters<typeof indexAllRepos>[1],
+      { upsert } as unknown as Parameters<typeof indexAllRepos>[2],
+      {
+        batchSize: 2,
+        embedConcurrency: 2,
+        indexMode: 'readme',
+        readmeBatchFetcher,
+        onProgress: (p) => phases.push({ phase: p.phase, done: p.done, total: p.total }),
+      },
+    );
+
+    expect(result.indexed).toBe(4);
+    expect(result.errors).toBe(0);
+    expect(maxConcurrentReadmeFetches).toBe(1);
+    expect(maxConcurrentEmbeds).toBeGreaterThanOrEqual(1);
+
+    // Initial readme 0/4 emitted exactly once
+    const initialReadmeEvents = phases.filter((p) => p.phase === 'readme' && p.done === 0);
+    expect(initialReadmeEvents).toHaveLength(1);
+
+    // No readme progress event may occur after uploading has begun
+    const firstUploadIndex = phases.findIndex((p) => p.phase === 'uploading');
+    expect(firstUploadIndex).toBeGreaterThan(0);
+    expect(phases.slice(firstUploadIndex).some((p) => p.phase === 'readme')).toBe(false);
+  });
 });

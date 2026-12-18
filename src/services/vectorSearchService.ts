@@ -816,6 +816,8 @@ export async function indexAllRepos(
   // 仅在 readme 模式下按批流式获取 README，避免整库预抓取和全量 readmeCache 常驻内存
   const shouldFetchReadme = indexMode === 'readme' && Boolean(readmeBatchFetcher || readmeFetcher);
   let fetchedReadmes = 0;
+  let uploadStarted = false;
+  let readmeFetchChain: Promise<void> = Promise.resolve();
 
   const isAbortReason = (err: unknown): boolean => (
     Boolean(signal?.aborted)
@@ -866,6 +868,15 @@ export async function indexAllRepos(
     return batchReadmes;
   };
 
+  const fetchBatchReadmesSerialized = (batch: Repository[]): Promise<Map<string, string>> => {
+    const run = readmeFetchChain.then(() => fetchBatchReadmes(batch));
+    readmeFetchChain = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  };
+
   const totalBatches = Math.ceil(indexable.length / batchSize);
   let completedBatches = 0;
   // 限流熔断：退避重试耗尽后停止发送剩余批次，避免 429 雪崩。
@@ -876,13 +887,12 @@ export async function indexAllRepos(
     const batch = indexable.slice(start, start + batchSize);
     let texts: string[];
     if (shouldFetchReadme) {
-      if (fetchedReadmes === 0) {
-        onProgress?.({ phase: 'readme', done: 0, total: indexable.length });
-      }
-      const batchReadmes = await fetchBatchReadmes(batch);
+      const batchReadmes = await fetchBatchReadmesSerialized(batch);
       if (signal?.aborted) throw new Error('Aborted');
       fetchedReadmes = Math.min(fetchedReadmes + batch.length, indexable.length);
-      onProgress?.({ phase: 'readme', done: fetchedReadmes, total: indexable.length });
+      if (!uploadStarted) {
+        onProgress?.({ phase: 'readme', done: fetchedReadmes, total: indexable.length });
+      }
       texts = batch.map(repo => buildEmbeddingText(repo, batchReadmes.get(repo.full_name), readmeMaxChars));
     } else {
       texts = batch.map(repo => buildEmbeddingText(repo, undefined, readmeMaxChars));
@@ -921,6 +931,7 @@ export async function indexAllRepos(
       // 3. upsert 到 Worker（仅当有成功向量时）
       //    Vectorize upsert 是原子的，但用返回的 upserted 数量计数更严谨
       if (vectorizeVectors.length > 0) {
+        uploadStarted = true;
         onProgress?.({ phase: 'uploading', done: completedBatches + 1, total: totalBatches });
         const upsertResult = await vectorService.upsert(vectorizeVectors, signal);
         const upsertedCount = typeof upsertResult?.upserted === 'number'
@@ -956,9 +967,14 @@ export async function indexAllRepos(
       }
     } finally {
       completedBatches++;
+      uploadStarted = true;
       onProgress?.({ phase: 'embedding', done: completedBatches, total: totalBatches });
     }
   };
+
+  if (shouldFetchReadme && indexable.length > 0) {
+    onProgress?.({ phase: 'readme', done: 0, total: indexable.length });
+  }
 
   // 固定数量 worker 从同一个游标取批次：串行（concurrency=1）时与旧版完全一致
   let nextStart = 0;

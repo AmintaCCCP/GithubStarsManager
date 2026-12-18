@@ -1668,7 +1668,10 @@ export class GitHubApiService {
         const query = `query VectorRepoReadmeBatch {\n${aliases.join('\n')}\n}\nfragment VectorRepoReadmeFragment on Repository {\n  readmeMd: object(expression: "HEAD:README.md") { ... on Blob { text } }\n  readmeLowerMd: object(expression: "HEAD:readme.md") { ... on Blob { text } }\n  readmeUpperMd: object(expression: "HEAD:README.MD") { ... on Blob { text } }\n  readmeRst: object(expression: "HEAD:README.rst") { ... on Blob { text } }\n  readmePlain: object(expression: "HEAD:README") { ... on Blob { text } }\n  rootTree: object(expression: "HEAD:") { ... on Tree { entries { name type } } }\n}`;
 
         try {
-          const response = await this.makeRequest<{ data?: Record<string, unknown> | null; errors?: Array<{ message?: string }> }>(
+          const response = await this.makeRequest<{
+            data?: Record<string, unknown> | null;
+            errors?: Array<{ message?: string; type?: string; path?: Array<string | number> }>;
+          }>(
             '/graphql',
             {
               method: 'POST',
@@ -1684,10 +1687,24 @@ export class GitHubApiService {
             throw new Error(message ? `GraphQL README batch failed: ${message}` : 'GraphQL README batch failed: empty data');
           }
 
+          const failedAliases = new Set<string>();
+          if (Array.isArray(response.errors)) {
+            for (const err of response.errors) {
+              if (err && err.type !== 'NOT_FOUND' && Array.isArray(err.path) && typeof err.path[0] === 'string') {
+                failedAliases.add(err.path[0]);
+              }
+            }
+          }
+
           chunk.forEach((fullName, idx) => {
-            const node = response.data![`a${idx}`];
+            const alias = `a${idx}`;
+            const node = response.data![alias];
             if (!node || typeof node !== 'object') {
-              result.set(fullName, '');
+              if (failedAliases.has(alias)) {
+                queueRestFallback(fullName);
+              } else {
+                result.set(fullName, '');
+              }
               return;
             }
             const repoNode = node as Record<string, unknown>;
@@ -1702,7 +1719,7 @@ export class GitHubApiService {
             const hasNonStandardReadme = Array.isArray(rootTree?.entries) && rootTree.entries.some(
               (entry) => entry && entry.type !== 'tree' && typeof entry.name === 'string' && readmeEntryPattern.test(entry.name),
             );
-            if (hasNonStandardReadme) {
+            if (hasNonStandardReadme || failedAliases.has(alias)) {
               queueRestFallback(fullName);
             } else {
               result.set(fullName, '');

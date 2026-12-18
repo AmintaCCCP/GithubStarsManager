@@ -959,4 +959,56 @@ describe('GitHubApiService.graphqlFetchRepositoryReadmes', () => {
     await expect(promise).rejects.toThrow('Aborted');
     expect(graphqlCalls).toBe(1);
   });
+
+  it('queues REST fallback for partial GraphQL node errors (non-NOT_FOUND) while keeping empty string for NOT_FOUND', async () => {
+    const restPaths: string[] = [];
+
+    const fetchMock = vi.fn(async (input: string | URL, init?: RequestInit) => {
+      const pathname = new URL(String(input)).pathname;
+      if (pathname === '/graphql' && init?.method === 'POST') {
+        return new Response(
+          JSON.stringify({
+            data: {
+              a0: null,
+              a1: {
+                readmeMd: null, readmeLowerMd: null, readmeUpperMd: null, readmeRst: null, readmePlain: null,
+                rootTree: null,
+              },
+              a2: null,
+            },
+            errors: [
+              { type: 'RATE_LIMITED', path: ['a0'], message: 'API rate limit' },
+              { type: 'TIMEOUT', path: ['a1', 'rootTree'], message: 'Timeout on rootTree' },
+              { type: 'NOT_FOUND', path: ['a2'], message: 'Could not resolve to a Repository' },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
+      restPaths.push(pathname);
+      return new Response(
+        JSON.stringify({
+          content: encodeBase64(`REST fallback for ${pathname}`),
+          encoding: 'base64',
+        }),
+        { status: 200 },
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const service = new GitHubApiService('test-token');
+    const result = await service.graphqlFetchRepositoryReadmes([
+      'org/rate-limited',
+      'org/tree-timeout',
+      'org/missing-repo',
+    ]);
+
+    expect(restPaths).toEqual([
+      '/repos/org/rate-limited/readme',
+      '/repos/org/tree-timeout/readme',
+    ]);
+    expect(result.get('org/rate-limited')).toBe('REST fallback for /repos/org/rate-limited/readme');
+    expect(result.get('org/tree-timeout')).toBe('REST fallback for /repos/org/tree-timeout/readme');
+    expect(result.get('org/missing-repo')).toBe('');
+  });
 });
