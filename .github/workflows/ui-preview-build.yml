@@ -1,0 +1,136 @@
+name: UI preview build
+
+# Untrusted pull-request stage of the UI preview pipeline: detects whether the
+# PR touches UI code and, if so, builds the static web bundle with read-only
+# permissions and uploads it alongside preview metadata for ui-preview.yml
+# (workflow_run) to shoot and publish.
+# See .github/ui-preview/README.md.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+
+concurrency:
+  group: ui-preview-build-${{ github.event.action == 'labeled' && github.event.label.name != 'ui-preview' && format('ignored-{0}', github.run_id) || github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Same rationale as ci.yml: no job here launches Electron, so skip its
+  # postinstall download entirely.
+  ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+
+jobs:
+  detect:
+    name: Detect UI change
+    # The label gate only fires for the labeled action; every other event
+    # re-runs the detection so new UI commits refresh the previews.
+    if: >-
+      github.event.action != 'labeled' ||
+      github.event.label.name == 'ui-preview'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      ui: ${{ steps.detect.outputs.ui }}
+      sha: ${{ steps.detect.outputs.sha }}
+      number: ${{ steps.detect.outputs.number }}
+      scenes: ${{ steps.detect.outputs.scenes }}
+    steps:
+      - name: Checkout repository (default branch)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/ui-preview
+          persist-credentials: false
+
+      # GITHUB_OUTPUT is provided by the runner; detect.mjs only reads it.
+      - name: Detect UI paths in pull request
+        id: detect
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          EVENT_ACTION: ${{ github.event.action }}
+          BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node .github/ui-preview/detect.mjs
+
+  build:
+    name: Build PR
+    needs: detect
+    if: needs.detect.outputs.ui == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout pull request
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build app
+        run: |
+          npx vite build
+          # The interaction variants resolve click targets from the built
+          # bundle's zh locale; import.meta.glob bundles locale JSONs as JS
+          # chunks, so copy the raw JSON alongside for static serving.
+          cp -r src/locales dist/locales
+          if [ -d examples/plugins ]; then
+            mkdir -p dist/plugins
+            cp -r examples/plugins/. dist/plugins/
+            # Emit the plugin directory list so shoot.mjs can populate the
+            # Settings › Plugins registry stub without guessing slugs.
+            node -e "
+              const fs = require('node:fs');
+              const slugs = fs.readdirSync('examples/plugins', { withFileTypes: true })
+                .filter((d) => d.isDirectory())
+                .map((d) => d.name)
+                .sort();
+              fs.writeFileSync('dist/plugins/index.json', JSON.stringify(slugs) + '\n');
+            "
+          fi
+
+      - name: Write preview metadata
+        env:
+          PR_NUMBER: ${{ needs.detect.outputs.number }}
+          HEAD_SHA: ${{ needs.detect.outputs.sha }}
+          SCENES: ${{ needs.detect.outputs.scenes }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/ui-preview-meta"
+          node -e "
+            const fs = require('node:fs');
+            const meta = {
+              pr: Number(process.env.PR_NUMBER),
+              sha: process.env.HEAD_SHA,
+              scenes: process.env.SCENES,
+            };
+            fs.writeFileSync(
+              process.env.RUNNER_TEMP + '/ui-preview-meta/meta.json',
+              JSON.stringify(meta, null, 2) + '\n',
+            );
+          "
+
+      - name: Upload web bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-preview-dist
+          path: dist
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Upload preview metadata
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-preview-meta
+          path: ${{ runner.temp }}/ui-preview-meta/meta.json
+          retention-days: 7
+          if-no-files-found: error

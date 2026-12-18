@@ -1,18 +1,19 @@
 name: UI preview
 
-# A pull request that touches the UI gets screenshots of the real app built
-# from it, posted as (and updated in) a single fixed comment. Runs again on
-# every new commit, so reviewers see the UI of the latest push.
+# Privileged shoot-and-publish stage of the UI preview pipeline. Triggered by
+# workflow_run after ui-preview-build.yml completes on a pull_request event
+# (and by workflow_dispatch for manual re-runs).
 # See .github/ui-preview/README.md.
 #
-# Fork PRs are covered by pull_request_target, with the scripts always taken
-# from the default branch. The build job runs the PR's code and therefore
-# holds no secrets and no write permissions; the shoot job never runs PR
-# code, and the publish job can write but only runs default-branch scripts.
+# Fork PRs are built in ui-preview-build.yml (pull_request, read-only) and
+# handed off as static artifacts. This workflow validates ui-preview-meta
+# against the GitHub API and the triggering workflow_run head commit before
+# shooting or publishing.
 
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened, labeled]
+  workflow_run:
+    workflows: [UI preview build]
+    types: [completed]
   workflow_dispatch:
     inputs:
       pr:
@@ -20,16 +21,8 @@ on:
         required: true
 
 concurrency:
-  # Label events for labels other than ui-preview must not cancel (and not be
-  # replaced by) an in-progress recording: they run in a per-run group and
-  # their detect job skips immediately.
-  group: >-
-    ${{
-      github.event.action == 'labeled' && github.event.label.name != 'ui-preview'
-      && format('ignored-{0}', github.run_id)
-      || github.event.pull_request.number || inputs.pr
-    }}
-  cancel-in-progress: true
+  group: ui-preview-${{ github.event.workflow_run.head_sha || inputs.pr || github.run_id }}
+  cancel-in-progress: false
 
 permissions: {}
 
@@ -39,61 +32,166 @@ env:
   ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
 
 jobs:
-  detect:
-    name: Detect UI change
-    # The label gate only fires for the labeled action; every other event
-    # re-runs the detection so new UI commits refresh the previews.
+  prepare:
+    name: Prepare preview metadata
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      github.event.action != 'labeled' ||
-      github.event.label.name == 'ui-preview'
+      (github.event.workflow_run.event == 'pull_request' &&
+       github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
+      actions: read
+      pull-requests: read
     outputs:
-      ui: ${{ steps.detect.outputs.ui }}
-      sha: ${{ steps.detect.outputs.sha }}
-      number: ${{ steps.detect.outputs.number }}
-      scenes: ${{ steps.detect.outputs.scenes }}
+      ready: ${{ steps.validate.outputs.ready || steps.detect.outputs.ui || 'false' }}
+      sha: ${{ steps.validate.outputs.sha || steps.detect.outputs.sha }}
+      number: ${{ steps.validate.outputs.number || steps.detect.outputs.number }}
+      scenes: ${{ steps.validate.outputs.scenes || steps.detect.outputs.scenes }}
     steps:
+      - name: Check build artifacts
+        id: artifacts
+        if: github.event_name == 'workflow_run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          node <<'EOF'
+          const { execFileSync } = require('node:child_process');
+          const fs = require('node:fs');
+
+          const repo = process.env.GITHUB_REPOSITORY;
+          const runId = process.env.RUN_ID;
+          const raw = execFileSync(
+            'gh',
+            ['api', '--paginate', '--slurp', `repos/${repo}/actions/runs/${runId}/artifacts`],
+            { encoding: 'utf8' },
+          );
+          const pages = JSON.parse(raw);
+          const names = new Set(
+            pages.flatMap((page) => (page.artifacts ?? []).filter((a) => !a.expired).map((a) => a.name)),
+          );
+          const hasMeta = names.has('ui-preview-meta') && names.has('ui-preview-dist');
+          console.log(`prepare: run ${runId} artifacts=${[...names].join(', ') || '(none)'}, has_meta=${hasMeta}`);
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `has_meta=${hasMeta}\n`);
+          EOF
+
+      - name: Download preview metadata
+        if: github.event_name == 'workflow_run' && steps.artifacts.outputs.has_meta == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ui-preview-meta
+          path: meta
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: Validate preview metadata
+        id: validate
+        if: github.event_name == 'workflow_run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAS_META: ${{ steps.artifacts.outputs.has_meta }}
+          WORKFLOW_RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          WORKFLOW_RUN_PULL_REQUESTS: ${{ toJson(github.event.workflow_run.pull_requests) }}
+        run: |
+          node <<'EOF'
+          const { execFileSync } = require('node:child_process');
+          const fs = require('node:fs');
+
+          const output = process.env.GITHUB_OUTPUT;
+          const writeOut = (pairs) => {
+            const body = Object.entries(pairs).map(([k, v]) => `${k}=${v}`).join('\n');
+            fs.appendFileSync(output, `${body}\n`, 'utf8');
+          };
+
+          if (process.env.HAS_META !== 'true') {
+            console.log('prepare: build workflow did not upload ui-preview-meta (non-UI PR); skipping');
+            writeOut({ ready: 'false', sha: '', number: '', scenes: '' });
+            process.exit(0);
+          }
+
+          const meta = JSON.parse(fs.readFileSync('meta/meta.json', 'utf8'));
+          const pr = Number(meta?.pr);
+          if (!Number.isInteger(pr) || pr <= 0 || pr > 999999999) {
+            console.error(`prepare: invalid PR number in ui-preview-meta: ${JSON.stringify(meta?.pr)}`);
+            process.exit(1);
+          }
+
+          const workflowPullRequests = JSON.parse(process.env.WORKFLOW_RUN_PULL_REQUESTS || '[]');
+          if (Array.isArray(workflowPullRequests) && workflowPullRequests.length > 0) {
+            const matchesWorkflowPr = workflowPullRequests.some((item) => Number(item?.number) === pr);
+            if (!matchesWorkflowPr) {
+              console.error(`prepare: metadata PR #${pr} does not match workflow_run.pull_requests (${workflowPullRequests.map((p) => p?.number).join(', ')})`);
+              process.exit(1);
+            }
+          }
+
+          const expectedSha = String(process.env.WORKFLOW_RUN_HEAD_SHA ?? '').trim().toLowerCase();
+          const metaSha = String(meta?.sha ?? '').trim().toLowerCase();
+          if (!/^[0-9a-f]{40}$/.test(expectedSha) || metaSha !== expectedSha) {
+            console.error(`prepare: metadata SHA (${metaSha}) does not match workflow_run head SHA (${expectedSha})`);
+            process.exit(1);
+          }
+
+          const scenesRaw = String(meta?.scenes ?? '').trim();
+          const sceneList = scenesRaw.split(',').map((s) => s.trim()).filter(Boolean);
+          if (sceneList.length === 0 || !sceneList.every((s) => /^[a-z0-9:._-]+$/i.test(s))) {
+            console.error(`prepare: invalid scenes list in ui-preview-meta: ${JSON.stringify(meta?.scenes)}`);
+            process.exit(1);
+          }
+
+          const repo = process.env.GITHUB_REPOSITORY;
+          const pull = JSON.parse(execFileSync('gh', ['api', `repos/${repo}/pulls/${pr}`], { encoding: 'utf8' }));
+          if (pull.state !== 'open') {
+            console.log(`prepare: PR #${pr} is ${pull.state}; skipping`);
+            writeOut({ ready: 'false', sha: '', number: pr, scenes: '' });
+            process.exit(0);
+          }
+
+          const pullHeadSha = String(pull.head?.sha ?? '').trim().toLowerCase();
+          if (pullHeadSha !== expectedSha) {
+            console.log(`::warning::PR #${pr} head SHA (${pullHeadSha}) does not match workflow_run head SHA (${expectedSha}); skipping`);
+            writeOut({ ready: 'false', sha: '', number: pr, scenes: '' });
+            process.exit(0);
+          }
+
+          const scenes = sceneList.join(',');
+          console.log(`prepare: validated PR #${pr} @ ${expectedSha.slice(0, 7)} (${sceneList.length} scene(s))`);
+          writeOut({ ready: 'true', sha: expectedSha, number: pr, scenes });
+          EOF
+
       - name: Checkout repository (default branch)
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: .github/ui-preview
           persist-credentials: false
 
-      # GITHUB_OUTPUT is provided by the runner; detect.mjs only reads it.
       - name: Detect UI paths in pull request
         id: detect
+        if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number || inputs.pr }}
-          EVENT_ACTION: ${{ github.event.action }}
-          BEFORE_SHA: ${{ github.event.before }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR: ${{ inputs.pr }}
         run: node .github/ui-preview/detect.mjs
 
-  build:
-    name: Build PR
-    needs: detect
-    if: needs.detect.outputs.ui == 'true'
+  build-dispatch:
+    name: Build PR (manual dispatch)
+    needs: prepare
+    if: github.event_name == 'workflow_dispatch' && needs.prepare.outputs.ready == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    # Untrusted code (npm ci, vite build) runs here: no secrets, no write
+    # Untrusted PR code runs here on manual dispatch: no secrets, no write
     # access, nothing to steal. Its only output is the static web bundle.
     permissions: {}
     steps:
       - name: Checkout pull request
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.detect.outputs.sha }}
+          ref: refs/pull/${{ needs.prepare.outputs.number }}/head
           persist-credentials: false
-          # Fork PR heads are refused on pull_request_target by default; this
-          # job exists to run PR code and holds no secrets and no write
-          # permissions, so the opt-in is the intended usage.
-          allow-unsafe-pr-checkout: true
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -107,15 +205,10 @@ jobs:
       - name: Build app
         run: |
           npx vite build
-          # The interaction variants resolve click targets from the built
-          # bundle's zh locale; import.meta.glob bundles locale JSONs as JS
-          # chunks, so copy the raw JSON alongside for static serving.
           cp -r src/locales dist/locales
           if [ -d examples/plugins ]; then
             mkdir -p dist/plugins
             cp -r examples/plugins/. dist/plugins/
-            # Emit the plugin directory list so shoot.mjs can populate the
-            # Settings › Plugins registry stub without guessing slugs.
             node -e "
               const fs = require('node:fs');
               const slugs = fs.readdirSync('examples/plugins', { withFileTypes: true })
@@ -136,15 +229,20 @@ jobs:
 
   shoot:
     name: Shoot screenshots
-    needs: [detect, build]
-    if: needs.detect.outputs.ui == 'true'
+    needs: [prepare, build-dispatch]
+    if: >-
+      always() && !cancelled() &&
+      needs.prepare.result == 'success' &&
+      needs.prepare.outputs.ready == 'true' &&
+      (needs.build-dispatch.result == 'success' || needs.build-dispatch.result == 'skipped')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     # Filesystem and process isolation from the build job: nothing here
     # executes PR code — the tools come from the default branch and the web
     # bundle is a static artifact — so PR scripts cannot touch the recorder,
     # its browser, or the screenshots it produces.
-    permissions: {}
+    permissions:
+      actions: read
     steps:
       - name: Checkout ui-preview tools (default branch)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -172,7 +270,17 @@ jobs:
           npm ci
           npx playwright install chromium
 
-      - name: Download web bundle
+      - name: Download web bundle (from build workflow)
+        if: github.event_name == 'workflow_run'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ui-preview-dist
+          path: dist
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: Download web bundle (from dispatch build)
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ui-preview-dist
@@ -198,7 +306,7 @@ jobs:
           # Interpolating the scene list directly into the run script would
           # let a hostile plugin directory name inject shell commands; env
           # values are passed to the process verbatim instead.
-          UI_PREVIEW_SCENES: ${{ needs.detect.outputs.scenes }}
+          UI_PREVIEW_SCENES: ${{ needs.prepare.outputs.scenes }}
         run: |
           node shoot.mjs \
             --url http://127.0.0.1:4173 \
@@ -215,8 +323,8 @@ jobs:
 
   publish:
     name: Publish to PR
-    needs: [detect, shoot]
-    if: always() && needs.detect.outputs.ui == 'true'
+    needs: [prepare, shoot]
+    if: always() && !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.ready == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -244,8 +352,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: >-
           node .github/ui-preview/publish.mjs commit
-          --pr "${{ needs.detect.outputs.number }}"
-          --sha "${{ needs.detect.outputs.sha }}"
+          --pr "${{ needs.prepare.outputs.number }}"
+          --sha "${{ needs.prepare.outputs.sha }}"
           --dir shots
 
       - name: Post preview comment
@@ -255,8 +363,8 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: >-
           node .github/ui-preview/publish.mjs comment
-          --pr "${{ needs.detect.outputs.number }}"
-          --sha "${{ needs.detect.outputs.sha }}"
+          --pr "${{ needs.prepare.outputs.number }}"
+          --sha "${{ needs.prepare.outputs.sha }}"
           --dir shots
           --run-url "$RUN_URL"
 
@@ -267,6 +375,6 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: >-
           node .github/ui-preview/publish.mjs comment
-          --pr "${{ needs.detect.outputs.number }}"
+          --pr "${{ needs.prepare.outputs.number }}"
           --failed
           --run-url "$RUN_URL"
