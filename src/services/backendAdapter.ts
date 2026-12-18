@@ -782,15 +782,30 @@ class BackendAdapter {
     return { status: 'ok', revisions, etag };
   }
 
-  async syncRepositories(repos: Repository[]): Promise<void> {
+  async syncRepositories(
+    repos: Repository[],
+    options: { isFullSync?: boolean } = {}
+  ): Promise<void> {
     if (!this._backendUrl) return;
+    const isFullSync = options.isFullSync ?? true;
 
     const res = await this.fetchWithRetry(`${this._backendUrl}/repositories`, {
       method: 'PUT',
       headers: this.getAuthHeaders(),
-      body: JSON.stringify({ repositories: repos, isFullSync: true })
+      body: JSON.stringify({ repositories: repos, isFullSync })
     }, 120000, 3);
     if (!res.ok) await this.throwTranslatedError(res, 'Sync repositories error');
+  }
+
+  async deleteRepository(id: number): Promise<void> {
+    if (!this._backendUrl) return;
+
+    const res = await this.fetchWithRetry(`${this._backendUrl}/repositories/${encodeURIComponent(String(id))}`, {
+      method: 'DELETE',
+      headers: this.getAuthHeaders(),
+    }, 30000, 3);
+    if (res.status === 404) return;
+    if (!res.ok) await this.throwTranslatedError(res, 'Delete repository error');
   }
 
   async fetchRepositories(): Promise<{ repositories: Repository[]; total: number }> {
@@ -812,6 +827,19 @@ class BackendAdapter {
       body: JSON.stringify({ releases })
     }, 120000, 3);
     if (!res.ok) await this.throwTranslatedError(res, 'Sync releases error');
+  }
+
+  async updateReleaseReadStatus(id: number, isRead: boolean): Promise<boolean> {
+    if (!this._backendUrl) return true;
+
+    const res = await this.fetchWithRetry(`${this._backendUrl}/releases/${encodeURIComponent(String(id))}`, {
+      method: 'PATCH',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify({ is_read: isRead }),
+    }, 30000, 3);
+    if (res.status === 404) return false;
+    if (!res.ok) await this.throwTranslatedError(res, 'Update release read status error');
+    return true;
   }
 
   async markAllReleasesAsRead(): Promise<{ updated: number }> {

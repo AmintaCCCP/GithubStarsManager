@@ -9,7 +9,7 @@ import {
   findConflictingWebdavProfile,
   notifyProfileConflict,
 } from './profileStorage';
-import type { Repository } from '../types';
+import type { Release, Repository } from '../types';
 
 function buildProfileMeta(
   user: { login?: string; name?: string | null; avatar_url?: string } | null | undefined,
@@ -51,14 +51,71 @@ const ALL_SYNC_SLICES: readonly SyncSlice[] = [
 ];
 const _dirtySlices = new Set<SyncSlice>();
 
+// Track item-level deltas for repositories and releases so single-item edits
+// and deletions upload only affected records instead of the entire collection.
+const MAX_INCREMENTAL_DELETE_COUNT = 20;
+const MAX_INCREMENTAL_RELEASE_PATCH_COUNT = 20;
+const _dirtyRepoIds = new Set<number>();
+const _deletedRepoIds = new Set<number>();
+let _reposFullSync = false;
+const _dirtyReleaseIds = new Set<number>();
+const _dirtyReleaseReadIds = new Set<number>();
+let _releasesFullSync = false;
+
 function hasPendingLocalChanges(): boolean {
-  return _dirtySlices.size > 0;
+  return (
+    _dirtySlices.size > 0 ||
+    _reposFullSync ||
+    _dirtyRepoIds.size > 0 ||
+    _deletedRepoIds.size > 0 ||
+    _releasesFullSync ||
+    _dirtyReleaseIds.size > 0 ||
+    _dirtyReleaseReadIds.size > 0
+  );
+}
+
+function clearPendingChanges(): void {
+  _dirtySlices.clear();
+  _dirtyRepoIds.clear();
+  _deletedRepoIds.clear();
+  _reposFullSync = false;
+  _dirtyReleaseIds.clear();
+  _dirtyReleaseReadIds.clear();
+  _releasesFullSync = false;
 }
 
 function markAllSlicesDirty(): void {
   for (const slice of ALL_SYNC_SLICES) {
     _dirtySlices.add(slice);
   }
+  _reposFullSync = true;
+  _releasesFullSync = true;
+}
+
+function areReleaseAssetsEqual(a: Release['assets'], b: Release['assets']): boolean {
+  if (a === b) return true;
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+function isReleaseReadOnlyChange(prev: Release, next: Release): boolean {
+  if (typeof next.is_read !== 'boolean' || prev.is_read === next.is_read) {
+    return false;
+  }
+  return (
+    prev.tag_name === next.tag_name &&
+    prev.name === next.name &&
+    prev.body === next.body &&
+    prev.published_at === next.published_at &&
+    prev.html_url === next.html_url &&
+    prev.zipball_url === next.zipball_url &&
+    prev.tarball_url === next.tarball_url &&
+    prev.prerelease === next.prerelease &&
+    prev.repository?.id === next.repository?.id &&
+    prev.repository?.full_name === next.repository?.full_name &&
+    prev.repository?.name === next.repository?.name &&
+    areReleaseAssetsEqual(prev.assets, next.assets)
+  );
 }
 
 // Debounce timer for push-to-backend
@@ -180,7 +237,7 @@ if (typeof backend.registerBeforeInitHook === 'function') {
   backend.registerBeforeInitHook(async () => {
     await waitForInFlightSync();
     _hasPendingPush = false;
-    _dirtySlices.clear();
+    clearPendingChanges();
     resetSyncRevisions();
     if (_debounceTimer) {
       clearTimeout(_debounceTimer);
@@ -398,7 +455,7 @@ export async function syncFromBackend(options: { force?: boolean } = {}): Promis
       clearTimeout(_debounceTimer);
       _debounceTimer = null;
     }
-    _dirtySlices.clear();
+    clearPendingChanges();
     _hasPendingPush = false;
     // Wait for any in-flight pull to finish before starting a forced one,
     // so the old pull's results are fully committed and we don't race.
@@ -961,10 +1018,61 @@ export async function syncToBackend(): Promise<boolean> {
 async function pushToBackend(): Promise<boolean> {
   _isPushingToBackend = true;
   _hasPendingPush = false;
-  const slicesToPush = _dirtySlices.size > 0
-    ? new Set<SyncSlice>(_dirtySlices)
-    : new Set<SyncSlice>(ALL_SYNC_SLICES);
+  const isImplicitFullPush = !hasPendingLocalChanges();
+  const slicesToPush = isImplicitFullPush
+    ? new Set<SyncSlice>(ALL_SYNC_SLICES)
+    : new Set<SyncSlice>(_dirtySlices);
   _dirtySlices.clear();
+
+  const snapshotReposFullSync = isImplicitFullPush || _reposFullSync;
+  const snapshotDirtyRepoIds = new Set<number>(_dirtyRepoIds);
+  const snapshotDeletedRepoIds = new Set<number>(_deletedRepoIds);
+  _reposFullSync = false;
+  _dirtyRepoIds.clear();
+  _deletedRepoIds.clear();
+
+  const snapshotReleasesFullSync = isImplicitFullPush || _releasesFullSync;
+  const snapshotDirtyReleaseIds = new Set<number>(_dirtyReleaseIds);
+  const snapshotDirtyReleaseReadIds = new Set<number>(_dirtyReleaseReadIds);
+  _releasesFullSync = false;
+  _dirtyReleaseIds.clear();
+  _dirtyReleaseReadIds.clear();
+
+  const requeueReposSnapshot = () => {
+    _dirtySlices.add('repos');
+    if (snapshotReposFullSync) {
+      _reposFullSync = true;
+      return;
+    }
+    for (const id of snapshotDirtyRepoIds) {
+      if (!_deletedRepoIds.has(id)) {
+        _dirtyRepoIds.add(id);
+      }
+    }
+    for (const id of snapshotDeletedRepoIds) {
+      if (!_dirtyRepoIds.has(id)) {
+        _deletedRepoIds.add(id);
+      }
+    }
+  };
+
+  const requeueReleasesSnapshot = () => {
+    _dirtySlices.add('releases');
+    if (snapshotReleasesFullSync) {
+      _releasesFullSync = true;
+      return;
+    }
+    for (const id of snapshotDirtyReleaseIds) {
+      _dirtyReleaseIds.add(id);
+      _dirtyReleaseReadIds.delete(id);
+    }
+    for (const id of snapshotDirtyReleaseReadIds) {
+      if (!_dirtyReleaseIds.has(id)) {
+        _dirtyReleaseReadIds.add(id);
+      }
+    }
+  };
+
   if (slicesToPush.has('repos') || slicesToPush.has('releases')) {
     setRepositorySyncVisualState(true);
   }
@@ -974,10 +1082,77 @@ async function pushToBackend(): Promise<boolean> {
 
     const tasks: Array<{ slice: SyncSlice; promise: Promise<void> }> = [];
     if (slicesToPush.has('repos')) {
-      tasks.push({ slice: 'repos', promise: backend.syncRepositories(state.repositories) });
+      const shouldFullSyncRepos =
+        snapshotReposFullSync ||
+        snapshotDeletedRepoIds.size > MAX_INCREMENTAL_DELETE_COUNT ||
+        (snapshotDeletedRepoIds.size > 0 && typeof backend.deleteRepository !== 'function');
+
+      if (shouldFullSyncRepos) {
+        tasks.push({ slice: 'repos', promise: backend.syncRepositories(state.repositories) });
+      } else {
+        const currentRepoIds = new Set(state.repositories.map((repo) => repo.id));
+        const dirtyRepos = state.repositories.filter((repo) => snapshotDirtyRepoIds.has(repo.id));
+        const deletedIds = [...snapshotDeletedRepoIds].filter((id) => !currentRepoIds.has(id));
+
+        if (dirtyRepos.length > 0 || deletedIds.length > 0) {
+          const pushRepoDelta = async (): Promise<void> => {
+            if (dirtyRepos.length > 0) {
+              await backend.syncRepositories(dirtyRepos, { isFullSync: false });
+            }
+            for (const id of deletedIds) {
+              await backend.deleteRepository(id);
+            }
+          };
+          tasks.push({ slice: 'repos', promise: pushRepoDelta() });
+        } else {
+          _lastHash.repos = quickHash(stripLocalRepositoryFields(state.repositories));
+        }
+      }
     }
     if (slicesToPush.has('releases')) {
-      tasks.push({ slice: 'releases', promise: backend.syncReleases(state.releases) });
+      if (snapshotReleasesFullSync) {
+        tasks.push({ slice: 'releases', promise: backend.syncReleases(state.releases) });
+      } else {
+        const dirtyMetadataReleases: Release[] = [];
+        const dirtyReadReleases: Release[] = [];
+        for (const release of state.releases) {
+          if (snapshotDirtyReleaseIds.has(release.id)) {
+            dirtyMetadataReleases.push(release);
+          } else if (snapshotDirtyReleaseReadIds.has(release.id)) {
+            dirtyReadReleases.push(release);
+          }
+        }
+
+        const canPatchReadOnly =
+          typeof backend.updateReleaseReadStatus === 'function' &&
+          dirtyReadReleases.length <= MAX_INCREMENTAL_RELEASE_PATCH_COUNT;
+
+        if (!canPatchReadOnly && dirtyReadReleases.length > 0) {
+          dirtyMetadataReleases.push(...dirtyReadReleases);
+          dirtyReadReleases.length = 0;
+        }
+
+        if (dirtyMetadataReleases.length > 0 || dirtyReadReleases.length > 0) {
+          const pushReleaseDelta = async (): Promise<void> => {
+            const fallbackToUpsert: Release[] = [];
+            for (const release of dirtyReadReleases) {
+              const updated = await backend.updateReleaseReadStatus(release.id, Boolean(release.is_read));
+              if (!updated) {
+                fallbackToUpsert.push(release);
+              }
+            }
+            const toUpsert = fallbackToUpsert.length > 0
+              ? [...dirtyMetadataReleases, ...fallbackToUpsert]
+              : dirtyMetadataReleases;
+            if (toUpsert.length > 0) {
+              await backend.syncReleases(toUpsert);
+            }
+          };
+          tasks.push({ slice: 'releases', promise: pushReleaseDelta() });
+        } else {
+          _lastHash.releases = quickHash(state.releases);
+        }
+      }
     }
     if (slicesToPush.has('ai')) {
       tasks.push({ slice: 'ai', promise: backend.syncAIConfigs(state.aiConfigs) });
@@ -1017,7 +1192,13 @@ async function pushToBackend(): Promise<boolean> {
       const result = results[i];
       if (result.status === 'rejected') {
         failureCount++;
-        _dirtySlices.add(slice);
+        if (slice === 'repos') {
+          requeueReposSnapshot();
+        } else if (slice === 'releases') {
+          requeueReleasesSnapshot();
+        } else {
+          _dirtySlices.add(slice);
+        }
         continue;
       }
 
@@ -1027,6 +1208,9 @@ async function pushToBackend(): Promise<boolean> {
       // projection and doesn't re-apply setRepositories after a push.
       if (slice === 'repos') {
         _lastHash.repos = quickHash(stripLocalRepositoryFields(state.repositories));
+        if (!slicesToPush.has('releases') && snapshotDeletedRepoIds.size > 0 && !_dirtySlices.has('releases')) {
+          _lastHash.releases = quickHash(state.releases);
+        }
       } else if (slice === 'releases') {
         _lastHash.releases = quickHash(state.releases);
       } else if (slice === 'ai') {
@@ -1063,7 +1247,13 @@ async function pushToBackend(): Promise<boolean> {
   } catch (err) {
     logger.errorFromError('sync.pushToBackend', 'Failed to sync to backend', err, { durationMs: Date.now() - pushStartTime });
     for (const slice of slicesToPush) {
-      _dirtySlices.add(slice);
+      if (slice === 'repos') {
+        requeueReposSnapshot();
+      } else if (slice === 'releases') {
+        requeueReleasesSnapshot();
+      } else {
+        _dirtySlices.add(slice);
+      }
     }
     return false;
   } finally {
@@ -1123,7 +1313,7 @@ export function startAutoSync(options: { preservePending?: boolean } = {}): () =
   _isPushingToBackend = false;
   if (!options.preservePending) {
     _hasPendingPush = false;
-    _dirtySlices.clear();
+    clearPendingChanges();
   } else if (hasPendingLocalChanges()) {
     // The switch aborted with edits still waiting to reach the backend. No new
     // store change will arm the debounce, so retry the preserved push here.
@@ -1132,18 +1322,75 @@ export function startAutoSync(options: { preservePending?: boolean } = {}): () =
       void syncToBackend();
     }, 2000);
   }
-  // 1. Subscribe to local changes → push only dirty slices to backend (2s debounce)
+  // 1. Subscribe to local changes → push only dirty slices/items to backend (2s debounce)
   const unsubscribe = useAppStore.subscribe((state, prevState) => {
     if (_isSyncingFromBackend) return;
 
     let changed = false;
     if (state.repositories !== prevState.repositories) {
-      _dirtySlices.add('repos');
-      changed = true;
+      if (_reposFullSync) {
+        _dirtySlices.add('repos');
+        changed = true;
+      } else {
+        const prevById = new Map<number, Repository>();
+        for (const repo of prevState.repositories) {
+          prevById.set(repo.id, repo);
+        }
+        const nextIds = new Set<number>();
+        let repoChanged = false;
+        for (const repo of state.repositories) {
+          nextIds.add(repo.id);
+          const prev = prevById.get(repo.id);
+          if (!prev || prev !== repo) {
+            _dirtyRepoIds.add(repo.id);
+            _deletedRepoIds.delete(repo.id);
+            repoChanged = true;
+          }
+        }
+        for (const prevId of prevById.keys()) {
+          if (!nextIds.has(prevId)) {
+            _deletedRepoIds.add(prevId);
+            _dirtyRepoIds.delete(prevId);
+            repoChanged = true;
+          }
+        }
+        if (repoChanged) {
+          _dirtySlices.add('repos');
+          changed = true;
+        }
+      }
     }
     if (state.releases !== prevState.releases) {
-      _dirtySlices.add('releases');
-      changed = true;
+      if (_releasesFullSync) {
+        _dirtySlices.add('releases');
+        changed = true;
+      } else {
+        const prevById = new Map<number, Release>();
+        for (const release of prevState.releases) {
+          prevById.set(release.id, release);
+        }
+        let releaseChanged = false;
+        for (const release of state.releases) {
+          const prev = prevById.get(release.id);
+          if (!prev) {
+            _dirtyReleaseIds.add(release.id);
+            _dirtyReleaseReadIds.delete(release.id);
+            releaseChanged = true;
+          } else if (prev !== release) {
+            if (isReleaseReadOnlyChange(prev, release) && !_dirtyReleaseIds.has(release.id)) {
+              _dirtyReleaseReadIds.add(release.id);
+            } else {
+              _dirtyReleaseIds.add(release.id);
+              _dirtyReleaseReadIds.delete(release.id);
+            }
+            releaseChanged = true;
+          }
+        }
+        if (releaseChanged) {
+          _dirtySlices.add('releases');
+          changed = true;
+        }
+      }
     }
     if (state.aiConfigs !== prevState.aiConfigs) {
       _dirtySlices.add('ai');
@@ -1263,7 +1510,7 @@ export function stopAutoSync(unsubscribe?: () => void): void {
   // it after the fetch and must not overwrite edits made during the wait.
   // Without an active pull there is nothing left to honour it.
   if (!_syncPromise) {
-    _dirtySlices.clear();
+    clearPendingChanges();
   }
   logger.info('sync.stop', 'Auto-sync stopped');
 }
@@ -1274,6 +1521,12 @@ export function stopAutoSync(unsubscribe?: () => void): void {
  */
 export async function flushAutoSyncBeforeSwitch(timeoutMs = 3000): Promise<void> {
   const pendingSlices = new Set<SyncSlice>(_dirtySlices);
+  const pendingReposFullSync = _reposFullSync;
+  const pendingDirtyRepoIds = new Set<number>(_dirtyRepoIds);
+  const pendingDeletedRepoIds = new Set<number>(_deletedRepoIds);
+  const pendingReleasesFullSync = _releasesFullSync;
+  const pendingDirtyReleaseIds = new Set<number>(_dirtyReleaseIds);
+  const pendingDirtyReleaseReadIds = new Set<number>(_dirtyReleaseReadIds);
   const inFlightPush = _pushPromise;
   const debouncePending = _debounceTimer !== null;
   const hadPending = pendingSlices.size > 0 || debouncePending || inFlightPush !== null;
@@ -1283,6 +1536,12 @@ export async function flushAutoSyncBeforeSwitch(timeoutMs = 3000): Promise<void>
   for (const slice of pendingSlices) {
     _dirtySlices.add(slice);
   }
+  if (pendingReposFullSync) _reposFullSync = true;
+  for (const id of pendingDirtyRepoIds) _dirtyRepoIds.add(id);
+  for (const id of pendingDeletedRepoIds) _deletedRepoIds.add(id);
+  if (pendingReleasesFullSync) _releasesFullSync = true;
+  for (const id of pendingDirtyReleaseIds) _dirtyReleaseIds.add(id);
+  for (const id of pendingDirtyReleaseReadIds) _dirtyReleaseReadIds.add(id);
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
