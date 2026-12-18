@@ -144,7 +144,10 @@ export const useVectorSearchActions = (): VectorSearchActions => {
     const readmeFetcher = githubApi
       ? (owner: string, repository: string, signal?: AbortSignal) => githubApi.getRepositoryReadme(owner, repository, signal)
       : undefined;
-    return { embeddingClient, vectorService, readmeFetcher };
+    const readmeBatchFetcher = githubApi
+      ? (fullNames: string[], signal?: AbortSignal) => githubApi.graphqlFetchRepositoryReadmes(fullNames, { signal })
+      : undefined;
+    return { embeddingClient, vectorService, readmeFetcher, readmeBatchFetcher };
   }, [activeConfig, state.githubToken]);
 
   const runIndex = useCallback(async (draft: VectorIndexDraft, incremental: boolean) => {
@@ -233,6 +236,7 @@ export const useVectorSearchActions = (): VectorSearchActions => {
           onProgress: (progress) => state.setVectorIndexingState({ phase: progress.phase, phaseDone: progress.done, phaseTotal: progress.total }),
           signal: controller.signal,
           readmeFetcher: clients.readmeFetcher,
+          readmeBatchFetcher: clients.readmeBatchFetcher,
           indexMode: draft.indexMode,
           readmeMaxChars: draft.readmeMaxChars,
           batchSize: draft.batchSize,

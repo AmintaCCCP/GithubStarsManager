@@ -561,6 +561,9 @@ export class GitHubApiService {
   }
 
   private async makeRequest<T>(endpoint: string, options: RequestInit & { operationTag?: string } = {}, signal?: AbortSignal): Promise<T> {
+    if (signal?.aborted) {
+      throw new Error('Aborted');
+    }
     const startTime = Date.now();
     const method = (options.method || 'GET') as string;
     const { operationTag, ...fetchOptions } = options;
@@ -652,7 +655,10 @@ export class GitHubApiService {
         }
         // 网络错误（连接断开、DNS 超时、socket hang-up 等）视为可重试的瞬时故障，
         // 仅在最后一次尝试时抛出；之前的尝试会继续走指数退避重试。
-        if (attempt === maxRetries || signal?.aborted) {
+        if (signal?.aborted) {
+          throw new Error('Aborted');
+        }
+        if (attempt === maxRetries) {
           logger.error('githubApi', 'API request network error', { method, endpoint, durationMs, attempt: attempt + 1, maxRetries: maxRetries + 1, error: fetchError instanceof Error ? fetchError.message : String(fetchError) });
           throw fetchError;
         }
@@ -1245,6 +1251,9 @@ export class GitHubApiService {
   }
 
   async getRepositoryReadme(owner: string, repo: string, signal?: AbortSignal): Promise<string> {
+    if (signal?.aborted) {
+      throw new Error('Aborted');
+    }
     try {
       const response = await this.makeRequest<GitHubContentResponse>(
         `/repos/${owner}/${repo}/readme`,
@@ -1254,6 +1263,9 @@ export class GitHubApiService {
 
       return this.decodeContentResponse(response);
     } catch (error) {
+      if (signal?.aborted || isGitHubAbortError(error)) {
+        throw new Error('Aborted');
+      }
       logger.warn('githubApi', `Failed to fetch README for ${owner}/${repo}`, error);
       return '';
     }
@@ -1591,6 +1603,157 @@ export class GitHubApiService {
         await new Promise((resolve) => setTimeout(resolve, 150));
       }
     }
+    return result;
+  }
+
+  /**
+   * 批量抓取仓库根目录 README（GraphQL alias 批处理，每请求最多 32 个仓库，批间 150ms 节流）。
+   * 查询常见根目录 README blob（README.md / readme.md / README.MD / README.rst / README）
+   * 以及根目录树项；若存在非常规 README 文件名、未鉴权或 GraphQL 批失败，则通过上限 5 并发的
+   * REST `getRepositoryReadme` 池回退。若 GraphQL 确认无 README，不触发额外 REST 请求。
+   */
+  async graphqlFetchRepositoryReadmes(
+    fullNames: string[],
+    options: { signal?: AbortSignal; batchSize?: number } = {},
+  ): Promise<Map<string, string>> {
+    const { signal } = options;
+    if (signal?.aborted) {
+      throw new Error('Aborted');
+    }
+
+    const result = new Map<string, string>();
+    const fullNamePattern = /^[^/\s]+\/[^/\s]+$/;
+    const validFullNames: string[] = [];
+    for (const fullName of fullNames) {
+      if (fullNamePattern.test(fullName)) {
+        validFullNames.push(fullName);
+      } else {
+        result.set(fullName, '');
+      }
+    }
+
+    if (validFullNames.length === 0) {
+      return result;
+    }
+
+    const restFallbackFullNames: string[] = [];
+    const restFallbackSet = new Set<string>();
+    const queueRestFallback = (fullName: string) => {
+      if (!restFallbackSet.has(fullName)) {
+        restFallbackSet.add(fullName);
+        restFallbackFullNames.push(fullName);
+      }
+    };
+
+    if (this.canUseGraphQL()) {
+      const chunkSize = Math.min(32, Math.max(1, options.batchSize ?? 32));
+      const chunks: string[][] = [];
+      for (let i = 0; i < validFullNames.length; i += chunkSize) {
+        chunks.push(validFullNames.slice(i, i + chunkSize));
+      }
+
+      const escapeGraphQlString = (value: string) => value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+      const standardBlobFields = ['readmeMd', 'readmeLowerMd', 'readmeUpperMd', 'readmeRst', 'readmePlain'] as const;
+      const readmeEntryPattern = /^readme(?:[._-].*)?$/i;
+
+      for (let chunkIndex = 0; chunkIndex < chunks.length; chunkIndex++) {
+        if (signal?.aborted) {
+          throw new Error('Aborted');
+        }
+        const chunk = chunks[chunkIndex];
+        const aliases = chunk.map((fullName, idx) => {
+          const [owner, name] = fullName.split('/');
+          return `a${idx}: repository(owner: "${escapeGraphQlString(owner)}", name: "${escapeGraphQlString(name)}") { ...VectorRepoReadmeFragment }`;
+        });
+        const query = `query VectorRepoReadmeBatch {\n${aliases.join('\n')}\n}\nfragment VectorRepoReadmeFragment on Repository {\n  readmeMd: object(expression: "HEAD:README.md") { ... on Blob { text } }\n  readmeLowerMd: object(expression: "HEAD:readme.md") { ... on Blob { text } }\n  readmeUpperMd: object(expression: "HEAD:README.MD") { ... on Blob { text } }\n  readmeRst: object(expression: "HEAD:README.rst") { ... on Blob { text } }\n  readmePlain: object(expression: "HEAD:README") { ... on Blob { text } }\n  rootTree: object(expression: "HEAD:") { ... on Tree { entries { name type } } }\n}`;
+
+        try {
+          const response = await this.makeRequest<{ data?: Record<string, unknown> | null; errors?: Array<{ message?: string }> }>(
+            '/graphql',
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ query }),
+              operationTag: 'graphql-readme-batch',
+            },
+            signal,
+          );
+
+          if (!response.data || typeof response.data !== 'object') {
+            const message = response.errors?.map((e) => e.message ?? '').filter(Boolean).join('; ');
+            throw new Error(message ? `GraphQL README batch failed: ${message}` : 'GraphQL README batch failed: empty data');
+          }
+
+          chunk.forEach((fullName, idx) => {
+            const node = response.data![`a${idx}`];
+            if (!node || typeof node !== 'object') {
+              result.set(fullName, '');
+              return;
+            }
+            const repoNode = node as Record<string, unknown>;
+            for (const field of standardBlobFields) {
+              const blob = repoNode[field] as { text?: unknown } | null | undefined;
+              if (blob && typeof blob.text === 'string') {
+                result.set(fullName, blob.text);
+                return;
+              }
+            }
+            const rootTree = repoNode.rootTree as { entries?: Array<{ name?: unknown; type?: unknown }> | null } | null | undefined;
+            const hasNonStandardReadme = Array.isArray(rootTree?.entries) && rootTree.entries.some(
+              (entry) => entry && entry.type !== 'tree' && typeof entry.name === 'string' && readmeEntryPattern.test(entry.name),
+            );
+            if (hasNonStandardReadme) {
+              queueRestFallback(fullName);
+            } else {
+              result.set(fullName, '');
+            }
+          });
+        } catch (err) {
+          if (signal?.aborted || isGitHubAbortError(err)) {
+            throw new Error('Aborted');
+          }
+          logger.warn('githubApi', 'GraphQL README batch failed, falling back to REST', {
+            chunkSize: chunk.length,
+            error: err instanceof Error ? err.message : String(err),
+          });
+          for (const fullName of chunk) {
+            queueRestFallback(fullName);
+          }
+        }
+
+        if (chunkIndex < chunks.length - 1) {
+          await delayWithAbort(150, signal);
+        }
+      }
+    } else {
+      for (const fullName of validFullNames) {
+        queueRestFallback(fullName);
+      }
+    }
+
+    if (restFallbackFullNames.length > 0) {
+      const REST_FALLBACK_CONCURRENCY = 5;
+      let cursor = 0;
+      const workers = Array.from(
+        { length: Math.min(REST_FALLBACK_CONCURRENCY, restFallbackFullNames.length) },
+        async () => {
+          while (cursor < restFallbackFullNames.length) {
+            if (signal?.aborted) {
+              throw new Error('Aborted');
+            }
+            const fullName = restFallbackFullNames[cursor++];
+            const [owner, name] = fullName.split('/');
+            const readme = await this.getRepositoryReadme(owner, name, signal);
+            if (signal?.aborted) {
+              throw new Error('Aborted');
+            }
+            result.set(fullName, readme);
+          }
+        },
+      );
+      await Promise.all(workers);
+    }
+
     return result;
   }
 

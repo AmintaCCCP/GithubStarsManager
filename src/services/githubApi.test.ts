@@ -770,3 +770,193 @@ describe('GitHubApiService search 端点限流隔离', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('GitHubApiService.graphqlFetchRepositoryReadmes', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const encodeBase64 = (text: string) => Buffer.from(text, 'utf8').toString('base64');
+
+  it('batches up to 32 repos per POST /graphql call and resolves standard README variants with zero REST calls', async () => {
+    vi.useFakeTimers();
+    const fullNames = Array.from({ length: 40 }, (_, i) => `org${i}/repo-${i}`);
+    let graphqlCalls = 0;
+    let restCalls = 0;
+    const chunkSizes: number[] = [];
+
+    const fetchMock = vi.fn(async (input: string | URL, init?: RequestInit) => {
+      const pathname = new URL(String(input)).pathname;
+      if (pathname === '/graphql' && init?.method === 'POST') {
+        graphqlCalls++;
+        const parsed = JSON.parse(String(init.body)) as { query: string };
+        const aliases = [...parsed.query.matchAll(/\ba(\d+): repository\(owner: "([^"]+)", name: "([^"]+)"\)/g)];
+        chunkSizes.push(aliases.length);
+        const data: Record<string, unknown> = {};
+        for (const [, idxStr, owner, name] of aliases) {
+          const idx = Number(idxStr);
+          const repoNum = Number(name.replace('repo-', ''));
+          const variant = repoNum % 5;
+          data[`a${idx}`] = {
+            readmeMd: variant === 0 ? { text: `# MD ${owner}/${name}` } : null,
+            readmeLowerMd: variant === 1 ? { text: `# lower ${owner}/${name}` } : null,
+            readmeUpperMd: variant === 2 ? { text: `# UPPER ${owner}/${name}` } : null,
+            readmeRst: variant === 3 ? { text: `RST ${owner}/${name}` } : null,
+            readmePlain: variant === 4 ? { text: `PLAIN ${owner}/${name}` } : null,
+            rootTree: { entries: [{ name: 'package.json', type: 'blob' }] },
+          };
+        }
+        return new Response(JSON.stringify({ data }), { status: 200 });
+      }
+      restCalls++;
+      return new Response(JSON.stringify({}), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const service = new GitHubApiService('test-token');
+    const pending = service.graphqlFetchRepositoryReadmes(fullNames, { batchSize: 64 });
+    await vi.advanceTimersByTimeAsync(200);
+    const result = await pending;
+
+    expect(graphqlCalls).toBe(2);
+    expect(chunkSizes).toEqual([32, 8]);
+    expect(restCalls).toBe(0);
+    expect(result.get('org0/repo-0')).toBe('# MD org0/repo-0');
+    expect(result.get('org1/repo-1')).toBe('# lower org1/repo-1');
+    expect(result.get('org2/repo-2')).toBe('# UPPER org2/repo-2');
+    expect(result.get('org3/repo-3')).toBe('RST org3/repo-3');
+    expect(result.get('org4/repo-4')).toBe('PLAIN org4/repo-4');
+    expect(result.size).toBe(40);
+  });
+
+  it('skips REST fallback when GraphQL rootTree confirms no README exists, and falls back only for non-standard README names with max concurrency 5', async () => {
+    const fullNames = [
+      'org/no-readme',
+      'org/empty-repo',
+      'org/readme-dir-only',
+      ...Array.from({ length: 7 }, (_, i) => `org/custom-${i}`),
+    ];
+
+    let activeRest = 0;
+    let maxRestConcurrency = 0;
+    const restPaths: string[] = [];
+
+    const fetchMock = vi.fn(async (input: string | URL, init?: RequestInit) => {
+      const pathname = new URL(String(input)).pathname;
+      if (pathname === '/graphql' && init?.method === 'POST') {
+        const data: Record<string, unknown> = {
+          a0: {
+            readmeMd: null, readmeLowerMd: null, readmeUpperMd: null, readmeRst: null, readmePlain: null,
+            rootTree: { entries: [{ name: 'src', type: 'tree' }, { name: 'package.json', type: 'blob' }] },
+          },
+          a1: {
+            readmeMd: null, readmeLowerMd: null, readmeUpperMd: null, readmeRst: null, readmePlain: null,
+            rootTree: null,
+          },
+          a2: {
+            readmeMd: null, readmeLowerMd: null, readmeUpperMd: null, readmeRst: null, readmePlain: null,
+            rootTree: { entries: [{ name: 'README', type: 'tree' }] },
+          },
+        };
+        for (let i = 0; i < 7; i++) {
+          data[`a${i + 3}`] = {
+            readmeMd: null, readmeLowerMd: null, readmeUpperMd: null, readmeRst: null, readmePlain: null,
+            rootTree: { entries: [{ name: 'Readme.markdown', type: 'blob' }] },
+          };
+        }
+        return new Response(JSON.stringify({ data }), { status: 200 });
+      }
+
+      restPaths.push(pathname);
+      activeRest++;
+      maxRestConcurrency = Math.max(maxRestConcurrency, activeRest);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      activeRest--;
+      return new Response(JSON.stringify({
+        content: encodeBase64(`REST fallback for ${pathname}`),
+        encoding: 'base64',
+      }), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const service = new GitHubApiService('test-token');
+    const result = await service.graphqlFetchRepositoryReadmes(fullNames);
+
+    expect(result.get('org/no-readme')).toBe('');
+    expect(result.get('org/empty-repo')).toBe('');
+    expect(result.get('org/readme-dir-only')).toBe('');
+    expect(restPaths).toHaveLength(7);
+    expect(maxRestConcurrency).toBeLessThanOrEqual(5);
+    expect(result.get('org/custom-0')).toBe('REST fallback for /repos/org/custom-0/readme');
+  });
+
+  it('falls back to REST when canUseGraphQL() is false or when GraphQL batch fails', async () => {
+    const restCalls: string[] = [];
+    const graphqlCalls: number[] = [];
+
+    const fetchMock = vi.fn(async (input: string | URL, init?: RequestInit) => {
+      const pathname = new URL(String(input)).pathname;
+      if (pathname === '/graphql' && init?.method === 'POST') {
+        graphqlCalls.push(1);
+        return new Response(JSON.stringify({ errors: [{ message: 'GraphQL down' }] }), { status: 200 });
+      }
+      restCalls.push(pathname);
+      return new Response(JSON.stringify({
+        content: encodeBase64(`REST ${pathname}`),
+        encoding: 'base64',
+      }), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    // Case 1: unauthenticated (canUseGraphQL() === false)
+    const unauthService = new GitHubApiService('');
+    expect(unauthService.canUseGraphQL()).toBe(false);
+    const unauthResult = await unauthService.graphqlFetchRepositoryReadmes(['a/b', 'c/d']);
+    expect(graphqlCalls).toHaveLength(0);
+    expect(restCalls).toEqual(['/repos/a/b/readme', '/repos/c/d/readme']);
+    expect(unauthResult.get('a/b')).toBe('REST /repos/a/b/readme');
+
+    // Case 2: authenticated but GraphQL returns empty data / error
+    restCalls.length = 0;
+    const authService = new GitHubApiService('test-token');
+    const fallbackResult = await authService.graphqlFetchRepositoryReadmes(['e/f']);
+    expect(graphqlCalls).toHaveLength(1);
+    expect(restCalls).toEqual(['/repos/e/f/readme']);
+    expect(fallbackResult.get('e/f')).toBe('REST /repos/e/f/readme');
+  });
+
+  it('honors AbortSignal during GraphQL pacing and REST fallback, throwing Aborted immediately', async () => {
+    vi.useFakeTimers();
+    const controller = new AbortController();
+    const fullNames = Array.from({ length: 40 }, (_, i) => `org/repo-${i}`);
+    let graphqlCalls = 0;
+
+    const fetchMock = vi.fn(async (input: string | URL, init?: RequestInit) => {
+      const pathname = new URL(String(input)).pathname;
+      if (pathname === '/graphql' && init?.method === 'POST') {
+        graphqlCalls++;
+        const data: Record<string, unknown> = {};
+        for (let i = 0; i < 32; i++) {
+          data[`a${i}`] = {
+            readmeMd: { text: `# ${i}` },
+            readmeLowerMd: null, readmeUpperMd: null, readmeRst: null, readmePlain: null,
+            rootTree: { entries: [] },
+          };
+        }
+        return new Response(JSON.stringify({ data }), { status: 200 });
+      }
+      return new Response(JSON.stringify({}), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const service = new GitHubApiService('test-token');
+    const promise = service.graphqlFetchRepositoryReadmes(fullNames, { signal: controller.signal });
+    // Chunk 1 finishes and enters 150ms pacing delay; abort during pacing
+    await Promise.resolve();
+    await Promise.resolve();
+    controller.abort();
+    await expect(promise).rejects.toThrow('Aborted');
+    expect(graphqlCalls).toBe(1);
+  });
+});

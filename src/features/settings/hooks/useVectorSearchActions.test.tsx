@@ -13,6 +13,8 @@ const mocks = vi.hoisted(() => ({
   setVectorSearchConfig: vi.fn(),
   setVectorSearchStatus: vi.fn(),
   updateRepositoriesMetadata: vi.fn(),
+  getRepositoryReadme: vi.fn(),
+  graphqlFetchRepositoryReadmes: vi.fn(),
 }));
 
 vi.mock('../../../store/useAppStore', () => ({
@@ -45,7 +47,14 @@ vi.mock('../../../services/vectorSearchService', () => ({
     });
   },
 }));
-vi.mock('../../../services/githubApi', () => ({ GitHubApiService: class {} }));
+vi.mock('../../../services/githubApi', () => ({
+  GitHubApiService: class {
+    getRepositoryReadme = mocks.getRepositoryReadme;
+    graphqlFetchRepositoryReadmes = mocks.graphqlFetchRepositoryReadmes;
+    setBackendUrl = vi.fn();
+    setBackendAuthToken = vi.fn();
+  },
+}));
 vi.mock('../../../utils/licenseFilter', () => ({ normalizeLicense: (value: string | null) => value }));
 
 const repository = {
@@ -78,7 +87,7 @@ const createStoreState = () => ({
   activeEmbeddingConfig: 'embedding',
   vectorSearchConfig: { embeddingFormatVersion: 1, enabled: true, workerUrl: 'https://worker.example.com' },
   repositories: [repository],
-  githubToken: null,
+  githubToken: null as string | null,
   setVectorSearchStatus: mocks.setVectorSearchStatus,
   setVectorIndexingState: mocks.setVectorIndexingState,
   setVectorSearchConfig: mocks.setVectorSearchConfig,
@@ -216,5 +225,33 @@ describe('useVectorSearchActions', () => {
 
     expect(mocks.setVectorIndexingState).toHaveBeenLastCalledWith({ isIndexing: false, phase: null, result: null });
     expect(mocks.setVectorSearchConfig).not.toHaveBeenCalled();
+  });
+
+  it('passes both readmeBatchFetcher and readmeFetcher to indexAllRepos when githubToken is configured', async () => {
+    storeState.githubToken = 'ghp_test_token';
+    mocks.graphqlFetchRepositoryReadmes.mockResolvedValue(new Map([['owner/repository', '# Batch README']]));
+    mocks.getRepositoryReadme.mockResolvedValue('# REST README');
+    mocks.indexAllRepos.mockResolvedValue({ indexed: 1, skipped: 0, errors: 0, indexedRepoIds: [1] });
+
+    const { result } = renderHook(() => useVectorSearchActions());
+    await act(async () => {
+      await result.current.rebuildIndex({ ...draft, indexMode: 'readme' });
+    });
+
+    expect(mocks.indexAllRepos).toHaveBeenCalledTimes(1);
+    const options = mocks.indexAllRepos.mock.calls[0][3] as {
+      readmeFetcher?: (owner: string, repo: string, signal?: AbortSignal) => Promise<string>;
+      readmeBatchFetcher?: (fullNames: string[], signal?: AbortSignal) => Promise<Map<string, string>>;
+    };
+    expect(typeof options.readmeBatchFetcher).toBe('function');
+    expect(typeof options.readmeFetcher).toBe('function');
+
+    const batchResult = await options.readmeBatchFetcher!(['owner/repository']);
+    expect(batchResult.get('owner/repository')).toBe('# Batch README');
+    expect(mocks.graphqlFetchRepositoryReadmes).toHaveBeenCalledWith(['owner/repository'], { signal: undefined });
+
+    const singleResult = await options.readmeFetcher!('owner', 'repository');
+    expect(singleResult).toBe('# REST README');
+    expect(mocks.getRepositoryReadme).toHaveBeenCalledWith('owner', 'repository', undefined);
   });
 });

@@ -537,3 +537,128 @@ describe('indexAllRepos rate-limit circuit breaker', () => {
     expect(result.errors).toBe(10);
   });
 });
+
+describe('indexAllRepos streaming per-batch README fetches', () => {
+  it('embeds and upserts batch 1 immediately after batch 1 READMEs finish, before fetching batch 2 (regression guard against whole-collection pre-fetch)', async () => {
+    const repos = Array.from({ length: 6 }, (_, i) => makeRepository(i + 1, { vector_indexed_at: undefined }));
+    const events: string[] = [];
+
+    const readmeBatchFetcher = vi.fn(async (fullNames: string[]) => {
+      events.push(`readme-batch:${fullNames.join(',')}`);
+      return new Map(fullNames.map((name) => [name, `# README for ${name}`]));
+    });
+    const embed = vi.fn(async (texts: string[]) => {
+      events.push(`embed:${texts.length}`);
+      return texts.map((_, i) => vec(i));
+    });
+    const upsert = vi.fn(async (vectors: Array<{ id: string }>) => {
+      events.push(`upsert:${vectors.map((v) => v.id).join(',')}`);
+      return { upserted: vectors.length };
+    });
+
+    const progressPhases: string[] = [];
+    const result = await indexAllRepos(
+      repos,
+      { embed } as unknown as Parameters<typeof indexAllRepos>[1],
+      { upsert } as unknown as Parameters<typeof indexAllRepos>[2],
+      {
+        batchSize: 2,
+        indexMode: 'readme',
+        readmeBatchFetcher,
+        onProgress: (p) => progressPhases.push(`${p.phase}:${p.done}/${p.total}`),
+      },
+    );
+
+    expect(result.indexed).toBe(6);
+    expect(result.errors).toBe(0);
+    expect(readmeBatchFetcher).toHaveBeenCalledTimes(3);
+    // Batch 1 must embed & upsert BEFORE batch 2 README fetch starts
+    expect(events.slice(0, 6)).toEqual([
+      'readme-batch:owner/repo-1,owner/repo-2',
+      'embed:2',
+      'upsert:1,2',
+      'readme-batch:owner/repo-3,owner/repo-4',
+      'embed:2',
+      'upsert:3,4',
+    ]);
+    // Embedded texts include README content
+    expect(embed.mock.calls[0][0][0]).toContain('README:\n# README for owner/repo-1');
+    // Progress reports readme, uploading, and embedding phases
+    expect(progressPhases.some((p) => p.startsWith('readme:'))).toBe(true);
+    expect(progressPhases.some((p) => p.startsWith('uploading:'))).toBe(true);
+    expect(progressPhases.some((p) => p.startsWith('embedding:'))).toBe(true);
+  });
+
+  it('falls back to readmeFetcher when readmeBatchFetcher fails and produces identical buildEmbeddingText inputs', async () => {
+    const repos = Array.from({ length: 3 }, (_, i) => makeRepository(i + 1, { vector_indexed_at: undefined }));
+    const readmeByFullName = new Map(repos.map((r) => [r.full_name, `# Doc for ${r.full_name}`]));
+
+    const batchEmbed = vi.fn(async (texts: string[]) => texts.map((_, i) => vec(i)));
+    await indexAllRepos(
+      repos,
+      { embed: batchEmbed } as unknown as Parameters<typeof indexAllRepos>[1],
+      makeVectorService(),
+      {
+        batchSize: 3,
+        indexMode: 'readme',
+        readmeBatchFetcher: vi.fn(async () => readmeByFullName),
+      },
+    );
+
+    const fallbackEmbed = vi.fn(async (texts: string[]) => texts.map((_, i) => vec(i)));
+    const readmeFetcher = vi.fn(async (owner: string, repo: string) => readmeByFullName.get(`${owner}/${repo}`) ?? '');
+    await indexAllRepos(
+      repos,
+      { embed: fallbackEmbed } as unknown as Parameters<typeof indexAllRepos>[1],
+      makeVectorService(),
+      {
+        batchSize: 3,
+        indexMode: 'readme',
+        readmeBatchFetcher: vi.fn(async () => {
+          throw new Error('GraphQL unavailable');
+        }),
+        readmeFetcher,
+      },
+    );
+
+    expect(readmeFetcher).toHaveBeenCalledTimes(3);
+    expect(fallbackEmbed.mock.calls[0][0]).toEqual(batchEmbed.mock.calls[0][0]);
+  });
+
+  it('stops further README fetches and embedding batches immediately on abort while preserving onRepoIndexed stamps for completed batches', async () => {
+    const repos = Array.from({ length: 6 }, (_, i) => makeRepository(i + 1, { vector_indexed_at: undefined }));
+    const controller = new AbortController();
+    const indexedIds: number[] = [];
+
+    const readmeBatchFetcher = vi.fn(async (fullNames: string[], signal?: AbortSignal) => {
+      if (signal?.aborted) throw new Error('Aborted');
+      return new Map(fullNames.map((name) => [name, `# ${name}`]));
+    });
+    const embed = vi.fn(async (texts: string[]) => texts.map((_, i) => vec(i)));
+    const upsert = vi.fn(async (vectors: Array<{ id: string }>) => {
+      // Abort right after batch 1 completes upsert
+      controller.abort();
+      return { upserted: vectors.length };
+    });
+
+    await expect(
+      indexAllRepos(
+        repos,
+        { embed } as unknown as Parameters<typeof indexAllRepos>[1],
+        { upsert } as unknown as Parameters<typeof indexAllRepos>[2],
+        {
+          batchSize: 2,
+          indexMode: 'readme',
+          signal: controller.signal,
+          readmeBatchFetcher,
+          onRepoIndexed: (id) => indexedIds.push(id),
+        },
+      ),
+    ).rejects.toThrow('Aborted');
+
+    expect(readmeBatchFetcher).toHaveBeenCalledTimes(1);
+    expect(embed).toHaveBeenCalledTimes(1);
+    expect(upsert).toHaveBeenCalledTimes(1);
+    expect(indexedIds).toEqual([1, 2]);
+  });
+});
