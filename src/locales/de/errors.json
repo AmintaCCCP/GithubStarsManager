@@ -1,1 +1,20 @@
-{}
+{
+  "errorBoundary": {
+    "title": "Anwendungsfehler",
+    "description": "Entschuldigung, in der Anwendung ist ein Problem aufgetreten. Sehen Sie sich die Fehlerdetails unten an oder melden Sie das Problem.",
+    "viewTitle": "Anzeigefehler im Arbeitsbereich",
+    "viewDescription": "In dieser Ansicht ist ein unerwarteter Fehler aufgetreten. Ihre Navigationsleiste und Ihre Daten sind nicht betroffen.",
+    "tryAgain": "Erneut versuchen",
+    "reload": "Seite neu laden",
+    "reportIssue": "Problem auf GitHub melden",
+    "showDetails": "Technische Details anzeigen",
+    "hideDetails": "Technische Details ausblenden",
+    "errorDetails": "Fehlerdetails",
+    "stackTrace": "Stack-Trace",
+    "componentStack": "Komponenten-Stack",
+    "noStackTrace": "Kein Stack-Trace verfügbar",
+    "browserHint": "Empfohlene Browser:",
+    "copyError": "Fehlerinfos kopieren",
+    "copied": "Kopiert!"
+  }
+}

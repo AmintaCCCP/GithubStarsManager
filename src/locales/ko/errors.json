@@ -1,1 +1,20 @@
-{}
+{
+  "errorBoundary": {
+    "title": "애플리케이션 오류",
+    "description": "죄송합니다. 애플리케이션에 문제가 발생했습니다. 아래 오류 세부 정보를 확인하거나 문제를 제보해 주세요.",
+    "viewTitle": "작업 공간 표시 오류",
+    "viewDescription": "이 보기에서 예기치 않은 오류가 발생했습니다. 상단 탐색 모음과 데이터는 영향을 받지 않습니다.",
+    "tryAgain": "다시 시도",
+    "reload": "페이지 새로고침",
+    "reportIssue": "GitHub에 문제 제보",
+    "showDetails": "기술 세부 정보 표시",
+    "hideDetails": "기술 세부 정보 숨기기",
+    "errorDetails": "오류 세부 정보",
+    "stackTrace": "스택 추적",
+    "componentStack": "컴포넌트 스택",
+    "noStackTrace": "사용 가능한 스택 추적이 없습니다",
+    "browserHint": "권장 브라우저:",
+    "copyError": "오류 정보 복사",
+    "copied": "복사됨!"
+  }
+}

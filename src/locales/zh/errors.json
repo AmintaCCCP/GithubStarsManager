@@ -1,1 +1,20 @@
-{}
+{
+  "errorBoundary": {
+    "title": "应用加载出错",
+    "description": "应用遇到了问题。请查看下方错误详情或将问题反馈给我们。",
+    "viewTitle": "工作区显示出错",
+    "viewDescription": "当前视图遇到了意外错误。顶部导航栏和您的数据未受影响。",
+    "tryAgain": "重试",
+    "reload": "重新加载页面",
+    "reportIssue": "在 GitHub 上反馈问题",
+    "showDetails": "显示技术详情",
+    "hideDetails": "隐藏技术详情",
+    "errorDetails": "错误详情",
+    "stackTrace": "堆栈跟踪",
+    "componentStack": "组件堆栈",
+    "noStackTrace": "暂无可用堆栈跟踪",
+    "browserHint": "建议使用的浏览器：",
+    "copyError": "复制错误信息",
+    "copied": "已复制！"
+  }
+}
