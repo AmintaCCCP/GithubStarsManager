@@ -36,6 +36,7 @@ const MEMORY_RING_SIZE = 1000;
 const MODULE_MAX_LENGTH = 200;
 const MESSAGE_MAX_LENGTH = 4000;
 const DATA_MAX_JSON_LENGTH = 32 * 1024;
+const DEFAULT_TAIL_CHUNK_BYTES = 64 * 1024;
 const FILENAME_RE = /^diagnostics-(\d{4}-\d{2}-\d{2})\.jsonl$/;
 
 function isoDay(date) {
@@ -54,6 +55,109 @@ function resolveBudget(value, fallback) {
   return Number.isFinite(value) && value > 0 ? value : fallback;
 }
 
+/**
+ * Resolve an async fs.promises-compatible interface from fsImpl, falling back
+ * to thin async wrappers around sync methods when a minimal test mock omits
+ * `promises`.
+ */
+function getFsPromises(fsImpl) {
+  if (fsImpl && fsImpl.promises) return fsImpl.promises;
+  return {
+    mkdir: async (p, opts) => fsImpl.mkdirSync(p, opts),
+    readdir: async (p) => fsImpl.readdirSync(p),
+    stat: async (p) => fsImpl.statSync(p),
+    rm: async (p, opts) => fsImpl.rmSync(p, opts),
+    readFile: async (p, enc) => fsImpl.readFileSync(p, enc),
+    appendFile: async (p, data, enc) => fsImpl.appendFileSync(p, data, enc),
+  };
+}
+
+/**
+ * Read non-empty lines from a UTF-8 file from EOF backward in fixed-size raw
+ * byte chunks (default 64 KiB). Carries raw bytes across chunk boundaries so
+ * multi-byte UTF-8 sequences split across chunks are never corrupted.
+ *
+ * Calls `onLine(line)` from newest to oldest; returning `false` stops reading
+ * immediately and closes the file handle. Falls back to `promises.readFile`
+ * when an injected `fsImpl` does not provide `promises.open`.
+ */
+async function readLinesReverse(filePath, onLine, { fsImpl = fs, chunkSize = DEFAULT_TAIL_CHUNK_BYTES } = {}) {
+  const fsp = getFsPromises(fsImpl);
+  if (typeof fsp.open !== 'function') {
+    let content;
+    try {
+      content = await fsp.readFile(filePath, 'utf8');
+    } catch {
+      return;
+    }
+    const lines = content.split('\n');
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const line = lines[i];
+      if (!line) continue;
+      if (onLine(line) === false) return;
+    }
+    return;
+  }
+
+  let fh;
+  try {
+    fh = await fsp.open(filePath, 'r');
+  } catch {
+    return;
+  }
+
+  try {
+    const st = await fh.stat();
+    let position = st.size;
+    if (!Number.isFinite(position) || position <= 0) return;
+
+    const effectiveChunk = Number.isFinite(chunkSize) && chunkSize > 0
+      ? Math.trunc(chunkSize)
+      : DEFAULT_TAIL_CHUNK_BYTES;
+    const readBuf = Buffer.allocUnsafe(effectiveChunk);
+    let carry = Buffer.alloc(0);
+
+    while (position > 0) {
+      const readLen = Math.min(effectiveChunk, position);
+      position -= readLen;
+
+      let totalRead = 0;
+      while (totalRead < readLen) {
+        const { bytesRead } = await fh.read(readBuf, totalRead, readLen - totalRead, position + totalRead);
+        if (bytesRead <= 0) break;
+        totalRead += bytesRead;
+      }
+      if (totalRead === 0) break;
+
+      const chunk = readBuf.subarray(0, totalRead);
+      const combined = carry.length > 0 ? Buffer.concat([chunk, carry]) : chunk;
+
+      let lineEnd = combined.length;
+      while (lineEnd > 0) {
+        const nlIndex = combined.lastIndexOf(0x0A, lineEnd - 1);
+        if (nlIndex === -1) break;
+        if (nlIndex + 1 < lineEnd) {
+          const line = combined.toString('utf8', nlIndex + 1, lineEnd);
+          if (onLine(line) === false) return;
+        }
+        lineEnd = nlIndex;
+      }
+
+      carry = lineEnd > 0 ? Buffer.from(combined.subarray(0, lineEnd)) : Buffer.alloc(0);
+    }
+
+    if (carry.length > 0) {
+      onLine(carry.toString('utf8'));
+    }
+  } catch {
+    // Unreadable or vanished file — treat as empty.
+  } finally {
+    try {
+      await fh.close();
+    } catch { /* ignore close failure */ }
+  }
+}
+
 function createDiagLogger({
   logsDir,
   fsImpl = fs,
@@ -66,12 +170,15 @@ function createDiagLogger({
   source = 'main',
   sanitizer = redact,
   aggregateOwnEntries = true,
+  tailChunkBytes = DEFAULT_TAIL_CHUNK_BYTES,
 } = {}) {
   if (typeof logsDir !== 'string' || logsDir.trim() === '') {
     throw new TypeError('diagLogger requires a logsDir');
   }
 
+  const fsp = getFsPromises(fsImpl);
   let initialized = false;
+  let cleanupStarted = false;
   let degraded = false;
   let saturated = false;
   let currentDay = null;
@@ -80,6 +187,10 @@ function createDiagLogger({
   const memoryRing = [];
   /** key -> { entry, count, flushAt, timer } for own-entry flood aggregation */
   const aggregations = new Map();
+  /** Pending writes waiting for the next coalesced async appendFile batch. */
+  const pendingQueue = [];
+  let drainScheduled = false;
+  let writeChain = Promise.resolve();
 
   const filePathFor = (day) => path.join(logsDir, `diagnostics-${day}.jsonl`);
 
@@ -88,25 +199,22 @@ function createDiagLogger({
     if (memoryRing.length > MEMORY_RING_SIZE) memoryRing.shift();
   }
 
-  function ensureDir() {
-    fsImpl.mkdirSync(logsDir, { recursive: true });
-  }
-
-  /** Startup/rotation housekeeping. Failure only degrades to memory. */
-  function cleanupExpired() {
+  /** Startup/rotation housekeeping using async fs.promises. Failure never throws. */
+  async function cleanupExpired() {
     try {
       const cutoff = new Date(now().getTime() - (maxFiles - 1) * 86_400_000);
       const cutoffDay = isoDay(cutoff);
       const files = [];
-      for (const name of fsImpl.readdirSync(logsDir)) {
+      const names = await fsp.readdir(logsDir);
+      for (const name of names) {
         const match = FILENAME_RE.exec(name);
         if (!match) continue;
         if (match[1] < cutoffDay) {
-          try { fsImpl.rmSync(path.join(logsDir, name), { force: true }); } catch { /* keep going */ }
+          try { await fsp.rm(path.join(logsDir, name), { force: true }); } catch { /* keep going */ }
           continue;
         }
         let size = 0;
-        try { size = fsImpl.statSync(path.join(logsDir, name)).size; } catch { size = 0; }
+        try { size = (await fsp.stat(path.join(logsDir, name))).size; } catch { size = 0; }
         files.push({ name, day: match[1], size });
       }
       let total = files.reduce((sum, f) => sum + f.size, 0);
@@ -114,7 +222,7 @@ function createDiagLogger({
       for (const f of files.sort((a, b) => (a.day < b.day ? -1 : 1))) {
         if (total <= budget) break;
         try {
-          fsImpl.rmSync(path.join(logsDir, f.name), { force: true });
+          await fsp.rm(path.join(logsDir, f.name), { force: true });
           total -= f.size;
         } catch {
           break;
@@ -125,12 +233,35 @@ function createDiagLogger({
     }
   }
 
-  function ensureInitialized() {
+  async function ensureInitializedAsync(initialDay) {
+    if (!initialized) {
+      initialized = true;
+      try {
+        await fsp.mkdir(logsDir, { recursive: true });
+        const day = initialDay || isoDay(now());
+        currentDay = day;
+        currentFilePath = filePathFor(day);
+        try {
+          currentFileSize = (await fsp.stat(currentFilePath)).size;
+        } catch {
+          currentFileSize = 0;
+        }
+      } catch {
+        degraded = true;
+      }
+    }
+    if (!cleanupStarted) {
+      cleanupStarted = true;
+      await cleanupExpired();
+    }
+  }
+
+  function ensureInitializedSync(initialDay) {
     if (initialized) return;
     initialized = true;
     try {
-      ensureDir();
-      const day = isoDay(now());
+      fsImpl.mkdirSync(logsDir, { recursive: true });
+      const day = initialDay || isoDay(now());
       currentDay = day;
       currentFilePath = filePathFor(day);
       try {
@@ -141,11 +272,22 @@ function createDiagLogger({
     } catch {
       degraded = true;
     }
-    cleanupExpired();
   }
 
-  function rotateIfNeeded() {
-    const day = isoDay(now());
+  async function rotateToDayAsync(day) {
+    if (day === currentDay) return;
+    currentDay = day;
+    currentFilePath = filePathFor(day);
+    saturated = false;
+    try {
+      currentFileSize = (await fsp.stat(currentFilePath)).size;
+    } catch {
+      currentFileSize = 0;
+    }
+    await cleanupExpired();
+  }
+
+  function rotateToDaySync(day) {
     if (day === currentDay) return;
     currentDay = day;
     currentFilePath = filePathFor(day);
@@ -155,7 +297,6 @@ function createDiagLogger({
     } catch {
       currentFileSize = 0;
     }
-    cleanupExpired();
   }
 
   function truncateString(value, maxLength) {
@@ -202,64 +343,211 @@ function createDiagLogger({
     return entry;
   }
 
-  // Writes are synchronous (appendFileSync against the page cache): volumes
-  // here are small and bounded by the per-day budget, synchronous appends
-  // eliminate tail loss on quit without any before-quit gymnastics, and a
-  // failure degrades the whole session to the memory ring instead of
-  // throwing into business code paths.
-  function writeEntry(entry) {
+  function createSaturationMarker(budget) {
+    return normalizeEntry({
+      level: 'warn',
+      module: 'electron.diagLogger',
+      message: `Daily diagnostics budget reached (${Math.round(budget / 1024 / 1024)}MB); further entries buffer in memory until tomorrow`,
+    }, source);
+  }
+
+  async function flushPreparedBatchAsync(filePath, linesToWrite, diskEntries, overflowEntries) {
+    if (linesToWrite.length > 0) {
+      try {
+        await fsp.appendFile(filePath, linesToWrite.join(''), 'utf8');
+      } catch {
+        degraded = true;
+        for (const entry of diskEntries) pushMemoryRing(entry);
+      }
+    }
+    for (const entry of overflowEntries) pushMemoryRing(entry);
+  }
+
+  function flushPreparedBatchSync(filePath, linesToWrite, diskEntries, overflowEntries) {
+    if (linesToWrite.length > 0) {
+      try {
+        fsImpl.appendFileSync(filePath, linesToWrite.join(''), 'utf8');
+      } catch {
+        degraded = true;
+        for (const entry of diskEntries) pushMemoryRing(entry);
+      }
+    }
+    for (const entry of overflowEntries) pushMemoryRing(entry);
+  }
+
+  /**
+   * Drain queued entries asynchronously, coalescing consecutive entries for the
+   * same day into a single `fs.promises.appendFile` call while preserving
+   * `maxFileBytes`, saturation markers, and `memoryRing` fallback order.
+   */
+  async function drainQueueAsync() {
+    while (pendingQueue.length > 0) {
+      const firstDay = pendingQueue[0].day;
+      await ensureInitializedAsync(firstDay);
+      if (pendingQueue.length === 0) break;
+
+      const items = pendingQueue.splice(0, pendingQueue.length);
+      if (degraded) {
+        for (const item of items) pushMemoryRing(item.entry);
+        continue;
+      }
+
+      let linesToWrite = [];
+      let diskEntries = [];
+      let overflowEntries = [];
+
+      for (const item of items) {
+        if (degraded) {
+          pushMemoryRing(item.entry);
+          continue;
+        }
+        if (item.day !== currentDay) {
+          if (linesToWrite.length > 0 || overflowEntries.length > 0) {
+            await flushPreparedBatchAsync(currentFilePath, linesToWrite, diskEntries, overflowEntries);
+            linesToWrite = [];
+            diskEntries = [];
+            overflowEntries = [];
+          }
+          if (degraded) {
+            pushMemoryRing(item.entry);
+            continue;
+          }
+          await rotateToDayAsync(item.day);
+        }
+        const line = JSON.stringify(item.entry) + '\n';
+        const bytes = Buffer.byteLength(line, 'utf8');
+        const budget = resolveBudget(maxFileBytes, 5 * 1024 * 1024);
+        if (currentFileSize + bytes > budget) {
+          if (!saturated) {
+            saturated = true;
+            // Record the saturation itself before stopping writes for today
+            // (overruns the budget by at most this one marker line).
+            const marker = createSaturationMarker(budget);
+            const markerLine = JSON.stringify(marker) + '\n';
+            currentFileSize += Buffer.byteLength(markerLine, 'utf8');
+            linesToWrite.push(markerLine);
+          }
+          overflowEntries.push(item.entry);
+          continue;
+        }
+        currentFileSize += bytes;
+        linesToWrite.push(line);
+        diskEntries.push(item.entry);
+      }
+
+      if (linesToWrite.length > 0 || overflowEntries.length > 0) {
+        await flushPreparedBatchAsync(currentFilePath, linesToWrite, diskEntries, overflowEntries);
+      }
+    }
+  }
+
+  /**
+   * Synchronously drain all queued entries via `appendFileSync`. Used on
+   * `will-quit` so shutdown never loses buffered tail logs or hangs on async I/O.
+   */
+  function drainQueueSync() {
+    if (pendingQueue.length === 0) return;
+    const firstDay = pendingQueue[0].day;
+    ensureInitializedSync(firstDay);
+    const items = pendingQueue.splice(0, pendingQueue.length);
     if (degraded) {
-      pushMemoryRing(entry);
+      for (const item of items) pushMemoryRing(item.entry);
       return;
     }
-    try {
-      rotateIfNeeded();
-      const line = JSON.stringify(entry) + '\n';
+
+    let linesToWrite = [];
+    let diskEntries = [];
+    let overflowEntries = [];
+
+    for (const item of items) {
+      if (degraded) {
+        pushMemoryRing(item.entry);
+        continue;
+      }
+      if (item.day !== currentDay) {
+        if (linesToWrite.length > 0 || overflowEntries.length > 0) {
+          flushPreparedBatchSync(currentFilePath, linesToWrite, diskEntries, overflowEntries);
+          linesToWrite = [];
+          diskEntries = [];
+          overflowEntries = [];
+        }
+        if (degraded) {
+          pushMemoryRing(item.entry);
+          continue;
+        }
+        rotateToDaySync(item.day);
+      }
+      const line = JSON.stringify(item.entry) + '\n';
       const bytes = Buffer.byteLength(line, 'utf8');
       const budget = resolveBudget(maxFileBytes, 5 * 1024 * 1024);
       if (currentFileSize + bytes > budget) {
         if (!saturated) {
           saturated = true;
-          // Record the saturation itself before stopping writes for today
-          // (overruns the budget by at most this one marker line).
-          const marker = normalizeEntry({
-            level: 'warn',
-            module: 'electron.diagLogger',
-            message: `Daily diagnostics budget reached (${Math.round(budget / 1024 / 1024)}MB); further entries buffer in memory until tomorrow`,
-          });
+          const marker = createSaturationMarker(budget);
           const markerLine = JSON.stringify(marker) + '\n';
           currentFileSize += Buffer.byteLength(markerLine, 'utf8');
-          fsImpl.appendFileSync(currentFilePath, markerLine, 'utf8');
+          linesToWrite.push(markerLine);
         }
-        pushMemoryRing(entry);
-        return;
+        overflowEntries.push(item.entry);
+        continue;
       }
       currentFileSize += bytes;
-      fsImpl.appendFileSync(currentFilePath, line, 'utf8');
-    } catch {
-      degraded = true;
-      pushMemoryRing(entry);
+      linesToWrite.push(line);
+      diskEntries.push(item.entry);
+    }
+
+    if (linesToWrite.length > 0 || overflowEntries.length > 0) {
+      flushPreparedBatchSync(currentFilePath, linesToWrite, diskEntries, overflowEntries);
     }
   }
 
-  function flushAggregation(key) {
+  function scheduleDrain() {
+    if (drainScheduled) return;
+    drainScheduled = true;
+    writeChain = writeChain.then(() => {
+      drainScheduled = false;
+      return drainQueueAsync();
+    }).catch(() => {
+      drainScheduled = false;
+    });
+  }
+
+  async function waitForWrites() {
+    while (pendingQueue.length > 0 || drainScheduled) {
+      if (pendingQueue.length > 0 && !drainScheduled) scheduleDrain();
+      await writeChain;
+    }
+    await writeChain;
+  }
+
+  // Enqueue a normalized entry for coalesced async append (or push straight to
+  // memoryRing when already degraded).
+  function writeEntry(entry, { schedule = true } = {}) {
+    if (degraded) {
+      pushMemoryRing(entry);
+      return;
+    }
+    pendingQueue.push({ day: isoDay(now()), entry });
+    if (schedule) scheduleDrain();
+  }
+
+  function flushAggregation(key, { schedule = true } = {}) {
     const active = aggregations.get(key);
     if (!active) return;
     aggregations.delete(key);
     if (active.timer) clearTimeout(active.timer);
     const entry = { ...active.entry, timestamp: now().toISOString() };
     if (active.count > 1) entry.repeatCount = active.count;
-    writeEntry(entry);
+    writeEntry(entry, { schedule });
   }
 
   /**
    * Record a main-process entry. Non-error levels collapse repeats per
    * 10s window (first occurrence is held until the window closes so the
-   * written line can carry the final repeatCount); errors go straight to
-   * disk as crash evidence.
+   * written line can carry the final repeatCount); errors enqueue immediately
+   * as crash evidence.
    */
   function record(raw) {
-    ensureInitialized();
     try {
       const level = LEVELS.has(raw?.level) ? raw.level : 'info';
       if (!aggregateOwnEntries || level === 'error' || raw?.repeatCount > 1) {
@@ -294,14 +582,16 @@ function createDiagLogger({
    * aggregation is applied to source=frontend entries.
    */
   function ingestRenderer(entries) {
-    ensureInitialized();
     try {
       if (!Array.isArray(entries)) return { success: false, error: 'entries must be an array' };
       const batch = entries.slice(0, MAX_INGEST_BATCH);
+      let queued = false;
       for (const raw of batch) {
         if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
-        writeEntry(normalizeEntry({ ...raw, source: 'frontend' }, 'frontend'));
+        writeEntry(normalizeEntry({ ...raw, source: 'frontend' }, 'frontend'), { schedule: false });
+        queued = true;
       }
+      if (queued && !degraded) scheduleDrain();
       return { success: true, accepted: Math.min(batch.length, MAX_INGEST_BATCH) };
     } catch (error) {
       return { success: false, error: error instanceof Error ? error.message : String(error) };
@@ -318,29 +608,9 @@ function createDiagLogger({
     return true;
   }
 
-  function parseJournalFile(filePath) {
-    let content;
-    try {
-      content = fsImpl.readFileSync(filePath, 'utf8');
-    } catch {
-      return [];
-    }
-    const parsed = [];
-    for (const line of content.split('\n')) {
-      if (!line) continue;
-      try {
-        const entry = JSON.parse(line);
-        if (entry && typeof entry === 'object' && typeof entry.timestamp === 'string') parsed.push(entry);
-      } catch {
-        // A torn/partial trailing line is expected after crashes; skip it.
-      }
-    }
-    return parsed;
-  }
-
   /** Read the newest journal entries matching the filters (chronological). */
   async function readTail({ since, level, sources, limit = 2000 } = {}) {
-    ensureInitialized();
+    await waitForWrites();
     const wanted = Number.isFinite(limit) && limit > 0 ? Math.min(Math.trunc(limit), 5000) : 2000;
     const baseTime = now().getTime();
     // Subtracting exactly 24h per step always lands on distinct local calendar
@@ -349,19 +619,20 @@ function createDiagLogger({
     for (let i = 0; i < maxFiles && diskEntries.length < wanted; i++) {
       const day = isoDay(new Date(baseTime - i * 86_400_000));
       const filePath = filePathFor(day);
-      let exists = true;
-      try {
-        fsImpl.accessSync(filePath);
-      } catch {
-        exists = false;
-      }
-      if (exists) {
-        const entries = parseJournalFile(filePath);
-        for (let j = entries.length - 1; j >= 0 && diskEntries.length < wanted; j--) {
-          const entry = entries[j];
-          if (entryMatchesFilters(entry, { since, level, sources })) diskEntries.push(entry);
+      await readLinesReverse(filePath, (line) => {
+        try {
+          const entry = JSON.parse(line);
+          if (entry && typeof entry === 'object' && typeof entry.timestamp === 'string') {
+            if (entryMatchesFilters(entry, { since, level, sources })) {
+              diskEntries.push(entry);
+              if (diskEntries.length >= wanted) return false;
+            }
+          }
+        } catch {
+          // A torn/partial trailing line is expected after crashes; skip it.
         }
-      }
+        return true;
+      }, { fsImpl, chunkSize: tailChunkBytes });
     }
     // Newest-first collection → reverse to chronological so equal
     // timestamps keep their original order under the stable sort below.
@@ -378,17 +649,20 @@ function createDiagLogger({
   }
 
   /**
-   * Drain pending aggregation windows synchronously; with synchronous writes
-   * this completes the journal instantly (used on will-quit — nothing is
-   * left in flight, so the quit path needs no async waiting).
+   * Drain pending aggregation windows and queued writes synchronously via
+   * `appendFileSync` (used on `will-quit` so shutdown never loses tail logs
+   * or hangs on async I/O).
    */
   function flushSync() {
-    for (const key of Array.from(aggregations.keys())) flushAggregation(key);
+    for (const key of Array.from(aggregations.keys())) flushAggregation(key, { schedule: false });
+    drainQueueSync();
   }
 
-  /** Drain pending aggregation windows and wait for the write queue. */
+  /** Drain pending aggregation windows and await the async write queue. */
   async function flush() {
-    flushSync();
+    for (const key of Array.from(aggregations.keys())) flushAggregation(key, { schedule: false });
+    if (pendingQueue.length > 0 && !degraded) scheduleDrain();
+    await waitForWrites();
   }
 
   function stats() {
@@ -406,4 +680,4 @@ function createDiagLogger({
   return { record, ingestRenderer, readTail, flush, flushSync, stats, sessionId };
 }
 
-module.exports = { createDiagLogger, REPEAT_WINDOW_MS, MAX_INGEST_BATCH };
+module.exports = { createDiagLogger, readLinesReverse, REPEAT_WINDOW_MS, MAX_INGEST_BATCH, DEFAULT_TAIL_CHUNK_BYTES };
