@@ -41,10 +41,10 @@ function createPluginLogger({ logsRoot, pluginId }) {
       try {
         if (fs.statSync(logPath).size + Buffer.byteLength(line, 'utf8') > MAX_LOG_BYTES) {
           const rotatedPath = `${logPath}.1`;
-          try { fs.unlinkSync(rotatedPath); } catch {}
+          try { fs.unlinkSync(rotatedPath); } catch { /* ignore */ }
           fs.renameSync(logPath, rotatedPath);
         }
-      } catch {}
+      } catch { /* ignore */ }
       fs.appendFileSync(logPath, line, { encoding: 'utf8', mode: 0o600 });
     },
   };

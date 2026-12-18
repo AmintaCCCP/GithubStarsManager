@@ -54,6 +54,7 @@ function readPageResource(urlValue, pluginDirectory, manifest) {
   if (segments.length < 2) return null;
   let decoded;
   try { decoded = segments.map((segment) => decodeURIComponent(segment)); } catch { return null; }
+  // eslint-disable-next-line no-control-regex -- intentionally reject ASCII control characters in path segments
   if (decoded.some((segment) => !segment || segment === '.' || segment === '..' || /[\\/:\x00-\x1f]/.test(segment))) return null;
   const [pageId, ...resourceParts] = decoded;
   const page = manifest.contributes.pages?.find((item) => item.id === pageId);

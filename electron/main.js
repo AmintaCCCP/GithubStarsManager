@@ -307,7 +307,7 @@ function createWindow() {
           indexPath = testPath;
           break;
         }
-      } catch (error) {
+      } catch {
         // 忽略文件系统错误，继续尝试下一个路径
         continue;
       }
@@ -523,7 +523,7 @@ function getFetchDispatcher() {
     try {
       return new ProxyAgent(proxyUrl);
     } catch (err) {
-      throw new Error(`Failed to initialize configured proxy agent: ${err instanceof Error ? err.message : String(err)}`);
+      throw new Error(`Failed to initialize configured proxy agent: ${err instanceof Error ? err.message : String(err)}`, { cause: err });
     }
   }
   const envProxy = process.env.HTTPS_PROXY || process.env.https_proxy || process.env.ALL_PROXY || process.env.all_proxy;
@@ -531,7 +531,7 @@ function getFetchDispatcher() {
     try {
       return new ProxyAgent(envProxy);
     } catch (err) {
-      throw new Error(`Failed to initialize environment proxy agent: ${err instanceof Error ? err.message : String(err)}`);
+      throw new Error(`Failed to initialize environment proxy agent: ${err instanceof Error ? err.message : String(err)}`, { cause: err });
     }
   }
   return undefined;
@@ -1314,7 +1314,9 @@ ipcMain.handle('deep-link:notifyResult', (_event, payload) => {
     if (!rawTitle.trim() && !rawBody.trim()) {
       return { success: true };
     }
+    // eslint-disable-next-line no-control-regex -- intentionally strip ASCII control characters from notification text
     const title = rawTitle.replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, 120) || 'GitHub Stars Manager';
+    // eslint-disable-next-line no-control-regex -- intentionally strip ASCII control characters from notification text
     const body = rawBody.replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, 300);
     const notification = new Notification({ title, body });
     notification.on('click', () => {
@@ -1350,7 +1352,7 @@ const mcpServer = createMcpLocalServer(() => ({
 }));
 
 /** Desktop MCP must only bind loopback. */
-function normalizeMcpHost(_rawHost) {
+function normalizeMcpHost() {
   return '127.0.0.1';
 }
 
@@ -1425,6 +1427,7 @@ const pluginHostOperations = {
     // 插件只提供建议名：去掉路径分隔与控制字符，扩展名缺失时补 .png。
     // 最终落盘位置仍由用户在原生对话框中确认，与 Release Asset 下载一致。
     const suggested = path.basename(typeof fileName === 'string' ? fileName : '')
+      // eslint-disable-next-line no-control-regex -- intentionally strip ASCII control characters from filenames
       .replace(/[\x00-\x1f<>:"/\\|?*]/g, '_');
     const safeName = suggested && suggested !== '.' ? suggested : 'plugin-export';
     const defaultPath = path.extname(safeName) ? safeName : `${safeName}.png`;

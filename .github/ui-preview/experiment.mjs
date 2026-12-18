@@ -11,7 +11,7 @@
  * Run from the worktree root: node ui-exp/experiment.mjs [--only <filter>]
  */
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -23,33 +23,6 @@ const UIP = SCRIPT_DIR;
 const detect = await import(`file://${UIP}/detect.mjs`);
 
 const git = (...args) => execFileSync('git', ['-C', ROOT, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-
-/** Ground truth: shared components whose rendering is conditional on runtime
- *  state the demo fixture never provides (verified by reading each component).
- *  They map to 'deferred': they follow real panels changed in the same PR and
- *  escalate to global only when changed alone. */
-const CONDITIONAL_OVERLAYS = new Set([
-  'UpdateChecker.tsx',            // update dialog; opens only when an update is found
-  'UpdateNotificationBanner.tsx', // banner; only when an update is available
-  'Modal.tsx',                    // dialog shell; visible only while a dialog is open
-  'ErrorBoundary.tsx',            // renders only after a render error
-  'DebugModeIndicator.tsx',       // `if (!debug) return null`
-  'ListsPushIndicator.tsx',       // `if (!listsPush.isRunning) return null`
-  'BackToTop.tsx',                // opacity-0 until the page is scrolled
-  'ScrollToBottom.tsx',           // chat scroll affordance
-  'FloatingTooltip.tsx',          // hover-only tooltip
-  'SortAlgorithmTooltip.tsx',     // hover-only tooltip
-  'MarkdownRenderer.tsx',         // only inside collapsed release notes / closed modals
-  'BilingualMarkdownRenderer.tsx',
-  'MermaidBlock.tsx',             // only when markdown content contains mermaid
-  'PluginPageHost.tsx',           // lazy host mounted when a plugin page is opened
-]);
-
-/** Files whose change is expected to map to the whole app. */
-const GLOBAL_EXPECT = new Set([
-  'src/App.tsx', 'src/main.tsx', 'src/index.css', 'index.html',
-  'tailwind.config.js', 'postcss.config.js', 'vite.config.ts',
-]);
 
 /** Walk a directory recursively, returning file paths relative to ROOT. */
 function walk(rel, out = []) {

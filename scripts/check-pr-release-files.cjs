@@ -105,7 +105,7 @@ function readJson(text, label) {
   try {
     return JSON.parse(text);
   } catch (err) {
-    throw new Error(`${label} is not valid JSON: ${err.message}`);
+    throw new Error(`${label} is not valid JSON: ${err.message}`, { cause: err });
   }
 }
 

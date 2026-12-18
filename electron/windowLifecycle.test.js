@@ -297,7 +297,7 @@ describe('registerDidFinishLoadPaintProbe', () => {
     // wrapping it in a conditional would leave a hidden window unpainted,
     // because probeWindowPaint returns early for invisible windows.
     const restoreAt = fnBody.search(
-      /^  if \(!mainWindow \|\| mainWindow\.isDestroyed\(\)\) \{\n    createWindow\(\);\n    return;\n  \}\n  restoreWindowFromTray\(\{ win: mainWindow \}\);$/m,
+      /^ {2}if \(!mainWindow \|\| mainWindow\.isDestroyed\(\)\) \{\n {4}createWindow\(\);\n {4}return;\n {2}\}\n {2}restoreWindowFromTray\(\{ win: mainWindow \}\);$/m,
     );
     const probeAt = fnBody.indexOf("scheduleWindowPaintProbe('restore-main-window')");
     assert.ok(restoreAt > 0, 'restoreMainWindow must call restoreWindowFromTray');

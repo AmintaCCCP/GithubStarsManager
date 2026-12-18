@@ -21,6 +21,7 @@ function isAllowedGitHubDownloadUrl(value) {
 }
 
 function safeAssetName(name) {
+  // eslint-disable-next-line no-control-regex -- intentionally strip ASCII control characters from asset filenames
   const result = path.basename(typeof name === 'string' ? name : '').replace(/[\x00-\x1f<>:"/\\|?*]/g, '_');
   return result && result !== '.' ? result : 'release-asset';
 }
@@ -67,7 +68,7 @@ async function downloadReleaseAsset({ fetchImpl, showSaveDialog, ownerWindow, re
     fs.renameSync(temporaryPath, selection.filePath);
     return { success: true, fileName: path.basename(selection.filePath), bytes: received };
   } catch (error) {
-    try { fs.rmSync(temporaryPath, { force: true }); } catch {}
+    try { fs.rmSync(temporaryPath, { force: true }); } catch { /* best-effort cleanup */ }
     return {
       success: false,
       error: {

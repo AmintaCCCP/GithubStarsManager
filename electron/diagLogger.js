@@ -288,7 +288,7 @@ function createDiagLogger({
   async function rotateToDayAsync(day) {
     if (day === currentDay) return;
     const filePath = filePathFor(day);
-    let fileSize = 0;
+    let fileSize;
     try {
       fileSize = (await fsp.stat(filePath)).size;
     } catch {

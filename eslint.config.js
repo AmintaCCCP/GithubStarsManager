@@ -42,10 +42,11 @@ const BANNED_COMPONENT_SERVICE_DYNAMIC_SELECTORS = BANNED_COMPONENT_SERVICES.map
 );
 
 export default tseslint.config(
-  { ignores: ['dist'] },
+  { ignores: ['dist', 'server/dist'] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
-    files: ['**/*.{ts,tsx}'],
+    files: ['src/**/*.{ts,tsx}', '*.ts'],
+    ignores: ['server/**'],
     languageOptions: {
       ecmaVersion: 2020,
       globals: globals.browser,
@@ -62,6 +63,60 @@ export default tseslint.config(
       ],
       'preserve-caught-error': 'off',
       'no-useless-assignment': 'off',
+    },
+  },
+  {
+    extends: [js.configs.recommended],
+    files: ['electron/**/*.js', 'scripts/**/*.{js,cjs}'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'commonjs',
+      globals: globals.node,
+    },
+  },
+  {
+    files: ['electron/preload.js'],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+        ...globals.browser,
+      },
+    },
+  },
+  {
+    extends: [js.configs.recommended],
+    files: ['scripts/**/*.mjs', '.github/ui-preview/**/*.mjs'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: globals.node,
+    },
+  },
+  {
+    files: ['.github/ui-preview/shoot.mjs', '.github/ui-preview/seed.mjs'],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+        ...globals.browser,
+      },
+    },
+  },
+  {
+    extends: [js.configs.recommended, ...tseslint.configs.recommended],
+    files: ['server/src/**/*.ts'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: {
+        ...globals.node,
+        NodeJS: 'readonly',
+        RequestInit: 'readonly',
+      },
+    },
+    rules: {
+      // Re-enable no-undef (disabled by tseslint.configs.recommended) so browser-only
+      // globals such as window/document fail lint in Node.js backend code.
+      'no-undef': 'error',
     },
   },
   {

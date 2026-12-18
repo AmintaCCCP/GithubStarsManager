@@ -117,7 +117,7 @@ export function getDefaultDb(): Database.Database {
     return defaultDb;
   } catch (error) {
     logger.errorFromError('db.connection', 'Failed to initialize database', error);
-    throw new Error('Database initialization failed');
+    throw new Error('Database initialization failed', { cause: error });
   }
 }
 
@@ -155,7 +155,7 @@ function getProfileDb(profileId: string): Database.Database {
       }
     }
     logger.errorFromError('db.connection', `Failed to initialize profile database ${profileId}`, error);
-    throw new Error('Profile database initialization failed');
+    throw new Error('Profile database initialization failed', { cause: error });
   }
 }
 
