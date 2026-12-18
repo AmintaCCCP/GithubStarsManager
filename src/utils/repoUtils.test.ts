@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Category, Repository } from '../types';
+import * as categoryUtils from './categoryUtils';
 import { isRepoCustomized } from './repoUtils';
 
 const allCategories: Category[] = [
@@ -79,6 +80,20 @@ describe('isRepoCustomized', () => {
       expect(isRepoCustomized({ ...baseRepo, custom_tags: ['custom-tag'] }, allCategories)).toBe(true);
       expect(isRepoCustomized({ ...baseRepo, custom_tags: ['AI', 'other'] }, allCategories)).toBe(true);
     });
+
+    it('handles single-element and duplicate multiset tag arrays accurately', () => {
+      const singleAiRepo: Repository = { ...baseRepo, ai_tags: ['AI'], topics: ['react'] };
+      expect(isRepoCustomized({ ...singleAiRepo, custom_tags: ['AI'] }, allCategories)).toBe(false);
+      expect(isRepoCustomized({ ...singleAiRepo, custom_tags: ['Web'] }, allCategories)).toBe(true);
+
+      const multisetRepo: Repository = { ...baseRepo, ai_tags: ['AI', 'AI', 'LLM'], topics: [] };
+      expect(
+        isRepoCustomized({ ...multisetRepo, custom_tags: ['LLM', 'AI', 'AI'] }, allCategories)
+      ).toBe(false);
+      expect(
+        isRepoCustomized({ ...multisetRepo, custom_tags: ['AI', 'LLM', 'LLM'] }, allCategories)
+      ).toBe(true);
+    });
   });
 
   describe('custom_category branch', () => {
@@ -96,6 +111,16 @@ describe('isRepoCustomized', () => {
       expect(
         isRepoCustomized({ ...baseRepo, custom_category: 'Web应用' }, allCategories)
       ).toBe(false);
+    });
+
+    it('falls back to default category when ai_tags is empty', () => {
+      const noAiTagsRepo: Repository = { ...baseRepo, ai_tags: [] };
+      expect(
+        isRepoCustomized({ ...noAiTagsRepo, custom_category: 'Web应用' }, allCategories)
+      ).toBe(false);
+      expect(
+        isRepoCustomized({ ...noAiTagsRepo, custom_category: 'AI/机器学习' }, allCategories)
+      ).toBe(true);
     });
 
     it('returns true when custom_category matches neither AI nor default category', () => {
@@ -117,6 +142,36 @@ describe('isRepoCustomized', () => {
           allCategories
         )
       ).toBe(false);
+    });
+  });
+
+  describe('short-circuit behavior', () => {
+    it('skips category inference when custom_description, custom_tags, or custom_category short-circuits', () => {
+      const aiSpy = vi.spyOn(categoryUtils, 'getAICategory');
+      const defaultSpy = vi.spyOn(categoryUtils, 'getDefaultCategory');
+      try {
+        expect(isRepoCustomized({ ...baseRepo, custom_description: 'Edited' }, allCategories)).toBe(true);
+        expect(isRepoCustomized({ ...baseRepo, custom_tags: ['other'] }, allCategories)).toBe(true);
+        expect(isRepoCustomized(baseRepo, allCategories)).toBe(false);
+        expect(isRepoCustomized({ ...baseRepo, custom_category: '' }, allCategories)).toBe(true);
+        expect(aiSpy).not.toHaveBeenCalled();
+        expect(defaultSpy).not.toHaveBeenCalled();
+
+        expect(
+          isRepoCustomized({ ...baseRepo, custom_category: 'AI/机器学习' }, allCategories)
+        ).toBe(false);
+        expect(aiSpy).toHaveBeenCalledTimes(1);
+        expect(defaultSpy).not.toHaveBeenCalled();
+
+        expect(
+          isRepoCustomized({ ...baseRepo, custom_category: 'Web应用' }, allCategories)
+        ).toBe(false);
+        expect(aiSpy).toHaveBeenCalledTimes(2);
+        expect(defaultSpy).toHaveBeenCalledTimes(1);
+      } finally {
+        aiSpy.mockRestore();
+        defaultSpy.mockRestore();
+      }
     });
   });
 });

@@ -2,6 +2,7 @@ import { Repository, Category } from '../types';
 import { getAICategory, getDefaultCategory } from './categoryUtils';
 
 function areTagArraysEqual(a: string[], b: string[]): boolean {
+  if (a === b) return true;
   if (a.length !== b.length) return false;
   if (a.length === 0) return true;
   if (a.length === 1) return a[0] === b[0];

@@ -819,13 +819,54 @@ describe('SearchBar', () => {
     const panel = container.querySelector('#advanced-filters-panel');
     expect(panel).not.toBeNull();
 
+    const getStatusChipCount = (label: string) => {
+      const chip = Array.from(panel?.querySelectorAll('button') ?? []).find((btn) =>
+        btn.textContent?.includes(label)
+      );
+      expect(chip, `Missing status chip for "${label}"`).toBeTruthy();
+      return chip?.textContent;
+    };
+
     // Expected counts across [repo1, repo2, repo3]:
     // analyzed=1, notAnalyzed=1, failed=1, subscribed=1, notSubscribed=2, edited=1, locked=1, notLocked=2
-    expect(panel?.textContent).toContain('(1)');
-    expect(panel?.textContent).toContain('(2)');
-    const customizedButton = Array.from(panel?.querySelectorAll('button') ?? []).find((btn) =>
-      btn.textContent?.includes('(1)') && btn.getAttribute('title')?.includes('自定义')
-    );
-    expect(customizedButton).toBeTruthy();
+    expect(getStatusChipCount('已AI分析')).toContain('(1)');
+    expect(getStatusChipCount('未AI分析')).toContain('(1)');
+    expect(getStatusChipCount('分析失败')).toContain('(1)');
+    expect(getStatusChipCount('已订阅 Release')).toContain('(1)');
+    expect(getStatusChipCount('未订阅 Release')).toContain('(2)');
+    expect(getStatusChipCount('已自定义')).toContain('(1)');
+    expect(getStatusChipCount('分类已锁定')).toContain('(1)');
+    expect(getStatusChipCount('分类未锁定')).toContain('(2)');
+
+    // Updating repositories while the drawer is open recomputes statusStats and updates counts
+    const repo4 = createRepository({
+      id: 4,
+      name: 'edited-pending',
+      full_name: 'owner/edited-pending',
+      analyzed_at: undefined,
+      custom_tags: ['manual'],
+      category_locked: true,
+    });
+    mockedIsRepoCustomized.mockClear();
+    storeState.repositories = [repo1, repo2, repo3, repo4];
+    rerender(<SearchBar />);
+
+    expect(mockedIsRepoCustomized).toHaveBeenCalledTimes(4);
+    expect(getStatusChipCount('已AI分析')).toContain('(1)');
+    expect(getStatusChipCount('未AI分析')).toContain('(2)');
+    expect(getStatusChipCount('分析失败')).toContain('(1)');
+    expect(getStatusChipCount('已订阅 Release')).toContain('(1)');
+    expect(getStatusChipCount('未订阅 Release')).toContain('(3)');
+    expect(getStatusChipCount('已自定义')).toContain('(2)');
+    expect(getStatusChipCount('分类已锁定')).toContain('(2)');
+    expect(getStatusChipCount('分类未锁定')).toContain('(2)');
+
+    // Closing the drawer and updating repositories again must not invoke isRepoCustomized
+    fireEvent.click(filterToggle as HTMLElement);
+    expect(container.querySelector('#advanced-filters-panel')).toBeNull();
+    mockedIsRepoCustomized.mockClear();
+    storeState.repositories = [repo1, repo2];
+    rerender(<SearchBar />);
+    expect(mockedIsRepoCustomized).not.toHaveBeenCalled();
   });
 });

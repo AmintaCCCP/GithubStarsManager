@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Category, Repository } from '../types';
 import { getAICategory, getDefaultCategory, getEffectiveTags, matchesCategory, countRepositoriesByCategory, resolveCategoryAssignment, buildCategoryHints, containsCategoryKeyword } from './categoryUtils';
+import * as categoryI18n from '../constants/categoryI18n';
 import { categoryExtraKeywords } from '../constants/categoryI18n';
 
 const aiCategory: Category = {
@@ -854,5 +855,132 @@ describe('countRepositoriesByCategory parity with matchesCategory', () => {
     };
     expect(getDefaultCategory(repo, [allCategory, aiCategory, webCategory])).toBe('Web应用');
     expect(getDefaultCategory(repo, [])).toBe('');
+  });
+
+  it.each(['legacy', 'effective'] as const)(
+    'returns zero counts for empty repositories without errors in %s mode',
+    (mode) => {
+      const counts = countRepositoriesByCategory([], categories, mode);
+      expect(counts.get('all')).toBe(0);
+      for (const category of categories) {
+        expect(counts.get(category.id)).toBe(0);
+      }
+    }
+  );
+
+  it('ignores blank keywords, trims padded keywords, and handles all-only categories in getAICategory/getDefaultCategory', () => {
+    const paddedCategory: Category = {
+      id: 'padded',
+      name: 'Padded',
+      icon: 'tag',
+      keywords: ['', '   ', ' Web '],
+    };
+    const blankOnlyCategory: Category = {
+      id: 'blank',
+      name: 'Blank',
+      icon: 'tag',
+      keywords: ['', '   '],
+    };
+
+    const aiRepo: Repository = {
+      ...baseRepository,
+      ai_tags: ['web-framework'],
+    };
+    expect(getAICategory(aiRepo, [allCategory])).toBe('');
+    expect(getAICategory(aiRepo, [allCategory, blankOnlyCategory, paddedCategory])).toBe('Padded');
+
+    const fallbackRepo: Repository = {
+      ...baseRepository,
+      name: 'my-web-tool',
+      description: 'anything',
+      ai_tags: [],
+    };
+    expect(getDefaultCategory(fallbackRepo, [allCategory])).toBe('');
+    expect(getDefaultCategory(fallbackRepo, [allCategory, blankOnlyCategory, paddedCategory])).toBe('Padded');
+  });
+
+  it('preserves Arabic word-end guard in getDefaultCategory and matchesCategory fallback text', () => {
+    const longWordRepo: Repository = {
+      ...baseRepository,
+      name: 'install-guide',
+      description: 'تعليمات التثبيت',
+      ai_tags: [],
+      topics: [],
+    };
+    const harakatLongWordRepo: Repository = {
+      ...baseRepository,
+      name: 'install-guide-harakat',
+      description: 'تعليمَات التثبيت',
+      ai_tags: [],
+      topics: [],
+    };
+    const exactWordRepo: Repository = {
+      ...baseRepository,
+      name: 'edu-kit',
+      description: 'منصة تعليم مفتوحة',
+      ai_tags: [],
+      topics: [],
+    };
+
+    expect(getDefaultCategory(longWordRepo, [allCategory, educationCategory])).toBe('');
+    expect(getDefaultCategory(harakatLongWordRepo, [allCategory, educationCategory])).toBe('');
+    expect(getDefaultCategory(exactWordRepo, [allCategory, educationCategory])).toBe('التعليم');
+
+    expect(matchesCategory(longWordRepo, educationCategory, 'legacy')).toBe(false);
+    expect(matchesCategory(harakatLongWordRepo, educationCategory, 'effective')).toBe(false);
+    expect(matchesCategory(exactWordRepo, educationCategory, 'legacy')).toBe(true);
+  });
+
+  it('deduplicates repeated and case-variant keywords in countRepositoriesByCategory with matchesCategory parity', () => {
+    const duplicateKeywordCategory: Category = {
+      id: 'dup-web',
+      name: 'Web Dup',
+      icon: 'globe',
+      keywords: ['Web', 'web', '  WEB  ', 'React', 'react'],
+      isCustom: true,
+    };
+    const dupCategories = [allCategory, duplicateKeywordCategory];
+    const actual = countRepositoriesByCategory(repositories, dupCategories, 'effective');
+    expect(actual.get('dup-web')).toBe(
+      repositories.filter(repo => matchesCategory(repo, duplicateKeywordCategory, 'effective')).length
+    );
+  });
+
+  it('does not invoke builtinCategoryNameVariants for unlocked matchesCategory, getAICategory, or getDefaultCategory', () => {
+    const spy = vi.spyOn(categoryI18n, 'builtinCategoryNameVariants');
+    try {
+      const unlockedRepo: Repository = {
+        ...baseRepository,
+        name: 'web-starter',
+        description: 'A React web starter',
+        ai_tags: ['Web'],
+        category_locked: false,
+      };
+      const noTagRepo: Repository = {
+        ...baseRepository,
+        name: 'web-starter',
+        description: 'A React web starter',
+        ai_tags: [],
+        topics: [],
+        category_locked: false,
+      };
+
+      expect(matchesCategory(unlockedRepo, webCategory, 'effective')).toBe(true);
+      expect(matchesCategory(noTagRepo, webCategory, 'legacy')).toBe(true);
+      expect(getAICategory(unlockedRepo, [allCategory, aiCategory, webCategory])).toBe('Web应用');
+      expect(getDefaultCategory(noTagRepo, [allCategory, aiCategory, webCategory])).toBe('Web应用');
+      expect(spy).not.toHaveBeenCalled();
+
+      // Locked built-in category still checks variants when display name differs
+      const lockedRepo: Repository = {
+        ...baseRepository,
+        custom_category: 'Web Apps',
+        category_locked: true,
+      };
+      expect(matchesCategory(lockedRepo, webCategory, 'effective')).toBe(true);
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

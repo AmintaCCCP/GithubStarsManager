@@ -96,10 +96,13 @@ export const containsCategoryKeyword = (text: string, keyword: string): boolean 
 const prepareCategory = (category: Category): PreparedCategory => {
   const rawKeywords = category.keywords || [];
   const keywords: PreparedKeyword[] = [];
+  const seen = new Set<string>();
   for (let i = 0; i < rawKeywords.length; i += 1) {
     const trimmed = rawKeywords[i].trim();
     if (trimmed.length === 0) continue;
     const value = trimmed.toLowerCase();
+    if (seen.has(value)) continue;
+    seen.add(value);
     keywords.push({
       value,
       requiresArabicWordEnd: ARABIC_WORD_END_KEYWORDS.has(value),
@@ -121,6 +124,38 @@ const matchesPreparedKeywords = (textLower: string, keywords: PreparedKeyword[])
     const keyword = keywords[i];
     if (containsLowercasedKeyword(textLower, keyword.value, keyword.requiresArabicWordEnd)) {
       return true;
+    }
+  }
+  return false;
+};
+
+const matchesRawKeywords = (textLower: string, rawKeywords: string[] | undefined): boolean => {
+  if (!rawKeywords || rawKeywords.length === 0) return false;
+  for (let i = 0; i < rawKeywords.length; i += 1) {
+    const trimmed = rawKeywords[i].trim();
+    if (trimmed.length === 0) continue;
+    const value = trimmed.toLowerCase();
+    if (containsLowercasedKeyword(textLower, value, ARABIC_WORD_END_KEYWORDS.has(value))) {
+      return true;
+    }
+  }
+  return false;
+};
+
+const anyLowerTagMatchesRawKeywords = (
+  lowerTags: string[],
+  rawKeywords: string[] | undefined
+): boolean => {
+  if (!rawKeywords || rawKeywords.length === 0 || lowerTags.length === 0) return false;
+  for (let i = 0; i < rawKeywords.length; i += 1) {
+    const trimmed = rawKeywords[i].trim();
+    if (trimmed.length === 0) continue;
+    const value = trimmed.toLowerCase();
+    const requiresArabicWordEnd = ARABIC_WORD_END_KEYWORDS.has(value);
+    for (let t = 0; t < lowerTags.length; t += 1) {
+      if (containsLowercasedKeyword(lowerTags[t], value, requiresArabicWordEnd)) {
+        return true;
+      }
     }
   }
   return false;
@@ -161,19 +196,19 @@ export const getEffectiveTags = (repo: Repository): string[] => {
  * 基于AI标签匹配分类关键词
  */
 export const getAICategory = (repo: Repository, allCategories: Category[]): string => {
-  if (!repo.ai_tags || repo.ai_tags.length === 0) return '';
+  if (!repo.ai_tags || repo.ai_tags.length === 0 || allCategories.length === 0) return '';
 
-  const lowerTags = repo.ai_tags.map(tag => tag.toLowerCase());
+  let lowerTags: string[] | null = null;
 
-  for (const category of allCategories) {
+  for (let i = 0; i < allCategories.length; i += 1) {
+    const category = allCategories[i];
     if (category.id === 'all') continue;
 
-    const prepared = prepareCategory(category);
-    const hasMatch = lowerTags.some(tagLower =>
-      matchesPreparedKeywords(tagLower, prepared.keywords)
-    );
+    if (lowerTags === null) {
+      lowerTags = repo.ai_tags.map(tag => tag.toLowerCase());
+    }
 
-    if (hasMatch) {
+    if (anyLowerTagMatchesRawKeywords(lowerTags, category.keywords)) {
       return category.name;
     }
   }
@@ -186,13 +221,17 @@ export const getAICategory = (repo: Repository, allCategories: Category[]): stri
 export const getDefaultCategory = (repo: Repository, allCategories: Category[]): string => {
   if (allCategories.length === 0) return '';
 
-  const repoText = buildRepoFallbackText(repo);
+  let repoText: string | null = null;
 
-  for (const category of allCategories) {
+  for (let i = 0; i < allCategories.length; i += 1) {
+    const category = allCategories[i];
     if (category.id === 'all') continue;
 
-    const prepared = prepareCategory(category);
-    if (matchesPreparedKeywords(repoText, prepared.keywords)) {
+    if (repoText === null) {
+      repoText = buildRepoFallbackText(repo);
+    }
+
+    if (matchesRawKeywords(repoText, category.keywords)) {
       return category.name;
     }
   }
@@ -280,15 +319,30 @@ export const matchesCategory = (
     return false;
   }
 
-  const prepared = prepareCategory(category);
   const tags = mode === 'effective' ? getEffectiveTags(repo) : normalizeTags(repo.ai_tags);
   if (tags.length > 0) {
-    const matchCategoryName = mode === 'effective' && prepared.isCustom;
-    return tags.some(tag => tagMatchesPreparedCategory(tag.toLowerCase(), prepared, matchCategoryName));
+    const lowerTags = tags.map(tag => tag.toLowerCase());
+    if (anyLowerTagMatchesRawKeywords(lowerTags, category.keywords)) {
+      return true;
+    }
+    if (mode === 'effective' && category.isCustom) {
+      const nameLower = category.name.toLowerCase();
+      for (let i = 0; i < lowerTags.length; i += 1) {
+        const tagLower = lowerTags[i];
+        if (
+          nameLower === tagLower ||
+          nameLower.includes(tagLower) ||
+          tagLower.includes(nameLower)
+        ) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   const repoText = buildRepoFallbackText(repo);
-  return matchesPreparedKeywords(repoText, prepared.keywords);
+  return matchesRawKeywords(repoText, category.keywords);
 };
 
 /**
@@ -303,6 +357,15 @@ export const countRepositoriesByCategory = (
 ): Map<string, number> => {
   const counts = new Map<string, number>();
   counts.set('all', repositories.length);
+
+  if (repositories.length === 0) {
+    for (let i = 0; i < allCategories.length; i += 1) {
+      const category = allCategories[i];
+      if (category.id === 'all') continue;
+      counts.set(category.id, 0);
+    }
+    return counts;
+  }
 
   const preparedCategories: PreparedCategory[] = [];
   for (let i = 0; i < allCategories.length; i += 1) {

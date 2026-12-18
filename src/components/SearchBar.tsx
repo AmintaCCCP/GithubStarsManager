@@ -36,7 +36,7 @@ type SortBy = 'stars' | 'updated' | 'name' | 'starred' | 'created';
 // 标签走 i18n key（searchBar.sort-<value>），这里只保留顺序。created 是本仓库新增的排序。
 const sortOptions: SortBy[] = ['stars', 'updated', 'name', 'starred', 'created'];
 
-const EMPTY_STATUS_STATS = {
+const EMPTY_STATUS_STATS = Object.freeze({
   analyzed: 0,      // 已AI分析（成功）
   notAnalyzed: 0,   // 未AI分析
   failed: 0,        // 分析失败
@@ -46,7 +46,7 @@ const EMPTY_STATUS_STATS = {
   notEdited: 0,     // 未编辑
   locked: 0,        // 分类已锁定
   notLocked: 0,     // 分类未锁定
-};
+});
 
 interface SortByDropdownProps {
   value: SortBy;
@@ -158,7 +158,7 @@ export const SearchBar: React.FC = () => {
   );
   
   const statusStats = useMemo(() => {
-    if (!showFilters) {
+    if (!showFilters || repositories.length === 0) {
       return EMPTY_STATUS_STATS;
     }
 
