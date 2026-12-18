@@ -34,7 +34,9 @@ vi.mock('./settings', () => ({
   BackupPanel: () => <div data-testid="BackupPanel-content" />,
   BackendPanel: () => <div data-testid="BackendPanel-content" />,
   CategoryPanel: () => <div data-testid="CategoryPanel-content" />,
-  DataManagementPanel: () => <div data-testid="DataManagementPanel-content" />,
+  DataManagementPanel: ({ activeSubSection }: { activeSubSection?: string }) => (
+    <div data-testid="DataManagementPanel-content" data-subsection={activeSubSection ?? 'backup'} />
+  ),
   NetworkPanel: () => <div data-testid="NetworkPanel-content" />,
   DiagnosticLogsPanel: () => <div data-testid="DiagnosticLogsPanel-content" />,
   MenuManagementPanel: () => <div data-testid="MenuManagementPanel-content" />,
@@ -67,14 +69,14 @@ const expectSidebarTabs = (
 ) => {
   const sidebar = getSidebar();
   expect(sidebar).not.toBeNull();
-  for (const id of present) {
+  for (const label of present) {
     expect(
-      within(sidebar as HTMLElement).getByRole('tab', { name: new RegExp(id) })
+      within(sidebar as HTMLElement).getByRole('tab', { name: new RegExp(label) }),
     ).toBeTruthy();
   }
-  for (const id of absent) {
+  for (const label of absent) {
     expect(
-      within(sidebar as HTMLElement).queryByRole('tab', { name: new RegExp(id) })
+      within(sidebar as HTMLElement).queryByRole('tab', { name: new RegExp(label) }),
     ).toBeNull();
   }
 };
@@ -88,6 +90,7 @@ beforeEach(() => {
   hookState.unindexedRepoCount = 0;
   mockIsElectron.mockReturnValue(false);
   sessionStorage.clear();
+  window.history.replaceState(null, '', '/');
   mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) => (
     selector ? selector(storeState) : storeState
   )) as typeof useAppStore);
@@ -97,24 +100,26 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
-describe('SettingsPanel context sidebar ownership', () => {
-  it('独立页面模式：唯一 settings 上下文侧栏，纯 SPA 不含 network/plugins/mcp，无仓库分类', () => {
+describe('SettingsPanel consolidated navigation and ownership', () => {
+  it('独立页面模式：标准 Web 模式仅暴露 7 个顶层设置分组，无仓库分类', () => {
     render(<SettingsPanel isOpen />);
 
     expect(document.querySelectorAll('[data-context-sidebar="settings"]')).toHaveLength(1);
 
     const sidebar = getSidebar() as HTMLElement;
     const tablist = within(sidebar).getByRole('tablist', { name: '设置标签页' });
-    expect(within(tablist).getAllByRole('tab')).toHaveLength(12);
-    expectSidebarTabs(['通用', '外观', '分类管理']);
-    expectSidebarTabs([], ['网络设置', '插件管理', 'MCP服务']);
+    expect(within(tablist).getAllByRole('tab')).toHaveLength(7);
+    expectSidebarTabs(
+      ['通用', '外观设置', '星标同步', 'AI 与搜索', '同步与数据', '工作区', '诊断'],
+      ['扩展'],
+    );
 
     // 仓库分类导航不允许串入设置页
     expect(screen.queryByText('仓库分类')).toBeNull();
     expect(screen.queryByText('添加分类')).toBeNull();
   });
 
-  it('Modal 模式：不渲染 data-context-sidebar，只有设置标签页', () => {
+  it('Modal 模式：不渲染 data-context-sidebar，保留设置标签页与搜索', () => {
     render(<SettingsPanel isOpen isModal onClose={vi.fn()} />);
 
     expect(document.querySelectorAll('[data-context-sidebar="settings"]')).toHaveLength(0);
@@ -123,18 +128,24 @@ describe('SettingsPanel context sidebar ownership', () => {
     expect(screen.queryByText('仓库分类')).toBeNull();
   });
 
-  it('切到 category Tab 后分类管理面板正常显示', async () => {
+  it('切到工作区后分类管理与菜单管理子标签可正常切换', async () => {
     const scrollToSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
     render(<SettingsPanel isOpen />);
 
     const sidebar = getSidebar() as HTMLElement;
-    fireEvent.click(within(sidebar).getByRole('tab', { name: '分类管理' }));
+    fireEvent.click(within(sidebar).getByRole('tab', { name: '工作区' }));
 
     await waitFor(() => {
       expect(screen.getByTestId('CategoryPanel-content')).toBeTruthy();
     });
     expect(scrollToSpy).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
-    expect(screen.getByRole('tabpanel', { name: '分类管理' })).toBeTruthy();
+    expect(screen.getByRole('tabpanel', { name: '工作区' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('tab', { name: '菜单管理' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('MenuManagementPanel-content')).toBeTruthy();
+    });
+
     scrollToSpy.mockRestore();
   });
 
@@ -143,7 +154,7 @@ describe('SettingsPanel context sidebar ownership', () => {
     render(<SettingsPanel isOpen isModal onClose={vi.fn()} />);
 
     const desktopTablist = screen.getAllByRole('tablist', { name: '设置标签页' })[0];
-    fireEvent.click(within(desktopTablist).getByRole('tab', { name: '分类管理' }));
+    fireEvent.click(within(desktopTablist).getByRole('tab', { name: '工作区' }));
 
     await waitFor(() => {
       expect(screen.getByTestId('CategoryPanel-content')).toBeTruthy();
@@ -154,32 +165,128 @@ describe('SettingsPanel context sidebar ownership', () => {
 });
 
 describe('SettingsPanel conditional tabs matrix (7.7)', () => {
-  it('纯 SPA：network/plugins/mcp 全部隐藏', () => {
+  it('纯 SPA：扩展隐藏，诊断内不含网络设置', () => {
     render(<SettingsPanel isOpen />);
-    expectSidebarTabs([], ['网络设置', '插件管理', 'MCP服务']);
+    expectSidebarTabs([], ['扩展']);
+
+    const sidebar = getSidebar() as HTMLElement;
+    fireEvent.click(within(sidebar).getByRole('tab', { name: '诊断' }));
+    expect(screen.getByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: '网络设置' })).toBeNull();
   });
 
-  it('backend-only：network/mcp 显示，plugins 隐藏', () => {
+  it('backend-only：扩展显示 MCP服务（隐藏插件管理），诊断内显示网络设置', async () => {
     hookState.backendAvailable = true;
     render(<SettingsPanel isOpen />);
-    expectSidebarTabs(['网络设置', 'MCP服务'], ['插件管理']);
+    expectSidebarTabs(['诊断', '扩展']);
+
+    const sidebar = getSidebar() as HTMLElement;
+    fireEvent.click(within(sidebar).getByRole('tab', { name: '诊断' }));
+    expect(screen.getByRole('tab', { name: '网络设置' })).toBeTruthy();
+
+    fireEvent.click(within(sidebar).getByRole('tab', { name: '扩展' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('McpSettingsPanel-content')).toBeTruthy();
+    });
+    expect(screen.queryByRole('tab', { name: '插件管理' })).toBeNull();
   });
 
-  it('Electron：network/plugins/mcp 全部显示', () => {
+  it('Electron：诊断含网络设置，扩展含 MCP服务 与 插件管理', async () => {
     mockIsElectron.mockReturnValue(true);
     render(<SettingsPanel isOpen />);
-    expectSidebarTabs(['网络设置', '插件管理', 'MCP服务']);
+    expectSidebarTabs(['诊断', '扩展']);
+
+    const sidebar = getSidebar() as HTMLElement;
+    fireEvent.click(within(sidebar).getByRole('tab', { name: '诊断' }));
+    expect(screen.getByRole('tab', { name: '网络设置' })).toBeTruthy();
+
+    fireEvent.click(within(sidebar).getByRole('tab', { name: '扩展' }));
+    expect(screen.getByRole('tab', { name: 'MCP服务' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: '插件管理' })).toBeTruthy();
   });
 });
 
-describe('SettingsPanel pending tab and event navigation', () => {
-  it('sessionStorage pending tab 在挂载时立即生效', () => {
+describe('SettingsPanel search and mobile section picker', () => {
+  it('搜索关键词 token / backup / cache 可直达对应分组和子面板', async () => {
+    render(<SettingsPanel isOpen />);
+
+    const searchInputs = screen.getAllByRole('searchbox', { name: '搜索设置' });
+    const desktopSearch = searchInputs[0];
+
+    // Search "backup" -> navigates to Sync & Data -> Backup
+    fireEvent.change(desktopSearch, { target: { value: 'backup' } });
+    fireEvent.keyDown(desktopSearch, { key: 'Enter' });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('BackupPanel-content')).toBeTruthy();
+    });
+
+    // Search "cache" -> navigates to Sync & Data -> DataManagement (cache sub-section)
+    fireEvent.change(desktopSearch, { target: { value: 'cache' } });
+    fireEvent.keyDown(desktopSearch, { key: 'Enter' });
+
+    await waitFor(() => {
+      const dataPanel = screen.getByTestId('DataManagementPanel-content');
+      expect(dataPanel).toBeTruthy();
+      expect(dataPanel.getAttribute('data-subsection')).toBe('cache');
+    });
+
+    // Search "token" -> navigates back to General
+    fireEvent.change(desktopSearch, { target: { value: 'token' } });
+    fireEvent.keyDown(desktopSearch, { key: 'Enter' });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('GeneralPanel-content')).toBeTruthy();
+    });
+  });
+
+  it('移动端渲染分组选择器触发按钮而非水平滚动标签条', () => {
+    render(<SettingsPanel isOpen />);
+
+    const pickerTrigger = screen.getByRole('button', { name: '选择设置分组' });
+    expect(pickerTrigger).toBeTruthy();
+    expect(pickerTrigger.textContent).toContain('通用');
+    expect(pickerTrigger.textContent).toContain('应用');
+  });
+});
+
+describe('SettingsPanel legacy tab routing, pending tab and event navigation', () => {
+  it('sessionStorage pending tab 在挂载时映射到合并后的分区与子标签', () => {
     sessionStorage.setItem('gsm:pending-settings-tab', 'data');
 
     render(<SettingsPanel isOpen />);
 
     expect(screen.getByTestId('DataManagementPanel-content')).toBeTruthy();
     expect(sessionStorage.getItem('gsm:pending-settings-tab')).toBeNull();
+  });
+
+  it('历史 tab=webdav / tab=backup / tab=data 均映射到同步与数据并激活对应子标签', async () => {
+    window.history.replaceState(null, '', '/#/settings?tab=webdav');
+    render(<SettingsPanel isOpen />);
+
+    expect(screen.getByTestId('WebDAVPanel-content')).toBeTruthy();
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent('gsm:navigate-to-settings-tab', {
+          detail: { tab: 'backup', fromHash: true },
+        }),
+      );
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('BackupPanel-content')).toBeTruthy();
+    });
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent('gsm:navigate-to-settings-tab', {
+          detail: { tab: 'data', fromHash: true },
+        }),
+      );
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('DataManagementPanel-content')).toBeTruthy();
+    });
   });
 
   it('gsm:navigate-to-settings-tab 事件继续生效', async () => {
@@ -189,7 +296,7 @@ describe('SettingsPanel pending tab and event navigation', () => {
       window.dispatchEvent(
         new CustomEvent('gsm:navigate-to-settings-tab', {
           detail: { tab: 'vectorSearch' },
-        })
+        }),
       );
     });
 
@@ -206,7 +313,7 @@ describe('SettingsPanel pending tab and event navigation', () => {
       window.dispatchEvent(
         new CustomEvent('gsm:navigate-to-settings-tab', {
           detail: { tab: 'ai', fromHash: true },
-        })
+        }),
       );
     });
 
@@ -221,7 +328,7 @@ describe('SettingsPanel pending tab and event navigation', () => {
       window.dispatchEvent(
         new CustomEvent('gsm:navigate-to-settings-tab', {
           detail: { tab: 'ai', fromHash: true },
-        })
+        }),
       );
     });
     expect(sessionStorage.getItem('gsm:pending-settings-tab')).toBeNull();

@@ -442,7 +442,18 @@
     "settings": "設定",
     "close-settings": "關閉設定",
     "settings-tabs": "設定標籤頁",
-    "preferences-label": "偏好設定"
+    "preferences-label": "偏好設定",
+    "ai-search": "AI 與搜尋",
+    "sync-data": "同步與資料",
+    "workspace": "工作區",
+    "diagnostics": "診斷工具",
+    "extensions": "擴充功能",
+    "search-placeholder": "搜尋設定項目...",
+    "search-settings": "搜尋設定項目",
+    "clear-search": "清除搜尋內容",
+    "search-results": "搜尋結果清單",
+    "no-search-results": "找不到符合條件的設定項目",
+    "select-section": "選擇設定分類"
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "正在查看",
@@ -916,7 +927,22 @@
     "delete-release-summary-cache": "刪除 Release AI 總結快取",
     "release-summary-cache-deleted": "Release AI 總結快取已刪除",
     "delete-release-summary-cache-confirm": "這將刪除本機快取的所有 Release AI 總結，後續需要時會重新呼叫 AI 產生。",
-    "release-summary-cache-storage": "Release AI 總結快取"
+    "release-summary-cache-storage": "Release AI 總結快取",
+    "subsections-label": "資料管理分頁",
+    "subtab-backup": "備份與匯出",
+    "subtab-cache": "快取清理",
+    "subtab-storage": "訂閱與儲存",
+    "subtab-reset": "危險重設",
+    "no-cleanup-needed": "目前資料非常乾淨，沒有發現可清理的冗餘快取。",
+    "cache-storage-section": "快取儲存空間",
+    "cleanup-old-releases-label": "過期的 Release 紀錄",
+    "cleanup-old-releases-desc": "超過 90 天未更新的 Release 紀錄",
+    "cleanup-discovery-cache-label": "探索頁快取資料",
+    "cleanup-discovery-cache-desc": "探索頁快取的專案資料，可安心清理",
+    "cleanup-unanalyzed-repos-label": "尚未分析的專案",
+    "cleanup-unanalyzed-repos-desc": "尚未透過 AI 完成分析的專案數量",
+    "cleanup-read-releases-label": "已讀 Release 標記",
+    "cleanup-read-releases-desc": "已不存在的 Release 已讀標記，可安心清理"
   },
   "diagnosticLogsPanel": {
     "level": "等級",

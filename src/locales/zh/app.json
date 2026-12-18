@@ -442,7 +442,18 @@
     "settings": "设置",
     "preferences-label": "偏好设置",
     "close-settings": "关闭设置",
-    "settings-tabs": "设置标签页"
+    "settings-tabs": "设置标签页",
+    "ai-search": "AI 与搜索",
+    "sync-data": "同步与数据",
+    "workspace": "工作区",
+    "diagnostics": "诊断",
+    "extensions": "扩展",
+    "search-placeholder": "搜索设置...",
+    "search-settings": "搜索设置",
+    "clear-search": "清除搜索",
+    "search-results": "搜索结果",
+    "no-search-results": "未找到匹配的设置项",
+    "select-section": "选择设置分组"
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "正在查看 ",
@@ -916,7 +927,22 @@
     "delete-release-summary-cache": "删除 Release AI 总结缓存",
     "release-summary-cache-deleted": "Release AI 总结缓存已删除",
     "delete-release-summary-cache-confirm": "这将删除本地缓存的所有 Release AI 总结，后续需要时会重新调用 AI 生成。",
-    "release-summary-cache-storage": "Release AI 总结缓存"
+    "release-summary-cache-storage": "Release AI 总结缓存",
+    "subsections-label": "数据管理分区",
+    "subtab-backup": "备份与导出",
+    "subtab-cache": "缓存清理",
+    "subtab-storage": "订阅与存储",
+    "subtab-reset": "危险重置",
+    "no-cleanup-needed": "当前数据很整洁，未发现可清理的冗余缓存。",
+    "cache-storage-section": "缓存存储",
+    "cleanup-old-releases-label": "过期的 Release 记录",
+    "cleanup-old-releases-desc": "超过 90 天未更新的 Release 记录",
+    "cleanup-discovery-cache-label": "发现页缓存数据",
+    "cleanup-discovery-cache-desc": "发现页缓存的仓库数据，可安全清理",
+    "cleanup-unanalyzed-repos-label": "未分析的仓库",
+    "cleanup-unanalyzed-repos-desc": "尚未进行 AI 分析的仓库数量",
+    "cleanup-read-releases-label": "已读 Release 标记",
+    "cleanup-read-releases-desc": "已不存在的 Release 的已读标记，可安全清理"
   },
   "diagnosticLogsPanel": {
     "level": "级别",

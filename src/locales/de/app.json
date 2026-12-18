@@ -442,7 +442,18 @@
     "settings": "aufstellen",
     "close-settings": "Einstellungen schließen",
     "settings-tabs": "Tabs einrichten",
-    "preferences-label": "Einstellungen"
+    "preferences-label": "Einstellungen",
+    "ai-search": "KI & Suche",
+    "sync-data": "Sync & Daten",
+    "workspace": "Arbeitsbereich",
+    "diagnostics": "Diagnose",
+    "extensions": "Erweiterungen",
+    "search-placeholder": "Einstellungen durchsuchen...",
+    "search-settings": "Einstellungen durchsuchen",
+    "clear-search": "Suche löschen",
+    "search-results": "Suchergebnisse",
+    "no-search-results": "Keine passenden Einstellungen",
+    "select-section": "Einstellungsbereich wählen"
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "Anzeigen",
@@ -916,7 +927,22 @@
     "delete-release-summary-cache": "Cache für KI-Release-Zusammenfassungen löschen",
     "release-summary-cache-deleted": "Cache für KI-Release-Zusammenfassungen gelöscht",
     "delete-release-summary-cache-confirm": "Dadurch werden alle lokal zwischengespeicherten KI-Release-Zusammenfassungen gelöscht. Bei erneuter Anforderung werden sie neu generiert.",
-    "release-summary-cache-storage": "Cache für KI-Release-Zusammenfassungen"
+    "release-summary-cache-storage": "Cache für KI-Release-Zusammenfassungen",
+    "subsections-label": "Bereiche der Datenverwaltung",
+    "subtab-backup": "Sicherung & Export",
+    "subtab-cache": "Cache bereinigen",
+    "subtab-storage": "Feeds & Speicher",
+    "subtab-reset": "Vollständig zurücksetzen",
+    "no-cleanup-needed": "Alles ist sauber. Keine überflüssigen Cache-Einträge gefunden.",
+    "cache-storage-section": "Cache-Speicher",
+    "cleanup-old-releases-label": "Veraltete Release-Einträge",
+    "cleanup-old-releases-desc": "Release-Einträge, die seit über 90 Tagen unverändert sind",
+    "cleanup-discovery-cache-label": "Entdecken-Seiten-Cache",
+    "cleanup-discovery-cache-desc": "Zwischengespeicherte Repositories aus Entdecken, sicher zu löschen",
+    "cleanup-unanalyzed-repos-label": "Unanalysierte Repositories",
+    "cleanup-unanalyzed-repos-desc": "Repositories, die noch nicht per KI analysiert wurden",
+    "cleanup-read-releases-label": "Gelesen-Markierungen für Releases",
+    "cleanup-read-releases-desc": "Gelesen-Markierungen nicht mehr vorhandener Releases, sicher zu löschen"
   },
   "diagnosticLogsPanel": {
     "level": "Ebene",

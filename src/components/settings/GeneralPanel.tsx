@@ -188,6 +188,8 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({ t }) => {
             icon={<Mail />}
             title={t('generalPanel.contact-information')}
             description={t('generalPanel.if-you-encounter-any-issues-or-have-suggestions')}
+            align="start"
+            controlLayout="stack-on-mobile"
           >
             <div className="flex flex-wrap items-center gap-2">
               <Button

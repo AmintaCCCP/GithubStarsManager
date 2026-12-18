@@ -442,7 +442,18 @@
     "settings": "configurar",
     "close-settings": "Fechar configurações",
     "settings-tabs": "Configurar guias",
-    "preferences-label": "Preferências"
+    "preferences-label": "Preferências",
+    "ai-search": "IA e busca",
+    "sync-data": "Sincronização e dados",
+    "workspace": "Espaço de trabalho",
+    "diagnostics": "Diagnóstico",
+    "extensions": "Extensões",
+    "search-placeholder": "Pesquisar configurações...",
+    "search-settings": "Pesquisar configurações",
+    "clear-search": "Limpar pesquisa",
+    "search-results": "Resultados da pesquisa",
+    "no-search-results": "Nenhuma configuração encontrada",
+    "select-section": "Selecionar seção de configurações"
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "Visualizando",
@@ -916,7 +927,22 @@
     "delete-release-summary-cache": "Excluir cache de resumos de IA de Release",
     "release-summary-cache-deleted": "Cache de resumos de IA de Release excluído",
     "delete-release-summary-cache-confirm": "Isso excluirá todos os resumos de IA de Release em cache local. Eles serão gerados novamente quando solicitados.",
-    "release-summary-cache-storage": "Cache de resumos de IA de Release"
+    "release-summary-cache-storage": "Cache de resumos de IA de Release",
+    "subsections-label": "Seções de gerenciamento de dados",
+    "subtab-backup": "Backup e exportação",
+    "subtab-cache": "Limpeza de cache",
+    "subtab-storage": "Feeds e armazenamento",
+    "subtab-reset": "Redefinição destrutiva",
+    "no-cleanup-needed": "Tudo está limpo. Nenhum item de cache redundante encontrado.",
+    "cache-storage-section": "Armazenamento de cache",
+    "cleanup-old-releases-label": "Registros de versões antigos",
+    "cleanup-old-releases-desc": "Registros de versões sem atualização há mais de 90 dias",
+    "cleanup-discovery-cache-label": "Cache da página de descoberta",
+    "cleanup-discovery-cache-desc": "Repositórios em cache da descoberta, seguros para limpar",
+    "cleanup-unanalyzed-repos-label": "Repositórios não analisados",
+    "cleanup-unanalyzed-repos-desc": "Repositórios que ainda não foram analisados por IA",
+    "cleanup-read-releases-label": "Marcas de versões lidas",
+    "cleanup-read-releases-desc": "Marcadores de leitura de versões removidas, seguros para limpar"
   },
   "diagnosticLogsPanel": {
     "level": "nível",

@@ -6,6 +6,11 @@ export const VALID_SETTINGS_TABS = [
   'general',
   'appearance',
   'starSync',
+  'aiSearch',
+  'syncData',
+  'workspace',
+  'diagnostics',
+  'extensions',
   'ai',
   'webdav',
   'backup',
@@ -21,6 +26,72 @@ export const VALID_SETTINGS_TABS = [
 ] as const;
 
 export type SettingsTabId = (typeof VALID_SETTINGS_TABS)[number];
+
+export const CONSOLIDATED_SETTINGS_SECTIONS = [
+  'general',
+  'appearance',
+  'starSync',
+  'aiSearch',
+  'syncData',
+  'workspace',
+  'diagnostics',
+  'extensions',
+] as const;
+
+export type ConsolidatedSettingsSectionId = (typeof CONSOLIDATED_SETTINGS_SECTIONS)[number];
+
+export type SettingsSubTabId =
+  | 'ai'
+  | 'vectorSearch'
+  | 'webdav'
+  | 'backup'
+  | 'backend'
+  | 'data'
+  | 'category'
+  | 'menu'
+  | 'logs'
+  | 'network'
+  | 'mcp'
+  | 'plugins';
+
+export interface ResolvedSettingsTabTarget {
+  section: ConsolidatedSettingsSectionId;
+  subTab?: SettingsSubTabId;
+}
+
+const LEGACY_TAB_TARGETS: Record<SettingsTabId, ResolvedSettingsTabTarget> = {
+  general: { section: 'general' },
+  appearance: { section: 'appearance' },
+  starSync: { section: 'starSync' },
+  aiSearch: { section: 'aiSearch', subTab: 'ai' },
+  ai: { section: 'aiSearch', subTab: 'ai' },
+  vectorSearch: { section: 'aiSearch', subTab: 'vectorSearch' },
+  syncData: { section: 'syncData', subTab: 'webdav' },
+  webdav: { section: 'syncData', subTab: 'webdav' },
+  backup: { section: 'syncData', subTab: 'backup' },
+  backend: { section: 'syncData', subTab: 'backend' },
+  data: { section: 'syncData', subTab: 'data' },
+  workspace: { section: 'workspace', subTab: 'category' },
+  category: { section: 'workspace', subTab: 'category' },
+  menu: { section: 'workspace', subTab: 'menu' },
+  diagnostics: { section: 'diagnostics', subTab: 'logs' },
+  logs: { section: 'diagnostics', subTab: 'logs' },
+  network: { section: 'diagnostics', subTab: 'network' },
+  extensions: { section: 'extensions', subTab: 'mcp' },
+  mcp: { section: 'extensions', subTab: 'mcp' },
+  plugins: { section: 'extensions', subTab: 'plugins' },
+};
+
+/**
+ * Maps any consolidated section ID or legacy settings tab ID to its
+ * consolidated parent section and optional active sub-section.
+ */
+export const resolveSettingsTabTarget = (
+  tabId: SettingsTabId | null | undefined,
+): ResolvedSettingsTabTarget => {
+  if (!tabId) return { section: 'general' };
+  return LEGACY_TAB_TARGETS[tabId] ?? { section: 'general' };
+};
 
 const VALID_SETTINGS_TAB_SET: ReadonlySet<string> = new Set(VALID_SETTINGS_TABS);
 

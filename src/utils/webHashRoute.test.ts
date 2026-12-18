@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { formatWebHashRoute, parseWebHashRoute } from './webHashRoute';
+import {
+  formatWebHashRoute,
+  parseWebHashRoute,
+  resolveSettingsTabTarget,
+} from './webHashRoute';
 
 describe('webHashRoute utilities', () => {
   it('parses primary navigation views and aliases', () => {
@@ -51,5 +55,26 @@ describe('webHashRoute utilities', () => {
     expect(formatWebHashRoute({ view: 'subscription' })).toBe('#/discovery');
     expect(formatWebHashRoute({ view: 'settings', settingsTab: 'general' })).toBe('#/settings');
     expect(formatWebHashRoute({ view: 'settings', settingsTab: 'ai' })).toBe('#/settings?tab=ai');
+    expect(formatWebHashRoute({ view: 'settings', settingsTab: 'syncData' })).toBe('#/settings?tab=syncData');
+  });
+
+  it('resolves legacy and consolidated settings tab IDs to parent section and sub-section', () => {
+    expect(parseWebHashRoute('#/settings?tab=syncData')).toEqual({
+      view: 'settings',
+      settingsTab: 'syncData',
+    });
+    expect(resolveSettingsTabTarget('webdav')).toEqual({ section: 'syncData', subTab: 'webdav' });
+    expect(resolveSettingsTabTarget('backup')).toEqual({ section: 'syncData', subTab: 'backup' });
+    expect(resolveSettingsTabTarget('backend')).toEqual({ section: 'syncData', subTab: 'backend' });
+    expect(resolveSettingsTabTarget('data')).toEqual({ section: 'syncData', subTab: 'data' });
+    expect(resolveSettingsTabTarget('ai')).toEqual({ section: 'aiSearch', subTab: 'ai' });
+    expect(resolveSettingsTabTarget('vectorSearch')).toEqual({ section: 'aiSearch', subTab: 'vectorSearch' });
+    expect(resolveSettingsTabTarget('category')).toEqual({ section: 'workspace', subTab: 'category' });
+    expect(resolveSettingsTabTarget('menu')).toEqual({ section: 'workspace', subTab: 'menu' });
+    expect(resolveSettingsTabTarget('logs')).toEqual({ section: 'diagnostics', subTab: 'logs' });
+    expect(resolveSettingsTabTarget('network')).toEqual({ section: 'diagnostics', subTab: 'network' });
+    expect(resolveSettingsTabTarget('mcp')).toEqual({ section: 'extensions', subTab: 'mcp' });
+    expect(resolveSettingsTabTarget('plugins')).toEqual({ section: 'extensions', subTab: 'plugins' });
+    expect(resolveSettingsTabTarget('general')).toEqual({ section: 'general' });
   });
 });

@@ -442,7 +442,18 @@
     "settings": "настраивать",
     "close-settings": "Закрыть настройки",
     "settings-tabs": "Настройка вкладок",
-    "preferences-label": "Настройки"
+    "preferences-label": "Настройки",
+    "ai-search": "ИИ и поиск",
+    "sync-data": "Синхронизация и данные",
+    "workspace": "Рабочая область",
+    "diagnostics": "Диагностика",
+    "extensions": "Расширения",
+    "search-placeholder": "Поиск настроек...",
+    "search-settings": "Поиск настроек",
+    "clear-search": "Очистить поиск",
+    "search-results": "Результаты поиска",
+    "no-search-results": "Подходящие настройки не найдены",
+    "select-section": "Выбрать раздел настроек"
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "Просмотр",
@@ -916,7 +927,22 @@
     "delete-release-summary-cache": "Удалить кэш ИИ-сводок Release",
     "release-summary-cache-deleted": "Кэш ИИ-сводок Release удалён",
     "delete-release-summary-cache-confirm": "Это удалит все локально кэшированные ИИ-сводки Release. При следующем запросе они будут созданы заново.",
-    "release-summary-cache-storage": "Кэш ИИ-сводок Release"
+    "release-summary-cache-storage": "Кэш ИИ-сводок Release",
+    "subsections-label": "Разделы управления данными",
+    "subtab-backup": "Резервная копия и экспорт",
+    "subtab-cache": "Очистка кэша",
+    "subtab-storage": "Ленты и хранилище",
+    "subtab-reset": "Полный сброс",
+    "no-cleanup-needed": "Всё чисто. Лишних элементов кэша не обнаружено.",
+    "cache-storage-section": "Хранилище кэша",
+    "cleanup-old-releases-label": "Устаревшие записи релизов",
+    "cleanup-old-releases-desc": "Записи релизов, не обновлявшиеся более 90 дней",
+    "cleanup-discovery-cache-label": "Кэш страницы обзора",
+    "cleanup-discovery-cache-desc": "Кэшированные репозитории со страницы обзора, безопасно для очистки",
+    "cleanup-unanalyzed-repos-label": "Непроанализированные репозитории",
+    "cleanup-unanalyzed-repos-desc": "Репозитории, ещё не проанализированные ИИ",
+    "cleanup-read-releases-label": "Отметки прочитанных релизов",
+    "cleanup-read-releases-desc": "Отметки для несуществующих релизов, безопасно для очистки"
   },
   "diagnosticLogsPanel": {
     "level": "уровень",
