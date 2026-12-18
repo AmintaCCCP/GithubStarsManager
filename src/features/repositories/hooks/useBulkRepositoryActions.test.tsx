@@ -61,9 +61,9 @@ const categories = [
 const createStoreState = () => ({
   githubToken: 'github-token',
   language: 'zh' as const,
-  updateRepository: vi.fn(),
-  deleteRepository: vi.fn(),
-  toggleReleaseSubscription: vi.fn(),
+  updateRepositoriesMetadata: vi.fn(),
+  deleteRepositories: vi.fn(),
+  batchSubscribeReleases: vi.fn(),
   batchUnsubscribeReleases: vi.fn(),
   releaseSubscriptions: new Set<number>(),
 });
@@ -94,7 +94,7 @@ describe('useBulkRepositoryActions', () => {
     });
 
     expect(mocks.unstarRepository).not.toHaveBeenCalled();
-    expect(storeState.deleteRepository).not.toHaveBeenCalled();
+    expect(storeState.deleteRepositories).not.toHaveBeenCalled();
     expect(mocks.forceSyncToBackend).not.toHaveBeenCalled();
   });
 
@@ -108,9 +108,8 @@ describe('useBulkRepositoryActions', () => {
       await result.current.unstar([first, second]);
     });
 
-    expect(storeState.deleteRepository).toHaveBeenCalledTimes(1);
-    expect(storeState.deleteRepository).toHaveBeenCalledWith(first.id);
-    expect(storeState.deleteRepository).not.toHaveBeenCalledWith(second.id);
+    expect(storeState.deleteRepositories).toHaveBeenCalledTimes(1);
+    expect(storeState.deleteRepositories).toHaveBeenCalledWith([first.id]);
     expect(mocks.forceSyncToBackend).toHaveBeenCalledTimes(1);
     expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('失败 (1 个)'), 'error');
   });
@@ -128,7 +127,7 @@ describe('useBulkRepositoryActions', () => {
     expect(completed).toBe(false);
     expect(mocks.confirm).not.toHaveBeenCalled();
     expect(mocks.unstarRepository).not.toHaveBeenCalled();
-    expect(storeState.deleteRepository).not.toHaveBeenCalled();
+    expect(storeState.deleteRepositories).not.toHaveBeenCalled();
     expect(mocks.forceSyncToBackend).not.toHaveBeenCalled();
     expect(mocks.toast).toHaveBeenCalledWith(
       '所选仓库均已归档，GitHub 限制了对其的 Star/Unstar 操作。',
@@ -156,8 +155,8 @@ describe('useBulkRepositoryActions', () => {
     expect(mocks.unstarRepository).toHaveBeenCalledTimes(2);
     expect(mocks.unstarRepository).toHaveBeenCalledWith('owner', 'repository-1');
     expect(mocks.unstarRepository).toHaveBeenCalledWith('owner', 'repository-2');
-    expect(storeState.deleteRepository).toHaveBeenCalledTimes(2);
-    expect(storeState.deleteRepository).not.toHaveBeenCalledWith(archived.id);
+    expect(storeState.deleteRepositories).toHaveBeenCalledTimes(1);
+    expect(storeState.deleteRepositories).toHaveBeenCalledWith([active.id, unknownState.id]);
     expect(mocks.forceSyncToBackend).toHaveBeenCalledTimes(1);
     expect(mocks.toast).toHaveBeenCalledWith(
       expect.stringContaining('已跳过 1 个已归档仓库（GitHub 限制了对其的 Star/Unstar 操作）：\nowner/repository-3'),
@@ -214,8 +213,8 @@ describe('useBulkRepositoryActions', () => {
       await result.current.unstar([active, staleArchived]);
     });
 
-    expect(storeState.deleteRepository).toHaveBeenCalledTimes(1);
-    expect(storeState.deleteRepository).toHaveBeenCalledWith(active.id);
+    expect(storeState.deleteRepositories).toHaveBeenCalledTimes(1);
+    expect(storeState.deleteRepositories).toHaveBeenCalledWith([active.id]);
     expect(mocks.toast).toHaveBeenCalledWith(
       expect.stringContaining('owner/repository-2（已归档，GitHub 限制 Star/Unstar）'),
       'error',
@@ -242,14 +241,20 @@ describe('useBulkRepositoryActions', () => {
       });
     });
 
-    expect(storeState.updateRepository).toHaveBeenCalledWith(expect.objectContaining({
-      id: target.id,
-      custom_description: undefined,
-      custom_tags: undefined,
-      custom_category: undefined,
-      category_locked: false,
-      ai_summary: undefined,
-    }));
+    expect(storeState.updateRepositoriesMetadata).toHaveBeenCalledTimes(1);
+    expect(storeState.updateRepositoriesMetadata).toHaveBeenCalledWith([
+      {
+        id: target.id,
+        patch: expect.objectContaining({
+          id: target.id,
+          custom_description: undefined,
+          custom_tags: undefined,
+          custom_category: undefined,
+          category_locked: false,
+          ai_summary: undefined,
+        }),
+      },
+    ]);
     expect(mocks.forceSyncToBackend).toHaveBeenCalledTimes(1);
   });
 
@@ -261,7 +266,13 @@ describe('useBulkRepositoryActions', () => {
     await act(async () => {
       await result.current.categorize([categorized], '工具');
     });
-    expect(storeState.updateRepository).toHaveBeenCalledWith(expect.objectContaining({ id: categorized.id, custom_category: undefined }));
+    expect(storeState.updateRepositoriesMetadata).toHaveBeenCalledTimes(1);
+    expect(storeState.updateRepositoriesMetadata).toHaveBeenCalledWith([
+      {
+        id: categorized.id,
+        patch: expect.objectContaining({ id: categorized.id, custom_category: undefined }),
+      },
+    ]);
     expect(mocks.forceSyncToBackend).toHaveBeenCalledTimes(1);
 
     vi.clearAllMocks();
@@ -269,8 +280,31 @@ describe('useBulkRepositoryActions', () => {
     await act(async () => {
       await result.current.lockCategory([categorized, notCategorized]);
     });
-    expect(storeState.updateRepository).toHaveBeenCalledWith(expect.objectContaining({ id: categorized.id, category_locked: true }));
-    expect(storeState.updateRepository).not.toHaveBeenCalledWith(expect.objectContaining({ id: notCategorized.id, category_locked: true }));
+    expect(storeState.updateRepositoriesMetadata).toHaveBeenCalledTimes(1);
+    expect(storeState.updateRepositoriesMetadata).toHaveBeenCalledWith([
+      {
+        id: categorized.id,
+        patch: expect.objectContaining({ id: categorized.id, category_locked: true }),
+      },
+    ]);
+    expect(mocks.forceSyncToBackend).toHaveBeenCalledTimes(1);
+
+    vi.clearAllMocks();
+    mocks.forceSyncToBackend.mockResolvedValue(undefined);
+    await act(async () => {
+      await result.current.unlockCategory([categorized, notCategorized]);
+    });
+    expect(storeState.updateRepositoriesMetadata).toHaveBeenCalledTimes(1);
+    expect(storeState.updateRepositoriesMetadata).toHaveBeenCalledWith([
+      {
+        id: categorized.id,
+        patch: expect.objectContaining({ id: categorized.id, category_locked: false }),
+      },
+      {
+        id: notCategorized.id,
+        patch: expect.objectContaining({ id: notCategorized.id, category_locked: false }),
+      },
+    ]);
     expect(mocks.forceSyncToBackend).toHaveBeenCalledTimes(1);
   });
 
@@ -283,10 +317,19 @@ describe('useBulkRepositoryActions', () => {
     await act(async () => {
       await result.current.subscribe([alreadySubscribed, toSubscribe]);
     });
-    expect(storeState.updateRepository).toHaveBeenCalledWith(expect.objectContaining({ id: alreadySubscribed.id, subscribed_to_releases: true }));
-    expect(storeState.updateRepository).toHaveBeenCalledWith(expect.objectContaining({ id: toSubscribe.id, subscribed_to_releases: true }));
-    expect(storeState.toggleReleaseSubscription).toHaveBeenCalledTimes(1);
-    expect(storeState.toggleReleaseSubscription).toHaveBeenCalledWith(toSubscribe.id);
+    expect(storeState.updateRepositoriesMetadata).toHaveBeenCalledTimes(1);
+    expect(storeState.updateRepositoriesMetadata).toHaveBeenCalledWith([
+      {
+        id: alreadySubscribed.id,
+        patch: expect.objectContaining({ id: alreadySubscribed.id, subscribed_to_releases: true }),
+      },
+      {
+        id: toSubscribe.id,
+        patch: expect.objectContaining({ id: toSubscribe.id, subscribed_to_releases: true }),
+      },
+    ]);
+    expect(storeState.batchSubscribeReleases).toHaveBeenCalledTimes(1);
+    expect(storeState.batchSubscribeReleases).toHaveBeenCalledWith([toSubscribe.id]);
     expect(mocks.forceSyncToBackend).toHaveBeenCalledTimes(1);
 
     vi.clearAllMocks();
@@ -294,9 +337,15 @@ describe('useBulkRepositoryActions', () => {
     await act(async () => {
       await result.current.unsubscribe([alreadySubscribed, toSubscribe]);
     });
+    expect(storeState.batchUnsubscribeReleases).toHaveBeenCalledTimes(1);
     expect(storeState.batchUnsubscribeReleases).toHaveBeenCalledWith([alreadySubscribed.id]);
-    expect(storeState.updateRepository).toHaveBeenCalledWith(expect.objectContaining({ id: alreadySubscribed.id, subscribed_to_releases: false }));
-    expect(storeState.updateRepository).not.toHaveBeenCalledWith(expect.objectContaining({ id: toSubscribe.id, subscribed_to_releases: false }));
+    expect(storeState.updateRepositoriesMetadata).toHaveBeenCalledTimes(1);
+    expect(storeState.updateRepositoriesMetadata).toHaveBeenCalledWith([
+      {
+        id: alreadySubscribed.id,
+        patch: expect.objectContaining({ id: alreadySubscribed.id, subscribed_to_releases: false }),
+      },
+    ]);
     expect(mocks.forceSyncToBackend).toHaveBeenCalledTimes(1);
   });
 });

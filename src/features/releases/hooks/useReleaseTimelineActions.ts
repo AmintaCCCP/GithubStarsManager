@@ -342,8 +342,8 @@ export const useReleaseTimelineActions = () => {
     const {
       githubToken,
       setReleaseIsRefreshing,
-      updateRepository,
-      updateReleaseSourceRepository,
+      updateRepositoriesMetadata,
+      updateReleaseSourceRepositories,
       addReleases,
       upsertReleases,
     } = state;
@@ -387,23 +387,56 @@ export const useReleaseTimelineActions = () => {
 
       const now = new Date().toISOString();
       const failedRepoIds = new Set(failedRepos.map(repo => repo.repoId));
+      const starredReposByKey = new Map<string, Repository>();
+      for (const item of stateAfterFetch.repositories) {
+        const key = normalizeRepoKey(item.full_name);
+        if (!starredReposByKey.has(key)) {
+          starredReposByKey.set(key, item);
+        }
+      }
+
+      const starredUpdates: Array<{ id: number; patch: Partial<Repository> }> = [];
+      const sourceUpdates: Array<{
+        sourceId: ReleaseSourceId;
+        fullName: string;
+        updates: Partial<CustomReleaseRepository>;
+      }> = [];
+
       for (const entry of resolvedSources.entries) {
         const repo = entry.repository;
         const repoKey = normalizeRepoKey(repo.full_name);
         if (failedRepoIds.has(repo.id) || !activeRepoKeysAfterFetch.has(repoKey)) continue;
         const activeSourcesForRepo = activeEntriesByKey.get(repoKey)?.sources ?? [];
         if (activeSourcesForRepo.includes(STARRED_RELEASE_SOURCE_ID)) {
-          const starredRepo = stateAfterFetch.repositories.find(item => normalizeRepoKey(item.full_name) === repoKey);
+          const starredRepo = starredReposByKey.get(repoKey);
           if (starredRepo) {
-            updateRepository({ ...starredRepo, has_fetched_releases: true, last_release_fetch_time: now });
+            starredUpdates.push({
+              id: starredRepo.id,
+              patch: { has_fetched_releases: true, last_release_fetch_time: now },
+            });
           }
         }
         if (activeSourcesForRepo.includes(WATCH_CUSTOM_RELEASE_SOURCE_ID)) {
-          updateReleaseSourceRepository(WATCH_CUSTOM_RELEASE_SOURCE_ID, repo.full_name, { has_fetched_releases: true, last_release_fetch_time: now });
+          sourceUpdates.push({
+            sourceId: WATCH_CUSTOM_RELEASE_SOURCE_ID,
+            fullName: repo.full_name,
+            updates: { has_fetched_releases: true, last_release_fetch_time: now },
+          });
         }
         if (activeSourcesForRepo.includes(CUSTOM_RELEASE_SOURCE_ID)) {
-          updateReleaseSourceRepository(CUSTOM_RELEASE_SOURCE_ID, repo.full_name, { has_fetched_releases: true, last_release_fetch_time: now });
+          sourceUpdates.push({
+            sourceId: CUSTOM_RELEASE_SOURCE_ID,
+            fullName: repo.full_name,
+            updates: { has_fetched_releases: true, last_release_fetch_time: now },
+          });
         }
+      }
+
+      if (starredUpdates.length > 0) {
+        updateRepositoriesMetadata(starredUpdates);
+      }
+      if (sourceUpdates.length > 0) {
+        updateReleaseSourceRepositories(sourceUpdates);
       }
 
       const latestState = useAppStore.getState();

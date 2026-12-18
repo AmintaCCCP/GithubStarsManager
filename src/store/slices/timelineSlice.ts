@@ -1,6 +1,12 @@
 
+import type { CustomReleaseRepository } from '../../types';
 import { logger } from '../../services/logger';
-import { WATCH_CUSTOM_RELEASE_SOURCE_ID, normalizeReleaseSourceSettings, normalizeRepoKey } from '../../utils/releaseSources';
+import {
+  CUSTOM_RELEASE_SOURCE_ID,
+  WATCH_CUSTOM_RELEASE_SOURCE_ID,
+  normalizeReleaseSourceSettings,
+  normalizeRepoKey,
+} from '../../utils/releaseSources';
 import type { AppStoreSlice } from '../types';
 import { shouldPreserveExisting } from '../helpers/accountWorkspace';
 
@@ -9,6 +15,7 @@ export const createTimelineSlice: AppStoreSlice<Pick<import('../types').AppActio
   | 'addReleases'
   | 'upsertReleases'
   | 'toggleReleaseSubscription'
+  | 'batchSubscribeReleases'
   | 'batchUnsubscribeReleases'
   | 'removeReleasesByRepoId'
   | 'removeReleasesByRepoFullName'
@@ -22,6 +29,7 @@ export const createTimelineSlice: AppStoreSlice<Pick<import('../types').AppActio
   | 'addReleaseSourceRepository'
   | 'removeReleaseSourceRepository'
   | 'updateReleaseSourceRepository'
+  | 'updateReleaseSourceRepositories'
   | 'setForks'
   | 'addForks'
   | 'updateFork'
@@ -77,6 +85,19 @@ export const createTimelineSlice: AppStoreSlice<Pick<import('../types').AppActio
           newSubscriptions.add(repoId);
         }
 
+        return { releaseSubscriptions: newSubscriptions };
+      }),
+      batchSubscribeReleases: (repoIds) => set((state) => {
+        if (repoIds.length === 0) return state;
+        let changed = false;
+        const newSubscriptions = new Set(state.releaseSubscriptions);
+        for (const repoId of repoIds) {
+          if (!newSubscriptions.has(repoId)) {
+            newSubscriptions.add(repoId);
+            changed = true;
+          }
+        }
+        if (!changed) return state;
         return { releaseSubscriptions: newSubscriptions };
       }),
       batchUnsubscribeReleases: (repoIds) => set((state) => {
@@ -185,6 +206,58 @@ export const createTimelineSlice: AppStoreSlice<Pick<import('../types').AppActio
             [listKey]: settings[listKey].map(repo =>
               normalizeRepoKey(repo.full_name) === repoKey ? { ...repo, ...updates } : repo
             ),
+          },
+        };
+      }),
+      updateReleaseSourceRepositories: (updates) => set((state) => {
+        if (updates.length === 0) return state;
+        const settings = normalizeReleaseSourceSettings(state.releaseSourceSettings);
+        const watchUpdates = new Map<string, Partial<CustomReleaseRepository>>();
+        const customUpdates = new Map<string, Partial<CustomReleaseRepository>>();
+
+        for (const item of updates) {
+          let targetMap: Map<string, Partial<CustomReleaseRepository>>;
+          if (item.sourceId === WATCH_CUSTOM_RELEASE_SOURCE_ID) {
+            targetMap = watchUpdates;
+          } else if (item.sourceId === CUSTOM_RELEASE_SOURCE_ID) {
+            targetMap = customUpdates;
+          } else {
+            continue;
+          }
+          const repoKey = normalizeRepoKey(item.fullName);
+          const existing = targetMap.get(repoKey);
+          targetMap.set(repoKey, existing ? { ...existing, ...item.updates } : item.updates);
+        }
+
+        let watchChanged = false;
+        const nextWatchRepos = watchUpdates.size > 0
+          ? settings.watchCustomReleaseRepos.map(repo => {
+              const patch = watchUpdates.get(normalizeRepoKey(repo.full_name));
+              if (!patch) return repo;
+              watchChanged = true;
+              return { ...repo, ...patch };
+            })
+          : settings.watchCustomReleaseRepos;
+
+        let customChanged = false;
+        const nextCustomRepos = customUpdates.size > 0
+          ? settings.customReleaseRepos.map(repo => {
+              const patch = customUpdates.get(normalizeRepoKey(repo.full_name));
+              if (!patch) return repo;
+              customChanged = true;
+              return { ...repo, ...patch };
+            })
+          : settings.customReleaseRepos;
+
+        if (!watchChanged && !customChanged) {
+          return state;
+        }
+
+        return {
+          releaseSourceSettings: {
+            ...settings,
+            watchCustomReleaseRepos: watchChanged ? nextWatchRepos : settings.watchCustomReleaseRepos,
+            customReleaseRepos: customChanged ? nextCustomRepos : settings.customReleaseRepos,
           },
         };
       }),

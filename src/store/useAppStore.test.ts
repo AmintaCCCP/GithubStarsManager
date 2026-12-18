@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EmbeddingConfig, Release, Repository, VectorSearchConfig, VectorSearchStatus, defaultReleaseSourceSettings } from '../types';
 import { EMBEDDING_FORMAT_VERSION, indexAllRepos } from '../services/vectorSearchService';
-import { CUSTOM_RELEASE_SOURCE_ID, createCustomReleaseRepository } from '../utils/releaseSources';
+import { CUSTOM_RELEASE_SOURCE_ID, WATCH_CUSTOM_RELEASE_SOURCE_ID, createCustomReleaseRepository } from '../utils/releaseSources';
 import { findReleasesWithChangedAssets, shouldShowAssetsUpdatedIndicator } from '../utils/releaseAssets';
 import {
   buildExpectedResetDiscoveryState,
@@ -1466,5 +1466,99 @@ describe('useAppStore persistence contracts', () => {
       username: 'user',
       password: 'proxy-password',
     });
+  });
+});
+
+describe('useAppStore batched timeline actions', () => {
+  beforeEach(() => {
+    useAppStore.setState({
+      releaseSourceSettings: defaultReleaseSourceSettings,
+      releaseSubscriptions: new Set<number>(),
+    });
+  });
+
+  it('batchSubscribeReleases adds multiple repo IDs in a single notification and skips no-ops', () => {
+    let notifications = 0;
+    const unsubscribe = useAppStore.subscribe(() => {
+      notifications++;
+    });
+
+    useAppStore.getState().batchSubscribeReleases([]);
+    expect(notifications).toBe(0);
+
+    useAppStore.getState().batchSubscribeReleases([10, 20, 30, 20]);
+    expect(notifications).toBe(1);
+    expect(Array.from(useAppStore.getState().releaseSubscriptions)).toEqual([10, 20, 30]);
+
+    // Re-subscribing already subscribed IDs is a no-op
+    useAppStore.getState().batchSubscribeReleases([10, 30]);
+    expect(notifications).toBe(1);
+    unsubscribe();
+  });
+
+  it('updateReleaseSourceRepositories updates watch and custom sources in one pass and preserves unchanged list references', () => {
+    const watchA = createCustomReleaseRepository('Owner/Watch-A', WATCH_CUSTOM_RELEASE_SOURCE_ID)!;
+    const watchB = createCustomReleaseRepository('Owner/Watch-B', WATCH_CUSTOM_RELEASE_SOURCE_ID)!;
+    const customA = createCustomReleaseRepository('Owner/Custom-A', CUSTOM_RELEASE_SOURCE_ID)!;
+
+    useAppStore.setState({
+      releaseSourceSettings: {
+        ...defaultReleaseSourceSettings,
+        watchCustomReleaseRepos: [watchA, watchB],
+        customReleaseRepos: [customA],
+      },
+    });
+
+    let notifications = 0;
+    const unsubscribe = useAppStore.subscribe(() => {
+      notifications++;
+    });
+
+    // Empty updates -> no-op
+    useAppStore.getState().updateReleaseSourceRepositories([]);
+    expect(notifications).toBe(0);
+
+    // Non-matching updates -> no-op
+    useAppStore.getState().updateReleaseSourceRepositories([
+      {
+        sourceId: CUSTOM_RELEASE_SOURCE_ID,
+        fullName: 'owner/nonexistent',
+        updates: { has_fetched_releases: true },
+      },
+    ]);
+    expect(notifications).toBe(0);
+
+    // Updating only watch leaves customReleaseRepos and untouched watch entries unchanged
+    useAppStore.getState().updateReleaseSourceRepositories([
+      {
+        sourceId: WATCH_CUSTOM_RELEASE_SOURCE_ID,
+        fullName: 'owner/watch-a',
+        updates: { has_fetched_releases: true, last_release_fetch_time: '2026-08-20T00:00:00.000Z' },
+      },
+    ]);
+    expect(notifications).toBe(1);
+    expect(useAppStore.getState().releaseSourceSettings.customReleaseRepos).toHaveLength(1);
+    expect(useAppStore.getState().releaseSourceSettings.customReleaseRepos[0].has_fetched_releases).toBeUndefined();
+    expect(useAppStore.getState().releaseSourceSettings.watchCustomReleaseRepos[0].has_fetched_releases).toBe(true);
+    expect(useAppStore.getState().releaseSourceSettings.watchCustomReleaseRepos[1].has_fetched_releases).toBeUndefined();
+
+    // Updating both watch and custom in a single call emits 1 notification
+    useAppStore.getState().updateReleaseSourceRepositories([
+      {
+        sourceId: WATCH_CUSTOM_RELEASE_SOURCE_ID,
+        fullName: 'OWNER/WATCH-B',
+        updates: { has_fetched_releases: true },
+      },
+      {
+        sourceId: CUSTOM_RELEASE_SOURCE_ID,
+        fullName: 'owner/custom-a',
+        updates: { has_fetched_releases: true, last_release_fetch_time: '2026-08-21T00:00:00.000Z' },
+      },
+    ]);
+    expect(notifications).toBe(2);
+    expect(useAppStore.getState().releaseSourceSettings.watchCustomReleaseRepos[1].has_fetched_releases).toBe(true);
+    expect(useAppStore.getState().releaseSourceSettings.customReleaseRepos[0].has_fetched_releases).toBe(true);
+    expect(useAppStore.getState().releaseSourceSettings.customReleaseRepos[0].last_release_fetch_time).toBe('2026-08-21T00:00:00.000Z');
+    unsubscribe();
   });
 });

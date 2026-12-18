@@ -59,17 +59,17 @@ export const useBulkRepositoryActions = ({
   const {
     githubToken,
     language,
-    updateRepository,
-    deleteRepository,
-    toggleReleaseSubscription,
+    updateRepositoriesMetadata,
+    deleteRepositories,
+    batchSubscribeReleases,
     batchUnsubscribeReleases,
     releaseSubscriptions,
   } = useAppStore(useShallow((state) => ({
     githubToken: state.githubToken,
     language: state.language,
-    updateRepository: state.updateRepository,
-    deleteRepository: state.deleteRepository,
-    toggleReleaseSubscription: state.toggleReleaseSubscription,
+    updateRepositoriesMetadata: state.updateRepositoriesMetadata,
+    deleteRepositories: state.deleteRepositories,
+    batchSubscribeReleases: state.batchSubscribeReleases,
     batchUnsubscribeReleases: state.batchUnsubscribeReleases,
     releaseSubscriptions: state.releaseSubscriptions,
   })));
@@ -120,8 +120,8 @@ export const useBulkRepositoryActions = ({
       }
     }
 
-    for (const repositoryId of successIds) {
-      deleteRepository(repositoryId);
+    if (successIds.length > 0) {
+      deleteRepositories(successIds);
     }
 
     await forceSyncToBackend();
@@ -137,24 +137,29 @@ export const useBulkRepositoryActions = ({
       failedRepositories.length > 0 ? 'error' : (archivedRepos.length > 0 ? 'warning' : 'success'),
     );
     return true;
-  }, [confirm, deleteRepository, githubToken, language, t, toast]);
+  }, [confirm, deleteRepositories, githubToken, language, t, toast]);
 
   const restore = useCallback(async (repositories: Repository[], config: RepositoryRestoreConfig) => {
     if (repositories.length === 0) return false;
 
     let successCount = 0;
+    const updates: Array<{ id: number; patch: Partial<Repository> }> = [];
     const failedRepositories: string[] = [];
     for (const repository of repositories) {
       try {
         const updatedRepository = restoreRepositoryFields(repository, config, new Date().toISOString());
         if (updatedRepository) {
-          updateRepository(updatedRepository);
+          updates.push({ id: repository.id, patch: updatedRepository });
         }
         successCount += 1;
       } catch (error) {
         console.error(`Failed to restore ${repository.full_name}:`, error);
         failedRepositories.push(repository.full_name);
       }
+    }
+
+    if (updates.length > 0) {
+      updateRepositoriesMetadata(updates);
     }
 
     await forceSyncToBackend();
@@ -164,20 +169,28 @@ export const useBulkRepositoryActions = ({
       failedRepositories.length > 0 ? 'error' : 'success',
     );
     return true;
-  }, [language, toast, updateRepository, t]);
+  }, [language, toast, updateRepositoriesMetadata, t]);
 
   const categorize = useCallback(async (repositories: Repository[], categoryName: string) => {
+    const updates: Array<{ id: number; patch: Partial<Repository> }> = [];
     const failedRepositories: string[] = [];
     for (const repository of repositories) {
       try {
         const aiCategory = getAICategory(repository, allCategories);
         const defaultCategory = getDefaultCategory(repository, allCategories);
         const customCategory = computeCustomCategory(categoryName, aiCategory, defaultCategory);
-        updateRepository(applyCategoryAssignment(repository, customCategory, new Date().toISOString()));
+        updates.push({
+          id: repository.id,
+          patch: applyCategoryAssignment(repository, customCategory, new Date().toISOString()),
+        });
       } catch (error) {
         console.error(`Failed to categorize ${repository.full_name}:`, error);
         failedRepositories.push(repository.full_name);
       }
+    }
+
+    if (updates.length > 0) {
+      updateRepositoriesMetadata(updates);
     }
 
     await forceSyncToBackend();
@@ -188,20 +201,32 @@ export const useBulkRepositoryActions = ({
       failedRepositories.length > 0 ? 'error' : 'success',
     );
     return true;
-  }, [allCategories, language, toast, updateRepository, t]);
+  }, [allCategories, language, toast, updateRepositoriesMetadata, t]);
 
   const subscribe = useCallback(async (repositories: Repository[]) => {
     let successCount = 0;
+    const updates: Array<{ id: number; patch: Partial<Repository> }> = [];
+    const idsToSubscribe: number[] = [];
     for (const repository of repositories) {
       try {
-        updateRepository(setReleaseSubscriptionMarker(repository, true));
+        updates.push({
+          id: repository.id,
+          patch: setReleaseSubscriptionMarker(repository, true),
+        });
         if (!releaseSubscriptions.has(repository.id)) {
-          toggleReleaseSubscription(repository.id);
+          idsToSubscribe.push(repository.id);
         }
         successCount += 1;
       } catch (error) {
         console.error(`Failed to subscribe ${repository.full_name}:`, error);
       }
+    }
+
+    if (updates.length > 0) {
+      updateRepositoriesMetadata(updates);
+    }
+    if (idsToSubscribe.length > 0) {
+      batchSubscribeReleases(idsToSubscribe);
     }
 
     await forceSyncToBackend();
@@ -210,7 +235,7 @@ export const useBulkRepositoryActions = ({
       'success',
     );
     return true;
-  }, [releaseSubscriptions, toast, toggleReleaseSubscription, updateRepository, t]);
+  }, [batchSubscribeReleases, releaseSubscriptions, toast, updateRepositoriesMetadata, t]);
 
   const unsubscribe = useCallback(async (repositories: Repository[]) => {
     const subscribedRepositories = repositories.filter((repository) => releaseSubscriptions.has(repository.id));
@@ -220,14 +245,22 @@ export const useBulkRepositoryActions = ({
     }
 
     batchUnsubscribeReleases(subscribedRepositories.map((repository) => repository.id));
+    const updates: Array<{ id: number; patch: Partial<Repository> }> = [];
     const failedRepositories: string[] = [];
     for (const repository of subscribedRepositories) {
       try {
-        updateRepository(setReleaseSubscriptionMarker(repository, false));
+        updates.push({
+          id: repository.id,
+          patch: setReleaseSubscriptionMarker(repository, false),
+        });
       } catch (error) {
         console.error(`Failed to update repository ${repository.full_name}:`, error);
         failedRepositories.push(repository.full_name);
       }
+    }
+
+    if (updates.length > 0) {
+      updateRepositoriesMetadata(updates);
     }
 
     await forceSyncToBackend();
@@ -238,17 +271,18 @@ export const useBulkRepositoryActions = ({
       failedRepositories.length > 0 ? 'error' : 'success',
     );
     return true;
-  }, [batchUnsubscribeReleases, language, releaseSubscriptions, t, toast, updateRepository]);
+  }, [batchUnsubscribeReleases, language, releaseSubscriptions, t, toast, updateRepositoriesMetadata]);
 
   const lockCategory = useCallback(async (repositories: Repository[]) => {
     let successCount = 0;
     let skippedCount = 0;
+    const updates: Array<{ id: number; patch: Partial<Repository> }> = [];
     const failedRepositories: string[] = [];
     for (const repository of repositories) {
       try {
         const updatedRepository = lockRepositoryCategory(repository, new Date().toISOString());
         if (updatedRepository) {
-          updateRepository(updatedRepository);
+          updates.push({ id: repository.id, patch: updatedRepository });
           successCount += 1;
         } else {
           skippedCount += 1;
@@ -257,6 +291,10 @@ export const useBulkRepositoryActions = ({
         console.error(`Failed to lock category for ${repository.full_name}:`, error);
         failedRepositories.push(repository.full_name);
       }
+    }
+
+    if (updates.length > 0) {
+      updateRepositoriesMetadata(updates);
     }
 
     await forceSyncToBackend();
@@ -269,19 +307,27 @@ export const useBulkRepositoryActions = ({
       failedRepositories.length > 0 ? 'error' : 'success',
     );
     return true;
-  }, [language, toast, updateRepository, t]);
+  }, [language, toast, updateRepositoriesMetadata, t]);
 
   const unlockCategory = useCallback(async (repositories: Repository[]) => {
     let successCount = 0;
+    const updates: Array<{ id: number; patch: Partial<Repository> }> = [];
     const failedRepositories: string[] = [];
     for (const repository of repositories) {
       try {
-        updateRepository(unlockRepositoryCategory(repository, new Date().toISOString()));
+        updates.push({
+          id: repository.id,
+          patch: unlockRepositoryCategory(repository, new Date().toISOString()),
+        });
         successCount += 1;
       } catch (error) {
         console.error(`Failed to unlock category for ${repository.full_name}:`, error);
         failedRepositories.push(repository.full_name);
       }
+    }
+
+    if (updates.length > 0) {
+      updateRepositoriesMetadata(updates);
     }
 
     await forceSyncToBackend();
@@ -291,7 +337,7 @@ export const useBulkRepositoryActions = ({
       failedRepositories.length > 0 ? 'error' : 'success',
     );
     return true;
-  }, [language, toast, updateRepository, t]);
+  }, [language, toast, updateRepositoriesMetadata, t]);
 
   return {
     unstar,
