@@ -1,4 +1,5 @@
 import express from 'express';
+import compression from 'compression';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
@@ -115,6 +116,40 @@ function shouldUpgradeInsecureRequests(): boolean {
   return !/^(0|false|no)$/i.test(process.env.CSP_UPGRADE_INSECURE_REQUESTS?.trim() ?? '');
 }
 
+const COMPRESSION_EXCLUDED_PATHS = ['/mcp', '/sse', '/messages'];
+
+function isCompressionExcludedPath(requestPath: string): boolean {
+  return COMPRESSION_EXCLUDED_PATHS.some(
+    (prefix) => requestPath === prefix || requestPath.startsWith(`${prefix}/`)
+  );
+}
+
+/**
+ * Determines whether an HTTP response should be dynamically gzip-compressed.
+ * Skips explicit opt-out headers, MCP/SSE streaming paths, and SSE content types
+ * before delegating compressibility checks to `compression.filter`.
+ */
+export function shouldCompressResponse(req: express.Request, res: express.Response): boolean {
+  if (req.headers['x-no-compression']) {
+    return false;
+  }
+
+  if (isCompressionExcludedPath(req.path)) {
+    return false;
+  }
+
+  const contentType = res.getHeader('Content-Type');
+  if (
+    (typeof contentType === 'string' && contentType.toLowerCase().includes('text/event-stream')) ||
+    (Array.isArray(contentType) &&
+      contentType.some((value) => String(value).toLowerCase().includes('text/event-stream')))
+  ) {
+    return false;
+  }
+
+  return compression.filter(req, res);
+}
+
 /**
  * Creates and configures the Express application instance with security headers,
  * proxy trust settings, rate limiting, and all backend API and static routes.
@@ -170,6 +205,13 @@ export function createApp(): express.Express {
     })
   );
   app.use(morgan('combined', { stream: morganLoggerStream }));
+  app.use(
+    compression({
+      threshold: 1024,
+      level: 6,
+      filter: shouldCompressResponse,
+    })
+  );
 
   // In separated deployments behind a trusted reverse proxy (e.g. Nginx),
   // trust the immediate proxy hop so req.ip reflects the actual client IP.
