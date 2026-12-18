@@ -212,14 +212,40 @@ router.put('/api/repositories', (req, res) => {
         -- 旧客户端/旧备份不含 license 字段时（@licenseProvided = 0）保留已存储值；
         -- 显式提供时（@licenseProvided = 1）采用归一化后的 excluded.license（含 null 清空）。
         license = CASE WHEN @licenseProvided IS 1 THEN excluded.license ELSE repositories.license END
+      WHERE
+        repositories.name IS NOT excluded.name OR
+        repositories.full_name IS NOT excluded.full_name OR
+        repositories.description IS NOT excluded.description OR
+        repositories.html_url IS NOT excluded.html_url OR
+        repositories.stargazers_count IS NOT excluded.stargazers_count OR
+        repositories.language IS NOT excluded.language OR
+        repositories.created_at IS NOT excluded.created_at OR
+        repositories.updated_at IS NOT excluded.updated_at OR
+        repositories.pushed_at IS NOT excluded.pushed_at OR
+        repositories.starred_at IS NOT excluded.starred_at OR
+        repositories.owner_login IS NOT excluded.owner_login OR
+        repositories.owner_avatar_url IS NOT excluded.owner_avatar_url OR
+        repositories.topics IS NOT excluded.topics OR
+        repositories.ai_summary IS NOT (CASE WHEN excluded.ai_summary IS NOT NULL AND excluded.ai_summary != '' THEN excluded.ai_summary ELSE repositories.ai_summary END) OR
+        repositories.ai_tags IS NOT (CASE WHEN excluded.ai_tags IS NOT NULL AND excluded.ai_tags != '[]' THEN excluded.ai_tags ELSE repositories.ai_tags END) OR
+        repositories.ai_platforms IS NOT (CASE WHEN excluded.ai_platforms IS NOT NULL AND excluded.ai_platforms != '[]' THEN excluded.ai_platforms ELSE repositories.ai_platforms END) OR
+        repositories.analyzed_at IS NOT (CASE WHEN excluded.analyzed_at IS NOT NULL AND excluded.analyzed_at != '' THEN excluded.analyzed_at ELSE repositories.analyzed_at END) OR
+        repositories.analysis_failed IS NOT excluded.analysis_failed OR
+        repositories.custom_description IS NOT excluded.custom_description OR
+        repositories.custom_tags IS NOT excluded.custom_tags OR
+        repositories.custom_category IS NOT excluded.custom_category OR
+        repositories.category_locked IS NOT excluded.category_locked OR
+        repositories.description_display IS NOT excluded.description_display OR
+        repositories.tags_display IS NOT excluded.tags_display OR
+        repositories.last_edited IS NOT (CASE WHEN excluded.last_edited IS NOT NULL AND excluded.last_edited != '' THEN excluded.last_edited ELSE repositories.last_edited END) OR
+        repositories.subscribed_to_releases IS NOT excluded.subscribed_to_releases OR
+        repositories.vector_indexed_at IS NOT excluded.vector_indexed_at OR
+        repositories.vector_indexed_license IS NOT COALESCE(repositories.vector_indexed_license, excluded.vector_indexed_license) OR
+        repositories.license IS NOT (CASE WHEN @licenseProvided IS 1 THEN excluded.license ELSE repositories.license END)
     `);
 
     const deleteAllReleases = db.prepare('DELETE FROM releases');
     const deleteAllRepositories = db.prepare('DELETE FROM repositories');
-    const deleteReleasesNotIn = (placeholders: string) =>
-      db.prepare(`DELETE FROM releases WHERE repo_id NOT IN (${placeholders})`);
-    const deleteRepositoriesNotIn = (placeholders: string) =>
-      db.prepare(`DELETE FROM repositories WHERE id NOT IN (${placeholders})`);
 
     const upsert = db.transaction(() => {
       const isFullSync = Boolean(req.body?.isFullSync);
@@ -235,9 +261,26 @@ router.put('/api/repositories', (req, res) => {
           return 0;
         }
 
-        const placeholders = repoIds.map(() => '?').join(', ');
-        deleteReleasesNotIn(placeholders).run(...repoIds);
-        deleteRepositoriesNotIn(placeholders).run(...repoIds);
+        // Use a transaction-scoped SQLite temp table instead of dynamic NOT IN (?, ...)
+        // placeholders so full syncs work past SQLITE_MAX_VARIABLE_NUMBER (32,766) and
+        // avoid recompiling variable-length SQL statements.
+        db.exec('CREATE TEMP TABLE IF NOT EXISTS _gsm_sync_kept_repo_ids (id INTEGER PRIMARY KEY)');
+        const clearKeptIds = db.prepare('DELETE FROM temp._gsm_sync_kept_repo_ids');
+        const insertKeptId = db.prepare('INSERT OR IGNORE INTO temp._gsm_sync_kept_repo_ids (id) VALUES (?)');
+        const deleteReleasesNotKept = db.prepare(
+          'DELETE FROM releases WHERE NOT EXISTS (SELECT 1 FROM temp._gsm_sync_kept_repo_ids k WHERE k.id = releases.repo_id)'
+        );
+        const deleteRepositoriesNotKept = db.prepare(
+          'DELETE FROM repositories WHERE NOT EXISTS (SELECT 1 FROM temp._gsm_sync_kept_repo_ids k WHERE k.id = repositories.id)'
+        );
+
+        clearKeptIds.run();
+        for (const id of repoIds) {
+          insertKeptId.run(id);
+        }
+        deleteReleasesNotKept.run();
+        deleteRepositoriesNotKept.run();
+        clearKeptIds.run();
       }
 
       let count = 0;

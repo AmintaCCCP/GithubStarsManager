@@ -121,6 +121,20 @@ router.put('/api/releases', (req, res) => {
         repo_name = excluded.repo_name,
         zipball_url = excluded.zipball_url,
         tarball_url = excluded.tarball_url
+      WHERE
+        releases.tag_name IS NOT excluded.tag_name OR
+        releases.name IS NOT excluded.name OR
+        releases.body IS NOT excluded.body OR
+        releases.html_url IS NOT excluded.html_url OR
+        releases.published_at IS NOT excluded.published_at OR
+        releases.prerelease IS NOT excluded.prerelease OR
+        releases.draft IS NOT excluded.draft OR
+        releases.assets IS NOT excluded.assets OR
+        releases.repo_id IS NOT excluded.repo_id OR
+        releases.repo_full_name IS NOT excluded.repo_full_name OR
+        releases.repo_name IS NOT excluded.repo_name OR
+        releases.zipball_url IS NOT excluded.zipball_url OR
+        releases.tarball_url IS NOT excluded.tarball_url
     `);
     const stmtOverwriteIsRead = db.prepare(`
       INSERT INTO releases (
@@ -144,6 +158,21 @@ router.put('/api/releases', (req, res) => {
         repo_name = excluded.repo_name,
         zipball_url = excluded.zipball_url,
         tarball_url = excluded.tarball_url
+      WHERE
+        releases.tag_name IS NOT excluded.tag_name OR
+        releases.name IS NOT excluded.name OR
+        releases.body IS NOT excluded.body OR
+        releases.html_url IS NOT excluded.html_url OR
+        releases.published_at IS NOT excluded.published_at OR
+        releases.prerelease IS NOT excluded.prerelease OR
+        releases.draft IS NOT excluded.draft OR
+        releases.is_read IS NOT excluded.is_read OR
+        releases.assets IS NOT excluded.assets OR
+        releases.repo_id IS NOT excluded.repo_id OR
+        releases.repo_full_name IS NOT excluded.repo_full_name OR
+        releases.repo_name IS NOT excluded.repo_name OR
+        releases.zipball_url IS NOT excluded.zipball_url OR
+        releases.tarball_url IS NOT excluded.tarball_url
     `);
 
     const upsert = db.transaction(() => {
@@ -196,7 +225,8 @@ router.patch('/api/releases/:id', (req, res) => {
       return;
     }
 
-    db.prepare('UPDATE releases SET is_read = ? WHERE id = ?').run(is_read ? 1 : 0, id);
+    const nextIsRead = is_read ? 1 : 0;
+    db.prepare('UPDATE releases SET is_read = ? WHERE id = ? AND is_read IS NOT ?').run(nextIsRead, id, nextIsRead);
 
     const row = db.prepare('SELECT * FROM releases WHERE id = ?').get(id) as Record<string, unknown> | undefined;
     if (!row) {
