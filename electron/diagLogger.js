@@ -112,7 +112,7 @@ async function readLinesReverse(filePath, onLine, { fsImpl = fs, chunkSize = DEF
     if (!Number.isFinite(position) || position <= 0) return;
 
     const effectiveChunk = Number.isFinite(chunkSize) && chunkSize > 0
-      ? Math.trunc(chunkSize)
+      ? Math.max(1, Math.trunc(chunkSize))
       : DEFAULT_TAIL_CHUNK_BYTES;
     const readBuf = Buffer.allocUnsafe(effectiveChunk);
     let carry = Buffer.alloc(0);
@@ -235,19 +235,30 @@ function createDiagLogger({
 
   async function ensureInitializedAsync(initialDay) {
     if (!initialized) {
-      initialized = true;
       try {
         await fsp.mkdir(logsDir, { recursive: true });
-        const day = initialDay || isoDay(now());
-        currentDay = day;
-        currentFilePath = filePathFor(day);
-        try {
-          currentFileSize = (await fsp.stat(currentFilePath)).size;
-        } catch {
-          currentFileSize = 0;
+        if (!initialized) {
+          const day = initialDay || isoDay(now());
+          const filePath = filePathFor(day);
+          let fileSize = 0;
+          try {
+            fileSize = (await fsp.stat(filePath)).size;
+          } catch {
+            fileSize = 0;
+          }
+          // Re-check after awaits: flushSync() may have initialized state synchronously.
+          if (!initialized) {
+            currentDay = day;
+            currentFilePath = filePath;
+            currentFileSize = fileSize;
+            initialized = true;
+          }
         }
       } catch {
-        degraded = true;
+        if (!initialized) {
+          initialized = true;
+          degraded = true;
+        }
       }
     }
     if (!cleanupStarted) {
@@ -276,13 +287,19 @@ function createDiagLogger({
 
   async function rotateToDayAsync(day) {
     if (day === currentDay) return;
-    currentDay = day;
-    currentFilePath = filePathFor(day);
-    saturated = false;
+    const filePath = filePathFor(day);
+    let fileSize = 0;
     try {
-      currentFileSize = (await fsp.stat(currentFilePath)).size;
+      fileSize = (await fsp.stat(filePath)).size;
     } catch {
-      currentFileSize = 0;
+      fileSize = 0;
+    }
+    // Re-check after await: flushSync() may have already rotated to this day.
+    if (day !== currentDay) {
+      currentDay = day;
+      currentFilePath = filePath;
+      saturated = false;
+      currentFileSize = fileSize;
     }
     await cleanupExpired();
   }
@@ -375,114 +392,20 @@ function createDiagLogger({
     for (const entry of overflowEntries) pushMemoryRing(entry);
   }
 
-  /**
-   * Drain queued entries asynchronously, coalescing consecutive entries for the
-   * same day into a single `fs.promises.appendFile` call while preserving
-   * `maxFileBytes`, saturation markers, and `memoryRing` fallback order.
-   */
-  async function drainQueueAsync() {
-    while (pendingQueue.length > 0) {
-      const firstDay = pendingQueue[0].day;
-      await ensureInitializedAsync(firstDay);
-      if (pendingQueue.length === 0) break;
-
-      const items = pendingQueue.splice(0, pendingQueue.length);
-      if (degraded) {
-        for (const item of items) pushMemoryRing(item.entry);
-        continue;
-      }
-
-      let linesToWrite = [];
-      let diskEntries = [];
-      let overflowEntries = [];
-
-      for (const item of items) {
-        if (degraded) {
-          pushMemoryRing(item.entry);
-          continue;
-        }
-        if (item.day !== currentDay) {
-          if (linesToWrite.length > 0 || overflowEntries.length > 0) {
-            await flushPreparedBatchAsync(currentFilePath, linesToWrite, diskEntries, overflowEntries);
-            linesToWrite = [];
-            diskEntries = [];
-            overflowEntries = [];
-          }
-          if (degraded) {
-            pushMemoryRing(item.entry);
-            continue;
-          }
-          await rotateToDayAsync(item.day);
-        }
-        const line = JSON.stringify(item.entry) + '\n';
-        const bytes = Buffer.byteLength(line, 'utf8');
-        const budget = resolveBudget(maxFileBytes, 5 * 1024 * 1024);
-        if (currentFileSize + bytes > budget) {
-          if (!saturated) {
-            saturated = true;
-            // Record the saturation itself before stopping writes for today
-            // (overruns the budget by at most this one marker line).
-            const marker = createSaturationMarker(budget);
-            const markerLine = JSON.stringify(marker) + '\n';
-            currentFileSize += Buffer.byteLength(markerLine, 'utf8');
-            linesToWrite.push(markerLine);
-          }
-          overflowEntries.push(item.entry);
-          continue;
-        }
-        currentFileSize += bytes;
-        linesToWrite.push(line);
-        diskEntries.push(item.entry);
-      }
-
-      if (linesToWrite.length > 0 || overflowEntries.length > 0) {
-        await flushPreparedBatchAsync(currentFilePath, linesToWrite, diskEntries, overflowEntries);
-      }
-    }
-  }
-
-  /**
-   * Synchronously drain all queued entries via `appendFileSync`. Used on
-   * `will-quit` so shutdown never loses buffered tail logs or hangs on async I/O.
-   */
-  function drainQueueSync() {
-    if (pendingQueue.length === 0) return;
-    const firstDay = pendingQueue[0].day;
-    ensureInitializedSync(firstDay);
-    const items = pendingQueue.splice(0, pendingQueue.length);
-    if (degraded) {
-      for (const item of items) pushMemoryRing(item.entry);
-      return;
-    }
-
-    let linesToWrite = [];
-    let diskEntries = [];
-    let overflowEntries = [];
+  function prepareDayBatch(items) {
+    const linesToWrite = [];
+    const diskEntries = [];
+    const overflowEntries = [];
 
     for (const item of items) {
-      if (degraded) {
-        pushMemoryRing(item.entry);
-        continue;
-      }
-      if (item.day !== currentDay) {
-        if (linesToWrite.length > 0 || overflowEntries.length > 0) {
-          flushPreparedBatchSync(currentFilePath, linesToWrite, diskEntries, overflowEntries);
-          linesToWrite = [];
-          diskEntries = [];
-          overflowEntries = [];
-        }
-        if (degraded) {
-          pushMemoryRing(item.entry);
-          continue;
-        }
-        rotateToDaySync(item.day);
-      }
       const line = JSON.stringify(item.entry) + '\n';
       const bytes = Buffer.byteLength(line, 'utf8');
       const budget = resolveBudget(maxFileBytes, 5 * 1024 * 1024);
       if (currentFileSize + bytes > budget) {
         if (!saturated) {
           saturated = true;
+          // Record the saturation itself before stopping writes for today
+          // (overruns the budget by at most this one marker line).
           const marker = createSaturationMarker(budget);
           const markerLine = JSON.stringify(marker) + '\n';
           currentFileSize += Buffer.byteLength(markerLine, 'utf8');
@@ -496,8 +419,84 @@ function createDiagLogger({
       diskEntries.push(item.entry);
     }
 
-    if (linesToWrite.length > 0 || overflowEntries.length > 0) {
-      flushPreparedBatchSync(currentFilePath, linesToWrite, diskEntries, overflowEntries);
+    return { linesToWrite, diskEntries, overflowEntries };
+  }
+
+  function spliceDayPrefix(day) {
+    let batchEnd = 0;
+    while (batchEnd < pendingQueue.length && pendingQueue[batchEnd].day === day) {
+      batchEnd += 1;
+    }
+    return pendingQueue.splice(0, batchEnd);
+  }
+
+  /**
+   * Drain queued entries asynchronously, coalescing consecutive entries for the
+   * same day into a single `fs.promises.appendFile` call while preserving
+   * `maxFileBytes`, saturation markers, and `memoryRing` fallback order.
+   *
+   * Entries remain in `pendingQueue` across `ensureInitializedAsync` and
+   * `rotateToDayAsync` awaits so a synchronous `flushSync()` during shutdown
+   * can still observe and drain every unsubmitted item.
+   */
+  async function drainQueueAsync() {
+    while (pendingQueue.length > 0) {
+      const firstDay = pendingQueue[0].day;
+      await ensureInitializedAsync(firstDay);
+      if (pendingQueue.length === 0) break;
+
+      if (degraded) {
+        const items = pendingQueue.splice(0, pendingQueue.length);
+        for (const item of items) pushMemoryRing(item.entry);
+        break;
+      }
+
+      const targetDay = pendingQueue[0].day;
+      if (targetDay !== currentDay) {
+        await rotateToDayAsync(targetDay);
+        if (pendingQueue.length === 0) break;
+        if (degraded) {
+          const items = pendingQueue.splice(0, pendingQueue.length);
+          for (const item of items) pushMemoryRing(item.entry);
+          break;
+        }
+        if (pendingQueue[0].day !== currentDay) continue;
+      }
+
+      const items = spliceDayPrefix(currentDay);
+      const { linesToWrite, diskEntries, overflowEntries } = prepareDayBatch(items);
+
+      if (linesToWrite.length > 0 || overflowEntries.length > 0) {
+        await flushPreparedBatchAsync(currentFilePath, linesToWrite, diskEntries, overflowEntries);
+      }
+    }
+  }
+
+  /**
+   * Synchronously drain all queued entries via `appendFileSync`. Used on
+   * `will-quit` so shutdown never loses buffered tail logs or hangs on async I/O.
+   */
+  function drainQueueSync() {
+    while (pendingQueue.length > 0) {
+      const firstDay = pendingQueue[0].day;
+      ensureInitializedSync(firstDay);
+      if (degraded) {
+        const items = pendingQueue.splice(0, pendingQueue.length);
+        for (const item of items) pushMemoryRing(item.entry);
+        return;
+      }
+
+      const targetDay = pendingQueue[0].day;
+      if (targetDay !== currentDay) {
+        rotateToDaySync(targetDay);
+      }
+
+      const items = spliceDayPrefix(currentDay);
+      const { linesToWrite, diskEntries, overflowEntries } = prepareDayBatch(items);
+
+      if (linesToWrite.length > 0 || overflowEntries.length > 0) {
+        flushPreparedBatchSync(currentFilePath, linesToWrite, diskEntries, overflowEntries);
+      }
     }
   }
 

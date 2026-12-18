@@ -14,6 +14,7 @@ function createFakeFs({ failAppend = false, failAsyncAppend = false, omitOpen = 
   const counters = {
     appendCalls: 0,
     syncAppendCalls: 0,
+    mkdirSyncCalls: 0,
     readCalls: 0,
     readFileCalls: 0,
   };
@@ -85,7 +86,9 @@ function createFakeFs({ failAppend = false, failAsyncAppend = false, omitOpen = 
   return {
     files,
     counters,
-    mkdirSync() { /* tree is implicit */ },
+    mkdirSync() {
+      counters.mkdirSyncCalls += 1;
+    },
     readdirSync,
     statSync,
     accessSync(p) {
@@ -372,6 +375,75 @@ describe('diagLogger async batching and flushSync', () => {
     assert.equal(tail.length, 1);
     assert.equal(tail[0].message, 'auto-drained');
   });
+
+  it('flushSync initializes synchronously when racing with slow promises.mkdir', async () => {
+    const { logger, fsImpl } = createLogger();
+    let resolveMkdir;
+    const mkdirStarted = new Promise((resolve) => {
+      const origMkdir = fsImpl.promises.mkdir.bind(fsImpl.promises);
+      fsImpl.promises.mkdir = async (p, opts) => {
+        resolve();
+        await new Promise((r) => { resolveMkdir = r; });
+        return origMkdir(p, opts);
+      };
+    });
+
+    logger.record({ level: 'error', module: 'm', message: 'during-slow-mkdir' });
+    await mkdirStarted;
+
+    // flushSync runs while promises.mkdir is still pending; must call mkdirSync and write to disk.
+    logger.flushSync();
+    assert.equal(fsImpl.counters.mkdirSyncCalls, 1);
+    assert.equal(fsImpl.counters.syncAppendCalls, 1);
+    assert.equal(logger.stats().degraded, false);
+
+    const fp = dayFile(1_700_000_000_000);
+    const sizeAfterSync = fsImpl.statSync(fp).size;
+    assert.equal(logger.stats().currentFileSize, sizeAfterSync);
+
+    resolveMkdir();
+    await logger.flush();
+    assert.equal(logger.stats().currentFileSize, sizeAfterSync, 'async init must not clobber sync-initialized file size');
+    const lines = await readLines(fsImpl, fp);
+    assert.deepEqual(lines.map((l) => l.message), ['during-slow-mkdir']);
+  });
+
+  it('flushSync drains unsubmitted entries when racing with slow promises.readdir during day rotation', async () => {
+    const day1Ms = 1_700_000_000_000;
+    const day2Ms = day1Ms + 86_400_000;
+    const { logger, fsImpl, state } = createLogger({ clockMs: day1Ms });
+
+    logger.record({ level: 'error', module: 'm', message: 'day1-entry' });
+    await logger.flush();
+
+    let resolveReaddir;
+    const readdirStarted = new Promise((resolve) => {
+      const origReaddir = fsImpl.promises.readdir.bind(fsImpl.promises);
+      fsImpl.promises.readdir = async (dir) => {
+        resolve();
+        await new Promise((r) => { resolveReaddir = r; });
+        return origReaddir(dir);
+      };
+    });
+
+    state.nowMs = day2Ms;
+    logger.record({ level: 'error', module: 'm', message: 'day2 during rotation' });
+    logger.record({ level: 'info', module: 'm', message: 'day2 held agg' });
+    await readdirStarted;
+
+    // flushSync fires while rotateToDayAsync is suspended on cleanupExpired/readdir.
+    logger.flushSync();
+    const day2LinesAfterSync = await readLines(fsImpl, dayFile(day2Ms));
+    assert.deepEqual(
+      day2LinesAfterSync.map((l) => l.message),
+      ['day2 during rotation', 'day2 held agg'],
+    );
+
+    resolveReaddir();
+    await logger.flush();
+    const day2LinesAfterFlush = await readLines(fsImpl, dayFile(day2Ms));
+    assert.equal(day2LinesAfterFlush.length, 2, 'already-flushed entries are not duplicated');
+  });
 });
 
 describe('diagLogger reverse-chunk readTail', () => {
@@ -449,5 +521,9 @@ describe('diagLogger reverse-chunk readTail', () => {
     const singleLines = [];
     await readLinesReverse('/tmp/single.log', (l) => { singleLines.push(l); }, { fsImpl, chunkSize: 4 });
     assert.deepEqual(singleLines, ['{"ok":true}']);
+
+    const fractionalLines = [];
+    await readLinesReverse('/tmp/single.log', (l) => { fractionalLines.push(l); }, { fsImpl, chunkSize: 0.5 });
+    assert.deepEqual(fractionalLines, ['{"ok":true}']);
   });
 });
