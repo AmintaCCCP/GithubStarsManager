@@ -2,7 +2,7 @@ import { useT } from "../i18n/useT";
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useShallow } from 'zustand/react/shallow';
-import { Bot, ChevronDown, LayoutGrid, List, Pause, Play, SearchX, X } from 'lucide-react';
+import { Bot, ChevronDown, LayoutGrid, Link2, List, Pause, Play, RefreshCw, SearchX, X } from 'lucide-react';
 import { RepositoryCard } from './RepositoryCard';
 import { SimilarViewBanner } from './SimilarViewBanner';
 import type { RestoreConfig } from './BulkRestoreModal';
@@ -15,6 +15,7 @@ import { isArchivedRepository } from '../utils/repositoryHealth';
 import { sortRepositories } from '../utils/repoSearch';
 import { useRepositoryAnalysisJob } from '../features/repositories/hooks/useRepositoryAnalysisJob';
 import { useBulkRepositoryActions } from '../features/repositories/hooks/useBulkRepositoryActions';
+import { useSearchActions } from '../features/repositories/hooks/useSearchActions';
 import { useDialog } from '../hooks/useDialog';
 import { Button } from './ui/button';
 import { RadioGroup, RadioGroupItem } from './ui/radio-group';
@@ -40,6 +41,10 @@ const LazyBulkRestoreModal = React.lazy(() =>
   import('./BulkRestoreModal').then((module) => ({ default: module.BulkRestoreModal }))
 );
 
+const LazyBatchStarImportDialog = React.lazy(() =>
+  import('./BatchStarImportDialog').then((module) => ({ default: module.BatchStarImportDialog }))
+);
+
 interface RepositoryListProps {
   repositories: Repository[];
   selectedCategory: string;
@@ -63,6 +68,9 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     resetSimilarView,
     repositoryViewMode,
     setRepositoryViewMode,
+    isSyncingStars,
+    syncMode,
+    setSyncModeConfigured,
   } = useAppStore(useShallow((state) => ({
     language: state.language,
     customCategories: state.customCategories,
@@ -75,7 +83,12 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     resetSimilarView: state.resetSimilarView,
     repositoryViewMode: state.repositoryViewMode,
     setRepositoryViewMode: state.setRepositoryViewMode,
+    isSyncingStars: state.isSyncingStars,
+    syncMode: state.syncMode,
+    setSyncModeConfigured: state.setSyncModeConfigured,
   })));
+  const { syncStars } = useSearchActions();
+  const [batchStarOpen, setBatchStarOpen] = useState(false);
 
   // 空状态的"清除全部筛选"出口：只重置筛选条件，保留查询词——查询词是
   // SearchBar 的本地输入状态，这里不重置以免输入框与结果列表失同步。
@@ -553,9 +566,25 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     </ErrorBoundary>
   ) : null;
 
+  const batchStarDialog = batchStarOpen ? (
+    <ErrorBoundary>
+      <React.Suspense fallback={null}>
+        <LazyBatchStarImportDialog isOpen onClose={() => setBatchStarOpen(false)} />
+      </React.Suspense>
+    </ErrorBoundary>
+  ) : null;
+
   if (filteredRepositories.length === 0) {
     const selectedCategoryObj = allCategories.find(cat => cat.id === selectedCategory);
     const categoryName = selectedCategoryObj?.name || selectedCategory;
+    const isZeroRepoUnfilteredEmptyState =
+      !similarView?.active &&
+      !searchFilters?.query &&
+      !hasActiveNonQueryFilters &&
+      selectedCategory === 'all';
+    const currentScopeLabel = syncMode === 'stars-and-lists'
+      ? t('repositoryList.sync-scope-stars-and-lists')
+      : t('repositoryList.sync-scope-stars-only');
 
     return (
       <>
@@ -568,43 +597,116 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
             />
           </div>
         )}
-        <div className="flex min-w-0 flex-1 flex-col items-center justify-center gap-2 rounded-lg bg-paper px-6 py-14 text-center text-balance shadow-elev-0">
-          <SearchX className="size-10 stroke-[1.5] text-tertiary" aria-hidden="true" />
-          <p className="mt-1 text-label-lg font-medium text-foreground">
-          {similarView?.active ? (
-            t('useRepositoryCardActions.no-similar-repositories-found')
-          ) : searchFilters?.query ? (
-            t('repositoryList.no-repositories-found-for-v1', { v1: searchFilters.query })
-          ) : selectedCategory === 'all'
-            ? (t('repositoryList.no-repositories-found'))
-            : (t('repositoryList.no-repositories-found-in-categoryname', { categoryName: categoryName })
-              )
-          }
-          </p>
-        {!similarView?.active && (
-          <p className="max-w-sm text-label text-secondary">
-            {searchFilters?.query ? (
-              t('repositoryList.try-different-keywords-use-ai-search-for-semanti')
+        {isZeroRepoUnfilteredEmptyState ? (
+          <div className="flex min-w-0 flex-1 flex-col items-center justify-center rounded-lg border border-subtle bg-paper px-6 py-16 text-center text-balance shadow-elev-0">
+            <div className="mb-4 text-tertiary" aria-hidden="true">
+              {isSyncingStars ? (
+                <RefreshCw className="size-10 animate-spin stroke-[1.5]" />
+              ) : (
+                <svg
+                  className="size-10"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="1.5"
+                  viewBox="0 0 24 24"
+                >
+                  <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                  <path d="M3 3v5h5" />
+                  <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                  <path d="M16 16h5v5" />
+                  <polygon points="12 7.5 13.3 10.2 16.3 10.6 14.1 12.7 14.6 15.7 12 14.3 9.4 15.7 9.9 12.7 7.7 10.6 10.7 10.2 12 7.5" />
+                </svg>
+              )}
+            </div>
+            <h2 className="mb-1.5 text-label-lg font-medium text-foreground">
+              {isSyncingStars
+                ? t('repositoryList.syncing-starred-repositories')
+                : t('repositoryList.load-your-starred-repositories')}
+            </h2>
+            <p className="mb-6 max-w-md text-label text-secondary">
+              {t('repositoryList.sync-stars-empty-description')}
+            </p>
+            <div className="mb-5 flex flex-wrap items-center justify-center gap-3">
+              <Button
+                type="button"
+                variant="primary"
+                size="lg"
+                disabled={isSyncingStars}
+                onClick={() => { void syncStars(); }}
+                className="gap-2 px-4"
+              >
+                <RefreshCw className={`size-3.5 ${isSyncingStars ? 'animate-spin' : ''}`} aria-hidden="true" />
+                <span>
+                  {isSyncingStars
+                    ? t('repositoryList.syncing-starred-repositories')
+                    : t('repositoryList.sync-starred-repositories')}
+                </span>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                onClick={() => setBatchStarOpen(true)}
+                className="gap-2 px-4"
+              >
+                <Link2 className="size-3.5 text-secondary" aria-hidden="true" />
+                <span>{t('batchStar.title')}</span>
+              </Button>
+            </div>
+            <p className="text-label-sm text-tertiary">
+              {t('repositoryList.sync-scope-label', { scope: currentScopeLabel })}
+              <span className="mx-1.5" aria-hidden="true">·</span>
+              <button
+                type="button"
+                onClick={() => setSyncModeConfigured(false)}
+                className="underline underline-offset-2 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 rounded-xs"
+              >
+                {t('repositoryList.change-scope')}
+              </button>
+            </p>
+          </div>
+        ) : (
+          <div className="flex min-w-0 flex-1 flex-col items-center justify-center gap-2 rounded-lg bg-paper px-6 py-14 text-center text-balance shadow-elev-0">
+            <SearchX className="size-10 stroke-[1.5] text-tertiary" aria-hidden="true" />
+            <p className="mt-1 text-label-lg font-medium text-foreground">
+            {similarView?.active ? (
+              t('useRepositoryCardActions.no-similar-repositories-found')
+            ) : searchFilters?.query ? (
+              t('repositoryList.no-repositories-found-for-v1', { v1: searchFilters.query })
             ) : selectedCategory === 'all'
-              ? (t('repositoryList.click-sync-to-load-your-starred-repositories'))
-              : (t('repositoryList.switch-to-another-category-or-sync-to-load-more')
+              ? (t('repositoryList.no-repositories-found'))
+              : (t('repositoryList.no-repositories-found-in-categoryname', { categoryName: categoryName })
                 )
             }
-          </p>
+            </p>
+          {!similarView?.active && (
+            <p className="max-w-sm text-label text-secondary">
+              {searchFilters?.query ? (
+                t('repositoryList.try-different-keywords-use-ai-search-for-semanti')
+              ) : selectedCategory === 'all'
+                ? (t('repositoryList.click-sync-to-load-your-starred-repositories'))
+                : (t('repositoryList.switch-to-another-category-or-sync-to-load-more')
+                  )
+              }
+            </p>
+          )}
+          {hasActiveNonQueryFilters && (
+            <Button
+              type="button"
+              variant="outline"
+              size="md"
+              onClick={clearAllFilters}
+              className="mt-3"
+            >
+              <X className="size-3.5" />
+              {t('repositoryList.clear-all-filters')}
+            </Button>
+          )}
+          </div>
         )}
-        {hasActiveNonQueryFilters && (
-          <Button
-            type="button"
-            variant="outline"
-            size="md"
-            onClick={clearAllFilters}
-            className="mt-3"
-          >
-            <X className="size-3.5" />
-            {t('repositoryList.clear-all-filters')}
-          </Button>
-        )}
-        </div>
+        {batchStarDialog}
         {chatPortal}
         {globalHistorySheet}
       </>
@@ -864,6 +966,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
         </ErrorBoundary>
       )}
 
+      {batchStarDialog}
       {chatPortal}
       {globalHistorySheet}
     </div>

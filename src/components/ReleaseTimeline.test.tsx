@@ -146,6 +146,7 @@ const baseStoreState = () => ({
   setReleaseShowMode: vi.fn(),
   releaseLatestMode: 'all' as const,
   setReleaseLatestMode: vi.fn(),
+  setCurrentView: vi.fn(),
   rpcDownloadConfig: { enabled: false, host: '', secret: '' },
   backendApiSecret: '',
   aiConfigs: [] as Array<{ id: string }>,
@@ -1560,5 +1561,26 @@ describe('ReleaseTimeline sidebar release source UX', () => {
     await user.click(searchToggle);
     expect(within(sourceList).getByText('owner/Alpha-Tool')).toBeInTheDocument();
     expect(within(sourceList).getByText('other/Beta-App')).toBeInTheDocument();
+  });
+
+  it('shows clickable Go to Repositories and Configure Release Sources buttons when there are zero subscribed repositories', async () => {
+    const user = userEvent.setup();
+    storeState = createStoreState({
+      releases: [],
+      repositories: [],
+      releaseSubscriptions: new Set<number>(),
+    });
+
+    render(<ReleaseTimeline />);
+
+    const mainContent = getMainContent();
+    const goToReposButton = within(mainContent).getByRole('button', { name: '前往仓库页面' });
+    const configureSourcesButton = within(mainContent).getByRole('button', { name: '配置 Release 来源' });
+
+    await user.click(goToReposButton);
+    expect(storeState.setCurrentView).toHaveBeenCalledWith('repositories');
+
+    await user.click(configureSourcesButton);
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 });

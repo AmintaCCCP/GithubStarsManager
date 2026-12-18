@@ -493,12 +493,13 @@
     "sorted-by-default-rules": "Ordenar por reglas predeterminadas"
   },
   "syncModeChoiceModal": {
-    "choose-sync-scope": "Seleccionar alcance de sincronización",
-    "what-should-be-synced-you-can-change-this-anytim": "¿Qué datos quieres sincronizar? Esta selección se puede alternar en cualquier momento en la configuración.",
-    "starred-repos-only": "Sincronizar solo repositorios estrella",
-    "sync-all-your-starred-repositories-default-same": "Sincronice todos sus repositorios destacados (predeterminado, consistente con el comportamiento anterior).",
-    "starred-repos-lists": "Sincronizar el almacén de estrellas y la lista",
-    "also-fetch-your-lists-and-categorize-by-tags-unl": "Además de los almacenes destacados, sus Listas (listas destacadas) también se extraerán y clasificarán por etiquetas; Los almacenes con categorías desbloqueadas se bloquearán automáticamente."
+    "choose-sync-scope": "Elegir alcance de sincronización",
+    "what-should-be-synced-you-can-change-this-anytim": "Elige qué importar desde GitHub para empezar. Puedes cambiarlo en cualquier momento en Configuración.",
+    "starred-repos-only": "Solo repositorios con estrella",
+    "sync-all-your-starred-repositories-default-same": "Importa todos tus repositorios con estrella de GitHub.",
+    "starred-repos-lists": "Repositorios con estrella y GitHub Lists",
+    "also-fetch-your-lists-and-categorize-by-tags-unl": "Importa tus repositorios con estrella junto con tus GitHub Lists como categorías y etiquetas.",
+    "close": "Cerrar"
   },
   "updateChecker": {
     "you-are-already-using-the-latest-version": "¡Actualmente es la última versión!",

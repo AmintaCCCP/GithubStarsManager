@@ -82,7 +82,10 @@
     "analyzed": "分析済み",
     "needs-analysis": "未分析",
     "gist-count": "{{count}} 件の Gist",
-    "analyzed-count": "{{count}} 件分析済み"
+    "analyzed-count": "{{count}} 件分析済み",
+    "sync-gists": "Gist を同期",
+    "create-new-gist": "新しい Gist を作成",
+    "clear-all-filters": "すべてのフィルターをクリア"
   },
   "useGistActions": {
     "github-token-not-found-please-login-again": "GitHub トークンが見つかりません。再度ログインしてください。",

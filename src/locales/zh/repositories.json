@@ -192,7 +192,15 @@
     "try-different-keywords-use-ai-search-for-semanti": "尝试使用不同的关键词、使用AI搜索进行语义匹配，或检查拼写。",
     "click-sync-to-load-your-starred-repositories": "点击同步加载您的星标仓库。",
     "switch-to-another-category-or-sync-to-load-more": "切换到其他分类，或使用同步加载更多仓库。",
-    "clear-all-filters": "清除全部筛选"
+    "clear-all-filters": "清除全部筛选",
+    "load-your-starred-repositories": "加载你的星标仓库",
+    "sync-stars-empty-description": "同步你的 GitHub 星标，即可整理分类、使用 AI 搜索并追踪版本发布。",
+    "sync-starred-repositories": "同步星标仓库",
+    "syncing-starred-repositories": "正在同步星标仓库…",
+    "sync-scope-label": "同步范围：{{scope}}",
+    "sync-scope-stars-only": "仅星标仓库",
+    "sync-scope-stars-and-lists": "星标仓库与 GitHub Lists",
+    "change-scope": "更改范围"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "取消Star确认",

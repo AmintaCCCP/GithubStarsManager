@@ -26,6 +26,7 @@ import {
   Trash2,
   SlidersHorizontal,
   CheckCircle2,
+  FolderGit2,
 } from 'lucide-react';
 import { AssetFilter, Release, ReleaseSourceId, Repository } from '../types';
 import { useReleaseTimelineActions } from '../features/releases/hooks/useReleaseTimelineActions';
@@ -152,6 +153,7 @@ export const ReleaseTimeline: React.FC = () => {
     handleUnsubscribeRelease,
     handleUnsubscribeReleaseSource,
   } = useReleaseTimelineActions();
+  const setCurrentView = useAppStore((state) => state.setCurrentView);
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(20);
   // 独立的展开状态：下载资产和更新日志分开控制（本地状态，不持久化）
@@ -1261,16 +1263,28 @@ export const ReleaseTimeline: React.FC = () => {
 
               {subscribedRepoCount === 0 && (
                 <>
-                  <ol className="app-empty-steps">
-                    <li className="app-empty-step">
-                      <span className="app-empty-step-marker" aria-hidden="true">1</span>
-                      <span>{t('releaseTimeline.go-to-repositories')}</span>
-                    </li>
-                    <li className="app-empty-step">
-                      <span className="app-empty-step-marker" aria-hidden="true">2</span>
-                      <span>{t('releaseTimeline.click-the-bell-icon-on-any-repository-card')}</span>
-                    </li>
-                  </ol>
+                  <div className="mt-2 flex flex-wrap items-center justify-center gap-2.5">
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="lg"
+                      onClick={() => setCurrentView('repositories')}
+                      className="gap-1.5"
+                    >
+                      <FolderGit2 className="size-3.5" aria-hidden="true" />
+                      {t('releaseTimeline.go-to-repositories')}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="lg"
+                      onClick={() => setIsReleaseSourceSettingsOpen(true)}
+                      className="gap-1.5"
+                    >
+                      <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+                      {t('releaseTimeline.configure-release-sources')}
+                    </Button>
+                  </div>
                   <p className="app-empty-note">
                     {t('releaseTimeline.you-can-also-use-watch-repository-sync-or-a-cust')}
                   </p>

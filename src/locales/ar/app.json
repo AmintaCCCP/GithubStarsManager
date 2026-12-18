@@ -493,12 +493,13 @@
     "sorted-by-default-rules": "مرتب حسب القواعد الافتراضية"
   },
   "syncModeChoiceModal": {
-    "choose-sync-scope": "اختيار نطاق المزامنة",
-    "what-should-be-synced-you-can-change-this-anytim": "ما الذي يجب مزامنته؟ يمكنك تغيير ذلك في أي وقت من الإعدادات.",
+    "choose-sync-scope": "اختر نطاق المزامنة",
+    "what-should-be-synced-you-can-change-this-anytim": "اختر ما تريد استيراده من GitHub للبدء. يمكنك تغيير هذا في أي وقت من الإعدادات.",
     "starred-repos-only": "المستودعات المميزة بنجمة فقط",
-    "sync-all-your-starred-repositories-default-same": "مزامنة جميع المستودعات المميزة بنجمة (الافتراضي، كما كان من قبل).",
-    "starred-repos-lists": "المستودعات المميزة بنجمة والقوائم",
-    "also-fetch-your-lists-and-categorize-by-tags-unl": "جلب قوائمك أيضًا وتصنيف المستودعات حسب الوسوم؛ وسيتم قفل المستودعات غير المقفلة تلقائيًا."
+    "sync-all-your-starred-repositories-default-same": "استيراد جميع مستودعاتك المميزة بنجمة على GitHub.",
+    "starred-repos-lists": "المستودعات المميزة بنجمة وقوائم GitHub",
+    "also-fetch-your-lists-and-categorize-by-tags-unl": "استيراد مستودعاتك المميزة بنجمة مع قوائم GitHub كفئات ووسوم.",
+    "close": "إغلاق"
   },
   "updateChecker": {
     "you-are-already-using-the-latest-version": "أنت تستخدم أحدث إصدار بالفعل!",

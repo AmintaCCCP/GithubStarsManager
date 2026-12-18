@@ -82,7 +82,10 @@
     "analyzed": "Analisados",
     "needs-analysis": "Análise pendente",
     "gist-count": "{{count}} Gists",
-    "analyzed-count": "{{count}} analisados"
+    "analyzed-count": "{{count}} analisados",
+    "sync-gists": "Sincronizar Gists",
+    "create-new-gist": "Criar novo Gist",
+    "clear-all-filters": "Limpar todos os filtros"
   },
   "useGistActions": {
     "github-token-not-found-please-login-again": "Token GitHub não encontrado, faça login novamente.",

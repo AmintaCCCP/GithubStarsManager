@@ -466,6 +466,10 @@ export const useSearchActions = (): SearchActions => {
       return;
     }
 
+    if (useAppStore.getState?.()?.isSyncingStars) {
+      return;
+    }
+
     setSyncingStars(true);
     try {
       const githubApi = createGitHubApiService(githubToken);

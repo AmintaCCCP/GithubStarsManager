@@ -494,11 +494,12 @@
   },
   "syncModeChoiceModal": {
     "choose-sync-scope": "동기화 범위 선택",
-    "what-should-be-synced-you-can-change-this-anytim": "어떤 데이터를 동기화하시겠습니까? 이 선택은 언제든지 설정에서 전환할 수 있습니다.",
-    "starred-repos-only": "스타 저장소만 동기화",
-    "sync-all-your-starred-repositories-default-same": "별표 표시된 모든 저장소를 동기화합니다(기본값, 이전 동작과 일치).",
-    "starred-repos-lists": "스타 창고 및 목록 동기화",
-    "also-fetch-your-lists-and-categorize-by-tags-unl": "별표 표시된 창고 외에도 목록(별표 표시된 목록)도 태그별로 가져와 분류됩니다. 잠금 해제된 카테고리가 있는 창고는 자동으로 잠깁니다."
+    "what-should-be-synced-you-can-change-this-anytim": "시작할 때 GitHub에서 가져올 항목을 선택하세요. 설정에서 언제든지 변경할 수 있습니다.",
+    "starred-repos-only": "스타 표시한 저장소만",
+    "sync-all-your-starred-repositories-default-same": "GitHub에서 스타 표시한 모든 저장소를 가져옵니다.",
+    "starred-repos-lists": "스타 표시한 저장소 및 GitHub Lists",
+    "also-fetch-your-lists-and-categorize-by-tags-unl": "스타 표시한 저장소와 GitHub Lists를 함께 가져와 카테고리 및 태그로 정리합니다.",
+    "close": "닫기"
   },
   "updateChecker": {
     "you-are-already-using-the-latest-version": "현재 최신버전입니다!",

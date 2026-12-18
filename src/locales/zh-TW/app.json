@@ -494,11 +494,12 @@
   },
   "syncModeChoiceModal": {
     "choose-sync-scope": "選擇同步範圍",
-    "what-should-be-synced-you-can-change-this-anytim": "您希望同步哪些資料？此選擇可在設定中隨時切換。",
-    "starred-repos-only": "僅同步星標倉庫",
-    "sync-all-your-starred-repositories-default-same": "同步你的全部星標倉庫（默認，與以前行為一致）。",
-    "starred-repos-lists": "同步星標倉庫及 list",
-    "also-fetch-your-lists-and-categorize-by-tags-unl": "除星標倉庫外，還會拉取你的 Lists（星標清單）並按標籤歸類；未鎖定分類的倉庫會自動鎖定。"
+    "what-should-be-synced-you-can-change-this-anytim": "選擇開始時要從 GitHub 匯入的內容，之後可隨時在設定中變更。",
+    "starred-repos-only": "僅同步星標儲存庫",
+    "sync-all-your-starred-repositories-default-same": "匯入你在 GitHub 上的所有星標儲存庫。",
+    "starred-repos-lists": "同步星標儲存庫與 GitHub Lists",
+    "also-fetch-your-lists-and-categorize-by-tags-unl": "同時匯入你的星標儲存庫以及 GitHub Lists，並整理為分類與標籤。",
+    "close": "關閉"
   },
   "updateChecker": {
     "you-are-already-using-the-latest-version": "目前已是最新版本！",

@@ -37,7 +37,8 @@ vi.mock('./GistDetailModal', () => ({
 }));
 
 vi.mock('./GistEditorModal', () => ({
-  GistEditorModal: () => null,
+  GistEditorModal: ({ isOpen }: { isOpen: boolean }) =>
+    isOpen ? <div data-testid="gist-editor-modal">Gist editor open</div> : null,
 }));
 
 const sampleGist: Gist = {
@@ -146,6 +147,40 @@ describe('GistView sort dropdown', () => {
     await user.click(nameItem);
 
     expect(storeState.setGistSearchFilters).toHaveBeenCalledWith({ sortBy: 'name' });
+  });
+
+  it('displays clickable Sync Gists and Create New Gist buttons when there are zero gists and no active filters', async () => {
+    const user = userEvent.setup();
+    storeState.gists = [];
+    storeState.starredGists = [];
+    storeState.gistSearchResults = [];
+
+    render(<GistView />);
+
+    const syncButton = screen.getByRole('button', { name: '同步 Gist' });
+    const createButton = screen.getByRole('button', { name: '新建 Gist' });
+
+    expect(syncButton).toBeInTheDocument();
+    expect(createButton).toBeInTheDocument();
+
+    await user.click(createButton);
+    expect(screen.getByTestId('gist-editor-modal')).toBeInTheDocument();
+  });
+
+  it('shows Clear all filters instead of first-run sync actions when filters hide all gists', async () => {
+    const user = userEvent.setup();
+    storeState.gistSearchFilters = {
+      ...storeState.gistSearchFilters,
+      query: 'nonexistent',
+    };
+    storeState.gistSearchResults = [];
+
+    render(<GistView />);
+
+    expect(screen.queryByRole('button', { name: '同步 Gist' })).not.toBeInTheDocument();
+    const clearButton = screen.getByRole('button', { name: '清除全部筛选' });
+    await user.click(clearButton);
+    expect(storeState.setGistSearchFilters).toHaveBeenCalledWith({ query: '', isAnalyzed: undefined });
   });
 });
 

@@ -192,7 +192,15 @@
     "try-different-keywords-use-ai-search-for-semanti": "다른 키워드를 사용해 보거나, 의미론적 일치를 위해 AI 검색을 사용하거나, 철자를 확인하세요.",
     "click-sync-to-load-your-starred-repositories": "동기화를 클릭하여 별표 표시된 저장소를 로드하세요.",
     "switch-to-another-category-or-sync-to-load-more": "다른 카테고리로 전환하거나 동기화를 사용하여 더 많은 창고를 로드하세요.",
-    "clear-all-filters": "모든 필터 지우기"
+    "clear-all-filters": "모든 필터 지우기",
+    "load-your-starred-repositories": "스타 표시한 저장소 불러오기",
+    "sync-stars-empty-description": "GitHub 스타를 동기화하여 카테고리를 정리하고 AI 검색 및 릴리스 추적을 시작하세요.",
+    "sync-starred-repositories": "스타 표시한 저장소 동기화",
+    "syncing-starred-repositories": "스타 표시한 저장소 동기화 중…",
+    "sync-scope-label": "동기화 범위: {{scope}}",
+    "sync-scope-stars-only": "스타 표시한 저장소만",
+    "sync-scope-stars-and-lists": "스타 표시한 저장소 및 GitHub Lists",
+    "change-scope": "범위 변경"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "별표 확인 취소",

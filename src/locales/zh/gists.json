@@ -82,7 +82,10 @@
     "analyzed": "已分析",
     "needs-analysis": "待分析",
     "gist-count": "{{count}} 个 Gist",
-    "analyzed-count": "{{count}} 个已分析"
+    "analyzed-count": "{{count}} 个已分析",
+    "sync-gists": "同步 Gist",
+    "create-new-gist": "新建 Gist",
+    "clear-all-filters": "清除全部筛选"
   },
   "useGistActions": {
     "github-token-not-found-please-login-again": "GitHub token 未找到，请重新登录。",

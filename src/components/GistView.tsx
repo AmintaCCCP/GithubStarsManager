@@ -85,6 +85,11 @@ export const GistView: React.FC = () => {
   }), [gists, starredGists, user?.login]);
 
   const currentCategoryItems = categoryItems[selectedGistCategory];
+  const hasActiveGistFilters = Boolean(gistSearchFilters.query.trim()) || gistSearchFilters.isAnalyzed !== undefined;
+  const clearGistFilters = () => {
+    setQuery('');
+    setGistSearchFilters({ query: '', isAnalyzed: undefined });
+  };
   const analyzedGistCount = currentCategoryItems.filter(
     (gist) => !!gist.analyzed_at && !gist.analysis_failed,
   ).length;
@@ -426,10 +431,49 @@ export const GistView: React.FC = () => {
           <div className="ui-empty-state app-empty-state border-0">
             <FileCode2 className="size-10 stroke-[1.5] text-tertiary" aria-hidden="true" />
             <p className="app-empty-description">
-              {currentCategoryItems.length > 0
+              {currentCategoryItems.length > 0 || hasActiveGistFilters
                 ? t('gistView.no-gists-match-the-current-filters')
                 : t('gistView.no-gists-yet-sync-to-fetch-data-or-create-a-new')}
             </p>
+            {currentCategoryItems.length > 0 || hasActiveGistFilters ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="md"
+                onClick={clearGistFilters}
+                className="mt-2 gap-1.5"
+              >
+                <X className="size-3.5" aria-hidden="true" />
+                {t('gistView.clear-all-filters')}
+              </Button>
+            ) : (
+              <div className="mt-2 flex flex-wrap items-center justify-center gap-2.5">
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="lg"
+                  onClick={refreshGists}
+                  disabled={isRefreshing}
+                  className="gap-1.5"
+                >
+                  <RefreshCw className={`size-3.5 ${isRefreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
+                  {t('gistView.sync-gists')}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  onClick={() => {
+                    setEditingGist(null);
+                    setIsEditorOpen(true);
+                  }}
+                  className="gap-1.5"
+                >
+                  <Plus className="size-3.5" aria-hidden="true" />
+                  {t('gistView.create-new-gist')}
+                </Button>
+              </div>
+            )}
           </div>
         )}
       </section>

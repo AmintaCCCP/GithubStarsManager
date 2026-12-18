@@ -192,7 +192,15 @@
     "click-sync-to-load-your-starred-repositories": "Klicken Sie auf „Synchronisieren“, um Ihr markiertes Repository zu laden.",
     "switch-to-another-category-or-sync-to-load-more": "Wechseln Sie zu anderen Kategorien oder nutzen Sie die Synchronisierung, um weitere Lager zu laden.",
     "clear-all-filters": "Alle Filter löschen",
-    "pause": "Pause"
+    "pause": "Pause",
+    "load-your-starred-repositories": "Lade deine markierten Repositories",
+    "sync-stars-empty-description": "Synchronisiere deine GitHub-Sterne, um Kategorien zu ordnen, mit KI zu suchen und Releases zu verfolgen.",
+    "sync-starred-repositories": "Markierte Repositories synchronisieren",
+    "syncing-starred-repositories": "Markierte Repositories werden synchronisiert…",
+    "sync-scope-label": "Synchronisierungsumfang: {{scope}}",
+    "sync-scope-stars-only": "Nur markierte Repositories",
+    "sync-scope-stars-and-lists": "Markierte Repositories & GitHub Lists",
+    "change-scope": "Umfang ändern"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Star-Bestätigung abbrechen",
