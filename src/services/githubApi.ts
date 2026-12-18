@@ -2517,7 +2517,16 @@ export class GitHubApiService {
   }
 
   // Check if a fork's branch is behind its upstream — returns true if "out-of-date"
-  async checkForkSyncNeeded(owner: string, repo: string, branch: string, parentFullName?: string): Promise<{ needsSync: boolean | undefined, parentFullName?: string, parentHtmlUrl?: string }> {
+  async checkForkSyncNeeded(
+    owner: string,
+    repo: string,
+    branch: string,
+    parentFullName?: string,
+    signal?: AbortSignal,
+  ): Promise<{ needsSync: boolean | undefined, parentFullName?: string, parentHtmlUrl?: string }> {
+    if (signal?.aborted) {
+      return { needsSync: undefined };
+    }
     try {
       let parentOwner = '';
       let resultParentFullName = parentFullName;
@@ -2526,7 +2535,12 @@ export class GitHubApiService {
       if (parentFullName) {
         parentOwner = parentFullName.split('/')[0];
       } else {
-        const repoData = await this.makeRequest<{ parent?: { owner: { login: string }, full_name: string, html_url: string } }>(`/repos/${owner}/${repo}`, { operationTag: 'fork' });
+        const repoData = await this.makeRequest<{ parent?: { owner: { login: string }, full_name: string, html_url: string } }>(
+          `/repos/${owner}/${repo}`,
+          { operationTag: 'fork' },
+          signal,
+        );
+        if (signal?.aborted) return { needsSync: undefined };
         if (!repoData.parent) return { needsSync: false };
         parentOwner = repoData.parent.owner.login;
         resultParentFullName = repoData.parent.full_name;
@@ -2535,16 +2549,19 @@ export class GitHubApiService {
 
       const compareData = await this.makeRequest<{ behind_by: number }>(
         `/repos/${owner}/${repo}/compare/${parentOwner}:${branch}...${owner}:${branch}`,
-        { operationTag: 'fork' }
+        { operationTag: 'fork' },
+        signal,
       );
-      
-      return { 
+
+      return {
         needsSync: compareData.behind_by > 0,
         parentFullName: resultParentFullName,
-        parentHtmlUrl: resultParentHtmlUrl
+        parentHtmlUrl: resultParentHtmlUrl,
       };
     } catch (error) {
-      logger.warn('githubApi', `Failed to check sync status for ${owner}/${repo}`, error);
+      if (!signal?.aborted) {
+        logger.warn('githubApi', `Failed to check sync status for ${owner}/${repo}`, error);
+      }
       // undefined = 检查失败：调用方应保留「未检查」状态，避免误计入「已是最新」
       return { needsSync: undefined };
     }

@@ -19,6 +19,9 @@ interface SyncModalState {
   full_name: string;
 }
 
+export const FORK_SYNC_CHECK_CONCURRENCY = 5;
+export const FORK_SYNC_STATE_BATCH_SIZE = 10;
+
 const isSameGitHubLogin = (left?: string | null, right?: string | null): boolean =>
   Boolean(left && right && left.toLowerCase() === right.toLowerCase());
 
@@ -39,7 +42,7 @@ export const useForkTimelineActions = () => {
   const [workflowsMap, setWorkflowsMap] = useState<Record<number, WorkflowDefinition[]>>({});
   const [loadingWorkflows, setLoadingWorkflows] = useState<Set<number>>(new Set());
   const workflowLoadInFlightRef = useRef<Map<number, AuthSessionGeneration>>(new Map());
-  const refreshRequestRef = useRef<{ id: number; session: AuthSessionGeneration } | null>(null);
+  const refreshRequestRef = useRef<{ id: number; session: AuthSessionGeneration; abortController: AbortController } | null>(null);
   const refreshRequestIdRef = useRef(0);
   const branchRequestRef = useRef<{ id: number; forkId: number; session: AuthSessionGeneration } | null>(null);
   const branchRequestIdRef = useRef(0);
@@ -64,6 +67,7 @@ export const useForkTimelineActions = () => {
   const { captureSession, isCurrentSession } = useAuthSessionGeneration(authSessionIdentity);
   useEffect(() => {
     if (refreshRequestRef.current && !isCurrentSession(refreshRequestRef.current.session)) {
+      refreshRequestRef.current.abortController.abort();
       refreshRequestRef.current = null;
       setForkIsRefreshing(false);
     }
@@ -74,6 +78,10 @@ export const useForkTimelineActions = () => {
     }
     setSyncingForks(new Set());
   }, [authSessionIdentity, isCurrentSession, setForkIsRefreshing]);
+
+  useEffect(() => () => {
+    refreshRequestRef.current?.abortController.abort();
+  }, []);
 
   useEffect(() => {
     if (!state.githubToken || !personalOwnerLogin) {
@@ -155,15 +163,22 @@ export const useForkTimelineActions = () => {
       return;
     }
     const requestSession = captureSession();
-    const refreshRequest = { id: ++refreshRequestIdRef.current, session: requestSession };
+    refreshRequestRef.current?.abortController.abort();
+    const abortController = new AbortController();
+    const refreshRequest = { id: ++refreshRequestIdRef.current, session: requestSession, abortController };
     refreshRequestRef.current = refreshRequest;
+    const isCurrentRefresh = () => (
+      isCurrentSession(requestSession)
+      && refreshRequestRef.current?.id === refreshRequest.id
+      && !abortController.signal.aborted
+    );
     const startTime = Date.now();
     state.setForkIsRefreshing(true);
     try {
       const api = createGitHubApiService(state.githubToken);
       const isPersonalOwner = isSameGitHubLogin(ownerLogin, personalOwnerLogin);
       const fetchedForks = isPersonalOwner ? await api.getUserForks() : await api.getOrganizationForks(ownerLogin);
-      if (!isCurrentSession(requestSession)) return;
+      if (!isCurrentRefresh()) return;
       let resolvedOwnerLogin = ownerLogin;
       let refreshedUser: Awaited<ReturnType<GitHubApiService['getCurrentUser']>> | null = null;
       if (isPersonalOwner) {
@@ -172,7 +187,7 @@ export const useForkTimelineActions = () => {
           resolvedOwnerLogin = matchingFork.owner.login;
         } else {
           refreshedUser = await api.getCurrentUser();
-          if (!isCurrentSession(requestSession)) return;
+          if (!isCurrentRefresh()) return;
           if (refreshedUser.login) resolvedOwnerLogin = refreshedUser.login;
         }
         if (!isSameGitHubLogin(resolvedOwnerLogin, ownerLogin)) {
@@ -191,14 +206,25 @@ export const useForkTimelineActions = () => {
         updatedForks = newForks.map(newFork => {
           const existing = existingForkMap.get(newFork.id);
           if (!existing) return { ...newFork, has_unread: false, upstream_updated_at: newFork.source?.updated_at };
+          const preservedParent = newFork.parent ?? existing.parent;
           const previousTime = existing.upstream_updated_at;
           const currentTime = newFork.source?.updated_at;
           const hasNewUpdates = !!previousTime && !!currentTime && new Date(currentTime) > new Date(previousTime);
           if (hasNewUpdates) {
             nextReadForks.delete(newFork.id);
-            return { ...newFork, has_unread: existing.has_unread, upstream_updated_at: currentTime };
+            return {
+              ...newFork,
+              ...(preservedParent ? { parent: preservedParent } : {}),
+              has_unread: existing.has_unread,
+              upstream_updated_at: currentTime,
+            };
           }
-          return { ...newFork, has_unread: existing.has_unread, upstream_updated_at: existing.upstream_updated_at || currentTime };
+          return {
+            ...newFork,
+            ...(preservedParent ? { parent: preservedParent } : {}),
+            has_unread: existing.has_unread,
+            upstream_updated_at: existing.upstream_updated_at || currentTime,
+          };
         });
         return {
           forks: [
@@ -214,37 +240,85 @@ export const useForkTimelineActions = () => {
         return next;
       });
       setLastRefreshTime(new Date().toISOString());
-      await Promise.all(updatedForks.map(async fork => {
-        if (!fork.fork) return;
-        const [owner, repo] = fork.full_name.split('/');
-        try {
-          const result = await api.checkForkSyncNeeded(owner, repo, fork.default_branch || 'main', fork.parent?.full_name || fork.source?.full_name);
-          if (!isCurrentSession(requestSession)) return;
+
+      const forksToCheck = updatedForks.filter(fork => fork.fork);
+      const pendingNeedsSync = new Map<number, boolean | undefined>();
+      const pendingParentPatches = new Map<number, NonNullable<ForkRepo['parent']>>();
+      let completedSinceFlush = 0;
+
+      const flushPendingBatch = () => {
+        if (!isCurrentRefresh()) {
+          pendingNeedsSync.clear();
+          pendingParentPatches.clear();
+          completedSinceFlush = 0;
+          return;
+        }
+        if (pendingNeedsSync.size > 0) {
+          const needsSyncEntries = Array.from(pendingNeedsSync.entries());
+          pendingNeedsSync.clear();
           setNeedsSyncMap(previous => {
             const next = { ...previous };
-            if (result.needsSync === undefined) delete next[fork.id];
-            else next[fork.id] = result.needsSync;
+            for (const [forkId, needsSync] of needsSyncEntries) {
+              if (needsSync === undefined) delete next[forkId];
+              else next[forkId] = needsSync;
+            }
             return next;
           });
-          if (result.parentFullName && result.parentHtmlUrl && !fork.parent && !fork.source) {
-            useAppStore.setState(current => ({
-              forks: current.forks.map(item => item.id === fork.id ? {
-                ...item,
-                parent: { id: 0, full_name: result.parentFullName!, name: result.parentFullName!.split('/')[1], html_url: result.parentHtmlUrl! },
-              } : item),
-            }));
+        }
+        if (pendingParentPatches.size > 0) {
+          const parentPatches = new Map(pendingParentPatches);
+          pendingParentPatches.clear();
+          useAppStore.setState(current => ({
+            forks: current.forks.map(item => {
+              const patch = parentPatches.get(item.id);
+              return patch ? { ...item, parent: patch } : item;
+            }),
+          }));
+        }
+        completedSinceFlush = 0;
+      };
+
+      let nextIndex = 0;
+      const workerCount = Math.min(FORK_SYNC_CHECK_CONCURRENCY, forksToCheck.length);
+      const workers = Array.from({ length: workerCount }, async () => {
+        while (true) {
+          if (!isCurrentRefresh()) break;
+          const currentIndex = nextIndex++;
+          if (currentIndex >= forksToCheck.length) break;
+          const fork = forksToCheck[currentIndex];
+          const [owner, repo] = fork.full_name.split('/');
+          try {
+            const result = await api.checkForkSyncNeeded(
+              owner,
+              repo,
+              fork.default_branch || 'main',
+              fork.parent?.full_name || fork.source?.full_name,
+              abortController.signal,
+            );
+            if (!isCurrentRefresh()) return;
+            pendingNeedsSync.set(fork.id, result.needsSync);
+            if (result.parentFullName && result.parentHtmlUrl && !fork.parent && !fork.source) {
+              pendingParentPatches.set(fork.id, {
+                id: 0,
+                full_name: result.parentFullName,
+                name: result.parentFullName.split('/')[1],
+                html_url: result.parentHtmlUrl,
+              });
+            }
+          } catch {
+            if (!isCurrentRefresh()) return;
+            pendingNeedsSync.set(fork.id, undefined);
           }
-        } catch {
-          if (isCurrentSession(requestSession)) {
-            setNeedsSyncMap(previous => {
-              const next = { ...previous };
-              delete next[fork.id];
-              return next;
-            });
+          completedSinceFlush += 1;
+          if (completedSinceFlush >= FORK_SYNC_STATE_BATCH_SIZE) {
+            flushPendingBatch();
           }
         }
-      }));
-      if (!isCurrentSession(requestSession)) return;
+      });
+
+      await Promise.all(workers);
+      flushPendingBatch();
+      if (!isCurrentRefresh()) return;
       if (refreshedUser?.login) {
         const storedUser = useAppStore.getState().user;
         if (storedUser && storedUser.login !== refreshedUser.login) {
@@ -260,7 +334,7 @@ export const useForkTimelineActions = () => {
       }
       toast(newCount > 0 ? t('useForkTimelineActions.refresh-completed-found-newcount-new-forks', { newCount: newCount }) : t('useForkTimelineActions.refresh-completed'), newCount > 0 ? 'success' : 'info');
     } catch (error) {
-      if (!isCurrentSession(requestSession)) return;
+      if (!isCurrentRefresh()) return;
       console.error('Fork refresh failed:', error);
       logger.error('githubApi', 'Refresh forks failed', { owner: ownerLogin, error: error instanceof Error ? error.message : String(error), durationMs: Date.now() - startTime });
       toast(t('useForkTimelineActions.fork-refresh-failed-please-check-your-network-co'), 'error');
