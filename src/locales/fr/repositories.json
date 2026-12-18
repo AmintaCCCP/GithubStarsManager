@@ -201,7 +201,8 @@
     "sync-scope-stars-only": "Dépôts mis en favoris uniquement",
     "sync-scope-stars-and-lists": "Dépôts mis en favoris et GitHub Lists",
     "change-scope": "Modifier la portée",
-    "foreground-keep-tab-open-hint": "Exécution au premier plan — gardez cet onglet ouvert et l’appareil actif"
+    "foreground-keep-tab-open-hint": "Exécution au premier plan — gardez cet onglet ouvert et l’appareil actif",
+    "clear-search-and-filters": "Effacer la recherche et les filtres"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Annuler la confirmation d'étoile",

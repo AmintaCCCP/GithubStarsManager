@@ -369,7 +369,12 @@
     "no-declared-license": "라이선스 미선언",
     "retry-search": "다시 시도",
     "ai-settings": "AI 설정",
-    "dismiss-search-notice": "알림 닫기"
+    "dismiss-search-notice": "알림 닫기",
+    "show-all-count": "모두 보기 ({{count}})",
+    "show-less": "접기",
+    "filter-languages-placeholder": "언어 필터링…",
+    "filter-tags-placeholder": "태그 필터링…",
+    "no-matching-facets": "일치하는 항목이 없습니다"
   },
   "searchDemo": {
     "search-feature-upgrade": "검색 기능 업그레이드",

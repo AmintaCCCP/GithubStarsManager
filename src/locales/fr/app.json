@@ -369,7 +369,12 @@
     "no-declared-license": "Aucune licence déclarée",
     "retry-search": "Réessayer",
     "ai-settings": "Paramètres IA",
-    "dismiss-search-notice": "Fermer l'avis"
+    "dismiss-search-notice": "Fermer l'avis",
+    "show-all-count": "Tout afficher ({{count}})",
+    "show-less": "Afficher moins",
+    "filter-languages-placeholder": "Filtrer les langages…",
+    "filter-tags-placeholder": "Filtrer les tags…",
+    "no-matching-facets": "Aucune option correspondante"
   },
   "searchDemo": {
     "search-feature-upgrade": "Mise à niveau de la fonction de recherche",

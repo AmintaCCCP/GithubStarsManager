@@ -369,7 +369,12 @@
     "no-declared-license": "Sin licencia declarada",
     "retry-search": "Reintentar",
     "ai-settings": "Configuración de IA",
-    "dismiss-search-notice": "Descartar aviso"
+    "dismiss-search-notice": "Descartar aviso",
+    "show-all-count": "Mostrar todo ({{count}})",
+    "show-less": "Mostrar menos",
+    "filter-languages-placeholder": "Filtrar lenguajes…",
+    "filter-tags-placeholder": "Filtrar etiquetas…",
+    "no-matching-facets": "No hay opciones coincidentes"
   },
   "searchDemo": {
     "search-feature-upgrade": "Actualización de la función de búsqueda",

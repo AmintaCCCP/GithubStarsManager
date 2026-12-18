@@ -201,7 +201,8 @@
     "sync-scope-stars-only": "المستودعات المميزة بنجمة فقط",
     "sync-scope-stars-and-lists": "المستودعات المميزة بنجمة وقوائم GitHub",
     "change-scope": "تغيير النطاق",
-    "foreground-keep-tab-open-hint": "يعمل في المقدّمة — أبقِ هذا التبويب مفتوحاً والجهاز نشطاً"
+    "foreground-keep-tab-open-hint": "يعمل في المقدّمة — أبقِ هذا التبويب مفتوحاً والجهاز نشطاً",
+    "clear-search-and-filters": "مسح البحث والمرشّحات"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "تأكيد إزالة النجمة",

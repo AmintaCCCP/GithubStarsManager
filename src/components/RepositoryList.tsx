@@ -12,7 +12,7 @@ import { Repository } from '../types';
 import { useAppStore, getAllCategories } from '../store/useAppStore';
 import { matchesCategory } from '../utils/categoryUtils';
 import { isArchivedRepository } from '../utils/repositoryHealth';
-import { sortRepositories } from '../utils/repoSearch';
+import { createResetSearchFilters, hasActiveQueryOrFilters, SEARCH_FILTERS_RESET_EVENT, sortRepositories } from '../utils/repoSearch';
 import { useRepositoryAnalysisJob } from '../features/repositories/hooks/useRepositoryAnalysisJob';
 import { useBulkRepositoryActions } from '../features/repositories/hooks/useBulkRepositoryActions';
 import { useSearchActions } from '../features/repositories/hooks/useSearchActions';
@@ -107,39 +107,17 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   const { syncStars } = useSearchActions();
   const [batchStarOpen, setBatchStarOpen] = useState(false);
 
-  // 空状态的"清除全部筛选"出口：只重置筛选条件，保留查询词——查询词是
-  // SearchBar 的本地输入状态，这里不重置以免输入框与结果列表失同步。
+  // 空状态的"清除搜索和筛选"出口：与 SearchBar 共享同一套筛选判定与重置逻辑，
+  // 清除查询词、所有健康标志及筛选条件，并通知 SearchBar 同步清空本地输入框。
   const clearAllFilters = useCallback(() => {
-    setSearchFilters({
-      tags: [],
-      languages: [],
-      platforms: [],
-      licenses: [],
-      minStars: undefined,
-      maxStars: undefined,
-      isAnalyzed: undefined,
-      isSubscribed: undefined,
-      isEdited: undefined,
-      isCategoryLocked: undefined,
-      analysisFailed: undefined,
-    });
+    setSearchFilters(createResetSearchFilters());
+    window.dispatchEvent(new CustomEvent(SEARCH_FILTERS_RESET_EVENT));
   }, [setSearchFilters]);
 
-  const hasActiveNonQueryFilters = useMemo(() => {
-    // 契约测试的极简 store 只提供 query 字段；其余字段缺省时视为无筛选。
-    if (!searchFilters) return false;
-    return (searchFilters.languages?.length ?? 0) > 0 ||
-      (searchFilters.tags?.length ?? 0) > 0 ||
-      (searchFilters.platforms?.length ?? 0) > 0 ||
-      (searchFilters.licenses?.length ?? 0) > 0 ||
-      searchFilters.minStars !== undefined ||
-      searchFilters.maxStars !== undefined ||
-      searchFilters.isAnalyzed !== undefined ||
-      searchFilters.isSubscribed !== undefined ||
-      searchFilters.isEdited !== undefined ||
-      searchFilters.isCategoryLocked !== undefined ||
-      searchFilters.analysisFailed !== undefined;
-  }, [searchFilters]);
+  const hasActiveFiltersOrQuery = useMemo(
+    () => hasActiveQueryOrFilters(searchFilters),
+    [searchFilters]
+  );
 
 
   const { toast } = useDialog();
@@ -634,8 +612,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     const categoryName = selectedCategoryObj?.name || selectedCategory;
     const isZeroRepoUnfilteredEmptyState =
       !similarView?.active &&
-      !searchFilters?.query &&
-      !hasActiveNonQueryFilters &&
+      !hasActiveFiltersOrQuery &&
       selectedCategory === 'all';
     const currentScopeLabel = syncMode === 'stars-and-lists'
       ? t('repositoryList.sync-scope-stars-and-lists')
@@ -747,7 +724,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
               }
             </p>
           )}
-          {hasActiveNonQueryFilters && (
+          {!similarView?.active && hasActiveFiltersOrQuery && (
             <Button
               type="button"
               variant="outline"
@@ -756,7 +733,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
               className="mt-3"
             >
               <X className="size-3.5" />
-              {t('repositoryList.clear-all-filters')}
+              {t('repositoryList.clear-search-and-filters')}
             </Button>
           )}
           </div>

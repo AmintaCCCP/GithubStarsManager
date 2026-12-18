@@ -19,7 +19,8 @@ import { NAVIGATE_SETTINGS_TAB_EVENT, PENDING_SETTINGS_TAB_KEY } from '../hooks/
 import { useSearchActions } from '../features/repositories/hooks/useSearchActions';
 import { useDialog } from '../hooks/useDialog';
 import { isRepoCustomized } from '../utils/repoUtils';
-import { applyRepoFilters, hasActiveSearchFilters, performBasicTextSearch as basicTextSearch } from '../utils/repoSearch';
+import { applyRepoFilters, buildLanguageFacets, buildTagFacets, countActiveFilters, createResetSearchFilters, hasActiveSearchFilters, performBasicTextSearch as basicTextSearch, SEARCH_FILTERS_RESET_EVENT } from '../utils/repoSearch';
+import { SearchFacetGroup } from './SearchFacetGroup';
 import { buildActiveReleaseSourceIndex, isRepositoryTrackedInIndex } from '../utils/releaseSources';
 import { NO_LICENSE_SENTINEL, normalizeLicense } from '../utils/licenseFilter';
 import { NumberInput } from './ui/NumberInput';
@@ -167,20 +168,23 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   const [showFilters, setShowFilters] = useState(false);
   const [searchQuery, setSearchQuery] = useState(searchFilters.query);
   const previousStoredQueryRef = useRef(searchFilters.query);
-  const [availableLanguages, setAvailableLanguages] = useState<string[]>([]);
-  const [availableTags, setAvailableTags] = useState<string[]>([]);
-  const [availablePlatforms, setAvailablePlatforms] = useState<string[]>([]);
-  const [availableLicenses, setAvailableLicenses] = useState<string[]>([]);
   const [isRealTimeSearch, setIsRealTimeSearch] = useState(false);
   const [isComposing, setIsComposing] = useState(false);
 
-  // External actions such as Quick Access clear the committed query without
-  // touching the local input. Only mirror real store changes so active typing
-  // remains local until Enter or real-time search commits it.
+  // External actions such as Quick Access or RepositoryList's empty-state reset
+  // clear the committed query without touching the local input. Always clear
+  // the visible input when searchFilters.query resets to empty, while keeping
+  // active typing protected from stale non-empty async query updates.
   useEffect(() => {
     if (searchFilters.query === previousStoredQueryRef.current) return;
     const previousStoredQuery = previousStoredQueryRef.current;
     previousStoredQueryRef.current = searchFilters.query;
+    if (searchFilters.query === '') {
+      setSearchQuery('');
+      setIsRealTimeSearch(false);
+      clearSearchOutcome();
+      return;
+    }
     // 输入框已有未提交修改时不回写：异步到达的旧查询不得覆盖正在输入的内容
     if (searchQuery !== previousStoredQuery) return;
     setSearchQuery(searchFilters.query);
@@ -188,6 +192,21 @@ export const SearchBar: React.FC<SearchBarProps> = ({
       clearSearchOutcome();
     }
   }, [searchFilters.query, searchQuery, clearSearchOutcome]);
+
+  // Also clear local uncommitted real-time input when an external reset event fires
+  // (e.g., RepositoryList empty-state reset while searchFilters.query was already '').
+  useEffect(() => {
+    const handleExternalReset = () => {
+      previousStoredQueryRef.current = '';
+      setSearchQuery('');
+      setIsRealTimeSearch(false);
+      clearSearchOutcome();
+    };
+    window.addEventListener(SEARCH_FILTERS_RESET_EVENT, handleExternalReset);
+    return () => {
+      window.removeEventListener(SEARCH_FILTERS_RESET_EVENT, handleExternalReset);
+    };
+  }, [clearSearchOutcome]);
 
   const openGlobalChatHistory = () => {
     window.dispatchEvent(new CustomEvent('gsm:open-global-chat-history'));
@@ -246,7 +265,6 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   }, [showFilters, repositories, releaseSubscriptions, releaseSourceSettings, allCategories]);
   const [searchHistory, setSearchHistory] = useState<string[]>([]);
   const [showSearchHistory, setShowSearchHistory] = useState(false);
-  const [searchSuggestions, setSearchSuggestions] = useState<string[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const searchDropdownRef = useRef<HTMLDivElement>(null);
@@ -255,36 +273,33 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   const filterChipInactiveClass = 'bg-fill-hover text-secondary hover:bg-fill-pressed hover:text-foreground';
   const filterTagBaseClass = filterChipBaseClass;
 
-  useEffect(() => {
-    // Extract unique languages, tags, and platforms from repositories
-    const languages = [...new Set(repositories.map(r => r.language).filter(Boolean))] as string[];
-    // 标签包含AI标签、GitHub topics和用户自定义标签
-    const tags = [...new Set([
-      ...repositories.flatMap(r => r.ai_tags || []),
-      ...repositories.flatMap(r => r.topics || []),
-      ...repositories.flatMap(r => r.custom_tags || [])
-    ])];
-    const platforms = [...new Set(repositories.flatMap(r => r.ai_platforms || []))] as string[];
-    // 开源许可：归一化为 SPDX id 或 NO_LICENSE_SENTINEL，排序并把「无」项放最后
-    const licenses = [...new Set(repositories.map(r => normalizeLicense(r.license)))].sort((a, b) => {
+  const availableLanguages = useMemo(() => buildLanguageFacets(repositories), [repositories]);
+  const availableTags = useMemo(() => buildTagFacets(repositories), [repositories]);
+  const availablePlatforms = useMemo(
+    () => [...new Set(repositories.flatMap(r => r.ai_platforms || []))] as string[],
+    [repositories]
+  );
+  // 开源许可：归一化为 SPDX id 或 NO_LICENSE_SENTINEL，排序并把「无」项放最后
+  const availableLicenses = useMemo(
+    () => [...new Set(repositories.map(r => normalizeLicense(r.license)))].sort((a, b) => {
       if (a === NO_LICENSE_SENTINEL) return 1;
       if (b === NO_LICENSE_SENTINEL) return -1;
       return a.localeCompare(b);
-    });
+    }),
+    [repositories]
+  );
 
-    setAvailableLanguages(languages);
-    setAvailableTags(tags);
-    setAvailablePlatforms(platforms);
-    setAvailableLicenses(licenses);
-
-    // Generate search suggestions from available data
+  // Generate search suggestions from top frequency-sorted facets
+  const searchSuggestions = useMemo(() => {
     const suggestions = [
-      ...languages.slice(0, 5),
-      ...tags.slice(0, 10),
-      ...platforms.slice(0, 5)
+      ...availableLanguages.slice(0, 5).map(item => item.value),
+      ...availableTags.slice(0, 10).map(item => item.value),
+      ...availablePlatforms.slice(0, 5),
     ].filter(Boolean);
-    setSearchSuggestions([...new Set(suggestions)]);
+    return [...new Set(suggestions)];
+  }, [availableLanguages, availableTags, availablePlatforms]);
 
+  useEffect(() => {
     // Load search history from localStorage
     const savedHistory = localStorage.getItem(scopedKey('github-stars-search-history'));
     if (savedHistory) {
@@ -717,42 +732,28 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     setSearchQuery('');
     setIsRealTimeSearch(false);
     clearSearchOutcome();
-    setSearchFilters({
-      query: '',
-      tags: [],
-      languages: [],
-      platforms: [],
-      licenses: [],
-      sortBy: 'stars',
-      sortOrder: 'desc',
-      minStars: undefined,
-      maxStars: undefined,
-      isAnalyzed: undefined,
-      isSubscribed: undefined,
-      isEdited: undefined,
-      isCategoryLocked: undefined,
-      analysisFailed: undefined,
-      healthArchived: undefined,
-      healthRecentActivity: undefined,
-      healthHasLicense: undefined,
-    });
+    setSearchFilters(createResetSearchFilters());
   };
 
-  const activeFiltersCount =
-    searchFilters.languages.length +
-    searchFilters.tags.length +
-    searchFilters.platforms.length +
-    (searchFilters.licenses?.length ?? 0) +
-    (searchFilters.minStars !== undefined ? 1 : 0) +
-    (searchFilters.maxStars !== undefined ? 1 : 0) +
-    (searchFilters.isAnalyzed !== undefined ? 1 : 0) +
-    (searchFilters.isSubscribed !== undefined ? 1 : 0) +
-    (searchFilters.isEdited !== undefined ? 1 : 0) +
-    (searchFilters.isCategoryLocked !== undefined ? 1 : 0) +
-    (searchFilters.analysisFailed !== undefined ? 1 : 0) +
-    (searchFilters.healthArchived !== undefined ? 1 : 0) +
-    (searchFilters.healthRecentActivity !== undefined ? 1 : 0) +
-    (searchFilters.healthHasLicense !== undefined ? 1 : 0);
+  const activeFiltersCount = countActiveFilters(searchFilters);
+
+  const showAnalyzedChip = (statusStats.analyzed > 0 || searchFilters.isAnalyzed === true) && searchFilters.analysisFailed !== true;
+  const showNotAnalyzedChip = statusStats.notAnalyzed > 0;
+  const showFailedChip = (statusStats.failed > 0 || searchFilters.analysisFailed === true) && searchFilters.isAnalyzed !== true;
+  const showSubscribedChip = statusStats.subscribed > 0 || searchFilters.isSubscribed === true;
+  const showNotSubscribedChip = statusStats.notSubscribed > 0;
+  const showEditedChip = statusStats.edited > 0 || searchFilters.isEdited === true;
+  const showLockedChip = statusStats.locked > 0 || searchFilters.isCategoryLocked === true;
+  const showNotLockedChip = statusStats.notLocked > 0 || searchFilters.isCategoryLocked === false;
+  const hasVisibleStatusFilters =
+    showAnalyzedChip ||
+    showNotAnalyzedChip ||
+    showFailedChip ||
+    showSubscribedChip ||
+    showNotSubscribedChip ||
+    showEditedChip ||
+    showLockedChip ||
+    showNotLockedChip;
 
   // 平台图标与显示名统一由 platformMeta 模块提供
 
@@ -1504,199 +1505,193 @@ export const SearchBar: React.FC<SearchBarProps> = ({
           }`}
         >
           {/* Status Filters */}
-          <div>
-            <h4 className="mb-2 text-label-sm font-medium text-tertiary">
-              {t('searchBar.status-filters')}
-            </h4>
-            <div className="flex flex-wrap gap-1.5">
-              {/* 已AI分析 - 仅在存在已分析仓库或当前已选择时显示，且与"分析失败"互斥 */}
-              {(statusStats.analyzed > 0 || searchFilters.isAnalyzed === true) && searchFilters.analysisFailed !== true && (
-                <Button
-                  onClick={() => setSearchFilters({ 
-                    isAnalyzed: searchFilters.isAnalyzed === true ? undefined : true 
-                  })}
-                  aria-pressed={searchFilters.isAnalyzed === true}
-                  title={t('searchBar.show-repositories-with-ai-analysis-completed')}
-                  variant="ghost"
-                  className={`${filterChipBaseClass} ${
-                    searchFilters.isAnalyzed === true
-                      ? filterChipActiveClass
-                      : filterChipInactiveClass
-                  }`}
-                >
-                  <CheckCircle className="size-3.5" />
-                  <span>{t('searchBar.ai-analyzed')}</span>
-                  <span className="text-caption opacity-70 tabular-nums">({statusStats.analyzed})</span>
-                </Button>
-              )}
-              {/* 未AI分析 - 仅在存在未分析仓库时显示 */}
-              {statusStats.notAnalyzed > 0 && (
-                <Button
-                  onClick={() => setSearchFilters({ 
-                    isAnalyzed: searchFilters.isAnalyzed === false ? undefined : false 
-                  })}
-                  aria-pressed={searchFilters.isAnalyzed === false}
-                  title={t('searchBar.show-repositories-without-ai-analysis')}
-                  variant="ghost"
-                  className={`${filterChipBaseClass} ${
-                    searchFilters.isAnalyzed === false
-                      ? filterChipActiveClass
-                      : filterChipInactiveClass
-                  }`}
-                >
-                  <X className="size-3.5" />
-                  <span>{t('searchBar.not-analyzed')}</span>
-                  <span className="text-caption opacity-70 tabular-nums">({statusStats.notAnalyzed})</span>
-                </Button>
-              )}
-              {/* 分析失败 - 仅在存在失败仓库或当前已选择时显示，且与"已AI分析"互斥 */}
-              {(statusStats.failed > 0 || searchFilters.analysisFailed === true) && searchFilters.isAnalyzed !== true && (
-                <Button
-                  onClick={() => setSearchFilters({ 
-                    analysisFailed: searchFilters.analysisFailed === true ? undefined : true 
-                  })}
-                  aria-pressed={searchFilters.analysisFailed === true}
-                  title={t('searchBar.show-repositories-with-failed-ai-analysis')}
-                  variant="ghost"
-                  className={`${filterChipBaseClass} ${
-                    searchFilters.analysisFailed === true
-                      ? filterChipActiveClass
-                      : filterChipInactiveClass
-                  }`}
-                >
-                  <AlertCircle className="size-3.5" />
-                  <span>{t('searchBar.analysis-failed')}</span>
-                  <span className="text-caption opacity-70 tabular-nums">({statusStats.failed})</span>
-                </Button>
-              )}
-              {/* 已订阅Release - 仅在存在已订阅仓库或当前已选择时显示 */}
-              {(statusStats.subscribed > 0 || searchFilters.isSubscribed === true) && (
-                <Button
-                  onClick={() => setSearchFilters({ 
-                    isSubscribed: searchFilters.isSubscribed === true ? undefined : true 
-                  })}
-                  aria-pressed={searchFilters.isSubscribed === true}
-                  title={t('searchBar.show-repositories-subscribed-to-release-notifica')}
-                  variant="ghost"
-                  className={`${filterChipBaseClass} ${
-                    searchFilters.isSubscribed === true
-                      ? filterChipActiveClass
-                      : filterChipInactiveClass
-                  }`}
-                >
-                  <Bell className="size-3.5" />
-                  <span>{t('searchBar.subscribed-to-releases')}</span>
-                  <span className="text-caption opacity-70 tabular-nums">({statusStats.subscribed})</span>
-                </Button>
-              )}
-              {/* 未订阅Release - 仅在存在未订阅仓库时显示 */}
-              {statusStats.notSubscribed > 0 && (
-                <Button
-                  onClick={() => setSearchFilters({ 
-                    isSubscribed: searchFilters.isSubscribed === false ? undefined : false 
-                  })}
-                  aria-pressed={searchFilters.isSubscribed === false}
-                  title={t('searchBar.show-repositories-not-subscribed-to-releases')}
-                  variant="ghost"
-                  className={`${filterChipBaseClass} ${
-                    searchFilters.isSubscribed === false
-                      ? filterChipActiveClass
-                      : filterChipInactiveClass
-                  }`}
-                >
-                  <BellOff className="size-3.5" />
-                  <span>{t('searchBar.not-subscribed-to-releases')}</span>
-                  <span className="text-caption opacity-70 tabular-nums">({statusStats.notSubscribed})</span>
-                </Button>
-              )}
-              {/* 已自定义 - 仅在存在已自定义仓库或当前已选择时显示 */}
-              {(statusStats.edited > 0 || searchFilters.isEdited === true) && (
-                <Button
-                  onClick={() => setSearchFilters({
-                    isEdited: searchFilters.isEdited === true ? undefined : true
-                  })}
-                  aria-pressed={searchFilters.isEdited === true}
-                  title={t('searchBar.show-customized-repositories-including-custom-de')}
-                  variant="ghost"
-                  className={`${filterChipBaseClass} ${
-                    searchFilters.isEdited === true
-                      ? filterChipActiveClass
-                      : filterChipInactiveClass
-                  }`}
-                >
-                  <Edit3 className="size-3.5" />
-                  <span>{t('searchBar.customized')}</span>
-                  <span className="text-caption opacity-70 tabular-nums">({statusStats.edited})</span>
-                </Button>
-              )}
-              {/* 分类已锁定 - 仅在存在已锁定仓库或当前已选择时显示 */}
-              {(statusStats.locked > 0 || searchFilters.isCategoryLocked === true) && (
-                <Button
-                  onClick={() => setSearchFilters({
-                    isCategoryLocked: searchFilters.isCategoryLocked === true ? undefined : true
-                  })}
-                  aria-pressed={searchFilters.isCategoryLocked === true}
-                  title={t('searchBar.show-repositories-with-locked-category-won-t-aut')}
-                  variant="ghost"
-                  className={`${filterChipBaseClass} ${
-                    searchFilters.isCategoryLocked === true
-                      ? filterChipActiveClass
-                      : filterChipInactiveClass
-                  }`}
-                >
-                  <Lock className="size-3.5" />
-                  <span>{t('searchBar.category-locked')}</span>
-                  <span className="text-caption opacity-70 tabular-nums">({statusStats.locked})</span>
-                </Button>
-              )}
-              {/* 分类未锁定 - 仅在存在未锁定仓库或当前已选择时显示 */}
-              {(statusStats.notLocked > 0 || searchFilters.isCategoryLocked === false) && (
-                <Button
-                  onClick={() => setSearchFilters({
-                    isCategoryLocked: searchFilters.isCategoryLocked === false ? undefined : false
-                  })}
-                  aria-pressed={searchFilters.isCategoryLocked === false}
-                  title={t('searchBar.show-repositories-with-unlocked-category-may-be')}
-                  variant="ghost"
-                  className={`${filterChipBaseClass} ${
-                    searchFilters.isCategoryLocked === false
-                      ? filterChipActiveClass
-                      : filterChipInactiveClass
-                  }`}
-                >
-                  <Unlock className="size-3.5" />
-                  <span>{t('searchBar.category-unlocked')}</span>
-                  <span className="text-caption opacity-70 tabular-nums">({statusStats.notLocked})</span>
-                </Button>
-              )}
-            </div>
-          </div>
-
-          {/* Languages */}
-          {availableLanguages.length > 0 && (
+          {hasVisibleStatusFilters && (
             <div>
               <h4 className="mb-2 text-label-sm font-medium text-tertiary">
-                {t('searchBar.programming-languages')}
+                {t('searchBar.status-filters')}
               </h4>
               <div className="flex flex-wrap gap-1.5">
-                {availableLanguages.slice(0, 12).map(language => (
+                {/* 已AI分析 - 仅在存在已分析仓库或当前已选择时显示，且与"分析失败"互斥 */}
+                {showAnalyzedChip && (
                   <Button
-                    key={language}
-                    onClick={() => handleLanguageToggle(language)}
-                    aria-pressed={searchFilters.languages.includes(language)}
+                    onClick={() => setSearchFilters({
+                      isAnalyzed: searchFilters.isAnalyzed === true ? undefined : true
+                    })}
+                    aria-pressed={searchFilters.isAnalyzed === true}
+                    title={t('searchBar.show-repositories-with-ai-analysis-completed')}
                     variant="ghost"
-                    className={`${filterTagBaseClass} ${
-                      searchFilters.languages.includes(language)
+                    className={`${filterChipBaseClass} ${
+                      searchFilters.isAnalyzed === true
                         ? filterChipActiveClass
                         : filterChipInactiveClass
                     }`}
                   >
-                    {language}
+                    <CheckCircle className="size-3.5" />
+                    <span>{t('searchBar.ai-analyzed')}</span>
+                    <span className="text-caption opacity-70 tabular-nums">({statusStats.analyzed})</span>
                   </Button>
-                ))}
+                )}
+                {/* 未AI分析 - 仅在存在未分析仓库时显示 */}
+                {showNotAnalyzedChip && (
+                  <Button
+                    onClick={() => setSearchFilters({
+                      isAnalyzed: searchFilters.isAnalyzed === false ? undefined : false
+                    })}
+                    aria-pressed={searchFilters.isAnalyzed === false}
+                    title={t('searchBar.show-repositories-without-ai-analysis')}
+                    variant="ghost"
+                    className={`${filterChipBaseClass} ${
+                      searchFilters.isAnalyzed === false
+                        ? filterChipActiveClass
+                        : filterChipInactiveClass
+                    }`}
+                  >
+                    <X className="size-3.5" />
+                    <span>{t('searchBar.not-analyzed')}</span>
+                    <span className="text-caption opacity-70 tabular-nums">({statusStats.notAnalyzed})</span>
+                  </Button>
+                )}
+                {/* 分析失败 - 仅在存在失败仓库或当前已选择时显示，且与"已AI分析"互斥 */}
+                {showFailedChip && (
+                  <Button
+                    onClick={() => setSearchFilters({
+                      analysisFailed: searchFilters.analysisFailed === true ? undefined : true
+                    })}
+                    aria-pressed={searchFilters.analysisFailed === true}
+                    title={t('searchBar.show-repositories-with-failed-ai-analysis')}
+                    variant="ghost"
+                    className={`${filterChipBaseClass} ${
+                      searchFilters.analysisFailed === true
+                        ? filterChipActiveClass
+                        : filterChipInactiveClass
+                    }`}
+                  >
+                    <AlertCircle className="size-3.5" />
+                    <span>{t('searchBar.analysis-failed')}</span>
+                    <span className="text-caption opacity-70 tabular-nums">({statusStats.failed})</span>
+                  </Button>
+                )}
+                {/* 已订阅Release - 仅在存在已订阅仓库或当前已选择时显示 */}
+                {showSubscribedChip && (
+                  <Button
+                    onClick={() => setSearchFilters({
+                      isSubscribed: searchFilters.isSubscribed === true ? undefined : true
+                    })}
+                    aria-pressed={searchFilters.isSubscribed === true}
+                    title={t('searchBar.show-repositories-subscribed-to-release-notifica')}
+                    variant="ghost"
+                    className={`${filterChipBaseClass} ${
+                      searchFilters.isSubscribed === true
+                        ? filterChipActiveClass
+                        : filterChipInactiveClass
+                    }`}
+                  >
+                    <Bell className="size-3.5" />
+                    <span>{t('searchBar.subscribed-to-releases')}</span>
+                    <span className="text-caption opacity-70 tabular-nums">({statusStats.subscribed})</span>
+                  </Button>
+                )}
+                {/* 未订阅Release - 仅在存在未订阅仓库时显示 */}
+                {showNotSubscribedChip && (
+                  <Button
+                    onClick={() => setSearchFilters({
+                      isSubscribed: searchFilters.isSubscribed === false ? undefined : false
+                    })}
+                    aria-pressed={searchFilters.isSubscribed === false}
+                    title={t('searchBar.show-repositories-not-subscribed-to-releases')}
+                    variant="ghost"
+                    className={`${filterChipBaseClass} ${
+                      searchFilters.isSubscribed === false
+                        ? filterChipActiveClass
+                        : filterChipInactiveClass
+                    }`}
+                  >
+                    <BellOff className="size-3.5" />
+                    <span>{t('searchBar.not-subscribed-to-releases')}</span>
+                    <span className="text-caption opacity-70 tabular-nums">({statusStats.notSubscribed})</span>
+                  </Button>
+                )}
+                {/* 已自定义 - 仅在存在已自定义仓库或当前已选择时显示 */}
+                {showEditedChip && (
+                  <Button
+                    onClick={() => setSearchFilters({
+                      isEdited: searchFilters.isEdited === true ? undefined : true
+                    })}
+                    aria-pressed={searchFilters.isEdited === true}
+                    title={t('searchBar.show-customized-repositories-including-custom-de')}
+                    variant="ghost"
+                    className={`${filterChipBaseClass} ${
+                      searchFilters.isEdited === true
+                        ? filterChipActiveClass
+                        : filterChipInactiveClass
+                    }`}
+                  >
+                    <Edit3 className="size-3.5" />
+                    <span>{t('searchBar.customized')}</span>
+                    <span className="text-caption opacity-70 tabular-nums">({statusStats.edited})</span>
+                  </Button>
+                )}
+                {/* 分类已锁定 - 仅在存在已锁定仓库或当前已选择时显示 */}
+                {showLockedChip && (
+                  <Button
+                    onClick={() => setSearchFilters({
+                      isCategoryLocked: searchFilters.isCategoryLocked === true ? undefined : true
+                    })}
+                    aria-pressed={searchFilters.isCategoryLocked === true}
+                    title={t('searchBar.show-repositories-with-locked-category-won-t-aut')}
+                    variant="ghost"
+                    className={`${filterChipBaseClass} ${
+                      searchFilters.isCategoryLocked === true
+                        ? filterChipActiveClass
+                        : filterChipInactiveClass
+                    }`}
+                  >
+                    <Lock className="size-3.5" />
+                    <span>{t('searchBar.category-locked')}</span>
+                    <span className="text-caption opacity-70 tabular-nums">({statusStats.locked})</span>
+                  </Button>
+                )}
+                {/* 分类未锁定 - 仅在存在未锁定仓库或当前已选择时显示 */}
+                {showNotLockedChip && (
+                  <Button
+                    onClick={() => setSearchFilters({
+                      isCategoryLocked: searchFilters.isCategoryLocked === false ? undefined : false
+                    })}
+                    aria-pressed={searchFilters.isCategoryLocked === false}
+                    title={t('searchBar.show-repositories-with-unlocked-category-may-be')}
+                    variant="ghost"
+                    className={`${filterChipBaseClass} ${
+                      searchFilters.isCategoryLocked === false
+                        ? filterChipActiveClass
+                        : filterChipInactiveClass
+                    }`}
+                  >
+                    <Unlock className="size-3.5" />
+                    <span>{t('searchBar.category-unlocked')}</span>
+                    <span className="text-caption opacity-70 tabular-nums">({statusStats.notLocked})</span>
+                  </Button>
+                )}
               </div>
             </div>
           )}
+
+          {/* Languages */}
+          <SearchFacetGroup
+            title={t('searchBar.programming-languages')}
+            items={availableLanguages}
+            selected={searchFilters.languages}
+            onToggle={handleLanguageToggle}
+            maxShown={12}
+            filterPlaceholder={t('searchBar.filter-languages-placeholder')}
+            filterAriaLabel={t('searchBar.filter-languages-placeholder')}
+            clearFilterAriaLabel={t('searchBar.clear')}
+            showAllLabel={(count) => t('searchBar.show-all-count', { count })}
+            showLessLabel={t('searchBar.show-less')}
+            noMatchesLabel={t('searchBar.no-matching-facets')}
+            chipBaseClass={filterTagBaseClass}
+            chipActiveClass={filterChipActiveClass}
+            chipInactiveClass={filterChipInactiveClass}
+          />
 
           {/* Platforms */}
           {availablePlatforms.length > 0 && (
@@ -1754,30 +1749,22 @@ export const SearchBar: React.FC<SearchBarProps> = ({
           )}
 
           {/* Tags */}
-          {availableTags.length > 0 && (
-            <div>
-              <h4 className="mb-2 text-label-sm font-medium text-tertiary">
-                {t('searchBar.tags')}
-              </h4>
-              <div className="flex flex-wrap gap-1.5">
-                {availableTags.slice(0, 15).map(tag => (
-                  <Button
-                    key={tag}
-                    onClick={() => handleTagToggle(tag)}
-                    aria-pressed={searchFilters.tags.includes(tag)}
-                    variant="ghost"
-                    className={`${filterTagBaseClass} ${
-                      searchFilters.tags.includes(tag)
-                        ? filterChipActiveClass
-                        : filterChipInactiveClass
-                    }`}
-                  >
-                    {tag}
-                  </Button>
-                ))}
-              </div>
-            </div>
-          )}
+          <SearchFacetGroup
+            title={t('searchBar.tags')}
+            items={availableTags}
+            selected={searchFilters.tags}
+            onToggle={handleTagToggle}
+            maxShown={15}
+            filterPlaceholder={t('searchBar.filter-tags-placeholder')}
+            filterAriaLabel={t('searchBar.filter-tags-placeholder')}
+            clearFilterAriaLabel={t('searchBar.clear')}
+            showAllLabel={(count) => t('searchBar.show-all-count', { count })}
+            showLessLabel={t('searchBar.show-less')}
+            noMatchesLabel={t('searchBar.no-matching-facets')}
+            chipBaseClass={filterTagBaseClass}
+            chipActiveClass={filterChipActiveClass}
+            chipInactiveClass={filterChipInactiveClass}
+          />
 
           {/* Star Range */}
           <div>

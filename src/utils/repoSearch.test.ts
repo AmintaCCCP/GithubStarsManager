@@ -6,6 +6,11 @@ import {
   sortRepositories,
   searchRepositories,
   projectRepoForAgent,
+  buildLanguageFacets,
+  buildTagFacets,
+  countActiveFilters,
+  hasActiveQueryOrFilters,
+  createResetSearchFilters,
 } from './repoSearch';
 import { NO_LICENSE_SENTINEL, normalizeLicense } from './licenseFilter';
 import {
@@ -315,5 +320,72 @@ describe('projectRepoForAgent', () => {
     });
     const projected = projectRepoForAgent(long, { summaryMaxChars: 50 });
     expect(String(projected.ai_summary).length).toBeLessThanOrEqual(51);
+  });
+});
+
+describe('facet builders and unified filter helpers', () => {
+  it('sorts languages by repository count descending with alphabetical tie-breaking', () => {
+    const repos = [
+      makeRepo({ id: 1, name: 'a', full_name: 'o/a', language: 'Rust' }),
+      makeRepo({ id: 2, name: 'b', full_name: 'o/b', language: 'Go' }),
+      makeRepo({ id: 3, name: 'c', full_name: 'o/c', language: 'TypeScript' }),
+      makeRepo({ id: 4, name: 'd', full_name: 'o/d', language: 'TypeScript' }),
+      makeRepo({ id: 5, name: 'e', full_name: 'o/e', language: 'Go' }),
+      makeRepo({ id: 6, name: 'f', full_name: 'o/f', language: null }),
+    ];
+
+    expect(buildLanguageFacets(repos)).toEqual([
+      { value: 'Go', count: 2 },
+      { value: 'TypeScript', count: 2 },
+      { value: 'Rust', count: 1 },
+    ]);
+  });
+
+  it('deduplicates tags per repository and sorts by count descending then alphabetically', () => {
+    const repos = [
+      makeRepo({ id: 1, name: 'a', full_name: 'o/a', topics: ['cli', 'rust'], ai_tags: ['cli'], custom_tags: ['cli', 'zeta'] }),
+      makeRepo({ id: 2, name: 'b', full_name: 'o/b', topics: ['cli', 'alpha'], ai_tags: ['rust'] }),
+      makeRepo({ id: 3, name: 'c', full_name: 'o/c', topics: ['beta'], custom_tags: ['alpha'] }),
+    ];
+
+    expect(buildTagFacets(repos)).toEqual([
+      { value: 'alpha', count: 2 },
+      { value: 'cli', count: 2 },
+      { value: 'rust', count: 2 },
+      { value: 'beta', count: 1 },
+      { value: 'zeta', count: 1 },
+    ]);
+  });
+
+  it('detects active health flags and query in unified filter helpers and resets all fields', () => {
+    expect(hasActiveQueryOrFilters({ query: '' })).toBe(false);
+    expect(hasActiveQueryOrFilters({ query: '   ' })).toBe(false);
+    expect(hasActiveQueryOrFilters({ query: 'react' })).toBe(true);
+    expect(hasActiveQueryOrFilters({ query: '', healthArchived: true })).toBe(true);
+    expect(hasActiveQueryOrFilters({ query: '', healthRecentActivity: true })).toBe(true);
+    expect(hasActiveQueryOrFilters({ query: '', healthHasLicense: false })).toBe(true);
+
+    expect(countActiveFilters({
+      languages: ['Go'],
+      healthArchived: true,
+      healthRecentActivity: true,
+      healthHasLicense: false,
+    })).toBe(4);
+
+    const reset = createResetSearchFilters();
+    expect(hasActiveQueryOrFilters(reset)).toBe(false);
+    expect(countActiveFilters(reset)).toBe(0);
+    expect(reset).toMatchObject({
+      query: '',
+      languages: [],
+      tags: [],
+      platforms: [],
+      licenses: [],
+      sortBy: 'stars',
+      sortOrder: 'desc',
+      healthArchived: undefined,
+      healthRecentActivity: undefined,
+      healthHasLicense: undefined,
+    });
   });
 });

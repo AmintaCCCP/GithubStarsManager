@@ -369,7 +369,12 @@
     "no-declared-license": "ライセンス未宣言",
     "retry-search": "再試行",
     "ai-settings": "AI 設定",
-    "dismiss-search-notice": "通知を閉じる"
+    "dismiss-search-notice": "通知を閉じる",
+    "show-all-count": "すべて表示 ({{count}})",
+    "show-less": "折りたたむ",
+    "filter-languages-placeholder": "言語を絞り込む…",
+    "filter-tags-placeholder": "タグを絞り込む…",
+    "no-matching-facets": "一致する項目がありません"
   },
   "searchDemo": {
     "search-feature-upgrade": "検索機能のアップグレード",

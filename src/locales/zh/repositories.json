@@ -201,7 +201,8 @@
     "sync-scope-stars-only": "仅星标仓库",
     "sync-scope-stars-and-lists": "星标仓库与 GitHub Lists",
     "change-scope": "更改范围",
-    "foreground-keep-tab-open-hint": "前台运行中 — 请保持此标签页打开且设备不休眠"
+    "foreground-keep-tab-open-hint": "前台运行中 — 请保持此标签页打开且设备不休眠",
+    "clear-search-and-filters": "清除搜索和筛选"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "取消Star确认",

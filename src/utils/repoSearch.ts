@@ -249,27 +249,124 @@ export function applyRepoFilters<T extends Repository>(
   return sortRepositories(filtered, sortBy, sortOrder);
 }
 
+/** Frequency-sorted facet item with repository count. */
+export interface FacetBucket {
+  value: string;
+  count: number;
+}
+
+/** Custom event dispatched when an external reset clears search filters and query. */
+export const SEARCH_FILTERS_RESET_EVENT = 'gsm:reset-search-filters';
+
+function sortFacetCounts(counts: Map<string, number>): FacetBucket[] {
+  return Array.from(counts.entries())
+    .map(([value, count]) => ({ value, count }))
+    .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
+}
+
+/**
+ * Count repositories per programming language and sort by count descending
+ * with alphabetical tie-breaking.
+ */
+export function buildLanguageFacets(repositories: readonly Repository[]): FacetBucket[] {
+  const counts = new Map<string, number>();
+  for (const repo of repositories) {
+    if (!repo.language) continue;
+    counts.set(repo.language, (counts.get(repo.language) ?? 0) + 1);
+  }
+  return sortFacetCounts(counts);
+}
+
+/**
+ * Count distinct repositories per tag (across AI tags, GitHub topics, and custom tags)
+ * and sort by count descending with alphabetical tie-breaking.
+ */
+export function buildTagFacets(repositories: readonly Repository[]): FacetBucket[] {
+  const counts = new Map<string, number>();
+  for (const repo of repositories) {
+    const repoTags = new Set<string>();
+    for (const tag of repo.ai_tags ?? []) {
+      if (tag) repoTags.add(tag);
+    }
+    for (const tag of repo.topics ?? []) {
+      if (tag) repoTags.add(tag);
+    }
+    for (const tag of repo.custom_tags ?? []) {
+      if (tag) repoTags.add(tag);
+    }
+    for (const tag of repoTags) {
+      counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    }
+  }
+  return sortFacetCounts(counts);
+}
+
+/**
+ * Create the complete reset payload for clearing all search filters and query.
+ * Shared by SearchBar and RepositoryList so both reset identical state.
+ */
+export function createResetSearchFilters(): SearchFilters {
+  return {
+    query: '',
+    tags: [],
+    languages: [],
+    platforms: [],
+    licenses: [],
+    sortBy: 'stars',
+    sortOrder: 'desc',
+    minStars: undefined,
+    maxStars: undefined,
+    isAnalyzed: undefined,
+    isSubscribed: undefined,
+    isEdited: undefined,
+    isCategoryLocked: undefined,
+    analysisFailed: undefined,
+    healthArchived: undefined,
+    healthRecentActivity: undefined,
+    healthHasLicense: undefined,
+  };
+}
+
+/**
+ * Count active non-query filter facets (including health flags).
+ * Safe when called with partial filter objects (e.g., minimal test mocks).
+ */
+export function countActiveFilters(filters?: Partial<SearchFilters> | null): number {
+  if (!filters) return 0;
+  return (
+    (filters.languages?.length ?? 0) +
+    (filters.tags?.length ?? 0) +
+    (filters.platforms?.length ?? 0) +
+    (filters.licenses?.length ?? 0) +
+    (filters.minStars !== undefined ? 1 : 0) +
+    (filters.maxStars !== undefined ? 1 : 0) +
+    (filters.isAnalyzed !== undefined ? 1 : 0) +
+    (filters.isSubscribed !== undefined ? 1 : 0) +
+    (filters.isEdited !== undefined ? 1 : 0) +
+    (filters.isCategoryLocked !== undefined ? 1 : 0) +
+    (filters.analysisFailed !== undefined ? 1 : 0) +
+    (filters.healthArchived !== undefined ? 1 : 0) +
+    (filters.healthRecentActivity !== undefined ? 1 : 0) +
+    (filters.healthHasLicense !== undefined ? 1 : 0)
+  );
+}
+
+/**
+ * Check if any filter facet (including health flags) or a non-empty search query is active.
+ * Shared between SearchBar and RepositoryList empty-state reset controls.
+ */
+export function hasActiveQueryOrFilters(filters?: Partial<SearchFilters> | null): boolean {
+  if (!filters) return false;
+  return Boolean(filters.query?.trim()) || countActiveFilters(filters) > 0;
+}
+
 /**
  * Check if any search/filter/sort condition is active (non-default).
  * Used to decide whether to display searchResults or the full repository list.
  */
 export function hasActiveSearchFilters(filters: SearchFilters): boolean {
   return (
-    !!filters.query.trim() ||
-    filters.languages.length > 0 ||
-    filters.tags.length > 0 ||
-    filters.platforms.length > 0 ||
-    filters.licenses.length > 0 ||
-    filters.minStars !== undefined ||
-    filters.maxStars !== undefined ||
-    filters.isAnalyzed !== undefined ||
-    filters.isSubscribed !== undefined ||
-    filters.isEdited !== undefined ||
-    filters.isCategoryLocked !== undefined ||
-    filters.analysisFailed !== undefined ||
-    filters.healthArchived !== undefined ||
-    filters.healthRecentActivity !== undefined ||
-    filters.healthHasLicense !== undefined ||
+    hasActiveQueryOrFilters(filters) ||
     filters.sortBy !== 'stars' ||
     filters.sortOrder !== 'desc'
   );

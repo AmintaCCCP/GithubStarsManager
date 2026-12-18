@@ -369,7 +369,12 @@
     "no-declared-license": "未聲明授權",
     "retry-search": "重試",
     "ai-settings": "AI 設定",
-    "dismiss-search-notice": "關閉通知"
+    "dismiss-search-notice": "關閉通知",
+    "show-all-count": "展開全部 ({{count}})",
+    "show-less": "顯示較少",
+    "filter-languages-placeholder": "篩選語言…",
+    "filter-tags-placeholder": "篩選標籤…",
+    "no-matching-facets": "沒有符合的選項"
   },
   "searchDemo": {
     "search-feature-upgrade": "搜尋功能升級",
