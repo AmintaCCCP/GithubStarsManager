@@ -142,3 +142,54 @@ test('counts retained browser_download_url assets against the size budget', () =
     message: 'Plugin data snapshot exceeds the size limit',
   });
 });
+
+test('reconstructs download asset metadata without exposing browser_download_url on public releases', () => {
+  const catalog = createPluginCatalog();
+  const multiAsset = release();
+  multiAsset.assets = Array.from({ length: 100 }, (_, index) => ({
+    id: 100 + index,
+    name: `bundle-${index}.tar.gz`,
+    size: 512 + index,
+    download_count: index,
+    browser_download_url: `https://github.com/owner/project/releases/download/v1.0.0/bundle-${index}.tar.gz`,
+    content_type: 'application/gzip',
+    created_at: '2026-01-04',
+    updated_at: '2026-01-04',
+  }));
+
+  assert.deepEqual(
+    catalog.update({ repositories: [repository()], releases: [multiAsset] }),
+    { repositories: 1, releases: 1 }
+  );
+  const publicRelease = catalog.getRelease(2);
+  assert.equal(publicRelease.assets.length, 100);
+  assert.equal('browser_download_url' in publicRelease.assets[73], false);
+
+  const download = catalog.getDownloadAsset(2, 173);
+  assert.equal(download.release.id, 2);
+  assert.equal(download.asset.id, 173);
+  assert.equal(download.asset.name, 'bundle-73.tar.gz');
+  assert.equal(
+    download.asset.browser_download_url,
+    'https://github.com/owner/project/releases/download/v1.0.0/bundle-73.tar.gz'
+  );
+  // Reconstructing the download asset must not mutate the public release asset.
+  assert.equal('browser_download_url' in catalog.getRelease(2).assets[73], false);
+  assert.equal(catalog.getDownloadAsset(2, 999999), null);
+});
+
+test('rejects URLs with credentials, dot-segments, or non-github hosts even with fast-path validation', () => {
+  const catalog = createPluginCatalog();
+  for (const badUrl of [
+    'http://github.com/owner/project/releases/download/v1.0.0/a.zip',
+    'https://user:pass@github.com/owner/project/releases/download/v1.0.0/a.zip',
+    'https://github.com.evil.example/owner/project/releases/download/v1.0.0/a.zip',
+    'not-a-url',
+  ]) {
+    const input = release();
+    input.assets[0].browser_download_url = badUrl;
+    assert.throws(() => catalog.update({ repositories: [], releases: [input] }), {
+      code: 'PLUGIN_SNAPSHOT_INVALID',
+    });
+  }
+});
