@@ -298,7 +298,8 @@
     "vector-fallback-embedding-failed": "ベクトル検索を利用できません（埋め込みサービスエラー）。キーワード検索の結果を表示しています。",
     "vector-fallback-dense-failed": "ベクトル検索を利用できません（ベクトルインデックスエラー）。キーワード検索の結果を表示しています。",
     "vector-fallback-no-matches": "ベクトル検索で意味的な一致が見つからなかったため、キーワード検索の結果を表示しています。",
-    "search-unexpected-error": "予期しないエラーにより検索に失敗しました。もう一度お試しください。"
+    "search-unexpected-error": "予期しないエラーにより検索に失敗しました。もう一度お試しください。",
+    "retry": "再試行"
   },
   "repositoryHealthPanel": {
     "activity": "アクティビティ",

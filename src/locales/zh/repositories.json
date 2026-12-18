@@ -298,7 +298,8 @@
     "vector-fallback-embedding-failed": "向量搜索不可用（向量模型请求失败），已切换为关键词搜索结果。",
     "vector-fallback-dense-failed": "向量搜索不可用（向量索引查询失败），已切换为关键词搜索结果。",
     "vector-fallback-no-matches": "向量搜索未找到语义匹配，已切换为关键词搜索结果。",
-    "search-unexpected-error": "搜索遇到意外错误，请重试。"
+    "search-unexpected-error": "搜索遇到意外错误，请重试。",
+    "retry": "重试"
   },
   "repositoryHealthPanel": {
     "activity": "活跃度",

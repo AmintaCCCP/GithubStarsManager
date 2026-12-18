@@ -691,6 +691,12 @@ describe('useSearchActions.syncStars', () => {
     expect(mocks.toast).toHaveBeenCalledWith(
       'List 同步失败，星标仓库已同步。请稍后重试，或检查 GitHub Token 权限（需 user scope）。',
       'error',
+      expect.objectContaining({
+        action: expect.objectContaining({
+          label: '重试',
+          onClick: expect.any(Function),
+        }),
+      }),
     );
     expect(storeState.setRepositories).toHaveBeenCalledWith([
       expect.objectContaining({ id: 1, full_name: 'owner/repo-one' }),
@@ -725,6 +731,12 @@ describe('useSearchActions.syncStars', () => {
     expect(mocks.toast).toHaveBeenCalledWith(
       'List 同步失败，星标仓库已同步。请稍后重试，或检查 GitHub Token 权限（需 user scope）。',
       'error',
+      expect.objectContaining({
+        action: expect.objectContaining({
+          label: '重试',
+          onClick: expect.any(Function),
+        }),
+      }),
     );
     expect(storeState.setRepositories).toHaveBeenCalledWith([
       expect.objectContaining({ id: 1, full_name: 'owner/repo-one' }),
@@ -1038,5 +1050,64 @@ describe('useSearchActions pure helpers', () => {
     expect(mapped[1]).toMatchObject({ custom_tags: ['Web Apps', 'Second List'], custom_category: 'Web Apps', category_locked: true });
     expect(mapped[1].last_edited).toEqual(expect.any(String));
     expect(appliedTagsCount).toEqual({ 'Web Apps': 2, 'Second List': 1 });
+  });
+});
+
+describe('useSearchActions.syncStars failure retry actions', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    setupStoreMocks();
+  });
+
+  it('attaches a Retry action to list sync failure toast that re-runs syncStars with the same mode', async () => {
+    storeState.syncMode = 'stars-and-lists';
+    mocks.getAllStarredRepositories.mockResolvedValue([
+      baseRepo({ id: 1, full_name: 'owner/repo-1' }),
+    ]);
+    mocks.getUserLists
+      .mockRejectedValueOnce(new Error('Lists GraphQL failed'))
+      .mockResolvedValueOnce([]);
+    mocks.forceSyncToBackend.mockResolvedValue(undefined);
+
+    const { result } = renderHook(() => useSearchActions());
+    await act(async () => {
+      await result.current.syncStars('stars-and-lists');
+    });
+
+    const listErrorCall = mocks.toast.mock.calls.find(
+      (call) => call[1] === 'error' && call[2]?.action,
+    );
+    expect(listErrorCall).toBeDefined();
+    expect(listErrorCall?.[2]?.action?.label).toBeTruthy();
+
+    await act(async () => {
+      listErrorCall?.[2]?.action?.onClick();
+    });
+
+    expect(mocks.getAllStarredRepositories).toHaveBeenCalledTimes(2);
+    expect(mocks.getUserLists).toHaveBeenCalledTimes(2);
+  });
+
+  it('attaches a Retry action to network sync failure toast that re-runs syncStars', async () => {
+    mocks.getAllStarredRepositories
+      .mockRejectedValueOnce(new Error('Network timeout'))
+      .mockResolvedValueOnce([]);
+    mocks.forceSyncToBackend.mockResolvedValue(undefined);
+
+    const { result } = renderHook(() => useSearchActions());
+    await act(async () => {
+      await result.current.syncStars('stars-only');
+    });
+
+    const networkErrorCall = mocks.toast.mock.calls.find(
+      (call) => call[1] === 'error' && call[2]?.action,
+    );
+    expect(networkErrorCall).toBeDefined();
+
+    await act(async () => {
+      networkErrorCall?.[2]?.action?.onClick();
+    });
+
+    expect(mocks.getAllStarredRepositories).toHaveBeenCalledTimes(2);
   });
 });

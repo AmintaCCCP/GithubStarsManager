@@ -7,6 +7,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { ArrowUp } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { Button } from './ui/button';
+import { useToastBottomObstacle } from '../hooks/useToastViewportOffset';
 
 export const BackToTop: React.FC = () => {
     const t = useT('app');
@@ -16,6 +17,9 @@ export const BackToTop: React.FC = () => {
   const readmeModalOpen = useAppStore(state => state.readmeModalOpen);
   const reduceMotion = useAppStore(state => state.themeTokens.animation === 'reduced');
   const bounceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
+
+  useToastBottomObstacle('back-to-top', isVisible && !readmeModalOpen, buttonRef, 128);
 
   const toggleVisibility = useCallback(() => {
     if (window.scrollY > 300) {
@@ -72,6 +76,7 @@ export const BackToTop: React.FC = () => {
 
   return (
     <Button
+      ref={buttonRef}
       type="button"
       variant="ghost"
       size="icon"

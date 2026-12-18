@@ -298,7 +298,8 @@
     "vector-fallback-embedding-failed": "向量搜尋無法使用（嵌入服務請求失敗），已改顯示關鍵字搜尋結果。",
     "vector-fallback-dense-failed": "向量搜尋無法使用（向量索引查詢錯誤），已改顯示關鍵字搜尋結果。",
     "vector-fallback-no-matches": "向量搜尋未找到語意比對結果，已改顯示關鍵字搜尋結果。",
-    "search-unexpected-error": "搜尋發生未預期的錯誤，請稍後再試。"
+    "search-unexpected-error": "搜尋發生未預期的錯誤，請稍後再試。",
+    "retry": "重試"
   },
   "repositoryHealthPanel": {
     "activity": "活躍度",

@@ -1,5 +1,5 @@
 import { useT } from "../../../i18n/useT";
-import { useCallback, useMemo, useState, type MutableRefObject, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useState, type MutableRefObject, useRef } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { Category, Repository } from '../../../types';
 import { useAppStore, getAllCategories } from '../../../store/useAppStore';
@@ -582,7 +582,18 @@ export const useSearchActions = (): SearchActions => {
           }
         } catch (listError) {
           console.error('List sync failed:', listError);
-          toast(t('useSearchActions.list-sync-failed-starred-repositories-were-synce'), 'error');
+          toast(
+            t('useSearchActions.list-sync-failed-starred-repositories-were-synce'),
+            'error',
+            {
+              action: {
+                label: t('useSearchActions.retry'),
+                onClick: () => {
+                  void syncStarsRef.current?.(mode);
+                },
+              },
+            },
+          );
           // 不中断：星标同步结果仍然生效
         }
       }
@@ -608,12 +619,28 @@ export const useSearchActions = (): SearchActions => {
       if (error instanceof Error && error.message.includes('token')) {
         toast(t('useSearchActions.github-token-has-expired-or-is-invalid-please-lo'), 'error');
       } else {
-        toast(t('useSearchActions.sync-failed-please-check-your-network-connection'), 'error');
+        toast(
+          t('useSearchActions.sync-failed-please-check-your-network-connection'),
+          'error',
+          {
+            action: {
+              label: t('useSearchActions.retry'),
+              onClick: () => {
+                void syncStarsRef.current?.(mode);
+              },
+            },
+          },
+        );
       }
     } finally {
       setSyncingStars(false);
     }
   }, [githubToken, setSyncingStars, syncMode, user, t, toast, addCustomCategory, customCategories, language, hiddenDefaultCategoryIds, defaultCategoryOverrides, setRepositories, setLastSync]);
+
+  const syncStarsRef = useRef<typeof syncStars | null>(null);
+  useEffect(() => {
+    syncStarsRef.current = syncStars;
+  }, [syncStars]);
 
   return useMemo(() => ({
     isSearching,

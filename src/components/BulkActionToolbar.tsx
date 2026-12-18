@@ -10,6 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { usePluginActions } from '../plugins/hooks/usePluginActions';
 import { applyPluginActionResult } from '../plugins/applyPluginActionResult';
 import { useDialog } from '../hooks/useDialog';
+import { useToastBottomObstacle } from '../hooks/useToastViewportOffset';
 import { usePluginExporters } from '../plugins/hooks/usePluginExporters';
 import { pluginClient } from '../plugins/pluginClient';
 import { PluginIcon } from '../plugins/pluginIcons';
@@ -150,6 +151,9 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
   const confirmTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const shakeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tooltipTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const toolbarRef = useRef<HTMLDivElement | null>(null);
+
+  useToastBottomObstacle('bulk-toolbar', shouldRender && !isClosing, toolbarRef, 72, 16);
 
   // 处理可见性变化，播放动画后再卸载
   React.useEffect(() => {
@@ -286,6 +290,7 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
 
   return (
     <div
+      ref={toolbarRef}
       className={`fixed bottom-0 left-0 right-0 z-50 border-t border-subtle bg-floating shadow-elev-3 ${
         isClosing ? 'animate-slide-down' : 'animate-slide-up'
       } ${isShaking ? 'animate-shake' : ''}`}
