@@ -38,7 +38,7 @@ import {
   DialogTitle,
 } from '../ui/dialog';
 import { Checkbox } from '../ui/checkbox';
-import React, { useState, useCallback, useMemo, useEffect } from 'react';
+import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import {
   Trash2,
   AlertTriangle,
@@ -184,6 +184,17 @@ interface DataCleanupSuggestion {
   bgColor: string;
 }
 
+const isJsonFile = (file: File): boolean => {
+  const fileName = file.name.toLowerCase();
+  const mimeType = file.type.toLowerCase();
+  return (
+    fileName.endsWith('.json') ||
+    mimeType === 'application/json' ||
+    mimeType === 'text/json' ||
+    mimeType.endsWith('+json')
+  );
+};
+
 const MASKED_SECRET = '***';
 
 const isRealSecret = (value: unknown): value is string => (
@@ -321,6 +332,8 @@ export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({ t }) =
   const [showErrorMessage, setShowErrorMessage] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
+  const [isDragOver, setIsDragOver] = useState(false);
+  const dragDepthRef = useRef(0);
   const [importPreview, setImportPreview] = useState<{
     data: ExportData | null;
     isOpen: boolean;
@@ -760,16 +773,18 @@ export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({ t }) =
     }
   }, [addLog, showSuccess, showError, t]);
 
-  const handleImportFile = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
+  const processImportFile = useCallback((file: File) => {
+    if (!isJsonFile(file)) {
+      showError(t('dataManagementPanel.failed-to-parse-file-ensure-it-is-a-valid-json-f'));
+      return;
+    }
 
     const reader = new FileReader();
     reader.onload = (e) => {
       try {
         const content = e.target?.result as string;
         const data = JSON.parse(content) as ExportData;
-        
+
         if (!data.version || !data.data) {
           showError(t('dataManagementPanel.invalid-backup-file-format'));
           return;
@@ -780,9 +795,59 @@ export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({ t }) =
         showError(t('dataManagementPanel.failed-to-parse-file-ensure-it-is-a-valid-json-f'));
       }
     };
+    reader.onerror = () => {
+      showError(t('dataManagementPanel.failed-to-parse-file-ensure-it-is-a-valid-json-f'));
+    };
     reader.readAsText(file);
-    event.target.value = '';
   }, [showError, t]);
+
+  const handleImportFile = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      processImportFile(file);
+    }
+    event.target.value = '';
+  }, [processImportFile]);
+
+  const handleImportDragEnter = useCallback((event: React.DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepthRef.current += 1;
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = 'copy';
+    }
+    setIsDragOver(true);
+  }, []);
+
+  const handleImportDragOver = useCallback((event: React.DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = 'copy';
+    }
+    setIsDragOver(true);
+  }, []);
+
+  const handleImportDragLeave = useCallback((event: React.DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) {
+      setIsDragOver(false);
+    }
+  }, []);
+
+  const handleImportDrop = useCallback((event: React.DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepthRef.current = 0;
+    setIsDragOver(false);
+
+    const file = event.dataTransfer?.files?.[0];
+    if (!file) return;
+
+    processImportFile(file);
+  }, [processImportFile]);
 
   const importData = useCallback(async (selectedTypes: string[], mode: 'merge' | 'replace') => {
     if (!importPreview.data) return;
@@ -1826,7 +1891,18 @@ export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({ t }) =
                 <p className="text-label-sm text-secondary">{t('dataManagementPanel.import-data-from-json-file')}</p>
               </div>
             </div>
-            <div className="flex flex-1 flex-col items-center justify-center rounded-md border border-dashed border-default bg-sunken/50 p-6 text-center">
+            <div
+              onDragEnter={handleImportDragEnter}
+              onDragOver={handleImportDragOver}
+              onDragLeave={handleImportDragLeave}
+              onDrop={handleImportDrop}
+              data-drag-over={isDragOver ? 'true' : undefined}
+              className={`flex flex-1 flex-col items-center justify-center rounded-md border border-dashed p-6 text-center transition-colors duration-micro ease-out-subtle ${
+                isDragOver
+                  ? 'border-primary bg-accent-tint'
+                  : 'border-default bg-sunken/50'
+              }`}
+            >
               <Upload className="mx-auto mb-2 size-7 text-tertiary stroke-[1.5]" />
               <p className="mb-3 text-label-sm text-secondary">
                 {t('dataManagementPanel.click-to-select-or-drag-file-here')}
