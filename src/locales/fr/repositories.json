@@ -200,7 +200,8 @@
     "sync-scope-label": "Portée de synchronisation : {{scope}}",
     "sync-scope-stars-only": "Dépôts mis en favoris uniquement",
     "sync-scope-stars-and-lists": "Dépôts mis en favoris et GitHub Lists",
-    "change-scope": "Modifier la portée"
+    "change-scope": "Modifier la portée",
+    "foreground-keep-tab-open-hint": "Exécution au premier plan — gardez cet onglet ouvert et l’appareil actif"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Annuler la confirmation d'étoile",
@@ -242,7 +243,8 @@
     "ai-analysis-stopped-success-successcount-failed": "L'analyse de l'IA s'est arrêtée ! Succès : {{successCount}}, Échec : {{failedCount}}",
     "ai-analysis-completed-success-successcount-faile": "Analyse de l'IA terminée ! Succès : {{successCount}}, Échec : {{failedCount}} (Réponse moyenne : {{v3}} ms)",
     "bulk-ai-analysis-failed": "L'analyse de l'IA par lots a échoué",
-    "ai-analysis-failed-please-check-ai-configuration": "L'analyse de l'IA a échoué, veuillez vérifier la configuration de l'IA et la connexion réseau."
+    "ai-analysis-failed-please-check-ai-configuration": "L'analyse de l'IA a échoué, veuillez vérifier la configuration de l'IA et la connexion réseau.",
+    "foreground-execution-warning": "Remarque : l’analyse s’exécute au premier plan dans le navigateur. Fermer cet onglet, changer d’application ou mettre l’appareil en veille arrêtera l’opération. Les dépôts terminés sont enregistrés au fur et à mesure, et vous pourrez reprendre plus tard avec « Analyser non analysé »."
   },
   "useRepositoryCardActions": {
     "github-token-not-found-please-login-again": "Jeton GitHub introuvable, veuillez vous reconnecter.",

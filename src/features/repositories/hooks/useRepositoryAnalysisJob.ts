@@ -4,6 +4,7 @@ import { useShallow } from 'zustand/react/shallow';
 import type { Category, Repository } from '../../../types';
 import { useAppStore } from '../../../store/useAppStore';
 import { useDialog } from '../../../hooks/useDialog';
+import { useForegroundTaskGuard } from '../../../hooks/useForegroundTaskGuard';
 import { AIAnalysisOptimizer, type AnalysisResult } from '../../../services/aiAnalysisOptimizer';
 import { AIService } from '../../../services/aiService';
 import { createGitHubApiService } from '../../../services/githubApiFactory';
@@ -79,10 +80,13 @@ export const useRepositoryAnalysisJob = ({
   const isRunningRef = useRef(false);
   const isPausedRef = useRef(false);
   const stopRequestedRef = useRef(false);
+  const unsyncedCompletedCountRef = useRef(0);
   const mountedRef = useRef(true);
   const [isRunning, setIsRunning] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [progress, setProgress] = useState({ current: 0, total: 0 });
+
+  useForegroundTaskGuard(isRunning && !isPaused);
 
   const t = useT('repositories');
 
@@ -117,6 +121,12 @@ export const useRepositoryAnalysisJob = ({
     optimizer.pause();
     isPausedRef.current = true;
     setIsPaused(true);
+    if (unsyncedCompletedCountRef.current > 0) {
+      unsyncedCompletedCountRef.current = 0;
+      void Promise.resolve(forceSyncToBackend()).catch(() => {
+        // Best-effort flush on pause; autoSync retains dirty slices on failure.
+      });
+    }
     console.log('Analysis paused');
   }, []);
 
@@ -192,9 +202,10 @@ export const useRepositoryAnalysisJob = ({
       : scope === 'unanalyzed'
         ? (t('useRepositoryAnalysisJob.unanalyzed'))
         : (t('useRepositoryAnalysisJob.all'));
-    const confirmationMessage = scope === 'selected'
+    const baseConfirmationMessage = scope === 'selected'
       ? (t('useRepositoryAnalysisJob.will-analyze-v1-repositories-with-ai-this-may-ta', { v1: repositories.length }))
       : (t('useRepositoryAnalysisJob.will-analyze-v1-actiontext-repositories-with-ai', { v1: repositories.length, actionText: actionText }));
+    const confirmationMessage = `${baseConfirmationMessage}\n\n${t('useRepositoryAnalysisJob.foreground-execution-warning')}`;
 
     const confirmed = await confirm(
       t('useRepositoryAnalysisJob.ai-analysis-confirmation'),
@@ -208,6 +219,7 @@ export const useRepositoryAnalysisJob = ({
     stopRequestedRef.current = false;
     isPausedRef.current = false;
     isRunningRef.current = true;
+    unsyncedCompletedCountRef.current = 0;
     setLoading(true);
     setAnalysisProgress({ current: 0, total: repositories.length });
     if (mountedRef.current) {
@@ -243,6 +255,7 @@ export const useRepositoryAnalysisJob = ({
             analyzedAt: new Date().toISOString(),
           }));
           successCount += 1;
+          unsyncedCompletedCountRef.current += 1;
           return;
         }
 
@@ -251,6 +264,7 @@ export const useRepositoryAnalysisJob = ({
           error: result.error?.message || undefined,
         }));
         failedCount += 1;
+        unsyncedCompletedCountRef.current += 1;
       };
 
       await optimizer.analyzeRepositoriesPipelined(
@@ -270,7 +284,8 @@ export const useRepositoryAnalysisJob = ({
 
       const stats = optimizer.getStats();
       console.log('AI Analysis Stats:', stats);
-      if (syncOnComplete) {
+      if (syncOnComplete || unsyncedCompletedCountRef.current > 0) {
+        unsyncedCompletedCountRef.current = 0;
         await forceSyncToBackend();
       }
 
@@ -289,6 +304,12 @@ export const useRepositoryAnalysisJob = ({
       }
       return true;
     } catch (error) {
+      if (unsyncedCompletedCountRef.current > 0) {
+        unsyncedCompletedCountRef.current = 0;
+        await Promise.resolve(forceSyncToBackend()).catch(() => {
+          // Best-effort flush of completed items before surfacing the error.
+        });
+      }
       console.error(scope === 'selected' ? 'Bulk AI analysis failed:' : 'AI analysis failed:', error);
       toast(
         scope === 'selected'

@@ -200,7 +200,8 @@
     "sync-scope-label": "نطاق المزامنة: {{scope}}",
     "sync-scope-stars-only": "المستودعات المميزة بنجمة فقط",
     "sync-scope-stars-and-lists": "المستودعات المميزة بنجمة وقوائم GitHub",
-    "change-scope": "تغيير النطاق"
+    "change-scope": "تغيير النطاق",
+    "foreground-keep-tab-open-hint": "يعمل في المقدّمة — أبقِ هذا التبويب مفتوحاً والجهاز نشطاً"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "تأكيد إزالة النجمة",
@@ -242,7 +243,8 @@
     "ai-analysis-stopped-success-successcount-failed": "تم إيقاف تحليل الذكاء الاصطناعي! تم بنجاح: {{successCount}}، وفشل: {{failedCount}}",
     "ai-analysis-completed-success-successcount-faile": "اكتمل تحليل الذكاء الاصطناعي! تم بنجاح: {{successCount}}، وفشل: {{failedCount}} (المتوسط: {{v3}} مللي ثانية)",
     "bulk-ai-analysis-failed": "تعذّر التحليل الجماعي بالذكاء الاصطناعي",
-    "ai-analysis-failed-please-check-ai-configuration": "تعذّر تحليل الذكاء الاصطناعي. يرجى التحقق من تهيئة الذكاء الاصطناعي واتصال الشبكة."
+    "ai-analysis-failed-please-check-ai-configuration": "تعذّر تحليل الذكاء الاصطناعي. يرجى التحقق من تهيئة الذكاء الاصطناعي واتصال الشبكة.",
+    "foreground-execution-warning": "ملاحظة: يعمل التحليل في مقدّمة المتصفح. سيؤدي إغلاق هذا التبويب أو التبديل بين التطبيقات أو دخول الجهاز في وضع السكون إلى إيقاف العملية. يتم حفظ المستودعات المكتملة تدريجياً، ويمكنك المتابعة لاحقاً عبر «تحليل المستودعات غير المحلَّلة»."
   },
   "useRepositoryCardActions": {
     "github-token-not-found-please-login-again": "رمز الوصول لـ GitHub غير موجود. يرجى تسجيل الدخول مرة أخرى.",

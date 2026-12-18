@@ -200,7 +200,8 @@
     "sync-scope-label": "동기화 범위: {{scope}}",
     "sync-scope-stars-only": "스타 표시한 저장소만",
     "sync-scope-stars-and-lists": "스타 표시한 저장소 및 GitHub Lists",
-    "change-scope": "범위 변경"
+    "change-scope": "범위 변경",
+    "foreground-keep-tab-open-hint": "포그라운드 실행 중 — 이 탭을 열어 두고 절전 모드를 방지하세요"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "별표 확인 취소",
@@ -242,7 +243,8 @@
     "ai-analysis-stopped-success-successcount-failed": "AI 분석이 중지되었습니다! 성공: {{successCount}}, 실패: {{failedCount}}",
     "ai-analysis-completed-success-successcount-faile": "AI 분석 완료! 성공: {{successCount}}, 실패: {{failedCount}} (평균 응답: {{v3}}ms)",
     "bulk-ai-analysis-failed": "일괄 AI 분석 실패",
-    "ai-analysis-failed-please-check-ai-configuration": "AI 분석에 실패했습니다. AI 구성과 네트워크 연결을 확인해주세요."
+    "ai-analysis-failed-please-check-ai-configuration": "AI 분석에 실패했습니다. AI 구성과 네트워크 연결을 확인해주세요.",
+    "foreground-execution-warning": "안내: 분석은 브라우저 포그라운드에서 실행됩니다. 탭을 닫거나 다른 앱으로 전환하거나 기기가 절전 모드로 들어가면 중단됩니다. 완료된 저장소는 순차적으로 저장되므로 나중에 \"분석되지 않은 분석\"으로 이어서 진행할 수 있습니다."
   },
   "useRepositoryCardActions": {
     "github-token-not-found-please-login-again": "GitHub 토큰을 찾을 수 없습니다. 다시 로그인하세요.",
