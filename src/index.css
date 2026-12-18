@@ -2364,7 +2364,18 @@ button.ui-switch[data-state='checked'] .ui-switch-thumb {
   gap: var(--app-card-gap);
 }
 
-.app-repository-grid > .repository-card {
+.app-repository-grid.app-repository-grid--virtual {
+  display: block;
+}
+
+.app-repository-grid-row {
+  display: grid;
+  align-items: stretch;
+  gap: var(--app-card-gap);
+}
+
+.app-repository-grid > .repository-card,
+.app-repository-grid-row > .repository-card {
   display: flex;
   flex-direction: column;
 }
@@ -2573,8 +2584,10 @@ button.ui-switch[data-state='checked'] .ui-switch-thumb {
 }
 
 .app-repository-list > .ui-card,
+.app-repository-list .app-virtual-list-row > .ui-card,
 .app-flat-list > .ui-card,
 .app-flat-list > div > .ui-card,
+.app-flat-list .app-virtual-list-row > .ui-card,
 .app-fork-list > .ui-card {
   border: 0;
   border-bottom: 1px solid var(--border-subtle);
@@ -2584,8 +2597,10 @@ button.ui-switch[data-state='checked'] .ui-switch-thumb {
 }
 
 .app-repository-list > .ui-card:last-child,
+.app-repository-list .app-virtual-list-row[data-last-row="true"] > .ui-card,
 .app-flat-list > .ui-card:last-child,
 .app-flat-list > div:last-child > .ui-card,
+.app-flat-list .app-virtual-list-row[data-last-row="true"] > .ui-card,
 .app-fork-list > .ui-card:last-child {
   border-bottom: 0;
 }
@@ -2606,8 +2621,10 @@ button.ui-switch[data-state='checked'] .ui-switch-thumb {
    not sit directly under an .app-flat-list container (the timeline list above
    already matches them). */
 .app-repository-list > .ui-card:not(.bg-fill-selected):hover,
+.app-repository-list .app-virtual-list-row > .ui-card:not(.bg-fill-selected):hover,
 .app-flat-list > .ui-card:not(.bg-fill-selected):not(.bg-raised):hover,
 .app-flat-list > div > .ui-card:not(.bg-fill-selected):not(.bg-raised):hover,
+.app-flat-list .app-virtual-list-row > .ui-card:not(.bg-fill-selected):not(.bg-raised):hover,
 .app-fork-list > .ui-card:not(.bg-fill-selected):hover,
 .release-card:not(.is-expanded):hover {
   background: var(--fill-hover);

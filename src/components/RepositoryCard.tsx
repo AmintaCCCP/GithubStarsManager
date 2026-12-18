@@ -33,6 +33,7 @@ import { NO_LICENSE_SENTINEL, normalizeLicense } from '../utils/licenseFilter';
 import { isArchivedRepository } from '../utils/repositoryHealth';
 import { useRepositoryCardActions } from '../features/repositories/hooks/useRepositoryCardActions';
 import { useTranslatedDescription } from '../hooks/useTranslatedDescription';
+import { getViewportMetrics, subscribeViewportMetrics } from '../hooks/useViewportMetrics';
 import { Button } from './ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu';
 import { usePluginActions } from '../plugins/hooks/usePluginActions';
@@ -180,12 +181,20 @@ interface PluginActionRun {
 }
 
 const resolveActionSlotMetrics = () => {
-  const rootFontSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
-    || DEFAULT_ROOT_FONT_SIZE;
+  const rootFontSize = getViewportMetrics().rootFontSize || DEFAULT_ROOT_FONT_SIZE;
   return {
     width: ACTION_SLOT_WIDTH_REM * rootFontSize,
     gap: ACTION_SLOT_GAP_REM * rootFontSize,
   };
+};
+
+const areStringArraysEqual = (a?: string[], b?: string[]): boolean => {
+  if (a === b) return true;
+  if (!a || !b || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
 };
 
 const highlightCache = new Map<string, React.ReactNode>();
@@ -757,15 +766,12 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
     updateVisibleActionCount();
     const observer = new ResizeObserver(updateVisibleActionCount);
     if (overflowActionRowRef.current) observer.observe(overflowActionRowRef.current);
-    // Font scale writes an inline font-size on <html>; the row width stays the
-    // same, so ResizeObserver alone would not re-run the slot math.
-    const fontObserver = new MutationObserver(updateVisibleActionCount);
-    fontObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
-    window.addEventListener('resize', updateVisibleActionCount);
+    // Font scale writes an inline font-size on <html>; subscribe to the shared
+    // viewport metrics manager (single MutationObserver + resize listener).
+    const unsubscribeViewport = subscribeViewportMetrics(updateVisibleActionCount);
     return () => {
       observer.disconnect();
-      fontObserver.disconnect();
-      window.removeEventListener('resize', updateVisibleActionCount);
+      unsubscribeViewport();
     };
   }, [viewMode, primaryOverflowActionCount, selectionMode]);
 
@@ -1701,15 +1707,18 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
 
 // 使用 React.memo 优化，避免不必要的重渲染
 export const RepositoryCard = React.memo(RepositoryCardComponent, (prevProps, nextProps) => {
-  const allCategoriesEqual = 
-    prevProps.allCategories.length === nextProps.allCategories.length &&
-    prevProps.allCategories.every((cat, i) => {
-      const nextCat = nextProps.allCategories[i];
-      return nextCat && 
-             cat.id === nextCat.id && 
-             cat.name === nextCat.name && 
-             JSON.stringify(cat.keywords) === JSON.stringify(nextCat.keywords);
-    });
+  const allCategoriesEqual =
+    prevProps.allCategories === nextProps.allCategories ||
+    (prevProps.allCategories.length === nextProps.allCategories.length &&
+      prevProps.allCategories.every((cat, i) => {
+        const nextCat = nextProps.allCategories[i];
+        return (
+          nextCat &&
+          cat.id === nextCat.id &&
+          cat.name === nextCat.name &&
+          areStringArraysEqual(cat.keywords, nextCat.keywords)
+        );
+      }));
 
   return (
     prevProps.repository.id === nextProps.repository.id &&
