@@ -1,8 +1,8 @@
 # UI preview
 
-`.github/workflows/ui-preview.yml` shows reviewers what a pull request does to
-the UI. When a commit touches UI code (or the PR carries the `ui-preview`
-label), the workflow:
+`.github/workflows/ui-preview-build.yml` and `.github/workflows/ui-preview.yml`
+show reviewers what a pull request does to the UI. When a commit touches UI code
+(or the PR carries the `ui-preview` label), the two-workflow pipeline:
 
 1. **detect** decides whether the commit has UI adjustments and maps them to
    the exact affected pages.
@@ -57,12 +57,18 @@ label), the workflow:
        `GitHubTokenPermissions` reads the `login` namespace in both hosts,
        `login.json` changes also map to the settings token-guide dialog and
        both interaction variants.
-2. **build** checks out the PR and builds it with `npx vite build`; the
-   static bundle is uploaded as an artifact. **shoot** then runs on a clean
-   runner with zero PR code: it serves the downloaded bundle and runs
-   `shoot.mjs` with `--only <scenes>` — Playwright loads only the affected
-   scenes in fresh browser contexts seeded with demo data from
-   `fixtures/demo-state.json` and takes 2x screenshots.
+2. **build** (in `ui-preview-build.yml`, on `pull_request` with read-only
+   `contents: read` permissions) checks out the PR and builds it with
+   `npx vite build`; the static bundle (`ui-preview-dist`) and PR metadata
+   (`ui-preview-meta`, containing PR number, head SHA, and scenes) are uploaded
+   as artifacts. **shoot** (in `ui-preview.yml`, on `workflow_run`) then runs on
+   a clean runner with zero PR code: after validating `ui-preview-meta` against
+   the GitHub API and the triggering `workflow_run` head commit, it serves the
+   downloaded bundle and runs `shoot.mjs` with `--only <scenes>` — Playwright
+   loads only the affected scenes in fresh browser contexts seeded with demo
+   data from `fixtures/demo-state.json` and takes 2x screenshots. If `detect`
+   returned `ui=false` on a non-UI PR, `ui-preview-meta` is not uploaded and
+   `workflow_run` skips shooting cleanly.
 3. **publish** pushes the screenshots to the `ui-previews` branch under
    `pr-<n>/<sha>/` and upserts a single PR comment (located by the
    `<!-- ui-preview:begin -->` marker) embedding them. New commits replace the
@@ -160,16 +166,25 @@ never leaves the browser.
 
 ## Security model
 
-- `pull_request_target` is required to cover fork PRs, so the pipeline is
-  split three ways: **build** runs the PR's code (`npm ci`, `vite build`) and
-  holds no secrets and no write permissions — its only output is the static
-  web bundle; **shoot** never executes PR code (tools from the default
-  branch, bundle from an artifact), so PR scripts cannot touch the recorder,
-  its browser, or the screenshots; **publish** can write but only ever runs
-  scripts from the default branch. Checking out the fork head needs
-  `allow-unsafe-pr-checkout: true` (actions/checkout ≥ v7 refuses it
-  otherwise); it is safe here precisely because the build job has nothing to
-  steal and nothing it could modify.
+- The pipeline avoids `pull_request_target` and `allow-unsafe-pr-checkout: true`
+  entirely by splitting across a `pull_request` / `workflow_run` trust boundary:
+  - **`.github/workflows/ui-preview-build.yml` (`pull_request`)** runs `detect`
+    (checking out `.github/ui-preview` from the default branch) and `build`
+    (`npm ci`, `vite build` on PR code) with read-only `contents: read`
+    permissions and no secrets. Its only outputs are the static `ui-preview-dist`
+    bundle and `ui-preview-meta` JSON artifact.
+  - **`.github/workflows/ui-preview.yml` (`workflow_run` / `workflow_dispatch`)**
+    runs on the default branch. Before shooting or publishing, `prepare` checks
+    whether `ui-preview-meta` and `ui-preview-dist` were uploaded (skipping
+    cleanly on non-UI PRs) and validates the PR number, head SHA, and scene list
+    in `ui-preview-meta` against both `github.event.workflow_run.head_sha` and
+    the GitHub Pull Requests API (`pulls/<pr>.head.sha`, `state === 'open'`) so
+    a fork PR cannot spoof metadata to target another pull request.
+  - **shoot** never executes PR code (tools from the default branch, bundle from
+    an artifact, read-only `actions: read` permission), so PR scripts cannot
+    touch the recorder, its browser, or the screenshots; **publish** holds
+    `contents: write` and `pull-requests: write` and only runs default-branch
+    scripts.
 - The shots directory is recreated empty on every run and `publish.mjs`
   accepts only file names shoot.mjs produces, verifies the complete PNG
   structure (chunk chain, CRCs, sane IHDR, IEND) and enforces per-file and

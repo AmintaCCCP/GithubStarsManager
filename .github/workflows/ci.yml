@@ -116,6 +116,24 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      - name: Lint GitHub Actions workflows
+        env:
+          # Bump deliberately: the version is pinned and checksum-verified.
+          ACTIONLINT_VERSION: '1.7.12'
+        run: |
+          workdir="$(mktemp -d)"
+          trap 'rm -rf "$workdir"' EXIT
+          curl -sSfL -o "$workdir/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -sSfL -o "$workdir/actionlint_${ACTIONLINT_VERSION}_checksums.txt" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_checksums.txt"
+          (
+            cd "$workdir"
+            grep "actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" "actionlint_${ACTIONLINT_VERSION}_checksums.txt" | sha256sum --check --status
+            tar -xzf "actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" actionlint
+          )
+          "$workdir/actionlint" -shellcheck= -ignore 'unexpected key "queue" for "concurrency" section'
+
   audit:
     name: Dependency audit
     needs: changes
