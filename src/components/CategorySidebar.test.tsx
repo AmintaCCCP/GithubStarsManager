@@ -66,12 +66,21 @@ const storeState = {
 
 const mockUseAppStore = vi.mocked(useAppStore);
 
-const renderSidebar = (repositories: Repository[] = []) => {
+const renderSidebar = (
+  repositories: Repository[] = [],
+  options?: {
+    mobileOpen?: boolean;
+    onMobileOpenChange?: (open: boolean) => void;
+    onCategorySelect?: (category: string) => void;
+  },
+) => {
   const utils = render(
     <CategorySidebar
       repositories={repositories}
       selectedCategory="cat-b"
-      onCategorySelect={vi.fn()}
+      onCategorySelect={options?.onCategorySelect ?? vi.fn()}
+      mobileOpen={options?.mobileOpen}
+      onMobileOpenChange={options?.onMobileOpenChange}
     />
   );
   return utils;
@@ -100,18 +109,28 @@ afterEach(() => {
 });
 
 describe('CategorySidebar add-category placement (three layouts)', () => {
-  it('移动端：添加分类按钮唯一且位于分类集合操作行', () => {
+  it('移动端：侧栏收进左侧抽屉，打开后显示添加分类按钮并在选择后自动关闭', () => {
     stubViewport(768);
+    const onCategorySelect = vi.fn();
+    const onMobileOpenChange = vi.fn();
 
-    renderSidebar();
+    renderSidebar([], { mobileOpen: false, onCategorySelect, onMobileOpenChange });
+    expect(screen.queryByRole('dialog')).toBeNull();
 
-    const categoryRegion = screen.getByRole('region', { name: '仓库分类' });
+    renderSidebar([], { mobileOpen: true, onCategorySelect, onMobileOpenChange });
+
+    const dialog = screen.getByRole('dialog');
+    const categoryRegion = within(dialog).getByRole('region', { name: '仓库分类' });
     const addButtons = within(categoryRegion).getAllByRole('button', { name: '添加分类' });
     expect(addButtons).toHaveLength(1);
     const collectionRow = addButtons[0].closest('.app-collection-row');
     expect(collectionRow).not.toBeNull();
     expect(within(collectionRow as HTMLElement).getByText('仓库分类')).toBeTruthy();
     expect(within(collectionRow as HTMLElement).getByText('2')).toBeTruthy();
+
+    fireEvent.click(within(categoryRegion).getByRole('button', { name: /分类C/ }));
+    expect(onCategorySelect).toHaveBeenCalledWith('cat-c');
+    expect(onMobileOpenChange).toHaveBeenCalledWith(false);
   });
 
   it('桌面态：添加分类按钮唯一且位于分类集合操作行，不在顶部工具行', () => {

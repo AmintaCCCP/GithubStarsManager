@@ -24,17 +24,23 @@ import { buildActiveReleaseSourceIndex, isRepositoryTrackedInIndex } from '../ut
 import { useDialog } from '../hooks/useDialog';
 import { CategoryGlyph } from './CategoryGlyph';
 import { ContextSidebarBody } from './ContextSidebarBody';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from './ui/sheet';
+import { useIsMobile } from '../hooks/useIsMobile';
 
 interface CategorySidebarProps {
   repositories: Repository[];
   selectedCategory: string;
   onCategorySelect: (category: string) => void;
+  mobileOpen?: boolean;
+  onMobileOpenChange?: (open: boolean) => void;
 }
 
 export const CategorySidebar: React.FC<CategorySidebarProps> = ({
   repositories,
   selectedCategory,
-  onCategorySelect
+  onCategorySelect,
+  mobileOpen,
+  onMobileOpenChange,
 }) => {
   const {
     customCategories,
@@ -102,26 +108,29 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
   // 用于防止拖拽后触发点击的标志
   const justDroppedRef = useRef(false);
   const dropTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // isMobile 初始值从 window.innerWidth 同步获取（SSR安全）
-  const [isMobile, setIsMobile] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    return window.innerWidth < 1024;
-  });
+  const isMobile = useIsMobile();
+  const [uncontrolledMobileOpen, setUncontrolledMobileOpen] = useState(false);
+  const isMobileDrawerOpen = mobileOpen ?? uncontrolledMobileOpen;
+  const setMobileDrawerOpen = useCallback((nextOpen: boolean) => {
+    if (onMobileOpenChange) {
+      onMobileOpenChange(nextOpen);
+    } else {
+      setUncontrolledMobileOpen(nextOpen);
+    }
+  }, [onMobileOpenChange]);
+
   // 分类列表滚动容器的 ref
   const categoryListRef = useRef<HTMLDivElement>(null);
   // 滚动条显示定时器 ref
   const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isScrolling, setIsScrolling] = useState(false);
 
-  // 检测屏幕尺寸
+  // 视口切换回桌面端时自动关闭移动端抽屉
   useEffect(() => {
-    const checkMobile = () => {
-      setIsMobile(window.innerWidth < 1024);
-    };
-    checkMobile();
-    window.addEventListener('resize', checkMobile);
-    return () => window.removeEventListener('resize', checkMobile);
-  }, []);
+    if (!isMobile && isMobileDrawerOpen) {
+      setMobileDrawerOpen(false);
+    }
+  }, [isMobile, isMobileDrawerOpen, setMobileDrawerOpen]);
 
   // 处理分类列表滚动事件
   const handleCategoryScroll = useCallback(() => {
@@ -194,6 +203,9 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
   }, [categoryCounts]);
 
   const handleAddCategory = () => {
+    if (isMobile) {
+      setMobileDrawerOpen(false);
+    }
     setIsCreatingCategory(true);
     setEditingCategory(null);
     setEditModalOpen(true);
@@ -342,6 +354,9 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
       analysisFailed: undefined,
     });
     onCategorySelect(categoryId);
+    if (isMobile) {
+      setMobileDrawerOpen(false);
+    }
   };
 
   const handleQuickAccess = (mode: 'all' | 'subscribed' | 'needs-review') => {
@@ -368,6 +383,9 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
     if (mode === 'all') {
       setSearchFilters?.(resetFilters);
       onCategorySelect('all');
+      if (isMobile) {
+        setMobileDrawerOpen(false);
+      }
       return;
     }
     setSearchFilters?.({
@@ -377,180 +395,187 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
         : { isAnalyzed: false }),
     });
     onCategorySelect('all');
+    if (isMobile) {
+      setMobileDrawerOpen(false);
+    }
   };
 
-  return (
-    <aside data-context-sidebar="repositories" aria-label={t('categorySidebar.categories')} className="w-full lg:w-auto lg:self-stretch">
-      {/* 移动端：始终显示完整侧栏 */}
-      {isMobile ? (
-        <section aria-label={t('categorySidebar.categories')} className="context-sidebar-section">
-          <div className="app-side-section">
-            <p className="app-section-label app-side-group-label text-label-sm font-medium text-tertiary">
-              {t('categorySidebar.quick-access')}
-            </p>
-            <div className="app-side-list">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => handleQuickAccess('all')}
-                aria-pressed={activeQuickAccess === 'all'}
-                onDragOver={(event) => {
-                  event.preventDefault();
-                  setDragOverCategoryId('all');
-                }}
-                onDragLeave={() => {
-                  if (dragOverCategoryId === 'all') setDragOverCategoryId(null);
-                }}
-                onDrop={(event) => {
-                  const allCategory = allCategories.find((category) => category.id === 'all');
-                  if (allCategory) void handleDropOnCategory(event, allCategory);
-                }}
-                title={isRepoDragging ? t('categorySidebar.drop-here-to-remove-category') : undefined}
-                className={`app-side-item !h-row-sidebar !rounded-sm !font-normal justify-between text-left ${
-                  isRepoDragging
-                    ? '!bg-warning-tint !text-warning'
-                    : activeQuickAccess === 'all'
-                      ? '!bg-fill-selected !text-foreground'
-                      : 'text-secondary hover:bg-fill-hover hover:text-foreground'
-                }`}
-              >
-                <span className="app-side-item-label">
-                  {isRepoDragging ? <Undo2 className="size-4" /> : <Layers3 className="size-4" />}
-                  <span>{isRepoDragging ? t('categorySidebar.uncategorize') : t('categorySidebar.all-repositories')}</span>
-                </span>
-                {repositories.length > 0 && (
-                  <span className="app-side-count tabular-nums">{repositories.length}</span>
-                )}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => handleQuickAccess('subscribed')}
-                aria-pressed={activeQuickAccess === 'subscribed'}
-                className={`app-side-item !h-row-sidebar !rounded-sm !font-normal justify-between text-left ${
-                  activeQuickAccess === 'subscribed'
-                    ? '!bg-fill-selected !text-foreground'
-                    : 'text-secondary hover:bg-fill-hover hover:text-foreground'
-                }`}
-              >
-                <span className="app-side-item-label">
-                  <BellRing className="size-4" />
-                  <span>{t('searchBar.subscribed-to-releases')}</span>
-                </span>
-                {subscribedRepoCount > 0 && (
-                  <span className="app-side-count tabular-nums">{subscribedRepoCount}</span>
-                )}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => handleQuickAccess('needs-review')}
-                aria-pressed={activeQuickAccess === 'needs-review'}
-                className={`app-side-item !h-row-sidebar !rounded-sm !font-normal justify-between text-left ${
-                  activeQuickAccess === 'needs-review'
-                    ? '!bg-fill-selected !text-foreground'
-                    : 'text-secondary hover:bg-fill-hover hover:text-foreground'
-                }`}
-              >
-                <span className="app-side-item-label">
-                  <Sparkles className="size-4" />
-                  <span>{t('categorySidebar.needs-review')}</span>
-                </span>
-                {needsReviewCount > 0 && (
-                  <span className="app-side-count tabular-nums">{needsReviewCount}</span>
-                )}
-              </Button>
-            </div>
-          </div>
-
-          <div className="mx-2 my-1 h-px bg-separator" />
-
-          <div className="app-side-section">
-            <div className="app-collection-row">
-              <div className="flex items-center gap-2">
-                <h2 className="app-section-label text-label-sm font-medium text-tertiary">
-                  {t('categorySidebar.categories')}
-                </h2>
-                {navigableCategories.length > 0 && (
-                  <span className="app-side-count shrink-0 tabular-nums">
-                    {navigableCategories.length}
-                  </span>
-                )}
-              </div>
-              <Button
-                variant="ghost"
-                onClick={handleAddCategory}
-                size="icon"
-                className="linear-icon-button size-control-sm rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground"
-                title={t('categorySidebar.add-category')}
-                aria-label={t('categorySidebar.add-category')}
-              >
-                <Plus className="size-3.5" />
-              </Button>
-            </div>
-
-            <div className="app-category-strip">
-              {navigableCategories.map(category => {
-                const count = getCategoryCount(category);
-                const isSelected = selectedCategory === category.id;
-                const isDragTarget = dragOverCategoryId === category.id;
-
-                return (
-                  <div
-                    key={category.id}
-                    className="group shrink-0"
-                    onDragOver={(event) => {
-                      event.preventDefault();
-                      setDragOverCategoryId(category.id);
-                    }}
-                    onDragLeave={() => {
-                      if (dragOverCategoryId === category.id) {
-                        setDragOverCategoryId(null);
-                      }
-                    }}
-                    onDrop={(event) => handleDropOnCategory(event, category)}
-                  >
+  if (isMobile) {
+    return (
+      <>
+        <Sheet open={isMobileDrawerOpen} onOpenChange={setMobileDrawerOpen}>
+          <SheetContent
+            side="left"
+            closeLabel={t('syncModeChoiceModal.close')}
+            aria-describedby={undefined}
+            className="flex w-[min(86vw,320px)] max-w-xs flex-col gap-0 bg-navigator p-0"
+            closeClassName="top-2 right-2 size-9"
+          >
+            <SheetHeader className="min-h-[48px] justify-center border-b border-subtle px-4 py-2.5 pr-12">
+              <SheetTitle className="app-side-title !text-label-lg !font-semibold">
+                {t('categorySidebar.categories')}
+              </SheetTitle>
+            </SheetHeader>
+            <ContextSidebarBody className="flex-1">
+              <section aria-label={t('categorySidebar.categories')} className="context-sidebar-section !p-0">
+                <div className="app-side-section">
+                  <p className="app-section-label app-side-group-label text-label-sm font-medium text-tertiary">
+                    {t('categorySidebar.quick-access')}
+                  </p>
+                  <div className="app-side-list">
                     <Button
                       variant="ghost"
-                      onClick={() => handleCategoryClick(category.id)}
                       size="sm"
-                      className={`app-side-item app-category-pill relative !h-row-sidebar !rounded-sm !font-normal justify-between text-left ${
-                        isDragTarget
-                          ? '!bg-success-tint !text-status-green ring-1 ring-status-green/30'
-                          : isSelected
-                            ? '!bg-fill-selected !text-foreground'
-                            : 'text-secondary hover:bg-fill-hover hover:text-foreground'
+                      onClick={() => handleQuickAccess('all')}
+                      aria-pressed={activeQuickAccess === 'all'}
+                      className={`app-side-item !min-h-9 !rounded-sm !font-normal justify-between text-left ${
+                        activeQuickAccess === 'all'
+                          ? '!bg-fill-selected !text-foreground'
+                          : 'text-secondary hover:bg-fill-hover hover:text-foreground'
                       }`}
-                      title={t('categorySidebar.drag-hint', { name: category.name })}
-                      aria-pressed={isSelected}
-                      aria-current={isSelected ? 'page' : undefined}
                     >
                       <span className="app-side-item-label">
-                        <CategoryGlyph
-                          icon={category.icon}
-                          name={category.name}
-                          categoryId={category.id}
-                        />
-                        <span className="truncate">{category.name}</span>
+                        <Layers3 className="size-4" />
+                        <span>{t('categorySidebar.all-repositories')}</span>
                       </span>
-                      {(count > 0 || isDragTarget) && (
-                        <span
-                          className={`app-side-count shrink-0 tabular-nums ${
-                            isDragTarget ? '!text-status-green' : ''
-                          }`}
-                        >
-                          {count}
-                        </span>
+                      {repositories.length > 0 && (
+                        <span className="app-side-count tabular-nums">{repositories.length}</span>
+                      )}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleQuickAccess('subscribed')}
+                      aria-pressed={activeQuickAccess === 'subscribed'}
+                      className={`app-side-item !min-h-9 !rounded-sm !font-normal justify-between text-left ${
+                        activeQuickAccess === 'subscribed'
+                          ? '!bg-fill-selected !text-foreground'
+                          : 'text-secondary hover:bg-fill-hover hover:text-foreground'
+                      }`}
+                    >
+                      <span className="app-side-item-label">
+                        <BellRing className="size-4" />
+                        <span>{t('searchBar.subscribed-to-releases')}</span>
+                      </span>
+                      {subscribedRepoCount > 0 && (
+                        <span className="app-side-count tabular-nums">{subscribedRepoCount}</span>
+                      )}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleQuickAccess('needs-review')}
+                      aria-pressed={activeQuickAccess === 'needs-review'}
+                      className={`app-side-item !min-h-9 !rounded-sm !font-normal justify-between text-left ${
+                        activeQuickAccess === 'needs-review'
+                          ? '!bg-fill-selected !text-foreground'
+                          : 'text-secondary hover:bg-fill-hover hover:text-foreground'
+                      }`}
+                    >
+                      <span className="app-side-item-label">
+                        <Sparkles className="size-4" />
+                        <span>{t('categorySidebar.needs-review')}</span>
+                      </span>
+                      {needsReviewCount > 0 && (
+                        <span className="app-side-count tabular-nums">{needsReviewCount}</span>
                       )}
                     </Button>
                   </div>
-                );
-              })}
+                </div>
+
+                <div className="mx-2 my-1.5 h-px bg-separator" />
+
+                <div className="app-side-section">
+                  <div className="app-collection-row">
+                    <div className="flex items-center gap-2">
+                      <h2 className="app-section-label text-label-sm font-medium text-tertiary">
+                        {t('categorySidebar.categories')}
+                      </h2>
+                      {navigableCategories.length > 0 && (
+                        <span className="app-side-count shrink-0 tabular-nums">
+                          {navigableCategories.length}
+                        </span>
+                      )}
+                    </div>
+                    <Button
+                      variant="ghost"
+                      onClick={handleAddCategory}
+                      size="icon"
+                      className="linear-icon-button size-9 rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground"
+                      title={t('categorySidebar.add-category')}
+                      aria-label={t('categorySidebar.add-category')}
+                    >
+                      <Plus className="size-3.5" />
+                    </Button>
+                  </div>
+
+                  <div className="app-side-list">
+                    {navigableCategories.map(category => {
+                      const count = getCategoryCount(category);
+                      const isSelected = selectedCategory === category.id;
+
+                      return (
+                        <Button
+                          key={category.id}
+                          variant="ghost"
+                          onClick={() => handleCategoryClick(category.id)}
+                          size="sm"
+                          className={`app-side-item relative !min-h-9 w-full !rounded-sm !font-normal justify-between text-left ${
+                            isSelected
+                              ? '!bg-fill-selected !text-foreground'
+                              : 'text-secondary hover:bg-fill-hover hover:text-foreground'
+                          }`}
+                          aria-pressed={isSelected}
+                          aria-current={isSelected ? 'page' : undefined}
+                        >
+                          <span className="app-side-item-label min-w-0 flex-1">
+                            <CategoryGlyph
+                              icon={category.icon}
+                              name={category.name}
+                              categoryId={category.id}
+                            />
+                            <span className="truncate">{category.name}</span>
+                          </span>
+                          {count > 0 && (
+                            <span className="app-side-count shrink-0 tabular-nums">
+                              {count}
+                            </span>
+                          )}
+                        </Button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </section>
+            </ContextSidebarBody>
+            <div className="context-sidebar-foot border-t border-subtle px-gutter py-2.5">
+              {lastSync && !isSyncingStars && !isSyncingCategories && !hasCategorySyncFailure && (
+                <div className="app-side-foot-status">
+                  <span className="app-status-dot" aria-hidden="true" />
+                  <span>{t('categorySidebar.synced')}</span>
+                </div>
+              )}
+              <div className="app-side-foot-meta">
+                <span>{t('categorySidebar.repository-count', { count: repositories.length })}</span>
+                {lastSync && !isSyncingStars && !isSyncingCategories && !hasCategorySyncFailure && <CheckCircle2 className="size-3.5" aria-hidden="true" />}
+              </div>
             </div>
-          </div>
-        </section>
-      ) : (
-        <div className="app-category-sidebar-shell relative flex shrink-0">
+          </SheetContent>
+        </Sheet>
+
+        <CategoryEditModal
+          isOpen={editModalOpen}
+          onClose={handleCloseModal}
+          category={editingCategory}
+          isCreating={isCreatingCategory}
+        />
+      </>
+    );
+  }
+
+  return (
+    <aside data-context-sidebar="repositories" aria-label={t('categorySidebar.categories')} className="w-full lg:w-auto lg:self-stretch">
+      <div className="app-category-sidebar-shell relative flex shrink-0">
           <div className="linear-sidebar relative w-(--app-sidebar-width) overflow-visible">
             <div className="context-sidebar-head !min-h-[44px] !px-gutter !pt-3 !pb-1.5">
               <h2 className="app-side-title !text-label-lg !font-semibold">
@@ -783,7 +808,6 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
             </div>
           </div>
         </div>
-      )}
 
       <CategoryEditModal
         isOpen={editModalOpen}

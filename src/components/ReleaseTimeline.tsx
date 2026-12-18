@@ -4,6 +4,19 @@ import { Input } from './ui/input';
 import { Button } from './ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Switch } from './ui/switch';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from './ui/sheet';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu';
+import { useIsMobile } from '../hooks/useIsMobile';
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import {
   Package,
@@ -27,6 +40,7 @@ import {
   SlidersHorizontal,
   CheckCircle2,
   FolderGit2,
+  MoreHorizontal,
 } from 'lucide-react';
 import { AssetFilter, Release, ReleaseSourceId, Repository } from '../types';
 import { useReleaseTimelineActions } from '../features/releases/hooks/useReleaseTimelineActions';
@@ -736,6 +750,21 @@ export const ReleaseTimeline: React.FC = () => {
 
 
 
+  const isMobile = useIsMobile();
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isMobile && mobileFiltersOpen) {
+      setMobileFiltersOpen(false);
+    }
+  }, [isMobile, mobileFiltersOpen]);
+
+  const activeMobileFilterCount =
+    (releaseShowMode === 'unread' ? 1 : 0) +
+    (releaseLatestMode === 'latest' ? 1 : 0) +
+    selectedFilters.length +
+    (releaseSourceRepoFilter ? 1 : 0);
+
   // Filter handlers - 使用全局状态
   const handleFilterToggle = (filterId: string) => {
     toggleReleaseSelectedFilter(filterId);
@@ -750,11 +779,17 @@ export const ReleaseTimeline: React.FC = () => {
   const handleShowModeChange = (mode: 'all' | 'unread') => {
     setReleaseShowMode(mode);
     setCurrentPage(1);
+    if (isMobile) {
+      setMobileFiltersOpen(false);
+    }
   };
 
   const handleLatestModeChange = (mode: 'all' | 'latest') => {
     setReleaseLatestMode(mode);
     setCurrentPage(1);
+    if (isMobile) {
+      setMobileFiltersOpen(false);
+    }
   };
 
   const handlePageChange = (page: number) => {
@@ -936,21 +971,171 @@ export const ReleaseTimeline: React.FC = () => {
     </div>
   );
 
-  const releaseContextSidebar = (
-    <aside
-      data-context-sidebar="releases"
-      aria-label={t('releaseTimeline.release')}
-      className="context-sidebar w-full shrink-0 lg:w-(--app-sidebar-width) lg:self-start"
+  const mobileReleaseStickyHeader = (
+    <div
+      className="sticky top-[44px] z-30 border-b border-subtle bg-navigator/95 px-3 pt-1.5 pb-2 backdrop-blur-sm"
+      data-testid="mobile-releases-toolbar"
     >
-      <div className="context-sidebar-head">
-        <div>
-          <p className="app-side-eyebrow">{t('releaseTimeline.inbox-label')}</p>
-          <h3 className="app-side-title">
-            {t('releaseTimeline.filters')}
-          </h3>
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <h1 className="m-0 flex min-w-0 items-baseline gap-1.5 truncate text-[15px] font-semibold leading-5 tracking-[-0.011em] text-foreground">
+          <span className="truncate">{t('releaseTimeline.release-timeline')}</span>
+          {subscribedReleases.length > 0 && (
+            <>
+              <span className="shrink-0 text-label-sm font-normal text-tertiary" aria-hidden="true">·</span>
+              <span className="shrink-0 text-label-sm font-normal text-tertiary tabular-nums">
+                {visibleResultCount}
+              </span>
+            </>
+          )}
+        </h1>
+        {unreadCount > 0 && (
+          <span className="shrink-0 text-label-sm text-accent-text tabular-nums">
+            {unreadCount} {t('releaseTimeline.unread')}
+          </span>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="md"
+            aria-expanded={mobileFiltersOpen}
+            aria-label={t('releaseTimeline.filters')}
+            onClick={() => setMobileFiltersOpen(true)}
+            className={`h-9 min-h-9 shrink-0 gap-1.5 rounded-md px-2.5 text-label font-medium ${
+              activeMobileFilterCount > 0
+                ? 'bg-accent-tint text-accent-text shadow-[0_0_0_1px_var(--accent-tint-strong)] hover:bg-accent-tint-strong hover:text-accent-text'
+                : 'text-secondary hover:text-foreground'
+            }`}
+          >
+            <SlidersHorizontal className="size-3.5 shrink-0" aria-hidden="true" />
+            <span>{t('app:searchBar.filters')}</span>
+            {activeMobileFilterCount > 0 && (
+              <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-xs bg-accent-solid px-1 text-caption text-on-accent tabular-nums">
+                {activeMobileFilterCount}
+              </span>
+            )}
+          </Button>
+
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-tertiary" aria-hidden="true" />
+            <Input
+              type="text"
+              placeholder={t('releaseTimeline.search-releases')}
+              value={searchQuery}
+              onChange={(e) => {
+                setReleaseSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="h-9 min-h-9 w-full pl-8 pr-8 text-label"
+            />
+            {searchQuery && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => {
+                  setReleaseSearchQuery('');
+                  setCurrentPage(1);
+                }}
+                aria-label={t('releaseTimeline.clear-search')}
+                className="absolute right-1 top-1/2 -translate-y-1/2 text-tertiary hover:text-foreground"
+              >
+                <X className="size-3.5" />
+              </Button>
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-2">
+          <Select
+            value={viewMode}
+            onValueChange={(value) => {
+              if (value === 'timeline' || value === 'repository') {
+                setReleaseViewMode(value);
+                setCurrentPage(1);
+              }
+            }}
+          >
+            <SelectTrigger
+              aria-label={t('releaseTimeline.view-mode')}
+              className="!h-9 min-h-9 w-auto min-w-[132px] max-w-[172px] px-2.5 text-label"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="timeline">{t('releaseTimeline.timeline-view')}</SelectItem>
+              <SelectItem value="repository">{t('releaseTimeline.repository-view')}</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            {activeReleaseRepoCount > 0 && (
+              <Button
+                variant="primary"
+                onClick={handleRefresh}
+                disabled={releaseIsRefreshing}
+                className="h-9 min-h-9 gap-1.5 px-3"
+              >
+                <RefreshCw className={`size-3.5 ${releaseIsRefreshing ? 'animate-spin' : ''}`} />
+                <span>{releaseIsRefreshing ? t('releaseTimeline.refreshing') : t('releaseTimeline.refresh')}</span>
+              </Button>
+            )}
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  aria-label={t('repositories:repositoryCard.more-actions')}
+                  title={t('repositories:repositoryCard.more-actions')}
+                  className="size-9 min-h-9 min-w-9 shrink-0 rounded-md text-secondary hover:text-foreground"
+                >
+                  <MoreHorizontal className="size-4" aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuCheckboxItem
+                  checked={includePreRelease}
+                  disabled={activeReleaseRepoCount === 0}
+                  onCheckedChange={(checked) => setIncludePreRelease(Boolean(checked))}
+                >
+                  {t('releaseTimeline.include-pre-release')}
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuItem
+                  disabled={isMarkingAllRead || unreadCount === 0}
+                  onSelect={() => { void handleMarkAllRead(); }}
+                >
+                  <CheckCircle className="size-4" aria-hidden="true" />
+                  <span>{t('releaseTimeline.mark-all-read')}</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>{t('releaseTimeline.items-per-page')}</DropdownMenuLabel>
+                <DropdownMenuRadioGroup
+                  value={String(itemsPerPage)}
+                  onValueChange={(value) => {
+                    setItemsPerPage(Number(value));
+                    setCurrentPage(1);
+                  }}
+                >
+                  <DropdownMenuRadioItem value="20">20</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="50">50</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="100">100</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="200">200</DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
       </div>
-      <ContextSidebarBody>
+    </div>
+  );
+
+  const releaseSidebarBody = (
+      <ContextSidebarBody className={isMobile ? 'flex-1' : undefined}>
         <section className="app-side-section" aria-label={t('releaseTimeline.inbox-section')}>
           <p className="app-section-label app-side-group-label">
             {t('releaseTimeline.inbox-section')}
@@ -1056,7 +1241,10 @@ export const ReleaseTimeline: React.FC = () => {
               </Button>
               <Button
                 ref={sourceSettingsButtonRef}
-                onClick={() => setIsReleaseSourceSettingsOpen(true)}
+                onClick={() => {
+                  if (isMobile) setMobileFiltersOpen(false);
+                  setIsReleaseSourceSettingsOpen(true);
+                }}
                 variant="ghost"
                 size="icon"
                 className="linear-icon-button"
@@ -1147,6 +1335,7 @@ export const ReleaseTimeline: React.FC = () => {
                             : repoName
                         );
                         setCurrentPage(1);
+                        if (isMobile) setMobileFiltersOpen(false);
                       }}
                       aria-pressed={isSelected}
                       className="app-side-item w-full min-w-0 justify-between"
@@ -1170,6 +1359,7 @@ export const ReleaseTimeline: React.FC = () => {
                       size="icon"
                       onClick={(event) => {
                         unsubscribeTriggerRef.current = event.currentTarget;
+                        if (isMobile) setMobileFiltersOpen(false);
                         setUnsubscribeTarget(entry);
                       }}
                       className="linear-icon-button app-side-source-delete hover:text-destructive"
@@ -1185,6 +1375,9 @@ export const ReleaseTimeline: React.FC = () => {
           )}
         </section>
       </ContextSidebarBody>
+  );
+
+  const releaseSidebarFoot = (
       <div className="context-sidebar-foot">
         <div className="app-side-foot-status">
           <span className="app-status-dot" aria-hidden="true" />
@@ -1195,6 +1388,43 @@ export const ReleaseTimeline: React.FC = () => {
           {lastRefreshTime && <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />}
         </div>
       </div>
+  );
+
+  const releaseContextSidebar = isMobile ? (
+    <Sheet open={mobileFiltersOpen} onOpenChange={setMobileFiltersOpen}>
+      <SheetContent
+        side="left"
+        closeLabel={tApp('syncModeChoiceModal.close')}
+        aria-describedby={undefined}
+        className="flex w-[min(86vw,320px)] max-w-xs flex-col gap-0 bg-navigator p-0"
+        closeClassName="top-2 right-2 size-9"
+      >
+        <SheetHeader className="min-h-[48px] justify-center border-b border-subtle px-4 py-2.5 pr-12">
+          <p className="app-side-eyebrow">{t('releaseTimeline.inbox-label')}</p>
+          <SheetTitle className="app-side-title !text-label-lg !font-semibold">
+            {t('releaseTimeline.filters')}
+          </SheetTitle>
+        </SheetHeader>
+        {releaseSidebarBody}
+        {releaseSidebarFoot}
+      </SheetContent>
+    </Sheet>
+  ) : (
+    <aside
+      data-context-sidebar="releases"
+      aria-label={t('releaseTimeline.release')}
+      className="context-sidebar w-full shrink-0 lg:w-(--app-sidebar-width) lg:self-start"
+    >
+      <div className="context-sidebar-head">
+        <div>
+          <p className="app-side-eyebrow">{t('releaseTimeline.inbox-label')}</p>
+          <h3 className="app-side-title">
+            {t('releaseTimeline.filters')}
+          </h3>
+        </div>
+      </div>
+      {releaseSidebarBody}
+      {releaseSidebarFoot}
     </aside>
   );
 
@@ -1237,17 +1467,22 @@ export const ReleaseTimeline: React.FC = () => {
       <>
         <div className="route-workspace">
           {releaseContextSidebar}
-          <div className="workspace-content app-workspace-content">
-            <WorkspacePageHeader
-              eyebrow={t('releaseTimeline.inbox-label')}
-              section={t('app:header.menu-releases')}
-              title={t('releaseTimeline.release-timeline')}
-              description={t('releaseTimeline.latest-releases-from-your-activereleaserepocount', {
-                activeReleaseRepoCount: subscribedRepoCount,
-              })}
-              actions={releaseHeaderActions}
-            />
-            {releaseToolbar}
+          <div className={`workspace-content app-workspace-content ${isMobile ? '!gap-0 !p-0' : ''}`}>
+            {isMobile ? mobileReleaseStickyHeader : (
+              <>
+                <WorkspacePageHeader
+                  eyebrow={t('releaseTimeline.inbox-label')}
+                  section={t('app:header.menu-releases')}
+                  title={t('releaseTimeline.release-timeline')}
+                  description={t('releaseTimeline.latest-releases-from-your-activereleaserepocount', {
+                    activeReleaseRepoCount: subscribedRepoCount,
+                  })}
+                  actions={releaseHeaderActions}
+                />
+                {releaseToolbar}
+              </>
+            )}
+            <div className={isMobile ? 'px-3 pt-2.5 pb-4' : undefined}>
             <div className="ui-empty-state app-empty-state border-0 bg-paper shadow-elev-0">
               <Package className="size-10 stroke-[1.5] text-tertiary" aria-hidden="true" />
               <div className="app-empty-copy">
@@ -1291,6 +1526,7 @@ export const ReleaseTimeline: React.FC = () => {
                 </>
               )}
             </div>
+            </div>
           </div>
         </div>
         {releaseSourceModals}
@@ -1302,9 +1538,11 @@ export const ReleaseTimeline: React.FC = () => {
     <>
       <div className="route-workspace">
         {releaseContextSidebar}
-        <div className="workspace-content app-workspace-content">
-          <div className="w-full">
+        <div className={`workspace-content app-workspace-content ${isMobile ? '!gap-0 !p-0' : ''}`}>
+          {isMobile && mobileReleaseStickyHeader}
+          <div className={isMobile ? 'w-full px-3 pt-2.5 pb-4' : 'w-full'}>
       {/* Header */}
+      {!isMobile && (
       <div className="mb-4">
         <WorkspacePageHeader
           eyebrow={t('releaseTimeline.inbox-label')}
@@ -1394,6 +1632,7 @@ export const ReleaseTimeline: React.FC = () => {
           </div>
         </div>
       </div>
+      )}
 
        {/* Releases List */}
        <div className="app-flat-list app-release-list">
