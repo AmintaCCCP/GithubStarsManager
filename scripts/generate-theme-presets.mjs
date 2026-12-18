@@ -129,7 +129,7 @@ function hslTripletToRgb({ h, s, l }) {
   const c = (1 - Math.abs(2 * L - 1)) * S;
   const x = c * (1 - Math.abs(((H / 60) % 2) - 1));
   const m = L - c / 2;
-  let r = 0, g = 0, b = 0;
+  let r, g, b;
   if (H < 60) [r, g, b] = [c, x, 0];
   else if (H < 120) [r, g, b] = [x, c, 0];
   else if (H < 180) [r, g, b] = [0, c, x];

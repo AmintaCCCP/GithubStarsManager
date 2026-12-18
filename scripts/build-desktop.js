@@ -74,7 +74,7 @@ if (!fs.existsSync(gatekeeperScript)) {
 }
 try {
   fs.chmodSync(gatekeeperScript, 0o755);
-} catch (e) {
+} catch {
   // ignore if host filesystem does not support chmod
 }
 

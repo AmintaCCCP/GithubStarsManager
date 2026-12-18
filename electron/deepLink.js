@@ -128,8 +128,8 @@ function parseRepoValue(rawValue) {
   const trimmed = rawValue.trim();
   if (!trimmed) return null;
 
-  let owner = '';
-  let repoSegment = '';
+  let owner;
+  let repoSegment;
 
   const hasScheme = /^[a-zA-Z][a-zA-Z\d+.-]*:/.test(trimmed);
   const isSchemelessGithub = /^(?:www\.)?github\.com(?:\/|$)/i.test(trimmed);

@@ -102,7 +102,7 @@ function updateVersionInfo() {
           restoreFileSnapshots(packageSnapshots);
         }
       } catch (rollbackError) {
-        throw new Error(`${error.message}; ${rollbackError.message}`);
+        throw new Error(`${error.message}; ${rollbackError.message}`, { cause: rollbackError });
       }
       throw error;
     }
@@ -148,7 +148,7 @@ function syncLockfileFromRootVersion() {
           rollbackPackageSyncTransaction(packageTransaction, packageSnapshots);
         }
       } catch (rollbackError) {
-        throw new Error(`${error.message}; ${rollbackError.message}`);
+        throw new Error(`${error.message}; ${rollbackError.message}`, { cause: rollbackError });
       }
       throw error;
     }
@@ -315,7 +315,7 @@ function readPackageSyncJournal() {
   try {
     transaction = JSON.parse(fs.readFileSync(PACKAGE_SYNC_JOURNAL_PATH, 'utf8'));
   } catch (error) {
-    throw new Error(packageSyncJournalError(`package sync 事务日志读取失败：${error.message}`));
+    throw new Error(packageSyncJournalError(`package sync 事务日志读取失败：${error.message}`), { cause: error });
   }
 
   validatePackageSyncJournal(transaction);
@@ -493,7 +493,7 @@ function acquireReleaseLock() {
     return RELEASE_LOCK_PATH;
   } catch (error) {
     if (error.code === 'EEXIST') {
-      throw new Error(`检测到另一个版本同步任务正在运行（${path.basename(RELEASE_LOCK_PATH)}）。确认其结束后再重试`);
+      throw new Error(`检测到另一个版本同步任务正在运行（${path.basename(RELEASE_LOCK_PATH)}）。确认其结束后再重试`, { cause: error });
     }
     throw error;
   }
@@ -664,7 +664,7 @@ function restoreFileSnapshot(snapshot) {
       fs.unlinkSync(snapshot.path);
     }
   } catch (error) {
-    throw new Error(`版本同步失败，且 ${path.basename(snapshot.path)} 回滚未完成：${error.message}`);
+    throw new Error(`版本同步失败，且 ${path.basename(snapshot.path)} 回滚未完成：${error.message}`, { cause: error });
   }
 }
 

@@ -60,6 +60,7 @@ function restorePlaceholders(translated, names, fallback) {
   return translated.replace(/\{\{(\d+)\}\}/g, (_, index) => `{{${names[Number(index)]}}}`);
 }
 
+// eslint-disable-next-line no-control-regex -- intentionally checks full 7-bit ASCII range
 const isMostlyAscii = (text) => /^[\x00-\x7F]+$/.test(text);
 
 async function main() {

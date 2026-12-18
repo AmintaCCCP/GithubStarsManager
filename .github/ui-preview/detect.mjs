@@ -914,7 +914,7 @@ function analyzeCode(raw) {
       if (ch === '/') {
         const wordStart = tokenBefore(raw, mask, i - 1);
         let word = '';
-        let beforeWord = '';
+        let beforeWord;
         let isIdentifier = false;
         if (wordStart >= 0 && /[A-Za-z_$0-9]/.test(raw[wordStart])) {
           let w = wordStart;

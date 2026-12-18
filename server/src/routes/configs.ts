@@ -95,7 +95,7 @@ function registerEncryptedConfigRoutes(opts: {
         const stmt = db.prepare(insertSql);
 
         for (const c of configs) {
-          let encryptedKey = '';
+          let encryptedKey: string;
           const rawKey = c.apiKey ?? c.password;
           if (rawKey && typeof rawKey === 'string' && !rawKey.startsWith('***')) {
             try {
@@ -408,7 +408,7 @@ router.put('/api/configs/webdav/bulk', (req, res) => {
       `);
 
       for (const c of configs) {
-        let encryptedPwd = '';
+        let encryptedPwd: string;
         if (c.password && !c.password.startsWith('***')) {
           try {
             encryptedPwd = encrypt(String(c.password), config.encryptionKey);

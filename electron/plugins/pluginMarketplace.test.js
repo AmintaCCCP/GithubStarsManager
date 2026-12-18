@@ -66,16 +66,6 @@ function makeFetch(routes, { onRequest } = {}) {
 
 const validManifestJson = (overrides = {}) => JSON.stringify(manifest(overrides));
 
-function setupFixtures(root, pluginFiles = {}) {
-  const fixtures = {};
-  for (const [relative, content] of Object.entries(pluginFiles)) {
-    const target = path.join(root, relative);
-    fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.writeFileSync(target, content);
-  }
-  return fixtures;
-}
-
 describe('parseSourceUrl', () => {
   it('parses tree URLs with ref and directory path', () => {
     assert.deepEqual(parseSourceUrl('https://github.com/AmintaCCCP/GithubStarsManager/tree/main/examples/plugins'), {

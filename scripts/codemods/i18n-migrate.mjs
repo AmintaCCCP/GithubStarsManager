@@ -371,7 +371,6 @@ function rewriteOneTDef(sourceFile, ns, filePath) {
   return false;
 }
 
-const rootSrcPrefix = srcDir.length + 1;
 for (const sourceFile of project.getSourceFiles()) {
   const filePath = sourceFile.getFilePath().replaceAll('\\', '/');
   // 相对仓库根的路径（含 src/ 前缀），SKIP 与命名空间规则都按它匹配
@@ -381,9 +380,9 @@ for (const sourceFile of project.getSourceFiles()) {
   const ns = namespaceFor(relPath);
   const componentKey = componentKeyFor(relPath);
 
-  while (rewriteOneTDef(sourceFile, ns, relPath)) {}
-  while (rewriteOneTCall(sourceFile, ns, componentKey, relPath)) {}
-  while (rewriteOneTernary(sourceFile, ns, componentKey, relPath)) {}
+  while (rewriteOneTDef(sourceFile, ns, relPath)) { /* repeat until exhausted */ }
+  while (rewriteOneTCall(sourceFile, ns, componentKey, relPath)) { /* repeat until exhausted */ }
+  while (rewriteOneTernary(sourceFile, ns, componentKey, relPath)) { /* repeat until exhausted */ }
 
   if (WRITE && changedFiles.has(relPath)) {
     sourceFile.saveSync();

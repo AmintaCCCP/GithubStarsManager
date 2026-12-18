@@ -40,7 +40,7 @@ function normalizeImports(content) {
     list.push(...span.names);
     bySpecifier.set(span.specifier, list);
   }
-  const body = spans.reduce((acc, span, index) => acc, content);
+  const body = content;
   for (const [specifier, names] of bySpecifier) {
     const unique = [...new Set(names)];
     const filtered = unique.filter((name) => {

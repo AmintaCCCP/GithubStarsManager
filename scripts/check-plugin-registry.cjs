@@ -14,7 +14,7 @@ function readRegistry(root, relativePath) {
   try {
     value = JSON.parse(fs.readFileSync(filePath, 'utf8'));
   } catch (error) {
-    throw new Error(`${relativePath}: ${error.message}`);
+    throw new Error(`${relativePath}: ${error.message}`, { cause: error });
   }
   if (!Array.isArray(value)) throw new Error(`${relativePath}: root value must be an array`);
   return value;
@@ -24,7 +24,7 @@ function readSchema(root, relativePath) {
   try {
     return JSON.parse(fs.readFileSync(path.join(root, relativePath), 'utf8'));
   } catch (error) {
-    throw new Error(`${relativePath}: ${error.message}`);
+    throw new Error(`${relativePath}: ${error.message}`, { cause: error });
   }
 }
 

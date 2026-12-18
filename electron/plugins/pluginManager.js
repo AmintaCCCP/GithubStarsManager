@@ -471,7 +471,7 @@ function createPluginManager({
         scanCache = null;
         return { success: true, pluginId: inspected.manifest.id };
       } catch (error) {
-        try { fs.rmSync(temporaryDirectory, { recursive: true, force: true }); } catch {}
+        try { fs.rmSync(temporaryDirectory, { recursive: true, force: true }); } catch { /* best-effort cleanup */ }
         return { success: false, error: safeError(error, 'PLUGIN_INSTALL_FAILED') };
       }
     },
@@ -508,7 +508,7 @@ function createPluginManager({
           const runtime = runtimes.get(pluginId);
           try {
             if (runtime) await runtime.deactivate();
-          } catch (error) {
+          } catch {
             runtime?.terminate();
           } finally {
             runtimes.delete(pluginId);
@@ -519,7 +519,7 @@ function createPluginManager({
 
           if (!installed.success) {
             // 回滚：清掉可能存在的半成品目录，把旧版本原样挪回来并恢复状态。
-            try { fs.rmSync(path.join(resolvedRoot, pluginId), { recursive: true, force: true }); } catch {}
+            try { fs.rmSync(path.join(resolvedRoot, pluginId), { recursive: true, force: true }); } catch { /* best-effort cleanup */ }
             fs.renameSync(backupDirectory, previousDirectory);
             scanCache = null;
             state.plugins[pluginId] = { ...previousState };
@@ -536,7 +536,7 @@ function createPluginManager({
             }
             return installed;
           }
-          try { fs.rmSync(backupDirectory, { recursive: true, force: true }); } catch {}
+          try { fs.rmSync(backupDirectory, { recursive: true, force: true }); } catch { /* best-effort cleanup */ }
           scanCache = null;
           const permissionsUnchanged = samePermissions(inspected.manifest.permissions, previousState.grantedPermissions);
           if (wasEnabled && permissionsUnchanged) {
@@ -638,7 +638,7 @@ function createPluginManager({
         const runtime = runtimes.get(pluginId);
         try {
           if (runtime) await runtime.deactivate();
-        } catch (error) {
+        } catch {
           runtime.terminate();
         } finally {
           runtimes.delete(pluginId);
