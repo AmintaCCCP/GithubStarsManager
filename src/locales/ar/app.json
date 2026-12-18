@@ -366,7 +366,10 @@
     "show-only-repositories-pushed-within-the-last-12": "عرض المستودعات التي تلقّت تحديثات خلال آخر 12 شهرًا فقط",
     "pushed-in-12-months": "محدَّث خلال 12 شهرًا",
     "show-only-repositories-without-a-declared-licens": "عرض المستودعات التي لا تحتوي على ترخيص مُعلن فقط",
-    "no-declared-license": "بدون ترخيص معلن"
+    "no-declared-license": "بدون ترخيص معلن",
+    "retry-search": "إعادة المحاولة",
+    "ai-settings": "إعدادات الذكاء الاصطناعي",
+    "dismiss-search-notice": "إغلاق الإشعار"
   },
   "searchDemo": {
     "search-feature-upgrade": "ترقية ميزة البحث",

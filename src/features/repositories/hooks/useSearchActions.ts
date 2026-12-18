@@ -6,7 +6,10 @@ import { useAppStore, getAllCategories } from '../../../store/useAppStore';
 import { AIService, isAbortError } from '../../../services/aiService';
 import { EmbeddingClient, VectorSearchService } from '../../../services/vectorSearchService';
 import { CrossEncoderReranker } from '../../../services/crossEncoderReranker';
-import { runVectorSearchPipeline } from '../../../services/vectorSearchPipeline';
+import {
+  runVectorSearchPipeline,
+  type VectorSearchDegradationReason,
+} from '../../../services/vectorSearchPipeline';
 import { createGitHubApiService, createGitHubListsApiService } from '../../../services/githubApiFactory';
 import { forceSyncToBackend } from '../../../services/autoSync';
 import { useDialog } from '../../../hooks/useDialog';
@@ -221,9 +224,18 @@ export const applyListsToRepositories = (
 
 // ===== Hook =====
 
+export type SearchOutcomeStatus = 'vector' | 'fallback' | 'error';
+
+export interface SearchOutcome {
+  status: SearchOutcomeStatus;
+  reason: string | null;
+}
+
 export interface SearchActions {
   isSearching: boolean;
   searchPhase: string | null;
+  searchOutcome: SearchOutcome | null;
+  clearSearchOutcome: () => void;
   // 渲染相关 ref：View 的过滤 effect 仍要读写，故以 RefObject 暴露。
   // 实体挂 hook、以 RefObject 暴露给 View 原样读写——写点在 aiSearch（本 hook），
   // 读点在 View 的过滤 effect（依赖 View 本地 applyFilters 闭包），整体搬入 hook
@@ -279,9 +291,27 @@ export const useSearchActions = (): SearchActions => {
   const { toast } = useDialog();
   const [isSearching, setIsSearching] = useState(false);
   const [searchPhase, setSearchPhase] = useState<string | null>(null);
+  const [searchOutcome, setSearchOutcome] = useState<SearchOutcome | null>(null);
   const vectorScoreMapRef = useRef<{ query: string; scores: Map<string, number> } | null>(null);
   const skipNextTextSearchRef = useRef(false);
   const t = useT('repositories');
+
+  const clearSearchOutcome = useCallback(() => {
+    setSearchOutcome(null);
+  }, []);
+
+  const getVectorFallbackReason = useCallback((reason: VectorSearchDegradationReason | null | undefined): string => {
+    switch (reason) {
+      case 'embedding_failed':
+        return t('useSearchActions.vector-fallback-embedding-failed');
+      case 'dense_recall_failed':
+        return t('useSearchActions.vector-fallback-dense-failed');
+      case 'empty_recall':
+        return t('useSearchActions.vector-fallback-no-matches');
+      default:
+        return t('useSearchActions.vector-fallback-unavailable');
+    }
+  }, [t]);
 
   const keywordSearch = useCallback(async (
     query: string,
@@ -368,6 +398,7 @@ export const useSearchActions = (): SearchActions => {
 
     setIsSearching(true);
     setSearchPhase(null);
+    setSearchOutcome(null);
     vectorScoreMapRef.current = null;
 
     try {
@@ -376,6 +407,7 @@ export const useSearchActions = (): SearchActions => {
       const vsConfig = useAppStore.getState().vectorSearchConfig;
       const embConfigs = useAppStore.getState().embeddingConfigs;
       const activeEmbConfig = embConfigs.find(c => c.id === vsConfig?.embeddingConfigId);
+      let vectorFallbackReason: string | null = null;
 
       if (vsConfig?.enabled && vsConfig?.workerUrl && activeEmbConfig) {
         try {
@@ -415,8 +447,12 @@ export const useSearchActions = (): SearchActions => {
           if (controller.signal.aborted || aiSearchAbortRef.current !== controller) {
             throw new DOMException('Search superseded', 'AbortError');
           }
-          if (result === null) {
+          if (result === null || result.degradation?.fallbackToKeyword) {
+            const fallbackReason = getVectorFallbackReason(result?.degradation?.reason);
             await keywordSearch(query, applyFilters, { signal: controller.signal });
+            if (!controller.signal.aborted && aiSearchAbortRef.current === controller) {
+              setSearchOutcome({ status: 'fallback', reason: fallbackReason });
+            }
             return;
           }
 
@@ -431,24 +467,41 @@ export const useSearchActions = (): SearchActions => {
           skipNextTextSearchRef.current = true;
           setSearchResults(finalFiltered);
           setSearchFilters({ query });
+          if (result.degradation?.degraded) {
+            setSearchOutcome({
+              status: 'fallback',
+              reason: getVectorFallbackReason(result.degradation.reason),
+            });
+          } else {
+            setSearchOutcome({ status: 'vector', reason: null });
+          }
           return;
         } catch (vectorError) {
           if (controller.signal.aborted || isAbortError(vectorError)) {
             throw new DOMException('Search superseded', 'AbortError');
           }
           console.warn('❌ Vector search failed, falling back to keyword search:', vectorError);
+          vectorFallbackReason = getVectorFallbackReason(null);
         }
       }
       // ====== 向量搜索分支结束 ======
 
       await keywordSearch(query, applyFilters, { signal: controller.signal });
+      if (vectorFallbackReason && !controller.signal.aborted && aiSearchAbortRef.current === controller) {
+        setSearchOutcome({ status: 'fallback', reason: vectorFallbackReason });
+      }
     } catch (error) {
       // 取消不是失败：静默结束当前搜索（不产出结果），不当作可恢复的 AI 失败
-      if (isAbortError(error)) {
+      if (controller.signal.aborted || isAbortError(error)) {
         console.log('🚫 AI search cancelled');
         return;
       }
       console.error('💥 Search failed:', error);
+      if (aiSearchAbortRef.current === controller) {
+        const errorReason = t('useSearchActions.search-unexpected-error');
+        toast(errorReason, 'error');
+        setSearchOutcome({ status: 'error', reason: errorReason });
+      }
     } finally {
       // 仅当本次搜索仍是"当前搜索"时才复位状态：被新搜索取代的旧搜索
       // 不把新搜索的 isSearching/searchPhase 状态清掉
@@ -458,7 +511,7 @@ export const useSearchActions = (): SearchActions => {
         setSearchPhase(null);
       }
     }
-  }, [repositories, aiConfigs, activeAIConfig, language, setSearchResults, setSearchFilters, keywordSearch, t]);
+  }, [repositories, aiConfigs, activeAIConfig, language, setSearchResults, setSearchFilters, keywordSearch, getVectorFallbackReason, toast, t]);
 
   const syncStars = useCallback(async (mode: 'auto' | 'stars-only' | 'stars-and-lists' = 'auto') => {
     if (!githubToken) {
@@ -565,10 +618,12 @@ export const useSearchActions = (): SearchActions => {
   return useMemo(() => ({
     isSearching,
     searchPhase,
+    searchOutcome,
+    clearSearchOutcome,
     vectorScoreMapRef,
     skipNextTextSearchRef,
     aiSearch,
     keywordSearch,
     syncStars,
-  }), [isSearching, searchPhase, aiSearch, keywordSearch, syncStars]);
+  }), [isSearching, searchPhase, searchOutcome, clearSearchOutcome, aiSearch, keywordSearch, syncStars]);
 };

@@ -292,7 +292,12 @@
     "sync-failed-please-check-your-network-connection": "Die Synchronisierung ist fehlgeschlagen. Bitte überprüfen Sie Ihre Netzwerkverbindung oder versuchen Sie es später erneut.",
     "list-sync-new-categories_one": " ({{count}} neue Kategorie erstellt)",
     "list-sync-new-categories_other": " ({{count}} neue Kategorien erstellt)",
-    "list-sync-complete": "{{lists}} Listen synchronisiert ({{newCount}} neue Kategorien erstellt)."
+    "list-sync-complete": "{{lists}} Listen synchronisiert ({{newCount}} neue Kategorien erstellt).",
+    "vector-fallback-unavailable": "Vektorsuche nicht verfügbar — Stichwortergebnisse werden angezeigt.",
+    "vector-fallback-embedding-failed": "Vektorsuche nicht verfügbar (Fehler beim Embedding-Dienst) — Stichwortergebnisse werden angezeigt.",
+    "vector-fallback-dense-failed": "Vektorsuche nicht verfügbar (Fehler im Vektorindex) — Stichwortergebnisse werden angezeigt.",
+    "vector-fallback-no-matches": "Die Vektorsuche ergab keine semantischen Treffer — Stichwortergebnisse werden angezeigt.",
+    "search-unexpected-error": "Die Suche ist aufgrund eines unerwarteten Fehlers fehlgeschlagen. Bitte versuchen Sie es erneut."
   },
   "repositoryHealthPanel": {
     "activity": "Aktivität",

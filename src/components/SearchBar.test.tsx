@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SearchBar } from './SearchBar';
 import { useAppStore } from '../store/useAppStore';
 import { isRepoCustomized } from '../utils/repoUtils';
-import { defaultReleaseSourceSettings, type ReleaseSourceSettings, type Repository, type SearchFilters } from '../types';
+import { defaultReleaseSourceSettings, type EmbeddingConfig, type ReleaseSourceSettings, type Repository, type SearchFilters } from '../types';
 import {
   CUSTOM_RELEASE_SOURCE_ID,
   STARRED_RELEASE_SOURCE_ID,
@@ -114,7 +114,7 @@ const baseStoreState = () => ({
   defaultCategoryOverrides: {},
   vectorSearchConfig: { enabled: false, workerUrl: '', authToken: '', embeddingConfigId: '', indexMode: 'readme' as const, readmeMaxChars: 6000 },
   vectorSearchStatus: { connected: false, vectorCount: 0, dimensions: 0 },
-  embeddingConfigs: [],
+  embeddingConfigs: [] as EmbeddingConfig[],
 });
 
 const mockUseAppStore = vi.mocked(useAppStore);
@@ -868,5 +868,215 @@ describe('SearchBar', () => {
     storeState.repositories = [repo1, repo2];
     rerender(<SearchBar />);
     expect(mockedIsRepoCustomized).not.toHaveBeenCalled();
+  });
+
+  it('shows inline fallback warning banner with Retry, AI Settings, and Dismiss controls and hides AI semantic mode strip', async () => {
+    const setCurrentView = vi.fn();
+    const repo = createRepository({ id: 1, name: 'ollama', full_name: 'ollama/ollama', description: 'local llm runner' });
+    const storeState = createStoreState({
+      repositories: [repo],
+      vectorSearchConfig: {
+        enabled: true,
+        workerUrl: 'https://worker.example',
+        authToken: 'token',
+        embeddingConfigId: 'emb-1',
+        indexMode: 'readme',
+        readmeMaxChars: 6000,
+      },
+      embeddingConfigs: [{
+        id: 'emb-1',
+        name: 'Test Emb',
+        apiType: 'openai-compatible',
+        baseUrl: 'https://emb.example/v1',
+        apiKey: 'key',
+        model: 'text-embedding',
+        dimensions: 1536,
+        isActive: true,
+      }],
+    });
+    (storeState as Record<string, unknown>).setCurrentView = setCurrentView;
+    storeState.setSearchFilters = vi.fn((filters: Partial<SearchFilters>) => {
+      storeState.searchFilters = { ...storeState.searchFilters, ...filters };
+    });
+    currentState = storeState;
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+
+    runVectorSearchPipeline
+      .mockResolvedValueOnce({
+        repositories: [],
+        scoreMap: new Map(),
+        diagnostics: {},
+        degradation: {
+          degraded: true,
+          fallbackToKeyword: true,
+          reason: 'embedding_failed',
+          rawEmbeddingFailed: true,
+          idealEmbeddingFailed: false,
+          rawDenseFailed: false,
+          idealDenseFailed: false,
+          emptyFusedRecall: true,
+        },
+      })
+      .mockResolvedValueOnce({
+        repositories: [repo],
+        scoreMap: new Map([['1', 1]]),
+        diagnostics: {},
+        degradation: {
+          degraded: false,
+          fallbackToKeyword: false,
+          reason: null,
+          rawEmbeddingFailed: false,
+          idealEmbeddingFailed: false,
+          rawDenseFailed: false,
+          idealDenseFailed: false,
+          emptyFusedRecall: false,
+        },
+      });
+
+    const { rerender } = render(<SearchBar />);
+    const input = screen.getByRole('textbox');
+    fireEvent.change(input, { target: { value: 'local llm runner' } });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'AI搜索' }));
+    });
+    rerender(<SearchBar />);
+
+    const statusBanner = screen.getByRole('status');
+    expect(statusBanner).toHaveTextContent('向量搜索不可用（向量模型请求失败），已切换为关键词搜索结果。');
+    expect(screen.queryByText('AI语义搜索模式 - 智能匹配和排序')).not.toBeInTheDocument();
+
+    // Clicking AI Settings routes directly to the Vector Search tab on fallback
+    sessionStorage.removeItem('gsm:pending-settings-tab');
+    const navigateEvents: Array<string | undefined> = [];
+    const onNavigateTab = (event: Event) => {
+      navigateEvents.push((event as CustomEvent<{ tab?: string }>).detail?.tab);
+    };
+    window.addEventListener('gsm:navigate-to-settings-tab', onNavigateTab);
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'AI 设置' }));
+      expect(sessionStorage.getItem('gsm:pending-settings-tab')).toBe('vectorSearch');
+      expect(setCurrentView).toHaveBeenCalledWith('settings');
+      expect(navigateEvents).toEqual(['vectorSearch']);
+    } finally {
+      window.removeEventListener('gsm:navigate-to-settings-tab', onNavigateTab);
+      sessionStorage.removeItem('gsm:pending-settings-tab');
+    }
+
+    // Clicking Retry re-runs aiSearch and clears banner on vector success
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '重试' }));
+    });
+    rerender(<SearchBar />);
+
+    expect(runVectorSearchPipeline).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('clears the fallback banner when dismissed or when the search query is cleared', async () => {
+    const repo = createRepository({ id: 1, name: 'ollama', full_name: 'ollama/ollama' });
+    const storeState = createStoreState({
+      repositories: [repo],
+      vectorSearchConfig: {
+        enabled: true,
+        workerUrl: 'https://worker.example',
+        authToken: 'token',
+        embeddingConfigId: 'emb-1',
+        indexMode: 'readme',
+        readmeMaxChars: 6000,
+      },
+      embeddingConfigs: [{
+        id: 'emb-1',
+        name: 'Test Emb',
+        apiType: 'openai-compatible',
+        baseUrl: 'https://emb.example/v1',
+        apiKey: 'key',
+        model: 'text-embedding',
+        dimensions: 1536,
+        isActive: true,
+      }],
+    });
+    storeState.setSearchFilters = vi.fn((filters: Partial<SearchFilters>) => {
+      storeState.searchFilters = { ...storeState.searchFilters, ...filters };
+    });
+    currentState = storeState;
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+
+    runVectorSearchPipeline.mockResolvedValue({
+      repositories: [],
+      scoreMap: new Map(),
+      diagnostics: {},
+      degradation: {
+        degraded: true,
+        fallbackToKeyword: true,
+        reason: 'empty_recall',
+        rawEmbeddingFailed: false,
+        idealEmbeddingFailed: false,
+        rawDenseFailed: false,
+        idealDenseFailed: false,
+        emptyFusedRecall: true,
+      },
+    });
+
+    render(<SearchBar />);
+    const input = screen.getByRole('textbox');
+    fireEvent.change(input, { target: { value: 'ollama' } });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'AI搜索' }));
+    });
+    expect(screen.getByRole('status')).toBeInTheDocument();
+
+    // Dismiss button clears banner
+    fireEvent.click(screen.getByRole('button', { name: '关闭提示' }));
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+
+    // Trigger again and edit the search query (non-empty) -> clears stale banner
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'AI搜索' }));
+    });
+    expect(screen.getByRole('status')).toBeInTheDocument();
+
+    fireEvent.change(input, { target: { value: 'ollama-v2' } });
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+
+    // Trigger again and clear search input
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'AI搜索' }));
+    });
+    expect(screen.getByRole('status')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '清除搜索' }));
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('shows inline error banner when aiSearch encounters an unexpected non-abort error', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const repo = createRepository({ id: 1, name: 'ollama', full_name: 'ollama/ollama' });
+      const storeState = createStoreState({
+        repositories: [repo],
+        setSearchResults: vi.fn(() => {
+          throw new Error('store crash');
+        }),
+      });
+      currentState = storeState;
+      mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+
+      render(<SearchBar />);
+      const input = screen.getByRole('textbox');
+      fireEvent.change(input, { target: { value: 'ollama' } });
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'AI搜索' }));
+      });
+
+      const errorBanner = screen.getByRole('alert');
+      expect(errorBanner).toHaveTextContent('搜索遇到意外错误，请重试。');
+      expect(screen.getByRole('button', { name: '重试' })).toBeInTheDocument();
+      expect(screen.queryByText('AI语义搜索模式 - 智能匹配和排序')).not.toBeInTheDocument();
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 });

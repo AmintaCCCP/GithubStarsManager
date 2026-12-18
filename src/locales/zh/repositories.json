@@ -292,7 +292,12 @@
     "sync-failed-please-check-your-network-connection": "同步失败，请检查网络连接或稍后重试。",
     "list-sync-new-categories_one": "（新建 {{count}} 个分类）",
     "list-sync-new-categories_other": "（新建 {{count}} 个分类）",
-    "list-sync-complete": "已同步 {{lists}} 个 list（新建 {{newCount}} 个分类）。"
+    "list-sync-complete": "已同步 {{lists}} 个 list（新建 {{newCount}} 个分类）。",
+    "vector-fallback-unavailable": "向量搜索不可用，已切换为关键词搜索结果。",
+    "vector-fallback-embedding-failed": "向量搜索不可用（向量模型请求失败），已切换为关键词搜索结果。",
+    "vector-fallback-dense-failed": "向量搜索不可用（向量索引查询失败），已切换为关键词搜索结果。",
+    "vector-fallback-no-matches": "向量搜索未找到语义匹配，已切换为关键词搜索结果。",
+    "search-unexpected-error": "搜索遇到意外错误，请重试。"
   },
   "repositoryHealthPanel": {
     "activity": "活跃度",

@@ -292,7 +292,12 @@
     "sync-failed-please-check-your-network-connection": "동기화에 실패했습니다. 네트워크 연결을 확인하거나 나중에 다시 시도하세요.",
     "list-sync-new-categories_one": " (분류 {{count}}개 새로 생성)",
     "list-sync-new-categories_other": " (분류 {{count}}개 새로 생성)",
-    "list-sync-complete": "리스트 {{lists}}개를 동기화했습니다(분류 {{newCount}}개 새로 생성)."
+    "list-sync-complete": "리스트 {{lists}}개를 동기화했습니다(분류 {{newCount}}개 새로 생성).",
+    "vector-fallback-unavailable": "벡터 검색을 사용할 수 없어 키워드 검색 결과를 표시합니다.",
+    "vector-fallback-embedding-failed": "벡터 검색을 사용할 수 없습니다(임베딩 서비스 오류). 키워드 검색 결과를 표시합니다.",
+    "vector-fallback-dense-failed": "벡터 검색을 사용할 수 없습니다(벡터 인덱스 오류). 키워드 검색 결과를 표시합니다.",
+    "vector-fallback-no-matches": "벡터 검색에서 의미 일치 결과를 찾지 못해 키워드 검색 결과를 표시합니다.",
+    "search-unexpected-error": "예기치 않은 오류로 검색에 실패했습니다. 다시 시도해 주세요."
   },
   "repositoryHealthPanel": {
     "activity": "활동",

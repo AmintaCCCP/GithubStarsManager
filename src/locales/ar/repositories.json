@@ -292,7 +292,12 @@
     "sync-failed-please-check-your-network-connection": "تعذّرت المزامنة. يرجى التحقق من اتصالك بالشبكة أو المحاولة مرة أخرى لاحقًا.",
     "list-sync-new-categories_one": " (الفئات الجديدة المنشأة: {{count}})",
     "list-sync-new-categories_other": " (الفئات الجديدة المنشأة: {{count}})",
-    "list-sync-complete": "تمت مزامنة القوائم: {{lists}} (الفئات الجديدة المنشأة: {{newCount}})."
+    "list-sync-complete": "تمت مزامنة القوائم: {{lists}} (الفئات الجديدة المنشأة: {{newCount}}).",
+    "vector-fallback-unavailable": "البحث المتجه غير متاح — يتم عرض نتائج الكلمات المفتاحية.",
+    "vector-fallback-embedding-failed": "البحث المتجه غير متاح (فشل خدمة التضمين) — يتم عرض نتائج الكلمات المفتاحية.",
+    "vector-fallback-dense-failed": "البحث المتجه غير متاح (خطأ في فهرس المتجهات) — يتم عرض نتائج الكلمات المفتاحية.",
+    "vector-fallback-no-matches": "لم يعثر البحث المتجه على مطابقات دلالية — يتم عرض نتائج الكلمات المفتاحية.",
+    "search-unexpected-error": "فشل البحث بسبب خطأ غير متوقع. يرجى المحاولة مرة أخرى."
   },
   "repositoryHealthPanel": {
     "activity": "النشاط",

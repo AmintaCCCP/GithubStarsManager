@@ -292,7 +292,12 @@
     "sync-failed-please-check-your-network-connection": "同步失敗，請檢查網路連線或稍後重試。",
     "list-sync-new-categories_one": "（新建 {{count}} 個分類）",
     "list-sync-new-categories_other": "（新建 {{count}} 個分類）",
-    "list-sync-complete": "已同步 {{lists}} 個 list（新建 {{newCount}} 個分類）。"
+    "list-sync-complete": "已同步 {{lists}} 個 list（新建 {{newCount}} 個分類）。",
+    "vector-fallback-unavailable": "向量搜尋無法使用，已改顯示關鍵字搜尋結果。",
+    "vector-fallback-embedding-failed": "向量搜尋無法使用（嵌入服務請求失敗），已改顯示關鍵字搜尋結果。",
+    "vector-fallback-dense-failed": "向量搜尋無法使用（向量索引查詢錯誤），已改顯示關鍵字搜尋結果。",
+    "vector-fallback-no-matches": "向量搜尋未找到語意比對結果，已改顯示關鍵字搜尋結果。",
+    "search-unexpected-error": "搜尋發生未預期的錯誤，請稍後再試。"
   },
   "repositoryHealthPanel": {
     "activity": "活躍度",
