@@ -13,6 +13,8 @@
     "sync-failed-message": "Error de sincronización: {{message}}",
     "triggered-workflow-workflowname-on-branch-branch": "El flujo de trabajo \"{{workflowName}}\" se ha activado en la rama {{branch}}.",
     "failed-to-run-workflow": "No se pudo ejecutar el flujo de trabajo.",
-    "failed-to-load-organizations-please-check-github": "No se pudo cargar la lista de organizaciones; verifique los permisos del token de GitHub."
+    "failed-to-load-organizations-please-check-github": "No se pudo cargar la lista de organizaciones; verifique los permisos del token de GitHub.",
+    "batch-sync-completed": "Sincronización por lotes completada: {{updated}} de {{total}} actualizados ({{failed}} fallidos).",
+    "batch-sync-cancelled": "Sincronización por lotes cancelada tras {{completed}} de {{total}} repositorios."
   }
 }

@@ -11,7 +11,22 @@
     "loading-workflows": "Workflow wird geladen…",
     "no-workflows": "Noch kein Workflow",
     "workflow-disabled": "Der Workflow ist deaktiviert",
-    "run-workflow": "Workflow ausführen"
+    "run-workflow": "Workflow ausführen",
+    "status-behind": "Update verfügbar",
+    "status-diverged": "Abgewichen",
+    "status-ahead": "Voraus",
+    "status-up-to-date": "Aktuell",
+    "status-detached": "Getrennt",
+    "status-check-failed": "Prüfung fehlgeschlagen",
+    "status-check-pending": "Prüfung ausstehend",
+    "commits-behind": "{{count}} zurück",
+    "commits-ahead": "{{count}} voraus",
+    "risk-high-deletions": "{{count}} Dateien entfernt",
+    "risk-workflow-changes": "Workflow-Änderungen",
+    "risk-active-workflows": "Aktive Workflows",
+    "risk-archived": "Archiviert",
+    "compare-changes": "Auf GitHub vergleichen",
+    "retry-check": "Erneut prüfen"
   },
   "forkTimeline": {
     "personal-account": "Persönliches Konto",
@@ -57,7 +72,14 @@
     "show-all-upstreams": "Alle {{count}} anzeigen",
     "show-fewer-upstreams": "Weniger Upstreams anzeigen",
     "fork-count": "{{count}} Forks",
-    "update-count": "{{count}} Updates"
+    "update-count": "{{count}} Updates",
+    "diverged": "Abgewichen",
+    "detached": "Getrennt",
+    "check-failed": "Prüfung fehlgeschlagen",
+    "sync-modal-diverged-warning": "Dieser Fork ist vom Upstream abgewichen. Das Zusammenführen kann zu Konflikten führen.",
+    "sync-modal-file-summary": "Der Upstream-Diff betrifft {{total}} Dateien ({{removed}} entfernt).",
+    "sync-modal-high-deletion-warning": "Hohes Löschrisiko: {{count}} Dateien werden entfernt. Bitte vor der Synchronisierung auf GitHub prüfen.",
+    "sync-modal-workflow-notice": "Für diesen Fork wurden Workflow-Änderungen oder aktive GitHub Actions Workflows erkannt."
   },
   "releaseCard": {
     "assets-updated": "Asset aktualisiert",
@@ -304,5 +326,32 @@
     "source-custom-hint": "Aus der benutzerdefinierten Release-Liste entfernen",
     "confirm": "Abbestellen bestätigen",
     "confirming": "Wird abbestellt…"
+  },
+  "forkBatchSync": {
+    "toolbar-button": "Sichere Stapelsynchronisierung",
+    "title": "Sichere Stapelsynchronisierung",
+    "safety-notice": "Nur strikt Fast-Forward-fähige Forks (hinter Upstream, 0 voraus, nicht archiviert, intaktes Ursprungs-Repo) werden angezeigt. Nutzt nur merge-upstream ohne Force.",
+    "excluded-notice": "{{count}} Fork(s) ausgeschlossen (abgewichen, aktuell, getrennt, archiviert, fehlgeschlagen oder ungeprüft).",
+    "no-eligible-forks": "Keine Forks für die sichere Stapelsynchronisierung geeignet.",
+    "select-clean": "Nur risikofreie wählen",
+    "select-all": "Alle auswählen",
+    "clear-selection": "Auswahl leeren",
+    "selected-count": "{{selected}} von {{total}} ausgewählt",
+    "confirm-sync": "Auswahl synchronisieren ({{count}})",
+    "progress": "Synchronisiere {{completed}} von {{total}}…",
+    "cancel-run": "Verbleibende abbrechen",
+    "close": "Schließen",
+    "outcome-pending": "Ausstehend",
+    "outcome-syncing": "Synchronisiere…",
+    "outcome-updated": "Aktualisiert",
+    "outcome-up-to-date": "Bereits aktuell",
+    "outcome-conflict": "Konflikt",
+    "outcome-failed": "Fehlgeschlagen",
+    "outcome-cancelled": "Abgebrochen",
+    "summary-updated": "{{count}} aktualisiert",
+    "summary-up-to-date": "{{count}} aktuell",
+    "summary-conflict": "{{count}} Konflikte",
+    "summary-failed": "{{count}} fehlgeschlagen",
+    "summary-cancelled": "{{count}} abgebrochen"
   }
 }

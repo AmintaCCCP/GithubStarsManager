@@ -11,7 +11,22 @@
     "loading-workflows": "載入工作流程…",
     "no-workflows": "暫無工作流程",
     "workflow-disabled": "工作流程已停用",
-    "run-workflow": "運行工作流程"
+    "run-workflow": "運行工作流程",
+    "status-behind": "可更新",
+    "status-diverged": "已分歧",
+    "status-ahead": "領先上游",
+    "status-up-to-date": "已是最新",
+    "status-detached": "無上游來源",
+    "status-check-failed": "檢查失敗",
+    "status-check-pending": "等待檢查",
+    "commits-behind": "落後 {{count}} 筆提交",
+    "commits-ahead": "領先 {{count}} 筆提交",
+    "risk-high-deletions": "移除 {{count}} 個檔案",
+    "risk-workflow-changes": "工作流程異動",
+    "risk-active-workflows": "啟用中的工作流程",
+    "risk-archived": "已封存",
+    "compare-changes": "在 GitHub 檢視差異",
+    "retry-check": "重新檢查"
   },
   "forkTimeline": {
     "personal-account": "個人帳號",
@@ -57,7 +72,14 @@
     "show-all-upstreams": "顯示全部 {{count}} 個",
     "show-fewer-upstreams": "收起上游倉庫",
     "fork-count": "{{count}} 個 Fork",
-    "update-count": "{{count}} 個待更新"
+    "update-count": "{{count}} 個待更新",
+    "diverged": "已分歧",
+    "detached": "無上游來源",
+    "check-failed": "檢查失敗",
+    "sync-modal-diverged-warning": "此派生儲存庫已與上游分歧，合併上游時可能會發生衝突。",
+    "sync-modal-file-summary": "上游差異共變更 {{total}} 個檔案（其中移除 {{removed}} 個）。",
+    "sync-modal-high-deletion-warning": "大量刪除風險：此差異移除了 {{count}} 個檔案，建議同步前先至 GitHub 檢視。",
+    "sync-modal-workflow-notice": "偵測到此派生儲存庫包含工作流程檔案異動或啟用中的 GitHub Actions 工作流程。"
   },
   "releaseCard": {
     "assets-updated": "資產已更新",
@@ -304,5 +326,32 @@
     "source-custom-hint": "從自訂訂閱列表中移除",
     "confirm": "確認取消訂閱",
     "confirming": "取消訂閱中…"
+  },
+  "forkBatchSync": {
+    "toolbar-button": "安全批次同步",
+    "title": "安全批次同步",
+    "safety-notice": "僅顯示可嚴格快轉的派生（落後上游、領先 0、未封存且上游完整），僅呼叫非強制 merge-upstream API。",
+    "excluded-notice": "已排除 {{count}} 個派生（已分歧、已是最新、無上游來源、已封存、檢查失敗或等待檢查）。",
+    "no-eligible-forks": "目前沒有符合安全批次同步條件的派生儲存庫。",
+    "select-clean": "僅選無風險項目",
+    "select-all": "全選項目",
+    "clear-selection": "清除選取",
+    "selected-count": "已選取 {{selected}} / {{total}} 項",
+    "confirm-sync": "同步已選項目 ({{count}})",
+    "progress": "同步進度 {{completed}} / {{total}}…",
+    "cancel-run": "中止剩餘項目",
+    "close": "關閉視窗",
+    "outcome-pending": "排隊中",
+    "outcome-syncing": "同步執行中…",
+    "outcome-updated": "更新成功",
+    "outcome-up-to-date": "無需更新",
+    "outcome-conflict": "合併衝突",
+    "outcome-failed": "執行失敗",
+    "outcome-cancelled": "已中止",
+    "summary-updated": "更新成功 {{count}}",
+    "summary-up-to-date": "無需更新 {{count}}",
+    "summary-conflict": "衝突 {{count}}",
+    "summary-failed": "失敗 {{count}}",
+    "summary-cancelled": "已中止 {{count}}"
   }
 }

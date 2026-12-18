@@ -11,7 +11,22 @@
     "loading-workflows": "Carregando fluxo de trabalho…",
     "no-workflows": "Ainda não há fluxo de trabalho",
     "workflow-disabled": "O fluxo de trabalho está desativado",
-    "run-workflow": "Executar fluxo de trabalho"
+    "run-workflow": "Executar fluxo de trabalho",
+    "status-behind": "Atualização disponível",
+    "status-diverged": "Divergente",
+    "status-ahead": "À frente",
+    "status-up-to-date": "Atualizado",
+    "status-detached": "Desvinculado",
+    "status-check-failed": "Falha na verificação",
+    "status-check-pending": "Verificação pendente",
+    "commits-behind": "{{count}} atrás",
+    "commits-ahead": "{{count}} à frente",
+    "risk-high-deletions": "{{count}} arquivos removidos",
+    "risk-workflow-changes": "Alterações em workflows",
+    "risk-active-workflows": "Workflows ativos",
+    "risk-archived": "Arquivado",
+    "compare-changes": "Comparar no GitHub",
+    "retry-check": "Tentar novamente"
   },
   "forkTimeline": {
     "personal-account": "Conta pessoal",
@@ -57,7 +72,14 @@
     "show-all-upstreams": "Mostrar todos os {{count}}",
     "show-fewer-upstreams": "Mostrar menos repositórios",
     "fork-count": "{{count}} bifurcações",
-    "update-count": "{{count}} atualizações"
+    "update-count": "{{count}} atualizações",
+    "diverged": "Divergente",
+    "detached": "Desvinculado",
+    "check-failed": "Falha na verificação",
+    "sync-modal-diverged-warning": "Este fork divergiu do upstream. A mesclagem pode falhar com conflitos.",
+    "sync-modal-file-summary": "A diferença upstream altera {{total}} arquivos ({{removed}} removidos).",
+    "sync-modal-high-deletion-warning": "Alto risco de remoção: {{count}} arquivos serão removidos. Revise no GitHub antes de sincronizar.",
+    "sync-modal-workflow-notice": "Foram detectadas alterações em workflows ou workflows ativos do GitHub Actions neste fork."
   },
   "releaseCard": {
     "assets-updated": "Recurso atualizado",
@@ -304,5 +326,32 @@
     "source-custom-hint": "Remover da lista personalizada de repositórios",
     "confirm": "Confirmar cancelamento",
     "confirming": "Cancelando inscrição…"
+  },
+  "forkBatchSync": {
+    "toolbar-button": "Sincronização em lote segura",
+    "title": "Sincronização em lote segura",
+    "safety-notice": "Apenas forks com avanço rápido estrito (atrás do upstream, 0 à frente, não arquivados e com origem intacta) são listados. Usa apenas merge-upstream sem forçar.",
+    "excluded-notice": "{{count}} fork(s) excluído(s) (divergentes, atualizados, desvinculados, arquivados, com falha ou não verificados).",
+    "no-eligible-forks": "Nenhum fork elegível para sincronização em lote segura.",
+    "select-clean": "Selecionar sem risco",
+    "select-all": "Selecionar tudo",
+    "clear-selection": "Limpar",
+    "selected-count": "{{selected}} de {{total}} selecionados",
+    "confirm-sync": "Sincronizar selecionados ({{count}})",
+    "progress": "Sincronizando {{completed}} de {{total}}…",
+    "cancel-run": "Cancelar restantes",
+    "close": "Fechar",
+    "outcome-pending": "Pendente",
+    "outcome-syncing": "Sincronizando…",
+    "outcome-updated": "Atualizado",
+    "outcome-up-to-date": "Já atualizado",
+    "outcome-conflict": "Conflito",
+    "outcome-failed": "Falhou",
+    "outcome-cancelled": "Cancelado",
+    "summary-updated": "{{count}} atualizados",
+    "summary-up-to-date": "{{count}} em dia",
+    "summary-conflict": "{{count}} conflitos",
+    "summary-failed": "{{count}} falhas",
+    "summary-cancelled": "{{count}} cancelados"
   }
 }

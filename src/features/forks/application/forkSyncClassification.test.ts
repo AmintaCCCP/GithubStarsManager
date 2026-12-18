@@ -1,0 +1,188 @@
+import { describe, expect, it } from 'vitest';
+import type { ForkRepo, WorkflowDefinition } from '../../../types';
+import {
+  classifyCompareResponse,
+  computeForkRiskSignals,
+  createDetachedForkResult,
+  createFailedForkResult,
+  createSyncedForkResult,
+  enrichForkSyncResult,
+  getForkSidebarBucket,
+  isSafeBatchSyncCandidate,
+  partitionForksForSafeBatchSync,
+  shouldPreselectForBatchSync,
+} from './forkSyncClassification';
+
+const makeFork = (id: number, overrides: Partial<ForkRepo> = {}): ForkRepo => ({
+  id,
+  name: `repo-${id}`,
+  fork: true,
+  full_name: `alice/repo-${id}`,
+  description: null,
+  html_url: `https://github.com/alice/repo-${id}`,
+  stargazers_count: 0,
+  forks_count: 0,
+  forks: 0,
+  language: 'TypeScript',
+  created_at: '2026-01-01T00:00:00Z',
+  updated_at: '2026-01-02T00:00:00Z',
+  pushed_at: '2026-01-02T00:00:00Z',
+  default_branch: 'main',
+  owner: { login: 'alice', avatar_url: 'https://github.com/alice.png' },
+  source: {
+    id: id + 100,
+    full_name: `upstream/repo-${id}`,
+    name: `repo-${id}`,
+    description: null,
+    html_url: `https://github.com/upstream/repo-${id}`,
+    stargazers_count: 5,
+    forks_count: 1,
+    updated_at: '2026-01-03T00:00:00Z',
+    owner: { login: 'upstream', avatar_url: 'https://github.com/upstream.png' },
+  },
+  ...overrides,
+});
+
+const activeWorkflow: WorkflowDefinition = {
+  id: 1,
+  name: 'CI',
+  path: '.github/workflows/ci.yml',
+  state: 'active',
+  created_at: '2026-01-01T00:00:00Z',
+  updated_at: '2026-01-01T00:00:00Z',
+  url: 'https://api.github.com/repos/alice/repo-1/actions/workflows/1',
+  html_url: 'https://github.com/alice/repo-1/blob/main/.github/workflows/ci.yml',
+  badge_url: 'https://github.com/alice/repo-1/workflows/CI/badge.svg',
+};
+
+describe('forkSyncClassification', () => {
+  it('classifies behind, diverged, ahead, and identical compare payloads accurately', () => {
+    const behind = classifyCompareResponse(
+      { status: 'behind', behind_by: 4, ahead_by: 0, html_url: 'https://github.com/a/b/compare/1' },
+      { parentFullName: 'upstream/repo-1' },
+    );
+    expect(behind.status).toBe('behind');
+    expect(behind.behindBy).toBe(4);
+    expect(behind.aheadBy).toBe(0);
+    expect(behind.compareUrl).toBe('https://github.com/a/b/compare/1');
+
+    const diverged = classifyCompareResponse({ status: 'diverged', behind_by: 3, ahead_by: 2 });
+    expect(diverged.status).toBe('diverged');
+    expect(diverged.behindBy).toBe(3);
+    expect(diverged.aheadBy).toBe(2);
+
+    const ahead = classifyCompareResponse({ status: 'ahead', behind_by: 0, ahead_by: 5 });
+    expect(ahead.status).toBe('ahead');
+    expect(ahead.aheadBy).toBe(5);
+
+    const identical = classifyCompareResponse({ status: 'identical', behind_by: 0, ahead_by: 0 });
+    expect(identical.status).toBe('identical');
+  });
+
+  it('flags high deletion risk at >=30% ratio or >=10 removed files', () => {
+    const ratioRisk = computeForkRiskSignals([
+      { filename: 'a.ts', status: 'removed' },
+      { filename: 'b.ts', status: 'removed' },
+      { filename: 'c.ts', status: 'modified' },
+      { filename: 'd.ts', status: 'modified' },
+      { filename: 'e.ts', status: 'modified' },
+      { filename: 'f.ts', status: 'modified' },
+    ]);
+    expect(ratioRisk.removedFilesCount).toBe(2);
+    expect(ratioRisk.totalChangedFiles).toBe(6);
+    expect(ratioRisk.highDeletionRisk).toBe(true);
+    expect(ratioRisk.hasAnyRisk).toBe(true);
+
+    const countRiskFiles = [
+      ...Array.from({ length: 10 }, (_, i) => ({ filename: `rm-${i}.ts`, status: 'removed' })),
+      ...Array.from({ length: 40 }, (_, i) => ({ filename: `mod-${i}.ts`, status: 'modified' })),
+    ];
+    const countRisk = computeForkRiskSignals(countRiskFiles);
+    expect(countRisk.removedFilesCount).toBe(10);
+    expect(countRisk.removedFilesRatio).toBeCloseTo(0.2);
+    expect(countRisk.highDeletionRisk).toBe(true);
+
+    const safeFiles = computeForkRiskSignals([
+      { filename: 'a.ts', status: 'removed' },
+      { filename: 'b.ts', status: 'modified' },
+      { filename: 'c.ts', status: 'modified' },
+      { filename: 'd.ts', status: 'added' },
+    ]);
+    expect(safeFiles.highDeletionRisk).toBe(false);
+    expect(safeFiles.hasAnyRisk).toBe(false);
+  });
+
+  it('flags workflow file changes, active workflows, and archived status', () => {
+    const signals = computeForkRiskSignals(
+      [{ filename: '.github/workflows/deploy.yml', status: 'modified' }],
+      { workflows: [activeWorkflow], forkArchived: true, parentArchived: false },
+    );
+    expect(signals.workflowFilesChanged).toBe(true);
+    expect(signals.changedWorkflowPaths).toEqual(['.github/workflows/deploy.yml']);
+    expect(signals.hasActiveWorkflows).toBe(true);
+    expect(signals.forkArchived).toBe(true);
+    expect(signals.hasAnyRisk).toBe(true);
+  });
+
+  it('preserves detached and check_failed buckets without collapsing into current or unchecked', () => {
+    expect(getForkSidebarBucket(createDetachedForkResult())).toBe('detached');
+    expect(getForkSidebarBucket(createFailedForkResult('HTTP 403'))).toBe('failed');
+    expect(getForkSidebarBucket(undefined)).toBe('unchecked');
+    expect(getForkSidebarBucket(classifyCompareResponse({ status: 'diverged', behind_by: 2, ahead_by: 1 }))).toBe('diverged');
+    expect(getForkSidebarBucket(classifyCompareResponse({ status: 'behind', behind_by: 2, ahead_by: 0 }))).toBe('update');
+    expect(getForkSidebarBucket(classifyCompareResponse({ status: 'identical', behind_by: 0, ahead_by: 0 }))).toBe('current');
+    expect(getForkSidebarBucket(classifyCompareResponse({ status: 'ahead', behind_by: 0, ahead_by: 2 }))).toBe('current');
+  });
+
+  it('filters safe batch sync candidates strictly and preselects only clean forks', () => {
+    const cleanFork = makeFork(1);
+    const riskyDeletionFork = makeFork(2);
+    const activeWfFork = makeFork(3);
+    const divergedFork = makeFork(4);
+    const archivedFork = makeFork(5, { archived: true });
+    const detachedFork = makeFork(6);
+    const failedFork = makeFork(7);
+
+    const forkSyncMap = {
+      1: classifyCompareResponse({ status: 'behind', behind_by: 3, ahead_by: 0 }, { parentFullName: 'upstream/repo-1' }),
+      2: classifyCompareResponse(
+        {
+          status: 'behind',
+          behind_by: 2,
+          ahead_by: 0,
+          files: [
+            { filename: 'a.ts', status: 'removed' },
+            { filename: 'b.ts', status: 'modified' },
+          ],
+        },
+        { parentFullName: 'upstream/repo-2' },
+      ),
+      3: classifyCompareResponse({ status: 'behind', behind_by: 1, ahead_by: 0 }, { parentFullName: 'upstream/repo-3' }),
+      4: classifyCompareResponse({ status: 'diverged', behind_by: 2, ahead_by: 1 }, { parentFullName: 'upstream/repo-4' }),
+      5: classifyCompareResponse({ status: 'behind', behind_by: 2, ahead_by: 0 }, { parentFullName: 'upstream/repo-5' }),
+      6: createDetachedForkResult(),
+      7: createFailedForkResult('rate limited'),
+    };
+
+    const partition = partitionForksForSafeBatchSync(
+      [cleanFork, riskyDeletionFork, activeWfFork, divergedFork, archivedFork, detachedFork, failedFork],
+      forkSyncMap,
+      { 3: [activeWorkflow] },
+    );
+
+    expect(partition.candidates.map((c) => c.fork.id)).toEqual([1, 2, 3]);
+    expect(partition.excludedCount).toBe(4);
+    expect(partition.candidates[0].preselected).toBe(true);
+    expect(partition.candidates[1].preselected).toBe(false);
+    expect(partition.candidates[2].preselected).toBe(false);
+    expect(shouldPreselectForBatchSync(partition.candidates[0].syncResult)).toBe(true);
+    expect(isSafeBatchSyncCandidate(archivedFork, forkSyncMap[5])).toBe(false);
+
+    const enriched = enrichForkSyncResult(forkSyncMap[3], activeWfFork, [activeWorkflow]);
+    expect(enriched?.riskSignals.hasActiveWorkflows).toBe(true);
+
+    const synced = createSyncedForkResult(forkSyncMap[1]);
+    expect(synced.status).toBe('identical');
+    expect(synced.behindBy).toBe(0);
+  });
+});

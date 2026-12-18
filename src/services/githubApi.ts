@@ -19,8 +19,15 @@ import {
   GitHubUserDetail,
   GitHubOrganization,
   ForkRepo,
+  ForkSyncCheckResult,
   WorkflowDefinition,
 } from '../types';
+import {
+  classifyCompareResponse,
+  createDetachedForkResult,
+  createFailedForkResult,
+  type CompareApiPayload,
+} from '../features/forks/application/forkSyncClassification';
 import { logger } from './logger';
 import { getProfileHeader } from './profileStorage';
 import { redactInline } from '../utils/logSanitizer';
@@ -3075,54 +3082,79 @@ export class GitHubApiService {
     }
   }
 
-  // Check if a fork's branch is behind its upstream — returns true if "out-of-date"
+  // Check a fork's sync status against its upstream parent using GitHub Compare API
   async checkForkSyncNeeded(
     owner: string,
     repo: string,
     branch: string,
     parentFullName?: string,
     signal?: AbortSignal,
-  ): Promise<{ needsSync: boolean | undefined, parentFullName?: string, parentHtmlUrl?: string }> {
+    options?: { forkArchived?: boolean; parentArchived?: boolean; parentHtmlUrl?: string },
+  ): Promise<ForkSyncCheckResult> {
     if (signal?.aborted) {
-      return { needsSync: undefined };
+      throw new DOMException('The operation was aborted.', 'AbortError');
     }
-    try {
-      let parentOwner = '';
-      let resultParentFullName = parentFullName;
-      let resultParentHtmlUrl: string | undefined = undefined;
 
+    let parentOwner = '';
+    let resultParentFullName = parentFullName;
+    let resultParentHtmlUrl: string | undefined = options?.parentHtmlUrl;
+    let forkArchived = Boolean(options?.forkArchived);
+    let parentArchived: boolean | undefined = options?.parentArchived;
+
+    try {
       if (parentFullName) {
         parentOwner = parentFullName.split('/')[0];
       } else {
-        const repoData = await this.makeRequest<{ parent?: { owner: { login: string }, full_name: string, html_url: string } }>(
-          `/repos/${owner}/${repo}`,
-          { operationTag: 'fork' },
-          signal,
-        );
-        if (signal?.aborted) return { needsSync: undefined };
-        if (!repoData.parent) return { needsSync: false };
+        const repoData = await this.makeRequest<{
+          archived?: boolean;
+          parent?: {
+            owner: { login: string };
+            full_name: string;
+            html_url: string;
+            archived?: boolean;
+          };
+        }>(`/repos/${owner}/${repo}`, { operationTag: 'fork' }, signal);
+
+        if (signal?.aborted) {
+          throw new DOMException('The operation was aborted.', 'AbortError');
+        }
+        forkArchived = Boolean(repoData.archived ?? forkArchived);
+        if (!repoData.parent) {
+          return createDetachedForkResult({ forkArchived });
+        }
         parentOwner = repoData.parent.owner.login;
         resultParentFullName = repoData.parent.full_name;
         resultParentHtmlUrl = repoData.parent.html_url;
+        parentArchived = Boolean(repoData.parent.archived);
       }
 
-      const compareData = await this.makeRequest<{ behind_by: number }>(
+      const compareData = await this.makeRequest<CompareApiPayload>(
         `/repos/${owner}/${repo}/compare/${parentOwner}:${branch}...${owner}:${branch}`,
         { operationTag: 'fork' },
         signal,
       );
 
-      return {
-        needsSync: compareData.behind_by > 0,
+      return classifyCompareResponse(compareData, {
         parentFullName: resultParentFullName,
         parentHtmlUrl: resultParentHtmlUrl,
-      };
+        forkArchived,
+        parentArchived,
+      });
     } catch (error) {
-      if (!signal?.aborted) {
-        logger.warn('githubApi', `Failed to check sync status for ${owner}/${repo}`, error);
+      if (
+        signal?.aborted ||
+        (error instanceof Error && (error.name === 'AbortError' || error.message === 'Aborted'))
+      ) {
+        throw error;
       }
-      // undefined = 检查失败：调用方应保留「未检查」状态，避免误计入「已是最新」
-      return { needsSync: undefined };
+      logger.warn('githubApi', `Failed to check sync status for ${owner}/${repo}`, error);
+      const errorReason = error instanceof Error ? error.message : String(error);
+      return createFailedForkResult(errorReason, {
+        parentFullName: resultParentFullName,
+        parentHtmlUrl: resultParentHtmlUrl,
+        forkArchived,
+        parentArchived,
+      });
     }
   }
 

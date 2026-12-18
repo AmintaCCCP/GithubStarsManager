@@ -11,7 +11,22 @@
     "loading-workflows": "워크플로 로드 중…",
     "no-workflows": "아직 워크플로가 없습니다.",
     "workflow-disabled": "워크플로가 비활성화되었습니다.",
-    "run-workflow": "워크플로 실행"
+    "run-workflow": "워크플로 실행",
+    "status-behind": "업데이트 가능",
+    "status-diverged": "분기됨",
+    "status-ahead": "앞서 있음",
+    "status-up-to-date": "최신 상태",
+    "status-detached": "상위 저장소 없음",
+    "status-check-failed": "확인 실패",
+    "status-check-pending": "확인 대기",
+    "commits-behind": "{{count}}개 뒤처짐",
+    "commits-ahead": "{{count}}개 앞섬",
+    "risk-high-deletions": "파일 {{count}}개 삭제됨",
+    "risk-workflow-changes": "워크플로 변경",
+    "risk-active-workflows": "활성 워크플로",
+    "risk-archived": "보관됨",
+    "compare-changes": "GitHub에서 비교",
+    "retry-check": "다시 확인"
   },
   "forkTimeline": {
     "personal-account": "개인 계정",
@@ -57,7 +72,14 @@
     "show-all-upstreams": "{{count}}개 모두 표시",
     "show-fewer-upstreams": "업스트림 저장소 접기",
     "fork-count": "Fork {{count}}개",
-    "update-count": "업데이트 {{count}}개"
+    "update-count": "업데이트 {{count}}개",
+    "diverged": "분기됨",
+    "detached": "상위 저장소 없음",
+    "check-failed": "확인 실패",
+    "sync-modal-diverged-warning": "이 포크는 업스트림과 분기되었습니다. 병합 시 충돌이 발생할 수 있습니다.",
+    "sync-modal-file-summary": "업스트림 변경 사항은 총 {{total}}개 파일(삭제 {{removed}}개)에 영향을 줍니다.",
+    "sync-modal-high-deletion-warning": "대량 삭제 위험: {{count}}개 파일이 삭제됩니다. 동기화 전에 GitHub에서 확인하세요.",
+    "sync-modal-workflow-notice": "이 포크에서 워크플로 파일 변경 또는 활성 GitHub Actions 워크플로가 감지되었습니다."
   },
   "releaseCard": {
     "assets-updated": "자산이 업데이트되었습니다.",
@@ -304,5 +326,32 @@
     "source-custom-hint": "커스텀 릴리스 저장소 목록에서 제거",
     "confirm": "구독 취소 확인",
     "confirming": "구독 취소 중…"
+  },
+  "forkBatchSync": {
+    "toolbar-button": "안전 일괄 동기화",
+    "title": "안전 일괄 동기화",
+    "safety-notice": "엄격히 fast-forward 가능한 포크(뒤처짐, 앞섬 0, 미보관, 상위 저장소 정상)만 표시됩니다. 강제 덮어쓰기 없이 merge-upstream만 사용합니다.",
+    "excluded-notice": "{{count}}개 포크가 제외되었습니다(분기됨, 최신, 상위 없음, 보관됨, 실패 또는 미확인).",
+    "no-eligible-forks": "안전 일괄 동기화에 적합한 포크가 없습니다.",
+    "select-clean": "위험 없는 항목만 선택",
+    "select-all": "전체 선택",
+    "clear-selection": "선택 해제",
+    "selected-count": "{{total}}개 중 {{selected}}개 선택됨",
+    "confirm-sync": "선택 항목 동기화 ({{count}})",
+    "progress": "{{total}}개 중 {{completed}}개 동기화 중…",
+    "cancel-run": "남은 작업 취소",
+    "close": "닫기",
+    "outcome-pending": "대기 중",
+    "outcome-syncing": "동기화 중…",
+    "outcome-updated": "업데이트됨",
+    "outcome-up-to-date": "이미 최신",
+    "outcome-conflict": "충돌",
+    "outcome-failed": "실패",
+    "outcome-cancelled": "취소됨",
+    "summary-updated": "업데이트 {{count}}",
+    "summary-up-to-date": "최신 {{count}}",
+    "summary-conflict": "충돌 {{count}}",
+    "summary-failed": "실패 {{count}}",
+    "summary-cancelled": "취소 {{count}}"
   }
 }

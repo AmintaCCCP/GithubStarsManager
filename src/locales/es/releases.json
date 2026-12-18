@@ -11,7 +11,22 @@
     "loading-workflows": "Cargando flujo de trabajo…",
     "no-workflows": "Aún no hay flujo de trabajo",
     "workflow-disabled": "El flujo de trabajo está deshabilitado",
-    "run-workflow": "Ejecutar flujo de trabajo"
+    "run-workflow": "Ejecutar flujo de trabajo",
+    "status-behind": "Actualización disponible",
+    "status-diverged": "Divergente",
+    "status-ahead": "Adelantado",
+    "status-up-to-date": "Actualizado",
+    "status-detached": "Sin origen",
+    "status-check-failed": "Error al comprobar",
+    "status-check-pending": "Pendiente de comprobar",
+    "commits-behind": "{{count}} detrás",
+    "commits-ahead": "{{count}} delante",
+    "risk-high-deletions": "{{count}} archivos eliminados",
+    "risk-workflow-changes": "Cambios en flujos",
+    "risk-active-workflows": "Flujos activos",
+    "risk-archived": "Archivado",
+    "compare-changes": "Comparar en GitHub",
+    "retry-check": "Reintentar comprobación"
   },
   "forkTimeline": {
     "personal-account": "cuenta personal",
@@ -57,7 +72,14 @@
     "show-all-upstreams": "Mostrar los {{count}}",
     "show-fewer-upstreams": "Mostrar menos repositorios",
     "fork-count": "{{count}} bifurcaciones",
-    "update-count": "{{count}} actualizaciones"
+    "update-count": "{{count}} actualizaciones",
+    "diverged": "Divergente",
+    "detached": "Sin origen",
+    "check-failed": "Error al comprobar",
+    "sync-modal-diverged-warning": "Este fork ha divergido del repositorio original. Fusionar cambios puede provocar conflictos.",
+    "sync-modal-file-summary": "La diferencia afecta a {{total}} archivos ({{removed}} eliminados).",
+    "sync-modal-high-deletion-warning": "Alto riesgo de eliminación: se eliminan {{count}} archivos. Revísalo en GitHub antes de sincronizar.",
+    "sync-modal-workflow-notice": "Se detectaron cambios en archivos de flujo de trabajo o flujos de GitHub Actions activos."
   },
   "releaseCard": {
     "assets-updated": "Activo actualizado",
@@ -304,5 +326,32 @@
     "source-custom-hint": "Eliminar de la lista personalizada de repositorios",
     "confirm": "Confirmar cancelación",
     "confirming": "Cancelando suscripción…"
+  },
+  "forkBatchSync": {
+    "toolbar-button": "Sincronización segura",
+    "title": "Sincronización segura por lotes",
+    "safety-notice": "Solo se muestran forks con avance rápido estricto (detrás del origen, 0 delante, no archivados y con origen intacto). Usa únicamente merge-upstream sin forzar.",
+    "excluded-notice": "Se excluyeron {{count}} fork(s) (divergentes, actualizados, sin origen, archivados, con error o pendientes).",
+    "no-eligible-forks": "No hay forks elegibles para la sincronización segura por lotes.",
+    "select-clean": "Solo sin riesgos",
+    "select-all": "Seleccionar todo",
+    "clear-selection": "Limpiar",
+    "selected-count": "{{selected}} de {{total}} seleccionados",
+    "confirm-sync": "Sincronizar selección ({{count}})",
+    "progress": "Sincronizando {{completed}} de {{total}}…",
+    "cancel-run": "Cancelar restantes",
+    "close": "Cerrar",
+    "outcome-pending": "Pendiente",
+    "outcome-syncing": "Sincronizando…",
+    "outcome-updated": "Actualizado",
+    "outcome-up-to-date": "Ya actualizado",
+    "outcome-conflict": "Conflicto",
+    "outcome-failed": "Fallido",
+    "outcome-cancelled": "Cancelado",
+    "summary-updated": "{{count}} actualizados",
+    "summary-up-to-date": "{{count}} al día",
+    "summary-conflict": "{{count}} conflictos",
+    "summary-failed": "{{count}} fallidos",
+    "summary-cancelled": "{{count}} cancelados"
   }
 }
