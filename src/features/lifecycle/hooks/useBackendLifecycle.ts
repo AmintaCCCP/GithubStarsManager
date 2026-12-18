@@ -12,6 +12,8 @@ import {
   startMcpElectronBridge,
   stopMcpElectronBridge,
 } from '../../../services/mcpElectronBridge';
+import { pluginClient } from '../../../plugins/pluginClient';
+import { pluginRegistry } from '../../../plugins/pluginRegistry';
 import { startPluginSnapshotBridge, stopPluginSnapshotBridge } from '../../../plugins/pluginSnapshotBridge';
 import { mergeServerProfiles, syncActiveProfileMetadata } from '../../../services/profileStorage';
 import { useAppStore } from '../../../store/useAppStore';
@@ -87,6 +89,9 @@ export const useBackendLifecycle = (hasHydrated: boolean): void => {
           startMcpElectronBridge();
           refreshMcpElectronBridge();
           startPluginSnapshotBridge();
+          if (pluginClient.isSupported()) {
+            void pluginRegistry.ensureLoaded();
+          }
         }
       }
     };
