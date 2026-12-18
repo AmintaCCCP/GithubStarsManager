@@ -1079,4 +1079,137 @@ describe('SearchBar', () => {
       errorSpy.mockRestore();
     }
   });
+
+  it('renders a compact two-row toolbar with drawer trigger and More overflow menu below 1024px', async () => {
+    const originalWidth = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+    const onOpenMobileDrawer = vi.fn();
+    const onShowAISummaryChange = vi.fn();
+    const onAnalyze = vi.fn();
+    const setRepositoryViewMode = vi.fn();
+
+    const storeState = {
+      ...createStoreState({
+        searchFilters: { ...defaultSearchFilters, languages: ['TypeScript'] },
+      }),
+      repositoryViewMode: 'grid' as const,
+      setRepositoryViewMode,
+    };
+    currentState = storeState;
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+
+    try {
+      render(
+        <SearchBar
+          onOpenMobileDrawer={onOpenMobileDrawer}
+          activeCategoryLabel="AI Tools"
+          hasActiveCategoryFilter
+          showAISummary
+          onShowAISummaryChange={onShowAISummaryChange}
+          mobileAnalysisActions={{
+            totalCount: 4,
+            unanalyzedCount: 2,
+            failedCount: 1,
+            hasAnalyzedRepos: true,
+            isLoading: false,
+            progress: { current: 0, total: 0 },
+            onAnalyze,
+          }}
+        />
+      );
+
+      expect(screen.getByTestId('mobile-repositories-toolbar')).toBeInTheDocument();
+
+      // Row 1: drawer trigger displays active category label and active filter count badge
+      const drawerTrigger = screen.getByRole('button', { name: /AI Tools/ });
+      expect(drawerTrigger).toHaveTextContent('AI Tools');
+      expect(drawerTrigger).toHaveTextContent('1');
+      fireEvent.click(drawerTrigger);
+      expect(onOpenMobileDrawer).toHaveBeenCalledTimes(1);
+
+      // Row 2: More menu exposes AI Search, Star from links, AI Analysis, Display radio toggle, and Grid/List switch
+      const moreButton = screen.getByRole('button', { name: '更多操作' });
+      fireEvent.pointerDown(moreButton);
+      fireEvent.click(moreButton);
+
+      expect(await screen.findByText('AI搜索')).toBeInTheDocument();
+      expect(screen.getByText('从链接批量 Star')).toBeInTheDocument();
+      expect(screen.getByText('分析全部（4）')).toBeInTheDocument();
+      expect(screen.getByText('原始描述')).toBeInTheDocument();
+      expect(screen.getByText('单列列表')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByText('分析全部（4）'));
+      expect(onAnalyze).toHaveBeenCalledWith(false);
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
+    }
+  });
+
+  it('triggers AI search from the mobile More menu and displays the fallback banner below 1024px', async () => {
+    const originalWidth = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+    const repo = createRepository({ id: 1, name: 'ollama', full_name: 'ollama/ollama' });
+    const storeState = createStoreState({
+      repositories: [repo],
+      vectorSearchConfig: {
+        enabled: true,
+        workerUrl: 'https://worker.example',
+        authToken: 'token',
+        embeddingConfigId: 'emb-1',
+        indexMode: 'readme',
+        readmeMaxChars: 6000,
+      },
+      embeddingConfigs: [{
+        id: 'emb-1',
+        name: 'Test Emb',
+        apiType: 'openai-compatible',
+        baseUrl: 'https://emb.example/v1',
+        apiKey: 'key',
+        model: 'text-embedding',
+        dimensions: 1536,
+        isActive: true,
+      }],
+    });
+    storeState.setSearchFilters = vi.fn((filters: Partial<SearchFilters>) => {
+      storeState.searchFilters = { ...storeState.searchFilters, ...filters };
+    });
+    currentState = storeState;
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+
+    runVectorSearchPipeline.mockResolvedValueOnce({
+      repositories: [],
+      scoreMap: new Map(),
+      diagnostics: {},
+      degradation: {
+        degraded: true,
+        fallbackToKeyword: true,
+        reason: 'embedding_failed',
+        rawEmbeddingFailed: true,
+        idealEmbeddingFailed: false,
+        rawDenseFailed: false,
+        idealDenseFailed: false,
+        emptyFusedRecall: true,
+      },
+    });
+
+    try {
+      const { rerender } = render(<SearchBar />);
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'local llm runner' } });
+
+      const moreButton = screen.getByRole('button', { name: '更多操作' });
+      fireEvent.pointerDown(moreButton);
+      fireEvent.click(moreButton);
+
+      const aiSearchItem = await screen.findByText('AI搜索');
+      await act(async () => {
+        fireEvent.click(aiSearchItem);
+      });
+      rerender(<SearchBar />);
+
+      expect(runVectorSearchPipeline).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole('status')).toHaveTextContent('向量搜索不可用（向量模型请求失败），已切换为关键词搜索结果。');
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
+    }
+  });
 });

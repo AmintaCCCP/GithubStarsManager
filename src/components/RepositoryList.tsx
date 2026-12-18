@@ -17,6 +17,7 @@ import { useRepositoryAnalysisJob } from '../features/repositories/hooks/useRepo
 import { useBulkRepositoryActions } from '../features/repositories/hooks/useBulkRepositoryActions';
 import { useSearchActions } from '../features/repositories/hooks/useSearchActions';
 import { useDialog } from '../hooks/useDialog';
+import { useIsMobile } from '../hooks/useIsMobile';
 import { Button } from './ui/button';
 import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu';
@@ -45,16 +46,32 @@ const LazyBatchStarImportDialog = React.lazy(() =>
   import('./BatchStarImportDialog').then((module) => ({ default: module.BatchStarImportDialog }))
 );
 
+export interface MobileRepositoryAnalysisActions {
+  totalCount: number;
+  unanalyzedCount: number;
+  failedCount: number;
+  hasAnalyzedRepos: boolean;
+  isLoading: boolean;
+  progress: { current: number; total: number };
+  onAnalyze: (onlyUnanalyzed: boolean, onlyFailed?: boolean) => void;
+}
+
 interface RepositoryListProps {
   repositories: Repository[];
   selectedCategory: string;
   isPreSorted?: boolean;
+  showAISummary?: boolean;
+  onShowAISummaryChange?: (value: boolean) => void;
+  onMobileAnalysisActionsChange?: (actions: MobileRepositoryAnalysisActions) => void;
 }
 
 export const RepositoryList: React.FC<RepositoryListProps> = ({
   repositories,
   selectedCategory,
   isPreSorted = false,
+  showAISummary: controlledShowAISummary,
+  onShowAISummaryChange,
+  onMobileAnalysisActionsChange,
 }) => {
   const {
     language,
@@ -126,8 +143,17 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
 
 
   const { toast } = useDialog();
+  const isMobile = useIsMobile();
 
-  const [showAISummary, setShowAISummary] = useState(true);
+  const [uncontrolledShowAISummary, setUncontrolledShowAISummary] = useState(true);
+  const showAISummary = controlledShowAISummary ?? uncontrolledShowAISummary;
+  const setShowAISummary = useCallback((nextValue: boolean) => {
+    if (onShowAISummaryChange) {
+      onShowAISummaryChange(nextValue);
+    } else {
+      setUncontrolledShowAISummary(nextValue);
+    }
+  }, [onShowAISummaryChange]);
   const [disableCardAnimations, setDisableCardAnimations] = useState(false);
   const previousCategoryRef = useRef(selectedCategory);
   const savedScrollYRef = useRef<number | null>(null);
@@ -203,7 +229,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     if (categoryChanged && !hasAnalyzedRepos && showAISummary) {
       setShowAISummary(false);
     }
-  }, [hasAnalyzedRepos, selectedCategory, showAISummary]);
+  }, [hasAnalyzedRepos, selectedCategory, showAISummary, setShowAISummary]);
 
   // Infinite scroll (瀑布流按需加载)
   const LOAD_BATCH = 50;
@@ -373,6 +399,35 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
       syncOnComplete: false,
     });
   };
+
+  const handleAIAnalyzeRef = useRef(handleAIAnalyze);
+  handleAIAnalyzeRef.current = handleAIAnalyze;
+
+  const triggerMobileAIAnalyze = useCallback((onlyUnanalyzed: boolean, onlyFailed: boolean = false) => {
+    void handleAIAnalyzeRef.current(onlyUnanalyzed, onlyFailed);
+  }, []);
+
+  useEffect(() => {
+    if (!onMobileAnalysisActionsChange) return;
+    onMobileAnalysisActionsChange({
+      totalCount: filteredRepositories.length,
+      unanalyzedCount: repositoryStats.unanalyzedCount,
+      failedCount: repositoryStats.failedCount,
+      hasAnalyzedRepos,
+      isLoading,
+      progress: analysisProgress,
+      onAnalyze: triggerMobileAIAnalyze,
+    });
+  }, [
+    onMobileAnalysisActionsChange,
+    filteredRepositories.length,
+    repositoryStats.unanalyzedCount,
+    repositoryStats.failedCount,
+    hasAnalyzedRepos,
+    isLoading,
+    analysisProgress,
+    triggerMobileAIAnalyze,
+  ]);
 
   const handlePauseResume = () => {
     if (isPaused) {
@@ -716,7 +771,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   const { unanalyzedCount, analyzedCount, failedCount } = repositoryStats;
 
   return (
-    <div className="mt-3 space-y-3">
+    <div className={isMobile ? 'space-y-3' : 'mt-3 space-y-3'}>
 
       {/* Similar repositories view banner */}
       {similarView?.active && (
@@ -729,7 +784,51 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
         </div>
       )}
 
-      {/* Controls Bar */}
+      {/* Mobile active AI analysis progress bar (only while running) */}
+      {isMobile && isLoading && analysisProgress.total > 0 && (
+        <div className="flex flex-col gap-1.5 rounded-md border border-subtle bg-paper px-3 py-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <Bot className="size-3.5 shrink-0 text-accent-text" aria-hidden="true" />
+              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-fill-hover">
+                <div
+                  className="h-full rounded-full bg-accent-solid transition-[width] duration-300"
+                  style={{ width: `${(analysisProgress.current / analysisProgress.total) * 100}%` }}
+                />
+              </div>
+              <span className="shrink-0 text-label-sm text-secondary tabular-nums">
+                {analysisProgress.current}/{analysisProgress.total}
+              </span>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <Button
+                variant="outline"
+                size="icon-sm"
+                onClick={handlePauseResume}
+                className="size-9 rounded-sm text-secondary hover:text-foreground"
+                aria-label={isPaused ? t('repositoryList.resume') : t('repositoryList.pause')}
+                title={isPaused ? t('repositoryList.resume') : t('repositoryList.pause')}
+              >
+                {isPaused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
+              </Button>
+              <Button
+                variant="danger"
+                size="sm"
+                onClick={handleStop}
+                className="h-9 rounded-sm px-2.5 text-label-sm"
+              >
+                {t('repositoryList.stop')}
+              </Button>
+            </div>
+          </div>
+          <span className="text-label-sm text-tertiary">
+            {t('repositoryList.foreground-keep-tab-open-hint')}
+          </span>
+        </div>
+      )}
+
+      {/* Desktop Controls Bar */}
+      {!isMobile && (
       <div className="ui-toolbar app-repository-controls flex flex-col gap-2.5 py-1 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2.5">
 
@@ -885,6 +984,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
           )}
         </div>
       </div>
+      )}
 
       {/* Repository Grid with consistent card widths */}
       <div

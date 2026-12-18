@@ -7,7 +7,9 @@ import { useT } from '../i18n/useT';
 import { ErrorBoundary } from './ErrorBoundary';
 import { Input } from './ui/input';
 import React, { Suspense, useState, useEffect, useRef, useMemo } from 'react';
-import { Search, X, SlidersHorizontal, CheckCircle, Bell, BellOff, Bot, Edit3, Lock, Unlock, AlertCircle, AlertTriangle, ChevronDown, RefreshCw, Clock, ArrowDown, ArrowUp, History, Archive, Link2 } from 'lucide-react';
+import { Search, X, SlidersHorizontal, CheckCircle, Bell, BellOff, Bot, Edit3, Lock, Unlock, AlertCircle, AlertTriangle, ChevronDown, RefreshCw, Clock, ArrowDown, ArrowUp, History, Archive, Link2, MoreHorizontal, LayoutGrid, List } from 'lucide-react';
+import type { MobileRepositoryAnalysisActions } from './RepositoryList';
+import { useIsMobile } from '../hooks/useIsMobile';
 import { getPlatformDisplayName, getPlatformIcon } from './platformMeta';
 import { useAppStore, getAllCategories } from '../store/useAppStore';
 import { scopedKey } from '../services/profileStorage';
@@ -28,8 +30,10 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu';
 
@@ -57,17 +61,18 @@ const EMPTY_STATUS_STATS = Object.freeze({
 interface SortByDropdownProps {
   value: SortBy;
   onChange: (value: SortBy) => void;
+  triggerClassName?: string;
 }
 
-const SortByDropdown: React.FC<SortByDropdownProps> = ({ value, onChange }) => {
+const SortByDropdown: React.FC<SortByDropdownProps> = ({ value, onChange, triggerClassName }) => {
   const t = useT('app');
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="ghost" size="md" className="h-control rounded-md gap-1.5 border border-default bg-sunken px-2.5 hover:border-alpha-strong">
-          <span>{t(`searchBar.sort-${value}`)}</span>
-          <ChevronDown className="size-3.5 text-tertiary" />
+        <Button type="button" variant="ghost" size="md" className={`h-control rounded-md gap-1.5 border border-default bg-sunken px-2.5 hover:border-alpha-strong ${triggerClassName ?? ''}`}>
+          <span className="truncate">{t(`searchBar.sort-${value}`)}</span>
+          <ChevronDown className="size-3.5 shrink-0 text-tertiary" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-48">
@@ -87,7 +92,26 @@ const SortByDropdown: React.FC<SortByDropdownProps> = ({ value, onChange }) => {
   );
 };
 
-export const SearchBar: React.FC = () => {
+export interface SearchBarProps {
+  onOpenMobileDrawer?: () => void;
+  isMobileDrawerOpen?: boolean;
+  activeCategoryLabel?: string;
+  hasActiveCategoryFilter?: boolean;
+  showAISummary?: boolean;
+  onShowAISummaryChange?: (value: boolean) => void;
+  mobileAnalysisActions?: MobileRepositoryAnalysisActions;
+}
+
+export const SearchBar: React.FC<SearchBarProps> = ({
+  onOpenMobileDrawer,
+  isMobileDrawerOpen = false,
+  activeCategoryLabel,
+  hasActiveCategoryFilter = false,
+  showAISummary = true,
+  onShowAISummaryChange,
+  mobileAnalysisActions,
+}) => {
+  const isMobile = useIsMobile();
   const [batchStarOpen, setBatchStarOpen] = useState(false);
   const repositoryT = useT('repositories');
   const {
@@ -105,6 +129,8 @@ export const SearchBar: React.FC = () => {
     defaultCategoryOverrides,
     lastSync,
     isSyncingStars,
+    repositoryViewMode,
+    setRepositoryViewMode,
   } = useAppStore(useShallow((state) => ({
     searchFilters: state.searchFilters,
     repositories: state.repositories,
@@ -120,6 +146,8 @@ export const SearchBar: React.FC = () => {
     defaultCategoryOverrides: state.defaultCategoryOverrides,
     lastSync: state.lastSync,
     isSyncingStars: state.isSyncingStars,
+    repositoryViewMode: state.repositoryViewMode ?? 'grid',
+    setRepositoryViewMode: state.setRepositoryViewMode,
   })));
 
   const { confirm } = useDialog();
@@ -782,9 +810,364 @@ export const SearchBar: React.FC = () => {
     searchQuery && (isRealTimeSearch || (searchFilters.query && !showSearchOutcomeBanner)),
   );
 
+  const searchHistoryDropdown = showSearchHistory && searchHistory.length > 0 && (
+    <div
+      id="search-history-dropdown"
+      ref={searchDropdownRef}
+      className="popover-styled motion-popover absolute left-0 right-0 top-full z-50 mt-1 max-h-60 overflow-y-auto p-1"
+    >
+      <div className="flex items-center justify-between border-b border-subtle px-2 py-1.5">
+        <span className="text-label-sm font-medium text-tertiary">
+          {t('searchBar.search-history')}
+        </span>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={clearSearchHistory}
+          className="h-control-sm px-1.5 text-label-sm text-tertiary hover:text-foreground"
+        >
+          {t('searchBar.clear')}
+        </Button>
+      </div>
+      <div className="pt-1">
+        {searchHistory.map((historyQuery, index) => (
+          <Button
+            type="button"
+            variant="ghost"
+            key={index}
+            data-search-option
+            onClick={() => handleHistoryItemClick(historyQuery)}
+            onKeyDown={(e) => handleSearchOptionKeyDown(e, index)}
+            className="flex min-h-row-menu w-full items-center justify-start gap-2 rounded-md px-2 py-1 text-left text-label font-normal text-foreground hover:bg-fill-hover"
+          >
+            <Search className="size-3.5 shrink-0 text-tertiary" />
+            <span className="truncate">{historyQuery}</span>
+          </Button>
+        ))}
+      </div>
+    </div>
+  );
+
+  const searchSuggestionsDropdown = showSuggestions && (
+    <div
+      id="search-suggestions-dropdown"
+      ref={searchDropdownRef}
+      className="popover-styled motion-popover absolute left-0 right-0 top-full z-50 mt-1 max-h-60 overflow-y-auto p-1"
+    >
+      <div className="border-b border-subtle px-2 py-1.5">
+        <span className="text-label-sm font-medium text-tertiary">
+          {t('searchBar.search-suggestions')}
+        </span>
+      </div>
+      <div className="pt-1">
+        {searchSuggestions
+          .filter(suggestion =>
+            suggestion.toLowerCase().includes(searchQuery.toLowerCase()) &&
+            suggestion.toLowerCase() !== searchQuery.toLowerCase()
+          )
+          .slice(0, 5)
+          .map((suggestion, index) => (
+            <Button
+              type="button"
+              variant="ghost"
+              key={index}
+              data-search-option
+              onClick={() => handleSuggestionClick(suggestion)}
+              onKeyDown={(e) => handleSearchOptionKeyDown(e, index)}
+              className="flex min-h-row-menu w-full items-center justify-start gap-2 rounded-md px-2 py-1 text-left text-label font-normal text-foreground hover:bg-fill-hover"
+            >
+              <span className="flex size-3.5 items-center justify-center">
+                <span className="size-1.5 rounded-full bg-border-strong" />
+              </span>
+              <span className="truncate">{suggestion}</span>
+            </Button>
+          ))}
+      </div>
+    </div>
+  );
+
+  const mobileToolbar = isMobile && (
+    <div className="flex flex-col gap-1.5" data-testid="mobile-repositories-toolbar">
+      {/* Row 1: Category/Filters Drawer Trigger + Full-Width Search Input */}
+      <div className="relative z-40 flex items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="md"
+          aria-expanded={isMobileDrawerOpen}
+          aria-label={activeCategoryLabel && hasActiveCategoryFilter
+            ? `${t('categorySidebar.categories')}: ${activeCategoryLabel}`
+            : t('searchBar.filters')}
+          onClick={() => {
+            if (onOpenMobileDrawer) {
+              onOpenMobileDrawer();
+            } else {
+              setShowFilters((prev) => !prev);
+            }
+          }}
+          className={`h-9 min-h-9 shrink-0 gap-1.5 rounded-md px-2.5 text-label font-medium ${
+            hasActiveCategoryFilter || activeFiltersCount > 0
+              ? 'bg-accent-tint text-accent-text shadow-[0_0_0_1px_var(--accent-tint-strong)] hover:bg-accent-tint-strong hover:text-accent-text'
+              : 'text-secondary hover:text-foreground'
+          }`}
+        >
+          <SlidersHorizontal className="size-3.5 shrink-0" aria-hidden="true" />
+          <span className="max-w-[104px] truncate">
+            {hasActiveCategoryFilter && activeCategoryLabel
+              ? activeCategoryLabel
+              : t('searchBar.filters')}
+          </span>
+          {activeFiltersCount > 0 && (
+            <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-xs bg-accent-solid px-1 text-caption text-on-accent tabular-nums">
+              {activeFiltersCount}
+            </span>
+          )}
+        </Button>
+
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-tertiary" aria-hidden="true" />
+          <Input
+            ref={searchInputRef}
+            type="text"
+            aria-label={t('searchBar.search-repositories')}
+            aria-expanded={showSearchHistory || showSuggestions}
+            aria-controls={showSearchHistory ? 'search-history-dropdown' : showSuggestions ? 'search-suggestions-dropdown' : undefined}
+            placeholder={t('searchBar.search-repositories')}
+            value={searchQuery}
+            onChange={handleInputChange}
+            onKeyDown={handleKeyDown}
+            onFocus={handleInputFocus}
+            onBlur={handleInputBlur}
+            onCompositionStart={handleCompositionStart}
+            onCompositionEnd={handleCompositionEnd}
+            className="h-9 min-h-9 w-full rounded-md pl-8 pr-8 text-label"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={handleClearSearch}
+              aria-label={t('searchBar.clear-search')}
+              title={t('searchBar.clear-search')}
+              className="motion-press absolute right-1 top-1/2 -translate-y-1/2 inline-grid size-7 place-items-center rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            >
+              <X className="size-3.5" aria-hidden="true" />
+            </button>
+          )}
+          {searchHistoryDropdown}
+          {searchSuggestionsDropdown}
+        </div>
+      </div>
+
+      {/* Row 2: Sort + Sync + More Overflow Dropdown */}
+      <div className="relative z-30 flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <SortByDropdown
+            value={searchFilters.sortBy}
+            onChange={(value) => setSearchFilters({ sortBy: value })}
+            triggerClassName="!h-9 !min-h-9 max-w-[144px]"
+          />
+          <Button
+            type="button"
+            onClick={() => setSearchFilters({
+              sortOrder: searchFilters.sortOrder === 'desc' ? 'asc' : 'desc'
+            })}
+            variant="ghost"
+            size="icon"
+            aria-label={searchFilters.sortOrder === 'desc' ? t('searchBar.sort-descending') : t('searchBar.sort-ascending')}
+            title={searchFilters.sortOrder === 'desc' ? t('searchBar.sort-descending') : t('searchBar.sort-ascending')}
+            className="size-9 min-h-9 min-w-9 shrink-0 rounded-md border border-default bg-sunken text-secondary hover:border-alpha-strong hover:text-foreground"
+          >
+            {searchFilters.sortOrder === 'desc' ? <ArrowDown className="size-3.5" aria-hidden="true" /> : <ArrowUp className="size-3.5" aria-hidden="true" />}
+          </Button>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          <DropdownMenu>
+            <div className="inline-flex h-9 min-h-9 items-stretch overflow-hidden rounded-md bg-accent-solid text-on-accent shadow-elev-0">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => { void syncStars(); }}
+                disabled={isSyncingStars}
+                className="h-9 min-h-9 rounded-none border-0 bg-transparent px-2.5 text-label font-medium text-on-accent shadow-none hover:bg-white/10 hover:text-on-accent disabled:opacity-50"
+                title={t('searchBar.sync-starred-repositories')}
+              >
+                <RefreshCw className={`size-3.5 ${isSyncingStars ? 'animate-spin' : ''}`} />
+                <span className="whitespace-nowrap">{t('searchBar.sync')}</span>
+              </Button>
+              <span className="my-1.5 w-px bg-white/25" aria-hidden="true" />
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={isSyncingStars}
+                  aria-label={t('searchBar.more-sync-options')}
+                  className="group h-9 min-h-9 rounded-none border-0 bg-transparent px-1.5 text-on-accent shadow-none hover:bg-white/10 hover:text-on-accent disabled:opacity-50"
+                  title={t('searchBar.more-sync-options')}
+                >
+                  <ChevronDown className="size-3.5 transition-transform group-data-[state=open]:rotate-180" />
+                </Button>
+              </DropdownMenuTrigger>
+            </div>
+            <DropdownMenuContent align="end" className="w-64">
+              <DropdownMenuItem
+                disabled={isSyncingStars}
+                onSelect={() => { void syncStars('stars-only'); }}
+                className="justify-start"
+              >
+                <span className="whitespace-nowrap">{t('searchBar.sync-starred-repos-only')}</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={isSyncingStars}
+                onSelect={() => { void handleStarAndListSync(); }}
+                className="justify-start"
+              >
+                <span className="whitespace-nowrap">{t('searchBar.sync-starred-repos-lists')}</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label={repositoryT('repositoryCard.more-actions')}
+                title={repositoryT('repositoryCard.more-actions')}
+                className="size-9 min-h-9 min-w-9 shrink-0 rounded-md text-secondary hover:text-foreground"
+              >
+                <MoreHorizontal className="size-4" aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="max-h-[70dvh] w-60 overflow-y-auto">
+              <DropdownMenuItem
+                disabled={isSearching || !searchQuery.trim()}
+                onSelect={() => { void handleAISearch(); }}
+              >
+                <Bot className="size-4" aria-hidden="true" />
+                <span>{isSearching ? t('searchBar.ai-searching') : t('searchBar.ai-search')}</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setShowFilters((prev) => !prev)}>
+                <SlidersHorizontal className="size-4" aria-hidden="true" />
+                <span className="flex-1">{t('searchBar.filters')}</span>
+                {activeFiltersCount > 0 && (
+                  <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-xs bg-accent-solid px-1 text-caption text-on-accent tabular-nums">
+                    {activeFiltersCount}
+                  </span>
+                )}
+              </DropdownMenuItem>
+              {activeFiltersCount > 0 && (
+                <DropdownMenuItem onSelect={clearFilters}>
+                  <X className="size-4" aria-hidden="true" />
+                  <span>{t('searchBar.clear-all')}</span>
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem onSelect={() => setBatchStarOpen(true)}>
+                <Link2 className="size-4" aria-hidden="true" />
+                <span>{repositoryT('batchStar.title')}</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={openGlobalChatHistory}>
+                <History className="size-4" aria-hidden="true" />
+                <span>{t('searchBar.chat-history')}</span>
+              </DropdownMenuItem>
+
+              {mobileAnalysisActions && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel>
+                    {mobileAnalysisActions.isLoading
+                      ? repositoryT('repositoryList.analyzing-v1-v2', {
+                          v1: mobileAnalysisActions.progress.current,
+                          v2: mobileAnalysisActions.progress.total,
+                        })
+                      : repositoryT('repositoryList.ai-analysis')}
+                  </DropdownMenuLabel>
+                  <DropdownMenuItem
+                    disabled={mobileAnalysisActions.isLoading || mobileAnalysisActions.totalCount === 0}
+                    onSelect={() => mobileAnalysisActions.onAnalyze(false)}
+                  >
+                    <Bot className="size-4" aria-hidden="true" />
+                    <span>{repositoryT('repositoryList.analyze-all-v1', { v1: mobileAnalysisActions.totalCount })}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={mobileAnalysisActions.isLoading || mobileAnalysisActions.unanalyzedCount === 0}
+                    onSelect={() => mobileAnalysisActions.onAnalyze(true)}
+                  >
+                    <Bot className="size-4" aria-hidden="true" />
+                    <span>{repositoryT('repositoryList.analyze-unanalyzed-unanalyzedcount', { unanalyzedCount: mobileAnalysisActions.unanalyzedCount })}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={mobileAnalysisActions.isLoading || mobileAnalysisActions.failedCount === 0}
+                    onSelect={() => mobileAnalysisActions.onAnalyze(false, true)}
+                  >
+                    <Bot className="size-4" aria-hidden="true" />
+                    <span>{repositoryT('repositoryList.re-analyze-failed-failedcount', { failedCount: mobileAnalysisActions.failedCount })}</span>
+                  </DropdownMenuItem>
+                </>
+              )}
+
+              {onShowAISummaryChange && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel>{repositoryT('repositoryList.display')}</DropdownMenuLabel>
+                  <DropdownMenuRadioGroup
+                    value={showAISummary ? 'ai' : 'original'}
+                    onValueChange={(value) => {
+                      if (value === 'ai' && !(mobileAnalysisActions?.hasAnalyzedRepos ?? true)) return;
+                      onShowAISummaryChange(value === 'ai');
+                    }}
+                  >
+                    <DropdownMenuRadioItem
+                      value="ai"
+                      disabled={mobileAnalysisActions ? !mobileAnalysisActions.hasAnalyzedRepos : false}
+                    >
+                      {repositoryT('repositoryList.ai-analysis-2')}
+                    </DropdownMenuRadioItem>
+                    <DropdownMenuRadioItem value="original">
+                      {repositoryT('repositoryList.original')}
+                    </DropdownMenuRadioItem>
+                  </DropdownMenuRadioGroup>
+                </>
+              )}
+
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel>{repositoryT('repositoryList.repository-layout')}</DropdownMenuLabel>
+              <DropdownMenuRadioGroup
+                value={repositoryViewMode}
+                onValueChange={(value) => {
+                  if (value === 'grid' || value === 'list') {
+                    setRepositoryViewMode?.(value);
+                  }
+                }}
+              >
+                <DropdownMenuRadioItem value="grid">
+                  <span className="inline-flex items-center gap-2">
+                    <LayoutGrid className="size-3.5 text-secondary" aria-hidden="true" />
+                    <span>{repositoryT('repositoryList.grid-view')}</span>
+                  </span>
+                </DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="list">
+                  <span className="inline-flex items-center gap-2">
+                    <List className="size-3.5 text-secondary" aria-hidden="true" />
+                    <span>{repositoryT('repositoryList.list-view')}</span>
+                  </span>
+                </DropdownMenuRadioItem>
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </div>
+
+    </div>
+  );
+
   return (
     <TooltipProvider>
-      <div className="ui-toolbar app-command-panel !mb-3">
+      <div className={isMobile ? 'flex flex-col gap-1.5' : 'ui-toolbar app-command-panel !mb-3'}>
+      {isMobile ? mobileToolbar : (
+      <>
       {/* Search Input */}
       <div className="app-command-row relative z-40">
         <div className="flex w-full min-w-0 flex-1 items-center gap-2">
@@ -819,83 +1202,10 @@ export const SearchBar: React.FC = () => {
         )}
 
         {/* Search History Dropdown */}
-        {showSearchHistory && searchHistory.length > 0 && (
-          <div
-            id="search-history-dropdown"
-            ref={searchDropdownRef}
-            className="popover-styled motion-popover absolute left-0 right-0 top-full z-50 mt-1 max-h-60 overflow-y-auto p-1"
-          >
-            <div className="flex items-center justify-between border-b border-subtle px-2 py-1.5">
-              <span className="text-label-sm font-medium text-tertiary">
-                {t('searchBar.search-history')}
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={clearSearchHistory}
-                className="h-control-sm px-1.5 text-label-sm text-tertiary hover:text-foreground"
-              >
-                {t('searchBar.clear')}
-              </Button>
-            </div>
-            <div className="pt-1">
-              {searchHistory.map((historyQuery, index) => (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  key={index}
-                  data-search-option
-                  onClick={() => handleHistoryItemClick(historyQuery)}
-                  onKeyDown={(e) => handleSearchOptionKeyDown(e, index)}
-                  className="flex min-h-row-menu w-full items-center justify-start gap-2 rounded-md px-2 py-1 text-left text-label font-normal text-foreground hover:bg-fill-hover"
-                >
-                  <Search className="size-3.5 shrink-0 text-tertiary" />
-                  <span className="truncate">{historyQuery}</span>
-                </Button>
-              ))}
-            </div>
-          </div>
-        )}
+        {searchHistoryDropdown}
 
         {/* Search Suggestions Dropdown */}
-        {showSuggestions && (
-          <div
-            id="search-suggestions-dropdown"
-            ref={searchDropdownRef}
-            className="popover-styled motion-popover absolute left-0 right-0 top-full z-50 mt-1 max-h-60 overflow-y-auto p-1"
-          >
-            <div className="border-b border-subtle px-2 py-1.5">
-              <span className="text-label-sm font-medium text-tertiary">
-                {t('searchBar.search-suggestions')}
-              </span>
-            </div>
-            <div className="pt-1">
-              {searchSuggestions
-                .filter(suggestion =>
-                  suggestion.toLowerCase().includes(searchQuery.toLowerCase()) &&
-                  suggestion.toLowerCase() !== searchQuery.toLowerCase()
-                )
-                .slice(0, 5)
-                .map((suggestion, index) => (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    key={index}
-                    data-search-option
-                    onClick={() => handleSuggestionClick(suggestion)}
-                    onKeyDown={(e) => handleSearchOptionKeyDown(e, index)}
-                    className="flex min-h-row-menu w-full items-center justify-start gap-2 rounded-md px-2 py-1 text-left text-label font-normal text-foreground hover:bg-fill-hover"
-                  >
-                    <span className="flex size-3.5 items-center justify-center">
-                      <span className="size-1.5 rounded-full bg-border-strong" />
-                    </span>
-                    <span className="truncate">{suggestion}</span>
-                  </Button>
-                ))}
-            </div>
-          </div>
-        )}
+        {searchSuggestionsDropdown}
           </div>
           <div className="relative flex shrink-0 items-center gap-1.5">
           <Button
@@ -951,89 +1261,6 @@ export const SearchBar: React.FC = () => {
           </div>
         </div>
       </div>
-
-      {/* Search Fallback / Error Banner */}
-      {showSearchOutcomeBanner && searchOutcome?.reason && (
-        <Alert
-          variant={isSearchOutcomeError ? 'destructive' : 'warning'}
-          role={isSearchOutcomeError ? 'alert' : 'status'}
-          className="flex flex-wrap items-center justify-between gap-2.5 rounded-md px-3 py-2 text-label-sm sm:flex-nowrap"
-        >
-          <div className="flex min-w-0 items-center gap-2">
-            {isSearchOutcomeError ? (
-              <AlertCircle className="size-4 shrink-0 text-destructive" aria-hidden="true" />
-            ) : (
-              <AlertTriangle className="size-4 shrink-0 text-status-amber" aria-hidden="true" />
-            )}
-            <span className="truncate sm:whitespace-normal">{searchOutcome.reason}</span>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleRetryAISearch}
-              disabled={isSearching || !(searchQuery.trim() || searchFilters.query.trim())}
-              className={
-                isSearchOutcomeError
-                  ? 'h-7 gap-1.5 rounded border-destructive/35 bg-destructive/10 px-2.5 text-label-sm text-foreground hover:bg-destructive/20'
-                  : 'h-7 gap-1.5 rounded border-warning/35 bg-warning/10 px-2.5 text-label-sm text-foreground hover:bg-warning/20'
-              }
-            >
-              <RefreshCw className="size-3" aria-hidden="true" />
-              <span>{t('searchBar.retry-search')}</span>
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={handleNavigateToAISettings}
-              className={
-                isSearchOutcomeError
-                  ? 'h-7 px-2 text-label-sm font-medium text-destructive hover:bg-transparent hover:text-destructive hover:underline'
-                  : 'h-7 px-2 text-label-sm font-medium text-status-amber hover:bg-transparent hover:text-status-amber hover:underline'
-              }
-            >
-              {t('searchBar.ai-settings')}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={clearSearchOutcome}
-              aria-label={t('searchBar.dismiss-search-notice')}
-              title={t('searchBar.dismiss-search-notice')}
-              className="size-6 rounded text-secondary hover:bg-fill-hover hover:text-foreground"
-            >
-              <X className="size-3.5" aria-hidden="true" />
-            </Button>
-          </div>
-        </Alert>
-      )}
-
-      {/* Search Status Indicator */}
-      {showSearchStatusIndicator && (
-        <div className="app-command-status flex flex-wrap items-center justify-between gap-2 text-label-sm">
-          <div className="flex items-center gap-1.5">
-            {isRealTimeSearch ? (
-              <div className="flex items-center gap-1.5 text-accent-text">
-                <div className="size-1.5 bg-accent-solid rounded-full animate-pulse"></div>
-                <span>{t('searchBar.real-time-search-mode-matching-repository-names')}</span>
-              </div>
-            ) : searchFilters.query ? (
-              <div className="flex items-center gap-1.5 text-secondary">
-                <Bot className="size-3.5 text-tertiary" />
-                <span>{t('searchBar.ai-semantic-search-mode-intelligent-matching-and')}</span>
-              </div>
-            ) : null}
-          </div>
-          {isRealTimeSearch && (
-            <div className="text-tertiary">
-              {t('searchBar.press-enter-or-click-ai-search-for-deep-search')}
-            </div>
-          )}
-        </div>
-      )}
 
       {/* Filter Controls */}
       <div className="app-command-filters flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -1173,20 +1400,108 @@ export const SearchBar: React.FC = () => {
             </Tooltip>
           </div>
         </div>
-        {batchStarOpen && (
-          <ErrorBoundary>
-            <Suspense fallback={null}>
-              <LazyBatchStarImportDialog isOpen onClose={() => setBatchStarOpen(false)} />
-            </Suspense>
-          </ErrorBoundary>
-        )}
       </div>
+      </>
+      )}
+
+      {/* Search Fallback / Error Banner */}
+      {showSearchOutcomeBanner && searchOutcome?.reason && (
+        <Alert
+          variant={isSearchOutcomeError ? 'destructive' : 'warning'}
+          role={isSearchOutcomeError ? 'alert' : 'status'}
+          className="flex flex-wrap items-center justify-between gap-2.5 rounded-md px-3 py-2 text-label-sm sm:flex-nowrap"
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            {isSearchOutcomeError ? (
+              <AlertCircle className="size-4 shrink-0 text-destructive" aria-hidden="true" />
+            ) : (
+              <AlertTriangle className="size-4 shrink-0 text-status-amber" aria-hidden="true" />
+            )}
+            <span className="truncate sm:whitespace-normal">{searchOutcome.reason}</span>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleRetryAISearch}
+              disabled={isSearching || !(searchQuery.trim() || searchFilters.query.trim())}
+              className={
+                isSearchOutcomeError
+                  ? 'h-7 gap-1.5 rounded border-destructive/35 bg-destructive/10 px-2.5 text-label-sm text-foreground hover:bg-destructive/20'
+                  : 'h-7 gap-1.5 rounded border-warning/35 bg-warning/10 px-2.5 text-label-sm text-foreground hover:bg-warning/20'
+              }
+            >
+              <RefreshCw className="size-3" aria-hidden="true" />
+              <span>{t('searchBar.retry-search')}</span>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={handleNavigateToAISettings}
+              className={
+                isSearchOutcomeError
+                  ? 'h-7 px-2 text-label-sm font-medium text-destructive hover:bg-transparent hover:text-destructive hover:underline'
+                  : 'h-7 px-2 text-label-sm font-medium text-status-amber hover:bg-transparent hover:text-status-amber hover:underline'
+              }
+            >
+              {t('searchBar.ai-settings')}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={clearSearchOutcome}
+              aria-label={t('searchBar.dismiss-search-notice')}
+              title={t('searchBar.dismiss-search-notice')}
+              className="size-6 rounded text-secondary hover:bg-fill-hover hover:text-foreground"
+            >
+              <X className="size-3.5" aria-hidden="true" />
+            </Button>
+          </div>
+        </Alert>
+      )}
+
+      {/* Search Status Indicator */}
+      {showSearchStatusIndicator && (
+        <div className="app-command-status flex flex-wrap items-center justify-between gap-2 text-label-sm">
+          <div className="flex items-center gap-1.5">
+            {isRealTimeSearch ? (
+              <div className="flex items-center gap-1.5 text-accent-text">
+                <div className="size-1.5 bg-accent-solid rounded-full animate-pulse"></div>
+                <span>{t('searchBar.real-time-search-mode-matching-repository-names')}</span>
+              </div>
+            ) : searchFilters.query ? (
+              <div className="flex items-center gap-1.5 text-secondary">
+                <Bot className="size-3.5 text-tertiary" />
+                <span>{t('searchBar.ai-semantic-search-mode-intelligent-matching-and')}</span>
+              </div>
+            ) : null}
+          </div>
+          {isRealTimeSearch && (
+            <div className="text-tertiary">
+              {t('searchBar.press-enter-or-click-ai-search-for-deep-search')}
+            </div>
+          )}
+        </div>
+      )}
+
+      {batchStarOpen && (
+        <ErrorBoundary>
+          <Suspense fallback={null}>
+            <LazyBatchStarImportDialog isOpen onClose={() => setBatchStarOpen(false)} />
+          </Suspense>
+        </ErrorBoundary>
+      )}
 
       {/* Advanced Filters */}
       {showFilters && (
         <div
           id="advanced-filters-panel"
-          className="mt-1 grid grid-cols-1 gap-x-5 gap-y-3.5 rounded-lg bg-paper p-3.5 shadow-elev-1 md:grid-cols-2"
+          className={`mt-1 grid grid-cols-1 gap-x-5 gap-y-3.5 rounded-lg bg-paper p-3.5 shadow-elev-1 md:grid-cols-2 ${
+            isMobile ? 'max-h-[55dvh] overflow-y-auto' : ''
+          }`}
         >
           {/* Status Filters */}
           <div>
