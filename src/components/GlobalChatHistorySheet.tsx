@@ -166,9 +166,18 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     setDateNow(Date.now());
-    const timer = setTimeout(() => setDateNow(Date.now()), msUntilNextLocalMidnight());
-    return () => clearTimeout(timer);
-  }, [isOpen, dateNow]);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const scheduleMidnightRefresh = () => {
+      timer = setTimeout(() => {
+        setDateNow(Date.now());
+        scheduleMidnightRefresh();
+      }, Math.max(1000, msUntilNextLocalMidnight()));
+    };
+    scheduleMidnightRefresh();
+    return () => {
+      if (timer !== undefined) clearTimeout(timer);
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     if (isOpen) {
