@@ -4,39 +4,100 @@ const { describe, it, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
-const { createDiagLogger, MAX_INGEST_BATCH } = require('./diagLogger');
+const { createDiagLogger, readLinesReverse, MAX_INGEST_BATCH } = require('./diagLogger');
 
 /** Minimal in-memory fs standing in for node:fs (DI like desktopPrefs.test.js). */
-function createFakeFs({ failAppend = false } = {}) {
+function createFakeFs({ failAppend = false, failAsyncAppend = false, omitOpen = false } = {}) {
   const files = new Map();
   const dirname = (p) => p.replace(/[/\\][^/\\]+$/, '');
   const basename = (p) => p.replace(/^.*[/\\]/, '');
+  const counters = {
+    appendCalls: 0,
+    syncAppendCalls: 0,
+    mkdirSyncCalls: 0,
+    readCalls: 0,
+    readFileCalls: 0,
+  };
+
+  const readdirSync = (dir) => {
+    const names = new Set();
+    for (const key of files.keys()) {
+      if (dirname(key) === dir) names.add(basename(key));
+    }
+    return Array.from(names);
+  };
+  const statSync = (p) => {
+    if (!files.has(p)) throw new Error(`ENOENT: ${p}`);
+    return { size: Buffer.byteLength(files.get(p), 'utf8') };
+  };
+  const rmSync = (p) => { files.delete(p); };
+  const readFileSync = (p) => {
+    if (!files.has(p)) throw new Error(`ENOENT: ${p}`);
+    return files.get(p);
+  };
+  const appendFileSync = (p, line) => {
+    counters.syncAppendCalls += 1;
+    if (failAppend) throw new Error('EIO: write failed');
+    files.set(p, (files.get(p) || '') + line);
+  };
+
+  const promises = {
+    async mkdir() { /* tree is implicit */ },
+    async readdir(dir) { return readdirSync(dir); },
+    async stat(p) { return statSync(p); },
+    async rm(p) { rmSync(p); },
+    async readFile(p) {
+      counters.readFileCalls += 1;
+      return readFileSync(p);
+    },
+    async appendFile(p, line) {
+      counters.appendCalls += 1;
+      if (failAppend || failAsyncAppend) throw new Error('EIO: async write failed');
+      files.set(p, (files.get(p) || '') + line);
+    },
+  };
+
+  if (!omitOpen) {
+    promises.open = async (p) => {
+      if (!files.has(p)) throw new Error(`ENOENT: ${p}`);
+      const buf = Buffer.from(files.get(p), 'utf8');
+      let closed = false;
+      return {
+        async stat() {
+          if (closed) throw new Error('EBADF');
+          return { size: buf.length };
+        },
+        async read(target, offset, length, position) {
+          if (closed) throw new Error('EBADF');
+          counters.readCalls += 1;
+          const start = Math.max(0, position);
+          const end = Math.min(buf.length, start + length);
+          const bytesRead = Math.max(0, end - start);
+          if (bytesRead > 0) buf.copy(target, offset, start, end);
+          return { bytesRead, buffer: target };
+        },
+        async close() {
+          closed = true;
+        },
+      };
+    };
+  }
+
   return {
     files,
-    mkdirSync() { /* tree is implicit */ },
-    readdirSync(dir) {
-      const names = new Set();
-      for (const key of files.keys()) {
-        if (dirname(key) === dir) names.add(basename(key));
-      }
-      return Array.from(names);
+    counters,
+    mkdirSync() {
+      counters.mkdirSyncCalls += 1;
     },
-    statSync(p) {
-      if (!files.has(p)) throw new Error(`ENOENT: ${p}`);
-      return { size: Buffer.byteLength(files.get(p), 'utf8') };
-    },
+    readdirSync,
+    statSync,
     accessSync(p) {
       if (!files.has(p)) throw new Error(`ENOENT: ${p}`);
     },
-    rmSync(p) { files.delete(p); },
-    readFileSync(p) {
-      if (!files.has(p)) throw new Error(`ENOENT: ${p}`);
-      return files.get(p);
-    },
-    appendFileSync(p, line) {
-      if (failAppend) throw new Error('EIO: write failed');
-      files.set(p, (files.get(p) || '') + line);
-    },
+    rmSync,
+    readFileSync,
+    appendFileSync,
+    promises,
   };
 }
 
@@ -237,5 +298,232 @@ describe('diagLogger budgets', () => {
     assert.equal(fsImpl.files.has(path.join(dir, `diagnostics-${dayFor(5)}.jsonl`)), false, 'expired file removed');
     // Total budget (10 bytes) forces removal of the other day files too
     assert.equal(fsImpl.files.has(path.join(dir, `diagnostics-${dayFor(1)}.jsonl`)), false, 'over-budget file removed');
+  });
+});
+
+describe('diagLogger async batching and flushSync', () => {
+  it('coalesces a full ingestRenderer batch and same-tick record calls into one async appendFile', async () => {
+    const { logger, fsImpl } = createLogger();
+    const batch = Array.from({ length: 50 }, (_, i) => ({
+      id: `r-${i}`,
+      timestamp: new Date(1_700_000_000_000 + i).toISOString(),
+      level: 'info',
+      module: 'ui',
+      message: `renderer-${i}`,
+      source: 'frontend',
+    }));
+    logger.ingestRenderer(batch);
+    logger.record({ level: 'error', module: 'main', message: 'same-tick-err-1' });
+    logger.record({ level: 'error', module: 'main', message: 'same-tick-err-2' });
+    await logger.flush();
+
+    assert.equal(fsImpl.counters.syncAppendCalls, 0, 'no sync appends during normal async operation');
+    assert.equal(fsImpl.counters.appendCalls, 1, 'all 52 entries coalesced into a single appendFile');
+    const lines = await readLines(fsImpl, dayFile(1_700_000_000_000));
+    assert.equal(lines.length, 52);
+    assert.equal(lines[0].message, 'renderer-0');
+    assert.equal(lines[51].message, 'same-tick-err-2');
+  });
+
+  it('flushSync synchronously drains pending aggregations and queued entries for will-quit', async () => {
+    const { logger, fsImpl } = createLogger();
+    logger.record({ level: 'info', module: 'm', message: 'held-in-aggregation' });
+    logger.record({ level: 'error', module: 'm', message: 'queued-error' });
+    logger.ingestRenderer([{
+      id: 'fe-1',
+      timestamp: new Date(1_700_000_000_000).toISOString(),
+      level: 'warn',
+      module: 'ui',
+      message: 'queued-frontend',
+      source: 'frontend',
+    }]);
+
+    // Synchronous drain without awaiting flush()
+    logger.flushSync();
+
+    assert.equal(fsImpl.counters.syncAppendCalls, 1, 'queued and aggregated entries flushed in one appendFileSync');
+    const lines = await readLines(fsImpl, dayFile(1_700_000_000_000));
+    const messages = lines.map((l) => l.message);
+    assert.deepEqual(messages.sort(), ['held-in-aggregation', 'queued-error', 'queued-frontend']);
+  });
+
+  it('degrades to memoryRing on async appendFile failure without rejecting flush or losing entries', async () => {
+    const { logger, fsImpl, state } = createLogger({ fsOverrides: { failAsyncAppend: true } });
+    logger.ingestRenderer([
+      { id: '1', timestamp: new Date(1_700_000_000_000).toISOString(), level: 'info', module: 'ui', message: 'first-failed', source: 'frontend' },
+      { id: '2', timestamp: new Date(1_700_000_000_001).toISOString(), level: 'info', module: 'ui', message: 'second-failed', source: 'frontend' },
+    ]);
+    await assert.doesNotReject(() => logger.flush());
+    assert.equal(logger.stats().degraded, true);
+    assert.equal(fsImpl.files.size, 0);
+
+    // Subsequent entries also go straight to memoryRing without touching disk.
+    state.nowMs += 2;
+    logger.record({ level: 'error', module: 'm', message: 'after-degraded' });
+    await assert.doesNotReject(() => logger.flush());
+    const tail = await logger.readTail({});
+    assert.deepEqual(tail.map((e) => e.message), ['first-failed', 'second-failed', 'after-degraded']);
+  });
+
+  it('readTail awaits pending queued writes before reading disk', async () => {
+    const { logger } = createLogger();
+    logger.ingestRenderer([
+      { id: '1', timestamp: new Date(1_700_000_000_000).toISOString(), level: 'info', module: 'ui', message: 'auto-drained', source: 'frontend' },
+    ]);
+    // Do not call logger.flush() explicitly; readTail must wait for the queued write.
+    const tail = await logger.readTail({});
+    assert.equal(tail.length, 1);
+    assert.equal(tail[0].message, 'auto-drained');
+  });
+
+  it('flushSync initializes synchronously when racing with slow promises.mkdir', async () => {
+    const { logger, fsImpl } = createLogger();
+    let resolveMkdir;
+    const mkdirStarted = new Promise((resolve) => {
+      const origMkdir = fsImpl.promises.mkdir.bind(fsImpl.promises);
+      fsImpl.promises.mkdir = async (p, opts) => {
+        resolve();
+        await new Promise((r) => { resolveMkdir = r; });
+        return origMkdir(p, opts);
+      };
+    });
+
+    logger.record({ level: 'error', module: 'm', message: 'during-slow-mkdir' });
+    await mkdirStarted;
+
+    // flushSync runs while promises.mkdir is still pending; must call mkdirSync and write to disk.
+    logger.flushSync();
+    assert.equal(fsImpl.counters.mkdirSyncCalls, 1);
+    assert.equal(fsImpl.counters.syncAppendCalls, 1);
+    assert.equal(logger.stats().degraded, false);
+
+    const fp = dayFile(1_700_000_000_000);
+    const sizeAfterSync = fsImpl.statSync(fp).size;
+    assert.equal(logger.stats().currentFileSize, sizeAfterSync);
+
+    resolveMkdir();
+    await logger.flush();
+    assert.equal(logger.stats().currentFileSize, sizeAfterSync, 'async init must not clobber sync-initialized file size');
+    const lines = await readLines(fsImpl, fp);
+    assert.deepEqual(lines.map((l) => l.message), ['during-slow-mkdir']);
+  });
+
+  it('flushSync drains unsubmitted entries when racing with slow promises.readdir during day rotation', async () => {
+    const day1Ms = 1_700_000_000_000;
+    const day2Ms = day1Ms + 86_400_000;
+    const { logger, fsImpl, state } = createLogger({ clockMs: day1Ms });
+
+    logger.record({ level: 'error', module: 'm', message: 'day1-entry' });
+    await logger.flush();
+
+    let resolveReaddir;
+    const readdirStarted = new Promise((resolve) => {
+      const origReaddir = fsImpl.promises.readdir.bind(fsImpl.promises);
+      fsImpl.promises.readdir = async (dir) => {
+        resolve();
+        await new Promise((r) => { resolveReaddir = r; });
+        return origReaddir(dir);
+      };
+    });
+
+    state.nowMs = day2Ms;
+    logger.record({ level: 'error', module: 'm', message: 'day2 during rotation' });
+    logger.record({ level: 'info', module: 'm', message: 'day2 held agg' });
+    await readdirStarted;
+
+    // flushSync fires while rotateToDayAsync is suspended on cleanupExpired/readdir.
+    logger.flushSync();
+    const day2LinesAfterSync = await readLines(fsImpl, dayFile(day2Ms));
+    assert.deepEqual(
+      day2LinesAfterSync.map((l) => l.message),
+      ['day2 during rotation', 'day2 held agg'],
+    );
+
+    resolveReaddir();
+    await logger.flush();
+    const day2LinesAfterFlush = await readLines(fsImpl, dayFile(day2Ms));
+    assert.equal(day2LinesAfterFlush.length, 2, 'already-flushed entries are not duplicated');
+  });
+});
+
+describe('diagLogger reverse-chunk readTail', () => {
+  it('preserves multi-byte UTF-8 characters split across reverse-read chunk boundaries', async () => {
+    const { logger } = createLogger({ tailChunkBytes: 37 });
+    const messages = [
+      '前缀-你好世界-🚀🎉🔥-alpha',
+      'middle-中文日志条目-🧪✨-beta',
+      'trailing-日本語テスト-🌟💡-gamma',
+      'final-한국어-🚀-delta',
+    ];
+    messages.forEach((message, idx) => {
+      logger.record({
+        level: 'error',
+        module: 'utf8',
+        message,
+        timestamp: new Date(1_700_000_000_000 + idx * 1000).toISOString(),
+      });
+    });
+    await logger.flush();
+
+    const tail = await logger.readTail({});
+    assert.deepEqual(tail.map((e) => e.message), messages);
+    for (const entry of tail) {
+      assert.equal(entry.message.includes('\uFFFD'), false, 'no UTF-8 replacement characters');
+    }
+  });
+
+  it('skips torn JSON lines and stops reading early once limit is satisfied', async () => {
+    const todayMs = 1_700_000_000_000;
+    const { logger, fsImpl } = createLogger({ clockMs: todayMs, tailChunkBytes: 256 });
+    const fp = dayFile(todayMs);
+    const rows = [];
+    for (let i = 0; i < 60; i++) {
+      rows.push(JSON.stringify({
+        id: `e-${i}`,
+        timestamp: new Date(todayMs + i * 1000).toISOString(),
+        level: 'info',
+        source: 'main',
+        module: 'm',
+        message: `entry-${i}-` + 'x'.repeat(40),
+        sessionId: 'session-fixed',
+      }));
+    }
+    // Insert a torn middle line and a torn trailing line without newline
+    rows.splice(58, 0, '{"id":"corrupt-mid","timestamp":');
+    rows.push('{"id":"corrupt-eof","message":"unterminated');
+    fsImpl.files.set(fp, rows.join('\n'));
+
+    const tail = await logger.readTail({ limit: 3 });
+    assert.deepEqual(tail.map((e) => e.id), ['e-57', 'e-58', 'e-59']);
+    assert.ok(fsImpl.counters.readCalls <= 4, `expected bounded reverse reads, got ${fsImpl.counters.readCalls}`);
+  });
+
+  it('falls back to fsImpl.promises.readFile when promises.open is absent', async () => {
+    const { logger, fsImpl } = createLogger({ fsOverrides: { omitOpen: true } });
+    logger.record({ level: 'error', module: 'm', message: 'fallback-one' });
+    logger.record({ level: 'error', module: 'm', message: 'fallback-two' });
+    await logger.flush();
+
+    const tail = await logger.readTail({ limit: 2 });
+    assert.deepEqual(tail.map((e) => e.message), ['fallback-one', 'fallback-two']);
+    assert.ok(fsImpl.counters.readFileCalls >= 1, 'used promises.readFile fallback');
+  });
+
+  it('readLinesReverse handles empty files and single-line files without trailing newline', async () => {
+    const fsImpl = createFakeFs();
+    fsImpl.files.set('/tmp/empty.log', '');
+    fsImpl.files.set('/tmp/single.log', '{"ok":true}');
+
+    const emptyLines = [];
+    await readLinesReverse('/tmp/empty.log', (l) => { emptyLines.push(l); }, { fsImpl, chunkSize: 8 });
+    assert.deepEqual(emptyLines, []);
+
+    const singleLines = [];
+    await readLinesReverse('/tmp/single.log', (l) => { singleLines.push(l); }, { fsImpl, chunkSize: 4 });
+    assert.deepEqual(singleLines, ['{"ok":true}']);
+
+    const fractionalLines = [];
+    await readLinesReverse('/tmp/single.log', (l) => { fractionalLines.push(l); }, { fsImpl, chunkSize: 0.5 });
+    assert.deepEqual(fractionalLines, ['{"ok":true}']);
   });
 });
