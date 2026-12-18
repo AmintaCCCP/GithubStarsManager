@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ForkTimeline } from './ForkTimeline';
+import { useForkTimelineActions } from '../features/forks/hooks/useForkTimelineActions';
 import { useAppStore } from '../store/useAppStore';
 import { GitHubApiService } from '../services/githubApi';
 import type { ForkRepo } from '../types';
@@ -521,7 +522,7 @@ describe('ForkTimeline branch request ordering', () => {
     expect(refreshButton).not.toBeNull();
     fireEvent.click(refreshButton);
     await waitFor(() => {
-      expect(checkForkSyncNeeded).toHaveBeenCalledWith('team-org', 'org-fork', 'main', 'upstream/org-fork');
+      expect(checkForkSyncNeeded).toHaveBeenCalledWith('team-org', 'org-fork', 'main', 'upstream/org-fork', expect.any(AbortSignal));
     });
     fireEvent.click(await screen.findByRole('button', { name: '更新分支' }));
 
@@ -532,5 +533,297 @@ describe('ForkTimeline branch request ordering', () => {
       expect(screen.getByText('加载分支列表中…')).toBeInTheDocument();
     });
     expect(toastMock).not.toHaveBeenCalledWith('加载分支失败，请检查网络连接后重试。', 'error');
+  });
+});
+
+const createRestListFork = (id: number, owner: string, name: string): ForkRepo => ({
+  ...createFork(id, owner, name),
+  source: undefined as unknown as ForkRepo['source'],
+  parent: undefined,
+});
+
+describe('ForkTimeline bounded sync worker pool and batched state', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    storeState = createStoreState();
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+    Object.assign(mockUseAppStore, {
+      getState: vi.fn(() => storeState),
+      setState: vi.fn((updater: unknown) => {
+        if (typeof updater === 'function') {
+          Object.assign(storeState, (updater as (state: typeof storeState) => Partial<typeof storeState>)(storeState));
+        } else if (updater && typeof updater === 'object') {
+          Object.assign(storeState, updater);
+        }
+      }),
+    });
+    storeState.setForkIsRefreshing = vi.fn((refreshing: boolean) => {
+      storeState.forkIsRefreshing = refreshing;
+    });
+    storeState.setUser = vi.fn((user: typeof storeState.user) => {
+      storeState.user = user;
+    });
+  });
+
+  it('caps peak concurrent checkForkSyncNeeded calls at 5 when refreshing 25 forks', async () => {
+    const forkCount = 25;
+    const forks = Array.from({ length: forkCount }, (_, index) =>
+      createRestListFork(index + 1, 'tamina', `fork-${index + 1}`),
+    );
+    storeState.forks = [];
+
+    let inFlight = 0;
+    let peakInFlight = 0;
+    const pendingResolvers: Array<() => void> = [];
+
+    const checkForkSyncNeeded = vi.fn(async (_owner: string, repo: string) => {
+      inFlight += 1;
+      peakInFlight = Math.max(peakInFlight, inFlight);
+      await new Promise<void>(resolve => {
+        pendingResolvers.push(resolve);
+      });
+      inFlight -= 1;
+      return {
+        needsSync: false,
+        parentFullName: `upstream/${repo}`,
+        parentHtmlUrl: `https://github.com/upstream/${repo}`,
+      };
+    });
+
+    MockGitHubApiService.mockImplementation(function () { return {
+      getUserOrganizations: vi.fn().mockResolvedValue([]),
+      getUserForks: vi.fn().mockResolvedValue(forks),
+      getOrganizationForks: vi.fn().mockResolvedValue([]),
+      getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+      checkForkSyncNeeded,
+    } as unknown as GitHubApiService; });
+
+    render(<ForkTimeline />);
+    fireEvent.click(screen.getByRole('button', { name: '刷新' }));
+
+    await waitFor(() => {
+      expect(pendingResolvers.length).toBe(5);
+    });
+    expect(peakInFlight).toBeLessThanOrEqual(5);
+    expect(checkForkSyncNeeded).toHaveBeenCalledTimes(5);
+
+    while (checkForkSyncNeeded.mock.calls.length < forkCount || pendingResolvers.length > 0) {
+      const next = pendingResolvers.shift();
+      if (next) {
+        next();
+      }
+      await new Promise(resolve => setTimeout(resolve, 0));
+    }
+
+    await waitFor(() => {
+      expect(toastMock).toHaveBeenCalledWith(expect.stringContaining('25'), 'success');
+    });
+    expect(checkForkSyncNeeded).toHaveBeenCalledTimes(forkCount);
+    expect(peakInFlight).toBe(5);
+  });
+
+  it('preserves existing parent metadata on repeat refreshes and passes parentFullName to checkForkSyncNeeded', async () => {
+    const cachedFork: ForkRepo = {
+      ...createRestListFork(1, 'tamina', 'cached-fork'),
+      parent: {
+        id: 0,
+        full_name: 'upstream/cached-fork',
+        name: 'cached-fork',
+        html_url: 'https://github.com/upstream/cached-fork',
+      },
+    };
+    const refreshedWithoutParent = createRestListFork(1, 'tamina', 'cached-fork');
+    storeState.forks = [cachedFork];
+
+    const checkForkSyncNeeded = vi.fn().mockResolvedValue({
+      needsSync: true,
+      parentFullName: 'upstream/cached-fork',
+      parentHtmlUrl: undefined,
+    });
+
+    MockGitHubApiService.mockImplementation(function () { return {
+      getUserOrganizations: vi.fn().mockResolvedValue([]),
+      getUserForks: vi.fn().mockResolvedValue([refreshedWithoutParent]),
+      getOrganizationForks: vi.fn().mockResolvedValue([]),
+      getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+      checkForkSyncNeeded,
+    } as unknown as GitHubApiService; });
+
+    render(<ForkTimeline />);
+    fireEvent.click(screen.getByRole('button', { name: '刷新' }));
+
+    await waitFor(() => {
+      expect(checkForkSyncNeeded).toHaveBeenCalledWith(
+        'tamina',
+        'cached-fork',
+        'main',
+        'upstream/cached-fork',
+        expect.any(AbortSignal),
+      );
+    });
+    expect(storeState.forks[0].parent).toEqual(cachedFork.parent);
+  });
+
+  it('batches useAppStore.setState updates to at most ceil(F / 10) + 1 calls during a 25-fork refresh', async () => {
+    const forkCount = 25;
+    const forks = Array.from({ length: forkCount }, (_, index) =>
+      createRestListFork(index + 1, 'tamina', `batch-fork-${index + 1}`),
+    );
+    storeState.forks = [];
+
+    const checkForkSyncNeeded = vi.fn(async (_owner: string, repo: string) => ({
+      needsSync: false,
+      parentFullName: `upstream/${repo}`,
+      parentHtmlUrl: `https://github.com/upstream/${repo}`,
+    }));
+
+    MockGitHubApiService.mockImplementation(function () { return {
+      getUserOrganizations: vi.fn().mockResolvedValue([]),
+      getUserForks: vi.fn().mockResolvedValue(forks),
+      getOrganizationForks: vi.fn().mockResolvedValue([]),
+      getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+      checkForkSyncNeeded,
+    } as unknown as GitHubApiService; });
+
+    render(<ForkTimeline />);
+    fireEvent.click(screen.getByRole('button', { name: '刷新' }));
+
+    await waitFor(() => {
+      expect(toastMock).toHaveBeenCalledWith(expect.stringContaining('25'), 'success');
+    });
+
+    const setStateMock = useAppStore.setState as ReturnType<typeof vi.fn>;
+    const maxExpectedCalls = Math.ceil(forkCount / 10) + 1;
+    expect(setStateMock.mock.calls.length).toBeLessThanOrEqual(maxExpectedCalls);
+    expect(storeState.forks).toHaveLength(forkCount);
+    expect(storeState.forks.every(fork => fork.parent?.full_name === `upstream/${fork.name}`)).toBe(true);
+  });
+
+  it('aborts pending checks and writes no stale results when auth session changes mid-refresh', async () => {
+    const forks = Array.from({ length: 12 }, (_, index) =>
+      createRestListFork(index + 1, 'tamina', `session-fork-${index + 1}`),
+    );
+    storeState.forks = [];
+
+    const observedSignals: AbortSignal[] = [];
+    const resolvers: Array<() => void> = [];
+
+    const checkForkSyncNeeded = vi.fn(async (_owner: string, repo: string, _branch: string, _parent?: string, signal?: AbortSignal) => {
+      if (signal) observedSignals.push(signal);
+      await new Promise<void>(resolve => {
+        resolvers.push(resolve);
+      });
+      return {
+        needsSync: true,
+        parentFullName: `upstream/${repo}`,
+        parentHtmlUrl: `https://github.com/upstream/${repo}`,
+      };
+    });
+
+    MockGitHubApiService.mockImplementation(function () { return {
+      getUserOrganizations: vi.fn().mockResolvedValue([]),
+      getUserForks: vi.fn().mockResolvedValue(forks),
+      getOrganizationForks: vi.fn().mockResolvedValue([]),
+      getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+      checkForkSyncNeeded,
+    } as unknown as GitHubApiService; });
+
+    const { rerender } = render(<ForkTimeline />);
+    fireEvent.click(screen.getByRole('button', { name: '刷新' }));
+
+    await waitFor(() => {
+      expect(observedSignals.length).toBe(5);
+    });
+    expect(observedSignals.every(signal => !signal.aborted)).toBe(true);
+
+    // Sign out mid-refresh
+    const setStateMock = useAppStore.setState as ReturnType<typeof vi.fn>;
+    const callsBeforeLogout = setStateMock.mock.calls.length;
+    storeState.githubToken = '';
+    storeState.user = { ...storeState.user, id: 0, login: 'signed-out' };
+    rerender(<ForkTimeline />);
+
+    expect(observedSignals.every(signal => signal.aborted)).toBe(true);
+
+    // Resolve all previously pending promises — stale results must be ignored
+    while (resolvers.length > 0) {
+      resolvers.shift()?.();
+    }
+    await new Promise(resolve => setTimeout(resolve, 20));
+
+    expect(checkForkSyncNeeded).toHaveBeenCalledTimes(5);
+    expect(setStateMock.mock.calls.length).toBe(callsBeforeLogout);
+    expect(toastMock).not.toHaveBeenCalled();
+  });
+
+  it('aborts pending checks from an earlier refresh when a second refresh starts', async () => {
+    const personalForks = Array.from({ length: 8 }, (_, index) =>
+      createRestListFork(index + 1, 'tamina', `p-fork-${index + 1}`),
+    );
+    const orgForks = [createRestListFork(101, 'team-org', 'o-fork-1')];
+    storeState.forks = [];
+
+    const firstSignals: AbortSignal[] = [];
+    const firstResolvers: Array<() => void> = [];
+
+    const checkForkSyncNeeded = vi.fn(async (owner: string, repo: string, _branch: string, _parent?: string, signal?: AbortSignal) => {
+      if (owner === 'tamina') {
+        if (signal) firstSignals.push(signal);
+        await new Promise<void>(resolve => {
+          firstResolvers.push(resolve);
+        });
+        return {
+          needsSync: true,
+          parentFullName: `upstream/${repo}`,
+          parentHtmlUrl: `https://github.com/upstream/${repo}`,
+        };
+      }
+      return {
+        needsSync: false,
+        parentFullName: `upstream/${repo}`,
+        parentHtmlUrl: `https://github.com/upstream/${repo}`,
+      };
+    });
+
+    MockGitHubApiService.mockImplementation(function () { return {
+      getUserOrganizations: vi.fn().mockResolvedValue([]),
+      getUserForks: vi.fn().mockResolvedValue(personalForks),
+      getOrganizationForks: vi.fn().mockResolvedValue(orgForks),
+      getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+      checkForkSyncNeeded,
+    } as unknown as GitHubApiService; });
+
+    const { result } = renderHook(() => useForkTimelineActions());
+
+    const firstRefresh = result.current.loadForksForOwner('tamina');
+
+    await waitFor(() => {
+      expect(firstSignals.length).toBe(5);
+    });
+    expect(firstSignals.every(signal => !signal.aborted)).toBe(true);
+
+    // Start a second refresh while the first refresh's sync checks are still in flight
+    const secondRefresh = result.current.loadForksForOwner('team-org');
+
+    expect(firstSignals.every(signal => signal.aborted)).toBe(true);
+
+    // Resolve the aborted first refresh's in-flight promises
+    while (firstResolvers.length > 0) {
+      firstResolvers.shift()?.();
+    }
+
+    await Promise.all([firstRefresh, secondRefresh]);
+
+    // Personal forks from the superseded refresh must not have received stale parent patches
+    const patchedPersonalForks = storeState.forks.filter(
+      fork => fork.owner.login === 'tamina' && fork.parent !== undefined,
+    );
+    expect(patchedPersonalForks).toHaveLength(0);
+    // The 3 remaining queued personal forks must never have started
+    const personalChecks = checkForkSyncNeeded.mock.calls.filter(call => call[0] === 'tamina');
+    expect(personalChecks).toHaveLength(5);
+    // The second refresh completed and patched the org fork
+    const orgForkInStore = storeState.forks.find(fork => fork.id === 101);
+    expect(orgForkInStore?.parent?.full_name).toBe('upstream/o-fork-1');
   });
 });

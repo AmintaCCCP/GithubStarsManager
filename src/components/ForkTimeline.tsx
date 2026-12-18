@@ -71,16 +71,19 @@ export const ForkTimeline: React.FC = () => {
     setCurrentPage(1);
   };
 
-  // Filter and sort forks
-  const filteredForks = useMemo(() => {
-    let filtered = [...ownerForks];
+  // Sort forks by source.updated_at desc (upstream latest update first) with pre-parsed timestamps
+  const sortedOwnerForks = useMemo(() => {
+    const withTimestamps = ownerForks.map((fork) => ({
+      fork,
+      updatedAtMs: fork.source?.updated_at ? Date.parse(fork.source.updated_at) || 0 : 0,
+    }));
+    withTimestamps.sort((a, b) => b.updatedAtMs - a.updatedAtMs);
+    return withTimestamps.map((entry) => entry.fork);
+  }, [ownerForks]);
 
-    // Sort by source.updated_at desc (upstream latest update first)
-    filtered.sort((a, b) => {
-      const aTime = a.source?.updated_at ? new Date(a.source.updated_at).getTime() : 0;
-      const bTime = b.source?.updated_at ? new Date(b.source.updated_at).getTime() : 0;
-      return bTime - aTime;
-    });
+  // Filter forks
+  const filteredForks = useMemo(() => {
+    let filtered = sortedOwnerForks;
 
     if (forkSyncFilter === 'update') {
       filtered = filtered.filter((fork) => needsSyncMap[fork.id] === true);
@@ -104,13 +107,20 @@ export const ForkTimeline: React.FC = () => {
     }
 
     return filtered;
-  }, [ownerForks, needsSyncMap, forkSyncFilter, searchQuery]);
+  }, [sortedOwnerForks, needsSyncMap, forkSyncFilter, searchQuery]);
 
-  const forkSyncCounts = useMemo(() => ({
-    update: ownerForks.filter((fork) => needsSyncMap[fork.id] === true).length,
-    current: ownerForks.filter((fork) => needsSyncMap[fork.id] === false).length,
-    unchecked: ownerForks.filter((fork) => needsSyncMap[fork.id] === undefined).length,
-  }), [ownerForks, needsSyncMap]);
+  const forkSyncCounts = useMemo(() => {
+    let update = 0;
+    let current = 0;
+    let unchecked = 0;
+    for (const fork of ownerForks) {
+      const status = needsSyncMap[fork.id];
+      if (status === true) update += 1;
+      else if (status === false) current += 1;
+      else unchecked += 1;
+    }
+    return { update, current, unchecked };
+  }, [ownerForks, needsSyncMap]);
 
   // Pagination
   const totalPages = Math.ceil(filteredForks.length / itemsPerPage);
