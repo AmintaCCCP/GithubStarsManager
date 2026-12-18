@@ -23,7 +23,7 @@
     "cachedrepocount-repositories-cached": "{{cachedRepoCount}} repositories cached",
     "last-sync": "Last sync:",
     "backend-url": "Backend URL",
-    "enter-backend-api-secret": "Enter backend API_SECRET",
+    "enter-backend-api-secret": "Enter your backend API key",
     "connecting": "Connecting…",
     "connect-to-github": "Connect to GitHub",
     "connect-and-restore-data": "Connect and restore data",
@@ -59,6 +59,13 @@
     "token-permissions-classic-gists": "`gist`",
     "token-permissions-classic-star-lists": "`user`",
     "token-permissions-classic-fork-workflows": "`repo`",
-    "token-permissions-local-storage": "Your token is stored only on this device and your own backend — never on the app's servers."
+    "token-permissions-local-storage": "Your token is stored only on this device and your own backend — never on the app's servers.",
+    "retry-sync": "Retry sync",
+    "continue-locally": "Continue locally",
+    "show-credential": "Show credential",
+    "hide-credential": "Hide credential",
+    "token-permissions-fine-warning-summary": "Fine-grained tokens limit starring and Star Lists.",
+    "token-permissions-switch-to-classic-short": "Switch to Classic",
+    "token-permissions-details": "Details"
   }
 }

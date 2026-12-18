@@ -1,5 +1,5 @@
 import React, { useId, useRef, useState } from 'react';
-import { AlertTriangle, ArrowRight, FileText, GitFork, Info, KeyRound, List, ShieldCheck, Star, Workflow } from 'lucide-react';
+import { AlertTriangle, ArrowRight, ChevronDown, FileText, GitFork, Info, KeyRound, List, ShieldCheck, Star, Workflow } from 'lucide-react';
 import { useT } from '../i18n/useT';
 import { cn } from '../lib/utils';
 
@@ -50,10 +50,12 @@ export function GitHubTokenPermissions({ heading = true }: { heading?: boolean }
   const t = useT('login');
   const baseId = useId();
   const [mode, setMode] = useState<TokenMode>('classic');
+  const [showFineGrainedDetails, setShowFineGrainedDetails] = useState(false);
   const tabRefs = useRef<Partial<Record<TokenMode, HTMLButtonElement | null>>>({});
 
   const tabId = (tabMode: TokenMode) => `${baseId}-tab-${tabMode}`;
   const panelId = (tabMode: TokenMode) => `${baseId}-panel-${tabMode}`;
+  const fineGrainedDetailsId = `${baseId}-fine-grained-details`;
   const rowsFor = (tabMode: TokenMode) => (
     tabMode === 'fine-grained' ? FINE_GRAINED_ROWS : CLASSIC_ROWS
   );
@@ -78,7 +80,7 @@ export function GitHubTokenPermissions({ heading = true }: { heading?: boolean }
         </h3>
       )}
 
-      <div role="tablist" className="mb-4 grid h-control grid-cols-2 gap-0.5 rounded-md bg-fill-hover p-0.5">
+      <div role="tablist" className="mb-3 grid h-control grid-cols-2 gap-0.5 rounded-md bg-fill-hover p-0.5">
         {MODE_TABS.map(({ mode: tabMode, labelKey }) => {
           const selected = mode === tabMode;
           return (
@@ -114,33 +116,55 @@ export function GitHubTokenPermissions({ heading = true }: { heading?: boolean }
           tabIndex={0}
         >
           {tabMode === 'fine-grained' && (
-            <div className="mb-3.5 rounded-lg bg-warning-tint p-3 text-label-sm leading-relaxed text-foreground">
-              <div className="flex items-center gap-1.5 font-medium text-warning">
-                <AlertTriangle className="size-4 shrink-0" aria-hidden />
-                <span>{t('loginScreen.token-permissions-fine-warning-title')}</span>
-              </div>
-              <ul className="mt-2 list-disc space-y-1 pl-4 text-secondary">
-                <li>{t('loginScreen.token-permissions-fine-warning-star')}</li>
-                <li>{t('loginScreen.token-permissions-fine-warning-lists')}</li>
-              </ul>
-              <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-subtle pt-2 text-secondary">
-                <span>{t('loginScreen.token-permissions-fine-warning-recommend')}</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode('classic');
-                    tabRefs.current.classic?.focus();
-                  }}
-                  className="inline-flex items-center gap-1 font-medium text-accent-text underline underline-offset-2 hover:opacity-80"
-                >
-                  {t('loginScreen.token-permissions-switch-to-classic')}
-                  <ArrowRight className="size-3" aria-hidden />
-                </button>
+            <div className="mb-3 rounded-lg border border-warning/25 bg-warning-tint px-3 py-2 text-label-sm leading-snug text-foreground">
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium text-foreground">
+                    {t('loginScreen.token-permissions-fine-warning-summary')}
+                  </p>
+                  <div className="mt-1 flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMode('classic');
+                        setShowFineGrainedDetails(false);
+                        tabRefs.current.classic?.focus();
+                      }}
+                      className="inline-flex items-center gap-1 font-medium text-warning underline underline-offset-2 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                    >
+                      <span>{t('loginScreen.token-permissions-switch-to-classic-short')}</span>
+                      <ArrowRight className="size-3" aria-hidden />
+                    </button>
+                    <button
+                      type="button"
+                      aria-expanded={showFineGrainedDetails}
+                      aria-controls={fineGrainedDetailsId}
+                      onClick={() => setShowFineGrainedDetails((prev) => !prev)}
+                      className="inline-flex items-center gap-0.5 text-secondary transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                    >
+                      <span>{t('loginScreen.token-permissions-details')}</span>
+                      <ChevronDown
+                        className={cn('size-3.5 transition-transform', showFineGrainedDetails && 'rotate-180')}
+                        aria-hidden
+                      />
+                    </button>
+                  </div>
+                  {showFineGrainedDetails && (
+                    <ul
+                      id={fineGrainedDetailsId}
+                      className="mt-2 list-disc space-y-1 border-t border-warning/20 pt-2 pl-4 text-caption leading-relaxed text-secondary"
+                    >
+                      <li>{t('loginScreen.token-permissions-fine-warning-star')}</li>
+                      <li>{t('loginScreen.token-permissions-fine-warning-lists')}</li>
+                    </ul>
+                  )}
+                </div>
               </div>
             </div>
           )}
 
-          <ul className="space-y-2.5">
+          <ul className="space-y-2">
             {rowsFor(tabMode).map(({ icon: Icon, featureKey, valueKey }) => (
               <li key={featureKey + valueKey} className="flex gap-2.5">
                 <Icon className="mt-0.5 size-3.5 shrink-0 text-tertiary" aria-hidden />
@@ -152,7 +176,7 @@ export function GitHubTokenPermissions({ heading = true }: { heading?: boolean }
         </div>
       ))}
 
-      <div className="mt-4 space-y-2 border-t border-subtle pt-3">
+      <div className="mt-3.5 space-y-1.5 border-t border-subtle pt-3">
         <p className="flex gap-2">
           <Info className="mt-0.5 size-3.5 shrink-0 text-tertiary" aria-hidden />
           <span>{renderWithHighlights(t('loginScreen.token-permissions-check'))}</span>
@@ -167,7 +191,7 @@ export function GitHubTokenPermissions({ heading = true }: { heading?: boolean }
         href={mode === 'fine-grained' ? FINE_GRAINED_TOKEN_URL : CLASSIC_TOKEN_URL}
         target="_blank"
         rel="noopener noreferrer"
-        className="mt-4 inline-block text-label-sm font-medium text-accent-text hover:underline"
+        className="mt-3 inline-block text-label-sm font-medium text-accent-text hover:underline"
       >
         {t('loginScreen.create-token-on-github')}
       </a>

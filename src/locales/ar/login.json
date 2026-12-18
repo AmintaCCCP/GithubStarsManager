@@ -23,7 +23,7 @@
     "cachedrepocount-repositories-cached": "المستودعات المخزّنة مؤقتًا: {{cachedRepoCount}}",
     "last-sync": "آخر مزامنة:",
     "backend-url": "عنوان URL للخادم الخلفي",
-    "enter-backend-api-secret": "أدخل API_SECRET للخادم الخلفي",
+    "enter-backend-api-secret": "أدخل مفتاح API للخادم الخلفي",
     "connecting": "جارٍ الاتصال…",
     "connect-to-github": "الاتصال بـ GitHub",
     "connect-and-restore-data": "الاتصال واستعادة البيانات",
@@ -59,6 +59,13 @@
     "token-permissions-classic-gists": "`gist`",
     "token-permissions-classic-star-lists": "`user`",
     "token-permissions-classic-fork-workflows": "`repo`",
-    "token-permissions-local-storage": "يُخزَّن الرمز الخاص بك فقط على هذا الجهاز وعلى الخادم الخلفي الخاص بك، ولا يُخزَّن أبدًا على خوادم التطبيق."
+    "token-permissions-local-storage": "يُخزَّن الرمز الخاص بك فقط على هذا الجهاز وعلى الخادم الخلفي الخاص بك، ولا يُخزَّن أبدًا على خوادم التطبيق.",
+    "retry-sync": "إعادة محاولة المزامنة",
+    "continue-locally": "المتابعة محلياً",
+    "show-credential": "إظهار بيانات الاعتماد",
+    "hide-credential": "إخفاء بيانات الاعتماد",
+    "token-permissions-fine-warning-summary": "الرموز الدقيقة تحدّ من التمييز بنجمة وقوائم النجوم.",
+    "token-permissions-switch-to-classic-short": "التبديل إلى الكلاسيكي",
+    "token-permissions-details": "التفاصيل"
   }
 }

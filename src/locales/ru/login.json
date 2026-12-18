@@ -23,7 +23,7 @@
     "cachedrepocount-repositories-cached": "{{cachedRepoCount}} репозитория кэшированы",
     "last-sync": "Последняя синхронизация:",
     "backend-url": "Внутренний URL-адрес",
-    "enter-backend-api-secret": "Введите серверный API_SECRET",
+    "enter-backend-api-secret": "Введите ключ API сервера",
     "connecting": "Подключение…",
     "connect-to-github": "Подключиться к GitHub",
     "connect-and-restore-data": "Подключитесь и восстановите данные",
@@ -59,6 +59,13 @@
     "token-permissions-classic-gists": "`gist`",
     "token-permissions-classic-star-lists": "`user`",
     "token-permissions-classic-fork-workflows": "`repo`",
-    "token-permissions-local-storage": "Токен хранится только на этом устройстве и вашем собственном бэкенде — никогда на серверах приложения."
+    "token-permissions-local-storage": "Токен хранится только на этом устройстве и вашем собственном бэкенде — никогда на серверах приложения.",
+    "retry-sync": "Повторить синхронизацию",
+    "continue-locally": "Продолжить локально",
+    "show-credential": "Показать учетные данные",
+    "hide-credential": "Скрыть учетные данные",
+    "token-permissions-fine-warning-summary": "Токены с точной настройкой ограничивают звёзды и списки звёзд.",
+    "token-permissions-switch-to-classic-short": "Переключить на классический",
+    "token-permissions-details": "Подробнее"
   }
 }

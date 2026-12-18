@@ -23,7 +23,7 @@
     "cachedrepocount-repositories-cached": "已缓存 {{cachedRepoCount}} 个仓库",
     "last-sync": "上次同步:",
     "backend-url": "后端 URL",
-    "enter-backend-api-secret": "输入后端 API_SECRET",
+    "enter-backend-api-secret": "输入您的后端 API 密钥",
     "connecting": "连接中…",
     "connect-to-github": "连接到GitHub",
     "connect-and-restore-data": "连接并恢复数据",
@@ -59,6 +59,13 @@
     "token-permissions-classic-gists": "`gist`",
     "token-permissions-classic-star-lists": "`user`",
     "token-permissions-classic-fork-workflows": "`repo`",
-    "token-permissions-local-storage": "Token 仅保存在本机与你配置的后端，不会上传到应用方服务器。"
+    "token-permissions-local-storage": "Token 仅保存在本机与你配置的后端，不会上传到应用方服务器。",
+    "retry-sync": "重试同步",
+    "continue-locally": "仅本地继续",
+    "show-credential": "显示凭据",
+    "hide-credential": "隐藏凭据",
+    "token-permissions-fine-warning-summary": "细粒度 Token 会限制 Star 操作与 Star 列表同步。",
+    "token-permissions-switch-to-classic-short": "切换到经典 Token",
+    "token-permissions-details": "详情"
   }
 }

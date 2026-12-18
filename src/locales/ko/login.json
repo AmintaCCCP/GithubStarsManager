@@ -23,7 +23,7 @@
     "cachedrepocount-repositories-cached": "{{cachedRepoCount}}개의 저장소가 캐시됨",
     "last-sync": "마지막 동기화:",
     "backend-url": "백엔드 URL",
-    "enter-backend-api-secret": "백엔드 API_SECRET 입력",
+    "enter-backend-api-secret": "백엔드 API 키를 입력하세요",
     "connecting": "연결 중…",
     "connect-to-github": "GitHub에 연결",
     "connect-and-restore-data": "데이터 연결 및 복원",
@@ -59,6 +59,13 @@
     "token-permissions-classic-gists": "`gist`",
     "token-permissions-classic-star-lists": "`user`",
     "token-permissions-classic-fork-workflows": "`repo`",
-    "token-permissions-local-storage": "토큰은 이 기기와 직접 구성한 백엔드에만 저장되며 앱 서버로 전송되지 않습니다."
+    "token-permissions-local-storage": "토큰은 이 기기와 직접 구성한 백엔드에만 저장되며 앱 서버로 전송되지 않습니다.",
+    "retry-sync": "동기화 다시 시도",
+    "continue-locally": "로컬로 계속",
+    "show-credential": "자격 증명 표시",
+    "hide-credential": "자격 증명 숨기기",
+    "token-permissions-fine-warning-summary": "세분화된 토큰은 스타 및 Star 목록 기능을 제한합니다.",
+    "token-permissions-switch-to-classic-short": "클래식으로 전환",
+    "token-permissions-details": "자세히"
   }
 }
