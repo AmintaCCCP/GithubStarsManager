@@ -4,15 +4,13 @@
 
 import { useT } from '../i18n/useT';
 import React, { useState, useCallback, createContext, useContext, ReactNode, useMemo, useRef } from 'react';
-import { Toast, ToastType } from '../components/ui/Toast';
+import { Toast, type ToastOptions, type ToastType } from '../components/ui/Toast';
+import { enqueueToast, TOAST_DURATIONS, type ToastItem } from '../components/ui/toast-queue';
 import * as ToastPrimitive from '@radix-ui/react-toast';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { useToastBottomOffset } from './useToastViewportOffset';
 
-interface ToastState {
-  message: string;
-  type: ToastType;
-  key: number;
-}
+export type { ToastItem };
 
 interface ConfirmState {
   isOpen: boolean;
@@ -24,7 +22,7 @@ interface ConfirmState {
 }
 
 interface DialogContextValue {
-  toast: (message: string, type?: ToastType) => void;
+  toast: (message: string, type?: ToastType, options?: ToastOptions) => void;
   confirm: (title: string, message: string, options?: {
     confirmText?: string;
     cancelText?: string;
@@ -51,8 +49,10 @@ interface DialogProviderProps {
 }
 
 export const DialogProvider: React.FC<DialogProviderProps> = ({ children }) => {
-    const t = useT('app');
-  const [toastState, setToastState] = useState<ToastState | null>(null);
+  const t = useT('app');
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const nextToastIdRef = useRef(1);
+  const bottomOffset = useToastBottomOffset();
   const [confirmState, setConfirmState] = useState<ConfirmState>({
     isOpen: false,
     title: '',
@@ -64,12 +64,20 @@ export const DialogProvider: React.FC<DialogProviderProps> = ({ children }) => {
 
   const pendingResolveRef = useRef<((value: boolean) => void) | null>(null);
 
-  const toast = useCallback((message: string, type: ToastType = 'info') => {
-    setToastState({ message, type, key: Date.now() });
+  const toast = useCallback((message: string, type: ToastType = 'info', options?: ToastOptions) => {
+    const id = nextToastIdRef.current++;
+    const nextToast: ToastItem = {
+      id,
+      message,
+      type,
+      action: options?.action,
+      duration: options?.duration ?? TOAST_DURATIONS[type],
+    };
+    setToasts((prev) => enqueueToast(prev, nextToast));
   }, []);
 
-  const closeToast = useCallback(() => {
-    setToastState(null);
+  const closeToast = useCallback((id: number) => {
+    setToasts((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
   const confirm = useCallback((
@@ -115,19 +123,24 @@ export const DialogProvider: React.FC<DialogProviderProps> = ({ children }) => {
     confirm,
   }), [toast, confirm]);
 
+  const orderedToasts = useMemo(() => [...toasts].reverse(), [toasts]);
+
   return (
     <ToastPrimitive.Provider swipeDirection="right">
       <DialogContext.Provider value={value}>
         {children}
-        {toastState && (
+        {orderedToasts.map((item) => (
           <Toast
-            key={toastState.key}
-            message={toastState.message}
-            type={toastState.type}
+            key={item.id}
+            message={item.message}
+            type={item.type}
+            duration={item.duration}
+            action={item.action}
+            order={-item.id}
             closeLabel={t('useDialog.close')}
-            onClose={closeToast}
+            onClose={() => closeToast(item.id)}
           />
-        )}
+        ))}
         <ConfirmDialog
           isOpen={confirmState.isOpen}
           title={confirmState.title}
@@ -139,7 +152,10 @@ export const DialogProvider: React.FC<DialogProviderProps> = ({ children }) => {
           onCancel={handleCancel}
         />
       </DialogContext.Provider>
-      <ToastPrimitive.Viewport className="pointer-events-none fixed inset-0 z-[100] flex flex-col items-end gap-2 p-4" />
+      <ToastPrimitive.Viewport
+        style={bottomOffset > 0 ? { bottom: `${bottomOffset}px` } : undefined}
+        className="pointer-events-none fixed right-4 bottom-4 z-[100] flex max-w-[calc(100vw_-_2rem)] flex-col-reverse items-end gap-2.5 outline-none transition-[bottom] duration-base ease-out-snappy sm:right-5 sm:bottom-5"
+      />
     </ToastPrimitive.Provider>
   );
 };

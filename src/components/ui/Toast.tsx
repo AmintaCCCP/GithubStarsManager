@@ -2,8 +2,9 @@ import * as React from 'react';
 import * as ToastPrimitive from '@radix-ui/react-toast';
 import { AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { TOAST_DURATIONS, type ToastAction, type ToastOptions, type ToastType } from './toast-queue';
 
-export type ToastType = 'success' | 'error' | 'info' | 'warning';
+export type { ToastAction, ToastOptions, ToastType };
 
 interface ToastProps {
   message: string;
@@ -11,6 +12,8 @@ interface ToastProps {
   onClose: () => void;
   duration?: number;
   closeLabel?: string;
+  action?: ToastAction;
+  order?: number;
 }
 
 const TOAST_META: Record<ToastType, { icon: React.ComponentType<{ className?: string }>; iconClassName: string }> = {
@@ -22,8 +25,17 @@ const TOAST_META: Record<ToastType, { icon: React.ComponentType<{ className?: st
 
 const TOAST_EXIT_DURATION_MS = 150;
 
-export const Toast: React.FC<ToastProps> = ({ message, type, onClose, duration = 3000, closeLabel = 'Close' }) => {
+export const Toast: React.FC<ToastProps> = ({
+  message,
+  type,
+  onClose,
+  duration,
+  closeLabel = 'Close',
+  action,
+  order,
+}) => {
   const { icon: Icon, iconClassName } = TOAST_META[type];
+  const resolvedDuration = duration ?? TOAST_DURATIONS[type];
   const [open, setOpen] = React.useState(true);
   const closeTimeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -36,6 +48,9 @@ export const Toast: React.FC<ToastProps> = ({ message, type, onClose, duration =
   const handleOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen);
     if (!nextOpen) {
+      if (closeTimeoutRef.current) {
+        clearTimeout(closeTimeoutRef.current);
+      }
       closeTimeoutRef.current = setTimeout(onClose, TOAST_EXIT_DURATION_MS);
     }
   };
@@ -43,14 +58,28 @@ export const Toast: React.FC<ToastProps> = ({ message, type, onClose, duration =
   return (
     <ToastPrimitive.Root
       open={open}
-      duration={duration}
+      type={type === 'error' ? 'foreground' : 'background'}
+      duration={resolvedDuration}
       onOpenChange={handleOpenChange}
-      className="pointer-events-auto flex min-h-[44px] w-[min(420px,calc(100vw_-_2rem))] items-center gap-2.5 rounded-lg bg-floating px-3 py-2.5 text-foreground shadow-elev-2 outline-none data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in"
+      data-toast-type={type}
+      style={order !== undefined ? { order } : undefined}
+      className="pointer-events-auto flex min-h-[44px] w-[min(420px,calc(100vw_-_2rem))] items-center gap-2.5 rounded-lg bg-floating px-3.5 py-2.5 text-foreground shadow-elev-2 outline-none focus-visible:ring-2 focus-visible:ring-ring/50 data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in"
     >
       <Icon className={cn('size-4 shrink-0', iconClassName)} aria-hidden="true" />
       <ToastPrimitive.Description className="flex-1 whitespace-pre-line text-label text-foreground">
         {message}
       </ToastPrimitive.Description>
+      {action && (
+        <ToastPrimitive.Action altText={action.altText ?? action.label} asChild>
+          <button
+            type="button"
+            onClick={action.onClick}
+            className="motion-press inline-flex h-control-sm shrink-0 items-center justify-center rounded-sm border border-default bg-raised px-2.5 text-label-sm font-medium text-foreground whitespace-nowrap hover:bg-fill-hover active:bg-fill-pressed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          >
+            {action.label}
+          </button>
+        </ToastPrimitive.Action>
+      )}
       <ToastPrimitive.Close asChild>
         <button
           type="button"

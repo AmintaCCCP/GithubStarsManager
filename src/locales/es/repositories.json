@@ -298,7 +298,8 @@
     "vector-fallback-embedding-failed": "Búsqueda vectorial no disponible (error del servicio de embeddings); se muestran resultados por palabras clave.",
     "vector-fallback-dense-failed": "Búsqueda vectorial no disponible (error del índice vectorial); se muestran resultados por palabras clave.",
     "vector-fallback-no-matches": "La búsqueda vectorial no encontró coincidencias semánticas; se muestran resultados por palabras clave.",
-    "search-unexpected-error": "La búsqueda falló debido a un error inesperado. Inténtalo de nuevo."
+    "search-unexpected-error": "La búsqueda falló debido a un error inesperado. Inténtalo de nuevo.",
+    "retry": "Reintentar"
   },
   "repositoryHealthPanel": {
     "activity": "Actividad",

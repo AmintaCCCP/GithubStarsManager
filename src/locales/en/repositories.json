@@ -298,7 +298,8 @@
     "vector-fallback-embedding-failed": "Vector search unavailable (embedding service failed) — showing keyword results.",
     "vector-fallback-dense-failed": "Vector search unavailable (vector index error) — showing keyword results.",
     "vector-fallback-no-matches": "Vector search returned no semantic matches — showing keyword results.",
-    "search-unexpected-error": "Search failed due to an unexpected error. Please try again."
+    "search-unexpected-error": "Search failed due to an unexpected error. Please try again.",
+    "retry": "Retry"
   },
   "repositoryHealthPanel": {
     "activity": "Activity",

@@ -298,7 +298,8 @@
     "vector-fallback-embedding-failed": "Busca vetorial indisponível (falha no serviço de embeddings) — exibindo resultados por palavras-chave.",
     "vector-fallback-dense-failed": "Busca vetorial indisponível (erro no índice vetorial) — exibindo resultados por palavras-chave.",
     "vector-fallback-no-matches": "A busca vetorial não encontrou correspondências semânticas — exibindo resultados por palavras-chave.",
-    "search-unexpected-error": "A busca falhou devido a um erro inesperado. Tente novamente."
+    "search-unexpected-error": "A busca falhou devido a um erro inesperado. Tente novamente.",
+    "retry": "Tentar novamente"
   },
   "repositoryHealthPanel": {
     "activity": "Atividade",

@@ -298,7 +298,8 @@
     "vector-fallback-embedding-failed": "Vektorsuche nicht verfügbar (Fehler beim Embedding-Dienst) — Stichwortergebnisse werden angezeigt.",
     "vector-fallback-dense-failed": "Vektorsuche nicht verfügbar (Fehler im Vektorindex) — Stichwortergebnisse werden angezeigt.",
     "vector-fallback-no-matches": "Die Vektorsuche ergab keine semantischen Treffer — Stichwortergebnisse werden angezeigt.",
-    "search-unexpected-error": "Die Suche ist aufgrund eines unerwarteten Fehlers fehlgeschlagen. Bitte versuchen Sie es erneut."
+    "search-unexpected-error": "Die Suche ist aufgrund eines unerwarteten Fehlers fehlgeschlagen. Bitte versuchen Sie es erneut.",
+    "retry": "Erneut versuchen"
   },
   "repositoryHealthPanel": {
     "activity": "Aktivität",

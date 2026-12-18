@@ -298,7 +298,8 @@
     "vector-fallback-embedding-failed": "Recherche vectorielle indisponible (échec du service d'embeddings) — affichage des résultats par mots-clés.",
     "vector-fallback-dense-failed": "Recherche vectorielle indisponible (erreur de l'index vectoriel) — affichage des résultats par mots-clés.",
     "vector-fallback-no-matches": "La recherche vectorielle n'a trouvé aucune correspondance sémantique — affichage des résultats par mots-clés.",
-    "search-unexpected-error": "La recherche a échoué en raison d'une erreur inattendue. Veuillez réessayer."
+    "search-unexpected-error": "La recherche a échoué en raison d'une erreur inattendue. Veuillez réessayer.",
+    "retry": "Réessayer"
   },
   "repositoryHealthPanel": {
     "activity": "Activité",
