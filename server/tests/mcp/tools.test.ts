@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 
 const mocks = vi.hoisted(() => ({
   getRepository: vi.fn(),
+  getRepositoryCount: vi.fn(),
   getRepositories: vi.fn(),
   getRepoEvidence: vi.fn(),
   getStats: vi.fn(),
@@ -41,6 +42,7 @@ function captureRegistrations(vectorAvailable = true) {
 describe('MCP tool registration', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.getRepositoryCount.mockReturnValue(0);
     mocks.loadAllRepositories.mockReturnValue([]);
     mocks.getVectorAvailability.mockReturnValue({ available: true });
   });
@@ -177,6 +179,19 @@ describe('MCP tool registration', () => {
     expect(payload.availableTools).toEqual(captureRegistrations(true).map((tool) => tool.name));
     expect(payload.conditionalTools).toEqual(['gsm_find_similar_repos', 'gsm_vector_search']);
     expect(payload.toolsNote).toBe('gsm_vector_search is available');
+  });
+
+  it('reports repositoryCount via getRepositoryCount without calling loadAllRepositories', async () => {
+    mocks.getRepositoryCount.mockReturnValue(4231);
+    const status = captureRegistrations(true).find((tool) => tool.name === 'gsm_status');
+    const result = await status!.handler({});
+    const payload = JSON.parse(
+      (result as { content: Array<{ text: string }> }).content[0].text
+    ) as { repositoryCount: number };
+
+    expect(payload.repositoryCount).toBe(4231);
+    expect(mocks.getRepositoryCount).toHaveBeenCalledTimes(1);
+    expect(mocks.loadAllRepositories).not.toHaveBeenCalled();
   });
 
   it('routes the three new handlers without mutating the provider inputs', async () => {
