@@ -5,7 +5,7 @@
 import { useT } from '../i18n/useT';
 import { Button } from './ui/button';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import hljs from 'highlight.js';
+import { highlightCode, highlightCodeSync } from '../lib/highlightCore';
 import { AlertCircle, Copy, ExternalLink, Loader2, RefreshCw } from 'lucide-react';
 import { Modal } from './Modal';
 import type { Gist, GistFile } from '../types';
@@ -29,7 +29,6 @@ interface HighlightedCodeProps {
 }
 
 const HighlightedCode: React.FC<HighlightedCodeProps> = ({ file, fetchRaw, onContentLoaded }) => {
-  const codeRef = useRef<HTMLElement>(null);
   const language = inferGistCodeLanguage(file.filename, file.language);
   const t = useT('gists');
 
@@ -78,14 +77,26 @@ const HighlightedCode: React.FC<HighlightedCodeProps> = ({ file, fetchRaw, onCon
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [needsRawFetch, file.raw_url, file.filename, retryTick, fetchRaw]);
 
+  const [highlightedHtml, setHighlightedHtml] = useState<string | null>(
+    () => highlightCodeSync(content, language)?.html ?? null,
+  );
+
   useEffect(() => {
-    if (!codeRef.current) return;
-    codeRef.current.removeAttribute('data-highlighted');
-    try {
-      hljs.highlightElement(codeRef.current);
-    } catch {
-      // Highlight.js can fail for obscure aliases; plaintext keeps the modal usable.
+    const syncResult = highlightCodeSync(content, language);
+    if (syncResult) {
+      setHighlightedHtml(syncResult.html);
+      return;
     }
+    setHighlightedHtml(null);
+    let cancelled = false;
+    void highlightCode(content, language).then((result) => {
+      if (!cancelled) {
+        setHighlightedHtml(result.html);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [content, language]);
 
   if (isLoadingRaw) {
@@ -120,8 +131,11 @@ const HighlightedCode: React.FC<HighlightedCodeProps> = ({ file, fetchRaw, onCon
 
   return (
     <pre className="max-h-[60vh] overflow-auto rounded-md border border-subtle bg-sunken p-4 text-mono-ui leading-6">
-      <code ref={codeRef} className={`language-${language} font-mono text-foreground`}>
-        {content || ''}
+      <code
+        className={`language-${language} hljs font-mono text-foreground`}
+        dangerouslySetInnerHTML={highlightedHtml ? { __html: highlightedHtml } : undefined}
+      >
+        {highlightedHtml ? undefined : (content || '')}
       </code>
     </pre>
   );

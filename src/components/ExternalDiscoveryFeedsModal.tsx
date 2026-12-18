@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import hljs from 'highlight.js';
+import { useEffect, useRef, useState } from 'react';
+import { highlightCode, highlightCodeSync } from '../lib/highlightCore';
 import { Check, Copy, Trash2 } from 'lucide-react';
 import type { DiscoveryChannel, ExternalFeedKind } from '../types';
 import { useT } from '../i18n/useT';
@@ -26,10 +26,27 @@ export function ExternalDiscoveryFeedsModal({ isOpen, onClose, channels, mode }:
   const [copied, setCopied] = useState(false);
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const feeds = channels.filter(channel => channel.sourceUrl && (channel.sourceKind ?? 'json') === mode);
-  const highlightedExample = useMemo(
-    () => hljs.highlight(FEED_EXAMPLE_JSON, { language: 'json' }).value,
-    [],
+  const [highlightedExample, setHighlightedExample] = useState<string | null>(
+    () => (mode === 'json' ? highlightCodeSync(FEED_EXAMPLE_JSON, 'json')?.html ?? null : null),
   );
+
+  useEffect(() => {
+    if (!isOpen || mode !== 'json') return;
+    const syncResult = highlightCodeSync(FEED_EXAMPLE_JSON, 'json');
+    if (syncResult) {
+      setHighlightedExample(syncResult.html);
+      return;
+    }
+    let cancelled = false;
+    void highlightCode(FEED_EXAMPLE_JSON, 'json').then((result) => {
+      if (!cancelled) {
+        setHighlightedExample(result.html);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, mode]);
 
   useEffect(() => () => {
     if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
@@ -57,7 +74,7 @@ export function ExternalDiscoveryFeedsModal({ isOpen, onClose, channels, mode }:
           <p className="text-label text-secondary">{mode === 'rss' ? t('externalFeeds.rssFormat') : t('externalFeeds.format')}</p>
           {mode === 'json' && (
             <div className="relative rounded-md border border-subtle bg-sunken">
-              <pre className="overflow-x-auto p-3 pr-11 font-mono text-mono-ui leading-relaxed text-foreground"><code dangerouslySetInnerHTML={{ __html: highlightedExample }} /></pre>
+              <pre className="overflow-x-auto p-3 pr-11 font-mono text-mono-ui leading-relaxed text-foreground"><code dangerouslySetInnerHTML={highlightedExample ? { __html: highlightedExample } : undefined}>{highlightedExample ? undefined : FEED_EXAMPLE_JSON}</code></pre>
               <Button
                 type="button"
                 variant="ghost"

@@ -5,10 +5,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { Bot, ChevronDown, LayoutGrid, List, Pause, Play, SearchX, X } from 'lucide-react';
 import { RepositoryCard } from './RepositoryCard';
 import { SimilarViewBanner } from './SimilarViewBanner';
-import { GlobalChatHistorySheet } from './GlobalChatHistorySheet';
-import { BulkActionToolbar } from './BulkActionToolbar';
-import { BulkCategorizeModal } from './BulkCategorizeModal';
-import { BulkRestoreModal, RestoreConfig } from './BulkRestoreModal';
+import type { RestoreConfig } from './BulkRestoreModal';
 import { ErrorBoundary } from './ErrorBoundary';
 
 import { Repository } from '../types';
@@ -25,6 +22,22 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 
 const LazyRepositoryChatSheet = React.lazy(() =>
   import('./RepositoryChatSheet').then((module) => ({ default: module.default }))
+);
+
+const LazyGlobalChatHistorySheet = React.lazy(() =>
+  import('./GlobalChatHistorySheet').then((module) => ({ default: module.GlobalChatHistorySheet }))
+);
+
+const LazyBulkActionToolbar = React.lazy(() =>
+  import('./BulkActionToolbar').then((module) => ({ default: module.BulkActionToolbar }))
+);
+
+const LazyBulkCategorizeModal = React.lazy(() =>
+  import('./BulkCategorizeModal').then((module) => ({ default: module.BulkCategorizeModal }))
+);
+
+const LazyBulkRestoreModal = React.lazy(() =>
+  import('./BulkRestoreModal').then((module) => ({ default: module.BulkRestoreModal }))
 );
 
 interface RepositoryListProps {
@@ -528,13 +541,17 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     document.body,
   );
 
-  const globalHistorySheet = (
-    <GlobalChatHistorySheet
-      isOpen={globalHistoryOpen}
-      onClose={() => setGlobalHistoryOpen(false)}
-      onSelectSession={handleSelectGlobalSession}
-    />
-  );
+  const globalHistorySheet = globalHistoryOpen ? (
+    <ErrorBoundary>
+      <React.Suspense fallback={null}>
+        <LazyGlobalChatHistorySheet
+          isOpen={globalHistoryOpen}
+          onClose={() => setGlobalHistoryOpen(false)}
+          onSelectSession={handleSelectGlobalSession}
+        />
+      </React.Suspense>
+    </ErrorBoundary>
+  ) : null;
 
   if (filteredRepositories.length === 0) {
     const selectedCategoryObj = allCategories.find(cat => cat.id === selectedCategory);
@@ -796,40 +813,56 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
 
       {/* Bulk Action Toolbar */}
       {showBulkToolbar && (
-        <BulkActionToolbar
-          selectedCount={selectedRepoIds.size}
-          repositories={selectedRepositories}
-          allSelectedArchived={allSelectedArchived}
-          onSelectAll={handleSelectAll}
-          onDeselectAll={handleDeselectAll}
-          onBulkAction={handleBulkAction}
-          onClose={() => {
-            setIsExitingSelection(true);
-            setTimeout(() => {
-              setShowBulkToolbar(false);
-              setSelectedRepoIds(new Set());
-              requestAnimationFrame(() => {
-                setIsExitingSelection(false);
-              });
-            }, 250);
-          }}
-        />
+        <ErrorBoundary>
+          <React.Suspense fallback={null}>
+            <LazyBulkActionToolbar
+              selectedCount={selectedRepoIds.size}
+              repositories={selectedRepositories}
+              allSelectedArchived={allSelectedArchived}
+              onSelectAll={handleSelectAll}
+              onDeselectAll={handleDeselectAll}
+              onBulkAction={handleBulkAction}
+              onClose={() => {
+                setIsExitingSelection(true);
+                setTimeout(() => {
+                  setShowBulkToolbar(false);
+                  setSelectedRepoIds(new Set());
+                  requestAnimationFrame(() => {
+                    setIsExitingSelection(false);
+                  });
+                }, 250);
+              }}
+            />
+          </React.Suspense>
+        </ErrorBoundary>
       )}
 
       {/* Bulk Categorize Modal */}
-      <BulkCategorizeModal
-        isOpen={showCategorizeModal}
-        onClose={() => setShowCategorizeModal(false)}
-        repositories={selectedRepositories}
-        onCategorize={handleBulkCategorize}
-      />
+      {showCategorizeModal && (
+        <ErrorBoundary>
+          <React.Suspense fallback={null}>
+            <LazyBulkCategorizeModal
+              isOpen={showCategorizeModal}
+              onClose={() => setShowCategorizeModal(false)}
+              repositories={selectedRepositories}
+              onCategorize={handleBulkCategorize}
+            />
+          </React.Suspense>
+        </ErrorBoundary>
+      )}
 
-      <BulkRestoreModal
-        isOpen={showRestoreModal}
-        onClose={() => setShowRestoreModal(false)}
-        repositories={selectedRepositories}
-        onRestore={handleBulkRestore}
-      />
+      {showRestoreModal && (
+        <ErrorBoundary>
+          <React.Suspense fallback={null}>
+            <LazyBulkRestoreModal
+              isOpen={showRestoreModal}
+              onClose={() => setShowRestoreModal(false)}
+              repositories={selectedRepositories}
+              onRestore={handleBulkRestore}
+            />
+          </React.Suspense>
+        </ErrorBoundary>
+      )}
 
       {chatPortal}
       {globalHistorySheet}

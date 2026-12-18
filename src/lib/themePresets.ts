@@ -92,17 +92,92 @@ export function ensureThemeStyleTag(doc: Document = document): void {
   }
 }
 
+type FontBundleKey = 'paper' | 'inter';
+
+const loadedFontBundles = new Set<FontBundleKey>();
+const pendingFontBundles = new Map<FontBundleKey, Promise<void>>();
+const observedFontRoots = new WeakSet<HTMLElement>();
+
+const FONT_BUNDLE_LOADERS: Record<FontBundleKey, () => Promise<unknown>> = {
+  paper: () =>
+    Promise.all([
+      import('@fontsource-variable/plus-jakarta-sans'),
+      import('@fontsource/lora'),
+    ]),
+  inter: () => import('@fontsource-variable/inter'),
+};
+
+function loadFontBundle(key: FontBundleKey): Promise<void> {
+  if (loadedFontBundles.has(key)) {
+    return Promise.resolve();
+  }
+  const existing = pendingFontBundles.get(key);
+  if (existing) {
+    return existing;
+  }
+  const pending = Promise.resolve()
+    .then(() => FONT_BUNDLE_LOADERS[key]())
+    .then(() => {
+      loadedFontBundles.add(key);
+    })
+    .catch(() => {
+      // Fall back gracefully to system fonts if a dynamic font chunk fails to load.
+    })
+    .finally(() => {
+      pendingFontBundles.delete(key);
+    });
+  pendingFontBundles.set(key, pending);
+  return pending;
+}
+
+/** Dynamically loads the Inter webfont used by html[data-font="inter"]. */
+export function ensureInterFontLoaded(): Promise<void> {
+  return loadFontBundle('inter');
+}
+
+/** Dynamically loads preset-specific webfonts (currently paper's Plus Jakarta Sans + Lora). */
+export function ensureThemePresetFontsLoaded(id: ThemePresetId): Promise<void> {
+  if (id === 'paper') {
+    return loadFontBundle('paper');
+  }
+  return Promise.resolve();
+}
+
+/**
+ * Watches `data-font="inter"` on the root element and loads `@fontsource-variable/inter`
+ * on demand without blocking initial paint.
+ */
+export function observeInterFontAttribute(root: HTMLElement = document.documentElement): void {
+  if (root.dataset.font === 'inter') {
+    void ensureInterFontLoaded();
+  }
+  if (typeof MutationObserver === 'undefined' || observedFontRoots.has(root)) {
+    return;
+  }
+  observedFontRoots.add(root);
+  const observer = new MutationObserver(() => {
+    if (root.dataset.font === 'inter') {
+      void ensureInterFontLoaded();
+    }
+  });
+  observer.observe(root, { attributes: true, attributeFilter: ['data-font'] });
+}
+
 /**
  * Activates a preset via the data-theme attribute. The default preset clears
  * the attribute so the base stylesheet applies unchanged.
  */
 export function applyThemePreset(id: ThemePresetId, root: HTMLElement = document.documentElement): void {
+  if (root.dataset.font === 'inter') {
+    void ensureInterFontLoaded();
+  }
   const known = THEME_PRESETS.some((p) => p.id === id);
   if (!known || id === DEFAULT_THEME_PRESET_ID) {
     delete root.dataset.theme;
     return;
   }
   root.dataset.theme = id;
+  void ensureThemePresetFontsLoaded(id);
 }
 
 export interface ThemeSwatchColors {

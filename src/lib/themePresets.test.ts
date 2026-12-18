@@ -3,8 +3,11 @@ import {
   THEME_STYLE_TAG_ID,
   applyThemePreset,
   buildThemePresetCss,
+  ensureInterFontLoaded,
+  ensureThemePresetFontsLoaded,
   ensureThemeStyleTag,
   getThemeSwatch,
+  observeInterFontAttribute,
 } from './themePresets';
 import { DEFAULT_THEME_PRESET_ID, THEME_PRESETS } from '../constants/themePresets';
 import { cn } from './utils';
@@ -68,6 +71,19 @@ describe('themePresets injector', () => {
     expect(light.background).toMatch(/^hsl\(/);
     expect(dark.background).toMatch(/^hsl\(/);
     expect(light.background).not.toBe(dark.background);
+  });
+
+  it('dynamically loads paper preset and inter fonts without throwing', async () => {
+    const root = document.documentElement;
+    applyThemePreset('paper', root);
+    expect(root.getAttribute('data-theme')).toBe('paper');
+    await expect(ensureThemePresetFontsLoaded('paper')).resolves.toBeUndefined();
+    await expect(ensureThemePresetFontsLoaded('tokyo-night')).resolves.toBeUndefined();
+
+    observeInterFontAttribute(root);
+    root.dataset.font = 'inter';
+    await expect(ensureInterFontLoaded()).resolves.toBeUndefined();
+    delete root.dataset.font;
   });
 
   it('preserves custom typography classes alongside text color classes in cn()', () => {

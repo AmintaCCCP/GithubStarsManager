@@ -4,8 +4,13 @@
 
 import { useT } from '../../../i18n/useT';
 import type { AppLanguage } from '../../../i18n/languages';
-import { useMemo } from 'react';
-import hljs from 'highlight.js';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  highlightCode,
+  highlightCodeSync,
+  isSupportedHighlightLanguage,
+  normalizeHighlightLanguage,
+} from '../../../lib/highlightCore';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '../../../components/ui/hover-card';
 import type { ToolEvidence } from '../../../types/repositoryChat';
 import { citationAnchorUrl, citationExcerptPreview } from '../utils/citationUtils';
@@ -53,8 +58,9 @@ const languageFromPath = (path: string): string => {
   const fileName = path.split('/').pop() ?? '';
   if (fileName.toLowerCase() === 'dockerfile') return 'dockerfile';
   const extension = fileName.includes('.') ? fileName.split('.').pop()!.toLowerCase() : '';
-  const language = EXTENSION_LANGUAGE_MAP[extension] ?? extension;
-  return language && hljs.getLanguage(language) ? language : '';
+  const mapped = EXTENSION_LANGUAGE_MAP[extension] ?? extension;
+  const canonical = normalizeHighlightLanguage(mapped);
+  return isSupportedHighlightLanguage(canonical) ? canonical : '';
 };
 
 /**
@@ -66,17 +72,28 @@ export const CitationBadge = ({ target, index }: CitationBadgeProps) => {
   const { evidence, path, lineStart, lineEnd } = target;
   const href = citationAnchorUrl(evidence, lineStart, lineEnd);
   const previewText = useMemo(() => citationExcerptPreview(evidence.excerpt), [evidence.excerpt]);
-  const highlightedHtml = useMemo(() => {
-    try {
-      const languageId = languageFromPath(path);
-      const input = languageId
-        ? hljs.highlight(previewText, { language: languageId, ignoreIllegals: true })
-        : hljs.highlightAuto(previewText);
-      return input.value;
-    } catch {
-      return null;
+  const languageId = useMemo(() => languageFromPath(path), [path]);
+  const [highlightedHtml, setHighlightedHtml] = useState<string | null>(
+    () => highlightCodeSync(previewText, languageId)?.html ?? null,
+  );
+
+  useEffect(() => {
+    const syncResult = highlightCodeSync(previewText, languageId);
+    if (syncResult) {
+      setHighlightedHtml(syncResult.html);
+      return;
     }
-  }, [previewText, path]);
+    setHighlightedHtml(null);
+    let cancelled = false;
+    void highlightCode(previewText, languageId).then((result) => {
+      if (!cancelled) {
+        setHighlightedHtml(result.html);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [previewText, languageId]);
 
   return (
     <HoverCard openDelay={150} closeDelay={120}>

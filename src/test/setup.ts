@@ -122,7 +122,8 @@ vi.mock('../store/useAppStore', () => ({
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { i18n } from '../i18n';
+import { APP_LANGUAGES, i18n } from '../i18n';
+import { ensureDateFnsLocaleLoaded } from '../i18n/format';
 
 const localesDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../locales');
 for (const language of readdirSync(localesDir)) {
@@ -138,6 +139,8 @@ for (const language of readdirSync(localesDir)) {
     );
   }
 }
+
+await Promise.all(APP_LANGUAGES.map(({ code }) => ensureDateFnsLocaleLoaded(code)));
 
 import { cleanup } from '@testing-library/react';
 import { afterEach } from 'vitest';

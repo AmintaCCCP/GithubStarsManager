@@ -1,33 +1,70 @@
-import { ar, de, enUS, es, fr, ja, ko, ptBR, ru, zhCN, zhTW } from 'date-fns/locale';
+import { enUS } from 'date-fns/locale/en-US';
 import type { Locale } from 'date-fns';
 import { languageDefinition, type AppLanguage } from './languages';
 
-/** date-fns locale 映射：语言切换时日期相对时间/格式跟随 UI 语言。 */
-export function getDateFnsLocale(language: AppLanguage): Locale {
-  switch (language) {
-    case 'zh':
-      return zhCN;
-    case 'zh-TW':
-      return zhTW;
-    case 'en':
-      return enUS;
-    case 'ja':
-      return ja;
-    case 'es':
-      return es;
-    case 'pt-BR':
-      return ptBR;
-    case 'ru':
-      return ru;
-    case 'fr':
-      return fr;
-    case 'de':
-      return de;
-    case 'ko':
-      return ko;
-    case 'ar':
-      return ar;
+const DATE_FNS_LOCALE_LOADERS: Record<Exclude<AppLanguage, 'en'>, () => Promise<Locale>> = {
+  zh: () => import('date-fns/locale/zh-CN').then((m) => m.zhCN),
+  'zh-TW': () => import('date-fns/locale/zh-TW').then((m) => m.zhTW),
+  ja: () => import('date-fns/locale/ja').then((m) => m.ja),
+  es: () => import('date-fns/locale/es').then((m) => m.es),
+  'pt-BR': () => import('date-fns/locale/pt-BR').then((m) => m.ptBR),
+  ru: () => import('date-fns/locale/ru').then((m) => m.ru),
+  fr: () => import('date-fns/locale/fr').then((m) => m.fr),
+  de: () => import('date-fns/locale/de').then((m) => m.de),
+  ko: () => import('date-fns/locale/ko').then((m) => m.ko),
+  ar: () => import('date-fns/locale/ar').then((m) => m.ar),
+};
+
+const loadedDateFnsLocales = new Map<AppLanguage, Locale>([['en', enUS]]);
+const pendingDateFnsLocales = new Map<AppLanguage, Promise<Locale>>();
+
+/** 按需装载并缓存指定语言的 date-fns locale，失败时回退 enUS。 */
+export async function ensureDateFnsLocaleLoaded(language: AppLanguage): Promise<Locale> {
+  const cached = loadedDateFnsLocales.get(language);
+  if (cached) return cached;
+
+  const pending = pendingDateFnsLocales.get(language);
+  if (pending) return pending;
+
+  if (language === 'en') {
+    loadedDateFnsLocales.set('en', enUS);
+    return enUS;
   }
+
+  const loader = DATE_FNS_LOCALE_LOADERS[language];
+  if (!loader) {
+    return enUS;
+  }
+
+  const promise = loader()
+    .then((locale) => {
+      loadedDateFnsLocales.set(language, locale);
+      return locale;
+    })
+    .catch(() => enUS)
+    .finally(() => {
+      pendingDateFnsLocales.delete(language);
+    });
+
+  pendingDateFnsLocales.set(language, promise);
+  return promise;
+}
+
+/** 仅供测试/诊断判断某语言的 date-fns locale 是否已进入同步缓存。 */
+export function hasDateFnsLocaleLoaded(language: AppLanguage): boolean {
+  return loadedDateFnsLocales.has(language);
+}
+
+/** 仅供测试重置 date-fns locale 缓存，恢复到仅预置 enUS 的冷启动状态。 */
+export function __resetDateFnsLocaleCacheForTests(): void {
+  loadedDateFnsLocales.clear();
+  loadedDateFnsLocales.set('en', enUS);
+  pendingDateFnsLocales.clear();
+}
+
+/** date-fns locale 映射：保持同步读取，未装载时回退 enUS。 */
+export function getDateFnsLocale(language: AppLanguage): Locale {
+  return loadedDateFnsLocales.get(language) ?? enUS;
 }
 
 /** Intl 用的 BCP 47 tag。 */

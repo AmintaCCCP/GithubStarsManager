@@ -380,7 +380,7 @@ describe('RepositoryCard view modes', () => {
     const editAction = screen.getByRole('button', { name: '编辑仓库信息' });
     editAction.focus();
     await user.keyboard('{Enter}');
-    expect(screen.getByTestId('repository-edit-modal')).toBeInTheDocument();
+    expect(await screen.findByTestId('repository-edit-modal')).toBeInTheDocument();
   });
 
   it('keeps Unstar at the bottom of the grid menu and delegates it to the domain Hook', async () => {
@@ -497,7 +497,7 @@ describe('RepositoryCard view modes', () => {
     const card = container.firstElementChild as HTMLElement;
 
     await user.click(screen.getByTitle('编辑仓库信息'));
-    const editModal = screen.getByTestId('repository-edit-modal');
+    const editModal = await screen.findByTestId('repository-edit-modal');
 
     await act(async () => {
       fireEvent.pointerDown(editModal);
@@ -1078,7 +1078,7 @@ describe('RepositoryCard interactive-element click exemption (issue #353)', () =
     renderRepositoryCard('grid');
 
     await user.click(screen.getByTitle('编辑仓库信息'));
-    const editModal = screen.getByTestId('repository-edit-modal');
+    const editModal = await screen.findByTestId('repository-edit-modal');
 
     // onOutsideDismiss 记录 dismiss 时间戳后，250ms 窗口内点击链接不被吞
     // （真实弹窗由 Radix 关闭；mock 无关闭机制，不影响时间窗语义）

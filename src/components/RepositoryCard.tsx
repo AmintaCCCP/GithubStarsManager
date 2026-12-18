@@ -26,7 +26,6 @@ import { PluginIcon } from '../plugins/pluginIcons';
 import { useRepositoryDragStore } from '../store/useRepositoryDragStore';
 import { getAICategory, getDefaultCategory } from '../utils/categoryUtils';
 import { formatDistanceToNow } from 'date-fns';
-import { RepositoryEditModal } from './RepositoryEditModal';
 import { ErrorBoundary } from './ErrorBoundary';
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
@@ -46,6 +45,10 @@ import type { RegisteredPluginAction } from '../plugins/types';
 type DialogContentPointerDownOutsideHandler = NonNullable<
   React.ComponentProps<typeof DialogContent>['onPointerDownOutside']
 >;
+
+const LazyRepositoryEditModal = React.lazy(() =>
+  import('./RepositoryEditModal').then((module) => ({ default: module.RepositoryEditModal }))
+);
 
 const LazyReadmeModal = React.lazy(() =>
   import('./ReadmeModal').then((module) => ({ default: module.ReadmeModal }))
@@ -1635,13 +1638,17 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
 
       {/* Repository Edit Modal - Using portal to render outside card container */}
       {editModalOpen && createPortal(
-        <RepositoryEditModal
-          isOpen={editModalOpen}
-          onClose={() => setEditModalOpen(false)}
-          onOutsideDismiss={handleEditModalOutsideDismiss}
-          repository={repository}
-          showAISummary={showAISummary}
-        />,
+        <ErrorBoundary>
+          <Suspense fallback={null}>
+            <LazyRepositoryEditModal
+              isOpen={editModalOpen}
+              onClose={() => setEditModalOpen(false)}
+              onOutsideDismiss={handleEditModalOutsideDismiss}
+              repository={repository}
+              showAISummary={showAISummary}
+            />
+          </Suspense>
+        </ErrorBoundary>,
         document.body
       )}
 

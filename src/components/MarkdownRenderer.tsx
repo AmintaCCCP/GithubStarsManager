@@ -16,7 +16,7 @@ import rehypeSanitize from 'rehype-sanitize';
 import remarkAlert from 'remark-github-blockquote-alert';
 import remarkGemoji from 'remark-gemoji';
 import { Copy, Check, Download } from 'lucide-react';
-import hljs from 'highlight.js';
+import { highlightCode, highlightCodeSync, normalizeHighlightLanguage } from '../lib/highlightCore';
 import MermaidBlock from './MermaidBlock';
 import { githubMarkdownSchema } from '../utils/sanitizeSchema';
 import { imageExtensionForMimeType } from '../utils/imageDownload';
@@ -74,37 +74,11 @@ const CodeBlock: React.FC<{
 }> = ({ children, language }) => {
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState<string | null>(null);
-  const codeRef = useRef<HTMLElement>(null);
   const { language: uiLanguage } = useAppStore(useShallow((state) => ({
     language: state.language,
   })));
 
-  const normalizedLanguage = useMemo(() => {
-    if (!language) return '';
-    const langLower = language.toLowerCase();
-    const langMap: Record<string, string> = {
-      'sh': 'bash',
-      'shell': 'bash',
-      'zsh': 'bash',
-      'fish': 'bash',
-      'ksh': 'bash',
-      'csh': 'bash',
-      'tcsh': 'bash',
-      'yml': 'yaml',
-      'py': 'python',
-      'js': 'javascript',
-      'ts': 'typescript',
-      'tsx': 'typescript',
-      'jsx': 'javascript',
-      'rb': 'ruby',
-      'cs': 'csharp',
-      'kt': 'kotlin',
-      'rs': 'rust',
-      'go': 'go',
-      'md': 'markdown',
-    };
-    return langMap[langLower] || langLower;
-  }, [language]);
+  const normalizedLanguage = useMemo(() => normalizeHighlightLanguage(language), [language]);
 
   const codeText = useMemo(() => {
     const raw = typeof children === 'string' ? children : String(children);
@@ -113,15 +87,27 @@ const CodeBlock: React.FC<{
     return raw.replace(/^\n+/, '').replace(/\n+$/, '');
   }, [children]);
 
+  const [highlightedHtml, setHighlightedHtml] = useState<string | null>(
+    () => highlightCodeSync(codeText, normalizedLanguage)?.html ?? null,
+  );
+
   useEffect(() => {
-    if (codeRef.current) {
-      try {
-        hljs.highlightElement(codeRef.current);
-      } catch (error) {
-        console.warn('highlight.js failed:', error);
-      }
+    const syncResult = highlightCodeSync(codeText, normalizedLanguage);
+    if (syncResult) {
+      setHighlightedHtml(syncResult.html);
+      return;
     }
-  }, [children, normalizedLanguage]);
+    setHighlightedHtml(null);
+    let cancelled = false;
+    void highlightCode(codeText, normalizedLanguage).then((result) => {
+      if (!cancelled) {
+        setHighlightedHtml(result.html);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [codeText, normalizedLanguage]);
 
   const handleCopy = useCallback(async () => {
     setCopyError(null);
@@ -168,8 +154,11 @@ const CodeBlock: React.FC<{
         {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
       </Button>
       <pre>
-        <code ref={codeRef} className={normalizedLanguage ? `language-${normalizedLanguage}` : undefined}>
-          {codeText}
+        <code
+          className={normalizedLanguage ? `language-${normalizedLanguage} hljs` : 'hljs'}
+          dangerouslySetInnerHTML={highlightedHtml ? { __html: highlightedHtml } : undefined}
+        >
+          {highlightedHtml ? undefined : codeText}
         </code>
       </pre>
     </div>

@@ -4,10 +4,10 @@
 
 import { getIntlLocale } from '../i18n/format';
 import { useT } from '../i18n/useT';
+import { ErrorBoundary } from './ErrorBoundary';
 import { Input } from './ui/input';
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { Suspense, useState, useEffect, useRef, useMemo } from 'react';
 import { Search, X, SlidersHorizontal, CheckCircle, Bell, BellOff, Bot, Edit3, Lock, Unlock, AlertCircle, ChevronDown, RefreshCw, Clock, ArrowDown, ArrowUp, History, Archive, Link2 } from 'lucide-react';
-import { BatchStarImportDialog } from './BatchStarImportDialog';
 import { getPlatformDisplayName, getPlatformIcon } from './platformMeta';
 import { useAppStore, getAllCategories } from '../store/useAppStore';
 import { scopedKey } from '../services/profileStorage';
@@ -30,6 +30,10 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu';
+
+const LazyBatchStarImportDialog = React.lazy(() =>
+  import('./BatchStarImportDialog').then((module) => ({ default: module.BatchStarImportDialog }))
+);
 
 type SortBy = 'stars' | 'updated' | 'name' | 'starred' | 'created';
 
@@ -1062,7 +1066,13 @@ export const SearchBar: React.FC = () => {
             </Tooltip>
           </div>
         </div>
-        {batchStarOpen && <BatchStarImportDialog isOpen onClose={() => setBatchStarOpen(false)} />}
+        {batchStarOpen && (
+          <ErrorBoundary>
+            <Suspense fallback={null}>
+              <LazyBatchStarImportDialog isOpen onClose={() => setBatchStarOpen(false)} />
+            </Suspense>
+          </ErrorBoundary>
+        )}
       </div>
 
       {/* Advanced Filters */}
