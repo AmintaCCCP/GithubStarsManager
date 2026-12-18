@@ -1,1 +1,20 @@
-{}
+{
+  "errorBoundary": {
+    "title": "應用程式載入錯誤",
+    "description": "應用程式發生了問題。請查看下方錯誤詳細資訊，或在 GitHub 上回報此問題。",
+    "viewTitle": "工作區顯示錯誤",
+    "viewDescription": "此檢視發生了非預期錯誤。頂部導覽列與您的資料未受影響。",
+    "tryAgain": "再試一次",
+    "reload": "重新載入頁面",
+    "reportIssue": "在 GitHub 上回報問題",
+    "showDetails": "顯示技術詳細資訊",
+    "hideDetails": "隱藏技術詳細資訊",
+    "errorDetails": "錯誤詳細資訊",
+    "stackTrace": "堆疊追蹤",
+    "componentStack": "元件堆疊",
+    "noStackTrace": "沒有可用的堆疊追蹤",
+    "browserHint": "建議使用的瀏覽器：",
+    "copyError": "複製錯誤資訊",
+    "copied": "已複製！"
+  }
+}

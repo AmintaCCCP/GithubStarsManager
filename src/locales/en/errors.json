@@ -1,1 +1,20 @@
-{}
+{
+  "errorBoundary": {
+    "title": "Application Error",
+    "description": "Sorry, the application encountered an issue. Please see the error details below or report the issue to us.",
+    "viewTitle": "Workspace display error",
+    "viewDescription": "This view encountered an unexpected error. Your navigation bar and data are unaffected.",
+    "tryAgain": "Try Again",
+    "reload": "Reload Page",
+    "reportIssue": "Report Issue on GitHub",
+    "showDetails": "Show technical details",
+    "hideDetails": "Hide technical details",
+    "errorDetails": "Error Details",
+    "stackTrace": "Stack Trace",
+    "componentStack": "Component Stack",
+    "noStackTrace": "No stack trace available",
+    "browserHint": "Recommended browsers:",
+    "copyError": "Copy Error Info",
+    "copied": "Copied!"
+  }
+}

@@ -76,8 +76,11 @@ const ViewLoadingFallback: React.FC = () => (
 // 懒视图只保留错误边界。Suspense 上移到 App 视图容器的外层：这样懒模块
 // 加载期间整个淡入容器都不挂载，动画在目标内容真正提交时才开始播放，
 // 而不是先在 loading 占位上播完。
-const LazyViewBoundary: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <ErrorBoundary>{children}</ErrorBoundary>
+const LazyViewBoundary: React.FC<{ children: React.ReactNode; resetKey?: string | number }> = ({
+  children,
+  resetKey,
+}) => (
+  <ErrorBoundary scope="view" resetKey={resetKey}>{children}</ErrorBoundary>
 );
 
 /**
@@ -452,10 +455,12 @@ function App() {
     switch (deferredView) {
       case 'repositories':
         return (
-          <RepositoriesView
-            selectedCategory={selectedCategory}
-            onCategorySelect={handleCategorySelect}
-          />
+          <ErrorBoundary scope="view" resetKey={`${deferredView}:${selectedCategory}`}>
+            <RepositoriesView
+              selectedCategory={selectedCategory}
+              onCategorySelect={handleCategorySelect}
+            />
+          </ErrorBoundary>
         );
       case 'gists':
         return <GistsView />;
@@ -465,7 +470,7 @@ function App() {
         return <ForksView />;
       case 'subscription':
         return (
-          <ErrorBoundary>
+          <ErrorBoundary scope="view" resetKey={deferredView}>
             <DiscoverySubscriptionView />
           </ErrorBoundary>
         );

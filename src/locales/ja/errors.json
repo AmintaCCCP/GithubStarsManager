@@ -1,1 +1,20 @@
-{}
+{
+  "errorBoundary": {
+    "title": "アプリケーションエラー",
+    "description": "申し訳ありませんが、アプリケーションで問題が発生しました。以下のエラー詳細をご確認いただくか、問題を報告してください。",
+    "viewTitle": "ワークスペースの表示エラー",
+    "viewDescription": "このビューで予期しないエラーが発生しました。ナビゲーションバーやデータには影響ありません。",
+    "tryAgain": "再試行",
+    "reload": "ページを再読み込み",
+    "reportIssue": "GitHub で問題を報告",
+    "showDetails": "技術的な詳細を表示",
+    "hideDetails": "技術的な詳細を非表示",
+    "errorDetails": "エラー詳細",
+    "stackTrace": "スタックトレース",
+    "componentStack": "コンポーネントスタック",
+    "noStackTrace": "スタックトレースは利用できません",
+    "browserHint": "推奨ブラウザ：",
+    "copyError": "エラー情報をコピー",
+    "copied": "コピーしました！"
+  }
+}

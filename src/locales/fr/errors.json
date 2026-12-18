@@ -1,1 +1,20 @@
-{}
+{
+  "errorBoundary": {
+    "title": "Erreur de l'application",
+    "description": "Désolé, l'application a rencontré un problème. Consultez les détails ci-dessous ou signalez-nous le problème.",
+    "viewTitle": "Erreur d'affichage de l'espace de travail",
+    "viewDescription": "Cette vue a rencontré une erreur inattendue. Votre barre de navigation et vos données ne sont pas affectées.",
+    "tryAgain": "Réessayer",
+    "reload": "Recharger la page",
+    "reportIssue": "Signaler un problème sur GitHub",
+    "showDetails": "Afficher les détails techniques",
+    "hideDetails": "Masquer les détails techniques",
+    "errorDetails": "Détails de l'erreur",
+    "stackTrace": "Trace de pile",
+    "componentStack": "Pile de composants",
+    "noStackTrace": "Aucune trace de pile disponible",
+    "browserHint": "Navigateurs recommandés :",
+    "copyError": "Copier les infos d'erreur",
+    "copied": "Copié !"
+  }
+}

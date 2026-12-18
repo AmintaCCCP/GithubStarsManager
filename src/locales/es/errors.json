@@ -1,1 +1,20 @@
-{}
+{
+  "errorBoundary": {
+    "title": "Error de la aplicación",
+    "description": "Lo sentimos, la aplicación encontró un problema. Consulta los detalles del error a continuación o infórmanos del problema.",
+    "viewTitle": "Error al mostrar el espacio de trabajo",
+    "viewDescription": "Esta vista encontró un error inesperado. Tu barra de navegación y tus datos no se han visto afectados.",
+    "tryAgain": "Intentar de nuevo",
+    "reload": "Recargar página",
+    "reportIssue": "Informar problema en GitHub",
+    "showDetails": "Mostrar detalles técnicos",
+    "hideDetails": "Ocultar detalles técnicos",
+    "errorDetails": "Detalles del error",
+    "stackTrace": "Traza de pila",
+    "componentStack": "Pila de componentes",
+    "noStackTrace": "No hay traza de pila disponible",
+    "browserHint": "Navegadores recomendados:",
+    "copyError": "Copiar información del error",
+    "copied": "¡Copiado!"
+  }
+}
