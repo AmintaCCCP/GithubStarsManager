@@ -36,6 +36,18 @@ type SortBy = 'stars' | 'updated' | 'name' | 'starred' | 'created';
 // 标签走 i18n key（searchBar.sort-<value>），这里只保留顺序。created 是本仓库新增的排序。
 const sortOptions: SortBy[] = ['stars', 'updated', 'name', 'starred', 'created'];
 
+const EMPTY_STATUS_STATS = {
+  analyzed: 0,      // 已AI分析（成功）
+  notAnalyzed: 0,   // 未AI分析
+  failed: 0,        // 分析失败
+  subscribed: 0,    // 已订阅Release
+  notSubscribed: 0, // 未订阅Release
+  edited: 0,        // 已编辑
+  notEdited: 0,     // 未编辑
+  locked: 0,        // 分类已锁定
+  notLocked: 0,     // 分类未锁定
+};
+
 interface SortByDropdownProps {
   value: SortBy;
   onChange: (value: SortBy) => void;
@@ -146,21 +158,15 @@ export const SearchBar: React.FC = () => {
   );
   
   const statusStats = useMemo(() => {
+    if (!showFilters) {
+      return EMPTY_STATUS_STATS;
+    }
+
     const releaseSourceIndex = buildActiveReleaseSourceIndex({
       releaseSubscriptions,
       releaseSourceSettings,
     });
-    const stats = {
-      analyzed: 0,      // 已AI分析（成功）
-      notAnalyzed: 0,   // 未AI分析
-      failed: 0,        // 分析失败
-      subscribed: 0,    // 已订阅Release
-      notSubscribed: 0, // 未订阅Release
-      edited: 0,        // 已编辑
-      notEdited: 0,     // 未编辑
-      locked: 0,        // 分类已锁定
-      notLocked: 0,     // 分类未锁定
-    };
+    const stats = { ...EMPTY_STATUS_STATS };
     
     repositories.forEach(repo => {
       // AI分析状态统计
@@ -196,7 +202,7 @@ export const SearchBar: React.FC = () => {
     });
     
     return stats;
-  }, [repositories, releaseSubscriptions, releaseSourceSettings, allCategories]);
+  }, [showFilters, repositories, releaseSubscriptions, releaseSourceSettings, allCategories]);
   const [searchHistory, setSearchHistory] = useState<string[]>([]);
   const [showSearchHistory, setShowSearchHistory] = useState(false);
   const [searchSuggestions, setSearchSuggestions] = useState<string[]>([]);

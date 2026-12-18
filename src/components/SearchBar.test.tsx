@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SearchBar } from './SearchBar';
 import { useAppStore } from '../store/useAppStore';
+import { isRepoCustomized } from '../utils/repoUtils';
 import { defaultReleaseSourceSettings, type ReleaseSourceSettings, type Repository, type SearchFilters } from '../types';
 import {
   CUSTOM_RELEASE_SOURCE_ID,
@@ -14,6 +15,14 @@ const runVectorSearchPipeline = vi.hoisted(() => vi.fn());
 vi.mock('../services/vectorSearchPipeline', () => ({
   runVectorSearchPipeline,
 }));
+
+vi.mock('../utils/repoUtils', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../utils/repoUtils')>();
+  return {
+    ...actual,
+    isRepoCustomized: vi.fn(actual.isRepoCustomized),
+  };
+});
 
 vi.mock('../store/useAppStore', () => ({
   useAppStore: vi.fn(),
@@ -757,5 +766,66 @@ describe('SearchBar', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('defers statusStats and skips isRepoCustomized while the filter drawer is closed, then computes exact counts on open', () => {
+    const mockedIsRepoCustomized = vi.mocked(isRepoCustomized);
+    const repo1 = createRepository({
+      id: 1,
+      name: 'edited-analyzed',
+      full_name: 'owner/edited-analyzed',
+      analyzed_at: '2025-01-01T00:00:00Z',
+      analysis_failed: false,
+      custom_description: 'Custom user note',
+      category_locked: true,
+    });
+    const repo2 = createRepository({
+      id: 2,
+      name: 'failed-repo',
+      full_name: 'owner/failed-repo',
+      analyzed_at: '2025-01-02T00:00:00Z',
+      analysis_failed: true,
+      category_locked: false,
+    });
+    const repo3 = createRepository({
+      id: 3,
+      name: 'pending-repo',
+      full_name: 'owner/pending-repo',
+      analyzed_at: undefined,
+      category_locked: false,
+    });
+
+    const storeState = createStoreState({
+      repositories: [repo1, repo2],
+      releaseSubscriptions: new Set([1]),
+    });
+    currentState = storeState;
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+
+    const { rerender, container } = render(<SearchBar />);
+    expect(mockedIsRepoCustomized).not.toHaveBeenCalled();
+
+    // Repository updates while drawer is closed must still not run isRepoCustomized
+    storeState.repositories = [repo1, repo2, repo3];
+    rerender(<SearchBar />);
+    expect(mockedIsRepoCustomized).not.toHaveBeenCalled();
+
+    // Opening the filter drawer computes statusStats and displays exact counts
+    const filterToggle = container.querySelector('button[aria-controls="advanced-filters-panel"]');
+    expect(filterToggle).not.toBeNull();
+    fireEvent.click(filterToggle as HTMLElement);
+
+    expect(mockedIsRepoCustomized).toHaveBeenCalledTimes(3);
+    const panel = container.querySelector('#advanced-filters-panel');
+    expect(panel).not.toBeNull();
+
+    // Expected counts across [repo1, repo2, repo3]:
+    // analyzed=1, notAnalyzed=1, failed=1, subscribed=1, notSubscribed=2, edited=1, locked=1, notLocked=2
+    expect(panel?.textContent).toContain('(1)');
+    expect(panel?.textContent).toContain('(2)');
+    const customizedButton = Array.from(panel?.querySelectorAll('button') ?? []).find((btn) =>
+      btn.textContent?.includes('(1)') && btn.getAttribute('title')?.includes('自定义')
+    );
+    expect(customizedButton).toBeTruthy();
   });
 });

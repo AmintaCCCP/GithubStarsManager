@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Category, Repository } from '../types';
-import { getAICategory, getEffectiveTags, matchesCategory, resolveCategoryAssignment, buildCategoryHints, containsCategoryKeyword } from './categoryUtils';
+import { getAICategory, getDefaultCategory, getEffectiveTags, matchesCategory, countRepositoriesByCategory, resolveCategoryAssignment, buildCategoryHints, containsCategoryKeyword } from './categoryUtils';
 import { categoryExtraKeywords } from '../constants/categoryI18n';
 
 const aiCategory: Category = {
@@ -664,5 +664,195 @@ describe('Arabic keyword word-end guard', () => {
     for (const tag of ['تصميمات واجهات المستخدم', 'أداة تصميمية', 'تصميم']) {
       expect(keywords.some(keyword => containsCategoryKeyword(tag, keyword))).toBe(true);
     }
+  });
+});
+
+describe('countRepositoriesByCategory parity with matchesCategory', () => {
+  const allCategory: Category = {
+    id: 'all',
+    name: '全部分类',
+    icon: 'folder',
+    keywords: [],
+  };
+  const educationCategory: Category = {
+    id: 'education',
+    name: 'التعليم',
+    icon: 'book',
+    keywords: [' education ', 'Learning', ...categoryExtraKeywords('education', 'ar')],
+  };
+  const customNamedCategory: Category = {
+    id: 'custom-projects',
+    name: 'My Projects',
+    icon: 'star',
+    keywords: ['   ', ''],
+    isCustom: true,
+  };
+  const customKeywordCategory: Category = {
+    id: 'custom-arabic',
+    name: 'Apps',
+    icon: 'box',
+    keywords: [' تطبيق ', 'CLI'],
+    isCustom: true,
+  };
+  const categories: Category[] = [
+    allCategory,
+    aiCategory,
+    webCategory,
+    educationCategory,
+    customNamedCategory,
+    customKeywordCategory,
+  ];
+
+  const repositories: Repository[] = [
+    // Locked built-in category with current display name
+    {
+      ...baseRepository,
+      id: 1,
+      ai_tags: ['Web'],
+      custom_category: 'AI/机器学习',
+      category_locked: true,
+    },
+    // Locked built-in category with cross-language historical name (English name for zh category)
+    {
+      ...baseRepository,
+      id: 2,
+      ai_tags: ['unrelated'],
+      custom_category: 'Web Apps',
+      category_locked: true,
+    },
+    // Locked built-in category with Arabic/English cross-language variant
+    {
+      ...baseRepository,
+      id: 3,
+      ai_tags: ['unrelated'],
+      custom_category: 'Education',
+      category_locked: true,
+    },
+    // Locked custom category
+    {
+      ...baseRepository,
+      id: 4,
+      ai_tags: ['AI'],
+      custom_category: 'My Projects',
+      category_locked: true,
+    },
+    // Explicitly cleared custom_category ('') should match no category except 'all'
+    {
+      ...baseRepository,
+      id: 5,
+      ai_tags: ['AI', 'Web'],
+      custom_category: '',
+    },
+    // Unlocked custom_category should re-match by tags
+    {
+      ...baseRepository,
+      id: 6,
+      ai_tags: ['AI/机器学习'],
+      custom_category: 'Web应用',
+      category_locked: false,
+    },
+    // Custom tags overriding AI tags in effective mode, ignored in legacy mode
+    {
+      ...baseRepository,
+      id: 7,
+      custom_tags: ['my projects'],
+      ai_tags: ['AI/机器学习'],
+    },
+    // Fallback to repoText metadata when no tags exist
+    {
+      ...baseRepository,
+      id: 8,
+      name: 'awesome-web-kit',
+      description: 'A modern CLI helper',
+      language: 'TypeScript',
+      topics: [],
+      ai_tags: [],
+      custom_tags: [],
+    },
+    // Arabic word-end guard: 'تعليمات' must NOT match 'تعليم'
+    {
+      ...baseRepository,
+      id: 9,
+      ai_tags: ['تعليمات التثبيت'],
+    },
+    // Arabic word-end guard with combining mark (harakat): 'تعليمَات' must NOT match
+    {
+      ...baseRepository,
+      id: 10,
+      ai_tags: ['تعليمَات التثبيت'],
+    },
+    // Arabic word-end guard valid matches: 'تعليم' and 'تعليمَ' MUST match
+    {
+      ...baseRepository,
+      id: 11,
+      ai_tags: ['تعليم'],
+    },
+    {
+      ...baseRepository,
+      id: 12,
+      ai_tags: ['تعليمَ'],
+    },
+    // User-configured Arabic keyword keeps plain substring matching ('تطبيق' matches 'تطبيقات')
+    {
+      ...baseRepository,
+      id: 13,
+      ai_tags: ['تطبيقات'],
+    },
+    // Topics fallback in effective mode vs metadata fallback in legacy mode
+    {
+      ...baseRepository,
+      id: 14,
+      name: 'plain-repo',
+      description: 'Nothing special',
+      topics: ['learning'],
+      ai_tags: ['  '],
+    },
+  ];
+
+  const referenceCounts = (mode: 'legacy' | 'effective') => {
+    const expected = new Map<string, number>();
+    expected.set('all', repositories.length);
+    for (const category of categories) {
+      if (category.id === 'all') continue;
+      expected.set(
+        category.id,
+        repositories.filter(repo => matchesCategory(repo, category, mode)).length
+      );
+    }
+    return expected;
+  };
+
+  it.each(['legacy', 'effective'] as const)(
+    'matches reference per-category matchesCategory counts in %s mode',
+    (mode) => {
+      const actual = countRepositoriesByCategory(repositories, categories, mode);
+      const expected = referenceCounts(mode);
+
+      expect(Array.from(actual.entries())).toEqual(Array.from(expected.entries()));
+      expect(actual.get('all')).toBe(repositories.length);
+    }
+  );
+
+  it('respects Arabic word-end guards in countRepositoriesByCategory', () => {
+    const arabicRepos: Repository[] = [
+      { ...baseRepository, id: 101, ai_tags: ['تعليمات التثبيت'] },
+      { ...baseRepository, id: 102, ai_tags: ['تعليمَات التثبيت'] },
+      { ...baseRepository, id: 103, ai_tags: ['تعليم'] },
+      { ...baseRepository, id: 104, ai_tags: ['تعليمَ'] },
+    ];
+    const counts = countRepositoriesByCategory(arabicRepos, [allCategory, educationCategory], 'effective');
+    expect(counts.get('education')).toBe(2);
+  });
+
+  it('matches default category via hoisted repoText and precompiled keywords', () => {
+    const repo: Repository = {
+      ...baseRepository,
+      name: 'my-cli-tool',
+      description: 'Built for Web apps',
+      topics: [],
+      ai_tags: [],
+    };
+    expect(getDefaultCategory(repo, [allCategory, aiCategory, webCategory])).toBe('Web应用');
+    expect(getDefaultCategory(repo, [])).toBe('');
   });
 });

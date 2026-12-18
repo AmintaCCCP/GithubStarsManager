@@ -19,7 +19,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { CategoryEditModal } from './CategoryEditModal';
 import { useCategorySyncActions } from '../features/repositories/hooks/useCategorySyncActions';
 import { cancelActiveAiSearch } from '../features/repositories/hooks/useSearchActions';
-import { getAICategory, getDefaultCategory, computeCustomCategory, matchesCategory } from '../utils/categoryUtils';
+import { getAICategory, getDefaultCategory, computeCustomCategory, countRepositoriesByCategory } from '../utils/categoryUtils';
 import { buildActiveReleaseSourceIndex, isRepositoryTrackedInIndex } from '../utils/releaseSources';
 import { useDialog } from '../hooks/useDialog';
 import { CategoryGlyph } from './CategoryGlyph';
@@ -154,17 +154,10 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
 
   const repositoryMap = useMemo(() => new Map(repositories.map(repo => [String(repo.id), repo])), [repositories]);
 
-  const categoryCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    counts.set('all', repositories.length);
-    
-    for (const category of allCategories) {
-      if (category.id === 'all') continue;
-      const count = repositories.filter(repo => matchesCategory(repo, category, categoryMatchMode)).length;
-      counts.set(category.id, count);
-    }
-    return counts;
-  }, [repositories, allCategories, categoryMatchMode]);
+  const categoryCounts = useMemo(
+    () => countRepositoriesByCategory(repositories, allCategories, categoryMatchMode),
+    [repositories, allCategories, categoryMatchMode]
+  );
 
   const subscribedRepoCount = useMemo(() => {
     const releaseSourceIndex = buildActiveReleaseSourceIndex({
