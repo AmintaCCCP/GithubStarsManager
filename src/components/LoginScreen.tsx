@@ -1,14 +1,14 @@
 import { useT } from "../i18n/useT";
 import React, { useState, useCallback, useRef } from 'react';
-import { AlertCircle, ArrowLeft, ArrowRight, Database, Key, Link, Loader2, Moon, Sun } from 'lucide-react';
+import { AlertCircle, AlertTriangle, ArrowLeft, ArrowRight, Database, Eye, EyeOff, Key, Link, Loader2, Moon, Sun } from 'lucide-react';
 import { Github } from './ui/brand-icons';
 import { useAppStore } from '../store/useAppStore';
 import { resolveTheme } from '../store/selectors';
 import { useShallow } from 'zustand/react/shallow';
 import { useLoginActions } from '../features/lifecycle/hooks/useLoginActions';
-import { safeReadText } from '../utils/clipboardUtils';
 import { normalizeBackendUrl } from '../utils/backendUrl';
 import { accountIdKey, workspaceHasData } from '../store/helpers/accountWorkspace';
+import type { GitHubUser } from '../types';
 import { Button } from './ui/button';
 import { Card } from './ui/card';
 import { ConfirmDialog } from './ui/ConfirmDialog';
@@ -91,7 +91,10 @@ export const LoginScreen: React.FC = () => {
   });
   const [backendApiKey, setBackendApiKey] = useState('');
   const [backendGithubToken, setBackendGithubToken] = useState('');
+  const [showCredential, setShowCredential] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isRetryingSync, setIsRetryingSync] = useState(false);
+  const [pendingAuth, setPendingAuth] = useState<{ token: string; user: GitHubUser } | null>(null);
   const [error, setError] = useState('');
   // Data conflict dialog state for backend login
   const [conflictDialogOpen, setConflictDialogOpen] = useState(false);
@@ -138,10 +141,14 @@ export const LoginScreen: React.FC = () => {
     .sort();
   const cachedLastSync = lastSync ?? parkedLastSyncs[parkedLastSyncs.length - 1] ?? null;
 
+  const isBusy = isLoading || isRetryingSync;
+
   const switchLoginMode = (mode: 'github' | 'backend') => {
     setLoginMode(mode);
     setBackendStep('credentials');
     setTokenSetupReason('missing');
+    setShowCredential(false);
+    setPendingAuth(null);
     setError('');
   };
 
@@ -151,22 +158,25 @@ export const LoginScreen: React.FC = () => {
       return;
     }
 
+    setShowCredential(false);
+    setPendingAuth(null);
     setIsLoading(true);
     setError('');
 
     try {
       const user = await authenticateWithGitHub(token);
-      setGitHubToken(token);
-      setUser(user);
 
       // syncTokenToBackend checks backend availability itself at call time and
       // returns { ok: true } when the backend is unreachable-by-design; only a
-      // real failure surfaces the warning banner below.
+      // real failure keeps LoginScreen mounted with retry/local-continue actions.
       const { ok } = await syncTokenToBackend(token);
       if (!ok) {
-        setError(t('loginScreen.signed-in-but-failed-to-save-github-token-to-bac'));
+        setPendingAuth({ token, user });
+        return;
       }
 
+      setGitHubToken(token);
+      setUser(user);
       console.log('Successfully authenticated user:', user);
     } catch (error) {
       console.error('Authentication failed:', error);
@@ -178,6 +188,32 @@ export const LoginScreen: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleRetrySync = async () => {
+    if (!pendingAuth || isBusy) return;
+
+    setIsRetryingSync(true);
+    setError('');
+    try {
+      const { ok } = await syncTokenToBackend(pendingAuth.token);
+      if (ok) {
+        const { token: verifiedToken, user } = pendingAuth;
+        setPendingAuth(null);
+        setGitHubToken(verifiedToken);
+        setUser(user);
+      }
+    } finally {
+      setIsRetryingSync(false);
+    }
+  };
+
+  const handleContinueLocally = () => {
+    if (!pendingAuth || isBusy) return;
+    const { token: verifiedToken, user } = pendingAuth;
+    setPendingAuth(null);
+    setGitHubToken(verifiedToken);
+    setUser(user);
   };
 
   const handleBackendConnect = async () => {
@@ -192,6 +228,7 @@ export const LoginScreen: React.FC = () => {
       return;
     }
 
+    setShowCredential(false);
     setIsLoading(true);
     setError('');
     const previousApiSecret = backendApiSecret;
@@ -273,6 +310,7 @@ export const LoginScreen: React.FC = () => {
       return;
     }
 
+    setShowCredential(false);
     setIsLoading(true);
     setError('');
     try {
@@ -287,37 +325,14 @@ export const LoginScreen: React.FC = () => {
     }
   };
 
-  const handleKeyPress = async (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter' && !isLoading) {
+  const handleKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter' && !isBusy) {
       if (loginMode === 'github') {
         void handleConnect();
       } else if (backendStep === 'githubToken') {
         void handleBackendTokenSetup();
       } else {
         void handleBackendConnect();
-      }
-      return;
-    }
-
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v' && !isLoading) {
-      // e.currentTarget is only valid during dispatch; capture the id before
-      // awaiting the clipboard so the paste lands in the focused field.
-      const inputId = e.currentTarget.id;
-      const result = await safeReadText();
-      if (result.success && result.text) {
-        const text = result.text.trim();
-        if (inputId === 'backend-url') {
-          setBackendUrl(text);
-        } else if (inputId === 'backend-api-key') {
-          setBackendApiKey(text);
-        } else if (inputId === 'backend-github-token') {
-          setBackendGithubToken(text);
-        } else if (inputId === 'github-token') {
-          setToken(text);
-        }
-        setError('');
-      } else {
-        console.warn('Clipboard read failed:', result.error);
       }
     }
   };
@@ -376,17 +391,17 @@ export const LoginScreen: React.FC = () => {
 
       {/* 语言/主题切换是 fixed 定位，窄屏会压住 logo，因此顶部留出它的高度。 */}
       <div className={cn('relative m-auto w-full max-w-md pt-10 sm:pt-0', showsTokenPermissions && 'lg:max-w-4xl')}>
-        <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 flex size-11 items-center justify-center overflow-hidden rounded-lg bg-paper shadow-elev-0">
+        <div className="mb-4 text-center">
+          <div className="mx-auto mb-2.5 flex size-11 items-center justify-center overflow-hidden rounded-lg bg-paper shadow-elev-0">
             <img src="./icon.png" alt="GitHub Stars Manager" className="h-full w-full object-cover" />
           </div>
-          <h1 className="mb-1 text-title font-semibold text-foreground">GitHub Stars Manager</h1> {/* i18n-allow-literal */}
+          <h1 className="mb-0.5 text-title font-semibold text-foreground">GitHub Stars Manager</h1> {/* i18n-allow-literal */}
           <p className="text-label text-secondary">{t('loginScreen.ai-powered-repository-management')}</p>
         </div>
 
         <Card className="relative overflow-hidden rounded-xl border-0 bg-paper p-0 shadow-elev-2">
           <div className={cn('relative grid', showsTokenPermissions && 'lg:grid-cols-2')}>
-            <div className="relative flex flex-col justify-center overflow-hidden px-6 py-10 sm:px-8">
+            <div className="relative flex flex-col justify-center overflow-hidden px-6 py-7 sm:px-8">
               <LoginCardPattern />
               <div className="relative">
                 <div className="mb-5 text-center">
@@ -446,7 +461,7 @@ export const LoginScreen: React.FC = () => {
                             setError('');
                           }}
                           onKeyDown={handleKeyPress}
-                          disabled={isLoading}
+                          disabled={isBusy}
                           className="pl-8"
                         />
                       </div>
@@ -464,13 +479,14 @@ export const LoginScreen: React.FC = () => {
                       <Key className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-tertiary" />
                       <Input
                         id={loginMode === 'github' ? 'github-token' : backendStep === 'credentials' ? 'backend-api-key' : 'backend-github-token'}
-                        type="password"
+                        type={showCredential ? 'text' : 'password'}
                         autoComplete="current-password"
                         placeholder={loginMode === 'github' || backendStep === 'githubToken' ? 'ghp_xxxxxxxxxxxxxxxxxxxx' : t('loginScreen.enter-backend-api-secret')}
                         value={loginMode === 'github' ? token : backendStep === 'credentials' ? backendApiKey : backendGithubToken}
                         onChange={(e) => {
                           if (loginMode === 'github') {
                             setToken(e.target.value);
+                            setPendingAuth(null);
                           } else if (backendStep === 'githubToken') {
                             setBackendGithubToken(e.target.value);
                           } else {
@@ -479,11 +495,60 @@ export const LoginScreen: React.FC = () => {
                           setError('');
                         }}
                         onKeyDown={handleKeyPress}
-                        disabled={isLoading}
-                        className="pl-8"
+                        disabled={isBusy}
+                        className="pl-8 pr-9"
                       />
+                      <button
+                        type="button"
+                        onClick={() => setShowCredential((prev) => !prev)}
+                        disabled={isBusy}
+                        aria-pressed={showCredential}
+                        aria-label={showCredential ? t('loginScreen.hide-credential') : t('loginScreen.show-credential')}
+                        className="absolute right-1.5 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-sm text-tertiary transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50"
+                      >
+                        {showCredential ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+                      </button>
                     </div>
                   </div>
+
+                  {pendingAuth && loginMode === 'github' && (
+                    <div
+                      role="alert"
+                      className="rounded-lg border border-warning/25 bg-warning-tint px-3 py-2.5 text-foreground"
+                    >
+                      <div className="flex items-start gap-2">
+                        <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-label-sm leading-snug text-foreground">
+                            {t('loginScreen.signed-in-but-failed-to-save-github-token-to-bac')}
+                          </p>
+                          <div className="mt-2 flex flex-wrap items-center gap-2">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => void handleRetrySync()}
+                              disabled={isBusy}
+                              className="border border-warning/35 bg-warning-tint text-warning hover:bg-warning/20"
+                            >
+                              {isRetryingSync && <Loader2 className="size-3.5 animate-spin" aria-hidden />}
+                              <span>{t('loginScreen.retry-sync')}</span>
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={handleContinueLocally}
+                              disabled={isBusy}
+                              className="border border-subtle bg-raised/80 text-secondary hover:bg-fill-hover hover:text-foreground"
+                            >
+                              {t('loginScreen.continue-locally')}
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
 
                   {error && (
                     <div role="alert" className="flex items-center gap-2 rounded-md bg-destructive-tint px-3 py-2.5 text-destructive">
@@ -497,7 +562,7 @@ export const LoginScreen: React.FC = () => {
                     variant="primary"
                     size="lg"
                     onClick={loginMode === 'github' ? handleConnect : backendStep === 'credentials' ? handleBackendConnect : handleBackendTokenSetup}
-                    disabled={isLoading || !(loginMode === 'github' ? token : backendStep === 'credentials' ? backendApiKey : backendGithubToken).trim() || (loginMode === 'backend' && backendStep === 'credentials' && !backendUrl.trim())}
+                    disabled={isBusy || !(loginMode === 'github' ? token : backendStep === 'credentials' ? backendApiKey : backendGithubToken).trim() || (loginMode === 'backend' && backendStep === 'credentials' && !backendUrl.trim())}
                     className="w-full"
                   >
                     {isLoading ? (
@@ -525,7 +590,7 @@ export const LoginScreen: React.FC = () => {
                   variant="ghost"
                   className="mt-3 w-full text-secondary hover:text-foreground"
                   onClick={() => switchLoginMode(loginMode === 'github' ? 'backend' : 'github')}
-                  disabled={isLoading}
+                  disabled={isBusy}
                 >
                   {loginMode === 'github' ? (
                     <>
@@ -543,7 +608,7 @@ export const LoginScreen: React.FC = () => {
             </div>
 
             {showsTokenPermissions && (
-              <div className="flex flex-col justify-center border-t border-subtle bg-raised/50 px-6 py-10 sm:px-8 lg:border-l lg:border-t-0">
+              <div className="flex flex-col justify-center border-t border-subtle bg-raised/50 px-6 py-6 sm:px-7 lg:max-h-[calc(100vh-11rem)] lg:overflow-y-auto lg:border-l lg:border-t-0">
                 <GitHubTokenPermissions />
               </div>
             )}

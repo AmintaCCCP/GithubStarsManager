@@ -23,7 +23,7 @@
     "cachedrepocount-repositories-cached": "{{cachedRepoCount}} dépôts mis en cache",
     "last-sync": "Dernière synchronisation :",
     "backend-url": "URL du serveur principal",
-    "enter-backend-api-secret": "Entrez l'API_SECRET du back-end",
+    "enter-backend-api-secret": "Entrez votre clé API du back-end",
     "connecting": "De liaison…",
     "connect-to-github": "Connectez-vous à GitHub",
     "connect-and-restore-data": "Connectez-vous et restaurez les données",
@@ -59,6 +59,13 @@
     "token-permissions-classic-gists": "`gist`",
     "token-permissions-classic-star-lists": "`user`",
     "token-permissions-classic-fork-workflows": "`repo`",
-    "token-permissions-local-storage": "Votre jeton est stocké uniquement sur cet appareil et votre propre backend, jamais sur les serveurs de l'application."
+    "token-permissions-local-storage": "Votre jeton est stocké uniquement sur cet appareil et votre propre backend, jamais sur les serveurs de l'application.",
+    "retry-sync": "Réessayer la synchronisation",
+    "continue-locally": "Continuer localement",
+    "show-credential": "Afficher l’identifiant",
+    "hide-credential": "Masquer l’identifiant",
+    "token-permissions-fine-warning-summary": "Les jetons granulaires limitent les étoiles et les listes d’étoiles.",
+    "token-permissions-switch-to-classic-short": "Passer au classique",
+    "token-permissions-details": "Détails"
   }
 }

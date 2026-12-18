@@ -23,7 +23,7 @@
     "cachedrepocount-repositories-cached": "{{cachedRepoCount}} 個のリポジトリがキャッシュされました",
     "last-sync": "最終同期:",
     "backend-url": "バックエンド URL",
-    "enter-backend-api-secret": "バックエンド API_SECRET を入力してください",
+    "enter-backend-api-secret": "バックエンドの API キーを入力してください",
     "connecting": "接続中…",
     "connect-to-github": "GitHub に接続する",
     "connect-and-restore-data": "データの接続と復元",
@@ -59,6 +59,13 @@
     "token-permissions-classic-gists": "`gist`",
     "token-permissions-classic-star-lists": "`user`",
     "token-permissions-classic-fork-workflows": "`repo`",
-    "token-permissions-local-storage": "トークンはこのデバイスと自分のバックエンドにのみ保存され、アプリのサーバーには送信されません。"
+    "token-permissions-local-storage": "トークンはこのデバイスと自分のバックエンドにのみ保存され、アプリのサーバーには送信されません。",
+    "retry-sync": "同期を再試行",
+    "continue-locally": "ローカルで続行",
+    "show-credential": "認証情報を表示",
+    "hide-credential": "認証情報を非表示",
+    "token-permissions-fine-warning-summary": "Fine-grained トークンでは Star 操作と Star リストが制限されます。",
+    "token-permissions-switch-to-classic-short": "クラシックに切り替え",
+    "token-permissions-details": "詳細"
   }
 }
