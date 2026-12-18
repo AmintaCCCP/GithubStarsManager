@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { formatDistanceToNow } from 'date-fns';
 import {
+  __resetDateFnsLocaleCacheForTests,
   ensureDateFnsLocaleLoaded,
   getDateFnsLocale,
   hasDateFnsLocaleLoaded,
@@ -8,6 +9,10 @@ import {
 import { APP_LANGUAGES, changeAppLanguage, ensureLanguageLoaded } from './index';
 
 describe('i18n date-fns lazy locale loader', () => {
+  beforeAll(() => {
+    __resetDateFnsLocaleCacheForTests();
+  });
+
   it('starts with enUS synchronously cached and falls back to enUS for unloaded locales', () => {
     expect(hasDateFnsLocaleLoaded('en')).toBe(true);
     expect(getDateFnsLocale('en').code).toBe('en-US');

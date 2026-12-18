@@ -55,6 +55,13 @@ export function hasDateFnsLocaleLoaded(language: AppLanguage): boolean {
   return loadedDateFnsLocales.has(language);
 }
 
+/** 仅供测试重置 date-fns locale 缓存，恢复到仅预置 enUS 的冷启动状态。 */
+export function __resetDateFnsLocaleCacheForTests(): void {
+  loadedDateFnsLocales.clear();
+  loadedDateFnsLocales.set('en', enUS);
+  pendingDateFnsLocales.clear();
+}
+
 /** date-fns locale 映射：保持同步读取，未装载时回退 enUS。 */
 export function getDateFnsLocale(language: AppLanguage): Locale {
   return loadedDateFnsLocales.get(language) ?? enUS;
