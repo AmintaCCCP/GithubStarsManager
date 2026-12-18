@@ -1,5 +1,5 @@
 import { useT } from "../i18n/useT";
-import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useShallow } from 'zustand/react/shallow';
 import { Bot, ChevronDown, LayoutGrid, Link2, List, Pause, Play, RefreshCw, SearchX, X } from 'lucide-react';
@@ -18,6 +18,8 @@ import { useBulkRepositoryActions } from '../features/repositories/hooks/useBulk
 import { useSearchActions } from '../features/repositories/hooks/useSearchActions';
 import { useDialog } from '../hooks/useDialog';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { useSafeWindowVirtualizer } from '../hooks/useSafeWindowVirtualizer';
+import { useViewportMetrics } from '../hooks/useViewportMetrics';
 import { Button } from './ui/button';
 import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu';
@@ -55,6 +57,30 @@ export interface MobileRepositoryAnalysisActions {
   progress: { current: number; total: number };
   onAnalyze: (onlyUnanalyzed: boolean, onlyFailed?: boolean) => void;
 }
+
+const GRID_MIN_CARD_WIDTH_REM = 18;
+const GRID_CARD_GAP_REM = 0.75;
+const MOBILE_SINGLE_COLUMN_MAX_WIDTH = 639;
+const ESTIMATED_GRID_ROW_HEIGHT = 260;
+const ESTIMATED_LIST_ROW_HEIGHT = 120;
+const GRID_ROW_OVERSCAN = 2;
+const LIST_ROW_OVERSCAN = 5;
+
+const computeGridColumns = (
+  containerWidth: number,
+  viewportWidth: number,
+  rootFontSize: number,
+): number => {
+  if (viewportWidth > 0 && viewportWidth <= MOBILE_SINGLE_COLUMN_MAX_WIDTH) {
+    return 1;
+  }
+  const minTrackPx = GRID_MIN_CARD_WIDTH_REM * rootFontSize;
+  const gapPx = GRID_CARD_GAP_REM * rootFontSize;
+  const effectiveWidth = containerWidth > 0
+    ? containerWidth
+    : (viewportWidth > 0 ? Math.max(viewportWidth - 280, minTrackPx) : 960);
+  return Math.max(1, Math.floor((effectiveWidth + gapPx) / (minTrackPx + gapPx)));
+};
 
 interface RepositoryListProps {
   repositories: Repository[];
@@ -209,14 +235,52 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     }
   }, [hasAnalyzedRepos, selectedCategory, showAISummary, setShowAISummary]);
 
-  // Infinite scroll (瀑布流按需加载)
-  const LOAD_BATCH = 50;
-  const [visibleCount, setVisibleCount] = useState(LOAD_BATCH);
-  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const { rootFontSize, viewportWidth } = useViewportMetrics();
+  const listContainerRef = useRef<HTMLDivElement | null>(null);
+  const [containerWidth, setContainerWidth] = useState(0);
+  const [scrollMargin, setScrollMargin] = useState(0);
 
   const startIndex = filteredRepositories.length === 0 ? 0 : 1;
-  const endIndex = Math.min(visibleCount, filteredRepositories.length);
-  const visibleRepositories = filteredRepositories.slice(0, visibleCount);
+  const endIndex = filteredRepositories.length;
+
+  const columns = repositoryViewMode === 'list'
+    ? 1
+    : computeGridColumns(containerWidth, viewportWidth, rootFontSize);
+  const gridGapPx = Math.round(GRID_CARD_GAP_REM * rootFontSize);
+  const rowCount = repositoryViewMode === 'list'
+    ? filteredRepositories.length
+    : Math.ceil(filteredRepositories.length / columns);
+
+  const estimateRowSize = useCallback(
+    () => (repositoryViewMode === 'list' ? ESTIMATED_LIST_ROW_HEIGHT : ESTIMATED_GRID_ROW_HEIGHT),
+    [repositoryViewMode],
+  );
+
+  const getRowKey = useCallback(
+    (index: number) => {
+      if (repositoryViewMode === 'list') {
+        return filteredRepositories[index]?.id ?? index;
+      }
+      const rowStart = index * columns;
+      const rowIds = filteredRepositories
+        .slice(rowStart, rowStart + columns)
+        .map((repo) => repo.id)
+        .join('-');
+      return `grid-${columns}-${rowIds}`;
+    },
+    [repositoryViewMode, filteredRepositories, columns],
+  );
+
+  const virtualizer = useSafeWindowVirtualizer({
+    count: rowCount,
+    estimateSize: estimateRowSize,
+    getItemKey: getRowKey,
+    overscan: repositoryViewMode === 'list' ? LIST_ROW_OVERSCAN : GRID_ROW_OVERSCAN,
+    gap: repositoryViewMode === 'grid' ? gridGapPx : 0,
+    scrollMargin,
+  });
+
+  const virtualRows = virtualizer.getVirtualItems();
 
   // 派生选中的仓库数组，统一用于计数与传递
   const selectedRepositories = useMemo(() =>
@@ -248,44 +312,32 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     return { unanalyzedCount, analyzedCount, failedCount };
   }, [filteredRepositories]);
 
-  const filterResetKey = useMemo(() => ({
-    selectedCategory,
-    query: searchFilters.query,
-    languages: searchFilters.languages,
-    tags: searchFilters.tags,
-    platforms: searchFilters.platforms,
-    licenses: searchFilters.licenses,
-    sortBy: searchFilters.sortBy,
-    sortOrder: searchFilters.sortOrder,
-    minStars: searchFilters.minStars,
-    maxStars: searchFilters.maxStars,
-    isAnalyzed: searchFilters.isAnalyzed,
-    isSubscribed: searchFilters.isSubscribed,
-    isEdited: searchFilters.isEdited,
-    isCategoryLocked: searchFilters.isCategoryLocked,
-    analysisFailed: searchFilters.analysisFailed,
-  }), [
-    selectedCategory,
-    searchFilters.query,
-    searchFilters.languages,
-    searchFilters.tags,
-    searchFilters.platforms,
-    searchFilters.licenses,
-    searchFilters.sortBy,
-    searchFilters.sortOrder,
-    searchFilters.minStars,
-    searchFilters.maxStars,
-    searchFilters.isAnalyzed,
-    searchFilters.isSubscribed,
-    searchFilters.isEdited,
-    searchFilters.isCategoryLocked,
-    searchFilters.analysisFailed,
-  ]);
+  const hasFilteredRepositories = filteredRepositories.length > 0;
 
-  // Reset visible count only when filter context changes.
   useEffect(() => {
-    setVisibleCount(LOAD_BATCH);
-  }, [filterResetKey]);
+    const node = listContainerRef.current;
+    if (!node) return;
+    const updateWidth = () => {
+      const nextWidth = node.clientWidth;
+      setContainerWidth((prev) => (prev === nextWidth ? prev : nextWidth));
+    };
+    updateWidth();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasFilteredRepositories, repositoryViewMode]);
+
+  useLayoutEffect(() => {
+    const node = listContainerRef.current;
+    if (!node) return;
+    const nextMargin = Math.max(0, Math.round(node.getBoundingClientRect().top + window.scrollY));
+    setScrollMargin((prev) => (prev === nextMargin ? prev : nextMargin));
+  }, [viewportWidth, repositoryViewMode, similarView?.active, isLoading, isMobile, filteredRepositories.length]);
+
+  useEffect(() => {
+    virtualizer.measure();
+  }, [virtualizer, repositoryViewMode, columns, showAISummary]);
 
   useEffect(() => {
     if (previousCategoryRef.current !== selectedCategory) {
@@ -293,37 +345,6 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
       previousCategoryRef.current = selectedCategory;
     }
   }, [selectedCategory]);
-
-  // Clamp visible count when result set becomes smaller, but do not collapse
-  // back to the initial batch during backend sync refreshes.
-  useEffect(() => {
-    setVisibleCount((count) => {
-      if (filteredRepositories.length === 0) return LOAD_BATCH;
-      return Math.min(count, filteredRepositories.length);
-    });
-  }, [filteredRepositories.length]);
-
-  // IntersectionObserver to load more on demand
-  useEffect(() => {
-    const node = sentinelRef.current;
-    if (!node) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0];
-        if (entry.isIntersecting) {
-          setVisibleCount((count) => {
-            if (count >= filteredRepositories.length) return count;
-            return Math.min(count + LOAD_BATCH, filteredRepositories.length);
-          });
-        }
-      },
-      { root: null, rootMargin: '200px', threshold: 0 }
-    );
-
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [filteredRepositories.length]);
 
   useEffect(() => {
     const handleSyncVisualState = (event: Event) => {
@@ -461,10 +482,14 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     if (selectionExitTimerRef.current !== null) clearTimeout(selectionExitTimerRef.current);
   }, []);
 
+  const isBlankAreaTarget = (e: React.MouseEvent): boolean =>
+    e.target === e.currentTarget ||
+    (e.target instanceof HTMLElement && e.target.hasAttribute('data-virtual-blank-area'));
+
   // 处理单击空白处 - 触发回到顶部按钮跳跃动画
   const handleClick = useCallback((e: React.MouseEvent) => {
     // 检查点击的是否是空白区域（不是卡片或其他元素）
-    if (showBulkToolbar && e.target === e.currentTarget) {
+    if (showBulkToolbar && isBlankAreaTarget(e)) {
       // 触发自定义事件，让回到顶部按钮跳跃两下
       window.dispatchEvent(new CustomEvent('gsm:back-to-top-bounce'));
     }
@@ -473,7 +498,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   // 处理双击空白处退出多选模式
   const handleDoubleClick = useCallback((e: React.MouseEvent) => {
     // 检查点击的是否是空白区域（不是卡片或其他元素）
-    if (showBulkToolbar && e.target === e.currentTarget) {
+    if (showBulkToolbar && isBlankAreaTarget(e)) {
       handleDeselectAll();
     }
   }, [showBulkToolbar, handleDeselectAll]);
@@ -963,35 +988,91 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
       </div>
       )}
 
-      {/* Repository Grid with consistent card widths */}
+      {/* Repository Grid / List (window-virtualized) */}
       <div
+        ref={listContainerRef}
         className={repositoryViewMode === 'list'
           ? 'app-repository-list min-h-[200px]'
-          : 'app-repository-grid min-h-[200px]'}
+          : 'app-repository-grid app-repository-grid--virtual min-h-[200px]'}
         onClick={handleClick}
         onDoubleClick={handleDoubleClick}
       >
-        {visibleRepositories.map(repo => (
-          <RepositoryCard
-            key={repo.id}
-            repository={repo}
-            showAISummary={showAISummary}
-            searchQuery={searchFilters.query}
-            isSelected={selectedRepoIds.has(repo.id)}
-            onSelect={handleSelectRepo}
-            selectionMode={showBulkToolbar}
-            isExitingSelection={isExitingSelection}
-            allCategories={allCategories}
-            viewMode={repositoryViewMode}
-            onAskRepository={handleAskRepository}
-          />
-        ))}
-      </div>
+        <div
+          className="app-virtual-list-inner"
+          data-virtual-blank-area="true"
+          style={{ height: `${virtualizer.getTotalSize()}px`, position: 'relative', width: '100%' }}
+        >
+          {virtualRows.map((virtualRow) => {
+            const rowStyle: React.CSSProperties = {
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: '100%',
+              transform: `translateY(${virtualRow.start - virtualizer.options.scrollMargin}px)`,
+            };
 
-      {/* Sentinel for on-demand loading */}
-      {visibleCount < filteredRepositories.length && (
-        <div ref={sentinelRef} className="h-8" />
-      )}
+            if (repositoryViewMode === 'list') {
+              const repo = filteredRepositories[virtualRow.index];
+              if (!repo) return null;
+              return (
+                <div
+                  key={virtualRow.key}
+                  data-index={virtualRow.index}
+                  data-last-row={virtualRow.index === rowCount - 1 ? 'true' : undefined}
+                  ref={virtualizer.measureElement}
+                  className="app-virtual-list-row"
+                  style={rowStyle}
+                >
+                  <RepositoryCard
+                    repository={repo}
+                    showAISummary={showAISummary}
+                    searchQuery={searchFilters.query}
+                    isSelected={selectedRepoIds.has(repo.id)}
+                    onSelect={handleSelectRepo}
+                    selectionMode={showBulkToolbar}
+                    isExitingSelection={isExitingSelection}
+                    allCategories={allCategories}
+                    viewMode="list"
+                    onAskRepository={handleAskRepository}
+                  />
+                </div>
+              );
+            }
+
+            const rowStart = virtualRow.index * columns;
+            const rowRepos = filteredRepositories.slice(rowStart, rowStart + columns);
+            return (
+              <div
+                key={virtualRow.key}
+                data-index={virtualRow.index}
+                data-virtual-blank-area="true"
+                ref={virtualizer.measureElement}
+                className="app-repository-grid-row"
+                style={{
+                  ...rowStyle,
+                  gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+                }}
+              >
+                {rowRepos.map((repo) => (
+                  <RepositoryCard
+                    key={repo.id}
+                    repository={repo}
+                    showAISummary={showAISummary}
+                    searchQuery={searchFilters.query}
+                    isSelected={selectedRepoIds.has(repo.id)}
+                    onSelect={handleSelectRepo}
+                    selectionMode={showBulkToolbar}
+                    isExitingSelection={isExitingSelection}
+                    allCategories={allCategories}
+                    viewMode="grid"
+                    onAskRepository={handleAskRepository}
+                  />
+                ))}
+              </div>
+            );
+          })}
+        </div>
+      </div>
 
       {/* Bulk Action Toolbar */}
       {showBulkToolbar && (

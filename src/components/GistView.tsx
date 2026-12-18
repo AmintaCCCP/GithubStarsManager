@@ -12,7 +12,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Bot,
   ChevronDown,
@@ -38,6 +38,11 @@ import type { Gist, GistCategoryId } from '../types';
 import { filterAndSortGists, getGistCategoryItems, resolveGistAiSearchResults } from '../utils/gistUtils';
 import { WorkspacePageHeader } from './WorkspacePageHeader';
 import { ContextSidebarBody } from './ContextSidebarBody';
+import { useSafeWindowVirtualizer } from '../hooks/useSafeWindowVirtualizer';
+import { useViewportMetrics } from '../hooks/useViewportMetrics';
+
+const ESTIMATED_GIST_ROW_HEIGHT = 128;
+const GIST_LIST_OVERSCAN = 4;
 
 const categoryIcons = {
   all: FileCode2,
@@ -64,12 +69,20 @@ export const GistView: React.FC = () => {
     isRefreshing,
     isSearching,
     isAnalyzingAll,
+    isMutating,
     refreshGists,
     aiSearch: runAiSearch,
     analyzeVisibleGists,
     fetchGistDetail,
     submitGist,
+    analyzeOne,
+    unstarGist,
+    deleteGist,
+    isAnalyzingGist,
   } = useGistActions();
+  const { viewportWidth } = useViewportMetrics();
+  const listContainerRef = useRef<HTMLDivElement | null>(null);
+  const [scrollMargin, setScrollMargin] = useState(0);
   const t = useT('gists');
   const [query, setQuery] = useState(gistSearchFilters.query);
   const [detailGist, setDetailGist] = useState<Gist | null>(null);
@@ -140,18 +153,51 @@ export const GistView: React.FC = () => {
     });
   };
 
-  const openDetail = async (gist: Gist) => {
+  const openDetail = useCallback(async (gist: Gist) => {
     const requestSeq = ++detailRequestSeqRef.current;
     setDetailGist(gist);
     setIsDetailOpen(true);
     const detail = await fetchGistDetail(gist);
     if (requestSeq !== detailRequestSeqRef.current || !detail) return;
     setDetailGist(detail);
-  };
+  }, [fetchGistDetail]);
+
+  const handleEditGist = useCallback((target: Gist) => {
+    setEditingGist(target);
+    setIsEditorOpen(true);
+  }, []);
+
+  const handleUnstarredGist = useCallback((gistId: string) => {
+    const latestStarred = useAppStore.getState().starredGists;
+    setStarredGists(latestStarred.filter(item => item.id !== gistId));
+  }, [setStarredGists]);
 
   const handleSubmitGist = async (input: GistCreateInput | GistUpdateInput) => {
     await submitGist(input, editingGist);
   };
+
+  useLayoutEffect(() => {
+    const node = listContainerRef.current;
+    if (!node) return;
+    const nextMargin = Math.max(0, Math.round(node.getBoundingClientRect().top + window.scrollY));
+    setScrollMargin((prev) => (prev === nextMargin ? prev : nextMargin));
+  }, [viewportWidth, gistSearchResults.length]);
+
+  const estimateGistSize = useCallback(() => ESTIMATED_GIST_ROW_HEIGHT, []);
+  const getGistItemKey = useCallback(
+    (index: number) => gistSearchResults[index]?.id ?? index,
+    [gistSearchResults],
+  );
+
+  const gistVirtualizer = useSafeWindowVirtualizer({
+    count: gistSearchResults.length,
+    estimateSize: estimateGistSize,
+    getItemKey: getGistItemKey,
+    overscan: GIST_LIST_OVERSCAN,
+    scrollMargin,
+  });
+
+  const virtualGistItems = gistVirtualizer.getVirtualItems();
 
   return (
     <div className="route-workspace w-full">
@@ -409,23 +455,45 @@ export const GistView: React.FC = () => {
         </div>
 
         {gistSearchResults.length > 0 ? (
-          <div className="app-flat-list app-gist-list">
-            {gistSearchResults.map(gist => (
-              <GistCard
-                key={gist.id}
-                gist={gist}
-                isMine={gist.owner?.login === user?.login}
-                onOpen={openDetail}
-                onEdit={(target) => {
-                  setEditingGist(target);
-                  setIsEditorOpen(true);
-                }}
-                onUnstarred={(gistId) => {
-                  const latestStarred = useAppStore.getState().starredGists;
-                  setStarredGists(latestStarred.filter(item => item.id !== gistId));
-                }}
-              />
-            ))}
+          <div ref={listContainerRef} className="app-flat-list app-gist-list">
+            <div
+              className="app-virtual-list-inner"
+              style={{ height: `${gistVirtualizer.getTotalSize()}px`, position: 'relative', width: '100%' }}
+            >
+              {virtualGistItems.map((virtualRow) => {
+                const gist = gistSearchResults[virtualRow.index];
+                if (!gist) return null;
+                return (
+                  <div
+                    key={virtualRow.key}
+                    data-index={virtualRow.index}
+                    data-last-row={virtualRow.index === gistSearchResults.length - 1 ? 'true' : undefined}
+                    ref={gistVirtualizer.measureElement}
+                    className="app-virtual-list-row"
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      left: 0,
+                      width: '100%',
+                      transform: `translateY(${virtualRow.start - gistVirtualizer.options.scrollMargin}px)`,
+                    }}
+                  >
+                    <GistCard
+                      gist={gist}
+                      isMine={gist.owner?.login === user?.login}
+                      isAnalyzing={isAnalyzingGist(gist.id)}
+                      isMutating={isMutating}
+                      onOpen={openDetail}
+                      onEdit={handleEditGist}
+                      onUnstarred={handleUnstarredGist}
+                      onAnalyze={analyzeOne}
+                      onUnstar={unstarGist}
+                      onDelete={deleteGist}
+                    />
+                  </div>
+                );
+              })}
+            </div>
           </div>
         ) : (
           <div className="ui-empty-state app-empty-state border-0">

@@ -6,7 +6,6 @@ import { useT } from '../i18n/useT';
 import React, { useMemo } from 'react';
 import { Bot, Clock, Copy, Edit3, ExternalLink, FileCode2, Loader2, StarOff, Trash2, User } from 'lucide-react';
 import type { Gist } from '../types';
-import { useGistActions } from '../features/gists/hooks/useGistActions';
 import { useDialog } from '../hooks/useDialog';
 import { safeWriteText } from '../utils/clipboardUtils';
 import { getGistFileCount, getGistPrimaryLanguage, getGistTitle } from '../utils/gistUtils';
@@ -15,27 +14,35 @@ import { Button } from './ui/button';
 interface GistCardProps {
   gist: Gist;
   isMine: boolean;
+  isAnalyzing?: boolean;
+  isMutating?: boolean;
   onOpen: (gist: Gist) => void;
   onEdit: (gist: Gist) => void;
   onDeleted?: (gistId: string) => void;
   onUnstarred: (gistId: string) => void;
+  onAnalyze?: (gist: Gist) => void | Promise<void>;
+  onUnstar?: (gist: Gist, onUnstarred?: (gistId: string) => void) => void | Promise<void>;
+  onDelete?: (gist: Gist, onDeleted?: (gistId: string) => void) => void | Promise<void>;
 }
 
-export const GistCard: React.FC<GistCardProps> = ({
+const GistCardComponent: React.FC<GistCardProps> = ({
   gist,
   isMine,
+  isAnalyzing = false,
+  isMutating = false,
   onOpen,
   onEdit,
   onDeleted,
   onUnstarred,
+  onAnalyze,
+  onUnstar,
+  onDelete,
 }) => {
-  const { analyzeOne, unstarGist, deleteGist, isAnalyzingGist, isMutating } = useGistActions();
   const { toast } = useDialog();
   const t = useT('gists');
   const title = getGistTitle(gist);
   const primaryLanguage = getGistPrimaryLanguage(gist);
   const fileCount = getGistFileCount(gist);
-  const isAnalyzing = isAnalyzingGist(gist.id);
 
   const fileNames = useMemo(() =>
     Object.values(gist.files || {}).slice(0, 3).map(file => file.filename).join(', '),
@@ -50,17 +57,17 @@ export const GistCard: React.FC<GistCardProps> = ({
 
   const handleAnalyze = (event: React.MouseEvent) => {
     event.stopPropagation();
-    void analyzeOne(gist);
+    void onAnalyze?.(gist);
   };
 
   const handleUnstar = (event: React.MouseEvent) => {
     event.stopPropagation();
-    void unstarGist(gist, onUnstarred);
+    void onUnstar?.(gist, onUnstarred);
   };
 
   const handleDelete = (event: React.MouseEvent) => {
     event.stopPropagation();
-    void deleteGist(gist, onDeleted);
+    void onDelete?.(gist, onDeleted);
   };
 
   return (
@@ -172,3 +179,5 @@ export const GistCard: React.FC<GistCardProps> = ({
     </article>
   );
 };
+
+export const GistCard = React.memo(GistCardComponent);
