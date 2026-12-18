@@ -11,7 +11,7 @@ on:
     types: [opened, synchronize, reopened, labeled]
 
 concurrency:
-  group: ui-preview-build-${{ github.event.pull_request.number }}
+  group: ui-preview-build-${{ github.event.action == 'labeled' && github.event.label.name != 'ui-preview' && format('ignored-{0}', github.run_id) || github.event.pull_request.number }}
   cancel-in-progress: true
 
 permissions:

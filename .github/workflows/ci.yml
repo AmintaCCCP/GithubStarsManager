@@ -118,19 +118,19 @@ jobs:
 
       - name: Lint GitHub Actions workflows
         env:
-          # Bump deliberately: the version is pinned and checksum-verified.
+          # Bump deliberately: the version and SHA-256 digest are pinned.
           ACTIONLINT_VERSION: '1.7.12'
+          ACTIONLINT_SHA256: '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8'
         run: |
           workdir="$(mktemp -d)"
           trap 'rm -rf "$workdir"' EXIT
-          curl -sSfL -o "$workdir/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" \
-            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
-          curl -sSfL -o "$workdir/actionlint_${ACTIONLINT_VERSION}_checksums.txt" \
-            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_checksums.txt"
+          tarball="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -sSfL --retry 3 --retry-delay 2 -o "$workdir/$tarball" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${tarball}"
           (
             cd "$workdir"
-            grep "actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" "actionlint_${ACTIONLINT_VERSION}_checksums.txt" | sha256sum --check --status
-            tar -xzf "actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" actionlint
+            printf '%s  %s\n' "$ACTIONLINT_SHA256" "$tarball" | sha256sum --check --status
+            tar -xzf "$tarball" actionlint
           )
           "$workdir/actionlint" -shellcheck= -ignore 'unexpected key "queue" for "concurrency" section'
 

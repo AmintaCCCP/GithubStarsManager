@@ -93,6 +93,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           HAS_META: ${{ steps.artifacts.outputs.has_meta }}
           WORKFLOW_RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          WORKFLOW_RUN_PULL_REQUESTS: ${{ toJson(github.event.workflow_run.pull_requests) }}
         run: |
           node <<'EOF'
           const { execFileSync } = require('node:child_process');
@@ -115,6 +116,15 @@ jobs:
           if (!Number.isInteger(pr) || pr <= 0 || pr > 999999999) {
             console.error(`prepare: invalid PR number in ui-preview-meta: ${JSON.stringify(meta?.pr)}`);
             process.exit(1);
+          }
+
+          const workflowPullRequests = JSON.parse(process.env.WORKFLOW_RUN_PULL_REQUESTS || '[]');
+          if (Array.isArray(workflowPullRequests) && workflowPullRequests.length > 0) {
+            const matchesWorkflowPr = workflowPullRequests.some((item) => Number(item?.number) === pr);
+            if (!matchesWorkflowPr) {
+              console.error(`prepare: metadata PR #${pr} does not match workflow_run.pull_requests (${workflowPullRequests.map((p) => p?.number).join(', ')})`);
+              process.exit(1);
+            }
           }
 
           const expectedSha = String(process.env.WORKFLOW_RUN_HEAD_SHA ?? '').trim().toLowerCase();
