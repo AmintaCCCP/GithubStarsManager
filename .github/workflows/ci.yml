@@ -168,8 +168,9 @@ jobs:
       - name: Run Vitest shard
         run: npx vitest run --shard=${{ matrix.shard }}/3
 
-      # The node:test suites are fast; running them beside shard 1 avoids a
-      # fourth dependency install without extending the critical path.
+      # The node:test and standalone .github/ui-preview unit scripts are fast;
+      # running them beside shard 1 avoids a fourth dependency install without
+      # extending the critical path.
       - name: Run node test suites
         if: matrix.shard == 1
         run: npm run test:node
