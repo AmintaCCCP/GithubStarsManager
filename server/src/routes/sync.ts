@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { getDb } from '../db/connection.js';
+import { upsertReleases } from '../db/releaseUpsert.js';
 import { encrypt, decrypt } from '../services/crypto.js';
 import { config } from '../config.js';
 import { toDisplayPref, DESCRIPTION_DISPLAY_VALUES, TAGS_DISPLAY_VALUES } from './repositories.js';
@@ -254,72 +255,10 @@ router.post('/api/sync/import', (req, res) => {
       // 否则走保留分支，避免导入/回退把已读状态误清空。
       const rels = data.releases as Record<string, unknown>[] | undefined;
       if (Array.isArray(rels) && rels.length > 0) {
-        const relStmtPreserveIsRead = db.prepare(`
-          INSERT INTO releases (
-            id, tag_name, name, body, html_url, published_at,
-            prerelease, draft, is_read, assets,
-            repo_id, repo_full_name, repo_name,
-            zipball_url, tarball_url
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-          ON CONFLICT(id) DO UPDATE SET
-            tag_name = excluded.tag_name,
-            name = excluded.name,
-            body = excluded.body,
-            html_url = excluded.html_url,
-            published_at = excluded.published_at,
-            prerelease = excluded.prerelease,
-            draft = excluded.draft,
-            is_read = releases.is_read,
-            assets = excluded.assets,
-            repo_id = excluded.repo_id,
-            repo_full_name = excluded.repo_full_name,
-            repo_name = excluded.repo_name,
-            zipball_url = excluded.zipball_url,
-            tarball_url = excluded.tarball_url
-        `);
-        const relStmtOverwriteIsRead = db.prepare(`
-          INSERT INTO releases (
-            id, tag_name, name, body, html_url, published_at,
-            prerelease, draft, is_read, assets,
-            repo_id, repo_full_name, repo_name,
-            zipball_url, tarball_url
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-          ON CONFLICT(id) DO UPDATE SET
-            tag_name = excluded.tag_name,
-            name = excluded.name,
-            body = excluded.body,
-            html_url = excluded.html_url,
-            published_at = excluded.published_at,
-            prerelease = excluded.prerelease,
-            draft = excluded.draft,
-            is_read = excluded.is_read,
-            assets = excluded.assets,
-            repo_id = excluded.repo_id,
-            repo_full_name = excluded.repo_full_name,
-            repo_name = excluded.repo_name,
-            zipball_url = excluded.zipball_url,
-            tarball_url = excluded.tarball_url
-        `);
-        for (const r of rels) {
-          const repository = r.repository as { id?: number; full_name?: string; name?: string } | undefined;
-          const hasExplicitIsRead = typeof r.is_read === 'boolean';
-          const relStmt = hasExplicitIsRead ? relStmtOverwriteIsRead : relStmtPreserveIsRead;
-          relStmt.run(
-            r.id, r.tag_name ?? null, r.name ?? null, r.body ?? null,
-            r.html_url ?? null, r.published_at ?? null,
-            r.prerelease ? 1 : 0, r.draft ? 1 : 0,
-            // 保留分支下仍落 0（非空），与 releases 表 is_read DEFAULT 0 语义一致，
-            // 避免新导入行写入 NULL 导致 unread 过滤（is_read = 0）漏行。
-            hasExplicitIsRead ? (r.is_read ? 1 : 0) : 0,
-            typeof r.assets === 'string' ? r.assets : JSON.stringify(r.assets ?? []),
-            r.repo_id ?? repository?.id ?? null,
-            r.repo_full_name ?? repository?.full_name ?? null,
-            r.repo_name ?? repository?.name ?? null,
-            r.zipball_url ?? null,
-            r.tarball_url ?? null
-          );
-        }
-        counts.releases = rels.length;
+        counts.releases = upsertReleases(db, rels, {
+          allowStringifiedAssets: true,
+          repoFieldPrecedence: 'flatFirst',
+        });
       }
 
       // Categories
