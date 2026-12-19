@@ -773,7 +773,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   const { unanalyzedCount, analyzedCount, failedCount } = repositoryStats;
 
   return (
-    <div className={isMobile ? 'space-y-3' : 'mt-3 space-y-3'}>
+    <div className={`${isMobile ? 'space-y-3' : 'mt-3 space-y-3'}${showBulkToolbar ? ' pb-24 sm:pb-20' : ''}`}>
 
       {/* Similar repositories view banner */}
       {similarView?.active && (
