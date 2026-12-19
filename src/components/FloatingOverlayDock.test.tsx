@@ -1,5 +1,5 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FloatingOverlayDock } from './FloatingOverlayDock';
 import { DialogProvider } from '../hooks/useDialog';
 import {
@@ -70,5 +70,34 @@ describe('FloatingOverlayDock', () => {
     await waitFor(() => {
       expect(viewport.style.bottom).toBe('');
     });
+  });
+
+  it('recomputes clearance after the bottom transition settles and exposes the dock height token', () => {
+    render(
+      <DialogProvider>
+        <FloatingOverlayDock>
+          <div data-testid="dock-child">Active overlay</div>
+        </FloatingOverlayDock>
+      </DialogProvider>,
+    );
+
+    const dock = document.querySelector('[data-floating-overlay-dock="true"]') as HTMLElement;
+    const viewport = document.querySelector('ol') as HTMLElement;
+    Object.defineProperty(dock, 'offsetHeight', { value: 40, configurable: true });
+    const computedStyleSpy = vi.spyOn(window, 'getComputedStyle').mockReturnValue(
+      { bottom: '88px' } as CSSStyleDeclaration,
+    );
+
+    try {
+      fireEvent.transitionEnd(dock, { propertyName: 'bottom' });
+      expect(viewport.style.bottom).toBe('140px');
+      expect(document.documentElement.style.getPropertyValue('--app-overlay-dock-height')).toBe('40px');
+
+      computedStyleSpy.mockReturnValue({ bottom: '16px' } as CSSStyleDeclaration);
+      fireEvent.transitionEnd(dock, { propertyName: 'bottom' });
+      expect(viewport.style.bottom).toBe('68px');
+    } finally {
+      computedStyleSpy.mockRestore();
+    }
   });
 });
