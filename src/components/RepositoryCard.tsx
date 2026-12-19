@@ -251,7 +251,7 @@ interface OverflowActionRowProps {
   onFindSimilar?: () => void;
   persistFindSimilarInMenu?: boolean;
   pluginActions: RegisteredPluginAction[];
-  pluginActionRunsRef: React.MutableRefObject<Map<string, PluginActionRun>>;
+  pluginActionRunsRef: React.RefObject<Map<string, PluginActionRun>>;
   runningPluginActionIds: Set<string>;
   setRunningPluginActionIds: React.Dispatch<React.SetStateAction<Set<string>>>;
   isActionsMenuOpen?: boolean;
