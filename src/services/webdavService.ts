@@ -948,27 +948,4 @@ export class WebDAVService {
 
     return errors;
   }
-
-  // 新增：获取服务器信息
-  async getServerInfo(): Promise<{ server?: string; davLevel?: string }> {
-    try {
-      const response = await this.davFetch('OPTIONS', '', {
-        headers: {
-          'Authorization': this.getAuthHeader(),
-        },
-        timeoutMs: 10000,
-      });
-
-      if (response.ok) {
-        return {
-          server: response.headers.get('Server') || undefined,
-          davLevel: response.headers.get('DAV') || undefined,
-        };
-      }
-    } catch (error) {
-      logger.warn('webdav', '无法获取服务器信息', error);
-    }
-    
-    return {};
-  }
 }

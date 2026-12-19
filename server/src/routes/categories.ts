@@ -1,12 +1,8 @@
 import { Router } from 'express';
 import { getDb } from '../db/connection.js';
+import { parseJsonColumn } from '../db/jsonColumn.js';
 
 const router = Router();
-
-function parseJsonColumn(value: unknown): unknown[] {
-  if (typeof value !== 'string' || !value) return [];
-  try { return JSON.parse(value); } catch { return []; }
-}
 
 // ── Categories ──
 
