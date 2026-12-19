@@ -460,7 +460,7 @@ export const ThemeSettingsCard: React.FC<ThemeSettingsCardProps> = ({ t }) => {
                     data-theme-preset-id={preset.id}
                     onClick={() => setEditPreset(preset.id as ThemePresetId)}
                     className={cn(
-                      'group relative flex flex-col items-stretch gap-2 rounded-md p-2 text-left transition-[background-color,box-shadow] duration-micro ease-out-subtle hover:duration-instant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+                      'group relative flex flex-col items-stretch gap-2 rounded-md p-2 text-left transition-[background-color,box-shadow] duration-micro ease-out-subtle hover:duration-instant',
                       isActive
                         ? 'bg-fill-selected ring-2 ring-primary shadow-elev-1'
                         : 'bg-sunken/40 shadow-elev-0 hover:bg-fill-hover',

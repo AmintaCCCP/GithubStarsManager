@@ -187,22 +187,19 @@ export function buildSettingsSearchIndex({
     {
       id: 'diagnostics-logs',
       section: 'diagnostics',
-      subTab: 'logs',
       title: t('settingsPanel.diagnostic-logs'),
       sectionLabel: diagnosticsLabel,
-      subTabLabel: t('settingsPanel.diagnostic-logs'),
       keywords: ['log', 'logs', 'diagnostic', 'debug', 'error', '日志', '诊断'],
     },
   ];
 
   if (showNetwork) {
+    const networkLabel = t('settingsPanel.network');
     entries.push({
       id: 'diagnostics-network',
-      section: 'diagnostics',
-      subTab: 'network',
-      title: t('settingsPanel.network'),
-      sectionLabel: diagnosticsLabel,
-      subTabLabel: t('settingsPanel.network'),
+      section: 'network',
+      title: networkLabel,
+      sectionLabel: networkLabel,
       keywords: ['network', 'proxy', 'http', 'socks', 'rpc', 'download', '网络', '代理'],
     });
   }

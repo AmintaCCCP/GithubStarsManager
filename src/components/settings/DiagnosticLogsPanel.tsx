@@ -827,7 +827,7 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
                           aria-label={hasHttpDetail ? t('diagnosticLogsPanel.view-http-details-v1-v2', { v1: entry.module, v2: entry.message }) : undefined}
                           className={cn(
                             'px-3.5 py-2.5 transition-[background-color] duration-micro ease-out-subtle',
-                            hasHttpDetail && 'cursor-pointer hover:bg-fill-hover hover:duration-instant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset',
+                            hasHttpDetail && 'cursor-pointer hover:bg-fill-hover hover:duration-instant',
                           )}
                           onClick={hasHttpDetail ? () => setDetailEntry(entry) : undefined}
                           onKeyDown={hasHttpDetail ? (event) => {

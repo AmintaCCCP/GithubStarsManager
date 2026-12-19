@@ -98,8 +98,9 @@ export function useWebHashRouting({
           })
         );
       }
+      // 派发事件可能已同步改写 hash（例如隐藏网络分区回退到诊断），以派发后的地址栏为准
       // 规范化别名路径（例如 #/repositories -> #/repos），不新增历史记录
-      const canonicalHash = formatWebHashRoute(parsed);
+      const canonicalHash = formatWebHashRoute(parseWebHashRoute(window.location.hash) ?? parsed);
       if (window.location.hash !== canonicalHash) {
         window.history.replaceState(null, '', getCurrentUrlWithHash(canonicalHash));
       }

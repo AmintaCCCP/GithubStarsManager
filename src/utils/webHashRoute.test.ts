@@ -71,8 +71,17 @@ describe('webHashRoute utilities', () => {
     expect(resolveSettingsTabTarget('vectorSearch')).toEqual({ section: 'aiSearch', subTab: 'vectorSearch' });
     expect(resolveSettingsTabTarget('category')).toEqual({ section: 'workspace', subTab: 'category' });
     expect(resolveSettingsTabTarget('menu')).toEqual({ section: 'workspace', subTab: 'menu' });
-    expect(resolveSettingsTabTarget('logs')).toEqual({ section: 'diagnostics', subTab: 'logs' });
-    expect(resolveSettingsTabTarget('network')).toEqual({ section: 'diagnostics', subTab: 'network' });
+    expect(parseWebHashRoute('#/settings?tab=network')).toEqual({
+      view: 'settings',
+      settingsTab: 'network',
+    });
+    expect(parseWebHashRoute('#/settings?tab=logs')).toEqual({
+      view: 'settings',
+      settingsTab: 'logs',
+    });
+    expect(resolveSettingsTabTarget('diagnostics')).toEqual({ section: 'diagnostics' });
+    expect(resolveSettingsTabTarget('logs')).toEqual({ section: 'diagnostics' });
+    expect(resolveSettingsTabTarget('network')).toEqual({ section: 'network' });
     expect(resolveSettingsTabTarget('mcp')).toEqual({ section: 'extensions', subTab: 'mcp' });
     expect(resolveSettingsTabTarget('plugins')).toEqual({ section: 'extensions', subTab: 'plugins' });
     expect(resolveSettingsTabTarget('general')).toEqual({ section: 'general' });

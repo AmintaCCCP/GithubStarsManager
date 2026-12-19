@@ -111,7 +111,7 @@ describe('SettingsPanel consolidated navigation and ownership', () => {
     expect(within(tablist).getAllByRole('tab')).toHaveLength(7);
     expectSidebarTabs(
       ['通用', '外观设置', '星标同步', 'AI 与搜索', '同步与数据', '工作区', '诊断'],
-      ['扩展'],
+      ['网络设置', '扩展'],
     );
 
     // 仓库分类导航不允许串入设置页
@@ -165,24 +165,38 @@ describe('SettingsPanel consolidated navigation and ownership', () => {
 });
 
 describe('SettingsPanel conditional tabs matrix (7.7)', () => {
-  it('纯 SPA：扩展隐藏，诊断内不含网络设置', () => {
+  it('纯 SPA：扩展与网络设置隐藏，诊断直接渲染日志且无子标签条', () => {
     render(<SettingsPanel isOpen />);
-    expectSidebarTabs([], ['扩展']);
+    expectSidebarTabs([], ['网络设置', '扩展']);
 
     const sidebar = getSidebar() as HTMLElement;
     fireEvent.click(within(sidebar).getByRole('tab', { name: '诊断' }));
+    const tabpanel = screen.getByRole('tabpanel', { name: '诊断' });
     expect(screen.getByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
+    expect(within(tabpanel).queryByRole('tablist')).toBeNull();
     expect(screen.queryByRole('tab', { name: '网络设置' })).toBeNull();
   });
 
-  it('backend-only：扩展显示 MCP服务（隐藏插件管理），诊断内显示网络设置', async () => {
+  it('backend-only：网络设置独立位于连接与诊断分组，诊断无子标签条，扩展仅含 MCP服务', async () => {
     hookState.backendAvailable = true;
     render(<SettingsPanel isOpen />);
-    expectSidebarTabs(['诊断', '扩展']);
+    expectSidebarTabs(['网络设置', '诊断', '扩展']);
 
     const sidebar = getSidebar() as HTMLElement;
+    const connectionSection = within(sidebar).getByText('连接与诊断').closest('.app-side-section') as HTMLElement;
+    expect(within(connectionSection).getByRole('tab', { name: '网络设置' })).toBeTruthy();
+    expect(within(connectionSection).getByRole('tab', { name: '诊断' })).toBeTruthy();
+
     fireEvent.click(within(sidebar).getByRole('tab', { name: '诊断' }));
-    expect(screen.getByRole('tab', { name: '网络设置' })).toBeTruthy();
+    const diagnosticsPanel = screen.getByRole('tabpanel', { name: '诊断' });
+    expect(screen.getByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
+    expect(within(diagnosticsPanel).queryByRole('tablist')).toBeNull();
+    expect(within(diagnosticsPanel).queryByRole('tab', { name: '网络设置' })).toBeNull();
+
+    fireEvent.click(within(sidebar).getByRole('tab', { name: '网络设置' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('NetworkPanel-content')).toBeTruthy();
+    });
 
     fireEvent.click(within(sidebar).getByRole('tab', { name: '扩展' }));
     await waitFor(() => {
@@ -191,14 +205,21 @@ describe('SettingsPanel conditional tabs matrix (7.7)', () => {
     expect(screen.queryByRole('tab', { name: '插件管理' })).toBeNull();
   });
 
-  it('Electron：诊断含网络设置，扩展含 MCP服务 与 插件管理', async () => {
+  it('Electron：网络设置为独立顶层项，诊断无子标签条，扩展含 MCP服务 与 插件管理', async () => {
     mockIsElectron.mockReturnValue(true);
     render(<SettingsPanel isOpen />);
-    expectSidebarTabs(['诊断', '扩展']);
+    expectSidebarTabs(['网络设置', '诊断', '扩展']);
 
     const sidebar = getSidebar() as HTMLElement;
     fireEvent.click(within(sidebar).getByRole('tab', { name: '诊断' }));
-    expect(screen.getByRole('tab', { name: '网络设置' })).toBeTruthy();
+    const diagnosticsPanel = screen.getByRole('tabpanel', { name: '诊断' });
+    expect(screen.getByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
+    expect(within(diagnosticsPanel).queryByRole('tablist')).toBeNull();
+
+    fireEvent.click(within(sidebar).getByRole('tab', { name: '网络设置' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('NetworkPanel-content')).toBeTruthy();
+    });
 
     fireEvent.click(within(sidebar).getByRole('tab', { name: '扩展' }));
     expect(screen.getByRole('tab', { name: 'MCP服务' })).toBeTruthy();
@@ -238,6 +259,21 @@ describe('SettingsPanel search and mobile section picker', () => {
     await waitFor(() => {
       expect(screen.getByTestId('GeneralPanel-content')).toBeTruthy();
     });
+  });
+
+  it('搜索框使用设计系统 field-surface，侧栏头部与搜索容器具备 shrink-0', () => {
+    render(<SettingsPanel isOpen />);
+
+    const sidebar = getSidebar() as HTMLElement;
+    const header = sidebar.querySelector('.context-sidebar-head') as HTMLElement;
+    expect(header.classList.contains('shrink-0')).toBe(true);
+
+    const searchInput = within(sidebar).getByRole('searchbox', { name: '搜索设置' });
+    expect(searchInput.classList.contains('field-surface')).toBe(true);
+
+    const searchWrapper = searchInput.closest('.shrink-0');
+    expect(searchWrapper).not.toBeNull();
+    expect(sidebar.contains(searchWrapper)).toBe(true);
   });
 
   it('移动端渲染分组选择器触发按钮而非水平滚动标签条', () => {
@@ -287,6 +323,130 @@ describe('SettingsPanel legacy tab routing, pending tab and event navigation', (
     await waitFor(() => {
       expect(screen.getByTestId('DataManagementPanel-content')).toBeTruthy();
     });
+  });
+
+  it('历史 tab=network 与 tab=logs 分别直达 NetworkPanel 与 DiagnosticLogsPanel', async () => {
+    hookState.backendAvailable = true;
+    window.history.replaceState(null, '', '/#/settings?tab=network');
+    render(<SettingsPanel isOpen />);
+
+    expect(screen.getByTestId('NetworkPanel-content')).toBeTruthy();
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent('gsm:navigate-to-settings-tab', {
+          detail: { tab: 'logs', fromHash: true },
+        }),
+      );
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
+    });
+    const diagnosticsPanel = screen.getByRole('tabpanel', { name: '诊断' });
+    expect(within(diagnosticsPanel).queryByRole('tablist')).toBeNull();
+  });
+
+  it('隐藏网络分区时 tab=network 回落到诊断日志且不残留隐藏分区状态', async () => {
+    window.history.replaceState(null, '', '/#/settings?tab=network');
+    const { rerender } = render(<SettingsPanel isOpen />);
+
+    expect(screen.getByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
+    expect(screen.queryByTestId('NetworkPanel-content')).toBeNull();
+    const sidebar = getSidebar() as HTMLElement;
+    expect(within(sidebar).getByRole('tab', { name: '诊断' }).getAttribute('aria-selected')).toBe('true');
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent('gsm:navigate-to-settings-tab', {
+          detail: { tab: 'network' },
+        }),
+      );
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
+    });
+    expect(window.location.hash).toBe('#/settings?tab=diagnostics');
+
+    hookState.backendAvailable = true;
+    rerender(<SettingsPanel isOpen />);
+    expect(screen.getByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
+    expect(screen.queryByTestId('NetworkPanel-content')).toBeNull();
+    expect(within(getSidebar() as HTMLElement).getByRole('tab', { name: '网络设置' })).toBeTruthy();
+  });
+
+  it('隐藏网络分区时来自 hash 的 network 导航也回退并用 replace 更新 hash', async () => {
+    window.history.replaceState(null, '', '/#/settings?tab=network');
+    render(<SettingsPanel isOpen />);
+    expect(screen.getByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent('gsm:navigate-to-settings-tab', {
+          detail: { tab: 'network', fromHash: true },
+        }),
+      );
+    });
+    await waitFor(() => {
+      expect(window.location.hash).toBe('#/settings?tab=diagnostics');
+    });
+    expect(screen.getByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
+  });
+
+  it('隐藏网络分区时待处理 network 导航回落到诊断日志', async () => {
+    sessionStorage.setItem('gsm:pending-settings-tab', 'network');
+    render(<SettingsPanel isOpen />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
+    });
+    expect(window.location.hash).toBe('#/settings?tab=diagnostics');
+  });
+
+  it('运行时隐藏网络分区时将已激活的 network 归一化到诊断日志、同步 hash 且恢复后不再跳回', async () => {
+    hookState.backendAvailable = true;
+    const { rerender } = render(<SettingsPanel isOpen />);
+
+    const sidebar = getSidebar() as HTMLElement;
+    fireEvent.click(within(sidebar).getByRole('tab', { name: '网络设置' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('NetworkPanel-content')).toBeTruthy();
+    });
+    expect(window.location.hash).toBe('#/settings?tab=network');
+
+    hookState.backendAvailable = false;
+    rerender(<SettingsPanel isOpen />);
+    await waitFor(() => {
+      expect(screen.getByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
+    });
+    expect(screen.queryByTestId('GeneralPanel-content')).toBeNull();
+    expect(screen.queryByTestId('NetworkPanel-content')).toBeNull();
+    expect(window.location.hash).toBe('#/settings?tab=diagnostics');
+
+    hookState.backendAvailable = true;
+    rerender(<SettingsPanel isOpen />);
+    expect(screen.getByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
+    expect(screen.queryByTestId('NetworkPanel-content')).toBeNull();
+    expect(window.location.hash).toBe('#/settings?tab=diagnostics');
+  });
+
+  it('Modal 模式下运行时隐藏网络分区不会改写 window.location.hash', async () => {
+    hookState.backendAvailable = true;
+    window.history.replaceState(null, '', '/#/repos');
+    const { rerender } = render(<SettingsPanel isOpen isModal onClose={vi.fn()} />);
+
+    const desktopTablist = screen.getAllByRole('tablist', { name: '设置标签页' })[0];
+    fireEvent.click(within(desktopTablist).getByRole('tab', { name: '网络设置' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('NetworkPanel-content')).toBeTruthy();
+    });
+    expect(window.location.hash).toBe('#/repos');
+
+    hookState.backendAvailable = false;
+    rerender(<SettingsPanel isOpen isModal onClose={vi.fn()} />);
+    await waitFor(() => {
+      expect(screen.getByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
+    });
+    expect(window.location.hash).toBe('#/repos');
   });
 
   it('gsm:navigate-to-settings-tab 事件继续生效', async () => {

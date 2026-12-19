@@ -12,7 +12,6 @@ import {
   X,
   Trash2,
   Wifi,
-  ScrollText,
   Layout,
   Search,
   Cable,
@@ -28,6 +27,7 @@ import {
 import { useAppStore } from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { Button } from './ui/button';
+import { Input } from './ui/input';
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
 import {
   DropdownMenu,
@@ -51,6 +51,7 @@ import {
   VALID_SETTINGS_TABS,
   resolveSettingsTabTarget,
   type ConsolidatedSettingsSectionId,
+  type ResolvedSettingsTabTarget,
   type SettingsSubTabId,
   type SettingsTabId,
 } from '../utils/webHashRoute';
@@ -121,6 +122,18 @@ interface SettingsSearchInputProps {
   className?: string;
 }
 
+const resolveAvailableSettingsTarget = (
+  tabId: SettingsTabId,
+  showNetwork: boolean,
+): ResolvedSettingsTabTarget => {
+  const target = resolveSettingsTabTarget(tabId);
+  // Legacy deep links to the hidden network section fall back to diagnostics logs.
+  if (target.section === 'network' && !showNetwork) {
+    return { section: 'diagnostics' };
+  }
+  return target;
+};
+
 const SettingsSearchInput: React.FC<SettingsSearchInputProps> = ({
   value,
   onChange,
@@ -133,9 +146,9 @@ const SettingsSearchInput: React.FC<SettingsSearchInputProps> = ({
   <div className={cn('relative', className)}>
     <Search
       aria-hidden="true"
-      className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-tertiary"
+      className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-tertiary"
     />
-    <input
+    <Input
       type="search"
       value={value}
       onChange={(event) => onChange(event.target.value)}
@@ -150,14 +163,14 @@ const SettingsSearchInput: React.FC<SettingsSearchInputProps> = ({
       }}
       placeholder={placeholder}
       aria-label={ariaLabel}
-      className="h-9 w-full rounded-lg border border-subtle bg-raised pl-9 pr-8 text-label text-foreground placeholder:text-tertiary focus:border-default focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 [&::-webkit-search-cancel-button]:appearance-none"
+      className="h-control-lg w-full rounded-md pl-8 pr-8 text-label [&::-webkit-search-cancel-button]:appearance-none"
     />
     {value && (
       <button
         type="button"
         onClick={() => onChange('')}
         aria-label={clearLabel}
-        className="absolute right-2 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground"
+        className="absolute right-1.5 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground"
       >
         <X className="size-3.5" />
       </button>
@@ -225,7 +238,7 @@ const MobileSettingsNav: React.FC<MobileSettingsNavProps> = ({
                 role="option"
                 aria-selected={false}
                 onClick={() => onSelectSearchResult(entry)}
-                className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-label text-foreground transition-colors hover:bg-fill-hover focus-visible:bg-fill-hover focus-visible:outline-none"
+                className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-label text-foreground transition-colors hover:bg-fill-hover focus-visible:bg-fill-hover"
               >
                 <span className="truncate font-medium">{entry.title}</span>
                 <span className="shrink-0 text-label-sm text-tertiary">
@@ -243,7 +256,7 @@ const MobileSettingsNav: React.FC<MobileSettingsNavProps> = ({
             <button
               type="button"
               aria-label={pickerAriaLabel}
-              className="flex h-10 w-full items-center justify-between gap-2 rounded-lg border border-subtle bg-raised px-3 text-left transition-colors hover:border-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+              className="flex h-10 w-full items-center justify-between gap-2 rounded-lg border border-subtle bg-raised px-3 text-left transition-colors hover:border-default"
             >
               <span className="flex min-w-0 flex-1 items-center gap-2.5">
                 <span className="flex size-4 shrink-0 items-center justify-center text-foreground [&_svg]:size-4">
@@ -336,10 +349,10 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   const initialTarget = useMemo(() => {
     if (!isModal) {
       const fromHash = readSettingsTabFromHash();
-      if (fromHash) return resolveSettingsTabTarget(fromHash);
+      if (fromHash) return resolveAvailableSettingsTarget(fromHash, showNetwork);
     }
     return { section: 'general' as ConsolidatedSettingsSectionId };
-  }, [isModal]);
+  }, [isModal, showNetwork]);
 
   const [activeSection, setActiveSection] = useState<ConsolidatedSettingsSectionId>(
     initialTarget.section,
@@ -356,21 +369,6 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     const appGroupLabel = t('settingsPanel.section-app');
     const aiDataGroupLabel = t('settingsPanel.section-ai-data');
     const connectionGroupLabel = t('settingsPanel.section-connection');
-
-    const diagnosticsSubTabs: SettingsSubTabItem[] = [
-      {
-        id: 'logs',
-        label: t('settingsPanel.diagnostic-logs'),
-        icon: <ScrollText className="size-3.5" strokeWidth={1.75} />,
-      },
-      ...(showNetwork
-        ? [{
-          id: 'network' as SettingsSubTabId,
-          label: t('settingsPanel.network'),
-          icon: <Wifi className="size-3.5" strokeWidth={1.75} />,
-        }]
-        : []),
-    ];
 
     const extensionsSubTabs: SettingsSubTabItem[] = [
       ...(showMcp
@@ -480,13 +478,21 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           },
         ],
       },
+      ...(showNetwork
+        ? [{
+          id: 'network' as ConsolidatedSettingsSectionId,
+          group: 'connection' as const,
+          groupLabel: connectionGroupLabel,
+          label: t('settingsPanel.network'),
+          icon: <Wifi className="size-4" strokeWidth={1.75} />,
+        }]
+        : []),
       {
         id: 'diagnostics',
         group: 'connection',
         groupLabel: connectionGroupLabel,
         label: t('settingsPanel.diagnostics'),
         icon: <Activity className="size-4" strokeWidth={1.75} />,
-        subTabs: diagnosticsSubTabs,
       },
       ...(showExtensions
         ? [{
@@ -506,7 +512,9 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     [sections],
   );
 
-  const resolvedActiveSectionItem = sectionById.get(activeSection) ?? sections[0];
+  const normalizedActiveSection = resolveAvailableSettingsTarget(activeSection, showNetwork).section;
+  const resolvedActiveSectionItem =
+    sectionById.get(normalizedActiveSection) ?? sections[0];
   const resolvedActiveSection = resolvedActiveSectionItem.id;
 
   const activeSubTab: SettingsSubTabId | undefined = useMemo(() => {
@@ -518,6 +526,15 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     }
     return subTabs[0].id;
   }, [resolvedActiveSection, resolvedActiveSectionItem.subTabs, subTabBySection]);
+
+  useEffect(() => {
+    if (activeSection !== resolvedActiveSection) {
+      setActiveSection(resolvedActiveSection);
+      if (!isModal) {
+        syncSettingsTabHash(activeSubTab ?? resolvedActiveSection, 'replace');
+      }
+    }
+  }, [activeSection, resolvedActiveSection, activeSubTab, isModal]);
 
   const handleClose = () => {
     if (onClose) {
@@ -534,7 +551,8 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         syncHash: true,
       },
     ) => {
-      const target = resolveSettingsTabTarget(tabId);
+      const target = resolveAvailableSettingsTarget(tabId, showNetwork);
+      const fellBack = target.section !== resolveSettingsTabTarget(tabId).section;
       const targetSectionItem = sectionById.get(target.section) ?? sections[0];
       const nextSection = targetSectionItem.id;
       const validSubTab =
@@ -556,16 +574,16 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
       }
 
       if (!isModal) {
-        if (options.syncHash) {
+        if (options.syncHash || fellBack) {
           const hashTab: SettingsTabId = validSubTab ?? nextSection;
-          syncSettingsTabHash(hashTab, options.hashMode ?? 'push');
+          syncSettingsTabHash(hashTab, options.syncHash ? (options.hashMode ?? 'push') : 'replace');
         }
         if (changed) {
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }
       }
     },
-    [sectionById, sections, resolvedActiveSection, activeSubTab, dataSubSection, isModal],
+    [sectionById, sections, resolvedActiveSection, activeSubTab, dataSubSection, isModal, showNetwork],
   );
 
   const handleSelectSection = useCallback(
@@ -676,7 +694,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   }, [allSectionGroups, matchedSectionIds]);
 
   const renderDesktopSearch = () => (
-    <div className="px-3 pb-2 pt-1">
+    <div className="shrink-0 px-3 pb-2 pt-1">
       <SettingsSearchInput
         value={searchQuery}
         onChange={setSearchQuery}
@@ -703,7 +721,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 role="option"
                 aria-selected={false}
                 onClick={() => handleSelectSearchResult(entry)}
-                className="flex w-full flex-col rounded-md px-2 py-1.5 text-left transition-colors hover:bg-fill-hover focus-visible:bg-fill-hover focus-visible:outline-none"
+                className="flex w-full flex-col rounded-md px-2 py-1.5 text-left transition-colors hover:bg-fill-hover focus-visible:bg-fill-hover"
               >
                 <span className="truncate text-label font-medium text-foreground">
                   {entry.title}
@@ -803,7 +821,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
               aria-selected={isSelected}
               onClick={() => handleSelectSubTab(subTab.id)}
               className={cn(
-                'inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-label-sm font-medium transition-[background-color,color,box-shadow] duration-micro ease-out-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+                'inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-label-sm font-medium transition-[background-color,color,box-shadow] duration-micro ease-out-subtle',
                 isSelected
                   ? 'bg-floating text-foreground shadow-elev-1'
                   : 'text-secondary hover:text-foreground',
@@ -857,7 +875,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           return <CategoryPanel t={t} />;
         case 'menu':
           return <MenuManagementPanel t={t} />;
-        case 'logs':
+        case 'diagnostics':
           return <DiagnosticLogsPanel t={t} />;
         case 'network':
           return <NetworkPanel t={t} />;
@@ -983,7 +1001,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           aria-label={t('settingsPanel.settings')}
           className="context-sidebar hidden w-(--app-sidebar-width) flex-shrink-0 bg-navigator lg:flex"
         >
-          <div className="context-sidebar-head h-12 px-4">
+          <div className="context-sidebar-head h-12 shrink-0 px-4">
             <h2 className="app-side-title">{t('settingsPanel.settings')}</h2>
           </div>
           {renderDesktopSearch()}
