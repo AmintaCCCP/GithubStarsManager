@@ -384,7 +384,7 @@ describe('SettingsPanel legacy tab routing, pending tab and event navigation', (
     expect(window.location.hash).toBe('#/settings?tab=diagnostics');
   });
 
-  it('运行时隐藏网络分区时将已激活的 network 归一化到诊断日志且恢复后不再跳回', async () => {
+  it('运行时隐藏网络分区时将已激活的 network 归一化到诊断日志、同步 hash 且恢复后不再跳回', async () => {
     hookState.backendAvailable = true;
     const { rerender } = render(<SettingsPanel isOpen />);
 
@@ -393,6 +393,7 @@ describe('SettingsPanel legacy tab routing, pending tab and event navigation', (
     await waitFor(() => {
       expect(screen.getByTestId('NetworkPanel-content')).toBeTruthy();
     });
+    expect(window.location.hash).toBe('#/settings?tab=network');
 
     hookState.backendAvailable = false;
     rerender(<SettingsPanel isOpen />);
@@ -401,11 +402,33 @@ describe('SettingsPanel legacy tab routing, pending tab and event navigation', (
     });
     expect(screen.queryByTestId('GeneralPanel-content')).toBeNull();
     expect(screen.queryByTestId('NetworkPanel-content')).toBeNull();
+    expect(window.location.hash).toBe('#/settings?tab=diagnostics');
 
     hookState.backendAvailable = true;
     rerender(<SettingsPanel isOpen />);
     expect(screen.getByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
     expect(screen.queryByTestId('NetworkPanel-content')).toBeNull();
+    expect(window.location.hash).toBe('#/settings?tab=diagnostics');
+  });
+
+  it('Modal 模式下运行时隐藏网络分区不会改写 window.location.hash', async () => {
+    hookState.backendAvailable = true;
+    window.history.replaceState(null, '', '/#/repos');
+    const { rerender } = render(<SettingsPanel isOpen isModal onClose={vi.fn()} />);
+
+    const desktopTablist = screen.getAllByRole('tablist', { name: '设置标签页' })[0];
+    fireEvent.click(within(desktopTablist).getByRole('tab', { name: '网络设置' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('NetworkPanel-content')).toBeTruthy();
+    });
+    expect(window.location.hash).toBe('#/repos');
+
+    hookState.backendAvailable = false;
+    rerender(<SettingsPanel isOpen isModal onClose={vi.fn()} />);
+    await waitFor(() => {
+      expect(screen.getByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
+    });
+    expect(window.location.hash).toBe('#/repos');
   });
 
   it('gsm:navigate-to-settings-tab 事件继续生效', async () => {

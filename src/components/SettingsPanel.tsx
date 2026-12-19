@@ -517,12 +517,6 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     sectionById.get(normalizedActiveSection) ?? sections[0];
   const resolvedActiveSection = resolvedActiveSectionItem.id;
 
-  useEffect(() => {
-    if (activeSection !== resolvedActiveSection) {
-      setActiveSection(resolvedActiveSection);
-    }
-  }, [activeSection, resolvedActiveSection]);
-
   const activeSubTab: SettingsSubTabId | undefined = useMemo(() => {
     const subTabs = resolvedActiveSectionItem.subTabs;
     if (!subTabs || subTabs.length === 0) return undefined;
@@ -532,6 +526,15 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     }
     return subTabs[0].id;
   }, [resolvedActiveSection, resolvedActiveSectionItem.subTabs, subTabBySection]);
+
+  useEffect(() => {
+    if (activeSection !== resolvedActiveSection) {
+      setActiveSection(resolvedActiveSection);
+      if (!isModal) {
+        syncSettingsTabHash(activeSubTab ?? resolvedActiveSection, 'replace');
+      }
+    }
+  }, [activeSection, resolvedActiveSection, activeSubTab, isModal]);
 
   const handleClose = () => {
     if (onClose) {
