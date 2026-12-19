@@ -7,6 +7,7 @@
  */
 
 import type { GitHubRepoDetailRead } from './githubApi';
+import { canUseIndexedDB, createIndexedDbClient } from './indexedDbClient';
 import { scopedKey } from './profileStorage';
 
 /** 关注博主的推文（正文缓存供"查看原贴"离线渲染） */
@@ -100,153 +101,19 @@ const TWEETS_STORE = 'tweets';
 const REPOS_STORE = 'repos';
 const META_STORE = 'meta';
 
-const canUseIndexedDB = (): boolean =>
-  typeof window !== 'undefined' && typeof window.indexedDB !== 'undefined';
-
-const openDb = (): Promise<IDBDatabase> => {
-  return new Promise((resolve, reject) => {
-    const request = window.indexedDB.open(DB_NAME, DB_VERSION);
-    request.onupgradeneeded = () => {
-      const db = request.result;
-      if (!db.objectStoreNames.contains(TWEETS_STORE)) db.createObjectStore(TWEETS_STORE);
-      if (!db.objectStoreNames.contains(REPOS_STORE)) db.createObjectStore(REPOS_STORE);
-      if (!db.objectStoreNames.contains(META_STORE)) db.createObjectStore(META_STORE);
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-};
-
-const withTimeout = async <T>(promise: Promise<T>, timeoutMs: number): Promise<T> => {
-  const timeoutPromise = new Promise<T>((_, reject) =>
-    setTimeout(() => reject(new Error('xTweetStorage timeout')), timeoutMs),
-  );
-  return Promise.race([promise, timeoutPromise]);
-};
-
-/** 写事务：execute 同步发起所有写请求，事务 complete 即成功。 */
-const runWriteTx = async (
-  storeName: string,
-  timeoutMs: number,
-  execute: (store: IDBObjectStore) => void,
-): Promise<void> => {
-  if (!canUseIndexedDB()) throw new Error('IndexedDB unavailable');
-  const db = await withTimeout(openDb(), timeoutMs);
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(storeName, 'readwrite');
-      const timer = setTimeout(() => {
-        try {
-          tx.abort();
-        } catch {
-          // 事务可能已自行结束
-        }
-        reject(new Error('xTweetStorage timeout'));
-      }, timeoutMs);
-      let settled = false;
-      const settle = (fn: () => void) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        fn();
-      };
-      try {
-        execute(tx.objectStore(storeName));
-      } catch (e) {
-        settle(() => reject(e instanceof Error ? e : new Error(String(e))));
-        return;
-      }
-      tx.oncomplete = () => settle(resolve);
-      tx.onerror = () => settle(() => reject(tx.error ?? new Error('transaction error')));
-      tx.onabort = () => settle(() => reject(tx.error ?? new Error('transaction aborted')));
-    });
-  } finally {
-    db.close();
-  }
-};
-
-/** 读事务：单个请求取值（记录不存在时 resolve undefined）。 */
-const runGetTx = async <T>(
-  storeName: string,
-  timeoutMs: number,
-  key: IDBValidKey,
-): Promise<T | undefined> => {
-  if (!canUseIndexedDB()) throw new Error('IndexedDB unavailable');
-  const db = await withTimeout(openDb(), timeoutMs);
-  try {
-    return await new Promise<T | undefined>((resolve, reject) => {
-      const tx = db.transaction(storeName, 'readonly');
-      const timer = setTimeout(() => reject(new Error('xTweetStorage timeout')), timeoutMs);
-      let settled = false;
-      const settle = (fn: () => void) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        fn();
-      };
-      const req = tx.objectStore(storeName).get(key);
-      req.onsuccess = () => settle(() => resolve(req.result as T | undefined));
-      req.onerror = () => settle(() => reject(req.error ?? new Error('request error')));
-    });
-  } finally {
-    db.close();
-  }
-};
-
-/** 游标遍历：visit 逐条消费（键值对），遍历完成即结束。 */
-const runCursorTx = async (
-  storeName: string,
-  timeoutMs: number,
-  visit: (value: unknown, key: IDBValidKey) => void,
-): Promise<void> => {
-  if (!canUseIndexedDB()) throw new Error('IndexedDB unavailable');
-  const db = await withTimeout(openDb(), timeoutMs);
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(storeName, 'readonly');
-      const timer = setTimeout(() => {
-        try {
-          tx.abort();
-        } catch {
-          // 事务可能已自行结束
-        }
-        reject(new Error('xTweetStorage timeout'));
-      }, timeoutMs);
-      let settled = false;
-      const settle = (fn: () => void) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        fn();
-      };
-      const req = tx.objectStore(storeName).openCursor();
-      req.onsuccess = () => {
-        const cursor = req.result;
-        if (!cursor) {
-          settle(resolve);
-          return;
-        }
-        try {
-          visit(cursor.value, cursor.key);
-        } catch (e) {
-          settle(() => reject(e instanceof Error ? e : new Error(String(e))));
-          return;
-        }
-        cursor.continue();
-      };
-      req.onerror = () => settle(() => reject(req.error ?? new Error('request error')));
-    });
-  } finally {
-    db.close();
-  }
-};
+const dbClient = createIndexedDbClient({
+  dbName: DB_NAME,
+  version: DB_VERSION,
+  stores: [TWEETS_STORE, REPOS_STORE, META_STORE],
+  timeoutLabel: 'xTweetStorage',
+});
 
 export const xTweetStorage = {
   /** 批量 upsert 推文（键为 tweetId）。写失败不抛出（不影响同步流程）。 */
   async saveTweets(tweets: XStoredTweet[]): Promise<void> {
     if (tweets.length === 0) return;
     try {
-      await runWriteTx(TWEETS_STORE, 15_000, (store) => {
+      await dbClient.runWriteTx(TWEETS_STORE, 15_000, (store) => {
         for (const tweet of tweets) store.put(tweet, tweet.tweetId);
       });
     } catch (e) {
@@ -261,7 +128,7 @@ export const xTweetStorage = {
   async getAllTweets(): Promise<Map<string, XStoredTweet>> {
     const result = new Map<string, XStoredTweet>();
     if (!canUseIndexedDB()) return result;
-    await runCursorTx(TWEETS_STORE, 20_000, (value) => {
+    await dbClient.runCursorTx(TWEETS_STORE, 20_000, (value) => {
       const tweet = value as XStoredTweet;
       if (tweet && typeof tweet.tweetId === 'string') result.set(tweet.tweetId, tweet);
     });
@@ -272,7 +139,7 @@ export const xTweetStorage = {
   async saveRepos(repos: XStoredRepo[]): Promise<void> {
     if (repos.length === 0) return;
     try {
-      await runWriteTx(REPOS_STORE, 15_000, (store) => {
+      await dbClient.runWriteTx(REPOS_STORE, 15_000, (store) => {
         for (const repo of repos) store.put(repo, repo.fullName.toLowerCase());
       });
     } catch (e) {
@@ -284,7 +151,7 @@ export const xTweetStorage = {
   async getAllRepos(): Promise<Map<string, XStoredRepo>> {
     const result = new Map<string, XStoredRepo>();
     if (!canUseIndexedDB()) return result;
-    await runCursorTx(REPOS_STORE, 15_000, (value) => {
+    await dbClient.runCursorTx(REPOS_STORE, 15_000, (value) => {
       const repo = value as XStoredRepo;
       if (repo && typeof repo.fullName === 'string') result.set(repo.fullName.toLowerCase(), repo);
     });
@@ -296,14 +163,17 @@ export const xTweetStorage = {
     // 避免浅拷贝共享 DEFAULT_META.pages/userIds/queryIds 造成跨调用污染）；
     // 真实读取失败向上抛出，避免调用方误判游标。
     if (!canUseIndexedDB()) return createDefaultMeta();
-    const meta = await withTimeout(runGetTx<XTweetSyncMeta>(META_STORE, 5000, 'sync'), 6000);
+    const meta = await dbClient.withTimeout(
+      dbClient.runGetTx<XTweetSyncMeta>(META_STORE, 5000, 'sync'),
+      6000,
+    );
     if (meta === undefined) return createDefaultMeta();
     return normalizeMeta(meta);
   },
 
   async saveSyncMeta(meta: XTweetSyncMeta): Promise<void> {
     try {
-      await runWriteTx(META_STORE, 5000, (store) => {
+      await dbClient.runWriteTx(META_STORE, 5000, (store) => {
         store.put(meta, 'sync');
       });
     } catch (e) {
@@ -321,43 +191,13 @@ export const xTweetStorage = {
     repos: XStoredRepo[];
     meta: XTweetSyncMeta;
   }): Promise<void> {
-    if (!canUseIndexedDB()) throw new Error('IndexedDB unavailable');
-    const db = await withTimeout(openDb(), 15_000);
-    try {
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction([TWEETS_STORE, REPOS_STORE, META_STORE], 'readwrite');
-        const timer = setTimeout(() => {
-          try {
-            tx.abort();
-          } catch {
-            // 事务可能已自行结束
-          }
-          reject(new Error('xTweetStorage timeout'));
-        }, 15_000);
-        let settled = false;
-        const settle = (fn: () => void) => {
-          if (settled) return;
-          settled = true;
-          clearTimeout(timer);
-          fn();
-        };
-        try {
-          const tweetStore = tx.objectStore(TWEETS_STORE);
-          for (const tweet of payload.tweets) tweetStore.put(tweet, tweet.tweetId);
-          const repoStore = tx.objectStore(REPOS_STORE);
-          for (const repo of payload.repos) repoStore.put(repo, repo.fullName.toLowerCase());
-          tx.objectStore(META_STORE).put(payload.meta, 'sync');
-        } catch (e) {
-          settle(() => reject(e instanceof Error ? e : new Error(String(e))));
-          return;
-        }
-        tx.oncomplete = () => settle(resolve);
-        tx.onerror = () => settle(() => reject(tx.error ?? new Error('transaction error')));
-        tx.onabort = () => settle(() => reject(tx.error ?? new Error('transaction aborted')));
-      });
-    } finally {
-      db.close();
-    }
+    await dbClient.runWriteTx([TWEETS_STORE, REPOS_STORE, META_STORE], 15_000, (tx) => {
+      const tweetStore = tx.objectStore(TWEETS_STORE);
+      for (const tweet of payload.tweets) tweetStore.put(tweet, tweet.tweetId);
+      const repoStore = tx.objectStore(REPOS_STORE);
+      for (const repo of payload.repos) repoStore.put(repo, repo.fullName.toLowerCase());
+      tx.objectStore(META_STORE).put(payload.meta, 'sync');
+    });
   },
 
   /**
@@ -367,8 +207,8 @@ export const xTweetStorage = {
    */
   async clearAll(): Promise<void> {
     if (!canUseIndexedDB()) return;
-    await runWriteTx(META_STORE, 5000, (store) => store.clear());
-    await runWriteTx(TWEETS_STORE, 15_000, (store) => store.clear());
-    await runWriteTx(REPOS_STORE, 15_000, (store) => store.clear());
+    await dbClient.runWriteTx(META_STORE, 5000, (store) => store.clear());
+    await dbClient.runWriteTx(TWEETS_STORE, 15_000, (store) => store.clear());
+    await dbClient.runWriteTx(REPOS_STORE, 15_000, (store) => store.clear());
   },
 };

@@ -82,7 +82,7 @@ export const BackToTop: React.FC = () => {
       size="icon"
       onClick={scrollToTop}
       className={`
-        fixed z-50
+        fixed z-floating
         flex size-9 items-center justify-center
         rounded-lg border-0 bg-floating text-secondary shadow-elev-2
         transition-[opacity,transform,background-color,color] duration-micro ease-out-subtle
@@ -93,8 +93,8 @@ export const BackToTop: React.FC = () => {
           : 'opacity-0 translate-y-3 pointer-events-none'
         }
         ${isBouncing ? 'animate-bounce-twice' : ''}
-        bottom-20 right-4
-        sm:bottom-20 sm:right-6
+        bottom-[var(--app-back-to-top-bottom)]
+        right-4 sm:right-6
       `}
       aria-label={t('backToTop.back-to-top')}
       aria-hidden={!isVisible || readmeModalOpen}

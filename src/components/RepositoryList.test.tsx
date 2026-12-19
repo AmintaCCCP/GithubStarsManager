@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RepositoryList } from './RepositoryList';
 import { useAppStore, getAllCategories } from '../store/useAppStore';
@@ -45,8 +45,25 @@ vi.mock('../hooks/useDialog', () => ({
 }));
 
 vi.mock('./RepositoryCard', () => ({
-  RepositoryCard: ({ repository, viewMode, showAISummary }: { repository: Repository; viewMode: string; showAISummary: boolean }) => (
-    <div data-testid={`repository-card-${repository.id}`} data-view-mode={viewMode} data-show-ai={String(showAISummary)}>{repository.name}</div>
+  RepositoryCard: ({
+    repository,
+    viewMode,
+    showAISummary,
+    onSelect,
+  }: {
+    repository: Repository;
+    viewMode: string;
+    showAISummary: boolean;
+    onSelect?: (id: number) => void;
+  }) => (
+    <div
+      data-testid={`repository-card-${repository.id}`}
+      data-view-mode={viewMode}
+      data-show-ai={String(showAISummary)}
+      onClick={() => onSelect?.(repository.id)}
+    >
+      {repository.name}
+    </div>
   ),
 }));
 
@@ -55,7 +72,13 @@ vi.mock('./SimilarViewBanner', () => ({
     <button type="button" onClick={onReset}>重置相似仓库</button>
   ),
 }));
-vi.mock('./BulkActionToolbar', () => ({ BulkActionToolbar: () => null }));
+vi.mock('./BulkActionToolbar', () => ({
+  BulkActionToolbar: ({ onClose }: { onClose?: () => void }) => (
+    <div data-testid="bulk-action-toolbar">
+      <button type="button" onClick={onClose}>Close bulk toolbar</button>
+    </div>
+  ),
+}));
 vi.mock('./BulkCategorizeModal', () => ({ BulkCategorizeModal: () => null }));
 vi.mock('./BulkRestoreModal', () => ({ BulkRestoreModal: () => null }));
 
@@ -452,5 +475,31 @@ describe('RepositoryList empty-state full reset', () => {
   it('does not show the empty-state reset button when no query or filters are active', () => {
     render(<RepositoryList repositories={[]} selectedCategory="all" />);
     expect(screen.queryByRole('button', { name: '清除搜索和筛选' })).not.toBeInTheDocument();
+  });
+});
+
+describe('RepositoryList bulk toolbar bottom padding', () => {
+  it('adds bottom clearance padding when selection mode activates and removes it when BulkActionToolbar closes', async () => {
+    const { container } = render(<RepositoryList repositories={[repository]} selectedCategory="all" />);
+
+    const outerWrapper = container.firstElementChild as HTMLElement;
+    expect(outerWrapper).not.toHaveClass('pb-24');
+    expect(outerWrapper).not.toHaveClass('sm:pb-20');
+
+    // Selecting a repository activates showBulkToolbar
+    fireEvent.click(screen.getByTestId('repository-card-1'));
+
+    expect(await screen.findByTestId('bulk-action-toolbar')).toBeInTheDocument();
+    expect(outerWrapper).toHaveClass('pb-24');
+    expect(outerWrapper).toHaveClass('sm:pb-20');
+
+    // Closing the toolbar removes the conditional bottom padding
+    fireEvent.click(screen.getByRole('button', { name: 'Close bulk toolbar' }));
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('bulk-action-toolbar')).not.toBeInTheDocument();
+    });
+    expect(outerWrapper).not.toHaveClass('pb-24');
+    expect(outerWrapper).not.toHaveClass('sm:pb-20');
   });
 });

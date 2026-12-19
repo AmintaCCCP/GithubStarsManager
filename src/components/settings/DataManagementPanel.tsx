@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Bot,
-  CheckCircle,
   Cloud,
   Database,
   Download,
@@ -16,7 +15,6 @@ import {
   Sparkles,
   Tag,
   Trash2,
-  XCircle,
 } from 'lucide-react';
 import type { TranslateFn } from '../../i18n/useT';
 import { Github } from '../ui/brand-icons';
@@ -256,20 +254,6 @@ export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({
 
   return (
     <SettingsPageStack>
-      {actions.showSuccessMessage && (
-        <div className="fixed right-4 top-4 z-dropdown flex items-center gap-2 rounded-lg bg-floating px-3.5 py-2.5 text-label text-foreground shadow-elev-2 animate-in slide-in-from-top-2">
-          <CheckCircle className="size-4 text-status-green" />
-          <span>{actions.showSuccessMessage}</span>
-        </div>
-      )}
-
-      {actions.showErrorMessage && (
-        <div className="fixed right-4 top-4 z-dropdown flex items-center gap-2 rounded-lg bg-floating px-3.5 py-2.5 text-label text-destructive shadow-elev-2 animate-in slide-in-from-top-2">
-          <XCircle className="size-4 text-destructive" />
-          <span>{actions.showErrorMessage}</span>
-        </div>
-      )}
-
       <Tabs value={currentSubSection} onValueChange={handleSubSectionChange} className="w-full">
         <TabsList
           aria-label={t('dataManagementPanel.subsections-label')}
