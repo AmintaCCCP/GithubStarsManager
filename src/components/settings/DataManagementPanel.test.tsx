@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { DataManagementPanel } from './DataManagementPanel';
+import { DialogProvider } from '../../hooks/useDialog';
 import { useAppStore } from '../../store/useAppStore';
 import type { TranslateFn } from '../../i18n/useT';
 
@@ -63,7 +64,11 @@ describe('DataManagementPanel import dropzone', () => {
   });
 
   const renderPanel = async () => {
-    const view = render(<DataManagementPanel t={t} />);
+    const view = render(
+      <DialogProvider>
+        <DataManagementPanel t={t} />
+      </DialogProvider>,
+    );
     await waitFor(() => {
       expect(screen.getByText('dataManagementPanel.click-to-select-or-drag-file-here')).toBeInTheDocument();
     });
@@ -127,6 +132,10 @@ describe('DataManagementPanel import dropzone', () => {
         screen.getByText('dataManagementPanel.failed-to-parse-file-ensure-it-is-a-valid-json-f'),
       ).toBeInTheDocument();
     });
+    const viewport = document.querySelector('ol');
+    expect(viewport).not.toBeNull();
+    expect(viewport?.className).toContain('z-toast');
+    expect(viewport?.textContent).toContain('dataManagementPanel.failed-to-parse-file-ensure-it-is-a-valid-json-f');
     expect(screen.queryByText('dataManagementPanel.import-data-preview')).not.toBeInTheDocument();
   });
 

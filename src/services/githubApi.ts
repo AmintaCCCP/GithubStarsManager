@@ -530,6 +530,12 @@ export interface ReleaseFetchOptions {
    * 无变化时跳过该仓库的 REST 水合请求；不传时保持向后兼容。
    */
   localLatestReleasesByRepo?: ReadonlyMap<string, LocalReleaseSnapshot>;
+  /**
+   * 可选：各仓库本地已存在且符合当前过滤条件的 Release ID 集合（键为 full_name 小写）。
+   * 传入后，若远端存在尚未入库的符合条件 Release（例如开启 includePreRelease 后历史预发布
+   * 曾被旧水印跳过，或本地记录缺失），触发有界首页回填而非仅按 published_at > sinceTime 过滤。
+   */
+  localReleaseIdsByRepo?: ReadonlyMap<string, ReadonlySet<number>>;
 }
 
 function normalizeReleaseTimestamp(value: string | null | undefined): string {
@@ -618,18 +624,15 @@ function doesGraphqlReleaseMatchLocal(
   return true;
 }
 
-function shouldHydrateRepositoryReleases(
-  repo: Repository,
-  snapshot: GraphQLRepositoryReleaseSnapshot | null | undefined,
-  options: {
-    includePreRelease: boolean;
-    refreshExistingAssets: boolean;
-    localLatest?: LocalReleaseSnapshot;
-  },
-): boolean {
-  // Unresolved repository (GraphQL skipped, failed, or returned null): hydrate via REST.
-  if (!snapshot) return true;
-
+function getQualifyingGraphqlReleases(
+  snapshot: GraphQLRepositoryReleaseSnapshot,
+  includePreRelease: boolean,
+): {
+  publishedReleases: GraphQLReleaseNodeSnapshot[];
+  qualifyingReleases: GraphQLReleaseNodeSnapshot[];
+  latestStable: GraphQLReleaseNodeSnapshot | null;
+  remoteLatest: GraphQLReleaseNodeSnapshot | null;
+} {
   const publishedReleases = snapshot.releases.filter(
     (release) => !release.isDraft && typeof release.publishedAt === 'string' && release.publishedAt.length > 0,
   );
@@ -641,6 +644,50 @@ function shouldHydrateRepositoryReleases(
     snapshot.latestRelease.publishedAt.length > 0
       ? snapshot.latestRelease
       : null;
+  const qualifyingReleases = includePreRelease
+    ? publishedReleases
+    : publishedReleases.filter((release) => !release.isPrerelease);
+  const remoteLatest = includePreRelease
+    ? (publishedReleases[0] ?? latestStable)
+    : (qualifyingReleases[0] ?? latestStable);
+
+  return { publishedReleases, qualifyingReleases, latestStable, remoteLatest };
+}
+
+function hasMissingQualifyingGraphqlRelease(
+  snapshot: GraphQLRepositoryReleaseSnapshot,
+  includePreRelease: boolean,
+  localReleaseIds: ReadonlySet<number> | undefined,
+): boolean {
+  if (!localReleaseIds) return false;
+  const { qualifyingReleases, latestStable } = getQualifyingGraphqlReleases(snapshot, includePreRelease);
+  if (qualifyingReleases.some((release) => release.databaseId !== null && !localReleaseIds.has(release.databaseId))) {
+    return true;
+  }
+  if (latestStable && latestStable.databaseId !== null && !localReleaseIds.has(latestStable.databaseId)) {
+    return true;
+  }
+  return false;
+}
+
+function shouldHydrateRepositoryReleases(
+  repo: Repository,
+  snapshot: GraphQLRepositoryReleaseSnapshot | null | undefined,
+  options: {
+    includePreRelease: boolean;
+    refreshExistingAssets: boolean;
+    localLatest?: LocalReleaseSnapshot;
+    localLatestKnown?: boolean;
+    localReleaseIds?: ReadonlySet<number>;
+  },
+): boolean {
+  // Unresolved repository (GraphQL skipped, failed, or returned null): hydrate via REST.
+  if (!snapshot) return true;
+
+  const { publishedReleases, qualifyingReleases, latestStable, remoteLatest } = getQualifyingGraphqlReleases(
+    snapshot,
+    options.includePreRelease,
+  );
 
   // Newly subscribed repository: skip REST when GraphQL shows zero published releases.
   if (!repo.has_fetched_releases) {
@@ -663,14 +710,26 @@ function shouldHydrateRepositoryReleases(
   }
 
   const sinceMs = sinceTime.getTime();
-  const hasNewQualifyingRelease = publishedReleases.some((release) => {
-    if (!options.includePreRelease && release.isPrerelease) return false;
-    return Date.parse(release.publishedAt!) > sinceMs;
-  }) || (
+  const hasNewQualifyingRelease = qualifyingReleases.some((release) => (
+    Date.parse(release.publishedAt!) > sinceMs
+  )) || (
     latestStable !== null && Date.parse(latestStable.publishedAt!) > sinceMs
   );
 
   if (hasNewQualifyingRelease) return true;
+
+  // Self-healing: repo is marked fetched, but has 0 qualifying local releases while
+  // GraphQL confirms qualifying releases exist (or top-10 was full of non-qualifying items).
+  if (options.localLatestKnown && !options.localLatest) {
+    if (remoteLatest) return true;
+    return snapshot.releases.length >= 10;
+  }
+
+  // Self-healing / includePreRelease backfill: GraphQL top-10 contains a qualifying release
+  // not yet present locally (e.g. pre-existing prereleases skipped before enabling includePreRelease).
+  if (hasMissingQualifyingGraphqlRelease(snapshot, options.includePreRelease, options.localReleaseIds)) {
+    return true;
+  }
 
   // If includePreRelease is false and the first 10 releases are all prereleases/drafts
   // newer than sinceTime, a new stable release could sit beyond the first 10.
@@ -690,19 +749,9 @@ function shouldHydrateRepositoryReleases(
     return false;
   }
 
-  // Determine the latest qualifying release from GraphQL for asset/body/meta comparison.
-  let remoteLatest: GraphQLReleaseNodeSnapshot | null;
-  if (options.includePreRelease) {
-    remoteLatest = publishedReleases[0] ?? latestStable;
-    if (!remoteLatest) {
-      return snapshot.releases.length >= 10;
-    }
-  } else {
-    remoteLatest = publishedReleases.find((release) => !release.isPrerelease) ?? latestStable;
-    if (!remoteLatest) {
-      // No stable release in top 10 and no latestRelease: only scan REST if top 10 was full.
-      return snapshot.releases.length >= 10;
-    }
+  if (!remoteLatest) {
+    // No qualifying release in top 10 and no latestRelease: only scan REST if top 10 was full.
+    return snapshot.releases.length >= 10;
   }
 
   // Without a local snapshot to compare against, hydrate via REST to preserve latestReleases semantics.
@@ -2109,7 +2158,9 @@ export class GitHubApiService {
       includePreRelease = true,
       refreshExistingAssets = false,
       localLatestReleasesByRepo,
+      localReleaseIdsByRepo,
     } = options;
+    const localLatestKnown = localLatestReleasesByRepo !== undefined;
     const allReleases: Release[] = [];
     const latestReleases: Release[] = [];
     const failedRepos: { repoId: number; full_name: string; error: string }[] = [];
@@ -2133,6 +2184,8 @@ export class GitHubApiService {
             includePreRelease,
             refreshExistingAssets,
             localLatest: localLatestReleasesByRepo?.get(repoKey),
+            localLatestKnown,
+            localReleaseIds: localReleaseIdsByRepo?.get(repoKey),
           });
         })
       : repositories;
@@ -2156,16 +2209,43 @@ export class GitHubApiService {
           continue;
         }
         const [owner, name] = repo.full_name.split('/');
+        const repoKey = repo.full_name.toLowerCase();
+        const localLatest = localLatestReleasesByRepo?.get(repoKey);
+        const localReleaseIds = localReleaseIdsByRepo?.get(repoKey);
+        const graphqlSnapshot = graphqlSnapshots?.get(repoKey) ?? null;
+
+        let needsBackfill = false;
+        if (repo.has_fetched_releases) {
+          if (graphqlSnapshot) {
+            const { remoteLatest } = getQualifyingGraphqlReleases(graphqlSnapshot, includePreRelease);
+            if (localLatestKnown && !localLatest && remoteLatest !== null) {
+              needsBackfill = true;
+            } else if (hasMissingQualifyingGraphqlRelease(graphqlSnapshot, includePreRelease, localReleaseIds)) {
+              needsBackfill = true;
+            }
+          } else if (localLatestKnown && !localLatest && includePreRelease) {
+            needsBackfill = true;
+          }
+        }
 
         try {
           let releases: Release[];
 
-          if (!repo.has_fetched_releases) {
-            // New subscription: bounded initial sync (up to 1 page of 30 releases)
+          if (!repo.has_fetched_releases || needsBackfill) {
+            // New subscription or self-healing backfill: bounded page-1 fetch (up to 30 releases)
             releases = await this.fetchAllReleasesForRepo(owner, name, {
               maxPages: DEFAULT_INITIAL_RELEASE_SYNC_MAX_PAGES,
               batchDeadline,
             });
+            if (needsBackfill && refreshExistingAssets && releases.length > 0) {
+              const latest = includePreRelease
+                ? releases[0]
+                : releases.find(r => !r.prerelease);
+              if (latest) {
+                latest.repository.id = repo.id;
+                latestReleases.push(latest);
+              }
+            }
           } else {
             // Already synced: incremental sync with pagination until we cross the watermark
             const sinceTime = repo.last_release_fetch_time
@@ -2200,7 +2280,16 @@ export class GitHubApiService {
               }
 
               const fresh = sinceTime
-                ? batch.filter(r => new Date(r.published_at) > sinceTime)
+                ? batch.filter(r => {
+                    if (new Date(r.published_at) > sinceTime) return true;
+                    // REST fallback self-healing: when local state is known and a qualifying
+                    // release is missing locally (e.g. 0 local releases or pre-existing prerelease
+                    // after enabling includePreRelease), include it instead of dropping by watermark.
+                    if (!includePreRelease && r.prerelease) return false;
+                    if (localLatestKnown && !localLatest) return true;
+                    if (localReleaseIds && !localReleaseIds.has(r.id)) return true;
+                    return false;
+                  })
                 : batch;
 
               releases.push(...fresh);

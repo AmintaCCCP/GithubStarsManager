@@ -9,6 +9,7 @@ interface BaseNumberInputProps {
   placeholder?: string;
   className?: string;
   allowUndefined?: boolean;
+  ref?: React.Ref<HTMLInputElement>;
 }
 
 interface ControlledNumberInputProps extends BaseNumberInputProps {
@@ -36,8 +37,8 @@ function isDraftProps(props: NumberInputProps): props is DraftNumberInputProps {
 const INVALID_KEYS_INTEGER = new Set(['e', 'E', '+', '.']);
 const INVALID_KEYS_FLOAT = new Set(['e', 'E', '+']);
 
-export const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>((props, ref) => {
-  const { id, min, max, step = 1, placeholder, className = '', allowUndefined = false } = props;
+export const NumberInput = (props: NumberInputProps) => {
+  const { ref, id, min, max, step = 1, placeholder, className = '', allowUndefined = false } = props;
   const draftMode = isDraftProps(props);
   const isInteger = step % 1 === 0;
 
@@ -138,6 +139,6 @@ export const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
       className={`[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${className}`}
     />
   );
-});
+};
 
 NumberInput.displayName = 'NumberInput';

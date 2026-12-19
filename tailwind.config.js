@@ -196,9 +196,12 @@ export default {
         sticky: '10',
         scrollbar: '15',
         panel: '20',
-        dropdown: '55',
+        floating: '30',
+        toolbar: '40',
         modal: '50',
+        dropdown: '55',
         tooltip: '60',
+        toast: '70',
       },
       transitionDuration: {
         instant: 'var(--dur-instant)',

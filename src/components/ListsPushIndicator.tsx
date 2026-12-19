@@ -7,7 +7,6 @@ import React, { useEffect, useRef } from 'react';
 import { useAppStore } from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { useDialog } from '../hooks/useDialog';
-import { useToastBottomObstacle } from '../hooks/useToastViewportOffset';
 
 /**
  * 全局 GitHub Lists 回写进度指示器。
@@ -28,9 +27,6 @@ export const ListsPushIndicator: React.FC = () => {
   const prevListsPushRef = useRef(listsPush);
   // 结束后延迟重置的定时器放在 ref 中，避免后续 store 写入触发 effect 重跑时被提前清除
   const resetTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const indicatorRef = useRef<HTMLDivElement | null>(null);
-
-  useToastBottomObstacle('lists-push', listsPush.isRunning, indicatorRef, 116);
 
   useEffect(() => () => clearTimeout(resetTimerRef.current), []);
 
@@ -66,7 +62,10 @@ export const ListsPushIndicator: React.FC = () => {
     : 0;
 
   return (
-    <div ref={indicatorRef} className="fixed bottom-4 right-4 z-[9999] w-80 max-w-[calc(100vw_-_2rem)] rounded-lg bg-floating p-3.5 shadow-elev-2">
+    <div
+      data-overlay-item="lists-push"
+      className="pointer-events-auto w-80 max-w-full rounded-lg border border-default bg-floating p-3.5 shadow-elev-2"
+    >
       <div className="mb-2 flex items-center justify-between gap-2">
         <span className="text-label font-medium text-foreground">
           {t('listsPushIndicator.pushing-categories-to-lists')}

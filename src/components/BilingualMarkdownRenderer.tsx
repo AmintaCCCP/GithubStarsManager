@@ -2,7 +2,7 @@ import { useT } from '../i18n/useT';
 import { languageDefinition } from '../i18n/languages';
 import type { AppLanguage } from '../i18n/languages';
 import { Button } from './ui/button';
-import { memo, useState, useRef, useCallback, useEffect, useImperativeHandle, forwardRef } from 'react';
+import { memo, useState, useRef, useCallback, useEffect, useImperativeHandle, type Ref } from 'react';
 import MarkdownRenderer from './MarkdownRenderer';
 import {
   scanDomForTranslation,
@@ -38,6 +38,7 @@ interface BilingualMarkdownRendererProps {
   onProgress?: (current: number, total: number) => void;
   onHeadingsTranslated?: (headings: { id: string; text: string }[]) => void;
   autoTranslate?: boolean;
+  ref?: Ref<BilingualMarkdownRendererHandle>;
 }
 
 const BILINGUAL_MODE_CSS = `
@@ -61,7 +62,7 @@ function decodeHtmlEntities(text: string): string {
   return textarea.value;
 }
 
-const BilingualMarkdownRenderer = forwardRef<BilingualMarkdownRendererHandle, BilingualMarkdownRendererProps>(({
+const BilingualMarkdownRenderer = ({
   markdown,
   baseUrl,
   headingIds,
@@ -74,7 +75,8 @@ const BilingualMarkdownRenderer = forwardRef<BilingualMarkdownRendererHandle, Bi
   onProgress,
   onHeadingsTranslated,
   autoTranslate = false,
-}, ref) => {
+  ref,
+}: BilingualMarkdownRendererProps) => {
   const t = useT('app');
   const containerRef = useRef<HTMLDivElement>(null);
   const segmentsRef = useRef<DomBlockSegment[]>([]);
@@ -418,7 +420,7 @@ const BilingualMarkdownRenderer = forwardRef<BilingualMarkdownRendererHandle, Bi
       )}
     </div>
   );
-});
+};
 
 BilingualMarkdownRenderer.displayName = 'BilingualMarkdownRenderer';
 
