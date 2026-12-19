@@ -82,7 +82,7 @@ export const BackToTop: React.FC = () => {
       size="icon"
       onClick={scrollToTop}
       className={`
-        fixed z-50
+        fixed z-floating
         flex size-9 items-center justify-center
         rounded-lg border-0 bg-floating text-secondary shadow-elev-2
         transition-[opacity,transform,background-color,color] duration-micro ease-out-subtle

@@ -192,6 +192,9 @@
   --app-header-height: 44px;
   --app-border-width: 1px;
   --app-header-offset: var(--app-header-height);
+  --app-bulk-toolbar-offset: 0px;
+  --app-overlay-dock-gap: 1rem;
+  --app-overlay-dock-bottom: calc(var(--app-overlay-dock-gap) + var(--app-bulk-toolbar-offset));
   --app-gutter-inline: clamp(1rem, 2vw, 1.75rem);
   --app-content-padding-block: 1.25rem;
   --app-content-padding-inline: var(--app-gutter-inline);
