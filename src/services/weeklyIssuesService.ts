@@ -26,10 +26,18 @@ import type {
   DiscoveryRepo,
   PaginatedDiscoveryRepositories,
   WeeklyIssueRef,
-  WeeklySyncStatus,
 } from '../types';
 import { logger } from './logger';
-import type { GitHubApiService, GitHubIssueListRead, GitHubRepoDetailRead } from './githubApi';
+import type { GitHubApiService, GitHubIssueListRead } from './githubApi';
+import {
+  createExclusiveSyncRunner,
+  enrichRepos,
+  isTimestampWithinWindow,
+  REPO_DETAIL_TTL_MS,
+  sleep,
+  UNAVAILABLE_RETRY_MS,
+  type DiscoverySyncStatusCallback,
+} from './discoverySyncShared';
 import {
   weeklyIssuesStorage,
   type WeeklyStoredIssue,
@@ -56,34 +64,15 @@ const ISSUE_PAGE_SIZE = 100;
 const CARD_PAGE_SIZE = 50;
 /** label 宽限窗口：每次增量多回看 7 天，覆盖"发布几天后才补加收录 label" */
 const LABEL_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
-/** 仓库详情的刷新周期：30 天内的快照视为新鲜 */
-const REPO_DETAIL_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-/** 不可用仓库（404/私有）的重试周期 */
-const UNAVAILABLE_RETRY_MS = 7 * 24 * 60 * 60 * 1000;
 /** 每轮刷新遍历做详情维护（过期快照/不可用重试）的仓库上限 */
 const MAINTENANCE_CAP = 30;
 /** 深度遍历单次（一次"加载更多"）最多拉取的 issue 页数 */
 const DEEP_WALK_MAX_PAGES = 10;
 /** 刷新遍历单次最多页数（since 窗口异常扩大时的保险丝） */
 const REFRESH_WALK_MAX_PAGES = 20;
-/** 60 秒内同步过则跳过刷新遍历（过滤器切换等签名变化触发的重刷走缓存） */
-const RECENT_SYNC_SKIP_MS = 60 * 1000;
 const ISSUE_LIST_THROTTLE_MS = 100;
-const REST_ENRICH_THROTTLE_MS = 80;
 
-type StatusCallback = ((status: WeeklySyncStatus | null) => void) | undefined;
-
-const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-const isAbortError = (error: unknown): boolean =>
-  (error instanceof Error && (error.name === 'AbortError' || error.message === 'Aborted')) ||
-  (typeof DOMException !== 'undefined' && error instanceof DOMException && error.name === 'AbortError');
-
-const isRateLimitError = (error: unknown): boolean =>
-  error instanceof Error && error.message.startsWith('GitHub API rate limit exceeded');
-
-const isTokenInvalidError = (error: unknown): boolean =>
-  error instanceof Error && error.message.includes('token expired or invalid');
+type StatusCallback = DiscoverySyncStatusCallback;
 
 /**
  * 从 issue 正文提取 GitHub 仓库 full_name。
@@ -228,89 +217,6 @@ export function refreshMaintenanceRepos(
     ...unavailableRetry.sort(bySubmissionDesc).slice(0, MAINTENANCE_CAP),
     ...stragglers.sort(bySubmissionDesc).slice(0, MAINTENANCE_CAP),
   ];
-}
-
-/** 把补全结果写回仓库映射（null = 不可用，标记时间供到期重试）。 */
-function applyEnrichmentResults(
-  details: Map<string, GitHubRepoDetailRead | null>,
-  repos: Map<string, WeeklyStoredRepo>,
-  changedRepoKeys: Set<string>,
-  fetchedAtIso: string,
-): void {
-  for (const [key, detail] of details) {
-    const repo = repos.get(key);
-    if (!repo) continue;
-    repo.lastFetchedAt = fetchedAtIso;
-    if (detail) repo.detail = detail;
-    changedRepoKeys.add(key);
-  }
-}
-
-/** REST 逐仓补全回退路径（GraphQL 不可用时），限流/鉴权错误直接上抛中止本轮。 */
-async function enrichReposViaRest(
-  api: GitHubApiService,
-  targets: WeeklyStoredRepo[],
-  changedRepoKeys: Set<string>,
-  onStatus: StatusCallback,
-  signal?: AbortSignal,
-): Promise<void> {
-  for (let i = 0; i < targets.length; i++) {
-    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-    const repo = targets[i];
-    const key = repo.fullName.toLowerCase();
-    const [owner, name] = key.split('/');
-    try {
-      const detail = await api.getRepositoryDetails(owner, name, signal);
-      repo.detail = detail;
-      repo.lastFetchedAt = new Date().toISOString();
-    } catch (error) {
-      if (isAbortError(error) || isRateLimitError(error) || isTokenInvalidError(error)) throw error;
-      // 404/410/其他 4xx：标记不可用，到期重试（makeRequest 已做过网络/5xx 重试）
-      logger.warn('weeklyIssues', `Repo details unavailable: ${repo.fullName}`, error);
-      repo.lastFetchedAt = new Date().toISOString();
-    }
-    changedRepoKeys.add(key);
-    onStatus?.({ phase: 'enriching', current: i + 1, total: targets.length });
-    await sleep(REST_ENRICH_THROTTLE_MS);
-  }
-}
-
-/** GraphQL 批量补全；部分批次失败时仅对未成功的仓库回退 REST。 */
-async function enrichRepos(
-  api: GitHubApiService,
-  targets: WeeklyStoredRepo[],
-  repos: Map<string, WeeklyStoredRepo>,
-  changedRepoKeys: Set<string>,
-  onStatus: StatusCallback,
-  signal?: AbortSignal,
-): Promise<void> {
-  if (targets.length === 0) return;
-  const total = targets.length;
-  onStatus?.({ phase: 'enriching', current: 0, total });
-  const fullNames = targets.map((repo) => repo.fullName);
-  const batchSize = 100;
-  const appliedKeys = new Set<string>();
-  try {
-    const details = await api.graphqlFetchRepositories(fullNames, {
-      signal,
-      batchSize,
-      onBatchDone: (doneBatches) => {
-        const done = Math.min(total, doneBatches * batchSize);
-        onStatus?.({ phase: 'enriching', current: done, total });
-      },
-    });
-    for (const [key, detail] of details) {
-      if (detail !== undefined) appliedKeys.add(key);
-    }
-    applyEnrichmentResults(details, repos, changedRepoKeys, new Date().toISOString());
-  } catch (error) {
-    if (isAbortError(error) || isRateLimitError(error) || isTokenInvalidError(error)) throw error;
-    logger.warn('weeklyIssues', 'GraphQL batch enrichment failed, falling back to REST', error);
-  }
-  const restTargets = targets.filter((repo) => !appliedKeys.has(repo.fullName.toLowerCase()));
-  if (restTargets.length > 0) {
-    await enrichReposViaRest(api, restTargets, changedRepoKeys, onStatus, signal);
-  }
 }
 
 /** 遍历共享的可变状态：issue/repo 内存映射、变更集合（累计 + 页级脏）。 */
@@ -488,36 +394,7 @@ const countProspectiveCards = (
   return count;
 };
 
-const isRecentlySynced = (lastSyncedAt: string | null): boolean =>
-  lastSyncedAt !== null
-  && Number.isFinite(Date.parse(lastSyncedAt))
-  && Date.now() - Date.parse(lastSyncedAt) < RECENT_SYNC_SKIP_MS;
-
-let syncAbortController: AbortController | null = null;
-let syncInFlight: Promise<void> | null = null;
-
-/** 互斥执行：新请求中止上一轮并等待其落盘结算后再开新一轮。 */
-async function runExclusiveSync(
-  body: (signal: AbortSignal) => Promise<void>,
-  onStatus: StatusCallback,
-): Promise<void> {
-  syncAbortController?.abort();
-  // 等待被中止轮次完成落盘，避免旧快照覆盖新一轮刚写入的结果
-  if (syncInFlight) await syncInFlight.catch(() => {});
-  const controller = new AbortController();
-  syncAbortController = controller;
-  const run = body(controller.signal);
-  syncInFlight = run.then(() => {}, () => {});
-  try {
-    await run;
-  } finally {
-    // 仅在仍持有同步权时清空状态，避免被中止的旧轮次清掉新一轮的进度显示
-    if (syncAbortController === controller) {
-      syncAbortController = null;
-      onStatus?.(null);
-    }
-  }
-}
+const syncRunner = createExclusiveSyncRunner();
 
 /** 补全 targets 并在 finally 中落盘（中途限流/中止也不丢已获取详情）。 */
 async function enrichAndPersist(
@@ -527,7 +404,12 @@ async function enrichAndPersist(
 ): Promise<void> {
   if (targets.length === 0) return;
   try {
-    await enrichRepos(ctx.api, targets, ctx.repos, ctx.changedRepoKeys, ctx.onStatus, signal);
+    await enrichRepos(ctx.api, targets, ctx.onStatus, {
+      loggerCategory: 'weeklyIssues',
+      changedRepoKeys: ctx.changedRepoKeys,
+      preserveDetailOnNull: true,
+      signal,
+    });
   } finally {
     await weeklyIssuesStorage.saveRepos(
       [...ctx.changedRepoKeys].map((key) => ctx.repos.get(key)!).filter(Boolean),
@@ -548,7 +430,7 @@ export async function syncWeeklyChannel(
   onStatus: StatusCallback,
 ): Promise<PaginatedDiscoveryRepositories> {
   const meta0 = await weeklyIssuesStorage.getSyncMeta();
-  const needsRefreshWalk = page <= 1 && !isRecentlySynced(meta0.lastSyncedAt);
+  const needsRefreshWalk = page <= 1 && !isTimestampWithinWindow(meta0.lastSyncedAt);
   // 刷新路径会在互斥体内重读仓库并自行评估深度遍历条件，这里跳过冗余的全量读取
   const needsDeepWalk = !needsRefreshWalk
     && !meta0.historyComplete
@@ -558,7 +440,7 @@ export async function syncWeeklyChannel(
   let finalRepos: Map<string, WeeklyStoredRepo> | null = null;
 
   if (needsRefreshWalk || needsDeepWalk) {
-    await runExclusiveSync(async (signal) => {
+    await syncRunner.run(async (signal) => {
       // 上一轮可能已落盘新数据，重读最新状态
       const meta = await weeklyIssuesStorage.getSyncMeta();
       const issues = await weeklyIssuesStorage.getAllIssues();
@@ -576,7 +458,7 @@ export async function syncWeeklyChannel(
         meta,
       };
 
-      if (page <= 1 && !isRecentlySynced(meta.lastSyncedAt)) {
+      if (page <= 1 && !isTimestampWithinWindow(meta.lastSyncedAt)) {
         // 水位损坏（不可解析）时退化为首次运行：避免 Date.parse → NaN 在
         // toISOString 处抛 RangeError 使频道永久无法刷新；走完首次遍历后
         // lastSyncedAt 会被合法时间戳覆盖，自动自愈

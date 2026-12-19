@@ -22,7 +22,6 @@ import type {
   DiscoveryRepo,
   PaginatedDiscoveryRepositories,
   TelegramFollow,
-  WeeklySyncStatus,
 } from '../types';
 import { logger } from './logger';
 import { backend, getBackendAuthHeaders } from './backendAdapter';
@@ -30,60 +29,35 @@ import { fetchTelegramChannelViaDesktop } from './electronProxy';
 import type { GitHubApiService } from './githubApi';
 import { extractRepoFullNames } from './weeklyIssuesService';
 import {
+  createExclusiveSyncRunner,
+  enrichRepos,
+  followsSignatureOf,
+  isAbortError,
+  isPersistenceError,
+  isRecentlySynced,
+  isStalledCursorError,
+  markPersistenceError,
+  markStalledCursorError,
+  reposNeedingDetail,
+  sleep,
+  type DiscoverySyncStatusCallback,
+} from './discoverySyncShared';
+import {
   telegramStorage,
   type TelegramStoredMessage,
   type TelegramStoredRepo,
   type TelegramSyncMeta,
 } from './telegramStorage';
 
+export { reposNeedingDetail };
+
 const TELEGRAM_CHANNEL: DiscoveryChannelId = 'telegram';
 /** 频道每页卡片数（UI 分页窗口） */
 export const TELEGRAM_CARD_PAGE_SIZE = 20;
 /** 逐频道抓取之间的节流间隔 */
 const CHANNEL_THROTTLE_MS = 500;
-const REST_ENRICH_THROTTLE_MS = 80;
-/** 仓库详情的刷新周期：30 天内的快照视为新鲜 */
-const REPO_DETAIL_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-/** 不可用仓库（404/私有）的重试周期 */
-const UNAVAILABLE_RETRY_MS = 7 * 24 * 60 * 60 * 1000;
-/** 60 秒内同步过则跳过 page 1 刷新遍历（重复触发走缓存；不拦加载更多） */
-const RECENT_SYNC_SKIP_MS = 60 * 1000;
 
-type StatusCallback = ((status: WeeklySyncStatus | null) => void) | undefined;
-
-const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-const isAbortError = (error: unknown): boolean =>
-  (error instanceof Error && (error.name === 'AbortError' || error.message === 'Aborted')) ||
-  (typeof DOMException !== 'undefined' && error instanceof DOMException && error.name === 'AbortError');
-
-const isRateLimitError = (error: unknown): boolean =>
-  error instanceof Error && error.message.startsWith('GitHub API rate limit exceeded');
-
-const isTokenInvalidError = (error: unknown): boolean =>
-  error instanceof Error && error.message.includes('token expired or invalid');
-
-/** 持久化失败标记：saveSyncBatch 拒绝必须中止整轮，不能按频道抓取失败跳过。 */
-const markPersistenceError = (error: unknown): unknown => {
-  if (error instanceof Error) {
-    (error as Error & { isPersistenceError?: boolean }).isPersistenceError = true;
-  }
-  return error;
-};
-
-const isPersistenceError = (error: unknown): boolean =>
-  error instanceof Error && (error as Error & { isPersistenceError?: boolean }).isPersistenceError === true;
-
-/** 分页游标未前进：不能当普通抓取失败跳过，否则 hasMore 会永远为 true。 */
-const markStalledCursorError = (error: unknown): unknown => {
-  if (error instanceof Error) {
-    (error as Error & { isStalledCursorError?: boolean }).isStalledCursorError = true;
-  }
-  return error;
-};
-
-const isStalledCursorError = (error: unknown): boolean =>
-  error instanceof Error && (error as Error & { isStalledCursorError?: boolean }).isStalledCursorError === true;
+type StatusCallback = DiscoverySyncStatusCallback;
 
 export const isValidTelegramChannel = (channel: string): boolean =>
   /^[A-Za-z0-9_]{3,64}$/.test(channel);
@@ -268,91 +242,6 @@ export function ingestFeedMessages(
   return { newMessages, pendingRepoKeys };
 }
 
-/** 需要补全/维护详情的仓库：新触达（从未拉过）、过期快照、到期重试的不可用仓库。 */
-export function reposNeedingDetail(
-  repos: Map<string, TelegramStoredRepo>,
-  touchedKeys: Set<string>,
-  nowMs: number,
-): TelegramStoredRepo[] {
-  const targets: TelegramStoredRepo[] = [];
-  for (const key of touchedKeys) {
-    const repo = repos.get(key);
-    if (!repo) continue;
-    if (!repo.lastFetchedAt) {
-      targets.push(repo);
-    } else if (repo.detail) {
-      if (nowMs - Date.parse(repo.lastFetchedAt) > REPO_DETAIL_TTL_MS) targets.push(repo);
-    } else if (nowMs - Date.parse(repo.lastFetchedAt) > UNAVAILABLE_RETRY_MS) {
-      targets.push(repo);
-    }
-  }
-  return targets;
-}
-
-/** REST 逐仓补全回退路径（GraphQL 不可用时），限流/鉴权错误直接上抛中止本轮。 */
-async function enrichReposViaRest(
-  api: GitHubApiService,
-  targets: TelegramStoredRepo[],
-  onStatus: StatusCallback,
-  signal?: AbortSignal,
-): Promise<void> {
-  for (let i = 0; i < targets.length; i++) {
-    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-    const repo = targets[i];
-    const [owner, name] = repo.fullName.split('/');
-    try {
-      repo.detail = await api.getRepositoryDetails(owner, name, signal);
-      repo.lastFetchedAt = new Date().toISOString();
-    } catch (error) {
-      if (isAbortError(error) || isRateLimitError(error) || isTokenInvalidError(error)) throw error;
-      // 404/410/其他 4xx：标记不可用，到期重试（makeRequest 已做过网络/5xx 重试）
-      logger.warn('telegram', `Repo details unavailable: ${repo.fullName}`, error);
-      repo.lastFetchedAt = new Date().toISOString();
-    }
-    onStatus?.({ phase: 'enriching', current: i + 1, total: targets.length });
-    await sleep(REST_ENRICH_THROTTLE_MS);
-  }
-}
-
-/** GraphQL 批量补全；部分批次失败时仅对未成功的仓库回退 REST。 */
-async function enrichRepos(
-  api: GitHubApiService,
-  targets: TelegramStoredRepo[],
-  onStatus: StatusCallback,
-  signal?: AbortSignal,
-): Promise<void> {
-  if (targets.length === 0) return;
-  const total = targets.length;
-  onStatus?.({ phase: 'enriching', current: 0, total });
-  const fullNames = targets.map((repo) => repo.fullName);
-  const appliedKeys = new Set<string>();
-  try {
-    const details = await api.graphqlFetchRepositories(fullNames, {
-      signal,
-      batchSize: 100,
-      onBatchDone: (doneBatches) => {
-        const done = Math.min(total, doneBatches * 100);
-        onStatus?.({ phase: 'enriching', current: done, total });
-      },
-    });
-    const fetchedAtIso = new Date().toISOString();
-    for (const [key, detail] of details) {
-      const repo = targets.find((repo) => repo.fullName.toLowerCase() === key);
-      if (!repo) continue;
-      if (detail !== undefined) appliedKeys.add(key);
-      repo.lastFetchedAt = fetchedAtIso;
-      repo.detail = detail ?? null;
-    }
-  } catch (error) {
-    if (isAbortError(error) || isRateLimitError(error) || isTokenInvalidError(error)) throw error;
-    logger.warn('telegram', 'GraphQL batch enrichment failed, falling back to REST', error);
-  }
-  const restTargets = targets.filter((repo) => !appliedKeys.has(repo.fullName.toLowerCase()));
-  if (restTargets.length > 0) {
-    await enrichReposViaRest(api, restTargets, onStatus, signal);
-  }
-}
-
 /** 由已补全详情的仓库构建频道卡片（未补全详情的条目暂不展示）。 */
 export function buildTelegramDiscoveryRepos(
   messages: Map<string, TelegramStoredMessage>,
@@ -385,69 +274,15 @@ export function buildTelegramDiscoveryRepos(
   return list;
 }
 
-let syncAbortController: AbortController | null = null;
-let syncInFlight: Promise<void> | null = null;
+const syncRunner = createExclusiveSyncRunner();
 
 /**
  * 中止并等待当前正在运行的 Telegram 频道同步完成。
  * 主要用于数据管理面板清理缓存前调用，防止并发写入导致清理后脏数据重新落盘。
  */
-export async function abortTelegramSync(): Promise<void> {
-  syncAbortController?.abort();
-  if (syncInFlight) {
-    await syncInFlight.catch(() => {});
-  }
+export function abortTelegramSync(): Promise<void> {
+  return syncRunner.abort();
 }
-
-/** 互斥执行：先登记新一轮再等待旧轮，避免重叠请求并发执行 body。 */
-async function runExclusiveSync(
-  body: (signal: AbortSignal) => Promise<void>,
-  onStatus: StatusCallback,
-): Promise<void> {
-  const controller = new AbortController();
-  const prev = syncInFlight;
-  const prevController = syncAbortController;
-  let resolveSlot: () => void = () => {};
-  const slot = new Promise<void>((resolve) => { resolveSlot = resolve; });
-  // 先登记：后续请求等待的是本轮 slot，不会与本轮同时进入 body
-  syncAbortController = controller;
-  syncInFlight = slot;
-  prevController?.abort();
-  // 等待被中止轮次完成落盘，避免旧快照覆盖新一轮刚写入的结果
-  if (prev) await prev.catch(() => {});
-  // 等待期间可能已被更新的请求取代：直接退出，不执行 body
-  if (syncAbortController !== controller) {
-    resolveSlot();
-    return;
-  }
-  const run = body(controller.signal);
-  try {
-    await run;
-  } finally {
-    resolveSlot();
-    // 仅在仍持有同步权时清空状态，避免被中止的旧轮次清掉新一轮的进度显示
-    if (syncAbortController === controller) {
-      syncAbortController = null;
-      syncInFlight = null;
-      onStatus?.(null);
-    }
-  }
-}
-
-/**
- * 60 秒水位需同时满足：时间在窗口内 + 关注列表签名一致。
- * 只看时间戳会让"同步后 60 秒内新添加的关注"被跳过、直到窗口结束才被抓取。
- * 水位只用于 page 1 刷新去抖；"加载更多"每点击一次就该翻一页，不受它拦截。
- */
-const isRecentlySynced = (meta: TelegramSyncMeta, signature: string): boolean =>
-  meta.followsSignature === signature
-  && meta.lastSyncedAt !== null
-  && Number.isFinite(Date.parse(meta.lastSyncedAt))
-  && Date.now() - Date.parse(meta.lastSyncedAt) < RECENT_SYNC_SKIP_MS;
-
-/** 关注列表签名：规范化频道名排序拼接（大小写不敏感去重后的集合身份） */
-const followsSignatureOf = (channels: string[]): string =>
-  [...new Set(channels.map((channel) => channel.toLowerCase()))].sort().join(',');
 
 /** 仍有历史页可拉的频道（pages 无记录视为未翻过页） */
 const channelsWithMore = (meta: TelegramSyncMeta, channels: string[]): string[] =>
@@ -547,7 +382,7 @@ export async function syncTelegramChannel(
   }
 
   if (needsSync) {
-    await runExclusiveSync(async (signal) => {
+    await syncRunner.run(async (signal) => {
       // 上一轮可能已落盘新数据，重读最新状态
       const meta = await telegramStorage.getSyncMeta();
       if (page <= 1 && isRecentlySynced(meta, signature)) return;
@@ -591,7 +426,10 @@ export async function syncTelegramChannel(
         .map((key) => repos.get(key))
         .filter((repo): repo is TelegramStoredRepo => Boolean(repo));
       try {
-        await enrichRepos(api, enrichTargets, onStatus, signal);
+        await enrichRepos(api, enrichTargets, onStatus, {
+          loggerCategory: 'telegram',
+          signal,
+        });
         // 成功路径：详情与水位同一事务提交——若失败回滚，下轮会重抓而不是
         // 带着新水位跳过、把缺详情的仓库晾到 TTL 才补
         meta.lastSyncedAt = new Date().toISOString();
