@@ -11,10 +11,6 @@ import * as cardActionsModule from '../features/repositories/hooks/useRepository
 import { useAppStore } from '../store/useAppStore';
 import type { Category, Release, Repository } from '../types';
 
-vi.mock('./FloatingTooltip', () => ({
-  FloatingTooltip: () => null,
-}));
-
 vi.mock('./RepositoryEditModal', () => ({
   RepositoryEditModal: () => null,
 }));
