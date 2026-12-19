@@ -512,8 +512,16 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     [sections],
   );
 
-  const resolvedActiveSectionItem = sectionById.get(activeSection) ?? sections[0];
+  const normalizedActiveSection = resolveAvailableSettingsTarget(activeSection, showNetwork).section;
+  const resolvedActiveSectionItem =
+    sectionById.get(normalizedActiveSection) ?? sections[0];
   const resolvedActiveSection = resolvedActiveSectionItem.id;
+
+  useEffect(() => {
+    if (activeSection !== resolvedActiveSection) {
+      setActiveSection(resolvedActiveSection);
+    }
+  }, [activeSection, resolvedActiveSection]);
 
   const activeSubTab: SettingsSubTabId | undefined = useMemo(() => {
     const subTabs = resolvedActiveSectionItem.subTabs;

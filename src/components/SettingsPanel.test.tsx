@@ -384,6 +384,30 @@ describe('SettingsPanel legacy tab routing, pending tab and event navigation', (
     expect(window.location.hash).toBe('#/settings?tab=diagnostics');
   });
 
+  it('运行时隐藏网络分区时将已激活的 network 归一化到诊断日志且恢复后不再跳回', async () => {
+    hookState.backendAvailable = true;
+    const { rerender } = render(<SettingsPanel isOpen />);
+
+    const sidebar = getSidebar() as HTMLElement;
+    fireEvent.click(within(sidebar).getByRole('tab', { name: '网络设置' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('NetworkPanel-content')).toBeTruthy();
+    });
+
+    hookState.backendAvailable = false;
+    rerender(<SettingsPanel isOpen />);
+    await waitFor(() => {
+      expect(screen.getByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
+    });
+    expect(screen.queryByTestId('GeneralPanel-content')).toBeNull();
+    expect(screen.queryByTestId('NetworkPanel-content')).toBeNull();
+
+    hookState.backendAvailable = true;
+    rerender(<SettingsPanel isOpen />);
+    expect(screen.getByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
+    expect(screen.queryByTestId('NetworkPanel-content')).toBeNull();
+  });
+
   it('gsm:navigate-to-settings-tab 事件继续生效', async () => {
     render(<SettingsPanel isOpen />);
 
