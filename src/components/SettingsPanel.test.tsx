@@ -346,6 +346,44 @@ describe('SettingsPanel legacy tab routing, pending tab and event navigation', (
     expect(within(diagnosticsPanel).queryByRole('tablist')).toBeNull();
   });
 
+  it('隐藏网络分区时 tab=network 回落到诊断日志且不残留隐藏分区状态', async () => {
+    window.history.replaceState(null, '', '/#/settings?tab=network');
+    const { rerender } = render(<SettingsPanel isOpen />);
+
+    expect(screen.getByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
+    expect(screen.queryByTestId('NetworkPanel-content')).toBeNull();
+    const sidebar = getSidebar() as HTMLElement;
+    expect(within(sidebar).getByRole('tab', { name: '诊断' }).getAttribute('aria-selected')).toBe('true');
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent('gsm:navigate-to-settings-tab', {
+          detail: { tab: 'network' },
+        }),
+      );
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
+    });
+    expect(window.location.hash).toBe('#/settings?tab=diagnostics');
+
+    hookState.backendAvailable = true;
+    rerender(<SettingsPanel isOpen />);
+    expect(screen.getByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
+    expect(screen.queryByTestId('NetworkPanel-content')).toBeNull();
+    expect(within(getSidebar() as HTMLElement).getByRole('tab', { name: '网络设置' })).toBeTruthy();
+  });
+
+  it('隐藏网络分区时待处理 network 导航回落到诊断日志', async () => {
+    sessionStorage.setItem('gsm:pending-settings-tab', 'network');
+    render(<SettingsPanel isOpen />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
+    });
+    expect(window.location.hash).toBe('#/settings?tab=diagnostics');
+  });
+
   it('gsm:navigate-to-settings-tab 事件继续生效', async () => {
     render(<SettingsPanel isOpen />);
 

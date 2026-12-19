@@ -1489,6 +1489,14 @@ button.ui-switch[data-state='checked'] .ui-switch-thumb {
     overflow: hidden;
   }
 
+  /* Keep desktop search results reachable in short viewports. */
+  .context-sidebar[data-context-sidebar='settings'] [role='listbox'] {
+    max-height: min(
+      12rem,
+      calc(100dvh - var(--app-header-offset) - var(--app-sidebar-head-min-height) - 6.5rem)
+    );
+  }
+
   .app-category-sidebar-shell > .linear-sidebar {
     display: flex;
     height: 100%;

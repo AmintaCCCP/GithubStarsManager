@@ -51,6 +51,7 @@ import {
   VALID_SETTINGS_TABS,
   resolveSettingsTabTarget,
   type ConsolidatedSettingsSectionId,
+  type ResolvedSettingsTabTarget,
   type SettingsSubTabId,
   type SettingsTabId,
 } from '../utils/webHashRoute';
@@ -120,6 +121,18 @@ interface SettingsSearchInputProps {
   clearLabel: string;
   className?: string;
 }
+
+const resolveAvailableSettingsTarget = (
+  tabId: SettingsTabId,
+  showNetwork: boolean,
+): ResolvedSettingsTabTarget => {
+  const target = resolveSettingsTabTarget(tabId);
+  // Legacy deep links to the hidden network section fall back to diagnostics logs.
+  if (target.section === 'network' && !showNetwork) {
+    return { section: 'diagnostics' };
+  }
+  return target;
+};
 
 const SettingsSearchInput: React.FC<SettingsSearchInputProps> = ({
   value,
@@ -336,10 +349,10 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   const initialTarget = useMemo(() => {
     if (!isModal) {
       const fromHash = readSettingsTabFromHash();
-      if (fromHash) return resolveSettingsTabTarget(fromHash);
+      if (fromHash) return resolveAvailableSettingsTarget(fromHash, showNetwork);
     }
     return { section: 'general' as ConsolidatedSettingsSectionId };
-  }, [isModal]);
+  }, [isModal, showNetwork]);
 
   const [activeSection, setActiveSection] = useState<ConsolidatedSettingsSectionId>(
     initialTarget.section,
@@ -527,7 +540,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         syncHash: true,
       },
     ) => {
-      const target = resolveSettingsTabTarget(tabId);
+      const target = resolveAvailableSettingsTarget(tabId, showNetwork);
       const targetSectionItem = sectionById.get(target.section) ?? sections[0];
       const nextSection = targetSectionItem.id;
       const validSubTab =
@@ -558,7 +571,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         }
       }
     },
-    [sectionById, sections, resolvedActiveSection, activeSubTab, dataSubSection, isModal],
+    [sectionById, sections, resolvedActiveSection, activeSubTab, dataSubSection, isModal, showNetwork],
   );
 
   const handleSelectSection = useCallback(
