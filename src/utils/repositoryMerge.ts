@@ -93,6 +93,9 @@ export function mergeRepositoriesPreservingLocalMetadata(
     if (incomingRepository.tags_display !== undefined) {
       mergedRepository.tags_display = incomingRepository.tags_display;
     }
+    if (incomingRepository.subscribed_to_releases !== undefined) {
+      mergedRepository.subscribed_to_releases = incomingRepository.subscribed_to_releases;
+    }
 
     return mergedRepository;
   });

@@ -785,4 +785,154 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
     expect(state.releaseSourceSettings.watchCustomReleaseRepos[0].has_fetched_releases).toBe(true);
     expect(state.releaseSourceSettings.customReleaseRepos[0].has_fetched_releases).toBe(true);
   });
+
+  it('inserts newly hydrated releases returned only in latestReleases instead of dropping them (Issue #712)', async () => {
+    const alpha = makeRepo(1, 'alpha', 'owner/alpha', {
+      subscribed_to_releases: true,
+      has_fetched_releases: true,
+      last_release_fetch_time: '2026-08-25T00:00:00.000Z',
+    });
+    const hydratedRelease = makeRelease(950, alpha, {
+      tag_name: 'v1.0.0',
+      published_at: '2026-08-20T00:00:00.000Z',
+    });
+
+    useAppStore.setState({
+      githubToken: 'token',
+      repositories: [alpha],
+      searchResults: [alpha],
+      releaseSubscriptions: new Set([alpha.id]),
+      releases: [],
+    });
+
+    githubApiMocks.getMultipleRepositoryReleases.mockResolvedValueOnce({
+      releases: [],
+      latestReleases: [hydratedRelease],
+      failedRepos: [],
+    });
+
+    const { result } = renderHook(() => useReleaseTimelineActions());
+    await act(async () => {
+      await result.current.handleRefresh();
+    });
+
+    expect(useAppStore.getState().releases.map(r => r.id)).toEqual([950]);
+  });
+
+  it('clears has_fetched_releases and last_release_fetch_time on scoped unsubscribe and restores them on rollback (Issue #712)', async () => {
+    const alpha = makeRepo(1, 'alpha', 'owner/alpha', {
+      subscribed_to_releases: true,
+      has_fetched_releases: true,
+      last_release_fetch_time: '2026-08-20T00:00:00.000Z',
+    });
+    const alphaWatch = {
+      ...createCustomReleaseRepository('owner/alpha', WATCH_CUSTOM_RELEASE_SOURCE_ID)!,
+      has_fetched_releases: true,
+      last_release_fetch_time: '2026-08-20T00:00:00.000Z',
+    };
+    const alphaRelease = makeRelease(960, alpha);
+
+    useAppStore.setState({
+      githubToken: 'token',
+      repositories: [alpha],
+      searchResults: [alpha],
+      releaseSubscriptions: new Set([alpha.id]),
+      releases: [alphaRelease],
+      releaseSourceSettings: {
+        enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, WATCH_CUSTOM_RELEASE_SOURCE_ID],
+        watchCustomReleaseRepos: [alphaWatch],
+        customReleaseRepos: [],
+      },
+    });
+
+    let rejectSync!: (err: Error) => void;
+    vi.mocked(forceSyncToBackend).mockImplementationOnce(
+      () => new Promise<void>((_resolve, reject) => {
+        rejectSync = reject;
+      }),
+    );
+
+    const { result } = renderHook(() => useReleaseTimelineActions());
+    let pending!: Promise<boolean>;
+    act(() => {
+      pending = result.current.handleUnsubscribeReleaseSource(alpha, [
+        STARRED_RELEASE_SOURCE_ID,
+        WATCH_CUSTOM_RELEASE_SOURCE_ID,
+      ]);
+    });
+
+    await waitFor(() => expect(forceSyncToBackend).toHaveBeenCalledTimes(1));
+
+    // Optimistic state clears fetch watermarks
+    const optimisticRepo = useAppStore.getState().repositories.find(r => r.id === alpha.id);
+    expect(optimisticRepo?.subscribed_to_releases).toBe(false);
+    expect(optimisticRepo?.has_fetched_releases).toBe(false);
+    expect(optimisticRepo?.last_release_fetch_time).toBeUndefined();
+    const optimisticWatch = useAppStore.getState().releaseSourceSettings.watchCustomReleaseRepos[0];
+    expect(optimisticWatch.release_hidden).toBe(true);
+    expect(optimisticWatch.has_fetched_releases).toBe(false);
+    expect(optimisticWatch.last_release_fetch_time).toBeUndefined();
+
+    // Rollback restores original watermarks
+    rejectSync(new Error('backend offline'));
+    const ok = await act(async () => pending);
+    expect(ok).toBe(false);
+
+    const restoredRepo = useAppStore.getState().repositories.find(r => r.id === alpha.id);
+    expect(restoredRepo?.subscribed_to_releases).toBe(true);
+    expect(restoredRepo?.has_fetched_releases).toBe(true);
+    expect(restoredRepo?.last_release_fetch_time).toBe('2026-08-20T00:00:00.000Z');
+    const restoredWatch = useAppStore.getState().releaseSourceSettings.watchCustomReleaseRepos[0];
+    expect(restoredWatch.release_hidden).toBeUndefined();
+    expect(restoredWatch.has_fetched_releases).toBe(true);
+    expect(restoredWatch.last_release_fetch_time).toBe('2026-08-20T00:00:00.000Z');
+  });
+
+  it('performs an initial fetch after unsubscribe and re-subscribe (Issue #712)', async () => {
+    const alpha = makeRepo(1, 'alpha', 'owner/alpha', {
+      subscribed_to_releases: true,
+      has_fetched_releases: true,
+      last_release_fetch_time: '2026-08-25T00:00:00.000Z',
+    });
+    const alphaRelease = makeRelease(970, alpha);
+
+    useAppStore.setState({
+      githubToken: 'token',
+      repositories: [alpha],
+      searchResults: [alpha],
+      releaseSubscriptions: new Set([alpha.id]),
+      releases: [alphaRelease],
+    });
+
+    vi.mocked(forceSyncToBackend).mockResolvedValue(undefined);
+    githubApiMocks.getMultipleRepositoryReleases.mockResolvedValueOnce({
+      releases: [alphaRelease],
+      latestReleases: [alphaRelease],
+      failedRepos: [],
+    });
+
+    const { result } = renderHook(() => useReleaseTimelineActions());
+    await act(async () => {
+      await result.current.handleUnsubscribeReleaseSource(alpha, [STARRED_RELEASE_SOURCE_ID]);
+    });
+
+    expect(useAppStore.getState().releases).toEqual([]);
+    expect(useAppStore.getState().repositories[0].has_fetched_releases).toBe(false);
+    expect(useAppStore.getState().repositories[0].last_release_fetch_time).toBeUndefined();
+
+    // Re-subscribe via single-repo toggle and refresh
+    act(() => {
+      useAppStore.getState().toggleReleaseSubscription(alpha.id);
+    });
+    await act(async () => {
+      await result.current.handleRefresh();
+    });
+
+    expect(githubApiMocks.getMultipleRepositoryReleases).toHaveBeenCalledTimes(1);
+    const [fetchedRepos, options] = githubApiMocks.getMultipleRepositoryReleases.mock.calls[0];
+    expect(fetchedRepos[0].has_fetched_releases).toBe(false);
+    expect(fetchedRepos[0].last_release_fetch_time).toBeUndefined();
+    expect(options.localReleaseIdsByRepo).toBeInstanceOf(Map);
+    expect(useAppStore.getState().releases.map(r => r.id)).toEqual([970]);
+  });
 });
