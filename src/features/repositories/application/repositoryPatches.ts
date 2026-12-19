@@ -148,4 +148,5 @@ export const setReleaseSubscriptionMarker = (
 ): Repository => ({
   ...repository,
   subscribed_to_releases: subscribed,
+  ...(subscribed ? {} : { has_fetched_releases: false, last_release_fetch_time: undefined }),
 });

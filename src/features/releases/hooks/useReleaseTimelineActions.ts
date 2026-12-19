@@ -37,6 +37,8 @@ interface ScopedUnsubscribeRollbackRecord {
   starredRepoRollback?: {
     repoId: number;
     previousSubscribedToReleases: boolean | undefined;
+    previousHasFetchedReleases: boolean | undefined;
+    previousLastReleaseFetchTime: string | undefined;
   };
   removedSubscriptionId?: number;
   watchEntryRollback?: ScopedWatchEntryRollback;
@@ -71,16 +73,20 @@ const findEntryRollback = (
   return index !== -1 ? { entry: { ...list[index] }, index } : undefined;
 };
 
-const patchSubscribedRepoInList = (
+const patchStarredRepoRollbackInList = (
   list: Repository[],
-  repoId: number,
-  previousSubscribedToReleases: boolean | undefined,
+  rollback: NonNullable<ScopedUnsubscribeRollbackRecord['starredRepoRollback']>,
 ): Repository[] => {
   let changed = false;
   const next = list.map((repo) => {
-    if (repo.id !== repoId) return repo;
+    if (repo.id !== rollback.repoId) return repo;
     changed = true;
-    return { ...repo, subscribed_to_releases: previousSubscribedToReleases };
+    return {
+      ...repo,
+      subscribed_to_releases: rollback.previousSubscribedToReleases,
+      has_fetched_releases: rollback.previousHasFetchedReleases,
+      last_release_fetch_time: rollback.previousLastReleaseFetchTime,
+    };
   });
   return changed ? next : list;
 };
@@ -102,11 +108,9 @@ const computeWorkspaceRollbackPatch = (
   const patch: WorkspaceRollbackPatch = {};
 
   if (record.starredRepoRollback) {
-    const { repoId, previousSubscribedToReleases } = record.starredRepoRollback;
-    const nextRepositories = patchSubscribedRepoInList(
+    const nextRepositories = patchStarredRepoRollbackInList(
       target.repositories,
-      repoId,
-      previousSubscribedToReleases,
+      record.starredRepoRollback,
     );
     if (nextRepositories !== target.repositories) {
       patch.repositories = nextRepositories;
@@ -134,7 +138,12 @@ const computeWorkspaceRollbackPatch = (
       if (existingIdx !== -1) {
         watchCustomReleaseRepos = watchCustomReleaseRepos.map((item, idx) =>
           idx === existingIdx
-            ? { ...item, release_hidden: entry.release_hidden }
+            ? {
+                ...item,
+                release_hidden: entry.release_hidden,
+                has_fetched_releases: entry.has_fetched_releases,
+                last_release_fetch_time: entry.last_release_fetch_time,
+              }
             : item,
         );
       } else if (action === 'remove') {
@@ -254,22 +263,19 @@ const applyScopedUnsubscribeRollback = (record: ScopedUnsubscribeRollbackRecord)
     };
 
     if (record.starredRepoRollback) {
-      const { repoId, previousSubscribedToReleases } = record.starredRepoRollback;
       if (Array.isArray(current.searchResults)) {
-        const nextSearchResults = patchSubscribedRepoInList(
+        const nextSearchResults = patchStarredRepoRollbackInList(
           current.searchResults,
-          repoId,
-          previousSubscribedToReleases,
+          record.starredRepoRollback,
         );
         if (nextSearchResults !== current.searchResults) {
           nextState.searchResults = nextSearchResults;
         }
       }
       if (current.similarView) {
-        const nextSimilarResults = patchSubscribedRepoInList(
+        const nextSimilarResults = patchStarredRepoRollbackInList(
           current.similarView.similarResults,
-          repoId,
-          previousSubscribedToReleases,
+          record.starredRepoRollback,
         );
         if (nextSimilarResults !== current.similarView.similarResults) {
           nextState.similarView = {
@@ -298,17 +304,29 @@ const applyScopedUnsubscribeRollback = (record: ScopedUnsubscribeRollbackRecord)
   });
 };
 
-const buildLocalLatestReleasesByRepo = (
+const buildLocalReleaseIndex = (
   releases: Release[],
   includePreRelease: boolean,
-): Map<string, LocalReleaseSnapshot> => {
+): {
+  localLatestReleasesByRepo: Map<string, LocalReleaseSnapshot>;
+  localReleaseIdsByRepo: Map<string, Set<number>>;
+} => {
   const latestByRepo = new Map<string, LocalReleaseSnapshot>();
   const latestTimeByRepo = new Map<string, number>();
+  const idsByRepo = new Map<string, Set<number>>();
 
   for (const release of releases) {
     if (!includePreRelease && release.prerelease) continue;
     const repoKey = normalizeRepoKey(release.repository.full_name);
     if (!repoKey) continue;
+
+    let repoIds = idsByRepo.get(repoKey);
+    if (!repoIds) {
+      repoIds = new Set<number>();
+      idsByRepo.set(repoKey, repoIds);
+    }
+    repoIds.add(release.id);
+
     const publishedMs = Date.parse(release.published_at);
     const normalizedTime = Number.isNaN(publishedMs) ? -Infinity : publishedMs;
     const existingTime = latestTimeByRepo.get(repoKey);
@@ -324,7 +342,10 @@ const buildLocalLatestReleasesByRepo = (
     }
   }
 
-  return latestByRepo;
+  return {
+    localLatestReleasesByRepo: latestByRepo,
+    localReleaseIdsByRepo: idsByRepo,
+  };
 };
 
 /**
@@ -368,10 +389,13 @@ export const useReleaseTimelineActions = () => {
     setReleaseIsRefreshing(true);
     try {
       const githubApi = createGitHubApiService(githubToken);
-      const localLatestReleasesByRepo = buildLocalLatestReleasesByRepo(currentState.releases, includePreRelease);
+      const { localLatestReleasesByRepo, localReleaseIdsByRepo } = buildLocalReleaseIndex(
+        currentState.releases,
+        includePreRelease,
+      );
       const { releases: newReleases, latestReleases, failedRepos } = await githubApi.getMultipleRepositoryReleases(
         subscribedRepos,
-        { includePreRelease, refreshExistingAssets: true, localLatestReleasesByRepo },
+        { includePreRelease, refreshExistingAssets: true, localLatestReleasesByRepo, localReleaseIdsByRepo },
       );
       const stateAfterFetch = useAppStore.getState();
       if (accountIdKey(stateAfterFetch.user) !== accountIdKey(currentState.user)) {
@@ -445,13 +469,21 @@ export const useReleaseTimelineActions = () => {
       );
       const existingReleases = latestState.releases;
       const existingReleaseIds = new Set(existingReleases.map(item => item.id));
-      const actuallyNewReleases = newReleases.filter(
-        release => !existingReleaseIds.has(release.id)
-          && activeRepoKeys.has(normalizeRepoKey(release.repository.full_name)),
-      );
+      const actuallyNewById = new Map<number, Release>();
+      for (const release of newReleases) {
+        if (!existingReleaseIds.has(release.id) && activeRepoKeys.has(normalizeRepoKey(release.repository.full_name))) {
+          actuallyNewById.set(release.id, release);
+        }
+      }
       const activeLatestReleases = (latestReleases || []).filter(
         release => activeRepoKeys.has(normalizeRepoKey(release.repository.full_name)),
       );
+      for (const latest of activeLatestReleases) {
+        if (!existingReleaseIds.has(latest.id) && !actuallyNewById.has(latest.id)) {
+          actuallyNewById.set(latest.id, latest);
+        }
+      }
+      const actuallyNewReleases = Array.from(actuallyNewById.values());
       const updatedReleases = findReleasesWithChangedAssets(activeLatestReleases, existingReleases);
       if (actuallyNewReleases.length > 0) addReleases(actuallyNewReleases);
       if (updatedReleases.length > 0) upsertReleases(updatedReleases);
@@ -513,11 +545,18 @@ export const useReleaseTimelineActions = () => {
         record.starredRepoRollback = {
           repoId: starredRepo.id,
           previousSubscribedToReleases: starredRepo.subscribed_to_releases,
+          previousHasFetchedReleases: starredRepo.has_fetched_releases,
+          previousLastReleaseFetchTime: starredRepo.last_release_fetch_time,
         };
         if (stateBeforeMutation.releaseSubscriptions.has(starredRepo.id)) {
           record.removedSubscriptionId = starredRepo.id;
         }
-        state.updateRepository({ ...starredRepo, subscribed_to_releases: false });
+        state.updateRepository({
+          ...starredRepo,
+          subscribed_to_releases: false,
+          has_fetched_releases: false,
+          last_release_fetch_time: undefined,
+        });
         state.batchUnsubscribeReleases([starredRepo.id]);
       } else if (stateBeforeMutation.releaseSubscriptions.has(repository.id)) {
         record.removedSubscriptionId = repository.id;
@@ -534,7 +573,11 @@ export const useReleaseTimelineActions = () => {
         record.watchEntryRollback = { ...watchEntry, action: watchAction };
       }
       if (watchAction === 'hide') {
-        state.updateReleaseSourceRepository(WATCH_CUSTOM_RELEASE_SOURCE_ID, repository.full_name, { release_hidden: true });
+        state.updateReleaseSourceRepository(WATCH_CUSTOM_RELEASE_SOURCE_ID, repository.full_name, {
+          release_hidden: true,
+          has_fetched_releases: false,
+          last_release_fetch_time: undefined,
+        });
       } else {
         state.removeReleaseSourceRepository(WATCH_CUSTOM_RELEASE_SOURCE_ID, repository.full_name);
       }
