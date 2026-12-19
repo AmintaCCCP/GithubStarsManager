@@ -96,6 +96,26 @@ describe('useWebHashRouting', () => {
     window.removeEventListener(NAVIGATE_SETTINGS_TAB_EVENT, listener);
   });
 
+  it('keeps hash rewritten by navigation listener during initial settings restore', () => {
+    const listener = () => {
+      syncSettingsTabHash('diagnostics', 'replace');
+    };
+    window.addEventListener(NAVIGATE_SETTINGS_TAB_EVENT, listener);
+    window.history.replaceState(null, '', '/#/settings?tab=network');
+
+    renderHook(() =>
+      useWebHashRouting({
+        hasHydrated: true,
+        isAuthenticated: true,
+        currentView: 'repositories',
+        selectedCategory: 'all',
+      })
+    );
+
+    expect(window.location.hash).toBe('#/settings?tab=diagnostics');
+    window.removeEventListener(NAVIGATE_SETTINGS_TAB_EVENT, listener);
+  });
+
   it('pushes hash history entries when view changes in-app and responds to hashchange', () => {
     const pushSpy = vi.spyOn(window.history, 'pushState');
 
