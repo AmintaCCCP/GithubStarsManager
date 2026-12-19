@@ -8,10 +8,7 @@ const SheetTrigger = DialogPrimitive.Trigger;
 const SheetClose = DialogPrimitive.Close;
 const SheetPortal = DialogPrimitive.Portal;
 
-const SheetOverlay = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Overlay>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>
->(({ className, onClick, ...props }, ref) => (
+const SheetOverlay = ({ className, onClick, ref, ...props }: React.ComponentProps<typeof DialogPrimitive.Overlay>) => (
   <DialogPrimitive.Overlay
     ref={ref}
     data-slot="sheet-overlay"
@@ -25,7 +22,7 @@ const SheetOverlay = React.forwardRef<
     }}
     {...props}
   />
-));
+);
 SheetOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
 type SheetSide = 'top' | 'right' | 'bottom' | 'left';
@@ -37,16 +34,24 @@ const sideClasses: Record<SheetSide, string> = {
   left: 'inset-y-0 left-0 h-full w-full border-r border-subtle sm:max-w-xl data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left',
 };
 
-const SheetContent = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
-    side?: SheetSide;
-    showClose?: boolean;
-    closeLabel?: string;
-    /** 追加到内置关闭按钮上的类，用于与自定义头部行垂直居中对齐（如 top-2）。 */
-    closeClassName?: string;
-  }
->(({ side = 'right', showClose = true, closeLabel = 'Close', closeClassName, className, children, onPointerDown, onClick, ...props }, ref) => (
+const SheetContent = ({
+  side = 'right',
+  showClose = true,
+  closeLabel = 'Close',
+  closeClassName,
+  className,
+  children,
+  onPointerDown,
+  onClick,
+  ref,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Content> & {
+  side?: SheetSide;
+  showClose?: boolean;
+  closeLabel?: string;
+  /** 追加到内置关闭按钮上的类，用于与自定义头部行垂直居中对齐（如 top-2）。 */
+  closeClassName?: string;
+}) => (
   <SheetPortal>
     <SheetOverlay />
     <DialogPrimitive.Content
@@ -78,7 +83,7 @@ const SheetContent = React.forwardRef<
       )}
     </DialogPrimitive.Content>
   </SheetPortal>
-));
+);
 SheetContent.displayName = DialogPrimitive.Content.displayName;
 
 const SheetHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
@@ -91,28 +96,22 @@ const SheetFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivElemen
 );
 SheetFooter.displayName = 'SheetFooter';
 
-const SheetTitle = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Title>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>
->(({ className, ...props }, ref) => (
+const SheetTitle = ({ className, ref, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) => (
   <DialogPrimitive.Title
     ref={ref}
     className={cn('text-label-lg font-semibold leading-none tracking-tight', className)}
     {...props}
   />
-));
+);
 SheetTitle.displayName = DialogPrimitive.Title.displayName;
 
-const SheetDescription = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Description>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Description>
->(({ className, ...props }, ref) => (
+const SheetDescription = ({ className, ref, ...props }: React.ComponentProps<typeof DialogPrimitive.Description>) => (
   <DialogPrimitive.Description
     ref={ref}
     className={cn('text-label text-secondary', className)}
     {...props}
   />
-));
+);
 SheetDescription.displayName = DialogPrimitive.Description.displayName;
 
 export {

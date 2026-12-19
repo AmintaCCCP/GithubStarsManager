@@ -1,17 +1,9 @@
 import { Router } from 'express';
 import { getDb } from '../db/connection.js';
+import { parseJsonColumn } from '../db/jsonColumn.js';
 import { checkSliceNotModified } from '../services/syncRevisions.js';
 
 const router = Router();
-
-/** Parse a JSON string column from the database, returning an empty array on failure. */
-function parseJsonColumn(value: unknown): unknown[] {
-  if (typeof value !== 'string' || !value) return [];
-  try {
-    const parsed = JSON.parse(value);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch { return []; }
-}
 
 /**
  * 把 GitHub 的 license 值统一为 SPDX id 字符串或 null。

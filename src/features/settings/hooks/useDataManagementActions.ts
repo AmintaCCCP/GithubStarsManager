@@ -23,6 +23,8 @@ import { abortTelegramSync } from '../../../services/telegramService';
 import { clearEncryptedXAuthViaDesktop } from '../../../services/electronProxy';
 import { normalizeAssetFilters } from '../../../utils/assetFilters';
 import {
+  CUSTOM_RELEASE_SOURCE_ID,
+  WATCH_CUSTOM_RELEASE_SOURCE_ID,
   mergeReleaseSourceSettings,
   normalizeReleaseSourceSettings,
 } from '../../../utils/releaseSources';
@@ -289,6 +291,38 @@ export function useDataManagementActions(t: TranslateFn) {
   const deleteReleases = async () => {
     try {
       setReleases([], { allowEmpty: true });
+      const store = typeof useAppStore.getState === 'function' ? useAppStore.getState() : null;
+      if (store) {
+        const repoUpdates = store.repositories
+          .filter(repo => repo.has_fetched_releases || repo.last_release_fetch_time !== undefined)
+          .map(repo => ({
+            id: repo.id,
+            patch: { has_fetched_releases: false, last_release_fetch_time: undefined },
+          }));
+        if (repoUpdates.length > 0 && typeof store.updateRepositoriesMetadata === 'function') {
+          store.updateRepositoriesMetadata(repoUpdates);
+        }
+
+        const sourceUpdates = [
+          ...(store.releaseSourceSettings?.watchCustomReleaseRepos || [])
+            .filter(repo => repo.has_fetched_releases || repo.last_release_fetch_time !== undefined)
+            .map(repo => ({
+              sourceId: WATCH_CUSTOM_RELEASE_SOURCE_ID,
+              fullName: repo.full_name,
+              updates: { has_fetched_releases: false, last_release_fetch_time: undefined },
+            })),
+          ...(store.releaseSourceSettings?.customReleaseRepos || [])
+            .filter(repo => repo.has_fetched_releases || repo.last_release_fetch_time !== undefined)
+            .map(repo => ({
+              sourceId: CUSTOM_RELEASE_SOURCE_ID,
+              fullName: repo.full_name,
+              updates: { has_fetched_releases: false, last_release_fetch_time: undefined },
+            })),
+        ];
+        if (sourceUpdates.length > 0 && typeof store.updateReleaseSourceRepositories === 'function') {
+          store.updateReleaseSourceRepositories(sourceUpdates);
+        }
+      }
       addLog(t('dataManagementPanel.delete-release-records'), true);
       showSuccess(t('dataManagementPanel.release-records-deleted'));
     } catch (error) {
@@ -466,6 +500,26 @@ export function useDataManagementActions(t: TranslateFn) {
         releaseSourceSettings: normalizeReleaseSourceSettings(null),
         readReleases: new Set<number>()
       });
+      const store = typeof useAppStore.getState === 'function' ? useAppStore.getState() : null;
+      if (store && typeof store.updateRepositoriesMetadata === 'function') {
+        const repoUpdates = store.repositories
+          .filter(
+            repo => repo.subscribed_to_releases
+              || repo.has_fetched_releases
+              || repo.last_release_fetch_time !== undefined,
+          )
+          .map(repo => ({
+            id: repo.id,
+            patch: {
+              subscribed_to_releases: false,
+              has_fetched_releases: false,
+              last_release_fetch_time: undefined,
+            },
+          }));
+        if (repoUpdates.length > 0) {
+          store.updateRepositoriesMetadata(repoUpdates);
+        }
+      }
       addLog(t('dataManagementPanel.delete-release-subscriptions-read'), true);
       showSuccess(t('dataManagementPanel.release-subscriptions-read-deleted'));
     } catch (error) {

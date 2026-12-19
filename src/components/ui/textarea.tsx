@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { cn } from '../../lib/utils';
 
-const Textarea = React.forwardRef<HTMLTextAreaElement, React.ComponentProps<'textarea'>>(({ className, ...props }, ref) => (
+const Textarea = ({ className, ref, ...props }: React.ComponentProps<'textarea'>) => (
   <textarea
     ref={ref}
     className={cn(
@@ -10,7 +10,7 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, React.ComponentProps<'tex
     )}
     {...props}
   />
-));
+);
 Textarea.displayName = 'Textarea';
 
 export { Textarea };

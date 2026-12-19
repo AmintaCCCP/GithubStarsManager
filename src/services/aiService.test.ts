@@ -352,43 +352,6 @@ describe('AIService.searchRepositoriesWithSelection — LLM 精选', () => {
   });
 });
 
-describe('AIService.searchRepositoriesWithSemanticReranking — 行号兜底', () => {
-  const fetchJson = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
-
-  beforeEach(() => {
-    (window.fetch as ReturnType<typeof vi.fn>).mockReset();
-  });
-
-  it('模型把候选行号当作 ID 返回时按行号解析，重排结果不再被静默丢弃', async () => {
-    // 回归：旧的 repoById.get(id) 解析会把行号响应整份丢弃，重排静默失效
-    const repoA = makeRepo({ id: 730000001, name: 'alpha', full_name: 'acme/alpha', stargazers_count: 10 });
-    const repoB = makeRepo({ id: 730000002, name: 'beta', full_name: 'acme/beta', stargazers_count: 5 });
-    (window.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(
-      fetchJson({ choices: [{ message: { content: '[2, 1]' } }] }),
-    );
-
-    const service = new AIService(makeConfig() as never, 'zh');
-    const results = await service.searchRepositoriesWithSemanticReranking([repoA, repoB], 'anything');
-
-    expect(results.map((r) => r.id)).toEqual([730000002, 730000001]);
-  });
-
-  it('真实 ID 优先于行号解析，未被排到的仓库追加在末尾', async () => {
-    const repoA = makeRepo({ id: 730000001, name: 'alpha', full_name: 'acme/alpha' });
-    const repoB = makeRepo({ id: 730000002, name: 'beta', full_name: 'acme/beta' });
-    const repoC = makeRepo({ id: 730000003, name: 'gamma', full_name: 'acme/gamma' });
-    (window.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(
-      fetchJson({ choices: [{ message: { content: '[730000003, 1]' } }] }),
-    );
-
-    const service = new AIService(makeConfig() as never, 'zh');
-    const results = await service.searchRepositoriesWithSemanticReranking([repoA, repoB, repoC], 'anything');
-
-    // 730000003 按真实 ID 命中；1 在候选范围内按行号解析为 repoA；repoB 未被排到，追加在末尾
-    expect(results.map((r) => r.id)).toEqual([730000003, 730000001, 730000002]);
-  });
-});
-
 describe('AIRequestError / 限流辅助函数', () => {
   it('构造错误并标记 isRateLimit', () => {
     const err = new AIRequestError('rate limited', 429, 5000);

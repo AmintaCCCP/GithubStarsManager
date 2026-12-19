@@ -299,6 +299,67 @@ export function repositoryPayloadHash(repositories: Repository[]): string {
   return quickHash(stripLocalRepositoryFields(repositories));
 }
 
+function areNumberSetsEqual(a: ReadonlySet<number>, b: ReadonlySet<number>): boolean {
+  if (a.size !== b.size) return false;
+  for (const id of a) {
+    if (!b.has(id)) return false;
+  }
+  return true;
+}
+
+/**
+ * Reconcile the store's `releaseSubscriptions` Set with the `subscribed_to_releases`
+ * markers on pulled repositories. Returns the updated Set if membership changed,
+ * or `null` when already in sync.
+ */
+export function reconcileReleaseSubscriptionsFromRepositories(
+  repositories: Repository[],
+  currentSubscriptions: ReadonlySet<number>,
+  options: { force?: boolean; previousRepositories?: Repository[] } = {},
+): Set<number> | null {
+  const next = options.force ? new Set<number>() : new Set<number>(currentSubscriptions);
+  const currentRepoIds = new Set<number>();
+
+  for (const repo of repositories) {
+    currentRepoIds.add(repo.id);
+    if (repo.subscribed_to_releases === true) {
+      next.add(repo.id);
+    } else if (repo.subscribed_to_releases === false) {
+      next.delete(repo.id);
+    }
+  }
+
+  if (!options.force && options.previousRepositories) {
+    for (const prevRepo of options.previousRepositories) {
+      if (!currentRepoIds.has(prevRepo.id)) {
+        next.delete(prevRepo.id);
+      }
+    }
+  }
+
+  return areNumberSetsEqual(next, currentSubscriptions) ? null : next;
+}
+
+/**
+ * Ensure outgoing repository payloads reflect `releaseSubscriptions` whenever
+ * `subscribed_to_releases` diverges from the Set, without mutating unchanged entries.
+ */
+function alignRepositorySubscriptionsForPush(
+  repositories: Repository[],
+  releaseSubscriptions: ReadonlySet<number>,
+): Repository[] {
+  let aligned: Repository[] | null = null;
+  for (let i = 0; i < repositories.length; i++) {
+    const repo = repositories[i];
+    const isSubscribed = releaseSubscriptions.has(repo.id);
+    if (Boolean(repo.subscribed_to_releases) !== isSubscribed) {
+      if (!aligned) aligned = repositories.slice();
+      aligned[i] = { ...repo, subscribed_to_releases: isSubscribed };
+    }
+  }
+  return aligned ?? repositories;
+}
+
 /** Canonical fingerprint for the vector search config.
  *
  * The backend GET payload and the store config have different key sets/order
@@ -744,6 +805,14 @@ export async function syncFromBackend(options: { force?: boolean } = {}): Promis
           ? backendRepos
           : mergeRepositoriesPreservingLocalMetadata(backendRepos, localRepos);
         state.setRepositories(merged, options.force ? { allowEmpty: true } : undefined);
+        const reconciledSubscriptions = reconcileReleaseSubscriptionsFromRepositories(
+          merged,
+          useAppStore.getState().releaseSubscriptions,
+          { force: Boolean(options.force), previousRepositories: localRepos },
+        );
+        if (reconciledSubscriptions) {
+          useAppStore.setState({ releaseSubscriptions: reconciledSubscriptions });
+        }
         // Commit the RAW backend hash, not the merged one. The merge preserves
         // local-only metadata (e.g. vector_indexed_at) the backend never stores,
         // so hashing `merged` here made the next poll's backend hash differ
@@ -1103,6 +1172,11 @@ async function pushToBackend(): Promise<boolean> {
   try {
     const state = useAppStore.getState();
 
+    const alignedRepositories = alignRepositorySubscriptionsForPush(
+      state.repositories,
+      state.releaseSubscriptions,
+    );
+
     const tasks: Array<{ slice: SyncSlice; promise: Promise<void> }> = [];
     if (slicesToPush.has('repos')) {
       const shouldFullSyncRepos =
@@ -1111,10 +1185,10 @@ async function pushToBackend(): Promise<boolean> {
         (snapshotDeletedRepoIds.size > 0 && typeof backend.deleteRepository !== 'function');
 
       if (shouldFullSyncRepos) {
-        tasks.push({ slice: 'repos', promise: backend.syncRepositories(state.repositories) });
+        tasks.push({ slice: 'repos', promise: backend.syncRepositories(alignedRepositories) });
       } else {
-        const currentRepoIds = new Set(state.repositories.map((repo) => repo.id));
-        const dirtyRepos = state.repositories.filter((repo) => snapshotDirtyRepoIds.has(repo.id));
+        const currentRepoIds = new Set(alignedRepositories.map((repo) => repo.id));
+        const dirtyRepos = alignedRepositories.filter((repo) => snapshotDirtyRepoIds.has(repo.id));
         const deletedIds = [...snapshotDeletedRepoIds].filter((id) => !currentRepoIds.has(id));
 
         if (dirtyRepos.length > 0 || deletedIds.length > 0) {
@@ -1128,7 +1202,7 @@ async function pushToBackend(): Promise<boolean> {
           };
           tasks.push({ slice: 'repos', promise: pushRepoDelta() });
         } else {
-          _lastHash.repos = quickHash(stripLocalRepositoryFields(state.repositories));
+          _lastHash.repos = quickHash(stripLocalRepositoryFields(alignedRepositories));
         }
       }
     }
@@ -1230,7 +1304,7 @@ async function pushToBackend(): Promise<boolean> {
       // never stored by the backend), so the next pull compares against the same
       // projection and doesn't re-apply setRepositories after a push.
       if (slice === 'repos') {
-        _lastHash.repos = quickHash(stripLocalRepositoryFields(state.repositories));
+        _lastHash.repos = quickHash(stripLocalRepositoryFields(alignedRepositories));
         if (!slicesToPush.has('releases') && snapshotDeletedRepoIds.size > 0 && !_dirtySlices.has('releases')) {
           _lastHash.releases = quickHash(state.releases);
         }
@@ -1374,6 +1448,26 @@ export function startAutoSync(options: { preservePending?: boolean } = {}): () =
           _dirtySlices.add('repos');
           changed = true;
         }
+      }
+    }
+    if (state.releaseSubscriptions !== prevState.releaseSubscriptions) {
+      const repoIds = new Set(state.repositories.map((repo) => repo.id));
+      let subscriptionChanged = false;
+      for (const id of state.releaseSubscriptions) {
+        if (!prevState.releaseSubscriptions.has(id) && repoIds.has(id)) {
+          _dirtyRepoIds.add(id);
+          subscriptionChanged = true;
+        }
+      }
+      for (const id of prevState.releaseSubscriptions) {
+        if (!state.releaseSubscriptions.has(id) && repoIds.has(id)) {
+          _dirtyRepoIds.add(id);
+          subscriptionChanged = true;
+        }
+      }
+      if (subscriptionChanged) {
+        _dirtySlices.add('repos');
+        changed = true;
       }
     }
     if (state.releases !== prevState.releases) {

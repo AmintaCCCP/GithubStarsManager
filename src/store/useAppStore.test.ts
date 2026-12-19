@@ -1561,4 +1561,47 @@ describe('useAppStore batched timeline actions', () => {
     expect(useAppStore.getState().releaseSourceSettings.customReleaseRepos[0].last_release_fetch_time).toBe('2026-08-21T00:00:00.000Z');
     unsubscribe();
   });
+
+  it('toggleReleaseSubscription syncs subscribed_to_releases across lists and resets fetch watermarks on unsubscribe (Issue #712)', () => {
+    const repo = createRepository(42, {
+      subscribed_to_releases: false,
+      has_fetched_releases: true,
+      last_release_fetch_time: '2026-08-20T00:00:00.000Z',
+    });
+    const other = createRepository(43, { subscribed_to_releases: false });
+
+    useAppStore.setState({
+      repositories: [repo, other],
+      searchResults: [repo, other],
+      similarView: {
+        active: true,
+        anchorRepoFullName: 'owner/anchor',
+        anchorRepoName: 'anchor',
+        similarResults: [repo],
+        originalSearchResults: [repo, other],
+        originalSearchFilters: useAppStore.getState().searchFilters,
+      },
+      releaseSubscriptions: new Set<number>(),
+    });
+
+    // Subscribe
+    useAppStore.getState().toggleReleaseSubscription(42);
+    let state = useAppStore.getState();
+    expect(state.releaseSubscriptions.has(42)).toBe(true);
+    expect(state.repositories.find(r => r.id === 42)?.subscribed_to_releases).toBe(true);
+    expect(state.searchResults.find(r => r.id === 42)?.subscribed_to_releases).toBe(true);
+    expect(state.similarView?.similarResults.find(r => r.id === 42)?.subscribed_to_releases).toBe(true);
+    expect(state.repositories.find(r => r.id === 43)?.subscribed_to_releases).toBe(false);
+
+    // Unsubscribe clears watermarks
+    useAppStore.getState().toggleReleaseSubscription(42);
+    state = useAppStore.getState();
+    expect(state.releaseSubscriptions.has(42)).toBe(false);
+    const unsubscribedRepo = state.repositories.find(r => r.id === 42);
+    expect(unsubscribedRepo?.subscribed_to_releases).toBe(false);
+    expect(unsubscribedRepo?.has_fetched_releases).toBe(false);
+    expect(unsubscribedRepo?.last_release_fetch_time).toBeUndefined();
+    expect(state.searchResults.find(r => r.id === 42)?.has_fetched_releases).toBe(false);
+    expect(state.similarView?.similarResults.find(r => r.id === 42)?.has_fetched_releases).toBe(false);
+  });
 });

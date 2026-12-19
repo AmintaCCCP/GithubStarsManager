@@ -1,5 +1,5 @@
 
-import type { CustomReleaseRepository } from '../../types';
+import type { CustomReleaseRepository, Repository } from '../../types';
 import { logger } from '../../services/logger';
 import {
   CUSTOM_RELEASE_SOURCE_ID,
@@ -9,6 +9,32 @@ import {
 } from '../../utils/releaseSources';
 import type { AppStoreSlice } from '../types';
 import { shouldPreserveExisting } from '../helpers/accountWorkspace';
+import { areRepositoryRecordsEqual } from '../helpers/repositoryRecords';
+
+const patchRepoSubscriptionInList = (
+  list: Repository[],
+  repoId: number,
+  subscribed: boolean,
+): { repositories: Repository[]; changed: boolean } => {
+  let next: Repository[] | null = null;
+  for (let i = 0; i < list.length; i++) {
+    const repo = list[i];
+    if (repo.id !== repoId) continue;
+    const patched: Repository = subscribed
+      ? { ...repo, subscribed_to_releases: true }
+      : {
+          ...repo,
+          subscribed_to_releases: false,
+          has_fetched_releases: false,
+          last_release_fetch_time: undefined,
+        };
+    if (!areRepositoryRecordsEqual(repo, patched)) {
+      if (!next) next = list.slice();
+      next[i] = patched;
+    }
+  }
+  return { repositories: next ?? list, changed: next !== null };
+};
 
 export const createTimelineSlice: AppStoreSlice<Pick<import('../types').AppActions,
   | 'setReleases'
@@ -78,6 +104,7 @@ export const createTimelineSlice: AppStoreSlice<Pick<import('../types').AppActio
       toggleReleaseSubscription: (repoId) => set((state) => {
         const newSubscriptions = new Set(state.releaseSubscriptions);
         const wasSubscribed = newSubscriptions.has(repoId);
+        const nextSubscribed = !wasSubscribed;
 
         if (wasSubscribed) {
           newSubscriptions.delete(repoId);
@@ -85,7 +112,27 @@ export const createTimelineSlice: AppStoreSlice<Pick<import('../types').AppActio
           newSubscriptions.add(repoId);
         }
 
-        return { releaseSubscriptions: newSubscriptions };
+        const repositoriesResult = patchRepoSubscriptionInList(state.repositories, repoId, nextSubscribed);
+        const searchResultsResult = state.searchResults === state.repositories
+          ? repositoriesResult
+          : patchRepoSubscriptionInList(state.searchResults, repoId, nextSubscribed);
+        const similarResultsResult = state.similarView
+          ? patchRepoSubscriptionInList(state.similarView.similarResults, repoId, nextSubscribed)
+          : null;
+
+        return {
+          releaseSubscriptions: newSubscriptions,
+          ...(repositoriesResult.changed ? { repositories: repositoriesResult.repositories } : {}),
+          ...(searchResultsResult.changed ? { searchResults: searchResultsResult.repositories } : {}),
+          ...(similarResultsResult?.changed && state.similarView
+            ? {
+                similarView: {
+                  ...state.similarView,
+                  similarResults: similarResultsResult.repositories,
+                },
+              }
+            : {}),
+        };
       }),
       batchSubscribeReleases: (repoIds) => set((state) => {
         if (repoIds.length === 0) return state;
