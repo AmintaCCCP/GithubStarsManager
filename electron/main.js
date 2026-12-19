@@ -183,7 +183,6 @@ function createWindow() {
       nodeIntegration: false,
       contextIsolation: true,
       sandbox: true,
-      enableRemoteModule: false,
       // Production: keep same-origin + block mixed content. Local files load via loadFile.
       // Dev may relax for Vite HMR / local services if needed later — keep secure by default.
       webSecurity: true,
@@ -226,10 +225,8 @@ function createWindow() {
     mainWindow.webContents.insertCSS('body { background-color: #ffffff; }');
   });
 
-  mainWindow.webContents.on('did-start-navigation', (details, _url, isInPlace, isMainFrame) => {
-    const mainFrame = typeof details?.isMainFrame === 'boolean' ? details.isMainFrame : Boolean(isMainFrame);
-    const inPlace = typeof details?.isInPlace === 'boolean' ? details.isInPlace : Boolean(isInPlace);
-    if (mainFrame && !inPlace) {
+  mainWindow.webContents.on('did-start-navigation', (details) => {
+    if (details?.isMainFrame && !details?.isSameDocument) {
       deepLinkCoordinator.markRendererNotReady();
     }
   });
@@ -249,16 +246,11 @@ function createWindow() {
 
   // Renderer console errors that escaped every try/catch: record a capped
   // sample (unique-error storms bypass repeat aggregation, so a token bucket
-  // here is the hard bound). Handles both the legacy (event, level, message)
-  // and the details-object event shapes across Electron versions.
+  // here is the hard bound).
   let rendererConsoleErrorBudget = { windowStart: 0, used: 0 };
-  mainWindow.webContents.on('console-message', (...args) => {
+  mainWindow.webContents.on('console-message', (details) => {
     try {
-      const first = args[1];
-      const level = first && typeof first === 'object' ? first.level : args[1];
-      const message = first && typeof first === 'object' ? first.message : args[2];
-      const isError = level === 3 || level === 'error';
-      if (!isError) return;
+      if (details?.level !== 'error') return;
       const nowMs = Date.now();
       if (nowMs - rendererConsoleErrorBudget.windowStart >= 60_000) {
         rendererConsoleErrorBudget.windowStart = nowMs;
@@ -266,8 +258,7 @@ function createWindow() {
       }
       if (rendererConsoleErrorBudget.used >= 30) return;
       rendererConsoleErrorBudget.used += 1;
-      const details = first && typeof first === 'object' ? first : {};
-      // Stacks are NOT available here: Electron 44's console-message details
+      // Stacks are NOT available here: Electron 45's console-message details
       // only carry message/level/lineNumber/sourceId/frame. Uncaught renderer
       // errors get their (sanitized) stacks from the renderer-side
       // ui.global entries (globalErrorHandlers, installed before any app
@@ -281,7 +272,7 @@ function createWindow() {
       diagLog.record({
         level: 'error',
         module: 'electron.renderer-console',
-        message: String(message ?? '').slice(0, 2000),
+        message: String(details.message ?? '').slice(0, 2000),
         ...(Object.keys(data).length > 0 ? { data } : {}),
       });
     } catch { /* never break the window */ }
