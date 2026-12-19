@@ -2,7 +2,7 @@ import { getDateFnsLocale, getIntlLocale } from '../i18n/format';
 import { useT } from "../i18n/useT";
 import type { AppLanguage } from '../i18n/languages';
 import React, { memo, useCallback, useMemo, useState, useEffect } from 'react';
-import { ExternalLink, GitBranch, Calendar, Download, ChevronDown, ChevronUp, BookOpen, ArrowUpRight, FolderOpen, Folder, BellOff, FileArchive, Code2, Loader2, CheckCircle2, Sparkles, RefreshCw } from 'lucide-react';
+import { ExternalLink, GitBranch, Calendar, Download, ChevronDown, ChevronUp, BookOpen, ArrowUpRight, FolderOpen, Folder, BellOff, FileArchive, Code2, LoaderCircle, CircleCheck, Sparkles, RefreshCw } from 'lucide-react';
 import { Release } from '../types';
 import { formatDistanceToNow } from 'date-fns';
 import MarkdownRenderer from './MarkdownRenderer';
@@ -352,7 +352,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(({
                 aria-expanded={isSummaryExpanded}
               >
                 {summary.status === 'loading' ? (
-                  <Loader2 className="size-3.5 animate-spin" />
+                  <LoaderCircle className="size-3.5 animate-spin" />
                 ) : (
                   <Sparkles className="size-3.5" />
                 )}
@@ -439,9 +439,9 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(({
                     && release.updated_asset_ids?.includes(link.assetId) === true;
 
                   const leadingIcon = isRpcEnabled && isDownloading ? (
-                    <Loader2 className="size-3.5 text-tertiary animate-spin shrink-0" />
+                    <LoaderCircle className="size-3.5 text-tertiary animate-spin shrink-0" />
                   ) : isRpcEnabled && isDownloaded ? (
-                    <CheckCircle2 className="size-3.5 text-success shrink-0" />
+                    <CircleCheck className="size-3.5 text-success shrink-0" />
                   ) : link.isSourceCode ? (
                     <Code2 className="size-3.5 text-tertiary shrink-0" />
                   ) : (
@@ -613,7 +613,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(({
               <div className="relative rounded-md border border-default bg-paper px-4 py-3">
                 {summary.status === 'loading' && (
                   <div className="flex items-center justify-center gap-2 py-4 text-label-sm text-tertiary">
-                    <Loader2 className="size-4 animate-spin" />
+                    <LoaderCircle className="size-4 animate-spin" />
                     <span>{t('releaseCard.analyzing-update')}</span>
                   </div>
                 )}

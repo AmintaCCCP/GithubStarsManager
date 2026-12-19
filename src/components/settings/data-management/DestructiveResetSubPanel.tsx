@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, CheckCircle, FileWarning, Trash2, XCircle } from 'lucide-react';
+import { TriangleAlert, CircleCheckBig, FileWarning, Trash2, CircleX } from 'lucide-react';
 import type { TranslateFn } from '../../../i18n/useT';
 import { Badge } from '../../ui/badge';
 import { Button } from '../../ui/button';
@@ -25,7 +25,7 @@ export const DestructiveResetSubPanel: React.FC<DestructiveResetSubPanelProps> =
     <SettingsSection
       title={(
         <span className="inline-flex items-center gap-1.5 text-destructive">
-          <AlertTriangle className="size-3.5" />
+          <TriangleAlert className="size-3.5" />
           <span>{t('dataManagementPanel.danger-zone')}</span>
         </span>
       )}
@@ -87,12 +87,12 @@ export const DestructiveResetSubPanel: React.FC<DestructiveResetSubPanelProps> =
                     <td className="px-3.5 py-2">
                       {log.success ? (
                         <Badge variant="success">
-                          <CheckCircle className="mr-1 size-3" />
+                          <CircleCheckBig className="mr-1 size-3" />
                           {t('dataManagementPanel.success')}
                         </Badge>
                       ) : (
                         <Badge variant="destructive">
-                          <XCircle className="mr-1 size-3" />
+                          <CircleX className="mr-1 size-3" />
                           {t('dataManagementPanel.failed')}
                         </Badge>
                       )}

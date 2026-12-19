@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, ArrowLeftRight, Loader2, RefreshCw, X } from 'lucide-react';
+import { TriangleAlert, ArrowLeftRight, LoaderCircle, RefreshCw, X } from 'lucide-react';
 import { useT } from '../i18n/useT';
 import { useAccountProfiles } from '../hooks/useAccountProfiles';
 import {
@@ -63,7 +63,7 @@ export const ProfileStatusBanners: React.FC = () => {
           role="status"
         >
           <div className="flex items-center gap-3 rounded-xl bg-floating px-5 py-3.5 shadow-elev-3">
-            <Loader2 className="size-4 animate-spin text-accent-text" />
+            <LoaderCircle className="size-4 animate-spin text-accent-text" />
             <span className="text-label font-medium text-foreground">
               {t('accountSwitcher.switching-account')}
             </span>
@@ -163,7 +163,7 @@ export const ProfileStatusBanners: React.FC = () => {
           role="alert"
         >
           <div className="mx-auto flex max-w-7xl items-center gap-2">
-            <AlertTriangle className="size-4 shrink-0 text-warning" />
+            <TriangleAlert className="size-4 shrink-0 text-warning" />
             <span>{t('accountSwitcher.backend-profiles-unsupported-warning')}</span>
           </div>
         </div>
@@ -176,7 +176,7 @@ export const ProfileStatusBanners: React.FC = () => {
         >
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
             <span className="flex items-center gap-2">
-              <AlertTriangle className="size-4 shrink-0 text-warning" />
+              <TriangleAlert className="size-4 shrink-0 text-warning" />
               <span>
                 {conflictWarning.kind === 'webdav'
                   ? t('accountSwitcher.profile-conflict-webdav-warning', {

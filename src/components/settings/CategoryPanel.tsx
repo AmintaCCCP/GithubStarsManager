@@ -4,7 +4,7 @@ import { Input } from '../ui/input';
 import { Button } from '../ui/button';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import React, { useState, useMemo, useRef, useCallback } from 'react';
-import { Plus, Trash2, Edit3, Save, X, Eye, EyeOff, GripVertical, ArrowUp, ArrowDown, ArrowUpToLine, ArrowDownToLine } from 'lucide-react';
+import { Plus, Trash2, PenLine, Save, X, Eye, EyeOff, GripVertical, ArrowUp, ArrowDown, ArrowUpToLine, ArrowDownToLine } from 'lucide-react';
 import { useAppStore, getAllCategories, sortCategoriesByOrder } from '../../store/useAppStore';
 import { useDialog } from '../../hooks/useDialog';
 import { validateCategoryName } from '../../utils/categoryUtils';
@@ -679,7 +679,7 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
                               aria-label={t('categoryPanel.edit')}
                               title={t('categoryPanel.edit')}
                             >
-                              <Edit3 className="size-3.5 text-secondary" />
+                              <PenLine className="size-3.5 text-secondary" />
                             </Button>
                             {category.isCustom ? (
                               <Button

@@ -5,7 +5,7 @@ import { Button } from './ui/button';
 import { Checkbox } from './ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Save, X, Plus, Lock, Unlock, RotateCcw, Bot, Edit3, FileText, Tag, FolderOpen, Info, AlertTriangle, ListFilter } from 'lucide-react';
+import { Save, X, Plus, Lock, LockOpen, RotateCcw, Bot, PenLine, FileText, Tag, FolderOpen, Info, TriangleAlert, ListFilter } from 'lucide-react';
 import { Modal } from './Modal';
 import { Repository } from '../types';
 import { useAppStore, getAllCategories } from '../store/useAppStore';
@@ -762,7 +762,7 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
         {/* Description Section */}
         <div className={sectionClass}>
           <div className={labelClass}>
-            <Edit3 className="size-3.5 text-accent-text" />
+            <PenLine className="size-3.5 text-accent-text" />
             <span>{t('repositoryEditModal.description')}</span>
             {customStatus.description && (
               <span className="inline-flex h-5 items-center rounded-xs bg-fill-hover px-1.5 text-label-sm font-medium text-secondary">
@@ -784,12 +784,12 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
               </span>
             ) : editIntent.description === 'keep-custom' && (formData.description || '').trim() !== '' ? (
               <span className="inline-flex h-5 items-center gap-1 rounded-xs bg-fill-hover px-1.5 text-label-sm font-medium text-secondary">
-                <Edit3 className="size-3" />
+                <PenLine className="size-3" />
                 {t('repositoryEditModal.custom')}
               </span>
             ) : editIntent.description === 'keep-custom' && (formData.description || '').trim() === '' ? (
               <span className="inline-flex h-5 items-center gap-1 rounded-xs bg-fill-hover px-1.5 text-label-sm font-medium text-secondary">
-                <AlertTriangle className="size-3" />
+                <TriangleAlert className="size-3" />
                 {t('repositoryEditModal.will-fallback')}
               </span>
             ) : editIntent.description === 'reset-to-ai' ? (
@@ -835,7 +835,7 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
           ) : editIntent.description === 'clear' ? (
             <div className={`${infoBoxClass} bg-destructive-tint`}>
               <p className="flex items-start text-destructive">
-                <AlertTriangle className="mr-2 mt-0.5 size-3.5 shrink-0" />
+                <TriangleAlert className="mr-2 mt-0.5 size-3.5 shrink-0" />
                 <span>
                   {t('repositoryEditModal.description-cleared-no-description-will-be-shown')}
                 </span>
@@ -862,7 +862,7 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
           ) : editIntent.description === 'keep-custom' && (formData.description || '').trim() === '' ? (
             <div className={`${infoBoxClass} bg-warning-tint`}>
               <p className="flex items-start text-warning">
-                <AlertTriangle className="mr-2 mt-0.5 size-3.5 shrink-0" />
+                <TriangleAlert className="mr-2 mt-0.5 size-3.5 shrink-0" />
                 <span>
                   {repository?.ai_summary
                     ? t('repositoryEditModal.currently-empty-ai-summary-will-be-shown-after-s')
@@ -1113,7 +1113,7 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
           {editIntent.category === 'clear' && (
             <div className={`${infoBoxClass} bg-destructive-tint`}>
               <p className="flex items-start text-destructive">
-                <AlertTriangle className="mr-2 mt-0.5 size-3.5 shrink-0" />
+                <TriangleAlert className="mr-2 mt-0.5 size-3.5 shrink-0" />
                 <span>
                   {t('repositoryEditModal.after-clearing-the-category-the-repository-will')}
                 </span>
@@ -1128,7 +1128,7 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
                 {formData.categoryLocked && formData.category ? (
                   <Lock className="size-4 text-warning" />
                 ) : (
-                  <Unlock className="size-4 text-tertiary" />
+                  <LockOpen className="size-4 text-tertiary" />
                 )}
               </div>
               <div className="flex-1">

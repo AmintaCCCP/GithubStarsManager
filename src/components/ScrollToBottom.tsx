@@ -19,6 +19,7 @@ export const ScrollToBottom: React.FC<ScrollToBottomProps> = ({
   const [isVisible, setIsVisible] = useState(false);
   // 当 README 模态框打开时隐藏按钮，避免遮挡模态框内容
   const readmeModalOpen = useAppStore(state => state.readmeModalOpen);
+  const reduceMotion = useAppStore(state => state.themeTokens.animation === 'reduced');
   const containerRef = useRef<HTMLElement | null>(null);
 
   const checkVisibility = useCallback(() => {
@@ -46,19 +47,22 @@ export const ScrollToBottom: React.FC<ScrollToBottomProps> = ({
 
     const { scrollHeight, clientHeight } = container;
     const containerCanScroll = scrollHeight > clientHeight + 50;
+    const systemReduceMotion = typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const behavior: ScrollBehavior = reduceMotion || systemReduceMotion ? 'auto' : 'smooth';
     
     if (containerCanScroll) {
       container.scrollTo({
         top: scrollHeight,
-        behavior: 'smooth',
+        behavior,
       });
     } else {
       window.scrollTo({
         top: document.documentElement.scrollHeight,
-        behavior: 'smooth',
+        behavior,
       });
     }
-  }, [scrollContainerRef]);
+  }, [reduceMotion, scrollContainerRef]);
 
   useEffect(() => {
     const container = scrollContainerRef.current;
@@ -81,25 +85,19 @@ export const ScrollToBottom: React.FC<ScrollToBottomProps> = ({
   return (
     <Button
       type="button"
-      variant="outline"
+      variant="ghost"
       size="icon"
       onClick={scrollToBottom}
       className={`
-        fixed z-[1000]
-        flex items-center justify-center
-        w-12 h-12
-        bg-card dark:bg-accent/60
-        text-muted-foreground dark:text-muted-foreground
-        rounded-full
-        shadow-lg hover:shadow-xl
-        border border-border dark:border-border
-        transform transition-[opacity,transform,background-color] duration-300 ease-out
-        hover:scale-110 hover:bg-accent dark:hover:bg-card/[0.1]
-        focus:outline-none focus:ring-2 focus:ring-ring/60 focus:ring-offset-2
-        dark:focus:ring-offset-gray-900
+        fixed z-floating
+        flex size-9 items-center justify-center
+        rounded-lg border-0 bg-floating text-secondary shadow-elev-2
+        transition-[opacity,transform,background-color,color] duration-micro ease-out-subtle
+        hover:bg-fill-hover hover:text-foreground hover:duration-instant
+        focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50
         ${isVisible && !readmeModalOpen
           ? 'opacity-100 translate-y-0 pointer-events-auto'
-          : 'opacity-0 translate-y-4 pointer-events-none'
+          : 'opacity-0 translate-y-3 pointer-events-none'
         }
         bottom-24 left-4
         sm:bottom-28 sm:left-6
@@ -110,7 +108,7 @@ export const ScrollToBottom: React.FC<ScrollToBottomProps> = ({
       tabIndex={isVisible && !readmeModalOpen ? 0 : -1}
       title={t('scrollToBottom.scroll-to-bottom')}
     >
-      <ArrowDown className="h-5 w-5 sm:h-6 sm:w-6" />
+      <ArrowDown className="size-4" />
     </Button>
   );
 };

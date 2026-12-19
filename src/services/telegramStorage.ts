@@ -7,6 +7,7 @@
  */
 
 import type { GitHubRepoDetailRead } from './githubApi';
+import { canUseIndexedDB, createIndexedDbClient } from './indexedDbClient';
 import { scopedKey } from './profileStorage';
 
 /** 频道消息（正文缓存供"查看消息原文"离线渲染） */
@@ -83,153 +84,19 @@ const MESSAGES_STORE = 'messages';
 const REPOS_STORE = 'repos';
 const META_STORE = 'meta';
 
-const canUseIndexedDB = (): boolean =>
-  typeof window !== 'undefined' && typeof window.indexedDB !== 'undefined';
-
-const openDb = (): Promise<IDBDatabase> => {
-  return new Promise((resolve, reject) => {
-    const request = window.indexedDB.open(DB_NAME, DB_VERSION);
-    request.onupgradeneeded = () => {
-      const db = request.result;
-      if (!db.objectStoreNames.contains(MESSAGES_STORE)) db.createObjectStore(MESSAGES_STORE);
-      if (!db.objectStoreNames.contains(REPOS_STORE)) db.createObjectStore(REPOS_STORE);
-      if (!db.objectStoreNames.contains(META_STORE)) db.createObjectStore(META_STORE);
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-};
-
-const withTimeout = async <T>(promise: Promise<T>, timeoutMs: number): Promise<T> => {
-  const timeoutPromise = new Promise<T>((_, reject) =>
-    setTimeout(() => reject(new Error('telegramStorage timeout')), timeoutMs),
-  );
-  return Promise.race([promise, timeoutPromise]);
-};
-
-/** 写事务：execute 同步发起所有写请求，事务 complete 即成功。 */
-const runWriteTx = async (
-  storeName: string,
-  timeoutMs: number,
-  execute: (store: IDBObjectStore) => void,
-): Promise<void> => {
-  if (!canUseIndexedDB()) throw new Error('IndexedDB unavailable');
-  const db = await withTimeout(openDb(), timeoutMs);
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(storeName, 'readwrite');
-      const timer = setTimeout(() => {
-        try {
-          tx.abort();
-        } catch {
-          // 事务可能已自行结束
-        }
-        reject(new Error('telegramStorage timeout'));
-      }, timeoutMs);
-      let settled = false;
-      const settle = (fn: () => void) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        fn();
-      };
-      try {
-        execute(tx.objectStore(storeName));
-      } catch (e) {
-        settle(() => reject(e instanceof Error ? e : new Error(String(e))));
-        return;
-      }
-      tx.oncomplete = () => settle(resolve);
-      tx.onerror = () => settle(() => reject(tx.error ?? new Error('transaction error')));
-      tx.onabort = () => settle(() => reject(tx.error ?? new Error('transaction aborted')));
-    });
-  } finally {
-    db.close();
-  }
-};
-
-/** 读事务：单个请求取值（记录不存在时 resolve undefined）。 */
-const runGetTx = async <T>(
-  storeName: string,
-  timeoutMs: number,
-  key: IDBValidKey,
-): Promise<T | undefined> => {
-  if (!canUseIndexedDB()) throw new Error('IndexedDB unavailable');
-  const db = await withTimeout(openDb(), timeoutMs);
-  try {
-    return await new Promise<T | undefined>((resolve, reject) => {
-      const tx = db.transaction(storeName, 'readonly');
-      const timer = setTimeout(() => reject(new Error('telegramStorage timeout')), timeoutMs);
-      let settled = false;
-      const settle = (fn: () => void) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        fn();
-      };
-      const req = tx.objectStore(storeName).get(key);
-      req.onsuccess = () => settle(() => resolve(req.result as T | undefined));
-      req.onerror = () => settle(() => reject(req.error ?? new Error('request error')));
-    });
-  } finally {
-    db.close();
-  }
-};
-
-/** 游标遍历：visit 逐条消费（键值对），遍历完成即结束。 */
-const runCursorTx = async (
-  storeName: string,
-  timeoutMs: number,
-  visit: (value: unknown, key: IDBValidKey) => void,
-): Promise<void> => {
-  if (!canUseIndexedDB()) throw new Error('IndexedDB unavailable');
-  const db = await withTimeout(openDb(), timeoutMs);
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(storeName, 'readonly');
-      const timer = setTimeout(() => {
-        try {
-          tx.abort();
-        } catch {
-          // 事务可能已自行结束
-        }
-        reject(new Error('telegramStorage timeout'));
-      }, timeoutMs);
-      let settled = false;
-      const settle = (fn: () => void) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        fn();
-      };
-      const req = tx.objectStore(storeName).openCursor();
-      req.onsuccess = () => {
-        const cursor = req.result;
-        if (!cursor) {
-          settle(resolve);
-          return;
-        }
-        try {
-          visit(cursor.value, cursor.key);
-        } catch (e) {
-          settle(() => reject(e instanceof Error ? e : new Error(String(e))));
-          return;
-        }
-        cursor.continue();
-      };
-      req.onerror = () => settle(() => reject(req.error ?? new Error('request error')));
-    });
-  } finally {
-    db.close();
-  }
-};
+const dbClient = createIndexedDbClient({
+  dbName: DB_NAME,
+  version: DB_VERSION,
+  stores: [MESSAGES_STORE, REPOS_STORE, META_STORE],
+  timeoutLabel: 'telegramStorage',
+});
 
 export const telegramStorage = {
   /** 批量 upsert 消息（键为 `<channel>/<id>` 复合键）。写失败不抛出（不影响同步流程）。 */
   async saveMessages(messages: TelegramStoredMessage[]): Promise<void> {
     if (messages.length === 0) return;
     try {
-      await runWriteTx(MESSAGES_STORE, 15_000, (store) => {
+      await dbClient.runWriteTx(MESSAGES_STORE, 15_000, (store) => {
         for (const message of messages) store.put(message, message.messageId);
       });
     } catch (e) {
@@ -244,7 +111,7 @@ export const telegramStorage = {
   async getAllMessages(): Promise<Map<string, TelegramStoredMessage>> {
     const result = new Map<string, TelegramStoredMessage>();
     if (!canUseIndexedDB()) return result;
-    await runCursorTx(MESSAGES_STORE, 20_000, (value) => {
+    await dbClient.runCursorTx(MESSAGES_STORE, 20_000, (value) => {
       const message = value as TelegramStoredMessage;
       if (message && typeof message.messageId === 'string') result.set(message.messageId, message);
     });
@@ -255,7 +122,7 @@ export const telegramStorage = {
   async saveRepos(repos: TelegramStoredRepo[]): Promise<void> {
     if (repos.length === 0) return;
     try {
-      await runWriteTx(REPOS_STORE, 15_000, (store) => {
+      await dbClient.runWriteTx(REPOS_STORE, 15_000, (store) => {
         for (const repo of repos) store.put(repo, repo.fullName.toLowerCase());
       });
     } catch (e) {
@@ -267,7 +134,7 @@ export const telegramStorage = {
   async getAllRepos(): Promise<Map<string, TelegramStoredRepo>> {
     const result = new Map<string, TelegramStoredRepo>();
     if (!canUseIndexedDB()) return result;
-    await runCursorTx(REPOS_STORE, 15_000, (value) => {
+    await dbClient.runCursorTx(REPOS_STORE, 15_000, (value) => {
       const repo = value as TelegramStoredRepo;
       if (repo && typeof repo.fullName === 'string') result.set(repo.fullName.toLowerCase(), repo);
     });
@@ -279,14 +146,17 @@ export const telegramStorage = {
     // 真实读取失败则向上抛出，避免调用方把缺失游标误判为"尚未翻页"而
     // 重抓最新页并用新游标覆盖已推进的位置。
     if (!canUseIndexedDB()) return createDefaultMeta();
-    const meta = await withTimeout(runGetTx<TelegramSyncMeta>(META_STORE, 5000, 'sync'), 6000);
+    const meta = await dbClient.withTimeout(
+      dbClient.runGetTx<TelegramSyncMeta>(META_STORE, 5000, 'sync'),
+      6000,
+    );
     if (meta === undefined) return createDefaultMeta();
     return normalizeMeta(meta);
   },
 
   async saveSyncMeta(meta: TelegramSyncMeta): Promise<void> {
     try {
-      await runWriteTx(META_STORE, 5000, (store) => {
+      await dbClient.runWriteTx(META_STORE, 5000, (store) => {
         store.put(meta, 'sync');
       });
     } catch (e) {
@@ -304,43 +174,13 @@ export const telegramStorage = {
     repos: TelegramStoredRepo[];
     meta: TelegramSyncMeta;
   }): Promise<void> {
-    if (!canUseIndexedDB()) throw new Error('IndexedDB unavailable');
-    const db = await withTimeout(openDb(), 15_000);
-    try {
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction([MESSAGES_STORE, REPOS_STORE, META_STORE], 'readwrite');
-        const timer = setTimeout(() => {
-          try {
-            tx.abort();
-          } catch {
-            // 事务可能已自行结束
-          }
-          reject(new Error('telegramStorage timeout'));
-        }, 15_000);
-        let settled = false;
-        const settle = (fn: () => void) => {
-          if (settled) return;
-          settled = true;
-          clearTimeout(timer);
-          fn();
-        };
-        try {
-          const messageStore = tx.objectStore(MESSAGES_STORE);
-          for (const message of payload.messages) messageStore.put(message, message.messageId);
-          const repoStore = tx.objectStore(REPOS_STORE);
-          for (const repo of payload.repos) repoStore.put(repo, repo.fullName.toLowerCase());
-          tx.objectStore(META_STORE).put(payload.meta, 'sync');
-        } catch (e) {
-          settle(() => reject(e instanceof Error ? e : new Error(String(e))));
-          return;
-        }
-        tx.oncomplete = () => settle(resolve);
-        tx.onerror = () => settle(() => reject(tx.error ?? new Error('transaction error')));
-        tx.onabort = () => settle(() => reject(tx.error ?? new Error('transaction aborted')));
-      });
-    } finally {
-      db.close();
-    }
+    await dbClient.runWriteTx([MESSAGES_STORE, REPOS_STORE, META_STORE], 15_000, (tx) => {
+      const messageStore = tx.objectStore(MESSAGES_STORE);
+      for (const message of payload.messages) messageStore.put(message, message.messageId);
+      const repoStore = tx.objectStore(REPOS_STORE);
+      for (const repo of payload.repos) repoStore.put(repo, repo.fullName.toLowerCase());
+      tx.objectStore(META_STORE).put(payload.meta, 'sync');
+    });
   },
 
   /**
@@ -350,8 +190,8 @@ export const telegramStorage = {
    */
   async clearAll(): Promise<void> {
     if (!canUseIndexedDB()) return;
-    await runWriteTx(META_STORE, 5000, (store) => store.clear());
-    await runWriteTx(MESSAGES_STORE, 15_000, (store) => store.clear());
-    await runWriteTx(REPOS_STORE, 15_000, (store) => store.clear());
+    await dbClient.runWriteTx(META_STORE, 5000, (store) => store.clear());
+    await dbClient.runWriteTx(MESSAGES_STORE, 15_000, (store) => store.clear());
+    await dbClient.runWriteTx(REPOS_STORE, 15_000, (store) => store.clear());
   },
 };

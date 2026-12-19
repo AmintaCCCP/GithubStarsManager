@@ -4,6 +4,90 @@ const obstacles = new Map<string, number>();
 const listeners = new Set<() => void>();
 let cachedMaxOffset = 0;
 
+const bulkToolbarListeners = new Set<() => void>();
+let cachedBulkToolbarOffset = 0;
+
+function syncBulkToolbarOffsetCssVar(offsetPx: number): void {
+  if (typeof document === 'undefined') return;
+  if (offsetPx > 0) {
+    document.documentElement.style.setProperty('--app-bulk-toolbar-offset', `${offsetPx}px`);
+  } else {
+    document.documentElement.style.removeProperty('--app-bulk-toolbar-offset');
+  }
+}
+
+export function setBulkToolbarOffset(offsetPx: number | null): void {
+  const normalized = offsetPx !== null && offsetPx > 0 ? Math.ceil(offsetPx) : 0;
+  if (normalized === cachedBulkToolbarOffset) return;
+  cachedBulkToolbarOffset = normalized;
+  syncBulkToolbarOffsetCssVar(normalized);
+  for (const listener of bulkToolbarListeners) {
+    listener();
+  }
+}
+
+function subscribeBulkToolbarOffset(listener: () => void): () => void {
+  bulkToolbarListeners.add(listener);
+  return () => {
+    bulkToolbarListeners.delete(listener);
+  };
+}
+
+function getBulkToolbarOffsetSnapshot(): number {
+  return cachedBulkToolbarOffset;
+}
+
+export function useBulkToolbarOffsetValue(): number {
+  return useSyncExternalStore(
+    subscribeBulkToolbarOffset,
+    getBulkToolbarOffsetSnapshot,
+    getBulkToolbarOffsetSnapshot,
+  );
+}
+
+export function useBulkToolbarOffset(
+  active: boolean,
+  elementRef: RefObject<HTMLElement | null>,
+  fallbackHeightPx = 72,
+): void {
+  useEffect(() => {
+    if (!active) {
+      setBulkToolbarOffset(null);
+      return;
+    }
+
+    const measure = () => {
+      const node = elementRef.current;
+      if (node) {
+        const layoutHeight = node.offsetHeight;
+        const rectHeight = Math.ceil(node.getBoundingClientRect().height);
+        const height = Math.max(layoutHeight, rectHeight);
+        if (height > 0) {
+          setBulkToolbarOffset(height);
+          return;
+        }
+      }
+      setBulkToolbarOffset(fallbackHeightPx);
+    };
+
+    measure();
+
+    const node = elementRef.current;
+    let resizeObserver: ResizeObserver | null = null;
+    if (node && typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(measure);
+      resizeObserver.observe(node);
+    }
+
+    window.addEventListener('resize', measure, { passive: true });
+    return () => {
+      resizeObserver?.disconnect();
+      window.removeEventListener('resize', measure);
+      setBulkToolbarOffset(null);
+    };
+  }, [active, elementRef, fallbackHeightPx]);
+}
+
 function recomputeAndNotify(): void {
   let nextMax = 0;
   for (const offset of obstacles.values()) {

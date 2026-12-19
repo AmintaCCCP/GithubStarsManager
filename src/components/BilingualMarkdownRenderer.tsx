@@ -2,7 +2,7 @@ import { useT } from '../i18n/useT';
 import { languageDefinition } from '../i18n/languages';
 import type { AppLanguage } from '../i18n/languages';
 import { Button } from './ui/button';
-import { memo, useState, useRef, useCallback, useEffect, useImperativeHandle, forwardRef } from 'react';
+import { memo, useState, useRef, useCallback, useEffect, useImperativeHandle, type Ref } from 'react';
 import MarkdownRenderer from './MarkdownRenderer';
 import {
   scanDomForTranslation,
@@ -14,7 +14,7 @@ import {
 } from '../utils/domTextScanner';
 import { useTranslationActions, type TranslateResult } from '../features/settings/hooks/useTranslationActions';
 import { detectLanguage, getTranslateDirection, cleanTranslatedText } from '../utils/markdownSplitter';
-import { FileText, Languages, Eye, Loader2 } from 'lucide-react';
+import { FileText, Languages, Eye, LoaderCircle } from 'lucide-react';
 
 export type DisplayMode = 'original' | 'translated' | 'bilingual';
 export type TranslationStatus = 'idle' | 'scanning' | 'translating' | 'translated' | 'error';
@@ -38,6 +38,7 @@ interface BilingualMarkdownRendererProps {
   onProgress?: (current: number, total: number) => void;
   onHeadingsTranslated?: (headings: { id: string; text: string }[]) => void;
   autoTranslate?: boolean;
+  ref?: Ref<BilingualMarkdownRendererHandle>;
 }
 
 const BILINGUAL_MODE_CSS = `
@@ -61,7 +62,7 @@ function decodeHtmlEntities(text: string): string {
   return textarea.value;
 }
 
-const BilingualMarkdownRenderer = forwardRef<BilingualMarkdownRendererHandle, BilingualMarkdownRendererProps>(({
+const BilingualMarkdownRenderer = ({
   markdown,
   baseUrl,
   headingIds,
@@ -74,7 +75,8 @@ const BilingualMarkdownRenderer = forwardRef<BilingualMarkdownRendererHandle, Bi
   onProgress,
   onHeadingsTranslated,
   autoTranslate = false,
-}, ref) => {
+  ref,
+}: BilingualMarkdownRendererProps) => {
   const t = useT('app');
   const containerRef = useRef<HTMLDivElement>(null);
   const segmentsRef = useRef<DomBlockSegment[]>([]);
@@ -405,7 +407,7 @@ const BilingualMarkdownRenderer = forwardRef<BilingualMarkdownRendererHandle, Bi
 
       {status === 'translating' && (
         <div className="flex items-center justify-center py-4 gap-2 text-sm text-muted-foreground dark:text-muted-foreground">
-          <Loader2 className="w-4 h-4 animate-spin" />
+          <LoaderCircle className="w-4 h-4 animate-spin" />
           <span>
             {t('bilingualMarkdownRenderer.translating')}
             {progress.total > 0 && ` ${progress.current}/${progress.total}`}
@@ -418,7 +420,7 @@ const BilingualMarkdownRenderer = forwardRef<BilingualMarkdownRendererHandle, Bi
       )}
     </div>
   );
-});
+};
 
 BilingualMarkdownRenderer.displayName = 'BilingualMarkdownRenderer';
 

@@ -11,8 +11,8 @@ import {
   FolderOpen,
   Folder,
   Play,
-  Loader2,
-  AlertTriangle,
+  LoaderCircle,
+  TriangleAlert,
   GitCompare,
   RotateCcw,
 } from 'lucide-react';
@@ -140,13 +140,13 @@ const ForkCard: React.FC<ForkCardProps> = memo(({
                 )}
                 {riskSignals?.highDeletionRisk && (
                   <Badge variant="destructive" className="gap-1">
-                    <AlertTriangle className="size-3" aria-hidden="true" />
+                    <TriangleAlert className="size-3" aria-hidden="true" />
                     <span>{t('forkCard.risk-high-deletions', { count: riskSignals.removedFilesCount })}</span>
                   </Badge>
                 )}
                 {riskSignals?.workflowFilesChanged && (
                   <Badge variant="outline" className="gap-1">
-                    <AlertTriangle className="size-3" aria-hidden="true" />
+                    <TriangleAlert className="size-3" aria-hidden="true" />
                     <span>{t('forkCard.risk-workflow-changes')}</span>
                   </Badge>
                 )}
@@ -244,7 +244,7 @@ const ForkCard: React.FC<ForkCardProps> = memo(({
                   aria-label={t('forkCard.retry-check')}
                 >
                   {isRetryingCheck ? (
-                    <Loader2 className="size-3.5 animate-spin" />
+                    <LoaderCircle className="size-3.5 animate-spin" />
                   ) : (
                     <RotateCcw className="size-3.5" />
                   )}
@@ -285,7 +285,7 @@ const ForkCard: React.FC<ForkCardProps> = memo(({
                 aria-label={syncButtonLabel}
               >
                 {isSyncing ? (
-                  <Loader2 className="size-3.5 animate-spin" />
+                  <LoaderCircle className="size-3.5 animate-spin" />
                 ) : (
                   <RefreshCw className="size-3.5" />
                 )}
@@ -320,7 +320,7 @@ const ForkCard: React.FC<ForkCardProps> = memo(({
           <div className="px-3.5 sm:px-4 pb-3.5 pt-3 border-t border-subtle">
             {isLoadingWorkflows ? (
               <div className="flex items-center justify-center py-5">
-                <Loader2 className="size-4 animate-spin text-tertiary" />
+                <LoaderCircle className="size-4 animate-spin text-tertiary" />
                 <span className="ml-2 text-label text-secondary">
                   {t('forkCard.loading-workflows')}
                 </span>
@@ -383,7 +383,7 @@ const ForkCard: React.FC<ForkCardProps> = memo(({
                         }
                       >
                         {isRunningWorkflow ? (
-                          <Loader2 className="size-3.5 animate-spin" />
+                          <LoaderCircle className="size-3.5 animate-spin" />
                         ) : (
                           <Play className="size-3.5" />
                         )}

@@ -12,12 +12,12 @@ import {
   TrendingUp,
   Bot,
   Check,
-  Loader2,
+  LoaderCircle,
   Rocket,
   Tag,
   Search,
   Crown,
-  Filter,
+  Funnel,
   ChevronDown,
   Globe,
   X,
@@ -263,7 +263,7 @@ const PlatformFilter: React.FC<PlatformFilterProps> = ({ platform, onPlatformCha
           aria-label={t('discoveryView.platform-filter-v1', { v1: discoveryPlatformName(selectedPlatform ?? { id: 'All', name: '全部平台', nameEn: 'All Platforms' }, language) })}
           className="gap-1.5"
         >
-          <Filter className="size-3.5 text-tertiary" />
+          <Funnel className="size-3.5 text-tertiary" />
           <span className="hidden xl:inline">{selectedPlatform ? discoveryPlatformName(selectedPlatform, language) : ''}</span>
           <ChevronDown className="size-3.5 text-tertiary" />
         </Button>
@@ -375,7 +375,7 @@ const SemanticSearchProgress: React.FC<{ phase: string; detail: string | null }>
             {done
               ? <Check className="size-3 text-status-green" />
               : active
-                ? <Loader2 className="size-3 animate-spin" />
+                ? <LoaderCircle className="size-3 animate-spin" />
                 : <span className="size-1.5 rounded-full bg-current" />}
             <span>{t(`discoveryView.search-phase-${step}`)}</span>
             {active && detail && <span className="tabular-nums">({detail})</span>}
@@ -420,7 +420,7 @@ const LoadMoreButton: React.FC<LoadMoreButtonProps> = ({
       >
         {isLoading ? (
           <>
-            <Loader2 className="size-4 animate-spin text-accent-text" />
+            <LoaderCircle className="size-4 animate-spin text-accent-text" />
             <span>{t('discoveryView.loading')}</span>
           </>
         ) : (
@@ -958,13 +958,13 @@ export const DiscoveryView: React.FC = React.memo(() => {
                 )}
                 {selectedDiscoveryChannel === 'weekly' && weeklyStatusText && (
                   <span className="flex items-center gap-1.5 text-label-sm text-tertiary tabular-nums" aria-live="polite">
-                    <Loader2 className="size-3.5 animate-spin" />
+                    <LoaderCircle className="size-3.5 animate-spin" />
                     {weeklyStatusText}
                   </span>
                 )}
                 {selectedDiscoveryChannel === 'x-tweet' && xTweetStatusText && (
                   <span className="flex items-center gap-1.5 text-label-sm text-tertiary tabular-nums" aria-live="polite">
-                    <Loader2 className="size-3.5 animate-spin" />
+                    <LoaderCircle className="size-3.5 animate-spin" />
                     {xTweetStatusText}
                   </span>
                 )}
@@ -982,7 +982,7 @@ export const DiscoveryView: React.FC = React.memo(() => {
                 )}
                 {selectedDiscoveryChannel === 'telegram' && telegramStatusText && (
                   <span className="flex items-center gap-1.5 text-label-sm text-tertiary tabular-nums" aria-live="polite">
-                    <Loader2 className="size-3.5 animate-spin" />
+                    <LoaderCircle className="size-3.5 animate-spin" />
                     {telegramStatusText}
                   </span>
                 )}
@@ -1188,7 +1188,7 @@ export const DiscoveryView: React.FC = React.memo(() => {
 
             {currentIsLoading && allRepos.length === 0 && (
               <div className="flex flex-col items-center justify-center py-16 gap-3">
-                <Loader2 className="size-7 animate-spin text-accent-text" />
+                <LoaderCircle className="size-7 animate-spin text-accent-text" />
                 <div className="text-center space-y-1">
                   <p className="text-label font-medium text-foreground">
                     {t('discoveryView.fetching-data')}
@@ -1347,7 +1347,7 @@ export const DiscoveryView: React.FC = React.memo(() => {
 
             {currentIsLoadingMore && (
               <div className="flex items-center justify-center py-6 gap-2.5">
-                <Loader2 className="size-4 animate-spin text-accent-text" />
+                <LoaderCircle className="size-4 animate-spin text-accent-text" />
                 <span className="text-label-sm text-secondary">{t('discoveryView.loading-more')}</span>
               </div>
             )}

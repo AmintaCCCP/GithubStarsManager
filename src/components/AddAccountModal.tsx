@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Eye, EyeOff, Loader2, UserPlus } from 'lucide-react';
+import { Eye, EyeOff, LoaderCircle, UserPlus } from 'lucide-react';
 import { useT } from '../i18n/useT';
 import { DUPLICATE_ACCOUNT_ERROR } from '../hooks/useAccountProfiles';
 import { Button } from './ui/button';
@@ -151,7 +151,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
               {t('accountSwitcher.cancel')}
             </Button>
             <Button type="submit" variant="primary" disabled={submitting || !token.trim()}>
-              {submitting && <Loader2 className="mr-1.5 size-4 animate-spin" />}
+              {submitting && <LoaderCircle className="mr-1.5 size-4 animate-spin" />}
               {t('accountSwitcher.add-and-switch')}
             </Button>
           </DialogFooter>

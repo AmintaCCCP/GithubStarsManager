@@ -5,7 +5,7 @@
 import { useT } from '../i18n/useT';
 import type { AppLanguage } from '../i18n/languages';
 import React, { useMemo, useState } from 'react';
-import { Download, Loader2, Sparkles } from 'lucide-react';
+import { Download, LoaderCircle, Sparkles } from 'lucide-react';
 import type { Release, Repository } from '../types';
 import type { PluginReleaseRecommendation } from '../plugins/types';
 import type { RegisteredReleaseProcessor } from '../plugins/types';
@@ -88,7 +88,7 @@ const RecommendationItem: React.FC<{
             }
           }}
         >
-          {running === key && <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />}
+          {running === key && <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />}
           {result ? t('releasePluginRecommendations.analyze-again') : t('releasePluginRecommendations.analyze')}
         </Button>
       </div>
@@ -120,7 +120,7 @@ const RecommendationItem: React.FC<{
                 }
               }}
             >
-              {downloading === key ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Download className="size-3.5" aria-hidden="true" />}
+              {downloading === key ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" /> : <Download className="size-3.5" aria-hidden="true" />}
               {t('releasePluginRecommendations.host-download')}
             </Button>
           )}

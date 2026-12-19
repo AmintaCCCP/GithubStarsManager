@@ -16,8 +16,6 @@ const mocks = vi.hoisted(() => ({
   embed: vi.fn(),
   vectorQuery: vi.fn(),
   runVectorSearchPipeline: vi.fn(),
-  generateHyDEQuery: vi.fn(),
-  searchRepositoriesWithSemanticReranking: vi.fn(),
   searchRepositoriesWithSelection: vi.fn(),
   getAllStarredRepositories: vi.fn(),
   getUserLists: vi.fn(),
@@ -48,8 +46,6 @@ vi.mock('../../../services/vectorSearchService', async (importOriginal) => {
 
 vi.mock('../../../services/aiService', () => ({
   AIService: class {
-    generateHyDEQuery = mocks.generateHyDEQuery;
-    searchRepositoriesWithSemanticReranking = mocks.searchRepositoriesWithSemanticReranking;
     searchRepositoriesWithSelection = mocks.searchRepositoriesWithSelection;
   },
   isAbortError: (error: unknown) => Boolean(

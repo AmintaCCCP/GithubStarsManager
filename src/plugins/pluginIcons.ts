@@ -1,6 +1,6 @@
 import {
   Activity,
-  BarChart3,
+  ChartColumn,
   Bell,
   Blocks,
   BookOpen,
@@ -9,7 +9,7 @@ import {
   BrainCircuit,
   Cable,
   Camera,
-  CheckCircle,
+  CircleCheckBig,
   Clapperboard,
   Cloud,
   Code2,
@@ -46,7 +46,7 @@ import {
   Settings,
   Share2,
   ShieldCheck,
-  Sliders,
+  SlidersVertical,
   Sparkles,
   Star,
   Tag,
@@ -92,7 +92,7 @@ export const PLUGIN_ICON_CHOICES: readonly PluginIconChoice[] = [
   { key: 'terminal', labels: { zh: '终端 / 命令行', en: 'Terminal', 'zh-TW': '終端機 / 命令列', ja: 'ターミナル / コマンドライン', ko: '터미널 / 명령줄', es: 'Terminal / Línea de comandos', fr: 'Terminal / Ligne de commande', de: 'Terminal / Kommandozeile', ru: 'Терминал / Командная строка', 'pt-BR': 'Terminal / Linha de comando', ar: 'الطرفية / سطر الأوامر' }, keywords: 'terminal console cli shell 终端 命令行', icon: Terminal },
   { key: 'wrench', labels: { zh: '工具', en: 'Tools', 'zh-TW': '工具', ja: 'ツール', ko: '도구', es: 'Herramientas', fr: 'Outils', de: 'Werkzeuge', ru: 'Инструменты', 'pt-BR': 'Ferramentas', ar: 'أدوات' }, keywords: 'wrench tools fix utility 工具 维护', icon: Wrench },
   { key: 'settings', labels: { zh: '设置', en: 'Settings', 'zh-TW': '設定', ja: '設定', ko: '설정', es: 'Ajustes', fr: 'Paramètres', de: 'Einstellungen', ru: 'Настройки', 'pt-BR': 'Configurações', ar: 'الإعدادات' }, keywords: 'settings gear config 配置 设置 选项', icon: Settings },
-  { key: 'sliders', labels: { zh: '参数控制', en: 'Sliders', 'zh-TW': '參數控制', ja: 'スライダー / 調整', ko: '슬라이더 / 조정', es: 'Controles / Ajuste', fr: 'Curseurs / Réglage', de: 'Regler / Steuerung', ru: 'Ползунки / Управление', 'pt-BR': 'Controles / Ajuste', ar: 'منزلقات / ضبط' }, keywords: 'sliders filter control 调优 参数 滑块', icon: Sliders },
+  { key: 'sliders', labels: { zh: '参数控制', en: 'Sliders', 'zh-TW': '參數控制', ja: 'スライダー / 調整', ko: '슬라이더 / 조정', es: 'Controles / Ajuste', fr: 'Curseurs / Réglage', de: 'Regler / Steuerung', ru: 'Ползунки / Управление', 'pt-BR': 'Controles / Ajuste', ar: 'منزلقات / ضبط' }, keywords: 'sliders filter control 调优 参数 滑块', icon: SlidersVertical },
   { key: 'cpu', labels: { zh: '芯片 / 硬件', en: 'Hardware', 'zh-TW': '晶片 / 硬體', ja: 'チップ / ハードウェア', ko: '칩 / 하드웨어', es: 'Chip / Hardware', fr: 'Puce / Matériel', de: 'Chip / Hardware', ru: 'Чип / Оборудование', 'pt-BR': 'Chip / Hardware', ar: 'شريحة / عتاد' }, keywords: 'cpu chip processor 处理器 芯片 性能', icon: Cpu },
   { key: 'database', labels: { zh: '数据库', en: 'Database', 'zh-TW': '資料庫', ja: 'データベース', ko: '데이터베이스', es: 'Base de datos', fr: 'Base de données', de: 'Datenbank', ru: 'База данных', 'pt-BR': 'Banco de dados', ar: 'قاعدة بيانات' }, keywords: 'database storage sql data 数据库 存储', icon: Database },
   { key: 'globe', labels: { zh: '网络 / 网页', en: 'Web', 'zh-TW': '網路 / 網頁', ja: 'ウェブ / ネットワーク', ko: '웹 / 네트워크', es: 'Web / Red', fr: 'Web / Réseau', de: 'Web / Netzwerk', ru: 'Веб / Сеть', 'pt-BR': 'Web / Rede', ar: 'الويب / الشبكة' }, keywords: 'globe web internet 全球 网页 浏览器', icon: Globe },
@@ -114,7 +114,7 @@ export const PLUGIN_ICON_CHOICES: readonly PluginIconChoice[] = [
   { key: 'lock', labels: { zh: '私密 / 锁定', en: 'Lock', 'zh-TW': '私密 / 鎖定', ja: 'プライベート / ロック', ko: '비공개 / 잠금', es: 'Privado / Bloqueo', fr: 'Privé / Verrouillage', de: 'Privat / Sperre', ru: 'Приватность / Блокировка', 'pt-BR': 'Privado / Bloqueio', ar: 'خاص / قفل' }, keywords: 'lock private secure 锁定 权限 私密', icon: Lock },
   { key: 'key', labels: { zh: '密钥 / 认证', en: 'Key', 'zh-TW': '金鑰 / 驗證', ja: 'キー / 認証', ko: '키 / 인증', es: 'Clave / Autenticación', fr: 'Clé / Authentification', de: 'Schlüssel / Authentifizierung', ru: 'Ключ / Аутентификация', 'pt-BR': 'Chave / Autenticação', ar: 'مفتاح / مصادقة' }, keywords: 'key auth secret token 钥匙 密钥 认证', icon: Key },
   { key: 'search', labels: { zh: '搜索 / 发现', en: 'Search', 'zh-TW': '搜尋 / 探索', ja: '検索 / 発見', ko: '검색 / 탐색', es: 'Buscar / Descubrir', fr: 'Rechercher / Découvrir', de: 'Suchen / Entdecken', ru: 'Поиск / Обзор', 'pt-BR': 'Pesquisar / Descobrir', ar: 'بحث / استكشاف' }, keywords: 'search query find 搜索 查询 发现', icon: Search },
-  { key: 'chart', labels: { zh: '统计图表', en: 'Chart', 'zh-TW': '統計圖表', ja: 'グラフ / 統計', ko: '차트 / 통계', es: 'Gráfico / Estadísticas', fr: 'Graphique / Statistiques', de: 'Diagramm / Statistik', ru: 'График / Статистика', 'pt-BR': 'Gráfico / Estatísticas', ar: 'رسم بياني / إحصاءات' }, keywords: 'chart analytics graph metrics 统计 分析 图表', icon: BarChart3 },
+  { key: 'chart', labels: { zh: '统计图表', en: 'Chart', 'zh-TW': '統計圖表', ja: 'グラフ / 統計', ko: '차트 / 통계', es: 'Gráfico / Estadísticas', fr: 'Graphique / Statistiques', de: 'Diagramm / Statistik', ru: 'График / Статистика', 'pt-BR': 'Gráfico / Estatísticas', ar: 'رسم بياني / إحصاءات' }, keywords: 'chart analytics graph metrics 统计 分析 图表', icon: ChartColumn },
   { key: 'trending-up', labels: { zh: '趋势', en: 'Trending', 'zh-TW': '趨勢', ja: 'トレンド', ko: '트렌드', es: 'Tendencias', fr: 'Tendances', de: 'Trends', ru: 'Тренды', 'pt-BR': 'Tendências', ar: 'الرائج' }, keywords: 'trending growth rise 趋势 增长 上升', icon: TrendingUp },
   { key: 'activity', labels: { zh: '活跃度 / 监控', en: 'Activity', 'zh-TW': '活躍度 / 監控', ja: 'アクティビティ / 監視', ko: '활동 / 모니터링', es: 'Actividad / Monitorización', fr: 'Activité / Surveillance', de: 'Aktivität / Überwachung', ru: 'Активность / Мониторинг', 'pt-BR': 'Atividade / Monitoramento', ar: 'النشاط / المراقبة' }, keywords: 'activity pulse monitor health 动态 活跃 健康 监控', icon: Activity },
   { key: 'users', labels: { zh: '社区 / 协作', en: 'Community', 'zh-TW': '社群 / 協作', ja: 'コミュニティ / コラボ', ko: '커뮤니티 / 협업', es: 'Comunidad / Colaboración', fr: 'Communauté / Collaboration', de: 'Community / Zusammenarbeit', ru: 'Сообщество / Сотрудничество', 'pt-BR': 'Comunidade / Colaboração', ar: 'المجتمع / التعاون' }, keywords: 'users team community social 团队 成员 社区 协作', icon: Users },
@@ -139,7 +139,7 @@ export const PLUGIN_ICON_CHOICES: readonly PluginIconChoice[] = [
   { key: 'share', labels: { zh: '分享 / 广播', en: 'Share', 'zh-TW': '分享 / 廣播', ja: '共有 / 配信', ko: '공유 / 배포', es: 'Compartir / Difundir', fr: 'Partager / Diffuser', de: 'Teilen / Verteilen', ru: 'Поделиться / Распространение', 'pt-BR': 'Compartilhar / Divulgar', ar: 'مشاركة / نشر' }, keywords: 'share export distribute 分享 转发 扩散', icon: Share2 },
   { key: 'printer', labels: { zh: '打印 / 生成', en: 'Print', 'zh-TW': '列印 / 產生', ja: '印刷 / 生成', ko: '인쇄 / 생성', es: 'Imprimir / Generar', fr: 'Imprimer / Générer', de: 'Drucken / Erzeugen', ru: 'Печать / Создание', 'pt-BR': 'Imprimir / Gerar', ar: 'طباعة / توليد' }, keywords: 'printer print pdf export 打印 导出 输出', icon: Printer },
   { key: 'eye', labels: { zh: '预览 / 查阅', en: 'Preview', 'zh-TW': '預覽 / 檢視', ja: 'プレビュー / 表示', ko: '미리보기 / 보기', es: 'Vista previa / Consulta', fr: 'Aperçu / Consultation', de: 'Vorschau / Ansicht', ru: 'Предпросмотр / Просмотр', 'pt-BR': 'Pré-visualização / Consulta', ar: 'معاينة / عرض' }, keywords: 'eye view preview 预览 查阅 查看', icon: Eye },
-  { key: 'check-circle', labels: { zh: '校验 / 完成', en: 'Check', 'zh-TW': '校驗 / 完成', ja: 'チェック / 完了', ko: '확인 / 완료', es: 'Verificación / Completado', fr: 'Vérification / Terminé', de: 'Prüfung / Abgeschlossen', ru: 'Проверка / Готово', 'pt-BR': 'Verificação / Concluído', ar: 'تحقق / اكتمال' }, keywords: 'check circle verified success 校验 成功 完成', icon: CheckCircle },
+  { key: 'check-circle', labels: { zh: '校验 / 完成', en: 'Check', 'zh-TW': '校驗 / 完成', ja: 'チェック / 完了', ko: '확인 / 완료', es: 'Verificación / Completado', fr: 'Vérification / Terminé', de: 'Prüfung / Abgeschlossen', ru: 'Проверка / Готово', 'pt-BR': 'Verificação / Concluído', ar: 'تحقق / اكتمال' }, keywords: 'check circle verified success 校验 成功 完成', icon: CircleCheckBig },
 ];
 
 export const PLUGIN_ICON_MAP: Record<string, LucideIcon> = Object.fromEntries(

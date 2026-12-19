@@ -2,6 +2,7 @@ import { getDateFnsLocale } from '../i18n/format';
 import { useT } from "../i18n/useT";
 import { Input } from './ui/input';
 import { Button } from './ui/button';
+import { PaginationBar } from './ui/PaginationBar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Switch } from './ui/switch';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from './ui/sheet';
@@ -23,13 +24,9 @@ import {
   Search,
   X,
   RefreshCw,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
   LayoutGrid,
   ChevronDown,
-  CheckCircle,
+  CircleCheckBig,
   Inbox,
   Mail,
   BadgeCheck,
@@ -38,9 +35,9 @@ import {
   Link2,
   Trash2,
   SlidersHorizontal,
-  CheckCircle2,
+  CircleCheck,
   FolderGit2,
-  MoreHorizontal,
+  Ellipsis,
 } from 'lucide-react';
 import { AssetFilter, Release, ReleaseSourceId, Repository } from '../types';
 import { useReleaseTimelineActions } from '../features/releases/hooks/useReleaseTimelineActions';
@@ -792,37 +789,6 @@ export const ReleaseTimeline: React.FC = () => {
     }
   };
 
-  const handlePageChange = (page: number) => {
-    setCurrentPage(Math.max(1, Math.min(page, totalPages)));
-  };
-
-  const getPageNumbers = () => {
-    const delta = 2;
-    const range = [];
-    const rangeWithDots = [];
-    const activePage = clampedPage;
-
-    for (let i = Math.max(2, activePage - delta); i <= Math.min(totalPages - 1, activePage + delta); i++) {
-      range.push(i);
-    }
-
-    if (activePage - delta > 2) {
-      rangeWithDots.push(1, '…');
-    } else {
-      rangeWithDots.push(1);
-    }
-
-    rangeWithDots.push(...range);
-
-    if (activePage + delta < totalPages - 1) {
-      rangeWithDots.push('…', totalPages);
-    } else if (totalPages > 1) {
-      rangeWithDots.push(totalPages);
-    }
-
-    return rangeWithDots;
-  };
-
   const t = useT('releases');
 
   const isReleaseUnread = useCallback((releaseId: number) => {
@@ -1094,7 +1060,7 @@ export const ReleaseTimeline: React.FC = () => {
                   title={t('repositories:repositoryCard.more-actions')}
                   className="size-9 min-h-9 min-w-9 shrink-0 rounded-md text-secondary hover:text-foreground"
                 >
-                  <MoreHorizontal className="size-4" aria-hidden="true" />
+                  <Ellipsis className="size-4" aria-hidden="true" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
@@ -1109,7 +1075,7 @@ export const ReleaseTimeline: React.FC = () => {
                   disabled={isMarkingAllRead || unreadCount === 0}
                   onSelect={() => { void handleMarkAllRead(); }}
                 >
-                  <CheckCircle className="size-4" aria-hidden="true" />
+                  <CircleCheckBig className="size-4" aria-hidden="true" />
                   <span>{t('releaseTimeline.mark-all-read')}</span>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
@@ -1385,7 +1351,7 @@ export const ReleaseTimeline: React.FC = () => {
         </div>
         <div className="app-side-foot-meta">
           <span>{t('releaseTimeline.release-count', { count: subscribedReleases.length })}</span>
-          {lastRefreshTime && <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />}
+          {lastRefreshTime && <CircleCheck className="h-3.5 w-3.5" aria-hidden="true" />}
         </div>
       </div>
   );
@@ -1606,7 +1572,7 @@ export const ReleaseTimeline: React.FC = () => {
               className="shrink-0 gap-1.5"
               title={t('releaseTimeline.mark-all-as-read')}
             >
-              {isMarkingAllRead ? <RefreshCw className="size-3.5 animate-spin" /> : <CheckCircle className="size-3.5" />}
+              {isMarkingAllRead ? <RefreshCw className="size-3.5 animate-spin" /> : <CircleCheckBig className="size-3.5" />}
               <span>{t('releaseTimeline.mark-all-read')}</span>
             </Button>
             <Select
@@ -1840,72 +1806,17 @@ export const ReleaseTimeline: React.FC = () => {
       </div>
 
       {/* Bottom Pagination */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-center mt-6">
-          <div className="flex items-center gap-1 tabular-nums">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => handlePageChange(1)}
-              disabled={clampedPage === 1}
-              aria-label={t('releaseTimeline.first-page')}
-            >
-              <ChevronsLeft className="size-4" />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => handlePageChange(clampedPage - 1)}
-              disabled={clampedPage === 1}
-              aria-label={t('releaseTimeline.previous-page')}
-            >
-              <ChevronLeft className="size-4" />
-            </Button>
-            
-            {getPageNumbers().map((page, index) => (
-              typeof page === 'number' ? (
-                <Button
-                  key={index}
-                  type="button"
-                  variant={page === clampedPage ? 'primary' : 'ghost'}
-                  aria-current={page === clampedPage ? 'page' : undefined}
-                  onClick={() => handlePageChange(page)}
-                  className="min-w-control px-2.5 tabular-nums"
-                >
-                  {page}
-                </Button>
-              ) : (
-                <span key={index} className="px-2 text-label text-tertiary">
-                  {page}
-                </span>
-              )
-            ))}
-            
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => handlePageChange(clampedPage + 1)}
-              disabled={clampedPage === totalPages}
-              aria-label={t('releaseTimeline.next-page')}
-            >
-              <ChevronRight className="size-4" />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => handlePageChange(totalPages)}
-              disabled={clampedPage === totalPages}
-              aria-label={t('releaseTimeline.last-page')}
-            >
-              <ChevronsRight className="size-4" />
-            </Button>
-          </div>
-        </div>
-      )}
+      <PaginationBar
+        currentPage={clampedPage}
+        totalPages={totalPages}
+        onPageChange={setCurrentPage}
+        labels={{
+          first: t('releaseTimeline.first-page'),
+          previous: t('releaseTimeline.previous-page'),
+          next: t('releaseTimeline.next-page'),
+          last: t('releaseTimeline.last-page'),
+        }}
+      />
         </div>
       </div>
       </div>

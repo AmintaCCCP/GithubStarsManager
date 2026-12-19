@@ -9,7 +9,7 @@ import {
   getPlatformIcon,
 } from './platformMeta';
 import { useRepositoryPlatforms } from '../hooks/useRepositoryPlatforms';
-import { GripVertical, Star, StarOff, ExternalLink, Calendar, Bell, BellOff, Bot, Sparkles, Terminal, Edit3, BookOpen, Square, CheckSquare, Loader2, HelpCircle, Search, Scale, MoreHorizontal, PackageOpen, MessageSquareText } from 'lucide-react';
+import { GripVertical, Star, StarOff, ExternalLink, Calendar, Bell, BellOff, Bot, Sparkles, Terminal, PenLine, BookOpen, Square, SquareCheckBig, LoaderCircle, CircleHelp, Search, Scale, Ellipsis, PackageOpen, MessageSquareText } from 'lucide-react';
 import { Repository, Category, type ReleaseSourceId } from '../types';
 import { formatReleaseSourceLabels } from '../utils/releaseSources';
 import { useAppStore } from '../store/useAppStore';
@@ -75,7 +75,7 @@ const ReadmeModalLoadingFallback: React.FC<{
     >
       <DialogTitle className="sr-only">Loading README</DialogTitle>
       <div className="flex flex-1 flex-col items-center justify-center gap-4" role="status" aria-live="polite">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" aria-hidden="true" />
+        <LoaderCircle className="h-8 w-8 animate-spin text-primary" aria-hidden="true" />
         <p className="text-muted-foreground">Loading README…</p>
       </div>
     </DialogContent>
@@ -100,7 +100,7 @@ const ReleaseSheetLoadingFallback: React.FC<{
     >
       <DialogTitle className="sr-only">Loading releases</DialogTitle>
       <div className="flex min-h-40 flex-col items-center justify-center gap-4" role="status" aria-live="polite">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" aria-hidden="true" />
+        <LoaderCircle className="h-8 w-8 animate-spin text-primary" aria-hidden="true" />
         <p className="text-muted-foreground">Loading releases…</p>
       </div>
     </DialogContent>
@@ -251,7 +251,7 @@ interface OverflowActionRowProps {
   onFindSimilar?: () => void;
   persistFindSimilarInMenu?: boolean;
   pluginActions: RegisteredPluginAction[];
-  pluginActionRunsRef: React.MutableRefObject<Map<string, PluginActionRun>>;
+  pluginActionRunsRef: React.RefObject<Map<string, PluginActionRun>>;
   runningPluginActionIds: Set<string>;
   setRunningPluginActionIds: React.Dispatch<React.SetStateAction<Set<string>>>;
   isActionsMenuOpen?: boolean;
@@ -457,7 +457,7 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
     analyze: (
       <SelectionAwareButton onClick={onAnalyze} disabled={isAnalyzing} selectionMode={selectionMode}
         className={mutedIconButtonClass} title={aiButtonTitle} aria-label={aiButtonTitle}>
-        {isAnalyzing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Bot className="w-4 h-4" />}
+        {isAnalyzing ? <LoaderCircle className="w-4 h-4 animate-spin" /> : <Bot className="w-4 h-4" />}
       </SelectionAwareButton>
     ),
     ask: (
@@ -478,7 +478,7 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
     edit: (
       <SelectionAwareButton onClick={onEdit} selectionMode={selectionMode} variant="edit"
         title={editButtonTitle} aria-label={t('repositoryCard.edit-repository-info')}>
-        <Edit3 className="size-3.5" />
+        <PenLine className="size-3.5" />
       </SelectionAwareButton>
     ),
     releases: (
@@ -507,7 +507,7 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
   const menuActionNodes: Record<BuiltinRepositoryCardActionId, React.ReactNode> = {
     analyze: (
       <DropdownMenuItem disabled={isAnalyzing} onSelect={() => void onAnalyze()}>
-        {isAnalyzing ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : <Bot className="mr-2 h-3.5 w-3.5" />}
+        {isAnalyzing ? <LoaderCircle className="mr-2 h-3.5 w-3.5 animate-spin" /> : <Bot className="mr-2 h-3.5 w-3.5" />}
         {t('repositoryCard.analyze-with-ai-2')}
       </DropdownMenuItem>
     ),
@@ -525,7 +525,7 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
     ),
     edit: (
       <DropdownMenuItem onSelect={onEdit}>
-        <Edit3 className="mr-2 h-3.5 w-3.5" />
+        <PenLine className="mr-2 h-3.5 w-3.5" />
         {t('repositoryCard.edit-repository-info')}
       </DropdownMenuItem>
     ),
@@ -570,7 +570,7 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
           aria-label={action.title}
         >
           {isRunning
-            ? <Loader2 className="h-4 w-4 animate-spin" />
+            ? <LoaderCircle className="h-4 w-4 animate-spin" />
             : <PluginIcon pluginId={action.pluginId} icon={action.icon} className="w-4 h-4" />}
         </SelectionAwareButton>
       );
@@ -590,7 +590,7 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
           onSelect={() => void runPluginAction(action)}
         >
           {isRunning
-            ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
+            ? <LoaderCircle className="mr-2 h-3.5 w-3.5 animate-spin" />
             : <PluginIcon pluginId={action.pluginId} icon={action.icon} className="mr-2 h-3.5 w-3.5" />}
           {action.title}
         </DropdownMenuItem>
@@ -614,7 +614,7 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
               title={t('repositoryCard.more-repository-actions')}
               onClick={(event) => event.stopPropagation()}
             >
-              <MoreHorizontal className="size-3.5" />
+              <Ellipsis className="size-3.5" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent
@@ -630,7 +630,7 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
             {overflowActionIds.map((id) => <React.Fragment key={id}>{renderMenuActionNode(id)}</React.Fragment>)}
             {showFindSimilarInMenu ? (
               <DropdownMenuItem disabled={isFindingSimilar} onSelect={() => onFindSimilar?.()}>
-                {isFindingSimilar ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-2 h-3.5 w-3.5" />}
+                {isFindingSimilar ? <LoaderCircle className="mr-2 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-2 h-3.5 w-3.5" />}
                 {t('repositoryCard.find-similar-repositories')}
               </DropdownMenuItem>
             ) : null}
@@ -1284,7 +1284,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
           <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-1.5">
             {displayContent.isCustomized && (
               <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded-xs bg-fill-hover px-1.5 text-label-sm font-medium text-secondary">
-                <Edit3 className="size-3" />
+                <PenLine className="size-3" />
                 {t('repositoryCard.customized')}
               </span>
             )}
@@ -1478,7 +1478,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
           {displayContent.isCustomized && (
             <span className="inline-flex h-5 items-center gap-1 rounded-xs bg-fill-hover px-1.5 text-label-sm text-secondary" title={t('repositoryCard.this-repository-has-been-customized-description')}>
-              <Edit3 className="size-3" />
+              <PenLine className="size-3" />
               <span>{t('repositoryCard.customized')}</span>
             </span>
           )}
@@ -1487,7 +1487,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
               <Bot className="size-3" />
               <span>{t('repositoryCard.failed')}</span>
               <div className="group/err relative">
-                <HelpCircle className="size-3 text-destructive/80 cursor-help" />
+                <CircleHelp className="size-3 text-destructive/80 cursor-help" />
                 <div className="popover-styled invisible absolute left-0 top-full z-[9999] mt-1.5 w-72 max-w-xs p-2.5 text-label-sm text-secondary opacity-0 transition-[opacity,visibility] whitespace-normal break-words group-hover/err:visible group-hover/err:opacity-100">
                   <p className="leading-relaxed">
                     {repository.analysis_error || (t('repositoryCard.ai-analysis-failed-please-check-ai-configuration'))}
@@ -1608,7 +1608,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
                 className={`app-repository-similar-action absolute -inset-y-1 left-0 flex h-auto items-center gap-1.5 px-0! py-0! text-label-sm font-normal text-accent-text transition-opacity duration-150 hover:underline disabled:cursor-not-allowed disabled:hover:no-underline ${isFindingSimilar ? 'opacity-100 pointer-events-auto' : 'opacity-0 group-hover:opacity-100 group-focus-within/footer:opacity-100 focus-visible:opacity-100 pointer-events-none group-hover:pointer-events-auto group-focus-within/footer:pointer-events-auto focus-visible:pointer-events-auto'}`}
                 title={t('repositoryCard.find-similar-repositories-2')}
               >
-                {isFindingSimilar ? <Loader2 className="size-3.5 animate-spin" /> : <Search className="size-3.5" />}
+                {isFindingSimilar ? <LoaderCircle className="size-3.5 animate-spin" /> : <Search className="size-3.5" />}
                 <span>{t('repositoryCard.find-similar')}</span>
               </Button>
             )}
@@ -1634,7 +1634,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
               aria-label={isSelected ? (t('repositoryCard.deselect')) : (t('repositoryCard.select'))}
               aria-pressed={isSelected}
             >
-              {isSelected ? <CheckSquare className="size-4" /> : <Square className="size-4" />}
+              {isSelected ? <SquareCheckBig className="size-4" /> : <Square className="size-4" />}
             </Button>
           )}
         </div>

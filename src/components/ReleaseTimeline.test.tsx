@@ -1120,7 +1120,11 @@ describe('ReleaseTimeline sidebar release source UX', () => {
       expect(storeState.updateReleaseSourceRepository).toHaveBeenCalledWith(
         WATCH_CUSTOM_RELEASE_SOURCE_ID,
         'owner/watched-repo',
-        { release_hidden: true },
+        {
+          release_hidden: true,
+          has_fetched_releases: false,
+          last_release_fetch_time: undefined,
+        },
       );
       expect(storeState.removeReleaseSourceRepository).not.toHaveBeenCalled();
       expect(storeState.removeReleasesByRepoFullName).toHaveBeenCalledWith('owner/watched-repo');

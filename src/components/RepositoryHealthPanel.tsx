@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { formatDistanceToNow } from 'date-fns';
-import { AlertTriangle, Archive, Ban, PackageOpen } from 'lucide-react';
+import { TriangleAlert, Archive, Ban, PackageOpen } from 'lucide-react';
 import type { Release, Repository } from '../types';
 import type {
   RepositoryHealthFact,
@@ -84,7 +84,7 @@ const SIGNAL_ICONS: Record<RepositoryHealthSignalId, React.ComponentType<{ class
   archived: Archive,
   disabled: Ban,
   'no-releases': PackageOpen,
-  'no-recent-activity': AlertTriangle,
+  'no-recent-activity': TriangleAlert,
 };
 
 /** 千分位数字；非有限值原样回落，避免显示 NaN。 */

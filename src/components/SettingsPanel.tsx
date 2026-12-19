@@ -12,7 +12,7 @@ import {
   X,
   Trash2,
   Wifi,
-  Layout,
+  PanelsTopLeft,
   Search,
   Cable,
   Star,
@@ -474,7 +474,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           {
             id: 'menu',
             label: t('settingsPanel.menu'),
-            icon: <Layout className="size-3.5" strokeWidth={1.75} />,
+            icon: <PanelsTopLeft className="size-3.5" strokeWidth={1.75} />,
           },
         ],
       },

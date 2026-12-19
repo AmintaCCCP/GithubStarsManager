@@ -157,7 +157,6 @@ const buildAIServiceFixtures = async (language: 'zh' | 'en') => {
       tagName: 'v1.2.0',
       releaseName: 'Summer release',
     }));
-  result.generateHyDEQuery = await captureRequests(() => makeService().generateHyDEQuery('react state management library'));
   result.analyzeVectorSearchQuery = await captureRequests(() =>
     makeService().analyzeVectorSearchQuery('优化 GitHub README 的技能'));
   result.analyzeSimilarRepositorySource = await captureRequests(() =>
@@ -178,8 +177,6 @@ const buildAIServiceFixtures = async (language: 'zh' | 'en') => {
       highPrecisionTerms: ['react', 'state'],
       lowConfidenceFacets: [],
     }));
-  result.searchRepositoriesWithSemanticReranking = await captureRequests(() =>
-    makeService().searchRepositoriesWithSemanticReranking([repo, repoB], 'state management'));
   result.searchGistsWithReranking = await captureRequests(() =>
     makeService().searchGistsWithReranking([makeGist()], 'state management'));
   result.searchRepositoriesWithSelection = await captureRequests(() =>

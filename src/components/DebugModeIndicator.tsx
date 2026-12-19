@@ -58,7 +58,8 @@ export const DebugModeIndicator: React.FC = () => {
       type="button"
       variant="ghost"
       onClick={handleClick}
-      className="fixed bottom-4 right-4 z-50 h-control gap-1.5 rounded-md bg-floating px-2.5 text-label-sm font-medium text-foreground shadow-elev-2 hover:bg-fill-hover"
+      data-overlay-item="debug-mode"
+      className="pointer-events-auto h-control gap-1.5 rounded-md border border-default bg-floating px-2.5 text-label-sm font-medium text-foreground shadow-elev-2 hover:bg-fill-hover"
       title="Click to disable debug mode and open logs / 点击关闭调试并打开日志"
     >
       <span className="size-1.5 rounded-full bg-status-green animate-pulse" />

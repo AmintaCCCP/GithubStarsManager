@@ -4,7 +4,7 @@
 
 import { useT } from '../i18n/useT';
 import React, { useMemo } from 'react';
-import { Bot, Clock, Copy, Edit3, ExternalLink, FileCode2, Loader2, StarOff, Trash2, User } from 'lucide-react';
+import { Bot, Clock, Copy, PenLine, ExternalLink, FileCode2, LoaderCircle, StarOff, Trash2, User } from 'lucide-react';
 import type { Gist } from '../types';
 import { useDialog } from '../hooks/useDialog';
 import { safeWriteText } from '../utils/clipboardUtils';
@@ -105,7 +105,7 @@ const GistCardComponent: React.FC<GistCardProps> = ({
             className="app-row-action"
             title={t('gistCard.ai-analyze')}
           >
-            {isAnalyzing ? <Loader2 className="size-3.5 animate-spin" /> : <Bot className="size-3.5" />}
+            {isAnalyzing ? <LoaderCircle className="size-3.5 animate-spin" /> : <Bot className="size-3.5" />}
           </Button>
           <Button
             type="button"
@@ -150,7 +150,7 @@ const GistCardComponent: React.FC<GistCardProps> = ({
                 className="app-row-action"
                 title={t('gistCard.edit')}
               >
-                <Edit3 className="size-3.5" />
+                <PenLine className="size-3.5" />
               </Button>
               <Button
                 type="button"

@@ -2,24 +2,21 @@ import { getDateFnsLocale } from '../i18n/format';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
+import { PaginationBar } from './ui/PaginationBar';
 import React, { useState, useMemo, useEffect } from 'react';
 import {
   Package,
   Search,
   X,
   RefreshCw,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
-  Loader2,
+  LoaderCircle,
   GitFork,
   ArrowDownUp,
   CheckCheck,
   CircleHelp,
   UserRound,
   GitCompare,
-  AlertTriangle,
+  TriangleAlert,
   Unlink,
   Layers,
   ExternalLink,
@@ -170,37 +167,6 @@ export const ForkTimeline: React.FC = () => {
     }
   }, [totalPages, currentPage]);
 
-  const handlePageChange = (page: number) => {
-    setCurrentPage(Math.max(1, Math.min(page, totalPages)));
-  };
-
-  const getPageNumbers = () => {
-    const delta = 2;
-    const range = [];
-    const rangeWithDots = [];
-    const activePage = clampedPage;
-
-    for (let i = Math.max(2, activePage - delta); i <= Math.min(totalPages - 1, activePage + delta); i++) {
-      range.push(i);
-    }
-
-    if (activePage - delta > 2) {
-      rangeWithDots.push(1, '…');
-    } else {
-      rangeWithDots.push(1);
-    }
-
-    rangeWithDots.push(...range);
-
-    if (activePage + delta < totalPages - 1) {
-      rangeWithDots.push('…', totalPages);
-    } else if (totalPages > 1) {
-      rangeWithDots.push(totalPages);
-    }
-
-    return rangeWithDots;
-  };
-
   const syncModalFork = useMemo(
     () => (syncModal.forkId ? ownerForks.find((f) => f.id === syncModal.forkId) : undefined),
     [ownerForks, syncModal.forkId],
@@ -318,7 +284,7 @@ export const ForkTimeline: React.FC = () => {
               className="app-side-item justify-between"
             >
               <span className="app-side-item-label">
-                <AlertTriangle className="h-4 w-4" />
+                <TriangleAlert className="h-4 w-4" />
                 <span>{t('forkTimeline.check-failed')}</span>
               </span>
               <span className="app-side-count">{forkSyncCounts.failed}</span>
@@ -386,7 +352,7 @@ export const ForkTimeline: React.FC = () => {
             </Select>
             {isLoadingOrganizations && (
               <span className="app-side-inline-status">
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
                 <span>{t('forkTimeline.loading-organizations')}</span>
               </span>
             )}
@@ -546,72 +512,17 @@ export const ForkTimeline: React.FC = () => {
       </div>
 
       {/* Bottom Pagination */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-center mt-6">
-          <div className="flex items-center gap-1 tabular-nums">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => handlePageChange(1)}
-              disabled={clampedPage === 1}
-              aria-label={t('forkTimeline.first-page')}
-            >
-              <ChevronsLeft className="size-4" />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => handlePageChange(clampedPage - 1)}
-              disabled={clampedPage === 1}
-              aria-label={t('forkTimeline.previous-page')}
-            >
-              <ChevronLeft className="size-4" />
-            </Button>
-
-            {getPageNumbers().map((page, index) => (
-              typeof page === 'number' ? (
-                <Button
-                  key={index}
-                  type="button"
-                  variant={page === clampedPage ? 'primary' : 'ghost'}
-                  aria-current={page === clampedPage ? 'page' : undefined}
-                  onClick={() => handlePageChange(page)}
-                  className="min-w-control px-2.5 tabular-nums"
-                >
-                  {page}
-                </Button>
-              ) : (
-                <span key={index} className="px-2 text-label text-tertiary">
-                  {page}
-                </span>
-              )
-            ))}
-
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => handlePageChange(clampedPage + 1)}
-              disabled={clampedPage === totalPages}
-              aria-label={t('forkTimeline.next-page')}
-            >
-              <ChevronRight className="size-4" />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => handlePageChange(totalPages)}
-              disabled={clampedPage === totalPages}
-              aria-label={t('forkTimeline.last-page')}
-            >
-              <ChevronsRight className="size-4" />
-            </Button>
-          </div>
-        </div>
-      )}
+      <PaginationBar
+        currentPage={clampedPage}
+        totalPages={totalPages}
+        onPageChange={setCurrentPage}
+        labels={{
+          first: t('forkTimeline.first-page'),
+          previous: t('forkTimeline.previous-page'),
+          next: t('forkTimeline.next-page'),
+          last: t('forkTimeline.last-page'),
+        }}
+      />
       </div>
     </div>
   </div>
@@ -649,7 +560,7 @@ export const ForkTimeline: React.FC = () => {
 
               {syncModalResult.status === 'diverged' && (
                 <div className="flex items-start gap-1.5 text-destructive">
-                  <AlertTriangle className="size-3.5 mt-0.5 shrink-0" aria-hidden="true" />
+                  <TriangleAlert className="size-3.5 mt-0.5 shrink-0" aria-hidden="true" />
                   <span>{t('forkTimeline.sync-modal-diverged-warning')}</span>
                 </div>
               )}
@@ -665,7 +576,7 @@ export const ForkTimeline: React.FC = () => {
 
               {syncModalResult.riskSignals.highDeletionRisk && (
                 <div className="flex items-start gap-1.5 text-destructive">
-                  <AlertTriangle className="size-3.5 mt-0.5 shrink-0" aria-hidden="true" />
+                  <TriangleAlert className="size-3.5 mt-0.5 shrink-0" aria-hidden="true" />
                   <span>
                     {t('forkTimeline.sync-modal-high-deletion-warning', {
                       count: syncModalResult.riskSignals.removedFilesCount,
@@ -677,7 +588,7 @@ export const ForkTimeline: React.FC = () => {
               {(syncModalResult.riskSignals.workflowFilesChanged ||
                 syncModalResult.riskSignals.hasActiveWorkflows) && (
                 <div className="flex items-start gap-1.5 text-secondary">
-                  <AlertTriangle className="size-3.5 mt-0.5 shrink-0" aria-hidden="true" />
+                  <TriangleAlert className="size-3.5 mt-0.5 shrink-0" aria-hidden="true" />
                   <span>{t('forkTimeline.sync-modal-workflow-notice')}</span>
                 </div>
               )}
@@ -703,7 +614,7 @@ export const ForkTimeline: React.FC = () => {
             </span>
             {isFetchingBranches ? (
               <div className="flex items-center gap-2 py-2 text-label text-secondary">
-                <Loader2 className="size-4 animate-spin" />
+                <LoaderCircle className="size-4 animate-spin" />
                 <span>{t('forkTimeline.loading-branches')}</span>
               </div>
             ) : (

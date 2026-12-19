@@ -1,6 +1,6 @@
 import { useT } from "../i18n/useT";
 import React, { useMemo } from 'react';
-import { Download, Info, ShieldQuestion } from 'lucide-react';
+import { Download, Info, ShieldQuestionMark } from 'lucide-react';
 import type { Release } from '../types';
 import type { InstallableArchitecture } from '../types/installableAsset';
 import { Badge } from './ui/badge';
@@ -181,7 +181,7 @@ export const InstallableAssetRecommendation: React.FC<InstallableAssetRecommenda
       )}
 
       <p className="mt-2.5 flex items-start gap-1.5 text-label-sm text-tertiary">
-        <ShieldQuestion className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+        <ShieldQuestionMark className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
         <span>
           {t('installableAssetRecommendation.detected-from-filenames-and-release-metadata-no')}
         </span>

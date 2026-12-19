@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  BarChart3,
+  ChartColumn,
   Blocks,
   BookOpen,
   Bot,
@@ -21,7 +21,7 @@ import {
   FolderKanban,
   Gamepad2,
   GitBranch,
-  Globe2,
+  Earth,
   GraduationCap,
   Laptop,
   Layers3,
@@ -58,7 +58,7 @@ import {
 } from 'lucide-react';
 
 const CATEGORY_ICON_BY_KEY = {
-  analytics: BarChart3,
+  analytics: ChartColumn,
   api: Network,
   blocks: Blocks,
   bot: Bot,
@@ -78,7 +78,7 @@ const CATEGORY_ICON_BY_KEY = {
   'folder-kanban': FolderKanban,
   gamepad: Gamepad2,
   'git-branch': GitBranch,
-  globe: Globe2,
+  globe: Earth,
   graduation: GraduationCap,
   laptop: Laptop,
   layers: Layers3,
@@ -115,7 +115,7 @@ const CATEGORY_ICON_BY_KEY = {
 
 const CATEGORY_ICON_BY_ID: Record<string, LucideIcon> = {
   all: Layers3,
-  web: Globe2,
+  web: Earth,
   mobile: Smartphone,
   desktop: Monitor,
   database: Database,
@@ -127,13 +127,13 @@ const CATEGORY_ICON_BY_ID: Record<string, LucideIcon> = {
   productivity: Zap,
   education: GraduationCap,
   social: Users,
-  analytics: BarChart3,
+  analytics: ChartColumn,
 };
 
 const CATEGORY_ICON_BY_VALUE: Record<string, LucideIcon> = {
   '📁': Folder,
   '📂': FolderKanban,
-  '🌐': Globe2,
+  '🌐': Earth,
   '📱': Smartphone,
   '💻': Laptop,
   '🖥️': Monitor,
@@ -148,7 +148,7 @@ const CATEGORY_ICON_BY_VALUE: Record<string, LucideIcon> = {
   '⚡': Zap,
   '📚': BookOpen,
   '👥': Users,
-  '📊': BarChart3,
+  '📊': ChartColumn,
   '📈': TrendingUp,
   '📦': Package,
   '🧪': FlaskConical,
@@ -186,7 +186,7 @@ const NAME_RULES: Array<[RegExp, LucideIcon]> = [
   [/(mcp|协议)/i, Cable],
   [/(api|网关)/i, Network],
   [/(skill|技能)/i, Sparkles],
-  [/(科学上网|网络)/i, Globe2],
+  [/(科学上网|网络)/i, Earth],
   [/(媒体|视频|影视)/i, Clapperboard],
   [/(知识|阅读|文档)/i, BookOpen],
   [/(教育|学习|培训)/i, GraduationCap],
@@ -196,8 +196,8 @@ const NAME_RULES: Array<[RegExp, LucideIcon]> = [
   [/(设计|创意)/i, Palette],
   [/(社交)/i, Users],
   [/(数据库)/i, Database],
-  [/(数据|分析)/i, BarChart3],
-  [/(web|网页)/i, Globe2],
+  [/(数据|分析)/i, ChartColumn],
+  [/(web|网页)/i, Earth],
   [/(mobile|移动|手机)/i, Smartphone],
   [/(desktop|桌面)/i, Monitor],
   [/(游戏)/i, Gamepad2],
@@ -213,7 +213,7 @@ const FALLBACK_GLYPHS: LucideIcon[] = [
   Code2,
   Blocks,
   Database,
-  Globe2,
+  Earth,
 ];
 
 const CATEGORY_ICON_CHOICE_BY_KEY: Record<string, LucideIcon> = {

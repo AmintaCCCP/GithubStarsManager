@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle, Trash2 } from 'lucide-react';
+import { CircleCheckBig, Trash2 } from 'lucide-react';
 import type { TranslateFn } from '../../../i18n/useT';
 import { Button } from '../../ui/button';
 import {
@@ -60,7 +60,7 @@ export const CacheCleanupSubPanel: React.FC<CacheCleanupSubPanelProps> = ({
           ))}
         </SettingsCard>
       ) : (
-        <SettingsNotice tone="success" icon={<CheckCircle />}>
+        <SettingsNotice tone="success" icon={<CircleCheckBig />}>
           {t('dataManagementPanel.no-cleanup-needed')}
         </SettingsNotice>
       )}

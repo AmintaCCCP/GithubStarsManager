@@ -868,3 +868,51 @@ describe('probeWindowPaint', () => {
     assert.equal(probe.records.at(-1).data.error, 'wake failed');
   });
 });
+
+describe('createWindow Electron 45 wiring', () => {
+  function readCreateWindowBody() {
+    const source = fs.readFileSync(path.join(__dirname, 'main.js'), 'utf8');
+    const fnStart = source.indexOf('function createWindow() {');
+    assert.ok(fnStart >= 0, 'createWindow must be defined');
+    const fnEnd = source.indexOf('\n}\n', fnStart);
+    assert.ok(fnEnd > fnStart, 'createWindow closing brace must be found');
+    return { source, body: source.slice(fnStart, fnEnd) };
+  }
+
+  it('omits removed enableRemoteModule while preserving BrowserWindow security flags', () => {
+    const { source, body } = readCreateWindowBody();
+    assert.doesNotMatch(source, /\benableRemoteModule\b/);
+    assert.match(body, /\bnodeIntegration:\s*false\b/);
+    assert.match(body, /\bcontextIsolation:\s*true\b/);
+    assert.match(body, /\bsandbox:\s*true\b/);
+    assert.match(body, /\bwebSecurity:\s*true\b/);
+    assert.match(body, /\ballowRunningInsecureContent:\s*false\b/);
+  });
+
+  it('registers single-object did-start-navigation listener using Electron 45 details fields', () => {
+    const { body } = readCreateWindowBody();
+    const match = body.match(
+      /mainWindow\.webContents\.on\('did-start-navigation',\s*\(details\)\s*=>\s*\{([\s\S]*?)\n {2}\}\);/,
+    );
+    assert.ok(match, 'did-start-navigation must use a single (details) parameter');
+    const listenerBody = match[1];
+    assert.match(listenerBody, /details\?\.isMainFrame\s*&&\s*!details\?\.isSameDocument/);
+    assert.match(listenerBody, /deepLinkCoordinator\.markRendererNotReady\(\)/);
+  });
+
+  it('registers single-object console-message listener using Electron 45 details fields', () => {
+    const { body } = readCreateWindowBody();
+    const match = body.match(
+      /mainWindow\.webContents\.on\('console-message',\s*\(details\)\s*=>\s*\{([\s\S]*?)\n {2}\}\);/,
+    );
+    assert.ok(match, 'console-message must use a single (details) parameter');
+    const listenerBody = match[1];
+    assert.match(listenerBody, /details\?\.level\s*!==\s*'error'/);
+    assert.match(listenerBody, /rendererConsoleErrorBudget\.used\s*>=\s*30/);
+    assert.match(listenerBody, /60_000/);
+    assert.match(listenerBody, /details\.sourceId/);
+    assert.match(listenerBody, /details\.lineNumber/);
+    assert.match(listenerBody, /String\(details\.message\s*\?\?\s*''\)\.slice\(0,\s*2000\)/);
+    assert.match(listenerBody, /diagLog\.record\(/);
+  });
+});

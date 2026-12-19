@@ -6,7 +6,7 @@ import { useT } from '../i18n/useT';
 import { getDateFnsLocale } from '../i18n/format';
 import type { AppLanguage } from '../i18n/languages';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Calendar, CheckCircle2, ChevronLeft, ChevronRight, Code2, Download, ExternalLink, Loader2, PackageOpen, RefreshCw, Sparkles } from 'lucide-react';
+import { Calendar, CircleCheck, ChevronLeft, ChevronRight, Code2, Download, ExternalLink, LoaderCircle, PackageOpen, RefreshCw, Sparkles } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import type { Release, Repository } from '../types';
 import MarkdownRenderer from './MarkdownRenderer';
@@ -130,7 +130,7 @@ const ReleaseAssetsTable: React.FC<{
                     disabled={isSending || isSent}
                     onClick={() => onDownload(link)}
                   >
-                    {isSending ? <Loader2 className="mr-1 size-3.5 animate-spin" aria-hidden="true" /> : isSent ? <CheckCircle2 className="mr-1 size-3.5 text-status-green" aria-hidden="true" /> : <Download className="mr-1 size-3.5" aria-hidden="true" />}
+                    {isSending ? <LoaderCircle className="mr-1 size-3.5 animate-spin" aria-hidden="true" /> : isSent ? <CircleCheck className="mr-1 size-3.5 text-status-green" aria-hidden="true" /> : <Download className="mr-1 size-3.5" aria-hidden="true" />}
                     {isSent ? t('repositoryReleaseSheet.sent') : t('repositoryReleaseSheet.download')}
                   </Button>
                 </TableCell>
@@ -207,7 +207,7 @@ const ReleaseContent: React.FC<{
           <p className="py-5 text-center text-label-sm text-tertiary">{t('repositoryReleaseSheet.this-release-has-no-notes-to-summarize')}</p>
         ) : summary?.status === 'loading' ? (
           <div className="flex items-center justify-center gap-2 py-6 text-label-sm text-secondary">
-            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+            <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
             {t('repositoryReleaseSheet.generating-summary')}
           </div>
         ) : summary?.status === 'done' && summary.content ? (
@@ -353,7 +353,7 @@ export const RepositoryReleaseSheet: React.FC<RepositoryReleaseSheetProps> = ({
         <div className="-mx-5 min-h-0 flex-1 overflow-y-auto px-5" data-testid="release-list">
           {isLoading ? (
             <div className="flex h-40 items-center justify-center gap-2 text-label text-secondary" role="status" aria-live="polite">
-              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
               {t('repositoryReleaseSheet.loading-latest-releases')}
             </div>
           ) : error ? (

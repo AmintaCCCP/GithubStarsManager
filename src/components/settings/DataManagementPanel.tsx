@@ -1,22 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  AlertTriangle,
+  TriangleAlert,
   Bot,
-  CheckCircle,
   Cloud,
   Database,
   Download,
   Eye,
-  Filter,
+  Funnel,
   FolderTree,
   HardDrive,
-  Loader2,
+  LoaderCircle,
   Rss,
   Search,
   Sparkles,
   Tag,
   Trash2,
-  XCircle,
 } from 'lucide-react';
 import type { TranslateFn } from '../../i18n/useT';
 import { Github } from '../ui/brand-icons';
@@ -192,7 +190,7 @@ export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({
       label: t('dataManagementPanel.asset-filter-presets'),
       description: t('dataManagementPanel.release-asset-filtering-rule-presets-re-create-f'),
       count: actions.counts.assetFilters,
-      icon: <Filter className="size-4" />,
+      icon: <Funnel className="size-4" />,
       category: 'config',
     },
     {
@@ -256,20 +254,6 @@ export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({
 
   return (
     <SettingsPageStack>
-      {actions.showSuccessMessage && (
-        <div className="fixed right-4 top-4 z-dropdown flex items-center gap-2 rounded-lg bg-floating px-3.5 py-2.5 text-label text-foreground shadow-elev-2 animate-in slide-in-from-top-2">
-          <CheckCircle className="size-4 text-status-green" />
-          <span>{actions.showSuccessMessage}</span>
-        </div>
-      )}
-
-      {actions.showErrorMessage && (
-        <div className="fixed right-4 top-4 z-dropdown flex items-center gap-2 rounded-lg bg-floating px-3.5 py-2.5 text-label text-destructive shadow-elev-2 animate-in slide-in-from-top-2">
-          <XCircle className="size-4 text-destructive" />
-          <span>{actions.showErrorMessage}</span>
-        </div>
-      )}
-
       <Tabs value={currentSubSection} onValueChange={handleSubSectionChange} className="w-full">
         <TabsList
           aria-label={t('dataManagementPanel.subsections-label')}
@@ -293,7 +277,7 @@ export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({
             <span>{t('dataManagementPanel.subtab-storage')}</span>
           </TabsTrigger>
           <TabsTrigger value="reset" className="gap-1.5">
-            <AlertTriangle className="size-3.5" />
+            <TriangleAlert className="size-3.5" />
             <span>{t('dataManagementPanel.subtab-reset')}</span>
           </TabsTrigger>
         </TabsList>
@@ -355,7 +339,7 @@ export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({
           <AlertDialogContent className="max-w-md">
             <AlertDialogHeader>
               <AlertDialogTitle className="flex items-center gap-2 text-destructive">
-                <AlertTriangle className="size-4 shrink-0" />
+                <TriangleAlert className="size-4 shrink-0" />
                 <span>{getDeleteTitle(t, actions.confirmation.type)}</span>
               </AlertDialogTitle>
             </AlertDialogHeader>
@@ -363,7 +347,7 @@ export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({
             <div className="space-y-4">
               <AlertDialogDescription asChild>
                 <div>
-                  <SettingsNotice tone="destructive" icon={<AlertTriangle />}>
+                  <SettingsNotice tone="destructive" icon={<TriangleAlert />}>
                     {getDeleteDescription(t, actions.confirmation.type)}
                   </SettingsNotice>
                 </div>
@@ -414,7 +398,7 @@ export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({
                 >
                   {actions.isDeleting ? (
                     <>
-                      <Loader2 className="size-4 animate-spin" />
+                      <LoaderCircle className="size-4 animate-spin" />
                       <span>{t('dataManagementPanel.deleting')}</span>
                     </>
                   ) : (

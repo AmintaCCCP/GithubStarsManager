@@ -5,10 +5,13 @@ import { cn } from '../../lib/utils';
 const HoverCard = HoverCardPrimitive.Root;
 const HoverCardTrigger = HoverCardPrimitive.Trigger;
 
-const HoverCardContent = React.forwardRef<
-  React.ElementRef<typeof HoverCardPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof HoverCardPrimitive.Content>
->(({ className, align = 'start', sideOffset = 6, ...props }, ref) => (
+const HoverCardContent = ({
+  className,
+  align = 'start',
+  sideOffset = 6,
+  ref,
+  ...props
+}: React.ComponentProps<typeof HoverCardPrimitive.Content>) => (
   <HoverCardPrimitive.Portal>
     <HoverCardPrimitive.Content
       ref={ref}
@@ -21,7 +24,7 @@ const HoverCardContent = React.forwardRef<
       {...props}
     />
   </HoverCardPrimitive.Portal>
-));
+);
 HoverCardContent.displayName = HoverCardPrimitive.Content.displayName;
 
 export { HoverCard, HoverCardTrigger, HoverCardContent };

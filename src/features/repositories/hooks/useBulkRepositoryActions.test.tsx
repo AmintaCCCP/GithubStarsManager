@@ -309,7 +309,11 @@ describe('useBulkRepositoryActions', () => {
   });
 
   it('keeps release subscription markers and subscriptions consistent on subscribe and unsubscribe', async () => {
-    const alreadySubscribed = repository(1, { subscribed_to_releases: true });
+    const alreadySubscribed = repository(1, {
+      subscribed_to_releases: true,
+      has_fetched_releases: true,
+      last_release_fetch_time: '2026-08-20T00:00:00.000Z',
+    });
     const toSubscribe = repository(2);
     storeState.releaseSubscriptions = new Set([alreadySubscribed.id]);
     const { result } = renderActions();
@@ -343,7 +347,12 @@ describe('useBulkRepositoryActions', () => {
     expect(storeState.updateRepositoriesMetadata).toHaveBeenCalledWith([
       {
         id: alreadySubscribed.id,
-        patch: expect.objectContaining({ id: alreadySubscribed.id, subscribed_to_releases: false }),
+        patch: expect.objectContaining({
+          id: alreadySubscribed.id,
+          subscribed_to_releases: false,
+          has_fetched_releases: false,
+          last_release_fetch_time: undefined,
+        }),
       },
     ]);
     expect(mocks.forceSyncToBackend).toHaveBeenCalledTimes(1);

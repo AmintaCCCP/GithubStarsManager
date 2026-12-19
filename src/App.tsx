@@ -25,6 +25,7 @@ import { logger } from './services/logger';
 import { UpdateNotificationBanner } from './components/UpdateNotificationBanner';
 import { ProfileStatusBanners } from './components/ProfileStatusBanners';
 import { ListsPushIndicator } from './components/ListsPushIndicator';
+import { FloatingOverlayDock } from './components/FloatingOverlayDock';
 import { PluginPageHost } from './components/PluginPageHost';
 import { DeepLinkHost } from './components/DeepLinkHost';
 import { useBackendLifecycle } from './features/lifecycle/hooks/useBackendLifecycle';
@@ -570,9 +571,11 @@ function App() {
         </Suspense>
       </main>
       <BackToTop />
-      <DebugModeIndicator />
+      <FloatingOverlayDock>
+        <ListsPushIndicator />
+        <DebugModeIndicator />
+      </FloatingOverlayDock>
       <SyncModeChoiceModal />
-      <ListsPushIndicator />
       <PluginPageHost />
       <DeepLinkHost hasHydrated={hasHydrated} />
     </div>
