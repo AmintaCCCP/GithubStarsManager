@@ -457,26 +457,6 @@ class BackendAdapter {
 
   // === GitHub Proxy ===
 
-  async fetchStarredRepos(page = 1, perPage = 100): Promise<Repository[]> {
-    if (!this._backendUrl) throw new Error('Backend not available');
-
-    const res = await this.fetchWithTimeout(`${this._backendUrl}/proxy/github/user/starred?page=${page}&per_page=${perPage}&sort=updated`, {
-      method: 'POST',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify({
-        method: 'GET',
-        headers: { 'Accept': 'application/vnd.github.star+json' }
-      })
-    });
-    if (!res.ok) await this.throwTranslatedError(res, 'Backend proxy error');
-    const data = await res.json();
-    return (data as Record<string, unknown>[]).map((item) =>
-      (item as { starred_at?: string; repo?: Repository }).starred_at && (item as { repo?: Repository }).repo
-        ? { ...((item as { repo: Repository }).repo), starred_at: (item as { starred_at: string }).starred_at }
-        : item as unknown as Repository
-    );
-  }
-
   async getCurrentUser(): Promise<Record<string, unknown>> {
     if (!this._backendUrl) throw new Error('Backend not available');
 
@@ -652,19 +632,6 @@ class BackendAdapter {
   }
 
   // === AI Proxy ===
-
-  async proxyAIRequest(configId: string, body: object, signal?: AbortSignal): Promise<unknown> {
-    if (!this._backendUrl) throw new Error('Backend not available');
-
-    const res = await this.fetchWithTimeout(`${this._backendUrl}/proxy/ai`, {
-      method: 'POST',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify({ configId, body }),
-      signal,
-    }, 120000);
-    if (!res.ok) await this.throwTranslatedError(res, 'AI proxy error');
-    return res.json();
-  }
 
   async proxyAIRequestWithConfig(aiConfig: { apiType?: string; baseUrl: string; apiKey: string; model: string; reasoningEffort?: string }, body: object, signal?: AbortSignal): Promise<unknown> {
     if (!this._backendUrl) throw new Error('Backend not available');
@@ -1120,34 +1087,6 @@ class BackendAdapter {
     });
     if (!res.ok) await this.throwTranslatedError(res, 'Search repositories proxy error');
     return res.json() as Promise<{ items: Repository[] }>;
-  }
-
-  async searchUsers(queryParams: Record<string, string>): Promise<{ items: Array<{
-    login: string;
-    avatar_url: string;
-    html_url: string;
-    name: string | null;
-    bio: string | null;
-    public_repos: number;
-    followers: number;
-  }> }> {
-    if (!this._backendUrl) throw new Error('Backend not available');
-
-    const res = await this.fetchWithTimeout(`${this._backendUrl}/proxy/github/search/users`, {
-      method: 'POST',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify({ query_params: queryParams })
-    });
-    if (!res.ok) await this.throwTranslatedError(res, 'Search users proxy error');
-    return res.json() as Promise<{ items: Array<{
-      login: string;
-      avatar_url: string;
-      html_url: string;
-      name: string | null;
-      bio: string | null;
-      public_repos: number;
-      followers: number;
-    }> }>;
   }
 
   // === MCP admin (backend-hosted Streamable HTTP / SSE) ===
