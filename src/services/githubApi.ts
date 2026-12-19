@@ -14,9 +14,6 @@ import {
   TopicCategory,
   TrendingTimeRange,
   SubscriptionRepo,
-  SubscriptionDev,
-  GitHubSearchUserResponse,
-  GitHubUserDetail,
   GitHubOrganization,
   ForkRepo,
   ForkSyncCheckResult,
@@ -32,7 +29,6 @@ import { logger } from './logger';
 import { getProfileHeader } from './profileStorage';
 import { redactInline } from '../utils/logSanitizer';
 import { isReadmeCandidateItem, type GitHubReadmeCandidateItem } from '../utils/readmeVariants';
-import { secureRandomString } from '../utils/cryptoRandom';
 import { createCombinedAbortController } from '../utils/abortUtils';
 import { translateBackendError } from '../utils/backendErrors';
 
@@ -1319,12 +1315,6 @@ export class GitHubApiService {
     });
   }
 
-  async starGist(gistId: string): Promise<void> {
-    await this.makeRequest<void>(`/gists/${encodeURIComponent(gistId)}/star`, {
-      method: 'PUT',
-    });
-  }
-
   getGistContentPreview(gist: Gist, maxChars = 6000): string {
     return Object.values(gist.files || {})
       .map((file: GistFile) => {
@@ -2294,51 +2284,6 @@ export class GitHubApiService {
     return { releases: sortedReleases, failedRepos };
   }
 
-  // 新增：获取仓库的增量releases（基于时间戳）
-  async getIncrementalRepositoryReleases(
-    owner: string,
-    repo: string,
-    since?: string,
-    perPage = 10
-  ): Promise<Release[]> {
-    try {
-      const endpoint = `/repos/${owner}/${repo}/releases?per_page=${perPage}`;
-
-      const releases = await this.makeRequest<Release[]>(endpoint, { operationTag: 'release' });
-
-      const mappedReleases = releases.map(release => ({
-        id: release.id,
-        tag_name: release.tag_name,
-        name: release.name || release.tag_name,
-        body: release.body || '',
-        published_at: release.published_at,
-        html_url: release.html_url,
-        assets: release.assets || [],
-        zipball_url: release.zipball_url,
-        tarball_url: release.tarball_url,
-        prerelease: release.prerelease ?? false,
-        repository: {
-          id: 0,
-          full_name: `${owner}/${repo}`,
-          name: repo,
-        },
-      }));
-
-      // 如果提供了since时间戳，只返回更新的releases
-      if (since) {
-        const sinceDate = new Date(since);
-        return mappedReleases.filter(release =>
-          new Date(release.published_at) > sinceDate
-        );
-      }
-
-      return mappedReleases;
-    } catch (error) {
-      logger.warn('githubApi', `Failed to fetch incremental releases for ${owner}/${repo}`, error);
-      return [];
-    }
-  }
-
   private async mutateStarredRepository(owner: string, repo: string, method: 'PUT' | 'DELETE'): Promise<void> {
     try {
       await this.makeRequest<void>(`/user/starred/${owner}/${repo}`, { method });
@@ -2409,29 +2354,6 @@ export class GitHubApiService {
       default:
         return '';
     }
-  }
-
-  async searchMostStars(perPage = 10): Promise<SubscriptionRepo[]> {
-    const data = await this.makeRequest<GitHubSearchRepoResponse>(
-      `/search/repositories?q=stars:>1000&sort=stars&order=desc&per_page=${perPage}`
-    );
-    return (data.items || []).map((repo, index) => ({
-      ...repo,
-      rank: index + 1,
-      channel: 'most-stars' as const,
-    }));
-  }
-
-  async searchMostForks(perPage = 10): Promise<SubscriptionRepo[]> {
-    const data = await this.makeRequest<GitHubSearchRepoResponse>(
-      `/search/repositories?q=forks:>1000&sort=forks&order=desc&per_page=${perPage}`
-    );
-    return (data.items || []).map((repo, index) => ({
-      ...repo,
-      rank: index + 1,
-      channel: 'most-forks' as const,
-      forks_count: repo.forks_count,
-    }));
   }
 
   async searchTrending(perPage = 10, timeRange: 'daily' | 'weekly' | 'monthly' = 'weekly'): Promise<SubscriptionRepo[]> {
@@ -2534,64 +2456,6 @@ export class GitHubApiService {
       logger.error('githubApi', 'Failed to fetch trending from RSS', error);
       return [];
     }
-  }
-
-  async searchDailyDevs(perPage = 10): Promise<SubscriptionDev[]> {
-    const usersData = await this.makeRequest<GitHubSearchUserResponse>(
-      `/search/users?q=followers:>1000&sort=followers&order=desc&per_page=${perPage}`
-    );
-
-    const devs: SubscriptionDev[] = [];
-    for (let i = 0; i < (usersData.items || []).length; i++) {
-      const searchUser = usersData.items[i];
-
-      // The search API only returns basic fields; fetch the full profile for name/bio/followers/public_repos
-      let userDetail: GitHubUserDetail = {
-        login: searchUser.login,
-        avatar_url: searchUser.avatar_url,
-        html_url: searchUser.html_url,
-        name: null,
-        bio: null,
-        public_repos: 0,
-        followers: 0,
-      };
-      try {
-        userDetail = await this.makeRequest<GitHubUserDetail>(`/users/${searchUser.login}`);
-      } catch (error) {
-        logger.warn('githubApi', `Failed to fetch user details for ${searchUser.login}`, error);
-      }
-
-      let topRepo: SubscriptionRepo | null = null;
-      try {
-        const reposData = await this.makeRequest<Repository[]>(
-          `/users/${searchUser.login}/repos?sort=stars&per_page=1`
-        );
-        if (reposData && reposData.length > 0) {
-          topRepo = {
-            ...reposData[0],
-            rank: 1,
-            channel: 'most-dev' as const,
-          };
-        }
-      } catch (error) {
-        logger.warn('githubApi', `Failed to fetch top repo for ${searchUser.login}`, error);
-      }
-      devs.push({
-        rank: i + 1,
-        login: userDetail.login,
-        avatar_url: userDetail.avatar_url,
-        html_url: userDetail.html_url,
-        name: userDetail.name,
-        bio: userDetail.bio,
-        public_repos: userDetail.public_repos,
-        followers: userDetail.followers,
-        topRepo,
-      });
-      if (i < (usersData.items || []).length - 1) {
-        await new Promise(resolve => setTimeout(resolve, 150));
-      }
-    }
-    return devs;
   }
 
   private buildLanguageQuery(language: ProgrammingLanguage): string {
@@ -3195,23 +3059,3 @@ export class GitHubApiService {
     );
   }
 }
-
-/**
- * Constructs the GitHub OAuth authorization URL with required scopes and CSRF state parameter.
- *
- * @param clientId - The GitHub OAuth application client ID.
- * @param redirectUri - The callback redirect URI registered with the application.
- * @returns The fully formatted authorization URL.
- */
-export const createGitHubOAuthUrl = (clientId: string, redirectUri: string): string => {
-  const params = new URLSearchParams({
-    client_id: clientId,
-    redirect_uri: redirectUri,
-    // `gist` scope 是读写用户 gist（含 secret/私有 gist）所必需的，
-    // 否则只能列出公共 gist，且无法创建/编辑/删除 gist。
-    scope: 'read:user user:email repo gist',
-    state: secureRandomString(12),
-  });
-
-  return `https://github.com/login/oauth/authorize?${params.toString()}`;
-};
