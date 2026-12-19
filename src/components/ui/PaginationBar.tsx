@@ -23,6 +23,8 @@ export interface PaginationBarProps {
   labels: PaginationBarLabels;
 }
 
+// Exported for unit tests; the helper has no JSX so it does not affect Fast Refresh.
+// eslint-disable-next-line react-refresh/only-export-components
 export function getPageNumbers(currentPage: number, totalPages: number): PageNumberItem[] {
   if (totalPages <= 0) {
     return [];
