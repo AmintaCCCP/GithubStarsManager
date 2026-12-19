@@ -34,6 +34,7 @@ export const CONSOLIDATED_SETTINGS_SECTIONS = [
   'aiSearch',
   'syncData',
   'workspace',
+  'network',
   'diagnostics',
   'extensions',
 ] as const;
@@ -49,8 +50,6 @@ export type SettingsSubTabId =
   | 'data'
   | 'category'
   | 'menu'
-  | 'logs'
-  | 'network'
   | 'mcp'
   | 'plugins';
 
@@ -74,9 +73,9 @@ const LEGACY_TAB_TARGETS: Record<SettingsTabId, ResolvedSettingsTabTarget> = {
   workspace: { section: 'workspace', subTab: 'category' },
   category: { section: 'workspace', subTab: 'category' },
   menu: { section: 'workspace', subTab: 'menu' },
-  diagnostics: { section: 'diagnostics', subTab: 'logs' },
-  logs: { section: 'diagnostics', subTab: 'logs' },
-  network: { section: 'diagnostics', subTab: 'network' },
+  diagnostics: { section: 'diagnostics' },
+  logs: { section: 'diagnostics' },
+  network: { section: 'network' },
   extensions: { section: 'extensions', subTab: 'mcp' },
   mcp: { section: 'extensions', subTab: 'mcp' },
   plugins: { section: 'extensions', subTab: 'plugins' },

@@ -189,9 +189,9 @@
 
   /* Application Shell Layout & Chrome Tokens */
   --app-shell-max-width: none;
-  --app-header-height: 3rem;
+  --app-header-height: 44px;
   --app-border-width: 1px;
-  --app-header-offset: calc(var(--app-header-height) + var(--app-border-width));
+  --app-header-offset: var(--app-header-height);
   --app-gutter-inline: clamp(1rem, 2vw, 1.75rem);
   --app-content-padding-block: 1.25rem;
   --app-content-padding-inline: var(--app-gutter-inline);
@@ -1483,6 +1483,10 @@ button.ui-switch[data-state='checked'] .ui-switch-thumb {
     overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+
+  .context-sidebar[data-context-sidebar='settings'] {
+    overflow: hidden;
   }
 
   .app-category-sidebar-shell > .linear-sidebar {
