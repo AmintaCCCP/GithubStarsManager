@@ -162,7 +162,7 @@ describe('ReleaseCard asset updated indicator', () => {
     renderCard({});
     const assetRow = screen.getByRole('button', { name: /app\.dmg/ });
     fireEvent.click(assetRow);
-    // 首次成功后显示 ✓（CheckCircle2 带 text-success）
+    // 首次成功后显示 ✓（CircleCheck 带 text-success）
     await waitFor(() => expect(assetRow.querySelector('.text-success')).not.toBeNull());
 
     fireEvent.click(assetRow);

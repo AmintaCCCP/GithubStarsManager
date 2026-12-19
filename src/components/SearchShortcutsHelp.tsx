@@ -1,6 +1,6 @@
 import { useT } from "../i18n/useT";
 import React, { useState } from 'react';
-import { HelpCircle, Keyboard } from 'lucide-react';
+import { CircleHelp, Keyboard } from 'lucide-react';
 import { searchShortcuts } from '../hooks/useSearchShortcuts';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
@@ -31,7 +31,7 @@ export const SearchShortcutsHelp: React.FC = () => {
         </div>
         <div className="border-t border-subtle pt-3">
           <div className="flex items-start gap-2 text-label-sm text-secondary">
-            <HelpCircle className="mt-0.5 size-4 shrink-0 text-tertiary" />
+            <CircleHelp className="mt-0.5 size-4 shrink-0 text-tertiary" />
             <div>
               <p className="mb-1 font-medium text-foreground">{t('searchShortcutsHelp.tips')}</p>
               <ul className="space-y-1 text-label-sm text-secondary">

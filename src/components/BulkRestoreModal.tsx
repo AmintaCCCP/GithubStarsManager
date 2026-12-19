@@ -1,7 +1,7 @@
 import { useT } from "../i18n/useT";
 import { Button } from './ui/button';
 import React, { useState, useEffect, useMemo } from 'react';
-import { RotateCcw, Bot, FileText, Tag, FolderOpen, AlertTriangle, Info } from 'lucide-react';
+import { RotateCcw, Bot, FileText, Tag, FolderOpen, TriangleAlert, Info } from 'lucide-react';
 import { Modal } from './Modal';
 import { Repository } from '../types';
 import { useAppStore, getAllCategories } from '../store/useAppStore';
@@ -144,7 +144,7 @@ export const BulkRestoreModal: React.FC<BulkRestoreModalProps> = ({
         {!hasAnyCustom && (
           <div className="rounded-md bg-warning-tint px-3 py-2">
             <p className="flex items-center text-label-sm text-warning">
-              <AlertTriangle className="mr-2 size-4 shrink-0" />
+              <TriangleAlert className="mr-2 size-4 shrink-0" />
               {t('bulkRestoreModal.no-custom-content-found-in-selected-repositories')}
             </p>
           </div>
@@ -262,7 +262,7 @@ export const BulkRestoreModal: React.FC<BulkRestoreModalProps> = ({
         {hasAiWarning && (
           <div className="rounded-md bg-warning-tint px-3 py-2">
             <p className="flex items-start text-label-sm text-warning">
-              <AlertTriangle className="mr-2 mt-0.5 size-4 shrink-0" />
+              <TriangleAlert className="mr-2 mt-0.5 size-4 shrink-0" />
               <span>
                 {t('bulkRestoreModal.some-selected-repositories-have-not-been-ai-anal')}
               </span>
@@ -274,7 +274,7 @@ export const BulkRestoreModal: React.FC<BulkRestoreModalProps> = ({
         {hasOriginalTargetAiLoss && (
           <div className="rounded-md bg-destructive-tint px-3 py-2">
             <p className="flex items-start text-label-sm text-destructive">
-              <AlertTriangle className="mr-2 mt-0.5 size-4 shrink-0" />
+              <TriangleAlert className="mr-2 mt-0.5 size-4 shrink-0" />
               <span>
                 {t('bulkRestoreModal.restoring-to-default-will-clear-ai-analysis-data', { v1: stats.hasAnyAiData })}
               </span>

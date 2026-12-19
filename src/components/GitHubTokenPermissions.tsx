@@ -1,5 +1,5 @@
 import React, { useId, useRef, useState } from 'react';
-import { AlertTriangle, ArrowRight, ChevronDown, FileText, GitFork, Info, KeyRound, List, ShieldCheck, Star, Workflow } from 'lucide-react';
+import { TriangleAlert, ArrowRight, ChevronDown, FileText, GitFork, Info, KeyRound, List, ShieldCheck, Star, Workflow } from 'lucide-react';
 import { useT } from '../i18n/useT';
 import { cn } from '../lib/utils';
 
@@ -118,7 +118,7 @@ export function GitHubTokenPermissions({ heading = true }: { heading?: boolean }
           {tabMode === 'fine-grained' && (
             <div className="mb-3 rounded-lg border border-warning/25 bg-warning-tint px-3 py-2 text-label-sm leading-snug text-foreground">
               <div className="flex items-start gap-2">
-                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+                <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
                 <div className="min-w-0 flex-1">
                   <p className="font-medium text-foreground">
                     {t('loginScreen.token-permissions-fine-warning-summary')}

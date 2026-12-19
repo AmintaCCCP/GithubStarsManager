@@ -5,7 +5,7 @@
 import { useT } from '../i18n/useT';
 import { Button } from './ui/button';
 import React, { useState } from 'react';
-import { Search, Bot, Lightbulb, Play, CheckCircle } from 'lucide-react';
+import { Search, Bot, Lightbulb, Play, CircleCheckBig } from 'lucide-react';
 
 interface SearchExample {
   query: string;
@@ -220,7 +220,7 @@ export const SearchDemo: React.FC = () => {
             <ul className="space-y-1">
               {selectedExample.expectedResults.map((result, index) => (
                 <li key={index} className="flex items-center gap-2 text-label-sm text-foreground">
-                  <CheckCircle className="size-3.5 shrink-0 text-tertiary" />
+                  <CircleCheckBig className="size-3.5 shrink-0 text-tertiary" />
                   <span>{result}</span>
                 </li>
               ))}

@@ -4,7 +4,7 @@
 
 import { useT } from '../i18n/useT';
 import React, { useState, useMemo } from 'react';
-import { Plus, PencilLine, Trash2, Filter, X, Package, Lock, MonitorSmartphone } from 'lucide-react';
+import { Plus, PencilLine, Trash2, Funnel, X, Package, Lock, MonitorSmartphone } from 'lucide-react';
 import { SiAndroid, SiApple, SiLinux } from '@icons-pack/react-simple-icons';
 import { SiWindows } from './SiWindows';
 import { useAppStore } from '../store/useAppStore';
@@ -201,7 +201,7 @@ export const AssetFilterManager: React.FC<AssetFilterManagerProps> = ({
         )}
 
         {[...presetFilters, ...customFilters].map((filter) => {
-          const Icon = filter.icon ? ICON_MAP[filter.icon] : Filter;
+          const Icon = filter.icon ? ICON_MAP[filter.icon] : Funnel;
           const isSelected = selectedFilters.includes(filter.id);
           return (
             <div key={filter.id} className="app-side-filter-row group/filter-row relative flex w-full items-center">

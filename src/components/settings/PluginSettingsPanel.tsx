@@ -1,6 +1,6 @@
 import { TranslateFn } from '../../i18n/useT';
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
-import { AlertTriangle, FolderPlus, Loader2, Palette, Plug, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react';
+import { TriangleAlert, FolderPlus, LoaderCircle, Palette, Plug, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react';
 import { useDialog } from '../../hooks/useDialog';
 import { pluginClient } from '../../plugins/pluginClient';
 import { pluginRegistry } from '../../plugins/pluginRegistry';
@@ -229,7 +229,7 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
 
         {loading && snapshot.plugins.length === 0 ? (
           <SettingsCard className="flex items-center justify-center gap-2 py-12 text-label text-secondary">
-            <Loader2 className="size-4 animate-spin text-tertiary" />
+            <LoaderCircle className="size-4 animate-spin text-tertiary" />
             <span>{t('pluginSettingsPanel.scanning-plugins')}</span>
           </SettingsCard>
         ) : snapshot.plugins.length === 0 ? (
@@ -314,13 +314,13 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
                         )}
                         {plugin.lastError && (
                           <p className="mt-2.5 flex items-start gap-2 text-label-sm text-destructive">
-                            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                            <TriangleAlert className="mt-0.5 size-4 shrink-0" />
                             <span>{plugin.lastError.message}</span>
                           </p>
                         )}
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
-                        {busy && <Loader2 className="size-4 animate-spin text-tertiary" />}
+                        {busy && <LoaderCircle className="size-4 animate-spin text-tertiary" />}
                         <Switch
                           checked={plugin.enabled}
                           disabled={busy}

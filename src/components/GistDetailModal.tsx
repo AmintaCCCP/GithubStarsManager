@@ -6,7 +6,7 @@ import { useT } from '../i18n/useT';
 import { Button } from './ui/button';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { highlightCode, highlightCodeSync } from '../lib/highlightCore';
-import { AlertCircle, Copy, ExternalLink, Loader2, RefreshCw } from 'lucide-react';
+import { CircleAlert, Copy, ExternalLink, LoaderCircle, RefreshCw } from 'lucide-react';
 import { Modal } from './Modal';
 import type { Gist, GistFile } from '../types';
 import { getGistTitle, inferGistCodeLanguage } from '../utils/gistUtils';
@@ -102,7 +102,7 @@ const HighlightedCode: React.FC<HighlightedCodeProps> = ({ file, fetchRaw, onCon
   if (isLoadingRaw) {
     return (
       <div className="flex items-center justify-center rounded-md border border-subtle bg-sunken p-8">
-        <Loader2 className="mr-2 size-4 animate-spin text-tertiary" />
+        <LoaderCircle className="mr-2 size-4 animate-spin text-tertiary" />
         <span className="text-label text-secondary">{t('gistDetailModal.loading-file-content')}</span>
       </div>
     );
@@ -111,7 +111,7 @@ const HighlightedCode: React.FC<HighlightedCodeProps> = ({ file, fetchRaw, onCon
   if (needsRawFetch && rawError) {
     return (
       <div className="flex flex-col items-center justify-center rounded-md border border-subtle bg-sunken p-8">
-        <AlertCircle className="mb-3 size-8 stroke-[1.5] text-tertiary" />
+        <CircleAlert className="mb-3 size-8 stroke-[1.5] text-tertiary" />
         <p className="mb-4 max-w-md text-center text-label text-secondary">{rawError}</p>
         <Button
           type="button"

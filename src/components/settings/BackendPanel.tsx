@@ -4,7 +4,7 @@ import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import React from 'react';
-import { Server, Plug, RefreshCw, Upload, Download, CheckCircle, AlertCircle, Route } from 'lucide-react';
+import { Server, Plug, RefreshCw, Upload, Download, CircleCheckBig, CircleAlert, Route } from 'lucide-react';
 import { useBackendSettingsActions } from '../../features/settings/hooks/useBackendSettingsActions';
 import { useAppStore } from '../../store/useAppStore';
 import type { RouteMode } from '../../types';
@@ -61,11 +61,11 @@ export const BackendPanel: React.FC<BackendPanelProps> = ({ t }) => {
   const getStatusIcon = () => {
     switch (status) {
       case 'connected':
-        return <CheckCircle className="size-3.5" />;
+        return <CircleCheckBig className="size-3.5" />;
       case 'checking':
         return <RefreshCw className="size-3.5 animate-spin" />;
       default:
-        return <AlertCircle className="size-3.5" />;
+        return <CircleAlert className="size-3.5" />;
     }
   };
 
@@ -178,7 +178,7 @@ export const BackendPanel: React.FC<BackendPanelProps> = ({ t }) => {
           </RadioGroup>
         </SettingsCard>
         {!backendAvailable && (
-          <SettingsNotice tone="warning" icon={<AlertCircle />}>
+          <SettingsNotice tone="warning" icon={<CircleAlert />}>
             {t('backendPanel.the-backend-is-unreachable-right-now-so-auto-pre')}
           </SettingsNotice>
         )}

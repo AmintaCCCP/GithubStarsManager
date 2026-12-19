@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { LoaderCircle, Pencil, Plus, Trash2 } from 'lucide-react';
 import { TranslateFn } from '../../i18n/useT';
 import { useDialog } from '../../hooks/useDialog';
 import { pluginMarketplaceService } from '../../services/pluginMarketplaceService';
@@ -175,7 +175,7 @@ export const PluginSourcesDialog: React.FC<PluginSourcesDialogProps> = ({ isOpen
                 {t('pluginSettingsPanel.cancel')}
               </Button>
               <Button type="submit" variant="primary" size="sm" disabled={busy}>
-                {busy && <Loader2 className="size-3.5 animate-spin" />}
+                {busy && <LoaderCircle className="size-3.5 animate-spin" />}
                 <span>{t('pluginSettingsPanel.sources-save')}</span>
               </Button>
             </div>

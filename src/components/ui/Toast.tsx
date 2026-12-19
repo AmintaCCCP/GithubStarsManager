@@ -1,6 +1,6 @@
 import * as React from 'react';
 import * as ToastPrimitive from '@radix-ui/react-toast';
-import { AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
+import { TriangleAlert, CircleCheck, Info, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { TOAST_DURATIONS, type ToastAction, type ToastOptions, type ToastType } from './toast-queue';
 
@@ -17,9 +17,9 @@ interface ToastProps {
 }
 
 const TOAST_META: Record<ToastType, { icon: React.ComponentType<{ className?: string }>; iconClassName: string }> = {
-  success: { icon: CheckCircle2, iconClassName: 'text-status-green' },
-  error: { icon: AlertTriangle, iconClassName: 'text-destructive' },
-  warning: { icon: AlertTriangle, iconClassName: 'text-status-amber' },
+  success: { icon: CircleCheck, iconClassName: 'text-status-green' },
+  error: { icon: TriangleAlert, iconClassName: 'text-destructive' },
+  warning: { icon: TriangleAlert, iconClassName: 'text-status-amber' },
   info: { icon: Info, iconClassName: 'text-secondary' },
 };
 

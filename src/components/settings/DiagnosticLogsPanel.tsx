@@ -12,10 +12,10 @@ import {
   Search,
   Download,
   Trash2,
-  Loader2,
+  LoaderCircle,
   ShieldCheck,
   RefreshCw,
-  AlertTriangle,
+  TriangleAlert,
   ChevronDown,
   ChevronRight,
   Check,
@@ -582,7 +582,7 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
             </SettingsRow>
             <SettingsDivider />
             <div className="flex items-center gap-2.5 bg-warning-tint px-3.5 py-2.5 text-label-sm text-foreground">
-              <AlertTriangle className="size-4 shrink-0 text-warning" aria-hidden="true" />
+              <TriangleAlert className="size-4 shrink-0 text-warning" aria-hidden="true" />
               <span>{t('diagnosticLogsPanel.debug-mode-produces-many-logs-enable-briefly-onl')}</span>
             </div>
           </SettingsCard>
@@ -725,12 +725,12 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
                     disabled={isExportingBundle}
                     title={t('diagnosticLogsPanel.export-bundle')}
                   >
-                    {isExportingBundle ? <Loader2 className="size-3.5 animate-spin" /> : <Package className="size-3.5" />}
+                    {isExportingBundle ? <LoaderCircle className="size-3.5 animate-spin" /> : <Package className="size-3.5" />}
                     <span>{isExportingBundle ? t('diagnosticLogsPanel.exporting') : t('diagnosticLogsPanel.export-bundle')}</span>
                   </Button>
                 )}
                 <Button type="button" variant="primary" size="md" onClick={handleExport} disabled={isExporting}>
-                  {isExporting ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
+                  {isExporting ? <LoaderCircle className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
                   <span>{isExporting ? t('diagnosticLogsPanel.exporting') : t('diagnosticLogsPanel.export')}</span>
                 </Button>
               </div>

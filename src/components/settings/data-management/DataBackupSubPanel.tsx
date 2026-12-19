@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { AlertTriangle, Download, Loader2, Upload } from 'lucide-react';
+import { TriangleAlert, Download, LoaderCircle, Upload } from 'lucide-react';
 import type { TranslateFn } from '../../../i18n/useT';
 import { Button } from '../../ui/button';
 import { Checkbox } from '../../ui/checkbox';
@@ -158,7 +158,7 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
           >
             {isExporting ? (
               <>
-                <Loader2 className="size-4 animate-spin" />
+                <LoaderCircle className="size-4 animate-spin" />
                 <span>{t('dataManagementPanel.exporting')}</span>
               </>
             ) : (
@@ -260,7 +260,7 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
             </div>
 
             {hasMaskedSecrets(importPreview.data.data) && (
-              <SettingsNotice tone="warning" icon={<AlertTriangle />}>
+              <SettingsNotice tone="warning" icon={<TriangleAlert />}>
                 {t('dataManagementPanel.warning-some-secrets-in-this-backup-are-masked-p')}
               </SettingsNotice>
             )}
@@ -284,7 +284,7 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
               >
                 {isImporting ? (
                   <>
-                    <Loader2 className="size-4 animate-spin" />
+                    <LoaderCircle className="size-4 animate-spin" />
                     <span>{t('dataManagementPanel.importing')}</span>
                   </>
                 ) : (
@@ -300,7 +300,7 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
               >
                 {isImporting ? (
                   <>
-                    <Loader2 className="size-4 animate-spin" />
+                    <LoaderCircle className="size-4 animate-spin" />
                     <span>{t('dataManagementPanel.importing')}</span>
                   </>
                 ) : (

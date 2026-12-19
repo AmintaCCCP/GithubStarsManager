@@ -9,14 +9,14 @@ import {
   Search,
   X,
   RefreshCw,
-  Loader2,
+  LoaderCircle,
   GitFork,
   ArrowDownUp,
   CheckCheck,
   CircleHelp,
   UserRound,
   GitCompare,
-  AlertTriangle,
+  TriangleAlert,
   Unlink,
   Layers,
   ExternalLink,
@@ -284,7 +284,7 @@ export const ForkTimeline: React.FC = () => {
               className="app-side-item justify-between"
             >
               <span className="app-side-item-label">
-                <AlertTriangle className="h-4 w-4" />
+                <TriangleAlert className="h-4 w-4" />
                 <span>{t('forkTimeline.check-failed')}</span>
               </span>
               <span className="app-side-count">{forkSyncCounts.failed}</span>
@@ -352,7 +352,7 @@ export const ForkTimeline: React.FC = () => {
             </Select>
             {isLoadingOrganizations && (
               <span className="app-side-inline-status">
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
                 <span>{t('forkTimeline.loading-organizations')}</span>
               </span>
             )}
@@ -560,7 +560,7 @@ export const ForkTimeline: React.FC = () => {
 
               {syncModalResult.status === 'diverged' && (
                 <div className="flex items-start gap-1.5 text-destructive">
-                  <AlertTriangle className="size-3.5 mt-0.5 shrink-0" aria-hidden="true" />
+                  <TriangleAlert className="size-3.5 mt-0.5 shrink-0" aria-hidden="true" />
                   <span>{t('forkTimeline.sync-modal-diverged-warning')}</span>
                 </div>
               )}
@@ -576,7 +576,7 @@ export const ForkTimeline: React.FC = () => {
 
               {syncModalResult.riskSignals.highDeletionRisk && (
                 <div className="flex items-start gap-1.5 text-destructive">
-                  <AlertTriangle className="size-3.5 mt-0.5 shrink-0" aria-hidden="true" />
+                  <TriangleAlert className="size-3.5 mt-0.5 shrink-0" aria-hidden="true" />
                   <span>
                     {t('forkTimeline.sync-modal-high-deletion-warning', {
                       count: syncModalResult.riskSignals.removedFilesCount,
@@ -588,7 +588,7 @@ export const ForkTimeline: React.FC = () => {
               {(syncModalResult.riskSignals.workflowFilesChanged ||
                 syncModalResult.riskSignals.hasActiveWorkflows) && (
                 <div className="flex items-start gap-1.5 text-secondary">
-                  <AlertTriangle className="size-3.5 mt-0.5 shrink-0" aria-hidden="true" />
+                  <TriangleAlert className="size-3.5 mt-0.5 shrink-0" aria-hidden="true" />
                   <span>{t('forkTimeline.sync-modal-workflow-notice')}</span>
                 </div>
               )}
@@ -614,7 +614,7 @@ export const ForkTimeline: React.FC = () => {
             </span>
             {isFetchingBranches ? (
               <div className="flex items-center gap-2 py-2 text-label text-secondary">
-                <Loader2 className="size-4 animate-spin" />
+                <LoaderCircle className="size-4 animate-spin" />
                 <span>{t('forkTimeline.loading-branches')}</span>
               </div>
             ) : (

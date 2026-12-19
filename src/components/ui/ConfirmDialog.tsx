@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { TriangleAlert } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -55,7 +55,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         <AlertDialogHeader>
           <div className="flex items-start gap-3.5">
             <div className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${isDanger ? 'bg-destructive-tint' : 'bg-accent-tint'}`}>
-              <AlertTriangle className={`size-4 ${isDanger ? 'text-destructive' : 'text-primary'}`} />
+              <TriangleAlert className={`size-4 ${isDanger ? 'text-destructive' : 'text-primary'}`} />
             </div>
             <div className="space-y-1.5">
               <AlertDialogTitle>{title}</AlertDialogTitle>

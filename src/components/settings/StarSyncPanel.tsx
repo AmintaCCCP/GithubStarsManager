@@ -1,5 +1,5 @@
 import { TranslateFn } from '../../i18n/useT';
-import { GitBranch, ListChecks, ListPlus, Loader2 } from 'lucide-react';
+import { GitBranch, ListChecks, ListPlus, LoaderCircle } from 'lucide-react';
 import React, { useState } from 'react';
 import { useAppStore, getAllCategories } from '../../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -117,7 +117,7 @@ export const StarSyncPanel: React.FC<StarSyncPanelProps> = ({ t }) => {
               disabled={listsPush.isRunning}
             >
               {listsPush.isRunning
-                ? <><Loader2 className="size-4 animate-spin" /><span>{t('starSyncPanel.pushing')}</span></>
+                ? <><LoaderCircle className="size-4 animate-spin" /><span>{t('starSyncPanel.pushing')}</span></>
                 : <><ListChecks className="size-4" /><span>{t('starSyncPanel.push-categories-to-lists')}</span></>}
             </Button>
             <Button

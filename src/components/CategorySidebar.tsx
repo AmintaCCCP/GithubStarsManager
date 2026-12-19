@@ -9,7 +9,7 @@ import {
   Undo2,
   BellRing,
   Sparkles,
-  CheckCircle2,
+  CircleCheck,
   Layers3,
 } from 'lucide-react';
 import { Category, Repository } from '../types';
@@ -557,7 +557,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
               )}
               <div className="app-side-foot-meta">
                 <span>{t('categorySidebar.repository-count', { count: repositories.length })}</span>
-                {lastSync && !isSyncingStars && !isSyncingCategories && !hasCategorySyncFailure && <CheckCircle2 className="size-3.5" aria-hidden="true" />}
+                {lastSync && !isSyncingStars && !isSyncingCategories && !hasCategorySyncFailure && <CircleCheck className="size-3.5" aria-hidden="true" />}
               </div>
             </div>
           </SheetContent>
@@ -803,7 +803,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
               )}
               <div className="app-side-foot-meta">
                 <span>{t('categorySidebar.repository-count', { count: repositories.length })}</span>
-                {lastSync && !isSyncingStars && !isSyncingCategories && !hasCategorySyncFailure && <CheckCircle2 className="size-3.5" aria-hidden="true" />}
+                {lastSync && !isSyncingStars && !isSyncingCategories && !hasCategorySyncFailure && <CircleCheck className="size-3.5" aria-hidden="true" />}
               </div>
             </div>
           </div>

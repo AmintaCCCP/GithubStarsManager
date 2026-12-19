@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { AlertTriangle, Loader2, Package, RefreshCw, Search, Settings2, Store, Trash2 } from 'lucide-react';
+import { TriangleAlert, LoaderCircle, Package, RefreshCw, Search, Settings2, Store, Trash2 } from 'lucide-react';
 import { TranslateFn } from '../../i18n/useT';
 import { useDialog } from '../../hooks/useDialog';
 import { pluginRegistry } from '../../plugins/pluginRegistry';
@@ -304,7 +304,7 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
             )}
             {!apiSupported && (
               <p className="mt-1 flex items-center gap-1 text-label-sm text-destructive">
-                <AlertTriangle className="size-3.5" />
+                <TriangleAlert className="size-3.5" />
                 <span>{t('pluginSettingsPanel.marketplace-unsupported-api-v1', { v1: manifest.apiVersion })}</span>
               </p>
             )}
@@ -328,7 +328,7 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          {busyLifecycle && <Loader2 className="size-4 animate-spin text-tertiary" />}
+          {busyLifecycle && <LoaderCircle className="size-4 animate-spin text-tertiary" />}
           {installed ? (
             <>
               <Switch
@@ -355,7 +355,7 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
                   disabled={busyInstall || busyLifecycle}
                   onClick={() => void install(entry.source.id, plugin, true)}
                 >
-                  {busyInstall && <Loader2 className="size-3.5 animate-spin" />}
+                  {busyInstall && <LoaderCircle className="size-3.5 animate-spin" />}
                   <span>{t('pluginSettingsPanel.marketplace-update')}</span>
                 </Button>
               )}
@@ -379,7 +379,7 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
               disabled={!apiSupported || installBlocked || busyInstall}
               onClick={() => void install(entry.source.id, plugin, false)}
             >
-              {busyInstall && <Loader2 className="size-3.5 animate-spin" />}
+              {busyInstall && <LoaderCircle className="size-3.5 animate-spin" />}
               <span>{t('pluginSettingsPanel.marketplace-install')}</span>
             </Button>
           )}
@@ -507,7 +507,7 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
         <div className="mt-4 space-y-4" data-testid="marketplace-plugin-list">
           {initializing ? (
             <div className="flex items-center justify-center gap-2 py-12 text-label text-secondary">
-              <Loader2 className="size-4 animate-spin text-tertiary" />
+              <LoaderCircle className="size-4 animate-spin text-tertiary" />
               <span>{t('pluginSettingsPanel.marketplace-loading')}</span>
             </div>
           ) : !hasSources ? (
