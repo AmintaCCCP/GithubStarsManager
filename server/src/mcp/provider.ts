@@ -1,4 +1,5 @@
 import { getDb } from '../db/connection.js';
+import { parseJsonColumn } from '../db/jsonColumn.js';
 import { decrypt } from '../services/crypto.js';
 import { config } from '../config.js';
 import { logger } from '../services/logger.js';
@@ -19,16 +20,6 @@ import {
 } from './discovery.js';
 import { buildRepoEvidence, type McpReleaseEvidence } from './evidence.js';
 import type { HealthReleaseInput } from './repoHealth.js';
-
-function parseJsonColumn(value: unknown): unknown[] {
-  if (typeof value !== 'string' || !value) return [];
-  try {
-    const parsed = JSON.parse(value);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
 
 export function transformRepoRow(row: Record<string, unknown>): McpRepository {
   return {
