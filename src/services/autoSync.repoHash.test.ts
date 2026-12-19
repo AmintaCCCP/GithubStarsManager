@@ -595,3 +595,110 @@ describe('backend pushes requested during another sync', () => {
     expect(useAppStore.getState().repositories.map(repo => repo.full_name)).toContain('owner/repo-2');
   });
 });
+
+describe('releaseSubscriptions synchronization across merge and Docker backend (Issue #712)', () => {
+  let originalState: ReturnType<typeof useAppStore.getState>;
+  let unsubscribe: (() => void) | undefined;
+
+  beforeEach(() => {
+    originalState = useAppStore.getState();
+    vi.mocked(backend.syncRepositories).mockReset().mockResolvedValue(undefined);
+    vi.mocked(backend.fetchRepositories).mockResolvedValue({ repositories: [], total: 0 });
+    vi.mocked(backend.fetchReleases).mockResolvedValue({ releases: [], total: 0 });
+    vi.mocked(backend.fetchAIConfigs).mockResolvedValue([]);
+    vi.mocked(backend.fetchWebDAVConfigs).mockResolvedValue([]);
+    vi.mocked(backend.fetchEmbeddingConfigs).mockResolvedValue([]);
+    vi.mocked(backend.fetchVectorSearchConfig).mockResolvedValue({
+      enabled: false,
+      workerUrl: '',
+      authToken: '',
+      embeddingConfigId: '',
+      indexMode: 'readme',
+      readmeMaxChars: 6000,
+    });
+    vi.mocked(backend.fetchSettings).mockResolvedValue({});
+    resetSyncHashes();
+  });
+
+  afterEach(() => {
+    if (unsubscribe) {
+      stopAutoSync(unsubscribe);
+      unsubscribe = undefined;
+    }
+    useAppStore.setState(originalState);
+  });
+
+  it('propagates incoming subscribed_to_releases boolean while preserving local value when incoming is undefined', () => {
+    const localRepos = [
+      createRepository(1, { subscribed_to_releases: true }),
+      createRepository(2, { subscribed_to_releases: false }),
+      createRepository(3, { subscribed_to_releases: true }),
+    ];
+    const incomingRepos = [
+      createRepository(1, { subscribed_to_releases: false }),
+      createRepository(2, { subscribed_to_releases: true }),
+      createRepository(3, { subscribed_to_releases: undefined }),
+    ];
+
+    const merged = mergeRepositoriesPreservingLocalMetadata(incomingRepos, localRepos);
+    expect(merged.find(r => r.id === 1)?.subscribed_to_releases).toBe(false);
+    expect(merged.find(r => r.id === 2)?.subscribed_to_releases).toBe(true);
+    expect(merged.find(r => r.id === 3)?.subscribed_to_releases).toBe(true);
+  });
+
+  it('reconciles releaseSubscriptions from backend subscribed_to_releases on normal poll and force pull', async () => {
+    const backendRepos = [
+      createRepository(1, { subscribed_to_releases: true }),
+      createRepository(2, { subscribed_to_releases: false }),
+    ];
+    vi.mocked(backend.fetchRepositories).mockResolvedValue({ repositories: backendRepos, total: 2 });
+
+    useAppStore.setState({
+      repositories: [createRepository(1, { subscribed_to_releases: false }), createRepository(2, { subscribed_to_releases: true })],
+      releaseSubscriptions: new Set([2]),
+    });
+
+    await syncFromBackend();
+    expect(Array.from(useAppStore.getState().releaseSubscriptions)).toEqual([1]);
+
+    // Force pull with updated backend state also reconciles releaseSubscriptions
+    vi.mocked(backend.fetchRepositories).mockResolvedValue({
+      repositories: [
+        createRepository(1, { subscribed_to_releases: false }),
+        createRepository(2, { subscribed_to_releases: true }),
+      ],
+      total: 2,
+    });
+    await syncFromBackend({ force: true });
+    expect(Array.from(useAppStore.getState().releaseSubscriptions)).toEqual([2]);
+  });
+
+  it('pushes updated subscribed_to_releases to backend when toggleReleaseSubscription is called', async () => {
+    vi.useFakeTimers();
+    try {
+      const repo = createRepository(10, { subscribed_to_releases: false });
+      useAppStore.setState({
+        repositories: [repo],
+        releaseSubscriptions: new Set(),
+      });
+      unsubscribe = startAutoSync();
+      vi.mocked(backend.syncRepositories).mockClear();
+
+      useAppStore.getState().toggleReleaseSubscription(10);
+      await vi.advanceTimersByTimeAsync(2000);
+
+      expect(vi.mocked(backend.syncRepositories)).toHaveBeenCalledWith(
+        expect.arrayContaining([
+          expect.objectContaining({ id: 10, subscribed_to_releases: true }),
+        ]),
+        { isFullSync: false },
+      );
+    } finally {
+      if (unsubscribe) {
+        stopAutoSync(unsubscribe);
+        unsubscribe = undefined;
+      }
+      vi.useRealTimers();
+    }
+  });
+});

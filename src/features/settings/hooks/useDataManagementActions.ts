@@ -2,6 +2,7 @@ import type React from 'react';
 import { useState, useCallback, useMemo, useEffect } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { TranslateFn } from '../../../i18n/useT';
+import { useOptionalDialog } from '../../../hooks/useDialog';
 import { useAppStore } from '../../../store/useAppStore';
 import { removePersistedSnapshot } from '../../../store/persistence/storage';
 import {
@@ -22,6 +23,8 @@ import { abortTelegramSync } from '../../../services/telegramService';
 import { clearEncryptedXAuthViaDesktop } from '../../../services/electronProxy';
 import { normalizeAssetFilters } from '../../../utils/assetFilters';
 import {
+  CUSTOM_RELEASE_SOURCE_ID,
+  WATCH_CUSTOM_RELEASE_SOURCE_ID,
   mergeReleaseSourceSettings,
   normalizeReleaseSourceSettings,
 } from '../../../utils/releaseSources';
@@ -181,6 +184,7 @@ export function useDataManagementActions(t: TranslateFn) {
     setBackendApiSecret: state.setBackendApiSecret,
   })));
 
+  const dialog = useOptionalDialog();
   const [confirmation, setConfirmation] = useState<DeleteConfirmation>({
     type: null,
     isOpen: false,
@@ -188,10 +192,8 @@ export function useDataManagementActions(t: TranslateFn) {
   });
   const [isDeleting, setIsDeleting] = useState(false);
   const [operationLogs, setOperationLogs] = useState<OperationLog[]>([]);
-  const [showSuccessMessage, setShowSuccessMessage] = useState<string | null>(null);
   const [, setSearchHistoryVersion] = useState(0);
   const [releaseSummaryCacheCount, setReleaseSummaryCacheCount] = useState(0);
-  const [showErrorMessage, setShowErrorMessage] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [importPreview, setImportPreview] = useState<ImportPreviewState>({
@@ -228,14 +230,12 @@ export function useDataManagementActions(t: TranslateFn) {
   }, []);
 
   const showSuccess = useCallback((message: string) => {
-    setShowSuccessMessage(message);
-    setTimeout(() => setShowSuccessMessage(null), 3000);
-  }, []);
+    dialog?.toast(message, 'success');
+  }, [dialog]);
 
   const showError = useCallback((message: string) => {
-    setShowErrorMessage(message);
-    setTimeout(() => setShowErrorMessage(null), 5000);
-  }, []);
+    dialog?.toast(message, 'error');
+  }, [dialog]);
 
   useEffect(() => {
     let cancelled = false;
@@ -291,6 +291,38 @@ export function useDataManagementActions(t: TranslateFn) {
   const deleteReleases = async () => {
     try {
       setReleases([], { allowEmpty: true });
+      const store = typeof useAppStore.getState === 'function' ? useAppStore.getState() : null;
+      if (store) {
+        const repoUpdates = store.repositories
+          .filter(repo => repo.has_fetched_releases || repo.last_release_fetch_time !== undefined)
+          .map(repo => ({
+            id: repo.id,
+            patch: { has_fetched_releases: false, last_release_fetch_time: undefined },
+          }));
+        if (repoUpdates.length > 0 && typeof store.updateRepositoriesMetadata === 'function') {
+          store.updateRepositoriesMetadata(repoUpdates);
+        }
+
+        const sourceUpdates = [
+          ...(store.releaseSourceSettings?.watchCustomReleaseRepos || [])
+            .filter(repo => repo.has_fetched_releases || repo.last_release_fetch_time !== undefined)
+            .map(repo => ({
+              sourceId: WATCH_CUSTOM_RELEASE_SOURCE_ID,
+              fullName: repo.full_name,
+              updates: { has_fetched_releases: false, last_release_fetch_time: undefined },
+            })),
+          ...(store.releaseSourceSettings?.customReleaseRepos || [])
+            .filter(repo => repo.has_fetched_releases || repo.last_release_fetch_time !== undefined)
+            .map(repo => ({
+              sourceId: CUSTOM_RELEASE_SOURCE_ID,
+              fullName: repo.full_name,
+              updates: { has_fetched_releases: false, last_release_fetch_time: undefined },
+            })),
+        ];
+        if (sourceUpdates.length > 0 && typeof store.updateReleaseSourceRepositories === 'function') {
+          store.updateReleaseSourceRepositories(sourceUpdates);
+        }
+      }
       addLog(t('dataManagementPanel.delete-release-records'), true);
       showSuccess(t('dataManagementPanel.release-records-deleted'));
     } catch (error) {
@@ -468,6 +500,26 @@ export function useDataManagementActions(t: TranslateFn) {
         releaseSourceSettings: normalizeReleaseSourceSettings(null),
         readReleases: new Set<number>()
       });
+      const store = typeof useAppStore.getState === 'function' ? useAppStore.getState() : null;
+      if (store && typeof store.updateRepositoriesMetadata === 'function') {
+        const repoUpdates = store.repositories
+          .filter(
+            repo => repo.subscribed_to_releases
+              || repo.has_fetched_releases
+              || repo.last_release_fetch_time !== undefined,
+          )
+          .map(repo => ({
+            id: repo.id,
+            patch: {
+              subscribed_to_releases: false,
+              has_fetched_releases: false,
+              last_release_fetch_time: undefined,
+            },
+          }));
+        if (repoUpdates.length > 0) {
+          store.updateRepositoriesMetadata(repoUpdates);
+        }
+      }
       addLog(t('dataManagementPanel.delete-release-subscriptions-read'), true);
       showSuccess(t('dataManagementPanel.release-subscriptions-read-deleted'));
     } catch (error) {
@@ -1463,8 +1515,6 @@ export function useDataManagementActions(t: TranslateFn) {
     setConfirmation,
     isDeleting,
     operationLogs,
-    showSuccessMessage,
-    showErrorMessage,
     isExporting,
     isImporting,
     importPreview,

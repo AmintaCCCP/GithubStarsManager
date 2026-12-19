@@ -1446,4 +1446,238 @@ describe('GitHubApiService GraphQL release pre-filter & bounded pagination', () 
     expect(pageSpy).not.toHaveBeenCalled();
     expect(expiredReleases).toEqual([]);
   });
+
+  it('self-heals a subscribed repo with stale has_fetched_releases and 0 local releases while skipping repos with 0 remote releases (Issue #712)', async () => {
+    const staleEmptyLocalRepo = makeRepository(1, 'owner/stale-missing', {
+      subscribed_to_releases: true,
+      has_fetched_releases: true,
+      last_release_fetch_time: '2026-02-01T00:00:00.000Z',
+    });
+    const trulyEmptyRepo = makeRepository(2, 'owner/truly-empty', {
+      subscribed_to_releases: true,
+      has_fetched_releases: true,
+      last_release_fetch_time: '2026-02-01T00:00:00.000Z',
+    });
+
+    const restPaths: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      if (url.pathname === '/graphql' && init?.method === 'POST') {
+        return new Response(JSON.stringify({
+          data: {
+            a0: {
+              latestRelease: makeGraphqlReleaseNode(301, '2026-01-15T00:00:00Z'),
+              releases: {
+                nodes: [
+                  makeGraphqlReleaseNode(301, '2026-01-15T00:00:00Z'),
+                  makeGraphqlReleaseNode(300, '2026-01-01T00:00:00Z'),
+                ],
+              },
+            },
+            a1: {
+              latestRelease: null,
+              releases: { nodes: [] },
+            },
+          },
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      restPaths.push(`${url.pathname}?${url.searchParams.toString()}`);
+      return new Response(JSON.stringify([
+        {
+          id: 301,
+          tag_name: 'v3.0.1',
+          name: 'Release 301',
+          body: 'latest',
+          published_at: '2026-01-15T00:00:00Z',
+          html_url: 'https://github.com/owner/stale-missing/releases/tag/v3.0.1',
+          prerelease: false,
+          draft: false,
+          assets: [],
+        },
+        {
+          id: 300,
+          tag_name: 'v3.0.0',
+          name: 'Release 300',
+          body: 'older',
+          published_at: '2026-01-01T00:00:00Z',
+          html_url: 'https://github.com/owner/stale-missing/releases/tag/v3.0.0',
+          prerelease: false,
+          draft: false,
+          assets: [],
+        },
+      ]), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }));
+
+    const service = new GitHubApiService('token');
+    const result = await service.getMultipleRepositoryReleases(
+      [staleEmptyLocalRepo, trulyEmptyRepo],
+      {
+        includePreRelease: false,
+        refreshExistingAssets: true,
+        localLatestReleasesByRepo: new Map(),
+        localReleaseIdsByRepo: new Map(),
+      },
+    );
+
+    // Only stale-missing is hydrated (1 bounded page of 30); truly-empty makes 0 REST calls
+    expect(restPaths).toEqual(['/repos/owner/stale-missing/releases?page=1&per_page=30']);
+    expect(result.releases.map(r => r.id)).toEqual([301, 300]);
+    expect(result.latestReleases?.map(r => r.id)).toEqual([301]);
+    expect(result.failedRepos).toEqual([]);
+  });
+
+  it('backfills pre-existing prereleases when includePreRelease is enabled, while keeping healthy synced repos zero-REST (Issue #712)', async () => {
+    const repoWithOlderPrerelease = makeRepository(1, 'owner/has-prerelease', {
+      subscribed_to_releases: true,
+      has_fetched_releases: true,
+      last_release_fetch_time: '2026-02-01T00:00:00.000Z',
+    });
+    const healthySyncedRepo = makeRepository(2, 'owner/healthy-synced', {
+      subscribed_to_releases: true,
+      has_fetched_releases: true,
+      last_release_fetch_time: '2026-02-01T00:00:00.000Z',
+    });
+
+    const localStable = makeRelease(401, '2026-01-20T00:00:00Z', {
+      body: 'notes',
+      repository: { id: 1, full_name: 'owner/has-prerelease', name: 'has-prerelease' },
+    });
+    const localHealthy = makeRelease(501, '2026-01-20T00:00:00Z', {
+      body: 'notes',
+      repository: { id: 2, full_name: 'owner/healthy-synced', name: 'healthy-synced' },
+    });
+
+    const restPaths: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      if (url.pathname === '/graphql' && init?.method === 'POST') {
+        return new Response(JSON.stringify({
+          data: {
+            a0: {
+              latestRelease: makeGraphqlReleaseNode(401, '2026-01-20T00:00:00Z', { description: 'notes' }),
+              releases: {
+                nodes: [
+                  makeGraphqlReleaseNode(401, '2026-01-20T00:00:00Z', { description: 'notes' }),
+                  makeGraphqlReleaseNode(400, '2026-01-10T00:00:00Z', { isPrerelease: true, description: 'beta' }),
+                ],
+              },
+            },
+            a1: {
+              latestRelease: makeGraphqlReleaseNode(501, '2026-01-20T00:00:00Z', { description: 'notes' }),
+              releases: {
+                nodes: [
+                  makeGraphqlReleaseNode(501, '2026-01-20T00:00:00Z', { description: 'notes' }),
+                ],
+              },
+            },
+          },
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      restPaths.push(url.pathname);
+      return new Response(JSON.stringify([
+        {
+          id: 401,
+          tag_name: 'v401',
+          name: 'Release 401',
+          body: 'notes',
+          published_at: '2026-01-20T00:00:00Z',
+          html_url: 'https://github.com/owner/has-prerelease/releases/tag/v401',
+          prerelease: false,
+          draft: false,
+          assets: [],
+        },
+        {
+          id: 400,
+          tag_name: 'v400-beta.1',
+          name: 'Release 400',
+          body: 'beta',
+          published_at: '2026-01-10T00:00:00Z',
+          html_url: 'https://github.com/owner/has-prerelease/releases/tag/v400-beta.1',
+          prerelease: true,
+          draft: false,
+          assets: [],
+        },
+      ]), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }));
+
+    const service = new GitHubApiService('token');
+    const result = await service.getMultipleRepositoryReleases(
+      [repoWithOlderPrerelease, healthySyncedRepo],
+      {
+        includePreRelease: true,
+        refreshExistingAssets: true,
+        localLatestReleasesByRepo: new Map([
+          ['owner/has-prerelease', localStable],
+          ['owner/healthy-synced', localHealthy],
+        ]),
+        localReleaseIdsByRepo: new Map([
+          ['owner/has-prerelease', new Set([401])],
+          ['owner/healthy-synced', new Set([501])],
+        ]),
+      },
+    );
+
+    // has-prerelease is missing prerelease 400 so it backfills; healthy-synced skips REST
+    expect(restPaths).toEqual(['/repos/owner/has-prerelease/releases']);
+    expect(result.releases.map(r => r.id)).toEqual([401, 400]);
+    expect(result.failedRepos).toEqual([]);
+  });
+
+  it('recovers missing prereleases on REST fallback path when includePreRelease is enabled (Issue #712)', async () => {
+    const repo = makeRepository(1, 'owner/rest-prerelease', {
+      subscribed_to_releases: true,
+      has_fetched_releases: true,
+      last_release_fetch_time: '2026-02-01T00:00:00.000Z',
+    });
+    const localStable = makeRelease(601, '2026-01-20T00:00:00Z', {
+      repository: { id: 1, full_name: 'owner/rest-prerelease', name: 'rest-prerelease' },
+    });
+
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL) => {
+      const url = new URL(String(input));
+      if (url.pathname === '/repos/owner/rest-prerelease/releases') {
+        return new Response(JSON.stringify([
+          {
+            id: 601,
+            tag_name: 'v601',
+            name: 'Release 601',
+            body: '',
+            published_at: '2026-01-20T00:00:00Z',
+            html_url: 'https://github.com/owner/rest-prerelease/releases/tag/v601',
+            prerelease: false,
+            draft: false,
+            assets: [],
+          },
+          {
+            id: 600,
+            tag_name: 'v600-rc.1',
+            name: 'Release 600 RC',
+            body: '',
+            published_at: '2026-01-10T00:00:00Z',
+            html_url: 'https://github.com/owner/rest-prerelease/releases/tag/v600-rc.1',
+            prerelease: true,
+            draft: false,
+            assets: [],
+          },
+        ]), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      throw new Error(`Unexpected path: ${url.pathname}`);
+    }));
+
+    // Empty token -> canUseGraphQL() is false -> REST fallback path
+    const service = new GitHubApiService('');
+    const result = await service.getMultipleRepositoryReleases(
+      [repo],
+      {
+        includePreRelease: true,
+        refreshExistingAssets: true,
+        localLatestReleasesByRepo: new Map([['owner/rest-prerelease', localStable]]),
+        localReleaseIdsByRepo: new Map([['owner/rest-prerelease', new Set([601])]]),
+      },
+    );
+
+    expect(result.releases.map(r => r.id)).toEqual([600]);
+    expect(result.latestReleases?.map(r => r.id)).toEqual([601]);
+    expect(result.failedRepos).toEqual([]);
+  });
 });

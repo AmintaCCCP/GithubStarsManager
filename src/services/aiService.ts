@@ -1829,42 +1829,6 @@ AI Summary: ${gist.ai_summary || 'None'}`;
   }
 
   /**
-   * 对仓库列表做真正的语义重排序（参照 gist 重排序模式）
-   * 将候选仓库摘要发送给 LLM，让其按相关性排序返回 ID 列表
-   * @param repositories 候选仓库列表（通常是向量搜索的 top-K 结果）
-   * @param query 用户搜索查询
-   * @returns 按语义相关性排序的仓库列表
-   */
-  async searchRepositoriesWithSemanticReranking(repositories: Repository[], query: string, signal?: AbortSignal): Promise<Repository[]> {
-    if (repositories.length === 0) return [];
-
-    // 限制候选数量，控制 token 消耗
-    // 注意：searchTopK 配置与此上限独立；若 searchTopK > 50，超出部分不会被重排序
-    const candidates = repositories.slice(0, 50);
-
-    const system = this.language === 'zh'
-      ? '你是 GitHub 仓库搜索排序助手。根据用户查询，从候选仓库中选出最相关的，按相关性从高到低返回 ID 数组 JSON。只输出 JSON 数组，不要输出额外文字。'
-      : 'You are a GitHub repository search reranking assistant. Given a user query and candidate repositories, return a JSON array of repository IDs ordered from most to least relevant. Output only the JSON array, no extra text.';
-
-    const content = await this.requestText({
-      system,
-      user: `Query: ${query}\n\nRepositories:\n${this.sanitizeForPrompt(this.buildCandidateSummaries(candidates))}`,
-      temperature: 0.1,
-      maxTokens: AIService.RERANKING_MAX_TOKENS,
-      signal,
-    });
-
-    const ranked = this.resolveRankedRepositories(content, candidates);
-    if (ranked === null) {
-      logger.warn('ai', 'Failed to parse semantic reranking result');
-      return repositories;
-    }
-    const rankedIds = new Set(ranked.map(r => r.id));
-    // 未被 LLM 排到的仓库追加到末尾（保留原始顺序）
-    return [...ranked, ...repositories.filter(r => !rankedIds.has(r.id))];
-  }
-
-  /**
    * 构造候选仓库的紧凑摘要（序号. ID | 全名 / 简介 / 语言 | ★ | License | Tags）。
    * 语义重排序与无向量精选共用同一格式。
    * evidence（可选，全网仓库语义搜索使用）：键为 full_name 小写，值为追加到该
@@ -2502,31 +2466,6 @@ ${repoInfo}${outputLanguageDirective ? `\n\n${outputLanguageDirective}` : ''}
           : `Connection failed: ${errorMessage || 'Unknown error'}\nPlease check API endpoint, API key and model name`,
       };
     }
-  }
-
-  /**
-   * HyDE (Hypothetical Document Embedding) 查询预处理
-   * 根据用户查询生成一个"理想仓库描述"，用该描述生成向量而非原始查询
-   * 对短查询、中文查询、概念查询效果显著提升
-   * @param query 用户原始查询
-   * @param signal 可选 AbortSignal
-   * @returns 生成的理想仓库描述（用于向量嵌入）
-   */
-  async generateHyDEQuery(query: string, signal?: AbortSignal): Promise<string> {
-    const system = this.language === 'zh'
-      ? '你是一个搜索助手。根据用户的搜索意图，生成一段 2-3 句话的理想 GitHub 仓库描述，包含相关技术术语、编程语言和使用场景。只输出描述文本，不要输出其他内容。'
-      : 'You are a search assistant. Given a user search query, generate a 2-3 sentence description of the ideal GitHub repository that would perfectly match this query. Include relevant technical terms, programming languages, and use cases. Output only the description, no extra text.';
-
-    const content = await this.requestText({
-      system,
-      user: `Search query: "${query}"`,
-      temperature: 0.3,
-      maxTokens: 200,
-      signal,
-    });
-
-    // 清理可能的引号或多余空白
-    return content.replace(/^["']|["']$/g, '').trim() || query;
   }
 
   /**

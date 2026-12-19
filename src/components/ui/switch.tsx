@@ -2,10 +2,7 @@ import * as React from 'react';
 import * as SwitchPrimitive from '@radix-ui/react-switch';
 import { cn } from '../../lib/utils';
 
-const Switch = React.forwardRef<
-  React.ElementRef<typeof SwitchPrimitive.Root>,
-  React.ComponentPropsWithoutRef<typeof SwitchPrimitive.Root>
->(({ className, ...props }, ref) => (
+const Switch = ({ className, ref, ...props }: React.ComponentProps<typeof SwitchPrimitive.Root>) => (
   <SwitchPrimitive.Root
     ref={ref}
     className={cn(
@@ -16,7 +13,7 @@ const Switch = React.forwardRef<
   >
     <SwitchPrimitive.Thumb className="ui-switch-thumb pointer-events-none block ring-0" />
   </SwitchPrimitive.Root>
-));
+);
 Switch.displayName = SwitchPrimitive.Root.displayName;
 
 export { Switch };

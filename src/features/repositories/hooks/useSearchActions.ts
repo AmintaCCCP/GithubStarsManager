@@ -1,5 +1,5 @@
 import { useT } from "../../../i18n/useT";
-import { useCallback, useEffect, useMemo, useState, type MutableRefObject, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useState, type RefObject, useRef } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { Category, Repository } from '../../../types';
 import { useAppStore, getAllCategories } from '../../../store/useAppStore';
@@ -240,8 +240,8 @@ export interface SearchActions {
   // 实体挂 hook、以 RefObject 暴露给 View 原样读写——写点在 aiSearch（本 hook），
   // 读点在 View 的过滤 effect（依赖 View 本地 applyFilters 闭包），整体搬入 hook
   // 会扩大改动面、引入漂移风险，"只搬运不改语义"约束下这是风险最低的切法。
-  vectorScoreMapRef: MutableRefObject<{ query: string; scores: Map<string, number> } | null>;
-  skipNextTextSearchRef: MutableRefObject<boolean>;
+  vectorScoreMapRef: RefObject<{ query: string; scores: Map<string, number> } | null>;
+  skipNextTextSearchRef: RefObject<boolean>;
   aiSearch: (query: string, applyFilters: (repos: Repository[]) => Repository[]) => Promise<void>;
   keywordSearch: (
     query: string,
