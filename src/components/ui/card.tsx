@@ -1,34 +1,34 @@
 import * as React from 'react';
 import { cn } from '../../lib/utils';
 
-const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(({ className, ...props }, ref) => (
+const Card = ({ className, ref, ...props }: React.ComponentProps<'div'>) => (
   <div ref={ref} className={cn('flex flex-col gap-5 rounded-lg bg-raised py-5 text-card-foreground shadow-elev-1', className)} {...props} />
-));
+);
 Card.displayName = 'Card';
 
-const CardHeader = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(({ className, ...props }, ref) => (
+const CardHeader = ({ className, ref, ...props }: React.ComponentProps<'div'>) => (
   <div ref={ref} className={cn('flex flex-col gap-1.5 px-5', className)} {...props} />
-));
+);
 CardHeader.displayName = 'CardHeader';
 
-const CardTitle = React.forwardRef<HTMLHeadingElement, React.HTMLAttributes<HTMLHeadingElement>>(({ className, ...props }, ref) => (
+const CardTitle = ({ className, ref, ...props }: React.ComponentProps<'h3'>) => (
   <h3 ref={ref} className={cn('text-label-lg font-semibold leading-none', className)} {...props} />
-));
+);
 CardTitle.displayName = 'CardTitle';
 
-const CardDescription = React.forwardRef<HTMLParagraphElement, React.HTMLAttributes<HTMLParagraphElement>>(({ className, ...props }, ref) => (
+const CardDescription = ({ className, ref, ...props }: React.ComponentProps<'p'>) => (
   <p ref={ref} className={cn('text-label-sm text-secondary', className)} {...props} />
-));
+);
 CardDescription.displayName = 'CardDescription';
 
-const CardContent = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(({ className, ...props }, ref) => (
+const CardContent = ({ className, ref, ...props }: React.ComponentProps<'div'>) => (
   <div ref={ref} className={cn('px-5', className)} {...props} />
-));
+);
 CardContent.displayName = 'CardContent';
 
-const CardFooter = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(({ className, ...props }, ref) => (
+const CardFooter = ({ className, ref, ...props }: React.ComponentProps<'div'>) => (
   <div ref={ref} className={cn('flex items-center px-5', className)} {...props} />
-));
+);
 CardFooter.displayName = 'CardFooter';
 
 export { Card, CardHeader, CardFooter, CardTitle, CardDescription, CardContent };

@@ -2,7 +2,7 @@ import * as React from 'react';
 import * as SliderPrimitive from '@radix-ui/react-slider';
 import { cn } from '../../lib/utils';
 
-type SliderRootProps = React.ComponentPropsWithoutRef<typeof SliderPrimitive.Root>;
+type SliderRootProps = React.ComponentProps<typeof SliderPrimitive.Root>;
 type SliderProps = Omit<SliderRootProps, 'value' | 'defaultValue' | 'onValueChange' | 'onValueCommit'> & {
   value?: number;
   defaultValue?: number;
@@ -11,10 +11,16 @@ type SliderProps = Omit<SliderRootProps, 'value' | 'defaultValue' | 'onValueChan
   thumbLabel: string;
 };
 
-const Slider = React.forwardRef<
-  React.ElementRef<typeof SliderPrimitive.Root>,
-  SliderProps
->(({ className, thumbLabel, value, defaultValue, onValueChange, onValueCommit, ...props }, ref) => (
+const Slider = ({
+  className,
+  thumbLabel,
+  value,
+  defaultValue,
+  onValueChange,
+  onValueCommit,
+  ref,
+  ...props
+}: SliderProps) => (
   <SliderPrimitive.Root
     ref={ref}
     className={cn('relative flex w-full touch-none select-none items-center', className)}
@@ -38,7 +44,7 @@ const Slider = React.forwardRef<
       className="block size-4 rounded-full border-2 border-primary bg-floating shadow-elev-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50"
     />
   </SliderPrimitive.Root>
-));
+);
 Slider.displayName = SliderPrimitive.Root.displayName;
 
 export { Slider };
