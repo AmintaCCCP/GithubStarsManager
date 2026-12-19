@@ -552,6 +552,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
       },
     ) => {
       const target = resolveAvailableSettingsTarget(tabId, showNetwork);
+      const fellBack = target.section !== resolveSettingsTabTarget(tabId).section;
       const targetSectionItem = sectionById.get(target.section) ?? sections[0];
       const nextSection = targetSectionItem.id;
       const validSubTab =
@@ -573,9 +574,9 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
       }
 
       if (!isModal) {
-        if (options.syncHash) {
+        if (options.syncHash || fellBack) {
           const hashTab: SettingsTabId = validSubTab ?? nextSection;
-          syncSettingsTabHash(hashTab, options.hashMode ?? 'push');
+          syncSettingsTabHash(hashTab, options.syncHash ? (options.hashMode ?? 'push') : 'replace');
         }
         if (changed) {
           window.scrollTo({ top: 0, behavior: 'smooth' });

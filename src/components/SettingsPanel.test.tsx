@@ -374,6 +374,24 @@ describe('SettingsPanel legacy tab routing, pending tab and event navigation', (
     expect(within(getSidebar() as HTMLElement).getByRole('tab', { name: '网络设置' })).toBeTruthy();
   });
 
+  it('隐藏网络分区时来自 hash 的 network 导航也回退并用 replace 更新 hash', async () => {
+    window.history.replaceState(null, '', '/#/settings?tab=network');
+    render(<SettingsPanel isOpen />);
+    expect(screen.getByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent('gsm:navigate-to-settings-tab', {
+          detail: { tab: 'network', fromHash: true },
+        }),
+      );
+    });
+    await waitFor(() => {
+      expect(window.location.hash).toBe('#/settings?tab=diagnostics');
+    });
+    expect(screen.getByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
+  });
+
   it('隐藏网络分区时待处理 network 导航回落到诊断日志', async () => {
     sessionStorage.setItem('gsm:pending-settings-tab', 'network');
     render(<SettingsPanel isOpen />);
