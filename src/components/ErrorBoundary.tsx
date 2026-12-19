@@ -1,5 +1,5 @@
 import React, { Component, ReactNode } from 'react';
-import { AlertTriangle, Check, ChevronDown, Copy } from 'lucide-react';
+import { TriangleAlert, Check, ChevronDown, Copy } from 'lucide-react';
 import { Button } from './ui/button';
 import { PROJECT_ISSUES_URL } from '../constants/project';
 import { i18n } from '../i18n';
@@ -286,7 +286,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, State> {
                 aria-hidden="true"
                 className="w-12 h-12 rounded-lg bg-destructive-tint text-destructive flex items-center justify-center"
               >
-                <AlertTriangle className="size-6" />
+                <TriangleAlert className="size-6" />
               </div>
             </div>
 

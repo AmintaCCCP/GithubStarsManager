@@ -1,7 +1,7 @@
 import { useT } from "../i18n/useT";
 import type { AppLanguage } from '../i18n/languages';
 import React, { useState, useRef } from 'react';
-import { X, Star, FolderOpen, Bot, Bell, BellOff, CheckSquare, Square, Loader2, Lock, Unlock, RotateCcw, Plug } from 'lucide-react';
+import { X, Star, FolderOpen, Bot, Bell, BellOff, SquareCheckBig, Square, LoaderCircle, Lock, LockOpen, RotateCcw, Plug } from 'lucide-react';
 import { Repository } from '../types';
 import { useAppStore } from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -315,7 +315,7 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
                 className="h-control-sm gap-1 rounded-sm px-2 text-label-sm text-secondary hover:text-foreground"
                 title={t('bulkActionToolbar.select-all-on-page')}
               >
-                <CheckSquare className="size-3.5" />
+                <SquareCheckBig className="size-3.5" />
                 <span>{t('bulkActionToolbar.select-all')}</span>
               </Button>
               <Button
@@ -357,7 +357,7 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
               }`}
             >
               {isProcessing && showConfirm === 'unstar' ? (
-                <Loader2 className="size-4 animate-spin" />
+                <LoaderCircle className="size-4 animate-spin" />
               ) : (
                 <Star className="size-4" />
               )}
@@ -377,7 +377,7 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
               }`}
             >
               {isProcessing && showConfirm === 'categorize' ? (
-                <Loader2 className="size-4 animate-spin" />
+                <LoaderCircle className="size-4 animate-spin" />
               ) : (
                 <FolderOpen className="size-4" />
               )}
@@ -397,7 +397,7 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
               }`}
             >
               {isProcessing && showConfirm === 'ai-summary' ? (
-                <Loader2 className="size-4 animate-spin" />
+                <LoaderCircle className="size-4 animate-spin" />
               ) : (
                 <Bot className="size-4" />
               )}
@@ -417,7 +417,7 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
               }`}
             >
               {isProcessing && showConfirm === 'subscribe' ? (
-                <Loader2 className="size-4 animate-spin" />
+                <LoaderCircle className="size-4 animate-spin" />
               ) : (
                 <Bell className="size-4" />
               )}
@@ -437,7 +437,7 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
               }`}
             >
               {isProcessing && showConfirm === 'unsubscribe' ? (
-                <Loader2 className="size-4 animate-spin" />
+                <LoaderCircle className="size-4 animate-spin" />
               ) : (
                 <BellOff className="size-4" />
               )}
@@ -457,7 +457,7 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
               }`}
             >
               {isProcessing && showConfirm === 'lock-category' ? (
-                <Loader2 className="size-4 animate-spin" />
+                <LoaderCircle className="size-4 animate-spin" />
               ) : (
                 <Lock className="size-4" />
               )}
@@ -477,9 +477,9 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
               }`}
             >
               {isProcessing && showConfirm === 'unlock-category' ? (
-                <Loader2 className="size-4 animate-spin" />
+                <LoaderCircle className="size-4 animate-spin" />
               ) : (
-                <Unlock className="size-4" />
+                <LockOpen className="size-4" />
               )}
             </Button>
 
@@ -498,7 +498,7 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
               title={t('bulkActionToolbar.bulk-restore')}
             >
               {isProcessing && showConfirm === 'restore' ? (
-                <Loader2 className="size-4 animate-spin" />
+                <LoaderCircle className="size-4 animate-spin" />
               ) : (
                 <RotateCcw className="size-4" />
               )}

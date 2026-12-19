@@ -17,8 +17,8 @@ import {
   Bot,
   ChevronDown,
   FileCode2,
-  HelpCircle,
-  Loader2,
+  CircleHelp,
+  LoaderCircle,
   Plus,
   RefreshCw,
   Search,
@@ -26,7 +26,7 @@ import {
   User,
   X,
   ListFilter,
-  CheckCircle2,
+  CircleCheck,
   CircleDashed,
 } from 'lucide-react';
 import { GistCard } from './GistCard';
@@ -212,7 +212,7 @@ export const GistView: React.FC = () => {
             <div className="flex items-center gap-1">
               <h2 className="app-side-title">{t('gistView.sidebar-title')}</h2>
               <div className="group relative">
-                <HelpCircle className="size-3.5 cursor-help text-tertiary" />
+                <CircleHelp className="size-3.5 cursor-help text-tertiary" />
                 <div className="gist-access-help-popover popover-styled absolute left-0 top-full mt-2 w-72 max-w-xs whitespace-normal p-3 text-label-sm text-secondary opacity-0 invisible transition-[opacity,visibility] duration-fast break-words group-hover:visible group-hover:opacity-100">
                   <p className="mb-1 font-medium text-foreground">
                     {t('gistView.gist-access-requires-the-gist-scope')}
@@ -278,7 +278,7 @@ export const GistView: React.FC = () => {
                 className="app-side-item justify-between"
               >
                 <span className="app-side-item-label">
-                  <CheckCircle2 className="h-4 w-4" />
+                  <CircleCheck className="h-4 w-4" />
                   <span>{t('gistView.analyzed')}</span>
                 </span>
                 <span className="app-side-count">{analyzedGistCount}</span>
@@ -361,7 +361,7 @@ export const GistView: React.FC = () => {
                 disabled={isSearching || !query.trim()}
                 className="gap-1.5"
               >
-                {isSearching ? <Loader2 className="size-3.5 animate-spin" /> : <Bot className="size-3.5" />}
+                {isSearching ? <LoaderCircle className="size-3.5 animate-spin" /> : <Bot className="size-3.5" />}
                 {t('gistView.ai-search')}
               </Button>
             </div>
@@ -375,7 +375,7 @@ export const GistView: React.FC = () => {
                   disabled={isAnalyzingAll || gistSearchResults.length === 0}
                   className="gap-1.5"
                 >
-                  {isAnalyzingAll ? <Loader2 className="size-3.5 animate-spin" /> : <Bot className="size-3.5" />}
+                  {isAnalyzingAll ? <LoaderCircle className="size-3.5 animate-spin" /> : <Bot className="size-3.5" />}
                   {t('gistView.ai-analyze')}
                 </Button>
                 <Button

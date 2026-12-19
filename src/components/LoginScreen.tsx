@@ -1,6 +1,6 @@
 import { useT } from "../i18n/useT";
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { AlertCircle, AlertTriangle, ArrowLeft, ArrowRight, Database, Eye, EyeOff, Key, Link, Loader2, Moon, Sun } from 'lucide-react';
+import { CircleAlert, TriangleAlert, ArrowLeft, ArrowRight, Database, Eye, EyeOff, Key, Link, LoaderCircle, Moon, Sun } from 'lucide-react';
 import { Github } from './ui/brand-icons';
 import { useAppStore } from '../store/useAppStore';
 import { resolveTheme } from '../store/selectors';
@@ -540,7 +540,7 @@ export const LoginScreen: React.FC = () => {
                       className="rounded-lg border border-warning/25 bg-warning-tint px-3 py-2.5 text-foreground"
                     >
                       <div className="flex items-start gap-2">
-                        <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+                        <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
                         <div className="min-w-0 flex-1">
                           <p className="text-label-sm leading-snug text-foreground">
                             {t('loginScreen.signed-in-but-failed-to-save-github-token-to-bac')}
@@ -554,7 +554,7 @@ export const LoginScreen: React.FC = () => {
                               disabled={isBusy}
                               className="border border-warning/35 bg-warning-tint text-warning hover:bg-warning/20"
                             >
-                              {isRetryingSync && <Loader2 className="size-3.5 animate-spin" aria-hidden />}
+                              {isRetryingSync && <LoaderCircle className="size-3.5 animate-spin" aria-hidden />}
                               <span>{t('loginScreen.retry-sync')}</span>
                             </Button>
                             <Button
@@ -575,7 +575,7 @@ export const LoginScreen: React.FC = () => {
 
                   {error && (
                     <div role="alert" className="flex items-center gap-2 rounded-md bg-destructive-tint px-3 py-2.5 text-destructive">
-                      <AlertCircle className="size-4 shrink-0" />
+                      <CircleAlert className="size-4 shrink-0" />
                       <p className="text-label-sm">{error}</p>
                     </div>
                   )}
@@ -590,7 +590,7 @@ export const LoginScreen: React.FC = () => {
                   >
                     {isLoading ? (
                       <>
-                        <Loader2 className="animate-spin" />
+                        <LoaderCircle className="animate-spin" />
                         <span>{t('loginScreen.connecting')}</span>
                       </>
                     ) : (

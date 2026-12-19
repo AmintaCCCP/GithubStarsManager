@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo } from 'react';
-import { Check, Copy, Edit3, Loader2, RefreshCw, Sparkles, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { Check, Copy, PenLine, LoaderCircle, RefreshCw, Sparkles, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useT } from '../../../i18n/useT';
 import type { AppLanguage } from '../../../i18n/languages';
 import type { Repository } from '../../../types';
@@ -174,7 +174,7 @@ export const MessageList: React.FC<MessageListProps> = ({
                     aria-label={t('repositoryChatSheet.edit-question')}
                     title={t('repositoryChatSheet.edit-question')}
                   >
-                    <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <PenLine className="h-3.5 w-3.5" aria-hidden="true" />
                   </Button>
                 </div>
               </div>
@@ -210,7 +210,7 @@ export const MessageList: React.FC<MessageListProps> = ({
               />
             ) : (
               <div className="flex items-center gap-2 py-1 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
                 {t('repositoryChatSheet.generating')}
               </div>
             )}

@@ -12,9 +12,9 @@ import {
   Search,
   Eye,
   EyeOff,
-  Loader2,
-  CheckCircle,
-  XCircle,
+  LoaderCircle,
+  CircleCheckBig,
+  CircleX,
   RefreshCw,
   Square,
   ChevronDown,
@@ -193,7 +193,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
               onClick={handleRebuildIndex}
               disabled={isIndexing || !isConfigComplete}
             >
-              {isIndexing ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
+              {isIndexing ? <LoaderCircle className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
               <span>{t('vectorSearchSettings.rebuild-vector-index')}</span>
             </Button>
             <Button
@@ -203,7 +203,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
               onClick={handleIncrementalIndex}
               disabled={isIndexing || !isConfigComplete || incrementalTargetCount === 0}
             >
-              {isIndexing ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
+              {isIndexing ? <LoaderCircle className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
               <span>{t('vectorSearchSettings.incremental-index')}</span>
               {incrementalTargetCount > 0 && (
                 <Badge variant="secondary" className="ml-0.5 tabular-nums">{incrementalTargetCount}</Badge>
@@ -411,7 +411,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
               onClick={handleTestEmbedding}
               disabled={testingEmbedding || !formBaseUrl || !formModel}
             >
-              {testingEmbedding ? <Loader2 className="size-4 animate-spin" /> : <Zap className="size-4" />}
+              {testingEmbedding ? <LoaderCircle className="size-4 animate-spin" /> : <Zap className="size-4" />}
               <span>{t('vectorSearchSettings.test-embedding-connection')}</span>
             </Button>
             <Button
@@ -426,7 +426,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
 
           {embeddingTestResult && (
             <Alert variant={embeddingTestResult.success ? 'default' : 'destructive'}>
-              {embeddingTestResult.success ? <CheckCircle className="size-4" aria-hidden="true" /> : <XCircle className="size-4" aria-hidden="true" />}
+              {embeddingTestResult.success ? <CircleCheckBig className="size-4" aria-hidden="true" /> : <CircleX className="size-4" aria-hidden="true" />}
               <AlertDescription>
                 {embeddingTestResult.success
                   ? t('vectorSearchSettings.connection-successful-dimensions', { dimensions: embeddingTestResult.dimensions })
@@ -486,14 +486,14 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
               onClick={handleTestWorker}
               disabled={testingWorker || !formWorkerUrl}
             >
-              {testingWorker ? <Loader2 className="size-4 animate-spin" /> : <Zap className="size-4" />}
+              {testingWorker ? <LoaderCircle className="size-4 animate-spin" /> : <Zap className="size-4" />}
               <span>{t('vectorSearchSettings.test-worker-connection')}</span>
             </Button>
           </div>
 
           {workerTestResult && (
             <Alert variant={workerTestResult.success ? 'default' : 'destructive'}>
-              {workerTestResult.success ? <CheckCircle className="size-4" aria-hidden="true" /> : <XCircle className="size-4" aria-hidden="true" />}
+              {workerTestResult.success ? <CircleCheckBig className="size-4" aria-hidden="true" /> : <CircleX className="size-4" aria-hidden="true" />}
               <AlertDescription>
                 {workerTestResult.success
                   ? t('vectorSearchSettings.connection-successful-vectors', { vectorCount: workerTestResult.vectorCount, dimensions: workerTestResult.dimensions })
@@ -508,8 +508,8 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
         <SettingsCard>
           <SettingsRow
             icon={vectorSearchStatus?.connected
-              ? <CheckCircle className="text-status-green" />
-              : <XCircle className="text-tertiary" />}
+              ? <CircleCheckBig className="text-status-green" />
+              : <CircleX className="text-tertiary" />}
             title={vectorSearchStatus?.connected
               ? t('vectorSearchSettings.worker-connected')
               : t('vectorSearchSettings.worker-not-connected')}
@@ -518,7 +518,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
             <>
               <SettingsDivider />
               <SettingsRow
-                icon={<CheckCircle className="text-status-green" />}
+                icon={<CircleCheckBig className="text-status-green" />}
                 title={t('vectorSearchSettings.embedding-model')}
               >
                 <span className="font-mono text-mono-ui text-secondary">{activeConfig.model}</span>

@@ -7,7 +7,7 @@ import { useT } from '../i18n/useT';
 import { ErrorBoundary } from './ErrorBoundary';
 import { Input } from './ui/input';
 import React, { Suspense, useState, useEffect, useRef, useMemo } from 'react';
-import { Search, X, SlidersHorizontal, CheckCircle, Bell, BellOff, Bot, Edit3, Lock, Unlock, AlertCircle, AlertTriangle, ChevronDown, RefreshCw, Clock, ArrowDown, ArrowUp, History, Archive, Link2, MoreHorizontal, LayoutGrid, List } from 'lucide-react';
+import { Search, X, SlidersHorizontal, CircleCheckBig, Bell, BellOff, Bot, PenLine, Lock, LockOpen, CircleAlert, TriangleAlert, ChevronDown, RefreshCw, Clock, ArrowDown, ArrowUp, History, Archive, Link2, Ellipsis, LayoutGrid, List } from 'lucide-react';
 import type { MobileRepositoryAnalysisActions } from './RepositoryList';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { getPlatformDisplayName, getPlatformIcon } from './platformMeta';
@@ -1039,7 +1039,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                 title={repositoryT('repositoryCard.more-actions')}
                 className="size-9 min-h-9 min-w-9 shrink-0 rounded-md text-secondary hover:text-foreground"
               >
-                <MoreHorizontal className="size-4" aria-hidden="true" />
+                <Ellipsis className="size-4" aria-hidden="true" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="max-h-[70dvh] w-60 overflow-y-auto">
@@ -1249,7 +1249,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                 aria-label={t('searchBar.about-ai-search')}
                 className="size-control shrink-0 rounded-md text-tertiary hover:text-foreground"
               >
-                <AlertCircle className="size-4" aria-hidden="true" />
+                <CircleAlert className="size-4" aria-hidden="true" />
               </Button>
             </TooltipTrigger>
             <TooltipContent side="bottom" align="end" className="w-80 max-w-xs whitespace-normal break-words text-left">
@@ -1414,9 +1414,9 @@ export const SearchBar: React.FC<SearchBarProps> = ({
         >
           <div className="flex min-w-0 items-center gap-2">
             {isSearchOutcomeError ? (
-              <AlertCircle className="size-4 shrink-0 text-destructive" aria-hidden="true" />
+              <CircleAlert className="size-4 shrink-0 text-destructive" aria-hidden="true" />
             ) : (
-              <AlertTriangle className="size-4 shrink-0 text-status-amber" aria-hidden="true" />
+              <TriangleAlert className="size-4 shrink-0 text-status-amber" aria-hidden="true" />
             )}
             <span className="truncate sm:whitespace-normal">{searchOutcome.reason}</span>
           </div>
@@ -1526,7 +1526,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                         : filterChipInactiveClass
                     }`}
                   >
-                    <CheckCircle className="size-3.5" />
+                    <CircleCheckBig className="size-3.5" />
                     <span>{t('searchBar.ai-analyzed')}</span>
                     <span className="text-caption opacity-70 tabular-nums">({statusStats.analyzed})</span>
                   </Button>
@@ -1566,7 +1566,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                         : filterChipInactiveClass
                     }`}
                   >
-                    <AlertCircle className="size-3.5" />
+                    <CircleAlert className="size-3.5" />
                     <span>{t('searchBar.analysis-failed')}</span>
                     <span className="text-caption opacity-70 tabular-nums">({statusStats.failed})</span>
                   </Button>
@@ -1626,7 +1626,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                         : filterChipInactiveClass
                     }`}
                   >
-                    <Edit3 className="size-3.5" />
+                    <PenLine className="size-3.5" />
                     <span>{t('searchBar.customized')}</span>
                     <span className="text-caption opacity-70 tabular-nums">({statusStats.edited})</span>
                   </Button>
@@ -1666,7 +1666,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                         : filterChipInactiveClass
                     }`}
                   >
-                    <Unlock className="size-3.5" />
+                    <LockOpen className="size-3.5" />
                     <span>{t('searchBar.category-unlocked')}</span>
                     <span className="text-caption opacity-70 tabular-nums">({statusStats.notLocked})</span>
                   </Button>
@@ -1805,7 +1805,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
             </div>
             {searchFilters.minStars !== undefined && searchFilters.maxStars !== undefined && searchFilters.minStars > searchFilters.maxStars && (
               <p className="mt-1.5 flex items-center gap-1 text-caption text-destructive-text">
-                <AlertCircle className="size-3" />
+                <CircleAlert className="size-3" />
                 {t('searchBar.min-cannot-be-greater-than-max')}
               </p>
             )}
@@ -1877,7 +1877,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                   searchFilters.healthHasLicense === false ? filterChipActiveClass : filterChipInactiveClass
                 }`}
               >
-                <AlertCircle className="size-3.5" />
+                <CircleAlert className="size-3.5" />
                 <span>{t('searchBar.no-declared-license')}</span>
               </Button>
             </div>

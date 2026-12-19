@@ -4,7 +4,7 @@
 
 import { useT, TranslateFn } from '../i18n/useT';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ExternalLink, FileCode2, Loader2, RefreshCw, Search, Star, X } from 'lucide-react';
+import { ExternalLink, FileCode2, LoaderCircle, RefreshCw, Search, Star, X } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useAppStore } from '../store/useAppStore';
 import { Button } from './ui/button';
@@ -340,7 +340,7 @@ export const CodeSearchView: React.FC = () => {
             disabled={query.trim().length < MIN_QUERY_LENGTH || loading}
             className="shrink-0 gap-1.5"
           >
-            {loading ? <Loader2 className="size-3.5 animate-spin" /> : <Search className="size-3.5" />}
+            {loading ? <LoaderCircle className="size-3.5 animate-spin" /> : <Search className="size-3.5" />}
             {t('codeSearchView.search')}
           </Button>
         </div>
@@ -433,7 +433,7 @@ export const CodeSearchView: React.FC = () => {
       {/* 状态区 */}
       {loading && !result && (
         <div className="flex flex-col items-center justify-center gap-3 py-14">
-          <Loader2 className="size-6 animate-spin text-accent-text" />
+          <LoaderCircle className="size-6 animate-spin text-accent-text" />
           <p className="text-label text-secondary">{t('codeSearchView.searching-code')}</p>
         </div>
       )}
@@ -495,7 +495,7 @@ export const CodeSearchView: React.FC = () => {
           )}
           {loadingMore && (
             <div className="flex items-center justify-center gap-2 py-4 text-label-sm text-tertiary">
-              <Loader2 className="size-4 animate-spin" />
+              <LoaderCircle className="size-4 animate-spin" />
               {t('codeSearchView.loading-more')}
             </div>
           )}

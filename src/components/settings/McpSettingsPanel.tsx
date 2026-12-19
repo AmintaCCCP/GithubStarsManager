@@ -10,13 +10,13 @@ import { NumberInput } from '../ui/NumberInput';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Cable,
-  CheckCircle,
+  CircleCheckBig,
   Copy,
   Eye,
   EyeOff,
-  Loader2,
+  LoaderCircle,
   RefreshCw,
-  AlertCircle,
+  CircleAlert,
 } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -124,7 +124,7 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
       </p>
 
       {error && (
-        <SettingsNotice tone="destructive" icon={<AlertCircle />}>
+        <SettingsNotice tone="destructive" icon={<CircleAlert />}>
           {error}
         </SettingsNotice>
       )}
@@ -150,10 +150,10 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
           <SettingsDivider />
           <SettingsRow
             icon={loading
-              ? <Loader2 className="animate-spin text-tertiary" />
+              ? <LoaderCircle className="animate-spin text-tertiary" />
               : mcpConfig.enabled
-                ? <CheckCircle className="text-status-green" />
-                : <AlertCircle className="text-tertiary" />}
+                ? <CircleCheckBig className="text-status-green" />
+                : <CircleAlert className="text-tertiary" />}
             title={t('mcpSettingsPanel.status-with-value', { status: statusLabel })}
           >
             {backendMode && (
@@ -171,12 +171,12 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
         </SettingsCard>
 
         {vectorAvailable === false && (
-          <SettingsNotice tone="warning" icon={<AlertCircle />}>
+          <SettingsNotice tone="warning" icon={<CircleAlert />}>
             {t('mcpSettingsPanel.vector-search-not-configured-gsm-vector-search-w')}
           </SettingsNotice>
         )}
         {vectorAvailable === true && (
-          <SettingsNotice tone="success" icon={<CheckCircle />}>
+          <SettingsNotice tone="success" icon={<CircleCheckBig />}>
             {t('mcpSettingsPanel.vector-search-enabled-gsm-vector-search-is-liste')}
           </SettingsNotice>
         )}
@@ -268,7 +268,7 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
               aria-label={t('mcpSettingsPanel.copy-token')}
             >
               {copiedKey === 'token' ? (
-                <CheckCircle className="size-4 text-status-green" />
+                <CircleCheckBig className="size-4 text-status-green" />
               ) : (
                 <Copy className="size-4 text-secondary" />
               )}

@@ -5,7 +5,7 @@ import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import { Switch } from '../ui/switch';
 import { NumberInput } from '../ui/NumberInput';
 import React, { useEffect, useState } from 'react';
-import { Wifi, Download, Eye, EyeOff, Loader2, CheckCircle2, XCircle, Plug } from 'lucide-react';
+import { Wifi, Download, Eye, EyeOff, LoaderCircle, CircleCheck, CircleX, Plug } from 'lucide-react';
 import type { ProxyType } from '../../types';
 import { useNetworkActions } from '../../features/settings/hooks/useNetworkActions';
 import { cn } from '../../lib/utils';
@@ -185,7 +185,7 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
                     >
                       {testing ? (
                         <>
-                          <Loader2 className="size-4 animate-spin" />
+                          <LoaderCircle className="size-4 animate-spin" />
                           <span>{t('networkPanel.testing')}</span>
                         </>
                       ) : (
@@ -205,7 +205,7 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
                     >
                       {saving ? (
                         <>
-                          <Loader2 className="size-4 animate-spin" />
+                          <LoaderCircle className="size-4 animate-spin" />
                           <span>{t('networkPanel.saving')}</span>
                         </>
                       ) : (
@@ -217,7 +217,7 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
                   {testResult && (
                     <SettingsNotice
                       tone={testResult.success ? 'success' : 'destructive'}
-                      icon={testResult.success ? <CheckCircle2 /> : <XCircle />}
+                      icon={testResult.success ? <CircleCheck /> : <CircleX />}
                     >
                       {testResult.success
                         ? t('networkPanel.proxy-connection-successful')
@@ -325,7 +325,7 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
                   >
                     {rpcTesting ? (
                       <>
-                        <Loader2 className="size-4 animate-spin" />
+                        <LoaderCircle className="size-4 animate-spin" />
                         <span>{t('networkPanel.testing')}</span>
                       </>
                     ) : (
@@ -345,7 +345,7 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
                   >
                     {rpcSaving ? (
                       <>
-                        <Loader2 className="size-4 animate-spin" />
+                        <LoaderCircle className="size-4 animate-spin" />
                         <span>{t('networkPanel.saving')}</span>
                       </>
                     ) : (
@@ -357,7 +357,7 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
                 {rpcTestResult && (
                   <SettingsNotice
                     tone={rpcTestResult.success ? 'success' : 'destructive'}
-                    icon={rpcTestResult.success ? <CheckCircle2 /> : <XCircle />}
+                    icon={rpcTestResult.success ? <CircleCheck /> : <CircleX />}
                   >
                     {rpcTestResult.success
                       ? `${t('networkPanel.connection-successful')}${rpcTestResult.version ? ` (aria2 v${rpcTestResult.version})` : ''}`

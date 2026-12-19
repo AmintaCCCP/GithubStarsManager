@@ -3,7 +3,7 @@ import { Input } from '../ui/input';
 import { Button } from '../ui/button';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import React, { useRef, useState } from 'react';
-import { Check, Cloud, Plus, Edit3, Trash2, X, Plug, RefreshCw } from 'lucide-react';
+import { Check, Cloud, Plus, PenLine, Trash2, X, Plug, RefreshCw } from 'lucide-react';
 import { WebDAVConfig } from '../../types';
 import { useAppStore } from '../../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -193,7 +193,7 @@ export const WebDAVPanel: React.FC<WebDAVPanelProps> = ({ t }) => {
                           aria-label={t('webDAVPanel.edit')}
                           title={t('webDAVPanel.edit')}
                         >
-                          <Edit3 className="size-4 text-secondary" />
+                          <PenLine className="size-4 text-secondary" />
                         </Button>
                         <Button
                           type="button"

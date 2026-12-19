@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, Download, ExternalLink, Maximize2, Minimize2, MoreHorizontal, PanelLeft, Plus, Settings2, Trash2 } from 'lucide-react';
+import { ArrowLeft, Download, ExternalLink, Maximize2, Minimize2, Ellipsis, PanelLeft, Plus, Settings2, Trash2 } from 'lucide-react';
 import { useT } from '../../../i18n/useT';
 import type { Repository } from '../../../types';
 import type { RepositoryChatSession } from '../../../types/repositoryChat';
@@ -69,7 +69,7 @@ export const ChatHeader: React.FC<{
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={t('repositoryChatSheet.more-actions')}>
-            <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+            <Ellipsis className="h-4 w-4" aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">

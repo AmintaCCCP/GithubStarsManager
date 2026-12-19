@@ -4,7 +4,7 @@ import type { AppLanguage } from '../i18n/languages';
 import { Button } from './ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import React, { useEffect, useState, useCallback, useRef, useMemo } from 'react';
-import { X, Loader2, AlertCircle, FileText, ExternalLink, List, Type, ArrowUp, Languages, Eye } from 'lucide-react';
+import { X, LoaderCircle, CircleAlert, FileText, ExternalLink, List, Type, ArrowUp, Languages, Eye } from 'lucide-react';
 import BilingualMarkdownRenderer, { DisplayMode, BilingualMarkdownRendererHandle, TranslationStatus } from './BilingualMarkdownRenderer';
 import { stripMarkdownFormatting } from '../utils/markdownUtils';
 import { Repository } from '../types';
@@ -649,7 +649,7 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
                   >
                     {isTranslating ? (
                       <>
-                        <Loader2 className="size-3.5 animate-spin" />
+                        <LoaderCircle className="size-3.5 animate-spin" />
                         <span className="hidden sm:inline tabular-nums">
                           {translateProgress.total > 0 
                             ? `${translateProgress.current}/${translateProgress.total}` 
@@ -777,14 +777,14 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
             >
             {loading ? (
               <div className="flex flex-col items-center justify-center py-12">
-                <Loader2 className="mb-3 size-8 animate-spin text-accent-text" />
+                <LoaderCircle className="mb-3 size-8 animate-spin text-accent-text" />
                 <p className="text-label text-secondary">
                   {t('readmeModal.loading-readme')}
                 </p>
               </div>
             ) : error ? (
               <div className="flex flex-col items-center justify-center py-12 text-center">
-                <AlertCircle className="mb-3 size-10 stroke-[1.5] text-tertiary" />
+                <CircleAlert className="mb-3 size-10 stroke-[1.5] text-tertiary" />
                 <p className="mb-4 max-w-sm text-label text-secondary">
                   {error}
                 </p>

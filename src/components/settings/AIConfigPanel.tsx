@@ -8,7 +8,7 @@ import { Checkbox } from '../ui/checkbox';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
-import { Bot, Plus, Edit3, Trash2, Save, X, Plug, RefreshCw, MessageSquare, Eye, EyeOff, AlertCircle, Languages, Database } from 'lucide-react';
+import { Bot, Plus, PenLine, Trash2, Save, X, Plug, RefreshCw, MessageSquare, Eye, EyeOff, CircleAlert, Languages, Database } from 'lucide-react';
 import {
   AIConfig,
   AIApiType,
@@ -716,7 +716,7 @@ Repository information:
             <SettingsNotice
               role={notification.type === 'error' ? 'alert' : 'status'}
               tone={notification.type === 'success' ? 'success' : notification.type === 'error' ? 'destructive' : 'neutral'}
-              icon={notification.type === 'error' ? <AlertCircle /> : undefined}
+              icon={notification.type === 'error' ? <CircleAlert /> : undefined}
             >
               {notification.message}
             </SettingsNotice>
@@ -916,7 +916,7 @@ Repository information:
                           title={t('aIConfigPanel.edit')}
                           aria-label={t('aIConfigPanel.edit')}
                         >
-                          <Edit3 className="size-4 text-secondary" />
+                          <PenLine className="size-4 text-secondary" />
                         </Button>
                         <Button
                           type="button"

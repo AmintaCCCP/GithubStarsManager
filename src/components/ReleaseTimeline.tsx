@@ -29,7 +29,7 @@ import {
   ChevronsRight,
   LayoutGrid,
   ChevronDown,
-  CheckCircle,
+  CircleCheckBig,
   Inbox,
   Mail,
   BadgeCheck,
@@ -38,9 +38,9 @@ import {
   Link2,
   Trash2,
   SlidersHorizontal,
-  CheckCircle2,
+  CircleCheck,
   FolderGit2,
-  MoreHorizontal,
+  Ellipsis,
 } from 'lucide-react';
 import { AssetFilter, Release, ReleaseSourceId, Repository } from '../types';
 import { useReleaseTimelineActions } from '../features/releases/hooks/useReleaseTimelineActions';
@@ -1094,7 +1094,7 @@ export const ReleaseTimeline: React.FC = () => {
                   title={t('repositories:repositoryCard.more-actions')}
                   className="size-9 min-h-9 min-w-9 shrink-0 rounded-md text-secondary hover:text-foreground"
                 >
-                  <MoreHorizontal className="size-4" aria-hidden="true" />
+                  <Ellipsis className="size-4" aria-hidden="true" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
@@ -1109,7 +1109,7 @@ export const ReleaseTimeline: React.FC = () => {
                   disabled={isMarkingAllRead || unreadCount === 0}
                   onSelect={() => { void handleMarkAllRead(); }}
                 >
-                  <CheckCircle className="size-4" aria-hidden="true" />
+                  <CircleCheckBig className="size-4" aria-hidden="true" />
                   <span>{t('releaseTimeline.mark-all-read')}</span>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
@@ -1385,7 +1385,7 @@ export const ReleaseTimeline: React.FC = () => {
         </div>
         <div className="app-side-foot-meta">
           <span>{t('releaseTimeline.release-count', { count: subscribedReleases.length })}</span>
-          {lastRefreshTime && <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />}
+          {lastRefreshTime && <CircleCheck className="h-3.5 w-3.5" aria-hidden="true" />}
         </div>
       </div>
   );
@@ -1606,7 +1606,7 @@ export const ReleaseTimeline: React.FC = () => {
               className="shrink-0 gap-1.5"
               title={t('releaseTimeline.mark-all-as-read')}
             >
-              {isMarkingAllRead ? <RefreshCw className="size-3.5 animate-spin" /> : <CheckCircle className="size-3.5" />}
+              {isMarkingAllRead ? <RefreshCw className="size-3.5 animate-spin" /> : <CircleCheckBig className="size-3.5" />}
               <span>{t('releaseTimeline.mark-all-read')}</span>
             </Button>
             <Select

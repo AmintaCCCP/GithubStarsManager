@@ -14,7 +14,7 @@ import {
 } from '../utils/domTextScanner';
 import { useTranslationActions, type TranslateResult } from '../features/settings/hooks/useTranslationActions';
 import { detectLanguage, getTranslateDirection, cleanTranslatedText } from '../utils/markdownSplitter';
-import { FileText, Languages, Eye, Loader2 } from 'lucide-react';
+import { FileText, Languages, Eye, LoaderCircle } from 'lucide-react';
 
 export type DisplayMode = 'original' | 'translated' | 'bilingual';
 export type TranslationStatus = 'idle' | 'scanning' | 'translating' | 'translated' | 'error';
@@ -405,7 +405,7 @@ const BilingualMarkdownRenderer = forwardRef<BilingualMarkdownRendererHandle, Bi
 
       {status === 'translating' && (
         <div className="flex items-center justify-center py-4 gap-2 text-sm text-muted-foreground dark:text-muted-foreground">
-          <Loader2 className="w-4 h-4 animate-spin" />
+          <LoaderCircle className="w-4 h-4 animate-spin" />
           <span>
             {t('bilingualMarkdownRenderer.translating')}
             {progress.total > 0 && ` ${progress.current}/${progress.total}`}

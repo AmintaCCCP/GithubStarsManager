@@ -1,7 +1,7 @@
 import { TranslateFn } from '../../i18n/useT';
 import { Button } from '../ui/button';
 import React from 'react';
-import { Download, Upload, RefreshCw, AlertCircle, Clock } from 'lucide-react';
+import { Download, Upload, RefreshCw, CircleAlert, Clock } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
 import { IncludeKeysToggle } from './IncludeKeysToggle';
 import { useBackupActions } from '../../features/settings/hooks/useBackupActions';
@@ -25,7 +25,7 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
   return (
     <SettingsPageStack>
       {!activeConfig && (
-        <SettingsNotice tone="warning" icon={<AlertCircle />}>
+        <SettingsNotice tone="warning" icon={<CircleAlert />}>
           <p className="font-medium text-foreground">
             {t('backupPanel.please-configure-and-activate-webdav-service-fir')}
           </p>

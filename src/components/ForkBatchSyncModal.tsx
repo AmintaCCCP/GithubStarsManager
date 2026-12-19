@@ -1,12 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertTriangle,
-  CheckCircle2,
+  TriangleAlert,
+  CircleCheck,
   ExternalLink,
   GitCompare,
-  Loader2,
+  LoaderCircle,
   ShieldCheck,
-  XCircle,
+  CircleX,
 } from 'lucide-react';
 import { Modal } from './Modal';
 import { Button } from './ui/button';
@@ -99,14 +99,14 @@ export const ForkBatchSyncModal: React.FC<ForkBatchSyncModalProps> = ({
       case 'syncing':
         return (
           <Badge variant="default" className="gap-1">
-            <Loader2 className="size-3 animate-spin" aria-hidden="true" />
+            <LoaderCircle className="size-3 animate-spin" aria-hidden="true" />
             <span>{t('forkBatchSync.outcome-syncing')}</span>
           </Badge>
         );
       case 'updated':
         return (
           <Badge variant="success" className="gap-1">
-            <CheckCircle2 className="size-3" aria-hidden="true" />
+            <CircleCheck className="size-3" aria-hidden="true" />
             <span>{t('forkBatchSync.outcome-updated')}</span>
           </Badge>
         );
@@ -115,14 +115,14 @@ export const ForkBatchSyncModal: React.FC<ForkBatchSyncModalProps> = ({
       case 'conflict':
         return (
           <Badge variant="destructive" className="gap-1">
-            <XCircle className="size-3" aria-hidden="true" />
+            <CircleX className="size-3" aria-hidden="true" />
             <span>{t('forkBatchSync.outcome-conflict')}</span>
           </Badge>
         );
       case 'failed':
         return (
           <Badge variant="destructive" className="gap-1">
-            <XCircle className="size-3" aria-hidden="true" />
+            <CircleX className="size-3" aria-hidden="true" />
             <span>{t('forkBatchSync.outcome-failed')}</span>
           </Badge>
         );
@@ -278,7 +278,7 @@ export const ForkBatchSyncModal: React.FC<ForkBatchSyncModalProps> = ({
                         <div className="flex flex-wrap items-center gap-1.5">
                           {riskSignals.highDeletionRisk && (
                             <Badge variant="destructive" className="gap-1">
-                              <AlertTriangle className="size-3" aria-hidden="true" />
+                              <TriangleAlert className="size-3" aria-hidden="true" />
                               <span>
                                 {t('forkCard.risk-high-deletions', {
                                   count: riskSignals.removedFilesCount,
@@ -288,7 +288,7 @@ export const ForkBatchSyncModal: React.FC<ForkBatchSyncModalProps> = ({
                           )}
                           {riskSignals.workflowFilesChanged && (
                             <Badge variant="outline" className="gap-1">
-                              <AlertTriangle className="size-3" aria-hidden="true" />
+                              <TriangleAlert className="size-3" aria-hidden="true" />
                               <span>{t('forkCard.risk-workflow-changes')}</span>
                             </Badge>
                           )}

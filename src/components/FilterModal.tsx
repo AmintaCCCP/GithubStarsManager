@@ -2,7 +2,7 @@ import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Badge } from './ui/badge';
 import React, { useState, useEffect, useMemo } from 'react';
-import { X, Plus, Check, Search, HelpCircle, AlertTriangle, PlusCircle, MinusCircle, FolderGit2, Package } from 'lucide-react';
+import { X, Plus, Check, Search, CircleHelp, TriangleAlert, CirclePlus, CircleMinus, FolderGit2, Package } from 'lucide-react';
 import { Modal } from './Modal';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
@@ -56,7 +56,7 @@ const KeywordChips: React.FC<{
             </Badge>
             {conflicting && conflictTitle && (
               <>
-                <AlertTriangle className="size-3 text-warning" aria-hidden="true" />
+                <TriangleAlert className="size-3 text-warning" aria-hidden="true" />
                 <span className="sr-only">{conflictTitle}</span>
               </>
             )}
@@ -86,7 +86,7 @@ const FieldHint: React.FC<{ text: string }> = ({ text }) => (
         aria-label={text}
         className="flex size-4 shrink-0 cursor-help items-center justify-center rounded-full text-tertiary hover:text-foreground transition-colors"
       >
-        <HelpCircle className="size-3.5" aria-hidden="true" />
+        <CircleHelp className="size-3.5" aria-hidden="true" />
       </button>
     </TooltipTrigger>
     <TooltipContent side="top" className="max-w-72 whitespace-normal break-words text-left">
@@ -375,8 +375,8 @@ export const FilterModal: React.FC<FilterModalProps> = ({
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5">
             {isInclude
-              ? <PlusCircle className="size-4 shrink-0 text-accent-text" aria-hidden="true" />
-              : <MinusCircle className="size-4 shrink-0 text-destructive" aria-hidden="true" />}
+              ? <CirclePlus className="size-4 shrink-0 text-accent-text" aria-hidden="true" />
+              : <CircleMinus className="size-4 shrink-0 text-destructive" aria-hidden="true" />}
             <span className="block text-label font-medium text-foreground">
               {isInclude ? tModal('include-repos-label') : tModal('exclude-repos-label')}
             </span>
@@ -501,7 +501,7 @@ export const FilterModal: React.FC<FilterModalProps> = ({
 
           {!canSave && (
             <p className="mt-2 flex items-center gap-1.5 text-label-sm text-warning">
-              <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+              <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" />
               {tModal('save-no-rules-hint')}
             </p>
           )}

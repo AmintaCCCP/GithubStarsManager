@@ -2,7 +2,7 @@ import { discoveryChannelName } from '../i18n/discoveryNames';
 import { useT } from "../i18n/useT";
 import type { AppLanguage } from '../i18n/languages';
 import React from 'react';
-import { RefreshCw, Loader2, TrendingUp, Rocket, Crown, Tag, Search, Newspaper } from 'lucide-react';
+import { RefreshCw, LoaderCircle, TrendingUp, Rocket, Crown, Tag, Search, Newspaper } from 'lucide-react';
 import { SiX, SiTelegram } from '@icons-pack/react-simple-icons';
 import type { DiscoveryChannel, DiscoveryChannelId, DiscoveryChannelIcon } from '../types';
 import { Button } from './ui/button';
@@ -136,7 +136,7 @@ export const DiscoverySidebar: React.FC<DiscoverySidebarProps> = ({
                       </span>
                       <span className="app-side-item-label shrink-0 justify-end">
                         {channelLoading ? (
-                          <Loader2 className="size-3 animate-spin" />
+                          <LoaderCircle className="size-3 animate-spin" />
                         ) : channel.id !== 'code-search' && count > 0 ? (
                           <span className="app-side-count tabular-nums">{count}</span>
                         ) : null}
