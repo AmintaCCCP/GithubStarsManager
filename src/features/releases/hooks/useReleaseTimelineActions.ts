@@ -520,6 +520,14 @@ export const useReleaseTimelineActions = () => {
     }
   }, [state, t, toast]);
 
+  const {
+    updateRepository,
+    batchUnsubscribeReleases,
+    updateReleaseSourceRepository,
+    removeReleaseSourceRepository,
+    removeReleasesByRepoFullName,
+  } = state;
+
   const executeScopedUnsubscribe = useCallback(async (
     repository: Pick<Repository, 'id' | 'full_name'>,
     sourcesToRemove: ReleaseSourceId[],
@@ -551,16 +559,16 @@ export const useReleaseTimelineActions = () => {
         if (stateBeforeMutation.releaseSubscriptions.has(starredRepo.id)) {
           record.removedSubscriptionId = starredRepo.id;
         }
-        state.updateRepository({
+        updateRepository({
           ...starredRepo,
           subscribed_to_releases: false,
           has_fetched_releases: false,
           last_release_fetch_time: undefined,
         });
-        state.batchUnsubscribeReleases([starredRepo.id]);
+        batchUnsubscribeReleases([starredRepo.id]);
       } else if (stateBeforeMutation.releaseSubscriptions.has(repository.id)) {
         record.removedSubscriptionId = repository.id;
-        state.batchUnsubscribeReleases([repository.id]);
+        batchUnsubscribeReleases([repository.id]);
       }
     }
 
@@ -573,13 +581,13 @@ export const useReleaseTimelineActions = () => {
         record.watchEntryRollback = { ...watchEntry, action: watchAction };
       }
       if (watchAction === 'hide') {
-        state.updateReleaseSourceRepository(WATCH_CUSTOM_RELEASE_SOURCE_ID, repository.full_name, {
+        updateReleaseSourceRepository(WATCH_CUSTOM_RELEASE_SOURCE_ID, repository.full_name, {
           release_hidden: true,
           has_fetched_releases: false,
           last_release_fetch_time: undefined,
         });
       } else {
-        state.removeReleaseSourceRepository(WATCH_CUSTOM_RELEASE_SOURCE_ID, repository.full_name);
+        removeReleaseSourceRepository(WATCH_CUSTOM_RELEASE_SOURCE_ID, repository.full_name);
       }
     }
 
@@ -588,7 +596,7 @@ export const useReleaseTimelineActions = () => {
         stateBeforeMutation.releaseSourceSettings?.customReleaseRepos,
         repoKey,
       );
-      state.removeReleaseSourceRepository(CUSTOM_RELEASE_SOURCE_ID, repository.full_name);
+      removeReleaseSourceRepository(CUSTOM_RELEASE_SOURCE_ID, repository.full_name);
     }
 
     const stateBeforeReleaseRemoval = useAppStore.getState();
@@ -610,7 +618,7 @@ export const useReleaseTimelineActions = () => {
             .filter(id => stateBeforeReleaseRemoval.releaseExpandedRepositories.has(id)),
         ),
       );
-      state.removeReleasesByRepoFullName(repository.full_name);
+      removeReleasesByRepoFullName(repository.full_name);
     }
 
     try {
@@ -628,17 +636,25 @@ export const useReleaseTimelineActions = () => {
       toast(t('useReleaseTimelineActions.unsubscribed-from-repository-releases'), 'success');
     }
     return true;
-  }, [state, t, toast]);
+  }, [
+    updateRepository,
+    batchUnsubscribeReleases,
+    updateReleaseSourceRepository,
+    removeReleaseSourceRepository,
+    removeReleasesByRepoFullName,
+    t,
+    toast,
+  ]);
 
   const handleUnsubscribeRelease = useCallback(async (repoId: number) => {
-    const release = state.releases.find(item => item.repository.id === repoId);
+    const stateBeforeConfirm = useAppStore.getState();
+    const release = stateBeforeConfirm.releases.find(item => item.repository.id === repoId);
     const releaseRepo = release?.repository;
     if (!releaseRepo) {
       toast(t('useReleaseTimelineActions.repository-information-missing-cannot-unsubscrib'), 'error');
       return;
     }
 
-    const stateBeforeConfirm = useAppStore.getState();
     const sourcesToRemove = getSourcesForReleaseRepository(stateBeforeConfirm, releaseRepo);
     const sourceLabels = sourcesToRemove.map(sourceId => getReleaseSourceLabel(sourceId, state.language));
     let confirmMessage: string;
@@ -670,7 +686,7 @@ export const useReleaseTimelineActions = () => {
       'remove',
       'Failed to unsubscribe release:',
     );
-  }, [state.releases, state.language, t, toast, confirm, executeScopedUnsubscribe]);
+  }, [state.language, t, toast, confirm, executeScopedUnsubscribe]);
 
   const handleUnsubscribeReleaseSource = useCallback(async (
     repository: Pick<Repository, 'id' | 'full_name'>,

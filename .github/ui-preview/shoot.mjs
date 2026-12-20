@@ -53,6 +53,8 @@ const SETTINGS_SCENES = SETTINGS_TABS.map((tab) => ({
   name: tab.scene,
   currentView: 'settings',
   settingsTab: tab.tab,
+  settingsSection: tab.section,
+  ...(tab.subTab ? { settingsSubTab: tab.subTab } : {}),
   themeMode: 'light',
   ...(tab.electronOnly ? { electronStub: true } : {}),
 }));
@@ -187,6 +189,14 @@ const VARIANT_ACTIONS = {
     readySelector: '[role="dialog"]',
     fullPage: false,
   },
+  'repositories-add-account-modal': {
+    steps: [
+      { clickLocaleKey: 'app:accountSwitcher.account-menu' },
+      { clickLocaleKey: 'app:accountSwitcher.add-account', role: 'menuitem' },
+    ],
+    readySelector: '[role="dialog"]',
+    fullPage: false,
+  },
 
   // Other views: gist cards open their detail modal by card click.
   'gists-gist-detail': {
@@ -206,6 +216,14 @@ const VARIANT_ACTIONS = {
   },
   'releases-source-settings': {
     steps: [{ clickLocaleKey: 'releases:releaseTimeline.release-source-settings' }],
+    readySelector: '[role="dialog"]',
+    fullPage: false,
+  },
+  'discovery-external-feeds-modal': {
+    steps: [
+      { clickLocaleKey: 'discovery:discoverySidebar.manage-channels' },
+      { clickLocaleKey: 'discovery:externalFeeds.manage', role: 'menuitem' },
+    ],
     readySelector: '[role="dialog"]',
     fullPage: false,
   },
@@ -842,13 +860,48 @@ function installPluginHostResponder({ repositories, releasesByRepositoryId, stor
 }
 
 /**
+ * Wait until the requested consolidated settings section panel (and optional
+ * nested sub-tab) is active in the DOM. Fails loudly rather than silently
+ * shooting the General tab when sessionStorage navigation does not take effect.
+ * @param {import('playwright').Page} page - Active Playwright page.
+ * @param {object} scene - Settings scene configuration.
+ */
+async function waitForSettingsTab(page, scene) {
+  const expectedPanelId = `settings-tabpanel-${scene.settingsSection ?? scene.settingsTab}`;
+  const expectedSubTab = scene.settingsSubTab ?? null;
+  const matched = await page.waitForFunction(({ wantPanelId, wantSubTab }) => {
+    const panel = document.querySelector('[data-settings-sections]');
+    if ((panel?.getAttribute('id') ?? '') !== wantPanelId) return false;
+    if (wantSubTab) {
+      const subTab = document.querySelector(`#settings-subtab-${wantSubTab}[aria-selected="true"]`);
+      if (!subTab) return false;
+    }
+    return true;
+  }, { wantPanelId: expectedPanelId, wantSubTab: expectedSubTab }, { timeout: 15_000, polling: 100 })
+    .then(() => true)
+    .catch(() => false);
+  if (!matched) {
+    const diag = await page.evaluate((wantSubTab) => ({
+      panelId: document.querySelector('[data-settings-sections]')?.getAttribute('id') ?? 'none',
+      subTabSelected: wantSubTab
+        ? document.querySelector(`#settings-subtab-${wantSubTab}`)?.getAttribute('aria-selected') ?? 'missing'
+        : null,
+    }), expectedSubTab);
+    const subTabMsg = expectedSubTab
+      ? ` and sub-tab "#settings-subtab-${expectedSubTab}[aria-selected=\\"true\\"]" (saw aria-selected="${diag.subTabSelected}")`
+      : '';
+    throw new Error(`${scene.name}: expected active settings tab "${expectedPanelId}" (saw "${diag.panelId}")${subTabMsg}`);
+  }
+}
+
+/**
  * Take a screenshot for a single scene inside a hermetic browser context.
  * @param {import('playwright').Browser} browser - Active Playwright browser instance.
  * @param {object} baseState - Base demo state fixture.
  * @param {object} scene - Scene configuration describing views and store overrides.
  * @param {string} url - Base preview server URL.
  * @param {string} outDir - Directory where the screenshot PNG will be saved.
- * @returns {Promise<Array<{ scene: string, path: string }>>} Screenshot records: the base scene, then any interaction variants (skipped ones omitted).
+ * @returns {Promise<Array<{ scene: string, path: string }>>} Screenshot records: the base scene (when `scene.captureBase !== false`), then any interaction variants (skipped ones omitted).
  */
 async function shootScene(browser, baseState, scene, url, outDir) {
   const context = await browser.newContext({
@@ -995,9 +1048,13 @@ async function shootScene(browser, baseState, scene, url, outDir) {
       await page.waitForSelector('#root input', { timeout: 60_000 });
       await page.waitForFunction(() => document.fonts.status === 'loaded', null, { timeout: 15_000 }).catch(() => {});
       await page.waitForTimeout(scene.settleMs ?? 800);
-      await page.screenshot({ path: shotPath, fullPage: true });
-      console.log(`  ✓ ${scene.name} -> ${shotPath}`);
-      return await finishScene(page, scene, [{ scene: scene.name, path: shotPath }], baseState, url, outDir);
+      const baseResults = [];
+      if (scene.captureBase !== false) {
+        await page.screenshot({ path: shotPath, fullPage: true });
+        console.log(`  ✓ ${scene.name} -> ${shotPath}`);
+        baseResults.push({ scene: scene.name, path: shotPath });
+      }
+      return await finishScene(page, scene, baseResults, baseState, url, outDir);
     }
 
     // The app shell renders only after hydration; wait for it, then for real
@@ -1013,22 +1070,18 @@ async function shootScene(browser, baseState, scene, url, outDir) {
     // navigation worked); the panel applies it right after mount, so poll
     // briefly — and fail loudly rather than shoot the General tab.
     if (scene.settingsTab) {
-      const expected = `settings-tabpanel-${scene.settingsTab}`;
-      const matched = await page.waitForFunction((want) => {
-        const panel = document.querySelector('[data-settings-sections]');
-        return (panel?.getAttribute('id') ?? '') === want;
-      }, expected, { timeout: 15_000, polling: 100 }).then(() => true).catch(() => false);
-      if (!matched) {
-        const activeTab = await page.evaluate(() => document.querySelector('[data-settings-sections]')?.getAttribute('id') ?? 'none');
-        throw new Error(`${scene.name}: expected active settings tab "${expected}", saw "${activeTab}"`);
-      }
+      await waitForSettingsTab(page, scene);
     }
     await page.waitForFunction(() => document.fonts.status === 'loaded', null, { timeout: 15_000 });
     await page.waitForTimeout(scene.settleMs ?? 800);
 
-    await page.screenshot({ path: shotPath, fullPage: true });
-    console.log(`  ✓ ${scene.name} -> ${shotPath}`);
-    return await finishScene(page, scene, [{ scene: scene.name, path: shotPath }], baseState, url, outDir);
+    const baseResults = [];
+    if (scene.captureBase !== false) {
+      await page.screenshot({ path: shotPath, fullPage: true });
+      console.log(`  ✓ ${scene.name} -> ${shotPath}`);
+      baseResults.push({ scene: scene.name, path: shotPath });
+    }
+    return await finishScene(page, scene, baseResults, baseState, url, outDir);
   } finally {
     await context.close();
   }
@@ -1059,11 +1112,7 @@ async function resetPageForVariant(page, scene) {
       return !!main && (main.innerText ?? '').trim().length > 0 && !main.querySelector('[role="status"]');
     }, null, { timeout: 45_000, polling: 250 });
     if (scene.settingsTab) {
-      const expected = `settings-tabpanel-${scene.settingsTab}`;
-      await page.waitForFunction((want) => {
-        const panel = document.querySelector('[data-settings-sections]');
-        return (panel?.getAttribute('id') ?? '') === want;
-      }, expected, { timeout: 15_000, polling: 100 });
+      await waitForSettingsTab(page, scene);
     }
     await page.waitForFunction(() => document.fonts.status === 'loaded', null, { timeout: 15_000 });
   }
@@ -1072,7 +1121,7 @@ async function resetPageForVariant(page, scene) {
 
 /**
  * Append a scene's interaction variant shots (if any) to its base record.
- * Each variant runs from a freshly reloaded default render (see
+ * Subsequent variants run from a freshly reloaded default render (see
  * resetPageForVariant) so an earlier variant's open dialog cannot block the
  * next one's clicks.
  * @param {import('playwright').Page} page - The base scene's settled page.
@@ -1084,15 +1133,19 @@ async function resetPageForVariant(page, scene) {
  * @returns {Promise<Array<{ scene: string, path: string }>>} All shot records.
  */
 async function finishScene(page, scene, results, baseState, url, outDir) {
-  for (const variant of scene.variants ?? []) {
-    try {
-      await resetPageForVariant(page, scene);
-    } catch (error) {
-      // A failed reset (reload/ready timeout) must not abort the run: skip
-      // this variant, keep the base screenshot, and let the next variant
-      // attempt its own reset.
-      console.warn(`  ⚠ ${variant.spec} skipped: variant reset failed: ${error.message.split('\n')[0]}`);
-      continue;
+  const variants = scene.variants ?? [];
+  for (let i = 0; i < variants.length; i += 1) {
+    const variant = variants[i];
+    if (i > 0) {
+      try {
+        await resetPageForVariant(page, scene);
+      } catch (error) {
+        // A failed reset (reload/ready timeout) must not abort the run: skip
+        // this variant, keep earlier screenshots, and let the next variant
+        // attempt its own reset.
+        console.warn(`  ⚠ ${variant.spec} skipped: variant reset failed: ${error.message.split('\n')[0]}`);
+        continue;
+      }
     }
     const variantResult = await shootVariant(page, variant.spec, baseState, url, outDir);
     if (variantResult) results.push(variantResult);
@@ -1107,7 +1160,7 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (!args) return;
 
-  let staticScenes = SCENES;
+  let staticScenes = SCENES.map((s) => ({ ...s, captureBase: true }));
   let pluginSlugs = [];
   if (args.only && args.only.length > 0) {
     const split = splitOnlySpecs(args.only);
@@ -1115,15 +1168,18 @@ async function main() {
     pluginSlugs = split.pluginSlugs;
     // With `all` every static scene runs; otherwise only the requested ones —
     // a spec list of just plugin:<slug> specs must not fall back to shooting
-    // everything. A requested variant implies its base scene (the variant is
-    // shot in the base's browser context after the base screenshot).
+    // everything. A requested variant boots its base scene's context, but only
+    // emits the base scene screenshot if the base scene itself was requested.
     if (!split.wantsAll) {
+      const explicitBase = new Set(split.staticNames);
       const selected = new Set(split.staticNames);
       for (const spec of split.variantSpecs) {
         const variant = SCENE_VARIANTS.find((v) => v.spec === spec);
         if (variant) selected.add(variant.baseScene);
       }
-      staticScenes = SCENES.filter((s) => selected.has(s.name));
+      staticScenes = SCENES
+        .filter((s) => selected.has(s.name))
+        .map((s) => ({ ...s, captureBase: explicitBase.has(s.name) }));
     }
     // Variants only run when explicitly requested: `all` and global-chrome
     // expansion shoot the default renders; detect attaches variants per

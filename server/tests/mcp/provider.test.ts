@@ -151,6 +151,7 @@ describe('MCP provider discovery', () => {
     configureDb({ releases: [releaseRow({ repo_id: 1 })] });
     const result = provider.getRepoEvidence('acme/alpha');
     expect(result).not.toHaveProperty('error');
+    if ('error' in result) throw new Error('Expected repository evidence result');
     expect(result.evidence.latest_release).toMatchObject({ id: 10, tag_name: 'v1.0.0' });
   });
 
@@ -200,7 +201,8 @@ describe('MCP provider discovery', () => {
         exactCorpusFilteredTopK: false,
       },
     });
-    expect((result as { filtering: { candidateCount: number; filteredCount: number } }).filtering).toMatchObject({
+    if (!result.available) throw new Error('Expected available vector search result');
+    expect(result.filtering).toMatchObject({
       candidateCount: 2,
       filteredCount: 1,
     });
@@ -230,6 +232,9 @@ describe('MCP provider discovery', () => {
 
     const result = await provider.findSimilarRepositories('acme/source', { topK: 2, threshold: 0.2 });
     expect(result).toMatchObject({ available: true, sourceExcluded: true });
+    if (!('available' in result) || !result.available) {
+      throw new Error('Expected available similar repositories result');
+    }
     expect(result.matches.map((match) => match.full_name)).toEqual(['acme/alpha-two', 'acme/zeta']);
     expect(result.matches.some((match) => match.id === 1)).toBe(false);
     const workerBody = JSON.parse(fetchMock.mock.calls[1][1].body as string);

@@ -1,5 +1,8 @@
 /* Tests for the UI change detection and scene mapping in detect.mjs.
  * Run: node test-detect.mjs */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   isIgnoredPath,
   isI18nWiringPath,
@@ -16,7 +19,39 @@ import {
   SETTINGS_TABS,
   VIEW_TO_SCENES,
   SCENE_VARIANTS,
+  MODAL_COMPONENT_VARIANTS,
 } from './detect.mjs';
+
+const TEST_DIR = path.dirname(fileURLToPath(import.meta.url));
+const WEB_HASH_ROUTE_PATH = path.resolve(TEST_DIR, '../../src/utils/webHashRoute.ts');
+
+/**
+ * Parse CONSOLIDATED_SETTINGS_SECTIONS and LEGACY_TAB_TARGETS from
+ * src/utils/webHashRoute.ts so CI fails if SETTINGS_TABS diverges from
+ * production routing.
+ */
+function parseWebHashRouteSettingsContract(source) {
+  const sectionsMatch = source.match(/export const CONSOLIDATED_SETTINGS_SECTIONS\s*=\s*\[([\s\S]*?)\]\s*as const;/);
+  if (!sectionsMatch) {
+    throw new Error('Could not find CONSOLIDATED_SETTINGS_SECTIONS in src/utils/webHashRoute.ts');
+  }
+  const sections = [...sectionsMatch[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+
+  const targetsMatch = source.match(/const LEGACY_TAB_TARGETS\s*:[^=]+=\s*\{([\s\S]*?)\n\};/);
+  if (!targetsMatch) {
+    throw new Error('Could not find LEGACY_TAB_TARGETS in src/utils/webHashRoute.ts');
+  }
+  const targets = {};
+  for (const line of targetsMatch[1].split('\n')) {
+    const entry = line.match(/^\s*([A-Za-z0-9_]+)\s*:\s*\{\s*section:\s*'([^']+)'(?:,\s*subTab:\s*'([^']+)')?\s*\}/);
+    if (entry) {
+      targets[entry[1]] = entry[3]
+        ? { section: entry[2], subTab: entry[3] }
+        : { section: entry[2] };
+    }
+  }
+  return { sections, targets };
+}
 
 let failures = 0;
 const check = (name, actual, expected) => {
@@ -36,6 +71,25 @@ check('ALL_SCENES is views plus settings tabs', ALL_SCENES, [...VIEW_SCENES, ...
 check('settings view expands to every settings scene', VIEW_TO_SCENES.settings, SETTINGS_TABS.map((t) => t.scene));
 check('every interaction variant has a unique spec', new Set(SCENE_VARIANTS.map((v) => v.spec)).size, SCENE_VARIANTS.length);
 check('every interaction variant builds on a known base scene', SCENE_VARIANTS.every((v) => ALL_SCENES.includes(v.baseScene) || v.baseScene === 'login'), true);
+check('every modal component variant spec exists in SCENE_VARIANTS', Object.values(MODAL_COMPONENT_VARIANTS).flatMap((s) => s.split(/\s+/)).every((spec) => SCENE_VARIANTS.some((v) => v.spec === spec)), true);
+
+// 0b. Consolidated settings tab route parity contract (against src/utils/webHashRoute.ts)
+{
+  const webHashRouteSrc = readFileSync(WEB_HASH_ROUTE_PATH, 'utf8');
+  const { sections, targets } = parseWebHashRouteSettingsContract(webHashRouteSrc);
+  const sectionSet = new Set(sections);
+  check('parsed CONSOLIDATED_SETTINGS_SECTIONS is non-empty', sections.length > 0, true);
+  check('parsed LEGACY_TAB_TARGETS is non-empty', Object.keys(targets).length > 0, true);
+  for (const tab of SETTINGS_TABS) {
+    const target = targets[tab.tab];
+    check(`SETTINGS_TABS[${tab.tab}] exists in LEGACY_TAB_TARGETS`, Boolean(target), true);
+    check(`SETTINGS_TABS[${tab.tab}].section is in CONSOLIDATED_SETTINGS_SECTIONS`, sectionSet.has(tab.section), true);
+    check(`SETTINGS_TABS[${tab.tab}].section matches LEGACY_TAB_TARGETS`, tab.section, target?.section);
+    check(`SETTINGS_TABS[${tab.tab}].subTab matches LEGACY_TAB_TARGETS`, tab.subTab ?? null, target?.subTab ?? null);
+  }
+  const coveredSections = new Set(SETTINGS_TABS.map((t) => t.section));
+  check('every CONSOLIDATED_SETTINGS_SECTIONS entry is covered by SETTINGS_TABS', sections.every((s) => coveredSections.has(s)), true);
+}
 
 // 1. isIgnoredPath tests
 check('test file in src is ignored', isIgnoredPath('src/App.contextSidebar.test.tsx'), true);
@@ -127,9 +181,10 @@ check('network panel maps to network scene', classifyPath('src/components/settin
 check('mcp panel maps to mcp scene', classifyPath('src/components/settings/McpSettingsPanel.tsx'), ['settings-mcp']);
 check('vector search spans its scene and the deploy-guide variant', classifyPath('src/components/settings/VectorSearchSettings.tsx'), ['settings-vector-search', 'settings-vector-search-deploy-guide']);
 check('plugin settings panel maps to plugins scene', classifyPath('src/components/settings/PluginSettingsPanel.tsx'), ['settings-plugins']);
-check('plugin icon picker spans its scene and its dialog variant', classifyPath('src/components/settings/PluginIconPickerDialog.tsx'), ['settings-plugins', 'settings-plugins-icon-picker']);
-check('plugin marketplace spans its scene and its dialog variants', classifyPath('src/components/settings/PluginMarketplaceDialog.tsx'), ['settings-plugins', 'settings-plugins-marketplace', 'settings-plugins-sources']);
-check('push categories modal spans its scene and its dialog variant', classifyPath('src/components/settings/PushCategoriesModal.tsx'), ['settings-star-sync', 'settings-star-sync-push-modal']);
+check('plugin icon picker maps only to its dialog variant', classifyPath('src/components/settings/PluginIconPickerDialog.tsx'), ['settings-plugins-icon-picker']);
+check('plugin marketplace maps only to its dialog variants', classifyPath('src/components/settings/PluginMarketplaceDialog.tsx'), ['settings-plugins-marketplace', 'settings-plugins-sources']);
+check('push categories modal maps only to its dialog variant', classifyPath('src/components/settings/PushCategoriesModal.tsx'), ['settings-star-sync-push-modal']);
+check('data-management sub-panel maps strictly to settings-data', classifyPath('src/components/settings/data-management/CacheCleanupSubPanel.tsx'), 'settings-data');
 check('include keys toggle spans backup and data scenes', classifyPath('src/components/settings/IncludeKeysToggle.tsx'), ['settings-backup', 'settings-data']);
 check('unknown settings component falls back to whole settings view', classifyPath('src/components/settings/SomeFuturePanel.tsx'), ['settings']);
 
@@ -170,7 +225,7 @@ check('search locale', classifyPath('src/locales/zh/search.json'), ['repositorie
 check('plugins locale mixes repositories and plugins settings', classifyPath('src/locales/zh/plugins.json'), ['repositories', 'settings-plugins', 'discovery']);
 check('app locale is conservative global', classifyPath('src/locales/zh/app.json'), ['global']);
 check('common locale is global', classifyPath('src/locales/zh/common.json'), ['global']);
-check('login locale spans the login scene, the settings dialog and its variants', classifyPath('src/locales/zh/login.json'), ['login', 'settings-general', 'login-token-finegrained', 'settings-general-token-guide']);
+check('login locale spans the login scene and its interaction variants', classifyPath('src/locales/zh/login.json'), ['login', 'login-token-finegrained', 'settings-general-token-guide']);
 
 // 6. classifyPath — state containers are deferred, global chrome is global
 check('preference slice is deferred', classifyPath('src/store/slices/preferenceSlice.ts'), 'deferred');
@@ -183,7 +238,7 @@ check('timeline slice touches releases and forks', classifyPath('src/store/slice
 check('App.tsx is global', classifyPath('src/App.tsx'), 'global');
 check('main.tsx is global', classifyPath('src/main.tsx'), 'global');
 check('index.css spans app scenes and login', classifyPath('src/index.css'), ['global', 'login']);
-check('Header.tsx is global', classifyPath('src/components/Header.tsx'), 'global');
+check('Header.tsx maps to single representative scene', classifyPath('src/components/Header.tsx'), 'repositories-light');
 check('Modal.tsx is deferred (dialog shell, closed in demo)', classifyPath('src/components/Modal.tsx'), 'deferred');
 check('UpdateChecker.tsx is deferred (update dialog, never open in demo)', classifyPath('src/components/UpdateChecker.tsx'), 'deferred');
 check('UpdateNotificationBanner is deferred', classifyPath('src/components/UpdateNotificationBanner.tsx'), 'deferred');
@@ -191,28 +246,31 @@ check('DebugModeIndicator is deferred', classifyPath('src/components/DebugModeIn
 check('MarkdownRenderer is deferred (collapsed notes / closed modals only)', classifyPath('src/components/MarkdownRenderer.tsx'), 'deferred');
 check('BackToTop is deferred (hidden until scroll)', classifyPath('src/components/BackToTop.tsx'), 'deferred');
 check('LoginScreen maps to the login scene', classifyPath('src/components/LoginScreen.tsx'), 'login');
-check('token permissions helper spans its hosts and their interaction variants', classifyPath('src/components/GitHubTokenPermissions.tsx'), ['settings-general', 'login', 'settings-general-token-guide', 'login-token-finegrained']);
-check('plugin sources dialog spans its scene and its dialog variant', classifyPath('src/components/settings/PluginSourcesDialog.tsx'), ['settings-plugins', 'settings-plugins-sources']);
-check('repository edit modal spans its view and its dialog variant', classifyPath('src/components/RepositoryEditModal.tsx'), ['repositories', 'repositories-edit-modal']);
-check('release sheet spans its view and both sheet variants', classifyPath('src/components/RepositoryReleaseSheet.tsx'), ['repositories', 'repositories-release-sheet', 'repositories-release-sheet-notes']);
-check('repository chat sheet spans its view and its sheet variant', classifyPath('src/components/RepositoryChatSheet.tsx'), ['repositories', 'repositories-chat-sheet']);
-check('global chat history sheet spans its view and its sheet variant', classifyPath('src/components/GlobalChatHistorySheet.tsx'), ['repositories', 'repositories-chat-history-sheet']);
-check('readme modal spans its view and its dialog variant', classifyPath('src/components/ReadmeModal.tsx'), ['repositories', 'repositories-readme-modal']);
-check('category edit modal spans its view and its dialog variant', classifyPath('src/components/CategoryEditModal.tsx'), ['repositories', 'repositories-category-edit-modal']);
-check('batch star import spans its view and its dialog variant', classifyPath('src/components/BatchStarImportDialog.tsx'), ['repositories', 'repositories-batch-star-import']);
-check('gist detail modal spans gists and its dialog variant', classifyPath('src/components/GistDetailModal.tsx'), ['gists', 'gists-gist-detail']);
-check('gist editor modal spans gists and its dialog variant', classifyPath('src/components/GistEditorModal.tsx'), ['gists', 'gists-new-gist']);
-check('filter modal renders in releases only, plus its dialog variant', classifyPath('src/components/FilterModal.tsx'), ['releases', 'releases-filter-modal']);
-check('release source settings modal spans releases and its dialog variant', classifyPath('src/components/ReleaseSourceSettingsModal.tsx'), ['releases', 'releases-source-settings']);
-check('a dialog-file diff orders its variants after the extras', mapPathsToScenes(['src/components/RepositoryReleaseSheet.tsx']), ['repositories-light', 'repositories-dark', 'repositories-release-sheet', 'repositories-release-sheet-notes']);
-check('app readme modal key carries its dialog variant', classifyLocaleKeys('app', ['readmeModal']), ['repositories', 'repositories-readme-modal']);
-check('app category edit modal key carries its dialog variant', classifyLocaleKeys('app', ['categoryEditModal']), ['repositories', 'repositories-category-edit-modal']);
-check('app push categories key carries its dialog variant', classifyLocaleKeys('app', ['pushCategoriesModal']), ['settings-star-sync', 'settings-star-sync-push-modal']);
+check('token permissions helper spans login and its interaction variants', classifyPath('src/components/GitHubTokenPermissions.tsx'), ['login', 'settings-general-token-guide', 'login-token-finegrained']);
+check('plugin sources dialog maps only to its dialog variant', classifyPath('src/components/settings/PluginSourcesDialog.tsx'), ['settings-plugins-sources']);
+check('repository edit modal maps only to its dialog variant', classifyPath('src/components/RepositoryEditModal.tsx'), ['repositories-edit-modal']);
+check('release sheet maps only to both sheet variants', classifyPath('src/components/RepositoryReleaseSheet.tsx'), ['repositories-release-sheet', 'repositories-release-sheet-notes']);
+check('repository chat sheet maps only to its sheet variant', classifyPath('src/components/RepositoryChatSheet.tsx'), ['repositories-chat-sheet']);
+check('global chat history sheet maps only to its sheet variant', classifyPath('src/components/GlobalChatHistorySheet.tsx'), ['repositories-chat-history-sheet']);
+check('readme modal maps only to its dialog variant', classifyPath('src/components/ReadmeModal.tsx'), ['repositories-readme-modal']);
+check('category edit modal maps only to its dialog variant', classifyPath('src/components/CategoryEditModal.tsx'), ['repositories-category-edit-modal']);
+check('batch star import maps only to its dialog variant', classifyPath('src/components/BatchStarImportDialog.tsx'), ['repositories-batch-star-import']);
+check('add account modal maps only to its dialog variant', classifyPath('src/components/AddAccountModal.tsx'), ['repositories-add-account-modal']);
+check('gist detail modal maps only to its dialog variant', classifyPath('src/components/GistDetailModal.tsx'), ['gists-gist-detail']);
+check('gist editor modal maps only to its dialog variant', classifyPath('src/components/GistEditorModal.tsx'), ['gists-new-gist']);
+check('filter modal maps only to its dialog variant', classifyPath('src/components/FilterModal.tsx'), ['releases-filter-modal']);
+check('release source settings modal maps only to its dialog variant', classifyPath('src/components/ReleaseSourceSettingsModal.tsx'), ['releases-source-settings']);
+check('external discovery feeds modal maps only to its dialog variant', classifyPath('src/components/ExternalDiscoveryFeedsModal.tsx'), ['discovery-external-feeds-modal']);
+check('a modal-only diff emits only its variants without base views', mapPathsToScenes(['src/components/RepositoryReleaseSheet.tsx']), ['repositories-release-sheet', 'repositories-release-sheet-notes']);
+check('app readme modal key maps only to its dialog variant', classifyLocaleKeys('app', ['readmeModal']), ['repositories-readme-modal']);
+check('app category edit modal key maps only to its dialog variant', classifyLocaleKeys('app', ['categoryEditModal']), ['repositories-category-edit-modal']);
+check('app push categories key maps only to its dialog variant', classifyLocaleKeys('app', ['pushCategoriesModal']), ['settings-star-sync-push-modal']);
 check('app ai/webdav/vector keys carry their form variants', classifyLocaleKeys('app', ['aIConfigPanel', 'webDAVPanel', 'vectorSearchSettings']), ['settings-ai', 'settings-ai-config-form', 'settings-webdav', 'settings-webdav-config-form', 'settings-vector-search', 'settings-vector-search-deploy-guide']);
-check('repositories edit modal and batch star keys carry their variants', classifyLocaleKeys('repositories', ['repositoryEditModal', 'batchStar']), ['repositories', 'repositories-edit-modal', 'repositories-batch-star-import']);
-check('gists modal keys carry their editor/detail variants', classifyLocaleKeys('gists', ['gistEditorModal', 'gistDetailModal']), ['gists', 'gists-new-gist', 'gists-gist-detail']);
+check('repositories edit modal and batch star keys map only to their variants', classifyLocaleKeys('repositories', ['repositoryEditModal', 'batchStar']), ['repositories-edit-modal', 'repositories-batch-star-import']);
+check('gists modal keys map only to their editor/detail variants', classifyLocaleKeys('gists', ['gistEditorModal', 'gistDetailModal']), ['gists-new-gist', 'gists-gist-detail']);
 check('gists list keys stay on the base scene', classifyLocaleKeys('gists', ['gistView']), ['gists']);
-check('releases source settings key carries its dialog variant', classifyLocaleKeys('releases', ['releaseSourceSettingsModal']), ['releases', 'releases-source-settings']);
+check('releases source settings key maps only to its dialog variant', classifyLocaleKeys('releases', ['releaseSourceSettingsModal']), ['releases-source-settings']);
+check('discovery externalFeeds key maps only to its dialog variant', classifyLocaleKeys('discovery', ['externalFeeds']), ['discovery-external-feeds-modal']);
 check('auto update check hook is deferred', classifyPath('src/hooks/useAutoUpdateCheck.ts'), 'deferred');
 check('settings feature hooks are deferred', classifyPath('src/features/settings/hooks/useUpdateActions.ts'), 'deferred');
 check('ui button spans app scenes and login (login renders primitives)', classifyPath('src/components/ui/button.tsx'), ['global', 'login']);
@@ -220,7 +278,7 @@ check('tailwind.config.js spans app scenes and login', classifyPath('tailwind.co
 check('vite.config.ts is global', classifyPath('vite.config.ts'), 'global');
 check('themeTokens.ts spans app scenes and login', classifyPath('src/types/themeTokens.ts'), ['global', 'login']);
 check('markdownUtils.ts is deferred (conditional markdown surfaces)', classifyPath('src/utils/markdownUtils.ts'), 'deferred');
-check('WorkspacePageHeader is global', classifyPath('src/components/WorkspacePageHeader.tsx'), 'global');
+check('WorkspacePageHeader maps to single representative scene', classifyPath('src/components/WorkspacePageHeader.tsx'), 'repositories-light');
 check('src/lib/utils.ts is global', classifyPath('src/lib/utils.ts'), 'global');
 check('public asset spans app scenes and login (login shows the logo)', classifyPath('public/icon.svg'), ['global', 'login']);
 check('unclassified component falls back to global', classifyPath('src/components/FutureWidget.tsx'), 'global');
@@ -234,10 +292,10 @@ check('i18n diff maps to all scenes plus login', mapPathsToScenes(['src/i18n/use
 check('i18n diff beside panels maps to all scenes plus login', mapPathsToScenes(['src/i18n/useT.ts', 'src/components/GistView.tsx']), [...ALL_SCENES, 'login']);
 
 // 6b. Interaction variants: states a default render never shows
-check('token permissions diff orders its variants after the extras', mapPathsToScenes(['src/components/GitHubTokenPermissions.tsx']), ['settings-general', 'login', 'login-token-finegrained', 'settings-general-token-guide']);
+check('token permissions diff orders its variants after the extras', mapPathsToScenes(['src/components/GitHubTokenPermissions.tsx']), ['login', 'login-token-finegrained', 'settings-general-token-guide']);
 check('global chrome diff does not trigger interaction variants', mapPathsToScenes(['src/App.tsx']), [...ALL_SCENES]);
 check('token helper diff beside global chrome adds variants once', mapPathsToScenes(['src/App.tsx', 'src/components/GitHubTokenPermissions.tsx']), [...ALL_SCENES, 'login', 'login-token-finegrained', 'settings-general-token-guide']);
-check('login.json key diff keeps the variants', mapPathsToScenes(['src/locales/zh/login.json'], { 'src/locales/zh/login.json': ['loginScreen'] }), ['settings-general', 'login', 'login-token-finegrained', 'settings-general-token-guide']);
+check('login.json key diff keeps the variants', mapPathsToScenes(['src/locales/zh/login.json'], { 'src/locales/zh/login.json': ['loginScreen'] }), ['login', 'login-token-finegrained', 'settings-general-token-guide']);
 
 // 6c. i18n wiring content diff: desktop-bridge-only changes render nothing in web
 check('i18n wiring path matches module files', isI18nWiringPath('src/i18n/index.ts'), true);
@@ -597,7 +655,7 @@ check('app category utils key spans repositories and category tab', classifyLoca
 check('app asset filter key spans releases and its filter modal variant', classifyLocaleKeys('app', ['assetFilterManager']), ['releases', 'releases-filter-modal']);
 check('app plugin page viewer key spans repositories and plugins settings', classifyLocaleKeys('app', ['pluginPageViewer']), ['repositories', 'settings-plugins']);
 check('app shell key maps to the settings view', classifyLocaleKeys('app', ['settingsPanel']), ['settings']);
-check('app header key is global', classifyLocaleKeys('app', ['header']), ['global']);
+check('app header key maps to single representative scene', classifyLocaleKeys('app', ['header']), ['repositories-light']);
 check('app markdown keys span their consumers', classifyLocaleKeys('app', ['markdownRenderer']), ['repositories', 'releases', 'discovery']);
 check('unknown app key escalates to global', classifyLocaleKeys('app', ['somethingBrandNew']), ['global']);
 check('mixed known and unknown app keys escalate to global', classifyLocaleKeys('app', ['dataManagementPanel', 'somethingBrandNew']), ['settings-data', 'global']);
@@ -612,13 +670,13 @@ check('unknown repositories key covers appearance consumers', classifyLocaleKeys
 check('unknown plugins key covers discovery consumers', classifyLocaleKeys('plugins', ['futureKey']), ['repositories', 'settings-plugins', 'discovery']);
 check('plugins telegram key maps to discovery', classifyLocaleKeys('plugins', ['telegramMessageModal']), ['discovery']);
 check('plugins action key maps to repositories and plugins settings', classifyLocaleKeys('plugins', ['applyPluginActionResult']), ['repositories', 'settings-plugins']);
-check('chat repository chat sheet key carries its sheet variant', classifyLocaleKeys('chat', ['repositoryChatSheet']), ['repositories', 'repositories-chat-sheet']);
-check('chat global history sheet key carries its sheet variant', classifyLocaleKeys('chat', ['globalChatHistorySheet']), ['repositories', 'repositories-chat-history-sheet']);
+check('chat repository chat sheet key maps only to its sheet variant', classifyLocaleKeys('chat', ['repositoryChatSheet']), ['repositories-chat-sheet']);
+check('chat global history sheet key maps only to its sheet variant', classifyLocaleKeys('chat', ['globalChatHistorySheet']), ['repositories-chat-history-sheet']);
 check('namespace without table falls back to its scope', classifyLocaleKeys('gists', ['gistViewAnything']), ['gists']);
 check('common namespace falls back to global', classifyLocaleKeys('common', ['anything']), ['global']);
 check('releases fork keys map to forks', classifyLocaleKeys('releases', ['forkCard', 'forkTimeline']), ['forks']);
 check('releases subscription key maps to discovery', classifyLocaleKeys('releases', ['subscriptionRepoCard']), ['discovery']);
-check('release sheet key spans its scenes and both sheet variants', classifyLocaleKeys('releases', ['repositoryReleaseSheet']), ['releases', 'repositories', 'repositories-release-sheet', 'repositories-release-sheet-notes']);
+check('release sheet key maps only to both sheet variants', classifyLocaleKeys('releases', ['repositoryReleaseSheet']), ['repositories-release-sheet', 'repositories-release-sheet-notes']);
 check('repositories card-action hook key maps to repositories', classifyLocaleKeys('repositories', ['useRepositoryCardActions']), ['repositories']);
 check('repositories card key spans repositories and appearance', classifyLocaleKeys('repositories', ['repositoryCard']), ['repositories', 'settings-appearance']);
 check('repositories keys outside the table use the namespace fallback', classifyLocaleKeys('repositories', ['brandNewKey']), ['repositories', 'settings-appearance']);
@@ -727,8 +785,16 @@ check('multiple views touched maps to the union of their scenes', mapPathsToScen
   'src/components/ReleaseTimeline.tsx',
 ]), ['gists', 'releases']);
 
-check('global UI change maps to ALL_SCENES', mapPathsToScenes([
+check('header-only change maps to single representative scene', mapPathsToScenes([
   'src/components/Header.tsx',
+]), ['repositories-light']);
+
+check('workspace page header-only change maps to single representative scene', mapPathsToScenes([
+  'src/components/WorkspacePageHeader.tsx',
+]), ['repositories-light']);
+
+check('global UI change maps to ALL_SCENES', mapPathsToScenes([
+  'src/App.tsx',
 ]), ALL_SCENES);
 
 check('view change combined with global UI maps to ALL_SCENES plus login', mapPathsToScenes([
@@ -737,7 +803,7 @@ check('view change combined with global UI maps to ALL_SCENES plus login', mapPa
 ]), [...ALL_SCENES, 'login']);
 
 check('global change still includes plugin specs from the same diff', mapPathsToScenes([
-  'src/components/Header.tsx',
+  'src/App.tsx',
   'examples/plugins/repo-insights/ui/index.html',
 ]), [...ALL_SCENES, 'plugin:repo-insights']);
 
@@ -797,9 +863,14 @@ check('locale file with no visible key change maps to nothing', mapPathsToScenes
   { 'src/locales/zh/app.json': [] },
 ), []);
 
-check('locale key diff for global keys still expands to all scenes', mapPathsToScenes(
+check('locale key diff for header key maps to single representative scene', mapPathsToScenes(
   ['src/locales/zh/app.json'],
   { 'src/locales/zh/app.json': ['header'] },
+), ['repositories-light']);
+
+check('locale key diff for unknown global keys still expands to all scenes', mapPathsToScenes(
+  ['src/locales/zh/app.json'],
+  { 'src/locales/zh/app.json': ['unknownGlobalKey'] },
 ), ALL_SCENES);
 
 check('locale file without a key diff stays conservative', mapPathsToScenes(
@@ -1119,9 +1190,6 @@ check('omitted locale files fall back conservatively in scene mapping', mapPaths
   partialKeys,
 ), ['gists', 'settings-plugins', 'settings-plugins-icon-picker', 'settings-plugins-marketplace', 'settings-plugins-sources']);
 
-console.log(`\nTest result: ${failures === 0 ? 'ALL PASSED' : `${failures} FAILURE(S)`}`);
-process.exit(failures ? 1 : 0);
-
 // 16. PR 579 simulation: auto-update settings only
 check('PR 579 app.json updateChecker key maps to settings-general', classifyLocaleKeys('app', ['updateChecker']), ['settings-general']);
 check('PR 579 app.json updateNotificationBanner key is deferred', classifyLocaleKeys('app', ['updateNotificationBanner']), ['deferred']);
@@ -1152,3 +1220,52 @@ check('PR 579 full diff maps to exactly the visible pages', mapPathsToScenes(
 check('PR 579 update-dialog-only change stays conservative', mapPathsToScenes(
   ['src/components/UpdateChecker.tsx'],
 ), ALL_SCENES);
+
+// 17. Diff-scoped precision rules: modal-only, header-only, sub-page-only
+check('modal-only component diff emits only its modal variant without base view or dark theme', mapPathsToScenes([
+  'src/components/RepositoryEditModal.tsx',
+]), ['repositories-edit-modal']);
+
+check('add-account modal-only diff emits only its modal variant', mapPathsToScenes([
+  'src/components/AddAccountModal.tsx',
+]), ['repositories-add-account-modal']);
+
+check('external discovery feeds modal-only diff emits only its modal variant', mapPathsToScenes([
+  'src/components/ExternalDiscoveryFeedsModal.tsx',
+]), ['discovery-external-feeds-modal']);
+
+check('settings modal-only component diff emits only its modal variant without base tab', mapPathsToScenes([
+  'src/components/settings/PluginIconPickerDialog.tsx',
+]), ['settings-plugins-icon-picker']);
+
+check('modal-only locale key diff emits only its modal variant', mapPathsToScenes(
+  ['src/locales/zh/app.json'],
+  { 'src/locales/zh/app.json': ['repositoryEditModal'] },
+), ['repositories-edit-modal']);
+
+check('modal component paired with base component emits both base and modal variant', mapPathsToScenes([
+  'src/components/RepositoryCard.tsx',
+  'src/components/RepositoryEditModal.tsx',
+]), ['repositories-light', 'repositories-dark', 'repositories-edit-modal']);
+
+check('modal component paired with deferred state slice emits only modal variant', mapPathsToScenes([
+  'src/store/slices/preferenceSlice.ts',
+  'src/components/GistDetailModal.tsx',
+]), ['gists-gist-detail']);
+
+check('header + workspace page header diff emits only repositories-light', mapPathsToScenes([
+  'src/components/Header.tsx',
+  'src/components/WorkspacePageHeader.tsx',
+]), ['repositories-light']);
+
+check('nested settings sub-panel diff emits only its specific settings tab scene', mapPathsToScenes([
+  'src/components/settings/data-management/CacheCleanupSubPanel.tsx',
+  'src/components/settings/data-management/FeedStorageSubPanel.tsx',
+]), ['settings-data']);
+
+check('single settings sub-tab panel diff emits only that tab without multi-theme expansion', mapPathsToScenes([
+  'src/components/settings/McpSettingsPanel.tsx',
+]), ['settings-mcp']);
+
+console.log(`\nTest result: ${failures === 0 ? 'ALL PASSED' : `${failures} FAILURE(S)`}`);
+process.exit(failures ? 1 : 0);
