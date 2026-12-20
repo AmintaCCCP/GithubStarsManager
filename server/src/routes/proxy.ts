@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import { getDb } from '../db/connection.js';
 import { encrypt, decrypt } from '../services/crypto.js';
 import { config } from '../config.js';
@@ -118,10 +118,80 @@ function completeOpenAiCompatibleUrl(baseUrl: string): string {
   return trimmed;
 }
 
+function resolveGitHubToken(res: import('express').Response): string | null {
+  const db = getDb();
+  const tokenRow = db.prepare('SELECT value FROM settings WHERE key = ?').get('github_token') as { value: string } | undefined;
+  if (!tokenRow?.value) {
+    res.status(400).json({ error: 'GitHub token not configured', code: 'GITHUB_TOKEN_NOT_CONFIGURED' });
+    return null;
+  }
+
+  try {
+    return decrypt(tokenRow.value, config.encryptionKey);
+  } catch {
+    res.status(500).json({ error: 'Failed to decrypt GitHub token', code: 'GITHUB_TOKEN_DECRYPT_FAILED' });
+    return null;
+  }
+}
+
+function createGitHubSearchHandler(githubPath: string, errorMessage: string): RequestHandler {
+  return async (req, res) => {
+    try {
+      const { query_params } = req.body as { query_params?: Record<string, string> };
+
+      const token = resolveGitHubToken(res);
+      if (token === null) return;
+
+      // Accept both URL query parameters and the JSON body form used by the
+      // backend search client. Body values win when a key appears in both.
+      const searchParams = new URLSearchParams();
+      for (const [key, value] of new URL(req.url, 'http://localhost').searchParams) {
+        searchParams.set(key, value);
+      }
+      if (query_params) {
+        for (const [key, value] of new URLSearchParams(query_params)) {
+          searchParams.set(key, value);
+        }
+      }
+      const queryString = searchParams.toString() ? `?${searchParams.toString()}` : '';
+      const targetUrl = `https://api.github.com/${githubPath}${queryString}`;
+
+      const headers: Record<string, string> = {
+        'Authorization': `Bearer ${token}`,
+        'Accept': 'application/vnd.github.v3+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+        'User-Agent': 'GithubStarsManager-Backend',
+      };
+
+      const proxyConfig = getProxyConfig();
+      const result = await proxyRequest({ url: targetUrl, method: 'GET', headers, proxyConfig });
+      relayRateLimitHeaders(res, result.headers);
+      res.status(result.status).json(result.data);
+    } catch (err) {
+      logger.errorFromError('proxy.github.search', errorMessage, err);
+      res.status(500).json({ error: 'GitHub search proxy failed', code: 'GITHUB_SEARCH_PROXY_FAILED' });
+    }
+  };
+}
+
+// POST /api/proxy/github/search/repositories
+// Must be registered before the generic /api/proxy/github/* route: Express
+// dispatches to the first matching route, which would otherwise shadow these
+// handlers and drop their body.query_params payload.
+router.post(
+  '/api/proxy/github/search/repositories',
+  createGitHubSearchHandler('search/repositories', 'GitHub search repositories proxy error'),
+);
+
+// POST /api/proxy/github/search/users
+router.post(
+  '/api/proxy/github/search/users',
+  createGitHubSearchHandler('search/users', 'GitHub search users proxy error'),
+);
+
 // POST /api/proxy/github/*
 router.post(/^\/api\/proxy\/github\/(.*)/, async (req, res) => {
   try {
-    const db = getDb();
     const rawPath = (req.params as Record<string, string>)[0];
     const githubPath = Array.isArray(rawPath) ? rawPath.join('/') : (rawPath ?? '');
 
@@ -130,21 +200,10 @@ router.post(/^\/api\/proxy\/github\/(.*)/, async (req, res) => {
       res.status(400).json({ error: 'Invalid target path', code: 'INVALID_TARGET_PATH' });
       return;
     }
-    
-    // Read and decrypt GitHub token from settings
-    const tokenRow = db.prepare('SELECT value FROM settings WHERE key = ?').get('github_token') as { value: string } | undefined;
-    if (!tokenRow?.value) {
-      res.status(400).json({ error: 'GitHub token not configured', code: 'GITHUB_TOKEN_NOT_CONFIGURED' });
-      return;
-    }
 
-    let token: string;
-    try {
-      token = decrypt(tokenRow.value, config.encryptionKey);
-    } catch {
-      res.status(500).json({ error: 'Failed to decrypt GitHub token', code: 'GITHUB_TOKEN_DECRYPT_FAILED' });
-      return;
-    }
+    // Read and decrypt GitHub token from settings
+    const token = resolveGitHubToken(res);
+    if (token === null) return;
 
     const cleanPath = githubPath.replace(/^\/+/, '');
     const safeSegments = cleanPath.split('/').map(seg => encodeURIComponent(seg)).join('/');
@@ -203,20 +262,8 @@ router.post(/^\/api\/proxy\/github\/(.*)/, async (req, res) => {
 // Used for fetching individual gist file content (raw_url) when the gist API marks files as truncated.
 router.post('/api/proxy/github-raw', async (req, res) => {
   try {
-    const db = getDb();
-    const tokenRow = db.prepare('SELECT value FROM settings WHERE key = ?').get('github_token') as { value: string } | undefined;
-    if (!tokenRow?.value) {
-      res.status(400).json({ error: 'GitHub token not configured', code: 'GITHUB_TOKEN_NOT_CONFIGURED' });
-      return;
-    }
-
-    let token: string;
-    try {
-      token = decrypt(tokenRow.value, config.encryptionKey);
-    } catch {
-      res.status(500).json({ error: 'Failed to decrypt GitHub token', code: 'GITHUB_TOKEN_DECRYPT_FAILED' });
-      return;
-    }
+    const token = resolveGitHubToken(res);
+    if (token === null) return;
 
     const body = req.body as { url?: string; method?: string; headers?: Record<string, string> };
     if (!body.url || typeof body.url !== 'string') {
@@ -510,88 +557,6 @@ router.post('/api/proxy/webdav', async (req, res) => {
   } catch (err) {
     logger.errorFromError('proxy.webdav', 'WebDAV proxy error', err);
     res.status(500).json({ error: 'WebDAV proxy failed', code: 'WEBDAV_PROXY_FAILED' });
-  }
-});
-
-// POST /api/proxy/github/search/repositories
-router.post('/api/proxy/github/search/repositories', async (req, res) => {
-  try {
-    const db = getDb();
-    const githubPath = 'search/repositories';
-    const { query_params } = req.body as { query_params?: Record<string, string> };
-
-    const tokenRow = db.prepare('SELECT value FROM settings WHERE key = ?').get('github_token') as { value: string } | undefined;
-    if (!tokenRow?.value) {
-      res.status(400).json({ error: 'GitHub token not configured', code: 'GITHUB_TOKEN_NOT_CONFIGURED' });
-      return;
-    }
-
-    let token: string;
-    try {
-      token = decrypt(tokenRow.value, config.encryptionKey);
-    } catch {
-      res.status(500).json({ error: 'Failed to decrypt GitHub token', code: 'GITHUB_TOKEN_DECRYPT_FAILED' });
-      return;
-    }
-
-    const queryString = query_params ? '?' + new URLSearchParams(query_params).toString() : '';
-    const targetUrl = `https://api.github.com/${githubPath}${queryString}`;
-
-    const headers: Record<string, string> = {
-      'Authorization': `Bearer ${token}`,
-      'Accept': 'application/vnd.github.v3+json',
-      'X-GitHub-Api-Version': '2022-11-28',
-      'User-Agent': 'GithubStarsManager-Backend',
-    };
-
-    const proxyConfig = getProxyConfig();
-    const result = await proxyRequest({ url: targetUrl, method: 'GET', headers, proxyConfig });
-    relayRateLimitHeaders(res, result.headers);
-    res.status(result.status).json(result.data);
-  } catch (err) {
-    logger.errorFromError('proxy.github.search', 'GitHub search repositories proxy error', err);
-    res.status(500).json({ error: 'GitHub search proxy failed', code: 'GITHUB_SEARCH_PROXY_FAILED' });
-  }
-});
-
-// POST /api/proxy/github/search/users
-router.post('/api/proxy/github/search/users', async (req, res) => {
-  try {
-    const db = getDb();
-    const githubPath = 'search/users';
-    const { query_params } = req.body as { query_params?: Record<string, string> };
-
-    const tokenRow = db.prepare('SELECT value FROM settings WHERE key = ?').get('github_token') as { value: string } | undefined;
-    if (!tokenRow?.value) {
-      res.status(400).json({ error: 'GitHub token not configured', code: 'GITHUB_TOKEN_NOT_CONFIGURED' });
-      return;
-    }
-
-    let token: string;
-    try {
-      token = decrypt(tokenRow.value, config.encryptionKey);
-    } catch {
-      res.status(500).json({ error: 'Failed to decrypt GitHub token', code: 'GITHUB_TOKEN_DECRYPT_FAILED' });
-      return;
-    }
-
-    const queryString = query_params ? '?' + new URLSearchParams(query_params).toString() : '';
-    const targetUrl = `https://api.github.com/${githubPath}${queryString}`;
-
-    const headers: Record<string, string> = {
-      'Authorization': `Bearer ${token}`,
-      'Accept': 'application/vnd.github.v3+json',
-      'X-GitHub-Api-Version': '2022-11-28',
-      'User-Agent': 'GithubStarsManager-Backend',
-    };
-
-    const proxyConfig = getProxyConfig();
-    const result = await proxyRequest({ url: targetUrl, method: 'GET', headers, proxyConfig });
-    relayRateLimitHeaders(res, result.headers);
-    res.status(result.status).json(result.data);
-  } catch (err) {
-    logger.errorFromError('proxy.github.search', 'GitHub search users proxy error', err);
-    res.status(500).json({ error: 'GitHub search proxy failed', code: 'GITHUB_SEARCH_PROXY_FAILED' });
   }
 });
 
