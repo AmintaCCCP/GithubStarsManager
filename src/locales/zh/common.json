@@ -16,5 +16,13 @@
     "failed-to-load-organizations-please-check-github": "组织列表加载失败，请检查 GitHub token 权限。",
     "batch-sync-completed": "批量同步完成：已更新 {{updated}}/{{total}} 个仓库（失败 {{failed}} 个）。",
     "batch-sync-cancelled": "批量同步已取消：已完成 {{completed}}/{{total}} 个仓库。"
+  },
+  "configGuards": {
+    "ai-not-configured": "请先在设置中配置AI服务。",
+    "ai-key-invalid": "AI服务的API密钥无法解密或为空，请在设置中重新输入并保存该配置。",
+    "ai-config-incomplete": "AI服务配置不完整，请检查API端点、密钥和模型名称。",
+    "open-ai-settings": "打开 AI 设置",
+    "webdav-not-configured": "请先配置并激活WebDAV服务。",
+    "configure-webdav": "配置 WebDAV"
   }
 }

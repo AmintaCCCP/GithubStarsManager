@@ -19,6 +19,14 @@ const mocks = vi.hoisted(() => {
     startMcpElectronBridge: vi.fn(() => { calls.push('start-mcp'); }),
     refreshMcpElectronBridge: vi.fn(() => { calls.push('refresh-mcp'); }),
     stopMcpElectronBridge: vi.fn(() => { calls.push('stop-mcp'); }),
+    startPluginSnapshotBridge: vi.fn(() => { calls.push('start-plugin-snapshot'); }),
+    stopPluginSnapshotBridge: vi.fn(() => { calls.push('stop-plugin-snapshot'); }),
+    pluginClient: {
+      isSupported: vi.fn(() => true),
+    },
+    pluginRegistry: {
+      ensureLoaded: vi.fn(async () => { calls.push('ensure-plugins-loaded'); }),
+    },
   };
 });
 
@@ -35,6 +43,16 @@ vi.mock('../../../services/mcpElectronBridge', () => ({
   refreshMcpElectronBridge: mocks.refreshMcpElectronBridge,
   stopMcpElectronBridge: mocks.stopMcpElectronBridge,
 }));
+vi.mock('../../../plugins/pluginSnapshotBridge', () => ({
+  startPluginSnapshotBridge: mocks.startPluginSnapshotBridge,
+  stopPluginSnapshotBridge: mocks.stopPluginSnapshotBridge,
+}));
+vi.mock('../../../plugins/pluginClient', () => ({
+  pluginClient: mocks.pluginClient,
+}));
+vi.mock('../../../plugins/pluginRegistry', () => ({
+  pluginRegistry: mocks.pluginRegistry,
+}));
 
 import { useBackendLifecycle } from './useBackendLifecycle';
 
@@ -43,27 +61,50 @@ describe('useBackendLifecycle', () => {
     vi.clearAllMocks();
     mocks.calls.splice(0);
     mocks.backend.isAvailable = true;
+    mocks.pluginClient.isSupported.mockReturnValue(true);
   });
 
-  it('waits for hydration and restores authentication before backend data synchronization', async () => {
+  it('starts local bridges immediately after hydration and refreshes MCP after backend sync', async () => {
     const { rerender } = renderHook(({ hasHydrated }) => useBackendLifecycle(hasHydrated), {
       initialProps: { hasHydrated: false },
     });
 
     expect(mocks.backend.init).not.toHaveBeenCalled();
+    expect(mocks.startMcpElectronBridge).not.toHaveBeenCalled();
 
     rerender({ hasHydrated: true });
-    await waitFor(() => expect(mocks.startAutoSync).toHaveBeenCalledOnce());
+    await waitFor(() => expect(mocks.refreshMcpElectronBridge).toHaveBeenCalledOnce());
 
     expect(mocks.calls).toEqual([
+      'start-mcp',
+      'start-plugin-snapshot',
+      'ensure-plugins-loaded',
       'backend.init',
       'restore-auth',
       'sync-local-token',
       'sync-from-backend',
       'start-auto-sync',
-      'start-mcp',
       'refresh-mcp',
     ]);
+  });
+
+  it('does not block local bridge startup on a slow pending backend probe', async () => {
+    let resolveInit!: () => void;
+    mocks.backend.init.mockImplementationOnce(
+      () => new Promise<void>((resolve) => { resolveInit = resolve; }),
+    );
+    mocks.backend.isAvailable = false;
+
+    renderHook(() => useBackendLifecycle(true));
+
+    // Local bridges start synchronously without waiting for backend.init()
+    expect(mocks.startMcpElectronBridge).toHaveBeenCalledOnce();
+    expect(mocks.startPluginSnapshotBridge).toHaveBeenCalledOnce();
+    expect(mocks.pluginRegistry.ensureLoaded).toHaveBeenCalledOnce();
+    expect(mocks.refreshMcpElectronBridge).not.toHaveBeenCalled();
+
+    resolveInit();
+    await waitFor(() => expect(mocks.refreshMcpElectronBridge).toHaveBeenCalledOnce());
   });
 
   it('keeps local startup available when backend probing fails', async () => {
@@ -71,16 +112,18 @@ describe('useBackendLifecycle', () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
     renderHook(() => useBackendLifecycle(true));
-    await waitFor(() => expect(mocks.startMcpElectronBridge).toHaveBeenCalledOnce());
+    await waitFor(() => expect(mocks.refreshMcpElectronBridge).toHaveBeenCalledOnce());
 
+    expect(mocks.startMcpElectronBridge).toHaveBeenCalledOnce();
+    expect(mocks.startPluginSnapshotBridge).toHaveBeenCalledOnce();
+    expect(mocks.pluginRegistry.ensureLoaded).toHaveBeenCalledOnce();
     expect(mocks.tryRestoreAuthFromBackend).not.toHaveBeenCalled();
     expect(mocks.syncFromBackend).not.toHaveBeenCalled();
     expect(mocks.startAutoSync).not.toHaveBeenCalled();
-    expect(mocks.refreshMcpElectronBridge).toHaveBeenCalledOnce();
     consoleError.mockRestore();
   });
 
-  it('stops auto-sync and the Electron MCP bridge on unmount', async () => {
+  it('stops auto-sync and local bridges on unmount', async () => {
     const { unmount } = renderHook(() => useBackendLifecycle(true));
     await waitFor(() => expect(mocks.startAutoSync).toHaveBeenCalledOnce());
 
@@ -88,5 +131,6 @@ describe('useBackendLifecycle', () => {
 
     expect(mocks.stopAutoSync).toHaveBeenCalledWith(mocks.unsubscribe);
     expect(mocks.stopMcpElectronBridge).toHaveBeenCalledOnce();
+    expect(mocks.stopPluginSnapshotBridge).toHaveBeenCalledOnce();
   });
 });

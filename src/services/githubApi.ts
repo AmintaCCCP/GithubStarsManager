@@ -2619,6 +2619,7 @@ export class GitHubApiService {
       // 仓库描述一律以 GitHub API 为准；null（仓库未填写描述）保持 null，
       // 由 UI 显示「暂无描述」，不允许回退到 RSS 携带的 README 内容
       repo.description = detail.description;
+      repo.metadataHydrated = true;
     };
 
     try {
@@ -2684,11 +2685,13 @@ export class GitHubApiService {
           rank: i + 1,
           channel: 'trending' as DiscoveryChannelId,
           platform,
+          metadataHydrated: false,
         });
       }
 
       // Supplement missing fields via GitHub GraphQL batch (falling back to bounded REST)
       const reposNeedUpdate = repos.filter(r => r.id === 0 || r.stargazers_count === 0 || r.forks_count === 0 || !r.language);
+      let skippedRestForRateLimit = false;
       if (reposNeedUpdate.length > 0) {
         let needsRestFallback = !this.canUseGraphQL();
         if (!needsRestFallback) {
@@ -2715,58 +2718,84 @@ export class GitHubApiService {
         // 配额进入低配额预检区间时跳过 REST 兜底：makeRequest 会一直等到
         // X-RateLimit-Reset（最长 1 小时），发现页会卡在加载中。保留 RSS 数据、
         // 结束本次补全比挂起更可用。
-        if (needsRestFallback && !this.isRateLimitLow()) {
-          const concurrency = Math.min(5, reposNeedUpdate.length);
-          let nextIndex = 0;
-          let stopped = false;
-          const workers = Array.from({ length: concurrency }, async () => {
-            while (!stopped) {
-              if (signal?.aborted) {
-                stopped = true;
-                throw new DOMException('Aborted', 'AbortError');
-              }
-              const currentIndex = nextIndex++;
-              if (currentIndex >= reposNeedUpdate.length) break;
-              const r = reposNeedUpdate[currentIndex];
-              const [owner, repo] = r.full_name.split('/');
-              if (!owner || !repo) continue;
-              try {
-                const data = await this.makeRequest<{
-                  id: number;
-                  stargazers_count: number;
-                  forks_count: number;
-                  forks: number;
-                  language: string | null;
-                  description: string | null;
-                  topics: string[];
-                  created_at: string;
-                  updated_at: string;
-                  pushed_at: string;
-                }>(`/repos/${owner}/${repo}`, { operationTag: 'trending' }, signal);
-                applyTrendingDetail(r, data);
-              } catch (error) {
-                if (signal?.aborted || isGitHubAbortError(error) || isGitHubRateLimitError(error)) {
+        if (needsRestFallback) {
+          if (this.isRateLimitLow()) {
+            skippedRestForRateLimit = true;
+          } else {
+            const concurrency = Math.min(5, reposNeedUpdate.length);
+            let nextIndex = 0;
+            let stopped = false;
+            const workers = Array.from({ length: concurrency }, async () => {
+              while (!stopped) {
+                if (signal?.aborted) {
                   stopped = true;
-                  throw error;
+                  throw new DOMException('Aborted', 'AbortError');
                 }
-                logger.warn('githubApi', `Failed to fetch repo details for ${r.full_name}`, error);
+                const currentIndex = nextIndex++;
+                if (currentIndex >= reposNeedUpdate.length) break;
+                const r = reposNeedUpdate[currentIndex];
+                const [owner, repo] = r.full_name.split('/');
+                if (!owner || !repo) continue;
+                try {
+                  const data = await this.makeRequest<{
+                    id: number;
+                    stargazers_count: number;
+                    forks_count: number;
+                    forks: number;
+                    language: string | null;
+                    description: string | null;
+                    topics: string[];
+                    created_at: string;
+                    updated_at: string;
+                    pushed_at: string;
+                  }>(`/repos/${owner}/${repo}`, { operationTag: 'trending' }, signal);
+                  applyTrendingDetail(r, data);
+                } catch (error) {
+                  if (signal?.aborted || isGitHubAbortError(error) || isGitHubRateLimitError(error)) {
+                    stopped = true;
+                    throw error;
+                  }
+                  logger.warn('githubApi', `Failed to fetch repo details for ${r.full_name}`, error);
+                }
               }
-            }
-          });
-          await Promise.all(workers);
+            });
+            await Promise.all(workers);
+          }
         }
       }
 
       // Assign rank based on position
       repos.forEach((r, idx) => { r.rank = startIndex + idx + 1; });
 
-      logger.info('githubApi', 'Refresh trending completed', { repoCount: repos.length, durationMs: Date.now() - startTime });
+      const hydratedCount = repos.filter(r => r.metadataHydrated === true).length;
+      const hydrationStatus = repos.length === 0 || hydratedCount === repos.length
+        ? 'full' as const
+        : hydratedCount === 0
+          ? 'degraded' as const
+          : 'partial' as const;
+      const hydrationReason = hydrationStatus === 'full'
+        ? undefined
+        : skippedRestForRateLimit
+          ? 'rate-limit' as const
+          : hydrationStatus === 'degraded'
+            ? 'api-error' as const
+            : 'partial-error' as const;
+
+      logger.info('githubApi', 'Refresh trending completed', {
+        repoCount: repos.length,
+        hydratedCount,
+        hydrationStatus,
+        hydrationReason,
+        durationMs: Date.now() - startTime,
+      });
 
       return {
         repos,
         hasMore: endIndex < items.length,
         nextPageIndex: page + 1,
         totalCount: items.length,
+        hydrationStatus,
+        hydrationReason,
       };
     } catch (error) {
       if (signal?.aborted || isGitHubAbortError(error) || isGitHubRateLimitError(error)) {

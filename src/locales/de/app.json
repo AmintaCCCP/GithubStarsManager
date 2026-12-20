@@ -529,7 +529,11 @@
     "what-s-new": "Aktualisierungen:",
     "download-now": "Jetzt herunterladen",
     "later": "Erinnerung später",
-    "dont-remind-again": "Nicht mehr daran erinnern"
+    "dont-remind-again": "Nicht mehr daran erinnern",
+    "error-network": "Der Update-Server konnte nicht erreicht werden. Prüfe deine Internetverbindung und versuche es erneut.",
+    "error-http": "Der Update-Server hat einen Fehler zurückgegeben. Bitte versuche es später erneut.",
+    "error-parse": "Der Update-Feed konnte nicht gelesen werden, da die Versionsdatei ungültig ist.",
+    "retry": "Erneut versuchen"
   },
   "updateNotificationBanner": {
     "new-version-available": "neue Version gefunden",
@@ -745,7 +749,8 @@
     "custom-categories": "Benutzerdefinierte Klassifizierung",
     "ai-service-configurations": "KI-Dienstkonfiguration",
     "webdav-configurations": "WebDAV-Konfiguration",
-    "release-subscriptions-sources-read-state": "Release-Abonnement, Quelle und Lesestatus"
+    "release-subscriptions-sources-read-state": "Release-Abonnement, Quelle und Lesestatus",
+    "configure-webdav": "WebDAV konfigurieren"
   },
   "categoryPanel": {
     "delete-custom-category": "Möchten Sie diese benutzerdefinierte Kategorie wirklich löschen?",
@@ -1521,7 +1526,20 @@
     "platform-mac-linux": "macOS / Linux: In cloudflare-worker ./deploy.sh ausführen",
     "platform-windows": "Windows: In cloudflare-worker auf deploy.bat doppelklicken oder .\\deploy.ps1 ausführen",
     "worker-url-conflict": "Diese Vectorize-Worker-URL wird bereits vom Konto {{account}} verwendet. Bitte stellen Sie eine eigene Vectorize-Worker-URL für dieses Konto bereit.",
-    "worker-url-unsaved": "Speichern Sie die Worker-URL, bevor Sie den Index erstellen."
+    "worker-url-unsaved": "Speichern Sie die Worker-URL, bevor Sie den Index erstellen.",
+    "detected-dimensions-hint": "{{dimensions}} Dimensionen von {{model}} erkannt",
+    "complete-setup-to-enable-indexing": "Einrichtung abschließen, um die Indexierung zu aktivieren",
+    "prereq-missing-api-url": "API-URL fehlt",
+    "prereq-missing-model-name": "Modellname fehlt",
+    "prereq-missing-api-key": "API-Schlüssel fehlt",
+    "prereq-missing-worker-url": "Worker-URL fehlt",
+    "prereq-missing-auth-token": "Authentifizierungstoken fehlt",
+    "prereq-conflicting-worker-url": "Worker-URL steht im Konflikt mit Konto {{account}}",
+    "prereq-unsaved-changes": "Ungespeicherte Änderungen speichern",
+    "unsaved-changes": "Ungespeicherte Änderungen",
+    "all-changes-saved": "Alle Änderungen gespeichert",
+    "discard-changes": "Verwerfen",
+    "save-changes": "Änderungen speichern"
   },
   "webDAVPanel": {
     "webdav-configuration": "WebDAV-Konfiguration",

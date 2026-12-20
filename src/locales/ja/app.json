@@ -529,7 +529,11 @@
     "what-s-new": "更新情報:",
     "download-now": "今すぐダウンロード",
     "later": "後でリマインダー",
-    "dont-remind-again": "今後表示しない"
+    "dont-remind-again": "今後表示しない",
+    "error-network": "更新サーバーに接続できませんでした。ネットワーク接続を確認して再試行してください。",
+    "error-http": "更新サーバーからエラーが返されました。しばらくしてからもう一度お試しください。",
+    "error-parse": "バージョンファイルが無効なため、更新フィードを読み込めませんでした。",
+    "retry": "再試行"
   },
   "updateNotificationBanner": {
     "new-version-available": "新しいバージョンが見つかりました",
@@ -745,7 +749,8 @@
     "custom-categories": "カスタム分類",
     "ai-service-configurations": "AIサービス構成",
     "webdav-configurations": "WebDAV設定",
-    "release-subscriptions-sources-read-state": "リリースサブスクリプション、ソースおよび読み取りステータス"
+    "release-subscriptions-sources-read-state": "リリースサブスクリプション、ソースおよび読み取りステータス",
+    "configure-webdav": "WebDAV を設定"
   },
   "categoryPanel": {
     "delete-custom-category": "このカスタム カテゴリを削除してもよろしいですか?",
@@ -1521,7 +1526,20 @@
     "platform-mac-linux": "macOS / Linux: cloudflare-worker で ./deploy.sh を実行",
     "platform-windows": "Windows: cloudflare-worker で deploy.bat をダブルクリックまたは .\\deploy.ps1 を実行",
     "worker-url-conflict": "この Vectorize Worker URL はアカウント {{account}} で既に使用されています。このアカウント専用の Vectorize Worker URL をデプロイしてください。",
-    "worker-url-unsaved": "インデックスを構築する前に Worker URL を保存してください。"
+    "worker-url-unsaved": "インデックスを構築する前に Worker URL を保存してください。",
+    "detected-dimensions-hint": "{{model}} から {{dimensions}} 次元を検出しました",
+    "complete-setup-to-enable-indexing": "インデックス作成を有効にするには設定を完了してください",
+    "prereq-missing-api-url": "API URL が未入力です",
+    "prereq-missing-model-name": "モデル名が未入力です",
+    "prereq-missing-api-key": "API キーが未入力です",
+    "prereq-missing-worker-url": "Worker URL が未入力です",
+    "prereq-missing-auth-token": "認証トークンが未入力です",
+    "prereq-conflicting-worker-url": "Worker URL がアカウント {{account}} と競合しています",
+    "prereq-unsaved-changes": "未保存の変更を保存してください",
+    "unsaved-changes": "未保存の変更があります",
+    "all-changes-saved": "すべての変更を保存済みです",
+    "discard-changes": "破棄",
+    "save-changes": "変更を保存"
   },
   "webDAVPanel": {
     "webdav-configuration": "WebDAV設定",

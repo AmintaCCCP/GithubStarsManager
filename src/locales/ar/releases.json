@@ -290,7 +290,8 @@
     "cancel": "إلغاء",
     "confirm-unstar-2": "تأكيد إزالة النجمة",
     "are-you-sure-you-want-to-unstar-v1-this-will-rem": "هل تريد إزالة النجمة عن «{{v1}}»؟ سيؤدي هذا إلى إزالة المستودع من المستودعات المميّزة بنجمة على GitHub.",
-    "archived-star-disabled-hint": "هذا المستودع مؤرشف؛ يقيّد GitHub عمليات إضافة النجمة وإزالتها."
+    "archived-star-disabled-hint": "هذا المستودع مؤرشف؛ يقيّد GitHub عمليات إضافة النجمة وإزالتها.",
+    "metadata-unavailable": "البيانات الوصفية غير متاحة حتى تعود واجهة GitHub API للاتصال"
   },
   "useReleaseTimelineActions": {
     "all-marked-as-read": "تم تعيين الكل كمقروء.",

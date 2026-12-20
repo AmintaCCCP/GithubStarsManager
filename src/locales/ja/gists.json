@@ -47,7 +47,12 @@
     "enter-file-content": "ファイルの内容を入力してください",
     "cancel": "キャンセル",
     "saving": "保存中…",
-    "save": "保存"
+    "save": "保存",
+    "filename-required": "ファイル名を入力してください",
+    "file-content-required": "ファイル内容を入力してください",
+    "failed-to-create-gist": "Gist の作成に失敗しました",
+    "failed-to-update-gist": "Gist の更新に失敗しました",
+    "retry": "再試行"
   },
   "gistView": {
     "gist-access-requires-the-gist-scope": "Gist にアクセスするには Gist 権限が必要です",
