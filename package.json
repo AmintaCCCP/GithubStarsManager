@@ -46,7 +46,6 @@
     "undici": "^8.14.1"
   },
   "devDependencies": {
-    "@ai-sdk/openai-compatible": "^3.0.105",
     "@eslint/js": "^10.0.1",
     "@fontsource-variable/dm-sans": "^5.3.1",
     "@fontsource-variable/fira-code": "^5.3.1",
@@ -91,7 +90,6 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-legacy": "^8.2.5",
     "@vitejs/plugin-react": "^6.3.1",
-    "ai": "^7.1.5",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
     "class-variance-authority": "^0.7.1",
