@@ -1,6 +1,15 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import React from 'react';
+import { act, fireEvent, render as rtlRender, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SearchBar } from './SearchBar';
+import { TooltipProvider } from './ui/tooltip';
+
+const render = (ui: React.ReactElement) =>
+  rtlRender(ui, {
+    wrapper: ({ children }: { children: React.ReactNode }) => (
+      <TooltipProvider delayDuration={0}>{children}</TooltipProvider>
+    ),
+  });
 import { useAppStore } from '../store/useAppStore';
 import { isRepoCustomized } from '../utils/repoUtils';
 import { defaultReleaseSourceSettings, type EmbeddingConfig, type ReleaseSourceSettings, type Repository, type SearchFilters } from '../types';

@@ -66,6 +66,8 @@
     "hide-credential": "Hide credential",
     "token-permissions-fine-warning-summary": "Fine-grained tokens limit starring and Star Lists.",
     "token-permissions-switch-to-classic-short": "Switch to Classic",
-    "token-permissions-details": "Details"
+    "token-permissions-details": "Details",
+    "github-personal-access-token": "GitHub Personal Access Token",
+    "api-key": "API Key"
   }
 }

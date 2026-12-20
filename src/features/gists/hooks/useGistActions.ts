@@ -9,6 +9,7 @@ import { createGitHubApiService } from '../../../services/githubApiFactory';
 import { AIService } from '../../../services/aiService';
 import { useDialog } from '../../../hooks/useDialog';
 import { applyGistAnalysisFilter, filterAndSortGists } from '../../../utils/gistUtils';
+import { requireActiveAIConfig } from '../../../utils/configGuards';
 
 export type { GistCreateInput, GistUpdateInput };
 
@@ -112,13 +113,13 @@ export const useGistActions = () => {
       toast(t('useGistActions.github-token-not-found-please-login-again'), 'error');
       return;
     }
-    const activeConfig = state.aiConfigs.find(config => config.id === state.activeAIConfig);
+    const activeConfig = requireActiveAIConfig({
+      aiConfigs: state.aiConfigs,
+      activeAIConfig: state.activeAIConfig,
+      toast,
+      language: state.language,
+    });
     if (!activeConfig) {
-      toast(t('useGistActions.please-configure-ai-service-in-settings-first'), 'error');
-      return;
-    }
-    if (!activeConfig.baseUrl || !activeConfig.apiKey || !activeConfig.model || activeConfig.apiKeyStatus === 'decrypt_failed' || activeConfig.apiKeyStatus === 'empty') {
-      toast(t('useGistActions.ai-service-configuration-is-incomplete-please-ch'), 'error');
       return;
     }
     const targets = state.gistSearchResults.filter(gist => !gist.analyzed_at || gist.analysis_failed);
@@ -219,13 +220,13 @@ export const useGistActions = () => {
       toast(t('useGistActions.github-token-not-found-please-login-again'), 'error');
       return;
     }
-    const activeConfig = state.aiConfigs.find(config => config.id === state.activeAIConfig);
+    const activeConfig = requireActiveAIConfig({
+      aiConfigs: state.aiConfigs,
+      activeAIConfig: state.activeAIConfig,
+      toast,
+      language: state.language,
+    });
     if (!activeConfig) {
-      toast(t('useGistActions.please-configure-ai-service-in-settings-first'), 'error');
-      return;
-    }
-    if (!activeConfig.baseUrl || !activeConfig.apiKey || !activeConfig.model || activeConfig.apiKeyStatus === 'decrypt_failed' || activeConfig.apiKeyStatus === 'empty') {
-      toast(t('useGistActions.ai-service-configuration-is-incomplete-please-ch'), 'error');
       return;
     }
 

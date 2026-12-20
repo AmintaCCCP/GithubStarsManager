@@ -124,16 +124,22 @@ describe('useGistActions card actions', () => {
       expect(mocks.toast).toHaveBeenCalledTimes(1);
       expect(mocks.toast).toHaveBeenCalledWith('GitHub token 未找到，请重新登录。', 'error');
 
+      const aiSettingsAction = expect.objectContaining({
+        action: expect.objectContaining({
+          label: '打开 AI 设置',
+          onClick: expect.any(Function),
+        }),
+      });
       storeState.githubToken = 'github-token';
       storeState.aiConfigs = [];
       rerender();
       await act(async () => { await result.current.analyzeOne(gist); });
-      expect(mocks.toast).toHaveBeenLastCalledWith('请先在设置中配置AI服务。', 'error');
+      expect(mocks.toast).toHaveBeenLastCalledWith('请先在设置中配置AI服务。', 'error', aiSettingsAction);
 
       storeState.aiConfigs = [{ id: 'ai-config', name: 'Broken', baseUrl: '', apiKey: '', model: '' }];
       rerender();
       await act(async () => { await result.current.analyzeOne(gist); });
-      expect(mocks.toast).toHaveBeenLastCalledWith('AI服务配置不完整，请检查设置。', 'error');
+      expect(mocks.toast).toHaveBeenLastCalledWith('AI服务配置不完整，请检查API端点、密钥和模型名称。', 'error', aiSettingsAction);
       expect(mocks.getGistForAnalysis).not.toHaveBeenCalled();
     });
 

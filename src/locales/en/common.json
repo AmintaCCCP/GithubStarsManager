@@ -16,5 +16,13 @@
     "failed-to-load-organizations-please-check-github": "Failed to load organizations. Please check GitHub token permissions.",
     "batch-sync-completed": "Batch sync completed: {{updated}} of {{total}} updated ({{failed}} failed).",
     "batch-sync-cancelled": "Batch sync cancelled after {{completed}} of {{total}} repositories."
+  },
+  "configGuards": {
+    "ai-not-configured": "Please configure AI service in Settings first.",
+    "ai-key-invalid": "The AI service API key could not be decrypted or is empty. Please re-enter and save it in Settings.",
+    "ai-config-incomplete": "AI service configuration is incomplete. Please check API endpoint, API key, and model name.",
+    "open-ai-settings": "Open AI Settings",
+    "webdav-not-configured": "Please configure and activate WebDAV service first.",
+    "configure-webdav": "Configure WebDAV"
   }
 }

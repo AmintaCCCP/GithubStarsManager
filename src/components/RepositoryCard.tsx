@@ -1,5 +1,6 @@
 
-import { getDateFnsLocale, getIntlLocale } from '../i18n/format';
+import { formatDate, getDateFnsLocale, getIntlLocale, parseValidDate } from '../i18n/format';
+import { getRepositoryDocsUrl } from '../i18n/externalLinks';
 import { useT, type TranslateFn } from '../i18n/useT';
 import type { AppLanguage } from '../i18n/languages';
 import React, { Suspense, useState, useRef, useEffect, useMemo, useCallback } from 'react';
@@ -29,6 +30,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { ErrorBoundary } from './ErrorBoundary';
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { NO_LICENSE_SENTINEL, normalizeLicense } from '../utils/licenseFilter';
 import { isArchivedRepository } from '../utils/repositoryHealth';
 import { useRepositoryCardActions } from '../features/repositories/hooks/useRepositoryCardActions';
@@ -108,7 +110,7 @@ const ReleaseSheetLoadingFallback: React.FC<{
 );
 
 // Selection-aware button component to centralize selectionMode disable logic
-interface SelectionAwareButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+interface SelectionAwareButtonProps extends React.ComponentProps<'button'> {
   selectionMode?: boolean;
   children: React.ReactNode;
   variant?: 'default' | 'ai' | 'subscribe' | 'edit' | 'unstar';
@@ -121,6 +123,7 @@ const SelectionAwareButton: React.FC<SelectionAwareButtonProps> = ({
   className = '',
   disabled,
   onClick,
+  ref,
   ...props
 }) => {
   const baseClasses = 'size-control p-0 rounded-sm transition-[background-color,color] duration-micro ease-out-subtle hover:duration-instant disabled:opacity-50';
@@ -143,6 +146,7 @@ const SelectionAwareButton: React.FC<SelectionAwareButtonProps> = ({
   return (
     <Button
       {...props}
+      ref={ref}
       variant="ghost"
       size="icon"
       onClick={handleClick}
@@ -455,53 +459,97 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
 
   const inlineActionNodes: Record<BuiltinRepositoryCardActionId, React.ReactNode> = {
     analyze: (
-      <SelectionAwareButton onClick={onAnalyze} disabled={isAnalyzing} selectionMode={selectionMode}
-        className={mutedIconButtonClass} title={aiButtonTitle} aria-label={aiButtonTitle}>
-        {isAnalyzing ? <LoaderCircle className="w-4 h-4 animate-spin" /> : <Bot className="w-4 h-4" />}
-      </SelectionAwareButton>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className="inline-flex shrink-0">
+            <SelectionAwareButton onClick={onAnalyze} disabled={isAnalyzing} selectionMode={selectionMode}
+              className={mutedIconButtonClass} aria-label={aiButtonTitle}>
+              {isAnalyzing ? <LoaderCircle className="w-4 h-4 animate-spin" /> : <Bot className="w-4 h-4" />}
+            </SelectionAwareButton>
+          </span>
+        </TooltipTrigger>
+        <TooltipContent side="top">{aiButtonTitle}</TooltipContent>
+      </Tooltip>
     ),
     ask: (
-      <SelectionAwareButton onClick={onAsk} selectionMode={selectionMode} className={mutedIconButtonClass}
-        title={t('repositoryCard.ask-this-repository')} aria-label={t('repositoryCard.ask-this-repository')}>
-        <MessageSquareText className="w-4 h-4" />
-      </SelectionAwareButton>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className="inline-flex shrink-0">
+            <SelectionAwareButton onClick={onAsk} selectionMode={selectionMode} className={mutedIconButtonClass}
+              aria-label={t('repositoryCard.ask-this-repository')}>
+              <MessageSquareText className="w-4 h-4" />
+            </SelectionAwareButton>
+          </span>
+        </TooltipTrigger>
+        <TooltipContent side="top">{t('repositoryCard.ask-this-repository')}</TooltipContent>
+      </Tooltip>
     ),
     subscribe: (
-      <SelectionAwareButton onClick={onToggleReleaseSubscription} selectionMode={selectionMode}
-        className={subscribePresentation.buttonClass}
-        title={subscribePresentation.title}
-        aria-label={subscribePresentation.title}
-        aria-pressed={subscribePresentation.isPressed}>
-        {subscribePresentation.isBellActive ? <Bell className="size-3.5" /> : <BellOff className="size-3.5" />}
-      </SelectionAwareButton>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className="inline-flex shrink-0">
+            <SelectionAwareButton onClick={onToggleReleaseSubscription} selectionMode={selectionMode}
+              className={subscribePresentation.buttonClass}
+              aria-label={subscribePresentation.title}
+              aria-pressed={subscribePresentation.isPressed}>
+              {subscribePresentation.isBellActive ? <Bell className="size-3.5" /> : <BellOff className="size-3.5" />}
+            </SelectionAwareButton>
+          </span>
+        </TooltipTrigger>
+        <TooltipContent side="top">{subscribePresentation.title}</TooltipContent>
+      </Tooltip>
     ),
     edit: (
-      <SelectionAwareButton onClick={onEdit} selectionMode={selectionMode} variant="edit"
-        title={editButtonTitle} aria-label={t('repositoryCard.edit-repository-info')}>
-        <PenLine className="size-3.5" />
-      </SelectionAwareButton>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className="inline-flex shrink-0">
+            <SelectionAwareButton onClick={onEdit} selectionMode={selectionMode} variant="edit"
+              aria-label={editButtonTitle}>
+              <PenLine className="size-3.5" />
+            </SelectionAwareButton>
+          </span>
+        </TooltipTrigger>
+        <TooltipContent side="top">{editButtonTitle}</TooltipContent>
+      </Tooltip>
     ),
     releases: (
-      <SelectionAwareButton onClick={onViewReleases} selectionMode={selectionMode} className={mutedIconButtonClass}
-        title={t('repositoryCard.view-releases')} aria-label={t('repositoryCard.view-releases')}>
-        <PackageOpen className="size-3.5" />
-      </SelectionAwareButton>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className="inline-flex shrink-0">
+            <SelectionAwareButton onClick={onViewReleases} selectionMode={selectionMode} className={mutedIconButtonClass}
+              aria-label={t('repositoryCard.view-releases')}>
+              <PackageOpen className="size-3.5" />
+            </SelectionAwareButton>
+          </span>
+        </TooltipTrigger>
+        <TooltipContent side="top">{t('repositoryCard.view-releases')}</TooltipContent>
+      </Tooltip>
     ),
     docs: (
-      <a href={docsUrl} target="_blank" rel="noopener noreferrer"
-        onClick={(event) => selectionMode && event.preventDefault()}
-        className={`flex size-control shrink-0 items-center justify-center rounded-sm ${mutedIconButtonClass} ${selectionMode ? 'pointer-events-none opacity-50' : ''}`}
-        title={t('repositoryCard.view-on-deepwiki-2')}>
-        <BookOpen className="size-3.5" />
-      </a>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <a href={docsUrl} target="_blank" rel="noopener noreferrer"
+            onClick={(event) => selectionMode && event.preventDefault()}
+            className={`flex size-control shrink-0 items-center justify-center rounded-sm ${mutedIconButtonClass} ${selectionMode ? 'pointer-events-none opacity-50' : ''}`}
+            aria-label={t('repositoryCard.view-on-deepwiki-2')}>
+            <BookOpen className="size-3.5" />
+          </a>
+        </TooltipTrigger>
+        <TooltipContent side="top">{t('repositoryCard.view-on-deepwiki-2')}</TooltipContent>
+      </Tooltip>
     ),
     github: (
-      <a href={githubUrl} target="_blank" rel="noopener noreferrer"
-        onClick={(event) => selectionMode && event.preventDefault()}
-        className={`flex size-control shrink-0 items-center justify-center rounded-sm ${mutedIconButtonClass} ${selectionMode ? 'pointer-events-none opacity-50' : ''}`}
-        title={t('repositoryCard.view-on-github-2')}>
-        <ExternalLink className="size-3.5" />
-      </a>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <a href={githubUrl} target="_blank" rel="noopener noreferrer"
+            onClick={(event) => selectionMode && event.preventDefault()}
+            className={`flex size-control shrink-0 items-center justify-center rounded-sm ${mutedIconButtonClass} ${selectionMode ? 'pointer-events-none opacity-50' : ''}`}
+            aria-label={t('repositoryCard.view-on-github-2')}>
+            <ExternalLink className="size-3.5" />
+          </a>
+        </TooltipTrigger>
+        <TooltipContent side="top">{t('repositoryCard.view-on-github-2')}</TooltipContent>
+      </Tooltip>
     ),
   };
   const menuActionNodes: Record<BuiltinRepositoryCardActionId, React.ReactNode> = {
@@ -559,20 +607,25 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
       if (!action) return null;
       const isRunning = runningPluginActionIds.has(id);
       return (
-        <SelectionAwareButton
-          key={id}
-          onClick={() => void runPluginAction(action)}
-          disabled={isRunning}
-          aria-busy={isRunning}
-          selectionMode={selectionMode}
-          className={mutedIconButtonClass}
-          title={action.title}
-          aria-label={action.title}
-        >
-          {isRunning
-            ? <LoaderCircle className="h-4 w-4 animate-spin" />
-            : <PluginIcon pluginId={action.pluginId} icon={action.icon} className="w-4 h-4" />}
-        </SelectionAwareButton>
+        <Tooltip key={id}>
+          <TooltipTrigger asChild>
+            <span className="inline-flex shrink-0">
+              <SelectionAwareButton
+                onClick={() => void runPluginAction(action)}
+                disabled={isRunning}
+                aria-busy={isRunning}
+                selectionMode={selectionMode}
+                className={mutedIconButtonClass}
+                aria-label={action.title}
+              >
+                {isRunning
+                  ? <LoaderCircle className="h-4 w-4 animate-spin" />
+                  : <PluginIcon pluginId={action.pluginId} icon={action.icon} className="w-4 h-4" />}
+              </SelectionAwareButton>
+            </span>
+          </TooltipTrigger>
+          <TooltipContent side="top">{action.title}</TooltipContent>
+        </Tooltip>
       );
     }
     return inlineActionNodes[id as BuiltinRepositoryCardActionId];
@@ -603,20 +656,26 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
     <div ref={actionRowRef} data-testid={testId} className={className}>
       {inlineActionIds.map((id) => <React.Fragment key={id}>{renderInlineActionNode(id)}</React.Fragment>)}
       <DropdownMenu {...menuOpenProps}>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              disabled={selectionMode}
-              className={`size-control shrink-0 rounded-sm ${mutedIconButtonClass}`}
-              aria-label={t('repositoryCard.more-repository-actions')}
-              title={t('repositoryCard.more-repository-actions')}
-              onClick={(event) => event.stopPropagation()}
-            >
-              <Ellipsis className="size-3.5" />
-            </Button>
-          </DropdownMenuTrigger>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="inline-flex shrink-0">
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    disabled={selectionMode}
+                    className={`size-control shrink-0 rounded-sm ${mutedIconButtonClass}`}
+                    aria-label={t('repositoryCard.more-repository-actions')}
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    <Ellipsis className="size-3.5" />
+                  </Button>
+                </DropdownMenuTrigger>
+              </span>
+            </TooltipTrigger>
+            <TooltipContent side="top">{t('repositoryCard.more-repository-actions')}</TooltipContent>
+          </Tooltip>
           <DropdownMenuContent
             align={menuAlign}
             className="w-52"
@@ -635,15 +694,34 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
               </DropdownMenuItem>
             ) : null}
             {hasActionsAboveUnstar ? <DropdownMenuSeparator /> : null}
-            <DropdownMenuItem
-              className="text-destructive focus:text-destructive"
-              disabled={unstarring || isArchived}
-              title={isArchived ? t('repositoryCard.archived-unstar-disabled-hint') : undefined}
-              onSelect={() => void onUnstar()}
-            >
-              <StarOff className={`mr-2 h-3.5 w-3.5 ${unstarring ? 'animate-pulse' : ''}`} />
-              {t('repositoryCard.unstar')}
-            </DropdownMenuItem>
+            {isArchived ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="block">
+                    <DropdownMenuItem
+                      className="text-destructive focus:text-destructive"
+                      disabled={unstarring || isArchived}
+                      onSelect={() => void onUnstar()}
+                    >
+                      <StarOff className={`mr-2 h-3.5 w-3.5 ${unstarring ? 'animate-pulse' : ''}`} />
+                      {t('repositoryCard.unstar')}
+                    </DropdownMenuItem>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="top" className="max-w-xs whitespace-normal">
+                  {t('repositoryCard.archived-unstar-disabled-hint')}
+                </TooltipContent>
+              </Tooltip>
+            ) : (
+              <DropdownMenuItem
+                className="text-destructive focus:text-destructive"
+                disabled={unstarring}
+                onSelect={() => void onUnstar()}
+              >
+                <StarOff className={`mr-2 h-3.5 w-3.5 ${unstarring ? 'animate-pulse' : ''}`} />
+                {t('repositoryCard.unstar')}
+              </DropdownMenuItem>
+            )}
             {isArchived ? (
               <p className="px-2 pb-1 text-caption leading-snug text-tertiary">
                 {t('repositoryCard.archived-unstar-disabled-hint')}
@@ -856,16 +934,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
 
   // 展示平台：优先 release 资产/仓库元数据的确定性识别，无信号时回退 ai_platforms
   const displayPlatforms = useRepositoryPlatforms(repository);
-
-  // Convert GitHub URL to DeepWiki URL
-  const getDeepWikiUrl = (githubUrl: string) => {
-    return githubUrl.replace('github.com', 'deepwiki.com');
-  };
-
-  // Convert GitHub URL to Zread URL
-  const getZreadUrl = (fullName: string) => {
-    return `https://zread.ai/${fullName}`;
-  };
+  const docsUrl = getRepositoryDocsUrl(repository, language);
 
   // 使用 useMemo 缓存显示内容计算
   // 方案一：分离内容与状态指示，同时显示多个状态标签
@@ -1009,16 +1078,20 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
 
   // 使用 useMemo 缓存AI分析按钮提示文本
   const aiButtonTitle = useMemo(() => {
+    const analyzedDate = parseValidDate(repository.analyzed_at);
     if (repository.analysis_failed) {
-      const analyzeTime = new Date(repository.analyzed_at!).toLocaleString();
-      return t('repositoryCard.analysis-failed-on-analyzetime-click-to-retry', { analyzeTime: analyzeTime });
-    } else if (repository.analyzed_at) {
-      const analyzeTime = new Date(repository.analyzed_at).toLocaleString();
-      return t('repositoryCard.analyzed-on-analyzetime-click-to-re-analyze', { analyzeTime: analyzeTime });
+      if (analyzedDate) {
+        const analyzeTime = formatDate(analyzedDate, language, { dateStyle: 'medium', timeStyle: 'short' });
+        return t('repositoryCard.analysis-failed-on-analyzetime-click-to-retry', { analyzeTime });
+      }
+      return t('repositoryCard.analysis-failed');
+    } else if (analyzedDate) {
+      const analyzeTime = formatDate(analyzedDate, language, { dateStyle: 'medium', timeStyle: 'short' });
+      return t('repositoryCard.analyzed-on-analyzetime-click-to-re-analyze', { analyzeTime });
     } else {
       return t('repositoryCard.analyze-with-ai');
     }
-  }, [repository.analysis_failed, repository.analyzed_at, t]);
+  }, [repository.analysis_failed, repository.analyzed_at, language, t]);
 
   const dragStartPosRef = useRef<{ x: number; y: number } | null>(null);
   const isDraggingRef = useRef(false);
@@ -1316,7 +1389,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
                 onAskRepository={onAskRepository}
                 repository={repository}
                 language={language}
-                docsUrl={language === 'zh' ? getZreadUrl(repository.full_name) : getDeepWikiUrl(repository.html_url)}
+                docsUrl={docsUrl}
                 githubUrl={repository.html_url}
                 aiButtonTitle={aiButtonTitle}
                 isAnalyzing={isAnalyzing}
@@ -1391,9 +1464,15 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
               role="button"
               aria-label={t('repositoryCard.edit-repository-category')}
               className="inline-grid size-control-sm place-items-center rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground cursor-grab active:cursor-grabbing touch-manipulation"
-              title={t('repositoryCard.drag-me-to-sidebar-to-categorize')}
             >
-              <GripVertical className="size-3.5" />
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-grid size-full place-items-center">
+                    <GripVertical className="size-3.5" />
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="top">{t('repositoryCard.drag-me-to-sidebar-to-categorize')}</TooltipContent>
+              </Tooltip>
             </div>
             {/* 弱气泡提示 */}
             {showDragHint && (
@@ -1417,7 +1496,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
           onAskRepository={onAskRepository}
           repository={repository}
           language={language}
-          docsUrl={language === 'zh' ? getZreadUrl(repository.full_name) : getDeepWikiUrl(repository.html_url)}
+          docsUrl={docsUrl}
           githubUrl={repository.html_url}
           aiButtonTitle={aiButtonTitle}
           isAnalyzing={isAnalyzing}
@@ -1477,32 +1556,58 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
         {viewMode === 'grid' && (displayContent.isCustomized || displayContent.isAnalysisFailed || displayContent.isAnalyzed) && (
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
           {displayContent.isCustomized && (
-            <span className="inline-flex h-5 items-center gap-1 rounded-xs bg-fill-hover px-1.5 text-label-sm text-secondary" title={t('repositoryCard.this-repository-has-been-customized-description')}>
-              <PenLine className="size-3" />
-              <span>{t('repositoryCard.customized')}</span>
-            </span>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="inline-flex h-5 items-center gap-1 rounded-xs bg-fill-hover px-1.5 text-label-sm text-secondary">
+                  <PenLine className="size-3" />
+                  <span>{t('repositoryCard.customized')}</span>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent side="top" className="max-w-xs whitespace-normal">
+                {t('repositoryCard.this-repository-has-been-customized-description')}
+              </TooltipContent>
+            </Tooltip>
           )}
           {displayContent.isAnalysisFailed ? (
-            <div className="inline-flex h-5 items-center gap-1 rounded-xs bg-destructive-tint px-1.5 text-label-sm text-destructive" title={t('repositoryCard.ai-analysis-failed-click-ai-button-to-retry')}>
+            <div className="inline-flex h-5 items-center gap-1 rounded-xs bg-destructive-tint px-1.5 text-label-sm text-destructive">
               <Bot className="size-3" />
               <span>{t('repositoryCard.failed')}</span>
-              <div className="group/err relative">
-                <CircleHelp className="size-3 text-destructive/80 cursor-help" />
-                <div className="popover-styled invisible absolute left-0 top-full z-[9999] mt-1.5 w-72 max-w-xs p-2.5 text-label-sm text-secondary opacity-0 transition-[opacity,visibility] whitespace-normal break-words group-hover/err:visible group-hover/err:opacity-100">
-                  <p className="leading-relaxed">
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label={t('repositoryCard.ai-analysis-failed-click-ai-button-to-retry')}
+                    className="inline-flex size-4 shrink-0 items-center justify-center rounded-full text-destructive/80 transition-colors hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                  >
+                    <CircleHelp className="size-3" aria-hidden="true" />
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent side="top" align="start" className="w-72 max-w-xs p-2.5 text-label-sm text-secondary">
+                  <p className="leading-relaxed whitespace-normal break-words">
                     {repository.analysis_error || (t('repositoryCard.ai-analysis-failed-please-check-ai-configuration'))}
                   </p>
-                </div>
-              </div>
+                </PopoverContent>
+              </Popover>
             </div>
           ) : displayContent.isAnalyzed ? (
-            <span
-              className="inline-flex h-5 items-center gap-1 rounded-xs bg-accent-tint px-1.5 text-label-sm font-medium text-accent-text"
-              title={displayContent.analyzedAt ? t('repositoryCard.analyzed-on-date', { date: new Date(displayContent.analyzedAt).toLocaleString(getIntlLocale(language)) }) : ''}
-            >
-              <Sparkles className="size-3" />
-              <span>{t('repositoryCard.ai-analyzed')}</span>
-            </span>
+            displayContent.analyzedAt ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex h-5 items-center gap-1 rounded-xs bg-accent-tint px-1.5 text-label-sm font-medium text-accent-text">
+                    <Sparkles className="size-3" />
+                    <span>{t('repositoryCard.ai-analyzed')}</span>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="top">
+                  {t('repositoryCard.analyzed-on-date', { date: new Date(displayContent.analyzedAt).toLocaleString(getIntlLocale(language)) })}
+                </TooltipContent>
+              </Tooltip>
+            ) : (
+              <span className="inline-flex h-5 items-center gap-1 rounded-xs bg-accent-tint px-1.5 text-label-sm font-medium text-accent-text">
+                <Sparkles className="size-3" />
+                <span>{t('repositoryCard.ai-analyzed')}</span>
+              </span>
+            )
           ) : null}
         </div>
         )}
@@ -1533,14 +1638,15 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
             const displayName = getPlatformDisplayName(platform);
 
             return (
-              <span
-                key={index}
-                className="inline-flex h-5 items-center gap-1 rounded-xs bg-fill-hover px-1.5 text-label-sm text-secondary cursor-default"
-                title={displayName}
-              >
-                <IconComponent className="size-3 text-tertiary" />
-                <span className="text-caption">{displayName}</span>
-              </span>
+              <Tooltip key={index}>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex h-5 items-center gap-1 rounded-xs bg-fill-hover px-1.5 text-label-sm text-secondary cursor-default">
+                    <IconComponent className="size-3 text-tertiary" />
+                    <span className="text-caption">{displayName}</span>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="top">{displayName}</TooltipContent>
+              </Tooltip>
             );
           })}
         </div>
@@ -1598,44 +1704,55 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
             )}
 
             {viewMode === 'grid' && vectorSearchAvailable && !selectionMode && (
-              <Button
-                variant="ghost"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleFindSimilar();
-                }}
-                disabled={isFindingSimilar}
-                className={`app-repository-similar-action absolute -inset-y-1 left-0 flex h-auto items-center gap-1.5 px-0! py-0! text-label-sm font-normal text-accent-text transition-opacity duration-150 hover:underline disabled:cursor-not-allowed disabled:hover:no-underline ${isFindingSimilar ? 'opacity-100 pointer-events-auto' : 'opacity-0 group-hover:opacity-100 group-focus-within/footer:opacity-100 focus-visible:opacity-100 pointer-events-none group-hover:pointer-events-auto group-focus-within/footer:pointer-events-auto focus-visible:pointer-events-auto'}`}
-                title={t('repositoryCard.find-similar-repositories-2')}
-              >
-                {isFindingSimilar ? <LoaderCircle className="size-3.5 animate-spin" /> : <Search className="size-3.5" />}
-                <span>{t('repositoryCard.find-similar')}</span>
-              </Button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleFindSimilar();
+                    }}
+                    disabled={isFindingSimilar}
+                    aria-label={t('repositoryCard.find-similar-repositories-2')}
+                    className={`app-repository-similar-action absolute -inset-y-1 left-0 flex h-auto items-center gap-1.5 px-0! py-0! text-label-sm font-normal text-accent-text transition-opacity duration-150 hover:underline disabled:cursor-not-allowed disabled:hover:no-underline ${isFindingSimilar ? 'opacity-100 pointer-events-auto' : 'opacity-0 group-hover:opacity-100 group-focus-within/footer:opacity-100 focus-visible:opacity-100 pointer-events-none group-hover:pointer-events-auto group-focus-within/footer:pointer-events-auto focus-visible:pointer-events-auto'}`}
+                  >
+                    {isFindingSimilar ? <LoaderCircle className="size-3.5 animate-spin" /> : <Search className="size-3.5" />}
+                    <span>{t('repositoryCard.find-similar')}</span>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="top">{t('repositoryCard.find-similar-repositories-2')}</TooltipContent>
+              </Tooltip>
             )}
           </div>
 
 
           {/* 选择按钮 */}
           {onSelect && (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={(e) => {
-                e.stopPropagation();
-                onSelect(repository.id);
-              }}
-              className={`app-repository-select-toggle size-control-sm rounded-sm p-0 transition-colors ${
-                isSelected
-                  ? 'bg-accent-tint text-accent-text'
-                  : 'text-tertiary hover:bg-fill-hover hover:text-foreground'
-              }`}
-              title={isSelected ? (t('repositoryCard.deselect')) : (t('repositoryCard.select'))}
-              aria-label={isSelected ? (t('repositoryCard.deselect')) : (t('repositoryCard.select'))}
-              aria-pressed={isSelected}
-            >
-              {isSelected ? <SquareCheckBig className="size-4" /> : <Square className="size-4" />}
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelect(repository.id);
+                  }}
+                  className={`app-repository-select-toggle size-control-sm rounded-sm p-0 transition-colors ${
+                    isSelected
+                      ? 'bg-accent-tint text-accent-text'
+                      : 'text-tertiary hover:bg-fill-hover hover:text-foreground'
+                  }`}
+                  aria-label={isSelected ? (t('repositoryCard.deselect')) : (t('repositoryCard.select'))}
+                  aria-pressed={isSelected}
+                >
+                  {isSelected ? <SquareCheckBig className="size-4" /> : <Square className="size-4" />}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="top">
+                {isSelected ? (t('repositoryCard.deselect')) : (t('repositoryCard.select'))}
+              </TooltipContent>
+            </Tooltip>
           )}
         </div>
         </div>

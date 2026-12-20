@@ -93,7 +93,15 @@
     "unlock-categories": "Kategorien freischalten",
     "bulk-restore": "Batch-Wiederherstellung",
     "close-toolbar": "Symbolleiste schließen",
-    "click-again-to-confirm-v1": "Klicken Sie erneut, um zu bestätigen{{v1}}"
+    "click-again-to-confirm-v1": "Klicken Sie erneut, um zu bestätigen{{v1}}",
+    "action-unstar": "Stern entfernen",
+    "action-categorize": "Kategorisieren",
+    "action-ai-summary": "KI-Zusammenfassung",
+    "action-subscribe": "Releases abonnieren",
+    "action-unsubscribe": "Release-Abo beenden",
+    "action-lock-category": "Kategorien sperren",
+    "action-unlock-category": "Kategorien entsperren",
+    "action-restore": "Massenwiederherstellung"
   },
   "bulkCategorizeModal": {
     "categorization-failed": "Die Klassifizierung ist fehlgeschlagen",
@@ -289,7 +297,8 @@
     "loading-readme": "README wird geladen…",
     "default-readme": "Standard-README",
     "cycle-font-size": "Schriftgröße ändern",
-    "original": "Original"
+    "original": "Original",
+    "translate-to-target": "Auf Deutsch übersetzen"
   },
   "scrollToBottom": {
     "scroll-to-bottom": "nach unten scrollen"
@@ -520,7 +529,11 @@
     "what-s-new": "Aktualisierungen:",
     "download-now": "Jetzt herunterladen",
     "later": "Erinnerung später",
-    "dont-remind-again": "Nicht mehr daran erinnern"
+    "dont-remind-again": "Nicht mehr daran erinnern",
+    "error-network": "Der Update-Server konnte nicht erreicht werden. Prüfe deine Internetverbindung und versuche es erneut.",
+    "error-http": "Der Update-Server hat einen Fehler zurückgegeben. Bitte versuche es später erneut.",
+    "error-parse": "Der Update-Feed konnte nicht gelesen werden, da die Versionsdatei ungültig ist.",
+    "retry": "Erneut versuchen"
   },
   "updateNotificationBanner": {
     "new-version-available": "neue Version gefunden",
@@ -742,7 +755,8 @@
     "custom-categories": "Benutzerdefinierte Klassifizierung",
     "ai-service-configurations": "KI-Dienstkonfiguration",
     "webdav-configurations": "WebDAV-Konfiguration",
-    "release-subscriptions-sources-read-state": "Release-Abonnement, Quelle und Lesestatus"
+    "release-subscriptions-sources-read-state": "Release-Abonnement, Quelle und Lesestatus",
+    "configure-webdav": "WebDAV konfigurieren"
   },
   "categoryPanel": {
     "delete-custom-category": "Möchten Sie diese benutzerdefinierte Kategorie wirklich löschen?",
@@ -1021,7 +1035,28 @@
     "export-window-hour": "Letzte Stunde",
     "export-window-day": "Letzte 24 Stunden",
     "export-window-all": "Gesamter Zeitraum",
-    "network-ledger": "Netzwerkprotokoll"
+    "network-ledger": "Netzwerkprotokoll",
+    "tab-general": "Allgemein",
+    "tab-timing": "Laufzeit & Hinweise",
+    "tab-request-header": "Anfrage-Header",
+    "tab-request-body": "Anfrage-Body",
+    "tab-response-header": "Antwort-Header",
+    "tab-response-body": "Antwort-Body",
+    "event-sync": "Repos synchronisieren",
+    "event-ai-analysis": "KI-Analyse",
+    "event-ai-search": "KI-Suche",
+    "event-github-api": "GitHub API",
+    "event-trending": "Trends aktualisieren",
+    "event-release": "Releases aktualisieren",
+    "event-fork": "Forks aktualisieren",
+    "event-workflow": "Workflow ausführen",
+    "event-backend-sync": "Backend-Synchronisierung",
+    "event-webdav": "WebDAV-Sicherung",
+    "event-update": "App-Aktualisierung",
+    "event-store": "Datenspeicher",
+    "event-app": "Anwendung",
+    "event-error": "Fehler",
+    "event-other": "Sonstiges"
   },
   "generalPanel": {
     "general-settings": "Allgemeine Einstellungen",
@@ -1497,7 +1532,20 @@
     "platform-mac-linux": "macOS / Linux: In cloudflare-worker ./deploy.sh ausführen",
     "platform-windows": "Windows: In cloudflare-worker auf deploy.bat doppelklicken oder .\\deploy.ps1 ausführen",
     "worker-url-conflict": "Diese Vectorize-Worker-URL wird bereits vom Konto {{account}} verwendet. Bitte stellen Sie eine eigene Vectorize-Worker-URL für dieses Konto bereit.",
-    "worker-url-unsaved": "Speichern Sie die Worker-URL, bevor Sie den Index erstellen."
+    "worker-url-unsaved": "Speichern Sie die Worker-URL, bevor Sie den Index erstellen.",
+    "detected-dimensions-hint": "{{dimensions}} Dimensionen von {{model}} erkannt",
+    "complete-setup-to-enable-indexing": "Einrichtung abschließen, um die Indexierung zu aktivieren",
+    "prereq-missing-api-url": "API-URL fehlt",
+    "prereq-missing-model-name": "Modellname fehlt",
+    "prereq-missing-api-key": "API-Schlüssel fehlt",
+    "prereq-missing-worker-url": "Worker-URL fehlt",
+    "prereq-missing-auth-token": "Authentifizierungstoken fehlt",
+    "prereq-conflicting-worker-url": "Worker-URL steht im Konflikt mit Konto {{account}}",
+    "prereq-unsaved-changes": "Ungespeicherte Änderungen speichern",
+    "unsaved-changes": "Ungespeicherte Änderungen",
+    "all-changes-saved": "Alle Änderungen gespeichert",
+    "discard-changes": "Verwerfen",
+    "save-changes": "Änderungen speichern"
   },
   "webDAVPanel": {
     "webdav-configuration": "WebDAV-Konfiguration",
@@ -1599,5 +1647,9 @@
     "profile-conflict-webdav-warning": "Die synchronisierte WebDAV-Konfiguration steht in Konflikt mit einem anderen Konto ({{account}}). Verwenden Sie ein eigenes Unterverzeichnis, um Überschreibungen zu vermeiden.",
     "profile-conflict-vector-warning": "Die synchronisierte Vector-Search-Worker-URL steht in Konflikt mit einem anderen Konto ({{account}}). Verwenden Sie pro Konto eine eigene Worker-URL.",
     "dismiss": "Schließen"
+  },
+  "appShell": {
+    "loading": "Wird geladen…",
+    "sidebar-resizer": "Seitenleiste in der Größe ändern"
   }
 }

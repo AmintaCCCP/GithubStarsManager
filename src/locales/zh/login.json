@@ -66,6 +66,8 @@
     "hide-credential": "隐藏凭据",
     "token-permissions-fine-warning-summary": "细粒度 Token 会限制 Star 操作与 Star 列表同步。",
     "token-permissions-switch-to-classic-short": "切换到经典 Token",
-    "token-permissions-details": "详情"
+    "token-permissions-details": "详情",
+    "github-personal-access-token": "GitHub 个人访问令牌",
+    "api-key": "API 密钥"
   }
 }

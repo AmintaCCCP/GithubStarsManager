@@ -66,6 +66,8 @@
     "hide-credential": "Zugangsdaten ausblenden",
     "token-permissions-fine-warning-summary": "Fein abgestufte Token schränken Sterne und Star-Listen ein.",
     "token-permissions-switch-to-classic-short": "Zu Klassisch wechseln",
-    "token-permissions-details": "Einzelheiten"
+    "token-permissions-details": "Einzelheiten",
+    "github-personal-access-token": "Persönliches GitHub-Zugriffstoken",
+    "api-key": "API-Schlüssel"
   }
 }

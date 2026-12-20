@@ -1,4 +1,4 @@
-import { getDateFnsLocale, getIntlLocale } from '../i18n/format';
+import { formatDate, getDateFnsLocale, getIntlLocale } from '../i18n/format';
 import { useT } from "../i18n/useT";
 import type { AppLanguage } from '../i18n/languages';
 import React, { memo, useCallback, useContext, useMemo, useState, useEffect } from 'react';
@@ -36,7 +36,7 @@ const AssetUpdatedTime = ({ updatedAt, language }: { updatedAt?: string; languag
   const time = new Date(updatedAt).getTime();
   if (Number.isNaN(time)) return null;
   return (
-    <span title={new Date(time).toLocaleString()}>
+    <span title={formatDate(time, language, { dateStyle: 'medium', timeStyle: 'short' })}>
       {formatDistanceToNow(new Date(time), {
         addSuffix: true,
         locale: getDateFnsLocale(language),

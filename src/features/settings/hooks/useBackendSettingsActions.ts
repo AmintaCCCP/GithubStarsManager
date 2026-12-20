@@ -63,10 +63,14 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
   const [urlInput, setUrlInput] = useState(() => backend.configuredUrl?.replace(/\/api$/, '') || '');
   const [secretInput, setSecretInput] = useState(state.backendApiSecret || '');
 
-  const checkConnection = useCallback(async (syncToken: boolean, preferredUrl?: string) => {
+  const checkConnection = useCallback(async (syncToken: boolean, preferredUrl?: string, allowAutoDetect = false) => {
     setStatus('checking');
     try {
-      await backend.init(preferredUrl);
+      if (allowAutoDetect) {
+        await backend.init(preferredUrl, { allowAutoDetect: true });
+      } else {
+        await backend.init(preferredUrl);
+      }
       const healthData = await backend.checkHealth();
       if (healthData) {
         setStatus('connected');
@@ -94,9 +98,9 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
     }
     const previousUrl = backend.backendUrl;
     state.setBackendApiSecret(secretInput || null);
-    // With an address entered, probe exactly that URL; empty keeps the
-    // previous auto-detect behavior (remembered URL, else same-origin).
-    const connected = await checkConnection(false, trimmedUrl || undefined);
+    // With an address entered, probe exactly that URL; empty opts in to
+    // auto-detect (remembered URL, else same-origin/localhost) on manual test.
+    const connected = await checkConnection(false, trimmedUrl || undefined, !trimmedUrl);
     if (!connected) {
       await backend.init(previousUrl ?? undefined);
       toast(t('useBackendSettingsActions.backend-connection-failed-please-check-the-serve'), 'error');

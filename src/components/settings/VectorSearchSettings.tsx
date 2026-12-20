@@ -1,5 +1,6 @@
 
 import { TranslateFn } from '../../i18n/useT';
+import { formatDate, formatNumber, parseValidDate } from '../../i18n/format';
 import { Input } from '../ui/input';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
@@ -51,10 +52,11 @@ interface VectorSearchSettingsProps {
 
 export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t }) => {
   const {
-    embeddingConfigs, activeEmbeddingConfig, vectorSearchConfig, vectorSearchStatus,
+    language, embeddingConfigs, activeEmbeddingConfig, vectorSearchConfig, vectorSearchStatus,
     vectorIndexingState, addEmbeddingConfig, updateEmbeddingConfig,
     setActiveEmbeddingConfig, setVectorSearchConfig,
   } = useAppStore(useShallow((state) => ({
+    language: state.language,
     embeddingConfigs: state.embeddingConfigs,
     activeEmbeddingConfig: state.activeEmbeddingConfig,
     vectorSearchConfig: state.vectorSearchConfig,
@@ -68,43 +70,93 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
   const { toast } = useDialog();
   const {
     testingEmbedding, embeddingTestResult, testingWorker, workerTestResult,
-    incrementalTargetCount, testEmbedding, testWorker, rebuildIndex,
+    incrementalTargetCount, testEmbedding, resetEmbeddingTest, testWorker, rebuildIndex,
     incrementalIndex, abortIndexing,
   } = useVectorSearchActions();
 
   const activeConfig = embeddingConfigs.find((config) => config.id === activeEmbeddingConfig);
-  const [formApiType, setFormApiType] = useState<EmbeddingApiType>(activeConfig?.apiType || 'openai');
-  const [formBaseUrl, setFormBaseUrl] = useState(activeConfig?.baseUrl || '');
-  const [formApiKey, setFormApiKey] = useState(activeConfig?.apiKey || '');
-  const [formModel, setFormModel] = useState(activeConfig?.model || '');
-  const [formDimensions, setFormDimensions] = useState(
-    activeConfig?.dimensions || DEFAULT_EMBEDDING_DIMENSIONS.openai,
-  );
-  const [formDimensionsInput, setFormDimensionsInput] = useState(
-    String(activeConfig?.dimensions || DEFAULT_EMBEDDING_DIMENSIONS.openai),
-  );
+  const vectorLastSyncDate = parseValidDate(vectorSearchStatus?.lastSyncAt);
+  const savedApiType: EmbeddingApiType = activeConfig?.apiType || 'openai';
+  const savedBaseUrl = activeConfig?.baseUrl || '';
+  const savedApiKey = activeConfig?.apiKey || '';
+  const savedModel = activeConfig?.model || '';
+  const savedDimensions = activeConfig?.dimensions || DEFAULT_EMBEDDING_DIMENSIONS.openai;
+  const savedWorkerUrl = vectorSearchConfig.workerUrl || '';
+  const savedAuthToken = vectorSearchConfig.authToken || '';
+  const savedIndexMode: 'description' | 'readme' = vectorSearchConfig.indexMode || 'readme';
+  const savedReadmeMaxChars = vectorSearchConfig.readmeMaxChars || 6000;
+  const savedBatchSize = vectorSearchConfig.batchSize ?? 32;
+  const savedEmbedConcurrency = vectorSearchConfig.embedConcurrency ?? 1;
+  const savedSearchThreshold = vectorSearchConfig.searchThreshold ?? 0.35;
+  const savedSearchTopK = vectorSearchConfig.searchTopK ?? 30;
+  const savedEnableHyDE = vectorSearchConfig.enableHyDE ?? true;
+  const savedEnableReranking = vectorSearchConfig.enableReranking ?? true;
+
+  const [formApiType, setFormApiType] = useState<EmbeddingApiType>(savedApiType);
+  const [formBaseUrl, setFormBaseUrl] = useState(savedBaseUrl);
+  const [formApiKey, setFormApiKey] = useState(savedApiKey);
+  const [formModel, setFormModel] = useState(savedModel);
+  const [formDimensions, setFormDimensions] = useState(savedDimensions);
+  const [formDimensionsInput, setFormDimensionsInput] = useState(String(savedDimensions));
   const dimensionsInputRef = React.useRef<HTMLInputElement>(null);
   const [showApiKey, setShowApiKey] = useState(false);
-  const [formWorkerUrl, setFormWorkerUrl] = useState(vectorSearchConfig.workerUrl || '');
-  const [formAuthToken, setFormAuthToken] = useState(vectorSearchConfig.authToken || '');
+  const [formWorkerUrl, setFormWorkerUrl] = useState(savedWorkerUrl);
+  const [formAuthToken, setFormAuthToken] = useState(savedAuthToken);
   const [showAuthToken, setShowAuthToken] = useState(false);
-  const [formIndexMode, setFormIndexMode] = useState<'description' | 'readme'>(vectorSearchConfig.indexMode || 'readme');
-  const [formReadmeMaxChars, setFormReadmeMaxChars] = useState(vectorSearchConfig.readmeMaxChars || 6000);
-  const [formReadmeMaxCharsInput, setFormReadmeMaxCharsInput] = useState(String(vectorSearchConfig.readmeMaxChars || 6000));
-  const [formBatchSize, setFormBatchSize] = useState(vectorSearchConfig.batchSize ?? 32);
-  const [formBatchSizeInput, setFormBatchSizeInput] = useState(String(vectorSearchConfig.batchSize ?? 32));
-  const [formEmbedConcurrency, setFormEmbedConcurrency] = useState(vectorSearchConfig.embedConcurrency ?? 1);
-  const [formEmbedConcurrencyInput, setFormEmbedConcurrencyInput] = useState(String(vectorSearchConfig.embedConcurrency ?? 1));
-  const [formSearchThreshold, setFormSearchThreshold] = useState(vectorSearchConfig.searchThreshold ?? 0.35);
-  const [formSearchTopK, setFormSearchTopK] = useState(vectorSearchConfig.searchTopK ?? 30);
-  const [formSearchTopKInput, setFormSearchTopKInput] = useState(String(vectorSearchConfig.searchTopK ?? 30));
-  const [formEnableHyDE, setFormEnableHyDE] = useState(vectorSearchConfig.enableHyDE ?? true);
-  const [formEnableReranking, setFormEnableReranking] = useState(vectorSearchConfig.enableReranking ?? true);
-  const [embeddingSaved, setEmbeddingSaved] = useState(false);
-  const [workerSaved, setWorkerSaved] = useState(false);
+  const [formIndexMode, setFormIndexMode] = useState<'description' | 'readme'>(savedIndexMode);
+  const [formReadmeMaxChars, setFormReadmeMaxChars] = useState(savedReadmeMaxChars);
+  const [formReadmeMaxCharsInput, setFormReadmeMaxCharsInput] = useState(String(savedReadmeMaxChars));
+  const [formBatchSize, setFormBatchSize] = useState(savedBatchSize);
+  const [formBatchSizeInput, setFormBatchSizeInput] = useState(String(savedBatchSize));
+  const [formEmbedConcurrency, setFormEmbedConcurrency] = useState(savedEmbedConcurrency);
+  const [formEmbedConcurrencyInput, setFormEmbedConcurrencyInput] = useState(String(savedEmbedConcurrency));
+  const [formSearchThreshold, setFormSearchThreshold] = useState(savedSearchThreshold);
+  const [formSearchTopK, setFormSearchTopK] = useState(savedSearchTopK);
+  const [formSearchTopKInput, setFormSearchTopKInput] = useState(String(savedSearchTopK));
+  const [formEnableHyDE, setFormEnableHyDE] = useState(savedEnableHyDE);
+  const [formEnableReranking, setFormEnableReranking] = useState(savedEnableReranking);
+  const [settingsSaved, setSettingsSaved] = useState(false);
+  const [detectingDimensions, setDetectingDimensions] = useState(false);
+  const [detectError, setDetectError] = useState<string | null>(null);
+  const [detectedInfo, setDetectedInfo] = useState<{ dimensions: number; model: string } | null>(null);
+  const [lastEmbeddingProbeSource, setLastEmbeddingProbeSource] = useState<'test' | 'detect' | null>(null);
   const [showDeployGuide, setShowDeployGuide] = useState(false);
+  const saveTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isMountedRef = React.useRef(true);
+  const probeEpochRef = React.useRef(0);
+  const previousActiveEmbeddingConfigRef = React.useRef(activeEmbeddingConfig);
+
+  // Invalidate pending probes whenever a value that determines the embedding
+  // response changes. Late responses must not apply to a different draft.
+  const invalidateEmbeddingProbe = React.useCallback(() => {
+    probeEpochRef.current += 1;
+    setDetectingDimensions(false);
+    setDetectError(null);
+    setDetectedInfo(null);
+    setLastEmbeddingProbeSource(null);
+    resetEmbeddingTest();
+  }, [resetEmbeddingTest]);
+
+  const clearSaveTimer = React.useCallback(() => {
+    if (saveTimerRef.current !== null) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+  }, []);
 
   React.useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      clearSaveTimer();
+    };
+  }, [clearSaveTimer]);
+
+  React.useEffect(() => {
+    if (previousActiveEmbeddingConfigRef.current !== activeEmbeddingConfig) {
+      previousActiveEmbeddingConfigRef.current = activeEmbeddingConfig;
+      invalidateEmbeddingProbe();
+    }
     if (activeConfig) {
       setFormApiType(activeConfig.apiType);
       setFormBaseUrl(activeConfig.baseUrl);
@@ -113,24 +165,72 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
       setFormDimensions(activeConfig.dimensions);
       setFormDimensionsInput(String(activeConfig.dimensions));
     }
-  }, [activeConfig]);
+  }, [activeConfig, activeEmbeddingConfig, invalidateEmbeddingProbe]);
   React.useEffect(() => {
-    setFormWorkerUrl(vectorSearchConfig.workerUrl);
-    setFormAuthToken(vectorSearchConfig.authToken);
-  }, [vectorSearchConfig.workerUrl, vectorSearchConfig.authToken]);
+    setFormWorkerUrl(vectorSearchConfig.workerUrl || '');
+    setFormAuthToken(vectorSearchConfig.authToken || '');
+    setFormIndexMode(vectorSearchConfig.indexMode || 'readme');
+    const nextReadmeMaxChars = vectorSearchConfig.readmeMaxChars || 6000;
+    setFormReadmeMaxChars(nextReadmeMaxChars);
+    setFormReadmeMaxCharsInput(String(nextReadmeMaxChars));
+    const nextBatchSize = vectorSearchConfig.batchSize ?? 32;
+    setFormBatchSize(nextBatchSize);
+    setFormBatchSizeInput(String(nextBatchSize));
+    const nextEmbedConcurrency = vectorSearchConfig.embedConcurrency ?? 1;
+    setFormEmbedConcurrency(nextEmbedConcurrency);
+    setFormEmbedConcurrencyInput(String(nextEmbedConcurrency));
+    setFormSearchThreshold(vectorSearchConfig.searchThreshold ?? 0.35);
+    const nextSearchTopK = vectorSearchConfig.searchTopK ?? 30;
+    setFormSearchTopK(nextSearchTopK);
+    setFormSearchTopKInput(String(nextSearchTopK));
+    setFormEnableHyDE(vectorSearchConfig.enableHyDE ?? true);
+    setFormEnableReranking(vectorSearchConfig.enableReranking ?? true);
+  }, [
+    vectorSearchConfig.workerUrl,
+    vectorSearchConfig.authToken,
+    vectorSearchConfig.indexMode,
+    vectorSearchConfig.readmeMaxChars,
+    vectorSearchConfig.batchSize,
+    vectorSearchConfig.embedConcurrency,
+    vectorSearchConfig.searchThreshold,
+    vectorSearchConfig.searchTopK,
+    vectorSearchConfig.enableHyDE,
+    vectorSearchConfig.enableReranking,
+  ]);
 
-  const handleSaveEmbeddingConfig = () => {
-    const configData = { name: `${formApiType} Embedding`, apiType: formApiType, baseUrl: formBaseUrl, apiKey: formApiKey, model: formModel, dimensions: formDimensions };
-    if (activeConfig) updateEmbeddingConfig(activeConfig.id, configData);
-    else {
-      const id = `emb_${Date.now()}`;
-      addEmbeddingConfig({ ...configData, id, isActive: true });
-      setActiveEmbeddingConfig(id);
-    }
-    setEmbeddingSaved(true);
-    setTimeout(() => setEmbeddingSaved(false), 2000);
+  const parseDraftInt = (raw: string, fallback: number, min: number, max?: number): number => {
+    const trimmed = raw.trim();
+    const numeric = Number(trimmed);
+    if (trimmed === '' || !Number.isInteger(numeric)) return fallback;
+    let clamped = Math.max(min, numeric);
+    if (max !== undefined) clamped = Math.min(max, clamped);
+    return clamped;
   };
-  const handleSaveWorkerConfig = () => {
+
+  const isDirty = (
+    formApiType !== savedApiType
+    || formBaseUrl !== savedBaseUrl
+    || formApiKey !== savedApiKey
+    || formModel !== savedModel
+    || formDimensions !== savedDimensions
+    || formDimensionsInput !== String(savedDimensions)
+    || formWorkerUrl !== savedWorkerUrl
+    || formAuthToken !== savedAuthToken
+    || formIndexMode !== savedIndexMode
+    || formReadmeMaxChars !== savedReadmeMaxChars
+    || formReadmeMaxCharsInput !== String(savedReadmeMaxChars)
+    || formBatchSize !== savedBatchSize
+    || formBatchSizeInput !== String(savedBatchSize)
+    || formEmbedConcurrency !== savedEmbedConcurrency
+    || formEmbedConcurrencyInput !== String(savedEmbedConcurrency)
+    || formSearchThreshold !== savedSearchThreshold
+    || formSearchTopK !== savedSearchTopK
+    || formSearchTopKInput !== String(savedSearchTopK)
+    || formEnableHyDE !== savedEnableHyDE
+    || formEnableReranking !== savedEnableReranking
+  );
+
+  const handleSaveAll = () => {
     if (formWorkerUrl.trim()) {
       const conflict = findConflictingVectorProfile(formWorkerUrl);
       if (conflict) {
@@ -143,24 +243,191 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
         return;
       }
     }
+
+    const nextDimensions = parseDraftInt(
+      formDimensionsInput,
+      DEFAULT_EMBEDDING_DIMENSIONS[formApiType],
+      1,
+    );
+    const nextReadmeMaxChars = parseDraftInt(formReadmeMaxCharsInput, 6000, 500, 20000);
+    const nextBatchSize = parseDraftInt(formBatchSizeInput, 32, 1, 128);
+    const nextEmbedConcurrency = parseDraftInt(formEmbedConcurrencyInput, 1, 1, 8);
+    const nextSearchTopK = parseDraftInt(formSearchTopKInput, 30, 5, 50);
+
+    setFormDimensions(nextDimensions);
+    setFormDimensionsInput(String(nextDimensions));
+    setFormReadmeMaxChars(nextReadmeMaxChars);
+    setFormReadmeMaxCharsInput(String(nextReadmeMaxChars));
+    setFormBatchSize(nextBatchSize);
+    setFormBatchSizeInput(String(nextBatchSize));
+    setFormEmbedConcurrency(nextEmbedConcurrency);
+    setFormEmbedConcurrencyInput(String(nextEmbedConcurrency));
+    setFormSearchTopK(nextSearchTopK);
+    setFormSearchTopKInput(String(nextSearchTopK));
+
+    const configData = {
+      name: `${formApiType} Embedding`,
+      apiType: formApiType,
+      baseUrl: formBaseUrl,
+      apiKey: formApiKey,
+      model: formModel,
+      dimensions: nextDimensions,
+    };
+    let savedEmbeddingId = activeConfig?.id || activeEmbeddingConfig || '';
+    if (activeConfig) {
+      updateEmbeddingConfig(activeConfig.id, configData);
+    } else {
+      const id = `emb_${Date.now()}`;
+      addEmbeddingConfig({ ...configData, id, isActive: true });
+      setActiveEmbeddingConfig(id);
+      savedEmbeddingId = id;
+    }
+
     setVectorSearchConfig({
-      workerUrl: formWorkerUrl, authToken: formAuthToken, embeddingConfigId: activeEmbeddingConfig || '',
-      indexMode: formIndexMode, readmeMaxChars: formReadmeMaxChars, searchThreshold: formSearchThreshold,
-      searchTopK: formSearchTopK, enableHyDE: formEnableHyDE, enableReranking: formEnableReranking,
-      batchSize: formBatchSize, embedConcurrency: formEmbedConcurrency,
+      workerUrl: formWorkerUrl,
+      authToken: formAuthToken,
+      embeddingConfigId: savedEmbeddingId,
+      indexMode: formIndexMode,
+      readmeMaxChars: nextReadmeMaxChars,
+      searchThreshold: formSearchThreshold,
+      searchTopK: nextSearchTopK,
+      enableHyDE: formEnableHyDE,
+      enableReranking: formEnableReranking,
+      batchSize: nextBatchSize,
+      embedConcurrency: nextEmbedConcurrency,
     });
-    setWorkerSaved(true);
-    setTimeout(() => setWorkerSaved(false), 2000);
+
+    clearSaveTimer();
+    setSettingsSaved(true);
+    saveTimerRef.current = setTimeout(() => {
+      saveTimerRef.current = null;
+      if (isMountedRef.current) {
+        setSettingsSaved(false);
+      }
+    }, 2000);
   };
+
+  const handleDiscardChanges = () => {
+    clearSaveTimer();
+    setSettingsSaved(false);
+    invalidateEmbeddingProbe();
+    setFormApiType(savedApiType);
+    setFormBaseUrl(savedBaseUrl);
+    setFormApiKey(savedApiKey);
+    setFormModel(savedModel);
+    setFormDimensions(savedDimensions);
+    setFormDimensionsInput(String(savedDimensions));
+    setFormWorkerUrl(savedWorkerUrl);
+    setFormAuthToken(savedAuthToken);
+    setFormIndexMode(savedIndexMode);
+    setFormReadmeMaxChars(savedReadmeMaxChars);
+    setFormReadmeMaxCharsInput(String(savedReadmeMaxChars));
+    setFormBatchSize(savedBatchSize);
+    setFormBatchSizeInput(String(savedBatchSize));
+    setFormEmbedConcurrency(savedEmbedConcurrency);
+    setFormEmbedConcurrencyInput(String(savedEmbedConcurrency));
+    setFormSearchThreshold(savedSearchThreshold);
+    setFormSearchTopK(savedSearchTopK);
+    setFormSearchTopKInput(String(savedSearchTopK));
+    setFormEnableHyDE(savedEnableHyDE);
+    setFormEnableReranking(savedEnableReranking);
+  };
+
   const draft = () => ({ apiType: formApiType, baseUrl: formBaseUrl, apiKey: formApiKey, model: formModel, dimensions: formDimensions, workerUrl: formWorkerUrl, authToken: formAuthToken, indexMode: formIndexMode, readmeMaxChars: formReadmeMaxChars, batchSize: formBatchSize, embedConcurrency: formEmbedConcurrency });
-  const handleTestEmbedding = () => testEmbedding(draft());
+  const handleTestEmbedding = () => {
+    probeEpochRef.current += 1;
+    setDetectingDimensions(false);
+    setDetectedInfo(null);
+    setLastEmbeddingProbeSource('test');
+    setDetectError(null);
+    return testEmbedding(draft());
+  };
+  const canAutoDetect = Boolean(
+    !detectingDimensions
+    && !testingEmbedding
+    && formBaseUrl.trim()
+    && formModel.trim()
+    && (formApiType === 'ollama' || formApiKey.trim()),
+  );
+  const handleAutoDetect = async () => {
+    if (!canAutoDetect) return;
+    const epoch = ++probeEpochRef.current;
+    setDetectingDimensions(true);
+    setDetectError(null);
+    setDetectedInfo(null);
+    setLastEmbeddingProbeSource('detect');
+    try {
+      const result = await testEmbedding({
+        apiType: formApiType,
+        baseUrl: formBaseUrl,
+        apiKey: formApiKey,
+        model: formModel,
+        dimensions: formDimensions,
+      });
+      if (!isMountedRef.current || epoch !== probeEpochRef.current) return;
+      if (result.success && result.dimensions > 0) {
+        setFormDimensions(result.dimensions);
+        setFormDimensionsInput(String(result.dimensions));
+        setDetectedInfo({ dimensions: result.dimensions, model: formModel.trim() });
+        dimensionsInputRef.current?.focus();
+        dimensionsInputRef.current?.select();
+      } else {
+        setDetectError(result.error || t('vectorSearchSettings.connection-failed'));
+      }
+    } finally {
+      if (isMountedRef.current && epoch === probeEpochRef.current) {
+        setDetectingDimensions(false);
+      }
+    }
+  };
   const handleTestWorker = () => testWorker({ workerUrl: formWorkerUrl, authToken: formAuthToken });
   const handleRebuildIndex = () => rebuildIndex(draft());
   const handleIncrementalIndex = () => incrementalIndex(draft());
   const handleAbortIndexing = () => abortIndexing();
   const { isIndexing, phase, phaseDone, phaseTotal, result: indexResult } = vectorIndexingState;
-  const hasWorkerUrlConflict = Boolean(formWorkerUrl.trim() && findConflictingVectorProfile(formWorkerUrl));
-  const isConfigComplete = !!(activeConfig && formBaseUrl && formModel && (formApiType === 'ollama' || formApiKey) && formWorkerUrl && formAuthToken && !hasWorkerUrlConflict);
+  const draftWorkerConflict = formWorkerUrl.trim() ? findConflictingVectorProfile(formWorkerUrl) : null;
+  const savedWorkerConflict = savedWorkerUrl.trim() ? findConflictingVectorProfile(savedWorkerUrl) : null;
+  const workerConflict = draftWorkerConflict || savedWorkerConflict;
+  const isSavedConfigComplete = Boolean(
+    activeConfig
+    && activeConfig.baseUrl.trim()
+    && activeConfig.model.trim()
+    && (activeConfig.apiType === 'ollama' || activeConfig.apiKey.trim())
+    && savedWorkerUrl.trim()
+    && savedAuthToken.trim()
+    && !savedWorkerConflict,
+  );
+  const canIndex = isSavedConfigComplete && !isDirty && !draftWorkerConflict;
+  const indexingPrerequisites: Array<{ key: string; label: string; isConflict?: boolean }> = [];
+  if (!canIndex) {
+    if (!formBaseUrl.trim()) {
+      indexingPrerequisites.push({ key: 'api-url', label: t('vectorSearchSettings.prereq-missing-api-url') });
+    }
+    if (!formModel.trim()) {
+      indexingPrerequisites.push({ key: 'model-name', label: t('vectorSearchSettings.prereq-missing-model-name') });
+    }
+    if (formApiType !== 'ollama' && !formApiKey.trim()) {
+      indexingPrerequisites.push({ key: 'api-key', label: t('vectorSearchSettings.prereq-missing-api-key') });
+    }
+    if (!formWorkerUrl.trim()) {
+      indexingPrerequisites.push({ key: 'worker-url', label: t('vectorSearchSettings.prereq-missing-worker-url') });
+    }
+    if (!formAuthToken.trim()) {
+      indexingPrerequisites.push({ key: 'auth-token', label: t('vectorSearchSettings.prereq-missing-auth-token') });
+    }
+    if (workerConflict) {
+      indexingPrerequisites.push({
+        key: 'worker-conflict',
+        label: t('vectorSearchSettings.prereq-conflicting-worker-url', {
+          account: workerConflict.login || workerConflict.id,
+        }),
+        isConflict: true,
+      });
+    }
+    if (isDirty) {
+      indexingPrerequisites.push({ key: 'unsaved', label: t('vectorSearchSettings.prereq-unsaved-changes') });
+    }
+  }
 
   return (
     <SettingsPageStack>
@@ -191,7 +458,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
               variant="primary"
               size="md"
               onClick={handleRebuildIndex}
-              disabled={isIndexing || !isConfigComplete}
+              disabled={isIndexing || !canIndex}
             >
               {isIndexing ? <LoaderCircle className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
               <span>{t('vectorSearchSettings.rebuild-vector-index')}</span>
@@ -201,7 +468,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
               variant="outline"
               size="md"
               onClick={handleIncrementalIndex}
-              disabled={isIndexing || !isConfigComplete || incrementalTargetCount === 0}
+              disabled={isIndexing || !canIndex || incrementalTargetCount === 0}
             >
               {isIndexing ? <LoaderCircle className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
               <span>{t('vectorSearchSettings.incremental-index')}</span>
@@ -221,6 +488,39 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
               </Button>
             )}
           </div>
+
+          {!isIndexing && !canIndex && indexingPrerequisites.length > 0 && (
+            <>
+              <SettingsDivider />
+              <div className="px-3.5 py-3">
+                <SettingsNotice tone="neutral" className="flex-col gap-2">
+                  <p className="text-label font-medium text-foreground">
+                    {t('vectorSearchSettings.complete-setup-to-enable-indexing')}
+                  </p>
+                  <ul className="mt-2 space-y-1.5" aria-label={t('vectorSearchSettings.complete-setup-to-enable-indexing')}>
+                    {indexingPrerequisites.map((item) => (
+                      <li key={item.key} className="flex items-center gap-2 text-label-sm">
+                        {item.isConflict ? (
+                          <CircleX className="size-3.5 shrink-0 text-destructive" aria-hidden="true" />
+                        ) : (
+                          <span className="flex size-3.5 shrink-0 items-center justify-center" aria-hidden="true">
+                            <span
+                              className={`size-1.5 rounded-full ${
+                                item.key === 'unsaved' ? 'bg-warning' : 'bg-current text-tertiary'
+                              }`}
+                            />
+                          </span>
+                        )}
+                        <span className={item.isConflict ? 'text-destructive' : 'text-secondary'}>
+                          {item.label}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </SettingsNotice>
+              </div>
+            </>
+          )}
 
           {isIndexing && phaseTotal > 0 && (
             <>
@@ -278,6 +578,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
                       setFormApiType(apiType);
                       setFormDimensions(dimensions);
                       setFormDimensionsInput(String(dimensions));
+                      invalidateEmbeddingProbe();
                     }}
                     aria-pressed={isSelected}
                   >
@@ -296,7 +597,10 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
               id="embedding-api-url"
               type="text"
               value={formBaseUrl}
-              onChange={(e) => setFormBaseUrl(e.target.value)}
+              onChange={(e) => {
+                setFormBaseUrl(e.target.value);
+                invalidateEmbeddingProbe();
+              }}
               placeholder={
                 formApiType === 'openai'
                   ? 'https://api.openai.com'
@@ -322,7 +626,10 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
                 id="embedding-api-key"
                 type={showApiKey ? 'text' : 'password'}
                 value={formApiKey}
-                onChange={(e) => setFormApiKey(e.target.value)}
+                onChange={(e) => {
+                  setFormApiKey(e.target.value);
+                  invalidateEmbeddingProbe();
+                }}
                 placeholder={formApiType === 'ollama' ? t('vectorSearchSettings.optional') : 'sk-xxx'}
                 className="pr-9"
               />
@@ -352,7 +659,10 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
               id="embedding-model"
               type="text"
               value={formModel}
-              onChange={(e) => setFormModel(e.target.value)}
+              onChange={(e) => {
+                setFormModel(e.target.value);
+                invalidateEmbeddingProbe();
+              }}
               placeholder={
                 formApiType === 'openai'
                   ? 'text-embedding-3-small'
@@ -375,7 +685,10 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
                 ref={dimensionsInputRef}
                 min={1}
                 draftValue={formDimensionsInput}
-                onDraftChange={setFormDimensionsInput}
+                onDraftChange={(raw) => {
+                  setFormDimensionsInput(raw);
+                  invalidateEmbeddingProbe();
+                }}
                 onDraftCommit={(parsed) => {
                   const dimensions = parsed !== null && parsed > 0 ? parsed : DEFAULT_EMBEDDING_DIMENSIONS[formApiType];
                   setFormDimensions(dimensions);
@@ -387,17 +700,33 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
                 type="button"
                 variant="outline"
                 size="lg"
-                onClick={() => {
-                  const dim = DEFAULT_EMBEDDING_DIMENSIONS[formApiType];
-                  setFormDimensions(dim);
-                  setFormDimensionsInput(String(dim));
-                  dimensionsInputRef.current?.focus();
-                  dimensionsInputRef.current?.select();
-                }}
+                onClick={handleAutoDetect}
+                disabled={!canAutoDetect}
               >
-                {t('vectorSearchSettings.auto-detect')}
+                {detectingDimensions ? (
+                  <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                ) : detectedInfo ? (
+                  <CircleCheckBig className="size-3.5 text-status-green" aria-hidden="true" />
+                ) : null}
+                <span>{t('vectorSearchSettings.auto-detect')}</span>
               </Button>
             </div>
+            {detectedInfo && (
+              <p className="mt-1.5 text-label-sm text-secondary">
+                {t('vectorSearchSettings.detected-dimensions-hint', {
+                  dimensions: detectedInfo.dimensions,
+                  model: detectedInfo.model,
+                })}
+              </p>
+            )}
+            {detectError && (
+              <Alert variant="destructive" className="mt-2.5">
+                <CircleX className="size-4" aria-hidden="true" />
+                <AlertDescription>
+                  {t('vectorSearchSettings.connection-failed-detail', { error: detectError })}
+                </AlertDescription>
+              </Alert>
+            )}
             <SettingsNotice tone="neutral" className="mt-2.5">
               {t('vectorSearchSettings.must-match-vectorize-index-dimensions')}
             </SettingsNotice>
@@ -409,22 +738,18 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
               variant="primary"
               size="md"
               onClick={handleTestEmbedding}
-              disabled={testingEmbedding || !formBaseUrl || !formModel}
+              disabled={testingEmbedding || detectingDimensions || !formBaseUrl.trim() || !formModel.trim()}
             >
-              {testingEmbedding ? <LoaderCircle className="size-4 animate-spin" /> : <Zap className="size-4" />}
+              {testingEmbedding && lastEmbeddingProbeSource === 'test' ? (
+                <LoaderCircle className="size-4 animate-spin" />
+              ) : (
+                <Zap className="size-4" />
+              )}
               <span>{t('vectorSearchSettings.test-embedding-connection')}</span>
-            </Button>
-            <Button
-              type="button"
-              onClick={handleSaveEmbeddingConfig}
-              variant={embeddingSaved ? 'primary' : 'outline'}
-              size="md"
-            >
-              {embeddingSaved ? `✓ ${t('vectorSearchSettings.saved')}` : t('vectorSearchSettings.save-config')}
             </Button>
           </div>
 
-          {embeddingTestResult && (
+          {lastEmbeddingProbeSource === 'test' && embeddingTestResult && (
             <Alert variant={embeddingTestResult.success ? 'default' : 'destructive'}>
               {embeddingTestResult.success ? <CircleCheckBig className="size-4" aria-hidden="true" /> : <CircleX className="size-4" aria-hidden="true" />}
               <AlertDescription>
@@ -533,7 +858,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
                 title={t('vectorSearchSettings.indexed-vectors')}
               >
                 <span className="text-label font-medium text-foreground tabular-nums">
-                  {vectorSearchStatus.vectorCount.toLocaleString()}
+                  {formatNumber(vectorSearchStatus.vectorCount, language)}
                 </span>
               </SettingsRow>
             </>
@@ -546,12 +871,12 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
                 title={t('vectorSearchSettings.vector-dimensions-2')}
               >
                 <span className="text-label font-medium text-foreground tabular-nums">
-                  {vectorSearchStatus.dimensions.toLocaleString()}
+                  {formatNumber(vectorSearchStatus.dimensions, language)}
                 </span>
               </SettingsRow>
             </>
           )}
-          {vectorSearchStatus?.lastSyncAt && (
+          {vectorLastSyncDate && (
             <>
               <SettingsDivider />
               <SettingsRow
@@ -559,7 +884,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
                 title={t('vectorSearchSettings.last-sync')}
               >
                 <span className="text-label-sm text-secondary tabular-nums">
-                  {new Date(vectorSearchStatus.lastSyncAt).toLocaleString()}
+                  {formatDate(vectorLastSyncDate, language, { dateStyle: 'medium', timeStyle: 'short' })}
                 </span>
               </SettingsRow>
             </>
@@ -680,17 +1005,6 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
               </p>
             </div>
           </div>
-
-          <div>
-            <Button
-              type="button"
-              onClick={handleSaveWorkerConfig}
-              variant={workerSaved ? 'primary' : 'outline'}
-              size="md"
-            >
-              {workerSaved ? `✓ ${t('vectorSearchSettings.saved')}` : t('vectorSearchSettings.save-index-config')}
-            </Button>
-          </div>
         </SettingsCard>
       </SettingsSection>
 
@@ -761,17 +1075,6 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
               aria-label={t('vectorSearchSettings.llm-semantic-reranking')}
             />
           </SettingsRow>
-          <SettingsDivider />
-          <div className="px-3.5 py-3">
-            <Button
-              type="button"
-              onClick={handleSaveWorkerConfig}
-              variant={workerSaved ? 'primary' : 'outline'}
-              size="md"
-            >
-              {workerSaved ? `✓ ${t('vectorSearchSettings.saved')}` : t('vectorSearchSettings.save-search-parameters')}
-            </Button>
-          </div>
         </SettingsCard>
       </SettingsSection>
 
@@ -962,6 +1265,54 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
           </div>
         </SettingsCard>
       </SettingsSection>
+
+      <div
+        role="region"
+        aria-label={t('vectorSearchSettings.save-changes')}
+        className="sticky bottom-0 z-20 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-subtle bg-raised/95 px-4 py-3 shadow-elev-2 backdrop-blur-md"
+      >
+        <div className="flex items-center gap-2 text-label">
+          {isDirty ? (
+            <>
+              <span className="size-2 shrink-0 rounded-full bg-warning" aria-hidden="true" />
+              <span className="font-medium text-warning">
+                {t('vectorSearchSettings.unsaved-changes')}
+              </span>
+            </>
+          ) : settingsSaved ? (
+            <>
+              <CircleCheckBig className="size-4 shrink-0 text-status-green" aria-hidden="true" />
+              <span className="font-medium text-status-green">
+                {t('vectorSearchSettings.saved')}
+              </span>
+            </>
+          ) : (
+            <span className="text-secondary">
+              {t('vectorSearchSettings.all-changes-saved')}
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="md"
+            onClick={handleDiscardChanges}
+            disabled={!isDirty}
+          >
+            {t('vectorSearchSettings.discard-changes')}
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            size="md"
+            onClick={handleSaveAll}
+            disabled={!isDirty}
+          >
+            {t('vectorSearchSettings.save-changes')}
+          </Button>
+        </div>
+      </div>
     </SettingsPageStack>
   );
 };

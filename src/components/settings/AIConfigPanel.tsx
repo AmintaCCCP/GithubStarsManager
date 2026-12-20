@@ -1,5 +1,6 @@
 
 import { TranslateFn } from '../../i18n/useT';
+import { resolvePromptTemplateLang } from '../../i18n/aiLanguage';
 import { i18n } from '../../i18n';
 import { Textarea } from '../ui/textarea';
 import { Input } from '../ui/input';
@@ -412,7 +413,7 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
   };
 
   const defaultPrompt = useMemo(() => {
-    if (language === 'zh') {
+    if (resolvePromptTemplateLang(language) === 'zh') {
       return `请分析以下GitHub仓库信息，并只输出合法JSON对象。不要输出思考过程、Markdown、代码块标记、解释或任何额外文本。
 
 要求：

@@ -1,1 +1,31 @@
-{}
+{
+  "connectionTest": {
+    "status": {
+      "400": "Requisição inválida",
+      "401": "Chave de API inválida ou expirada",
+      "403": "Acesso negado — sem permissão",
+      "404": "Endpoint da API ou modelo não encontrado",
+      "408": "Tempo limite da requisição esgotado",
+      "429": "Limite de requisições excedido",
+      "500": "Erro interno do servidor",
+      "502": "Gateway inválido",
+      "503": "Serviço indisponível",
+      "504": "Tempo limite do gateway esgotado",
+      "unknown": "Erro desconhecido"
+    },
+    "suggestion": {
+      "auth": "Verifique se a chave de API está correta ou se expirou",
+      "timeout": "Tempo limite esgotado; tente novamente mais tarde ou verifique a rede",
+      "server": "Erro no servidor; tente novamente mais tarde ou contate o provedor",
+      "unknown": "Verifique o endpoint da API, o nome do modelo e os parâmetros da requisição"
+    },
+    "invalid-protocol": "Protocolo inválido, use http:// ou https://",
+    "success": "Conexão bem-sucedida",
+    "no-content": "Nenhum conteúdo recebido",
+    "http-error": "HTTP {{statusCode}} - {{meaning}}\nSugestão: {{suggestion}}",
+    "timeout": "Tempo limite de conexão ({{seconds}}s). Verifique: 1. Conexão de rede 2. Endpoint da API 3. Tempo de resposta do servidor",
+    "network-failed": "Falha na conexão de rede. Verifique: 1. Conexão de rede 2. Endpoint da API 3. Firewall ou configurações de proxy",
+    "failed": "Falha na conexão: {{error}}\nVerifique o endpoint da API, a chave de API e o nome do modelo",
+    "unknown-error": "Erro desconhecido"
+  }
+}

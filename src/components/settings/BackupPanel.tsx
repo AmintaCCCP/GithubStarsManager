@@ -1,10 +1,12 @@
 import { TranslateFn } from '../../i18n/useT';
+import { formatDate, parseValidDate } from '../../i18n/format';
 import { Button } from '../ui/button';
 import React from 'react';
 import { Download, Upload, RefreshCw, CircleAlert, Clock } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
 import { IncludeKeysToggle } from './IncludeKeysToggle';
 import { useBackupActions } from '../../features/settings/hooks/useBackupActions';
+import { navigateToSettingsTab } from '../../utils/settingsNavigation';
 import {
   SettingsCard,
   SettingsDivider,
@@ -20,12 +22,29 @@ interface BackupPanelProps {
 
 export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
   const lastBackup = useAppStore((state) => state.lastBackup);
+  const lastBackupDate = parseValidDate(lastBackup);
+  const language = useAppStore((state) => state.language);
   const { activeConfig, isBackingUp, isRestoring, backup, restore } = useBackupActions();
 
   return (
     <SettingsPageStack>
       {!activeConfig && (
-        <SettingsNotice tone="warning" icon={<CircleAlert />}>
+        <SettingsNotice
+          tone="warning"
+          icon={<CircleAlert />}
+          role="alert"
+          action={
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => navigateToSettingsTab('webdav')}
+              className="whitespace-nowrap"
+            >
+              {t('backupPanel.configure-webdav')}
+            </Button>
+          }
+        >
           <p className="font-medium text-foreground">
             {t('backupPanel.please-configure-and-activate-webdav-service-fir')}
           </p>
@@ -36,19 +55,19 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
       )}
 
       <SettingsSection title={t('backupPanel.backup-restore')}>
-        <IncludeKeysToggle t={t} />
+        <IncludeKeysToggle t={t} disabled={!activeConfig} />
       </SettingsSection>
 
       <SettingsSection>
         <SettingsCard>
-          {lastBackup && (
+          {lastBackupDate && (
             <>
               <SettingsRow
                 icon={<Clock />}
                 title={t('backupPanel.last-backup')}
               >
                 <span className="text-label-sm text-secondary tabular-nums">
-                  {new Date(lastBackup).toLocaleString()}
+                  {formatDate(lastBackupDate, language, { dateStyle: 'medium', timeStyle: 'short' })}
                 </span>
               </SettingsRow>
               <SettingsDivider />

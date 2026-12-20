@@ -37,6 +37,59 @@ export const isLegacySyntheticIdRecord = (repo: Pick<Repository, 'id'>): boolean
 /** 身份判定所需的入参形状。 */
 export type RepositoryIdentity = Pick<Repository, 'id' | 'full_name'>;
 
+/** 归一化仓库 full_name（去首尾空白并转小写），用于发现页键与未补全条目匹配。 */
+export const normalizeRepositoryFullName = (fullName?: string | null): string =>
+  typeof fullName === 'string' ? fullName.trim().toLowerCase() : '';
+
+/**
+ * 发现页列表行的稳定 React key：优先使用归一化 full_name，
+ * 避免未补全的 Trending 条目全部共享 id: 0 时发生键冲突；
+ * 仅在 full_name 为空时回退到有效 id 或索引。
+ */
+export const getDiscoveryRepoKey = (
+  repo: RepositoryIdentity,
+  index?: number,
+): string => {
+  const normalized = normalizeRepositoryFullName(repo.full_name);
+  if (normalized) return normalized;
+  if (isValidGitHubRepositoryId(repo.id)) return String(repo.id);
+  return index !== undefined ? `idx:${index}` : String(repo.id);
+};
+
+/**
+ * 为整份发现页列表生成唯一且稳定的 React key。
+ *
+ * full_name 在 GitHub 内唯一，但列表里仍可能出现同一仓库的多个副本
+ * （例如分页结果漂移、外部 feed 重复条目）。此时仅用 full_name 仍会撞 key：
+ * 首次出现的条目保持基准 key，重复项依次追加 `#n`，既不改写正常条目的 key，
+ * 也保证同一列表内不出现重复 key。
+ */
+export const getDiscoveryRepoKeys = (repos: readonly RepositoryIdentity[]): string[] => {
+  const seen = new Map<string, number>();
+  return repos.map((repo, index) => {
+    const base = getDiscoveryRepoKey(repo, index);
+    const occurrence = seen.get(base) ?? 0;
+    seen.set(base, occurrence + 1);
+    return occurrence === 0 ? base : `${base}#${occurrence}`;
+  });
+};
+
+/**
+ * 发现页仓库匹配：双方均有有效正整数 GitHub id 时严格按 id 匹配；
+ * 任一方 id 为 0（未补全）时按归一化 full_name 匹配，避免 id: 0 条目互相覆盖。
+ */
+export const matchesDiscoveryRepoIdentity = (
+  a: RepositoryIdentity,
+  b: RepositoryIdentity,
+): boolean => {
+  if (isValidGitHubRepositoryId(a.id) && isValidGitHubRepositoryId(b.id)) {
+    return a.id === b.id;
+  }
+  const aName = normalizeRepositoryFullName(a.full_name);
+  const bName = normalizeRepositoryFullName(b.full_name);
+  return Boolean(aName && bName && aName === bName);
+};
+
 /** 同一 GitHub 身份：入参 id 有效且与候选记录相同（改名不影响，因为只比 id）。 */
 export const matchesSameGitHubId = (
   incoming: RepositoryIdentity,

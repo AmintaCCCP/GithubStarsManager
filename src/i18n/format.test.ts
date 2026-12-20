@@ -5,6 +5,7 @@ import {
   ensureDateFnsLocaleLoaded,
   getDateFnsLocale,
   hasDateFnsLocaleLoaded,
+  parseValidDate,
 } from './format';
 import { APP_LANGUAGES, changeAppLanguage, ensureLanguageLoaded } from './index';
 
@@ -50,5 +51,24 @@ describe('i18n date-fns lazy locale loader', () => {
     expect(getDateFnsLocale('zh-TW').code).toBe('zh-TW');
     expect(getDateFnsLocale('pt-BR').code).toBe('pt-BR');
     expect(getDateFnsLocale('ar').code).toBe('ar');
+  });
+});
+
+describe('parseValidDate', () => {
+  it('returns a valid Date for valid Date, timestamp, and string inputs', () => {
+    const existing = new Date('2026-01-15T08:30:00Z');
+    expect(parseValidDate(existing)).toBe(existing);
+    expect(parseValidDate(0)?.getTime()).toBe(0);
+    expect(parseValidDate('2026-01-15T08:30:00Z')?.toISOString()).toBe('2026-01-15T08:30:00.000Z');
+  });
+
+  it('returns null for missing, empty, or invalid inputs', () => {
+    expect(parseValidDate(undefined)).toBeNull();
+    expect(parseValidDate(null)).toBeNull();
+    expect(parseValidDate('')).toBeNull();
+    expect(parseValidDate('not-a-date')).toBeNull();
+    expect(parseValidDate(Number.NaN)).toBeNull();
+    expect(parseValidDate(Number.POSITIVE_INFINITY)).toBeNull();
+    expect(parseValidDate(new Date('invalid'))).toBeNull();
   });
 });
