@@ -205,10 +205,10 @@ jobs:
       - name: Build app
         run: |
           npx vite build
-          cp -r src/locales dist/locales
+          cp -R src/locales dist/locales
           if [ -d examples/plugins ]; then
             mkdir -p dist/plugins
-            cp -r examples/plugins/. dist/plugins/
+            cp -R examples/plugins/. dist/plugins/
             node -e "
               const fs = require('node:fs');
               const slugs = fs.readdirSync('examples/plugins', { withFileTypes: true })
@@ -256,11 +256,25 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+          cache: npm
+          cache-dependency-path: ui-preview-tools/.github/ui-preview/package-lock.json
 
       - name: Install CJK fonts
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          # Microsoft apt sources on GitHub runners occasionally return 403 and break
+          # apt-get update. Disable them before updating.
+          sudo rm -f /etc/apt/sources.list.d/azure-cli.list \
+            /etc/apt/sources.list.d/microsoft-prod.list \
+            /etc/apt/sources.list.d/microsoft-prod.list.save 2>/dev/null || true
+          sudo apt-get update -o Acquire::Retries=3
+          sudo apt-get install -y --no-install-recommends -o Acquire::Retries=3 fonts-noto-cjk
+
+      - name: Cache Playwright Chromium
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/.pw
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('ui-preview-tools/.github/ui-preview/package-lock.json') }}
 
       - name: Install Playwright Chromium
         working-directory: ui-preview-tools/.github/ui-preview
@@ -268,7 +282,9 @@ jobs:
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/.pw
         run: |
           npm ci
-          npx playwright install chromium
+          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" != "true" ]; then
+            npx playwright install chromium
+          fi
 
       - name: Download web bundle (from build workflow)
         if: github.event_name == 'workflow_run'
@@ -289,7 +305,7 @@ jobs:
       - name: Start preview server
         run: |
           python3 -m http.server 4173 --bind 127.0.0.1 --directory dist &
-          for i in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:4173/ > /dev/null; then
               echo "Preview server is up"
               exit 0

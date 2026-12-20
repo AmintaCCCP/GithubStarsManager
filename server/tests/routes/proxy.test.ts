@@ -4,17 +4,25 @@ import { lookup as dnsLookup } from 'node:dns/promises';
 import type { LookupOptions } from 'node:dns';
 import { Agent as HttpAgent } from 'node:http';
 import { Agent as HttpsAgent } from 'node:https';
-import { createSafeLookup, proxyRequest } from '../../src/services/proxyService.js';
+import { SocksProxyAgent } from 'socks-proxy-agent';
+import {
+  clearSocksProxyAgents,
+  createSafeLookup,
+  destroyProxyAgents,
+  MAX_SOCKS_AGENT_CACHE_SIZE,
+  proxyRequest,
+} from '../../src/services/proxyService.js';
 
 // 确定性测试：mock axios，避免对真实外网的依赖（原测试依赖网络连通性，环境不通时随机失败）。
 vi.mock('axios', () => {
-  const fn = vi.fn();
-  fn.isAxiosError = (e: unknown): boolean =>
-    Boolean(
-      e &&
-        ((e as { isAxiosError?: boolean }).isAxiosError ||
-          (e as { name?: string }).name === 'AbortError')
-    );
+  const fn = Object.assign(vi.fn(), {
+    isAxiosError: (e: unknown): boolean =>
+      Boolean(
+        e &&
+          ((e as { isAxiosError?: boolean }).isAxiosError ||
+            (e as { name?: string }).name === 'AbortError')
+      ),
+  });
   return { default: fn };
 });
 
@@ -583,5 +591,285 @@ describe('createSafeLookup (connection-level pinning)', () => {
     dnsLookupMock.mockRejectedValue(Object.assign(new Error('getaddrinfo ENOTFOUND'), { code: 'ENOTFOUND' }));
     const res = await run(true, 'missing.example.com');
     expect(res.err?.message).toContain('ENOTFOUND');
+  });
+});
+
+describe('proxyService agent pooling and keep-alive', () => {
+  type LookupFn = (
+    hostname: string,
+    options: LookupOptions,
+    callback: (err: Error | null, address?: string, family?: number) => void,
+  ) => void;
+
+  const okResponse = () => ({
+    status: 200,
+    headers: { 'content-type': 'application/json' },
+    data: { ok: true },
+  });
+
+  beforeEach(() => {
+    destroyProxyAgents();
+    axiosMock.mockReset();
+    dnsLookupMock.mockReset().mockResolvedValue([{ address: '93.184.216.34', family: 4 }]);
+  });
+
+  afterEach(() => {
+    destroyProxyAgents();
+    vi.restoreAllMocks();
+  });
+
+  it.each([false, true])(
+    'configures keepAlive, bounded pool limits, idle timeout, and safe lookup on direct agents (allowPrivate=%s)',
+    async (allowPrivate) => {
+      axiosMock.mockResolvedValueOnce(okResponse()).mockResolvedValueOnce(okResponse());
+
+      await proxyRequest({ url: 'https://api.github.com/one', method: 'GET', allowPrivate });
+      await proxyRequest({ url: 'https://api.github.com/two', method: 'GET', allowPrivate });
+
+      const firstCfg = axiosMock.mock.calls[0][0];
+      const secondCfg = axiosMock.mock.calls[1][0];
+
+      expect(firstCfg.httpAgent).toBeInstanceOf(HttpAgent);
+      expect(firstCfg.httpsAgent).toBeInstanceOf(HttpsAgent);
+      expect(secondCfg.httpAgent).toBe(firstCfg.httpAgent);
+      expect(secondCfg.httpsAgent).toBe(firstCfg.httpsAgent);
+
+      for (const agent of [firstCfg.httpAgent, firstCfg.httpsAgent] as Array<
+        HttpAgent & { keepAlive: boolean; options?: { timeout?: number; lookup?: LookupFn } }
+      >) {
+        expect(agent.keepAlive).toBe(true);
+        expect(Number.isFinite(agent.maxSockets)).toBe(true);
+        expect(agent.maxSockets).toBeGreaterThan(0);
+        expect(Number.isFinite(agent.maxFreeSockets)).toBe(true);
+        expect(agent.maxFreeSockets).toBeGreaterThan(0);
+        expect(agent.options?.timeout).toBeGreaterThan(0);
+        expect(typeof agent.options?.lookup).toBe('function');
+      }
+
+      // Verify the attached lookup still enforces SSRF policy for this allowPrivate mode
+      const lookupFn = (firstCfg.httpsAgent as { options?: { lookup?: LookupFn } }).options!.lookup!;
+      dnsLookupMock.mockResolvedValueOnce([{ address: '10.0.0.5', family: 4 }]);
+      const privateResult = await new Promise<{ err: Error | null; address?: string }>((resolve) => {
+        lookupFn('internal.example.com', {}, (err, address) => resolve({ err, address }));
+      });
+      if (allowPrivate) {
+        expect(privateResult.err).toBeNull();
+        expect(privateResult.address).toBe('10.0.0.5');
+      } else {
+        expect(privateResult.err?.message).toContain('no allowed resolved address');
+      }
+
+      // IMDS is always blocked regardless of allowPrivate
+      dnsLookupMock.mockResolvedValueOnce([{ address: '169.254.169.254', family: 4 }]);
+      const imdsResult = await new Promise<{ err: Error | null }>((resolve) => {
+        lookupFn('imds.example.com', {}, (err) => resolve({ err }));
+      });
+      expect(imdsResult.err?.message).toContain('no allowed resolved address');
+    },
+  );
+
+  it('reuses a single pooled SocksProxyAgent for consecutive identical SOCKS5 configs', async () => {
+    axiosMock.mockResolvedValueOnce(okResponse()).mockResolvedValueOnce(okResponse());
+
+    const configA = { enabled: true, type: 'socks5' as const, host: 'proxy.local', port: 1080 };
+    const configANormalized = { enabled: true, type: 'socks5' as const, host: ' PROXY.LOCAL ', port: 1080 };
+
+    await proxyRequest({ url: 'https://api.github.com/a', method: 'GET', proxyConfig: configA });
+    await proxyRequest({ url: 'https://api.github.com/b', method: 'GET', proxyConfig: configANormalized });
+
+    const firstCfg = axiosMock.mock.calls[0][0];
+    const secondCfg = axiosMock.mock.calls[1][0];
+
+    expect(firstCfg.httpAgent).toBeInstanceOf(SocksProxyAgent);
+    expect(firstCfg.httpsAgent).toBe(firstCfg.httpAgent);
+    expect(secondCfg.httpAgent).toBe(firstCfg.httpAgent);
+    expect(secondCfg.httpsAgent).toBe(firstCfg.httpsAgent);
+    expect(firstCfg.proxy).toBe(false);
+
+    const socksAgent = firstCfg.httpAgent as SocksProxyAgent & { options?: { timeout?: number } };
+    expect(socksAgent.keepAlive).toBe(true);
+    expect(Number.isFinite(socksAgent.maxSockets)).toBe(true);
+    expect(socksAgent.maxSockets).toBeGreaterThan(0);
+    expect(Number.isFinite(socksAgent.maxFreeSockets)).toBe(true);
+    expect(socksAgent.maxFreeSockets).toBeGreaterThan(0);
+    expect(socksAgent.options?.timeout).toBeGreaterThan(0);
+  });
+
+  it('creates distinct SocksProxyAgent instances when proxy host, port, or credentials change', async () => {
+    axiosMock
+      .mockResolvedValueOnce(okResponse())
+      .mockResolvedValueOnce(okResponse())
+      .mockResolvedValueOnce(okResponse());
+
+    await proxyRequest({
+      url: 'https://api.github.com/1',
+      method: 'GET',
+      proxyConfig: { enabled: true, type: 'socks5', host: 'proxy.local', port: 1080, username: 'alice' },
+    });
+    await proxyRequest({
+      url: 'https://api.github.com/2',
+      method: 'GET',
+      proxyConfig: { enabled: true, type: 'socks5', host: 'proxy.local', port: 1081, username: 'alice' },
+    });
+    await proxyRequest({
+      url: 'https://api.github.com/3',
+      method: 'GET',
+      proxyConfig: { enabled: true, type: 'socks5', host: 'proxy.local', port: 1080, username: 'bob' },
+    });
+
+    const a1 = axiosMock.mock.calls[0][0].httpAgent;
+    const a2 = axiosMock.mock.calls[1][0].httpAgent;
+    const a3 = axiosMock.mock.calls[2][0].httpAgent;
+
+    expect(a1).not.toBe(a2);
+    expect(a1).not.toBe(a3);
+    expect(a2).not.toBe(a3);
+  });
+
+  it('isolates cached SOCKS5 agents by password and decodes credentials for upstream auth', async () => {
+    axiosMock
+      .mockResolvedValueOnce(okResponse())
+      .mockResolvedValueOnce(okResponse())
+      .mockResolvedValueOnce(okResponse());
+
+    const base = {
+      enabled: true,
+      type: 'socks5' as const,
+      host: 'proxy.local',
+      port: 1080,
+      username: 'al ice@corp',
+    };
+    const quoted = 'p@ss:word/%';
+
+    await proxyRequest({ url: 'https://api.github.com/1', method: 'GET', proxyConfig: { ...base, password: quoted } });
+    await proxyRequest({ url: 'https://api.github.com/2', method: 'GET', proxyConfig: { ...base, password: quoted } });
+    await proxyRequest({ url: 'https://api.github.com/3', method: 'GET', proxyConfig: { ...base, password: 'different' } });
+
+    const a1 = axiosMock.mock.calls[0][0].httpAgent as SocksProxyAgent;
+    const a2 = axiosMock.mock.calls[1][0].httpAgent as SocksProxyAgent;
+    const a3 = axiosMock.mock.calls[2][0].httpAgent as SocksProxyAgent;
+
+    expect(a2).toBe(a1);
+    expect(a3).not.toBe(a1);
+    // Round-trip through the URL-safe encoding used by buildSocksProxyUrl.
+    expect(a1.proxy.userId).toBe(base.username);
+    expect(a1.proxy.password).toBe(quoted);
+    expect(a3.proxy.password).toBe('different');
+  });
+
+  it('evicts the least-recently-used SocksProxyAgent and calls destroy() when cache capacity is exceeded', async () => {
+    const total = MAX_SOCKS_AGENT_CACHE_SIZE + 1;
+    for (let i = 0; i < total + 1; i++) {
+      axiosMock.mockResolvedValueOnce(okResponse());
+    }
+
+    const agents: SocksProxyAgent[] = [];
+    for (let i = 0; i < MAX_SOCKS_AGENT_CACHE_SIZE; i++) {
+      await proxyRequest({
+        url: `https://api.github.com/${i}`,
+        method: 'GET',
+        proxyConfig: { enabled: true, type: 'socks5', host: 'proxy.local', port: 1080 + i },
+      });
+      agents.push(axiosMock.mock.calls[i][0].httpAgent as SocksProxyAgent);
+    }
+
+    // Touch port 1080 so port 1081 becomes the least-recently-used entry
+    await proxyRequest({
+      url: 'https://api.github.com/refresh',
+      method: 'GET',
+      proxyConfig: { enabled: true, type: 'socks5', host: 'proxy.local', port: 1080 },
+    });
+
+    const destroySpies = agents.map((agent) => vi.spyOn(agent, 'destroy'));
+
+    // Insert one more distinct config to trigger eviction of port 1081
+    await proxyRequest({
+      url: 'https://api.github.com/overflow',
+      method: 'GET',
+      proxyConfig: { enabled: true, type: 'socks5', host: 'proxy.local', port: 2000 },
+    });
+
+    expect(destroySpies[0]).not.toHaveBeenCalled();
+    expect(destroySpies[1]).toHaveBeenCalledTimes(1);
+    for (let i = 2; i < destroySpies.length; i++) {
+      expect(destroySpies[i]).not.toHaveBeenCalled();
+    }
+  });
+
+  it('destroyProxyAgents destroys all cached direct and SOCKS5 agents and clears caches', async () => {
+    axiosMock
+      .mockResolvedValueOnce(okResponse())
+      .mockResolvedValueOnce(okResponse())
+      .mockResolvedValueOnce(okResponse())
+      .mockResolvedValueOnce(okResponse());
+
+    await proxyRequest({ url: 'https://api.github.com/direct', method: 'GET' });
+    await proxyRequest({
+      url: 'https://api.github.com/socks',
+      method: 'GET',
+      proxyConfig: { enabled: true, type: 'socks5', host: 'proxy.local', port: 1080 },
+    });
+
+    const directHttp = axiosMock.mock.calls[0][0].httpAgent as HttpAgent;
+    const directHttps = axiosMock.mock.calls[0][0].httpsAgent as HttpsAgent;
+    const socksAgent = axiosMock.mock.calls[1][0].httpAgent as SocksProxyAgent;
+
+    const directHttpDestroy = vi.spyOn(directHttp, 'destroy');
+    const directHttpsDestroy = vi.spyOn(directHttps, 'destroy');
+    const socksDestroy = vi.spyOn(socksAgent, 'destroy');
+
+    destroyProxyAgents();
+
+    expect(directHttpDestroy).toHaveBeenCalledTimes(1);
+    expect(directHttpsDestroy).toHaveBeenCalledTimes(1);
+    expect(socksDestroy).toHaveBeenCalledTimes(1);
+
+    // Subsequent calls allocate fresh agents
+    await proxyRequest({ url: 'https://api.github.com/direct-2', method: 'GET' });
+    await proxyRequest({
+      url: 'https://api.github.com/socks-2',
+      method: 'GET',
+      proxyConfig: { enabled: true, type: 'socks5', host: 'proxy.local', port: 1080 },
+    });
+
+    expect(axiosMock.mock.calls[2][0].httpAgent).not.toBe(directHttp);
+    expect(axiosMock.mock.calls[2][0].httpsAgent).not.toBe(directHttps);
+    expect(axiosMock.mock.calls[3][0].httpAgent).not.toBe(socksAgent);
+  });
+
+  it('clearSocksProxyAgents destroys cached SOCKS5 agents without destroying direct agents', async () => {
+    axiosMock
+      .mockResolvedValueOnce(okResponse())
+      .mockResolvedValueOnce(okResponse())
+      .mockResolvedValueOnce(okResponse())
+      .mockResolvedValueOnce(okResponse());
+
+    await proxyRequest({ url: 'https://api.github.com/direct', method: 'GET' });
+    await proxyRequest({
+      url: 'https://api.github.com/socks',
+      method: 'GET',
+      proxyConfig: { enabled: true, type: 'socks5', host: 'proxy.local', port: 1080 },
+    });
+
+    const directHttps = axiosMock.mock.calls[0][0].httpsAgent as HttpsAgent;
+    const socksAgent = axiosMock.mock.calls[1][0].httpAgent as SocksProxyAgent;
+
+    const directDestroy = vi.spyOn(directHttps, 'destroy');
+    const socksDestroy = vi.spyOn(socksAgent, 'destroy');
+
+    clearSocksProxyAgents();
+
+    expect(directDestroy).not.toHaveBeenCalled();
+    expect(socksDestroy).toHaveBeenCalledTimes(1);
+
+    await proxyRequest({ url: 'https://api.github.com/direct-2', method: 'GET' });
+    await proxyRequest({
+      url: 'https://api.github.com/socks-2',
+      method: 'GET',
+      proxyConfig: { enabled: true, type: 'socks5', host: 'proxy.local', port: 1080 },
+    });
+
+    expect(axiosMock.mock.calls[2][0].httpsAgent).toBe(directHttps);
+    expect(axiosMock.mock.calls[3][0].httpAgent).not.toBe(socksAgent);
   });
 });
