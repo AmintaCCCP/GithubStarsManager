@@ -201,7 +201,7 @@
   --app-content-padding-block: 1.25rem;
   --app-content-padding-inline: var(--app-gutter-inline);
   --app-route-stack-gap: 1rem;
-  --app-sidebar-width: 14.5rem;
+  --app-sidebar-width: 16.75rem;
   --app-sidebar-min-height: calc(100dvh - var(--app-header-offset));
   --app-sidebar-gap: 1.5rem;
   --app-sidebar-offset: 0;

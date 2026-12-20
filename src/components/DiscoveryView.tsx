@@ -23,11 +23,13 @@ import {
   X,
   Calendar,
   Newspaper,
-  Users
+  Users,
+  TriangleAlert
 } from 'lucide-react';
 import { SiAndroid, SiApple, SiLinux, SiX, SiTelegram } from '@icons-pack/react-simple-icons';
 import { SiWindows } from './SiWindows';
 import { useAppStore } from '../store/useAppStore';
+import { getDiscoveryRepoKey } from '../utils/repositoryIdentity';
 import { buildDiscoverySearchKey, getLastSettledSearchKey, useDiscoveryActions } from '../features/discovery/hooks/useDiscoveryActions';
 import { useWebScrapeSupport } from '../hooks/useWebScrapeSupport';
 import { DiscoverySidebar } from './DiscoverySidebar';
@@ -469,6 +471,7 @@ export const DiscoveryView: React.FC = React.memo(() => {
     discoveryIsLoading,
     discoveryIsLoadingMore,
     discoveryLoadMoreError,
+    discoveryHydrationState,
     selectedDiscoveryChannel,
     setSelectedDiscoveryChannel,
     setDiscoveryScrollPosition,
@@ -1335,10 +1338,51 @@ export const DiscoveryView: React.FC = React.memo(() => {
               <TrendingHistoryPanel period={trendingTimeRange} platform={discoveryPlatform} />
             )}
 
+            {(() => {
+              const currentHydrationState = discoveryHydrationState?.[selectedDiscoveryChannel] ?? null;
+              if (
+                selectedDiscoveryChannel !== 'trending'
+                || allRepos.length === 0
+                || !currentHydrationState
+                || (currentHydrationState.status !== 'partial' && currentHydrationState.status !== 'degraded')
+              ) {
+                return null;
+              }
+              return (
+                <div
+                  role="status"
+                  data-testid="trending-hydration-banner"
+                  className="flex items-center justify-between gap-3 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3.5 py-2 text-amber-900 dark:border-amber-700/40 dark:bg-amber-950/30 dark:text-amber-200/90"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <TriangleAlert className="size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                    <p className="text-label-sm leading-snug">
+                      {currentHydrationState.status === 'partial'
+                        ? t('discoveryView.hydration-partial')
+                        : currentHydrationState.reason === 'rate-limit'
+                          ? t('discoveryView.hydration-degraded-rate-limit')
+                          : t('discoveryView.hydration-degraded-api-error')}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => refreshChannel('trending', 1, false)}
+                    disabled={currentIsLoading}
+                    className="h-7 shrink-0 gap-1.5 border-amber-500/40 bg-amber-500/10 px-2.5 text-label-sm font-medium text-amber-900 hover:bg-amber-500/20 dark:border-amber-700/50 dark:bg-amber-900/30 dark:text-amber-200 dark:hover:bg-amber-900/50"
+                  >
+                    <RefreshCw className={`size-3 ${currentIsLoading ? 'animate-spin' : ''}`} />
+                    <span>{t('discoveryView.retry')}</span>
+                  </Button>
+                </div>
+              );
+            })()}
+
             {allRepos.length > 0 && (
               <div className="app-flat-list app-discovery-list">
                 {allRepos.map((repo, index) => (
-                  <div key={repo.id} data-repo-index={index}>
+                  <div key={getDiscoveryRepoKey(repo, index)} data-repo-index={index}>
                     <SubscriptionRepoCard repo={repo} desktopSafeMode={isDesktopSafeMode} />
                   </div>
                 ))}

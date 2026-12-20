@@ -290,7 +290,8 @@
     "cancel": "取消",
     "confirm-unstar-2": "确认取消",
     "are-you-sure-you-want-to-unstar-v1-this-will-rem": "确定要取消 Star \"{{v1}}\" 吗？这将会从您的 GitHub 收藏中移除该仓库。",
-    "archived-star-disabled-hint": "该仓库已归档，GitHub 限制了对其的 Star/Unstar 操作"
+    "archived-star-disabled-hint": "该仓库已归档，GitHub 限制了对其的 Star/Unstar 操作",
+    "metadata-unavailable": "在 GitHub API 恢复连接前元数据不可用"
   },
   "useReleaseTimelineActions": {
     "all-marked-as-read": "已全部标记为已读",
