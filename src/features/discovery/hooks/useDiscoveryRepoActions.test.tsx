@@ -438,6 +438,31 @@ describe('useDiscoveryRepoActions.executeUnstar', () => {
       'warning',
     );
   });
+
+  it('keeps executeUnstar callback stable across unrelated repository updates and reads latest state at invocation time', async () => {
+    mocks.unstarRepository.mockResolvedValue(undefined);
+    storeState.repositories = [{ id: repo.id, full_name: repo.full_name }];
+    const { result, rerender } = renderHook(() => useDiscoveryRepoActions({ repo }));
+    const initialExecuteUnstar = result.current.executeUnstar;
+
+    // 模拟无关仓库变更（新数组引用，但当前卡片命中不变）
+    storeState.repositories = [
+      { id: repo.id, full_name: repo.full_name },
+      { id: 9999, full_name: 'other/unrelated' },
+    ];
+    rerender();
+    expect(result.current.executeUnstar).toBe(initialExecuteUnstar);
+
+    // 在调用前 store 发生变更（即使未 rerender），executeUnstar 仍应读取 getState() 最新快照
+    const legacyId = 1_700_000_000_777;
+    storeState.repositories = [
+      { id: 9999, full_name: 'other/unrelated' },
+      { id: legacyId, full_name: repo.full_name },
+    ];
+
+    await act(async () => { await result.current.executeUnstar(); });
+    expect(storeState.deleteRepository).toHaveBeenCalledWith(legacyId);
+  });
 });
 
 describe('discoveryRepoToRepository', () => {
