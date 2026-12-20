@@ -2043,11 +2043,22 @@ app.on('before-quit', () => {
   isQuitting = true;
 });
 
-app.on('will-quit', () => {
+let pluginShutdownStarted = false;
+app.on('will-quit', (event) => {
+  if (pluginManager && !pluginShutdownStarted) {
+    // plugin storage writes are asynchronous now: prevent the default quit until
+    // the manager has flushed pending snapshots, then run the quit path again.
+    pluginShutdownStarted = true;
+    event.preventDefault();
+    void Promise.resolve()
+      .then(() => pluginManager.shutdown())
+      .catch(() => {})
+      .finally(() => app.quit());
+    return;
+  }
   globalShortcut.unregisterAll();
   destroyTray();
   void mcpServer.stop();
-  pluginManager?.shutdown();
   // Synchronous final drain: flushes pending aggregation windows and any
   // queued async writes via appendFileSync so the quit path never loses tail
   // logs or hangs on async I/O.
