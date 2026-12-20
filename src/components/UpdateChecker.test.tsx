@@ -20,15 +20,22 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock('../store/useAppStore', () => ({ useAppStore: mocks.useAppStore }));
-vi.mock('../features/settings/hooks/useUpdateActions', () => ({
-  useUpdateActions: () => ({
-    checkForUpdates: mocks.checkForUpdates,
-    openDownloadUrl: mocks.openDownloadUrl,
-  }),
-}));
+vi.mock('../features/settings/hooks/useUpdateActions', async () => {
+  const actual = await vi.importActual<typeof import('../features/settings/hooks/useUpdateActions')>(
+    '../features/settings/hooks/useUpdateActions',
+  );
+  return {
+    ...actual,
+    useUpdateActions: () => ({
+      checkForUpdates: mocks.checkForUpdates,
+      openDownloadUrl: mocks.openDownloadUrl,
+    }),
+  };
+});
 vi.mock('../hooks/useDialog', () => ({ useDialog: () => ({ toast: mocks.toast }) }));
 
 import { makeT } from '../i18n/useT';
+import { UpdateCheckError } from '../features/settings/hooks/useUpdateActions';
 import { UpdateChecker } from './UpdateChecker';
 
 const t = makeT('zh', 'app');
@@ -94,5 +101,47 @@ describe('UpdateChecker', () => {
     await user.click(screen.getByRole('button', { name: t('updateChecker.check-for-updates') }));
 
     expect(mocks.toast).toHaveBeenCalledWith(t('updateChecker.you-are-already-using-the-latest-version'), 'info');
+  });
+
+  it.each([
+    ['NETWORK_ERROR', 'updateChecker.error-network'],
+    ['HTTP_ERROR', 'updateChecker.error-http'],
+    ['PARSE_ERROR', 'updateChecker.error-parse'],
+  ] as const)(
+    'renders one localized inline alert with Retry and fires zero toasts on %s',
+    async (code, expectedKey) => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      mocks.checkForUpdates.mockRejectedValueOnce(new UpdateCheckError(code, 'internal details'));
+      const user = userEvent.setup();
+      render(<UpdateChecker />);
+
+      await user.click(screen.getByRole('button', { name: t('updateChecker.check-for-updates') }));
+
+      const alert = await screen.findByRole('alert');
+      expect(within(alert).getByText(t(expectedKey))).toBeTruthy();
+      expect(within(alert).getByRole('button', { name: t('updateChecker.retry') })).toBeTruthy();
+      expect(mocks.toast).not.toHaveBeenCalled();
+      consoleError.mockRestore();
+    },
+  );
+
+  it('clears the inline alert and re-runs checkForUpdatesRemote when Retry is clicked', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    mocks.checkForUpdates
+      .mockRejectedValueOnce(new UpdateCheckError('PARSE_ERROR', 'invalid xml'))
+      .mockResolvedValueOnce({ hasUpdate: false, currentVersion: '1.2.0' });
+    const user = userEvent.setup();
+    render(<UpdateChecker />);
+
+    await user.click(screen.getByRole('button', { name: t('updateChecker.check-for-updates') }));
+    const alert = await screen.findByRole('alert');
+    expect(mocks.toast).not.toHaveBeenCalled();
+
+    await user.click(within(alert).getByRole('button', { name: t('updateChecker.retry') }));
+
+    expect(mocks.checkForUpdates).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(mocks.toast).toHaveBeenCalledWith(t('updateChecker.you-are-already-using-the-latest-version'), 'info');
+    consoleError.mockRestore();
   });
 });

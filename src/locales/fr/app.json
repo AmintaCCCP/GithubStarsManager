@@ -520,7 +520,11 @@
     "what-s-new": "Mises à jour :",
     "download-now": "Téléchargez maintenant",
     "later": "rappel plus tard",
-    "dont-remind-again": "Ne plus me le rappeler"
+    "dont-remind-again": "Ne plus me le rappeler",
+    "error-network": "Impossible de joindre le serveur de mise à jour. Vérifiez votre connexion Internet et réessayez.",
+    "error-http": "Le serveur de mise à jour a renvoyé une erreur. Veuillez réessayer plus tard.",
+    "error-parse": "Impossible de lire le flux de mise à jour car le fichier de version est invalide.",
+    "retry": "Réessayer"
   },
   "updateNotificationBanner": {
     "new-version-available": "nouvelle version trouvée",

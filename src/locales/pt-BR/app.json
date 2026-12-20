@@ -520,7 +520,11 @@
     "what-s-new": "Atualizações:",
     "download-now": "Baixe agora",
     "later": "lembrete mais tarde",
-    "dont-remind-again": "Não me lembrar novamente"
+    "dont-remind-again": "Não me lembrar novamente",
+    "error-network": "Não foi possível conectar ao servidor de atualizações. Verifique sua conexão com a internet e tente novamente.",
+    "error-http": "O servidor de atualizações retornou um erro. Tente novamente mais tarde.",
+    "error-parse": "Não foi possível ler o feed de atualizações porque o arquivo de versão é inválido.",
+    "retry": "Tentar novamente"
   },
   "updateNotificationBanner": {
     "new-version-available": "nova versão encontrada",

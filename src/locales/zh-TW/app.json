@@ -520,7 +520,11 @@
     "what-s-new": "更新內容:",
     "download-now": "立即下載",
     "later": "稍後提醒",
-    "dont-remind-again": "不再顯示"
+    "dont-remind-again": "不再顯示",
+    "error-network": "無法連線至更新伺服器，請檢查網路連線後重試。",
+    "error-http": "更新伺服器回傳錯誤，請稍後重試。",
+    "error-parse": "無法讀取更新資訊來源，版本檔案格式無效。",
+    "retry": "重試"
   },
   "updateNotificationBanner": {
     "new-version-available": "發現新版本",

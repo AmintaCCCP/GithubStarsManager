@@ -520,7 +520,11 @@
     "what-s-new": "Actualizaciones:",
     "download-now": "Descargar ahora",
     "later": "recordatorio más tarde",
-    "dont-remind-again": "No volver a recordarme"
+    "dont-remind-again": "No volver a recordarme",
+    "error-network": "No se pudo conectar con el servidor de actualizaciones. Comprueba tu conexión a internet e inténtalo de nuevo.",
+    "error-http": "El servidor de actualizaciones devolvió un error. Inténtalo de nuevo más tarde.",
+    "error-parse": "No se pudo leer el canal de actualizaciones porque el archivo de versión no es válido.",
+    "retry": "Reintentar"
   },
   "updateNotificationBanner": {
     "new-version-available": "nueva versión encontrada",

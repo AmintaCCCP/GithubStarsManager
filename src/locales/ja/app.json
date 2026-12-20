@@ -520,7 +520,11 @@
     "what-s-new": "更新情報:",
     "download-now": "今すぐダウンロード",
     "later": "後でリマインダー",
-    "dont-remind-again": "今後表示しない"
+    "dont-remind-again": "今後表示しない",
+    "error-network": "更新サーバーに接続できませんでした。ネットワーク接続を確認して再試行してください。",
+    "error-http": "更新サーバーからエラーが返されました。しばらくしてからもう一度お試しください。",
+    "error-parse": "バージョンファイルが無効なため、更新フィードを読み込めませんでした。",
+    "retry": "再試行"
   },
   "updateNotificationBanner": {
     "new-version-available": "新しいバージョンが見つかりました",
