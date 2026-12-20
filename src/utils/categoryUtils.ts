@@ -2,8 +2,6 @@
 import { Category, CategoryMatchMode, Repository } from '../types';
 import { builtinCategoryNameVariants, isBuiltinCategoryDisplayName } from '../constants/categoryI18n';
 
-export type CategoryNameTranslator = (zh: string, en: string) => string;
-
 export type CategoryNameValidation =
   | { value: string; error: null }
   | { value: null; error: string };
