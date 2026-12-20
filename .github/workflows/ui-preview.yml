@@ -289,7 +289,7 @@ jobs:
       - name: Start preview server
         run: |
           python3 -m http.server 4173 --bind 127.0.0.1 --directory dist &
-          for i in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:4173/ > /dev/null; then
               echo "Preview server is up"
               exit 0

@@ -128,11 +128,11 @@ jobs:
           curl -sSfL --retry 3 --retry-delay 2 -o "$workdir/$tarball" \
             "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${tarball}"
           (
-            cd "$workdir"
+            cd "$workdir" || exit 1
             printf '%s  %s\n' "$ACTIONLINT_SHA256" "$tarball" | sha256sum --check --status
             tar -xzf "$tarball" actionlint
           )
-          "$workdir/actionlint" -shellcheck= -ignore 'unexpected key "queue" for "concurrency" section'
+          "$workdir/actionlint" -ignore 'unexpected key "queue" for "concurrency" section'
 
   audit:
     name: Dependency audit
