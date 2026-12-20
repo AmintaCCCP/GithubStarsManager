@@ -250,19 +250,20 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
       // 显示弱气泡提示
       if (e) {
         const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-        const actionLabels: Record<string, { zh: string; en: string }> = {
-          unstar: { zh: '取消 Star', en: 'Unstar' },
-          categorize: { zh: '批量分类', en: 'Categorize' },
-          'ai-summary': { zh: 'AI 总结', en: 'AI Summary' },
-          subscribe: { zh: '订阅版本发布', en: 'Subscribe Releases' },
-          unsubscribe: { zh: '取消订阅发布', en: 'Unsubscribe Releases' },
-          'lock-category': { zh: '批量锁定分类', en: 'Lock Categories' },
-          'unlock-category': { zh: '批量解锁分类', en: 'Unlock Categories' },
-          'restore': { zh: '批量还原', en: 'Bulk Restore' },
+        const getActionLabel = (actionId: string): string => {
+          switch (actionId) {
+            case 'unstar': return t('bulkActionToolbar.action-unstar');
+            case 'categorize': return t('bulkActionToolbar.action-categorize');
+            case 'ai-summary': return t('bulkActionToolbar.action-ai-summary');
+            case 'subscribe': return t('bulkActionToolbar.action-subscribe');
+            case 'unsubscribe': return t('bulkActionToolbar.action-unsubscribe');
+            case 'lock-category': return t('bulkActionToolbar.action-lock-category');
+            case 'unlock-category': return t('bulkActionToolbar.action-unlock-category');
+            case 'restore': return t('bulkActionToolbar.action-restore');
+            default: return '';
+          }
         };
-        const label = actionLabels[action];
-        const label_text = language === 'zh' ? label?.zh : label?.en;
-        const message = t('bulkActionToolbar.click-again-to-confirm-v1', { v1: label_text || '' });
+        const message = t('bulkActionToolbar.click-again-to-confirm-v1', { v1: getActionLabel(action) });
         setTooltip({
           action,
           message,

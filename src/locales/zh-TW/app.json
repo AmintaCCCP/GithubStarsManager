@@ -93,7 +93,15 @@
     "unlock-categories": "解鎖分類",
     "bulk-restore": "大量還原",
     "close-toolbar": "關閉工具列",
-    "click-again-to-confirm-v1": "再點選確認{{v1}}"
+    "click-again-to-confirm-v1": "再點選確認{{v1}}",
+    "action-unstar": "取消星號",
+    "action-categorize": "批次分類",
+    "action-ai-summary": "AI 摘要",
+    "action-subscribe": "訂閱版本發佈",
+    "action-unsubscribe": "取消訂閱發佈",
+    "action-lock-category": "批次鎖定分類",
+    "action-unlock-category": "批次解鎖分類",
+    "action-restore": "批次還原"
   },
   "bulkCategorizeModal": {
     "categorization-failed": "分類失敗",
@@ -289,7 +297,8 @@
     "failed-to-load-selected-readme-please-try-again": "載入所選 README 失敗，請稍後重試",
     "loading-readme": "正在載入 README…",
     "default-readme": "預設 README",
-    "cycle-font-size": "切換字號"
+    "cycle-font-size": "切換字號",
+    "translate-to-target": "翻譯為繁體中文"
   },
   "scrollToBottom": {
     "scroll-to-bottom": "滾動到底部"
@@ -1020,7 +1029,28 @@
     "export-window-hour": "近 1 小時",
     "export-window-day": "近 24 小時",
     "export-window-all": "全部時間",
-    "network-ledger": "網路日誌"
+    "network-ledger": "網路日誌",
+    "tab-general": "總覽",
+    "tab-timing": "耗時與備註",
+    "tab-request-header": "請求標頭",
+    "tab-request-body": "請求主體",
+    "tab-response-header": "回應標頭",
+    "tab-response-body": "回應主體",
+    "event-sync": "同步儲存庫",
+    "event-ai-analysis": "AI 分析作業",
+    "event-ai-search": "AI 搜尋",
+    "event-github-api": "GitHub API",
+    "event-trending": "重新整理趨勢",
+    "event-release": "更新版本發佈",
+    "event-fork": "重新整理分支",
+    "event-workflow": "執行工作流程",
+    "event-backend-sync": "後端同步",
+    "event-webdav": "WebDAV 備份",
+    "event-update": "應用程式更新",
+    "event-store": "資料儲存",
+    "event-app": "應用程式",
+    "event-error": "錯誤",
+    "event-other": "其它"
   },
   "generalPanel": {
     "general-settings": "通用設定",
@@ -1611,5 +1641,9 @@
     "profile-conflict-webdav-warning": "同步下來的 WebDAV 設定與其他帳戶（{{account}}）衝突，請改用獨立子目錄以避免覆蓋備份。",
     "profile-conflict-vector-warning": "同步下來的向量搜尋 Worker URL 與其他帳戶（{{account}}）衝突，請為不同帳戶使用獨立的 Worker URL。",
     "dismiss": "關閉"
+  },
+  "appShell": {
+    "loading": "載入中…",
+    "sidebar-resizer": "調整側邊欄寬度"
   }
 }

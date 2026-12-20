@@ -1279,6 +1279,23 @@ describe('AIService — 慢/限流 OpenAI 兼容网关的防御性解析', () =>
     const result = await service.generateChatTextStream({ system: 's', user: 'u', onChunk: () => {} });
     expect(result).toBe(plainText);
   });
+
+  it('testConnection localizes HTTP status meanings and messages for non-zh/non-en locales', async () => {
+    mockFetch().mockResolvedValueOnce(fetchJson({
+      error: { message: 'invalid api key' },
+    }, 401));
+    const jaService = new AIService(makeConfig() as never, 'ja');
+    const jaResult = await jaService.testConnection();
+    expect(jaResult).toMatchObject({ success: false, statusCode: 401, errorType: 'auth' });
+    expect(jaResult.statusText).toBe('API キーが無効または期限切れです');
+    expect(jaResult.message).toContain('HTTP 401');
+    expect(jaResult.message).toContain('推奨対応');
+
+    const esService = new AIService({ ...makeConfig(), baseUrl: 'ftp://example.com' } as never, 'es');
+    const esResult = await esService.testConnection();
+    expect(esResult).toMatchObject({ success: false, errorType: 'unknown' });
+    expect(esResult.message).toContain('Protocolo inválido');
+  });
 });
 
 describe('AIService — shared non-streaming HTTP transport', () => {

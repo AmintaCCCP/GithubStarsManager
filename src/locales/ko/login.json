@@ -66,6 +66,8 @@
     "hide-credential": "자격 증명 숨기기",
     "token-permissions-fine-warning-summary": "세분화된 토큰은 스타 및 Star 목록 기능을 제한합니다.",
     "token-permissions-switch-to-classic-short": "클래식으로 전환",
-    "token-permissions-details": "자세히"
+    "token-permissions-details": "자세히",
+    "github-personal-access-token": "GitHub 개인 액세스 토큰",
+    "api-key": "API 키"
   }
 }

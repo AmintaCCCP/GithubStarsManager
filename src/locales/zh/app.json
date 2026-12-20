@@ -93,7 +93,15 @@
     "unlock-categories": "解锁分类",
     "bulk-restore": "批量还原",
     "close-toolbar": "关闭工具栏",
-    "click-again-to-confirm-v1": "再次点击确认{{v1}}"
+    "click-again-to-confirm-v1": "再次点击确认{{v1}}",
+    "action-unstar": "取消 Star",
+    "action-categorize": "批量分类",
+    "action-ai-summary": "AI 总结",
+    "action-subscribe": "订阅版本发布",
+    "action-unsubscribe": "取消订阅发布",
+    "action-lock-category": "批量锁定分类",
+    "action-unlock-category": "批量解锁分类",
+    "action-restore": "批量还原"
   },
   "bulkCategorizeModal": {
     "categorization-failed": "分类失败",
@@ -289,7 +297,8 @@
     "failed-to-load-selected-readme-please-try-again": "加载所选 README 失败，请稍后重试",
     "loading-readme": "正在加载 README…",
     "default-readme": "默认 README",
-    "cycle-font-size": "切换字号"
+    "cycle-font-size": "切换字号",
+    "translate-to-target": "翻译为中文"
   },
   "scrollToBottom": {
     "scroll-to-bottom": "滚动到底部"
@@ -1020,7 +1029,28 @@
     "export-window-hour": "近 1 小时",
     "export-window-day": "近 24 小时",
     "export-window-all": "全部时间",
-    "network-ledger": "网络台账"
+    "network-ledger": "网络台账",
+    "tab-general": "概览",
+    "tab-timing": "耗时",
+    "tab-request-header": "请求头",
+    "tab-request-body": "请求体",
+    "tab-response-header": "返回头",
+    "tab-response-body": "返回体",
+    "event-sync": "同步仓库",
+    "event-ai-analysis": "AI 分析",
+    "event-ai-search": "AI 搜索",
+    "event-github-api": "GitHub API",
+    "event-trending": "刷新趋势",
+    "event-release": "更新 Release",
+    "event-fork": "刷新复刻",
+    "event-workflow": "执行 Workflow",
+    "event-backend-sync": "后端同步",
+    "event-webdav": "WebDAV 备份",
+    "event-update": "应用更新",
+    "event-store": "数据存储",
+    "event-app": "应用",
+    "event-error": "错误",
+    "event-other": "其他"
   },
   "generalPanel": {
     "general-settings": "通用设置",
@@ -1611,5 +1641,9 @@
     "profile-conflict-webdav-warning": "同步下来的 WebDAV 配置与其他账户（{{account}}）冲突，请改用独立子目录以避免覆盖备份。",
     "profile-conflict-vector-warning": "同步下来的向量搜索 Worker URL 与其他账户（{{account}}）冲突，请为不同账户使用独立的 Worker URL。",
     "dismiss": "关闭"
+  },
+  "appShell": {
+    "loading": "加载中…",
+    "sidebar-resizer": "调整侧边栏宽度"
   }
 }

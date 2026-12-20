@@ -66,6 +66,8 @@
     "hide-credential": "Скрыть учетные данные",
     "token-permissions-fine-warning-summary": "Токены с точной настройкой ограничивают звёзды и списки звёзд.",
     "token-permissions-switch-to-classic-short": "Переключить на классический",
-    "token-permissions-details": "Подробнее"
+    "token-permissions-details": "Подробнее",
+    "github-personal-access-token": "Персональный токен доступа GitHub",
+    "api-key": "API-ключ"
   }
 }

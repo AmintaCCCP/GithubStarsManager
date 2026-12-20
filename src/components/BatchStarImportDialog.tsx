@@ -1,6 +1,8 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { useT } from '../i18n/useT';
+import { formatDate, formatNumber, parseValidDate } from '../i18n/format';
+import { useAppStore } from '../store/useAppStore';
 import { useBatchStarImport } from '../features/repositories/hooks/useBatchStarImport';
 import { Button } from './ui/button';
 import { Checkbox } from './ui/checkbox';
@@ -57,6 +59,7 @@ export function BatchStarImportDialog({
   requestKey,
 }: BatchStarImportDialogProps) {
   const t = useT('repositories');
+  const language = useAppStore((state) => state.language);
   const [text, setText] = useState('');
   const [historyOpen, setHistoryOpen] = useState(false);
   const [editingText, setEditingText] = useState<string>();
@@ -152,12 +155,21 @@ export function BatchStarImportDialog({
       {historyOpen && <section className="mt-3 space-y-1.5" aria-label={t('batchStar.history')}>
         <p className="text-label-sm text-tertiary">{t('batchStar.history-hint')}</p>
         {history.length === 0 && <p className="text-label-sm text-tertiary">{t('batchStar.history-empty')}</p>}
-        {history.map(entry => <button key={entry.text} type="button" disabled={busy}
-          className="block w-full rounded-md bg-sunken p-2.5 text-left text-label shadow-elev-0 transition-colors hover:bg-fill-hover"
-          onClick={() => { setText(entry.text); setEditingText(entry.text); clearPreview(); }}>
-          <time dateTime={new Date(entry.generatedAt).toISOString()} className="text-label-sm text-tertiary tabular-nums">{new Date(entry.generatedAt).toLocaleString()}</time>
-          <span className="mt-1 block whitespace-pre-wrap break-all line-clamp-2 text-foreground">{entry.text}</span>
-        </button>)}
+        {history.map(entry => {
+          const generatedDate = parseValidDate(entry.generatedAt);
+          return (
+            <button key={entry.text} type="button" disabled={busy}
+              className="block w-full rounded-md bg-sunken p-2.5 text-left text-label shadow-elev-0 transition-colors hover:bg-fill-hover"
+              onClick={() => { setText(entry.text); setEditingText(entry.text); clearPreview(); }}>
+              {generatedDate && (
+                <time dateTime={generatedDate.toISOString()} className="text-label-sm text-tertiary tabular-nums">
+                  {formatDate(generatedDate, language, { dateStyle: 'medium', timeStyle: 'short' })}
+                </time>
+              )}
+              <span className="mt-1 block whitespace-pre-wrap break-all line-clamp-2 text-foreground">{entry.text}</span>
+            </button>
+          );
+        })}
       </section>}
       {inputError && <p role="alert" className="mt-2.5 rounded-md bg-destructive-tint px-3 py-2 text-label-sm text-destructive">{errorLabels[inputError] ?? inputError}</p>}
       {syncError && <p role="alert" className="mt-2.5 rounded-md bg-destructive-tint px-3 py-2 text-label-sm text-destructive">{t('batchStar.sync-failed')}: {syncError}</p>}
@@ -229,7 +241,7 @@ export function BatchStarImportDialog({
                     {row.detail && (
                       <>
                         <p className="mt-1 text-label-sm leading-4.5 text-secondary">{description}</p>
-                        <p className="mt-1 text-label-sm text-tertiary tabular-nums">{row.detail.language || '—'} · ★ {row.detail.stargazers_count.toLocaleString()}</p>
+                        <p className="mt-1 text-label-sm text-tertiary tabular-nums">{row.detail.language || '—'} · ★ {formatNumber(row.detail.stargazers_count, language)}</p>
                       </>
                     )}
                     {row.error && <p className="mt-1 break-all text-label-sm text-destructive">{row.error}</p>}

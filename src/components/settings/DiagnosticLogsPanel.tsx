@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import { logger, LogLevel, LogEntry } from '../../services/logger';
 import { maskUrlDomain } from '../../utils/logSanitizer';
-import { inferEventType, EVENT_TYPE_LABELS, LogEventType } from '../../utils/logEventTypes';
+import { inferEventType, LogEventType } from '../../utils/logEventTypes';
 import { getNetworkEntries } from '../../services/fetchCapture';
 import { version as appVersion } from '../../../package.json';
 import { useAppStore } from '../../store/useAppStore';
@@ -66,14 +66,45 @@ const STATUS_COLORS: Record<string, string> = {
 
 type ModalTab = 'general' | 'timing' | 'requestHeader' | 'requestBody' | 'responseHeader' | 'responseBody';
 
-const MODAL_TABS: { id: ModalTab; zh: string; en: string }[] = [
-  { id: 'general', zh: '概览', en: 'General' },
-  { id: 'timing', zh: '耗时', en: 'Timing & Notes' },
-  { id: 'requestHeader', zh: '请求头', en: 'Request Header' },
-  { id: 'requestBody', zh: '请求体', en: 'Request Body' },
-  { id: 'responseHeader', zh: '返回头', en: 'Response Header' },
-  { id: 'responseBody', zh: '返回体', en: 'Response Body' },
+const MODAL_TABS: ModalTab[] = [
+  'general',
+  'timing',
+  'requestHeader',
+  'requestBody',
+  'responseHeader',
+  'responseBody',
 ];
+
+function getModalTabLabel(tab: ModalTab, t: TranslateFn): string {
+  switch (tab) {
+    case 'general': return t('diagnosticLogsPanel.tab-general');
+    case 'timing': return t('diagnosticLogsPanel.tab-timing');
+    case 'requestHeader': return t('diagnosticLogsPanel.tab-request-header');
+    case 'requestBody': return t('diagnosticLogsPanel.tab-request-body');
+    case 'responseHeader': return t('diagnosticLogsPanel.tab-response-header');
+    case 'responseBody': return t('diagnosticLogsPanel.tab-response-body');
+  }
+}
+
+function getEventTypeLabel(eventType: LogEventType, t: TranslateFn): string {
+  switch (eventType) {
+    case 'sync': return t('diagnosticLogsPanel.event-sync');
+    case 'aiAnalysis': return t('diagnosticLogsPanel.event-ai-analysis');
+    case 'aiSearch': return t('diagnosticLogsPanel.event-ai-search');
+    case 'githubApi': return t('diagnosticLogsPanel.event-github-api');
+    case 'trending': return t('diagnosticLogsPanel.event-trending');
+    case 'release': return t('diagnosticLogsPanel.event-release');
+    case 'fork': return t('diagnosticLogsPanel.event-fork');
+    case 'workflow': return t('diagnosticLogsPanel.event-workflow');
+    case 'backendSync': return t('diagnosticLogsPanel.event-backend-sync');
+    case 'webdav': return t('diagnosticLogsPanel.event-webdav');
+    case 'update': return t('diagnosticLogsPanel.event-update');
+    case 'store': return t('diagnosticLogsPanel.event-store');
+    case 'app': return t('diagnosticLogsPanel.event-app');
+    case 'error': return t('diagnosticLogsPanel.event-error');
+    case 'other': return t('diagnosticLogsPanel.event-other');
+  }
+}
 
 function formatRelativeTime(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
@@ -114,12 +145,11 @@ const PAGE_SIZE = 100;
 // ─── Detail Modal ──────────────────────────────────────────────
 interface LogDetailModalProps {
   entry: LogEntry;
-  language: string;
   t: TranslateFn;
   onClose: () => void;
 }
 
-const LogDetailModal: React.FC<LogDetailModalProps> = ({ entry, language, t, onClose }) => {
+const LogDetailModal: React.FC<LogDetailModalProps> = ({ entry, t, onClose }) => {
   const [activeTab, setActiveTab] = useState<ModalTab>('general');
   const eventType = inferEventType(entry.module, entry.message, entry.data);
   const entryData = entry.data as Record<string, unknown> | undefined;
@@ -136,7 +166,7 @@ const LogDetailModal: React.FC<LogDetailModalProps> = ({ entry, language, t, onC
               <Badge variant="secondary">{sourceFullLabel(entry.source, t)}</Badge>
             </Row>
             <Row label={t('diagnosticLogsPanel.event-type')}>
-              <span className="text-sm">{language === 'zh' ? EVENT_TYPE_LABELS[eventType].zh : EVENT_TYPE_LABELS[eventType].en}</span>
+              <span className="text-sm">{getEventTypeLabel(eventType, t)}</span>
             </Row>
             <Row label={t('diagnosticLogsPanel.module')}>
               <span className="font-mono text-xs">{entry.module}</span>
@@ -236,12 +266,12 @@ const LogDetailModal: React.FC<LogDetailModalProps> = ({ entry, language, t, onC
 
         <div className="flex min-w-0 gap-1 overflow-x-auto border-b border-subtle px-5 py-1.5">
           {MODAL_TABS.map((tab) => {
-            const isActive = activeTab === tab.id;
+            const isActive = activeTab === tab;
             return (
               <button
-                key={tab.id}
+                key={tab}
                 type="button"
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => setActiveTab(tab)}
                 aria-pressed={isActive}
                 className={cn(
                   'h-control-sm shrink-0 rounded-sm px-2.5 text-label-sm font-medium whitespace-nowrap transition-[background-color,color] duration-micro ease-out-subtle hover:duration-instant',
@@ -250,7 +280,7 @@ const LogDetailModal: React.FC<LogDetailModalProps> = ({ entry, language, t, onC
                     : 'text-secondary hover:bg-fill-hover hover:text-foreground',
                 )}
               >
-                {language === 'zh' ? tab.zh : tab.en}
+                {getModalTabLabel(tab, t)}
               </button>
             );
           })}
@@ -285,8 +315,6 @@ const DataBlock: React.FC<{ data: unknown; emptyText: string }> = ({ data, empty
 
 // ─── Main Panel ────────────────────────────────────────────────
 export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) => {
-  const language = useAppStore.getState().language;
-
   // Debug mode state
   const [frontendDebug, setFrontendDebug] = useState(() => {
     const saved = sessionStorage.getItem('gsm:frontend-debug');
@@ -541,7 +569,7 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
 
   return (
     <>
-      {detailEntry && <LogDetailModal entry={detailEntry} language={language} t={t} onClose={() => setDetailEntry(null)} />}
+      {detailEntry && <LogDetailModal entry={detailEntry} t={t} onClose={() => setDetailEntry(null)} />}
 
       <SettingsPageStack className="app-diagnostic-panel">
         <SettingsSection title={t('diagnosticLogsPanel.debug-mode')} className="app-diagnostic-section">
@@ -669,7 +697,7 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
                       onCheckedChange={() => toggleEventType(et)}
                       onSelect={(event) => event.preventDefault()}
                     >
-                      {language === 'zh' ? EVENT_TYPE_LABELS[et].zh : EVENT_TYPE_LABELS[et].en}
+                      {getEventTypeLabel(et, t)}
                     </DropdownMenuCheckboxItem>
                   ))}
                 </DropdownMenuContent>
@@ -841,7 +869,7 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
                             <Badge variant={LEVEL_BADGE_VARIANTS[entry.level]}>{entry.level}</Badge>
                             <Badge variant="secondary">{sourceBadgeLabel(entry.source, t)}</Badge>
                             <Badge variant="outline">
-                              {language === 'zh' ? EVENT_TYPE_LABELS[eventType].zh : EVENT_TYPE_LABELS[eventType].en}
+                              {getEventTypeLabel(eventType, t)}
                             </Badge>
                             <span className="text-label-sm text-tertiary tabular-nums" title={entry.timestamp}>{formatRelativeTime(entry.timestamp)}</span>
                             <Badge variant="outline" className="font-mono">{entry.module}</Badge>
