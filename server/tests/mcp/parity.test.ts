@@ -6,7 +6,7 @@ const providerMocks = vi.hoisted(() => ({
   getRepositories: vi.fn(),
   getRepoEvidence: vi.fn(),
   getStats: vi.fn(),
-  getVectorAvailability: vi.fn(() => ({ available: true })),
+  getVectorAvailability: vi.fn((): { available: boolean; reason?: string } => ({ available: true })),
   listCategories: vi.fn(),
   loadAllRepositories: vi.fn(() => []),
   searchRepos: vi.fn(),

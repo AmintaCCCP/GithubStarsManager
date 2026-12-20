@@ -58,7 +58,7 @@ function makeRelease(id: number, repoId: number) {
 }
 
 describeIfDb('Per-slice sync_revisions, weak ETags, and 304 Not Modified', () => {
-  let request: typeof import('supertest').default;
+  let request: typeof import('supertest');
   let app: import('express').Express;
   let conn: typeof import('../../src/db/connection.js');
 

@@ -1587,7 +1587,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
         {/* Update time is a compact footer in list mode and stays centered between divider and card edge. */}
         <div className={viewMode === 'list' ? 'app-repository-list-time flex-none' : 'mt-4'}>
         <div className={`app-repository-card-footer flex items-center justify-between border-t border-subtle text-tertiary tabular-nums ${viewMode === 'list' ? 'w-full text-label-sm' : 'pt-2 text-label-sm'}`}>
-          <div className="group/footer relative flex min-w-0 items-center gap-1.5 leading-none">
+          <div className="group/footer relative flex min-w-0 items-center gap-1.5">
             {isRepositoryCardFieldVisible(cardFields, 'lastUpdated') && (
             <>
             <Calendar className={`size-3.5 shrink-0 transition-opacity duration-150 ${viewMode === 'grid' && vectorSearchAvailable && !selectionMode ? `group-hover:opacity-0 group-hover:invisible group-focus-within/footer:opacity-0 group-focus-within/footer:invisible ${isFindingSimilar ? 'invisible' : ''}` : ''}`} />
