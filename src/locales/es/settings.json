@@ -26,7 +26,8 @@
     "no-backup-files-found": "Archivo de copia de seguridad no encontrado.",
     "backup-file-is-empty-cannot-restore": "El contenido del archivo de copia de seguridad está vacío y no se puede restaurar.",
     "data-restored-from-backup-repositories-v1-releas": "Datos restaurados desde la copia de seguridad: Almacén {{v1}}, Versión {{v2}}, Clasificación personalizada {{v3}}.",
-    "restore-failed": "La recuperación falló"
+    "restore-failed": "La recuperación falló",
+    "restoring-snapshot-will-overwrite-all-current-data": "Restaurar la instantánea «{{snapshot}}» sobrescribirá todos los datos locales actuales. ¿Continuar?"
   },
   "useDesktopActions": {
     "load-failed": "Error al cargar",

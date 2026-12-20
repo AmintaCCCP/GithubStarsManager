@@ -756,7 +756,13 @@
     "ai-service-configurations": "AI 服務配置",
     "webdav-configurations": "WebDAV 配置",
     "release-subscriptions-sources-read-state": "Release 訂閱、來源與已讀狀態",
-    "configure-webdav": "設定 WebDAV"
+    "configure-webdav": "設定 WebDAV",
+    "loading-snapshots": "正在載入快照…",
+    "select-backup-snapshot": "選擇備份快照",
+    "select-backup-snapshot-description": "選擇要還原的 WebDAV 快照。還原操作將會取代您目前的本機資料。",
+    "backup-snapshots-list": "備份快照清單",
+    "cancel": "關閉",
+    "restore-selected": "還原所選快照"
   },
   "categoryPanel": {
     "delete-custom-category": "確定要刪除這個自訂分類嗎？",

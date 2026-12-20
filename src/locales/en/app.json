@@ -756,7 +756,13 @@
     "ai-service-configurations": "AI service configurations",
     "webdav-configurations": "WebDAV configurations",
     "release-subscriptions-sources-read-state": "Release subscriptions, sources & read state",
-    "configure-webdav": "Configure WebDAV"
+    "configure-webdav": "Configure WebDAV",
+    "loading-snapshots": "Loading snapshots…",
+    "select-backup-snapshot": "Select Backup Snapshot",
+    "select-backup-snapshot-description": "Choose a WebDAV snapshot to restore. Restoring replaces your current local data.",
+    "backup-snapshots-list": "Backup Snapshots",
+    "cancel": "Cancel",
+    "restore-selected": "Restore Selected"
   },
   "categoryPanel": {
     "delete-custom-category": "Delete Custom Category?",

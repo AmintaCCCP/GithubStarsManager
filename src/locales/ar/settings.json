@@ -26,7 +26,8 @@
     "no-backup-files-found": "لم يُعثر على ملفات نسخ احتياطية.",
     "backup-file-is-empty-cannot-restore": "ملف النسخة الاحتياطية فارغ، ولا يمكن الاستعادة.",
     "data-restored-from-backup-repositories-v1-releas": "تمت استعادة البيانات من النسخة الاحتياطية. المستودعات: {{v1}}، والإصدارات: {{v2}}، والفئات المخصّصة: {{v3}}.",
-    "restore-failed": "تعذّرت الاستعادة"
+    "restore-failed": "تعذّرت الاستعادة",
+    "restoring-snapshot-will-overwrite-all-current-data": "ستؤدي استعادة اللقطة \"{{snapshot}}\" إلى الكتابة فوق جميع البيانات المحلية الحالية. هل تريد المتابعة؟"
   },
   "useDesktopActions": {
     "load-failed": "تعذّر التحميل",

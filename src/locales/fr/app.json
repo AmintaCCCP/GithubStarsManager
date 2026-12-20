@@ -756,7 +756,13 @@
     "ai-service-configurations": "Configuration du service IA",
     "webdav-configurations": "Configuration WebDAV",
     "release-subscriptions-sources-read-state": "Libérer l'abonnement, la source et l'état de lecture",
-    "configure-webdav": "Configurer WebDAV"
+    "configure-webdav": "Configurer WebDAV",
+    "loading-snapshots": "Chargement des instantanés…",
+    "select-backup-snapshot": "Sélectionner une sauvegarde",
+    "select-backup-snapshot-description": "Choisissez un instantané WebDAV à restaurer. La restauration remplace vos données locales actuelles.",
+    "backup-snapshots-list": "Instantanés de sauvegarde",
+    "cancel": "Annuler",
+    "restore-selected": "Restaurer la sélection"
   },
   "categoryPanel": {
     "delete-custom-category": "Êtes-vous sûr de vouloir supprimer cette catégorie personnalisée ?",

@@ -756,7 +756,13 @@
     "ai-service-configurations": "AI 서비스 구성",
     "webdav-configurations": "WebDAV 구성",
     "release-subscriptions-sources-read-state": "릴리스 구독, 소스 및 읽기 상태",
-    "configure-webdav": "WebDAV 설정"
+    "configure-webdav": "WebDAV 설정",
+    "loading-snapshots": "스냅샷 불러오는 중…",
+    "select-backup-snapshot": "백업 스냅샷 선택",
+    "select-backup-snapshot-description": "복원할 WebDAV 스냅샷을 선택하세요. 복원하면 현재 로컬 데이터가 대체됩니다.",
+    "backup-snapshots-list": "백업 스냅샷 목록",
+    "cancel": "취소",
+    "restore-selected": "선택한 스냅샷 복원"
   },
   "categoryPanel": {
     "delete-custom-category": "이 맞춤 카테고리를 삭제하시겠습니까?",

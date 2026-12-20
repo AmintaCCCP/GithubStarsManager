@@ -798,3 +798,158 @@ describe('WebDAVService 连接测试探测顺序', () => {
     expect(window.fetch).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('WebDAVService.listFileEntries', () => {
+  beforeEach(() => {
+    vi.mocked(backend).isAvailable = false;
+    proxyWebDAV.mockReset();
+    vi.mocked(window.fetch).mockReset();
+    delete window.electronAPI;
+  });
+
+  afterEach(() => {
+    delete window.electronAPI;
+  });
+
+  it('解析 PROPFIND 中的 getlastmodified 与 getcontentlength，并兼容缺失或非法字段', async () => {
+    const xml = `<?xml version="1.0" encoding="utf-8"?>
+      <D:multistatus xmlns:D="DAV:">
+        <D:response>
+          <D:href>/backup/</D:href>
+          <D:propstat><D:prop><D:displayname>backup</D:displayname></D:prop></D:propstat>
+        </D:response>
+        <D:response>
+          <D:href>/backup/github-stars-backup-2026-12-20T09-42-10Z.json</D:href>
+          <D:propstat>
+            <D:prop>
+              <D:displayname>github-stars-backup-2026-12-20T09-42-10Z.json</D:displayname>
+              <D:getlastmodified>Sun, 20 Dec 2026 09:42:10 GMT</D:getlastmodified>
+              <D:getcontentlength>438272</D:getcontentlength>
+            </D:prop>
+          </D:propstat>
+        </D:response>
+        <D:response>
+          <D:href>/backup/github-stars-backup-2026-12-18.json</D:href>
+          <D:propstat>
+            <D:prop>
+              <D:getlastmodified>not-a-date</D:getlastmodified>
+              <D:getcontentlength>unknown</D:getcontentlength>
+            </D:prop>
+          </D:propstat>
+        </D:response>
+        <D:response>
+          <D:href>/backup/readme.txt</D:href>
+          <D:propstat><D:prop><D:getcontentlength>42</D:getcontentlength></D:prop></D:propstat>
+        </D:response>
+      </D:multistatus>`;
+
+    vi.mocked(window.fetch).mockResolvedValue(new Response(xml, { status: 207 }));
+
+    await expect(davService().listFileEntries()).resolves.toEqual([
+      {
+        filename: 'github-stars-backup-2026-12-20T09-42-10Z.json',
+        lastModified: '2026-12-20T09:42:10.000Z',
+        size: 438272,
+      },
+      {
+        filename: 'github-stars-backup-2026-12-18.json',
+        lastModified: null,
+        size: null,
+      },
+    ]);
+  });
+
+  it('过滤编码路径穿越、反斜杠、查询/锚点、控制字符、非法编码与集合目录', async () => {
+    const xml = `<?xml version="1.0" encoding="utf-8"?>
+      <D:multistatus xmlns:D="DAV:">
+        <D:response>
+          <D:href>/backup/github-stars-backup-..%2F..%2Fsecret.json</D:href>
+        </D:response>
+        <D:response>
+          <D:href>/backup/github-stars-backup-sub%5Cfile.json</D:href>
+        </D:response>
+        <D:response>
+          <D:href>/backup/github-stars-backup-q%3Fa=1.json</D:href>
+        </D:response>
+        <D:response>
+          <D:href>/backup/github-stars-backup-h%23frag.json</D:href>
+        </D:response>
+        <D:response>
+          <D:href>/backup/github-stars-backup-n%00.json</D:href>
+        </D:response>
+        <D:response>
+          <D:href>/backup/github-stars-backup-%E0%A4%A.json</D:href>
+        </D:response>
+        <D:response>
+          <D:href>/backup/github-stars-backup-dir.json/</D:href>
+          <D:propstat>
+            <D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop>
+            <D:status>HTTP/1.1 200 OK</D:status>
+          </D:propstat>
+        </D:response>
+        <D:response>
+          <D:href>/backup/github-stars-backup-2026-12-20T09-42-10Z.json</D:href>
+          <D:propstat>
+            <D:prop><D:getcontentlength>999999</D:getcontentlength></D:prop>
+            <D:status>HTTP/1.1 404 Not Found</D:status>
+          </D:propstat>
+          <D:propstat>
+            <D:prop><D:getcontentlength>1234</D:getcontentlength></D:prop>
+            <D:status>HTTP/1.1 200 OK</D:status>
+          </D:propstat>
+        </D:response>
+      </D:multistatus>`;
+
+    vi.mocked(window.fetch).mockResolvedValue(new Response(xml, { status: 207 }));
+
+    const svc = new WebDAVService({ ...config, url: 'https://dav.example.com/' });
+    await expect(svc.listFileEntries()).resolves.toEqual([
+      {
+        filename: 'github-stars-backup-2026-12-20T09-42-10Z.json',
+        lastModified: null,
+        size: 1234,
+      },
+    ]);
+  });
+
+  it('XML 存在 parsererror 时走正则回退，并对每条 href 单独安全解码与校验', async () => {
+    const malformedXml = `<?xml version="1.0"?>
+      <D:multistatus xmlns:D="DAV:">
+        <D:response><D:href>/backup/github-stars-backup-%E0%A4%A.json</D:href>
+        <D:response><D:href>/backup/github-stars-backup-..%2F..%2Fsecret.json</D:href>
+        <D:response><D:href>/backup/github-stars-backup-2026-12-20T09-42-10Z.json</D:href>
+      `;
+
+    vi.mocked(window.fetch).mockResolvedValue(new Response(malformedXml, { status: 207 }));
+
+    await expect(davService().listFileEntries()).resolves.toEqual([
+      {
+        filename: 'github-stars-backup-2026-12-20T09-42-10Z.json',
+        lastModified: null,
+        size: null,
+      },
+    ]);
+  });
+
+  it('downloadFile/uploadFile/fileExists 拒绝非法文件名，且正确编码合法空格文件名', async () => {
+    const badNames = [
+      'github-stars-backup-../../secret.json',
+      'github-stars-backup-..%2Fsecret.json',
+      'sub\\file.json',
+      'file?x=1.json',
+      'file#frag.json',
+      'file\u0000.json',
+      '..',
+    ];
+    for (const bad of badNames) {
+      await expect(davService().downloadFile(bad)).rejects.toThrow('非法文件名');
+      await expect(davService().uploadFile(bad, '{}')).rejects.toThrow('非法文件名');
+      await expect(davService().fileExists(bad)).resolves.toBe(false);
+    }
+    expect(window.fetch).not.toHaveBeenCalled();
+
+    vi.mocked(window.fetch).mockResolvedValue(new Response('{}', { status: 200 }));
+    await davService().downloadFile('my backup.json');
+    expect(vi.mocked(window.fetch).mock.calls[0][0]).toBe('https://dav.example.com/backup/my%20backup.json');
+  });
+});

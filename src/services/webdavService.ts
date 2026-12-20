@@ -1,6 +1,41 @@
 import { WebDAVConfig } from '../types';
 import { logger } from './logger';
 import { backend } from './backendAdapter';
+import { isSafeSingleSegmentFilename } from '../utils/safeFilename';
+
+function safeDecodeSegment(raw: string): string | null {
+  try {
+    return decodeURIComponent(raw).trim();
+  } catch {
+    return null;
+  }
+}
+
+function getValidPropstats(responseEl: Element): Element[] {
+  const propstats = Array.from(responseEl.getElementsByTagNameNS('DAV:', 'propstat'));
+  return propstats.filter((propstat) => {
+    const statusEl = propstat.getElementsByTagNameNS('DAV:', 'status')[0];
+    const statusText = statusEl?.textContent?.trim();
+    if (!statusText) return true;
+    return /\b2\d\d\b/.test(statusText);
+  });
+}
+
+function isCollectionResponse(responseEl: Element): boolean {
+  const propstats = getValidPropstats(responseEl);
+  if (propstats.length > 0) {
+    return propstats.some((propstat) => propstat.getElementsByTagNameNS('DAV:', 'collection').length > 0);
+  }
+  return responseEl.getElementsByTagNameNS('DAV:', 'collection').length > 0;
+}
+
+function getPropText(responseEl: Element, localName: string): string | undefined {
+  for (const propstat of getValidPropstats(responseEl)) {
+    const el = propstat.getElementsByTagNameNS('DAV:', localName)[0];
+    if (el?.textContent) return el.textContent;
+  }
+  return undefined;
+}
 
 /**
  * 剥掉字符串末尾的全部斜杠。`/\/+$/` 这类带量词的锚定正则会被 CodeQL 判为
@@ -11,6 +46,26 @@ function stripTrailingSlashes(value: string): string {
   while (end > 0 && value.charCodeAt(end - 1) === 47 /* / */) end -= 1;
   return value.slice(0, end);
 }
+
+export interface WebDAVFileEntry {
+  filename: string;
+  lastModified: string | null;
+  size: number | null;
+}
+
+const parseLastModified = (raw: string | null | undefined): string | null => {
+  const trimmed = raw?.trim();
+  if (!trimmed) return null;
+  const ms = Date.parse(trimmed);
+  return Number.isNaN(ms) ? null : new Date(ms).toISOString();
+};
+
+const parseContentLength = (raw: string | null | undefined): number | null => {
+  const trimmed = raw?.trim();
+  if (!trimmed || !/^\d+$/.test(trimmed)) return null;
+  const bytes = Number.parseInt(trimmed, 10);
+  return Number.isSafeInteger(bytes) && bytes >= 0 ? bytes : null;
+};
 
 export class WebDAVService {
   private config: WebDAVConfig;
@@ -104,13 +159,13 @@ export class WebDAVService {
 
   private getFullPath(filename: string): string {
     const basePath = this.config.path.endsWith('/') ? this.config.path : `${this.config.path}/`;
-    return `${this.config.url}${basePath}${filename}`;
+    return `${stripTrailingSlashes(this.config.url)}${basePath}${encodeURIComponent(filename)}`;
   }
 
   // 相对配置 URL 的路径（不含协议与主机），用于交给后端代理
   private getRelativePath(filename: string): string {
     const basePath = this.config.path.endsWith('/') ? this.config.path : `${this.config.path}/`;
-    return `${basePath}${filename}`;
+    return `${basePath}${encodeURIComponent(filename)}`;
   }
 
   /**
@@ -544,6 +599,9 @@ export class WebDAVService {
   }
 
   async uploadFile(filename: string, content: string): Promise<boolean> {
+    if (!isSafeSingleSegmentFilename(filename)) {
+      throw new Error('非法文件名：仅允许安全的单个文件名。');
+    }
     try {
       // 验证URL格式
       if (!this.config.url.startsWith('http://') && !this.config.url.startsWith('https://')) {
@@ -700,6 +758,9 @@ export class WebDAVService {
   }
 
   async downloadFile(filename: string): Promise<string | null> {
+    if (!isSafeSingleSegmentFilename(filename)) {
+      throw new Error('非法文件名：仅允许安全的单个文件名。');
+    }
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 30000); // 30秒超时
@@ -757,6 +818,9 @@ export class WebDAVService {
   }
 
   async fileExists(filename: string): Promise<boolean> {
+    if (!isSafeSingleSegmentFilename(filename)) {
+      return false;
+    }
     // 10 秒预算覆盖整个检查过程（首发 HEAD + 403 时的 PROPFIND 回退），
     // 与 testConnection 相同的 deadline 语义（见彼处注释）。
     const controller = new AbortController();
@@ -807,7 +871,7 @@ export class WebDAVService {
     }
   }
 
-  async listFiles(): Promise<string[]> {
+  async listFileEntries(): Promise<WebDAVFileEntry[]> {
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 15000); // 15秒超时
@@ -815,7 +879,7 @@ export class WebDAVService {
       try {
         // 确保目录URL以斜杠结尾，避免部分服务器对集合路径的歧义
         const basePath = this.config.path.endsWith('/') ? this.config.path : `${this.config.path}/`;
-        const collectionUrl = `${this.config.url}${basePath}`;
+        const collectionUrl = `${stripTrailingSlashes(this.config.url)}${basePath}`;
 
         const response = await this.davFetch('PROPFIND', basePath, {
           headers: {
@@ -826,6 +890,7 @@ export class WebDAVService {
           body: `<?xml version="1.0" encoding="utf-8" ?>
             <D:propfind xmlns:D="DAV:">
               <D:prop>
+                <D:resourcetype/>
                 <D:displayname/>
                 <D:getlastmodified/>
                 <D:getcontentlength/>
@@ -844,33 +909,36 @@ export class WebDAVService {
           try {
             const parser = new DOMParser();
             const xml = parser.parseFromString(xmlText, 'application/xml');
+            if (xml.getElementsByTagName('parsererror').length > 0) {
+              throw new Error('Invalid PROPFIND XML');
+            }
             const responses = Array.from(xml.getElementsByTagNameNS('DAV:', 'response'));
+            const normalizedCollection = `${stripTrailingSlashes(collectionUrl.replace(/^https?:\/\//, ''))}/`;
 
-            const results: string[] = [];
+            const results: WebDAVFileEntry[] = [];
 
             for (const res of responses) {
+              if (isCollectionResponse(res)) continue;
               const hrefEl = res.getElementsByTagNameNS('DAV:', 'href')[0];
               if (!hrefEl || !hrefEl.textContent) continue;
-              let href = hrefEl.textContent;
+              let href = hrefEl.textContent.trim();
 
               // 过滤掉集合自身（目录本身）
               // 有的服务返回绝对URL，有的返回相对路径，统一去比较末尾路径
-              const normalizedCollection = collectionUrl.replace(/^https?:\/\//, '').replace(/\/+$/, '/');
               const normalizedHref = href.replace(/^https?:\/\//, '');
               if (normalizedHref.endsWith(normalizedCollection)) continue;
 
-              // 提取文件名
-              try {
-                // 去掉末尾斜杠（目录）
-                href = href.replace(/\/+$/, '');
-                const parts = href.split('/').filter(Boolean);
-                if (parts.length === 0) continue;
-                const last = decodeURIComponent(parts[parts.length - 1]);
-                if (last.toLowerCase().endsWith('.json')) {
-                  results.push(last.trim());
-                }
-              } catch {
-                // 忽略单个条目解析失败
+              // 提取文件名与可选元数据（getlastmodified / getcontentlength）
+              href = stripTrailingSlashes(href);
+              const parts = href.split('/').filter(Boolean);
+              if (parts.length === 0) continue;
+              const last = safeDecodeSegment(parts[parts.length - 1]);
+              if (last && isSafeSingleSegmentFilename(last) && last.toLowerCase().endsWith('.json')) {
+                results.push({
+                  filename: last,
+                  lastModified: parseLastModified(getPropText(res, 'getlastmodified')),
+                  size: parseContentLength(getPropText(res, 'getcontentlength')),
+                });
               }
             }
 
@@ -878,20 +946,27 @@ export class WebDAVService {
           } catch {
             // DOMParser 失败时降级为正则提取 href/displayname
             const namesFromDisplay = (xmlText.match(/<D:displayname>([^<]+)<\/D:displayname>/gi) || [])
-              .map(m => m.replace(/<\/?D:displayname>/gi, ''))
-              .map(s => s.trim())
-              .filter(name => name.toLowerCase().endsWith('.json'));
+              .map((m) => m.replace(/<\/?D:displayname>/gi, '').trim())
+              .filter((name) => isSafeSingleSegmentFilename(name) && name.toLowerCase().endsWith('.json'));
 
-            if (namesFromDisplay.length > 0) return namesFromDisplay;
+            if (namesFromDisplay.length > 0) {
+              return namesFromDisplay.map((filename) => ({ filename, lastModified: null, size: null }));
+            }
 
-            const namesFromHref = (xmlText.match(/<D:href>([^<]+)<\/D:href>/gi) || [])
-              .map(m => m.replace(/<\/?D:href>/gi, ''))
-              .map(s => s.replace(/\/+$/, ''))
-              .map(s => decodeURIComponent(s.split('/').filter(Boolean).pop() || ''))
-              .map(s => s.trim())
-              .filter(name => name.toLowerCase().endsWith('.json'));
+            const namesFromHref: string[] = [];
+            for (const match of xmlText.match(/<D:href>([^<]+)<\/D:href>/gi) || []) {
+              const rawHref = stripTrailingSlashes(match.replace(/<\/?D:href>/gi, '').trim());
+              const rawSegment = rawHref.split('/').filter(Boolean).pop();
+              if (!rawSegment) continue;
+              const decoded = safeDecodeSegment(rawSegment);
+              if (decoded && isSafeSingleSegmentFilename(decoded) && decoded.toLowerCase().endsWith('.json')) {
+                namesFromHref.push(decoded);
+              }
+            }
 
-            if (namesFromHref.length > 0) return namesFromHref;
+            if (namesFromHref.length > 0) {
+              return namesFromHref.map((filename) => ({ filename, lastModified: null, size: null }));
+            }
           }
         } else if (response.status === 401) {
           throw new Error('身份验证失败。请检查用户名和密码。');
@@ -916,6 +991,11 @@ export class WebDAVService {
       }
       return this.handleNetworkError(error, '列出文件');
     }
+  }
+
+  async listFiles(): Promise<string[]> {
+    const entries = await this.listFileEntries();
+    return entries.map((entry) => entry.filename);
   }
 
   // 新增：验证配置的静态方法
