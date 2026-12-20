@@ -18,15 +18,19 @@ export default defineConfig({
   build: {
     // Warn before the 3,000 KiB hard budget enforced by check:bundle-size.
     chunkSizeWarningLimit: 2900,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks(id) {
-          if (id.includes('node_modules/react-dom') || id.includes('node_modules/react/')) {
-            return 'react-vendor';
-          }
-          if (id.includes('node_modules/lucide-react')) {
-            return 'ui-vendor';
-          }
+        codeSplitting: {
+          groups: [
+            {
+              name: 'react-vendor',
+              test: /[\\/]node_modules[\\/](?:react-dom|react)[\\/]/,
+            },
+            {
+              name: 'ui-vendor',
+              test: /[\\/]node_modules[\\/]lucide-react[\\/]/,
+            },
+          ],
         },
       },
     },

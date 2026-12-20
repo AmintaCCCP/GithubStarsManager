@@ -118,7 +118,10 @@
     "semantic-no-ai-config": "AI 서비스가 구성되지 않아 키워드 검색으로 대체했습니다",
     "semantic-fallback-toast": "AI 선별에 실패하여 어휘 매칭 순으로 정렬했습니다",
     "semantic-empty-recall": "전체 웹 코드에서 관련 저장소를 찾지 못했습니다. 더 구체적인 기술 키워드를 시도해 보세요",
-    "semantic-empty-ai": "AI가 관련 저장소를 찾지 못했습니다. 다른 표현이나 기술 키워드를 추가해 보세요"
+    "semantic-empty-ai": "AI가 관련 저장소를 찾지 못했습니다. 다른 표현이나 기술 키워드를 추가해 보세요",
+    "hydration-degraded-rate-limit": "실시간 GitHub 메타데이터를 불러올 수 없습니다(API 호출 한도 도달). 새로고침 전까지 스타 수와 설명이 숨겨집니다.",
+    "hydration-degraded-api-error": "실시간 GitHub 메타데이터를 불러올 수 없습니다. 새로고침 전까지 스타 수와 설명이 숨겨집니다.",
+    "hydration-partial": "일부 실시간 GitHub 메타데이터를 불러올 수 없습니다. 해당 저장소는 새로고침 전까지 스타 수와 설명이 숨겨집니다."
   },
   "weeklyIssueModal": {
     "submission-v1": "기여 #{{v1}}",

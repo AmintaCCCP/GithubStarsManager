@@ -41,7 +41,12 @@ export const useLoginActions = (): LoginActions => {
   }, []);
   const restoreBackendSession = useCallback(async (url: string): Promise<BackendLoginResult> => {
     const previousUrl = backend.backendUrl;
-    await backend.init(url);
+    const trimmedUrl = url.trim();
+    if (trimmedUrl) {
+      await backend.init(trimmedUrl);
+    } else {
+      await backend.init(undefined, { allowAutoDetect: true });
+    }
     if (!backend.isAvailable) return { status: 'backend-unavailable' };
     if (!await backend.verifyAuth()) {
       // Wrong key: drop the candidate and fall back to whatever backend was

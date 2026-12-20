@@ -128,11 +128,16 @@ jobs:
           curl -sSfL --retry 3 --retry-delay 2 -o "$workdir/$tarball" \
             "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${tarball}"
           (
-            cd "$workdir"
+            cd "$workdir" || exit 1
             printf '%s  %s\n' "$ACTIONLINT_SHA256" "$tarball" | sha256sum --check --status
             tar -xzf "$tarball" actionlint
           )
-          "$workdir/actionlint" -shellcheck= -ignore 'unexpected key "queue" for "concurrency" section'
+          if ! command -v shellcheck >/dev/null 2>&1; then
+            echo "::error::shellcheck is required for actionlint shell linting but was not found in PATH"
+            exit 1
+          fi
+          shellcheck --version
+          "$workdir/actionlint" -ignore 'unexpected key "queue" for "concurrency" section'
 
   audit:
     name: Dependency audit
@@ -243,7 +248,7 @@ jobs:
         working-directory: server
 
       - name: Typecheck
-        run: npx tsc --noEmit
+        run: npx tsc -p tsconfig.typecheck.json --noEmit
         working-directory: server
 
       - name: Run tests

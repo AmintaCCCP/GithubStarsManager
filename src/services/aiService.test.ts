@@ -11,6 +11,7 @@ import {
   type AIToolLoopMessage,
 } from './aiService';
 import { isToolCallCapableApiType } from '../constants/aiCapabilities';
+import { backend } from './backendAdapter';
 import { logger } from './logger';
 
 // Minimal AIConfig that lets AIService construct without a real token.
@@ -1277,5 +1278,265 @@ describe('AIService — 慢/限流 OpenAI 兼容网关的防御性解析', () =>
     const service = new AIService(makeConfig() as never, 'zh');
     const result = await service.generateChatTextStream({ system: 's', user: 'u', onChunk: () => {} });
     expect(result).toBe(plainText);
+  });
+});
+
+describe('AIService — shared non-streaming HTTP transport', () => {
+  const fetchJson = (body: unknown, init?: ResponseInit) => new Response(JSON.stringify(body), {
+    status: 200,
+    ...init,
+    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
+  });
+
+  const mockFetch = () => {
+    const fetchMock = window.fetch as ReturnType<typeof vi.fn>;
+    fetchMock.mockReset();
+    return fetchMock;
+  };
+
+  it('uses redirect:error, forwards AbortSignal, redacts OpenAI auth header, and truncates 4000-char response preview in debug logs', async () => {
+    const debug = vi.spyOn(logger, 'debug').mockImplementation(() => {});
+    const isDebugMode = vi.spyOn(logger, 'isDebugMode').mockReturnValue(true);
+    try {
+      const longContent = 'x'.repeat(4200);
+      const controller = new AbortController();
+      const fetchMock = mockFetch();
+      fetchMock.mockResolvedValueOnce(fetchJson(
+        { choices: [{ message: { content: longContent }, finish_reason: 'stop' }] },
+        { status: 200, headers: { 'x-request-id': 'req-openai-1' } },
+      ));
+
+      const service = new AIService({
+        ...makeConfig(),
+        apiType: 'openai',
+        baseUrl: 'https://api.openai.example/v1',
+        apiKey: 'placeholder-openai-credential',
+      } as never, 'en');
+
+      const result = await service.generateChatText({ system: 'sys', user: 'hello', signal: controller.signal });
+      expect(result).toBe(longContent);
+
+      const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe('https://api.openai.example/v1/chat/completions');
+      expect(init.method).toBe('POST');
+      expect(init.redirect).toBe('error');
+      expect(init.signal).toBe(controller.signal);
+      expect(init.headers).toEqual({
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'Authorization': 'Bearer placeholder-openai-credential',
+      });
+
+      expect(debug).toHaveBeenCalledOnce();
+      const metadata = debug.mock.calls[0][2] as Record<string, unknown>;
+      expect(metadata.url).toBe('https://api.openai.example/v1/chat/completions');
+      expect(metadata.requestHeaders).toEqual({
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'Authorization': 'Bearer ***',
+      });
+      expect(metadata.status).toBe(200);
+      expect((metadata.responseHeaders as Record<string, string>)['x-request-id']).toBe('req-openai-1');
+      expect(typeof metadata.responseBody).toBe('string');
+      expect((metadata.responseBody as string).endsWith('...[truncated]')).toBe(true);
+      expect((metadata.responseBody as string).length).toBe(4000 + '...[truncated]'.length);
+      expect(JSON.stringify(metadata)).not.toContain('placeholder-openai-credential');
+    } finally {
+      debug.mockRestore();
+      isDebugMode.mockRestore();
+    }
+  });
+
+  it('redacts Claude x-api-key header in debug logs and sends anthropic-version header on direct fetch', async () => {
+    const debug = vi.spyOn(logger, 'debug').mockImplementation(() => {});
+    const isDebugMode = vi.spyOn(logger, 'isDebugMode').mockReturnValue(true);
+    try {
+      const fetchMock = mockFetch();
+      fetchMock.mockResolvedValueOnce(fetchJson({
+        content: [{ type: 'text', text: 'hello from claude' }],
+        stop_reason: 'end_turn',
+      }));
+
+      const service = new AIService({
+        ...makeConfig(),
+        apiType: 'claude',
+        baseUrl: 'https://api.anthropic.example',
+        apiKey: 'placeholder-claude-credential',
+        model: 'claude-test',
+      } as never, 'en');
+
+      const result = await service.generateChatText({ system: 'sys', user: 'hi' });
+      expect(result).toBe('hello from claude');
+
+      const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe('https://api.anthropic.example/v1/messages');
+      expect(init.redirect).toBe('error');
+      expect(init.headers).toEqual({
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'x-api-key': 'placeholder-claude-credential',
+        'anthropic-version': '2023-06-01',
+      });
+
+      const metadata = debug.mock.calls[0][2] as Record<string, unknown>;
+      expect(metadata.requestHeaders).toEqual({
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'x-api-key': '***',
+        'anthropic-version': '2023-06-01',
+      });
+      expect(JSON.stringify(metadata)).not.toContain('placeholder-claude-credential');
+    } finally {
+      debug.mockRestore();
+      isDebugMode.mockRestore();
+    }
+  });
+
+  it('masks Gemini query-parameter API key in debug logs on both success and HTTP error', async () => {
+    const debug = vi.spyOn(logger, 'debug').mockImplementation(() => {});
+    const isDebugMode = vi.spyOn(logger, 'isDebugMode').mockReturnValue(true);
+    try {
+      const fetchMock = mockFetch();
+      fetchMock.mockResolvedValueOnce(fetchJson({
+        candidates: [{ content: { parts: [{ text: 'hello from gemini' }] }, finishReason: 'STOP' }],
+      }));
+      fetchMock.mockResolvedValueOnce(fetchJson(
+        { error: { message: 'rate limited' } },
+        { status: 429, statusText: 'Too Many Requests', headers: { 'Retry-After': '7' } },
+      ));
+
+      const service = new AIService({
+        ...makeConfig(),
+        apiType: 'gemini',
+        baseUrl: 'https://generativelanguage.example',
+        apiKey: 'placeholder-gemini-credential',
+        model: 'gemini-test',
+      } as never, 'en');
+
+      const text = await service.generateChatText({ system: 'sys', user: 'hi' });
+      expect(text).toBe('hello from gemini');
+
+      const [successUrl, successInit] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect(new URL(successUrl).searchParams.get('key')).toBe('placeholder-gemini-credential');
+      expect(successInit.redirect).toBe('error');
+
+      const successMetadata = debug.mock.calls[0][2] as Record<string, unknown>;
+      expect(successMetadata.url).toBe('https://generativelanguage.example/v1beta/models/gemini-test:generateContent?key=***');
+      expect(JSON.stringify(successMetadata)).not.toContain('placeholder-gemini-credential');
+
+      const err: unknown = await service.generateChatText({ system: 'sys', user: 'hi' }).then(() => null, (e) => e);
+      expect(err).toBeInstanceOf(AIRequestError);
+      expect((err as AIRequestError).status).toBe(429);
+      expect((err as AIRequestError).retryAfterMs).toBe(7000);
+
+      const errorMetadata = debug.mock.calls[1][2] as Record<string, unknown>;
+      expect(errorMetadata.url).toBe('https://generativelanguage.example/v1beta/models/gemini-test:generateContent?key=***');
+      expect(errorMetadata.status).toBe(429);
+      expect(JSON.stringify(errorMetadata)).not.toContain('placeholder-gemini-credential');
+    } finally {
+      debug.mockRestore();
+      isDebugMode.mockRestore();
+    }
+  });
+
+  it('delegates to backend.proxyAIRequestWithFallback when backend is available', async () => {
+    const debug = vi.spyOn(logger, 'debug').mockImplementation(() => {});
+    const isDebugMode = vi.spyOn(logger, 'isDebugMode').mockReturnValue(true);
+    const isAvailable = vi.spyOn(backend, 'isAvailable', 'get').mockReturnValue(true);
+    const proxySpy = vi.spyOn(backend, 'proxyAIRequestWithFallback').mockResolvedValueOnce({
+      choices: [{ message: { content: 'proxied answer' }, finish_reason: 'stop' }],
+    });
+    const fetchMock = mockFetch();
+    try {
+      const controller = new AbortController();
+      const config = {
+        ...makeConfig(),
+        apiType: 'openai' as const,
+        baseUrl: 'https://api.openai.example/v1',
+        apiKey: 'placeholder-proxy-credential',
+      };
+      const service = new AIService(config as never, 'en');
+
+      const result = await service.generateChatText({ system: 'sys', user: 'hi', signal: controller.signal });
+      expect(result).toBe('proxied answer');
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(proxySpy).toHaveBeenCalledWith(
+        config.id,
+        config,
+        expect.objectContaining({ model: config.model }),
+        controller.signal,
+      );
+
+      const metadata = debug.mock.calls[0][2] as Record<string, unknown>;
+      expect(metadata.url).toBe('https://api.openai.example/v1/chat/completions');
+      expect(metadata.responseHeaders).toBeUndefined();
+      expect(metadata.responseBody).toBeUndefined();
+      expect(metadata.status).toBeUndefined();
+      expect(JSON.stringify(metadata)).not.toContain('placeholder-proxy-credential');
+    } finally {
+      debug.mockRestore();
+      isDebugMode.mockRestore();
+      isAvailable.mockRestore();
+      proxySpy.mockRestore();
+    }
+  });
+
+  it('maps generateWithTools 400/404/422 tool rejections to AIToolCallUnsupportedError with 200-char slice on direct and proxy paths', async () => {
+    const debug = vi.spyOn(logger, 'debug').mockImplementation(() => {});
+    const isDebugMode = vi.spyOn(logger, 'isDebugMode').mockReturnValue(true);
+    const toolConfig = { ...makeConfig(), supportsToolCalls: true as const };
+    const tools = [{ name: 'lookup', description: 'Lookup', parameters: { type: 'object', properties: {} } }];
+    const messages: AIToolLoopMessage[] = [{ role: 'user', content: 'hi' }];
+    const longToolError = `function calling unsupported: ${'z'.repeat(250)}`;
+
+    try {
+      // Direct path: 422 mentioning function -> logs debug metadata first, then throws AIToolCallUnsupportedError (200-char slice)
+      const fetchMock = mockFetch();
+      fetchMock.mockResolvedValueOnce(new Response(longToolError, {
+        status: 422,
+        statusText: 'Unprocessable Entity',
+        headers: { 'Content-Type': 'text/plain' },
+      }));
+      const directService = new AIService(toolConfig as never, 'en');
+      const directErr: unknown = await directService.generateWithTools({ system: 'rules', messages, tools }).then(() => null, (e) => e);
+      expect(isAIToolCallUnsupportedError(directErr)).toBe(true);
+      expect((directErr as Error).message).toBe(`Endpoint rejected tool calling: ${longToolError.slice(0, 200)}`);
+      expect(debug).toHaveBeenCalledOnce();
+      expect((debug.mock.calls[0][2] as Record<string, unknown>).status).toBe(422);
+
+      // Direct path: non-tool 429 error -> preserves AIRequestError with Retry-After
+      fetchMock.mockResolvedValueOnce(fetchJson(
+        { error: { message: 'too many requests' } },
+        { status: 429, statusText: 'Too Many Requests', headers: { 'Retry-After': '12' } },
+      ));
+      const rateLimitErr: unknown = await directService.generateWithTools({ system: 'rules', messages, tools }).then(() => null, (e) => e);
+      expect(rateLimitErr).toBeInstanceOf(AIRequestError);
+      expect(isAIToolCallUnsupportedError(rateLimitErr)).toBe(false);
+      expect((rateLimitErr as AIRequestError).status).toBe(429);
+      expect((rateLimitErr as AIRequestError).retryAfterMs).toBe(12000);
+
+      // Proxy path: 404 with statusCode mentioning tools -> AIToolCallUnsupportedError with 200-char slice
+      const isAvailable = vi.spyOn(backend, 'isAvailable', 'get').mockReturnValue(true);
+      const longProxyError = `tools parameter not found: ${'q'.repeat(250)}`;
+      const proxySpy = vi.spyOn(backend, 'proxyAIRequestWithFallback')
+        .mockRejectedValueOnce(Object.assign(new Error(longProxyError), { statusCode: 404 }))
+        .mockRejectedValueOnce(Object.assign(new Error('upstream unavailable'), { status: 503 }));
+      try {
+        const proxyToolErr: unknown = await directService.generateWithTools({ system: 'rules', messages, tools }).then(() => null, (e) => e);
+        expect(isAIToolCallUnsupportedError(proxyToolErr)).toBe(true);
+        expect((proxyToolErr as Error).message).toBe(`Endpoint rejected tool calling: ${longProxyError.slice(0, 200)}`);
+
+        // Proxy path: non-tool 503 error -> rethrows original error unchanged
+        const proxyOtherErr: unknown = await directService.generateWithTools({ system: 'rules', messages, tools }).then(() => null, (e) => e);
+        expect(isAIToolCallUnsupportedError(proxyOtherErr)).toBe(false);
+        expect((proxyOtherErr as Error).message).toBe('upstream unavailable');
+      } finally {
+        isAvailable.mockRestore();
+        proxySpy.mockRestore();
+      }
+    } finally {
+      debug.mockRestore();
+      isDebugMode.mockRestore();
+    }
   });
 });

@@ -37,6 +37,59 @@ export const isLegacySyntheticIdRecord = (repo: Pick<Repository, 'id'>): boolean
 /** 身份判定所需的入参形状。 */
 export type RepositoryIdentity = Pick<Repository, 'id' | 'full_name'>;
 
+/** 归一化仓库 full_name（去首尾空白并转小写），用于发现页键与未补全条目匹配。 */
+export const normalizeRepositoryFullName = (fullName?: string | null): string =>
+  typeof fullName === 'string' ? fullName.trim().toLowerCase() : '';
+
+/**
+ * 发现页列表行的稳定 React key：优先使用归一化 full_name，
+ * 避免未补全的 Trending 条目全部共享 id: 0 时发生键冲突；
+ * 仅在 full_name 为空时回退到有效 id 或索引。
+ */
+export const getDiscoveryRepoKey = (
+  repo: RepositoryIdentity,
+  index?: number,
+): string => {
+  const normalized = normalizeRepositoryFullName(repo.full_name);
+  if (normalized) return normalized;
+  if (isValidGitHubRepositoryId(repo.id)) return String(repo.id);
+  return index !== undefined ? `idx:${index}` : String(repo.id);
+};
+
+/**
+ * 为整份发现页列表生成唯一且稳定的 React key。
+ *
+ * full_name 在 GitHub 内唯一，但列表里仍可能出现同一仓库的多个副本
+ * （例如分页结果漂移、外部 feed 重复条目）。此时仅用 full_name 仍会撞 key：
+ * 首次出现的条目保持基准 key，重复项依次追加 `#n`，既不改写正常条目的 key，
+ * 也保证同一列表内不出现重复 key。
+ */
+export const getDiscoveryRepoKeys = (repos: readonly RepositoryIdentity[]): string[] => {
+  const seen = new Map<string, number>();
+  return repos.map((repo, index) => {
+    const base = getDiscoveryRepoKey(repo, index);
+    const occurrence = seen.get(base) ?? 0;
+    seen.set(base, occurrence + 1);
+    return occurrence === 0 ? base : `${base}#${occurrence}`;
+  });
+};
+
+/**
+ * 发现页仓库匹配：双方均有有效正整数 GitHub id 时严格按 id 匹配；
+ * 任一方 id 为 0（未补全）时按归一化 full_name 匹配，避免 id: 0 条目互相覆盖。
+ */
+export const matchesDiscoveryRepoIdentity = (
+  a: RepositoryIdentity,
+  b: RepositoryIdentity,
+): boolean => {
+  if (isValidGitHubRepositoryId(a.id) && isValidGitHubRepositoryId(b.id)) {
+    return a.id === b.id;
+  }
+  const aName = normalizeRepositoryFullName(a.full_name);
+  const bName = normalizeRepositoryFullName(b.full_name);
+  return Boolean(aName && bName && aName === bName);
+};
+
 /** 同一 GitHub 身份：入参 id 有效且与候选记录相同（改名不影响，因为只比 id）。 */
 export const matchesSameGitHubId = (
   incoming: RepositoryIdentity,
@@ -56,6 +109,44 @@ export const matchesLegacyNameFallback = (
   && isLegacySyntheticIdRecord(candidate)
   && candidate.full_name.toLowerCase() === incoming.full_name.toLowerCase();
 
+interface RepositoryIdentityIndex {
+  byId: Map<number, Repository>;
+  legacyByLowerName: Map<string, Repository[]>;
+}
+
+// 按 candidates 数组引用缓存索引：Zustand store 的 repositories 每次变更都产生新数组引用，
+// WeakMap 随旧数组 GC 自动回收，避免内存泄漏，并让同一次渲染周期内多张卡片的查找均摊 O(1)。
+const identityIndexCache = new WeakMap<readonly Repository[], RepositoryIdentityIndex>();
+
+const getRepositoryIdentityIndex = (
+  candidates: readonly Repository[],
+): RepositoryIdentityIndex => {
+  const cached = identityIndexCache.get(candidates);
+  if (cached) return cached;
+
+  const byId = new Map<number, Repository>();
+  const legacyByLowerName = new Map<string, Repository[]>();
+
+  for (const candidate of candidates) {
+    if (isValidGitHubRepositoryId(candidate.id) && !byId.has(candidate.id)) {
+      byId.set(candidate.id, candidate);
+    }
+    if (candidate.full_name && isLegacySyntheticIdRecord(candidate)) {
+      const lowerName = candidate.full_name.toLowerCase();
+      const bucket = legacyByLowerName.get(lowerName);
+      if (bucket) {
+        bucket.push(candidate);
+      } else {
+        legacyByLowerName.set(lowerName, [candidate]);
+      }
+    }
+  }
+
+  const index: RepositoryIdentityIndex = { byId, legacyByLowerName };
+  identityIndexCache.set(candidates, index);
+  return index;
+};
+
 /**
  * 为一条入参选取对应的本地记录，未命中返回 `undefined`（视为新增）。
  *
@@ -63,9 +154,17 @@ export const matchesLegacyNameFallback = (
  */
 export const findIdentityMatch = (
   incoming: RepositoryIdentity,
-  candidates: Repository[],
-): Repository | undefined => candidates.find(candidate => matchesSameGitHubId(incoming, candidate))
-  ?? candidates.find(candidate => matchesLegacyNameFallback(incoming, candidate));
+  candidates: readonly Repository[],
+): Repository | undefined => {
+  if (candidates.length === 0) return undefined;
+  const index = getRepositoryIdentityIndex(candidates);
+  if (isValidGitHubRepositoryId(incoming.id)) {
+    const idMatch = index.byId.get(incoming.id);
+    if (idMatch) return idMatch;
+  }
+  if (!incoming.full_name) return undefined;
+  return index.legacyByLowerName.get(incoming.full_name.toLowerCase())?.[0];
+};
 
 /**
  * 为**整批**入参分配本地记录，结果与 `incoming` 一一对齐（`undefined` = 新增）。
@@ -81,31 +180,46 @@ export const findIdentityMatch = (
  * 并把旧仓库的 AI 分析与分类复制到新仓库上。分两遍后结果也与入参顺序无关。
  */
 export const assignIdentityMatches = (
-  incoming: Repository[],
-  candidates: Repository[],
+  incoming: readonly Repository[],
+  candidates: readonly Repository[],
 ): Array<Repository | undefined> => {
   const assignments: Array<Repository | undefined> = new Array(incoming.length).fill(undefined);
   if (incoming.length === 0 || candidates.length === 0) return assignments;
+
+  const index = getRepositoryIdentityIndex(candidates);
 
   // 已占用的候选记录，按对象引用登记，保证「同一份本地记录只被用一次」。
   const claimed = new Set<Repository>();
 
   // 第一遍：整批 id 匹配，先把命中的本地记录全部占住。
-  incoming.forEach((repo, index) => {
-    const match = candidates.find(candidate => matchesSameGitHubId(repo, candidate));
+  incoming.forEach((repo, indexPos) => {
+    if (!isValidGitHubRepositoryId(repo.id)) return;
+    const match = index.byId.get(repo.id);
     if (!match) return;
-    assignments[index] = match;
+    assignments[indexPos] = match;
     claimed.add(match);
   });
 
-  // 第二遍：仅对未匹配入参做名称兜底，跳过已被第一遍占用的记录。
-  incoming.forEach((repo, index) => {
-    if (assignments[index]) return;
-    const match = candidates.find(
-      candidate => !claimed.has(candidate) && matchesLegacyNameFallback(repo, candidate),
-    );
-    if (!match) return;
-    assignments[index] = match;
+  // 第二遍：仅对未匹配入参做名称兜底，跳过已被占用的记录。
+  const legacyCursors = new Map<string, number>();
+  incoming.forEach((repo, indexPos) => {
+    if (assignments[indexPos] || !repo.full_name) return;
+    const lowerName = repo.full_name.toLowerCase();
+    const legacyCandidates = index.legacyByLowerName.get(lowerName);
+    if (!legacyCandidates) return;
+
+    let cursor = legacyCursors.get(lowerName) ?? 0;
+    while (cursor < legacyCandidates.length && claimed.has(legacyCandidates[cursor])) {
+      cursor += 1;
+    }
+    if (cursor >= legacyCandidates.length) {
+      legacyCursors.set(lowerName, cursor);
+      return;
+    }
+
+    const match = legacyCandidates[cursor];
+    legacyCursors.set(lowerName, cursor + 1);
+    assignments[indexPos] = match;
     claimed.add(match);
   });
 

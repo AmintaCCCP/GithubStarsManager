@@ -72,7 +72,7 @@ describe('SubscriptionRepoCard weekly channel', () => {
 
   it('renders weekly badges and the view-original-post button', () => {
     render(<TooltipProvider><SubscriptionRepoCard repo={makeWeeklyRepo()} /></TooltipProvider>);
-    expect(screen.getByTitle('查看原贴')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '查看原贴' })).toBeInTheDocument();
     expect(screen.getByText('周刊收录')).toBeInTheDocument();
     expect(screen.getByText('第 300 期')).toBeInTheDocument();
   });
@@ -81,13 +81,13 @@ describe('SubscriptionRepoCard weekly channel', () => {
     const repo = makeWeeklyRepo();
     delete repo.weeklyIssue;
     render(<TooltipProvider><SubscriptionRepoCard repo={repo} /></TooltipProvider>);
-    expect(screen.queryByTitle('查看原贴')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '查看原贴' })).not.toBeInTheDocument();
     expect(screen.queryByText('周刊收录')).not.toBeInTheDocument();
   });
 
   it('opens the original-post modal with the cached issue body', () => {
     render(<TooltipProvider><SubscriptionRepoCard repo={makeWeeklyRepo()} /></TooltipProvider>);
-    fireEvent.click(screen.getByTitle('查看原贴'));
+    fireEvent.click(screen.getByRole('button', { name: '查看原贴' }));
     expect(screen.getByText('【开源自荐】bar')).toBeInTheDocument();
     expect(screen.getByText('在 GitHub 打开')).toBeInTheDocument();
   });

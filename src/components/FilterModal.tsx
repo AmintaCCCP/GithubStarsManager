@@ -37,10 +37,8 @@ const KeywordChips: React.FC<{
     <div className="flex flex-wrap gap-1.5">
       {items.map((item, index) => {
         const conflicting = isConflicting?.(item) ?? false;
-        return (
+        const chip = (
           <div
-            key={`${item}-${index}`}
-            title={conflicting ? conflictTitle : undefined}
             className={cn(
               'inline-flex h-6 items-center gap-1 rounded-xs bg-fill-hover px-2',
               conflicting
@@ -72,6 +70,19 @@ const KeywordChips: React.FC<{
             </Button>
           </div>
         );
+
+        if (conflicting && conflictTitle) {
+          return (
+            <Tooltip key={`${item}-${index}`}>
+              <TooltipTrigger asChild>{chip}</TooltipTrigger>
+              <TooltipContent side="top" className="max-w-xs whitespace-normal">
+                {conflictTitle}
+              </TooltipContent>
+            </Tooltip>
+          );
+        }
+
+        return <React.Fragment key={`${item}-${index}`}>{chip}</React.Fragment>;
       })}
     </div>
   );
@@ -196,9 +207,14 @@ const RepoPickerPanel: React.FC<{
               >
                 {checked && <Check className="size-3" strokeWidth={2.5} />}
               </span>
-              <span className="min-w-0 flex-1 truncate text-label text-foreground" title={fullName}>
-                {fullName}
-              </span>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="min-w-0 flex-1 truncate text-label text-foreground">
+                    {fullName}
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="top">{fullName}</TooltipContent>
+              </Tooltip>
             </button>
           );
         })
@@ -382,25 +398,43 @@ export const FilterModal: React.FC<FilterModalProps> = ({
             </span>
             <FieldHint text={isInclude ? tModal('include-repos-note') : tModal('exclude-repos-note')} />
           </div>
-          <Button
-            type="button"
-            variant={pickerOpen ? 'outline' : 'ghost'}
-            size="sm"
-            onClick={() => setRepoPickerTarget(pickerOpen ? null : target)}
-            disabled={releaseRepos.length === 0}
-            title={releaseRepos.length === 0 ? tModal('repo-picker-no-release-repos') : undefined}
-            aria-pressed={pickerOpen}
-            className={cn(
-              'h-control-sm rounded-sm px-2.5 text-label-sm',
-              pickerOpen
-                ? 'text-secondary hover:text-foreground'
-                : isInclude
-                  ? 'bg-accent-tint text-accent-text hover:bg-accent-tint-strong'
-                  : 'bg-destructive-tint text-destructive hover:bg-destructive-tint',
-            )}
-          >
-            <span>{pickerOpen ? tModal('repo-picker-done') : (isInclude ? tModal('add-include-repos') : tModal('add-exclude-repos'))}</span>
-          </Button>
+          {(() => {
+            const pickerButton = (
+              <Button
+                type="button"
+                variant={pickerOpen ? 'outline' : 'ghost'}
+                size="sm"
+                onClick={() => setRepoPickerTarget(pickerOpen ? null : target)}
+                disabled={releaseRepos.length === 0}
+                aria-pressed={pickerOpen}
+                className={cn(
+                  'h-control-sm rounded-sm px-2.5 text-label-sm',
+                  pickerOpen
+                    ? 'text-secondary hover:text-foreground'
+                    : isInclude
+                      ? 'bg-accent-tint text-accent-text hover:bg-accent-tint-strong'
+                      : 'bg-destructive-tint text-destructive hover:bg-destructive-tint',
+                )}
+              >
+                <span>{pickerOpen ? tModal('repo-picker-done') : (isInclude ? tModal('add-include-repos') : tModal('add-exclude-repos'))}</span>
+              </Button>
+            );
+
+            if (releaseRepos.length === 0) {
+              return (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span className="inline-flex shrink-0">{pickerButton}</span>
+                  </TooltipTrigger>
+                  <TooltipContent side="top" className="max-w-xs whitespace-normal">
+                    {tModal('repo-picker-no-release-repos')}
+                  </TooltipContent>
+                </Tooltip>
+              );
+            }
+
+            return pickerButton;
+          })()}
         </div>
 
         {items.length > 0 ? (

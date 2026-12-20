@@ -108,6 +108,7 @@ describe('BackendPanel token synchronization', () => {
       await Promise.resolve();
     });
 
+    expect(mocks.backend.init).toHaveBeenCalledWith(undefined, { allowAutoDetect: true });
     expect(mocks.syncLocalGitHubTokenToBackend).toHaveBeenCalledOnce();
   });
 
