@@ -43,7 +43,7 @@ function makeRepo(id: number, owner: string, name: string) {
 }
 
 describeIfDb('Multi-profile SQLite isolation & profile management', () => {
-  let request: typeof import('supertest').default;
+  let request: typeof import('supertest');
   let app: import('express').Express;
   let conn: typeof import('../../src/db/connection.js');
 

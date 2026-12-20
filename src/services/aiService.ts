@@ -60,6 +60,17 @@ type ParsedAIResponse = RepositoryAnalysisResult & {
   invalidReason?: string;
 };
 
+interface AIRequestHttpDetails {
+  url?: string;
+  requestHeaders?: Record<string, string>;
+  requestBody?: unknown;
+  responseHeaders?: Record<string, string>;
+  responseBody?: string;
+  status?: number;
+  /** 是否走 SSE 流式返回（流式调试日志使用）。 */
+  streamed?: boolean;
+}
+
 /**
  * 统一的 AI 请求错误，携带 HTTP 状态码与（可选）服务端建议的等待时长。
  * 上层（限流器 / 优化器）依赖 status / retryAfterMs 判断退避策略。
@@ -442,16 +453,7 @@ export class AIService {
     startTime: number,
     context: { apiType: string; model: string; configId: string },
     result: { responseLength: number; finishReason?: string } | { error: string },
-    httpDetails?: {
-      url?: string;
-      requestHeaders?: Record<string, string>;
-      requestBody?: unknown;
-      responseHeaders?: Record<string, string>;
-      responseBody?: string;
-      status?: number;
-      /** 是否走 SSE 流式返回（流式调试日志使用）。 */
-      streamed?: boolean;
-    }
+    httpDetails?: AIRequestHttpDetails
   ): void {
     if (logger.isDebugMode()) {
       logger.debug('ai', 'AI request', {
@@ -554,6 +556,92 @@ export class AIService {
     }
   }
 
+  private async sendJsonRequest<T = unknown>(options: {
+    requestUrl: string;
+    debugUrl?: string;
+    headers: Record<string, string>;
+    debugHeaders: Record<string, string>;
+    requestBody: object;
+    signal?: AbortSignal;
+    startTime: number;
+    debugContext: { apiType: string; model: string; configId: string };
+    mapProxyError?: (error: unknown) => unknown;
+    mapHttpError?: (context: { response: Response; errorDetail: string; defaultError: AIRequestError }) => unknown;
+  }): Promise<{ data: T; httpDetails?: AIRequestHttpDetails }> {
+    const debugUrl = options.debugUrl ?? options.requestUrl;
+    let responseHeaders: Record<string, string> | undefined;
+    let responseBodyPreview: string | undefined;
+    let responseStatus: number | undefined;
+    let data: T;
+
+    if (backend.isAvailable) {
+      // Note: backend proxy does not return HTTP-level details (headers, body preview).
+      // httpDetails will contain only url/requestHeaders/requestBody; response fields stay undefined.
+      try {
+        data = await backend.proxyAIRequestWithFallback(
+          this.config.id,
+          this.config,
+          options.requestBody,
+          options.signal
+        ) as T;
+      } catch (error) {
+        throw options.mapProxyError ? options.mapProxyError(error) : error;
+      }
+    } else {
+      const response = await fetch(options.requestUrl, {
+        // 直连携带 API Key（URL 或请求头），禁止跟随重定向以防凭据外泄。
+        redirect: 'error',
+        method: 'POST',
+        headers: options.headers,
+        body: JSON.stringify(options.requestBody),
+        signal: options.signal,
+      });
+      // Capture response headers
+      responseHeaders = {};
+      response.headers.forEach((v, k) => { responseHeaders![k] = v; });
+      responseStatus = response.status;
+      // Capture response body preview (clone to avoid consuming)
+      try {
+        const cloned = response.clone();
+        const text = await cloned.text();
+        if (text.length > 0) {
+          responseBodyPreview = text.length > 4000 ? text.slice(0, 4000) + '...[truncated]' : text;
+        }
+      } catch { /* body not readable */ }
+      if (!response.ok) {
+        const errorDetail = await this.extractErrorDetail(response);
+        this.logAIRequestDebug(options.startTime, options.debugContext, { error: 'request failed' }, {
+          url: debugUrl,
+          requestHeaders: options.debugHeaders,
+          requestBody: options.requestBody,
+          responseHeaders,
+          responseBody: responseBodyPreview,
+          status: responseStatus,
+        });
+        const defaultError = new AIRequestError(
+          `AI API error: ${response.status} ${response.statusText}${errorDetail ? ` - ${errorDetail}` : ''}`,
+          response.status,
+          parseRetryAfterMs(response)
+        );
+        throw options.mapHttpError
+          ? options.mapHttpError({ response, errorDetail, defaultError })
+          : defaultError;
+      }
+      data = await response.json() as T;
+    }
+
+    const httpDetails: AIRequestHttpDetails | undefined = logger.isDebugMode() ? {
+      url: debugUrl,
+      requestHeaders: options.debugHeaders,
+      requestBody: options.requestBody,
+      responseHeaders,
+      responseBody: responseBodyPreview,
+      status: responseStatus,
+    } : undefined;
+
+    return { data, httpDetails };
+  }
+
   private async requestTextResult(options: {
     system: string;
     user: string;
@@ -616,64 +704,24 @@ export class AIService {
             ...(isMiMoModel || isDeepSeekThinking || (disableInternalThinking && !options.omitThinking && (apiType === 'openai-compatible' || apiType === 'deepseek' || apiType === 'mimo')) ? { thinking: { type: 'disabled' } } : {}),
           };
 
-      let data: Record<string, unknown>;
-      // HTTP details captured in debug mode
       const requestUrl = buildFinalApiUrl(this.config.baseUrl, apiType);
-      const requestHeaders: Record<string, string> = {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        'Authorization': 'Bearer ***',
-      };
-      let responseHeaders: Record<string, string> | undefined;
-      let responseBodyPreview: string | undefined;
-      let responseStatus: number | undefined;
-
-      if (backend.isAvailable) {
-        // Note: backend proxy does not return HTTP-level details (headers, body preview).
-        // httpDetails will contain only url/requestHeaders/requestBody; response fields stay undefined.
-        data = await backend.proxyAIRequestWithFallback(this.config.id, this.config, requestBody, options.signal) as Record<string, unknown>;
-      } else {
-        const response = await fetch(requestUrl, {
-          // 直连携带 API Key，禁止跟随重定向以防凭据外泄。
-          redirect: 'error',
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-            'Authorization': `Bearer ${this.config.apiKey}`,
-          },
-          body: JSON.stringify(requestBody),
-          signal: options.signal,
-        });
-        // Capture response headers
-        responseHeaders = {};
-        response.headers.forEach((v, k) => { responseHeaders![k] = v; });
-        responseStatus = response.status;
-        // Capture response body preview (clone to avoid consuming)
-        try {
-          const cloned = response.clone();
-          const text = await cloned.text();
-          if (text.length > 0) {
-            responseBodyPreview = text.length > 4000 ? text.slice(0, 4000) + '...[truncated]' : text;
-          }
-        } catch { /* body not readable */ }
-        if (!response.ok) {
-          const errorDetail = await this.extractErrorDetail(response);
-          this.logAIRequestDebug(startTime, { apiType, model, configId }, { error: 'request failed' }, {
-            url: requestUrl, requestHeaders, requestBody, responseHeaders, responseBody: responseBodyPreview, status: responseStatus,
-          });
-          throw new AIRequestError(
-            `AI API error: ${response.status} ${response.statusText}${errorDetail ? ` - ${errorDetail}` : ''}`,
-            response.status,
-            parseRetryAfterMs(response)
-          );
-        }
-        data = await response.json();
-      }
-
-      const httpDetails = logger.isDebugMode() ? {
-        url: requestUrl, requestHeaders, requestBody, responseHeaders, responseBody: responseBodyPreview, status: responseStatus,
-      } : undefined;
+      const { data, httpDetails } = await this.sendJsonRequest<Record<string, unknown>>({
+        requestUrl,
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'Authorization': `Bearer ${this.config.apiKey}`,
+        },
+        debugHeaders: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'Authorization': 'Bearer ***',
+        },
+        requestBody,
+        signal: options.signal,
+        startTime,
+        debugContext: { apiType, model, configId },
+      });
 
       if (apiType === 'openai-responses') {
         const typedData = data as OpenAIResponse;
@@ -754,65 +802,26 @@ export class AIService {
         max_tokens: options.maxTokens,
       };
 
-      let data: unknown;
-      // HTTP details captured in debug mode
       const requestUrl = buildApiUrl(this.config.baseUrl, 'v1/messages');
-      const requestHeaders: Record<string, string> = {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        'x-api-key': '***',
-        'anthropic-version': '2023-06-01',
-      };
-      let responseHeaders: Record<string, string> | undefined;
-      let responseBodyPreview: string | undefined;
-      let responseStatus: number | undefined;
-
-      if (backend.isAvailable) {
-        // Note: backend proxy does not return HTTP-level details (headers, body preview).
-        data = await backend.proxyAIRequestWithFallback(this.config.id, this.config, requestBody, options.signal);
-      } else {
-        const response = await fetch(requestUrl, {
-          // 直连携带 API Key，禁止跟随重定向以防凭据外泄。
-          redirect: 'error',
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-            'x-api-key': this.config.apiKey,
-            'anthropic-version': '2023-06-01',
-          },
-          body: JSON.stringify(requestBody),
-          signal: options.signal,
-        });
-        // Capture response headers
-        responseHeaders = {};
-        response.headers.forEach((v, k) => { responseHeaders![k] = v; });
-        responseStatus = response.status;
-        // Capture response body preview
-        try {
-          const cloned = response.clone();
-          const text = await cloned.text();
-          if (text.length > 0) {
-            responseBodyPreview = text.length > 4000 ? text.slice(0, 4000) + '...[truncated]' : text;
-          }
-        } catch { /* body not readable */ }
-        if (!response.ok) {
-          const errorDetail = await this.extractErrorDetail(response);
-          this.logAIRequestDebug(startTime, { apiType, model, configId }, { error: 'request failed' }, {
-            url: requestUrl, requestHeaders, requestBody, responseHeaders, responseBody: responseBodyPreview, status: responseStatus,
-          });
-          throw new AIRequestError(
-            `AI API error: ${response.status} ${response.statusText}${errorDetail ? ` - ${errorDetail}` : ''}`,
-            response.status,
-            parseRetryAfterMs(response)
-          );
-        }
-        data = await response.json();
-      }
-
-      const httpDetails = logger.isDebugMode() ? {
-        url: requestUrl, requestHeaders, requestBody, responseHeaders, responseBody: responseBodyPreview, status: responseStatus,
-      } : undefined;
+      const { data, httpDetails } = await this.sendJsonRequest({
+        requestUrl,
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'x-api-key': this.config.apiKey,
+          'anthropic-version': '2023-06-01',
+        },
+        debugHeaders: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'x-api-key': '***',
+          'anthropic-version': '2023-06-01',
+        },
+        requestBody,
+        signal: options.signal,
+        startTime,
+        debugContext: { apiType, model, configId },
+      });
 
       const claudeFinishReason = normalizeFinishReason((data as { stop_reason?: string }).stop_reason);
       const contentBlocks = (data as { content?: unknown }).content;
@@ -856,8 +865,6 @@ ${options.user}` : options.user;
       },
     };
 
-    let data: unknown;
-    // HTTP details captured in debug mode
     const path = `v1beta/models/${encodeURIComponent(geminiModel)}:generateContent`;
     const urlObj = new URL(buildApiUrl(this.config.baseUrl, path));
     urlObj.searchParams.set('key', this.config.apiKey);
@@ -868,54 +875,16 @@ ${options.user}` : options.user;
       'Content-Type': 'application/json',
       'Accept': 'application/json',
     };
-    let responseHeaders: Record<string, string> | undefined;
-    let responseBodyPreview: string | undefined;
-    let responseStatus: number | undefined;
-
-    if (backend.isAvailable) {
-      // Note: backend proxy does not return HTTP-level details (headers, body preview).
-      data = await backend.proxyAIRequestWithFallback(this.config.id, this.config, requestBody, options.signal);
-    } else {
-      const response = await fetch(requestUrl, {
-        // 直连在 URL 携带 API Key，禁止跟随重定向以防凭据外泄。
-        redirect: 'error',
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
-        body: JSON.stringify(requestBody),
-        signal: options.signal,
-      });
-      // Capture response headers
-      responseHeaders = {};
-      response.headers.forEach((v, k) => { responseHeaders![k] = v; });
-      responseStatus = response.status;
-      // Capture response body preview
-      try {
-        const cloned = response.clone();
-        const text = await cloned.text();
-        if (text.length > 0) {
-          responseBodyPreview = text.length > 4000 ? text.slice(0, 4000) + '...[truncated]' : text;
-        }
-      } catch { /* body not readable */ }
-      if (!response.ok) {
-        const errorDetail = await this.extractErrorDetail(response);
-        this.logAIRequestDebug(startTime, { apiType, model, configId }, { error: 'request failed' }, {
-          url: maskedUrl, requestHeaders, requestBody, responseHeaders, responseBody: responseBodyPreview, status: responseStatus,
-        });
-        throw new AIRequestError(
-          `AI API error: ${response.status} ${response.statusText}${errorDetail ? ` - ${errorDetail}` : ''}`,
-          response.status,
-          parseRetryAfterMs(response)
-        );
-      }
-      data = await response.json();
-    }
-
-    const httpDetails = logger.isDebugMode() ? {
-      url: maskedUrl, requestHeaders, requestBody, responseHeaders, responseBody: responseBodyPreview, status: responseStatus,
-    } : undefined;
+    const { data, httpDetails } = await this.sendJsonRequest({
+      requestUrl,
+      debugUrl: maskedUrl,
+      headers: requestHeaders,
+      debugHeaders: requestHeaders,
+      requestBody,
+      signal: options.signal,
+      startTime,
+      debugContext: { apiType, model, configId },
+    });
 
     const candidates = (data as { candidates?: unknown }).candidates;
     const geminiFinishReason = Array.isArray(candidates) && candidates.length > 0
@@ -1403,77 +1372,44 @@ ${options.user}` : options.user;
     };
 
     const requestUrl = buildFinalApiUrl(this.config.baseUrl, apiType);
-    const requestHeaders: Record<string, string> = {
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-      'Authorization': 'Bearer ***',
-    };
-    let responseHeaders: Record<string, string> | undefined;
-    let responseBodyPreview: string | undefined;
-    let responseStatus: number | undefined;
-    let data: Record<string, unknown>;
-
-    if (backend.isAvailable) {
-      // 代理整体透传请求体（含 tools 字段），响应仍由客户端解析。
-      try {
-        data = await backend.proxyAIRequestWithFallback(this.config.id, this.config, requestBody, options.signal) as Record<string, unknown>;
-      } catch (error) {
+    const { data, httpDetails } = await this.sendJsonRequest<Record<string, unknown>>({
+      requestUrl,
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'Authorization': `Bearer ${this.config.apiKey}`,
+      },
+      debugHeaders: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'Authorization': 'Bearer ***',
+      },
+      requestBody,
+      signal: options.signal,
+      startTime,
+      debugContext: { apiType, model, configId },
+      mapProxyError: (error) => {
         // 代理错误不保留上游响应体：按状态码 + 消息识别端点拒绝 tools 的情形，
         // 与直连路径同样转为 AIToolCallUnsupportedError，让调用方落回编排式循环。
-        const carrier = error as { status?: unknown; statusCode?: unknown };
-        const status = typeof carrier.status === 'number' ? carrier.status : carrier.statusCode;
+        const carrier = error && typeof error === 'object'
+          ? (error as { status?: unknown; statusCode?: unknown })
+          : undefined;
+        const status = typeof carrier?.status === 'number' ? carrier.status : carrier?.statusCode;
         const message = error instanceof Error ? error.message : String(error ?? '');
         if ((status === 400 || status === 404 || status === 422) && /\btools?\b|function/i.test(message)) {
-          throw new AIToolCallUnsupportedError(`Endpoint rejected tool calling: ${message.slice(0, 200)}`);
+          return new AIToolCallUnsupportedError(`Endpoint rejected tool calling: ${message.slice(0, 200)}`);
         }
-        throw error;
-      }
-    } else {
-      const response = await fetch(requestUrl, {
-        // 直连携带 API Key，禁止跟随重定向以防凭据外泄。
-        redirect: 'error',
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-          'Authorization': `Bearer ${this.config.apiKey}`,
-        },
-        body: JSON.stringify(requestBody),
-        signal: options.signal,
-      });
-      responseHeaders = {};
-      response.headers.forEach((v, k) => { responseHeaders![k] = v; });
-      responseStatus = response.status;
-      try {
-        const cloned = response.clone();
-        const text = await cloned.text();
-        if (text.length > 0) {
-          responseBodyPreview = text.length > 4000 ? text.slice(0, 4000) + '...[truncated]' : text;
-        }
-      } catch { /* body not readable */ }
-      if (!response.ok) {
-        const errorDetail = await this.extractErrorDetail(response);
-        this.logAIRequestDebug(startTime, { apiType, model, configId }, { error: 'request failed' }, {
-          url: requestUrl, requestHeaders, requestBody, responseHeaders, responseBody: responseBodyPreview, status: responseStatus,
-        });
-        const error = new AIRequestError(
-          `AI API error: ${response.status} ${response.statusText}${errorDetail ? ` - ${errorDetail}` : ''}`,
-          response.status,
-          parseRetryAfterMs(response),
-        );
+        return error;
+      },
+      mapHttpError: ({ response, errorDetail, defaultError }) => {
         // 网关不支持 tools 时通常以 4xx 拒绝并提及 tools/function：识别为
         // 能力缺失而非瞬时故障，让调用方落回编排式循环。
         if ((response.status === 400 || response.status === 404 || response.status === 422) && /\btools?\b|function/i.test(errorDetail)) {
-          throw new AIToolCallUnsupportedError(`Endpoint rejected tool calling: ${errorDetail.slice(0, 200)}`);
+          return new AIToolCallUnsupportedError(`Endpoint rejected tool calling: ${errorDetail.slice(0, 200)}`);
         }
-        throw error;
-      }
-      data = await response.json();
-    }
-
-    const httpDetails = logger.isDebugMode() ? {
-      url: requestUrl, requestHeaders, requestBody, responseHeaders, responseBody: responseBodyPreview, status: responseStatus,
-    } : undefined;
+        return defaultError;
+      },
+    });
 
     const message = (data as { choices?: OpenAIResponseChoice[] }).choices?.[0]?.message;
     const rawToolCalls = (message as { tool_calls?: unknown } | undefined)?.tool_calls;

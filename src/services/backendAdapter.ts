@@ -106,6 +106,13 @@ export const getBackendAuthHeaders = (): Record<string, string> => {
   return headers;
 };
 
+export interface BackendInitOptions {
+  allowAutoDetect?: boolean;
+}
+
+const isBackendAutoDetectEnabled = (): boolean =>
+  import.meta.env?.VITE_BACKEND_AUTO_DETECT === 'true';
+
 const readStoredBackendUrl = (): string | null => {
   try {
     return normalizeBackendUrl(localStorage.getItem(BACKEND_URL_STORAGE_KEY) || '');
@@ -141,7 +148,7 @@ class BackendAdapter {
     setBackendAvailability(url !== null);
   }
 
-  async init(preferredUrl?: string): Promise<void> {
+  async init(preferredUrl?: string, options?: BackendInitOptions): Promise<void> {
     if (this._beforeInitHook) {
       try {
         await this._beforeInitHook();
@@ -151,20 +158,29 @@ class BackendAdapter {
     }
     try {
       const configuredUrl = preferredUrl ? normalizeBackendUrl(preferredUrl) : readStoredBackendUrl();
+      const shouldAutoDetect = options?.allowAutoDetect === true || isBackendAutoDetectEnabled();
       // Same-origin probing only makes sense when the UI itself is served over
-      // HTTP(S) (nginx fullstack image / vite dev server). The desktop client
-      // loads the bundle from `file://`, where `location.origin` is `file://`
-      // and `${origin}/api` becomes `file:///api` — Chromium logs every probe
-      // as `net::ERR_FILE_NOT_FOUND` before falling back to local-only mode.
+      // HTTP(S) (nginx fullstack image / vite dev server) AND auto-detection is
+      // explicitly opted in. The desktop client loads from `file://`, where
+      // `${origin}/api` becomes `file:///api`, and local-only browser launches
+      // should not emit noisy `/api/health` 404/connection errors on startup.
       const sameOriginApiUrl = (() => {
         const { protocol, origin } = window.location;
         return protocol === 'http:' || protocol === 'https:' ? `${origin}/api` : null;
       })();
-      const urls = preferredUrl
-        ? (configuredUrl ? [configuredUrl] : [])
-        : (configuredUrl ? [configuredUrl] : (sameOriginApiUrl ? [sameOriginApiUrl] : []));
-      if (!preferredUrl && !configuredUrl && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
-        urls.push('http://localhost:3000/api');
+      const urls: string[] = [];
+      if (preferredUrl) {
+        if (configuredUrl) urls.push(configuredUrl);
+      } else if (configuredUrl) {
+        urls.push(configuredUrl);
+      } else if (shouldAutoDetect) {
+        if (sameOriginApiUrl) urls.push(sameOriginApiUrl);
+        if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+          const localhostApiUrl = 'http://localhost:3000/api';
+          if (!urls.includes(localhostApiUrl)) {
+            urls.push(localhostApiUrl);
+          }
+        }
       }
 
       for (const baseUrl of urls) {
@@ -775,6 +791,19 @@ class BackendAdapter {
     if (!res.ok) await this.throwTranslatedError(res, 'Delete repository error');
   }
 
+  async deleteRepositories(ids: number[]): Promise<{ status: 'ok' } | { status: 'unsupported' }> {
+    if (!this._backendUrl || ids.length === 0) return { status: 'ok' };
+
+    const res = await this.fetchWithRetry(`${this._backendUrl}/repositories/batch-delete`, {
+      method: 'POST',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify({ ids }),
+    }, 30000, 3);
+    if (res.status === 404) return { status: 'unsupported' };
+    if (!res.ok) await this.throwTranslatedError(res, 'Batch delete repositories error');
+    return { status: 'ok' };
+  }
+
   async fetchRepositories(): Promise<{ repositories: Repository[]; total: number }> {
     if (!this._backendUrl) throw new Error('Backend not available');
 
@@ -807,6 +836,25 @@ class BackendAdapter {
     if (res.status === 404) return false;
     if (!res.ok) await this.throwTranslatedError(res, 'Update release read status error');
     return true;
+  }
+
+  async updateReleasesReadStatus(
+    updates: Array<{ id: number; is_read: boolean }>,
+  ): Promise<{ status: 'ok'; missingIds: number[] } | { status: 'unsupported' }> {
+    if (!this._backendUrl || updates.length === 0) return { status: 'ok', missingIds: [] };
+
+    const res = await this.fetchWithRetry(`${this._backendUrl}/releases/batch-read`, {
+      method: 'POST',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify({ updates }),
+    }, 30000, 3);
+    if (res.status === 404) return { status: 'unsupported' };
+    if (!res.ok) await this.throwTranslatedError(res, 'Batch update release read status error');
+    const data = await res.json() as { missingIds?: unknown } | null;
+    const missingIds = Array.isArray(data?.missingIds)
+      ? data.missingIds.filter((id): id is number => typeof id === 'number')
+      : [];
+    return { status: 'ok', missingIds };
   }
 
   async markAllReleasesAsRead(): Promise<{ updated: number }> {

@@ -23,11 +23,13 @@ import {
   X,
   Calendar,
   Newspaper,
-  Users
+  Users,
+  TriangleAlert
 } from 'lucide-react';
 import { SiAndroid, SiApple, SiLinux, SiX, SiTelegram } from '@icons-pack/react-simple-icons';
 import { SiWindows } from './SiWindows';
 import { useAppStore } from '../store/useAppStore';
+import { getDiscoveryRepoKeys } from '../utils/repositoryIdentity';
 import { buildDiscoverySearchKey, getLastSettledSearchKey, useDiscoveryActions } from '../features/discovery/hooks/useDiscoveryActions';
 import { useWebScrapeSupport } from '../hooks/useWebScrapeSupport';
 import { DiscoverySidebar } from './DiscoverySidebar';
@@ -42,6 +44,7 @@ import { XTweetSettingsModal } from './XTweetSettingsModal';
 import { TelegramSettingsModal } from './TelegramSettingsModal';
 import { Input } from './ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from './ui/dropdown-menu';
 import { WorkspacePageHeader } from './WorkspacePageHeader';
 import type {
@@ -469,6 +472,7 @@ export const DiscoveryView: React.FC = React.memo(() => {
     discoveryIsLoading,
     discoveryIsLoadingMore,
     discoveryLoadMoreError,
+    discoveryHydrationState,
     selectedDiscoveryChannel,
     setSelectedDiscoveryChannel,
     setDiscoveryScrollPosition,
@@ -565,6 +569,9 @@ export const DiscoveryView: React.FC = React.memo(() => {
     () => (discoveryRepos && discoveryRepos[selectedDiscoveryChannel]) || [],
     [discoveryRepos, selectedDiscoveryChannel]
   );
+  // 同一列表理论上不应有重复仓库，但分页结果漂移 / 外部 feed 仍可能带入副本；
+  // 对重复的 full_name 追加序号，保证 React key 在列表内唯一。
+  const repoKeys = useMemo(() => getDiscoveryRepoKeys(allRepos), [allRepos]);
 
   const currentLastRefresh = discoveryLastRefresh?.[selectedDiscoveryChannel] ?? null;
 
@@ -875,26 +882,36 @@ export const DiscoveryView: React.FC = React.memo(() => {
               </span>
             ) : undefined}
             actions={selectedDiscoveryChannel !== 'code-search' ? (
-              <div className="relative group/refresh shrink-0">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => refreshChannel(selectedDiscoveryChannel, 1, false)}
-                  disabled={currentIsLoading || isAnalyzing}
-                  className="ui-icon-button"
-                  title={t('discoveryView.refresh')}
-                  aria-label={t('discoveryView.refresh')}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex shrink-0">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => refreshChannel(selectedDiscoveryChannel, 1, false)}
+                      disabled={currentIsLoading || isAnalyzing}
+                      className="ui-icon-button"
+                      aria-label={t('discoveryView.refresh')}
+                    >
+                      <RefreshCw className={`w-4 h-4 ${currentIsLoading ? 'animate-spin' : ''}`} />
+                    </Button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent
+                  side="bottom"
+                  align="end"
+                  className={selectedDiscoveryChannel === 'hot-release' ? 'flex-col items-start gap-0.5 whitespace-normal text-left' : undefined}
                 >
-                  <RefreshCw className={`w-4 h-4 ${currentIsLoading ? 'animate-spin' : ''}`} />
-                </Button>
-                {selectedDiscoveryChannel === 'hot-release' && (
-                  <div className="absolute top-full mt-2 right-0 z-tooltip opacity-0 group-hover/refresh:opacity-100 translate-y-1 group-hover/refresh:translate-y-0 transition-[opacity,translate] duration-fast pointer-events-none">
-                    <div className="popover-styled px-2.5 py-1.5 text-label-sm text-foreground whitespace-nowrap">
+                  <span className={selectedDiscoveryChannel === 'hot-release' ? 'font-medium text-foreground' : undefined}>
+                    {t('discoveryView.refresh')}
+                  </span>
+                  {selectedDiscoveryChannel === 'hot-release' && (
+                    <span className="text-secondary">
                       {t('discoveryView.each-refresh-shows-different-content')}
-                    </div>
-                  </div>
-                )}
-              </div>
+                    </span>
+                  )}
+                </TooltipContent>
+              </Tooltip>
             ) : undefined}
           />
           {/* 顶部工具栏 - 随滚动显示/隐藏 */}
@@ -1335,10 +1352,51 @@ export const DiscoveryView: React.FC = React.memo(() => {
               <TrendingHistoryPanel period={trendingTimeRange} platform={discoveryPlatform} />
             )}
 
+            {(() => {
+              const currentHydrationState = discoveryHydrationState?.[selectedDiscoveryChannel] ?? null;
+              if (
+                selectedDiscoveryChannel !== 'trending'
+                || allRepos.length === 0
+                || !currentHydrationState
+                || (currentHydrationState.status !== 'partial' && currentHydrationState.status !== 'degraded')
+              ) {
+                return null;
+              }
+              return (
+                <div
+                  role="status"
+                  data-testid="trending-hydration-banner"
+                  className="flex items-center justify-between gap-3 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3.5 py-2 text-amber-900 dark:border-amber-700/40 dark:bg-amber-950/30 dark:text-amber-200/90"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <TriangleAlert className="size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                    <p className="text-label-sm leading-snug">
+                      {currentHydrationState.status === 'partial'
+                        ? t('discoveryView.hydration-partial')
+                        : currentHydrationState.reason === 'rate-limit'
+                          ? t('discoveryView.hydration-degraded-rate-limit')
+                          : t('discoveryView.hydration-degraded-api-error')}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => refreshChannel('trending', 1, false)}
+                    disabled={currentIsLoading}
+                    className="h-7 shrink-0 gap-1.5 border-amber-500/40 bg-amber-500/10 px-2.5 text-label-sm font-medium text-amber-900 hover:bg-amber-500/20 dark:border-amber-700/50 dark:bg-amber-900/30 dark:text-amber-200 dark:hover:bg-amber-900/50"
+                  >
+                    <RefreshCw className={`size-3 ${currentIsLoading ? 'animate-spin' : ''}`} />
+                    <span>{t('discoveryView.retry')}</span>
+                  </Button>
+                </div>
+              );
+            })()}
+
             {allRepos.length > 0 && (
               <div className="app-flat-list app-discovery-list">
                 {allRepos.map((repo, index) => (
-                  <div key={repo.id} data-repo-index={index}>
+                  <div key={repoKeys[index]} data-repo-index={index}>
                     <SubscriptionRepoCard repo={repo} desktopSafeMode={isDesktopSafeMode} />
                   </div>
                 ))}
