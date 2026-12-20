@@ -137,4 +137,44 @@ describe('discoveryAnalysisStorage', () => {
     }
     unsubscribe();
   });
+
+  it('skips numeric 0 and invalid repoId cache keys across save, load, loadAll, and delete', async () => {
+    await discoveryAnalysisStorage.saveAnalysis(0, {
+      ai_summary: 'Should never be saved',
+      analyzed_at: '2026-03-01T00:00:00.000Z',
+    });
+    await discoveryAnalysisStorage.saveAnalysis(-5, {
+      ai_summary: 'Negative id',
+      analyzed_at: '2026-03-01T00:00:00.000Z',
+    });
+    await discoveryAnalysisStorage.saveAnalysis(42, {
+      ai_summary: 'Valid repo',
+      analyzed_at: '2026-03-01T00:00:00.000Z',
+    });
+
+    await expect(discoveryAnalysisStorage.loadAnalysis(0)).resolves.toBeNull();
+    await expect(discoveryAnalysisStorage.loadAnalysis(-5)).resolves.toBeNull();
+    await expect(discoveryAnalysisStorage.count()).resolves.toBe(1);
+
+    // Simulate a pre-existing legacy key 0 directly in IndexedDB
+    await new Promise<void>((resolve, reject) => {
+      const req = window.indexedDB.open('github-stars-discovery-analysis', 1);
+      req.onsuccess = () => {
+        const db = req.result;
+        const tx = db.transaction('analysis', 'readwrite');
+        tx.objectStore('analysis').put(JSON.stringify({ ai_summary: 'Legacy zero', analyzed_at: '2026-03-01T00:00:00.000Z' }), 0);
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onerror = () => { db.close(); reject(tx.error); };
+      };
+      req.onerror = () => reject(req.error);
+    });
+
+    const all = await discoveryAnalysisStorage.loadAllAnalyses();
+    expect(all.has(0)).toBe(false);
+    expect(all.get(42)?.ai_summary).toBe('Valid repo');
+    // count() 也必须忽略遗留的非法 key，否则设置页会显示一条永远读不到的“幽灵缓存”
+    await expect(discoveryAnalysisStorage.count()).resolves.toBe(1);
+
+    await expect(discoveryAnalysisStorage.deleteAnalysis(0)).resolves.toBeUndefined();
+  });
 });

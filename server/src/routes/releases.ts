@@ -138,6 +138,65 @@ router.patch('/api/releases/:id', (req, res) => {
   }
 });
 
+// POST /api/releases/batch-read
+router.post('/api/releases/batch-read', (req, res) => {
+  try {
+    const updates = (req.body as { updates?: unknown } | undefined)?.updates;
+    if (!Array.isArray(updates)) {
+      res.status(400).json({ error: 'updates array required', code: 'UPDATES_ARRAY_REQUIRED' });
+      return;
+    }
+
+    const normalizedUpdates = new Map<number, boolean>();
+    for (const item of updates) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) {
+        res.status(400).json({ error: 'Each update must be an object with id and is_read', code: 'INVALID_RELEASE_UPDATE' });
+        return;
+      }
+      const { id, is_read } = item as { id?: unknown; is_read?: unknown };
+      if (typeof id !== 'number' || !Number.isInteger(id) || !Number.isSafeInteger(id) || id <= 0) {
+        res.status(400).json({ error: 'Each update must have a valid positive integer id', code: 'INVALID_RELEASE_ID' });
+        return;
+      }
+      if (typeof is_read !== 'boolean') {
+        res.status(400).json({ error: 'Each update must have a boolean is_read field', code: 'INVALID_IS_READ' });
+        return;
+      }
+      normalizedUpdates.set(id, is_read);
+    }
+
+    if (normalizedUpdates.size === 0) {
+      res.json({ updated: 0, missingIds: [] });
+      return;
+    }
+
+    const db = getDb();
+    const updateStmt = db.prepare('UPDATE releases SET is_read = ? WHERE id = ? AND is_read IS NOT ?');
+    const existsStmt = db.prepare('SELECT 1 FROM releases WHERE id = ?');
+
+    const applyBatch = db.transaction(() => {
+      let updated = 0;
+      const missingIds: number[] = [];
+      for (const [id, isRead] of normalizedUpdates) {
+        const nextIsRead = isRead ? 1 : 0;
+        const result = updateStmt.run(nextIsRead, id, nextIsRead);
+        if (result.changes > 0) {
+          updated += result.changes;
+        } else if (!existsStmt.get(id)) {
+          missingIds.push(id);
+        }
+      }
+      return { updated, missingIds };
+    });
+
+    const result = applyBatch();
+    res.json(result);
+  } catch (err) {
+    console.error('POST /api/releases/batch-read error:', err);
+    res.status(500).json({ error: 'Failed to batch update releases', code: 'BATCH_UPDATE_RELEASES_FAILED' });
+  }
+});
+
 // POST /api/releases/mark-all-read
 router.post('/api/releases/mark-all-read', (_req, res) => {
   try {

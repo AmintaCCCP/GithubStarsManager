@@ -98,7 +98,7 @@ function inspectSseHeaders(
 }
 
 describeIfDb('Express dynamic gzip compression', () => {
-  let request: typeof import('supertest').default;
+  let request: typeof import('supertest');
   let closeDb: () => void;
   let createApp: () => import('express').Express;
   let shouldCompressResponse: (

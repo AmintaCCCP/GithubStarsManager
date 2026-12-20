@@ -1,4 +1,5 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import React from 'react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReleaseTimeline } from './ReleaseTimeline';
@@ -15,9 +16,36 @@ import {
 } from '../utils/releaseSources';
 import * as assetCompatibility from '../utils/assetCompatibility';
 
-const { markAllReleasesOnBackend } = vi.hoisted(() => ({
+const { markAllReleasesOnBackend, releaseCardRenderCounts, analyzeReleaseSummary } = vi.hoisted(() => ({
   markAllReleasesOnBackend: vi.fn(),
+  analyzeReleaseSummary: vi.fn(),
+  releaseCardRenderCounts: {
+    byReleaseId: new Map<number, number>(),
+    reset() {
+      this.byReleaseId.clear();
+    },
+  },
 }));
+
+vi.mock('../services/aiService', () => ({
+  AIService: class {
+    analyzeReleaseSummary = analyzeReleaseSummary;
+  },
+}));
+
+vi.mock('./ReleaseCard', async () => {
+  const actual = await vi.importActual<typeof import('./ReleaseCard')>('./ReleaseCard');
+  const ActualReleaseCard = actual.default;
+  const TrackedReleaseCard = React.memo((props: Parameters<typeof ActualReleaseCard>[0]) => {
+    releaseCardRenderCounts.byReleaseId.set(
+      props.release.id,
+      (releaseCardRenderCounts.byReleaseId.get(props.release.id) ?? 0) + 1,
+    );
+    return <ActualReleaseCard {...props} />;
+  });
+  TrackedReleaseCard.displayName = 'TrackedReleaseCard';
+  return { default: TrackedReleaseCard };
+});
 const deviceState = vi.hoisted(() => ({
   current: {
     platform: null as 'windows' | 'macos' | 'linux' | 'android' | null,
@@ -151,6 +179,10 @@ const baseStoreState = () => ({
   backendApiSecret: '',
   aiConfigs: [] as Array<{ id: string }>,
   activeAIConfig: null as string | null,
+  aiCacheSettings: {
+    releaseSummary: { enabled: true, retentionDays: 30 },
+    discoveryAnalysis: { enabled: true, retentionDays: 30 },
+  },
 });
 
 const createStoreState = (overrides: Partial<ReturnType<typeof baseStoreState>> = {}) => ({
@@ -1619,5 +1651,206 @@ describe('ReleaseTimeline sidebar release source UX', () => {
     } finally {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
     }
+  });
+});
+
+describe('ReleaseTimeline collapsed-group unmounting and memoized ReleaseCard stability', () => {
+  const makeRepoAndRelease = (index: number) => {
+    const repo: Repository = {
+      ...repository,
+      id: 200 + index,
+      name: `repo-${index}`,
+      full_name: `owner/repo-${index}`,
+      html_url: `https://github.com/owner/repo-${index}`,
+    };
+    const rel: Release = {
+      id: 300 + index,
+      tag_name: `v1.0.${index}`,
+      name: `Release ${index}`,
+      body: `Release notes for repo-${index}\n\n${'Line content. '.repeat(20)}`,
+      published_at: new Date(Date.UTC(2026, 7, 20 - index)).toISOString(),
+      html_url: `https://github.com/owner/repo-${index}/releases/tag/v1.0.${index}`,
+      prerelease: false,
+      repository: {
+        id: repo.id,
+        full_name: repo.full_name,
+        name: repo.name,
+      },
+      assets: [
+        {
+          id: 900 + index,
+          name: `app-${index}.zip`,
+          size: 2048,
+          download_count: 5,
+          browser_download_url: `https://github.com/owner/repo-${index}/releases/download/v1.0.${index}/app-${index}.zip`,
+          content_type: 'application/zip',
+          created_at: '2026-08-20T00:00:00.000Z',
+          updated_at: '2026-08-20T00:00:00.000Z',
+        },
+      ],
+    };
+    return { repo, rel };
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    releaseCardRenderCounts.reset();
+    wireStoreMocks();
+  });
+
+  it('mounts 0 ReleaseCard elements for collapsed repository groups and mounts only expanded groups', () => {
+    const items = [1, 2, 3, 4, 5].map(makeRepoAndRelease);
+    storeState = createStoreState({
+      repositories: items.map(item => item.repo),
+      releases: items.map(item => item.rel),
+      releaseSubscriptions: new Set(items.map(item => item.repo.id)),
+      releaseViewMode: 'list',
+      releaseShowMode: 'all',
+      releaseExpandedRepositories: new Set<number>(),
+    });
+
+    const { container, rerender } = render(<ReleaseTimeline />);
+
+    // All 5 repository groups are collapsed -> 0 ReleaseCard instances mount
+    expect(container.querySelectorAll('.release-card')).toHaveLength(0);
+    expect(releaseCardRenderCounts.byReleaseId.size).toBe(0);
+
+    // Header ARIA attributes and controls containers remain intact
+    for (const { repo } of items) {
+      const headerButton = container.querySelector(`button[aria-controls="release-group-${repo.id}"]`);
+      expect(headerButton).not.toBeNull();
+      expect(headerButton).toHaveAttribute('aria-expanded', 'false');
+      expect(container.querySelector(`#release-group-${repo.id}`)).not.toBeNull();
+    }
+
+    // Expand only the first repository group -> mounts only its ReleaseCard
+    storeState.releaseExpandedRepositories = new Set([items[0].repo.id]);
+    rerender(<ReleaseTimeline />);
+
+    expect(container.querySelectorAll('.release-card')).toHaveLength(1);
+    expect(releaseCardRenderCounts.byReleaseId.get(items[0].rel.id)).toBe(1);
+    for (const { rel } of items.slice(1)) {
+      expect(releaseCardRenderCounts.byReleaseId.get(rel.id)).toBeUndefined();
+    }
+    expect(
+      container.querySelector(`button[aria-controls="release-group-${items[0].repo.id}"]`),
+    ).toHaveAttribute('aria-expanded', 'true');
+
+    // Collapsing the group unmounts its ReleaseCard immediately
+    storeState.releaseExpandedRepositories = new Set<number>();
+    rerender(<ReleaseTimeline />);
+    expect(container.querySelectorAll('.release-card')).toHaveLength(0);
+  });
+
+  it('re-renders only the interacted ReleaseCard when toggling assets or notes in timeline view', () => {
+    const items = [1, 2, 3, 4, 5].map(makeRepoAndRelease);
+    storeState = createStoreState({
+      repositories: items.map(item => item.repo),
+      releases: items.map(item => item.rel),
+      releaseSubscriptions: new Set(items.map(item => item.repo.id)),
+      readReleases: new Set(items.map(item => item.rel.id)),
+      releaseViewMode: 'timeline',
+      releaseShowMode: 'all',
+      releaseExpandedRepositories: new Set<number>(),
+    });
+
+    render(<ReleaseTimeline />);
+    expect(releaseCardRenderCounts.byReleaseId.size).toBe(5);
+
+    // Toggle assets on the first card
+    releaseCardRenderCounts.reset();
+    const assetButtons = screen.getAllByRole('button', { name: '显示下载资产' });
+    fireEvent.click(assetButtons[0]);
+
+    expect(releaseCardRenderCounts.byReleaseId.get(items[0].rel.id)).toBe(1);
+    for (const { rel } of items.slice(1)) {
+      expect(releaseCardRenderCounts.byReleaseId.get(rel.id)).toBeUndefined();
+    }
+
+    // Toggle release notes on the second card
+    releaseCardRenderCounts.reset();
+    const noteButtons = screen.getAllByRole('button', { name: '显示更新日志' });
+    fireEvent.click(noteButtons[1]);
+
+    expect(releaseCardRenderCounts.byReleaseId.get(items[1].rel.id)).toBe(1);
+    for (const { rel } of [items[0], ...items.slice(2)]) {
+      expect(releaseCardRenderCounts.byReleaseId.get(rel.id)).toBeUndefined();
+    }
+  });
+
+  it('re-renders only the interacted ReleaseCard across multiple expanded repository groups', () => {
+    const items = [1, 2, 3, 4].map(makeRepoAndRelease);
+    storeState = createStoreState({
+      repositories: items.map(item => item.repo),
+      releases: items.map(item => item.rel),
+      releaseSubscriptions: new Set(items.map(item => item.repo.id)),
+      readReleases: new Set(items.map(item => item.rel.id)),
+      releaseViewMode: 'list',
+      releaseShowMode: 'all',
+      releaseExpandedRepositories: new Set([items[0].repo.id, items[1].repo.id]),
+    });
+
+    render(<ReleaseTimeline />);
+    // Only the 2 expanded groups mount cards
+    expect(releaseCardRenderCounts.byReleaseId.size).toBe(2);
+
+    releaseCardRenderCounts.reset();
+    const assetButtons = screen.getAllByRole('button', { name: '显示下载资产' });
+    fireEvent.click(assetButtons[0]);
+
+    expect(releaseCardRenderCounts.byReleaseId.get(items[0].rel.id)).toBe(1);
+    expect(releaseCardRenderCounts.byReleaseId.get(items[1].rel.id)).toBeUndefined();
+    expect(releaseCardRenderCounts.byReleaseId.get(items[2].rel.id)).toBeUndefined();
+    expect(releaseCardRenderCounts.byReleaseId.get(items[3].rel.id)).toBeUndefined();
+  });
+
+  it('keeps an in-flight AI summary alive when its repository group is collapsed and re-expanded', async () => {
+    const { repo, rel } = makeRepoAndRelease(1);
+    storeState = createStoreState({
+      repositories: [repo],
+      releases: [rel],
+      releaseSubscriptions: new Set([repo.id]),
+      readReleases: new Set([rel.id]),
+      releaseViewMode: 'list',
+      releaseShowMode: 'all',
+      releaseExpandedRepositories: new Set([repo.id]),
+      aiConfigs: [{ id: 'ai-config' }],
+      activeAIConfig: 'ai-config',
+      aiCacheSettings: {
+        releaseSummary: { enabled: false, retentionDays: 30 },
+        discoveryAnalysis: { enabled: false, retentionDays: 30 },
+      },
+    });
+
+    let resolveSummary!: (value: string) => void;
+    analyzeReleaseSummary.mockImplementationOnce(
+      () => new Promise<string>(resolve => { resolveSummary = resolve; }),
+    );
+
+    const { container, rerender } = render(<ReleaseTimeline />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'AI 总结本次更新' }));
+    await waitFor(() => expect(analyzeReleaseSummary).toHaveBeenCalledTimes(1));
+    const signal = analyzeReleaseSummary.mock.calls[0][2] as AbortSignal;
+    expect(signal.aborted).toBe(false);
+
+    // Collapsing unmounts the card but must not abort the in-flight summary.
+    storeState.releaseExpandedRepositories = new Set<number>();
+    rerender(<ReleaseTimeline />);
+    expect(container.querySelectorAll('.release-card')).toHaveLength(0);
+    expect(signal.aborted).toBe(false);
+
+    // Re-expanding before the request finishes restores the loading state (still disabled).
+    storeState.releaseExpandedRepositories = new Set([repo.id]);
+    rerender(<ReleaseTimeline />);
+    expect(screen.getByRole('button', { name: 'AI 总结本次更新' })).toBeDisabled();
+
+    await act(async () => {
+      resolveSummary('折叠期间完成的总结');
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('折叠期间完成的总结')).toBeInTheDocument();
+    });
   });
 });
