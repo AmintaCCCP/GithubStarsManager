@@ -11,7 +11,8 @@ import { installDiagnosticsBridge } from './services/diagnosticsBridge';
 import { installGlobalErrorHandlers } from './services/globalErrorHandlers';
 import { ensureThemeStyleTag, observeInterFontAttribute } from './lib/themePresets';
 import { useAppStore } from './store/useAppStore';
-import { ensureLanguageLoaded, FALLBACK_LANGUAGE } from './i18n';
+import { ensureLanguageTierLoaded, FALLBACK_LANGUAGE } from './i18n';
+import { ensureDateFnsLocaleLoaded } from './i18n/format';
 
 // Self-hosted monospace webfont for the base --font-mono token;
 // preset-specific and optional UI fonts (paper / inter) load on demand.
@@ -38,14 +39,11 @@ const bootstrap = async (): Promise<void> => {
     ensureThemeStyleTag();
     observeInterFontAttribute();
 
-    // 首帧前装载初始语言包与回退语言包，避免界面闪现 i18n key。
-    // 持久化语言在水合完成后由 App 的 language 副作用切换。
+    // 首帧前仅装载初始语言的 core 档位，单次读取即可完成首屏渲染；
+    // 回退语言、date-fns locale 与 deferred 档位在挂载后非阻塞补载。
     const initialLanguage = useAppStore.getState().language;
-    await Promise.all([
-      ensureLanguageLoaded(initialLanguage),
-      ensureLanguageLoaded(FALLBACK_LANGUAGE),
-    ]);
-    logger.info('app', 'Initial language pack loaded', { initialLanguage });
+    await ensureLanguageTierLoaded(initialLanguage, 'core');
+    logger.info('app', 'Initial core language pack loaded', { initialLanguage });
 
     const rootElement = document.getElementById('root');
     if (!rootElement) {
@@ -68,6 +66,28 @@ const bootstrap = async (): Promise<void> => {
     );
 
     logger.info('app', 'React app rendered');
+
+    // Non-blocking post-mount loads: fallback core, date-fns locale, and idle deferred prefetch.
+    if (initialLanguage !== FALLBACK_LANGUAGE) {
+      void ensureLanguageTierLoaded(FALLBACK_LANGUAGE, 'core').catch((err) => {
+        logger.warn('i18n', 'Background fallback core locale load failed', { err });
+      });
+    }
+    void ensureDateFnsLocaleLoaded(initialLanguage).catch((err) => {
+      logger.warn('i18n', 'Background date-fns locale load failed', { initialLanguage, err });
+    });
+    const scheduleIdlePrefetch = (task: () => void) => {
+      if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+        window.requestIdleCallback(task, { timeout: 3000 });
+      } else {
+        setTimeout(task, 200);
+      }
+    };
+    scheduleIdlePrefetch(() => {
+      void ensureLanguageTierLoaded(initialLanguage, 'deferred').catch((err) => {
+        logger.warn('i18n', 'Idle deferred locale prefetch failed', { initialLanguage, err });
+      });
+    });
   } catch (error) {
   logger.error('app', 'Failed to render React app', error);
   const strings = (() => {

@@ -18,7 +18,7 @@ import { resolveTheme, selectAppShellState } from './store/selectors';
 import { useShallow } from 'zustand/react/shallow';
 import { applyThemePreset } from './lib/themePresets';
 import { applyThemeTokens } from './utils/themeTokens';
-import { changeAppLanguage } from './i18n';
+import { changeAppLanguage, ensureLanguageTierLoaded } from './i18n';
 import { useAutoUpdateCheck } from './hooks/useAutoUpdateCheck';
 import { useWebHashRouting } from './hooks/useWebHashRouting';
 import { logger } from './services/logger';
@@ -35,20 +35,42 @@ import { isElectron, loadEncryptedXAuthViaDesktop } from './services/electronPro
 import { useT } from './i18n/useT';
 import { matchesCategory } from './utils/categoryUtils';
 
+const loadDeferredLocaleForActiveLanguage = () => {
+  const activeLanguage = useAppStore.getState().language;
+  return ensureLanguageTierLoaded(activeLanguage, 'deferred').catch((error) => {
+    logger.warn('i18n', 'Failed to load deferred locale bundle', { activeLanguage, error });
+  });
+};
+
 const LazyReleaseTimeline = React.lazy(() =>
-  import('./components/ReleaseTimeline').then((module) => ({ default: module.ReleaseTimeline }))
+  Promise.all([
+    import('./components/ReleaseTimeline'),
+    loadDeferredLocaleForActiveLanguage(),
+  ]).then(([module]) => ({ default: module.ReleaseTimeline }))
 );
 const LazyForkTimeline = React.lazy(() =>
-  import('./components/ForkTimeline').then((module) => ({ default: module.ForkTimeline }))
+  Promise.all([
+    import('./components/ForkTimeline'),
+    loadDeferredLocaleForActiveLanguage(),
+  ]).then(([module]) => ({ default: module.ForkTimeline }))
 );
 const LazySettingsPanel = React.lazy(() =>
-  import('./components/SettingsPanel').then((module) => ({ default: module.SettingsPanel }))
+  Promise.all([
+    import('./components/SettingsPanel'),
+    loadDeferredLocaleForActiveLanguage(),
+  ]).then(([module]) => ({ default: module.SettingsPanel }))
 );
 const LazyDiscoveryView = React.lazy(() =>
-  import('./components/DiscoveryView').then((module) => ({ default: module.DiscoveryView }))
+  Promise.all([
+    import('./components/DiscoveryView'),
+    loadDeferredLocaleForActiveLanguage(),
+  ]).then(([module]) => ({ default: module.DiscoveryView }))
 );
 const LazyGistView = React.lazy(() =>
-  import('./components/GistView').then((module) => ({ default: module.GistView }))
+  Promise.all([
+    import('./components/GistView'),
+    loadDeferredLocaleForActiveLanguage(),
+  ]).then(([module]) => ({ default: module.GistView }))
 );
 
 const DEFAULT_SIDEBAR_WIDTH = 232;
@@ -494,6 +516,18 @@ function App() {
   useEffect(() => {
     void changeAppLanguage(language);
   }, [language]);
+
+  useEffect(() => {
+    if (currentView !== 'repositories') {
+      void ensureLanguageTierLoaded(language, 'deferred').catch((error) => {
+        logger.warn('i18n', 'Failed to load deferred locale bundle for view', {
+          currentView,
+          language,
+          error,
+        });
+      });
+    }
+  }, [currentView, language]);
 
   const handleCategorySelect = useCallback((category: string) => {
     // 相似仓库视图下点击分类 = 离开相似视图并切换到该分类，避免交互歧义

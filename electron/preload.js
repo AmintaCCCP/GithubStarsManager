@@ -20,6 +20,7 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('electronAPI', {
     setCloseToTray: (enabled) => ipcRenderer.invoke('desktop:setCloseToTray', enabled),
     setMinimizeToTray: (enabled) => ipcRenderer.invoke('desktop:setMinimizeToTray', enabled),
     setLanguage: (language) => ipcRenderer.invoke('desktop:setLanguage', language),
+    readLocaleBundle: (language, tier) => ipcRenderer.invoke('desktop:readLocaleBundle', language, tier),
     show: () => ipcRenderer.invoke('desktop:show'),
   },
   deepLink: {
