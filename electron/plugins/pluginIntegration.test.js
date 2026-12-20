@@ -134,7 +134,7 @@ test('runs the V1.1 Smart Release Recommendation example without exposing downlo
   });
   assert.equal(incompatible.success, false);
   assert.equal(incompatible.error.code, 'NO_COMPATIBLE_RELEASE_ASSET');
-  manager.shutdown();
+  await manager.shutdown();
 });
 
 test('installs and serves the V1.2 page-only example without starting a Worker', async (t) => {
