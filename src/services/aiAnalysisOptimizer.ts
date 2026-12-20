@@ -103,10 +103,6 @@ export class AIAnalysisOptimizer {
     return this.paused;
   }
 
-  getCurrentConcurrency(): number {
-    return this.currentConcurrency;
-  }
-
   private recordResponseTime(duration: number): void {
     this.responseTimes.push(duration);
     if (this.responseTimes.length > 20) {
@@ -533,8 +529,4 @@ export class AIAnalysisOptimizer {
       totalRequests: this.responseTimes.length,
     };
   }
-}
-
-export function createOptimizedAIAnalyzer(config?: Partial<OptimizerConfig>): AIAnalysisOptimizer {
-  return new AIAnalysisOptimizer(config);
 }
