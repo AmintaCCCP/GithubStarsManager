@@ -15,13 +15,14 @@ import {
 
 // 确定性测试：mock axios，避免对真实外网的依赖（原测试依赖网络连通性，环境不通时随机失败）。
 vi.mock('axios', () => {
-  const fn = vi.fn();
-  fn.isAxiosError = (e: unknown): boolean =>
-    Boolean(
-      e &&
-        ((e as { isAxiosError?: boolean }).isAxiosError ||
-          (e as { name?: string }).name === 'AbortError')
-    );
+  const fn = Object.assign(vi.fn(), {
+    isAxiosError: (e: unknown): boolean =>
+      Boolean(
+        e &&
+          ((e as { isAxiosError?: boolean }).isAxiosError ||
+            (e as { name?: string }).name === 'AbortError')
+      ),
+  });
   return { default: fn };
 });
 
@@ -634,7 +635,7 @@ describe('proxyService agent pooling and keep-alive', () => {
       expect(secondCfg.httpsAgent).toBe(firstCfg.httpsAgent);
 
       for (const agent of [firstCfg.httpAgent, firstCfg.httpsAgent] as Array<
-        HttpAgent & { options?: { timeout?: number; lookup?: LookupFn } }
+        HttpAgent & { keepAlive: boolean; options?: { timeout?: number; lookup?: LookupFn } }
       >) {
         expect(agent.keepAlive).toBe(true);
         expect(Number.isFinite(agent.maxSockets)).toBe(true);
