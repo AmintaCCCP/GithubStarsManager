@@ -832,4 +832,22 @@
     </changelog>
     <downloadUrl>https://github.com/AmintaCCCP/GithubStarsManager/releases/tag/v0.9.3</downloadUrl>
   </version>
+  <version>
+    <number>0.9.4</number>
+    <releaseDate>2026-12-21</releaseDate>
+    <changelog>
+      <item>feat: 设置中心精简整合为 7–8 个分组，新增桌面与移动端实时搜索与分组选择器，修复侧边栏切换跳动并提升网络设置层级。(PR #705, #711)</item>
+      <item>feat: 新增 Fork 同步状态细分分类、风险提示与需主动开启的安全批量同步（仅非强制 merge-upstream）。(PR #693)</item>
+      <item>feat: 首次登录后选择同步范围自动启动同步，重写通俗引导文案，并为仓库、Release 与 Gist 空状态补充直接操作按钮。(PR #695)</item>
+      <item>feat: WebDAV 备份文件名改为 UTC ISO 时间戳防止同日覆盖，恢复前支持通过快照选择弹窗查看时间与大小。(PR #746)</item>
+      <item>feat: 向量搜索接入实时维度探测与统一保存栏；批量 AI 分析增加前台运行提醒、Wake Lock 与定期同步刷新。(PR #699, #739)</item>
+      <item>feat: 简化仓库编辑弹窗为「自动 / 自定义 / 隐藏」模型，核心编辑弹窗接入未保存更改确认，AI / WebDAV 缺失配置支持一键跳转设置。(PR #733, #743, #750)</item>
+      <item>feat: 顶栏、移动端抽屉、筛选项展开、错误边界、Toast 堆叠、Radix 无障碍气泡及后端批量删除/已读接口全面升级。(PR #701-#704, #706, #707, #720, #722, #751, #760)</item>
+      <item>perf: 全链路性能优化：增量同步与弱 ETag、流式摘要指纹、列表虚拟化、GraphQL 批量抓取、22 个静态分层多语言包、SQLite 二级索引、动态 gzip 与代理连接池。(PR #667, #668, #676-#692, #752, #754, #756, #759, #761-#764)</item>
+      <item>fix: 修复已订阅仓库 Release 缺失问题（#712）、登录后端 Token 同步与布局、备份拖放导入、Gist 保存失败保留内容、AI 摘要显示状态与卡片底部裁切、按需后端探测及 Discovery 降级回退。(PR #694, #697, #727, #728, #732, #736, #744)</item>
+      <item>refactor: 全面迁移残余中文回退至 i18next 并加装 CI 守卫，完成大批代码重构、死代码与冗余依赖清理，扩大 ESLint 与类型检查覆盖。(PR #700, #713-#719, #721, #723-#726, #729-#731, #734, #735, #737, #738, #740, #745, #747, #748, #753, #757)</item>
+      <item>build: 迁移 Vite 至 Rolldown codeSplitting，完善 UI 预览与 ShellCheck CI，升级 helmet 9.0.0 及运行与 Actions 依赖。(PR #669-#675, #696, #698, #708-#710, #741, #742, #749, #755)</item>
+    </changelog>
+    <downloadUrl>https://github.com/AmintaCCCP/GithubStarsManager/releases/tag/v0.9.4</downloadUrl>
+  </version>
 </versions>
