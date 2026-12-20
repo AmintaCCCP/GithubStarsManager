@@ -94,7 +94,6 @@
     "ai": "^7.1.5",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
-    "autoprefixer": "^10.7.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "concurrently": "^10.1.0",
