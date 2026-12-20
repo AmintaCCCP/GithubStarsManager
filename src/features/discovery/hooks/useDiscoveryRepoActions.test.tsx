@@ -108,7 +108,13 @@ describe('useDiscoveryRepoActions.analyze', () => {
     storeState.aiConfigs = [];
     rerender();
     await act(async () => { await result.current.analyze(); });
-    expect(mocks.toast).toHaveBeenNthCalledWith(2, '请先在设置中配置AI服务。', 'error');
+    const aiSettingsAction = expect.objectContaining({
+      action: expect.objectContaining({
+        label: '打开 AI 设置',
+        onClick: expect.any(Function),
+      }),
+    });
+    expect(mocks.toast).toHaveBeenNthCalledWith(2, '请先在设置中配置AI服务。', 'error', aiSettingsAction);
 
     storeState.aiConfigs = [{
       id: 'ai-config',
@@ -120,12 +126,12 @@ describe('useDiscoveryRepoActions.analyze', () => {
     }];
     rerender();
     await act(async () => { await result.current.analyze(); });
-    expect(mocks.toast).toHaveBeenNthCalledWith(3, 'AI服务的API密钥无法解密或为空，请在设置中重新输入并保存该配置。', 'error');
+    expect(mocks.toast).toHaveBeenNthCalledWith(3, 'AI服务的API密钥无法解密或为空，请在设置中重新输入并保存该配置。', 'error', aiSettingsAction);
 
     storeState.aiConfigs = [{ id: 'ai-config', name: 'Incomplete', baseUrl: '', apiKey: '', model: '' }];
     rerender();
     await act(async () => { await result.current.analyze(); });
-    expect(mocks.toast).toHaveBeenNthCalledWith(4, 'AI服务配置不完整，请检查API端点、密钥和模型名称。', 'error');
+    expect(mocks.toast).toHaveBeenNthCalledWith(4, 'AI服务配置不完整，请检查API端点、密钥和模型名称。', 'error', aiSettingsAction);
     expect(mocks.analyzeRepository).not.toHaveBeenCalled();
     expect(mocks.forceSyncToBackend).not.toHaveBeenCalled();
   });

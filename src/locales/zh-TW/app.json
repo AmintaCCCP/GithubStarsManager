@@ -736,7 +736,8 @@
     "custom-categories": "自訂分類",
     "ai-service-configurations": "AI 服務配置",
     "webdav-configurations": "WebDAV 配置",
-    "release-subscriptions-sources-read-state": "Release 訂閱、來源與已讀狀態"
+    "release-subscriptions-sources-read-state": "Release 訂閱、來源與已讀狀態",
+    "configure-webdav": "設定 WebDAV"
   },
   "categoryPanel": {
     "delete-custom-category": "確定要刪除這個自訂分類嗎？",

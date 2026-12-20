@@ -736,7 +736,8 @@
     "custom-categories": "カスタム分類",
     "ai-service-configurations": "AIサービス構成",
     "webdav-configurations": "WebDAV設定",
-    "release-subscriptions-sources-read-state": "リリースサブスクリプション、ソースおよび読み取りステータス"
+    "release-subscriptions-sources-read-state": "リリースサブスクリプション、ソースおよび読み取りステータス",
+    "configure-webdav": "WebDAV を設定"
   },
   "categoryPanel": {
     "delete-custom-category": "このカスタム カテゴリを削除してもよろしいですか?",
