@@ -1,5 +1,5 @@
 
-import { formatDate, getDateFnsLocale, getIntlLocale } from '../i18n/format';
+import { formatDate, getDateFnsLocale, getIntlLocale, parseValidDate } from '../i18n/format';
 import { getRepositoryDocsUrl } from '../i18n/externalLinks';
 import { useT, type TranslateFn } from '../i18n/useT';
 import type { AppLanguage } from '../i18n/languages';
@@ -1078,12 +1078,16 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
 
   // 使用 useMemo 缓存AI分析按钮提示文本
   const aiButtonTitle = useMemo(() => {
+    const analyzedDate = parseValidDate(repository.analyzed_at);
     if (repository.analysis_failed) {
-      const analyzeTime = formatDate(new Date(repository.analyzed_at!), language, { dateStyle: 'medium', timeStyle: 'short' });
-      return t('repositoryCard.analysis-failed-on-analyzetime-click-to-retry', { analyzeTime: analyzeTime });
-    } else if (repository.analyzed_at) {
-      const analyzeTime = formatDate(new Date(repository.analyzed_at), language, { dateStyle: 'medium', timeStyle: 'short' });
-      return t('repositoryCard.analyzed-on-analyzetime-click-to-re-analyze', { analyzeTime: analyzeTime });
+      if (analyzedDate) {
+        const analyzeTime = formatDate(analyzedDate, language, { dateStyle: 'medium', timeStyle: 'short' });
+        return t('repositoryCard.analysis-failed-on-analyzetime-click-to-retry', { analyzeTime });
+      }
+      return t('repositoryCard.analysis-failed');
+    } else if (analyzedDate) {
+      const analyzeTime = formatDate(analyzedDate, language, { dateStyle: 'medium', timeStyle: 'short' });
+      return t('repositoryCard.analyzed-on-analyzetime-click-to-re-analyze', { analyzeTime });
     } else {
       return t('repositoryCard.analyze-with-ai');
     }

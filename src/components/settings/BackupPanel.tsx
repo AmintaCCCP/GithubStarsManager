@@ -1,5 +1,5 @@
 import { TranslateFn } from '../../i18n/useT';
-import { formatDate } from '../../i18n/format';
+import { formatDate, parseValidDate } from '../../i18n/format';
 import { Button } from '../ui/button';
 import React from 'react';
 import { Download, Upload, RefreshCw, CircleAlert, Clock } from 'lucide-react';
@@ -22,6 +22,7 @@ interface BackupPanelProps {
 
 export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
   const lastBackup = useAppStore((state) => state.lastBackup);
+  const lastBackupDate = parseValidDate(lastBackup);
   const language = useAppStore((state) => state.language);
   const { activeConfig, isBackingUp, isRestoring, backup, restore } = useBackupActions();
 
@@ -59,14 +60,14 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
 
       <SettingsSection>
         <SettingsCard>
-          {lastBackup && (
+          {lastBackupDate && (
             <>
               <SettingsRow
                 icon={<Clock />}
                 title={t('backupPanel.last-backup')}
               >
                 <span className="text-label-sm text-secondary tabular-nums">
-                  {formatDate(new Date(lastBackup), language, { dateStyle: 'medium', timeStyle: 'short' })}
+                  {formatDate(lastBackupDate, language, { dateStyle: 'medium', timeStyle: 'short' })}
                 </span>
               </SettingsRow>
               <SettingsDivider />

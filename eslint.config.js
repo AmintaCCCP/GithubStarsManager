@@ -63,6 +63,8 @@ const BANNED_GITHUB_API_NEW_SELECTOR = {
 const BANNED_BINARY_ZH_MESSAGE =
   "Do not branch UI copy or formatting on binary language === 'zh' checks. Use useT/makeT translation keys or a documented adapter in src/i18n/ so all 11 locales stay in parity.";
 
+// Scoped to UI files only (legacy prompt templates in src/services/aiService.ts still branch on
+// language === 'zh'); scripts/check-i18n.cjs enforces these rules on diff-added lines across src/.
 const BANNED_UI_I18N_SYNTAX_SELECTORS = [
   {
     selector: "BinaryExpression[operator=/^[!=]==?$/][left.name='language'][right.value='zh']",

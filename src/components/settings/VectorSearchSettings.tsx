@@ -1,6 +1,6 @@
 
 import { TranslateFn } from '../../i18n/useT';
-import { formatDate, formatNumber } from '../../i18n/format';
+import { formatDate, formatNumber, parseValidDate } from '../../i18n/format';
 import { Input } from '../ui/input';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
@@ -75,6 +75,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
   } = useVectorSearchActions();
 
   const activeConfig = embeddingConfigs.find((config) => config.id === activeEmbeddingConfig);
+  const vectorLastSyncDate = parseValidDate(vectorSearchStatus?.lastSyncAt);
   const savedApiType: EmbeddingApiType = activeConfig?.apiType || 'openai';
   const savedBaseUrl = activeConfig?.baseUrl || '';
   const savedApiKey = activeConfig?.apiKey || '';
@@ -875,7 +876,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
               </SettingsRow>
             </>
           )}
-          {vectorSearchStatus?.lastSyncAt && (
+          {vectorLastSyncDate && (
             <>
               <SettingsDivider />
               <SettingsRow
@@ -883,7 +884,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
                 title={t('vectorSearchSettings.last-sync')}
               >
                 <span className="text-label-sm text-secondary tabular-nums">
-                  {formatDate(new Date(vectorSearchStatus.lastSyncAt), language, { dateStyle: 'medium', timeStyle: 'short' })}
+                  {formatDate(vectorLastSyncDate, language, { dateStyle: 'medium', timeStyle: 'short' })}
                 </span>
               </SettingsRow>
             </>
