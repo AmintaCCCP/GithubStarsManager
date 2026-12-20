@@ -635,7 +635,7 @@ describe('proxyService agent pooling and keep-alive', () => {
       expect(secondCfg.httpsAgent).toBe(firstCfg.httpsAgent);
 
       for (const agent of [firstCfg.httpAgent, firstCfg.httpsAgent] as Array<
-        HttpAgent & { options?: { timeout?: number; lookup?: LookupFn } }
+        HttpAgent & { keepAlive: boolean; options?: { timeout?: number; lookup?: LookupFn } }
       >) {
         expect(agent.keepAlive).toBe(true);
         expect(Number.isFinite(agent.maxSockets)).toBe(true);
