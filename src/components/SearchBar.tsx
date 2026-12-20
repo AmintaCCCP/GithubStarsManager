@@ -1119,8 +1119,11 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                   <DropdownMenuRadioGroup
                     value={effectiveShowAISummary ? 'ai' : 'original'}
                     onValueChange={(value) => {
-                      if (value === 'ai' && !hasAnalyzedRepos) return;
-                      onShowAISummaryChange(value === 'ai');
+                      const nextShowAISummary = value === 'ai';
+                      // 无 AI 内容时的 Original 只是派生的有效值，不是用户改选；不要借此清掉用户偏好。
+                      if (nextShowAISummary === effectiveShowAISummary) return;
+                      if (nextShowAISummary && !hasAnalyzedRepos) return;
+                      onShowAISummaryChange(nextShowAISummary);
                     }}
                   >
                     <DropdownMenuRadioItem

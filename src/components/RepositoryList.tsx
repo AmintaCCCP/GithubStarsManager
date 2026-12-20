@@ -894,12 +894,18 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
               <span id="repository-display-content-label" className="text-label-sm text-tertiary">
                 {t('repositoryList.display')}
               </span>
-              <RadioGroup aria-labelledby="repository-display-content-label" value={effectiveShowAISummary ? 'ai' : 'original'} onValueChange={(value) => { if (value === 'ai' && !hasAnalyzedRepos) return; setShowAISummary(value === 'ai'); }} className="app-compact-radio-group flex items-center gap-3">
-                <label onClick={() => { if (hasAnalyzedRepos) setShowAISummary(true); }} className={`flex items-center gap-1.5 ${hasAnalyzedRepos ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'}`} title={hasAnalyzedRepos ? t('repositoryList.show-ai-generated-analysis-summary') : t('repositoryList.no-ai-analysis-content-available')}>
+              <RadioGroup aria-labelledby="repository-display-content-label" value={effectiveShowAISummary ? 'ai' : 'original'} onValueChange={(value) => {
+                const nextShowAISummary = value === 'ai';
+                // 无 AI 内容时的 Original 只是派生的有效值，不是用户改选；不要借此清掉用户偏好。
+                if (nextShowAISummary === effectiveShowAISummary) return;
+                if (nextShowAISummary && !hasAnalyzedRepos) return;
+                setShowAISummary(nextShowAISummary);
+              }} className="app-compact-radio-group flex items-center gap-3">
+                <label onClick={() => { if (hasAnalyzedRepos && !effectiveShowAISummary) setShowAISummary(true); }} className={`flex items-center gap-1.5 ${hasAnalyzedRepos ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'}`} title={hasAnalyzedRepos ? t('repositoryList.show-ai-generated-analysis-summary') : t('repositoryList.no-ai-analysis-content-available')}>
                   <RadioGroupItem value="ai" id="display-content-ai" aria-labelledby="display-content-ai-label" disabled={!hasAnalyzedRepos} />
                   <span id="display-content-ai-label" className={`text-label font-medium ${effectiveShowAISummary ? 'text-foreground' : 'text-secondary'}`}>{t('repositoryList.ai-analysis-2')}</span>
                 </label>
-                <label onClick={() => setShowAISummary(false)} className="flex cursor-pointer items-center gap-1.5" title={t('repositoryList.show-repository-original-description')}>
+                <label onClick={() => { if (effectiveShowAISummary) setShowAISummary(false); }} className="flex cursor-pointer items-center gap-1.5" title={t('repositoryList.show-repository-original-description')}>
                   <RadioGroupItem value="original" id="display-content-original" aria-labelledby="display-content-original-label" />
                   <span id="display-content-original-label" className={`text-label font-medium ${!effectiveShowAISummary ? 'text-foreground' : 'text-secondary'}`}>{t('repositoryList.original')}</span>
                 </label>

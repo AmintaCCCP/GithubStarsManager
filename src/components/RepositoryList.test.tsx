@@ -367,6 +367,35 @@ describe('RepositoryList AI summary display toggle', () => {
     expect(screen.getByTestId('repository-card-11')).toHaveAttribute('data-show-ai', 'false');
   });
 
+  it('does not clear the AI summary preference when selecting the already-effective Original option in a view without analyzed repositories', () => {
+    const onShowAISummaryChange = vi.fn();
+    const { rerender } = render(
+      <RepositoryList
+        repositories={[plainRepository]}
+        selectedCategory="all"
+        showAISummary
+        onShowAISummaryChange={onShowAISummaryChange}
+      />,
+    );
+
+    // Original is only the derived effective mode here; neither its label nor its
+    // radio item represents a new user choice, so the stored preference must survive.
+    fireEvent.click(screen.getByText('原始描述'));
+    fireEvent.click(screen.getByRole('radio', { name: '原始描述' }));
+    expect(onShowAISummaryChange).not.toHaveBeenCalled();
+
+    rerender(
+      <RepositoryList
+        repositories={[analyzedRepository, plainRepository]}
+        selectedCategory="all"
+        showAISummary
+        onShowAISummaryChange={onShowAISummaryChange}
+      />,
+    );
+    expect(screen.getByRole('radio', { name: 'AI分析内容' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByTestId('repository-card-10')).toHaveAttribute('data-show-ai', 'true');
+  });
+
   it('automatically falls back to original descriptions when switching to a category without analyzed repositories and restores AI Analysis when returning', () => {
     vi.mocked(getAllCategories).mockReturnValue([
       { id: 'cat-x', name: '未分析分类', isCustom: true, keywords: [], icon: '' } satisfies Category,

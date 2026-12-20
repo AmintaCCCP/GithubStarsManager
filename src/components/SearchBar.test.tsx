@@ -1226,6 +1226,46 @@ describe('SearchBar', () => {
     }
   });
 
+  it('does not clear the AI summary preference when selecting the already-checked Original item without analyzed repositories', async () => {
+    const originalWidth = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+    const onShowAISummaryChange = vi.fn();
+
+    const storeState = createStoreState();
+    currentState = storeState;
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+
+    try {
+      render(
+        <SearchBar
+          showAISummary
+          onShowAISummaryChange={onShowAISummaryChange}
+          mobileAnalysisActions={{
+            totalCount: 2,
+            unanalyzedCount: 2,
+            failedCount: 0,
+            hasAnalyzedRepos: false,
+            isLoading: false,
+            progress: { current: 0, total: 0 },
+            onAnalyze: vi.fn(),
+          }}
+        />
+      );
+
+      const moreButton = screen.getByRole('button', { name: '更多操作' });
+      fireEvent.pointerDown(moreButton);
+      fireEvent.click(moreButton);
+
+      const originalItem = await screen.findByRole('menuitemradio', { name: '原始描述' });
+      expect(originalItem).toHaveAttribute('aria-checked', 'true');
+
+      fireEvent.click(originalItem);
+      expect(onShowAISummaryChange).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
+    }
+  });
+
   it('triggers AI search from the mobile More menu and displays the fallback banner below 1024px', async () => {
     const originalWidth = window.innerWidth;
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
