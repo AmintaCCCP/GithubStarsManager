@@ -1109,20 +1109,23 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                 </>
               )}
 
-              {onShowAISummaryChange && (
+              {onShowAISummaryChange && (() => {
+                const hasAnalyzedRepos = mobileAnalysisActions?.hasAnalyzedRepos ?? false;
+                const effectiveShowAISummary = hasAnalyzedRepos && showAISummary;
+                return (
                 <>
                   <DropdownMenuSeparator />
                   <DropdownMenuLabel>{repositoryT('repositoryList.display')}</DropdownMenuLabel>
                   <DropdownMenuRadioGroup
-                    value={showAISummary ? 'ai' : 'original'}
+                    value={effectiveShowAISummary ? 'ai' : 'original'}
                     onValueChange={(value) => {
-                      if (value === 'ai' && !(mobileAnalysisActions?.hasAnalyzedRepos ?? true)) return;
+                      if (value === 'ai' && !hasAnalyzedRepos) return;
                       onShowAISummaryChange(value === 'ai');
                     }}
                   >
                     <DropdownMenuRadioItem
                       value="ai"
-                      disabled={mobileAnalysisActions ? !mobileAnalysisActions.hasAnalyzedRepos : false}
+                      disabled={!hasAnalyzedRepos}
                     >
                       {repositoryT('repositoryList.ai-analysis-2')}
                     </DropdownMenuRadioItem>
@@ -1131,7 +1134,8 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                     </DropdownMenuRadioItem>
                   </DropdownMenuRadioGroup>
                 </>
-              )}
+                );
+              })()}
 
               <DropdownMenuSeparator />
               <DropdownMenuLabel>{repositoryT('repositoryList.repository-layout')}</DropdownMenuLabel>
