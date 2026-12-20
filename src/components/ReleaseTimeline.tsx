@@ -130,6 +130,15 @@ const RELEASE_SOURCE_ICON_MAP: Record<
   'custom-release': Link2,
 };
 
+// Format file size helper function
+const formatFileSize = (bytes: number): string => {
+  if (bytes === 0) return '0 B';
+  const k = 1024;
+  const sizes = ['B', 'KB', 'MB', 'GB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+};
+
 export const ReleaseTimeline: React.FC = () => {
   const {
     releases,
@@ -225,15 +234,6 @@ export const ReleaseTimeline: React.FC = () => {
     setCurrentPage(1);
   }, [releaseSourceRepoFilter, resolvedReleaseSources.entries]);
 
-  // Format file size helper function
-  const formatFileSize = (bytes: number): string => {
-    if (bytes === 0) return '0 B';
-    const k = 1024;
-    const sizes = ['B', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
-  };
-
   // 解析激活的过滤器。预设过滤器可被编辑并持久化在 assetFilters 中，优先生效；
   // 常量表仅兜底状态里缺失的预设 id，避免编辑被旧常量绕过。
   const resolveActiveFilter = useCallback((filterId: string): (Pick<AssetFilter, 'id' | 'keywords'> & Partial<AssetFilter>) | undefined =>
@@ -242,7 +242,7 @@ export const ReleaseTimeline: React.FC = () => {
   [assetFilters]);
 
   // Toggle assets expansion for a specific release
-  const toggleAssets = (releaseId: number) => {
+  const toggleAssets = useCallback((releaseId: number) => {
     setExpandedAssets(prev => {
       const newSet = new Set(prev);
       if (newSet.has(releaseId)) {
@@ -254,10 +254,10 @@ export const ReleaseTimeline: React.FC = () => {
       }
       return newSet;
     });
-  };
+  }, [markReleaseAsRead]);
 
   // Toggle release notes expansion for a specific release
-  const toggleReleaseNotes = (releaseId: number) => {
+  const toggleReleaseNotes = useCallback((releaseId: number) => {
     setExpandedReleaseNotes(prev => {
       const newSet = new Set(prev);
       if (newSet.has(releaseId)) {
@@ -269,10 +269,10 @@ export const ReleaseTimeline: React.FC = () => {
       }
       return newSet;
     });
-  };
+  }, [markReleaseAsRead]);
 
   // Toggle full content view
-  const toggleFullContent = (releaseId: number, e: React.MouseEvent) => {
+  const toggleFullContent = useCallback((releaseId: number, e: React.MouseEvent) => {
     e.stopPropagation();
     setFullContentReleases(prev => {
       const newSet = new Set(prev);
@@ -283,7 +283,7 @@ export const ReleaseTimeline: React.FC = () => {
       }
       return newSet;
     });
-  };
+  }, []);
 
   const getDownloadLinks = useCallback((release: Release) => {
     const links: Array<{ name: string; url: string; size: number; downloadCount: number; isSourceCode?: boolean; assetId?: number; updatedAt?: string; contentType?: string }> = [];
@@ -680,8 +680,10 @@ export const ReleaseTimeline: React.FC = () => {
     return subscribedReleases.filter(r => !readReleases.has(r.id)).length;
   }, [subscribedReleases, readReleases]);
 
-  // 按仓库分组的 Release 数据
+  // 按仓库分组的 Release 数据（仅仓库视图需要）
   const repositoryGroups = useMemo(() => {
+    if (viewMode === 'timeline') return [];
+
     const groups = new Map<number, {
       repository: Release['repository'];
       releases: typeof filteredReleases;
@@ -723,7 +725,7 @@ export const ReleaseTimeline: React.FC = () => {
           : -Infinity;
         return bTime - aTime;
       });
-  }, [filteredReleases]);
+  }, [filteredReleases, viewMode]);
 
   // 根据视图模式计算分页
   const totalPages = viewMode === 'timeline'
@@ -734,8 +736,14 @@ export const ReleaseTimeline: React.FC = () => {
     : repositoryGroups.length;
   const clampedPage = Math.max(1, Math.min(currentPage, totalPages || 1));
   const startIndex = (clampedPage - 1) * itemsPerPage;
-  const paginatedReleases = filteredReleases.slice(startIndex, startIndex + itemsPerPage);
-  const paginatedRepositoryGroups = repositoryGroups.slice(startIndex, startIndex + itemsPerPage);
+  const paginatedReleases = useMemo(
+    () => (viewMode === 'timeline' ? filteredReleases.slice(startIndex, startIndex + itemsPerPage) : []),
+    [viewMode, filteredReleases, startIndex, itemsPerPage],
+  );
+  const paginatedRepositoryGroups = useMemo(
+    () => (viewMode === 'timeline' ? [] : repositoryGroups.slice(startIndex, startIndex + itemsPerPage)),
+    [viewMode, repositoryGroups, startIndex, itemsPerPage],
+  );
 
   // 同步 currentPage 状态，确保始终在有效范围内
   useEffect(() => {
@@ -848,10 +856,14 @@ export const ReleaseTimeline: React.FC = () => {
 
   const releasesTruncatedBody = useMemo(() => {
     const map = new Map<number, string>();
-    paginatedReleases.forEach(({ release }) => {
-      map.set(release.id, getTruncatedBody(release.body || '', 500));
-    });
-    paginatedRepositoryGroups.forEach(({ releases }) => {
+    if (viewMode === 'timeline') {
+      paginatedReleases.forEach(({ release }) => {
+        map.set(release.id, getTruncatedBody(release.body || '', 500));
+      });
+      return map;
+    }
+    paginatedRepositoryGroups.forEach(({ repository, releases }) => {
+      if (!expandedRepositories.has(repository.id)) return;
       releases.forEach(({ release }) => {
         if (!map.has(release.id)) {
           map.set(release.id, getTruncatedBody(release.body || '', 500));
@@ -859,7 +871,7 @@ export const ReleaseTimeline: React.FC = () => {
       });
     });
     return map;
-  }, [paginatedReleases, paginatedRepositoryGroups, getTruncatedBody]);
+  }, [viewMode, paginatedReleases, paginatedRepositoryGroups, expandedRepositories, getTruncatedBody]);
 
   const releaseHeaderActions = (
     <div className="app-release-header-actions">
@@ -1602,7 +1614,7 @@ export const ReleaseTimeline: React.FC = () => {
 
        {/* Releases List */}
        <div className="app-flat-list app-release-list">
-         {paginatedReleases.length === 0 ? (
+         {visibleResultCount === 0 ? (
            <div className="ui-empty-state app-empty-state border-0">
             <Package className="size-10 stroke-[1.5] text-tertiary" aria-hidden="true" />
             <div className="app-empty-copy">
@@ -1671,11 +1683,11 @@ export const ReleaseTimeline: React.FC = () => {
                 isReleaseNotesExpanded={isReleaseNotesExpanded}
                 isFullContent={isFullContent}
                 truncatedBody={truncatedBody}
-                onToggleAssets={() => toggleAssets(release.id)}
-                onToggleReleaseNotes={() => toggleReleaseNotes(release.id)}
-                onToggleFullContent={(e) => toggleFullContent(release.id, e)}
-                onUnsubscribe={() => handleUnsubscribeRelease(release.repository.id)}
-                onMarkAsRead={() => markReleaseAsRead(release.id)}
+                onToggleAssets={toggleAssets}
+                onToggleReleaseNotes={toggleReleaseNotes}
+                onToggleFullContent={toggleFullContent}
+                onUnsubscribe={handleUnsubscribeRelease}
+                onMarkAsRead={markReleaseAsRead}
                 onMarkAssetAsRead={markAssetAsRead}
                 language={language}
                 formatFileSize={formatFileSize}
@@ -1753,51 +1765,44 @@ export const ReleaseTimeline: React.FC = () => {
                 </Button>
 
                 {/* Repository Releases (Collapsible) */}
-                <div
-                  id={`release-group-${repository.id}`}
-                  className="grid transition-[grid-template-rows] duration-300 ease-in-out"
-                  style={{ gridTemplateRows: isExpanded ? '1fr' : '0fr' }}
-                >
-                  {/* collapse-hidden 用延迟 visibility 替代 hidden：hidden 的 display:none
-                      会直接打断 grid-rows 折叠/展开动画；visibility 过渡同样能把折叠内容
-                      移出 Tab 焦点序与无障碍树，但动画得以保留。 */}
-                  <div className={`overflow-hidden min-h-0 ${isExpanded ? '' : 'collapse-hidden'}`}>
+                <div id={`release-group-${repository.id}`}>
+                  {isExpanded && (
                     <div className="border-t border-subtle bg-sunken/60">
                       <div className="p-2 space-y-2">
-                      {releases.map(({ release, displayLinks, allLinks, assetBadges }) => {
-                        const isUnread = isReleaseUnread(release.id);
-                        const isAssetsExpanded = expandedAssets.has(release.id);
-                        const isReleaseNotesExpanded = expandedReleaseNotes.has(release.id);
-                        const isFullContent = fullContentReleases.has(release.id);
-                        const truncatedBody = releasesTruncatedBody.get(release.id) || release.body || '';
+                        {releases.map(({ release, displayLinks, allLinks, assetBadges }) => {
+                          const isUnread = isReleaseUnread(release.id);
+                          const isAssetsExpanded = expandedAssets.has(release.id);
+                          const isReleaseNotesExpanded = expandedReleaseNotes.has(release.id);
+                          const isFullContent = fullContentReleases.has(release.id);
+                          const truncatedBody = releasesTruncatedBody.get(release.id) || release.body || '';
 
-                        return (
-                          <ReleaseCard
-                            key={release.id}
-                            release={release}
-                            downloadLinks={displayLinks}
-                            allDownloadLinks={allLinks}
-                            assetBadges={assetBadges}
-                            currentPlatform={device.platform ?? undefined}
-                            isUnread={isUnread}
-                            isAssetsExpanded={isAssetsExpanded}
-                            isReleaseNotesExpanded={isReleaseNotesExpanded}
-                            isFullContent={isFullContent}
-                            truncatedBody={truncatedBody}
-                            onToggleAssets={() => toggleAssets(release.id)}
-                            onToggleReleaseNotes={() => toggleReleaseNotes(release.id)}
-                            onToggleFullContent={(e) => toggleFullContent(release.id, e)}
-                            onUnsubscribe={() => handleUnsubscribeRelease(release.repository.id)}
-                            onMarkAsRead={() => markReleaseAsRead(release.id)}
-                            onMarkAssetAsRead={markAssetAsRead}
-                            language={language}
-                            formatFileSize={formatFileSize}
-                          />
-                        );
-                      })}
+                          return (
+                            <ReleaseCard
+                              key={release.id}
+                              release={release}
+                              downloadLinks={displayLinks}
+                              allDownloadLinks={allLinks}
+                              assetBadges={assetBadges}
+                              currentPlatform={device.platform ?? undefined}
+                              isUnread={isUnread}
+                              isAssetsExpanded={isAssetsExpanded}
+                              isReleaseNotesExpanded={isReleaseNotesExpanded}
+                              isFullContent={isFullContent}
+                              truncatedBody={truncatedBody}
+                              onToggleAssets={toggleAssets}
+                              onToggleReleaseNotes={toggleReleaseNotes}
+                              onToggleFullContent={toggleFullContent}
+                              onUnsubscribe={handleUnsubscribeRelease}
+                              onMarkAsRead={markReleaseAsRead}
+                              onMarkAssetAsRead={markAssetAsRead}
+                              language={language}
+                              formatFileSize={formatFileSize}
+                            />
+                          );
+                        })}
                       </div>
                     </div>
-                  </div>
+                  )}
                 </div>
               </div>
             );

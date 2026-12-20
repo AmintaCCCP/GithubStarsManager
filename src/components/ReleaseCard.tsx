@@ -59,11 +59,11 @@ interface ReleaseCardProps {
   isReleaseNotesExpanded: boolean;
   isFullContent: boolean;
   truncatedBody: string;
-  onToggleAssets: () => void;
-  onToggleReleaseNotes: () => void;
-  onToggleFullContent: (e: React.MouseEvent) => void;
-  onUnsubscribe: () => void;
-  onMarkAsRead: () => void;
+  onToggleAssets: (releaseId: number) => void;
+  onToggleReleaseNotes: (releaseId: number) => void;
+  onToggleFullContent: (releaseId: number, e: React.MouseEvent) => void;
+  onUnsubscribe: (repositoryId: number) => void;
+  onMarkAsRead: (releaseId: number) => void;
   onMarkAssetAsRead: (assetId: number) => void;
   language: AppLanguage;
   formatFileSize: (bytes: number) => string;
@@ -216,7 +216,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(({
 
   return (
     <div
-      onClick={onMarkAsRead}
+      onClick={() => onMarkAsRead(release.id)}
       className={`release-card ui-card transition-[color,background-color,border-color,box-shadow] duration-micro ease-out-subtle hover:duration-instant cursor-pointer ${
         isAnyExpanded ? 'is-expanded !bg-raised hover:!bg-raised' : ''
       }`}
@@ -309,7 +309,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(({
               <Button
                 onClick={(e) => {
                   e.stopPropagation();
-                  onToggleAssets();
+                  onToggleAssets(release.id);
                 }}
                 variant={isAssetsExpanded ? 'secondary' : 'ghost'}
                 className="app-row-action app-row-action--label whitespace-nowrap"
@@ -327,7 +327,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(({
               <Button
                 onClick={(e) => {
                   e.stopPropagation();
-                  onToggleReleaseNotes();
+                  onToggleReleaseNotes(release.id);
                 }}
                 variant={isReleaseNotesExpanded ? 'secondary' : 'ghost'}
                 className="app-row-action app-row-action--label whitespace-nowrap"
@@ -365,7 +365,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(({
               variant="ghost"
               onClick={(e) => {
                 e.stopPropagation();
-                onUnsubscribe();
+                onUnsubscribe(release.repository.id);
               }}
               className="app-row-action"
               title={t('releaseCard.unsubscribe-from-releases')}
@@ -382,7 +382,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(({
               aria-label={t('releaseCard.view-on-github')}
               onClick={(e) => {
                 e.stopPropagation();
-                onMarkAsRead();
+                onMarkAsRead(release.id);
               }}
             >
               <ExternalLink className="size-3.5" />
@@ -545,7 +545,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(({
                       size="sm"
                       onClick={(e) => {
                         e.stopPropagation();
-                        onToggleFullContent(e);
+                        onToggleFullContent(release.id, e);
                       }}
                     >
                       <BookOpen className="size-3.5" />
@@ -558,7 +558,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(({
                       className="inline-flex h-control-sm items-center gap-1 rounded-sm bg-fill-hover px-2.5 text-label-sm font-medium text-foreground transition-[background-color] duration-micro ease-out-subtle hover:bg-fill-pressed hover:duration-instant whitespace-nowrap"
                       onClick={(e) => {
                         e.stopPropagation();
-                        onMarkAsRead();
+                        onMarkAsRead(release.id);
                       }}
                     >
                       <ArrowUpRight className="size-3.5" />
