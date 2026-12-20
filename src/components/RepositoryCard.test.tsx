@@ -1373,3 +1373,20 @@ describe('RepositoryCard archived unstar guard', () => {
     expect(screen.getByText('已归档仓库无法取消 Star（GitHub 限制）')).toBeInTheDocument();
   });
 });
+
+describe('RepositoryCard footer typography', () => {
+  it.each(['grid', 'list'] as const)('omits leading-none on the card footer wrapper in %s mode so timestamp descenders are not clipped', (viewMode) => {
+    const { container } = renderRepositoryCard(viewMode);
+
+    const footer = container.querySelector('.app-repository-card-footer');
+    expect(footer).not.toBeNull();
+    expect(footer).toHaveClass('text-label-sm');
+
+    const footerInner = footer?.firstElementChild as HTMLElement | null;
+    expect(footerInner).not.toBeNull();
+    expect(footerInner).not.toHaveClass('leading-none');
+
+    const timestamp = footerInner?.querySelector('span.truncate');
+    expect(timestamp).not.toBeNull();
+  });
+});

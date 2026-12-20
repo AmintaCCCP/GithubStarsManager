@@ -173,7 +173,7 @@ export const GistView: React.FC = () => {
   }, [setStarredGists]);
 
   const handleSubmitGist = async (input: GistCreateInput | GistUpdateInput) => {
-    await submitGist(input, editingGist);
+    return submitGist(input, editingGist);
   };
 
   useLayoutEffect(() => {
