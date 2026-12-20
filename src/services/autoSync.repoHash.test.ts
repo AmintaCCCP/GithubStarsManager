@@ -763,6 +763,57 @@ describe('streaming sync digests (compact fixed-length fingerprints)', () => {
     expect(repositoryPayloadHash([withAllFields])).toBe(baseDigest);
   });
 
+  it('ignores CLIENT_ONLY_REPOSITORY_FIELDS only at the repository top level, like stripLocalRepositoryFields', () => {
+    // Raw GitHub star payloads spread into the store include extra fields, and
+    // forked repositories carry nested `parent`/`source` objects with keys such
+    // as `fork`, `archived`, `forks_count` or `default_branch`. The legacy
+    // projection only deleted top-level repository fields, so those nested
+    // fields were part of the fingerprint and must stay part of the digest.
+    const withParent = (parent: Record<string, unknown>): Repository => ({
+      ...createRepository(1, { forks_count: undefined, forks: undefined }),
+      parent,
+    } as Repository);
+
+    const baseParent = { name: 'upstream', fork: false, forks_count: 1, archived: false, default_branch: 'main' };
+    const baseDigest = repositoryPayloadHash([withParent(baseParent)]);
+
+    for (const [field, value] of Object.entries({
+      fork: true,
+      forks_count: 99,
+      archived: true,
+      disabled: true,
+      is_template: true,
+      open_issues_count: 42,
+      default_branch: 'develop',
+      forks: 12,
+      last_release_fetch_time: '2026-08-01T00:00:00.000Z',
+    })) {
+      const changed = repositoryPayloadHash([withParent({ ...baseParent, [field]: value })]);
+      expect(changed, `nested parent.${field} should still be fingerprinted`).not.toBe(baseDigest);
+    }
+
+    // Nested objects inside arrays are fingerprinted too.
+    const withParentArray = (value: boolean): Repository => ({
+      ...createRepository(1, { forks_count: undefined, forks: undefined }),
+      parent: [{ fork: value }],
+    } as unknown as Repository);
+    expect(repositoryPayloadHash([withParentArray(true)])).not.toBe(repositoryPayloadHash([withParentArray(false)]));
+
+    // A nested object whose key list happens to match the top-level repository's
+    // key list must not reuse the top-level (ignored-keys-filtered) sorted-key
+    // cache entry and silently drop its fields.
+    const sameKeyShape = (forkValue: boolean): Repository => {
+      const parent = { id: 9, name: 'upstream', fork: forkValue, archived: false, parent: undefined };
+      return { id: 1, name: 'repo', fork: false, archived: false, parent } as unknown as Repository;
+    };
+    expect(repositoryPayloadHash([sameKeyShape(true)])).not.toBe(repositoryPayloadHash([sameKeyShape(false)]));
+
+    // The old top-level projection is still applied.
+    const topLevelA = createRepository(1, { forks_count: 1, fork: false, archived: false });
+    const topLevelB = createRepository(1, { forks_count: 77, fork: true, archived: true });
+    expect(repositoryPayloadHash([topLevelA])).toBe(repositoryPayloadHash([topLevelB]));
+  });
+
   it('produces different digests when synced fields, nested objects, array order, or array elements change', () => {
     const base = [createRepository(1, { topics: ['alpha', 'beta'], ai_summary: 'v1' })];
     const baseDigest = repositoryPayloadHash(base);

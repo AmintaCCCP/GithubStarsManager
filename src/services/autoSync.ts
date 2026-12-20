@@ -294,6 +294,10 @@ let _h1 = 0;
 let _h2 = 0;
 const _keyCacheRaw: Array<string[] | null> = [null, null, null, null];
 const _keyCacheSorted: Array<string[] | null> = [null, null, null, null];
+// Same raw keys can be hashed with or without the ignored-key projection
+// (top-level repositories vs. a nested object that happens to share its key
+// list), so the cache entry is only valid for the same ignoredKeys reference.
+const _keyCacheIgnoredKeys: Array<ReadonlySet<string> | undefined | null> = [null, null, null, null];
 let _keyCacheCursor = 0;
 
 function mixHashInt(v: number): void {
@@ -328,7 +332,7 @@ function getSortedHashKeys(rawKeys: string[], ignoredKeys?: ReadonlySet<string>)
   const len = rawKeys.length;
   for (let s = 0; s < 4; s++) {
     const cached = _keyCacheRaw[s];
-    if (cached !== null && cached.length === len) {
+    if (cached !== null && cached.length === len && _keyCacheIgnoredKeys[s] === ignoredKeys) {
       let match = true;
       for (let i = 0; i < len; i++) {
         if (cached[i] !== rawKeys[i]) {
@@ -355,11 +359,20 @@ function getSortedHashKeys(rawKeys: string[], ignoredKeys?: ReadonlySet<string>)
   }
   _keyCacheRaw[_keyCacheCursor] = rawKeys;
   _keyCacheSorted[_keyCacheCursor] = filtered;
+  _keyCacheIgnoredKeys[_keyCacheCursor] = ignoredKeys;
   _keyCacheCursor = (_keyCacheCursor + 1) & 3;
   return filtered;
 }
 
-function walkHashValue(value: unknown, ignoredKeys?: ReadonlySet<string>): void {
+// `depth` lets ignoredKeys mirror the legacy stripLocalRepositoryFields
+// projection exactly: only direct elements of the top-level repositories array
+// had their client-only fields deleted. Nested objects (e.g. GitHub's `parent` /
+// `source` payloads on forked repos) keep every field in the fingerprint.
+function walkHashValue(
+  value: unknown,
+  ignoredKeys: ReadonlySet<string> | undefined,
+  depth: number,
+): void {
   if (value === null) {
     mixHashInt(0x4e); // 'N'
     return;
@@ -410,7 +423,7 @@ function walkHashValue(value: unknown, ignoredKeys?: ReadonlySet<string>): void 
       if (item === undefined || typeof item === 'function' || typeof item === 'symbol') {
         mixHashInt(0x4e); // 'N' (JSON.stringify normalizes omitted array elements to null)
       } else {
-        walkHashValue(item, ignoredKeys);
+        walkHashValue(item, ignoredKeys, depth + 1);
       }
     }
     mixHashInt(0x5d); // ']'
@@ -429,7 +442,7 @@ function walkHashValue(value: unknown, ignoredKeys?: ReadonlySet<string>): void 
 
   mixHashInt(0x4f); // 'O'
   const record = value as Record<string, unknown>;
-  const sortedKeys = getSortedHashKeys(Object.keys(record), ignoredKeys);
+  const sortedKeys = getSortedHashKeys(Object.keys(record), depth === 1 ? ignoredKeys : undefined);
   for (let i = 0; i < sortedKeys.length; i++) {
     const key = sortedKeys[i];
     const propVal = record[key];
@@ -438,7 +451,7 @@ function walkHashValue(value: unknown, ignoredKeys?: ReadonlySet<string>): void 
     }
     mixHashInt(0x4b); // 'K'
     mixHashString(key);
-    walkHashValue(propVal, ignoredKeys);
+    walkHashValue(propVal, ignoredKeys, depth + 1);
   }
   mixHashInt(0x7d); // '}'
 }
@@ -458,10 +471,11 @@ function streamHash(data: unknown, ignoredKeys?: ReadonlySet<string>): string {
   _h2 = 0x811c9dc5 ^ 0x9e3779b9;
   _keyCacheCursor = 0;
   try {
-    walkHashValue(data, ignoredKeys);
+    walkHashValue(data, ignoredKeys, 0);
   } finally {
     _keyCacheRaw[0] = _keyCacheRaw[1] = _keyCacheRaw[2] = _keyCacheRaw[3] = null;
     _keyCacheSorted[0] = _keyCacheSorted[1] = _keyCacheSorted[2] = _keyCacheSorted[3] = null;
+    _keyCacheIgnoredKeys[0] = _keyCacheIgnoredKeys[1] = _keyCacheIgnoredKeys[2] = _keyCacheIgnoredKeys[3] = null;
   }
 
   // Final avalanche (Murmur3 fmix32) + cross-lane mixing
