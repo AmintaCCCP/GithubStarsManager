@@ -1,5 +1,6 @@
 import { makeT } from '../i18n/useT';
 import { getCurrentAppLanguage } from '../i18n';
+import type { AppLanguage } from '../i18n/languages';
 
 
 
@@ -28,20 +29,6 @@ export const checkClipboardSupport = (): ClipboardSupport => {
     readText: isSecureContext && !!clipboard && typeof clipboard.readText === 'function',
     isSecureContext,
   };
-};
-
-/**
- * 检查是否支持写入剪贴板
- */
-export const isWriteSupported = (): boolean => {
-  return checkClipboardSupport().writeText;
-};
-
-/**
- * 检查是否支持读取剪贴板
- */
-export const isReadSupported = (): boolean => {
-  return checkClipboardSupport().readText;
 };
 
 /**
@@ -114,29 +101,4 @@ export const safeWriteText = async (text: string): Promise<{ success: boolean; e
     };
   }
 };
-
-/**
- * 安全的剪贴板读取函数
- * 带有兼容性检查
- */
-export const safeReadText = async (): Promise<{ success: boolean; text?: string; error?: string }> => {
-  const support = checkClipboardSupport();
-
-  if (!support.readText) {
-    return {
-      success: false,
-      error: getClipboardErrorMessage('read'),
-    };
-  }
-
-  try {
-    const text = await navigator.clipboard.readText();
-    return { success: true, text };
-  } catch {
-    return {
-      success: false,
-      error: getClipboardErrorMessage('read'),
-    };
-  }
-};import type { AppLanguage } from '../i18n/languages';
 
