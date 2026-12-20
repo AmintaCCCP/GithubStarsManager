@@ -98,6 +98,14 @@ export interface DesktopPrefs {
 
 export type DesktopPrefsResult = { success: boolean; prefs?: DesktopPrefs; error?: string };
 
+export type LocaleBundleTier = 'core' | 'deferred';
+
+export type LocaleBundleReadResult = {
+  success: boolean;
+  bundle?: Record<string, Record<string, unknown>>;
+  error?: string;
+};
+
 export interface DeepLinkResultNotification {
   title: string;
   body: string;
@@ -152,6 +160,7 @@ export interface DesktopElectronAPI {
   setCloseToTray: (enabled: boolean) => Promise<DesktopPrefsResult>;
   setMinimizeToTray: (enabled: boolean) => Promise<DesktopPrefsResult>;
   setLanguage: (language: string) => Promise<DesktopPrefsResult>;
+  readLocaleBundle?: (language: string, tier: LocaleBundleTier) => Promise<LocaleBundleReadResult>;
   show: () => Promise<{ success: boolean }>;
 }
 
@@ -371,6 +380,17 @@ export const desktopBridge = {
     }
     try {
       return await window.electronAPI.desktop.setLanguage(language);
+    } catch (err) {
+      return { success: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  },
+
+  async readLocaleBundle(language: string, tier: LocaleBundleTier): Promise<LocaleBundleReadResult> {
+    if (!window.electronAPI?.desktop?.readLocaleBundle) {
+      return { success: false, error: 'Not running in Electron' };
+    }
+    try {
+      return await window.electronAPI.desktop.readLocaleBundle(language, tier);
     } catch (err) {
       return { success: false, error: err instanceof Error ? err.message : String(err) };
     }

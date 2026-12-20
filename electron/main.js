@@ -10,6 +10,7 @@ const fs = require('fs');
 const os = require('os');
 const isDev = process.env.NODE_ENV === 'development';
 const { createMcpLocalServer } = require('./mcpLocalServer');
+const { readLocaleBundle } = require('./localeBundles');
 // 主进程出站请求的网络栈选择：npm undici@8 的 ProxyAgent（getFetchDispatcher）
 // 与 Node 内置 fetch 的 handler 协议不兼容，混用会在拨号前抛
 // UND_ERR_INVALID_ARG: invalid onRequestStart method——携带 dispatcher 的
@@ -1247,6 +1248,20 @@ ipcMain.handle('desktop:setLanguage', (_e, language) => {
   const prefs = persistDesktopPrefs({ language: normalizeLanguage(language) });
   refreshTrayMenu();
   return { success: true, prefs: { ...prefs } };
+});
+
+ipcMain.handle('desktop:readLocaleBundle', (_e, language, tier) => {
+  if (isDev) {
+    return { success: false, error: 'Disabled in development mode' };
+  }
+  return readLocaleBundle({
+    language,
+    tier,
+    baseDir: __dirname,
+    resourcesPath: process.resourcesPath,
+    fs,
+    pathModule: path,
+  });
 });
 
 ipcMain.handle('desktop:show', () => {
