@@ -85,7 +85,7 @@ export default tseslint.config(
   },
   {
     extends: [js.configs.recommended],
-    files: ['scripts/**/*.mjs', '.github/ui-preview/**/*.mjs'],
+    files: ['*.js', 'scripts/**/*.mjs', '.github/ui-preview/**/*.mjs', 'cloudflare-worker/deploy.mjs'],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',
@@ -102,8 +102,40 @@ export default tseslint.config(
     },
   },
   {
+    extends: [js.configs.recommended],
+    files: ['cloudflare-worker/worker.js'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: globals.serviceworker,
+    },
+  },
+  {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
-    files: ['server/src/**/*.ts'],
+    files: ['cloudflare-worker/src/**/*.ts'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: {
+        ...globals.serviceworker,
+        Vectorize: 'readonly',
+        VectorizeVector: 'readonly',
+      },
+    },
+    rules: {
+      // Re-enable no-undef (disabled by tseslint.configs.recommended) so Node-only
+      // or DOM-only globals fail lint in Cloudflare Worker code.
+      'no-undef': 'error',
+    },
+  },
+  {
+    extends: [js.configs.recommended, ...tseslint.configs.recommended],
+    files: [
+      'server/src/**/*.ts',
+      'server/tests/**/*.ts',
+      'server/scripts/**/*.ts',
+      'server/vitest.config.ts',
+    ],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',
@@ -116,6 +148,22 @@ export default tseslint.config(
     rules: {
       // Re-enable no-undef (disabled by tseslint.configs.recommended) so browser-only
       // globals such as window/document fail lint in Node.js backend code.
+      'no-undef': 'error',
+    },
+  },
+  {
+    extends: [js.configs.recommended, ...tseslint.configs.recommended],
+    files: ['tests/repository-chat-eval/**/*.ts'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: {
+        ...globals.node,
+        ...globals.browser,
+      },
+    },
+    rules: {
+      // Re-enable no-undef so undefined globals fail lint in evaluation tests.
       'no-undef': 'error',
     },
   },
