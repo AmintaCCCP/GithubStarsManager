@@ -66,6 +66,8 @@
     "hide-credential": "認証情報を非表示",
     "token-permissions-fine-warning-summary": "Fine-grained トークンでは Star 操作と Star リストが制限されます。",
     "token-permissions-switch-to-classic-short": "クラシックに切り替え",
-    "token-permissions-details": "詳細"
+    "token-permissions-details": "詳細",
+    "github-personal-access-token": "GitHub 個人用アクセストークン",
+    "api-key": "API キー"
   }
 }

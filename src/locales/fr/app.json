@@ -93,7 +93,15 @@
     "unlock-categories": "Débloquer des catégories",
     "bulk-restore": "Restauration par lots",
     "close-toolbar": "Fermer la barre d'outils",
-    "click-again-to-confirm-v1": "Cliquez à nouveau pour confirmer{{v1}}"
+    "click-again-to-confirm-v1": "Cliquez à nouveau pour confirmer{{v1}}",
+    "action-unstar": "Retirer l’étoile",
+    "action-categorize": "Catégoriser",
+    "action-ai-summary": "Résumé IA",
+    "action-subscribe": "S’abonner aux versions",
+    "action-unsubscribe": "Se désabonner des versions",
+    "action-lock-category": "Verrouiller les catégories",
+    "action-unlock-category": "Déverrouiller les catégories",
+    "action-restore": "Restauration groupée"
   },
   "bulkCategorizeModal": {
     "categorization-failed": "Échec du classement",
@@ -289,7 +297,8 @@
     "failed-to-load-selected-readme-please-try-again": "Échec du chargement du fichier README sélectionné, veuillez réessayer plus tard",
     "loading-readme": "Chargement du fichier README…",
     "default-readme": "README par défaut",
-    "cycle-font-size": "Changer la taille de la police"
+    "cycle-font-size": "Changer la taille de la police",
+    "translate-to-target": "Traduire en français"
   },
   "scrollToBottom": {
     "scroll-to-bottom": "faire défiler vers le bas"
@@ -1015,7 +1024,28 @@
     "export-window-hour": "Dernière heure",
     "export-window-day": "Dernières 24 heures",
     "export-window-all": "Tout l'historique",
-    "network-ledger": "Journal réseau"
+    "network-ledger": "Journal réseau",
+    "tab-general": "Général",
+    "tab-timing": "Durée et notes",
+    "tab-request-header": "En-tête de requête",
+    "tab-request-body": "Corps de requête",
+    "tab-response-header": "En-tête de réponse",
+    "tab-response-body": "Corps de réponse",
+    "event-sync": "Synchroniser les dépôts",
+    "event-ai-analysis": "Analyse IA",
+    "event-ai-search": "Recherche IA",
+    "event-github-api": "GitHub API",
+    "event-trending": "Actualiser les tendances",
+    "event-release": "Mettre à jour les versions",
+    "event-fork": "Actualiser les forks",
+    "event-workflow": "Exécuter un workflow",
+    "event-backend-sync": "Synchronisation backend",
+    "event-webdav": "Sauvegarde WebDAV",
+    "event-update": "Mise à jour de l’app",
+    "event-store": "Stockage de données",
+    "event-app": "Application",
+    "event-error": "Erreur",
+    "event-other": "Autre"
   },
   "generalPanel": {
     "general-settings": "Paramètres généraux",
@@ -1593,5 +1623,9 @@
     "profile-conflict-webdav-warning": "La configuration WebDAV synchronisée est en conflit avec un autre compte ({{account}}). Utilisez un sous-répertoire distinct pour éviter d'écraser les sauvegardes.",
     "profile-conflict-vector-warning": "L'URL Worker de recherche vectorielle synchronisée est en conflit avec un autre compte ({{account}}). Utilisez une URL Worker dédiée par compte.",
     "dismiss": "Fermer"
+  },
+  "appShell": {
+    "loading": "Chargement…",
+    "sidebar-resizer": "Redimensionner la barre latérale"
   }
 }

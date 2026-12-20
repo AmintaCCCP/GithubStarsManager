@@ -1,1 +1,31 @@
-{}
+{
+  "connectionTest": {
+    "status": {
+      "400": "Requête invalide",
+      "401": "Clé API invalide ou expirée",
+      "403": "Accès interdit — autorisations insuffisantes",
+      "404": "Point de terminaison API ou modèle introuvable",
+      "408": "Délai d’attente de la requête dépassé",
+      "429": "Limite de débit dépassée",
+      "500": "Erreur interne du serveur",
+      "502": "Passerelle incorrecte",
+      "503": "Service indisponible",
+      "504": "Délai d’attente de la passerelle dépassé",
+      "unknown": "Erreur inconnue"
+    },
+    "suggestion": {
+      "auth": "Vérifiez si la clé API est correcte ou si elle a expiré",
+      "timeout": "Délai dépassé ; réessayez plus tard ou vérifiez votre connexion réseau",
+      "server": "Erreur serveur ; réessayez plus tard ou contactez votre fournisseur",
+      "unknown": "Vérifiez le point de terminaison API, le nom du modèle et les paramètres de la requête"
+    },
+    "invalid-protocol": "Protocole invalide, veuillez utiliser http:// ou https://",
+    "success": "Connexion réussie",
+    "no-content": "Aucun contenu reçu",
+    "http-error": "HTTP {{statusCode}} - {{meaning}}\nSuggestion : {{suggestion}}",
+    "timeout": "Délai de connexion dépassé ({{seconds}} s). Vérifiez : 1. La connexion réseau 2. Le point de terminaison API 3. Le temps de réponse du serveur",
+    "network-failed": "Échec de la connexion réseau. Vérifiez : 1. La connexion réseau 2. Le point de terminaison API 3. Le pare-feu ou le proxy",
+    "failed": "Échec de la connexion : {{error}}\nVérifiez le point de terminaison API, la clé API et le nom du modèle",
+    "unknown-error": "Erreur inconnue"
+  }
+}

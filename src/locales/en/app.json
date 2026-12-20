@@ -93,7 +93,15 @@
     "unlock-categories": "Unlock categories",
     "bulk-restore": "Bulk Restore",
     "close-toolbar": "Close toolbar",
-    "click-again-to-confirm-v1": "Click again to confirm {{v1}}"
+    "click-again-to-confirm-v1": "Click again to confirm {{v1}}",
+    "action-unstar": "Unstar",
+    "action-categorize": "Categorize",
+    "action-ai-summary": "AI Summary",
+    "action-subscribe": "Subscribe Releases",
+    "action-unsubscribe": "Unsubscribe Releases",
+    "action-lock-category": "Lock Categories",
+    "action-unlock-category": "Unlock Categories",
+    "action-restore": "Bulk Restore"
   },
   "bulkCategorizeModal": {
     "categorization-failed": "Categorization failed",
@@ -289,7 +297,8 @@
     "failed-to-load-selected-readme-please-try-again": "Failed to load selected README. Please try again later",
     "loading-readme": "Loading README…",
     "default-readme": "Default README",
-    "cycle-font-size": "Cycle font size"
+    "cycle-font-size": "Cycle font size",
+    "translate-to-target": "Translate to English"
   },
   "scrollToBottom": {
     "scroll-to-bottom": "Scroll to bottom"
@@ -1015,7 +1024,28 @@
     "export-window-hour": "Last hour",
     "export-window-day": "Last 24 hours",
     "export-window-all": "All time",
-    "network-ledger": "Network ledger"
+    "network-ledger": "Network ledger",
+    "tab-general": "General",
+    "tab-timing": "Timing & Notes",
+    "tab-request-header": "Request Header",
+    "tab-request-body": "Request Body",
+    "tab-response-header": "Response Header",
+    "tab-response-body": "Response Body",
+    "event-sync": "Sync Repos",
+    "event-ai-analysis": "AI Analysis",
+    "event-ai-search": "AI Search",
+    "event-github-api": "GitHub API",
+    "event-trending": "Refresh Trending",
+    "event-release": "Update Releases",
+    "event-fork": "Refresh Forks",
+    "event-workflow": "Run Workflow",
+    "event-backend-sync": "Backend Sync",
+    "event-webdav": "WebDAV Backup",
+    "event-update": "App Update",
+    "event-store": "Data Store",
+    "event-app": "App",
+    "event-error": "Error",
+    "event-other": "Other"
   },
   "generalPanel": {
     "general-settings": "General Settings",
@@ -1593,5 +1623,9 @@
     "profile-conflict-webdav-warning": "Synced WebDAV configuration conflicts with another account ({{account}}). Use a separate subdirectory to avoid overwriting backups.",
     "profile-conflict-vector-warning": "Synced Vector Search Worker URL conflicts with another account ({{account}}). Use a dedicated Worker URL per account.",
     "dismiss": "Dismiss"
+  },
+  "appShell": {
+    "loading": "Loading…",
+    "sidebar-resizer": "Resize sidebar"
   }
 }

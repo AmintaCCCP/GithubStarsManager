@@ -14,6 +14,8 @@
  *   5. New useTPair / makeTPair / tPair( calls are banned.
  *   6. Added JSX / UI-prop string literals with CJK or a 3+ word English
  *      sentence fail unless the line has i18n-allow-literal.
+ *   7. New binary language === 'zh' checks, direct date-fns/locale imports,
+ *      and bare .toLocaleString() calls fail outside allowlisted src/i18n/.
  *
  * Keep APP_LANGUAGES / I18N_NAMESPACES in sync with src/i18n/languages.ts and
  * src/i18n/index.ts. The companion test asserts that on the real repo.
@@ -76,6 +78,14 @@ const ENGLISH_SENTENCE_RE = /\b[A-Za-z][A-Za-z'’-]*\s+[A-Za-z][A-Za-z'’-]*\s
 const LOWERCASE_WORD_RE = /\b[a-z]{3,}\b/;
 const TEST_FILE_RE = /\.test\.(ts|tsx)$/;
 const SOURCE_FILE_RE = /\.(ts|tsx)$/;
+const I18N_ADAPTER_PREFIX = 'src/i18n/';
+const DATE_FNS_LOCALE_RE = /^date-fns\/locale(?:\/|$)/;
+const EQUALITY_OPERATORS = new Set([
+  ts.SyntaxKind.EqualsEqualsToken,
+  ts.SyntaxKind.EqualsEqualsEqualsToken,
+  ts.SyntaxKind.ExclamationEqualsToken,
+  ts.SyntaxKind.ExclamationEqualsEqualsToken,
+]);
 
 function parseArgs(argv) {
   const args = { base: null, head: 'HEAD', root: DEFAULT_ROOT };
@@ -376,13 +386,86 @@ function callName(node) {
   return null;
 }
 
+function isLanguageRef(node) {
+  if (ts.isIdentifier(node) && node.text === 'language') return true;
+  if (ts.isPropertyAccessExpression(node) && node.name.text === 'language') return true;
+  return false;
+}
+
+function isZhLiteral(node) {
+  return ts.isStringLiteral(node) && node.text === 'zh';
+}
+
+function isBinaryZhCheck(node) {
+  if (!ts.isBinaryExpression(node)) return false;
+  if (!EQUALITY_OPERATORS.has(node.operatorToken.kind)) return false;
+  return (
+    (isLanguageRef(node.left) && isZhLiteral(node.right)) ||
+    (isZhLiteral(node.left) && isLanguageRef(node.right))
+  );
+}
+
 function collectHardcodedNodes(source, filePath, addedLines) {
   const scriptKind = filePath.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const sourceFile = ts.createSourceFile(filePath, source, ts.ScriptTarget.Latest, true, scriptKind);
   const sourceLines = source.split('\n');
+  const isI18nAdapter = filePath.startsWith(I18N_ADAPTER_PREFIX);
   const violations = [];
 
   const visit = (node) => {
+    if (!isI18nAdapter) {
+      if (isBinaryZhCheck(node)) {
+        const line = nodeTouchesAddedLines(sourceFile, node, addedLines);
+        if (line != null) {
+          violations.push(
+            `${filePath}:${line}: binary language === 'zh' check is banned outside src/i18n/; use useT/makeT or an i18n adapter`,
+          );
+        }
+      }
+
+      if (
+        ts.isImportDeclaration(node) &&
+        ts.isStringLiteral(node.moduleSpecifier) &&
+        DATE_FNS_LOCALE_RE.test(node.moduleSpecifier.text)
+      ) {
+        const line = nodeTouchesAddedLines(sourceFile, node, addedLines);
+        if (line != null) {
+          violations.push(
+            `${filePath}:${line}: direct date-fns/locale import is banned outside src/i18n/; use getDateFnsLocale from src/i18n/format.ts`,
+          );
+        }
+      }
+
+      if (
+        ts.isCallExpression(node) &&
+        node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+        node.arguments.length >= 1 &&
+        ts.isStringLiteral(node.arguments[0]) &&
+        DATE_FNS_LOCALE_RE.test(node.arguments[0].text)
+      ) {
+        const line = nodeTouchesAddedLines(sourceFile, node, addedLines);
+        if (line != null) {
+          violations.push(
+            `${filePath}:${line}: direct date-fns/locale dynamic import is banned outside src/i18n/; use getDateFnsLocale from src/i18n/format.ts`,
+          );
+        }
+      }
+
+      if (
+        ts.isCallExpression(node) &&
+        ts.isPropertyAccessExpression(node.expression) &&
+        node.expression.name.text === 'toLocaleString' &&
+        node.arguments.length === 0
+      ) {
+        const line = nodeTouchesAddedLines(sourceFile, node, addedLines);
+        if (line != null) {
+          violations.push(
+            `${filePath}:${line}: bare .toLocaleString() call is banned outside src/i18n/; use formatDate/formatNumber from src/i18n/format.ts`,
+          );
+        }
+      }
+    }
+
     if (ts.isCallExpression(node)) {
       const name = callName(node);
       if (name && T_PAIR_NAMES.has(name)) {

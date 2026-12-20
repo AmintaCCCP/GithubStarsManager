@@ -43,4 +43,16 @@ describe('MenuManagementPanel', () => {
     expect(row?.querySelector('svg.lucide-folder-git-2')).toBeInTheDocument();
     expect(row?.querySelector('svg.lucide-search')).not.toBeInTheDocument();
   });
+
+  it('announces localized menu labels in ARIA attributes instead of hardcoded Chinese', () => {
+    const tJa = makeT('ja', 'app');
+    render(<MenuManagementPanel t={tJa} />);
+
+    const reposLabel = tJa('header.menu-repositories');
+    const gistsLabel = tJa('header.menu-gists');
+    expect(screen.getByRole('button', { name: tJa('menuManagementPanel.move-v1-up', { v1: reposLabel }) })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: tJa('menuManagementPanel.move-v1-down', { v1: gistsLabel }) })).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: tJa('menuManagementPanel.toggle-v1-visibility', { v1: gistsLabel }) })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /仓库/ })).not.toBeInTheDocument();
+  });
 });

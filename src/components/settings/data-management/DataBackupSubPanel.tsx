@@ -1,6 +1,8 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { TriangleAlert, Download, LoaderCircle, Upload } from 'lucide-react';
 import type { TranslateFn } from '../../../i18n/useT';
+import { formatDate } from '../../../i18n/format';
+import { useAppStore } from '../../../store/useAppStore';
 import { Button } from '../../ui/button';
 import { Checkbox } from '../../ui/checkbox';
 import { Input } from '../../ui/input';
@@ -56,6 +58,7 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
   onImportReplace,
   hasMaskedSecrets,
 }) => {
+  const language = useAppStore((state) => state.language);
   const [isDragOver, setIsDragOver] = useState(false);
   const dragDepthRef = useRef(0);
 
@@ -231,7 +234,7 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
           <div className="space-y-4">
             <div className="space-y-1 rounded-md bg-sunken px-3 py-2.5 text-label-sm text-secondary shadow-elev-0">
               <p><strong className="font-medium text-foreground">{t('dataManagementPanel.file')}</strong> {importPreview.fileName}</p>
-              <p><strong className="font-medium text-foreground">{t('dataManagementPanel.export-date')}</strong> {new Date(importPreview.data.exportDate).toLocaleString()}</p>
+              <p><strong className="font-medium text-foreground">{t('dataManagementPanel.export-date')}</strong> {formatDate(new Date(importPreview.data.exportDate), language, { dateStyle: 'medium', timeStyle: 'short' })}</p>
               <p><strong className="font-medium text-foreground">{t('dataManagementPanel.version')}</strong> {importPreview.data.appVersion}</p>
             </div>
 

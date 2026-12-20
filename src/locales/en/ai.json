@@ -1,1 +1,31 @@
-{}
+{
+  "connectionTest": {
+    "status": {
+      "400": "Bad Request",
+      "401": "Invalid or expired API key",
+      "403": "Forbidden - no permission",
+      "404": "API endpoint or model not found",
+      "408": "Request timeout",
+      "429": "Rate limit exceeded",
+      "500": "Internal server error",
+      "502": "Bad Gateway",
+      "503": "Service unavailable",
+      "504": "Gateway timeout",
+      "unknown": "Unknown error"
+    },
+    "suggestion": {
+      "auth": "Please check if the API key is correct or expired",
+      "timeout": "Request timeout, please retry later or check network",
+      "server": "Server error, please retry later or contact provider",
+      "unknown": "Please check API endpoint, model name and request parameters"
+    },
+    "invalid-protocol": "Invalid protocol, please use http:// or https://",
+    "success": "Connection successful",
+    "no-content": "No content received",
+    "http-error": "HTTP {{statusCode}} - {{meaning}}\nSuggestion: {{suggestion}}",
+    "timeout": "Connection timeout ({{seconds}}s). Please check: 1. Network connection 2. API endpoint 3. Server response time",
+    "network-failed": "Network connection failed. Please check: 1. Network connection 2. API endpoint 3. Firewall or proxy settings",
+    "failed": "Connection failed: {{error}}\nPlease check API endpoint, API key and model name",
+    "unknown-error": "Unknown error"
+  }
+}

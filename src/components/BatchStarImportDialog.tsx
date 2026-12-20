@@ -1,6 +1,8 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { useT } from '../i18n/useT';
+import { formatDate, formatNumber } from '../i18n/format';
+import { useAppStore } from '../store/useAppStore';
 import { useBatchStarImport } from '../features/repositories/hooks/useBatchStarImport';
 import { Button } from './ui/button';
 import { Checkbox } from './ui/checkbox';
@@ -57,6 +59,7 @@ export function BatchStarImportDialog({
   requestKey,
 }: BatchStarImportDialogProps) {
   const t = useT('repositories');
+  const language = useAppStore((state) => state.language);
   const [text, setText] = useState('');
   const [historyOpen, setHistoryOpen] = useState(false);
   const [editingText, setEditingText] = useState<string>();
@@ -155,7 +158,7 @@ export function BatchStarImportDialog({
         {history.map(entry => <button key={entry.text} type="button" disabled={busy}
           className="block w-full rounded-md bg-sunken p-2.5 text-left text-label shadow-elev-0 transition-colors hover:bg-fill-hover"
           onClick={() => { setText(entry.text); setEditingText(entry.text); clearPreview(); }}>
-          <time dateTime={new Date(entry.generatedAt).toISOString()} className="text-label-sm text-tertiary tabular-nums">{new Date(entry.generatedAt).toLocaleString()}</time>
+          <time dateTime={new Date(entry.generatedAt).toISOString()} className="text-label-sm text-tertiary tabular-nums">{formatDate(new Date(entry.generatedAt), language, { dateStyle: 'medium', timeStyle: 'short' })}</time>
           <span className="mt-1 block whitespace-pre-wrap break-all line-clamp-2 text-foreground">{entry.text}</span>
         </button>)}
       </section>}
@@ -229,7 +232,7 @@ export function BatchStarImportDialog({
                     {row.detail && (
                       <>
                         <p className="mt-1 text-label-sm leading-4.5 text-secondary">{description}</p>
-                        <p className="mt-1 text-label-sm text-tertiary tabular-nums">{row.detail.language || '—'} · ★ {row.detail.stargazers_count.toLocaleString()}</p>
+                        <p className="mt-1 text-label-sm text-tertiary tabular-nums">{row.detail.language || '—'} · ★ {formatNumber(row.detail.stargazers_count, language)}</p>
                       </>
                     )}
                     {row.error && <p className="mt-1 break-all text-label-sm text-destructive">{row.error}</p>}

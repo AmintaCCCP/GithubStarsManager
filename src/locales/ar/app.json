@@ -93,7 +93,15 @@
     "unlock-categories": "إلغاء قفل الفئات",
     "bulk-restore": "استعادة جماعية",
     "close-toolbar": "إغلاق شريط الأدوات",
-    "click-again-to-confirm-v1": "انقر مرة أخرى لتأكيد {{v1}}"
+    "click-again-to-confirm-v1": "انقر مرة أخرى لتأكيد {{v1}}",
+    "action-unstar": "إلغاء النجمة",
+    "action-categorize": "تصنيف جماعي",
+    "action-ai-summary": "ملخص بالذكاء الاصطناعي",
+    "action-subscribe": "الاشتراك في الإصدارات",
+    "action-unsubscribe": "إلغاء الاشتراك في الإصدارات",
+    "action-lock-category": "قفل التصنيفات",
+    "action-unlock-category": "فتح قفل التصنيفات",
+    "action-restore": "استعادة جماعية"
   },
   "bulkCategorizeModal": {
     "categorization-failed": "تعذّر التصنيف",
@@ -289,7 +297,8 @@
     "failed-to-load-selected-readme-please-try-again": "تعذّر تحميل ملف README المحدد. يرجى المحاولة لاحقًا.",
     "loading-readme": "جارٍ تحميل README…",
     "default-readme": "ملف README الافتراضي",
-    "cycle-font-size": "تغيير حجم الخط"
+    "cycle-font-size": "تغيير حجم الخط",
+    "translate-to-target": "الترجمة إلى العربية"
   },
   "scrollToBottom": {
     "scroll-to-bottom": "التمرير للأسفل"
@@ -1015,7 +1024,28 @@
     "export-window-hour": "الساعة الأخيرة",
     "export-window-day": "آخر 24 ساعة",
     "export-window-all": "كل الوقت",
-    "network-ledger": "سجل الشبكة"
+    "network-ledger": "سجل الشبكة",
+    "tab-general": "عام",
+    "tab-timing": "التوقيت والملاحظات",
+    "tab-request-header": "ترويسات الطلب",
+    "tab-request-body": "محتوى الطلب",
+    "tab-response-header": "ترويسات الاستجابة",
+    "tab-response-body": "محتوى الاستجابة",
+    "event-sync": "مزامنة المستودعات",
+    "event-ai-analysis": "تحليل الذكاء الاصطناعي",
+    "event-ai-search": "بحث الذكاء الاصطناعي",
+    "event-github-api": "GitHub API",
+    "event-trending": "تحديث الرائج",
+    "event-release": "تحديث الإصدارات",
+    "event-fork": "تحديث التفرعات",
+    "event-workflow": "تشغيل سير العمل",
+    "event-backend-sync": "مزامنة الخادم الخلفي",
+    "event-webdav": "نسخ WebDAV الاحتياطي",
+    "event-update": "تحديث التطبيق",
+    "event-store": "مخزن البيانات",
+    "event-app": "التطبيق",
+    "event-error": "خطأ",
+    "event-other": "أخرى"
   },
   "generalPanel": {
     "general-settings": "الإعدادات العامة",
@@ -1593,5 +1623,9 @@
     "profile-conflict-webdav-warning": "تهيئة WebDAV المتزامنة تتعارض مع حساب آخر ({{account}}). استخدم مجلدًا فرعيًا منفصلًا لتجنب الكتابة فوق النسخ الاحتياطية.",
     "profile-conflict-vector-warning": "عنوان URL المتزامن لعامل البحث المتجهي يتعارض مع حساب آخر ({{account}}). استخدم عنوان URL مخصصًا للعامل لكل حساب.",
     "dismiss": "إغلاق"
+  },
+  "appShell": {
+    "loading": "جارٍ التحميل…",
+    "sidebar-resizer": "تغيير عرض الشريط الجانبي"
   }
 }
