@@ -775,6 +775,19 @@ class BackendAdapter {
     if (!res.ok) await this.throwTranslatedError(res, 'Delete repository error');
   }
 
+  async deleteRepositories(ids: number[]): Promise<{ status: 'ok' } | { status: 'unsupported' }> {
+    if (!this._backendUrl || ids.length === 0) return { status: 'ok' };
+
+    const res = await this.fetchWithRetry(`${this._backendUrl}/repositories/batch-delete`, {
+      method: 'POST',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify({ ids }),
+    }, 30000, 3);
+    if (res.status === 404) return { status: 'unsupported' };
+    if (!res.ok) await this.throwTranslatedError(res, 'Batch delete repositories error');
+    return { status: 'ok' };
+  }
+
   async fetchRepositories(): Promise<{ repositories: Repository[]; total: number }> {
     if (!this._backendUrl) throw new Error('Backend not available');
 
@@ -807,6 +820,25 @@ class BackendAdapter {
     if (res.status === 404) return false;
     if (!res.ok) await this.throwTranslatedError(res, 'Update release read status error');
     return true;
+  }
+
+  async updateReleasesReadStatus(
+    updates: Array<{ id: number; is_read: boolean }>,
+  ): Promise<{ status: 'ok'; missingIds: number[] } | { status: 'unsupported' }> {
+    if (!this._backendUrl || updates.length === 0) return { status: 'ok', missingIds: [] };
+
+    const res = await this.fetchWithRetry(`${this._backendUrl}/releases/batch-read`, {
+      method: 'POST',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify({ updates }),
+    }, 30000, 3);
+    if (res.status === 404) return { status: 'unsupported' };
+    if (!res.ok) await this.throwTranslatedError(res, 'Batch update release read status error');
+    const data = await res.json() as { missingIds?: unknown } | null;
+    const missingIds = Array.isArray(data?.missingIds)
+      ? data.missingIds.filter((id): id is number => typeof id === 'number')
+      : [];
+    return { status: 'ok', missingIds };
   }
 
   async markAllReleasesAsRead(): Promise<{ updated: number }> {

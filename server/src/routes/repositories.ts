@@ -390,6 +390,53 @@ router.patch('/api/repositories/:id', (req, res) => {
   }
 });
 
+// POST /api/repositories/batch-delete
+router.post('/api/repositories/batch-delete', (req, res) => {
+  try {
+    const ids = (req.body as { ids?: unknown } | undefined)?.ids;
+    if (!Array.isArray(ids)) {
+      res.status(400).json({ error: 'ids array required', code: 'IDS_ARRAY_REQUIRED' });
+      return;
+    }
+
+    const uniqueIds = new Set<number>();
+    for (const id of ids) {
+      if (typeof id !== 'number' || !Number.isInteger(id) || !Number.isSafeInteger(id) || id <= 0) {
+        res.status(400).json({ error: 'Each id must be a valid positive integer', code: 'INVALID_REPOSITORY_ID' });
+        return;
+      }
+      uniqueIds.add(id);
+    }
+
+    if (uniqueIds.size === 0) {
+      res.json({ deleted: 0, releasesDeleted: 0 });
+      return;
+    }
+
+    const db = getDb();
+    const deleteReleases = db.prepare('DELETE FROM releases WHERE repo_id = ?');
+    const deleteRepo = db.prepare('DELETE FROM repositories WHERE id = ?');
+
+    const deleteBatch = db.transaction(() => {
+      let releasesDeleted = 0;
+      let deleted = 0;
+      for (const id of uniqueIds) {
+        const releaseResult = deleteReleases.run(id);
+        const repoResult = deleteRepo.run(id);
+        releasesDeleted += releaseResult.changes;
+        deleted += repoResult.changes;
+      }
+      return { deleted, releasesDeleted };
+    });
+
+    const result = deleteBatch();
+    res.json(result);
+  } catch (err) {
+    console.error('POST /api/repositories/batch-delete error:', err);
+    res.status(500).json({ error: 'Failed to batch delete repositories', code: 'BATCH_DELETE_REPOSITORIES_FAILED' });
+  }
+});
+
 // DELETE /api/repositories/:id
 router.delete('/api/repositories/:id', (req, res) => {
   try {
