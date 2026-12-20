@@ -760,3 +760,92 @@ test('web search uses only the user-configured endpoint after page authorization
   assert.equal((await manager.searchWeb(request)).error.code, 'PLUGIN_NOT_ACTIVE');
   assert.equal(calls.length, 1);
 });
+
+test('shares one storage instance between worker and page and flushes/evicts on disable, uninstall, and shutdown', async (t) => {
+  const workspace = createWorkspace(t);
+  const pluginsRoot = path.join(workspace, 'plugins');
+  const dataRoot = path.join(workspace, 'plugin-data');
+  const statePath = path.join(workspace, 'plugins-state.json');
+  const pluginId = 'com.example.shared-storage';
+  const manifest = validManifest(pluginId, {
+    permissions: ['storage'],
+    contributes: { pages: [{ id: 'dashboard', title: 'Dashboard', entry: 'ui/index.html' }] },
+  });
+  writePlugin(pluginsRoot, 'shared-storage', manifest, {
+    'worker.js': '',
+    'ui/index.html': '<!doctype html>',
+  });
+
+  const { createPluginStorage } = require('./pluginStorage');
+  const created = [];
+  const flushCalls = [];
+  let workerCapabilityHandler = null;
+
+  const manager = createPluginManager({
+    pluginsRoot,
+    dataRoot,
+    statePath,
+    storageFactory: (options) => {
+      const inner = createPluginStorage(options);
+      const wrapped = {
+        get: (key) => inner.get(key),
+        set: (key, value) => inner.set(key, value),
+        delete: (key) => inner.delete(key),
+        flush: async () => {
+          flushCalls.push(options.pluginId);
+          return inner.flush();
+        },
+      };
+      created.push(wrapped);
+      return wrapped;
+    },
+    runtimeFactory: ({ capabilityHandler }) => {
+      workerCapabilityHandler = capabilityHandler;
+      return createFakeRuntime([]);
+    },
+  });
+
+  assert.deepEqual(await manager.enable(pluginId, ['storage']), { success: true });
+  assert.equal(created.length, 1);
+
+  // Worker writes through capabilityHandler; page reads from the exact same cached storage instance.
+  await workerCapabilityHandler({ capability: 'storage', operation: 'set', args: { key: 'fromWorker', value: { ok: true } } });
+  const pageRead = await manager.requestPageCapability({
+    pluginId, pageId: 'dashboard', method: 'storage.get', args: { key: 'fromWorker' },
+  });
+  assert.deepEqual(pageRead, { success: true, value: { ok: true } });
+  assert.equal(created.length, 1);
+
+  // Page writes; worker reads from the same instance without instantiating a new storage.
+  assert.deepEqual(await manager.requestPageCapability({
+    pluginId, pageId: 'dashboard', method: 'storage.set', args: { key: 'fromPage', value: 42 },
+  }), { success: true, value: null });
+  assert.equal(
+    await workerCapabilityHandler({ capability: 'storage', operation: 'get', args: { key: 'fromPage' } }),
+    42
+  );
+  assert.equal(created.length, 1);
+
+  // Disable flushes and evicts the cached storage entry.
+  assert.deepEqual(await manager.disable(pluginId), { success: true });
+  assert.deepEqual(flushCalls, [pluginId]);
+
+  // Re-enabling creates a fresh storage instance that loads persisted data from disk.
+  assert.deepEqual(await manager.enable(pluginId, ['storage']), { success: true });
+  assert.equal(created.length, 2);
+  assert.deepEqual(await manager.requestPageCapability({
+    pluginId, pageId: 'dashboard', method: 'storage.get', args: { key: 'fromPage' },
+  }), { success: true, value: 42 });
+
+  // Shutdown flushes and evicts all active storage instances.
+  await manager.shutdown();
+  assert.deepEqual(flushCalls, [pluginId, pluginId]);
+
+  // Re-enabling after shutdown and uninstalling with data removal flushes and deletes the file.
+  await manager.disable(pluginId);
+  assert.deepEqual(await manager.enable(pluginId, ['storage']), { success: true });
+  assert.equal(created.length, 3);
+  assert.deepEqual(await manager.uninstall(pluginId, true), { success: true, dataRemoved: true });
+  assert.equal(flushCalls.length, 3);
+  assert.equal(fs.existsSync(path.join(dataRoot, `${pluginId}.json`)), false);
+});
