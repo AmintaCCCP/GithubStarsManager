@@ -1196,6 +1196,12 @@ async function pushToBackend(): Promise<boolean> {
             if (dirtyRepos.length > 0) {
               await backend.syncRepositories(dirtyRepos, { isFullSync: false });
             }
+            if (deletedIds.length > 1 && typeof backend.deleteRepositories === 'function') {
+              const batchResult = await backend.deleteRepositories(deletedIds);
+              if (batchResult.status === 'ok') {
+                return;
+              }
+            }
             for (const id of deletedIds) {
               await backend.deleteRepository(id);
             }
@@ -1232,10 +1238,32 @@ async function pushToBackend(): Promise<boolean> {
         if (dirtyMetadataReleases.length > 0 || dirtyReadReleases.length > 0) {
           const pushReleaseDelta = async (): Promise<void> => {
             const fallbackToUpsert: Release[] = [];
-            for (const release of dirtyReadReleases) {
-              const updated = await backend.updateReleaseReadStatus(release.id, Boolean(release.is_read));
-              if (!updated) {
-                fallbackToUpsert.push(release);
+            let batchHandled = false;
+            if (dirtyReadReleases.length > 1 && typeof backend.updateReleasesReadStatus === 'function') {
+              const batchResult = await backend.updateReleasesReadStatus(
+                dirtyReadReleases.map((release) => ({
+                  id: release.id,
+                  is_read: Boolean(release.is_read),
+                })),
+              );
+              if (batchResult.status === 'ok') {
+                batchHandled = true;
+                if (batchResult.missingIds.length > 0) {
+                  const missingIdSet = new Set(batchResult.missingIds);
+                  for (const release of dirtyReadReleases) {
+                    if (missingIdSet.has(release.id)) {
+                      fallbackToUpsert.push(release);
+                    }
+                  }
+                }
+              }
+            }
+            if (!batchHandled) {
+              for (const release of dirtyReadReleases) {
+                const updated = await backend.updateReleaseReadStatus(release.id, Boolean(release.is_read));
+                if (!updated) {
+                  fallbackToUpsert.push(release);
+                }
               }
             }
             const toUpsert = fallbackToUpsert.length > 0
