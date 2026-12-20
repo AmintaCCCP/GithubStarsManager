@@ -72,18 +72,24 @@ describe('SubscriptionRepoCard star/unstar archived guard', () => {
     mocks.actions.isStarred = true;
 
     render(
-      <TooltipProvider>
+      <TooltipProvider delayDuration={0}>
         <SubscriptionRepoCard repo={makeRepo({ archived: true })} />
       </TooltipProvider>,
     );
 
-    const starButton = screen.getByTitle('该仓库已归档，GitHub 限制了对其的 Star/Unstar 操作');
+    const starButton = screen.getByRole('button', { name: '该仓库已归档，GitHub 限制了对其的 Star/Unstar 操作' });
     expect(starButton).toBeDisabled();
+    expect(starButton).not.toHaveAttribute('title');
 
     await user.click(starButton);
     expect(mocks.actions.star).not.toHaveBeenCalled();
     expect(mocks.actions.executeUnstar).not.toHaveBeenCalled();
     expect(screen.queryByText('确认取消 Star')).not.toBeInTheDocument();
+
+    await user.hover(starButton.parentElement as HTMLElement);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      '该仓库已归档，GitHub 限制了对其的 Star/Unstar 操作',
+    );
   });
 
   it('allows starring when not archived and not starred', async () => {
@@ -96,7 +102,7 @@ describe('SubscriptionRepoCard star/unstar archived guard', () => {
       </TooltipProvider>,
     );
 
-    const starButton = screen.getByTitle('添加Star');
+    const starButton = screen.getByRole('button', { name: '添加Star' });
     expect(starButton).toBeEnabled();
     await user.click(starButton);
 
@@ -113,7 +119,7 @@ describe('SubscriptionRepoCard star/unstar archived guard', () => {
       </TooltipProvider>,
     );
 
-    const unstarButton = screen.getByTitle('取消Star');
+    const unstarButton = screen.getByRole('button', { name: '取消Star' });
     expect(unstarButton).toBeEnabled();
     await user.click(unstarButton);
 
