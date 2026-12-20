@@ -1,7 +1,7 @@
 import { TranslateFn } from '../../i18n/useT';
 import { formatDate, parseValidDate } from '../../i18n/format';
 import { Button } from '../ui/button';
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Download, Upload, RefreshCw, CircleAlert, Clock } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
 import { IncludeKeysToggle } from './IncludeKeysToggle';
@@ -40,17 +40,61 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
   const [selectedFilename, setSelectedFilename] = useState('');
   const restoreTriggerRef = useRef<HTMLButtonElement | null>(null);
   const skipFocusReturnRef = useRef(false);
+  const activeConfigId = activeConfig?.id ?? null;
+  const activeConfigIdRef = useRef<string | null>(activeConfigId);
+  const prevConfigIdRef = useRef<string | null>(activeConfigId);
+  const listRequestIdRef = useRef(0);
+  const isMountedRef = useRef(true);
+  const isListingInFlightRef = useRef(false);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      listRequestIdRef.current += 1;
+    };
+  }, []);
+
+  useEffect(() => {
+    activeConfigIdRef.current = activeConfigId;
+    if (prevConfigIdRef.current !== activeConfigId) {
+      prevConfigIdRef.current = activeConfigId;
+      listRequestIdRef.current += 1;
+      isListingInFlightRef.current = false;
+      setPickerOpen(false);
+      setSnapshots([]);
+      setSelectedFilename('');
+    }
+  }, [activeConfigId]);
 
   const handleOpenRestorePicker = async () => {
-    const listed = await listSnapshots();
-    if (!listed || listed.length === 0) return;
-    setSnapshots(listed);
-    setSelectedFilename(listed[0].filename);
-    skipFocusReturnRef.current = false;
-    setPickerOpen(true);
+    if (isListingInFlightRef.current || isRestoring || !activeConfigId) return;
+    isListingInFlightRef.current = true;
+    const requestId = ++listRequestIdRef.current;
+    const requestConfigId = activeConfigId;
+    try {
+      const listed = await listSnapshots();
+      if (
+        !isMountedRef.current
+        || listRequestIdRef.current !== requestId
+        || activeConfigIdRef.current !== requestConfigId
+      ) {
+        return;
+      }
+      if (!listed || listed.length === 0) return;
+      setSnapshots(listed);
+      setSelectedFilename(listed[0].filename);
+      skipFocusReturnRef.current = false;
+      setPickerOpen(true);
+    } finally {
+      if (listRequestIdRef.current === requestId) {
+        isListingInFlightRef.current = false;
+      }
+    }
   };
 
   const handleConfirmRestore = (snapshot: BackupSnapshot, formattedTimestamp?: string) => {
+    if (isRestoring || !activeConfigIdRef.current) return;
     skipFocusReturnRef.current = true;
     setPickerOpen(false);
     void restoreSnapshot(snapshot, formattedTimestamp);
@@ -134,6 +178,7 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
               size="md"
               onClick={handleOpenRestorePicker}
               disabled={restoreBusy || !activeConfig}
+              aria-busy={restoreBusy}
             >
               {restoreBusy ? <RefreshCw className="size-4 animate-spin" /> : <Download className="size-4" />}
               <span>

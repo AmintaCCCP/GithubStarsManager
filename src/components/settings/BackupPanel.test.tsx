@@ -168,4 +168,74 @@ describe('BackupPanel', () => {
     expect(mocks.restoreSnapshot).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(startRestoreBtn);
   });
+
+  it('discards stale listSnapshots results when activeConfig changes while loading', async () => {
+    let resolveList!: (value: BackupSnapshot[] | null) => void;
+    mocks.listSnapshots.mockImplementation(
+      () => new Promise<BackupSnapshot[] | null>((resolve) => {
+        resolveList = resolve;
+      }),
+    );
+
+    const user = userEvent.setup();
+    const { rerender } = render(<BackupPanel t={t} />);
+
+    await user.click(screen.getByRole('button', { name: 'Start Restore' }));
+    expect(mocks.listSnapshots).toHaveBeenCalledTimes(1);
+
+    mocks.useBackupActions.mockReturnValue({
+      activeConfig: { ...activeWebDAV, id: 'dav-2', name: 'Other NAS' },
+      isBackingUp: false,
+      isLoadingSnapshots: false,
+      isRestoring: false,
+      backup: mocks.backup,
+      listSnapshots: mocks.listSnapshots,
+      restoreSnapshot: mocks.restoreSnapshot,
+    });
+    rerender(<BackupPanel t={t} />);
+
+    await act(async () => {
+      resolveList(sampleSnapshots);
+    });
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('closes the snapshot picker modal if activeConfig changes while it is open', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<BackupPanel t={t} />);
+
+    await user.click(screen.getByRole('button', { name: 'Start Restore' }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+
+    mocks.useBackupActions.mockReturnValue({
+      activeConfig: { ...activeWebDAV, id: 'dav-2', name: 'Other NAS' },
+      isBackingUp: false,
+      isLoadingSnapshots: false,
+      isRestoring: false,
+      backup: mocks.backup,
+      listSnapshots: mocks.listSnapshots,
+      restoreSnapshot: mocks.restoreSnapshot,
+    });
+    rerender(<BackupPanel t={t} />);
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('sets aria-busy on Start Restore while loading snapshots or restoring', () => {
+    mocks.useBackupActions.mockReturnValue({
+      activeConfig: activeWebDAV,
+      isBackingUp: false,
+      isLoadingSnapshots: true,
+      isRestoring: false,
+      backup: mocks.backup,
+      listSnapshots: mocks.listSnapshots,
+      restoreSnapshot: mocks.restoreSnapshot,
+    });
+
+    render(<BackupPanel t={t} />);
+    const button = screen.getByRole('button', { name: 'Loading snapshots…' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-busy', 'true');
+  });
 });

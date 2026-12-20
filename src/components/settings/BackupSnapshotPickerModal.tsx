@@ -33,7 +33,7 @@ function formatSnapshotTimestamp(
   snapshot: BackupSnapshot,
   language: AppLanguage,
 ): string | null {
-  if (snapshot.timestampMs === null) return null;
+  if (snapshot.timestampMs === null || !Number.isFinite(snapshot.timestampMs)) return null;
   if (snapshot.isDateOnly) {
     return formatDate(snapshot.timestampMs, language, {
       dateStyle: 'medium',

@@ -168,4 +168,86 @@ describe('useBackupActions', () => {
     expect(useAppStore.getState().customCategories).toHaveLength(1);
     expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('2'), 'success');
   });
+
+  it('aborts restore safely if active WebDAV config switches while confirmation dialog is open', async () => {
+    let resolveConfirm!: (value: boolean) => void;
+    mocks.confirm.mockImplementation(
+      () => new Promise<boolean>((resolve) => {
+        resolveConfirm = resolve;
+      }),
+    );
+
+    const { result } = renderHook(() => useBackupActions());
+    let restorePromise!: Promise<boolean>;
+    act(() => {
+      restorePromise = result.current.restoreSnapshot({
+        filename: 'github-stars-backup-2026-12-20T08-15-04Z.json',
+        timestampMs: Date.parse('2026-12-20T08:15:04Z'),
+        isDateOnly: false,
+        size: 421 * 1024,
+      });
+    });
+
+    expect(result.current.isRestoring).toBe(true);
+
+    act(() => {
+      useAppStore.setState({
+        webdavConfigs: [activeWebDAV, { ...activeWebDAV, id: 'dav-2', name: 'Other NAS' }],
+        activeWebDAVConfig: 'dav-2',
+      });
+    });
+
+    let restored = true;
+    await act(async () => {
+      resolveConfirm(true);
+      restored = await restorePromise;
+    });
+
+    expect(restored).toBe(false);
+    expect(result.current.isRestoring).toBe(false);
+    expect(mocks.downloadFile).not.toHaveBeenCalled();
+  });
+
+  it('guards against double-invocation of restoreSnapshot and backup while in flight', async () => {
+    let resolveConfirm!: (value: boolean) => void;
+    mocks.confirm.mockImplementation(
+      () => new Promise<boolean>((resolve) => {
+        resolveConfirm = resolve;
+      }),
+    );
+    let resolveUpload!: (value: boolean) => void;
+    mocks.uploadFile.mockImplementation(
+      () => new Promise<boolean>((resolve) => {
+        resolveUpload = resolve;
+      }),
+    );
+
+    const { result } = renderHook(() => useBackupActions());
+    const snapshot: BackupSnapshot = {
+      filename: 'github-stars-backup-2026-12-20T08-15-04Z.json',
+      timestampMs: Date.parse('2026-12-20T08:15:04Z'),
+      isDateOnly: false,
+      size: 100,
+    };
+
+    let r1!: Promise<boolean>;
+    let r2!: Promise<boolean>;
+    let b1!: Promise<void>;
+    let b2!: Promise<void>;
+    act(() => {
+      r1 = result.current.restoreSnapshot(snapshot);
+      r2 = result.current.restoreSnapshot(snapshot);
+      b1 = result.current.backup();
+      b2 = result.current.backup();
+    });
+
+    expect(mocks.confirm).toHaveBeenCalledTimes(1);
+    expect(mocks.uploadFile).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveConfirm(false);
+      resolveUpload(true);
+      await Promise.all([r1, r2, b1, b2]);
+    });
+  });
 });
