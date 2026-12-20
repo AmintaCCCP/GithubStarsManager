@@ -335,30 +335,46 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
 
             {/* Quick Actions */}
             <div className="flex items-center gap-1">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={onSelectAll}
-                disabled={isProcessing}
-                className="h-control-sm gap-1 rounded-sm px-2 text-label-sm text-secondary hover:text-foreground"
-                title={t('bulkActionToolbar.select-all-on-page')}
-              >
-                <SquareCheckBig className="size-3.5" />
-                <span>{t('bulkActionToolbar.select-all')}</span>
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handleDeselectAll}
-                disabled={isProcessing}
-                className="h-control-sm gap-1 rounded-sm px-2 text-label-sm text-secondary hover:text-foreground"
-                title={t('bulkActionToolbar.deselect-all')}
-              >
-                <Square className="size-3.5" />
-                <span>{t('bulkActionToolbar.deselect-all-2')}</span>
-              </Button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex shrink-0">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={onSelectAll}
+                      disabled={isProcessing}
+                      className="h-control-sm gap-1 rounded-sm px-2 text-label-sm text-secondary hover:text-foreground"
+                    >
+                      <SquareCheckBig className="size-3.5" />
+                      <span>{t('bulkActionToolbar.select-all')}</span>
+                    </Button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="top">
+                  {t('bulkActionToolbar.select-all-on-page')}
+                </TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex shrink-0">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleDeselectAll}
+                      disabled={isProcessing}
+                      className="h-control-sm gap-1 rounded-sm px-2 text-label-sm text-secondary hover:text-foreground"
+                    >
+                      <Square className="size-3.5" />
+                      <span>{t('bulkActionToolbar.deselect-all-2')}</span>
+                    </Button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="top">
+                  {t('bulkActionToolbar.deselect-all')}
+                </TooltipContent>
+              </Tooltip>
             </div>
           </div>
 
@@ -372,7 +388,6 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
                     variant="ghost"
                     size="icon"
                     aria-label={unstarLabel}
-                    title={isUnstarDisabledByArchive ? unstarLabel : undefined}
                     onClick={(e) => {
                       if (isUnstarDisabledByArchive) return;
                       void handleAction('unstar', e);

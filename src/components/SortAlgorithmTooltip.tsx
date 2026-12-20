@@ -6,7 +6,6 @@ import { useT } from '../i18n/useT';
 import type { AppLanguage } from '../i18n/languages';
 import React from 'react';
 import { Info } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
 import type { DiscoveryChannelId } from '../types';
 import { Button } from './ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
@@ -85,33 +84,9 @@ export const SortAlgorithmTooltip: React.FC<SortAlgorithmTooltipProps> = ({ chan
   };
 
   const info = getAlgorithmInfo(channelId);
-  const [open, setOpen] = useState(false);
-  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => () => {
-    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
-  }, []);
-
-  const cancelClose = () => {
-    if (closeTimerRef.current) {
-      clearTimeout(closeTimerRef.current);
-      closeTimerRef.current = null;
-    }
-  };
-
-  const scheduleClose = () => {
-    cancelClose();
-    closeTimerRef.current = setTimeout(() => setOpen(false), 120);
-  };
 
   return (
-    <Popover
-      open={open}
-      onOpenChange={(nextOpen) => {
-        cancelClose();
-        setOpen(nextOpen);
-      }}
-    >
+    <Popover>
       <PopoverTrigger asChild>
         <Button
           type="button"
@@ -119,18 +94,13 @@ export const SortAlgorithmTooltip: React.FC<SortAlgorithmTooltipProps> = ({ chan
           size="icon-sm"
           className="size-control-sm rounded-sm text-tertiary hover:text-foreground"
           aria-label={info.title}
-          onMouseEnter={() => { cancelClose(); setOpen(true); }}
-          onMouseLeave={scheduleClose}
         >
-          <Info className="size-3.5" />
+          <Info className="size-3.5" aria-hidden="true" />
         </Button>
       </PopoverTrigger>
       <PopoverContent
         side="bottom"
         align="start"
-        onMouseEnter={cancelClose}
-        onMouseLeave={scheduleClose}
-        onOpenAutoFocus={(event) => event.preventDefault()}
         className="w-[calc(100vw_-_2rem)] max-w-sm whitespace-pre-line p-3.5 text-left"
       >
         <h4 className="mb-1 text-label font-semibold text-foreground">{info.title}</h4>
