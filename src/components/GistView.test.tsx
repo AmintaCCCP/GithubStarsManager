@@ -182,6 +182,30 @@ describe('GistView sort dropdown', () => {
     await user.click(clearButton);
     expect(storeState.setGistSearchFilters).toHaveBeenCalledWith({ query: '', isAnalyzed: undefined });
   });
+
+  it('opens and closes the Gist scope help popover via keyboard and close button without group-hover', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<GistView />);
+
+    expect(container.querySelector('.gist-access-help-popover')).not.toBeInTheDocument();
+
+    const helpButton = screen.getByRole('button', { name: '访问 Gist 需要 gist 权限' });
+    helpButton.focus();
+    expect(helpButton).toHaveFocus();
+
+    await user.keyboard('{Enter}');
+    expect(await screen.findByText(/若私有 gist 未拉取到/)).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByText(/若私有 gist 未拉取到/)).not.toBeInTheDocument();
+
+    await user.keyboard(' ');
+    expect(await screen.findByText(/若私有 gist 未拉取到/)).toBeInTheDocument();
+
+    const closeButton = screen.getByRole('button', { name: '关闭' });
+    await user.click(closeButton);
+    expect(screen.queryByText(/若私有 gist 未拉取到/)).not.toBeInTheDocument();
+  });
 });
 
 describe('SelectTrigger alignment', () => {

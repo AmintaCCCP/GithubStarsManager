@@ -20,7 +20,9 @@ import { isGrepRateLimitError } from '../../../services/grepAppService';
 import { searchRepositoriesSemantically } from '../../../services/semanticRepoSearchService';
 import { AIAnalysisOptimizer } from '../../../services/aiAnalysisOptimizer';
 import { discoveryAnalysisStorage, type DiscoveryAnalysisData } from '../../../services/discoveryAnalysisStorage';
+import { isValidGitHubRepositoryId, matchesDiscoveryRepoIdentity } from '../../../utils/repositoryIdentity';
 import { buildCategoryHints, resolveCategoryAssignment } from '../../../utils/categoryUtils';
+import { requireActiveAIConfig } from '../../../utils/configGuards';
 import { getAllCategories } from '../../../store/useAppStore';
 import { useDialog } from '../../../hooks/useDialog';
 import { useAuthSessionGeneration } from '../../../hooks/useAuthSessionGeneration';
@@ -341,8 +343,11 @@ export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement
       }
       if (!isCurrentRequest()) return;
       const mergedRepos = result.repos.map((newRepo) => {
-        const existing = currentRepos.find(item => item.id === newRepo.id);
-        const analysis = existing?.analyzed_at ? existing : persistedAnalyses.get(newRepo.id);
+        const existing = currentRepos.find(item => matchesDiscoveryRepoIdentity(item, newRepo));
+        const persisted = isValidGitHubRepositoryId(newRepo.id)
+          ? persistedAnalyses.get(newRepo.id)
+          : undefined;
+        const analysis = existing?.analyzed_at ? existing : persisted;
         return analysis?.analyzed_at ? {
           ...newRepo,
           ai_summary: analysis.ai_summary,
@@ -358,6 +363,14 @@ export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement
       const replacesOnAppend = channelId === 'x-tweet' || channelId === 'telegram';
       if (append && !replacesOnAppend) currentState.appendDiscoveryRepos(channelId, mergedRepos);
       else currentState.setDiscoveryRepos(channelId, mergedRepos);
+      if (result.hydrationStatus === 'partial' || result.hydrationStatus === 'degraded') {
+        currentState.setDiscoveryHydrationState(channelId, {
+          status: result.hydrationStatus,
+          reason: result.hydrationReason,
+        });
+      } else if (!append) {
+        currentState.setDiscoveryHydrationState(channelId, null);
+      }
       currentState.setDiscoveryHasMore(channelId, result.hasMore);
       currentState.setDiscoveryNextPage(channelId, result.nextPageIndex);
       if (result.totalCount !== undefined) currentState.setDiscoveryTotalCount(channelId, result.totalCount);
@@ -420,13 +433,13 @@ export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement
   const handleAnalyzePage = useCallback(async () => {
     const analysisState = latestStateRef.current;
     if (!analysisState.githubToken) return;
-    const activeConfig = analysisState.aiConfigs.find(config => config.id === analysisState.activeAIConfig);
+    const activeConfig = requireActiveAIConfig({
+      aiConfigs: analysisState.aiConfigs,
+      activeAIConfig: analysisState.activeAIConfig,
+      toast,
+      language: analysisState.language,
+    });
     if (!activeConfig) {
-      toast(t('useDiscoveryActions.please-configure-ai-service-in-settings-first'), 'error');
-      return;
-    }
-    if (activeConfig.apiKeyStatus === 'decrypt_failed' || activeConfig.apiKeyStatus === 'empty' || !activeConfig.baseUrl || !activeConfig.apiKey || !activeConfig.model) {
-      toast(t('useDiscoveryActions.ai-service-configuration-is-incomplete-please-ch'), 'error');
       return;
     }
     const pageRepos = analysisState.discoveryRepos[analysisState.selectedDiscoveryChannel] || [];
@@ -488,13 +501,13 @@ export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement
               analysis_error: undefined,
             };
             analysisState.updateDiscoveryRepo(updatedRepo);
-            if (discoveryCachePolicy.enabled) {
+            if (discoveryCachePolicy.enabled && isValidGitHubRepositoryId(updatedRepo.id)) {
               void discoveryAnalysisStorage.saveAnalysis(updatedRepo.id, { ai_summary: result.summary, ai_tags: result.tags, ai_platforms: result.platforms, analyzed_at: analyzedAt, analysis_failed: false, analysis_error: undefined });
             }
           } else {
             const failedRepo: DiscoveryRepo = { ...result.repo, rank: 0, channel: analysisState.selectedDiscoveryChannel, platform: analysisState.discoveryPlatform, analyzed_at: analyzedAt, analysis_failed: true, analysis_error: result.error?.message || undefined };
             analysisState.updateDiscoveryRepo(failedRepo);
-            if (discoveryCachePolicy.enabled) {
+            if (discoveryCachePolicy.enabled && isValidGitHubRepositoryId(failedRepo.id)) {
               void discoveryAnalysisStorage.saveAnalysis(failedRepo.id, { analyzed_at: analyzedAt, analysis_failed: true, analysis_error: failedRepo.analysis_error });
             }
           }

@@ -27,7 +27,7 @@ const dbAvailable = await canOpenSqlite();
 const describeIfDb = dbAvailable ? describe : describe.skip;
 
 describeIfDb('MCP admin + transport auth', () => {
-  let request: typeof import('supertest').default;
+  let request: typeof import('supertest');
   let app: import('express').Express;
   let closeDb: () => void;
   let getMcpTokenPlain: () => string | null;

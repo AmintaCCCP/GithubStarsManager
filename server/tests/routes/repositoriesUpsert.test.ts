@@ -292,4 +292,134 @@ describeIfDb('Incremental and full sync SQLite behavior (repositories & releases
     await request(app).put('/api/releases').send({ releases: edited }).expect(200);
     expect(syncRev.getSyncRevisions(db).releases).toBe(revAfterSeed + 2);
   });
+
+  it('batch-deletes repositories and cascades release deletion in one transaction while updating revisions and ETags', async () => {
+    const db = conn.getDb();
+    const repos = [makeRepo(1), makeRepo(2), makeRepo(3), makeRepo(4)];
+    const releases = [
+      makeRelease(101, 1),
+      makeRelease(102, 2),
+      makeRelease(103, 2),
+      makeRelease(104, 3),
+    ];
+
+    await request(app).put('/api/repositories').send({ repositories: repos, isFullSync: true }).expect(200);
+    await request(app).put('/api/releases').send({ releases }).expect(200);
+
+    const initialReposGet = await request(app).get('/api/repositories?limit=100').expect(200);
+    const initialReposEtag = initialReposGet.headers.etag;
+    const initialReleasesGet = await request(app).get('/api/releases?limit=100').expect(200);
+    const initialReleasesEtag = initialReleasesGet.headers.etag;
+    const revBefore = syncRev.getSyncRevisions(db);
+
+    // Delete repos 1, 2 (with duplicate 2) and already-absent 999
+    const batchRes = await request(app)
+      .post('/api/repositories/batch-delete')
+      .send({ ids: [1, 2, 2, 999] })
+      .expect(200);
+
+    expect(batchRes.body).toEqual({ deleted: 2, releasesDeleted: 3 });
+
+    const remainingRepos = db.prepare('SELECT id FROM repositories ORDER BY id').all() as Array<{ id: number }>;
+    expect(remainingRepos.map((r) => r.id)).toEqual([3, 4]);
+
+    const remainingReleases = db.prepare('SELECT id FROM releases ORDER BY id').all() as Array<{ id: number }>;
+    expect(remainingReleases.map((r) => r.id)).toEqual([104]);
+
+    const revAfter = syncRev.getSyncRevisions(db);
+    expect(revAfter.repos).toBeGreaterThan(revBefore.repos);
+    expect(revAfter.releases).toBeGreaterThan(revBefore.releases);
+
+    // ETags must be invalidated
+    await request(app).get('/api/repositories?limit=100').set('If-None-Match', initialReposEtag).expect(200);
+    await request(app).get('/api/releases?limit=100').set('If-None-Match', initialReleasesEtag).expect(200);
+
+    // Re-deleting already-absent IDs is idempotent and does not bump revisions
+    const idempotentRes = await request(app)
+      .post('/api/repositories/batch-delete')
+      .send({ ids: [1, 2, 999] })
+      .expect(200);
+    expect(idempotentRes.body).toEqual({ deleted: 0, releasesDeleted: 0 });
+    expect(syncRev.getSyncRevisions(db).repos).toBe(revAfter.repos);
+    expect(syncRev.getSyncRevisions(db).releases).toBe(revAfter.releases);
+
+    // Empty ids array succeeds with 0 changes
+    const emptyRes = await request(app)
+      .post('/api/repositories/batch-delete')
+      .send({ ids: [] })
+      .expect(200);
+    expect(emptyRes.body).toEqual({ deleted: 0, releasesDeleted: 0 });
+  });
+
+  it('rejects malformed payloads on POST /api/repositories/batch-delete with HTTP 400', async () => {
+    await request(app).post('/api/repositories/batch-delete').send({}).expect(400);
+    await request(app).post('/api/repositories/batch-delete').send({ ids: '1,2' }).expect(400);
+    await request(app).post('/api/repositories/batch-delete').send({ ids: [1, 0] }).expect(400);
+    await request(app).post('/api/repositories/batch-delete').send({ ids: [1, -5] }).expect(400);
+    await request(app).post('/api/repositories/batch-delete').send({ ids: [1, 1.5] }).expect(400);
+    await request(app).post('/api/repositories/batch-delete').send({ ids: [1, '2'] }).expect(400);
+  });
+
+  it('batch-updates release read status in one transaction, reports missing IDs, and preserves revision/ETag semantics', async () => {
+    const db = conn.getDb();
+    const releases = [
+      makeRelease(10, 1, { is_read: false }),
+      makeRelease(20, 1, { is_read: false }),
+      makeRelease(30, 1, { is_read: true }),
+    ];
+    await request(app).put('/api/releases').send({ releases }).expect(200);
+
+    const initialGet = await request(app).get('/api/releases?limit=100').expect(200);
+    const initialEtag = initialGet.headers.etag;
+    const revBefore = syncRev.getSyncRevisions(db).releases;
+
+    const batchRes = await request(app)
+      .post('/api/releases/batch-read')
+      .send({
+        updates: [
+          { id: 10, is_read: true },
+          { id: 20, is_read: false }, // unchanged
+          { id: 30, is_read: false },
+          { id: 999, is_read: true }, // missing
+        ],
+      })
+      .expect(200);
+
+    expect(batchRes.body).toEqual({ updated: 2, missingIds: [999] });
+
+    const rows = db.prepare('SELECT id, is_read FROM releases ORDER BY id').all() as Array<{ id: number; is_read: number }>;
+    expect(rows).toEqual([
+      { id: 10, is_read: 1 },
+      { id: 20, is_read: 0 },
+      { id: 30, is_read: 0 },
+    ]);
+
+    // Exactly 2 rows actually changed, so revision incremented by 2
+    expect(syncRev.getSyncRevisions(db).releases).toBe(revBefore + 2);
+    await request(app).get('/api/releases?limit=100').set('If-None-Match', initialEtag).expect(200);
+
+    // Re-sending identical read states fires 0 triggers
+    const noopRes = await request(app)
+      .post('/api/releases/batch-read')
+      .send({
+        updates: [
+          { id: 10, is_read: true },
+          { id: 30, is_read: false },
+        ],
+      })
+      .expect(200);
+    expect(noopRes.body).toEqual({ updated: 0, missingIds: [] });
+    expect(syncRev.getSyncRevisions(db).releases).toBe(revBefore + 2);
+  });
+
+  it('rejects malformed payloads on POST /api/releases/batch-read with HTTP 400', async () => {
+    await request(app).post('/api/releases/batch-read').send({}).expect(400);
+    await request(app).post('/api/releases/batch-read').send({ updates: 'bad' }).expect(400);
+    await request(app).post('/api/releases/batch-read').send({ updates: [null] }).expect(400);
+    await request(app).post('/api/releases/batch-read').send({ updates: [{ id: 0, is_read: true }] }).expect(400);
+    await request(app).post('/api/releases/batch-read').send({ updates: [{ id: -1, is_read: true }] }).expect(400);
+    await request(app).post('/api/releases/batch-read').send({ updates: [{ id: 1.5, is_read: true }] }).expect(400);
+    await request(app).post('/api/releases/batch-read').send({ updates: [{ id: 1, is_read: 'yes' }] }).expect(400);
+    await request(app).post('/api/releases/batch-read').send({ updates: [{ id: 1 }] }).expect(400);
+  });
 });

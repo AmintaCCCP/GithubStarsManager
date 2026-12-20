@@ -1,3 +1,4 @@
+import { defineConfig, globalIgnores } from 'eslint/config';
 import js from '@eslint/js';
 import globals from 'globals';
 import reactHooks from 'eslint-plugin-react-hooks';
@@ -41,10 +42,10 @@ const BANNED_COMPONENT_SERVICE_DYNAMIC_SELECTORS = BANNED_COMPONENT_SERVICES.map
   (name) => `ImportExpression > Literal[value=/\\/services\\/${name}$/]`,
 );
 
-export default tseslint.config(
-  { ignores: ['dist', 'server/dist'] },
+export default defineConfig([
+  globalIgnores(['dist', 'server/dist']),
   {
-    extends: [js.configs.recommended, ...tseslint.configs.recommended],
+    extends: [js.configs.recommended, tseslint.configs.recommended],
     files: ['src/**/*.{ts,tsx}', '*.ts'],
     ignores: ['server/**'],
     languageOptions: {
@@ -102,7 +103,7 @@ export default tseslint.config(
     },
   },
   {
-    extends: [js.configs.recommended, ...tseslint.configs.recommended],
+    extends: [js.configs.recommended, tseslint.configs.recommended],
     files: ['server/src/**/*.ts'],
     languageOptions: {
       ecmaVersion: 2022,
@@ -240,5 +241,5 @@ export default tseslint.config(
         },
       ],
     },
-  }
-);
+  },
+]);

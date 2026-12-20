@@ -81,7 +81,7 @@ describe('BulkActionToolbar archived unstar guard', () => {
       name: '所选仓库均已归档，无法取消 Star（GitHub 限制）',
     });
     expect(unstarButton).toBeDisabled();
-    expect(unstarButton).toHaveAttribute('title', '所选仓库均已归档，无法取消 Star（GitHub 限制）');
+    expect(unstarButton).not.toHaveAttribute('title');
 
     await user.click(unstarButton);
     expect(onBulkAction).not.toHaveBeenCalled();

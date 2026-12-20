@@ -16,5 +16,13 @@
     "failed-to-load-organizations-please-check-github": "تعذّر تحميل المؤسسات. يرجى التحقق من أذونات رمز الوصول لـ GitHub.",
     "batch-sync-completed": "اكتملت المزامنة المجمّعة: تم تحديث {{updated}} من {{total}} (فشل {{failed}}).",
     "batch-sync-cancelled": "تم إلغاء المزامنة المجمّعة بعد معالجة {{completed}} من {{total}} مستودعًا."
+  },
+  "configGuards": {
+    "ai-not-configured": "يرجى إعداد خدمة الذكاء الاصطناعي في الإعدادات أولاً.",
+    "ai-key-invalid": "تعذر فك تشفير مفتاح API لخدمة الذكاء الاصطناعي أو أنه فارغ. يرجى إعادة إدخاله وحفظه في الإعدادات.",
+    "ai-config-incomplete": "إعداد خدمة الذكاء الاصطناعي غير مكتمل. يرجى التحقق من نقطة نهاية API ومفتاح API واسم النموذج.",
+    "open-ai-settings": "فتح إعدادات الذكاء الاصطناعي",
+    "webdav-not-configured": "يرجى إعداد وتفعيل خدمة WebDAV أولاً.",
+    "configure-webdav": "إعداد WebDAV"
   }
 }

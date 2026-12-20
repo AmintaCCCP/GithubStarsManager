@@ -5,6 +5,7 @@
 import { useT } from '../i18n/useT';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
+import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from './ui/popover';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -173,7 +174,7 @@ export const GistView: React.FC = () => {
   }, [setStarredGists]);
 
   const handleSubmitGist = async (input: GistCreateInput | GistUpdateInput) => {
-    await submitGist(input, editingGist);
+    return submitGist(input, editingGist);
   };
 
   useLayoutEffect(() => {
@@ -209,19 +210,47 @@ export const GistView: React.FC = () => {
         <div className="context-sidebar-head">
           <div>
             <p className="app-side-eyebrow">{t('gistView.library-label')}</p>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1.5">
               <h2 className="app-side-title">{t('gistView.sidebar-title')}</h2>
-              <div className="group relative">
-                <CircleHelp className="size-3.5 cursor-help text-tertiary" />
-                <div className="gist-access-help-popover popover-styled absolute left-0 top-full mt-2 w-72 max-w-xs whitespace-normal p-3 text-label-sm text-secondary opacity-0 invisible transition-[opacity,visibility] duration-fast break-words group-hover:visible group-hover:opacity-100">
-                  <p className="mb-1 font-medium text-foreground">
-                    {t('gistView.gist-access-requires-the-gist-scope')}
-                  </p>
-                  <p className="leading-relaxed">
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={t('gistView.gist-access-requires-the-gist-scope')}
+                    className="size-5 rounded-full p-0 text-tertiary hover:bg-fill-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <CircleHelp className="size-3.5" aria-hidden="true" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent
+                  side="bottom"
+                  align="start"
+                  sideOffset={8}
+                  className="w-[300px] max-w-[calc(100vw-2rem)] rounded-xl p-3.5 text-left"
+                >
+                  <div className="mb-1.5 flex items-start justify-between gap-2">
+                    <h3 className="text-label-sm font-semibold leading-snug text-foreground">
+                      {t('gistView.gist-access-requires-the-gist-scope')}
+                    </h3>
+                    <PopoverClose asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={t('app:readmeModal.close')}
+                        className="-mr-1 -mt-0.5 size-5 shrink-0 rounded-md p-0 text-tertiary hover:bg-fill-hover hover:text-foreground"
+                      >
+                        <X className="size-3.5" aria-hidden="true" />
+                      </Button>
+                    </PopoverClose>
+                  </div>
+                  <p className="text-label-sm leading-relaxed text-secondary">
                     {t('gistView.if-your-private-gists-are-missing-or-you-cannot')}
                   </p>
-                </div>
-              </div>
+                </PopoverContent>
+              </Popover>
             </div>
           </div>
         </div>

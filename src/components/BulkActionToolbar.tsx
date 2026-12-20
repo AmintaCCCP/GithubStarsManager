@@ -1,7 +1,7 @@
 import { useT } from "../i18n/useT";
 import type { AppLanguage } from '../i18n/languages';
 import React, { useState, useRef } from 'react';
-import { X, Star, FolderOpen, Bot, Bell, BellOff, SquareCheckBig, Square, LoaderCircle, Lock, LockOpen, RotateCcw, Plug } from 'lucide-react';
+import { X, Star, FolderOpen, Bot, Bell, BellOff, SquareCheckBig, Square, LoaderCircle, Lock, LockOpen, RotateCcw, Plug, type LucideIcon } from 'lucide-react';
 import { Repository } from '../types';
 import { useAppStore } from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -134,6 +134,22 @@ const PluginBulkMenu: React.FC<{
     </DropdownMenu>
   );
 };
+
+interface StandardBulkActionDescriptor {
+  action: string;
+  labelKey: string;
+  Icon: LucideIcon;
+}
+
+const STANDARD_BULK_ACTIONS: readonly StandardBulkActionDescriptor[] = [
+  { action: 'categorize', labelKey: 'bulkActionToolbar.categorize-selected-repositories', Icon: FolderOpen },
+  { action: 'ai-summary', labelKey: 'bulkActionToolbar.generate-ai-summaries', Icon: Bot },
+  { action: 'subscribe', labelKey: 'bulkActionToolbar.subscribe-to-releases', Icon: Bell },
+  { action: 'unsubscribe', labelKey: 'bulkActionToolbar.unsubscribe-from-releases', Icon: BellOff },
+  { action: 'lock-category', labelKey: 'bulkActionToolbar.lock-categories', Icon: Lock },
+  { action: 'unlock-category', labelKey: 'bulkActionToolbar.unlock-categories', Icon: LockOpen },
+  { action: 'restore', labelKey: 'bulkActionToolbar.bulk-restore', Icon: RotateCcw },
+];
 
 export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
   selectedCount,
@@ -319,30 +335,46 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
 
             {/* Quick Actions */}
             <div className="flex items-center gap-1">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={onSelectAll}
-                disabled={isProcessing}
-                className="h-control-sm gap-1 rounded-sm px-2 text-label-sm text-secondary hover:text-foreground"
-                title={t('bulkActionToolbar.select-all-on-page')}
-              >
-                <SquareCheckBig className="size-3.5" />
-                <span>{t('bulkActionToolbar.select-all')}</span>
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handleDeselectAll}
-                disabled={isProcessing}
-                className="h-control-sm gap-1 rounded-sm px-2 text-label-sm text-secondary hover:text-foreground"
-                title={t('bulkActionToolbar.deselect-all')}
-              >
-                <Square className="size-3.5" />
-                <span>{t('bulkActionToolbar.deselect-all-2')}</span>
-              </Button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex shrink-0">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={onSelectAll}
+                      disabled={isProcessing}
+                      className="h-control-sm gap-1 rounded-sm px-2 text-label-sm text-secondary hover:text-foreground"
+                    >
+                      <SquareCheckBig className="size-3.5" />
+                      <span>{t('bulkActionToolbar.select-all')}</span>
+                    </Button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="top">
+                  {t('bulkActionToolbar.select-all-on-page')}
+                </TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex shrink-0">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleDeselectAll}
+                      disabled={isProcessing}
+                      className="h-control-sm gap-1 rounded-sm px-2 text-label-sm text-secondary hover:text-foreground"
+                    >
+                      <Square className="size-3.5" />
+                      <span>{t('bulkActionToolbar.deselect-all-2')}</span>
+                    </Button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="top">
+                  {t('bulkActionToolbar.deselect-all')}
+                </TooltipContent>
+              </Tooltip>
             </div>
           </div>
 
@@ -356,7 +388,6 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
                     variant="ghost"
                     size="icon"
                     aria-label={unstarLabel}
-                    title={isUnstarDisabledByArchive ? unstarLabel : undefined}
                     onClick={(e) => {
                       if (isUnstarDisabledByArchive) return;
                       void handleAction('unstar', e);
@@ -383,208 +414,39 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
               )}
             </Tooltip>
 
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t('bulkActionToolbar.categorize-selected-repositories')}
-                  onClick={(e) => handleAction('categorize', e)}
-                  disabled={isProcessing}
-                  className={`size-control shrink-0 rounded-md p-0 ${
-                    showConfirm === 'categorize'
-                      ? 'bg-accent-solid text-on-accent hover:bg-accent-solid'
-                      : 'bg-fill-hover text-secondary hover:bg-fill-pressed hover:text-foreground'
-                  }`}
-                >
-                  {isProcessing && showConfirm === 'categorize' ? (
-                    <LoaderCircle className="size-4 animate-spin" />
-                  ) : (
-                    <FolderOpen className="size-4" />
+            {STANDARD_BULK_ACTIONS.map(({ action, labelKey, Icon }) => {
+              const label = t(labelKey);
+              return (
+                <Tooltip key={action}>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={label}
+                      onClick={(e) => handleAction(action, e)}
+                      disabled={isProcessing}
+                      className={`size-control shrink-0 rounded-md p-0 ${
+                        showConfirm === action
+                          ? 'bg-accent-solid text-on-accent hover:bg-accent-solid'
+                          : 'bg-fill-hover text-secondary hover:bg-fill-pressed hover:text-foreground'
+                      }`}
+                    >
+                      {isProcessing && showConfirm === action ? (
+                        <LoaderCircle className="size-4 animate-spin" />
+                      ) : (
+                        <Icon className="size-4" />
+                      )}
+                    </Button>
+                  </TooltipTrigger>
+                  {showConfirm !== action && (
+                    <TooltipContent side="top">
+                      {label}
+                    </TooltipContent>
                   )}
-                </Button>
-              </TooltipTrigger>
-              {showConfirm !== 'categorize' && (
-                <TooltipContent side="top">
-                  {t('bulkActionToolbar.categorize-selected-repositories')}
-                </TooltipContent>
-              )}
-            </Tooltip>
-
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t('bulkActionToolbar.generate-ai-summaries')}
-                  onClick={(e) => handleAction('ai-summary', e)}
-                  disabled={isProcessing}
-                  className={`size-control shrink-0 rounded-md p-0 ${
-                    showConfirm === 'ai-summary'
-                      ? 'bg-accent-solid text-on-accent hover:bg-accent-solid'
-                      : 'bg-fill-hover text-secondary hover:bg-fill-pressed hover:text-foreground'
-                  }`}
-                >
-                  {isProcessing && showConfirm === 'ai-summary' ? (
-                    <LoaderCircle className="size-4 animate-spin" />
-                  ) : (
-                    <Bot className="size-4" />
-                  )}
-                </Button>
-              </TooltipTrigger>
-              {showConfirm !== 'ai-summary' && (
-                <TooltipContent side="top">
-                  {t('bulkActionToolbar.generate-ai-summaries')}
-                </TooltipContent>
-              )}
-            </Tooltip>
-
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t('bulkActionToolbar.subscribe-to-releases')}
-                  onClick={(e) => handleAction('subscribe', e)}
-                  disabled={isProcessing}
-                  className={`size-control shrink-0 rounded-md p-0 ${
-                    showConfirm === 'subscribe'
-                      ? 'bg-accent-solid text-on-accent hover:bg-accent-solid'
-                      : 'bg-fill-hover text-secondary hover:bg-fill-pressed hover:text-foreground'
-                  }`}
-                >
-                  {isProcessing && showConfirm === 'subscribe' ? (
-                    <LoaderCircle className="size-4 animate-spin" />
-                  ) : (
-                    <Bell className="size-4" />
-                  )}
-                </Button>
-              </TooltipTrigger>
-              {showConfirm !== 'subscribe' && (
-                <TooltipContent side="top">
-                  {t('bulkActionToolbar.subscribe-to-releases')}
-                </TooltipContent>
-              )}
-            </Tooltip>
-
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t('bulkActionToolbar.unsubscribe-from-releases')}
-                  onClick={(e) => handleAction('unsubscribe', e)}
-                  disabled={isProcessing}
-                  className={`size-control shrink-0 rounded-md p-0 ${
-                    showConfirm === 'unsubscribe'
-                      ? 'bg-accent-solid text-on-accent hover:bg-accent-solid'
-                      : 'bg-fill-hover text-secondary hover:bg-fill-pressed hover:text-foreground'
-                  }`}
-                >
-                  {isProcessing && showConfirm === 'unsubscribe' ? (
-                    <LoaderCircle className="size-4 animate-spin" />
-                  ) : (
-                    <BellOff className="size-4" />
-                  )}
-                </Button>
-              </TooltipTrigger>
-              {showConfirm !== 'unsubscribe' && (
-                <TooltipContent side="top">
-                  {t('bulkActionToolbar.unsubscribe-from-releases')}
-                </TooltipContent>
-              )}
-            </Tooltip>
-
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t('bulkActionToolbar.lock-categories')}
-                  onClick={(e) => handleAction('lock-category', e)}
-                  disabled={isProcessing}
-                  className={`size-control shrink-0 rounded-md p-0 ${
-                    showConfirm === 'lock-category'
-                      ? 'bg-accent-solid text-on-accent hover:bg-accent-solid'
-                      : 'bg-fill-hover text-secondary hover:bg-fill-pressed hover:text-foreground'
-                  }`}
-                >
-                  {isProcessing && showConfirm === 'lock-category' ? (
-                    <LoaderCircle className="size-4 animate-spin" />
-                  ) : (
-                    <Lock className="size-4" />
-                  )}
-                </Button>
-              </TooltipTrigger>
-              {showConfirm !== 'lock-category' && (
-                <TooltipContent side="top">
-                  {t('bulkActionToolbar.lock-categories')}
-                </TooltipContent>
-              )}
-            </Tooltip>
-
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t('bulkActionToolbar.unlock-categories')}
-                  onClick={(e) => handleAction('unlock-category', e)}
-                  disabled={isProcessing}
-                  className={`size-control shrink-0 rounded-md p-0 ${
-                    showConfirm === 'unlock-category'
-                      ? 'bg-accent-solid text-on-accent hover:bg-accent-solid'
-                      : 'bg-fill-hover text-secondary hover:bg-fill-pressed hover:text-foreground'
-                  }`}
-                >
-                  {isProcessing && showConfirm === 'unlock-category' ? (
-                    <LoaderCircle className="size-4 animate-spin" />
-                  ) : (
-                    <LockOpen className="size-4" />
-                  )}
-                </Button>
-              </TooltipTrigger>
-              {showConfirm !== 'unlock-category' && (
-                <TooltipContent side="top">
-                  {t('bulkActionToolbar.unlock-categories')}
-                </TooltipContent>
-              )}
-            </Tooltip>
-
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t('bulkActionToolbar.bulk-restore')}
-                  onClick={(e) => handleAction('restore', e)}
-                  disabled={isProcessing}
-                  className={`size-control shrink-0 rounded-md p-0 ${
-                    showConfirm === 'restore'
-                      ? 'bg-accent-solid text-on-accent hover:bg-accent-solid'
-                      : 'bg-fill-hover text-secondary hover:bg-fill-pressed hover:text-foreground'
-                  }`}
-                >
-                  {isProcessing && showConfirm === 'restore' ? (
-                    <LoaderCircle className="size-4 animate-spin" />
-                  ) : (
-                    <RotateCcw className="size-4" />
-                  )}
-                </Button>
-              </TooltipTrigger>
-              {showConfirm !== 'restore' && (
-                <TooltipContent side="top">
-                  {t('bulkActionToolbar.bulk-restore')}
-                </TooltipContent>
-              )}
-            </Tooltip>
+                </Tooltip>
+              );
+            })}
 
             {(pluginActions.actions.length > 0 || pluginExporters.exporters.length > 0) && (
               <PluginBulkMenu

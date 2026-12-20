@@ -227,7 +227,7 @@ describe('backendAdapter 后端 URL 安全策略', () => {
   });
 });
 
-describe('backendAdapter 探测源协议（file:// 桌面端不探测同源 /api）', () => {
+describe('backendAdapter 探测源协议与自动探测开关', () => {
   const adapter = backend as unknown as BackendAdapterLike;
   const STORAGE_KEY = 'github-stars-manager-backend-url';
   const originalLocation = window.location;
@@ -243,13 +243,15 @@ describe('backendAdapter 探测源协议（file:// 桌面端不探测同源 /api
 
   afterEach(() => {
     Object.defineProperty(window, 'location', { configurable: true, writable: true, value: originalLocation });
+    vi.unstubAllEnvs();
     vi.mocked(window.fetch).mockReset();
     adapter._backendUrl = null;
     localStorage.removeItem(STORAGE_KEY);
   });
 
-  it('桌面端 file:// 页面：不发起 file:///api/health 探测', async () => {
+  it('桌面端 file:// 页面：即使启用自动探测也不发起 file:///api/health 探测', async () => {
     setLocation('file:', 'file://', '');
+    vi.stubEnv('VITE_BACKEND_AUTO_DETECT', 'true');
 
     await backend.init();
 
@@ -257,11 +259,57 @@ describe('backendAdapter 探测源协议（file:// 桌面端不探测同源 /api
     expect(backend.isAvailable).toBe(false);
   });
 
-  it('HTTP(S) 页面：保留同源 /api 探测', async () => {
+  it('HTTP(S) 页面无存储地址且未开启自动探测：不发起任何 fetch 探测', async () => {
     setLocation('https:', 'https://app.example.com', 'app.example.com');
+
+    await backend.init();
+
+    expect(window.fetch).not.toHaveBeenCalled();
+    expect(backend.isAvailable).toBe(false);
+  });
+
+  it('localhost HTTP 页面无存储地址且未开启自动探测：不发起任何 fetch 探测', async () => {
+    setLocation('http:', 'http://localhost:5173', 'localhost');
+
+    await backend.init();
+
+    expect(window.fetch).not.toHaveBeenCalled();
+    expect(backend.isAvailable).toBe(false);
+  });
+
+  it('HTTP(S) 页面存在已存储后端地址时：正常探测并连接', async () => {
+    setLocation('https:', 'https://app.example.com', 'app.example.com');
+    localStorage.setItem(STORAGE_KEY, 'https://saved.example.com/api');
     vi.mocked(window.fetch).mockResolvedValue(makeHealthOkResponse());
 
     await backend.init();
+
+    expect(window.fetch).toHaveBeenCalledWith(
+      'https://saved.example.com/api/health',
+      expect.objectContaining({ redirect: 'error' })
+    );
+    expect(backend.isAvailable).toBe(true);
+  });
+
+  it('HTTP(S) 页面开启 VITE_BACKEND_AUTO_DETECT=true：保留同源 /api 探测', async () => {
+    setLocation('https:', 'https://app.example.com', 'app.example.com');
+    vi.stubEnv('VITE_BACKEND_AUTO_DETECT', 'true');
+    vi.mocked(window.fetch).mockResolvedValue(makeHealthOkResponse());
+
+    await backend.init();
+
+    expect(window.fetch).toHaveBeenCalledWith(
+      'https://app.example.com/api/health',
+      expect.objectContaining({ redirect: 'error' })
+    );
+    expect(backend.isAvailable).toBe(true);
+  });
+
+  it('HTTP(S) 页面传入 allowAutoDetect: true：显式触发同源 /api 探测', async () => {
+    setLocation('https:', 'https://app.example.com', 'app.example.com');
+    vi.mocked(window.fetch).mockResolvedValue(makeHealthOkResponse());
+
+    await backend.init(undefined, { allowAutoDetect: true });
 
     expect(window.fetch).toHaveBeenCalledWith(
       'https://app.example.com/api/health',

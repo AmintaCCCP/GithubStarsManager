@@ -108,24 +108,30 @@ describe('useDiscoveryRepoActions.analyze', () => {
     storeState.aiConfigs = [];
     rerender();
     await act(async () => { await result.current.analyze(); });
-    expect(mocks.toast).toHaveBeenNthCalledWith(2, '请先在设置中配置AI服务。', 'error');
+    const aiSettingsAction = expect.objectContaining({
+      action: expect.objectContaining({
+        label: '打开 AI 设置',
+        onClick: expect.any(Function),
+      }),
+    });
+    expect(mocks.toast).toHaveBeenNthCalledWith(2, '请先在设置中配置AI服务。', 'error', aiSettingsAction);
 
     storeState.aiConfigs = [{
       id: 'ai-config',
       name: 'Broken',
       baseUrl: 'https://example.com/v1',
-      apiKey: 'ai-key',
+      apiKey: '',
       model: 'ai-model',
       apiKeyStatus: 'decrypt_failed',
     }];
     rerender();
     await act(async () => { await result.current.analyze(); });
-    expect(mocks.toast).toHaveBeenNthCalledWith(3, 'AI服务的API密钥无法解密或为空，请在设置中重新输入并保存该配置。', 'error');
+    expect(mocks.toast).toHaveBeenNthCalledWith(3, 'AI服务的API密钥无法解密或为空，请在设置中重新输入并保存该配置。', 'error', aiSettingsAction);
 
     storeState.aiConfigs = [{ id: 'ai-config', name: 'Incomplete', baseUrl: '', apiKey: '', model: '' }];
     rerender();
     await act(async () => { await result.current.analyze(); });
-    expect(mocks.toast).toHaveBeenNthCalledWith(4, 'AI服务配置不完整，请检查API端点、密钥和模型名称。', 'error');
+    expect(mocks.toast).toHaveBeenNthCalledWith(4, 'AI服务配置不完整，请检查API端点、密钥和模型名称。', 'error', aiSettingsAction);
     expect(mocks.analyzeRepository).not.toHaveBeenCalled();
     expect(mocks.forceSyncToBackend).not.toHaveBeenCalled();
   });
@@ -437,6 +443,31 @@ describe('useDiscoveryRepoActions.executeUnstar', () => {
       '该仓库已归档，GitHub 限制了对其的 Star/Unstar 操作。',
       'warning',
     );
+  });
+
+  it('keeps executeUnstar callback stable across unrelated repository updates and reads latest state at invocation time', async () => {
+    mocks.unstarRepository.mockResolvedValue(undefined);
+    storeState.repositories = [{ id: repo.id, full_name: repo.full_name }];
+    const { result, rerender } = renderHook(() => useDiscoveryRepoActions({ repo }));
+    const initialExecuteUnstar = result.current.executeUnstar;
+
+    // 模拟无关仓库变更（新数组引用，但当前卡片命中不变）
+    storeState.repositories = [
+      { id: repo.id, full_name: repo.full_name },
+      { id: 9999, full_name: 'other/unrelated' },
+    ];
+    rerender();
+    expect(result.current.executeUnstar).toBe(initialExecuteUnstar);
+
+    // 在调用前 store 发生变更（即使未 rerender），executeUnstar 仍应读取 getState() 最新快照
+    const legacyId = 1_700_000_000_777;
+    storeState.repositories = [
+      { id: 9999, full_name: 'other/unrelated' },
+      { id: legacyId, full_name: repo.full_name },
+    ];
+
+    await act(async () => { await result.current.executeUnstar(); });
+    expect(storeState.deleteRepository).toHaveBeenCalledWith(legacyId);
   });
 });
 

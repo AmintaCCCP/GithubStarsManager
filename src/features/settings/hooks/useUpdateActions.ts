@@ -1,8 +1,9 @@
 import { useCallback } from 'react';
-import { UpdateService } from '../../../services/updateService';
-import type { UpdateCheckResult, VersionInfo } from '../../../services/updateService';
+import { UpdateCheckError, UpdateService, isUpdateCheckError } from '../../../services/updateService';
+import type { UpdateCheckErrorCode, UpdateCheckResult, VersionInfo } from '../../../services/updateService';
 
-export type { UpdateCheckResult, VersionInfo };
+export { UpdateCheckError, isUpdateCheckError };
+export type { UpdateCheckErrorCode, UpdateCheckResult, VersionInfo };
 
 export interface UpdateActions {
   checkForUpdates: () => Promise<UpdateCheckResult>;
