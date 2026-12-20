@@ -175,4 +175,31 @@ describe('DiscoveryView degraded Trending state', () => {
     fireEvent.click(screen.getByRole('button', { name: 'discoveryView.retry' }));
     expect(mockRefreshChannel).toHaveBeenCalledWith('trending', 1, false);
   });
+
+  it('gives duplicate full_name rows distinct keys so React does not report duplicate keys', () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const base = mockUseDiscoveryActions() as {
+      discoveryRepos: Record<DiscoveryChannelId, DiscoveryRepo[]>;
+    } & Record<string, unknown>;
+    const first = makeUnhydratedTrendingRepo('openai', 'plugins', 1);
+    mockUseDiscoveryActions.mockReturnValue({
+      ...base,
+      discoveryRepos: {
+        ...base.discoveryRepos,
+        trending: [first, { ...first, rank: 2 }],
+      },
+    });
+
+    render(
+      <TooltipProvider>
+        <DiscoveryView />
+      </TooltipProvider>,
+    );
+
+    const duplicateKeyCalls = consoleErrorSpy.mock.calls.filter(args =>
+      args.some(arg => typeof arg === 'string' && arg.toLowerCase().includes('same key')),
+    );
+    expect(duplicateKeyCalls).toHaveLength(0);
+    expect(screen.getAllByText('openai/plugins')).toHaveLength(2);
+  });
 });

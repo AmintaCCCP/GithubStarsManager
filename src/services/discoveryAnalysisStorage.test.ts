@@ -172,6 +172,8 @@ describe('discoveryAnalysisStorage', () => {
     const all = await discoveryAnalysisStorage.loadAllAnalyses();
     expect(all.has(0)).toBe(false);
     expect(all.get(42)?.ai_summary).toBe('Valid repo');
+    // count() 也必须忽略遗留的非法 key，否则设置页会显示一条永远读不到的“幽灵缓存”
+    await expect(discoveryAnalysisStorage.count()).resolves.toBe(1);
 
     await expect(discoveryAnalysisStorage.deleteAnalysis(0)).resolves.toBeUndefined();
   });

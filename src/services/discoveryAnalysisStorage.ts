@@ -212,9 +212,18 @@ export const discoveryAnalysisStorage = {
       try {
         return await new Promise<number>((resolve, reject) => {
           const tx = db.transaction(STORE_NAME, 'readonly');
-          const req = tx.objectStore(STORE_NAME).count();
+          const req = tx.objectStore(STORE_NAME).openCursor();
+          let validCount = 0;
 
-          req.onsuccess = () => resolve(req.result);
+          req.onsuccess = () => {
+            const cursor = req.result;
+            if (!cursor) {
+              resolve(validCount);
+              return;
+            }
+            if (isValidGitHubRepositoryId(cursor.key)) validCount++;
+            cursor.continue();
+          };
           req.onerror = () => reject(req.error);
           tx.onerror = () => reject(tx.error);
           tx.onabort = () => reject(tx.error ?? new Error('transaction aborted'));

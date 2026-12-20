@@ -57,6 +57,24 @@ export const getDiscoveryRepoKey = (
 };
 
 /**
+ * 为整份发现页列表生成唯一且稳定的 React key。
+ *
+ * full_name 在 GitHub 内唯一，但列表里仍可能出现同一仓库的多个副本
+ * （例如分页结果漂移、外部 feed 重复条目）。此时仅用 full_name 仍会撞 key：
+ * 首次出现的条目保持基准 key，重复项依次追加 `#n`，既不改写正常条目的 key，
+ * 也保证同一列表内不出现重复 key。
+ */
+export const getDiscoveryRepoKeys = (repos: readonly RepositoryIdentity[]): string[] => {
+  const seen = new Map<string, number>();
+  return repos.map((repo, index) => {
+    const base = getDiscoveryRepoKey(repo, index);
+    const occurrence = seen.get(base) ?? 0;
+    seen.set(base, occurrence + 1);
+    return occurrence === 0 ? base : `${base}#${occurrence}`;
+  });
+};
+
+/**
  * 发现页仓库匹配：双方均有有效正整数 GitHub id 时严格按 id 匹配；
  * 任一方 id 为 0（未补全）时按归一化 full_name 匹配，避免 id: 0 条目互相覆盖。
  */

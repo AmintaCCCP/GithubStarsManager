@@ -4,10 +4,14 @@ import {
   SYNTHETIC_REPOSITORY_ID_FLOOR,
   assignIdentityMatches,
   findIdentityMatch,
+  getDiscoveryRepoKey,
+  getDiscoveryRepoKeys,
   isLegacySyntheticIdRecord,
   isValidGitHubRepositoryId,
+  matchesDiscoveryRepoIdentity,
   matchesLegacyNameFallback,
   matchesSameGitHubId,
+  normalizeRepositoryFullName,
 } from './repositoryIdentity';
 
 const repo = (
@@ -180,5 +184,50 @@ describe('repositoryIdentity helpers', () => {
     const snapshot3 = snapshot2.filter(item => item.id !== repoA.id);
     expect(findIdentityMatch(repo(1, 'owner/a'), snapshot3)).toBeUndefined();
     expect(findIdentityMatch(repo(2, 'owner/b'), snapshot3)).toBe(repoB);
+  });
+});
+
+describe('discovery list identity helpers', () => {
+  it('normalizes full_name for case-insensitive keys and matching', () => {
+    expect(normalizeRepositoryFullName('  Owner/Repo  ')).toBe('owner/repo');
+    expect(normalizeRepositoryFullName(undefined)).toBe('');
+    expect(normalizeRepositoryFullName(null)).toBe('');
+  });
+
+  it('keys rows by normalized full_name, then valid id, then index', () => {
+    // 大小写不同的同一仓库必须得到同一个 key（GitHub owner/repo 不区分大小写）
+    expect(getDiscoveryRepoKey(repo(0, ' Owner/Repo '))).toBe('owner/repo');
+    // fork / 同名不同 owner 必须是不同的 key
+    expect(getDiscoveryRepoKey(repo(0, 'fork-owner/repo'))).not.toBe(getDiscoveryRepoKey(repo(0, 'owner/repo')));
+    // 缺失 full_name 时回退到有效 id，再回退到索引
+    expect(getDiscoveryRepoKey(repo(42, ''))).toBe('42');
+    expect(getDiscoveryRepoKey(repo(0, ''), 3)).toBe('idx:3');
+  });
+
+  it('gives duplicate full_name rows distinct keys without disturbing unique rows', () => {
+    const keys = getDiscoveryRepoKeys([
+      repo(0, 'a/x'),
+      repo(0, 'A/X'),
+      repo(0, 'b/x'),
+      repo(0, 'a/x'),
+    ]);
+    expect(new Set(keys).size).toBe(4);
+    expect(keys[0]).toBe('a/x');
+    expect(keys[1]).toBe('a/x#1');
+    expect(keys[2]).toBe('b/x');
+    expect(keys[3]).toBe('a/x#2');
+  });
+
+  it('matches by id when both sides have valid ids, otherwise by normalized full_name', () => {
+    // 改名不影响：双方真实 id 相同即同一仓库
+    expect(matchesDiscoveryRepoIdentity(repo(7, 'old/name'), repo(7, 'new/name'))).toBe(true);
+    // 同名但真实 id 不同（旧仓库改名后名字被复用）不能匹配
+    expect(matchesDiscoveryRepoIdentity(repo(7, 'x/y'), repo(8, 'x/y'))).toBe(false);
+    // 任一方是未补全的 id: 0，按归一化名称匹配
+    expect(matchesDiscoveryRepoIdentity(repo(0, 'Owner/Repo'), repo(0, ' owner/repo '))).toBe(true);
+    expect(matchesDiscoveryRepoIdentity(repo(9, 'owner/repo'), repo(0, 'Owner/Repo'))).toBe(true);
+    expect(matchesDiscoveryRepoIdentity(repo(0, 'a/x'), repo(0, 'b/x'))).toBe(false);
+    // 双方都没有名称时不得互相匹配
+    expect(matchesDiscoveryRepoIdentity(repo(0, ''), repo(0, ''))).toBe(false);
   });
 });

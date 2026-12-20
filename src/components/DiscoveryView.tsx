@@ -29,7 +29,7 @@ import {
 import { SiAndroid, SiApple, SiLinux, SiX, SiTelegram } from '@icons-pack/react-simple-icons';
 import { SiWindows } from './SiWindows';
 import { useAppStore } from '../store/useAppStore';
-import { getDiscoveryRepoKey } from '../utils/repositoryIdentity';
+import { getDiscoveryRepoKeys } from '../utils/repositoryIdentity';
 import { buildDiscoverySearchKey, getLastSettledSearchKey, useDiscoveryActions } from '../features/discovery/hooks/useDiscoveryActions';
 import { useWebScrapeSupport } from '../hooks/useWebScrapeSupport';
 import { DiscoverySidebar } from './DiscoverySidebar';
@@ -569,6 +569,9 @@ export const DiscoveryView: React.FC = React.memo(() => {
     () => (discoveryRepos && discoveryRepos[selectedDiscoveryChannel]) || [],
     [discoveryRepos, selectedDiscoveryChannel]
   );
+  // 同一列表理论上不应有重复仓库，但分页结果漂移 / 外部 feed 仍可能带入副本；
+  // 对重复的 full_name 追加序号，保证 React key 在列表内唯一。
+  const repoKeys = useMemo(() => getDiscoveryRepoKeys(allRepos), [allRepos]);
 
   const currentLastRefresh = discoveryLastRefresh?.[selectedDiscoveryChannel] ?? null;
 
@@ -1393,7 +1396,7 @@ export const DiscoveryView: React.FC = React.memo(() => {
             {allRepos.length > 0 && (
               <div className="app-flat-list app-discovery-list">
                 {allRepos.map((repo, index) => (
-                  <div key={getDiscoveryRepoKey(repo, index)} data-repo-index={index}>
+                  <div key={repoKeys[index]} data-repo-index={index}>
                     <SubscriptionRepoCard repo={repo} desktopSafeMode={isDesktopSafeMode} />
                   </div>
                 ))}
