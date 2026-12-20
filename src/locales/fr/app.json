@@ -545,6 +545,12 @@
     "confirm": "confirmer",
     "cancel": "Annuler"
   },
+  "modal": {
+    "unsaved-changes-title": "Ignorer les modifications non enregistrées ?",
+    "unsaved-changes-message": "Vous avez des modifications non enregistrées. Fermer maintenant les supprimera.",
+    "keep-editing": "Continuer l’édition",
+    "discard-changes": "Ignorer les modifications"
+  },
   "useReadmeFetch": {
     "not-logged-in-and-backend-unavailable-cannot-loa": "Non connecté et backend indisponible, impossible de charger README"
   },

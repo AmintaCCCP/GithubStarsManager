@@ -545,6 +545,12 @@
     "confirm": "confirmar",
     "cancel": "Cancelar"
   },
+  "modal": {
+    "unsaved-changes-title": "¿Descartar los cambios sin guardar?",
+    "unsaved-changes-message": "Tienes cambios sin guardar. Si cierras ahora, se perderán.",
+    "keep-editing": "Seguir editando",
+    "discard-changes": "Descartar cambios"
+  },
   "useReadmeFetch": {
     "not-logged-in-and-backend-unavailable-cannot-loa": "No ha iniciado sesión y el backend no está disponible, no se puede cargar README"
   },

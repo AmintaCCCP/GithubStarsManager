@@ -503,20 +503,21 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={handleClose}
+      hasUnsavedChanges={hasChanges}
       title={t('repositoryEditModal.edit-repository-info')}
       maxWidth="max-w-[600px]"
       scrollable
       contentClassName="p-4"
       onOverlayPointerDown={onOutsideDismiss}
-      onPointerDownOutside={(event) => {
+      onPointerDownOutside={(event, requestClose) => {
         // Keep the overlay mounted through this click sequence. Otherwise the
         // follow-up click can be retargeted to the repository card and open README.
         onOutsideDismiss?.();
-        deferOutsideDismiss(event, handleClose);
+        deferOutsideDismiss(event, requestClose);
       }}
-      footer={(
+      footer={({ requestClose }) => (
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" size="md" onClick={handleClose}>
+          <Button type="button" variant="outline" size="md" onClick={requestClose}>
             <X className="size-3.5" />
             <span>{t('repositoryEditModal.cancel')}</span>
           </Button>

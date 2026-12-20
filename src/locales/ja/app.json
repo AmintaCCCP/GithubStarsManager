@@ -545,6 +545,12 @@
     "confirm": "確認する",
     "cancel": "キャンセル"
   },
+  "modal": {
+    "unsaved-changes-title": "未保存の変更を破棄しますか？",
+    "unsaved-changes-message": "未保存の変更があります。今閉じると変更内容は失われます。",
+    "keep-editing": "編集を続ける",
+    "discard-changes": "変更を破棄"
+  },
   "useReadmeFetch": {
     "not-logged-in-and-backend-unavailable-cannot-loa": "ログインしておらず、バックエンドが利用できないため、README をロードできません"
   },

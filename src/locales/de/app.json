@@ -545,6 +545,12 @@
     "confirm": "bestätigen",
     "cancel": "Stornieren"
   },
+  "modal": {
+    "unsaved-changes-title": "Ungespeicherte Änderungen verwerfen?",
+    "unsaved-changes-message": "Sie haben ungespeicherte Änderungen. Beim Schließen gehen diese verloren.",
+    "keep-editing": "Weiter bearbeiten",
+    "discard-changes": "Änderungen verwerfen"
+  },
   "useReadmeFetch": {
     "not-logged-in-and-backend-unavailable-cannot-loa": "Nicht angemeldet und Backend nicht verfügbar, README kann nicht geladen werden"
   },

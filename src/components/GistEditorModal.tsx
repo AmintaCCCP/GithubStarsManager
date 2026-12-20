@@ -43,32 +43,83 @@ const createEmptyFile = (): EditableFile => ({
   content: '',
 });
 
+const serializeGistState = (
+  description: string,
+  isPublic: boolean,
+  files: EditableFile[],
+): string =>
+  JSON.stringify({
+    description,
+    isPublic,
+    files: files.map((file) => ({
+      originalFilename: file.originalFilename ?? null,
+      filename: file.filename,
+      content: file.content,
+      deleted: Boolean(file.deleted),
+    })),
+  });
+
 export const GistEditorModal: React.FC<GistEditorModalProps> = ({ gist, isOpen, onClose, onSubmit }) => {
   const t = useT('gists');
   const [description, setDescription] = useState('');
   const [isPublic, setIsPublic] = useState(false);
   const [files, setFiles] = useState<EditableFile[]>([createEmptyFile()]);
+  const [initialSnapshot, setInitialSnapshot] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
   const [touchedFields, setTouchedFields] = useState<Set<string>>(() => new Set());
   const fieldRefs = useRef<Map<string, HTMLInputElement | HTMLTextAreaElement>>(new Map());
+  const isOpenRef = useRef(isOpen);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    isOpenRef.current = isOpen;
+  }, [isOpen]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
-    setDescription(gist?.description || '');
-    setIsPublic(gist?.public ?? false);
-    const nextFiles = Object.values(gist?.files || {}).map(file => ({
+    const nextDescription = gist?.description || '';
+    const nextIsPublic = gist?.public ?? false;
+    const mappedFiles = Object.values(gist?.files || {}).map(file => ({
       id: generateFileId(),
       originalFilename: file.filename,
       filename: file.filename,
       content: file.content || '',
     }));
-    setFiles(nextFiles.length > 0 ? nextFiles : [createEmptyFile()]);
+    const nextFiles = mappedFiles.length > 0 ? mappedFiles : [createEmptyFile()];
+    setDescription(nextDescription);
+    setIsPublic(nextIsPublic);
+    setFiles(nextFiles);
+    setInitialSnapshot(serializeGistState(nextDescription, nextIsPublic, nextFiles));
     setSubmitError(null);
     setHasAttemptedSubmit(false);
     setTouchedFields(new Set());
   }, [gist, isOpen]);
+
+  const hasUnsavedChanges = useMemo(() => {
+    if (!isOpen || !initialSnapshot) return false;
+    return serializeGistState(description, isPublic, files) !== initialSnapshot;
+  }, [description, files, initialSnapshot, isOpen, isPublic]);
+
+  const handleClose = () => {
+    const emptyFiles = [createEmptyFile()];
+    setDescription('');
+    setIsPublic(false);
+    setFiles(emptyFiles);
+    setInitialSnapshot('');
+    setSubmitError(null);
+    setHasAttemptedSubmit(false);
+    setTouchedFields(new Set());
+    onClose();
+  };
 
   const visibleFiles = useMemo(() => files.filter(file => !file.deleted), [files]);
 
@@ -166,29 +217,37 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({ gist, isOpen, 
           })),
         });
 
+      if (!mountedRef.current || !isOpenRef.current) return;
+
       if (result?.ok) {
-        onClose();
+        handleClose();
       } else {
         setSubmitError(result?.error || t('useGistActions.unknown-error'));
       }
     } catch (error) {
+      if (!mountedRef.current || !isOpenRef.current) return;
       setSubmitError(
         error instanceof Error && error.message
           ? error.message
           : t('useGistActions.unknown-error'),
       );
     } finally {
-      setIsSaving(false);
+      if (mountedRef.current) {
+        setIsSaving(false);
+      }
     }
   };
 
   return (
     <Modal
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={handleClose}
+      closeDisabled={isSaving}
+      hasUnsavedChanges={hasUnsavedChanges}
       title={gist ? t('gistEditorModal.edit-gist') : t('gistEditorModal.new-gist')}
       maxWidth="max-w-4xl"
     >
+      {({ requestClose }) => (
       <div className="space-y-4">
         {submitError && (
           <Alert variant="destructive">
@@ -345,7 +404,8 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({ gist, isOpen, 
           <Button
             type="button"
             variant="outline"
-            onClick={onClose}
+            onClick={requestClose}
+            disabled={isSaving}
           >
             {t('gistEditorModal.cancel')}
           </Button>
@@ -359,6 +419,7 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({ gist, isOpen, 
           </Button>
         </div>
       </div>
+      )}
     </Modal>
   );
 };

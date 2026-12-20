@@ -222,10 +222,12 @@ export const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={handleClose}
+      hasUnsavedChanges={Boolean(hasChanges)}
       title={isCreating ? t('categoryEditModal.add-category') : t('categoryEditModal.edit-category')}
       maxWidth="max-w-lg"
       contentClassName="app-category-editor-dialog"
     >
+      {({ requestClose }) => (
       <div className="app-category-editor">
         {/* Category Name */}
         <div className="app-form-field">
@@ -419,7 +421,7 @@ export const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
             <Button
               variant="outline"
               size="md"
-              onClick={handleClose}
+              onClick={requestClose}
             >
               <X aria-hidden="true" />
               <span>{t('categoryEditModal.cancel')}</span>
@@ -436,6 +438,7 @@ export const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
           </div>
         </div>
       </div>
+      )}
     </Modal>
   );
 };
