@@ -39,7 +39,7 @@ const createStoreState = () => ({
     baseUrl: 'https://example.com/v1',
     apiKey: 'ai-key',
     model: 'ai-model',
-  }],
+  }] as Array<{ id: string; name: string; baseUrl: string; apiKey: string; model: string; apiKeyStatus?: 'ok' | 'decrypt_failed' | 'empty' }>,
   activeAIConfig: 'ai-config' as string | null,
   aiCacheSettings: {
     releaseSummary: { ...DEFAULT_AI_CACHE_SETTINGS.releaseSummary },
@@ -183,7 +183,63 @@ describe('useReleaseArtifactActions.generateSummary', () => {
     storeState.aiConfigs = [];
     const { result } = renderHook(() => useReleaseArtifactActions());
     await act(async () => { await result.current.generateSummary(release); });
-    expect(mocks.toast).toHaveBeenCalledWith('请先在设置中配置 AI 服务。', 'error');
+    expect(mocks.toast).toHaveBeenCalledWith(
+      '请先在设置中配置AI服务。',
+      'error',
+      expect.objectContaining({
+        action: expect.objectContaining({
+          label: '打开 AI 设置',
+          onClick: expect.any(Function),
+        }),
+      }),
+    );
+    expect(result.current.summaries[100]).toBeUndefined();
+    expect(mocks.analyzeReleaseSummary).not.toHaveBeenCalled();
+  });
+
+  it('blocks decrypt_failed, empty, and incomplete AI configs before setting loading state or calling AIService', async () => {
+    storeState.aiConfigs = [{
+      id: 'ai-config',
+      name: 'Broken Key',
+      baseUrl: 'https://example.com/v1',
+      apiKey: '',
+      model: 'ai-model',
+      apiKeyStatus: 'decrypt_failed',
+    }];
+    const { result, rerender } = renderHook(() => useReleaseArtifactActions());
+    await act(async () => { await result.current.generateSummary(release); });
+    expect(mocks.toast).toHaveBeenLastCalledWith(
+      'AI服务的API密钥无法解密或为空，请在设置中重新输入并保存该配置。',
+      'error',
+      expect.objectContaining({
+        action: expect.objectContaining({
+          label: '打开 AI 设置',
+          onClick: expect.any(Function),
+        }),
+      }),
+    );
+    expect(result.current.summaries[100]).toBeUndefined();
+    expect(mocks.analyzeReleaseSummary).not.toHaveBeenCalled();
+
+    storeState.aiConfigs = [{
+      id: 'ai-config',
+      name: 'Incomplete',
+      baseUrl: 'https://example.com/v1',
+      apiKey: '',
+      model: 'ai-model',
+    }];
+    rerender();
+    await act(async () => { await result.current.generateSummary(release); });
+    expect(mocks.toast).toHaveBeenLastCalledWith(
+      'AI服务配置不完整，请检查API端点、密钥和模型名称。',
+      'error',
+      expect.objectContaining({
+        action: expect.objectContaining({
+          label: '打开 AI 设置',
+          onClick: expect.any(Function),
+        }),
+      }),
+    );
     expect(result.current.summaries[100]).toBeUndefined();
     expect(mocks.analyzeReleaseSummary).not.toHaveBeenCalled();
   });
@@ -453,7 +509,16 @@ describe('useReleaseArtifactActions.generateSummary', () => {
     await act(async () => {
       await result.current.generateSummary(release, { force: true });
     });
-    expect(mocks.toast).toHaveBeenCalledWith('请先在设置中配置 AI 服务。', 'error');
+    expect(mocks.toast).toHaveBeenCalledWith(
+      '请先在设置中配置AI服务。',
+      'error',
+      expect.objectContaining({
+        action: expect.objectContaining({
+          label: '打开 AI 设置',
+          onClick: expect.any(Function),
+        }),
+      }),
+    );
     expect(result.current.summaries[100]?.content).toBe('# First');
 
     // Restore config and force regenerate

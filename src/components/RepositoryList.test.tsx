@@ -329,6 +329,34 @@ describe('RepositoryList AI summary display toggle', () => {
     expect(screen.getByTestId('repository-card-10')).toHaveAttribute('data-show-ai', 'true');
   });
 
+  it('selects Original and disables AI Analysis on initial load when no repositories are analyzed', () => {
+    render(<RepositoryList repositories={[plainRepository]} selectedCategory="all" />);
+
+    const aiRadio = screen.getByRole('radio', { name: 'AI分析内容' });
+    const originalRadio = screen.getByRole('radio', { name: '原始描述' });
+
+    expect(aiRadio).toBeDisabled();
+    expect(aiRadio).toHaveAttribute('aria-checked', 'false');
+    expect(originalRadio).toBeEnabled();
+    expect(originalRadio).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByTestId('repository-card-11')).toHaveAttribute('data-show-ai', 'false');
+  });
+
+  it('automatically transitions to AI Analysis once analyzed repositories arrive without losing user preference', () => {
+    const { rerender } = render(<RepositoryList repositories={[plainRepository]} selectedCategory="all" />);
+
+    expect(screen.getByRole('radio', { name: 'AI分析内容' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: '原始描述' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByTestId('repository-card-11')).toHaveAttribute('data-show-ai', 'false');
+
+    rerender(<RepositoryList repositories={[analyzedRepository, plainRepository]} selectedCategory="all" />);
+
+    expect(screen.getByRole('radio', { name: 'AI分析内容' })).toBeEnabled();
+    expect(screen.getByRole('radio', { name: 'AI分析内容' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('radio', { name: '原始描述' })).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByTestId('repository-card-10')).toHaveAttribute('data-show-ai', 'true');
+  });
+
   it('keeps original descriptions when the AI option has no analyzed repositories to show', () => {
     render(<RepositoryList repositories={[plainRepository]} selectedCategory="all" />);
 
@@ -339,7 +367,36 @@ describe('RepositoryList AI summary display toggle', () => {
     expect(screen.getByTestId('repository-card-11')).toHaveAttribute('data-show-ai', 'false');
   });
 
-  it('automatically falls back to original descriptions when switching to a category without analyzed repositories', () => {
+  it('does not clear the AI summary preference when selecting the already-effective Original option in a view without analyzed repositories', () => {
+    const onShowAISummaryChange = vi.fn();
+    const { rerender } = render(
+      <RepositoryList
+        repositories={[plainRepository]}
+        selectedCategory="all"
+        showAISummary
+        onShowAISummaryChange={onShowAISummaryChange}
+      />,
+    );
+
+    // Original is only the derived effective mode here; neither its label nor its
+    // radio item represents a new user choice, so the stored preference must survive.
+    fireEvent.click(screen.getByText('原始描述'));
+    fireEvent.click(screen.getByRole('radio', { name: '原始描述' }));
+    expect(onShowAISummaryChange).not.toHaveBeenCalled();
+
+    rerender(
+      <RepositoryList
+        repositories={[analyzedRepository, plainRepository]}
+        selectedCategory="all"
+        showAISummary
+        onShowAISummaryChange={onShowAISummaryChange}
+      />,
+    );
+    expect(screen.getByRole('radio', { name: 'AI分析内容' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByTestId('repository-card-10')).toHaveAttribute('data-show-ai', 'true');
+  });
+
+  it('automatically falls back to original descriptions when switching to a category without analyzed repositories and restores AI Analysis when returning', () => {
     vi.mocked(getAllCategories).mockReturnValue([
       { id: 'cat-x', name: '未分析分类', isCustom: true, keywords: [], icon: '' } satisfies Category,
     ]);
@@ -353,7 +410,14 @@ describe('RepositoryList AI summary display toggle', () => {
     expect(screen.getByTestId('repository-card-10')).toHaveAttribute('data-show-ai', 'true');
 
     rerender(<RepositoryList repositories={[lockedPlainRepository]} selectedCategory="cat-x" />);
+    expect(screen.getByRole('radio', { name: 'AI分析内容' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: '原始描述' })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByTestId('repository-card-11')).toHaveAttribute('data-show-ai', 'false');
+
+    rerender(<RepositoryList repositories={[analyzedRepository]} selectedCategory="all" />);
+    expect(screen.getByRole('radio', { name: 'AI分析内容' })).toBeEnabled();
+    expect(screen.getByRole('radio', { name: 'AI分析内容' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByTestId('repository-card-10')).toHaveAttribute('data-show-ai', 'true');
   });
 
   it('restores the AI summary default on a fresh mount', () => {

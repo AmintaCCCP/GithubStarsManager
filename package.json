@@ -114,7 +114,6 @@
     "lucide-react": "^1.92.0",
     "mermaid": "^12.4.1",
     "postcss": "^8.5.35",
-    "query-string": "^10.0.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",
