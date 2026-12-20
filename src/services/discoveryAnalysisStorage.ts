@@ -1,3 +1,5 @@
+import { isValidGitHubRepositoryId } from '../utils/repositoryIdentity';
+
 export interface DiscoveryAnalysisData {
   ai_summary?: string;
   ai_tags?: string[];
@@ -82,7 +84,7 @@ const withTimeout = async <T>(
 
 export const discoveryAnalysisStorage = {
   async saveAnalysis(repoId: number, data: DiscoveryAnalysisData): Promise<void> {
-    if (!canUseIndexedDB()) return;
+    if (!isValidGitHubRepositoryId(repoId) || !canUseIndexedDB()) return;
     try {
       const db = await withTimeout(openDb(), 3000, (lateDb) => lateDb.close());
       await new Promise<void>((resolve, reject) => {
@@ -105,7 +107,7 @@ export const discoveryAnalysisStorage = {
   },
 
   async loadAnalysis(repoId: number): Promise<DiscoveryAnalysisData | null> {
-    if (!canUseIndexedDB()) return null;
+    if (!isValidGitHubRepositoryId(repoId) || !canUseIndexedDB()) return null;
     try {
       const db = await withTimeout(openDb(), 3000, (lateDb) => lateDb.close());
       return await new Promise<DiscoveryAnalysisData | null>((resolve, reject) => {
@@ -154,6 +156,10 @@ export const discoveryAnalysisStorage = {
             return;
           }
           const key = cursor.key as number;
+          if (!isValidGitHubRepositoryId(key)) {
+            cursor.continue();
+            return;
+          }
           const raw = cursor.value as string;
           try {
             result.set(key, JSON.parse(raw) as DiscoveryAnalysisData);
@@ -177,7 +183,7 @@ export const discoveryAnalysisStorage = {
   },
 
   async deleteAnalysis(repoId: number): Promise<void> {
-    if (!canUseIndexedDB()) return;
+    if (!isValidGitHubRepositoryId(repoId) || !canUseIndexedDB()) return;
     try {
       const db = await withTimeout(openDb(), 3000, (lateDb) => lateDb.close());
       await new Promise<void>((resolve, reject) => {
@@ -206,9 +212,18 @@ export const discoveryAnalysisStorage = {
       try {
         return await new Promise<number>((resolve, reject) => {
           const tx = db.transaction(STORE_NAME, 'readonly');
-          const req = tx.objectStore(STORE_NAME).count();
+          const req = tx.objectStore(STORE_NAME).openCursor();
+          let validCount = 0;
 
-          req.onsuccess = () => resolve(req.result);
+          req.onsuccess = () => {
+            const cursor = req.result;
+            if (!cursor) {
+              resolve(validCount);
+              return;
+            }
+            if (isValidGitHubRepositoryId(cursor.key)) validCount++;
+            cursor.continue();
+          };
           req.onerror = () => reject(req.error);
           tx.onerror = () => reject(tx.error);
           tx.onabort = () => reject(tx.error ?? new Error('transaction aborted'));

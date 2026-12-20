@@ -5,6 +5,7 @@ import { Download, Upload, RefreshCw, CircleAlert, Clock } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
 import { IncludeKeysToggle } from './IncludeKeysToggle';
 import { useBackupActions } from '../../features/settings/hooks/useBackupActions';
+import { navigateToSettingsTab } from '../../utils/settingsNavigation';
 import {
   SettingsCard,
   SettingsDivider,
@@ -25,7 +26,22 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
   return (
     <SettingsPageStack>
       {!activeConfig && (
-        <SettingsNotice tone="warning" icon={<CircleAlert />}>
+        <SettingsNotice
+          tone="warning"
+          icon={<CircleAlert />}
+          role="alert"
+          action={
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => navigateToSettingsTab('webdav')}
+              className="whitespace-nowrap"
+            >
+              {t('backupPanel.configure-webdav')}
+            </Button>
+          }
+        >
           <p className="font-medium text-foreground">
             {t('backupPanel.please-configure-and-activate-webdav-service-fir')}
           </p>
@@ -36,7 +52,7 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
       )}
 
       <SettingsSection title={t('backupPanel.backup-restore')}>
-        <IncludeKeysToggle t={t} />
+        <IncludeKeysToggle t={t} disabled={!activeConfig} />
       </SettingsSection>
 
       <SettingsSection>

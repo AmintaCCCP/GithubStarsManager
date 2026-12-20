@@ -118,7 +118,10 @@
     "semantic-no-ai-config": "未配置 AI 服务，已回退关键词搜索",
     "semantic-fallback-toast": "AI 精选失败，已按词法命中排序",
     "semantic-empty-recall": "全网代码中未匹配到相关仓库，试试更具体的技术关键词",
-    "semantic-empty-ai": "AI 未找到相关仓库，可换个说法或补充技术关键词"
+    "semantic-empty-ai": "AI 未找到相关仓库，可换个说法或补充技术关键词",
+    "hydration-degraded-rate-limit": "无法加载实时 GitHub 元数据（已达 API 速率限制）。刷新前将隐藏星标数与简介。",
+    "hydration-degraded-api-error": "无法加载实时 GitHub 元数据。刷新前将隐藏星标数与简介。",
+    "hydration-partial": "部分实时 GitHub 元数据未能加载。受影响的仓库在刷新前将隐藏星标数与简介。"
   },
   "weeklyIssueModal": {
     "submission-v1": "投稿 #{{v1}}",

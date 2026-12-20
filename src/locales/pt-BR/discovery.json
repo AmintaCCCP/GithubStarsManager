@@ -118,7 +118,10 @@
     "semantic-no-ai-config": "Nenhum serviço de IA configurado, retornando à busca por palavras-chave",
     "semantic-fallback-toast": "A seleção por IA falhou, resultados ordenados por correspondências léxicas",
     "semantic-empty-recall": "Nenhum repositório correspondente encontrado no código público, tente palavras-chave técnicas mais específicas",
-    "semantic-empty-ai": "A IA não encontrou repositórios relevantes, tente reformular ou adicionar palavras-chave técnicas"
+    "semantic-empty-ai": "A IA não encontrou repositórios relevantes, tente reformular ou adicionar palavras-chave técnicas",
+    "hydration-degraded-rate-limit": "Não foi possível carregar os metadados ao vivo do GitHub (limite de taxa da API atingido). Estrelas e descrições ficam ocultas até atualizar.",
+    "hydration-degraded-api-error": "Não foi possível carregar os metadados ao vivo do GitHub. Estrelas e descrições ficam ocultas até atualizar.",
+    "hydration-partial": "Alguns metadados ao vivo do GitHub não puderam ser carregados. Os repositórios afetados ocultam estrelas e descrições até atualizar."
   },
   "weeklyIssueModal": {
     "submission-v1": "Contribuição #{{v1}}",

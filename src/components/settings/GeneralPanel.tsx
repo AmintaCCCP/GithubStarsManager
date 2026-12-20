@@ -53,13 +53,17 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({ t }) => {
             />
           </SettingsRow>
           <SettingsDivider />
-          <SettingsRow
-            icon={<Package />}
-            title={t('generalPanel.current-version-v-version', { version })}
-            description={t('generalPanel.check-if-a-new-version-is-available')}
-          >
-            <UpdateChecker />
-          </SettingsRow>
+          <UpdateChecker
+            renderRow={(trigger) => (
+              <SettingsRow
+                icon={<Package />}
+                title={t('generalPanel.current-version-v-version', { version })}
+                description={t('generalPanel.check-if-a-new-version-is-available')}
+              >
+                {trigger}
+              </SettingsRow>
+            )}
+          />
         </SettingsCard>
       </SettingsSection>
 

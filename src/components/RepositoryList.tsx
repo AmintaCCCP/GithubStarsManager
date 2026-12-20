@@ -215,25 +215,12 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     return sortRepositories(categoryRepositories, searchFilters.sortBy, searchFilters.sortOrder);
   }, [repositories, selectedCategory, allCategories, categoryMatchMode, searchFilters.query, searchFilters.sortBy, searchFilters.sortOrder, similarView?.active, isPreSorted]);
 
-  // 根据当前筛选的仓库中是否有AI分析内容来动态设置默认显示模式
+  // 根据当前筛选的仓库中是否有AI分析内容来派生有效显示模式（不覆写用户偏好）
   const hasAnalyzedRepos = useMemo(() => 
     filteredRepositories.some(repo => repo.analyzed_at && !repo.analysis_failed),
     [filteredRepositories]
   );
-  
-  // 当切换分类时，如果目标分类没有AI分析的仓库，自动切换到原始描述
-  // 注意：不要在搜索/过滤过程中触发，否则会误关用户的显示偏好
-  const prevHasAnalyzedRef = useRef(hasAnalyzedRepos);
-  const prevCategoryRefForAI = useRef(selectedCategory);
-  useEffect(() => {
-    const categoryChanged = prevCategoryRefForAI.current !== selectedCategory;
-    prevCategoryRefForAI.current = selectedCategory;
-    prevHasAnalyzedRef.current = hasAnalyzedRepos;
-
-    if (categoryChanged && !hasAnalyzedRepos && showAISummary) {
-      setShowAISummary(false);
-    }
-  }, [hasAnalyzedRepos, selectedCategory, showAISummary, setShowAISummary]);
+  const effectiveShowAISummary = hasAnalyzedRepos && showAISummary;
 
   const { rootFontSize, viewportWidth } = useViewportMetrics();
   const listContainerRef = useRef<HTMLDivElement | null>(null);
@@ -337,7 +324,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
 
   useEffect(() => {
     virtualizer.measure();
-  }, [virtualizer, repositoryViewMode, columns, showAISummary]);
+  }, [virtualizer, repositoryViewMode, columns, effectiveShowAISummary]);
 
   useEffect(() => {
     if (previousCategoryRef.current !== selectedCategory) {
@@ -907,14 +894,20 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
               <span id="repository-display-content-label" className="text-label-sm text-tertiary">
                 {t('repositoryList.display')}
               </span>
-              <RadioGroup aria-labelledby="repository-display-content-label" value={showAISummary ? 'ai' : 'original'} onValueChange={(value) => { if (value === 'ai' && !hasAnalyzedRepos) return; setShowAISummary(value === 'ai'); }} className="app-compact-radio-group flex items-center gap-3">
-                <label onClick={() => { if (hasAnalyzedRepos) setShowAISummary(true); }} className={`flex items-center gap-1.5 ${hasAnalyzedRepos ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'}`} title={hasAnalyzedRepos ? t('repositoryList.show-ai-generated-analysis-summary') : t('repositoryList.no-ai-analysis-content-available')}>
+              <RadioGroup aria-labelledby="repository-display-content-label" value={effectiveShowAISummary ? 'ai' : 'original'} onValueChange={(value) => {
+                const nextShowAISummary = value === 'ai';
+                // 无 AI 内容时的 Original 只是派生的有效值，不是用户改选；不要借此清掉用户偏好。
+                if (nextShowAISummary === effectiveShowAISummary) return;
+                if (nextShowAISummary && !hasAnalyzedRepos) return;
+                setShowAISummary(nextShowAISummary);
+              }} className="app-compact-radio-group flex items-center gap-3">
+                <label onClick={() => { if (hasAnalyzedRepos && !effectiveShowAISummary) setShowAISummary(true); }} className={`flex items-center gap-1.5 ${hasAnalyzedRepos ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'}`} title={hasAnalyzedRepos ? t('repositoryList.show-ai-generated-analysis-summary') : t('repositoryList.no-ai-analysis-content-available')}>
                   <RadioGroupItem value="ai" id="display-content-ai" aria-labelledby="display-content-ai-label" disabled={!hasAnalyzedRepos} />
-                  <span id="display-content-ai-label" className={`text-label font-medium ${showAISummary ? 'text-foreground' : 'text-secondary'}`}>{t('repositoryList.ai-analysis-2')}</span>
+                  <span id="display-content-ai-label" className={`text-label font-medium ${effectiveShowAISummary ? 'text-foreground' : 'text-secondary'}`}>{t('repositoryList.ai-analysis-2')}</span>
                 </label>
-                <label onClick={() => setShowAISummary(false)} className="flex cursor-pointer items-center gap-1.5" title={t('repositoryList.show-repository-original-description')}>
+                <label onClick={() => { if (effectiveShowAISummary) setShowAISummary(false); }} className="flex cursor-pointer items-center gap-1.5" title={t('repositoryList.show-repository-original-description')}>
                   <RadioGroupItem value="original" id="display-content-original" aria-labelledby="display-content-original-label" />
-                  <span id="display-content-original-label" className={`text-label font-medium ${!showAISummary ? 'text-foreground' : 'text-secondary'}`}>{t('repositoryList.original')}</span>
+                  <span id="display-content-original-label" className={`text-label font-medium ${!effectiveShowAISummary ? 'text-foreground' : 'text-secondary'}`}>{t('repositoryList.original')}</span>
                 </label>
               </RadioGroup>
             </div>
@@ -1025,7 +1018,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
                 >
                   <RepositoryCard
                     repository={repo}
-                    showAISummary={showAISummary}
+                    showAISummary={effectiveShowAISummary}
                     searchQuery={searchFilters.query}
                     isSelected={selectedRepoIds.has(repo.id)}
                     onSelect={handleSelectRepo}
@@ -1057,7 +1050,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
                   <RepositoryCard
                     key={repo.id}
                     repository={repo}
-                    showAISummary={showAISummary}
+                    showAISummary={effectiveShowAISummary}
                     searchQuery={searchFilters.query}
                     isSelected={selectedRepoIds.has(repo.id)}
                     onSelect={handleSelectRepo}

@@ -12,6 +12,7 @@ import { authMiddleware } from './middleware/auth.js';
 import { profileContextMiddleware } from './middleware/profileContext.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { logger, morganLoggerStream } from './services/logger.js';
+import { destroyProxyAgents } from './services/proxyService.js';
 import { mountStaticFrontend, resolveSpaIndexFile } from './services/staticFrontend.js';
 import { getDb, closeDb } from './db/connection.js';
 import { runMigrations } from './db/migrations.js';
@@ -304,6 +305,7 @@ function startServer(): void {
   const shutdown = () => {
     logger.info('server.shutdown', 'Shutting down...');
     server.close(() => {
+      destroyProxyAgents();
       closeDb();
       logger.info('server.shutdown', 'Server stopped');
       process.exit(0);

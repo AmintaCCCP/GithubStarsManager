@@ -47,7 +47,12 @@
     "enter-file-content": "أدخل محتوى الملف",
     "cancel": "إلغاء",
     "saving": "جارٍ الحفظ…",
-    "save": "حفظ"
+    "save": "حفظ",
+    "filename-required": "لا يمكن أن يكون اسم الملف فارغًا",
+    "file-content-required": "لا يمكن أن يكون محتوى الملف فارغًا",
+    "failed-to-create-gist": "فشل إنشاء Gist",
+    "failed-to-update-gist": "فشل تحديث Gist",
+    "retry": "إعادة المحاولة"
   },
   "gistView": {
     "library-label": "مكتبة Gist",

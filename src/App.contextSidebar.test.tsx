@@ -341,6 +341,9 @@ vi.mock('./components/UpdateNotificationBanner', () => ({ UpdateNotificationBann
 vi.mock('./components/ListsPushIndicator', () => ({ ListsPushIndicator: () => null }));
 
 import App from './App';
+import { TooltipProvider } from './components/ui/tooltip';
+
+const renderApp = () => render(<App />, { wrapper: TooltipProvider });
 
 const switchView = async (
   rerender: (ui: React.ReactElement) => void,
@@ -374,7 +377,7 @@ describe('App route-aware context sidebars', () => {
   });
 
   it('repositories 路由：唯一 repositories 侧栏，含分类管理与分类集合，不串台其他路由控件', async () => {
-    render(<App />);
+    renderApp();
 
     const sidebar = await screen.findByLabelText('仓库分类');
     expect(sidebar.getAttribute('data-context-sidebar')).toBe('repositories');
@@ -388,7 +391,7 @@ describe('App route-aware context sidebars', () => {
   });
 
   it('gists 路由：唯一 gists 侧栏，含 All/Starred/Mine，不串台仓库分类与其他路由控件', async () => {
-    const { rerender } = render(<App />);
+    const { rerender } = renderApp();
     await screen.findByLabelText('仓库分类');
     await switchView(rerender, 'gists');
 
@@ -402,7 +405,7 @@ describe('App route-aware context sidebars', () => {
   });
 
   it('subscription 路由：唯一 discovery 侧栏，含发现频道，不串台仓库分类与其他路由控件', async () => {
-    const { rerender } = render(<App />);
+    const { rerender } = renderApp();
     await screen.findByLabelText('仓库分类');
     await switchView(rerender, 'subscription');
 
@@ -414,7 +417,7 @@ describe('App route-aware context sidebars', () => {
   });
 
   it('releases 路由：唯一 releases 侧栏，含发布筛选且不串台仓库分类', async () => {
-    const { rerender } = render(<App />);
+    const { rerender } = renderApp();
     await screen.findByLabelText('仓库分类');
     await switchView(rerender, 'releases');
 
@@ -428,7 +431,7 @@ describe('App route-aware context sidebars', () => {
   });
 
   it('forks 路由：唯一 forks 侧栏，拥有者属于页面作用域且不串台仓库分类', async () => {
-    const { rerender } = render(<App />);
+    const { rerender } = renderApp();
     await screen.findByLabelText('仓库分类');
     await switchView(rerender, 'forks');
 
@@ -444,7 +447,7 @@ describe('App route-aware context sidebars', () => {
   });
 
   it('settings 路由：唯一 settings 侧栏，含设置标签且不串台仓库分类', async () => {
-    const { rerender } = render(<App />);
+    const { rerender } = renderApp();
     await screen.findByLabelText('仓库分类');
     await switchView(rerender, 'settings');
 
@@ -457,7 +460,7 @@ describe('App route-aware context sidebars', () => {
   });
 
   it('连续切换路由时上一路由的侧栏被卸载，不残留重复 data-context-sidebar', async () => {
-    const { rerender } = render(<App />);
+    const { rerender } = renderApp();
     await screen.findByLabelText('仓库分类');
     expect(document.querySelectorAll('[data-context-sidebar]')).toHaveLength(1);
 

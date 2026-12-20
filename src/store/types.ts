@@ -25,6 +25,7 @@ import type {
   UpdateNotification,
   AnalysisProgress,
   DiscoveryChannelId,
+  DiscoveryHydrationState,
   DiscoveryRepo,
   DiscoveryPlatform,
   ExternalFeedKind,
@@ -251,6 +252,7 @@ export interface AppActions {
   setDiscoveryLoading: (channel: DiscoveryChannelId, loading: boolean) => void;
   setDiscoveryLoadingMore: (channel: DiscoveryChannelId, loading: boolean) => void;
   setDiscoveryLoadMoreError: (channel: DiscoveryChannelId, error: string | null) => void;
+  setDiscoveryHydrationState: (channel: DiscoveryChannelId, state: DiscoveryHydrationState | null) => void;
   setDiscoveryRepos: (channel: DiscoveryChannelId, repos: DiscoveryRepo[], append?: boolean) => void;
   setDiscoveryLastRefresh: (channel: DiscoveryChannelId, timestamp: string) => void;
   updateDiscoveryRepo: (repo: DiscoveryRepo) => void;

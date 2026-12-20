@@ -361,4 +361,131 @@ describe('evaluateCurrentSystem — synthetic edge cases', () => {
     );
     expect(evaluation.matchesRelease).toBe(false);
   });
+
+  it('handles bitmask multi-platform and multi-architecture detection accurately', () => {
+    const multiPlatformZip = evaluate(
+      ['project-windows-linux-x64.zip'],
+      device('windows', 'x64'),
+    );
+    expect(multiPlatformZip.verdicts.get(0)).toMatchObject({
+      kind: 'unknown',
+      detail: 'filename declares multiple platforms (windows, linux)',
+    });
+
+    const multiPlatformDecisive = evaluate(
+      ['project-windows-linux-amd64.deb'],
+      device('linux', 'x64'),
+    );
+    expect(multiPlatformDecisive.verdicts.get(0)).toMatchObject({
+      kind: 'compatible',
+      platform: 'linux',
+      platformSource: 'extension',
+      architecture: 'x64',
+      confidence: 'high',
+    });
+
+    const multiArch = evaluate(
+      ['App-x64-arm64.dmg', 'App-linux-x86-x64-arm64.tar.gz'],
+      device('macos', 'arm64'),
+    );
+    expect(multiArch.verdicts.get(0)).toMatchObject({
+      kind: 'compatible',
+      platform: 'macos',
+      architecture: 'universal',
+      archSource: 'declared',
+      confidence: 'medium',
+    });
+
+    const macIntel = evaluate(['App-intel.dmg'], device('macos', 'x64'));
+    expect(macIntel.verdicts.get(0)).toMatchObject({
+      kind: 'compatible',
+      platform: 'macos',
+      architecture: 'x64',
+      archSource: 'declared',
+      confidence: 'high',
+    });
+
+    const macM4 = evaluate(['App-M4.dmg'], device('macos', 'arm64'));
+    expect(macM4.verdicts.get(0)).toMatchObject({
+      kind: 'compatible',
+      platform: 'macos',
+      architecture: 'arm64',
+      archSource: 'declared',
+      confidence: 'high',
+    });
+  });
+
+  it('parses compound and simple extensions accurately', () => {
+    const macCompound = evaluate(
+      ['MyApp-arm64.app.tar.gz', 'MyApp-arm64.app.zip', 'MyApp-macos-arm64.zip', 'MyApp-macos-arm64.gz'],
+      device('macos', 'arm64'),
+    );
+    expect(macCompound.verdicts.get(0)).toMatchObject({ kind: 'compatible', packageType: 'app-archive', platform: 'macos' });
+    expect(macCompound.verdicts.get(1)).toMatchObject({ kind: 'compatible', packageType: 'app-archive', platform: 'macos' });
+    expect(macCompound.verdicts.get(2)).toMatchObject({ kind: 'compatible', packageType: 'zip', platform: 'macos' });
+    expect(macCompound.verdicts.get(3)).toMatchObject({ kind: 'compatible', packageType: 'compressed-binary', platform: 'macos' });
+
+    const linuxCompound = evaluate(
+      [
+        'pkg-x86_64.pkg.tar.zst',
+        'pkg-x86_64.pkg.tar.xz',
+        'pkg-linux-x64.tar.gz',
+        'pkg-linux-x64.tar.xz',
+        'pkg-linux-x64.tar.bz2',
+        'pkg-linux-x64.tar.zst',
+        'pkg-linux-x64.xz',
+        'pkg-linux-x64.bz2',
+        'pkg-linux-x64.zst',
+      ],
+      device('linux', 'x64'),
+    );
+    expect(linuxCompound.verdicts.get(0)).toMatchObject({ kind: 'compatible', packageType: 'pacman', platform: 'linux' });
+    expect(linuxCompound.verdicts.get(1)).toMatchObject({ kind: 'compatible', packageType: 'pacman', platform: 'linux' });
+    expect(linuxCompound.verdicts.get(2)).toMatchObject({ kind: 'compatible', packageType: 'tar', platform: 'linux' });
+    expect(linuxCompound.verdicts.get(3)).toMatchObject({ kind: 'compatible', packageType: 'tar', platform: 'linux' });
+    expect(linuxCompound.verdicts.get(4)).toMatchObject({ kind: 'compatible', packageType: 'tar', platform: 'linux' });
+    expect(linuxCompound.verdicts.get(5)).toMatchObject({ kind: 'compatible', packageType: 'tar', platform: 'linux' });
+    expect(linuxCompound.verdicts.get(6)).toMatchObject({ kind: 'compatible', packageType: 'compressed-binary', platform: 'linux' });
+    expect(linuxCompound.verdicts.get(7)).toMatchObject({ kind: 'compatible', packageType: 'compressed-binary', platform: 'linux' });
+    expect(linuxCompound.verdicts.get(8)).toMatchObject({ kind: 'compatible', packageType: 'compressed-binary', platform: 'linux' });
+  });
+
+  it('preserves accuracy and isolated variants across bounded cache rollovers', () => {
+    const target = device('macos', 'arm64');
+    const hotName = 'HotApp-cli-arm64.dmg';
+    const plainName = 'PlainApp-arm64.dmg';
+
+    const first = evaluate([hotName, plainName], target);
+    const firstHot = first.verdicts.get(0);
+    const firstPlain = first.verdicts.get(1);
+    expect(firstHot).toMatchObject({ kind: 'compatible', variants: ['cli'] });
+    expect(firstPlain).toMatchObject({ kind: 'compatible', variants: [] });
+
+    // Mutating returned variants must not leak into cached entries.
+    if (firstHot?.kind === 'compatible') firstHot.variants.push('mutated');
+    if (firstPlain?.kind === 'compatible') firstPlain.variants.push('mutated');
+
+    // Fill past multiple cache generations (> 8,000 unique names).
+    for (let batch = 0; batch < 160; batch++) {
+      const names = Array.from({ length: 50 }, (_, idx) => `RolloverApp-${batch}-${idx}-arm64.dmg`);
+      const res = evaluate(names, target);
+      expect(res.orderedIndexes).toHaveLength(50);
+    }
+
+    const afterRollover = evaluate([hotName, plainName], target);
+    expect(afterRollover.verdicts.get(0)).toMatchObject({
+      kind: 'compatible',
+      platform: 'macos',
+      architecture: 'arm64',
+      variants: ['cli'],
+      detail: 'macOS; dmg; arm64',
+    });
+    expect(afterRollover.verdicts.get(1)).toMatchObject({
+      kind: 'compatible',
+      platform: 'macos',
+      architecture: 'arm64',
+      variants: [],
+      detail: 'macOS; dmg; arm64',
+    });
+  });
 });
