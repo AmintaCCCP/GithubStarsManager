@@ -66,6 +66,8 @@
     "hide-credential": "Ocultar credencial",
     "token-permissions-fine-warning-summary": "Tokens refinados limitam estrelas e listas de estrelas.",
     "token-permissions-switch-to-classic-short": "Mudar para Clássico",
-    "token-permissions-details": "Detalhes"
+    "token-permissions-details": "Detalhes",
+    "github-personal-access-token": "Token de acesso pessoal do GitHub",
+    "api-key": "Chave de API"
   }
 }

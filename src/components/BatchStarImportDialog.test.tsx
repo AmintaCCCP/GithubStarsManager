@@ -118,6 +118,16 @@ describe('BatchStarImportDialog', () => {
     expect(mocks.starSelected).not.toHaveBeenCalled();
   });
 
+  it('omits invalid history timestamps without throwing', async () => {
+    mocks.history = [{ text: 'corrupt timestamp', generatedAt: Number.NaN }];
+    const user = userEvent.setup();
+    render(<BatchStarImportDialog isOpen onClose={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'batchStar.history' }));
+    const entryButton = screen.getByRole('button', { name: /corrupt timestamp/ });
+    expect(entryButton).toBeInTheDocument();
+    expect(entryButton.querySelector('time')).toBeNull();
+  });
+
   it('allows editing the repository selection', async () => {
     const user = userEvent.setup();
     render(<BatchStarImportDialog isOpen onClose={vi.fn()} />);

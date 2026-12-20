@@ -42,6 +42,53 @@ const BANNED_COMPONENT_SERVICE_DYNAMIC_SELECTORS = BANNED_COMPONENT_SERVICES.map
   (name) => `ImportExpression > Literal[value=/\\/services\\/${name}$/]`,
 );
 
+const BANNED_DATE_FNS_LOCALE_IMPORT_PATTERN = {
+  group: ['date-fns/locale', 'date-fns/locale/*'],
+  message:
+    'Do not import date-fns/locale directly outside src/i18n/. Use getDateFnsLocale(language) from src/i18n/format.ts instead.',
+};
+
+const BANNED_DATE_FNS_LOCALE_DYNAMIC_SELECTOR = {
+  selector: "ImportExpression > Literal[value=/^date-fns\\/locale(\\/|$)/]",
+  message:
+    'Do not dynamically import() date-fns/locale outside src/i18n/. Use getDateFnsLocale(language) from src/i18n/format.ts instead.',
+};
+
+const BANNED_GITHUB_API_NEW_SELECTOR = {
+  selector: "NewExpression[callee.name='GitHubApiService']",
+  message:
+    'Build GitHub API clients with createGitHubApiService(token) from services/githubApiFactory so the route-mode setting (auto/backend/browser) applies. Direct construction skips backend proxying.',
+};
+
+const BANNED_BINARY_ZH_MESSAGE =
+  "Do not branch UI copy or formatting on binary language === 'zh' checks. Use useT/makeT translation keys or a documented adapter in src/i18n/ so all 11 locales stay in parity.";
+
+// Scoped to UI files only (legacy prompt templates in src/services/aiService.ts still branch on
+// language === 'zh'); scripts/check-i18n.cjs enforces these rules on diff-added lines across src/.
+const BANNED_UI_I18N_SYNTAX_SELECTORS = [
+  {
+    selector: "BinaryExpression[operator=/^[!=]==?$/][left.name='language'][right.value='zh']",
+    message: BANNED_BINARY_ZH_MESSAGE,
+  },
+  {
+    selector: "BinaryExpression[operator=/^[!=]==?$/][left.property.name='language'][right.value='zh']",
+    message: BANNED_BINARY_ZH_MESSAGE,
+  },
+  {
+    selector: "BinaryExpression[operator=/^[!=]==?$/][left.value='zh'][right.name='language']",
+    message: BANNED_BINARY_ZH_MESSAGE,
+  },
+  {
+    selector: "BinaryExpression[operator=/^[!=]==?$/][left.value='zh'][right.property.name='language']",
+    message: BANNED_BINARY_ZH_MESSAGE,
+  },
+  {
+    selector: "CallExpression[callee.property.name='toLocaleString'][arguments.length=0]",
+    message:
+      'Do not call bare .toLocaleString() without a locale. Use formatDate/formatNumber/getIntlLocale from src/i18n/format.ts instead.',
+  },
+];
+
 export default defineConfig([
   globalIgnores(['dist', 'server/dist']),
   {
@@ -86,7 +133,7 @@ export default defineConfig([
   },
   {
     extends: [js.configs.recommended],
-    files: ['scripts/**/*.mjs', '.github/ui-preview/**/*.mjs'],
+    files: ['*.js', 'scripts/**/*.mjs', '.github/ui-preview/**/*.mjs', 'cloudflare-worker/deploy.mjs'],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',
@@ -103,8 +150,40 @@ export default defineConfig([
     },
   },
   {
+    extends: [js.configs.recommended],
+    files: ['cloudflare-worker/worker.js'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: globals.serviceworker,
+    },
+  },
+  {
     extends: [js.configs.recommended, tseslint.configs.recommended],
-    files: ['server/src/**/*.ts'],
+    files: ['cloudflare-worker/src/**/*.ts'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: {
+        ...globals.serviceworker,
+        Vectorize: 'readonly',
+        VectorizeVector: 'readonly',
+      },
+    },
+    rules: {
+      // Re-enable no-undef (disabled by tseslint.configs.recommended) so Node-only
+      // or DOM-only globals fail lint in Cloudflare Worker code.
+      'no-undef': 'error',
+    },
+  },
+  {
+    extends: [js.configs.recommended, tseslint.configs.recommended],
+    files: [
+      'server/src/**/*.ts',
+      'server/tests/**/*.ts',
+      'server/scripts/**/*.ts',
+      'server/vitest.config.ts',
+    ],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',
@@ -121,18 +200,81 @@ export default defineConfig([
     },
   },
   {
+    extends: [js.configs.recommended, tseslint.configs.recommended],
+    files: ['tests/repository-chat-eval/**/*.ts'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: {
+        ...globals.node,
+        ...globals.browser,
+      },
+    },
+    rules: {
+      // Re-enable no-undef so undefined globals fail lint in evaluation tests.
+      'no-undef': 'error',
+    },
+  },
+  {
     /**
-     * Boundary rule for View components: no direct imports of business services, neither
-     * static nor dynamic. Tests are exempt so vi.mock('../services/...') in *.test.tsx
-     * stays legal.
-     *
-     * `no-restricted-imports` covers static `import ... from` / `export ... from`.
-     * `no-restricted-syntax` covers dynamic `import('...')` (ImportExpression), which
-     * no-restricted-imports does not inspect.
+     * Route-mode & i18n adapter rule for non-component source modules:
+     * - GitHub API clients must be built via createGitHubApiService()
+     * - date-fns/locale must only be imported inside src/i18n/
+     * Tests and core src/i18n/ adapters are exempt from the date-fns/locale ban;
+     * githubApiFactory.ts is exempt from the GitHubApiService constructor ban.
      */
-    // Covers the shared View tier (src/components/**) and feature-local view
-    // components (src/features/*/components/**), which are View tier per ADR 0001
-    // and must not import business services either.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: [
+      'src/i18n/**',
+      'src/**/*.test.{ts,tsx}',
+      'src/components/**/*.{ts,tsx}',
+      'src/features/*/components/**/*.{ts,tsx}',
+      'src/features/*/application/**/*.{ts,tsx}',
+      'src/App.tsx',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [BANNED_DATE_FNS_LOCALE_IMPORT_PATTERN],
+        },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        BANNED_GITHUB_API_NEW_SELECTOR,
+        BANNED_DATE_FNS_LOCALE_DYNAMIC_SELECTOR,
+      ],
+    },
+  },
+  {
+    /**
+     * Allow githubApiFactory.ts to construct GitHubApiService while still banning
+     * direct date-fns/locale imports.
+     */
+    files: ['src/services/githubApiFactory.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [BANNED_DATE_FNS_LOCALE_IMPORT_PATTERN],
+        },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        BANNED_DATE_FNS_LOCALE_DYNAMIC_SELECTOR,
+      ],
+    },
+  },
+  {
+    /**
+     * Boundary & i18n guardrail rule for View components and App shell:
+     * - No direct imports of business services (static or dynamic).
+     * - No direct date-fns/locale imports (use src/i18n/format.ts).
+     * - No binary language === 'zh' checks (use useT or src/i18n/ adapters).
+     * - No bare .toLocaleString() calls without a locale (use formatDate/formatNumber).
+     * - No direct new GitHubApiService(...).
+     * Tests are exempt so vi.mock('../services/...') in *.test.tsx stays legal.
+     */
     files: [
       'src/components/**/*.{ts,tsx}',
       'src/features/*/components/**/*.{ts,tsx}',
@@ -151,6 +293,7 @@ export default defineConfig([
               message:
                 'View components must not import business services directly. Move the call into a hook in src/features/.../hooks/** and import the hook instead. See docs/adr/0001-frontend-layering.md.',
             },
+            BANNED_DATE_FNS_LOCALE_IMPORT_PATTERN,
           ],
         },
       ],
@@ -161,28 +304,29 @@ export default defineConfig([
           message:
             'View components must not dynamically import() business services. Move the call into a hook in src/features/.../hooks/**. See docs/adr/0001-frontend-layering.md.',
         })),
+        BANNED_GITHUB_API_NEW_SELECTOR,
+        BANNED_DATE_FNS_LOCALE_DYNAMIC_SELECTOR,
+        ...BANNED_UI_I18N_SYNTAX_SELECTORS,
       ],
     },
   },
   {
     /**
-     * Route-mode rule: GitHub API clients must be built via createGitHubApiService()
-     * (services/githubApiFactory) so the route-mode preference (auto/backend/browser)
-     * attaches the backend proxy consistently. Direct `new GitHubApiService(...)`
-     * bypasses the factory and always calls api.github.com from the browser, which
-     * breaks login/sync in the fullstack deployment and ignores the route-mode
-     * setting. The factory itself and tests are exempt.
+     * App shell i18n guardrails (same i18n & route-mode rules as View components).
      */
-    files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/services/githubApiFactory.ts', 'src/**/*.test.{ts,tsx}'],
+    files: ['src/App.tsx'],
     rules: {
-      'no-restricted-syntax': [
+      'no-restricted-imports': [
         'error',
         {
-          selector: "NewExpression[callee.name='GitHubApiService']",
-          message:
-            'Build GitHub API clients with createGitHubApiService(token) from services/githubApiFactory so the route-mode setting (auto/backend/browser) applies. Direct construction skips backend proxying.',
+          patterns: [BANNED_DATE_FNS_LOCALE_IMPORT_PATTERN],
         },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        BANNED_GITHUB_API_NEW_SELECTOR,
+        BANNED_DATE_FNS_LOCALE_DYNAMIC_SELECTOR,
+        ...BANNED_UI_I18N_SYNTAX_SELECTORS,
       ],
     },
   },
@@ -219,6 +363,7 @@ export default defineConfig([
               message:
                 'Application command modules must not import the Store or any service. They are pure state transitions. See docs/adr/0001-frontend-layering.md.',
             },
+            BANNED_DATE_FNS_LOCALE_IMPORT_PATTERN,
           ],
         },
       ],
@@ -239,6 +384,8 @@ export default defineConfig([
           message:
             'Application command modules must not dynamically import() any service. They are pure state transitions. See docs/adr/0001-frontend-layering.md.',
         },
+        BANNED_GITHUB_API_NEW_SELECTOR,
+        BANNED_DATE_FNS_LOCALE_DYNAMIC_SELECTOR,
       ],
     },
   },

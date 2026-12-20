@@ -659,7 +659,7 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
                     ) : (
                       <>
                         <Languages className="size-3.5" />
-                        <span className="hidden sm:inline">{language === 'zh' ? t('readmeModal.translate-to-chinese') : t('readmeModal.translate-to-english')}</span>
+                        <span className="hidden sm:inline">{t('readmeModal.translate-to-target')}</span>
                       </>
                     )}
                   </Button>

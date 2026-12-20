@@ -475,6 +475,37 @@ describe('RepositoryCard view modes', () => {
     await waitFor(() => expect(screen.queryByText('provider rate limit')).not.toBeInTheDocument());
   });
 
+  it('falls back cleanly without crashing when analyzed_at is missing or invalid', () => {
+    const { rerender } = render(
+      <DialogProvider>
+        <TooltipProvider delayDuration={0}>
+          <RepositoryCard
+            repository={{ ...repository, analysis_failed: true, analyzed_at: 'not-a-date' }}
+            allCategories={[]}
+            viewMode="grid"
+          />
+        </TooltipProvider>
+      </DialogProvider>,
+    );
+
+    expect(screen.getByRole('button', { name: '分析失败' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'AI分析失败，点击AI按钮重新分析' })).toBeInTheDocument();
+
+    rerender(
+      <DialogProvider>
+        <TooltipProvider delayDuration={0}>
+          <RepositoryCard
+            repository={{ ...repository, analysis_failed: false, analyzed_at: 'not-a-date' }}
+            allCategories={[]}
+            viewMode="grid"
+          />
+        </TooltipProvider>
+      </DialogProvider>,
+    );
+
+    expect(screen.getByRole('button', { name: 'AI分析此仓库' })).toBeInTheDocument();
+  });
+
   it('emits a repository-chat intent from both grid and list controls without invoking a service', async () => {
     const user = userEvent.setup();
     const onAskRepository = vi.fn();

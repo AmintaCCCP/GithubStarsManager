@@ -93,7 +93,15 @@
     "unlock-categories": "카테고리 잠금 해제",
     "bulk-restore": "일괄 복원",
     "close-toolbar": "툴바 닫기",
-    "click-again-to-confirm-v1": "확인하려면 다시 클릭하세요.{{v1}}"
+    "click-again-to-confirm-v1": "확인하려면 다시 클릭하세요.{{v1}}",
+    "action-unstar": "스타 해제",
+    "action-categorize": "일괄 분류",
+    "action-ai-summary": "AI 요약",
+    "action-subscribe": "릴리스 구독",
+    "action-unsubscribe": "릴리스 구독 해제",
+    "action-lock-category": "카테고리 잠금",
+    "action-unlock-category": "카테고리 잠금 해제",
+    "action-restore": "일괄 복원"
   },
   "bulkCategorizeModal": {
     "categorization-failed": "분류 실패",
@@ -289,7 +297,8 @@
     "failed-to-load-selected-readme-please-try-again": "선택한 README를 로드하지 못했습니다. 나중에 다시 시도해 주세요.",
     "loading-readme": "추가 정보 로드 중…",
     "default-readme": "기본 읽어보기",
-    "cycle-font-size": "글꼴 크기 전환"
+    "cycle-font-size": "글꼴 크기 전환",
+    "translate-to-target": "한국어로 번역"
   },
   "scrollToBottom": {
     "scroll-to-bottom": "맨 아래로 스크롤"
@@ -520,7 +529,11 @@
     "what-s-new": "업데이트:",
     "download-now": "지금 다운로드",
     "later": "나중에 알림",
-    "dont-remind-again": "다시 표시 안 함"
+    "dont-remind-again": "다시 표시 안 함",
+    "error-network": "업데이트 서버에 연결할 수 없습니다. 인터넷 연결을 확인한 후 다시 시도해 주세요.",
+    "error-http": "업데이트 서버에서 오류가 반환되었습니다. 잠시 후 다시 시도해 주세요.",
+    "error-parse": "버전 파일이 올바르지 않아 업데이트 피드를 읽을 수 없습니다.",
+    "retry": "다시 시도"
   },
   "updateNotificationBanner": {
     "new-version-available": "새 버전이 발견되었습니다",
@@ -1022,7 +1035,28 @@
     "export-window-hour": "최근 1시간",
     "export-window-day": "최근 24시간",
     "export-window-all": "전체 기간",
-    "network-ledger": "네트워크 로그"
+    "network-ledger": "네트워크 로그",
+    "tab-general": "일반",
+    "tab-timing": "소요 시간 및 메모",
+    "tab-request-header": "요청 헤더",
+    "tab-request-body": "요청 본문",
+    "tab-response-header": "응답 헤더",
+    "tab-response-body": "응답 본문",
+    "event-sync": "저장소 동기화",
+    "event-ai-analysis": "AI 분석",
+    "event-ai-search": "AI 검색",
+    "event-github-api": "GitHub API",
+    "event-trending": "트렌드 새로고침",
+    "event-release": "릴리스 업데이트",
+    "event-fork": "포크 새로고침",
+    "event-workflow": "워크플로우 실행",
+    "event-backend-sync": "백엔드 동기화",
+    "event-webdav": "WebDAV 백업",
+    "event-update": "앱 업데이트",
+    "event-store": "데이터 저장소",
+    "event-app": "앱",
+    "event-error": "오류",
+    "event-other": "기타"
   },
   "generalPanel": {
     "general-settings": "일반 설정",
@@ -1498,7 +1532,20 @@
     "platform-mac-linux": "macOS / Linux: cloudflare-worker에서 ./deploy.sh 실행",
     "platform-windows": "Windows: cloudflare-worker에서 deploy.bat를 두 번 클릭하거나 .\\deploy.ps1 실행",
     "worker-url-conflict": "이 Vectorize Worker URL은 이미 {{account}} 계정에서 사용 중입니다. 이 계정에 독립된 Vectorize Worker URL을 배포해 주세요.",
-    "worker-url-unsaved": "인덱스를 빌드하기 전에 Worker URL을 저장하세요."
+    "worker-url-unsaved": "인덱스를 빌드하기 전에 Worker URL을 저장하세요.",
+    "detected-dimensions-hint": "{{model}}에서 {{dimensions}}차원을 감지했습니다",
+    "complete-setup-to-enable-indexing": "인덱싱을 활성화하려면 설정을 완료하세요",
+    "prereq-missing-api-url": "API URL 누락",
+    "prereq-missing-model-name": "모델 이름 누락",
+    "prereq-missing-api-key": "API 키 누락",
+    "prereq-missing-worker-url": "Worker URL 누락",
+    "prereq-missing-auth-token": "인증 토큰 누락",
+    "prereq-conflicting-worker-url": "Worker URL이 계정 {{account}}과(와) 충돌합니다",
+    "prereq-unsaved-changes": "저장되지 않은 변경 사항 저장",
+    "unsaved-changes": "저장되지 않은 변경 사항",
+    "all-changes-saved": "모든 변경 사항 저장됨",
+    "discard-changes": "변경 취소",
+    "save-changes": "변경 사항 저장"
   },
   "webDAVPanel": {
     "webdav-configuration": "WebDAV 구성",
@@ -1600,5 +1647,9 @@
     "profile-conflict-webdav-warning": "동기화된 WebDAV 설정이 다른 계정({{account}})과 충돌합니다. 백업 덮어쓰기를 방지하려면 별도의 하위 디렉터리를 사용하세요.",
     "profile-conflict-vector-warning": "동기화된 벡터 검색 Worker URL이 다른 계정({{account}})과 충돌합니다. 계정마다 별도의 Worker URL을 사용하세요.",
     "dismiss": "닫기"
+  },
+  "appShell": {
+    "loading": "불러오는 중…",
+    "sidebar-resizer": "사이드바 너비 조절"
   }
 }

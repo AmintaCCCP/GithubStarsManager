@@ -1,0 +1,394 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { VectorSearchSettings } from './VectorSearchSettings';
+import { useAppStore } from '../../store/useAppStore';
+import type { EmbeddingTestResult } from '../../features/settings/hooks/useVectorSearchActions';
+
+const mocks = vi.hoisted(() => ({
+  toast: vi.fn(),
+  confirm: vi.fn().mockResolvedValue(false),
+  testEmbedding: vi.fn(),
+  resetEmbeddingTest: vi.fn(),
+  testWorker: vi.fn(),
+  rebuildIndex: vi.fn(),
+  incrementalIndex: vi.fn(),
+  abortIndexing: vi.fn(),
+  findConflictingVectorProfile: vi.fn(),
+  incrementalTargetCount: 3,
+  testingEmbedding: false,
+  embeddingTestResult: null as EmbeddingTestResult | null,
+}));
+
+vi.mock('../../store/useAppStore', async (importOriginal) => importOriginal());
+
+vi.mock('../../hooks/useDialog', () => ({
+  useDialog: () => ({
+    toast: mocks.toast,
+    confirm: mocks.confirm,
+  }),
+}));
+
+vi.mock('../../features/settings/hooks/useVectorSearchActions', () => ({
+  useVectorSearchActions: () => ({
+    testingEmbedding: mocks.testingEmbedding,
+    embeddingTestResult: mocks.embeddingTestResult,
+    testingWorker: false,
+    workerTestResult: null,
+    incrementalTargetCount: mocks.incrementalTargetCount,
+    unindexedRepoCount: mocks.incrementalTargetCount,
+    testEmbedding: mocks.testEmbedding,
+    resetEmbeddingTest: mocks.resetEmbeddingTest,
+    testWorker: mocks.testWorker,
+    rebuildIndex: mocks.rebuildIndex,
+    incrementalIndex: mocks.incrementalIndex,
+    abortIndexing: mocks.abortIndexing,
+  }),
+}));
+
+vi.mock('../../services/profileStorage', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../services/profileStorage')>();
+  return {
+    ...actual,
+    findConflictingVectorProfile: (...args: Parameters<typeof actual.findConflictingVectorProfile>) =>
+      mocks.findConflictingVectorProfile(...args),
+  };
+});
+
+const t = (key: string, params?: Record<string, unknown>) => {
+  if (!params) return key;
+  const suffix = Object.entries(params)
+    .map(([k, v]) => `${k}=${String(v)}`)
+    .join(',');
+  return `${key}(${suffix})`;
+};
+
+const resetStore = (configured = false) => {
+  useAppStore.setState({
+    embeddingConfigs: configured
+      ? [
+          {
+            id: 'emb_saved',
+            name: 'openai Embedding',
+            apiType: 'openai',
+            baseUrl: 'https://api.openai.com',
+            apiKey: 'saved-key',
+            model: 'text-embedding-3-small',
+            dimensions: 1536,
+            isActive: true,
+          },
+        ]
+      : [],
+    activeEmbeddingConfig: configured ? 'emb_saved' : null,
+    vectorSearchConfig: {
+      enabled: true,
+      workerUrl: configured ? 'https://vector.example.workers.dev' : '',
+      authToken: configured ? 'saved-token' : '',
+      embeddingConfigId: configured ? 'emb_saved' : '',
+      indexMode: 'readme',
+      readmeMaxChars: 6000,
+      batchSize: 32,
+      embedConcurrency: 1,
+      searchThreshold: 0.35,
+      searchTopK: 30,
+      enableHyDE: true,
+      enableReranking: true,
+    },
+    vectorSearchStatus: undefined,
+    vectorIndexingState: {
+      isIndexing: false,
+      phase: null,
+      phaseDone: 0,
+      phaseTotal: 0,
+      result: null,
+    },
+  });
+};
+
+describe('VectorSearchSettings', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.testingEmbedding = false;
+    mocks.embeddingTestResult = null;
+    mocks.incrementalTargetCount = 3;
+    mocks.findConflictingVectorProfile.mockReturnValue(null);
+    mocks.testEmbedding.mockResolvedValue({ success: true, dimensions: 3072 });
+    resetStore(false);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('keeps Index Management at the top right after Vector Semantic Search and before Embedding Model Configuration', () => {
+    render(<VectorSearchSettings t={t} />);
+
+    const enableHeading = screen.getByText('vectorSearchSettings.vector-semantic-search');
+    const indexHeading = screen.getByText('vectorSearchSettings.index-management');
+    const embeddingHeading = screen.getByText('vectorSearchSettings.embedding-model-configuration');
+
+    expect(
+      enableHeading.compareDocumentPosition(indexHeading) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      indexHeading.compareDocumentPosition(embeddingHeading) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('disables Auto Detect when required fields are empty and allows Ollama without API key', async () => {
+    const user = userEvent.setup();
+    render(<VectorSearchSettings t={t} />);
+
+    const autoDetectButton = screen.getByRole('button', { name: /vectorSearchSettings\.auto-detect/ });
+    expect(autoDetectButton).toBeDisabled();
+
+    await user.type(screen.getByLabelText('vectorSearchSettings.api-url'), 'https://api.openai.com');
+    await user.type(screen.getByLabelText('vectorSearchSettings.model-name'), 'text-embedding-3-large');
+    // Still disabled for OpenAI without API key
+    expect(autoDetectButton).toBeDisabled();
+
+    // Switching to Ollama enables Auto Detect without an API key
+    await user.click(screen.getByRole('button', { name: 'vectorSearchSettings.api-type-ollama' }));
+    expect(autoDetectButton).toBeEnabled();
+
+    // Switching back to OpenAI disables it again until API key is entered
+    await user.click(screen.getByRole('button', { name: 'vectorSearchSettings.api-type-openai' }));
+    expect(autoDetectButton).toBeDisabled();
+
+    await user.type(screen.getByLabelText('vectorSearchSettings.api-key'), 'test-api-key');
+    expect(autoDetectButton).toBeEnabled();
+  });
+
+  it('probes live dimensions on Auto Detect, shows loading state, fills returned dimensions, and shows inline error on failure', async () => {
+    const user = userEvent.setup();
+    let resolveProbe!: (value: EmbeddingTestResult) => void;
+    mocks.testEmbedding.mockImplementationOnce(
+      () =>
+        new Promise<EmbeddingTestResult>((resolve) => {
+          resolveProbe = resolve;
+        }),
+    );
+
+    render(<VectorSearchSettings t={t} />);
+    await user.type(screen.getByLabelText('vectorSearchSettings.api-url'), 'https://api.openai.com');
+    await user.type(screen.getByLabelText('vectorSearchSettings.api-key'), 'test-api-key');
+    await user.type(screen.getByLabelText('vectorSearchSettings.model-name'), 'text-embedding-3-large');
+
+    const autoDetectButton = screen.getByRole('button', { name: /vectorSearchSettings\.auto-detect/ });
+    await user.click(autoDetectButton);
+
+    expect(mocks.testEmbedding).toHaveBeenCalledWith({
+      apiType: 'openai',
+      baseUrl: 'https://api.openai.com',
+      apiKey: 'test-api-key',
+      model: 'text-embedding-3-large',
+      dimensions: 1536,
+    });
+    // Loading state disables Auto Detect while probe is in flight
+    expect(autoDetectButton).toBeDisabled();
+
+    await act(async () => {
+      resolveProbe({ success: true, dimensions: 3072 });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('vectorSearchSettings.vector-dimensions')).toHaveValue(3072);
+    });
+    expect(
+      screen.getByText('vectorSearchSettings.detected-dimensions-hint(dimensions=3072,model=text-embedding-3-large)'),
+    ).toBeInTheDocument();
+
+    // Failure renders an inline error alert and preserves existing dimension
+    mocks.testEmbedding.mockResolvedValueOnce({
+      success: false,
+      dimensions: 0,
+      error: 'Model not found',
+    });
+    await user.click(autoDetectButton);
+
+    await waitFor(() => {
+      expect(
+        screen.getByText('vectorSearchSettings.connection-failed-detail(error=Model not found)'),
+      ).toBeInTheDocument();
+    });
+    expect(screen.getByLabelText('vectorSearchSettings.vector-dimensions')).toHaveValue(3072);
+  });
+
+  it('lists every missing prerequisite when indexing is disabled and gates indexing on saved config plus !isDirty', async () => {
+    const user = userEvent.setup();
+    render(<VectorSearchSettings t={t} />);
+
+    const rebuildBtn = screen.getByRole('button', { name: /vectorSearchSettings\.rebuild-vector-index/ });
+    const incrementalBtn = screen.getByRole('button', { name: /vectorSearchSettings\.incremental-index/ });
+    expect(rebuildBtn).toBeDisabled();
+    expect(incrementalBtn).toBeDisabled();
+
+    expect(screen.getByText('vectorSearchSettings.prereq-missing-api-url')).toBeInTheDocument();
+    expect(screen.getByText('vectorSearchSettings.prereq-missing-model-name')).toBeInTheDocument();
+    expect(screen.getByText('vectorSearchSettings.prereq-missing-api-key')).toBeInTheDocument();
+    expect(screen.getByText('vectorSearchSettings.prereq-missing-worker-url')).toBeInTheDocument();
+    expect(screen.getByText('vectorSearchSettings.prereq-missing-auth-token')).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('vectorSearchSettings.api-url'), 'https://api.openai.com');
+    await user.type(screen.getByLabelText('vectorSearchSettings.model-name'), 'text-embedding-3-large');
+    await user.type(screen.getByLabelText('vectorSearchSettings.api-key'), 'test-api-key');
+    await user.type(screen.getByLabelText('vectorSearchSettings.worker-url'), 'https://vector.example.workers.dev');
+    await user.type(screen.getByLabelText('vectorSearchSettings.auth-token'), 'worker-secret');
+
+    // All required fields are filled in draft, but still unsaved -> indexing stays disabled
+    expect(rebuildBtn).toBeDisabled();
+    expect(incrementalBtn).toBeDisabled();
+    expect(screen.queryByText('vectorSearchSettings.prereq-missing-api-url')).not.toBeInTheDocument();
+    expect(screen.getByText('vectorSearchSettings.prereq-unsaved-changes')).toBeInTheDocument();
+
+    // Unified save bar shows unsaved indicator and Save Changes
+    expect(screen.getByText('vectorSearchSettings.unsaved-changes')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'vectorSearchSettings.save-changes' }));
+
+    await waitFor(() => {
+      expect(rebuildBtn).toBeEnabled();
+      expect(incrementalBtn).toBeEnabled();
+    });
+    expect(screen.queryByText('vectorSearchSettings.complete-setup-to-enable-indexing')).not.toBeInTheDocument();
+
+    // Editing Worker URL again disables indexing and shows unsaved prerequisite until saved/discarded
+    await user.type(screen.getByLabelText('vectorSearchSettings.worker-url'), '/v2');
+    expect(rebuildBtn).toBeDisabled();
+    expect(incrementalBtn).toBeDisabled();
+    expect(screen.getByText('vectorSearchSettings.prereq-unsaved-changes')).toBeInTheDocument();
+
+    // Discarding restores saved state and re-enables indexing
+    await user.click(screen.getByRole('button', { name: 'vectorSearchSettings.discard-changes' }));
+    expect(rebuildBtn).toBeEnabled();
+    expect(incrementalBtn).toBeEnabled();
+  });
+
+  it('blocks saving and lists conflicting Worker URL in the prerequisite checklist', async () => {
+    const user = userEvent.setup();
+    resetStore(true);
+    mocks.findConflictingVectorProfile.mockImplementation((url: string) =>
+      url.includes('shared-worker') ? { id: 'p_other', login: 'other-user' } : null,
+    );
+
+    render(<VectorSearchSettings t={t} />);
+    const workerInput = screen.getByLabelText('vectorSearchSettings.worker-url');
+    await user.clear(workerInput);
+    await user.type(workerInput, 'https://shared-worker.workers.dev');
+
+    expect(
+      screen.getByText('vectorSearchSettings.prereq-conflicting-worker-url(account=other-user)'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /vectorSearchSettings\.rebuild-vector-index/ }),
+    ).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: 'vectorSearchSettings.save-changes' }));
+    expect(mocks.toast).toHaveBeenCalledWith(
+      'vectorSearchSettings.worker-url-conflict(account=other-user)',
+      'error',
+    );
+    expect(useAppStore.getState().vectorSearchConfig.workerUrl).toBe('https://vector.example.workers.dev');
+  });
+
+  it('unifies saving into a single bar and persists embedding, worker, and search parameters together', async () => {
+    const user = userEvent.setup();
+    resetStore(true);
+    render(<VectorSearchSettings t={t} />);
+
+    // Split save buttons are gone
+    expect(screen.queryByRole('button', { name: /vectorSearchSettings\.save-config/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /vectorSearchSettings\.save-index-config/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /vectorSearchSettings\.save-search-parameters/ })).not.toBeInTheDocument();
+
+    const saveButton = screen.getByRole('button', { name: 'vectorSearchSettings.save-changes' });
+    expect(saveButton).toBeDisabled();
+
+    await user.clear(screen.getByLabelText('vectorSearchSettings.model-name'));
+    await user.type(screen.getByLabelText('vectorSearchSettings.model-name'), 'text-embedding-3-large');
+    await user.click(screen.getByRole('button', { name: /vectorSearchSettings\.description/ }));
+    await user.click(screen.getByRole('switch', { name: 'vectorSearchSettings.hyde-query-preprocessing' }));
+
+    expect(saveButton).toBeEnabled();
+    await user.click(saveButton);
+
+    const state = useAppStore.getState();
+    expect(state.embeddingConfigs[0].model).toBe('text-embedding-3-large');
+    expect(state.vectorSearchConfig.indexMode).toBe('description');
+    expect(state.vectorSearchConfig.enableHyDE).toBe(false);
+    expect(saveButton).toBeDisabled();
+  });
+
+  it('clears pending save confirmation timer on unmount and on re-save', () => {
+    vi.useFakeTimers();
+    const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout');
+    resetStore(true);
+
+    const { unmount } = render(<VectorSearchSettings t={t} />);
+    const modelInput = screen.getByLabelText('vectorSearchSettings.model-name');
+
+    fireEvent.change(modelInput, { target: { value: 'text-embedding-3-large' } });
+    fireEvent.click(screen.getByRole('button', { name: 'vectorSearchSettings.save-changes' }));
+    expect(screen.getByText('vectorSearchSettings.saved')).toBeInTheDocument();
+
+    // Unmount immediately before the 2s confirmation timeout fires
+    unmount();
+    expect(clearTimeoutSpy).toHaveBeenCalled();
+
+    // Advancing timers should not throw or trigger state updates
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    clearTimeoutSpy.mockRestore();
+  });
+
+  it('ignores an in-flight Auto Detect result once a probe input changes', async () => {
+    const user = userEvent.setup();
+    let resolveProbe!: (value: EmbeddingTestResult) => void;
+    mocks.testEmbedding.mockImplementationOnce(
+      () =>
+        new Promise<EmbeddingTestResult>((resolve) => {
+          resolveProbe = resolve;
+        }),
+    );
+
+    render(<VectorSearchSettings t={t} />);
+    await user.type(screen.getByLabelText('vectorSearchSettings.api-url'), 'https://api.openai.com');
+    await user.type(screen.getByLabelText('vectorSearchSettings.api-key'), 'test-api-key');
+    await user.type(screen.getByLabelText('vectorSearchSettings.model-name'), 'text-embedding-3-large');
+
+    const autoDetectButton = screen.getByRole('button', { name: /vectorSearchSettings\.auto-detect/ });
+    await user.click(autoDetectButton);
+    expect(autoDetectButton).toBeDisabled();
+
+    // The model changes while the probe is still in flight.
+    await user.type(screen.getByLabelText('vectorSearchSettings.model-name'), '-v2');
+    expect(mocks.resetEmbeddingTest).toHaveBeenCalled();
+    // Invalidation must also release the loading gate so the new draft can be probed.
+    expect(autoDetectButton).toBeEnabled();
+
+    await act(async () => {
+      resolveProbe({ success: true, dimensions: 3072 });
+    });
+
+    expect(screen.getByLabelText('vectorSearchSettings.vector-dimensions')).toHaveValue(1536);
+    expect(screen.queryByText(/vectorSearchSettings\.detected-dimensions-hint/)).not.toBeInTheDocument();
+  });
+
+  it('hides a previous connection result when provider inputs change', async () => {
+    const user = userEvent.setup();
+    resetStore(true);
+    mocks.testEmbedding.mockResolvedValue({ success: true, dimensions: 3072 });
+    mocks.embeddingTestResult = { success: true, dimensions: 3072 };
+    render(<VectorSearchSettings t={t} />);
+
+    await user.click(screen.getByRole('button', { name: /vectorSearchSettings\.test-embedding-connection/ }));
+    expect(
+      screen.getByText('vectorSearchSettings.connection-successful-dimensions(dimensions=3072)'),
+    ).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('vectorSearchSettings.api-url'), '/v2');
+    expect(
+      screen.queryByText('vectorSearchSettings.connection-successful-dimensions(dimensions=3072)'),
+    ).not.toBeInTheDocument();
+  });
+});

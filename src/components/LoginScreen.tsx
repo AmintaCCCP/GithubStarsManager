@@ -17,6 +17,7 @@ import { Label } from './ui/label';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { APP_LANGUAGES, type AppLanguage } from '../i18n/languages';
+import { formatDate, parseValidDate } from '../i18n/format';
 import { GitHubTokenPermissions } from './GitHubTokenPermissions';
 import { cn } from '../lib/utils';
 
@@ -147,6 +148,7 @@ export const LoginScreen: React.FC = () => {
     .filter((value): value is string => typeof value === 'string')
     .sort();
   const cachedLastSync = lastSync ?? parkedLastSyncs[parkedLastSyncs.length - 1] ?? null;
+  const cachedLastSyncDate = parseValidDate(cachedLastSync);
 
   const isBusy = isLoading || isRetryingSync;
 
@@ -457,9 +459,9 @@ export const LoginScreen: React.FC = () => {
                         {t('loginScreen.cachedrepocount-repositories-cached', { cachedRepoCount: cachedRepoCount })}
                       </span>
                     </div>
-                    {cachedLastSync && (
+                    {cachedLastSyncDate && (
                       <p className="mt-1 pl-3.5 text-caption text-tertiary tabular-nums">
-                        {t('loginScreen.last-sync')} {new Date(cachedLastSync).toLocaleString()}
+                        {t('loginScreen.last-sync')} {formatDate(cachedLastSyncDate, language, { dateStyle: 'medium', timeStyle: 'short' })}
                       </p>
                     )}
                   </div>
@@ -496,7 +498,9 @@ export const LoginScreen: React.FC = () => {
                       htmlFor={loginMode === 'github' ? 'github-token' : backendStep === 'credentials' ? 'backend-api-key' : 'backend-github-token'}
                       className="text-label font-medium text-foreground"
                     >
-                      {loginMode === 'github' || backendStep === 'githubToken' ? 'GitHub Personal Access Token' : 'API Key'}
+                      {loginMode === 'github' || backendStep === 'githubToken'
+                        ? t('loginScreen.github-personal-access-token')
+                        : t('loginScreen.api-key')}
                     </Label>
                     <div className="relative">
                       <Key className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-tertiary" />

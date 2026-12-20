@@ -1,5 +1,6 @@
 
-import { getDateFnsLocale, getIntlLocale } from '../i18n/format';
+import { formatDate, getDateFnsLocale, getIntlLocale, parseValidDate } from '../i18n/format';
+import { getRepositoryDocsUrl } from '../i18n/externalLinks';
 import { useT, type TranslateFn } from '../i18n/useT';
 import type { AppLanguage } from '../i18n/languages';
 import React, { Suspense, useState, useRef, useEffect, useMemo, useCallback } from 'react';
@@ -933,16 +934,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
 
   // 展示平台：优先 release 资产/仓库元数据的确定性识别，无信号时回退 ai_platforms
   const displayPlatforms = useRepositoryPlatforms(repository);
-
-  // Convert GitHub URL to DeepWiki URL
-  const getDeepWikiUrl = (githubUrl: string) => {
-    return githubUrl.replace('github.com', 'deepwiki.com');
-  };
-
-  // Convert GitHub URL to Zread URL
-  const getZreadUrl = (fullName: string) => {
-    return `https://zread.ai/${fullName}`;
-  };
+  const docsUrl = getRepositoryDocsUrl(repository, language);
 
   // 使用 useMemo 缓存显示内容计算
   // 方案一：分离内容与状态指示，同时显示多个状态标签
@@ -1086,16 +1078,20 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
 
   // 使用 useMemo 缓存AI分析按钮提示文本
   const aiButtonTitle = useMemo(() => {
+    const analyzedDate = parseValidDate(repository.analyzed_at);
     if (repository.analysis_failed) {
-      const analyzeTime = new Date(repository.analyzed_at!).toLocaleString();
-      return t('repositoryCard.analysis-failed-on-analyzetime-click-to-retry', { analyzeTime: analyzeTime });
-    } else if (repository.analyzed_at) {
-      const analyzeTime = new Date(repository.analyzed_at).toLocaleString();
-      return t('repositoryCard.analyzed-on-analyzetime-click-to-re-analyze', { analyzeTime: analyzeTime });
+      if (analyzedDate) {
+        const analyzeTime = formatDate(analyzedDate, language, { dateStyle: 'medium', timeStyle: 'short' });
+        return t('repositoryCard.analysis-failed-on-analyzetime-click-to-retry', { analyzeTime });
+      }
+      return t('repositoryCard.analysis-failed');
+    } else if (analyzedDate) {
+      const analyzeTime = formatDate(analyzedDate, language, { dateStyle: 'medium', timeStyle: 'short' });
+      return t('repositoryCard.analyzed-on-analyzetime-click-to-re-analyze', { analyzeTime });
     } else {
       return t('repositoryCard.analyze-with-ai');
     }
-  }, [repository.analysis_failed, repository.analyzed_at, t]);
+  }, [repository.analysis_failed, repository.analyzed_at, language, t]);
 
   const dragStartPosRef = useRef<{ x: number; y: number } | null>(null);
   const isDraggingRef = useRef(false);
@@ -1393,7 +1389,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
                 onAskRepository={onAskRepository}
                 repository={repository}
                 language={language}
-                docsUrl={language === 'zh' ? getZreadUrl(repository.full_name) : getDeepWikiUrl(repository.html_url)}
+                docsUrl={docsUrl}
                 githubUrl={repository.html_url}
                 aiButtonTitle={aiButtonTitle}
                 isAnalyzing={isAnalyzing}
@@ -1500,7 +1496,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
           onAskRepository={onAskRepository}
           repository={repository}
           language={language}
-          docsUrl={language === 'zh' ? getZreadUrl(repository.full_name) : getDeepWikiUrl(repository.html_url)}
+          docsUrl={docsUrl}
           githubUrl={repository.html_url}
           aiButtonTitle={aiButtonTitle}
           isAnalyzing={isAnalyzing}
