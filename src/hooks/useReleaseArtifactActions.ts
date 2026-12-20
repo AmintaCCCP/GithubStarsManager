@@ -7,6 +7,7 @@ import { AIService } from '../services/aiService';
 import { hashReleaseBody, releaseSummaryCacheStorage } from '../services/releaseSummaryCacheStorage';
 import { useAppStore } from '../store/useAppStore';
 import { useDialog } from '../hooks/useDialog';
+import { requireActiveAIConfig } from '../utils/configGuards';
 
 export type ReleaseArtifactSummaryState = {
   status: 'idle' | 'loading' | 'done' | 'error';
@@ -199,12 +200,13 @@ export const useReleaseArtifactActions = (): ReleaseArtifactActions => {
 
       // 在进入 loading 态之前校验 activeConfig：force 重新生成时若缺少配置，
       // 只弹错而不擦除当前已展示的总结。
-      const activeConfig = aiConfigs.find((config) => config.id === activeAIConfig);
+      const activeConfig = requireActiveAIConfig({
+        aiConfigs,
+        activeAIConfig,
+        toast,
+        language,
+      });
       if (!activeConfig) {
-        toast(
-          t('useReleaseArtifactActions.please-configure-ai-service-in-settings-first'),
-          'error'
-        );
         return;
       }
 

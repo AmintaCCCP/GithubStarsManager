@@ -16,5 +16,13 @@
     "failed-to-load-organizations-please-check-github": "Не удалось загрузить список организаций. Проверьте разрешения токена GitHub.",
     "batch-sync-completed": "Пакетная синхронизация завершена: обновлено {{updated}} из {{total}} (ошибок: {{failed}}).",
     "batch-sync-cancelled": "Пакетная синхронизация отменена после {{completed}} из {{total}} репозиториев."
+  },
+  "configGuards": {
+    "ai-not-configured": "Сначала настройте сервис ИИ в настройках.",
+    "ai-key-invalid": "Не удалось расшифровать API-ключ сервиса ИИ или он пуст. Введите его заново и сохраните в настройках.",
+    "ai-config-incomplete": "Конфигурация сервиса ИИ неполная. Проверьте адрес API, API-ключ и название модели.",
+    "open-ai-settings": "Открыть настройки ИИ",
+    "webdav-not-configured": "Сначала настройте и активируйте сервис WebDAV.",
+    "configure-webdav": "Настроить WebDAV"
   }
 }

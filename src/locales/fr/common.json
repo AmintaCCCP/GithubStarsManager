@@ -16,5 +16,13 @@
     "failed-to-load-organizations-please-check-github": "La liste des organisations n'a pas pu être chargée. Veuillez vérifier les autorisations du jeton GitHub.",
     "batch-sync-completed": "Synchronisation groupée terminée : {{updated}} sur {{total}} mis à jour ({{failed}} échecs).",
     "batch-sync-cancelled": "Synchronisation groupée annulée après {{completed}} sur {{total}} dépôts."
+  },
+  "configGuards": {
+    "ai-not-configured": "Veuillez d'abord configurer le service IA dans les paramètres.",
+    "ai-key-invalid": "La clé API du service IA n'a pas pu être déchiffrée ou est vide. Veuillez la saisir à nouveau et l'enregistrer dans les paramètres.",
+    "ai-config-incomplete": "La configuration du service IA est incomplète. Vérifiez le point de terminaison API, la clé API et le nom du modèle.",
+    "open-ai-settings": "Ouvrir les paramètres IA",
+    "webdav-not-configured": "Veuillez d'abord configurer et activer le service WebDAV.",
+    "configure-webdav": "Configurer WebDAV"
   }
 }

@@ -11,6 +11,7 @@ import { useDialog } from '../../../hooks/useDialog';
 import { applyDiscoveryAnalysisFailure, applyDiscoveryAnalysisSuccess } from '../../repositories/application/discoveryRepoPatches';
 import { findIdentityMatch } from '../../../utils/repositoryIdentity';
 import { isArchivedRepository } from '../../../utils/repositoryHealth';
+import { requireActiveAIConfig } from '../../../utils/configGuards';
 
 export interface UseDiscoveryRepoActionsOptions {
   repo: DiscoveryRepo;
@@ -203,19 +204,13 @@ export const useDiscoveryRepoActions = ({ repo }: UseDiscoveryRepoActionsOptions
       return;
     }
 
-    const activeConfig = aiConfigs.find(c => c.id === activeAIConfig);
+    const activeConfig = requireActiveAIConfig({
+      aiConfigs,
+      activeAIConfig,
+      toast,
+      language,
+    });
     if (!activeConfig) {
-      toast(t('useDiscoveryRepoActions.please-configure-ai-service-in-settings-first'), 'error');
-      return;
-    }
-
-    if (activeConfig.apiKeyStatus === 'decrypt_failed' || activeConfig.apiKeyStatus === 'empty') {
-      toast(t('useDiscoveryRepoActions.the-ai-service-api-key-could-not-be-decrypted-or'), 'error');
-      return;
-    }
-
-    if (!activeConfig.baseUrl || !activeConfig.apiKey || !activeConfig.model) {
-      toast(t('useDiscoveryRepoActions.ai-service-configuration-is-incomplete-please-ch'), 'error');
       return;
     }
 

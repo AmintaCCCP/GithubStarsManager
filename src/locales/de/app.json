@@ -736,7 +736,8 @@
     "custom-categories": "Benutzerdefinierte Klassifizierung",
     "ai-service-configurations": "KI-Dienstkonfiguration",
     "webdav-configurations": "WebDAV-Konfiguration",
-    "release-subscriptions-sources-read-state": "Release-Abonnement, Quelle und Lesestatus"
+    "release-subscriptions-sources-read-state": "Release-Abonnement, Quelle und Lesestatus",
+    "configure-webdav": "WebDAV konfigurieren"
   },
   "categoryPanel": {
     "delete-custom-category": "Möchten Sie diese benutzerdefinierte Kategorie wirklich löschen?",

@@ -6,6 +6,7 @@ import type { AIConfig, WebDAVConfig } from '../../../types';
 import { useAppStore } from '../../../store/useAppStore';
 import { useDialog } from '../../../hooks/useDialog';
 import { WebDAVService } from '../../../services/webdavService';
+import { requireActiveWebDAVConfig } from '../../../utils/configGuards';
 
 export interface BackupActions {
   activeConfig: WebDAVConfig | undefined;
@@ -62,8 +63,11 @@ export const useBackupActions = (): BackupActions => {
   );
 
   const backup = useCallback(async () => {
-    if (!activeConfig) {
-      toast(t('useBackupActions.please-configure-and-activate-webdav-service-fir'), 'error');
+    const resolvedConfig = requireActiveWebDAVConfig({
+      activeConfig,
+      toast,
+    });
+    if (!resolvedConfig) {
       return;
     }
     setIsBackingUp(true);
@@ -99,7 +103,7 @@ export const useBackupActions = (): BackupActions => {
         version: '1.2',
       };
       const filename = `github-stars-backup-${new Date().toISOString().split('T')[0]}.json`;
-      const success = await new WebDAVService(activeConfig).uploadFile(filename, JSON.stringify(backupData, null, 2));
+      const success = await new WebDAVService(resolvedConfig).uploadFile(filename, JSON.stringify(backupData, null, 2));
       if (success) {
         state.setLastBackup(new Date().toISOString());
         toast(t('useBackupActions.data-backup-successful'), 'success');
@@ -116,8 +120,11 @@ export const useBackupActions = (): BackupActions => {
   }, [activeConfig, state, t, toast]);
 
   const restore = useCallback(async () => {
-    if (!activeConfig) {
-      toast(t('useBackupActions.please-configure-and-activate-webdav-service-fir'), 'error');
+    const resolvedConfig = requireActiveWebDAVConfig({
+      activeConfig,
+      toast,
+    });
+    if (!resolvedConfig) {
       return;
     }
     const confirmed = await confirm(
@@ -129,7 +136,7 @@ export const useBackupActions = (): BackupActions => {
 
     setIsRestoring(true);
     try {
-      const service = new WebDAVService(activeConfig);
+      const service = new WebDAVService(resolvedConfig);
       const files = await service.listFiles();
       const backupFiles = files.filter((file) => file.startsWith('github-stars-backup-'));
       if (backupFiles.length === 0) {

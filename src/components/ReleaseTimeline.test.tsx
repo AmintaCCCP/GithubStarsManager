@@ -177,7 +177,13 @@ const baseStoreState = () => ({
   setCurrentView: vi.fn(),
   rpcDownloadConfig: { enabled: false, host: '', secret: '' },
   backendApiSecret: '',
-  aiConfigs: [] as Array<{ id: string }>,
+  aiConfigs: [] as Array<{
+    id: string;
+    name?: string;
+    baseUrl?: string;
+    apiKey?: string;
+    model?: string;
+  }>,
   activeAIConfig: null as string | null,
   aiCacheSettings: {
     releaseSummary: { enabled: true, retentionDays: 30 },
@@ -1814,7 +1820,13 @@ describe('ReleaseTimeline collapsed-group unmounting and memoized ReleaseCard st
       releaseViewMode: 'list',
       releaseShowMode: 'all',
       releaseExpandedRepositories: new Set([repo.id]),
-      aiConfigs: [{ id: 'ai-config' }],
+      aiConfigs: [{
+        id: 'ai-config',
+        name: 'Test AI',
+        baseUrl: 'https://example.com/v1',
+        apiKey: 'ai-key',
+        model: 'ai-model',
+      }],
       activeAIConfig: 'ai-config',
       aiCacheSettings: {
         releaseSummary: { enabled: false, retentionDays: 30 },

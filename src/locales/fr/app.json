@@ -736,7 +736,8 @@
     "custom-categories": "Classement personnalisé",
     "ai-service-configurations": "Configuration du service IA",
     "webdav-configurations": "Configuration WebDAV",
-    "release-subscriptions-sources-read-state": "Libérer l'abonnement, la source et l'état de lecture"
+    "release-subscriptions-sources-read-state": "Libérer l'abonnement, la source et l'état de lecture",
+    "configure-webdav": "Configurer WebDAV"
   },
   "categoryPanel": {
     "delete-custom-category": "Êtes-vous sûr de vouloir supprimer cette catégorie personnalisée ?",

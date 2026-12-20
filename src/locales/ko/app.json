@@ -736,7 +736,8 @@
     "custom-categories": "맞춤 분류",
     "ai-service-configurations": "AI 서비스 구성",
     "webdav-configurations": "WebDAV 구성",
-    "release-subscriptions-sources-read-state": "릴리스 구독, 소스 및 읽기 상태"
+    "release-subscriptions-sources-read-state": "릴리스 구독, 소스 및 읽기 상태",
+    "configure-webdav": "WebDAV 설정"
   },
   "categoryPanel": {
     "delete-custom-category": "이 맞춤 카테고리를 삭제하시겠습니까?",

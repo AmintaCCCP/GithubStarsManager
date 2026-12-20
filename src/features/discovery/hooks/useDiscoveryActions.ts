@@ -22,6 +22,7 @@ import { AIAnalysisOptimizer } from '../../../services/aiAnalysisOptimizer';
 import { discoveryAnalysisStorage, type DiscoveryAnalysisData } from '../../../services/discoveryAnalysisStorage';
 import { isValidGitHubRepositoryId, matchesDiscoveryRepoIdentity } from '../../../utils/repositoryIdentity';
 import { buildCategoryHints, resolveCategoryAssignment } from '../../../utils/categoryUtils';
+import { requireActiveAIConfig } from '../../../utils/configGuards';
 import { getAllCategories } from '../../../store/useAppStore';
 import { useDialog } from '../../../hooks/useDialog';
 import { useAuthSessionGeneration } from '../../../hooks/useAuthSessionGeneration';
@@ -432,13 +433,13 @@ export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement
   const handleAnalyzePage = useCallback(async () => {
     const analysisState = latestStateRef.current;
     if (!analysisState.githubToken) return;
-    const activeConfig = analysisState.aiConfigs.find(config => config.id === analysisState.activeAIConfig);
+    const activeConfig = requireActiveAIConfig({
+      aiConfigs: analysisState.aiConfigs,
+      activeAIConfig: analysisState.activeAIConfig,
+      toast,
+      language: analysisState.language,
+    });
     if (!activeConfig) {
-      toast(t('useDiscoveryActions.please-configure-ai-service-in-settings-first'), 'error');
-      return;
-    }
-    if (activeConfig.apiKeyStatus === 'decrypt_failed' || activeConfig.apiKeyStatus === 'empty' || !activeConfig.baseUrl || !activeConfig.apiKey || !activeConfig.model) {
-      toast(t('useDiscoveryActions.ai-service-configuration-is-incomplete-please-ch'), 'error');
       return;
     }
     const pageRepos = analysisState.discoveryRepos[analysisState.selectedDiscoveryChannel] || [];
