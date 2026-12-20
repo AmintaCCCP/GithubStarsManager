@@ -248,7 +248,7 @@ describe('RepositoryCard view modes', () => {
     renderRepositoryCard('grid', { onAskRepository: vi.fn() });
 
     const actionRow = screen.getByTestId('grid-action-row');
-    expect(actionRow.firstElementChild).toHaveAttribute('title', '在GitHub上查看');
+    expect(actionRow.firstElementChild).toHaveAttribute('aria-label', '在GitHub上查看');
     expect(screen.queryByRole('button', { name: '问答此仓库' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '更多仓库操作' }));
     expect(screen.getByRole('menuitem', { name: '问答此仓库' })).toBeInTheDocument();
@@ -273,7 +273,11 @@ describe('RepositoryCard view modes', () => {
       window.dispatchEvent(new Event('resize'));
     });
 
-    expect(Array.from(actionRow.children).slice(0, 4).map((element) => element.getAttribute('title'))).toEqual([
+    expect(
+      Array.from(actionRow.children)
+        .slice(0, 4)
+        .map((element) => element.getAttribute('aria-label') ?? element.querySelector('[aria-label]')?.getAttribute('aria-label')),
+    ).toEqual([
       '编辑仓库信息', '在GitHub上查看', 'AI分析此仓库', '问答此仓库',
     ]);
     await user.click(screen.getByRole('button', { name: '更多仓库操作' }));
@@ -291,8 +295,8 @@ describe('RepositoryCard view modes', () => {
     expect(lastPushed).not.toHaveClass('group-hover:opacity-0');
     expect(screen.getByTestId('list-action-row')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '编辑仓库信息' })).toBeInTheDocument();
-    expect(screen.getByTitle('AI分析此仓库')).toBeInTheDocument();
-    expect(screen.getByTitle('取消订阅发布')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'AI分析此仓库' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '取消订阅发布' })).toBeInTheDocument();
     expect(screen.getByText('test')).toBeInTheDocument();
     expect(screen.getByText('TypeScript')).toBeInTheDocument();
 
@@ -383,8 +387,8 @@ describe('RepositoryCard view modes', () => {
     const user = userEvent.setup();
     renderRepositoryCard('grid');
 
-    await user.click(screen.getByTitle('AI分析此仓库'));
-    expect(screen.queryByTitle('取消 Star')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'AI分析此仓库' }));
+    expect(screen.queryByRole('button', { name: '取消 Star' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '更多仓库操作' }));
     expect(screen.getAllByRole('menuitem').at(-1)).toHaveTextContent('取消 Star');
     await user.click(screen.getByRole('menuitem', { name: '取消 Star' }));
@@ -418,16 +422,57 @@ describe('RepositoryCard view modes', () => {
     expect(screen.queryByTestId('readme-modal')).not.toBeInTheDocument();
   });
 
-  it('shows the customized edit tooltip in grid mode', () => {
+  it('shows the customized edit tooltip in grid mode', async () => {
+    const user = userEvent.setup();
     render(
       <DialogProvider>
-        <TooltipProvider>
+        <TooltipProvider delayDuration={0}>
           <RepositoryCard repository={{ ...repository, custom_description: 'My summary' }} allCategories={[]} viewMode="grid" />
         </TooltipProvider>
       </DialogProvider>,
     );
 
-    expect(screen.getByTitle('已自定义，编辑仓库信息')).toBeInTheDocument();
+    const editButton = screen.getByRole('button', { name: '已自定义，编辑仓库信息' });
+    expect(editButton).toBeInTheDocument();
+    expect(editButton).not.toHaveAttribute('title');
+    await user.hover(editButton.parentElement as HTMLElement);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('已自定义，编辑仓库信息');
+  });
+
+  it('opens the AI analysis failure help via click and keyboard and closes with Escape', async () => {
+    const user = userEvent.setup();
+    render(
+      <DialogProvider>
+        <TooltipProvider delayDuration={0}>
+          <RepositoryCard
+            repository={{ ...repository, analysis_failed: true, analysis_error: 'provider rate limit' }}
+            allCategories={[]}
+            viewMode="grid"
+          />
+        </TooltipProvider>
+      </DialogProvider>,
+    );
+
+    const helpButton = screen.getByRole('button', { name: 'AI分析失败，点击AI按钮重新分析' });
+    expect(helpButton).toBeInTheDocument();
+
+    await user.hover(helpButton);
+    expect(screen.queryByText('provider rate limit')).not.toBeInTheDocument();
+
+    helpButton.focus();
+    expect(helpButton).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByText('provider rate limit')).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByText('provider rate limit')).not.toBeInTheDocument();
+
+    await user.click(helpButton);
+    expect(await screen.findByText('provider rate limit')).toBeInTheDocument();
+    await act(async () => {
+      await user.click(document.body);
+    });
+    await waitFor(() => expect(screen.queryByText('provider rate limit')).not.toBeInTheDocument());
   });
 
   it('emits a repository-chat intent from both grid and list controls without invoking a service', async () => {
@@ -449,7 +494,7 @@ describe('RepositoryCard view modes', () => {
     renderRepositoryCard('grid');
 
     const releaseButton = screen.getByRole('button', { name: '查看 Release' });
-    const zreadLink = screen.getByTitle('在Zread中查看');
+    const zreadLink = screen.getByRole('link', { name: '在Zread中查看' });
     expect(releaseButton.compareDocumentPosition(zreadLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     await user.click(releaseButton);
@@ -492,7 +537,7 @@ describe('RepositoryCard view modes', () => {
     const { container } = renderRepositoryCard('grid');
     const card = container.firstElementChild as HTMLElement;
 
-    await user.click(screen.getByTitle('编辑仓库信息'));
+    await user.click(screen.getByRole('button', { name: '编辑仓库信息' }));
     const editModal = await screen.findByTestId('repository-edit-modal');
 
     await act(async () => {
@@ -507,10 +552,10 @@ describe('RepositoryCard view modes', () => {
     renderRepositoryCard('grid', { onAskRepository: vi.fn() });
 
     expect(screen.getByRole('button', { name: '更多仓库操作' })).toBeInTheDocument();
-    expect(screen.getByTitle('AI分析此仓库')).toBeInTheDocument();
-    expect(screen.getByTitle('问答此仓库')).toBeInTheDocument();
-    expect(screen.getByTitle('取消订阅发布')).toBeInTheDocument();
-    expect(screen.getByTitle('编辑仓库信息')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'AI分析此仓库' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '问答此仓库' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '取消订阅发布' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '编辑仓库信息' })).toBeInTheDocument();
 
     const actionRow = screen.getByTestId('grid-action-row');
     expect(actionRow).toHaveClass('w-full', 'justify-start', 'overflow-hidden');
@@ -523,7 +568,7 @@ describe('RepositoryCard view modes', () => {
     actionMocks.actions.isFindingSimilar = true;
     renderRepositoryCard('grid', { onAskRepository: vi.fn() });
 
-    expect(screen.getByTitle('查找相似仓库')).toHaveClass('opacity-100', 'pointer-events-auto');
+    expect(screen.getByRole('button', { name: '查找相似仓库' })).toHaveClass('opacity-100', 'pointer-events-auto');
     expect(screen.getByText(/最近提交/)).toHaveClass('invisible');
   });
 
@@ -537,7 +582,7 @@ describe('RepositoryCard view modes', () => {
       window.dispatchEvent(new Event('resize'));
     });
 
-    expect(screen.queryByTitle('在Zread中查看')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '在Zread中查看' })).not.toBeInTheDocument();
     const moreActions = screen.getByRole('button', { name: '更多仓库操作' });
     await user.click(moreActions);
 
@@ -561,8 +606,8 @@ describe('RepositoryCard view modes', () => {
       window.dispatchEvent(new Event('resize'));
     });
 
-    expect(screen.getByTitle('在Zread中查看')).toBeInTheDocument();
-    expect(screen.getByTitle('在GitHub上查看')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '在Zread中查看' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '在GitHub上查看' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '更多仓库操作' })).toBeInTheDocument();
   });
 
@@ -577,17 +622,17 @@ describe('RepositoryCard view modes', () => {
     });
 
     // 250px at a 20px root fits 6 slots, so one slot stays reserved for More.
-    expect(screen.getByTitle('查看 Release')).toBeInTheDocument();
-    expect(screen.queryByTitle('在Zread中查看')).not.toBeInTheDocument();
-    expect(screen.queryByTitle('在GitHub上查看')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '查看 Release' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '在Zread中查看' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '在GitHub上查看' })).not.toBeInTheDocument();
 
     document.documentElement.style.fontSize = '16px';
     await act(async () => {
       await Promise.resolve();
     });
 
-    expect(screen.getByTitle('在Zread中查看')).toBeInTheDocument();
-    expect(screen.getByTitle('在GitHub上查看')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '在Zread中查看' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '在GitHub上查看' })).toBeInTheDocument();
   });
 
   it('collapses trailing list actions into a more-actions menu when the row is narrow', async () => {
@@ -600,7 +645,7 @@ describe('RepositoryCard view modes', () => {
       window.dispatchEvent(new Event('resize'));
     });
 
-    expect(screen.queryByTitle('在Zread中查看')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '在Zread中查看' })).not.toBeInTheDocument();
     const moreActions = screen.getByRole('button', { name: '更多仓库操作' });
     await user.click(moreActions);
 
@@ -620,7 +665,7 @@ describe('RepositoryCard view modes', () => {
     });
 
     expect(screen.getByRole('button', { name: '更多仓库操作' })).toBeInTheDocument();
-    expect(screen.queryByTitle('取消 Star')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '取消 Star' })).not.toBeInTheDocument();
   });
 
   it('keeps the plugin page dialog after the card menu closes', async () => {
@@ -1046,7 +1091,7 @@ describe('RepositoryCard interactive-element click exemption (issue #353)', () =
     });
 
     // fireEvent.click 返回 false 表示事件被 preventDefault 取消
-    expect(fireEvent.click(screen.getByTitle('在GitHub上查看'))).toBe(true);
+    expect(fireEvent.click(screen.getByRole('link', { name: '在GitHub上查看' }))).toBe(true);
     expect(screen.queryByTestId('readme-modal')).not.toBeInTheDocument();
 
     act(() => {
@@ -1073,14 +1118,14 @@ describe('RepositoryCard interactive-element click exemption (issue #353)', () =
     const user = userEvent.setup();
     renderRepositoryCard('grid');
 
-    await user.click(screen.getByTitle('编辑仓库信息'));
+    await user.click(screen.getByRole('button', { name: '编辑仓库信息' }));
     const editModal = await screen.findByTestId('repository-edit-modal');
 
     // onOutsideDismiss 记录 dismiss 时间戳后，250ms 窗口内点击链接不被吞
     // （真实弹窗由 Radix 关闭；mock 无关闭机制，不影响时间窗语义）
     await act(async () => {
       fireEvent.pointerDown(editModal);
-      expect(fireEvent.click(screen.getByTitle('在GitHub上查看'))).toBe(true);
+      expect(fireEvent.click(screen.getByRole('link', { name: '在GitHub上查看' }))).toBe(true);
     });
   });
 });
@@ -1114,7 +1159,7 @@ describe('RepositoryCard touch-drag click suppression (CodeRabbit #355)', () => 
     fireEvent.touchEnd(handle, { touches: [] });
     fireEvent.mouseMove(document.body);
 
-    expect(fireEvent.click(screen.getByTitle('在GitHub上查看'))).toBe(true);
+    expect(fireEvent.click(screen.getByRole('link', { name: '在GitHub上查看' }))).toBe(true);
   });
 });
 
@@ -1313,12 +1358,12 @@ describe('RepositoryCard release subscription presentation', () => {
 });
 
 describe('RepositoryCard archived unstar guard', () => {
-  it('disables the Unstar menu item with title and visible hint when archived in grid and list modes', async () => {
+  it('disables the Unstar menu item with Radix tooltip and visible hint when archived in grid and list modes', async () => {
     const user = userEvent.setup();
     actionMocks.actions.isArchived = true;
     const { rerender } = render(
       <DialogProvider>
-        <TooltipProvider>
+        <TooltipProvider delayDuration={0}>
           <RepositoryCard repository={{ ...repository, archived: true }} allCategories={[]} viewMode="grid" />
         </TooltipProvider>
       </DialogProvider>,
@@ -1328,13 +1373,13 @@ describe('RepositoryCard archived unstar guard', () => {
     const unstarItemGrid = screen.getByRole('menuitem', { name: '取消 Star' });
     expect(unstarItemGrid).toHaveAttribute('aria-disabled', 'true');
     expect(unstarItemGrid).toHaveAttribute('data-disabled');
-    expect(unstarItemGrid).toHaveAttribute('title', '已归档仓库无法取消 Star（GitHub 限制）');
+    expect(unstarItemGrid).not.toHaveAttribute('title');
     expect(screen.getByText('已归档仓库无法取消 Star（GitHub 限制）')).toBeInTheDocument();
 
     await user.keyboard('{Escape}');
     rerender(
       <DialogProvider>
-        <TooltipProvider>
+        <TooltipProvider delayDuration={0}>
           <RepositoryCard repository={{ ...repository, archived: true }} allCategories={[]} viewMode="list" />
         </TooltipProvider>
       </DialogProvider>,
@@ -1343,7 +1388,7 @@ describe('RepositoryCard archived unstar guard', () => {
     await user.click(screen.getByRole('button', { name: '更多仓库操作' }));
     const unstarItemList = screen.getByRole('menuitem', { name: '取消 Star' });
     expect(unstarItemList).toHaveAttribute('aria-disabled', 'true');
-    expect(unstarItemList).toHaveAttribute('title', '已归档仓库无法取消 Star（GitHub 限制）');
+    expect(unstarItemList).not.toHaveAttribute('title');
     expect(screen.getByText('已归档仓库无法取消 Star（GitHub 限制）')).toBeInTheDocument();
     expect(actionMocks.actions.unstar).not.toHaveBeenCalled();
   });
@@ -1371,5 +1416,22 @@ describe('RepositoryCard archived unstar guard', () => {
     await user.click(screen.getByRole('button', { name: '更多仓库操作' }));
     expect(screen.getByRole('menuitem', { name: '取消 Star' })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByText('已归档仓库无法取消 Star（GitHub 限制）')).toBeInTheDocument();
+  });
+});
+
+describe('RepositoryCard footer typography', () => {
+  it.each(['grid', 'list'] as const)('omits leading-none on the card footer wrapper in %s mode so timestamp descenders are not clipped', (viewMode) => {
+    const { container } = renderRepositoryCard(viewMode);
+
+    const footer = container.querySelector('.app-repository-card-footer');
+    expect(footer).not.toBeNull();
+    expect(footer).toHaveClass('text-label-sm');
+
+    const footerInner = footer?.firstElementChild as HTMLElement | null;
+    expect(footerInner).not.toBeNull();
+    expect(footerInner).not.toHaveClass('leading-none');
+
+    const timestamp = footerInner?.querySelector('span.truncate');
+    expect(timestamp).not.toBeNull();
   });
 });

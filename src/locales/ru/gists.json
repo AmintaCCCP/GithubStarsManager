@@ -47,7 +47,12 @@
     "enter-file-content": "Введите содержимое файла",
     "cancel": "Отмена",
     "saving": "Сохранение…",
-    "save": "сохранять"
+    "save": "сохранять",
+    "filename-required": "Имя файла не может быть пустым",
+    "file-content-required": "Содержимое файла не может быть пустым",
+    "failed-to-create-gist": "Не удалось создать Gist",
+    "failed-to-update-gist": "Не удалось обновить Gist",
+    "retry": "Повторить"
   },
   "gistView": {
     "gist-access-requires-the-gist-scope": "Для доступа к Gist требуются разрешения Gist",

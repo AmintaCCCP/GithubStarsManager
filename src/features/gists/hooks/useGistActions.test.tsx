@@ -13,6 +13,8 @@ const mocks = vi.hoisted(() => ({
   unstarGist: vi.fn(),
   deleteGist: vi.fn(),
   getGistFileRaw: vi.fn(),
+  createGist: vi.fn(),
+  updateGist: vi.fn(),
   analyzeGist: vi.fn(),
   searchGistsWithReranking: vi.fn(),
 }));
@@ -36,6 +38,8 @@ vi.mock('../../../services/githubApiFactory', () => ({
     unstarGist: mocks.unstarGist,
     deleteGist: mocks.deleteGist,
     getGistFileRaw: mocks.getGistFileRaw,
+    createGist: mocks.createGist,
+    updateGist: mocks.updateGist,
   }),
 }));
 
@@ -299,6 +303,111 @@ describe('useGistActions card actions', () => {
         await expect(result.current.fetchGistFileRaw('https://raw.example/x', controller.signal)).resolves.toBe('file body');
       });
       expect(mocks.getGistFileRaw).toHaveBeenCalledWith('https://raw.example/x', controller.signal);
+    });
+  });
+
+  describe('submitGist', () => {
+    it('returns a localized missing-token error without calling the API when githubToken is absent', async () => {
+      storeState.githubToken = null;
+      const { result } = renderHook(() => useGistActions());
+      let submitResult: Awaited<ReturnType<typeof result.current.submitGist>> | undefined;
+      await act(async () => {
+        submitResult = await result.current.submitGist(
+          { description: 'New', public: false, files: [{ filename: 'a.ts', content: '1' }] },
+          null,
+        );
+      });
+
+      expect(submitResult).toEqual({
+        ok: false,
+        error: 'GitHub token 未找到，请重新登录。',
+      });
+      expect(mocks.createGist).not.toHaveBeenCalled();
+      expect(mocks.updateGist).not.toHaveBeenCalled();
+      expect(storeState.updateGist).not.toHaveBeenCalled();
+    });
+
+    it('creates a gist, updates the store, shows a success toast, and returns ok: true', async () => {
+      mocks.createGist.mockResolvedValue(gist);
+      const { result } = renderHook(() => useGistActions());
+      let submitResult: Awaited<ReturnType<typeof result.current.submitGist>> | undefined;
+      await act(async () => {
+        submitResult = await result.current.submitGist(
+          { description: 'A gist', public: true, files: [{ filename: 'a.ts', content: 'const a = 1;' }] },
+          null,
+        );
+      });
+
+      expect(submitResult).toEqual({ ok: true });
+      expect(mocks.createGist).toHaveBeenCalledTimes(1);
+      expect(storeState.updateGist).toHaveBeenCalledWith(expect.objectContaining({
+        id: 'gist-1',
+        last_edited: expect.any(String),
+      }));
+      expect(mocks.toast).toHaveBeenCalledWith('Gist 已创建', 'success');
+    });
+
+    it('updates an existing gist, updates the store, shows a success toast, and returns ok: true', async () => {
+      mocks.updateGist.mockResolvedValue({ ...gist, description: 'Updated' });
+      const { result } = renderHook(() => useGistActions());
+      let submitResult: Awaited<ReturnType<typeof result.current.submitGist>> | undefined;
+      await act(async () => {
+        submitResult = await result.current.submitGist(
+          { description: 'Updated', files: [{ filename: 'a.ts', previousFilename: 'a.ts', content: 'const a = 2;' }] },
+          gist,
+        );
+      });
+
+      expect(submitResult).toEqual({ ok: true });
+      expect(mocks.updateGist).toHaveBeenCalledWith(
+        'gist-1',
+        { description: 'Updated', files: [{ filename: 'a.ts', previousFilename: 'a.ts', content: 'const a = 2;' }] },
+        gist,
+      );
+      expect(storeState.updateGist).toHaveBeenCalledWith(expect.objectContaining({
+        id: 'gist-1',
+        description: 'Updated',
+        last_edited: expect.any(String),
+      }));
+      expect(mocks.toast).toHaveBeenCalledWith('Gist 已更新', 'success');
+    });
+
+    it('returns a localized create failure result without throwing or updating the store', async () => {
+      mocks.createGist.mockRejectedValue(new Error('Network down'));
+      const { result } = renderHook(() => useGistActions());
+      let submitResult: Awaited<ReturnType<typeof result.current.submitGist>> | undefined;
+      await act(async () => {
+        submitResult = await result.current.submitGist(
+          { description: 'New', public: false, files: [{ filename: 'a.ts', content: '1' }] },
+          null,
+        );
+      });
+
+      expect(submitResult).toEqual({
+        ok: false,
+        error: 'Gist 创建失败：Network down',
+      });
+      expect(storeState.updateGist).not.toHaveBeenCalled();
+      expect(mocks.toast).not.toHaveBeenCalled();
+    });
+
+    it('returns a localized update failure result with permission guidance on 403 errors', async () => {
+      mocks.updateGist.mockRejectedValue(new Error('403 Forbidden'));
+      const { result } = renderHook(() => useGistActions());
+      let submitResult: Awaited<ReturnType<typeof result.current.submitGist>> | undefined;
+      await act(async () => {
+        submitResult = await result.current.submitGist(
+          { description: 'Edited', files: [{ filename: 'a.ts', previousFilename: 'a.ts', content: '2' }] },
+          gist,
+        );
+      });
+
+      expect(submitResult).toEqual({
+        ok: false,
+        error: 'Gist 更新失败：403 Forbidden（请确认 token 已勾选 gist 权限，并在设置中重新输入 token 登录）',
+      });
+      expect(storeState.updateGist).not.toHaveBeenCalled();
+      expect(mocks.toast).not.toHaveBeenCalled();
     });
   });
 

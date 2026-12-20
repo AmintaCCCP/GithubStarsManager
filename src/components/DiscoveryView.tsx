@@ -44,6 +44,7 @@ import { XTweetSettingsModal } from './XTweetSettingsModal';
 import { TelegramSettingsModal } from './TelegramSettingsModal';
 import { Input } from './ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from './ui/dropdown-menu';
 import { WorkspacePageHeader } from './WorkspacePageHeader';
 import type {
@@ -878,26 +879,36 @@ export const DiscoveryView: React.FC = React.memo(() => {
               </span>
             ) : undefined}
             actions={selectedDiscoveryChannel !== 'code-search' ? (
-              <div className="relative group/refresh shrink-0">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => refreshChannel(selectedDiscoveryChannel, 1, false)}
-                  disabled={currentIsLoading || isAnalyzing}
-                  className="ui-icon-button"
-                  title={t('discoveryView.refresh')}
-                  aria-label={t('discoveryView.refresh')}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex shrink-0">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => refreshChannel(selectedDiscoveryChannel, 1, false)}
+                      disabled={currentIsLoading || isAnalyzing}
+                      className="ui-icon-button"
+                      aria-label={t('discoveryView.refresh')}
+                    >
+                      <RefreshCw className={`w-4 h-4 ${currentIsLoading ? 'animate-spin' : ''}`} />
+                    </Button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent
+                  side="bottom"
+                  align="end"
+                  className={selectedDiscoveryChannel === 'hot-release' ? 'flex-col items-start gap-0.5 whitespace-normal text-left' : undefined}
                 >
-                  <RefreshCw className={`w-4 h-4 ${currentIsLoading ? 'animate-spin' : ''}`} />
-                </Button>
-                {selectedDiscoveryChannel === 'hot-release' && (
-                  <div className="absolute top-full mt-2 right-0 z-tooltip opacity-0 group-hover/refresh:opacity-100 translate-y-1 group-hover/refresh:translate-y-0 transition-[opacity,translate] duration-fast pointer-events-none">
-                    <div className="popover-styled px-2.5 py-1.5 text-label-sm text-foreground whitespace-nowrap">
+                  <span className={selectedDiscoveryChannel === 'hot-release' ? 'font-medium text-foreground' : undefined}>
+                    {t('discoveryView.refresh')}
+                  </span>
+                  {selectedDiscoveryChannel === 'hot-release' && (
+                    <span className="text-secondary">
                       {t('discoveryView.each-refresh-shows-different-content')}
-                    </div>
-                  </div>
-                )}
-              </div>
+                    </span>
+                  )}
+                </TooltipContent>
+              </Tooltip>
             ) : undefined}
           />
           {/* 顶部工具栏 - 随滚动显示/隐藏 */}
