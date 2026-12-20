@@ -545,6 +545,12 @@
     "confirm": "確認",
     "cancel": "取消"
   },
+  "modal": {
+    "unsaved-changes-title": "捨棄未儲存的變更？",
+    "unsaved-changes-message": "您有未儲存的變更，現在關閉將會遺失這些內容。",
+    "keep-editing": "繼續編輯",
+    "discard-changes": "捨棄變更"
+  },
   "useReadmeFetch": {
     "not-logged-in-and-backend-unavailable-cannot-loa": "未登入且後端不可用，無法載入 README"
   },

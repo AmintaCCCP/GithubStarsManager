@@ -545,6 +545,12 @@
     "confirm": "تأكيد",
     "cancel": "إلغاء"
   },
+  "modal": {
+    "unsaved-changes-title": "هل تريد تجاهل التغييرات غير المحفوظة؟",
+    "unsaved-changes-message": "لديك تغييرات غير محفوظة. سيؤدي الإغلاق الآن إلى فقدانها.",
+    "keep-editing": "متابعة التعديل",
+    "discard-changes": "تجاهل التغييرات"
+  },
   "useReadmeFetch": {
     "not-logged-in-and-backend-unavailable-cannot-loa": "غير مسجّل الدخول والخادم الخلفي غير متاح، لا يمكن تحميل ملف README"
   },
