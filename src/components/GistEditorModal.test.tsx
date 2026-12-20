@@ -132,6 +132,67 @@ describe('GistEditorModal', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 
+  it('clears a stale submit error when Retry is blocked by client-side validation', async () => {
+    const onClose = vi.fn();
+    const onSubmit = vi.fn<() => Promise<GistSubmitResult>>()
+      .mockResolvedValueOnce({ ok: false, error: '网络超时' });
+
+    render(
+      <GistEditorModal
+        gist={existingGist}
+        isOpen
+        onClose={onClose}
+        onSubmit={onSubmit}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('网络超时');
+
+    const contentInput = screen.getByLabelText('文件内容 1') as HTMLTextAreaElement;
+    fireEvent.change(contentInput, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: '重试' }));
+
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(screen.getByText('文件内容不能为空')).toBeInTheDocument();
+    expect(contentInput).toHaveAttribute('aria-invalid', 'true');
+    expect(document.activeElement).toBe(contentInput);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('disables Save while a submission is pending and ignores duplicate clicks', async () => {
+    const onClose = vi.fn();
+    let resolveSubmit: (result: GistSubmitResult) => void = () => undefined;
+    const onSubmit = vi.fn<() => Promise<GistSubmitResult>>()
+      .mockImplementation(() => new Promise<GistSubmitResult>(resolve => {
+        resolveSubmit = resolve;
+      }));
+
+    render(
+      <GistEditorModal
+        gist={null}
+        isOpen
+        onClose={onClose}
+        onSubmit={onSubmit}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText('文件内容 1'), { target: { value: 'content' } });
+    const saveButton = screen.getByRole('button', { name: '保存' });
+    fireEvent.click(saveButton);
+
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(saveButton).toBeDisabled();
+    expect(saveButton).toHaveTextContent('保存中…');
+
+    fireEvent.click(saveButton);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+
+    resolveSubmit({ ok: true });
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
   it('shows inline validation hints and focuses the first invalid field when filename or content is empty', () => {
     const onClose = vi.fn();
     const onSubmit = vi.fn<() => Promise<GistSubmitResult>>().mockResolvedValue({ ok: true });

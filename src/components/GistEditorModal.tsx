@@ -135,6 +135,9 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({ gist, isOpen, 
   const handleSubmit = async () => {
     if (isSaving || visibleFiles.length === 0) return;
 
+    // Dismiss a stale server error as soon as a new attempt starts, even if
+    // client-side validation prevents this attempt from reaching onSubmit.
+    setSubmitError(null);
     setHasAttemptedSubmit(true);
     const firstInvalidFieldKey = findFirstInvalidFieldKey();
     if (firstInvalidFieldKey) {
@@ -142,7 +145,6 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({ gist, isOpen, 
       return;
     }
 
-    setSubmitError(null);
     setIsSaving(true);
     try {
       const result = gist
