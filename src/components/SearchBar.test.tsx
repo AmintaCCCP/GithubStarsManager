@@ -1,6 +1,15 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import React from 'react';
+import { act, fireEvent, render as rtlRender, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SearchBar } from './SearchBar';
+import { TooltipProvider } from './ui/tooltip';
+
+const render = (ui: React.ReactElement) =>
+  rtlRender(ui, {
+    wrapper: ({ children }: { children: React.ReactNode }) => (
+      <TooltipProvider delayDuration={0}>{children}</TooltipProvider>
+    ),
+  });
 import { useAppStore } from '../store/useAppStore';
 import { isRepoCustomized } from '../utils/repoUtils';
 import { defaultReleaseSourceSettings, type EmbeddingConfig, type ReleaseSourceSettings, type Repository, type SearchFilters } from '../types';
@@ -1140,6 +1149,127 @@ describe('SearchBar', () => {
 
       fireEvent.click(screen.getByText('分析全部（4）'));
       expect(onAnalyze).toHaveBeenCalledWith(false);
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
+    }
+  });
+
+  it('selects Original and disables AI Analysis in the mobile menu when no repositories are analyzed or actions are not yet populated', async () => {
+    const originalWidth = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+    const onShowAISummaryChange = vi.fn();
+
+    const storeState = createStoreState();
+    currentState = storeState;
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+
+    try {
+      const { rerender } = render(
+        <SearchBar
+          showAISummary
+          onShowAISummaryChange={onShowAISummaryChange}
+          mobileAnalysisActions={{
+            totalCount: 2,
+            unanalyzedCount: 2,
+            failedCount: 0,
+            hasAnalyzedRepos: false,
+            isLoading: false,
+            progress: { current: 0, total: 0 },
+            onAnalyze: vi.fn(),
+          }}
+        />
+      );
+
+      const moreButton = screen.getByRole('button', { name: '更多操作' });
+      fireEvent.pointerDown(moreButton);
+      fireEvent.click(moreButton);
+
+      const aiItem = await screen.findByRole('menuitemradio', { name: 'AI分析内容' });
+      const originalItem = screen.getByRole('menuitemradio', { name: '原始描述' });
+      expect(aiItem).toHaveAttribute('aria-disabled', 'true');
+      expect(aiItem).toHaveAttribute('aria-checked', 'false');
+      expect(originalItem).toHaveAttribute('aria-checked', 'true');
+
+      fireEvent.click(aiItem);
+      expect(onShowAISummaryChange).not.toHaveBeenCalled();
+
+      // Also verify initial mount before mobileAnalysisActions is populated
+      rerender(
+        <SearchBar
+          showAISummary
+          onShowAISummaryChange={onShowAISummaryChange}
+          mobileAnalysisActions={undefined}
+        />
+      );
+
+      expect(screen.getByRole('menuitemradio', { name: 'AI分析内容' })).toHaveAttribute('aria-disabled', 'true');
+      expect(screen.getByRole('menuitemradio', { name: 'AI分析内容' })).toHaveAttribute('aria-checked', 'false');
+      expect(screen.getByRole('menuitemradio', { name: '原始描述' })).toHaveAttribute('aria-checked', 'true');
+
+      // Once analyzed repositories exist, AI Analysis becomes enabled and checked
+      rerender(
+        <SearchBar
+          showAISummary
+          onShowAISummaryChange={onShowAISummaryChange}
+          mobileAnalysisActions={{
+            totalCount: 2,
+            unanalyzedCount: 1,
+            failedCount: 0,
+            hasAnalyzedRepos: true,
+            isLoading: false,
+            progress: { current: 0, total: 0 },
+            onAnalyze: vi.fn(),
+          }}
+        />
+      );
+
+      const enabledAiItem = screen.getByRole('menuitemradio', { name: 'AI分析内容' });
+      expect(enabledAiItem).not.toHaveAttribute('aria-disabled', 'true');
+      expect(enabledAiItem).toHaveAttribute('aria-checked', 'true');
+      expect(screen.getByRole('menuitemradio', { name: '原始描述' })).toHaveAttribute('aria-checked', 'false');
+
+      fireEvent.click(screen.getByRole('menuitemradio', { name: '原始描述' }));
+      expect(onShowAISummaryChange).toHaveBeenCalledWith(false);
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
+    }
+  });
+
+  it('does not clear the AI summary preference when selecting the already-checked Original item without analyzed repositories', async () => {
+    const originalWidth = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+    const onShowAISummaryChange = vi.fn();
+
+    const storeState = createStoreState();
+    currentState = storeState;
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+
+    try {
+      render(
+        <SearchBar
+          showAISummary
+          onShowAISummaryChange={onShowAISummaryChange}
+          mobileAnalysisActions={{
+            totalCount: 2,
+            unanalyzedCount: 2,
+            failedCount: 0,
+            hasAnalyzedRepos: false,
+            isLoading: false,
+            progress: { current: 0, total: 0 },
+            onAnalyze: vi.fn(),
+          }}
+        />
+      );
+
+      const moreButton = screen.getByRole('button', { name: '更多操作' });
+      fireEvent.pointerDown(moreButton);
+      fireEvent.click(moreButton);
+
+      const originalItem = await screen.findByRole('menuitemradio', { name: '原始描述' });
+      expect(originalItem).toHaveAttribute('aria-checked', 'true');
+
+      fireEvent.click(originalItem);
+      expect(onShowAISummaryChange).not.toHaveBeenCalled();
     } finally {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
     }

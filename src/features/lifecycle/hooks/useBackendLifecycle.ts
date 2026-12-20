@@ -37,6 +37,14 @@ export const useBackendLifecycle = (hasHydrated: boolean): void => {
     let unsubscribe: (() => void) | null = null;
     let cancelled = false;
 
+    // Start local Electron MCP and plugin bridges immediately after hydration
+    // so slow or unavailable backend probes never delay local bridge startup.
+    startMcpElectronBridge();
+    startPluginSnapshotBridge();
+    if (pluginClient.isSupported()) {
+      void pluginRegistry.ensureLoaded();
+    }
+
     const initialize = async () => {
       try {
         await backend.init();
@@ -83,15 +91,10 @@ export const useBackendLifecycle = (hasHydrated: boolean): void => {
         // Backend availability is optional. Preserve local-only application use.
         console.error('Failed to initialize backend:', error);
       } finally {
-        // Resolve the Electron MCP target after a successful or failed backend
-        // probe so it can choose backend MCP or the local loopback bridge.
+        // Re-evaluate the Electron MCP target after backend probing settles so
+        // it can switch to backend MCP when available.
         if (!cancelled) {
-          startMcpElectronBridge();
           refreshMcpElectronBridge();
-          startPluginSnapshotBridge();
-          if (pluginClient.isSupported()) {
-            void pluginRegistry.ensureLoaded();
-          }
         }
       }
     };

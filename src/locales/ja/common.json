@@ -16,5 +16,13 @@
     "failed-to-load-organizations-please-check-github": "組織リストの読み込みに失敗しました。GitHub トークンの権限を確認してください。",
     "batch-sync-completed": "一括同期が完了しました：{{total}}件中{{updated}}件を更新（失敗 {{failed}}件）。",
     "batch-sync-cancelled": "一括同期をキャンセルしました：{{total}}件中{{completed}}件を処理済み。"
+  },
+  "configGuards": {
+    "ai-not-configured": "まず設定で AI サービスを構成してください。",
+    "ai-key-invalid": "AI サービスの API キーを復号できないか空です。設定で再入力して保存してください。",
+    "ai-config-incomplete": "AI サービスの設定が不完全です。API エンドポイント、API キー、モデル名を確認してください。",
+    "open-ai-settings": "AI 設定を開く",
+    "webdav-not-configured": "まず WebDAV サービスを構成して有効化してください。",
+    "configure-webdav": "WebDAV を設定"
   }
 }

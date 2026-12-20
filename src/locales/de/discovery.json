@@ -118,7 +118,10 @@
     "semantic-no-ai-config": "Kein KI-Dienst konfiguriert, Rückfall auf die Schlüsselwortsuche",
     "semantic-fallback-toast": "KI-Auswahl fehlgeschlagen, Ergebnisse nach lexikalischen Treffern sortiert",
     "semantic-empty-recall": "Keine passenden Repositories im öffentlichen Code gefunden, versuche spezifischere technische Schlüsselwörter",
-    "semantic-empty-ai": "Die KI hat keine relevanten Repositories gefunden, formuliere um oder ergänze technische Schlüsselwörter"
+    "semantic-empty-ai": "Die KI hat keine relevanten Repositories gefunden, formuliere um oder ergänze technische Schlüsselwörter",
+    "hydration-degraded-rate-limit": "Aktuelle GitHub-Metadaten konnten nicht geladen werden (API-Ratenlimit erreicht). Sterne und Beschreibungen werden bis zum Aktualisieren ausgeblendet.",
+    "hydration-degraded-api-error": "Aktuelle GitHub-Metadaten konnten nicht geladen werden. Sterne und Beschreibungen werden bis zum Aktualisieren ausgeblendet.",
+    "hydration-partial": "Einige aktuelle GitHub-Metadaten konnten nicht geladen werden. Betroffene Repositories blenden Sterne und Beschreibungen bis zum Aktualisieren aus."
   },
   "weeklyIssueModal": {
     "submission-v1": "Beitrag #{{v1}}",

@@ -47,7 +47,12 @@
     "enter-file-content": "输入文件内容",
     "cancel": "取消",
     "saving": "保存中…",
-    "save": "保存"
+    "save": "保存",
+    "filename-required": "文件名不能为空",
+    "file-content-required": "文件内容不能为空",
+    "failed-to-create-gist": "创建 Gist 失败",
+    "failed-to-update-gist": "更新 Gist 失败",
+    "retry": "重试"
   },
   "gistView": {
     "library-label": "Gist 库",

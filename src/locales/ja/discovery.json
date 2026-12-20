@@ -118,7 +118,10 @@
     "semantic-no-ai-config": "AI サービスが未設定のため、キーワード検索にフォールバックしました",
     "semantic-fallback-toast": "AI 選別に失敗したため、語彙マッチ順で並べ替えました",
     "semantic-empty-recall": "全ウェブのコードから関連リポジトリが見つかりませんでした。より具体的な技術キーワードを試してください",
-    "semantic-empty-ai": "AI は関連リポジトリを見つけられませんでした。言い換えや技術キーワードの追加を試してください"
+    "semantic-empty-ai": "AI は関連リポジトリを見つけられませんでした。言い換えや技術キーワードの追加を試してください",
+    "hydration-degraded-rate-limit": "GitHub の最新メタデータを読み込めませんでした（API レート制限に到達）。再読み込みまでスター数と説明は非表示になります。",
+    "hydration-degraded-api-error": "GitHub の最新メタデータを読み込めませんでした。再読み込みまでスター数と説明は非表示になります。",
+    "hydration-partial": "一部の GitHub メタデータを読み込めませんでした。該当リポジトリは再読み込みまでスター数と説明を非表示にします。"
   },
   "weeklyIssueModal": {
     "submission-v1": "貢献番号{{v1}}",

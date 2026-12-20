@@ -1,6 +1,6 @@
 import { getIntlLocale } from '../i18n/format';
 import { useT } from "../i18n/useT";
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { Star, StarOff, ExternalLink, Bot, GitFork, Sparkles, BookOpen, TriangleAlert, FileText, Calendar } from 'lucide-react';
 import { getPlatformIcon as getSharedPlatformIcon } from './platformMeta';
 import type { DiscoveryRepo } from '../types';
@@ -24,7 +24,7 @@ interface SubscriptionRepoCardProps {
   desktopSafeMode?: boolean;
 }
 
-export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = ({ repo, onStar, onAnalyze, desktopSafeMode = false }) => {
+export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.memo(({ repo, onStar, onAnalyze, desktopSafeMode = false }) => {
   const language = useAppStore(state => state.language);
   const githubToken = useAppStore(state => state.githubToken);
 
@@ -55,6 +55,11 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = ({ repo
   const [tweetModalOpen, setTweetModalOpen] = useState(false);
   // Telegram 频道："查看消息原文"弹窗
   const [telegramModalOpen, setTelegramModalOpen] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [repo.owner?.avatar_url]);
 
   const formatNumber = (num: number) => {
     if (num >= 1000000) return `${(num / 1000000).toFixed(1)}M`;
@@ -153,6 +158,9 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = ({ repo
     : '';
 
   const cardTitle = repo.full_name || `${repo.owner?.login || ''}/${repo.name || ''}`;
+  const isMetadataUnhydrated = repo.metadataHydrated === false;
+  const ownerInitial = (repo.owner?.login || repo.full_name || '?').trim().charAt(0).toUpperCase() || '?';
+  const showStatsRow = !isMetadataUnhydrated || Boolean(repo.language || weeklySubmittedDate || tweetDate);
 
   return (
     <>
@@ -175,12 +183,23 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = ({ repo
           {/* Header */}
           <div className="flex items-start justify-between gap-3 mb-1.5">
             <div className="flex items-center gap-2 min-w-0">
-              {!desktopSafeMode && repo.owner?.avatar_url && (
-                <img
-                  src={repo.owner.avatar_url}
-                  alt={repo.owner.login}
-                  className="size-5 rounded-sm shrink-0"
-                />
+              {!desktopSafeMode && (
+                repo.owner?.avatar_url && !avatarFailed ? (
+                  <img
+                    src={repo.owner.avatar_url}
+                    alt={repo.owner.login}
+                    className="size-5 rounded-sm shrink-0"
+                    onError={() => setAvatarFailed(true)}
+                  />
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    data-testid="owner-avatar-monogram"
+                    className="size-5 rounded-sm shrink-0 bg-fill-hover border border-subtle text-secondary text-caption font-semibold flex items-center justify-center select-none"
+                  >
+                    {ownerInitial}
+                  </span>
+                )
               )}
               <span className="font-semibold text-label-lg text-foreground truncate">
                 {cardTitle}
@@ -190,112 +209,155 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = ({ repo
             {/* Action buttons */}
             <div className="app-row-actions flex items-center shrink-0">
               {/* AI Analyze button */}
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={handleAnalyze}
-                disabled={!githubToken || isAnalyzing}
-                className="app-row-action"
-                title={
-                  isAnalyzed 
-                    ? t('subscriptionRepoCard.re-analyze') 
-                    : isFailed 
-                    ? t('subscriptionRepoCard.re-analyze')
-                    : t('subscriptionRepoCard.ai-analyze')
-                }
-              >
-                {isAnalyzing ? (
-                  <div className="size-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                ) : isAnalyzed ? (
-                  <Sparkles className="size-3.5" />
-                ) : (
-                  <Bot className="size-3.5" />
-                )}
-              </Button>
+              {(() => {
+                const analyzeLabel = isAnalyzed || isFailed
+                  ? t('subscriptionRepoCard.re-analyze')
+                  : t('subscriptionRepoCard.ai-analyze');
+                return (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="inline-flex shrink-0">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={handleAnalyze}
+                          disabled={!githubToken || isAnalyzing}
+                          className="app-row-action"
+                          aria-label={analyzeLabel}
+                        >
+                          {isAnalyzing ? (
+                            <div className="size-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                          ) : isAnalyzed ? (
+                            <Sparkles className="size-3.5" />
+                          ) : (
+                            <Bot className="size-3.5" />
+                          )}
+                        </Button>
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent side="top">{analyzeLabel}</TooltipContent>
+                  </Tooltip>
+                );
+              })()}
 
               {/* ZRead button - hidden on small screens */}
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={handleOpenInZRead}
-                className="app-row-action hidden! sm:inline-flex!"
-                title={t('subscriptionRepoCard.open-in-zread')}
-              >
-                <BookOpen className="size-3.5" />
-              </Button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={handleOpenInZRead}
+                    className="app-row-action hidden! sm:inline-flex!"
+                    aria-label={t('subscriptionRepoCard.open-in-zread')}
+                  >
+                    <BookOpen className="size-3.5" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="top">{t('subscriptionRepoCard.open-in-zread')}</TooltipContent>
+              </Tooltip>
 
               {/* 周刊/推文/频道消息：查看原贴按钮 */}
               {(repo.weeklyIssue || repo.xTweet || repo.telegram) && (
                 repo.telegram ? (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={handleOpenTelegramMessage}
-                    className="app-row-action"
-                    title={t('subscriptionRepoCard.view-original-channel-message')}
-                  >
-                    <FileText className="size-3.5" />
-                  </Button>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={handleOpenTelegramMessage}
+                        className="app-row-action"
+                        aria-label={t('subscriptionRepoCard.view-original-channel-message')}
+                      >
+                        <FileText className="size-3.5" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="top">{t('subscriptionRepoCard.view-original-channel-message')}</TooltipContent>
+                  </Tooltip>
                 ) : repo.xTweet ? (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={handleOpenTweet}
-                    className="app-row-action"
-                    title={t('subscriptionRepoCard.view-original-post')}
-                  >
-                    <FileText className="size-3.5" />
-                  </Button>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={handleOpenTweet}
+                        className="app-row-action"
+                        aria-label={t('subscriptionRepoCard.view-original-post')}
+                      >
+                        <FileText className="size-3.5" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="top">{t('subscriptionRepoCard.view-original-post')}</TooltipContent>
+                  </Tooltip>
                 ) : (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={handleOpenIssue}
-                    className="app-row-action"
-                    title={t('subscriptionRepoCard.view-original-post')}
-                  >
-                    <FileText className="size-3.5" />
-                  </Button>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={handleOpenIssue}
+                        className="app-row-action"
+                        aria-label={t('subscriptionRepoCard.view-original-post')}
+                      >
+                        <FileText className="size-3.5" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="top">{t('subscriptionRepoCard.view-original-post')}</TooltipContent>
+                  </Tooltip>
                 )
               )}
 
               {/* GitHub button - hidden on small screens */}
-              <a
-                href={repo.html_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={(event) => event.stopPropagation()}
-                className="app-row-action hidden! sm:inline-flex!"
-                title={t('subscriptionRepoCard.open-on-github')}
-              >
-                <ExternalLink className="size-3.5" />
-              </a>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <a
+                    href={repo.html_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(event) => event.stopPropagation()}
+                    className="app-row-action hidden! sm:inline-flex!"
+                    aria-label={t('subscriptionRepoCard.open-on-github')}
+                  >
+                    <ExternalLink className="size-3.5" />
+                  </a>
+                </TooltipTrigger>
+                <TooltipContent side="top">{t('subscriptionRepoCard.open-on-github')}</TooltipContent>
+              </Tooltip>
 
               {/* Star button */}
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={handleStar}
-                disabled={!githubToken || isStarring || isArchived}
-                className={`app-row-action ${
-                  isStarred
-                    ? 'text-accent-text'
-                    : ''
-                }`}
-                title={
-                  isArchived
-                    ? t('subscriptionRepoCard.archived-star-disabled-hint')
-                    : (isStarred ? t('subscriptionRepoCard.unstar') : t('subscriptionRepoCard.add-star'))
-                }
-              >
-                {isStarring ? (
-                  <div className="size-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                ) : isStarred ? (
-                  <StarOff className="size-3.5" />
-                ) : (
-                  <Star className="size-3.5" />
-                )}
-              </Button>
+              {(() => {
+                const starLabel = isArchived
+                  ? t('subscriptionRepoCard.archived-star-disabled-hint')
+                  : (isStarred ? t('subscriptionRepoCard.unstar') : t('subscriptionRepoCard.add-star'));
+                return (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="inline-flex shrink-0">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={handleStar}
+                          disabled={!githubToken || isStarring || isArchived}
+                          className={`app-row-action ${
+                            isStarred
+                              ? 'text-accent-text'
+                              : ''
+                          }`}
+                          aria-label={starLabel}
+                        >
+                          {isStarring ? (
+                            <div className="size-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                          ) : isStarred ? (
+                            <StarOff className="size-3.5" />
+                          ) : (
+                            <Star className="size-3.5" />
+                          )}
+                        </Button>
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent side="top">{starLabel}</TooltipContent>
+                  </Tooltip>
+                );
+              })()}
             </div>
           </div>
 
@@ -326,7 +388,9 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = ({ repo
             </Popover>
           ) : (
             <p className="mb-2.5 text-label text-tertiary">
-              {t('subscriptionRepoCard.no-description')}
+              {isMetadataUnhydrated
+                ? t('subscriptionRepoCard.metadata-unavailable')
+                : t('subscriptionRepoCard.no-description')}
             </p>
           )}
 
@@ -404,40 +468,51 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = ({ repo
               </span>
               <div className="flex items-center gap-1.5">
                 {repo.ai_platforms.slice(0, 5).map((platform) => (
-                  <span key={platform} className="text-secondary" title={platform}>
-                    {getPlatformIcon(platform)}
-                  </span>
+                  <Tooltip key={platform}>
+                    <TooltipTrigger asChild>
+                      <span className="inline-flex text-secondary" aria-label={platform}>
+                        {getPlatformIcon(platform)}
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent side="top">{platform}</TooltipContent>
+                  </Tooltip>
                 ))}
               </div>
             </div>
           )}
 
           {/* Stats */}
-          <div className="flex items-center gap-3.5 text-label-sm text-tertiary tabular-nums">
-            {repo.language && (
-              <div className="flex items-center gap-1.5">
-                <div
-                  className="size-2.5 rounded-full"
-                  style={{ backgroundColor: getLanguageColor(repo.language) }}
-                />
-                <span className="truncate max-w-24">{repo.language}</span>
-              </div>
-            )}
-            <div className="flex items-center gap-1">
-              <Star className="size-3.5" />
-              <span>{formatNumber(repo.stargazers_count)}</span>
+          {showStatsRow && (
+            <div className="flex items-center gap-3.5 text-label-sm text-tertiary tabular-nums">
+              {repo.language && (
+                <div className="flex items-center gap-1.5">
+                  <div
+                    className="size-2.5 rounded-full"
+                    style={{ backgroundColor: getLanguageColor(repo.language) }}
+                  />
+                  <span className="truncate max-w-24">{repo.language}</span>
+                </div>
+              )}
+              {!isMetadataUnhydrated && (
+                <>
+                  <div className="flex items-center gap-1">
+                    <Star className="size-3.5" />
+                    <span>{formatNumber(repo.stargazers_count)}</span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <GitFork className="size-3.5" />
+                    <span>{formatNumber(repo.forks_count ?? repo.forks ?? 0)}</span>
+                  </div>
+                </>
+              )}
+              {(weeklySubmittedDate || tweetDate) && (
+                <div className="flex items-center gap-1">
+                  <Calendar className="size-3.5" />
+                  <span>{weeklySubmittedDate || tweetDate}</span>
+                </div>
+              )}
             </div>
-            <div className="flex items-center gap-1">
-              <GitFork className="size-3.5" />
-              <span>{formatNumber(repo.forks_count ?? repo.forks ?? 0)}</span>
-            </div>
-            {(weeklySubmittedDate || tweetDate) && (
-              <div className="flex items-center gap-1">
-                <Calendar className="size-3.5" />
-                <span>{weeklySubmittedDate || tweetDate}</span>
-              </div>
-            )}
-          </div>
+          )}
         </div>
       </div>
     </div>
@@ -509,4 +584,5 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = ({ repo
       )}
     </>
   );
-};
+});
+SubscriptionRepoCard.displayName = 'SubscriptionRepoCard';
