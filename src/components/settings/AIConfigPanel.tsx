@@ -75,6 +75,20 @@ const DEFAULT_API_ENDPOINTS: Record<AIApiType, string> = {
   'openai-compatible': '',
 };
 
+const createDefaultFormState = (): AIFormState => ({
+  name: '',
+  apiType: 'openai',
+  baseUrl: DEFAULT_API_ENDPOINTS.openai,
+  apiKey: '',
+  model: '',
+  customPrompt: '',
+  useCustomPrompt: false,
+  concurrency: 1,
+  reasoningEffort: '',
+  mimoPlan: 'api',
+  supportsToolCalls: false,
+});
+
 const AI_CACHE_RETENTION_LABEL_KEYS: Record<(typeof AI_CACHE_RETENTION_OPTIONS)[number], string> = {
   7: 'aIConfigPanel.cache-retention-7-days',
   30: 'aIConfigPanel.cache-retention-30-days',
@@ -223,19 +237,8 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
     notificationTimerRef.current = setTimeout(() => setNotification(null), 3000);
   }, []);
 
-  const [form, setForm] = useState<AIFormState>({
-    name: '',
-    apiType: 'openai',
-    baseUrl: 'https://api.openai.com/v1',
-    apiKey: '',
-    model: '',
-    customPrompt: '',
-    useCustomPrompt: false,
-    concurrency: 1,
-    reasoningEffort: '',
-    mimoPlan: 'api',
-    supportsToolCalls: false,
-  });
+  const [form, setForm] = useState<AIFormState>(createDefaultFormState);
+  const [initialForm, setInitialForm] = useState<AIFormState>(createDefaultFormState);
 
   // Auto-fill baseUrl when API type changes
   const prevApiTypeRef = useRef<AIApiType>('openai');
@@ -268,19 +271,9 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
   }, [form.apiType, form.baseUrl, form.mimoPlan]);
 
   const resetForm = () => {
-    setForm({
-      name: '',
-      apiType: 'openai',
-      baseUrl: DEFAULT_API_ENDPOINTS.openai,
-      apiKey: '',
-      model: '',
-      customPrompt: '',
-      useCustomPrompt: false,
-      concurrency: 1,
-      reasoningEffort: '',
-      mimoPlan: 'api',
-      supportsToolCalls: false,
-    });
+    const defaults = createDefaultFormState();
+    setForm(defaults);
+    setInitialForm(defaults);
     setShowForm(false);
     setEditingId(null);
     setShowCustomPrompt(false);
@@ -359,7 +352,7 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
     // Sync ref to prevent auto-fill effect from overwriting loaded config
     prevApiTypeRef.current = config.apiType || 'openai';
     prevMimoPlanRef.current = config.mimoPlan || 'api';
-    setForm({
+    const loadedForm: AIFormState = {
       name: config.name,
       apiType: config.apiType || 'openai',
       baseUrl: config.baseUrl,
@@ -371,11 +364,30 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
       reasoningEffort: config.reasoningEffort || '',
       mimoPlan: config.mimoPlan || 'api',
       supportsToolCalls: config.supportsToolCalls || false,
-    });
+    };
+    setForm(loadedForm);
+    setInitialForm(loadedForm);
     setEditingId(config.id);
     setShowForm(true);
     setShowCustomPrompt(config.useCustomPrompt || false);
   };
+
+  const hasUnsavedChanges = useMemo(() => {
+    if (!showForm) return false;
+    return (
+      form.name !== initialForm.name ||
+      form.apiType !== initialForm.apiType ||
+      form.baseUrl !== initialForm.baseUrl ||
+      form.apiKey !== initialForm.apiKey ||
+      form.model !== initialForm.model ||
+      form.customPrompt !== initialForm.customPrompt ||
+      form.useCustomPrompt !== initialForm.useCustomPrompt ||
+      form.concurrency !== initialForm.concurrency ||
+      form.reasoningEffort !== initialForm.reasoningEffort ||
+      form.mimoPlan !== initialForm.mimoPlan ||
+      form.supportsToolCalls !== initialForm.supportsToolCalls
+    );
+  }, [showForm, form, initialForm]);
 
   const handleTest = (config: AIConfig) => testConfig(config);
 
@@ -532,13 +544,14 @@ Repository information:
       <Modal
         isOpen={showForm}
         onClose={handleClose}
+        hasUnsavedChanges={hasUnsavedChanges}
         onCloseAutoFocus={handleCloseAutoFocus}
         title={editingId ? t('aIConfigPanel.edit-ai-configuration') : t('aIConfigPanel.add-ai-configuration')}
         maxWidth="max-w-3xl"
         scrollable
-        footer={(
+        footer={({ requestClose }) => (
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" size="md" onClick={resetForm}>
+            <Button type="button" variant="outline" size="md" onClick={requestClose}>
               <X className="size-4" />
               <span>{t('aIConfigPanel.cancel')}</span>
             </Button>

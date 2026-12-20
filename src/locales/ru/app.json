@@ -532,6 +532,12 @@
     "confirm": "подтверждать",
     "cancel": "Отмена"
   },
+  "modal": {
+    "unsaved-changes-title": "Отменить несохранённые изменения?",
+    "unsaved-changes-message": "У вас есть несохранённые изменения. При закрытии они будут потеряны.",
+    "keep-editing": "Продолжить редактирование",
+    "discard-changes": "Отменить изменения"
+  },
   "useReadmeFetch": {
     "not-logged-in-and-backend-unavailable-cannot-loa": "Не выполнен вход в систему, серверная часть недоступна, невозможно загрузить README."
   },

@@ -42,25 +42,60 @@ const createEmptyFile = (): EditableFile => ({
   content: '',
 });
 
+const serializeGistState = (
+  description: string,
+  isPublic: boolean,
+  files: EditableFile[],
+): string =>
+  JSON.stringify({
+    description,
+    isPublic,
+    files: files.map((file) => ({
+      originalFilename: file.originalFilename ?? null,
+      filename: file.filename,
+      content: file.content,
+      deleted: Boolean(file.deleted),
+    })),
+  });
+
 export const GistEditorModal: React.FC<GistEditorModalProps> = ({ gist, isOpen, onClose, onSubmit }) => {
   const t = useT('gists');
   const [description, setDescription] = useState('');
   const [isPublic, setIsPublic] = useState(false);
   const [files, setFiles] = useState<EditableFile[]>([createEmptyFile()]);
+  const [initialSnapshot, setInitialSnapshot] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
-    setDescription(gist?.description || '');
-    setIsPublic(gist?.public ?? false);
-    const nextFiles = Object.values(gist?.files || {}).map(file => ({
+    const nextDescription = gist?.description || '';
+    const nextIsPublic = gist?.public ?? false;
+    const mappedFiles = Object.values(gist?.files || {}).map(file => ({
       id: generateFileId(),
       originalFilename: file.filename,
       filename: file.filename,
       content: file.content || '',
     }));
-    setFiles(nextFiles.length > 0 ? nextFiles : [createEmptyFile()]);
+    const nextFiles = mappedFiles.length > 0 ? mappedFiles : [createEmptyFile()];
+    setDescription(nextDescription);
+    setIsPublic(nextIsPublic);
+    setFiles(nextFiles);
+    setInitialSnapshot(serializeGistState(nextDescription, nextIsPublic, nextFiles));
   }, [gist, isOpen]);
+
+  const hasUnsavedChanges = useMemo(() => {
+    if (!isOpen || !initialSnapshot) return false;
+    return serializeGistState(description, isPublic, files) !== initialSnapshot;
+  }, [description, files, initialSnapshot, isOpen, isPublic]);
+
+  const handleClose = () => {
+    const emptyFiles = [createEmptyFile()];
+    setDescription('');
+    setIsPublic(false);
+    setFiles(emptyFiles);
+    setInitialSnapshot('');
+    onClose();
+  };
 
   const visibleFiles = files.filter(file => !file.deleted);
   const hasDuplicateFilenames = useMemo(() => {
@@ -122,10 +157,12 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({ gist, isOpen, 
   return (
     <Modal
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={handleClose}
+      hasUnsavedChanges={hasUnsavedChanges}
       title={gist ? t('gistEditorModal.edit-gist') : t('gistEditorModal.new-gist')}
       maxWidth="max-w-4xl"
     >
+      {({ requestClose }) => (
       <div className="space-y-4">
         <div className="space-y-1.5">
           <label htmlFor="gist-description" className="text-label font-medium text-foreground">
@@ -208,7 +245,7 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({ gist, isOpen, 
           <Button
             type="button"
             variant="outline"
-            onClick={onClose}
+            onClick={requestClose}
           >
             {t('gistEditorModal.cancel')}
           </Button>
@@ -222,6 +259,7 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({ gist, isOpen, 
           </Button>
         </div>
       </div>
+      )}
     </Modal>
   );
 };

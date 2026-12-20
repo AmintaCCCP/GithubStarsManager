@@ -532,6 +532,12 @@
     "confirm": "확인하다",
     "cancel": "취소"
   },
+  "modal": {
+    "unsaved-changes-title": "저장하지 않은 변경 사항을 삭제할까요?",
+    "unsaved-changes-message": "저장하지 않은 변경 사항이 있습니다. 지금 닫으면 변경 내용이 사라집니다.",
+    "keep-editing": "계속 편집",
+    "discard-changes": "변경 사항 삭제"
+  },
   "useReadmeFetch": {
     "not-logged-in-and-backend-unavailable-cannot-loa": "로그인되지 않았으며 백엔드를 사용할 수 없습니다. README를 로드할 수 없습니다."
   },

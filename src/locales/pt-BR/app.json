@@ -532,6 +532,12 @@
     "confirm": "confirmar",
     "cancel": "Cancelar"
   },
+  "modal": {
+    "unsaved-changes-title": "Descartar alterações não salvas?",
+    "unsaved-changes-message": "Você tem alterações não salvas. Fechar agora irá descartá-las.",
+    "keep-editing": "Continuar editando",
+    "discard-changes": "Descartar alterações"
+  },
   "useReadmeFetch": {
     "not-logged-in-and-backend-unavailable-cannot-loa": "Não logado e backend indisponível, não é possível carregar o README"
   },

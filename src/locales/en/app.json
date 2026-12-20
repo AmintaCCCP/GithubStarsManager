@@ -532,6 +532,12 @@
     "confirm": "Confirm",
     "cancel": "Cancel"
   },
+  "modal": {
+    "unsaved-changes-title": "Discard unsaved changes?",
+    "unsaved-changes-message": "You have unsaved changes. Closing now will discard them.",
+    "keep-editing": "Keep editing",
+    "discard-changes": "Discard changes"
+  },
   "useReadmeFetch": {
     "not-logged-in-and-backend-unavailable-cannot-loa": "Not logged in and backend unavailable, cannot load README"
   },
