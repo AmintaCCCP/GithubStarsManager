@@ -4,13 +4,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const proxyRequestMock = vi.fn();
 const validateUrlMock = vi.fn();
+let storedGitHubToken: { value: string } | undefined = { value: 'encrypted-token' };
+const decryptMock = vi.fn((value: string) => (value === 'encrypted-token' ? 'github-token' : value));
 
 vi.mock('../../src/db/connection.js', () => ({
   getDb: () => ({
     prepare: (sql: string) => ({
       get: (key: string) => {
         if (!sql.includes('FROM settings')) return undefined;
-        if (key === 'github_token') return { value: 'encrypted-token' };
+        if (key === 'github_token') return storedGitHubToken;
         if (key === 'proxy_config') return {
           value: JSON.stringify({ enabled: true, type: 'http', host: '127.0.0.1', port: 7890 }),
         };
@@ -21,7 +23,7 @@ vi.mock('../../src/db/connection.js', () => ({
 }));
 
 vi.mock('../../src/services/crypto.js', () => ({
-  decrypt: (value: string) => value === 'encrypted-token' ? 'github-token' : value,
+  decrypt: (value: string) => decryptMock(value),
   encrypt: (value: string) => value,
 }));
 
@@ -43,6 +45,9 @@ describe('GitHub proxy routes', () => {
   beforeEach(() => {
     proxyRequestMock.mockReset();
     validateUrlMock.mockReset();
+    storedGitHubToken = { value: 'encrypted-token' };
+    decryptMock.mockReset();
+    decryptMock.mockImplementation((value: string) => (value === 'encrypted-token' ? 'github-token' : value));
     proxyRequestMock.mockResolvedValue({ status: 200, data: { ok: true }, headers: { 'content-type': 'application/json' } });
   });
 
@@ -182,5 +187,41 @@ describe('GitHub proxy routes', () => {
     expect(options.url).toBe(
       'https://api.github.com/search/repositories?q=terminal+file+manager+in%3Aname%2Cdescription%2Ctopics&per_page=25',
     );
+  });
+
+  it('returns 400 GITHUB_TOKEN_NOT_CONFIGURED when github_token is missing', async () => {
+    storedGitHubToken = undefined;
+    const app = createTestApp();
+
+    await request(app)
+      .post('/api/proxy/github/user')
+      .send({ method: 'GET' })
+      .expect(400, { error: 'GitHub token not configured', code: 'GITHUB_TOKEN_NOT_CONFIGURED' });
+
+    await request(app)
+      .post('/api/proxy/github-raw')
+      .send({ url: 'https://raw.githubusercontent.com/octocat/Hello-World/main/README' })
+      .expect(400, { error: 'GitHub token not configured', code: 'GITHUB_TOKEN_NOT_CONFIGURED' });
+
+    expect(proxyRequestMock).not.toHaveBeenCalled();
+  });
+
+  it('returns 500 GITHUB_TOKEN_DECRYPT_FAILED when github_token decryption throws', async () => {
+    decryptMock.mockImplementation(() => {
+      throw new Error('corrupted ciphertext');
+    });
+    const app = createTestApp();
+
+    await request(app)
+      .post('/api/proxy/github/user')
+      .send({ method: 'GET' })
+      .expect(500, { error: 'Failed to decrypt GitHub token', code: 'GITHUB_TOKEN_DECRYPT_FAILED' });
+
+    await request(app)
+      .post('/api/proxy/github-raw')
+      .send({ url: 'https://raw.githubusercontent.com/octocat/Hello-World/main/README' })
+      .expect(500, { error: 'Failed to decrypt GitHub token', code: 'GITHUB_TOKEN_DECRYPT_FAILED' });
+
+    expect(proxyRequestMock).not.toHaveBeenCalled();
   });
 });
