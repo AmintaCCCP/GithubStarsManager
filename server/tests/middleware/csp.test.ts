@@ -25,7 +25,7 @@ const dbAvailable = await canOpenSqlite();
 const describeIfDb = dbAvailable ? describe : describe.skip;
 
 describeIfDb('helmet CSP for browser-direct route mode', () => {
-  let request: typeof import('supertest').default;
+  let request: typeof import('supertest');
   let closeDb: () => void;
   let createApp: () => import('express').Express;
 

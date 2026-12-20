@@ -290,7 +290,8 @@
     "cancel": "Stornieren",
     "confirm-unstar-2": "Stornierung bestätigen",
     "are-you-sure-you-want-to-unstar-v1-this-will-rem": "Sind Sie sicher, dass Sie den Stern „{{v1}}“ stornieren möchten? Dadurch wird das Repository aus Ihrer GitHub-Sammlung entfernt.",
-    "archived-star-disabled-hint": "Dieses Repository ist archiviert; GitHub schränkt Star/Unstar-Vorgänge ein"
+    "archived-star-disabled-hint": "Dieses Repository ist archiviert; GitHub schränkt Star/Unstar-Vorgänge ein",
+    "metadata-unavailable": "Metadaten nicht verfügbar, bis die GitHub-API wieder erreichbar ist"
   },
   "useReleaseTimelineActions": {
     "all-marked-as-read": "Alle als gelesen markiert",

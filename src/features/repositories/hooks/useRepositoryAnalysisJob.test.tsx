@@ -109,6 +109,53 @@ describe('useRepositoryAnalysisJob', () => {
     vi.restoreAllMocks();
   });
 
+  it('blocks selected-repository bulk AI analysis before confirmation when AI key is empty, undecryptable, or config is incomplete', async () => {
+    const target = repository(1);
+    const aiSettingsAction = expect.objectContaining({
+      action: expect.objectContaining({
+        label: '打开 AI 设置',
+        onClick: expect.any(Function),
+      }),
+    });
+
+    const invalidConfigs = [
+      {
+        config: { id: 'ai-config', baseUrl: 'https://ai.example.com/v1', apiKey: '', model: 'test-model', concurrency: 1, apiKeyStatus: 'empty' as const },
+        expectedMessage: 'AI服务的API密钥无法解密或为空，请在设置中重新输入并保存该配置。',
+      },
+      {
+        config: { id: 'ai-config', baseUrl: 'https://ai.example.com/v1', apiKey: '', model: 'test-model', concurrency: 1, apiKeyStatus: 'decrypt_failed' as const },
+        expectedMessage: 'AI服务的API密钥无法解密或为空，请在设置中重新输入并保存该配置。',
+      },
+      {
+        config: { id: 'ai-config', baseUrl: '', apiKey: 'ai-key', model: 'test-model', concurrency: 1 },
+        expectedMessage: 'AI服务配置不完整，请检查API端点、密钥和模型名称。',
+      },
+    ];
+
+    for (const { config, expectedMessage } of invalidConfigs) {
+      vi.clearAllMocks();
+      storeState = {
+        ...createStoreState(),
+        aiConfigs: [config],
+      };
+      const { result } = renderJob();
+      let started = true;
+      await act(async () => {
+        started = await result.current.run({
+          repositories: [target],
+          scope: 'selected',
+          syncOnComplete: false,
+        });
+      });
+
+      expect(started).toBe(false);
+      expect(mocks.toast).toHaveBeenCalledWith(expectedMessage, 'error', aiSettingsAction);
+      expect(mocks.confirm).not.toHaveBeenCalled();
+      expect(mocks.analyzeRepositoriesPipelined).not.toHaveBeenCalled();
+    }
+  });
+
   it('stores successful analysis results and flushes backend sync when at least one repository completes', async () => {
     const target = repository(1, { custom_description: 'Keep me' });
     mocks.analyzeRepositoriesPipelined.mockImplementation(async (...args: unknown[]) => {

@@ -9,9 +9,10 @@ import { SettingsCard, SettingsDivider, SettingsRow } from './SettingsPrimitives
 
 interface IncludeKeysToggleProps {
   t: TranslateFn;
+  disabled?: boolean;
 }
 
-export const IncludeKeysToggle: FC<IncludeKeysToggleProps> = ({ t }) => {
+export const IncludeKeysToggle: FC<IncludeKeysToggleProps> = ({ t, disabled = false }) => {
   const { includeKeysInBackup, setIncludeKeysInBackup } = useAppStore(useShallow((state) => ({
     includeKeysInBackup: state.includeKeysInBackup,
     setIncludeKeysInBackup: state.setIncludeKeysInBackup,
@@ -21,15 +22,17 @@ export const IncludeKeysToggle: FC<IncludeKeysToggleProps> = ({ t }) => {
   const warningId = useId();
 
   return (
-    <SettingsCard>
+    <SettingsCard className={disabled ? 'opacity-50 select-none' : undefined}>
       <SettingsRow
         icon={<Key />}
         title={label}
         description={t('includeKeysToggle.includes-keys-for-ai-configs-webdav-proxy-remote')}
+        className={disabled ? 'cursor-not-allowed' : undefined}
       >
         <Switch
           checked={includeKeysInBackup}
           onCheckedChange={setIncludeKeysInBackup}
+          disabled={disabled}
           aria-label={label}
           aria-describedby={includeKeysInBackup ? warningId : undefined}
         />

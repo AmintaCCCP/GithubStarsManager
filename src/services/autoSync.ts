@@ -1,6 +1,6 @@
 import { backend, type SyncRevisions, type SyncSlice } from './backendAdapter';
 import { useAppStore } from '../store/useAppStore';
-import { mergeRepositoriesPreservingLocalMetadata, stripLocalRepositoryFields } from '../utils/repositoryMerge';
+import { CLIENT_ONLY_REPOSITORY_FIELDS, mergeRepositoriesPreservingLocalMetadata } from '../utils/repositoryMerge';
 import { normalizeAssetFilters } from '../utils/assetFilters';
 import { createGitHubApiService } from './githubApiFactory';
 import { logger } from './logger';
@@ -285,8 +285,217 @@ export function resetSyncHashes(): void {
   resetSyncRevisions();
 }
 
-function quickHash(data: unknown): string {
-  return JSON.stringify(data);
+// Scratch buffer for zero-allocation finite number hashing (IEEE-754 float64 -> 2x uint32)
+const _hashFloat64 = new Float64Array(1);
+const _hashUint32 = new Uint32Array(_hashFloat64.buffer);
+
+// Transient single-threaded accumulator state for streamHash (reset per call)
+let _h1 = 0;
+let _h2 = 0;
+const _keyCacheRaw: Array<string[] | null> = [null, null, null, null];
+const _keyCacheSorted: Array<string[] | null> = [null, null, null, null];
+// Same raw keys can be hashed with or without the ignored-key projection
+// (top-level repositories vs. a nested object that happens to share its key
+// list), so the cache entry is only valid for the same ignoredKeys reference.
+const _keyCacheIgnoredKeys: Array<ReadonlySet<string> | undefined | null> = [null, null, null, null];
+let _keyCacheCursor = 0;
+
+function mixHashInt(v: number): void {
+  _h1 = Math.imul(_h1 ^ v, 0x01000193);
+  _h2 = Math.imul(_h2 ^ ((v + 0x9e3779b9) | 0), 0x85ebca6b);
+}
+
+function mixHashString(str: string): void {
+  let h1 = _h1;
+  let h2 = _h2;
+  const len = str.length;
+  h1 = Math.imul(h1 ^ len, 0x01000193);
+  h2 = Math.imul(h2 ^ ((len + 0x9e3779b9) | 0), 0x85ebca6b);
+  let i = 0;
+  const limit = len - 1;
+  while (i < limit) {
+    const pair = (str.charCodeAt(i) << 16) | str.charCodeAt(i + 1);
+    h1 = Math.imul(h1 ^ pair, 0x01000193);
+    h2 = Math.imul(h2 ^ ((pair + 0x9e3779b9) | 0), 0x85ebca6b);
+    i += 2;
+  }
+  if (i < len) {
+    const c = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193);
+    h2 = Math.imul(h2 ^ ((c + 0x9e3779b9) | 0), 0x85ebca6b);
+  }
+  _h1 = h1;
+  _h2 = h2;
+}
+
+function getSortedHashKeys(rawKeys: string[], ignoredKeys?: ReadonlySet<string>): string[] {
+  const len = rawKeys.length;
+  for (let s = 0; s < 4; s++) {
+    const cached = _keyCacheRaw[s];
+    if (cached !== null && cached.length === len && _keyCacheIgnoredKeys[s] === ignoredKeys) {
+      let match = true;
+      for (let i = 0; i < len; i++) {
+        if (cached[i] !== rawKeys[i]) {
+          match = false;
+          break;
+        }
+      }
+      if (match) return _keyCacheSorted[s]!;
+    }
+  }
+
+  let filtered: string[];
+  if (ignoredKeys) {
+    filtered = [];
+    for (let i = 0; i < len; i++) {
+      const k = rawKeys[i];
+      if (!ignoredKeys.has(k)) filtered.push(k);
+    }
+  } else {
+    filtered = rawKeys.slice();
+  }
+  if (filtered.length > 1) {
+    filtered.sort();
+  }
+  _keyCacheRaw[_keyCacheCursor] = rawKeys;
+  _keyCacheSorted[_keyCacheCursor] = filtered;
+  _keyCacheIgnoredKeys[_keyCacheCursor] = ignoredKeys;
+  _keyCacheCursor = (_keyCacheCursor + 1) & 3;
+  return filtered;
+}
+
+// `depth` lets ignoredKeys mirror the legacy stripLocalRepositoryFields
+// projection exactly: only direct elements of the top-level repositories array
+// had their client-only fields deleted. Nested objects (e.g. GitHub's `parent` /
+// `source` payloads on forked repos) keep every field in the fingerprint.
+function walkHashValue(
+  value: unknown,
+  ignoredKeys: ReadonlySet<string> | undefined,
+  depth: number,
+): void {
+  if (value === null) {
+    mixHashInt(0x4e); // 'N'
+    return;
+  }
+
+  const valueType = typeof value;
+  if (valueType === 'string') {
+    mixHashInt(0x53); // 'S'
+    mixHashString(value as string);
+    return;
+  }
+  if (valueType === 'number') {
+    const num = value as number;
+    if (!Number.isFinite(num)) {
+      mixHashInt(0x4e); // 'N' (JSON.stringify serializes NaN / ±Infinity as null)
+      return;
+    }
+    mixHashInt(0x44); // 'D'
+    _hashFloat64[0] = num === 0 ? 0 : num; // normalize -0 to +0
+    mixHashInt(_hashUint32[0]);
+    mixHashInt(_hashUint32[1]);
+    return;
+  }
+  if (valueType === 'boolean') {
+    mixHashInt(value ? 0x54 : 0x46); // 'T' / 'F'
+    return;
+  }
+  if (valueType === 'undefined') {
+    mixHashInt(0x55); // 'U' (top-level undefined)
+    return;
+  }
+  if (valueType === 'bigint') {
+    mixHashInt(0x49); // 'I'
+    mixHashString((value as bigint).toString());
+    return;
+  }
+  if (valueType !== 'object') {
+    mixHashInt(0x55); // function / symbol at top level
+    return;
+  }
+
+  if (Array.isArray(value)) {
+    mixHashInt(0x41); // 'A'
+    const len = value.length;
+    mixHashInt(len);
+    for (let i = 0; i < len; i++) {
+      const item = value[i];
+      if (item === undefined || typeof item === 'function' || typeof item === 'symbol') {
+        mixHashInt(0x4e); // 'N' (JSON.stringify normalizes omitted array elements to null)
+      } else {
+        walkHashValue(item, ignoredKeys, depth + 1);
+      }
+    }
+    mixHashInt(0x5d); // ']'
+    return;
+  }
+
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) {
+      mixHashInt(0x4e); // 'N'
+    } else {
+      mixHashInt(0x53); // 'S'
+      mixHashString(value.toISOString());
+    }
+    return;
+  }
+
+  mixHashInt(0x4f); // 'O'
+  const record = value as Record<string, unknown>;
+  const sortedKeys = getSortedHashKeys(Object.keys(record), depth === 1 ? ignoredKeys : undefined);
+  for (let i = 0; i < sortedKeys.length; i++) {
+    const key = sortedKeys[i];
+    const propVal = record[key];
+    if (propVal === undefined || typeof propVal === 'function' || typeof propVal === 'symbol') {
+      continue;
+    }
+    mixHashInt(0x4b); // 'K'
+    mixHashString(key);
+    walkHashValue(propVal, ignoredKeys, depth + 1);
+  }
+  mixHashInt(0x7d); // '}'
+}
+
+/**
+ * Stateless streaming dual 32-bit FNV-1a digest walker.
+ *
+ * Traverses primitives, arrays, and plain objects directly without allocating
+ * intermediate JSON strings or shallow-cloned repository objects. Produces a
+ * fixed 16-character (64-bit) lowercase hex digest while matching JSON.stringify
+ * omission rules (skipping undefined/function/symbol object properties,
+ * normalizing undefined/function/symbol array elements and non-finite numbers
+ * to null, and sorting object keys deterministically).
+ */
+function streamHash(data: unknown, ignoredKeys?: ReadonlySet<string>): string {
+  _h1 = 0x811c9dc5 | 0;
+  _h2 = 0x811c9dc5 ^ 0x9e3779b9;
+  _keyCacheCursor = 0;
+  try {
+    walkHashValue(data, ignoredKeys, 0);
+  } finally {
+    _keyCacheRaw[0] = _keyCacheRaw[1] = _keyCacheRaw[2] = _keyCacheRaw[3] = null;
+    _keyCacheSorted[0] = _keyCacheSorted[1] = _keyCacheSorted[2] = _keyCacheSorted[3] = null;
+    _keyCacheIgnoredKeys[0] = _keyCacheIgnoredKeys[1] = _keyCacheIgnoredKeys[2] = _keyCacheIgnoredKeys[3] = null;
+  }
+
+  // Final avalanche (Murmur3 fmix32) + cross-lane mixing
+  let h1 = _h1;
+  let h2 = _h2;
+  h1 ^= h2 >>> 16;
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 0x85ebca6b);
+  h1 = Math.imul(h1 ^ (h1 >>> 13), 0xc2b2ae35);
+  h1 ^= h1 >>> 16;
+
+  h2 ^= h1 >>> 16;
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 0x85ebca6b);
+  h2 = Math.imul(h2 ^ (h2 >>> 13), 0xc2b2ae35);
+  h2 ^= h2 >>> 16;
+
+  return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
+}
+
+export function quickHash(data: unknown): string {
+  return streamHash(data);
 }
 
 /**
@@ -296,7 +505,7 @@ function quickHash(data: unknown): string {
  * fingerprints always project the identical shape (Issue #304 loop-breaker).
  */
 export function repositoryPayloadHash(repositories: Repository[]): string {
-  return quickHash(stripLocalRepositoryFields(repositories));
+  return streamHash(repositories, CLIENT_ONLY_REPOSITORY_FIELDS);
 }
 
 function areNumberSetsEqual(a: ReadonlySet<number>, b: ReadonlySet<number>): boolean {
@@ -1196,13 +1405,19 @@ async function pushToBackend(): Promise<boolean> {
             if (dirtyRepos.length > 0) {
               await backend.syncRepositories(dirtyRepos, { isFullSync: false });
             }
+            if (deletedIds.length > 1 && typeof backend.deleteRepositories === 'function') {
+              const batchResult = await backend.deleteRepositories(deletedIds);
+              if (batchResult.status === 'ok') {
+                return;
+              }
+            }
             for (const id of deletedIds) {
               await backend.deleteRepository(id);
             }
           };
           tasks.push({ slice: 'repos', promise: pushRepoDelta() });
-        } else {
-          _lastHash.repos = quickHash(stripLocalRepositoryFields(alignedRepositories));
+        } else if (!_lastHash.repos) {
+          _lastHash.repos = repositoryPayloadHash(alignedRepositories);
         }
       }
     }
@@ -1232,10 +1447,32 @@ async function pushToBackend(): Promise<boolean> {
         if (dirtyMetadataReleases.length > 0 || dirtyReadReleases.length > 0) {
           const pushReleaseDelta = async (): Promise<void> => {
             const fallbackToUpsert: Release[] = [];
-            for (const release of dirtyReadReleases) {
-              const updated = await backend.updateReleaseReadStatus(release.id, Boolean(release.is_read));
-              if (!updated) {
-                fallbackToUpsert.push(release);
+            let batchHandled = false;
+            if (dirtyReadReleases.length > 1 && typeof backend.updateReleasesReadStatus === 'function') {
+              const batchResult = await backend.updateReleasesReadStatus(
+                dirtyReadReleases.map((release) => ({
+                  id: release.id,
+                  is_read: Boolean(release.is_read),
+                })),
+              );
+              if (batchResult.status === 'ok') {
+                batchHandled = true;
+                if (batchResult.missingIds.length > 0) {
+                  const missingIdSet = new Set(batchResult.missingIds);
+                  for (const release of dirtyReadReleases) {
+                    if (missingIdSet.has(release.id)) {
+                      fallbackToUpsert.push(release);
+                    }
+                  }
+                }
+              }
+            }
+            if (!batchHandled) {
+              for (const release of dirtyReadReleases) {
+                const updated = await backend.updateReleaseReadStatus(release.id, Boolean(release.is_read));
+                if (!updated) {
+                  fallbackToUpsert.push(release);
+                }
               }
             }
             const toUpsert = fallbackToUpsert.length > 0
@@ -1246,7 +1483,7 @@ async function pushToBackend(): Promise<boolean> {
             }
           };
           tasks.push({ slice: 'releases', promise: pushReleaseDelta() });
-        } else {
+        } else if (!_lastHash.releases) {
           _lastHash.releases = quickHash(state.releases);
         }
       }
@@ -1304,7 +1541,7 @@ async function pushToBackend(): Promise<boolean> {
       // never stored by the backend), so the next pull compares against the same
       // projection and doesn't re-apply setRepositories after a push.
       if (slice === 'repos') {
-        _lastHash.repos = quickHash(stripLocalRepositoryFields(alignedRepositories));
+        _lastHash.repos = repositoryPayloadHash(alignedRepositories);
         if (!slicesToPush.has('releases') && snapshotDeletedRepoIds.size > 0 && !_dirtySlices.has('releases')) {
           _lastHash.releases = quickHash(state.releases);
         }

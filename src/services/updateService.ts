@@ -18,6 +18,36 @@ export interface UpdateCheckResult {
   latestVersion?: VersionInfo;
 }
 
+export type UpdateCheckErrorCode = 'NETWORK_ERROR' | 'HTTP_ERROR' | 'PARSE_ERROR';
+
+export class UpdateCheckError extends Error {
+  readonly code: UpdateCheckErrorCode;
+  readonly status?: number;
+
+  constructor(
+    code: UpdateCheckErrorCode,
+    message: string,
+    options?: { status?: number; cause?: unknown },
+  ) {
+    super(message);
+    this.name = 'UpdateCheckError';
+    this.code = code;
+    this.status = options?.status;
+    if (options?.cause !== undefined) {
+      this.cause = options.cause;
+    }
+  }
+}
+
+export const isUpdateCheckError = (error: unknown): error is UpdateCheckError =>
+  error instanceof UpdateCheckError
+  || (typeof error === 'object'
+    && error !== null
+    && 'code' in error
+    && ((error as { code?: unknown }).code === 'NETWORK_ERROR'
+      || (error as { code?: unknown }).code === 'HTTP_ERROR'
+      || (error as { code?: unknown }).code === 'PARSE_ERROR'));
+
 export class UpdateService {
   private static readonly REPO_URL = VERSION_INFO_URL;
 
@@ -29,12 +59,26 @@ export class UpdateService {
     const currentVersion = this.getCurrentVersion();
 
     try {
-      const response = await fetch(this.REPO_URL);
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
+      let response: Response;
+      try {
+        response = await fetch(this.REPO_URL);
+      } catch (fetchError) {
+        throw new UpdateCheckError('NETWORK_ERROR', 'Failed to reach update server', { cause: fetchError });
       }
 
-      const xmlText = await response.text();
+      if (!response.ok) {
+        throw new UpdateCheckError('HTTP_ERROR', `Update server returned status ${response.status}`, {
+          status: response.status,
+        });
+      }
+
+      let xmlText: string;
+      try {
+        xmlText = await response.text();
+      } catch (readError) {
+        throw new UpdateCheckError('NETWORK_ERROR', 'Failed to read update response', { cause: readError });
+      }
+
       const versions = this.parseVersionXML(xmlText);
 
       if (versions.length === 0) {
@@ -54,8 +98,11 @@ export class UpdateService {
         latestVersion: hasUpdate ? latestVersion : undefined
       };
     } catch (error) {
-      logger.error('update', '检查更新失败', error);
-      throw error;
+      const typedError = isUpdateCheckError(error)
+        ? error
+        : new UpdateCheckError('NETWORK_ERROR', 'Update check failed', { cause: error });
+      logger.error('update', 'Update check failed', typedError);
+      throw typedError;
     }
   }
 
@@ -66,7 +113,7 @@ export class UpdateService {
     // 检查解析错误
     const parseError = xmlDoc.querySelector('parsererror');
     if (parseError) {
-      throw new Error('XML解析失败');
+      throw new UpdateCheckError('PARSE_ERROR', 'Failed to parse update version XML');
     }
 
     const versions: VersionInfo[] = [];

@@ -290,7 +290,8 @@
     "cancel": "Annuler",
     "confirm-unstar-2": "Confirmer l'annulation",
     "are-you-sure-you-want-to-unstar-v1-this-will-rem": "Êtes-vous sûr de vouloir annuler l'étoile \"{{v1}}\" ? Cela supprimera le référentiel de votre collection GitHub.",
-    "archived-star-disabled-hint": "Ce dépôt est archivé ; GitHub restreint les opérations Star/Unstar"
+    "archived-star-disabled-hint": "Ce dépôt est archivé ; GitHub restreint les opérations Star/Unstar",
+    "metadata-unavailable": "Métadonnées indisponibles jusqu'à la reconnexion à l'API GitHub"
   },
   "useReleaseTimelineActions": {
     "all-marked-as-read": "Tous marqués comme lus",

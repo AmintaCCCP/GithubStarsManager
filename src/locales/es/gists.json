@@ -47,7 +47,12 @@
     "enter-file-content": "Introduzca el contenido del archivo",
     "cancel": "Cancelar",
     "saving": "Ahorro…",
-    "save": "ahorrar"
+    "save": "ahorrar",
+    "filename-required": "El nombre del archivo no puede estar vacío",
+    "file-content-required": "El contenido del archivo no puede estar vacío",
+    "failed-to-create-gist": "Error al crear el Gist",
+    "failed-to-update-gist": "Error al actualizar el Gist",
+    "retry": "Reintentar"
   },
   "gistView": {
     "gist-access-requires-the-gist-scope": "Acceder a Gist requiere permisos de Gist",

@@ -118,7 +118,10 @@
     "semantic-no-ai-config": "No AI service configured, fell back to keyword search",
     "semantic-fallback-toast": "AI selection failed, results ordered by lexical matches",
     "semantic-empty-recall": "No matching repositories found in public code, try more specific technical keywords",
-    "semantic-empty-ai": "AI found no relevant repositories, try rephrasing or adding technical keywords"
+    "semantic-empty-ai": "AI found no relevant repositories, try rephrasing or adding technical keywords",
+    "hydration-degraded-rate-limit": "Live GitHub metadata could not be loaded (API rate limit reached). Star counts and descriptions are hidden until refresh.",
+    "hydration-degraded-api-error": "Live GitHub metadata could not be loaded. Star counts and descriptions are hidden until refresh.",
+    "hydration-partial": "Some live GitHub metadata could not be loaded. Affected repositories hide star counts and descriptions until refresh."
   },
   "weeklyIssueModal": {
     "submission-v1": "Submission #{{v1}}",

@@ -9,12 +9,14 @@ import type { DiscoveryChannelId } from '../../types';
 import { isExternalDiscoveryChannelId, normalizeDiscoveryFeedUrl } from '../../utils/discoveryFeeds';
 import { isChannelScrapable } from '../../services/scrapeSupport';
 import { createSecureId } from '../../utils/cryptoRandom';
+import { matchesDiscoveryRepoIdentity } from '../../utils/repositoryIdentity';
 
 export const createDiscoverySlice: AppStoreSlice<Pick<import('../types').AppActions,
   | 'setSelectedDiscoveryChannel'
   | 'setDiscoveryLoading'
   | 'setDiscoveryLoadingMore'
   | 'setDiscoveryLoadMoreError'
+  | 'setDiscoveryHydrationState'
   | 'setDiscoveryRepos'
   | 'setDiscoveryLastRefresh'
   | 'updateDiscoveryRepo'
@@ -75,6 +77,10 @@ export const createDiscoverySlice: AppStoreSlice<Pick<import('../types').AppActi
       discoveryLoadMoreError: {
         ...state.discoveryLoadMoreError,
         [selectedDiscoveryChannel]: null
+      },
+      discoveryHydrationState: {
+        ...state.discoveryHydrationState,
+        [selectedDiscoveryChannel]: null
       }
     })),
     setDiscoveryLoading: (channel, loading) => set((state) => ({
@@ -85,6 +91,9 @@ export const createDiscoverySlice: AppStoreSlice<Pick<import('../types').AppActi
     })),
     setDiscoveryLoadMoreError: (channel, error) => set((state) => ({
       discoveryLoadMoreError: { ...state.discoveryLoadMoreError, [channel]: error },
+    })),
+    setDiscoveryHydrationState: (channel, hydrationState) => set((state) => ({
+      discoveryHydrationState: { ...state.discoveryHydrationState, [channel]: hydrationState },
     })),
     setDiscoveryRepos: (channel, repos, append = false) => set((state) => ({
       discoveryRepos: {
@@ -101,7 +110,7 @@ export const createDiscoverySlice: AppStoreSlice<Pick<import('../types').AppActi
       return {
         discoveryRepos: {
           ...state.discoveryRepos,
-          [channel]: channelRepos.map(r => r.id === repo.id ? repo : r),
+          [channel]: channelRepos.map(r => matchesDiscoveryRepoIdentity(r, repo) ? repo : r),
         },
       };
     }),
