@@ -297,4 +297,77 @@ describe('useVectorSearchActions', () => {
     expect(result.current.embeddingTestResult).toEqual({ success: false, dimensions: 0, error: 'Invalid API key' });
     expect(result.current.testingEmbedding).toBe(false);
   });
+
+  it('keeps only the latest probe result and loading state when probes overlap', async () => {
+    let resolveFirst!: (value: { success: boolean; dimensions: number }) => void;
+    let resolveSecond!: (value: { success: boolean; dimensions: number }) => void;
+    mocks.testEmbeddingConnection
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveFirst = resolve; }))
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveSecond = resolve; }));
+    const { result } = renderHook(() => useVectorSearchActions());
+    const draft = {
+      apiType: 'openai' as const,
+      baseUrl: 'https://api.openai.com',
+      apiKey: 'key',
+      model: 'text-embedding-3-large',
+      dimensions: 1536,
+    };
+
+    let first: Promise<unknown> | undefined;
+    let second: Promise<unknown> | undefined;
+    await act(async () => {
+      first = result.current.testEmbedding(draft);
+      second = result.current.testEmbedding({ ...draft, model: 'other-model' });
+    });
+    expect(result.current.testingEmbedding).toBe(true);
+
+    await act(async () => {
+      resolveSecond({ success: true, dimensions: 1024 });
+      await second;
+    });
+    expect(result.current.embeddingTestResult).toEqual({ success: true, dimensions: 1024 });
+    expect(result.current.testingEmbedding).toBe(false);
+
+    // A late response from the superseded probe must not overwrite the state
+    // of the newer one (and must not clear its loading/result state).
+    await act(async () => {
+      resolveFirst({ success: true, dimensions: 3072 });
+      await first;
+    });
+    expect(result.current.embeddingTestResult).toEqual({ success: true, dimensions: 1024 });
+    expect(result.current.testingEmbedding).toBe(false);
+  });
+
+  it('drops an in-flight probe result after resetEmbeddingTest', async () => {
+    let resolveProbe!: (value: { success: boolean; dimensions: number }) => void;
+    mocks.testEmbeddingConnection.mockImplementationOnce(
+      () => new Promise((resolve) => { resolveProbe = resolve; }),
+    );
+    const { result } = renderHook(() => useVectorSearchActions());
+
+    let probe: Promise<unknown> | undefined;
+    await act(async () => {
+      probe = result.current.testEmbedding({
+        apiType: 'openai',
+        baseUrl: 'https://api.openai.com',
+        apiKey: 'key',
+        model: 'text-embedding-3-large',
+        dimensions: 1536,
+      });
+    });
+    expect(result.current.testingEmbedding).toBe(true);
+
+    await act(async () => {
+      result.current.resetEmbeddingTest();
+    });
+    expect(result.current.testingEmbedding).toBe(false);
+    expect(result.current.embeddingTestResult).toBeNull();
+
+    await act(async () => {
+      resolveProbe({ success: true, dimensions: 3072 });
+      await probe;
+    });
+    expect(result.current.embeddingTestResult).toBeNull();
+    expect(result.current.testingEmbedding).toBe(false);
+  });
 });

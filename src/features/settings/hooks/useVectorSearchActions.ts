@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { EmbeddingApiType } from '../../../types';
 import {
@@ -51,6 +51,7 @@ export interface VectorSearchActions {
   incrementalTargetCount: number;
   unindexedRepoCount: number;
   testEmbedding: (draft: EmbeddingDraft) => Promise<EmbeddingTestResult>;
+  resetEmbeddingTest: () => void;
   testWorker: (draft: VectorWorkerDraft) => Promise<void>;
   rebuildIndex: (draft: VectorIndexDraft) => Promise<void>;
   incrementalIndex: (draft: VectorIndexDraft) => Promise<void>;
@@ -79,6 +80,7 @@ export const useVectorSearchActions = (): VectorSearchActions => {
   const [testingWorker, setTestingWorker] = useState(false);
   const [workerTestResult, setWorkerTestResult] = useState<{ success: boolean; vectorCount: number; dimensions: number; error?: string } | null>(null);
   const [abortController, setAbortController] = useState<AbortController | null>(null);
+  const embeddingTestRequestRef = useRef(0);
   const activeConfig = useMemo(
     () => state.embeddingConfigs.find((config) => config.id === state.activeEmbeddingConfig),
     [state.activeEmbeddingConfig, state.embeddingConfigs],
@@ -113,12 +115,26 @@ export const useVectorSearchActions = (): VectorSearchActions => {
     };
   }, [formatVersionChanged, state.repositories, state.vectorSearchConfig.enabled]);
 
+  /**
+   * Drop any in-flight embedding probe's right to update local state. The
+   * probe itself cannot be aborted, but its late result must not overwrite
+   * the UI after the draft inputs changed.
+   */
+  const resetEmbeddingTest = useCallback(() => {
+    embeddingTestRequestRef.current += 1;
+    setTestingEmbedding(false);
+    setEmbeddingTestResult(null);
+  }, []);
+
   const testEmbedding = useCallback(async (draft: EmbeddingDraft): Promise<EmbeddingTestResult> => {
+    const requestId = ++embeddingTestRequestRef.current;
     setTestingEmbedding(true);
     setEmbeddingTestResult(null);
     try {
       const result = await new EmbeddingClient({ id: 'test', name: 'test', ...draft, isActive: true }).testConnection();
-      setEmbeddingTestResult(result);
+      if (embeddingTestRequestRef.current === requestId) {
+        setEmbeddingTestResult(result);
+      }
       return result;
     } catch (reason) {
       const failedResult: EmbeddingTestResult = {
@@ -126,10 +142,14 @@ export const useVectorSearchActions = (): VectorSearchActions => {
         dimensions: 0,
         error: reason instanceof Error ? reason.message : String(reason),
       };
-      setEmbeddingTestResult(failedResult);
+      if (embeddingTestRequestRef.current === requestId) {
+        setEmbeddingTestResult(failedResult);
+      }
       return failedResult;
     } finally {
-      setTestingEmbedding(false);
+      if (embeddingTestRequestRef.current === requestId) {
+        setTestingEmbedding(false);
+      }
     }
   }, []);
 
@@ -311,6 +331,6 @@ export const useVectorSearchActions = (): VectorSearchActions => {
 
   return {
     testingEmbedding, embeddingTestResult, testingWorker, workerTestResult,
-    incrementalTargetCount, unindexedRepoCount, testEmbedding, testWorker, rebuildIndex, incrementalIndex, abortIndexing,
+    incrementalTargetCount, unindexedRepoCount, testEmbedding, resetEmbeddingTest, testWorker, rebuildIndex, incrementalIndex, abortIndexing,
   };
 };

@@ -68,7 +68,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
   const { toast } = useDialog();
   const {
     testingEmbedding, embeddingTestResult, testingWorker, workerTestResult,
-    incrementalTargetCount, testEmbedding, testWorker, rebuildIndex,
+    incrementalTargetCount, testEmbedding, resetEmbeddingTest, testWorker, rebuildIndex,
     incrementalIndex, abortIndexing,
   } = useVectorSearchActions();
 
@@ -120,6 +120,19 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
   const [showDeployGuide, setShowDeployGuide] = useState(false);
   const saveTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const isMountedRef = React.useRef(true);
+  const probeEpochRef = React.useRef(0);
+  const previousActiveEmbeddingConfigRef = React.useRef(activeEmbeddingConfig);
+
+  // Invalidate pending probes whenever a value that determines the embedding
+  // response changes. Late responses must not apply to a different draft.
+  const invalidateEmbeddingProbe = React.useCallback(() => {
+    probeEpochRef.current += 1;
+    setDetectingDimensions(false);
+    setDetectError(null);
+    setDetectedInfo(null);
+    setLastEmbeddingProbeSource(null);
+    resetEmbeddingTest();
+  }, [resetEmbeddingTest]);
 
   const clearSaveTimer = React.useCallback(() => {
     if (saveTimerRef.current !== null) {
@@ -137,6 +150,10 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
   }, [clearSaveTimer]);
 
   React.useEffect(() => {
+    if (previousActiveEmbeddingConfigRef.current !== activeEmbeddingConfig) {
+      previousActiveEmbeddingConfigRef.current = activeEmbeddingConfig;
+      invalidateEmbeddingProbe();
+    }
     if (activeConfig) {
       setFormApiType(activeConfig.apiType);
       setFormBaseUrl(activeConfig.baseUrl);
@@ -145,7 +162,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
       setFormDimensions(activeConfig.dimensions);
       setFormDimensionsInput(String(activeConfig.dimensions));
     }
-  }, [activeConfig]);
+  }, [activeConfig, activeEmbeddingConfig, invalidateEmbeddingProbe]);
   React.useEffect(() => {
     setFormWorkerUrl(vectorSearchConfig.workerUrl || '');
     setFormAuthToken(vectorSearchConfig.authToken || '');
@@ -290,8 +307,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
   const handleDiscardChanges = () => {
     clearSaveTimer();
     setSettingsSaved(false);
-    setDetectError(null);
-    setDetectedInfo(null);
+    invalidateEmbeddingProbe();
     setFormApiType(savedApiType);
     setFormBaseUrl(savedBaseUrl);
     setFormApiKey(savedApiKey);
@@ -316,6 +332,9 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
 
   const draft = () => ({ apiType: formApiType, baseUrl: formBaseUrl, apiKey: formApiKey, model: formModel, dimensions: formDimensions, workerUrl: formWorkerUrl, authToken: formAuthToken, indexMode: formIndexMode, readmeMaxChars: formReadmeMaxChars, batchSize: formBatchSize, embedConcurrency: formEmbedConcurrency });
   const handleTestEmbedding = () => {
+    probeEpochRef.current += 1;
+    setDetectingDimensions(false);
+    setDetectedInfo(null);
     setLastEmbeddingProbeSource('test');
     setDetectError(null);
     return testEmbedding(draft());
@@ -329,6 +348,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
   );
   const handleAutoDetect = async () => {
     if (!canAutoDetect) return;
+    const epoch = ++probeEpochRef.current;
     setDetectingDimensions(true);
     setDetectError(null);
     setDetectedInfo(null);
@@ -341,7 +361,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
         model: formModel,
         dimensions: formDimensions,
       });
-      if (!isMountedRef.current) return;
+      if (!isMountedRef.current || epoch !== probeEpochRef.current) return;
       if (result.success && result.dimensions > 0) {
         setFormDimensions(result.dimensions);
         setFormDimensionsInput(String(result.dimensions));
@@ -352,7 +372,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
         setDetectError(result.error || t('vectorSearchSettings.connection-failed'));
       }
     } finally {
-      if (isMountedRef.current) {
+      if (isMountedRef.current && epoch === probeEpochRef.current) {
         setDetectingDimensions(false);
       }
     }
@@ -555,8 +575,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
                       setFormApiType(apiType);
                       setFormDimensions(dimensions);
                       setFormDimensionsInput(String(dimensions));
-                      setDetectError(null);
-                      setDetectedInfo(null);
+                      invalidateEmbeddingProbe();
                     }}
                     aria-pressed={isSelected}
                   >
@@ -577,7 +596,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
               value={formBaseUrl}
               onChange={(e) => {
                 setFormBaseUrl(e.target.value);
-                setDetectError(null);
+                invalidateEmbeddingProbe();
               }}
               placeholder={
                 formApiType === 'openai'
@@ -606,7 +625,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
                 value={formApiKey}
                 onChange={(e) => {
                   setFormApiKey(e.target.value);
-                  setDetectError(null);
+                  invalidateEmbeddingProbe();
                 }}
                 placeholder={formApiType === 'ollama' ? t('vectorSearchSettings.optional') : 'sk-xxx'}
                 className="pr-9"
@@ -639,8 +658,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
               value={formModel}
               onChange={(e) => {
                 setFormModel(e.target.value);
-                setDetectError(null);
-                setDetectedInfo(null);
+                invalidateEmbeddingProbe();
               }}
               placeholder={
                 formApiType === 'openai'
@@ -666,7 +684,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
                 draftValue={formDimensionsInput}
                 onDraftChange={(raw) => {
                   setFormDimensionsInput(raw);
-                  setDetectedInfo(null);
+                  invalidateEmbeddingProbe();
                 }}
                 onDraftCommit={(parsed) => {
                   const dimensions = parsed !== null && parsed > 0 ? parsed : DEFAULT_EMBEDDING_DIMENSIONS[formApiType];
