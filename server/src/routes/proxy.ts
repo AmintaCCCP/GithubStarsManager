@@ -2,7 +2,13 @@ import { Router, type RequestHandler } from 'express';
 import { getDb } from '../db/connection.js';
 import { encrypt, decrypt } from '../services/crypto.js';
 import { config } from '../config.js';
-import { proxyRequest, ProxyConfig, validateUrl, isPrivateOrLoopback } from '../services/proxyService.js';
+import {
+  proxyRequest,
+  ProxyConfig,
+  validateUrl,
+  isPrivateOrLoopback,
+  clearSocksProxyAgents,
+} from '../services/proxyService.js';
 import { logger } from '../services/logger.js';
 
 function getProxyConfig(): ProxyConfig | null {
@@ -611,6 +617,8 @@ router.put('/api/settings/proxy', (req, res) => {
 
     db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)')
       .run('proxy_config', JSON.stringify(configToStore));
+
+    clearSocksProxyAgents();
 
     res.json({ success: true });
   } catch (err) {
