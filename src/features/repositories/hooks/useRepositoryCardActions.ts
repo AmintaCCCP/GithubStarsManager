@@ -14,6 +14,7 @@ import { forceSyncToBackend } from '../../../services/autoSync';
 import { createGitHubApiService } from '../../../services/githubApiFactory';
 import { isGitHubArchivedRepositoryError } from '../../../services/githubApi';
 import { isArchivedRepository } from '../../../utils/repositoryHealth';
+import { requireActiveAIConfig } from '../../../utils/configGuards';
 import { logger } from '../../../services/logger';
 import {
   formatReleaseSourceLabels,
@@ -171,28 +172,13 @@ export const useRepositoryCardActions = ({
       return;
     }
 
-    const activeConfig = aiConfigs.find((config) => config.id === activeAIConfig);
+    const activeConfig = requireActiveAIConfig({
+      aiConfigs,
+      activeAIConfig,
+      toast,
+      language,
+    });
     if (!activeConfig) {
-      toast(
-        t('useRepositoryCardActions.please-configure-ai-service-in-settings-first'),
-        'error',
-      );
-      return;
-    }
-
-    if (activeConfig.apiKeyStatus === 'decrypt_failed' || activeConfig.apiKeyStatus === 'empty') {
-      toast(
-        t('useRepositoryCardActions.the-ai-service-api-key-could-not-be-decrypted-or'),
-        'error',
-      );
-      return;
-    }
-
-    if (!activeConfig.baseUrl || !activeConfig.apiKey || !activeConfig.model) {
-      toast(
-        t('useRepositoryCardActions.ai-service-configuration-is-incomplete-please-ch'),
-        'error',
-      );
       return;
     }
 

@@ -736,7 +736,8 @@
     "custom-categories": "الفئات المخصصة",
     "ai-service-configurations": "تكوينات خدمات الذكاء الاصطناعي",
     "webdav-configurations": "تكوينات WebDAV",
-    "release-subscriptions-sources-read-state": "اشتراكات الإصدارات والمصادر وحالة القراءة"
+    "release-subscriptions-sources-read-state": "اشتراكات الإصدارات والمصادر وحالة القراءة",
+    "configure-webdav": "إعداد WebDAV"
   },
   "categoryPanel": {
     "delete-custom-category": "هل تريد حذف الفئة المخصصة؟",

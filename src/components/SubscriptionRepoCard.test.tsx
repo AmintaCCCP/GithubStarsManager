@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SubscriptionRepoCard } from './SubscriptionRepoCard';
 import { TooltipProvider } from './ui/tooltip';
@@ -72,18 +72,24 @@ describe('SubscriptionRepoCard star/unstar archived guard', () => {
     mocks.actions.isStarred = true;
 
     render(
-      <TooltipProvider>
+      <TooltipProvider delayDuration={0}>
         <SubscriptionRepoCard repo={makeRepo({ archived: true })} />
       </TooltipProvider>,
     );
 
-    const starButton = screen.getByTitle('该仓库已归档，GitHub 限制了对其的 Star/Unstar 操作');
+    const starButton = screen.getByRole('button', { name: '该仓库已归档，GitHub 限制了对其的 Star/Unstar 操作' });
     expect(starButton).toBeDisabled();
+    expect(starButton).not.toHaveAttribute('title');
 
     await user.click(starButton);
     expect(mocks.actions.star).not.toHaveBeenCalled();
     expect(mocks.actions.executeUnstar).not.toHaveBeenCalled();
     expect(screen.queryByText('确认取消 Star')).not.toBeInTheDocument();
+
+    await user.hover(starButton.parentElement as HTMLElement);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      '该仓库已归档，GitHub 限制了对其的 Star/Unstar 操作',
+    );
   });
 
   it('allows starring when not archived and not starred', async () => {
@@ -96,7 +102,7 @@ describe('SubscriptionRepoCard star/unstar archived guard', () => {
       </TooltipProvider>,
     );
 
-    const starButton = screen.getByTitle('添加Star');
+    const starButton = screen.getByRole('button', { name: '添加Star' });
     expect(starButton).toBeEnabled();
     await user.click(starButton);
 
@@ -113,10 +119,110 @@ describe('SubscriptionRepoCard star/unstar archived guard', () => {
       </TooltipProvider>,
     );
 
-    const unstarButton = screen.getByTitle('取消Star');
+    const unstarButton = screen.getByRole('button', { name: '取消Star' });
     expect(unstarButton).toBeEnabled();
     await user.click(unstarButton);
 
     expect(screen.getByText('确认取消 Star')).toBeInTheDocument();
+  });
+});
+
+describe('SubscriptionRepoCard render isolation', () => {
+  it('does not re-render an unaffected card when an unrelated repository is added to state.repositories', async () => {
+    vi.resetModules();
+    vi.doUnmock('../store/useAppStore');
+    vi.doUnmock('../features/discovery/hooks/useDiscoveryRepoActions');
+
+    const [
+      { useAppStore },
+      { DialogProvider },
+      actionsModule,
+      { SubscriptionRepoCard: RealSubscriptionRepoCard },
+    ] = await Promise.all([
+      import('../store/useAppStore'),
+      import('../hooks/useDialog'),
+      import('../features/discovery/hooks/useDiscoveryRepoActions'),
+      import('./SubscriptionRepoCard'),
+    ]);
+
+    const actionsSpy = vi.spyOn(actionsModule, 'useDiscoveryRepoActions');
+
+    const cardARepo = makeRepo({ id: 5001, name: 'repo-a', full_name: 'owner/repo-a' });
+    const cardBRepo = makeRepo({ id: 5002, name: 'repo-b', full_name: 'owner/repo-b' });
+    const unrelatedRepo = makeRepo({ id: 9999, name: 'unrelated', full_name: 'other/unrelated' });
+
+    const countCardRenders = (repoId: number) =>
+      actionsSpy.mock.calls.filter(([options]) => options.repo.id === repoId).length;
+
+    const prevState = useAppStore.getState();
+
+    try {
+      await act(async () => {
+        if (!useAppStore.persist.hasHydrated()) {
+          await useAppStore.persist.rehydrate();
+        }
+        useAppStore.setState({
+          githubToken: 'token',
+          language: 'zh',
+          repositories: [],
+        });
+      });
+
+      const { rerender } = render(
+        <DialogProvider>
+          <TooltipProvider>
+            <RealSubscriptionRepoCard repo={cardARepo} />
+            <RealSubscriptionRepoCard repo={cardBRepo} />
+          </TooltipProvider>
+        </DialogProvider>,
+      );
+
+      // 等待首次挂载的副作用稳定后再清零计数
+      await act(async () => {
+        await Promise.resolve();
+      });
+      actionsSpy.mockClear();
+
+      // 父组件以相同 props 重渲染时，React.memo 应跳过卡片渲染
+      rerender(
+        <DialogProvider>
+          <TooltipProvider>
+            <RealSubscriptionRepoCard repo={cardARepo} />
+            <RealSubscriptionRepoCard repo={cardBRepo} />
+          </TooltipProvider>
+        </DialogProvider>,
+      );
+      expect(countCardRenders(cardARepo.id)).toBe(0);
+      expect(countCardRenders(cardBRepo.id)).toBe(0);
+
+      // 向 state.repositories 添加无关仓库：两张卡片均不应重渲染
+      act(() => {
+        useAppStore.setState((state) => ({
+          repositories: [...state.repositories, unrelatedRepo],
+        }));
+      });
+      expect(countCardRenders(cardARepo.id)).toBe(0);
+      expect(countCardRenders(cardBRepo.id)).toBe(0);
+
+      // 向 state.repositories 添加 cardA 对应的仓库：仅 cardA 重渲染并切换为已 Star，cardB 保持不变
+      act(() => {
+        useAppStore.setState((state) => ({
+          repositories: [...state.repositories, cardARepo],
+        }));
+      });
+      expect(countCardRenders(cardARepo.id)).toBeGreaterThanOrEqual(1);
+      expect(countCardRenders(cardBRepo.id)).toBe(0);
+      expect(screen.getAllByRole('button', { name: /subscriptionRepoCard\.unstar|取消Star/ })).toHaveLength(1);
+      expect(screen.getAllByRole('button', { name: /subscriptionRepoCard\.add-star|添加Star/ })).toHaveLength(1);
+    } finally {
+      actionsSpy.mockRestore();
+      act(() => {
+        useAppStore.setState({
+          githubToken: prevState.githubToken,
+          language: prevState.language,
+          repositories: prevState.repositories,
+        });
+      });
+    }
   });
 });

@@ -736,7 +736,8 @@
     "custom-categories": "Custom categories",
     "ai-service-configurations": "AI service configurations",
     "webdav-configurations": "WebDAV configurations",
-    "release-subscriptions-sources-read-state": "Release subscriptions, sources & read state"
+    "release-subscriptions-sources-read-state": "Release subscriptions, sources & read state",
+    "configure-webdav": "Configure WebDAV"
   },
   "categoryPanel": {
     "delete-custom-category": "Delete Custom Category?",

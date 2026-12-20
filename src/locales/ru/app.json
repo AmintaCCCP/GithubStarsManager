@@ -736,7 +736,8 @@
     "custom-categories": "Пользовательская классификация",
     "ai-service-configurations": "Конфигурация службы ИИ",
     "webdav-configurations": "Конфигурация WebDAV",
-    "release-subscriptions-sources-read-state": "Освободить подписку, источник и статус чтения"
+    "release-subscriptions-sources-read-state": "Освободить подписку, источник и статус чтения",
+    "configure-webdav": "Настроить WebDAV"
   },
   "categoryPanel": {
     "delete-custom-category": "Вы уверены, что хотите удалить эту пользовательскую категорию?",
