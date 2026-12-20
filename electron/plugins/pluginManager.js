@@ -215,14 +215,10 @@ function createPluginManager({
     saveState();
   }
 
-  function failRuntime(pluginId, error) {
+  async function failRuntime(pluginId, error) {
     runtimes.get(pluginId)?.terminate();
     runtimes.delete(pluginId);
-    const storage = storages.get(pluginId);
-    if (storage) {
-      storages.delete(pluginId);
-      void Promise.resolve(storage.flush?.()).catch(() => {});
-    }
+    await flushAndEvictStorage(pluginId);
     recordError(pluginId, error);
   }
 
@@ -813,7 +809,7 @@ function createPluginManager({
         }
         return { success: true, result };
       } catch (error) {
-        failRuntime(validated.pluginId, error);
+        await failRuntime(validated.pluginId, error);
         return { success: false, error: safeError(error) };
       }
     },
@@ -843,7 +839,7 @@ function createPluginManager({
           }),
         };
       } catch (error) {
-        failRuntime(validated.pluginId, error);
+        await failRuntime(validated.pluginId, error);
         return { success: false, error: safeError(error) };
       }
     },
@@ -882,7 +878,7 @@ function createPluginManager({
           }),
         };
       } catch (error) {
-        failRuntime(validated.pluginId, error);
+        await failRuntime(validated.pluginId, error);
         return { success: false, error: safeError(error) };
       }
     },
@@ -937,7 +933,7 @@ function createPluginManager({
           result: { content: result.content, fileName, mimeType: contribution.mimeType },
         };
       } catch (error) {
-        failRuntime(validated.pluginId, error);
+        await failRuntime(validated.pluginId, error);
         return { success: false, error: safeError(error) };
       }
     },

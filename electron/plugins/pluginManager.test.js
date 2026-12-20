@@ -849,3 +849,55 @@ test('shares one storage instance between worker and page and flushes/evicts on 
   assert.equal(flushCalls.length, 3);
   assert.equal(fs.existsSync(path.join(dataRoot, `${pluginId}.json`)), false);
 });
+
+test('a runtime failure waits for the storage flush before reporting the failure', async (t) => {
+  const workspace = createWorkspace(t);
+  const pluginsRoot = path.join(workspace, 'plugins');
+  const pluginId = 'com.example.fail-flush';
+  writePlugin(pluginsRoot, 'fail-flush', validManifest(pluginId, {
+    permissions: ['repositories:read', 'storage'],
+    contributes: {
+      repositoryActions: [{ id: 'boom', title: 'Boom', placement: 'bulk-toolbar' }],
+    },
+  }), { 'worker.js': '' });
+
+  let releaseFlush;
+  let flushStarted = false;
+  const manager = createPluginManager({
+    pluginsRoot,
+    statePath: path.join(workspace, 'plugins-state.json'),
+    storageFactory: () => ({
+      async get() { return null; },
+      async set() {},
+      async delete() { return false; },
+      flush() {
+        flushStarted = true;
+        return new Promise((resolve) => { releaseFlush = resolve; });
+      },
+    }),
+    runtimeFactory: () => ({
+      async activate() {},
+      async deactivate() {},
+      async runAction() {
+        throw Object.assign(new Error('action failed'), { code: 'PLUGIN_ACTION_FAILED' });
+      },
+      async runProcessor() { throw new Error('unused'); },
+      async runReleaseProcessor() { throw new Error('unused'); },
+      async runExporter() { throw new Error('unused'); },
+      terminate() {},
+    }),
+  });
+
+  assert.deepEqual(await manager.enable(pluginId, ['repositories:read', 'storage']), { success: true });
+  let settled = false;
+  const pending = manager.runAction({ pluginId, actionId: 'boom', repositories: [] })
+    .then((result) => { settled = true; return result; });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(flushStarted, true);
+  assert.equal(settled, false);
+
+  releaseFlush();
+  const result = await pending;
+  assert.equal(result.success, false);
+  assert.equal(result.error.code, 'PLUGIN_ACTION_FAILED');
+});

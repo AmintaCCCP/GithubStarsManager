@@ -43,6 +43,7 @@ function createPluginStorage({ dataRoot, pluginId }) {
   let activeWrite = null;
   let pendingWrite = null;
   let dirty = false;
+  let committedSnapshot = null;
 
   function resetEntries() {
     entryJson.clear();
@@ -73,6 +74,7 @@ function createPluginStorage({ dataRoot, pluginId }) {
         if (error?.code === 'ENOENT') {
           resetEntries();
           cache = emptyStore();
+          committedSnapshot = serializeCache();
           return cache;
         }
         throw error;
@@ -81,11 +83,13 @@ function createPluginStorage({ dataRoot, pluginId }) {
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
         resetEntries();
         cache = emptyStore();
+        committedSnapshot = serializeCache();
         return cache;
       }
       const nextCache = Object.assign(emptyStore(), parsed);
       populateEntries(nextCache);
       cache = nextCache;
+      committedSnapshot = serializeCache();
       return cache;
     })();
 
@@ -120,11 +124,33 @@ function createPluginStorage({ dataRoot, pluginId }) {
   function startWrite() {
     dirty = false;
     const serialized = serializeCache();
-    const current = writeSnapshotToDisk(serialized).finally(() => {
-      if (activeWrite === current) activeWrite = null;
-    });
+    const current = writeSnapshotToDisk(serialized)
+      .then(
+        () => {
+          committedSnapshot = serialized;
+        },
+        (error) => {
+          // A write is atomic (temp file + rename), so after a failed write the disk still
+          // contains the last committed snapshot. Restore the cache to that snapshot when
+          // no newer mutation is queued; otherwise a later unrelated write would silently
+          // persist the value whose set() already rejected.
+          if (!dirty) restoreCommittedSnapshot();
+          throw error;
+        }
+      )
+      .finally(() => {
+        if (activeWrite === current) activeWrite = null;
+      });
     activeWrite = current;
     return current;
+  }
+
+  function restoreCommittedSnapshot() {
+    if (cache === null || committedSnapshot === null) return;
+    const restored = JSON.parse(committedSnapshot);
+    for (const key of Object.keys(cache)) delete cache[key];
+    Object.assign(cache, restored);
+    populateEntries(cache);
   }
 
   function scheduleFlush() {

@@ -182,6 +182,46 @@ test('flush resolves cleanly when idle and waits for in-flight writes to settle'
   assert.deepEqual(JSON.parse(fs.readFileSync(dataPath, 'utf8')), { status: 'flushed' });
 });
 
+test('rolls back in-memory mutations when the disk write fails', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-plugin-data-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const dataPath = path.join(root, 'com.example.writefail.json');
+  const storage = createPluginStorage({ dataRoot: root, pluginId: 'com.example.writefail' });
+
+  await storage.set('settings', { mode: 'old' });
+  await storage.set('remove-me', true);
+
+  const originalRename = fs.promises.rename;
+  let failWrites = true;
+  fs.promises.rename = async function (source, target) {
+    if (failWrites && target === dataPath) {
+      throw Object.assign(new Error('disk full'), { code: 'ENOSPC' });
+    }
+    return originalRename.apply(this, arguments);
+  };
+  t.after(() => { fs.promises.rename = originalRename; });
+
+  await assert.rejects(() => storage.set('settings', { mode: 'new' }), { code: 'ENOSPC' });
+  assert.deepEqual(await storage.get('settings'), { mode: 'old' });
+  await assert.rejects(() => storage.delete('remove-me'), { code: 'ENOSPC' });
+  assert.equal(await storage.get('remove-me'), true);
+  assert.deepEqual(JSON.parse(fs.readFileSync(dataPath, 'utf8')), {
+    settings: { mode: 'old' },
+    'remove-me': true,
+  });
+  await storage.flush();
+
+  // A later successful write must not silently persist the rejected mutations.
+  failWrites = false;
+  await storage.set('other', 1);
+  const reloaded = createPluginStorage({ dataRoot: root, pluginId: 'com.example.writefail' });
+  assert.deepEqual(await reloaded.get('settings'), { mode: 'old' });
+  assert.equal(await reloaded.get('remove-me'), true);
+  assert.equal(await reloaded.get('other'), 1);
+  assert.deepEqual(await storage.get('settings'), { mode: 'old' });
+  assert.equal(await storage.get('remove-me'), true);
+});
+
 test('executes zero synchronous fs calls during get, set, and delete', async (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-plugin-data-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
