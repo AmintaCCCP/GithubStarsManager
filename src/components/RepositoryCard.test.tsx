@@ -439,6 +439,42 @@ describe('RepositoryCard view modes', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent('已自定义，编辑仓库信息');
   });
 
+  it('opens the AI analysis failure help via click and keyboard and closes with Escape', async () => {
+    const user = userEvent.setup();
+    render(
+      <DialogProvider>
+        <TooltipProvider delayDuration={0}>
+          <RepositoryCard
+            repository={{ ...repository, analysis_failed: true, analysis_error: 'provider rate limit' }}
+            allCategories={[]}
+            viewMode="grid"
+          />
+        </TooltipProvider>
+      </DialogProvider>,
+    );
+
+    const helpButton = screen.getByRole('button', { name: 'AI分析失败，点击AI按钮重新分析' });
+    expect(helpButton).toBeInTheDocument();
+
+    await user.hover(helpButton);
+    expect(screen.queryByText('provider rate limit')).not.toBeInTheDocument();
+
+    helpButton.focus();
+    expect(helpButton).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByText('provider rate limit')).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByText('provider rate limit')).not.toBeInTheDocument();
+
+    await user.click(helpButton);
+    expect(await screen.findByText('provider rate limit')).toBeInTheDocument();
+    await act(async () => {
+      await user.click(document.body);
+    });
+    await waitFor(() => expect(screen.queryByText('provider rate limit')).not.toBeInTheDocument());
+  });
+
   it('emits a repository-chat intent from both grid and list controls without invoking a service', async () => {
     const user = userEvent.setup();
     const onAskRepository = vi.fn();

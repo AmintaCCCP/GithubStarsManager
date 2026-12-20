@@ -212,8 +212,8 @@ describe('SubscriptionRepoCard render isolation', () => {
       });
       expect(countCardRenders(cardARepo.id)).toBeGreaterThanOrEqual(1);
       expect(countCardRenders(cardBRepo.id)).toBe(0);
-      expect(screen.getAllByTitle(/subscriptionRepoCard\.unstar|取消Star/)).toHaveLength(1);
-      expect(screen.getAllByTitle(/subscriptionRepoCard\.add-star|添加Star/)).toHaveLength(1);
+      expect(screen.getAllByRole('button', { name: /subscriptionRepoCard\.unstar|取消Star/ })).toHaveLength(1);
+      expect(screen.getAllByRole('button', { name: /subscriptionRepoCard\.add-star|添加Star/ })).toHaveLength(1);
     } finally {
       actionsSpy.mockRestore();
       act(() => {

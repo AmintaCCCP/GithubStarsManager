@@ -29,6 +29,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { ErrorBoundary } from './ErrorBoundary';
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { NO_LICENSE_SENTINEL, normalizeLicense } from '../utils/licenseFilter';
 import { isArchivedRepository } from '../utils/repositoryHealth';
 import { useRepositoryCardActions } from '../features/repositories/hooks/useRepositoryCardActions';
@@ -1572,17 +1573,25 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
             </Tooltip>
           )}
           {displayContent.isAnalysisFailed ? (
-            <div className="inline-flex h-5 items-center gap-1 rounded-xs bg-destructive-tint px-1.5 text-label-sm text-destructive" title={t('repositoryCard.ai-analysis-failed-click-ai-button-to-retry')}>
+            <div className="inline-flex h-5 items-center gap-1 rounded-xs bg-destructive-tint px-1.5 text-label-sm text-destructive">
               <Bot className="size-3" />
               <span>{t('repositoryCard.failed')}</span>
-              <div className="group/err relative">
-                <CircleHelp className="size-3 text-destructive/80 cursor-help" />
-                <div className="popover-styled invisible absolute left-0 top-full z-[9999] mt-1.5 w-72 max-w-xs p-2.5 text-label-sm text-secondary opacity-0 transition-[opacity,visibility] whitespace-normal break-words group-hover/err:visible group-hover/err:opacity-100">
-                  <p className="leading-relaxed">
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label={t('repositoryCard.ai-analysis-failed-click-ai-button-to-retry')}
+                    className="inline-flex size-4 shrink-0 items-center justify-center rounded-full text-destructive/80 transition-colors hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                  >
+                    <CircleHelp className="size-3" aria-hidden="true" />
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent side="top" align="start" className="w-72 max-w-xs p-2.5 text-label-sm text-secondary">
+                  <p className="leading-relaxed whitespace-normal break-words">
                     {repository.analysis_error || (t('repositoryCard.ai-analysis-failed-please-check-ai-configuration'))}
                   </p>
-                </div>
-              </div>
+                </PopoverContent>
+              </Popover>
             </div>
           ) : displayContent.isAnalyzed ? (
             displayContent.analyzedAt ? (
