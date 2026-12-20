@@ -189,6 +189,53 @@ describe('GitHub proxy routes', () => {
     );
   });
 
+  it('forwards body.query_params through the dedicated repositories search route', async () => {
+    const app = createTestApp();
+
+    await request(app)
+      .post('/api/proxy/github/search/repositories')
+      .send({
+        method: 'GET',
+        query_params: { q: 'terminal file manager in:name,description,topics', per_page: '25' },
+      })
+      .expect(200, { ok: true });
+
+    expect(proxyRequestMock).toHaveBeenCalledOnce();
+    const options = proxyRequestMock.mock.calls[0][0];
+    expect(options.url).toBe(
+      'https://api.github.com/search/repositories?q=terminal+file+manager+in%3Aname%2Cdescription%2Ctopics&per_page=25',
+    );
+    expect(options.method).toBe('GET');
+    expect(options.headers.Authorization).toBe('Bearer github-token');
+  });
+
+  it('forwards body.query_params through the dedicated users search route', async () => {
+    const app = createTestApp();
+
+    await request(app)
+      .post('/api/proxy/github/search/users')
+      .send({ query_params: { q: 'octocat', per_page: '10' } })
+      .expect(200, { ok: true });
+
+    expect(proxyRequestMock).toHaveBeenCalledOnce();
+    expect(proxyRequestMock.mock.calls[0][0].url).toBe(
+      'https://api.github.com/search/users?q=octocat&per_page=10',
+    );
+  });
+
+  it('merges URL query parameters with body.query_params, preferring the body', async () => {
+    const app = createTestApp();
+
+    await request(app)
+      .post('/api/proxy/github/search/users?q=octocat&per_page=5')
+      .send({ query_params: { q: 'hubot', sort: 'repositories' } })
+      .expect(200, { ok: true });
+
+    expect(proxyRequestMock.mock.calls[0][0].url).toBe(
+      'https://api.github.com/search/users?q=hubot&per_page=5&sort=repositories',
+    );
+  });
+
   it('returns 400 GITHUB_TOKEN_NOT_CONFIGURED when github_token is missing', async () => {
     storedGitHubToken = undefined;
     const app = createTestApp();
@@ -201,6 +248,11 @@ describe('GitHub proxy routes', () => {
     await request(app)
       .post('/api/proxy/github-raw')
       .send({ url: 'https://raw.githubusercontent.com/octocat/Hello-World/main/README' })
+      .expect(400, { error: 'GitHub token not configured', code: 'GITHUB_TOKEN_NOT_CONFIGURED' });
+
+    await request(app)
+      .post('/api/proxy/github/search/repositories')
+      .send({ query_params: { q: 'terminal' } })
       .expect(400, { error: 'GitHub token not configured', code: 'GITHUB_TOKEN_NOT_CONFIGURED' });
 
     expect(proxyRequestMock).not.toHaveBeenCalled();
@@ -220,6 +272,11 @@ describe('GitHub proxy routes', () => {
     await request(app)
       .post('/api/proxy/github-raw')
       .send({ url: 'https://raw.githubusercontent.com/octocat/Hello-World/main/README' })
+      .expect(500, { error: 'Failed to decrypt GitHub token', code: 'GITHUB_TOKEN_DECRYPT_FAILED' });
+
+    await request(app)
+      .post('/api/proxy/github/search/repositories')
+      .send({ query_params: { q: 'terminal' } })
       .expect(500, { error: 'Failed to decrypt GitHub token', code: 'GITHUB_TOKEN_DECRYPT_FAILED' });
 
     expect(proxyRequestMock).not.toHaveBeenCalled();

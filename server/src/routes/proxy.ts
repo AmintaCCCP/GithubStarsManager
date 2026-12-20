@@ -142,7 +142,18 @@ function createGitHubSearchHandler(githubPath: string, errorMessage: string): Re
       const token = resolveGitHubToken(res);
       if (token === null) return;
 
-      const queryString = query_params ? '?' + new URLSearchParams(query_params).toString() : '';
+      // Accept both URL query parameters and the JSON body form used by the
+      // backend search client. Body values win when a key appears in both.
+      const searchParams = new URLSearchParams();
+      for (const [key, value] of new URL(req.url, 'http://localhost').searchParams) {
+        searchParams.set(key, value);
+      }
+      if (query_params) {
+        for (const [key, value] of new URLSearchParams(query_params)) {
+          searchParams.set(key, value);
+        }
+      }
+      const queryString = searchParams.toString() ? `?${searchParams.toString()}` : '';
       const targetUrl = `https://api.github.com/${githubPath}${queryString}`;
 
       const headers: Record<string, string> = {
@@ -162,6 +173,21 @@ function createGitHubSearchHandler(githubPath: string, errorMessage: string): Re
     }
   };
 }
+
+// POST /api/proxy/github/search/repositories
+// Must be registered before the generic /api/proxy/github/* route: Express
+// dispatches to the first matching route, which would otherwise shadow these
+// handlers and drop their body.query_params payload.
+router.post(
+  '/api/proxy/github/search/repositories',
+  createGitHubSearchHandler('search/repositories', 'GitHub search repositories proxy error'),
+);
+
+// POST /api/proxy/github/search/users
+router.post(
+  '/api/proxy/github/search/users',
+  createGitHubSearchHandler('search/users', 'GitHub search users proxy error'),
+);
 
 // POST /api/proxy/github/*
 router.post(/^\/api\/proxy\/github\/(.*)/, async (req, res) => {
@@ -533,18 +559,6 @@ router.post('/api/proxy/webdav', async (req, res) => {
     res.status(500).json({ error: 'WebDAV proxy failed', code: 'WEBDAV_PROXY_FAILED' });
   }
 });
-
-// POST /api/proxy/github/search/repositories
-router.post(
-  '/api/proxy/github/search/repositories',
-  createGitHubSearchHandler('search/repositories', 'GitHub search repositories proxy error'),
-);
-
-// POST /api/proxy/github/search/users
-router.post(
-  '/api/proxy/github/search/users',
-  createGitHubSearchHandler('search/users', 'GitHub search users proxy error'),
-);
 
 // GET /api/settings/proxy
 router.get('/api/settings/proxy', (_req, res) => {
