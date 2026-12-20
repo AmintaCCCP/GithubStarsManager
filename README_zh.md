@@ -301,8 +301,8 @@ docker compose up -d
 ```bash
 API_SECRET=your-secret
 ENCRYPTION_KEY=your-key
-BACKEND_IMAGE_TAG=0.9.1   # 固定后端版本（默认：latest）
-FRONTEND_IMAGE_TAG=0.9.1  # 固定前端版本（默认：latest）
+BACKEND_IMAGE_TAG=0.9.4   # 固定后端版本（默认：latest）
+FRONTEND_IMAGE_TAG=0.9.4  # 固定前端版本（默认：latest）
 ```
 
 #### 方式 B：可选全栈单镜像（单容器同源）

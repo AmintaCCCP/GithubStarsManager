@@ -45,13 +45,13 @@ docker login ghcr.io -u YOUR_GITHUB_USERNAME
 | 后端 *(兼容别名)* | `ghcr.io/amintacccp/github-stars-manager-server` | 同步发布完全一致的标签，确保现有 `docker-compose.yml` 零改动 |
 | 全栈 *(可选)* | `ghcr.io/amintacccp/github-stars-manager-fullstack` | 单 Node/Express 容器（内置 `STATIC_DIR=/app/public`），同源提供 UI + API + MCP |
 
-所有角色镜像采用统一的标签体系（以根目录 `package.json` 版本号为准，当前为 `0.9.1`）：
+所有角色镜像采用统一的标签体系（以根目录 `package.json` 版本号为准，当前为 `0.9.4`）：
 
 | 标签 | 含义 |
 |---|---|
 | `latest` | `main` 分支的最新构建 |
-| `v0.9.1` | 与根目录 `package.json` 一致的正式发布标签 |
-| `0.9.1`、`0.9`、`0` | 由同一 `v0.9.1` 正式版本派生的便捷语义化标签 |
+| `v0.9.4` | 与根目录 `package.json` 一致的正式发布标签 |
+| `0.9.4`、`0.9`、`0` | 由同一 `v0.9.4` 正式版本派生的便捷语义化标签 |
 | `sha-<短提交哈希>` | 指定提交的构建（如 `sha-abc1234`） |
 
 > [!NOTE]
@@ -72,8 +72,8 @@ API_SECRET=替换为足够长的随机密钥
 # 可选：留空时自动生成并保存到 /app/data/.encryption-key
 # ENCRYPTION_KEY=替换为你的加密密钥
 # 固定正式版本（不设置则默认跟踪 main 分支的 latest）
-BACKEND_IMAGE_TAG=0.9.1
-FRONTEND_IMAGE_TAG=0.9.1
+BACKEND_IMAGE_TAG=0.9.4
+FRONTEND_IMAGE_TAG=0.9.4
 # BACKEND_HOST=backend:3000
 ```
 
@@ -110,7 +110,7 @@ curl http://localhost:8080/api/health
 API_SECRET=替换为足够长的随机密钥
 
 # 可选：固定正式版本（默认 latest）
-IMAGE_TAG=0.9.1
+IMAGE_TAG=0.9.4
 
 # 可选：全新部署可省略，由服务端自动生成并保存在 /app/data/.encryption-key。
 # 若是从旧部署迁移且旧部署显式设置过 ENCRYPTION_KEY，必须填写完全相同的值。
@@ -134,8 +134,8 @@ curl http://localhost:8080/api/health
 直接运行 `docker run` 不会读取 Compose 的 `.env` 文件。请务必保留 `-v github-stars-data:/app/data`，确保升级或重建容器时 SQLite 数据库与加密密钥不丢失：
 
 ```bash
-# 固定到 0.9.1 正式版本，或改为 latest 跟踪 main 分支
-export IMAGE_TAG=0.9.1
+# 固定到 0.9.4 正式版本，或改为 latest 跟踪 main 分支
+export IMAGE_TAG=0.9.4
 
 docker run -d \
   --name github-stars-manager-fullstack \
@@ -164,7 +164,7 @@ docker run -d \
   --name github-stars-backend \
   -v github-stars-data:/app/data \
   -p 3000:3000 \
-  ghcr.io/amintacccp/github-stars-manager-backend:0.9.3
+  ghcr.io/amintacccp/github-stars-manager-backend:0.9.4
 
 # 取回自动生成的 API Secret
 docker exec github-stars-backend cat /app/data/.api-secret
@@ -179,7 +179,7 @@ docker run -d \
   -p 8080:3000 \
   -e API_SECRET="your-secret-here" \
   -e ENCRYPTION_KEY="your-encryption-key" \
-  ghcr.io/amintacccp/github-stars-manager-backend:0.9.3
+  ghcr.io/amintacccp/github-stars-manager-backend:0.9.4
 ```
 
 ### 单独运行前端（`docker run`）
@@ -191,7 +191,7 @@ docker run -d \
   --name github-stars-frontend \
   -p 8080:80 \
   -e BACKEND_HOST=host.docker.internal:3000 \
-  ghcr.io/amintacccp/github-stars-manager-frontend:0.9.3
+  ghcr.io/amintacccp/github-stars-manager-frontend:0.9.4
 ```
 
 ### 本地自行构建镜像
@@ -299,9 +299,9 @@ docker exec github-stars-backend cat /app/data/.api-secret
 |---|---|---|---|
 | `BACKEND_HOST` | 分离前端（`Dockerfile`） | `backend:3000` | Nginx 转发 `/api/`、`/mcp`、`/mcp/`、`/sse` 与 `/messages` 的上游 `主机:端口`。 |
 | `RESOLVER` | 分离前端（`Dockerfile`） | `127.0.0.11` | Nginx 运行时 DNS 解析器（默认 Docker 内置 DNS；在 Kubernetes/ECS 等环境按需覆盖）。 |
-| `BACKEND_IMAGE_TAG` | `docker-compose.yml` | `latest` | 分离部署后端镜像标签（如 `0.9.1`）。 |
-| `FRONTEND_IMAGE_TAG` | `docker-compose.yml` | `latest` | 分离部署前端镜像标签（如 `0.9.1`）。 |
-| `IMAGE_TAG` | `docker-compose.fullstack.yml` | `latest` | 全栈单容器镜像标签（如 `0.9.1`）。 |
+| `BACKEND_IMAGE_TAG` | `docker-compose.yml` | `latest` | 分离部署后端镜像标签（如 `0.9.4`）。 |
+| `FRONTEND_IMAGE_TAG` | `docker-compose.yml` | `latest` | 分离部署前端镜像标签（如 `0.9.4`）。 |
+| `IMAGE_TAG` | `docker-compose.fullstack.yml` | `latest` | 全栈单容器镜像标签（如 `0.9.4`）。 |
 
 ---
 
@@ -430,7 +430,7 @@ docker run --rm \
 2. **配置 `.env`：**
    - 将旧后端的 `API_SECRET` 原样写入 `.env`（若旧分离部署使用的是自动生成的 `.api-secret`，可将其内容填入 `API_SECRET=`；若旧部署此前无认证，请生成新的高强度密钥并在切换后更新客户端）。
    - 如果旧服务显式设置过 `ENCRYPTION_KEY`，务必写入**完全相同的值**。
-   - 可选设置 `IMAGE_TAG=0.9.1`。
+   - 可选设置 `IMAGE_TAG=0.9.4`。
 3. **使用相同目录 / 项目名启动全栈容器：**
    ```bash
    docker compose -f docker-compose.fullstack.yml up -d

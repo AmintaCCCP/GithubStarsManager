@@ -45,13 +45,13 @@ Use a GitHub [Personal Access Token](https://github.com/settings/tokens) with th
 | Backend *(legacy alias)* | `ghcr.io/amintacccp/github-stars-manager-server` | Receives identical tags for backward compatibility with `docker-compose.yml` |
 | Full-Stack *(optional)* | `ghcr.io/amintacccp/github-stars-manager-fullstack` | Single Node/Express container (`STATIC_DIR=/app/public`) serving UI + API + MCP |
 
-All role images share the same tagging scheme (derived from root `package.json`, currently `0.9.1`):
+All role images share the same tagging scheme (derived from root `package.json`, currently `0.9.4`):
 
 | Tag | Meaning |
 |---|---|
 | `latest` | Latest build from the `main` branch |
-| `v0.9.1` | Exact release tag matching `v<version>` in root `package.json` |
-| `0.9.1`, `0.9`, `0` | Convenience semver tags derived from the same `v0.9.1` release |
+| `v0.9.4` | Exact release tag matching `v<version>` in root `package.json` |
+| `0.9.4`, `0.9`, `0` | Convenience semver tags derived from the same `v0.9.4` release |
 | `sha-<short-sha>` | Specific commit build (e.g., `sha-abc1234`) |
 
 > [!NOTE]
@@ -72,8 +72,8 @@ API_SECRET=replace-with-a-long-random-secret
 # Optional: omit to auto-generate and persist in /app/data/.encryption-key
 # ENCRYPTION_KEY=replace-with-your-encryption-key
 # Pin release versions (omit to track latest from main)
-BACKEND_IMAGE_TAG=0.9.1
-FRONTEND_IMAGE_TAG=0.9.1
+BACKEND_IMAGE_TAG=0.9.4
+FRONTEND_IMAGE_TAG=0.9.4
 # BACKEND_HOST=backend:3000
 ```
 
@@ -110,7 +110,7 @@ The full-stack image (`ghcr.io/amintacccp/github-stars-manager-fullstack`) serve
 API_SECRET=replace-with-a-long-random-secret
 
 # Optional: pin release version (default: latest)
-IMAGE_TAG=0.9.1
+IMAGE_TAG=0.9.4
 
 # Optional: omit for new installs so the server generates /app/data/.encryption-key.
 # If migrating an existing deployment that set ENCRYPTION_KEY, keep the EXACT same value.
@@ -134,8 +134,8 @@ Open **`http://localhost:8080`** in your browser.
 Direct `docker run` does not load Compose's `.env` file. Always keep `-v github-stars-data:/app/data` so your SQLite databases and encryption key survive upgrades:
 
 ```bash
-# Use 0.9.1 for a version-pinned release, or latest for main
-export IMAGE_TAG=0.9.1
+# Use 0.9.4 for a version-pinned release, or latest for main
+export IMAGE_TAG=0.9.4
 
 docker run -d \
   --name github-stars-manager-fullstack \
@@ -164,7 +164,7 @@ docker run -d \
   --name github-stars-backend \
   -v github-stars-data:/app/data \
   -p 3000:3000 \
-  ghcr.io/amintacccp/github-stars-manager-backend:0.9.3
+  ghcr.io/amintacccp/github-stars-manager-backend:0.9.4
 
 # Retrieve the auto-generated API secret
 docker exec github-stars-backend cat /app/data/.api-secret
@@ -179,7 +179,7 @@ docker run -d \
   -p 8080:3000 \
   -e API_SECRET="your-secret-here" \
   -e ENCRYPTION_KEY="your-encryption-key" \
-  ghcr.io/amintacccp/github-stars-manager-backend:0.9.3
+  ghcr.io/amintacccp/github-stars-manager-backend:0.9.4
 ```
 
 ### Standalone Frontend (`docker run`)
@@ -191,7 +191,7 @@ docker run -d \
   --name github-stars-frontend \
   -p 8080:80 \
   -e BACKEND_HOST=host.docker.internal:3000 \
-  ghcr.io/amintacccp/github-stars-manager-frontend:0.9.3
+  ghcr.io/amintacccp/github-stars-manager-frontend:0.9.4
 ```
 
 ### Building Locally
@@ -299,9 +299,9 @@ If your existing deployment ran without `API_SECRET` before upgrading, choose on
 |---|---|---|---|
 | `BACKEND_HOST` | Split Frontend (`Dockerfile`) | `backend:3000` | Upstream `host:port` that Nginx proxies `/api/`, `/mcp`, `/mcp/`, `/sse`, and `/messages` to. |
 | `RESOLVER` | Split Frontend (`Dockerfile`) | `127.0.0.11` | DNS resolver used by Nginx for runtime upstream resolution (Docker embedded DNS; override in Kubernetes/ECS). |
-| `BACKEND_IMAGE_TAG` | `docker-compose.yml` | `latest` | Backend image tag (e.g., `0.9.1`). |
-| `FRONTEND_IMAGE_TAG` | `docker-compose.yml` | `latest` | Frontend image tag (e.g., `0.9.1`). |
-| `IMAGE_TAG` | `docker-compose.fullstack.yml` | `latest` | Full-stack image tag (e.g., `0.9.1`). |
+| `BACKEND_IMAGE_TAG` | `docker-compose.yml` | `latest` | Backend image tag (e.g., `0.9.4`). |
+| `FRONTEND_IMAGE_TAG` | `docker-compose.yml` | `latest` | Frontend image tag (e.g., `0.9.4`). |
+| `IMAGE_TAG` | `docker-compose.fullstack.yml` | `latest` | Full-stack image tag (e.g., `0.9.4`). |
 
 ---
 
@@ -430,7 +430,7 @@ Migration is completely **optional** — both Compose files declare the same `ba
 2. **Prepare `.env`:**
    - Copy your existing `API_SECRET` unchanged (or if the old split backend used auto-generated `.api-secret`, copy its value into `API_SECRET=` in `.env`; if it had no auth previously, generate a strong new `API_SECRET` and update your clients after cutover).
    - If the old service explicitly set `ENCRYPTION_KEY`, copy the **exact same value** into `.env`.
-   - Optionally set `IMAGE_TAG=0.9.1`.
+   - Optionally set `IMAGE_TAG=0.9.4`.
 3. **Start the full-stack container** using the same directory / project name:
    ```bash
    docker compose -f docker-compose.fullstack.yml up -d

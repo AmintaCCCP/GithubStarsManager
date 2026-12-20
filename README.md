@@ -285,7 +285,7 @@ API_SECRET=replace-with-a-long-random-secret
 docker compose -f docker-compose.fullstack.yml up -d
 ```
 
-The canonical image role names are `-frontend`, `-backend`, and `-fullstack`; the existing `-server` backend image remains a compatibility alias for current deployments. Formal `vX.Y.Z` Docker tags match the root `package.json` version (`0.9.1`), while `latest` and `sha-*` are development and traceability tags.
+The canonical image role names are `-frontend`, `-backend`, and `-fullstack`; the existing `-server` backend image remains a compatibility alias for current deployments. Formal `vX.Y.Z` Docker tags match the root `package.json` version (`0.9.4`), while `latest` and `sha-*` are development and traceability tags.
 
 > [!NOTE]
 > If the GHCR package is private, run `docker login ghcr.io` first using a [GitHub PAT](https://github.com/settings/tokens) with `read:packages` scope.
@@ -306,8 +306,8 @@ To pin versions or customize secrets with split Compose, create a `.env` file:
 ```bash
 API_SECRET=your-secret
 ENCRYPTION_KEY=your-key
-BACKEND_IMAGE_TAG=0.9.1   # pin backend image version (default: latest)
-FRONTEND_IMAGE_TAG=0.9.1  # pin frontend image version (default: latest)
+BACKEND_IMAGE_TAG=0.9.4   # pin backend image version (default: latest)
+FRONTEND_IMAGE_TAG=0.9.4  # pin frontend image version (default: latest)
 ```
 
 <details>
