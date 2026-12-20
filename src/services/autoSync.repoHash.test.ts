@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Repository } from '../types';
-import { mergeRepositoriesPreservingLocalMetadata, stripLocalRepositoryFields } from '../utils/repositoryMerge';
+import * as repositoryMerge from '../utils/repositoryMerge';
+import { CLIENT_ONLY_REPOSITORY_FIELDS, mergeRepositoriesPreservingLocalMetadata, stripLocalRepositoryFields } from '../utils/repositoryMerge';
 import { hasActiveSearchFilters } from '../utils/repoSearch';
-import { forceSyncToBackend, repositoryPayloadHash, resetSyncHashes, startAutoSync, stopAutoSync, syncFromBackend, syncToBackend } from './autoSync';
+import { forceSyncToBackend, quickHash, repositoryPayloadHash, resetSyncHashes, startAutoSync, stopAutoSync, syncFromBackend, syncToBackend, vectorSearchFingerprint } from './autoSync';
 import { backend } from './backendAdapter';
 import { useAppStore } from '../store/useAppStore';
 
@@ -699,6 +700,193 @@ describe('releaseSubscriptions synchronization across merge and Docker backend (
         unsubscribe = undefined;
       }
       vi.useRealTimers();
+    }
+  });
+});
+
+describe('streaming sync digests (compact fixed-length fingerprints)', () => {
+  it('returns fixed-length hex digests under 64 chars and never invokes stripLocalRepositoryFields', () => {
+    const stripSpy = vi.spyOn(repositoryMerge, 'stripLocalRepositoryFields');
+    try {
+      const largePayload = Array.from({ length: 100 }, (_, i) =>
+        createRepository(i + 1, {
+          description: 'A'.repeat(200),
+          ai_summary: 'B'.repeat(200),
+          analysis_error: 'transient',
+          has_fetched_releases: true,
+        }),
+      );
+
+      const digest = repositoryPayloadHash(largePayload);
+
+      expect(digest.length).toBeLessThanOrEqual(64);
+      expect(digest).toMatch(/^[0-9a-f]{16}$/);
+      expect(stripSpy).not.toHaveBeenCalled();
+    } finally {
+      stripSpy.mockRestore();
+    }
+  });
+
+  it('produces identical digests when any of the 11 CLIENT_ONLY_REPOSITORY_FIELDS are added', () => {
+    const backendRepo = createRepository(1, {
+      forks_count: undefined,
+      forks: undefined,
+    });
+    const baseDigest = repositoryPayloadHash([backendRepo]);
+
+    const clientOnlyOverrides: Partial<Repository> = {
+      forks_count: 99,
+      forks: 99,
+      analysis_error: 'rate limited',
+      has_fetched_releases: true,
+      last_release_fetch_time: '2026-08-01T00:00:00.000Z',
+      archived: true,
+      disabled: true,
+      fork: true,
+      is_template: true,
+      open_issues_count: 42,
+      default_branch: 'develop',
+    };
+
+    expect(Object.keys(clientOnlyOverrides).sort()).toEqual([...CLIENT_ONLY_REPOSITORY_FIELDS].sort());
+
+    for (const [field, value] of Object.entries(clientOnlyOverrides)) {
+      const withField = createRepository(1, {
+        forks_count: undefined,
+        forks: undefined,
+        [field]: value,
+      });
+      expect(repositoryPayloadHash([withField]), `field "${field}" should be ignored`).toBe(baseDigest);
+    }
+
+    const withAllFields = createRepository(1, clientOnlyOverrides);
+    expect(repositoryPayloadHash([withAllFields])).toBe(baseDigest);
+  });
+
+  it('ignores CLIENT_ONLY_REPOSITORY_FIELDS only at the repository top level, like stripLocalRepositoryFields', () => {
+    // Raw GitHub star payloads spread into the store include extra fields, and
+    // forked repositories carry nested `parent`/`source` objects with keys such
+    // as `fork`, `archived`, `forks_count` or `default_branch`. The legacy
+    // projection only deleted top-level repository fields, so those nested
+    // fields were part of the fingerprint and must stay part of the digest.
+    const withParent = (parent: Record<string, unknown>): Repository => ({
+      ...createRepository(1, { forks_count: undefined, forks: undefined }),
+      parent,
+    } as Repository);
+
+    const baseParent = { name: 'upstream', fork: false, forks_count: 1, archived: false, default_branch: 'main' };
+    const baseDigest = repositoryPayloadHash([withParent(baseParent)]);
+
+    for (const [field, value] of Object.entries({
+      fork: true,
+      forks_count: 99,
+      archived: true,
+      disabled: true,
+      is_template: true,
+      open_issues_count: 42,
+      default_branch: 'develop',
+      forks: 12,
+      last_release_fetch_time: '2026-08-01T00:00:00.000Z',
+    })) {
+      const changed = repositoryPayloadHash([withParent({ ...baseParent, [field]: value })]);
+      expect(changed, `nested parent.${field} should still be fingerprinted`).not.toBe(baseDigest);
+    }
+
+    // Nested objects inside arrays are fingerprinted too.
+    const withParentArray = (value: boolean): Repository => ({
+      ...createRepository(1, { forks_count: undefined, forks: undefined }),
+      parent: [{ fork: value }],
+    } as unknown as Repository);
+    expect(repositoryPayloadHash([withParentArray(true)])).not.toBe(repositoryPayloadHash([withParentArray(false)]));
+
+    // A nested object whose key list happens to match the top-level repository's
+    // key list must not reuse the top-level (ignored-keys-filtered) sorted-key
+    // cache entry and silently drop its fields.
+    const sameKeyShape = (forkValue: boolean): Repository => {
+      const parent = { id: 9, name: 'upstream', fork: forkValue, archived: false, parent: undefined };
+      return { id: 1, name: 'repo', fork: false, archived: false, parent } as unknown as Repository;
+    };
+    expect(repositoryPayloadHash([sameKeyShape(true)])).not.toBe(repositoryPayloadHash([sameKeyShape(false)]));
+
+    // The old top-level projection is still applied.
+    const topLevelA = createRepository(1, { forks_count: 1, fork: false, archived: false });
+    const topLevelB = createRepository(1, { forks_count: 77, fork: true, archived: true });
+    expect(repositoryPayloadHash([topLevelA])).toBe(repositoryPayloadHash([topLevelB]));
+  });
+
+  it('produces different digests when synced fields, nested objects, array order, or array elements change', () => {
+    const base = [createRepository(1, { topics: ['alpha', 'beta'], ai_summary: 'v1' })];
+    const baseDigest = repositoryPayloadHash(base);
+
+    // Synced top-level field change
+    expect(repositoryPayloadHash([createRepository(1, { topics: ['alpha', 'beta'], ai_summary: 'v2' })]))
+      .not.toBe(baseDigest);
+
+    // Nested object field change
+    expect(repositoryPayloadHash([createRepository(1, {
+      topics: ['alpha', 'beta'],
+      ai_summary: 'v1',
+      owner: { login: 'other-owner', avatar_url: 'https://github.com/avatar.png' },
+    })])).not.toBe(baseDigest);
+
+    // Array order change
+    expect(repositoryPayloadHash([createRepository(1, { topics: ['beta', 'alpha'], ai_summary: 'v1' })]))
+      .not.toBe(baseDigest);
+
+    // Array element change
+    expect(repositoryPayloadHash([createRepository(1, { topics: ['alpha', 'gamma'], ai_summary: 'v1' })]))
+      .not.toBe(baseDigest);
+
+    // quickHash sensitivity on nested objects, arrays, and primitive types
+    expect(quickHash({ a: 1, nested: { x: true } })).not.toBe(quickHash({ a: 1, nested: { x: false } }));
+    expect(quickHash([1, 2, 3])).not.toBe(quickHash([1, 3, 2]));
+    expect(quickHash([1, 2])).not.toBe(quickHash([1, 2, 3]));
+    expect(quickHash(0)).not.toBe(quickHash('0'));
+    expect(quickHash(null)).not.toBe(quickHash('null'));
+    expect(quickHash(false)).not.toBe(quickHash('false'));
+  });
+
+  it('matches JSON.stringify omission rules and deterministic key sorting in quickHash', () => {
+    // Undefined object properties are omitted
+    expect(quickHash({ a: 1, b: undefined })).toBe(quickHash({ a: 1 }));
+
+    // Undefined array elements normalize to null
+    expect(quickHash([1, undefined, 'x'])).toBe(quickHash([1, null, 'x']));
+
+    // Object keys hash identically regardless of insertion order
+    expect(quickHash({ z: 1, a: 2, m: { b: true, a: false } }))
+      .toBe(quickHash({ a: 2, m: { a: false, b: true }, z: 1 }));
+
+    // Non-finite numbers normalize to null and -0 normalizes to 0
+    expect(quickHash(Number.NaN)).toBe(quickHash(null));
+    expect(quickHash(Number.POSITIVE_INFINITY)).toBe(quickHash(null));
+    expect(quickHash(-0)).toBe(quickHash(0));
+  });
+
+  it('keeps digests fixed-length under 64 characters across all 7 sync slice shapes', () => {
+    const sliceDigests = {
+      repos: repositoryPayloadHash(Array.from({ length: 50 }, (_, i) => createRepository(i + 1))),
+      releases: quickHash(Array.from({ length: 50 }, (_, i) => ({
+        id: i + 1,
+        tag_name: `v1.0.${i}`,
+        name: `Release ${i}`,
+        body: 'Notes '.repeat(50),
+        published_at: '2026-01-01T00:00:00.000Z',
+        html_url: `https://github.com/owner/repo/releases/tag/v1.0.${i}`,
+        assets: [],
+        repository: { id: 1, full_name: 'owner/repo', name: 'repo' },
+        is_read: false,
+      }))),
+      ai: quickHash([{ id: 'ai-1', name: 'OpenAI', apiKey: 'sk-test', model: 'gpt-4o' }]),
+      webdav: quickHash([{ id: 'wd-1', name: 'Cloud', url: 'https://dav.example.com', path: '/stars' }]),
+      embedding: quickHash([{ id: 'emb-1', name: 'Embed', model: 'text-embedding-3-small' }]),
+      vectorSearch: vectorSearchFingerprint({ enabled: true, workerUrl: 'https://worker.example.com' }),
+      settings: quickHash({ activeAIConfig: 'ai-1', categoryOrder: ['web', 'ai'], collapsedSidebarCategoryCount: 8 }),
+    };
+
+    for (const [slice, digest] of Object.entries(sliceDigests)) {
+      expect(digest.length, `slice "${slice}" digest should be < 64 chars`).toBeLessThan(64);
+      expect(digest, `slice "${slice}" digest should be 16-char hex`).toMatch(/^[0-9a-f]{16}$/);
     }
   });
 });

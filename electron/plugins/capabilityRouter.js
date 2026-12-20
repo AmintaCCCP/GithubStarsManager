@@ -118,12 +118,12 @@ function createCapabilityRouter({ storage, logger, catalog, hostOperations = nul
       if (!permissions.includes('storage')) {
         throw protocolError('PLUGIN_PERMISSION_DENIED', "Permission 'storage' is required");
       }
-      if (request.operation === 'get') return storage.get(request.args?.key);
+      if (request.operation === 'get') return await storage.get(request.args?.key);
       if (request.operation === 'set') {
-        storage.set(request.args?.key, request.args?.value);
+        await storage.set(request.args?.key, request.args?.value);
         return null;
       }
-      if (request.operation === 'delete') return storage.delete(request.args?.key);
+      if (request.operation === 'delete') return await storage.delete(request.args?.key);
       throw protocolError('PLUGIN_CAPABILITY_UNKNOWN', `Unknown storage operation '${request.operation}'`);
     },
   };

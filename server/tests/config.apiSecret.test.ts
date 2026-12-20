@@ -10,7 +10,7 @@ process.env.ALLOW_INSECURE_NO_AUTH = '1';
 process.env.ENCRYPTION_KEY = 'f'.repeat(64);
 process.env.API_SECRET = 'import-time-placeholder';
 
-const { isInsecureNoAuthEnabled, resolveApiSecret, resolveEncryptionKey } = await import('../../src/config.js');
+const { isInsecureNoAuthEnabled, resolveApiSecret, resolveEncryptionKey } = await import('../src/config.js');
 
 const ENV_KEYS = ['API_SECRET', 'ALLOW_INSECURE_NO_AUTH', 'ENCRYPTION_KEY'] as const;
 let savedEnv: Record<string, string | undefined> = {};
