@@ -16,5 +16,10 @@
     "browserHint": "권장 브라우저:",
     "copyError": "오류 정보 복사",
     "copied": "복사됨!"
+  },
+  "mermaid": {
+    "loadFailedTitle": "오프라인에서 Mermaid 다이어그램을 사용할 수 없습니다",
+    "loadFailedDescription": "오프라인이거나 네트워크가 제한되어 외부 Mermaid 런타임을 불러올 수 없습니다. 원본 다이어그램 소스를 표시합니다.",
+    "renderFailedTitle": "Mermaid 다이어그램 렌더링 실패"
   }
 }

@@ -16,5 +16,10 @@
     "browserHint": "المتصفحات الموصى بها:",
     "copyError": "نسخ معلومات الخطأ",
     "copied": "تم النسخ!"
+  },
+  "mermaid": {
+    "loadFailedTitle": "مخطط Mermaid غير متاح دون اتصال",
+    "loadFailedDescription": "تعذر تحميل بيئة تشغيل Mermaid الخارجية دون اتصال أو ضمن شبكة مقيدة. يتم عرض الكود المصدري الخام للمخطط.",
+    "renderFailedTitle": "فشل عرض مخطط Mermaid"
   }
 }

@@ -16,5 +16,10 @@
     "browserHint": "推奨ブラウザ：",
     "copyError": "エラー情報をコピー",
     "copied": "コピーしました！"
+  },
+  "mermaid": {
+    "loadFailedTitle": "オフラインのため Mermaid 図を表示できません",
+    "loadFailedDescription": "オフラインまたはネットワーク制限により外部 Mermaid ランタイムを読み込めませんでした。元のソースコードを表示しています。",
+    "renderFailedTitle": "Mermaid 図のレンダリングに失敗しました"
   }
 }

@@ -16,5 +16,10 @@
     "browserHint": "Navegadores recomendados:",
     "copyError": "Copiar información del error",
     "copied": "¡Copiado!"
+  },
+  "mermaid": {
+    "loadFailedTitle": "Diagrama Mermaid no disponible sin conexión",
+    "loadFailedDescription": "No se pudo cargar el entorno externo de Mermaid sin conexión o con red restringida. Se muestra el código fuente original.",
+    "renderFailedTitle": "Error al renderizar el diagrama Mermaid"
   }
 }

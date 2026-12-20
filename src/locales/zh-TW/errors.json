@@ -16,5 +16,10 @@
     "browserHint": "建議使用的瀏覽器：",
     "copyError": "複製錯誤資訊",
     "copied": "已複製！"
+  },
+  "mermaid": {
+    "loadFailedTitle": "離線或無法載入 Mermaid 算繪器",
+    "loadFailedDescription": "目前處於離線狀態或網路受限，無法載入外部 Mermaid 算繪器，以下顯示原始圖表原始碼。",
+    "renderFailedTitle": "Mermaid 圖表算繪失敗"
   }
 }

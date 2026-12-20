@@ -16,5 +16,10 @@
     "browserHint": "建议使用的浏览器：",
     "copyError": "复制错误信息",
     "copied": "已复制！"
+  },
+  "mermaid": {
+    "loadFailedTitle": "离线或无法加载 Mermaid 渲染器",
+    "loadFailedDescription": "当前处于离线状态或网络受限，无法加载外部 Mermaid 渲染器，以下显示原始图表源码。",
+    "renderFailedTitle": "Mermaid 图表渲染失败"
   }
 }

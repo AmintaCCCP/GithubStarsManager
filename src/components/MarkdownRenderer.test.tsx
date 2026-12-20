@@ -1,6 +1,12 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import MarkdownRenderer, { MATH_PATTERN } from '../components/MarkdownRenderer';
+import {
+  DEFAULT_MERMAID_RUNTIME_URL,
+  __resetMermaidRuntimeForTests,
+  __setMermaidImporterForTests,
+  type MermaidModule,
+} from '../components/mermaidRuntime';
 
 vi.mock('../store/useAppStore', () => ({
   useAppStore: vi.fn((selector) => {
@@ -14,13 +20,12 @@ vi.mock('../store/useAppStore', () => ({
   }),
 }));
 
-vi.mock('mermaid', () => ({
-  default: {
-    initialize: vi.fn(),
-    parse: vi.fn().mockResolvedValue(true),
-    render: vi.fn().mockResolvedValue({ svg: '<svg>diagram</svg>' }),
-  },
-}));
+const mockMermaidModule: MermaidModule = {
+  initialize: vi.fn(),
+  parse: vi.fn().mockResolvedValue(true),
+  render: vi.fn().mockResolvedValue({ svg: '<svg>diagram</svg>' }),
+};
+const mockMermaidImporter = vi.fn(async () => mockMermaidModule);
 
 // 统计数学插件加载器被动态 import 的次数（passthrough mock，不改变真实行为）：
 // 普通文档用例断言计数保持为 0，覆盖「effect 绕过 MATH_PATTERN 门控直接发起加载」的回归。
@@ -37,6 +42,17 @@ vi.mock('rehype-katex', async (importOriginal) => {
 describe('MarkdownRenderer', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    __resetMermaidRuntimeForTests();
+    mockMermaidModule.initialize = vi.fn();
+    mockMermaidModule.parse = vi.fn().mockResolvedValue(true);
+    mockMermaidModule.render = vi.fn().mockResolvedValue({ svg: '<svg>diagram</svg>' });
+    mockMermaidImporter.mockReset();
+    mockMermaidImporter.mockResolvedValue(mockMermaidModule);
+    __setMermaidImporterForTests(mockMermaidImporter);
+  });
+
+  afterEach(() => {
+    __resetMermaidRuntimeForTests();
   });
 
   describe('Basic Rendering', () => {
@@ -539,14 +555,56 @@ describe('MarkdownRenderer', () => {
       expect(container.querySelector('.language-bash')).toBeInTheDocument();
     });
 
-    it('should render mermaid fences as diagrams', async () => {
+    it('should render mermaid fences as diagrams via external runtime and reuse cached module', async () => {
       const { container } = render(
-        <MarkdownRenderer content={'```mermaid\nflowchart TD\nA-->B\n```'} />
+        <MarkdownRenderer
+          content={'```mermaid\nflowchart TD\nA-->B\n```\n\n```mermaid\nflowchart LR\nC-->D\n```'}
+        />
       );
       await waitFor(() => {
-        expect(container.querySelector('.mermaid')).toBeInTheDocument();
+        expect(container.querySelectorAll('.mermaid')).toHaveLength(2);
       });
-      expect(container.querySelector('.mermaid')).toHaveTextContent('diagram');
+      const diagrams = container.querySelectorAll('.mermaid');
+      expect(diagrams[0]).toHaveAttribute('data-translate', 'false');
+      expect(diagrams[0]).toHaveTextContent('diagram');
+      expect(mockMermaidImporter).toHaveBeenCalledTimes(1);
+      expect(mockMermaidImporter).toHaveBeenCalledWith(DEFAULT_MERMAID_RUNTIME_URL);
+      expect(mockMermaidModule.initialize).toHaveBeenCalledWith({
+        startOnLoad: false,
+        securityLevel: 'strict',
+        theme: 'default',
+      });
+    });
+
+    it('should render raw Mermaid source fallback when external runtime fails to load', async () => {
+      mockMermaidImporter.mockRejectedValueOnce(new TypeError('Failed to fetch dynamically imported module'));
+      const source = 'flowchart TD\nA-->B';
+      const { container } = render(
+        <MarkdownRenderer content={`\`\`\`mermaid\n${source}\n\`\`\``} />
+      );
+      await waitFor(() => {
+        expect(container.querySelector('[role="alert"]')).toBeInTheDocument();
+      });
+      const alert = container.querySelector('[role="alert"]')!;
+      expect(alert).toHaveAttribute('data-translate', 'false');
+      expect(alert).toHaveTextContent('离线或无法加载 Mermaid 渲染器');
+      expect(alert.querySelector('pre code')).toHaveTextContent('flowchart TD');
+      expect(alert.querySelector('pre code')).toHaveTextContent('A-->B');
+    });
+
+    it('should render error details and raw Mermaid source when diagram syntax is invalid', async () => {
+      mockMermaidModule.parse = vi.fn().mockRejectedValueOnce(new Error('Syntax error in text'));
+      const source = 'invalid %%% mermaid';
+      const { container } = render(
+        <MarkdownRenderer content={`\`\`\`mermaid\n${source}\n\`\`\``} />
+      );
+      await waitFor(() => {
+        expect(container.querySelector('[role="alert"]')).toBeInTheDocument();
+      });
+      const alert = container.querySelector('[role="alert"]')!;
+      expect(alert).toHaveTextContent('Mermaid 图表渲染失败');
+      expect(alert).toHaveTextContent('Syntax error in text');
+      expect(alert.querySelector('pre code')).toHaveTextContent(source);
     });
   });
 

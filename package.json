@@ -113,7 +113,6 @@
     "jsdom": "^31.3.0",
     "katex": "^0.19.1",
     "lucide-react": "^1.92.0",
-    "mermaid": "^12.4.1",
     "postcss": "^8.5.35",
     "query-string": "^10.0.1",
     "react": "^19.3.1",

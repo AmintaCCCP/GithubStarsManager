@@ -16,5 +16,10 @@
     "browserHint": "Empfohlene Browser:",
     "copyError": "Fehlerinfos kopieren",
     "copied": "Kopiert!"
+  },
+  "mermaid": {
+    "loadFailedTitle": "Mermaid-Diagramm offline nicht verfügbar",
+    "loadFailedDescription": "Die externe Mermaid-Laufzeit konnte offline oder in einem eingeschränkten Netzwerk nicht geladen werden. Der Quellcode wird angezeigt.",
+    "renderFailedTitle": "Mermaid-Diagramm konnte nicht gerendert werden"
   }
 }

@@ -16,5 +16,10 @@
     "browserHint": "Navegadores recomendados:",
     "copyError": "Copiar informações do erro",
     "copied": "Copiado!"
+  },
+  "mermaid": {
+    "loadFailedTitle": "Diagrama Mermaid indisponível offline",
+    "loadFailedDescription": "Não foi possível carregar o runtime externo do Mermaid offline ou em uma rede restrita. Exibindo o código-fonte original.",
+    "renderFailedTitle": "Falha ao renderizar o diagrama Mermaid"
   }
 }

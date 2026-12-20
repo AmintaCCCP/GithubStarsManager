@@ -16,5 +16,10 @@
     "browserHint": "Navigateurs recommandés :",
     "copyError": "Copier les infos d'erreur",
     "copied": "Copié !"
+  },
+  "mermaid": {
+    "loadFailedTitle": "Diagramme Mermaid indisponible hors ligne",
+    "loadFailedDescription": "Impossible de charger le moteur externe Mermaid hors ligne ou sur un réseau restreint. Affichage du code source brut.",
+    "renderFailedTitle": "Échec du rendu du diagramme Mermaid"
   }
 }
