@@ -725,6 +725,37 @@ describe('proxyService agent pooling and keep-alive', () => {
     expect(a2).not.toBe(a3);
   });
 
+  it('isolates cached SOCKS5 agents by password and decodes credentials for upstream auth', async () => {
+    axiosMock
+      .mockResolvedValueOnce(okResponse())
+      .mockResolvedValueOnce(okResponse())
+      .mockResolvedValueOnce(okResponse());
+
+    const base = {
+      enabled: true,
+      type: 'socks5' as const,
+      host: 'proxy.local',
+      port: 1080,
+      username: 'al ice@corp',
+    };
+    const quoted = 'p@ss:word/%';
+
+    await proxyRequest({ url: 'https://api.github.com/1', method: 'GET', proxyConfig: { ...base, password: quoted } });
+    await proxyRequest({ url: 'https://api.github.com/2', method: 'GET', proxyConfig: { ...base, password: quoted } });
+    await proxyRequest({ url: 'https://api.github.com/3', method: 'GET', proxyConfig: { ...base, password: 'different' } });
+
+    const a1 = axiosMock.mock.calls[0][0].httpAgent as SocksProxyAgent;
+    const a2 = axiosMock.mock.calls[1][0].httpAgent as SocksProxyAgent;
+    const a3 = axiosMock.mock.calls[2][0].httpAgent as SocksProxyAgent;
+
+    expect(a2).toBe(a1);
+    expect(a3).not.toBe(a1);
+    // Round-trip through the URL-safe encoding used by buildSocksProxyUrl.
+    expect(a1.proxy.userId).toBe(base.username);
+    expect(a1.proxy.password).toBe(quoted);
+    expect(a3.proxy.password).toBe('different');
+  });
+
   it('evicts the least-recently-used SocksProxyAgent and calls destroy() when cache capacity is exceeded', async () => {
     const total = MAX_SOCKS_AGENT_CACHE_SIZE + 1;
     for (let i = 0; i < total + 1; i++) {
