@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RepositoryEditModal } from "./RepositoryEditModal";
 import { deferOutsideDismiss } from "./modalDismiss";
@@ -53,7 +54,7 @@ beforeEach(() => {
 });
 
 describe("RepositoryEditModal", () => {
-  it("pins the original description when 显示原始描述 is saved (issue #565)", async () => {
+  it("renders Description, Category, and Tags in Auto state with no precedence tip or raw Unicode status glyphs", () => {
     render(
       <RepositoryEditModal
         isOpen
@@ -62,25 +63,60 @@ describe("RepositoryEditModal", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "显示原始描述" }));
-    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    const descSection = screen.getByTestId("edit-section-description");
+    const catSection = screen.getByTestId("edit-section-category");
+    const tagsSection = screen.getByTestId("edit-section-tags");
 
-    await waitFor(() => expect(storeState.updateRepository).toHaveBeenCalled());
-    const saved = storeState.updateRepository.mock.calls[0][0] as Repository;
-    expect(saved.description_display).toBe("original");
-    expect(saved.custom_description).toBeUndefined();
+    expect(within(descSection).getByText("自动")).toBeInTheDocument();
+    expect(within(catSection).getByText("自动")).toBeInTheDocument();
+    expect(within(tagsSection).getByText("自动")).toBeInTheDocument();
+
+    expect(within(descSection).getByLabelText("自定义描述")).toHaveAttribute("rows", "3");
+    expect(screen.queryByText(/描述优先级/)).toBeNull();
+    expect(screen.getByRole("dialog").textContent).not.toMatch(/✓|⚠️/);
   });
 
-  it("returns to following the list setting when 跟随列表设置 is saved", async () => {
+  it("switches Description to Custom when typed and reveals Reset to Auto in the header", async () => {
     render(
       <RepositoryEditModal
         isOpen
         onClose={vi.fn()}
-        repository={{ ...repository, description_display: "original", custom_description: "My text" }}
+        repository={{ ...repository, ai_summary: "AI summary" }}
       />,
     );
 
-    fireEvent.click(screen.getAllByRole("button", { name: "跟随列表设置" })[0]);
+    const descSection = screen.getByTestId("edit-section-description");
+    expect(within(descSection).queryByRole("button", { name: "恢复自动" })).toBeNull();
+
+    fireEvent.change(within(descSection).getByLabelText("自定义描述"), {
+      target: { value: "My tailored description" },
+    });
+
+    expect(within(descSection).getByText("自定义")).toBeInTheDocument();
+    expect(within(descSection).getByRole("button", { name: "恢复自动" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+
+    await waitFor(() => expect(storeState.updateRepository).toHaveBeenCalled());
+    const saved = storeState.updateRepository.mock.calls[0][0] as Repository;
+    expect(saved.custom_description).toBe("My tailored description");
+  });
+
+  it("clears custom_description and legacy description_display pin when Reset to Auto is saved", async () => {
+    render(
+      <RepositoryEditModal
+        isOpen
+        onClose={vi.fn()}
+        repository={{
+          ...repository,
+          description_display: "original",
+          custom_description: "My text",
+        }}
+      />,
+    );
+
+    const descSection = screen.getByTestId("edit-section-description");
+    fireEvent.click(within(descSection).getByRole("button", { name: "恢复自动" }));
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
 
     await waitFor(() => expect(storeState.updateRepository).toHaveBeenCalled());
@@ -89,43 +125,7 @@ describe("RepositoryEditModal", () => {
     expect(saved.custom_description).toBeUndefined();
   });
 
-  it("pins Topics when 显示Topics is saved", async () => {
-    render(
-      <RepositoryEditModal
-        isOpen
-        onClose={vi.fn()}
-        repository={{ ...repository, ai_tags: ["ai-tag"] }}
-      />,
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "显示Topics" }));
-    fireEvent.click(screen.getByRole("button", { name: "保存" }));
-
-    await waitFor(() => expect(storeState.updateRepository).toHaveBeenCalled());
-    const saved = storeState.updateRepository.mock.calls[0][0] as Repository;
-    expect(saved.tags_display).toBe("topics");
-    expect(saved.custom_tags).toBeUndefined();
-  });
-
-  it("offers 显示Topics even when the repository has no Topics", async () => {
-    render(
-      <RepositoryEditModal
-        isOpen
-        onClose={vi.fn()}
-        repository={{ ...repository, topics: [] }}
-      />,
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "显示Topics" }));
-    fireEvent.click(screen.getByRole("button", { name: "保存" }));
-
-    await waitFor(() => expect(storeState.updateRepository).toHaveBeenCalled());
-    const saved = storeState.updateRepository.mock.calls[0][0] as Repository;
-    expect(saved.tags_display).toBe("topics");
-    expect(saved.custom_tags).toBeUndefined();
-  });
-
-  it("lets tags return to following the list setting after pinning Topics", async () => {
+  it("switches Tags to Custom when adding a tag and clears legacy tags_display pin on Reset to Auto", async () => {
     render(
       <RepositoryEditModal
         isOpen
@@ -134,13 +134,162 @@ describe("RepositoryEditModal", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "显示Topics" }));
-    fireEvent.click(screen.getAllByRole("button", { name: "跟随列表设置" })[1]);
+    const tagsSection = screen.getByTestId("edit-section-tags");
+    const tagInput = within(tagsSection).getByLabelText("添加自定义标签");
+    fireEvent.change(tagInput, { target: { value: "custom-tag" } });
+    fireEvent.click(within(tagsSection).getByRole("button", { name: "添加标签" }));
+
+    expect(within(tagsSection).getByText("自定义")).toBeInTheDocument();
+    const resetBtn = within(tagsSection).getByRole("button", { name: "恢复自动" });
+    fireEvent.click(resetBtn);
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
 
     await waitFor(() => expect(storeState.updateRepository).toHaveBeenCalled());
     const saved = storeState.updateRepository.mock.calls[0][0] as Repository;
     expect(saved.tags_display).toBeUndefined();
+    expect(saved.custom_tags).toBeUndefined();
+  });
+
+  it("restores Auto (saves undefined) and shows an accurate fallback hint when emptying a Custom description", async () => {
+    render(
+      <RepositoryEditModal
+        isOpen
+        onClose={vi.fn()}
+        repository={{
+          ...repository,
+          ai_summary: "AI summary",
+          custom_description: "Old custom text",
+        }}
+      />,
+    );
+
+    const descSection = screen.getByTestId("edit-section-description");
+    fireEvent.change(within(descSection).getByLabelText("自定义描述"), {
+      target: { value: "" },
+    });
+
+    expect(
+      within(descSection).getByText("内容为空，保存后将按列表页显示设置恢复自动内容。"),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+
+    await waitFor(() => expect(storeState.updateRepository).toHaveBeenCalled());
+    const saved = storeState.updateRepository.mock.calls[0][0] as Repository;
+    expect(saved.custom_description).toBeUndefined();
+    expect(saved.description_display).toBeUndefined();
+  });
+
+  it("restores Auto (saves undefined) and shows an accurate fallback hint when removing all Custom tags", async () => {
+    render(
+      <RepositoryEditModal
+        isOpen
+        onClose={vi.fn()}
+        repository={{
+          ...repository,
+          ai_tags: ["ai-tag"],
+          analyzed_at: "2026-01-05T00:00:00.000Z",
+          custom_tags: ["only-custom"],
+        }}
+      />,
+    );
+
+    const tagsSection = screen.getByTestId("edit-section-tags");
+    fireEvent.click(within(tagsSection).getByRole("button", { name: "移除标签 only-custom" }));
+
+    expect(
+      within(tagsSection).getByText("当前无自定义标签，保存后将按列表页显示设置恢复自动标签。"),
+    ).toBeInTheDocument();
+    expect(tagsSection.textContent).not.toMatch(/✓|⚠️/);
+
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+
+    await waitFor(() => expect(storeState.updateRepository).toHaveBeenCalled());
+    const saved = storeState.updateRepository.mock.calls[0][0] as Repository;
+    expect(saved.custom_tags).toBeUndefined();
+    expect(saved.tags_display).toBeUndefined();
+  });
+
+  it("hides Description on card when Hide on card is chosen and saves an empty string", async () => {
+    const user = userEvent.setup();
+    render(
+      <RepositoryEditModal
+        isOpen
+        onClose={vi.fn()}
+        repository={{ ...repository, ai_summary: "AI summary" }}
+      />,
+    );
+
+    const descSection = screen.getByTestId("edit-section-description");
+    await user.click(within(descSection).getByRole("button", { name: "描述 更多选项" }));
+    await user.click(screen.getByRole("menuitem", { name: "在卡片上隐藏" }));
+
+    expect(within(descSection).getByText("已隐藏")).toBeInTheDocument();
+    expect(
+      within(descSection).getByText("已在卡片上隐藏。即使存在 AI 总结或原始描述，保存后也将保持空白。"),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "保存" }));
+
+    await waitFor(() => expect(storeState.updateRepository).toHaveBeenCalled());
+    const saved = storeState.updateRepository.mock.calls[0][0] as Repository;
+    expect(saved.custom_description).toBe("");
+  });
+
+  it("hides Tags on card when Hide on card is chosen and saves an empty array", async () => {
+    const user = userEvent.setup();
+    render(
+      <RepositoryEditModal
+        isOpen
+        onClose={vi.fn()}
+        repository={{ ...repository, topics: ["react", "ui"] }}
+      />,
+    );
+
+    const tagsSection = screen.getByTestId("edit-section-tags");
+    await user.click(within(tagsSection).getByRole("button", { name: "标签 更多选项" }));
+    await user.click(screen.getByRole("menuitem", { name: "在卡片上隐藏" }));
+
+    expect(within(tagsSection).getByText("已隐藏")).toBeInTheDocument();
+    expect(
+      within(tagsSection).getByText("已在卡片上隐藏。即使存在 AI 标签或 GitHub Topics，保存后也将隐藏全部标签。"),
+    ).toBeInTheDocument();
+    expect(tagsSection.textContent).not.toMatch(/✓|⚠️/);
+
+    await user.click(screen.getByRole("button", { name: "保存" }));
+
+    await waitFor(() => expect(storeState.updateRepository).toHaveBeenCalled());
+    const saved = storeState.updateRepository.mock.calls[0][0] as Repository;
+    expect(saved.custom_tags).toEqual([]);
+  });
+
+  it("opens legacy hidden fields in Hidden state and restores Auto on click", async () => {
+    render(
+      <RepositoryEditModal
+        isOpen
+        onClose={vi.fn()}
+        repository={{
+          ...repository,
+          custom_description: "",
+          custom_tags: [],
+        }}
+      />,
+    );
+
+    const descSection = screen.getByTestId("edit-section-description");
+    const tagsSection = screen.getByTestId("edit-section-tags");
+
+    expect(within(descSection).getByText("已隐藏")).toBeInTheDocument();
+    expect(within(tagsSection).getByText("已隐藏")).toBeInTheDocument();
+
+    // Restore both via inline button
+    fireEvent.click(within(descSection).getAllByRole("button", { name: "恢复自动" })[0]);
+    fireEvent.click(within(tagsSection).getAllByRole("button", { name: "恢复自动" })[0]);
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+
+    await waitFor(() => expect(storeState.updateRepository).toHaveBeenCalled());
+    const saved = storeState.updateRepository.mock.calls[0][0] as Repository;
+    expect(saved.custom_description).toBeUndefined();
     expect(saved.custom_tags).toBeUndefined();
   });
 

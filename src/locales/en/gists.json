@@ -47,7 +47,12 @@
     "enter-file-content": "Enter file content",
     "cancel": "Cancel",
     "saving": "Saving…",
-    "save": "Save"
+    "save": "Save",
+    "filename-required": "Filename cannot be empty",
+    "file-content-required": "File content cannot be empty",
+    "failed-to-create-gist": "Failed to create Gist",
+    "failed-to-update-gist": "Failed to update Gist",
+    "retry": "Retry"
   },
   "gistView": {
     "library-label": "Gist library",

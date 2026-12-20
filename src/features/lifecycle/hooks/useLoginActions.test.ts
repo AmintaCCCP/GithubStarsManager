@@ -128,6 +128,16 @@ describe('useLoginActions', () => {
     });
   });
 
+  it('opts into auto-detect when restoring a backend session without an explicit URL', async () => {
+    const { result } = renderHook(() => useLoginActions());
+
+    await act(async () => {
+      await result.current.restoreBackendSession('');
+    });
+
+    expect(mocks.backend.init).toHaveBeenCalledWith(undefined, { allowAutoDetect: true });
+  });
+
   it('validates and stores a token before syncing backend data', async () => {
     const { result } = renderHook(() => useLoginActions());
 

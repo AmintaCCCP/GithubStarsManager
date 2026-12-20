@@ -12,10 +12,6 @@ const PLUGIN_ID_RE = /^[a-z0-9]+(?:[.-][a-z0-9]+)+$/;
 
 const FORBIDDEN_STORAGE_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
 
-function cloneJson(value) {
-  return JSON.parse(JSON.stringify(value));
-}
-
 function emptyStore() {
   return Object.create(null);
 }
@@ -38,33 +34,86 @@ function storageDataPath(dataRoot, pluginId) {
 
 function createPluginStorage({ dataRoot, pluginId }) {
   const dataPath = storageDataPath(dataRoot, pluginId);
+  let cache = null;
+  let loadPromise = null;
+  const entryJson = new Map();
+  const entryBytes = new Map();
+  let totalEntriesBytes = 0;
 
-  function load() {
-    let serialized;
-    try {
-      serialized = fs.readFileSync(dataPath, 'utf8');
-    } catch (error) {
-      if (error?.code === 'ENOENT') return emptyStore();
-      throw error;
-    }
-    const value = JSON.parse(serialized);
-    if (!value || typeof value !== 'object' || Array.isArray(value)) return emptyStore();
-    return Object.assign(emptyStore(), value);
+  let activeWrite = null;
+  let pendingWrite = null;
+  let dirty = false;
+  let committedSnapshot = null;
+
+  function resetEntries() {
+    entryJson.clear();
+    entryBytes.clear();
+    totalEntriesBytes = 0;
   }
 
-  function save(value) {
-    const serialized = `${JSON.stringify(value, null, 2)}\n`;
-    if (Buffer.byteLength(serialized, 'utf8') > MAX_PLUGIN_STORAGE_BYTES) {
-      throw protocolError('PLUGIN_STORAGE_QUOTA_EXCEEDED', 'Plugin storage quota exceeded');
+  function populateEntries(store) {
+    resetEntries();
+    for (const key of Object.keys(store)) {
+      const entry = `${JSON.stringify(key)}:${JSON.stringify(store[key])}`;
+      const bytes = Buffer.byteLength(entry, 'utf8');
+      entryJson.set(key, entry);
+      entryBytes.set(key, bytes);
+      totalEntriesBytes += bytes;
     }
-    fs.mkdirSync(path.dirname(dataPath), { recursive: true });
+  }
+
+  async function ensureLoaded() {
+    if (cache !== null) return cache;
+    if (loadPromise !== null) return loadPromise;
+
+    const pending = (async () => {
+      let serialized;
+      try {
+        serialized = await fs.promises.readFile(dataPath, 'utf8');
+      } catch (error) {
+        if (error?.code === 'ENOENT') {
+          resetEntries();
+          cache = emptyStore();
+          committedSnapshot = serializeCache();
+          return cache;
+        }
+        throw error;
+      }
+      const parsed = JSON.parse(serialized);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        resetEntries();
+        cache = emptyStore();
+        committedSnapshot = serializeCache();
+        return cache;
+      }
+      const nextCache = Object.assign(emptyStore(), parsed);
+      populateEntries(nextCache);
+      cache = nextCache;
+      committedSnapshot = serializeCache();
+      return cache;
+    })();
+
+    loadPromise = pending;
+    try {
+      return await pending;
+    } finally {
+      if (loadPromise === pending) loadPromise = null;
+    }
+  }
+
+  function serializeCache() {
+    return `{${Array.from(entryJson.values()).join(',')}}\n`;
+  }
+
+  async function writeSnapshotToDisk(serialized) {
+    await fs.promises.mkdir(path.dirname(dataPath), { recursive: true });
     const temporaryPath = `${dataPath}.${process.pid}.${randomUUID()}.tmp`;
     try {
-      fs.writeFileSync(temporaryPath, serialized, { encoding: 'utf8', mode: 0o600 });
-      fs.renameSync(temporaryPath, dataPath);
+      await fs.promises.writeFile(temporaryPath, serialized, { encoding: 'utf8', mode: 0o600 });
+      await fs.promises.rename(temporaryPath, dataPath);
     } catch (error) {
       try {
-        fs.unlinkSync(temporaryPath);
+        await fs.promises.unlink(temporaryPath);
       } catch {
         // Preserve the original write error.
       }
@@ -72,37 +121,123 @@ function createPluginStorage({ dataRoot, pluginId }) {
     }
   }
 
+  function startWrite() {
+    dirty = false;
+    const serialized = serializeCache();
+    const current = writeSnapshotToDisk(serialized)
+      .then(
+        () => {
+          committedSnapshot = serialized;
+        },
+        (error) => {
+          // A write is atomic (temp file + rename), so after a failed write the disk still
+          // contains the last committed snapshot. Restore the cache to that snapshot when
+          // no newer mutation is queued; otherwise a later unrelated write would silently
+          // persist the value whose set() already rejected.
+          if (!dirty) restoreCommittedSnapshot();
+          throw error;
+        }
+      )
+      .finally(() => {
+        if (activeWrite === current) activeWrite = null;
+      });
+    activeWrite = current;
+    return current;
+  }
+
+  function restoreCommittedSnapshot() {
+    if (cache === null || committedSnapshot === null) return;
+    const restored = JSON.parse(committedSnapshot);
+    for (const key of Object.keys(cache)) delete cache[key];
+    Object.assign(cache, restored);
+    populateEntries(cache);
+  }
+
+  function scheduleFlush() {
+    dirty = true;
+    if (!activeWrite) {
+      return startWrite();
+    }
+    if (!pendingWrite) {
+      const next = activeWrite
+        .catch(() => {})
+        .then(() => {
+          if (pendingWrite === next) pendingWrite = null;
+          if (!dirty) return undefined;
+          return startWrite();
+        });
+      pendingWrite = next;
+    }
+    return pendingWrite;
+  }
+
   return {
-    get(key) {
+    async get(key) {
       validateKey(key);
-      const stored = load();
+      const stored = await ensureLoaded();
       const value = Object.prototype.hasOwnProperty.call(stored, key) ? stored[key] : undefined;
-      return value === undefined ? null : cloneJson(value);
+      return value === undefined ? null : structuredClone(value);
     },
-    set(key, value) {
+    async set(key, value) {
       validateKey(key);
-      let cloned;
+      let serializedValue;
       try {
-        cloned = cloneJson(value);
+        serializedValue = JSON.stringify(value);
       } catch {
         throw protocolError('PLUGIN_STORAGE_VALUE_INVALID', 'Plugin storage value must be JSON serializable');
       }
-      if (Buffer.byteLength(JSON.stringify(cloned), 'utf8') > MAX_STORAGE_VALUE_BYTES) {
+      if (typeof serializedValue !== 'string') {
+        throw protocolError('PLUGIN_STORAGE_VALUE_INVALID', 'Plugin storage value must be JSON serializable');
+      }
+      if (Buffer.byteLength(serializedValue, 'utf8') > MAX_STORAGE_VALUE_BYTES) {
         throw protocolError('PLUGIN_STORAGE_VALUE_TOO_LARGE', 'Plugin storage value exceeds the size limit');
       }
-      const stored = load();
-      stored[key] = cloned;
-      save(stored);
+      const normalizedValue = JSON.parse(serializedValue);
+      const stored = await ensureLoaded();
+
+      const entry = `${JSON.stringify(key)}:${serializedValue}`;
+      const newEntryBytes = Buffer.byteLength(entry, 'utf8');
+      const hadKey = entryBytes.has(key);
+      const prevEntryBytes = hadKey ? entryBytes.get(key) : 0;
+      const nextEntryCount = hadKey ? entryBytes.size : entryBytes.size + 1;
+      const nextEntriesBytes = totalEntriesBytes - prevEntryBytes + newEntryBytes;
+      const nextStoreBytes = 3 + nextEntriesBytes + Math.max(0, nextEntryCount - 1);
+      if (nextStoreBytes > MAX_PLUGIN_STORAGE_BYTES) {
+        throw protocolError('PLUGIN_STORAGE_QUOTA_EXCEEDED', 'Plugin storage quota exceeded');
+      }
+
+      stored[key] = normalizedValue;
+      entryJson.set(key, entry);
+      entryBytes.set(key, newEntryBytes);
+      totalEntriesBytes = nextEntriesBytes;
+      await scheduleFlush();
     },
-    delete(key) {
+    async delete(key) {
       validateKey(key);
-      const stored = load();
+      const stored = await ensureLoaded();
       const existed = Object.prototype.hasOwnProperty.call(stored, key);
       if (existed) {
         delete stored[key];
-        save(stored);
+        totalEntriesBytes -= entryBytes.get(key) || 0;
+        entryJson.delete(key);
+        entryBytes.delete(key);
+        await scheduleFlush();
       }
       return existed;
+    },
+    async flush() {
+      if (loadPromise) {
+        await loadPromise.catch(() => {});
+      }
+      while (activeWrite || pendingWrite || dirty) {
+        if (pendingWrite) {
+          await pendingWrite;
+        } else if (activeWrite) {
+          await activeWrite;
+        } else if (dirty) {
+          await scheduleFlush();
+        }
+      }
     },
   };
 }

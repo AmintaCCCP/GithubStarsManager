@@ -10,6 +10,7 @@ import { AIService } from '../../../services/aiService';
 import { createGitHubApiService } from '../../../services/githubApiFactory';
 import { forceSyncToBackend } from '../../../services/autoSync';
 import { buildCategoryHints, resolveCategoryAssignment } from '../../../utils/categoryUtils';
+import { requireActiveAIConfig } from '../../../utils/configGuards';
 import { applyAnalysisFailure, applyAnalysisSuccess } from '../application/repositoryPatches';
 
 export type RepositoryAnalysisScope = 'all' | 'unanalyzed' | 'failed' | 'selected';
@@ -171,19 +172,13 @@ export const useRepositoryAnalysisJob = ({
       return false;
     }
 
-    const activeConfig = aiConfigs.find((config) => config.id === activeAIConfig);
+    const activeConfig = requireActiveAIConfig({
+      aiConfigs,
+      activeAIConfig,
+      toast,
+      language,
+    });
     if (!activeConfig) {
-      toast(t('useRepositoryAnalysisJob.please-configure-ai-service-in-settings-first'), 'error');
-      return false;
-    }
-
-    if (scope !== 'selected' && (activeConfig.apiKeyStatus === 'decrypt_failed' || activeConfig.apiKeyStatus === 'empty')) {
-      toast(t('useRepositoryAnalysisJob.the-ai-service-api-key-could-not-be-decrypted-or'), 'error');
-      return false;
-    }
-
-    if (scope !== 'selected' && (!activeConfig.baseUrl || !activeConfig.apiKey || !activeConfig.model)) {
-      toast(t('useRepositoryAnalysisJob.ai-service-configuration-is-incomplete-please-ch'), 'error');
       return false;
     }
 

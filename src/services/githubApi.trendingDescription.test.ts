@@ -167,6 +167,9 @@ describe('GitHubApiService.getTrendingRepositories description source', () => {
     // 其他字段仍由 GitHub API 正常补全
     expect(result.repos[0].stargazers_count).toBe(10);
     expect(result.repos[0].language).toBe('TypeScript');
+    expect(result.repos[0].metadataHydrated).toBe(true);
+    expect(result.hydrationStatus).toBe('full');
+    expect(result.hydrationReason).toBeUndefined();
   });
 
   it('takes the description from the GitHub API when it exists', async () => {
@@ -253,7 +256,11 @@ describe('GitHubApiService.getTrendingRepositories description source', () => {
       stargazers_count: 20,
       forks_count: 19,
       rank: 20,
+      metadataHydrated: false,
     });
+    expect(result.repos[0].metadataHydrated).toBe(true);
+    expect(result.hydrationStatus).toBe('partial');
+    expect(result.hydrationReason).toBe('partial-error');
   });
 
   it('skips GraphQL and falls back to bounded REST (max 5 concurrent) when unauthenticated', async () => {
@@ -370,6 +377,41 @@ describe('GitHubApiService.getTrendingRepositories description source', () => {
     expect(result.repos).toHaveLength(12);
     // 未补全时保留 RSS 数据；description 仍为 null，不回退 RSS README
     expect(result.repos[0].description).toBeNull();
+    expect(result.repos[0].metadataHydrated).toBe(false);
+    expect(result.hydrationStatus).toBe('degraded');
+    expect(result.hydrationReason).toBe('rate-limit');
+  });
+
+  it('returns degraded status with api-error reason when both GraphQL and REST fail', async () => {
+    const rssXml = buildRssXml(3);
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async (url: string) => {
+      if (isRssFeedUrl(url)) {
+        return { ok: true, status: 200, text: async () => rssXml };
+      }
+      if (url.endsWith('/graphql')) {
+        return {
+          ok: true,
+          status: 200,
+          headers: { get: () => null },
+          json: async () => ({ data: null, errors: [{ message: 'GraphQL unavailable' }] }),
+        };
+      }
+      return {
+        ok: false,
+        status: 404,
+        statusText: 'Not Found',
+        headers: { get: () => null },
+        json: async () => ({ message: 'Not Found' }),
+      };
+    }));
+
+    const service = new GitHubApiService('token');
+    const result = await service.getTrendingRepositories('All', 1, 20, 'weekly');
+
+    expect(result.repos).toHaveLength(3);
+    expect(result.repos.every(repo => repo.metadataHydrated === false)).toBe(true);
+    expect(result.hydrationStatus).toBe('degraded');
+    expect(result.hydrationReason).toBe('api-error');
   });
 
   it('rethrows AbortError immediately without falling back to REST', async () => {

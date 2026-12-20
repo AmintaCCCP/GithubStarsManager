@@ -156,6 +156,7 @@ type SettingsNoticeTone = 'neutral' | 'warning' | 'destructive' | 'success';
 interface SettingsNoticeProps {
   tone?: SettingsNoticeTone;
   icon?: React.ReactNode;
+  action?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
   role?: string;
@@ -174,6 +175,7 @@ const NOTICE_TONE_CLASSES: Record<SettingsNoticeTone, string> = {
 export const SettingsNotice: React.FC<SettingsNoticeProps> = ({
   tone = 'neutral',
   icon,
+  action,
   children,
   className,
   role,
@@ -181,12 +183,27 @@ export const SettingsNotice: React.FC<SettingsNoticeProps> = ({
   <div
     role={role}
     className={cn(
-      'flex items-start gap-2.5 rounded-lg px-3.5 py-2.5 text-label-sm leading-[18px]',
+      'flex rounded-lg px-3.5 py-2.5 text-label-sm leading-[18px]',
+      action
+        ? 'flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'
+        : 'items-start gap-2.5',
       NOTICE_TONE_CLASSES[tone],
       className,
     )}
   >
-    {icon && <span className="mt-0.5 shrink-0 [&_svg]:size-4">{icon}</span>}
-    <div className="min-w-0 flex-1">{children}</div>
+    {action ? (
+      <>
+        <div className="flex min-w-0 flex-1 items-start gap-2.5">
+          {icon && <span className="mt-0.5 shrink-0 [&_svg]:size-4">{icon}</span>}
+          <div className="min-w-0 flex-1">{children}</div>
+        </div>
+        <div className="shrink-0 pl-6.5 sm:pl-0">{action}</div>
+      </>
+    ) : (
+      <>
+        {icon && <span className="mt-0.5 shrink-0 [&_svg]:size-4">{icon}</span>}
+        <div className="min-w-0 flex-1">{children}</div>
+      </>
+    )}
   </div>
 );

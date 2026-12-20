@@ -1,5 +1,5 @@
 import { useT } from "../i18n/useT";
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { DEFAULT_AI_CACHE_SETTINGS, type Release } from '../types';
 import { sendToRpcDownload } from '../services/rpcDownloadService';
@@ -7,6 +7,7 @@ import { AIService } from '../services/aiService';
 import { hashReleaseBody, releaseSummaryCacheStorage } from '../services/releaseSummaryCacheStorage';
 import { useAppStore } from '../store/useAppStore';
 import { useDialog } from '../hooks/useDialog';
+import { requireActiveAIConfig } from '../utils/configGuards';
 
 export type ReleaseArtifactSummaryState = {
   status: 'idle' | 'loading' | 'done' | 'error';
@@ -40,6 +41,12 @@ export interface ReleaseArtifactActions {
   /** 清空 summaries 与 RPC 发送状态（sheet 在 loadReleases 时重置，原为其本地 state 置空）。 */
   reset: () => void;
 }
+
+/**
+ * 仓库分组折叠会卸载 ReleaseCard。把 hook 状态提升到分组级并经 context 共享，
+ * 折叠期间在途的 AI 总结/已发送状态不会随卡片卸载丢失；直接渲染卡片时仍用自身 hook。
+ */
+export const ReleaseArtifactActionsContext = createContext<ReleaseArtifactActions | null>(null);
 
 /**
  * Release 资产动作（RPC 发送 + AI 总结），规范语义取自 ReleaseCard 版本；
@@ -193,12 +200,13 @@ export const useReleaseArtifactActions = (): ReleaseArtifactActions => {
 
       // 在进入 loading 态之前校验 activeConfig：force 重新生成时若缺少配置，
       // 只弹错而不擦除当前已展示的总结。
-      const activeConfig = aiConfigs.find((config) => config.id === activeAIConfig);
+      const activeConfig = requireActiveAIConfig({
+        aiConfigs,
+        activeAIConfig,
+        toast,
+        language,
+      });
       if (!activeConfig) {
-        toast(
-          t('useReleaseArtifactActions.please-configure-ai-service-in-settings-first'),
-          'error'
-        );
         return;
       }
 
