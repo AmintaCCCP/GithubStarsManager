@@ -26,7 +26,8 @@
     "no-backup-files-found": "Fichier de sauvegarde introuvable.",
     "backup-file-is-empty-cannot-restore": "Le contenu du fichier de sauvegarde est vide et ne peut pas être restauré.",
     "data-restored-from-backup-repositories-v1-releas": "Données restaurées à partir de la sauvegarde : entrepôt {{v1}}, version {{v2}}, classification personnalisée {{v3}}.",
-    "restore-failed": "La récupération a échoué"
+    "restore-failed": "La récupération a échoué",
+    "restoring-snapshot-will-overwrite-all-current-data": "La restauration de l’instantané « {{snapshot}} » écrasera toutes vos données locales actuelles. Continuer ?"
   },
   "useDesktopActions": {
     "load-failed": "Le chargement a échoué",

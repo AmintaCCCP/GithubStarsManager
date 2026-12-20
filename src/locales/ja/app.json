@@ -736,7 +736,13 @@
     "custom-categories": "カスタム分類",
     "ai-service-configurations": "AIサービス構成",
     "webdav-configurations": "WebDAV設定",
-    "release-subscriptions-sources-read-state": "リリースサブスクリプション、ソースおよび読み取りステータス"
+    "release-subscriptions-sources-read-state": "リリースサブスクリプション、ソースおよび読み取りステータス",
+    "loading-snapshots": "スナップショットを読み込み中…",
+    "select-backup-snapshot": "バックアップスナップショットを選択",
+    "select-backup-snapshot-description": "復元する WebDAV スナップショットを選択してください。復元すると現在のローカルデータが置き換えられます。",
+    "backup-snapshots-list": "バックアップスナップショット一覧",
+    "cancel": "キャンセル",
+    "restore-selected": "選択したスナップショットを復元"
   },
   "categoryPanel": {
     "delete-custom-category": "このカスタム カテゴリを削除してもよろしいですか?",

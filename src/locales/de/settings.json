@@ -26,7 +26,8 @@
     "no-backup-files-found": "Sicherungsdatei nicht gefunden.",
     "backup-file-is-empty-cannot-restore": "Der Inhalt der Sicherungsdatei ist leer und kann nicht wiederhergestellt werden.",
     "data-restored-from-backup-repositories-v1-releas": "Aus der Sicherung wiederhergestellte Daten: Warehouse {{v1}}, Release {{v2}}, benutzerdefinierte Klassifizierung {{v3}}.",
-    "restore-failed": "Die Wiederherstellung ist fehlgeschlagen"
+    "restore-failed": "Die Wiederherstellung ist fehlgeschlagen",
+    "restoring-snapshot-will-overwrite-all-current-data": "Das Wiederherstellen des Schnappschusses „{{snapshot}}“ überschreibt alle aktuellen lokalen Daten. Fortfahren?"
   },
   "useDesktopActions": {
     "load-failed": "Das Laden ist fehlgeschlagen",

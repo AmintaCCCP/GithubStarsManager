@@ -1,10 +1,13 @@
 import { TranslateFn } from '../../i18n/useT';
+import { formatDate } from '../../i18n/format';
 import { Button } from '../ui/button';
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { Download, Upload, RefreshCw, CircleAlert, Clock } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
 import { IncludeKeysToggle } from './IncludeKeysToggle';
+import { BackupSnapshotPickerModal } from './BackupSnapshotPickerModal';
 import { useBackupActions } from '../../features/settings/hooks/useBackupActions';
+import type { BackupSnapshot } from '../../features/settings/application/backupSnapshots';
 import {
   SettingsCard,
   SettingsDivider,
@@ -20,7 +23,45 @@ interface BackupPanelProps {
 
 export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
   const lastBackup = useAppStore((state) => state.lastBackup);
-  const { activeConfig, isBackingUp, isRestoring, backup, restore } = useBackupActions();
+  const language = useAppStore((state) => state.language);
+  const {
+    activeConfig,
+    isBackingUp,
+    isLoadingSnapshots,
+    isRestoring,
+    backup,
+    listSnapshots,
+    restoreSnapshot,
+  } = useBackupActions();
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [snapshots, setSnapshots] = useState<BackupSnapshot[]>([]);
+  const [selectedFilename, setSelectedFilename] = useState('');
+  const restoreTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const skipFocusReturnRef = useRef(false);
+
+  const formattedLastBackup = (() => {
+    if (!lastBackup) return null;
+    const parsed = new Date(lastBackup);
+    if (Number.isNaN(parsed.getTime())) return lastBackup;
+    return formatDate(parsed, language, { dateStyle: 'medium', timeStyle: 'short' });
+  })();
+
+  const handleOpenRestorePicker = async () => {
+    const listed = await listSnapshots();
+    if (!listed || listed.length === 0) return;
+    setSnapshots(listed);
+    setSelectedFilename(listed[0].filename);
+    skipFocusReturnRef.current = false;
+    setPickerOpen(true);
+  };
+
+  const handleConfirmRestore = (snapshot: BackupSnapshot, formattedTimestamp?: string) => {
+    skipFocusReturnRef.current = true;
+    setPickerOpen(false);
+    void restoreSnapshot(snapshot, formattedTimestamp);
+  };
+
+  const restoreBusy = isLoadingSnapshots || isRestoring;
 
   return (
     <SettingsPageStack>
@@ -41,14 +82,14 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
 
       <SettingsSection>
         <SettingsCard>
-          {lastBackup && (
+          {formattedLastBackup && (
             <>
               <SettingsRow
                 icon={<Clock />}
                 title={t('backupPanel.last-backup')}
               >
                 <span className="text-label-sm text-secondary tabular-nums">
-                  {new Date(lastBackup).toLocaleString()}
+                  {formattedLastBackup}
                 </span>
               </SettingsRow>
               <SettingsDivider />
@@ -77,14 +118,21 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
             description={t('backupPanel.restore-data-from-webdav')}
           >
             <Button
+              ref={restoreTriggerRef}
               type="button"
               variant="outline"
               size="md"
-              onClick={restore}
-              disabled={isRestoring || !activeConfig}
+              onClick={handleOpenRestorePicker}
+              disabled={restoreBusy || !activeConfig}
             >
-              {isRestoring ? <RefreshCw className="size-4 animate-spin" /> : <Download className="size-4" />}
-              <span>{isRestoring ? t('backupPanel.restoring') : t('backupPanel.start-restore')}</span>
+              {restoreBusy ? <RefreshCw className="size-4 animate-spin" /> : <Download className="size-4" />}
+              <span>
+                {isLoadingSnapshots
+                  ? t('backupPanel.loading-snapshots')
+                  : isRestoring
+                    ? t('backupPanel.restoring')
+                    : t('backupPanel.start-restore')}
+              </span>
             </Button>
           </SettingsRow>
         </SettingsCard>
@@ -102,6 +150,26 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
           </ul>
         </SettingsCard>
       </SettingsSection>
+
+      <BackupSnapshotPickerModal
+        open={pickerOpen}
+        snapshots={snapshots}
+        selectedFilename={selectedFilename}
+        language={language}
+        isRestoring={isRestoring}
+        t={t}
+        onSelectFilename={setSelectedFilename}
+        onOpenChange={setPickerOpen}
+        onConfirmRestore={handleConfirmRestore}
+        onCloseAutoFocus={(event) => {
+          if (skipFocusReturnRef.current) {
+            skipFocusReturnRef.current = false;
+            return;
+          }
+          event.preventDefault();
+          restoreTriggerRef.current?.focus();
+        }}
+      />
     </SettingsPageStack>
   );
 };

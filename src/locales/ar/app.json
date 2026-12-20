@@ -736,7 +736,13 @@
     "custom-categories": "الفئات المخصصة",
     "ai-service-configurations": "تكوينات خدمات الذكاء الاصطناعي",
     "webdav-configurations": "تكوينات WebDAV",
-    "release-subscriptions-sources-read-state": "اشتراكات الإصدارات والمصادر وحالة القراءة"
+    "release-subscriptions-sources-read-state": "اشتراكات الإصدارات والمصادر وحالة القراءة",
+    "loading-snapshots": "جارٍ تحميل اللقطات…",
+    "select-backup-snapshot": "اختيار لقطة النسخ الاحتياطي",
+    "select-backup-snapshot-description": "اختر لقطة WebDAV لاستعادتها. ستؤدي الاستعادة إلى استبدال بياناتك المحلية الحالية.",
+    "backup-snapshots-list": "لقطات النسخ الاحتياطي",
+    "cancel": "إلغاء",
+    "restore-selected": "استعادة المحدد"
   },
   "categoryPanel": {
     "delete-custom-category": "هل تريد حذف الفئة المخصصة؟",

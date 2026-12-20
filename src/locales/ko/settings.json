@@ -26,7 +26,8 @@
     "no-backup-files-found": "백업 파일을 찾을 수 없습니다.",
     "backup-file-is-empty-cannot-restore": "백업 파일 내용이 비어 있어 복원할 수 없습니다.",
     "data-restored-from-backup-repositories-v1-releas": "백업에서 복원된 데이터: 창고 {{v1}}, 릴리스 {{v2}}, 사용자 정의 분류 {{v3}}.",
-    "restore-failed": "복구 실패"
+    "restore-failed": "복구 실패",
+    "restoring-snapshot-will-overwrite-all-current-data": "스냅샷 \"{{snapshot}}\"을(를) 복원하면 현재 로컬 데이터가 모두 덮어씌워집니다. 계속하시겠습니까?"
   },
   "useDesktopActions": {
     "load-failed": "로드 실패",

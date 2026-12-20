@@ -1,0 +1,125 @@
+import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { BackupPanel } from './BackupPanel';
+import { useAppStore } from '../../store/useAppStore';
+import { formatDate } from '../../i18n/format';
+import type { BackupSnapshot } from '../../features/settings/application/backupSnapshots';
+
+vi.mock('../../store/useAppStore', async (importOriginal) => importOriginal());
+
+const mocks = vi.hoisted(() => ({
+  backup: vi.fn(),
+  listSnapshots: vi.fn(),
+  restoreSnapshot: vi.fn(),
+}));
+
+vi.mock('../../features/settings/hooks/useBackupActions', () => ({
+  useBackupActions: () => ({
+    activeConfig: {
+      id: 'dav-1',
+      name: 'NAS',
+      url: 'https://dav.example.com',
+      username: 'alice',
+      password: 'secret',
+      path: '/backup',
+      isActive: true,
+    },
+    isBackingUp: false,
+    isLoadingSnapshots: false,
+    isRestoring: false,
+    backup: mocks.backup,
+    listSnapshots: mocks.listSnapshots,
+    restoreSnapshot: mocks.restoreSnapshot,
+  }),
+}));
+
+const t = (key: string) => key;
+
+const sampleSnapshots: BackupSnapshot[] = [
+  {
+    filename: 'github-stars-backup-2026-12-20T09-42-10Z.json',
+    timestampMs: Date.parse('2026-12-20T09:42:10Z'),
+    isDateOnly: false,
+    size: 428 * 1024,
+  },
+  {
+    filename: 'github-stars-backup-2026-12-20T08-15-04Z.json',
+    timestampMs: Date.parse('2026-12-20T08:15:04Z'),
+    isDateOnly: false,
+    size: null,
+  },
+  {
+    filename: 'github-stars-backup-2026-12-18.json',
+    timestampMs: Date.UTC(2026, 11, 18),
+    isDateOnly: true,
+    size: 409 * 1024,
+  },
+];
+
+describe('BackupPanel', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useAppStore.setState({
+      language: 'en',
+      lastBackup: '2026-12-20T09:42:10.000Z',
+    });
+    mocks.listSnapshots.mockResolvedValue(sampleSnapshots);
+    mocks.restoreSnapshot.mockResolvedValue(true);
+  });
+
+  it('formats lastBackup using the active app locale and updates when language changes', () => {
+    render(<BackupPanel t={t} />);
+
+    const expectedEn = formatDate(new Date('2026-12-20T09:42:10.000Z'), 'en', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
+    expect(screen.getByText(expectedEn)).toBeInTheDocument();
+
+    act(() => {
+      useAppStore.setState({ language: 'zh' });
+    });
+
+    const expectedZh = formatDate(new Date('2026-12-20T09:42:10.000Z'), 'zh', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
+    expect(screen.getByText(expectedZh)).toBeInTheDocument();
+  });
+
+  it('opens the snapshot picker modal, hides unknown sizes, and restores the chosen non-latest snapshot', async () => {
+    const user = userEvent.setup();
+    render(<BackupPanel t={t} />);
+
+    await user.click(screen.getByRole('button', { name: /backupPanel.start-restore/ }));
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByText('428.0 KB')).toBeInTheDocument();
+    expect(screen.getByText('409.0 KB')).toBeInTheDocument();
+    expect(screen.queryByText('—')).not.toBeInTheDocument();
+
+    // Select the second (non-latest) snapshot
+    await user.click(screen.getByText('github-stars-backup-2026-12-20T08-15-04Z.json'));
+    await user.click(screen.getByRole('button', { name: 'backupPanel.restore-selected' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(mocks.restoreSnapshot).toHaveBeenCalledTimes(1);
+    expect(mocks.restoreSnapshot.mock.calls[0][0]).toEqual(sampleSnapshots[1]);
+  });
+
+  it('cancels the modal without invoking restoreSnapshot and returns focus to Start Restore', async () => {
+    const user = userEvent.setup();
+    render(<BackupPanel t={t} />);
+
+    const startRestoreBtn = screen.getByRole('button', { name: /backupPanel.start-restore/ });
+    await user.click(startRestoreBtn);
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'backupPanel.cancel' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(mocks.restoreSnapshot).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(startRestoreBtn);
+  });
+});

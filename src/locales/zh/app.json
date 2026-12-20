@@ -736,7 +736,13 @@
     "custom-categories": "自定义分类",
     "ai-service-configurations": "AI 服务配置",
     "webdav-configurations": "WebDAV 配置",
-    "release-subscriptions-sources-read-state": "Release 订阅、来源与已读状态"
+    "release-subscriptions-sources-read-state": "Release 订阅、来源与已读状态",
+    "loading-snapshots": "正在加载快照…",
+    "select-backup-snapshot": "选择备份快照",
+    "select-backup-snapshot-description": "选择要恢复的 WebDAV 快照。恢复操作将替换您当前的本地数据。",
+    "backup-snapshots-list": "备份快照列表",
+    "cancel": "取消",
+    "restore-selected": "恢复所选快照"
   },
   "categoryPanel": {
     "delete-custom-category": "确定要删除这个自定义分类吗？",

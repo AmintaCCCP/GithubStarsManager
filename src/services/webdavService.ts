@@ -12,6 +12,26 @@ function stripTrailingSlashes(value: string): string {
   return value.slice(0, end);
 }
 
+export interface WebDAVFileEntry {
+  filename: string;
+  lastModified: string | null;
+  size: number | null;
+}
+
+const parseLastModified = (raw: string | null | undefined): string | null => {
+  const trimmed = raw?.trim();
+  if (!trimmed) return null;
+  const ms = Date.parse(trimmed);
+  return Number.isNaN(ms) ? null : new Date(ms).toISOString();
+};
+
+const parseContentLength = (raw: string | null | undefined): number | null => {
+  const trimmed = raw?.trim();
+  if (!trimmed || !/^\d+$/.test(trimmed)) return null;
+  const bytes = Number.parseInt(trimmed, 10);
+  return Number.isSafeInteger(bytes) && bytes >= 0 ? bytes : null;
+};
+
 export class WebDAVService {
   private config: WebDAVConfig;
 
@@ -807,7 +827,7 @@ export class WebDAVService {
     }
   }
 
-  async listFiles(): Promise<string[]> {
+  async listFileEntries(): Promise<WebDAVFileEntry[]> {
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 15000); // 15秒超时
@@ -846,7 +866,7 @@ export class WebDAVService {
             const xml = parser.parseFromString(xmlText, 'application/xml');
             const responses = Array.from(xml.getElementsByTagNameNS('DAV:', 'response'));
 
-            const results: string[] = [];
+            const results: WebDAVFileEntry[] = [];
 
             for (const res of responses) {
               const hrefEl = res.getElementsByTagNameNS('DAV:', 'href')[0];
@@ -859,15 +879,21 @@ export class WebDAVService {
               const normalizedHref = href.replace(/^https?:\/\//, '');
               if (normalizedHref.endsWith(normalizedCollection)) continue;
 
-              // 提取文件名
+              // 提取文件名与可选元数据（getlastmodified / getcontentlength）
               try {
                 // 去掉末尾斜杠（目录）
                 href = href.replace(/\/+$/, '');
                 const parts = href.split('/').filter(Boolean);
                 if (parts.length === 0) continue;
-                const last = decodeURIComponent(parts[parts.length - 1]);
+                const last = decodeURIComponent(parts[parts.length - 1]).trim();
                 if (last.toLowerCase().endsWith('.json')) {
-                  results.push(last.trim());
+                  const lastModifiedEl = res.getElementsByTagNameNS('DAV:', 'getlastmodified')[0];
+                  const contentLengthEl = res.getElementsByTagNameNS('DAV:', 'getcontentlength')[0];
+                  results.push({
+                    filename: last,
+                    lastModified: parseLastModified(lastModifiedEl?.textContent),
+                    size: parseContentLength(contentLengthEl?.textContent),
+                  });
                 }
               } catch {
                 // 忽略单个条目解析失败
@@ -882,7 +908,9 @@ export class WebDAVService {
               .map(s => s.trim())
               .filter(name => name.toLowerCase().endsWith('.json'));
 
-            if (namesFromDisplay.length > 0) return namesFromDisplay;
+            if (namesFromDisplay.length > 0) {
+              return namesFromDisplay.map((filename) => ({ filename, lastModified: null, size: null }));
+            }
 
             const namesFromHref = (xmlText.match(/<D:href>([^<]+)<\/D:href>/gi) || [])
               .map(m => m.replace(/<\/?D:href>/gi, ''))
@@ -891,7 +919,9 @@ export class WebDAVService {
               .map(s => s.trim())
               .filter(name => name.toLowerCase().endsWith('.json'));
 
-            if (namesFromHref.length > 0) return namesFromHref;
+            if (namesFromHref.length > 0) {
+              return namesFromHref.map((filename) => ({ filename, lastModified: null, size: null }));
+            }
           }
         } else if (response.status === 401) {
           throw new Error('身份验证失败。请检查用户名和密码。');
@@ -916,6 +946,11 @@ export class WebDAVService {
       }
       return this.handleNetworkError(error, '列出文件');
     }
+  }
+
+  async listFiles(): Promise<string[]> {
+    const entries = await this.listFileEntries();
+    return entries.map((entry) => entry.filename);
   }
 
   // 新增：验证配置的静态方法
