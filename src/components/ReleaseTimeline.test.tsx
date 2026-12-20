@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReleaseTimeline } from './ReleaseTimeline';
@@ -16,13 +16,20 @@ import {
 } from '../utils/releaseSources';
 import * as assetCompatibility from '../utils/assetCompatibility';
 
-const { markAllReleasesOnBackend, releaseCardRenderCounts } = vi.hoisted(() => ({
+const { markAllReleasesOnBackend, releaseCardRenderCounts, analyzeReleaseSummary } = vi.hoisted(() => ({
   markAllReleasesOnBackend: vi.fn(),
+  analyzeReleaseSummary: vi.fn(),
   releaseCardRenderCounts: {
     byReleaseId: new Map<number, number>(),
     reset() {
       this.byReleaseId.clear();
     },
+  },
+}));
+
+vi.mock('../services/aiService', () => ({
+  AIService: class {
+    analyzeReleaseSummary = analyzeReleaseSummary;
   },
 }));
 
@@ -172,6 +179,10 @@ const baseStoreState = () => ({
   backendApiSecret: '',
   aiConfigs: [] as Array<{ id: string }>,
   activeAIConfig: null as string | null,
+  aiCacheSettings: {
+    releaseSummary: { enabled: true, retentionDays: 30 },
+    discoveryAnalysis: { enabled: true, retentionDays: 30 },
+  },
 });
 
 const createStoreState = (overrides: Partial<ReturnType<typeof baseStoreState>> = {}) => ({
@@ -1791,5 +1802,55 @@ describe('ReleaseTimeline collapsed-group unmounting and memoized ReleaseCard st
     expect(releaseCardRenderCounts.byReleaseId.get(items[1].rel.id)).toBeUndefined();
     expect(releaseCardRenderCounts.byReleaseId.get(items[2].rel.id)).toBeUndefined();
     expect(releaseCardRenderCounts.byReleaseId.get(items[3].rel.id)).toBeUndefined();
+  });
+
+  it('keeps an in-flight AI summary alive when its repository group is collapsed and re-expanded', async () => {
+    const { repo, rel } = makeRepoAndRelease(1);
+    storeState = createStoreState({
+      repositories: [repo],
+      releases: [rel],
+      releaseSubscriptions: new Set([repo.id]),
+      readReleases: new Set([rel.id]),
+      releaseViewMode: 'list',
+      releaseShowMode: 'all',
+      releaseExpandedRepositories: new Set([repo.id]),
+      aiConfigs: [{ id: 'ai-config' }],
+      activeAIConfig: 'ai-config',
+      aiCacheSettings: {
+        releaseSummary: { enabled: false, retentionDays: 30 },
+        discoveryAnalysis: { enabled: false, retentionDays: 30 },
+      },
+    });
+
+    let resolveSummary!: (value: string) => void;
+    analyzeReleaseSummary.mockImplementationOnce(
+      () => new Promise<string>(resolve => { resolveSummary = resolve; }),
+    );
+
+    const { container, rerender } = render(<ReleaseTimeline />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'AI 总结本次更新' }));
+    await waitFor(() => expect(analyzeReleaseSummary).toHaveBeenCalledTimes(1));
+    const signal = analyzeReleaseSummary.mock.calls[0][2] as AbortSignal;
+    expect(signal.aborted).toBe(false);
+
+    // Collapsing unmounts the card but must not abort the in-flight summary.
+    storeState.releaseExpandedRepositories = new Set<number>();
+    rerender(<ReleaseTimeline />);
+    expect(container.querySelectorAll('.release-card')).toHaveLength(0);
+    expect(signal.aborted).toBe(false);
+
+    // Re-expanding before the request finishes restores the loading state (still disabled).
+    storeState.releaseExpandedRepositories = new Set([repo.id]);
+    rerender(<ReleaseTimeline />);
+    expect(screen.getByRole('button', { name: 'AI 总结本次更新' })).toBeDisabled();
+
+    await act(async () => {
+      resolveSummary('折叠期间完成的总结');
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('折叠期间完成的总结')).toBeInTheDocument();
+    });
   });
 });

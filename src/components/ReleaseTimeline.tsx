@@ -46,6 +46,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { AssetFilterManager } from './AssetFilterManager';
 import { PRESET_FILTERS } from '../constants/presetFilters';
 import ReleaseCard from './ReleaseCard';
+import { ReleaseArtifactActionsContext, useReleaseArtifactActions } from '../hooks/useReleaseArtifactActions';
 import { ReleaseSourceSettingsModal } from './ReleaseSourceSettingsModal';
 import { ReleaseSourceUnsubscribeModal } from './ReleaseSourceUnsubscribeModal';
 import { WorkspacePageHeader } from './WorkspacePageHeader';
@@ -137,6 +138,19 @@ const formatFileSize = (bytes: number): string => {
   const sizes = ['B', 'KB', 'MB', 'GB'];
   const i = Math.floor(Math.log(bytes) / Math.log(k));
   return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+};
+
+/**
+ * 仓库分组折叠时只卸载 ReleaseCard；把资产动作状态放在分组这一层，
+ * 使在途 AI 总结、已完成的摘要与 RPC 发送状态不会随卡片卸载丢失。
+ */
+const ReleaseArtifactActionsScope: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const artifactActions = useReleaseArtifactActions();
+  return (
+    <ReleaseArtifactActionsContext.Provider value={artifactActions}>
+      {children}
+    </ReleaseArtifactActionsContext.Provider>
+  );
 };
 
 export const ReleaseTimeline: React.FC = () => {
@@ -1710,7 +1724,8 @@ export const ReleaseTimeline: React.FC = () => {
             );
 
             return (
-              <div key={repository.id} className="ui-card overflow-hidden">
+              <ReleaseArtifactActionsScope key={repository.id}>
+                <div className="ui-card overflow-hidden">
                 {/* Repository Header */}
                 <Button
                   variant="ghost"
@@ -1805,6 +1820,7 @@ export const ReleaseTimeline: React.FC = () => {
                   )}
                 </div>
               </div>
+              </ReleaseArtifactActionsScope>
             );
           })
         )}

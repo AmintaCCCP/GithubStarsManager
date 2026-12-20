@@ -1,7 +1,7 @@
 import { getDateFnsLocale, getIntlLocale } from '../i18n/format';
 import { useT } from "../i18n/useT";
 import type { AppLanguage } from '../i18n/languages';
-import React, { memo, useCallback, useMemo, useState, useEffect } from 'react';
+import React, { memo, useCallback, useContext, useMemo, useState, useEffect } from 'react';
 import { ExternalLink, GitBranch, Calendar, Download, ChevronDown, ChevronUp, BookOpen, ArrowUpRight, FolderOpen, Folder, BellOff, FileArchive, Code2, LoaderCircle, CircleCheck, Sparkles, RefreshCw } from 'lucide-react';
 import { Release } from '../types';
 import { formatDistanceToNow } from 'date-fns';
@@ -9,7 +9,7 @@ import MarkdownRenderer from './MarkdownRenderer';
 import AssetLeadingIcon from './AssetLeadingIcon';
 import { useAppStore } from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
-import { computeRpcDownloadKey, useReleaseArtifactActions } from '../hooks/useReleaseArtifactActions';
+import { ReleaseArtifactActionsContext, computeRpcDownloadKey, useReleaseArtifactActions } from '../hooks/useReleaseArtifactActions';
 import {
   effectiveReleaseTime,
   shouldShowAssetsUpdatedIndicator,
@@ -143,9 +143,13 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(({
   const { rpcDownloadConfig } = useAppStore(useShallow((state) => ({
     rpcDownloadConfig: state.rpcDownloadConfig,
   })));
-  const { summaries, rpcDownloadStates, sendRpcDownload, generateSummary } = useReleaseArtifactActions();
-  // AI 总结状态内聚在 hook（展开态留在卡片内，不持久化）；
-  // 卡片卸载时的请求取消由 hook 的 unmount 副作用承担（卡片卸载即 hook 卸载）。
+  // 仓库分组折叠会卸载本卡片。ReleaseTimeline 在分组级用 context 提供资产动作
+  // （状态随分组存活），避免折叠时丢失在途摘要/已发送状态；单独渲染本卡片时回退到自有 hook。
+  const sharedArtifactActions = useContext(ReleaseArtifactActionsContext);
+  const ownArtifactActions = useReleaseArtifactActions();
+  const { summaries, rpcDownloadStates, sendRpcDownload, generateSummary } =
+    sharedArtifactActions ?? ownArtifactActions;
+  // AI 总结状态内聚在 hook（展开态留在卡片内，不持久化）。
   const [isSummaryExpanded, setIsSummaryExpanded] = useState(false);
   const summary = useMemo(() => summaries[release.id] ?? { status: 'idle' as const }, [summaries, release.id]);
 
