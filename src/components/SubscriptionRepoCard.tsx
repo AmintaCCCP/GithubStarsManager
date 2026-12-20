@@ -24,7 +24,7 @@ interface SubscriptionRepoCardProps {
   desktopSafeMode?: boolean;
 }
 
-export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = ({ repo, onStar, onAnalyze, desktopSafeMode = false }) => {
+export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.memo(({ repo, onStar, onAnalyze, desktopSafeMode = false }) => {
   const language = useAppStore(state => state.language);
   const githubToken = useAppStore(state => state.githubToken);
 
@@ -557,4 +557,5 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = ({ repo
       )}
     </>
   );
-};
+});
+SubscriptionRepoCard.displayName = 'SubscriptionRepoCard';

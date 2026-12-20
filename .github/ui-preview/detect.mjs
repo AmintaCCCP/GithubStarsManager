@@ -48,26 +48,29 @@ import { pathToFileURL } from 'node:url';
 /**
  * The Settings tabs, in the order SettingsPanel.tsx renders them.
  * `tab` is the SettingsTab id used by `gsm:pending-settings-tab`; `scene` is
- * the preview scene name. electron-only tabs (network, plugins, mcp) are
- * flagged so shoot.mjs can stub the Electron bridge.
- * @type {Array<{scene: string, tab: string, electronOnly?: boolean}>}
+ * the preview scene name; `section` is the consolidated parent section id
+ * (`CONSOLIDATED_SETTINGS_SECTIONS` in src/utils/webHashRoute.ts) rendered on
+ * `id="settings-tabpanel-${section}"`; `subTab` is the optional nested sub-tab
+ * id (`#settings-subtab-${subTab}[aria-selected="true"]`). electron-only tabs
+ * (network, plugins, mcp) are flagged so shoot.mjs can stub the Electron bridge.
+ * @type {Array<{scene: string, tab: string, section: string, subTab?: string, electronOnly?: boolean}>}
  */
 export const SETTINGS_TABS = [
-  { scene: 'settings-general', tab: 'general' },
-  { scene: 'settings-appearance', tab: 'appearance' },
-  { scene: 'settings-star-sync', tab: 'starSync' },
-  { scene: 'settings-ai', tab: 'ai' },
-  { scene: 'settings-webdav', tab: 'webdav' },
-  { scene: 'settings-backup', tab: 'backup' },
-  { scene: 'settings-backend', tab: 'backend' },
-  { scene: 'settings-category', tab: 'category' },
-  { scene: 'settings-menu', tab: 'menu' },
-  { scene: 'settings-data', tab: 'data' },
-  { scene: 'settings-logs', tab: 'logs' },
-  { scene: 'settings-network', tab: 'network', electronOnly: true },
-  { scene: 'settings-plugins', tab: 'plugins', electronOnly: true },
-  { scene: 'settings-vector-search', tab: 'vectorSearch' },
-  { scene: 'settings-mcp', tab: 'mcp', electronOnly: true },
+  { scene: 'settings-general', tab: 'general', section: 'general' },
+  { scene: 'settings-appearance', tab: 'appearance', section: 'appearance' },
+  { scene: 'settings-star-sync', tab: 'starSync', section: 'starSync' },
+  { scene: 'settings-ai', tab: 'ai', section: 'aiSearch', subTab: 'ai' },
+  { scene: 'settings-webdav', tab: 'webdav', section: 'syncData', subTab: 'webdav' },
+  { scene: 'settings-backup', tab: 'backup', section: 'syncData', subTab: 'backup' },
+  { scene: 'settings-backend', tab: 'backend', section: 'syncData', subTab: 'backend' },
+  { scene: 'settings-category', tab: 'category', section: 'workspace', subTab: 'category' },
+  { scene: 'settings-menu', tab: 'menu', section: 'workspace', subTab: 'menu' },
+  { scene: 'settings-data', tab: 'data', section: 'syncData', subTab: 'data' },
+  { scene: 'settings-logs', tab: 'logs', section: 'diagnostics' },
+  { scene: 'settings-network', tab: 'network', section: 'network', electronOnly: true },
+  { scene: 'settings-plugins', tab: 'plugins', section: 'extensions', subTab: 'plugins', electronOnly: true },
+  { scene: 'settings-vector-search', tab: 'vectorSearch', section: 'aiSearch', subTab: 'vectorSearch' },
+  { scene: 'settings-mcp', tab: 'mcp', section: 'extensions', subTab: 'mcp', electronOnly: true },
 ];
 
 /**
@@ -129,40 +132,34 @@ export const SCENE_VARIANTS = [
   { spec: 'repositories-readme-modal', baseScene: 'repositories-light' },
   { spec: 'repositories-category-edit-modal', baseScene: 'repositories-light' },
   { spec: 'repositories-batch-star-import', baseScene: 'repositories-light' },
+  { spec: 'repositories-add-account-modal', baseScene: 'repositories-light' },
 
   // Other views.
   { spec: 'gists-gist-detail', baseScene: 'gists' },
   { spec: 'gists-new-gist', baseScene: 'gists' },
   { spec: 'releases-filter-modal', baseScene: 'releases' },
   { spec: 'releases-source-settings', baseScene: 'releases' },
+  { spec: 'discovery-external-feeds-modal', baseScene: 'discovery' },
 ];
 
 /**
- * Dialog/sheet/tab components that render ONLY inside an interaction variant.
- * Keys are exact file names; values are space-separated SCENE_VARIANTS specs
- * appended to the component's base-scene classification. A change to one of
- * these files is invisible in the default render, so its variants are
- * mandatory to show the change. Deliberately NOT listed: destructive
- * confirmation dialogs (uninstall, data deletion, unstar — their shells are
- * generic and their triggers interpolated/stateful), state-gated overlays
- * (update dialog, sync-mode choice, login conflict, import preview),
+ * Modal/dialog/sheet components that render ONLY inside an interaction variant
+ * (never visible in their base scene's default render). When a diff touches
+ * only one of these files, classifyPath emits ONLY the variant spec(s) without
+ * emitting the background base view(s) or duplicating light/dark themes.
+ * Deliberately NOT listed: destructive confirmation dialogs (uninstall, data
+ * deletion, unstar — their shells are generic and their triggers interpolated/
+ * stateful), state-gated overlays (update dialog, sync-mode choice, login
+ * conflict, import preview, fork batch sync, release source unsubscribe),
  * selection-gated bulk modals, and discovery channel-gated settings (their
  * triggers only render on non-default channels the demo never selects).
  * @type {Record<string, string>}
  */
-const COMPONENT_VARIANTS = {
-  // Token permission helper: the guide dialog in settings-general and the
-  // fine-grained tab on the login page are closed/inactive by default.
-  'GitHubTokenPermissions.tsx': 'settings-general-token-guide login-token-finegrained',
+export const MODAL_COMPONENT_VARIANTS = {
   'PluginMarketplaceDialog.tsx': 'settings-plugins-marketplace settings-plugins-sources',
   'PluginSourcesDialog.tsx': 'settings-plugins-sources',
   'PluginIconPickerDialog.tsx': 'settings-plugins-icon-picker',
   'PushCategoriesModal.tsx': 'settings-star-sync-push-modal',
-  // The add/edit AI provider form is Modal-hosted inside the panel.
-  'AIConfigPanel.tsx': 'settings-ai-config-form',
-  'WebDAVPanel.tsx': 'settings-webdav-config-form',
-  // The deploy-guide collapsible hosts the deployment Tabs.
-  'VectorSearchSettings.tsx': 'settings-vector-search-deploy-guide',
   'RepositoryEditModal.tsx': 'repositories-edit-modal',
   // The release sheet's notes tab is its non-default content state.
   'RepositoryReleaseSheet.tsx': 'repositories-release-sheet repositories-release-sheet-notes',
@@ -172,11 +169,31 @@ const COMPONENT_VARIANTS = {
   'ReadmeModal.tsx': 'repositories-readme-modal',
   'CategoryEditModal.tsx': 'repositories-category-edit-modal',
   'BatchStarImportDialog.tsx': 'repositories-batch-star-import',
+  'AddAccountModal.tsx': 'repositories-add-account-modal',
   'GistDetailModal.tsx': 'gists-gist-detail',
   'GistEditorModal.tsx': 'gists-new-gist',
   // FilterModal renders only in the releases view's filter manager.
   'FilterModal.tsx': 'releases-filter-modal',
   'ReleaseSourceSettingsModal.tsx': 'releases-source-settings',
+  'ExternalDiscoveryFeedsModal.tsx': 'discovery-external-feeds-modal',
+};
+
+/**
+ * Hybrid components that render visibly in a default base scene AND also host
+ * an interaction variant (an embedded form dialog, collapsible guide, or tab).
+ * Keys are exact file names; values are space-separated SCENE_VARIANTS specs
+ * appended to the component's base-scene classification.
+ * @type {Record<string, string>}
+ */
+export const COMPONENT_VARIANTS = {
+  // Token permission helper: renders inline on the login page (with a hidden
+  // fine-grained tab) and inside the General settings token-guide dialog.
+  'GitHubTokenPermissions.tsx': 'settings-general-token-guide login-token-finegrained',
+  // The add/edit AI provider form is Modal-hosted inside the panel.
+  'AIConfigPanel.tsx': 'settings-ai-config-form',
+  'WebDAVPanel.tsx': 'settings-webdav-config-form',
+  // The deploy-guide collapsible hosts the deployment Tabs.
+  'VectorSearchSettings.tsx': 'settings-vector-search-deploy-guide',
 };
 
 const SETTINGS_SCENE_NAMES = new Set(SETTINGS_TABS.map((t) => t.scene));
@@ -307,6 +324,8 @@ const SETTINGS_COMPONENT_SCENES = {
 const LOCALE_KEY_SCENES = {
   // app.json carries every Settings panel's strings, view chrome and shared widgets.
   app: {
+    header: 'repositories-light',
+    accountSwitcher: 'repositories-light repositories-add-account-modal',
     settingsPanel: 'settings',
     // The language-settings card renders in 外观, not only 通用.
     generalPanel: 'settings-general settings-appearance',
@@ -318,7 +337,7 @@ const LOCALE_KEY_SCENES = {
     includeKeysToggle: 'settings-backup settings-data',
     backendPanel: 'settings-backend',
     categoryPanel: 'settings-category',
-    pushCategoriesModal: 'settings-star-sync settings-star-sync-push-modal',
+    pushCategoriesModal: 'settings-star-sync-push-modal',
     // ThemeSettingsCard reuses the menu panel's reorder strings in 外观.
     menuManagementPanel: 'settings-menu settings-appearance',
     dataManagementPanel: 'settings-data',
@@ -343,8 +362,8 @@ const LOCALE_KEY_SCENES = {
     // CategoryPanel reuses the empty-name validation string in 分类管理.
     categoryUtils: 'repositories settings-category',
     categorySidebar: 'repositories',
-    categoryEditModal: 'repositories repositories-category-edit-modal',
-    repositoryEditModal: 'repositories repositories-edit-modal',
+    categoryEditModal: 'repositories-category-edit-modal',
+    repositoryEditModal: 'repositories-edit-modal',
     searchBar: 'repositories',
     searchDemo: 'repositories',
     searchResultStats: 'repositories',
@@ -370,8 +389,8 @@ const LOCALE_KEY_SCENES = {
 
     markdownRenderer: 'repositories releases discovery',
     bilingualMarkdownRenderer: 'repositories releases discovery',
-    readmeModal: 'repositories repositories-readme-modal',
-    useReadmeFetch: 'repositories repositories-readme-modal',
+    readmeModal: 'repositories-readme-modal',
+    useReadmeFetch: 'repositories-readme-modal',
   },
   // settings.json carries the settings hooks' toasts/errors.
   settings: {
@@ -398,9 +417,9 @@ const LOCALE_KEY_SCENES = {
     usePluginWebSearch: 'repositories settings-plugins',
   },
   chat: {
-    globalChatHistorySheet: 'repositories repositories-chat-history-sheet',
+    globalChatHistorySheet: 'repositories-chat-history-sheet',
     repositoryChatHistoryPanel: 'repositories',
-    repositoryChatSheet: 'repositories repositories-chat-sheet',
+    repositoryChatSheet: 'repositories-chat-sheet',
     citationBadge: 'repositories',
     useRepositoryChat: 'repositories',
     useRepositoryChatSessions: 'repositories',
@@ -408,8 +427,11 @@ const LOCALE_KEY_SCENES = {
   },
   // gists.json modal strings only render in their interaction variants.
   gists: {
-    gistDetailModal: 'gists gists-gist-detail',
-    gistEditorModal: 'gists gists-new-gist',
+    gistDetailModal: 'gists-gist-detail',
+    gistEditorModal: 'gists-new-gist',
+  },
+  discovery: {
+    externalFeeds: 'discovery-external-feeds-modal',
   },
   // releases.json strings are consumed across views: fork cards render in the
   // forks timeline, the subscription card in discovery, and the release sheet
@@ -418,10 +440,10 @@ const LOCALE_KEY_SCENES = {
     forkCard: 'forks',
     forkTimeline: 'forks',
     subscriptionRepoCard: 'discovery',
-    repositoryReleaseSheet: 'releases repositories repositories-release-sheet repositories-release-sheet-notes',
+    repositoryReleaseSheet: 'repositories-release-sheet repositories-release-sheet-notes',
     releaseCard: 'releases',
     releasePluginRecommendations: 'releases',
-    releaseSourceSettingsModal: 'releases releases-source-settings',
+    releaseSourceSettingsModal: 'releases-source-settings',
     releaseTimeline: 'releases',
     useReleaseTimelineActions: 'releases',
     useWatchedSourcesSync: 'releases',
@@ -429,8 +451,8 @@ const LOCALE_KEY_SCENES = {
   // repository card strings also feed the card-action settings in 外观.
   repositories: {
     repositoryCard: 'repositories settings-appearance',
-    batchStar: 'repositories repositories-batch-star-import',
-    repositoryEditModal: 'repositories repositories-edit-modal',
+    batchStar: 'repositories-batch-star-import',
+    repositoryEditModal: 'repositories-edit-modal',
     repositoryList: 'repositories',
     repositoryHealthPanel: 'repositories',
     useBulkRepositoryActions: 'repositories',
@@ -474,7 +496,7 @@ const LOCALE_NS_FALLBACK = {
   // token-guide dialog (GitHubTokenPermissions reads the login namespace in
   // both hosts). The dialog and the component's fine-grained tab only show
   // through their variant scenes.
-  login: ['login', 'settings-general', 'login-token-finegrained', 'settings-general-token-guide'],
+  login: ['login', 'login-token-finegrained', 'settings-general-token-guide'],
   ai: 'global',
   services: 'global',
   search: 'repositories',
@@ -552,8 +574,13 @@ export function classifyPath(filePath) {
   if (isIgnoredPath(path)) {
     return null;
   }
+  const fileName = path.split('/').pop();
+  const modalVariantSpecs = splitSpec(MODAL_COMPONENT_VARIANTS[fileName] ?? '');
+  if (modalVariantSpecs.length > 0) {
+    return modalVariantSpecs;
+  }
   const base = classifyBasePath(path);
-  const variantSpecs = splitSpec(COMPONENT_VARIANTS[path.split('/').pop()] ?? '');
+  const variantSpecs = splitSpec(COMPONENT_VARIANTS[fileName] ?? '');
   if (variantSpecs.length === 0) return base;
   if (!base) return variantSpecs;
   return [...(Array.isArray(base) ? base : [base]), ...variantSpecs];
@@ -652,8 +679,11 @@ function classifyBasePath(path) {
     return ['repositories', 'settings-plugins'];
   }
 
-  // 7. Settings: map each panel to its own tab scene (some panels render in
-  // several tabs, hence the space-separated split).
+  // 7. Settings: map each panel and nested sub-panel directory to its own tab
+  // scene (some panels render in several tabs, hence the space-separated split).
+  if (/^src\/components\/settings\/data-management\//.test(path)) {
+    return 'settings-data';
+  }
   if (/^src\/components\/settings\/[^/]+\.tsx?$/.test(path)) {
     const base = path.split('/').pop();
     return splitSpec(SETTINGS_COMPONENT_SCENES[base] ?? 'settings');
@@ -731,7 +761,7 @@ function classifyBasePath(path) {
   // the General settings tab's token-guide dialog; its interaction variants
   // are declared in COMPONENT_VARIANTS.
   if (/^src\/components\/GitHubTokenPermissions\./.test(path)) {
-    return ['settings-general', 'login'];
+    return 'login';
   }
 
   // 14. Global style/theme/primitive layers render on every app page AND on
@@ -753,12 +783,19 @@ function classifyBasePath(path) {
     return ['global', 'login'];
   }
 
-  // 15. App shell chrome: every app scene, but not the standalone login page.
+  // 15. Top-bar / header chrome: map to a single representative scene instead
+  // of expanding to every view and settings tab.
+  if (
+    /^src\/components\/Header\./.test(path) ||
+    /^src\/components\/WorkspacePageHeader\./.test(path)
+  ) {
+    return 'repositories-light';
+  }
+
+  // 16. App shell chrome: every app scene, but not the standalone login page.
   if (
     path === 'src/App.tsx' ||
     path === 'src/main.tsx' ||
-    /^src\/components\/Header\./.test(path) ||
-    /^src\/components\/WorkspacePageHeader\./.test(path) ||
     path.startsWith('src/lib/') ||
     /^src\/locales\/[^/]+\/common\.json$/.test(path) ||
     path === 'vite.config.ts'

@@ -1137,20 +1137,26 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                 </>
               )}
 
-              {onShowAISummaryChange && (
+              {onShowAISummaryChange && (() => {
+                const hasAnalyzedRepos = mobileAnalysisActions?.hasAnalyzedRepos ?? false;
+                const effectiveShowAISummary = hasAnalyzedRepos && showAISummary;
+                return (
                 <>
                   <DropdownMenuSeparator />
                   <DropdownMenuLabel>{repositoryT('repositoryList.display')}</DropdownMenuLabel>
                   <DropdownMenuRadioGroup
-                    value={showAISummary ? 'ai' : 'original'}
+                    value={effectiveShowAISummary ? 'ai' : 'original'}
                     onValueChange={(value) => {
-                      if (value === 'ai' && !(mobileAnalysisActions?.hasAnalyzedRepos ?? true)) return;
-                      onShowAISummaryChange(value === 'ai');
+                      const nextShowAISummary = value === 'ai';
+                      // 无 AI 内容时的 Original 只是派生的有效值，不是用户改选；不要借此清掉用户偏好。
+                      if (nextShowAISummary === effectiveShowAISummary) return;
+                      if (nextShowAISummary && !hasAnalyzedRepos) return;
+                      onShowAISummaryChange(nextShowAISummary);
                     }}
                   >
                     <DropdownMenuRadioItem
                       value="ai"
-                      disabled={mobileAnalysisActions ? !mobileAnalysisActions.hasAnalyzedRepos : false}
+                      disabled={!hasAnalyzedRepos}
                     >
                       {repositoryT('repositoryList.ai-analysis-2')}
                     </DropdownMenuRadioItem>
@@ -1159,7 +1165,8 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                     </DropdownMenuRadioItem>
                   </DropdownMenuRadioGroup>
                 </>
-              )}
+                );
+              })()}
 
               <DropdownMenuSeparator />
               <DropdownMenuLabel>{repositoryT('repositoryList.repository-layout')}</DropdownMenuLabel>

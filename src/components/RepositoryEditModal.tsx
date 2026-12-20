@@ -4,8 +4,28 @@ import { Input } from './ui/input';
 import { Button } from './ui/button';
 import { Checkbox } from './ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Save, X, Plus, Lock, LockOpen, RotateCcw, Bot, PenLine, FileText, Tag, FolderOpen, Info, TriangleAlert, ListFilter } from 'lucide-react';
+import {
+  Save,
+  X,
+  Plus,
+  Lock,
+  LockOpen,
+  RotateCcw,
+  PenLine,
+  Tag,
+  FolderOpen,
+  Info,
+  TriangleAlert,
+  MoreHorizontal,
+  EyeOff,
+} from 'lucide-react';
 import { Modal } from './Modal';
 import { Repository } from '../types';
 import { useAppStore, getAllCategories } from '../store/useAppStore';
@@ -20,46 +40,22 @@ interface RepositoryEditModalProps {
   onClose: () => void;
   onOutsideDismiss?: () => void;
   repository: Repository | null;
-  /** 列表页"显示内容"开关状态：follow 偏好的回退显示需与卡片保持一致 */
+  /** List-page Display switch state: keeps Auto previews aligned with RepositoryCard */
   showAISummary?: boolean;
 }
 
-/**
- * 数据来源类型
- * - custom: 用户自定义内容
- * - ai: AI生成的内容
- * - original: GitHub原始内容
- * - mixed: 混合来源（仅用于标签）
- * - none: 无内容（用户明确清空）
- */
-type DataSource = 'custom' | 'ai' | 'original' | 'mixed' | 'none';
+type FieldMode = 'auto' | 'custom' | 'hidden';
+type CategoryMode = 'auto' | 'custom';
 
-/**
- * 编辑意图类型 - 明确用户的操作意图
- * - keep-custom: 保持/保存为自定义内容
- * - follow: 跟随列表页"显示内容"开关（清除自定义与固定偏好，恢复默认）
- * - reset-to-ai: 固定显示AI内容（清除自定义）
- * - reset-to-original: 固定显示原始内容（清除自定义）
- * - clear: 清空内容（保存为明确空值，显示为空）
- */
-type EditIntentType = 'keep-custom' | 'follow' | 'reset-to-ai' | 'reset-to-original' | 'clear';
-
-/**
- * 编辑意图状态 - 跟踪用户对描述、标签和分类的操作意图
- */
-interface EditIntent {
-  description: EditIntentType;
-  tags: EditIntentType;
-  category: EditIntentType;
+interface SectionModes {
+  description: FieldMode;
+  tags: FieldMode;
+  category: CategoryMode;
 }
 
-/**
- * 来源信息显示
- */
-interface SourceInfo {
-  description: DataSource;
-  tags: DataSource;
-  category: DataSource;
+interface ResetFlags {
+  description: boolean;
+  tags: boolean;
 }
 
 export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
@@ -67,174 +63,130 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
   onClose,
   onOutsideDismiss,
   repository,
-  showAISummary = true
+  showAISummary = true,
 }) => {
-  const { updateRepository, language, customCategories, hiddenDefaultCategoryIds, defaultCategoryOverrides } = useAppStore(useShallow((state) => ({
-    updateRepository: state.updateRepository,
-    language: state.language,
-    customCategories: state.customCategories,
-    hiddenDefaultCategoryIds: state.hiddenDefaultCategoryIds,
-    defaultCategoryOverrides: state.defaultCategoryOverrides,
-  })));
+  const { updateRepository, language, customCategories, hiddenDefaultCategoryIds, defaultCategoryOverrides } = useAppStore(
+    useShallow((state) => ({
+      updateRepository: state.updateRepository,
+      language: state.language,
+      customCategories: state.customCategories,
+      hiddenDefaultCategoryIds: state.hiddenDefaultCategoryIds,
+      defaultCategoryOverrides: state.defaultCategoryOverrides,
+    })),
+  );
   const { forceSyncToBackend } = useCategorySyncActions();
 
   const [formData, setFormData] = useState({
     description: '',
     tags: [] as string[],
     category: '',
-    categoryLocked: false
+    categoryLocked: false,
   });
   const [newTag, setNewTag] = useState('');
 
-  // 记录初始值，用于检测是否有修改
   const initialDataRef = useRef({
     description: '',
     tags: [] as string[],
     category: '',
-    categoryLocked: false
+    categoryLocked: false,
   });
 
-  /**
-   * 编辑意图状态 - 核心改进
-   * 用于明确用户的操作意图，决定保存时的行为
-   */
-  const [editIntent, setEditIntent] = useState<EditIntent>({
-    description: 'keep-custom',
-    tags: 'keep-custom',
-    category: 'keep-custom'
+  const [modes, setModes] = useState<SectionModes>({
+    description: 'auto',
+    tags: 'auto',
+    category: 'auto',
+  });
+  const initialModesRef = useRef<SectionModes>({
+    description: 'auto',
+    tags: 'auto',
+    category: 'auto',
   });
 
-  const initialEditIntentRef = useRef<EditIntent>({
-    description: 'keep-custom',
-    tags: 'keep-custom',
-    category: 'keep-custom'
+  const [resetFlags, setResetFlags] = useState<ResetFlags>({
+    description: false,
+    tags: false,
   });
+
   const initializedRepositoryIdRef = useRef<number | null>(null);
 
-  const allCategories = useMemo(() => getAllCategories(customCategories, language, hiddenDefaultCategoryIds, defaultCategoryOverrides), [customCategories, language, hiddenDefaultCategoryIds, defaultCategoryOverrides]);
+  const allCategories = useMemo(
+    () => getAllCategories(customCategories, language, hiddenDefaultCategoryIds, defaultCategoryOverrides),
+    [customCategories, language, hiddenDefaultCategoryIds, defaultCategoryOverrides],
+  );
 
-  // 获取仓库当前所属的分类
-  const getCurrentCategory = useCallback((repo: Repository) => {
-    // 如果有自定义分类，直接返回
-    if (repo.custom_category) {
-      return repo.custom_category;
-    }
-
-    // 否则根据AI标签或其他信息推断当前分类
-    const aiCat = getAICategory(repo, allCategories);
-    if (aiCat) {
-      return aiCat;
-    }
-
-    const defaultCat = getDefaultCategory(repo, allCategories);
-    if (defaultCat) {
-      return defaultCat;
-    }
-
-    return '';
-  }, [allCategories]);
-
-  // 确定数据来源（基于实际显示的内容，而非存储的值）
-  const determineSource = useCallback((repo: Repository): SourceInfo => {
-    // 描述来源：基于显示优先级判断实际显示的内容来源
-    // 优先级: custom_description(非undefined) > ai_summary > description
-    // custom_description === '' 表示用户明确清空，来源为 'none'
-    let descSource: DataSource;
-    if (repo.custom_description !== undefined && repo.custom_description !== null) {
-      if (repo.custom_description.trim() !== '') {
-        descSource = 'custom';
-      } else {
-        descSource = 'none';
+  const getCurrentCategory = useCallback(
+    (repo: Repository) => {
+      if (repo.custom_category !== undefined) {
+        return repo.custom_category;
       }
-    } else if (repo.ai_summary && repo.ai_summary.trim() !== '') {
-      descSource = 'ai';
-    } else if (repo.description && repo.description.trim() !== '') {
-      descSource = 'original';
-    } else {
-      descSource = 'none';
-    }
 
-    // 标签来源：基于显示优先级判断实际显示的内容来源
-    // 优先级: custom_tags(非空数组) > custom_tags(空数组=明确清空) > ai_tags > topics
-    let tagsSource: DataSource;
-    // 检查是否有自定义标签：区分 undefined（无自定义）和 []（明确清空）
-    if (repo.custom_tags !== undefined) {
-      // custom_tags 是数组（可能是空数组或包含标签）
-      if (repo.custom_tags.length > 0) {
-        tagsSource = 'custom';
-      } else {
-        // 空数组表示用户明确清空了标签
-        tagsSource = 'none';
+      const aiCat = getAICategory(repo, allCategories);
+      if (aiCat) {
+        return aiCat;
       }
-    } else if (repo.ai_tags && repo.ai_tags.length > 0) {
-      tagsSource = 'ai';
-    } else if (repo.topics && repo.topics.length > 0) {
-      tagsSource = 'original';
-    } else {
-      tagsSource = 'none';
+
+      const defaultCat = getDefaultCategory(repo, allCategories);
+      if (defaultCat) {
+        return defaultCat;
+      }
+
+      return '';
+    },
+    [allCategories],
+  );
+
+  const getAutoDescription = useCallback((repo: Repository, listShowAI: boolean) => {
+    if (listShowAI && !repo.analysis_failed && repo.ai_summary && repo.ai_summary.trim() !== '') {
+      return repo.ai_summary;
     }
+    return repo.description ?? '';
+  }, []);
 
-    // 分类来源
-    let categorySource: DataSource;
-    if (repo.custom_category && repo.custom_category.trim() !== '') {
-      categorySource = 'custom';
-    } else if (getAICategory(repo, allCategories) !== '') {
-      categorySource = 'ai';
-    } else if (getDefaultCategory(repo, allCategories) !== '') {
-      categorySource = 'original';
-    } else {
-      categorySource = 'none';
-    }
-
-    return { description: descSource, tags: tagsSource, category: categorySource };
-  }, [allCategories]);
-
-  /**
-   * 获取当前实际显示的内容（与 RepositoryCard 显示逻辑保持一致）
-   */
-  const getEffectiveDisplayContent = useCallback((repo: Repository, listShowAI: boolean) => {
-    // 描述：优先级 custom_description(非undefined) > ai_summary > description
-    // custom_description === '' 表示用户明确清空，表单中显示为空
-    // custom_description === undefined 表示无自定义，回退到AI/原始
-    let effectiveDescription = '';
-    if (repo.custom_description !== undefined && repo.custom_description !== null) {
-      effectiveDescription = repo.custom_description;
-    } else if (repo.description_display === 'ai' && !repo.analysis_failed) {
-      // 固定显示AI总结：无AI总结时按卡片逻辑回退到原始描述
-      effectiveDescription = repo.ai_summary && repo.ai_summary.trim() !== '' ? repo.ai_summary : (repo.description ?? '');
-    } else if (repo.description_display === 'original') {
-      // 固定显示原始描述：为空就显示为空，不回退到AI总结
-      effectiveDescription = repo.description ?? '';
-    } else if (listShowAI && !repo.analysis_failed && repo.ai_summary && repo.ai_summary.trim() !== '') {
-      effectiveDescription = repo.ai_summary;
-    } else if (repo.description && repo.description.trim() !== '') {
-      effectiveDescription = repo.description;
-    }
-
-    // 标签：优先级 custom_tags(非空数组) > custom_tags(空数组=明确清空) > ai_tags > topics
-    let effectiveTags: string[] = [];
-    // 检查是否有自定义标签：区分 undefined（无自定义）和 []（明确清空）
-    if (repo.custom_tags !== undefined) {
-      // custom_tags 是数组（可能是空数组或包含标签）
-      effectiveTags = repo.custom_tags;
-    } else if (repo.tags_display === 'ai' && !!repo.analyzed_at && !repo.analysis_failed
-      && repo.ai_tags && repo.ai_tags.length > 0) {
-      effectiveTags = repo.ai_tags;
-    } else if (repo.tags_display === 'topics') {
-      effectiveTags = repo.topics ?? [];
-    } else {
-      const isAnalyzed = !!repo.analyzed_at && !repo.analysis_failed;
-      const aiTagsUsable = isAnalyzed && !!repo.ai_tags && repo.ai_tags.length > 0;
-      effectiveTags = listShowAI && aiTagsUsable && repo.ai_tags ? repo.ai_tags : (repo.topics ?? []);
-    }
-
-    return { effectiveDescription, effectiveTags };
+  const getAutoTags = useCallback((repo: Repository, listShowAI: boolean) => {
+    const isAnalyzed = !!repo.analyzed_at && !repo.analysis_failed;
+    const aiTagsUsable = isAnalyzed && !!repo.ai_tags && repo.ai_tags.length > 0;
+    return listShowAI && aiTagsUsable && repo.ai_tags ? repo.ai_tags : (repo.topics ?? []);
   }, []);
 
   /**
-   * 初始化表单数据
-   * 当模态框打开时，根据仓库当前状态初始化表单
+   * Computes the currently displayed content on RepositoryCard (including legacy display pins).
    */
+  const getEffectiveDisplayContent = useCallback(
+    (repo: Repository, listShowAI: boolean) => {
+      let effectiveDescription = '';
+      if (repo.custom_description !== undefined && repo.custom_description !== null) {
+        effectiveDescription = repo.custom_description;
+      } else if (repo.description_display === 'ai' && !repo.analysis_failed) {
+        effectiveDescription =
+          repo.ai_summary && repo.ai_summary.trim() !== '' ? repo.ai_summary : (repo.description ?? '');
+      } else if (repo.description_display === 'original') {
+        effectiveDescription = repo.description ?? '';
+      } else {
+        effectiveDescription = getAutoDescription(repo, listShowAI);
+      }
+
+      let effectiveTags: string[] = [];
+      if (repo.custom_tags !== undefined) {
+        effectiveTags = repo.custom_tags;
+      } else if (
+        repo.tags_display === 'ai' &&
+        !!repo.analyzed_at &&
+        !repo.analysis_failed &&
+        repo.ai_tags &&
+        repo.ai_tags.length > 0
+      ) {
+        effectiveTags = repo.ai_tags;
+      } else if (repo.tags_display === 'topics') {
+        effectiveTags = repo.topics ?? [];
+      } else {
+        effectiveTags = getAutoTags(repo, listShowAI);
+      }
+
+      return { effectiveDescription, effectiveTags };
+    },
+    [getAutoDescription, getAutoTags],
+  );
+
   useEffect(() => {
     if (!repository || !isOpen) {
       initializedRepositoryIdRef.current = null;
@@ -247,195 +199,154 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
     initializedRepositoryIdRef.current = repository.id;
 
     const currentCategory = getCurrentCategory(repository);
-      const source = determineSource(repository);
+    const { effectiveDescription, effectiveTags } = getEffectiveDisplayContent(repository, showAISummary);
 
-      // 获取当前实际显示的内容
-      const { effectiveDescription, effectiveTags } = getEffectiveDisplayContent(repository, showAISummary);
+    const aiCat = getAICategory(repository, allCategories);
+    const defaultCat = getDefaultCategory(repository, allCategories);
 
-      /**
-       * 确定初始编辑意图
-       * 基于实际显示的内容来源决定意图
-       */
-      const initialIntent: EditIntent = {
-        description: source.description === 'custom' ? 'keep-custom' :
-                     source.description === 'none' && repository.custom_description === '' ? 'clear' :
-                     repository.description_display === 'ai' ? 'reset-to-ai' :
-                     repository.description_display === 'original' ? 'reset-to-original' : 'follow',
-        tags: source.tags === 'custom' ? 'keep-custom' :
-              source.tags === 'none' && repository.custom_tags !== undefined ? 'clear' :
-              repository.tags_display === 'ai' ? 'reset-to-ai' :
-              repository.tags_display === 'topics' ? 'reset-to-original' : 'follow',
-        category: source.category === 'custom' ? 'keep-custom' :
-                  source.category === 'ai' ? 'reset-to-ai' :
-                  source.category === 'original' ? 'reset-to-original' : 'clear'
-      };
-      setEditIntent(initialIntent);
-      initialEditIntentRef.current = { ...initialIntent };
+    const initialDescriptionMode: FieldMode =
+      repository.custom_description === ''
+        ? 'hidden'
+        : repository.custom_description !== undefined &&
+            repository.custom_description !== null &&
+            repository.custom_description.trim() !== ''
+          ? 'custom'
+          : 'auto';
 
-      // 表单初始值 - 使用实际显示的内容初始化
-      const initialData = {
-        description: effectiveDescription,
-        tags: effectiveTags,
-        category: currentCategory.trim().toLowerCase() === 'none' ? '' : currentCategory,
-        categoryLocked: !!repository.category_locked
-      };
+    const initialTagsMode: FieldMode =
+      repository.custom_tags !== undefined
+        ? repository.custom_tags.length === 0
+          ? 'hidden'
+          : 'custom'
+        : 'auto';
 
-      setFormData(initialData);
-      initialDataRef.current = JSON.parse(JSON.stringify(initialData));
-  }, [repository, isOpen, showAISummary, allCategories, determineSource, getEffectiveDisplayContent, getCurrentCategory]);
+    const isCategoryCustom =
+      repository.custom_category !== undefined &&
+      (repository.custom_category === '' ||
+        (repository.custom_category.trim() !== '' &&
+          repository.custom_category !== aiCat &&
+          repository.custom_category !== defaultCat));
 
-  /**
-   * 保存处理 - 根据编辑意图决定如何保存
-   * 核心改进：明确区分"保存自定义"、"重置为某来源"、"清除"三种操作
-   * 确保保存后的数据与UI显示逻辑一致
-   */
+    const initialModes: SectionModes = {
+      description: initialDescriptionMode,
+      tags: initialTagsMode,
+      category: isCategoryCustom ? 'custom' : 'auto',
+    };
+
+    setModes(initialModes);
+    initialModesRef.current = { ...initialModes };
+    setResetFlags({ description: false, tags: false });
+
+    const initialData = {
+      description: effectiveDescription,
+      tags: effectiveTags,
+      category: currentCategory.trim().toLowerCase() === 'none' ? '' : currentCategory,
+      categoryLocked: !!repository.category_locked,
+    };
+
+    setFormData(initialData);
+    initialDataRef.current = JSON.parse(JSON.stringify(initialData));
+  }, [repository, isOpen, showAISummary, allCategories, getEffectiveDisplayContent, getCurrentCategory]);
+
   const handleSave = async () => {
-    // Initialization maps the legacy “none” value to an empty category, and save validation rejects it.
+    // Initialization maps the legacy "none" value to an empty category, and save validation rejects it.
     if (!repository || formData.category.trim().toLowerCase() === 'none') return;
 
-    // 构建更新对象
     const updatedRepo = { ...repository };
 
-    /**
-     * 描述字段处理逻辑
-     * 目标：确保保存后 RepositoryCard 的显示逻辑能正确显示用户期望的内容
-     */
-    switch (editIntent.description) {
-      case 'follow':
-        // 跟随列表设置：清除自定义描述与固定偏好，交由列表页"显示内容"开关决定
-        updatedRepo.description_display = undefined;
+    // Description
+    switch (modes.description) {
+      case 'auto':
         updatedRepo.custom_description = undefined;
+        if (resetFlags.description) {
+          updatedRepo.description_display = undefined;
+        }
         break;
 
-      case 'reset-to-ai':
-        // 显示AI总结：固定显示AI总结并清除自定义描述
-        updatedRepo.description_display = 'ai';
-        updatedRepo.custom_description = undefined;
-        break;
-
-      case 'reset-to-original':
-        // 显示原始描述：固定显示原始描述并清除自定义描述
-        updatedRepo.description_display = 'original';
-        updatedRepo.custom_description = undefined;
-        break;
-
-      case 'clear':
-        // 清空描述：保存空字符串表示用户明确清空
-        // undefined 表示无自定义（回退到AI/原始），'' 表示明确清空
+      case 'hidden':
         updatedRepo.custom_description = '';
         break;
 
-      case 'keep-custom':
-      default: {
-        // 保持自定义：检查内容是否与原始来源一致
+      case 'custom': {
         const descTrimmed = (formData.description || '').trim();
-        // 与 RepositoryCard 的 preferAi 保持一致：卡片实际显示 AI 总结时为 true
-        const cardShowsAi = !!repository.ai_summary && !repository.analysis_failed
-          && ((updatedRepo.description_display ?? 'follow') === 'ai'
-            || ((updatedRepo.description_display ?? 'follow') === 'follow' && showAISummary));
-
-        // 如果内容为空，视为清除
         if (descTrimmed === '') {
-          updatedRepo.custom_description = '';
-        }
-        // 如果与AI总结一致，清除自定义描述（让显示逻辑回退到AI）
-        else if (descTrimmed === (repository.ai_summary || '').trim() && cardShowsAi) {
+          // Emptying a Custom description restores Auto from the list-page Display switch.
           updatedRepo.custom_description = undefined;
-        }
-        // 如果与原始描述一致，清除自定义描述（让显示逻辑回退到原始）
-        else if (descTrimmed === (repository.description || '').trim() && !cardShowsAi) {
-          updatedRepo.custom_description = undefined;
-        }
-        // 否则保存为自定义
-        else {
-          updatedRepo.custom_description = descTrimmed;
+          updatedRepo.description_display = undefined;
+        } else {
+          const cardShowsAi =
+            !!repository.ai_summary &&
+            !repository.analysis_failed &&
+            ((updatedRepo.description_display ?? 'follow') === 'ai' ||
+              ((updatedRepo.description_display ?? 'follow') === 'follow' && showAISummary));
+
+          if (descTrimmed === (repository.ai_summary || '').trim() && cardShowsAi) {
+            updatedRepo.custom_description = undefined;
+          } else if (descTrimmed === (repository.description || '').trim() && !cardShowsAi) {
+            updatedRepo.custom_description = undefined;
+          } else {
+            updatedRepo.custom_description = descTrimmed;
+          }
         }
         break;
       }
     }
 
-    /**
-     * 标签字段处理逻辑
-     * 目标：确保保存后 RepositoryCard 的显示逻辑能正确显示用户期望的标签
-     */
-    switch (editIntent.tags) {
-      case 'follow':
-        // 跟随列表设置：清除自定义标签与固定偏好
-        updatedRepo.tags_display = undefined;
+    // Tags
+    switch (modes.tags) {
+      case 'auto':
         updatedRepo.custom_tags = undefined;
+        if (resetFlags.tags) {
+          updatedRepo.tags_display = undefined;
+        }
         break;
 
-      case 'reset-to-ai':
-        // 显示AI标签：固定显示AI标签并清除自定义标签
-        updatedRepo.tags_display = 'ai';
-        updatedRepo.custom_tags = undefined;
-        break;
-
-      case 'reset-to-original':
-        // 显示Topics：固定显示GitHub Topics并清除自定义标签
-        updatedRepo.tags_display = 'topics';
-        updatedRepo.custom_tags = undefined;
-        break;
-
-      case 'clear':
-        // 清空标签：保存空数组作为明确清空的标记
+      case 'hidden':
         updatedRepo.custom_tags = [];
         break;
 
-      case 'keep-custom':
-      default: {
-        // 保持自定义：检查标签是否与原始来源一致
+      case 'custom': {
         const aiTags = repository.ai_tags || [];
         const topics = repository.topics || [];
         const currentTags = formData.tags;
-        // 与 RepositoryCard 的 displayTags 保持一致：卡片实际显示 AI 标签时为 true
-        const cardShowsAiTags = !!repository.analyzed_at && !repository.analysis_failed
-          && aiTags.length > 0
-          && ((updatedRepo.tags_display ?? 'follow') === 'ai'
-            || ((updatedRepo.tags_display ?? 'follow') === 'follow' && showAISummary));
 
-        // 如果标签数组为空，保存为空数组（明确清空）
         if (currentTags.length === 0) {
-          updatedRepo.custom_tags = [];
-        }
-        // 如果与AI标签完全一致，清除自定义标签
-        else if (JSON.stringify([...currentTags].sort()) === JSON.stringify([...aiTags].sort())) {
-          // 卡片不显示AI标签时（显示Topics），须保留为自定义标签
-          updatedRepo.custom_tags = cardShowsAiTags ? undefined : currentTags;
-        }
-        // 如果与Topics完全一致，清除自定义标签
-        else if (JSON.stringify([...currentTags].sort()) === JSON.stringify([...topics].sort())) {
-          // 卡片显示AI标签时，与Topics一致的输入不会展示，须保留为自定义标签
-          updatedRepo.custom_tags = cardShowsAiTags ? currentTags : undefined;
-        }
-        // 否则保存为自定义
-        else {
-          updatedRepo.custom_tags = currentTags;
+          // Removing all Custom tags restores Auto tags from the list-page Display switch.
+          updatedRepo.custom_tags = undefined;
+          updatedRepo.tags_display = undefined;
+        } else {
+          const cardShowsAiTags =
+            !!repository.analyzed_at &&
+            !repository.analysis_failed &&
+            aiTags.length > 0 &&
+            ((updatedRepo.tags_display ?? 'follow') === 'ai' ||
+              ((updatedRepo.tags_display ?? 'follow') === 'follow' && showAISummary));
+
+          if (JSON.stringify([...currentTags].sort()) === JSON.stringify([...aiTags].sort())) {
+            updatedRepo.custom_tags = cardShowsAiTags ? undefined : currentTags;
+          } else if (JSON.stringify([...currentTags].sort()) === JSON.stringify([...topics].sort())) {
+            updatedRepo.custom_tags = cardShowsAiTags ? currentTags : undefined;
+          } else {
+            updatedRepo.custom_tags = currentTags;
+          }
         }
         break;
       }
     }
 
-    /**
-     * 分类字段处理逻辑
-     * 
-     * 核心逻辑：
-     * - 自定义状态显示：只看是否与AI/默认一致（在 RepositoryCard 中判断）
-     * - 分类锁定：独立设置，锁定时需要保存分类值
-     */
+    // Category
     const aiCat = getAICategory(repository, allCategories);
     const defaultCat = getDefaultCategory(repository, allCategories);
     const currentCat = formData.category;
 
-    // 锁定是独立设置
     if (formData.categoryLocked && currentCat) {
-      // 用户锁定分类：保存分类值以便锁定生效
       updatedRepo.custom_category = currentCat;
       updatedRepo.category_locked = true;
+    } else if (modes.category === 'auto') {
+      updatedRepo.custom_category = undefined;
+      updatedRepo.category_locked = false;
     } else {
-      // 用户未锁定分类：使用通用函数计算，与AI/默认一致时清除自定义标记
       updatedRepo.custom_category = computeCustomCategory(currentCat, aiCat, defaultCat);
-
       if (updatedRepo.custom_category === undefined || updatedRepo.custom_category === '') {
         updatedRepo.category_locked = false;
       } else {
@@ -443,7 +354,6 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
       }
     }
 
-    // 更新编辑时间
     updatedRepo.last_edited = new Date().toISOString();
 
     updateRepository(updatedRepo);
@@ -456,39 +366,32 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
       description: '',
       tags: [],
       category: '',
-      categoryLocked: false
+      categoryLocked: false,
     });
     setNewTag('');
     onClose();
   };
 
-  /**
-   * 添加标签
-   * 用户手动修改标签时，设置编辑意图为 'keep-custom'
-   */
   const handleAddTag = () => {
-    if (newTag.trim() && !formData.tags.includes(newTag.trim())) {
-      setFormData(prev => ({
+    const trimmed = newTag.trim();
+    if (trimmed && !formData.tags.includes(trimmed)) {
+      setFormData((prev) => ({
         ...prev,
-        tags: [...prev.tags, newTag.trim()]
+        tags: [...prev.tags, trimmed],
       }));
       setNewTag('');
-      // 用户手动编辑，意图变为保持自定义
-      setEditIntent(prev => ({ ...prev, tags: 'keep-custom' }));
+      setModes((prev) => ({ ...prev, tags: 'custom' }));
+      setResetFlags((prev) => ({ ...prev, tags: false }));
     }
   };
 
-  /**
-   * 移除标签
-   * 用户手动修改标签时，设置编辑意图为 'keep-custom'
-   */
   const handleRemoveTag = (tagToRemove: string) => {
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
-      tags: prev.tags.filter(tag => tag !== tagToRemove)
+      tags: prev.tags.filter((tag) => tag !== tagToRemove),
     }));
-    // 用户手动编辑，意图变为保持自定义
-    setEditIntent(prev => ({ ...prev, tags: 'keep-custom' }));
+    setModes((prev) => ({ ...prev, tags: 'custom' }));
+    setResetFlags((prev) => ({ ...prev, tags: false }));
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
@@ -498,213 +401,112 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
     }
   };
 
+  const resetDescriptionToAuto = () => {
+    if (!repository) return;
+    setFormData((prev) => ({ ...prev, description: getAutoDescription(repository, showAISummary) }));
+    setModes((prev) => ({ ...prev, description: 'auto' }));
+    setResetFlags((prev) => ({ ...prev, description: true }));
+  };
+
+  const hideDescriptionOnCard = () => {
+    setFormData((prev) => ({ ...prev, description: '' }));
+    setModes((prev) => ({ ...prev, description: 'hidden' }));
+    setResetFlags((prev) => ({ ...prev, description: false }));
+  };
+
+  const resetTagsToAuto = () => {
+    if (!repository) return;
+    setFormData((prev) => ({ ...prev, tags: getAutoTags(repository, showAISummary) }));
+    setModes((prev) => ({ ...prev, tags: 'auto' }));
+    setResetFlags((prev) => ({ ...prev, tags: true }));
+  };
+
+  const hideTagsOnCard = () => {
+    setFormData((prev) => ({ ...prev, tags: [] }));
+    setModes((prev) => ({ ...prev, tags: 'hidden' }));
+    setResetFlags((prev) => ({ ...prev, tags: false }));
+  };
+
+  const resetCategoryToAuto = () => {
+    if (!repository) return;
+    const autoCat = getAICategory(repository, allCategories) || getDefaultCategory(repository, allCategories) || '';
+    setFormData((prev) => ({ ...prev, category: autoCat, categoryLocked: false }));
+    setModes((prev) => ({ ...prev, category: 'auto' }));
+  };
+
   const t = useT('repositories');
 
-  /**
-   * 检测是否有修改
-   * 同时考虑表单值变化和编辑意图变化
-   */
   const hasChanges = useMemo(() => {
-    const formChanged = formData.description !== initialDataRef.current.description ||
-           JSON.stringify(formData.tags) !== JSON.stringify(initialDataRef.current.tags) ||
-           formData.category !== initialDataRef.current.category ||
-           formData.categoryLocked !== initialDataRef.current.categoryLocked;
+    const formChanged =
+      formData.description !== initialDataRef.current.description ||
+      JSON.stringify(formData.tags) !== JSON.stringify(initialDataRef.current.tags) ||
+      formData.category !== initialDataRef.current.category ||
+      formData.categoryLocked !== initialDataRef.current.categoryLocked;
 
-    // 与初始意图对比，而非与 'keep-custom' 对比
-    // 初始意图可能是 'reset-to-ai' 等，只有当意图实际发生变化时才算有修改
-    const intentChanged = editIntent.description !== initialEditIntentRef.current.description ||
-                          editIntent.tags !== initialEditIntentRef.current.tags ||
-                          editIntent.category !== initialEditIntentRef.current.category;
+    const modeChanged =
+      modes.description !== initialModesRef.current.description ||
+      modes.tags !== initialModesRef.current.tags ||
+      modes.category !== initialModesRef.current.category;
 
-    return formChanged || intentChanged;
-  }, [formData, editIntent]);
+    const resetTriggered = resetFlags.description || resetFlags.tags;
 
-  /**
-   * 计算保存后的自定义状态
-   * 根据当前表单值和原始值对比，判断哪些字段会被标记为【自定义】
-   */
-  const customStatus = useMemo(() => {
-    if (!repository) return { description: false, tags: false, category: false };
-
-    const isDescCustom = editIntent.description === 'keep-custom' &&
-      (formData.description || '').trim() !== '' &&
-      (formData.description || '').trim() !== (repository.ai_summary || '').trim() &&
-      (formData.description || '').trim() !== (repository.description || '').trim();
-
-    const aiTags = repository.ai_tags || [];
-    const topics = repository.topics || [];
-    const currentTags = formData.tags;
-
-    const isTagsCustom = editIntent.tags === 'keep-custom' &&
-      currentTags.length > 0 &&
-      JSON.stringify([...currentTags].sort()) !== JSON.stringify([...aiTags].sort()) &&
-      JSON.stringify([...currentTags].sort()) !== JSON.stringify([...topics].sort());
-
-    const aiCategory = getAICategory(repository, allCategories);
-    const defaultCategory = getDefaultCategory(repository, allCategories);
-
-    const isCategoryCustom = editIntent.category === 'keep-custom' &&
-      formData.category !== '' &&
-      formData.category !== aiCategory &&
-      formData.category !== defaultCategory;
-
-    return { description: isDescCustom, tags: isTagsCustom, category: isCategoryCustom };
-  }, [formData, repository, allCategories, editIntent]);
-
-  /**
-   * 跟随列表设置
-   * 设置编辑意图为 'follow'，保存时会清除自定义描述与显示偏好，
-   * 由列表页"显示内容"开关决定显示AI总结还是原始描述
-   */
-  const followListSetting = () => {
-    if (!repository) return;
-    // 预览跟随列表设置后的实际显示：忽略当前自定义与固定偏好
-    const followDescription = showAISummary && !repository.analysis_failed
-      && repository.ai_summary && repository.ai_summary.trim() !== ''
-      ? repository.ai_summary
-      : (repository.description ?? '');
-    setFormData(prev => ({ ...prev, description: followDescription }));
-    setEditIntent(prev => ({ ...prev, description: 'follow' }));
-  };
-
-  /**
-   * 显示AI总结
-   * 设置编辑意图为 'reset-to-ai'，保存时会清除 custom_description
-   */
-  const resetToAI = () => {
-    if (!repository) return;
-    if (repository.ai_summary) {
-      setFormData(prev => ({ ...prev, description: repository.ai_summary! }));
-      setEditIntent(prev => ({ ...prev, description: 'reset-to-ai' }));
-    }
-  };
-
-  /**
-   * 显示原始描述
-   * 设置编辑意图为 'reset-to-original'，保存时会清除 custom_description
-   */
-  const resetToOriginal = () => {
-    if (!repository) return;
-    if (repository.description) {
-      setFormData(prev => ({ ...prev, description: repository.description! }));
-      setEditIntent(prev => ({ ...prev, description: 'reset-to-original' }));
-    }
-  };
-
-  /**
-   * 清除自定义描述
-   * 设置编辑意图为 'clear'，保存时会保存空字符串标记
-   */
-  const clearDescription = () => {
-    setFormData(prev => ({ ...prev, description: '' }));
-    setEditIntent(prev => ({ ...prev, description: 'clear' }));
-  };
-
-  /**
-   * 跟随列表设置（标签）
-   * 设置编辑意图为 'follow'，保存时会清除自定义标签与显示偏好
-   */
-  const followTagsListSetting = () => {
-    if (!repository) return;
-    const isAnalyzed = !!repository.analyzed_at && !repository.analysis_failed;
-    const aiTagsUsable = isAnalyzed && !!repository.ai_tags && repository.ai_tags.length > 0;
-    const followTags = showAISummary && aiTagsUsable && repository.ai_tags
-      ? repository.ai_tags
-      : (repository.topics ?? []);
-    setFormData(prev => ({ ...prev, tags: followTags }));
-    setEditIntent(prev => ({ ...prev, tags: 'follow' }));
-  };
-
-  /**
-   * 显示AI标签
-   * 设置编辑意图为 'reset-to-ai'，保存时会清除 custom_tags
-   */
-  const resetTagsToAI = () => {
-    if (!repository) return;
-    if (repository.ai_tags && repository.ai_tags.length > 0) {
-      setFormData(prev => ({ ...prev, tags: repository.ai_tags! }));
-      setEditIntent(prev => ({ ...prev, tags: 'reset-to-ai' }));
-    }
-  };
-
-  /**
-   * 显示Topics
-   * 设置编辑意图为 'reset-to-original'，保存时会清除 custom_tags
-   */
-  const resetTagsToTopics = () => {
-    if (!repository) return;
-    setFormData(prev => ({ ...prev, tags: repository.topics ?? [] }));
-    setEditIntent(prev => ({ ...prev, tags: 'reset-to-original' }));
-  };
-
-  /**
-   * 清除自定义标签
-   * 设置编辑意图为 'clear'，保存时会保存空数组
-   */
-  const clearTags = () => {
-    setFormData(prev => ({ ...prev, tags: [] }));
-    setEditIntent(prev => ({ ...prev, tags: 'clear' }));
-  };
-
-  /**
-   * 重置分类为AI推断的分类
-   * 设置编辑意图为 'reset-to-ai'，保存时会清除 custom_category
-   */
-  const resetCategoryToAI = () => {
-    if (!repository) return;
-    const aiCat = getAICategory(repository, allCategories);
-    if (aiCat) {
-      setFormData(prev => ({ ...prev, category: aiCat, categoryLocked: false }));
-      setEditIntent(prev => ({ ...prev, category: 'reset-to-ai' }));
-    }
-  };
-
-  /**
-   * 重置分类为默认分类（基于仓库信息匹配）
-   * 设置编辑意图为 'reset-to-original'，保存时会清除 custom_category
-   */
-  const resetCategoryToDefault = () => {
-    if (!repository) return;
-    const defaultCat = getDefaultCategory(repository, allCategories);
-    if (defaultCat) {
-      setFormData(prev => ({ ...prev, category: defaultCat, categoryLocked: false }));
-      setEditIntent(prev => ({ ...prev, category: 'reset-to-original' }));
-    }
-  };
-
-  /**
-   * 清除自定义分类
-   * 设置编辑意图为 'clear'，保存时会保存空值
-   */
-  const clearCategory = () => {
-    setFormData(prev => ({ ...prev, category: '', categoryLocked: false }));
-    setEditIntent(prev => ({ ...prev, category: 'clear' }));
-  };
-
-  // 处理关闭 - 直接关闭，不再二次确认
-  const handleCloseWithConfirm = () => {
-    handleClose();
-  };
+    return formChanged || modeChanged || resetTriggered;
+  }, [formData, modes, resetFlags]);
 
   if (!repository) return null;
 
-  // Unified card styles
-  const sectionClass = "rounded-lg bg-raised p-4 shadow-elev-0";
-  const labelClass = "mb-2.5 flex items-center gap-2 text-label font-medium text-foreground";
-  const inputClass = "h-control-lg w-full text-label";
-  const textareaClass = "min-h-[120px] max-h-[400px] resize-y overflow-y-auto scrollbar-auto text-label leading-[1.6]";
-  const buttonSecondaryClass = "h-control-sm gap-1.5 rounded-sm px-2.5 text-label-sm font-medium transition-[background-color,color,box-shadow]";
-  const tagClass = "inline-flex h-6 items-center gap-1 rounded-xs bg-fill-hover px-2 text-label-sm text-secondary";
-  const infoBoxClass = "mt-2.5 rounded-md bg-sunken px-3 py-2 text-label-sm leading-4.5";
-  const infoTextClass = "flex items-start text-secondary";
+  const hasLegacyDescriptionPin =
+    !resetFlags.description &&
+    (repository.description_display === 'ai' || repository.description_display === 'original');
+  const hasLegacyTagsPin =
+    !resetFlags.tags && (repository.tags_display === 'ai' || repository.tags_display === 'topics');
+
+  const showDescriptionReset = modes.description !== 'auto' || hasLegacyDescriptionPin;
+  const showCategoryReset = modes.category === 'custom';
+  const showTagsReset = modes.tags !== 'auto' || hasLegacyTagsPin;
+
+  const renderModeBadge = (mode: FieldMode | CategoryMode) => {
+    if (mode === 'hidden') {
+      return (
+        <span className="inline-flex h-5 items-center rounded-full bg-destructive-tint px-2 text-label-sm font-medium text-destructive">
+          {t('repositoryEditModal.hidden')}
+        </span>
+      );
+    }
+    if (mode === 'custom') {
+      return (
+        <span className="inline-flex h-5 items-center rounded-full bg-accent-tint px-2 text-label-sm font-medium text-accent-text">
+          {t('repositoryEditModal.custom')}
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex h-5 items-center rounded-full bg-fill-hover px-2 text-label-sm font-medium text-secondary">
+        {t('repositoryEditModal.auto')}
+      </span>
+    );
+  };
+
+  const sectionClass = 'rounded-lg bg-raised p-3.5 shadow-elev-0 space-y-2.5';
+  const headerClass = 'flex items-center justify-between gap-2';
+  const headerLeftClass = 'flex items-center gap-2 min-w-0';
+  const headerRightClass = 'flex items-center gap-2 shrink-0';
+  const resetButtonClass =
+    'h-6 gap-1 rounded-sm px-2 text-label-sm font-medium text-secondary hover:bg-fill-hover hover:text-foreground';
+  const inputClass = 'h-control-lg w-full text-label';
+  const textareaClass =
+    'min-h-[76px] max-h-[240px] resize-y overflow-y-auto scrollbar-auto text-label leading-[1.5]';
+  const tagClass =
+    'inline-flex h-6 items-center gap-1 rounded-full bg-fill-hover px-2.5 text-label-sm text-secondary';
 
   return (
     <Modal
       isOpen={isOpen}
       onClose={handleClose}
       title={t('repositoryEditModal.edit-repository-info')}
-      maxWidth="max-w-2xl"
+      maxWidth="max-w-[600px]"
       scrollable
+      contentClassName="p-4"
       onOverlayPointerDown={onOutsideDismiss}
       onPointerDownOutside={(event) => {
         // Keep the overlay mounted through this click sequence. Otherwise the
@@ -714,12 +516,7 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
       }}
       footer={(
         <div className="flex justify-end gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="md"
-            onClick={handleCloseWithConfirm}
-          >
+          <Button type="button" variant="outline" size="md" onClick={handleClose}>
             <X className="size-3.5" />
             <span>{t('repositoryEditModal.cancel')}</span>
           </Button>
@@ -736,21 +533,17 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
         </div>
       )}
     >
-      <div className="space-y-4">
-        {/* Repository Info Header */}
-        <div className="flex items-center gap-3 rounded-lg bg-raised p-3.5 shadow-elev-0">
+      <div className="space-y-3">
+        {/* Repository Summary Row */}
+        <div className="flex items-center gap-3 rounded-lg bg-raised px-3.5 py-2.5 shadow-elev-0">
           <img
             src={repository.owner.avatar_url}
             alt={repository.owner.login}
             className="size-9 shrink-0 rounded-sm object-cover shadow-elev-0"
           />
           <div className="min-w-0 flex-1">
-            <h4 className="truncate text-label-lg font-medium text-foreground">
-              {repository.name}
-            </h4>
-            <p className="truncate font-mono text-label-sm text-tertiary">
-              {repository.owner.login}
-            </p>
+            <h4 className="truncate text-label-lg font-medium text-foreground">{repository.name}</h4>
+            <p className="truncate font-mono text-label-sm text-tertiary">{repository.owner.login}</p>
           </div>
           {repository.description && (
             <div className="hidden max-w-xs truncate text-label-sm text-secondary sm:block">
@@ -760,425 +553,276 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
         </div>
 
         {/* Description Section */}
-        <div className={sectionClass}>
-          <div className={labelClass}>
-            <PenLine className="size-3.5 text-accent-text" />
-            <span>{t('repositoryEditModal.description')}</span>
-            {customStatus.description && (
-              <span className="inline-flex h-5 items-center rounded-xs bg-fill-hover px-1.5 text-label-sm font-medium text-secondary">
-                {t('repositoryEditModal.custom')}
+        <section className={sectionClass} data-testid="edit-section-description">
+          <div className={headerClass}>
+            <div className={headerLeftClass}>
+              <PenLine className="size-3.5 shrink-0 text-accent-text" />
+              <span className="text-label font-medium text-foreground">
+                {t('repositoryEditModal.description')}
               </span>
-            )}
-            <span className="ml-auto text-label-sm font-normal text-tertiary tabular-nums">
-              {formData.description.length > 0 ? t('app:repositoryEditModal.char-count', { count: formData.description.length }) : t('repositoryEditModal.empty')}
-            </span>
-          </div>
-
-          {/* Source Indicator */}
-          <div className="mb-2.5 flex items-center gap-2">
-            <span className="text-label-sm text-tertiary">{t('repositoryEditModal.source')}</span>
-            {editIntent.description === 'follow' ? (
-              <span className="inline-flex h-5 items-center gap-1 rounded-xs bg-fill-hover px-1.5 text-label-sm font-medium text-secondary">
-                <ListFilter className="size-3" />
-                {t('repositoryEditModal.follow-list-setting')}
+              {renderModeBadge(modes.description)}
+            </div>
+            <div className={headerRightClass}>
+              {showDescriptionReset && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    resetDescriptionToAuto();
+                  }}
+                  className={resetButtonClass}
+                >
+                  <RotateCcw className="size-3" />
+                  <span>{t('repositoryEditModal.reset-to-auto')}</span>
+                </Button>
+              )}
+              <span className="text-label-sm font-normal text-tertiary tabular-nums">
+                {formData.description.length > 0
+                  ? t('app:repositoryEditModal.char-count', { count: formData.description.length })
+                  : t('repositoryEditModal.empty')}
               </span>
-            ) : editIntent.description === 'keep-custom' && (formData.description || '').trim() !== '' ? (
-              <span className="inline-flex h-5 items-center gap-1 rounded-xs bg-fill-hover px-1.5 text-label-sm font-medium text-secondary">
-                <PenLine className="size-3" />
-                {t('repositoryEditModal.custom')}
-              </span>
-            ) : editIntent.description === 'keep-custom' && (formData.description || '').trim() === '' ? (
-              <span className="inline-flex h-5 items-center gap-1 rounded-xs bg-fill-hover px-1.5 text-label-sm font-medium text-secondary">
-                <TriangleAlert className="size-3" />
-                {t('repositoryEditModal.will-fallback')}
-              </span>
-            ) : editIntent.description === 'reset-to-ai' ? (
-              <span className="inline-flex h-5 items-center gap-1 rounded-xs bg-accent-tint px-1.5 text-label-sm font-medium text-accent-text">
-                <Bot className="size-3" />
-                {t('repositoryEditModal.ai-summary')}
-              </span>
-            ) : editIntent.description === 'reset-to-original' ? (
-              <span className="inline-flex h-5 items-center gap-1 rounded-xs bg-fill-hover px-1.5 text-label-sm font-medium text-foreground">
-                <FileText className="size-3" />
-                {t('repositoryEditModal.original')}
-              </span>
-            ) : editIntent.description === 'clear' ? (
-              <span className="inline-flex h-5 items-center gap-1 rounded-xs bg-fill-hover px-1.5 text-label-sm font-medium text-secondary">
-                <X className="size-3" />
-                {t('repositoryEditModal.cleared')}
-              </span>
-            ) : null}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-6 rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground"
+                    aria-label={`${t('repositoryEditModal.description')} ${t('repositoryEditModal.more-options')}`}
+                  >
+                    <MoreHorizontal className="size-3.5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {modes.description !== 'hidden' ? (
+                    <DropdownMenuItem
+                      onSelect={hideDescriptionOnCard}
+                      className="text-destructive focus:bg-destructive-tint focus:text-destructive"
+                    >
+                      <EyeOff className="size-3.5 text-destructive" />
+                      <span>{t('repositoryEditModal.hide-on-card')}</span>
+                    </DropdownMenuItem>
+                  ) : (
+                    <DropdownMenuItem onSelect={resetDescriptionToAuto}>
+                      <RotateCcw className="size-3.5" />
+                      <span>{t('repositoryEditModal.restore-auto')}</span>
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </div>
 
           <Textarea
             aria-label={t('repositoryEditModal.custom-description')}
             value={formData.description}
             onChange={(e) => {
-              setFormData(prev => ({ ...prev, description: e.target.value }));
-              setEditIntent(prev => ({ ...prev, description: 'keep-custom' }));
+              setFormData((prev) => ({ ...prev, description: e.target.value }));
+              setModes((prev) => ({ ...prev, description: 'custom' }));
+              setResetFlags((prev) => ({ ...prev, description: false }));
             }}
             className={textareaClass}
-            rows={5}
+            rows={3}
             placeholder={t('repositoryEditModal.enter-custom-description')}
           />
 
-          {/* Save Effect Info */}
-          {editIntent.description === 'follow' ? (
-            <div className={infoBoxClass}>
-              <p className={infoTextClass}>
-                <ListFilter className="mr-2 mt-0.5 size-3.5 shrink-0 text-tertiary" />
-                <span>
-                  {t('repositoryEditModal.follow-list-description-will-follow')}
-                </span>
+          {modes.description === 'hidden' ? (
+            <div className="flex items-center justify-between gap-2 rounded-md bg-destructive-tint px-3 py-2 text-label-sm text-destructive">
+              <p className="flex items-start gap-2">
+                <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
+                <span>{t('repositoryEditModal.description-hidden-notice')}</span>
               </p>
-            </div>
-          ) : editIntent.description === 'clear' ? (
-            <div className={`${infoBoxClass} bg-destructive-tint`}>
-              <p className="flex items-start text-destructive">
-                <TriangleAlert className="mr-2 mt-0.5 size-3.5 shrink-0" />
-                <span>
-                  {t('repositoryEditModal.description-cleared-no-description-will-be-shown')}
-                </span>
-              </p>
-            </div>
-          ) : editIntent.description === 'reset-to-ai' ? (
-            <div className={infoBoxClass}>
-              <p className="flex items-start text-accent-text">
-                <Bot className="mr-2 mt-0.5 size-3.5 shrink-0" />
-                <span>
-                  {t('repositoryEditModal.custom-description-will-be-cleared-after-saving')}
-                </span>
-              </p>
-            </div>
-          ) : editIntent.description === 'reset-to-original' ? (
-            <div className={infoBoxClass}>
-              <p className={infoTextClass}>
-                <FileText className="mr-2 mt-0.5 size-3.5 shrink-0 text-tertiary" />
-                <span>
-                  {t('repositoryEditModal.custom-description-will-be-cleared-after-saving-2')}
-                </span>
-              </p>
-            </div>
-          ) : editIntent.description === 'keep-custom' && (formData.description || '').trim() === '' ? (
-            <div className={`${infoBoxClass} bg-warning-tint`}>
-              <p className="flex items-start text-warning">
-                <TriangleAlert className="mr-2 mt-0.5 size-3.5 shrink-0" />
-                <span>
-                  {repository?.ai_summary
-                    ? t('repositoryEditModal.currently-empty-ai-summary-will-be-shown-after-s')
-                    : repository?.description
-                      ? t('repositoryEditModal.currently-empty-original-description-will-be-sho')
-                      : t('repositoryEditModal.no-description-source-available')}
-                </span>
-              </p>
-            </div>
-          ) : editIntent.description === 'keep-custom' && customStatus.description ? (
-            <div className={infoBoxClass}>
-              <p className="flex items-start text-accent-text">
-                <Info className="mr-2 mt-0.5 size-3.5 shrink-0" />
-                <span>
-                  {t('repositoryEditModal.this-custom-description-will-be-used-after-savin')}
-                </span>
-              </p>
-            </div>
-          ) : editIntent.description === 'keep-custom' && formData.description.trim() !== '' && !customStatus.description ? (
-            <div className={infoBoxClass}>
-              <p className={infoTextClass}>
-                <Info className="mr-2 mt-0.5 size-3.5 shrink-0 text-tertiary" />
-                <span>
-                  {t('repositoryEditModal.current-content-matches-ai-summary-or-original-d')}
-                </span>
-              </p>
-            </div>
-          ) : null}
-
-          {/* Action Buttons */}
-          <div className="mt-2.5 flex flex-wrap gap-1.5">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={(e) => {
-                e.stopPropagation();
-                followListSetting();
-              }}
-              className={`${buttonSecondaryClass} ${
-                editIntent.description === 'follow'
-                  ? 'bg-accent-tint text-accent-text shadow-[0_0_0_1px_var(--accent-tint-strong)]'
-                  : 'bg-fill-hover text-secondary hover:bg-fill-pressed hover:text-foreground'
-              }`}
-            >
-              <ListFilter className="size-3.5" />
-              <span>{t('repositoryEditModal.follow-list-setting')}</span>
-            </Button>
-            {repository.ai_summary && (
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
                 onClick={(e) => {
                   e.stopPropagation();
-                  resetToAI();
+                  resetDescriptionToAuto();
                 }}
-                className={`${buttonSecondaryClass} ${
-                  editIntent.description === 'reset-to-ai'
-                    ? 'bg-accent-tint text-accent-text shadow-[0_0_0_1px_var(--accent-tint-strong)]'
-                    : 'bg-fill-hover text-secondary hover:bg-fill-pressed hover:text-foreground'
-                }`}
+                className="h-6 shrink-0 gap-1 rounded-sm px-2 text-label-sm font-medium text-destructive hover:bg-destructive/10"
               >
-                <RotateCcw className="size-3.5" />
-                <span>{t('repositoryEditModal.show-ai-summary')}</span>
+                <RotateCcw className="size-3" />
+                <span>{t('repositoryEditModal.restore-auto')}</span>
               </Button>
-            )}
-            {repository.description && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  resetToOriginal();
-                }}
-                className={`${buttonSecondaryClass} ${
-                  editIntent.description === 'reset-to-original'
-                    ? 'bg-accent-tint text-accent-text shadow-[0_0_0_1px_var(--accent-tint-strong)]'
-                    : 'bg-fill-hover text-secondary hover:bg-fill-pressed hover:text-foreground'
-                }`}
-              >
-                <RotateCcw className="size-3.5" />
-                <span>{t('repositoryEditModal.show-original-description')}</span>
-              </Button>
-            )}
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={(e) => {
-                e.stopPropagation();
-                clearDescription();
-              }}
-              className={`${buttonSecondaryClass} ${
-                editIntent.description === 'clear'
-                  ? 'bg-destructive-tint text-destructive'
-                  : 'bg-fill-hover text-secondary hover:bg-fill-pressed hover:text-foreground'
-              }`}
-            >
-              <X className="size-3.5" />
-              <span>{t('repositoryEditModal.clear')}</span>
-            </Button>
-          </div>
-
-          {/* Feature Tip */}
-          <div className={infoBoxClass}>
-            <p className="flex items-start text-label-sm text-tertiary">
-              <Info className="mr-2 mt-0.5 size-3.5 shrink-0" />
-              <span>
-                {t('repositoryEditModal.description-priority-custom-ai-summary-original')}
-              </span>
+            </div>
+          ) : modes.description === 'custom' && (formData.description || '').trim() === '' ? (
+            <div className="rounded-md bg-sunken px-3 py-2 text-label-sm text-secondary">
+              <p className="flex items-start gap-2">
+                <Info className="mt-0.5 size-3.5 shrink-0 text-accent-text" />
+                <span>{t('repositoryEditModal.description-empty-fallback-hint')}</span>
+              </p>
+            </div>
+          ) : modes.description === 'auto' ? (
+            <p className="text-label-sm text-tertiary">
+              {t('repositoryEditModal.description-auto-hint')}
             </p>
-          </div>
-        </div>
+          ) : null}
+        </section>
 
         {/* Category Section */}
-        <div className={sectionClass}>
-          <div className={labelClass}>
-            <FolderOpen className="size-3.5 text-status-green" />
-            <span>{t('repositoryEditModal.category')}</span>
-            {customStatus.category && (
-              <span className="inline-flex h-5 items-center rounded-xs bg-fill-hover px-1.5 text-label-sm font-medium text-secondary">
-                {t('repositoryEditModal.custom')}
+        <section className={sectionClass} data-testid="edit-section-category">
+          <div className={headerClass}>
+            <div className={headerLeftClass}>
+              <FolderOpen className="size-3.5 shrink-0 text-status-green" />
+              <span className="text-label font-medium text-foreground">
+                {t('repositoryEditModal.category')}
               </span>
-            )}
+              {renderModeBadge(modes.category)}
+            </div>
+            <div className={headerRightClass}>
+              {showCategoryReset && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    resetCategoryToAuto();
+                  }}
+                  className={resetButtonClass}
+                >
+                  <RotateCcw className="size-3" />
+                  <span>{t('repositoryEditModal.reset-to-auto')}</span>
+                </Button>
+              )}
+            </div>
           </div>
 
-          <Select value={formData.category || 'none'} onValueChange={(newCategory) => {
-            if (newCategory !== 'none' && newCategory.trim().toLowerCase() === 'none') return;
-            const nextCategory = newCategory === 'none' ? '' : newCategory;
-            setFormData(prev => ({ ...prev, category: nextCategory, categoryLocked: nextCategory ? prev.categoryLocked : false }));
-            setEditIntent(prev => ({ ...prev, category: 'keep-custom' }));
-          }}>
-            <SelectTrigger aria-label={t('repositoryEditModal.category')} className={inputClass}><SelectValue placeholder={t('repositoryEditModal.select-category')} /></SelectTrigger>
+          <Select
+            value={formData.category || 'none'}
+            onValueChange={(newCategory) => {
+              if (newCategory !== 'none' && newCategory.trim().toLowerCase() === 'none') return;
+              const nextCategory = newCategory === 'none' ? '' : newCategory;
+              const aiCat = getAICategory(repository, allCategories);
+              const defaultCat = getDefaultCategory(repository, allCategories);
+              const matchesAuto =
+                nextCategory !== '' && (nextCategory === aiCat || nextCategory === defaultCat);
+              setFormData((prev) => ({
+                ...prev,
+                category: nextCategory,
+                categoryLocked: nextCategory ? prev.categoryLocked : false,
+              }));
+              setModes((prev) => ({ ...prev, category: matchesAuto ? 'auto' : 'custom' }));
+            }}
+          >
+            <SelectTrigger aria-label={t('repositoryEditModal.category')} className={inputClass}>
+              <SelectValue placeholder={t('repositoryEditModal.select-category')} />
+            </SelectTrigger>
             <SelectContent>
               <SelectItem value="none">{t('repositoryEditModal.select-category')}</SelectItem>
-              {allCategories.filter(cat => cat.id !== 'all' && cat.name.trim().toLowerCase() !== 'none').map(category => (
-                <SelectItem key={category.id} value={category.name}>
-                  <span className="flex items-center gap-2">
-                    <CategoryGlyph
-                      icon={category.icon}
-                      name={category.name}
-                      categoryId={category.id}
-                    />
-                    <span>{category.name}</span>
-                  </span>
-                </SelectItem>
-              ))}
+              {allCategories
+                .filter((cat) => cat.id !== 'all' && cat.name.trim().toLowerCase() !== 'none')
+                .map((category) => (
+                  <SelectItem key={category.id} value={category.name}>
+                    <span className="flex items-center gap-2">
+                      <CategoryGlyph
+                        icon={category.icon}
+                        name={category.name}
+                        categoryId={category.id}
+                      />
+                      <span>{category.name}</span>
+                    </span>
+                  </SelectItem>
+                ))}
             </SelectContent>
           </Select>
 
-          {/* Category Action Buttons */}
-          <div className="mt-2.5 flex flex-wrap gap-1.5">
-            {repository && getAICategory(repository, allCategories) && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  resetCategoryToAI();
-                }}
-                className={`${buttonSecondaryClass} ${
-                  editIntent.category === 'reset-to-ai'
-                    ? 'bg-accent-tint text-accent-text shadow-[0_0_0_1px_var(--accent-tint-strong)]'
-                    : 'bg-fill-hover text-secondary hover:bg-fill-pressed hover:text-foreground'
-                }`}
-              >
-                <RotateCcw className="size-3.5" />
-                <span>{t('repositoryEditModal.reset-to-ai-category')}</span>
-              </Button>
-            )}
-            {repository && getDefaultCategory(repository, allCategories) && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  resetCategoryToDefault();
-                }}
-                className={`${buttonSecondaryClass} ${
-                  editIntent.category === 'reset-to-original'
-                    ? 'bg-accent-tint text-accent-text shadow-[0_0_0_1px_var(--accent-tint-strong)]'
-                    : 'bg-fill-hover text-secondary hover:bg-fill-pressed hover:text-foreground'
-                }`}
-              >
-                <RotateCcw className="size-3.5" />
-                <span>{t('repositoryEditModal.reset-to-default')}</span>
-              </Button>
-            )}
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={(e) => {
-                e.stopPropagation();
-                clearCategory();
+          {/* Compact horizontal Category Lock row */}
+          <label
+            className={`flex items-center justify-between gap-2 pt-0.5 ${
+              formData.category ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'
+            }`}
+          >
+            <span className="flex items-center gap-2 text-label-sm text-secondary">
+              {formData.categoryLocked && formData.category ? (
+                <Lock className="size-3.5 shrink-0 text-warning" />
+              ) : (
+                <LockOpen className="size-3.5 shrink-0 text-tertiary" />
+              )}
+              <span>{t('repositoryEditModal.lock-category-during-sync')}</span>
+            </span>
+            <Checkbox
+              checked={formData.categoryLocked && !!formData.category}
+              onCheckedChange={(checked) => {
+                if (!formData.category) return;
+                setFormData((prev) => ({ ...prev, categoryLocked: checked === true }));
               }}
-              className={`${buttonSecondaryClass} ${
-                editIntent.category === 'clear'
-                  ? 'bg-destructive-tint text-destructive'
-                  : 'bg-fill-hover text-secondary hover:bg-fill-pressed hover:text-foreground'
-              }`}
-            >
-              <X className="size-3.5" />
-              <span>{t('repositoryEditModal.clear-category')}</span>
-            </Button>
-          </div>
-
-          {/* Custom Category Selection Info */}
-          {editIntent.category === 'keep-custom' && formData.category && (
-            <div className={infoBoxClass}>
-              <p className="flex items-start text-accent-text">
-                <Info className="mr-2 mt-0.5 size-3.5 shrink-0" />
-                <span>
-                  {t('repositoryEditModal.custom-category-selected-the-repository-will-be')}
-                </span>
-              </p>
-            </div>
-          )}
-
-          {/* Reset Category Info */}
-          {editIntent.category === 'reset-to-ai' && (
-            <div className={infoBoxClass}>
-              <p className="flex items-start text-accent-text">
-                <Info className="mr-2 mt-0.5 size-3.5 shrink-0" />
-                <span>
-                  {t('repositoryEditModal.resetting-to-ai-category-will-clear-custom-categ')}
-                </span>
-              </p>
-            </div>
-          )}
-
-          {editIntent.category === 'reset-to-original' && (
-            <div className={infoBoxClass}>
-              <p className={infoTextClass}>
-                <Info className="mr-2 mt-0.5 size-3.5 shrink-0 text-tertiary" />
-                <span>
-                  {t('repositoryEditModal.resetting-to-default-category-will-clear-custom')}
-                </span>
-              </p>
-            </div>
-          )}
-
-          {/* Clear Category Warning */}
-          {editIntent.category === 'clear' && (
-            <div className={`${infoBoxClass} bg-destructive-tint`}>
-              <p className="flex items-start text-destructive">
-                <TriangleAlert className="mr-2 mt-0.5 size-3.5 shrink-0" />
-                <span>
-                  {t('repositoryEditModal.after-clearing-the-category-the-repository-will')}
-                </span>
-              </p>
-            </div>
-          )}
-
-          {/* Category Lock */}
-          <div className="mt-3 rounded-md bg-sunken p-3">
-            <div className="flex items-start gap-2.5">
-              <div className="mt-0.5 shrink-0">
-                {formData.categoryLocked && formData.category ? (
-                  <Lock className="size-4 text-warning" />
-                ) : (
-                  <LockOpen className="size-4 text-tertiary" />
-                )}
-              </div>
-              <div className="flex-1">
-                <div className="mb-1 flex items-center justify-between">
-                  <span className="text-label font-medium text-foreground">
-                    {t('repositoryEditModal.category-lock')}
-                  </span>
-                  <Checkbox
-                    checked={formData.categoryLocked && !!formData.category}
-                    onCheckedChange={(checked) => {
-                      if (!formData.category) return;
-                      setFormData(prev => ({ ...prev, categoryLocked: checked === true }));
-                    }}
-                    disabled={!formData.category}
-                    aria-label={t('repositoryEditModal.category-lock')}
-                  />
-                </div>
-                <p className="text-label-sm text-secondary">
-                  {!formData.category
-                    ? t('repositoryEditModal.select-a-category-first-to-enable-locking')
-                    : formData.categoryLocked
-                      ? t('repositoryEditModal.locked-category-will-remain-unchanged-during-syn')
-                      : t('repositoryEditModal.unlocked-category-may-be-auto-reclassified-by-ai')
-                  }
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
+              disabled={!formData.category}
+              aria-label={t('repositoryEditModal.category-lock')}
+            />
+          </label>
+        </section>
 
         {/* Tags Section */}
-        <div className={sectionClass}>
-          <div className={labelClass}>
-            <Tag className="size-3.5 text-tertiary" />
-            <span>{t('repositoryEditModal.tags')}</span>
-            {customStatus.tags && (
-              <span className="inline-flex h-5 items-center rounded-xs bg-fill-hover px-1.5 text-label-sm font-medium text-secondary">
-                {t('repositoryEditModal.custom')}
+        <section className={sectionClass} data-testid="edit-section-tags">
+          <div className={headerClass}>
+            <div className={headerLeftClass}>
+              <Tag className="size-3.5 shrink-0 text-tertiary" />
+              <span className="text-label font-medium text-foreground">
+                {t('repositoryEditModal.tags')}
               </span>
-            )}
-            <span className="ml-auto text-label-sm font-normal text-tertiary tabular-nums">
-              {formData.tags.length > 0 ? `${formData.tags.length} ${t('repositoryEditModal.tags-2')}` : t('repositoryEditModal.no-tags')}
-            </span>
+              {renderModeBadge(modes.tags)}
+            </div>
+            <div className={headerRightClass}>
+              {showTagsReset && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    resetTagsToAuto();
+                  }}
+                  className={resetButtonClass}
+                >
+                  <RotateCcw className="size-3" />
+                  <span>{t('repositoryEditModal.reset-to-auto')}</span>
+                </Button>
+              )}
+              <span className="text-label-sm font-normal text-tertiary tabular-nums">
+                {formData.tags.length > 0
+                  ? `${formData.tags.length} ${t('repositoryEditModal.tags-2')}`
+                  : t('repositoryEditModal.no-tags')}
+              </span>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-6 rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground"
+                    aria-label={`${t('repositoryEditModal.tags')} ${t('repositoryEditModal.more-options')}`}
+                  >
+                    <MoreHorizontal className="size-3.5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {modes.tags !== 'hidden' ? (
+                    <DropdownMenuItem
+                      onSelect={hideTagsOnCard}
+                      className="text-destructive focus:bg-destructive-tint focus:text-destructive"
+                    >
+                      <EyeOff className="size-3.5 text-destructive" />
+                      <span>{t('repositoryEditModal.hide-on-card')}</span>
+                    </DropdownMenuItem>
+                  ) : (
+                    <DropdownMenuItem onSelect={resetTagsToAuto}>
+                      <RotateCcw className="size-3.5" />
+                      <span>{t('repositoryEditModal.restore-auto')}</span>
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </div>
 
-          {/* Tags Display */}
-          {formData.tags.length > 0 ? (
-            <div className="mb-3 flex flex-wrap gap-1.5">
+          {formData.tags.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
               {formData.tags.map((tag, index) => (
-                <span key={index} className={tagClass}>
+                <span key={`${tag}-${index}`} className={tagClass}>
                   <span>{tag}</span>
                   <Button
                     type="button"
@@ -1190,139 +834,44 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
                     }}
                     className="size-4 rounded-xs p-0 text-tertiary hover:text-foreground"
                     title={t('repositoryEditModal.remove')}
-                    aria-label={t('repositoryEditModal.remove-tag-tag', { tag: tag })}
+                    aria-label={t('repositoryEditModal.remove-tag-tag', { tag })}
                   >
                     <X className="size-3" />
                   </Button>
                 </span>
               ))}
             </div>
-          ) : (
-            <div className="mb-3">
-              <span className="text-label-sm text-tertiary">{t('repositoryEditModal.no-tags-2')}</span>
-            </div>
           )}
 
-          {/* Quick Actions */}
-          <div className="mb-3 flex flex-wrap gap-1.5">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={(e) => {
-                e.stopPropagation();
-                resetTagsToTopics();
-              }}
-              className={`${buttonSecondaryClass} ${
-                editIntent.tags === 'reset-to-original'
-                  ? 'bg-accent-tint text-accent-text shadow-[0_0_0_1px_var(--accent-tint-strong)]'
-                  : 'bg-fill-hover text-secondary hover:bg-fill-pressed hover:text-foreground'
-              }`}
-            >
-              <FileText className="size-3.5" />
-              <span>{t('repositoryEditModal.show-topics')}</span>
-            </Button>
-            {repository.ai_tags && repository.ai_tags.length > 0
-              && !!repository.analyzed_at && !repository.analysis_failed && (
+          {modes.tags === 'hidden' ? (
+            <div className="flex items-center justify-between gap-2 rounded-md bg-destructive-tint px-3 py-2 text-label-sm text-destructive">
+              <p className="flex items-start gap-2">
+                <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
+                <span>{t('repositoryEditModal.tags-hidden-notice')}</span>
+              </p>
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
                 onClick={(e) => {
                   e.stopPropagation();
-                  resetTagsToAI();
+                  resetTagsToAuto();
                 }}
-                className={`${buttonSecondaryClass} ${
-                  editIntent.tags === 'reset-to-ai'
-                    ? 'bg-accent-tint text-accent-text shadow-[0_0_0_1px_var(--accent-tint-strong)]'
-                    : 'bg-fill-hover text-secondary hover:bg-fill-pressed hover:text-foreground'
-                }`}
+                className="h-6 shrink-0 gap-1 rounded-sm px-2 text-label-sm font-medium text-destructive hover:bg-destructive/10"
               >
-                <Bot className="size-3.5" />
-                <span>{t('repositoryEditModal.show-ai-tags')}</span>
+                <RotateCcw className="size-3" />
+                <span>{t('repositoryEditModal.restore-auto')}</span>
               </Button>
-            )}
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={(e) => {
-                e.stopPropagation();
-                followTagsListSetting();
-              }}
-              className={`${buttonSecondaryClass} ${
-                editIntent.tags === 'follow'
-                  ? 'bg-accent-tint text-accent-text shadow-[0_0_0_1px_var(--accent-tint-strong)]'
-                  : 'bg-fill-hover text-secondary hover:bg-fill-pressed hover:text-foreground'
-              }`}
-            >
-              <ListFilter className="size-3.5" />
-              <span>{t('repositoryEditModal.follow-list-setting')}</span>
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={(e) => {
-                e.stopPropagation();
-                clearTags();
-              }}
-              className={`${buttonSecondaryClass} ${
-                editIntent.tags === 'clear'
-                  ? 'bg-destructive-tint text-destructive'
-                  : 'bg-fill-hover text-secondary hover:bg-fill-pressed hover:text-foreground'
-              }`}
-            >
-              <X className="size-3.5" />
-              <span>{t('repositoryEditModal.clear-2')}</span>
-            </Button>
-          </div>
-
-          {/* Status Alert */}
-          {formData.tags.length === 0 && (
-            <div className={`${infoBoxClass} mb-3`}>
-              <p className={`${infoTextClass} items-center`}>
-                {editIntent.tags === 'follow' ? (
-                  <>
-                    <span className="mr-2">✓</span>
-                    {t('repositoryEditModal.follow-list-tags-will-follow')}
-                  </>
-                ) : editIntent.tags === 'clear' ? (
-                  <>
-                    <span className="mr-2">⚠️</span>
-                    {t('repositoryEditModal.tags-cleared-no-tags-will-be-shown-after-saving')}
-                  </>
-                ) : editIntent.tags === 'reset-to-ai' ? (
-                  <>
-                    <span className="mr-2 text-status-green">✓</span>
-                    {t('repositoryEditModal.ai-tags-will-be-shown')}
-                  </>
-                ) : editIntent.tags === 'reset-to-original' ? (
-                  <>
-                    <span className="mr-2 text-status-green">✓</span>
-                    {t('repositoryEditModal.github-topics-will-be-shown')}
-                  </>
-                ) : repository?.ai_tags && repository.ai_tags.length > 0 ? (
-                  <>
-                    <span className="mr-2">⚠️</span>
-                    {t('repositoryEditModal.no-custom-tags-ai-tags-will-be-shown-after-savin')}
-                  </>
-                ) : repository?.topics && repository.topics.length > 0 ? (
-                  <>
-                    <span className="mr-2">⚠️</span>
-                    {t('repositoryEditModal.no-custom-tags-github-topics-will-be-shown-after')}
-                  </>
-                ) : (
-                  <>
-                    <span className="mr-2">⚠️</span>
-                    {t('repositoryEditModal.no-tags-available')}
-                  </>
-                )}
+            </div>
+          ) : modes.tags === 'custom' && formData.tags.length === 0 ? (
+            <div className="rounded-md bg-sunken px-3 py-2 text-label-sm text-secondary">
+              <p className="flex items-start gap-2">
+                <Info className="mt-0.5 size-3.5 shrink-0 text-accent-text" />
+                <span>{t('repositoryEditModal.tags-empty-fallback-hint')}</span>
               </p>
             </div>
-          )}
+          ) : null}
 
-          {/* Add New Tag */}
           <div className="flex items-center gap-2">
             <Input
               aria-label={t('repositoryEditModal.add-custom-tag')}
@@ -1347,9 +896,7 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
               <Plus className="size-4" />
             </Button>
           </div>
-
-        </div>
-
+        </section>
       </div>
     </Modal>
   );
