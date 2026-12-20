@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AIConfig, Repository } from '../../src/types';
-import type { RepositoryChatMessage, RepositoryChatSession, RepositoryChatToolEvent } from '../../src/types/repositoryChat';
+import type { RepositoryChatMessage, RepositoryChatSession } from '../../src/types/repositoryChat';
 
 const mocks = vi.hoisted(() => ({
   generateChatTextDetailed: vi.fn(),
@@ -36,7 +36,7 @@ vi.mock('../../src/services/githubApiFactory', () => ({
   }),
 }));
 
-import { runEvidenceDrivenRepositoryChatTurn } from '../../src/services/chat/loop';
+import { runEvidenceDrivenRepositoryChatTurn, type ChatToolEventInput } from '../../src/services/chat/loop';
 import { evaluateAnswer, malformedCitations, toMarkdownReport } from './harness';
 import type { EvalResult } from './harness';
 
@@ -116,7 +116,7 @@ const runFixture = async (fixture: Fixture) => {
     evidenceIds: [],
     createdAt: '2026-01-01T00:00:01.000Z',
   }];
-  const events: RepositoryChatToolEvent[] = [];
+  const events: ChatToolEventInput[] = [];
 
   mocks.getRepositoryTree.mockResolvedValue({
     ref: fixture.sha,
@@ -161,7 +161,7 @@ const runFixture = async (fixture: Fixture) => {
   return { result, events };
 };
 
-const metricsOf = (events: RepositoryChatToolEvent[]) => {
+const metricsOf = (events: ChatToolEventInput[]) => {
   const detail = events.filter((event) => event.toolName === 'turn_metrics').at(-1)?.detail;
   return detail ? JSON.parse(detail) as { fastPath: boolean; llmCalls: number; rounds: number } : null;
 };

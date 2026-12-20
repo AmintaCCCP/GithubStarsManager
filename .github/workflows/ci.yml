@@ -243,7 +243,7 @@ jobs:
         working-directory: server
 
       - name: Typecheck
-        run: npx tsc --noEmit
+        run: npm run typecheck
         working-directory: server
 
       - name: Run tests
