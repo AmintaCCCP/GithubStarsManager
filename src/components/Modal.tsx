@@ -56,6 +56,7 @@ interface ModalProps {
   onOverlayPointerDown?: React.PointerEventHandler<HTMLDivElement>;
   onCloseAutoFocus?: React.ComponentProps<typeof DialogContent>['onCloseAutoFocus'];
   closeLabel?: string;
+  closeDisabled?: boolean;
   hasUnsavedChanges?: boolean;
   unsavedChangesConfirm?: ModalUnsavedChangesConfirmOptions;
 }
@@ -75,6 +76,7 @@ export const Modal: React.FC<ModalProps> = ({
   onOverlayPointerDown,
   onCloseAutoFocus,
   closeLabel,
+  closeDisabled = false,
   hasUnsavedChanges = false,
   unsavedChangesConfirm,
 }) => {
@@ -82,8 +84,39 @@ export const Modal: React.FC<ModalProps> = ({
   const dialog = useSafeOptionalDialog();
   const t = useT('app');
   const confirmingCloseRef = React.useRef(false);
+  const abortControllerRef = React.useRef<AbortController | null>(null);
+  const isOpenRef = React.useRef(isOpen);
+  const mountedRef = React.useRef(true);
+  const sessionRef = React.useRef(0);
+
+  const cancelPendingConfirm = React.useCallback(() => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    confirmingCloseRef.current = false;
+  }, []);
+
+  React.useEffect(() => {
+    isOpenRef.current = isOpen;
+    if (!isOpen) {
+      sessionRef.current += 1;
+      cancelPendingConfirm();
+    }
+  }, [cancelPendingConfirm, isOpen]);
+
+  React.useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      sessionRef.current += 1;
+      cancelPendingConfirm();
+    };
+  }, [cancelPendingConfirm]);
 
   const requestClose = React.useCallback(() => {
+    if (closeDisabled) {
+      return;
+    }
+
     if (!hasUnsavedChanges || !dialog) {
       onClose();
       return;
@@ -91,6 +124,9 @@ export const Modal: React.FC<ModalProps> = ({
 
     if (confirmingCloseRef.current) return;
     confirmingCloseRef.current = true;
+    const abortController = new AbortController();
+    abortControllerRef.current = abortController;
+    const requestSession = sessionRef.current;
 
     const confirmTitle = unsavedChangesConfirm?.title ?? t('modal.unsaved-changes-title');
     const confirmMessage = unsavedChangesConfirm?.message ?? t('modal.unsaved-changes-message');
@@ -103,16 +139,27 @@ export const Modal: React.FC<ModalProps> = ({
         confirmText,
         cancelText,
         type,
+        signal: abortController.signal,
       })
       .then((confirmed) => {
-        if (confirmed) {
+        if (
+          confirmed &&
+          mountedRef.current &&
+          isOpenRef.current &&
+          sessionRef.current === requestSession
+        ) {
           onClose();
         }
       })
       .finally(() => {
-        confirmingCloseRef.current = false;
+        if (abortControllerRef.current === abortController) {
+          abortControllerRef.current = null;
+        }
+        if (sessionRef.current === requestSession) {
+          confirmingCloseRef.current = false;
+        }
       });
-  }, [dialog, hasUnsavedChanges, onClose, t, unsavedChangesConfirm]);
+  }, [closeDisabled, dialog, hasUnsavedChanges, onClose, t, unsavedChangesConfirm]);
 
   const renderContext = React.useMemo<ModalRenderContext>(
     () => ({ requestClose }),
@@ -168,6 +215,7 @@ export const Modal: React.FC<ModalProps> = ({
         }
         onOverlayPointerDown={onOverlayPointerDown}
         onCloseAutoFocus={onCloseAutoFocus}
+        showClose={!closeDisabled}
         closeLabel={closeLabel}
       >
         {content}

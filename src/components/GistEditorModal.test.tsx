@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GistEditorModal } from './GistEditorModal';
@@ -169,6 +169,95 @@ describe('GistEditorModal unsaved-changes guard', () => {
       expect(onClose).toHaveBeenCalledTimes(1);
     });
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
+  it('blocks Escape, close button, and Cancel while save is in flight and resets state on success', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    let resolveSubmit: (result: GistSubmitResult) => void = () => undefined;
+    const onSubmit = vi.fn<() => Promise<GistSubmitResult>>(
+      () =>
+        new Promise<GistSubmitResult>((resolve) => {
+          resolveSubmit = resolve;
+        }),
+    );
+
+    const { rerender } = render(
+      <DialogProvider>
+        <GistEditorModal gist={null} isOpen onClose={onClose} onSubmit={onSubmit} />
+      </DialogProvider>,
+    );
+
+    fireEvent.change(screen.getByLabelText('Description'), {
+      target: { value: 'In-flight gist' },
+    });
+    fireEvent.change(screen.getByLabelText('File content 1'), {
+      target: { value: 'console.log(1);' },
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+
+    // Cancel is disabled and header close button is hidden while saving
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+
+    // Escape and outside pointerdown do not open ConfirmDialog or close modal
+    await user.keyboard('{Escape}');
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Resolve submit -> handleClose runs once and resets state
+    resolveSubmit({ ok: true });
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    // Simulate parent keeping the component mounted while closing and reopening
+    rerender(
+      <DialogProvider>
+        <GistEditorModal gist={null} isOpen onClose={onClose} onSubmit={onSubmit} />
+      </DialogProvider>,
+    );
+    expect(screen.getByLabelText('Description')).toHaveValue('');
+    expect(screen.getByLabelText('File content 1')).toHaveValue('');
+  });
+
+  it('does not call onClose when in-flight save finishes after external close', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    let resolveSubmit: (result: GistSubmitResult) => void = () => undefined;
+    const onSubmit = vi.fn<() => Promise<GistSubmitResult>>(
+      () =>
+        new Promise<GistSubmitResult>((resolve) => {
+          resolveSubmit = resolve;
+        }),
+    );
+
+    const { rerender } = render(
+      <DialogProvider>
+        <GistEditorModal gist={null} isOpen onClose={onClose} onSubmit={onSubmit} />
+      </DialogProvider>,
+    );
+
+    fireEvent.change(screen.getByLabelText('File content 1'), {
+      target: { value: 'hello' },
+    });
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <DialogProvider>
+        <GistEditorModal gist={null} isOpen={false} onClose={onClose} onSubmit={onSubmit} />
+      </DialogProvider>,
+    );
+
+    await act(async () => {
+      resolveSubmit({ ok: true });
+      await Promise.resolve();
+    });
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
 

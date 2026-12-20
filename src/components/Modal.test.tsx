@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Modal } from './Modal';
+import * as dialogHook from '../hooks/useDialog';
 import { DialogProvider } from '../hooks/useDialog';
 import { useAppStore } from '../store/useAppStore';
 import { changeAppLanguage } from '../i18n';
@@ -160,5 +161,163 @@ describe('Modal unsaved-changes guard', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('dismisses pending ConfirmDialog and does not call onClose when isOpen becomes false externally', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+
+    const { rerender } = render(
+      <DialogProvider>
+        <Modal isOpen onClose={onClose} title="External Close Modal" hasUnsavedChanges>
+          {({ requestClose }) => (
+            <button type="button" onClick={requestClose}>
+              Cancel
+            </button>
+          )}
+        </Modal>
+      </DialogProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+
+    rerender(
+      <DialogProvider>
+        <Modal isOpen={false} onClose={onClose} title="External Close Modal" hasUnsavedChanges>
+          {({ requestClose }) => (
+            <button type="button" onClick={requestClose}>
+              Cancel
+            </button>
+          )}
+        </Modal>
+      </DialogProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('dismisses pending ConfirmDialog and does not call onClose when Modal unmounts', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+
+    const { rerender } = render(
+      <DialogProvider>
+        <Modal isOpen onClose={onClose} title="Unmounting Modal" hasUnsavedChanges>
+          {({ requestClose }) => (
+            <button type="button" onClick={requestClose}>
+              Cancel
+            </button>
+          )}
+        </Modal>
+      </DialogProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+
+    rerender(<DialogProvider>{null}</DialogProvider>);
+
+    await waitFor(() => {
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('ignores stale confirm resolution of true after isOpen becomes false or Modal unmounts', async () => {
+    let resolveConfirm: ((value: boolean) => void) | null = null;
+    const confirmSpy = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          resolveConfirm = resolve;
+        }),
+    );
+    const optionalDialogSpy = vi.spyOn(dialogHook, 'useOptionalDialog').mockReturnValue({
+      toast: vi.fn(),
+      confirm: confirmSpy,
+    });
+
+    try {
+      const onClose = vi.fn();
+      const { rerender, unmount } = render(
+        <Modal isOpen onClose={onClose} title="Stale Confirm Modal" hasUnsavedChanges>
+          {({ requestClose }) => (
+            <button type="button" onClick={requestClose}>
+              Cancel
+            </button>
+          )}
+        </Modal>,
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(confirmSpy).toHaveBeenCalledTimes(1);
+
+      rerender(
+        <Modal isOpen={false} onClose={onClose} title="Stale Confirm Modal" hasUnsavedChanges>
+          {({ requestClose }) => (
+            <button type="button" onClick={requestClose}>
+              Cancel
+            </button>
+          )}
+        </Modal>,
+      );
+
+      await act(async () => {
+        resolveConfirm?.(true);
+        await Promise.resolve();
+      });
+      expect(onClose).not.toHaveBeenCalled();
+
+      // Reopen and unmount while pending
+      rerender(
+        <Modal isOpen onClose={onClose} title="Stale Confirm Modal" hasUnsavedChanges>
+          {({ requestClose }) => (
+            <button type="button" onClick={requestClose}>
+              Cancel
+            </button>
+          )}
+        </Modal>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(confirmSpy).toHaveBeenCalledTimes(2);
+
+      unmount();
+
+      await act(async () => {
+        resolveConfirm?.(true);
+        await Promise.resolve();
+      });
+      expect(onClose).not.toHaveBeenCalled();
+    } finally {
+      optionalDialogSpy.mockRestore();
+    }
+  });
+
+  it('prevents dismissing and hides close button when closeDisabled is true', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+
+    render(
+      <DialogProvider>
+        <Modal isOpen onClose={onClose} title="Saving Modal" hasUnsavedChanges closeDisabled>
+          {({ requestClose }) => (
+            <button type="button" onClick={requestClose}>
+              Cancel
+            </button>
+          )}
+        </Modal>
+      </DialogProvider>,
+    );
+
+    expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

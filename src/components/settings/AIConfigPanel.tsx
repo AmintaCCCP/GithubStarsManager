@@ -217,6 +217,12 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
   const [editingId, setEditingId] = useState<string | null>(null);
   // 弹窗没有 DialogTrigger，Radix 会把焦点丢到 body；关闭时还给打开它的按钮。
   const openerRef = useRef<HTMLElement | null>(null);
+  const showFormRef = useRef(showForm);
+  const resetOnCloseAutoFocusRef = useRef(false);
+
+  useEffect(() => {
+    showFormRef.current = showForm;
+  }, [showForm]);
   const [showCustomPrompt, setShowCustomPrompt] = useState(false);
   const [showDefaultPrompt, setShowDefaultPrompt] = useState(false);
   const [notification, setNotification] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
@@ -326,6 +332,8 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
       };
       addAIConfig(config);
       if (!activeAIConfig) setActiveAIConfig(config.id);
+      resetOnCloseAutoFocusRef.current = false;
+      showFormRef.current = false;
       resetForm();
       if (sessionStorage.getItem('gsm:repository-chat-return')) {
         setCurrentView('repositories');
@@ -333,23 +341,41 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
       return;
     }
 
+    resetOnCloseAutoFocusRef.current = false;
+    showFormRef.current = false;
     resetForm();
   };
 
   const handleClose = () => {
-    const opener = openerRef.current;
-    if (opener?.isConnected) opener.focus();
-    resetForm();
+    resetOnCloseAutoFocusRef.current = true;
+    showFormRef.current = false;
+    setShowForm(false);
   };
 
   const handleCloseAutoFocus = (event: Event) => {
+    if (showFormRef.current) {
+      return;
+    }
+
     // 打开按钮已不在文档中时保留 Radix 默认行为，再清空表单。
-    if (openerRef.current?.isConnected) event.preventDefault();
-    handleClose();
+    const opener = openerRef.current;
+    openerRef.current = null;
+    const shouldReset = resetOnCloseAutoFocusRef.current;
+    resetOnCloseAutoFocusRef.current = false;
+
+    if (opener?.isConnected) {
+      event.preventDefault();
+      opener.focus();
+    }
+    if (shouldReset) {
+      resetForm();
+    }
   };
 
   const handleEdit = (config: AIConfig, opener: HTMLElement) => {
     openerRef.current = opener;
+    resetOnCloseAutoFocusRef.current = false;
+    showFormRef.current = true;
     // Sync ref to prevent auto-fill effect from overwriting loaded config
     prevApiTypeRef.current = config.apiType || 'openai';
     prevMimoPlanRef.current = config.mimoPlan || 'api';
@@ -839,6 +865,8 @@ Repository information:
               size="sm"
               onClick={(event) => {
                 openerRef.current = event.currentTarget;
+                resetOnCloseAutoFocusRef.current = false;
+                showFormRef.current = true;
                 resetForm();
                 setShowForm(true);
               }}

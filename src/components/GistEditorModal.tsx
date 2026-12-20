@@ -70,6 +70,19 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({ gist, isOpen, 
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
   const [touchedFields, setTouchedFields] = useState<Set<string>>(() => new Set());
   const fieldRefs = useRef<Map<string, HTMLInputElement | HTMLTextAreaElement>>(new Map());
+  const isOpenRef = useRef(isOpen);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    isOpenRef.current = isOpen;
+  }, [isOpen]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -204,19 +217,24 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({ gist, isOpen, 
           })),
         });
 
+      if (!mountedRef.current || !isOpenRef.current) return;
+
       if (result?.ok) {
-        onClose();
+        handleClose();
       } else {
         setSubmitError(result?.error || t('useGistActions.unknown-error'));
       }
     } catch (error) {
+      if (!mountedRef.current || !isOpenRef.current) return;
       setSubmitError(
         error instanceof Error && error.message
           ? error.message
           : t('useGistActions.unknown-error'),
       );
     } finally {
-      setIsSaving(false);
+      if (mountedRef.current) {
+        setIsSaving(false);
+      }
     }
   };
 
@@ -224,6 +242,7 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({ gist, isOpen, 
     <Modal
       isOpen={isOpen}
       onClose={handleClose}
+      closeDisabled={isSaving}
       hasUnsavedChanges={hasUnsavedChanges}
       title={gist ? t('gistEditorModal.edit-gist') : t('gistEditorModal.new-gist')}
       maxWidth="max-w-4xl"
@@ -386,6 +405,7 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({ gist, isOpen, 
             type="button"
             variant="outline"
             onClick={requestClose}
+            disabled={isSaving}
           >
             {t('gistEditorModal.cancel')}
           </Button>
