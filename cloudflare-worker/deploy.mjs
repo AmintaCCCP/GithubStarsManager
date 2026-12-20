@@ -42,7 +42,9 @@ function detectInitialLocale() {
       const saved = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf-8'));
       if (saved.locale === 'zh' || saved.locale === 'en') return saved.locale;
     }
-  } catch {}
+  } catch {
+    // Ignore unreadable or malformed local config and fall back to env/system locale.
+  }
 
   const envLang = (process.env.LC_ALL || process.env.LC_MESSAGES || process.env.LANG || process.env.LANGUAGE || '').toLowerCase();
   if (envLang.startsWith('zh')) return 'zh';
@@ -50,7 +52,9 @@ function detectInitialLocale() {
   try {
     const sysLocale = Intl.DateTimeFormat().resolvedOptions().locale.toLowerCase();
     if (sysLocale.startsWith('zh')) return 'zh';
-  } catch {}
+  } catch {
+    // Ignore Intl errors and fall back to default English locale.
+  }
 
   return 'en';
 }
@@ -401,9 +405,11 @@ const c = {
   bgGreen: (s) => (hasColor ? `\x1b[42m\x1b[30m${s}\x1b[0m` : s),
 };
 
+const ANSI_ESCAPE_RE = new RegExp(`${String.fromCharCode(0x1b)}\\[[0-9;]*[a-zA-Z]`, 'g');
+
 function stripAnsi(str) {
   if (typeof str !== 'string') return '';
-  return str.replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '');
+  return str.replace(ANSI_ESCAPE_RE, '');
 }
 
 function extractJson(str) {
@@ -414,14 +420,18 @@ function extractJson(str) {
   if (start !== -1 && end !== -1 && end > start) {
     try {
       return JSON.parse(cleaned.slice(start, end + 1));
-    } catch {}
+    } catch {
+      // Not a valid JSON object; try extracting a JSON array below.
+    }
   }
   const arrStart = cleaned.indexOf('[');
   const arrEnd = cleaned.lastIndexOf(']');
   if (arrStart !== -1 && arrEnd !== -1 && arrEnd > arrStart) {
     try {
       return JSON.parse(cleaned.slice(arrStart, arrEnd + 1));
-    } catch {}
+    } catch {
+      // Not a valid JSON array either; return null below.
+    }
   }
   return null;
 }
@@ -575,7 +585,9 @@ function saveLocalConfig(config) {
       if (process.platform !== 'win32') {
         fs.chmodSync(tmpFile, 0o600);
       }
-    } catch {}
+    } catch {
+      // Best-effort permission hardening on filesystems that support chmod.
+    }
     fs.renameSync(tmpFile, CONFIG_FILE);
     return true;
   } catch (err) {
@@ -603,7 +615,9 @@ function getLocalWranglerBin() {
     if (fs.existsSync(resolved)) {
       return { cmd: process.execPath, argsPrefix: [resolved], needsShell: false };
     }
-  } catch {}
+  } catch {
+    // Fall through to the missing-dependency error below.
+  }
 
   console.error(c.red(currentLocale === 'zh'
     ? '❌ 未找到本地 Wrangler 依赖。请先在 cloudflare-worker 目录下运行 npm install。'
@@ -910,7 +924,9 @@ function probeRemoteDeployment() {
       const indexMatch = content.match(/index_name\s*=\s*["']([^"']+)["']/);
       if (indexMatch) defaultIndexName = indexMatch[1];
     }
-  } catch {}
+  } catch {
+    // Ignore unreadable wrangler.toml and use default names.
+  }
 
   const vec = checkExistingVectorizeIndex(defaultIndexName);
   const secrets = checkExistingWorkerSecrets(defaultWorkerName);
@@ -933,7 +949,7 @@ async function handleVectorizeConfig(savedConfig) {
   const defaultIndexName = (savedConfig?.indexName && /^[a-zA-Z0-9_-]+$/.test(savedConfig.indexName))
     ? savedConfig.indexName
     : 'github-stars';
-  let indexName = defaultIndexName;
+  let indexName;
   while (true) {
     const raw = await askQuestion(t('vec_index_prompt'), defaultIndexName);
     const trimmed = (raw || defaultIndexName).trim();
