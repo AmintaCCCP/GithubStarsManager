@@ -12,6 +12,10 @@ import { applyGistAnalysisFilter, filterAndSortGists } from '../../../utils/gist
 
 export type { GistCreateInput, GistUpdateInput };
 
+export type GistSubmitResult =
+  | { ok: true }
+  | { ok: false; error: string };
+
 // GistCard 单卡分析 patch 字面量提纯（成功/失败两态）。
 export const applyGistAnalysisSuccess = (detail: Gist, summary: string, now: string): Gist => ({
   ...detail,
@@ -172,29 +176,39 @@ export const useGistActions = () => {
     }
   }, [state, t, toast]);
 
-  const submitGist = useCallback(async (input: GistCreateInput | GistUpdateInput, editingGist: Gist | null) => {
-    if (!state.githubToken) return;
+  const submitGist = useCallback(async (
+    input: GistCreateInput | GistUpdateInput,
+    editingGist: Gist | null,
+  ): Promise<GistSubmitResult> => {
+    if (!state.githubToken) {
+      return {
+        ok: false,
+        error: t('useGistActions.github-token-not-found-please-login-again'),
+      };
+    }
     const api = createGitHubApiService(state.githubToken);
     try {
       if (editingGist) {
         const updated = await api.updateGist(editingGist.id, input as GistUpdateInput, editingGist);
         state.updateGist({ ...updated, last_edited: new Date().toISOString() });
         toast(t('useGistActions.gist-updated'), 'success');
-        return;
+        return { ok: true };
       }
       const created = await api.createGist(input as GistCreateInput);
       state.updateGist({ ...created, last_edited: new Date().toISOString() });
       toast(t('useGistActions.gist-created'), 'success');
+      return { ok: true };
     } catch (error) {
       const message = error instanceof Error ? error.message : '';
       const isPermission = /403|404|forbidden|scope|permission/i.test(message);
-      toast(
-        t(editingGist ? 'useGistActions.gist-update-failed' : 'useGistActions.gist-create-failed', {
+      const errorMessage = t(
+        editingGist ? 'useGistActions.gist-update-failed' : 'useGistActions.gist-create-failed',
+        {
           message: message || t('useGistActions.unknown-error'),
           permissionNote: isPermission ? t('useGistActions.gist-permission-note') : '',
-        }),
-        'error',
+        },
       );
+      return { ok: false, error: errorMessage };
     }
   }, [state, t, toast]);
 
