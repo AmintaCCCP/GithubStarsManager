@@ -1492,7 +1492,20 @@
     "platform-mac-linux": "macOS / Linux: 進入 cloudflare-worker 運行 ./deploy.sh",
     "platform-windows": "Windows: 進入 cloudflare-worker 雙擊 deploy.bat 或執行 .\\deploy.ps1",
     "worker-url-conflict": "此 Vectorize Worker URL 已被帳號 {{account}} 使用。請為目前帳號部署獨立的 Vectorize Worker URL。",
-    "worker-url-unsaved": "請先儲存 Worker 位址，再建立索引。"
+    "worker-url-unsaved": "請先儲存 Worker 位址，再建立索引。",
+    "detected-dimensions-hint": "已從 {{model}} 偵測到 {{dimensions}} 維向量",
+    "complete-setup-to-enable-indexing": "完成以下設定以啟用索引",
+    "prereq-missing-api-url": "缺少 API 網址",
+    "prereq-missing-model-name": "缺少模型名稱",
+    "prereq-missing-api-key": "缺少 API 金鑰",
+    "prereq-missing-worker-url": "缺少 Worker 網址",
+    "prereq-missing-auth-token": "缺少驗證權杖",
+    "prereq-conflicting-worker-url": "Worker 網址與帳號 {{account}} 衝突",
+    "prereq-unsaved-changes": "儲存尚未儲存的變更",
+    "unsaved-changes": "有尚未儲存的變更",
+    "all-changes-saved": "所有變更皆已儲存",
+    "discard-changes": "捨棄變更",
+    "save-changes": "儲存變更"
   },
   "webDAVPanel": {
     "webdav-configuration": "WebDAV配置",

@@ -1492,7 +1492,20 @@
     "platform-mac-linux": "macOS / Linux: 进入 cloudflare-worker 运行 ./deploy.sh",
     "platform-windows": "Windows: 进入 cloudflare-worker 双击 deploy.bat 或运行 .\\deploy.ps1",
     "worker-url-conflict": "该 Vectorize Worker URL 已被账号 {{account}} 使用。请为当前账号部署独立的 Vectorize Worker URL。",
-    "worker-url-unsaved": "请先保存 Worker 地址，再构建索引。"
+    "worker-url-unsaved": "请先保存 Worker 地址，再构建索引。",
+    "detected-dimensions-hint": "已从 {{model}} 检测到 {{dimensions}} 维向量",
+    "complete-setup-to-enable-indexing": "完成以下配置以启用索引",
+    "prereq-missing-api-url": "缺少 API 地址",
+    "prereq-missing-model-name": "缺少模型名称",
+    "prereq-missing-api-key": "缺少 API 密钥",
+    "prereq-missing-worker-url": "缺少 Worker 地址",
+    "prereq-missing-auth-token": "缺少认证令牌",
+    "prereq-conflicting-worker-url": "Worker 地址与账号 {{account}} 冲突",
+    "prereq-unsaved-changes": "保存未保存的更改",
+    "unsaved-changes": "有未保存的更改",
+    "all-changes-saved": "所有更改已保存",
+    "discard-changes": "放弃更改",
+    "save-changes": "保存更改"
   },
   "webDAVPanel": {
     "webdav-configuration": "WebDAV配置",

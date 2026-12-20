@@ -1492,7 +1492,20 @@
     "platform-mac-linux": "macOS / Linux: في cloudflare-worker، شغّل ./deploy.sh",
     "platform-windows": "Windows: في cloudflare-worker، انقر نقرًا مزدوجًا على deploy.bat أو شغّل .\\deploy.ps1",
     "worker-url-conflict": "عنوان URL لعامل Vectorize هذا مستخدم بالفعل في الحساب {{account}}. يرجى نشر عنوان URL مستقل لعامل Vectorize لهذا الحساب.",
-    "worker-url-unsaved": "احفظ عنوان URL للعامل قبل بناء الفهرس المتجهي."
+    "worker-url-unsaved": "احفظ عنوان URL للعامل قبل بناء الفهرس المتجهي.",
+    "detected-dimensions-hint": "تم اكتشاف {{dimensions}} بُعداً من {{model}}",
+    "complete-setup-to-enable-indexing": "أكمل الإعداد لتفعيل الفهرسة",
+    "prereq-missing-api-url": "عنوان URL لواجهة API مفقود",
+    "prereq-missing-model-name": "اسم النموذج مفقود",
+    "prereq-missing-api-key": "مفتاح API مفقود",
+    "prereq-missing-worker-url": "عنوان URL الخاص بـ Worker مفقود",
+    "prereq-missing-auth-token": "رمز المصادقة مفقود",
+    "prereq-conflicting-worker-url": "عنوان Worker يتعارض مع الحساب {{account}}",
+    "prereq-unsaved-changes": "احفظ التغييرات غير المحفوظة",
+    "unsaved-changes": "تغييرات غير محفوظة",
+    "all-changes-saved": "تم حفظ جميع التغييرات",
+    "discard-changes": "تجاهل",
+    "save-changes": "حفظ التغييرات"
   },
   "webDAVPanel": {
     "webdav-configuration": "تهيئة WebDAV",
