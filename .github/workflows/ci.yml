@@ -132,6 +132,11 @@ jobs:
             printf '%s  %s\n' "$ACTIONLINT_SHA256" "$tarball" | sha256sum --check --status
             tar -xzf "$tarball" actionlint
           )
+          if ! command -v shellcheck >/dev/null 2>&1; then
+            echo "::error::shellcheck is required for actionlint shell linting but was not found in PATH"
+            exit 1
+          fi
+          shellcheck --version
           "$workdir/actionlint" -ignore 'unexpected key "queue" for "concurrency" section'
 
   audit:

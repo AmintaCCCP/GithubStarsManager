@@ -205,10 +205,10 @@ jobs:
       - name: Build app
         run: |
           npx vite build
-          cp -r src/locales dist/locales
+          cp -R src/locales dist/locales
           if [ -d examples/plugins ]; then
             mkdir -p dist/plugins
-            cp -r examples/plugins/. dist/plugins/
+            cp -R examples/plugins/. dist/plugins/
             node -e "
               const fs = require('node:fs');
               const slugs = fs.readdirSync('examples/plugins', { withFileTypes: true })
