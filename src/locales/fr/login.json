@@ -66,6 +66,8 @@
     "hide-credential": "Masquer l’identifiant",
     "token-permissions-fine-warning-summary": "Les jetons granulaires limitent les étoiles et les listes d’étoiles.",
     "token-permissions-switch-to-classic-short": "Passer au classique",
-    "token-permissions-details": "Détails"
+    "token-permissions-details": "Détails",
+    "github-personal-access-token": "Jeton d’accès personnel GitHub",
+    "api-key": "Clé API"
   }
 }

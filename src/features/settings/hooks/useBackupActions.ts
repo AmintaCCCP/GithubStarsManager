@@ -1,19 +1,26 @@
 
 import { useT } from '../../../i18n/useT';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { AIConfig, WebDAVConfig } from '../../../types';
 import { useAppStore } from '../../../store/useAppStore';
 import { useDialog } from '../../../hooks/useDialog';
 import { WebDAVService } from '../../../services/webdavService';
+import {
+  buildBackupSnapshots,
+  formatBackupFilename,
+  type BackupSnapshot,
+} from '../application/backupSnapshots';
 import { requireActiveWebDAVConfig } from '../../../utils/configGuards';
 
 export interface BackupActions {
   activeConfig: WebDAVConfig | undefined;
   isBackingUp: boolean;
+  isLoadingSnapshots: boolean;
   isRestoring: boolean;
   backup: () => Promise<void>;
-  restore: () => Promise<void>;
+  listSnapshots: () => Promise<BackupSnapshot[] | null>;
+  restoreSnapshot: (snapshot: BackupSnapshot, displayTimestamp?: string) => Promise<boolean>;
 }
 
 /**
@@ -56,13 +63,19 @@ export const useBackupActions = (): BackupActions => {
   })));
   const { toast, confirm } = useDialog();
   const [isBackingUp, setIsBackingUp] = useState(false);
+  const [isLoadingSnapshots, setIsLoadingSnapshots] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
+  const backupInFlightRef = useRef(false);
+  const restoreInFlightRef = useRef(false);
   const activeConfig = useMemo(
     () => state.webdavConfigs.find((config) => config.id === state.activeWebDAVConfig),
     [state.activeWebDAVConfig, state.webdavConfigs],
   );
 
   const backup = useCallback(async () => {
+    if (backupInFlightRef.current) {
+      return;
+    }
     const resolvedConfig = requireActiveWebDAVConfig({
       activeConfig,
       toast,
@@ -70,8 +83,11 @@ export const useBackupActions = (): BackupActions => {
     if (!resolvedConfig) {
       return;
     }
+    backupInFlightRef.current = true;
     setIsBackingUp(true);
     try {
+      const now = new Date();
+      const nowIso = now.toISOString();
       const backupData = {
         repositories: state.repositories,
         releases: state.releases,
@@ -99,13 +115,13 @@ export const useBackupActions = (): BackupActions => {
         releaseSourceSettings: useAppStore.getState().releaseSourceSettings,
         readReleases: Array.from(useAppStore.getState().readReleases),
         includeKeysInBackup: state.includeKeysInBackup,
-        exportedAt: new Date().toISOString(),
+        exportedAt: nowIso,
         version: '1.2',
       };
-      const filename = `github-stars-backup-${new Date().toISOString().split('T')[0]}.json`;
+      const filename = formatBackupFilename(now);
       const success = await new WebDAVService(resolvedConfig).uploadFile(filename, JSON.stringify(backupData, null, 2));
       if (success) {
-        state.setLastBackup(new Date().toISOString());
+        state.setLastBackup(nowIso);
         toast(t('useBackupActions.data-backup-successful'), 'success');
       } else {
         console.error('Backup failed: uploadFile returned falsy');
@@ -115,38 +131,86 @@ export const useBackupActions = (): BackupActions => {
       console.error('Backup failed:', error);
       toast(`${t('useBackupActions.backup-failed')}: ${(error as Error).message}`, 'error');
     } finally {
+      backupInFlightRef.current = false;
       setIsBackingUp(false);
     }
   }, [activeConfig, state, t, toast]);
 
-  const restore = useCallback(async () => {
+  const listSnapshots = useCallback(async (): Promise<BackupSnapshot[] | null> => {
     const resolvedConfig = requireActiveWebDAVConfig({
       activeConfig,
       toast,
     });
     if (!resolvedConfig) {
-      return;
+      return null;
     }
-    const confirmed = await confirm(
-      t('useBackupActions.restore-data'),
-      t('useBackupActions.restoring-data-will-overwrite-all-current-data-c'),
-      { type: 'warning' },
-    );
-    if (!confirmed) return;
 
-    setIsRestoring(true);
+    setIsLoadingSnapshots(true);
     try {
       const service = new WebDAVService(resolvedConfig);
-      const files = await service.listFiles();
-      const backupFiles = files.filter((file) => file.startsWith('github-stars-backup-'));
-      if (backupFiles.length === 0) {
-        toast(t('useBackupActions.no-backup-files-found'), 'error');
-        return;
+      const entries = await service.listFileEntries();
+      if (useAppStore.getState().activeWebDAVConfig !== resolvedConfig.id) {
+        return null;
       }
-      const content = await service.downloadFile(backupFiles.sort().reverse()[0]);
+      const snapshots = buildBackupSnapshots(entries);
+      if (snapshots.length === 0) {
+        toast(t('useBackupActions.no-backup-files-found'), 'error');
+        return null;
+      }
+      return snapshots;
+    } catch (error) {
+      if (useAppStore.getState().activeWebDAVConfig !== resolvedConfig.id) {
+        return null;
+      }
+      console.error('List backup snapshots failed:', error);
+      toast(`${t('useBackupActions.restore-failed')}: ${(error as Error).message}`, 'error');
+      return null;
+    } finally {
+      setIsLoadingSnapshots(false);
+    }
+  }, [activeConfig, t, toast]);
+
+  const restoreSnapshot = useCallback(async (
+    snapshot: BackupSnapshot,
+    displayTimestamp?: string,
+  ): Promise<boolean> => {
+    if (restoreInFlightRef.current) {
+      return false;
+    }
+    const resolvedConfig = requireActiveWebDAVConfig({
+      activeConfig,
+      toast,
+    });
+    if (!resolvedConfig) {
+      return false;
+    }
+
+    restoreInFlightRef.current = true;
+    setIsRestoring(true);
+    try {
+      const snapshotLabel = displayTimestamp && displayTimestamp !== snapshot.filename
+        ? `${displayTimestamp} (${snapshot.filename})`
+        : snapshot.filename;
+      const confirmed = await confirm(
+        t('useBackupActions.restore-data'),
+        t('useBackupActions.restoring-snapshot-will-overwrite-all-current-data', { snapshot: snapshotLabel }),
+        { type: 'warning' },
+      );
+      if (!confirmed) return false;
+
+      const latestState = useAppStore.getState();
+      const latestConfig = latestState.webdavConfigs.find(
+        (config) => config.id === latestState.activeWebDAVConfig,
+      );
+      if (!latestConfig || latestConfig.id !== resolvedConfig.id) {
+        return false;
+      }
+
+      const service = new WebDAVService(latestConfig);
+      const content = await service.downloadFile(snapshot.filename);
       if (!content) {
         toast(t('useBackupActions.backup-file-is-empty-cannot-restore'), 'error');
-        return;
+        return false;
       }
       const backupData = JSON.parse(content) as Record<string, unknown>;
       const backupIncludedKeys = backupData.includeKeysInBackup ?? true;
@@ -274,13 +338,24 @@ export const useBackupActions = (): BackupActions => {
         console.warn('恢复后端 API 密钥时发生问题：', error);
       }
       toast(t('useBackupActions.data-restored-from-backup-repositories-v1-releas', { v1: (backupData.repositories as unknown[] | undefined)?.length ?? 0, v2: (backupData.releases as unknown[] | undefined)?.length ?? 0, v3: (backupData.customCategories as unknown[] | undefined)?.length ?? 0 }), 'success');
+      return true;
     } catch (error) {
       console.error('Restore failed:', error);
       toast(`${t('useBackupActions.restore-failed')}: ${(error as Error).message}`, 'error');
+      return false;
     } finally {
+      restoreInFlightRef.current = false;
       setIsRestoring(false);
     }
   }, [activeConfig, confirm, state, t, toast]);
 
-  return { activeConfig, isBackingUp, isRestoring, backup, restore };
+  return {
+    activeConfig,
+    isBackingUp,
+    isLoadingSnapshots,
+    isRestoring,
+    backup,
+    listSnapshots,
+    restoreSnapshot,
+  };
 };

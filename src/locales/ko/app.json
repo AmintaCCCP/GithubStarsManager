@@ -93,7 +93,15 @@
     "unlock-categories": "카테고리 잠금 해제",
     "bulk-restore": "일괄 복원",
     "close-toolbar": "툴바 닫기",
-    "click-again-to-confirm-v1": "확인하려면 다시 클릭하세요.{{v1}}"
+    "click-again-to-confirm-v1": "확인하려면 다시 클릭하세요.{{v1}}",
+    "action-unstar": "스타 해제",
+    "action-categorize": "일괄 분류",
+    "action-ai-summary": "AI 요약",
+    "action-subscribe": "릴리스 구독",
+    "action-unsubscribe": "릴리스 구독 해제",
+    "action-lock-category": "카테고리 잠금",
+    "action-unlock-category": "카테고리 잠금 해제",
+    "action-restore": "일괄 복원"
   },
   "bulkCategorizeModal": {
     "categorization-failed": "분류 실패",
@@ -289,7 +297,8 @@
     "failed-to-load-selected-readme-please-try-again": "선택한 README를 로드하지 못했습니다. 나중에 다시 시도해 주세요.",
     "loading-readme": "추가 정보 로드 중…",
     "default-readme": "기본 읽어보기",
-    "cycle-font-size": "글꼴 크기 전환"
+    "cycle-font-size": "글꼴 크기 전환",
+    "translate-to-target": "한국어로 번역"
   },
   "scrollToBottom": {
     "scroll-to-bottom": "맨 아래로 스크롤"
@@ -536,6 +545,12 @@
     "confirm": "확인하다",
     "cancel": "취소"
   },
+  "modal": {
+    "unsaved-changes-title": "저장하지 않은 변경 사항을 삭제할까요?",
+    "unsaved-changes-message": "저장하지 않은 변경 사항이 있습니다. 지금 닫으면 변경 내용이 사라집니다.",
+    "keep-editing": "계속 편집",
+    "discard-changes": "변경 사항 삭제"
+  },
   "useReadmeFetch": {
     "not-logged-in-and-backend-unavailable-cannot-loa": "로그인되지 않았으며 백엔드를 사용할 수 없습니다. README를 로드할 수 없습니다."
   },
@@ -741,7 +756,13 @@
     "ai-service-configurations": "AI 서비스 구성",
     "webdav-configurations": "WebDAV 구성",
     "release-subscriptions-sources-read-state": "릴리스 구독, 소스 및 읽기 상태",
-    "configure-webdav": "WebDAV 설정"
+    "configure-webdav": "WebDAV 설정",
+    "loading-snapshots": "스냅샷 불러오는 중…",
+    "select-backup-snapshot": "백업 스냅샷 선택",
+    "select-backup-snapshot-description": "복원할 WebDAV 스냅샷을 선택하세요. 복원하면 현재 로컬 데이터가 대체됩니다.",
+    "backup-snapshots-list": "백업 스냅샷 목록",
+    "cancel": "취소",
+    "restore-selected": "선택한 스냅샷 복원"
   },
   "categoryPanel": {
     "delete-custom-category": "이 맞춤 카테고리를 삭제하시겠습니까?",
@@ -1020,7 +1041,28 @@
     "export-window-hour": "최근 1시간",
     "export-window-day": "최근 24시간",
     "export-window-all": "전체 기간",
-    "network-ledger": "네트워크 로그"
+    "network-ledger": "네트워크 로그",
+    "tab-general": "일반",
+    "tab-timing": "소요 시간 및 메모",
+    "tab-request-header": "요청 헤더",
+    "tab-request-body": "요청 본문",
+    "tab-response-header": "응답 헤더",
+    "tab-response-body": "응답 본문",
+    "event-sync": "저장소 동기화",
+    "event-ai-analysis": "AI 분석",
+    "event-ai-search": "AI 검색",
+    "event-github-api": "GitHub API",
+    "event-trending": "트렌드 새로고침",
+    "event-release": "릴리스 업데이트",
+    "event-fork": "포크 새로고침",
+    "event-workflow": "워크플로우 실행",
+    "event-backend-sync": "백엔드 동기화",
+    "event-webdav": "WebDAV 백업",
+    "event-update": "앱 업데이트",
+    "event-store": "데이터 저장소",
+    "event-app": "앱",
+    "event-error": "오류",
+    "event-other": "기타"
   },
   "generalPanel": {
     "general-settings": "일반 설정",
@@ -1611,5 +1653,9 @@
     "profile-conflict-webdav-warning": "동기화된 WebDAV 설정이 다른 계정({{account}})과 충돌합니다. 백업 덮어쓰기를 방지하려면 별도의 하위 디렉터리를 사용하세요.",
     "profile-conflict-vector-warning": "동기화된 벡터 검색 Worker URL이 다른 계정({{account}})과 충돌합니다. 계정마다 별도의 Worker URL을 사용하세요.",
     "dismiss": "닫기"
+  },
+  "appShell": {
+    "loading": "불러오는 중…",
+    "sidebar-resizer": "사이드바 너비 조절"
   }
 }

@@ -92,11 +92,14 @@ function readPersistedSidebarWidth(): number {
   return DEFAULT_SIDEBAR_WIDTH;
 }
 
-const ViewLoadingFallback: React.FC = () => (
-  <div className="flex min-h-[12rem] items-center justify-center bg-navigator text-foreground" role="status" aria-live="polite">
-    <div className="animate-pulse text-label font-medium text-secondary">Loading...</div>
-  </div>
-);
+const ViewLoadingFallback: React.FC = () => {
+  const t = useT('app');
+  return (
+    <div className="flex min-h-[12rem] items-center justify-center bg-navigator text-foreground" role="status" aria-live="polite">
+      <div className="animate-pulse text-label font-medium text-secondary">{t('appShell.loading')}</div>
+    </div>
+  );
+};
 
 // 懒视图只保留错误边界。Suspense 上移到 App 视图容器的外层：这样懒模块
 // 加载期间整个淡入容器都不挂载，动画在目标内容真正提交时才开始播放，
@@ -300,7 +303,7 @@ const RepositoriesView = React.memo(({
         role="separator"
         tabIndex={0}
         aria-orientation="vertical"
-        aria-label="Sidebar resizer"
+        aria-label={t('appShell.sidebar-resizer')}
         aria-valuenow={sidebarWidth}
         aria-valuemin={MIN_SIDEBAR_WIDTH}
         aria-valuemax={MAX_SIDEBAR_WIDTH}
@@ -415,6 +418,7 @@ const DiscoverySubscriptionView = React.memo(() => <LazyDiscoveryView />);
 DiscoverySubscriptionView.displayName = 'DiscoverySubscriptionView';
 
 function App() {
+  const t = useT('app');
   const {
     isAuthenticated,
     currentView,
@@ -576,7 +580,7 @@ function App() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-navigator text-foreground">
         <div className="animate-pulse text-label font-medium text-secondary">
-          Loading...
+          {t('appShell.loading')}
         </div>
       </div>
     );

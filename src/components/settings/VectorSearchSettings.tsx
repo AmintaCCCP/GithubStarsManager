@@ -1,5 +1,6 @@
 
 import { TranslateFn } from '../../i18n/useT';
+import { formatDate, formatNumber, parseValidDate } from '../../i18n/format';
 import { Input } from '../ui/input';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
@@ -51,10 +52,11 @@ interface VectorSearchSettingsProps {
 
 export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t }) => {
   const {
-    embeddingConfigs, activeEmbeddingConfig, vectorSearchConfig, vectorSearchStatus,
+    language, embeddingConfigs, activeEmbeddingConfig, vectorSearchConfig, vectorSearchStatus,
     vectorIndexingState, addEmbeddingConfig, updateEmbeddingConfig,
     setActiveEmbeddingConfig, setVectorSearchConfig,
   } = useAppStore(useShallow((state) => ({
+    language: state.language,
     embeddingConfigs: state.embeddingConfigs,
     activeEmbeddingConfig: state.activeEmbeddingConfig,
     vectorSearchConfig: state.vectorSearchConfig,
@@ -73,6 +75,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
   } = useVectorSearchActions();
 
   const activeConfig = embeddingConfigs.find((config) => config.id === activeEmbeddingConfig);
+  const vectorLastSyncDate = parseValidDate(vectorSearchStatus?.lastSyncAt);
   const savedApiType: EmbeddingApiType = activeConfig?.apiType || 'openai';
   const savedBaseUrl = activeConfig?.baseUrl || '';
   const savedApiKey = activeConfig?.apiKey || '';
@@ -855,7 +858,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
                 title={t('vectorSearchSettings.indexed-vectors')}
               >
                 <span className="text-label font-medium text-foreground tabular-nums">
-                  {vectorSearchStatus.vectorCount.toLocaleString()}
+                  {formatNumber(vectorSearchStatus.vectorCount, language)}
                 </span>
               </SettingsRow>
             </>
@@ -868,12 +871,12 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
                 title={t('vectorSearchSettings.vector-dimensions-2')}
               >
                 <span className="text-label font-medium text-foreground tabular-nums">
-                  {vectorSearchStatus.dimensions.toLocaleString()}
+                  {formatNumber(vectorSearchStatus.dimensions, language)}
                 </span>
               </SettingsRow>
             </>
           )}
-          {vectorSearchStatus?.lastSyncAt && (
+          {vectorLastSyncDate && (
             <>
               <SettingsDivider />
               <SettingsRow
@@ -881,7 +884,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
                 title={t('vectorSearchSettings.last-sync')}
               >
                 <span className="text-label-sm text-secondary tabular-nums">
-                  {new Date(vectorSearchStatus.lastSyncAt).toLocaleString()}
+                  {formatDate(vectorLastSyncDate, language, { dateStyle: 'medium', timeStyle: 'short' })}
                 </span>
               </SettingsRow>
             </>

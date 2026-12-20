@@ -93,7 +93,15 @@
     "unlock-categories": "Desbloquear categorias",
     "bulk-restore": "Restauração em lote",
     "close-toolbar": "Fechar barra de ferramentas",
-    "click-again-to-confirm-v1": "Clique novamente para confirmar{{v1}}"
+    "click-again-to-confirm-v1": "Clique novamente para confirmar{{v1}}",
+    "action-unstar": "Remover estrela",
+    "action-categorize": "Categorizar",
+    "action-ai-summary": "Resumo por IA",
+    "action-subscribe": "Assinar lançamentos",
+    "action-unsubscribe": "Cancelar assinatura de lançamentos",
+    "action-lock-category": "Bloquear categorias",
+    "action-unlock-category": "Desbloquear categorias",
+    "action-restore": "Restauração em lote"
   },
   "bulkCategorizeModal": {
     "categorization-failed": "Falha na classificação",
@@ -289,7 +297,8 @@
     "failed-to-load-selected-readme-please-try-again": "Falha ao carregar o README selecionado. Tente novamente mais tarde",
     "loading-readme": "Carregando LEIA-ME…",
     "default-readme": "LEIA-ME padrão",
-    "cycle-font-size": "Mudar tamanho da fonte"
+    "cycle-font-size": "Mudar tamanho da fonte",
+    "translate-to-target": "Traduzir para português"
   },
   "scrollToBottom": {
     "scroll-to-bottom": "role para baixo"
@@ -536,6 +545,12 @@
     "confirm": "confirmar",
     "cancel": "Cancelar"
   },
+  "modal": {
+    "unsaved-changes-title": "Descartar alterações não salvas?",
+    "unsaved-changes-message": "Você tem alterações não salvas. Fechar agora irá descartá-las.",
+    "keep-editing": "Continuar editando",
+    "discard-changes": "Descartar alterações"
+  },
   "useReadmeFetch": {
     "not-logged-in-and-backend-unavailable-cannot-loa": "Não logado e backend indisponível, não é possível carregar o README"
   },
@@ -741,7 +756,13 @@
     "ai-service-configurations": "Configuração do serviço de IA",
     "webdav-configurations": "Configuração WebDAV",
     "release-subscriptions-sources-read-state": "Liberar assinatura, fonte e status de leitura",
-    "configure-webdav": "Configurar WebDAV"
+    "configure-webdav": "Configurar WebDAV",
+    "loading-snapshots": "Carregando instantâneos…",
+    "select-backup-snapshot": "Selecionar backup",
+    "select-backup-snapshot-description": "Escolha um instantâneo do WebDAV para restaurar. A restauração substitui seus dados locais atuais.",
+    "backup-snapshots-list": "Instantâneos de backup",
+    "cancel": "Cancelar",
+    "restore-selected": "Restaurar selecionado"
   },
   "categoryPanel": {
     "delete-custom-category": "Tem certeza de que deseja excluir esta categoria personalizada?",
@@ -1020,7 +1041,28 @@
     "export-window-hour": "Última hora",
     "export-window-day": "Últimas 24 horas",
     "export-window-all": "Todo o histórico",
-    "network-ledger": "Registro de rede"
+    "network-ledger": "Registro de rede",
+    "tab-general": "Geral",
+    "tab-timing": "Tempos e notas",
+    "tab-request-header": "Cabeçalho da requisição",
+    "tab-request-body": "Corpo da requisição",
+    "tab-response-header": "Cabeçalho da resposta",
+    "tab-response-body": "Corpo da resposta",
+    "event-sync": "Sincronizar repositórios",
+    "event-ai-analysis": "Análise por IA",
+    "event-ai-search": "Busca por IA",
+    "event-github-api": "GitHub API",
+    "event-trending": "Atualizar tendências",
+    "event-release": "Atualizar lançamentos",
+    "event-fork": "Atualizar forks",
+    "event-workflow": "Executar workflow",
+    "event-backend-sync": "Sincronização do backend",
+    "event-webdav": "Backup WebDAV",
+    "event-update": "Atualização do app",
+    "event-store": "Armazenamento de dados",
+    "event-app": "Aplicativo",
+    "event-error": "Erro",
+    "event-other": "Outro"
   },
   "generalPanel": {
     "general-settings": "Configurações gerais",
@@ -1611,5 +1653,9 @@
     "profile-conflict-webdav-warning": "A configuração WebDAV sincronizada conflita com outra conta ({{account}}). Use um subdiretório separado para evitar sobrescrever backups.",
     "profile-conflict-vector-warning": "A URL do Worker de busca vetorial sincronizada conflita com outra conta ({{account}}). Use uma URL de Worker dedicada por conta.",
     "dismiss": "Dispensar"
+  },
+  "appShell": {
+    "loading": "Carregando…",
+    "sidebar-resizer": "Redimensionar barra lateral"
   }
 }

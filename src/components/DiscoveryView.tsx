@@ -870,9 +870,9 @@ export const DiscoveryView: React.FC = React.memo(() => {
           <WorkspacePageHeader
             eyebrow={t('discoverySidebar.channels-section')}
             section={t('app:header.menu-subscription')}
-            title={language === 'zh'
-              ? currentChannel?.name ?? t('discoveryView.repo-search')
-              : discoveryChannelName(currentChannel ?? { id: 'search', name: '仓库搜索', nameEn: 'Repo Search' }, language)}
+            title={currentChannel
+              ? discoveryChannelName(currentChannel, language)
+              : t('discoveryView.repo-search')}
             description={currentLastRefresh
               ? `${t('discoveryView.updated')} ${formatLastRefresh(currentLastRefresh)}`
               : undefined}

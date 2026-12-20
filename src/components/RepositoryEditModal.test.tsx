@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RepositoryEditModal } from "./RepositoryEditModal";
 import { deferOutsideDismiss } from "./modalDismiss";
+import { DialogProvider } from "../hooks/useDialog";
 import type { Repository } from "../types";
 import { useAppStore } from "../store/useAppStore";
 
@@ -427,5 +428,76 @@ describe("RepositoryEditModal", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("closes immediately when unmodified without showing ConfirmDialog", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+
+    render(
+      <DialogProvider>
+        <RepositoryEditModal isOpen onClose={onClose} repository={repository} />
+      </DialogProvider>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "取消" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  it("intercepts dirty close, preserves edits on Keep editing, and discards on confirm", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+
+    render(
+      <DialogProvider>
+        <RepositoryEditModal isOpen onClose={onClose} repository={repository} />
+      </DialogProvider>,
+    );
+
+    const description = screen.getByLabelText("自定义描述");
+    fireEvent.change(description, { target: { value: "Edited repo description" } });
+
+    await user.click(screen.getByRole("button", { name: "取消" }));
+    expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+    expect(screen.getByText("放弃未保存的更改？")).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "继续编辑" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    });
+    expect(screen.getByLabelText("自定义描述")).toHaveValue("Edited repo description");
+    expect(onClose).not.toHaveBeenCalled();
+
+    await user.keyboard("{Escape}");
+    expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "放弃更改" }));
+
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("saves dirty changes directly without showing ConfirmDialog", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+
+    render(
+      <DialogProvider>
+        <RepositoryEditModal isOpen onClose={onClose} repository={repository} />
+      </DialogProvider>,
+    );
+
+    fireEvent.change(screen.getByLabelText("自定义描述"), {
+      target: { value: "Saved custom description" },
+    });
+    await user.click(screen.getByRole("button", { name: "保存" }));
+
+    await waitFor(() => {
+      expect(storeState.updateRepository).toHaveBeenCalled();
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 });

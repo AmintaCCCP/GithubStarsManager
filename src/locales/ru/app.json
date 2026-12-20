@@ -93,7 +93,15 @@
     "unlock-categories": "Разблокировать категории",
     "bulk-restore": "Пакетное восстановление",
     "close-toolbar": "Закрыть панель инструментов",
-    "click-again-to-confirm-v1": "Нажмите еще раз, чтобы подтвердить{{v1}}"
+    "click-again-to-confirm-v1": "Нажмите еще раз, чтобы подтвердить{{v1}}",
+    "action-unstar": "Убрать звезду",
+    "action-categorize": "Распределить по категориям",
+    "action-ai-summary": "ИИ-сводка",
+    "action-subscribe": "Подписаться на релизы",
+    "action-unsubscribe": "Отписаться от релизов",
+    "action-lock-category": "Заблокировать категории",
+    "action-unlock-category": "Разблокировать категории",
+    "action-restore": "Массовое восстановление"
   },
   "bulkCategorizeModal": {
     "categorization-failed": "Классификация не удалась",
@@ -289,7 +297,8 @@
     "failed-to-load-selected-readme-please-try-again": "Не удалось загрузить выбранный файл README. Повторите попытку позже.",
     "loading-readme": "Загрузка README…",
     "default-readme": "README по умолчанию",
-    "cycle-font-size": "Переключить размер шрифта"
+    "cycle-font-size": "Переключить размер шрифта",
+    "translate-to-target": "Перевести на русский"
   },
   "scrollToBottom": {
     "scroll-to-bottom": "прокрутить вниз"
@@ -536,6 +545,12 @@
     "confirm": "подтверждать",
     "cancel": "Отмена"
   },
+  "modal": {
+    "unsaved-changes-title": "Отменить несохранённые изменения?",
+    "unsaved-changes-message": "У вас есть несохранённые изменения. При закрытии они будут потеряны.",
+    "keep-editing": "Продолжить редактирование",
+    "discard-changes": "Отменить изменения"
+  },
   "useReadmeFetch": {
     "not-logged-in-and-backend-unavailable-cannot-loa": "Не выполнен вход в систему, серверная часть недоступна, невозможно загрузить README."
   },
@@ -741,7 +756,13 @@
     "ai-service-configurations": "Конфигурация службы ИИ",
     "webdav-configurations": "Конфигурация WebDAV",
     "release-subscriptions-sources-read-state": "Освободить подписку, источник и статус чтения",
-    "configure-webdav": "Настроить WebDAV"
+    "configure-webdav": "Настроить WebDAV",
+    "loading-snapshots": "Загрузка снимков…",
+    "select-backup-snapshot": "Выберите снимок резервной копии",
+    "select-backup-snapshot-description": "Выберите снимок WebDAV для восстановления. Восстановление заменит текущие локальные данные.",
+    "backup-snapshots-list": "Снимки резервных копий",
+    "cancel": "Отмена",
+    "restore-selected": "Восстановить выбранный"
   },
   "categoryPanel": {
     "delete-custom-category": "Вы уверены, что хотите удалить эту пользовательскую категорию?",
@@ -1020,7 +1041,28 @@
     "export-window-hour": "Последний час",
     "export-window-day": "Последние 24 часа",
     "export-window-all": "Всё время",
-    "network-ledger": "Журнал сети"
+    "network-ledger": "Журнал сети",
+    "tab-general": "Общее",
+    "tab-timing": "Время и заметки",
+    "tab-request-header": "Заголовки запроса",
+    "tab-request-body": "Тело запроса",
+    "tab-response-header": "Заголовки ответа",
+    "tab-response-body": "Тело ответа",
+    "event-sync": "Синхронизация репозиториев",
+    "event-ai-analysis": "ИИ-анализ",
+    "event-ai-search": "ИИ-поиск",
+    "event-github-api": "GitHub API",
+    "event-trending": "Обновление трендов",
+    "event-release": "Обновление релизов",
+    "event-fork": "Обновление форков",
+    "event-workflow": "Запуск workflow",
+    "event-backend-sync": "Синхронизация с сервером",
+    "event-webdav": "Резервная копия WebDAV",
+    "event-update": "Обновление приложения",
+    "event-store": "Хранилище данных",
+    "event-app": "Приложение",
+    "event-error": "Ошибка",
+    "event-other": "Другое"
   },
   "generalPanel": {
     "general-settings": "Общие настройки",
@@ -1611,5 +1653,9 @@
     "profile-conflict-webdav-warning": "Синхронизированная конфигурация WebDAV конфликтует с другим аккаунтом ({{account}}). Используйте отдельный подкаталог, чтобы избежать перезаписи резервных копий.",
     "profile-conflict-vector-warning": "Синхронизированный URL Worker векторного поиска конфликтует с другим аккаунтом ({{account}}). Используйте отдельный URL Worker для каждого аккаунта.",
     "dismiss": "Закрыть"
+  },
+  "appShell": {
+    "loading": "Загрузка…",
+    "sidebar-resizer": "Изменить ширину боковой панели"
   }
 }

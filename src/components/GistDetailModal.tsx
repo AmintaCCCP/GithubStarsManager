@@ -3,6 +3,7 @@
 
 
 import { useT } from '../i18n/useT';
+import { formatDate, formatNumber, parseValidDate } from '../i18n/format';
 import { Button } from './ui/button';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { highlightCode, highlightCodeSync } from '../lib/highlightCore';
@@ -143,6 +144,7 @@ const HighlightedCode: React.FC<HighlightedCodeProps> = ({ file, fetchRaw, onCon
 
 export const GistDetailModal: React.FC<GistDetailModalProps> = ({ gist, isOpen, onClose }) => {
   const updateGist = useAppStore(state => state.updateGist);
+  const language = useAppStore(state => state.language);
   const { fetchGistFileRaw } = useGistActions();
   const { toast } = useDialog();
   const [activeFilename, setActiveFilename] = useState<string>('');
@@ -212,6 +214,7 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({ gist, isOpen, 
   };
 
   if (!gist) return null;
+  const updatedAtDate = parseValidDate(gist.updated_at);
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={getGistTitle(gist)} maxWidth="max-w-5xl">
@@ -219,8 +222,12 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({ gist, isOpen, 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 text-label-sm text-tertiary tabular-nums">
             <span>{gist.owner?.login || t('gistDetailModal.unknown-owner')}</span>
-            <span className="mx-2">·</span>
-            <span>{t('gistDetailModal.updated')} {new Date(gist.updated_at).toLocaleString()}</span>
+            {updatedAtDate && (
+              <>
+                <span className="mx-2">·</span>
+                <span>{t('gistDetailModal.updated')} {formatDate(updatedAtDate, language, { dateStyle: 'medium', timeStyle: 'short' })}</span>
+              </>
+            )}
             <span className="mx-2">·</span>
             <span>{gist.public ? t('gistDetailModal.public') : t('gistDetailModal.secret')}</span>
           </div>
@@ -281,7 +288,7 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({ gist, isOpen, 
               <div className="min-w-0">
                 <div className="truncate text-label font-medium text-foreground">{activeFile.filename}</div>
                 <div className="text-label-sm text-tertiary tabular-nums">
-                  {activeFile.language || inferGistCodeLanguage(activeFile.filename)} · {activeFile.size.toLocaleString()} bytes
+                  {activeFile.language || inferGistCodeLanguage(activeFile.filename)} · {formatNumber(activeFile.size, language)} bytes
                   {activeFile.truncated ? ` · ${t('gistDetailModal.content-truncated')}` : ''}
                 </div>
               </div>

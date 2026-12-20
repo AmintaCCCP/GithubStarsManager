@@ -66,6 +66,8 @@
     "hide-credential": "إخفاء بيانات الاعتماد",
     "token-permissions-fine-warning-summary": "الرموز الدقيقة تحدّ من التمييز بنجمة وقوائم النجوم.",
     "token-permissions-switch-to-classic-short": "التبديل إلى الكلاسيكي",
-    "token-permissions-details": "التفاصيل"
+    "token-permissions-details": "التفاصيل",
+    "github-personal-access-token": "رمز الوصول الشخصي لـ GitHub",
+    "api-key": "مفتاح API"
   }
 }

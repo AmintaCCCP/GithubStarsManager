@@ -93,7 +93,15 @@
     "unlock-categories": "Kategorien freischalten",
     "bulk-restore": "Batch-Wiederherstellung",
     "close-toolbar": "Symbolleiste schließen",
-    "click-again-to-confirm-v1": "Klicken Sie erneut, um zu bestätigen{{v1}}"
+    "click-again-to-confirm-v1": "Klicken Sie erneut, um zu bestätigen{{v1}}",
+    "action-unstar": "Stern entfernen",
+    "action-categorize": "Kategorisieren",
+    "action-ai-summary": "KI-Zusammenfassung",
+    "action-subscribe": "Releases abonnieren",
+    "action-unsubscribe": "Release-Abo beenden",
+    "action-lock-category": "Kategorien sperren",
+    "action-unlock-category": "Kategorien entsperren",
+    "action-restore": "Massenwiederherstellung"
   },
   "bulkCategorizeModal": {
     "categorization-failed": "Die Klassifizierung ist fehlgeschlagen",
@@ -289,7 +297,8 @@
     "loading-readme": "README wird geladen…",
     "default-readme": "Standard-README",
     "cycle-font-size": "Schriftgröße ändern",
-    "original": "Original"
+    "original": "Original",
+    "translate-to-target": "Auf Deutsch übersetzen"
   },
   "scrollToBottom": {
     "scroll-to-bottom": "nach unten scrollen"
@@ -536,6 +545,12 @@
     "confirm": "bestätigen",
     "cancel": "Stornieren"
   },
+  "modal": {
+    "unsaved-changes-title": "Ungespeicherte Änderungen verwerfen?",
+    "unsaved-changes-message": "Sie haben ungespeicherte Änderungen. Beim Schließen gehen diese verloren.",
+    "keep-editing": "Weiter bearbeiten",
+    "discard-changes": "Änderungen verwerfen"
+  },
   "useReadmeFetch": {
     "not-logged-in-and-backend-unavailable-cannot-loa": "Nicht angemeldet und Backend nicht verfügbar, README kann nicht geladen werden"
   },
@@ -741,7 +756,13 @@
     "ai-service-configurations": "KI-Dienstkonfiguration",
     "webdav-configurations": "WebDAV-Konfiguration",
     "release-subscriptions-sources-read-state": "Release-Abonnement, Quelle und Lesestatus",
-    "configure-webdav": "WebDAV konfigurieren"
+    "configure-webdav": "WebDAV konfigurieren",
+    "loading-snapshots": "Schnappschüsse werden geladen…",
+    "select-backup-snapshot": "Sicherungsschnappschuss auswählen",
+    "select-backup-snapshot-description": "Wählen Sie einen WebDAV-Schnappschuss zur Wiederherstellung. Dadurch werden Ihre aktuellen lokalen Daten ersetzt.",
+    "backup-snapshots-list": "Sicherungsschnappschüsse",
+    "cancel": "Abbrechen",
+    "restore-selected": "Auswahl wiederherstellen"
   },
   "categoryPanel": {
     "delete-custom-category": "Möchten Sie diese benutzerdefinierte Kategorie wirklich löschen?",
@@ -1020,7 +1041,28 @@
     "export-window-hour": "Letzte Stunde",
     "export-window-day": "Letzte 24 Stunden",
     "export-window-all": "Gesamter Zeitraum",
-    "network-ledger": "Netzwerkprotokoll"
+    "network-ledger": "Netzwerkprotokoll",
+    "tab-general": "Allgemein",
+    "tab-timing": "Laufzeit & Hinweise",
+    "tab-request-header": "Anfrage-Header",
+    "tab-request-body": "Anfrage-Body",
+    "tab-response-header": "Antwort-Header",
+    "tab-response-body": "Antwort-Body",
+    "event-sync": "Repos synchronisieren",
+    "event-ai-analysis": "KI-Analyse",
+    "event-ai-search": "KI-Suche",
+    "event-github-api": "GitHub API",
+    "event-trending": "Trends aktualisieren",
+    "event-release": "Releases aktualisieren",
+    "event-fork": "Forks aktualisieren",
+    "event-workflow": "Workflow ausführen",
+    "event-backend-sync": "Backend-Synchronisierung",
+    "event-webdav": "WebDAV-Sicherung",
+    "event-update": "App-Aktualisierung",
+    "event-store": "Datenspeicher",
+    "event-app": "Anwendung",
+    "event-error": "Fehler",
+    "event-other": "Sonstiges"
   },
   "generalPanel": {
     "general-settings": "Allgemeine Einstellungen",
@@ -1611,5 +1653,9 @@
     "profile-conflict-webdav-warning": "Die synchronisierte WebDAV-Konfiguration steht in Konflikt mit einem anderen Konto ({{account}}). Verwenden Sie ein eigenes Unterverzeichnis, um Überschreibungen zu vermeiden.",
     "profile-conflict-vector-warning": "Die synchronisierte Vector-Search-Worker-URL steht in Konflikt mit einem anderen Konto ({{account}}). Verwenden Sie pro Konto eine eigene Worker-URL.",
     "dismiss": "Schließen"
+  },
+  "appShell": {
+    "loading": "Wird geladen…",
+    "sidebar-resizer": "Seitenleiste in der Größe ändern"
   }
 }

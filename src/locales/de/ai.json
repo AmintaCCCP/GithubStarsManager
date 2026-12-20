@@ -1,1 +1,31 @@
-{}
+{
+  "connectionTest": {
+    "status": {
+      "400": "Ungültige Anfrage",
+      "401": "API-Schlüssel ungültig oder abgelaufen",
+      "403": "Zugriff verweigert – keine Berechtigung",
+      "404": "API-Endpunkt oder Modell nicht gefunden",
+      "408": "Zeitüberschreitung der Anfrage",
+      "429": "Ratenlimit überschritten",
+      "500": "Interner Serverfehler",
+      "502": "Ungültiges Gateway",
+      "503": "Dienst nicht verfügbar",
+      "504": "Gateway-Zeitüberschreitung",
+      "unknown": "Unbekannter Fehler"
+    },
+    "suggestion": {
+      "auth": "Bitte prüfen Sie, ob der API-Schlüssel korrekt oder abgelaufen ist",
+      "timeout": "Zeitüberschreitung; bitte später erneut versuchen oder Netzwerk prüfen",
+      "server": "Serverfehler; bitte später erneut versuchen oder Anbieter kontaktieren",
+      "unknown": "Bitte prüfen Sie API-Endpunkt, Modellname und Anfrageparameter"
+    },
+    "invalid-protocol": "Ungültiges Protokoll, bitte http:// oder https:// verwenden",
+    "success": "Verbindung erfolgreich",
+    "no-content": "Kein Inhalt empfangen",
+    "http-error": "HTTP {{statusCode}} – {{meaning}}\nVorschlag: {{suggestion}}",
+    "timeout": "Verbindungszeitüberschreitung ({{seconds}} s). Bitte prüfen: 1. Netzwerkverbindung 2. API-Endpunkt 3. Antwortzeit des Servers",
+    "network-failed": "Netzwerkverbindung fehlgeschlagen. Bitte prüfen: 1. Netzwerkverbindung 2. API-Endpunkt 3. Firewall- oder Proxy-Einstellungen",
+    "failed": "Verbindung fehlgeschlagen: {{error}}\nBitte prüfen Sie API-Endpunkt, API-Schlüssel und Modellnamen",
+    "unknown-error": "Unbekannter Fehler"
+  }
+}

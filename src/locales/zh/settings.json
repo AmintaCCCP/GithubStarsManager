@@ -26,7 +26,8 @@
     "no-backup-files-found": "未找到备份文件。",
     "backup-file-is-empty-cannot-restore": "备份文件内容为空，无法恢复。",
     "data-restored-from-backup-repositories-v1-releas": "已从备份恢复数据：仓库 {{v1}}，发布 {{v2}}，自定义分类 {{v3}}。",
-    "restore-failed": "恢复失败"
+    "restore-failed": "恢复失败",
+    "restoring-snapshot-will-overwrite-all-current-data": "恢复快照“{{snapshot}}”将覆盖当前所有本地数据，确定继续吗？"
   },
   "useDesktopActions": {
     "load-failed": "加载失败",

@@ -1,1 +1,31 @@
-{}
+{
+  "connectionTest": {
+    "status": {
+      "400": "Solicitud incorrecta",
+      "401": "Clave de API inválida o expirada",
+      "403": "Prohibido: sin permisos de acceso",
+      "404": "Punto de conexión de API o modelo no encontrado",
+      "408": "Tiempo de espera de solicitud agotado",
+      "429": "Límite de velocidad excedido",
+      "500": "Error interno del servidor",
+      "502": "Puerta de enlace incorrecta",
+      "503": "Servicio no disponible",
+      "504": "Tiempo de espera de la puerta de enlace agotado",
+      "unknown": "Error desconocido"
+    },
+    "suggestion": {
+      "auth": "Comprueba si la clave de API es correcta o si ha expirado",
+      "timeout": "Tiempo de espera agotado; vuelve a intentarlo más tarde o revisa tu conexión",
+      "server": "Error del servidor; vuelve a intentarlo más tarde o contacta al proveedor",
+      "unknown": "Comprueba el punto de conexión de la API, el nombre del modelo y los parámetros"
+    },
+    "invalid-protocol": "Protocolo inválido, utiliza http:// o https://",
+    "success": "Conexión exitosa",
+    "no-content": "No se recibió contenido",
+    "http-error": "HTTP {{statusCode}} - {{meaning}}\nSugerencia: {{suggestion}}",
+    "timeout": "Tiempo de espera agotado ({{seconds}} s). Comprueba: 1. Conexión de red 2. Punto de conexión de API 3. Tiempo de respuesta del servidor",
+    "network-failed": "Error de conexión de red. Comprueba: 1. Conexión de red 2. Punto de conexión de API 3. Cortafuegos o proxy",
+    "failed": "Error de conexión: {{error}}\nComprueba el punto de conexión de API, la clave de API y el nombre del modelo",
+    "unknown-error": "Error desconocido"
+  }
+}

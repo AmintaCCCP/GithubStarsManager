@@ -74,6 +74,13 @@ export const getIntlLocale = (language: AppLanguage): string => languageDefiniti
 export const formatNumber = (value: number, language: AppLanguage): string =>
   value.toLocaleString(getIntlLocale(language));
 
+/** 将日期输入解析为有效 Date，缺失、空串或非法值时返回 null，避免 Intl.DateTimeFormat 抛出 RangeError。 */
+export const parseValidDate = (value: Date | number | string | null | undefined): Date | null => {
+  if (value === null || value === undefined || value === '') return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+};
+
 /** 按当前语言格式化日期（替代无 locale 的裸 toLocaleDateString）。 */
 export const formatDate = (
   date: Date | number,

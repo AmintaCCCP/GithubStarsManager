@@ -33,16 +33,14 @@ interface MenuManagementPanelProps {
 
 const MENU_META: Record<HeaderMenuId, {
   icon: React.ComponentType<{ className?: string }>;
-  labelZh: string;
-  labelEn: string;
   canHide: boolean;
 }> = {
-  repositories: { icon: FolderGit2, labelZh: '仓库', labelEn: 'Repositories', canHide: false },
-  gists: { icon: FileCode2, labelZh: 'Gist', labelEn: 'Gist', canHide: true },
-  releases: { icon: Calendar, labelZh: '发布', labelEn: 'Releases', canHide: true },
-  forks: { icon: GitFork, labelZh: '复刻', labelEn: 'Forks', canHide: true },
-  subscription: { icon: Compass, labelZh: '发现', labelEn: 'Discover', canHide: true },
-  settings: { icon: Settings, labelZh: '设置', labelEn: 'Settings', canHide: false },
+  repositories: { icon: FolderGit2, canHide: false },
+  gists: { icon: FileCode2, canHide: true },
+  releases: { icon: Calendar, canHide: true },
+  forks: { icon: GitFork, canHide: true },
+  subscription: { icon: Compass, canHide: true },
+  settings: { icon: Settings, canHide: false },
 };
 
 export const MenuManagementPanel: React.FC<MenuManagementPanelProps> = ({ t }) => {
@@ -125,6 +123,7 @@ export const MenuManagementPanel: React.FC<MenuManagementPanelProps> = ({ t }) =
           {sortedConfig.map((item, index) => {
             const meta = MENU_META[item.id];
             const Icon = meta.icon;
+            const menuLabel = t(`header.menu-${item.id}`);
             const isDragging = dragIndex === index;
             const isDragOver = dragOverIndex === index;
 
@@ -146,7 +145,7 @@ export const MenuManagementPanel: React.FC<MenuManagementPanelProps> = ({ t }) =
                   <GripVertical className="size-4 shrink-0 text-tertiary" />
                   <Icon className="size-4 shrink-0 text-tertiary" />
                   <span className="flex min-w-0 flex-1 items-center gap-1.5 text-label font-medium text-foreground">
-                    <span className="truncate">{t(`header.menu-${item.id}`)}</span>
+                    <span className="truncate">{menuLabel}</span>
                     {!meta.canHide && (
                       <span
                         className="shrink-0 text-tertiary"
@@ -165,7 +164,7 @@ export const MenuManagementPanel: React.FC<MenuManagementPanelProps> = ({ t }) =
                       onClick={() => handleMoveUp(index)}
                       disabled={index === 0}
                       title={t('menuManagementPanel.move-up')}
-                      aria-label={t('menuManagementPanel.move-v1-up', { v1: meta.labelZh })}
+                      aria-label={t('menuManagementPanel.move-v1-up', { v1: menuLabel })}
                     >
                       <ChevronUp className="size-3.5 text-secondary" />
                     </Button>
@@ -176,7 +175,7 @@ export const MenuManagementPanel: React.FC<MenuManagementPanelProps> = ({ t }) =
                       onClick={() => handleMoveDown(index)}
                       disabled={index === sortedConfig.length - 1}
                       title={t('menuManagementPanel.move-down')}
-                      aria-label={t('menuManagementPanel.move-v1-down', { v1: meta.labelZh })}
+                      aria-label={t('menuManagementPanel.move-v1-down', { v1: menuLabel })}
                     >
                       <ChevronDown className="size-3.5 text-secondary" />
                     </Button>
@@ -187,7 +186,7 @@ export const MenuManagementPanel: React.FC<MenuManagementPanelProps> = ({ t }) =
                     onCheckedChange={() => handleToggle(item.id)}
                     disabled={!meta.canHide}
                     title={!meta.canHide ? t('menuManagementPanel.this-menu-cannot-be-hidden') : undefined}
-                    aria-label={t('menuManagementPanel.toggle-v1-visibility', { v1: meta.labelZh })}
+                    aria-label={t('menuManagementPanel.toggle-v1-visibility', { v1: menuLabel })}
                   />
                 </div>
               </React.Fragment>

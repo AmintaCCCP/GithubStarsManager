@@ -273,3 +273,41 @@ test('zh-TW values that copy Simplified Chinese fail on new phrases', () =>
     assert.equal(blocked.code, 1);
     assert.match(blocked.stderr, /Simplified Chinese/);
   }));
+
+test('newly added language === zh branch in src/components/ fails the gate', () =>
+  withRepo((root) => {
+    fs.writeFileSync(
+      path.join(root, 'src', 'components', 'Hello.tsx'),
+      "export const Hello = ({ language }: { language: string }) => <span>{language === 'zh' ? 'A' : 'B'}</span>;\n",
+    );
+    git(root, ['add', '.']);
+    git(root, ['commit', '-m', 'binary zh check']);
+    const blocked = runScript(root, ['--base', 'HEAD~1', '--head', 'HEAD']);
+    assert.equal(blocked.code, 1, blocked.stderr);
+    assert.match(blocked.stderr, /binary language === 'zh' check/);
+  }));
+
+test('direct date-fns/locale imports and bare toLocaleString fail outside src/i18n/ but are allowed inside src/i18n/', () =>
+  withRepo((root) => {
+    fs.writeFileSync(
+      path.join(root, 'src', 'components', 'DateBox.tsx'),
+      "import { zhCN } from 'date-fns/locale/zh-CN';\nexport const DateBox = ({ d }: { d: Date }) => <span title={String(zhCN)}>{d.toLocaleString()}</span>;\n",
+    );
+    git(root, ['add', '.']);
+    git(root, ['commit', '-m', 'direct locale and bare toLocaleString']);
+    const blocked = runScript(root, ['--base', 'HEAD~1', '--head', 'HEAD']);
+    assert.equal(blocked.code, 1, blocked.stderr);
+    assert.match(blocked.stderr, /direct date-fns\/locale import/);
+    assert.match(blocked.stderr, /bare \.toLocaleString\(\) call/);
+
+    fs.rmSync(path.join(root, 'src', 'components', 'DateBox.tsx'));
+    fs.mkdirSync(path.join(root, 'src', 'i18n'), { recursive: true });
+    fs.writeFileSync(
+      path.join(root, 'src', 'i18n', 'customAdapter.ts'),
+      "import { zhCN } from 'date-fns/locale/zh-CN';\nexport const fmt = (d: Date, language: string) => (language === 'zh' ? d.toLocaleString() : String(zhCN));\n",
+    );
+    git(root, ['add', '.']);
+    git(root, ['commit', '-m', 'allow inside src/i18n']);
+    const allowed = runScript(root, ['--base', 'HEAD~2', '--head', 'HEAD']);
+    assert.equal(allowed.code, 0, allowed.stderr);
+  }));

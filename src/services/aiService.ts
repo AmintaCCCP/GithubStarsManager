@@ -7,6 +7,7 @@ import { deriveRepositoryHealthSnapshot } from '../utils/repositoryHealth';
 import { isLocalOrLanHost } from '../utils/lanAddress';
 import { logger } from './logger';
 import { getOutputLanguageDirective } from '../i18n/aiLanguage';
+import { makeT } from '../i18n/useT';
 import type { GradedRerankResult, RelevanceGrade, VectorQueryAnalysis } from './vectorSearchPipeline';
 import { deriveRepoKind } from './crossEncoderReranker';
 
@@ -403,19 +404,20 @@ function extractFullTextFromResponse(apiType: AIApiType, data: unknown): string 
 }
 
 function getStatusCodeMeaning(statusCode: number, language: string): string {
-  const meanings: Record<number, { zh: string; en: string }> = {
-    400: { zh: '请求参数错误', en: 'Bad Request' },
-    401: { zh: 'API密钥无效或已过期', en: 'Invalid or expired API key' },
-    403: { zh: '没有权限访问该资源', en: 'Forbidden - no permission' },
-    404: { zh: 'API端点或模型不存在', en: 'API endpoint or model not found' },
-    408: { zh: '请求超时', en: 'Request timeout' },
-    429: { zh: '请求过于频繁，已达到速率限制', en: 'Rate limit exceeded' },
-    500: { zh: '服务器内部错误', en: 'Internal server error' },
-    502: { zh: '网关错误，服务器暂时不可用', en: 'Bad Gateway' },
-    503: { zh: '服务暂时不可用，请稍后重试', en: 'Service unavailable' },
-    504: { zh: '网关超时', en: 'Gateway timeout' },
-  };
-  return meanings[statusCode]?.[language as 'zh' | 'en'] || (language === 'zh' ? '未知错误' : 'Unknown error');
+  const t = makeT(language, 'ai');
+  switch (statusCode) {
+    case 400: return t('connectionTest.status.400');
+    case 401: return t('connectionTest.status.401');
+    case 403: return t('connectionTest.status.403');
+    case 404: return t('connectionTest.status.404');
+    case 408: return t('connectionTest.status.408');
+    case 429: return t('connectionTest.status.429');
+    case 500: return t('connectionTest.status.500');
+    case 502: return t('connectionTest.status.502');
+    case 503: return t('connectionTest.status.503');
+    case 504: return t('connectionTest.status.504');
+    default: return t('connectionTest.status.unknown');
+  }
 }
 
 function getErrorTypeFromStatus(statusCode: number): ConnectionTestResult['errorType'] {
@@ -2286,6 +2288,7 @@ ${repoInfo}${outputLanguageDirective ? `\n\n${outputLanguageDirective}` : ''}
 
   async testConnection(): Promise<ConnectionTestResult> {
     const timeoutMs = 30000;
+    const t = makeT(this.language, 'ai');
 
     try {
       const base = new URL(this.config.baseUrl);
@@ -2293,9 +2296,7 @@ ${repoInfo}${outputLanguageDirective ? `\n\n${outputLanguageDirective}` : ''}
         return {
           success: false,
           errorType: 'unknown',
-          message: this.language === 'zh'
-            ? '无效的协议，请使用 http:// 或 https://'
-            : 'Invalid protocol, please use http:// or https://',
+          message: t('connectionTest.invalid-protocol'),
         };
       }
 
@@ -2312,13 +2313,13 @@ ${repoInfo}${outputLanguageDirective ? `\n\n${outputLanguageDirective}` : ''}
         if (content) {
           return {
             success: true,
-            message: this.language === 'zh' ? '连接成功' : 'Connection successful',
+            message: t('connectionTest.success'),
           };
         }
         return {
           success: false,
           errorType: 'unknown',
-          message: this.language === 'zh' ? '未收到响应内容' : 'No content received',
+          message: t('connectionTest.no-content'),
         };
       } finally {
         clearTimeout(timeoutId);
@@ -2327,36 +2328,26 @@ ${repoInfo}${outputLanguageDirective ? `\n\n${outputLanguageDirective}` : ''}
       const err = error as Error;
       const errorMessage = err.message || '';
 
+      const getSuggestion = (errorType: NonNullable<ConnectionTestResult['errorType']>): string => {
+        switch (errorType) {
+          case 'auth': return t('connectionTest.suggestion.auth');
+          case 'timeout': return t('connectionTest.suggestion.timeout');
+          case 'server': return t('connectionTest.suggestion.server');
+          default: return t('connectionTest.suggestion.unknown');
+        }
+      };
+
       const statusFailure = (statusCode: number) => {
         const meaning = getStatusCodeMeaning(statusCode, this.language);
         const errorType = getErrorTypeFromStatus(statusCode) ?? 'unknown';
-        const suggestions: Record<string, { zh: string; en: string }> = {
-          auth: {
-            zh: '请检查 API 密钥是否正确，或密钥是否已过期',
-            en: 'Please check if the API key is correct or expired',
-          },
-          timeout: {
-            zh: '请求超时，请稍后重试或检查网络连接',
-            en: 'Request timeout, please retry later or check network',
-          },
-          server: {
-            zh: '服务器端错误，请稍后重试或联系服务提供商',
-            en: 'Server error, please retry later or contact provider',
-          },
-          unknown: {
-            zh: '请检查 API 端点、模型名称和请求参数是否正确',
-            en: 'Please check API endpoint, model name and request parameters',
-          },
-        };
+        const suggestion = getSuggestion(errorType);
 
         return {
           success: false,
           statusCode,
           statusText: meaning,
           errorType,
-          message: this.language === 'zh'
-            ? `HTTP ${statusCode} - ${meaning}\n建议：${suggestions[errorType].zh}`
-            : `HTTP ${statusCode} - ${meaning}\nSuggestion: ${suggestions[errorType].en}`,
+          message: t('connectionTest.http-error', { statusCode, meaning, suggestion }),
         };
       };
 
@@ -2370,9 +2361,7 @@ ${repoInfo}${outputLanguageDirective ? `\n\n${outputLanguageDirective}` : ''}
         return {
           success: false,
           errorType: 'timeout',
-          message: this.language === 'zh'
-            ? `连接超时（${timeoutMs / 1000}秒）。请检查：1. 网络连接是否正常 2. API端点是否正确 3. 服务器是否响应缓慢`
-            : `Connection timeout (${timeoutMs / 1000}s). Please check: 1. Network connection 2. API endpoint 3. Server response time`,
+          message: t('connectionTest.timeout', { seconds: timeoutMs / 1000 }),
         };
       }
 
@@ -2381,9 +2370,7 @@ ${repoInfo}${outputLanguageDirective ? `\n\n${outputLanguageDirective}` : ''}
         return {
           success: false,
           errorType: 'network',
-          message: this.language === 'zh'
-            ? '网络连接失败。请检查：1. 网络连接是否正常 2. API端点地址是否正确 3. 防火墙或代理设置'
-            : 'Network connection failed. Please check: 1. Network connection 2. API endpoint 3. Firewall or proxy settings',
+          message: t('connectionTest.network-failed'),
         };
       }
 
@@ -2397,9 +2384,7 @@ ${repoInfo}${outputLanguageDirective ? `\n\n${outputLanguageDirective}` : ''}
       return {
         success: false,
         errorType: 'unknown',
-        message: this.language === 'zh'
-          ? `连接失败：${errorMessage || '未知错误'}\n请检查 API 端点、API 密钥和模型名称是否正确`
-          : `Connection failed: ${errorMessage || 'Unknown error'}\nPlease check API endpoint, API key and model name`,
+        message: t('connectionTest.failed', { error: errorMessage || t('connectionTest.unknown-error') }),
       };
     }
   }

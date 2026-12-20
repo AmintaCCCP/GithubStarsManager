@@ -93,7 +93,15 @@
     "unlock-categories": "カテゴリのロックを解除する",
     "bulk-restore": "バッチ復元",
     "close-toolbar": "ツールバーを閉じる",
-    "click-again-to-confirm-v1": "もう一度クリックして確認します{{v1}}"
+    "click-again-to-confirm-v1": "もう一度クリックして確認します{{v1}}",
+    "action-unstar": "スターを解除",
+    "action-categorize": "一括分類",
+    "action-ai-summary": "AI 要約",
+    "action-subscribe": "リリースを購読",
+    "action-unsubscribe": "リリース購読を解除",
+    "action-lock-category": "カテゴリをロック",
+    "action-unlock-category": "カテゴリのロック解除",
+    "action-restore": "一括復元"
   },
   "bulkCategorizeModal": {
     "categorization-failed": "分類に失敗しました",
@@ -289,7 +297,8 @@
     "failed-to-load-selected-readme-please-try-again": "選択した README をロードできませんでした。後でもう一度お試しください。",
     "loading-readme": "READMEを読み込み中…",
     "default-readme": "デフォルトの README",
-    "cycle-font-size": "フォントサイズを切り替える"
+    "cycle-font-size": "フォントサイズを切り替える",
+    "translate-to-target": "日本語に翻訳"
   },
   "scrollToBottom": {
     "scroll-to-bottom": "一番下までスクロールする"
@@ -536,6 +545,12 @@
     "confirm": "確認する",
     "cancel": "キャンセル"
   },
+  "modal": {
+    "unsaved-changes-title": "未保存の変更を破棄しますか？",
+    "unsaved-changes-message": "未保存の変更があります。今閉じると変更内容は失われます。",
+    "keep-editing": "編集を続ける",
+    "discard-changes": "変更を破棄"
+  },
   "useReadmeFetch": {
     "not-logged-in-and-backend-unavailable-cannot-loa": "ログインしておらず、バックエンドが利用できないため、README をロードできません"
   },
@@ -741,7 +756,13 @@
     "ai-service-configurations": "AIサービス構成",
     "webdav-configurations": "WebDAV設定",
     "release-subscriptions-sources-read-state": "リリースサブスクリプション、ソースおよび読み取りステータス",
-    "configure-webdav": "WebDAV を設定"
+    "configure-webdav": "WebDAV を設定",
+    "loading-snapshots": "スナップショットを読み込み中…",
+    "select-backup-snapshot": "バックアップスナップショットを選択",
+    "select-backup-snapshot-description": "復元する WebDAV スナップショットを選択してください。復元すると現在のローカルデータが置き換えられます。",
+    "backup-snapshots-list": "バックアップスナップショット一覧",
+    "cancel": "キャンセル",
+    "restore-selected": "選択したスナップショットを復元"
   },
   "categoryPanel": {
     "delete-custom-category": "このカスタム カテゴリを削除してもよろしいですか?",
@@ -1020,7 +1041,28 @@
     "export-window-hour": "直近1時間",
     "export-window-day": "直近24時間",
     "export-window-all": "全期間",
-    "network-ledger": "ネットワークログ"
+    "network-ledger": "ネットワークログ",
+    "tab-general": "概要",
+    "tab-timing": "所要時間とメモ",
+    "tab-request-header": "リクエストヘッダー",
+    "tab-request-body": "リクエストボディ",
+    "tab-response-header": "レスポンスヘッダー",
+    "tab-response-body": "レスポンスボディ",
+    "event-sync": "リポジトリ同期",
+    "event-ai-analysis": "AI 分析",
+    "event-ai-search": "AI 検索",
+    "event-github-api": "GitHub API",
+    "event-trending": "トレンド更新",
+    "event-release": "リリース更新",
+    "event-fork": "フォーク更新",
+    "event-workflow": "ワークフロー実行",
+    "event-backend-sync": "バックエンド同期",
+    "event-webdav": "WebDAV バックアップ",
+    "event-update": "アプリ更新",
+    "event-store": "データストア",
+    "event-app": "アプリ",
+    "event-error": "エラー",
+    "event-other": "その他"
   },
   "generalPanel": {
     "general-settings": "一般設定",
@@ -1611,5 +1653,9 @@
     "profile-conflict-webdav-warning": "同期された WebDAV 設定が他のアカウント（{{account}}）と競合しています。バックアップの上書きを防ぐため別のサブディレクトリを使用してください。",
     "profile-conflict-vector-warning": "同期されたベクトル検索 Worker URL が他のアカウント（{{account}}）と競合しています。アカウントごとに専用の Worker URL を使用してください。",
     "dismiss": "閉じる"
+  },
+  "appShell": {
+    "loading": "読み込み中…",
+    "sidebar-resizer": "サイドバーの幅を調整"
   }
 }

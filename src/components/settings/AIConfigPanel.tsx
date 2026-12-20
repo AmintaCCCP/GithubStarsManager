@@ -1,5 +1,6 @@
 
 import { TranslateFn } from '../../i18n/useT';
+import { resolvePromptTemplateLang } from '../../i18n/aiLanguage';
 import { i18n } from '../../i18n';
 import { Textarea } from '../ui/textarea';
 import { Input } from '../ui/input';
@@ -74,6 +75,20 @@ const DEFAULT_API_ENDPOINTS: Record<AIApiType, string> = {
   mimo: MIMO_PLAN_ENDPOINTS.api,
   'openai-compatible': '',
 };
+
+const createDefaultFormState = (): AIFormState => ({
+  name: '',
+  apiType: 'openai',
+  baseUrl: DEFAULT_API_ENDPOINTS.openai,
+  apiKey: '',
+  model: '',
+  customPrompt: '',
+  useCustomPrompt: false,
+  concurrency: 1,
+  reasoningEffort: '',
+  mimoPlan: 'api',
+  supportsToolCalls: false,
+});
 
 const AI_CACHE_RETENTION_LABEL_KEYS: Record<(typeof AI_CACHE_RETENTION_OPTIONS)[number], string> = {
   7: 'aIConfigPanel.cache-retention-7-days',
@@ -202,6 +217,12 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
   const [editingId, setEditingId] = useState<string | null>(null);
   // 弹窗没有 DialogTrigger，Radix 会把焦点丢到 body；关闭时还给打开它的按钮。
   const openerRef = useRef<HTMLElement | null>(null);
+  const showFormRef = useRef(showForm);
+  const resetOnCloseAutoFocusRef = useRef(false);
+
+  useEffect(() => {
+    showFormRef.current = showForm;
+  }, [showForm]);
   const [showCustomPrompt, setShowCustomPrompt] = useState(false);
   const [showDefaultPrompt, setShowDefaultPrompt] = useState(false);
   const [notification, setNotification] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
@@ -223,19 +244,8 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
     notificationTimerRef.current = setTimeout(() => setNotification(null), 3000);
   }, []);
 
-  const [form, setForm] = useState<AIFormState>({
-    name: '',
-    apiType: 'openai',
-    baseUrl: 'https://api.openai.com/v1',
-    apiKey: '',
-    model: '',
-    customPrompt: '',
-    useCustomPrompt: false,
-    concurrency: 1,
-    reasoningEffort: '',
-    mimoPlan: 'api',
-    supportsToolCalls: false,
-  });
+  const [form, setForm] = useState<AIFormState>(createDefaultFormState);
+  const [initialForm, setInitialForm] = useState<AIFormState>(createDefaultFormState);
 
   // Auto-fill baseUrl when API type changes
   const prevApiTypeRef = useRef<AIApiType>('openai');
@@ -268,19 +278,9 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
   }, [form.apiType, form.baseUrl, form.mimoPlan]);
 
   const resetForm = () => {
-    setForm({
-      name: '',
-      apiType: 'openai',
-      baseUrl: DEFAULT_API_ENDPOINTS.openai,
-      apiKey: '',
-      model: '',
-      customPrompt: '',
-      useCustomPrompt: false,
-      concurrency: 1,
-      reasoningEffort: '',
-      mimoPlan: 'api',
-      supportsToolCalls: false,
-    });
+    const defaults = createDefaultFormState();
+    setForm(defaults);
+    setInitialForm(defaults);
     setShowForm(false);
     setEditingId(null);
     setShowCustomPrompt(false);
@@ -332,6 +332,8 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
       };
       addAIConfig(config);
       if (!activeAIConfig) setActiveAIConfig(config.id);
+      resetOnCloseAutoFocusRef.current = false;
+      showFormRef.current = false;
       resetForm();
       if (sessionStorage.getItem('gsm:repository-chat-return')) {
         setCurrentView('repositories');
@@ -339,27 +341,45 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
       return;
     }
 
+    resetOnCloseAutoFocusRef.current = false;
+    showFormRef.current = false;
     resetForm();
   };
 
   const handleClose = () => {
-    const opener = openerRef.current;
-    if (opener?.isConnected) opener.focus();
-    resetForm();
+    resetOnCloseAutoFocusRef.current = true;
+    showFormRef.current = false;
+    setShowForm(false);
   };
 
   const handleCloseAutoFocus = (event: Event) => {
+    if (showFormRef.current) {
+      return;
+    }
+
     // 打开按钮已不在文档中时保留 Radix 默认行为，再清空表单。
-    if (openerRef.current?.isConnected) event.preventDefault();
-    handleClose();
+    const opener = openerRef.current;
+    openerRef.current = null;
+    const shouldReset = resetOnCloseAutoFocusRef.current;
+    resetOnCloseAutoFocusRef.current = false;
+
+    if (opener?.isConnected) {
+      event.preventDefault();
+      opener.focus();
+    }
+    if (shouldReset) {
+      resetForm();
+    }
   };
 
   const handleEdit = (config: AIConfig, opener: HTMLElement) => {
     openerRef.current = opener;
+    resetOnCloseAutoFocusRef.current = false;
+    showFormRef.current = true;
     // Sync ref to prevent auto-fill effect from overwriting loaded config
     prevApiTypeRef.current = config.apiType || 'openai';
     prevMimoPlanRef.current = config.mimoPlan || 'api';
-    setForm({
+    const loadedForm: AIFormState = {
       name: config.name,
       apiType: config.apiType || 'openai',
       baseUrl: config.baseUrl,
@@ -371,11 +391,30 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
       reasoningEffort: config.reasoningEffort || '',
       mimoPlan: config.mimoPlan || 'api',
       supportsToolCalls: config.supportsToolCalls || false,
-    });
+    };
+    setForm(loadedForm);
+    setInitialForm(loadedForm);
     setEditingId(config.id);
     setShowForm(true);
     setShowCustomPrompt(config.useCustomPrompt || false);
   };
+
+  const hasUnsavedChanges = useMemo(() => {
+    if (!showForm) return false;
+    return (
+      form.name !== initialForm.name ||
+      form.apiType !== initialForm.apiType ||
+      form.baseUrl !== initialForm.baseUrl ||
+      form.apiKey !== initialForm.apiKey ||
+      form.model !== initialForm.model ||
+      form.customPrompt !== initialForm.customPrompt ||
+      form.useCustomPrompt !== initialForm.useCustomPrompt ||
+      form.concurrency !== initialForm.concurrency ||
+      form.reasoningEffort !== initialForm.reasoningEffort ||
+      form.mimoPlan !== initialForm.mimoPlan ||
+      form.supportsToolCalls !== initialForm.supportsToolCalls
+    );
+  }, [showForm, form, initialForm]);
 
   const handleTest = (config: AIConfig) => testConfig(config);
 
@@ -400,7 +439,7 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
   };
 
   const defaultPrompt = useMemo(() => {
-    if (language === 'zh') {
+    if (resolvePromptTemplateLang(language) === 'zh') {
       return `请分析以下GitHub仓库信息，并只输出合法JSON对象。不要输出思考过程、Markdown、代码块标记、解释或任何额外文本。
 
 要求：
@@ -532,13 +571,14 @@ Repository information:
       <Modal
         isOpen={showForm}
         onClose={handleClose}
+        hasUnsavedChanges={hasUnsavedChanges}
         onCloseAutoFocus={handleCloseAutoFocus}
         title={editingId ? t('aIConfigPanel.edit-ai-configuration') : t('aIConfigPanel.add-ai-configuration')}
         maxWidth="max-w-3xl"
         scrollable
-        footer={(
+        footer={({ requestClose }) => (
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" size="md" onClick={resetForm}>
+            <Button type="button" variant="outline" size="md" onClick={requestClose}>
               <X className="size-4" />
               <span>{t('aIConfigPanel.cancel')}</span>
             </Button>
@@ -825,6 +865,8 @@ Repository information:
               size="sm"
               onClick={(event) => {
                 openerRef.current = event.currentTarget;
+                resetOnCloseAutoFocusRef.current = false;
+                showFormRef.current = true;
                 resetForm();
                 setShowForm(true);
               }}
