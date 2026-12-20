@@ -172,6 +172,20 @@ describe('tiered static JSON locale bundle loader', () => {
     expect(document.documentElement.dir).toBe('rtl');
   });
 
+  it('ignores unsupported or undefined language values without fetching or throwing', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const readSpy = vi.spyOn(desktopBridge, 'readLocaleBundle');
+
+    await ensureLanguageTierLoaded(undefined as unknown as 'en', 'core');
+    await ensureLanguageTierLoaded('invalid-lang' as unknown as 'en', 'deferred');
+    await changeAppLanguage(undefined as unknown as 'en');
+    await changeAppLanguage('invalid-lang' as unknown as 'en');
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(readSpy).not.toHaveBeenCalled();
+  });
+
   it('regression guard: src/i18n/index.ts never reintroduces import.meta.glob for locales and tiers partition I18N_NAMESPACES', () => {
     const currentDir = path.dirname(fileURLToPath(import.meta.url));
     const indexSource = fs.readFileSync(path.join(currentDir, 'index.ts'), 'utf-8');

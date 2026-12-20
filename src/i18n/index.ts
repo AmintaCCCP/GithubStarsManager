@@ -117,6 +117,9 @@ export async function ensureLanguageTierLoaded(
   language: AppLanguage,
   tier: LocaleTier,
 ): Promise<void> {
+  if (!isAppLanguage(language)) {
+    return;
+  }
   if (tier === 'deferred') {
     deferredTierNeeded = true;
   }
@@ -176,6 +179,9 @@ export async function changeAppLanguage(
   language: AppLanguage,
   options?: { includeDeferred?: boolean },
 ): Promise<void> {
+  if (!isAppLanguage(language)) {
+    return;
+  }
   const requestId = ++languageSwitchSeq;
   const shouldLoadDeferred = options?.includeDeferred ?? deferredTierNeeded;
   const requiredLoads: Array<Promise<unknown>> = [

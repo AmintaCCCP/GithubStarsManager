@@ -37,6 +37,7 @@ import { matchesCategory } from './utils/categoryUtils';
 
 const loadDeferredLocaleForActiveLanguage = () => {
   const activeLanguage = useAppStore.getState().language;
+  if (!activeLanguage) return Promise.resolve();
   return ensureLanguageTierLoaded(activeLanguage, 'deferred').catch((error) => {
     logger.warn('i18n', 'Failed to load deferred locale bundle', { activeLanguage, error });
   });
@@ -514,11 +515,14 @@ function App() {
   // Language side effect: zustand 的 language 是唯一事实源，这里只负责装载
   // 语言包、切换 i18next 并同步 <html lang>。
   useEffect(() => {
-    void changeAppLanguage(language);
+    if (!language) return;
+    void changeAppLanguage(language).catch((error) => {
+      logger.warn('i18n', 'Failed to change app language', { language, error });
+    });
   }, [language]);
 
   useEffect(() => {
-    if (currentView !== 'repositories') {
+    if (currentView !== 'repositories' && language) {
       void ensureLanguageTierLoaded(language, 'deferred').catch((error) => {
         logger.warn('i18n', 'Failed to load deferred locale bundle for view', {
           currentView,
