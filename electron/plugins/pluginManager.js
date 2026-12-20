@@ -141,6 +141,7 @@ function createPluginManager({
   pluginsRoot,
   statePath,
   runtimeFactory = createPluginRuntime,
+  storageFactory = createPluginStorage,
   runtimeTimeoutMs,
   dataRoot,
   logsRoot,
@@ -160,10 +161,31 @@ function createPluginManager({
   const resolvedLogsRoot = path.resolve(logsRoot || path.join(path.dirname(resolvedRoot), 'plugin-logs'));
   let state = stateStore.load();
   const runtimes = new Map();
+  const storages = new Map();
   const activations = new Map();
   const lifecycleQueues = new Map();
   let initialized = false;
   let scanCache = null;
+
+  function getPluginStorage(pluginId) {
+    let storage = storages.get(pluginId);
+    if (!storage) {
+      storage = storageFactory({ dataRoot: resolvedDataRoot, pluginId });
+      storages.set(pluginId, storage);
+    }
+    return storage;
+  }
+
+  async function flushAndEvictStorage(pluginId) {
+    const storage = storages.get(pluginId);
+    if (!storage) return;
+    storages.delete(pluginId);
+    try {
+      await storage.flush?.();
+    } catch {
+      // Best-effort flush during teardown so disable/uninstall/shutdown never abort cleanup.
+    }
+  }
 
   function saveState() {
     stateStore.save(state);
@@ -193,9 +215,10 @@ function createPluginManager({
     saveState();
   }
 
-  function failRuntime(pluginId, error) {
+  async function failRuntime(pluginId, error) {
     runtimes.get(pluginId)?.terminate();
     runtimes.delete(pluginId);
+    await flushAndEvictStorage(pluginId);
     recordError(pluginId, error);
   }
 
@@ -243,7 +266,7 @@ function createPluginManager({
     }
     try {
       const router = createCapabilityRouter({
-        storage: createPluginStorage({ dataRoot: resolvedDataRoot, pluginId: validated.pluginId }),
+        storage: getPluginStorage(validated.pluginId),
         logger: createMirroredPluginLogger(validated.pluginId),
         catalog,
         // 仅页面请求获得系统输出操作；Worker 侧 router 不注入，见 capabilityRouter。
@@ -267,7 +290,7 @@ function createPluginManager({
       const entryPath = path.join(resolvedRoot, plugin.directoryName, plugin.manifest.main);
       const permissions = plugin.manifest.permissions;
       const capabilityRouter = createCapabilityRouter({
-        storage: createPluginStorage({ dataRoot: resolvedDataRoot, pluginId }),
+        storage: getPluginStorage(pluginId),
         logger: createMirroredPluginLogger(pluginId),
         catalog,
       });
@@ -513,6 +536,7 @@ function createPluginManager({
           } finally {
             runtimes.delete(pluginId);
           }
+          await flushAndEvictStorage(pluginId);
           fs.renameSync(previousDirectory, backupDirectory);
           scanCache = null;
           const installed = this.installFromDirectory(sourceDirectory);
@@ -648,6 +672,7 @@ function createPluginManager({
           grantedPermissions: [...stateFor(pluginId).grantedPermissions],
         };
         saveState();
+        await flushAndEvictStorage(pluginId);
         return { success: true };
       });
     },
@@ -732,6 +757,7 @@ function createPluginManager({
       let dataRemoved = false;
       if (removePluginData) {
         try {
+          await flushAndEvictStorage(pluginId);
           const storageRemoved = removePluginStorage({ dataRoot: resolvedDataRoot, pluginId });
           const logsRemoved = removePluginLogs({ logsRoot: resolvedLogsRoot, pluginId });
           dataRemoved = storageRemoved && logsRemoved;
@@ -783,7 +809,7 @@ function createPluginManager({
         }
         return { success: true, result };
       } catch (error) {
-        failRuntime(validated.pluginId, error);
+        await failRuntime(validated.pluginId, error);
         return { success: false, error: safeError(error) };
       }
     },
@@ -813,7 +839,7 @@ function createPluginManager({
           }),
         };
       } catch (error) {
-        failRuntime(validated.pluginId, error);
+        await failRuntime(validated.pluginId, error);
         return { success: false, error: safeError(error) };
       }
     },
@@ -852,7 +878,7 @@ function createPluginManager({
           }),
         };
       } catch (error) {
-        failRuntime(validated.pluginId, error);
+        await failRuntime(validated.pluginId, error);
         return { success: false, error: safeError(error) };
       }
     },
@@ -907,13 +933,16 @@ function createPluginManager({
           result: { content: result.content, fileName, mimeType: contribution.mimeType },
         };
       } catch (error) {
-        failRuntime(validated.pluginId, error);
+        await failRuntime(validated.pluginId, error);
         return { success: false, error: safeError(error) };
       }
     },
-    shutdown() {
+    async shutdown() {
       for (const runtime of runtimes.values()) runtime.terminate();
       runtimes.clear();
+      const pendingStorages = Array.from(storages.values());
+      storages.clear();
+      await Promise.allSettled(pendingStorages.map((storage) => storage.flush?.()));
     },
   };
 }

@@ -21,7 +21,7 @@ const createTestApp = () => {
  * Mock DB 只记录 prepare 收到的 SQL 与每次 run 的参数，便于断言合并 UPSERT 的行为。
  */
 function captureStatements() {
-  const statements: { sql: string; params: unknown[][] }[] = [];
+  const statements: { sql: string; params: unknown[] }[] = [];
   const exec: Record<string, unknown> = {};
 
   const db = {
@@ -103,6 +103,54 @@ describe('PUT /api/releases merge upsert', () => {
     await request(createTestApp())
       .put('/api/releases')
       .send({ releases: [{ ...sampleRelease(), id: 0 }] })
+      .expect(400);
+  });
+});
+
+describe('POST /api/releases/batch-read', () => {
+  it('updates existing releases inside a transaction and reports missing IDs', async () => {
+    const existingIds = new Set([1, 2]);
+    const txSpy = vi.fn((fn: () => unknown) => fn);
+    const db = {
+      prepare: (sql: string) => ({
+        run: (nextIsRead: number, id: number) => {
+          if (sql.startsWith('UPDATE releases SET is_read')) {
+            return { changes: existingIds.has(id) ? 1 : 0, nextIsRead };
+          }
+          return { changes: 0 };
+        },
+        get: (id: number) => (existingIds.has(id) ? { 1: 1 } : undefined),
+        all: () => [],
+      }),
+      transaction: txSpy,
+    };
+    getDbMock.mockReturnValue(db);
+
+    const res = await request(createTestApp())
+      .post('/api/releases/batch-read')
+      .send({
+        updates: [
+          { id: 1, is_read: true },
+          { id: 2, is_read: false },
+          { id: 99, is_read: true },
+        ],
+      })
+      .expect(200);
+
+    expect(txSpy).toHaveBeenCalledTimes(1);
+    expect(res.body).toEqual({ updated: 2, missingIds: [99] });
+  });
+
+  it('rejects malformed batch-read payloads with HTTP 400', async () => {
+    captureStatements();
+    await request(createTestApp()).post('/api/releases/batch-read').send({}).expect(400);
+    await request(createTestApp())
+      .post('/api/releases/batch-read')
+      .send({ updates: [{ id: 0, is_read: true }] })
+      .expect(400);
+    await request(createTestApp())
+      .post('/api/releases/batch-read')
+      .send({ updates: [{ id: 1, is_read: 1 }] })
       .expect(400);
   });
 });
