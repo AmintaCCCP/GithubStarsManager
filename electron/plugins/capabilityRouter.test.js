@@ -176,3 +176,24 @@ test('routes shell.openExternal through the host operation with external:open pe
     capability: 'shell', operation: 'openExternal', args: { url: 'https://openai.com' },
   }), { code: 'PLUGIN_CAPABILITY_UNAVAILABLE' });
 });
+
+test('awaits async storage operations and propagates rejections to callers', async () => {
+  const router = createCapabilityRouter({
+    storage: {
+      get: async () => { throw Object.assign(new Error('read failed'), { code: 'STORAGE_READ_FAILED' }); },
+      set: async () => { throw Object.assign(new Error('quota exceeded'), { code: 'PLUGIN_STORAGE_QUOTA_EXCEEDED' }); },
+      delete: async () => { throw Object.assign(new Error('delete failed'), { code: 'STORAGE_DELETE_FAILED' }); },
+    },
+    logger: { log() {} },
+  });
+
+  await assert.rejects(router.handle(['storage'], {
+    capability: 'storage', operation: 'get', args: { key: 'k' },
+  }), { code: 'STORAGE_READ_FAILED' });
+  await assert.rejects(router.handle(['storage'], {
+    capability: 'storage', operation: 'set', args: { key: 'k', value: 1 },
+  }), { code: 'PLUGIN_STORAGE_QUOTA_EXCEEDED' });
+  await assert.rejects(router.handle(['storage'], {
+    capability: 'storage', operation: 'delete', args: { key: 'k' },
+  }), { code: 'STORAGE_DELETE_FAILED' });
+});

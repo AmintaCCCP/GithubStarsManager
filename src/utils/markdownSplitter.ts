@@ -45,22 +45,6 @@ const LANGUAGE_PATTERNS: { lang: DetectedLanguage; regex: RegExp }[] = [
   { lang: 'en', regex: /[a-zA-Z]/g },
 ];
 
-const LANGUAGE_NAMES: Record<DetectedLanguage, string> = {
-  zh: '中文',
-  en: 'English',
-  ja: '日本語',
-  ko: '한국어',
-  fr: 'Français',
-  de: 'Deutsch',
-  es: 'Español',
-  ru: 'Русский',
-  pt: 'Português',
-  unknown: 'Unknown',
-};
-
-export const getLanguageName = (lang: DetectedLanguage): string =>
-  LANGUAGE_NAMES[lang];
-
 export const detectLanguage = (content: string): DetectedLanguage => {
   const scores: { lang: DetectedLanguage; count: number }[] = [];
 
@@ -77,25 +61,6 @@ export const detectLanguage = (content: string): DetectedLanguage => {
   }
 
   return top.lang;
-};
-
-export const isEnglishText = (text: string): boolean => {
-  const trimmed = text.trim();
-  if (!trimmed) return true;
-
-  const latinChars = trimmed.match(/[a-zA-Z]/g);
-  const cyrillicChars = trimmed.match(/[\u0400-\u04FF]/g);
-  const cjkChars = trimmed.match(
-    /[\u4e00-\u9fa5\u3040-\u309F\u30A0-\u30FF\uAC00-\uD7AF\u1100-\u11FF]/g
-  );
-
-  const latinCount = latinChars ? latinChars.length : 0;
-  const nonLatinCount =
-    (cyrillicChars ? cyrillicChars.length : 0) +
-    (cjkChars ? cjkChars.length : 0);
-
-  if (latinCount === 0 && nonLatinCount === 0) return true;
-  return latinCount > nonLatinCount;
 };
 
 export const getTranslateDirection = (
