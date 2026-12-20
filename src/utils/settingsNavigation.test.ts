@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NAVIGATE_SETTINGS_TAB_EVENT, PENDING_SETTINGS_TAB_KEY } from '../hooks/useWebHashRouting';
 import { useAppStore } from '../store/useAppStore';
 import { navigateToSettingsTab } from './settingsNavigation';
+import { resolveSettingsTabTarget } from './webHashRoute';
 
 const mocks = vi.hoisted(() => ({
   setCurrentView: vi.fn(),
@@ -60,5 +61,10 @@ describe('navigateToSettingsTab', () => {
         detail: { tab: 'webdav' },
       }),
     );
+  });
+
+  it('uses tab ids that resolve to the consolidated AI and WebDAV settings sub-tabs', () => {
+    expect(resolveSettingsTabTarget('ai')).toEqual({ section: 'aiSearch', subTab: 'ai' });
+    expect(resolveSettingsTabTarget('webdav')).toEqual({ section: 'syncData', subTab: 'webdav' });
   });
 });

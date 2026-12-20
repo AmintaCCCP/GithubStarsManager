@@ -120,7 +120,7 @@ describe('useDiscoveryRepoActions.analyze', () => {
       id: 'ai-config',
       name: 'Broken',
       baseUrl: 'https://example.com/v1',
-      apiKey: 'ai-key',
+      apiKey: '',
       model: 'ai-model',
       apiKeyStatus: 'decrypt_failed',
     }];

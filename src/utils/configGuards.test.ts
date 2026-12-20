@@ -80,7 +80,7 @@ describe('requireActiveAIConfig', () => {
     (apiKeyStatus) => {
       const toast = vi.fn();
       const result = requireActiveAIConfig({
-        aiConfigs: [{ ...validAIConfig, apiKeyStatus }],
+        aiConfigs: [{ ...validAIConfig, apiKey: '', apiKeyStatus }],
         activeAIConfig: 'ai-1',
         toast,
         language: 'en',
@@ -103,10 +103,30 @@ describe('requireActiveAIConfig', () => {
     },
   );
 
+  it.each(['decrypt_failed', 'empty'] as const)(
+    'accepts a usable locally entered apiKey even when the synced apiKeyStatus is stale (%s)',
+    (apiKeyStatus) => {
+      const toast = vi.fn();
+      const config = { ...validAIConfig, apiKeyStatus };
+      const result = requireActiveAIConfig({
+        aiConfigs: [config],
+        activeAIConfig: 'ai-1',
+        toast,
+        language: 'en',
+      });
+
+      expect(result).toBe(config);
+      expect(toast).not.toHaveBeenCalled();
+    },
+  );
+
   it.each([
     { baseUrl: '' },
     { apiKey: '' },
     { model: '' },
+    { baseUrl: '   ' },
+    { apiKey: '\t' },
+    { model: ' \n ' },
   ])('emits an actionable error toast when required field is missing (%o)', (override) => {
     const toast = vi.fn();
     const result = requireActiveAIConfig({
@@ -139,6 +159,51 @@ describe('requireActiveWebDAVConfig', () => {
     const toast = vi.fn();
     const result = requireActiveWebDAVConfig({
       activeConfig: validWebDAVConfig,
+      toast,
+      language: 'en',
+    });
+
+    expect(result).toBe(validWebDAVConfig);
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { url: '' },
+    { username: '' },
+    { password: '' },
+    { path: '' },
+    { url: '   ' },
+    { username: ' \t ' },
+    { password: '  ' },
+    { path: '  ' },
+    { url: 'dav.example.com' },
+    { path: 'stars' },
+  ])('rejects an incomplete or malformed WebDAV config (%o)', (override) => {
+    const toast = vi.fn();
+    const result = requireActiveWebDAVConfig({
+      activeConfig: { ...validWebDAVConfig, ...override },
+      toast,
+      language: 'en',
+    });
+
+    expect(result).toBeNull();
+    expect(toast).toHaveBeenCalledWith(
+      'Please configure and activate WebDAV service first.',
+      'error',
+      expect.objectContaining({
+        action: expect.objectContaining({
+          label: 'Configure WebDAV',
+          onClick: expect.any(Function),
+        }),
+      }),
+    );
+  });
+
+  it('resolves the active config from the config list when no activeConfig object is passed', () => {
+    const toast = vi.fn();
+    const result = requireActiveWebDAVConfig({
+      webdavConfigs: [validWebDAVConfig],
+      activeWebDAVConfig: 'webdav-1',
       toast,
       language: 'en',
     });

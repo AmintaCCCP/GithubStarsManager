@@ -202,7 +202,7 @@ describe('useReleaseArtifactActions.generateSummary', () => {
       id: 'ai-config',
       name: 'Broken Key',
       baseUrl: 'https://example.com/v1',
-      apiKey: 'ai-key',
+      apiKey: '',
       model: 'ai-model',
       apiKeyStatus: 'decrypt_failed',
     }];

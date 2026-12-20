@@ -124,7 +124,7 @@ describe('useRepositoryAnalysisJob', () => {
         expectedMessage: 'AI服务的API密钥无法解密或为空，请在设置中重新输入并保存该配置。',
       },
       {
-        config: { id: 'ai-config', baseUrl: 'https://ai.example.com/v1', apiKey: 'ai-key', model: 'test-model', concurrency: 1, apiKeyStatus: 'decrypt_failed' as const },
+        config: { id: 'ai-config', baseUrl: 'https://ai.example.com/v1', apiKey: '', model: 'test-model', concurrency: 1, apiKeyStatus: 'decrypt_failed' as const },
         expectedMessage: 'AI服务的API密钥无法解密或为空，请在设置中重新输入并保存该配置。',
       },
       {

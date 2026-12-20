@@ -28,6 +28,23 @@ function resolveGuardLanguage(language?: string): string {
   return store?.language ?? getCurrentAppLanguage();
 }
 
+/** A config field is only usable when it contains non-whitespace text. */
+function hasText(value: string | null | undefined): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+/**
+ * Mirrors the requirements enforced when a WebDAV config is saved
+ * (`WebDAVService.validateConfig`) so a config that is present in the store but
+ * cannot actually connect is not treated as usable.
+ */
+function isUsableWebDAVConfig(config: WebDAVConfig): boolean {
+  if (!hasText(config.url) || !hasText(config.username) || !hasText(config.password) || !hasText(config.path)) {
+    return false;
+  }
+  return /^https?:\/\//i.test(config.url.trim()) && config.path.trim().startsWith('/');
+}
+
 /**
  * Validates that an active AI configuration exists, has a usable API key, and
  * has all required fields (`baseUrl`, `apiKey`, `model`). Emits an error toast
@@ -53,12 +70,20 @@ export function requireActiveAIConfig({
     return null;
   }
 
-  if (activeConfig.apiKeyStatus === 'decrypt_failed' || activeConfig.apiKeyStatus === 'empty') {
+  const baseUrl = activeConfig.baseUrl?.trim() ?? '';
+  const apiKey = activeConfig.apiKey?.trim() ?? '';
+  const model = activeConfig.model?.trim() ?? '';
+
+  // apiKeyStatus only describes the backend-synced secret. A non-empty local
+  // apiKey (e.g. just re-entered in Settings) takes precedence, matching the
+  // autoSync repair path; otherwise a stale decrypt_failed/empty status would
+  // keep blocking a configuration that is now usable.
+  if (!apiKey && (activeConfig.apiKeyStatus === 'decrypt_failed' || activeConfig.apiKeyStatus === 'empty')) {
     toast(t('configGuards.ai-key-invalid'), 'error', openAISettingsAction);
     return null;
   }
 
-  if (!activeConfig.baseUrl || !activeConfig.apiKey || !activeConfig.model) {
+  if (!baseUrl || !apiKey || !model) {
     toast(t('configGuards.ai-config-incomplete'), 'error', openAISettingsAction);
     return null;
   }
@@ -67,8 +92,9 @@ export function requireActiveAIConfig({
 }
 
 /**
- * Validates that an active WebDAV configuration exists. Emits an error toast
- * with a direct "Configure WebDAV" action button when missing.
+ * Validates that an active WebDAV configuration exists and has the fields the
+ * service needs to connect. Emits an error toast with a direct "Configure
+ * WebDAV" action button when missing or incomplete.
  */
 export function requireActiveWebDAVConfig({
   activeConfig,
@@ -78,7 +104,7 @@ export function requireActiveWebDAVConfig({
   language,
 }: RequireActiveWebDAVConfigParams): WebDAVConfig | null {
   const resolved = activeConfig ?? webdavConfigs?.find((config) => config.id === activeWebDAVConfig);
-  if (resolved) {
+  if (resolved && isUsableWebDAVConfig(resolved)) {
     return resolved;
   }
 
