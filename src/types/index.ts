@@ -719,6 +719,7 @@ export interface AppState {
   discoveryIsLoading: Record<DiscoveryChannelId, boolean>;
   discoveryIsLoadingMore: Record<DiscoveryChannelId, boolean>;
   discoveryLoadMoreError: Record<DiscoveryChannelId, string | null>;
+  discoveryHydrationState: Record<DiscoveryChannelId, DiscoveryHydrationState | null>;
   selectedDiscoveryChannel: DiscoveryChannelId;
   discoveryPlatform: DiscoveryPlatform;
   discoveryLanguage: ProgrammingLanguage;
@@ -915,17 +916,30 @@ export interface DiscoveryChannel {
   sourceKind?: ExternalFeedKind;
 }
 
+export type DiscoveryHydrationStatus = 'full' | 'partial' | 'degraded';
+
+export type DiscoveryHydrationReason = 'rate-limit' | 'api-error' | 'partial-error';
+
+export interface DiscoveryHydrationState {
+  status: DiscoveryHydrationStatus;
+  reason?: DiscoveryHydrationReason;
+}
+
 export interface PaginatedDiscoveryRepositories {
   repos: DiscoveryRepo[];
   hasMore: boolean;
   nextPageIndex: number;
   totalCount?: number;
+  hydrationStatus?: DiscoveryHydrationStatus;
+  hydrationReason?: DiscoveryHydrationReason;
 }
 
 export interface DiscoveryRepo extends Repository {
   rank: number;
   channel: DiscoveryChannelId;
   platform: DiscoveryPlatform;
+  /** Whether live GitHub API metadata was successfully hydrated (false when RSS fallback only). */
+  metadataHydrated?: boolean;
   /** 仅 weekly 频道：该仓库对应的周刊投稿 issue */
   weeklyIssue?: WeeklyIssueRef;
   /** 仅 x-tweet 频道：该仓库来源的推文 */

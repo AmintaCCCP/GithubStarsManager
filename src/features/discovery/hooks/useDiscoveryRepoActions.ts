@@ -11,6 +11,7 @@ import { useDialog } from '../../../hooks/useDialog';
 import { applyDiscoveryAnalysisFailure, applyDiscoveryAnalysisSuccess } from '../../repositories/application/discoveryRepoPatches';
 import { findIdentityMatch } from '../../../utils/repositoryIdentity';
 import { isArchivedRepository } from '../../../utils/repositoryHealth';
+import { requireActiveAIConfig } from '../../../utils/configGuards';
 
 export interface UseDiscoveryRepoActionsOptions {
   repo: DiscoveryRepo;
@@ -45,7 +46,6 @@ export const useDiscoveryRepoActions = ({ repo }: UseDiscoveryRepoActionsOptions
     activeAIConfig,
     language,
     customCategories,
-    repositories,
     updateDiscoveryRepo,
     addRepository,
     deleteRepository,
@@ -55,11 +55,25 @@ export const useDiscoveryRepoActions = ({ repo }: UseDiscoveryRepoActionsOptions
     activeAIConfig: state.activeAIConfig,
     language: state.language,
     customCategories: state.customCategories,
-    repositories: state.repositories,
     updateDiscoveryRepo: state.updateDiscoveryRepo,
     addRepository: state.addRepository,
     deleteRepository: state.deleteRepository,
   })));
+
+  // 检查仓库是否已在本地存在（已被Star）。
+  // 必须按 GitHub 身份判定（id 优先，合成 id 的名称兜底），不能只比 full_name：
+  // 旧仓库被改名/删除后，其旧名可能被另一个仓库复用，仅比名称会把后者误判为
+  // 已 Star，从而挡住用户 Star 它的操作。
+  // 仅订阅当前卡片命中的 id 与 archived 标量，避免任意无关仓库变更触发整页卡片重渲染。
+  const { matchedLocalRepoId, matchedLocalRepoArchived } = useAppStore(
+    useShallow((state) => {
+      const matched = findIdentityMatch(repo, state.repositories);
+      return {
+        matchedLocalRepoId: matched?.id,
+        matchedLocalRepoArchived: matched ? isArchivedRepository(matched) === true : false,
+      };
+    }),
+  );
 
   const { toast } = useDialog();
 
@@ -77,22 +91,14 @@ export const useDiscoveryRepoActions = ({ repo }: UseDiscoveryRepoActionsOptions
     };
   }, []);
 
-  // 检查仓库是否已在本地存在（已被Star）。
-  // 必须按 GitHub 身份判定（id 优先，合成 id 的名称兜底），不能只比 full_name：
-  // 旧仓库被改名/删除后，其旧名可能被另一个仓库复用，仅比名称会把后者误判为
-  // 已 Star，从而挡住用户 Star 它的操作。
-  const matchedLocalRepo = useMemo(
-    () => findIdentityMatch(repo, repositories),
-    [repositories, repo],
-  );
-  const isStarredComputed = matchedLocalRepo !== undefined;
+  const isStarredComputed = matchedLocalRepoId !== undefined;
   const isArchived = useMemo(() => {
     const repoArchived = isArchivedRepository(repo);
     if (repoArchived !== undefined) {
       return repoArchived;
     }
-    return matchedLocalRepo ? isArchivedRepository(matchedLocalRepo) === true : false;
-  }, [repo, matchedLocalRepo]);
+    return matchedLocalRepoArchived;
+  }, [repo, matchedLocalRepoArchived]);
 
   // 优先使用乐观状态，否则使用计算状态
   const isStarred = optimisticStarred !== null ? optimisticStarred : isStarredComputed;
@@ -121,7 +127,7 @@ export const useDiscoveryRepoActions = ({ repo }: UseDiscoveryRepoActionsOptions
       // 必须按 GitHub 身份定位待删记录：只比 full_name 会删错 ——
       // 旧仓库改名/删除后其旧名被另一个仓库复用时，命中的是旧记录，
       // 结果删掉无关记录而真正取消 Star 的那条仍留在库里。
-      const existingRepo = findIdentityMatch(repo, repositories);
+      const existingRepo = findIdentityMatch(repo, useAppStore.getState().repositories);
       if (existingRepo) {
         deleteRepository(existingRepo.id);
       }
@@ -143,7 +149,7 @@ export const useDiscoveryRepoActions = ({ repo }: UseDiscoveryRepoActionsOptions
     } finally {
       setIsStarring(false);
     }
-  }, [githubToken, isArchived, repo, repositories, deleteRepository, t, toast]);
+  }, [githubToken, isArchived, repo, deleteRepository, t, toast]);
 
   // 添加Star（取消Star路径由 View 确认 Modal 承担，不在本方法内）
   const star = useCallback(async (onStar?: (repo: DiscoveryRepo) => void) => {
@@ -198,19 +204,13 @@ export const useDiscoveryRepoActions = ({ repo }: UseDiscoveryRepoActionsOptions
       return;
     }
 
-    const activeConfig = aiConfigs.find(c => c.id === activeAIConfig);
+    const activeConfig = requireActiveAIConfig({
+      aiConfigs,
+      activeAIConfig,
+      toast,
+      language,
+    });
     if (!activeConfig) {
-      toast(t('useDiscoveryRepoActions.please-configure-ai-service-in-settings-first'), 'error');
-      return;
-    }
-
-    if (activeConfig.apiKeyStatus === 'decrypt_failed' || activeConfig.apiKeyStatus === 'empty') {
-      toast(t('useDiscoveryRepoActions.the-ai-service-api-key-could-not-be-decrypted-or'), 'error');
-      return;
-    }
-
-    if (!activeConfig.baseUrl || !activeConfig.apiKey || !activeConfig.model) {
-      toast(t('useDiscoveryRepoActions.ai-service-configuration-is-incomplete-please-ch'), 'error');
       return;
     }
 

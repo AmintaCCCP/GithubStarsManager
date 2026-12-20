@@ -354,10 +354,6 @@ export class EmbeddingClient {
 // VectorSearchService — 与 Cloudflare Worker 通信
 // ============================================================
 
-// Vectorize V2 限制：returnMetadata 返回 metadata 时 topK 上限为 50。
-// Worker /query 同样以 50 为 clamp 上限，此处保持一致，避免请求被静默截断。
-export const VECTORIZE_QUERY_TOPK_LIMIT = 50;
-
 export interface VectorizeVector {
   id: string;
   values: number[];

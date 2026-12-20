@@ -118,7 +118,10 @@
     "semantic-no-ai-config": "Aucun service IA configuré, retour à la recherche par mots-clés",
     "semantic-fallback-toast": "La sélection IA a échoué, résultats triés par correspondances lexicales",
     "semantic-empty-recall": "Aucun dépôt correspondant trouvé dans le code public, essayez des mots-clés techniques plus précis",
-    "semantic-empty-ai": "L'IA n'a trouvé aucun dépôt pertinent, reformulez ou ajoutez des mots-clés techniques"
+    "semantic-empty-ai": "L'IA n'a trouvé aucun dépôt pertinent, reformulez ou ajoutez des mots-clés techniques",
+    "hydration-degraded-rate-limit": "Impossible de charger les métadonnées GitHub en direct (limite de requêtes API atteinte). Les étoiles et descriptions sont masquées jusqu'à l'actualisation.",
+    "hydration-degraded-api-error": "Impossible de charger les métadonnées GitHub en direct. Les étoiles et descriptions sont masquées jusqu'à l'actualisation.",
+    "hydration-partial": "Certaines métadonnées GitHub n'ont pas pu être chargées. Les dépôts concernés masquent les étoiles et descriptions jusqu'à l'actualisation."
   },
   "weeklyIssueModal": {
     "submission-v1": "N° de contribution {{v1}}",

@@ -290,7 +290,8 @@
     "cancel": "キャンセル",
     "confirm-unstar-2": "キャンセルの確認",
     "are-you-sure-you-want-to-unstar-v1-this-will-rem": "スター「{{v1}}」をキャンセルしてもよろしいですか?これにより、GitHub コレクションからリポジトリが削除されます。",
-    "archived-star-disabled-hint": "このリポジトリはアーカイブ済みのため、GitHub により Star/Unstar 操作が制限されています"
+    "archived-star-disabled-hint": "このリポジトリはアーカイブ済みのため、GitHub により Star/Unstar 操作が制限されています",
+    "metadata-unavailable": "GitHub API に再接続するまでメタデータは利用できません"
   },
   "useReleaseTimelineActions": {
     "all-marked-as-read": "すべて既読としてマークされています",

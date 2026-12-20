@@ -740,7 +740,8 @@
     "custom-categories": "Custom categories",
     "ai-service-configurations": "AI service configurations",
     "webdav-configurations": "WebDAV configurations",
-    "release-subscriptions-sources-read-state": "Release subscriptions, sources & read state"
+    "release-subscriptions-sources-read-state": "Release subscriptions, sources & read state",
+    "configure-webdav": "Configure WebDAV"
   },
   "categoryPanel": {
     "delete-custom-category": "Delete Custom Category?",
@@ -1495,7 +1496,20 @@
     "platform-mac-linux": "macOS / Linux: In cloudflare-worker, run ./deploy.sh",
     "platform-windows": "Windows: In cloudflare-worker, double-click deploy.bat or run .\\deploy.ps1",
     "worker-url-conflict": "This Vectorize Worker URL is already used by account {{account}}. Please deploy an independent Vectorize Worker URL for this account.",
-    "worker-url-unsaved": "Save the Worker URL before building the index."
+    "worker-url-unsaved": "Save the Worker URL before building the index.",
+    "detected-dimensions-hint": "Detected {{dimensions}} dimensions from {{model}}",
+    "complete-setup-to-enable-indexing": "Complete setup to enable indexing",
+    "prereq-missing-api-url": "Missing API URL",
+    "prereq-missing-model-name": "Missing Model Name",
+    "prereq-missing-api-key": "Missing API Key",
+    "prereq-missing-worker-url": "Missing Worker URL",
+    "prereq-missing-auth-token": "Missing Auth Token",
+    "prereq-conflicting-worker-url": "Worker URL conflicts with account {{account}}",
+    "prereq-unsaved-changes": "Save unsaved changes",
+    "unsaved-changes": "Unsaved changes",
+    "all-changes-saved": "All changes saved",
+    "discard-changes": "Discard",
+    "save-changes": "Save Changes"
   },
   "webDAVPanel": {
     "webdav-configuration": "WebDAV Configuration",

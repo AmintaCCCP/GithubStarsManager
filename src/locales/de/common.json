@@ -16,5 +16,13 @@
     "failed-to-load-organizations-please-check-github": "Die Organisationsliste konnte nicht geladen werden. Bitte überprüfen Sie die GitHub-Token-Berechtigungen.",
     "batch-sync-completed": "Stapelsynchronisierung abgeschlossen: {{updated}} von {{total}} aktualisiert ({{failed}} fehlgeschlagen).",
     "batch-sync-cancelled": "Stapelsynchronisierung nach {{completed}} von {{total}} Repositories abgebrochen."
+  },
+  "configGuards": {
+    "ai-not-configured": "Bitte konfiguriere zuerst den KI-Dienst in den Einstellungen.",
+    "ai-key-invalid": "Der API-Schlüssel des KI-Dienstes konnte nicht entschlüsselt werden oder ist leer. Bitte gib ihn in den Einstellungen erneut ein und speichere ihn.",
+    "ai-config-incomplete": "Die Konfiguration des KI-Dienstes ist unvollständig. Bitte prüfe API-Endpunkt, API-Schlüssel und Modellname.",
+    "open-ai-settings": "KI-Einstellungen öffnen",
+    "webdav-not-configured": "Bitte konfiguriere und aktiviere zuerst den WebDAV-Dienst.",
+    "configure-webdav": "WebDAV konfigurieren"
   }
 }
