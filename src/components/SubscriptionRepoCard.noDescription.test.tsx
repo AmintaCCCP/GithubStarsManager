@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { SubscriptionRepoCard } from './SubscriptionRepoCard';
 import { TooltipProvider } from './ui/tooltip';
 import type { DiscoveryRepo } from '../types';
@@ -62,5 +62,35 @@ describe('SubscriptionRepoCard description placeholder', () => {
     render(<TooltipProvider><SubscriptionRepoCard repo={makeTrendingRepo({ description: 'a nice tool' })} /></TooltipProvider>);
     expect(screen.getByText('a nice tool')).toBeInTheDocument();
     expect(screen.queryByText('暂无描述')).not.toBeInTheDocument();
+  });
+
+  it('shows metadata-unavailable notice, hides zero star/fork counters, and renders owner monogram on avatar error for unhydrated repos', () => {
+    render(
+      <TooltipProvider>
+        <SubscriptionRepoCard
+          repo={makeTrendingRepo({
+            id: 0,
+            owner: { login: 'BitterSecurity', avatar_url: 'https://github.com/BitterSecurity.png' },
+            full_name: 'BitterSecurity/Decepticon',
+            description: null,
+            language: null,
+            stargazers_count: 0,
+            forks_count: 0,
+            forks: 0,
+            metadataHydrated: false,
+          })}
+        />
+      </TooltipProvider>,
+    );
+
+    expect(screen.getByText('在 GitHub API 恢复连接前元数据不可用')).toBeInTheDocument();
+    expect(screen.queryByText('暂无描述')).not.toBeInTheDocument();
+    expect(screen.queryByText('0')).not.toBeInTheDocument();
+
+    const avatarImg = screen.getByRole('img', { name: 'BitterSecurity' });
+    fireEvent.error(avatarImg);
+
+    expect(screen.queryByRole('img', { name: 'BitterSecurity' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('owner-avatar-monogram')).toHaveTextContent('B');
   });
 });

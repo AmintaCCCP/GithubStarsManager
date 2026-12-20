@@ -737,6 +737,7 @@
     "ai-service-configurations": "Конфигурация службы ИИ",
     "webdav-configurations": "Конфигурация WebDAV",
     "release-subscriptions-sources-read-state": "Освободить подписку, источник и статус чтения",
+    "configure-webdav": "Настроить WebDAV",
     "loading-snapshots": "Загрузка снимков…",
     "select-backup-snapshot": "Выберите снимок резервной копии",
     "select-backup-snapshot-description": "Выберите снимок WebDAV для восстановления. Восстановление заменит текущие локальные данные.",

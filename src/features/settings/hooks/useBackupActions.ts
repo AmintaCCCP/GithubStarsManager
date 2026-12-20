@@ -11,6 +11,7 @@ import {
   formatBackupFilename,
   type BackupSnapshot,
 } from '../application/backupSnapshots';
+import { requireActiveWebDAVConfig } from '../../../utils/configGuards';
 
 export interface BackupActions {
   activeConfig: WebDAVConfig | undefined;
@@ -70,8 +71,11 @@ export const useBackupActions = (): BackupActions => {
   );
 
   const backup = useCallback(async () => {
-    if (!activeConfig) {
-      toast(t('useBackupActions.please-configure-and-activate-webdav-service-fir'), 'error');
+    const resolvedConfig = requireActiveWebDAVConfig({
+      activeConfig,
+      toast,
+    });
+    if (!resolvedConfig) {
       return;
     }
     setIsBackingUp(true);
@@ -109,7 +113,7 @@ export const useBackupActions = (): BackupActions => {
         version: '1.2',
       };
       const filename = formatBackupFilename(now);
-      const success = await new WebDAVService(activeConfig).uploadFile(filename, JSON.stringify(backupData, null, 2));
+      const success = await new WebDAVService(resolvedConfig).uploadFile(filename, JSON.stringify(backupData, null, 2));
       if (success) {
         state.setLastBackup(nowIso);
         toast(t('useBackupActions.data-backup-successful'), 'success');
@@ -126,14 +130,17 @@ export const useBackupActions = (): BackupActions => {
   }, [activeConfig, state, t, toast]);
 
   const listSnapshots = useCallback(async (): Promise<BackupSnapshot[] | null> => {
-    if (!activeConfig) {
-      toast(t('useBackupActions.please-configure-and-activate-webdav-service-fir'), 'error');
+    const resolvedConfig = requireActiveWebDAVConfig({
+      activeConfig,
+      toast,
+    });
+    if (!resolvedConfig) {
       return null;
     }
 
     setIsLoadingSnapshots(true);
     try {
-      const service = new WebDAVService(activeConfig);
+      const service = new WebDAVService(resolvedConfig);
       const entries = await service.listFileEntries();
       const snapshots = buildBackupSnapshots(entries);
       if (snapshots.length === 0) {
@@ -154,8 +161,11 @@ export const useBackupActions = (): BackupActions => {
     snapshot: BackupSnapshot,
     displayTimestamp?: string,
   ): Promise<boolean> => {
-    if (!activeConfig) {
-      toast(t('useBackupActions.please-configure-and-activate-webdav-service-fir'), 'error');
+    const resolvedConfig = requireActiveWebDAVConfig({
+      activeConfig,
+      toast,
+    });
+    if (!resolvedConfig) {
       return false;
     }
 
@@ -171,7 +181,7 @@ export const useBackupActions = (): BackupActions => {
 
     setIsRestoring(true);
     try {
-      const service = new WebDAVService(activeConfig);
+      const service = new WebDAVService(resolvedConfig);
       const content = await service.downloadFile(snapshot.filename);
       if (!content) {
         toast(t('useBackupActions.backup-file-is-empty-cannot-restore'), 'error');

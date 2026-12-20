@@ -737,6 +737,7 @@
     "ai-service-configurations": "AIサービス構成",
     "webdav-configurations": "WebDAV設定",
     "release-subscriptions-sources-read-state": "リリースサブスクリプション、ソースおよび読み取りステータス",
+    "configure-webdav": "WebDAV を設定",
     "loading-snapshots": "スナップショットを読み込み中…",
     "select-backup-snapshot": "バックアップスナップショットを選択",
     "select-backup-snapshot-description": "復元する WebDAV スナップショットを選択してください。復元すると現在のローカルデータが置き換えられます。",
