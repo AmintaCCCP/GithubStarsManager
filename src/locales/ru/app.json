@@ -1491,7 +1491,20 @@
     "platform-mac-linux": "macOS / Linux: в cloudflare-worker запустите ./deploy.sh",
     "platform-windows": "Windows: в cloudflare-worker дважды щелкните deploy.bat или запустите .\\deploy.ps1",
     "worker-url-conflict": "Этот URL Vectorize Worker уже используется аккаунтом {{account}}. Разверните отдельный Vectorize Worker URL для этого аккаунта.",
-    "worker-url-unsaved": "Сохраните URL воркера перед построением индекса."
+    "worker-url-unsaved": "Сохраните URL воркера перед построением индекса.",
+    "detected-dimensions-hint": "Определено {{dimensions}} измерений для {{model}}",
+    "complete-setup-to-enable-indexing": "Завершите настройку, чтобы включить индексацию",
+    "prereq-missing-api-url": "Не указан URL API",
+    "prereq-missing-model-name": "Не указано название модели",
+    "prereq-missing-api-key": "Не указан API-ключ",
+    "prereq-missing-worker-url": "Не указан URL Worker",
+    "prereq-missing-auth-token": "Не указан токен авторизации",
+    "prereq-conflicting-worker-url": "URL Worker конфликтует с аккаунтом {{account}}",
+    "prereq-unsaved-changes": "Сохраните несохранённые изменения",
+    "unsaved-changes": "Есть несохранённые изменения",
+    "all-changes-saved": "Все изменения сохранены",
+    "discard-changes": "Отменить",
+    "save-changes": "Сохранить изменения"
   },
   "webDAVPanel": {
     "webdav-configuration": "Конфигурация WebDAV",

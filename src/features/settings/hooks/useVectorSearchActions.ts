@@ -37,14 +37,20 @@ export interface VectorIndexDraft extends EmbeddingDraft, VectorWorkerDraft {
   embedConcurrency?: number;
 }
 
+export interface EmbeddingTestResult {
+  success: boolean;
+  dimensions: number;
+  error?: string;
+}
+
 export interface VectorSearchActions {
   testingEmbedding: boolean;
-  embeddingTestResult: { success: boolean; dimensions: number; error?: string } | null;
+  embeddingTestResult: EmbeddingTestResult | null;
   testingWorker: boolean;
   workerTestResult: { success: boolean; vectorCount: number; dimensions: number; error?: string } | null;
   incrementalTargetCount: number;
   unindexedRepoCount: number;
-  testEmbedding: (draft: EmbeddingDraft) => Promise<void>;
+  testEmbedding: (draft: EmbeddingDraft) => Promise<EmbeddingTestResult>;
   testWorker: (draft: VectorWorkerDraft) => Promise<void>;
   rebuildIndex: (draft: VectorIndexDraft) => Promise<void>;
   incrementalIndex: (draft: VectorIndexDraft) => Promise<void>;
@@ -107,14 +113,21 @@ export const useVectorSearchActions = (): VectorSearchActions => {
     };
   }, [formatVersionChanged, state.repositories, state.vectorSearchConfig.enabled]);
 
-  const testEmbedding = useCallback(async (draft: EmbeddingDraft) => {
+  const testEmbedding = useCallback(async (draft: EmbeddingDraft): Promise<EmbeddingTestResult> => {
     setTestingEmbedding(true);
     setEmbeddingTestResult(null);
     try {
       const result = await new EmbeddingClient({ id: 'test', name: 'test', ...draft, isActive: true }).testConnection();
       setEmbeddingTestResult(result);
+      return result;
     } catch (reason) {
-      setEmbeddingTestResult({ success: false, dimensions: 0, error: reason instanceof Error ? reason.message : String(reason) });
+      const failedResult: EmbeddingTestResult = {
+        success: false,
+        dimensions: 0,
+        error: reason instanceof Error ? reason.message : String(reason),
+      };
+      setEmbeddingTestResult(failedResult);
+      return failedResult;
     } finally {
       setTestingEmbedding(false);
     }

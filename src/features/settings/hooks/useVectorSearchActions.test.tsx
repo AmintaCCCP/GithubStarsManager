@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   needsReindex: vi.fn(),
   indexAllRepos: vi.fn(),
   cleanup: vi.fn(),
+  testEmbeddingConnection: vi.fn(),
   setVectorIndexingState: vi.fn(),
   setVectorSearchConfig: vi.fn(),
   setVectorSearchStatus: vi.fn(),
@@ -25,7 +26,9 @@ vi.mock('../../../store/useAppStore', () => ({
 }));
 vi.mock('../../../services/vectorSearchService', () => ({
   EMBEDDING_FORMAT_VERSION: 3,
-  EmbeddingClient: class {},
+  EmbeddingClient: class {
+    testConnection = mocks.testEmbeddingConnection;
+  },
   VectorSearchService: class {
     cleanup = mocks.cleanup;
     testConnection = vi.fn();
@@ -253,5 +256,45 @@ describe('useVectorSearchActions', () => {
     const singleResult = await options.readmeFetcher!('owner', 'repository');
     expect(singleResult).toBe('# REST README');
     expect(mocks.getRepositoryReadme).toHaveBeenCalledWith('owner', 'repository', undefined);
+  });
+
+  it('returns the live probe result from testEmbedding on success', async () => {
+    mocks.testEmbeddingConnection.mockResolvedValue({ success: true, dimensions: 3072 });
+    const { result } = renderHook(() => useVectorSearchActions());
+
+    let probeResult: Awaited<ReturnType<typeof result.current.testEmbedding>> | undefined;
+    await act(async () => {
+      probeResult = await result.current.testEmbedding({
+        apiType: 'openai',
+        baseUrl: 'https://api.openai.com',
+        apiKey: 'test-key',
+        model: 'text-embedding-3-large',
+        dimensions: 1536,
+      });
+    });
+
+    expect(probeResult).toEqual({ success: true, dimensions: 3072 });
+    expect(result.current.embeddingTestResult).toEqual({ success: true, dimensions: 3072 });
+    expect(result.current.testingEmbedding).toBe(false);
+  });
+
+  it('returns an error probe result when testEmbedding throws', async () => {
+    mocks.testEmbeddingConnection.mockRejectedValue(new Error('Invalid API key'));
+    const { result } = renderHook(() => useVectorSearchActions());
+
+    let probeResult: Awaited<ReturnType<typeof result.current.testEmbedding>> | undefined;
+    await act(async () => {
+      probeResult = await result.current.testEmbedding({
+        apiType: 'openai',
+        baseUrl: 'https://api.openai.com',
+        apiKey: 'bad-key',
+        model: 'text-embedding-3-large',
+        dimensions: 1536,
+      });
+    });
+
+    expect(probeResult).toEqual({ success: false, dimensions: 0, error: 'Invalid API key' });
+    expect(result.current.embeddingTestResult).toEqual({ success: false, dimensions: 0, error: 'Invalid API key' });
+    expect(result.current.testingEmbedding).toBe(false);
   });
 });

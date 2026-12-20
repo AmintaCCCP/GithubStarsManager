@@ -1491,7 +1491,20 @@
     "platform-mac-linux": "macOS / Linux: cloudflare-worker에서 ./deploy.sh 실행",
     "platform-windows": "Windows: cloudflare-worker에서 deploy.bat를 두 번 클릭하거나 .\\deploy.ps1 실행",
     "worker-url-conflict": "이 Vectorize Worker URL은 이미 {{account}} 계정에서 사용 중입니다. 이 계정에 독립된 Vectorize Worker URL을 배포해 주세요.",
-    "worker-url-unsaved": "인덱스를 빌드하기 전에 Worker URL을 저장하세요."
+    "worker-url-unsaved": "인덱스를 빌드하기 전에 Worker URL을 저장하세요.",
+    "detected-dimensions-hint": "{{model}}에서 {{dimensions}}차원을 감지했습니다",
+    "complete-setup-to-enable-indexing": "인덱싱을 활성화하려면 설정을 완료하세요",
+    "prereq-missing-api-url": "API URL 누락",
+    "prereq-missing-model-name": "모델 이름 누락",
+    "prereq-missing-api-key": "API 키 누락",
+    "prereq-missing-worker-url": "Worker URL 누락",
+    "prereq-missing-auth-token": "인증 토큰 누락",
+    "prereq-conflicting-worker-url": "Worker URL이 계정 {{account}}과(와) 충돌합니다",
+    "prereq-unsaved-changes": "저장되지 않은 변경 사항 저장",
+    "unsaved-changes": "저장되지 않은 변경 사항",
+    "all-changes-saved": "모든 변경 사항 저장됨",
+    "discard-changes": "변경 취소",
+    "save-changes": "변경 사항 저장"
   },
   "webDAVPanel": {
     "webdav-configuration": "WebDAV 구성",
