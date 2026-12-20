@@ -1,5 +1,4 @@
 import axios, { AxiosRequestConfig } from 'axios';
-import { createHash } from 'node:crypto';
 import { isIP } from 'node:net';
 import { lookup } from 'node:dns/promises';
 import type { LookupAddress, LookupOptions } from 'node:dns';
@@ -164,18 +163,42 @@ function getDirectAgents(allowPrivate: boolean): { httpAgent: HttpAgent; httpsAg
   return cached;
 }
 
-// SOCKS5 Agent 有界 LRU 缓存：以归一化后的 host、port 与凭证哈希为键（不记录明文凭证），
-// 淘汰或清理时调用 destroy() 释放底层连接。
-const socksAgentCache = new Map<string, SocksProxyAgent>();
+interface NormalizedSocksKey {
+  host: string;
+  port: number;
+  username: string;
+  password: string;
+}
 
-function getSocksAgentCacheKey(proxyConfig: ProxyConfig): string {
-  const normalizedHost = proxyConfig.host.trim().toLowerCase().replace(/^\[(.+)\]$/, '$1');
-  const normalizedPort = Number(proxyConfig.port);
-  const username = proxyConfig.username ?? '';
-  const secret = proxyConfig.password ?? '';
-  return createHash('sha256')
-    .update(JSON.stringify([normalizedHost, normalizedPort, username, secret]))
-    .digest('hex');
+interface SocksAgentCacheEntry extends NormalizedSocksKey {
+  agent: SocksProxyAgent;
+}
+
+// SOCKS5 Agent 有界 LRU 缓存：按归一化后的 host、port 与凭证字段在内存中精确匹配，
+// 淘汰或清理时调用 destroy() 释放底层连接。
+const socksAgentCache: SocksAgentCacheEntry[] = [];
+
+function normalizeSocksKey(proxyConfig: ProxyConfig): NormalizedSocksKey {
+  return {
+    host: proxyConfig.host.trim().toLowerCase().replace(/^\[(.+)\]$/, '$1'),
+    port: Number(proxyConfig.port),
+    username: proxyConfig.username ?? '',
+    password: proxyConfig.password ?? '',
+  };
+}
+
+function getCachedSocksAgent(key: NormalizedSocksKey): SocksProxyAgent | undefined {
+  const index = socksAgentCache.findIndex(
+    (entry) =>
+      entry.host === key.host &&
+      entry.port === key.port &&
+      entry.username === key.username &&
+      entry.password === key.password
+  );
+  if (index === -1) return undefined;
+  const [entry] = socksAgentCache.splice(index, 1);
+  socksAgentCache.push(entry);
+  return entry.agent;
 }
 
 function buildSocksProxyUrl(proxyConfig: ProxyConfig): string {
@@ -191,19 +214,15 @@ function buildSocksProxyUrl(proxyConfig: ProxyConfig): string {
 }
 
 async function getSocksProxyAgent(proxyConfig: ProxyConfig): Promise<SocksProxyAgent> {
-  const cacheKey = getSocksAgentCacheKey(proxyConfig);
-  const cached = socksAgentCache.get(cacheKey);
+  const key = normalizeSocksKey(proxyConfig);
+  const cached = getCachedSocksAgent(key);
   if (cached) {
-    socksAgentCache.delete(cacheKey);
-    socksAgentCache.set(cacheKey, cached);
     return cached;
   }
 
   const { SocksProxyAgent } = await import('socks-proxy-agent');
-  const raced = socksAgentCache.get(cacheKey);
+  const raced = getCachedSocksAgent(key);
   if (raced) {
-    socksAgentCache.delete(cacheKey);
-    socksAgentCache.set(cacheKey, raced);
     return raced;
   }
 
@@ -216,24 +235,21 @@ async function getSocksProxyAgent(proxyConfig: ProxyConfig): Promise<SocksProxyA
     timeout: AGENT_IDLE_TIMEOUT_MS,
   });
 
-  while (socksAgentCache.size >= MAX_SOCKS_AGENT_CACHE_SIZE) {
-    const oldestKey = socksAgentCache.keys().next().value;
-    if (oldestKey === undefined) break;
-    const evicted = socksAgentCache.get(oldestKey);
-    socksAgentCache.delete(oldestKey);
-    evicted?.destroy();
+  while (socksAgentCache.length >= MAX_SOCKS_AGENT_CACHE_SIZE) {
+    const evicted = socksAgentCache.shift();
+    evicted?.agent.destroy();
   }
 
-  socksAgentCache.set(cacheKey, agent);
+  socksAgentCache.push({ ...key, agent });
   return agent;
 }
 
 /** 销毁并清空所有缓存的 SOCKS5 代理 Agent（例如代理配置更新后）。 */
 export function clearSocksProxyAgents(): void {
-  for (const agent of socksAgentCache.values()) {
-    agent.destroy();
+  for (const entry of socksAgentCache) {
+    entry.agent.destroy();
   }
-  socksAgentCache.clear();
+  socksAgentCache.length = 0;
 }
 
 /** 销毁并清空所有缓存的直连与 SOCKS5 代理 Agent（例如服务优雅停机时）。 */
