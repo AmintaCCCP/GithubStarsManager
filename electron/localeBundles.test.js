@@ -146,6 +146,23 @@ describe('electron/localeBundles readLocaleBundle', () => {
       pathModule: path,
     });
     assert.equal(corrupt.success, false);
-    assert.ok(typeof corrupt.error === 'string' && corrupt.error.length > 0);
+    assert.equal(corrupt.error, 'Failed to read locale bundle: en/core.json');
+
+    const fsFailure = readLocaleBundle({
+      language: 'ja',
+      tier: 'deferred',
+      baseDir: '/secret/install/dir/electron',
+      resourcesPath: '/secret/install/dir/resources',
+      fs: {
+        existsSync: () => true,
+        readFileSync: () => {
+          throw new Error("EACCES: permission denied, open '/secret/install/dir/dist/locales/ja/deferred.json'");
+        },
+      },
+      pathModule: path,
+    });
+    assert.equal(fsFailure.success, false);
+    assert.equal(fsFailure.error, 'Failed to read locale bundle: ja/deferred.json');
+    assert.equal(fsFailure.error.includes('/secret/install/dir'), false);
   });
 });

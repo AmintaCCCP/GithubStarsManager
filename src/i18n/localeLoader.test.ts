@@ -130,6 +130,73 @@ describe('tiered static JSON locale bundle loader', () => {
     expect(i18n.getFixedT('de', 'common')('ok')).toBe('OK');
   });
 
+  it('falls back silently to fetch over http when desktopBridge IPC returns success: false (e.g. dev mode)', async () => {
+    const originalLocation = window.location;
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: { ...originalLocation, protocol: 'http:' },
+    });
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      vi.spyOn(desktopBridge, 'isSupported').mockReturnValue(true);
+      const readSpy = vi.spyOn(desktopBridge, 'readLocaleBundle').mockResolvedValue({
+        success: false,
+        error: 'Disabled in development mode',
+      });
+      const fetchMock = vi.fn().mockResolvedValue(
+        makeJsonResponse({
+          common: { ok: 'OK' },
+          app: { title: 'Dev App' },
+          login: {},
+          repositories: {},
+          errors: {},
+        }),
+      );
+      vi.stubGlobal('fetch', fetchMock);
+
+      await ensureLanguageTierLoaded('es', 'core');
+
+      expect(readSpy).toHaveBeenCalledWith('es', 'core');
+      expect(fetchMock).toHaveBeenCalledWith('./locales/es/core.json');
+      expect(i18n.getFixedT('es', 'app')('title')).toBe('Dev App');
+      expect(warnSpy).not.toHaveBeenCalled();
+      expect(errorSpy).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: originalLocation,
+      });
+    }
+  });
+
+  it('rejects without calling fetch over file: protocol when desktopBridge IPC returns success: false', async () => {
+    const originalLocation = window.location;
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: { ...originalLocation, protocol: 'file:' },
+    });
+    try {
+      vi.spyOn(desktopBridge, 'isSupported').mockReturnValue(true);
+      vi.spyOn(desktopBridge, 'readLocaleBundle').mockResolvedValue({
+        success: false,
+        error: 'Failed to read locale bundle: pt-BR/core.json',
+      });
+      const fetchMock = vi.fn();
+      vi.stubGlobal('fetch', fetchMock);
+
+      await expect(ensureLanguageTierLoaded('pt-BR', 'core')).rejects.toThrow(
+        'Failed to read locale bundle: pt-BR/core.json',
+      );
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: originalLocation,
+      });
+    }
+  });
+
   it('preserves sequence ordering during rapid changeAppLanguage calls and loads deferred when active', async () => {
     const jaCore = createDeferred<Response>();
     const arCore = createDeferred<Response>();

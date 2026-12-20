@@ -1250,16 +1250,19 @@ ipcMain.handle('desktop:setLanguage', (_e, language) => {
   return { success: true, prefs: { ...prefs } };
 });
 
-ipcMain.handle('desktop:readLocaleBundle', (_e, language, tier) =>
-  readLocaleBundle({
+ipcMain.handle('desktop:readLocaleBundle', (_e, language, tier) => {
+  if (isDev) {
+    return { success: false, error: 'Disabled in development mode' };
+  }
+  return readLocaleBundle({
     language,
     tier,
     baseDir: __dirname,
     resourcesPath: process.resourcesPath,
     fs,
     pathModule: path,
-  }),
-);
+  });
+});
 
 ipcMain.handle('desktop:show', () => {
   restoreMainWindow();

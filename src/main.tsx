@@ -42,8 +42,26 @@ const bootstrap = async (): Promise<void> => {
     // 首帧前仅装载初始语言的 core 档位，单次读取即可完成首屏渲染；
     // 回退语言、date-fns locale 与 deferred 档位在挂载后非阻塞补载。
     const initialLanguage = useAppStore.getState().language;
-    await ensureLanguageTierLoaded(initialLanguage, 'core');
-    logger.info('app', 'Initial core language pack loaded', { initialLanguage });
+    let activeInitialLanguage = initialLanguage;
+    try {
+      await ensureLanguageTierLoaded(initialLanguage, 'core');
+      logger.info('app', 'Initial core language pack loaded', { initialLanguage });
+    } catch (error) {
+      if (initialLanguage === FALLBACK_LANGUAGE) {
+        throw error;
+      }
+      logger.warn('i18n', 'Initial core locale load failed; falling back to default language', {
+        initialLanguage,
+        fallbackLanguage: FALLBACK_LANGUAGE,
+        error,
+      });
+      await ensureLanguageTierLoaded(FALLBACK_LANGUAGE, 'core');
+      activeInitialLanguage = FALLBACK_LANGUAGE;
+      logger.info('app', 'Fallback core language pack loaded', {
+        initialLanguage,
+        fallbackLanguage: FALLBACK_LANGUAGE,
+      });
+    }
 
     const rootElement = document.getElementById('root');
     if (!rootElement) {
@@ -68,13 +86,16 @@ const bootstrap = async (): Promise<void> => {
     logger.info('app', 'React app rendered');
 
     // Non-blocking post-mount loads: fallback core, date-fns locale, and idle deferred prefetch.
-    if (initialLanguage !== FALLBACK_LANGUAGE) {
+    if (activeInitialLanguage !== FALLBACK_LANGUAGE) {
       void ensureLanguageTierLoaded(FALLBACK_LANGUAGE, 'core').catch((err) => {
         logger.warn('i18n', 'Background fallback core locale load failed', { err });
       });
     }
-    void ensureDateFnsLocaleLoaded(initialLanguage).catch((err) => {
-      logger.warn('i18n', 'Background date-fns locale load failed', { initialLanguage, err });
+    void ensureDateFnsLocaleLoaded(activeInitialLanguage).catch((err) => {
+      logger.warn('i18n', 'Background date-fns locale load failed', {
+        initialLanguage: activeInitialLanguage,
+        err,
+      });
     });
     const scheduleIdlePrefetch = (task: () => void) => {
       if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
@@ -84,8 +105,11 @@ const bootstrap = async (): Promise<void> => {
       }
     };
     scheduleIdlePrefetch(() => {
-      void ensureLanguageTierLoaded(initialLanguage, 'deferred').catch((err) => {
-        logger.warn('i18n', 'Idle deferred locale prefetch failed', { initialLanguage, err });
+      void ensureLanguageTierLoaded(activeInitialLanguage, 'deferred').catch((err) => {
+        logger.warn('i18n', 'Idle deferred locale prefetch failed', {
+          initialLanguage: activeInitialLanguage,
+          err,
+        });
       });
     });
   } catch (error) {

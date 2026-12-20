@@ -108,10 +108,10 @@ function readLocaleBundle({ language, tier, baseDir, resourcesPath, fs, pathModu
       success: true,
       bundle: parsed,
     };
-  } catch (error) {
+  } catch {
     return {
       success: false,
-      error: error instanceof Error ? error.message : String(error),
+      error: `Failed to read locale bundle: ${language}/${tier}.json`,
     };
   }
 }
