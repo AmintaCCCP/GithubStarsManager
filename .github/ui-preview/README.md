@@ -261,3 +261,23 @@ Screenshots land in `/tmp/ui-shots/<scene>.png`.
   launch takes.
 - CI installs `fonts-noto-cjk`; without it the Chinese UI renders as tofu
   boxes on ubuntu runners.
+
+### Script fixes and the default-branch boundary
+
+Both workflows check out `.github/ui-preview` from the repository's default
+branch (`actions/checkout` with `ref: github.event.repository.default_branch`,
+`sparse-checkout: .github/ui-preview`), never from the PR head. That is what
+keeps the privileged `workflow_run` stage from executing PR code, but it also
+means a script fix in a PR does not affect that PR's own preview: the
+`pull_request` detect and the `workflow_run` shoot/publish runs keep using the
+scripts already on the default branch until the PR merges. Validate a tooling
+change before merge with the unit tests plus a local shoot (see "Run locally").
+
+On `synchronize`, `detect.mjs` compares the push range
+`github.event.before...head` — only the files changed by that push, not the
+whole PR diff. A normal follow-up commit (for example touching only
+`.github/**`) is therefore UI-neutral and skips the build and shoot stages. A
+force-pushed or rebased head shares no ancestry with the previous head, so the
+Compare API reports `diverged` and detect deliberately falls back to `*` (all
+scenes) rather than guessing; avoid force-pushes when you want a diff-scoped
+run.

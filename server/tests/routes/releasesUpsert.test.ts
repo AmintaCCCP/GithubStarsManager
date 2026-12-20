@@ -21,7 +21,7 @@ const createTestApp = () => {
  * Mock DB 只记录 prepare 收到的 SQL 与每次 run 的参数，便于断言合并 UPSERT 的行为。
  */
 function captureStatements() {
-  const statements: { sql: string; params: unknown[][] }[] = [];
+  const statements: { sql: string; params: unknown[] }[] = [];
   const exec: Record<string, unknown> = {};
 
   const db = {

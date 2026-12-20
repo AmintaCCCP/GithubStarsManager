@@ -6,10 +6,10 @@ import { useT } from '../i18n/useT';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import React, { useState, useEffect } from 'react';
-import { Cookie, Eye, EyeOff, KeyRound, PlugZap, Plus, Trash2, Users, X } from 'lucide-react';
-import type { XTweetFollow } from '../types';
+import { Cookie, Eye, EyeOff, KeyRound, PlugZap, X } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { Modal } from './Modal';
+import { SocialFollowListCard } from './SocialFollowListCard';
 import { useDialog } from '../hooks/useDialog';
 import { useXTweetProbe } from '../features/discovery/hooks/useXTweetProbe';
 import { normalizeXTweetAuth, normalizeXTweetHandleInput } from '../utils/xTweetFollows';
@@ -34,10 +34,9 @@ export const XTweetSettingsModal: React.FC<XTweetSettingsModalProps> = ({ isOpen
   const setXTweetAuth = useAppStore(state => state.setXTweetAuth);
   const clearXTweetAuth = useAppStore(state => state.clearXTweetAuth);
   const { toast } = useDialog();
-  const { probe, isProbing, message, probeOk } = useXTweetProbe();
+  const probeState = useXTweetProbe();
 
   const t = useT('plugins');
-  const [input, setInput] = useState('');
   const [authTokenInput, setAuthTokenInput] = useState('');
   const [ct0Input, setCt0Input] = useState('');
   const [showAuthToken, setShowAuthToken] = useState(false);
@@ -49,28 +48,6 @@ export const XTweetSettingsModal: React.FC<XTweetSettingsModalProps> = ({ isOpen
       setCt0Input(xTweetAuth?.ct0 || '');
     }
   }, [isOpen, xTweetAuth]);
-
-  const handleKeys = new Set(xTweetFollows.map(follow => follow.handle.toLowerCase()));
-
-  const handleAdd = () => {
-    const handle = normalizeXTweetHandleInput(input);
-    if (!handle) {
-      toast(t('xTweetSettingsModal.enter-a-valid-x-handle-e-g-geekbb-or-a-profile-u'), 'error');
-      return;
-    }
-    if (handleKeys.has(handle.toLowerCase())) {
-      toast(t('xTweetSettingsModal.this-account-is-already-in-the-list'), 'info');
-      return;
-    }
-    addXTweetFollow(handle);
-    setInput('');
-    toast(t('xTweetSettingsModal.account-added-to-the-follow-list'), 'success');
-  };
-
-  const handleRemove = (follow: XTweetFollow) => {
-    removeXTweetFollow(follow.handle);
-    toast(t('xTweetSettingsModal.unfollowed-v1', { v1: follow.handle }), 'info');
-  };
 
   const handleSaveAuth = async () => {
     const sanitized = normalizeXTweetAuth({ authToken: authTokenInput, ct0: ct0Input });
@@ -118,117 +95,33 @@ export const XTweetSettingsModal: React.FC<XTweetSettingsModalProps> = ({ isOpen
           {t('xTweetSettingsModal.refreshing-incrementally-pulls-the-latest-tweets')}
         </div>
 
-        <div className="rounded-lg bg-raised p-4 shadow-elev-1">
-          <div className="mb-3 flex items-start gap-2.5">
-            <Users className="mt-0.5 size-4 shrink-0 text-tertiary" />
-            <div className="flex-1">
-              <h4 className="text-label font-semibold text-foreground">{t('xTweetSettingsModal.follow-list')}</h4>
-              <p className="mt-0.5 text-label-sm text-secondary">
-                {t('xTweetSettingsModal.accepts-handle-handle-or-an-x-com-profile-url-ti')}
-              </p>
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                const normalizedInput = normalizeXTweetHandleInput(input);
-                if (input.trim() && !normalizedInput) {
-                  toast(t('xTweetSettingsModal.enter-a-valid-x-handle'), 'error');
-                  return;
-                }
-                const handle = normalizedInput || xTweetFollows[0]?.handle;
-                if (!handle) {
-                  toast(t('xTweetSettingsModal.fill-in-or-add-an-account-to-test-first'), 'error');
-                  return;
-                }
-                void probe(handle);
-              }}
-              disabled={isProbing || (!input.trim() && xTweetFollows.length === 0)}
-              className="shrink-0 gap-1.5"
-              title={t('xTweetSettingsModal.fetch-a-profile-once-to-verify-the-pipeline')}
-            >
-              <PlugZap className={`size-3.5 ${isProbing ? 'animate-pulse' : ''}`} />
-              {isProbing ? t('xTweetSettingsModal.testing') : t('xTweetSettingsModal.test-connection')}
-            </Button>
-          </div>
-          {message && (
-            <p
-              className={`mb-3 rounded-md px-3 py-2 text-label-sm break-all ${
-                probeOk
-                  ? 'bg-success-tint text-status-green'
-                  : 'bg-destructive-tint text-destructive'
-              }`}
-              role="status"
-            >
-              {message}
-            </p>
-          )}
-
-          <div className="flex items-center gap-2">
-            <Input
-              type="text"
-              aria-label={t('xTweetSettingsModal.x-handle')}
-              value={input}
-              onChange={(event) => setInput(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && !event.nativeEvent.isComposing) handleAdd();
-              }}
-              placeholder="@geekbb / geekbb / https://x.com/geekbb"
-              className="min-w-0 flex-1"
-            />
-            <Button
-              type="button"
-              variant="primary"
-              size="lg"
-              onClick={handleAdd}
-              className="gap-1.5"
-            >
-              <Plus className="size-4" />
-              {t('xTweetSettingsModal.add')}
-            </Button>
-          </div>
-
-          <div className="mt-3">
-            {xTweetFollows.length === 0 ? (
-              <p className="rounded-md border border-subtle bg-sunken px-3 py-2.5 text-label-sm text-tertiary">
-                {t('xTweetSettingsModal.no-followed-accounts-yet')}
-              </p>
-            ) : (
-              <div className="overflow-hidden rounded-md border border-subtle bg-sunken divide-y divide-subtle">
-                {xTweetFollows.map((follow) => (
-                  <div
-                    key={follow.handle.toLowerCase()}
-                    className="flex items-center justify-between gap-3 px-3 py-2 transition-[background-color] duration-micro ease-out-subtle hover:bg-fill-hover hover:duration-instant"
-                  >
-                    <div className="min-w-0">
-                      <div className="truncate text-label font-medium text-foreground">@{follow.handle}</div>
-                      <a
-                        href={`https://x.com/${follow.handle}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(event) => event.stopPropagation()}
-                        className="truncate text-label-sm text-tertiary font-mono hover:text-foreground transition-colors"
-                      >
-                        https://x.com/{follow.handle}
-                      </a>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      onClick={() => handleRemove(follow)}
-                      className="text-tertiary hover:bg-destructive-tint hover:text-destructive"
-                      title={t('xTweetSettingsModal.unfollow')}
-                      aria-label={t('xTweetSettingsModal.unfollow-v1', { v1: follow.handle })}
-                    >
-                      <Trash2 className="size-4" />
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
+        <SocialFollowListCard
+          items={xTweetFollows.map(follow => follow.handle)}
+          normalizeInput={normalizeXTweetHandleInput}
+          onAdd={addXTweetFollow}
+          onRemove={removeXTweetFollow}
+          profileUrlPrefix="https://x.com/"
+          placeholder="@geekbb / geekbb / https://x.com/geekbb"
+          probeState={probeState}
+          labels={{
+            title: t('xTweetSettingsModal.follow-list'),
+            description: t('xTweetSettingsModal.accepts-handle-handle-or-an-x-com-profile-url-ti'),
+            invalidAdd: t('xTweetSettingsModal.enter-a-valid-x-handle-e-g-geekbb-or-a-profile-u'),
+            duplicate: t('xTweetSettingsModal.this-account-is-already-in-the-list'),
+            added: t('xTweetSettingsModal.account-added-to-the-follow-list'),
+            unfollowed: (handle) => t('xTweetSettingsModal.unfollowed-v1', { v1: handle }),
+            invalidProbe: t('xTweetSettingsModal.enter-a-valid-x-handle'),
+            emptyProbe: t('xTweetSettingsModal.fill-in-or-add-an-account-to-test-first'),
+            probeTitle: t('xTweetSettingsModal.fetch-a-profile-once-to-verify-the-pipeline'),
+            probing: t('xTweetSettingsModal.testing'),
+            testConnection: t('xTweetSettingsModal.test-connection'),
+            inputAriaLabel: t('xTweetSettingsModal.x-handle'),
+            addButton: t('xTweetSettingsModal.add'),
+            emptyState: t('xTweetSettingsModal.no-followed-accounts-yet'),
+            unfollowTitle: t('xTweetSettingsModal.unfollow'),
+            unfollowAriaLabel: (handle) => t('xTweetSettingsModal.unfollow-v1', { v1: handle }),
+          }}
+        />
 
         <div className="rounded-lg bg-raised p-4 shadow-elev-1">
           <div className="mb-3 flex items-start gap-2.5">
