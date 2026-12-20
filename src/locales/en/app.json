@@ -520,7 +520,11 @@
     "what-s-new": "What's New:",
     "download-now": "Download Now",
     "later": "Later",
-    "dont-remind-again": "Don't Remind Again"
+    "dont-remind-again": "Don't Remind Again",
+    "error-network": "Could not reach the update server. Check your internet connection and try again.",
+    "error-http": "The update server returned an error. Please try again later.",
+    "error-parse": "Could not read the update feed because the version file is invalid.",
+    "retry": "Retry"
   },
   "updateNotificationBanner": {
     "new-version-available": "New Version Available",

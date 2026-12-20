@@ -4,7 +4,9 @@
 # BuildKit platform instead of emulating ARM64 for Node/Vite work.
 FROM --platform=$BUILDPLATFORM node:22-alpine AS frontend-build
 WORKDIR /frontend
-ENV ELECTRON_SKIP_BINARY_DOWNLOAD=1
+ARG VITE_BACKEND_AUTO_DETECT=true
+ENV ELECTRON_SKIP_BINARY_DOWNLOAD=1 \
+    VITE_BACKEND_AUTO_DETECT=${VITE_BACKEND_AUTO_DETECT}
 COPY package*.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .

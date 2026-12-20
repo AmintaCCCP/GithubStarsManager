@@ -520,7 +520,11 @@
     "what-s-new": "Aktualisierungen:",
     "download-now": "Jetzt herunterladen",
     "later": "Erinnerung später",
-    "dont-remind-again": "Nicht mehr daran erinnern"
+    "dont-remind-again": "Nicht mehr daran erinnern",
+    "error-network": "Der Update-Server konnte nicht erreicht werden. Prüfe deine Internetverbindung und versuche es erneut.",
+    "error-http": "Der Update-Server hat einen Fehler zurückgegeben. Bitte versuche es später erneut.",
+    "error-parse": "Der Update-Feed konnte nicht gelesen werden, da die Versionsdatei ungültig ist.",
+    "retry": "Erneut versuchen"
   },
   "updateNotificationBanner": {
     "new-version-available": "neue Version gefunden",

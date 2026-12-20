@@ -106,6 +106,13 @@ export const getBackendAuthHeaders = (): Record<string, string> => {
   return headers;
 };
 
+export interface BackendInitOptions {
+  allowAutoDetect?: boolean;
+}
+
+const isBackendAutoDetectEnabled = (): boolean =>
+  import.meta.env?.VITE_BACKEND_AUTO_DETECT === 'true';
+
 const readStoredBackendUrl = (): string | null => {
   try {
     return normalizeBackendUrl(localStorage.getItem(BACKEND_URL_STORAGE_KEY) || '');
@@ -141,7 +148,7 @@ class BackendAdapter {
     setBackendAvailability(url !== null);
   }
 
-  async init(preferredUrl?: string): Promise<void> {
+  async init(preferredUrl?: string, options?: BackendInitOptions): Promise<void> {
     if (this._beforeInitHook) {
       try {
         await this._beforeInitHook();
@@ -151,20 +158,29 @@ class BackendAdapter {
     }
     try {
       const configuredUrl = preferredUrl ? normalizeBackendUrl(preferredUrl) : readStoredBackendUrl();
+      const shouldAutoDetect = options?.allowAutoDetect === true || isBackendAutoDetectEnabled();
       // Same-origin probing only makes sense when the UI itself is served over
-      // HTTP(S) (nginx fullstack image / vite dev server). The desktop client
-      // loads the bundle from `file://`, where `location.origin` is `file://`
-      // and `${origin}/api` becomes `file:///api` — Chromium logs every probe
-      // as `net::ERR_FILE_NOT_FOUND` before falling back to local-only mode.
+      // HTTP(S) (nginx fullstack image / vite dev server) AND auto-detection is
+      // explicitly opted in. The desktop client loads from `file://`, where
+      // `${origin}/api` becomes `file:///api`, and local-only browser launches
+      // should not emit noisy `/api/health` 404/connection errors on startup.
       const sameOriginApiUrl = (() => {
         const { protocol, origin } = window.location;
         return protocol === 'http:' || protocol === 'https:' ? `${origin}/api` : null;
       })();
-      const urls = preferredUrl
-        ? (configuredUrl ? [configuredUrl] : [])
-        : (configuredUrl ? [configuredUrl] : (sameOriginApiUrl ? [sameOriginApiUrl] : []));
-      if (!preferredUrl && !configuredUrl && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
-        urls.push('http://localhost:3000/api');
+      const urls: string[] = [];
+      if (preferredUrl) {
+        if (configuredUrl) urls.push(configuredUrl);
+      } else if (configuredUrl) {
+        urls.push(configuredUrl);
+      } else if (shouldAutoDetect) {
+        if (sameOriginApiUrl) urls.push(sameOriginApiUrl);
+        if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+          const localhostApiUrl = 'http://localhost:3000/api';
+          if (!urls.includes(localhostApiUrl)) {
+            urls.push(localhostApiUrl);
+          }
+        }
       }
 
       for (const baseUrl of urls) {

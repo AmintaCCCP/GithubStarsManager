@@ -520,7 +520,11 @@
     "what-s-new": "업데이트:",
     "download-now": "지금 다운로드",
     "later": "나중에 알림",
-    "dont-remind-again": "다시 표시 안 함"
+    "dont-remind-again": "다시 표시 안 함",
+    "error-network": "업데이트 서버에 연결할 수 없습니다. 인터넷 연결을 확인한 후 다시 시도해 주세요.",
+    "error-http": "업데이트 서버에서 오류가 반환되었습니다. 잠시 후 다시 시도해 주세요.",
+    "error-parse": "버전 파일이 올바르지 않아 업데이트 피드를 읽을 수 없습니다.",
+    "retry": "다시 시도"
   },
   "updateNotificationBanner": {
     "new-version-available": "새 버전이 발견되었습니다",

@@ -520,7 +520,11 @@
     "what-s-new": "更新内容:",
     "download-now": "立即下载",
     "later": "稍后提醒",
-    "dont-remind-again": "不再提示"
+    "dont-remind-again": "不再提示",
+    "error-network": "无法连接到更新服务器，请检查网络连接后重试。",
+    "error-http": "更新服务器返回错误，请稍后重试。",
+    "error-parse": "无法读取更新源，版本信息文件格式无效。",
+    "retry": "重试"
   },
   "updateNotificationBanner": {
     "new-version-available": "发现新版本",
