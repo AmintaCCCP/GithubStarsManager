@@ -136,6 +136,49 @@ describe('ReleaseCard asset updated indicator', () => {
     expect(onMarkAssetAsRead).toHaveBeenCalledWith(101);
   });
 
+  it('passes release.id or release.repository.id to parameterized card callbacks', () => {
+    const onToggleAssets = vi.fn();
+    const onToggleReleaseNotes = vi.fn();
+    const onToggleFullContent = vi.fn();
+    const onUnsubscribe = vi.fn();
+    const onMarkAsRead = vi.fn();
+    const release = makeRelease(42, {
+      body: 'A'.repeat(600),
+      repository: { id: 99, full_name: 'owner/repo', name: 'repo' },
+    });
+
+    const { container } = renderCard({
+      release,
+      isAssetsExpanded: false,
+      isReleaseNotesExpanded: true,
+      truncatedBody: 'A'.repeat(100),
+      onToggleAssets,
+      onToggleReleaseNotes,
+      onToggleFullContent,
+      onUnsubscribe,
+      onMarkAsRead,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: '显示下载资产' }));
+    expect(onToggleAssets).toHaveBeenCalledWith(42);
+
+    fireEvent.click(screen.getByRole('button', { name: '隐藏更新日志' }));
+    expect(onToggleReleaseNotes).toHaveBeenCalledWith(42);
+
+    fireEvent.click(screen.getByRole('button', { name: '查看完整' }));
+    expect(onToggleFullContent).toHaveBeenCalledWith(42, expect.anything());
+
+    fireEvent.click(screen.getByRole('button', { name: '取消订阅 Release' }));
+    expect(onUnsubscribe).toHaveBeenCalledWith(99);
+
+    fireEvent.click(screen.getByRole('link', { name: '在GitHub上查看' }));
+    expect(onMarkAsRead).toHaveBeenCalledWith(42);
+
+    fireEvent.click(container.querySelector('.release-card') as HTMLElement);
+    expect(onMarkAsRead).toHaveBeenCalledTimes(2);
+    expect(onMarkAsRead).toHaveBeenLastCalledWith(42);
+  });
+
   it('regression: an RPC asset can be clicked again after a successful send', async () => {
     const { sendToRpcDownload } = await import('../services/rpcDownloadService');
     vi.mocked(sendToRpcDownload).mockResolvedValue({ success: true });

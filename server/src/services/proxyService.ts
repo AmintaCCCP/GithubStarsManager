@@ -4,6 +4,7 @@ import { lookup } from 'node:dns/promises';
 import type { LookupAddress, LookupOptions } from 'node:dns';
 import { Agent as HttpAgent, type AgentOptions as HttpAgentOptions } from 'node:http';
 import { Agent as HttpsAgent, type AgentOptions as HttpsAgentOptions } from 'node:https';
+import type { SocksProxyAgent } from 'socks-proxy-agent';
 import { logger } from './logger.js';
 import { redactUrl } from './logSanitizer.js';
 
@@ -133,19 +134,132 @@ export function createSafeLookup(allowPrivate: boolean): SafeLookup {
   };
 }
 
-// 直连 Agent 按 allowPrivate 两档缓存（默认无 keepAlive，socket 用完即断，无泄漏）
+const AGENT_KEEP_ALIVE_MSECS = 1000;
+const AGENT_MAX_SOCKETS = 64;
+const AGENT_MAX_FREE_SOCKETS = 16;
+const AGENT_IDLE_TIMEOUT_MS = 60_000;
+export const MAX_SOCKS_AGENT_CACHE_SIZE = 4;
+
+// 直连 Agent 按 allowPrivate 两档缓存，开启 keep-alive 与有界连接池以复用 TCP/TLS 连接，
+// 同时保留 createSafeLookup 连接级 DNS 固定。
 const directAgentCache = new Map<boolean, { httpAgent: HttpAgent; httpsAgent: HttpsAgent }>();
 function getDirectAgents(allowPrivate: boolean): { httpAgent: HttpAgent; httpsAgent: HttpsAgent } {
   let cached = directAgentCache.get(allowPrivate);
   if (!cached) {
     const safeLookup = createSafeLookup(allowPrivate) as unknown as HttpAgentOptions['lookup'];
+    const sharedPoolOptions = {
+      keepAlive: true,
+      keepAliveMsecs: AGENT_KEEP_ALIVE_MSECS,
+      maxSockets: AGENT_MAX_SOCKETS,
+      maxFreeSockets: AGENT_MAX_FREE_SOCKETS,
+      timeout: AGENT_IDLE_TIMEOUT_MS,
+    };
     cached = {
-      httpAgent: new HttpAgent({ lookup: safeLookup } as HttpAgentOptions),
-      httpsAgent: new HttpsAgent({ lookup: safeLookup } as unknown as HttpsAgentOptions),
+      httpAgent: new HttpAgent({ ...sharedPoolOptions, lookup: safeLookup } as HttpAgentOptions),
+      httpsAgent: new HttpsAgent({ ...sharedPoolOptions, lookup: safeLookup } as unknown as HttpsAgentOptions),
     };
     directAgentCache.set(allowPrivate, cached);
   }
   return cached;
+}
+
+interface NormalizedSocksKey {
+  host: string;
+  port: number;
+  username: string;
+  password: string;
+}
+
+interface SocksAgentCacheEntry extends NormalizedSocksKey {
+  agent: SocksProxyAgent;
+}
+
+// SOCKS5 Agent 有界 LRU 缓存：按归一化后的 host、port 与凭证字段在内存中精确匹配，
+// 淘汰或清理时调用 destroy() 释放底层连接。
+const socksAgentCache: SocksAgentCacheEntry[] = [];
+
+function normalizeSocksKey(proxyConfig: ProxyConfig): NormalizedSocksKey {
+  return {
+    host: proxyConfig.host.trim().toLowerCase().replace(/^\[(.+)\]$/, '$1'),
+    port: Number(proxyConfig.port),
+    username: proxyConfig.username ?? '',
+    password: proxyConfig.password ?? '',
+  };
+}
+
+function getCachedSocksAgent(key: NormalizedSocksKey): SocksProxyAgent | undefined {
+  const index = socksAgentCache.findIndex(
+    (entry) =>
+      entry.host === key.host &&
+      entry.port === key.port &&
+      entry.username === key.username &&
+      entry.password === key.password
+  );
+  if (index === -1) return undefined;
+  const [entry] = socksAgentCache.splice(index, 1);
+  socksAgentCache.push(entry);
+  return entry.agent;
+}
+
+function buildSocksProxyUrl(proxyConfig: ProxyConfig): string {
+  const host = proxyConfig.host.trim().replace(/^\[(.+)\]$/, '$1');
+  const formattedHost = host.includes(':') ? `[${host}]` : host;
+  const port = Number(proxyConfig.port);
+  if (proxyConfig.username || proxyConfig.password) {
+    const user = encodeURIComponent(proxyConfig.username ?? '');
+    const pass = proxyConfig.password ? `:${encodeURIComponent(proxyConfig.password)}` : '';
+    return `socks5://${user}${pass}@${formattedHost}:${port}`;
+  }
+  return `socks5://${formattedHost}:${port}`;
+}
+
+async function getSocksProxyAgent(proxyConfig: ProxyConfig): Promise<SocksProxyAgent> {
+  const key = normalizeSocksKey(proxyConfig);
+  const cached = getCachedSocksAgent(key);
+  if (cached) {
+    return cached;
+  }
+
+  const { SocksProxyAgent } = await import('socks-proxy-agent');
+  const raced = getCachedSocksAgent(key);
+  if (raced) {
+    return raced;
+  }
+
+  const socksUrl = buildSocksProxyUrl(proxyConfig);
+  const agent = new SocksProxyAgent(socksUrl, {
+    keepAlive: true,
+    keepAliveMsecs: AGENT_KEEP_ALIVE_MSECS,
+    maxSockets: AGENT_MAX_SOCKETS,
+    maxFreeSockets: AGENT_MAX_FREE_SOCKETS,
+    timeout: AGENT_IDLE_TIMEOUT_MS,
+  });
+
+  while (socksAgentCache.length >= MAX_SOCKS_AGENT_CACHE_SIZE) {
+    const evicted = socksAgentCache.shift();
+    evicted?.agent.destroy();
+  }
+
+  socksAgentCache.push({ ...key, agent });
+  return agent;
+}
+
+/** 销毁并清空所有缓存的 SOCKS5 代理 Agent（例如代理配置更新后）。 */
+export function clearSocksProxyAgents(): void {
+  for (const entry of socksAgentCache) {
+    entry.agent.destroy();
+  }
+  socksAgentCache.length = 0;
+}
+
+/** 销毁并清空所有缓存的直连与 SOCKS5 代理 Agent（例如服务优雅停机时）。 */
+export function destroyProxyAgents(): void {
+  for (const { httpAgent, httpsAgent } of directAgentCache.values()) {
+    httpAgent.destroy();
+    httpsAgent.destroy();
+  }
+  directAgentCache.clear();
+  clearSocksProxyAgents();
 }
 
 export interface ValidateUrlOptions {
@@ -265,10 +379,8 @@ export async function proxyRequest(options: ProxyRequestOptions): Promise<ProxyR
     let proxySetting: AxiosRequestConfig['proxy'];
     if (proxyConfig?.enabled && proxyConfig.host && proxyConfig.port) {
       if (proxyConfig.type === 'socks5') {
-        // SOCKS5: axios 不原生支持，使用 socks-proxy-agent
-        const { SocksProxyAgent } = await import('socks-proxy-agent');
-        const socksUrl = `socks5://${proxyConfig.host}:${proxyConfig.port}`;
-        const agent = new SocksProxyAgent(socksUrl);
+        // SOCKS5: axios 不原生支持，使用带连接池缓存的 socks-proxy-agent
+        const agent = await getSocksProxyAgent(proxyConfig);
         httpAgent = agent;
         httpsAgent = agent;
         proxySetting = false; // 禁用 axios 内置代理，使用自定义 agent
