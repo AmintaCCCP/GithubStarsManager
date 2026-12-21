@@ -192,7 +192,8 @@
     "all-repositories": "모든 저장소",
     "needs-review": "정리 필요",
     "synced": "동기화됨",
-    "repository-count": "저장소 {{count}}개"
+    "repository-count_one": "저장소 {{count}}개",
+    "repository-count_other": "저장소 {{count}}개"
   },
   "codeSearchView": {
     "show-less": "닫다",
@@ -958,7 +959,8 @@
     "importing": "가져오는 중...",
     "merge-import": "병합 가져오기",
     "replace-import": "가져오기 재정의",
-    "webdav-import-conflict-skipped": "계정 {{account}}와(과) 충돌하는 {{count}}개의 가져온 WebDAV 설정을 건너뛰었습니다.",
+    "webdav-import-conflict-skipped_one": "계정 {{account}}와(과) 충돌하는 {{count}}개의 가져온 WebDAV 설정을 건너뛰었습니다.",
+    "webdav-import-conflict-skipped_other": "계정 {{account}}와(과) 충돌하는 {{count}}개의 가져온 WebDAV 설정을 건너뛰었습니다.",
     "release-summary-cache": "Release AI 요약 캐시",
     "release-summary-cache-desc": "로컬에 캐시된 Release 노트 AI 요약으로 안전하게 정리할 수 있습니다",
     "delete-release-summary-cache": "Release AI 요약 캐시 삭제",
@@ -1603,8 +1605,10 @@
     "run-workflow-named": "워크플로 실행: {{name}}"
   },
   "repositoryEditModal": {
-    "char-count": "{{count}} 단어",
-    "tag-count": "{{count}} 태그"
+    "char-count_one": "{{count}}자",
+    "char-count_other": "{{count}}자",
+    "tag-count_one": "태그 {{count}}개",
+    "tag-count_other": "태그 {{count}}개"
   },
   "installableAssetRecommendation": {
     "confidence-high": "신뢰도 높음",

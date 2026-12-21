@@ -80,6 +80,45 @@ const TEST_FILE_RE = /\.test\.(ts|tsx)$/;
 const SOURCE_FILE_RE = /\.(ts|tsx)$/;
 const I18N_ADAPTER_PREFIX = 'src/i18n/';
 const DATE_FNS_LOCALE_RE = /^date-fns\/locale(?:\/|$)/;
+const BANNED_BARE_LOCALE_METHODS = new Set([
+  'toLocaleString',
+  'toLocaleDateString',
+  'toLocaleTimeString',
+]);
+const COUNT_PLURAL_NOUN_RE = /\{\{count\}\}\s+(?:[A-Za-z-]+\s+){0,2}([A-Za-z]+(?:\(s\)|s))(?![A-Za-z])/g;
+const NON_PLURAL_S_WORDS = new Set([
+  'is',
+  'was',
+  'has',
+  'as',
+  'this',
+  'yes',
+  'status',
+  'progress',
+  'success',
+  'less',
+  'plus',
+  'across',
+  'unless',
+  'always',
+  'previous',
+  'various',
+  'focus',
+  'versus',
+  'vs',
+  'ms',
+  'px',
+  'css',
+  'js',
+  'ts',
+  'rss',
+  'https',
+  'dns',
+  'os',
+  'ios',
+  'macos',
+  'windows',
+]);
 const EQUALITY_OPERATORS = new Set([
   ts.SyntaxKind.EqualsEqualsToken,
   ts.SyntaxKind.EqualsEqualsEqualsToken,
@@ -277,6 +316,64 @@ function checkLocaleParity(languages) {
   return violations;
 }
 
+function checkPluralPairs(languages) {
+  const violations = [];
+  for (const language of APP_LANGUAGES) {
+    const { keys } = languages[language];
+    for (const key of [...keys].sort()) {
+      if (key.endsWith('_one')) {
+        const base = key.slice(0, -4);
+        if (!keys.has(`${base}_other`)) {
+          violations.push(`${language}: plural key ${key} is missing matching ${base}_other`);
+        }
+      } else if (key.endsWith('_other')) {
+        const base = key.slice(0, -6);
+        if (!keys.has(`${base}_one`)) {
+          violations.push(`${language}: plural key ${key} is missing matching ${base}_one`);
+        }
+      }
+    }
+  }
+  return violations;
+}
+
+function hasUnpluralizedCountNoun(value) {
+  if (typeof value !== 'string' || !value.includes('{{count}}')) return false;
+  COUNT_PLURAL_NOUN_RE.lastIndex = 0;
+  let match;
+  while ((match = COUNT_PLURAL_NOUN_RE.exec(value)) !== null) {
+    const word = match[1].toLowerCase();
+    if (word.endsWith('(s)')) return true;
+    if (word.length <= 2) continue;
+    if (NON_PLURAL_S_WORDS.has(word)) continue;
+    return true;
+  }
+  return false;
+}
+
+function checkNewEnglishPlurals(root, base, head) {
+  const output = git(root, ['diff', '--name-only', '-z', `${base}...${head}`, '--', 'src/locales/en']);
+  const files = output.split('\0').filter(Boolean);
+  const violations = [];
+  for (const filePath of files) {
+    if (!/^src\/locales\/en\/[^/]+\.json$/.test(filePath)) continue;
+    const beforeDoc = JSON.parse(showFile(root, base, filePath) || '{}');
+    const afterDoc = JSON.parse(showFile(root, head, filePath) || '{}');
+    const before = flattenStrings(beforeDoc);
+    const after = flattenStrings(afterDoc);
+    for (const [key, value] of Object.entries(after)) {
+      if (before[key] === value) continue;
+      if (PLURAL_SUFFIX_RE.test(key)) continue;
+      if (hasUnpluralizedCountNoun(value)) {
+        violations.push(
+          `${filePath}: ${key} interpolates {{count}} with a plural noun (${JSON.stringify(value)}); define ${key}_one and ${key}_other instead`,
+        );
+      }
+    }
+  }
+  return violations;
+}
+
 function git(root, gitArgs) {
   const result = spawnSync('git', ['-C', root, ...gitArgs], {
     encoding: 'utf8',
@@ -454,13 +551,13 @@ function collectHardcodedNodes(source, filePath, addedLines) {
       if (
         ts.isCallExpression(node) &&
         ts.isPropertyAccessExpression(node.expression) &&
-        node.expression.name.text === 'toLocaleString' &&
+        BANNED_BARE_LOCALE_METHODS.has(node.expression.name.text) &&
         node.arguments.length === 0
       ) {
         const line = nodeTouchesAddedLines(sourceFile, node, addedLines);
         if (line != null) {
           violations.push(
-            `${filePath}:${line}: bare .toLocaleString() call is banned outside src/i18n/; use formatDate/formatNumber from src/i18n/format.ts`,
+            `${filePath}:${line}: bare .${node.expression.name.text}() call is banned outside src/i18n/; use formatDate/formatNumber/getIntlLocale from src/i18n/format.ts`,
           );
         }
       }
@@ -574,12 +671,17 @@ function run(argv = process.argv.slice(2), env = process.env, io = console) {
   }
 
   const languages = loadLocales(args.root);
-  const violations = [...checkLocaleParity(languages), ...checkKeyReferences(args.root, languages)];
+  const violations = [
+    ...checkLocaleParity(languages),
+    ...checkPluralPairs(languages),
+    ...checkKeyReferences(args.root, languages),
+  ];
 
   const range = resolveRange(args, env);
   if (range) {
     try {
       violations.push(...checkChangedTranslations(args.root, range.base, range.head, languages));
+      violations.push(...checkNewEnglishPlurals(args.root, range.base, range.head));
       violations.push(...checkAddedLines(args.root, range.base, range.head));
     } catch (err) {
       io.error(`check-i18n: ${err.message}`);
@@ -607,6 +709,9 @@ module.exports = {
   parseArgs,
   loadLocales,
   checkLocaleParity,
+  checkPluralPairs,
+  checkNewEnglishPlurals,
+  hasUnpluralizedCountNoun,
   checkKeyReferences,
   checkChangedTranslations,
   parseAddedSourceLines,

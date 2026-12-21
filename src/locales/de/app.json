@@ -192,7 +192,8 @@
     "all-repositories": "Alle Repositories",
     "needs-review": "Zu prüfen",
     "synced": "Synchronisiert",
-    "repository-count": "{{count}} Repositories"
+    "repository-count_one": "{{count}} Repository",
+    "repository-count_other": "{{count}} Repositories"
   },
   "codeSearchView": {
     "show-less": "schließen",
@@ -241,7 +242,7 @@
     "logout": "Abmelden",
     "logout-only-clears-credentials-repositories-ai-a": "Nach der Abmeldung werden nur die Anmeldedaten gelöscht. Lokale Daten wie Lager, KI-Analyse und Klassifizierung bleiben erhalten; Es wird automatisch vererbt, wenn Sie das Token ändern und sich erneut mit demselben GitHub-Konto anmelden. Um alle Daten vollständig zu löschen, gehen Sie zu „Einstellungen → Datenverwaltung“.",
     "menu-repositories": "Lagerhaus",
-    "menu-gists": "Gist",
+    "menu-gists": "Gists",
     "menu-releases": "freigeben",
     "menu-forks": "Replik",
     "menu-subscription": "Entdecken",
@@ -958,7 +959,8 @@
     "merge-import": "Import zusammenführen",
     "replace-import": "Import überschreiben",
     "version": "Version:",
-    "webdav-import-conflict-skipped": "{{count}} importierte WebDAV-Konfiguration(en) wegen Konflikt mit Konto {{account}} übersprungen.",
+    "webdav-import-conflict-skipped_one": "{{count}} importierte WebDAV-Konfiguration wegen Konflikt mit Konto {{account}} übersprungen.",
+    "webdav-import-conflict-skipped_other": "{{count}} importierte WebDAV-Konfigurationen wegen Konflikt mit Konto {{account}} übersprungen.",
     "release-summary-cache": "Cache für KI-Release-Zusammenfassungen",
     "release-summary-cache-desc": "Lokal zwischengespeicherte KI-Zusammenfassungen für Release Notes, sicher zu leeren",
     "delete-release-summary-cache": "Cache für KI-Release-Zusammenfassungen löschen",
@@ -1603,8 +1605,10 @@
     "run-workflow-named": "Workflow ausführen: {{name}}"
   },
   "repositoryEditModal": {
-    "char-count": "{{count}} Wörter",
-    "tag-count": "{{count}}-Tags"
+    "char-count_one": "{{count}} Zeichen",
+    "char-count_other": "{{count}} Zeichen",
+    "tag-count_one": "{{count}} Tag",
+    "tag-count_other": "{{count}} Tags"
   },
   "installableAssetRecommendation": {
     "confidence-high": "Hohe Zuverlässigkeit",

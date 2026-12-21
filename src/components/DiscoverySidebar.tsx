@@ -1,4 +1,5 @@
 import { discoveryChannelName } from '../i18n/discoveryNames';
+import { formatDate, parseValidDate } from '../i18n/format';
 import { useT } from "../i18n/useT";
 import type { AppLanguage } from '../i18n/languages';
 import React from 'react';
@@ -48,8 +49,8 @@ export const DiscoverySidebar: React.FC<DiscoverySidebarProps> = ({
   const t = useT('discovery');
 
   const formatLastRefresh = (timestamp: string | null | undefined) => {
-    if (!timestamp) return '';
-    const date = new Date(timestamp);
+    const date = parseValidDate(timestamp);
+    if (!date) return '';
     const now = new Date();
     const diffMs = now.getTime() - date.getTime();
     const diffMin = Math.floor(diffMs / (1000 * 60));
@@ -57,7 +58,7 @@ export const DiscoverySidebar: React.FC<DiscoverySidebarProps> = ({
     if (diffMin < 60) return t('app:discoverySidebar.minutes-ago', { count: diffMin });
     const diffHours = Math.floor(diffMin / 60);
     if (diffHours < 24) return t('app:discoverySidebar.hours-ago', { count: diffHours });
-    return date.toLocaleDateString();
+    return formatDate(date, language);
   };
 
   const enabledChannels = (channels || []).filter(ch => ch.enabled);

@@ -311,3 +311,105 @@ test('direct date-fns/locale imports and bare toLocaleString fail outside src/i1
     const allowed = runScript(root, ['--base', 'HEAD~2', '--head', 'HEAD']);
     assert.equal(allowed.code, 0, allowed.stderr);
   }));
+
+test('bare toLocaleDateString and toLocaleTimeString fail outside src/i18n/ and pass inside src/i18n/', () =>
+  withRepo((root) => {
+    fs.writeFileSync(
+      path.join(root, 'src', 'components', 'TimeBox.tsx'),
+      'export const TimeBox = ({ d }: { d: Date }) => <span>{d.toLocaleDateString()} {d.toLocaleTimeString()}</span>;\n',
+    );
+    git(root, ['add', '.']);
+    git(root, ['commit', '-m', 'bare date and time calls']);
+    const blocked = runScript(root, ['--base', 'HEAD~1', '--head', 'HEAD']);
+    assert.equal(blocked.code, 1, blocked.stderr);
+    assert.match(blocked.stderr, /bare \.toLocaleDateString\(\) call/);
+    assert.match(blocked.stderr, /bare \.toLocaleTimeString\(\) call/);
+
+    fs.rmSync(path.join(root, 'src', 'components', 'TimeBox.tsx'));
+    fs.mkdirSync(path.join(root, 'src', 'i18n'), { recursive: true });
+    fs.writeFileSync(
+      path.join(root, 'src', 'i18n', 'timeAdapter.ts'),
+      'export const fmt = (d: Date) => `${d.toLocaleDateString()} ${d.toLocaleTimeString()}`;\n',
+    );
+    git(root, ['add', '.']);
+    git(root, ['commit', '-m', 'allow inside src/i18n']);
+    const allowed = runScript(root, ['--base', 'HEAD~2', '--head', 'HEAD']);
+    assert.equal(allowed.code, 0, allowed.stderr);
+  }));
+
+test('unmatched _one or _other plural keys fail the full-tree gate', () =>
+  withRepo((root) => {
+    for (const language of LANGUAGES) {
+      writeJson(path.join(root, 'src', 'locales', language, 'app.json'), {
+        hello: language === 'zh' || language === 'zh-TW' ? '你好世界' : `${language} hello world`,
+        item_one: language === 'en' ? '{{count}} item' : `${language} {{count}}`,
+      });
+    }
+    const missingOther = runScript(root);
+    assert.equal(missingOther.code, 1);
+    assert.match(missingOther.stderr, /missing matching app:item_other/);
+
+    for (const language of LANGUAGES) {
+      writeJson(path.join(root, 'src', 'locales', language, 'app.json'), {
+        hello: language === 'zh' || language === 'zh-TW' ? '你好世界' : `${language} hello world`,
+        item_other: language === 'en' ? '{{count}} items' : `${language} {{count}}`,
+      });
+    }
+    const missingOne = runScript(root);
+    assert.equal(missingOne.code, 1);
+    assert.match(missingOne.stderr, /missing matching app:item_one/);
+  }));
+
+test('PR-added English {{count}} strings with plural nouns fail unless split into _one/_other', () =>
+  withRepo((root) => {
+    assert.equal(gate.hasUnpluralizedCountNoun('{{count}} forks'), true);
+    assert.equal(gate.hasUnpluralizedCountNoun('{{count}} fork(s) excluded'), true);
+    assert.equal(gate.hasUnpluralizedCountNoun('Star {{count}} selected repositories'), true);
+    assert.equal(gate.hasUnpluralizedCountNoun('{{count}} selected'), false);
+    assert.equal(gate.hasUnpluralizedCountNoun('Show all ({{count}})'), false);
+
+    for (const language of LANGUAGES) {
+      writeJson(path.join(root, 'src', 'locales', language, 'app.json'), {
+        hello: language === 'zh' || language === 'zh-TW' ? '你好世界' : `${language} hello world`,
+        'fork-count':
+          language === 'en'
+            ? '{{count}} forks'
+            : language === 'zh'
+              ? '{{count}} 个复刻'
+              : language === 'zh-TW'
+                ? '{{count}} 個復刻'
+                : `${language} {{count}}`,
+      });
+    }
+    git(root, ['add', '.']);
+    git(root, ['commit', '-m', 'unpluralized count noun']);
+    const blocked = runScript(root, ['--base', 'HEAD~1', '--head', 'HEAD']);
+    assert.equal(blocked.code, 1, blocked.stderr);
+    assert.match(blocked.stderr, /interpolates \{\{count\}\} with a plural noun/);
+
+    for (const language of LANGUAGES) {
+      writeJson(path.join(root, 'src', 'locales', language, 'app.json'), {
+        hello: language === 'zh' || language === 'zh-TW' ? '你好世界' : `${language} hello world`,
+        'fork-count_one':
+          language === 'en'
+            ? '{{count}} fork'
+            : language === 'zh'
+              ? '{{count}} 个复刻'
+              : language === 'zh-TW'
+                ? '{{count}} 個復刻'
+                : `${language} {{count}} one`,
+        'fork-count_other':
+          language === 'en'
+            ? '{{count}} forks'
+            : language === 'zh'
+              ? '{{count}} 个复刻'
+              : language === 'zh-TW'
+                ? '{{count}} 個復刻'
+                : `${language} {{count}} many`,
+      });
+    }
+    git(root, ['add', '.']);
+    git(root, ['commit', '-m', 'pluralized count noun']);
+    const allowed = runScript(root, ['--base', 'HEAD~2', '--head', 'HEAD']);
+    assert.equal(allowed.code, 0, allowed.stderr);
+  }));

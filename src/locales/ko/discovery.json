@@ -29,7 +29,8 @@
     "refresh-all": "모두 새로고침",
     "channels-section": "채널",
     "sources-section": "소스",
-    "channel-count": "항목 {{count}}개"
+    "channel-count_one": "항목 {{count}}개",
+    "channel-count_other": "항목 {{count}}개"
   },
   "discoveryView": {
     "all-loaded": "모두 로드됨",

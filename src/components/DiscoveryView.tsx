@@ -3,6 +3,7 @@
 
 
 import { discoveryChannelName, discoveryPlatformName } from '../i18n/discoveryNames';
+import { formatDate, parseValidDate } from '../i18n/format';
 import { useT } from '../i18n/useT';
 import type { AppLanguage } from '../i18n/languages';
 import { Button } from './ui/button';
@@ -713,8 +714,8 @@ export const DiscoveryView: React.FC = React.memo(() => {
   }, [githubToken, discoverySelectedTopic, discoveryPlatform, selectedDiscoveryChannel, refreshChannel]);
 
   const formatLastRefresh = useCallback((timestamp: string | null) => {
-    if (!timestamp) return '';
-    const date = new Date(timestamp);
+    const date = parseValidDate(timestamp);
+    if (!date) return '';
     const now = new Date();
     const diffMs = now.getTime() - date.getTime();
     const diffMin = Math.floor(diffMs / (1000 * 60));
@@ -722,8 +723,8 @@ export const DiscoveryView: React.FC = React.memo(() => {
     if (diffMin < 60) return t('discoveryView.diffmin-m-ago', { diffMin: diffMin });
     const diffHours = Math.floor(diffMin / 60);
     if (diffHours < 24) return t('discoveryView.diffhours-h-ago', { diffHours: diffHours });
-    return date.toLocaleDateString();
-  }, [t]);
+    return formatDate(date, language);
+  }, [language, t]);
 
   // 处理滚动事件：保存滚动位置、控制工具栏显示、控制侧栏固定
   const handleScroll = useCallback(() => {

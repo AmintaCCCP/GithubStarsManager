@@ -29,7 +29,8 @@
     "refresh-all": "すべて更新",
     "channels-section": "チャンネル",
     "sources-section": "取得元",
-    "channel-count": "{{count}} 件"
+    "channel-count_one": "{{count}} 件",
+    "channel-count_other": "{{count}} 件"
   },
   "discoveryView": {
     "all-loaded": "すべてロードされました",

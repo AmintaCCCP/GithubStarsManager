@@ -192,7 +192,8 @@
     "all-repositories": "すべてのリポジトリ",
     "needs-review": "整理待ち",
     "synced": "同期済み",
-    "repository-count": "{{count}} 件のリポジトリ"
+    "repository-count_one": "{{count}} 件のリポジトリ",
+    "repository-count_other": "{{count}} 件のリポジトリ"
   },
   "codeSearchView": {
     "show-less": "近い",
@@ -958,7 +959,8 @@
     "importing": "インポート中…",
     "merge-import": "マージインポート",
     "replace-import": "インポートを上書きする",
-    "webdav-import-conflict-skipped": "アカウント {{account}} と競合する {{count}} 件の WebDAV インポート設定をスキップしました。",
+    "webdav-import-conflict-skipped_one": "アカウント {{account}} と競合する {{count}} 件の WebDAV インポート設定をスキップしました。",
+    "webdav-import-conflict-skipped_other": "アカウント {{account}} と競合する {{count}} 件の WebDAV インポート設定をスキップしました。",
     "release-summary-cache": "Release AI 要約キャッシュ",
     "release-summary-cache-desc": "ローカルにキャッシュされた Release ノートの AI 要約です。安全にクリアできます",
     "delete-release-summary-cache": "Release AI 要約キャッシュを削除",
@@ -1603,8 +1605,10 @@
     "run-workflow-named": "ワークフローの実行: {{name}}"
   },
   "repositoryEditModal": {
-    "char-count": "{{count}}語",
-    "tag-count": "{{count}} 個のタグ"
+    "char-count_one": "{{count}} 文字",
+    "char-count_other": "{{count}} 文字",
+    "tag-count_one": "{{count}} 個のタグ",
+    "tag-count_other": "{{count}} 個のタグ"
   },
   "installableAssetRecommendation": {
     "confidence-high": "高信頼",

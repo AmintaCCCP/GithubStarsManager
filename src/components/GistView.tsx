@@ -346,7 +346,7 @@ export const GistView: React.FC = () => {
           title={t('app:header.menu-gists')}
           meta={(
             <span className="app-workspace-meta-pill">
-              {t('gistView.v1-gists', { v1: gistSearchResults.length })}
+              {t('gistView.gist-count', { count: gistSearchResults.length })}
             </span>
           )}
         />
@@ -479,7 +479,7 @@ export const GistView: React.FC = () => {
         </div>
 
         <div className="flex items-center justify-between text-label-sm text-tertiary tabular-nums">
-          <span>{t('gistView.v1-gists', { v1: gistSearchResults.length })}</span>
+          <span>{t('gistView.gist-count', { count: gistSearchResults.length })}</span>
           {gistSearchFilters.query && <span className="text-accent-text">{t('gistView.search-applied')}</span>}
         </div>
 

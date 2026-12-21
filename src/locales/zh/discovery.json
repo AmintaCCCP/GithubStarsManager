@@ -29,7 +29,8 @@
     "refresh-all": "刷新全部",
     "channels-section": "频道",
     "sources-section": "发现来源",
-    "channel-count": "{{count}} 条内容"
+    "channel-count_one": "{{count}} 条内容",
+    "channel-count_other": "{{count}} 条内容"
   },
   "discoveryView": {
     "all-loaded": "已加载全部",
