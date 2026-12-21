@@ -93,6 +93,83 @@ const SortByDropdown: React.FC<SortByDropdownProps> = ({ value, onChange, trigge
   );
 };
 
+interface SyncSplitButtonProps {
+  isSyncingStars: boolean;
+  onSync: () => void;
+  onSyncStarsOnly: () => void;
+  onSyncStarsAndLists: () => void;
+  heightClassName: string;
+}
+
+const SyncSplitButton: React.FC<SyncSplitButtonProps> = ({
+  isSyncingStars,
+  onSync,
+  onSyncStarsOnly,
+  onSyncStarsAndLists,
+  heightClassName,
+}) => {
+  const t = useT('app');
+
+  return (
+    <DropdownMenu>
+      <div className={`inline-flex ${heightClassName} items-stretch overflow-hidden rounded-md bg-accent-solid text-on-accent shadow-elev-0`}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span className="inline-flex shrink-0">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={onSync}
+                disabled={isSyncingStars}
+                className={`${heightClassName} rounded-none border-0 bg-transparent px-2.5 text-label font-medium text-on-accent shadow-none hover:bg-white/10 hover:text-on-accent disabled:opacity-50`}
+              >
+                <RefreshCw className={`size-3.5 ${isSyncingStars ? 'animate-spin' : ''}`} />
+                <span className="whitespace-nowrap">{t('searchBar.sync')}</span>
+              </Button>
+            </span>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">{t('searchBar.sync-starred-repositories')}</TooltipContent>
+        </Tooltip>
+        <span className="my-1.5 w-px bg-white/25" aria-hidden="true" />
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span className="inline-flex shrink-0">
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={isSyncingStars}
+                  aria-label={t('searchBar.more-sync-options')}
+                  className={`group ${heightClassName} rounded-none border-0 bg-transparent px-1.5 text-on-accent shadow-none hover:bg-white/10 hover:text-on-accent disabled:opacity-50`}
+                >
+                  <ChevronDown className="size-3.5 transition-transform group-data-[state=open]:rotate-180" />
+                </Button>
+              </DropdownMenuTrigger>
+            </span>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">{t('searchBar.more-sync-options')}</TooltipContent>
+        </Tooltip>
+      </div>
+      <DropdownMenuContent align="end" className="w-64">
+        <DropdownMenuItem
+          disabled={isSyncingStars}
+          onSelect={onSyncStarsOnly}
+          className="justify-start"
+        >
+          <span className="whitespace-nowrap">{t('searchBar.sync-starred-repos-only')}</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          disabled={isSyncingStars}
+          onSelect={onSyncStarsAndLists}
+          className="justify-start"
+        >
+          <span className="whitespace-nowrap">{t('searchBar.sync-starred-repos-lists')}</span>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+};
+
 export interface SearchBarProps {
   onOpenMobileDrawer?: () => void;
   isMobileDrawerOpen?: boolean;
@@ -994,62 +1071,13 @@ export const SearchBar: React.FC<SearchBarProps> = ({
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
-          <DropdownMenu>
-            <div className="inline-flex h-9 min-h-9 items-stretch overflow-hidden rounded-md bg-accent-solid text-on-accent shadow-elev-0">
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span className="inline-flex shrink-0">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onClick={() => { void syncStars(); }}
-                      disabled={isSyncingStars}
-                      className="h-9 min-h-9 rounded-none border-0 bg-transparent px-2.5 text-label font-medium text-on-accent shadow-none hover:bg-white/10 hover:text-on-accent disabled:opacity-50"
-                    >
-                      <RefreshCw className={`size-3.5 ${isSyncingStars ? 'animate-spin' : ''}`} />
-                      <span className="whitespace-nowrap">{t('searchBar.sync')}</span>
-                    </Button>
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent side="bottom">{t('searchBar.sync-starred-repositories')}</TooltipContent>
-              </Tooltip>
-              <span className="my-1.5 w-px bg-white/25" aria-hidden="true" />
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span className="inline-flex shrink-0">
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        disabled={isSyncingStars}
-                        aria-label={t('searchBar.more-sync-options')}
-                        className="group h-9 min-h-9 rounded-none border-0 bg-transparent px-1.5 text-on-accent shadow-none hover:bg-white/10 hover:text-on-accent disabled:opacity-50"
-                      >
-                        <ChevronDown className="size-3.5 transition-transform group-data-[state=open]:rotate-180" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent side="bottom">{t('searchBar.more-sync-options')}</TooltipContent>
-              </Tooltip>
-            </div>
-            <DropdownMenuContent align="end" className="w-64">
-              <DropdownMenuItem
-                disabled={isSyncingStars}
-                onSelect={() => { void syncStars('stars-only'); }}
-                className="justify-start"
-              >
-                <span className="whitespace-nowrap">{t('searchBar.sync-starred-repos-only')}</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={isSyncingStars}
-                onSelect={() => { void handleStarAndListSync(); }}
-                className="justify-start"
-              >
-                <span className="whitespace-nowrap">{t('searchBar.sync-starred-repos-lists')}</span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <SyncSplitButton
+            isSyncingStars={isSyncingStars}
+            onSync={() => { void syncStars(); }}
+            onSyncStarsOnly={() => { void syncStars('stars-only'); }}
+            onSyncStarsAndLists={() => { void handleStarAndListSync(); }}
+            heightClassName="h-9 min-h-9"
+          />
 
           <DropdownMenu>
             <Tooltip>
@@ -1394,64 +1422,15 @@ export const SearchBar: React.FC<SearchBarProps> = ({
 
           {/* Sync Button */}
           <div className="flex items-center gap-1.5 ml-0.5">
-            <DropdownMenu>
-              <div className="flex items-center">
-                <div className="inline-flex h-control items-stretch overflow-hidden rounded-md bg-accent-solid text-on-accent shadow-elev-0">
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <span className="inline-flex shrink-0">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          onClick={() => { void syncStars(); }}
-                          disabled={isSyncingStars}
-                          className="h-control rounded-none border-0 bg-transparent px-2.5 text-label font-medium text-on-accent shadow-none hover:bg-white/10 hover:text-on-accent disabled:opacity-50"
-                        >
-                          <RefreshCw className={`size-3.5 ${isSyncingStars ? 'animate-spin' : ''}`} />
-                          <span className="whitespace-nowrap">{t('searchBar.sync')}</span>
-                        </Button>
-                      </span>
-                    </TooltipTrigger>
-                    <TooltipContent side="bottom">{t('searchBar.sync-starred-repositories')}</TooltipContent>
-                  </Tooltip>
-                  <span className="my-1.5 w-px bg-white/25" aria-hidden="true" />
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <span className="inline-flex shrink-0">
-                        <DropdownMenuTrigger asChild>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            disabled={isSyncingStars}
-                            aria-label={t('searchBar.more-sync-options')}
-                            className="group h-control rounded-none border-0 bg-transparent px-1.5 text-on-accent shadow-none hover:bg-white/10 hover:text-on-accent disabled:opacity-50"
-                          >
-                            <ChevronDown className="size-3.5 transition-transform group-data-[state=open]:rotate-180" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                      </span>
-                    </TooltipTrigger>
-                    <TooltipContent side="bottom">{t('searchBar.more-sync-options')}</TooltipContent>
-                  </Tooltip>
-                </div>
-              </div>
-              <DropdownMenuContent align="end" className="w-64">
-                <DropdownMenuItem
-                  disabled={isSyncingStars}
-                  onSelect={() => { void syncStars('stars-only'); }}
-                  className="justify-start"
-                >
-                  <span className="whitespace-nowrap">{t('searchBar.sync-starred-repos-only')}</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  disabled={isSyncingStars}
-                  onSelect={() => { void handleStarAndListSync(); }}
-                  className="justify-start"
-                >
-                  <span className="whitespace-nowrap">{t('searchBar.sync-starred-repos-lists')}</span>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <div className="flex items-center">
+              <SyncSplitButton
+                isSyncingStars={isSyncingStars}
+                onSync={() => { void syncStars(); }}
+                onSyncStarsOnly={() => { void syncStars('stars-only'); }}
+                onSyncStarsAndLists={() => { void handleStarAndListSync(); }}
+                heightClassName="h-control"
+              />
+            </div>
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
