@@ -1931,8 +1931,8 @@ app.whenReady().then(() => {
   // 既不经 undici 也不经 Chromium，由该文件内手动补记（setNetworkRecorder）。
   attachDiagnosticsWebRequestObserver(session.defaultSession);
   setNetworkRecorder((entry) => diagLog.record(entry));
-  protocol.handle(PAGE_SCHEME, (request) => {
-    const resource = getPluginManager().readPageResource(request.url);
+  protocol.handle(PAGE_SCHEME, async (request) => {
+    const resource = await getPluginManager().readPageResource(request.url);
     if (!resource) return new Response('Not Found', { status: 404 });
     return new Response(resource.body, {
       headers: {

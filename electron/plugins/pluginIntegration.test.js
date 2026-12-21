@@ -153,10 +153,10 @@ test('installs and serves the V1.2 page-only example without starting a Worker',
   );
   const page = manager.getPage(pluginId, 'insights');
   assert.equal(page.success, true);
-  assert.match(manager.readPageResource(page.url).body.toString(), /Repository Insights/);
-  assert.match(manager.readPageResource(page.url.replace('index.html', 'index.js')).body.toString(), /repositories\.search/);
+  assert.match((await manager.readPageResource(page.url)).body.toString(), /Repository Insights/);
+  assert.match((await manager.readPageResource(page.url.replace('index.html', 'index.js'))).body.toString(), /repositories\.search/);
   await manager.disable(pluginId);
-  assert.equal(manager.readPageResource(page.url), null);
+  assert.equal(await manager.readPageResource(page.url), null);
 });
 
 test('installs the V1.4 modal-action example and serves its opensPage without a Worker', async (t) => {
@@ -182,8 +182,8 @@ test('installs the V1.4 modal-action example and serves its opensPage without a 
   // opensPage 动作不启动 Worker，宿主通过 getPage 弹出页面。
   const page = manager.getPage(pluginId, 'info-card');
   assert.equal(page.success, true);
-  assert.match(manager.readPageResource(page.url).body.toString(), /Repository Info Card/);
-  assert.match(manager.readPageResource(page.url.replace('index.html', 'index.js')).body.toString(), /ai\.generate/);
+  assert.match((await manager.readPageResource(page.url)).body.toString(), /Repository Info Card/);
+  assert.match((await manager.readPageResource(page.url.replace('index.html', 'index.js'))).body.toString(), /ai\.generate/);
 
   // 页面 Bridge 新增的输出方法按权限放行并解码载荷。
   const saved = await manager.requestPageCapability({

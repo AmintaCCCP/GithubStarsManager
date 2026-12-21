@@ -901,3 +901,102 @@ test('a runtime failure waits for the storage flush before reporting the failure
   assert.equal(result.success, false);
   assert.equal(result.error.code, 'PLUGIN_ACTION_FAILED');
 });
+
+test('readPageResource caches page roots across concurrent reads with zero sync fs calls and invalidates on scan, upgrade, and reinstall', async (t) => {
+  const workspace = createWorkspace(t);
+  const pluginsRoot = path.join(workspace, 'plugins');
+  const sourceV1 = path.join(workspace, 'source-v1');
+  const sourceV2 = path.join(workspace, 'source-v2');
+  const pluginId = 'com.example.cached-page';
+
+  const makeManifest = (version, entry) => {
+    const manifest = validManifest(pluginId, {
+      version,
+      permissions: [],
+      contributes: { pages: [{ id: 'dashboard', title: 'Dashboard', entry }] },
+    });
+    delete manifest.main;
+    return manifest;
+  };
+
+  fs.mkdirSync(path.join(sourceV1, 'ui-v1'), { recursive: true });
+  fs.writeFileSync(path.join(sourceV1, 'manifest.json'), JSON.stringify(makeManifest('1.0.0', 'ui-v1/index.html')));
+  fs.writeFileSync(path.join(sourceV1, 'ui-v1', 'index.html'), '<!doctype html><p>v1</p>');
+  fs.writeFileSync(path.join(sourceV1, 'ui-v1', 'app.js'), 'window.version = 1;');
+
+  fs.mkdirSync(path.join(sourceV2, 'ui-v2'), { recursive: true });
+  fs.writeFileSync(path.join(sourceV2, 'manifest.json'), JSON.stringify(makeManifest('2.0.0', 'ui-v2/index.html')));
+  fs.writeFileSync(path.join(sourceV2, 'ui-v2', 'index.html'), '<!doctype html><p>v2</p>');
+  fs.writeFileSync(path.join(sourceV2, 'ui-v2', 'app.js'), 'window.version = 2;');
+
+  const manager = createPluginManager({
+    pluginsRoot,
+    statePath: path.join(workspace, 'plugins-state.json'),
+  });
+  assert.deepEqual(manager.installFromDirectory(sourceV1), { success: true, pluginId });
+  assert.deepEqual(await manager.enable(pluginId, []), { success: true });
+  const page = manager.getPage(pluginId, 'dashboard');
+  assert.equal(page.success, true);
+
+  const uiV1Root = path.resolve(pluginsRoot, pluginId, 'ui-v1');
+  let v1RootRealpathCalls = 0;
+  const originalAsyncRealpath = fs.promises.realpath;
+  fs.promises.realpath = async function (target, ...rest) {
+    if (path.resolve(String(target)) === uiV1Root) v1RootRealpathCalls += 1;
+    return originalAsyncRealpath.call(this, target, ...rest);
+  };
+  const syncCalls = [];
+  const syncOriginals = {
+    realpathSync: fs.realpathSync,
+    statSync: fs.statSync,
+    readFileSync: fs.readFileSync,
+  };
+  for (const name of Object.keys(syncOriginals)) {
+    fs[name] = function (...args) {
+      syncCalls.push(name);
+      return syncOriginals[name].apply(this, args);
+    };
+  }
+  t.after(() => {
+    fs.promises.realpath = originalAsyncRealpath;
+    for (const [name, fn] of Object.entries(syncOriginals)) {
+      fs[name] = fn;
+    }
+  });
+
+  // Concurrent reads share a single realpath(pageRoot) resolution and execute zero sync fs calls.
+  const [html1, js1, html2] = await Promise.all([
+    manager.readPageResource(page.url),
+    manager.readPageResource(page.url.replace('index.html', 'app.js')),
+    manager.readPageResource(page.url),
+  ]);
+  assert.match(html1.body.toString(), /v1/);
+  assert.match(js1.body.toString(), /version = 1/);
+  assert.match(html2.body.toString(), /v1/);
+  assert.equal(v1RootRealpathCalls, 1);
+  assert.deepEqual(syncCalls, []);
+
+  // Restore sync fs before lifecycle operations (which intentionally use sync fs).
+  for (const [name, fn] of Object.entries(syncOriginals)) {
+    fs[name] = fn;
+  }
+
+  // Explicit scan clears cached page roots so the next read re-resolves pageRoot.
+  manager.scan();
+  assert.match((await manager.readPageResource(page.url)).body.toString(), /v1/);
+  assert.equal(v1RootRealpathCalls, 2);
+
+  // Upgrading via replaceFromDirectory clears the cache and serves the new page root.
+  const replaced = await manager.replaceFromDirectory(sourceV2);
+  assert.equal(replaced.success, true);
+  assert.equal(replaced.keptEnabled, true);
+  assert.match((await manager.readPageResource(page.url)).body.toString(), /v2/);
+  assert.match((await manager.readPageResource(page.url.replace('index.html', 'app.js'))).body.toString(), /version = 2/);
+
+  // Uninstalling immediately returns 404 (null) and reinstalling serves the newly installed files.
+  assert.deepEqual(await manager.uninstall(pluginId, false), { success: true, dataRemoved: false });
+  assert.equal(await manager.readPageResource(page.url), null);
+  assert.deepEqual(manager.installFromDirectory(sourceV1), { success: true, pluginId });
+  assert.deepEqual(await manager.enable(pluginId, []), { success: true });
+  assert.match((await manager.readPageResource(page.url)).body.toString(), /v1/);
+});

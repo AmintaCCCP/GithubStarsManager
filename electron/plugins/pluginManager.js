@@ -15,7 +15,7 @@ const { createPluginStorage, removePluginStorage } = require('./pluginStorage');
 const { createPluginLogger, removePluginLogs, sanitizeText } = require('./pluginLogger');
 const { createCapabilityRouter } = require('./capabilityRouter');
 const { createPluginCatalog } = require('./pluginCatalog');
-const { pageUrl, readPageResource } = require('./pluginPage');
+const { PAGE_SCHEME, pageUrl, readPageResource } = require('./pluginPage');
 const { validatePageCapabilityRequest } = require('./pluginPageBridge');
 const { searchUrl, searchSearxng } = require('./webSearch');
 
@@ -166,6 +166,25 @@ function createPluginManager({
   const lifecycleQueues = new Map();
   let initialized = false;
   let scanCache = null;
+  let pageRootCache = new Map();
+
+  function invalidateScanCache() {
+    scanCache = null;
+    pageRootCache = new Map();
+  }
+
+  function resolvePageRoot(cacheKey, pageRoot) {
+    const cache = pageRootCache;
+    let pending = cache.get(cacheKey);
+    if (!pending) {
+      pending = fs.promises.realpath(pageRoot).catch((error) => {
+        if (cache.get(cacheKey) === pending) cache.delete(cacheKey);
+        throw error;
+      });
+      cache.set(cacheKey, pending);
+    }
+    return pending;
+  }
 
   function getPluginStorage(pluginId) {
     let storage = storages.get(pluginId);
@@ -410,6 +429,7 @@ function createPluginManager({
   }
 
   function scan() {
+    pageRootCache = new Map();
     scanCache = scanFresh();
     return scanCache;
   }
@@ -491,7 +511,7 @@ function createPluginManager({
           throw Object.assign(new Error('Plugin manifest changed during installation'), { code: 'PLUGIN_INSTALL_CHANGED' });
         }
         fs.renameSync(temporaryDirectory, targetDirectory);
-        scanCache = null;
+        invalidateScanCache();
         return { success: true, pluginId: inspected.manifest.id };
       } catch (error) {
         try { fs.rmSync(temporaryDirectory, { recursive: true, force: true }); } catch { /* best-effort cleanup */ }
@@ -538,14 +558,14 @@ function createPluginManager({
           }
           await flushAndEvictStorage(pluginId);
           fs.renameSync(previousDirectory, backupDirectory);
-          scanCache = null;
+          invalidateScanCache();
           const installed = this.installFromDirectory(sourceDirectory);
 
           if (!installed.success) {
             // 回滚：清掉可能存在的半成品目录，把旧版本原样挪回来并恢复状态。
             try { fs.rmSync(path.join(resolvedRoot, pluginId), { recursive: true, force: true }); } catch { /* best-effort cleanup */ }
             fs.renameSync(backupDirectory, previousDirectory);
-            scanCache = null;
+            invalidateScanCache();
             state.plugins[pluginId] = { ...previousState };
             saveState();
             // 原来处于启用状态：恢复启用不只是恢复状态位，还要把 Worker 拉起来，
@@ -561,7 +581,7 @@ function createPluginManager({
             return installed;
           }
           try { fs.rmSync(backupDirectory, { recursive: true, force: true }); } catch { /* best-effort cleanup */ }
-          scanCache = null;
+          invalidateScanCache();
           const permissionsUnchanged = samePermissions(inspected.manifest.permissions, previousState.grantedPermissions);
           if (wasEnabled && permissionsUnchanged) {
             try {
@@ -598,7 +618,7 @@ function createPluginManager({
           try {
             if (fs.existsSync(backupDirectory) && !fs.existsSync(previousDirectory)) {
               fs.renameSync(backupDirectory, previousDirectory);
-              scanCache = null;
+              invalidateScanCache();
               state.plugins[pluginId] = { ...previousState };
               saveState();
               if (wasEnabled) {
@@ -687,12 +707,28 @@ function createPluginManager({
       }
       return { success: true, url: pageUrl(pluginId, pageId) };
     },
-    readPageResource(urlValue) {
-      let pluginId;
-      try { pluginId = new URL(urlValue).hostname; } catch { return null; }
+    async readPageResource(urlValue) {
+      let url;
+      try { url = new URL(urlValue); } catch { return null; }
+      if (url.protocol !== `${PAGE_SCHEME}:` || url.search || url.hash) return null;
+      const pluginId = url.hostname;
       const plugin = findPlugin(pluginId);
       if (!plugin || !stateFor(pluginId).enabled || (plugin.manifest.main && !runtimes.has(pluginId))) return null;
-      return readPageResource(urlValue, path.join(resolvedRoot, plugin.directoryName), plugin.manifest);
+      const segments = url.pathname.split('/').filter(Boolean);
+      if (segments.length < 2) return null;
+      let pageId;
+      try { pageId = decodeURIComponent(segments[0]); } catch { return null; }
+      const page = plugin.manifest.contributes.pages?.find((item) => item.id === pageId);
+      if (!page) return null;
+      const pluginDirectory = path.join(resolvedRoot, plugin.directoryName);
+      const pageRoot = path.resolve(pluginDirectory, path.dirname(page.entry));
+      let realPageRoot;
+      try {
+        realPageRoot = await resolvePageRoot(`${pluginId}\0${page.id}`, pageRoot);
+      } catch {
+        return null;
+      }
+      return readPageResource(urlValue, pluginDirectory, plugin.manifest, { realPageRoot });
     },
     async requestPageCapability(request) {
       return authorizePageRequest(request);
@@ -748,7 +784,7 @@ function createPluginManager({
         fs.rmSync(pluginDirectory, { recursive: true, force: false });
         delete state.plugins[pluginId];
         saveState();
-        scanCache = null;
+        invalidateScanCache();
       } catch (error) {
         return { success: false, error: safeError(error, 'PLUGIN_UNINSTALL_FAILED') };
       }
