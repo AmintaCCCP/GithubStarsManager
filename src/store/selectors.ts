@@ -15,6 +15,8 @@ export const resolveTheme = (
  */
 export const selectAppShellState = (state: AppStoreState) => ({
   isAuthenticated: state.isAuthenticated,
+  user: state.user,
+  githubToken: state.githubToken,
   currentView: state.currentView,
   selectedCategory: state.selectedCategory,
   themeMode: state.themeMode,
@@ -25,6 +27,7 @@ export const selectAppShellState = (state: AppStoreState) => ({
   language: state.language,
   hasHydrated: state.hasHydrated,
   setSelectedCategory: state.setSelectedCategory,
+  setSettingsReturnView: state.setSettingsReturnView,
 });
 
 export const selectReleaseTimelineState = (state: AppStoreState) => ({

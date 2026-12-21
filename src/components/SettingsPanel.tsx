@@ -2,6 +2,7 @@ import { useT } from '../i18n/useT';
 import React, { Suspense, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   Settings,
+  ArrowLeft,
   Globe,
   Bot,
   Cloud,
@@ -374,9 +375,10 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   onClose,
   isModal = false,
 }) => {
-  const { setCurrentView } = useAppStore(useShallow((state) => ({
+  const { setCurrentView, settingsReturnView } = useAppStore(useShallow((state) => ({
     language: state.language,
     setCurrentView: state.setCurrentView,
+    settingsReturnView: state.settingsReturnView,
   })));
 
   const t = useT('app');
@@ -583,11 +585,22 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     }
   }, [activeSection, resolvedActiveSection, activeSubTab, isModal]);
 
+  const returnViewTarget = !isModal && settingsReturnView && settingsReturnView !== 'settings'
+    ? settingsReturnView
+    : null;
+  const returnButtonLabel = returnViewTarget
+    ? t('settingsPanel.back-to-view', { view: t(`header.menu-${returnViewTarget}`) })
+    : null;
+  const handleReturnToCaller = useCallback(() => {
+    if (!returnViewTarget) return;
+    setCurrentView(returnViewTarget);
+  }, [returnViewTarget, setCurrentView]);
+
   const handleClose = () => {
     if (onClose) {
       onClose();
     } else {
-      setCurrentView('repositories');
+      setCurrentView(returnViewTarget ?? 'repositories');
     }
   };
 
@@ -1079,14 +1092,40 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         </aside>
 
         <div className="lg:hidden">
+          {returnButtonLabel && (
+            <div className="flex items-center border-b border-subtle bg-navigator/95 px-4 py-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleReturnToCaller}
+                className="h-7 gap-1.5 px-2 text-label-sm text-secondary hover:text-foreground"
+              >
+                <ArrowLeft className="size-3.5 shrink-0" />
+                <span>{returnButtonLabel}</span>
+              </Button>
+            </div>
+          )}
           <MobileSettingsNav {...mobileNavProps} />
         </div>
 
         <div className="min-h-[calc(100dvh-var(--app-header-offset))] min-w-0 flex-1 bg-paper">
-          <header className="hidden h-12 items-center border-b border-subtle px-5 sm:px-6 lg:flex">
+          <header className="hidden h-12 items-center justify-between gap-3 border-b border-subtle px-5 sm:px-6 lg:flex">
             <h1 className="truncate text-label-lg font-semibold text-foreground">
               {resolvedActiveSectionItem.label ?? t('settingsPanel.settings')}
             </h1>
+            {returnButtonLabel && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleReturnToCaller}
+                className="h-7 shrink-0 gap-1.5 px-2.5 text-label-sm"
+              >
+                <ArrowLeft className="size-3.5 shrink-0" />
+                <span>{returnButtonLabel}</span>
+              </Button>
+            )}
           </header>
           <div className="px-4 py-5 sm:px-6 sm:py-6">
             <div className="mx-auto max-w-3xl">

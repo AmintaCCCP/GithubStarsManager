@@ -473,7 +473,8 @@
     "clear-search": "検索をクリア",
     "search-results": "検索結果",
     "no-search-results": "一致する設定が見つかりません",
-    "select-section": "設定セクションを選択"
+    "select-section": "設定セクションを選択",
+    "back-to-view": "{{view}}に戻る"
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "見る",
@@ -1662,5 +1663,16 @@
   "appShell": {
     "loading": "読み込み中…",
     "sidebar-resizer": "サイドバーの幅を調整"
+  },
+  "aiAnalysisOverlay": {
+    "title": "AI 分析 · {{view}}",
+    "analyzing-repo": "{{repo}} を分析中...",
+    "analyzing": "リポジトリを分析中...",
+    "paused-at-repo": "{{repo}} で一時停止中",
+    "paused": "分析を一時停止中",
+    "pause": "一時停止",
+    "resume": "再開",
+    "stop": "停止",
+    "return-to-view": "{{view}}に戻る"
   }
 }

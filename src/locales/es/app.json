@@ -473,7 +473,8 @@
     "clear-search": "Limpiar búsqueda",
     "search-results": "Resultados de búsqueda",
     "no-search-results": "No se encontraron ajustes",
-    "select-section": "Seleccionar sección de ajustes"
+    "select-section": "Seleccionar sección de ajustes",
+    "back-to-view": "Volver a {{view}}"
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "Visita",
@@ -1662,5 +1663,16 @@
   "appShell": {
     "loading": "Cargando…",
     "sidebar-resizer": "Redimensionar barra lateral"
+  },
+  "aiAnalysisOverlay": {
+    "title": "Análisis IA · {{view}}",
+    "analyzing-repo": "Analizando {{repo}}...",
+    "analyzing": "Analizando repositorios...",
+    "paused-at-repo": "En pausa en {{repo}}",
+    "paused": "Análisis en pausa",
+    "pause": "Pausar",
+    "resume": "Reanudar",
+    "stop": "Detener",
+    "return-to-view": "Volver a {{view}}"
   }
 }

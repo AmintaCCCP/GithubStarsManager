@@ -187,17 +187,6 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   const isLoading = analysisJob.isRunning;
   const { isPaused, progress: analysisProgress } = analysisJob;
 
-  useEffect(() => {
-    try {
-      const pending = JSON.parse(sessionStorage.getItem('gsm:repository-chat-return') || 'null') as { repoId?: unknown } | null;
-      if (typeof pending?.repoId !== 'number') return;
-      const targetRepository = repositories.find((repository) => repository.id === pending.repoId);
-      if (targetRepository) setActiveChatRepository(targetRepository);
-    } catch {
-      sessionStorage.removeItem('gsm:repository-chat-return');
-    }
-  }, [repositories]);
-
   const filteredRepositories = useMemo(() => {
     const categoryRepositories = selectedCategory === 'all'
       ? repositories

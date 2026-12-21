@@ -656,6 +656,7 @@ export interface AppState {
   themePresetLight: ThemePresetId;
   themePresetDark: ThemePresetId;
   currentView: 'repositories' | 'gists' | 'releases' | 'forks' | 'settings' | 'subscription';
+  settingsReturnView: 'repositories' | 'gists' | 'releases' | 'forks' | 'settings' | 'subscription' | null;
   selectedCategory: string;
   language: AppLanguage;
   /** README 文档翻译引擎（微软 / Google / AI），见 TranslationEngine */

@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Repository } from '../../../types';
 import { useRepositoryAnalysisJob } from './useRepositoryAnalysisJob';
+import { aiAnalysisJobController } from '../../../hooks/aiAnalysisJobController';
 import { useAppStore } from '../../../store/useAppStore';
 
 const mocks = vi.hoisted(() => ({
@@ -106,6 +107,7 @@ describe('useRepositoryAnalysisJob', () => {
   });
 
   afterEach(() => {
+    aiAnalysisJobController.abortAllJobs();
     vi.restoreAllMocks();
   });
 
@@ -401,7 +403,7 @@ describe('useRepositoryAnalysisJob', () => {
     }));
   });
 
-  it('aborts an active job on unmount and prevents further result writes', async () => {
+  it('keeps an active job running across hook unmount and aborts cleanly on account-switch/logout reset', async () => {
     const target = repository(1);
     let onResult: ((result: Record<string, unknown>) => void) | undefined;
     mocks.analyzeRepositoriesPipelined.mockImplementation((...args: unknown[]) => {
@@ -415,9 +417,20 @@ describe('useRepositoryAnalysisJob', () => {
     });
     await waitFor(() => expect(mocks.analyzeRepositoriesPipelined).toHaveBeenCalledTimes(1));
     unmount();
-    onResult?.({ success: true, repo: target, summary: 'late result', tags: [], platforms: [] });
 
+    // Switching away / unmounting the view hook must NOT abort the app-scoped job
+    expect(mocks.abort).not.toHaveBeenCalled();
+    onResult?.({ success: true, repo: target, summary: 'background result', tags: [], platforms: [] });
+    expect(storeState.updateRepository).toHaveBeenCalledWith(expect.objectContaining({
+      id: target.id,
+      ai_summary: 'background result',
+    }));
+
+    // Logout or account switch aborts the active app-scoped job and blocks further writes
+    storeState.updateRepository.mockClear();
+    aiAnalysisJobController.abortAllJobs();
     expect(mocks.abort).toHaveBeenCalledTimes(1);
+    onResult?.({ success: true, repo: target, summary: 'post-abort result', tags: [], platforms: [] });
     expect(storeState.updateRepository).not.toHaveBeenCalled();
   });
 });

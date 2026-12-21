@@ -473,7 +473,8 @@
     "clear-search": "검색 지우기",
     "search-results": "검색 결과",
     "no-search-results": "일치하는 설정이 없습니다",
-    "select-section": "설정 섹션 선택"
+    "select-section": "설정 섹션 선택",
+    "back-to-view": "{{view}}(으)로 돌아가기"
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "보기",
@@ -1662,5 +1663,16 @@
   "appShell": {
     "loading": "불러오는 중…",
     "sidebar-resizer": "사이드바 너비 조절"
+  },
+  "aiAnalysisOverlay": {
+    "title": "AI 분석 · {{view}}",
+    "analyzing-repo": "{{repo}} 분석 중...",
+    "analyzing": "저장소 분석 중...",
+    "paused-at-repo": "{{repo}}에서 일시 중지됨",
+    "paused": "분석 일시 중지됨",
+    "pause": "일시 중지",
+    "resume": "재개",
+    "stop": "중지",
+    "return-to-view": "{{view}}(으)로 돌아가기"
   }
 }

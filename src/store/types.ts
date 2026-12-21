@@ -179,6 +179,7 @@ export interface AppActions {
   setThemePresetLight: (preset: ThemePresetId) => void;
   setThemePresetDark: (preset: ThemePresetId) => void;
   setCurrentView: (view: 'repositories' | 'gists' | 'releases' | 'forks' | 'settings' | 'subscription') => void;
+  setSettingsReturnView: (view: 'repositories' | 'gists' | 'releases' | 'forks' | 'settings' | 'subscription' | null) => void;
   setSelectedCategory: (category: string) => void;
   setLanguage: (language: AppLanguage) => void;
   setTranslationEngine: (engine: TranslationEngine) => void;

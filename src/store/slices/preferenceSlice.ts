@@ -12,6 +12,7 @@ export const createPreferenceSlice: AppStoreSlice<Pick<import('../types').AppAct
   | 'setThemePresetDark'
   | 'updateThemeTokens'
   | 'setCurrentView'
+  | 'setSettingsReturnView'
   | 'setSelectedCategory'
   | 'setLanguage'
   | 'setTranslationEngine'
@@ -53,7 +54,11 @@ export const createPreferenceSlice: AppStoreSlice<Pick<import('../types').AppAct
       updateThemeTokens: (patch) => set((state) => ({
         themeTokens: normalizeThemeTokens({ ...state.themeTokens, ...patch }),
       })),
-      setCurrentView: (currentView) => set({ currentView }),
+      setCurrentView: (currentView) => set((state) => ({
+        currentView,
+        settingsReturnView: currentView === 'settings' ? state.settingsReturnView : null,
+      })),
+      setSettingsReturnView: (settingsReturnView) => set({ settingsReturnView }),
       setSelectedCategory: (selectedCategory) => set({ selectedCategory }),
       setLanguage: (language) => set({ language }),
       setTranslationEngine: (translationEngine) => set({ translationEngine }),

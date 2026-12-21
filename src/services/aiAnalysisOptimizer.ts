@@ -327,7 +327,8 @@ export class AIAnalysisOptimizer {
     resolveReadme: (repo: Repository, pendingRepos: readonly Repository[]) => Promise<string>,
     categoryHints?: string,
     onProgress?: (completed: number, total: number, currentConcurrency: number) => void,
-    onResult?: (result: AnalysisResult) => void
+    onResult?: (result: AnalysisResult) => void,
+    onItemStart?: (repo: Repository) => void
   ): Promise<AnalysisResult[]> {
     const results: AnalysisResult[] = [];
     const pendingRepos = [...repos];
@@ -349,6 +350,7 @@ export class AIAnalysisOptimizer {
 
           const repo = pendingRepos.shift();
           if (!repo) break;
+          onItemStart?.(repo);
 
           try {
             const readmeContent = await resolveReadme(repo, pendingRepos);
@@ -406,7 +408,8 @@ export class AIAnalysisOptimizer {
     categoryNames: string[],
     categoryHints?: string,
     onProgress?: (completed: number, total: number, currentConcurrency: number) => void,
-    onResult?: (result: AnalysisResult) => void
+    onResult?: (result: AnalysisResult) => void,
+    onItemStart?: (repo: Repository) => void
   ): Promise<AnalysisResult[]> {
     return this.runAnalysisPool(
       repos,
@@ -415,7 +418,8 @@ export class AIAnalysisOptimizer {
       async (repo) => readmeCache.get(repo.id) || '',
       categoryHints,
       onProgress,
-      onResult
+      onResult,
+      onItemStart
     );
   }
 
@@ -426,7 +430,8 @@ export class AIAnalysisOptimizer {
     categoryNames: string[],
     categoryHints?: string,
     onProgress?: (completed: number, total: number, currentConcurrency: number) => void,
-    onResult?: (result: AnalysisResult) => void
+    onResult?: (result: AnalysisResult) => void,
+    onItemStart?: (repo: Repository) => void
   ): Promise<AnalysisResult[]> {
     const readmeCache = new Map<number, string>();
     const readmeFetching = new Map<number, Promise<string>>();
@@ -469,7 +474,8 @@ export class AIAnalysisOptimizer {
       },
       categoryHints,
       onProgress,
-      onResult
+      onResult,
+      onItemStart
     );
   }
 

@@ -85,6 +85,7 @@ export const createInitialState = (): AppState => ({
       themePresetDark: DEFAULT_THEME_PRESET_ID,
       hasHydrated: false,
       currentView: 'repositories',
+      settingsReturnView: null,
       selectedCategory: 'all',
       language: detectInitialLanguage(),
       translationEngine: 'microsoft',

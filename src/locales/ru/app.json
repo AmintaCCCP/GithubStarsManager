@@ -473,7 +473,8 @@
     "clear-search": "Очистить поиск",
     "search-results": "Результаты поиска",
     "no-search-results": "Подходящие настройки не найдены",
-    "select-section": "Выбрать раздел настроек"
+    "select-section": "Выбрать раздел настроек",
+    "back-to-view": "Назад к {{view}}"
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "Просмотр",
@@ -1662,5 +1663,16 @@
   "appShell": {
     "loading": "Загрузка…",
     "sidebar-resizer": "Изменить ширину боковой панели"
+  },
+  "aiAnalysisOverlay": {
+    "title": "AI-анализ · {{view}}",
+    "analyzing-repo": "Анализ {{repo}}...",
+    "analyzing": "Анализ репозиториев...",
+    "paused-at-repo": "Пауза на {{repo}}",
+    "paused": "Анализ приостановлен",
+    "pause": "Пауза",
+    "resume": "Продолжить",
+    "stop": "Остановить",
+    "return-to-view": "Назад к {{view}}"
   }
 }

@@ -200,7 +200,9 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     releaseSourceSettings,
     activeAIConfig,
     language,
+    currentView,
     setCurrentView,
+    setSettingsReturnView,
     setSearchFilters,
     setSearchResults,
     customCategories,
@@ -217,7 +219,9 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     releaseSourceSettings: state.releaseSourceSettings,
     activeAIConfig: state.activeAIConfig,
     language: state.language,
+    currentView: state.currentView,
     setCurrentView: state.setCurrentView,
+    setSettingsReturnView: state.setSettingsReturnView,
     setSearchFilters: state.setSearchFilters,
     setSearchResults: state.setSearchResults,
     customCategories: state.customCategories,
@@ -625,6 +629,8 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     } catch {
       // Ignore storage restrictions and still attempt view + event navigation.
     }
+    const originView = currentView && currentView !== 'settings' ? currentView : 'repositories';
+    setSettingsReturnView?.(originView);
     setCurrentView?.('settings');
     window.dispatchEvent(new CustomEvent(NAVIGATE_SETTINGS_TAB_EVENT, { detail: { tab: targetTab } }));
   };

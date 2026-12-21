@@ -147,7 +147,6 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
     updateAIConfig,
     deleteAIConfig,
     setActiveAIConfig,
-    setCurrentView,
   } = useAppStore(useShallow((state) => ({
     aiConfigs: state.aiConfigs,
     activeAIConfig: state.activeAIConfig,
@@ -162,7 +161,6 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
     updateAIConfig: state.updateAIConfig,
     deleteAIConfig: state.deleteAIConfig,
     setActiveAIConfig: state.setActiveAIConfig,
-    setCurrentView: state.setCurrentView,
   })));
 
   const { toast, confirm } = useDialog();
@@ -335,9 +333,6 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
       resetOnCloseAutoFocusRef.current = false;
       showFormRef.current = false;
       resetForm();
-      if (sessionStorage.getItem('gsm:repository-chat-return')) {
-        setCurrentView('repositories');
-      }
       return;
     }
 
