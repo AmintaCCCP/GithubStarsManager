@@ -54,10 +54,25 @@ export const normalizePersistedState = (
 ): Partial<AppStoreState> => {
   const safePersisted = persisted ?? {};
   // 旧版持久化只有 theme/themePreset 单值；新契约是 themeMode +
-  // 按深浅分开的 themePresetLight/themePresetDark。旧键在此消费，
-  // 不再进入水合后的状态（避免残留僵尸字段）。
-  const { theme: legacyTheme, themePreset: legacyThemePreset, ...persistedRest } = safePersisted as
-    PersistedAppState & { theme?: unknown; themePreset?: unknown };
+  // 按深浅分开的 themePresetLight/themePresetDark。旧键及已退役的 Fork
+  // 视图字段在此消费/丢弃，不再进入水合后的状态（避免残留僵尸字段）。
+  const {
+    theme: legacyTheme,
+    themePreset: legacyThemePreset,
+    forkViewMode: _legacyForkViewMode,
+    forkSelectedFilters: _legacyForkSelectedFilters,
+    forkExpandedRepositories: _legacyForkExpandedRepositories,
+    ...persistedRest
+  } = safePersisted as PersistedAppState & {
+    theme?: unknown;
+    themePreset?: unknown;
+    forkViewMode?: unknown;
+    forkSelectedFilters?: unknown;
+    forkExpandedRepositories?: unknown;
+  };
+  void _legacyForkViewMode;
+  void _legacyForkSelectedFilters;
+  void _legacyForkExpandedRepositories;
   const resolvedLegacyTheme = legacyTheme === 'light' || legacyTheme === 'dark' ? legacyTheme : null;
   const themeMode: AppStoreState['themeMode'] =
     safePersisted.themeMode === 'light' || safePersisted.themeMode === 'dark' || safePersisted.themeMode === 'system'
@@ -179,10 +194,7 @@ export const normalizePersistedState = (
     readReleases: normalizeNumberSet(safePersisted.readReleases),
     readForks: normalizeNumberSet(safePersisted.readForks),
     forks: Array.isArray(safePersisted.forks) ? safePersisted.forks : [],
-    forkViewMode: safePersisted.forkViewMode || 'timeline',
-    forkSelectedFilters: Array.isArray(safePersisted.forkSelectedFilters) ? safePersisted.forkSelectedFilters : [],
     forkSearchQuery: typeof safePersisted.forkSearchQuery === 'string' ? safePersisted.forkSearchQuery : '',
-    forkExpandedRepositories: normalizeNumberSet(safePersisted.forkExpandedRepositories),
     releaseExpandedRepositories: normalizeNumberSet(safePersisted.releaseExpandedRepositories),
     includePreRelease,
     syncMode: safePersisted.syncMode === 'stars-and-lists' ? 'stars-and-lists' : 'stars',

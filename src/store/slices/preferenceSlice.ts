@@ -35,12 +35,10 @@ export const createPreferenceSlice: AppStoreSlice<Pick<import('../types').AppAct
   | 'setReleaseViewMode'
   | 'setReleaseShowMode'
   | 'setReleaseLatestMode'
-  | 'setReleaseSelectedFilters'
   | 'toggleReleaseSelectedFilter'
   | 'clearReleaseSelectedFilters'
   | 'setReleaseSearchQuery'
   | 'toggleReleaseExpandedRepository'
-  | 'setReleaseExpandedRepositories'
   | 'setReleaseIsRefreshing'
   | 'setIncludePreRelease'
   | 'setIncludeKeysInBackup'
@@ -106,7 +104,6 @@ export const createPreferenceSlice: AppStoreSlice<Pick<import('../types').AppAct
       setReleaseViewMode: (releaseViewMode) => set({ releaseViewMode }),
       setReleaseShowMode: (releaseShowMode) => set({ releaseShowMode }),
       setReleaseLatestMode: (releaseLatestMode) => set({ releaseLatestMode }),
-      setReleaseSelectedFilters: (releaseSelectedFilters) => set({ releaseSelectedFilters }),
       toggleReleaseSelectedFilter: (filterId) => set((state) => ({
         releaseSelectedFilters: state.releaseSelectedFilters.includes(filterId)
           ? state.releaseSelectedFilters.filter(id => id !== filterId)
@@ -123,7 +120,6 @@ export const createPreferenceSlice: AppStoreSlice<Pick<import('../types').AppAct
         }
         return { releaseExpandedRepositories: newSet };
       }),
-      setReleaseExpandedRepositories: (releaseExpandedRepositories) => set({ releaseExpandedRepositories }),
       setReleaseIsRefreshing: (releaseIsRefreshing) => set({ releaseIsRefreshing }),
       setIncludePreRelease: (includePreRelease) => set({ includePreRelease }),
       setIncludeKeysInBackup: (includeKeysInBackup) => set({ includeKeysInBackup }),

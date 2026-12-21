@@ -1,7 +1,7 @@
 
 import type { AppStoreSlice } from '../types';
 import { defaultCategories } from '../schema';
-import { getAllCategories, getCategoryNameVariants, sortCategoriesByOrder } from '../helpers/categoryHelpers';
+import { getCategoryNameVariants } from '../helpers/categoryHelpers';
 import { categoryName } from '../../constants/categoryI18n';
 
 export const createCategorySlice: AppStoreSlice<Pick<import('../types').AppActions,
@@ -15,8 +15,6 @@ export const createCategorySlice: AppStoreSlice<Pick<import('../types').AppActio
   | 'hideDefaultCategory'
   | 'showDefaultCategory'
   | 'setCategoryOrder'
-  | 'reorderCategories'
-  | 'setCollapsedSidebarCategoryCount'
   | 'setCategoryMatchMode'
   | 'addAssetFilter'
   | 'updateAssetFilter'
@@ -262,15 +260,6 @@ export const createCategorySlice: AppStoreSlice<Pick<import('../types').AppActio
         hiddenDefaultCategoryIds: state.hiddenDefaultCategoryIds.filter(categoryId => categoryId !== id)
       })),
       setCategoryOrder: (order) => set({ categoryOrder: order }),
-      reorderCategories: (oldIndex, newIndex) => set((state) => {
-        const allCategories = getAllCategories(state.customCategories, state.language, state.hiddenDefaultCategoryIds, state.defaultCategoryOverrides);
-        const orderedCategories = sortCategoriesByOrder(allCategories, state.categoryOrder);
-        const newOrder = orderedCategories.map(c => c.id);
-        const [movedId] = newOrder.splice(oldIndex, 1);
-        newOrder.splice(newIndex, 0, movedId);
-        return { categoryOrder: newOrder };
-      }),
-      setCollapsedSidebarCategoryCount: (count) => set({ collapsedSidebarCategoryCount: count }),
       setCategoryMatchMode: (mode) => set({ categoryMatchMode: mode }),
 
       // Asset Filter actions

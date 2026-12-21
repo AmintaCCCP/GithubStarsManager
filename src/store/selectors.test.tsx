@@ -3,42 +3,42 @@ import { create } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppStoreState } from './types';
-import { selectAppShellState, selectRepositoryListState } from './selectors';
+import { selectAppShellState, selectForkTimelineState } from './selectors';
 
 interface SelectorTestState {
-  repositories: AppStoreState['repositories'];
-  searchResults: AppStoreState['searchResults'];
-  searchFilters: AppStoreState['searchFilters'];
-  selectedCategory: string;
-  repositoryViewMode: AppStoreState['repositoryViewMode'];
+  user: AppStoreState['user'];
+  forks: AppStoreState['forks'];
+  readForks: AppStoreState['readForks'];
+  githubToken: AppStoreState['githubToken'];
   language: AppStoreState['language'];
+  markForkAsRead: AppStoreState['markForkAsRead'];
+  forkSearchQuery: AppStoreState['forkSearchQuery'];
+  forkIsRefreshing: AppStoreState['forkIsRefreshing'];
+  setForkSearchQuery: AppStoreState['setForkSearchQuery'];
+  setForkIsRefreshing: AppStoreState['setForkIsRefreshing'];
   readReleases: Set<number>;
 }
 
 const useSelectorTestStore = create<SelectorTestState>()(() => ({
-  repositories: [],
-  searchResults: [],
-  searchFilters: {
-    query: '',
-    tags: [],
-    languages: [],
-    platforms: [],
-    licenses: [],
-    sortBy: 'stars',
-    sortOrder: 'desc',
-  },
-  selectedCategory: 'all',
-  repositoryViewMode: 'grid',
+  user: null,
+  forks: [],
+  readForks: new Set(),
+  githubToken: null,
   language: 'en',
+  markForkAsRead: vi.fn(),
+  forkSearchQuery: '',
+  forkIsRefreshing: false,
+  setForkSearchQuery: vi.fn(),
+  setForkIsRefreshing: vi.fn(),
   readReleases: new Set(),
 }));
 
 const renderSpy = vi.fn();
 
-const RepositoryListSelectorProbe = () => {
-  const selection = useSelectorTestStore(useShallow((state) => selectRepositoryListState(state as AppStoreState)));
+const ForkTimelineSelectorProbe = () => {
+  const selection = useSelectorTestStore(useShallow((state) => selectForkTimelineState(state as unknown as AppStoreState)));
   renderSpy();
-  return <output data-testid="repository-count">{selection.repositories.length}</output>;
+  return <output data-testid="fork-count">{selection.forks.length}</output>;
 };
 
 describe('typed Store selectors', () => {
@@ -47,9 +47,9 @@ describe('typed Store selectors', () => {
     useSelectorTestStore.setState({ readReleases: new Set() });
   });
 
-  it('does not rerender a repository-list subscriber for an unrelated release read-state update', () => {
-    render(<RepositoryListSelectorProbe />);
-    expect(screen.getByTestId('repository-count')).toBeInTheDocument();
+  it('does not rerender a fork-timeline subscriber for an unrelated release read-state update', () => {
+    render(<ForkTimelineSelectorProbe />);
+    expect(screen.getByTestId('fork-count')).toBeInTheDocument();
     expect(renderSpy).toHaveBeenCalledTimes(1);
 
     act(() => {

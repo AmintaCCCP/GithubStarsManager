@@ -693,10 +693,7 @@ export interface AppState {
   readForks: Set<number>;
 
   // Fork Timeline View State
-  forkViewMode: 'timeline' | 'repository';
-  forkSelectedFilters: string[];
   forkSearchQuery: string;
-  forkExpandedRepositories: Set<number>;
   forkIsRefreshing: boolean;
 
   // Release Timeline View

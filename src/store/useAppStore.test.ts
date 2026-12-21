@@ -1324,7 +1324,6 @@ describe('useAppStore persisted-state historical fixtures', () => {
       readReleases: new Set([3]),
       readForks: new Set([4]),
       releaseExpandedRepositories: new Set([5]),
-      forkExpandedRepositories: new Set([6]),
     });
     const normalized = normalizePersistedState(serialized, useAppStore.getInitialState());
 
@@ -1333,13 +1332,11 @@ describe('useAppStore persisted-state historical fixtures', () => {
       readReleases: [3],
       readForks: [4],
       releaseExpandedRepositories: [5],
-      forkExpandedRepositories: [6],
     });
     expect(normalized.releaseSubscriptions).toEqual(new Set([1, 2]));
     expect(normalized.readReleases).toEqual(new Set([3]));
     expect(normalized.readForks).toEqual(new Set([4]));
     expect(normalized.releaseExpandedRepositories).toEqual(new Set([5]));
-    expect(normalized.forkExpandedRepositories).toEqual(new Set([6]));
   });
 });
 

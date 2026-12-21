@@ -116,10 +116,7 @@ export const createInitialState = (): AppState => ({
 
       forks: [],
       readForks: new Set<number>(),
-      forkViewMode: 'timeline',
-      forkSelectedFilters: [],
       forkSearchQuery: '',
-      forkExpandedRepositories: new Set<number>(),
       forkIsRefreshing: false,
 
       discoveryChannels: defaultDiscoveryChannels,
