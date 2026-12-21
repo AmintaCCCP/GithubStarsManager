@@ -68,6 +68,12 @@
     "token-permissions-switch-to-classic-short": "Переключить на классический",
     "token-permissions-details": "Подробнее",
     "github-personal-access-token": "Персональный токен доступа GitHub",
-    "api-key": "API-ключ"
+    "api-key": "API-ключ",
+    "token-permissions-disclosure-label": "Права токена и детали Fine-grained",
+    "initial-sync-scope": "Начальная область синхронизации",
+    "initial-sync-scope-stars-only": "Только избранные репозитории",
+    "initial-sync-scope-stars-and-lists": "Избранное и Lists",
+    "initial-sync-scope-hint": "Вы можете подтвердить или изменить это в любое время в Настройках.",
+    "local-storage-short": "Хранится локально только на этом устройстве."
   }
 }

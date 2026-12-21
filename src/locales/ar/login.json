@@ -68,6 +68,12 @@
     "token-permissions-switch-to-classic-short": "التبديل إلى الكلاسيكي",
     "token-permissions-details": "التفاصيل",
     "github-personal-access-token": "رمز الوصول الشخصي لـ GitHub",
-    "api-key": "مفتاح API"
+    "api-key": "مفتاح API",
+    "token-permissions-disclosure-label": "صلاحيات الرمز وتفاصيل الرموز الدقيقة",
+    "initial-sync-scope": "نطاق المزامنة الأولي",
+    "initial-sync-scope-stars-only": "المستودعات المميزة بنجمة فقط",
+    "initial-sync-scope-stars-and-lists": "المستودعات المميزة بنجمة والقوائم",
+    "initial-sync-scope-hint": "يمكنك تأكيد هذا الإعداد أو تغييره في أي وقت من الإعدادات.",
+    "local-storage-short": "يُخزَّن محليًا على هذا الجهاز فقط."
   }
 }

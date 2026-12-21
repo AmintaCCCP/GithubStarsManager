@@ -12,7 +12,6 @@ import { DebugModeIndicator } from './components/DebugModeIndicator';
 
 import { BackToTop } from './components/BackToTop';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { SyncModeChoiceModal } from './components/SyncModeChoiceModal';
 import { useAppStore, getAllCategories } from './store/useAppStore';
 import { useSystemThemeSync } from './hooks/useSystemThemeSync';
 import { resolveTheme, selectAppShellState } from './store/selectors';
@@ -287,6 +286,25 @@ const RepositoriesView = React.memo(({
   const currentCategoryTitle = selectedCategory === 'all'
     ? t('categorySidebar.all-repositories')
     : currentCategory?.name ?? t('categorySidebar.all-repositories');
+
+  const isFirstRunEmptyCanvas = repositories.length === 0 && !isActive && !similarView?.active;
+
+  if (isFirstRunEmptyCanvas) {
+    return (
+      <div className="flex min-h-[calc(100vh-4rem)] w-full items-center justify-center px-4 py-8 sm:px-6">
+        <div className="w-full max-w-xl">
+          <RepositoryList
+            repositories={listRepositories}
+            selectedCategory="all"
+            isPreSorted={false}
+            showAISummary={showAISummary}
+            onShowAISummaryChange={setShowAISummary}
+            onMobileAnalysisActionsChange={setMobileAnalysisActions}
+          />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -691,7 +709,6 @@ function App() {
         <ListsPushIndicator />
         <DebugModeIndicator />
       </FloatingOverlayDock>
-      <SyncModeChoiceModal />
       <PluginPageHost />
       <DeepLinkHost hasHydrated={hasHydrated} />
     </div>

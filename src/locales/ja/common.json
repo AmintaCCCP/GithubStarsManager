@@ -37,5 +37,14 @@
     "loading-bulk-categorize": "一括カテゴリ設定を読み込み中…",
     "loading-bulk-restore": "一括復元を読み込み中…",
     "loading-plugin-page": "プラグインページを読み込み中…"
+  },
+  "aiSetupPopover": {
+    "title": "AI プロバイダーが未設定です",
+    "optional-badge": "任意",
+    "description-missing": "AI 機能は任意です。設定で AI プロバイダーを追加すると、分析や要約を利用できます。",
+    "description-key-invalid": "保存された AI API キーを読み込めないか空です。設定で再入力してください。",
+    "description-incomplete": "有効な AI プロバイダーの必須項目が不足しています。設定でエンドポイント・API キー・モデルを確認してください。",
+    "not-now": "今はしない",
+    "setup-hint": "AI 設定は任意です — クリックして設定"
   }
 }

@@ -175,7 +175,12 @@
     "sync-scope-stars-and-lists": "المستودعات المميزة بنجمة وقوائم GitHub",
     "change-scope": "تغيير النطاق",
     "foreground-keep-tab-open-hint": "يعمل في المقدّمة — أبقِ هذا التبويب مفتوحاً والجهاز نشطاً",
-    "clear-search-and-filters": "مسح البحث والمرشّحات"
+    "clear-search-and-filters": "مسح البحث والمرشّحات",
+    "sync-scope-heading": "نطاق المزامنة",
+    "sync-scope-stars-only-full": "المستودعات المميزة بنجمة فقط",
+    "sync-scope-stars-and-lists-full": "المستودعات المميزة بنجمة وقوائم GitHub",
+    "sync-scope-stars-only-hint": "مزامنة جميع مستودعاتك المميزة بنجمة",
+    "sync-scope-stars-and-lists-hint": "جلب قوائم GitHub أيضًا كوسوم وفئات"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "تأكيد إزالة النجمة",

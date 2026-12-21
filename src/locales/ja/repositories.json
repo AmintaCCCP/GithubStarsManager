@@ -175,7 +175,12 @@
     "sync-scope-stars-and-lists": "スター済みリポジトリと GitHub Lists",
     "change-scope": "範囲を変更",
     "foreground-keep-tab-open-hint": "フォアグラウンド実行中 — タブを開いたままスリープを防いでください",
-    "clear-search-and-filters": "検索とフィルターをクリア"
+    "clear-search-and-filters": "検索とフィルターをクリア",
+    "sync-scope-heading": "同期範囲",
+    "sync-scope-stars-only-full": "スター済みリポジトリのみ",
+    "sync-scope-stars-and-lists-full": "スター済みリポジトリと GitHub Lists",
+    "sync-scope-stars-only-hint": "スター済みの全リポジトリを同期",
+    "sync-scope-stars-and-lists-hint": "GitHub Lists もタグとカテゴリとして取得"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "スター確認をキャンセルする",

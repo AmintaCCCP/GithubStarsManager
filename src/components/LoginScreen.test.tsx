@@ -15,6 +15,8 @@ const mocks = vi.hoisted(() => ({
     setBackendApiSecret: vi.fn(),
     backendApiSecret: null as string | null,
     accountWorkspaces: {} as Record<string, unknown>,
+    syncMode: 'stars' as 'stars' | 'stars-and-lists',
+    setSyncMode: vi.fn(),
   },
 }));
 
@@ -51,6 +53,8 @@ vi.mock('../store/useAppStore', () => ({
       setLanguage: vi.fn(),
       theme: 'light',
       setTheme: vi.fn(),
+      syncMode: mocks.store.syncMode,
+      setSyncMode: mocks.store.setSyncMode,
     }),
 }));
 
@@ -70,9 +74,30 @@ const enterBackendMode = async () => {
 };
 
 describe('LoginScreen token guidance', () => {
-  it('explains Star permissions before sign-in and defaults to classic token', () => {
+  beforeEach(() => {
+    mocks.store.syncMode = 'stars';
+    mocks.store.setSyncMode.mockReset();
+  });
+
+  it('keeps permission details collapsed by default, shows direct Classic token link, and allows selecting initial sync scope', () => {
     render(<TooltipProvider><LoginScreen /></TooltipProvider>);
-    expect(screen.getByText('GitHub Token 权限')).toBeVisible();
+    const directLink = screen.getByRole('link', { name: '在GitHub上创建token →' });
+    expect(directLink).toHaveAttribute('href', 'https://github.com/settings/tokens/new?description=GithubStarsManager&scopes=public_repo,gist,user');
+
+    const disclosureBtn = screen.getByRole('button', { name: 'Token 权限与细粒度令牌说明' });
+    expect(disclosureBtn).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('tab', { name: '经典 Token' })).not.toBeInTheDocument();
+
+    const starsOnlyRadio = screen.getByRole('radio', { name: '仅星标仓库' });
+    const starsAndListsRadio = screen.getByRole('radio', { name: '星标仓库与 Lists' });
+    expect(starsOnlyRadio).toHaveAttribute('aria-checked', 'true');
+    expect(starsAndListsRadio).toHaveAttribute('aria-checked', 'false');
+
+    fireEvent.click(starsAndListsRadio);
+    expect(mocks.store.setSyncMode).toHaveBeenCalledWith('stars-and-lists');
+
+    fireEvent.click(disclosureBtn);
+    expect(disclosureBtn).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('tab', { name: '经典 Token' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('public_repo')).toBeVisible();
 
@@ -82,6 +107,7 @@ describe('LoginScreen token guidance', () => {
 
   it('shows compact limitation warning on fine-grained tab with expandable details and switch to classic', () => {
     render(<TooltipProvider><LoginScreen /></TooltipProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Token 权限与细粒度令牌说明' }));
     fireEvent.click(screen.getByRole('tab', { name: '细粒度 Token' }));
     expect(screen.getByText('细粒度 Token 会限制 Star 操作与 Star 列表同步。')).toBeVisible();
     expect(screen.queryByText(/无法稳定跨组织\/他人仓库 Star 或取消 Star/)).not.toBeInTheDocument();
@@ -102,6 +128,7 @@ describe('LoginScreen token guidance', () => {
 
   it('supports WAI-ARIA ArrowLeft and ArrowRight keyboard navigation on token tabs', () => {
     render(<TooltipProvider><LoginScreen /></TooltipProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Token 权限与细粒度令牌说明' }));
     const classicTab = screen.getByRole('tab', { name: '经典 Token' });
     const fineGrainedTab = screen.getByRole('tab', { name: '细粒度 Token' });
 
@@ -115,13 +142,16 @@ describe('LoginScreen token guidance', () => {
     expect(classicTab).toHaveFocus();
   });
 
-  it('adapts GitHub token creation link to the active mode', () => {
+  it('adapts GitHub token creation link inside expanded permissions panel to the active mode', () => {
     render(<TooltipProvider><LoginScreen /></TooltipProvider>);
-    const link = screen.getByRole('link', { name: '在GitHub上创建token →' });
-    expect(link).toHaveAttribute('href', 'https://github.com/settings/tokens/new?description=GithubStarsManager&scopes=public_repo,gist,user');
+    fireEvent.click(screen.getByRole('button', { name: 'Token 权限与细粒度令牌说明' }));
+    const links = screen.getAllByRole('link', { name: '在GitHub上创建token →' });
+    expect(links).toHaveLength(2);
+    expect(links[0]).toHaveAttribute('href', 'https://github.com/settings/tokens/new?description=GithubStarsManager&scopes=public_repo,gist,user');
+    expect(links[1]).toHaveAttribute('href', 'https://github.com/settings/tokens/new?description=GithubStarsManager&scopes=public_repo,gist,user');
 
     fireEvent.click(screen.getByRole('tab', { name: '细粒度 Token' }));
-    expect(link).toHaveAttribute('href', 'https://github.com/settings/personal-access-tokens/new');
+    expect(links[1]).toHaveAttribute('href', 'https://github.com/settings/personal-access-tokens/new');
   });
 });
 

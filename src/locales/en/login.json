@@ -68,6 +68,12 @@
     "token-permissions-switch-to-classic-short": "Switch to Classic",
     "token-permissions-details": "Details",
     "github-personal-access-token": "GitHub Personal Access Token",
-    "api-key": "API Key"
+    "api-key": "API Key",
+    "token-permissions-disclosure-label": "Token permissions & Fine-grained details",
+    "initial-sync-scope": "Initial sync scope",
+    "initial-sync-scope-stars-only": "Starred repos only",
+    "initial-sync-scope-stars-and-lists": "Starred repos & Lists",
+    "initial-sync-scope-hint": "You can confirm or change this anytime in Settings.",
+    "local-storage-short": "Stored locally on this device only."
   }
 }

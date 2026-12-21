@@ -37,5 +37,14 @@
     "loading-bulk-categorize": "Loading bulk categorize…",
     "loading-bulk-restore": "Loading bulk restore…",
     "loading-plugin-page": "Loading plugin page…"
+  },
+  "aiSetupPopover": {
+    "title": "AI provider not configured",
+    "optional-badge": "Optional",
+    "description-missing": "AI features are optional. Add an AI provider in Settings to enable analysis and summaries.",
+    "description-key-invalid": "Your saved AI API key could not be loaded or is empty. Re-enter it in Settings to continue.",
+    "description-incomplete": "Your active AI provider is missing required fields. Check the endpoint, API key, and model in Settings.",
+    "not-now": "Not now",
+    "setup-hint": "AI setup optional — click to configure"
   }
 }

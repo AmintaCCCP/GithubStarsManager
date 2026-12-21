@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ToastOptions } from '../components/ui/Toast';
 import type { AIConfig, WebDAVConfig } from '../types';
-import { requireActiveAIConfig, requireActiveWebDAVConfig } from './configGuards';
+import { getAIConfigStatus, requireActiveAIConfig, requireActiveWebDAVConfig } from './configGuards';
 
 const mocks = vi.hoisted(() => ({
   navigateToSettingsTab: vi.fn(),
@@ -235,5 +235,41 @@ describe('requireActiveWebDAVConfig', () => {
     const options = toast.mock.calls[0][2] as ToastOptions;
     options.action?.onClick();
     expect(mocks.navigateToSettingsTab).toHaveBeenCalledWith('webdav');
+  });
+});
+
+describe('getAIConfigStatus', () => {
+  it('returns configured status with activeConfig when valid', () => {
+    expect(getAIConfigStatus([validAIConfig], 'ai-1')).toEqual({
+      isConfigured: true,
+      reason: 'ready',
+      activeConfig: validAIConfig,
+    });
+  });
+
+  it('returns missing when no active AI config exists', () => {
+    expect(getAIConfigStatus([], null)).toEqual({
+      isConfigured: false,
+      reason: 'missing',
+      activeConfig: null,
+    });
+  });
+
+  it('returns key_invalid when apiKeyStatus is decrypt_failed and apiKey is empty', () => {
+    const config = { ...validAIConfig, apiKey: '', apiKeyStatus: 'decrypt_failed' as const };
+    expect(getAIConfigStatus([config], 'ai-1')).toEqual({
+      isConfigured: false,
+      reason: 'key_invalid',
+      activeConfig: null,
+    });
+  });
+
+  it('returns incomplete when a required field is blank', () => {
+    const config = { ...validAIConfig, model: '   ' };
+    expect(getAIConfigStatus([config], 'ai-1')).toEqual({
+      isConfigured: false,
+      reason: 'incomplete',
+      activeConfig: null,
+    });
   });
 });

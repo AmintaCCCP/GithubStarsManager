@@ -10,6 +10,8 @@ import AssetLeadingIcon from './AssetLeadingIcon';
 import { useAppStore } from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { ReleaseArtifactActionsContext, computeRpcDownloadKey, useReleaseArtifactActions } from '../hooks/useReleaseArtifactActions';
+import { useAIConfigStatus } from '../hooks/useAIConfigStatus';
+import { AISetupIndicatorDot, AISetupPopover } from './AISetupPopover';
 import {
   effectiveReleaseTime,
   shouldShowAssetsUpdatedIndicator,
@@ -147,8 +149,10 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(({
   // （状态随分组存活），避免折叠时丢失在途摘要/已发送状态；单独渲染本卡片时回退到自有 hook。
   const sharedArtifactActions = useContext(ReleaseArtifactActionsContext);
   const ownArtifactActions = useReleaseArtifactActions();
-  const { summaries, rpcDownloadStates, sendRpcDownload, generateSummary } =
+  const { summaries, rpcDownloadStates, sendRpcDownload, generateSummary, aiConfigStatus: hookAIConfigStatus } =
     sharedArtifactActions ?? ownArtifactActions;
+  const fallbackAIConfigStatus = useAIConfigStatus();
+  const aiConfigStatus = hookAIConfigStatus ?? fallbackAIConfigStatus;
   // AI 总结状态内聚在 hook（展开态留在卡片内，不持久化）。
   const [isSummaryExpanded, setIsSummaryExpanded] = useState(false);
   const summary = useMemo(() => summaries[release.id] ?? { status: 'idle' as const }, [summaries, release.id]);
@@ -346,23 +350,40 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(({
             )}
 
             {release.body?.trim() && (
-              <Button
-                onClick={handleToggleSummary}
-                disabled={summary.status === 'loading'}
-                variant={isSummaryExpanded ? 'secondary' : 'ghost'}
-                className="app-row-action app-row-action--label whitespace-nowrap disabled:opacity-70"
-                title={isSummaryExpanded ? t('releaseCard.hide-ai-summary') : (summary.status === 'error' ? t('releaseCard.retry-ai-summary') : t('releaseCard.ai-summary-of-this-update'))}
-                aria-label={isSummaryExpanded ? t('releaseCard.hide-ai-summary') : (summary.status === 'error' ? t('releaseCard.retry-ai-summary') : t('releaseCard.ai-summary-of-this-update'))}
-                aria-expanded={isSummaryExpanded}
-              >
-                {summary.status === 'loading' ? (
-                  <LoaderCircle className="size-3.5 animate-spin" />
-                ) : (
-                  <Sparkles className="size-3.5" />
-                )}
-                <span className="text-label-sm font-medium">{t('releaseCard.summary')}</span>
-                {summary.status !== 'loading' && (isSummaryExpanded ? <ChevronUp className="size-3" /> : <ChevronDown className="size-3" />)}
-              </Button>
+              !aiConfigStatus.isConfigured && summary.status !== 'done' ? (
+                <AISetupPopover reason={aiConfigStatus.reason} stopPropagation>
+                  <Button
+                    type="button"
+                    onClick={(e) => e.stopPropagation()}
+                    variant="ghost"
+                    className="app-row-action app-row-action--label whitespace-nowrap"
+                    title={t('releaseCard.ai-summary-of-this-update')}
+                    aria-label={t('releaseCard.ai-summary-of-this-update')}
+                  >
+                    <Sparkles className="size-3.5" />
+                    <span className="text-label-sm font-medium">{t('releaseCard.summary')}</span>
+                    <AISetupIndicatorDot />
+                  </Button>
+                </AISetupPopover>
+              ) : (
+                <Button
+                  onClick={handleToggleSummary}
+                  disabled={summary.status === 'loading'}
+                  variant={isSummaryExpanded ? 'secondary' : 'ghost'}
+                  className="app-row-action app-row-action--label whitespace-nowrap disabled:opacity-70"
+                  title={isSummaryExpanded ? t('releaseCard.hide-ai-summary') : (summary.status === 'error' ? t('releaseCard.retry-ai-summary') : t('releaseCard.ai-summary-of-this-update'))}
+                  aria-label={isSummaryExpanded ? t('releaseCard.hide-ai-summary') : (summary.status === 'error' ? t('releaseCard.retry-ai-summary') : t('releaseCard.ai-summary-of-this-update'))}
+                  aria-expanded={isSummaryExpanded}
+                >
+                  {summary.status === 'loading' ? (
+                    <LoaderCircle className="size-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="size-3.5" />
+                  )}
+                  <span className="text-label-sm font-medium">{t('releaseCard.summary')}</span>
+                  {summary.status !== 'loading' && (isSummaryExpanded ? <ChevronUp className="size-3" /> : <ChevronDown className="size-3" />)}
+                </Button>
+              )
             )}
 
             <Button
@@ -597,20 +618,36 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(({
                   )}
                 </div>
                 {(summary.status === 'done' || summary.status === 'error') && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void generateSummary(release, { force: true });
-                    }}
-                    disabled={isSummaryLoading}
-                    className="h-6 px-2 text-label-sm text-secondary hover:text-foreground shrink-0"
-                  >
-                    <RefreshCw className="size-3.5" />
-                    <span>{t('releaseCard.regenerate-ai-summary')}</span>
-                  </Button>
+                  aiConfigStatus.isConfigured ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void generateSummary(release, { force: true });
+                      }}
+                      disabled={isSummaryLoading}
+                      className="h-6 px-2 text-label-sm text-secondary hover:text-foreground shrink-0"
+                    >
+                      <RefreshCw className="size-3.5" />
+                      <span>{t('releaseCard.regenerate-ai-summary')}</span>
+                    </Button>
+                  ) : (
+                    <AISetupPopover reason={aiConfigStatus.reason} stopPropagation>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={(e) => e.stopPropagation()}
+                        className="h-6 gap-1.5 px-2 text-label-sm text-secondary hover:text-foreground shrink-0"
+                      >
+                        <RefreshCw className="size-3.5" />
+                        <span>{t('releaseCard.regenerate-ai-summary')}</span>
+                        <AISetupIndicatorDot />
+                      </Button>
+                    </AISetupPopover>
+                  )
                 )}
               </div>
 

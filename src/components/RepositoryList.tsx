@@ -2,11 +2,14 @@ import { useT } from "../i18n/useT";
 import React, { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useShallow } from 'zustand/react/shallow';
-import { Bot, ChevronDown, LayoutGrid, Link2, List, Pause, Play, RefreshCw, SearchX, X } from 'lucide-react';
+import { Bot, ChevronDown, LayoutGrid, Link2, List, ListChecks, Pause, Play, RefreshCw, SearchX, Star, X } from 'lucide-react';
 import { RepositoryCard } from './RepositoryCard';
 import { SimilarViewBanner } from './SimilarViewBanner';
 import type { RestoreConfig } from './BulkRestoreModal';
 import { ErrorBoundary } from './ErrorBoundary';
+import { AISetupIndicatorDot, AISetupPopover } from './AISetupPopover';
+import { useAIConfigStatus } from '../hooks/useAIConfigStatus';
+import { cn } from '../lib/utils';
 
 import { Repository } from '../types';
 import { useAppStore, getAllCategories } from '../store/useAppStore';
@@ -116,6 +119,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     setRepositoryViewMode,
     isSyncingStars,
     syncMode,
+    setSyncMode,
     setSyncModeConfigured,
   } = useAppStore(useShallow((state) => ({
     language: state.language,
@@ -131,8 +135,10 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     setRepositoryViewMode: state.setRepositoryViewMode,
     isSyncingStars: state.isSyncingStars,
     syncMode: state.syncMode,
+    setSyncMode: state.setSyncMode,
     setSyncModeConfigured: state.setSyncModeConfigured,
   })));
+  const fallbackAIConfigStatus = useAIConfigStatus();
   const { syncStars } = useSearchActions();
   const [batchStarOpen, setBatchStarOpen] = useState(false);
 
@@ -652,9 +658,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
       !similarView?.active &&
       !hasActiveFiltersOrQuery &&
       selectedCategory === 'all';
-    const currentScopeLabel = syncMode === 'stars-and-lists'
-      ? t('repositoryList.sync-scope-stars-and-lists')
-      : t('repositoryList.sync-scope-stars-only');
+    const activeSyncMode = syncMode ?? 'stars';
 
     return (
       <>
@@ -668,7 +672,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
           </div>
         )}
         {isZeroRepoUnfilteredEmptyState ? (
-          <div className="flex min-w-0 flex-1 flex-col items-center justify-center rounded-lg border border-subtle bg-paper px-6 py-16 text-center text-balance shadow-elev-0">
+          <div className="flex min-w-0 flex-1 flex-col items-center justify-center rounded-xl border border-subtle bg-paper px-6 py-12 text-center text-balance shadow-elev-1 sm:px-8 sm:py-14">
             <div className="mb-4 text-tertiary" aria-hidden="true">
               {isSyncingStars ? (
                 <RefreshCw className="size-10 animate-spin stroke-[1.5]" />
@@ -690,7 +694,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
                 </svg>
               )}
             </div>
-            <h2 className="mb-1.5 text-label-lg font-medium text-foreground">
+            <h2 className="mb-1.5 text-label-lg font-semibold text-foreground">
               {isSyncingStars
                 ? t('repositoryList.syncing-starred-repositories')
                 : t('repositoryList.load-your-starred-repositories')}
@@ -698,13 +702,73 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
             <p className="mb-6 max-w-md text-label text-secondary">
               {t('repositoryList.sync-stars-empty-description')}
             </p>
-            <div className="mb-5 flex flex-wrap items-center justify-center gap-3">
+            <div className="mb-6 w-full max-w-md text-left">
+              <span className="mb-2 block text-label-sm font-medium text-secondary">
+                {t('repositoryList.sync-scope-heading')}
+              </span>
+              <div
+                role="radiogroup"
+                aria-label={t('repositoryList.sync-scope-heading')}
+                className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+              >
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={activeSyncMode === 'stars'}
+                  disabled={isSyncingStars}
+                  onClick={() => setSyncMode?.('stars')}
+                  className={cn(
+                    'flex items-start gap-2.5 rounded-lg border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50',
+                    activeSyncMode === 'stars'
+                      ? 'border-accent-solid/50 bg-fill-selected shadow-elev-0'
+                      : 'border-subtle bg-sunken/60 hover:bg-fill-hover',
+                  )}
+                >
+                  <Star className="mt-0.5 size-4 shrink-0 text-accent-text" aria-hidden="true" />
+                  <span className="min-w-0">
+                    <span className="block text-label-sm font-medium text-foreground">
+                      {t('repositoryList.sync-scope-stars-only-full')}
+                    </span>
+                    <span className="mt-0.5 block text-caption leading-snug text-secondary">
+                      {t('repositoryList.sync-scope-stars-only-hint')}
+                    </span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={activeSyncMode === 'stars-and-lists'}
+                  disabled={isSyncingStars}
+                  onClick={() => setSyncMode?.('stars-and-lists')}
+                  className={cn(
+                    'flex items-start gap-2.5 rounded-lg border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50',
+                    activeSyncMode === 'stars-and-lists'
+                      ? 'border-accent-solid/50 bg-fill-selected shadow-elev-0'
+                      : 'border-subtle bg-sunken/60 hover:bg-fill-hover',
+                  )}
+                >
+                  <ListChecks className="mt-0.5 size-4 shrink-0 text-accent-text" aria-hidden="true" />
+                  <span className="min-w-0">
+                    <span className="block text-label-sm font-medium text-foreground">
+                      {t('repositoryList.sync-scope-stars-and-lists-full')}
+                    </span>
+                    <span className="mt-0.5 block text-caption leading-snug text-secondary">
+                      {t('repositoryList.sync-scope-stars-and-lists-hint')}
+                    </span>
+                  </span>
+                </button>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-3">
               <Button
                 type="button"
                 variant="primary"
                 size="lg"
                 disabled={isSyncingStars}
-                onClick={() => { void syncStars(); }}
+                onClick={() => {
+                  setSyncModeConfigured?.(true);
+                  void syncStars(activeSyncMode === 'stars-and-lists' ? 'stars-and-lists' : 'stars-only');
+                }}
                 className="gap-2 px-4"
               >
                 <RefreshCw className={`size-3.5 ${isSyncingStars ? 'animate-spin' : ''}`} aria-hidden="true" />
@@ -725,17 +789,6 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
                 <span>{t('batchStar.title')}</span>
               </Button>
             </div>
-            <p className="text-label-sm text-tertiary">
-              {t('repositoryList.sync-scope-label', { scope: currentScopeLabel })}
-              <span className="mx-1.5" aria-hidden="true">·</span>
-              <button
-                type="button"
-                onClick={() => setSyncModeConfigured(false)}
-                className="underline underline-offset-2 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 rounded-xs"
-              >
-                {t('repositoryList.change-scope')}
-              </button>
-            </p>
           </div>
         ) : (
           <div className="flex min-w-0 flex-1 flex-col items-center justify-center gap-2 rounded-lg bg-paper px-6 py-14 text-center text-balance shadow-elev-0">
@@ -784,6 +837,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   }
 
   const { unanalyzedCount, analyzedCount, failedCount } = repositoryStats;
+  const aiConfigStatus = analysisJob.aiConfigStatus ?? fallbackAIConfigStatus;
 
   return (
     <div className={`${isMobile ? 'space-y-3' : 'mt-3 space-y-3'}${showBulkToolbar ? ' pb-24 sm:pb-20' : ''}`}>
@@ -847,36 +901,52 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
       <div className="ui-toolbar app-repository-controls flex flex-col gap-2.5 py-1 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2.5">
 
-          {/* AI Analysis Select — 深色下拉按钮，与工具栏右侧的同步按钮同一风格 */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
+          {/* AI Analysis Select — 未配置 AI 时点击打开内联配置提示，避免错误弹窗 */}
+          {aiConfigStatus.isConfigured ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="md"
+                  disabled={isLoading}
+                  aria-label={t('repositoryList.ai-analysis-actions')}
+                  className="h-control w-auto min-w-28 justify-between gap-1.5 rounded-md px-2.5 text-label font-medium shadow-elev-0"
+                >
+                  <Bot className="size-3.5 shrink-0" />
+                  {isLoading
+                    ? t('repositoryList.analyzing-v1-v2', { v1: analysisProgress.current, v2: analysisProgress.total })
+                    : t('repositoryList.ai-analysis')}
+                  <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-56">
+                <DropdownMenuItem onSelect={() => void handleAIAnalyze(false)}>
+                  {t('repositoryList.analyze-all-v1', { v1: filteredRepositories.length })}
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={unanalyzedCount === 0} onSelect={() => void handleAIAnalyze(true)}>
+                  {t('repositoryList.analyze-unanalyzed-unanalyzedcount', { unanalyzedCount: unanalyzedCount })}
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={failedCount === 0} onSelect={() => void handleAIAnalyze(false, true)}>
+                  {t('repositoryList.re-analyze-failed-failedcount', { failedCount: failedCount })}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <AISetupPopover reason={aiConfigStatus.reason} align="start">
               <Button
                 type="button"
-                variant="primary"
+                variant="outline"
                 size="md"
-                disabled={isLoading}
                 aria-label={t('repositoryList.ai-analysis-actions')}
-                className="h-control w-auto min-w-28 justify-between gap-1.5 rounded-md px-2.5 text-label font-medium shadow-elev-0"
+                className="h-control w-auto min-w-28 justify-between gap-1.5 rounded-md px-2.5 text-label font-medium text-secondary hover:text-foreground"
               >
                 <Bot className="size-3.5 shrink-0" />
-                {isLoading
-                  ? t('repositoryList.analyzing-v1-v2', { v1: analysisProgress.current, v2: analysisProgress.total })
-                  : t('repositoryList.ai-analysis')}
-                <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>{t('repositoryList.ai-analysis')}</span>
+                <AISetupIndicatorDot />
               </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-56">
-              <DropdownMenuItem onSelect={() => void handleAIAnalyze(false)}>
-                {t('repositoryList.analyze-all-v1', { v1: filteredRepositories.length })}
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled={unanalyzedCount === 0} onSelect={() => void handleAIAnalyze(true)}>
-                {t('repositoryList.analyze-unanalyzed-unanalyzedcount', { unanalyzedCount: unanalyzedCount })}
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled={failedCount === 0} onSelect={() => void handleAIAnalyze(false, true)}>
-                {t('repositoryList.re-analyze-failed-failedcount', { failedCount: failedCount })}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+            </AISetupPopover>
+          )}
 
           {/* Progress Bar and Controls - 移动端优化 */}
           {isLoading && analysisProgress.total > 0 && (

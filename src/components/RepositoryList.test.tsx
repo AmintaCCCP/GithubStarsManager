@@ -130,6 +130,9 @@ const storeState = {
   setSearchFilters: vi.fn(),
   isSyncingStars: false,
   syncMode: 'stars' as 'stars' | 'stars-and-lists',
+  setSyncMode: vi.fn((mode: 'stars' | 'stars-and-lists') => {
+    storeState.syncMode = mode;
+  }),
   setSyncModeConfigured: vi.fn(),
   toggleReleaseSubscription: vi.fn(),
   batchSubscribeReleases: vi.fn(),
@@ -444,21 +447,40 @@ describe('RepositoryList AI summary display toggle', () => {
 });
 
 describe('RepositoryList actionable empty state', () => {
-  it('shows primary Sync Starred Repositories, secondary Star from links, and Change scope controls when unfiltered and empty', async () => {
-    render(<RepositoryList repositories={[]} selectedCategory="all" />);
+  it('shows inline sync scope selector, Sync Starred Repositories, and Star from links without Change scope modal trigger', async () => {
+    const { rerender } = render(<RepositoryList repositories={[]} selectedCategory="all" />);
+
+    const starsOnlyOption = screen.getByRole('radio', { name: /仅同步星标仓库/ });
+    const starsAndListsOption = screen.getByRole('radio', { name: /同步星标仓库与 GitHub Lists/ });
+    expect(starsOnlyOption).toHaveAttribute('aria-checked', 'true');
+    expect(starsAndListsOption).toHaveAttribute('aria-checked', 'false');
+    expect(screen.queryByRole('button', { name: '更改范围' })).not.toBeInTheDocument();
+
+    fireEvent.click(starsAndListsOption);
+    expect(storeState.setSyncMode).toHaveBeenCalledWith('stars-and-lists');
+    rerender(<RepositoryList repositories={[]} selectedCategory="all" />);
+    expect(screen.getByRole('radio', { name: /同步星标仓库与 GitHub Lists/ })).toHaveAttribute('aria-checked', 'true');
 
     const syncButton = screen.getByRole('button', { name: '同步星标仓库' });
     expect(syncButton).toBeEnabled();
     fireEvent.click(syncButton);
-    expect(syncStarsMock).toHaveBeenCalledTimes(1);
+    expect(storeState.setSyncModeConfigured).toHaveBeenCalledWith(true);
+    expect(syncStarsMock).toHaveBeenCalledWith('stars-and-lists');
 
     const starFromLinksButton = screen.getByRole('button', { name: '从链接批量 Star' });
     fireEvent.click(starFromLinksButton);
     expect(await screen.findByTestId('batch-star-import-dialog')).toBeInTheDocument();
+  });
 
-    const changeScopeButton = screen.getByRole('button', { name: '更改范围' });
-    fireEvent.click(changeScopeButton);
-    expect(storeState.setSyncModeConfigured).toHaveBeenCalledWith(false);
+  it('opens inline AI setup popover instead of running analysis when AI is unconfigured', async () => {
+    render(<RepositoryList repositories={[repository]} selectedCategory="all" />);
+
+    const aiButton = screen.getByRole('button', { name: 'AI 分析操作' });
+    expect(aiButton.querySelector('[data-testid="ai-setup-indicator"]')).toBeInTheDocument();
+    fireEvent.click(aiButton);
+
+    expect(await screen.findByText('尚未配置 AI 服务')).toBeInTheDocument();
+    expect(mockAnalysisJob.run).not.toHaveBeenCalled();
   });
 
   it('keeps BatchStarImportDialog mounted when repositories transitions from empty to non-empty', async () => {

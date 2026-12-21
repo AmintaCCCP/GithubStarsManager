@@ -7,7 +7,7 @@ const CODE_SPAN_RE = /`([^`]+)`/g;
 
 type TokenMode = 'fine-grained' | 'classic';
 
-const CLASSIC_TOKEN_URL =
+export const CLASSIC_TOKEN_URL =
   'https://github.com/settings/tokens/new?description=GithubStarsManager&scopes=public_repo,gist,user';
 const FINE_GRAINED_TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new';
 

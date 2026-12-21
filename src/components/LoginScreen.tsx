@@ -1,6 +1,6 @@
 import { useT } from "../i18n/useT";
-import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { CircleAlert, TriangleAlert, ArrowLeft, ArrowRight, Database, Eye, EyeOff, Key, Link, LoaderCircle, Moon, Sun } from 'lucide-react';
+import React, { useState, useCallback, useEffect, useId, useRef } from 'react';
+import { ChevronDown, CircleAlert, TriangleAlert, ArrowLeft, ArrowRight, Database, Eye, EyeOff, Key, Link, LoaderCircle, Moon, ShieldCheck, Sun } from 'lucide-react';
 import { Github } from './ui/brand-icons';
 import { useAppStore } from '../store/useAppStore';
 import { resolveTheme } from '../store/selectors';
@@ -18,7 +18,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { APP_LANGUAGES, type AppLanguage } from '../i18n/languages';
 import { formatDate, parseValidDate } from '../i18n/format';
-import { GitHubTokenPermissions } from './GitHubTokenPermissions';
+import { CLASSIC_TOKEN_URL, GitHubTokenPermissions } from './GitHubTokenPermissions';
 import { cn } from '../lib/utils';
 
 /** GitHub-contribution-heatmap style band across the top of the login card:
@@ -93,6 +93,8 @@ export const LoginScreen: React.FC = () => {
   const [backendApiKey, setBackendApiKey] = useState('');
   const [backendGithubToken, setBackendGithubToken] = useState('');
   const [showCredential, setShowCredential] = useState(false);
+  const [showPermissionsDisclosure, setShowPermissionsDisclosure] = useState(false);
+  const permissionsDisclosureId = useId();
   const [isLoading, setIsLoading] = useState(false);
   const [isRetryingSync, setIsRetryingSync] = useState(false);
   const [pendingAuth, setPendingAuth] = useState<{ token: string; user: GitHubUser } | null>(null);
@@ -114,6 +116,7 @@ export const LoginScreen: React.FC = () => {
     customCategories, categoryOrder, hiddenDefaultCategoryIds,
     defaultCategoryOverrides, categoryListIdMap,
     lastSync, accountWorkspaces, language, setLanguage, themeMode, systemTheme, setThemeMode,
+    syncMode, setSyncMode,
   } = useAppStore(useShallow((state) => ({
     setUser: state.setUser,
     setGitHubToken: state.setGitHubToken,
@@ -136,7 +139,10 @@ export const LoginScreen: React.FC = () => {
     themeMode: state.themeMode,
     systemTheme: state.systemTheme,
     setThemeMode: state.setThemeMode,
+    syncMode: state.syncMode,
+    setSyncMode: state.setSyncMode,
   })));
+  const activeSyncMode = syncMode ?? 'stars';
   const theme = resolveTheme(themeMode, systemTheme);
   const t = useT('login');
   const parkedWorkspaces = Object.values(accountWorkspaces ?? {});
@@ -157,6 +163,7 @@ export const LoginScreen: React.FC = () => {
     setBackendStep('credentials');
     setTokenSetupReason('missing');
     setShowCredential(false);
+    setShowPermissionsDisclosure(false);
     setPendingAuth(null);
     setError('');
   };
@@ -415,7 +422,7 @@ export const LoginScreen: React.FC = () => {
       </div>
 
       {/* 语言/主题切换是 fixed 定位，窄屏会压住 logo，因此顶部留出它的高度。 */}
-      <div className={cn('relative m-auto w-full max-w-md pt-10 sm:pt-0', showsTokenPermissions && 'lg:max-w-4xl')}>
+      <div className="relative m-auto w-full max-w-[450px] pt-10 sm:pt-0">
         <div className="mb-4 text-center">
           <div className="mx-auto mb-2.5 flex size-11 items-center justify-center overflow-hidden rounded-lg bg-paper shadow-elev-0">
             <img src="./icon.png" alt="GitHub Stars Manager" className="h-full w-full object-cover" />
@@ -425,10 +432,9 @@ export const LoginScreen: React.FC = () => {
         </div>
 
         <Card className="relative overflow-hidden rounded-xl border-0 bg-paper p-0 shadow-elev-2">
-          <div className={cn('relative grid', showsTokenPermissions && 'lg:grid-cols-2')}>
-            <div className="relative flex flex-col justify-center overflow-hidden px-6 py-7 sm:px-8">
-              <LoginCardPattern />
-              <div className="relative">
+          <div className="relative flex flex-col justify-center overflow-hidden px-6 py-7 sm:px-7">
+            <LoginCardPattern />
+            <div className="relative">
                 <div className="mb-5 text-center">
                   <div className="mx-auto mb-3 flex size-9 items-center justify-center rounded-md bg-fill-hover text-foreground">
                     {loginMode === 'github' ? <Github className="size-4" /> : <Database className="size-4" />}
@@ -494,14 +500,26 @@ export const LoginScreen: React.FC = () => {
                   )}
 
                   <div className="space-y-1.5">
-                    <Label
-                      htmlFor={loginMode === 'github' ? 'github-token' : backendStep === 'credentials' ? 'backend-api-key' : 'backend-github-token'}
-                      className="text-label font-medium text-foreground"
-                    >
-                      {loginMode === 'github' || backendStep === 'githubToken'
-                        ? t('loginScreen.github-personal-access-token')
-                        : t('loginScreen.api-key')}
-                    </Label>
+                    <div className="flex items-center justify-between gap-2">
+                      <Label
+                        htmlFor={loginMode === 'github' ? 'github-token' : backendStep === 'credentials' ? 'backend-api-key' : 'backend-github-token'}
+                        className="text-label font-medium text-foreground"
+                      >
+                        {loginMode === 'github' || backendStep === 'githubToken'
+                          ? t('loginScreen.github-personal-access-token')
+                          : t('loginScreen.api-key')}
+                      </Label>
+                      {showsTokenPermissions && (
+                        <a
+                          href={CLASSIC_TOKEN_URL}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="shrink-0 text-caption font-medium text-accent-text transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 rounded-xs"
+                        >
+                          {t('loginScreen.create-token-on-github')}
+                        </a>
+                      )}
+                    </div>
                     <div className="relative">
                       <Key className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-tertiary" />
                       <Input
@@ -537,6 +555,53 @@ export const LoginScreen: React.FC = () => {
                       </button>
                     </div>
                   </div>
+
+                  {loginMode === 'github' && (
+                    <div className="space-y-1.5">
+                      <span className="block text-label font-medium text-foreground">
+                        {t('loginScreen.initial-sync-scope')}
+                      </span>
+                      <div
+                        role="radiogroup"
+                        aria-label={t('loginScreen.initial-sync-scope')}
+                        className="grid grid-cols-2 gap-1 rounded-lg border border-subtle bg-sunken p-1"
+                      >
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={activeSyncMode === 'stars'}
+                          onClick={() => setSyncMode?.('stars')}
+                          disabled={isBusy}
+                          className={cn(
+                            'rounded-md px-3 py-1.5 text-label-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50',
+                            activeSyncMode === 'stars'
+                              ? 'bg-floating text-foreground shadow-elev-1'
+                              : 'text-secondary hover:text-foreground',
+                          )}
+                        >
+                          {t('loginScreen.initial-sync-scope-stars-only')}
+                        </button>
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={activeSyncMode === 'stars-and-lists'}
+                          onClick={() => setSyncMode?.('stars-and-lists')}
+                          disabled={isBusy}
+                          className={cn(
+                            'rounded-md px-3 py-1.5 text-label-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50',
+                            activeSyncMode === 'stars-and-lists'
+                              ? 'bg-floating text-foreground shadow-elev-1'
+                              : 'text-secondary hover:text-foreground',
+                          )}
+                        >
+                          {t('loginScreen.initial-sync-scope-stars-and-lists')}
+                        </button>
+                      </div>
+                      <p className="text-caption text-tertiary">
+                        {t('loginScreen.initial-sync-scope-hint')}
+                      </p>
+                    </div>
+                  )}
 
                   {pendingAuth && loginMode === 'github' && (
                     <div
@@ -631,16 +696,38 @@ export const LoginScreen: React.FC = () => {
                     </>
                   )}
                 </Button>
-              </div>
-            </div>
+                {showsTokenPermissions && (
+                  <div className="mt-5 border-t border-subtle pt-4">
+                    <button
+                      type="button"
+                      aria-expanded={showPermissionsDisclosure}
+                      aria-controls={permissionsDisclosureId}
+                      onClick={() => setShowPermissionsDisclosure((prev) => !prev)}
+                      className="flex w-full items-center justify-between gap-2 rounded-sm text-left text-label-sm text-secondary transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                    >
+                      <span>{t('loginScreen.token-permissions-disclosure-label')}</span>
+                      <ChevronDown
+                        className={cn('size-4 shrink-0 text-tertiary transition-transform duration-200', showPermissionsDisclosure && 'rotate-180')}
+                        aria-hidden
+                      />
+                    </button>
 
-            {showsTokenPermissions && (
-              <div className="flex flex-col border-t border-subtle bg-raised/50 px-6 py-6 sm:px-7 lg:max-h-[calc(100vh-11rem)] lg:overflow-y-auto lg:border-l lg:border-t-0">
-                <div className="my-auto w-full">
-                  <GitHubTokenPermissions />
-                </div>
-              </div>
-            )}
+                    {showPermissionsDisclosure && (
+                      <div
+                        id={permissionsDisclosureId}
+                        className="mt-3 rounded-lg border border-subtle bg-raised/60 p-3.5"
+                      >
+                        <GitHubTokenPermissions heading={false} />
+                      </div>
+                    )}
+
+                    <div className="mt-2.5 flex items-center gap-1.5 text-caption text-tertiary">
+                      <ShieldCheck className="size-3.5 shrink-0 text-status-green" aria-hidden />
+                      <span>{t('loginScreen.local-storage-short')}</span>
+                    </div>
+                  </div>
+                )}
+            </div>
           </div>
         </Card>
       </div>

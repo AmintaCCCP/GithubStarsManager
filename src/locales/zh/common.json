@@ -37,5 +37,14 @@
     "loading-bulk-categorize": "正在加载批量分类…",
     "loading-bulk-restore": "正在加载批量恢复…",
     "loading-plugin-page": "正在加载插件页面…"
+  },
+  "aiSetupPopover": {
+    "title": "尚未配置 AI 服务",
+    "optional-badge": "可选",
+    "description-missing": "AI 功能为可选项。前往设置添加 AI 服务商后，即可使用分析与总结功能。",
+    "description-key-invalid": "已保存的 AI API 密钥无法解密或为空，请前往设置重新输入后继续。",
+    "description-incomplete": "当前 AI 服务配置不完整，请前往设置检查接口地址、API 密钥和模型名称。",
+    "not-now": "暂不配置",
+    "setup-hint": "AI 配置为可选项，点击了解配置"
   }
 }

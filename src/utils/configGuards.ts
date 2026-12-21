@@ -45,29 +45,27 @@ function isUsableWebDAVConfig(config: WebDAVConfig): boolean {
   return /^https?:\/\//i.test(config.url.trim()) && config.path.trim().startsWith('/');
 }
 
-/**
- * Validates that an active AI configuration exists, has a usable API key, and
- * has all required fields (`baseUrl`, `apiKey`, `model`). Emits an error toast
- * with a direct "Open AI Settings" action button when invalid.
- */
-export function requireActiveAIConfig({
-  aiConfigs,
-  activeAIConfig,
-  toast,
-  language,
-}: RequireActiveAIConfigParams): AIConfig | null {
-  const t = makeT(resolveGuardLanguage(language), 'common');
-  const openAISettingsAction = {
-    action: {
-      label: t('configGuards.open-ai-settings'),
-      onClick: () => navigateToSettingsTab('ai'),
-    },
-  };
+export type AIConfigStatusReason = 'ready' | 'missing' | 'key_invalid' | 'incomplete';
 
-  const activeConfig = aiConfigs.find((config) => config.id === activeAIConfig);
+export interface AIConfigStatus {
+  isConfigured: boolean;
+  reason: AIConfigStatusReason;
+  activeConfig: AIConfig | null;
+}
+
+/**
+ * Pure check for whether an active AI configuration is present and usable.
+ * Shared by UI hooks (to show proactive inline setup prompts) and by
+ * `requireActiveAIConfig` (the defensive programmatic fallback).
+ */
+export function getAIConfigStatus(
+  aiConfigs: AIConfig[] | null | undefined,
+  activeAIConfig: string | null | undefined,
+): AIConfigStatus {
+  const configs = Array.isArray(aiConfigs) ? aiConfigs : [];
+  const activeConfig = configs.find((config) => config.id === activeAIConfig) ?? null;
   if (!activeConfig) {
-    toast(t('configGuards.ai-not-configured'), 'error', openAISettingsAction);
-    return null;
+    return { isConfigured: false, reason: 'missing', activeConfig: null };
   }
 
   const baseUrl = activeConfig.baseUrl?.trim() ?? '';
@@ -79,16 +77,52 @@ export function requireActiveAIConfig({
   // autoSync repair path; otherwise a stale decrypt_failed/empty status would
   // keep blocking a configuration that is now usable.
   if (!apiKey && (activeConfig.apiKeyStatus === 'decrypt_failed' || activeConfig.apiKeyStatus === 'empty')) {
+    return { isConfigured: false, reason: 'key_invalid', activeConfig: null };
+  }
+
+  if (!baseUrl || !apiKey || !model) {
+    return { isConfigured: false, reason: 'incomplete', activeConfig: null };
+  }
+
+  return { isConfigured: true, reason: 'ready', activeConfig };
+}
+
+/**
+ * Validates that an active AI configuration exists, has a usable API key, and
+ * has all required fields (`baseUrl`, `apiKey`, `model`). Emits an error toast
+ * with a direct "Open AI Settings" action button when invalid.
+ */
+export function requireActiveAIConfig({
+  aiConfigs,
+  activeAIConfig,
+  toast,
+  language,
+}: RequireActiveAIConfigParams): AIConfig | null {
+  const status = getAIConfigStatus(aiConfigs, activeAIConfig);
+  if (status.isConfigured && status.activeConfig) {
+    return status.activeConfig;
+  }
+
+  const t = makeT(resolveGuardLanguage(language), 'common');
+  const openAISettingsAction = {
+    action: {
+      label: t('configGuards.open-ai-settings'),
+      onClick: () => navigateToSettingsTab('ai'),
+    },
+  };
+
+  if (status.reason === 'missing') {
+    toast(t('configGuards.ai-not-configured'), 'error', openAISettingsAction);
+    return null;
+  }
+
+  if (status.reason === 'key_invalid') {
     toast(t('configGuards.ai-key-invalid'), 'error', openAISettingsAction);
     return null;
   }
 
-  if (!baseUrl || !apiKey || !model) {
-    toast(t('configGuards.ai-config-incomplete'), 'error', openAISettingsAction);
-    return null;
-  }
-
-  return activeConfig;
+  toast(t('configGuards.ai-config-incomplete'), 'error', openAISettingsAction);
+  return null;
 }
 
 /**

@@ -33,6 +33,8 @@ import { SiWindows } from './SiWindows';
 import { useAppStore } from '../store/useAppStore';
 import { getDiscoveryRepoKeys } from '../utils/repositoryIdentity';
 import { buildDiscoverySearchKey, getLastSettledSearchKey, useDiscoveryActions } from '../features/discovery/hooks/useDiscoveryActions';
+import { useAIConfigStatus } from '../hooks/useAIConfigStatus';
+import { AISetupIndicatorDot, AISetupPopover } from './AISetupPopover';
 import { useWebScrapeSupport } from '../hooks/useWebScrapeSupport';
 import { useSearchShortcuts } from '../hooks/useSearchShortcuts';
 import { useKeepAliveViewActive } from '../hooks/useKeepAliveViewActive';
@@ -515,11 +517,14 @@ export const DiscoveryView: React.FC = React.memo(() => {
     telegramSyncStatus,
     t,
     isAnalyzing,
+    aiConfigStatus: hookAIConfigStatus,
     refreshChannel,
     handleAnalyzePage,
     handleAbortAnalysis,
     handleAbortSearch,
   } = useDiscoveryActions(scrollContainerRef);
+  const fallbackAIConfigStatus = useAIConfigStatus();
+  const aiConfigStatus = hookAIConfigStatus ?? fallbackAIConfigStatus;
 
   const [searchInput, setSearchInput] = useState(discoverySearchQuery);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -1077,7 +1082,7 @@ export const DiscoveryView: React.FC = React.memo(() => {
                         <X className="size-3.5" />
                       </Button>
                     </div>
-                  ) : (
+                  ) : aiConfigStatus.isConfigured ? (
                     <Button
                       type="button"
                       variant="primary"
@@ -1089,6 +1094,20 @@ export const DiscoveryView: React.FC = React.memo(() => {
                       <Bot className="size-3.5" />
                       <span className="hidden sm:inline">{t('discoveryView.ai-analyze')}</span>
                     </Button>
+                  ) : (
+                    <AISetupPopover reason={aiConfigStatus.reason}>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={currentIsLoading}
+                        className="shrink-0 gap-1.5 text-secondary hover:text-foreground"
+                        title={t('discoveryView.analyze-with-ai')}
+                      >
+                        <Bot className="size-3.5" />
+                        <span className="hidden sm:inline">{t('discoveryView.ai-analyze')}</span>
+                        <AISetupIndicatorDot />
+                      </Button>
+                    </AISetupPopover>
                   )}
                   <DataStats
                     currentCount={allRepos.length}

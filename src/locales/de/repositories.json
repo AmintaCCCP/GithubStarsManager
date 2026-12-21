@@ -175,7 +175,12 @@
     "sync-scope-stars-and-lists": "Markierte Repositories & GitHub Lists",
     "change-scope": "Umfang ändern",
     "foreground-keep-tab-open-hint": "Läuft im Vordergrund — Tab geöffnet und Gerät aktiv halten",
-    "clear-search-and-filters": "Suche und Filter zurücksetzen"
+    "clear-search-and-filters": "Suche und Filter zurücksetzen",
+    "sync-scope-heading": "Synchronisationsbereich",
+    "sync-scope-stars-only-full": "Nur markierte Repositories",
+    "sync-scope-stars-and-lists-full": "Markierte Repositories und GitHub Lists",
+    "sync-scope-stars-only-hint": "Synchronisiert alle Ihre markierten Repositories",
+    "sync-scope-stars-and-lists-hint": "Übernimmt auch GitHub Lists als Tags und Kategorien"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Star-Bestätigung abbrechen",

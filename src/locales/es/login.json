@@ -68,6 +68,12 @@
     "token-permissions-switch-to-classic-short": "Cambiar a Clásico",
     "token-permissions-details": "Detalles",
     "github-personal-access-token": "Token de acceso personal de GitHub",
-    "api-key": "Clave de API"
+    "api-key": "Clave de API",
+    "token-permissions-disclosure-label": "Permisos del token y detalles Fine-grained",
+    "initial-sync-scope": "Alcance de sincronización inicial",
+    "initial-sync-scope-stars-only": "Solo repositorios con estrella",
+    "initial-sync-scope-stars-and-lists": "Repositorios y Lists",
+    "initial-sync-scope-hint": "Puedes confirmarlo o cambiarlo en cualquier momento en Configuración.",
+    "local-storage-short": "Almacenado localmente solo en este dispositivo."
   }
 }

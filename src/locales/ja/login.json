@@ -68,6 +68,12 @@
     "token-permissions-switch-to-classic-short": "クラシックに切り替え",
     "token-permissions-details": "詳細",
     "github-personal-access-token": "GitHub 個人用アクセストークン",
-    "api-key": "API キー"
+    "api-key": "API キー",
+    "token-permissions-disclosure-label": "トークン権限と Fine-grained の詳細",
+    "initial-sync-scope": "初期同期の範囲",
+    "initial-sync-scope-stars-only": "スター済みリポジトリのみ",
+    "initial-sync-scope-stars-and-lists": "スター済みと Lists",
+    "initial-sync-scope-hint": "設定からいつでも確認・変更できます。",
+    "local-storage-short": "このデバイス内にのみ保存されます。"
   }
 }

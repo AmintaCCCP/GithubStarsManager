@@ -19,6 +19,7 @@ import { isGrepRateLimitError } from '../../../services/grepAppService';
 import { searchRepositoriesSemantically } from '../../../services/semanticRepoSearchService';
 import { discoveryAnalysisStorage, type DiscoveryAnalysisData } from '../../../services/discoveryAnalysisStorage';
 import { isValidGitHubRepositoryId, matchesDiscoveryRepoIdentity } from '../../../utils/repositoryIdentity';
+import { useAIConfigStatus } from '../../../hooks/useAIConfigStatus';
 import { useDialog } from '../../../hooks/useDialog';
 import { useAuthSessionGeneration } from '../../../hooks/useAuthSessionGeneration';
 import { aiAnalysisJobController, useAIAnalysisJobs } from '../../../hooks/aiAnalysisJobController';
@@ -464,5 +465,7 @@ export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement
     store.setDiscoveryLoading('search', false);
   }, []);
 
-  return { ...state, t, isAnalyzing, refreshChannel, handleAnalyzePage, handleAbortAnalysis, handleAbortSearch };
+  const aiConfigStatus = useAIConfigStatus();
+
+  return { ...state, t, isAnalyzing, aiConfigStatus, refreshChannel, handleAnalyzePage, handleAbortAnalysis, handleAbortSearch };
 };

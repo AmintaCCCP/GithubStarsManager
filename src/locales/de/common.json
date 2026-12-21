@@ -37,5 +37,14 @@
     "loading-bulk-categorize": "Stapelkategorisierung wird geladen…",
     "loading-bulk-restore": "Stapelwiederherstellung wird geladen…",
     "loading-plugin-page": "Plugin-Seite wird geladen…"
+  },
+  "aiSetupPopover": {
+    "title": "KI-Anbieter nicht konfiguriert",
+    "optional-badge": "Optional",
+    "description-missing": "KI-Funktionen sind optional. Fügen Sie in den Einstellungen einen KI-Anbieter hinzu, um Analysen und Zusammenfassungen zu aktivieren.",
+    "description-key-invalid": "Ihr gespeicherter KI-API-Schlüssel ist leer oder unlesbar. Bitte geben Sie ihn in den Einstellungen erneut ein.",
+    "description-incomplete": "Bei Ihrem aktiven KI-Anbieter fehlen Pflichtfelder. Prüfen Sie Endpunkt, API-Schlüssel und Modell in den Einstellungen.",
+    "not-now": "Nicht jetzt",
+    "setup-hint": "KI-Einrichtung optional — zum Konfigurieren klicken"
   }
 }

@@ -175,7 +175,12 @@
     "sync-scope-stars-and-lists": "Избранные репозитории и GitHub Lists",
     "change-scope": "Изменить область",
     "foreground-keep-tab-open-hint": "Выполняется на переднем плане — не закрывайте вкладку и не переводите устройство в сон",
-    "clear-search-and-filters": "Очистить поиск и фильтры"
+    "clear-search-and-filters": "Очистить поиск и фильтры",
+    "sync-scope-heading": "Область синхронизации",
+    "sync-scope-stars-only-full": "Только избранные репозитории",
+    "sync-scope-stars-and-lists-full": "Избранные репозитории и GitHub Lists",
+    "sync-scope-stars-only-hint": "Синхронизировать все ваши избранные репозитории",
+    "sync-scope-stars-and-lists-hint": "Также загрузить GitHub Lists как теги и категории"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Отменить звездное подтверждение",

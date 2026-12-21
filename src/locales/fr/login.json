@@ -68,6 +68,12 @@
     "token-permissions-switch-to-classic-short": "Passer au classique",
     "token-permissions-details": "Détails",
     "github-personal-access-token": "Jeton d’accès personnel GitHub",
-    "api-key": "Clé API"
+    "api-key": "Clé API",
+    "token-permissions-disclosure-label": "Permissions du jeton et détails Fine-grained",
+    "initial-sync-scope": "Portée de synchronisation initiale",
+    "initial-sync-scope-stars-only": "Dépôts favoris uniquement",
+    "initial-sync-scope-stars-and-lists": "Favoris et Lists",
+    "initial-sync-scope-hint": "Vous pouvez confirmer ou modifier ce choix à tout moment dans les Paramètres.",
+    "local-storage-short": "Stocké localement sur cet appareil uniquement."
   }
 }
