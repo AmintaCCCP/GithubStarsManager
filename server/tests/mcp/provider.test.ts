@@ -322,13 +322,21 @@ function createTrackedSqliteDb() {
   const db = new Database(':memory:');
   initializeSchema(db);
   const queries: string[] = [];
+  let rowsRead = 0;
   const originalPrepare = db.prepare.bind(db);
   const trackedDb = new Proxy(db, {
     get(target, prop, receiver) {
       if (prop === 'prepare') {
         return (sql: string) => {
           queries.push(sql);
-          return originalPrepare(sql);
+          const stmt = originalPrepare(sql);
+          const originalAll = stmt.all.bind(stmt);
+          stmt.all = (...args: unknown[]) => {
+            const result = originalAll(...args);
+            rowsRead += result.length;
+            return result;
+          };
+          return stmt;
         };
       }
       const value = Reflect.get(target, prop, receiver);
@@ -339,8 +347,12 @@ function createTrackedSqliteDb() {
     db,
     trackedDb,
     queries,
+    getRowsRead() {
+      return rowsRead;
+    },
     resetQueries() {
       queries.length = 0;
+      rowsRead = 0;
     },
   };
 }
@@ -780,7 +792,7 @@ describe('MCP provider SQLite query pushdown', () => {
         expect(JSON.stringify(pushed)).toBe(JSON.stringify(baseline));
       }
 
-      // Verify structured filter actually generates SQL WHERE clause
+      // Verify structured filter actually generates SQL WHERE clause on the 2-query fast path
       resetQueries();
       provider.searchRepos({
         category: 'infra',
@@ -790,13 +802,203 @@ describe('MCP provider SQLite query pushdown', () => {
         isSubscribed: true,
         isCategoryLocked: true,
       });
-      expect(queries).toHaveLength(1);
-      expect(queries[0]).toContain('WHERE');
-      expect(queries[0]).toContain('custom_category = ?');
-      expect(queries[0]).toContain('language IN (?)');
-      expect(queries[0]).toContain('COALESCE(stargazers_count, 0) >= ?');
-      expect(queries[0]).toContain('COALESCE(subscribed_to_releases, 0) != 0');
-      expect(queries[0]).toContain('COALESCE(category_locked, 0) != 0');
+      expect(queries).toHaveLength(2);
+      expect(queries[0]).toMatch(/SELECT COUNT\(\*\) AS total FROM repositories/i);
+      expect(queries[1]).toMatch(/SELECT \* FROM repositories.*ORDER BY .* LIMIT \? OFFSET \?/i);
+      for (const sql of queries) {
+        expect(sql).toContain('WHERE');
+        expect(sql).toContain('custom_category = ?');
+        expect(sql).toContain('language IN (?)');
+        expect(sql).toContain('COALESCE(stargazers_count, 0) >= ?');
+        expect(sql).toContain('COALESCE(subscribed_to_releases, 0) != 0');
+        expect(sql).toContain('COALESCE(category_locked, 0) != 0');
+      }
+    } finally {
+      db.close();
+    }
+  });
+
+  it('matches in-memory searchRepositories across all sortBy modes, directions, offsets, empty pages, and null/empty timestamps', () => {
+    const { db, trackedDb, queries, resetQueries } = createTrackedSqliteDb();
+    try {
+      const seedRows = [
+        {
+          id: 1,
+          name: 'Beta',
+          full_name: 'org/Beta',
+          stargazers_count: 200,
+          created_at: '2025-01-10T00:00:00.000Z',
+          updated_at: '2026-01-10T00:00:00.000Z',
+          pushed_at: '2026-02-10T00:00:00.000Z',
+          starred_at: '2026-03-10T00:00:00.000Z',
+        },
+        {
+          id: 2,
+          name: 'alpha',
+          full_name: 'acme/alpha',
+          stargazers_count: 200,
+          created_at: null,
+          updated_at: '2026-02-15T00:00:00.000Z',
+          pushed_at: '',
+          starred_at: null,
+        },
+        {
+          id: 3,
+          name: 'alpha',
+          full_name: 'zeta/alpha',
+          stargazers_count: 50,
+          created_at: '',
+          updated_at: null,
+          pushed_at: null,
+          starred_at: '',
+        },
+        {
+          id: 4,
+          name: 'Gamma',
+          full_name: 'acme/Gamma',
+          stargazers_count: 500,
+          created_at: '2024-06-01T00:00:00.000Z',
+          updated_at: '',
+          pushed_at: null,
+          starred_at: '2026-01-01T00:00:00.000Z',
+        },
+        {
+          id: 5,
+          name: 'delta',
+          full_name: 'acme/delta',
+          stargazers_count: 0,
+          created_at: '2025-01-10T00:00:00.000Z',
+          updated_at: '2026-02-10T00:00:00.000Z',
+          pushed_at: '2026-02-10T00:00:00.000Z',
+          starred_at: '2026-03-10T00:00:00.000Z',
+        },
+      ];
+      for (const row of seedRows) {
+        insertRepo(db, row);
+      }
+      getDbMock.mockReturnValue(trackedDb);
+
+      const allRepos = provider.loadAllRepositories();
+      const sortModes = ['stars', 'updated', 'name', 'starred', 'created'] as const;
+      const sortOrders = ['desc', 'asc'] as const;
+      const pages = [
+        { limit: 2, offset: 0 },
+        { limit: 2, offset: 2 },
+        { limit: 2, offset: 4 },
+        { limit: 2, offset: 10 }, // out-of-range empty page
+        { limit: 0, offset: -5 }, // clamped limit -> 1, clamped offset -> 0
+      ];
+
+      for (const sortBy of sortModes) {
+        for (const sortOrder of sortOrders) {
+          for (const page of pages) {
+            const filters = { sortBy, sortOrder, ...page };
+            resetQueries();
+            const pushed = provider.searchRepos(filters);
+            expect(queries).toHaveLength(2);
+            expect(queries[0]).toMatch(/SELECT COUNT\(\*\) AS total FROM repositories/i);
+            expect(queries[1]).toMatch(/ORDER BY .*full_name COLLATE NOCASE ASC LIMIT \? OFFSET \?/i);
+
+            const baselineRaw = searchRepositories(allRepos, filters);
+            const baseline = {
+              total: baselineRaw.total,
+              count: baselineRaw.items.length,
+              offset: Math.max(0, filters.offset ?? 0),
+              limit: Math.min(100, Math.max(1, filters.limit ?? 20)),
+              items: baselineRaw.items.map((r) => projectRepoForAgent(r)),
+            };
+            expect(JSON.stringify(pushed)).toBe(JSON.stringify(baseline));
+          }
+        }
+      }
+    } finally {
+      db.close();
+    }
+  });
+
+  it('uses the SQL pagination fast path without over-fetching rows and falls back for non-SQL filters', () => {
+    const { db, trackedDb, queries, getRowsRead, resetQueries } = createTrackedSqliteDb();
+    try {
+      for (let i = 1; i <= 50; i += 1) {
+        insertRepo(db, {
+          id: i,
+          name: `repo-${String(i).padStart(2, '0')}`,
+          full_name: `acme/repo-${String(i).padStart(2, '0')}`,
+          stargazers_count: i * 10,
+          language: i % 2 === 0 ? 'Rust' : 'TypeScript',
+          custom_category: i % 3 === 0 ? 'infra' : 'ai',
+          ai_tags: JSON.stringify(i % 4 === 0 ? ['vector'] : ['cli']),
+          ai_platforms: JSON.stringify(i % 5 === 0 ? ['macos'] : ['linux']),
+          license: i % 2 === 0 ? 'MIT' : null,
+        });
+      }
+      getDbMock.mockReturnValue(trackedDb);
+      const allRepos = provider.loadAllRepositories();
+
+      // 1) Unfiltered fast path: 2 queries (COUNT(*) + LIMIT/OFFSET), reads at most `limit` rows
+      resetQueries();
+      const unfiltered = provider.searchRepos({ limit: 5, offset: 10 });
+      expect(queries).toHaveLength(2);
+      expect(queries[0]).toMatch(/SELECT COUNT\(\*\) AS total FROM repositories/i);
+      expect(queries[1]).toMatch(/LIMIT \? OFFSET \?/i);
+      expect(getRowsRead()).toBeLessThanOrEqual(5);
+      expect(unfiltered.total).toBe(50);
+      expect(unfiltered.count).toBe(5);
+      expect(unfiltered.offset).toBe(10);
+      expect(unfiltered.limit).toBe(5);
+
+      // 2) Structured fast path (with whitespace-only query and empty non-SQL arrays): still fast path
+      resetQueries();
+      const structured = provider.searchRepos({
+        category: 'infra',
+        languages: ['Rust'],
+        query: '   ',
+        tags: [],
+        platforms: [],
+        licenses: [],
+        limit: 3,
+        offset: 0,
+      });
+      expect(queries).toHaveLength(2);
+      expect(queries[0]).toMatch(/SELECT COUNT\(\*\) AS total FROM repositories WHERE/i);
+      expect(queries[1]).toMatch(/ORDER BY .* LIMIT \? OFFSET \?/i);
+      expect(getRowsRead()).toBeLessThanOrEqual(3);
+      expect(structured.count).toBeLessThanOrEqual(3);
+      expect(structured.total).toBeGreaterThan(structured.count);
+
+      // 3) Non-SQL filters fall back to single-query + in-memory searchRepositories with exact parity
+      const fallbackCases = [
+        { query: 'repo-1', limit: 5 },
+        { tags: ['vector'], limit: 5 },
+        { platforms: ['macos'], limit: 5 },
+        { licenses: ['MIT'], limit: 5 },
+        { healthArchived: false, limit: 5 },
+        { healthRecentActivity: true, limit: 5 },
+        { healthHasLicense: true, limit: 5 },
+      ];
+      for (const filters of fallbackCases) {
+        resetQueries();
+        const result = provider.searchRepos(filters);
+        expect(queries).toHaveLength(1);
+        expect(queries[0]).not.toMatch(/OFFSET/i);
+        const baselineRaw = searchRepositories(allRepos, filters);
+        const baseline = {
+          total: baselineRaw.total,
+          count: baselineRaw.items.length,
+          offset: 0,
+          limit: 5,
+          items: baselineRaw.items.map((r) => projectRepoForAgent(r)),
+        };
+        expect(JSON.stringify(result)).toBe(JSON.stringify(baseline));
+      }
+
+      // 4) Fractional limit/offset are truncated before SQL binding and match the fallback path
+      expect(provider.searchRepos({ limit: 2.9, offset: 1.9 })).toEqual(
+        provider.searchRepos({ limit: 2, offset: 1 })
+      );
+      expect(provider.searchRepos({ tags: ['vector'], limit: 2.9, offset: 1.9 })).toEqual(
+        provider.searchRepos({ tags: ['vector'], limit: 2, offset: 1 })
+      );
     } finally {
       db.close();
     }

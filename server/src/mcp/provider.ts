@@ -339,19 +339,87 @@ function buildSearchReposWhereClause(filters: McpSearchFilters): {
   };
 }
 
+function canUseSqlPaginationFastPath(filters: McpSearchFilters): boolean {
+  if (filters.query?.trim()) return false;
+  if (filters.tags?.length) return false;
+  if (filters.platforms?.length) return false;
+  if (filters.licenses?.length) return false;
+  if (filters.healthArchived !== undefined) return false;
+  if (filters.healthRecentActivity !== undefined) return false;
+  if (filters.healthHasLicense !== undefined) return false;
+  return true;
+}
+
+function buildSearchReposOrderByClause(filters: McpSearchFilters): string {
+  const sortBy = filters.sortBy ?? 'stars';
+  const direction = filters.sortOrder === 'asc' ? 'ASC' : 'DESC';
+
+  let primaryExpr: string;
+  switch (sortBy) {
+    case 'stars':
+      // Uses stargazers_count directly so SQLite can leverage idx_repositories_stargazers_count.
+      primaryExpr = 'stargazers_count';
+      break;
+    case 'updated':
+      primaryExpr = "COALESCE(NULLIF(pushed_at, ''), NULLIF(updated_at, ''), '1970-01-01T00:00:00.000Z')";
+      break;
+    case 'name':
+      primaryExpr = "LOWER(COALESCE(name, ''))";
+      break;
+    case 'starred':
+      primaryExpr = "COALESCE(NULLIF(starred_at, ''), '1970-01-01T00:00:00.000Z')";
+      break;
+    case 'created':
+      primaryExpr = "COALESCE(NULLIF(created_at, ''), '1970-01-01T00:00:00.000Z')";
+      break;
+    default:
+      primaryExpr = "COALESCE(NULLIF(pushed_at, ''), NULLIF(updated_at, ''), '1970-01-01T00:00:00.000Z')";
+      break;
+  }
+
+  return `${primaryExpr} ${direction}, full_name COLLATE NOCASE ASC`;
+}
+
 export function searchRepos(filters: McpSearchFilters) {
   const db = getDb();
   const { whereSql, params } = buildSearchReposWhereClause(filters);
+  const rawLimit = filters.limit ?? 20;
+  const rawOffset = filters.offset ?? 0;
+  // SQLite rejects non-integer LIMIT/OFFSET bindings; truncate once so the SQL
+  // fast path and in-memory fallback paginate identically.
+  const limit = Math.min(100, Math.max(1, Number.isFinite(rawLimit) ? Math.trunc(rawLimit) : 20));
+  const offset = Math.max(0, Number.isFinite(rawOffset) ? Math.trunc(rawOffset) : 0);
+  const pagedFilters = { ...filters, limit, offset };
+
+  if (canUseSqlPaginationFastPath(filters)) {
+    const countRow = db
+      .prepare(`SELECT COUNT(*) AS total FROM repositories${whereSql}`)
+      .get(...params) as { total?: unknown } | undefined;
+    const total = Number(countRow?.total ?? 0);
+    const orderBySql = buildSearchReposOrderByClause(filters);
+    const rows = db
+      .prepare(`SELECT * FROM repositories${whereSql} ORDER BY ${orderBySql} LIMIT ? OFFSET ?`)
+      .all(...params, limit, offset) as Record<string, unknown>[];
+    const items = rows.map((row) => projectRepoForAgent(transformRepoRow(row)));
+    return {
+      total,
+      count: items.length,
+      offset,
+      limit,
+      items,
+    };
+  }
+
   const rows = db
     .prepare(`SELECT * FROM repositories${whereSql} ORDER BY stargazers_count DESC LIMIT ?`)
     .all(...params, MAX_REPOS_IN_MEMORY) as Record<string, unknown>[];
   const filtered = rows.map(transformRepoRow);
-  const { items, total } = searchRepositories(filtered, filters);
+  const { items, total } = searchRepositories(filtered, pagedFilters);
   return {
     total,
     count: items.length,
-    offset: filters.offset ?? 0,
-    limit: Math.min(100, Math.max(1, filters.limit ?? 20)),
+    offset,
+    limit,
     items: items.map((r) => projectRepoForAgent(r)),
   };
 }

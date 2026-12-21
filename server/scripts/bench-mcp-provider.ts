@@ -186,9 +186,13 @@ function runSuite(rowCount: number) {
     ...Array.from({ length: 25 }, (_, idx) => String(((idx + 1) * 17) % rowCount + 1)),
     ...Array.from({ length: 25 }, (_, idx) => `ACME/repo-${((idx + 1) * 23) % rowCount + 1}`),
   ];
+  const unfilteredSearchFilters: McpSearchFilters = {
+    limit: 20,
+    offset: 0,
+  };
   const searchFilters: McpSearchFilters = {
     category: 'infra',
-    languages: ['Rust'],
+    languages: ['TypeScript'],
     minStars: 5000,
     isAnalyzed: true,
     isSubscribed: true,
@@ -205,6 +209,11 @@ function runSuite(rowCount: number) {
     }
 
     runWithDbInstance(db, () => {
+      const structuredCheck = searchRepos(searchFilters);
+      if (structuredCheck.total === 0) {
+        throw new Error('Structured search benchmark matched 0 rows; check seed/filter alignment');
+      }
+
       const rows = [
         {
           op: 'gsm_status',
@@ -243,7 +252,12 @@ function runSuite(rowCount: number) {
           postFix: measure(() => getStats(), iterations),
         },
         {
-          op: 'searchRepos() structured',
+          op: 'searchRepos() unfiltered',
+          baseline: measure(() => baselineSearchRepos(unfilteredSearchFilters), iterations),
+          postFix: measure(() => searchRepos(unfilteredSearchFilters), iterations),
+        },
+        {
+          op: `searchRepos() structured (${structuredCheck.total})`,
           baseline: measure(() => baselineSearchRepos(searchFilters), iterations),
           postFix: measure(() => searchRepos(searchFilters), iterations),
         },
@@ -251,7 +265,7 @@ function runSuite(rowCount: number) {
 
       console.log(`\n=== Dataset: ${rowCount.toLocaleString()} repositories (${iterations} iterations) ===`);
       console.log(
-        'Operation'.padEnd(32),
+        'Operation'.padEnd(36),
         'Base p50'.padStart(11),
         'Base p95'.padStart(11),
         'Fix p50'.padStart(11),
@@ -261,7 +275,7 @@ function runSuite(rowCount: number) {
       for (const row of rows) {
         const speedup = row.baseline.p50 / Math.max(row.postFix.p50, 0.0001);
         console.log(
-          row.op.padEnd(32),
+          row.op.padEnd(36),
           fmt(row.baseline.p50).padStart(11),
           fmt(row.baseline.p95).padStart(11),
           fmt(row.postFix.p50).padStart(11),
@@ -275,6 +289,6 @@ function runSuite(rowCount: number) {
   }
 }
 
-for (const size of [1_000, 5_000, 10_000]) {
+for (const size of [1_000, 5_000, 10_000, 25_000]) {
   runSuite(size);
 }
