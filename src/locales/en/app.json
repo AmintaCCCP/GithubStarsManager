@@ -192,7 +192,8 @@
     "all-repositories": "All repositories",
     "needs-review": "Needs review",
     "synced": "Stars synced",
-    "repository-count": "{{count}} repositories"
+    "repository-count_one": "{{count}} repository",
+    "repository-count_other": "{{count}} repositories"
   },
   "codeSearchView": {
     "show-less": "Show less",
@@ -241,7 +242,7 @@
     "logout": "Logout",
     "logout-only-clears-credentials-repositories-ai-a": "Logout only clears credentials. Repositories, AI analysis, and categories stay on this device; signing back in with the same GitHub account (even a new token) restores them. To completely clear all data, go to Settings → Data Management.",
     "menu-repositories": "Repositories",
-    "menu-gists": "Gist",
+    "menu-gists": "Gists",
     "menu-releases": "Releases",
     "menu-forks": "Forks",
     "menu-subscription": "Discover",
@@ -958,7 +959,8 @@
     "importing": "Importing…",
     "merge-import": "Merge Import",
     "replace-import": "Replace Import",
-    "webdav-import-conflict-skipped": "Skipped {{count}} imported WebDAV config(s) conflicting with account {{account}}.",
+    "webdav-import-conflict-skipped_one": "Skipped {{count}} imported WebDAV config conflicting with account {{account}}.",
+    "webdav-import-conflict-skipped_other": "Skipped {{count}} imported WebDAV configs conflicting with account {{account}}.",
     "release-summary-cache": "Release AI Summary Cache",
     "release-summary-cache-desc": "Locally cached AI summaries for release notes, safe to clear",
     "delete-release-summary-cache": "Delete Release AI Summary Cache",
@@ -1603,8 +1605,10 @@
     "run-workflow-named": "Run workflow: {{name}}"
   },
   "repositoryEditModal": {
-    "char-count": "{{count}} chars",
-    "tag-count": "{{count}} tags"
+    "char-count_one": "{{count}} char",
+    "char-count_other": "{{count}} chars",
+    "tag-count_one": "{{count}} tag",
+    "tag-count_other": "{{count}} tags"
   },
   "installableAssetRecommendation": {
     "confidence-high": "High confidence",

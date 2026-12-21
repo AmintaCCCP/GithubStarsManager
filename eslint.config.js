@@ -63,6 +63,24 @@ const BANNED_GITHUB_API_NEW_SELECTOR = {
 const BANNED_BINARY_ZH_MESSAGE =
   "Do not branch UI copy or formatting on binary language === 'zh' checks. Use useT/makeT translation keys or a documented adapter in src/i18n/ so all 11 locales stay in parity.";
 
+const BANNED_BARE_LOCALE_METHOD_SELECTORS = [
+  {
+    selector: "CallExpression[callee.property.name='toLocaleString'][arguments.length=0]",
+    message:
+      'Do not call bare .toLocaleString() without a locale. Use formatDate/formatNumber/getIntlLocale from src/i18n/format.ts instead.',
+  },
+  {
+    selector: "CallExpression[callee.property.name='toLocaleDateString'][arguments.length=0]",
+    message:
+      'Do not call bare .toLocaleDateString() without a locale. Use formatDate/getIntlLocale from src/i18n/format.ts instead.',
+  },
+  {
+    selector: "CallExpression[callee.property.name='toLocaleTimeString'][arguments.length=0]",
+    message:
+      'Do not call bare .toLocaleTimeString() without a locale. Use formatDate/getIntlLocale from src/i18n/format.ts instead.',
+  },
+];
+
 // Scoped to UI files only (legacy prompt templates in src/services/aiService.ts still branch on
 // language === 'zh'); scripts/check-i18n.cjs enforces these rules on diff-added lines across src/.
 const BANNED_UI_I18N_SYNTAX_SELECTORS = [
@@ -82,11 +100,7 @@ const BANNED_UI_I18N_SYNTAX_SELECTORS = [
     selector: "BinaryExpression[operator=/^[!=]==?$/][left.value='zh'][right.property.name='language']",
     message: BANNED_BINARY_ZH_MESSAGE,
   },
-  {
-    selector: "CallExpression[callee.property.name='toLocaleString'][arguments.length=0]",
-    message:
-      'Do not call bare .toLocaleString() without a locale. Use formatDate/formatNumber/getIntlLocale from src/i18n/format.ts instead.',
-  },
+  ...BANNED_BARE_LOCALE_METHOD_SELECTORS,
 ];
 
 export default defineConfig([
@@ -229,6 +243,7 @@ export default defineConfig([
       'src/**/*.test.{ts,tsx}',
       'src/components/**/*.{ts,tsx}',
       'src/features/*/components/**/*.{ts,tsx}',
+      'src/features/*/hooks/**/*.{ts,tsx}',
       'src/features/*/application/**/*.{ts,tsx}',
       'src/App.tsx',
     ],
@@ -307,6 +322,30 @@ export default defineConfig([
         BANNED_GITHUB_API_NEW_SELECTOR,
         BANNED_DATE_FNS_LOCALE_DYNAMIC_SELECTOR,
         ...BANNED_UI_I18N_SYNTAX_SELECTORS,
+      ],
+    },
+  },
+  {
+    /**
+     * Route-mode & i18n formatting guardrails for feature hooks:
+     * - No direct date-fns/locale imports (use src/i18n/format.ts).
+     * - No bare .toLocaleString() / .toLocaleDateString() / .toLocaleTimeString() calls.
+     * - No direct new GitHubApiService(...).
+     */
+    files: ['src/features/*/hooks/**/*.{ts,tsx}'],
+    ignores: ['src/features/*/hooks/**/*.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [BANNED_DATE_FNS_LOCALE_IMPORT_PATTERN],
+        },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        BANNED_GITHUB_API_NEW_SELECTOR,
+        BANNED_DATE_FNS_LOCALE_DYNAMIC_SELECTOR,
+        ...BANNED_BARE_LOCALE_METHOD_SELECTORS,
       ],
     },
   },

@@ -192,7 +192,8 @@
     "all-repositories": "جميع المستودعات",
     "needs-review": "بحاجة إلى مراجعة",
     "synced": "تمت مزامنة النجوم",
-    "repository-count": "المستودعات: {{count}}"
+    "repository-count_one": "مستودع واحد ({{count}})",
+    "repository-count_other": "المستودعات: {{count}}"
   },
   "codeSearchView": {
     "show-less": "عرض أقل",
@@ -241,7 +242,7 @@
     "logout": "تسجيل الخروج",
     "logout-only-clears-credentials-repositories-ai-a": "يؤدي تسجيل الخروج إلى إزالة بيانات الاعتماد فقط. تبقى المستودعات وتحليل الذكاء الاصطناعي والفئات على هذا الجهاز، وتسجيل الدخول مجددًا بحساب GitHub نفسه (حتى برمز وصول جديد) يستعيدها. لمسح جميع البيانات بالكامل، انتقل إلى الإعدادات ← إدارة البيانات.",
     "menu-repositories": "المستودعات",
-    "menu-gists": "Gist",
+    "menu-gists": "Gists",
     "menu-releases": "الإصدارات",
     "menu-forks": "النسخ المتفرعة",
     "menu-subscription": "الاستكشاف",
@@ -958,7 +959,8 @@
     "importing": "جارٍ الاستيراد…",
     "merge-import": "دمج الاستيراد",
     "replace-import": "استبدال الاستيراد",
-    "webdav-import-conflict-skipped": "تم تخطي إعدادات WebDAV المستوردة المتعارضة مع الحساب {{account}} (العدد: {{count}}).",
+    "webdav-import-conflict-skipped_one": "تم تخطي إعداد WebDAV مستورد واحد ({{count}}) متعارض مع الحساب {{account}}.",
+    "webdav-import-conflict-skipped_other": "تم تخطي إعدادات WebDAV المستوردة المتعارضة مع الحساب {{account}} (العدد: {{count}}).",
     "release-summary-cache": "ذاكرة التخزين المؤقت لملخصات الإصدار بالذكاء الاصطناعي",
     "release-summary-cache-desc": "ملخصات الإصدار بالذكاء الاصطناعي المخزنة محليًا، آمنة للمسح",
     "delete-release-summary-cache": "حذف ذاكرة التخزين المؤقت لملخصات الإصدار بالذكاء الاصطناعي",
@@ -1603,8 +1605,10 @@
     "run-workflow-named": "تشغيل سير العمل: {{name}}"
   },
   "repositoryEditModal": {
-    "char-count": "عدد الأحرف: {{count}}",
-    "tag-count": "عدد الوسوم: {{count}}"
+    "char-count_one": "حرف واحد ({{count}})",
+    "char-count_other": "عدد الأحرف: {{count}}",
+    "tag-count_one": "وسم واحد ({{count}})",
+    "tag-count_other": "عدد الوسوم: {{count}}"
   },
   "installableAssetRecommendation": {
     "confidence-high": "ثقة عالية",

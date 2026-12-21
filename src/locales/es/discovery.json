@@ -29,7 +29,8 @@
     "refresh-all": "Actualizar todo",
     "channels-section": "Canales",
     "sources-section": "Fuentes",
-    "channel-count": "{{count}} elementos"
+    "channel-count_one": "{{count}} elemento",
+    "channel-count_other": "{{count}} elementos"
   },
   "discoveryView": {
     "all-loaded": "todo cargado",

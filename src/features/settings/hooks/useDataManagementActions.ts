@@ -2,6 +2,7 @@ import type React from 'react';
 import { useState, useCallback, useMemo, useEffect } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { TranslateFn } from '../../../i18n/useT';
+import { formatDate } from '../../../i18n/format';
 import { useOptionalDialog } from '../../../hooks/useDialog';
 import { useAppStore } from '../../../store/useAppStore';
 import { removePersistedSnapshot } from '../../../store/persistence/storage';
@@ -148,6 +149,7 @@ export interface CleanupSuggestionData {
 export function useDataManagementActions(t: TranslateFn) {
   const {
     user,
+    language,
     repositories,
     releases,
     aiConfigs,
@@ -166,6 +168,7 @@ export function useDataManagementActions(t: TranslateFn) {
     setBackendApiSecret,
   } = useAppStore(useShallow((state) => ({
     user: state.user,
+    language: state.language,
     repositories: state.repositories,
     releases: state.releases,
     aiConfigs: state.aiConfigs,
@@ -222,12 +225,12 @@ export function useDataManagementActions(t: TranslateFn) {
     const newLog: OperationLog = {
       id: Date.now().toString(),
       operation,
-      timestamp: new Date().toLocaleString(),
+      timestamp: formatDate(new Date(), language, { dateStyle: 'medium', timeStyle: 'medium' }),
       success,
       details,
     };
     setOperationLogs((prev) => [newLog, ...prev].slice(0, 50));
-  }, []);
+  }, [language]);
 
   const showSuccess = useCallback((message: string) => {
     dialog?.toast(message, 'success');

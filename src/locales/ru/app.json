@@ -192,7 +192,8 @@
     "all-repositories": "Все репозитории",
     "needs-review": "Требуют разбора",
     "synced": "Синхронизировано",
-    "repository-count": "Репозиториев: {{count}}"
+    "repository-count_one": "{{count}} репозиторий",
+    "repository-count_other": "Репозиториев: {{count}}"
   },
   "codeSearchView": {
     "show-less": "закрывать",
@@ -241,7 +242,7 @@
     "logout": "Выйти",
     "logout-only-clears-credentials-repositories-ai-a": "После выхода из системы удаляются только учетные данные для входа. Локальные данные, такие как склады, анализ ИИ и классификация, будут сохранены; он будет автоматически унаследован, если вы измените токен и снова войдете в систему с той же учетной записью GitHub. Чтобы полностью очистить все данные, перейдите в «Настройки → Управление данными».",
     "menu-repositories": "склад",
-    "menu-gists": "Gist",
+    "menu-gists": "Gists",
     "menu-releases": "выпускать",
     "menu-forks": "копия",
     "menu-subscription": "Обнаружить",
@@ -958,7 +959,8 @@
     "importing": "Импорт…",
     "merge-import": "Объединить импорт",
     "replace-import": "Переопределить импорт",
-    "webdav-import-conflict-skipped": "Пропущено {{count}} импортированных конфигураций WebDAV из-за конфликта с аккаунтом {{account}}.",
+    "webdav-import-conflict-skipped_one": "Пропущена {{count}} импортированная конфигурация WebDAV из-за конфликта с аккаунтом {{account}}.",
+    "webdav-import-conflict-skipped_other": "Пропущено {{count}} импортированных конфигураций WebDAV из-за конфликта с аккаунтом {{account}}.",
     "release-summary-cache": "Кэш ИИ-сводок Release",
     "release-summary-cache-desc": "Локально кэшированные ИИ-сводки примечаний к релизам; можно безопасно очистить",
     "delete-release-summary-cache": "Удалить кэш ИИ-сводок Release",
@@ -1603,8 +1605,10 @@
     "run-workflow-named": "Запустить рабочий процесс: {{name}}"
   },
   "repositoryEditModal": {
-    "char-count": "{{count}} слов",
-    "tag-count": "{{count}} тегов"
+    "char-count_one": "{{count}} символ",
+    "char-count_other": "Символов: {{count}}",
+    "tag-count_one": "{{count}} тег",
+    "tag-count_other": "Тегов: {{count}}"
   },
   "installableAssetRecommendation": {
     "confidence-high": "Высокая уверенность",

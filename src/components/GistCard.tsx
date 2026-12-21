@@ -2,10 +2,12 @@
 
 
 
+import { formatDate, parseValidDate } from '../i18n/format';
 import { useT } from '../i18n/useT';
 import React, { useMemo } from 'react';
 import { Bot, Clock, Copy, PenLine, ExternalLink, FileCode2, LoaderCircle, StarOff, Trash2, User } from 'lucide-react';
 import type { Gist } from '../types';
+import { useAppStore } from '../store/useAppStore';
 import { useDialog } from '../hooks/useDialog';
 import { safeWriteText } from '../utils/clipboardUtils';
 import { getGistFileCount, getGistPrimaryLanguage, getGistTitle } from '../utils/gistUtils';
@@ -39,10 +41,12 @@ const GistCardComponent: React.FC<GistCardProps> = ({
   onDelete,
 }) => {
   const { toast } = useDialog();
+  const language = useAppStore((state) => state.language);
   const t = useT('gists');
   const title = getGistTitle(gist);
   const primaryLanguage = getGistPrimaryLanguage(gist);
   const fileCount = getGistFileCount(gist);
+  const updatedDate = parseValidDate(gist.updated_at);
 
   const fileNames = useMemo(() =>
     Object.values(gist.files || {}).slice(0, 3).map(file => file.filename).join(', '),
@@ -85,11 +89,11 @@ const GistCardComponent: React.FC<GistCardProps> = ({
             </span>
             <span className="inline-flex items-center gap-1.5">
               <Clock className="size-3.5 shrink-0" />
-              {new Date(gist.updated_at).toLocaleDateString()}
+              {updatedDate ? formatDate(updatedDate, language) : ''}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <FileCode2 className="size-3.5 shrink-0" />
-              {fileCount} {t('gistCard.files')}
+              {t('gistCard.file-count', { count: fileCount })}
             </span>
             {primaryLanguage && <span className="rounded-xs bg-fill-hover px-1.5 py-px text-caption font-medium text-secondary">{primaryLanguage}</span>}
             <span className="rounded-xs bg-fill-hover px-1.5 py-px text-caption text-tertiary">{gist.public ? t('gistCard.public') : t('gistCard.secret')}</span>

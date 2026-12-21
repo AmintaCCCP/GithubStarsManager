@@ -29,7 +29,8 @@
     "refresh-all": "刷新全部",
     "channels-section": "頻道",
     "sources-section": "發現來源",
-    "channel-count": "{{count}} 項內容"
+    "channel-count_one": "{{count}} 項內容",
+    "channel-count_other": "{{count}} 項內容"
   },
   "discoveryView": {
     "all-loaded": "已載入全部",

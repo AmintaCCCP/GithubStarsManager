@@ -192,7 +192,8 @@
     "all-repositories": "Todos los repositorios",
     "needs-review": "Revisión pendiente",
     "synced": "Sincronizado",
-    "repository-count": "{{count}} repositorios"
+    "repository-count_one": "{{count}} repositorio",
+    "repository-count_other": "{{count}} repositorios"
   },
   "codeSearchView": {
     "show-less": "cerca",
@@ -241,7 +242,7 @@
     "logout": "Finalizar la sesión",
     "logout-only-clears-credentials-repositories-ai-a": "Sólo las credenciales de inicio de sesión se borran después de cerrar la sesión. Se conservarán datos locales como almacenes, análisis de IA y clasificación; se heredará automáticamente si cambia el token e inicia sesión nuevamente con la misma cuenta de GitHub. Para borrar completamente todos los datos, vaya a \"Configuración → Gestión de datos\".",
     "menu-repositories": "almacén",
-    "menu-gists": "Gist",
+    "menu-gists": "Gists",
     "menu-releases": "liberar",
     "menu-forks": "réplica",
     "menu-subscription": "Descubrir",
@@ -958,7 +959,8 @@
     "importing": "Importador…",
     "merge-import": "Importación de fusión",
     "replace-import": "Anular importación",
-    "webdav-import-conflict-skipped": "Se omitieron {{count}} configuración(es) WebDAV importada(s) en conflicto con la cuenta {{account}}.",
+    "webdav-import-conflict-skipped_one": "Se omitió {{count}} configuración WebDAV importada en conflicto con la cuenta {{account}}.",
+    "webdav-import-conflict-skipped_other": "Se omitieron {{count}} configuraciones WebDAV importadas en conflicto con la cuenta {{account}}.",
     "release-summary-cache": "Caché de resúmenes de IA de Release",
     "release-summary-cache-desc": "Resúmenes de IA de notas de lanzamiento en caché local; se puede limpiar de forma segura",
     "delete-release-summary-cache": "Eliminar caché de resúmenes de IA de Release",
@@ -1603,8 +1605,10 @@
     "run-workflow-named": "Ejecutar flujo de trabajo: {{name}}"
   },
   "repositoryEditModal": {
-    "char-count": "{{count}} palabras",
-    "tag-count": "{{count}} etiquetas"
+    "char-count_one": "{{count}} carácter",
+    "char-count_other": "{{count}} caracteres",
+    "tag-count_one": "{{count}} etiqueta",
+    "tag-count_other": "{{count}} etiquetas"
   },
   "installableAssetRecommendation": {
     "confidence-high": "Confianza alta",

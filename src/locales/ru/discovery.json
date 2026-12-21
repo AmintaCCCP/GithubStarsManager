@@ -29,7 +29,8 @@
     "refresh-all": "Обновить все",
     "channels-section": "Каналы",
     "sources-section": "Источники",
-    "channel-count": "Элементов: {{count}}"
+    "channel-count_one": "{{count}} элемент",
+    "channel-count_other": "Элементов: {{count}}"
   },
   "discoveryView": {
     "all-loaded": "Все загружено",

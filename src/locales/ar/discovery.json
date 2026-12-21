@@ -29,7 +29,8 @@
     "refresh-all": "تحديث الكل",
     "channels-section": "القنوات",
     "sources-section": "المصادر",
-    "channel-count": "العناصر: {{count}}"
+    "channel-count_one": "عنصر واحد ({{count}})",
+    "channel-count_other": "العناصر: {{count}}"
   },
   "discoveryView": {
     "all-loaded": "تم تحميل الكل",

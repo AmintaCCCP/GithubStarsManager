@@ -1,4 +1,5 @@
 
+import { formatDate, parseValidDate } from '../../../i18n/format';
 import { useT } from '../../../i18n/useT';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
@@ -183,7 +184,11 @@ export const useRepositoryCardActions = ({
     }
 
     if (repository.analyzed_at) {
-      const confirmMessage = t('useRepositoryCardActions.this-repository-was-analyzed-on-v1-do-you-want-t', { v1: new Date(repository.analyzed_at).toLocaleString() });
+      const analyzedDate = parseValidDate(repository.analyzed_at);
+      const formattedAnalyzedAt = analyzedDate
+        ? formatDate(analyzedDate, language, { dateStyle: 'medium', timeStyle: 'short' })
+        : repository.analyzed_at;
+      const confirmMessage = t('useRepositoryCardActions.this-repository-was-analyzed-on-v1-do-you-want-t', { v1: formattedAnalyzedAt });
 
       if (!await confirm(
         t('useRepositoryCardActions.re-analyze-confirmation'),

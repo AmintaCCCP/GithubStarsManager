@@ -1155,7 +1155,7 @@ export const ReleaseTimeline: React.FC = () => {
             >
               <span className="app-side-item-label">
                 <Mail className="h-4 w-4" />
-                <span>{t('releaseTimeline.unread')}</span>
+                <span>{t('releaseTimeline.unread-filter')}</span>
               </span>
               <span className="app-side-count">{unreadCount}</span>
             </Button>
