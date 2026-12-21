@@ -7,7 +7,8 @@ import { AIService } from '../services/aiService';
 import { hashReleaseBody, releaseSummaryCacheStorage } from '../services/releaseSummaryCacheStorage';
 import { useAppStore } from '../store/useAppStore';
 import { useDialog } from '../hooks/useDialog';
-import { requireActiveAIConfig } from '../utils/configGuards';
+import { useAIConfigStatus } from '../hooks/useAIConfigStatus';
+import { requireActiveAIConfig, type AIConfigStatus } from '../utils/configGuards';
 
 export type ReleaseArtifactSummaryState = {
   status: 'idle' | 'loading' | 'done' | 'error';
@@ -40,6 +41,7 @@ export interface ReleaseArtifactActions {
   cancelSummaryRequests: () => void;
   /** 清空 summaries 与 RPC 发送状态（sheet 在 loadReleases 时重置，原为其本地 state 置空）。 */
   reset: () => void;
+  aiConfigStatus?: AIConfigStatus;
 }
 
 /**
@@ -283,6 +285,8 @@ export const useReleaseArtifactActions = (): ReleaseArtifactActions => {
     }
   }, [activeAIConfig, aiCacheSettings, aiConfigs, language, summaries, toast, t]);
 
+  const aiConfigStatus = useAIConfigStatus();
+
   return useMemo(() => ({
     summaries,
     rpcDownloadStates,
@@ -290,5 +294,6 @@ export const useReleaseArtifactActions = (): ReleaseArtifactActions => {
     generateSummary,
     cancelSummaryRequests,
     reset,
-  }), [summaries, rpcDownloadStates, sendRpcDownload, generateSummary, cancelSummaryRequests, reset]);
+    aiConfigStatus,
+  }), [aiConfigStatus, summaries, rpcDownloadStates, sendRpcDownload, generateSummary, cancelSummaryRequests, reset]);
 };

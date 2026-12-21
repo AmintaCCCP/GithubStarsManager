@@ -22,7 +22,8 @@ const mocks = vi.hoisted(() => {
       sortBy: 'stars',
       sortOrder: 'desc',
     },
-    repositories: [],
+    repositories: [] as Array<Record<string, unknown>>,
+    releaseSubscriptions: new Set<number>(),
     githubToken: 'test-token',
     setSelectedCategory: vi.fn(),
     similarView: null,
@@ -362,10 +363,37 @@ describe('App route-aware context sidebars', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.storeState.currentView = 'repositories';
+    mocks.storeState.repositories = [
+      {
+        id: 1,
+        name: 'demo-repo',
+        full_name: 'owner/demo-repo',
+        description: 'Demo repository',
+        html_url: 'https://github.com/owner/demo-repo',
+        stargazers_count: 10,
+        forks_count: 1,
+        forks: 1,
+        language: 'TypeScript',
+        created_at: '2026-01-01T00:00:00.000Z',
+        updated_at: '2026-01-01T00:00:00.000Z',
+        pushed_at: '2026-01-01T00:00:00.000Z',
+        owner: { login: 'owner', avatar_url: 'https://example.com/a.png' },
+        topics: [],
+      },
+    ];
     window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
     if (typeof Element.prototype.scrollTo !== 'function') {
       Element.prototype.scrollTo = vi.fn();
     }
+  });
+
+  it('repositories 路由零仓库且无筛选时隐藏 CategorySidebar 与 SearchBar，仅渲染首次同步画布', () => {
+    mocks.storeState.repositories = [];
+    renderApp();
+
+    expect(screen.queryByLabelText('仓库分类')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('search-bar')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('repositories 路由：唯一 repositories 侧栏，含分类管理与分类集合，不串台其他路由控件', async () => {

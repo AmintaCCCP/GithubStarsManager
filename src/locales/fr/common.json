@@ -37,5 +37,14 @@
     "loading-bulk-categorize": "Chargement de la catégorisation groupée…",
     "loading-bulk-restore": "Chargement de la restauration groupée…",
     "loading-plugin-page": "Chargement de la page du plugin…"
+  },
+  "aiSetupPopover": {
+    "title": "Fournisseur IA non configuré",
+    "optional-badge": "Optionnel",
+    "description-missing": "Les fonctions IA sont optionnelles. Ajoutez un fournisseur dans les Paramètres pour activer analyses et résumés.",
+    "description-key-invalid": "Votre clé API IA enregistrée est vide ou illisible. Saisissez-la à nouveau dans les Paramètres.",
+    "description-incomplete": "Des champs requis manquent pour votre fournisseur IA actif. Vérifiez le point de terminaison, la clé API et le modèle.",
+    "not-now": "Pas maintenant",
+    "setup-hint": "Configuration IA optionnelle — cliquer pour configurer"
   }
 }

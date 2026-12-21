@@ -12,6 +12,8 @@ import { useDialog } from '../hooks/useDialog';
 import { safeWriteText } from '../utils/clipboardUtils';
 import { getGistFileCount, getGistPrimaryLanguage, getGistTitle } from '../utils/gistUtils';
 import { Button } from './ui/button';
+import { AISetupIndicatorDot, AISetupPopover } from './AISetupPopover';
+import type { AIConfigStatus } from '../utils/configGuards';
 
 interface GistCardProps {
   gist: Gist;
@@ -23,6 +25,7 @@ interface GistCardProps {
   onDeleted?: (gistId: string) => void;
   onUnstarred: (gistId: string) => void;
   onAnalyze?: (gist: Gist) => void | Promise<void>;
+  aiConfigStatus?: AIConfigStatus;
   onUnstar?: (gist: Gist, onUnstarred?: (gistId: string) => void) => void | Promise<void>;
   onDelete?: (gist: Gist, onDeleted?: (gistId: string) => void) => void | Promise<void>;
 }
@@ -37,6 +40,7 @@ const GistCardComponent: React.FC<GistCardProps> = ({
   onDeleted,
   onUnstarred,
   onAnalyze,
+  aiConfigStatus,
   onUnstar,
   onDelete,
 }) => {
@@ -101,16 +105,32 @@ const GistCardComponent: React.FC<GistCardProps> = ({
         </div>
 
         <div className="app-row-actions flex shrink-0 items-center">
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={handleAnalyze}
-            disabled={isAnalyzing}
-            className="app-row-action"
-            title={t('gistCard.ai-analyze')}
-          >
-            {isAnalyzing ? <LoaderCircle className="size-3.5 animate-spin" /> : <Bot className="size-3.5" />}
-          </Button>
+          {aiConfigStatus && !aiConfigStatus.isConfigured ? (
+            <AISetupPopover reason={aiConfigStatus.reason} stopPropagation>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={(event) => event.stopPropagation()}
+                className="app-row-action relative"
+                title={t('gistCard.ai-analyze')}
+                aria-label={t('gistCard.ai-analyze')}
+              >
+                <Bot className="size-3.5" />
+                <AISetupIndicatorDot className="absolute right-1 top-1" />
+              </Button>
+            </AISetupPopover>
+          ) : (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={handleAnalyze}
+              disabled={isAnalyzing}
+              className="app-row-action"
+              title={t('gistCard.ai-analyze')}
+            >
+              {isAnalyzing ? <LoaderCircle className="size-3.5 animate-spin" /> : <Bot className="size-3.5" />}
+            </Button>
+          )}
           <Button
             type="button"
             variant="ghost"

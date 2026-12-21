@@ -9,6 +9,8 @@ import {
   useAIAnalysisJobs,
   type RepositoryAnalysisScope,
 } from '../../../hooks/aiAnalysisJobController';
+import { useAIConfigStatus } from '../../../hooks/useAIConfigStatus';
+import type { AIConfigStatus } from '../../../utils/configGuards';
 
 export type { RepositoryAnalysisScope };
 
@@ -30,6 +32,7 @@ export interface RepositoryAnalysisJob {
   isRunning: boolean;
   isPaused: boolean;
   progress: { current: number; total: number };
+  aiConfigStatus?: AIConfigStatus;
 }
 
 /**
@@ -112,6 +115,8 @@ export const useRepositoryAnalysisJob = ({
     updateRepository,
   ]);
 
+  const aiConfigStatus = useAIConfigStatus();
+
   return useMemo(() => ({
     run,
     pause,
@@ -120,5 +125,6 @@ export const useRepositoryAnalysisJob = ({
     isRunning: jobState.isRunning,
     isPaused: jobState.isPaused,
     progress: jobState.progress,
-  }), [jobState.isPaused, jobState.isRunning, jobState.progress, pause, requestStop, resume, run]);
+    aiConfigStatus,
+  }), [aiConfigStatus, jobState.isPaused, jobState.isRunning, jobState.progress, pause, requestStop, resume, run]);
 };

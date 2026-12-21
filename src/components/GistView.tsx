@@ -34,6 +34,8 @@ import { GistCard } from './GistCard';
 import { GistDetailModal } from './GistDetailModal';
 import { GistEditorModal } from './GistEditorModal';
 import { useGistActions, type GistCreateInput, type GistUpdateInput } from '../features/gists/hooks/useGistActions';
+import { useAIConfigStatus } from '../hooks/useAIConfigStatus';
+import { AISetupIndicatorDot, AISetupPopover } from './AISetupPopover';
 import { useAppStore } from '../store/useAppStore';
 import type { Gist, GistCategoryId } from '../types';
 import { filterAndSortGists, getGistCategoryItems, resolveGistAiSearchResults } from '../utils/gistUtils';
@@ -83,7 +85,10 @@ export const GistView: React.FC = () => {
     unstarGist,
     deleteGist,
     isAnalyzingGist,
+    aiConfigStatus: hookAIConfigStatus,
   } = useGistActions();
+  const fallbackAIConfigStatus = useAIConfigStatus();
+  const aiConfigStatus = hookAIConfigStatus ?? fallbackAIConfigStatus;
   const { viewportWidth } = useViewportMetrics();
   const listContainerRef = useRef<HTMLDivElement | null>(null);
   const [scrollMargin, setScrollMargin] = useState(0);
@@ -413,16 +418,31 @@ export const GistView: React.FC = () => {
 
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={analyzeVisibleGists}
-                  disabled={isAnalyzingAll || gistSearchResults.length === 0}
-                  className="gap-1.5"
-                >
-                  {isAnalyzingAll ? <LoaderCircle className="size-3.5 animate-spin" /> : <Bot className="size-3.5" />}
-                  {t('gistView.ai-analyze')}
-                </Button>
+                {aiConfigStatus.isConfigured ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={analyzeVisibleGists}
+                    disabled={isAnalyzingAll || gistSearchResults.length === 0}
+                    className="gap-1.5"
+                  >
+                    {isAnalyzingAll ? <LoaderCircle className="size-3.5 animate-spin" /> : <Bot className="size-3.5" />}
+                    {t('gistView.ai-analyze')}
+                  </Button>
+                ) : (
+                  <AISetupPopover reason={aiConfigStatus.reason} align="start">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={gistSearchResults.length === 0}
+                      className="gap-1.5 text-secondary hover:text-foreground"
+                    >
+                      <Bot className="size-3.5" />
+                      <span>{t('gistView.ai-analyze')}</span>
+                      <AISetupIndicatorDot />
+                    </Button>
+                  </AISetupPopover>
+                )}
                 {isAnalyzingAll && analysisProgress.total > 0 && (
                   <div className="flex flex-wrap items-center gap-2 rounded-md border border-subtle bg-sunken px-2.5 py-1">
                     <div
@@ -566,6 +586,7 @@ export const GistView: React.FC = () => {
                       onEdit={handleEditGist}
                       onUnstarred={handleUnstarredGist}
                       onAnalyze={analyzeOne}
+                      aiConfigStatus={aiConfigStatus}
                       onUnstar={unstarGist}
                       onDelete={deleteGist}
                     />

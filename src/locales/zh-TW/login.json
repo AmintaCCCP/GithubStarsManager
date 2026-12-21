@@ -68,6 +68,12 @@
     "token-permissions-switch-to-classic-short": "切換至經典 Token",
     "token-permissions-details": "詳細資訊",
     "github-personal-access-token": "GitHub 個人存取權杖",
-    "api-key": "API 金鑰"
+    "api-key": "API 金鑰",
+    "token-permissions-disclosure-label": "Token 權限與細粒度令牌說明",
+    "initial-sync-scope": "初始同步範圍",
+    "initial-sync-scope-stars-only": "僅星標儲存庫",
+    "initial-sync-scope-stars-and-lists": "星標儲存庫與 Lists",
+    "initial-sync-scope-hint": "登入後可確認同步，也可隨時在設定中修改。",
+    "local-storage-short": "僅儲存在目前裝置本機。"
   }
 }

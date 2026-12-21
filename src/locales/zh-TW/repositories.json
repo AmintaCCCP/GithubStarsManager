@@ -175,7 +175,12 @@
     "sync-scope-stars-and-lists": "星標儲存庫與 GitHub Lists",
     "change-scope": "變更範圍",
     "foreground-keep-tab-open-hint": "前景執行中 — 請保持此分頁開啟且裝置不進入休眠",
-    "clear-search-and-filters": "清除搜尋與篩選"
+    "clear-search-and-filters": "清除搜尋與篩選",
+    "sync-scope-heading": "同步範圍",
+    "sync-scope-stars-only-full": "僅同步星標儲存庫",
+    "sync-scope-stars-and-lists-full": "同步星標儲存庫與 GitHub Lists",
+    "sync-scope-stars-only-hint": "拉取全部已加星標的儲存庫",
+    "sync-scope-stars-and-lists-hint": "同時拉取 GitHub Lists 作為標籤與分類"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "取消Star確認",

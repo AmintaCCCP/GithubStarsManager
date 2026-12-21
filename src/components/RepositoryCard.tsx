@@ -36,6 +36,9 @@ import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { NO_LICENSE_SENTINEL, normalizeLicense } from '../utils/licenseFilter';
 import { isArchivedRepository } from '../utils/repositoryHealth';
 import { useRepositoryCardActions } from '../features/repositories/hooks/useRepositoryCardActions';
+import { useAIConfigStatus } from '../hooks/useAIConfigStatus';
+import type { AIConfigStatus } from '../utils/configGuards';
+import { AISetupIndicatorDot, AISetupPopover } from './AISetupPopover';
 import { useTranslatedDescription } from '../hooks/useTranslatedDescription';
 import { getViewportMetrics, subscribeViewportMetrics } from '../hooks/useViewportMetrics';
 import { Button } from './ui/button';
@@ -253,6 +256,7 @@ interface OverflowActionRowProps {
   isActionsMenuOpen?: boolean;
   onActionsMenuOpenChange?: (open: boolean) => void;
   onAnalyze: () => void;
+  aiConfigStatus: AIConfigStatus;
   onAsk?: () => void;
   onToggleReleaseSubscription: () => void;
   onEdit: () => void;
@@ -297,6 +301,7 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
   isActionsMenuOpen,
   onActionsMenuOpenChange,
   onAnalyze,
+  aiConfigStatus,
   onAsk,
   onToggleReleaseSubscription,
   onEdit,
@@ -449,8 +454,10 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
     };
   })();
 
+  const [menuAISetupOpen, setMenuAISetupOpen] = useState(false);
+
   const inlineActionNodes: Record<BuiltinRepositoryCardActionId, React.ReactNode> = {
-    analyze: (
+    analyze: aiConfigStatus.isConfigured ? (
       <Tooltip>
         <TooltipTrigger asChild>
           <span className="inline-flex shrink-0">
@@ -462,6 +469,18 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
         </TooltipTrigger>
         <TooltipContent side="top">{aiButtonTitle}</TooltipContent>
       </Tooltip>
+    ) : (
+      <AISetupPopover reason={aiConfigStatus.reason} stopPropagation>
+        <SelectionAwareButton
+          selectionMode={selectionMode}
+          className={`${mutedIconButtonClass} relative`}
+          aria-label={aiButtonTitle}
+          title={aiButtonTitle}
+        >
+          <Bot className="w-4 h-4" />
+          <AISetupIndicatorDot className="absolute right-1 top-1" />
+        </SelectionAwareButton>
+      </AISetupPopover>
     ),
     ask: (
       <Tooltip>
@@ -545,10 +564,16 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
     ),
   };
   const menuActionNodes: Record<BuiltinRepositoryCardActionId, React.ReactNode> = {
-    analyze: (
+    analyze: aiConfigStatus.isConfigured ? (
       <DropdownMenuItem disabled={isAnalyzing} onSelect={() => void onAnalyze()}>
         {isAnalyzing ? <LoaderCircle className="mr-2 h-3.5 w-3.5 animate-spin" /> : <Bot className="mr-2 h-3.5 w-3.5" />}
         {t('repositoryCard.analyze-with-ai-2')}
+      </DropdownMenuItem>
+    ) : (
+      <DropdownMenuItem onSelect={() => setMenuAISetupOpen(true)}>
+        <Bot className="mr-2 h-3.5 w-3.5" />
+        <span>{t('repositoryCard.analyze-with-ai-2')}</span>
+        <AISetupIndicatorDot className="ml-auto" />
       </DropdownMenuItem>
     ),
     ask: (
@@ -647,6 +672,17 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
   return (
     <div ref={actionRowRef} data-testid={testId} className={className}>
       {inlineActionIds.map((id) => <React.Fragment key={id}>{renderInlineActionNode(id)}</React.Fragment>)}
+      {!aiConfigStatus.isConfigured && menuAISetupOpen ? (
+        <AISetupPopover
+          reason={aiConfigStatus.reason}
+          open={menuAISetupOpen}
+          onOpenChange={setMenuAISetupOpen}
+          align={menuAlign}
+          stopPropagation
+        >
+          <span className="sr-only" aria-hidden="true" />
+        </AISetupPopover>
+      ) : null}
       <DropdownMenu {...menuOpenProps}>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -783,7 +819,10 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
     isUnstarring: unstarring,
     isArchived: isArchivedFromActions,
     vectorSearchAvailable,
+    aiConfigStatus: hookAIConfigStatus,
   } = useRepositoryCardActions({ repository, allCategories });
+  const fallbackAIConfigStatus = useAIConfigStatus();
+  const aiConfigStatus = hookAIConfigStatus ?? fallbackAIConfigStatus;
   const isArchived = isArchivedFromActions ?? isArchivedRepository(repository) === true;
 
   const [editModalOpen, setEditModalOpen] = useState(false);
@@ -1404,6 +1443,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
                 isActionsMenuOpen={isActionsMenuOpen}
                 onActionsMenuOpenChange={setIsActionsMenuOpen}
                 onAnalyze={handleAIAnalyze}
+                aiConfigStatus={aiConfigStatus}
                 onAsk={onAskRepository ? () => onAskRepository(repository) : undefined}
                 onToggleReleaseSubscription={toggleReleaseSubscription}
                 onEdit={() => setEditModalOpen(true)}
@@ -1507,6 +1547,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
           isActionsMenuOpen={isActionsMenuOpen}
           onActionsMenuOpenChange={setIsActionsMenuOpen}
           onAnalyze={handleAIAnalyze}
+          aiConfigStatus={aiConfigStatus}
           onAsk={onAskRepository ? () => onAskRepository(repository) : undefined}
           onToggleReleaseSubscription={toggleReleaseSubscription}
           onEdit={() => setEditModalOpen(true)}

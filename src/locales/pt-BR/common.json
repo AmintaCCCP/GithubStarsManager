@@ -37,5 +37,14 @@
     "loading-bulk-categorize": "Carregando categorização em lote…",
     "loading-bulk-restore": "Carregando restauração em lote…",
     "loading-plugin-page": "Carregando página do plugin…"
+  },
+  "aiSetupPopover": {
+    "title": "Provedor de IA não configurado",
+    "optional-badge": "Opcional",
+    "description-missing": "Os recursos de IA são opcionais. Adicione um provedor nas Configurações para ativar análises e resumos.",
+    "description-key-invalid": "Não foi possível carregar sua chave de API de IA ou ela está vazia. Insira novamente nas Configurações.",
+    "description-incomplete": "O provedor de IA ativo está sem campos obrigatórios. Verifique endpoint, chave de API e modelo nas Configurações.",
+    "not-now": "Agora não",
+    "setup-hint": "Configuração de IA opcional — clique para configurar"
   }
 }

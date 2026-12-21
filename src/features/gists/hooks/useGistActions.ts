@@ -11,6 +11,7 @@ import { useBatchJob } from '../../../hooks/useBatchJob';
 import { useDialog } from '../../../hooks/useDialog';
 import { applyGistAnalysisFilter, filterAndSortGists } from '../../../utils/gistUtils';
 import { requireActiveAIConfig } from '../../../utils/configGuards';
+import { useAIConfigStatus } from '../../../hooks/useAIConfigStatus';
 
 export type { GistCreateInput, GistUpdateInput };
 
@@ -355,8 +356,11 @@ export const useGistActions = () => {
     return createGitHubApiService(state.githubToken).getGistFileRaw(rawUrl, signal);
   }, [state.githubToken]);
 
+  const aiConfigStatus = useAIConfigStatus();
+
   return {
     ...state,
+    aiConfigStatus,
     isRefreshing,
     isSearching,
     isAnalyzingAll: batchAnalysisJob.isRunning,

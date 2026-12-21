@@ -68,6 +68,12 @@
     "token-permissions-switch-to-classic-short": "切换到经典 Token",
     "token-permissions-details": "详情",
     "github-personal-access-token": "GitHub 个人访问令牌",
-    "api-key": "API 密钥"
+    "api-key": "API 密钥",
+    "token-permissions-disclosure-label": "Token 权限与细粒度令牌说明",
+    "initial-sync-scope": "初始同步范围",
+    "initial-sync-scope-stars-only": "仅星标仓库",
+    "initial-sync-scope-stars-and-lists": "星标仓库与 Lists",
+    "initial-sync-scope-hint": "登录后可确认同步，也可随时在设置中修改。",
+    "local-storage-short": "仅保存在当前设备本地。"
   }
 }

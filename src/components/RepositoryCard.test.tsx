@@ -112,7 +112,7 @@ const storeState = {
   analyzingRepositoryIds: new Set<number>(),
   toggleReleaseSubscription: vi.fn(),
   githubToken: null,
-  activeAIConfig: null,
+  activeAIConfig: null as string | null,
   setAnalyzingRepository: vi.fn(),
   language: 'zh' as const,
   // 卡片可见字段（开发守则 §14）：默认全开，单个用例里按需改
@@ -143,7 +143,7 @@ const storeState = {
   activeEmbeddingConfig: 'embedding',
   repositories: [repository],
   enterSimilarView: vi.fn(),
-  aiConfigs: [],
+  aiConfigs: [] as Array<Record<string, unknown>>,
 };
 
 const mockUseAppStore = vi.mocked(useAppStore);
@@ -385,16 +385,43 @@ describe('RepositoryCard view modes', () => {
 
   it('keeps Unstar at the bottom of the grid menu and delegates it to the domain Hook', async () => {
     const user = userEvent.setup();
+    storeState.aiConfigs = [{
+      id: 'ai-1',
+      name: 'OpenAI',
+      baseUrl: 'https://api.openai.com/v1',
+      apiKey: 'sk-test-key',
+      model: 'gpt-4o-mini',
+    }];
+    storeState.activeAIConfig = 'ai-1';
+    try {
+      renderRepositoryCard('grid');
+
+      await user.click(screen.getByRole('button', { name: 'AI分析此仓库' }));
+      expect(screen.queryByRole('button', { name: '取消 Star' })).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: '更多仓库操作' }));
+      expect(screen.getAllByRole('menuitem').at(-1)).toHaveTextContent('取消 Star');
+      await user.click(screen.getByRole('menuitem', { name: '取消 Star' }));
+
+      expect(actionMocks.actions.analyze).toHaveBeenCalledOnce();
+      expect(actionMocks.actions.unstar).toHaveBeenCalledOnce();
+    } finally {
+      storeState.aiConfigs = [];
+      storeState.activeAIConfig = null;
+    }
+  });
+
+  it('opens an inline AI setup popover instead of calling analyze when AI is unconfigured', async () => {
+    const user = userEvent.setup();
+    storeState.aiConfigs = [];
+    storeState.activeAIConfig = null;
     renderRepositoryCard('grid');
 
-    await user.click(screen.getByRole('button', { name: 'AI分析此仓库' }));
-    expect(screen.queryByRole('button', { name: '取消 Star' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: '更多仓库操作' }));
-    expect(screen.getAllByRole('menuitem').at(-1)).toHaveTextContent('取消 Star');
-    await user.click(screen.getByRole('menuitem', { name: '取消 Star' }));
+    const analyzeBtn = screen.getByRole('button', { name: 'AI分析此仓库' });
+    expect(analyzeBtn.querySelector('[data-testid="ai-setup-indicator"]')).toBeInTheDocument();
+    await user.click(analyzeBtn);
 
-    expect(actionMocks.actions.analyze).toHaveBeenCalledOnce();
-    expect(actionMocks.actions.unstar).toHaveBeenCalledOnce();
+    expect(await screen.findByText('尚未配置 AI 服务')).toBeInTheDocument();
+    expect(actionMocks.actions.analyze).not.toHaveBeenCalled();
   });
 
   it('does not show a separator above Unstar when it is the only grid menu item', async () => {

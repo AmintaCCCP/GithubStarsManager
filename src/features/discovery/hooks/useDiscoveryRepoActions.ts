@@ -8,10 +8,11 @@ import { forceSyncToBackend } from '../../../services/autoSync';
 import { createGitHubApiService } from '../../../services/githubApiFactory';
 import { isGitHubArchivedRepositoryError } from '../../../services/githubApi';
 import { useDialog } from '../../../hooks/useDialog';
+import { useAIConfigStatus } from '../../../hooks/useAIConfigStatus';
 import { applyDiscoveryAnalysisFailure, applyDiscoveryAnalysisSuccess } from '../../repositories/application/discoveryRepoPatches';
 import { findIdentityMatch } from '../../../utils/repositoryIdentity';
 import { isArchivedRepository } from '../../../utils/repositoryHealth';
-import { requireActiveAIConfig } from '../../../utils/configGuards';
+import { requireActiveAIConfig, type AIConfigStatus } from '../../../utils/configGuards';
 
 export interface UseDiscoveryRepoActionsOptions {
   repo: DiscoveryRepo;
@@ -26,6 +27,7 @@ export interface DiscoveryRepoActions {
   isStarred: boolean;
   isArchived: boolean;
   optimisticStarred: boolean | null;
+  aiConfigStatus?: AIConfigStatus;
 }
 
 // 原 SubscriptionRepoCard.handleStar 的 repositoryToAdd 字面量提纯：
@@ -270,6 +272,8 @@ export const useDiscoveryRepoActions = ({ repo }: UseDiscoveryRepoActionsOptions
     }
   }, [githubToken, aiConfigs, activeAIConfig, language, repo, isAnalyzing, customCategories, updateDiscoveryRepo, t, toast]);
 
+  const aiConfigStatus = useAIConfigStatus();
+
   return useMemo(() => ({
     analyze,
     star,
@@ -279,5 +283,6 @@ export const useDiscoveryRepoActions = ({ repo }: UseDiscoveryRepoActionsOptions
     isStarred,
     isArchived,
     optimisticStarred,
-  }), [analyze, star, executeUnstar, isAnalyzing, isStarring, isStarred, isArchived, optimisticStarred]);
+    aiConfigStatus,
+  }), [aiConfigStatus, analyze, star, executeUnstar, isAnalyzing, isStarring, isStarred, isArchived, optimisticStarred]);
 };

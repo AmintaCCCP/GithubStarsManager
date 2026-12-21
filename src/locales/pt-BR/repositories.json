@@ -175,7 +175,12 @@
     "sync-scope-stars-and-lists": "Repositórios com estrela e GitHub Lists",
     "change-scope": "Alterar escopo",
     "foreground-keep-tab-open-hint": "Executando em primeiro plano — mantenha esta aba aberta e o dispositivo ativo",
-    "clear-search-and-filters": "Limpar busca e filtros"
+    "clear-search-and-filters": "Limpar busca e filtros",
+    "sync-scope-heading": "Escopo de sincronização",
+    "sync-scope-stars-only-full": "Apenas repositórios favoritados",
+    "sync-scope-stars-and-lists-full": "Repositórios favoritados e GitHub Lists",
+    "sync-scope-stars-only-hint": "Sincronize todos os seus repositórios favoritados",
+    "sync-scope-stars-and-lists-hint": "Também importa GitHub Lists como tags e categorias"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Cancelar confirmação de estrela",

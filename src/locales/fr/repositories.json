@@ -175,7 +175,12 @@
     "sync-scope-stars-and-lists": "Dépôts mis en favoris et GitHub Lists",
     "change-scope": "Modifier la portée",
     "foreground-keep-tab-open-hint": "Exécution au premier plan — gardez cet onglet ouvert et l’appareil actif",
-    "clear-search-and-filters": "Effacer la recherche et les filtres"
+    "clear-search-and-filters": "Effacer la recherche et les filtres",
+    "sync-scope-heading": "Portée de synchronisation",
+    "sync-scope-stars-only-full": "Dépôts favoris uniquement",
+    "sync-scope-stars-and-lists-full": "Dépôts favoris et GitHub Lists",
+    "sync-scope-stars-only-hint": "Synchronise tous vos dépôts favoris",
+    "sync-scope-stars-and-lists-hint": "Importe aussi GitHub Lists en étiquettes et catégories"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Annuler la confirmation d'étoile",

@@ -37,5 +37,14 @@
     "loading-bulk-categorize": "Cargando categorización masiva…",
     "loading-bulk-restore": "Cargando restauración masiva…",
     "loading-plugin-page": "Cargando página del complemento…"
+  },
+  "aiSetupPopover": {
+    "title": "Proveedor de IA no configurado",
+    "optional-badge": "Opcional",
+    "description-missing": "Las funciones de IA son opcionales. Agrega un proveedor en Configuración para habilitar análisis y resúmenes.",
+    "description-key-invalid": "No se pudo cargar tu clave API de IA o está vacía. Vuelve a ingresarla en Configuración.",
+    "description-incomplete": "Faltan campos obligatorios en tu proveedor de IA activo. Revisa la URL, la clave API y el modelo en Configuración.",
+    "not-now": "Ahora no",
+    "setup-hint": "Configuración de IA opcional — haz clic para configurar"
   }
 }

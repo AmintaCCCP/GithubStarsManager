@@ -6,6 +6,8 @@ import { getPlatformIcon as getSharedPlatformIcon } from './platformMeta';
 import type { DiscoveryRepo } from '../types';
 import { useAppStore } from '../store/useAppStore';
 import { useDiscoveryRepoActions } from '../features/discovery/hooks/useDiscoveryRepoActions';
+import { useAIConfigStatus } from '../hooks/useAIConfigStatus';
+import { AISetupIndicatorDot, AISetupPopover } from './AISetupPopover';
 import { useTranslatedDescription } from '../hooks/useTranslatedDescription';
 import { isArchivedRepository } from '../utils/repositoryHealth';
 import { ReadmeModal } from './ReadmeModal';
@@ -44,7 +46,10 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.m
     isStarring,
     isStarred,
     isArchived: isArchivedFromActions,
+    aiConfigStatus: hookAIConfigStatus,
   } = useDiscoveryRepoActions({ repo });
+  const fallbackAIConfigStatus = useAIConfigStatus();
+  const aiConfigStatus = hookAIConfigStatus ?? fallbackAIConfigStatus;
   const isArchived = isArchivedFromActions ?? isArchivedRepository(repo) === true;
 
   const [readmeModalOpen, setReadmeModalOpen] = useState(false);
@@ -199,6 +204,24 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.m
                 const analyzeLabel = isAnalyzed || isFailed
                   ? t('subscriptionRepoCard.re-analyze')
                   : t('subscriptionRepoCard.ai-analyze');
+                if (!aiConfigStatus.isConfigured) {
+                  return (
+                    <AISetupPopover reason={aiConfigStatus.reason} stopPropagation>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={(e) => e.stopPropagation()}
+                        disabled={!githubToken}
+                        className="app-row-action relative"
+                        aria-label={analyzeLabel}
+                        title={analyzeLabel}
+                      >
+                        <Bot className="size-3.5" />
+                        <AISetupIndicatorDot className="absolute right-1 top-1" />
+                      </Button>
+                    </AISetupPopover>
+                  );
+                }
                 return (
                   <Tooltip>
                     <TooltipTrigger asChild>
