@@ -473,17 +473,6 @@ const resolveAccentEmphasis = (
   return selectedTriplet;
 };
 
-/** Keep the chosen hue/saturation, but adjust lightness until it is visible on the surface. */
-export const pickAccentEmphasis = (
-  hex: string,
-  surfaceTriplet: string,
-  minimumContrast = 4.5,
-): string | null => {
-  const surface = parseHslTriplet(surfaceTriplet);
-  if (!surface) return null;
-  return resolveAccentEmphasis(hex, [surface], minimumContrast);
-};
-
 /**
  * Adjust accent lightness to achieve minimum contrast on both primary (card) and
  * secondary (background) surfaces when possible, falling back to the primary

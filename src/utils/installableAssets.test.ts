@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import type { ReleaseAsset } from '../types';
 import {
   detectInstallableAssets,
-  hasInstallableAsset,
 } from './installableAssets';
 
 function asset(id: number, name: string, contentType = 'application/octet-stream'): ReleaseAsset {
@@ -301,13 +300,5 @@ describe('detectInstallableAssets — 边界与非目标', () => {
     });
 
     expect(result.matches[0]).toMatchObject({ platform: 'linux', packageType: 'tar.gz' });
-  });
-});
-
-describe('hasInstallableAsset', () => {
-  it('answers the repository-level question without exposing candidates', () => {
-    expect(hasInstallableAsset([asset(1, 'App-x64-setup.exe')], WINDOWS_DEVICE)).toBe(true);
-    expect(hasInstallableAsset([asset(1, 'App-x64-setup.exe')], { platform: 'linux' })).toBe(false);
-    expect(hasInstallableAsset([], WINDOWS_DEVICE)).toBe(false);
   });
 });

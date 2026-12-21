@@ -6,8 +6,9 @@ import {
   ACTIVE_PROFILE_KEY,
   PROFILE_CONFLICT_EVENT,
   PROFILES_REGISTRY_KEY,
-  consumePendingSeed,
+  clearPendingSeed,
   findConflictingWebdavProfile,
+  readPendingSeed,
   upsertProfile,
   writePendingSeed,
 } from './profileStorage';
@@ -50,9 +51,10 @@ describe('multi-account audit regression fixes (#611)', () => {
       githubToken: 'test-token-work',
     });
 
-    const consumed = consumePendingSeed('p_9001');
+    const consumed = readPendingSeed('p_9001');
     expect(consumed?.githubToken).toBe('test-token-work');
-    expect(consumePendingSeed('p_9001')).toBeNull();
+    clearPendingSeed('p_9001');
+    expect(readPendingSeed('p_9001')).toBeNull();
   });
 
   it('isolates session backend secret per profile so non-default logout never resurrects default secret', async () => {

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { inferPlatformsFromReleases, inferPlatformsFromRepositoryMetadata, resolveRepositoryPlatforms } from './repoPlatformDetection';
+import {
+  getCachedReleasePlatformIndex,
+  inferPlatformsFromReleases,
+  inferPlatformsFromRepositoryMetadata,
+  resolveRepositoryPlatformsFromIndex,
+} from './repoPlatformDetection';
 import type { Release, Repository } from '../types';
 
 const makeAsset = (name: string, contentType = 'application/octet-stream') => ({
@@ -96,34 +101,34 @@ describe('inferPlatformsFromRepositoryMetadata', () => {
   });
 });
 
-describe('resolveRepositoryPlatforms', () => {
+describe('resolveRepositoryPlatformsFromIndex', () => {
   it('prefers deterministic signals and orders them canonically', () => {
-    const platforms = resolveRepositoryPlatforms(
+    const platforms = resolveRepositoryPlatformsFromIndex(
       makeRepo({ language: 'Kotlin' }),
-      [makeRelease(['app.apk', 'setup.exe'])],
+      getCachedReleasePlatformIndex([makeRelease(['app.apk', 'setup.exe'])]),
     );
     expect(platforms).toEqual(['windows', 'android']);
   });
 
   it('combines weak signals to cross the display threshold', () => {
     // 语言(2) + 描述(2) = 4，恰好达到阈值
-    const platforms = resolveRepositoryPlatforms(
+    const platforms = resolveRepositoryPlatformsFromIndex(
       makeRepo({ language: 'Kotlin', description: 'An Android toolkit' }),
-      [],
+      getCachedReleasePlatformIndex([]),
     );
     expect(platforms).toEqual(['android']);
   });
 
   it('keeps language-only hints below the threshold and falls back to ai_platforms', () => {
-    const platforms = resolveRepositoryPlatforms(
+    const platforms = resolveRepositoryPlatformsFromIndex(
       makeRepo({ language: 'Kotlin', ai_platforms: ['mac'] }),
-      [],
+      getCachedReleasePlatformIndex([]),
     );
     expect(platforms).toEqual(['mac']);
   });
 
   it('returns an empty list when there is no signal at all', () => {
-    expect(resolveRepositoryPlatforms(makeRepo(), [])).toEqual([]);
+    expect(resolveRepositoryPlatformsFromIndex(makeRepo(), getCachedReleasePlatformIndex([]))).toEqual([]);
   });
 
   it('regression: only counts releases of the same repository (no cross-repo bleed)', () => {
@@ -138,9 +143,10 @@ describe('resolveRepositoryPlatforms', () => {
       releaseFor(repoA, ['app.dmg']),
       releaseFor(repoB, ['setup.exe', 'app.apk']),
     ];
+    const index = getCachedReleasePlatformIndex(releases);
 
     // A 的列表只来自 A 的资产；B 的 windows/android 不许串台
-    expect(resolveRepositoryPlatforms(repoA, releases)).toEqual(['macos']);
-    expect(resolveRepositoryPlatforms(repoB, releases)).toEqual(['windows', 'android']);
+    expect(resolveRepositoryPlatformsFromIndex(repoA, index)).toEqual(['macos']);
+    expect(resolveRepositoryPlatformsFromIndex(repoB, index)).toEqual(['windows', 'android']);
   });
 });

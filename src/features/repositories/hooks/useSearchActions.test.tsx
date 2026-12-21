@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Category, Repository, VectorSearchConfig } from '../../../types';
 import {
   applyListsToRepositories,
-  buildSearchPatch,
   countNewStarredRepositories,
   mergeStarredRepositories,
   planListCategories,
@@ -785,19 +784,6 @@ describe('useSearchActions.syncStars', () => {
 });
 
 describe('useSearchActions pure helpers', () => {
-  it('buildSearchPatch applies name/desc/tag boosts', () => {
-    const scores = buildSearchPatch('foo', [
-      { id: '1', score: 0.9, metadata: { full_name: 'x/foo', description: '', language: '', stars: 0, tags: [] } },
-      { id: '2', score: 0.8, metadata: { full_name: '', description: 'a foo b', language: '', stars: 0, tags: [] } },
-      { id: '3', score: 0.7, metadata: { full_name: '', description: '', language: '', stars: 0, tags: ['FOO'] } },
-      { id: '4', score: 0.6, metadata: { full_name: '', description: '', language: '', stars: 0, tags: [] } },
-    ]);
-    expect(scores.get('1')).toBe(0.9 + 0.05);
-    expect(scores.get('2')).toBe(0.8 + 0.03);
-    expect(scores.get('3')).toBe(0.7 + 0.02);
-    expect(scores.get('4')).toBe(0.6);
-  });
-
   it('mergeStarredRepositories overwrites syncable fields and backfills license null', () => {
     const storeRepos = [
       baseRepo({ id: 1, full_name: 'owner/one', description: 'old', license: 'MIT', custom_tags: ['keep'] }),

@@ -139,10 +139,3 @@ export function detectInstallableAssets(
   });
   return { matches, excluded };
 }
-
-export function hasInstallableAsset(
-  assets: readonly ReleaseAsset[] | undefined,
-  options: InstallableAssetDetectionOptions = {},
-): boolean {
-  return detectInstallableAssets(assets, options).matches.length > 0;
-}

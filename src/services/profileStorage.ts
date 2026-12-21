@@ -160,10 +160,6 @@ const writeProfilesRaw = (profiles: ProfileEntry[]): void => {
   }
 };
 
-export const writeProfiles = (profiles: ProfileEntry[]): void => {
-  writeProfilesRaw(profiles);
-};
-
 const REGISTRY_LOCK_NAME = 'gsm:profiles-registry';
 let registryWriteChain: Promise<void> = Promise.resolve();
 
@@ -542,19 +538,6 @@ export const clearPendingSeed = (expectedProfileId?: string): void => {
   } catch {
     // ignore
   }
-};
-
-/**
- * Consume and delete `gsm:pending-seed` if it matches the booting profile ID.
- * Returns null if absent, malformed, or intended for another profile.
- */
-export const consumePendingSeed = (
-  expectedProfileId: string = ACTIVE_PROFILE_ID,
-): PendingProfileSeed | null => {
-  const seed = parsePendingSeed(expectedProfileId);
-  if (!seed) return null;
-  clearPendingSeed(expectedProfileId);
-  return seed;
 };
 
 /**

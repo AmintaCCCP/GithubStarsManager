@@ -173,12 +173,6 @@ export const collectCitationSources = (content: string, evidences: ToolEvidence[
   return sources;
 };
 
-/** 引用 Badge 的展示文案：path:L12-L34（单行时省略区间）。 */
-export const citationBadgeLabel = (path: string, lineStart: number, lineEnd: number): string => {
-  const shortPath = path.split('/').pop() || path;
-  return lineEnd > lineStart ? `${shortPath}:L${lineStart}-L${lineEnd}` : `${shortPath}:L${lineStart}`;
-};
-
 /** 悬浮预览的原文切片（截断到 ~600 字符）。 */
 export const citationExcerptPreview = (excerpt: string, maxChars = 600): string => {
   const trimmed = excerpt.trim();
