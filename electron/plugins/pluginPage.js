@@ -46,7 +46,7 @@ function pageUrl(pluginId, pageId) {
   return `${PAGE_SCHEME}://${pluginId}/${pageId}/index.html`;
 }
 
-function readPageResource(urlValue, pluginDirectory, manifest) {
+async function readPageResource(urlValue, pluginDirectory, manifest, options = {}) {
   let url;
   try { url = new URL(urlValue); } catch { return null; }
   if (url.protocol !== `${PAGE_SCHEME}:` || url.hostname !== manifest.id || url.search || url.hash) return null;
@@ -67,12 +67,16 @@ function readPageResource(urlValue, pluginDirectory, manifest) {
   if (resource === path.resolve(pluginDirectory, 'manifest.json') ||
     (manifest.main && resource === path.resolve(pluginDirectory, manifest.main))) return null;
   try {
-    if (!isInsideOrEqual(fs.realpathSync(pageRoot), fs.realpathSync(resource))) return null;
-    const stat = fs.statSync(resource);
+    const resolvedPageRoot = typeof options?.realPageRoot === 'string' && options.realPageRoot.length > 0
+      ? options.realPageRoot
+      : await fs.promises.realpath(pageRoot);
+    const resolvedResource = await fs.promises.realpath(resource);
+    if (!isInsideOrEqual(resolvedPageRoot, resolvedResource)) return null;
+    const stat = await fs.promises.stat(resolvedResource);
     if (!stat.isFile() || stat.size > 20 * 1024 * 1024) return null;
     const mimeType = MIME_TYPES[path.extname(resource).toLowerCase()];
     if (!mimeType) return null;
-    return { body: fs.readFileSync(resource), mimeType };
+    return { body: await fs.promises.readFile(resolvedResource), mimeType };
   } catch {
     return null;
   }
