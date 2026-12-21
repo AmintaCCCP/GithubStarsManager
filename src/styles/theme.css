@@ -90,6 +90,8 @@
   --border-color-default: var(--border-default);
   --border-color-alpha-strong: var(--border-alpha-strong);
   --border-color-control: var(--border-control);
+  /* divide-* resolves from --color-* only; keep divide-subtle wired to the border token */
+  --color-subtle: var(--border-subtle);
 
   /* Scoped Text Color Overrides (do not collide with --color-secondary) */
   --text-color-secondary: var(--text-secondary);
@@ -206,6 +208,7 @@
   --z-index-modal: 50;
   --z-index-dropdown: 55;
   --z-index-tooltip: 60;
+  --z-index-lightbox: 65;
   --z-index-toast: 70;
 
   /* Motion Durations & Easings */
