@@ -37,7 +37,6 @@ export const createRepositorySlice: AppStoreSlice<Pick<import('../types').AppAct
   | 'pushCategoriesToLists'
   | 'resetListsPush'
   | 'setListsPushError'
-  | 'setCategoryListIdMap'
   | 'deleteRepository'
   | 'deleteRepositories'
   | 'setAnalyzingRepository'
@@ -202,7 +201,6 @@ export const createRepositorySlice: AppStoreSlice<Pick<import('../types').AppAct
       setSyncModeConfigured: (syncModeConfigured) => set({ syncModeConfigured }),
       resetListsPush: () => set({ listsPush: { isRunning: false, total: 0, done: 0, currentLabel: null, message: null, error: null } }),
       setListsPushError: (error) => set({ listsPush: { isRunning: false, total: 0, done: 0, currentLabel: null, message: null, error } }),
-      setCategoryListIdMap: (categoryId, listId) => set((state) => ({ categoryListIdMap: { ...state.categoryListIdMap, [categoryId]: listId } })),
       pushCategoriesToLists: async (api, categoryIds) => {
         const state = get();
         const t = i18n.getFixedT(state.language, 'app');

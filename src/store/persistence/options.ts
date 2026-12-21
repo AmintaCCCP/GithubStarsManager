@@ -154,10 +154,7 @@ sortOrder: state.searchFilters.sortOrder,
   includeKeysInBackup: state.includeKeysInBackup,
 
   // 持久化Fork页面视图设置
-  forkViewMode: state.forkViewMode,
-  forkSelectedFilters: state.forkSelectedFilters,
   forkSearchQuery: state.forkSearchQuery,
-  forkExpandedRepositories: Array.from(state.forkExpandedRepositories),
 
 // 持久化发现设置
 discoveryChannels: state.discoveryChannels,

@@ -19,7 +19,6 @@ export const createConfigurationSlice: AppStoreSlice<Pick<import('../types').App
   | 'setLastBackup'
   | 'addEmbeddingConfig'
   | 'updateEmbeddingConfig'
-  | 'deleteEmbeddingConfig'
   | 'setActiveEmbeddingConfig'
   | 'setEmbeddingConfigs'
   | 'setVectorSearchConfig'
@@ -92,13 +91,6 @@ export const createConfigurationSlice: AppStoreSlice<Pick<import('../types').App
         embeddingConfigs: state.embeddingConfigs.map(config =>
           config.id === id ? { ...config, ...updates } : config
         )
-      })),
-      deleteEmbeddingConfig: (id) => set((state) => ({
-        embeddingConfigs: state.embeddingConfigs.filter(config => config.id !== id),
-        activeEmbeddingConfig: state.activeEmbeddingConfig === id ? null : state.activeEmbeddingConfig,
-        vectorSearchConfig: state.vectorSearchConfig.embeddingConfigId === id
-          ? { ...state.vectorSearchConfig, embeddingConfigId: '', enabled: false }
-          : state.vectorSearchConfig,
       })),
       setActiveEmbeddingConfig: (activeEmbeddingConfig) => set({ activeEmbeddingConfig }),
       setEmbeddingConfigs: (embeddingConfigs) => set((state) => {

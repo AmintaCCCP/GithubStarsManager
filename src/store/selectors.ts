@@ -27,31 +27,6 @@ export const selectAppShellState = (state: AppStoreState) => ({
   setSelectedCategory: state.setSelectedCategory,
 });
 
-export const selectAuthSession = (state: AppStoreState) => ({
-  user: state.user,
-  githubToken: state.githubToken,
-  isAuthenticated: state.isAuthenticated,
-  hasHydrated: state.hasHydrated,
-});
-
-export const selectRepositoryListState = (state: AppStoreState) => ({
-  repositories: state.repositories,
-  searchResults: state.searchResults,
-  searchFilters: state.searchFilters,
-  selectedCategory: state.selectedCategory,
-  repositoryViewMode: state.repositoryViewMode,
-  language: state.language,
-});
-
-export const selectPreferenceState = (state: AppStoreState) => ({
-  language: state.language,
-  themeMode: state.themeMode,
-  systemTheme: state.systemTheme,
-  currentView: state.currentView,
-  selectedCategory: state.selectedCategory,
-  isSidebarCollapsed: state.isSidebarCollapsed,
-});
-
 export const selectReleaseTimelineState = (state: AppStoreState) => ({
   releases: state.releases,
   repositories: state.repositories,

@@ -106,10 +106,7 @@ export type PersistedAppState = Partial<
     | 'isSidebarCollapsed'
     | 'repositoryViewMode'
     | 'forks'
-    | 'forkViewMode'
-    | 'forkSelectedFilters'
     | 'forkSearchQuery'
-    | 'forkExpandedRepositories'
     | 'releaseViewMode'
     | 'releaseShowMode'
     | 'releaseLatestMode'
@@ -145,7 +142,7 @@ export type PersistedAppState = Partial<
     | 'syncMode'
     | 'syncModeConfigured'
     | 'categoryListIdMap'
-  >, 'gistSearchFilters' | 'searchFilters' | 'releaseExpandedRepositories' | 'forkExpandedRepositories'>> & {
+  >, 'gistSearchFilters' | 'searchFilters' | 'releaseExpandedRepositories'>> & {
   gistSearchFilters?: Pick<GistSearchFilters, 'sortBy' | 'sortOrder'>;
   searchFilters?: Pick<SearchFilters, 'sortBy' | 'sortOrder'>;
   proxyConfig?: ProxyConfig;
@@ -155,7 +152,6 @@ export type PersistedAppState = Partial<
   readForks?: unknown;
   analyzingGistIds?: unknown;
   releaseExpandedRepositories?: unknown;
-  forkExpandedRepositories?: unknown;
 };
 
 export const normalizeRepositoryChatSettings = (value: unknown): RepositoryChatSettings => {

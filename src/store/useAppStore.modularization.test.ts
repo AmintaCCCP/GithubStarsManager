@@ -112,10 +112,7 @@ const currentPersistedKeys = [
   'releaseExpandedRepositories',
   'includePreRelease',
   'includeKeysInBackup',
-  'forkViewMode',
-  'forkSelectedFilters',
   'forkSearchQuery',
-  'forkExpandedRepositories',
   'discoveryChannels',
   'selectedDiscoveryChannel',
   'discoveryPlatform',
@@ -219,6 +216,31 @@ describe('PR-07 Store modularization compatibility', () => {
         options.merge(twice, actualStore.useAppStore.getInitialState()),
       );
     }
+  });
+
+  it('strips legacy fork view keys at the hydration boundary without a persistence version bump', () => {
+    const merged = persistenceOptions().merge(
+      buildPersistedSnapshot({
+        forkViewMode: 'repository',
+        forkSelectedFilters: ['preset-linux'],
+        forkExpandedRepositories: [101, 202],
+        forkSearchQuery: 'react',
+        readForks: [42],
+      }),
+      actualStore.useAppStore.getInitialState(),
+    );
+
+    expect(merged).not.toHaveProperty('forkViewMode');
+    expect(merged).not.toHaveProperty('forkSelectedFilters');
+    expect(merged).not.toHaveProperty('forkExpandedRepositories');
+    expect(merged.forkSearchQuery).toBe('react');
+    expect(merged.readForks).toEqual(new Set([42]));
+
+    const repersisted = persistenceOptions().partialize(merged);
+    expect(repersisted).not.toHaveProperty('forkViewMode');
+    expect(repersisted).not.toHaveProperty('forkSelectedFilters');
+    expect(repersisted).not.toHaveProperty('forkExpandedRepositories');
+    expect(repersisted.forkSearchQuery).toBe('react');
   });
 
   it('normalizes theme tokens at the hydration boundary without a persistence version bump', () => {

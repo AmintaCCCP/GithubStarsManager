@@ -43,13 +43,11 @@ export const createTimelineSlice: AppStoreSlice<Pick<import('../types').AppActio
   | 'toggleReleaseSubscription'
   | 'batchSubscribeReleases'
   | 'batchUnsubscribeReleases'
-  | 'removeReleasesByRepoId'
   | 'removeReleasesByRepoFullName'
   | 'markReleaseAsRead'
   | 'markAssetAsRead'
   | 'markAllReleasesAsRead'
   | 'setReleaseSourceSettings'
-  | 'setReleaseEnabledSources'
   | 'toggleReleaseSource'
   | 'setReleaseSourceRepositories'
   | 'addReleaseSourceRepository'
@@ -57,17 +55,8 @@ export const createTimelineSlice: AppStoreSlice<Pick<import('../types').AppActio
   | 'updateReleaseSourceRepository'
   | 'updateReleaseSourceRepositories'
   | 'setForks'
-  | 'addForks'
-  | 'updateFork'
   | 'markForkAsRead'
-  | 'markAllForksAsRead'
-  | 'setForkViewMode'
-  | 'setForkSelectedFilters'
-  | 'toggleForkSelectedFilter'
-  | 'clearForkSelectedFilters'
   | 'setForkSearchQuery'
-  | 'toggleForkExpandedRepository'
-  | 'setForkExpandedRepositories'
   | 'setForkIsRefreshing'
 >> = (set, get) => ({
       // Release actions
@@ -154,20 +143,6 @@ export const createTimelineSlice: AppStoreSlice<Pick<import('../types').AppActio
         });
         return { releaseSubscriptions: newSubscriptions };
       }),
-      removeReleasesByRepoId: (repoId) => set((state) => {
-        const filteredReleases = state.releases.filter(release => release.repository.id !== repoId);
-        const remainingReleaseIds = new Set(filteredReleases.map(r => r.id));
-        const nextReadReleases = new Set(
-          Array.from(state.readReleases).filter(releaseId => remainingReleaseIds.has(releaseId))
-        );
-        const nextExpandedRepos = new Set(state.releaseExpandedRepositories);
-        nextExpandedRepos.delete(repoId);
-        return {
-          releases: filteredReleases,
-          readReleases: nextReadReleases,
-          releaseExpandedRepositories: nextExpandedRepos,
-        };
-      }),
       removeReleasesByRepoFullName: (fullName) => set((state) => {
         const targetKey = normalizeRepoKey(fullName);
         const filteredReleases = state.releases.filter(release => normalizeRepoKey(release.repository.full_name) !== targetKey);
@@ -186,12 +161,6 @@ export const createTimelineSlice: AppStoreSlice<Pick<import('../types').AppActio
         };
       }),
       setReleaseSourceSettings: (settings) => set({ releaseSourceSettings: normalizeReleaseSourceSettings(settings) }),
-      setReleaseEnabledSources: (sourceIds) => set((state) => ({
-        releaseSourceSettings: normalizeReleaseSourceSettings({
-          ...state.releaseSourceSettings,
-          enabledSourceIds: sourceIds,
-        }),
-      })),
       toggleReleaseSource: (sourceId) => set((state) => {
         const settings = normalizeReleaseSourceSettings(state.releaseSourceSettings);
         const enabled = new Set(settings.enabledSourceIds);
@@ -384,43 +353,13 @@ export const createTimelineSlice: AppStoreSlice<Pick<import('../types').AppActio
         }
         return { forks };
       }),
-      addForks: (newForks) => set((state) => {
-        const existingIds = new Set(state.forks.map(f => f.id));
-        const uniqueForks = newForks.filter(f => !existingIds.has(f.id));
-        return { forks: [...state.forks, ...uniqueForks] };
-      }),
-      updateFork: (fork) => set((state) => ({
-        forks: state.forks.map(f => f.id === fork.id ? fork : f),
-      })),
       markForkAsRead: (forkId) => set((state) => {
         const newReadForks = new Set(state.readForks);
         newReadForks.add(forkId);
         return { readForks: newReadForks };
       }),
-      markAllForksAsRead: () => set((state) => {
-        const allForkIds = new Set(state.forks.map(f => f.id));
-        return { readForks: allForkIds };
-      }),
 
       // Fork Timeline View actions
-      setForkViewMode: (forkViewMode) => set({ forkViewMode }),
-      setForkSelectedFilters: (forkSelectedFilters) => set({ forkSelectedFilters }),
-      toggleForkSelectedFilter: (filterId) => set((state) => ({
-        forkSelectedFilters: state.forkSelectedFilters.includes(filterId)
-          ? state.forkSelectedFilters.filter(id => id !== filterId)
-          : [...state.forkSelectedFilters, filterId]
-      })),
-      clearForkSelectedFilters: () => set({ forkSelectedFilters: [] }),
       setForkSearchQuery: (forkSearchQuery) => set({ forkSearchQuery }),
-      toggleForkExpandedRepository: (repoId) => set((state) => {
-        const newSet = new Set(state.forkExpandedRepositories);
-        if (newSet.has(repoId)) {
-          newSet.delete(repoId);
-        } else {
-          newSet.add(repoId);
-        }
-        return { forkExpandedRepositories: newSet };
-      }),
-      setForkExpandedRepositories: (forkExpandedRepositories) => set({ forkExpandedRepositories }),
       setForkIsRefreshing: (forkIsRefreshing) => set({ forkIsRefreshing }),
 });

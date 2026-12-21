@@ -72,7 +72,6 @@ export interface AppActions {
   pushCategoriesToLists: (api: GitHubListsApiService, categoryIds?: string[]) => Promise<void>;
   resetListsPush: () => void;
   setListsPushError: (error: string | null) => void;
-  setCategoryListIdMap: (categoryId: string, listId: string) => void;
   deleteRepository: (repoId: number) => void;
   /** 批量删除多个仓库及其关联 Release/订阅/已读记录 */
   deleteRepositories: (repoIds: number[]) => void;
@@ -108,7 +107,6 @@ export interface AppActions {
   // Embedding actions
   addEmbeddingConfig: (config: EmbeddingConfig) => void;
   updateEmbeddingConfig: (id: string, updates: Partial<EmbeddingConfig>) => void;
-  deleteEmbeddingConfig: (id: string) => void;
   setActiveEmbeddingConfig: (id: string | null) => void;
   setEmbeddingConfigs: (configs: EmbeddingConfig[]) => void;
 
@@ -137,7 +135,6 @@ export interface AppActions {
   toggleReleaseSubscription: (repoId: number) => void;
   batchSubscribeReleases: (repoIds: number[]) => void;
   batchUnsubscribeReleases: (repoIds: number[]) => void;
-  removeReleasesByRepoId: (repoId: number) => void;
   removeReleasesByRepoFullName: (fullName: string) => void;
   /** 标记 Release 已读；被标记的条目同时清空 updated_asset_ids（“资产已更新”标识随已读消失） */
   markReleaseAsRead: (releaseId: number) => void;
@@ -145,7 +142,6 @@ export interface AppActions {
   markAssetAsRead: (assetId: number) => void;
   markAllReleasesAsRead: () => void;
   setReleaseSourceSettings: (settings: ReleaseSourceSettings) => void;
-  setReleaseEnabledSources: (sourceIds: ReleaseSourceId[]) => void;
   toggleReleaseSource: (sourceId: ReleaseSourceId) => void;
   setReleaseSourceRepositories: (sourceId: ReleaseSourceId, repos: CustomReleaseRepository[]) => void;
   addReleaseSourceRepository: (sourceId: ReleaseSourceId, repo: CustomReleaseRepository) => void;
@@ -157,10 +153,7 @@ export interface AppActions {
 
   // Fork actions
   setForks: (forks: ForkRepo[], options?: { allowEmpty?: boolean }) => void;
-  addForks: (forks: ForkRepo[]) => void;
-  updateFork: (fork: ForkRepo) => void;
   markForkAsRead: (forkId: number) => void;
-  markAllForksAsRead: () => void;
 
   // Category actions
   addCustomCategory: (category: Category) => void;
@@ -173,8 +166,6 @@ export interface AppActions {
   hideDefaultCategory: (id: string) => void;
   showDefaultCategory: (id: string) => void;
   setCategoryOrder: (order: string[]) => void;
-  reorderCategories: (oldIndex: number, newIndex: number) => void;
-  setCollapsedSidebarCategoryCount: (count: number) => void;
   setCategoryMatchMode: (mode: 'legacy' | 'effective') => void;
 
   // Asset Filter actions
@@ -225,12 +216,10 @@ export interface AppActions {
   setReleaseViewMode: (mode: 'timeline' | 'repository') => void;
   setReleaseShowMode: (mode: 'all' | 'unread') => void;
   setReleaseLatestMode: (mode: 'all' | 'latest') => void;
-  setReleaseSelectedFilters: (filters: string[]) => void;
   toggleReleaseSelectedFilter: (filterId: string) => void;
   clearReleaseSelectedFilters: () => void;
   setReleaseSearchQuery: (query: string) => void;
   toggleReleaseExpandedRepository: (repoId: number) => void;
-  setReleaseExpandedRepositories: (repoIds: Set<number>) => void;
   setReleaseIsRefreshing: (refreshing: boolean) => void;
   setIncludePreRelease: (include: boolean) => void;
 
@@ -238,13 +227,7 @@ export interface AppActions {
   setIncludeKeysInBackup: (include: boolean) => void;
 
   // Fork Timeline View actions
-  setForkViewMode: (mode: 'timeline' | 'repository') => void;
-  setForkSelectedFilters: (filters: string[]) => void;
-  toggleForkSelectedFilter: (filterId: string) => void;
-  clearForkSelectedFilters: () => void;
   setForkSearchQuery: (query: string) => void;
-  toggleForkExpandedRepository: (repoId: number) => void;
-  setForkExpandedRepositories: (repoIds: Set<number>) => void;
   setForkIsRefreshing: (refreshing: boolean) => void;
 
   // Discovery actions
