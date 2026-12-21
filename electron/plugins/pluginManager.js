@@ -142,6 +142,7 @@ function createPluginManager({
   statePath,
   runtimeFactory = createPluginRuntime,
   storageFactory = createPluginStorage,
+  loggerFactory = createPluginLogger,
   runtimeTimeoutMs,
   dataRoot,
   logsRoot,
@@ -162,6 +163,7 @@ function createPluginManager({
   let state = stateStore.load();
   const runtimes = new Map();
   const storages = new Map();
+  const loggers = new Map();
   const activations = new Map();
   const lifecycleQueues = new Map();
   let initialized = false;
@@ -206,6 +208,26 @@ function createPluginManager({
     }
   }
 
+  function getPluginLogger(pluginId) {
+    let logger = loggers.get(pluginId);
+    if (!logger) {
+      logger = createMirroredPluginLogger(pluginId);
+      loggers.set(pluginId, logger);
+    }
+    return logger;
+  }
+
+  async function flushAndEvictLogger(pluginId) {
+    const logger = loggers.get(pluginId);
+    if (!logger) return;
+    loggers.delete(pluginId);
+    try {
+      await logger.flush?.();
+    } catch {
+      // Best-effort flush during teardown so disable/uninstall/shutdown never abort cleanup.
+    }
+  }
+
   function saveState() {
     stateStore.save(state);
   }
@@ -238,6 +260,7 @@ function createPluginManager({
     runtimes.get(pluginId)?.terminate();
     runtimes.delete(pluginId);
     await flushAndEvictStorage(pluginId);
+    await flushAndEvictLogger(pluginId);
     recordError(pluginId, error);
   }
 
@@ -254,7 +277,7 @@ function createPluginManager({
    * are swallowed — the file log is the source of truth.
    */
   function createMirroredPluginLogger(pluginId) {
-    const fileLogger = createPluginLogger({ logsRoot: resolvedLogsRoot, pluginId });
+    const fileLogger = loggerFactory({ logsRoot: resolvedLogsRoot, pluginId });
     if (typeof logMirror !== 'function') return fileLogger;
     return {
       ...fileLogger,
@@ -286,7 +309,7 @@ function createPluginManager({
     try {
       const router = createCapabilityRouter({
         storage: getPluginStorage(validated.pluginId),
-        logger: createMirroredPluginLogger(validated.pluginId),
+        logger: getPluginLogger(validated.pluginId),
         catalog,
         // 仅页面请求获得系统输出操作；Worker 侧 router 不注入，见 capabilityRouter。
         hostOperations,
@@ -310,7 +333,7 @@ function createPluginManager({
       const permissions = plugin.manifest.permissions;
       const capabilityRouter = createCapabilityRouter({
         storage: getPluginStorage(pluginId),
-        logger: createMirroredPluginLogger(pluginId),
+        logger: getPluginLogger(pluginId),
         catalog,
       });
       const runtime = runtimeFactory({
@@ -326,6 +349,7 @@ function createPluginManager({
       } catch (error) {
         runtimes.delete(pluginId);
         runtime.terminate();
+        await flushAndEvictLogger(pluginId);
         throw error;
       }
     })();
@@ -557,6 +581,7 @@ function createPluginManager({
             runtimes.delete(pluginId);
           }
           await flushAndEvictStorage(pluginId);
+          await flushAndEvictLogger(pluginId);
           fs.renameSync(previousDirectory, backupDirectory);
           invalidateScanCache();
           const installed = this.installFromDirectory(sourceDirectory);
@@ -693,6 +718,7 @@ function createPluginManager({
         };
         saveState();
         await flushAndEvictStorage(pluginId);
+        await flushAndEvictLogger(pluginId);
         return { success: true };
       });
     },
@@ -794,6 +820,7 @@ function createPluginManager({
       if (removePluginData) {
         try {
           await flushAndEvictStorage(pluginId);
+          await flushAndEvictLogger(pluginId);
           const storageRemoved = removePluginStorage({ dataRoot: resolvedDataRoot, pluginId });
           const logsRemoved = removePluginLogs({ logsRoot: resolvedLogsRoot, pluginId });
           dataRemoved = storageRemoved && logsRemoved;
@@ -978,7 +1005,12 @@ function createPluginManager({
       runtimes.clear();
       const pendingStorages = Array.from(storages.values());
       storages.clear();
-      await Promise.allSettled(pendingStorages.map((storage) => storage.flush?.()));
+      const pendingLoggers = Array.from(loggers.values());
+      loggers.clear();
+      await Promise.allSettled([
+        ...pendingStorages.map((storage) => storage.flush?.()),
+        ...pendingLoggers.map((logger) => logger.flush?.()),
+      ]);
     },
   };
 }

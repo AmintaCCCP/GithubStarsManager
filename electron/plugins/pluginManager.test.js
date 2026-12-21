@@ -1000,3 +1000,160 @@ test('readPageResource caches page roots across concurrent reads with zero sync 
   assert.deepEqual(await manager.enable(pluginId, []), { success: true });
   assert.match((await manager.readPageResource(page.url)).body.toString(), /v1/);
 });
+
+test('shares one cached logger between worker and page and flushes/evicts on disable, upgrade, uninstall, and shutdown', async (t) => {
+  const workspace = createWorkspace(t);
+  const pluginsRoot = path.join(workspace, 'plugins');
+  const logsRoot = path.join(workspace, 'plugin-logs');
+  const statePath = path.join(workspace, 'plugins-state.json');
+  const pluginId = 'com.example.shared-logger';
+  const manifest = validManifest(pluginId, {
+    permissions: ['storage'],
+    contributes: { pages: [{ id: 'dashboard', title: 'Dashboard', entry: 'ui/index.html' }] },
+  });
+  writePlugin(pluginsRoot, 'shared-logger', manifest, {
+    'worker.js': '',
+    'ui/index.html': '<!doctype html>',
+  });
+
+  const { createPluginLogger } = require('./pluginLogger');
+  const created = [];
+  const flushCalls = [];
+  const mirrored = [];
+  let workerCapabilityHandler = null;
+
+  const manager = createPluginManager({
+    pluginsRoot,
+    logsRoot,
+    statePath,
+    logMirror: (entry) => mirrored.push(entry),
+    loggerFactory: (options) => {
+      const inner = createPluginLogger(options);
+      const wrapped = {
+        log: (level, message, metadata) => inner.log(level, message, metadata),
+        flush: async () => {
+          flushCalls.push(options.pluginId);
+          return inner.flush();
+        },
+        flushSync: () => inner.flushSync(),
+      };
+      created.push(wrapped);
+      return wrapped;
+    },
+    runtimeFactory: ({ capabilityHandler }) => {
+      workerCapabilityHandler = capabilityHandler;
+      return createFakeRuntime([]);
+    },
+  });
+
+  assert.deepEqual(await manager.enable(pluginId, ['storage']), { success: true });
+  assert.equal(created.length, 1);
+
+  // Worker logs and repeated page requests reuse the exact same cached mirrored logger instance.
+  await workerCapabilityHandler({ capability: 'log', operation: 'info', args: { message: 'from-worker' } });
+  await workerCapabilityHandler({ capability: 'log', operation: 'warning', args: { message: 'worker-warn', metadata: { seq: 1 } } });
+  await workerCapabilityHandler({ capability: 'log', operation: 'error', args: { message: 'worker-err' } });
+  assert.deepEqual(await manager.requestPageCapability({
+    pluginId, pageId: 'dashboard', method: 'storage.get', args: { key: 'k1' },
+  }), { success: true, value: null });
+  assert.deepEqual(await manager.requestPageCapability({
+    pluginId, pageId: 'dashboard', method: 'storage.get', args: { key: 'k2' },
+  }), { success: true, value: null });
+  assert.equal(created.length, 1);
+  assert.deepEqual(
+    mirrored.map((entry) => [entry.level, entry.module, entry.message]),
+    [
+      ['info', `plugins.${pluginId}`, 'from-worker'],
+      ['warn', `plugins.${pluginId}`, 'worker-warn'],
+      ['error', `plugins.${pluginId}`, 'worker-err'],
+    ]
+  );
+
+  // Disable flushes and evicts the cached logger so all tail logs are on disk.
+  assert.deepEqual(await manager.disable(pluginId), { success: true });
+  assert.deepEqual(flushCalls, [pluginId]);
+  const logFile = path.join(logsRoot, `${pluginId}.log`);
+  const written = fs.readFileSync(logFile, 'utf8');
+  assert.equal(written.includes('from-worker'), true);
+  assert.equal(written.includes('worker-warn'), true);
+  assert.equal(written.includes('worker-err'), true);
+
+  // Re-enabling creates a new logger; upgrading via replaceFromDirectory flushes & evicts before replacing.
+  assert.deepEqual(await manager.enable(pluginId, ['storage']), { success: true });
+  assert.equal(created.length, 2);
+  const upgradeSource = path.join(workspace, 'upgrade-source');
+  writePlugin(upgradeSource, 'v2', { ...manifest, version: '2.0.0' }, {
+    'worker.js': '',
+    'ui/index.html': '<!doctype html>',
+  });
+  const replaced = await manager.replaceFromDirectory(path.join(upgradeSource, 'v2'));
+  assert.equal(replaced.success, true);
+  assert.equal(flushCalls.length, 2);
+  assert.equal(created.length, 3);
+
+  // Shutdown flushes and evicts all active loggers.
+  await manager.shutdown();
+  assert.equal(flushCalls.length, 3);
+
+  // Re-enable, log, and uninstall with data removal: logger must flush before removePluginLogs
+  // so no in-flight async write recreates the deleted log file.
+  await manager.disable(pluginId);
+  assert.deepEqual(await manager.enable(pluginId, ['storage']), { success: true });
+  assert.equal(created.length, 4);
+  await workerCapabilityHandler({ capability: 'log', operation: 'info', args: { message: 'before-uninstall' } });
+  assert.deepEqual(await manager.uninstall(pluginId, true), { success: true, dataRemoved: true });
+  assert.equal(flushCalls.length, 4);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(fs.existsSync(logFile), false);
+});
+
+test('a runtime failure flushes and evicts the cached logger before reporting the failure', async (t) => {
+  const workspace = createWorkspace(t);
+  const pluginsRoot = path.join(workspace, 'plugins');
+  const pluginId = 'com.example.fail-logger-flush';
+  writePlugin(pluginsRoot, 'fail-logger-flush', validManifest(pluginId, {
+    permissions: ['repositories:read'],
+    contributes: {
+      repositoryActions: [{ id: 'boom', title: 'Boom', placement: 'bulk-toolbar' }],
+    },
+  }), { 'worker.js': '' });
+
+  let releaseFlush;
+  let flushStarted = false;
+  const manager = createPluginManager({
+    pluginsRoot,
+    statePath: path.join(workspace, 'plugins-state.json'),
+    loggerFactory: () => ({
+      log() {},
+      flush() {
+        flushStarted = true;
+        return new Promise((resolve) => { releaseFlush = resolve; });
+      },
+      flushSync() {},
+    }),
+    runtimeFactory: () => ({
+      async activate() {},
+      async deactivate() {},
+      async runAction() {
+        throw Object.assign(new Error('action failed'), { code: 'PLUGIN_ACTION_FAILED' });
+      },
+      async runProcessor() { throw new Error('unused'); },
+      async runReleaseProcessor() { throw new Error('unused'); },
+      async runExporter() { throw new Error('unused'); },
+      terminate() {},
+    }),
+  });
+
+  assert.deepEqual(await manager.enable(pluginId, ['repositories:read']), { success: true });
+  let settled = false;
+  const pending = manager.runAction({ pluginId, actionId: 'boom', repositories: [] })
+    .then((result) => { settled = true; return result; });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(flushStarted, true);
+  assert.equal(settled, false);
+
+  releaseFlush();
+  const result = await pending;
+  assert.equal(result.success, false);
+  assert.equal(result.error.code, 'PLUGIN_ACTION_FAILED');
+});
