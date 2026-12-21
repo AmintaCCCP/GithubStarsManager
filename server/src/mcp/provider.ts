@@ -383,8 +383,13 @@ function buildSearchReposOrderByClause(filters: McpSearchFilters): string {
 export function searchRepos(filters: McpSearchFilters) {
   const db = getDb();
   const { whereSql, params } = buildSearchReposWhereClause(filters);
-  const limit = Math.min(100, Math.max(1, filters.limit ?? 20));
-  const offset = Math.max(0, filters.offset ?? 0);
+  const rawLimit = filters.limit ?? 20;
+  const rawOffset = filters.offset ?? 0;
+  // SQLite rejects non-integer LIMIT/OFFSET bindings; truncate once so the SQL
+  // fast path and in-memory fallback paginate identically.
+  const limit = Math.min(100, Math.max(1, Number.isFinite(rawLimit) ? Math.trunc(rawLimit) : 20));
+  const offset = Math.max(0, Number.isFinite(rawOffset) ? Math.trunc(rawOffset) : 0);
+  const pagedFilters = { ...filters, limit, offset };
 
   if (canUseSqlPaginationFastPath(filters)) {
     const countRow = db
@@ -409,7 +414,7 @@ export function searchRepos(filters: McpSearchFilters) {
     .prepare(`SELECT * FROM repositories${whereSql} ORDER BY stargazers_count DESC LIMIT ?`)
     .all(...params, MAX_REPOS_IN_MEMORY) as Record<string, unknown>[];
   const filtered = rows.map(transformRepoRow);
-  const { items, total } = searchRepositories(filtered, filters);
+  const { items, total } = searchRepositories(filtered, pagedFilters);
   return {
     total,
     count: items.length,

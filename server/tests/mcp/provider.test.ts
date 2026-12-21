@@ -991,6 +991,14 @@ describe('MCP provider SQLite query pushdown', () => {
         };
         expect(JSON.stringify(result)).toBe(JSON.stringify(baseline));
       }
+
+      // 4) Fractional limit/offset are truncated before SQL binding and match the fallback path
+      expect(provider.searchRepos({ limit: 2.9, offset: 1.9 })).toEqual(
+        provider.searchRepos({ limit: 2, offset: 1 })
+      );
+      expect(provider.searchRepos({ tags: ['vector'], limit: 2.9, offset: 1.9 })).toEqual(
+        provider.searchRepos({ tags: ['vector'], limit: 2, offset: 1 })
+      );
     } finally {
       db.close();
     }
