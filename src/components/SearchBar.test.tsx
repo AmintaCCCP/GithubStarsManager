@@ -1655,4 +1655,37 @@ describe('SearchBar', () => {
       }
     },
   );
+
+  it('does not clear or focus SearchBar when Escape or search shortcuts fire while a modal dialog is open', () => {
+    const storeState = createStoreState();
+    currentState = storeState;
+    mockUseAppStore.mockImplementation(
+      ((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore,
+    );
+
+    render(
+      <div>
+        <SearchBar />
+        <div role="dialog" data-state="open">
+          <input aria-label="Modal input" defaultValue="editing" />
+        </div>
+      </div>,
+    );
+
+    const searchInput = screen.getByRole('textbox', { name: '搜索仓库' }) as HTMLInputElement;
+    const modalInput = screen.getByLabelText('Modal input') as HTMLInputElement;
+
+    fireEvent.change(searchInput, { target: { value: 'react' } });
+    expect(searchInput.value).toBe('react');
+
+    modalInput.focus();
+    fireEvent.keyDown(modalInput, { key: 'Escape' });
+    expect(searchInput.value).toBe('react');
+    expect(document.activeElement).toBe(modalInput);
+
+    fireEvent.keyDown(modalInput, { key: 'k', ctrlKey: true });
+    fireEvent.keyDown(modalInput, { key: 'F', ctrlKey: true, shiftKey: true });
+    fireEvent.keyDown(document, { key: '/' });
+    expect(document.activeElement).toBe(modalInput);
+  });
 });

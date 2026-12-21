@@ -863,6 +863,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
 
   // 全局快捷键支持（Ctrl/Cmd+K、Ctrl/Cmd+Shift+F、/、Escape）
   useSearchShortcuts({
+    inputRef: searchInputRef,
     onFocusSearch: () => {
       searchInputRef.current?.focus();
       if (!searchQuery && searchHistory.length > 0) {

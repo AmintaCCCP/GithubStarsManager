@@ -13,6 +13,7 @@ import { Badge } from './ui/badge';
 import { Switch } from './ui/switch';
 import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 import { Label } from './ui/label';
+import { useSearchShortcuts } from '../hooks/useSearchShortcuts';
 import {
   filterStarredHits,
   isGrepRateLimitError,
@@ -295,6 +296,18 @@ export const CodeSearchView: React.FC = () => {
     setStarredOnly(false);
   }, []);
 
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useSearchShortcuts({
+    inputRef: searchInputRef,
+    onFocusSearch: () => {
+      searchInputRef.current?.focus();
+    },
+    onClearSearch: () => {
+      setQuery('');
+    },
+  });
+
   return (
     <div className="space-y-4">
       {/* 搜索框 */}
@@ -303,16 +316,16 @@ export const CodeSearchView: React.FC = () => {
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-tertiary" />
             <Input
+              ref={searchInputRef}
               type="text"
               aria-label={t('codeSearchView.code-search-keywords')}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') {
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
                   if (debounceRef.current) clearTimeout(debounceRef.current);
                   void runSearch(1, false);
                 }
-                if (e.key === 'Escape') setQuery('');
               }}
               placeholder={t('codeSearchView.type-to-search-code-live-min-2-chars')}
               className="w-full pl-8 pr-8"

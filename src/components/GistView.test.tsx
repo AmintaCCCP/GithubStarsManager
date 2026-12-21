@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GistView } from './GistView';
@@ -205,6 +205,27 @@ describe('GistView sort dropdown', () => {
     const closeButton = screen.getByRole('button', { name: '关闭' });
     await user.click(closeButton);
     expect(screen.queryByText(/若私有 gist 未拉取到/)).not.toBeInTheDocument();
+  });
+
+  it('supports Ctrl+K, /, and Escape search shortcuts', () => {
+    render(<GistView />);
+
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+    expect(document.activeElement).toBe(input);
+
+    fireEvent.change(input, { target: { value: 'snippet' } });
+    expect(input.value).toBe('snippet');
+
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(input.value).toBe('');
+
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(document.activeElement).not.toBe(input);
+
+    fireEvent.keyDown(document, { key: '/' });
+    expect(document.activeElement).toBe(input);
   });
 });
 
