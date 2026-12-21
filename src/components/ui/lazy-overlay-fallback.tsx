@@ -115,7 +115,11 @@ export const LazyOverlayFallback: React.FC<LazyOverlayFallbackProps> = ({
   useEffect(() => {
     if (variant !== 'toolbar' || !onClose) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !document.querySelector('[role="menu"]')) {
+      if (
+        event.key === 'Escape' &&
+        !event.defaultPrevented &&
+        !document.querySelector('[role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"]')
+      ) {
         event.preventDefault();
         onClose();
       }

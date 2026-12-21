@@ -60,4 +60,23 @@ describe('LazyOverlayFallback', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(onClose).toHaveBeenCalledTimes(2);
   });
+
+  it('does not dismiss toolbar with Escape while another overlay owns Escape', () => {
+    const onClose = vi.fn();
+    render(
+      <LazyOverlayFallback
+        variant="toolbar"
+        title="Loading bulk actions…"
+        closeLabel="Close"
+        onClose={onClose}
+      />,
+    );
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    document.body.appendChild(dialog);
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onClose).not.toHaveBeenCalled();
+    dialog.remove();
+  });
 });
