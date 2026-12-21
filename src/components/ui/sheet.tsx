@@ -28,10 +28,10 @@ SheetOverlay.displayName = DialogPrimitive.Overlay.displayName;
 type SheetSide = 'top' | 'right' | 'bottom' | 'left';
 
 const sideClasses: Record<SheetSide, string> = {
-  top: 'inset-x-0 top-0 border-b border-subtle data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top',
-  right: 'inset-y-0 right-0 h-full w-full border-l border-subtle sm:max-w-xl data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right',
-  bottom: 'inset-x-0 bottom-0 border-t border-subtle data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom',
-  left: 'inset-y-0 left-0 h-full w-full border-r border-subtle sm:max-w-xl data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left',
+  top: 'motion-sheet-top inset-x-0 top-0 border-b border-subtle',
+  right: 'motion-sheet-right inset-y-0 right-0 h-full w-full border-l border-subtle sm:max-w-xl',
+  bottom: 'motion-sheet-bottom inset-x-0 bottom-0 border-t border-subtle',
+  left: 'motion-sheet-left inset-y-0 left-0 h-full w-full border-r border-subtle sm:max-w-xl',
 };
 
 const SheetContent = ({
@@ -57,7 +57,7 @@ const SheetContent = ({
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        'fixed z-modal flex flex-col gap-4 bg-floating p-5 text-foreground shadow-elev-3 outline-none transition ease-out data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=closed]:duration-200 data-[state=open]:duration-300',
+        'fixed z-modal flex flex-col gap-4 bg-floating p-5 text-foreground shadow-elev-3 outline-none',
         sideClasses[side],
         className,
       )}

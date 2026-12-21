@@ -220,7 +220,7 @@ export const VIEW_TO_SCENES = {
 /**
  * Patterns for files that do NOT constitute UI changes.
  * Changes touching only files matching these patterns will result in ui=false.
- * Note: build/styling configs like tailwind.config.js, postcss.config.js, and vite.config.ts
+ * Note: build/styling configs like postcss.config.js and vite.config.ts
  * are intentionally NOT ignored; they trigger all scenes.
  * @type {RegExp[]}
  */
@@ -772,7 +772,6 @@ function classifyBasePath(path) {
     path.startsWith('src/styles/') ||
     path.startsWith('src/i18n/') ||
     path.startsWith('src/components/ui/') ||
-    path === 'tailwind.config.js' ||
     path === 'postcss.config.js' ||
     path.startsWith('public/') ||
     path === 'index.html' ||

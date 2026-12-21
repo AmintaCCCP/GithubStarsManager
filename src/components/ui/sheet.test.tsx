@@ -53,4 +53,22 @@ describe('Sheet portal event boundaries', () => {
     expect(closeButton.className).toContain('top-2');
     expect(closeButton.className).not.toMatch(/\btop-3\b/);
   });
+
+  it.each(['top', 'right', 'bottom', 'left'] as const)(
+    'applies native CSS slide animation class for side="%s"',
+    (side) => {
+      render(
+        <Sheet open>
+          <SheetContent side={side}>
+            <div>Sheet {side}</div>
+          </SheetContent>
+        </Sheet>,
+      );
+
+      const dialog = screen.getByRole('dialog');
+      expect(dialog.className).toContain(`motion-sheet-${side}`);
+      expect(dialog.className).not.toContain('animate-in');
+      expect(dialog.className).not.toContain('slide-in-from-');
+    },
+  );
 });

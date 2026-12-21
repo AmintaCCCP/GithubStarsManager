@@ -1,0 +1,287 @@
+/* ==========================================================================
+   Tailwind CSS v4 CSS-First Theme Configuration
+   Migrated from tailwind.config.js — all runtime CSS custom properties are
+   defined in :root / html.dark in src/index.css and inlined here via
+   @theme inline so theme presets and dark mode stay reactive.
+   ========================================================================== */
+
+@custom-variant dark (&:where(.dark, .dark *));
+@plugin "@tailwindcss/typography";
+
+@theme inline {
+  /* Breakpoints */
+  --breakpoint-sm: 640px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1300px;
+  --breakpoint-2xl: 1536px;
+
+  /* Font Families (theme presets may swap --font-sans/--font-serif/--font-mono) */
+  --font-sans: var(--font-sans);
+  --font-serif: var(--font-serif);
+  --font-mono: var(--font-mono);
+
+  /* Scalable Type Scale */
+  --text-caption: var(--fs-caption);
+  --text-caption--line-height: var(--lh-caption);
+  --text-caption--font-weight: 500;
+
+  --text-label-sm: var(--fs-label-sm);
+  --text-label-sm--line-height: var(--lh-label-sm);
+
+  --text-label: var(--fs-label);
+  --text-label--line-height: var(--lh-label);
+
+  --text-label-lg: var(--fs-label-lg);
+  --text-label-lg--line-height: var(--lh-label-lg);
+  --text-label-lg--letter-spacing: -0.011em;
+
+  --text-copy: var(--fs-copy);
+  --text-copy--line-height: var(--lh-copy);
+  --text-copy--letter-spacing: -0.011em;
+
+  --text-copy-lg: var(--fs-copy-lg);
+  --text-copy-lg--line-height: var(--lh-copy-lg);
+  --text-copy-lg--letter-spacing: -0.011em;
+
+  --text-title: var(--fs-title);
+  --text-title--line-height: var(--lh-title);
+  --text-title--letter-spacing: -0.015em;
+
+  --text-display: var(--fs-display);
+  --text-display--line-height: var(--lh-display);
+  --text-display--letter-spacing: -0.02em;
+
+  --text-mono-ui: var(--fs-mono);
+  --text-mono-ui--line-height: var(--lh-mono);
+
+  /* Custom Spacing */
+  --spacing-gutter: var(--gutter);
+  --spacing-control-sm: var(--h-control-sm);
+  --spacing-control: var(--h-control);
+  --spacing-control-lg: var(--h-control-lg);
+  --spacing-control-xl: var(--h-control-xl);
+  --spacing-row-sidebar: var(--row-sidebar);
+  --spacing-row-menu: var(--row-menu);
+  --spacing-row-list: var(--row-list);
+  --spacing-row-list-2: var(--row-list-2);
+
+  /* Concentric Border Radii driven by --radius */
+  --radius-xs: var(--radius-xs);
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
+
+  /* 4-Tier Desktop Elevation Scale + Legacy Compatibility Shadows */
+  --shadow-elev-0: var(--elev-0);
+  --shadow-elev-1: var(--elev-1);
+  --shadow-elev-2: var(--elev-2);
+  --shadow-elev-3: var(--elev-3);
+  --shadow-subtle: var(--app-shadow-subtle);
+  --shadow-ring: 0 0 0 1px hsl(var(--shadow-color) / 0.08);
+  --shadow-elevated: var(--app-shadow-elevated);
+  --shadow-dialog: var(--app-shadow-dialog);
+  --shadow-focus: 0 0 0 3px hsl(var(--ring) / 0.18);
+  --shadow-inset-panel: 0 1px 0 hsl(var(--border) / 0.04) inset;
+
+  /* Scoped Border Color Overrides */
+  --border-color-subtle: var(--border-subtle);
+  --border-color-default: var(--border-default);
+  --border-color-alpha-strong: var(--border-alpha-strong);
+  --border-color-control: var(--border-control);
+  /* divide-* resolves from --color-* only; keep divide-subtle wired to the border token */
+  --color-subtle: var(--border-subtle);
+
+  /* Scoped Text Color Overrides (do not collide with --color-secondary) */
+  --text-color-secondary: var(--text-secondary);
+  --text-color-tertiary: var(--text-tertiary);
+  --text-color-disabled: var(--text-disabled);
+
+  /* Layered Desktop Surfaces & Alpha Fills */
+  --color-navigator: var(--surface-navigator);
+  --color-paper: var(--surface-paper);
+  --color-raised: var(--surface-raised);
+  --color-sunken: var(--surface-sunken);
+  --color-floating: var(--surface-floating);
+  --color-scrim: var(--scrim);
+  --color-fill-hover: var(--fill-hover);
+  --color-fill-pressed: var(--fill-pressed);
+  --color-fill-selected: var(--fill-selected);
+  --color-fill-bubble: var(--fill-bubble);
+  --color-separator: var(--border-subtle);
+  --color-accent-solid: var(--accent-solid);
+  --color-on-accent: var(--on-accent);
+  --color-accent-text: var(--accent-text);
+  --color-accent-tint: var(--accent-tint);
+  --color-accent-tint-strong: var(--accent-tint-strong);
+  --color-destructive-solid: var(--destructive-solid);
+  --color-on-destructive: var(--on-destructive);
+  --color-destructive-tint: var(--destructive-tint);
+  --color-success-tint: var(--success-tint);
+  --color-warning-tint: var(--warning-tint);
+
+  /* shadcn Semantic Surfaces & Compatibility Aliases */
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-border: hsl(var(--border));
+  --color-border-strong: hsl(var(--border-strong));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  --color-overlay: hsl(var(--overlay));
+  --color-overlay-foreground: hsl(var(--overlay-foreground));
+
+  --color-marketing-black: hsl(var(--background));
+  --color-panel-dark: hsl(var(--card));
+  --color-surface-3: hsl(var(--muted));
+  --color-surface-sec: hsl(var(--accent));
+  --color-text-primary: hsl(var(--foreground));
+  --color-text-secondary: hsl(var(--muted-foreground));
+  --color-text-tertiary: hsl(var(--muted-foreground));
+  --color-text-quaternary: hsl(var(--muted-foreground) / 0.7);
+  --color-brand-indigo: hsl(var(--primary));
+  --color-brand-violet: hsl(var(--accent-foreground));
+  --color-brand-hover: hsl(var(--primary) / 0.9);
+  --color-security-lavender: hsl(var(--accent-foreground));
+
+  /* Semantic Status Colors (theme-tunable via --success/--warning) */
+  --color-success: hsl(var(--success));
+  --color-success-foreground: hsl(var(--success-foreground));
+  --color-warning: hsl(var(--warning));
+  --color-warning-foreground: hsl(var(--warning-foreground));
+  --color-status-green: hsl(var(--success));
+  --color-status-emerald: hsl(var(--success));
+  --color-status-amber: hsl(var(--warning));
+  --color-status-red: hsl(var(--destructive));
+  --color-border-primary: hsl(var(--border));
+  --color-border-secondary: hsl(var(--border));
+  --color-border-tertiary: hsl(var(--border));
+  --color-line-tint: hsl(var(--muted));
+  --color-line-tertiary: hsl(var(--border));
+  --color-light-bg: hsl(var(--background));
+  --color-light-surface: hsl(var(--muted));
+  --color-light-border: hsl(var(--border));
+  --color-light-border-alt: hsl(var(--border));
+
+  /* Legacy Aliases */
+  --color-primary-legacy: hsl(var(--primary));
+  --color-secondary-legacy: hsl(var(--secondary));
+  --color-accent-legacy: hsl(var(--accent));
+
+  /* Font Weights */
+  --font-weight-light: 300;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+
+  /* Letter Spacing */
+  --tracking-display-xl: -1.584px;
+  --tracking-display-lg: -1.408px;
+  --tracking-display: -1.056px;
+  --tracking-h1: -0.704px;
+  --tracking-h2: -0.288px;
+  --tracking-h3: -0.24px;
+  --tracking-body-lg: -0.165px;
+  --tracking-caption: -0.13px;
+  --tracking-tiny: -0.15px;
+
+  /* Z-Index Layers */
+  --z-index-sticky: 10;
+  --z-index-scrollbar: 15;
+  --z-index-panel: 20;
+  --z-index-floating: 30;
+  --z-index-toolbar: 40;
+  --z-index-modal: 50;
+  --z-index-dropdown: 55;
+  --z-index-tooltip: 60;
+  --z-index-lightbox: 65;
+  --z-index-toast: 70;
+
+  /* Motion Durations & Easings */
+  --transition-duration-instant: var(--dur-instant);
+  --transition-duration-micro: var(--dur-micro);
+  --transition-duration-fast: var(--dur-fast);
+  --transition-duration-base: var(--dur-base);
+  --transition-duration-slow: var(--dur-slow);
+
+  --ease-out-snappy: var(--ease-out);
+  --ease-out-subtle: var(--ease-out-subtle);
+  --ease-exit: var(--ease-exit);
+
+  /* Custom Animations */
+  --animate-fade-in: fadeIn 0.2s ease-out;
+  --animate-fade-out: fadeOut 0.15s ease-in forwards;
+  /* Tab 等高频切换的反馈：只动 opacity，150ms 内完成（高频交互规范）。 */
+  --animate-tab-fade: fadeIn 0.15s ease-out;
+  --animate-slide-up: slideUp 0.3s ease-out;
+  --animate-slide-down: slideDown 0.3s ease-in forwards;
+  --animate-bounce-gentle: bounceGentle 2s ease-in-out infinite;
+  --animate-shake: shake 0.5s ease-in-out;
+  --animate-bounce-twice: bounceTwice 0.6s ease-in-out;
+  --animate-selection-exit: selectionExit 0.25s ease-out forwards;
+  --animate-expand-fade: expandFade 0.3s ease-out;
+
+  @keyframes fadeIn {
+    0% { opacity: 0; }
+    100% { opacity: 1; }
+  }
+
+  @keyframes fadeOut {
+    0% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+
+  @keyframes slideUp {
+    0% { transform: translateY(100%); opacity: 0; }
+    100% { transform: translateY(0); opacity: 1; }
+  }
+
+  @keyframes slideDown {
+    0% { transform: translateY(0); opacity: 1; }
+    100% { transform: translateY(100%); opacity: 0; }
+  }
+
+  @keyframes bounceGentle {
+    0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+    40% { transform: translateY(-4px); }
+    60% { transform: translateY(-2px); }
+  }
+
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    10%, 30%, 50%, 70%, 90% { transform: translateX(-4px); }
+    20%, 40%, 60%, 80% { transform: translateX(4px); }
+  }
+
+  @keyframes bounceTwice {
+    0%, 100% { transform: translateY(0); }
+    25% { transform: translateY(-12px); }
+    50% { transform: translateY(0); }
+    75% { transform: translateY(-8px); }
+  }
+
+  @keyframes selectionExit {
+    0% { transform: scale(1); box-shadow: 0 0 0 2px hsl(var(--ring) / 0.9); }
+    50% { transform: scale(1.01); box-shadow: 0 0 0 3px hsl(var(--ring) / 0.6); }
+    100% { transform: scale(1); box-shadow: 0 0 0 0 transparent; }
+  }
+
+  @keyframes expandFade {
+    0% { opacity: 0; transform: translateY(-8px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+}

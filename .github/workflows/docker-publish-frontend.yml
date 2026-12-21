@@ -17,7 +17,6 @@ on:
       - 'tsconfig.app.json'
       - 'tsconfig.node.json'
       - 'postcss.config.js'
-      - 'tailwind.config.js'
       - 'src/**'
       - 'public/**'
       - 'scripts/check-bundle-size.cjs'

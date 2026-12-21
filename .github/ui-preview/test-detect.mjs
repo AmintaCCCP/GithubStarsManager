@@ -129,7 +129,7 @@ check('plugin UI index.html is not ignored', isIgnoredPath('examples/plugins/rep
 check('plugin manifest is not ignored', isIgnoredPath('examples/plugins/repo-custom-fields/manifest.json'), false);
 check('index.css is not ignored', isIgnoredPath('src/index.css'), false);
 check('themeTokens is not ignored', isIgnoredPath('src/types/themeTokens.ts'), false);
-check('tailwind config is not ignored', isIgnoredPath('tailwind.config.js'), false);
+check('theme.css is not ignored', isIgnoredPath('src/styles/theme.css'), false);
 
 // 2. classifyPath tests — top-level views
 check('gists component', classifyPath('src/components/GistView.tsx'), 'gists');
@@ -274,7 +274,7 @@ check('discovery externalFeeds key maps only to its dialog variant', classifyLoc
 check('auto update check hook is deferred', classifyPath('src/hooks/useAutoUpdateCheck.ts'), 'deferred');
 check('settings feature hooks are deferred', classifyPath('src/features/settings/hooks/useUpdateActions.ts'), 'deferred');
 check('ui button spans app scenes and login (login renders primitives)', classifyPath('src/components/ui/button.tsx'), ['global', 'login']);
-check('tailwind.config.js spans app scenes and login', classifyPath('tailwind.config.js'), ['global', 'login']);
+check('src/styles/theme.css spans app scenes and login', classifyPath('src/styles/theme.css'), ['global', 'login']);
 check('vite.config.ts is global', classifyPath('vite.config.ts'), 'global');
 check('themeTokens.ts spans app scenes and login', classifyPath('src/types/themeTokens.ts'), ['global', 'login']);
 check('markdownUtils.ts is deferred (conditional markdown surfaces)', classifyPath('src/utils/markdownUtils.ts'), 'deferred');
