@@ -401,6 +401,10 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
                 </span>
                 <div
                   role="progressbar"
+                  aria-label={t('repositories:bulkActionToolbar.unstarring-progress', {
+                    current: unstarProgress.current,
+                    total: unstarProgress.total,
+                  })}
                   aria-valuenow={unstarProgress.current}
                   aria-valuemin={0}
                   aria-valuemax={unstarProgress.total}

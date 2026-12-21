@@ -427,6 +427,7 @@ export const GistView: React.FC = () => {
                   <div className="flex flex-wrap items-center gap-2 rounded-md border border-subtle bg-sunken px-2.5 py-1">
                     <div
                       role="progressbar"
+                      aria-label={`${t('gistView.ai-analyze')} ${analysisProgress.current}/${analysisProgress.total}`}
                       aria-valuenow={analysisProgress.current}
                       aria-valuemin={0}
                       aria-valuemax={analysisProgress.total}
