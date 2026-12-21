@@ -135,6 +135,58 @@ export const createIndexedDbClient = (config: IndexedDbClientConfig): IndexedDbC
     };
   };
 
+  const abortAndReject = (
+    tx: IDBTransaction,
+    settle: () => boolean,
+    reject: (reason: Error) => void,
+    error: unknown,
+  ): void => {
+    if (!settle()) return;
+    try {
+      tx.abort();
+    } catch {
+      // Transaction may already have finished
+    }
+    reject(error instanceof Error ? error : new Error(String(error)));
+  };
+
+  const runTx = async <T>(
+    storeNames: string | readonly string[],
+    mode: IDBTransactionMode,
+    timeoutMs: number,
+    setup: (
+      tx: IDBTransaction,
+      settle: () => boolean,
+      resolve: (value: T) => void,
+      reject: (reason: Error) => void,
+    ) => void,
+  ): Promise<T> => {
+    if (!canUseIndexedDB()) throw new Error('IndexedDB unavailable');
+    const db = await withTimeout(openDb(), timeoutMs, (lateDb) => lateDb.close());
+    try {
+      return await new Promise<T>((resolve, reject) => {
+        const tx = db.transaction(
+          typeof storeNames === 'string' ? storeNames : [...storeNames],
+          mode,
+        );
+        const settle = guardTx(tx, timeoutMs, reject);
+        tx.onerror = () => {
+          if (settle()) reject(tx.error ?? new Error('transaction error'));
+        };
+        tx.onabort = () => {
+          if (settle()) reject(tx.error ?? new Error('transaction aborted'));
+        };
+        try {
+          setup(tx, settle, resolve, reject);
+        } catch (error) {
+          abortAndReject(tx, settle, reject, error);
+        }
+      });
+    } finally {
+      db.close();
+    }
+  };
+
   function runWriteTx(
     storeName: string,
     timeoutMs: number,
@@ -145,158 +197,77 @@ export const createIndexedDbClient = (config: IndexedDbClientConfig): IndexedDbC
     timeoutMs: number,
     execute: (tx: IDBTransaction) => void,
   ): Promise<void>;
-  async function runWriteTx(
+  function runWriteTx(
     storeNames: string | readonly string[],
     timeoutMs: number,
     execute: ((store: IDBObjectStore) => void) | ((tx: IDBTransaction) => void),
   ): Promise<void> {
-    if (!canUseIndexedDB()) throw new Error('IndexedDB unavailable');
-    const db = await withTimeout(openDb(), timeoutMs, (lateDb) => lateDb.close());
-    try {
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction(
-          typeof storeNames === 'string' ? storeNames : [...storeNames],
-          'readwrite',
-        );
-        const settle = guardTx(tx, timeoutMs, reject);
-        try {
-          if (typeof storeNames === 'string') {
-            (execute as (store: IDBObjectStore) => void)(tx.objectStore(storeNames));
-          } else {
-            (execute as (tx: IDBTransaction) => void)(tx);
-          }
-        } catch (error) {
-          if (settle()) {
-            try {
-              tx.abort();
-            } catch {
-              // Transaction may already have finished
-            }
-            reject(error instanceof Error ? error : new Error(String(error)));
-          }
-          return;
-        }
-        tx.oncomplete = () => {
-          if (settle()) resolve();
-        };
-        tx.onerror = () => {
-          if (settle()) reject(tx.error ?? new Error('transaction error'));
-        };
-        tx.onabort = () => {
-          if (settle()) reject(tx.error ?? new Error('transaction aborted'));
-        };
-      });
-    } finally {
-      db.close();
-    }
+    return runTx<void>(storeNames, 'readwrite', timeoutMs, (tx, settle, resolve) => {
+      if (typeof storeNames === 'string') {
+        (execute as (store: IDBObjectStore) => void)(tx.objectStore(storeNames));
+      } else {
+        (execute as (tx: IDBTransaction) => void)(tx);
+      }
+      tx.oncomplete = () => {
+        if (settle()) resolve();
+      };
+    });
   }
 
-  const runGetTx = async <T>(
+  const runGetTx = <T>(
     storeName: string,
     timeoutMs: number,
     key: IDBValidKey,
-  ): Promise<T | undefined> => {
-    if (!canUseIndexedDB()) throw new Error('IndexedDB unavailable');
-    const db = await withTimeout(openDb(), timeoutMs, (lateDb) => lateDb.close());
-    try {
-      return await new Promise<T | undefined>((resolve, reject) => {
-        const tx = db.transaction(storeName, 'readonly');
-        const settle = guardTx(tx, timeoutMs, reject);
-        const req = tx.objectStore(storeName).get(key);
-        req.onsuccess = () => {
-          if (settle()) resolve(req.result as T | undefined);
-        };
-        req.onerror = () => {
-          if (settle()) reject(req.error ?? new Error('request error'));
-        };
-        tx.onerror = () => {
-          if (settle()) reject(tx.error ?? new Error('transaction error'));
-        };
-        tx.onabort = () => {
-          if (settle()) reject(tx.error ?? new Error('transaction aborted'));
-        };
-      });
-    } finally {
-      db.close();
-    }
-  };
+  ): Promise<T | undefined> =>
+    runTx<T | undefined>(storeName, 'readonly', timeoutMs, (tx, settle, resolve, reject) => {
+      const req = tx.objectStore(storeName).get(key);
+      req.onsuccess = () => {
+        if (settle()) resolve(req.result as T | undefined);
+      };
+      req.onerror = () => {
+        if (settle()) reject(req.error ?? new Error('request error'));
+      };
+    });
 
-  const runGetAllKeysTx = async (
+  const runGetAllKeysTx = (
     storeName: string,
     timeoutMs: number,
-  ): Promise<string[]> => {
-    if (!canUseIndexedDB()) throw new Error('IndexedDB unavailable');
-    const db = await withTimeout(openDb(), timeoutMs, (lateDb) => lateDb.close());
-    try {
-      return await new Promise<string[]>((resolve, reject) => {
-        const tx = db.transaction(storeName, 'readonly');
-        const settle = guardTx(tx, timeoutMs, reject);
-        const req = tx.objectStore(storeName).getAllKeys();
-        req.onsuccess = () => {
-          if (settle()) resolve(req.result.map((key) => String(key)));
-        };
-        req.onerror = () => {
-          if (settle()) reject(req.error ?? new Error('request error'));
-        };
-        tx.onerror = () => {
-          if (settle()) reject(tx.error ?? new Error('transaction error'));
-        };
-        tx.onabort = () => {
-          if (settle()) reject(tx.error ?? new Error('transaction aborted'));
-        };
-      });
-    } finally {
-      db.close();
-    }
-  };
+  ): Promise<string[]> =>
+    runTx<string[]>(storeName, 'readonly', timeoutMs, (tx, settle, resolve, reject) => {
+      const req = tx.objectStore(storeName).getAllKeys();
+      req.onsuccess = () => {
+        if (settle()) resolve(req.result.map((key) => String(key)));
+      };
+      req.onerror = () => {
+        if (settle()) reject(req.error ?? new Error('request error'));
+      };
+    });
 
-  const runCursorTx = async (
+  const runCursorTx = (
     storeName: string,
     timeoutMs: number,
     visit: (value: unknown, key: IDBValidKey) => void,
-  ): Promise<void> => {
-    if (!canUseIndexedDB()) throw new Error('IndexedDB unavailable');
-    const db = await withTimeout(openDb(), timeoutMs, (lateDb) => lateDb.close());
-    try {
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction(storeName, 'readonly');
-        const settle = guardTx(tx, timeoutMs, reject);
-        const req = tx.objectStore(storeName).openCursor();
-        req.onsuccess = () => {
-          const cursor = req.result;
-          if (!cursor) {
-            if (settle()) resolve();
-            return;
-          }
-          try {
-            visit(cursor.value, cursor.key);
-          } catch (error) {
-            if (settle()) {
-              try {
-                tx.abort();
-              } catch {
-                // Transaction may already have finished
-              }
-              reject(error instanceof Error ? error : new Error(String(error)));
-            }
-            return;
-          }
-          cursor.continue();
-        };
-        req.onerror = () => {
-          if (settle()) reject(req.error ?? new Error('request error'));
-        };
-        tx.onerror = () => {
-          if (settle()) reject(tx.error ?? new Error('transaction error'));
-        };
-        tx.onabort = () => {
-          if (settle()) reject(tx.error ?? new Error('transaction aborted'));
-        };
-      });
-    } finally {
-      db.close();
-    }
-  };
+  ): Promise<void> =>
+    runTx<void>(storeName, 'readonly', timeoutMs, (tx, settle, resolve, reject) => {
+      const req = tx.objectStore(storeName).openCursor();
+      req.onsuccess = () => {
+        const cursor = req.result;
+        if (!cursor) {
+          if (settle()) resolve();
+          return;
+        }
+        try {
+          visit(cursor.value, cursor.key);
+        } catch (error) {
+          abortAndReject(tx, settle, reject, error);
+          return;
+        }
+        cursor.continue();
+      };
+      req.onerror = () => {
+        if (settle()) reject(req.error ?? new Error('request error'));
+      };
+    });
 
   return {
     withTimeout,
