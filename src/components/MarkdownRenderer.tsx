@@ -1057,9 +1057,9 @@ const MarkdownRenderer: React.FC<MarkdownRendererProps> = memo(({
         // PictureSourcesContext) so every image-tool wrapper stays outside of
         // it — browsers ignore `<source>` unless `<img>` is a direct child.
         return (
-          <PictureSourcesContext.Provider value={sources}>
+          <PictureSourcesContext value={sources}>
             {rest}
-          </PictureSourcesContext.Provider>
+          </PictureSourcesContext>
         );
       },
       h1: ({ children }) => <h1 id={getHeadingId(children)}>{children}</h1>,

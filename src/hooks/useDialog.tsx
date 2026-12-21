@@ -161,7 +161,7 @@ export const DialogProvider: React.FC<DialogProviderProps> = ({ children }) => {
 
   return (
     <ToastPrimitive.Provider swipeDirection="right">
-      <DialogContext.Provider value={value}>
+      <DialogContext value={value}>
         {children}
         {orderedToasts.map((item) => (
           <Toast
@@ -185,7 +185,7 @@ export const DialogProvider: React.FC<DialogProviderProps> = ({ children }) => {
           onConfirm={handleConfirm}
           onCancel={handleCancel}
         />
-      </DialogContext.Provider>
+      </DialogContext>
       <ToastPrimitive.Viewport
         style={bottomOffset > 0 ? { bottom: `${bottomOffset}px` } : undefined}
         className="pointer-events-none fixed right-4 bottom-4 z-toast flex max-h-[calc(100dvh_-_var(--app-header-offset)_-_1.5rem)] max-w-[calc(100vw_-_2rem)] flex-col-reverse items-end gap-2.5 outline-none transition-[bottom] duration-base ease-out-snappy sm:right-5 sm:bottom-5"

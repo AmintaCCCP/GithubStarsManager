@@ -147,9 +147,9 @@ const formatFileSize = (bytes: number): string => {
 const ReleaseArtifactActionsScope: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const artifactActions = useReleaseArtifactActions();
   return (
-    <ReleaseArtifactActionsContext.Provider value={artifactActions}>
+    <ReleaseArtifactActionsContext value={artifactActions}>
       {children}
-    </ReleaseArtifactActionsContext.Provider>
+    </ReleaseArtifactActionsContext>
   );
 };
 
