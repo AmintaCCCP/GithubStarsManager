@@ -2,7 +2,6 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 if (process.isMainFrame) contextBridge.exposeInMainWorld('electronAPI', {
   setProxy: (config) => ipcRenderer.invoke('set-proxy', config),
-  getProxy: () => ipcRenderer.invoke('get-proxy'),
   testProxy: (config) => ipcRenderer.invoke('test-proxy', config),
   xFetchTimeline: (handle) => ipcRenderer.invoke('x-fetch-timeline', handle),
   xFetchGraphQL: (url, auth) => ipcRenderer.invoke('x-fetch-graphql', url, auth),
@@ -42,11 +41,9 @@ if (process.isMainFrame) contextBridge.exposeInMainWorld('electronAPI', {
   },
   mcp: {
     setConfig: (config) => ipcRenderer.invoke('mcp:setConfig', config),
-    getConfig: () => ipcRenderer.invoke('mcp:getConfig'),
     pushSnapshot: (snapshot) => ipcRenderer.invoke('mcp:pushSnapshot', snapshot),
     start: () => ipcRenderer.invoke('mcp:start'),
     stop: () => ipcRenderer.invoke('mcp:stop'),
-    getStatus: () => ipcRenderer.invoke('mcp:getStatus'),
   },
   plugins: {
     list: () => ipcRenderer.invoke('plugins:list'),

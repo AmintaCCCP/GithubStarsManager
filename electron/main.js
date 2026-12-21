@@ -898,10 +898,6 @@ ipcMain.handle('set-proxy', async (event, config) => {
   return { success: true };
 });
 
-ipcMain.handle('get-proxy', () => {
-  return loadProxyConfig();
-});
-
 ipcMain.handle('test-proxy', async (event, config) => {
   const net = require('net');
   const connectToProxy = () => new Promise((resolve, reject) => {
@@ -1348,8 +1344,6 @@ ipcMain.handle('mcp:setConfig', async (_e, config) => {
   return { success: true };
 });
 
-ipcMain.handle('mcp:getConfig', async () => mcpConfig);
-
 ipcMain.handle('mcp:pushSnapshot', async (_e, snapshot) => {
   mcpSnapshot = snapshot || null;
   return { success: true };
@@ -1364,8 +1358,6 @@ ipcMain.handle('mcp:start', async () => {
 });
 
 ipcMain.handle('mcp:stop', async () => mcpServer.stop());
-
-ipcMain.handle('mcp:getStatus', async () => mcpServer.getStatus());
 
 // ── Trusted local plugin host (discovery, lifecycle, and restricted IPC) ──
 let pluginManager = null;
