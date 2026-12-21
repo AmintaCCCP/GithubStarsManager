@@ -45,9 +45,8 @@ import {
   META_RELEASES_TARGET,
   META_TARGETS,
   detectMetaIntent,
+  hydrateIssueHitComments,
   metaTargetForKind,
-  type IssueComment,
-  type IssueHitWithComments,
 } from './repositoryChatMetaSources';
 
 /**
@@ -493,22 +492,8 @@ const runToolLoopEvidenceAgent = async (
       async (signal) => {
         const searchKeywords = keywords.length > 0 ? keywords : [question.slice(0, 120)];
         const hits = await github.searchRepositoryIssues(owner, repo, searchKeywords, { signal });
-        // 解决方案常在评论里：仅为前几条命中补充评论摘录，单条失败不阻断。
-        const withComments: IssueHitWithComments[] = [];
-        for (const [index, hit] of hits.entries()) {
-          let comments: IssueComment[] = [];
-          if (index < 3 && hit.comments > 0) {
-            try {
-              comments = await github.getRepositoryIssueComments(owner, repo, hit.number, { perPage: 6, signal });
-            } catch (error) {
-              // 中止（用户停止 / 工具超时）必须向上传播，不能被静默吞掉。
-              if (signal.aborted) throw error;
-              comments = [];
-            }
-          }
-          withComments.push({ ...hit, commentThreads: comments });
-        }
-        return withComments;
+        // 解决方案常在评论里：并发为前 3 条有评论的命中补充评论摘录，单条失败不阻断。
+        return await hydrateIssueHitComments(github, owner, repo, hits, signal);
       },
     );
     if (!issuesResult.ok) {

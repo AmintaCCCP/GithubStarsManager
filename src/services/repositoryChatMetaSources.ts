@@ -29,6 +29,8 @@ const MAX_ISSUE_RESULTS = 8;
 const MAX_ISSUE_BODY_CHARS = 2_500;
 const MAX_ISSUE_COMMENT_CHARS = 1_200;
 const MAX_ISSUE_COMMENT_LINES = 8;
+const MAX_COMMENT_HYDRATION_HITS = 3;
+const ISSUE_COMMENTS_PER_PAGE = 6;
 
 /**
  * Generates a unique identifier for meta source evidence records.
@@ -166,6 +168,74 @@ export const buildReleasesEvidence = (repository: Repository, releases: Array<Pi
 
 /** 搜索命中 + 可选的评论摘录（commentThreads 与 Issue.comments 计数字段区分开）。 */
 export type IssueHitWithComments = IssueSearchHit & { commentThreads?: IssueComment[] };
+
+/** 供评论补充使用的最小 GitHub 客户端接口，避免与完整服务强耦合。 */
+export interface IssueCommentsReader {
+  getRepositoryIssueComments(
+    owner: string,
+    repo: string,
+    issueNumber: number,
+    options?: { perPage?: number; signal?: AbortSignal },
+  ): Promise<IssueComment[]>;
+}
+
+const createAbortError = (signal: AbortSignal): unknown => (
+  signal.reason ?? new DOMException('The operation was aborted.', 'AbortError')
+);
+
+/**
+ * 并发为前 3 条有评论的 Issue 命中补充评论摘录，并严格保持原始 hits 顺序。
+ * 单条非中止失败回退为空数组；若 signal 已中止则向上传播中止错误。
+ */
+export const hydrateIssueHitComments = async (
+  github: IssueCommentsReader,
+  owner: string,
+  repo: string,
+  hits: readonly IssueSearchHit[],
+  signal: AbortSignal,
+): Promise<IssueHitWithComments[]> => {
+  if (signal.aborted) {
+    throw createAbortError(signal);
+  }
+
+  const eligible = hits
+    .map((hit, index) => ({ hit, index }))
+    .filter(({ hit, index }) => index < MAX_COMMENT_HYDRATION_HITS && hit.comments > 0);
+
+  const settled = eligible.length > 0
+    ? await Promise.allSettled(
+        eligible.map(async ({ hit }) => await github.getRepositoryIssueComments(owner, repo, hit.number, {
+          perPage: ISSUE_COMMENTS_PER_PAGE,
+          signal,
+        })),
+      )
+    : [];
+
+  if (signal.aborted) {
+    const abortRejection = settled.find(
+      (result): result is PromiseRejectedResult =>
+        result.status === 'rejected'
+        && (result.reason === signal.reason
+          || (result.reason instanceof Error && (result.reason.name === 'AbortError' || result.reason.name === 'TimeoutError'))),
+    );
+    const anyRejection = settled.find((result): result is PromiseRejectedResult => result.status === 'rejected');
+    throw abortRejection?.reason ?? signal.reason ?? anyRejection?.reason ?? createAbortError(signal);
+  }
+
+  const commentsByIndex = new Map<number, IssueComment[]>();
+  for (let i = 0; i < eligible.length; i += 1) {
+    const result = settled[i];
+    commentsByIndex.set(
+      eligible[i].index,
+      result?.status === 'fulfilled' ? result.value : [],
+    );
+  }
+
+  return hits.map((hit, index) => ({
+    ...hit,
+    commentThreads: commentsByIndex.get(index) ?? [],
+  }));
+};
 
 /** 一批 Issue 摘要证据（评论已由调用方按需抓取）。 */
 export const buildIssuesEvidence = (repository: Repository, issues: IssueHitWithComments[]): ToolEvidence[] => issues
