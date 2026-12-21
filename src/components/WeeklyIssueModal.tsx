@@ -1,8 +1,9 @@
 import { getIntlLocale } from '../i18n/format';
 import { useT } from "../i18n/useT";
 import React from 'react';
-import { ExternalLink, LoaderCircle, Calendar } from 'lucide-react';
+import { ExternalLink, Calendar } from 'lucide-react';
 import { Modal } from './Modal';
+import { DocumentSkeleton } from './ui/skeleton';
 import MarkdownRenderer from './MarkdownRenderer';
 import { useAppStore } from '../store/useAppStore';
 import { useWeeklyIssueBody } from '../features/discovery/hooks/useWeeklyIssueBody';
@@ -71,10 +72,7 @@ export const WeeklyIssueModal: React.FC<WeeklyIssueModalProps> = ({ isOpen, onCl
       }
     >
       {loading ? (
-        <div className="flex flex-col items-center justify-center py-14 gap-3">
-          <LoaderCircle className="size-6 animate-spin text-accent-text" />
-          <p className="text-label text-secondary">{t('weeklyIssueModal.loading-original-post')}</p>
-        </div>
+        <DocumentSkeleton label={t('weeklyIssueModal.loading-original-post')} />
       ) : error ? (
         <div className="py-10 text-center text-label text-tertiary">{error}</div>
       ) : (

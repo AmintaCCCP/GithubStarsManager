@@ -21,6 +21,7 @@ import { useIsMobile } from '../hooks/useIsMobile';
 import { useSafeWindowVirtualizer } from '../hooks/useSafeWindowVirtualizer';
 import { useViewportMetrics } from '../hooks/useViewportMetrics';
 import { Button } from './ui/button';
+import { LazyOverlayFallback } from './ui/lazy-overlay-fallback';
 import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu';
 
@@ -585,7 +586,17 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
 
   const chatPortal = activeChatRepository && createPortal(
     <ErrorBoundary>
-      <React.Suspense fallback={<div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim backdrop-blur-xs text-label text-secondary" role="status">{t('repositoryList.opening-repository-chat')}</div>}>
+      <React.Suspense
+        fallback={
+          <LazyOverlayFallback
+            variant="sheet"
+            contentVariant="list"
+            title={t('repositoryList.opening-repository-chat')}
+            onClose={handleCloseChat}
+            onCloseAutoFocus={() => activeChatTriggerRef.current?.focus()}
+          />
+        }
+      >
         <LazyRepositoryChatSheet
           isOpen
           repository={activeChatRepository}
@@ -601,7 +612,16 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
 
   const globalHistorySheet = globalHistoryOpen ? (
     <ErrorBoundary>
-      <React.Suspense fallback={null}>
+      <React.Suspense
+        fallback={
+          <LazyOverlayFallback
+            variant="sheet"
+            contentVariant="list"
+            title={t('common:overlayLoading.loading-chat-history')}
+            onClose={() => setGlobalHistoryOpen(false)}
+          />
+        }
+      >
         <LazyGlobalChatHistorySheet
           isOpen={globalHistoryOpen}
           onClose={() => setGlobalHistoryOpen(false)}
@@ -613,7 +633,15 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
 
   const batchStarDialog = batchStarOpen ? (
     <ErrorBoundary>
-      <React.Suspense fallback={null}>
+      <React.Suspense
+        fallback={
+          <LazyOverlayFallback
+            variant="dialog"
+            title={t('common:overlayLoading.loading-batch-import')}
+            onClose={() => setBatchStarOpen(false)}
+          />
+        }
+      >
         <LazyBatchStarImportDialog isOpen onClose={() => setBatchStarOpen(false)} />
       </React.Suspense>
     </ErrorBoundary>
@@ -1070,7 +1098,18 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
       {/* Bulk Action Toolbar */}
       {showBulkToolbar && (
         <ErrorBoundary>
-          <React.Suspense fallback={null}>
+          <React.Suspense
+            fallback={
+              <LazyOverlayFallback
+                variant="toolbar"
+                title={t('common:overlayLoading.loading-bulk-actions')}
+                onClose={() => {
+                  setShowBulkToolbar(false);
+                  setSelectedRepoIds(new Set());
+                }}
+              />
+            }
+          >
             <LazyBulkActionToolbar
               selectedCount={selectedRepoIds.size}
               repositories={selectedRepositories}
@@ -1098,7 +1137,15 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
       {/* Bulk Categorize Modal */}
       {showCategorizeModal && (
         <ErrorBoundary>
-          <React.Suspense fallback={null}>
+          <React.Suspense
+            fallback={
+              <LazyOverlayFallback
+                variant="dialog"
+                title={t('common:overlayLoading.loading-bulk-categorize')}
+                onClose={() => setShowCategorizeModal(false)}
+              />
+            }
+          >
             <LazyBulkCategorizeModal
               isOpen={showCategorizeModal}
               onClose={() => setShowCategorizeModal(false)}
@@ -1111,7 +1158,15 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
 
       {showRestoreModal && (
         <ErrorBoundary>
-          <React.Suspense fallback={null}>
+          <React.Suspense
+            fallback={
+              <LazyOverlayFallback
+                variant="dialog"
+                title={t('common:overlayLoading.loading-bulk-restore')}
+                onClose={() => setShowRestoreModal(false)}
+              />
+            }
+          >
             <LazyBulkRestoreModal
               isOpen={showRestoreModal}
               onClose={() => setShowRestoreModal(false)}

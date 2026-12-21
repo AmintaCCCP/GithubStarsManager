@@ -5,6 +5,7 @@
 import { useT } from '../i18n/useT';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
+import { DocumentSkeleton } from './ui/skeleton';
 import React, { memo, useState, useCallback, useContext, useEffect, useRef, useMemo } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import ReactMarkdown, { type Components, type ExtraProps } from 'react-markdown';
@@ -1203,8 +1204,10 @@ const MarkdownRenderer: React.FC<MarkdownRendererProps> = memo(({
     };
   }, [baseUrl, headingIds, getHeadingId, renderInlineCode]);
 
+  const t = useT('app');
+
   if (!shouldRender) {
-    return <div className="h-32 flex items-center justify-center text-muted-foreground dark:text-muted-foreground/70">Loading…</div>;
+    return <DocumentSkeleton label={t('appShell.loading')} compact />;
   }
 
   return (

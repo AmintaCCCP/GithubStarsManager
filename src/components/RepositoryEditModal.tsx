@@ -2,6 +2,7 @@ import { useT } from "../i18n/useT";
 import { Textarea } from './ui/textarea';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
+import { Avatar } from './ui/avatar';
 import { Checkbox } from './ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import {
@@ -537,10 +538,11 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
       <div className="space-y-3">
         {/* Repository Summary Row */}
         <div className="flex items-center gap-3 rounded-lg bg-raised px-3.5 py-2.5 shadow-elev-0">
-          <img
+          <Avatar
             src={repository.owner.avatar_url}
             alt={repository.owner.login}
-            className="size-9 shrink-0 rounded-sm object-cover shadow-elev-0"
+            fallbackName={repository.owner.login}
+            className="size-9 rounded-sm shadow-elev-0"
           />
           <div className="min-w-0 flex-1">
             <h4 className="truncate text-label-lg font-medium text-foreground">{repository.name}</h4>

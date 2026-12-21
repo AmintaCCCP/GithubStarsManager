@@ -24,5 +24,18 @@
     "open-ai-settings": "打开 AI 设置",
     "webdav-not-configured": "请先配置并激活WebDAV服务。",
     "configure-webdav": "配置 WebDAV"
+  },
+  "overlayLoading": {
+    "close": "关闭",
+    "loading": "加载中…",
+    "loading-readme": "正在加载 README…",
+    "loading-releases": "正在加载发布版本…",
+    "loading-editor": "正在加载仓库编辑器…",
+    "loading-chat-history": "正在加载对话历史…",
+    "loading-batch-import": "正在加载批量标星导入…",
+    "loading-bulk-actions": "正在加载批量操作栏…",
+    "loading-bulk-categorize": "正在加载批量分类…",
+    "loading-bulk-restore": "正在加载批量恢复…",
+    "loading-plugin-page": "正在加载插件页面…"
   }
 }

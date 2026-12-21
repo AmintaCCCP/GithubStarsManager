@@ -24,5 +24,18 @@
     "open-ai-settings": "AI 설정 열기",
     "webdav-not-configured": "먼저 WebDAV 서비스를 구성하고 활성화해 주세요.",
     "configure-webdav": "WebDAV 설정"
+  },
+  "overlayLoading": {
+    "close": "닫기",
+    "loading": "불러오는 중…",
+    "loading-readme": "README를 불러오는 중…",
+    "loading-releases": "릴리스를 불러오는 중…",
+    "loading-editor": "저장소 편집기를 불러오는 중…",
+    "loading-chat-history": "대화 기록을 불러오는 중…",
+    "loading-batch-import": "일괄 스타 가져오기를 불러오는 중…",
+    "loading-bulk-actions": "일괄 작업 도구를 불러오는 중…",
+    "loading-bulk-categorize": "일괄 분류를 불러오는 중…",
+    "loading-bulk-restore": "일괄 복원을 불러오는 중…",
+    "loading-plugin-page": "플러그인 페이지를 불러오는 중…"
   }
 }

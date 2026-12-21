@@ -549,7 +549,7 @@ describe('RepositoryCard view modes', () => {
     const card = container.firstElementChild as HTMLElement;
 
     await user.click(screen.getByRole('button', { name: '查看 Release' }));
-    expect(await screen.findByText('Loading releases…')).toBeInTheDocument();
+    expect(await screen.findByText('正在加载发布版本…')).toBeInTheDocument();
 
     const overlay = document.querySelector('.app-dialog-overlay') as HTMLElement;
     await act(async () => {
@@ -737,7 +737,6 @@ describe('RepositoryCard view modes', () => {
     );
     await user.click(screen.getByRole('button', { name: '更多仓库操作' }));
     await user.click(await screen.findByRole('menuitem', { name: '生成仓库信息卡' }));
-    await user.keyboard('{Escape}');
 
     await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
     expect(await screen.findByRole('dialog', { name: '生成仓库信息卡' })).toBeInTheDocument();

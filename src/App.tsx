@@ -33,6 +33,7 @@ import { useAICacheMaintenance } from './hooks/useAICacheMaintenance';
 import { hasActiveSearchFilters } from './utils/repoSearch';
 import { isElectron, loadEncryptedXAuthViaDesktop } from './services/electronProxy';
 import { useT } from './i18n/useT';
+import { AppShellSkeleton, ViewContentSkeleton } from './components/ui/skeleton';
 import { matchesCategory } from './utils/categoryUtils';
 
 const loadDeferredLocaleForActiveLanguage = () => {
@@ -94,11 +95,7 @@ function readPersistedSidebarWidth(): number {
 
 const ViewLoadingFallback: React.FC = () => {
   const t = useT('app');
-  return (
-    <div className="flex min-h-[12rem] items-center justify-center bg-navigator text-foreground" role="status" aria-live="polite">
-      <div className="animate-pulse text-label font-medium text-secondary">{t('appShell.loading')}</div>
-    </div>
-  );
+  return <ViewContentSkeleton label={t('appShell.loading')} />;
 };
 
 // 懒视图只保留错误边界。Suspense 上移到 App 视图容器的外层：这样懒模块
@@ -577,13 +574,7 @@ function App() {
 
   // Show loading state while store is hydrating to ensure correct theme is applied
   if (!hasHydrated) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-navigator text-foreground">
-        <div className="animate-pulse text-label font-medium text-secondary">
-          {t('appShell.loading')}
-        </div>
-      </div>
-    );
+    return <AppShellSkeleton label={t('appShell.loading')} />;
   }
 
   if (!isAuthenticated) {

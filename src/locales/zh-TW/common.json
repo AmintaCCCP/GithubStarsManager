@@ -24,5 +24,18 @@
     "open-ai-settings": "開啟 AI 設定",
     "webdav-not-configured": "請先設定並啟用 WebDAV 服務。",
     "configure-webdav": "設定 WebDAV"
+  },
+  "overlayLoading": {
+    "close": "關閉",
+    "loading": "載入中…",
+    "loading-readme": "正在載入 README…",
+    "loading-releases": "正在載入發行版本…",
+    "loading-editor": "正在載入儲存庫編輯器…",
+    "loading-chat-history": "正在載入對話紀錄…",
+    "loading-batch-import": "正在載入批次標星匯入…",
+    "loading-bulk-actions": "正在載入批次操作列…",
+    "loading-bulk-categorize": "正在載入批次分類…",
+    "loading-bulk-restore": "正在載入批次還原…",
+    "loading-plugin-page": "正在載入外掛頁面…"
   }
 }

@@ -24,5 +24,18 @@
     "open-ai-settings": "فتح إعدادات الذكاء الاصطناعي",
     "webdav-not-configured": "يرجى إعداد وتفعيل خدمة WebDAV أولاً.",
     "configure-webdav": "إعداد WebDAV"
+  },
+  "overlayLoading": {
+    "close": "إغلاق",
+    "loading": "جارٍ التحميل…",
+    "loading-readme": "جارٍ تحميل README…",
+    "loading-releases": "جارٍ تحميل الإصدارات…",
+    "loading-editor": "جارٍ تحميل محرر المستودع…",
+    "loading-chat-history": "جارٍ تحميل سجل المحادثات…",
+    "loading-batch-import": "جارٍ تحميل الاستيراد المجمع للنجوم…",
+    "loading-bulk-actions": "جارٍ تحميل الإجراءات المجمعة…",
+    "loading-bulk-categorize": "جارٍ تحميل التصنيف المجمع…",
+    "loading-bulk-restore": "جارٍ تحميل الاستعادة المجمعة…",
+    "loading-plugin-page": "جارٍ تحميل صفحة الإضافة…"
   }
 }

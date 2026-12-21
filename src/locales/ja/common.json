@@ -24,5 +24,18 @@
     "open-ai-settings": "AI 設定を開く",
     "webdav-not-configured": "まず WebDAV サービスを構成して有効化してください。",
     "configure-webdav": "WebDAV を設定"
+  },
+  "overlayLoading": {
+    "close": "閉じる",
+    "loading": "読み込み中…",
+    "loading-readme": "README を読み込み中…",
+    "loading-releases": "リリースを読み込み中…",
+    "loading-editor": "リポジトリエディタを読み込み中…",
+    "loading-chat-history": "チャット履歴を読み込み中…",
+    "loading-batch-import": "一括スターインポートを読み込み中…",
+    "loading-bulk-actions": "一括操作バーを読み込み中…",
+    "loading-bulk-categorize": "一括カテゴリ設定を読み込み中…",
+    "loading-bulk-restore": "一括復元を読み込み中…",
+    "loading-plugin-page": "プラグインページを読み込み中…"
   }
 }

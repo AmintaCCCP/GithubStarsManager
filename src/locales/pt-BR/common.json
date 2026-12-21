@@ -24,5 +24,18 @@
     "open-ai-settings": "Abrir configurações de IA",
     "webdav-not-configured": "Configure e ative primeiro o serviço WebDAV.",
     "configure-webdav": "Configurar WebDAV"
+  },
+  "overlayLoading": {
+    "close": "Fechar",
+    "loading": "Carregando…",
+    "loading-readme": "Carregando README…",
+    "loading-releases": "Carregando lançamentos…",
+    "loading-editor": "Carregando editor do repositório…",
+    "loading-chat-history": "Carregando histórico de conversas…",
+    "loading-batch-import": "Carregando importação em lote…",
+    "loading-bulk-actions": "Carregando ações em lote…",
+    "loading-bulk-categorize": "Carregando categorização em lote…",
+    "loading-bulk-restore": "Carregando restauração em lote…",
+    "loading-plugin-page": "Carregando página do plugin…"
   }
 }

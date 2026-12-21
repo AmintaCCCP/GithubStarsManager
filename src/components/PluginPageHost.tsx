@@ -3,6 +3,7 @@ import React, { Suspense, useSyncExternalStore } from 'react';
 import { useT } from '../i18n/useT';
 import { pluginPageSession } from '../plugins/pluginPageSession';
 import { ErrorBoundary } from './ErrorBoundary';
+import { LazyOverlayFallback } from './ui/lazy-overlay-fallback';
 
 const LazyPluginPageModal = React.lazy(() =>
   import('./PluginPageModal').then((module) => ({ default: module.PluginPageModal }))
@@ -24,7 +25,15 @@ export const PluginPageHost: React.FC = () => {
   const { repository, ...page } = session;
   return (
     <ErrorBoundary>
-      <Suspense fallback={null}>
+      <Suspense
+        fallback={
+          <LazyOverlayFallback
+            variant="dialog"
+            title={t('common:overlayLoading.loading-plugin-page')}
+            onClose={() => pluginPageSession.close()}
+          />
+        }
+      >
         <LazyPluginPageModal
           {...page}
           repository={repository}

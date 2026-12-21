@@ -777,8 +777,9 @@ describe('MarkdownRenderer', () => {
 
   describe('shouldRender prop', () => {
     it('should show loading state when shouldRender is false', () => {
-      render(<MarkdownRenderer content="Test" shouldRender={false} />);
-      expect(screen.getByText('Loading…')).toBeInTheDocument();
+      const { container } = render(<MarkdownRenderer content="Test" shouldRender={false} />);
+      expect(screen.getByRole('status')).toBeInTheDocument();
+      expect(container.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0);
     });
   });
 
