@@ -130,6 +130,8 @@
     "failed-to-load-gist-details-empty": "Gist-Details konnten nicht geladen werden",
     "failed-to-delete-gist": "Gist konnte nicht gelöscht werden: {{message}}{{permissionNote}}",
     "failed-to-delete-gist-empty": "Gist konnte nicht gelöscht werden{{permissionNote}}",
-    "github-token-not-configured": "GitHub-Token nicht konfiguriert, Dateiinhalt kann nicht geladen werden"
+    "github-token-not-configured": "GitHub-Token nicht konfiguriert, Dateiinhalt kann nicht geladen werden",
+    "ai-analysis-stopped": "KI-Analyse gestoppt: {{success}} erfolgreich, {{failed}} fehlgeschlagen, {{remaining}} verbleibend",
+    "ai-search-fallback-warning": "KI-Suche fehlgeschlagen; stattdessen werden Stichwortfilter-Ergebnisse angezeigt."
   }
 }

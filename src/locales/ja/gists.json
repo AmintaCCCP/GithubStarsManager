@@ -130,6 +130,8 @@
     "failed-to-load-gist-details-empty": "Gist の詳細を取得できませんでした",
     "failed-to-delete-gist": "Gist を削除できませんでした: {{message}}{{permissionNote}}",
     "failed-to-delete-gist-empty": "Gist を削除できませんでした{{permissionNote}}",
-    "github-token-not-configured": "GitHub token が設定されていないため、ファイル内容を読み込めません"
+    "github-token-not-configured": "GitHub token が設定されていないため、ファイル内容を読み込めません",
+    "ai-analysis-stopped": "AI 分析を停止しました：成功 {{success}} 件、失敗 {{failed}} 件、残り {{remaining}} 件",
+    "ai-search-fallback-warning": "AI 検索に失敗しました。キーワード絞り込みの結果を表示しています。"
   }
 }

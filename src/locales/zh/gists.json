@@ -130,6 +130,8 @@
     "failed-to-load-gist-details-empty": "获取 Gist 详情失败",
     "failed-to-delete-gist": "删除 Gist 失败：{{message}}{{permissionNote}}",
     "failed-to-delete-gist-empty": "删除 Gist 失败{{permissionNote}}",
-    "github-token-not-configured": "未配置 GitHub token，无法加载文件内容"
+    "github-token-not-configured": "未配置 GitHub token，无法加载文件内容",
+    "ai-analysis-stopped": "AI 分析已停止：成功 {{success}} 个，失败 {{failed}} 个，剩余 {{remaining}} 个",
+    "ai-search-fallback-warning": "AI 搜索失败，已降级为关键词筛选结果。"
   }
 }

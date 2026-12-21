@@ -71,6 +71,8 @@ export const GistView: React.FC = () => {
     isRefreshing,
     isSearching,
     isAnalyzingAll,
+    analysisProgress = { current: 0, total: 0 },
+    requestStopAnalysis,
     isMutating,
     refreshGists,
     aiSearch: runAiSearch,
@@ -421,6 +423,39 @@ export const GistView: React.FC = () => {
                   {isAnalyzingAll ? <LoaderCircle className="size-3.5 animate-spin" /> : <Bot className="size-3.5" />}
                   {t('gistView.ai-analyze')}
                 </Button>
+                {isAnalyzingAll && analysisProgress.total > 0 && (
+                  <div className="flex flex-wrap items-center gap-2 rounded-md border border-subtle bg-sunken px-2.5 py-1">
+                    <div
+                      role="progressbar"
+                      aria-valuenow={analysisProgress.current}
+                      aria-valuemin={0}
+                      aria-valuemax={analysisProgress.total}
+                      className="h-1.5 w-20 overflow-hidden rounded-full bg-fill-hover sm:w-28"
+                    >
+                      <div
+                        className="h-full rounded-full bg-accent-solid transition-[width] duration-300"
+                        style={{
+                          width: `${Math.min(100, Math.round((analysisProgress.current / analysisProgress.total) * 100))}%`,
+                        }}
+                      />
+                    </div>
+                    <span className="text-label-sm text-secondary tabular-nums">
+                      {analysisProgress.current}/{analysisProgress.total} · {Math.min(100, Math.round((analysisProgress.current / analysisProgress.total) * 100))}%
+                    </span>
+                    <Button
+                      type="button"
+                      variant="danger"
+                      size="sm"
+                      onClick={() => requestStopAnalysis?.()}
+                      className="h-control-sm rounded-sm px-2 text-label-sm"
+                    >
+                      {t('repositories:repositoryList.stop')}
+                    </Button>
+                    <span className="text-label-sm text-tertiary">
+                      {t('repositories:repositoryList.foreground-keep-tab-open-hint')}
+                    </span>
+                  </div>
+                )}
                 <Button
                   type="button"
                   variant="outline"

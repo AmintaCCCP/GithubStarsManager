@@ -22,6 +22,8 @@ interface BulkActionToolbarProps {
   selectedCount: number;
   repositories: Repository[];
   allSelectedArchived?: boolean;
+  unstarProgress?: { current: number; total: number } | null;
+  onStopUnstar?: () => void;
   onSelectAll: () => void;
   onDeselectAll: () => void;
   onBulkAction: (action: string, repos: Repository[]) => Promise<void>;
@@ -155,6 +157,8 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
   selectedCount,
   repositories,
   allSelectedArchived,
+  unstarProgress,
+  onStopUnstar,
   onSelectAll,
   onDeselectAll,
   onBulkAction,
@@ -302,6 +306,11 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
   };
 
   const t = useT('app');
+  const isUnstarring = Boolean(unstarProgress && unstarProgress.total > 0);
+  const isBusy = isProcessing || isUnstarring;
+  const unstarPercent = isUnstarring && unstarProgress
+    ? Math.min(100, Math.round((unstarProgress.current / unstarProgress.total) * 100))
+    : 0;
   const isUnstarDisabledByArchive = allSelectedArchived ?? (
     repositories.length > 0 && repositories.every((repo) => isArchivedRepository(repo) === true)
   );
@@ -344,7 +353,7 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
                       variant="ghost"
                       size="sm"
                       onClick={onSelectAll}
-                      disabled={isProcessing}
+                      disabled={isBusy}
                       className="h-control-sm gap-1 rounded-sm px-2 text-label-sm text-secondary hover:text-foreground"
                     >
                       <SquareCheckBig className="size-3.5" />
@@ -364,7 +373,7 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
                       variant="ghost"
                       size="sm"
                       onClick={handleDeselectAll}
-                      disabled={isProcessing}
+                      disabled={isBusy}
                       className="h-control-sm gap-1 rounded-sm px-2 text-label-sm text-secondary hover:text-foreground"
                     >
                       <Square className="size-3.5" />
@@ -379,108 +388,149 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
             </div>
           </div>
 
-          {/* Action Buttons */}
-          <div className="-mx-1 flex items-center justify-between gap-1 overflow-x-auto px-1 pb-0.5 sm:mx-0 sm:justify-start sm:px-0 sm:pb-0">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="inline-flex shrink-0">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={unstarLabel}
-                    onClick={(e) => {
-                      if (isUnstarDisabledByArchive) return;
-                      void handleAction('unstar', e);
-                    }}
-                    disabled={isProcessing || isUnstarDisabledByArchive}
-                    className={`size-control shrink-0 rounded-md p-0 ${
-                      showConfirm === 'unstar'
-                        ? 'bg-destructive-solid text-on-destructive hover:bg-destructive-solid'
-                        : 'bg-fill-hover text-secondary hover:bg-fill-pressed hover:text-foreground'
-                    }`}
-                  >
-                    {isProcessing && showConfirm === 'unstar' ? (
-                      <LoaderCircle className="size-4 animate-spin" />
-                    ) : (
-                      <Star className="size-4" />
-                    )}
-                  </Button>
+          {/* Action Buttons or Active Unstar Progress */}
+          {isUnstarring && unstarProgress ? (
+            <div className="flex flex-wrap items-center justify-between gap-2.5 sm:justify-end">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <LoaderCircle className="size-4 shrink-0 animate-spin text-accent-text" aria-hidden="true" />
+                <span className="text-label font-medium text-foreground tabular-nums">
+                  {t('repositories:bulkActionToolbar.unstarring-progress', {
+                    current: unstarProgress.current,
+                    total: unstarProgress.total,
+                  })}
                 </span>
-              </TooltipTrigger>
-              {showConfirm !== 'unstar' && (
-                <TooltipContent side="top">
-                  {unstarLabel}
-                </TooltipContent>
-              )}
-            </Tooltip>
-
-            {STANDARD_BULK_ACTIONS.map(({ action, labelKey, Icon }) => {
-              const label = t(labelKey);
-              return (
-                <Tooltip key={action}>
-                  <TooltipTrigger asChild>
+                <div
+                  role="progressbar"
+                  aria-valuenow={unstarProgress.current}
+                  aria-valuemin={0}
+                  aria-valuemax={unstarProgress.total}
+                  className="h-1.5 w-24 overflow-hidden rounded-full bg-fill-hover sm:w-32"
+                >
+                  <div
+                    className="h-full rounded-full bg-accent-solid transition-[width] duration-300"
+                    style={{ width: `${unstarPercent}%` }}
+                  />
+                </div>
+                <span className="text-label-sm text-secondary tabular-nums">
+                  {unstarPercent}%
+                </span>
+                <span className="text-label-sm text-tertiary">
+                  {t('repositories:repositoryList.foreground-keep-tab-open-hint')}
+                </span>
+              </div>
+              <Button
+                type="button"
+                variant="danger"
+                size="sm"
+                onClick={() => onStopUnstar?.()}
+                className="h-control-sm shrink-0 rounded-sm px-2.5 text-label-sm"
+              >
+                {t('repositories:repositoryList.stop')}
+              </Button>
+            </div>
+          ) : (
+            <div className="-mx-1 flex items-center justify-between gap-1 overflow-x-auto px-1 pb-0.5 sm:mx-0 sm:justify-start sm:px-0 sm:pb-0">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex shrink-0">
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon"
-                      aria-label={label}
-                      onClick={(e) => handleAction(action, e)}
-                      disabled={isProcessing}
+                      aria-label={unstarLabel}
+                      onClick={(e) => {
+                        if (isUnstarDisabledByArchive) return;
+                        void handleAction('unstar', e);
+                      }}
+                      disabled={isBusy || isUnstarDisabledByArchive}
                       className={`size-control shrink-0 rounded-md p-0 ${
-                        showConfirm === action
-                          ? 'bg-accent-solid text-on-accent hover:bg-accent-solid'
+                        showConfirm === 'unstar'
+                          ? 'bg-destructive-solid text-on-destructive hover:bg-destructive-solid'
                           : 'bg-fill-hover text-secondary hover:bg-fill-pressed hover:text-foreground'
                       }`}
                     >
-                      {isProcessing && showConfirm === action ? (
+                      {isProcessing && showConfirm === 'unstar' ? (
                         <LoaderCircle className="size-4 animate-spin" />
                       ) : (
-                        <Icon className="size-4" />
+                        <Star className="size-4" />
                       )}
                     </Button>
-                  </TooltipTrigger>
-                  {showConfirm !== action && (
-                    <TooltipContent side="top">
-                      {label}
-                    </TooltipContent>
-                  )}
-                </Tooltip>
-              );
-            })}
+                  </span>
+                </TooltipTrigger>
+                {showConfirm !== 'unstar' && (
+                  <TooltipContent side="top">
+                    {unstarLabel}
+                  </TooltipContent>
+                )}
+              </Tooltip>
 
-            {(pluginActions.actions.length > 0 || pluginExporters.exporters.length > 0) && (
-              <PluginBulkMenu
-                actions={pluginActions.actions}
-                exporters={pluginExporters.exporters}
-                repositories={repositories}
-                language={language}
-                disabled={isProcessing}
-                onBusyChange={setIsProcessing}
-              />
-            )}
+              {STANDARD_BULK_ACTIONS.map(({ action, labelKey, Icon }) => {
+                const label = t(labelKey);
+                return (
+                  <Tooltip key={action}>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={label}
+                        onClick={(e) => handleAction(action, e)}
+                        disabled={isBusy}
+                        className={`size-control shrink-0 rounded-md p-0 ${
+                          showConfirm === action
+                            ? 'bg-accent-solid text-on-accent hover:bg-accent-solid'
+                            : 'bg-fill-hover text-secondary hover:bg-fill-pressed hover:text-foreground'
+                        }`}
+                      >
+                        {isProcessing && showConfirm === action ? (
+                          <LoaderCircle className="size-4 animate-spin" />
+                        ) : (
+                          <Icon className="size-4" />
+                        )}
+                      </Button>
+                    </TooltipTrigger>
+                    {showConfirm !== action && (
+                      <TooltipContent side="top">
+                        {label}
+                      </TooltipContent>
+                    )}
+                  </Tooltip>
+                );
+              })}
 
-            <div className="mx-1.5 hidden h-5 w-px bg-separator sm:block" />
+              {(pluginActions.actions.length > 0 || pluginExporters.exporters.length > 0) && (
+                <PluginBulkMenu
+                  actions={pluginActions.actions}
+                  exporters={pluginExporters.exporters}
+                  repositories={repositories}
+                  language={language}
+                  disabled={isBusy}
+                  onBusyChange={setIsProcessing}
+                />
+              )}
 
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t('bulkActionToolbar.close-toolbar')}
-                  onClick={handleClose}
-                  disabled={isProcessing}
-                  className="size-control shrink-0 rounded-md p-0 text-tertiary hover:text-foreground"
-                >
-                  <X className="size-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="top">
-                {t('bulkActionToolbar.close-toolbar')}
-              </TooltipContent>
-            </Tooltip>
-          </div>
+              <div className="mx-1.5 hidden h-5 w-px bg-separator sm:block" />
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={t('bulkActionToolbar.close-toolbar')}
+                    onClick={handleClose}
+                    disabled={isBusy}
+                    className="size-control shrink-0 rounded-md p-0 text-tertiary hover:text-foreground"
+                  >
+                    <X className="size-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="top">
+                  {t('bulkActionToolbar.close-toolbar')}
+                </TooltipContent>
+              </Tooltip>
+            </div>
+          )}
         </div>
       </div>
 

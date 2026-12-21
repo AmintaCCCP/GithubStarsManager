@@ -195,7 +195,8 @@
     "all-selected-archived": "所选仓库均已归档，GitHub 限制了对其的 Star/Unstar 操作。",
     "archived-repositories-skipped_one": "\n已跳过 {{count}} 个已归档仓库（GitHub 限制了对其的 Star/Unstar 操作）：\n{{repos}}",
     "archived-repositories-skipped_other": "\n已跳过 {{count}} 个已归档仓库（GitHub 限制了对其的 Star/Unstar 操作）：\n{{repos}}",
-    "failed-archived-reason": "{{repo}}（已归档，GitHub 限制 Star/Unstar）"
+    "failed-archived-reason": "{{repo}}（已归档，GitHub 限制 Star/Unstar）",
+    "bulk-unstar-stopped": "已停止批量取消 Star：成功 {{unstarred}} 个，失败 {{failed}} 个，剩余 {{remaining}} 个{{failures}}"
   },
   "useRepositoryAnalysisJob": {
     "stop-ai-analysis": "停止AI分析",
@@ -315,7 +316,8 @@
     "these-are-objective-facts-with-no-overall-score": "以上为客观事实，不含健康总分。「未知」表示尚未获得该事实。"
   },
   "bulkActionToolbar": {
-    "all-selected-archived-unstar-disabled": "所选仓库均已归档，无法取消 Star（GitHub 限制）"
+    "all-selected-archived-unstar-disabled": "所选仓库均已归档，无法取消 Star（GitHub 限制）",
+    "unstarring-progress": "正在取消 Star {{current}}/{{total}}"
   },
   "deepLink": {
     "sign-in-required": "请先登录 GitHub 后再处理此链接。",

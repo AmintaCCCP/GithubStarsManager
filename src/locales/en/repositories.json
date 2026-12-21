@@ -195,7 +195,8 @@
     "all-selected-archived": "All selected repositories are archived. GitHub restricts Star/Unstar operations on archived repositories.",
     "archived-repositories-skipped_one": "\nSkipped {{count}} archived repository (GitHub restricts Star/Unstar operations):\n{{repos}}",
     "archived-repositories-skipped_other": "\nSkipped {{count}} archived repositories (GitHub restricts Star/Unstar operations):\n{{repos}}",
-    "failed-archived-reason": "{{repo}} (archived, GitHub restricts Star/Unstar)"
+    "failed-archived-reason": "{{repo}} (archived, GitHub restricts Star/Unstar)",
+    "bulk-unstar-stopped": "Bulk unstar stopped: {{unstarred}} unstarred, {{failed}} failed, {{remaining}} remaining{{failures}}"
   },
   "useRepositoryAnalysisJob": {
     "stop-ai-analysis": "Stop AI Analysis",
@@ -315,7 +316,8 @@
     "these-are-objective-facts-with-no-overall-score": "These are objective facts with no overall score. “Unknown” means the fact has not been obtained yet."
   },
   "bulkActionToolbar": {
-    "all-selected-archived-unstar-disabled": "All selected repositories are archived and cannot be unstarred (GitHub restriction)"
+    "all-selected-archived-unstar-disabled": "All selected repositories are archived and cannot be unstarred (GitHub restriction)",
+    "unstarring-progress": "Unstarring {{current}}/{{total}}"
   },
   "deepLink": {
     "sign-in-required": "Please sign in to GitHub first to handle this link.",

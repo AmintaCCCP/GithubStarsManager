@@ -130,6 +130,8 @@
     "failed-to-load-gist-details-empty": "Failed to load gist details",
     "failed-to-delete-gist": "Failed to delete gist: {{message}}{{permissionNote}}",
     "failed-to-delete-gist-empty": "Failed to delete gist{{permissionNote}}",
-    "github-token-not-configured": "GitHub token not configured, cannot load file content"
+    "github-token-not-configured": "GitHub token not configured, cannot load file content",
+    "ai-analysis-stopped": "AI analysis stopped: {{success}} succeeded, {{failed}} failed, {{remaining}} remaining",
+    "ai-search-fallback-warning": "AI search failed; showing keyword filter results instead."
   }
 }

@@ -10,10 +10,18 @@ vi.mock('../store/useAppStore', () => ({
   useAppStore: vi.fn(),
 }));
 
+const dialogMocks = vi.hoisted(() => ({
+  toast: vi.fn(),
+  confirm: vi.fn().mockResolvedValue(true),
+  getGistForAnalysis: vi.fn(),
+  getGistContentPreview: vi.fn().mockReturnValue('preview'),
+  analyzeGist: vi.fn(),
+}));
+
 vi.mock('../hooks/useDialog', () => ({
   useDialog: () => ({
-    toast: vi.fn(),
-    confirm: vi.fn(),
+    toast: dialogMocks.toast,
+    confirm: dialogMocks.confirm,
   }),
 }));
 
@@ -25,7 +33,15 @@ vi.mock('../services/githubApiFactory', () => ({
   createGitHubApiService: () => ({
     getAllGists: vi.fn().mockResolvedValue([]),
     getAllStarredGists: vi.fn().mockResolvedValue([]),
+    getGistForAnalysis: dialogMocks.getGistForAnalysis,
+    getGistContentPreview: dialogMocks.getGistContentPreview,
   }),
+}));
+
+vi.mock('../services/aiService', () => ({
+  AIService: class {
+    analyzeGist = dialogMocks.analyzeGist;
+  },
 }));
 
 vi.mock('./GistCard', () => ({
@@ -226,6 +242,56 @@ describe('GistView sort dropdown', () => {
 
     fireEvent.keyDown(document, { key: '/' });
     expect(document.activeElement).toBe(input);
+  });
+
+  it('renders inline progress bar, percentage, keep-tab-open hint, and Stop button while batch AI analysis is running', async () => {
+    const user = userEvent.setup();
+    const secondGist: Gist = { ...sampleGist, id: 'gist-2', description: 'Second gist' };
+    storeState.language = 'en' as unknown as 'zh';
+    storeState.gists = [sampleGist, secondGist];
+    storeState.gistSearchResults = [sampleGist, secondGist];
+    storeState.aiConfigs = [{
+      id: 'ai-1',
+      name: 'OpenAI',
+      baseUrl: 'https://api.example.com/v1',
+      apiKey: 'test-key',
+      model: 'gpt-4o-mini',
+    }] as unknown as never[];
+    storeState.activeAIConfig = 'ai-1' as unknown as null;
+
+    dialogMocks.confirm.mockResolvedValue(true);
+    dialogMocks.getGistForAnalysis.mockImplementation(async (_id: string, existing: Gist) => existing);
+    dialogMocks.analyzeGist
+      .mockResolvedValueOnce('Summary 1')
+      .mockImplementationOnce((_detail: Gist, _preview: string, signal?: AbortSignal) =>
+        new Promise<string>((_resolve, reject) => {
+          signal?.addEventListener('abort', () => {
+            const abortErr = new Error('Aborted');
+            abortErr.name = 'AbortError';
+            reject(abortErr);
+          });
+        }));
+
+    render(<GistView />);
+
+    const analyzeButton = screen.getByRole('button', { name: 'AI analyze' });
+    await user.click(analyzeButton);
+
+    expect(await screen.findByText('1/2 · 50%')).toBeInTheDocument();
+    expect(screen.getByText('Runs in foreground — keep this tab open and awake')).toBeInTheDocument();
+    const progressBar = screen.getByRole('progressbar');
+    expect(progressBar).toHaveAttribute('aria-valuenow', '1');
+    expect(progressBar).toHaveAttribute('aria-valuemax', '2');
+    expect(analyzeButton).toBeDisabled();
+
+    const stopButton = screen.getByRole('button', { name: 'Stop' });
+    await user.click(stopButton);
+
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+    expect(dialogMocks.toast).toHaveBeenCalledWith(
+      'AI analysis stopped: 1 succeeded, 0 failed, 1 remaining',
+      'warning',
+    );
   });
 });
 

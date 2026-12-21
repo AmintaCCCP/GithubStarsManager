@@ -130,6 +130,8 @@
     "failed-to-load-gist-details-empty": "取得 Gist 詳情失敗",
     "failed-to-delete-gist": "刪除 Gist 失敗：{{message}}{{permissionNote}}",
     "failed-to-delete-gist-empty": "刪除 Gist 失敗{{permissionNote}}",
-    "github-token-not-configured": "未設定 GitHub token，無法載入檔案內容"
+    "github-token-not-configured": "未設定 GitHub token，無法載入檔案內容",
+    "ai-analysis-stopped": "AI 分析已停止：成功 {{success}} 個，失敗 {{failed}} 個，剩餘 {{remaining}} 個",
+    "ai-search-fallback-warning": "AI 搜尋失敗，已改為顯示關鍵字篩選結果。"
   }
 }

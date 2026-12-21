@@ -195,7 +195,8 @@
     "all-selected-archived": "선택한 저장소가 모두 보관됨 상태이며, GitHub에서 Star/Unstar 작업을 제한하고 있습니다.",
     "archived-repositories-skipped_one": "\n보관된 저장소 {{count}}개를 건너뛰었습니다 (GitHub에서 Star/Unstar 작업을 제한함):\n{{repos}}",
     "archived-repositories-skipped_other": "\n보관된 저장소 {{count}}개를 건너뛰었습니다 (GitHub에서 Star/Unstar 작업을 제한함):\n{{repos}}",
-    "failed-archived-reason": "{{repo}} (보관됨, GitHub에서 Star/Unstar 제한)"
+    "failed-archived-reason": "{{repo}} (보관됨, GitHub에서 Star/Unstar 제한)",
+    "bulk-unstar-stopped": "일괄 스타 해제가 중지되었습니다: 성공 {{unstarred}}개, 실패 {{failed}}개, 남음 {{remaining}}개{{failures}}"
   },
   "useRepositoryAnalysisJob": {
     "stop-ai-analysis": "AI 분석 중지",
@@ -315,7 +316,8 @@
     "these-are-objective-facts-with-no-overall-score": "이는 객관적 사실이며 종합 점수는 없습니다. “알 수 없음”은 아직 해당 사실을 얻지 못했음을 의미합니다."
   },
   "bulkActionToolbar": {
-    "all-selected-archived-unstar-disabled": "선택한 저장소가 모두 보관되어 Star를 취소할 수 없습니다 (GitHub 제한)"
+    "all-selected-archived-unstar-disabled": "선택한 저장소가 모두 보관되어 Star를 취소할 수 없습니다 (GitHub 제한)",
+    "unstarring-progress": "스타 해제 중 {{current}}/{{total}}"
   },
   "deepLink": {
     "sign-in-required": "이 링크를 처리하려면 먼저 GitHub에 로그인하세요.",

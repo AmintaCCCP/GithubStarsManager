@@ -195,7 +195,8 @@
     "all-selected-archived": "所選倉庫均已封存，GitHub 限制了對其的 Star/Unstar 操作。",
     "archived-repositories-skipped_one": "\n已略過 {{count}} 個已封存倉庫（GitHub 限制了對其的 Star/Unstar 操作）：\n{{repos}}",
     "archived-repositories-skipped_other": "\n已略過 {{count}} 個已封存倉庫（GitHub 限制了對其的 Star/Unstar 操作）：\n{{repos}}",
-    "failed-archived-reason": "{{repo}}（已封存，GitHub 限制 Star/Unstar）"
+    "failed-archived-reason": "{{repo}}（已封存，GitHub 限制 Star/Unstar）",
+    "bulk-unstar-stopped": "已停止批次取消星標：成功 {{unstarred}} 個，失敗 {{failed}} 個，剩餘 {{remaining}} 個{{failures}}"
   },
   "useRepositoryAnalysisJob": {
     "stop-ai-analysis": "停止AI分析",
@@ -315,7 +316,8 @@
     "these-are-objective-facts-with-no-overall-score": "以上為客觀事實，不含健康總分。「未知」表示尚未取得該事實。"
   },
   "bulkActionToolbar": {
-    "all-selected-archived-unstar-disabled": "所選倉庫均已封存，無法取消 Star（GitHub 限制）"
+    "all-selected-archived-unstar-disabled": "所選倉庫均已封存，無法取消 Star（GitHub 限制）",
+    "unstarring-progress": "正在取消星標 {{current}}/{{total}}"
   },
   "deepLink": {
     "sign-in-required": "請先登入 GitHub 後再處理此連結。",

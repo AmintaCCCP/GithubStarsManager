@@ -195,7 +195,8 @@
     "all-selected-archived": "Alle ausgewählten Repositories sind archiviert. GitHub schränkt Star/Unstar-Vorgänge für archivierte Repositories ein.",
     "archived-repositories-skipped_one": "\n{{count}} archiviertes Repository übersprungen (GitHub schränkt Star/Unstar-Vorgänge ein):\n{{repos}}",
     "archived-repositories-skipped_other": "\n{{count}} archivierte Repositories übersprungen (GitHub schränkt Star/Unstar-Vorgänge ein):\n{{repos}}",
-    "failed-archived-reason": "{{repo}} (archiviert, GitHub schränkt Star/Unstar ein)"
+    "failed-archived-reason": "{{repo}} (archiviert, GitHub schränkt Star/Unstar ein)",
+    "bulk-unstar-stopped": "Massen-Entfernen gestoppt: {{unstarred}} entfernt, {{failed}} fehlgeschlagen, {{remaining}} verbleibend{{failures}}"
   },
   "useRepositoryAnalysisJob": {
     "stop-ai-analysis": "Stoppen Sie die KI-Analyse",
@@ -315,7 +316,8 @@
     "these-are-objective-facts-with-no-overall-score": "Das sind objektive Fakten ohne Gesamtpunktzahl. „Unbekannt“ bedeutet, dass der Fakt noch nicht vorliegt."
   },
   "bulkActionToolbar": {
-    "all-selected-archived-unstar-disabled": "Alle ausgewählten Repositories sind archiviert; Star kann nicht entfernt werden (GitHub-Einschränkung)"
+    "all-selected-archived-unstar-disabled": "Alle ausgewählten Repositories sind archiviert; Star kann nicht entfernt werden (GitHub-Einschränkung)",
+    "unstarring-progress": "Sterne entfernen {{current}}/{{total}}"
   },
   "deepLink": {
     "sign-in-required": "Bitte melden Sie sich zuerst bei GitHub an, um diesen Link zu verarbeiten.",
