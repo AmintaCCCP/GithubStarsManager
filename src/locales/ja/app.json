@@ -263,7 +263,8 @@
     "reset": "リセット",
     "close-esc": "閉じる (Esc)",
     "scroll-to-zoom-drag-to-pan": "ホイールズーム・ドラッグして移動",
-    "esc-or-click-background-to-close": "Esc キーを押すか、背景をクリックして閉じます"
+    "esc-or-click-background-to-close": "Esc キーを押すか、背景をクリックして閉じます",
+    "image-preview": "画像プレビュー"
   },
   "pluginPageViewer": {
     "failed-to-load-plugin-page": "プラグインページの読み込みに失敗しました",

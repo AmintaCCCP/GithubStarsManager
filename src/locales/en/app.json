@@ -263,7 +263,8 @@
     "reset": "Reset",
     "close-esc": "Close (Esc)",
     "scroll-to-zoom-drag-to-pan": "Scroll to zoom · Drag to pan",
-    "esc-or-click-background-to-close": "Esc or click background to close"
+    "esc-or-click-background-to-close": "Esc or click background to close",
+    "image-preview": "Image preview"
   },
   "pluginPageViewer": {
     "failed-to-load-plugin-page": "Failed to load plugin page",

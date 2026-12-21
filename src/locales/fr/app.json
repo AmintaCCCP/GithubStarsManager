@@ -263,7 +263,8 @@
     "reset": "réinitialiser",
     "close-esc": "Fermer (Échap)",
     "scroll-to-zoom-drag-to-pan": "Zoom sur la molette · Faites glisser et déplacez",
-    "esc-or-click-background-to-close": "Echap ou cliquez sur l'arrière-plan pour fermer"
+    "esc-or-click-background-to-close": "Echap ou cliquez sur l'arrière-plan pour fermer",
+    "image-preview": "Aperçu de l’image"
   },
   "pluginPageViewer": {
     "failed-to-load-plugin-page": "La page du plugin n'a pas pu être chargée",

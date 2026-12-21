@@ -201,6 +201,7 @@ export default {
         modal: '50',
         dropdown: '55',
         tooltip: '60',
+        lightbox: '65',
         toast: '70',
       },
       transitionDuration: {
