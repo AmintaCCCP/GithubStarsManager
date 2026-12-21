@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MessageSquareText, Settings2, Undo2 } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useT } from '../i18n/useT';
+import { useKeepAliveViewActive } from '../hooks/useKeepAliveViewActive';
 import type { Repository } from '../types';
 import type { RepositoryChatMessage, RepositoryChatSession, ToolEvidence } from '../types/repositoryChat';
 import { useAppStore } from '../store/useAppStore';
@@ -79,8 +80,9 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
     repositoryChatSettings: state.repositoryChatSettings,
     setRepositoryChatSettings: state.setRepositoryChatSettings,
   })));
+  const isViewActive = useKeepAliveViewActive();
   const isRepositoriesViewActive = currentView === undefined || currentView === 'repositories';
-  const effectiveOpen = isOpen && isRepositoriesViewActive;
+  const effectiveOpen = isOpen && isViewActive && isRepositoriesViewActive;
   const t = useT('chat');
   const { toast } = useDialog();
   const [draft, setDraft] = useState('');
@@ -323,7 +325,7 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
   };
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!effectiveOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       const command = event.metaKey || event.ctrlKey;
       if (command && event.shiftKey && event.key.toLowerCase() === 'o') {
@@ -336,7 +338,7 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, startNewConversation]);
+  }, [effectiveOpen, startNewConversation]);
 
   const isCopyable = useMemo(() => (message: RepositoryChatMessage): boolean => (
     message.role === 'assistant'

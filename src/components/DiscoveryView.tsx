@@ -35,6 +35,7 @@ import { getDiscoveryRepoKeys } from '../utils/repositoryIdentity';
 import { buildDiscoverySearchKey, getLastSettledSearchKey, useDiscoveryActions } from '../features/discovery/hooks/useDiscoveryActions';
 import { useWebScrapeSupport } from '../hooks/useWebScrapeSupport';
 import { useSearchShortcuts } from '../hooks/useSearchShortcuts';
+import { useKeepAliveViewActive } from '../hooks/useKeepAliveViewActive';
 import { DiscoverySidebar } from './DiscoverySidebar';
 import { DiscoveryChannelMenu } from './DiscoveryChannelMenu';
 import { TrendingHistoryPanel } from '../features/discovery/components/TrendingHistoryPanel';
@@ -463,6 +464,7 @@ const DataStats: React.FC<DataStatsProps> = ({ currentCount, totalCount }) => {
 };
 
 export const DiscoveryView: React.FC = React.memo(() => {
+  const isViewActive = useKeepAliveViewActive();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const toggleDiscoveryChannel = useAppStore(state => state.toggleDiscoveryChannel);
   const { supported: scrapeSupport, settled: scrapeSupportSettled } = useWebScrapeSupport();
@@ -766,8 +768,9 @@ export const DiscoveryView: React.FC = React.memo(() => {
     }, 1500);
   }, []);
 
-  // 监听 window 滚动事件
+  // 监听 window 滚动事件（仅当前可见视图响应，隐藏的 keep-alive 视图不抢滚动状态）
   useEffect(() => {
+    if (!isViewActive) return;
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => {
       window.removeEventListener('scroll', handleScroll);
@@ -775,7 +778,7 @@ export const DiscoveryView: React.FC = React.memo(() => {
         clearTimeout(scrollTimeoutRef.current);
       }
     };
-  }, [handleScroll]);
+  }, [handleScroll, isViewActive]);
 
   const handleSearch = useCallback(() => {
     if (selectedDiscoveryChannel === 'search') {

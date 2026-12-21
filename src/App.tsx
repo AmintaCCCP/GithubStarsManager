@@ -6,6 +6,7 @@ import { RepositoryList, type MobileRepositoryAnalysisActions } from './componen
 import { CategorySidebar } from './components/CategorySidebar';
 import { WorkspacePageHeader } from './components/WorkspacePageHeader';
 import { useIsMobile } from './hooks/useIsMobile';
+import { KeepAliveViewActiveContext } from './hooks/useKeepAliveViewActive';
 
 import { DebugModeIndicator } from './components/DebugModeIndicator';
 
@@ -675,9 +676,11 @@ function App() {
               inert={!isActive ? true : undefined}
               className={isActive ? 'motion-safe:animate-fade-in' : 'hidden'}
             >
-              <Suspense fallback={<ViewLoadingFallback />}>
-                {renderView(view)}
-              </Suspense>
+              <KeepAliveViewActiveContext.Provider value={isActive}>
+                <Suspense fallback={<ViewLoadingFallback />}>
+                  {renderView(view)}
+                </Suspense>
+              </KeepAliveViewActiveContext.Provider>
             </div>
           );
         })}

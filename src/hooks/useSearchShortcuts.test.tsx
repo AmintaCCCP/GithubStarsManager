@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useSearchShortcuts } from './useSearchShortcuts';
+import { KeepAliveViewActiveContext } from './useKeepAliveViewActive';
 
 interface HarnessProps {
   onFocusSearch: () => void;
@@ -390,6 +391,31 @@ describe('useSearchShortcuts', () => {
       });
       document.dispatchEvent(filterEvent);
       expect(filterEvent.defaultPrevented).toBe(false);
+    });
+  });
+
+  describe('keep-alive view visibility', () => {
+    it('ignores shortcuts while the view is inactive and resumes once active', () => {
+      const onFocusSearch = vi.fn();
+      const onClearSearch = vi.fn();
+
+      const { rerender } = render(
+        <KeepAliveViewActiveContext.Provider value={false}>
+          <ShortcutHarness onFocusSearch={onFocusSearch} onClearSearch={onClearSearch} />
+        </KeepAliveViewActiveContext.Provider>,
+      );
+
+      fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+      expect(onFocusSearch).not.toHaveBeenCalled();
+
+      rerender(
+        <KeepAliveViewActiveContext.Provider value>
+          <ShortcutHarness onFocusSearch={onFocusSearch} onClearSearch={onClearSearch} />
+        </KeepAliveViewActiveContext.Provider>,
+      );
+
+      fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+      expect(onFocusSearch).toHaveBeenCalledTimes(1);
     });
   });
 });

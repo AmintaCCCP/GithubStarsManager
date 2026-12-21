@@ -13,7 +13,8 @@ import {
 const BackgroundAIAnalysisCard: React.FC<{
   job: AIAnalysisJobSnapshot;
   onReturn: () => void;
-}> = ({ job, onReturn }) => {
+  showReturn: boolean;
+}> = ({ job, onReturn, showReturn }) => {
   const t = useT('app');
   const { confirm } = useDialog();
 
@@ -103,13 +104,15 @@ const BackgroundAIAnalysisCard: React.FC<{
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={onReturn}
-          className="whitespace-nowrap text-label-sm font-medium text-accent-text hover:underline"
-        >
-          {returnLabel}
-        </button>
+        {showReturn && (
+          <button
+            type="button"
+            onClick={onReturn}
+            className="whitespace-nowrap text-label-sm font-medium text-accent-text hover:underline"
+          >
+            {returnLabel}
+          </button>
+        )}
       </div>
     </div>
   );
@@ -118,7 +121,9 @@ const BackgroundAIAnalysisCard: React.FC<{
 /**
  * Persistent background AI analysis status indicator rendered inside
  * FloatingOverlayDock when a repository or discovery AI job continues running
- * while the user navigates to another top-level view.
+ * while the user navigates to another top-level view. A paused discovery job
+ * stays visible on its origin view too because DiscoveryView exposes no resume
+ * control of its own.
  */
 export const BackgroundAIAnalysisIndicator: React.FC = () => {
   const { currentView, setCurrentView } = useAppStore(useShallow((state) => ({
@@ -128,7 +133,8 @@ export const BackgroundAIAnalysisIndicator: React.FC = () => {
   const jobs = useAIAnalysisJobs();
 
   const backgroundJobs = [jobs.repositories, jobs.discovery].filter(
-    (job) => job.isRunning && currentView !== job.originView,
+    (job) => job.isRunning
+      && (currentView !== job.originView || (job.kind === 'discovery' && job.isPaused)),
   );
 
   if (backgroundJobs.length === 0) return null;
@@ -140,6 +146,7 @@ export const BackgroundAIAnalysisIndicator: React.FC = () => {
           key={job.kind}
           job={job}
           onReturn={() => setCurrentView(job.originView)}
+          showReturn={currentView !== job.originView}
         />
       ))}
     </>

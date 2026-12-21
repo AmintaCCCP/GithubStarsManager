@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   confirm: vi.fn(),
   setCurrentView: vi.fn(),
   analyzeRepositoriesPipelined: vi.fn(),
+  prefetchReadmes: vi.fn(),
+  analyzeRepositories: vi.fn(),
   pause: vi.fn(),
   resume: vi.fn(),
   abort: vi.fn(),
@@ -20,6 +22,7 @@ const mocks = vi.hoisted(() => ({
 let mockStoreState = {
   currentView: 'releases' as 'repositories' | 'gists' | 'releases' | 'forks' | 'settings' | 'subscription',
   language: 'en' as const,
+  customCategories: [] as unknown[],
   setCurrentView: mocks.setCurrentView,
   setLoading: vi.fn(),
   setAnalysisProgress: vi.fn(),
@@ -45,6 +48,8 @@ vi.mock('../services/aiAnalysisOptimizer', () => ({
   AIAnalysisOptimizer: vi.fn(function AIAnalysisOptimizer() {
     return {
       analyzeRepositoriesPipelined: mocks.analyzeRepositoriesPipelined,
+      prefetchReadmes: mocks.prefetchReadmes,
+      analyzeRepositories: mocks.analyzeRepositories,
       pause: mocks.pause,
       resume: mocks.resume,
       abort: mocks.abort,
@@ -90,6 +95,7 @@ describe('BackgroundAIAnalysisIndicator', () => {
     mockStoreState = {
       currentView: 'releases',
       language: 'en',
+      customCategories: [],
       setCurrentView: mocks.setCurrentView,
       setLoading: vi.fn(),
       setAnalysisProgress: vi.fn(),
@@ -215,5 +221,73 @@ describe('BackgroundAIAnalysisIndicator', () => {
 
     expect(mocks.abort).toHaveBeenCalledTimes(1);
     expect(document.querySelector('[data-overlay-item="ai-analysis-repositories"]')).toBeNull();
+  });
+
+  it('keeps a paused discovery job visible on its origin view so it can be resumed', async () => {
+    let finishAnalysis: (() => void) | undefined;
+    mocks.prefetchReadmes.mockResolvedValue(new Map());
+    mocks.analyzeRepositories.mockImplementation(() => new Promise<void>((resolve) => {
+      finishAnalysis = resolve;
+    }));
+
+    mockStoreState.currentView = 'releases';
+    const { rerender } = render(
+      <FloatingOverlayDock>
+        <BackgroundAIAnalysisIndicator />
+      </FloatingOverlayDock>,
+    );
+
+    let jobPromise!: Promise<void>;
+    act(() => {
+      jobPromise = aiAnalysisJobController.runDiscoveryJob({
+        githubToken: 'token-1',
+        aiConfigs: [{
+          id: 'cfg-1',
+          name: 'OpenAI',
+          baseUrl: 'https://api.example.com/v1',
+          apiKey: 'secret',
+          model: 'gpt-4o-mini',
+          isActive: true,
+        }],
+        activeAIConfig: 'cfg-1',
+        language: 'en',
+        selectedDiscoveryChannel: 'trending',
+        discoveryPlatform: 'All',
+        discoveryRepos: {
+          trending: [{
+            ...sampleRepo(1, 'facebook/react'),
+            rank: 1,
+            channel: 'trending',
+            platform: 'All',
+          }],
+        },
+        updateDiscoveryRepo: vi.fn(),
+        setAnalysisProgress: vi.fn(),
+        toast: mocks.toast,
+        tDiscovery: (key: string) => key,
+      });
+    });
+
+    await waitFor(() => expect(document.querySelector('[data-overlay-item="ai-analysis-discovery"]')).not.toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    expect(mocks.pause).toHaveBeenCalledTimes(1);
+
+    mockStoreState.currentView = 'subscription';
+    rerender(
+      <FloatingOverlayDock>
+        <BackgroundAIAnalysisIndicator />
+      </FloatingOverlayDock>,
+    );
+    expect(document.querySelector('[data-overlay-item="ai-analysis-discovery"]')).not.toBeNull();
+    expect(screen.queryByRole('button', { name: /Return to/ })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
+    expect(mocks.resume).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(document.querySelector('[data-overlay-item="ai-analysis-discovery"]')).toBeNull());
+
+    finishAnalysis?.();
+    await act(async () => {
+      await jobPromise;
+    });
   });
 });
