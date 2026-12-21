@@ -1,6 +1,7 @@
 import type { EmbeddingConfig, Repository } from '../types';
 import { logger } from './logger';
 import { NO_LICENSE_SENTINEL, normalizeLicense } from '../utils/licenseFilter';
+import { isAbortError } from '../utils/abortUtils';
 
 export interface CrossEncoderResult {
   id: string;
@@ -9,15 +10,6 @@ export interface CrossEncoderResult {
 }
 
 const RERANK_MODEL = 'BAAI/bge-reranker-v2-m3';
-
-function isAbortError(error: unknown): boolean {
-  return Boolean(
-    error
-    && typeof error === 'object'
-    && 'name' in error
-    && (error as { name?: unknown }).name === 'AbortError',
-  );
-}
 
 /** Derive a small, non-persisted repository kind from existing local metadata. */
 export function deriveRepoKind(repo: Repository): string {

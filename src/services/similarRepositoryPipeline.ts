@@ -1,4 +1,5 @@
 import type { EmbeddingConfig, Repository, VectorSearchConfig } from '../types';
+import { createAbortError } from '../utils/abortUtils';
 import { AIService, isAbortError } from './aiService';
 import {
   buildCrossEncoderDocument,
@@ -76,10 +77,6 @@ export interface SimilarRepositoryPipelineResult {
     fallback: 'none' | 'cross-encoder' | 'fusion' | 'empty-guard';
     timingsMs: Record<string, number>;
   };
-}
-
-function abortError(): DOMException {
-  return new DOMException('Similar repository search aborted', 'AbortError');
 }
 
 function uniqueStrings(values: string[], limit: number, lowercase = false): string[] {
@@ -319,7 +316,7 @@ export async function runSimilarRepositoryPipeline(
   options: RunSimilarRepositoryPipelineOptions,
 ): Promise<SimilarRepositoryPipelineResult> {
   const { source, repositories, vectorConfig, signal } = options;
-  if (signal.aborted) throw abortError();
+  if (signal.aborted) throw createAbortError('Similar repository search aborted');
 
   const timingsMs: Record<string, number> = {};
   const threshold = vectorConfig.searchThreshold ?? 0.35;
@@ -344,14 +341,14 @@ export async function runSimilarRepositoryPipeline(
         readmeUsed = Boolean(readme);
         if (timedOut) logger.warn('vector-search', 'Source README fetch timed out; using metadata');
       } catch (error) {
-        if (isAbortError(error) || signal.aborted) throw abortError();
+        if (isAbortError(error) || signal.aborted) throw createAbortError('Similar repository search aborted');
         logger.warn('vector-search', 'Source README fetch failed; using metadata', { error });
       } finally {
         timingsMs.readme = Date.now() - started;
       }
     }
   }
-  if (signal.aborted) throw abortError();
+  if (signal.aborted) throw createAbortError('Similar repository search aborted');
 
   const exactText = buildEmbeddingText(
     source,
@@ -399,7 +396,7 @@ export async function runSimilarRepositoryPipeline(
       }
       return { matches, success: true };
     } catch (error) {
-      if (isAbortError(error) || signal.aborted) throw abortError();
+      if (isAbortError(error) || signal.aborted) throw createAbortError('Similar repository search aborted');
       logger.warn('vector-search', `${prefix} dense recall failed, continuing`, { error });
       return { matches: [], success: false, error: safeErrorMessage(error) };
     }
@@ -424,7 +421,7 @@ export async function runSimilarRepositoryPipeline(
         null,
         () => logger.warn('vector-search', 'Similar source analysis timed out; using local profile'),
       ).catch(error => {
-        if (isAbortError(error) || signal.aborted) throw abortError();
+        if (isAbortError(error) || signal.aborted) throw createAbortError('Similar repository search aborted');
         logger.warn('vector-search', 'Similar source analysis failed; using local profile', { error });
         return null;
       })
@@ -444,7 +441,7 @@ export async function runSimilarRepositoryPipeline(
     ? recallDense(profile.idealDescription, 'profile')
     : Promise.resolve<DenseOutcome>({ matches: [], success: false });
   const [exactOutcome, profileOutcome] = await Promise.all([exactPromise, profilePromise]);
-  if (signal.aborted) throw abortError();
+  if (signal.aborted) throw createAbortError('Similar repository search aborted');
 
   const eligibleRepositories = buildEligibleRepositories(repositories, source);
   const repoById = new Map(eligibleRepositories.map(repo => [String(repo.id), repo]));

@@ -30,6 +30,7 @@
 
 import type { LogEntry, LogLevel } from './logger';
 import { sanitizeForLog, redactInline } from '../utils/logSanitizer';
+import { isAbortError } from '../utils/abortUtils';
 
 const MAX_NETWORK_ENTRIES = 1000;
 const REQUEST_BODY_PREVIEW_LENGTH = 8 * 1024;
@@ -247,10 +248,9 @@ function errorNameOf(error: unknown): string | undefined {
   return typeof name === 'string' && name ? name : undefined;
 }
 
-function isAbortError(error: unknown): boolean {
-  const name = errorNameOf(error);
-  return name === 'AbortError'
-    || (typeof DOMException !== 'undefined' && error instanceof DOMException && name === 'TimeoutError');
+function isAbortOrTimeoutError(error: unknown): boolean {
+  return isAbortError(error)
+    || (typeof DOMException !== 'undefined' && error instanceof DOMException && errorNameOf(error) === 'TimeoutError');
 }
 
 function recordEntry(level: LogLevel, message: string, data: Record<string, unknown>): void {
@@ -356,7 +356,7 @@ export function installFetchCapture(options?: { isDebugMode?: () => boolean }): 
       dispatchCompletion(response, meta, debug);
       return response;
     } catch (error) {
-      const aborted = isAbortError(error);
+      const aborted = isAbortOrTimeoutError(error);
       const errorName = errorNameOf(error);
       // 错误名也是自由文本（自定义 Error 子类可携带任意 name）：写日志前先做
       // 整值脱敏（长令牌形态的 name 只有整值规则能识别），再行内脱敏并限长。

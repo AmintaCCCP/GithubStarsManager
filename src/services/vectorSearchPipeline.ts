@@ -1,4 +1,5 @@
 import type { EmbeddingConfig, Repository, VectorSearchConfig } from '../types';
+import { createAbortError } from '../utils/abortUtils';
 import { AIService, isAbortError } from './aiService';
 import type { EmbeddingClient, VectorQueryResult, VectorSearchService } from './vectorSearchService';
 import {
@@ -114,10 +115,6 @@ function finiteScore(value: number): number {
   return Number.isFinite(value) ? value : 0;
 }
 
-function abortError(): DOMException {
-  return new DOMException('Search aborted', 'AbortError');
-}
-
 export function withBudget<T>(
   task: (stageSignal: AbortSignal) => Promise<T>,
   timeoutMs: number,
@@ -125,7 +122,7 @@ export function withBudget<T>(
   timeoutValue: T,
   onTimeout?: () => void,
 ): Promise<T> {
-  if (outerSignal.aborted) return Promise.reject(abortError());
+  if (outerSignal.aborted) return Promise.reject(createAbortError('Search aborted'));
 
   return new Promise<T>((resolve, reject) => {
     const controller = new AbortController();
@@ -142,7 +139,7 @@ export function withBudget<T>(
     };
     const onOuterAbort = () => {
       controller.abort();
-      settle(() => reject(abortError()));
+      settle(() => reject(createAbortError('Search aborted')));
     };
     const timer = setTimeout(() => {
       controller.abort();
@@ -566,7 +563,7 @@ export async function finishRankedCandidates(
     llmStatus = graded?.status ?? 'invalid';
   }
   timingsMs.llm = Date.now() - llmStarted;
-  if (signal.aborted) throw abortError();
+  if (signal.aborted) throw createAbortError('Search aborted');
 
   const candidates = chooseFinalOrder({
     ceOrdered,
@@ -782,7 +779,7 @@ export async function runVectorSearchPipeline(
     rawDensePromise,
     idealDensePromise,
   ]);
-  if (signal.aborted) throw abortError();
+  if (signal.aborted) throw createAbortError('Search aborted');
 
   options.onPhase?.('recalling');
   const repoById = buildRepoIndex(repositories);

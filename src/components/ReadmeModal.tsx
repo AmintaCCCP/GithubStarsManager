@@ -12,6 +12,7 @@ import { useAppStore } from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { useReadmeFetch, pickReadmeCandidate } from '../hooks/useReadmeFetch';
 import { buildReadmeVariants, DEFAULT_README_VARIANT, type ReadmeVariant } from '../utils/readmeVariants';
+import { isAbortError } from '../utils/abortUtils';
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
 
 interface TocItem {
@@ -46,10 +47,6 @@ const getDefaultReadmeVariant = (language: AppLanguage): ReadmeVariant => ({
   ...DEFAULT_README_VARIANT,
   label: i18n.getFixedT(language, 'app')('readmeModal.default-readme'),
 });
-
-const isAbortError = (error: unknown, signal?: AbortSignal): boolean => {
-  return Boolean(signal?.aborted || (error as { name?: string })?.name === 'AbortError');
-};
 
 export const ReadmeModal: React.FC<ReadmeModalProps> = ({
   isOpen,

@@ -1,6 +1,6 @@
 import { logger } from './logger';
 import { getProfileHeader } from './profileStorage';
-import { createCombinedAbortController } from '../utils/abortUtils';
+import { createCombinedAbortController, isAbortError } from '../utils/abortUtils';
 
 const GITHUB_GRAPHQL_ENDPOINT = 'https://api.github.com/graphql';
 
@@ -30,7 +30,6 @@ export async function mapPool<T, R>(
   let nextIndex = 0;
   let failed = false;
   let firstError: unknown;
-  const isAbortError = (err: unknown) => err instanceof Error && err.name === 'AbortError';
   const recordError = (err: unknown) => {
     if (!failed) {
       failed = true;

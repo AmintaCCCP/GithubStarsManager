@@ -7,10 +7,7 @@ import { backend } from '../services/backendAdapter';
 import { shouldBypassBackend } from '../services/routeMode';
 import { useAppStore } from '../store/useAppStore';
 import type { GitHubReadmeCandidateItem, ReadmeVariant } from '../utils/readmeVariants';
-
-const isAbortError = (error: unknown, signal?: AbortSignal): boolean => {
-  return Boolean(signal?.aborted || (error as { name?: string })?.name === 'AbortError');
-};
+import { isAbortError } from '../utils/abortUtils';
 
 // controller 被 hook 自身 abort（被新请求取代或 cancel()）时，以 AbortError 命名的错误
 // 拒绝，调用方据此丢弃过期结果且不动 loading 态——等价于原先 View 持有 signal 的

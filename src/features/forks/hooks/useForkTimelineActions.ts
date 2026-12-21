@@ -15,6 +15,7 @@ import { createGitHubApiService } from '../../../services/githubApiFactory';
 import { logger } from '../../../services/logger';
 import { useDialog } from '../../../hooks/useDialog';
 import { useAuthSessionGeneration, type AuthSessionGeneration } from '../../../hooks/useAuthSessionGeneration';
+import { isAbortError } from '../../../utils/abortUtils';
 import {
   createFailedForkResult,
   createSyncedForkResult,
@@ -54,12 +55,6 @@ const isSameGitHubLogin = (left?: string | null, right?: string | null): boolean
 
 const matchesOwnerLogins = (login: string, owners: Iterable<string>): boolean =>
   [...owners].some(owner => isSameGitHubLogin(login, owner));
-
-const isAbortError = (error: unknown, signal?: AbortSignal): boolean =>
-  Boolean(
-    signal?.aborted ||
-    (error instanceof Error && (error.name === 'AbortError' || error.message === 'Aborted')),
-  );
 
 /** Owns ForkTimeline's remote GitHub workflows while the view remains presentational. */
 export const useForkTimelineActions = () => {

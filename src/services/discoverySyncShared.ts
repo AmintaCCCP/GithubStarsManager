@@ -10,6 +10,7 @@
  */
 
 import type { WeeklySyncStatus } from '../types';
+import { isAbortError } from '../utils/abortUtils';
 import { logger } from './logger';
 import type { GitHubApiService, GitHubRepoDetailRead } from './githubApi';
 
@@ -53,9 +54,7 @@ export interface ExclusiveSyncRunner {
 export const sleep = (ms: number): Promise<void> =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-export const isAbortError = (error: unknown): boolean =>
-  (error instanceof Error && (error.name === 'AbortError' || error.message === 'Aborted')) ||
-  (typeof DOMException !== 'undefined' && error instanceof DOMException && error.name === 'AbortError');
+export { isAbortError };
 
 export const isRateLimitError = (error: unknown): boolean =>
   error instanceof Error && error.message.startsWith('GitHub API rate limit exceeded');
