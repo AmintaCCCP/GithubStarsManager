@@ -41,6 +41,7 @@ import { WorkspacePageHeader } from './WorkspacePageHeader';
 import { ContextSidebarBody } from './ContextSidebarBody';
 import { useSafeWindowVirtualizer } from '../hooks/useSafeWindowVirtualizer';
 import { useViewportMetrics } from '../hooks/useViewportMetrics';
+import { useSearchShortcuts } from '../hooks/useSearchShortcuts';
 
 const ESTIMATED_GIST_ROW_HEIGHT = 128;
 const GIST_LIST_OVERSCAN = 4;
@@ -86,11 +87,23 @@ export const GistView: React.FC = () => {
   const [scrollMargin, setScrollMargin] = useState(0);
   const t = useT('gists');
   const [query, setQuery] = useState(gistSearchFilters.query);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [detailGist, setDetailGist] = useState<Gist | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [editingGist, setEditingGist] = useState<Gist | null>(null);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const detailRequestSeqRef = useRef(0);
+
+  useSearchShortcuts({
+    inputRef: searchInputRef,
+    onFocusSearch: () => {
+      searchInputRef.current?.focus();
+    },
+    onClearSearch: () => {
+      setQuery('');
+      setGistSearchFilters({ query: '' });
+    },
+  });
 
   const categoryItems = useMemo(() => ({
     all: getGistCategoryItems('all', gists, starredGists, user?.login),
@@ -356,6 +369,7 @@ export const GistView: React.FC = () => {
               <div className="relative min-w-0 flex-1">
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-tertiary" />
                 <Input
+                  ref={searchInputRef}
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   onKeyDown={(event) => {

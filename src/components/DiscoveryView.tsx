@@ -33,6 +33,7 @@ import { useAppStore } from '../store/useAppStore';
 import { getDiscoveryRepoKeys } from '../utils/repositoryIdentity';
 import { buildDiscoverySearchKey, getLastSettledSearchKey, useDiscoveryActions } from '../features/discovery/hooks/useDiscoveryActions';
 import { useWebScrapeSupport } from '../hooks/useWebScrapeSupport';
+import { useSearchShortcuts } from '../hooks/useSearchShortcuts';
 import { DiscoverySidebar } from './DiscoverySidebar';
 import { DiscoveryChannelMenu } from './DiscoveryChannelMenu';
 import { TrendingHistoryPanel } from '../features/discovery/components/TrendingHistoryPanel';
@@ -518,6 +519,19 @@ export const DiscoveryView: React.FC = React.memo(() => {
   } = useDiscoveryActions(scrollContainerRef);
 
   const [searchInput, setSearchInput] = useState(discoverySearchQuery);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useSearchShortcuts({
+    inputRef: searchInputRef,
+    enabled: selectedDiscoveryChannel === 'search',
+    onFocusSearch: () => {
+      searchInputRef.current?.focus();
+    },
+    onClearSearch: () => {
+      setSearchInput('');
+      setDiscoverySearchQuery('');
+    },
+  });
   
   const sidebarRef = useRef<HTMLDivElement>(null);
   // X 推文频道：关注列表设置弹窗
@@ -1108,13 +1122,16 @@ export const DiscoveryView: React.FC = React.memo(() => {
                   <div className="flex-1 relative">
                     <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-tertiary" />
                     <Input
+                      ref={searchInputRef}
                       type="text"
                       aria-label={discoverySearchMode === 'semantic'
                         ? t('discoveryView.search-mode-semantic-placeholder')
                         : t('discoveryView.search-repositories')}
                       value={searchInput}
                       onChange={(e) => setSearchInput(e.target.value)}
-                      onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.nativeEvent.isComposing) handleSearch();
+                      }}
                       placeholder={discoverySearchMode === 'semantic'
                         ? t('discoveryView.search-mode-semantic-placeholder')
                         : t('discoveryView.search-repositories-2')}

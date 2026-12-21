@@ -3,7 +3,7 @@ import { Input } from './ui/input';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import { PaginationBar } from './ui/PaginationBar';
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   Package,
   Search,
@@ -36,6 +36,7 @@ import { Modal } from './Modal';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { WorkspacePageHeader } from './WorkspacePageHeader';
 import { ContextSidebarBody } from './ContextSidebarBody';
+import { useSearchShortcuts } from '../hooks/useSearchShortcuts';
 
 type ForkSyncFilter = 'all' | ForkSidebarBucket;
 
@@ -83,7 +84,19 @@ export const ForkTimeline: React.FC = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(20);
   const [forkSyncFilter, setForkSyncFilter] = useState<ForkSyncFilter>('all');
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const searchQuery = forkSearchQuery;
+
+  useSearchShortcuts({
+    inputRef: searchInputRef,
+    onFocusSearch: () => {
+      searchInputRef.current?.focus();
+    },
+    onClearSearch: () => {
+      setForkSearchQuery('');
+      setCurrentPage(1);
+    },
+  });
   const isForkUnread = (forkId: number) => !readForks.has(forkId);
   const handleForkOwnerSelection = (ownerLogin: string) => {
     handleForkOwnerChange(ownerLogin);
@@ -366,6 +379,7 @@ export const ForkTimeline: React.FC = () => {
             <div className="relative min-w-0 flex-1">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-tertiary" />
               <Input
+                ref={searchInputRef}
                 type="text"
                 aria-label={t('forkTimeline.search-forks')}
                 placeholder={t('forkTimeline.search-forks-2')}

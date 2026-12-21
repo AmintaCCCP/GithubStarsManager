@@ -321,6 +321,28 @@ describe('SettingsPanel search and mobile section picker', () => {
     expect(pickerTrigger.textContent).toContain('通用');
     expect(pickerTrigger.textContent).toContain('应用');
   });
+
+  it('supports Ctrl+K, /, and scoped Escape search shortcuts on desktop', () => {
+    render(<SettingsPanel isOpen />);
+
+    const searchInputs = screen.getAllByRole('searchbox', { name: '搜索设置' }) as HTMLInputElement[];
+    const desktopSearch = searchInputs[0];
+
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+    expect(document.activeElement).toBe(desktopSearch);
+
+    fireEvent.change(desktopSearch, { target: { value: 'backup' } });
+    expect(desktopSearch.value).toBe('backup');
+
+    fireEvent.keyDown(desktopSearch, { key: 'Escape' });
+    expect(desktopSearch.value).toBe('');
+
+    fireEvent.keyDown(desktopSearch, { key: 'Escape' });
+    expect(document.activeElement).not.toBe(desktopSearch);
+
+    fireEvent.keyDown(document, { key: '/' });
+    expect(document.activeElement).toBe(desktopSearch);
+  });
 });
 
 describe('SettingsPanel legacy tab routing, pending tab and event navigation', () => {

@@ -139,4 +139,25 @@ describe('CodeSearchView', () => {
     // 旧结果保留可见
     expect(screen.getByRole('link', { name: 'facebook/react' })).toBeInTheDocument();
   });
+
+  it('supports Ctrl+K, /, and scoped Escape search shortcuts', () => {
+    render(<CodeSearchView />);
+    const input = screen.getByLabelText('代码搜索关键词') as HTMLInputElement;
+
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+    expect(document.activeElement).toBe(input);
+
+    fireEvent.change(input, { target: { value: 'hello' } });
+    expect(input.value).toBe('hello');
+
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(input.value).toBe('');
+
+    // Second Escape on empty input blurs it
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(document.activeElement).not.toBe(input);
+
+    fireEvent.keyDown(document, { key: '/' });
+    expect(document.activeElement).toBe(input);
+  });
 });

@@ -1,5 +1,5 @@
 import { useT } from '../i18n/useT';
-import React, { Suspense, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { Suspense, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   Settings,
   Globe,
@@ -60,6 +60,8 @@ import { useUnindexedRepoCount } from '../features/settings/hooks/useUnindexedRe
 import { ErrorBoundary } from './ErrorBoundary';
 import { GeneralPanel } from './settings/GeneralPanel';
 import type { DataManagementSubSection } from './settings/data-management/types';
+import { useIsMobile } from '../hooks/useIsMobile';
+import { useSearchShortcuts } from '../hooks/useSearchShortcuts';
 import {
   buildSettingsSearchIndex,
   filterSettingsSearchEntries,
@@ -151,6 +153,7 @@ interface SettingsPanelProps {
 }
 
 interface SettingsSearchInputProps {
+  inputRef?: React.RefObject<HTMLInputElement | null>;
   value: string;
   onChange: (value: string) => void;
   onSubmitFirst: () => void;
@@ -173,6 +176,7 @@ const resolveAvailableSettingsTarget = (
 };
 
 const SettingsSearchInput: React.FC<SettingsSearchInputProps> = ({
+  inputRef,
   value,
   onChange,
   onSubmitFirst,
@@ -187,16 +191,14 @@ const SettingsSearchInput: React.FC<SettingsSearchInputProps> = ({
       className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-tertiary"
     />
     <Input
+      ref={inputRef}
       type="search"
       value={value}
       onChange={(event) => onChange(event.target.value)}
       onKeyDown={(event) => {
-        if (event.key === 'Enter') {
+        if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
           event.preventDefault();
           onSubmitFirst();
-        } else if (event.key === 'Escape' && value) {
-          event.preventDefault();
-          onChange('');
         }
       }}
       placeholder={placeholder}
@@ -220,6 +222,7 @@ interface MobileSettingsNavProps {
   groups: SettingsSectionGroup[];
   activeSectionItem: ConsolidatedSectionItem;
   onSelectSection: (sectionId: ConsolidatedSettingsSectionId) => void;
+  searchInputRef?: React.RefObject<HTMLInputElement | null>;
   searchQuery: string;
   onSearchChange: (value: string) => void;
   searchResults: SettingsSearchEntry[];
@@ -235,6 +238,7 @@ const MobileSettingsNav: React.FC<MobileSettingsNavProps> = ({
   groups,
   activeSectionItem,
   onSelectSection,
+  searchInputRef,
   searchQuery,
   onSearchChange,
   searchResults,
@@ -250,6 +254,7 @@ const MobileSettingsNav: React.FC<MobileSettingsNavProps> = ({
   return (
     <div className="w-full space-y-2.5 border-b border-subtle bg-navigator/95 px-4 py-3 backdrop-blur-sm">
       <SettingsSearchInput
+        inputRef={searchInputRef}
         value={searchQuery}
         onChange={onSearchChange}
         onSubmitFirst={() => {
@@ -375,6 +380,10 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   })));
 
   const t = useT('app');
+  const isMobile = useIsMobile();
+  const desktopSearchInputRef = useRef<HTMLInputElement>(null);
+  const mobileSearchInputRef = useRef<HTMLInputElement>(null);
+  const activeSearchInputRef = isMobile ? mobileSearchInputRef : desktopSearchInputRef;
   const backendAvailable = useBackendAvailability();
   const electronMode = isElectron();
   const showNetwork = electronMode || backendAvailable;
@@ -734,6 +743,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   const renderDesktopSearch = () => (
     <div className="shrink-0 px-3 pb-2 pt-1">
       <SettingsSearchInput
+        inputRef={desktopSearchInputRef}
         value={searchQuery}
         onChange={setSearchQuery}
         onSubmitFirst={() => {
@@ -945,12 +955,24 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     );
   };
 
+  useSearchShortcuts({
+    inputRef: activeSearchInputRef,
+    enabled: isOpen,
+    onFocusSearch: () => {
+      activeSearchInputRef.current?.focus();
+    },
+    onClearSearch: () => {
+      setSearchQuery('');
+    },
+  });
+
   if (!isOpen && !isModal) return null;
 
   const mobileNavProps: MobileSettingsNavProps = {
     groups: allSectionGroups,
     activeSectionItem: resolvedActiveSectionItem,
     onSelectSection: handleSelectSection,
+    searchInputRef: mobileSearchInputRef,
     searchQuery,
     onSearchChange: setSearchQuery,
     searchResults,
