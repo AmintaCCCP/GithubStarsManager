@@ -513,22 +513,6 @@ export const isRepositoryTrackedInIndex = (
     || (index.customEnabled && index.customKeys.has(key));
 };
 
-export const getActiveReleaseSourcesForRepository = (
-  repo: Pick<Repository, 'id' | 'full_name'>,
-  state: {
-    releaseSubscriptions: Set<number> | number[];
-    releaseSourceSettings?: ReleaseSourceSettings;
-  },
-): ReleaseSourceId[] => getActiveReleaseSourcesFromIndex(repo, getCachedActiveReleaseSourceIndex(state));
-
-export const isRepositoryTrackedForReleases = (
-  repo: Pick<Repository, 'id' | 'full_name'>,
-  state: {
-    releaseSubscriptions: Set<number> | number[];
-    releaseSourceSettings?: ReleaseSourceSettings;
-  },
-): boolean => isRepositoryTrackedInIndex(repo, getCachedActiveReleaseSourceIndex(state));
-
 export const formatReleaseSourceLabels = (
   sources: ReleaseSourceId[],
   language: AppLanguage,

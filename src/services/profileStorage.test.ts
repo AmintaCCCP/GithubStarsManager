@@ -8,7 +8,6 @@ import {
   PROFILES_REGISTRY_KEY,
   clearPendingSeed,
   clearProfileLocalStorage,
-  consumePendingSeed,
   findConflictingVectorProfile,
   flushProfileRegistryWrites,
   findConflictingWebdavProfile,
@@ -28,7 +27,6 @@ import {
   syncActiveProfileMetadata,
   upsertProfile,
   writePendingSeed,
-  writeProfiles,
 } from './profileStorage';
 import { DB_NAME } from './indexedDbStorage';
 import { appPersistenceOptions } from '../store/persistence/options';
@@ -190,20 +188,22 @@ describe('profileStorage', () => {
         },
       });
 
-      // Wrong profile does not consume
-      expect(consumePendingSeed('default')).toBeNull();
+      // Wrong profile does not read or clear
+      expect(readPendingSeed('default')).toBeNull();
+      clearPendingSeed('default');
       expect(localStorage.getItem(PENDING_SEED_KEY)).not.toBeNull();
 
-      // Matching profile consumes and deletes
-      const seed = consumePendingSeed('p_222');
+      // Matching profile reads and clears
+      const seed = readPendingSeed('p_222');
       expect(seed).not.toBeNull();
       expect(seed?.user.login).toBe('bob');
       expect(seed?.githubToken).toBe('test-token-bob');
       expect(seed?.copiedSettings).toEqual({ language: 'ja' });
+      clearPendingSeed('p_222');
       expect(localStorage.getItem(PENDING_SEED_KEY)).toBeNull();
 
       // Second read returns null
-      expect(consumePendingSeed('p_222')).toBeNull();
+      expect(readPendingSeed('p_222')).toBeNull();
     });
   });
 
@@ -254,7 +254,10 @@ describe('profileStorage', () => {
 
         upsertProfile({ id: 'p_333', login: 'carol' });
         // Another tab updates the registry while our locked write is queued.
-        writeProfiles([{ id: 'p_222', login: 'bob-updated' }]);
+        localStorage.setItem(
+          PROFILES_REGISTRY_KEY,
+          JSON.stringify([{ id: 'p_222', login: 'bob-updated' }]),
+        );
 
         await flushProfileRegistryWrites();
         expect(requestLock).toHaveBeenCalledTimes(1);
@@ -358,10 +361,13 @@ describe('profileStorage', () => {
     });
 
     it('isolates clearProfileLocalStorage so other profiles and global keys survive', () => {
-      writeProfiles([
-        { id: 'default', login: 'alice' },
-        { id: 'p_222', login: 'bob' },
-      ]);
+      localStorage.setItem(
+        PROFILES_REGISTRY_KEY,
+        JSON.stringify([
+          { id: 'default', login: 'alice' },
+          { id: 'p_222', login: 'bob' },
+        ]),
+      );
       localStorage.setItem(ACTIVE_PROFILE_KEY, 'default');
       localStorage.setItem('github-stars-manager-backend-url', 'https://backend.example.com/api');
 

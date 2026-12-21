@@ -246,21 +246,3 @@ export function resolveRepositoryPlatformsFromIndex(
   };
   return detected.sort((a, b) => order(a) - order(b));
 }
-
-/**
- * 汇总 P1+P2 信号并按展示顺序输出确定性平台列表。
- * 只统计 `release.repository.id === repository.id` 的 release——调用方
- * （useRepositoryPlatforms）传入的是全局 releases 数组，若不过滤，
- * 其它仓库的资产信号会串台到当前仓库的平台列表。
- * 信号总分达到 PLATFORM_DISPLAY_THRESHOLD 的平台才入选；
- * 没有任何平台达标时回退 ai_platforms（保持旧行为）。
- */
-export function resolveRepositoryPlatforms(
-  repository: Pick<Repository, 'id' | 'topics' | 'description' | 'language' | 'ai_platforms'>,
-  releases: Array<Pick<Release, 'repository' | 'assets' | 'published_at'>>,
-): string[] {
-  return resolveRepositoryPlatformsFromIndex(
-    repository,
-    getCachedReleasePlatformIndex(releases),
-  );
-}

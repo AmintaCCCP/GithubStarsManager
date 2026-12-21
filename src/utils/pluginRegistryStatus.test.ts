@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  assessInstalledPlugins,
   comparePluginVersions,
+  findPluginRemoval,
   pickInstallableEntry,
 } from './pluginRegistryStatus';
-import type { PluginRegistry, PluginRegistryEntry } from '../services/pluginRegistryService';
+import type { PluginRegistryEntry, PluginRemovalEntry } from '../services/pluginRegistryService';
 
 const entry = (overrides: Partial<PluginRegistryEntry> = {}): PluginRegistryEntry => ({
   id: 'com.example.health',
@@ -17,15 +17,6 @@ const entry = (overrides: Partial<PluginRegistryEntry> = {}): PluginRegistryEntr
   networkTargets: [],
   dataUsage: '只读本地仓库元数据，不外发。',
   review: { status: 'approved', date: '2026-09-21', commit: 'b'.repeat(40) },
-  ...overrides,
-});
-
-const registry = (overrides: Partial<PluginRegistry> = {}): PluginRegistry => ({
-  fetchedAt: '2026-09-21T04:00:00.000Z',
-  plugins: [{ id: 'com.example.health', versions: [entry()] }],
-  removed: [],
-  rejected: [],
-  error: null,
   ...overrides,
 });
 
@@ -59,97 +50,40 @@ describe('pickInstallableEntry', () => {
   });
 });
 
-describe('assessInstalledPlugins', () => {
-  it('reports an update with the permissions the new version would need', () => {
-    const [assessment] = assessInstalledPlugins(
-      [{ id: 'com.example.health', version: '1.0.0', grantedPermissions: ['storage'] }],
-      registry({ plugins: [{ id: 'com.example.health', versions: [entry({ permissions: ['storage', 'repositories:read'] })] }] }),
-    );
-
-    expect(assessment).toMatchObject({
-      status: 'update-available',
-      latestVersion: '1.3.0',
-      permissionDiff: { added: ['repositories:read'], removed: [] },
-      reason: null,
-    });
-    expect(assessment.dataUsage).toContain('不外发');
-  });
-
-  it('marks up-to-date plugins and reports no permission diff', () => {
-    const [assessment] = assessInstalledPlugins(
-      [{ id: 'com.example.health', version: '1.3.0', grantedPermissions: ['repositories:read'] }],
-      registry(),
-    );
-
-    expect(assessment.status).toBe('up-to-date');
-    expect(assessment.permissionDiff).toEqual({ added: [], removed: [] });
-  });
-
-  it('does not claim an update result for an installed version that cannot be compared', () => {
-    const [assessment] = assessInstalledPlugins(
-      [{ id: 'com.example.health', version: '1.9' }],
-      registry({ plugins: [{ id: 'com.example.health', versions: [entry({ version: '1.10.0' })] }] }),
-    );
-
-    expect(assessment).toMatchObject({ status: 'version-unknown', latestVersion: '1.10.0' });
-  });
-
-  it('flags revoked and blocked versions with the reason, before any update check', () => {
-    const removed = [
-      { id: 'com.example.health', versions: ['1.0.0'], reason: '未声明就向第三方发送了仓库列表', date: '2026-09-21', action: 'revoke' as const },
+describe('findPluginRemoval', () => {
+  it('matches revoked and blocked versions with the reason and ignores other versions', () => {
+    const removed: PluginRemovalEntry[] = [
+      { id: 'com.example.health', versions: ['1.0.0'], reason: '未声明就向第三方发送了仓库列表', date: '2026-09-21', action: 'revoke' },
     ];
-    const [revoked] = assessInstalledPlugins(
-      [{ id: 'com.example.health', version: '1.0.0', grantedPermissions: [] }],
-      registry({ removed }),
-    );
-    expect(revoked).toMatchObject({ status: 'revoked', reason: '未声明就向第三方发送了仓库列表', removedAction: 'revoke' });
-    expect(revoked.latestVersion).toBeNull();
+    expect(findPluginRemoval(removed, 'com.example.health', '1.0.0')).toMatchObject({
+      reason: '未声明就向第三方发送了仓库列表',
+      action: 'revoke',
+    });
 
     // 撤销表里只列了 1.0.0，装的是 1.3.0 就不该被牵连
-    const [untouched] = assessInstalledPlugins(
-      [{ id: 'com.example.health', version: '1.3.0', grantedPermissions: [] }],
-      registry({ removed }),
-    );
-    expect(untouched.status).toBe('up-to-date');
+    expect(findPluginRemoval(removed, 'com.example.health', '1.3.0')).toBeNull();
   });
 
   it('treats an empty version list as "every version of this plugin"', () => {
-    const [assessment] = assessInstalledPlugins(
-      [{ id: 'com.example.health', version: '9.9.9', grantedPermissions: [] }],
-      registry({ removed: [{ id: 'com.example.health', versions: [], reason: '整包恶意，所有版本都撤销', date: '2026-09-21', action: 'block' }] }),
-    );
-    expect(assessment).toMatchObject({ status: 'blocked', removedAction: 'block' });
-  });
-
-  it('checks every matching removal record and prioritizes revoke over block', () => {
-    const [assessment] = assessInstalledPlugins(
-      [{ id: 'com.example.health', version: '1.0.0', grantedPermissions: [] }],
-      registry({
-        removed: [
-          { id: 'com.example.health', versions: ['2.0.0'], reason: 'Only version 2 is blocked here', date: '2026-09-22', action: 'block' },
-          { id: 'com.example.health', versions: [], reason: 'All versions are blocked pending review', date: '2026-09-21', action: 'block' },
-          { id: 'com.example.health', versions: ['1.0.0'], reason: 'Version 1 must be revoked immediately', date: '2026-09-20', action: 'revoke' },
-        ],
-      }),
-    );
-
-    expect(assessment).toMatchObject({
-      status: 'revoked',
-      removedAction: 'revoke',
-      reason: 'Version 1 must be revoked immediately',
+    const removed: PluginRemovalEntry[] = [
+      { id: 'com.example.health', versions: [], reason: '整包恶意，所有版本都撤销', date: '2026-09-21', action: 'block' },
+    ];
+    expect(findPluginRemoval(removed, 'com.example.health', '9.9.9')).toMatchObject({
+      action: 'block',
+      reason: '整包恶意，所有版本都撤销',
     });
   });
 
-  it('leaves locally installed plugins that are not in the registry alone', () => {
-    const [assessment] = assessInstalledPlugins(
-      [{ id: 'com.local.mine', version: '0.1.0', declaredPermissions: ['storage'] }],
-      registry(),
-    );
-    expect(assessment).toMatchObject({ status: 'not-in-registry', latestVersion: null });
-  });
+  it('checks every matching removal record and prioritizes revoke over block', () => {
+    const removed: PluginRemovalEntry[] = [
+      { id: 'com.example.health', versions: ['2.0.0'], reason: 'Only version 2 is blocked here', date: '2026-09-22', action: 'block' },
+      { id: 'com.example.health', versions: [], reason: 'All versions are blocked pending review', date: '2026-09-21', action: 'block' },
+      { id: 'com.example.health', versions: ['1.0.0'], reason: 'Version 1 must be revoked immediately', date: '2026-09-20', action: 'revoke' },
+    ];
 
-  it('degrades to "not-in-registry" without a registry instead of guessing', () => {
-    const [assessment] = assessInstalledPlugins([{ id: 'com.example.health', version: '1.0.0' }], null);
-    expect(assessment.status).toBe('not-in-registry');
+    expect(findPluginRemoval(removed, 'com.example.health', '1.0.0')).toMatchObject({
+      action: 'revoke',
+      reason: 'Version 1 must be revoked immediately',
+    });
   });
 });

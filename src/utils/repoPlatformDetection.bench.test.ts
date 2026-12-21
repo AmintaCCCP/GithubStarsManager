@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Release, Repository } from '../types';
-import { resolveRepositoryPlatforms } from './repoPlatformDetection';
+import {
+  getCachedReleasePlatformIndex,
+  resolveRepositoryPlatformsFromIndex,
+} from './repoPlatformDetection';
 
 const makeRepo = (id: number): Repository => ({
   id,
@@ -67,7 +70,9 @@ describe('repoPlatformDetection benchmark', () => {
     });
 
     const start = performance.now();
-    const results = repos.map((repo) => resolveRepositoryPlatforms(repo, trackedReleases));
+    const results = repos.map((repo) =>
+      resolveRepositoryPlatformsFromIndex(repo, getCachedReleasePlatformIndex(trackedReleases)),
+    );
     const elapsedMs = performance.now() - start;
 
     console.info(

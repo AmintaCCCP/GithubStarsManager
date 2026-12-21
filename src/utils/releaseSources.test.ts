@@ -6,10 +6,10 @@ import {
   STARRED_RELEASE_SOURCE_ID,
   WATCH_CUSTOM_RELEASE_SOURCE_ID,
   createCustomReleaseRepository,
-  getActiveReleaseSourcesForRepository,
+  getActiveReleaseSourcesFromIndex,
   getCachedActiveReleaseSourceIndex,
   getSourcesForReleaseRepository,
-  isRepositoryTrackedForReleases,
+  isRepositoryTrackedInIndex,
   normalizeGitHubRepoInput,
   parseCustomReleaseRepositoriesInput,
   resolveReleaseSources,
@@ -147,12 +147,13 @@ describe('releaseSources utilities', () => {
         customReleaseRepos: [customRepo],
       },
     });
-    expect(getActiveReleaseSourcesForRepository(repo, fullState)).toEqual([
+    const fullIndex = getCachedActiveReleaseSourceIndex(fullState);
+    expect(getActiveReleaseSourcesFromIndex(repo, fullIndex)).toEqual([
       STARRED_RELEASE_SOURCE_ID,
       WATCH_CUSTOM_RELEASE_SOURCE_ID,
       CUSTOM_RELEASE_SOURCE_ID,
     ]);
-    expect(isRepositoryTrackedForReleases(repo, fullState)).toBe(true);
+    expect(isRepositoryTrackedInIndex(repo, fullIndex)).toBe(true);
 
     const hiddenAndDisabledState = createState({
       repositories: [repo],
@@ -163,8 +164,9 @@ describe('releaseSources utilities', () => {
         customReleaseRepos: [customRepo],
       },
     });
-    expect(getActiveReleaseSourcesForRepository(repo, hiddenAndDisabledState)).toEqual([]);
-    expect(isRepositoryTrackedForReleases(repo, hiddenAndDisabledState)).toBe(false);
+    const hiddenAndDisabledIndex = getCachedActiveReleaseSourceIndex(hiddenAndDisabledState);
+    expect(getActiveReleaseSourcesFromIndex(repo, hiddenAndDisabledIndex)).toEqual([]);
+    expect(isRepositoryTrackedInIndex(repo, hiddenAndDisabledIndex)).toBe(false);
   });
 
   it('reuses cached ActiveReleaseSourceIndex for identical state references and undefined settings', () => {

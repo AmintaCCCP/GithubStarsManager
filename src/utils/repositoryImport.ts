@@ -21,7 +21,6 @@
  * - 不对裸 `owner/repo` 假装有把握：散文里 `A/B` 与仓库 slug 天然同形，
  *   因此一律标记 `confidence: 'low'`，由预览阶段交给用户确认。
  */
-import type { Repository } from '../types';
 import type {
   ImportCandidateMatchedBy,
   ImportFailureReason,
@@ -462,14 +461,4 @@ export function extractRepositoryCandidates(
       invalid: candidates.filter((candidate) => candidate.status === 'invalid').length,
     },
   };
-}
-
-/**
- * 便捷入口：从已同步的仓库推导本地小写 `owner/repo` 集合，供 `alreadyStarred` 标记复用。
- * 保持纯函数语义——提取阶段不读 store。预览阶段可再叠加 My Apps 关联等本地数据。
- */
-export function toLocalRepositoryNameSet(
-  repositories: readonly Pick<Repository, 'full_name'>[] | undefined,
-): Set<string> {
-  return new Set((repositories ?? []).map((repository) => repository.full_name.toLowerCase()));
 }

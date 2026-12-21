@@ -9,8 +9,6 @@ import {
   isLegacySyntheticIdRecord,
   isValidGitHubRepositoryId,
   matchesDiscoveryRepoIdentity,
-  matchesLegacyNameFallback,
-  matchesSameGitHubId,
   normalizeRepositoryFullName,
 } from './repositoryIdentity';
 
@@ -57,22 +55,6 @@ describe('repositoryIdentity helpers', () => {
     // 边界：阈值本身视为合成
     expect(isLegacySyntheticIdRecord({ id: SYNTHETIC_REPOSITORY_ID_FLOOR })).toBe(true);
     expect(isLegacySyntheticIdRecord({ id: SYNTHETIC_REPOSITORY_ID_FLOOR - 1 })).toBe(false);
-  });
-
-  it('matches identity by id even when the name changed (rename)', () => {
-    expect(matchesSameGitHubId(repo(5, 'owner/new'), repo(5, 'owner/old'))).toBe(true);
-    expect(matchesSameGitHubId(repo(5, 'owner/old'), repo(999, 'owner/old'))).toBe(false);
-    // 入参 id 无效时不按 id 匹配（避免 0/NaN 误命中）
-    expect(matchesSameGitHubId(repo(0, 'owner/x'), repo(0, 'owner/x'))).toBe(false);
-  });
-
-  it('falls back to name only for legacy synthetic records, case-insensitively', () => {
-    const legacy = repo(SYNTHETIC_ID, 'Owner/Legacy');
-    expect(matchesLegacyNameFallback(repo(42, 'owner/legacy'), legacy)).toBe(true);
-    // 带真实 id 的记录不参与名称兜底（否则复用旧名的新仓库会错误继承）
-    expect(matchesLegacyNameFallback(repo(42, 'owner/legacy'), repo(5, 'owner/legacy'))).toBe(false);
-    expect(matchesLegacyNameFallback(repo(42, 'owner/other'), legacy)).toBe(false);
-    expect(matchesLegacyNameFallback(repo(42, ''), legacy)).toBe(false);
   });
 
   it('prefers the id match over the name fallback', () => {

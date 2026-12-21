@@ -4,7 +4,6 @@ import {
   isPlausibleBareSlug,
   normalizeRepositoryFullName,
   resolveRepositoryFromGitHubUrl,
-  toLocalRepositoryNameSet,
 } from './repositoryImport';
 
 /** 便捷断言：取候选的 `repositoryFullName` 列表。 */
@@ -386,11 +385,6 @@ describe('extractRepositoryCandidates — 边界与本地数据', () => {
 
   it('does not reject a repository owned by the git organization', () => {
     expect(names('https://github.com/git/git')).toEqual(['git/git']);
-  });
-
-  it('builds a lowercase local name set from repositories', () => {
-    expect(toLocalRepositoryNameSet([{ full_name: 'Foo/Bar' }])).toEqual(new Set(['foo/bar']));
-    expect(toLocalRepositoryNameSet(undefined)).toEqual(new Set());
   });
 
   it('handles the documented example end to end', () => {

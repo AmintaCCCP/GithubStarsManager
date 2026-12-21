@@ -90,25 +90,6 @@ export const matchesDiscoveryRepoIdentity = (
   return Boolean(aName && bName && aName === bName);
 };
 
-/** 同一 GitHub 身份：入参 id 有效且与候选记录相同（改名不影响，因为只比 id）。 */
-export const matchesSameGitHubId = (
-  incoming: RepositoryIdentity,
-  candidate: RepositoryIdentity,
-): boolean => isValidGitHubRepositoryId(incoming.id) && candidate.id === incoming.id;
-
-/**
- * 名称兜底：入参名称与候选记录相同，**且**候选记录是合成 id 的历史记录。
- * 大小写不敏感 —— GitHub 的 owner/repo 名称本身不区分大小写，
- * 本地缓存的大小写可能与上游不一致。
- */
-export const matchesLegacyNameFallback = (
-  incoming: RepositoryIdentity,
-  candidate: RepositoryIdentity,
-): boolean => Boolean(incoming.full_name)
-  && Boolean(candidate.full_name)
-  && isLegacySyntheticIdRecord(candidate)
-  && candidate.full_name.toLowerCase() === incoming.full_name.toLowerCase();
-
 interface RepositoryIdentityIndex {
   byId: Map<number, Repository>;
   legacyByLowerName: Map<string, Repository[]>;

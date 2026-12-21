@@ -14,31 +14,9 @@ import { createGitHubApiService, createGitHubListsApiService } from '../../../se
 import { forceSyncToBackend } from '../../../services/autoSync';
 import { useDialog } from '../../../hooks/useDialog';
 import type { GitHubList } from '../../../services/githubListsApi';
-import type { VectorQueryResult } from '../../../services/vectorSearchService';
 import { isReservedCategoryName } from '../../../utils/categoryUtils';
 import { performBasicTextSearch } from '../../../utils/repoSearch';
 import { assignIdentityMatches } from '../../../utils/repositoryIdentity';
-
-// ===== 提纯纯函数（来源逐字对应 SearchBar 基线行号） =====
-
-// SearchBar 446-459：轻量关键词加分 + scoreMap 构造。
-export const buildSearchPatch = (
-  query: string,
-  vectorResults: VectorQueryResult[],
-): Map<string, number> => {
-  const queryLower = query.toLowerCase();
-  const boostedResults = vectorResults.map(r => {
-    let bonus = 0;
-    const name = (r.metadata?.full_name || '').toLowerCase();
-    const desc = (r.metadata?.description || '').toLowerCase();
-    const tags = (r.metadata?.tags || []).map(tag => tag.toLowerCase());
-    if (name.includes(queryLower)) bonus += 0.05;
-    if (desc.includes(queryLower)) bonus += 0.03;
-    if (tags.some(tag => tag.includes(queryLower))) bonus += 0.02;
-    return { ...r, score: r.score + bonus };
-  });
-  return new Map(boostedResults.map(r => [r.id, r.score]));
-};
 
 /**
  * 星标同步的分配结果：与 `newRepos` 一一对齐（`undefined` = 新增）。

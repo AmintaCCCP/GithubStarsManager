@@ -15,7 +15,6 @@ import {
   hexToHslTriplet,
   hslTripletToHex,
   normalizeThemeTokens,
-  pickAccentEmphasis,
   pickAccentEmphasisForSurfaces,
   pickPrimaryForeground,
   themeTokenStyle,
@@ -176,15 +175,6 @@ describe('pickPrimaryForeground', () => {
     expect(pickPrimaryForeground('#16a34a')).toBe('0 0% 0%');
     expect(pickPrimaryForeground('#1e3a8a')).toBe('0 0% 100%');
     expect(pickPrimaryForeground('#777777')).toBe('0 0% 0%');
-  });
-});
-
-describe('pickAccentEmphasis', () => {
-  it('keeps a contrasting accent and replaces an invisible one for text and rings', () => {
-    expect(pickAccentEmphasis('#2563eb', '0 0% 100%')).toBe('221.2 83.2% 53.3%');
-    expect(pickAccentEmphasis('#16a34a', '0 0% 100%')).toMatch(/^142\.1 76\.2% (?!0%)\d+(?:\.\d+)?%$/);
-    expect(pickAccentEmphasis('#ffffff', '0 0% 100%')).toBe('0 0% 46.5%');
-    expect(pickAccentEmphasis('#000000', '222.2 84% 4.9%')).toBe('0 0% 46.9%');
   });
 });
 

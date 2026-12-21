@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { Release, Repository } from '../types';
 import {
   getCachedReleasePlatformIndex,
-  resolveRepositoryPlatforms,
   resolveRepositoryPlatformsFromIndex,
 } from './repoPlatformDetection';
 
@@ -52,7 +51,9 @@ describe('release platform index cache', () => {
     const second = getCachedReleasePlatformIndex(releases);
 
     expect(second).toBe(first);
-    expect(resolveRepositoryPlatforms(makeRepo(1), releases)).toEqual(['macos']);
+    expect(
+      resolveRepositoryPlatformsFromIndex(makeRepo(1), getCachedReleasePlatformIndex(releases)),
+    ).toEqual(['macos']);
   });
 
   it('rebuilds the index when the releases array reference changes', () => {
@@ -60,8 +61,12 @@ describe('release platform index cache', () => {
     const before = [makeRelease(1, 1, 'app-arm64.dmg')];
     const after = [makeRelease(2, 1, 'app-x64.exe')];
 
-    expect(resolveRepositoryPlatforms(repo, before)).toEqual(['macos']);
-    expect(resolveRepositoryPlatforms(repo, after)).toEqual(['windows']);
+    expect(
+      resolveRepositoryPlatformsFromIndex(repo, getCachedReleasePlatformIndex(before)),
+    ).toEqual(['macos']);
+    expect(
+      resolveRepositoryPlatformsFromIndex(repo, getCachedReleasePlatformIndex(after)),
+    ).toEqual(['windows']);
     expect(getCachedReleasePlatformIndex(after)).not.toBe(
       getCachedReleasePlatformIndex(before),
     );
