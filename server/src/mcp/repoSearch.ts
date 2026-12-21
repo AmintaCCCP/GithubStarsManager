@@ -199,20 +199,23 @@ export function applyRepoFilters<T extends McpRepository>(
   filters: McpSearchFilters
 ): T[] {
   const filtered = repos.filter((repo) => matchesRepoFilters(repo, filters));
+  if (filtered.length <= 1) return filtered;
 
   const sortBy = filters.sortBy ?? 'stars';
   const sortOrder = filters.sortOrder ?? 'desc';
-  const sorted = [...filtered];
-  sorted.sort((a, b) => {
-    const aValue = getSortValue(a, sortBy);
-    const bValue = getSortValue(b, sortBy);
-    if (aValue < bValue) return sortOrder === 'desc' ? 1 : -1;
-    if (aValue > bValue) return sortOrder === 'desc' ? -1 : 1;
+  const direction = sortOrder === 'desc' ? -1 : 1;
+  const decorated = filtered.map((repo) => ({
+    repo,
+    key: getSortValue(repo, sortBy),
+  }));
+  decorated.sort((a, b) => {
+    if (a.key < b.key) return -direction;
+    if (a.key > b.key) return direction;
     // 与 src/utils/repoSearch.ts 的 sortRepositories 保持一致：同分时按 full_name
     // 稳定排序，保证跨端（后端/Electron）分页结果一致。
-    return a.full_name.localeCompare(b.full_name);
+    return a.repo.full_name.localeCompare(b.repo.full_name);
   });
-  return sorted;
+  return decorated.map((item) => item.repo);
 }
 
 export function searchRepositories<T extends McpRepository>(

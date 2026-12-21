@@ -3,10 +3,12 @@ const http = require('node:http');
 const test = require('node:test');
 
 const {
+  applyRepoFilters,
   buildBatchLookupResult,
   buildRepoEvidence,
   buildRepositoryEmbeddingText,
   filterVectorCandidates,
+  getLatestCachedRelease,
   hasActiveVectorFilters,
 } = require('./mcpDiscovery');
 const {
@@ -133,6 +135,188 @@ test('Electron evidence is cache-only and does not infer unavailable fields', ()
   });
   assert.match(result.evidence.limitations[0], /archived is not stored locally/);
   assert.doesNotMatch(JSON.stringify(result), /ADOPT|ADAPT|REFERENCE|REJECT/);
+});
+
+test('Electron applyRepoFilters preserves ordering across all sort modes and does not mutate input', () => {
+  const fixtures = [
+    repo({
+      id: 1,
+      name: 'Zulu',
+      full_name: 'acme/zulu',
+      stargazers_count: 50,
+      pushed_at: '2025-03-01T00:00:00.000Z',
+      updated_at: '2025-03-01T00:00:00.000Z',
+      starred_at: '2026-01-10T00:00:00.000Z',
+      created_at: '2022-05-01T00:00:00.000Z',
+    }),
+    repo({
+      id: 2,
+      name: 'alpha',
+      full_name: 'acme/alpha',
+      stargazers_count: 200,
+      pushed_at: null,
+      updated_at: '2026-06-01T00:00:00.000Z',
+      starred_at: null,
+      created_at: '2024-01-01T00:00:00.000Z',
+    }),
+    repo({
+      id: 3,
+      name: 'Alpha',
+      full_name: 'beta/alpha',
+      stargazers_count: 200,
+      pushed_at: '2026-06-01T00:00:00.000Z',
+      updated_at: '2025-01-01T00:00:00.000Z',
+      starred_at: '2026-05-01T00:00:00.000Z',
+      created_at: null,
+    }),
+    repo({
+      id: 4,
+      name: 'mid',
+      full_name: 'acme/mid',
+      stargazers_count: 100,
+      pushed_at: '2025-03-01T00:00:00.000Z',
+      updated_at: '2025-03-01T00:00:00.000Z',
+      starred_at: '2026-01-10T00:00:00.000Z',
+      created_at: '2022-05-01T00:00:00.000Z',
+    }),
+  ];
+  const originalOrder = fixtures.map((item) => item.id);
+
+  assert.deepEqual(
+    applyRepoFilters(fixtures, { sortBy: 'stars', sortOrder: 'desc' }).map((item) => item.id),
+    [2, 3, 4, 1]
+  );
+  assert.deepEqual(
+    applyRepoFilters(fixtures, { sortBy: 'stars', sortOrder: 'asc' }).map((item) => item.id),
+    [1, 4, 2, 3]
+  );
+  assert.deepEqual(
+    applyRepoFilters(fixtures, { sortBy: 'updated', sortOrder: 'desc' }).map((item) => item.id),
+    [2, 3, 4, 1]
+  );
+  assert.deepEqual(
+    applyRepoFilters(fixtures, { sortBy: 'updated', sortOrder: 'asc' }).map((item) => item.id),
+    [4, 1, 2, 3]
+  );
+  assert.deepEqual(
+    applyRepoFilters(fixtures, { sortBy: 'name', sortOrder: 'asc' }).map((item) => item.id),
+    [2, 3, 4, 1]
+  );
+  assert.deepEqual(
+    applyRepoFilters(fixtures, { sortBy: 'name', sortOrder: 'desc' }).map((item) => item.id),
+    [1, 4, 2, 3]
+  );
+  assert.deepEqual(
+    applyRepoFilters(fixtures, { sortBy: 'starred', sortOrder: 'desc' }).map((item) => item.id),
+    [3, 4, 1, 2]
+  );
+  assert.deepEqual(
+    applyRepoFilters(fixtures, { sortBy: 'created', sortOrder: 'desc' }).map((item) => item.id),
+    [2, 4, 1, 3]
+  );
+  assert.deepEqual(
+    applyRepoFilters(fixtures, { sortBy: 'unknown', sortOrder: 'desc' }).map((item) => item.id),
+    [2, 3, 4, 1]
+  );
+  assert.deepEqual(fixtures.map((item) => item.id), originalOrder);
+});
+
+test('Electron applyRepoFilters evaluates sort keys once per filtered repository', () => {
+  const count = 64;
+  for (const sortBy of ['updated', 'starred', 'created']) {
+    const fixtures = Array.from({ length: count }, (_, index) => {
+      const iso = new Date(Date.UTC(2025, 0, 1) + ((index * 19) % count) * 86400000).toISOString();
+      return repo({
+        id: index + 1,
+        full_name: `acme/repo-${index + 1}`,
+        pushed_at: iso,
+        updated_at: iso,
+        starred_at: iso,
+        created_at: iso,
+      });
+    });
+
+    const originalGetTime = Date.prototype.getTime;
+    let getTimeCalls = 0;
+    Date.prototype.getTime = function () {
+      getTimeCalls += 1;
+      return originalGetTime.call(this);
+    };
+
+    try {
+      const sorted = applyRepoFilters(fixtures, { sortBy, sortOrder: 'desc' });
+      assert.equal(sorted.length, count);
+      assert.equal(
+        getTimeCalls,
+        count,
+        `expected ${count} Date#getTime calls for sortBy=${sortBy}, got ${getTimeCalls}`
+      );
+    } finally {
+      Date.prototype.getTime = originalGetTime;
+    }
+  }
+
+  let nameReads = 0;
+  const nameFixtures = Array.from({ length: count }, (_, index) => {
+    const value = `Repo-${String((index * 19) % count).padStart(3, '0')}`;
+    const item = repo({
+      id: index + 1,
+      full_name: `acme/repo-${index + 1}`,
+    });
+    Object.defineProperty(item, 'name', {
+      enumerable: true,
+      get() {
+        nameReads += 1;
+        return value;
+      },
+    });
+    return item;
+  });
+
+  const sortedByName = applyRepoFilters(nameFixtures, { sortBy: 'name', sortOrder: 'asc' });
+  assert.equal(sortedByName.length, count);
+  assert.equal(nameReads, count);
+});
+
+test('Electron getLatestCachedRelease scans in one pass, breaks ties by id, and handles edge cases', () => {
+  assert.equal(getLatestCachedRelease(null, 1), null);
+  assert.equal(getLatestCachedRelease([], 1), null);
+
+  const releases = [
+    { id: 5, repo_id: 1, tag_name: 'v1.0.0', published_at: '2025-01-01T00:00:00.000Z' },
+    { id: 12, repo_id: 1, tag_name: 'v2.0.0-a', published_at: '2026-03-01T00:00:00.000Z' },
+    { id: 18, repository: { id: 1 }, tag_name: 'v2.0.0-b', published_at: '2026-03-01T00:00:00.000Z' },
+    { id: 99, repo_id: 2, tag_name: 'v9.0.0', published_at: '2027-01-01T00:00:00.000Z' },
+    { id: 30, repo_id: 1, tag_name: 'v-invalid', published_at: 'not-a-date' },
+    { id: 40, repo_id: 1, tag_name: 'v-null', published_at: null },
+  ];
+  const snapshotIds = releases.map((item) => item.id);
+
+  const originalParse = Date.parse;
+  let parseCalls = 0;
+  Date.parse = (...args) => {
+    parseCalls += 1;
+    return originalParse(...args);
+  };
+
+  try {
+    const latest = getLatestCachedRelease(releases, 1);
+    assert.equal(latest.id, 18);
+    assert.equal(latest.tag_name, 'v2.0.0-b');
+    // 4 matching releases have truthy published_at; repo_id=2 and published_at=null must not parse
+    assert.equal(parseCalls, 4);
+    assert.deepEqual(releases.map((item) => item.id), snapshotIds);
+  } finally {
+    Date.parse = originalParse;
+  }
+
+  // When all matching releases lack valid timestamps, tie-break by descending numeric id
+  const nullOnly = [
+    { id: 3, repo_id: 7, tag_name: 'draft-a', published_at: null },
+    { id: 9, repo_id: 7, tag_name: 'draft-b', published_at: 'not-a-date' },
+    { id: 5, repo_id: 7, tag_name: 'draft-c', published_at: '' },
+  ];
+  assert.equal(getLatestCachedRelease(nullOnly, 7).id, 9);
 });
 
 test('Electron lists the same ten-tool conditional surface', () => {

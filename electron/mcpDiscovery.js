@@ -120,18 +120,22 @@ function sortableValue(repo, sortBy) {
 }
 
 function applyRepoFilters(repos, filters = {}) {
+  const filtered = repos.filter((repo) => matchesRepoFilters(repo, filters));
+  if (filtered.length <= 1) return filtered;
+
   const sortBy = filters.sortBy || 'stars';
   const sortOrder = filters.sortOrder || 'desc';
-  return repos
-    .filter((repo) => matchesRepoFilters(repo, filters))
-    .slice()
-    .sort((left, right) => {
-      const leftValue = sortableValue(left, sortBy);
-      const rightValue = sortableValue(right, sortBy);
-      if (leftValue < rightValue) return sortOrder === 'desc' ? 1 : -1;
-      if (leftValue > rightValue) return sortOrder === 'desc' ? -1 : 1;
-      return String(left.full_name || '').localeCompare(String(right.full_name || ''));
-    });
+  const direction = sortOrder === 'desc' ? -1 : 1;
+  const decorated = filtered.map((repo) => ({
+    repo,
+    key: sortableValue(repo, sortBy),
+  }));
+  decorated.sort((left, right) => {
+    if (left.key < right.key) return -direction;
+    if (left.key > right.key) return direction;
+    return String(left.repo.full_name || '').localeCompare(String(right.repo.full_name || ''));
+  });
+  return decorated.map((item) => item.repo);
 }
 
 function searchRepositories(repos, filters = {}) {
@@ -303,24 +307,38 @@ function buildRepoEvidence(repo, latestRelease, releases) {
 }
 
 function getLatestCachedRelease(releases, repoId) {
-  const matching = (Array.isArray(releases) ? releases : [])
-    .filter((release) => Number(release.repository?.id ?? release.repo_id) === Number(repoId))
-    .slice()
-    .sort((left, right) => {
-      const leftDate = left.published_at ? Date.parse(left.published_at) : Number.NEGATIVE_INFINITY;
-      const rightDate = right.published_at ? Date.parse(right.published_at) : Number.NEGATIVE_INFINITY;
-      return rightDate - leftDate || Number(right.id || 0) - Number(left.id || 0);
-    });
-  const release = matching[0];
-  if (!release) return null;
+  if (!Array.isArray(releases) || releases.length === 0) return null;
+  const targetRepoId = Number(repoId);
+  let best = null;
+  let bestDate = Number.NEGATIVE_INFINITY;
+  let bestId = Number.NEGATIVE_INFINITY;
+
+  for (const release of releases) {
+    if (Number(release?.repository?.id ?? release?.repo_id) !== targetRepoId) continue;
+    const parsed = release.published_at ? Date.parse(release.published_at) : Number.NEGATIVE_INFINITY;
+    const candidateDate = Number.isFinite(parsed) ? parsed : Number.NEGATIVE_INFINITY;
+    const candidateId = Number(release.id || 0);
+
+    if (
+      best === null ||
+      candidateDate > bestDate ||
+      (candidateDate === bestDate && candidateId > bestId)
+    ) {
+      best = release;
+      bestDate = candidateDate;
+      bestId = candidateId;
+    }
+  }
+
+  if (!best) return null;
   return {
-    id: release.id,
-    tag_name: release.tag_name ?? null,
-    name: release.name ?? null,
-    html_url: release.html_url ?? null,
-    published_at: release.published_at ?? null,
-    prerelease: !!release.prerelease,
-    draft: !!release.draft,
+    id: best.id,
+    tag_name: best.tag_name ?? null,
+    name: best.name ?? null,
+    html_url: best.html_url ?? null,
+    published_at: best.published_at ?? null,
+    prerelease: !!best.prerelease,
+    draft: !!best.draft,
   };
 }
 
