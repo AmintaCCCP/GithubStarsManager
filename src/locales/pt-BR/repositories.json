@@ -195,7 +195,8 @@
     "all-selected-archived": "Todos os repositórios selecionados estão arquivados. O GitHub restringe operações de Star/Unstar em repositórios arquivados.",
     "archived-repositories-skipped_one": "\n{{count}} repositório arquivado ignorado (o GitHub restringe operações de Star/Unstar):\n{{repos}}",
     "archived-repositories-skipped_other": "\n{{count}} repositórios arquivados ignorados (o GitHub restringe operações de Star/Unstar):\n{{repos}}",
-    "failed-archived-reason": "{{repo}} (arquivado, o GitHub restringe Star/Unstar)"
+    "failed-archived-reason": "{{repo}} (arquivado, o GitHub restringe Star/Unstar)",
+    "bulk-unstar-stopped": "Remoção em lote interrompida: {{unstarred}} removidos, {{failed}} falhas, {{remaining}} restantes{{failures}}"
   },
   "useRepositoryAnalysisJob": {
     "stop-ai-analysis": "Pare a análise de IA",
@@ -315,7 +316,8 @@
     "these-are-objective-facts-with-no-overall-score": "São fatos objetivos, sem pontuação geral. “Desconhecido” significa que o fato ainda não foi obtido."
   },
   "bulkActionToolbar": {
-    "all-selected-archived-unstar-disabled": "Todos os repositórios selecionados estão arquivados e não é possível remover a estrela (restrição do GitHub)"
+    "all-selected-archived-unstar-disabled": "Todos os repositórios selecionados estão arquivados e não é possível remover a estrela (restrição do GitHub)",
+    "unstarring-progress": "Removendo estrelas {{current}}/{{total}}"
   },
   "deepLink": {
     "sign-in-required": "Faça login no GitHub primeiro para processar este link.",

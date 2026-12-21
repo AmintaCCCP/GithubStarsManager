@@ -195,7 +195,8 @@
     "all-selected-archived": "جميع المستودعات المحددة مؤرشفة. يقيّد GitHub عمليات إضافة النجمة وإزالتها على المستودعات المؤرشفة.",
     "archived-repositories-skipped_one": "\nالمستودعات المؤرشفة المتخطاة: {{count}} (يقيّد GitHub عمليات إضافة النجمة وإزالتها):\n{{repos}}",
     "archived-repositories-skipped_other": "\nالمستودعات المؤرشفة المتخطاة: {{count}} (يقيّد GitHub عمليات إضافة النجمة وإزالتها):\n{{repos}}",
-    "failed-archived-reason": "{{repo}} (مؤرشف، يقيّد GitHub عمليات إضافة النجمة وإزالتها)"
+    "failed-archived-reason": "{{repo}} (مؤرشف، يقيّد GitHub عمليات إضافة النجمة وإزالتها)",
+    "bulk-unstar-stopped": "تم إيقاف إزالة النجوم المجمّعة: تمت إزالة {{unstarred}}، فشل {{failed}}، متبقٍ {{remaining}}{{failures}}"
   },
   "useRepositoryAnalysisJob": {
     "stop-ai-analysis": "إيقاف تحليل الذكاء الاصطناعي",
@@ -315,7 +316,8 @@
     "these-are-objective-facts-with-no-overall-score": "هذه حقائق موضوعية بدون تقييم عام. «غير معروف» يعني أن المعلومة لم يتم الحصول عليها بعد."
   },
   "bulkActionToolbar": {
-    "all-selected-archived-unstar-disabled": "جميع المستودعات المحددة مؤرشفة ولا يمكن إزالة النجمة عنها (قيود GitHub)"
+    "all-selected-archived-unstar-disabled": "جميع المستودعات المحددة مؤرشفة ولا يمكن إزالة النجمة عنها (قيود GitHub)",
+    "unstarring-progress": "جارٍ إزالة النجوم {{current}}/{{total}}"
   },
   "deepLink": {
     "sign-in-required": "يرجى تسجيل الدخول إلى GitHub أولًا للتعامل مع هذا الرابط.",

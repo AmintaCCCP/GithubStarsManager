@@ -213,3 +213,49 @@ describe('BulkActionToolbar tooltips and accessibility', () => {
     expect(onBulkAction).toHaveBeenCalledWith('categorize', [repo]);
   });
 });
+
+describe('BulkActionToolbar inline unstar progress', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.pluginActions = [];
+    mocks.useAppStore.mockImplementation((selector: (s: unknown) => unknown) =>
+      selector({ language: 'en' }));
+  });
+
+  it('renders inline progress bar, current/total label, keep-tab-open hint, and Stop button while unstarring', async () => {
+    const user = userEvent.setup();
+    const onStopUnstar = vi.fn();
+    const repos = [makeRepo(1), makeRepo(2), makeRepo(3)];
+
+    renderToolbar({
+      selectedCount: 3,
+      repositories: repos,
+      allSelectedArchived: false,
+      unstarProgress: { current: 1, total: 3 },
+      onStopUnstar,
+      onSelectAll: vi.fn(),
+      onDeselectAll: vi.fn(),
+      onBulkAction: vi.fn().mockResolvedValue(undefined),
+      onClose: vi.fn(),
+    });
+
+    expect(screen.getByText('Unstarring 1/3')).toBeInTheDocument();
+    expect(screen.getByText('33%')).toBeInTheDocument();
+    expect(screen.getByText('Runs in foreground — keep this tab open and awake')).toBeInTheDocument();
+
+    const progressBar = screen.getByRole('progressbar');
+    expect(progressBar).toHaveAttribute('aria-valuenow', '1');
+    expect(progressBar).toHaveAttribute('aria-valuemax', '3');
+
+    // Selection controls are disabled while unstarring
+    expect(screen.getByRole('button', { name: 'Select All' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Deselect All' })).toBeDisabled();
+
+    // Action buttons are hidden while progress bar is active
+    expect(screen.queryByRole('button', { name: 'Unstar selected repositories' })).not.toBeInTheDocument();
+
+    const stopButton = screen.getByRole('button', { name: 'Stop' });
+    await user.click(stopButton);
+    expect(onStopUnstar).toHaveBeenCalledTimes(1);
+  });
+});

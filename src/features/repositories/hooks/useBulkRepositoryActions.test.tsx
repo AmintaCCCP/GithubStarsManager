@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   confirm: vi.fn(),
   unstarRepository: vi.fn(),
   forceSyncToBackend: vi.fn(),
+  useForegroundTaskGuard: vi.fn(),
 }));
 
 vi.mock('../../../store/useAppStore', () => ({
@@ -19,6 +20,10 @@ vi.mock('../../../store/useAppStore', () => ({
 
 vi.mock('../../../hooks/useDialog', () => ({
   useDialog: () => ({ toast: mocks.toast, confirm: mocks.confirm }),
+}));
+
+vi.mock('../../../hooks/useForegroundTaskGuard', () => ({
+  useForegroundTaskGuard: mocks.useForegroundTaskGuard,
 }));
 
 vi.mock('../../../services/githubApi', async (importOriginal) => {
@@ -356,5 +361,91 @@ describe('useBulkRepositoryActions', () => {
       },
     ]);
     expect(mocks.forceSyncToBackend).toHaveBeenCalledTimes(1);
+  });
+
+  it('tracks per-item unstar progress, stops remaining requests, flushes succeeded deletions once, and releases foreground guard', async () => {
+    storeState.language = 'en' as unknown as 'zh';
+    const repos = [repository(1), repository(2), repository(3)];
+    const resolvers: Array<() => void> = [];
+    mocks.unstarRepository.mockImplementation(
+      () => new Promise<void>((resolve) => {
+        resolvers.push(resolve);
+      }),
+    );
+
+    const { result } = renderActions();
+
+    let unstarPromise!: Promise<boolean>;
+    await act(async () => {
+      unstarPromise = result.current.unstar(repos);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(result.current.isUnstarring).toBe(true);
+    expect(result.current.unstarProgress).toEqual({ current: 0, total: 3 });
+    expect(mocks.useForegroundTaskGuard).toHaveBeenLastCalledWith(true);
+    expect(mocks.unstarRepository).toHaveBeenCalledTimes(1);
+    expect(mocks.unstarRepository).toHaveBeenCalledWith('owner', 'repository-1');
+
+    act(() => {
+      result.current.requestStopUnstar();
+    });
+
+    let completed!: boolean;
+    await act(async () => {
+      resolvers[0]();
+      completed = await unstarPromise;
+    });
+
+    expect(completed).toBe(true);
+    expect(result.current.isUnstarring).toBe(false);
+    expect(result.current.unstarProgress).toEqual({ current: 0, total: 0 });
+    expect(mocks.useForegroundTaskGuard).toHaveBeenLastCalledWith(false);
+    expect(mocks.unstarRepository).toHaveBeenCalledTimes(1);
+    expect(storeState.deleteRepositories).toHaveBeenCalledTimes(1);
+    expect(storeState.deleteRepositories).toHaveBeenCalledWith([1]);
+    expect(mocks.forceSyncToBackend).toHaveBeenCalledTimes(1);
+    expect(mocks.toast).toHaveBeenCalledWith(
+      'Bulk unstar stopped: 1 unstarred, 0 failed, 2 remaining',
+      'warning',
+    );
+  });
+
+  it('reports failed and remaining counts when bulk unstar is stopped after a failure', async () => {
+    storeState.language = 'en' as unknown as 'zh';
+    const repos = [repository(1), repository(2), repository(3)];
+    let rejectFirst!: (err: Error) => void;
+    mocks.unstarRepository.mockImplementationOnce(
+      () => new Promise<void>((_resolve, reject) => {
+        rejectFirst = reject;
+      }),
+    );
+
+    const { result } = renderActions();
+
+    let unstarPromise!: Promise<boolean>;
+    await act(async () => {
+      unstarPromise = result.current.unstar(repos);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    act(() => {
+      result.current.requestStopUnstar();
+    });
+
+    await act(async () => {
+      rejectFirst(new Error('network error'));
+      await unstarPromise;
+    });
+
+    expect(mocks.unstarRepository).toHaveBeenCalledTimes(1);
+    expect(storeState.deleteRepositories).not.toHaveBeenCalled();
+    expect(mocks.forceSyncToBackend).toHaveBeenCalledTimes(1);
+    expect(mocks.toast).toHaveBeenCalledWith(
+      expect.stringContaining('Bulk unstar stopped: 0 unstarred, 1 failed, 2 remaining'),
+      'error',
+    );
   });
 });

@@ -130,6 +130,8 @@
     "failed-to-load-gist-details-empty": "تعذّر تحميل تفاصيل Gist",
     "failed-to-delete-gist": "تعذّر حذف Gist: {{message}}{{permissionNote}}",
     "failed-to-delete-gist-empty": "تعذّر حذف Gist{{permissionNote}}",
-    "github-token-not-configured": "رمز GitHub غير مُهيّأ، ولا يمكن تحميل محتوى الملف"
+    "github-token-not-configured": "رمز GitHub غير مُهيّأ، ولا يمكن تحميل محتوى الملف",
+    "ai-analysis-stopped": "تم إيقاف تحليل الذكاء الاصطناعي: نجح {{success}}، فشل {{failed}}، متبقٍ {{remaining}}",
+    "ai-search-fallback-warning": "فشل البحث بالذكاء الاصطناعي؛ يتم عرض نتائج التصفية بالكلمات المفتاحية بدلاً من ذلك."
   }
 }

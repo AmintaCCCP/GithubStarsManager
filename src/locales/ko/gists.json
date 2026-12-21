@@ -130,6 +130,8 @@
     "failed-to-load-gist-details-empty": "Gist 세부정보를 불러오지 못했습니다",
     "failed-to-delete-gist": "Gist를 삭제하지 못했습니다: {{message}}{{permissionNote}}",
     "failed-to-delete-gist-empty": "Gist를 삭제하지 못했습니다{{permissionNote}}",
-    "github-token-not-configured": "GitHub token이 설정되지 않아 파일 내용을 불러올 수 없습니다"
+    "github-token-not-configured": "GitHub token이 설정되지 않아 파일 내용을 불러올 수 없습니다",
+    "ai-analysis-stopped": "AI 분석이 중지되었습니다: 성공 {{success}}개, 실패 {{failed}}개, 남음 {{remaining}}개",
+    "ai-search-fallback-warning": "AI 검색에 실패하여 키워드 필터 결과를 표시합니다."
   }
 }

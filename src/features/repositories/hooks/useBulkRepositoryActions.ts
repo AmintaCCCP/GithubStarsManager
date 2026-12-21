@@ -8,6 +8,7 @@ import { useCallback } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { Category, Repository } from '../../../types';
 import { useAppStore } from '../../../store/useAppStore';
+import { useBatchJob, type BatchJobProgress } from '../../../hooks/useBatchJob';
 import { useDialog } from '../../../hooks/useDialog';
 import { forceSyncToBackend } from '../../../services/autoSync';
 import { createGitHubApiService } from '../../../services/githubApiFactory';
@@ -34,6 +35,9 @@ interface UseBulkRepositoryActionsOptions {
 
 export interface BulkRepositoryActions {
   unstar: (repositories: Repository[]) => Promise<boolean>;
+  isUnstarring: boolean;
+  unstarProgress: BatchJobProgress;
+  requestStopUnstar: () => void;
   restore: (repositories: Repository[], config: RepositoryRestoreConfig) => Promise<boolean>;
   categorize: (repositories: Repository[], categoryName: string) => Promise<boolean>;
   subscribe: (repositories: Repository[]) => Promise<boolean>;
@@ -75,9 +79,12 @@ export const useBulkRepositoryActions = ({
   })));
 
   const { toast, confirm } = useDialog();
+  const unstarJob = useBatchJob();
   const t = useT('repositories');
 
   const unstar = useCallback(async (repositories: Repository[]) => {
+    if (unstarJob.isRunning) return false;
+
     if (!githubToken) {
       toast(t('useBulkRepositoryActions.github-token-not-found-please-login-again'), 'error');
       return false;
@@ -102,23 +109,33 @@ export const useBulkRepositoryActions = ({
     const githubApi = createGitHubApiService(githubToken);
     const successIds: number[] = [];
     const failedRepositories: string[] = [];
+    let processedCount = 0;
 
-    for (const repository of unstarTargets) {
-      try {
-        const [owner, name] = repository.full_name.split('/');
-        await githubApi.unstarRepository(owner, name);
-        successIds.push(repository.id);
-      } catch (error) {
-        console.error(`Failed to unstar ${repository.full_name}:`, error);
-        if (isGitHubArchivedRepositoryError(error)) {
-          failedRepositories.push(
-            t('useBulkRepositoryActions.failed-archived-reason', { repo: repository.full_name }),
-          );
-        } else {
-          failedRepositories.push(repository.full_name);
+    const runResult = await unstarJob.run(unstarTargets.length, async (ctx) => {
+      for (const repository of unstarTargets) {
+        if (ctx.isStopRequested()) {
+          break;
         }
+        try {
+          const [owner, name] = repository.full_name.split('/');
+          await githubApi.unstarRepository(owner, name);
+          successIds.push(repository.id);
+        } catch (error) {
+          console.error(`Failed to unstar ${repository.full_name}:`, error);
+          if (isGitHubArchivedRepositoryError(error)) {
+            failedRepositories.push(
+              t('useBulkRepositoryActions.failed-archived-reason', { repo: repository.full_name }),
+            );
+          } else {
+            failedRepositories.push(repository.full_name);
+          }
+        }
+        processedCount += 1;
+        ctx.setProgress(processedCount, unstarTargets.length);
       }
-    }
+    });
+
+    if (!runResult.completed) return false;
 
     if (successIds.length > 0) {
       deleteRepositories(successIds);
@@ -132,12 +149,27 @@ export const useBulkRepositoryActions = ({
         repos: archivedRepos.map((repo) => repo.full_name).join('\n'),
       })
       : '';
+
+    if (runResult.stopped) {
+      const remainingCount = Math.max(0, unstarTargets.length - processedCount);
+      toast(
+        `${t('useBulkRepositoryActions.bulk-unstar-stopped', {
+          unstarred: successIds.length,
+          failed: failedRepositories.length,
+          remaining: remainingCount,
+          failures,
+        })}${skippedArchived}`,
+        failedRepositories.length > 0 ? 'error' : 'warning',
+      );
+      return true;
+    }
+
     toast(
       `${t('useBulkRepositoryActions.successfully-unstarred-v1-repositories-failures', { v1: successIds.length, failures })}${skippedArchived}`,
       failedRepositories.length > 0 ? 'error' : (archivedRepos.length > 0 ? 'warning' : 'success'),
     );
     return true;
-  }, [confirm, deleteRepositories, githubToken, language, t, toast]);
+  }, [confirm, deleteRepositories, githubToken, language, t, toast, unstarJob]);
 
   const restore = useCallback(async (repositories: Repository[], config: RepositoryRestoreConfig) => {
     if (repositories.length === 0) return false;
@@ -341,6 +373,9 @@ export const useBulkRepositoryActions = ({
 
   return {
     unstar,
+    isUnstarring: unstarJob.isRunning,
+    unstarProgress: unstarJob.progress,
+    requestStopUnstar: unstarJob.requestStop,
     restore,
     categorize,
     subscribe,

@@ -195,7 +195,8 @@
     "all-selected-archived": "Все выбранные репозитории находятся в архиве. GitHub ограничивает операции Star/Unstar для архивных репозиториев.",
     "archived-repositories-skipped_one": "\nПропущен {{count}} архивный репозиторий (GitHub ограничивает операции Star/Unstar):\n{{repos}}",
     "archived-repositories-skipped_other": "\nПропущено архивных репозиториев: {{count}} (GitHub ограничивает операции Star/Unstar):\n{{repos}}",
-    "failed-archived-reason": "{{repo}} (в архиве, GitHub ограничивает Star/Unstar)"
+    "failed-archived-reason": "{{repo}} (в архиве, GitHub ограничивает Star/Unstar)",
+    "bulk-unstar-stopped": "Массовое снятие звёзд остановлено: снято {{unstarred}}, ошибок {{failed}}, осталось {{remaining}}{{failures}}"
   },
   "useRepositoryAnalysisJob": {
     "stop-ai-analysis": "Остановить анализ ИИ",
@@ -315,7 +316,8 @@
     "these-are-objective-facts-with-no-overall-score": "Это объективные факты без общей оценки. «Неизвестно» означает, что факт ещё не получен."
   },
   "bulkActionToolbar": {
-    "all-selected-archived-unstar-disabled": "Все выбранные репозитории находятся в архиве, отмена звезды невозможна (ограничение GitHub)"
+    "all-selected-archived-unstar-disabled": "Все выбранные репозитории находятся в архиве, отмена звезды невозможна (ограничение GitHub)",
+    "unstarring-progress": "Снятие звёзд {{current}}/{{total}}"
   },
   "deepLink": {
     "sign-in-required": "Сначала войдите в GitHub, чтобы обработать эту ссылку.",

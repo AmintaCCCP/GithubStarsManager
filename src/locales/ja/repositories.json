@@ -195,7 +195,8 @@
     "all-selected-archived": "選択されたリポジトリはすべてアーカイブ済みのため、GitHub により Star/Unstar 操作が制限されています。",
     "archived-repositories-skipped_one": "\nアーカイブ済みのリポジトリ {{count}} 件をスキップしました（GitHub により Star/Unstar 操作が制限されています）：\n{{repos}}",
     "archived-repositories-skipped_other": "\nアーカイブ済みのリポジトリ {{count}} 件をスキップしました（GitHub により Star/Unstar 操作が制限されています）：\n{{repos}}",
-    "failed-archived-reason": "{{repo}}（アーカイブ済み、GitHub により Star/Unstar が制限されています）"
+    "failed-archived-reason": "{{repo}}（アーカイブ済み、GitHub により Star/Unstar が制限されています）",
+    "bulk-unstar-stopped": "一括スター解除を停止しました：成功 {{unstarred}} 件、失敗 {{failed}} 件、残り {{remaining}} 件{{failures}}"
   },
   "useRepositoryAnalysisJob": {
     "stop-ai-analysis": "AI解析を停止する",
@@ -315,7 +316,8 @@
     "these-are-objective-facts-with-no-overall-score": "これらは客観的な事実であり、総合スコアはありません。「不明」はまだ取得していないことを意味します。"
   },
   "bulkActionToolbar": {
-    "all-selected-archived-unstar-disabled": "選択されたリポジトリはすべてアーカイブ済みのため、スターを解除できません（GitHub の制限）"
+    "all-selected-archived-unstar-disabled": "選択されたリポジトリはすべてアーカイブ済みのため、スターを解除できません（GitHub の制限）",
+    "unstarring-progress": "スター解除中 {{current}}/{{total}}"
   },
   "deepLink": {
     "sign-in-required": "このリンクを処理するには、先に GitHub にサインインしてください。",

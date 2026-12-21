@@ -130,6 +130,8 @@
     "failed-to-load-gist-details-empty": "No se pudieron cargar los detalles del gist",
     "failed-to-delete-gist": "No se pudo eliminar el gist: {{message}}{{permissionNote}}",
     "failed-to-delete-gist-empty": "No se pudo eliminar el gist{{permissionNote}}",
-    "github-token-not-configured": "GitHub token no configurado; no se puede cargar el contenido del archivo"
+    "github-token-not-configured": "GitHub token no configurado; no se puede cargar el contenido del archivo",
+    "ai-analysis-stopped": "Análisis de IA detenido: {{success}} correctos, {{failed}} fallidos, {{remaining}} restantes",
+    "ai-search-fallback-warning": "Error en la búsqueda con IA; se muestran resultados filtrados por palabras clave."
   }
 }

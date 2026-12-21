@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   toast: vi.fn(),
   confirm: vi.fn(),
   forceSyncToBackend: vi.fn(),
+  useForegroundTaskGuard: vi.fn(),
   getGistForAnalysis: vi.fn(),
   getGistContentPreview: vi.fn(),
   unstarGist: vi.fn(),
@@ -25,6 +26,10 @@ vi.mock('../../../store/useAppStore', () => ({
 
 vi.mock('../../../hooks/useDialog', () => ({
   useDialog: () => ({ toast: mocks.toast, confirm: mocks.confirm }),
+}));
+
+vi.mock('../../../hooks/useForegroundTaskGuard', () => ({
+  useForegroundTaskGuard: mocks.useForegroundTaskGuard,
 }));
 
 vi.mock('../../../services/autoSync', () => ({
@@ -461,6 +466,102 @@ describe('useGistActions AI search', () => {
 
     expect(storeState.setGistSearchResults).toHaveBeenCalledWith([pending]);
     expect(onReranked).toHaveBeenCalledWith(ranked);
+  });
+
+  it('shows a warning toast before falling back to keyword filtering when AI reranking throws', async () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    mocks.searchGistsWithReranking.mockRejectedValue(new Error('AI provider unreachable'));
+    const { result } = renderHook(() => useGistActions());
+    const onReranked = vi.fn();
+
+    await act(async () => {
+      await result.current.aiSearch('docker', [gist], onReranked);
+    });
+
+    consoleErrorSpy.mockRestore();
+
+    expect(mocks.toast).toHaveBeenCalledWith('AI 搜索失败，已降级为关键词筛选结果。', 'warning');
+    expect(storeState.setGistSearchFilters).toHaveBeenCalledWith({ query: 'docker' });
+    expect(onReranked).not.toHaveBeenCalled();
+  });
+});
+
+describe('useGistActions batch analysis progress and stop', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    storeState = createStoreState();
+    storeState.language = 'en' as unknown as 'zh';
+    mocks.confirm.mockResolvedValue(true);
+    mocks.getGistContentPreview.mockReturnValue('preview');
+  });
+
+  it('tracks progress, propagates AbortSignal, stops remaining chunks, keeps completed summaries, and releases foreground guard', async () => {
+    const gist1: Gist = { ...gist, id: 'gist-1' };
+    const gist2: Gist = { ...gist, id: 'gist-2' };
+    const gist3: Gist = { ...gist, id: 'gist-3' };
+    storeState.gistSearchResults = [gist1, gist2, gist3] as unknown as never[];
+
+    let resolveSecondSummary!: (summary: string) => void;
+    let receivedSignal: AbortSignal | undefined;
+
+    mocks.getGistForAnalysis.mockImplementation(async (id: string, existing: Gist, signal?: AbortSignal) => {
+      receivedSignal = signal;
+      return { ...existing, id };
+    });
+    mocks.analyzeGist
+      .mockResolvedValueOnce('Summary for gist 1')
+      .mockImplementationOnce((_detail: Gist, _preview: string, signal?: AbortSignal) => {
+        receivedSignal = signal;
+        return new Promise<string>((resolve, reject) => {
+          resolveSecondSummary = resolve;
+          signal?.addEventListener('abort', () => {
+            const abortErr = new Error('Aborted');
+            abortErr.name = 'AbortError';
+            reject(abortErr);
+          });
+        });
+      });
+
+    const { result } = renderHook(() => useGistActions());
+
+    let batchPromise!: Promise<void>;
+    await act(async () => {
+      batchPromise = result.current.analyzeVisibleGists();
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(result.current.isAnalyzingAll).toBe(true);
+    expect(result.current.analysisProgress).toEqual({ current: 1, total: 3 });
+    expect(mocks.useForegroundTaskGuard).toHaveBeenLastCalledWith(true);
+
+    // Stop while gist-2 is in-flight
+    await act(async () => {
+      result.current.requestStopAnalysis();
+      await batchPromise;
+    });
+
+    void resolveSecondSummary;
+    expect(receivedSignal?.aborted).toBe(true);
+    expect(result.current.isAnalyzingAll).toBe(false);
+    expect(result.current.analysisProgress).toEqual({ current: 0, total: 0 });
+    expect(mocks.useForegroundTaskGuard).toHaveBeenLastCalledWith(false);
+
+    // gist-1 summary is retained, gist-2 was aborted (not marked failed), gist-3 was never started
+    expect(mocks.getGistForAnalysis).toHaveBeenCalledTimes(2);
+    expect(storeState.updateGist).toHaveBeenCalledTimes(1);
+    expect(storeState.updateGist).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'gist-1',
+        ai_summary: 'Summary for gist 1',
+        analysis_failed: false,
+      }),
+    );
+    expect(mocks.toast).toHaveBeenCalledWith(
+      'AI analysis stopped: 1 succeeded, 0 failed, 2 remaining',
+      'warning',
+    );
   });
 });
 

@@ -130,6 +130,8 @@
     "failed-to-load-gist-details-empty": "Не удалось загрузить сведения о gist",
     "failed-to-delete-gist": "Не удалось удалить gist: {{message}}{{permissionNote}}",
     "failed-to-delete-gist-empty": "Не удалось удалить gist{{permissionNote}}",
-    "github-token-not-configured": "GitHub token не настроен, содержимое файла загрузить нельзя"
+    "github-token-not-configured": "GitHub token не настроен, содержимое файла загрузить нельзя",
+    "ai-analysis-stopped": "ИИ-анализ остановлен: успешно {{success}}, ошибок {{failed}}, осталось {{remaining}}",
+    "ai-search-fallback-warning": "Ошибка ИИ-поиска; показаны результаты фильтрации по ключевым словам."
   }
 }
