@@ -20,10 +20,26 @@ import {
 } from '../utils/releaseSources';
 
 const runVectorSearchPipeline = vi.hoisted(() => vi.fn());
+const mockSyncStars = vi.hoisted(() => vi.fn());
+const mockConfirm = vi.hoisted(() => vi.fn());
 
 vi.mock('../services/vectorSearchPipeline', () => ({
   runVectorSearchPipeline,
 }));
+
+vi.mock('../features/repositories/hooks/useSearchActions', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../features/repositories/hooks/useSearchActions')>();
+  return {
+    ...actual,
+    useSearchActions: (...args: Parameters<typeof actual.useSearchActions>) => {
+      const result = actual.useSearchActions(...args);
+      return {
+        ...result,
+        syncStars: mockSyncStars,
+      };
+    },
+  };
+});
 
 vi.mock('../utils/repoUtils', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../utils/repoUtils')>();
@@ -41,7 +57,7 @@ vi.mock('../store/useAppStore', () => ({
 vi.mock('../hooks/useDialog', () => ({
   useDialog: () => ({
     toast: vi.fn(),
-    confirm: vi.fn(),
+    confirm: mockConfirm,
   }),
 }));
 
@@ -116,6 +132,7 @@ const baseStoreState = () => ({
   aiConfigs: [],
   activeAIConfig: null,
   language: 'zh',
+  isSyncingStars: false,
   setSearchFilters: vi.fn(),
   setSearchResults: vi.fn(),
   customCategories: [],
@@ -138,6 +155,8 @@ describe('SearchBar', () => {
     localStorage.clear();
     currentState = baseStoreState();
     runVectorSearchPipeline.mockReset();
+    mockSyncStars.mockReset();
+    mockConfirm.mockReset();
   });
 
   it('clears the committed query when the search input is manually emptied', () => {
@@ -1520,4 +1539,120 @@ describe('SearchBar', () => {
     rerender(<SearchBar />);
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
+
+  it.each([
+    {
+      layout: 'desktop',
+      viewportWidth: 1280,
+      expectedHeightClasses: ['h-control'],
+      unexpectedHeightClasses: ['h-9', 'min-h-9'],
+    },
+    {
+      layout: 'mobile',
+      viewportWidth: 390,
+      expectedHeightClasses: ['h-9', 'min-h-9'],
+      unexpectedHeightClasses: ['h-control'],
+    },
+  ])(
+    'renders SyncSplitButton with expected height classes, ARIA labels, and sync actions on $layout',
+    async ({ viewportWidth, expectedHeightClasses, unexpectedHeightClasses }) => {
+      const originalWidth = window.innerWidth;
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: viewportWidth });
+      currentState = createStoreState({ isSyncingStars: false });
+      mockUseAppStore.mockImplementation(
+        ((selector?: (state: unknown) => unknown) => (selector ? selector(currentState) : currentState)) as unknown as typeof useAppStore,
+      );
+
+      try {
+        render(<SearchBar />);
+
+        const syncButton = screen.getByRole('button', { name: '同步' });
+        const moreOptionsButton = screen.getByRole('button', { name: '更多同步选项' });
+        const splitContainer = syncButton.closest('div.inline-flex');
+
+        expect(splitContainer).not.toBeNull();
+        expect(moreOptionsButton).toHaveAttribute('aria-label', '更多同步选项');
+        expect(syncButton).toBeEnabled();
+        expect(moreOptionsButton).toBeEnabled();
+
+        for (const cls of expectedHeightClasses) {
+          expect(splitContainer).toHaveClass(cls);
+          expect(syncButton).toHaveClass(cls);
+          expect(moreOptionsButton).toHaveClass(cls);
+        }
+        for (const cls of unexpectedHeightClasses) {
+          expect(splitContainer).not.toHaveClass(cls);
+          expect(syncButton).not.toHaveClass(cls);
+          expect(moreOptionsButton).not.toHaveClass(cls);
+        }
+
+        // Primary sync button click invokes syncStars() with no arguments
+        fireEvent.click(syncButton);
+        expect(mockSyncStars).toHaveBeenCalledTimes(1);
+        expect(mockSyncStars).toHaveBeenLastCalledWith();
+
+        // Open dropdown menu and select "stars-only"
+        fireEvent.pointerDown(moreOptionsButton);
+        fireEvent.click(moreOptionsButton);
+        const starsOnlyItem = await screen.findByText('只同步星标仓库');
+        fireEvent.click(starsOnlyItem);
+        expect(mockSyncStars).toHaveBeenCalledTimes(2);
+        expect(mockSyncStars).toHaveBeenLastCalledWith('stars-only');
+
+        // Open dropdown menu and select "stars-and-lists" when confirm returns false
+        mockConfirm.mockResolvedValueOnce(false);
+        fireEvent.pointerDown(moreOptionsButton);
+        fireEvent.click(moreOptionsButton);
+        const starsAndListsItemCancel = await screen.findByText('同步星标仓库及 list');
+        await act(async () => {
+          fireEvent.click(starsAndListsItemCancel);
+        });
+        expect(mockConfirm).toHaveBeenCalledTimes(1);
+        expect(mockSyncStars).toHaveBeenCalledTimes(2);
+
+        // Open dropdown menu and select "stars-and-lists" when confirm returns true
+        mockConfirm.mockResolvedValueOnce(true);
+        fireEvent.pointerDown(moreOptionsButton);
+        fireEvent.click(moreOptionsButton);
+        const starsAndListsItemConfirm = await screen.findByText('同步星标仓库及 list');
+        await act(async () => {
+          fireEvent.click(starsAndListsItemConfirm);
+        });
+        expect(mockConfirm).toHaveBeenCalledTimes(2);
+        expect(mockSyncStars).toHaveBeenCalledTimes(3);
+        expect(mockSyncStars).toHaveBeenLastCalledWith('stars-and-lists');
+      } finally {
+        Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
+      }
+    },
+  );
+
+  it.each([
+    { layout: 'desktop', viewportWidth: 1280 },
+    { layout: 'mobile', viewportWidth: 390 },
+  ])(
+    'disables SyncSplitButton triggers and spins the refresh icon while syncing on $layout',
+    ({ viewportWidth }) => {
+      const originalWidth = window.innerWidth;
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: viewportWidth });
+      currentState = createStoreState({ isSyncingStars: true });
+      mockUseAppStore.mockImplementation(
+        ((selector?: (state: unknown) => unknown) => (selector ? selector(currentState) : currentState)) as unknown as typeof useAppStore,
+      );
+
+      try {
+        render(<SearchBar />);
+
+        const syncButton = screen.getByRole('button', { name: '同步' });
+        const moreOptionsButton = screen.getByRole('button', { name: '更多同步选项' });
+        const refreshIcon = syncButton.querySelector('svg');
+
+        expect(syncButton).toBeDisabled();
+        expect(moreOptionsButton).toBeDisabled();
+        expect(refreshIcon).toHaveClass('animate-spin');
+      } finally {
+        Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
+      }
+    },
+  );
 });
