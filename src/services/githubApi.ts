@@ -13,7 +13,6 @@ import {
   DiscoveryChannelId,
   TopicCategory,
   TrendingTimeRange,
-  SubscriptionRepo,
   GitHubOrganization,
   ForkRepo,
   ForkSyncCheckResult,
@@ -2442,108 +2441,6 @@ export class GitHubApiService {
       case 'All':
       default:
         return '';
-    }
-  }
-
-  async searchTrending(perPage = 10, timeRange: 'daily' | 'weekly' | 'monthly' = 'weekly'): Promise<SubscriptionRepo[]> {
-    const startTime = Date.now();
-    // 使用 GitHubTrendingRSS API
-    const rssUrl = `https://mshibanami.github.io/GitHubTrendingRSS/${timeRange}/all.xml`;
-
-    try {
-      const response = await fetch(rssUrl, {
-        headers: { 'Accept': 'application/rss+xml, application/xml, text/xml' }
-      });
-
-      if (!response.ok) {
-        throw new Error(`RSS fetch failed: ${response.status}`);
-      }
-
-      const text = await response.text();
-      const parser = new DOMParser();
-      const xml = parser.parseFromString(text, 'text/xml');
-      const items = xml.querySelectorAll('item');
-
-      const repos: SubscriptionRepo[] = [];
-      for (let i = 0; i < Math.min(items.length, perPage); i++) {
-        const item = items[i];
-        const title = item.querySelector('title')?.textContent || '';
-        const link = item.querySelector('link')?.textContent || '';
-        // description 元素是 README 渲染内容，不是仓库描述；
-        // 仅用于下方提取 stars/forks 标记，绝不写入 repo.description
-        const descriptionEl = item.querySelector('description');
-        let readmeText = descriptionEl?.textContent || '';
-        // 解码 HTML 实体（禁止走 innerHTML：detached 节点赋值仍会解析并立即
-        // 发起 <img>/<source> 资源请求，趋势仓库 README 的相对路径图片在桌面端
-        // 会按 file:// 文档根解析，每次刷新趋势都产生一波 file 404）
-        readmeText = decodeRssHtmlToText(readmeText) || readmeText;
-        // 清理多余空白
-        readmeText = readmeText.replace(/\s+/g, ' ').trim();
-
-        // 解析 link 获取 owner/repo 格式
-        const match = link.match(/github\.com\/([^/]+)\/([^/?#]+)/);
-        const owner = match?.[1] || '';
-        const repoName = match?.[2] || title;
-
-        // 从 RSS 文本中提取 stars 和 forks（旧版 feed 格式如 "⭐ 1,234 | 🍴 456"）
-        const starsMatch = readmeText.match(/⭐\s*([\d,]+)/);
-        const forksMatch = readmeText.match(/🍴\s*([\d,]+)/);
-        const stars = starsMatch ? parseInt(starsMatch[1].replace(/,/g, '')) : 0;
-        const forks = forksMatch ? parseInt(forksMatch[1].replace(/,/g, '')) : 0;
-
-        repos.push({
-          id: i + 1,
-          name: repoName,
-          full_name: `${owner}/${repoName}`,
-          description: null,
-          html_url: link,
-          stargazers_count: stars,
-          forks_count: forks,
-          forks: forks,
-          language: null,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-          pushed_at: new Date().toISOString(),
-          owner: { login: owner, avatar_url: `https://github.com/${owner}.png` },
-          topics: [],
-          rank: i + 1,
-          channel: 'trending',
-        });
-      }
-
-      // stars/forks 缺失，或描述未补全（描述仅来自 GitHub API，RSS 不提供）时，
-      // 从 GitHub API 获取；不能让描述补全依赖 stars/forks 是否为零
-      const reposNeedUpdate = repos.filter(r => r.stargazers_count === 0 || r.forks_count === 0 || r.description === null);
-      if (reposNeedUpdate.length > 0) {
-        await Promise.all(reposNeedUpdate.map(async (r) => {
-          try {
-            const [owner, repo] = r.full_name.split('/');
-            if (!owner || !repo) return;
-            const data = await this.makeRequest<{
-              stargazers_count: number;
-              forks_count: number;
-              language: string | null;
-              description: string | null;
-            }>(`/repos/${owner}/${repo}`, { operationTag: 'trending' });
-            r.stargazers_count = data.stargazers_count ?? r.stargazers_count;
-            r.forks_count = data.forks_count ?? r.forks_count;
-            r.language = data.language;
-            // 描述以 GitHub API 为准；null（未填写描述）保持 null，由 UI 显示「暂无描述」
-            r.description = data.description;
-          } catch (e) {
-            logger.warn('githubApi', `Failed to fetch repo details for ${r.full_name}`, e);
-          }
-          // 避免 GitHub API 限流
-          await new Promise(resolve => setTimeout(resolve, 100));
-        }));
-      }
-
-      logger.info('githubApi', 'Refresh trending completed', { repoCount: repos.length, durationMs: Date.now() - startTime });
-
-      return repos;
-    } catch (error) {
-      logger.error('githubApi', 'Failed to fetch trending from RSS', error);
-      return [];
     }
   }
 

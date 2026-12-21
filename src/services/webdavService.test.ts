@@ -67,13 +67,12 @@ describe('WebDAVService 传输层选择', () => {
     vi.mocked(backend).isAvailable = true;
     proxyWebDAV.mockResolvedValue(new Response('{}', { status: 200 }));
 
-    await davService().fileExists('data.json');
+    await davService().downloadFile('data.json');
 
-    // fileExists 内部自建 controller；这里断言 signal 与 timeoutMs 被显式传递
+    // downloadFile 内部自建 controller；这里断言 signal 与 timeoutMs 被显式传递
     const call = proxyWebDAV.mock.calls[0];
     expect(call[6]).toBeInstanceOf(AbortSignal);
-    expect(call[7]).toBeGreaterThan(9000);
-    expect(call[7]).toBeLessThanOrEqual(10000);
+    expect(call[7]).toBe(30000);
   });
 
   it('上传时透传按体积计算出的动态超时', async () => {
@@ -130,7 +129,9 @@ describe('WebDAVService 传输层选择', () => {
       }),
     } as unknown as Window['electronAPI'];
 
-    await expect(davService().listFiles()).resolves.toEqual(['a.json']);
+    await expect(davService().listFileEntries()).resolves.toEqual([
+      { filename: 'a.json', lastModified: null, size: null },
+    ]);
   });
 });
 
@@ -761,42 +762,6 @@ describe('WebDAVService 连接测试探测顺序', () => {
       delete window.electronAPI;
     }
   });
-
-  it('fileExists 遇 HEAD 403 降级 PROPFIND 确认存在（不支持 HEAD 的服务器）', async () => {
-    vi.mocked(window.fetch)
-      .mockResolvedValueOnce(new Response(null, { status: 403 }))
-      .mockResolvedValueOnce(new Response(
-        '<?xml version="1.0"?><D:multistatus xmlns:D="DAV:"><D:response><D:href>/backup/data.json</D:href></D:response></D:multistatus>',
-        { status: 207 },
-      ));
-
-    await expect(davService().fileExists('data.json')).resolves.toBe(true);
-    expect(vi.mocked(window.fetch).mock.calls.map(([, init]) => init?.method)).toEqual(['HEAD', 'PROPFIND']);
-    // 回退 PROPFIND 与首发 HEAD 共用同一 AbortController，超时覆盖整个检查
-    const [headInit, propfindInit] = vi.mocked(window.fetch).mock.calls.map(([, init]) => init);
-    expect(propfindInit?.signal).toBe(headInit?.signal);
-  });
-
-  it('fileExists 的 PROPFIND 207 响应体报告目标文件 404 时返回 false', async () => {
-    const xml = '<?xml version="1.0"?><D:multistatus xmlns:D="DAV:">' +
-      '<D:response><D:href>/backup/data.json</D:href><D:status>HTTP/1.1 404 Not Found</D:status></D:response>' +
-      '</D:multistatus>';
-    vi.mocked(window.fetch)
-      .mockResolvedValueOnce(new Response(null, { status: 403 }))
-      .mockResolvedValueOnce(new Response(xml, {
-        status: 207,
-        headers: { 'Content-Type': 'application/xml; charset=utf-8' },
-      }));
-
-    await expect(davService().fileExists('data.json')).resolves.toBe(false);
-  });
-
-  it('fileExists 的 HEAD 404 仍直接判定不存在，不追加探测', async () => {
-    vi.mocked(window.fetch).mockResolvedValue(new Response(null, { status: 404 }));
-
-    await expect(davService().fileExists('missing.json')).resolves.toBe(false);
-    expect(window.fetch).toHaveBeenCalledTimes(1);
-  });
 });
 
 describe('WebDAVService.listFileEntries', () => {
@@ -931,7 +896,7 @@ describe('WebDAVService.listFileEntries', () => {
     ]);
   });
 
-  it('downloadFile/uploadFile/fileExists 拒绝非法文件名，且正确编码合法空格文件名', async () => {
+  it('downloadFile/uploadFile 拒绝非法文件名，且正确编码合法空格文件名', async () => {
     const badNames = [
       'github-stars-backup-../../secret.json',
       'github-stars-backup-..%2Fsecret.json',
@@ -944,7 +909,6 @@ describe('WebDAVService.listFileEntries', () => {
     for (const bad of badNames) {
       await expect(davService().downloadFile(bad)).rejects.toThrow('非法文件名');
       await expect(davService().uploadFile(bad, '{}')).rejects.toThrow('非法文件名');
-      await expect(davService().fileExists(bad)).resolves.toBe(false);
     }
     expect(window.fetch).not.toHaveBeenCalled();
 
