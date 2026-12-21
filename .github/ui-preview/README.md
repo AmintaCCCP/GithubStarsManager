@@ -40,7 +40,7 @@ show reviewers what a pull request does to the UI. When a commit touches UI code
      - changes to global elements (`App.tsx`, `Header.tsx`,
        `WorkspacePageHeader.tsx`, shared UI primitives under
        `src/components/ui/`, `src/lib/utils.ts`, theme tokens, or
-       styling/bundling configs like `tailwind.config.js`, `postcss.config.js`,
+       styling/bundling configs like `src/styles/theme.css`, `postcss.config.js`,
        and `vite.config.ts`) trigger all view + settings scenes. Plugin pages
        are standalone documents and are only shot when their own files changed;
      - store slices / state containers are "deferred": when components change

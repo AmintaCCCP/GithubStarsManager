@@ -1,6 +1,6 @@
 /* stylelint-disable */
 @import "tailwindcss";
-@config "../tailwind.config.js";
+@import "./styles/theme.css";
 /* stylelint-enable */
 
 /* ==========================================================================
@@ -826,6 +826,46 @@ textarea::-webkit-resizer {
   to { opacity: 0; transform: translateY(calc(4px * var(--motion-scale))) scale(calc(1 - 0.02 * var(--motion-scale))); }
 }
 
+@keyframes sheetInTop {
+  from { transform: translateY(calc(-100% * var(--motion-scale))); }
+  to { transform: translateY(0); }
+}
+
+@keyframes sheetOutTop {
+  from { transform: translateY(0); }
+  to { transform: translateY(calc(-100% * var(--motion-scale))); }
+}
+
+@keyframes sheetInRight {
+  from { transform: translateX(calc(100% * var(--motion-scale))); }
+  to { transform: translateX(0); }
+}
+
+@keyframes sheetOutRight {
+  from { transform: translateX(0); }
+  to { transform: translateX(calc(100% * var(--motion-scale))); }
+}
+
+@keyframes sheetInBottom {
+  from { transform: translateY(calc(100% * var(--motion-scale))); }
+  to { transform: translateY(0); }
+}
+
+@keyframes sheetOutBottom {
+  from { transform: translateY(0); }
+  to { transform: translateY(calc(100% * var(--motion-scale))); }
+}
+
+@keyframes sheetInLeft {
+  from { transform: translateX(calc(-100% * var(--motion-scale))); }
+  to { transform: translateX(0); }
+}
+
+@keyframes sheetOutLeft {
+  from { transform: translateX(0); }
+  to { transform: translateX(calc(-100% * var(--motion-scale))); }
+}
+
 .motion-scrim[data-state="open"] {
   animation: scrimIn var(--dur-base) var(--ease-out) both;
 }
@@ -857,6 +897,38 @@ textarea::-webkit-resizer {
 
 .motion-dialog[data-state="closed"] {
   animation: dialogOut 140ms var(--ease-exit) both;
+}
+
+.motion-sheet-top[data-state="open"] {
+  animation: sheetInTop var(--dur-slow) var(--ease-out) both;
+}
+
+.motion-sheet-top[data-state="closed"] {
+  animation: sheetOutTop var(--dur-base) var(--ease-exit) both;
+}
+
+.motion-sheet-right[data-state="open"] {
+  animation: sheetInRight var(--dur-slow) var(--ease-out) both;
+}
+
+.motion-sheet-right[data-state="closed"] {
+  animation: sheetOutRight var(--dur-base) var(--ease-exit) both;
+}
+
+.motion-sheet-bottom[data-state="open"] {
+  animation: sheetInBottom var(--dur-slow) var(--ease-out) both;
+}
+
+.motion-sheet-bottom[data-state="closed"] {
+  animation: sheetOutBottom var(--dur-base) var(--ease-exit) both;
+}
+
+.motion-sheet-left[data-state="open"] {
+  animation: sheetInLeft var(--dur-slow) var(--ease-out) both;
+}
+
+.motion-sheet-left[data-state="closed"] {
+  animation: sheetOutLeft var(--dur-base) var(--ease-exit) both;
 }
 
 /* Reduced Motion */

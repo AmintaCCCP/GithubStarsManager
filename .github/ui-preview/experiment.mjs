@@ -49,7 +49,7 @@ function enumerateTargets() {
     }
   }
   targets.push('src/App.tsx', 'src/main.tsx', 'src/index.css', 'index.html',
-    'tailwind.config.js', 'postcss.config.js', 'vite.config.ts');
+    'postcss.config.js', 'vite.config.ts');
   for (const file of walk('public')) targets.push(file);
   targets.push('src/types/themeTokens.ts');
   // Top-level locale files (file-level fallback probe) + every key (key-level probe)
