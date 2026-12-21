@@ -11,8 +11,16 @@ export interface UseSearchShortcutsProps {
 const OPEN_DIALOG_SELECTOR =
   '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [aria-modal="true"]';
 
-const hasOpenDialog = (): boolean =>
-  typeof document !== 'undefined' && Boolean(document.querySelector(OPEN_DIALOG_SELECTOR));
+const hasBlockingDialog = (
+  inputRef?: RefObject<HTMLInputElement | HTMLTextAreaElement | null>,
+): boolean => {
+  if (typeof document === 'undefined') return false;
+  const dialogs = Array.from(document.querySelectorAll(OPEN_DIALOG_SELECTOR));
+  if (dialogs.length === 0) return false;
+  const targetInput = inputRef?.current;
+  if (!targetInput) return true;
+  return dialogs.some((dialog) => !dialog.contains(targetInput));
+};
 
 const isEditableTarget = (target: EventTarget | null): boolean => {
   if (!(target instanceof HTMLElement)) return false;
@@ -46,7 +54,7 @@ export const useSearchShortcuts = ({
       if (!isListening.current || event.defaultPrevented || event.isComposing) return;
 
       const normalizedKey = event.key.toLowerCase();
-      const dialogOpen = hasOpenDialog();
+      const dialogOpen = hasBlockingDialog(inputRef);
 
       // Escape: 仅在目标搜索输入框中时触发清除或失焦
       if (event.key === 'Escape') {
@@ -59,8 +67,7 @@ export const useSearchShortcuts = ({
             (event.target === document && document.activeElement === targetInput) ||
             (event.target instanceof Node && targetInput.contains(event.target));
 
-          if (!isTargetInput) return;
-          if (dialogOpen && !targetInput.closest(OPEN_DIALOG_SELECTOR)) return;
+          if (dialogOpen || !isTargetInput) return;
 
           if (targetInput.value.length === 0) {
             targetInput.blur();

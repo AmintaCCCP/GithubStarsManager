@@ -11,6 +11,7 @@ interface HarnessProps {
   initialValue?: string;
   withInputRef?: boolean;
   openDialogType?: 'dialog' | 'alertdialog' | 'aria-modal' | 'closed-dialog' | null;
+  inputInsideDialog?: boolean;
 }
 
 const ShortcutHarness: React.FC<HarnessProps> = ({
@@ -21,6 +22,7 @@ const ShortcutHarness: React.FC<HarnessProps> = ({
   initialValue = '',
   withInputRef = true,
   openDialogType = null,
+  inputInsideDialog = false,
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -32,13 +34,23 @@ const ShortcutHarness: React.FC<HarnessProps> = ({
     enabled,
   });
 
+  const primaryInput = (
+    <input
+      ref={inputRef}
+      aria-label="Primary search"
+      defaultValue={initialValue}
+    />
+  );
+
   return (
     <div>
-      <input
-        ref={inputRef}
-        aria-label="Primary search"
-        defaultValue={initialValue}
-      />
+      {inputInsideDialog ? (
+        <div role="dialog" data-state="open" aria-modal="true">
+          {primaryInput}
+        </div>
+      ) : (
+        primaryInput
+      )}
       <input aria-label="Other input" defaultValue="other" />
       <textarea aria-label="Other textarea" defaultValue="notes" />
       <div aria-label="Editable box" contentEditable="true" suppressContentEditableWarning>
@@ -197,6 +209,31 @@ describe('useSearchShortcuts', () => {
         expect(onToggleFilters).not.toHaveBeenCalled();
       },
     );
+
+    it('allows Ctrl/Cmd+K, /, and Escape search clearing when the target input lives inside the open dialog', () => {
+      const onFocusSearch = vi.fn();
+      const onClearSearch = vi.fn();
+
+      render(
+        <ShortcutHarness
+          onFocusSearch={onFocusSearch}
+          onClearSearch={onClearSearch}
+          initialValue="settings"
+          inputInsideDialog
+        />,
+      );
+
+      const primaryInput = screen.getByLabelText('Primary search') as HTMLInputElement;
+      primaryInput.blur();
+
+      fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+      fireEvent.keyDown(document, { key: '/' });
+      expect(onFocusSearch).toHaveBeenCalledTimes(2);
+
+      primaryInput.focus();
+      fireEvent.keyDown(primaryInput, { key: 'Escape' });
+      expect(onClearSearch).toHaveBeenCalledTimes(1);
+    });
 
     it('allows shortcuts when only a closed dialog exists in the document', () => {
       const onFocusSearch = vi.fn();
