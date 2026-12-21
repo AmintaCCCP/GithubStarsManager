@@ -81,11 +81,9 @@ export interface McpDataSnapshot {
 
 export interface McpElectronAPI {
   setConfig: (config: McpLocalConfig) => Promise<{ success: boolean; error?: string }>;
-  getConfig: () => Promise<McpLocalConfig | null>;
   pushSnapshot: (snapshot: McpDataSnapshot) => Promise<{ success: boolean }>;
   start: () => Promise<{ success: boolean; error?: string; url?: string }>;
   stop: () => Promise<{ success: boolean }>;
-  getStatus: () => Promise<{ running: boolean; url?: string; error?: string }>;
 }
 
 /** Desktop client prefs: auto-launch + tray behavior (#345). Electron only. */
@@ -166,7 +164,6 @@ export interface DesktopElectronAPI {
 
 interface ElectronAPI {
   setProxy: (config: ProxyConfig) => Promise<{ success: boolean }>;
-  getProxy: () => Promise<ProxyConfig>;
   testProxy: (config: ProxyConfig) => Promise<{ success: boolean; error?: string }>;
   /** X 推文频道：主进程代抓 x.com 未登录主页 HTML（绕开渲染进程 CORS） */
   xFetchTimeline?: (handle: string) => Promise<{ success: boolean; html?: string; error?: string }>;
@@ -231,10 +228,6 @@ export const electronProxy = {
     if (window.electronAPI) {
       await window.electronAPI.setProxy(config);
     }
-  },
-
-  async getProxy(): Promise<ProxyConfig | null> {
-    return window.electronAPI?.getProxy() ?? null;
   },
 
   async testProxy(config: ProxyConfig): Promise<{ success: boolean; error?: string }> {
