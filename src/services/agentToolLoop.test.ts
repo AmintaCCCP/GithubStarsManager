@@ -577,4 +577,308 @@ describe('runToolLoopRepositoryChatTurn (native function-calling loop)', () => {
     expect(result.evidences).toHaveLength(0);
     expect(result.content).toContain('insufficient');
   });
+
+  it('dispatches 3 independent read-only calls concurrently and caps 5 calls at concurrency 3', async () => {
+    const files: Record<string, string> = {
+      'README.md': README,
+      'docs/install.md': '# Install\n\nRun npm install.',
+      'docs/config.md': '# Config\n\nEdit config.json.',
+      'docs/faq.md': '# FAQ\n\nCommon answers.',
+      'src/engine.ts': 'export const engine = () => "core";',
+      'src/proxy.ts': 'export const proxy = () => "proxy";',
+    };
+    configureTreeAndFiles(files);
+
+    const delayMs = 60;
+    let inFlight = 0;
+    let maxInFlight = 0;
+    mocks.getRepositoryFile.mockImplementation(async (_owner: string, _repo: string, path: string) => {
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise((resolve) => globalThis.setTimeout(resolve, delayMs));
+      inFlight -= 1;
+      return {
+        path,
+        ref: session.sourceRefSha,
+        sha: `file-${path}`,
+        size: files[path]?.length ?? 0,
+        content: files[path],
+      };
+    });
+
+    mocks.generateChatText.mockImplementation(async (options: { system?: string }) => (
+      options.system?.includes('Evidence Gate')
+        ? coverageGate()
+        : '## Answer\n\nDocumented across files. `/README.md - 1-4`'
+    ));
+
+    // Part 1: 3 independent read-only calls finish near 1 call duration instead of 3.
+    let batchStartedAt = 0;
+    let batchElapsedMs = 0;
+    mocks.generateWithTools
+      .mockResolvedValueOnce(modelTurn([toolCall('c0', 'read_documentation', { path: 'README.md' })]))
+      .mockImplementationOnce(async () => {
+        maxInFlight = 0;
+        batchStartedAt = Date.now();
+        return modelTurn([
+          toolCall('c1', 'read_documentation', { path: 'docs/install.md' }),
+          toolCall('c2', 'read_documentation', { path: 'docs/config.md' }),
+          toolCall('c3', 'read_code', { path: 'src/engine.ts' }),
+        ]);
+      })
+      .mockImplementationOnce(async () => {
+        batchElapsedMs = Date.now() - batchStartedAt;
+        return modelTurn([toolCall('c4', 'ready_to_answer', { missing: [] })]);
+      });
+
+    await runToolLoopRepositoryChatTurn(turnInput('How do I install and configure the engine?'));
+
+    expect(maxInFlight).toBe(3);
+    expect(batchElapsedMs).toBeLessThan(delayMs * 2.5);
+
+    // Part 2: 5 independent read-only calls respect the concurrency cap of 3.
+    mocks.generateWithTools.mockReset();
+    inFlight = 0;
+    maxInFlight = 0;
+    mocks.generateWithTools
+      .mockResolvedValueOnce(modelTurn([toolCall('d0', 'read_documentation', { path: 'README.md' })]))
+      .mockImplementationOnce(async () => {
+        maxInFlight = 0;
+        return modelTurn([
+          toolCall('d1', 'read_documentation', { path: 'docs/install.md' }),
+          toolCall('d2', 'read_documentation', { path: 'docs/config.md' }),
+          toolCall('d3', 'read_documentation', { path: 'docs/faq.md' }),
+          toolCall('d4', 'read_code', { path: 'src/engine.ts' }),
+          toolCall('d5', 'read_code', { path: 'src/proxy.ts' }),
+        ]);
+      })
+      .mockResolvedValueOnce(modelTurn([toolCall('d6', 'ready_to_answer', { missing: [] })]));
+
+    await runToolLoopRepositoryChatTurn(turnInput('Summarize all docs and code modules.'));
+
+    expect(maxInFlight).toBe(3);
+  });
+
+  it('deduplicates concurrent reads of different sections in the same uncached file without duplicate_action', async () => {
+    const guide = [
+      '# Guide',
+      '',
+      '## Install',
+      'Run `npm install example`.',
+      '',
+      '## Configuration',
+      'Set `EXAMPLE_TOKEN` in your environment.',
+    ].join('\n');
+    configureTreeAndFiles({ 'README.md': guide });
+
+    mocks.getRepositoryFile.mockImplementation(async (_owner: string, _repo: string, path: string) => {
+      await new Promise((resolve) => globalThis.setTimeout(resolve, 30));
+      return {
+        path,
+        ref: session.sourceRefSha,
+        sha: `file-${path}`,
+        size: guide.length,
+        content: guide,
+      };
+    });
+
+    let observedToolMessages: Array<{ role: string; toolCallId?: string; content?: string }> = [];
+    mocks.generateWithTools
+      .mockResolvedValueOnce(modelTurn([
+        toolCall('c1', 'read_documentation', { path: 'README.md', sections: ['Install'] }),
+        toolCall('c2', 'read_documentation', { path: 'README.md', sections: ['Configuration'] }),
+      ]))
+      .mockImplementationOnce(async ({ messages }: { messages: Array<{ role: string; toolCallId?: string; content?: string }> }) => {
+        observedToolMessages = messages.filter((message) => message.role === 'tool');
+        return modelTurn([toolCall('c3', 'ready_to_answer', { missing: [] })]);
+      });
+    mocks.generateChatText.mockImplementation(async (options: { system?: string }) => (
+      options.system?.includes('Evidence Gate')
+        ? coverageGate('/README.md - 3-4')
+        : '## Guide\n\nInstall with npm and configure EXAMPLE_TOKEN. `/README.md - 3-4` `/README.md - 6-7`'
+    ));
+
+    const result = await runToolLoopRepositoryChatTurn({
+      ...turnInput('How do I install and configure this project?'),
+      agentBudget: { maxTurns: 6, maxToolCalls: 12, maxReadFiles: 1, maxCodeReads: 3, maxNoProgressRounds: 2, maxDurationMs: 90_000 },
+    });
+
+    expect(mocks.getRepositoryFile).toHaveBeenCalledTimes(1);
+    expect(observedToolMessages).toHaveLength(2);
+    expect(observedToolMessages[0]?.toolCallId).toBe('c1');
+    expect(observedToolMessages[0]?.content).toContain('npm install example');
+    expect(observedToolMessages[0]?.content).not.toContain('duplicate');
+    expect(observedToolMessages[1]?.toolCallId).toBe('c2');
+    expect(observedToolMessages[1]?.content).toContain('EXAMPLE_TOKEN');
+    expect(observedToolMessages[1]?.content).not.toContain('duplicate');
+    expect(result.evidences.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('enforces README-first ordering in mixed batches and releases budget when documentation fails', async () => {
+    const files: Record<string, string> = {
+      'README.md': README,
+      'src/engine.ts': 'export const switchProxy = () => "implementation detail";',
+    };
+    configureTreeAndFiles(files);
+
+    // Case 1: documentation succeeds -> read_documentation runs before read_code, and messages stay in call order.
+    const events: string[] = [];
+    mocks.getRepositoryFile.mockImplementation(async (_owner: string, _repo: string, path: string) => {
+      events.push(`start:${path}`);
+      await new Promise((resolve) => globalThis.setTimeout(resolve, 20));
+      events.push(`end:${path}`);
+      return {
+        path,
+        ref: session.sourceRefSha,
+        sha: `file-${path}`,
+        size: files[path].length,
+        content: files[path],
+      };
+    });
+
+    let successTurnToolMessages: Array<{ role: string; toolCallId?: string; content?: string }> = [];
+    mocks.generateWithTools
+      .mockResolvedValueOnce(modelTurn([
+        toolCall('c1', 'read_code', { path: 'src/engine.ts' }),
+        toolCall('c2', 'read_documentation', { path: 'README.md' }),
+      ]))
+      .mockImplementationOnce(async ({ messages }: { messages: Array<{ role: string; toolCallId?: string; content?: string }> }) => {
+        successTurnToolMessages = messages.filter((message) => message.role === 'tool');
+        return modelTurn([toolCall('c3', 'ready_to_answer', { missing: [] })]);
+      });
+    mocks.generateChatText.mockImplementation(async (options: { system?: string }) => (
+      options.system?.includes('Evidence Gate')
+        ? coverageGate()
+        : '## Engine\n\nOverview and implementation. `/README.md - 1-4` `/src/engine.ts - 1-1`'
+    ));
+
+    await runToolLoopRepositoryChatTurn(turnInput('How does the engine work?'));
+
+    expect(events.indexOf('end:README.md')).toBeGreaterThanOrEqual(0);
+    expect(events.indexOf('start:src/engine.ts')).toBeGreaterThan(events.indexOf('end:README.md'));
+    expect(successTurnToolMessages.map((message) => message.toolCallId)).toEqual(['c1', 'c2']);
+    expect(successTurnToolMessages[0]?.content).toContain('switchProxy');
+    expect(successTurnToolMessages[1]?.content).toContain('Example Project');
+
+    // Case 2: documentation fails -> read_code is rejected by README-first guard and failed read releases budget.
+    mocks.generateWithTools.mockReset();
+    mocks.getRepositoryFile.mockReset();
+    let readmeAttempts = 0;
+    mocks.getRepositoryFile.mockImplementation(async (_owner: string, _repo: string, path: string) => {
+      if (path === 'README.md') {
+        readmeAttempts += 1;
+        if (readmeAttempts === 1) throw new Error('permanent readme error');
+      }
+      return {
+        path,
+        ref: session.sourceRefSha,
+        sha: `file-${path}`,
+        size: files[path].length,
+        content: files[path],
+      };
+    });
+
+    let failedTurnToolMessages: Array<{ role: string; toolCallId?: string; content?: string }> = [];
+    mocks.generateWithTools
+      .mockResolvedValueOnce(modelTurn([
+        toolCall('f1', 'read_documentation', { path: 'README.md' }),
+        toolCall('f2', 'read_code', { path: 'src/engine.ts' }),
+      ]))
+      .mockImplementationOnce(async ({ messages }: { messages: Array<{ role: string; toolCallId?: string; content?: string }> }) => {
+        failedTurnToolMessages = messages.filter((message) => message.role === 'tool');
+        return modelTurn([toolCall('f3', 'read_documentation', { path: 'README.md' })]);
+      })
+      .mockResolvedValueOnce(modelTurn([toolCall('f4', 'ready_to_answer', { missing: [] })]));
+
+    const retryResult = await runToolLoopRepositoryChatTurn({
+      ...turnInput('What is this project?'),
+      agentBudget: { maxTurns: 6, maxToolCalls: 12, maxReadFiles: 1, maxCodeReads: 3, maxNoProgressRounds: 2, maxDurationMs: 90_000 },
+    });
+
+    expect(mocks.getRepositoryFile.mock.calls.some((call: unknown[]) => call[2] === 'src/engine.ts')).toBe(false);
+    expect(failedTurnToolMessages.map((message) => message.toolCallId)).toEqual(['f1', 'f2']);
+    expect(failedTurnToolMessages[1]?.content).toContain('Rejected: call read_documentation');
+    expect(readmeAttempts).toBe(2);
+    expect(retryResult.content).toContain('/README.md - 1-4');
+  });
+
+  it('completes preceding retrieval calls before ready_to_answer, stops on approval, and preserves original call order', async () => {
+    const files: Record<string, string> = {
+      'README.md': README,
+      'src/slow.ts': 'export const slowFn = () => "slow-result";',
+      'src/fast.ts': 'export const fastFn = () => "fast-result";',
+    };
+    configureTreeAndFiles(files);
+
+    const completedReads: string[] = [];
+    mocks.getRepositoryFile.mockImplementation(async (_owner: string, _repo: string, path: string) => {
+      const waitMs = path === 'src/slow.ts' ? 50 : path === 'src/fast.ts' ? 5 : 0;
+      if (waitMs > 0) await new Promise((resolve) => globalThis.setTimeout(resolve, waitMs));
+      completedReads.push(path);
+      return {
+        path,
+        ref: session.sourceRefSha,
+        sha: `file-${path}`,
+        size: files[path].length,
+        content: files[path],
+      };
+    });
+
+    // First verify rejected ready_to_answer preserves exact result.toolCalls order in messages
+    // even when src/fast.ts resolves before src/slow.ts.
+    let gateCalls = 0;
+    let readsCompletedAtGate: string[] = [];
+    mocks.generateChatText.mockImplementation(async (options: { system?: string }) => {
+      if (options.system?.includes('Evidence Gate')) {
+        gateCalls += 1;
+        readsCompletedAtGate = [...completedReads];
+        if (gateCalls === 1) {
+          return JSON.stringify({
+            sufficient: false,
+            confidence: 0.9,
+            reason: 'Need one more check.',
+            requirements: [{
+              requirement_id: 'explicit-1',
+              requirement: 'question',
+              status: 'missing',
+              evidence: [],
+            }],
+            next_action: 'retrieve_more',
+          });
+        }
+        return coverageGate('/src/slow.ts - 1-1');
+      }
+      return '## Details\n\nSlow and fast modules. `/src/slow.ts - 1-1` `/src/fast.ts - 1-1`';
+    });
+
+    let messagesAfterMixedBatch: Array<{ role: string; toolCallId?: string; content?: string }> = [];
+    mocks.generateWithTools
+      .mockResolvedValueOnce(modelTurn([toolCall('c0', 'read_documentation', { path: 'README.md' })]))
+      .mockResolvedValueOnce(modelTurn([
+        toolCall('c1', 'read_code', { path: 'src/slow.ts' }),
+        toolCall('c2', 'read_code', { path: 'src/fast.ts' }),
+        toolCall('c3', 'ready_to_answer', { missing: [] }),
+      ]))
+      .mockImplementationOnce(async ({ messages }: { messages: Array<{ role: string; toolCallId?: string; content?: string }> }) => {
+        messagesAfterMixedBatch = messages.filter((message) => message.role === 'tool').slice(-3);
+        return modelTurn([
+          toolCall('c4', 'ready_to_answer', { missing: [] }),
+          toolCall('c5', 'read_recent_releases'),
+        ]);
+      });
+
+    await runToolLoopRepositoryChatTurn(turnInput('Compare slow.ts and fast.ts.'));
+
+    // Both preceding reads completed before Evidence Gate evaluated ready_to_answer.
+    expect(readsCompletedAtGate).toContain('src/slow.ts');
+    expect(readsCompletedAtGate).toContain('src/fast.ts');
+    // fast.ts resolved before slow.ts, yet messages preserve exact result.toolCalls order [c1, c2, c3].
+    expect(completedReads.indexOf('src/fast.ts')).toBeLessThan(completedReads.indexOf('src/slow.ts'));
+    expect(messagesAfterMixedBatch.map((message) => message.toolCallId)).toEqual(['c1', 'c2', 'c3']);
+    expect(messagesAfterMixedBatch[0]?.content).toContain('slowFn');
+    expect(messagesAfterMixedBatch[1]?.content).toContain('fastFn');
+    expect(messagesAfterMixedBatch[2]?.content).toContain('rejected by the evidence coverage gate');
+    // Trailing call c5 after approved ready_to_answer (c4) was never executed.
+    expect(mocks.getRepositoryReleases).not.toHaveBeenCalled();
+  });
 });
