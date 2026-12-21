@@ -245,4 +245,203 @@ describe('indexedDbClient', () => {
       'Failed to open openErrorStorage',
     );
   });
+
+  it('rejects with IndexedDB unavailable across all transaction helpers when indexedDB is missing', async () => {
+    Object.defineProperty(window, 'indexedDB', { configurable: true, value: undefined });
+
+    const client = createIndexedDbClient({
+      dbName: 'test-unavailable',
+      version: 1,
+      stores: ['items'],
+      timeoutLabel: 'unavailableStorage',
+    });
+
+    await expect(client.runWriteTx('items', 5000, vi.fn())).rejects.toThrow(
+      'IndexedDB unavailable',
+    );
+    await expect(client.runGetTx('items', 5000, 'k1')).rejects.toThrow('IndexedDB unavailable');
+    await expect(client.runGetAllKeysTx('items', 5000)).rejects.toThrow('IndexedDB unavailable');
+    await expect(client.runCursorTx('items', 5000, vi.fn())).rejects.toThrow(
+      'IndexedDB unavailable',
+    );
+  });
+
+  const setupFakeReadonlyEnv = () => {
+    const abortSpy = vi.fn();
+    const closeSpy = vi.fn();
+
+    const makeFakeReq = () => ({
+      result: undefined as unknown,
+      error: null as DOMException | null,
+      onsuccess: null as ((ev: Event) => void) | null,
+      onerror: null as ((ev: Event) => void) | null,
+    });
+
+    const lastReq = { current: makeFakeReq() };
+
+    const fakeStore = {
+      get: vi.fn(() => {
+        lastReq.current = makeFakeReq();
+        return lastReq.current as unknown as IDBRequest;
+      }),
+      getAllKeys: vi.fn(() => {
+        lastReq.current = makeFakeReq();
+        return lastReq.current as unknown as IDBRequest;
+      }),
+      openCursor: vi.fn(() => {
+        lastReq.current = makeFakeReq();
+        return lastReq.current as unknown as IDBRequest;
+      }),
+    } as unknown as IDBObjectStore;
+
+    const fakeTx = {
+      objectStore: vi.fn(() => fakeStore),
+      abort: abortSpy,
+      oncomplete: null as ((this: IDBTransaction, ev: Event) => unknown) | null,
+      onerror: null as ((this: IDBTransaction, ev: Event) => unknown) | null,
+      onabort: null as ((this: IDBTransaction, ev: Event) => unknown) | null,
+      error: null as DOMException | null,
+    };
+
+    const fakeDb = {
+      objectStoreNames: { contains: () => true },
+      transaction: vi.fn(() => fakeTx as unknown as IDBTransaction),
+      close: closeSpy,
+    } as unknown as IDBDatabase;
+
+    const fakeOpenReq = {
+      result: fakeDb,
+      error: null,
+      onupgradeneeded: null as ((ev: IDBVersionChangeEvent) => void) | null,
+      onsuccess: null as ((ev: Event) => void) | null,
+      onerror: null as ((ev: Event) => void) | null,
+    };
+
+    vi.spyOn(window.indexedDB, 'open').mockImplementation(() => {
+      queueMicrotask(() => {
+        fakeOpenReq.onsuccess?.(new Event('success'));
+      });
+      return fakeOpenReq as unknown as IDBOpenDBRequest;
+    });
+
+    return { abortSpy, closeSpy, fakeTx, fakeDb, lastReq };
+  };
+
+  it('aborts hanging readonly transactions on timeout across runGetTx, runGetAllKeysTx, and runCursorTx', async () => {
+    vi.useFakeTimers();
+
+    const client = createIndexedDbClient({
+      dbName: 'test-readonly-timeout',
+      version: 1,
+      stores: ['items'],
+      timeoutLabel: 'readonlyStorage',
+    });
+
+    const cases: Array<() => Promise<unknown>> = [
+      () => client.runGetTx('items', 200, 'k1'),
+      () => client.runGetAllKeysTx('items', 200),
+      () => client.runCursorTx('items', 200, vi.fn()),
+    ];
+
+    for (const run of cases) {
+      const { abortSpy, closeSpy } = setupFakeReadonlyEnv();
+      const promise = run();
+      const assertion = expect(promise).rejects.toThrow('readonlyStorage timeout');
+
+      await vi.advanceTimersByTimeAsync(200);
+      await assertion;
+
+      expect(abortSpy).toHaveBeenCalledTimes(1);
+      expect(closeSpy).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('rejects and closes db on tx.onerror and tx.onabort across readonly transaction helpers', async () => {
+    const client = createIndexedDbClient({
+      dbName: 'test-readonly-tx-events',
+      version: 1,
+      stores: ['items'],
+      timeoutLabel: 'readonlyEvents',
+    });
+
+    const invokeCases: Array<() => Promise<unknown>> = [
+      () => client.runGetTx('items', 5000, 'k1'),
+      () => client.runGetAllKeysTx('items', 5000),
+      () => client.runCursorTx('items', 5000, vi.fn()),
+    ];
+
+    const flushMicrotasks = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+    for (const run of invokeCases) {
+      const envErr = setupFakeReadonlyEnv();
+      const errPromise = run();
+      await flushMicrotasks();
+      envErr.fakeTx.onerror?.call(envErr.fakeTx as unknown as IDBTransaction, new Event('error'));
+      await expect(errPromise).rejects.toThrow('transaction error');
+      expect(envErr.closeSpy).toHaveBeenCalledTimes(1);
+
+      const envAbort = setupFakeReadonlyEnv();
+      const abortPromise = run();
+      await flushMicrotasks();
+      envAbort.fakeTx.onabort?.call(
+        envAbort.fakeTx as unknown as IDBTransaction,
+        new Event('abort'),
+      );
+      await expect(abortPromise).rejects.toThrow('transaction aborted');
+      expect(envAbort.closeSpy).toHaveBeenCalledTimes(1);
+
+      const envReqErr = setupFakeReadonlyEnv();
+      const reqErrPromise = run();
+      await flushMicrotasks();
+      envReqErr.lastReq.current.onerror?.(new Event('error'));
+      await expect(reqErrPromise).rejects.toThrow('request error');
+      expect(envReqErr.closeSpy).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('settles before tx.abort so synchronous tx.onabort does not override callback errors', async () => {
+    const flushMicrotasks = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+    const env = setupFakeReadonlyEnv();
+    env.fakeTx.abort = vi.fn(() => {
+      env.fakeTx.onabort?.call(env.fakeTx as unknown as IDBTransaction, new Event('abort'));
+    });
+
+    const client = createIndexedDbClient({
+      dbName: 'test-sync-abort',
+      version: 1,
+      stores: ['items'],
+      timeoutLabel: 'syncAbort',
+    });
+
+    await expect(
+      client.runWriteTx('items', 5000, () => {
+        throw new Error('execute boom');
+      }),
+    ).rejects.toThrow('execute boom');
+    expect(env.fakeTx.abort).toHaveBeenCalledTimes(1);
+    expect(env.closeSpy).toHaveBeenCalledTimes(1);
+
+    const cursorEnv = setupFakeReadonlyEnv();
+    cursorEnv.fakeTx.abort = vi.fn(() => {
+      cursorEnv.fakeTx.onabort?.call(
+        cursorEnv.fakeTx as unknown as IDBTransaction,
+        new Event('abort'),
+      );
+    });
+
+    const cursorPromise = client.runCursorTx('items', 5000, () => {
+      throw new Error('visit boom');
+    });
+    await flushMicrotasks();
+    cursorEnv.lastReq.current.result = {
+      value: { id: 1 },
+      key: 'k1',
+      continue: vi.fn(),
+    };
+    cursorEnv.lastReq.current.onsuccess?.(new Event('success'));
+
+    await expect(cursorPromise).rejects.toThrow('visit boom');
+    expect(cursorEnv.fakeTx.abort).toHaveBeenCalledTimes(1);
+    expect(cursorEnv.closeSpy).toHaveBeenCalledTimes(1);
+  });
 });
