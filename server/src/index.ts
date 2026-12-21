@@ -236,7 +236,7 @@ export function createApp(): express.Express {
   // Global rate limiter to protect database and endpoints from DoS before body parsing
   const limiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 5000,
+    limit: 5000,
     standardHeaders: true,
     legacyHeaders: false,
     skip: () => process.env.NODE_ENV === 'test',
