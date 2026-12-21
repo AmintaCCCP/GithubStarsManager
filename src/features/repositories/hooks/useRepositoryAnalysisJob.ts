@@ -1,19 +1,16 @@
 import { useT } from "../../../i18n/useT";
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { Category, Repository } from '../../../types';
 import { useAppStore } from '../../../store/useAppStore';
 import { useDialog } from '../../../hooks/useDialog';
-import { useForegroundTaskGuard } from '../../../hooks/useForegroundTaskGuard';
-import { AIAnalysisOptimizer, type AnalysisResult } from '../../../services/aiAnalysisOptimizer';
-import { AIService } from '../../../services/aiService';
-import { createGitHubApiService } from '../../../services/githubApiFactory';
-import { forceSyncToBackend } from '../../../services/autoSync';
-import { buildCategoryHints, resolveCategoryAssignment } from '../../../utils/categoryUtils';
-import { requireActiveAIConfig } from '../../../utils/configGuards';
-import { applyAnalysisFailure, applyAnalysisSuccess } from '../application/repositoryPatches';
+import {
+  aiAnalysisJobController,
+  useAIAnalysisJobs,
+  type RepositoryAnalysisScope,
+} from '../../../hooks/aiAnalysisJobController';
 
-export type RepositoryAnalysisScope = 'all' | 'unanalyzed' | 'failed' | 'selected';
+export type { RepositoryAnalysisScope };
 
 interface UseRepositoryAnalysisJobOptions {
   allCategories: Category[];
@@ -35,25 +32,10 @@ export interface RepositoryAnalysisJob {
   progress: { current: number; total: number };
 }
 
-const createOptimizer = (concurrency?: number, requestsPerMinute?: number) => new AIAnalysisOptimizer({
-  initialConcurrency: concurrency || 3,
-  maxConcurrency: 10,
-  minConcurrency: 1,
-  targetResponseTime: 5000,
-  batchDelayMs: 100,
-  maxRetries: 3,
-  retryDelayBaseMs: 1000,
-  enableAdaptiveConcurrency: true,
-  rateLimiter: {
-    maxConcurrency: 0,
-    requestsPerMinute: requestsPerMinute || 0,
-  },
-});
-
 /**
- * Owns the lifecycle of one RepositoryList batch-analysis job. The hook keeps
- * the optimizer instance in a ref so pause, resume, stop, and unmount cleanup
- * always affect the active job without putting a mutable job in the store.
+ * Facade over the app-scoped repository batch-analysis job controller.
+ * Job execution, pause/resume, stop confirmation, and foreground guard
+ * lifecycles live at app scope so switching views never aborts an active run.
  */
 export const useRepositoryAnalysisJob = ({
   allCategories,
@@ -77,259 +59,66 @@ export const useRepositoryAnalysisJob = ({
   })));
 
   const { toast, confirm } = useDialog();
-  const optimizerRef = useRef<AIAnalysisOptimizer | null>(null);
-  const isRunningRef = useRef(false);
-  const isPausedRef = useRef(false);
-  const stopRequestedRef = useRef(false);
-  const unsyncedCompletedCountRef = useRef(0);
-  const mountedRef = useRef(true);
-  const [isRunning, setIsRunning] = useState(false);
-  const [isPaused, setIsPaused] = useState(false);
-  const [progress, setProgress] = useState({ current: 0, total: 0 });
-
-  useForegroundTaskGuard(isRunning && !isPaused);
-
   const t = useT('repositories');
-
-  const resetVisibleState = useCallback(() => {
-    setLoading(false);
-    setAnalysisProgress({ current: 0, total: 0 });
-    if (mountedRef.current) {
-      setIsRunning(false);
-      isPausedRef.current = false;
-      setIsPaused(false);
-      setProgress({ current: 0, total: 0 });
-    }
-  }, [setAnalysisProgress, setLoading]);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-      optimizerRef.current?.abort();
-      optimizerRef.current = null;
-      isRunningRef.current = false;
-      isPausedRef.current = false;
-      stopRequestedRef.current = false;
-      setLoading(false);
-      setAnalysisProgress({ current: 0, total: 0 });
-    };
-  }, [setAnalysisProgress, setLoading]);
+  const { repositories: jobState } = useAIAnalysisJobs();
 
   const pause = useCallback(() => {
-    const optimizer = optimizerRef.current;
-    if (!isRunningRef.current || !optimizer || isPausedRef.current) return;
-    optimizer.pause();
-    isPausedRef.current = true;
-    setIsPaused(true);
-    if (unsyncedCompletedCountRef.current > 0) {
-      unsyncedCompletedCountRef.current = 0;
-      void Promise.resolve(forceSyncToBackend()).catch(() => {
-        // Best-effort flush on pause; autoSync retains dirty slices on failure.
-      });
-    }
-    console.log('Analysis paused');
+    aiAnalysisJobController.pauseJob('repositories');
   }, []);
 
   const resume = useCallback(() => {
-    const optimizer = optimizerRef.current;
-    if (!isRunningRef.current || !optimizer || !isPausedRef.current) return;
-    optimizer.resume();
-    isPausedRef.current = false;
-    setIsPaused(false);
-    console.log('Analysis resumed');
+    aiAnalysisJobController.resumeJob('repositories');
   }, []);
 
-  const requestStop = useCallback(async () => {
-    if (!isRunningRef.current) return false;
-
-    const confirmed = await confirm(
-      t('useRepositoryAnalysisJob.stop-ai-analysis'),
-      t('useRepositoryAnalysisJob.are-you-sure-you-want-to-stop-ai-analysis-analyz'),
-      { type: 'warning' },
-    );
-    if (!confirmed || !isRunningRef.current) return false;
-
-    stopRequestedRef.current = true;
-    optimizerRef.current?.abort();
-    isPausedRef.current = false;
-    if (mountedRef.current) {
-      setIsPaused(false);
-    }
-    console.log('Stop requested by user');
-    return true;
-  }, [confirm, t]);
+  const requestStop = useCallback(async () => (
+    aiAnalysisJobController.requestStopJob('repositories', confirm, {
+      title: t('useRepositoryAnalysisJob.stop-ai-analysis'),
+      message: t('useRepositoryAnalysisJob.are-you-sure-you-want-to-stop-ai-analysis-analyz'),
+    })
+  ), [confirm, t]);
 
   const run = useCallback(async ({
     repositories,
     scope,
     syncOnComplete,
-  }: RunRepositoryAnalysisOptions) => {
-    if (isRunningRef.current) return false;
-
-    if (!githubToken) {
-      toast(t('useRepositoryAnalysisJob.github-token-not-found-please-login-again'), 'error');
-      return false;
-    }
-
-    const activeConfig = requireActiveAIConfig({
+  }: RunRepositoryAnalysisOptions) => (
+    aiAnalysisJobController.runRepositoryJob({
+      repositories,
+      scope,
+      syncOnComplete,
+      allCategories,
+      githubToken,
       aiConfigs,
       activeAIConfig,
-      toast,
       language,
-    });
-    if (!activeConfig) {
-      return false;
-    }
-
-    if (repositories.length === 0) {
-      const message = scope === 'failed'
-        ? t('useRepositoryAnalysisJob.no-failed-repositories-to-re-analyze')
-        : scope === 'unanalyzed'
-          ? t('useRepositoryAnalysisJob.all-repositories-have-been-analyzed')
-          : t('useRepositoryAnalysisJob.no-repositories-to-analyze');
-      toast(message, 'info');
-      return false;
-    }
-
-    const actionText = scope === 'failed'
-      ? (t('useRepositoryAnalysisJob.failed'))
-      : scope === 'unanalyzed'
-        ? (t('useRepositoryAnalysisJob.unanalyzed'))
-        : (t('useRepositoryAnalysisJob.all'));
-    const baseConfirmationMessage = scope === 'selected'
-      ? (t('useRepositoryAnalysisJob.will-analyze-v1-repositories-with-ai-this-may-ta', { v1: repositories.length }))
-      : (t('useRepositoryAnalysisJob.will-analyze-v1-actiontext-repositories-with-ai', { v1: repositories.length, actionText: actionText }));
-    const confirmationMessage = `${baseConfirmationMessage}\n\n${t('useRepositoryAnalysisJob.foreground-execution-warning')}`;
-
-    const confirmed = await confirm(
-      t('useRepositoryAnalysisJob.ai-analysis-confirmation'),
-      confirmationMessage,
-      { type: 'warning' },
-    );
-    if (!confirmed) return false;
-
-    const optimizer = createOptimizer(activeConfig.concurrency, activeConfig.requestsPerMinute);
-    optimizerRef.current = optimizer;
-    stopRequestedRef.current = false;
-    isPausedRef.current = false;
-    isRunningRef.current = true;
-    unsyncedCompletedCountRef.current = 0;
-    setLoading(true);
-    setAnalysisProgress({ current: 0, total: repositories.length });
-    if (mountedRef.current) {
-      setIsRunning(true);
-      setIsPaused(false);
-      setProgress({ current: 0, total: repositories.length });
-    }
-
-    let successCount = 0;
-    let failedCount = 0;
-
-    try {
-      const githubApi = createGitHubApiService(githubToken);
-      const aiService = new AIService(activeConfig, language);
-      const categoryNames = allCategories.filter((category) => category.id !== 'all').map((category) => category.name);
-      const aiCategoryHints = buildCategoryHints(allCategories);
-      const onResult = (result: AnalysisResult) => {
-        if (!mountedRef.current || optimizerRef.current !== optimizer) return;
-
-        if (result.success) {
-          const resolvedCategory = resolveCategoryAssignment(
-            { ...result.repo, ai_summary: result.summary },
-            result.tags || [],
-            allCategories,
-          );
-          const wasCategoryLocked = !!result.repo.category_locked;
-          updateRepository(applyAnalysisSuccess(result.repo, {
-            summary: result.summary,
-            tags: result.tags,
-            platforms: result.platforms,
-            category: resolvedCategory,
-            categoryLocked: wasCategoryLocked,
-            analyzedAt: new Date().toISOString(),
-          }));
-          successCount += 1;
-          unsyncedCompletedCountRef.current += 1;
-          return;
-        }
-
-        updateRepository(applyAnalysisFailure(result.repo, {
-          analyzedAt: new Date().toISOString(),
-          error: result.error?.message || undefined,
-        }));
-        failedCount += 1;
-        unsyncedCompletedCountRef.current += 1;
-      };
-
-      await optimizer.analyzeRepositoriesPipelined(
-        repositories,
-        githubApi,
-        aiService,
-        categoryNames,
-        aiCategoryHints,
-        (current, total, currentConcurrency) => {
-          if (!mountedRef.current || optimizerRef.current !== optimizer) return;
-          setAnalysisProgress({ current, total });
-          setProgress({ current, total });
-          console.log(`AI Analysis Progress: ${current}/${total}, Concurrency: ${currentConcurrency}`);
-        },
-        onResult,
-      );
-
-      const stats = optimizer.getStats();
-      console.log('AI Analysis Stats:', stats);
-      if (syncOnComplete || unsyncedCompletedCountRef.current > 0) {
-        unsyncedCompletedCountRef.current = 0;
-        await forceSyncToBackend();
-      }
-
-      if (scope === 'selected') {
-        toast(
-          t('useRepositoryAnalysisJob.successfully-analyzed-successcount-repositories', { successCount: successCount, failedCount: failedCount, v3: stats.averageResponseTime }),
-          failedCount > 0 ? 'error' : 'success',
-        );
-      } else {
-        toast(
-          stopRequestedRef.current
-            ? (t('useRepositoryAnalysisJob.ai-analysis-stopped-success-successcount-failed', { successCount: successCount, failedCount: failedCount }))
-            : (t('useRepositoryAnalysisJob.ai-analysis-completed-success-successcount-faile', { successCount: successCount, failedCount: failedCount, v3: stats.averageResponseTime })),
-          'success',
-        );
-      }
-      return true;
-    } catch (error) {
-      if (unsyncedCompletedCountRef.current > 0) {
-        unsyncedCompletedCountRef.current = 0;
-        await Promise.resolve(forceSyncToBackend()).catch(() => {
-          // Best-effort flush of completed items before surfacing the error.
-        });
-      }
-      console.error(scope === 'selected' ? 'Bulk AI analysis failed:' : 'AI analysis failed:', error);
-      toast(
-        scope === 'selected'
-          ? (t('useRepositoryAnalysisJob.bulk-ai-analysis-failed'))
-          : (t('useRepositoryAnalysisJob.ai-analysis-failed-please-check-ai-configuration')),
-        'error',
-      );
-      return false;
-    } finally {
-      if (optimizerRef.current === optimizer) {
-        optimizerRef.current = null;
-        isRunningRef.current = false;
-        stopRequestedRef.current = false;
-        resetVisibleState();
-      }
-    }
-  }, [aiConfigs, activeAIConfig, allCategories, confirm, githubToken, language, resetVisibleState, setAnalysisProgress, setLoading, t, toast, updateRepository]);
+      updateRepository,
+      setLoading,
+      setAnalysisProgress,
+      toast,
+      confirm,
+      tRepo: t,
+    })
+  ), [
+    aiConfigs,
+    activeAIConfig,
+    allCategories,
+    confirm,
+    githubToken,
+    language,
+    setAnalysisProgress,
+    setLoading,
+    t,
+    toast,
+    updateRepository,
+  ]);
 
   return useMemo(() => ({
     run,
     pause,
     resume,
     requestStop,
-    isRunning,
-    isPaused,
-    progress,
-  }), [isPaused, isRunning, pause, progress, requestStop, resume, run]);
+    isRunning: jobState.isRunning,
+    isPaused: jobState.isPaused,
+    progress: jobState.progress,
+  }), [jobState.isPaused, jobState.isRunning, jobState.progress, pause, requestStop, resume, run]);
 };

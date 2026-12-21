@@ -473,7 +473,8 @@
     "clear-search": "Suche löschen",
     "search-results": "Suchergebnisse",
     "no-search-results": "Keine passenden Einstellungen",
-    "select-section": "Einstellungsbereich wählen"
+    "select-section": "Einstellungsbereich wählen",
+    "back-to-view": "Zurück zu {{view}}"
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "Anzeigen",
@@ -1662,5 +1663,16 @@
   "appShell": {
     "loading": "Wird geladen…",
     "sidebar-resizer": "Seitenleiste in der Größe ändern"
+  },
+  "aiAnalysisOverlay": {
+    "title": "KI-Analyse · {{view}}",
+    "analyzing-repo": "Analysiere {{repo}}...",
+    "analyzing": "Repositories werden analysiert...",
+    "paused-at-repo": "Pausiert bei {{repo}}",
+    "paused": "Analyse pausiert",
+    "pause": "Pause",
+    "resume": "Fortsetzen",
+    "stop": "Stopp",
+    "return-to-view": "Zurück zu {{view}}"
   }
 }

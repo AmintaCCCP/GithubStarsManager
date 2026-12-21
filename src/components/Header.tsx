@@ -83,6 +83,7 @@ export const Header: React.FC = () => {
     headerMenuConfig,
     setThemeMode,
     setCurrentView,
+    setSettingsReturnView,
     logout,
 
   } = useAppStore(useShallow((state) => ({
@@ -92,6 +93,7 @@ export const Header: React.FC = () => {
     headerMenuConfig: state.headerMenuConfig,
     setThemeMode: state.setThemeMode,
     setCurrentView: state.setCurrentView,
+    setSettingsReturnView: state.setSettingsReturnView,
     logout: state.logout,
     language: state.language,
   })));
@@ -230,7 +232,11 @@ export const Header: React.FC = () => {
                     <DropdownMenuItem
                       key={menuItem.id}
                       onSelect={() => {
-                        setCurrentView(menuItem.id as AppState['currentView']);
+                        const targetView = menuItem.id as AppState['currentView'];
+                        if (targetView === 'settings') {
+                          setSettingsReturnView?.(null);
+                        }
+                        setCurrentView(targetView);
                         setMobileMenuOpen(false);
                       }}
                       aria-current={isActive ? 'page' : undefined}
@@ -276,7 +282,13 @@ export const Header: React.FC = () => {
               const navButton = (
                 <button
                   type="button"
-                  onClick={() => setCurrentView(menuItem.id as AppState['currentView'])}
+                  onClick={() => {
+                    const targetView = menuItem.id as AppState['currentView'];
+                    if (targetView === 'settings') {
+                      setSettingsReturnView?.(null);
+                    }
+                    setCurrentView(targetView);
+                  }}
                   aria-pressed={isActive}
                   aria-label={label}
                   className={`motion-press inline-flex h-7 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-label font-medium select-none outline-none transition-colors duration-micro ease-out-subtle focus-visible:ring-2 focus-visible:ring-ring/50 ${

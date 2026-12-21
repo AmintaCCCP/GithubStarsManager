@@ -6,6 +6,7 @@ import { RepositoryList, type MobileRepositoryAnalysisActions } from './componen
 import { CategorySidebar } from './components/CategorySidebar';
 import { WorkspacePageHeader } from './components/WorkspacePageHeader';
 import { useIsMobile } from './hooks/useIsMobile';
+import { KeepAliveViewActiveContext } from './hooks/useKeepAliveViewActive';
 
 import { DebugModeIndicator } from './components/DebugModeIndicator';
 
@@ -25,7 +26,10 @@ import { logger } from './services/logger';
 import { UpdateNotificationBanner } from './components/UpdateNotificationBanner';
 import { ProfileStatusBanners } from './components/ProfileStatusBanners';
 import { ListsPushIndicator } from './components/ListsPushIndicator';
+import { BackgroundAIAnalysisIndicator } from './components/BackgroundAIAnalysisIndicator';
 import { FloatingOverlayDock } from './components/FloatingOverlayDock';
+import { aiAnalysisJobController } from './hooks/aiAnalysisJobController';
+import type { AppState } from './types';
 import { PluginPageHost } from './components/PluginPageHost';
 import { DeepLinkHost } from './components/DeepLinkHost';
 import { useBackendLifecycle } from './features/lifecycle/hooks/useBackendLifecycle';
@@ -418,6 +422,8 @@ function App() {
   const t = useT('app');
   const {
     isAuthenticated,
+    user,
+    githubToken,
     currentView,
     selectedCategory,
     themeMode,
@@ -428,6 +434,7 @@ function App() {
     language,
     hasHydrated,
     setSelectedCategory,
+    setSettingsReturnView,
   } = useAppStore(useShallow(selectAppShellState));
 
   useAutoUpdateCheck();
@@ -505,13 +512,73 @@ function App() {
   // 视图切换并发渲染：切换瞬间先保留旧视图画面，新视图在低优先级渲染完
   // 再一次性提交，避免重视图（几百张卡片）同步挂载造成的长帧卡顿。
   const deferredView = useDeferredValue(currentView);
+  type AppView = AppState['currentView'];
 
-  // 滚动重置跟随 deferredView：新视图提交的同一帧再回顶，避免旧视图
-  // 还在屏上时滚动先跳、新内容后到的闪跳。用布局 effect 保证复位发生在
-  // 新内容绘制之前（reduced-motion 下没有淡入遮盖位置跳变）。
-  useLayoutEffect(() => {
+  // Account session identity used to isolate kept-alive views, scroll offsets,
+  // and app-scoped AI analysis jobs across account switches or logout.
+  const authSessionIdentity = isAuthenticated
+    ? `${githubToken ?? ''}\u0000${user?.id ?? ''}\u0000${user?.login ?? ''}`
+    : '__logged_out__';
+  const prevAuthSessionIdentityRef = useRef(authSessionIdentity);
+  const [workspaceSessionKey, setWorkspaceSessionKey] = useState(0);
+  const [visitedViews, setVisitedViews] = useState<AppView[]>(() => [deferredView]);
+
+  const scrollOffsetsRef = useRef<Partial<Record<AppView, number>>>({});
+  const activeViewRef = useRef<AppView>(deferredView);
+  const isRestoringScrollRef = useRef(false);
+
+  // Reset kept-alive view trees, saved scroll offsets, and active AI jobs on
+  // logout or account switch so no previous-account state leaks.
+  useEffect(() => {
+    if (prevAuthSessionIdentityRef.current === authSessionIdentity) return;
+    prevAuthSessionIdentityRef.current = authSessionIdentity;
+    aiAnalysisJobController.abortAllJobs();
+    scrollOffsetsRef.current = {};
+    setSettingsReturnView?.(null);
+    setWorkspaceSessionKey((prev) => prev + 1);
+    setVisitedViews([currentView]);
+    activeViewRef.current = currentView;
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }, [deferredView]);
+  }, [authSessionIdentity, currentView, setSettingsReturnView]);
+
+  // Lazily mount each top-level view on its first visit.
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    setVisitedViews((prev) => (prev.includes(deferredView) ? prev : [...prev, deferredView]));
+  }, [deferredView, isAuthenticated]);
+
+  const mountedViews = useMemo<AppView[]>(
+    () => (visitedViews.includes(deferredView) ? visitedViews : [...visitedViews, deferredView]),
+    [visitedViews, deferredView],
+  );
+
+  // Track the active view's scroll offset continuously so hiding the previous
+  // view via display:none cannot clamp window.scrollY before it is saved.
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const handleScroll = () => {
+      if (isRestoringScrollRef.current) return;
+      scrollOffsetsRef.current[activeViewRef.current] = window.scrollY;
+    };
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+    };
+  }, [isAuthenticated]);
+
+  // Restore the target view's saved scroll offset before paint on view switch.
+  useLayoutEffect(() => {
+    if (!isAuthenticated) return;
+    const previousView = activeViewRef.current;
+    if (previousView !== deferredView && scrollOffsetsRef.current[previousView] === undefined) {
+      scrollOffsetsRef.current[previousView] = window.scrollY;
+    }
+    activeViewRef.current = deferredView;
+    const targetY = scrollOffsetsRef.current[deferredView] ?? 0;
+    isRestoringScrollRef.current = true;
+    window.scrollTo({ top: targetY, behavior: 'auto' });
+    isRestoringScrollRef.current = false;
+  }, [deferredView, isAuthenticated]);
 
   // Language side effect: zustand 的 language 是唯一事实源，这里只负责装载
   // 语言包、切换 i18next 并同步 <html lang>。
@@ -542,11 +609,11 @@ function App() {
     setSelectedCategory(category);
   }, [setSelectedCategory]);
 
-  const currentViewContent = useMemo(() => {
-    switch (deferredView) {
+  const renderView = useCallback((view: AppView) => {
+    switch (view) {
       case 'repositories':
         return (
-          <ErrorBoundary scope="view" resetKey={`${deferredView}:${selectedCategory}`}>
+          <ErrorBoundary scope="view" resetKey={`${view}:${selectedCategory}`}>
             <RepositoriesView
               selectedCategory={selectedCategory}
               onCategorySelect={handleCategorySelect}
@@ -561,7 +628,7 @@ function App() {
         return <ForksView />;
       case 'subscription':
         return (
-          <ErrorBoundary scope="view" resetKey={deferredView}>
+          <ErrorBoundary scope="view" resetKey={view}>
             <DiscoverySubscriptionView />
           </ErrorBoundary>
         );
@@ -570,7 +637,7 @@ function App() {
       default:
         return null;
     }
-  }, [deferredView, selectedCategory, handleCategorySelect]);
+  }, [selectedCategory, handleCategorySelect]);
 
   // Show loading state while store is hydrating to ensure correct theme is applied
   if (!hasHydrated) {
@@ -593,18 +660,34 @@ function App() {
       <UpdateNotificationBanner />
       <Header />
       <main className="app-main">
-        {/* key 化包裹层：视图切换时重挂载并重放 200ms 淡入，消除硬切的突兀感。
-            只动 opacity（transform 动画期间会为 fixed 后代创建 containing block）。
-            Suspense 在容器外层：懒加载 fallback 不在淡入容器内，动画等目标
-            内容真正提交时才开始。切换是低优先级更新，期间旧视图保持可见。 */}
-        <Suspense fallback={<ViewLoadingFallback />}>
-          <div key={deferredView} className="motion-safe:animate-fade-in">
-            {currentViewContent}
-          </div>
-        </Suspense>
+        {/* Lazy-mounted keep-alive shell: each top-level view mounts on first
+            visit and remains mounted across tab switches. Inactive views are
+            hidden via CSS display hiding, hidden, aria-hidden, and inert so
+            off-screen controls cannot receive focus, shortcuts, or AT focus. */}
+        {mountedViews.map((view) => {
+          const isActive = view === deferredView;
+          return (
+            <div
+              key={`${workspaceSessionKey}:${view}`}
+              data-keep-alive-view={view}
+              data-active={isActive ? 'true' : 'false'}
+              hidden={!isActive}
+              aria-hidden={isActive ? undefined : true}
+              inert={!isActive ? true : undefined}
+              className={isActive ? 'motion-safe:animate-fade-in' : 'hidden'}
+            >
+              <KeepAliveViewActiveContext.Provider value={isActive}>
+                <Suspense fallback={<ViewLoadingFallback />}>
+                  {renderView(view)}
+                </Suspense>
+              </KeepAliveViewActiveContext.Provider>
+            </div>
+          );
+        })}
       </main>
       <BackToTop />
       <FloatingOverlayDock>
+        <BackgroundAIAnalysisIndicator />
         <ListsPushIndicator />
         <DebugModeIndicator />
       </FloatingOverlayDock>

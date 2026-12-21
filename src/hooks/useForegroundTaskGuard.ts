@@ -81,7 +81,7 @@ const handleVisibilityChange = () => {
   }
 };
 
-const retainForegroundGuard = (): (() => void) => {
+export const retainForegroundGuard = (): (() => void) => {
   activeGuardCount += 1;
   if (activeGuardCount === 1) {
     if (!listenersAttached) {

@@ -1,10 +1,9 @@
 import { useT } from "../../../i18n/useT";
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, type RefObject } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import {
   DEFAULT_AI_CACHE_SETTINGS,
   type DiscoveryChannelId,
-  type DiscoveryRepo,
   type PaginatedDiscoveryRepositories,
 } from '../../../types';
 import { useAppStore } from '../../../store/useAppStore';
@@ -18,15 +17,11 @@ import { isExternalDiscoveryChannelId } from '../../../utils/discoveryFeeds';
 import { AIService, isAbortError } from '../../../services/aiService';
 import { isGrepRateLimitError } from '../../../services/grepAppService';
 import { searchRepositoriesSemantically } from '../../../services/semanticRepoSearchService';
-import { AIAnalysisOptimizer } from '../../../services/aiAnalysisOptimizer';
 import { discoveryAnalysisStorage, type DiscoveryAnalysisData } from '../../../services/discoveryAnalysisStorage';
 import { isValidGitHubRepositoryId, matchesDiscoveryRepoIdentity } from '../../../utils/repositoryIdentity';
-import { buildCategoryHints, resolveCategoryAssignment } from '../../../utils/categoryUtils';
-import { requireActiveAIConfig } from '../../../utils/configGuards';
-import { getAllCategories } from '../../../store/useAppStore';
 import { useDialog } from '../../../hooks/useDialog';
 import { useAuthSessionGeneration } from '../../../hooks/useAuthSessionGeneration';
-import { useForegroundTaskGuard } from '../../../hooks/useForegroundTaskGuard';
+import { aiAnalysisJobController, useAIAnalysisJobs } from '../../../hooks/aiAnalysisJobController';
 
 const getChannelRequestSignature = (state: ReturnType<typeof selectDiscoveryViewState>, channelId: DiscoveryChannelId) => {
   const common = [state.githubToken, state.discoveryPlatform];
@@ -84,22 +79,23 @@ export const getLastSettledSearchKey = (): string | null => lastSettledSearchKey
 export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement | null>) => {
   const state = useAppStore(useShallow(selectDiscoveryViewState));
   const { toast } = useDialog();
-  const { setAnalysisProgress } = state;
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
-  useForegroundTaskGuard(isAnalyzing);
-  const optimizerRef = useRef<AIAnalysisOptimizer | null>(null);
+  const { discovery: discoveryJob } = useAIAnalysisJobs();
+  const isAnalyzing = discoveryJob.isRunning;
   const channelRequestVersionRef = useRef<Partial<Record<DiscoveryChannelId, number>>>({});
   const channelLoadingVersionRef = useRef<Record<string, number>>({});
   const channelRequestControllersRef = useRef<Partial<Record<DiscoveryChannelId, AbortController>>>({});
   const latestStateRef = useRef(state);
   const authSessionIdentity = useAppStore(current => `${current.githubToken ?? ''}\u0000${current.user?.id ?? ''}\u0000${current.user?.login ?? ''}`);
+  const prevAuthSessionIdentityRef = useRef(authSessionIdentity);
   const { captureSession, isCurrentSession } = useAuthSessionGeneration(authSessionIdentity);
   useEffect(() => {
     latestStateRef.current = state;
   }, [state]);
   useEffect(() => {
-    setIsAnalyzing(false);
-    setAnalysisProgress({ current: 0, total: 0 });
+    if (prevAuthSessionIdentityRef.current !== authSessionIdentity) {
+      prevAuthSessionIdentityRef.current = authSessionIdentity;
+      aiAnalysisJobController.abortJobImmediately('discovery', true);
+    }
     const controllers = channelRequestControllersRef.current;
     const versions = channelRequestVersionRef.current;
     // 账号切换后旧会话的周刊/推文/频道同步进度不再属于当前页面，直接清空
@@ -107,8 +103,6 @@ export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement
     useAppStore.getState().setXTweetSyncStatus(null);
     useAppStore.getState().setTelegramSyncStatus(null);
     return () => {
-      optimizerRef.current?.abort();
-      optimizerRef.current = null;
       // Revoke this instance's loading ownership before aborting so a pending
       // request cannot clear a replacement instance's loading state in finally.
       channelLoadingVersionRef.current = {};
@@ -121,7 +115,7 @@ export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement
       }
       channelRequestControllersRef.current = {};
     };
-  }, [authSessionIdentity, setAnalysisProgress]);
+  }, [authSessionIdentity]);
   const t = useT('discovery');
   const tRef = useRef(t);
   useEffect(() => {
@@ -432,106 +426,23 @@ export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement
 
   const handleAnalyzePage = useCallback(async () => {
     const analysisState = latestStateRef.current;
-    if (!analysisState.githubToken) return;
-    const activeConfig = requireActiveAIConfig({
+    await aiAnalysisJobController.runDiscoveryJob({
+      githubToken: analysisState.githubToken,
       aiConfigs: analysisState.aiConfigs,
       activeAIConfig: analysisState.activeAIConfig,
-      toast,
       language: analysisState.language,
+      selectedDiscoveryChannel: analysisState.selectedDiscoveryChannel,
+      discoveryPlatform: analysisState.discoveryPlatform,
+      discoveryRepos: analysisState.discoveryRepos,
+      updateDiscoveryRepo: analysisState.updateDiscoveryRepo,
+      setAnalysisProgress: analysisState.setAnalysisProgress,
+      toast,
+      tDiscovery: t,
     });
-    if (!activeConfig) {
-      return;
-    }
-    const pageRepos = analysisState.discoveryRepos[analysisState.selectedDiscoveryChannel] || [];
-    const unanalyzed = pageRepos.filter(repo => !repo.analyzed_at || repo.analysis_failed);
-    if (unanalyzed.length === 0) {
-      toast(t('useDiscoveryActions.all-loaded-projects-have-been-analyzed'), 'info');
-      return;
-    }
-
-    const analysisSession = captureSession();
-    setIsAnalyzing(true);
-    const current = useAppStore.getState();
-    const categories = getAllCategories(current.customCategories, current.language, current.hiddenDefaultCategoryIds, current.defaultCategoryOverrides);
-    const categoryNames = [
-      ...current.customCategories.map(category => category.name),
-      ...(analysisState.language === 'zh'
-        ? ['全部分类', 'Web应用', '移动应用', '桌面应用', '数据库', 'AI/机器学习', '开发工具', '安全工具', '游戏', '设计工具', '效率工具', '教育学习', '社交网络', '数据分析']
-        : ['All', 'Web Apps', 'Mobile Apps', 'Desktop Apps', 'Database', 'AI/ML', 'Dev Tools', 'Security Tools', 'Games', 'Design Tools', 'Productivity', 'Education', 'Social Networks', 'Data Analysis']),
-    ];
-    const optimizer = new AIAnalysisOptimizer({
-      initialConcurrency: activeConfig.concurrency || 3,
-      rateLimiter: { maxConcurrency: 0, requestsPerMinute: activeConfig.requestsPerMinute || 0 },
-    });
-    optimizerRef.current = optimizer;
-    analysisState.setAnalysisProgress({ current: 0, total: unanalyzed.length });
-    try {
-      const api = createGitHubApiService(analysisState.githubToken);
-      const service = new AIService(activeConfig, analysisState.language);
-      const readmeCache = await optimizer.prefetchReadmes(unanalyzed, api);
-      if (optimizer.isAborted() || !isCurrentSession(analysisSession)) return;
-      const results = await optimizer.analyzeRepositories(
-        unanalyzed,
-        readmeCache,
-        service,
-        categoryNames,
-        buildCategoryHints(current.customCategories),
-        (progressCurrent, total) => {
-          if (!optimizer.isAborted() && isCurrentSession(analysisSession)) {
-            analysisState.setAnalysisProgress({ current: progressCurrent, total });
-          }
-        },
-        result => {
-          if (optimizer.isAborted() || !isCurrentSession(analysisSession) || !result.repo) return;
-          const analyzedAt = new Date().toISOString();
-          const discoveryCachePolicy = useAppStore.getState().aiCacheSettings?.discoveryAnalysis ?? DEFAULT_AI_CACHE_SETTINGS.discoveryAnalysis;
-          if (result.success) {
-            const updatedRepo: DiscoveryRepo = {
-              ...result.repo,
-              rank: 0,
-              channel: analysisState.selectedDiscoveryChannel,
-              platform: analysisState.discoveryPlatform,
-              ai_summary: result.summary,
-              ai_tags: result.tags,
-              ai_platforms: result.platforms,
-              custom_category: resolveCategoryAssignment({ ...result.repo, ai_summary: result.summary }, result.tags || [], categories),
-              category_locked: !!result.repo.category_locked,
-              analyzed_at: analyzedAt,
-              analysis_failed: false,
-              analysis_error: undefined,
-            };
-            analysisState.updateDiscoveryRepo(updatedRepo);
-            if (discoveryCachePolicy.enabled && isValidGitHubRepositoryId(updatedRepo.id)) {
-              void discoveryAnalysisStorage.saveAnalysis(updatedRepo.id, { ai_summary: result.summary, ai_tags: result.tags, ai_platforms: result.platforms, analyzed_at: analyzedAt, analysis_failed: false, analysis_error: undefined });
-            }
-          } else {
-            const failedRepo: DiscoveryRepo = { ...result.repo, rank: 0, channel: analysisState.selectedDiscoveryChannel, platform: analysisState.discoveryPlatform, analyzed_at: analyzedAt, analysis_failed: true, analysis_error: result.error?.message || undefined };
-            analysisState.updateDiscoveryRepo(failedRepo);
-            if (discoveryCachePolicy.enabled && isValidGitHubRepositoryId(failedRepo.id)) {
-              void discoveryAnalysisStorage.saveAnalysis(failedRepo.id, { analyzed_at: analyzedAt, analysis_failed: true, analysis_error: failedRepo.analysis_error });
-            }
-          }
-        },
-      );
-      if (optimizer.isAborted() || !isCurrentSession(analysisSession)) return;
-      const successCount = results.filter(result => result.success).length;
-      const failCount = results.length - successCount;
-      toast(t(failCount > 0 ? 'useDiscoveryActions.ai-analysis-complete-with-failures' : 'useDiscoveryActions.ai-analysis-complete', { successCount: successCount, failCount: failCount }), successCount === 0 ? 'error' : failCount > 0 ? 'info' : 'success');
-    } catch (error) {
-      if (optimizer.isAborted() || !isCurrentSession(analysisSession)) return;
-      console.error('AI analysis error:', error);
-      toast(t('useDiscoveryActions.ai-analysis-failed-please-check-your-ai-configur'), 'error');
-    } finally {
-      if (optimizerRef.current === optimizer) optimizerRef.current = null;
-      if (isCurrentSession(analysisSession)) {
-        setIsAnalyzing(false);
-        analysisState.setAnalysisProgress({ current: 0, total: 0 });
-      }
-    }
-  }, [captureSession, isCurrentSession, t, toast]);
+  }, [t, toast]);
 
   const handleAbortAnalysis = useCallback(() => {
-    optimizerRef.current?.abort();
+    aiAnalysisJobController.abortJobImmediately('discovery', false);
   }, []);
 
   const handleAbortSearch = useCallback(() => {

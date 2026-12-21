@@ -473,7 +473,8 @@
     "clear-search": "مسح البحث",
     "search-results": "نتائج البحث",
     "no-search-results": "لا توجد إعدادات مطابقة",
-    "select-section": "اختر قسم الإعدادات"
+    "select-section": "اختر قسم الإعدادات",
+    "back-to-view": "العودة إلى {{view}}"
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "عرض مستودعات مشابهة لـ ",
@@ -1662,5 +1663,16 @@
   "appShell": {
     "loading": "جارٍ التحميل…",
     "sidebar-resizer": "تغيير عرض الشريط الجانبي"
+  },
+  "aiAnalysisOverlay": {
+    "title": "تحليل الذكاء الاصطناعي · {{view}}",
+    "analyzing-repo": "جارٍ تحليل {{repo}}...",
+    "analyzing": "جارٍ تحليل المستودعات...",
+    "paused-at-repo": "متوقف مؤقتاً عند {{repo}}",
+    "paused": "تم إيقاف التحليل مؤقتاً",
+    "pause": "إيقاف مؤقت",
+    "resume": "استئناف",
+    "stop": "إيقاف",
+    "return-to-view": "العودة إلى {{view}}"
   }
 }

@@ -16,6 +16,10 @@ export function navigateToSettingsTab(tab: SettingsTabId): void {
   }
 
   const store = typeof useAppStore.getState === 'function' ? useAppStore.getState() : undefined;
+  const originView = store?.currentView;
+  if (originView && originView !== 'settings') {
+    store?.setSettingsReturnView?.(originView);
+  }
   store?.setCurrentView?.('settings');
 
   if (typeof window !== 'undefined') {

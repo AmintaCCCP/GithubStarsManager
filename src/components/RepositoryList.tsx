@@ -18,6 +18,7 @@ import { useBulkRepositoryActions } from '../features/repositories/hooks/useBulk
 import { useSearchActions } from '../features/repositories/hooks/useSearchActions';
 import { useDialog } from '../hooks/useDialog';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { useKeepAliveViewActive } from '../hooks/useKeepAliveViewActive';
 import { useSafeWindowVirtualizer } from '../hooks/useSafeWindowVirtualizer';
 import { useViewportMetrics } from '../hooks/useViewportMetrics';
 import { Button } from './ui/button';
@@ -100,6 +101,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   onShowAISummaryChange,
   onMobileAnalysisActionsChange,
 }) => {
+  const isViewActive = useKeepAliveViewActive();
   const {
     language,
     customCategories,
@@ -186,17 +188,6 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   const bulkActions = useBulkRepositoryActions({ allCategories });
   const isLoading = analysisJob.isRunning;
   const { isPaused, progress: analysisProgress } = analysisJob;
-
-  useEffect(() => {
-    try {
-      const pending = JSON.parse(sessionStorage.getItem('gsm:repository-chat-return') || 'null') as { repoId?: unknown } | null;
-      if (typeof pending?.repoId !== 'number') return;
-      const targetRepository = repositories.find((repository) => repository.id === pending.repoId);
-      if (targetRepository) setActiveChatRepository(targetRepository);
-    } catch {
-      sessionStorage.removeItem('gsm:repository-chat-return');
-    }
-  }, [repositories]);
 
   const filteredRepositories = useMemo(() => {
     const categoryRepositories = selectedCategory === 'all'
@@ -303,6 +294,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   const hasFilteredRepositories = filteredRepositories.length > 0;
 
   useEffect(() => {
+    if (!isViewActive) return;
     const node = listContainerRef.current;
     if (!node) return;
     const updateWidth = () => {
@@ -314,27 +306,30 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     const observer = new ResizeObserver(updateWidth);
     observer.observe(node);
     return () => observer.disconnect();
-  }, [hasFilteredRepositories, repositoryViewMode]);
+  }, [hasFilteredRepositories, repositoryViewMode, isViewActive]);
 
   useLayoutEffect(() => {
+    if (!isViewActive) return;
     const node = listContainerRef.current;
     if (!node) return;
     const nextMargin = Math.max(0, Math.round(node.getBoundingClientRect().top + window.scrollY));
     setScrollMargin((prev) => (prev === nextMargin ? prev : nextMargin));
-  }, [viewportWidth, repositoryViewMode, similarView?.active, isLoading, isMobile, filteredRepositories.length]);
+  }, [viewportWidth, repositoryViewMode, similarView?.active, isLoading, isMobile, filteredRepositories.length, isViewActive]);
 
   useEffect(() => {
     virtualizer.measure();
   }, [virtualizer, repositoryViewMode, columns, effectiveShowAISummary]);
 
   useEffect(() => {
+    if (!isViewActive) return;
     if (previousCategoryRef.current !== selectedCategory) {
       window.scrollTo({ top: 0, behavior: 'auto' });
       previousCategoryRef.current = selectedCategory;
     }
-  }, [selectedCategory]);
+  }, [selectedCategory, isViewActive]);
 
   useEffect(() => {
+    if (!isViewActive) return;
     const handleSyncVisualState = (event: Event) => {
       const customEvent = event as CustomEvent<{ isSyncing?: boolean }>;
       const isSyncing = !!customEvent.detail?.isSyncing;
@@ -365,10 +360,12 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     return () => {
       if (restoreScrollFrameRef.current !== null) {
         cancelAnimationFrame(restoreScrollFrameRef.current);
+        restoreScrollFrameRef.current = null;
       }
+      savedScrollYRef.current = null;
       window.removeEventListener('gsm:repository-sync-visual-state', handleSyncVisualState as EventListener);
     };
-  }, []);
+  }, [isViewActive]);
 
   const t = useT('repositories');
 
@@ -500,10 +497,11 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
 
   // S4 全局入口（SearchBar「问答历史」按钮）经窗口事件打开历史抽屉。
   useEffect(() => {
+    if (!isViewActive) return;
     const handleOpenGlobalHistory = () => setGlobalHistoryOpen(true);
     window.addEventListener('gsm:open-global-chat-history', handleOpenGlobalHistory);
     return () => window.removeEventListener('gsm:open-global-chat-history', handleOpenGlobalHistory);
-  }, []);
+  }, [isViewActive]);
 
   const handleSelectGlobalSession = useCallback((repository: Repository, sessionId: string) => {
     const trigger = document.activeElement;

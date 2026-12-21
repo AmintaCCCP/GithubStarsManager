@@ -92,6 +92,7 @@ vi.mock('./ui/dialog', () => ({
 const storeState = {
   language: 'zh' as const,
   setCurrentView: vi.fn(),
+  settingsReturnView: null as 'repositories' | 'gists' | 'releases' | 'forks' | 'settings' | 'subscription' | null,
 };
 
 const mockUseAppStore = vi.mocked(useAppStore);
@@ -551,6 +552,17 @@ describe('SettingsPanel legacy tab routing, pending tab and event navigation', (
       );
     });
     expect(sessionStorage.getItem('gsm:pending-settings-tab')).toBeNull();
+  });
+
+  it('从其他视图深链进入设置时显示返回原视图按钮并支持一键返回', () => {
+    storeState.settingsReturnView = 'repositories';
+    render(<SettingsPanel isOpen />);
+
+    const returnButtons = screen.getAllByRole('button', { name: /返回/ });
+    expect(returnButtons.length).toBeGreaterThan(0);
+
+    fireEvent.click(returnButtons[0]);
+    expect(storeState.setCurrentView).toHaveBeenCalledWith('repositories');
   });
 });
 

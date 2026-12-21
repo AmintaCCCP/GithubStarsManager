@@ -473,7 +473,8 @@
     "clear-search": "Effacer la recherche",
     "search-results": "Résultats de recherche",
     "no-search-results": "Aucun paramètre correspondant",
-    "select-section": "Sélectionner une section de paramètres"
+    "select-section": "Sélectionner une section de paramètres",
+    "back-to-view": "Retour à {{view}}"
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "Affichage",
@@ -1662,5 +1663,16 @@
   "appShell": {
     "loading": "Chargement…",
     "sidebar-resizer": "Redimensionner la barre latérale"
+  },
+  "aiAnalysisOverlay": {
+    "title": "Analyse IA · {{view}}",
+    "analyzing-repo": "Analyse de {{repo}}...",
+    "analyzing": "Analyse des dépôts...",
+    "paused-at-repo": "En pause sur {{repo}}",
+    "paused": "Analyse en pause",
+    "pause": "Pause",
+    "resume": "Reprendre",
+    "stop": "Arrêter",
+    "return-to-view": "Retour à {{view}}"
   }
 }

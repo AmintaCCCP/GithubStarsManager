@@ -344,12 +344,18 @@ const switchView = async (
   });
 };
 
+const getActiveSidebars = () =>
+  Array.from(document.querySelectorAll<HTMLElement>('[data-keep-alive-view][data-active="true"] [data-context-sidebar]'));
+
 const expectNoForeignControls = () => {
-  expect(screen.queryByLabelText('仓库分类')).not.toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: '添加分类' })).not.toBeInTheDocument();
-  expect(screen.queryByText('显示范围')).not.toBeInTheDocument();
-  expect(screen.queryByText('设置标签页')).not.toBeInTheDocument();
-  expect(screen.queryByText('拥有者:')).not.toBeInTheDocument();
+  const activePane = document.querySelector<HTMLElement>('[data-keep-alive-view][data-active="true"]');
+  expect(activePane).not.toBeNull();
+  const scoped = within(activePane as HTMLElement);
+  expect(scoped.queryByLabelText('仓库分类')).not.toBeInTheDocument();
+  expect(scoped.queryByRole('button', { name: '添加分类' })).not.toBeInTheDocument();
+  expect(scoped.queryByText('显示范围')).not.toBeInTheDocument();
+  expect(scoped.queryByText('设置标签页')).not.toBeInTheDocument();
+  expect(scoped.queryByText('拥有者:')).not.toBeInTheDocument();
 };
 
 describe('App route-aware context sidebars', () => {
@@ -383,7 +389,7 @@ describe('App route-aware context sidebars', () => {
 
     const sidebar = await screen.findByLabelText('Gist 上下文侧栏', {}, { timeout: 5000 });
     expect(sidebar.getAttribute('data-context-sidebar')).toBe('gists');
-    expect(document.querySelectorAll('[data-context-sidebar]')).toHaveLength(1);
+    expect(getActiveSidebars()).toHaveLength(1);
     expect(within(sidebar).getByRole('button', { name: /^全部 gist/ })).toBeInTheDocument();
     expect(within(sidebar).getByRole('button', { name: /^星标 gist/ })).toBeInTheDocument();
     expect(within(sidebar).getByRole('button', { name: /^我的 gist/ })).toBeInTheDocument();
@@ -397,7 +403,7 @@ describe('App route-aware context sidebars', () => {
 
     const sidebar = await screen.findByLabelText('发现频道', {}, { timeout: 5000 });
     expect(sidebar.getAttribute('data-context-sidebar')).toBe('discovery');
-    expect(document.querySelectorAll('[data-context-sidebar]')).toHaveLength(1);
+    expect(getActiveSidebars()).toHaveLength(1);
     expect(within(sidebar).getByRole('button', { name: /^趋势/ })).toBeInTheDocument();
     expectNoForeignControls();
   });
@@ -409,11 +415,10 @@ describe('App route-aware context sidebars', () => {
 
     const sidebar = await screen.findByLabelText('发布', {}, { timeout: 5000 });
     expect(sidebar.getAttribute('data-context-sidebar')).toBe('releases');
-    expect(document.querySelectorAll('[data-context-sidebar]')).toHaveLength(1);
+    expect(getActiveSidebars()).toHaveLength(1);
     expect(within(sidebar).getByText('收件箱')).toBeInTheDocument();
     expect(within(sidebar).getByRole('button', { name: 'Release 来源设置' })).toBeInTheDocument();
-    expect(screen.queryByLabelText('仓库分类')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '添加分类' })).not.toBeInTheDocument();
+    expectNoForeignControls();
   });
 
   it('forks 路由：唯一 forks 侧栏，拥有者属于页面作用域且不串台仓库分类', async () => {
@@ -423,13 +428,14 @@ describe('App route-aware context sidebars', () => {
 
     const sidebar = await screen.findByLabelText('复刻', {}, { timeout: 5000 });
     expect(sidebar.getAttribute('data-context-sidebar')).toBe('forks');
-    expect(document.querySelectorAll('[data-context-sidebar]')).toHaveLength(1);
+    expect(getActiveSidebars()).toHaveLength(1);
     expect(within(sidebar).getByRole('button', { name: /^全部复刻/ })).toBeInTheDocument();
     expect(within(sidebar).queryByText('上游仓库')).not.toBeInTheDocument();
     expect(sidebar.querySelector('[role="combobox"]')).toBeNull();
     expect(screen.getAllByRole('combobox', { name: '拥有者:' })[0].closest('[data-context-sidebar]')).toBeNull();
-    expect(screen.queryByLabelText('仓库分类')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '添加分类' })).not.toBeInTheDocument();
+    const activePane = document.querySelector<HTMLElement>('[data-keep-alive-view="forks"][data-active="true"]');
+    expect(within(activePane as HTMLElement).queryByLabelText('仓库分类')).not.toBeInTheDocument();
+    expect(within(activePane as HTMLElement).queryByRole('button', { name: '添加分类' })).not.toBeInTheDocument();
   });
 
   it('settings 路由：唯一 settings 侧栏，含设置标签且不串台仓库分类', async () => {
@@ -439,27 +445,38 @@ describe('App route-aware context sidebars', () => {
 
     const sidebar = await screen.findByLabelText('设置', {}, { timeout: 5000 });
     expect(sidebar.getAttribute('data-context-sidebar')).toBe('settings');
-    expect(document.querySelectorAll('[data-context-sidebar]')).toHaveLength(1);
+    expect(getActiveSidebars()).toHaveLength(1);
     expect(within(sidebar).getByRole('tablist', { name: '设置标签页' })).toBeInTheDocument();
-    expect(screen.queryByLabelText('仓库分类')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '添加分类' })).not.toBeInTheDocument();
+    const activePane = document.querySelector<HTMLElement>('[data-keep-alive-view="settings"][data-active="true"]');
+    expect(within(activePane as HTMLElement).queryByLabelText('仓库分类')).not.toBeInTheDocument();
+    expect(within(activePane as HTMLElement).queryByRole('button', { name: '添加分类' })).not.toBeInTheDocument();
   });
 
-  it('连续切换路由时上一路由的侧栏被卸载，不残留重复 data-context-sidebar', async () => {
+  it('连续切换路由时已访问视图保持挂载但非激活视图隐藏且 inert，仅暴露唯一激活侧栏', async () => {
     const { rerender } = renderApp();
     await screen.findByLabelText('仓库分类');
-    expect(document.querySelectorAll('[data-context-sidebar]')).toHaveLength(1);
+    expect(getActiveSidebars()).toHaveLength(1);
 
     await switchView(rerender, 'gists');
     await waitFor(() => {
-      expect(document.querySelectorAll('[data-context-sidebar]')).toHaveLength(1);
+      expect(getActiveSidebars()).toHaveLength(1);
+      expect(getActiveSidebars()[0]?.getAttribute('data-context-sidebar')).toBe('gists');
     });
-    expect(document.querySelector('[data-context-sidebar]')?.getAttribute('data-context-sidebar')).toBe('gists');
+    const inactiveReposPane = document.querySelector<HTMLElement>('[data-keep-alive-view="repositories"]');
+    expect(inactiveReposPane?.getAttribute('data-active')).toBe('false');
+    expect(inactiveReposPane?.getAttribute('aria-hidden')).toBe('true');
+    expect(inactiveReposPane?.hasAttribute('hidden')).toBe(true);
+    expect(inactiveReposPane?.hasAttribute('inert')).toBe(true);
 
     await switchView(rerender, 'repositories');
     await waitFor(() => {
-      expect(document.querySelectorAll('[data-context-sidebar]')).toHaveLength(1);
+      expect(getActiveSidebars()).toHaveLength(1);
+      expect(getActiveSidebars()[0]?.getAttribute('data-context-sidebar')).toBe('repositories');
     });
-    expect(document.querySelector('[data-context-sidebar]')?.getAttribute('data-context-sidebar')).toBe('repositories');
+    const inactiveGistsPane = document.querySelector<HTMLElement>('[data-keep-alive-view="gists"]');
+    expect(inactiveGistsPane?.getAttribute('data-active')).toBe('false');
+    expect(inactiveGistsPane?.getAttribute('aria-hidden')).toBe('true');
+    expect(inactiveGistsPane?.hasAttribute('hidden')).toBe(true);
+    expect(inactiveGistsPane?.hasAttribute('inert')).toBe(true);
   });
 });

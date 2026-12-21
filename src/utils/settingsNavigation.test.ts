@@ -5,16 +5,21 @@ import { navigateToSettingsTab } from './settingsNavigation';
 import { resolveSettingsTabTarget } from './webHashRoute';
 
 const mocks = vi.hoisted(() => ({
+  currentView: 'repositories' as string,
   setCurrentView: vi.fn(),
+  setSettingsReturnView: vi.fn(),
 }));
 
 describe('navigateToSettingsTab', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     sessionStorage.clear();
+    mocks.currentView = 'repositories';
     Object.assign(useAppStore, {
       getState: () => ({
+        currentView: mocks.currentView,
         setCurrentView: mocks.setCurrentView,
+        setSettingsReturnView: mocks.setSettingsReturnView,
       }),
     });
   });
@@ -23,7 +28,7 @@ describe('navigateToSettingsTab', () => {
     vi.restoreAllMocks();
   });
 
-  it('persists PENDING_SETTINGS_TAB_KEY, switches view to settings, and dispatches NAVIGATE_SETTINGS_TAB_EVENT', () => {
+  it('persists PENDING_SETTINGS_TAB_KEY, records origin view, switches view to settings, and dispatches NAVIGATE_SETTINGS_TAB_EVENT', () => {
     const events: CustomEvent<{ tab: string }>[] = [];
     const listener = (event: Event) => {
       events.push(event as CustomEvent<{ tab: string }>);
@@ -33,12 +38,16 @@ describe('navigateToSettingsTab', () => {
     try {
       navigateToSettingsTab('ai');
       expect(sessionStorage.getItem(PENDING_SETTINGS_TAB_KEY)).toBe('ai');
+      expect(mocks.setSettingsReturnView).toHaveBeenCalledWith('repositories');
       expect(mocks.setCurrentView).toHaveBeenCalledWith('settings');
       expect(events).toHaveLength(1);
       expect(events[0].detail).toEqual({ tab: 'ai' });
 
+      mocks.currentView = 'settings';
+      mocks.setSettingsReturnView.mockClear();
       navigateToSettingsTab('webdav');
       expect(sessionStorage.getItem(PENDING_SETTINGS_TAB_KEY)).toBe('webdav');
+      expect(mocks.setSettingsReturnView).not.toHaveBeenCalled();
       expect(events).toHaveLength(2);
       expect(events[1].detail).toEqual({ tab: 'webdav' });
     } finally {

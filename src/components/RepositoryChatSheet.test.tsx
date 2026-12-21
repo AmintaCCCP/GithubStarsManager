@@ -98,10 +98,13 @@ const renderSheet = () => render(
   </DialogProvider>,
 );
 
+let currentView: 'repositories' | 'settings' = 'repositories';
+
 describe('RepositoryChatSheet', () => {
   beforeEach(() => {
     Object.defineProperty(Element.prototype, 'scrollTo', { configurable: true, value: vi.fn() });
     sessionStorage.clear();
+    currentView = 'repositories';
     activeSession = session('session-a');
     sessionError = null;
     messages = [userMessage];
@@ -110,12 +113,16 @@ describe('RepositoryChatSheet', () => {
     loadEvidence.mockReset();
     vi.mocked(useAppStore).mockImplementation(((selector: (state: {
       language: 'zh';
+      currentView: 'repositories' | 'settings';
       setCurrentView: () => void;
+      setSettingsReturnView: () => void;
       repositoryChatSettings: { layout: 'sheet'; taskDepth: 'default' };
       setRepositoryChatSettings: () => void;
     }) => unknown) => selector({
       language: 'zh',
+      currentView,
       setCurrentView: vi.fn(),
+      setSettingsReturnView: vi.fn(),
       repositoryChatSettings: { layout: 'sheet', taskDepth: 'default' },
       setRepositoryChatSettings: vi.fn(),
     })) as typeof useAppStore);
@@ -158,15 +165,31 @@ describe('RepositoryChatSheet', () => {
     await waitFor(() => expect(screen.queryByLabelText('取消编辑')).not.toBeInTheDocument());
   });
 
-  it('keeps a draft restored when returning from settings', async () => {
-    sessionStorage.setItem('gsm:repository-chat-return', JSON.stringify({
-      repoId: repository.id,
-      draft: 'Restored draft',
-    }));
+  it('keeps the draft intact when switching to settings and returning to repositories without sessionStorage', async () => {
     mockHooks();
-    renderSheet();
+    const view = renderSheet();
+    const textarea = screen.getByLabelText('问题');
+    fireEvent.change(textarea, { target: { value: 'Preserved draft' } });
+    expect(textarea).toHaveValue('Preserved draft');
 
-    await waitFor(() => expect(screen.getByLabelText('问题')).toHaveValue('Restored draft'));
+    // Simulate switching to Settings (sheet hides while staying mounted)
+    currentView = 'settings';
+    view.rerender(
+      <DialogProvider>
+        <RepositoryChatSheet isOpen onClose={vi.fn()} repository={repository} />
+      </DialogProvider>,
+    );
+    expect(screen.queryByLabelText('问题')).not.toBeInTheDocument();
+    expect(sessionStorage.getItem('gsm:repository-chat-return')).toBeNull();
+
+    // Simulate returning to Repositories
+    currentView = 'repositories';
+    view.rerender(
+      <DialogProvider>
+        <RepositoryChatSheet isOpen onClose={vi.fn()} repository={repository} />
+      </DialogProvider>,
+    );
+    await waitFor(() => expect(screen.getByLabelText('问题')).toHaveValue('Preserved draft'));
   });
 
   it('stops generation when Escape is pressed outside the textarea', async () => {

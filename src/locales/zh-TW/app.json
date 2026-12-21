@@ -473,7 +473,8 @@
     "clear-search": "清除搜尋內容",
     "search-results": "搜尋結果清單",
     "no-search-results": "找不到符合條件的設定項目",
-    "select-section": "選擇設定分類"
+    "select-section": "選擇設定分類",
+    "back-to-view": "回到{{view}}"
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "正在查看",
@@ -1662,5 +1663,16 @@
   "appShell": {
     "loading": "載入中…",
     "sidebar-resizer": "調整側邊欄寬度"
+  },
+  "aiAnalysisOverlay": {
+    "title": "AI 智慧分析 · {{view}}",
+    "analyzing-repo": "正在分析 {{repo}}…",
+    "analyzing": "正在分析儲存庫…",
+    "paused-at-repo": "已暫停於 {{repo}}",
+    "paused": "分析已暫停",
+    "pause": "暫停",
+    "resume": "繼續",
+    "stop": "中止",
+    "return-to-view": "回到{{view}}"
   }
 }

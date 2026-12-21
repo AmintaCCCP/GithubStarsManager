@@ -473,7 +473,8 @@
     "clear-search": "清除搜索",
     "search-results": "搜索结果",
     "no-search-results": "未找到匹配的设置项",
-    "select-section": "选择设置分组"
+    "select-section": "选择设置分组",
+    "back-to-view": "返回{{view}}"
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "正在查看 ",
@@ -1662,5 +1663,16 @@
   "appShell": {
     "loading": "加载中…",
     "sidebar-resizer": "调整侧边栏宽度"
+  },
+  "aiAnalysisOverlay": {
+    "title": "AI 分析 · {{view}}",
+    "analyzing-repo": "正在分析 {{repo}}...",
+    "analyzing": "正在分析仓库...",
+    "paused-at-repo": "已暂停于 {{repo}}",
+    "paused": "分析已暂停",
+    "pause": "暂停",
+    "resume": "继续",
+    "stop": "停止",
+    "return-to-view": "返回{{view}}"
   }
 }

@@ -165,9 +165,11 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
   onClose,
   isVisible = true
 }) => {
-  const { language } = useAppStore(useShallow((state) => ({
+  const { language, currentView } = useAppStore(useShallow((state) => ({
     language: state.language,
+    currentView: state.currentView,
   })));
+  const isRepositoriesViewActive = currentView === undefined || currentView === 'repositories';
   const pluginActions = usePluginActions('bulk-toolbar');
   const pluginExporters = usePluginExporters();
   const [isProcessing, setIsProcessing] = useState(false);
@@ -181,8 +183,8 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
   const tooltipTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toolbarRef = useRef<HTMLDivElement | null>(null);
 
-  useToastBottomObstacle('bulk-toolbar', shouldRender && !isClosing, toolbarRef, 72, 16);
-  useBulkToolbarOffset(shouldRender && !isClosing, toolbarRef, 72);
+  useToastBottomObstacle('bulk-toolbar', shouldRender && !isClosing && isRepositoriesViewActive, toolbarRef, 72, 16);
+  useBulkToolbarOffset(shouldRender && !isClosing && isRepositoriesViewActive, toolbarRef, 72);
 
   // 处理可见性变化，播放动画后再卸载
   React.useEffect(() => {

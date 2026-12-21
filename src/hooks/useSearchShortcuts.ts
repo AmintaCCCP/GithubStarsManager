@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react';
+import { useKeepAliveViewActive } from './useKeepAliveViewActive';
 
 export interface UseSearchShortcutsProps {
   onFocusSearch: () => void;
@@ -45,10 +46,11 @@ export const useSearchShortcuts = ({
   inputRef,
   enabled = true,
 }: UseSearchShortcutsProps) => {
+  const isViewActive = useKeepAliveViewActive();
   const isListening = useRef(true);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !isViewActive) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (!isListening.current || event.defaultPrevented || event.isComposing) return;
@@ -121,7 +123,7 @@ export const useSearchShortcuts = ({
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [onFocusSearch, onClearSearch, onToggleFilters, inputRef, enabled]);
+  }, [onFocusSearch, onClearSearch, onToggleFilters, inputRef, enabled, isViewActive]);
 
   // 提供暂停/恢复监听的方法
   const pauseListening = () => {
