@@ -5,7 +5,6 @@ import {
   EMBEDDING_FORMAT_VERSION,
   EmbeddingClient,
   indexAllRepos,
-  needsReindex,
   selectIndexableRepos,
   VectorSearchService,
 } from '../../../services/vectorSearchService';
@@ -14,6 +13,7 @@ import { findConflictingVectorProfile, normalizeVectorWorkerUrl } from '../../..
 import { useT } from '../../../i18n/useT';
 import { LEGACY_EMBEDDING_FORMAT_VERSION, isKnownEmbeddingFormatVersion, useAppStore } from '../../../store/useAppStore';
 import { normalizeLicense } from '../../../utils/licenseFilter';
+import { useVectorIndexCounts } from './useUnindexedRepoCount';
 
 export interface EmbeddingDraft {
   apiType: EmbeddingApiType;
@@ -86,34 +86,7 @@ export const useVectorSearchActions = (): VectorSearchActions => {
     [state.activeEmbeddingConfig, state.embeddingConfigs],
   );
 
-  const formatVersionChanged = useMemo(() => {
-    const storedVersion = isKnownEmbeddingFormatVersion(state.vectorSearchConfig.embeddingFormatVersion)
-      ? state.vectorSearchConfig.embeddingFormatVersion
-      : LEGACY_EMBEDDING_FORMAT_VERSION;
-    return storedVersion < EMBEDDING_FORMAT_VERSION;
-  }, [state.vectorSearchConfig.embeddingFormatVersion]);
-
-  const { incrementalTargetCount, unindexedRepoCount } = useMemo(() => {
-    // 与 selectIndexableRepos 的顺序一致：先按增量谓词筛选，再按 id 去重，
-    // 否则同 id 首条无需重建时会漏计第二条待索引记录。mode=null 表示全量目标，
-    // 只做分析状态过滤（对应 formatVersionChanged 时的增量目标）。
-    const countAfter = (mode: boolean | null): number => {
-      const seen = new Set<number>();
-      let count = 0;
-      for (const repository of state.repositories) {
-        if (!repository.analyzed_at || repository.analysis_failed) continue;
-        if (mode !== null && !needsReindex(repository, mode)) continue;
-        if (seen.has(repository.id)) continue;
-        seen.add(repository.id);
-        count += 1;
-      }
-      return count;
-    };
-    return {
-      incrementalTargetCount: formatVersionChanged ? countAfter(null) : countAfter(false),
-      unindexedRepoCount: state.vectorSearchConfig.enabled ? countAfter(formatVersionChanged) : 0,
-    };
-  }, [formatVersionChanged, state.repositories, state.vectorSearchConfig.enabled]);
+  const { incrementalTargetCount, unindexedRepoCount } = useVectorIndexCounts();
 
   /**
    * Drop any in-flight embedding probe's right to update local state. The

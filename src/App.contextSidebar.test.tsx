@@ -276,30 +276,16 @@ vi.mock('./features/forks/hooks/useForkTimelineActions', () => ({
 vi.mock('./features/settings/hooks/useBackendAvailability', () => ({
   useBackendAvailability: () => false,
 }));
-vi.mock('./features/settings/hooks/useVectorSearchActions', () => ({
-  useVectorSearchActions: () => ({ unindexedRepoCount: 0 }),
+vi.mock('./features/settings/hooks/useUnindexedRepoCount', () => ({
+  useUnindexedRepoCount: () => 0,
 }));
 vi.mock('./components/ReleaseSourceSettingsModal', () => ({
   ReleaseSourceSettingsModal: () => null,
 }));
 vi.mock('./components/ReleaseCard', () => ({ default: () => null }));
 vi.mock('./components/ForkCard', () => ({ default: () => null }));
-vi.mock('./components/settings', () => ({
-  AppearancePanel: () => <div data-testid="AppearancePanel-content" />,
+vi.mock('./components/settings/GeneralPanel', () => ({
   GeneralPanel: () => <div data-testid="GeneralPanel-content" />,
-  AIConfigPanel: () => <div data-testid="AIConfigPanel-content" />,
-  WebDAVPanel: () => <div data-testid="WebDAVPanel-content" />,
-  BackupPanel: () => <div data-testid="BackupPanel-content" />,
-  BackendPanel: () => <div data-testid="BackendPanel-content" />,
-  CategoryPanel: () => <div data-testid="CategoryPanel-content" />,
-  DataManagementPanel: () => <div data-testid="DataManagementPanel-content" />,
-  NetworkPanel: () => <div data-testid="NetworkPanel-content" />,
-  DiagnosticLogsPanel: () => <div data-testid="DiagnosticLogsPanel-content" />,
-  MenuManagementPanel: () => <div data-testid="MenuManagementPanel-content" />,
-  StarSyncPanel: () => <div data-testid="StarSyncPanel-content" />,
-  VectorSearchSettings: () => <div data-testid="VectorSearchSettings-content" />,
-  McpSettingsPanel: () => <div data-testid="McpSettingsPanel-content" />,
-  PluginSettingsPanel: () => <div data-testid="PluginSettingsPanel-content" />,
 }));
 
 vi.mock('./components/GistCard', () => ({ GistCard: () => null }));
