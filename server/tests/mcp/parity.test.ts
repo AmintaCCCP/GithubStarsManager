@@ -167,6 +167,49 @@ describe('backend/Electron MCP parity', () => {
       backend.items.map((repo: { full_name: string }) => repo.full_name)
     );
   });
+
+  it('orders repos identically across all sort modes and directions on both ends', () => {
+    const fixtures = [
+      {
+        ...parityRepo({ id: 1, name: 'Zulu', full_name: 'acme/zulu', stargazers_count: 50 }),
+        pushed_at: '2025-03-01T00:00:00.000Z',
+        updated_at: '2025-03-01T00:00:00.000Z',
+        starred_at: '2026-01-10T00:00:00.000Z',
+        created_at: '2022-05-01T00:00:00.000Z',
+      },
+      {
+        ...parityRepo({ id: 2, name: 'alpha', full_name: 'acme/alpha', stargazers_count: 200 }),
+        pushed_at: null,
+        updated_at: '2026-06-01T00:00:00.000Z',
+        starred_at: null,
+        created_at: '2024-01-01T00:00:00.000Z',
+      },
+      {
+        ...parityRepo({ id: 3, name: 'Alpha', full_name: 'beta/alpha', stargazers_count: 200 }),
+        pushed_at: '2026-06-01T00:00:00.000Z',
+        updated_at: '2025-01-01T00:00:00.000Z',
+        starred_at: '2026-05-01T00:00:00.000Z',
+        created_at: null,
+      },
+      {
+        ...parityRepo({ id: 4, name: 'mid', full_name: 'acme/mid', stargazers_count: 100 }),
+        pushed_at: '2025-03-01T00:00:00.000Z',
+        updated_at: '2025-03-01T00:00:00.000Z',
+        starred_at: '2026-01-10T00:00:00.000Z',
+        created_at: '2022-05-01T00:00:00.000Z',
+      },
+    ];
+
+    for (const sortBy of ['stars', 'updated', 'name', 'starred', 'created'] as const) {
+      for (const sortOrder of ['desc', 'asc'] as const) {
+        const backend = backendSearch(fixtures, { sortBy, sortOrder, limit: 20 });
+        const electron = electronDiscovery.searchRepositories(fixtures, { sortBy, sortOrder, limit: 20 });
+        expect(electron.items.map((repo: { full_name: string }) => repo.full_name)).toEqual(
+          backend.items.map((repo: { full_name: string }) => repo.full_name)
+        );
+      }
+    }
+  });
 });
 
 function parityRepo(partial: {

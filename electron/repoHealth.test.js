@@ -114,6 +114,40 @@ test('Electron release lookup filters by repo and sorts newest first', () => {
   );
 });
 
+test('Electron release lookup parses each matching release date at most once without mutating input', () => {
+  const releases = Array.from({ length: 40 }, (_, index) =>
+    release(
+      index + 1,
+      `v1.${index}.0`,
+      index % 7 === 0
+        ? 'not-a-date'
+        : new Date(Date.UTC(2025, 0, 1) + ((index * 17) % 40) * 86400000).toISOString(),
+      { repo_id: index % 4 === 0 ? 99 : 1 }
+    )
+  );
+  const snapshotIds = releases.map((item) => item.id);
+  const matchingCount = releases.filter((item) => item.repo_id === 1).length;
+
+  const originalParse = Date.parse;
+  let parseCalls = 0;
+  Date.parse = (...args) => {
+    parseCalls += 1;
+    return originalParse(...args);
+  };
+
+  try {
+    const sorted = releasesForRepository(releases, 1);
+    assert.ok(sorted.length > 10);
+    assert.ok(parseCalls <= matchingCount, `expected <= ${matchingCount} Date.parse calls, got ${parseCalls}`);
+    for (let i = 1; i < sorted.length; i += 1) {
+      assert.ok(originalParse(sorted[i - 1].published_at) >= originalParse(sorted[i].published_at));
+    }
+    assert.deepEqual(releases.map((item) => item.id), snapshotIds);
+  } finally {
+    Date.parse = originalParse;
+  }
+});
+
 test('Electron filter predicates match the renderer semantics', () => {
   assert.equal(isArchivedRepository({}), undefined);
   assert.equal(isArchivedRepository({ archived: false }), false);

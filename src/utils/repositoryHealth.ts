@@ -93,14 +93,17 @@ export function releasesForRepository<T extends Pick<Release, 'repository' | 'pu
   releases: readonly T[] | undefined,
   repositoryId: number,
 ): T[] {
-  return (releases ?? [])
-    .filter((release) => Number(release.repository?.id) === Number(repositoryId))
-    .filter((release) => toTimestamp(release.published_at) !== null)
-    .slice()
-    .sort(
-      (left, right) =>
-        (toTimestamp(right.published_at) as number) - (toTimestamp(left.published_at) as number),
-    );
+  if (!Array.isArray(releases)) return [];
+  const targetId = Number(repositoryId);
+  const decorated: Array<{ release: T; timestamp: number }> = [];
+  for (const release of releases) {
+    if (Number(release.repository?.id) !== targetId) continue;
+    const timestamp = toTimestamp(release.published_at);
+    if (timestamp === null) continue;
+    decorated.push({ release, timestamp });
+  }
+  decorated.sort((left, right) => right.timestamp - left.timestamp);
+  return decorated.map((item) => item.release);
 }
 
 /**

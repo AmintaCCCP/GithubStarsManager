@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import type { Release, Repository } from '../types';
 import {
   deriveRepositoryHealthSnapshot,
@@ -77,6 +77,40 @@ describe('releasesForRepository', () => {
     ];
 
     expect(releasesForRepository(releases, 1).map((release) => release.id)).toEqual([2, 1]);
+  });
+
+  it('parses each matching release date at most once without mutating input', () => {
+    const releases = Array.from({ length: 40 }, (_, index) =>
+      makeRelease({
+        id: index + 1,
+        tag_name: `v1.${index}.0`,
+        published_at:
+          index % 7 === 0
+            ? 'not-a-date'
+            : new Date(Date.UTC(2025, 0, 1) + ((index * 17) % 40) * 86_400_000).toISOString(),
+        repository:
+          index % 4 === 0
+            ? { id: 99, full_name: 'other/repo', name: 'repo' }
+            : { id: 1, full_name: 'acme/alpha', name: 'alpha' },
+      }),
+    );
+    const snapshotIds = releases.map((release) => release.id);
+    const matchingCount = releases.filter((release) => release.repository.id === 1).length;
+
+    const parseSpy = vi.spyOn(Date, 'parse');
+    try {
+      const sorted = releasesForRepository(releases, 1);
+      expect(sorted.length).toBeGreaterThan(10);
+      expect(parseSpy.mock.calls.length).toBeLessThanOrEqual(matchingCount);
+      for (let i = 1; i < sorted.length; i += 1) {
+        expect(Date.parse(sorted[i - 1].published_at)).toBeGreaterThanOrEqual(
+          Date.parse(sorted[i].published_at),
+        );
+      }
+      expect(releases.map((release) => release.id)).toEqual(snapshotIds);
+    } finally {
+      parseSpy.mockRestore();
+    }
   });
 });
 
