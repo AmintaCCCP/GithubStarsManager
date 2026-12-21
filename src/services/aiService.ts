@@ -5,6 +5,7 @@ import { buildApiUrl, buildFinalApiUrl } from '../utils/apiUrlBuilder';
 import { NO_LICENSE_SENTINEL, normalizeLicense } from '../utils/licenseFilter';
 import { deriveRepositoryHealthSnapshot } from '../utils/repositoryHealth';
 import { isLocalOrLanHost } from '../utils/lanAddress';
+import { isAbortError } from '../utils/abortUtils';
 import { logger } from './logger';
 import { getOutputLanguageDirective } from '../i18n/aiLanguage';
 import { makeT } from '../i18n/useT';
@@ -210,14 +211,7 @@ export function isAIStreamUnsupportedError(error: unknown): boolean {
 }
 
 /** 判断错误是否为请求取消（AbortError）。取消不是失败：调用方应停止流程而非兜底。 */
-export function isAbortError(error: unknown): boolean {
-  return Boolean(
-    error
-    && typeof error === 'object'
-    && 'name' in error
-    && (error as { name?: unknown }).name === 'AbortError',
-  );
-}
+export { isAbortError };
 
 /** 当前 AI 配置/端点不支持模型原生工具调用（function calling）。调用方应降级到编排式循环。 */
 export class AIToolCallUnsupportedError extends Error {

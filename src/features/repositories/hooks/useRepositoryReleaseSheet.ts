@@ -13,15 +13,10 @@ import { useAppStore } from '../../../store/useAppStore';
 import { useDialog } from '../../../hooks/useDialog';
 import { computeRpcDownloadKey, useReleaseArtifactActions } from '../../../hooks/useReleaseArtifactActions';
 import type { ReleaseDownloadLink } from '../../../utils/releaseDownloadLinks';
+import { isAbortError } from '../../../utils/abortUtils';
 
 const REMOTE_RELEASE_PAGE_SIZE = 100;
 const MAX_LIVE_RELEASES = 200;
-
-const isAbortError = (error: unknown): boolean => (
-  error instanceof DOMException && error.name === 'AbortError'
-) || (
-  error instanceof Error && error.name === 'AbortError'
-);
 
 const asString = (value: unknown): string | null => typeof value === 'string' ? value : null;
 const asNumber = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) ? value : null;

@@ -1,4 +1,5 @@
 import { logger } from './logger';
+import { createAbortError } from '../utils/abortUtils';
 
 /**
  * 共享 AI 请求限流器：为批量 AI 分析提供统一的 429/RPM 处理。
@@ -39,12 +40,6 @@ const DEFAULT_CONFIG: Required<AIRateLimitConfig> = {
   maxRetryAfterMs: 60000,
   rpmWindowMs: RPM_WINDOW_MS,
 };
-
-function abortError(): Error {
-  const e = new Error('Aborted') as Error & { name: string };
-  e.name = 'AbortError';
-  return e;
-}
 
 export interface AIRateLimitStatus {
   active: number;
@@ -178,7 +173,7 @@ export class AIRateLimiter {
 
   private assertNotAborted(signal?: AbortSignal): void {
     if (signal?.aborted) {
-      throw abortError();
+      throw createAbortError();
     }
   }
 
@@ -188,7 +183,7 @@ export class AIRateLimiter {
       const onAbort = () => {
         clearTimeout(timer);
         signal?.removeEventListener('abort', onAbort);
-        reject(abortError());
+        reject(createAbortError());
       };
       const timer = setTimeout(() => {
         signal?.removeEventListener('abort', onAbort);
