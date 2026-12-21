@@ -250,6 +250,19 @@ describe('ReleaseCard asset updated indicator', () => {
     expect(screen.getByRole('link', { name: 'View on GitHub' })).toBeInTheDocument();
   });
 
+  it('renders pluralized, locale-formatted download counts', () => {
+    storeState.language = 'en';
+    renderCard({
+      language: 'en',
+      downloadLinks: [
+        { name: 'one.dmg', url: 'https://example.com/one.dmg', size: 1000, downloadCount: 1, assetId: 101 },
+        { name: 'many.dmg', url: 'https://example.com/many.dmg', size: 1000, downloadCount: 1234, assetId: 102 },
+      ],
+    });
+    expect(screen.getByText('1 download')).toBeInTheDocument();
+    expect(screen.getByText('1,234 downloads')).toBeInTheDocument();
+  });
+
   it('renders relative times in Chinese (release header and asset row) when language is zh', () => {
     // 资产 updated_at 为 2026-01-02，早于当前时间；头部 effectiveTime 同理，
     // 相对时间必然以 “…前” 结尾
