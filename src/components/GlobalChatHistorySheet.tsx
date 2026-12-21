@@ -8,6 +8,7 @@ import { useAppStore } from '../store/useAppStore';
 import { repositoryChatStorage } from '../services/repositoryChatStorage';
 import { accountIdKey } from '../store/helpers/accountWorkspace';
 import { Button } from './ui/button';
+import { Avatar } from './ui/avatar';
 import { Input } from './ui/input';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from './ui/sheet';
 import {
@@ -331,7 +332,12 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
                             onClick={() => onSelectSession(targetRepository, session.id)}
                             title={t('globalChatHistorySheet.open-conversation-in-v1', { v1: session.repoFullName })}
                           >
-                            <img src={avatarUrl} alt="" className="size-7 shrink-0 rounded-sm object-cover shadow-elev-0" />
+                            <Avatar
+                              src={avatarUrl}
+                              alt=""
+                              fallbackName={session.repoFullName.split('/')[0] || session.repoFullName}
+                              className="size-7 rounded-sm shadow-elev-0"
+                            />
                             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                               <span className="block truncate text-label font-medium text-foreground">{session.title}</span>
                               <span className="block truncate text-label-sm text-tertiary tabular-nums">{session.repoFullName} · {formatTime(session.updatedAt)}</span>

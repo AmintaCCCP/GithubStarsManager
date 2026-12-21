@@ -27,6 +27,7 @@ import { NumberInput } from './ui/NumberInput';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import { Alert } from './ui/alert';
 import { Button } from './ui/button';
+import { LazyOverlayFallback } from './ui/lazy-overlay-fallback';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -1544,7 +1545,15 @@ export const SearchBar: React.FC<SearchBarProps> = ({
 
       {batchStarOpen && (
         <ErrorBoundary>
-          <Suspense fallback={null}>
+          <Suspense
+            fallback={
+              <LazyOverlayFallback
+                variant="dialog"
+                title={t('common:overlayLoading.loading-batch-import')}
+                onClose={() => setBatchStarOpen(false)}
+              />
+            }
+          >
             <LazyBatchStarImportDialog isOpen onClose={() => setBatchStarOpen(false)} />
           </Suspense>
         </ErrorBoundary>

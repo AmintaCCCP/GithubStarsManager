@@ -1,5 +1,7 @@
 import React, { Suspense } from 'react';
+import { useT } from '../i18n/useT';
 import { ErrorBoundary } from './ErrorBoundary';
+import { LazyOverlayFallback } from './ui/lazy-overlay-fallback';
 import { useDesktopDeepLink } from '../features/repositories/hooks/useDesktopDeepLink';
 
 const LazyBatchStarImportDialog = React.lazy(() =>
@@ -15,6 +17,7 @@ interface DeepLinkHostProps {
  * batch-star preview dialog when an external URL targets `star=false`.
  */
 export function DeepLinkHost({ hasHydrated }: DeepLinkHostProps) {
+  const t = useT('common');
   const { previewRequest, closePreview } = useDesktopDeepLink({ hasHydrated });
 
   if (!previewRequest) {
@@ -23,7 +26,15 @@ export function DeepLinkHost({ hasHydrated }: DeepLinkHostProps) {
 
   return (
     <ErrorBoundary>
-      <Suspense fallback={null}>
+      <Suspense
+        fallback={
+          <LazyOverlayFallback
+            variant="dialog"
+            title={t('overlayLoading.loading-batch-import')}
+            onClose={closePreview}
+          />
+        }
+      >
         <LazyBatchStarImportDialog
           isOpen
           initialText={previewRequest.text}

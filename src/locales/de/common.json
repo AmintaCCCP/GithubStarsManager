@@ -24,5 +24,18 @@
     "open-ai-settings": "KI-Einstellungen öffnen",
     "webdav-not-configured": "Bitte konfiguriere und aktiviere zuerst den WebDAV-Dienst.",
     "configure-webdav": "WebDAV konfigurieren"
+  },
+  "overlayLoading": {
+    "close": "Schließen",
+    "loading": "Wird geladen…",
+    "loading-readme": "README wird geladen…",
+    "loading-releases": "Releases werden geladen…",
+    "loading-editor": "Repository-Editor wird geladen…",
+    "loading-chat-history": "Chatverlauf wird geladen…",
+    "loading-batch-import": "Stapel-Sternimport wird geladen…",
+    "loading-bulk-actions": "Stapelaktionen werden geladen…",
+    "loading-bulk-categorize": "Stapelkategorisierung wird geladen…",
+    "loading-bulk-restore": "Stapelwiederherstellung wird geladen…",
+    "loading-plugin-page": "Plugin-Seite wird geladen…"
   }
 }

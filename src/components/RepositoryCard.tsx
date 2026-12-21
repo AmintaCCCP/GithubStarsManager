@@ -28,7 +28,9 @@ import { useRepositoryDragStore } from '../store/useRepositoryDragStore';
 import { getAICategory, getDefaultCategory } from '../utils/categoryUtils';
 import { formatDistanceToNow } from 'date-fns';
 import { ErrorBoundary } from './ErrorBoundary';
-import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
+import type { DialogContent } from './ui/dialog';
+import { Avatar } from './ui/avatar';
+import { LazyOverlayFallback } from './ui/lazy-overlay-fallback';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { NO_LICENSE_SENTINEL, normalizeLicense } from '../utils/licenseFilter';
@@ -62,51 +64,41 @@ const LazyRepositoryReleaseSheet = React.lazy(() =>
 );
 
 const ReadmeModalLoadingFallback: React.FC<{
+  label: string;
+  closeLabel: string;
   onClose: () => void;
   onCloseAutoFocus: () => void;
-}> = ({ onClose, onCloseAutoFocus }) => (
-  <Dialog open onOpenChange={(open) => !open && onClose()}>
-    <DialogContent
-      fullscreen
-      aria-describedby={undefined}
-      className="flex flex-col overflow-hidden p-6"
-      onCloseAutoFocus={(event) => {
-        event.preventDefault();
-        onCloseAutoFocus();
-      }}
-    >
-      <DialogTitle className="sr-only">Loading README</DialogTitle>
-      <div className="flex flex-1 flex-col items-center justify-center gap-4" role="status" aria-live="polite">
-        <LoaderCircle className="h-8 w-8 animate-spin text-primary" aria-hidden="true" />
-        <p className="text-muted-foreground">Loading README…</p>
-      </div>
-    </DialogContent>
-  </Dialog>
+}> = ({ label, closeLabel, onClose, onCloseAutoFocus }) => (
+  <LazyOverlayFallback
+    variant="dialog"
+    fullscreen
+    contentVariant="document"
+    title={label}
+    statusText={label}
+    closeLabel={closeLabel}
+    onClose={onClose}
+    onCloseAutoFocus={onCloseAutoFocus}
+  />
 );
 
 const ReleaseSheetLoadingFallback: React.FC<{
+  label: string;
+  closeLabel: string;
   onClose: () => void;
   onCloseAutoFocus: () => void;
   onPointerDownOutside: DialogContentPointerDownOutsideHandler;
-}> = ({ onClose, onCloseAutoFocus, onPointerDownOutside }) => (
-  <Dialog open onOpenChange={(open) => !open && onClose()}>
-    <DialogContent
-      aria-describedby={undefined}
-      className="w-[calc(100%_-_2rem)] max-w-sm p-6"
-      onPointerDownOutside={onPointerDownOutside}
-      onOverlayPointerDown={onPointerDownOutside as unknown as React.PointerEventHandler<HTMLDivElement>}
-      onCloseAutoFocus={(event) => {
-        event.preventDefault();
-        onCloseAutoFocus();
-      }}
-    >
-      <DialogTitle className="sr-only">Loading releases</DialogTitle>
-      <div className="flex min-h-40 flex-col items-center justify-center gap-4" role="status" aria-live="polite">
-        <LoaderCircle className="h-8 w-8 animate-spin text-primary" aria-hidden="true" />
-        <p className="text-muted-foreground">Loading releases…</p>
-      </div>
-    </DialogContent>
-  </Dialog>
+}> = ({ label, closeLabel, onClose, onCloseAutoFocus, onPointerDownOutside }) => (
+  <LazyOverlayFallback
+    variant="dialog"
+    contentVariant="list"
+    title={label}
+    statusText={label}
+    closeLabel={closeLabel}
+    className="max-w-sm"
+    onClose={onClose}
+    onCloseAutoFocus={onCloseAutoFocus}
+    onPointerDownOutside={onPointerDownOutside}
+  />
 );
 
 // Selection-aware button component to centralize selectionMode disable logic
@@ -1338,10 +1330,11 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
     >
       {/* Header - Repository Info */}
       <div className="app-repository-card-header flex items-start gap-2.5">
-        <img
+        <Avatar
           src={repository.owner.avatar_url}
           alt={repository.owner.login}
-          className="size-7 shrink-0 rounded-sm object-cover shadow-elev-0"
+          fallbackName={repository.owner.login}
+          className="size-7 rounded-sm shadow-elev-0"
         />
         <div className="app-repository-card-identity min-w-0 flex-1">
           <h3 className="text-label-lg font-medium text-foreground truncate">
@@ -1762,7 +1755,16 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
       {/* Repository Edit Modal - Using portal to render outside card container */}
       {editModalOpen && createPortal(
         <ErrorBoundary>
-          <Suspense fallback={null}>
+          <Suspense
+            fallback={
+              <LazyOverlayFallback
+                variant="dialog"
+                title={t('common:overlayLoading.loading-editor')}
+                onClose={() => setEditModalOpen(false)}
+                onPointerDownOutside={() => handleEditModalOutsideDismiss()}
+              />
+            }
+          >
             <LazyRepositoryEditModal
               isOpen={editModalOpen}
               onClose={() => setEditModalOpen(false)}
@@ -1781,6 +1783,8 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
           <Suspense
             fallback={
               <ReadmeModalLoadingFallback
+                label={t('common:overlayLoading.loading-readme')}
+                closeLabel={t('common:overlayLoading.close')}
                 onClose={() => setReadmeModalOpen(false)}
                 onCloseAutoFocus={restoreReadmeTriggerFocus}
               />
@@ -1802,6 +1806,8 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
           <Suspense
             fallback={
               <ReleaseSheetLoadingFallback
+                label={t('common:overlayLoading.loading-releases')}
+                closeLabel={t('common:overlayLoading.close')}
                 onClose={() => setReleaseSheetOpen(false)}
                 onCloseAutoFocus={restoreReadmeTriggerFocus}
                 onPointerDownOutside={handleReleaseSheetOutsideDismiss}

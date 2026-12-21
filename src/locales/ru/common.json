@@ -24,5 +24,18 @@
     "open-ai-settings": "Открыть настройки ИИ",
     "webdav-not-configured": "Сначала настройте и активируйте сервис WebDAV.",
     "configure-webdav": "Настроить WebDAV"
+  },
+  "overlayLoading": {
+    "close": "Закрыть",
+    "loading": "Загрузка…",
+    "loading-readme": "Загрузка README…",
+    "loading-releases": "Загрузка релизов…",
+    "loading-editor": "Загрузка редактора репозитория…",
+    "loading-chat-history": "Загрузка истории чата…",
+    "loading-batch-import": "Загрузка массового импорта звёзд…",
+    "loading-bulk-actions": "Загрузка панели массовых действий…",
+    "loading-bulk-categorize": "Загрузка массовой категоризации…",
+    "loading-bulk-restore": "Загрузка массового восстановления…",
+    "loading-plugin-page": "Загрузка страницы плагина…"
   }
 }

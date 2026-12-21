@@ -14,6 +14,8 @@ import { useReadmeFetch, pickReadmeCandidate } from '../hooks/useReadmeFetch';
 import { buildReadmeVariants, DEFAULT_README_VARIANT, type ReadmeVariant } from '../utils/readmeVariants';
 import { isAbortError } from '../utils/abortUtils';
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
+import { Avatar } from './ui/avatar';
+import { DocumentSkeleton } from './ui/skeleton';
 
 interface TocItem {
   id: string;
@@ -552,10 +554,11 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
 
           <div className="flex flex-wrap items-center gap-2.5 border-b border-subtle bg-paper px-4 py-3">
             <div className="flex min-w-0 flex-1 items-center gap-2.5">
-              <img
+              <Avatar
                 src={repository.owner.avatar_url}
                 alt={repository.owner.login}
-                className="size-7 shrink-0 rounded-sm object-cover shadow-elev-0"
+                fallbackName={repository.owner.login}
+                className="size-7 rounded-sm shadow-elev-0"
               />
               <div className="min-w-0">
                 <DialogTitle className="truncate text-label-lg font-semibold text-foreground">
@@ -773,12 +776,7 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
               onScroll={handleScroll}
             >
             {loading ? (
-              <div className="flex flex-col items-center justify-center py-12">
-                <LoaderCircle className="mb-3 size-8 animate-spin text-accent-text" />
-                <p className="text-label text-secondary">
-                  {t('readmeModal.loading-readme')}
-                </p>
-              </div>
+              <DocumentSkeleton label={t('readmeModal.loading-readme')} />
             ) : error ? (
               <div className="flex flex-col items-center justify-center py-12 text-center">
                 <CircleAlert className="mb-3 size-10 stroke-[1.5] text-tertiary" />

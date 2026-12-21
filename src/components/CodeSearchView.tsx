@@ -14,6 +14,7 @@ import { Switch } from './ui/switch';
 import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 import { Label } from './ui/label';
 import { useSearchShortcuts } from '../hooks/useSearchShortcuts';
+import { CodeSearchSkeletonList } from './ui/skeleton';
 import {
   filterStarredHits,
   isGrepRateLimitError,
@@ -445,10 +446,7 @@ export const CodeSearchView: React.FC = () => {
 
       {/* 状态区 */}
       {loading && !result && (
-        <div className="flex flex-col items-center justify-center gap-3 py-14">
-          <LoaderCircle className="size-6 animate-spin text-accent-text" />
-          <p className="text-label text-secondary">{t('codeSearchView.searching-code')}</p>
-        </div>
+        <CodeSearchSkeletonList label={t('codeSearchView.searching-code')} />
       )}
       {error && (
         <div className="flex flex-col items-center gap-3 rounded-lg bg-destructive-tint px-4 py-6 text-center">

@@ -7,6 +7,7 @@ import { formatDate, parseValidDate } from '../i18n/format';
 import { useT } from '../i18n/useT';
 import type { AppLanguage } from '../i18n/languages';
 import { Button } from './ui/button';
+import { DiscoveryCardSkeletonList } from './ui/skeleton';
 import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import {
   RefreshCw,
@@ -1222,23 +1223,18 @@ export const DiscoveryView: React.FC = React.memo(() => {
             )}
 
             {currentIsLoading && allRepos.length === 0 && (
-              <div className="flex flex-col items-center justify-center py-16 gap-3">
-                <LoaderCircle className="size-7 animate-spin text-accent-text" />
-                <div className="text-center space-y-1">
-                  <p className="text-label font-medium text-foreground">
-                    {t('discoveryView.fetching-data')}
-                  </p>
-                  <p className="text-label-sm text-tertiary tabular-nums">
-                    {selectedDiscoveryChannel === 'weekly' && weeklyStatusText
-                      ? weeklyStatusText
-                      : selectedDiscoveryChannel === 'x-tweet' && xTweetStatusText
-                      ? xTweetStatusText
-                      : selectedDiscoveryChannel === 'telegram' && telegramStatusText
-                      ? telegramStatusText
-                      : t('discoveryView.waiting-for-github-api-response')}
-                  </p>
-                </div>
-              </div>
+              <DiscoveryCardSkeletonList
+                primaryStatus={t('discoveryView.fetching-data')}
+                secondaryStatus={
+                  selectedDiscoveryChannel === 'weekly' && weeklyStatusText
+                    ? weeklyStatusText
+                    : selectedDiscoveryChannel === 'x-tweet' && xTweetStatusText
+                    ? xTweetStatusText
+                    : selectedDiscoveryChannel === 'telegram' && telegramStatusText
+                    ? telegramStatusText
+                    : t('discoveryView.waiting-for-github-api-response')
+                }
+              />
             )}
 
             {!currentIsLoading && allRepos.length === 0 && (

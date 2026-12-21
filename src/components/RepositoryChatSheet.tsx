@@ -17,6 +17,7 @@ import { formatAnswerForCopy, stripCitationsForCopy } from '../features/reposito
 import { RepositoryChatHistoryPanel } from './RepositoryChatHistoryPanel';
 import { Button } from './ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from './ui/sheet';
+import { Skeleton } from './ui/skeleton';
 
 interface RepositoryChatSheetProps {
   isOpen: boolean;
@@ -428,9 +429,9 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
                   </div>
                 ) : isLoading ? (
                   <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 pt-8" role="status" aria-label={t('repositoryChatSheet.restoring-conversation')}>
-                    <div className="ml-auto h-11 w-2/3 animate-pulse rounded-lg bg-fill-hover" />
-                    <div className="h-24 w-full animate-pulse rounded-lg bg-fill-hover" />
-                    <div className="h-16 w-4/5 animate-pulse rounded-lg bg-fill-hover" />
+                    <Skeleton className="ml-auto h-11 w-2/3 rounded-lg" />
+                    <Skeleton className="h-24 w-full rounded-lg" />
+                    <Skeleton className="h-16 w-4/5 rounded-lg" />
                   </div>
                 ) : !canChat ? (
                   <div className="mx-auto mt-20 flex max-w-md flex-col items-center gap-3 rounded-lg bg-sunken px-6 py-8 text-center">

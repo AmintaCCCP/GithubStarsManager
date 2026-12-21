@@ -24,6 +24,7 @@ import {
   ArrowLeftRight,
 } from 'lucide-react';
 import { Button } from './ui/button';
+import { Avatar } from './ui/avatar';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -330,10 +331,11 @@ export const Header: React.FC = () => {
                     className="motion-press inline-flex h-control min-w-0 items-center gap-1.5 rounded-md pl-1 pr-1.5 text-label font-medium text-secondary hover:bg-fill-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 data-[state=open]:bg-fill-hover data-[state=open]:text-foreground"
                     aria-label={t('accountSwitcher.account-menu')}
                   >
-                    <img
+                    <Avatar
                       src={user.avatar_url}
                       alt={user.name || user.login}
-                      className="size-5 shrink-0 rounded-sm shadow-elev-0"
+                      fallbackName={user.name || user.login}
+                      className="size-5 rounded-sm shadow-elev-0"
                     />
                     <span className="hidden min-w-0 max-w-[9rem] truncate text-left text-label-sm font-medium text-foreground sm:block">
                       {user.name || user.login}
@@ -369,17 +371,12 @@ export const Header: React.FC = () => {
                               className="flex items-center justify-between gap-2"
                             >
                               <div className="flex min-w-0 items-center gap-2">
-                                {profile.avatarUrl ? (
-                                  <img
-                                    src={profile.avatarUrl}
-                                    alt={displayName}
-                                    className="size-5 shrink-0 rounded-sm shadow-elev-0"
-                                  />
-                                ) : (
-                                  <div className="flex size-5 shrink-0 items-center justify-center rounded-sm bg-fill-hover text-caption font-medium text-secondary">
-                                    {displayName.slice(0, 1).toUpperCase()}
-                                  </div>
-                                )}
+                                <Avatar
+                                  src={profile.avatarUrl}
+                                  alt={displayName}
+                                  fallbackName={displayName}
+                                  className="size-5 rounded-sm shadow-elev-0"
+                                />
                                 <span className="truncate text-label">
                                   {displayName}
                                 </span>
