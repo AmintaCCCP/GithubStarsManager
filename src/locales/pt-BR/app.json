@@ -263,7 +263,8 @@
     "reset": "reiniciar",
     "close-esc": "Fechar (Esc)",
     "scroll-to-zoom-drag-to-pan": "Zoom da roda · Arraste e mova",
-    "esc-or-click-background-to-close": "Esc ou clique no fundo para fechar"
+    "esc-or-click-background-to-close": "Esc ou clique no fundo para fechar",
+    "image-preview": "Pré-visualização da imagem"
   },
   "pluginPageViewer": {
     "failed-to-load-plugin-page": "Falha ao carregar a página do plug-in",

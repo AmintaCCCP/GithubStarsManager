@@ -1,6 +1,10 @@
+import { useState } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import MarkdownRenderer, { MATH_PATTERN } from '../components/MarkdownRenderer';
+import { Dialog, DialogContent, DialogTitle } from '../components/ui/dialog';
+import { Sheet, SheetContent, SheetTitle } from '../components/ui/sheet';
 
 vi.mock('../store/useAppStore', () => ({
   useAppStore: vi.fn((selector) => {
@@ -446,8 +450,9 @@ describe('MarkdownRenderer', () => {
       fireEvent.load(img);
 
       fireEvent.click(img);
-      const overlay = document.querySelector('[class*="z-[99999]"]');
+      const overlay = document.querySelector('[data-slot="lightbox-content"]');
       expect(overlay).not.toBeNull();
+      expect(overlay).toHaveClass('z-lightbox');
       // The zoom preview must show what the user is looking at, not the fallback.
       expect(overlay?.querySelector('img')).toHaveAttribute('src', selectedSrc);
 
@@ -489,11 +494,190 @@ describe('MarkdownRenderer', () => {
       fireEvent.load(img);
 
       fireEvent.click(img);
-      const overlay = document.querySelector('[class*="z-[99999]"]');
+      const overlay = document.querySelector('[data-slot="lightbox-content"]');
+      expect(overlay).not.toBeNull();
+      expect(overlay).toHaveClass('z-lightbox');
       expect(overlay?.querySelector('img')).toHaveAttribute(
         'src',
         'https://github.com/user/repo/raw/HEAD/docs/images/hero.svg'
       );
+    });
+  });
+
+  describe('Image Lightbox (Nested Radix Dialog)', () => {
+    it('uses z-lightbox with pointer-events-auto and no z-[99999] when opened inside a host Dialog', () => {
+      function DialogHost() {
+        const [open, setOpen] = useState(true);
+        return (
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogContent>
+              <DialogTitle>README Host</DialogTitle>
+              <MarkdownRenderer content="![Architecture diagram](https://example.com/arch.png)" />
+            </DialogContent>
+          </Dialog>
+        );
+      }
+
+      render(<DialogHost />);
+      const triggerImg = screen.getByAltText('Architecture diagram');
+      fireEvent.click(triggerImg);
+
+      const lightboxOverlay = document.querySelector('[data-slot="lightbox-overlay"]');
+      const lightboxContent = document.querySelector('[data-slot="lightbox-content"]');
+      const lightboxStage = document.querySelector('[data-slot="lightbox-stage"]');
+
+      expect(lightboxOverlay).toBeInTheDocument();
+      expect(lightboxContent).toBeInTheDocument();
+      expect(lightboxStage).toBeInTheDocument();
+
+      expect(lightboxOverlay).toHaveClass('z-lightbox', 'pointer-events-auto');
+      expect(lightboxContent).toHaveClass('z-lightbox', 'pointer-events-auto');
+      expect(lightboxStage).toHaveClass('pointer-events-auto');
+      expect(document.querySelector('[class*="z-[99999]"]')).toBeNull();
+      expect(screen.getByRole('heading', { name: 'Architecture diagram' })).toBeInTheDocument();
+    });
+
+    it('isolates Escape to close only the lightbox inside a host Dialog and restores focus to the trigger image', async () => {
+      const user = userEvent.setup();
+      function DialogHost() {
+        const [open, setOpen] = useState(true);
+        return (
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogContent>
+              <DialogTitle>README Host</DialogTitle>
+              <MarkdownRenderer content="![System diagram](https://example.com/diagram.png)" />
+            </DialogContent>
+          </Dialog>
+        );
+      }
+
+      render(<DialogHost />);
+      const triggerImg = screen.getByAltText('System diagram');
+      await user.click(triggerImg);
+
+      expect(document.querySelector('[data-slot="lightbox-content"]')).toBeInTheDocument();
+
+      await user.keyboard('{Escape}');
+
+      await waitFor(() => {
+        expect(document.querySelector('[data-slot="lightbox-content"]')).not.toBeInTheDocument();
+      });
+      // Host dialog must remain open
+      expect(screen.getByText('README Host')).toBeInTheDocument();
+      // Focus must return to the trigger image
+      expect(document.activeElement).toBe(triggerImg);
+    });
+
+    it('closes only the lightbox on backdrop click inside a host Dialog', async () => {
+      const user = userEvent.setup();
+      function DialogHost() {
+        const [open, setOpen] = useState(true);
+        return (
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogContent>
+              <DialogTitle>README Host</DialogTitle>
+              <MarkdownRenderer content="![System diagram](https://example.com/diagram.png)" />
+            </DialogContent>
+          </Dialog>
+        );
+      }
+
+      render(<DialogHost />);
+      const triggerImg = screen.getByAltText('System diagram');
+      await user.click(triggerImg);
+
+      const stage = document.querySelector('[data-slot="lightbox-stage"]') as HTMLElement;
+      expect(stage).toBeInTheDocument();
+      await user.click(stage);
+
+      await waitFor(() => {
+        expect(document.querySelector('[data-slot="lightbox-content"]')).not.toBeInTheDocument();
+      });
+      expect(screen.getByText('README Host')).toBeInTheDocument();
+    });
+
+    it('isolates Escape and backdrop dismissal inside a host Sheet', async () => {
+      const user = userEvent.setup();
+      function SheetHost() {
+        const [open, setOpen] = useState(true);
+        return (
+          <Sheet open={open} onOpenChange={setOpen}>
+            <SheetContent>
+              <SheetTitle>Release Notes Sheet</SheetTitle>
+              <MarkdownRenderer content="![Release screenshot](https://example.com/release.png)" />
+            </SheetContent>
+          </Sheet>
+        );
+      }
+
+      render(<SheetHost />);
+      const triggerImg = screen.getByAltText('Release screenshot');
+      await user.click(triggerImg);
+
+      expect(document.querySelector('[data-slot="lightbox-content"]')).toBeInTheDocument();
+
+      // Escape closes only the lightbox
+      await user.keyboard('{Escape}');
+      await waitFor(() => {
+        expect(document.querySelector('[data-slot="lightbox-content"]')).not.toBeInTheDocument();
+      });
+      expect(screen.getByText('Release Notes Sheet')).toBeInTheDocument();
+      expect(document.activeElement).toBe(triggerImg);
+
+      // Re-open and verify backdrop click closes only the lightbox
+      await user.click(triggerImg);
+      const stage = document.querySelector('[data-slot="lightbox-stage"]') as HTMLElement;
+      await user.click(stage);
+      await waitFor(() => {
+        expect(document.querySelector('[data-slot="lightbox-content"]')).not.toBeInTheDocument();
+      });
+      expect(screen.getByText('Release Notes Sheet')).toBeInTheDocument();
+    });
+
+    it('supports wheel zoom, button zoom, drag-to-pan, and resets to 1:1 on close', () => {
+      render(<MarkdownRenderer content="![Zoomable](https://example.com/zoom.png)" />);
+      const triggerImg = screen.getByAltText('Zoomable');
+      fireEvent.click(triggerImg);
+
+      const content = document.querySelector('[data-slot="lightbox-content"]') as HTMLElement;
+      const stage = document.querySelector('[data-slot="lightbox-stage"]') as HTMLElement;
+      expect(content).toHaveTextContent('100%');
+
+      // Scroll-wheel zoom in
+      fireEvent.wheel(content, { deltaY: -100 });
+      expect(content).toHaveTextContent('115%');
+
+      // Zoom in button (+50%)
+      fireEvent.click(screen.getByRole('button', { name: '放大' }));
+      expect(content).toHaveTextContent('165%');
+
+      // Drag to pan while zoomed in
+      fireEvent.mouseDown(stage, { clientX: 100, clientY: 100 });
+      fireEvent.mouseMove(stage, { clientX: 150, clientY: 130 });
+      fireEvent.mouseUp(stage);
+
+      const previewImg = stage.querySelector('img') as HTMLImageElement;
+      expect(previewImg.style.transform).toContain('translate(');
+      expect(previewImg.style.transform).not.toContain('translate(0px, 0px)');
+
+      // Clicking close resets state; re-opening starts at 100% and 0,0
+      fireEvent.click(screen.getByRole('button', { name: '关闭 (Esc)' }));
+      expect(document.querySelector('[data-slot="lightbox-content"]')).not.toBeInTheDocument();
+
+      fireEvent.click(triggerImg);
+      const reopenedContent = document.querySelector('[data-slot="lightbox-content"]') as HTMLElement;
+      const reopenedImg = reopenedContent.querySelector('img') as HTMLImageElement;
+      expect(reopenedContent).toHaveTextContent('100%');
+      expect(reopenedImg.style.transform).toMatch(/scale\(1\) translate\(0px(?:, 0px)?\)/);
+    });
+
+    it('provides an accessible fallback dialog title when alt text is empty', () => {
+      const { container } = render(<MarkdownRenderer content="![](https://example.com/no-alt.png)" />);
+      const triggerImg = container.querySelector('img') as HTMLImageElement;
+      fireEvent.click(triggerImg);
+
+      const dialog = screen.getByRole('dialog');
+      expect(dialog).toHaveAccessibleName('图片预览');
     });
   });
 

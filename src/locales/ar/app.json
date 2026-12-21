@@ -263,7 +263,8 @@
     "reset": "إعادة التعيين",
     "close-esc": "إغلاق (Esc)",
     "scroll-to-zoom-drag-to-pan": "التمرير للتكبير · السحب للتحريك",
-    "esc-or-click-background-to-close": "اضغط Esc أو انقر على الخلفية للإغلاق"
+    "esc-or-click-background-to-close": "اضغط Esc أو انقر على الخلفية للإغلاق",
+    "image-preview": "معاينة الصورة"
   },
   "pluginPageViewer": {
     "failed-to-load-plugin-page": "تعذّر تحميل صفحة الإضافة",

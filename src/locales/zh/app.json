@@ -263,7 +263,8 @@
     "reset": "重置",
     "close-esc": "关闭 (Esc)",
     "scroll-to-zoom-drag-to-pan": "滚轮缩放 · 拖拽移动",
-    "esc-or-click-background-to-close": "Esc 或点击背景关闭"
+    "esc-or-click-background-to-close": "Esc 或点击背景关闭",
+    "image-preview": "图片预览"
   },
   "pluginPageViewer": {
     "failed-to-load-plugin-page": "插件页面加载失败",

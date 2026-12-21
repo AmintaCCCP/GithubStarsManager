@@ -6,7 +6,7 @@ import { useT } from '../i18n/useT';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
 import React, { memo, useState, useCallback, useContext, useEffect, useRef, useMemo } from 'react';
-import { createPortal } from 'react-dom';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
 import ReactMarkdown, { type Components, type ExtraProps } from 'react-markdown';
 import type { PluggableList } from 'unified';
 import remarkGfm from 'remark-gfm';
@@ -15,7 +15,7 @@ import rehypeRaw from 'rehype-raw';
 import rehypeSanitize from 'rehype-sanitize';
 import remarkAlert from 'remark-github-blockquote-alert';
 import remarkGemoji from 'remark-gemoji';
-import { Copy, Check, Download } from 'lucide-react';
+import { Copy, Check, Download, ExternalLink, Image as ImageIcon, RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { highlightCode, highlightCodeSync, normalizeHighlightLanguage } from '../lib/highlightCore';
 import MermaidBlock from './MermaidBlock';
 import { githubMarkdownSchema } from '../utils/sanitizeSchema';
@@ -453,9 +453,10 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
   const [zoomPos, setZoomPos] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const [imageSizeKnown, setImageSizeKnown] = useState(false);
+  const [lightboxContentEl, setLightboxContentEl] = useState<HTMLDivElement | null>(null);
   const dragStartRef = useRef({ x: 0, y: 0, posX: 0, posY: 0 });
+  const didDragRef = useRef(false);
   const imgRef = useRef<HTMLImageElement>(null);
-  const zoomOverlayRef = useRef<HTMLDivElement>(null);
 
   const imageUrl = useMemo(() => resolveImageSrc(src || '', baseUrl), [src, baseUrl]);
   const pictureSources = useContext(PictureSourcesContext);
@@ -485,35 +486,22 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
     setIsZoomed(false);
     setZoomScale(1);
     setZoomPos({ x: 0, y: 0 });
+    setIsDragging(false);
+    didDragRef.current = false;
   }, []);
 
   useEffect(() => {
-    if (!isZoomed) return;
+    if (!lightboxContentEl) return;
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        closeZoom();
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isZoomed, closeZoom]);
-
-  useEffect(() => {
-    if (!isZoomed || !zoomOverlayRef.current) return;
-
-    const overlay = zoomOverlayRef.current;
     const handleWheel = (e: WheelEvent) => {
       e.preventDefault();
       const delta = e.deltaY > 0 ? -0.15 : 0.15;
       setZoomScale(prev => Math.min(5, Math.max(0.5, prev + delta)));
     };
 
-    overlay.addEventListener('wheel', handleWheel, { passive: false });
-    return () => overlay.removeEventListener('wheel', handleWheel);
-  }, [isZoomed]);
+    lightboxContentEl.addEventListener('wheel', handleWheel, { passive: false });
+    return () => lightboxContentEl.removeEventListener('wheel', handleWheel);
+  }, [lightboxContentEl]);
 
   const handleImageClick = useCallback((e: React.MouseEvent) => {
     if (isInsideLink && parentLinkHref) {
@@ -571,6 +559,7 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
 
   const handleTouchStart = useCallback((e: React.TouchEvent) => {
     if (zoomScale > 1 && e.touches.length === 1) {
+      didDragRef.current = false;
       setIsDragging(true);
       const touch = e.touches[0];
       dragStartRef.current = {
@@ -587,6 +576,9 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
       const touch = e.touches[0];
       const dx = touch.clientX - dragStartRef.current.x;
       const dy = touch.clientY - dragStartRef.current.y;
+      if (Math.abs(dx) > 2 || Math.abs(dy) > 2) {
+        didDragRef.current = true;
+      }
       setZoomPos({
         x: dragStartRef.current.posX + dx,
         y: dragStartRef.current.posY + dy
@@ -634,11 +626,19 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
         ref={imgRef}
         src={imageUrl}
         alt={alt || ''}
+        tabIndex={isInsideLink ? -1 : 0}
         className={className}
         style={style}
         onLoad={handleImageLoad}
         onError={handleImageError}
         onClick={handleImageClick}
+        onKeyDown={(e) => {
+          if (!isInsideLink && (e.key === 'Enter' || e.key === ' ')) {
+            e.preventDefault();
+            e.stopPropagation();
+            setIsZoomed(true);
+          }
+        }}
       />
     );
     if (pictureSources === null) return image;
@@ -767,172 +767,229 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
         </span>
       )}
 
-      {isZoomed && createPortal(
-        <div
-          ref={zoomOverlayRef}
-          className="fixed inset-0 z-[99999] bg-overlay/90 backdrop-blur-sm flex items-center justify-center cursor-default select-none"
-          onClick={() => {
-            if (!isDragging) {
-              closeZoom();
-            }
-          }}
-        >
-          <div className="absolute top-0 left-0 right-0 z-10 flex items-center justify-between px-4 py-3 bg-gradient-to-b from-overlay/60 to-transparent pointer-events-none">
-            <div className="flex items-center gap-2 pointer-events-auto">
-              {alt && (
-                <span className="text-overlay-foreground/70 text-sm truncate max-w-[300px]">{alt}</span>
-              )}
-              {naturalWidth > 0 && (
-                <span className="text-overlay-foreground/50 text-xs">{naturalWidth} × {naturalHeight}</span>
-              )}
+      <DialogPrimitive.Root
+        open={isZoomed}
+        onOpenChange={(open) => {
+          if (!open) {
+            closeZoom();
+          }
+        }}
+      >
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Overlay
+            data-slot="lightbox-overlay"
+            className="fixed inset-0 z-lightbox bg-overlay/90 backdrop-blur-md pointer-events-auto"
+          />
+          <DialogPrimitive.Content
+            ref={setLightboxContentEl}
+            data-slot="lightbox-content"
+            className="fixed inset-0 z-lightbox flex flex-col items-center justify-center cursor-default select-none outline-none pointer-events-auto"
+            onPointerDown={(e) => {
+              e.stopPropagation();
+            }}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (didDragRef.current) {
+                didDragRef.current = false;
+                return;
+              }
+              if (!isDragging) {
+                closeZoom();
+              }
+            }}
+            onCloseAutoFocus={(e) => {
+              if (imgRef.current) {
+                e.preventDefault();
+                imgRef.current.focus();
+              }
+            }}
+          >
+            <header
+              onClick={(e) => e.stopPropagation()}
+              className="absolute top-0 left-0 right-0 z-10 flex items-center justify-between gap-2 px-4 py-3 bg-gradient-to-b from-overlay/90 via-overlay/70 to-transparent backdrop-blur-md"
+            >
+              <div className="flex items-center gap-2 min-w-0 flex-1">
+                <ImageIcon className="w-4 h-4 text-overlay-foreground/70 shrink-0" aria-hidden="true" />
+                <div className="flex items-baseline gap-2 min-w-0 flex-1">
+                  {alt ? (
+                    <DialogPrimitive.Title className="text-sm font-medium text-overlay-foreground truncate min-w-0">
+                      {alt}
+                    </DialogPrimitive.Title>
+                  ) : (
+                    <DialogPrimitive.Title className="sr-only">
+                      {t('markdownRenderer.image-preview')}
+                    </DialogPrimitive.Title>
+                  )}
+                  {naturalWidth > 0 && (
+                    <span className="text-xs font-mono tabular-nums text-overlay-foreground/60 shrink-0 whitespace-nowrap">
+                      {naturalWidth} × {naturalHeight}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <DialogPrimitive.Close asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-10 w-10 p-0 shrink-0 rounded-lg bg-overlay-foreground/10 border border-overlay-foreground/15 text-overlay-foreground/90 hover:bg-overlay-foreground/20 hover:text-overlay-foreground transition-colors"
+                  title={t('markdownRenderer.close-esc')}
+                  aria-label={t('markdownRenderer.close-esc')}
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </Button>
+              </DialogPrimitive.Close>
+            </header>
+
+            <DialogPrimitive.Description className="sr-only">
+              {`${t('markdownRenderer.scroll-to-zoom-drag-to-pan')} · ${t('markdownRenderer.esc-or-click-background-to-close')}`}
+            </DialogPrimitive.Description>
+
+            <div
+              data-slot="lightbox-stage"
+              className="flex items-center justify-center w-full h-full px-4 py-20 overflow-hidden pointer-events-auto"
+              onMouseDown={(e) => {
+                if (zoomScale > 1) {
+                  didDragRef.current = false;
+                  setIsDragging(true);
+                  dragStartRef.current = {
+                    x: e.clientX,
+                    y: e.clientY,
+                    posX: zoomPos.x,
+                    posY: zoomPos.y
+                  };
+                }
+              }}
+              onMouseMove={(e) => {
+                if (isDragging && zoomScale > 1) {
+                  const dx = e.clientX - dragStartRef.current.x;
+                  const dy = e.clientY - dragStartRef.current.y;
+                  if (Math.abs(dx) > 2 || Math.abs(dy) > 2) {
+                    didDragRef.current = true;
+                  }
+                  setZoomPos({
+                    x: dragStartRef.current.posX + dx,
+                    y: dragStartRef.current.posY + dy
+                  });
+                }
+              }}
+              onMouseUp={() => {
+                setTimeout(() => setIsDragging(false), 50);
+              }}
+              onMouseLeave={() => {
+                setIsDragging(false);
+              }}
+              onTouchStart={handleTouchStart}
+              onTouchMove={handleTouchMove}
+              onTouchEnd={handleTouchEnd}
+            >
+              <img
+                src={selectedImageUrl}
+                alt={alt || ''}
+                className="max-w-[90vw] max-h-[calc(100vh-10rem)] object-contain rounded-lg shadow-2xl transition-transform duration-100"
+                style={{
+                  transform: `scale(${zoomScale}) translate(${zoomPos.x / zoomScale}px, ${zoomPos.y / zoomScale}px)`,
+                  cursor: zoomScale > 1 ? (isDragging ? 'grabbing' : 'grab') : 'default'
+                }}
+                onClick={(e) => e.stopPropagation()}
+                draggable={false}
+              />
             </div>
-            <div className="flex items-center gap-2 pointer-events-auto">
-              {isInsideLink && parentLinkHref && (
+
+            <div className="absolute bottom-0 left-0 right-0 z-10 flex flex-col items-center gap-2 px-4 pb-5 pointer-events-none">
+              <div
+                role="toolbar"
+                aria-label={t('markdownRenderer.image-preview')}
+                onClick={(e) => e.stopPropagation()}
+                className="pointer-events-auto flex items-center gap-1 sm:gap-1.5 px-2 py-1.5 rounded-full bg-overlay/80 backdrop-blur-md border border-overlay-foreground/15 shadow-elev-3 max-w-full"
+              >
+                {isInsideLink && parentLinkHref && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      window.open(parentLinkHref, '_blank', 'noopener,noreferrer');
+                    }}
+                    className="h-10 w-10 p-0 shrink-0 rounded-full text-overlay-foreground/80 hover:bg-overlay-foreground/15 hover:text-overlay-foreground transition-colors"
+                    title={t('markdownRenderer.open-link')}
+                    aria-label={t('markdownRenderer.open-link')}
+                  >
+                    <ExternalLink className="w-4 h-4" aria-hidden="true" />
+                  </Button>
+                )}
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
                   onClick={(e) => {
                     e.stopPropagation();
-                    window.open(parentLinkHref, '_blank', 'noopener,noreferrer');
+                    handleDownload(e);
                   }}
-                  className="h-8 w-8 p-0 bg-overlay-foreground/10 hover:bg-overlay-foreground/20 text-overlay-foreground/80 hover:text-overlay-foreground rounded-lg transition-colors backdrop-blur-sm"
-                  title={t('markdownRenderer.open-link')}
+                  disabled={isDownloading}
+                  className="h-10 w-10 p-0 shrink-0 rounded-full text-overlay-foreground/80 hover:bg-overlay-foreground/15 hover:text-overlay-foreground transition-colors"
+                  title={t('markdownRenderer.download-image')}
+                  aria-label={t('markdownRenderer.download-image')}
                 >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-                  </svg>
+                  <Download className={`w-4 h-4 ${isDownloading ? 'animate-bounce' : ''}`} aria-hidden="true" />
                 </Button>
-              )}
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleDownload(e);
-                }}
-                disabled={isDownloading}
-                className="h-8 w-8 p-0 bg-overlay-foreground/10 hover:bg-overlay-foreground/20 text-overlay-foreground/80 hover:text-overlay-foreground rounded-lg transition-colors backdrop-blur-sm"
-                title={t('markdownRenderer.download-image')}
-              >
-                <Download className={`w-4 h-4 ${isDownloading ? 'animate-bounce' : ''}`} />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setZoomScale(prev => Math.min(5, prev + 0.5));
-                }}
-                className="h-8 w-8 p-0 bg-overlay-foreground/10 hover:bg-overlay-foreground/20 text-overlay-foreground/80 hover:text-overlay-foreground rounded-lg transition-colors backdrop-blur-sm text-sm font-bold"
-                title={t('markdownRenderer.zoom-in')}
-              >
-                +
-              </Button>
-              <span className="text-overlay-foreground/60 text-xs min-w-[3rem] text-center">
-                {Math.round(zoomScale * 100)}%
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setZoomScale(prev => Math.max(0.5, prev - 0.5));
-                }}
-                className="h-8 w-8 p-0 bg-overlay-foreground/10 hover:bg-overlay-foreground/20 text-overlay-foreground/80 hover:text-overlay-foreground rounded-lg transition-colors backdrop-blur-sm text-sm font-bold"
-                title={t('markdownRenderer.zoom-out')}
-              >
-                −
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setZoomScale(1);
-                  setZoomPos({ x: 0, y: 0 });
-                }}
-                className="h-8 w-8 p-0 bg-overlay-foreground/10 hover:bg-overlay-foreground/20 text-overlay-foreground/80 hover:text-overlay-foreground rounded-lg transition-colors backdrop-blur-sm text-xs"
-                title={t('markdownRenderer.reset')}
-              >
-                1:1
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8 p-0 bg-overlay-foreground/10 hover:bg-overlay-foreground/20 text-overlay-foreground/80 hover:text-overlay-foreground rounded-lg transition-colors backdrop-blur-sm"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  closeZoom();
-                }}
-                title={t('markdownRenderer.close-esc')}
-              >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setZoomScale(prev => Math.min(5, prev + 0.5));
+                  }}
+                  className="h-10 w-10 p-0 shrink-0 rounded-full text-overlay-foreground/80 hover:bg-overlay-foreground/15 hover:text-overlay-foreground transition-colors"
+                  title={t('markdownRenderer.zoom-in')}
+                  aria-label={t('markdownRenderer.zoom-in')}
+                >
+                  <ZoomIn className="w-4 h-4" aria-hidden="true" />
+                </Button>
+                <span className="px-2.5 py-1 rounded-full bg-overlay-foreground/10 border border-overlay-foreground/15 font-mono text-xs tabular-nums text-overlay-foreground select-none min-w-[3.25rem] text-center">
+                  {Math.round(zoomScale * 100)}%
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setZoomScale(prev => Math.max(0.5, prev - 0.5));
+                  }}
+                  className="h-10 w-10 p-0 shrink-0 rounded-full text-overlay-foreground/80 hover:bg-overlay-foreground/15 hover:text-overlay-foreground transition-colors"
+                  title={t('markdownRenderer.zoom-out')}
+                  aria-label={t('markdownRenderer.zoom-out')}
+                >
+                  <ZoomOut className="w-4 h-4" aria-hidden="true" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setZoomScale(1);
+                    setZoomPos({ x: 0, y: 0 });
+                  }}
+                  className="h-10 w-10 p-0 shrink-0 rounded-full text-overlay-foreground/80 hover:bg-overlay-foreground/15 hover:text-overlay-foreground transition-colors"
+                  title={t('markdownRenderer.reset')}
+                  aria-label={t('markdownRenderer.reset')}
+                >
+                  <RotateCcw className="w-4 h-4" aria-hidden="true" />
+                </Button>
+              </div>
+              <div className="hidden sm:flex items-center gap-3 text-overlay-foreground/50 text-xs pointer-events-none">
+                <span>{t('markdownRenderer.scroll-to-zoom-drag-to-pan')}</span>
+                <span className="text-overlay-foreground/30">|</span>
+                <span>{t('markdownRenderer.esc-or-click-background-to-close')}</span>
+              </div>
             </div>
-          </div>
-
-          <div
-            className="flex items-center justify-center w-full h-full"
-            onMouseDown={(e) => {
-              if (zoomScale > 1) {
-                setIsDragging(true);
-                dragStartRef.current = {
-                  x: e.clientX,
-                  y: e.clientY,
-                  posX: zoomPos.x,
-                  posY: zoomPos.y
-                };
-              }
-            }}
-            onMouseMove={(e) => {
-              if (isDragging && zoomScale > 1) {
-                const dx = e.clientX - dragStartRef.current.x;
-                const dy = e.clientY - dragStartRef.current.y;
-                setZoomPos({
-                  x: dragStartRef.current.posX + dx,
-                  y: dragStartRef.current.posY + dy
-                });
-              }
-            }}
-            onMouseUp={() => {
-              setTimeout(() => setIsDragging(false), 50);
-            }}
-            onMouseLeave={() => {
-              setIsDragging(false);
-            }}
-            onTouchStart={handleTouchStart}
-            onTouchMove={handleTouchMove}
-            onTouchEnd={handleTouchEnd}
-          >
-            <img
-              src={selectedImageUrl}
-              alt={alt || ''}
-              className="max-w-[90vw] max-h-[85vh] object-contain rounded-lg shadow-2xl transition-transform duration-100"
-              style={{
-                transform: `scale(${zoomScale}) translate(${zoomPos.x / zoomScale}px, ${zoomPos.y / zoomScale}px)`,
-                cursor: zoomScale > 1 ? (isDragging ? 'grabbing' : 'grab') : 'default'
-              }}
-              onClick={(e) => e.stopPropagation()}
-              draggable={false}
-            />
-          </div>
-
-          <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 text-overlay-foreground/50 text-xs pointer-events-none flex items-center gap-3">
-            <span>{t('markdownRenderer.scroll-to-zoom-drag-to-pan')}</span>
-            <span className="text-overlay-foreground/30">|</span>
-            <span>{t('markdownRenderer.esc-or-click-background-to-close')}</span>
-          </div>
-        </div>,
-        document.body
-      )}
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
     </>
   );
 };
