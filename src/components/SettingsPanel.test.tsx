@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
@@ -12,37 +14,71 @@ vi.mock('../services/electronProxy', () => ({
 const hookState = vi.hoisted(() => ({
   backendAvailable: false,
   unindexedRepoCount: 0,
+  throwInAppearance: false,
 }));
 
 vi.mock('../features/settings/hooks/useBackendAvailability', () => ({
   useBackendAvailability: () => hookState.backendAvailable,
 }));
 
-vi.mock('../features/settings/hooks/useVectorSearchActions', () => ({
-  useVectorSearchActions: () => ({ unindexedRepoCount: hookState.unindexedRepoCount }),
+vi.mock('../features/settings/hooks/useUnindexedRepoCount', () => ({
+  useUnindexedRepoCount: () => hookState.unindexedRepoCount,
 }));
 
 vi.mock('../store/useAppStore', () => ({
   useAppStore: vi.fn(),
 }));
 
-vi.mock('./settings', () => ({
-  AppearancePanel: () => <div data-testid="AppearancePanel-content" />,
+vi.mock('./settings/AppearancePanel', () => ({
+  AppearancePanel: () => {
+    if (hookState.throwInAppearance) {
+      throw new Error('Failed to load AppearancePanel chunk');
+    }
+    return <div data-testid="AppearancePanel-content" />;
+  },
+}));
+vi.mock('./settings/GeneralPanel', () => ({
   GeneralPanel: () => <div data-testid="GeneralPanel-content" />,
+}));
+vi.mock('./settings/AIConfigPanel', () => ({
   AIConfigPanel: () => <div data-testid="AIConfigPanel-content" />,
+}));
+vi.mock('./settings/WebDAVPanel', () => ({
   WebDAVPanel: () => <div data-testid="WebDAVPanel-content" />,
+}));
+vi.mock('./settings/BackupPanel', () => ({
   BackupPanel: () => <div data-testid="BackupPanel-content" />,
+}));
+vi.mock('./settings/BackendPanel', () => ({
   BackendPanel: () => <div data-testid="BackendPanel-content" />,
+}));
+vi.mock('./settings/CategoryPanel', () => ({
   CategoryPanel: () => <div data-testid="CategoryPanel-content" />,
+}));
+vi.mock('./settings/DataManagementPanel', () => ({
   DataManagementPanel: ({ activeSubSection }: { activeSubSection?: string }) => (
     <div data-testid="DataManagementPanel-content" data-subsection={activeSubSection ?? 'backup'} />
   ),
+}));
+vi.mock('./settings/NetworkPanel', () => ({
   NetworkPanel: () => <div data-testid="NetworkPanel-content" />,
+}));
+vi.mock('./settings/DiagnosticLogsPanel', () => ({
   DiagnosticLogsPanel: () => <div data-testid="DiagnosticLogsPanel-content" />,
+}));
+vi.mock('./settings/MenuManagementPanel', () => ({
   MenuManagementPanel: () => <div data-testid="MenuManagementPanel-content" />,
+}));
+vi.mock('./settings/StarSyncPanel', () => ({
   StarSyncPanel: () => <div data-testid="StarSyncPanel-content" />,
+}));
+vi.mock('./settings/VectorSearchSettings', () => ({
   VectorSearchSettings: () => <div data-testid="VectorSearchSettings-content" />,
+}));
+vi.mock('./settings/McpSettingsPanel', () => ({
   McpSettingsPanel: () => <div data-testid="McpSettingsPanel-content" />,
+}));
+vi.mock('./settings/PluginSettingsPanel', () => ({
   PluginSettingsPanel: () => <div data-testid="PluginSettingsPanel-content" />,
 }));
 
@@ -88,6 +124,7 @@ beforeEach(() => {
   }
   hookState.backendAvailable = false;
   hookState.unindexedRepoCount = 0;
+  hookState.throwInAppearance = false;
   mockIsElectron.mockReturnValue(false);
   sessionStorage.clear();
   window.history.replaceState(null, '', '/');
@@ -165,14 +202,14 @@ describe('SettingsPanel consolidated navigation and ownership', () => {
 });
 
 describe('SettingsPanel conditional tabs matrix (7.7)', () => {
-  it('纯 SPA：扩展与网络设置隐藏，诊断直接渲染日志且无子标签条', () => {
+  it('纯 SPA：扩展与网络设置隐藏，诊断直接渲染日志且无子标签条', async () => {
     render(<SettingsPanel isOpen />);
     expectSidebarTabs([], ['网络设置', '扩展']);
 
     const sidebar = getSidebar() as HTMLElement;
     fireEvent.click(within(sidebar).getByRole('tab', { name: '诊断' }));
     const tabpanel = screen.getByRole('tabpanel', { name: '诊断' });
-    expect(screen.getByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
+    expect(await screen.findByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
     expect(within(tabpanel).queryByRole('tablist')).toBeNull();
     expect(screen.queryByRole('tab', { name: '网络设置' })).toBeNull();
   });
@@ -189,7 +226,7 @@ describe('SettingsPanel conditional tabs matrix (7.7)', () => {
 
     fireEvent.click(within(sidebar).getByRole('tab', { name: '诊断' }));
     const diagnosticsPanel = screen.getByRole('tabpanel', { name: '诊断' });
-    expect(screen.getByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
+    expect(await screen.findByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
     expect(within(diagnosticsPanel).queryByRole('tablist')).toBeNull();
     expect(within(diagnosticsPanel).queryByRole('tab', { name: '网络设置' })).toBeNull();
 
@@ -213,7 +250,7 @@ describe('SettingsPanel conditional tabs matrix (7.7)', () => {
     const sidebar = getSidebar() as HTMLElement;
     fireEvent.click(within(sidebar).getByRole('tab', { name: '诊断' }));
     const diagnosticsPanel = screen.getByRole('tabpanel', { name: '诊断' });
-    expect(screen.getByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
+    expect(await screen.findByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
     expect(within(diagnosticsPanel).queryByRole('tablist')).toBeNull();
 
     fireEvent.click(within(sidebar).getByRole('tab', { name: '网络设置' }));
@@ -287,12 +324,12 @@ describe('SettingsPanel search and mobile section picker', () => {
 });
 
 describe('SettingsPanel legacy tab routing, pending tab and event navigation', () => {
-  it('sessionStorage pending tab 在挂载时映射到合并后的分区与子标签', () => {
+  it('sessionStorage pending tab 在挂载时映射到合并后的分区与子标签', async () => {
     sessionStorage.setItem('gsm:pending-settings-tab', 'data');
 
     render(<SettingsPanel isOpen />);
 
-    expect(screen.getByTestId('DataManagementPanel-content')).toBeTruthy();
+    expect(await screen.findByTestId('DataManagementPanel-content')).toBeTruthy();
     expect(sessionStorage.getItem('gsm:pending-settings-tab')).toBeNull();
   });
 
@@ -300,7 +337,7 @@ describe('SettingsPanel legacy tab routing, pending tab and event navigation', (
     window.history.replaceState(null, '', '/#/settings?tab=webdav');
     render(<SettingsPanel isOpen />);
 
-    expect(screen.getByTestId('WebDAVPanel-content')).toBeTruthy();
+    expect(await screen.findByTestId('WebDAVPanel-content')).toBeTruthy();
 
     act(() => {
       window.dispatchEvent(
@@ -330,7 +367,7 @@ describe('SettingsPanel legacy tab routing, pending tab and event navigation', (
     window.history.replaceState(null, '', '/#/settings?tab=network');
     render(<SettingsPanel isOpen />);
 
-    expect(screen.getByTestId('NetworkPanel-content')).toBeTruthy();
+    expect(await screen.findByTestId('NetworkPanel-content')).toBeTruthy();
 
     act(() => {
       window.dispatchEvent(
@@ -350,7 +387,7 @@ describe('SettingsPanel legacy tab routing, pending tab and event navigation', (
     window.history.replaceState(null, '', '/#/settings?tab=network');
     const { rerender } = render(<SettingsPanel isOpen />);
 
-    expect(screen.getByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
+    expect(await screen.findByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
     expect(screen.queryByTestId('NetworkPanel-content')).toBeNull();
     const sidebar = getSidebar() as HTMLElement;
     expect(within(sidebar).getByRole('tab', { name: '诊断' }).getAttribute('aria-selected')).toBe('true');
@@ -369,7 +406,7 @@ describe('SettingsPanel legacy tab routing, pending tab and event navigation', (
 
     hookState.backendAvailable = true;
     rerender(<SettingsPanel isOpen />);
-    expect(screen.getByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
+    expect(await screen.findByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
     expect(screen.queryByTestId('NetworkPanel-content')).toBeNull();
     expect(within(getSidebar() as HTMLElement).getByRole('tab', { name: '网络设置' })).toBeTruthy();
   });
@@ -377,7 +414,7 @@ describe('SettingsPanel legacy tab routing, pending tab and event navigation', (
   it('隐藏网络分区时来自 hash 的 network 导航也回退并用 replace 更新 hash', async () => {
     window.history.replaceState(null, '', '/#/settings?tab=network');
     render(<SettingsPanel isOpen />);
-    expect(screen.getByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
+    expect(await screen.findByTestId('DiagnosticLogsPanel-content')).toBeTruthy();
 
     act(() => {
       window.dispatchEvent(
@@ -492,5 +529,76 @@ describe('SettingsPanel legacy tab routing, pending tab and event navigation', (
       );
     });
     expect(sessionStorage.getItem('gsm:pending-settings-tab')).toBeNull();
+  });
+});
+
+describe('SettingsPanel lazy-loading & error boundary regression', () => {
+  it('默认通用标签同步渲染 GeneralPanel，不显示加载占位', () => {
+    render(<SettingsPanel isOpen />);
+
+    expect(screen.getByTestId('GeneralPanel-content')).toBeTruthy();
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('通过轻量级 hook 保留 AI 与搜索 及 向量搜索 的未索引徽标数量', async () => {
+    hookState.unindexedRepoCount = 7;
+    render(<SettingsPanel isOpen />);
+
+    const sidebar = getSidebar() as HTMLElement;
+    const aiSearchTab = within(sidebar).getByRole('tab', { name: /AI 与搜索/ });
+    expect(aiSearchTab.textContent).toContain('7');
+
+    fireEvent.click(aiSearchTab);
+    expect(await screen.findByTestId('AIConfigPanel-content')).toBeTruthy();
+    const vectorSubTab = screen.getByRole('tab', { name: /向量搜索/ });
+    expect(vectorSubTab.textContent).toContain('7');
+  });
+
+  it('子面板加载或渲染失败时由标签级 ErrorBoundary 捕获，且切换标签后自动恢复', async () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    hookState.throwInAppearance = true;
+    render(<SettingsPanel isOpen />);
+
+    const sidebar = getSidebar() as HTMLElement;
+    fireEvent.click(within(sidebar).getByRole('tab', { name: '外观设置' }));
+
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(sidebar).toBeTruthy();
+
+    fireEvent.click(within(sidebar).getByRole('tab', { name: '通用' }));
+    expect(screen.getByTestId('GeneralPanel-content')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    consoleErrorSpy.mockRestore();
+  });
+
+  it('源码回归：不从 ./settings barrel 或 useVectorSearchActions 静态导入非默认子面板', () => {
+    const source = fs.readFileSync(path.resolve(__dirname, 'SettingsPanel.tsx'), 'utf8');
+
+    expect(source).not.toMatch(/from\s+['"]\.\/settings['"]/);
+    expect(source).not.toMatch(/useVectorSearchActions/);
+    expect(source).not.toMatch(/from\s+['"]\.\/settings\/DataManagementPanel['"]/);
+    expect(source).toMatch(/from\s+['"]\.\/settings\/GeneralPanel['"]/);
+
+    const lazyPanels = [
+      'AppearancePanel',
+      'StarSyncPanel',
+      'AIConfigPanel',
+      'VectorSearchSettings',
+      'WebDAVPanel',
+      'BackupPanel',
+      'BackendPanel',
+      'DataManagementPanel',
+      'CategoryPanel',
+      'MenuManagementPanel',
+      'DiagnosticLogsPanel',
+      'NetworkPanel',
+      'McpSettingsPanel',
+      'PluginSettingsPanel',
+    ];
+    for (const panel of lazyPanels) {
+      expect(source).not.toMatch(new RegExp(`^import\\s+[^;]*from\\s+['"]\\./settings/${panel}['"]`, 'm'));
+      expect(source).toMatch(new RegExp(`import\\(['"]\\./settings/${panel}['"]\\)`));
+    }
   });
 });
