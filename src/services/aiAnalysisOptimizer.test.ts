@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from 'vitest';
-import { AIAnalysisOptimizer, AnalysisTask } from './aiAnalysisOptimizer';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { AIAnalysisOptimizer, AnalysisResult, AnalysisTask } from './aiAnalysisOptimizer';
 import type { AIService } from './aiService';
 import type { GitHubApiService } from './githubApi';
 import { AIRequestError } from './aiService';
@@ -188,5 +188,427 @@ describe('AIAnalysisOptimizer 与共享限流器集成', () => {
     expect(githubApi.getRepositoryReadme).toHaveBeenCalled();
     // 断言 README 请求确实收到了中止信号，而非流水线提前返回放任其挂起
     expect(readmeAborted).toHaveBeenCalled();
+  });
+});
+
+describe('AIAnalysisOptimizer worker pool (analyzeRepositories & analyzeRepositoriesPipelined)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  type PoolMode = 'batch' | 'pipelined';
+
+  const runPool = (
+    mode: PoolMode,
+    optimizer: AIAnalysisOptimizer,
+    repos: Repository[],
+    aiService: AIService,
+    options?: {
+      readmeCache?: Map<number, string>;
+      githubApi?: GitHubApiService;
+      onProgress?: (completed: number, total: number, currentConcurrency: number) => void;
+      onResult?: (result: AnalysisResult) => void;
+    }
+  ) => {
+    if (mode === 'batch') {
+      const cache = options?.readmeCache ?? new Map(repos.map(r => [r.id, `# readme ${r.id}`]));
+      return optimizer.analyzeRepositories(
+        repos,
+        cache,
+        aiService,
+        ['Dev Tools'],
+        'hints',
+        options?.onProgress,
+        options?.onResult
+      );
+    }
+
+    const githubApi = options?.githubApi ?? ({
+      getRepositoryReadme: vi.fn(async (_owner: string, name: string) => `# readme ${name}`),
+    } as unknown as GitHubApiService);
+
+    return optimizer.analyzeRepositoriesPipelined(
+      repos,
+      githubApi,
+      aiService,
+      ['Dev Tools'],
+      'hints',
+      options?.onProgress,
+      options?.onResult
+    );
+  };
+
+  describe.each<PoolMode>(['batch', 'pipelined'])('%s mode', (mode) => {
+    it('halts new work pickup on pause() and continues after resume()', async () => {
+      vi.useFakeTimers();
+      const optimizer = new AIAnalysisOptimizer({
+        initialConcurrency: 1,
+        maxRetries: 0,
+        enableAdaptiveConcurrency: false,
+        rateLimiter: { maxConcurrency: 0, requestsPerMinute: 0 },
+      });
+
+      const startedRepoIds: number[] = [];
+      let releaseFirst = () => {};
+      const firstStarted = new Promise<void>(resolve => {
+        let called = false;
+        releaseFirst = () => {
+          if (!called) {
+            called = true;
+            resolve();
+          }
+        };
+      });
+      let finishFirst = () => {};
+      const firstTaskDone = new Promise<void>(resolve => {
+        finishFirst = resolve;
+      });
+
+      const analyzeRepository = vi.fn(async (repo: Repository) => {
+        startedRepoIds.push(repo.id);
+        if (repo.id === 1) {
+          releaseFirst();
+          await firstTaskDone;
+        }
+        return { summary: `summary-${repo.id}`, tags: ['ts'], platforms: ['web'] };
+      });
+      const fakeAi = { analyzeRepository } as unknown as AIService;
+
+      const repos = [makeRepo(1), makeRepo(2), makeRepo(3)];
+      const runPromise = runPool(mode, optimizer, repos, fakeAi);
+
+      await firstStarted;
+      optimizer.pause();
+      finishFirst();
+
+      // Let paused worker spin through waitWhilePaused intervals without picking up repo 2
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(startedRepoIds).toEqual([1]);
+
+      optimizer.resume();
+      await vi.advanceTimersByTimeAsync(1500);
+      const results = await runPromise;
+
+      expect(startedRepoIds).toEqual([1, 2, 3]);
+      expect(results).toHaveLength(3);
+      expect(results.every(r => r.success)).toBe(true);
+    });
+
+    it('stops promptly on abort() during active worker execution without starting remaining items', async () => {
+      const optimizer = new AIAnalysisOptimizer({
+        initialConcurrency: 1,
+        maxRetries: 0,
+        enableAdaptiveConcurrency: false,
+        rateLimiter: { maxConcurrency: 0, requestsPerMinute: 0 },
+      });
+
+      let markStarted = () => {};
+      const started = new Promise<void>(resolve => {
+        markStarted = resolve;
+      });
+      const aiAborted = vi.fn();
+      const startedRepoIds: number[] = [];
+
+      const analyzeRepository = vi.fn((repo: Repository, _readme: string, _cats: string[], _hints?: string, signal?: AbortSignal) => {
+        startedRepoIds.push(repo.id);
+        markStarted();
+        return new Promise((_resolve, reject) => {
+          const onAbort = () => {
+            aiAborted();
+            reject(new Error('Aborted'));
+          };
+          if (signal?.aborted) {
+            onAbort();
+          } else {
+            signal?.addEventListener('abort', onAbort, { once: true });
+          }
+        });
+      });
+      const fakeAi = { analyzeRepository } as unknown as AIService;
+
+      const repos = [makeRepo(10), makeRepo(11), makeRepo(12)];
+      const runPromise = runPool(mode, optimizer, repos, fakeAi);
+
+      await started;
+      const abortStart = Date.now();
+      optimizer.abort();
+      await runPromise;
+
+      expect(Date.now() - abortStart).toBeLessThan(500);
+      expect(aiAborted).toHaveBeenCalledTimes(1);
+      expect(startedRepoIds).toEqual([10]);
+    });
+
+    it('invokes onResult before onProgress with expected progress arguments', async () => {
+      const optimizer = new AIAnalysisOptimizer({
+        initialConcurrency: 1,
+        maxRetries: 0,
+        enableAdaptiveConcurrency: false,
+        rateLimiter: { maxConcurrency: 0, requestsPerMinute: 0 },
+      });
+
+      const events: string[] = [];
+      const progressCalls: Array<[number, number, number]> = [];
+      const receivedReadmes: Array<[number, string]> = [];
+
+      const analyzeRepository = vi.fn(async (repo: Repository, readme: string) => {
+        receivedReadmes.push([repo.id, readme]);
+        return { summary: `ok-${repo.id}`, tags: [], platforms: [] };
+      });
+      const fakeAi = { analyzeRepository } as unknown as AIService;
+
+      const repos = [makeRepo(21), makeRepo(22), makeRepo(23)];
+      const readmeCache = new Map<number, string>([
+        [21, '# custom 21'],
+        [23, '# custom 23'],
+      ]);
+
+      const results = await runPool(mode, optimizer, repos, fakeAi, {
+        readmeCache,
+        onResult: (result) => {
+          events.push(`result:${result.repo.id}`);
+        },
+        onProgress: (completed, total, activeWorkers) => {
+          events.push(`progress:${completed}/${total}`);
+          progressCalls.push([completed, total, activeWorkers]);
+        },
+      });
+
+      expect(results).toHaveLength(3);
+      expect(events).toEqual([
+        'result:21',
+        'progress:1/3',
+        'result:22',
+        'progress:2/3',
+        'result:23',
+        'progress:3/3',
+      ]);
+      expect(progressCalls).toEqual([
+        [1, 3, 1],
+        [2, 3, 1],
+        [3, 3, 1],
+      ]);
+
+      if (mode === 'batch') {
+        expect(receivedReadmes).toEqual([
+          [21, '# custom 21'],
+          [22, ''],
+          [23, '# custom 23'],
+        ]);
+      }
+    });
+
+    it('scales up workers dynamically via concurrencyMonitor when responses are fast', async () => {
+      vi.useFakeTimers();
+      const optimizer = new AIAnalysisOptimizer({
+        initialConcurrency: 1,
+        maxConcurrency: 3,
+        minConcurrency: 1,
+        targetResponseTime: 5000,
+        maxRetries: 0,
+        enableAdaptiveConcurrency: true,
+        rateLimiter: { maxConcurrency: 0, requestsPerMinute: 0 },
+      });
+
+      let inFlight = 0;
+      let peakInFlight = 0;
+
+      const analyzeRepository = vi.fn(async (repo: Repository) => {
+        inFlight++;
+        peakInFlight = Math.max(peakInFlight, inFlight);
+        try {
+          // First 5 requests are very fast (10ms < 5000 * 0.7) to trigger scale-up;
+          // later requests stay in flight across the 1000ms monitor tick so a 2nd worker can overlap.
+          const delayMs = repo.id <= 5 ? 10 : 1500;
+          await new Promise(resolve => setTimeout(resolve, delayMs));
+          return { summary: `fast-${repo.id}`, tags: [], platforms: [] };
+        } finally {
+          inFlight--;
+        }
+      });
+      const fakeAi = { analyzeRepository } as unknown as AIService;
+
+      const repos = Array.from({ length: 8 }, (_, idx) => makeRepo(idx + 1));
+      const runPromise = runPool(mode, optimizer, repos, fakeAi);
+
+      await vi.advanceTimersByTimeAsync(10000);
+      const results = await runPromise;
+
+      expect(results).toHaveLength(8);
+      expect(optimizer.getStats().currentConcurrency).toBeGreaterThan(1);
+      expect(peakInFlight).toBeGreaterThanOrEqual(2);
+    });
+
+    it('scales down workers dynamically when responses exceed targetResponseTime', async () => {
+      vi.useFakeTimers();
+      const optimizer = new AIAnalysisOptimizer({
+        initialConcurrency: 3,
+        maxConcurrency: 5,
+        minConcurrency: 1,
+        targetResponseTime: 100,
+        maxRetries: 0,
+        enableAdaptiveConcurrency: true,
+        rateLimiter: { maxConcurrency: 0, requestsPerMinute: 0 },
+      });
+
+      const reportedActiveWorkers: number[] = [];
+      const analyzeRepository = vi.fn(async (repo: Repository) => {
+        // 300ms > targetResponseTime * 1.5 (150ms) triggers scale-down after 5 samples
+        await new Promise(resolve => setTimeout(resolve, 300));
+        return { summary: `slow-${repo.id}`, tags: [], platforms: [] };
+      });
+      const fakeAi = { analyzeRepository } as unknown as AIService;
+
+      const repos = Array.from({ length: 12 }, (_, idx) => makeRepo(idx + 1));
+      const runPromise = runPool(mode, optimizer, repos, fakeAi, {
+        onProgress: (_completed, _total, activeWorkers) => {
+          reportedActiveWorkers.push(activeWorkers);
+        },
+      });
+
+      await vi.advanceTimersByTimeAsync(20000);
+      const results = await runPromise;
+
+      expect(results).toHaveLength(12);
+      expect(optimizer.getStats().currentConcurrency).toBeLessThan(3);
+      // Confirm excess worker exited during the run
+      expect(reportedActiveWorkers[reportedActiveWorkers.length - 1]).toBeLessThan(3);
+    });
+
+    it('continues processing remaining repos if onResult throws unexpectedly', async () => {
+      const optimizer = new AIAnalysisOptimizer({
+        initialConcurrency: 1,
+        maxRetries: 0,
+        enableAdaptiveConcurrency: false,
+        rateLimiter: { maxConcurrency: 0, requestsPerMinute: 0 },
+      });
+
+      const analyzeRepository = vi.fn(async (repo: Repository) => ({
+        summary: `ok-${repo.id}`,
+        tags: [],
+        platforms: [],
+      }));
+      const fakeAi = { analyzeRepository } as unknown as AIService;
+
+      const progressCompleted: number[] = [];
+      const results = await runPool(mode, optimizer, [makeRepo(31), makeRepo(32)], fakeAi, {
+        onResult: (result) => {
+          if (result.repo.id === 31) {
+            throw new Error('unexpected callback error');
+          }
+        },
+        onProgress: (completed) => {
+          progressCompleted.push(completed);
+        },
+      });
+
+      expect(results).toHaveLength(2);
+      // First item increments completedCount before onResult and again in catch; second item increments once -> 3
+      expect(progressCompleted).toEqual([3]);
+    });
+  });
+
+  it('analyzeRepositoriesPipelined prefetches up to currentConcurrency * 2 queued READMEs without duplicate concurrent fetches', async () => {
+    const optimizer = new AIAnalysisOptimizer({
+      initialConcurrency: 2,
+      maxRetries: 0,
+      enableAdaptiveConcurrency: false,
+      rateLimiter: { maxConcurrency: 0, requestsPerMinute: 0 },
+    });
+
+    const readmeResolvers = new Map<string, (content: string) => void>();
+    const readmeCallCounts = new Map<string, number>();
+
+    const githubApi = {
+      getRepositoryReadme: vi.fn((_owner: string, name: string) => {
+        readmeCallCounts.set(name, (readmeCallCounts.get(name) ?? 0) + 1);
+        return new Promise<string>(resolve => {
+          readmeResolvers.set(name, resolve);
+        });
+      }),
+    } as unknown as GitHubApiService;
+
+    const analyzeResolvers = new Map<number, () => void>();
+    const analyzeRepository = vi.fn((repo: Repository) => {
+      return new Promise<{ summary: string; tags: string[]; platforms: string[] }>(resolve => {
+        analyzeResolvers.set(repo.id, () => resolve({ summary: `ok-${repo.id}`, tags: [], platforms: [] }));
+      });
+    });
+    const fakeAi = { analyzeRepository } as unknown as AIService;
+
+    const repos = Array.from({ length: 7 }, (_, idx) => makeRepo(idx + 1));
+    const runPromise = optimizer.analyzeRepositoriesPipelined(repos, githubApi, fakeAi, []);
+
+    // Wait for initial 2 workers to shift repo-1 and repo-2 and start fetching their READMEs
+    await vi.waitFor(() => {
+      expect(readmeResolvers.has('repo-1')).toBe(true);
+      expect(readmeResolvers.has('repo-2')).toBe(true);
+    });
+    expect(readmeCallCounts.size).toBe(2);
+
+    // Resolve repo-1 README: pendingRepos has [repo-3, repo-4, repo-5, repo-6, repo-7].
+    // Lookahead should prefetch currentConcurrency * 2 = 4 queued repos (repo-3..repo-6), not repo-7.
+    readmeResolvers.get('repo-1')!('# readme 1');
+    await vi.waitFor(() => {
+      expect(readmeResolvers.has('repo-6')).toBe(true);
+    });
+    expect(Array.from(readmeCallCounts.keys()).sort()).toEqual([
+      'repo-1',
+      'repo-2',
+      'repo-3',
+      'repo-4',
+      'repo-5',
+      'repo-6',
+    ]);
+    expect(readmeCallCounts.has('repo-7')).toBe(false);
+
+    // Resolve repo-2 README: lookahead triggers again over the exact same pendingRepos [repo-3..repo-6]
+    // and must deduplicate against in-flight readmeFetching entries.
+    readmeResolvers.get('repo-2')!('# readme 2');
+    await vi.waitFor(() => {
+      expect(analyzeResolvers.has(1)).toBe(true);
+      expect(analyzeResolvers.has(2)).toBe(true);
+    });
+    for (const name of ['repo-1', 'repo-2', 'repo-3', 'repo-4', 'repo-5', 'repo-6']) {
+      expect(readmeCallCounts.get(name)).toBe(1);
+    }
+
+    // Complete all remaining READMEs and AI analyses
+    for (let id = 3; id <= 7; id++) {
+      const name = `repo-${id}`;
+      // Resolve already-started READMEs and any newly started ones
+      if (readmeResolvers.has(name)) {
+        readmeResolvers.get(name)!(`# readme ${id}`);
+      }
+    }
+    // Drain remaining tasks dynamically
+    const drain = async () => {
+      while (true) {
+        let progressed = false;
+        for (const [name, resolve] of Array.from(readmeResolvers.entries())) {
+          readmeResolvers.delete(name);
+          resolve(`# ${name}`);
+          progressed = true;
+        }
+        for (const [id, resolve] of Array.from(analyzeResolvers.entries())) {
+          analyzeResolvers.delete(id);
+          resolve();
+          progressed = true;
+        }
+        if (!progressed) {
+          await new Promise(r => setTimeout(r, 10));
+        }
+        if (analyzeRepository.mock.calls.length === 7 && analyzeResolvers.size === 0 && readmeResolvers.size === 0) {
+          break;
+        }
+      }
+    };
+
+    const [results] = await Promise.all([runPromise, drain()]);
+    expect(results).toHaveLength(7);
+    expect(readmeCallCounts.get('repo-7')).toBe(1);
+    for (let id = 1; id <= 7; id++) {
+      expect(readmeCallCounts.get(`repo-${id}`)).toBe(1);
+    }
   });
 });

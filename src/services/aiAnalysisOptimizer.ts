@@ -320,11 +320,11 @@ export class AIAnalysisOptimizer {
     };
   }
 
-  async analyzeRepositories(
+  private async runAnalysisPool(
     repos: Repository[],
-    readmeCache: Map<number, string>,
     aiService: AIService,
     categoryNames: string[],
+    resolveReadme: (repo: Repository, pendingRepos: readonly Repository[]) => Promise<string>,
     categoryHints?: string,
     onProgress?: (completed: number, total: number, currentConcurrency: number) => void,
     onResult?: (result: AnalysisResult) => void
@@ -336,19 +336,13 @@ export class AIAnalysisOptimizer {
     const workerPromises: Promise<void>[] = [];
     let totalWorkersStarted = 0;
 
-    const runTask = async (repo: Repository): Promise<AnalysisResult> => {
-      const readmeContent = readmeCache.get(repo.id) || '';
-      const task: AnalysisTask = { repo, readmeContent, retries: 0 };
-      return this.analyzeWithRetry(task, aiService, categoryNames, categoryHints);
-    };
-
     const worker = async (workerId: number): Promise<void> => {
       this.activeWorkers++;
       try {
         while (pendingRepos.length > 0) {
           if (this.aborted) break;
           if (this.shouldExitWorkers && workerId >= this.currentConcurrency) break;
-          
+
           await this.waitWhilePaused();
           if (this.aborted) break;
           if (this.shouldExitWorkers && workerId >= this.currentConcurrency) break;
@@ -357,116 +351,7 @@ export class AIAnalysisOptimizer {
           if (!repo) break;
 
           try {
-            const result = await runTask(repo);
-            completedCount.value++;
-            results.push(result);
-
-            if (onResult) {
-              onResult(result);
-            }
-            if (onProgress) {
-              onProgress(completedCount.value, total, this.activeWorkers);
-            }
-          } catch {
-            completedCount.value++;
-          }
-        }
-      } finally {
-        this.activeWorkers--;
-      }
-    };
-
-    const initialWorkers = Math.min(this.currentConcurrency, repos.length);
-    for (let i = 0; i < initialWorkers; i++) {
-      workerPromises.push(worker(totalWorkersStarted++));
-    }
-
-    const concurrencyMonitor = async (): Promise<void> => {
-      while (pendingRepos.length > 0 && !this.aborted) {
-        await this.abortableDelay(1000);
-
-        if (this.shouldExitWorkers) {
-          this.shouldExitWorkers = false;
-          continue;
-        }
-
-        if (this.activeWorkers < this.currentConcurrency) {
-          workerPromises.push(worker(totalWorkersStarted++));
-        }
-      }
-    };
-
-    workerPromises.push(concurrencyMonitor());
-    await Promise.all(workerPromises);
-
-    return results;
-  }
-
-  async analyzeRepositoriesPipelined(
-    repos: Repository[],
-    githubApi: GitHubApiService,
-    aiService: AIService,
-    categoryNames: string[],
-    categoryHints?: string,
-    onProgress?: (completed: number, total: number, currentConcurrency: number) => void,
-    onResult?: (result: AnalysisResult) => void
-  ): Promise<AnalysisResult[]> {
-    const results: AnalysisResult[] = [];
-    const pendingRepos = [...repos];
-    const completedCount = { value: 0 };
-    const total = repos.length;
-    const workerPromises: Promise<void>[] = [];
-    let totalWorkersStarted = 0;
-
-    const readmeCache = new Map<number, string>();
-    const readmeFetching = new Map<number, Promise<string>>();
-
-    const prefetchReadme = async (repo: Repository): Promise<string> => {
-      if (readmeCache.has(repo.id)) {
-        return readmeCache.get(repo.id)!;
-      }
-      if (readmeFetching.has(repo.id)) {
-        return readmeFetching.get(repo.id)!;
-      }
-
-      const promise = this.fetchReadme(repo, githubApi, this.batchAbortController.signal).then(content => {
-        readmeCache.set(repo.id, content);
-        readmeFetching.delete(repo.id);
-        return content;
-      }).catch(() => {
-        readmeCache.set(repo.id, '');
-        readmeFetching.delete(repo.id);
-        return '';
-      });
-
-      readmeFetching.set(repo.id, promise);
-      return promise;
-    };
-
-    const worker = async (workerId: number): Promise<void> => {
-      this.activeWorkers++;
-      try {
-        while (pendingRepos.length > 0) {
-          if (this.aborted) break;
-          if (this.shouldExitWorkers && workerId >= this.currentConcurrency) break;
-          
-          await this.waitWhilePaused();
-          if (this.aborted) break;
-          if (this.shouldExitWorkers && workerId >= this.currentConcurrency) break;
-
-          const repo = pendingRepos.shift();
-          if (!repo) break;
-
-          try {
-            const readmeContent = await prefetchReadme(repo);
-
-            const readmePrefetchCount = Math.min(this.currentConcurrency * 2, pendingRepos.length);
-            if (pendingRepos.length > 0) {
-              for (let i = 0; i < Math.min(readmePrefetchCount, pendingRepos.length); i++) {
-                prefetchReadme(pendingRepos[i]);
-              }
-            }
-
+            const readmeContent = await resolveReadme(repo, pendingRepos);
             const task: AnalysisTask = { repo, readmeContent, retries: 0 };
             const result = await this.analyzeWithRetry(task, aiService, categoryNames, categoryHints);
 
@@ -512,6 +397,80 @@ export class AIAnalysisOptimizer {
     await Promise.all(workerPromises);
 
     return results;
+  }
+
+  async analyzeRepositories(
+    repos: Repository[],
+    readmeCache: Map<number, string>,
+    aiService: AIService,
+    categoryNames: string[],
+    categoryHints?: string,
+    onProgress?: (completed: number, total: number, currentConcurrency: number) => void,
+    onResult?: (result: AnalysisResult) => void
+  ): Promise<AnalysisResult[]> {
+    return this.runAnalysisPool(
+      repos,
+      aiService,
+      categoryNames,
+      async (repo) => readmeCache.get(repo.id) || '',
+      categoryHints,
+      onProgress,
+      onResult
+    );
+  }
+
+  async analyzeRepositoriesPipelined(
+    repos: Repository[],
+    githubApi: GitHubApiService,
+    aiService: AIService,
+    categoryNames: string[],
+    categoryHints?: string,
+    onProgress?: (completed: number, total: number, currentConcurrency: number) => void,
+    onResult?: (result: AnalysisResult) => void
+  ): Promise<AnalysisResult[]> {
+    const readmeCache = new Map<number, string>();
+    const readmeFetching = new Map<number, Promise<string>>();
+
+    const prefetchReadme = async (repo: Repository): Promise<string> => {
+      if (readmeCache.has(repo.id)) {
+        return readmeCache.get(repo.id)!;
+      }
+      if (readmeFetching.has(repo.id)) {
+        return readmeFetching.get(repo.id)!;
+      }
+
+      const promise = this.fetchReadme(repo, githubApi, this.batchAbortController.signal).then(content => {
+        readmeCache.set(repo.id, content);
+        readmeFetching.delete(repo.id);
+        return content;
+      }).catch(() => {
+        readmeCache.set(repo.id, '');
+        readmeFetching.delete(repo.id);
+        return '';
+      });
+
+      readmeFetching.set(repo.id, promise);
+      return promise;
+    };
+
+    return this.runAnalysisPool(
+      repos,
+      aiService,
+      categoryNames,
+      async (repo, pendingRepos) => {
+        const readmeContent = await prefetchReadme(repo);
+
+        const readmePrefetchCount = Math.min(this.currentConcurrency * 2, pendingRepos.length);
+        for (let i = 0; i < readmePrefetchCount; i++) {
+          void prefetchReadme(pendingRepos[i]);
+        }
+
+        return readmeContent;
+      },
+      categoryHints,
+      onProgress,
+      onResult
+    );
   }
 
   getStats(): {
