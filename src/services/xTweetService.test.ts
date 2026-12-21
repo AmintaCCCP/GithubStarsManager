@@ -391,6 +391,104 @@ describe('syncXTweetChannel', () => {
     expect(page2.repos.length).toBeGreaterThan(X_TWEET_CARD_PAGE_SIZE);
     expect(page2.hasMore).toBe(false);
   });
+
+  it('未登录多博主同步：逐博主仅落盘本轮 pendingRepoKeys，末轮提交全部 touchedRepoKeys', async () => {
+    const makeTweetHtml = (id: string, repoFullName: string) => {
+      const ref = Buffer.from(`Tweet:${id}`).toString('base64');
+      return `client:urt:server:TimelineTimelineEntry:tweet-${id}:content client:${ref}:details full_text:"repo https://github.com/${repoFullName}" expanded_url:"https://github.com/${repoFullName}"`;
+    };
+
+    const aliceHtml = [
+      makeTweetHtml('9100000000000000001', 'a/one'),
+      makeTweetHtml('9100000000000000002', 'a/two'),
+    ].join(' ');
+    const bobHtml = [
+      makeTweetHtml('9100000000000000003', 'b/one'),
+      makeTweetHtml('9100000000000000004', 'b/two'),
+    ].join(' ');
+    const carolHtml = [
+      makeTweetHtml('9100000000000000005', 'c/one'),
+      // 晚于 alice 的推文再次提及 a/two，应更新原贴指针并在本轮落盘
+      makeTweetHtml('9200000000000000006', 'a/two'),
+    ].join(' ');
+
+    const multiFollows: XTweetFollow[] = [
+      { handle: 'alice', addedAt: '2026-09-12T00:00:00.000Z' },
+      { handle: 'bob', addedAt: '2026-09-12T00:00:00.000Z' },
+      { handle: 'empty', addedAt: '2026-09-12T00:00:00.000Z' },
+      { handle: 'carol', addedAt: '2026-09-12T00:00:00.000Z' },
+    ];
+    const { transport } = stubTransport({
+      alice: aliceHtml,
+      bob: bobHtml,
+      empty: '<html></html>',
+      carol: carolHtml,
+    });
+    const api = makeApi(new Map([
+      ['a/one', makeDetail('a/one')],
+      ['a/two', makeDetail('a/two')],
+      ['b/one', makeDetail('b/one')],
+      ['b/two', makeDetail('b/two')],
+      ['c/one', makeDetail('c/one')],
+    ]));
+
+    const batches: Array<{
+      tweetCount: number;
+      repos: Array<{ fullName: string; sourceTweetId: string; hasDetail: boolean }>;
+      lastSyncedAt: string | null;
+    }> = [];
+    const originalSaveSyncBatch = xTweetStorage.saveSyncBatch;
+    const saveSpy = vi.spyOn(xTweetStorage, 'saveSyncBatch').mockImplementation(async (payload) => {
+      batches.push({
+        tweetCount: payload.tweets.length,
+        repos: payload.repos.map((repo) => ({
+          fullName: repo.fullName,
+          sourceTweetId: repo.sourceTweetId,
+          hasDetail: Boolean(repo.detail),
+        })),
+        lastSyncedAt: payload.meta.lastSyncedAt,
+      });
+      return originalSaveSyncBatch(payload);
+    });
+
+    try {
+      const result = await syncXTweetChannel(api, 1, multiFollows, undefined, transport);
+      expect(result.repos.map((repo) => repo.full_name).sort()).toEqual([
+        'a/one', 'a/two', 'b/one', 'b/two', 'c/one',
+      ]);
+
+      // 4 个博主逐批落盘 + 1 次补全详情后的最终提交
+      expect(batches).toHaveLength(5);
+
+      // 逐博主批次只写各自 pendingRepoKeys（空博主写 0 条）
+      expect(batches[0].repos.map((r) => r.fullName).sort()).toEqual(['a/one', 'a/two']);
+      expect(batches[0].repos.find((r) => r.fullName === 'a/two')?.sourceTweetId).toBe('9100000000000000002');
+      expect(batches[1].repos.map((r) => r.fullName).sort()).toEqual(['b/one', 'b/two']);
+      expect(batches[2].repos).toEqual([]);
+      expect(batches[3].repos.map((r) => r.fullName).sort()).toEqual(['a/two', 'c/one']);
+      expect(batches[3].repos.find((r) => r.fullName === 'a/two')?.sourceTweetId).toBe('9200000000000000006');
+
+      // 循环内总写入数等于线性 H * r（3 个非空博主 × 2 仓库 = 6）
+      const loopRepoWrites = batches.slice(0, 4).reduce((sum, batch) => sum + batch.repos.length, 0);
+      expect(loopRepoWrites).toBe(6);
+
+      // 共享仓库原贴指针已更新为较晚推文
+      const storedShared = storage.reposStore.get('a/two') as XStoredRepo;
+      expect(storedShared.sourceTweetId).toBe('9200000000000000006');
+      expect(storedShared.tweetCreatedAt).toBe(tweetSnowflakeToDate('9200000000000000006'));
+
+      // 末轮提交包含全部 touchedRepoKeys 且已补全详情、推进水位
+      const finalBatch = batches[4];
+      expect(finalBatch.tweetCount).toBe(0);
+      expect(finalBatch.lastSyncedAt).not.toBeNull();
+      expect(finalBatch.repos.map((r) => r.fullName).sort()).toEqual([
+        'a/one', 'a/two', 'b/one', 'b/two', 'c/one',
+      ]);
+      expect(finalBatch.repos.every((r) => r.hasDetail)).toBe(true);
+    } finally {
+      saveSpy.mockRestore();
+    }
+  });
 });
 
 describe('落盘失败传播', () => {

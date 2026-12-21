@@ -776,7 +776,7 @@ export async function syncXTweetChannel(
         // 回滚，带着脏状态继续会让未持久化的合并混入末轮落盘
         await xTweetStorage.saveSyncBatch({
           tweets: newTweets,
-          repos: [...touchedRepoKeys]
+          repos: [...pendingRepoKeys]
             .map((key) => repos.get(key))
             .filter((repo): repo is XStoredRepo => Boolean(repo)),
           meta,
