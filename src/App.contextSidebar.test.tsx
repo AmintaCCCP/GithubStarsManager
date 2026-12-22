@@ -41,7 +41,6 @@ const mocks = vi.hoisted(() => {
     showDefaultCategory: vi.fn(),
     updateRepository: vi.fn(),
     isSidebarCollapsed: false,
-    setSidebarCollapsed: vi.fn(),
     toggleDiscoveryChannel: vi.fn(),
     discoveryRepos: {},
     discoveryIsLoading: {},
@@ -82,7 +81,6 @@ const mocks = vi.hoisted(() => {
     discoveryLoadMoreError: {},
     selectedDiscoveryChannel: 'trending',
     setSelectedDiscoveryChannel: vi.fn(),
-    setDiscoveryScrollPosition: vi.fn(),
     analysisProgress: { total: 0, processed: 0 },
     discoveryPlatform: 'all',
     setDiscoveryPlatform: vi.fn(),
@@ -323,7 +321,6 @@ vi.mock('./components/TelegramSettingsModal', () => ({ TelegramSettingsModal: ()
 vi.mock('./components/DebugModeIndicator', () => ({ DebugModeIndicator: () => null }));
 vi.mock('./components/BackToTop', () => ({ BackToTop: () => null }));
 vi.mock('./components/ErrorBoundary', () => ({ ErrorBoundary: ({ children }: { children: unknown }) => children }));
-vi.mock('./components/SyncModeChoiceModal', () => ({ SyncModeChoiceModal: () => null }));
 vi.mock('./components/UpdateNotificationBanner', () => ({ UpdateNotificationBanner: () => null }));
 vi.mock('./components/ListsPushIndicator', () => ({ ListsPushIndicator: () => null }));
 

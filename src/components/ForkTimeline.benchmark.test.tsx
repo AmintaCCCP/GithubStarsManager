@@ -74,7 +74,6 @@ describe('ForkTimeline 100-fork refresh benchmark', () => {
       readForks: new Set<number>(),
       githubToken: 'token',
       language: 'en' as const,
-      setForks: vi.fn(),
       markForkAsRead: vi.fn(),
       forkSearchQuery: '',
       forkIsRefreshing: false,

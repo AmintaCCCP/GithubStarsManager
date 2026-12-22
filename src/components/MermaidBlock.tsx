@@ -69,7 +69,7 @@ const MermaidBlock: React.FC<{ code: string }> = ({ code }) => {
         <p className="font-semibold">
           {uiLanguage === 'zh' ? 'Mermaid 图表渲染失败' : 'Failed to render Mermaid diagram'}
         </p>
-        <pre className="mt-2 whitespace-pre-wrap break-words font-mono text-xs">{error}</pre>
+        <pre className="mt-2 whitespace-pre-wrap wrap-break-word font-mono text-xs">{error}</pre>
       </div>
     );
   }

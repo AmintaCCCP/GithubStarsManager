@@ -325,7 +325,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, State> {
                     <span>{copied ? strings.copied : strings.copyError}</span>
                   </Button>
                 </div>
-                <div className="font-mono text-mono-ui text-foreground bg-paper border border-default rounded-sm px-2.5 py-2 overflow-x-auto whitespace-pre-wrap break-words">
+                <div className="font-mono text-mono-ui text-foreground bg-paper border border-default rounded-sm px-2.5 py-2 overflow-x-auto whitespace-pre-wrap wrap-break-word">
                   {error?.message || error?.toString() || String(error)}
                 </div>
               </div>
@@ -354,7 +354,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, State> {
                   <p className="text-caption font-semibold text-foreground mb-1.5">
                     {strings.stackTrace}:
                   </p>
-                  <pre className="text-mono-ui text-secondary font-mono whitespace-pre-wrap break-words">
+                  <pre className="text-mono-ui text-secondary font-mono whitespace-pre-wrap wrap-break-word">
                     {error?.stack || strings.noStackTrace}
                   </pre>
                   {errorInfo?.componentStack && (
@@ -362,7 +362,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, State> {
                       <p className="text-caption font-semibold text-foreground mt-3 mb-1.5">
                         {strings.componentStack}:
                       </p>
-                      <pre className="text-mono-ui text-secondary font-mono whitespace-pre-wrap break-words">
+                      <pre className="text-mono-ui text-secondary font-mono whitespace-pre-wrap wrap-break-word">
                         {errorInfo.componentStack}
                       </pre>
                     </>

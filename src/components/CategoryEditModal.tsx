@@ -353,8 +353,8 @@ export const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
 
         {/* Default Category Modified Hint */}
         {category && !category.isCustom && isDefaultCategoryModified && originalCategory && (
-          <div className="app-form-notice !border-0 !bg-warning-tint">
-            <p className="app-form-hint !text-warning">
+          <div className="app-form-notice border-0! bg-warning-tint!">
+            <p className="app-form-hint text-warning!">
               {t('categoryEditModal.this-default-category-has-been-modified-original', { v1: originalCategory.icon, v2: originalCategory.name })}
             </p>
             <div className="app-form-inline-actions">
@@ -409,8 +409,8 @@ export const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
         )}
 
         {category && !category.isCustom && !isDefaultCategoryModified && (
-          <div className="app-form-notice !border-0 !bg-accent-tint">
-            <p className="app-form-hint !text-accent-text">
+          <div className="app-form-notice border-0! bg-accent-tint!">
+            <p className="app-form-hint text-accent-text!">
               {t('categoryEditModal.editing-default-category-will-override-original')}
             </p>
           </div>

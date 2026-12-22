@@ -33,7 +33,6 @@ export const createRepositorySlice: AppStoreSlice<Pick<import('../types').AppAct
   | 'setSyncingStars'
   | 'setLastSync'
   | 'setSyncMode'
-  | 'setSyncModeConfigured'
   | 'pushCategoriesToLists'
   | 'resetListsPush'
   | 'setListsPushError'
@@ -198,7 +197,6 @@ export const createRepositorySlice: AppStoreSlice<Pick<import('../types').AppAct
       setSyncingStars: (isSyncingStars) => set({ isSyncingStars }),
       setLastSync: (lastSync) => set({ lastSync }),
       setSyncMode: (syncMode) => set({ syncMode }),
-      setSyncModeConfigured: (syncModeConfigured) => set({ syncModeConfigured }),
       resetListsPush: () => set({ listsPush: { isRunning: false, total: 0, done: 0, currentLabel: null, message: null, error: null } }),
       setListsPushError: (error) => set({ listsPush: { isRunning: false, total: 0, done: 0, currentLabel: null, message: null, error } }),
       pushCategoriesToLists: async (api, categoryIds) => {

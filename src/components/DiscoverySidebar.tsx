@@ -74,9 +74,9 @@ export const DiscoverySidebar: React.FC<DiscoverySidebarProps> = ({
   // 全高纵向 flex：ContextSidebarBody 独立滚动，页脚经 margin-block-start: auto 固定在底部
   return (
     <div className="flex h-full min-h-0 w-full shrink-0 flex-col">
-      <div className="context-sidebar-head !min-h-[44px] !px-4 !pt-3 !pb-1.5">
+      <div className="context-sidebar-head min-h-[44px]! px-4! pt-3! pb-1.5!">
         <div className="min-w-0">
-          <h3 className="app-side-title truncate !text-label-lg !font-semibold">
+          <h3 className="app-side-title truncate text-label-lg! font-semibold!">
             {t('discoverySidebar.discovery-channels')}
           </h3>
         </div>
@@ -125,9 +125,9 @@ export const DiscoverySidebar: React.FC<DiscoverySidebarProps> = ({
                       onClick={() => onChannelSelect(channel.id)}
                       variant="ghost"
                       aria-pressed={isSelected}
-                      className={`app-side-item !h-row-sidebar !rounded-sm !font-normal justify-between text-left ${
+                      className={`app-side-item h-row-sidebar! rounded-sm! font-normal! justify-between text-left ${
                         isSelected
-                          ? '!bg-fill-selected !text-foreground'
+                          ? 'bg-fill-selected! text-foreground!'
                           : 'text-secondary hover:bg-fill-hover hover:text-foreground'
                       }`}
                     >

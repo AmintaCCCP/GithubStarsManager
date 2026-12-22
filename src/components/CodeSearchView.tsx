@@ -140,7 +140,7 @@ const HitCard: React.FC<{ hit: GrepCodeHit; isStarred: boolean; t: TranslateFn }
       </a>
       {snippet ? (
         <div
-          className="grep-snippet overflow-x-auto rounded-md border border-subtle bg-sunken p-3 font-mono text-mono-ui leading-relaxed [&_mark]:rounded-xs [&_mark]:bg-[var(--ui-search-highlight)] [&_mark]:text-[var(--ui-search-highlight-foreground)] [&_mark]:px-0.5"
+          className="grep-snippet overflow-x-auto rounded-md border border-subtle bg-sunken p-3 font-mono text-mono-ui leading-relaxed [&_mark]:rounded-xs [&_mark]:bg-(--ui-search-highlight) [&_mark]:text-(--ui-search-highlight-foreground) [&_mark]:px-0.5"
           dangerouslySetInnerHTML={{ __html: snippet }}
         />
       ) : (

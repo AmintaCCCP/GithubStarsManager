@@ -50,7 +50,6 @@ const source = (overrides: Partial<AccountWorkspaceSource> = {}): AccountWorkspa
   defaultCategoryOverrides: {},
   categoryListIdMap: { 'custom-1': 'L1' },
   syncMode: 'stars-and-lists',
-  syncModeConfigured: true,
   ...overrides,
 });
 
@@ -77,8 +76,8 @@ describe('workspaceHasData predicate', () => {
     expect(workspaceHasData(emptyAccountWorkspace())).toBe(false);
   });
 
-  it('returns false when only syncMode or syncModeConfigured are set', () => {
-    expect(workspaceHasData({ syncMode: 'stars-and-lists' as const, syncModeConfigured: true })).toBe(false);
+  it('returns false when only syncMode is set', () => {
+    expect(workspaceHasData({ syncMode: 'stars-and-lists' as const })).toBe(false);
   });
 
   it('returns true when content lists hold items', () => {
@@ -176,6 +175,7 @@ describe('account workspace switching', () => {
     });
     expect(normalized['1']?.repositories[0].id).toBe(1);
     expect(normalized['1']?.syncMode).toBe('stars-and-lists');
+    expect(normalized['1']).not.toHaveProperty('syncModeConfigured');
     expect(normalized.bad).toBeUndefined();
   });
 });

@@ -135,12 +135,10 @@ export type PersistedAppState = Partial<
     | 'routeMode'
     | 'subscriptionRepos'
     | 'subscriptionLastRefresh'
-    | 'subscriptionIsLoading'
     | 'subscriptionChannels'
     | 'headerMenuConfig'
     | 'mcpConfig'
     | 'syncMode'
-    | 'syncModeConfigured'
     | 'categoryListIdMap'
   >, 'gistSearchFilters' | 'searchFilters' | 'releaseExpandedRepositories'>> & {
   gistSearchFilters?: Pick<GistSearchFilters, 'sortBy' | 'sortOrder'>;

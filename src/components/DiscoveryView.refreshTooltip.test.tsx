@@ -25,7 +25,6 @@ const createDiscoveryActionsReturn = (t: ReturnType<typeof useT>) => ({
   discoveryLoadMoreError: { 'hot-release': null, trending: null },
   selectedDiscoveryChannel: 'hot-release' as const,
   setSelectedDiscoveryChannel: vi.fn(),
-  setDiscoveryScrollPosition: vi.fn(),
   analysisProgress: { current: 0, total: 0 },
   discoveryPlatform: 'all' as const,
   setDiscoveryPlatform: vi.fn(),
@@ -113,7 +112,6 @@ const createStoreState = () => ({
   toggleDiscoveryChannel: vi.fn(),
   readmeModalOpen: false,
   themeTokens: { animation: { reduceMotion: false } },
-  discoveryScrollPositions: {},
   discoveryRepos: { 'hot-release': [], trending: [] },
   discoveryIsLoading: { 'hot-release': false, trending: false },
 });

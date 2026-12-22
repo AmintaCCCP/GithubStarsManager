@@ -153,7 +153,6 @@ export const selectDiscoveryViewState = (state: AppStoreState) => ({
   setDiscoveryNextPage: state.setDiscoveryNextPage,
   discoveryTotalCount: state.discoveryTotalCount,
   setDiscoveryTotalCount: state.setDiscoveryTotalCount,
-  setDiscoveryScrollPosition: state.setDiscoveryScrollPosition,
   appendDiscoveryRepos: state.appendDiscoveryRepos,
   trendingTimeRange: state.trendingTimeRange,
   setTrendingTimeRange: state.setTrendingTimeRange,

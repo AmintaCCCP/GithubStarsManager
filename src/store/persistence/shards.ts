@@ -96,7 +96,6 @@ export const PERSISTENCE_SHARD_FIELDS: Record<PersistenceShardName, readonly str
     'headerMenuConfig',
     'backendApiSecret',
     'syncMode',
-    'syncModeConfigured',
     'categoryListIdMap',
     'searchFilters',
     'repositoryViewMode',
@@ -209,7 +208,6 @@ export const WORKSPACE_VALUE_FIELDS = [
   'defaultCategoryOverrides',
   'categoryListIdMap',
   'syncMode',
-  'syncModeConfigured',
 ] as const;
 
 const smallValueEqual = (a: unknown, b: unknown): boolean => {

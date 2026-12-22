@@ -576,7 +576,6 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
           releases: [betaRelease],
           releaseSubscriptions: [beta.id],
           readReleases: [betaRelease.id],
-          syncModeConfigured: true,
         },
       },
     });
@@ -652,7 +651,6 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
           ...emptyAccountWorkspace(),
           repositories: [beta],
           releaseSubscriptions: [beta.id],
-          syncModeConfigured: true,
         },
       },
     });

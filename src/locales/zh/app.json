@@ -516,12 +516,6 @@
     "sorted-by-default-rules": "按默认规则排序"
   },
   "syncModeChoiceModal": {
-    "choose-sync-scope": "选择同步范围",
-    "what-should-be-synced-you-can-change-this-anytim": "选择开始时要从 GitHub 导入的内容，之后可随时在设置中更改。",
-    "starred-repos-only": "仅同步星标仓库",
-    "sync-all-your-starred-repositories-default-same": "导入你在 GitHub 上的全部星标仓库。",
-    "starred-repos-lists": "同步星标仓库与 GitHub Lists",
-    "also-fetch-your-lists-and-categorize-by-tags-unl": "同时导入你的星标仓库以及 GitHub Lists，并将其整理为分类和标签。",
     "close": "关闭"
   },
   "updateChecker": {

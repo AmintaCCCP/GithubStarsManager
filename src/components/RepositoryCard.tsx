@@ -1580,7 +1580,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
               {highlightSearchTerm(displayContent.content, searchQuery)}
             </p>
           </TooltipTrigger>
-          <TooltipContent side="top" align="start" className="max-w-lg whitespace-pre-wrap break-words">
+          <TooltipContent side="top" align="start" className="max-w-lg whitespace-pre-wrap wrap-break-word">
             {displayContent.content}
           </TooltipContent>
         </Tooltip>
@@ -1617,7 +1617,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
                   </button>
                 </PopoverTrigger>
                 <PopoverContent side="top" align="start" className="w-72 max-w-xs p-2.5 text-label-sm text-secondary">
-                  <p className="leading-relaxed whitespace-normal break-words">
+                  <p className="leading-relaxed whitespace-normal wrap-break-word">
                     {repository.analysis_error || (t('repositoryCard.ai-analysis-failed-please-check-ai-configuration'))}
                   </p>
                 </PopoverContent>
