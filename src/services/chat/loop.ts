@@ -1,12 +1,8 @@
 import type { AppLanguage } from '../../i18n/languages';
-import type { AIConfig, Repository } from '../../types';
+import { resolvePromptTemplateLang } from '../../i18n/aiLanguage';
 import type {
   RepositoryChatAgentBudget,
   RepositoryChatExecutionStage,
-  RepositoryChatMessage,
-  RepositoryChatSession,
-  RepositoryChatTaskDepth,
-  RepositoryChatToolEvent,
   RepositoryChatTurnMetrics,
   ToolEvidence,
 } from '../../types/repositoryChat';
@@ -18,12 +14,7 @@ import {
   META_ISSUES_TARGET,
   META_RELEASES_TARGET,
   META_TARGETS,
-  buildIssuesEvidence,
-  buildNoIssuesEvidence,
-  buildNoReleasesEvidence,
-  buildReleasesEvidence,
   detectMetaIntent,
-  hydrateIssueHitComments,
   metaTargetForKind,
 } from '../repositoryChatMetaSources';
 import {
@@ -46,7 +37,6 @@ import {
   sourceReferences,
 } from './citations';
 import {
-  MARKDOWN_EVIDENCE_PATH,
   buildEvidenceWindows,
   citableSegmentsForDocument,
   collapseCandidateDirectories,
@@ -80,74 +70,39 @@ import {
   resolveFastPathEnabled,
   selectFastPathSegments,
 } from './fastPath';
-import { readRepositoryFileWithCache, readRepositoryTreeWithCache } from './cache';
+import { readRepositoryFileWithCache } from './cache';
+import { isTransientAgentError, withTimeoutSignal } from './timeoutSignal';
+import {
+  formatUnmetRequirementsNote,
+  runRepositoryChatTurnLifecycle,
+  type AgentToolResult,
+  type ChatToolEventInput,
+  type ChatToolName,
+  type EvidenceCoverageResult,
+  type EvidenceToolbox,
+  type RepositoryChatTurnInput,
+  type RepositoryChatTurnResult,
+  type ResolvedTurnLimits,
+  type TurnLifecycleContext,
+} from './turnLifecycle';
+import { runPreflightAndLoadTree } from './preflight';
+import { createDocumentLoader } from './documentLoader';
+import { fetchMetaIssues, fetchMetaReleases } from './metaSources';
 import { postprocessCitationLayout } from '../../utils/citationPostprocess';
+
+export { isTransientAgentError };
+export type {
+  ChatToolEventInput,
+  EvidenceCoverageResult,
+  EvidenceToolbox,
+  RepositoryChatTurnInput,
+  RepositoryChatTurnResult,
+};
 
 /** 单次 GitHub 读取的工具级超时。 */
 const TOOL_CALL_TIMEOUT_MS = 20_000;
 /** 最终回答阶段（含流式）允许的最长生成时间，独立于取证预算。 */
 const ANSWER_STEP_TIMEOUT_MS = 180_000;
-type ChatToolName =
-  | 'read_repo_tree'
-  | 'read_repo_file'
-  | 'read_releases'
-  | 'search_issues'
-  | 'plan_research'
-  | 'understand_query'
-  | 'evidence_gate'
-  | 'replan_research'
-  | 'escalate_to_code'
-  | 'escalate_to_meta'
-  | 'synthesize_answer'
-  | 'turn_metrics';
-export interface ChatToolEventInput {
-  toolName: ChatToolName;
-  status: RepositoryChatToolEvent['status'];
-  paramSummary: string;
-  stage?: RepositoryChatExecutionStage;
-  round?: number;
-  detail?: string;
-  durationMs?: number;
-  resultSize?: number;
-  evidenceId?: string;
-}
-
-export interface RepositoryChatTurnInput {
-  repository: Repository;
-  session: RepositoryChatSession;
-  messages: RepositoryChatMessage[];
-  question: string;
-  githubToken: string;
-  aiConfig: AIConfig;
-  language: AppLanguage;
-  maxToolsPerTurn: number;
-  agentBudget?: Partial<RepositoryChatAgentBudget>;
-  /** 任务深度档位；缺省视为 'default'（完全沿用 agentBudget 设置）。 */
-  taskDepth?: RepositoryChatTaskDepth;
-  /** README 快速路径开关（设置项 repositoryChatSettings.fastPath）；deep/unlimited 档位自动关闭。 */
-  fastPath?: boolean;
-  /** 是否尝试流式生成最终回答（'auto' 语义：失败自动降级为阻塞调用）。 */
-  streaming?: boolean;
-  /** 实验性：使用模型原生 function calling 的受控工具循环执行本轮（需 AI 配置支持，失败自动落回编排式循环）。 */
-  enableAgentToolLoop?: boolean;
-  /** 流式回答的增量回调，参数为累计文本。 */
-  onAnswerChunk?: (fullText: string) => void;
-  /** Newly retrieved evidence, emitted before answer synthesis so citations can render while streaming. */
-  onEvidence?: (evidences: ToolEvidence[]) => void;
-  /** Evidence already shown in this session. Reused verbatim when the pinned SHA and repository still match. */
-  priorEvidence?: ToolEvidence[];
-  signal?: AbortSignal;
-  onToolEvent?: (event: ChatToolEventInput) => void;
-}
-
-export interface RepositoryChatTurnResult {
-  content: string;
-  evidences: ToolEvidence[];
-}
-
-type AgentToolResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; errorCode: 'budget_exhausted' | 'duplicate_action' | 'tool_error'; message: string };
 
 const EVIDENCE_AGENT_DEFAULT_BUDGET: RepositoryChatAgentBudget = {
   maxTurns: 4,
@@ -163,11 +118,6 @@ const clampBudget = (value: unknown, fallback: number, minimum: number, maximum:
     ? Math.min(maximum, Math.max(minimum, Math.round(value)))
     : fallback
 );
-
-type ResolvedTurnLimits = {
-  budget: RepositoryChatAgentBudget;
-  answerMaxTokens: number;
-};
 
 export const resolveTurnLimits = (input: RepositoryChatTurnInput): ResolvedTurnLimits => {
   // 非默认档位使用固定预设（预设本身即安全上限，不走 default 档的 clamp 区间）。
@@ -191,10 +141,6 @@ export const resolveTurnLimits = (input: RepositoryChatTurnInput): ResolvedTurnL
   };
 };
 
-export const isTransientAgentError = (error: unknown): boolean => /\b(?:429|5\d\d)\b|timeout|timed?\s*out|network|fetch|upstream|temporar(?:y|ily)|rate.?limit/i.test(
-  error instanceof Error ? error.message : String(error ?? ''),
-);
-
 export const evidenceAgentInsufficientResponse = (language: AppLanguage, reason: string, hadToolError = false): string => {
   const t = makeT(language, 'chat');
   return t(hadToolError ? 'repositoryChatService.evidence-insufficient-tool-error' : 'repositoryChatService.evidence-insufficient', {
@@ -212,28 +158,6 @@ const requirementStatusSummary = (requirements: RequirementAssessment[], languag
     ? `用户需要：${explicit.join('、') || '无'}${necessary.length > 0 ? `；回答所必需：${necessary.join('、')}` : ''}；已确认：${verified.join('、') || '暂无'}；必要但未确认：${missing.join('、') || '无'}`
     : `User asks: ${explicit.join(', ') || 'none'}${necessary.length > 0 ? `; required to answer: ${necessary.join(', ')}` : ''}; confirmed: ${verified.join(', ') || 'none'}; necessary but unconfirmed: ${missing.join(', ') || 'none'}.`;
 };
-
-/**
- * 两个执行循环（编排式 / 受控工具循环）共享的取证脚手架：时间与工具预算、
- * 重复动作拦截、工具级超时、事件上报与模型调用重试。两个循环必须经由同一
- * 份实现使用这些能力，任何一侧不得绕过。
- */
-export interface EvidenceToolbox {
-  readonly budget: RepositoryChatAgentBudget;
-  readonly toolErrors: string[];
-  emit: (event: ChatToolEventInput) => void;
-  hasTime: () => boolean;
-  remainingMs: () => number;
-  failBudget: (summary: string, stage: RepositoryChatExecutionStage, round?: number) => AgentToolResult<never>;
-  invokeTool: <T>(toolName: ChatToolName, params: unknown, paramSummary: string, stage: RepositoryChatExecutionStage, round: number | undefined, detail: string, action: (signal: AbortSignal) => Promise<T>) => Promise<AgentToolResult<T>>;
-  callModelWithRetry: (toolName: ChatToolName, paramSummary: string, stage: RepositoryChatExecutionStage, round: number | undefined, detail: string, system: string, user: string, maxTokens: number, retryLimit: number, timeoutMs?: number, ignoreBudget?: boolean, deadlineAt?: number, purpose?: AIChatTextPurpose) => Promise<string | null>;
-  /** 统计一次真实模型调用；callModel 之外的直接调用（流式回答、工具循环决策）用它补记。 */
-  recordLlmCall: () => void;
-  /** 记录首个流式回答 token 的到达时刻（自本轮开始计，只记首次）。 */
-  recordFirstToken: () => void;
-  /** §5.5：轮次结束时把汇总指标写入 toolEvents（turn_metrics 汇总事件）。 */
-  emitTurnMetrics: (metrics: { fastPath: boolean; endReason: string; rounds: number }) => void;
-}
 
 export const createEvidenceToolbox = (input: RepositoryChatTurnInput, budget: RepositoryChatAgentBudget, ai: AIService): EvidenceToolbox => {
   const startedAt = Date.now();
@@ -298,16 +222,13 @@ export const createEvidenceToolbox = (input: RepositoryChatTurnInput, budget: Re
     const toolStartedAt = Date.now();
     emit({ toolName, status: 'running', paramSummary, stage, round, detail });
     // GitHub 读取附加工具级超时，避免单个挂死请求耗尽整轮时间预算。
-    const controller = new AbortController();
-    const abortForCaller = () => controller.abort(input.signal?.reason);
-    if (input.signal?.aborted) controller.abort(input.signal?.reason);
-    input.signal?.addEventListener('abort', abortForCaller, { once: true });
-    const timeoutId = globalThis.setTimeout(
-      () => controller.abort(new DOMException(input.language === 'zh' ? '仓库读取超时。' : 'Repository tool call timed out.', 'TimeoutError')),
-      Math.min(TOOL_CALL_TIMEOUT_MS, remainingMs()),
-    );
     try {
-      const value = await action(controller.signal);
+      const value = await withTimeoutSignal(
+        input.signal,
+        Math.min(TOOL_CALL_TIMEOUT_MS, remainingMs()),
+        resolvePromptTemplateLang(input.language) === 'zh' ? '仓库读取超时。' : 'Repository tool call timed out.',
+        action,
+      );
       const resultSize = typeof value === 'string' ? value.length : JSON.stringify(value).length;
       emit({ toolName, status: 'success', paramSummary, stage, round, detail, durationMs: Date.now() - toolStartedAt, resultSize });
       return { ok: true, value };
@@ -320,31 +241,23 @@ export const createEvidenceToolbox = (input: RepositoryChatTurnInput, budget: Re
       toolErrors.push(message);
       emit({ toolName, status: 'error', paramSummary, stage, round, detail: `${input.language === 'zh' ? '工具错误：' : 'Tool error: '}${message.slice(0, 180)}`, durationMs: Date.now() - toolStartedAt, resultSize: 0 });
       return { ok: false, errorCode: 'tool_error', message };
-    } finally {
-      globalThis.clearTimeout(timeoutId);
-      input.signal?.removeEventListener('abort', abortForCaller);
     }
   };
 
   const callModel = async (system: string, user: string, maxTokens: number, timeoutMs = 30_000, ignoreBudget = false, purpose: AIChatTextPurpose = 'answer'): Promise<string> => {
     if (input.signal?.aborted) throw input.signal.reason ?? new DOMException('Repository chat request was aborted.', 'AbortError');
     if (!ignoreBudget && !hasTime()) throw new DOMException('Repository chat time budget reached.', 'TimeoutError');
-    const controller = new AbortController();
-    const abortForCaller = () => controller.abort(input.signal?.reason);
-    input.signal?.addEventListener('abort', abortForCaller, { once: true });
-    const timeoutId = globalThis.setTimeout(
-      () => controller.abort(new DOMException('Repository chat model step timed out.', 'TimeoutError')),
+    return await withTimeoutSignal(
+      input.signal,
       ignoreBudget ? timeoutMs : Math.min(timeoutMs, remainingMs()),
+      'Repository chat model step timed out.',
+      async (signal) => {
+        llmCalls += 1;
+        const result = await ai.generateChatTextDetailed({ system, user, signal, temperature: 0, maxTokens, purpose });
+        if (input.signal?.aborted) throw input.signal.reason ?? new DOMException('Repository chat request was aborted.', 'AbortError');
+        return result.text;
+      },
     );
-    try {
-      llmCalls += 1;
-      const result = await ai.generateChatTextDetailed({ system, user, signal: controller.signal, temperature: 0, maxTokens, purpose });
-      if (input.signal?.aborted) throw input.signal.reason ?? new DOMException('Repository chat request was aborted.', 'AbortError');
-      return result.text;
-    } finally {
-      globalThis.clearTimeout(timeoutId);
-      input.signal?.removeEventListener('abort', abortForCaller);
-    }
   };
 
   const callModelWithRetry = async (toolName: ChatToolName, paramSummary: string, stage: RepositoryChatExecutionStage, round: number | undefined, detail: string, system: string, user: string, maxTokens: number, retryLimit: number, timeoutMs = 30_000, ignoreBudget = false, deadlineAt?: number, purpose: AIChatTextPurpose = 'answer'): Promise<string | null> => {
@@ -437,32 +350,26 @@ export const synthesizeVerifiedAnswer = async (
     emit({ toolName: 'synthesize_answer', status: 'running', paramSummary: input.language === 'zh' ? '流式生成最终回答' : 'Stream the final answer', stage: 'answer', round, detail: answerEventDetail });
     let streamed = '';
     try {
-      const controller = new AbortController();
-      const abortForCaller = () => controller.abort(input.signal?.reason);
-      if (input.signal?.aborted) controller.abort(input.signal?.reason);
-      input.signal?.addEventListener('abort', abortForCaller, { once: true });
-      const timeoutId = globalThis.setTimeout(
-        () => controller.abort(new DOMException('Repository chat answer step timed out.', 'TimeoutError')),
+      streamed = await withTimeoutSignal(
+        input.signal,
         Math.max(1_000, answerDeadlineAt - Date.now()),
+        'Repository chat answer step timed out.',
+        async (signal) => {
+          hooks.recordLlmCall?.();
+          return await ai.generateChatTextStream({
+            system: answerSystem,
+            user: answerUser,
+            signal,
+            temperature: 0,
+            maxTokens: answerMaxTokens,
+            onChunk: (delta) => {
+              if (streamed.length === 0 && delta.length > 0) hooks.recordFirstToken?.();
+              streamed += delta;
+              input.onAnswerChunk?.(streamed);
+            },
+          });
+        },
       );
-      try {
-        hooks.recordLlmCall?.();
-        streamed = await ai.generateChatTextStream({
-          system: answerSystem,
-          user: answerUser,
-          signal: controller.signal,
-          temperature: 0,
-          maxTokens: answerMaxTokens,
-          onChunk: (delta) => {
-            if (streamed.length === 0 && delta.length > 0) hooks.recordFirstToken?.();
-            streamed += delta;
-            input.onAnswerChunk?.(streamed);
-          },
-        });
-      } finally {
-        globalThis.clearTimeout(timeoutId);
-        input.signal?.removeEventListener('abort', abortForCaller);
-      }
       answerRaw = streamed;
       emit({ toolName: 'synthesize_answer', status: 'success', paramSummary: input.language === 'zh' ? '流式生成最终回答' : 'Stream the final answer', stage: 'answer', round, detail: answerEventDetail, durationMs: Date.now() - answerStartedAt, resultSize: streamed.length });
     } catch (error) {
@@ -664,12 +571,6 @@ export const rewriteStandaloneQuestion = async (
     'internal-json',
   );
   return rewriteRaw ? parseStandaloneQuestion(rewriteRaw, input.question) : input.question;
-};
-
-export type EvidenceCoverageResult = {
-  gate: EvidenceGate;
-  requirements: RequirementAssessment[];
-  missing: string[];
 };
 
 export const evaluateEvidenceCoverage = async (
@@ -901,27 +802,17 @@ export const tryFastPathAnswer = async (fastPath: FastPathAttemptContext): Promi
  * target; programmatic code constrains candidate paths, duplicate reads,
  * cancellation, retry, and bounded work.
  */
-export const runEvidenceDrivenRepositoryChatTurn = async (input: RepositoryChatTurnInput): Promise<RepositoryChatTurnResult> => {
-  if (!input.session.sourceRefSha) throw new Error('A pinned source SHA is required before asking this repository');
-  if (!input.githubToken) throw new Error(input.language === 'zh' ? '请先配置 GitHub token。' : 'Configure a GitHub token before asking this repository.');
-  if (!input.question.trim()) throw new Error(input.language === 'zh' ? '请输入问题。' : 'Enter a question.');
-
-  const { budget, answerMaxTokens } = resolveTurnLimits(input);
-  const ai = new AIService(input.aiConfig, input.language);
-  const ctx = createEvidenceToolbox(input, budget, ai);
-  const state = { rounds: 0 };
-  try {
-    return await runOrchestratedEvidenceLoop(input, { ai, ctx, budget, answerMaxTokens, state });
-  } finally {
-    // §5.5：用户中止或模型/工具异常的轮次也记录汇总事件；正常结束已在出口
-    // 记录过（emitTurnMetrics 幂等），这里只在缺失时补记 aborted / error。
-    ctx.emitTurnMetrics({ fastPath: false, endReason: input.signal?.aborted ? 'aborted' : 'error', rounds: state.rounds });
-  }
-};
+export const runEvidenceDrivenRepositoryChatTurn = async (input: RepositoryChatTurnInput): Promise<RepositoryChatTurnResult> => (
+  await runRepositoryChatTurnLifecycle(
+    input,
+    { resolveTurnLimits, createEvidenceToolbox },
+    runOrchestratedEvidenceLoop,
+  )
+);
 
 const runOrchestratedEvidenceLoop = async (
   input: RepositoryChatTurnInput,
-  deps: { ai: AIService; ctx: EvidenceToolbox; budget: RepositoryChatAgentBudget; answerMaxTokens: number; state: { rounds: number } },
+  deps: TurnLifecycleContext,
 ): Promise<RepositoryChatTurnResult> => {
   const { ai, ctx, budget, answerMaxTokens, state } = deps;
   const [owner, repo] = splitOwnerAndRepo(input.repository.full_name);
@@ -966,85 +857,31 @@ const runOrchestratedEvidenceLoop = async (
   let turns = 0;
   let consecutiveNoProgressRounds = 0;
 
-  let preflightQuestion = input.question;
-  if (priorEvidences.length > 0) {
-    preflightQuestion = await rewriteStandaloneQuestion(input, callModelWithRetry);
-    const preflightMetaTargets = Array.from(new Set([
-      ...detectMetaIntent(input.question),
-      ...detectMetaIntent(preflightQuestion),
-    ])).map(metaTargetForKind);
-    const coverage = await evaluateEvidenceCoverage(
-      input,
-      preflightQuestion,
-      evidences,
-      documents,
-      [],
-      [],
-      new Set(),
-      new Set(),
-      metaSet,
-      callModelWithRetry,
-      0,
-      detectResearchFocus(preflightQuestion),
-    );
-    if (coverage) {
-      approveEvidence(coverage.requirements);
-      emit({
-        toolName: 'evidence_gate',
-        status: 'success',
-        paramSummary: input.language === 'zh' ? '检查上一轮证据能否回答追问' : 'Check whether prior evidence answers the follow-up',
-        stage: 'verification',
-        round: 0,
-        detail: requirementStatusSummary(coverage.requirements, input.language),
-      });
-      if (evidenceCoverageApproved(coverage) && preflightMetaTargets.every((path) => metaFetched.has(path))) {
-        const content = await synthesizeVerifiedAnswer(
-          ai,
-          input,
-          evidences,
-          0,
-          answerMaxTokens,
-          ctx.callModelWithRetry,
-          '',
-          { recordLlmCall: ctx.recordLlmCall, recordFirstToken: ctx.recordFirstToken },
-          detectResearchFocus(preflightQuestion),
-        );
-        ctx.emitTurnMetrics({ fastPath: false, endReason: 'prior_evidence', rounds: 0 });
-        return { content, evidences };
-      }
-    }
-  }
-
-  const treeResult = await invokeTool(
-    'read_repo_tree',
-    { ref: input.session.sourceRefSha },
-    input.language === 'zh' ? '读取固定 SHA 文件树' : 'Read pinned-SHA file tree',
-    'context',
-    undefined,
-    input.language === 'zh' ? `所有读取固定在 ref=${input.session.sourceRefSha.slice(0, 7)}。` : `All reads are pinned to ref=${input.session.sourceRefSha.slice(0, 7)}.`,
-    async (signal) => await readRepositoryTreeWithCache(github, input.repository.full_name, owner, repo, input.session.sourceRefSha, signal),
-  );
-  if (!treeResult.ok) {
-    ctx.emitTurnMetrics({ fastPath: false, endReason: 'tree_read_failed', rounds: 0 });
-    return { content: evidenceAgentInsufficientResponse(input.language, treeResult.message, true), evidences };
-  }
+  const preflight = await runPreflightAndLoadTree({
+    input, ai, ctx, github, owner, repo, answerMaxTokens, priorEvidences, evidences, documents, metaSet, metaFetched,
+    resolvePreflightQuestion: () => rewriteStandaloneQuestion(input, callModelWithRetry),
+    evaluateCoverage: evaluateEvidenceCoverage,
+    isCoverageApproved: evidenceCoverageApproved,
+    synthesizeAnswer: synthesizeVerifiedAnswer,
+    insufficientResponse: evidenceAgentInsufficientResponse,
+    onCoverage: (coverage) => approveEvidence(coverage.requirements),
+    formatCoverageEvent: (coverage) => ({
+      paramSummary: resolvePromptTemplateLang(input.language) === 'zh'
+        ? '检查上一轮证据能否回答追问'
+        : 'Check whether prior evidence answers the follow-up',
+      detail: requirementStatusSummary(coverage.requirements, input.language),
+    }),
+    warnOnTreeTruncated: true,
+  });
+  if (preflight.kind === 'early_return') return preflight.result;
   // GitHub 的 tree API 超限时会截断文件清单：继续用部分清单作答，但把
   // 限制显式告知模型，未列出的文件按“无法核验”处理而不是臆测。
-  const treeTruncated = treeResult.value.truncated;
-  if (treeTruncated) {
-    emit({
-      toolName: 'read_repo_tree',
-      status: 'success',
-      paramSummary: input.language === 'zh' ? '读取固定 SHA 文件树（被 GitHub 截断）' : 'Read pinned-SHA file tree (truncated by GitHub)',
-      stage: 'context',
-      detail: input.language === 'zh' ? '文件清单超过 GitHub 限制被截断，未列出的文件无法读取。' : 'The file listing exceeded GitHub limits and was truncated; unlisted files cannot be read.',
-    });
-  }
+  const treeTruncated = preflight.tree.truncated;
 
-  const allPaths = treeResult.value.entries.filter(isFileEntry).map((entry) => entry.path);
+  const allPaths = preflight.tree.entries.filter(isFileEntry).map((entry) => entry.path);
   const allPathsSet = new Set(allPaths);
   const fallbackFocus = detectResearchFocus(input.question);
-  const preliminaryRankedPaths = rankedCandidatePaths(treeResult.value.entries, input.question, fallbackFocus);
+  const preliminaryRankedPaths = rankedCandidatePaths(preflight.tree.entries, input.question, fallbackFocus);
   const preliminaryDocumentationCandidates = documentationCandidatesFrom(preliminaryRankedPaths);
 
   // ---- §1.1 README 快速路径：usage/general/deployment 首问在 understanding
@@ -1145,80 +982,17 @@ const runOrchestratedEvidenceLoop = async (
     ...understanding.searchConcepts,
     ...understanding.likelyDocumentTopics,
   ].filter(Boolean).join(' ');
-  const rankedPaths = rankedCandidatePaths(treeResult.value.entries, semanticCandidateQuery, detectResearchFocus(researchQuestion));
+  const rankedPaths = rankedCandidatePaths(preflight.tree.entries, semanticCandidateQuery, detectResearchFocus(researchQuestion));
   const documentationCandidates = documentationCandidatesFrom(rankedPaths);
   const codeCandidates = Array.from(new Set(rankedPaths.filter(isRepositoryCodePath)));
   const documentationSet = new Set(documentationCandidates);
   const codeSet = new Set(codeCandidates);
 
-  const readEvidenceFile = async (path: string, signal: AbortSignal | undefined) => readRepositoryFileWithCache(
-    github,
-    input.repository.full_name,
-    owner,
-    repo,
-    path,
-    input.session.sourceRefSha,
-    signal,
-  );
-
-  const documentInFlight = new Map<string, Promise<CachedDocument | null>>();
-
-  const loadDocumentUncached = async (path: string, scope: RetrievalScope, round: number | undefined, summary: string, detail: string): Promise<CachedDocument | null> => {
-    // 预算按“计入预算的读取”计算：快速路径种入的 README 已读但不占预算，
-    // 回落流程仍能用完整的 maxReadFiles 读取真正需要的文档。
-    if (budgetedReadPaths.size >= budget.maxReadFiles || (scope === 'code' && codeReadPaths.size >= budget.maxCodeReads)) return null;
-    readPaths.add(path);
-    budgetedReadPaths.add(path);
-    if (scope === 'code') codeReadPaths.add(path);
-    const fileResult = await invokeTool(
-      'read_repo_file',
-      { path, ref: input.session.sourceRefSha },
-      summary,
-      'retrieval',
-      round,
-      detail,
-      async (signal) => {
-        try {
-          return await readEvidenceFile(path, signal);
-        } catch (error) {
-          if (!isTransientAgentError(error)) throw error;
-          return await readEvidenceFile(path, signal);
-        }
-      },
-    );
-    if (!fileResult.ok) {
-      // 失败的读取不占用读取预算，允许规划器稍后重试一次；
-      // 失败两次的目标不再进入未读候选，避免反复撞同一堵墙。
-      readPaths.delete(path);
-      budgetedReadPaths.delete(path);
-      if (scope === 'code') codeReadPaths.delete(path);
-      failedReadAttempts.set(path, (failedReadAttempts.get(path) ?? 0) + 1);
-      return null;
-    }
-    const document: CachedDocument = {
-      path: fileResult.value.path,
-      content: fileResult.value.content,
-      headings: MARKDOWN_EVIDENCE_PATH.test(path) ? makeMarkdownHeadings(fileResult.value.content) : [],
-      linkedDocumentationPaths: MARKDOWN_EVIDENCE_PATH.test(path) ? linkedDocumentationPaths(fileResult.value.content, path, documentationSet) : [],
-    };
-    documents.set(path, document);
-    return document;
-  };
-
-  const loadDocument = async (path: string, scope: RetrievalScope, round: number | undefined, summary: string, detail: string): Promise<CachedDocument | null> => {
-    const cached = documents.get(path);
-    if (cached) return cached;
-    // 并行读取同一目标时共享同一次加载，避免重复读取被当作 duplicate_action。
-    const inFlight = documentInFlight.get(path);
-    if (inFlight) return inFlight;
-    const promise = loadDocumentUncached(path, scope, round, summary, detail);
-    documentInFlight.set(path, promise);
-    try {
-      return await promise;
-    } finally {
-      documentInFlight.delete(path);
-    }
-  };
+  const loadDocument = createDocumentLoader({
+    github, repoFullName: input.repository.full_name, owner, repo, sourceRefSha: input.session.sourceRefSha,
+    budget, documents, readPaths, budgetedReadPaths, codeReadPaths, documentationSet, invokeTool,
+    onReadFailure: (path) => failedReadAttempts.set(path, (failedReadAttempts.get(path) ?? 0) + 1),
+  });
 
   let missing = understanding.answerRequirements.map((requirement) => requirement.text);
   let requirements: RequirementAssessment[] = [];
@@ -1355,36 +1129,21 @@ const runOrchestratedEvidenceLoop = async (
   // 生成一段行结构已知的 Markdown 摘要作为虚拟路径证据，引用校验阶梯原样
   // 复用（见 buildReleasesEvidence / buildIssuesEvidence）。数据取自当前时点，
   // 刻意不钉 SHA——"最近更新"问的就是当前状态。
+  const metaContext = { github, repository: input.repository, owner, repo, language: input.language, metaFetched, invokeTool };
   const addMetaTargetEvidence = async (target: RetrievalTarget, round: number): Promise<number> => {
-    if (metaFetched.has(target.path) || metaFetched.size >= 2) return 0;
-    metaFetched.add(target.path);
-    const checkedAt = new Date();
+    const zh = resolvePromptTemplateLang(input.language) === 'zh';
     if (target.path === META_RELEASES_TARGET) {
-      const releasesResult = await invokeTool(
-        'read_releases',
-        { source: 'releases', limit: 5 },
-        input.language === 'zh' ? '读取最近 5 个 Release 的说明与构建包' : 'Read the 5 most recent releases and build assets',
-        'retrieval',
-        round,
-        input.language === 'zh' ? '补充仓库元信息：发布历史、资产清单与平台标签。' : 'Supplement repository metadata: release history, assets, and platform tags.',
-        async (signal) => await github.getRepositoryReleases(owner, repo, 1, 5, signal),
-      );
-      if (!releasesResult.ok) {
-        // 瞬时工具失败时回退标记，安全网下一轮仍可重新提出该 meta 目标。
-        if (releasesResult.errorCode === 'tool_error') metaFetched.delete(target.path);
-        return 0;
-      }
-      const newEvidence = releasesResult.value.length > 0
-        ? buildReleasesEvidence(input.repository, releasesResult.value)
-        : [buildNoReleasesEvidence(input.repository, checkedAt)];
+      const releasesResult = await fetchMetaReleases(metaContext, round);
+      if (!releasesResult.ok) return 0;
+      const newEvidence = releasesResult.evidences;
       appendEvidence(newEvidence);
       emit({
         toolName: 'read_releases',
         status: 'success',
-        paramSummary: input.language === 'zh' ? `最近 ${newEvidence.length} 个 Release` : `${newEvidence.length} recent release(s)`,
+        paramSummary: zh ? `最近 ${newEvidence.length} 个 Release` : `${newEvidence.length} recent release(s)`,
         stage: 'retrieval',
         round,
-        detail: input.language === 'zh' ? '已生成带平台标签的发布摘要证据。' : 'Generated release digest evidence with platform tags.',
+        detail: zh ? '已生成带平台标签的发布摘要证据。' : 'Generated release digest evidence with platform tags.',
         resultSize: newEvidence.reduce((size, evidence) => size + evidence.excerpt.length, 0),
       });
       return newEvidence.length;
@@ -1394,36 +1153,17 @@ const runOrchestratedEvidenceLoop = async (
         .map((keyword) => keyword.trim())
         .filter(Boolean)
         .slice(0, 6);
-      const issuesResult = await invokeTool(
-        'search_issues',
-        { source: 'issues', keywords },
-        input.language === 'zh' ? `搜索相关 Issue（关键词：${keywords.join(' ') || '问题原文'}）` : `Search related issues (keywords: ${keywords.join(' ') || 'question text'})`,
-        'retrieval',
-        round,
-        input.language === 'zh' ? '补充仓库元信息：已知问题与解决方案线索。' : 'Supplement repository metadata: known issues and resolution leads.',
-        async (signal) => {
-          const searchKeywords = keywords.length > 0 ? keywords : [researchQuestion.slice(0, 120)];
-          const hits = await github.searchRepositoryIssues(owner, repo, searchKeywords, { signal });
-          // 疑难排查的解决方案常在评论里：并发为前 3 条有评论的命中补充评论摘录，
-          // 单条评论抓取失败不阻断整体结果。
-          return await hydrateIssueHitComments(github, owner, repo, hits, signal);
-        },
-      );
-      if (!issuesResult.ok) {
-        if (issuesResult.errorCode === 'tool_error') metaFetched.delete(target.path);
-        return 0;
-      }
-      const newEvidence = issuesResult.value.length > 0
-        ? buildIssuesEvidence(input.repository, issuesResult.value)
-        : [buildNoIssuesEvidence(input.repository, keywords, checkedAt)];
+      const issuesResult = await fetchMetaIssues(metaContext, keywords, researchQuestion, round);
+      if (!issuesResult.ok) return 0;
+      const newEvidence = issuesResult.evidences;
       appendEvidence(newEvidence);
       emit({
         toolName: 'search_issues',
         status: 'success',
-        paramSummary: input.language === 'zh' ? `命中 ${newEvidence.length} 个相关 Issue` : `${newEvidence.length} matching issue(s)`,
+        paramSummary: zh ? `命中 ${newEvidence.length} 个相关 Issue` : `${newEvidence.length} matching issue(s)`,
         stage: 'retrieval',
         round,
-        detail: input.language === 'zh' ? '已生成 Issue 摘要证据（含状态与评论摘录）。' : 'Generated issue digest evidence (state and comment excerpts).',
+        detail: zh ? '已生成 Issue 摘要证据（含状态与评论摘录）。' : 'Generated issue digest evidence (state and comment excerpts).',
         resultSize: newEvidence.reduce((size, evidence) => size + evidence.excerpt.length, 0),
       });
       return newEvidence.length;
@@ -1791,11 +1531,7 @@ const runOrchestratedEvidenceLoop = async (
       ? '\n\n注意：仓库文件清单超过 GitHub 限制被截断，未出现在清单中的文件本轮无法读取。回答时若涉及这些文件，必须说明“未在已读取文件中找到”，不得臆测。'
       : '\n\nNote: the repository file listing was truncated by GitHub limits, so files absent from the listing could not be read this turn. If the answer would depend on them, state that they were not found in the files read instead of guessing.')
     : '';
-  const missingNote = missing.length > 0
-    ? (input.language === 'zh'
-      ? `\n\n未满足的回答要求（不得当作事实）：${missing.join('；')}。请明确标注仍未证实的内容。`
-      : `\n\nUnmet answer requirements (do not present as facts): ${missing.join('; ')}. Explicitly mark what remains unverified.`)
-    : '';
+  const missingNote = formatUnmetRequirementsNote(missing, input.language);
   const content = await synthesizeVerifiedAnswer(
     ai,
     input,

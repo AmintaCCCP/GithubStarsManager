@@ -1,6 +1,6 @@
 import type { AppLanguage } from '../i18n/languages';
-import type { RepositoryChatAgentBudget, ToolEvidence } from '../types/repositoryChat';
-import { AIService, type AIToolCall, type AIToolDefinition, type AIToolLoopMessage } from './aiService';
+import type { ToolEvidence } from '../types/repositoryChat';
+import type { AIToolCall, AIToolDefinition, AIToolLoopMessage } from './aiService';
 import { createGitHubApiService } from './githubApiFactory';
 import {
   asStringArray,
@@ -13,8 +13,6 @@ import {
   isFileEntry,
   isRepositoryCodePath,
   isTransientAgentError,
-  linkedDocumentationPaths,
-  makeMarkdownHeadings,
   MARKDOWN_EVIDENCE_PATH,
   normalizePath,
   parseJsonObject,
@@ -35,17 +33,14 @@ import {
   type RepositoryChatTurnInput,
   type RepositoryChatTurnResult,
 } from './repositoryChatService';
-import { readRepositoryFileWithCache, readRepositoryTreeWithCache } from './chat/cache';
+import { withTimeoutSignal } from './chat/timeoutSignal';
+import { formatUnmetRequirementsNote, runRepositoryChatTurnLifecycle, type TurnLifecycleContext } from './chat/turnLifecycle';
+import { runPreflightAndLoadTree } from './chat/preflight';
+import { createDocumentLoader } from './chat/documentLoader';
+import { fetchMetaIssues, fetchMetaReleases } from './chat/metaSources';
 import {
-  buildIssuesEvidence,
-  buildNoIssuesEvidence,
-  buildNoReleasesEvidence,
-  buildReleasesEvidence,
-  META_ISSUES_TARGET,
-  META_RELEASES_TARGET,
   META_TARGETS,
   detectMetaIntent,
-  hydrateIssueHitComments,
   metaTargetForKind,
 } from './repositoryChatMetaSources';
 
@@ -160,28 +155,17 @@ export const buildToolLoopTools = (language: AppLanguage): AIToolDefinition[] =>
   ];
 };
 
-export const runToolLoopRepositoryChatTurn = async (input: RepositoryChatTurnInput): Promise<RepositoryChatTurnResult> => {
-  if (!input.session.sourceRefSha) throw new Error('A pinned source SHA is required before asking this repository');
-  if (!input.githubToken) throw new Error(input.language === 'zh' ? '请先配置 GitHub token。' : 'Configure a GitHub token before asking this repository.');
-  if (!input.question.trim()) throw new Error(input.language === 'zh' ? '请输入问题。' : 'Enter a question.');
-
-  const { budget, answerMaxTokens } = resolveTurnLimits(input);
-  const ai = new AIService(input.aiConfig, input.language);
-  const ctx = createEvidenceToolbox(input, budget, ai);
-  const state = { rounds: 0 };
-  try {
-    return await runToolLoopEvidenceAgent(input, { ai, ctx, budget, answerMaxTokens, state });
-  } finally {
-    // §5.5：用户中止或模型/端点异常的轮次也记录汇总事件；正常结束已在出口
-    // 记录过（emitTurnMetrics 幂等）。端点拒绝回落编排式循环时，这里的汇总
-    // 保留失败尝试的调用计数与耗时，回退轮次的汇总由新工具箱单独记录。
-    ctx.emitTurnMetrics({ fastPath: false, endReason: input.signal?.aborted ? 'aborted' : 'error', rounds: state.rounds });
-  }
-};
+export const runToolLoopRepositoryChatTurn = async (input: RepositoryChatTurnInput): Promise<RepositoryChatTurnResult> => (
+  await runRepositoryChatTurnLifecycle(
+    input,
+    { resolveTurnLimits, createEvidenceToolbox },
+    runToolLoopEvidenceAgent,
+  )
+);
 
 const runToolLoopEvidenceAgent = async (
   input: RepositoryChatTurnInput,
-  deps: { ai: AIService; ctx: ReturnType<typeof createEvidenceToolbox>; budget: RepositoryChatAgentBudget; answerMaxTokens: number; state: { rounds: number } },
+  deps: TurnLifecycleContext,
 ): Promise<RepositoryChatTurnResult> => {
   const { ai, ctx, budget, answerMaxTokens, state } = deps;
   const zh = input.language === 'zh';
@@ -211,63 +195,21 @@ const runToolLoopEvidenceAgent = async (
   ])).map(metaTargetForKind);
   const metaSet = new Set<string>(META_TARGETS);
 
-  if (priorEvidences.length > 0) {
-    const coverage = await evaluateEvidenceCoverage(
-      researchInput,
-      question,
-      evidences,
-      documents,
-      [],
-      [],
-      new Set(),
-      new Set(),
-      metaSet,
-      ctx.callModelWithRetry,
-      0,
-      focus,
-    );
-    if (coverage) {
-      emit({
-        toolName: 'evidence_gate',
-        status: 'success',
-        paramSummary: zh ? '复用上一轮证据评估回答条件' : 'Assess the follow-up against prior evidence',
-        stage: 'verification',
-        round: 0,
-        detail: coverage.gate.reason || coverage.missing.join('; ') || (zh ? '证据覆盖检查完成。' : 'Evidence coverage checked.'),
-      });
-      if (evidenceCoverageApproved(coverage) && metaIntentTargets.every((path) => metaFetched.has(path))) {
-        const content = await synthesizeVerifiedAnswer(
-          ai,
-          input,
-          evidences,
-          0,
-          answerMaxTokens,
-          ctx.callModelWithRetry,
-          '',
-          { recordLlmCall: ctx.recordLlmCall, recordFirstToken: ctx.recordFirstToken },
-          focus,
-        );
-        ctx.emitTurnMetrics({ fastPath: false, endReason: 'prior_evidence', rounds: 0 });
-        return { content, evidences };
-      }
-    }
-  }
+  const preflight = await runPreflightAndLoadTree({
+    input, ai, ctx, github, owner, repo, answerMaxTokens, priorEvidences, evidences, documents, metaSet, metaFetched,
+    preflightQuestion: question, coverageInput: researchInput, focus, metaTargets: metaIntentTargets,
+    evaluateCoverage: evaluateEvidenceCoverage,
+    isCoverageApproved: evidenceCoverageApproved,
+    synthesizeAnswer: synthesizeVerifiedAnswer,
+    insufficientResponse: evidenceAgentInsufficientResponse,
+    formatCoverageEvent: (coverage) => ({
+      paramSummary: zh ? '复用上一轮证据评估回答条件' : 'Assess the follow-up against prior evidence',
+      detail: coverage.gate.reason || coverage.missing.join('; ') || (zh ? '证据覆盖检查完成。' : 'Evidence coverage checked.'),
+    }),
+  });
+  if (preflight.kind === 'early_return') return preflight.result;
 
-  const treeResult = await invokeTool(
-    'read_repo_tree',
-    { ref: input.session.sourceRefSha },
-    zh ? '读取固定 SHA 文件树' : 'Read pinned-SHA file tree',
-    'context',
-    undefined,
-    zh ? `所有读取固定在 ref=${input.session.sourceRefSha.slice(0, 7)}。` : `All reads are pinned to ref=${input.session.sourceRefSha.slice(0, 7)}.`,
-    async (signal) => await readRepositoryTreeWithCache(github, input.repository.full_name, owner, repo, input.session.sourceRefSha, signal),
-  );
-  if (!treeResult.ok) {
-    ctx.emitTurnMetrics({ fastPath: false, endReason: 'tree_read_failed', rounds: 0 });
-    return { content: evidenceAgentInsufficientResponse(input.language, treeResult.message, true), evidences };
-  }
-
-  const rankedPaths = rankedCandidatePaths(treeResult.value.entries, question, focus);
+  const rankedPaths = rankedCandidatePaths(preflight.tree.entries, question, focus);
   const documentationCandidates = documentationCandidatesFrom(rankedPaths);
   const codeCandidates = Array.from(new Set(rankedPaths.filter(isRepositoryCodePath)));
   const documentationSet = new Set(documentationCandidates);
@@ -311,7 +253,7 @@ const runToolLoopEvidenceAgent = async (
     owner,
     repo,
     focus,
-    treePaths: treeResult.value.entries.filter(isFileEntry).map((entry) => entry.path),
+    treePaths: preflight.tree.entries.filter(isFileEntry).map((entry) => entry.path),
     budget,
     ai,
     answerMaxTokens,
@@ -332,75 +274,10 @@ const runToolLoopEvidenceAgent = async (
   // 快速路径已种入的 README 证据也算已读文档，避免回落时 README-first 规则误拒其他来源。
   documentationEvidenceCount = evidences.filter((evidence) => evidence.path && MARKDOWN_EVIDENCE_PATH.test(evidence.path)).length;
 
-  const readEvidenceFile = async (path: string, signal: AbortSignal | undefined) => readRepositoryFileWithCache(
-    github,
-    input.repository.full_name,
-    owner,
-    repo,
-    path,
-    input.session.sourceRefSha,
-    signal,
-  );
-
-  const documentInFlight = new Map<string, Promise<CachedDocument | null>>();
-
-  // 与编排式 loadDocument 相同的语义：已读路径直接复用缓存（同一文件的
-  // 不同章节是合法的后续读取，不能被 invokeTool 的重复动作拦截挡住）。
-  // 预算按“计入预算的读取”计算：快速路径种入的 README 已读但不占预算。
-  const loadToolLoopDocumentUncached = async (path: string, scope: 'documentation' | 'code', round: number): Promise<CachedDocument | null> => {
-    if (budgetedReadPaths.size >= budget.maxReadFiles) return null;
-    if (scope === 'code' && (budget.maxCodeReads <= 0 || codeReadPaths.size >= budget.maxCodeReads)) return null;
-    readPaths.add(path);
-    budgetedReadPaths.add(path);
-    if (scope === 'code') codeReadPaths.add(path);
-    const fileResult = await invokeTool(
-      'read_repo_file',
-      { path, ref: input.session.sourceRefSha },
-      scope === 'documentation' ? path : `${path} · code`,
-      'retrieval',
-      round,
-      scope === 'documentation'
-        ? (zh ? '按模型决策读取文档内容。' : 'Read documentation as decided by the model.')
-        : (zh ? '按模型决策读取实现细节。' : 'Read implementation details as decided by the model.'),
-      async (signal) => {
-        try {
-          return await readEvidenceFile(path, signal);
-        } catch (error) {
-          if (!isTransientAgentError(error)) throw error;
-          return await readEvidenceFile(path, signal);
-        }
-      },
-    );
-    if (!fileResult.ok) {
-      readPaths.delete(path);
-      budgetedReadPaths.delete(path);
-      if (scope === 'code') codeReadPaths.delete(path);
-      return null;
-    }
-    const document: CachedDocument = {
-      path: fileResult.value.path,
-      content: fileResult.value.content,
-      headings: MARKDOWN_EVIDENCE_PATH.test(path) ? makeMarkdownHeadings(fileResult.value.content) : [],
-      linkedDocumentationPaths: MARKDOWN_EVIDENCE_PATH.test(path) ? linkedDocumentationPaths(fileResult.value.content, path, documentationSet) : [],
-    };
-    documents.set(path, document);
-    return document;
-  };
-
-  const loadToolLoopDocument = async (path: string, scope: 'documentation' | 'code', round: number): Promise<CachedDocument | null> => {
-    const cached = documents.get(path);
-    if (cached) return cached;
-    // 并行读取同一目标时共享同一次加载，避免重复读取被当作 duplicate_action。
-    const inFlight = documentInFlight.get(path);
-    if (inFlight) return inFlight;
-    const promise = loadToolLoopDocumentUncached(path, scope, round);
-    documentInFlight.set(path, promise);
-    try {
-      return await promise;
-    } finally {
-      documentInFlight.delete(path);
-    }
-  };
+  const loadDocument = createDocumentLoader({
+    github, repoFullName: input.repository.full_name, owner, repo, sourceRefSha: input.session.sourceRefSha,
+    budget, documents, readPaths, budgetedReadPaths, codeReadPaths, documentationSet, invokeTool,
+  });
 
   const documentOutline = (document: CachedDocument): string => document.headings.length > 0
     ? document.headings.slice(0, 30).map((heading) => `${heading.lineStart}: ${heading.title}`).join('\n')
@@ -411,7 +288,15 @@ const runToolLoopEvidenceAgent = async (
     if (!path) return zh ? '已拒绝：缺少 path 参数。' : 'Rejected: missing "path" argument.';
     const allowed = scope === 'code' ? codeSet : documentationSet;
     if (!allowed.has(path)) return zh ? `已拒绝：路径不在候选清单中（${path}）。` : `Rejected: path is not in the candidate list (${path}).`;
-    const document = await loadToolLoopDocument(path, scope, round);
+    const document = await loadDocument(
+      path,
+      scope,
+      round,
+      scope === 'documentation' ? path : `${path} · code`,
+      scope === 'documentation'
+        ? (zh ? '按模型决策读取文档内容。' : 'Read documentation as decided by the model.')
+        : (zh ? '按模型决策读取实现细节。' : 'Read implementation details as decided by the model.'),
+    );
     if (!document) {
       return zh ? '已拒绝：读取失败、路径无效或读取预算已用尽。' : 'Rejected: the read failed, the path is invalid, or the read budget was exhausted.';
     }
@@ -449,63 +334,32 @@ const runToolLoopEvidenceAgent = async (
     return untrustedEvidenceBlock(newEvidence);
   };
 
+  const metaContext = { github, repository: input.repository, owner, repo, language: input.language, metaFetched, invokeTool };
+
   const readRecentReleases = async (round: number): Promise<string> => {
-    if (metaFetched.has(META_RELEASES_TARGET) || metaFetched.size >= 2) {
-      return zh ? '已拒绝：Release 来源本轮已读取过。' : 'Rejected: the release source was already fetched this turn.';
-    }
-    metaFetched.add(META_RELEASES_TARGET);
-    const releasesResult = await invokeTool(
-      'read_releases',
-      { source: 'releases', limit: 5 },
-      zh ? '读取最近 5 个 Release 的说明与构建包' : 'Read the 5 most recent releases and build assets',
-      'retrieval',
-      round,
-      zh ? '补充仓库元信息：发布历史、资产清单与平台标签。' : 'Supplement repository metadata: release history, assets, and platform tags.',
-      async (signal) => await github.getRepositoryReleases(owner, repo, 1, 5, signal),
-    );
+    const releasesResult = await fetchMetaReleases(metaContext, round);
     if (!releasesResult.ok) {
-      // 瞬时工具失败时回退标记，让模型在本轮内可以重试该来源。
-      if (releasesResult.errorCode === 'tool_error') metaFetched.delete(META_RELEASES_TARGET);
+      if (releasesResult.reason === 'already_fetched') {
+        return zh ? '已拒绝：Release 来源本轮已读取过。' : 'Rejected: the release source was already fetched this turn.';
+      }
       return zh ? `工具错误：${releasesResult.message}` : `Tool error: ${releasesResult.message}`;
     }
-    const newEvidence = releasesResult.value.length > 0
-      ? buildReleasesEvidence(input.repository, releasesResult.value)
-      : [buildNoReleasesEvidence(input.repository, new Date())];
-    evidences.push(...newEvidence);
-    input.onEvidence?.(newEvidence);
-    return untrustedEvidenceBlock(newEvidence);
+    evidences.push(...releasesResult.evidences);
+    input.onEvidence?.(releasesResult.evidences);
+    return untrustedEvidenceBlock(releasesResult.evidences);
   };
 
   const searchIssues = async (args: Record<string, unknown>, round: number): Promise<string> => {
-    if (metaFetched.has(META_ISSUES_TARGET) || metaFetched.size >= 2) {
-      return zh ? '已拒绝：Issue 搜索本轮已执行过。' : 'Rejected: issue search was already performed this turn.';
-    }
-    metaFetched.add(META_ISSUES_TARGET);
-    const keywords = asStringArray(args.keywords, 6);
-    const issuesResult = await invokeTool(
-      'search_issues',
-      { source: 'issues', keywords },
-      zh ? `搜索相关 Issue（关键词：${keywords.join(' ') || '问题原文'}）` : `Search related issues (keywords: ${keywords.join(' ') || 'question text'})`,
-      'retrieval',
-      round,
-      zh ? '补充仓库元信息：已知问题与解决方案线索。' : 'Supplement repository metadata: known issues and resolution leads.',
-      async (signal) => {
-        const searchKeywords = keywords.length > 0 ? keywords : [question.slice(0, 120)];
-        const hits = await github.searchRepositoryIssues(owner, repo, searchKeywords, { signal });
-        // 解决方案常在评论里：并发为前 3 条有评论的命中补充评论摘录，单条失败不阻断。
-        return await hydrateIssueHitComments(github, owner, repo, hits, signal);
-      },
-    );
+    const issuesResult = await fetchMetaIssues(metaContext, asStringArray(args.keywords, 6), question, round);
     if (!issuesResult.ok) {
-      if (issuesResult.errorCode === 'tool_error') metaFetched.delete(META_ISSUES_TARGET);
+      if (issuesResult.reason === 'already_fetched') {
+        return zh ? '已拒绝：Issue 搜索本轮已执行过。' : 'Rejected: issue search was already performed this turn.';
+      }
       return zh ? `工具错误：${issuesResult.message}` : `Tool error: ${issuesResult.message}`;
     }
-    const newEvidence = issuesResult.value.length > 0
-      ? buildIssuesEvidence(input.repository, issuesResult.value)
-      : [buildNoIssuesEvidence(input.repository, keywords, new Date())];
-    evidences.push(...newEvidence);
-    input.onEvidence?.(newEvidence);
-    return untrustedEvidenceBlock(newEvidence);
+    evidences.push(...issuesResult.evidences);
+    input.onEvidence?.(issuesResult.evidences);
+    return untrustedEvidenceBlock(issuesResult.evidences);
   };
 
   const confirmReadyToAnswer = async (args: Record<string, unknown>, round: number): Promise<{ ready: boolean; output: string; gaps?: string[] }> => {
@@ -683,22 +537,17 @@ const runToolLoopEvidenceAgent = async (
   ];
   let conversationChars = firstUserContent.length;
 
-  const callToolLoopModel = (): Promise<{ content: string; toolCalls: AIToolCall[] }> => {
-    const controller = new AbortController();
-    const abortForCaller = () => controller.abort(input.signal?.reason);
-    if (input.signal?.aborted) controller.abort(input.signal?.reason);
-    input.signal?.addEventListener('abort', abortForCaller, { once: true });
-    const timeoutId = globalThis.setTimeout(
-      () => controller.abort(new DOMException(zh ? '模型决策超时。' : 'Model decision timed out.', 'TimeoutError')),
-      Math.min(TOOL_LOOP_MODEL_TIMEOUT_MS, ctx.remainingMs()),
-    );
-    ctx.recordLlmCall();
-    return ai.generateWithTools({ system: systemPrompt, messages, tools, temperature: 0, maxTokens: 1_200, signal: controller.signal })
-      .finally(() => {
-        globalThis.clearTimeout(timeoutId);
-        input.signal?.removeEventListener('abort', abortForCaller);
-      });
-  };
+  const callToolLoopModel = (): Promise<{ content: string; toolCalls: AIToolCall[] }> => withTimeoutSignal(
+    input.signal,
+    Math.min(TOOL_LOOP_MODEL_TIMEOUT_MS, ctx.remainingMs()),
+    zh ? '模型决策超时。' : 'Model decision timed out.',
+    async (signal) => {
+      ctx.recordLlmCall();
+      const response = await ai.generateWithTools({ system: systemPrompt, messages, tools, temperature: 0, maxTokens: 1_200, signal });
+      if (!response) throw new TypeError('Model returned an empty tool-loop response.');
+      return response;
+    },
+  );
 
   let ready = false;
   let nudges = 0;
@@ -872,11 +721,7 @@ const runToolLoopEvidenceAgent = async (
     Math.max(1, loopTurns),
     answerMaxTokens,
     ctx.callModelWithRetry,
-    answerGaps.length > 0
-      ? (zh
-        ? `\n\n未满足的回答要求（不得当作事实）：${answerGaps.join('；')}。请明确标注仍未证实的内容。`
-        : `\n\nUnmet answer requirements (do not present as facts): ${answerGaps.join('; ')}. Explicitly mark what remains unverified.`)
-      : '',
+    formatUnmetRequirementsNote(answerGaps, input.language),
     { recordLlmCall: ctx.recordLlmCall, recordFirstToken: ctx.recordFirstToken },
     detectResearchFocus(question),
   );
