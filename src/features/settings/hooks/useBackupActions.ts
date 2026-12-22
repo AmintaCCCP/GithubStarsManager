@@ -194,7 +194,7 @@ export const useBackupActions = (): BackupActions => {
       const confirmed = await confirm(
         t('useBackupActions.restore-data'),
         t('useBackupActions.restoring-snapshot-will-overwrite-all-current-data', { snapshot: snapshotLabel }),
-        { type: 'warning' },
+        { type: 'danger', confirmText: t('useBackupActions.restore-and-overwrite') },
       );
       if (!confirmed) return false;
 

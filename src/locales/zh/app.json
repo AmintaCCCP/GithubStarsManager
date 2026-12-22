@@ -549,7 +549,8 @@
   "useDialog": {
     "close": "关闭",
     "confirm": "确认",
-    "cancel": "取消"
+    "cancel": "取消",
+    "undo": "撤销"
   },
   "modal": {
     "unsaved-changes-title": "放弃未保存的更改？",
@@ -1073,7 +1074,10 @@
     "event-store": "数据存储",
     "event-app": "应用",
     "event-error": "错误",
-    "event-other": "其他"
+    "event-other": "其他",
+    "clear-logs-title": "清空诊断日志",
+    "clear-logs-desc": "此操作将永久清空当前范围内的诊断日志，且无法撤销。",
+    "clear-logs-confirm": "清空日志"
   },
   "generalPanel": {
     "general-settings": "通用设置",
@@ -1665,7 +1669,8 @@
     "switch-to-profile": "切换到 {{profile}}",
     "profile-conflict-webdav-warning": "同步下来的 WebDAV 配置与其他账户（{{account}}）冲突，请改用独立子目录以避免覆盖备份。",
     "profile-conflict-vector-warning": "同步下来的向量搜索 Worker URL 与其他账户（{{account}}）冲突，请为不同账户使用独立的 Worker URL。",
-    "dismiss": "关闭"
+    "dismiss": "关闭",
+    "remove-account-confirm-action": "移除账号"
   },
   "appShell": {
     "loading": "加载中…",

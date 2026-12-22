@@ -549,7 +549,8 @@
   "useDialog": {
     "close": "Schließung",
     "confirm": "bestätigen",
-    "cancel": "Stornieren"
+    "cancel": "Stornieren",
+    "undo": "Rückgängig"
   },
   "modal": {
     "unsaved-changes-title": "Ungespeicherte Änderungen verwerfen?",
@@ -1073,7 +1074,10 @@
     "event-store": "Datenspeicher",
     "event-app": "Anwendung",
     "event-error": "Fehler",
-    "event-other": "Sonstiges"
+    "event-other": "Sonstiges",
+    "clear-logs-title": "Diagnoseprotokolle löschen",
+    "clear-logs-desc": "Dadurch werden die Diagnoseprotokolle im ausgewählten Bereich dauerhaft gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.",
+    "clear-logs-confirm": "Protokolle löschen"
   },
   "generalPanel": {
     "general-settings": "Allgemeine Einstellungen",
@@ -1665,7 +1669,8 @@
     "switch-to-profile": "Zu {{profile}} wechseln",
     "profile-conflict-webdav-warning": "Die synchronisierte WebDAV-Konfiguration steht in Konflikt mit einem anderen Konto ({{account}}). Verwenden Sie ein eigenes Unterverzeichnis, um Überschreibungen zu vermeiden.",
     "profile-conflict-vector-warning": "Die synchronisierte Vector-Search-Worker-URL steht in Konflikt mit einem anderen Konto ({{account}}). Verwenden Sie pro Konto eine eigene Worker-URL.",
-    "dismiss": "Schließen"
+    "dismiss": "Schließen",
+    "remove-account-confirm-action": "Konto entfernen"
   },
   "appShell": {
     "loading": "Wird geladen…",

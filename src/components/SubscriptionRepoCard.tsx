@@ -1,7 +1,7 @@
 import { getIntlLocale } from '../i18n/format';
 import { useT } from "../i18n/useT";
 import React, { useState, useMemo, useCallback } from 'react';
-import { Star, StarOff, ExternalLink, Bot, GitFork, Sparkles, BookOpen, TriangleAlert, FileText, Calendar } from 'lucide-react';
+import { Star, StarOff, ExternalLink, Bot, GitFork, Sparkles, BookOpen, FileText, Calendar } from 'lucide-react';
 import { getPlatformIcon as getSharedPlatformIcon } from './platformMeta';
 import type { DiscoveryRepo } from '../types';
 import { useAppStore } from '../store/useAppStore';
@@ -14,7 +14,7 @@ import { ReadmeModal } from './ReadmeModal';
 import { WeeklyIssueModal } from './WeeklyIssueModal';
 import { XTweetModal } from './XTweetModal';
 import { TelegramMessageModal } from './TelegramMessageModal';
-import { Modal } from './Modal';
+import { useDialog } from '../hooks/useDialog';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { Button } from './ui/button';
@@ -32,6 +32,7 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.m
   const githubToken = useAppStore(state => state.githubToken);
 
   const t = useT('releases');
+  const { confirm } = useDialog();
 
   // 「自动翻译仓库描述」：发现页卡片原始描述与 AI 总结同时展示，有描述即翻译；
   // 翻译中/失败/同语言时回退原文。
@@ -53,8 +54,6 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.m
   const isArchived = isArchivedFromActions ?? isArchivedRepository(repo) === true;
 
   const [readmeModalOpen, setReadmeModalOpen] = useState(false);
-  // 取消Star确认对话框状态（确认 UI 留 View；动作本体在 useDiscoveryRepoActions）
-  const [unstarConfirmOpen, setUnstarConfirmOpen] = useState(false);
   // 周刊频道："查看原贴"弹窗
   const [issueModalOpen, setIssueModalOpen] = useState(false);
   // X 推文频道："查看原贴"弹窗
@@ -90,18 +89,22 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.m
     return <Icon className="size-3" />;
   };
 
-  // 执行取消Star操作：确认 UI（自定义 Modal）留 View，动作本体在 hook。
-  const confirmUnstar = () => {
-    setUnstarConfirmOpen(false);
-    void executeUnstar();
-  };
-
-  // 处理添加/取消Star：已 Star 时打开自定义确认 Modal，否则执行添加
+  // 处理添加/取消Star：已 Star 时通过共享 ConfirmDialog 确认，否则执行添加
   const handleStar = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (!githubToken || isStarring || isArchived) return;
     if (isStarred) {
-      setUnstarConfirmOpen(true);
+      void confirm(
+        t('subscriptionRepoCard.confirm-unstar'),
+        t('subscriptionRepoCard.are-you-sure-you-want-to-unstar-v1-this-will-rem', { v1: repo.full_name }),
+        {
+          type: 'danger',
+          confirmText: t('subscriptionRepoCard.unstar'),
+          cancelText: t('subscriptionRepoCard.cancel'),
+        },
+      ).then((confirmed) => {
+        if (confirmed) void executeUnstar();
+      });
       return;
     }
     void star(onStar);
@@ -525,42 +528,6 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.m
         </div>
       </div>
     </div>
-
-    {/* Unstar Confirm Modal */}
-    <Modal
-      isOpen={unstarConfirmOpen}
-      onClose={() => {
-        setUnstarConfirmOpen(false);
-      }}
-      title={t('subscriptionRepoCard.confirm-unstar')}
-      maxWidth="max-w-sm"
-    >
-      <div className="space-y-4">
-        <div className="flex items-start gap-3">
-          <TriangleAlert className="mt-0.5 size-5 shrink-0 text-warning" />
-          <p className="text-label text-secondary">
-            {t('subscriptionRepoCard.are-you-sure-you-want-to-unstar-v1-this-will-rem', { v1: repo.full_name })}
-          </p>
-        </div>
-        <div className="flex justify-end gap-2 border-t border-subtle pt-3">
-          <Button
-            onClick={() => {
-              setUnstarConfirmOpen(false);
-            }}
-            variant="ghost"
-          >
-            {t('subscriptionRepoCard.cancel')}
-          </Button>
-          <Button
-            type="button"
-            variant="danger-solid"
-            onClick={confirmUnstar}
-          >
-            {t('subscriptionRepoCard.confirm-unstar-2')}
-          </Button>
-        </div>
-      </div>
-    </Modal>
 
     {/* README Modal */}
       <ReadmeModal

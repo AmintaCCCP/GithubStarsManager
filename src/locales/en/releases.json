@@ -171,7 +171,8 @@
     "batch-added-summary": "Added {{added}} repositories.",
     "batch-added-with-skipped": "Added {{added}} repositories ({{skipped}} duplicate, {{invalid}} invalid).",
     "batch-none-added-with-invalid": "No repositories added ({{skipped}} duplicate, {{invalid}} invalid).",
-    "batch-all-duplicates": "All {{skipped}} repositories are already in the list."
+    "batch-all-duplicates": "All {{skipped}} repositories are already in the list.",
+    "repository-removed": "Removed {{repo}} from release sources"
   },
   "releaseTimeline": {
     "filters": "Release filters",

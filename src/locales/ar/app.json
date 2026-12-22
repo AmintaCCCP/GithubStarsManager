@@ -549,7 +549,8 @@
   "useDialog": {
     "close": "إغلاق",
     "confirm": "تأكيد",
-    "cancel": "إلغاء"
+    "cancel": "إلغاء",
+    "undo": "تراجع"
   },
   "modal": {
     "unsaved-changes-title": "هل تريد تجاهل التغييرات غير المحفوظة؟",
@@ -1073,7 +1074,10 @@
     "event-store": "مخزن البيانات",
     "event-app": "التطبيق",
     "event-error": "خطأ",
-    "event-other": "أخرى"
+    "event-other": "أخرى",
+    "clear-logs-title": "مسح سجلات التشخيص",
+    "clear-logs-desc": "سيؤدي هذا إلى مسح سجلات التشخيص نهائيًا في النطاق المحدد. لا يمكن التراجع عن هذا الإجراء.",
+    "clear-logs-confirm": "مسح السجلات"
   },
   "generalPanel": {
     "general-settings": "الإعدادات العامة",
@@ -1665,7 +1669,8 @@
     "switch-to-profile": "التبديل إلى {{profile}}",
     "profile-conflict-webdav-warning": "تهيئة WebDAV المتزامنة تتعارض مع حساب آخر ({{account}}). استخدم مجلدًا فرعيًا منفصلًا لتجنب الكتابة فوق النسخ الاحتياطية.",
     "profile-conflict-vector-warning": "عنوان URL المتزامن لعامل البحث المتجهي يتعارض مع حساب آخر ({{account}}). استخدم عنوان URL مخصصًا للعامل لكل حساب.",
-    "dismiss": "إغلاق"
+    "dismiss": "إغلاق",
+    "remove-account-confirm-action": "إزالة الحساب"
   },
   "appShell": {
     "loading": "جارٍ التحميل…",

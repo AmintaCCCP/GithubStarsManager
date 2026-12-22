@@ -14,7 +14,8 @@
     "sync-from-backend": "Синхронизировать с серверной части",
     "syncing-from-backend-will-overwrite-local-data-c": "Синхронизация с серверной части перезапишет локальные данные. Продолжить?",
     "synced-from-backend-repos-v1-releases-v2-ai-conf": "Синхронизировано с серверной части: хранилище {{v1}}, выпуск {{v2}}, конфигурация AI {{v3}}, конфигурация WebDAV {{v4}}",
-    "webdav-sync-conflict-warning": "Синхронизированная конфигурация WebDAV конфликтует с аккаунтом {{account}}. Используйте отдельный подкаталог."
+    "webdav-sync-conflict-warning": "Синхронизированная конфигурация WebDAV конфликтует с аккаунтом {{account}}. Используйте отдельный подкаталог.",
+    "sync-and-overwrite": "Синхронизировать и перезаписать"
   },
   "useBackupActions": {
     "please-configure-and-activate-webdav-service-fir": "Сначала настройте и активируйте службу WebDAV.",
@@ -27,7 +28,8 @@
     "backup-file-is-empty-cannot-restore": "Содержимое файла резервной копии пусто и не может быть восстановлено.",
     "data-restored-from-backup-repositories-v1-releas": "Данные восстановлены из резервной копии: хранилище {{v1}}, выпуск {{v2}}, пользовательская классификация {{v3}}.",
     "restore-failed": "Восстановление не удалось",
-    "restoring-snapshot-will-overwrite-all-current-data": "Восстановление снимка «{{snapshot}}» перезапишет все текущие локальные данные. Продолжить?"
+    "restoring-snapshot-will-overwrite-all-current-data": "Восстановление снимка «{{snapshot}}» перезапишет все текущие локальные данные. Продолжить?",
+    "restore-and-overwrite": "Восстановить и перезаписать"
   },
   "useDesktopActions": {
     "load-failed": "Загрузка не удалась",
@@ -51,7 +53,8 @@
     "reset-mcp-token": "Сбросить токен MCP",
     "the-old-token-will-stop-working-immediately-upda": "После сброса старый Токен сразу становится недействительным, и конфигурацию Агента необходимо обновить. Продолжать?",
     "token-reset": "Токен сброшен",
-    "reset-failed": "Сбросить не удалось"
+    "reset-failed": "Сбросить не удалось",
+    "reset-token": "Сбросить токен"
   },
   "useNetworkActions": {
     "save-failed": "Сохранить не удалось"

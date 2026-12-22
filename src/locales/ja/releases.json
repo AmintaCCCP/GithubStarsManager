@@ -171,7 +171,8 @@
     "batch-added-summary": "{{added}} 件のリポジトリを追加しました。",
     "batch-added-with-skipped": "{{added}} 件のリポジトリを追加しました（重複 {{skipped}} 件、無効 {{invalid}} 件）。",
     "batch-none-added-with-invalid": "追加されたリポジトリはありません（重複 {{skipped}} 件、無効 {{invalid}} 件）。",
-    "batch-all-duplicates": "入力された {{skipped}} 件のリポジトリはすべて既にリストにあります。"
+    "batch-all-duplicates": "入力された {{skipped}} 件のリポジトリはすべて既にリストにあります。",
+    "repository-removed": "リリースソースから {{repo}} を削除しました"
   },
   "releaseTimeline": {
     "no-release-subscriptions": "リリースサブスクリプションなし",
@@ -288,7 +289,7 @@
     "view-original-channel-message": "チャンネルメッセージの元のテキストを表示する",
     "view-original-post": "元の投稿を見る",
     "open-on-github": "GitHub で開く",
-    "unstar": "キャンセルスター",
+    "unstar": "スターを解除",
     "add-star": "追加スター",
     "in-weekly": "毎週含まれる",
     "issue-weeklyissuenumber": "問題 {{weeklyIssueNumber}}",

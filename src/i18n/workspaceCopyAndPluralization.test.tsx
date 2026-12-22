@@ -26,6 +26,12 @@ vi.mock('../store/useAppStore', () => ({
 vi.mock('../hooks/useDialog', () => ({
   useDialog: () => ({
     toast: vi.fn(),
+    toastUndo: vi.fn(),
+    confirm: vi.fn(),
+  }),
+  useOptionalDialog: () => ({
+    toast: vi.fn(),
+    toastUndo: vi.fn(),
     confirm: vi.fn(),
   }),
 }));

@@ -68,7 +68,10 @@
     "update-auth": "Atualizar autenticação",
     "saved": "salvo",
     "save-auth": "Salvar autenticação",
-    "done": "Terminar"
+    "done": "Terminar",
+    "clear-cookies-title": "Limpar cookies de autenticação do X",
+    "clear-cookies-desc": "Limpar os cookies auth_token e ct0 salvos fará com que a busca de posts do X volte ao modo desconectado.",
+    "clear-cookies-confirm": "Limpar cookies"
   },
   "applyPluginActionResult": {
     "opened-in-browser": "Aberto no navegador",

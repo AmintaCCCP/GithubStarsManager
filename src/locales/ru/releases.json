@@ -171,7 +171,8 @@
     "batch-added-summary": "Добавлено репозиториев: {{added}}.",
     "batch-added-with-skipped": "Добавлено репозиториев: {{added}} (дубликатов: {{skipped}}, некорректных: {{invalid}}).",
     "batch-none-added-with-invalid": "Новые репозитории не добавлены (дубликатов: {{skipped}}, некорректных: {{invalid}}).",
-    "batch-all-duplicates": "Все указанные репозитории ({{skipped}}) уже есть в списке."
+    "batch-all-duplicates": "Все указанные репозитории ({{skipped}}) уже есть в списке.",
+    "repository-removed": "{{repo}} удалён из источников релизов"
   },
   "releaseTimeline": {
     "no-release-subscriptions": "Нет подписки на выпуск",
@@ -288,7 +289,7 @@
     "view-original-channel-message": "Посмотреть исходный текст сообщения канала",
     "view-original-post": "Посмотреть исходное сообщение",
     "open-on-github": "Открыть на GitHub",
-    "unstar": "ОтменаЗвезда",
+    "unstar": "Убрать звезду",
     "add-star": "ДобавитьСтар",
     "in-weekly": "Еженедельно включено",
     "issue-weeklyissuenumber": "Проблема {{weeklyIssueNumber}}",

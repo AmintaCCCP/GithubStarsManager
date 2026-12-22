@@ -238,6 +238,7 @@ describe('Modal unsaved-changes guard', () => {
     );
     const optionalDialogSpy = vi.spyOn(dialogHook, 'useOptionalDialog').mockReturnValue({
       toast: vi.fn(),
+      toastUndo: vi.fn(),
       confirm: confirmSpy,
     });
 

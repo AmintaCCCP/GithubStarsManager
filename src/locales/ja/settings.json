@@ -14,7 +14,8 @@
     "sync-from-backend": "バックエンドから同期する",
     "syncing-from-backend-will-overwrite-local-data-c": "バックエンドから同期するとローカル データが上書きされます。続行しますか?",
     "synced-from-backend-repos-v1-releases-v2-ai-conf": "バックエンドから同期: ウェアハウス {{v1}}、リリース {{v2}}、AI 構成 {{v3}}、WebDAV 構成 {{v4}}",
-    "webdav-sync-conflict-warning": "同期された WebDAV 設定がアカウント {{account}} と競合しています。バックアップの上書きを防ぐため別のサブディレクトリを使用してください。"
+    "webdav-sync-conflict-warning": "同期された WebDAV 設定がアカウント {{account}} と競合しています。バックアップの上書きを防ぐため別のサブディレクトリを使用してください。",
+    "sync-and-overwrite": "同期して上書き"
   },
   "useBackupActions": {
     "please-configure-and-activate-webdav-service-fir": "最初に WebDAV サービスを設定してアクティブ化してください。",
@@ -27,7 +28,8 @@
     "backup-file-is-empty-cannot-restore": "バックアップ ファイルの内容は空なので復元できません。",
     "data-restored-from-backup-repositories-v1-releas": "バックアップから復元されたデータ: ウェアハウス {{v1}}、リリース {{v2}}、カスタム分類 {{v3}}。",
     "restore-failed": "回復に失敗しました",
-    "restoring-snapshot-will-overwrite-all-current-data": "スナップショット「{{snapshot}}」を復元すると、現在のローカルデータがすべて上書きされます。続行しますか？"
+    "restoring-snapshot-will-overwrite-all-current-data": "スナップショット「{{snapshot}}」を復元すると、現在のローカルデータがすべて上書きされます。続行しますか？",
+    "restore-and-overwrite": "復元して上書き"
   },
   "useDesktopActions": {
     "load-failed": "読み込みに失敗しました",
@@ -51,7 +53,8 @@
     "reset-mcp-token": "MCPトークンをリセット",
     "the-old-token-will-stop-working-immediately-upda": "リセット後、古いトークンはすぐに無効になるため、エージェント構成を更新する必要があります。続く？",
     "token-reset": "トークンがリセットされました",
-    "reset-failed": "リセットに失敗しました"
+    "reset-failed": "リセットに失敗しました",
+    "reset-token": "トークンをリセット"
   },
   "useNetworkActions": {
     "save-failed": "保存に失敗しました"

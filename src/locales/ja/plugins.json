@@ -68,7 +68,10 @@
     "update-auth": "認証を更新する",
     "saved": "保存されました",
     "save-auth": "認証の保存",
-    "done": "仕上げる"
+    "done": "仕上げる",
+    "clear-cookies-title": "X 認証 Cookie を消去",
+    "clear-cookies-desc": "保存された auth_token と ct0 の Cookie を消去すると、X 投稿の取得は未ログインモードに戻ります。",
+    "clear-cookies-confirm": "Cookie を消去"
   },
   "applyPluginActionResult": {
     "opened-in-browser": "ブラウザで開いた状態",

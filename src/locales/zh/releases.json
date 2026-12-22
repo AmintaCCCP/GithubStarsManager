@@ -171,7 +171,8 @@
     "batch-added-summary": "已添加 {{added}} 个仓库。",
     "batch-added-with-skipped": "已添加 {{added}} 个仓库（跳过 {{skipped}} 个重复，{{invalid}} 条无效）。",
     "batch-none-added-with-invalid": "未添加新仓库（{{skipped}} 个重复，{{invalid}} 条无效）。",
-    "batch-all-duplicates": "所输入的 {{skipped}} 个仓库均已在列表中。"
+    "batch-all-duplicates": "所输入的 {{skipped}} 个仓库均已在列表中。",
+    "repository-removed": "已从 Release 来源移除 {{repo}}"
   },
   "releaseTimeline": {
     "no-release-subscriptions": "没有Release订阅",

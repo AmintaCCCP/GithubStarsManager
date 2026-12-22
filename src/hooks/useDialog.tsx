@@ -22,8 +22,21 @@ interface ConfirmState {
   type?: 'danger' | 'warning' | 'info';
 }
 
+export interface ToastUndoOptions {
+  duration?: number;
+  undoLabel?: string;
+  type?: ToastType;
+}
+
+const DEFAULT_UNDO_TOAST_DURATION_MS = 6000;
+
 interface DialogContextValue {
   toast: (message: string, type?: ToastType, options?: ToastOptions) => void;
+  toastUndo: (
+    message: string,
+    onUndo: () => void | Promise<void>,
+    options?: number | ToastUndoOptions,
+  ) => void;
   confirm: (title: string, message: string, options?: {
     confirmText?: string;
     cancelText?: string;
@@ -90,6 +103,28 @@ export const DialogProvider: React.FC<DialogProviderProps> = ({ children }) => {
     };
     setToasts((prev) => enqueueToast(prev, nextToast));
   }, []);
+
+  const toastUndo = useCallback((
+    message: string,
+    onUndo: () => void | Promise<void>,
+    options?: number | ToastUndoOptions,
+  ) => {
+    const resolvedOptions: ToastUndoOptions = typeof options === 'number'
+      ? { duration: options }
+      : (options ?? {});
+    let undone = false;
+    toast(message, resolvedOptions.type ?? 'success', {
+      duration: resolvedOptions.duration ?? DEFAULT_UNDO_TOAST_DURATION_MS,
+      action: {
+        label: resolvedOptions.undoLabel ?? t('useDialog.undo'),
+        onClick: () => {
+          if (undone) return;
+          undone = true;
+          void onUndo();
+        },
+      },
+    });
+  }, [t, toast]);
 
   const closeToast = useCallback((id: number) => {
     setToasts((prev) => prev.filter((item) => item.id !== id));
@@ -179,8 +214,9 @@ export const DialogProvider: React.FC<DialogProviderProps> = ({ children }) => {
 
   const value = useMemo<DialogContextValue>(() => ({
     toast,
+    toastUndo,
     confirm,
-  }), [toast, confirm]);
+  }), [toast, toastUndo, confirm]);
 
   const orderedToasts = useMemo(() => [...toasts].reverse(), [toasts]);
 

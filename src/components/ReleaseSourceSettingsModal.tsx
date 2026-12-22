@@ -143,7 +143,7 @@ const RepoListEditor: React.FC<RepoListEditorProps> = ({
   const addReleaseSourceRepository = useAppStore(state => state.addReleaseSourceRepository);
   const setReleaseSourceRepositories = useAppStore(state => state.setReleaseSourceRepositories);
   const removeReleaseSourceRepository = useAppStore(state => state.removeReleaseSourceRepository);
-  const { toast } = useDialog();
+  const { toast, toastUndo } = useDialog();
   const [input, setInput] = useState('');
   const validation = useFormValidation<'repos'>();
 
@@ -227,6 +227,16 @@ const RepoListEditor: React.FC<RepoListEditorProps> = ({
     );
   };
 
+  const handleRemove = (repo: CustomReleaseRepository) => {
+    removeReleaseSourceRepository(sourceId, repo.full_name);
+    toastUndo(
+      t('releaseSourceSettingsModal.repository-removed', { repo: repo.full_name }),
+      () => {
+        addReleaseSourceRepository(sourceId, repo);
+      },
+    );
+  };
+
   return (
     <div className="rounded-lg bg-raised p-4 shadow-elev-1">
       <div className="mb-3">
@@ -287,7 +297,7 @@ const RepoListEditor: React.FC<RepoListEditorProps> = ({
             type="button"
             variant="ghost"
             size="icon-sm"
-            onClick={() => removeReleaseSourceRepository(sourceId, repo.full_name)}
+            onClick={() => handleRemove(repo)}
             className="text-tertiary hover:bg-destructive-tint hover:text-destructive"
             title={t('releaseSourceSettingsModal.remove-repository')}
             aria-label={t('releaseSourceSettingsModal.remove-repository')}

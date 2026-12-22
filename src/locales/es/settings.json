@@ -14,7 +14,8 @@
     "sync-from-backend": "Sincronización desde el backend",
     "syncing-from-backend-will-overwrite-local-data-c": "La sincronización desde el backend sobrescribirá los datos locales. ¿Quieres continuar?",
     "synced-from-backend-repos-v1-releases-v2-ai-conf": "Sincronizado desde backend: Almacén {{v1}}, Versión {{v2}}, Configuración AI {{v3}}, Configuración WebDAV {{v4}}",
-    "webdav-sync-conflict-warning": "La configuración WebDAV sincronizada entra en conflicto con la cuenta {{account}}. Usa un subdirectorio separado."
+    "webdav-sync-conflict-warning": "La configuración WebDAV sincronizada entra en conflicto con la cuenta {{account}}. Usa un subdirectorio separado.",
+    "sync-and-overwrite": "Sincronizar y sobrescribir"
   },
   "useBackupActions": {
     "please-configure-and-activate-webdav-service-fir": "Primero configure y active el servicio WebDAV.",
@@ -27,7 +28,8 @@
     "backup-file-is-empty-cannot-restore": "El contenido del archivo de copia de seguridad está vacío y no se puede restaurar.",
     "data-restored-from-backup-repositories-v1-releas": "Datos restaurados desde la copia de seguridad: Almacén {{v1}}, Versión {{v2}}, Clasificación personalizada {{v3}}.",
     "restore-failed": "La recuperación falló",
-    "restoring-snapshot-will-overwrite-all-current-data": "Restaurar la instantánea «{{snapshot}}» sobrescribirá todos los datos locales actuales. ¿Continuar?"
+    "restoring-snapshot-will-overwrite-all-current-data": "Restaurar la instantánea «{{snapshot}}» sobrescribirá todos los datos locales actuales. ¿Continuar?",
+    "restore-and-overwrite": "Restaurar y sobrescribir"
   },
   "useDesktopActions": {
     "load-failed": "Error al cargar",
@@ -51,7 +53,8 @@
     "reset-mcp-token": "Restablecer token MCP",
     "the-old-token-will-stop-working-immediately-upda": "Después del reinicio, el token antiguo deja de ser válido inmediatamente y es necesario actualizar la configuración del agente. ¿Continuar?",
     "token-reset": "El token se ha restablecido",
-    "reset-failed": "Error al restablecer"
+    "reset-failed": "Error al restablecer",
+    "reset-token": "Restablecer token"
   },
   "useNetworkActions": {
     "save-failed": "Error al guardar"

@@ -549,7 +549,8 @@
   "useDialog": {
     "close": "關閉",
     "confirm": "確認",
-    "cancel": "取消"
+    "cancel": "取消",
+    "undo": "復原"
   },
   "modal": {
     "unsaved-changes-title": "捨棄未儲存的變更？",
@@ -1073,7 +1074,10 @@
     "event-store": "資料儲存",
     "event-app": "應用程式",
     "event-error": "錯誤",
-    "event-other": "其它"
+    "event-other": "其它",
+    "clear-logs-title": "清除診斷日誌",
+    "clear-logs-desc": "此操作將永久清除目前範圍內的診斷日誌，且無法復原。",
+    "clear-logs-confirm": "清除日誌"
   },
   "generalPanel": {
     "general-settings": "通用設定",
@@ -1665,7 +1669,8 @@
     "switch-to-profile": "切換至 {{profile}}",
     "profile-conflict-webdav-warning": "同步下來的 WebDAV 設定與其他帳戶（{{account}}）衝突，請改用獨立子目錄以避免覆蓋備份。",
     "profile-conflict-vector-warning": "同步下來的向量搜尋 Worker URL 與其他帳戶（{{account}}）衝突，請為不同帳戶使用獨立的 Worker URL。",
-    "dismiss": "關閉"
+    "dismiss": "關閉",
+    "remove-account-confirm-action": "移除帳號"
   },
   "appShell": {
     "loading": "載入中…",

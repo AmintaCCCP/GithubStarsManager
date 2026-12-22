@@ -171,7 +171,8 @@
     "batch-added-summary": "تمت إضافة المستودعات: {{added}}",
     "batch-added-with-skipped": "تمت إضافة المستودعات: {{added}} (مكرر: {{skipped}}، غير صالح: {{invalid}})",
     "batch-none-added-with-invalid": "لم تتم إضافة أي مستودعات ({{skipped}} مكرر، {{invalid}} غير صالح).",
-    "batch-all-duplicates": "المستودعات المكررة: {{skipped}}. جميعها موجودة بالفعل في القائمة."
+    "batch-all-duplicates": "المستودعات المكررة: {{skipped}}. جميعها موجودة بالفعل في القائمة.",
+    "repository-removed": "تمت إزالة {{repo}} من مصادر الإصدارات"
   },
   "releaseTimeline": {
     "filters": "مرشّحات الإصدارات",
@@ -288,7 +289,7 @@
     "view-original-channel-message": "عرض رسالة القناة الأصلية",
     "view-original-post": "عرض المنشور الأصلي",
     "open-on-github": "فتح على GitHub",
-    "unstar": "إزالة النجمة",
+    "unstar": "إلغاء النجمة",
     "add-star": "إضافة نجمة",
     "in-weekly": "في النشرة الأسبوعية",
     "issue-weeklyissuenumber": "العدد #{{weeklyIssueNumber}}",

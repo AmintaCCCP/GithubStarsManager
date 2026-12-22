@@ -18,7 +18,8 @@
     "invalid-format": "Das JSON enthält keine gültige Repository-Liste.",
     "cors": "Feed konnte nicht gelesen werden. Prüfen Sie URL und CORS-Einstellungen.",
     "unreadable": "Feed konnte nicht gelesen werden. Prüfen Sie URL, Verfügbarkeit und JSON-Format.",
-    "close": "Schließen"
+    "close": "Schließen",
+    "removed": "Feed „{{name}}“ entfernt"
   },
   "discoverySidebar": {
     "just-now": "Nur",

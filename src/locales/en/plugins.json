@@ -68,7 +68,10 @@
     "update-auth": "Update Auth",
     "saved": "Saved",
     "save-auth": "Save Auth",
-    "done": "Done"
+    "done": "Done",
+    "clear-cookies-title": "Clear X auth cookies",
+    "clear-cookies-desc": "Clearing saved auth_token and ct0 cookies will revert X Tweets fetching to signed-out mode.",
+    "clear-cookies-confirm": "Clear cookies"
   },
   "applyPluginActionResult": {
     "opened-in-browser": "Opened in browser",

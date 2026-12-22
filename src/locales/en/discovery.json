@@ -18,7 +18,8 @@
     "invalid-format": "The feed JSON does not contain a valid repository list.",
     "cors": "The feed could not be read. Check its URL and CORS settings.",
     "unreadable": "The feed could not be read. Check its URL, availability, and JSON format.",
-    "close": "Close"
+    "close": "Close",
+    "removed": "Removed feed \"{{name}}\""
   },
   "discoverySidebar": {
     "just-now": "Just now",

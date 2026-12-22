@@ -29,6 +29,7 @@ import { inferEventType, LogEventType } from '../../utils/logEventTypes';
 import { getNetworkEntries } from '../../services/fetchCapture';
 import { version as appVersion } from '../../../package.json';
 import { useAppStore } from '../../store/useAppStore';
+import { useDialog } from '../../hooks/useDialog';
 import { useDiagnosticBackendActions, DiagnosticScope } from '../../features/settings/hooks/useDiagnosticBackendActions';
 import { cn } from '../../lib/utils';
 import {
@@ -456,12 +457,19 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
 
 
   // Clear logs
+  const { confirm } = useDialog();
   const handleClear = useCallback(async () => {
+    const confirmed = await confirm(
+      t('diagnosticLogsPanel.clear-logs-title'),
+      t('diagnosticLogsPanel.clear-logs-desc'),
+      { type: 'danger', confirmText: t('diagnosticLogsPanel.clear-logs-confirm') },
+    );
+    if (!confirmed) return;
     if (selectedScope === 'frontend' || selectedScope === 'all') { logger.clear(); setEntries([]); }
     if ((selectedScope === 'backend' || selectedScope === 'all') && backendAvailable) {
       await clearBackend();
     }
-  }, [selectedScope, backendAvailable, clearBackend]);
+  }, [confirm, t, selectedScope, backendAvailable, clearBackend]);
 
   // Refresh
   const handleRefresh = useCallback(async () => {

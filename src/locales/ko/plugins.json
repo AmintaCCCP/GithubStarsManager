@@ -68,7 +68,10 @@
     "update-auth": "인증 업데이트",
     "saved": "저장됨",
     "save-auth": "인증 저장",
-    "done": "마치다"
+    "done": "마치다",
+    "clear-cookies-title": "X 인증 쿠키 지우기",
+    "clear-cookies-desc": "저장된 auth_token 및 ct0 쿠키를 지우면 X 게시물 가져오기가 로그아웃 모드로 돌아갑니다.",
+    "clear-cookies-confirm": "쿠키 지우기"
   },
   "applyPluginActionResult": {
     "opened-in-browser": "브라우저에서 열림",

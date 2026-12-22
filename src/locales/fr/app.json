@@ -549,7 +549,8 @@
   "useDialog": {
     "close": "fermeture",
     "confirm": "confirmer",
-    "cancel": "Annuler"
+    "cancel": "Annuler",
+    "undo": "Annuler"
   },
   "modal": {
     "unsaved-changes-title": "Ignorer les modifications non enregistrées ?",
@@ -1073,7 +1074,10 @@
     "event-store": "Stockage de données",
     "event-app": "Application",
     "event-error": "Erreur",
-    "event-other": "Autre"
+    "event-other": "Autre",
+    "clear-logs-title": "Effacer les journaux de diagnostic",
+    "clear-logs-desc": "Cette action effacera définitivement les journaux de diagnostic dans le périmètre sélectionné. Elle est irréversible.",
+    "clear-logs-confirm": "Effacer les journaux"
   },
   "generalPanel": {
     "general-settings": "Paramètres généraux",
@@ -1665,7 +1669,8 @@
     "switch-to-profile": "Passer à {{profile}}",
     "profile-conflict-webdav-warning": "La configuration WebDAV synchronisée est en conflit avec un autre compte ({{account}}). Utilisez un sous-répertoire distinct pour éviter d'écraser les sauvegardes.",
     "profile-conflict-vector-warning": "L'URL Worker de recherche vectorielle synchronisée est en conflit avec un autre compte ({{account}}). Utilisez une URL Worker dédiée par compte.",
-    "dismiss": "Fermer"
+    "dismiss": "Fermer",
+    "remove-account-confirm-action": "Supprimer le compte"
   },
   "appShell": {
     "loading": "Chargement…",

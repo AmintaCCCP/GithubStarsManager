@@ -14,7 +14,8 @@
     "sync-from-backend": "Synchronisation depuis le backend",
     "syncing-from-backend-will-overwrite-local-data-c": "La synchronisation depuis le backend écrasera les données locales. Voulez-vous continuer ?",
     "synced-from-backend-repos-v1-releases-v2-ai-conf": "Synchronisé depuis le backend : Warehouse {{v1}}, Release {{v2}}, Configuration AI {{v3}}, Configuration WebDAV {{v4}}",
-    "webdav-sync-conflict-warning": "La configuration WebDAV synchronisée est en conflit avec le compte {{account}}. Utilisez un sous-répertoire distinct."
+    "webdav-sync-conflict-warning": "La configuration WebDAV synchronisée est en conflit avec le compte {{account}}. Utilisez un sous-répertoire distinct.",
+    "sync-and-overwrite": "Synchroniser et écraser"
   },
   "useBackupActions": {
     "please-configure-and-activate-webdav-service-fir": "Veuillez d'abord configurer et activer le service WebDAV.",
@@ -27,7 +28,8 @@
     "backup-file-is-empty-cannot-restore": "Le contenu du fichier de sauvegarde est vide et ne peut pas être restauré.",
     "data-restored-from-backup-repositories-v1-releas": "Données restaurées à partir de la sauvegarde : entrepôt {{v1}}, version {{v2}}, classification personnalisée {{v3}}.",
     "restore-failed": "La récupération a échoué",
-    "restoring-snapshot-will-overwrite-all-current-data": "La restauration de l’instantané « {{snapshot}} » écrasera toutes vos données locales actuelles. Continuer ?"
+    "restoring-snapshot-will-overwrite-all-current-data": "La restauration de l’instantané « {{snapshot}} » écrasera toutes vos données locales actuelles. Continuer ?",
+    "restore-and-overwrite": "Restaurer et écraser"
   },
   "useDesktopActions": {
     "load-failed": "Le chargement a échoué",
@@ -51,7 +53,8 @@
     "reset-mcp-token": "Réinitialiser le jeton MCP",
     "the-old-token-will-stop-working-immediately-upda": "Après la réinitialisation, l'ancien jeton devient immédiatement invalide et la configuration de l'agent doit être mise à jour. Continuer?",
     "token-reset": "Le jeton a été réinitialisé",
-    "reset-failed": "Échec de la réinitialisation"
+    "reset-failed": "Échec de la réinitialisation",
+    "reset-token": "Réinitialiser le jeton"
   },
   "useNetworkActions": {
     "save-failed": "Échec de l'enregistrement"

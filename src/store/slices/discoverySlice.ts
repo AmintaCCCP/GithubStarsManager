@@ -23,6 +23,7 @@ export const createDiscoverySlice: AppStoreSlice<Pick<import('../types').AppActi
   | 'toggleDiscoveryChannel'
   | 'addExternalDiscoveryChannel'
   | 'removeExternalDiscoveryChannel'
+  | 'restoreExternalDiscoveryChannel'
   | 'setDiscoveryPlatform'
   | 'setDiscoveryLanguage'
   | 'setDiscoverySortBy'
@@ -166,6 +167,19 @@ export const createDiscoverySlice: AppStoreSlice<Pick<import('../types').AppActi
           ? discoveryChannels.find(channel => channel.enabled && isChannelScrapable(channel.id))?.id ?? 'trending'
           : state.selectedDiscoveryChannel,
       };
+    }),
+    restoreExternalDiscoveryChannel: (channel, index) => set(state => {
+      if (!isExternalDiscoveryChannelId(channel.id) || !channel.sourceUrl) return state;
+      if (state.discoveryChannels.some(existing => existing.id === channel.id || existing.sourceUrl === channel.sourceUrl)) {
+        return state;
+      }
+      const next = [...state.discoveryChannels];
+      if (typeof index === 'number' && index >= 0 && index <= next.length) {
+        next.splice(index, 0, channel);
+      } else {
+        next.push(channel);
+      }
+      return { discoveryChannels: next };
     }),
     setDiscoveryPlatform: (discoveryPlatform) => set({ discoveryPlatform }),
     setDiscoveryLanguage: (discoveryLanguage) => set({ discoveryLanguage }),

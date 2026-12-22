@@ -24,6 +24,7 @@ import type {
   AssetFilter,
   UpdateNotification,
   AnalysisProgress,
+  DiscoveryChannel,
   DiscoveryChannelId,
   DiscoveryHydrationState,
   DiscoveryRepo,
@@ -243,6 +244,7 @@ export interface AppActions {
   toggleDiscoveryChannel: (channelId: DiscoveryChannelId) => void;
   addExternalDiscoveryChannel: (name: string, sourceUrl: string, kind?: ExternalFeedKind) => DiscoveryChannelId | null;
   removeExternalDiscoveryChannel: (channelId: DiscoveryChannelId) => void;
+  restoreExternalDiscoveryChannel: (channel: DiscoveryChannel, index?: number) => void;
   setDiscoveryPlatform: (platform: DiscoveryPlatform) => void;
   setDiscoveryLanguage: (language: ProgrammingLanguage) => void;
   setDiscoverySortBy: (sortBy: SortBy) => void;

@@ -333,4 +333,45 @@ describe('DialogProvider bottom-right toast stack', () => {
     const viewport = document.querySelector('ol') as HTMLElement;
     expect(viewport.style.bottom).toBe('65px');
   });
+
+  it('toastUndo defaults to a 6000ms undo window and guards against duplicate Undo clicks', () => {
+    vi.useFakeTimers();
+    const onUndo = vi.fn();
+    const { api } = renderProvider();
+
+    act(() => {
+      api.toastUndo('Conversation deleted', onUndo);
+    });
+
+    // Still open at 5800ms (6000ms default window)
+    act(() => {
+      vi.advanceTimersByTime(5800);
+    });
+    const undoButton = screen.getByRole('button', { name: /undo|撤销/i });
+    expect(undoButton).toBeInTheDocument();
+
+    // Rapid double-click executes rollback only once
+    fireEvent.click(undoButton);
+    fireEvent.click(undoButton);
+    expect(onUndo).toHaveBeenCalledTimes(1);
+  });
+
+  it('toastUndo auto-dismisses after the 6000ms grace period', () => {
+    vi.useFakeTimers();
+    const { api } = renderProvider();
+
+    act(() => {
+      api.toastUndo('Feed removed', vi.fn());
+    });
+
+    act(() => {
+      vi.advanceTimersByTime(5800);
+    });
+    expect(screen.getByText('Feed removed')).toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(screen.queryByText('Feed removed')).not.toBeInTheDocument();
+  });
 });

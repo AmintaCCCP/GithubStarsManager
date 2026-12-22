@@ -185,7 +185,7 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
     const confirmed = await confirm(
       t('useBackendSettingsActions.sync-from-backend'),
       t('useBackendSettingsActions.syncing-from-backend-will-overwrite-local-data-c'),
-      { type: 'warning' },
+      { type: 'danger', confirmText: t('useBackendSettingsActions.sync-and-overwrite') },
     );
     if (!confirmed) return;
     setIsSyncingFromBackend(true);
