@@ -94,7 +94,6 @@ vi.mock('./components/SearchBar', () => ({ SearchBar: () => null }));
 vi.mock('./components/WorkspacePageHeader', () => ({ WorkspacePageHeader: () => null }));
 vi.mock('./components/DebugModeIndicator', () => ({ DebugModeIndicator: () => null }));
 vi.mock('./components/BackToTop', () => ({ BackToTop: () => null }));
-vi.mock('./components/SyncModeChoiceModal', () => ({ SyncModeChoiceModal: () => null }));
 vi.mock('./components/UpdateNotificationBanner', () => ({ UpdateNotificationBanner: () => null }));
 vi.mock('./components/ProfileStatusBanners', () => ({ ProfileStatusBanners: () => null }));
 vi.mock('./components/ListsPushIndicator', () => ({ ListsPushIndicator: () => null }));

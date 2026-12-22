@@ -337,7 +337,7 @@ const RepositoriesView = React.memo(({
           }`}
         />
       </div>
-      <div className={`workspace-content app-workspace-content flex flex-col !p-0 lg:!py-2 lg:!pr-2.5 lg:!pl-0 ${isMobile ? '!gap-0' : ''}`}>
+      <div className={`workspace-content app-workspace-content flex flex-col p-0! lg:py-2! lg:pr-2.5! lg:pl-0! ${isMobile ? 'gap-0!' : ''}`}>
         {isMobile ? (
           <>
             <div className="sticky top-[44px] z-30 border-b border-subtle bg-navigator/95 px-3 pt-1.5 pb-2 backdrop-blur-sm">

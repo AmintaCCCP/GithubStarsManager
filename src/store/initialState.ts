@@ -41,7 +41,6 @@ export const createInitialState = (): AppState => ({
       isSyncingStars: false,
       lastSync: null,
       syncMode: 'stars',
-      syncModeConfigured: false,
       listsPush: { isRunning: false, total: 0, done: 0, currentLabel: null, message: null, error: null },
       categoryListIdMap: {},
       analyzingRepositoryIds: new Set<number>(),
@@ -142,7 +141,6 @@ export const createInitialState = (): AppState => ({
       discoveryHasMore: { 'trending': false, 'hot-release': false, 'most-popular': false, 'topic': false, 'x-tweet': false, 'telegram': false, 'weekly': false, 'search': false, 'code-search': false },
       discoveryNextPage: { 'trending': 1, 'hot-release': 1, 'most-popular': 1, 'topic': 1, 'x-tweet': 1, 'telegram': 1, 'weekly': 1, 'search': 1, 'code-search': 1 },
       discoveryTotalCount: { 'trending': 0, 'hot-release': 0, 'most-popular': 0, 'topic': 0, 'x-tweet': 0, 'telegram': 0, 'weekly': 0, 'search': 0, 'code-search': 0 },
-      discoveryScrollPositions: { 'trending': 0, 'hot-release': 0, 'most-popular': 0, 'topic': 0, 'x-tweet': 0, 'telegram': 0, 'weekly': 0, 'search': 0, 'code-search': 0 },
   trendingTimeRange: 'weekly' as TrendingTimeRange,
       weeklyOnlyCollected: false,
       weeklySyncStatus: null,
@@ -156,7 +154,6 @@ export const createInitialState = (): AppState => ({
       // Subscription
       subscriptionRepos: { 'most-stars': [], 'most-forks': [], 'most-dev': [], 'trending': [] },
       subscriptionLastRefresh: { 'most-stars': null, 'most-forks': null, 'most-dev': null, 'trending': null },
-      subscriptionIsLoading: { 'most-stars': false, 'most-forks': false, 'most-dev': false, 'trending': false },
       subscriptionChannels: defaultSubscriptionChannels,
       headerMenuConfig: defaultHeaderMenuConfig,
 });

@@ -412,12 +412,12 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
             closeClassName="top-2 right-2 size-9"
           >
             <SheetHeader className="min-h-[48px] justify-center border-b border-subtle px-4 py-2.5 pr-12">
-              <SheetTitle className="app-side-title !text-label-lg !font-semibold">
+              <SheetTitle className="app-side-title text-label-lg! font-semibold!">
                 {t('categorySidebar.categories')}
               </SheetTitle>
             </SheetHeader>
             <ContextSidebarBody className="flex-1">
-              <section aria-label={t('categorySidebar.categories')} className="context-sidebar-section !p-0">
+              <section aria-label={t('categorySidebar.categories')} className="context-sidebar-section p-0!">
                 <div className="app-side-section">
                   <p className="app-section-label app-side-group-label text-label-sm font-medium text-tertiary">
                     {t('categorySidebar.quick-access')}
@@ -428,9 +428,9 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                       size="sm"
                       onClick={() => handleQuickAccess('all')}
                       aria-pressed={activeQuickAccess === 'all'}
-                      className={`app-side-item !min-h-9 !rounded-sm !font-normal justify-between text-left ${
+                      className={`app-side-item min-h-9! rounded-sm! font-normal! justify-between text-left ${
                         activeQuickAccess === 'all'
-                          ? '!bg-fill-selected !text-foreground'
+                          ? 'bg-fill-selected! text-foreground!'
                           : 'text-secondary hover:bg-fill-hover hover:text-foreground'
                       }`}
                     >
@@ -447,9 +447,9 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                       size="sm"
                       onClick={() => handleQuickAccess('subscribed')}
                       aria-pressed={activeQuickAccess === 'subscribed'}
-                      className={`app-side-item !min-h-9 !rounded-sm !font-normal justify-between text-left ${
+                      className={`app-side-item min-h-9! rounded-sm! font-normal! justify-between text-left ${
                         activeQuickAccess === 'subscribed'
-                          ? '!bg-fill-selected !text-foreground'
+                          ? 'bg-fill-selected! text-foreground!'
                           : 'text-secondary hover:bg-fill-hover hover:text-foreground'
                       }`}
                     >
@@ -466,9 +466,9 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                       size="sm"
                       onClick={() => handleQuickAccess('needs-review')}
                       aria-pressed={activeQuickAccess === 'needs-review'}
-                      className={`app-side-item !min-h-9 !rounded-sm !font-normal justify-between text-left ${
+                      className={`app-side-item min-h-9! rounded-sm! font-normal! justify-between text-left ${
                         activeQuickAccess === 'needs-review'
-                          ? '!bg-fill-selected !text-foreground'
+                          ? 'bg-fill-selected! text-foreground!'
                           : 'text-secondary hover:bg-fill-hover hover:text-foreground'
                       }`}
                     >
@@ -520,9 +520,9 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                           variant="ghost"
                           onClick={() => handleCategoryClick(category.id)}
                           size="sm"
-                          className={`app-side-item relative !min-h-9 w-full !rounded-sm !font-normal justify-between text-left ${
+                          className={`app-side-item relative min-h-9! w-full rounded-sm! font-normal! justify-between text-left ${
                             isSelected
-                              ? '!bg-fill-selected !text-foreground'
+                              ? 'bg-fill-selected! text-foreground!'
                               : 'text-secondary hover:bg-fill-hover hover:text-foreground'
                           }`}
                           aria-pressed={isSelected}
@@ -577,14 +577,14 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
     <aside data-context-sidebar="repositories" aria-label={t('categorySidebar.categories')} className="w-full lg:w-auto lg:self-stretch">
       <div className="app-category-sidebar-shell relative flex shrink-0">
           <div className="linear-sidebar relative w-(--app-sidebar-width) overflow-visible">
-            <div className="context-sidebar-head !min-h-[44px] !px-gutter !pt-3 !pb-1.5">
-              <h2 className="app-side-title !text-label-lg !font-semibold">
+            <div className="context-sidebar-head min-h-[44px]! px-gutter! pt-3! pb-1.5!">
+              <h2 className="app-side-title text-label-lg! font-semibold!">
                 {t('categorySidebar.categories')}
               </h2>
             </div>
 
             <ContextSidebarBody>
-              <section className="app-side-section !pt-1" aria-label={t('categorySidebar.quick-access')}>
+              <section className="app-side-section pt-1!" aria-label={t('categorySidebar.quick-access')}>
                 <p className="app-section-label app-side-group-label text-label-sm font-medium text-tertiary">
                   {t('categorySidebar.quick-access')}
                 </p>
@@ -604,11 +604,11 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                       const allCategory = allCategories.find((category) => category.id === 'all');
                       if (allCategory) void handleDropOnCategory(event, allCategory);
                     }}
-                    className={`app-side-item !h-row-sidebar !rounded-sm !font-normal justify-between ${
+                    className={`app-side-item h-row-sidebar! rounded-sm! font-normal! justify-between ${
                       isRepoDragging
-                        ? '!bg-warning-tint !text-warning'
+                        ? 'bg-warning-tint! text-warning!'
                         : activeQuickAccess === 'all'
-                          ? '!bg-fill-selected !text-foreground'
+                          ? 'bg-fill-selected! text-foreground!'
                           : 'text-secondary hover:bg-fill-hover hover:text-foreground'
                     }`}
                     title={isRepoDragging ? t('categorySidebar.drop-here-to-remove-category') : undefined}
@@ -625,9 +625,9 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                     variant="ghost"
                     onClick={() => handleQuickAccess('subscribed')}
                     aria-pressed={activeQuickAccess === 'subscribed'}
-                    className={`app-side-item !h-row-sidebar !rounded-sm !font-normal justify-between ${
+                    className={`app-side-item h-row-sidebar! rounded-sm! font-normal! justify-between ${
                       activeQuickAccess === 'subscribed'
-                        ? '!bg-fill-selected !text-foreground'
+                        ? 'bg-fill-selected! text-foreground!'
                         : 'text-secondary hover:bg-fill-hover hover:text-foreground'
                     }`}
                   >
@@ -643,9 +643,9 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                     variant="ghost"
                     onClick={() => handleQuickAccess('needs-review')}
                     aria-pressed={activeQuickAccess === 'needs-review'}
-                    className={`app-side-item !h-row-sidebar !rounded-sm !font-normal justify-between ${
+                    className={`app-side-item h-row-sidebar! rounded-sm! font-normal! justify-between ${
                       activeQuickAccess === 'needs-review'
-                        ? '!bg-fill-selected !text-foreground'
+                        ? 'bg-fill-selected! text-foreground!'
                         : 'text-secondary hover:bg-fill-hover hover:text-foreground'
                     }`}
                   >
@@ -662,7 +662,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
 
               <div className="mx-2 my-1 h-px bg-separator" />
 
-              <section className="app-side-section !mt-1" aria-label={t('categorySidebar.category-group')}>
+              <section className="app-side-section mt-1!" aria-label={t('categorySidebar.category-group')}>
                 <div className="app-collection-row">
                   <div className="flex items-center gap-1.5">
                     <span className="app-section-label text-label-sm font-medium text-tertiary">
@@ -715,11 +715,11 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                             onClick={() => handleCategoryClick(category.id)}
                             aria-pressed={isSelected}
                             size="sm"
-                            className={`app-side-item flex w-full !h-row-sidebar !rounded-sm !font-normal items-center justify-between pr-2 text-left ${
+                            className={`app-side-item flex w-full h-row-sidebar! rounded-sm! font-normal! items-center justify-between pr-2 text-left ${
                               isDragTarget
-                                ? '!bg-success-tint !text-status-green ring-1 ring-status-green/30'
+                                ? 'bg-success-tint! text-status-green! ring-1 ring-status-green/30'
                                 : isSelected
-                                  ? '!bg-fill-selected !text-foreground'
+                                  ? 'bg-fill-selected! text-foreground!'
                                   : 'text-secondary hover:bg-fill-hover hover:text-foreground'
                             }`}
                             title={t('categorySidebar.drag-hint', { name: category.name })}
@@ -735,7 +735,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                             {(count > 0 || isDragTarget) && (
                               <span
                                 className={`app-side-count ml-auto flex shrink-0 justify-center tabular-nums transition-opacity duration-micro ease-out-subtle group-hover:opacity-0 group-focus-within:opacity-0 ${
-                                  isDragTarget ? '!text-status-green' : ''
+                                  isDragTarget ? 'text-status-green!' : ''
                                 }`}
                               >
                                 {count}

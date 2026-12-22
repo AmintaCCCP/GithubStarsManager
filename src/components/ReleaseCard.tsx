@@ -226,7 +226,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(({
     <div
       onClick={() => onMarkAsRead(release.id)}
       className={`release-card ui-card transition-[color,background-color,border-color,box-shadow] duration-micro ease-out-subtle hover:duration-instant cursor-pointer ${
-        isAnyExpanded ? 'is-expanded !bg-raised hover:!bg-raised' : ''
+        isAnyExpanded ? 'is-expanded bg-raised! hover:bg-raised!' : ''
       }`}
     >
       {/* 头部区域 - 仅显示元信息，不可点击展开 */}
@@ -515,7 +515,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(({
                           handleRpcDownload(link);
                         }}
                         disabled={isDownloading}
-                        className={`!h-auto min-h-[42px] flex items-center justify-between gap-3 rounded-none px-3 py-2.5 w-full text-left font-normal hover:bg-fill-hover disabled:opacity-60 ${
+                        className={`h-auto! min-h-[42px] flex items-center justify-between gap-3 rounded-none px-3 py-2.5 w-full text-left font-normal hover:bg-fill-hover disabled:opacity-60 ${
                           link.isSourceCode ? 'bg-sunken/60' : ''
                         }`}
                       >

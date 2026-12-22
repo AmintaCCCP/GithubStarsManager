@@ -639,7 +639,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
 
         {/* Optional preset swatches grid */}
         {presets && presets.length > 0 && (
-          <div className="grid grid-cols-8 gap-2 border-t border-[var(--border-subtle)] pt-2.5">
+          <div className="grid grid-cols-8 gap-2 border-t border-(--border-subtle) pt-2.5">
             {presets.map((preset, index) => {
               const presetHex = normalizeHex(preset.hex) ?? DEFAULT_FALLBACK_HEX;
               const isSelected = normalizedValue === presetHex;

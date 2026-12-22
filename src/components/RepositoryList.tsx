@@ -120,7 +120,6 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     isSyncingStars,
     syncMode,
     setSyncMode,
-    setSyncModeConfigured,
   } = useAppStore(useShallow((state) => ({
     language: state.language,
     customCategories: state.customCategories,
@@ -136,7 +135,6 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     isSyncingStars: state.isSyncingStars,
     syncMode: state.syncMode,
     setSyncMode: state.setSyncMode,
-    setSyncModeConfigured: state.setSyncModeConfigured,
   })));
   const fallbackAIConfigStatus = useAIConfigStatus();
   const { syncStars } = useSearchActions();
@@ -766,7 +764,6 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
                 size="lg"
                 disabled={isSyncingStars}
                 onClick={() => {
-                  setSyncModeConfigured?.(true);
                   void syncStars(activeSyncMode === 'stars-and-lists' ? 'stars-and-lists' : 'stars-only');
                 }}
                 className="gap-2 px-4"

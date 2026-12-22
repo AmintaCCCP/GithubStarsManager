@@ -567,7 +567,6 @@ export interface AccountWorkspace {
   defaultCategoryOverrides: Record<string, Partial<Category>>;
   categoryListIdMap: Record<string, string>;
   syncMode: SyncMode;
-  syncModeConfigured: boolean;
 }
 
 export interface AppState {
@@ -736,7 +735,6 @@ export interface AppState {
   discoveryHasMore: Record<DiscoveryChannelId, boolean>;
   discoveryNextPage: Record<DiscoveryChannelId, number>;
   discoveryTotalCount: Record<DiscoveryChannelId, number>;
-  discoveryScrollPositions: Record<DiscoveryChannelId, number>;
   trendingTimeRange: TrendingTimeRange;
   /**
    * Trending 快照历史（开发守则 §7）：本地记录每次看到的榜单，用于算排名变化、首次上榜与
@@ -766,13 +764,10 @@ export interface AppState {
   // Subscription
   subscriptionRepos: Record<string, SubscriptionRepo[]>;
   subscriptionLastRefresh: Record<string, string | null>;
-  subscriptionIsLoading: Record<string, boolean>;
   subscriptionChannels: SubscriptionChannel[];
 
   // GitHub Lists 同步模式：仅星标 / 星标及 list
   syncMode: SyncMode;
-  /** 用户是否已明确选择过同步模式（首次登录弹窗后置为 true） */
-  syncModeConfigured: boolean;
 
   // GitHub Lists 回写进度（会话级，不持久化）
   listsPush: ListsPushState;

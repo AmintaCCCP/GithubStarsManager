@@ -192,7 +192,7 @@ export const AssetFilterManager: React.FC<AssetFilterManagerProps> = ({
                 </span>
               </span>
             </Button>
-            <div className="app-side-row-actions ml-auto shrink-0 [inset-inline-start:auto] [inset-inline-end:0.375rem] !bg-transparent">
+            <div className="app-side-row-actions ml-auto shrink-0 [inset-inline-start:auto] [inset-inline-end:0.375rem] bg-transparent!">
               <span title={t('assetFilterManager.builtin-locked')}>
                 <Lock className="size-3.5 text-tertiary" aria-hidden="true" />
               </span>
@@ -220,7 +220,7 @@ export const AssetFilterManager: React.FC<AssetFilterManagerProps> = ({
                   <span className="truncate">{filter.name}</span>
                 </span>
               </Button>
-              <div className="app-side-row-actions ml-auto shrink-0 [inset-inline-start:auto] [inset-inline-end:0.375rem] !bg-transparent">
+              <div className="app-side-row-actions ml-auto shrink-0 [inset-inline-start:auto] [inset-inline-end:0.375rem] bg-transparent!">
                 <Button
                   variant="ghost"
                   onClick={() => handleEditFilter(filter)}

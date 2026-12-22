@@ -27,7 +27,7 @@ export const AppShellSkeleton: React.FC<{ label: string; className?: string }> =
   >
     <span className="sr-only">{label}</span>
     {/* Top header shell */}
-    <div className="flex h-[var(--app-header-height)] shrink-0 items-center justify-between border-b border-subtle px-4">
+    <div className="flex h-(--app-header-height) shrink-0 items-center justify-between border-b border-subtle px-4">
       <div className="flex items-center gap-6">
         <div className="flex items-center gap-2">
           <Skeleton className="size-6 rounded-md" />
@@ -49,7 +49,7 @@ export const AppShellSkeleton: React.FC<{ label: string; className?: string }> =
     {/* Main workspace shell */}
     <div className="flex flex-1 min-h-0">
       {/* Sidebar */}
-      <aside className="hidden lg:flex w-[var(--app-sidebar-width)] shrink-0 flex-col gap-3 border-r border-subtle p-3">
+      <aside className="hidden lg:flex w-(--app-sidebar-width) shrink-0 flex-col gap-3 border-r border-subtle p-3">
         <Skeleton className="h-3.5 w-24" />
         <div className="flex flex-col gap-1.5">
           <Skeleton className="h-7 w-full rounded-md" />

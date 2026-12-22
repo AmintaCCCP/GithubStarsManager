@@ -62,6 +62,9 @@ export const normalizePersistedState = (
     forkViewMode: _legacyForkViewMode,
     forkSelectedFilters: _legacyForkSelectedFilters,
     forkExpandedRepositories: _legacyForkExpandedRepositories,
+    discoveryScrollPositions: _legacyDiscoveryScrollPositions,
+    subscriptionIsLoading: _legacySubscriptionIsLoading,
+    syncModeConfigured: _legacySyncModeConfigured,
     ...persistedRest
   } = safePersisted as PersistedAppState & {
     theme?: unknown;
@@ -69,10 +72,16 @@ export const normalizePersistedState = (
     forkViewMode?: unknown;
     forkSelectedFilters?: unknown;
     forkExpandedRepositories?: unknown;
+    discoveryScrollPositions?: unknown;
+    subscriptionIsLoading?: unknown;
+    syncModeConfigured?: unknown;
   };
   void _legacyForkViewMode;
   void _legacyForkSelectedFilters;
   void _legacyForkExpandedRepositories;
+  void _legacyDiscoveryScrollPositions;
+  void _legacySubscriptionIsLoading;
+  void _legacySyncModeConfigured;
   const resolvedLegacyTheme = legacyTheme === 'light' || legacyTheme === 'dark' ? legacyTheme : null;
   const themeMode: AppStoreState['themeMode'] =
     safePersisted.themeMode === 'light' || safePersisted.themeMode === 'dark' || safePersisted.themeMode === 'system'
@@ -198,7 +207,6 @@ export const normalizePersistedState = (
     releaseExpandedRepositories: normalizeNumberSet(safePersisted.releaseExpandedRepositories),
     includePreRelease,
     syncMode: safePersisted.syncMode === 'stars-and-lists' ? 'stars-and-lists' : 'stars',
-    syncModeConfigured: safePersisted.syncModeConfigured === true,
     // 分类 id → GitHub List id 映射：仅保留字符串键值对，防止损坏数据污染状态
     categoryListIdMap: safePersisted.categoryListIdMap
       && typeof safePersisted.categoryListIdMap === 'object'
@@ -297,8 +305,6 @@ export const normalizePersistedState = (
     discoveryHydrationState: { 'trending': null, 'hot-release': null, 'most-popular': null, 'topic': null, 'x-tweet': null, 'telegram': null, 'weekly': null, 'search': null, 'code-search': null },
     discoveryHasMore: { 'trending': false, 'hot-release': false, 'most-popular': false, 'topic': false, 'x-tweet': false, 'telegram': false, 'weekly': false, 'search': false, 'code-search': false },
     discoveryNextPage: { 'trending': 1, 'hot-release': 1, 'most-popular': 1, 'topic': 1, 'x-tweet': 1, 'telegram': 1, 'weekly': 1, 'search': 1, 'code-search': 1 },
-    // discoveryScrollPositions 不持久化，始终重置为 0
-    discoveryScrollPositions: { 'trending': 0, 'hot-release': 0, 'most-popular': 0, 'topic': 0, 'x-tweet': 0, 'telegram': 0, 'weekly': 0, 'search': 0, 'code-search': 0 },
   trendingTimeRange: 'weekly' as TrendingTimeRange,
     xTweetFollows: normalizeXTweetFollows(safePersisted.xTweetFollows),
     // xTweetAuth 仅由桌面端 safeStorage 安全加密存储（Web 模式仅在内存），debouncedPersistStorage 不将其写入快照（CWE-922）。
@@ -323,13 +329,6 @@ export const normalizePersistedState = (
       'most-dev': null,
       'trending': null,
       ...((safePersisted as Record<string, unknown>).subscriptionLastRefresh as Record<string, unknown> || {}),
-    },
-    subscriptionIsLoading: {
-      'most-stars': false,
-      'most-forks': false,
-      'most-dev': false,
-      'trending': false,
-      ...((safePersisted as Record<string, unknown>).subscriptionIsLoading as Record<string, unknown> || {}),
     },
     // 确保 subscriptionChannels 包含 trending，且所有频道都有 nameEn（兼容旧数据）
     subscriptionChannels: (() => {

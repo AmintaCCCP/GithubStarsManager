@@ -131,7 +131,6 @@ sortOrder: state.gistSearchFilters.sortOrder,
 
   // 持久化同步范围配置（GitHub Lists 同步）
   syncMode: state.syncMode,
-  syncModeConfigured: state.syncModeConfigured,
   // 持久化分类 → GitHub List 映射（跨语言稳定身份）
   categoryListIdMap: state.categoryListIdMap,
 
@@ -336,10 +335,6 @@ state.discoverySortOrder = 'Descending';
   if (state) {
 (state as Record<string, unknown>).discoveryIsLoading = {
 'trending': false, 'hot-release': false, 'most-popular': false, 'topic': false, 'x-tweet': false, 'telegram': false, 'weekly': false, 'search': false, 'code-search': false,
-};
-// discoveryScrollPositions 同样不应持久化，重置以避免 stale 滚动位置
-(state as Record<string, unknown>).discoveryScrollPositions = {
-'trending': 0, 'hot-release': 0, 'most-popular': 0, 'topic': 0, 'x-tweet': 0, 'telegram': 0, 'weekly': 0, 'search': 0, 'code-search': 0,
 };
   }
 

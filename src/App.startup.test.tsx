@@ -119,7 +119,6 @@ vi.mock('./components/GistView', () => {
 });
 vi.mock('./components/BackToTop', () => ({ BackToTop: () => null }));
 vi.mock('./components/ErrorBoundary', () => ({ ErrorBoundary: ({ children }: { children: unknown }) => children }));
-vi.mock('./components/SyncModeChoiceModal', () => ({ SyncModeChoiceModal: () => null }));
 vi.mock('./components/UpdateNotificationBanner', () => ({ UpdateNotificationBanner: () => null }));
 vi.mock('./components/ListsPushIndicator', () => ({ ListsPushIndicator: () => null }));
 

@@ -117,7 +117,7 @@ export const CitationBadge = ({ target, index }: CitationBadgeProps) => {
           </span>
         </div>
         {evidence.refSha && <p className="mt-1 font-mono text-[0.7rem] text-muted-foreground">{evidence.refSha.slice(0, 12)}</p>}
-        <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded bg-muted/40 p-2 text-xs leading-5 text-foreground [&_.hljs]:bg-transparent [&_.hljs]:p-0">
+        <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap wrap-break-word rounded bg-muted/40 p-2 text-xs leading-5 text-foreground [&_.hljs]:bg-transparent [&_.hljs]:p-0">
           <code className="hljs" dangerouslySetInnerHTML={highlightedHtml ? { __html: highlightedHtml } : undefined}>
             {highlightedHtml ? undefined : previewText}
           </code>

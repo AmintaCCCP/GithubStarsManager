@@ -100,7 +100,7 @@ const FieldHint: React.FC<{ text: string }> = ({ text }) => (
         <CircleHelp className="size-3.5" aria-hidden="true" />
       </button>
     </TooltipTrigger>
-    <TooltipContent side="top" className="max-w-72 whitespace-normal break-words text-left">
+    <TooltipContent side="top" className="max-w-72 whitespace-normal wrap-break-word text-left">
       {text}
     </TooltipContent>
   </Tooltip>

@@ -942,7 +942,7 @@ export const ReleaseTimeline: React.FC = () => {
   );
 
   const releaseToolbar = (
-    <div className="ui-toolbar app-page-toolbar app-release-toolbar !mt-3">
+    <div className="ui-toolbar app-page-toolbar app-release-toolbar mt-3!">
       <div className="app-release-search-row">
         <div className="relative app-release-search-field">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-tertiary" />
@@ -1069,7 +1069,7 @@ export const ReleaseTimeline: React.FC = () => {
           >
             <SelectTrigger
               aria-label={t('releaseTimeline.view-mode')}
-              className="!h-9 min-h-9 w-auto min-w-[132px] max-w-[172px] px-2.5 text-label"
+              className="h-9! min-h-9 w-auto min-w-[132px] max-w-[172px] px-2.5 text-label"
             >
               <SelectValue />
             </SelectTrigger>
@@ -1409,7 +1409,7 @@ export const ReleaseTimeline: React.FC = () => {
       >
         <SheetHeader className="min-h-[48px] justify-center border-b border-subtle px-4 py-2.5 pr-12">
           <p className="app-side-eyebrow">{t('releaseTimeline.inbox-label')}</p>
-          <SheetTitle className="app-side-title !text-label-lg !font-semibold">
+          <SheetTitle className="app-side-title text-label-lg! font-semibold!">
             {t('releaseTimeline.filters')}
           </SheetTitle>
         </SheetHeader>
@@ -1475,7 +1475,7 @@ export const ReleaseTimeline: React.FC = () => {
       <>
         <div className="route-workspace">
           {releaseContextSidebar}
-          <div className={`workspace-content app-workspace-content ${isMobile ? '!gap-0 !p-0' : ''}`}>
+          <div className={`workspace-content app-workspace-content ${isMobile ? 'gap-0! p-0!' : ''}`}>
             {isMobile ? mobileReleaseStickyHeader : (
               <>
                 <WorkspacePageHeader
@@ -1550,7 +1550,7 @@ export const ReleaseTimeline: React.FC = () => {
     <>
       <div className="route-workspace">
         {releaseContextSidebar}
-        <div className={`workspace-content app-workspace-content ${isMobile ? '!gap-0 !p-0' : ''}`}>
+        <div className={`workspace-content app-workspace-content ${isMobile ? 'gap-0! p-0!' : ''}`}>
           {isMobile && mobileReleaseStickyHeader}
           <div className={isMobile ? 'w-full px-3 pt-2.5 pb-4' : 'w-full'}>
       {/* Header */}
@@ -1754,7 +1754,7 @@ export const ReleaseTimeline: React.FC = () => {
                   onClick={() => toggleReleaseExpandedRepository(repository.id)}
                   aria-expanded={isExpanded}
                   aria-controls={`release-group-${repository.id}`}
-                  className="!h-auto w-full flex items-center justify-between rounded-none px-3.5 py-2.5 font-normal hover:bg-fill-hover"
+                  className="h-auto! w-full flex items-center justify-between rounded-none px-3.5 py-2.5 font-normal hover:bg-fill-hover"
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
                     <span className="app-unread-marker-slot" aria-hidden="true">

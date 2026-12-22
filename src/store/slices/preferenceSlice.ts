@@ -17,7 +17,6 @@ export const createPreferenceSlice: AppStoreSlice<Pick<import('../types').AppAct
   | 'setLanguage'
   | 'setTranslationEngine'
   | 'setAutoTranslateRepoDescription'
-  | 'setSidebarCollapsed'
   | 'setReadmeModalOpen'
   | 'setHeaderMenuConfig'
   | 'setHasHydrated'
@@ -63,7 +62,6 @@ export const createPreferenceSlice: AppStoreSlice<Pick<import('../types').AppAct
       setLanguage: (language) => set({ language }),
       setTranslationEngine: (translationEngine) => set({ translationEngine }),
       setAutoTranslateRepoDescription: (autoTranslateRepoDescription) => set({ autoTranslateRepoDescription }),
-      setSidebarCollapsed: (isSidebarCollapsed) => set({ isSidebarCollapsed }),
       setReadmeModalOpen: (readmeModalOpen) => set({ readmeModalOpen }),
       setHeaderMenuConfig: (config) => set({
         headerMenuConfig: config.map(item =>

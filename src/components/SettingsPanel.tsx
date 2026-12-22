@@ -331,7 +331,7 @@ const MobileSettingsNav: React.FC<MobileSettingsNavProps> = ({
           </DropdownMenuTrigger>
           <DropdownMenuContent
             align="start"
-            className="w-[var(--radix-dropdown-menu-trigger-width)] max-h-[70vh] overflow-y-auto"
+            className="w-(--radix-dropdown-menu-trigger-width) max-h-[70vh] overflow-y-auto"
           >
             {groups.map((group, groupIndex) => (
               <React.Fragment key={group.id}>
@@ -1229,7 +1229,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         <aside
           data-context-sidebar="settings"
           aria-label={t('settingsPanel.settings')}
-          className="context-sidebar hidden w-(--app-sidebar-width) flex-shrink-0 bg-navigator lg:flex"
+          className="context-sidebar hidden w-(--app-sidebar-width) shrink-0 bg-navigator lg:flex"
         >
           <div className="context-sidebar-head h-12 shrink-0 px-4">
             <h2 className="app-side-title">{t('settingsPanel.settings')}</h2>

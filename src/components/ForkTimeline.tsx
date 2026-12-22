@@ -375,7 +375,7 @@ export const ForkTimeline: React.FC = () => {
       />
 
         {/* Search Bar */}
-        <div className="ui-toolbar app-page-toolbar app-fork-search !mt-3 mb-3">
+        <div className="ui-toolbar app-page-toolbar app-fork-search mt-3! mb-3">
           <div className="flex min-w-0 items-center gap-2">
             <div className="relative min-w-0 flex-1">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-tertiary" />

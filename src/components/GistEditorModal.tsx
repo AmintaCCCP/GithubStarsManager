@@ -277,7 +277,7 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({ gist, isOpen, 
                 <AlertTitle>
                   {gist ? t('gistEditorModal.failed-to-update-gist') : t('gistEditorModal.failed-to-create-gist')}
                 </AlertTitle>
-                <AlertDescription className="text-label-sm text-secondary break-words">
+                <AlertDescription className="text-label-sm text-secondary wrap-break-word">
                   {submitError}
                 </AlertDescription>
               </div>
