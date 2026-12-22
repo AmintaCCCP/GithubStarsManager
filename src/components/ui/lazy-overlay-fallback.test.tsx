@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { KeepAliveViewActiveContext } from '../../hooks/useKeepAliveViewActive';
 import { LazyOverlayFallback } from './lazy-overlay-fallback';
 
 describe('LazyOverlayFallback', () => {
@@ -79,4 +80,51 @@ describe('LazyOverlayFallback', () => {
     expect(onClose).not.toHaveBeenCalled();
     dialog.remove();
   });
+
+  it.each(['dialog', 'sheet'] as const)(
+    'suspends %s variant when KeepAliveViewActiveContext becomes false without calling onClose and reopens on return',
+    (variant) => {
+      const onClose = vi.fn();
+
+      const { rerender } = render(
+        <KeepAliveViewActiveContext.Provider value={true}>
+          <LazyOverlayFallback
+            variant={variant}
+            title={`Loading ${variant}…`}
+            closeLabel="Close"
+            onClose={onClose}
+          />
+        </KeepAliveViewActiveContext.Provider>,
+      );
+
+      expect(screen.getByRole('dialog', { name: `Loading ${variant}…` })).toBeInTheDocument();
+
+      rerender(
+        <KeepAliveViewActiveContext.Provider value={false}>
+          <LazyOverlayFallback
+            variant={variant}
+            title={`Loading ${variant}…`}
+            closeLabel="Close"
+            onClose={onClose}
+          />
+        </KeepAliveViewActiveContext.Provider>,
+      );
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(onClose).not.toHaveBeenCalled();
+
+      rerender(
+        <KeepAliveViewActiveContext.Provider value={true}>
+          <LazyOverlayFallback
+            variant={variant}
+            title={`Loading ${variant}…`}
+            closeLabel="Close"
+            onClose={onClose}
+          />
+        </KeepAliveViewActiveContext.Provider>,
+      );
+
+      expect(screen.getByRole('dialog', { name: `Loading ${variant}…` })).toBeInTheDocument();
+    },
+  );
 });
