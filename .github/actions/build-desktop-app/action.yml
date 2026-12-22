@@ -22,8 +22,9 @@ runs:
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         # Bump this key when Electron or electron-builder changes. Include
-        # runner.arch so arm64 (macos-15/macos-26) and x64 (macos-15-intel)
-        # runners do not collide on host-architecture helper binaries.
+        # runner.arch so arm64 (macos-15/macos-26/xcode-27) and x64
+        # (macos-15-intel/macos-26-intel) runners do not collide on
+        # host-architecture helper binaries.
         path: |
           ${{ runner.os == 'Linux' && '~/.cache/electron' || runner.os == 'macOS' && '~/Library/Caches/electron' || '~/AppData/Local/electron/Cache' }}
           ${{ runner.os == 'Linux' && '~/.cache/electron-builder' || runner.os == 'macOS' && '~/Library/Caches/electron-builder' || '~/AppData/Local/electron-builder/Cache' }}

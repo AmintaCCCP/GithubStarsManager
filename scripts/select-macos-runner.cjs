@@ -17,10 +17,16 @@
 
 const fs = require('node:fs');
 
+// Free standard GitHub-hosted macOS pools in default priority order.
+// Alternates arm64 and x64 GA pools so consecutive unpenalized pools provide
+// cross-architecture resilience, with `xcode-27` last on ties as a specialized
+// Xcode image that automatically promotes when GA pools are queued or degraded.
 const DEFAULT_MACOS_POOLS = Object.freeze([
   'macos-15',
   'macos-15-intel',
   'macos-26',
+  'macos-26-intel',
+  'xcode-27',
 ]);
 
 // `macos-latest` currently targets `macos-26` (arm64). Aliasing ensures recent
@@ -58,10 +64,10 @@ function resolvePoolForJob(job, pools = DEFAULT_MACOS_POOLS) {
   }
 
   // Fallback for jobs where labels are omitted: check parenthesized name suffix
-  // such as `build (macos-latest)` or `Build macOS (macos-15-intel)`.
+  // such as `build (macos-latest)`, `Build macOS (macos-26-intel)`, or
+  // `Build macOS (xcode-27)`.
   if (typeof job.name === 'string') {
-    const match = job.name.match(/\(([^)]+)\)/);
-    if (match) {
+    for (const match of job.name.matchAll(/\(([^)]+)\)/g)) {
       const pool = normalizePoolLabel(match[1], pools);
       if (pool) return pool;
     }
