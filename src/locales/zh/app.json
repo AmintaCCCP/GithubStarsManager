@@ -474,7 +474,10 @@
     "search-results": "搜索结果",
     "no-search-results": "未找到匹配的设置项",
     "select-section": "选择设置分组",
-    "back-to-view": "返回{{view}}"
+    "back-to-view": "返回{{view}}",
+    "save-and-leave": "保存并离开",
+    "unsaved-changes-in": "{{tab}}中有未保存的更改",
+    "unsaved-changes-switch-message": "当前标签页有未保存的编辑。切换到{{target}}前请先保存或放弃更改。"
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "正在查看 ",

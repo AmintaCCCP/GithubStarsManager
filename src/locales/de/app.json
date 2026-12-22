@@ -474,7 +474,10 @@
     "search-results": "Suchergebnisse",
     "no-search-results": "Keine passenden Einstellungen",
     "select-section": "Einstellungsbereich wählen",
-    "back-to-view": "Zurück zu {{view}}"
+    "back-to-view": "Zurück zu {{view}}",
+    "save-and-leave": "Speichern und verlassen",
+    "unsaved-changes-in": "Ungespeicherte Änderungen in {{tab}}",
+    "unsaved-changes-switch-message": "Auf diesem Tab gibt es ungespeicherte Änderungen. Speichern oder verwerfen Sie sie vor dem Wechsel zu {{target}}."
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "Anzeigen",

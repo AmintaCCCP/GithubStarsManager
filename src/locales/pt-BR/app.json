@@ -474,7 +474,10 @@
     "search-results": "Resultados da pesquisa",
     "no-search-results": "Nenhuma configuração encontrada",
     "select-section": "Selecionar seção de configurações",
-    "back-to-view": "Voltar para {{view}}"
+    "back-to-view": "Voltar para {{view}}",
+    "save-and-leave": "Salvar e sair",
+    "unsaved-changes-in": "Alterações não salvas em {{tab}}",
+    "unsaved-changes-switch-message": "Você tem edições não salvas nesta aba. Salve ou descarte-as antes de mudar para {{target}}."
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "Visualizando",

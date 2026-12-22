@@ -121,6 +121,27 @@ export const WebDAVPanel: React.FC<WebDAVPanelProps> = ({ t }) => {
 
   const handleTest = (config: WebDAVConfig) => test(config);
 
+  const editingConfig = editingId ? webdavConfigs.find((config) => config.id === editingId) : undefined;
+  const isFormDirty = showForm && (
+    editingConfig
+      ? (
+        form.name !== editingConfig.name ||
+        form.url !== editingConfig.url ||
+        form.username !== editingConfig.username ||
+        form.password !== editingConfig.password ||
+        form.path !== editingConfig.path ||
+        form.customUserAgent !== (editingConfig.customUserAgent ?? '')
+      )
+      : (
+        form.name !== '' ||
+        form.url !== '' ||
+        form.username !== '' ||
+        form.password !== '' ||
+        form.path !== '/' ||
+        form.customUserAgent !== ''
+      )
+  );
+
   return (
     <SettingsPageStack>
       <SettingsSection
@@ -251,13 +272,15 @@ export const WebDAVPanel: React.FC<WebDAVPanelProps> = ({ t }) => {
         title={editingId ? t('webDAVPanel.edit-webdav-configuration') : t('webDAVPanel.add-webdav-configuration')}
         maxWidth="max-w-2xl"
         scrollable
-        footer={(
+        hasUnsavedChanges={isFormDirty}
+        closeDisabled={testingId !== null}
+        footer={({ requestClose }) => (
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" size="md" onClick={handleClose}>
+            <Button type="button" variant="outline" size="md" onClick={requestClose} disabled={testingId !== null}>
               <X className="size-4" />
               <span>{t('webDAVPanel.cancel')}</span>
             </Button>
-            <Button type="button" variant="primary" size="md" onClick={handleSave}>
+            <Button type="button" variant="primary" size="md" onClick={handleSave} disabled={testingId !== null}>
               <Check className="size-4" />
               <span>{t('webDAVPanel.save')}</span>
             </Button>

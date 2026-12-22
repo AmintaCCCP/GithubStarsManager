@@ -32,10 +32,11 @@ export interface NetworkActions {
   setForm: (config: ProxyConfig) => void;
   setRpcForm: (config: RpcDownloadConfig) => void;
   clearStoredSecret: () => void;
-  saveProxy: () => Promise<void>;
+  resetDrafts: () => void;
+  saveProxy: () => Promise<boolean>;
   testProxy: () => Promise<void>;
   toggleProxy: (enabled: boolean) => Promise<void>;
-  saveRpc: () => Promise<void>;
+  saveRpc: () => Promise<boolean>;
   testRpc: () => Promise<void>;
   toggleRpc: (enabled: boolean) => Promise<void>;
 }
@@ -128,8 +129,8 @@ export const useNetworkActions = (): NetworkActions => {
   const isFormValid = !form.enabled || Boolean(form.host.trim() && form.port >= 1 && form.port <= 65535);
   const isRpcFormValid = !rpcForm.enabled || Boolean(rpcForm.host.trim() && rpcForm.port >= 1 && rpcForm.port <= 65535);
 
-  const saveProxy = useCallback(async () => {
-    if (!isFormValid) return;
+  const saveProxy = useCallback(async (): Promise<boolean> => {
+    if (!isFormValid) return false;
     setSaving(true);
     setTestResult(null);
     const previous = proxyConfig;
@@ -137,11 +138,13 @@ export const useNetworkActions = (): NetworkActions => {
       await putProxy(form);
       // Store persists the complete proxy configuration, including authentication credentials.
       setProxyConfig(form);
+      return true;
     } catch (reason) {
       if (isElectron()) {
         try { await electronProxy.setProxy(previous); } catch { /* best-effort rollback */ }
       }
       setTestResult({ success: false, error: reason instanceof Error ? reason.message : t('useNetworkActions.save-failed') });
+      return false;
     } finally {
       setSaving(false);
     }
@@ -200,8 +203,8 @@ export const useNetworkActions = (): NetworkActions => {
     if (!response.ok) throw new Error(`Backend returned ${response.status}`);
   }, [backendHeaders, getRpcBaseUrl]);
 
-  const saveRpc = useCallback(async () => {
-    if (!isRpcFormValid) return;
+  const saveRpc = useCallback(async (): Promise<boolean> => {
+    if (!isRpcFormValid) return false;
     setRpcSaving(true);
     setRpcTestResult(null);
     try {
@@ -209,8 +212,10 @@ export const useNetworkActions = (): NetworkActions => {
       // Unlike proxy passwords, secret is intentionally retained by store partialize.
       setRpcDownloadConfig(rpcForm);
       if (rpcForm.secret) setHasStoredSecret(true);
+      return true;
     } catch (reason) {
       setRpcTestResult({ success: false, error: reason instanceof Error ? reason.message : t('useNetworkActions.save-failed') });
+      return false;
     } finally {
       setRpcSaving(false);
     }
@@ -246,6 +251,11 @@ export const useNetworkActions = (): NetworkActions => {
     }
   }, [isRpcToggling, putRpc, rpcDownloadConfig, rpcForm, setRpcDownloadConfig, t]);
 
+  const resetDrafts = useCallback(() => {
+    setForm(proxyConfig);
+    setRpcForm(rpcDownloadConfig);
+  }, [proxyConfig, rpcDownloadConfig]);
+
   return {
     canUseProxy: isElectron() || backend.isAvailable,
     form, rpcForm, testing, saving, isProxyToggling, testResult,
@@ -254,6 +264,7 @@ export const useNetworkActions = (): NetworkActions => {
     hasProxyChanges: JSON.stringify(form) !== JSON.stringify(proxyConfig),
     hasRpcChanges: JSON.stringify(rpcForm) !== JSON.stringify(rpcDownloadConfig),
     setForm, setRpcForm, clearStoredSecret: () => setHasStoredSecret(false),
+    resetDrafts,
     saveProxy, testProxy, toggleProxy, saveRpc, testRpc, toggleRpc,
   };
 };

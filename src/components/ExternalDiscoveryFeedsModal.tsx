@@ -31,6 +31,16 @@ export function ExternalDiscoveryFeedsModal({ isOpen, onClose, channels, mode }:
   );
 
   useEffect(() => {
+    if (!isOpen) {
+      setName('');
+      setUrl('');
+      clearError();
+    }
+  }, [clearError, isOpen]);
+
+  const hasUnsavedChanges = name.trim().length > 0 || url.trim().length > 0;
+
+  useEffect(() => {
     if (!isOpen || mode !== 'json') return;
     const syncResult = highlightCodeSync(FEED_EXAMPLE_JSON, 'json');
     if (syncResult) {
@@ -68,7 +78,27 @@ export function ExternalDiscoveryFeedsModal({ isOpen, onClose, channels, mode }:
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={mode === 'rss' ? t('externalFeeds.manageRss') : t('externalFeeds.manage')} maxWidth="max-w-lg">
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={mode === 'rss' ? t('externalFeeds.manageRss') : t('externalFeeds.manage')}
+      maxWidth="max-w-lg"
+      hasUnsavedChanges={hasUnsavedChanges}
+      closeDisabled={isChecking}
+      scrollable
+      footer={({ requestClose }) => (
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            variant="primary"
+            onClick={requestClose}
+            disabled={isChecking}
+          >
+            {t('externalFeeds.close')}
+          </Button>
+        </div>
+      )}
+    >
       <div className="space-y-4">
         <div className="space-y-2">
           <p className="text-label text-secondary">{mode === 'rss' ? t('externalFeeds.rssFormat') : t('externalFeeds.format')}</p>

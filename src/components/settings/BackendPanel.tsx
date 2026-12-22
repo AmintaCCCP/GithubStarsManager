@@ -19,6 +19,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from './SettingsPrimitives';
+import { useSettingsDirtyGuard } from './SettingsDirtyContext';
 
 interface BackendPanelProps {
   t: TranslateFn;
@@ -30,11 +31,13 @@ export const BackendPanel: React.FC<BackendPanelProps> = ({ t }) => {
     health,
     urlInput,
     secretInput,
+    hasUnsavedChanges,
     backendAvailable,
     isSyncingToBackend,
     isSyncingFromBackend,
     setUrlInput,
     setSecretInput,
+    discardDrafts,
     testConnection,
     syncToBackend: handleSyncToBackend,
     syncFromBackend: handleSyncFromBackend,
@@ -50,6 +53,11 @@ export const BackendPanel: React.FC<BackendPanelProps> = ({ t }) => {
       validation.setFieldErrors(result.fieldErrors, { fieldOrder: ['url'] });
     }
   };
+
+  useSettingsDirtyGuard({
+    isDirty: hasUnsavedChanges,
+    onDiscard: discardDrafts,
+  });
 
   const routeOptions: Array<{ value: RouteMode; label: string; hint: string }> = [
     {

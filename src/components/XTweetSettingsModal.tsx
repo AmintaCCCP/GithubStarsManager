@@ -106,7 +106,25 @@ export const XTweetSettingsModal: React.FC<XTweetSettingsModalProps> = ({ isOpen
     ct0Input.trim() !== (xTweetAuth?.ct0 || '');
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={t('xTweetSettingsModal.x-tweets-channel-settings')} maxWidth="max-w-2xl">
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={t('xTweetSettingsModal.x-tweets-channel-settings')}
+      maxWidth="max-w-2xl"
+      hasUnsavedChanges={isAuthDirty}
+      scrollable
+      footer={({ requestClose }) => (
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            variant="primary"
+            onClick={requestClose}
+          >
+            {t('xTweetSettingsModal.done')}
+          </Button>
+        </div>
+      )}
+    >
       <div className="space-y-4">
         <div className="rounded-md border border-subtle bg-sunken px-3.5 py-2.5 text-label text-secondary">
           {t('xTweetSettingsModal.refreshing-incrementally-pulls-the-latest-tweets')}
@@ -241,16 +259,6 @@ export const XTweetSettingsModal: React.FC<XTweetSettingsModalProps> = ({ isOpen
               </Button>
             </div>
           </div>
-        </div>
-
-        <div className="flex justify-end border-t border-subtle pt-3">
-          <Button
-            type="button"
-            variant="primary"
-            onClick={onClose}
-          >
-            {t('xTweetSettingsModal.done')}
-          </Button>
         </div>
       </div>
     </Modal>

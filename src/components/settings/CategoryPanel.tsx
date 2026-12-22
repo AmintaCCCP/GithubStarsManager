@@ -20,6 +20,7 @@ import {
   SettingsPageStack,
   SettingsSection,
 } from './SettingsPrimitives';
+import { useSettingsDirtyGuard } from './SettingsDirtyContext';
 
 interface CategoryPanelProps {
   t: TranslateFn;
@@ -88,11 +89,11 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
     return sortCategoriesByOrder(categories, categoryOrder);
   }, [customCategories, language, hiddenDefaultCategoryIds, defaultCategoryOverrides, categoryOrder]);
 
-  const handleAddCategory = () => {
+  const handleAddCategory = (): boolean => {
     const validation = validateCategoryName(newCategoryName, t);
     if (validation.error !== null) {
       addValidation.setFieldError('newName', validation.error);
-      return;
+      return false;
     }
     const categoryName = validation.value;
 
@@ -110,6 +111,7 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
     setNewCategoryIcon('📁');
     setNewCategoryKeywords('');
     setShowAddForm(false);
+    return true;
   };
 
   const handleStartEdit = (category: { id: string; name: string; icon: string; keywords?: string[] }) => {
@@ -120,11 +122,11 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
     setEditKeywords(category.keywords?.join(', ') || '');
   };
 
-  const handleSaveEdit = () => {
+  const handleSaveEdit = (): boolean => {
     const validation = validateCategoryName(editName, t, 'categoryUtils.empty-category-name');
     if (validation.error !== null) {
       editValidation.setFieldError('editName', validation.error);
-      return;
+      return false;
     }
     const categoryName = validation.value;
 
@@ -148,7 +150,9 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
       setEditName('');
       setEditIcon('');
       setEditKeywords('');
+      return true;
     }
+    return false;
   };
 
   const handleCancelEdit = () => {
@@ -158,6 +162,38 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
     setEditIcon('');
     setEditKeywords('');
   };
+
+  const editingCategory = editingId
+    ? allVisibleCategories.find((category) => category.id === editingId)
+    : undefined;
+  const hasEditChanges = Boolean(
+    editingCategory && (
+      editName !== editingCategory.name ||
+      editIcon !== editingCategory.icon ||
+      editKeywords !== (editingCategory.keywords?.join(', ') || '')
+    ),
+  );
+  const hasAddChanges = showAddForm && (
+    newCategoryName.trim() !== '' ||
+    newCategoryIcon !== '📁' ||
+    newCategoryKeywords.trim() !== ''
+  );
+
+  useSettingsDirtyGuard({
+    isDirty: hasEditChanges || hasAddChanges,
+    onSave: () => {
+      if (hasEditChanges && !handleSaveEdit()) return false;
+      if (hasAddChanges && !handleAddCategory()) return false;
+      return true;
+    },
+    onDiscard: () => {
+      handleCancelEdit();
+      setNewCategoryName('');
+      setNewCategoryIcon('📁');
+      setNewCategoryKeywords('');
+      setShowAddForm(false);
+    },
+  });
 
   const handleResetDefault = (categoryId: string, originalCategory: { name: string; icon: string; keywords?: string[] } | undefined) => {
     resetDefaultCategory(categoryId);

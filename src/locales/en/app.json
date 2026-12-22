@@ -474,7 +474,10 @@
     "search-results": "Search results",
     "no-search-results": "No matching settings",
     "select-section": "Select settings section",
-    "back-to-view": "Back to {{view}}"
+    "back-to-view": "Back to {{view}}",
+    "save-and-leave": "Save and leave",
+    "unsaved-changes-in": "Unsaved changes in {{tab}}",
+    "unsaved-changes-switch-message": "You have unsaved edits on this tab. Save or discard them before switching to {{target}}."
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "Viewing similar repositories of ",

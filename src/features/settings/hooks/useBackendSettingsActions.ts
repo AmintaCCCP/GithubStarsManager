@@ -21,11 +21,13 @@ export interface BackendSettingsActions {
   health: { version: string; timestamp: string } | null;
   urlInput: string;
   secretInput: string;
+  hasUnsavedChanges: boolean;
   backendAvailable: boolean;
   isSyncingToBackend: boolean;
   isSyncingFromBackend: boolean;
   setUrlInput: (value: string) => void;
   setSecretInput: (value: string) => void;
+  discardDrafts: () => void;
   testConnection: () => Promise<BackendTestResult>;
   syncToBackend: () => Promise<void>;
   syncFromBackend: () => Promise<void>;
@@ -64,6 +66,7 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
   const [health, setHealth] = useState<{ version: string; timestamp: string } | null>(null);
   const [isSyncingToBackend, setIsSyncingToBackend] = useState(false);
   const [isSyncingFromBackend, setIsSyncingFromBackend] = useState(false);
+  const [savedUrl, setSavedUrl] = useState(() => backend.configuredUrl?.replace(/\/api$/, '') || '');
   const [urlInput, setUrlInput] = useState(() => backend.configuredUrl?.replace(/\/api$/, '') || '');
   const [secretInput, setSecretInput] = useState(state.backendApiSecret || '');
 
@@ -120,6 +123,7 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
       // Health and auth both passed — remember the address (shared with the
       // login screen prefill).
       backend.rememberActiveUrl();
+      setSavedUrl(trimmedUrl);
       toast(t('useBackendSettingsActions.backend-connection-successful'), 'success');
       // These are deliberate manual settings actions; app-start restoration is not moved here.
       void tryRestoreAuthFromBackend();
@@ -233,16 +237,27 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
     }
   }, [confirm, state, t, toast]);
 
+  const hasUnsavedChanges =
+    urlInput.trim() !== savedUrl.trim() ||
+    secretInput !== (state.backendApiSecret || '');
+
+  const discardDrafts = useCallback(() => {
+    setUrlInput(savedUrl);
+    setSecretInput(state.backendApiSecret || '');
+  }, [savedUrl, state.backendApiSecret]);
+
   return {
     status,
     health,
     urlInput,
     secretInput,
+    hasUnsavedChanges,
     backendAvailable: backend.isAvailable,
     isSyncingToBackend,
     isSyncingFromBackend,
     setUrlInput,
     setSecretInput,
+    discardDrafts,
     testConnection,
     syncToBackend,
     syncFromBackend,

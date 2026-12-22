@@ -246,8 +246,28 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({ gist, isOpen, 
       hasUnsavedChanges={hasUnsavedChanges}
       title={gist ? t('gistEditorModal.edit-gist') : t('gistEditorModal.new-gist')}
       maxWidth="max-w-4xl"
+      scrollable
+      footer={({ requestClose }) => (
+        <div className="flex justify-end gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={requestClose}
+            disabled={isSaving}
+          >
+            {t('gistEditorModal.cancel')}
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            onClick={handleSubmit}
+            disabled={isSaving}
+          >
+            {isSaving ? t('gistEditorModal.saving') : t('gistEditorModal.save')}
+          </Button>
+        </div>
+      )}
     >
-      {({ requestClose }) => (
       <div className="space-y-4">
         {submitError && (
           <Alert variant="destructive">
@@ -399,27 +419,7 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({ gist, isOpen, 
             );
           })}
         </div>
-
-        <div className="flex justify-end gap-2 border-t border-subtle pt-3">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={requestClose}
-            disabled={isSaving}
-          >
-            {t('gistEditorModal.cancel')}
-          </Button>
-          <Button
-            type="button"
-            variant="primary"
-            onClick={handleSubmit}
-            disabled={isSaving}
-          >
-            {isSaving ? t('gistEditorModal.saving') : t('gistEditorModal.save')}
-          </Button>
-        </div>
       </div>
-      )}
     </Modal>
   );
 };

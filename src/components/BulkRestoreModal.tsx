@@ -129,12 +129,46 @@ export const BulkRestoreModal: React.FC<BulkRestoreModalProps> = ({
 
   const sectionClass = "rounded-lg bg-sunken p-3.5";
 
+  const hasUnsavedChanges =
+    !config.description.enabled ||
+    config.description.target !== 'original' ||
+    !config.tags.enabled ||
+    config.tags.target !== 'original' ||
+    !config.category.enabled ||
+    config.category.target !== 'original';
+
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
       title={t('bulkRestoreModal.bulk-restore')}
       maxWidth="max-w-lg"
+      hasUnsavedChanges={hasUnsavedChanges}
+      closeDisabled={isProcessing}
+      scrollable
+      footer={({ requestClose }) => (
+        <div className="flex justify-end gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="md"
+            onClick={requestClose}
+            disabled={isProcessing}
+          >
+            {t('bulkRestoreModal.cancel')}
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            size="md"
+            onClick={handleRestore}
+            disabled={!hasEnabledField || isProcessing}
+          >
+            <RotateCcw className="size-3.5" />
+            <span>{isProcessing ? t('bulkRestoreModal.restoring') : t('bulkRestoreModal.confirm-restore')}</span>
+          </Button>
+        </div>
+      )}
     >
       <div className="space-y-3.5">
         <p className="text-label text-secondary tabular-nums">
@@ -297,28 +331,6 @@ export const BulkRestoreModal: React.FC<BulkRestoreModalProps> = ({
             <p className="text-label-sm text-destructive">{error}</p>
           </div>
         )}
-
-        <div className="flex justify-end gap-2 border-t border-subtle pt-3">
-          <Button
-            type="button"
-            variant="outline"
-            size="md"
-            onClick={onClose}
-            disabled={isProcessing}
-          >
-            {t('bulkRestoreModal.cancel')}
-          </Button>
-          <Button
-            type="button"
-            variant="primary"
-            size="md"
-            onClick={handleRestore}
-            disabled={!hasEnabledField || isProcessing}
-          >
-            <RotateCcw className="size-3.5" />
-            <span>{isProcessing ? t('bulkRestoreModal.restoring') : t('bulkRestoreModal.confirm-restore')}</span>
-          </Button>
-        </div>
       </div>
     </Modal>
   );
