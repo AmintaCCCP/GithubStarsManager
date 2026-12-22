@@ -31,7 +31,8 @@
     "content-truncated": "내용이 잘렸습니다.",
     "file-copied": "파일 콘텐츠가 복사되었습니다.",
     "copy-file": "파일 복사",
-    "no-files": "파일 없음"
+    "no-files": "파일 없음",
+    "load-failed": "파일 내용을 불러오지 못했습니다. 다시 시도하세요."
   },
   "gistEditorModal": {
     "edit-gist": "요점 편집",

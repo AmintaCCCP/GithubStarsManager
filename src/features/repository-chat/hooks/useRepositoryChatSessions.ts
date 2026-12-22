@@ -9,6 +9,7 @@ import type { RepositoryChatMessage, RepositoryChatSession } from '../../../type
 import { repositoryChatStorage } from '../../../services/repositoryChatStorage';
 import { createSecureId } from '../../../utils/cryptoRandom';
 import { accountIdKey } from '../../../store/helpers/accountWorkspace';
+import { toUserFacingError } from '../../../utils/userFacingError';
 
 /**
  * Generates a unique repository chat session ID.
@@ -107,11 +108,18 @@ export const useRepositoryChatSessions = ({
       setActiveSession(mostRecent);
       await loadSessionMessages(mostRecent, operationId);
     } catch (unknownError) {
-      if (operationId === operationIdRef.current) setError(unknownError instanceof Error ? unknownError.message : 'Unable to load repository chat sessions');
+      console.error('[repository-chat] failed to load sessions:', unknownError);
+      if (operationId === operationIdRef.current) {
+        setError(
+          toUserFacingError(unknownError, language, {
+            fallback: t('useRepositoryChatSessions.load-sessions-failed'),
+          }),
+        );
+      }
     } finally {
       if (operationId === operationIdRef.current) setIsLoading(false);
     }
-  }, [loadSessionMessages, repository, retainSessionDays, scope]);
+  }, [language, loadSessionMessages, repository, retainSessionDays, scope, t]);
 
   useEffect(() => {
     void refresh();
@@ -134,10 +142,15 @@ export const useRepositoryChatSessions = ({
     setError(null);
     try {
       const accountLogin = scope.accountLogin ?? undefined;
-      const resolveSha = resolveSourceRefSha ?? ((targetRepository: Repository) => {
-        if (!githubToken) throw new Error(t('useRepositoryChatSessions.configure-a-github-token-before-starting-a-conve'));
-        return resolveRepositoryChatHeadSha(targetRepository, githubToken);
-      });
+      if (!resolveSourceRefSha && !githubToken) {
+        if (operationId === operationIdRef.current) {
+          setError(t('useRepositoryChatSessions.configure-a-github-token-before-starting-a-conve'));
+        }
+        return null;
+      }
+      const resolveSha = resolveSourceRefSha ?? ((targetRepository: Repository) =>
+        resolveRepositoryChatHeadSha(targetRepository, githubToken!)
+      );
       const sourceRefSha = await resolveSha(repository);
       if (operationId !== operationIdRef.current) return null;
       const now = new Date().toISOString();
@@ -167,7 +180,14 @@ export const useRepositoryChatSessions = ({
       notifyGlobalHistoryChanged();
       return session;
     } catch (unknownError) {
-      if (operationId === operationIdRef.current) setError(unknownError instanceof Error ? unknownError.message : 'Unable to create a repository chat session');
+      console.error('[repository-chat] failed to create session:', unknownError);
+      if (operationId === operationIdRef.current) {
+        setError(
+          toUserFacingError(unknownError, language, {
+            fallback: t('useRepositoryChatSessions.create-session-failed'),
+          }),
+        );
+      }
       return null;
     } finally {
       if (operationId === operationIdRef.current) setIsLoading(false);
@@ -196,14 +216,19 @@ export const useRepositoryChatSessions = ({
       }
       return true;
     } catch (unknownError) {
+      console.error('[repository-chat] failed to load session messages:', unknownError);
       if (operationId === operationIdRef.current) {
-        setError(unknownError instanceof Error ? unknownError.message : 'Unable to load repository chat messages');
+        setError(
+          toUserFacingError(unknownError, language, {
+            fallback: t('useRepositoryChatSessions.load-messages-failed'),
+          }),
+        );
       }
       return false;
     } finally {
       if (operationId === operationIdRef.current) setIsLoading(false);
     }
-  }, [loadSessionMessages, sessions]);
+  }, [language, loadSessionMessages, sessions, t]);
 
   const scheduleFinalDelete = useCallback((sessionId: string) => {
     const existingTimer = deleteFinalizeTimersRef.current.get(sessionId);
@@ -231,18 +256,30 @@ export const useRepositoryChatSessions = ({
       try {
         await loadSessionMessages(nextActive, operationId);
       } catch (loadError) {
+        console.error('[repository-chat] failed to load next session messages after delete:', loadError);
         if (operationId === operationIdRef.current) {
-          setError(loadError instanceof Error ? loadError.message : 'Unable to load repository chat messages');
+          setError(
+            toUserFacingError(loadError, language, {
+              fallback: t('useRepositoryChatSessions.load-messages-failed'),
+            }),
+          );
         }
       }
       return true;
     } catch (unknownError) {
-      if (operationId === operationIdRef.current) setError(unknownError instanceof Error ? unknownError.message : 'Unable to delete the repository chat session');
+      console.error('[repository-chat] failed to delete session:', unknownError);
+      if (operationId === operationIdRef.current) {
+        setError(
+          toUserFacingError(unknownError, language, {
+            fallback: t('useRepositoryChatSessions.delete-session-failed'),
+          }),
+        );
+      }
       return false;
     } finally {
       if (operationId === operationIdRef.current) setIsLoading(false);
     }
-  }, [activeSession, loadSessionMessages, scheduleFinalDelete, scope, sessions]);
+  }, [activeSession, language, loadSessionMessages, scheduleFinalDelete, scope, sessions, t]);
 
   const restoreSession = useCallback(async (session: RepositoryChatSession) => {
     const operationId = ++operationIdRef.current;
@@ -268,15 +305,20 @@ export const useRepositoryChatSessions = ({
       notifyGlobalHistoryChanged();
       return true;
     } catch (unknownError) {
+      console.error('[repository-chat] failed to restore session:', unknownError);
       if (!restored) scheduleFinalDelete(session.id);
       if (operationId === operationIdRef.current) {
-        setError(unknownError instanceof Error ? unknownError.message : 'Unable to restore the repository chat session');
+        setError(
+          toUserFacingError(unknownError, language, {
+            fallback: t('useRepositoryChatSessions.restore-session-failed'),
+          }),
+        );
       }
       return false;
     } finally {
       if (operationId === operationIdRef.current) setIsLoading(false);
     }
-  }, [loadSessionMessages, scheduleFinalDelete, scope]);
+  }, [language, loadSessionMessages, scheduleFinalDelete, scope, t]);
 
   const renameSession = useCallback(async (sessionId: string, title: string) => {
     const normalized = title.trim().slice(0, 72);
@@ -288,9 +330,14 @@ export const useRepositoryChatSessions = ({
       setActiveSession((previous) => previous?.id === sessionId ? updated : previous);
       notifyGlobalHistoryChanged();
     } catch (unknownError) {
-      setError(unknownError instanceof Error ? unknownError.message : 'Unable to rename the repository chat session');
+      console.error('[repository-chat] failed to rename session:', unknownError);
+      setError(
+        toUserFacingError(unknownError, language, {
+          fallback: t('useRepositoryChatSessions.rename-session-failed'),
+        }),
+      );
     }
-  }, [scope]);
+  }, [language, scope, t]);
 
   const startDraft = useCallback(() => {
     if (isLoading) return;

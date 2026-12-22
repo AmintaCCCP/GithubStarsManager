@@ -31,7 +31,8 @@
     "content-truncated": "Le contenu a été tronqué",
     "file-copied": "Contenu du fichier copié",
     "copy-file": "Copier des fichiers",
-    "no-files": "pas de fichier"
+    "no-files": "pas de fichier",
+    "load-failed": "Impossible de charger le contenu du fichier. Veuillez réessayer."
   },
   "gistEditorModal": {
     "edit-gist": "Modifier l'essentiel",

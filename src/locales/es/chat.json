@@ -159,7 +159,13 @@
     "answer-generation-failed-please-retry": "Error al generar la respuesta, inténtelo de nuevo."
   },
   "useRepositoryChatSessions": {
-    "configure-a-github-token-before-starting-a-conve": "Primero configure el token de GitHub."
+    "configure-a-github-token-before-starting-a-conve": "Primero configure el token de GitHub.",
+    "load-sessions-failed": "No se pudieron cargar las sesiones de chat. Inténtalo de nuevo.",
+    "create-session-failed": "No se pudo crear una sesión de chat. Inténtalo de nuevo.",
+    "load-messages-failed": "No se pudieron cargar los mensajes del chat. Inténtalo de nuevo.",
+    "delete-session-failed": "No se pudo eliminar la sesión de chat. Inténtalo de nuevo.",
+    "restore-session-failed": "No se pudo restaurar la sesión de chat. Inténtalo de nuevo.",
+    "rename-session-failed": "No se pudo renombrar la sesión de chat. Inténtalo de nuevo."
   },
   "repositoryChatService": {
     "no-verified-summary": "Esta ronda completó la verificación de solo lectura, pero no logró producir resultados resumidos que puedan verificarse con fuentes precisas. Inténtelo de nuevo o limite el problema a una función, archivo u objetivo específico; Los expedientes y pruebas que se han leído se pueden ampliar y visualizar en \"Fuentes y Pruebas\".",

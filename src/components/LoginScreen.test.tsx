@@ -340,7 +340,9 @@ describe('LoginScreen 后端登录', () => {
     fireEvent.change(apiKeyInput, { target: { value: 'secret' } });
     fireEvent.click(screen.getByRole('button', { name: '连接并恢复数据' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('sync failed');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('登录失败，请稍后重试');
+    expect(alert).not.toHaveTextContent('sync failed');
     expect(mocks.store.setUser).not.toHaveBeenCalled();
     expect(mocks.store.setGitHubToken).not.toHaveBeenCalled();
     expect(mocks.store.setBackendApiSecret).toHaveBeenLastCalledWith(null);
@@ -360,7 +362,9 @@ describe('LoginScreen 后端登录', () => {
     fireEvent.change(tokenInput, { target: { value: 'ghp_new' } });
     fireEvent.click(screen.getByRole('button', { name: '保存并继续' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('sync failed');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('配置失败，请稍后重试');
+    expect(alert).not.toHaveTextContent('sync failed');
     expect(mocks.store.setUser).not.toHaveBeenCalled();
     expect(mocks.store.setGitHubToken).not.toHaveBeenCalled();
   });
@@ -444,7 +448,9 @@ describe('LoginScreen token sync retry & unmount safety', () => {
     const retryButton = await screen.findByRole('button', { name: /重试同步/ });
     fireEvent.click(retryButton);
 
-    expect(await screen.findByText('network timeout')).toBeInTheDocument();
+    const timeoutAlert = await screen.findByText(/请求超时/);
+    expect(timeoutAlert).toBeInTheDocument();
+    expect(screen.queryByText('network timeout')).not.toBeInTheDocument();
     expect(mocks.store.setUser).not.toHaveBeenCalled();
     expect(mocks.store.setGitHubToken).not.toHaveBeenCalled();
   });

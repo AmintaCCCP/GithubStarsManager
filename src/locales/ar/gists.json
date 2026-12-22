@@ -31,7 +31,8 @@
     "content-truncated": "تم اقتطاع المحتوى",
     "file-copied": "تم نسخ الملف",
     "copy-file": "نسخ الملف",
-    "no-files": "لا توجد ملفات"
+    "no-files": "لا توجد ملفات",
+    "load-failed": "فشل تحميل محتوى الملف. يرجى المحاولة مرة أخرى."
   },
   "gistEditorModal": {
     "edit-gist": "تعديل Gist",

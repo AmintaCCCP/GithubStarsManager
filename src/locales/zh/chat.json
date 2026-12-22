@@ -159,7 +159,13 @@
     "answer-generation-failed-please-retry": "回答生成失败，请重试。"
   },
   "useRepositoryChatSessions": {
-    "configure-a-github-token-before-starting-a-conve": "请先配置 GitHub token。"
+    "configure-a-github-token-before-starting-a-conve": "请先配置 GitHub token。",
+    "load-sessions-failed": "无法加载仓库对话会话，请重试。",
+    "create-session-failed": "无法创建仓库对话会话，请重试。",
+    "load-messages-failed": "无法加载对话消息，请重试。",
+    "delete-session-failed": "无法删除该对话会话，请重试。",
+    "restore-session-failed": "无法恢复该对话会话，请重试。",
+    "rename-session-failed": "无法重命名该对话会话，请重试。"
   },
   "repositoryChatService": {
     "no-verified-summary": "本轮已完成只读取证，但未能生成可与精确来源核验的总结性结果。请重试，或把问题缩小到一个具体功能、文件或目标；已读取的文件与证据可在“来源与证据”中展开查看。",

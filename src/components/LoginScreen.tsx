@@ -7,6 +7,7 @@ import { resolveTheme } from '../store/selectors';
 import { useShallow } from 'zustand/react/shallow';
 import { useLoginActions } from '../features/lifecycle/hooks/useLoginActions';
 import { normalizeBackendUrl } from '../utils/backendUrl';
+import { toUserFacingError } from '../utils/userFacingError';
 import { accountIdKey, workspaceHasData } from '../store/helpers/accountWorkspace';
 import type { GitHubUser } from '../types';
 import { Button } from './ui/button';
@@ -200,9 +201,9 @@ export const LoginScreen: React.FC = () => {
       if (!isMountedRef.current) return;
       console.error('Authentication failed:', error);
       setError(
-        error instanceof Error
-          ? error.message
-          : (t('loginScreen.failed-to-authenticate-please-check-your-token'))
+        toUserFacingError(error, language, {
+          fallback: t('loginScreen.failed-to-authenticate-please-check-your-token'),
+        })
       );
     } finally {
       if (isMountedRef.current) {
@@ -229,9 +230,9 @@ export const LoginScreen: React.FC = () => {
       if (!isMountedRef.current) return;
       console.error('Failed to retry backend token sync:', error);
       setError(
-        error instanceof Error
-          ? error.message
-          : t('loginScreen.failed-to-authenticate-please-check-your-token')
+        toUserFacingError(error, language, {
+          fallback: t('loginScreen.failed-to-authenticate-please-check-your-token'),
+        })
       );
     } finally {
       if (isMountedRef.current) {
@@ -269,13 +270,19 @@ export const LoginScreen: React.FC = () => {
     try {
       const result = await restoreBackendSession(url);
       if (result.status === 'backend-unavailable') {
-        throw new Error(t('loginScreen.unable-to-connect-to-this-backend-url'));
+        setBackendApiSecret(previousApiSecret);
+        setError(t('loginScreen.unable-to-connect-to-this-backend-url'));
+        return;
       }
       if (result.status === 'unauthorized') {
-        throw new Error(t('loginScreen.invalid-api-key-please-check-it-and-try-again'));
+        setBackendApiSecret(previousApiSecret);
+        setError(t('loginScreen.invalid-api-key-please-check-it-and-try-again'));
+        return;
       }
       if (result.status === 'restore-failed') {
-        throw new Error(t('loginScreen.failed-to-read-login-data-from-the-backend'));
+        setBackendApiSecret(previousApiSecret);
+        setError(t('loginScreen.failed-to-read-login-data-from-the-backend'));
+        return;
       }
       if (result.status === 'restored-token-invalid') {
         setTokenSetupReason('invalid');
@@ -328,8 +335,13 @@ export const LoginScreen: React.FC = () => {
       setGitHubToken(result.githubToken);
       setUser(result.user);
     } catch (error) {
+      console.error('Backend sign-in failed:', error);
       setBackendApiSecret(previousApiSecret);
-      setError(error instanceof Error ? error.message : t('loginScreen.sign-in-failed-please-try-again'));
+      setError(
+        toUserFacingError(error, language, {
+          fallback: t('loginScreen.sign-in-failed-please-try-again'),
+        })
+      );
     } finally {
       setIsLoading(false);
     }
@@ -351,7 +363,12 @@ export const LoginScreen: React.FC = () => {
       setGitHubToken(githubToken);
       setUser(user);
     } catch (error) {
-      setError(error instanceof Error ? error.message : t('loginScreen.setup-failed-please-try-again'));
+      console.error('Backend token setup failed:', error);
+      setError(
+        toUserFacingError(error, language, {
+          fallback: t('loginScreen.setup-failed-please-try-again'),
+        })
+      );
     } finally {
       setIsLoading(false);
     }

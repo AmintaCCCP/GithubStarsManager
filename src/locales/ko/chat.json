@@ -159,7 +159,13 @@
     "answer-generation-failed-please-retry": "답변 생성에 실패했습니다. 다시 시도해 주세요."
   },
   "useRepositoryChatSessions": {
-    "configure-a-github-token-before-starting-a-conve": "먼저 GitHub 토큰을 구성하세요."
+    "configure-a-github-token-before-starting-a-conve": "먼저 GitHub 토큰을 구성하세요.",
+    "load-sessions-failed": "저장소 채팅 세션을 불러올 수 없습니다. 다시 시도하세요.",
+    "create-session-failed": "저장소 채팅 세션을 만들 수 없습니다. 다시 시도하세요.",
+    "load-messages-failed": "채팅 메시지를 불러올 수 없습니다. 다시 시도하세요.",
+    "delete-session-failed": "채팅 세션을 삭제할 수 없습니다. 다시 시도하세요.",
+    "restore-session-failed": "채팅 세션을 복원할 수 없습니다. 다시 시도하세요.",
+    "rename-session-failed": "채팅 세션 이름을 변경할 수 없습니다. 다시 시도하세요."
   },
   "repositoryChatService": {
     "no-verified-summary": "이번 라운드에서는 읽기 전용 검증을 완료했지만, 정확한 출처로 검증할 수 있는 요약 결과를 생성하지 못했습니다. 다시 시도하거나 특정 기능, 파일 또는 대상으로 문제 범위를 좁히십시오. 열람한 파일과 증거물은 \"출처 및 증거물\"에서 확대하여 보실 수 있습니다.",

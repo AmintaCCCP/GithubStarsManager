@@ -13,6 +13,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useReadmeFetch, pickReadmeCandidate } from '../hooks/useReadmeFetch';
 import { buildReadmeVariants, DEFAULT_README_VARIANT, type ReadmeVariant } from '../utils/readmeVariants';
 import { isAbortError } from '../utils/abortUtils';
+import { toUserFacingError } from '../utils/userFacingError';
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
 import { Avatar } from './ui/avatar';
 import { DocumentSkeleton } from './ui/skeleton';
@@ -397,10 +398,10 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
       const fallbackMessage = variant.isDefault
         ? (t('readmeModal.failed-to-load-readme-please-check-your-network'))
         : (t('readmeModal.failed-to-load-selected-readme-please-try-again'));
-      setError(err instanceof Error && err.message ? err.message : fallbackMessage);
+      setError(toUserFacingError(err, language, { fallback: fallbackMessage }));
       setLoading(false);
     }
-  }, [repository, fetchReadmeContentFromAvailableSource, t]);
+  }, [repository, fetchReadmeContentFromAvailableSource, language, t]);
 
   const fetchReadmeVariants = useCallback(async () => {
     if (!repository) return;

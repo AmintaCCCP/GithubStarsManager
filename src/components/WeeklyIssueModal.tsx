@@ -3,6 +3,7 @@ import { useT } from "../i18n/useT";
 import React from 'react';
 import { ExternalLink, Calendar } from 'lucide-react';
 import { Modal } from './Modal';
+import { InlineErrorState } from './ui/inline-error-state';
 import { DocumentSkeleton } from './ui/skeleton';
 import MarkdownRenderer from './MarkdownRenderer';
 import { useAppStore } from '../store/useAppStore';
@@ -21,7 +22,7 @@ interface WeeklyIssueModalProps {
  */
 export const WeeklyIssueModal: React.FC<WeeklyIssueModalProps> = ({ isOpen, onClose, issue }) => {
   const language = useAppStore(state => state.language);
-  const { issueData, loading, error } = useWeeklyIssueBody(issue.number, isOpen);
+  const { issueData, loading, error, retry } = useWeeklyIssueBody(issue.number, isOpen);
 
   const t = useT('discovery');
 
@@ -74,7 +75,7 @@ export const WeeklyIssueModal: React.FC<WeeklyIssueModalProps> = ({ isOpen, onCl
       {loading ? (
         <DocumentSkeleton label={t('weeklyIssueModal.loading-original-post')} />
       ) : error ? (
-        <div className="py-10 text-center text-label text-tertiary">{error}</div>
+        <InlineErrorState variant="panel" message={error} onRetry={retry} retrying={loading} />
       ) : (
         <MarkdownRenderer
           content={issueData?.body ?? ''}

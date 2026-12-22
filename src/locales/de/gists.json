@@ -31,7 +31,8 @@
     "content-truncated": "Der Inhalt wurde gekürzt",
     "file-copied": "Dateiinhalt kopiert",
     "copy-file": "Dateien kopieren",
-    "no-files": "keine Datei"
+    "no-files": "keine Datei",
+    "load-failed": "Dateiinhalt konnte nicht geladen werden. Bitte versuche es erneut."
   },
   "gistEditorModal": {
     "edit-gist": "Wesentliches bearbeiten",

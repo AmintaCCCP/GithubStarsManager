@@ -1,12 +1,14 @@
 import { TranslateFn } from '../i18n/useT';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { pluginClient } from '../plugins/pluginClient';
 import { validatePluginPageMessage } from '../plugins/pluginPageMessages';
 import { usePluginAccountTag } from '../features/plugins/hooks/usePluginAccountTag';
 import { usePluginAI } from '../features/plugins/hooks/usePluginAI';
 import { usePluginNetwork } from '../features/plugins/hooks/usePluginNetwork';
 import { usePluginWebSearch } from '../features/plugins/hooks/usePluginWebSearch';
+import { useUserFacingError } from '../utils/userFacingError';
 import { Button } from './ui/button';
+import { InlineErrorState } from './ui/inline-error-state';
 
 interface PluginPageViewerProps {
   pluginId: string;
@@ -34,8 +36,16 @@ export const PluginPageViewer: React.FC<PluginPageViewerProps> = ({ pluginId, pl
   const mountedRef = useRef(true);
   const aiRequestsRef = useRef(new Set<AbortController>());
   const networkSignalRef = useRef<AbortController>(new AbortController());
+  const resolveError = useUserFacingError();
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [retryTick, setRetryTick] = useState(0);
+
+  const handleRetry = useCallback(() => {
+    setError(null);
+    setUrl(null);
+    setRetryTick((tick) => tick + 1);
+  }, []);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -49,15 +59,24 @@ export const PluginPageViewer: React.FC<PluginPageViewerProps> = ({ pluginId, pl
 
   useEffect(() => {
     let disposed = false;
+    setError(null);
     void pluginClient.getPage(pluginId, pageId).then((result) => {
       if (disposed) return;
-      if (result.success) setUrl(result.url);
-      else setError(result.error.message);
-    }).catch(() => {
-      if (!disposed) setError(t('pluginPageViewer.failed-to-load-plugin-page'));
+      if (result.success) {
+        setUrl(result.url);
+        setError(null);
+      } else {
+        console.error('Failed to load plugin page:', result.error);
+        setError(resolveError(result.error, { domain: 'plugin', fallback: t('pluginPageViewer.failed-to-load-plugin-page') }));
+      }
+    }).catch((err) => {
+      console.error('Failed to load plugin page:', err);
+      if (!disposed) {
+        setError(resolveError(err, { domain: 'plugin', fallback: t('pluginPageViewer.failed-to-load-plugin-page') }));
+      }
     });
     return () => { disposed = true; };
-  }, [pluginId, pageId, t]);
+  }, [pluginId, pageId, retryTick, resolveError, t]);
 
   const initContextRef = useRef(initContext);
   initContextRef.current = initContext;
@@ -164,7 +183,7 @@ export const PluginPageViewer: React.FC<PluginPageViewerProps> = ({ pluginId, pl
         <p className="shrink-0 text-label-sm text-secondary">{t('pluginPageViewer.this-page-comes-from-a-local-plugin-data-request')}</p>
       )}
       {error ? (
-        <p role="alert" className="rounded-md bg-destructive-tint px-3 py-2 text-label text-destructive">{error}</p>
+        <InlineErrorState variant="panel" message={error} onRetry={handleRetry} />
       ) : url && accountTag ? (
         <iframe
           ref={frameRef}

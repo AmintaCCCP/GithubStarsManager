@@ -159,7 +159,13 @@
     "answer-generation-failed-please-retry": "Die Antwortgenerierung ist fehlgeschlagen. Bitte versuchen Sie es erneut."
   },
   "useRepositoryChatSessions": {
-    "configure-a-github-token-before-starting-a-conve": "Bitte konfigurieren Sie zuerst das GitHub-Token."
+    "configure-a-github-token-before-starting-a-conve": "Bitte konfigurieren Sie zuerst das GitHub-Token.",
+    "load-sessions-failed": "Chat-Sitzungen konnten nicht geladen werden. Bitte versuche es erneut.",
+    "create-session-failed": "Chat-Sitzung konnte nicht erstellt werden. Bitte versuche es erneut.",
+    "load-messages-failed": "Chat-Nachrichten konnten nicht geladen werden. Bitte versuche es erneut.",
+    "delete-session-failed": "Chat-Sitzung konnte nicht gelöscht werden. Bitte versuche es erneut.",
+    "restore-session-failed": "Chat-Sitzung konnte nicht wiederhergestellt werden. Bitte versuche es erneut.",
+    "rename-session-failed": "Chat-Sitzung konnte nicht umbenannt werden. Bitte versuche es erneut."
   },
   "repositoryChatService": {
     "no-verified-summary": "Diese Runde hat die schreibgeschützte Überprüfung abgeschlossen, konnte jedoch keine zusammenfassenden Ergebnisse liefern, die mit genauen Quellen überprüft werden können. Bitte versuchen Sie es erneut oder grenzen Sie das Problem auf eine bestimmte Funktion, Datei oder ein bestimmtes Ziel ein. Die eingelesenen Akten und Beweise können unter „Quellen und Beweise“ erweitert und eingesehen werden.",

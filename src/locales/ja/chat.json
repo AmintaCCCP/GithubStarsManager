@@ -159,7 +159,13 @@
     "answer-generation-failed-please-retry": "回答の生成に失敗しました。もう一度お試しください。"
   },
   "useRepositoryChatSessions": {
-    "configure-a-github-token-before-starting-a-conve": "最初に GitHub トークンを構成してください。"
+    "configure-a-github-token-before-starting-a-conve": "最初に GitHub トークンを構成してください。",
+    "load-sessions-failed": "チャットセッションを読み込めませんでした。もう一度お試しください。",
+    "create-session-failed": "チャットセッションを作成できませんでした。もう一度お試しください。",
+    "load-messages-failed": "チャットメッセージを読み込めませんでした。もう一度お試しください。",
+    "delete-session-failed": "チャットセッションを削除できませんでした。もう一度お試しください。",
+    "restore-session-failed": "チャットセッションを復元できませんでした。もう一度お試しください。",
+    "rename-session-failed": "チャットセッション名を変更できませんでした。もう一度お試しください。"
   },
   "repositoryChatService": {
     "no-verified-summary": "このラウンドでは読み取り専用の検証は完了しましたが、正確なソースで検証できる要約結果は得られませんでした。再試行するか、問題を特定の関数、ファイル、またはターゲットに絞り込んでください。読み取られたファイルと証拠は、「出典と証拠」で展開して表示できます。",

@@ -159,7 +159,13 @@
     "answer-generation-failed-please-retry": "回答生成失敗，請重試。"
   },
   "useRepositoryChatSessions": {
-    "configure-a-github-token-before-starting-a-conve": "請先設定 GitHub token。"
+    "configure-a-github-token-before-starting-a-conve": "請先設定 GitHub token。",
+    "load-sessions-failed": "無法載入儲存庫對話工作階段，請重試。",
+    "create-session-failed": "無法建立儲存庫對話工作階段，請重試。",
+    "load-messages-failed": "無法載入對話訊息，請重試。",
+    "delete-session-failed": "無法刪除該對話工作階段，請重試。",
+    "restore-session-failed": "無法還原該對話工作階段，請重試。",
+    "rename-session-failed": "無法重新命名該對話工作階段，請重試。"
   },
   "repositoryChatService": {
     "no-verified-summary": "本輪已完成僅讀取證，但未能產生可與精確來源核驗的總結性結果。請重試，或把問題縮小到一個具體功能、文件或目標；已讀取的文件與證據可在「來源與證據」中展開查看。",

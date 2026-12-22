@@ -1,5 +1,6 @@
 
 import { useT } from '../../../i18n/useT';
+import { useUserFacingError } from '../../../utils/userFacingError';
 import { useCallback, useEffect, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { Category } from '../../../types';
@@ -33,6 +34,7 @@ export interface BackendSettingsActions {
  */
 export const useBackendSettingsActions = (): BackendSettingsActions => {
   const t = useT('settings');
+  const resolveError = useUserFacingError();
   const state = useAppStore(useShallow((store) => ({
     repositories: store.repositories,
     releases: store.releases,
@@ -157,11 +159,11 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
       }
     } catch (error) {
       console.error('Sync to backend failed:', error);
-      toast(`${t('useBackendSettingsActions.sync-failed')}: ${(error as Error).message}`, 'error');
+      toast(`${t('useBackendSettingsActions.sync-failed')}: ${resolveError(error)}`, 'error');
     } finally {
       setIsSyncingToBackend(false);
     }
-  }, [state, t, toast]);
+  }, [resolveError, state, t, toast]);
 
   const syncFromBackend = useCallback(async () => {
     if (!backend.isAvailable) {
@@ -217,11 +219,11 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
       toast(t('useBackendSettingsActions.synced-from-backend-repos-v1-releases-v2-ai-conf', { v1: repoData.repositories.length, v2: releaseData.releases.length, v3: aiConfigData.length, v4: webdavConfigData.length }), 'success');
     } catch (error) {
       console.error('Sync from backend failed:', error);
-      toast(`${t('useBackendSettingsActions.sync-failed')}: ${(error as Error).message}`, 'error');
+      toast(`${t('useBackendSettingsActions.sync-failed')}: ${resolveError(error)}`, 'error');
     } finally {
       setIsSyncingFromBackend(false);
     }
-  }, [confirm, state, t, toast]);
+  }, [confirm, resolveError, state, t, toast]);
 
   return {
     status,
