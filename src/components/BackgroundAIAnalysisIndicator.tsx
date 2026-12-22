@@ -80,7 +80,7 @@ const BackgroundAIAnalysisCard: React.FC<{
           <button
             type="button"
             onClick={handleTogglePause}
-            className="inline-flex items-center gap-1 rounded-md border border-default bg-surface px-2 py-1 text-label-sm font-medium text-foreground transition-colors duration-micro hover:bg-fill-hover"
+            className="inline-flex items-center gap-1 rounded-md border border-default bg-raised px-2 py-1 text-label-sm font-medium text-foreground transition-colors duration-micro hover:bg-fill-hover"
           >
             {job.isPaused ? (
               <>
@@ -97,7 +97,7 @@ const BackgroundAIAnalysisCard: React.FC<{
           <button
             type="button"
             onClick={handleStop}
-            className="inline-flex items-center gap-1 rounded-md border border-default bg-surface px-2 py-1 text-label-sm font-medium text-secondary transition-colors duration-micro hover:border-destructive/40 hover:bg-destructive-tint hover:text-destructive"
+            className="inline-flex items-center gap-1 rounded-md border border-default bg-raised px-2 py-1 text-label-sm font-medium text-secondary transition-colors duration-micro hover:border-destructive/40 hover:bg-destructive-tint hover:text-destructive"
           >
             <Square className="size-3 shrink-0" aria-hidden="true" />
             <span>{t('aiAnalysisOverlay.stop')}</span>
