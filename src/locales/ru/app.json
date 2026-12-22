@@ -474,7 +474,10 @@
     "search-results": "Результаты поиска",
     "no-search-results": "Подходящие настройки не найдены",
     "select-section": "Выбрать раздел настроек",
-    "back-to-view": "Назад к {{view}}"
+    "back-to-view": "Назад к {{view}}",
+    "save-and-leave": "Сохранить и выйти",
+    "unsaved-changes-in": "Несохранённые изменения в «{{tab}}»",
+    "unsaved-changes-switch-message": "На этой вкладке есть несохранённые изменения. Сохраните или отмените их перед переходом в «{{target}}»."
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "Просмотр",

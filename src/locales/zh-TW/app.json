@@ -474,7 +474,10 @@
     "search-results": "搜尋結果清單",
     "no-search-results": "找不到符合條件的設定項目",
     "select-section": "選擇設定分類",
-    "back-to-view": "回到{{view}}"
+    "back-to-view": "回到{{view}}",
+    "save-and-leave": "儲存並離開",
+    "unsaved-changes-in": "{{tab}}中有未儲存的變更",
+    "unsaved-changes-switch-message": "目前分頁有未儲存的編輯。切換到{{target}}前請先儲存或捨棄變更。"
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "正在查看",

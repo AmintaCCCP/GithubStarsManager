@@ -474,7 +474,10 @@
     "search-results": "検索結果",
     "no-search-results": "一致する設定が見つかりません",
     "select-section": "設定セクションを選択",
-    "back-to-view": "{{view}}に戻る"
+    "back-to-view": "{{view}}に戻る",
+    "save-and-leave": "保存して移動",
+    "unsaved-changes-in": "{{tab}}に未保存の変更があります",
+    "unsaved-changes-switch-message": "このタブには未保存の編集があります。{{target}}に切り替える前に保存または破棄してください。"
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "見る",

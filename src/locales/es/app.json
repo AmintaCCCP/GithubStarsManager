@@ -474,7 +474,10 @@
     "search-results": "Resultados de búsqueda",
     "no-search-results": "No se encontraron ajustes",
     "select-section": "Seleccionar sección de ajustes",
-    "back-to-view": "Volver a {{view}}"
+    "back-to-view": "Volver a {{view}}",
+    "save-and-leave": "Guardar y salir",
+    "unsaved-changes-in": "Cambios sin guardar en {{tab}}",
+    "unsaved-changes-switch-message": "Tienes cambios sin guardar en esta pestaña. Guárdalos o descártalos antes de cambiar a {{target}}."
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "Visita",

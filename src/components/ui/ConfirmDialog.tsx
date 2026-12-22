@@ -17,8 +17,10 @@ interface ConfirmDialogProps {
   message: string;
   confirmText?: string;
   cancelText?: string;
+  extraActionText?: string;
   onConfirm: () => void;
   onCancel: () => void;
+  onExtraAction?: () => void;
   type?: 'danger' | 'warning' | 'info';
 }
 
@@ -28,8 +30,10 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   message,
   confirmText = 'Confirm',
   cancelText = 'Cancel',
+  extraActionText,
   onConfirm,
   onCancel,
+  onExtraAction,
   type = 'warning',
 }) => {
   const isDanger = type === 'danger';
@@ -49,6 +53,11 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     onConfirm();
   };
 
+  const handleExtraAction = () => {
+    confirmingRef.current = true;
+    onExtraAction?.();
+  };
+
   return (
     <AlertDialog open={isOpen} onOpenChange={handleOpenChange}>
       <AlertDialogContent>
@@ -59,18 +68,32 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             </div>
             <div className="space-y-1.5">
               <AlertDialogTitle>{title}</AlertDialogTitle>
-              <AlertDialogDescription className="max-h-[50vh] overflow-auto whitespace-pre-wrap break-all">{message}</AlertDialogDescription>
+              <AlertDialogDescription className="max-h-[50vh] overflow-auto whitespace-pre-wrap break-words">{message}</AlertDialogDescription>
             </div>
           </div>
         </AlertDialogHeader>
-        <AlertDialogFooter>
+        <AlertDialogFooter className={extraActionText ? 'sm:justify-between' : undefined}>
           <AlertDialogCancel>{cancelText}</AlertDialogCancel>
-          <AlertDialogAction
-            onClick={handleConfirm}
-            className={isDanger ? 'bg-destructive text-destructive-foreground' : undefined}
-          >
-            {confirmText}
-          </AlertDialogAction>
+          {extraActionText ? (
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
+              <AlertDialogAction
+                onClick={handleConfirm}
+                className={isDanger ? 'border border-destructive/40 bg-transparent text-destructive hover:bg-destructive-tint hover:text-destructive' : undefined}
+              >
+                {confirmText}
+              </AlertDialogAction>
+              <AlertDialogAction onClick={handleExtraAction}>
+                {extraActionText}
+              </AlertDialogAction>
+            </div>
+          ) : (
+            <AlertDialogAction
+              onClick={handleConfirm}
+              className={isDanger ? 'bg-destructive text-destructive-foreground' : undefined}
+            >
+              {confirmText}
+            </AlertDialogAction>
+          )}
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

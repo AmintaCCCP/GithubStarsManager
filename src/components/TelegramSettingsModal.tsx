@@ -30,7 +30,24 @@ export const TelegramSettingsModal: React.FC<TelegramSettingsModalProps> = ({ is
   const t = useT('plugins');
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={t('telegramSettingsModal.telegram-channels-settings')} maxWidth="max-w-2xl">
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={t('telegramSettingsModal.telegram-channels-settings')}
+      maxWidth="max-w-2xl"
+      scrollable
+      footer={({ requestClose }) => (
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            variant="primary"
+            onClick={requestClose}
+          >
+            {t('telegramSettingsModal.done')}
+          </Button>
+        </div>
+      )}
+    >
       <div className="space-y-4">
         <div className="rounded-md border border-subtle bg-sunken px-3.5 py-2.5 text-label text-secondary">
           {t('telegramSettingsModal.refreshing-incrementally-pulls-the-latest-messag')}
@@ -63,16 +80,6 @@ export const TelegramSettingsModal: React.FC<TelegramSettingsModalProps> = ({ is
             unfollowAriaLabel: (channel) => t('telegramSettingsModal.unfollow-v1', { v1: channel }),
           }}
         />
-
-        <div className="flex justify-end border-t border-subtle pt-3">
-          <Button
-            type="button"
-            variant="primary"
-            onClick={onClose}
-          >
-            {t('telegramSettingsModal.done')}
-          </Button>
-        </div>
       </div>
     </Modal>
   );

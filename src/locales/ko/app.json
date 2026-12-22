@@ -474,7 +474,10 @@
     "search-results": "검색 결과",
     "no-search-results": "일치하는 설정이 없습니다",
     "select-section": "설정 섹션 선택",
-    "back-to-view": "{{view}}(으)로 돌아가기"
+    "back-to-view": "{{view}}(으)로 돌아가기",
+    "save-and-leave": "저장하고 나가기",
+    "unsaved-changes-in": "{{tab}}에 저장되지 않은 변경 사항이 있습니다",
+    "unsaved-changes-switch-message": "이 탭에 저장되지 않은 편집 내용이 있습니다. {{target}}(으)로 전환하기 전에 저장하거나 삭제하세요."
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "보기",

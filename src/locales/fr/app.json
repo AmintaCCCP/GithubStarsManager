@@ -474,7 +474,10 @@
     "search-results": "Résultats de recherche",
     "no-search-results": "Aucun paramètre correspondant",
     "select-section": "Sélectionner une section de paramètres",
-    "back-to-view": "Retour à {{view}}"
+    "back-to-view": "Retour à {{view}}",
+    "save-and-leave": "Enregistrer et quitter",
+    "unsaved-changes-in": "Modifications non enregistrées dans {{tab}}",
+    "unsaved-changes-switch-message": "Vous avez des modifications non enregistrées dans cet onglet. Enregistrez-les ou ignorez-les avant de passer à {{target}}."
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "Affichage",

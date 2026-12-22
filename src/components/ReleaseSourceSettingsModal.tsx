@@ -7,7 +7,7 @@ import type { AppLanguage } from '../i18n/languages';
 import { Button } from './ui/button';
 import { Textarea } from './ui/textarea';
 import { FieldError, FormField } from './ui/form-field';
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { Bell, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import type { CustomReleaseRepository, ReleaseSourceId } from '../types';
 import { useAppStore } from '../store/useAppStore';
@@ -36,6 +36,7 @@ interface RepoListEditorProps {
   description: string;
   placeholder: string;
   language: AppLanguage;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 interface PaginatedRepoListProps {
@@ -137,6 +138,7 @@ const RepoListEditor: React.FC<RepoListEditorProps> = ({
   description,
   placeholder,
   language,
+  onDirtyChange,
 }) => {
   const addReleaseSourceRepository = useAppStore(state => state.addReleaseSourceRepository);
   const setReleaseSourceRepositories = useAppStore(state => state.setReleaseSourceRepositories);
@@ -144,6 +146,14 @@ const RepoListEditor: React.FC<RepoListEditorProps> = ({
   const { toast } = useDialog();
   const [input, setInput] = useState('');
   const validation = useFormValidation<'repos'>();
+
+  useEffect(() => {
+    onDirtyChange?.(input.trim().length > 0);
+  }, [input, onDirtyChange]);
+
+  useEffect(() => () => {
+    onDirtyChange?.(false);
+  }, [onDirtyChange]);
 
   const t = useT('releases');
 
@@ -366,7 +376,14 @@ export const ReleaseSourceSettingsModal: React.FC<ReleaseSourceSettingsModalProp
   const sourceToggleErrorId = useId();
 
   const t = useT('releases');
+  const [hasUnsavedCustomInput, setHasUnsavedCustomInput] = useState(false);
   const enabledSources = new Set(releaseSourceSettings.enabledSourceIds);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setHasUnsavedCustomInput(false);
+    }
+  }, [isOpen]);
 
   const sourceRows: Array<{ id: ReleaseSourceId; title: string; description: string; count: number }> = [
     {
@@ -409,6 +426,19 @@ export const ReleaseSourceSettingsModal: React.FC<ReleaseSourceSettingsModalProp
       }}
       title={t('releaseSourceSettingsModal.release-source-settings')}
       maxWidth="max-w-2xl"
+      hasUnsavedChanges={hasUnsavedCustomInput}
+      scrollable
+      footer={({ requestClose }) => (
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            variant="primary"
+            onClick={requestClose}
+          >
+            {t('releaseSourceSettingsModal.done')}
+          </Button>
+        </div>
+      )}
     >
       <div className="space-y-4">
         <div className="rounded-md border border-subtle bg-sunken px-3.5 py-2.5 text-label text-secondary">
@@ -482,18 +512,9 @@ export const ReleaseSourceSettingsModal: React.FC<ReleaseSourceSettingsModalProp
             description={t('releaseSourceSettingsModal.when-custom-source-is-enabled-refresh-checks-rep')}
             placeholder={t('releaseSourceSettingsModal.batch-input-placeholder')}
             language={language}
+            onDirtyChange={setHasUnsavedCustomInput}
           />
         )}
-
-        <div className="flex justify-end border-t border-subtle pt-3">
-          <Button
-            type="button"
-            variant="primary"
-            onClick={onClose}
-          >
-            {t('releaseSourceSettingsModal.done')}
-          </Button>
-        </div>
       </div>
     </Modal>
   );

@@ -64,11 +64,26 @@ import { GeneralPanel } from './settings/GeneralPanel';
 import type { DataManagementSubSection } from './settings/data-management/types';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useSearchShortcuts } from '../hooks/useSearchShortcuts';
+import * as dialogHook from '../hooks/useDialog';
+import {
+  SettingsDirtyContext,
+  type SettingsDirtyContextValue,
+  type SettingsDirtyRegistration,
+} from './settings/SettingsDirtyContext';
 import {
   buildSettingsSearchIndex,
   filterSettingsSearchEntries,
   type SettingsSearchEntry,
 } from './settings/settingsSearchIndex';
+
+const useNullDialog = () => null;
+
+function useSafeOptionalDialog() {
+  const useDialogContext = Object.prototype.hasOwnProperty.call(dialogHook, 'useOptionalDialog')
+    ? dialogHook.useOptionalDialog
+    : useNullDialog;
+  return useDialogContext();
+}
 
 const LazyAppearancePanel = React.lazy(() =>
   import('./settings/AppearancePanel').then((module) => ({ default: module.AppearancePanel })),
@@ -373,10 +388,49 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   })));
 
   const t = useT('app');
+  const dialog = useSafeOptionalDialog();
   const isMobile = useIsMobile();
   const desktopSearchInputRef = useRef<HTMLInputElement>(null);
   const mobileSearchInputRef = useRef<HTMLInputElement>(null);
   const activeSearchInputRef = isMobile ? mobileSearchInputRef : desktopSearchInputRef;
+  const dirtyEntryRef = useRef<SettingsDirtyRegistration | null>(null);
+  const confirmingLeaveRef = useRef(false);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const isOpenRef = useRef(isOpen);
+  const mountedRef = useRef(true);
+  const sessionRef = useRef(0);
+
+  const registerDirtyState = useCallback((entry: SettingsDirtyRegistration | null) => {
+    dirtyEntryRef.current = entry;
+  }, []);
+
+  const dirtyContextValue = useMemo<SettingsDirtyContextValue>(
+    () => ({ registerDirtyState }),
+    [registerDirtyState],
+  );
+
+  const cancelPendingConfirm = useCallback(() => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    confirmingLeaveRef.current = false;
+  }, []);
+
+  useEffect(() => {
+    isOpenRef.current = isOpen;
+    if (!isOpen) {
+      sessionRef.current += 1;
+      cancelPendingConfirm();
+    }
+  }, [cancelPendingConfirm, isOpen]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      sessionRef.current += 1;
+      cancelPendingConfirm();
+    };
+  }, [cancelPendingConfirm]);
   const backendAvailable = useBackendAvailability();
   const electronMode = isElectron();
   const showNetwork = electronMode || backendAvailable;
@@ -576,6 +630,88 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     }
   }, [activeSection, resolvedActiveSection, activeSubTab, isModal]);
 
+  const activeTabLabel = useMemo(() => {
+    const activeSubTabItem = resolvedActiveSectionItem.subTabs?.find((item) => item.id === activeSubTab);
+    return activeSubTabItem?.label ?? resolvedActiveSectionItem.label ?? t('settingsPanel.settings');
+  }, [activeSubTab, resolvedActiveSectionItem, t]);
+
+  const runWithDirtyGuard = useCallback(
+    (action: () => void, targetLabel?: string) => {
+      const dirtyEntry = dirtyEntryRef.current;
+      if (!dirtyEntry?.isDirty || !dialog) {
+        action();
+        return;
+      }
+
+      if (confirmingLeaveRef.current) return;
+      confirmingLeaveRef.current = true;
+      const abortController = new AbortController();
+      abortControllerRef.current = abortController;
+      const requestSession = sessionRef.current;
+
+      let chosenAction: 'discard' | 'save' | 'cancel' = 'cancel';
+      const title = t('settingsPanel.unsaved-changes-in', { tab: activeTabLabel });
+      const message = targetLabel
+        ? t('settingsPanel.unsaved-changes-switch-message', { target: targetLabel })
+        : t('modal.unsaved-changes-message');
+
+      void dialog
+        .confirm(title, message, {
+          confirmText: t('modal.discard-changes'),
+          cancelText: t('modal.keep-editing'),
+          type: 'danger',
+          signal: abortController.signal,
+          ...(dirtyEntry.onSave
+            ? {
+                extraActionText: t('settingsPanel.save-and-leave'),
+                onExtraAction: () => {
+                  chosenAction = 'save';
+                },
+              }
+            : {}),
+        })
+        .then(async (confirmed) => {
+          if (confirmed) {
+            chosenAction = 'discard';
+          }
+          if (
+            !mountedRef.current ||
+            !isOpenRef.current ||
+            sessionRef.current !== requestSession
+          ) {
+            return;
+          }
+          if (chosenAction === 'discard') {
+            dirtyEntry.onDiscard?.();
+            dirtyEntryRef.current = null;
+            action();
+            return;
+          }
+          if (chosenAction === 'save' && dirtyEntry.onSave) {
+            const saved = await dirtyEntry.onSave();
+            if (
+              saved !== false &&
+              mountedRef.current &&
+              isOpenRef.current &&
+              sessionRef.current === requestSession
+            ) {
+              dirtyEntryRef.current = null;
+              action();
+            }
+          }
+        })
+        .finally(() => {
+          if (abortControllerRef.current === abortController) {
+            abortControllerRef.current = null;
+          }
+          if (sessionRef.current === requestSession) {
+            confirmingLeaveRef.current = false;
+          }
+        });
+    },
+    [activeTabLabel, dialog, t],
+  );
+
   const returnViewTarget = !isModal && settingsReturnView && settingsReturnView !== 'settings'
     ? settingsReturnView
     : null;
@@ -584,21 +720,30 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     : null;
   const handleReturnToCaller = useCallback(() => {
     if (!returnViewTarget) return;
-    setCurrentView(returnViewTarget);
-  }, [returnViewTarget, setCurrentView]);
+    runWithDirtyGuard(() => {
+      setCurrentView(returnViewTarget);
+    }, t(`header.menu-${returnViewTarget}`));
+  }, [returnViewTarget, runWithDirtyGuard, setCurrentView, t]);
 
-  const handleClose = () => {
-    if (onClose) {
-      onClose();
-    } else {
-      setCurrentView(returnViewTarget ?? 'repositories');
-    }
-  };
+  const handleClose = useCallback(() => {
+    runWithDirtyGuard(() => {
+      if (onClose) {
+        onClose();
+      } else {
+        setCurrentView(returnViewTarget ?? 'repositories');
+      }
+    });
+  }, [onClose, returnViewTarget, runWithDirtyGuard, setCurrentView]);
 
   const navigateToTarget = useCallback(
     (
       tabId: SettingsTabId,
-      options: { syncHash: boolean; hashMode?: 'push' | 'replace'; dataSub?: DataManagementSubSection } = {
+      options: {
+        syncHash: boolean;
+        hashMode?: 'push' | 'replace';
+        dataSub?: DataManagementSubSection;
+        onAfterNavigate?: () => void;
+      } = {
         syncHash: true,
       },
     ) => {
@@ -616,25 +761,40 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         (validSubTab !== undefined && validSubTab !== activeSubTab) ||
         (options.dataSub !== undefined && options.dataSub !== dataSubSection);
 
-      setActiveSection(nextSection);
-      if (validSubTab) {
-        setSubTabBySection((prev) => ({ ...prev, [nextSection]: validSubTab }));
-      }
-      if (options.dataSub) {
-        setDataSubSection(options.dataSub);
+      const performNavigate = () => {
+        setActiveSection(nextSection);
+        if (validSubTab) {
+          setSubTabBySection((prev) => ({ ...prev, [nextSection]: validSubTab }));
+        }
+        if (options.dataSub) {
+          setDataSubSection(options.dataSub);
+        }
+
+        if (!isModal) {
+          if (options.syncHash || fellBack) {
+            const hashTab: SettingsTabId = validSubTab ?? nextSection;
+            syncSettingsTabHash(hashTab, options.syncHash ? (options.hashMode ?? 'push') : 'replace');
+          }
+          if (changed) {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+        }
+        options.onAfterNavigate?.();
+      };
+
+      if (!changed) {
+        performNavigate();
+        return;
       }
 
-      if (!isModal) {
-        if (options.syncHash || fellBack) {
-          const hashTab: SettingsTabId = validSubTab ?? nextSection;
-          syncSettingsTabHash(hashTab, options.syncHash ? (options.hashMode ?? 'push') : 'replace');
-        }
-        if (changed) {
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }
-      }
+      const targetSubTabLabel = targetSectionItem.subTabs?.find((item) => item.id === validSubTab)?.label;
+      const targetLabel = nextSection === resolvedActiveSection
+        ? (targetSubTabLabel ?? targetSectionItem.label)
+        : targetSectionItem.label;
+
+      runWithDirtyGuard(performNavigate, targetLabel);
     },
-    [sectionById, sections, resolvedActiveSection, activeSubTab, dataSubSection, isModal, showNetwork],
+    [sectionById, sections, resolvedActiveSection, activeSubTab, dataSubSection, isModal, showNetwork, runWithDirtyGuard],
   );
 
   const handleSelectSection = useCallback(
@@ -711,8 +871,8 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
       navigateToTarget(targetTab, {
         syncHash: true,
         dataSub: entry.dataSubSection,
+        onAfterNavigate: () => setSearchQuery(''),
       });
-      setSearchQuery('');
     },
     [navigateToTarget],
   );
@@ -941,21 +1101,23 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     })();
 
     return (
-      <div
-        key={`${resolvedActiveSection}-${activeViewKey}`}
-        role="tabpanel"
-        id={`settings-tabpanel-${resolvedActiveSection}`}
-        aria-label={resolvedActiveSectionItem.label ?? t('settingsPanel.settings-content')}
-        data-settings-sections
-        className="motion-safe:animate-tab-fade"
-      >
-        {renderSubTabBar()}
-        <ErrorBoundary scope="view" key={activeViewKey} resetKey={activeViewKey}>
-          <Suspense fallback={<SettingsSectionSkeleton label={t('appShell.loading')} />}>
-            {content}
-          </Suspense>
-        </ErrorBoundary>
-      </div>
+      <SettingsDirtyContext.Provider value={dirtyContextValue}>
+        <div
+          key={`${resolvedActiveSection}-${activeViewKey}`}
+          role="tabpanel"
+          id={`settings-tabpanel-${resolvedActiveSection}`}
+          aria-label={resolvedActiveSectionItem.label ?? t('settingsPanel.settings-content')}
+          data-settings-sections
+          className="motion-safe:animate-tab-fade"
+        >
+          {renderSubTabBar()}
+          <ErrorBoundary scope="view" key={activeViewKey} resetKey={activeViewKey}>
+            <Suspense fallback={<SettingsSectionSkeleton label={t('appShell.loading')} />}>
+              {content}
+            </Suspense>
+          </ErrorBoundary>
+        </div>
+      </SettingsDirtyContext.Provider>
     );
   };
 

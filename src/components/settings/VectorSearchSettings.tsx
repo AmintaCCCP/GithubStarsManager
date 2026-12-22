@@ -34,6 +34,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from './SettingsPrimitives';
+import { useSettingsDirtyGuard } from './SettingsDirtyContext';
 import type { EmbeddingApiType } from '../../types';
 import {
   DEFAULT_EMBEDDING_DIMENSIONS,
@@ -233,7 +234,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
     || formEnableReranking !== savedEnableReranking
   );
 
-  const handleSaveAll = () => {
+  const handleSaveAll = (): boolean => {
     if (formWorkerUrl.trim()) {
       const conflict = findConflictingVectorProfile(formWorkerUrl);
       if (conflict) {
@@ -244,7 +245,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
           }),
         );
         validation.focusField('workerUrl');
-        return;
+        return false;
       }
     }
     validation.clearAllErrors();
@@ -310,6 +311,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
         setSettingsSaved(false);
       }
     }, 2000);
+    return true;
   };
 
   const handleDiscardChanges = () => {
@@ -338,6 +340,12 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
     setFormEnableHyDE(savedEnableHyDE);
     setFormEnableReranking(savedEnableReranking);
   };
+
+  useSettingsDirtyGuard({
+    isDirty,
+    onSave: handleSaveAll,
+    onDiscard: handleDiscardChanges,
+  });
 
   const draft = () => ({ apiType: formApiType, baseUrl: formBaseUrl, apiKey: formApiKey, model: formModel, dimensions: formDimensions, workerUrl: formWorkerUrl, authToken: formAuthToken, indexMode: formIndexMode, readmeMaxChars: formReadmeMaxChars, batchSize: formBatchSize, embedConcurrency: formEmbedConcurrency });
   const handleTestEmbedding = () => {

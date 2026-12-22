@@ -18,6 +18,7 @@ interface ConfirmState {
   message: string;
   confirmText?: string;
   cancelText?: string;
+  extraActionText?: string;
   type?: 'danger' | 'warning' | 'info';
 }
 
@@ -26,6 +27,8 @@ interface DialogContextValue {
   confirm: (title: string, message: string, options?: {
     confirmText?: string;
     cancelText?: string;
+    extraActionText?: string;
+    onExtraAction?: () => void;
     type?: 'danger' | 'warning' | 'info';
     signal?: AbortSignal;
   }) => Promise<boolean>;
@@ -60,15 +63,18 @@ export const DialogProvider: React.FC<DialogProviderProps> = ({ children }) => {
     message: '',
     confirmText: undefined,
     cancelText: undefined,
+    extraActionText: undefined,
     type: 'warning',
   });
 
   const pendingResolveRef = useRef<((value: boolean) => void) | null>(null);
   const pendingCleanupRef = useRef<(() => void) | null>(null);
+  const pendingExtraActionRef = useRef<(() => void) | null>(null);
 
   useEffect(() => () => {
     pendingCleanupRef.current?.();
     pendingCleanupRef.current = null;
+    pendingExtraActionRef.current = null;
     pendingResolveRef.current?.(false);
     pendingResolveRef.current = null;
   }, []);
@@ -95,6 +101,8 @@ export const DialogProvider: React.FC<DialogProviderProps> = ({ children }) => {
     options?: {
       confirmText?: string;
       cancelText?: string;
+      extraActionText?: string;
+      onExtraAction?: () => void;
       type?: 'danger' | 'warning' | 'info';
       signal?: AbortSignal;
     }
@@ -106,16 +114,19 @@ export const DialogProvider: React.FC<DialogProviderProps> = ({ children }) => {
     // Cancel any pending confirm so its awaiter does not hang.
     pendingCleanupRef.current?.();
     pendingCleanupRef.current = null;
+    pendingExtraActionRef.current = null;
     pendingResolveRef.current?.(false);
     pendingResolveRef.current = null;
 
     return new Promise((resolve) => {
       pendingResolveRef.current = resolve;
+      pendingExtraActionRef.current = options?.onExtraAction ?? null;
       const signal = options?.signal;
       if (signal) {
         const handleAbort = () => {
           if (pendingResolveRef.current !== resolve) return;
           pendingCleanupRef.current = null;
+          pendingExtraActionRef.current = null;
           pendingResolveRef.current = null;
           resolve(false);
           setConfirmState((prev) => ({ ...prev, isOpen: false }));
@@ -131,6 +142,7 @@ export const DialogProvider: React.FC<DialogProviderProps> = ({ children }) => {
         message,
         confirmText: options?.confirmText,
         cancelText: options?.cancelText,
+        extraActionText: options?.extraActionText,
         type: options?.type || 'warning',
       });
     });
@@ -139,6 +151,7 @@ export const DialogProvider: React.FC<DialogProviderProps> = ({ children }) => {
   const handleConfirm = useCallback(() => {
     pendingCleanupRef.current?.();
     pendingCleanupRef.current = null;
+    pendingExtraActionRef.current = null;
     pendingResolveRef.current?.(true);
     pendingResolveRef.current = null;
     setConfirmState((prev) => ({ ...prev, isOpen: false }));
@@ -147,6 +160,18 @@ export const DialogProvider: React.FC<DialogProviderProps> = ({ children }) => {
   const handleCancel = useCallback(() => {
     pendingCleanupRef.current?.();
     pendingCleanupRef.current = null;
+    pendingExtraActionRef.current = null;
+    pendingResolveRef.current?.(false);
+    pendingResolveRef.current = null;
+    setConfirmState((prev) => ({ ...prev, isOpen: false }));
+  }, []);
+
+  const handleExtraAction = useCallback(() => {
+    pendingCleanupRef.current?.();
+    pendingCleanupRef.current = null;
+    const extraAction = pendingExtraActionRef.current;
+    pendingExtraActionRef.current = null;
+    extraAction?.();
     pendingResolveRef.current?.(false);
     pendingResolveRef.current = null;
     setConfirmState((prev) => ({ ...prev, isOpen: false }));
@@ -181,9 +206,11 @@ export const DialogProvider: React.FC<DialogProviderProps> = ({ children }) => {
           message={confirmState.message}
           confirmText={confirmState.confirmText ?? (t('useDialog.confirm'))}
           cancelText={confirmState.cancelText ?? (t('useDialog.cancel'))}
+          extraActionText={confirmState.extraActionText}
           type={confirmState.type}
           onConfirm={handleConfirm}
           onCancel={handleCancel}
+          onExtraAction={handleExtraAction}
         />
       </DialogContext>
       <ToastPrimitive.Viewport

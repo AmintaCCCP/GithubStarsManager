@@ -474,7 +474,10 @@
     "search-results": "نتائج البحث",
     "no-search-results": "لا توجد إعدادات مطابقة",
     "select-section": "اختر قسم الإعدادات",
-    "back-to-view": "العودة إلى {{view}}"
+    "back-to-view": "العودة إلى {{view}}",
+    "save-and-leave": "حفظ ومغادرة",
+    "unsaved-changes-in": "تغييرات غير محفوظة في {{tab}}",
+    "unsaved-changes-switch-message": "لديك تعديلات غير محفوظة في هذا التبويب. احفظها أو تجاهلها قبل الانتقال إلى {{target}}."
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "عرض مستودعات مشابهة لـ ",

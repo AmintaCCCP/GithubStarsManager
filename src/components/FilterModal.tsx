@@ -476,6 +476,36 @@ export const FilterModal: React.FC<FilterModalProps> = ({
     );
   };
 
+  const hasUnsavedChanges = useMemo(() => {
+    const initialName = filter?.name ?? '';
+    const initialKeywords = filter?.keywords ?? [];
+    const initialExcludeKeywords = filter?.excludeKeywords ?? [];
+    const initialIncludeRepos = filter?.includeRepos ?? [];
+    const initialAlwaysExcludeRepos = filter?.alwaysExcludeRepos ?? [];
+
+    const arraysEqual = (a: string[], b: string[]) =>
+      a.length === b.length && a.every((item, index) => item === b[index]);
+
+    return (
+      name !== initialName ||
+      !arraysEqual(keywords, initialKeywords) ||
+      !arraysEqual(excludeKeywords, initialExcludeKeywords) ||
+      !arraysEqual(includeRepos, initialIncludeRepos) ||
+      !arraysEqual(alwaysExcludeRepos, initialAlwaysExcludeRepos) ||
+      newKeyword.trim() !== '' ||
+      newExcludeKeyword.trim() !== ''
+    );
+  }, [
+    filter,
+    name,
+    keywords,
+    excludeKeywords,
+    includeRepos,
+    alwaysExcludeRepos,
+    newKeyword,
+    newExcludeKeyword,
+  ]);
+
   return (
     <Modal
       isOpen={isOpen}
@@ -483,13 +513,14 @@ export const FilterModal: React.FC<FilterModalProps> = ({
       title={filter ? tModal('title-edit') : tModal('title-new')}
       maxWidth="max-w-2xl"
       scrollable
-      footer={
+      hasUnsavedChanges={hasUnsavedChanges}
+      footer={({ requestClose }) => (
         <div className="flex justify-end gap-2">
           <Button
             type="button"
             variant="outline"
             size="md"
-            onClick={onClose}
+            onClick={requestClose}
           >
             {tModal('cancel')}
           </Button>
@@ -503,7 +534,7 @@ export const FilterModal: React.FC<FilterModalProps> = ({
             {filter ? tModal('save') : tModal('create')}
           </Button>
         </div>
-      }
+      )}
     >
       <div className="space-y-4">
         {/* Filter Name */}

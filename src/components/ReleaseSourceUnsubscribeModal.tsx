@@ -89,13 +89,13 @@ export const ReleaseSourceUnsubscribeModal: React.FC<ReleaseSourceUnsubscribeMod
   return (
     <Modal
       isOpen={isOpen}
-      onClose={() => {
-        if (!isSubmitting) onClose();
-      }}
+      onClose={onClose}
+      closeDisabled={isSubmitting}
       onCloseAutoFocus={onCloseAutoFocus}
       title={t('releaseSourceUnsubscribeModal.title')}
       maxWidth="max-w-md"
     >
+      {({ requestClose }) => (
       <div className="space-y-4">
         <div className="rounded-md border border-subtle bg-sunken px-3 py-2">
           <p className="truncate font-mono text-label font-medium text-foreground">
@@ -164,7 +164,7 @@ export const ReleaseSourceUnsubscribeModal: React.FC<ReleaseSourceUnsubscribeMod
             type="button"
             variant="ghost"
             disabled={isSubmitting}
-            onClick={onClose}
+            onClick={requestClose}
           >
             {t('subscriptionRepoCard.cancel')}
           </Button>
@@ -180,6 +180,7 @@ export const ReleaseSourceUnsubscribeModal: React.FC<ReleaseSourceUnsubscribeMod
           </Button>
         </div>
       </div>
+      )}
     </Modal>
   );
 };
