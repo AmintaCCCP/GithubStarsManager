@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReadmeModal } from './ReadmeModal';
+import { KeepAliveViewActiveContext } from '../hooks/useKeepAliveViewActive';
 import { backend } from '../services/backendAdapter';
 import { GitHubApiService } from '../services/githubApi';
 import { useAppStore } from '../store/useAppStore';
@@ -263,5 +264,37 @@ describe('ReadmeModal multilingual README switching', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('sets readmeModalOpen to false and hides dialog when KeepAliveViewActiveContext becomes false, then restores on return', async () => {
+    const onClose = vi.fn();
+
+    const { rerender } = render(
+      <KeepAliveViewActiveContext.Provider value={true}>
+        <ReadmeModal isOpen onClose={onClose} repository={mockRepository} />
+      </KeepAliveViewActiveContext.Provider>,
+    );
+
+    expect(await screen.findByText('Default README content')).toBeInTheDocument();
+    expect(mockStoreState.setReadmeModalOpen).toHaveBeenLastCalledWith(true);
+
+    rerender(
+      <KeepAliveViewActiveContext.Provider value={false}>
+        <ReadmeModal isOpen onClose={onClose} repository={mockRepository} />
+      </KeepAliveViewActiveContext.Provider>,
+    );
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(mockStoreState.setReadmeModalOpen).toHaveBeenLastCalledWith(false);
+    expect(onClose).not.toHaveBeenCalled();
+
+    rerender(
+      <KeepAliveViewActiveContext.Provider value={true}>
+        <ReadmeModal isOpen onClose={onClose} repository={mockRepository} />
+      </KeepAliveViewActiveContext.Provider>,
+    );
+
+    expect(await screen.findByText('Default README content')).toBeInTheDocument();
+    expect(mockStoreState.setReadmeModalOpen).toHaveBeenLastCalledWith(true);
   });
 });
