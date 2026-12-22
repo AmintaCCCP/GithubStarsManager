@@ -5,9 +5,10 @@
 import { useT } from '../i18n/useT';
 import { formatDate, formatNumber, parseValidDate } from '../i18n/format';
 import { Button } from './ui/button';
+import { DocumentSkeleton } from './ui/skeleton';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { highlightCode, highlightCodeSync } from '../lib/highlightCore';
-import { CircleAlert, Copy, ExternalLink, LoaderCircle, RefreshCw } from 'lucide-react';
+import { CircleAlert, Copy, ExternalLink, RefreshCw } from 'lucide-react';
 import { Modal } from './Modal';
 import type { Gist, GistFile } from '../types';
 import { getGistTitle, inferGistCodeLanguage } from '../utils/gistUtils';
@@ -102,9 +103,8 @@ const HighlightedCode: React.FC<HighlightedCodeProps> = ({ file, fetchRaw, onCon
 
   if (isLoadingRaw) {
     return (
-      <div className="flex items-center justify-center rounded-md border border-subtle bg-sunken p-8">
-        <LoaderCircle className="mr-2 size-4 animate-spin text-tertiary" />
-        <span className="text-label text-secondary">{t('gistDetailModal.loading-file-content')}</span>
+      <div className="rounded-md border border-subtle bg-sunken px-6 py-4">
+        <DocumentSkeleton label={t('gistDetailModal.loading-file-content')} />
       </div>
     );
   }

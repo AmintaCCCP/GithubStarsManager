@@ -312,3 +312,65 @@ describe('SelectTrigger alignment', () => {
     expect(trigger).toHaveClass('justify-between', 'text-left', '[&>span]:text-left');
   });
 });
+
+describe('GistView loading skeletons and sync guards', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    storeState = createStoreState();
+    storeState.language = 'en' as unknown as 'zh';
+    mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) =>
+      (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+  });
+
+  it('renders TimelineCardSkeletonList instead of empty state while refreshing empty gist list', async () => {
+    const user = userEvent.setup();
+    storeState.gists = [];
+    storeState.gistSearchResults = [];
+
+    let resolveGists!: (value: Gist[]) => void;
+    const githubApiFactory = await import('../services/githubApiFactory');
+    const spy = vi.spyOn(githubApiFactory, 'createGitHubApiService').mockReturnValue({
+      getAllGists: vi.fn(() => new Promise<Gist[]>(resolve => { resolveGists = resolve; })),
+      getAllStarredGists: vi.fn().mockResolvedValue([]),
+      getGistForAnalysis: dialogMocks.getGistForAnalysis,
+      getGistContentPreview: dialogMocks.getGistContentPreview,
+    } as unknown as ReturnType<typeof githubApiFactory.createGitHubApiService>);
+
+    const { container } = render(<GistView />);
+
+    expect(screen.getByText('No gists yet. Sync to fetch data, or create a new gist.')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Sync Gists' }));
+
+    expect(container.querySelector('[data-slot="timeline-card-skeleton-list"]')).not.toBeNull();
+    expect(screen.queryByText('No gists yet. Sync to fetch data, or create a new gist.')).not.toBeInTheDocument();
+
+    resolveGists([]);
+    await screen.findByText('No gists yet. Sync to fetch data, or create a new gist.');
+    expect(container.querySelector('[data-slot="timeline-card-skeleton-list"]')).toBeNull();
+    spy.mockRestore();
+  });
+
+  it('keeps cached gists visible during background refresh', async () => {
+    const user = userEvent.setup();
+    let resolveGists!: (value: Gist[]) => void;
+    const githubApiFactory = await import('../services/githubApiFactory');
+    const spy = vi.spyOn(githubApiFactory, 'createGitHubApiService').mockReturnValue({
+      getAllGists: vi.fn(() => new Promise<Gist[]>(resolve => { resolveGists = resolve; })),
+      getAllStarredGists: vi.fn().mockResolvedValue([]),
+      getGistForAnalysis: dialogMocks.getGistForAnalysis,
+      getGistContentPreview: dialogMocks.getGistContentPreview,
+    } as unknown as ReturnType<typeof githubApiFactory.createGitHubApiService>);
+
+    const { container } = render(<GistView />);
+
+    await user.click(screen.getByRole('button', { name: 'Sync' }));
+
+    expect(container.querySelector('[data-slot="timeline-card-skeleton-list"]')).toBeNull();
+    expect(container.querySelector('.app-gist-list')).not.toBeNull();
+
+    resolveGists([sampleGist]);
+    await screen.findByTestId('gist-card-gist-1');
+    spy.mockRestore();
+  });
+});

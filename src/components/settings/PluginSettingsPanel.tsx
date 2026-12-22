@@ -15,6 +15,7 @@ import type { InstalledPlugin } from '../../plugins/types';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
+import { PluginListSkeleton } from '../ui/skeleton';
 import { Switch } from '../ui/switch';
 import {
   SettingsCard,
@@ -228,10 +229,7 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
         </SettingsNotice>
 
         {loading && snapshot.plugins.length === 0 ? (
-          <SettingsCard className="flex items-center justify-center gap-2 py-12 text-label text-secondary">
-            <LoaderCircle className="size-4 animate-spin text-tertiary" />
-            <span>{t('pluginSettingsPanel.scanning-plugins')}</span>
-          </SettingsCard>
+          <PluginListSkeleton label={t('pluginSettingsPanel.scanning-plugins')} />
         ) : snapshot.plugins.length === 0 ? (
           <SettingsCard className="flex flex-col items-center justify-center gap-2 px-6 py-10 text-center">
             <Plug className="size-9 text-tertiary stroke-[1.5]" aria-hidden="true" />
