@@ -2,6 +2,7 @@
 import { TranslateFn } from '../../i18n/useT';
 import { formatDate, formatNumber, parseValidDate } from '../../i18n/format';
 import { Input } from '../ui/input';
+import { FormField } from '../ui/form-field';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
 import { Alert, AlertDescription } from '../ui/alert';
@@ -43,6 +44,7 @@ import { useAppStore } from '../../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { SliderInput } from '../ui/SliderInput';
 import { useDialog } from '../../hooks/useDialog';
+import { useFormValidation } from '../../hooks/useFormValidation';
 import { useVectorSearchActions } from '../../features/settings/hooks/useVectorSearchActions';
 import { findConflictingVectorProfile } from '../../services/profileStorage';
 
@@ -68,6 +70,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
     setVectorSearchConfig: state.setVectorSearchConfig,
   })));
   const { toast } = useDialog();
+  const validation = useFormValidation<'workerUrl'>();
   const {
     testingEmbedding, embeddingTestResult, testingWorker, workerTestResult,
     incrementalTargetCount, testEmbedding, resetEmbeddingTest, testWorker, rebuildIndex,
@@ -234,15 +237,17 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
     if (formWorkerUrl.trim()) {
       const conflict = findConflictingVectorProfile(formWorkerUrl);
       if (conflict) {
-        toast(
+        validation.setFieldError(
+          'workerUrl',
           t('vectorSearchSettings.worker-url-conflict', {
             account: conflict.login || conflict.id,
           }),
-          'error',
         );
+        validation.focusField('workerUrl');
         return;
       }
     }
+    validation.clearAllErrors();
 
     const nextDimensions = parseDraftInt(
       formDimensionsInput,
@@ -308,6 +313,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
   };
 
   const handleDiscardChanges = () => {
+    validation.clearAllErrors();
     clearSaveTimer();
     setSettingsSaved(false);
     invalidateEmbeddingProbe();
@@ -764,18 +770,25 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
 
       <SettingsSection title={t('vectorSearchSettings.cloudflare-vectorize-connection')}>
         <SettingsCard className="space-y-4 p-3.5">
-          <div>
-            <label htmlFor="vectorize-worker-url" className="mb-1.5 block text-label font-medium text-foreground">
-              {t('vectorSearchSettings.worker-url')}
-            </label>
-            <Input
-              id="vectorize-worker-url"
-              type="text"
-              value={formWorkerUrl}
-              onChange={(e) => setFormWorkerUrl(e.target.value)}
-              placeholder="https://github-stars-vectorize.your-name.workers.dev"
-            />
-          </div>
+          <FormField
+            id="vectorize-worker-url"
+            label={t('vectorSearchSettings.worker-url')}
+            error={validation.errors.workerUrl}
+          >
+            {(fieldProps) => (
+              <Input
+                {...fieldProps}
+                ref={validation.registerField('workerUrl')}
+                type="text"
+                value={formWorkerUrl}
+                onChange={(e) => {
+                  setFormWorkerUrl(e.target.value);
+                  validation.clearError('workerUrl');
+                }}
+                placeholder="https://github-stars-vectorize.your-name.workers.dev"
+              />
+            )}
+          </FormField>
 
           <div>
             <label htmlFor="vectorize-auth-token" className="mb-1.5 block text-label font-medium text-foreground">

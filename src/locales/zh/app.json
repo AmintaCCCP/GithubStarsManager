@@ -702,7 +702,11 @@
     "clear-discovery-analysis-cache-title": "清空发现页 AI 分析缓存",
     "clear-discovery-analysis-cache-desc": "确定要清空所有已缓存的发现页仓库 AI 分析结果吗？",
     "discovery-analysis-cache-cleared": "已清空发现页 AI 分析缓存",
-    "clear-cache-failed": "清空缓存失败，请重试"
+    "clear-cache-failed": "清空缓存失败，请重试",
+    "enter-configuration-name": "请输入配置名称",
+    "enter-api-endpoint": "请输入 API 端点",
+    "enter-api-key-required": "请输入 API 密钥",
+    "enter-model-name": "请输入模型名称"
   },
   "backendPanel": {
     "auto": "智能",

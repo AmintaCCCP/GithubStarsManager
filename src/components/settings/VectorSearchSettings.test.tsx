@@ -283,11 +283,15 @@ describe('VectorSearchSettings', () => {
     ).toBeDisabled();
 
     await user.click(screen.getByRole('button', { name: 'vectorSearchSettings.save-changes' }));
-    expect(mocks.toast).toHaveBeenCalledWith(
-      'vectorSearchSettings.worker-url-conflict(account=other-user)',
-      'error',
-    );
+    expect(screen.getByText('vectorSearchSettings.worker-url-conflict(account=other-user)')).toHaveAttribute('role', 'alert');
+    expect(workerInput).toHaveAttribute('aria-invalid', 'true');
+    expect(document.activeElement).toBe(workerInput);
+    expect(mocks.toast).not.toHaveBeenCalled();
     expect(useAppStore.getState().vectorSearchConfig.workerUrl).toBe('https://vector.example.workers.dev');
+
+    await user.type(workerInput, '/unique');
+    expect(screen.queryByText('vectorSearchSettings.worker-url-conflict(account=other-user)')).not.toBeInTheDocument();
+    expect(workerInput).not.toHaveAttribute('aria-invalid', 'true');
   });
 
   it('unifies saving into a single bar and persists embedding, worker, and search parameters together', async () => {

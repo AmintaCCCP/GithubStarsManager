@@ -87,7 +87,7 @@ describe('SocialFollowListCard', () => {
     expect(toastMock).toHaveBeenCalledWith('Added to the follow list.', 'success');
   });
 
-  it('rejects invalid input and case-insensitive duplicates with the expected toasts', () => {
+  it('rejects invalid input inline and case-insensitive duplicates with an info toast', () => {
     const { onAdd } = renderCard({ items: ['ExistingUser'] });
 
     const input = screen.getByRole('textbox', { name: 'Handle' }) as HTMLInputElement;
@@ -95,10 +95,14 @@ describe('SocialFollowListCard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
     expect(onAdd).not.toHaveBeenCalled();
-    expect(toastMock).toHaveBeenCalledWith('Enter a valid handle.', 'error');
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a valid handle.');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(document.activeElement).toBe(input);
+    expect(toastMock).not.toHaveBeenCalled();
 
-    toastMock.mockReset();
     fireEvent.change(input, { target: { value: '@existinguser' } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(input).not.toHaveAttribute('aria-invalid', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
     expect(onAdd).not.toHaveBeenCalled();
@@ -162,14 +166,17 @@ describe('SocialFollowListCard', () => {
     expect(probe).toHaveBeenCalledTimes(1);
     expect(probe).toHaveBeenCalledWith('first_item');
 
-    // Invalid non-empty input shows error toast instead of falling back to items[0]
+    // Invalid non-empty input shows inline error instead of falling back to items[0]
     fireEvent.change(input, { target: { value: 'invalid handle!' } });
     fireEvent.click(probeButton);
     expect(probe).toHaveBeenCalledTimes(1);
-    expect(toastMock).toHaveBeenCalledWith('Enter a valid handle to test.', 'error');
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a valid handle to test.');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(toastMock).not.toHaveBeenCalled();
 
-    // Valid input probes the normalized input
+    // Valid input clears error and probes the normalized input
     fireEvent.change(input, { target: { value: '@typed_target' } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     fireEvent.click(probeButton);
     expect(probe).toHaveBeenCalledTimes(2);
     expect(probe).toHaveBeenLastCalledWith('typed_target');

@@ -163,4 +163,22 @@ describe('ReleaseSourceSettingsModal', () => {
     expect(textarea.value).toBe('');
     expect(toastMock).toHaveBeenCalledWith('Release source repository added.', 'success');
   });
+
+  it('shows an inline error and focuses the textarea on invalid repository input without emitting an error toast', () => {
+    render(<ReleaseSourceSettingsModal isOpen onClose={vi.fn()} />);
+
+    const textarea = screen.getByRole('textbox', { name: /repository name/i }) as HTMLTextAreaElement;
+    fireEvent.change(textarea, { target: { value: 'not-a-valid-repo' } });
+    fireEvent.click(screen.getByRole('button', { name: /add/i }));
+
+    expect(addReleaseSourceRepository).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(textarea).toHaveAttribute('aria-invalid', 'true');
+    expect(document.activeElement).toBe(textarea);
+    expect(toastMock).not.toHaveBeenCalled();
+
+    fireEvent.change(textarea, { target: { value: 'owner/fixed' } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(textarea).not.toHaveAttribute('aria-invalid', 'true');
+  });
 });

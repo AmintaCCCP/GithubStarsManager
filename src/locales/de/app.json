@@ -702,7 +702,11 @@
     "clear-discovery-analysis-cache-title": "Cache für KI-Analysen der Discovery-Seite leeren",
     "clear-discovery-analysis-cache-desc": "Alle zwischengespeicherten KI-Analysen von Discovery-Repositories löschen?",
     "discovery-analysis-cache-cleared": "Cache für Discovery-KI-Analysen geleert",
-    "clear-cache-failed": "Cache konnte nicht geleert werden, bitte erneut versuchen"
+    "clear-cache-failed": "Cache konnte nicht geleert werden, bitte erneut versuchen",
+    "enter-configuration-name": "Geben Sie einen Konfigurationsnamen ein",
+    "enter-api-endpoint": "Geben Sie einen API-Endpunkt ein",
+    "enter-api-key-required": "Geben Sie einen API-Schlüssel ein",
+    "enter-model-name": "Geben Sie einen Modellnamen ein"
   },
   "backendPanel": {
     "auto": "intelligent",

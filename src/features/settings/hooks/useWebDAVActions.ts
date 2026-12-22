@@ -9,10 +9,13 @@ import { WebDAVService } from '../../../services/webdavService';
 import { ACTIVE_PROFILE_ID, findConflictingWebdavProfile } from '../../../services/profileStorage';
 
 export type WebDAVForm = Pick<WebDAVConfig, 'name' | 'url' | 'username' | 'password' | 'path' | 'customUserAgent'>;
+export type WebDAVField = keyof WebDAVForm;
+export type WebDAVFieldErrors = Partial<Record<WebDAVField, string>>;
+export type WebDAVSaveResult = { ok: true } | { ok: false; fieldErrors: WebDAVFieldErrors };
 
 export interface WebDAVActions {
   testingId: string | null;
-  save: (form: WebDAVForm, editingId: string | null) => boolean;
+  save: (form: WebDAVForm, editingId: string | null) => WebDAVSaveResult;
   test: (config: WebDAVConfig) => Promise<void>;
 }
 
@@ -28,21 +31,30 @@ export const useWebDAVActions = (): WebDAVActions => {
   const { toast } = useDialog();
   const [testingId, setTestingId] = useState<string | null>(null);
 
-  const save = useCallback((form: WebDAVForm, editingId: string | null) => {
+  const save = useCallback((form: WebDAVForm, editingId: string | null): WebDAVSaveResult => {
     const errors = WebDAVService.validateConfig(form);
     if (errors.length > 0) {
-      const translated = errors.map((error) => {
-        if (error === 'WebDAV URL是必需的') return t('useWebDAVActions.webdav-url-is-required');
-        if (error === 'WebDAV URL必须以 http:// 或 https:// 开头') return t('useWebDAVActions.webdav-url-must-start-with-http-or-https');
-        if (error === '用户名是必需的') return t('useWebDAVActions.username-is-required');
-        if (error === '密码是必需的') return t('useWebDAVActions.password-is-required');
-        if (error === '路径是必需的') return t('useWebDAVActions.path-is-required');
-        if (error === '路径必须以 / 开头') return t('useWebDAVActions.path-must-start-with');
-        if (error === '自定义 User-Agent 只能包含拉丁字符（Latin-1）') return t('useWebDAVActions.custom-user-agent-invalid-chars');
-        return error;
-      });
-      toast(translated.join('\n'), 'error');
-      return false;
+      const fieldErrors: WebDAVFieldErrors = {};
+      for (const error of errors) {
+        if (error === 'WebDAV URL是必需的') {
+          fieldErrors.url = t('useWebDAVActions.webdav-url-is-required');
+        } else if (error === 'WebDAV URL必须以 http:// 或 https:// 开头') {
+          fieldErrors.url = t('useWebDAVActions.webdav-url-must-start-with-http-or-https');
+        } else if (error === '用户名是必需的') {
+          fieldErrors.username = t('useWebDAVActions.username-is-required');
+        } else if (error === '密码是必需的') {
+          fieldErrors.password = t('useWebDAVActions.password-is-required');
+        } else if (error === '路径是必需的') {
+          fieldErrors.path = t('useWebDAVActions.path-is-required');
+        } else if (error === '路径必须以 / 开头') {
+          fieldErrors.path = t('useWebDAVActions.path-must-start-with');
+        } else if (error === '自定义 User-Agent 只能包含拉丁字符（Latin-1）') {
+          fieldErrors.customUserAgent = t('useWebDAVActions.custom-user-agent-invalid-chars');
+        } else if (!fieldErrors.url) {
+          fieldErrors.url = error;
+        }
+      }
+      return { ok: false, fieldErrors };
     }
 
     const conflict = findConflictingWebdavProfile(form.url, form.path);
@@ -50,14 +62,15 @@ export const useWebDAVActions = (): WebDAVActions => {
       const normalizedBase = form.path.replace(/\/+$/, '');
       const accountSuffix = user?.login || ACTIVE_PROFILE_ID;
       const suggestedPath = `${normalizedBase}/account_${accountSuffix}/`;
-      toast(
-        t('useWebDAVActions.webdav-target-conflict', {
-          account: conflict.login || conflict.id,
-          suggestedPath,
-        }),
-        'error',
-      );
-      return false;
+      return {
+        ok: false,
+        fieldErrors: {
+          path: t('useWebDAVActions.webdav-target-conflict', {
+            account: conflict.login || conflict.id,
+            suggestedPath,
+          }),
+        },
+      };
     }
 
     const existingConfig = editingId ? webdavConfigs.find((config) => config.id === editingId) : undefined;
@@ -77,8 +90,8 @@ export const useWebDAVActions = (): WebDAVActions => {
     } else {
       addWebDAVConfig(config);
     }
-    return true;
-  }, [addWebDAVConfig, t, toast, updateWebDAVConfig, user?.login, webdavConfigs]);
+    return { ok: true };
+  }, [addWebDAVConfig, t, updateWebDAVConfig, user?.login, webdavConfigs]);
 
   const test = useCallback(async (config: WebDAVConfig) => {
     setTestingId(config.id);

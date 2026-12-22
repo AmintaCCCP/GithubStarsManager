@@ -1,12 +1,14 @@
 
 import { TranslateFn } from '../../i18n/useT';
 import { Input } from '../ui/input';
+import { FormField } from '../ui/form-field';
 import { Button } from '../ui/button';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import React, { useState, useMemo, useRef, useCallback } from 'react';
 import { Plus, Trash2, PenLine, Save, X, Eye, EyeOff, GripVertical, ArrowUp, ArrowDown, ArrowUpToLine, ArrowDownToLine } from 'lucide-react';
 import { useAppStore, getAllCategories, sortCategoriesByOrder } from '../../store/useAppStore';
 import { useDialog } from '../../hooks/useDialog';
+import { useFormValidation } from '../../hooks/useFormValidation';
 import { validateCategoryName } from '../../utils/categoryUtils';
 import { CategoryGlyph } from '../CategoryGlyph';
 import { Badge } from '../ui/badge';
@@ -42,7 +44,9 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
   const setCategoryOrder = useAppStore(state => state.setCategoryOrder);
   const setCategoryMatchMode = useAppStore(state => state.setCategoryMatchMode);
 
-  const { toast, confirm } = useDialog();
+  const { confirm } = useDialog();
+  const addValidation = useFormValidation<'newName'>();
+  const editValidation = useFormValidation<'editName'>();
 
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -87,7 +91,7 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
   const handleAddCategory = () => {
     const validation = validateCategoryName(newCategoryName, t);
     if (validation.error !== null) {
-      toast(validation.error, 'error');
+      addValidation.setFieldError('newName', validation.error);
       return;
     }
     const categoryName = validation.value;
@@ -101,6 +105,7 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
     };
 
     addCustomCategory(newCategory);
+    addValidation.clearAllErrors();
     setNewCategoryName('');
     setNewCategoryIcon('📁');
     setNewCategoryKeywords('');
@@ -108,6 +113,7 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
   };
 
   const handleStartEdit = (category: { id: string; name: string; icon: string; keywords?: string[] }) => {
+    editValidation.clearAllErrors();
     setEditingId(category.id);
     setEditName(category.name);
     setEditIcon(category.icon);
@@ -117,7 +123,7 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
   const handleSaveEdit = () => {
     const validation = validateCategoryName(editName, t, 'categoryUtils.empty-category-name');
     if (validation.error !== null) {
-      toast(validation.error, 'error');
+      editValidation.setFieldError('editName', validation.error);
       return;
     }
     const categoryName = validation.value;
@@ -137,6 +143,7 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
           keywords: editKeywords.split(',').map(k => k.trim()).filter(k => k),
         });
       }
+      editValidation.clearAllErrors();
       setEditingId(null);
       setEditName('');
       setEditIcon('');
@@ -145,6 +152,7 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
   };
 
   const handleCancelEdit = () => {
+    editValidation.clearAllErrors();
     setEditingId(null);
     setEditName('');
     setEditIcon('');
@@ -153,7 +161,8 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
 
   const handleResetDefault = (categoryId: string, originalCategory: { name: string; icon: string; keywords?: string[] } | undefined) => {
     resetDefaultCategory(categoryId);
-      if (originalCategory) {
+    editValidation.clearAllErrors();
+    if (originalCategory) {
       setEditName(originalCategory.name);
       setEditIcon(originalCategory.icon);
       setEditKeywords(originalCategory.keywords?.join(', ') || '');
@@ -330,18 +339,26 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
         <SettingsSection title={t('categoryPanel.add-custom-category')}>
           <SettingsCard className="space-y-4 p-3.5">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div>
-                <label htmlFor="category-panel-new-name" className="mb-1.5 block text-label font-medium text-foreground">
-                  {t('categoryPanel.category-name')} *
-                </label>
-                <Input
-                  id="category-panel-new-name"
-                  type="text"
-                  value={newCategoryName}
-                  onChange={(e) => setNewCategoryName(e.target.value)}
-                  placeholder={t('categoryPanel.e-g-my-projects')}
-                />
-              </div>
+              <FormField
+                id="category-panel-new-name"
+                label={t('categoryPanel.category-name')}
+                required
+                error={addValidation.errors.newName}
+              >
+                {(fieldProps) => (
+                  <Input
+                    {...fieldProps}
+                    ref={addValidation.registerField('newName')}
+                    type="text"
+                    value={newCategoryName}
+                    onChange={(e) => {
+                      addValidation.clearError('newName');
+                      setNewCategoryName(e.target.value);
+                    }}
+                    placeholder={t('categoryPanel.e-g-my-projects')}
+                  />
+                )}
+              </FormField>
               <div>
                 <label htmlFor="category-panel-new-icon" className="mb-1.5 block text-label font-medium text-foreground">
                   {t('categoryPanel.icon')}
@@ -382,7 +399,6 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
                 variant="primary"
                 size="md"
                 onClick={handleAddCategory}
-                disabled={!newCategoryName.trim()}
               >
                 <Save className="size-4" />
                 <span>{t('categoryPanel.save')}</span>
@@ -392,6 +408,7 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
                 variant="outline"
                 size="md"
                 onClick={() => {
+                  addValidation.clearAllErrors();
                   setShowAddForm(false);
                   setNewCategoryName('');
                   setNewCategoryIcon('📁');
@@ -495,7 +512,7 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
                           </SettingsNotice>
                         )}
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-start gap-2">
                           <Input
                             type="text"
                             aria-label={t('categoryPanel.edit-category-icon')}
@@ -512,14 +529,27 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
                             className="w-16 text-center"
                             placeholder="📁"
                           />
-                          <Input
-                            type="text"
-                            aria-label={t('categoryPanel.edit-category-name')}
-                            value={editName}
-                            onChange={(e) => setEditName(e.target.value)}
-                            className="flex-1"
-                            placeholder={t('categoryPanel.category-name-2')}
-                          />
+                          <FormField
+                            id={`category-panel-edit-name-${category.id}`}
+                            error={editValidation.errors.editName}
+                            className="min-w-0 flex-1"
+                          >
+                            {(fieldProps) => (
+                              <Input
+                                {...fieldProps}
+                                ref={editValidation.registerField('editName')}
+                                type="text"
+                                aria-label={t('categoryPanel.edit-category-name')}
+                                value={editName}
+                                onChange={(e) => {
+                                  editValidation.clearError('editName');
+                                  setEditName(e.target.value);
+                                }}
+                                className="w-full"
+                                placeholder={t('categoryPanel.category-name-2')}
+                              />
+                            )}
+                          </FormField>
                         </div>
 
                         <div className="flex items-center gap-2">

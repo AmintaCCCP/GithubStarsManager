@@ -1,13 +1,14 @@
 import { useT } from "../i18n/useT";
 import { Button } from './ui/button';
 import { Input } from './ui/input';
+import { FormField } from './ui/form-field';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Save, X, Plus, ListPlus } from 'lucide-react';
 import { Modal } from './Modal';
 import { Category } from '../types';
 import { useAppStore, getAllCategories } from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
-import { useDialog } from '../hooks/useDialog';
+import { useFormValidation } from '../hooks/useFormValidation';
 import { validateCategoryName } from '../utils/categoryUtils';
 import { useStarSyncActions } from '../features/settings/hooks/useStarSyncActions';
 import { GITHUB_LISTS_NAME_MAX_LENGTH } from '../store/helpers/listsPushPlan';
@@ -83,8 +84,9 @@ export const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
   })));
   const { pushCategoriesToLists } = useStarSyncActions();
 
-  const { toast } = useDialog();
   const t = useT('app');
+  const validation = useFormValidation<'name'>();
+  const { clearAllErrors } = validation;
 
   const originalDefaultCategories = getAllCategories([], language, [], {});
   const isDefaultCategoryModified = category && !category.isCustom && category.id in defaultCategoryOverrides;
@@ -113,6 +115,7 @@ export const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
   const [showCustomInput, setShowCustomInput] = useState(false);
 
   useEffect(() => {
+    clearAllErrors();
     if (category && !isCreating) {
       setFormData({
         name: category.name,
@@ -126,15 +129,15 @@ export const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
         keywords: ''
       });
     }
-  }, [category, isCreating, isOpen]);
+  }, [category, clearAllErrors, isCreating, isOpen]);
 
   const handleSave = () => {
-    const validation = validateCategoryName(formData.name, t);
-    if (validation.error !== null) {
-      toast(validation.error, 'error');
+    const result = validateCategoryName(formData.name, t);
+    if (result.error !== null) {
+      validation.setFieldError('name', result.error);
       return;
     }
-    const categoryName = validation.value;
+    const categoryName = result.value;
 
     if (isCreating) {
       const categoryData: Category = {
@@ -213,6 +216,7 @@ export const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
       icon: 'lucide:folder',
       keywords: ''
     });
+    validation.clearAllErrors();
     setCustomIcon('');
     setShowCustomInput(false);
     onClose();
@@ -230,25 +234,36 @@ export const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
       {({ requestClose }) => (
       <div className="app-category-editor">
         {/* Category Name */}
-        <div className="app-form-field">
-          <label htmlFor="category-name" className="app-form-label">
-            {t('categoryEditModal.category-name')} *
-          </label>
-          <Input
-            id="category-name"
-            type="text"
-            value={formData.name}
-            onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
-            className="w-full"
-            placeholder={t('categoryEditModal.enter-category-name')}
-            autoFocus
-          />
-          {isNameTooLong && (
-            <p className="app-form-hint text-warning">
-              {t('categoryEditModal.name-too-long-for-github-list', { max: GITHUB_LISTS_NAME_MAX_LENGTH })}
-            </p>
+        <FormField
+          id="category-name"
+          label={t('categoryEditModal.category-name')}
+          labelClassName="app-form-label"
+          required
+          error={validation.errors.name}
+          hint={
+            isNameTooLong
+              ? t('categoryEditModal.name-too-long-for-github-list', { max: GITHUB_LISTS_NAME_MAX_LENGTH })
+              : undefined
+          }
+          hintClassName="app-form-hint text-warning"
+          className="app-form-field"
+        >
+          {(fieldProps) => (
+            <Input
+              {...fieldProps}
+              ref={validation.registerField('name')}
+              type="text"
+              value={formData.name}
+              onChange={(e) => {
+                validation.clearError('name');
+                setFormData(prev => ({ ...prev, name: e.target.value }));
+              }}
+              className="w-full"
+              placeholder={t('categoryEditModal.enter-category-name')}
+              autoFocus
+            />
           )}
-        </div>
+        </FormField>
 
         {/* Icon Selection */}
         <div className="app-form-field">

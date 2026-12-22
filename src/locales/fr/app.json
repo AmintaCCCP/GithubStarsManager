@@ -702,7 +702,11 @@
     "clear-discovery-analysis-cache-title": "Vider le cache d’analyse IA de Découverte",
     "clear-discovery-analysis-cache-desc": "Vider toutes les analyses IA de dépôts de Découverte en cache ?",
     "discovery-analysis-cache-cleared": "Cache d’analyse IA de Découverte vidé",
-    "clear-cache-failed": "Échec du vidage du cache, veuillez réessayer"
+    "clear-cache-failed": "Échec du vidage du cache, veuillez réessayer",
+    "enter-configuration-name": "Saisissez un nom de configuration",
+    "enter-api-endpoint": "Saisissez un point de terminaison API",
+    "enter-api-key-required": "Saisissez une clé API",
+    "enter-model-name": "Saisissez un nom de modèle"
   },
   "backendPanel": {
     "auto": "intelligent",

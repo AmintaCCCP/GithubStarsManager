@@ -98,4 +98,28 @@ describe('CategoryEditModal unsaved-changes guard', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(useAppStore.getState().customCategories[0].name).toBe('Renamed Tools');
   });
+
+  it('shows an inline error and focuses the name input when saving an empty category name', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+
+    render(
+      <DialogProvider>
+        <CategoryEditModal isOpen onClose={onClose} category={category} />
+      </DialogProvider>,
+    );
+
+    const nameInput = screen.getByLabelText(/Category Name/i);
+    fireEvent.change(nameInput, { target: { value: '   ' } });
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(nameInput).toHaveAttribute('aria-invalid', 'true');
+    expect(document.activeElement).toBe(nameInput);
+
+    fireEvent.change(nameInput, { target: { value: 'Valid Name' } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(nameInput).not.toHaveAttribute('aria-invalid', 'true');
+  });
 });

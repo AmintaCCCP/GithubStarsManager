@@ -702,7 +702,11 @@
     "clear-discovery-analysis-cache-title": "Clear Discovery AI Analysis Cache",
     "clear-discovery-analysis-cache-desc": "Clear all cached Discovery repository AI analyses?",
     "discovery-analysis-cache-cleared": "Discovery AI analysis cache cleared",
-    "clear-cache-failed": "Failed to clear cache, please try again"
+    "clear-cache-failed": "Failed to clear cache, please try again",
+    "enter-configuration-name": "Enter a configuration name",
+    "enter-api-endpoint": "Enter an API endpoint",
+    "enter-api-key-required": "Enter an API key",
+    "enter-model-name": "Enter a model name"
   },
   "backendPanel": {
     "auto": "Auto",
