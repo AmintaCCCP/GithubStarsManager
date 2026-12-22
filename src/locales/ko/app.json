@@ -549,7 +549,8 @@
   "useDialog": {
     "close": "폐쇄",
     "confirm": "확인하다",
-    "cancel": "취소"
+    "cancel": "취소",
+    "undo": "실행 취소"
   },
   "modal": {
     "unsaved-changes-title": "저장하지 않은 변경 사항을 삭제할까요?",
@@ -1073,7 +1074,10 @@
     "event-store": "데이터 저장소",
     "event-app": "앱",
     "event-error": "오류",
-    "event-other": "기타"
+    "event-other": "기타",
+    "clear-logs-title": "진단 로그 지우기",
+    "clear-logs-desc": "선택한 범위의 진단 로그가 영구적으로 삭제됩니다. 이 작업은 되돌릴 수 없습니다.",
+    "clear-logs-confirm": "로그 지우기"
   },
   "generalPanel": {
     "general-settings": "일반 설정",
@@ -1665,7 +1669,8 @@
     "switch-to-profile": "{{profile}}(으)로 전환",
     "profile-conflict-webdav-warning": "동기화된 WebDAV 설정이 다른 계정({{account}})과 충돌합니다. 백업 덮어쓰기를 방지하려면 별도의 하위 디렉터리를 사용하세요.",
     "profile-conflict-vector-warning": "동기화된 벡터 검색 Worker URL이 다른 계정({{account}})과 충돌합니다. 계정마다 별도의 Worker URL을 사용하세요.",
-    "dismiss": "닫기"
+    "dismiss": "닫기",
+    "remove-account-confirm-action": "계정 제거"
   },
   "appShell": {
     "loading": "불러오는 중…",

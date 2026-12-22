@@ -35,7 +35,7 @@ export const XTweetSettingsModal: React.FC<XTweetSettingsModalProps> = ({ isOpen
   const removeXTweetFollow = useAppStore(state => state.removeXTweetFollow);
   const setXTweetAuth = useAppStore(state => state.setXTweetAuth);
   const clearXTweetAuth = useAppStore(state => state.clearXTweetAuth);
-  const { toast } = useDialog();
+  const { toast, confirm } = useDialog();
   const probeState = useXTweetProbe();
 
   const t = useT('plugins');
@@ -93,7 +93,13 @@ export const XTweetSettingsModal: React.FC<XTweetSettingsModalProps> = ({ isOpen
     }
   };
 
-  const handleClearAuth = () => {
+  const handleClearAuth = async () => {
+    const confirmed = await confirm(
+      t('xTweetSettingsModal.clear-cookies-title'),
+      t('xTweetSettingsModal.clear-cookies-desc'),
+      { type: 'danger', confirmText: t('xTweetSettingsModal.clear-cookies-confirm') },
+    );
+    if (!confirmed) return;
     clearXTweetAuth();
     validation.clearAllErrors();
     setAuthTokenInput('');
@@ -240,7 +246,7 @@ export const XTweetSettingsModal: React.FC<XTweetSettingsModalProps> = ({ isOpen
                 <Button
                   type="button"
                   variant="ghost"
-                  onClick={handleClearAuth}
+                  onClick={() => { void handleClearAuth(); }}
                   className="gap-1.5 text-tertiary hover:bg-destructive-tint hover:text-destructive"
                 >
                   <X className="size-3.5" />

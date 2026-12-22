@@ -68,7 +68,10 @@
     "update-auth": "Mettre à jour l'authentification",
     "saved": "enregistré",
     "save-auth": "Enregistrer l'authentification",
-    "done": "Finition"
+    "done": "Finition",
+    "clear-cookies-title": "Effacer les cookies d’authentification X",
+    "clear-cookies-desc": "Effacer les cookies auth_token et ct0 enregistrés remettra la récupération des publications X en mode déconnecté.",
+    "clear-cookies-confirm": "Effacer les cookies"
   },
   "applyPluginActionResult": {
     "opened-in-browser": "Ouvert dans le navigateur",

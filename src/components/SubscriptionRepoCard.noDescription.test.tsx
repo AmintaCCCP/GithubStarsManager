@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { SubscriptionRepoCard } from './SubscriptionRepoCard';
+import { DialogProvider } from '../hooks/useDialog';
 import { TooltipProvider } from './ui/tooltip';
 import type { DiscoveryRepo } from '../types';
 
@@ -54,33 +55,35 @@ describe('SubscriptionRepoCard description placeholder', () => {
   });
 
   it('shows the localized no-description placeholder when the repo has no description', () => {
-    render(<TooltipProvider><SubscriptionRepoCard repo={makeTrendingRepo()} /></TooltipProvider>);
+    render(<DialogProvider><TooltipProvider><SubscriptionRepoCard repo={makeTrendingRepo()} /></TooltipProvider></DialogProvider>);
     expect(screen.getByText('暂无描述')).toBeInTheDocument();
   });
 
   it('renders the description instead of the placeholder when present', () => {
-    render(<TooltipProvider><SubscriptionRepoCard repo={makeTrendingRepo({ description: 'a nice tool' })} /></TooltipProvider>);
+    render(<DialogProvider><TooltipProvider><SubscriptionRepoCard repo={makeTrendingRepo({ description: 'a nice tool' })} /></TooltipProvider></DialogProvider>);
     expect(screen.getByText('a nice tool')).toBeInTheDocument();
     expect(screen.queryByText('暂无描述')).not.toBeInTheDocument();
   });
 
   it('shows metadata-unavailable notice, hides zero star/fork counters, and renders owner monogram on avatar error for unhydrated repos', () => {
     render(
-      <TooltipProvider>
-        <SubscriptionRepoCard
-          repo={makeTrendingRepo({
-            id: 0,
-            owner: { login: 'BitterSecurity', avatar_url: 'https://github.com/BitterSecurity.png' },
-            full_name: 'BitterSecurity/Decepticon',
-            description: null,
-            language: null,
-            stargazers_count: 0,
-            forks_count: 0,
-            forks: 0,
-            metadataHydrated: false,
-          })}
-        />
-      </TooltipProvider>,
+      <DialogProvider>
+        <TooltipProvider>
+          <SubscriptionRepoCard
+            repo={makeTrendingRepo({
+              id: 0,
+              owner: { login: 'BitterSecurity', avatar_url: 'https://github.com/BitterSecurity.png' },
+              full_name: 'BitterSecurity/Decepticon',
+              description: null,
+              language: null,
+              stargazers_count: 0,
+              forks_count: 0,
+              forks: 0,
+              metadataHydrated: false,
+            })}
+          />
+        </TooltipProvider>
+      </DialogProvider>,
     );
 
     expect(screen.getByText('在 GitHub API 恢复连接前元数据不可用')).toBeInTheDocument();

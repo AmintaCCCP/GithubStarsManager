@@ -94,7 +94,7 @@ export const PluginSourcesDialog: React.FC<PluginSourcesDialogProps> = ({ isOpen
     const approved = await confirm(
       t('pluginSettingsPanel.sources-remove-title'),
       t('pluginSettingsPanel.sources-remove-message-v1', { v1: sourceLabel }),
-      { confirmText: t('pluginSettingsPanel.sources-remove-confirm'), type: 'warning' },
+      { confirmText: t('pluginSettingsPanel.sources-remove-confirm'), type: 'danger' },
     );
     if (!approved) return;
     setBusy(true);

@@ -35,6 +35,35 @@ const notifyGlobalHistoryChanged = () => {
   }
 };
 
+export const permanentlyDeleteSoftDeletedChatSession = async (
+  sessionId: string,
+  scope: { accountId: string | null; accountLogin: string | null },
+): Promise<void> => {
+  try {
+    await repositoryChatStorage.permanentlyDeleteSession(sessionId, scope, { onlyIfDeleted: true });
+  } catch (error) {
+    console.warn('[repository-chat] deferred permanent deletion failed', error);
+  }
+};
+
+export const softDeleteChatSessionWithGrace = async (
+  sessionId: string,
+  scope: { accountId: string | null; accountLogin: string | null },
+): Promise<void> => {
+  await repositoryChatStorage.softDeleteSession(sessionId, scope);
+  notifyGlobalHistoryChanged();
+};
+
+export const restoreSoftDeletedChatSession = async (
+  sessionId: string,
+  scope: { accountId: string | null; accountLogin: string | null },
+): Promise<RepositoryChatSession | null> => {
+  const restored = await repositoryChatStorage.restoreSession(sessionId, scope);
+  if (!restored) return null;
+  notifyGlobalHistoryChanged();
+  return restored;
+};
+
 export interface UseRepositoryChatSessionsOptions {
   repository: Repository | null;
   language: AppLanguage;
@@ -59,7 +88,7 @@ export const useRepositoryChatSessions = ({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const operationIdRef = useRef(0);
-  const deleteFinalizeTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const mountedRef = useRef(true);
 
   const loadSessionMessages = useCallback(async (session: RepositoryChatSession | null, operationId: number) => {
     if (!session) {
@@ -117,15 +146,12 @@ export const useRepositoryChatSessions = ({
     void refresh();
   }, [refresh]);
 
-  useEffect(() => () => {
-    // A closed sheet must not leave a deleted transcript in the device store.
-    deleteFinalizeTimersRef.current.forEach((timer, sessionId) => {
-      clearTimeout(timer);
-      void repositoryChatStorage.permanentlyDeleteSession(sessionId, scope, { onlyIfDeleted: true })
-        .catch((error) => console.warn('[repository-chat] permanent deletion failed during unmount', error));
-    });
-    deleteFinalizeTimersRef.current.clear();
-  }, [scope]);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const createSession = useCallback(async () => {
     const operationId = ++operationIdRef.current;
@@ -205,25 +231,13 @@ export const useRepositoryChatSessions = ({
     }
   }, [loadSessionMessages, sessions]);
 
-  const scheduleFinalDelete = useCallback((sessionId: string) => {
-    const existingTimer = deleteFinalizeTimersRef.current.get(sessionId);
-    if (existingTimer) clearTimeout(existingTimer);
-    deleteFinalizeTimersRef.current.set(sessionId, setTimeout(() => {
-      deleteFinalizeTimersRef.current.delete(sessionId);
-      void repositoryChatStorage.permanentlyDeleteSession(sessionId, scope, { onlyIfDeleted: true })
-        .catch((error) => console.warn('[repository-chat] deferred permanent deletion failed', error));
-    }, 5000));
-  }, [scope]);
-
   const deleteSession = useCallback(async (sessionId: string) => {
     const operationId = ++operationIdRef.current;
     setIsLoading(true);
     setError(null);
     try {
-      await repositoryChatStorage.softDeleteSession(sessionId, scope);
-      scheduleFinalDelete(sessionId);
-      notifyGlobalHistoryChanged();
-      if (operationId !== operationIdRef.current) return true;
+      await softDeleteChatSessionWithGrace(sessionId, scope);
+      if (!mountedRef.current || operationId !== operationIdRef.current) return true;
       const nextSessions = sessions.filter((session) => session.id !== sessionId);
       setSessions(nextSessions);
       const nextActive = activeSession?.id === sessionId ? (nextSessions[0] ?? null) : activeSession;
@@ -231,52 +245,48 @@ export const useRepositoryChatSessions = ({
       try {
         await loadSessionMessages(nextActive, operationId);
       } catch (loadError) {
-        if (operationId === operationIdRef.current) {
+        if (mountedRef.current && operationId === operationIdRef.current) {
           setError(loadError instanceof Error ? loadError.message : 'Unable to load repository chat messages');
         }
       }
       return true;
     } catch (unknownError) {
-      if (operationId === operationIdRef.current) setError(unknownError instanceof Error ? unknownError.message : 'Unable to delete the repository chat session');
+      if (mountedRef.current && operationId === operationIdRef.current) {
+        setError(unknownError instanceof Error ? unknownError.message : 'Unable to delete the repository chat session');
+      }
       return false;
     } finally {
-      if (operationId === operationIdRef.current) setIsLoading(false);
+      if (mountedRef.current && operationId === operationIdRef.current) setIsLoading(false);
     }
-  }, [activeSession, loadSessionMessages, scheduleFinalDelete, scope, sessions]);
+  }, [activeSession, loadSessionMessages, scope, sessions]);
+
+  const finalizeDeletedSession = useCallback(async (sessionId: string) => {
+    await permanentlyDeleteSoftDeletedChatSession(sessionId, scope);
+  }, [scope]);
 
   const restoreSession = useCallback(async (session: RepositoryChatSession) => {
     const operationId = ++operationIdRef.current;
-    const timer = deleteFinalizeTimersRef.current.get(session.id);
-    if (timer) clearTimeout(timer);
-    deleteFinalizeTimersRef.current.delete(session.id);
-    let restored: RepositoryChatSession | null = null;
     try {
-      restored = await repositoryChatStorage.restoreSession(session.id, scope);
-      if (!restored) {
-        scheduleFinalDelete(session.id);
-        return false;
-      }
-      const restoredSession = restored;
-      if (operationId !== operationIdRef.current) return false;
-      setSessions((previous) => [restoredSession, ...previous.filter((item) => item.id !== restoredSession.id)]
+      const restored = await restoreSoftDeletedChatSession(session.id, scope);
+      if (!restored) return false;
+      if (!mountedRef.current || operationId !== operationIdRef.current) return true;
+      setSessions((previous) => [restored, ...previous.filter((item) => item.id !== restored.id)]
         .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)));
-      setActiveSession(restoredSession);
+      setActiveSession(restored);
       setMessages([]);
       setError(null);
       setIsLoading(true);
-      await loadSessionMessages(restoredSession, operationId);
-      notifyGlobalHistoryChanged();
+      await loadSessionMessages(restored, operationId);
       return true;
     } catch (unknownError) {
-      if (!restored) scheduleFinalDelete(session.id);
-      if (operationId === operationIdRef.current) {
+      if (mountedRef.current && operationId === operationIdRef.current) {
         setError(unknownError instanceof Error ? unknownError.message : 'Unable to restore the repository chat session');
       }
       return false;
     } finally {
-      if (operationId === operationIdRef.current) setIsLoading(false);
+      if (mountedRef.current && operationId === operationIdRef.current) setIsLoading(false);
     }
-  }, [loadSessionMessages, scheduleFinalDelete, scope]);
+  }, [loadSessionMessages, scope]);
 
   const renameSession = useCallback(async (sessionId: string, title: string) => {
     const normalized = title.trim().slice(0, 72);
@@ -322,6 +332,7 @@ export const useRepositoryChatSessions = ({
     createSession,
     selectSession,
     deleteSession,
+    finalizeDeletedSession,
     restoreSession,
     renameSession,
     startDraft,

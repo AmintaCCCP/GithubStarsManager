@@ -179,7 +179,7 @@ export const Header: React.FC = () => {
     const confirmed = await confirm(
       t('accountSwitcher.remove-account-confirm-title'),
       t('accountSwitcher.remove-account-confirm-desc', { account: displayName }),
-      { type: 'warning' },
+      { type: 'danger', confirmText: t('accountSwitcher.remove-account-confirm-action') },
     );
     if (!confirmed) return;
     try {

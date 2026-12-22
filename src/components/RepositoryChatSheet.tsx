@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MessageSquareText, Settings2, Undo2 } from 'lucide-react';
+import { MessageSquareText, Settings2 } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useT } from '../i18n/useT';
 import type { Repository } from '../types';
@@ -82,15 +82,13 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
   const isRepositoriesViewActive = currentView === undefined || currentView === 'repositories';
   const effectiveOpen = isOpen && isRepositoriesViewActive;
   const t = useT('chat');
-  const { toast } = useDialog();
+  const { toast, toastUndo } = useDialog();
   const [draft, setDraft] = useState('');
   const [showHistory, setShowHistory] = useState(false);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
-  const [pendingUndo, setPendingUndo] = useState<RepositoryChatSession[]>([]);
   const [isPinnedToBottom, setIsPinnedToBottom] = useState(true);
   const messageRegionRef = useRef<HTMLDivElement>(null);
   const shouldAnchorToUserRef = useRef(false);
-  const undoTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const previousActiveSessionIdRef = useRef<string | null>(null);
 
   const {
@@ -103,6 +101,7 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
     createSession,
     selectSession,
     deleteSession,
+    finalizeDeletedSession,
     restoreSession,
     renameSession,
     startDraft,
@@ -145,11 +144,6 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
     }
     setShowHistory(window.matchMedia?.('(min-width: 900px)').matches ?? false);
   }, [isOpen, repository.id]);
-
-  useEffect(() => () => {
-    undoTimersRef.current.forEach((timer) => clearTimeout(timer));
-    undoTimersRef.current.clear();
-  }, []);
 
   // A newly sent user turn becomes the visual anchor; later stream chunks only
   // follow the bottom while the user remains there.
@@ -251,25 +245,22 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
     const succeeded = await deleteSession(sessionId);
     if (!succeeded) return;
     if (deleted) {
-      setPendingUndo((previous) => [...previous.filter((item) => item.id !== deleted.id), deleted]);
-      const existingTimer = undoTimersRef.current.get(deleted.id);
-      if (existingTimer) clearTimeout(existingTimer);
-      undoTimersRef.current.set(deleted.id, setTimeout(() => {
-        undoTimersRef.current.delete(deleted.id);
-        setPendingUndo((previous) => previous.filter((item) => item.id !== deleted.id));
-      }, 5000));
-      toast(t('repositoryChatSheet.conversation-deleted'), 'success');
+      toastUndo(
+        t('repositoryChatSheet.conversation-deleted'),
+        () => {
+          void restoreSession(deleted);
+        },
+        {
+          undoLabel: t('repositoryChatSheet.undo'),
+          onDismiss: () => {
+            void finalizeDeletedSession(sessionId);
+          },
+        },
+      );
+    } else {
+      void finalizeDeletedSession(sessionId);
     }
-  }, [activeSession?.id, deleteSession, isSending, sessions, t, toast]);
-
-  const undoDelete = useCallback(async (deleted: RepositoryChatSession) => {
-    const restored = await restoreSession(deleted);
-    if (!restored) return;
-    const timer = undoTimersRef.current.get(deleted.id);
-    if (timer) clearTimeout(timer);
-    undoTimersRef.current.delete(deleted.id);
-    setPendingUndo((current) => current.filter((item) => item.id !== deleted.id));
-  }, [restoreSession]);
+  }, [activeSession?.id, deleteSession, finalizeDeletedSession, isSending, restoreSession, sessions, t, toastUndo]);
 
   const navigateToAiSettings = () => {
     try {
@@ -487,19 +478,6 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
             </div>
 
             <div className="shrink-0 px-4 sm:px-6">
-              {pendingUndo.length > 0 ? (
-                <div className="mx-auto -mb-1 w-full max-w-3xl space-y-1">
-                  {pendingUndo.map((deleted) => (
-                    <div key={deleted.id} className="flex items-center justify-between rounded-md bg-raised px-3 py-1.5 text-label-sm text-secondary shadow-elev-1">
-                      <span className="truncate">{t('repositoryChatSheet.conversation-deleted')}</span>
-                      <Button type="button" variant="ghost" size="sm" className="h-control-sm shrink-0 rounded-sm" onClick={() => void undoDelete(deleted)}>
-                        <Undo2 className="mr-1 size-3.5" aria-hidden="true" />
-                        {t('repositoryChatSheet.undo')}
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              ) : null}
               <p role="status" className="sr-only">{statusAnnouncement}</p>
               <Composer
                 value={draft}

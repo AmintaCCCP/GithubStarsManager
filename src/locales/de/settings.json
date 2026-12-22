@@ -14,7 +14,8 @@
     "sync-from-backend": "Vom Backend aus synchronisieren",
     "syncing-from-backend-will-overwrite-local-data-c": "Durch die Synchronisierung vom Backend werden lokale Daten überschrieben. Möchten Sie fortfahren?",
     "synced-from-backend-repos-v1-releases-v2-ai-conf": "Vom Backend synchronisiert: Warehouse {{v1}}, Release {{v2}}, AI-Konfiguration {{v3}}, WebDAV-Konfiguration {{v4}}",
-    "webdav-sync-conflict-warning": "Synchronisierte WebDAV-Konfiguration steht in Konflikt mit Konto {{account}}. Verwenden Sie ein eigenes Unterverzeichnis."
+    "webdav-sync-conflict-warning": "Synchronisierte WebDAV-Konfiguration steht in Konflikt mit Konto {{account}}. Verwenden Sie ein eigenes Unterverzeichnis.",
+    "sync-and-overwrite": "Synchronisieren und überschreiben"
   },
   "useBackupActions": {
     "please-configure-and-activate-webdav-service-fir": "Bitte konfigurieren und aktivieren Sie zunächst den WebDAV-Dienst.",
@@ -27,7 +28,8 @@
     "backup-file-is-empty-cannot-restore": "Der Inhalt der Sicherungsdatei ist leer und kann nicht wiederhergestellt werden.",
     "data-restored-from-backup-repositories-v1-releas": "Aus der Sicherung wiederhergestellte Daten: Warehouse {{v1}}, Release {{v2}}, benutzerdefinierte Klassifizierung {{v3}}.",
     "restore-failed": "Die Wiederherstellung ist fehlgeschlagen",
-    "restoring-snapshot-will-overwrite-all-current-data": "Das Wiederherstellen des Schnappschusses „{{snapshot}}“ überschreibt alle aktuellen lokalen Daten. Fortfahren?"
+    "restoring-snapshot-will-overwrite-all-current-data": "Das Wiederherstellen des Schnappschusses „{{snapshot}}“ überschreibt alle aktuellen lokalen Daten. Fortfahren?",
+    "restore-and-overwrite": "Wiederherstellen und überschreiben"
   },
   "useDesktopActions": {
     "load-failed": "Das Laden ist fehlgeschlagen",
@@ -51,7 +53,8 @@
     "reset-mcp-token": "MCP-Token zurücksetzen",
     "the-old-token-will-stop-working-immediately-upda": "Nach dem Zurücksetzen wird das alte Token sofort ungültig und die Agentenkonfiguration muss aktualisiert werden. Weitermachen?",
     "token-reset": "Token wurde zurückgesetzt",
-    "reset-failed": "Zurücksetzen fehlgeschlagen"
+    "reset-failed": "Zurücksetzen fehlgeschlagen",
+    "reset-token": "Token zurücksetzen"
   },
   "useNetworkActions": {
     "save-failed": "Speichern fehlgeschlagen"

@@ -333,4 +333,113 @@ describe('DialogProvider bottom-right toast stack', () => {
     const viewport = document.querySelector('ol') as HTMLElement;
     expect(viewport.style.bottom).toBe('65px');
   });
+
+  it('toastUndo defaults to a 6000ms undo window and guards against duplicate Undo clicks', () => {
+    vi.useFakeTimers();
+    const onUndo = vi.fn();
+    const { api } = renderProvider();
+
+    act(() => {
+      api.toastUndo('Conversation deleted', onUndo);
+    });
+
+    // Still open at 5800ms (6000ms default window)
+    act(() => {
+      vi.advanceTimersByTime(5800);
+    });
+    const undoButton = screen.getByRole('button', { name: /undo|撤销/i });
+    expect(undoButton).toBeInTheDocument();
+
+    // Rapid double-click executes rollback only once
+    fireEvent.click(undoButton);
+    fireEvent.click(undoButton);
+    expect(onUndo).toHaveBeenCalledTimes(1);
+  });
+
+  it('toastUndo auto-dismisses after the 6000ms grace period and invokes onDismiss once', () => {
+    vi.useFakeTimers();
+    const onDismiss = vi.fn();
+    const { api } = renderProvider();
+
+    act(() => {
+      api.toastUndo('Feed removed', vi.fn(), { onDismiss });
+    });
+
+    act(() => {
+      vi.advanceTimersByTime(5800);
+    });
+    expect(screen.getByText('Feed removed')).toBeInTheDocument();
+    expect(onDismiss).not.toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(screen.queryByText('Feed removed')).not.toBeInTheDocument();
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('toastUndo defers onDismiss while hovered and suppresses onDismiss when Undo is clicked', () => {
+    vi.useFakeTimers();
+    const onUndo = vi.fn();
+    const onDismiss = vi.fn();
+    const { api } = renderProvider();
+
+    act(() => {
+      api.toastUndo('Conversation deleted', onUndo, { onDismiss });
+    });
+
+    const toastEl = screen.getByText('Conversation deleted').closest('li') as HTMLElement;
+
+    // Hovering pauses Radix Toast well past 6500ms without invoking onDismiss
+    act(() => {
+      vi.advanceTimersByTime(2000);
+      fireEvent.pointerMove(toastEl);
+      vi.advanceTimersByTime(10000);
+    });
+    expect(screen.getByText('Conversation deleted')).toBeInTheDocument();
+    expect(onDismiss).not.toHaveBeenCalled();
+
+    // Clicking Undo after the long hover still restores and never calls onDismiss
+    fireEvent.click(screen.getByRole('button', { name: /undo|撤销/i }));
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(onUndo).toHaveBeenCalledTimes(1);
+    expect(onDismiss).not.toHaveBeenCalled();
+  });
+
+  it('toastUndo invokes onDismiss when evicted from the visible toast queue', () => {
+    const onDismiss = vi.fn();
+    const { api } = renderProvider();
+
+    act(() => {
+      api.toastUndo('Evicted item', vi.fn(), { onDismiss });
+      api.toast('Toast 2', 'info');
+      api.toast('Toast 3', 'info');
+      api.toast('Toast 4', 'info');
+    });
+
+    expect(screen.queryByText('Evicted item')).not.toBeInTheDocument();
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('toastUndo catches async onUndo rejections cleanly', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const onUndo = vi.fn().mockRejectedValue(new Error('restore failed'));
+    const { api } = renderProvider();
+
+    act(() => {
+      api.toastUndo('Async item', onUndo);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /undo|撤销/i }));
+
+    await waitFor(() => {
+      expect(onUndo).toHaveBeenCalledTimes(1);
+      expect(warnSpy).toHaveBeenCalledWith(
+        '[useDialog] toastUndo rollback failed',
+        expect.any(Error),
+      );
+    });
+  });
 });

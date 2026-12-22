@@ -53,7 +53,7 @@ export const SocialFollowListCard: React.FC<SocialFollowListCardProps> = ({
   probeState,
   labels,
 }) => {
-  const { toast } = useDialog();
+  const { toast, toastUndo } = useDialog();
   const { probe, isProbing, message, probeOk } = probeState;
   const [input, setInput] = useState('');
   const validation = useFormValidation<'handle'>();
@@ -78,7 +78,9 @@ export const SocialFollowListCard: React.FC<SocialFollowListCardProps> = ({
 
   const handleRemove = (item: string) => {
     onRemove(item);
-    toast(labels.unfollowed(item), 'info');
+    toastUndo(labels.unfollowed(item), () => {
+      onAdd(item);
+    });
   };
 
   const handleProbe = () => {

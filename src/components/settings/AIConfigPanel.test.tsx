@@ -168,7 +168,7 @@ describe('AIConfigPanel checkbox controls', () => {
       expect(dialogMocks.confirm).toHaveBeenCalledWith(
         'aIConfigPanel.clear-release-summary-cache-title',
         'aIConfigPanel.clear-release-summary-cache-desc',
-        expect.objectContaining({ type: 'warning' }),
+        expect.objectContaining({ type: 'danger', confirmText: 'aIConfigPanel.clear-cache' }),
       );
       expect(cacheStorageMocks.releaseClearAll).toHaveBeenCalledTimes(1);
       expect(dialogMocks.toast).toHaveBeenCalledWith('aIConfigPanel.release-summary-cache-cleared', 'success');
@@ -185,7 +185,7 @@ describe('AIConfigPanel checkbox controls', () => {
       expect(dialogMocks.confirm).toHaveBeenCalledWith(
         'aIConfigPanel.clear-discovery-analysis-cache-title',
         'aIConfigPanel.clear-discovery-analysis-cache-desc',
-        expect.objectContaining({ type: 'warning' }),
+        expect.objectContaining({ type: 'danger', confirmText: 'aIConfigPanel.clear-cache' }),
       );
       expect(dialogMocks.toast).toHaveBeenCalledWith('aIConfigPanel.clear-cache-failed', 'error');
     });

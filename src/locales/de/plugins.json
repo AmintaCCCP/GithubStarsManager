@@ -68,7 +68,10 @@
     "update-auth": "Authentifizierung aktualisieren",
     "saved": "gespeichert",
     "save-auth": "Authentifizierung speichern",
-    "done": "Beenden"
+    "done": "Beenden",
+    "clear-cookies-title": "X-Authentifizierungs-Cookies löschen",
+    "clear-cookies-desc": "Das Löschen der gespeicherten auth_token- und ct0-Cookies setzt den Abruf von X-Beiträgen auf den abgemeldeten Modus zurück.",
+    "clear-cookies-confirm": "Cookies löschen"
   },
   "applyPluginActionResult": {
     "opened-in-browser": "Im Browser geöffnet",

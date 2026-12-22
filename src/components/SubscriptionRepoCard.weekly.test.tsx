@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { SubscriptionRepoCard } from './SubscriptionRepoCard';
+import { DialogProvider } from '../hooks/useDialog';
 import { TooltipProvider } from './ui/tooltip';
 import type { DiscoveryRepo } from '../types';
 
@@ -71,7 +72,7 @@ describe('SubscriptionRepoCard weekly channel', () => {
   });
 
   it('renders weekly badges and the view-original-post button', () => {
-    render(<TooltipProvider><SubscriptionRepoCard repo={makeWeeklyRepo()} /></TooltipProvider>);
+    render(<DialogProvider><TooltipProvider><SubscriptionRepoCard repo={makeWeeklyRepo()} /></TooltipProvider></DialogProvider>);
     expect(screen.getByRole('button', { name: '查看原贴' })).toBeInTheDocument();
     expect(screen.getByText('周刊收录')).toBeInTheDocument();
     expect(screen.getByText('第 300 期')).toBeInTheDocument();
@@ -80,13 +81,13 @@ describe('SubscriptionRepoCard weekly channel', () => {
   it('does not render weekly badges without a weekly issue', () => {
     const repo = makeWeeklyRepo();
     delete repo.weeklyIssue;
-    render(<TooltipProvider><SubscriptionRepoCard repo={repo} /></TooltipProvider>);
+    render(<DialogProvider><TooltipProvider><SubscriptionRepoCard repo={repo} /></TooltipProvider></DialogProvider>);
     expect(screen.queryByRole('button', { name: '查看原贴' })).not.toBeInTheDocument();
     expect(screen.queryByText('周刊收录')).not.toBeInTheDocument();
   });
 
   it('opens the original-post modal with the cached issue body', () => {
-    render(<TooltipProvider><SubscriptionRepoCard repo={makeWeeklyRepo()} /></TooltipProvider>);
+    render(<DialogProvider><TooltipProvider><SubscriptionRepoCard repo={makeWeeklyRepo()} /></TooltipProvider></DialogProvider>);
     fireEvent.click(screen.getByRole('button', { name: '查看原贴' }));
     expect(screen.getByText('【开源自荐】bar')).toBeInTheDocument();
     expect(screen.getByText('在 GitHub 打开')).toBeInTheDocument();

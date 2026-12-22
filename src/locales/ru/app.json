@@ -549,7 +549,8 @@
   "useDialog": {
     "close": "закрытие",
     "confirm": "подтверждать",
-    "cancel": "Отмена"
+    "cancel": "Отмена",
+    "undo": "Отменить"
   },
   "modal": {
     "unsaved-changes-title": "Отменить несохранённые изменения?",
@@ -1073,7 +1074,10 @@
     "event-store": "Хранилище данных",
     "event-app": "Приложение",
     "event-error": "Ошибка",
-    "event-other": "Другое"
+    "event-other": "Другое",
+    "clear-logs-title": "Очистить журналы диагностики",
+    "clear-logs-desc": "Это безвозвратно очистит журналы диагностики в выбранной области. Это действие нельзя отменить.",
+    "clear-logs-confirm": "Очистить журналы"
   },
   "generalPanel": {
     "general-settings": "Общие настройки",
@@ -1665,7 +1669,8 @@
     "switch-to-profile": "Переключиться на {{profile}}",
     "profile-conflict-webdav-warning": "Синхронизированная конфигурация WebDAV конфликтует с другим аккаунтом ({{account}}). Используйте отдельный подкаталог, чтобы избежать перезаписи резервных копий.",
     "profile-conflict-vector-warning": "Синхронизированный URL Worker векторного поиска конфликтует с другим аккаунтом ({{account}}). Используйте отдельный URL Worker для каждого аккаунта.",
-    "dismiss": "Закрыть"
+    "dismiss": "Закрыть",
+    "remove-account-confirm-action": "Удалить аккаунт"
   },
   "appShell": {
     "loading": "Загрузка…",

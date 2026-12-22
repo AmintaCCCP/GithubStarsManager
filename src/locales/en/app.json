@@ -549,7 +549,8 @@
   "useDialog": {
     "close": "Close",
     "confirm": "Confirm",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "undo": "Undo"
   },
   "modal": {
     "unsaved-changes-title": "Discard unsaved changes?",
@@ -1073,7 +1074,10 @@
     "event-store": "Data Store",
     "event-app": "App",
     "event-error": "Error",
-    "event-other": "Other"
+    "event-other": "Other",
+    "clear-logs-title": "Clear diagnostic logs",
+    "clear-logs-desc": "This will permanently clear diagnostic logs in the selected scope. This action cannot be undone.",
+    "clear-logs-confirm": "Clear logs"
   },
   "generalPanel": {
     "general-settings": "General Settings",
@@ -1665,7 +1669,8 @@
     "switch-to-profile": "Switch to {{profile}}",
     "profile-conflict-webdav-warning": "Synced WebDAV configuration conflicts with another account ({{account}}). Use a separate subdirectory to avoid overwriting backups.",
     "profile-conflict-vector-warning": "Synced Vector Search Worker URL conflicts with another account ({{account}}). Use a dedicated Worker URL per account.",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "remove-account-confirm-action": "Remove account"
   },
   "appShell": {
     "loading": "Loading…",

@@ -69,6 +69,7 @@ const mockHooks = () => {
     createSession: vi.fn(),
     selectSession: vi.fn(),
     deleteSession: vi.fn(),
+    finalizeDeletedSession: vi.fn(),
     restoreSession: vi.fn(),
     renameSession: vi.fn(),
     startDraft: vi.fn(),

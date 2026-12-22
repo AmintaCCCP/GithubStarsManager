@@ -16,10 +16,12 @@ vi.mock('../store/useAppStore', () => ({
 }));
 
 const toastMock = vi.fn();
+const toastUndoMock = vi.fn();
 
 vi.mock('../hooks/useDialog', () => ({
   useDialog: () => ({
     toast: toastMock,
+    toastUndo: toastUndoMock,
     alert: vi.fn(),
     confirm: vi.fn(),
   }),
@@ -69,6 +71,7 @@ describe('ReleaseSourceSettingsModal', () => {
   beforeEach(async () => {
     await changeAppLanguage('en');
     toastMock.mockReset();
+    toastUndoMock.mockReset();
     customReleaseRepos = [
       createCustomReleaseRepository('existing/repo', CUSTOM_RELEASE_SOURCE_ID)!,
     ];
@@ -180,5 +183,23 @@ describe('ReleaseSourceSettingsModal', () => {
     fireEvent.change(textarea, { target: { value: 'owner/fixed' } });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(textarea).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('removes a custom repository immediately and exposes an Undo toast that restores it', () => {
+    render(<ReleaseSourceSettingsModal isOpen onClose={vi.fn()} />);
+
+    const removeButton = screen.getByRole('button', { name: /remove/i });
+    fireEvent.click(removeButton);
+
+    expect(removeReleaseSourceRepository).toHaveBeenCalledWith(CUSTOM_RELEASE_SOURCE_ID, 'existing/repo');
+    expect(toastUndoMock).toHaveBeenCalledTimes(1);
+    const [message, undoCallback] = toastUndoMock.mock.calls[0];
+    expect(message).toContain('existing/repo');
+
+    undoCallback();
+    expect(addReleaseSourceRepository).toHaveBeenCalledWith(
+      CUSTOM_RELEASE_SOURCE_ID,
+      expect.objectContaining({ full_name: 'existing/repo' }),
+    );
   });
 });

@@ -549,7 +549,8 @@
   "useDialog": {
     "close": "encerramento",
     "confirm": "confirmar",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "undo": "Desfazer"
   },
   "modal": {
     "unsaved-changes-title": "Descartar alterações não salvas?",
@@ -1073,7 +1074,10 @@
     "event-store": "Armazenamento de dados",
     "event-app": "Aplicativo",
     "event-error": "Erro",
-    "event-other": "Outro"
+    "event-other": "Outro",
+    "clear-logs-title": "Limpar registros de diagnóstico",
+    "clear-logs-desc": "Isso limpará permanentemente os registros de diagnóstico no escopo selecionado. Esta ação não pode ser desfeita.",
+    "clear-logs-confirm": "Limpar registros"
   },
   "generalPanel": {
     "general-settings": "Configurações gerais",
@@ -1665,7 +1669,8 @@
     "switch-to-profile": "Alternar para {{profile}}",
     "profile-conflict-webdav-warning": "A configuração WebDAV sincronizada conflita com outra conta ({{account}}). Use um subdiretório separado para evitar sobrescrever backups.",
     "profile-conflict-vector-warning": "A URL do Worker de busca vetorial sincronizada conflita com outra conta ({{account}}). Use uma URL de Worker dedicada por conta.",
-    "dismiss": "Dispensar"
+    "dismiss": "Dispensar",
+    "remove-account-confirm-action": "Remover conta"
   },
   "appShell": {
     "loading": "Carregando…",

@@ -103,6 +103,7 @@ export const useMcpActions = (): McpActions => {
     const confirmed = await confirm(
       t('useMcpActions.reset-mcp-token'),
       t('useMcpActions.the-old-token-will-stop-working-immediately-upda'),
+      { type: 'danger', confirmText: t('useMcpActions.reset-token') },
     );
     if (!confirmed) return;
     setSaving(true);

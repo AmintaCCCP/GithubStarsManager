@@ -1365,7 +1365,7 @@ Repository information:
                       const confirmed = await confirm(
                         block.confirmTitle,
                         block.confirmDesc,
-                        { type: 'warning', confirmText: t('aIConfigPanel.clear-cache') },
+                        { type: 'danger', confirmText: t('aIConfigPanel.clear-cache') },
                       );
                       if (!confirmed) return;
                       try {

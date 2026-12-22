@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { useAppStore } from '../../../store/useAppStore';
 import { readExternalDiscoveryFeed, readExternalDiscoveryRssFeed } from '../../../services/externalDiscoveryFeed';
 import { normalizeDiscoveryFeedUrl } from '../../../utils/discoveryFeeds';
-import type { DiscoveryChannelId, ExternalFeedKind } from '../../../types';
+import type { DiscoveryChannel, DiscoveryChannelId, ExternalFeedKind } from '../../../types';
 import { useT } from '../../../i18n/useT';
 
 export function useExternalDiscoveryFeeds() {
   const addChannel = useAppStore(state => state.addExternalDiscoveryChannel);
   const removeChannel = useAppStore(state => state.removeExternalDiscoveryChannel);
+  const restoreChannel = useAppStore(state => state.restoreExternalDiscoveryChannel);
   const [isChecking, setIsChecking] = useState(false);
   const [error, setError] = useState('');
   const t = useT('discovery');
@@ -42,5 +43,6 @@ export function useExternalDiscoveryFeeds() {
   };
 
   const remove = (id: DiscoveryChannelId) => removeChannel(id);
-  return { add, remove, isChecking, error, clearError: () => setError('') };
+  const restore = (channel: DiscoveryChannel, index?: number) => restoreChannel(channel, index);
+  return { add, remove, restore, isChecking, error, clearError: () => setError('') };
 }

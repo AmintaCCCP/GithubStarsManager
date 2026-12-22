@@ -6,21 +6,17 @@ import type { Repository } from '../types';
 import type { RepositoryChatSession } from '../types/repositoryChat';
 import { useAppStore } from '../store/useAppStore';
 import { repositoryChatStorage } from '../services/repositoryChatStorage';
+import {
+  permanentlyDeleteSoftDeletedChatSession,
+  restoreSoftDeletedChatSession,
+  softDeleteChatSessionWithGrace,
+} from '../features/repository-chat/hooks/useRepositoryChatSessions';
+import { useDialog } from '../hooks/useDialog';
 import { accountIdKey } from '../store/helpers/accountWorkspace';
 import { Button } from './ui/button';
 import { Avatar } from './ui/avatar';
 import { Input } from './ui/input';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from './ui/sheet';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from './ui/alert-dialog';
 
 interface GlobalChatHistorySheetProps {
   isOpen: boolean;
@@ -28,7 +24,6 @@ interface GlobalChatHistorySheetProps {
   onSelectSession: (repository: Repository, sessionId: string) => void;
 }
 
-const HISTORY_CHANGE_EVENT = 'gsm:global-chat-history-changed';
 const PAGE_SIZE = 50;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -74,6 +69,7 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
     accountLogin,
   }), [accountId, accountLogin]);
   const t = useT('chat');
+  const { toastUndo } = useDialog();
   const [sessions, setSessions] = useState<RepositoryChatSession[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
@@ -81,12 +77,19 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
   const [dateNow, setDateNow] = useState(() => Date.now());
   const [loadError, setLoadError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
-  const [pendingDeletion, setPendingDeletion] = useState<RepositoryChatSession | null>(null);
   // 重叠刷新只允许最新请求提交，避免旧结果覆盖新状态。
   const requestIdRef = useRef(0);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const mountedRef = useRef(true);
   // 分页偏移跟随已加载数量，删除会话后下一页仍从列表末尾继续。
   const loadedCountRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const repositoryById = useMemo(() => {
     const map = new Map<number, Repository>();
@@ -197,11 +200,32 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
     return () => observer.disconnect();
   }, [hasMore, loadMore]);
 
-  const handleDelete = useCallback(async (sessionId: string) => {
-    await repositoryChatStorage.permanentlyDeleteSession(sessionId, scope);
-    setSessions((previous) => previous.filter((session) => session.id !== sessionId));
-    window.dispatchEvent(new CustomEvent(HISTORY_CHANGE_EVENT));
-  }, [scope]);
+  const handleDelete = useCallback(async (session: RepositoryChatSession) => {
+    await softDeleteChatSessionWithGrace(session.id, scope);
+    if (mountedRef.current) {
+      setSessions((previous) => previous.filter((item) => item.id !== session.id));
+    }
+    toastUndo(
+      t('repositoryChatSheet.conversation-deleted'),
+      async () => {
+        try {
+          const restored = await restoreSoftDeletedChatSession(session.id, scope);
+          if (restored && mountedRef.current) {
+            setSessions((previous) => [restored, ...previous.filter((item) => item.id !== restored.id)]
+              .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)));
+          }
+        } catch (error) {
+          console.warn('[repository-chat] failed to restore deleted session', error);
+        }
+      },
+      {
+        undoLabel: t('repositoryChatSheet.undo'),
+        onDismiss: () => {
+          void permanentlyDeleteSoftDeletedChatSession(session.id, scope);
+        },
+      },
+    );
+  }, [scope, t, toastUndo]);
 
   const visibleSessions = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase();
@@ -353,7 +377,7 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
                             variant="ghost"
                             size="icon-sm"
                             className="mr-1 size-control-sm shrink-0 rounded-sm text-tertiary hover:bg-destructive-tint hover:text-destructive"
-                            onClick={() => setPendingDeletion(session)}
+                            onClick={() => void handleDelete(session)}
                             aria-label={t('globalChatHistorySheet.delete-conversation-v1', { v1: session.title })}
                           >
                             <Trash2 className="size-3.5" aria-hidden="true" />
@@ -373,29 +397,6 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
             </>
           )}
         </section>
-
-        <AlertDialog open={Boolean(pendingDeletion)} onOpenChange={(open) => !open && setPendingDeletion(null)}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{t('globalChatHistorySheet.delete-this-conversation')}</AlertDialogTitle>
-              <AlertDialogDescription>
-                {t('globalChatHistorySheet.this-only-deletes-the-conversation-and-tool-trac')}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>{t('globalChatHistorySheet.cancel')}</AlertDialogCancel>
-              <AlertDialogAction
-                className="bg-destructive-solid text-on-destructive hover:bg-destructive-solid/90"
-                onClick={() => {
-                  if (pendingDeletion) void handleDelete(pendingDeletion.id);
-                  setPendingDeletion(null);
-                }}
-              >
-                {t('globalChatHistorySheet.delete-conversation')}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
       </SheetContent>
     </Sheet>
   );

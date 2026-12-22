@@ -8,10 +8,12 @@ import {
 } from './SocialFollowListCard';
 
 const toastMock = vi.fn();
+const toastUndoMock = vi.fn();
 
 vi.mock('../hooks/useDialog', () => ({
   useDialog: () => ({
     toast: toastMock,
+    toastUndo: toastUndoMock,
     alert: vi.fn(),
     confirm: vi.fn(),
   }),
@@ -72,6 +74,7 @@ const renderCard = (overrides: Partial<SocialFollowListCardProps> = {}) => {
 describe('SocialFollowListCard', () => {
   beforeEach(() => {
     toastMock.mockReset();
+    toastUndoMock.mockReset();
   });
 
   it('adds a valid normalized item via click, clears the input, and shows a success toast', () => {
@@ -128,8 +131,8 @@ describe('SocialFollowListCard', () => {
     expect(input.value).toBe('');
   });
 
-  it('removes an item and emits an info toast, and renders the empty state when no items exist', () => {
-    const { onRemove, rerender } = renderCard({ items: ['alpha'] });
+  it('removes an item and emits an undo toast that restores it, and renders the empty state when no items exist', () => {
+    const { onAdd, onRemove, rerender } = renderCard({ items: ['alpha'] });
 
     const link = screen.getByRole('link', { name: 'https://example.com/alpha' });
     expect(link).toHaveAttribute('href', 'https://example.com/alpha');
@@ -139,7 +142,12 @@ describe('SocialFollowListCard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Unfollow @alpha' }));
     expect(onRemove).toHaveBeenCalledTimes(1);
     expect(onRemove).toHaveBeenCalledWith('alpha');
-    expect(toastMock).toHaveBeenCalledWith('Unfollowed @alpha.', 'info');
+    expect(toastUndoMock).toHaveBeenCalledTimes(1);
+    expect(toastUndoMock).toHaveBeenCalledWith('Unfollowed @alpha.', expect.any(Function));
+
+    const undoCallback = toastUndoMock.mock.calls[0][1] as () => void;
+    undoCallback();
+    expect(onAdd).toHaveBeenCalledWith('alpha');
 
     rerender(
       <SocialFollowListCard
