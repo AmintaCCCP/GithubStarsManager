@@ -27,6 +27,8 @@ jobs:
     timeout-minutes: 5
     outputs:
       run: ${{ steps.scope.outputs.run }}
+      macos_primary: ${{ steps.macos_runner.outputs.primary }}
+      macos_fallback: ${{ steps.macos_runner.outputs.fallback }}
 
     steps:
       - name: Checkout code
@@ -50,6 +52,42 @@ jobs:
           else
             echo "::warning::Trusted ci-scope script unavailable; running full CI"
             echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Select macOS runner pools
+        id: macos_runner
+        if: steps.scope.outputs.run == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          write_defaults() {
+            {
+              echo "primary=macos-15"
+              echo "fallback=macos-15-intel"
+            } >> "$GITHUB_OUTPUT"
+          }
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            # Pull request code is untrusted; execute the selector from base.
+            script="$RUNNER_TEMP/select-macos-runner.cjs"
+            if git cat-file blob "${PR_BASE_SHA}:scripts/select-macos-runner.cjs" >"$script" 2>/dev/null; then
+              node "$script" || {
+                echo "::warning::macOS runner selector failed; using default macOS runner pools"
+                write_defaults
+              }
+            else
+              echo "::warning::Trusted select-macos-runner script unavailable on base; using default macOS runner pools"
+              write_defaults
+            fi
+          else
+            node scripts/select-macos-runner.cjs || {
+              echo "::warning::macOS runner selector failed; using default macOS runner pools"
+              write_defaults
+            }
           fi
 
   web:
@@ -107,10 +145,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     continue-on-error: false
     # Desktop packaging legs have historically landed well under 30 minutes,
-    # but macOS/Windows packaging plus the 3-attempt electron-builder retry
-    # loop can spike far beyond that; 120 minutes keeps roughly 2x margin over
-    # the worst spikes while a hung runner still fails instead of blocking the
-    # run until GitHub's 6-hour default.
+    # but Windows packaging plus the 3-attempt electron-builder retry loop can
+    # spike far beyond that; 120 minutes keeps roughly 2x margin over the worst
+    # spikes while a hung runner still fails instead of blocking the run until
+    # GitHub's 6-hour default.
     timeout-minutes: 120
 
     strategy:
@@ -119,254 +157,87 @@ jobs:
         # Ubuntu is pinned instead of `ubuntu-latest`: that label migrates to
         # Ubuntu 26.04 between 2026-10-19 and 2026-11-19
         # (actions/runner-images#14748), which would silently rebuild the Linux
-        # AppImage against a newer glibc. Platform steps below match with
-        # startsWith(matrix.os, 'ubuntu'), so a future re-pin needs no edits.
-        os: [ubuntu-24.04, windows-latest, macos-latest]
+        # AppImage against a newer glibc. macOS runs in dedicated dynamic-pool
+        # jobs below so capacity crunches on one macOS pool do not stall or
+        # cancel the build.
+        os: [ubuntu-24.04, windows-latest]
 
     steps:
-    - name: Checkout code
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      with:
-        persist-credentials: false
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-    - name: Cache Electron and electron-builder binaries
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        # Bump this key when Electron or electron-builder changes. Keeping the
-        # exact version in the key is what makes a newly downloaded toolchain
-        # persist instead of being masked by a permanent cache hit.
-        path: |
-          ${{ runner.os == 'Linux' && '~/.cache/electron' || runner.os == 'macOS' && '~/Library/Caches/electron' || '~/AppData/Local/electron/Cache' }}
-          ${{ runner.os == 'Linux' && '~/.cache/electron-builder' || runner.os == 'macOS' && '~/Library/Caches/electron-builder' || '~/AppData/Local/electron-builder/Cache' }}
-        key: electron-bin-${{ runner.os }}-electron45-eb26
-        restore-keys: electron-bin-${{ runner.os }}-
+      - name: Build and package desktop app
+        uses: ./.github/actions/build-desktop-app
+        with:
+          release-gh-token: ${{ github.ref_type == 'tag' && secrets.GITHUB_TOKEN || '' }}
 
-    - name: Setup Node.js
-      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-      with:
-        node-version: '24'
-        cache: 'npm'
+  build-macos:
+    name: Build macOS (${{ needs.scope.outputs.macos_primary }})
+    needs: scope
+    if: needs.scope.outputs.run == 'true'
+    runs-on: ${{ needs.scope.outputs.macos_primary }}
+    # Allow build-macos-fallback to run on an alternate macOS pool if the
+    # primary pool fails to acquire a runner or hits a pool-specific error.
+    # Real build regressions still fail the workflow via build-macos-fallback
+    # (which runs with continue-on-error: false).
+    continue-on-error: true
+    timeout-minutes: 120
+    outputs:
+      succeeded: ${{ steps.status.outputs.succeeded }}
 
-    - name: Install dependencies
-      run: npm ci --no-audit --no-fund
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-    - name: Prepare build resources
-      shell: bash
-      run: |
-        # electron-builder converts the source PNG to .ico/.icns itself.
-        mkdir -p build
-        cp assets/icon.png build/icon.png
-        cp assets/icon.png build/icon-512x512.png
-        cp assets/dmg-background.png build/background.png
-        cp assets/dmg-background@2x.png build/background@2x.png
-        if [ -f "scripts/mac/Fix Damaged App.command" ]; then
-          chmod +x "scripts/mac/Fix Damaged App.command"
-        fi
-        echo "Build resources prepared:"
-        ls -la build/
+      - name: Build and package macOS app
+        uses: ./.github/actions/build-desktop-app
+        with:
+          csc-link: ${{ secrets.CSC_LINK }}
+          csc-key-password: ${{ secrets.CSC_KEY_PASSWORD }}
+          release-gh-token: ${{ github.ref_type == 'tag' && secrets.GITHUB_TOKEN || '' }}
 
-    - name: Install system dependencies (Linux)
-      if: startsWith(matrix.os, 'ubuntu')
-      run: |
-        # Microsoft apt sources on GitHub runners occasionally return 403 and break
-        # apt-get update for unrelated electron deps. Disable them before update.
-        sudo rm -f /etc/apt/sources.list.d/azure-cli.list \
-          /etc/apt/sources.list.d/microsoft-prod.list \
-          /etc/apt/sources.list.d/microsoft-prod.list.save 2>/dev/null || true
-        sudo apt-get update -o Acquire::Retries=3
-        sudo apt-get install -y xvfb libnss3-dev libatk-bridge2.0-dev libdrm2 libxcomposite1 libxdamage1 libxrandr2 libgbm1 libxss1 libasound2-dev
+      - name: Mark macOS build succeeded
+        id: status
+        if: success()
+        shell: bash
+        run: echo "succeeded=true" >> "$GITHUB_OUTPUT"
 
-    - name: Verify committed Electron sources
-      shell: bash
-      run: |
-        # Do NOT regenerate electron/main.js — committed sources include MCP IPC + local server.
-        # Older CI overwrote this directory and stripped MCP, leaving Settings token with no listener.
-        set -euo pipefail
-        required=(
-          electron/main.js
-          electron/preload.js
-          electron/mcpLocalServer.js
-          electron/package.json
-        )
-        for f in "${required[@]}"; do
-          if [ ! -f "$f" ]; then
-            echo "Missing required Electron file: $f"
-            exit 1
-          fi
-        done
-        if ! grep -q "createMcpLocalServer" electron/main.js; then
-          echo "electron/main.js is missing MCP wiring (createMcpLocalServer)"
-          exit 1
-        fi
-        if ! grep -q "mcp:setConfig" electron/main.js; then
-          echo "electron/main.js is missing mcp:setConfig IPC handler"
-          exit 1
-        fi
-        if ! grep -q "mcp:" electron/preload.js; then
-          echo "electron/preload.js is missing electronAPI.mcp bridge"
-          exit 1
-        fi
-        echo "Electron sources OK (MCP wired):"
-        ls -la electron/
+  build-macos-fallback:
+    name: Build macOS fallback (${{ needs.scope.outputs.macos_fallback }})
+    needs: [scope, build-macos]
+    # Run only when the primary macOS build did not complete and upload
+    # macos-app, while the workflow run itself was not cancelled (e.g. by PR
+    # concurrency). This guarantees a single macOS build in the common case and
+    # avoids launching parallel racing jobs against congested macOS pools.
+    if: >-
+      always()
+      && !cancelled()
+      && needs.scope.outputs.run == 'true'
+      && needs.build-macos.outputs.succeeded != 'true'
+      && needs.scope.outputs.macos_fallback != ''
+    runs-on: ${{ needs.scope.outputs.macos_fallback }}
+    continue-on-error: false
+    timeout-minutes: 120
 
-    - name: Configure macOS signing
-      if: matrix.os == 'macos-latest'
-      shell: bash
-      run: |
-        # Only set CSC_LINK when a signing certificate is actually configured.
-        # An empty CSC_LINK causes electron-builder to treat CWD as a cert
-        # file and fail with "not a file".
-        if [ -n "$CSC_LINK_SECRET" ]; then
-          {
-            echo "CSC_LINK<<__EOF__"
-            echo "$CSC_LINK_SECRET"
-            echo "__EOF__"
-          } >> "$GITHUB_ENV"
-          if [ -n "$CSC_KEY_PASSWORD_SECRET" ]; then
-            {
-              echo "CSC_KEY_PASSWORD<<__EOF__"
-              echo "$CSC_KEY_PASSWORD_SECRET"
-              echo "__EOF__"
-            } >> "$GITHUB_ENV"
-          fi
-          echo "Signing certificate configured"
-        else
-          echo "No signing certificate — electron-builder will ad-hoc sign"
-        fi
-      env:
-        CSC_LINK_SECRET: ${{ secrets.CSC_LINK }}
-        CSC_KEY_PASSWORD_SECRET: ${{ secrets.CSC_KEY_PASSWORD }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-    - name: Download web bundle when ready
-      shell: bash
-      env:
-        GH_TOKEN: ${{ github.token }}
-        GH_REPO: ${{ github.repository }}
-      run: |
-        # Install dependencies and platform tooling while the single web build
-        # runs, then wait only for its artifact instead of the whole web job.
-        # Keep waiting past the web job's 15-minute timeout plus upload time.
-        for _ in $(seq 1 192); do
-          if gh run download "$GITHUB_RUN_ID" --name web-dist --dir dist >/dev/null 2>&1; then
-            exit 0
-          fi
-          sleep 5
-        done
-        echo "::error::web-dist artifact was not available within 16 minutes"
-        exit 1
-
-    - name: Verify downloaded web bundle
-      shell: bash
-      run: test -f dist/index.html
-
-    - name: Build Electron app
-      shell: bash
-      run: |
-        n=0
-        until [ "$n" -ge 3 ]; do
-          npm run dist -- --publish=never && break
-          n=$((n+1))
-          if [ "$n" -lt 3 ]; then
-            echo "Build Electron app failed, retrying in 15s... (attempt $n/3)"
-            sleep 15
-          fi
-        done
-        if [ "$n" -ge 3 ]; then
-          echo "Build Electron app failed after 3 attempts"
-          exit 1
-        fi
-      env:
-        # Only tagged release builds receive a token; PR and branch builds never
-        # expose a credential to package scripts or electron-builder hooks.
-        GH_TOKEN: ${{ github.ref_type == 'tag' && secrets.GITHUB_TOKEN || '' }}
-        CI: true
-
-    - name: Verify packaged artifact
-      shell: bash
-      run: |
-        case "${{ matrix.os }}" in
-          windows-*)
-            artifacts="$(find release -maxdepth 1 -type f \( -name '*.exe' -o -name '*.msi' \) -print -quit)"
-            ;;
-          macos-*)
-            artifacts="$(find release -maxdepth 1 -type f -name '*.dmg' -print -quit)"
-            if [ -n "$artifacts" ]; then
-              for dmg in release/*.dmg; do
-                echo "Verifying DMG contents for $dmg..."
-                mount_point="$(mktemp -d)"
-                hdiutil attach "$dmg" -mountpoint "$mount_point" -nobrowse -quiet
-                if [ ! -x "$mount_point/Fix Damaged App.command" ]; then
-                  echo "::error::$dmg is missing executable Fix Damaged App.command"
-                  hdiutil detach "$mount_point" -quiet 2>/dev/null || true
-                  exit 1
-                fi
-                app_bundle="$(find "$mount_point" -maxdepth 1 -name '*.app' -print -quit)"
-                if [ -z "$app_bundle" ]; then
-                  echo "::error::$dmg is missing .app bundle"
-                  hdiutil detach "$mount_point" -quiet 2>/dev/null || true
-                  exit 1
-                fi
-                echo "Verifying code signature on $app_bundle with codesign --verify --deep --strict..."
-                if ! codesign --verify --deep --strict "$app_bundle"; then
-                  echo "::error::$app_bundle failed codesign --verify --deep --strict"
-                  hdiutil detach "$mount_point" -quiet 2>/dev/null || true
-                  exit 1
-                fi
-                hdiutil detach "$mount_point" -quiet 2>/dev/null || true
-                echo "✓ Verified $dmg includes executable Fix Damaged App.command and passes strict codesign verification"
-              done
-            fi
-            ;;
-          ubuntu-*)
-            artifacts="$(find release -maxdepth 1 -type f -name '*.AppImage' -print -quit)"
-            ;;
-        esac
-        if [ -z "$artifacts" ]; then
-          echo "No packaged artifact found for ${{ matrix.os }}"
-          ls -la release/ 2>/dev/null || true
-          exit 1
-        fi
-        echo "Found packaged artifact: $artifacts"
-
-    - name: Test Electron app (Linux only)
-      if: startsWith(matrix.os, 'ubuntu')
-      shell: bash
-      run: |
-        # Test if the app can start (will exit quickly but should not crash)
-        echo "Testing Electron app startup..."
-        timeout 10s xvfb-run -a npm run electron || echo "App test completed (timeout expected)"
-
-    - name: Upload artifacts (Windows)
-      if: matrix.os == 'windows-latest' && success()
-      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      with:
-        name: windows-app
-        path: |
-          release/*.exe
-          release/*.msi
-        if-no-files-found: ignore
-        retention-days: 31
-
-    - name: Upload artifacts (macOS)
-      if: matrix.os == 'macos-latest' && success()
-      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      with:
-        name: macos-app
-        path: release/*.dmg
-        if-no-files-found: ignore
-        retention-days: 31
-
-    - name: Upload artifacts (Linux)
-      if: startsWith(matrix.os, 'ubuntu') && success()
-      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      with:
-        name: linux-app
-        path: release/*.AppImage
-        if-no-files-found: ignore
-        retention-days: 31
+      - name: Build and package macOS app (fallback pool)
+        uses: ./.github/actions/build-desktop-app
+        with:
+          csc-link: ${{ secrets.CSC_LINK }}
+          csc-key-password: ${{ secrets.CSC_KEY_PASSWORD }}
+          release-gh-token: ${{ github.ref_type == 'tag' && secrets.GITHUB_TOKEN || '' }}
 
   release:
-    needs: [scope, web, build]
+    needs: [scope, web, build, build-macos, build-macos-fallback]
     # Tag-only. A main push must not re-run this job: softprops then replaced
     # the already published release, wiping its installers. A manual dispatch
     # on a branch is refused too — softprops would publish that branch's
@@ -393,7 +264,7 @@ jobs:
     # sets neither `body` nor `generate_release_notes` so it never overwrites
     # the hand-written notes (softprops' default update path replaces an
     # existing release's body whenever a workflow `body` is present).
-    if: always() && startsWith(github.ref, 'refs/tags/v') && needs.scope.result == 'success' && needs.web.result == 'success'
+    if: always() && !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.scope.result == 'success' && needs.web.result == 'success'
     permissions:
       contents: write
       actions: read
