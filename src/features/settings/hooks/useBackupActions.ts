@@ -1,5 +1,6 @@
 
 import { useT } from '../../../i18n/useT';
+import { useUserFacingError } from '../../../utils/userFacingError';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { AIConfig, WebDAVConfig } from '../../../types';
@@ -29,6 +30,7 @@ export interface BackupActions {
  */
 export const useBackupActions = (): BackupActions => {
   const t = useT('settings');
+  const resolveError = useUserFacingError();
   const state = useAppStore(useShallow((store) => ({
     repositories: store.repositories,
     releases: store.releases,
@@ -129,12 +131,12 @@ export const useBackupActions = (): BackupActions => {
       }
     } catch (error) {
       console.error('Backup failed:', error);
-      toast(`${t('useBackupActions.backup-failed')}: ${(error as Error).message}`, 'error');
+      toast(`${t('useBackupActions.backup-failed')}: ${resolveError(error)}`, 'error');
     } finally {
       backupInFlightRef.current = false;
       setIsBackingUp(false);
     }
-  }, [activeConfig, state, t, toast]);
+  }, [activeConfig, resolveError, state, t, toast]);
 
   const listSnapshots = useCallback(async (): Promise<BackupSnapshot[] | null> => {
     const resolvedConfig = requireActiveWebDAVConfig({
@@ -163,12 +165,12 @@ export const useBackupActions = (): BackupActions => {
         return null;
       }
       console.error('List backup snapshots failed:', error);
-      toast(`${t('useBackupActions.restore-failed')}: ${(error as Error).message}`, 'error');
+      toast(`${t('useBackupActions.restore-failed')}: ${resolveError(error)}`, 'error');
       return null;
     } finally {
       setIsLoadingSnapshots(false);
     }
-  }, [activeConfig, t, toast]);
+  }, [activeConfig, resolveError, t, toast]);
 
   const restoreSnapshot = useCallback(async (
     snapshot: BackupSnapshot,
@@ -341,13 +343,13 @@ export const useBackupActions = (): BackupActions => {
       return true;
     } catch (error) {
       console.error('Restore failed:', error);
-      toast(`${t('useBackupActions.restore-failed')}: ${(error as Error).message}`, 'error');
+      toast(`${t('useBackupActions.restore-failed')}: ${resolveError(error)}`, 'error');
       return false;
     } finally {
       restoreInFlightRef.current = false;
       setIsRestoring(false);
     }
-  }, [activeConfig, confirm, state, t, toast]);
+  }, [activeConfig, confirm, resolveError, state, t, toast]);
 
   return {
     activeConfig,

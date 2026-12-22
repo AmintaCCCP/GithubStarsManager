@@ -1,5 +1,6 @@
 
 import { useT } from '../../../i18n/useT';
+import { useUserFacingError } from '../../../utils/userFacingError';
 import { useCallback, useEffect, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useAppStore } from '../../../store/useAppStore';
@@ -31,6 +32,7 @@ export interface McpActions {
 /** Keeps MCP backend operations and token lifecycle away from the form view. */
 export const useMcpActions = (): McpActions => {
   const t = useT('settings');
+  const resolveError = useUserFacingError();
   const { mcpConfig, setMcpConfig } = useAppStore(useShallow((state) => ({
     mcpConfig: state.mcpConfig,
     setMcpConfig: state.setMcpConfig,
@@ -57,11 +59,12 @@ export const useMcpActions = (): McpActions => {
       setEndpoints(status.endpoints);
       setVectorAvailable(status.vectorAvailable);
     } catch (reason) {
-      setError((reason as Error).message);
+      console.error('Failed to refresh MCP status:', reason);
+      setError(resolveError(reason));
     } finally {
       setLoading(false);
     }
-  }, [setMcpConfig]);
+  }, [resolveError, setMcpConfig]);
 
   useEffect(() => { void refreshFromBackend(); }, [refreshFromBackend]);
 
@@ -88,12 +91,13 @@ export const useMcpActions = (): McpActions => {
         toast(t('useMcpActions.backend-or-desktop-client-required-for-mcp'), 'error');
       }
     } catch (reason) {
-      setError((reason as Error).message);
+      console.error('Failed to update MCP config:', reason);
+      setError(resolveError(reason));
       toast(t('useMcpActions.operation-failed'), 'error');
     } finally {
       setSaving(false);
     }
-  }, [backendMode, mcpConfig.token, setMcpConfig, t, toast]);
+  }, [backendMode, mcpConfig.token, resolveError, setMcpConfig, t, toast]);
 
   const resetToken = useCallback(async () => {
     if (!mcpConfig.enabled) {
@@ -116,12 +120,13 @@ export const useMcpActions = (): McpActions => {
       }
       toast(t('useMcpActions.token-reset'), 'success');
     } catch (reason) {
-      setError((reason as Error).message);
+      console.error('Failed to reset MCP token:', reason);
+      setError(resolveError(reason));
       toast(t('useMcpActions.reset-failed'), 'error');
     } finally {
       setSaving(false);
     }
-  }, [backendMode, confirm, mcpConfig.enabled, setMcpConfig, t, toast]);
+  }, [backendMode, confirm, mcpConfig.enabled, resolveError, setMcpConfig, t, toast]);
 
   return {
     loading,

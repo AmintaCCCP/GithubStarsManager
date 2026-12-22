@@ -72,7 +72,8 @@
     "translated": "译文",
     "bilingual": "双语",
     "translating": "翻译中…",
-    "content-already-in-language": "内容已是{{language}}，无需翻译"
+    "content-already-in-language": "内容已是{{language}}，无需翻译",
+    "translation-failed": "翻译失败，请重试。"
   },
   "bulkActionToolbar": {
     "plugin-action-failed": "插件操作失败",
@@ -1664,6 +1665,9 @@
     "profile-conflict-webdav-warning": "同步下来的 WebDAV 配置与其他账户（{{account}}）冲突，请改用独立子目录以避免覆盖备份。",
     "profile-conflict-vector-warning": "同步下来的向量搜索 Worker URL 与其他账户（{{account}}）冲突，请为不同账户使用独立的 Worker URL。",
     "dismiss": "关闭",
+    "switch-account-failed": "切换账号失败，请重试。",
+    "remove-account-failed": "移除账号失败，请重试。",
+    "reload-failed": "刷新工作区失败，请重试。",
     "remove-account-confirm-action": "移除账号"
   },
   "appShell": {

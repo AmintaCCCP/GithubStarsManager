@@ -124,7 +124,8 @@
     "semantic-empty-ai": "AI found no relevant repositories, try rephrasing or adding technical keywords",
     "hydration-degraded-rate-limit": "Live GitHub metadata could not be loaded (API rate limit reached). Star counts and descriptions are hidden until refresh.",
     "hydration-degraded-api-error": "Live GitHub metadata could not be loaded. Star counts and descriptions are hidden until refresh.",
-    "hydration-partial": "Some live GitHub metadata could not be loaded. Affected repositories hide star counts and descriptions until refresh."
+    "hydration-partial": "Some live GitHub metadata could not be loaded. Affected repositories hide star counts and descriptions until refresh.",
+    "channel-load-error-title": "Could not load {{channel}} channel"
   },
   "weeklyIssueModal": {
     "submission-v1": "Submission #{{v1}}",
@@ -166,7 +167,9 @@
     "failed-error": "Failed: {{error}}"
   },
   "useWeeklyIssueBody": {
-    "failed-to-load-content-please-check-your-network": "Failed to load content. Please check your network and retry."
+    "failed-to-load-content-please-check-your-network": "Failed to load content. Please check your network and retry.",
+    "no-content-available": "No content available",
+    "github-token-not-found": "GitHub token not found. Please sign in again."
   },
   "useXTweetProbe": {
     "connected-parsed-tweetcount-tweets-with-repocoun": "Connected: parsed {{tweetCount}} tweets with {{repoCount}} GitHub repo links.",

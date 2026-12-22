@@ -124,7 +124,8 @@
     "semantic-empty-ai": "AI は関連リポジトリを見つけられませんでした。言い換えや技術キーワードの追加を試してください",
     "hydration-degraded-rate-limit": "GitHub の最新メタデータを読み込めませんでした（API レート制限に到達）。再読み込みまでスター数と説明は非表示になります。",
     "hydration-degraded-api-error": "GitHub の最新メタデータを読み込めませんでした。再読み込みまでスター数と説明は非表示になります。",
-    "hydration-partial": "一部の GitHub メタデータを読み込めませんでした。該当リポジトリは再読み込みまでスター数と説明を非表示にします。"
+    "hydration-partial": "一部の GitHub メタデータを読み込めませんでした。該当リポジトリは再読み込みまでスター数と説明を非表示にします。",
+    "channel-load-error-title": "{{channel}} チャンネルを読み込めませんでした"
   },
   "weeklyIssueModal": {
     "submission-v1": "貢献番号{{v1}}",
@@ -166,7 +167,9 @@
     "failed-error": "接続に失敗しました: {{error}}"
   },
   "useWeeklyIssueBody": {
-    "failed-to-load-content-please-check-your-network": "テキストの読み込みに失敗しました。ネットワークを確認してもう一度お試しください。"
+    "failed-to-load-content-please-check-your-network": "テキストの読み込みに失敗しました。ネットワークを確認してもう一度お試しください。",
+    "no-content-available": "本文がありません",
+    "github-token-not-found": "GitHub トークンが見つかりません。再度サインインしてください。"
   },
   "useXTweetProbe": {
     "connected-parsed-tweetcount-tweets-with-repocoun": "接続成功: {{repoCount}} 個の GitHub リポジトリ リンクを含む、{{tweetCount}} 個のツイートが解析されました。",

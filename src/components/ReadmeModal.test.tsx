@@ -151,7 +151,8 @@ describe('ReadmeModal multilingual README switching', () => {
 
       render(<ReadmeModal isOpen onClose={vi.fn()} repository={mockRepository} />);
 
-      expect(await screen.findByText('GitHub token not configured')).toBeInTheDocument();
+      expect(await screen.findByText('加载 README 失败，请检查网络连接或稍后重试')).toBeInTheDocument();
+      expect(screen.queryByText('GitHub token not configured')).not.toBeInTheDocument();
       expect(mockGitHubApi.getRepositoryReadme).not.toHaveBeenCalled();
       expect(screen.queryByText('该仓库没有 README 文件')).not.toBeInTheDocument();
     } finally {

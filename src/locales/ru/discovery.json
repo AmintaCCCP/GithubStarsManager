@@ -124,7 +124,8 @@
     "semantic-empty-ai": "ИИ не нашёл релевантных репозиториев, переформулируйте запрос или добавьте технические ключевые слова",
     "hydration-degraded-rate-limit": "Не удалось загрузить актуальные метаданные GitHub (достигнут лимит API). Звёзды и описания скрыты до обновления.",
     "hydration-degraded-api-error": "Не удалось загрузить актуальные метаданные GitHub. Звёзды и описания скрыты до обновления.",
-    "hydration-partial": "Часть метаданных GitHub не удалось загрузить. Для затронутых репозиториев звёзды и описания скрыты до обновления."
+    "hydration-partial": "Часть метаданных GitHub не удалось загрузить. Для затронутых репозиториев звёзды и описания скрыты до обновления.",
+    "channel-load-error-title": "Не удалось загрузить канал «{{channel}}»"
   },
   "weeklyIssueModal": {
     "submission-v1": "Вклад №{{v1}}",
@@ -166,7 +167,9 @@
     "failed-error": "Не удалось подключиться: {{error}}"
   },
   "useWeeklyIssueBody": {
-    "failed-to-load-content-please-check-your-network": "Не удалось загрузить текст. Проверьте сеть и повторите попытку."
+    "failed-to-load-content-please-check-your-network": "Не удалось загрузить текст. Проверьте сеть и повторите попытку.",
+    "no-content-available": "Содержимое отсутствует",
+    "github-token-not-found": "Токен GitHub не найден. Войдите снова."
   },
   "useXTweetProbe": {
     "connected-parsed-tweetcount-tweets-with-repocoun": "Соединение успешно: обработано {{tweetCount}} твитов, включая {{repoCount}} ссылки на репозиторий GitHub.",

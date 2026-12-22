@@ -124,7 +124,8 @@
     "semantic-empty-ai": "لم يجد الذكاء الاصطناعي مستودعات ذات صلة، جرّب إعادة الصياغة أو إضافة كلمات مفتاحية تقنية",
     "hydration-degraded-rate-limit": "تعذر تحميل بيانات GitHub الوصفية المباشرة (تم بلوغ حد طلبات API). يتم إخفاء عدد النجوم والأوصاف حتى التحديث.",
     "hydration-degraded-api-error": "تعذر تحميل بيانات GitHub الوصفية المباشرة. يتم إخفاء عدد النجوم والأوصاف حتى التحديث.",
-    "hydration-partial": "تعذر تحميل بعض بيانات GitHub الوصفية المباشرة. تخفي المستودعات المتأثرة عدد النجوم والأوصاف حتى التحديث."
+    "hydration-partial": "تعذر تحميل بعض بيانات GitHub الوصفية المباشرة. تخفي المستودعات المتأثرة عدد النجوم والأوصاف حتى التحديث.",
+    "channel-load-error-title": "تعذر تحميل قناة {{channel}}"
   },
   "weeklyIssueModal": {
     "submission-v1": "إرسال #{{v1}}",
@@ -166,7 +167,9 @@
     "failed-error": "فشل: {{error}}"
   },
   "useWeeklyIssueBody": {
-    "failed-to-load-content-please-check-your-network": "تعذّر تحميل المحتوى. يرجى التحقق من شبكتك وإعادة المحاولة."
+    "failed-to-load-content-please-check-your-network": "تعذّر تحميل المحتوى. يرجى التحقق من شبكتك وإعادة المحاولة.",
+    "no-content-available": "لا يوجد محتوى متاح",
+    "github-token-not-found": "لم يتم العثور على رمز GitHub. يرجى تسجيل الدخول مرة أخرى."
   },
   "useXTweetProbe": {
     "connected-parsed-tweetcount-tweets-with-repocoun": "تم الاتصال. التغريدات المحللة: {{tweetCount}}، وروابط مستودعات GitHub: {{repoCount}}.",

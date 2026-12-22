@@ -159,7 +159,13 @@
     "answer-generation-failed-please-retry": "Answer generation failed. Please retry."
   },
   "useRepositoryChatSessions": {
-    "configure-a-github-token-before-starting-a-conve": "Configure a GitHub token before starting a conversation."
+    "configure-a-github-token-before-starting-a-conve": "Configure a GitHub token before starting a conversation.",
+    "load-sessions-failed": "Unable to load repository chat sessions. Please try again.",
+    "create-session-failed": "Unable to create a repository chat session. Please try again.",
+    "load-messages-failed": "Unable to load repository chat messages. Please try again.",
+    "delete-session-failed": "Unable to delete the repository chat session. Please try again.",
+    "restore-session-failed": "Unable to restore the repository chat session. Please try again.",
+    "rename-session-failed": "Unable to rename the repository chat session. Please try again."
   },
   "repositoryChatService": {
     "no-verified-summary": "This turn completed read-only evidence retrieval but did not produce a source-verifiable summary. Retry, or narrow the question to a specific feature, file, or goal; the retrieved files and evidence remain available under “Sources and evidence”.",

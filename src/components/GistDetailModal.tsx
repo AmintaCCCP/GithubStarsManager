@@ -16,6 +16,7 @@ import { safeWriteText } from '../utils/clipboardUtils';
 import { useAppStore } from '../store/useAppStore';
 import { useGistActions } from '../features/gists/hooks/useGistActions';
 import { useDialog } from '../hooks/useDialog';
+import { isAbortError, useUserFacingError } from '../utils/userFacingError';
 import 'highlight.js/styles/github.min.css';
 
 interface GistDetailModalProps {
@@ -33,6 +34,7 @@ interface HighlightedCodeProps {
 const HighlightedCode: React.FC<HighlightedCodeProps> = ({ file, fetchRaw, onContentLoaded }) => {
   const language = inferGistCodeLanguage(file.filename, file.language);
   const t = useT('gists');
+  const resolveError = useUserFacingError();
 
   // 需要按需从 raw_url 拉取完整内容的场景：
   // 1. file.truncated === true：详情 API 标记文件已截断（>1MB），content 仅是部分内容
@@ -66,8 +68,12 @@ const HighlightedCode: React.FC<HighlightedCodeProps> = ({ file, fetchRaw, onCon
         onContentLoadedRef.current?.(file.filename, text, file.raw_url);
       } catch (err) {
         if (controller.signal.aborted) return;
-        const msg = err instanceof Error ? err.message : String(err);
-        setRawError(msg === 'Aborted' ? t('gistDetailModal.loading-cancelled') : msg);
+        if (isAbortError(err)) {
+          setRawError(t('gistDetailModal.loading-cancelled'));
+          return;
+        }
+        console.error('Failed to fetch raw gist file:', err);
+        setRawError(resolveError(err, { fallback: t('gistDetailModal.load-failed') }));
       } finally {
         if (!controller.signal.aborted) setIsLoadingRaw(false);
       }

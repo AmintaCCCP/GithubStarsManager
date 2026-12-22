@@ -159,7 +159,13 @@
     "answer-generation-failed-please-retry": "تعذّر توليد الإجابة. يرجى إعادة المحاولة."
   },
   "useRepositoryChatSessions": {
-    "configure-a-github-token-before-starting-a-conve": "يرجى تهيئة رمز GitHub قبل بدء محادثة."
+    "configure-a-github-token-before-starting-a-conve": "يرجى تهيئة رمز GitHub قبل بدء محادثة.",
+    "load-sessions-failed": "تعذر تحميل جلسات محادثة المستودع. يرجى المحاولة مرة أخرى.",
+    "create-session-failed": "تعذر إنشاء جلسة محادثة للمستودع. يرجى المحاولة مرة أخرى.",
+    "load-messages-failed": "تعذر تحميل رسائل المحادثة. يرجى المحاولة مرة أخرى.",
+    "delete-session-failed": "تعذر حذف جلسة المحادثة. يرجى المحاولة مرة أخرى.",
+    "restore-session-failed": "تعذر استعادة جلسة المحادثة. يرجى المحاولة مرة أخرى.",
+    "rename-session-failed": "تعذر إعادة تسمية جلسة المحادثة. يرجى المحاولة مرة أخرى."
   },
   "repositoryChatService": {
     "no-verified-summary": "اكتمل استرجاع الأدلة لهذه الجولة، لكن لم يُنتج ملخص قابل للتحقق من المصادر. أعد المحاولة، أو ضيّق السؤال إلى ميزة أو ملف أو هدف محدد؛ الملفات والأدلة المسترجعة ما زالت متاحة ضمن «المصادر والأدلة».",

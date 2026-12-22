@@ -72,7 +72,8 @@
     "translated": "번역",
     "bilingual": "이중 언어",
     "translating": "번역 중…",
-    "content-already-in-language": "콘텐츠가 이미 {{language}}이므로 번역할 필요가 없습니다."
+    "content-already-in-language": "콘텐츠가 이미 {{language}}이므로 번역할 필요가 없습니다.",
+    "translation-failed": "번역에 실패했습니다. 다시 시도하세요."
   },
   "bulkActionToolbar": {
     "plugin-action-failed": "플러그인 작업 실패",
@@ -1664,6 +1665,9 @@
     "profile-conflict-webdav-warning": "동기화된 WebDAV 설정이 다른 계정({{account}})과 충돌합니다. 백업 덮어쓰기를 방지하려면 별도의 하위 디렉터리를 사용하세요.",
     "profile-conflict-vector-warning": "동기화된 벡터 검색 Worker URL이 다른 계정({{account}})과 충돌합니다. 계정마다 별도의 Worker URL을 사용하세요.",
     "dismiss": "닫기",
+    "switch-account-failed": "계정 전환에 실패했습니다. 다시 시도하세요.",
+    "remove-account-failed": "계정 제거에 실패했습니다. 다시 시도하세요.",
+    "reload-failed": "작업 공간을 새로 고치지 못했습니다. 다시 시도하세요.",
     "remove-account-confirm-action": "계정 제거"
   },
   "appShell": {

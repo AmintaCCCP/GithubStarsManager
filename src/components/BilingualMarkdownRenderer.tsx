@@ -2,6 +2,8 @@ import { useT } from '../i18n/useT';
 import { languageDefinition } from '../i18n/languages';
 import type { AppLanguage } from '../i18n/languages';
 import { Button } from './ui/button';
+import { InlineErrorState } from './ui/inline-error-state';
+import { isAbortError, toUserFacingError } from '../utils/userFacingError';
 import { memo, useState, useRef, useCallback, useEffect, useImperativeHandle, type Ref } from 'react';
 import MarkdownRenderer from './MarkdownRenderer';
 import {
@@ -290,11 +292,12 @@ const BilingualMarkdownRenderer = ({
       setProgress({ current: segments.length, total: segments.length });
       onProgressRef.current?.(segments.length, segments.length);
     } catch (err) {
-      if ((err as { name?: string })?.name === 'AbortError') {
+      if (isAbortError(err)) {
         updateStatus('idle');
         return;
       }
-      setError(err instanceof Error ? err.message : 'Translation failed');
+      console.error('Failed to translate markdown:', err);
+      setError(toUserFacingError(err, language, { fallback: t('bilingualMarkdownRenderer.translation-failed') }));
       updateStatus('error');
     }
   }, [language, scan, updateStatus, removeTranslations, translateBatch, t]);
@@ -416,7 +419,13 @@ const BilingualMarkdownRenderer = ({
       )}
 
       {error && (
-        <div className="text-center py-2 text-sm text-destructive dark:text-foreground">{error}</div>
+        <InlineErrorState
+          variant="compact"
+          message={error}
+          onRetry={() => void translate()}
+          retrying={status === 'translating'}
+          className="mt-3"
+        />
       )}
     </div>
   );

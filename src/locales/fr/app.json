@@ -72,7 +72,8 @@
     "translated": "traduction",
     "bilingual": "bilingue",
     "translating": "Traduire…",
-    "content-already-in-language": "Le contenu est déjà en {{language}}, pas besoin de traduire"
+    "content-already-in-language": "Le contenu est déjà en {{language}}, pas besoin de traduire",
+    "translation-failed": "La traduction a échoué. Veuillez réessayer."
   },
   "bulkActionToolbar": {
     "plugin-action-failed": "L'opération du plug-in a échoué",
@@ -1664,6 +1665,9 @@
     "profile-conflict-webdav-warning": "La configuration WebDAV synchronisée est en conflit avec un autre compte ({{account}}). Utilisez un sous-répertoire distinct pour éviter d'écraser les sauvegardes.",
     "profile-conflict-vector-warning": "L'URL Worker de recherche vectorielle synchronisée est en conflit avec un autre compte ({{account}}). Utilisez une URL Worker dédiée par compte.",
     "dismiss": "Fermer",
+    "switch-account-failed": "Échec du changement de compte. Veuillez réessayer.",
+    "remove-account-failed": "Échec de la suppression du compte. Veuillez réessayer.",
+    "reload-failed": "Échec du rechargement de l’espace de travail. Veuillez réessayer.",
     "remove-account-confirm-action": "Supprimer le compte"
   },
   "appShell": {

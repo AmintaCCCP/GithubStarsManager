@@ -124,7 +124,8 @@
     "semantic-empty-ai": "La IA no encontró repositorios relevantes, prueba otra formulación o añade palabras clave técnicas",
     "hydration-degraded-rate-limit": "No se pudieron cargar los metadatos en vivo de GitHub (límite de solicitudes de la API alcanzado). Las estrellas y descripciones se ocultan hasta actualizar.",
     "hydration-degraded-api-error": "No se pudieron cargar los metadatos en vivo de GitHub. Las estrellas y descripciones se ocultan hasta actualizar.",
-    "hydration-partial": "No se pudieron cargar algunos metadatos en vivo de GitHub. Los repositorios afectados ocultan estrellas y descripciones hasta actualizar."
+    "hydration-partial": "No se pudieron cargar algunos metadatos en vivo de GitHub. Los repositorios afectados ocultan estrellas y descripciones hasta actualizar.",
+    "channel-load-error-title": "No se pudo cargar el canal {{channel}}"
   },
   "weeklyIssueModal": {
     "submission-v1": "Contribución #{{v1}}",
@@ -166,7 +167,9 @@
     "failed-error": "Error de conexión: {{error}}"
   },
   "useWeeklyIssueBody": {
-    "failed-to-load-content-please-check-your-network": "La carga del texto falló, verifique la red y vuelva a intentarlo."
+    "failed-to-load-content-please-check-your-network": "La carga del texto falló, verifique la red y vuelva a intentarlo.",
+    "no-content-available": "No hay contenido disponible",
+    "github-token-not-found": "No se encontró el token de GitHub. Vuelve a iniciar sesión."
   },
   "useXTweetProbe": {
     "connected-parsed-tweetcount-tweets-with-repocoun": "Conexión exitosa: {{tweetCount}} tweets analizados, incluidos {{repoCount}} enlaces al repositorio de GitHub.",

@@ -31,7 +31,8 @@
     "content-truncated": "El contenido ha sido truncado.",
     "file-copied": "Contenido del archivo copiado",
     "copy-file": "Copiar archivos",
-    "no-files": "sin archivo"
+    "no-files": "sin archivo",
+    "load-failed": "No se pudo cargar el contenido del archivo. Inténtalo de nuevo."
   },
   "gistEditorModal": {
     "edit-gist": "Editar esencia",

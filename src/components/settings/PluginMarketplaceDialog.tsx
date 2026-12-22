@@ -6,11 +6,11 @@ import { pluginRegistry } from '../../plugins/pluginRegistry';
 import { pluginMarketplaceService } from '../../services/pluginMarketplaceService';
 import { pluginRegistryService, type PluginRegistry } from '../../services/pluginRegistryService';
 import { SUPPORTED_API_VERSIONS, comparePluginVersions, findPluginRemoval } from '../../utils/pluginRegistryStatus';
+import { useUserFacingError } from '../../utils/userFacingError';
 import type {
   MarketplacePluginEntry,
   MarketplaceState,
   MarketplaceSourceEntry,
-  PluginError,
 } from '../../plugins/types';
 import { Modal } from '../Modal';
 import { Badge } from '../ui/badge';
@@ -30,29 +30,12 @@ interface PluginMarketplaceDialogProps {
 }
 
 /**
- * 把主进程的市场错误码翻译成用户能懂的提示；没有对应文案时回退到原始消息
- * （与本地插件面板展示 pluginManager 错误消息的约定一致）。
- */
-const describeMarketplaceError = (t: TranslateFn, error: PluginError): string => {
-  if (error.code.includes('RATE_LIMITED')) return t('pluginSettingsPanel.marketplace-error-rate-limited');
-  if (error.code === 'SOURCE_PATH_NOT_FOUND') return t('pluginSettingsPanel.marketplace-error-source-missing');
-  if (error.code.endsWith('TIMEOUT')) return t('pluginSettingsPanel.marketplace-error-timeout');
-  if (error.code === 'SOURCE_URL_INVALID') return t('pluginSettingsPanel.marketplace-error-url-invalid');
-  if (error.code === 'SOURCE_ALREADY_EXISTS') return t('pluginSettingsPanel.marketplace-error-duplicate-source');
-  if (error.code === 'PLUGIN_ALREADY_INSTALLED') return t('pluginSettingsPanel.marketplace-error-already-installed');
-  if (error.code === 'MARKETPLACE_PACKAGE_TOO_LARGE') return t('pluginSettingsPanel.marketplace-error-package-too-large');
-  if (error.code === 'MARKETPLACE_VERSION_REVOKED') return t('pluginSettingsPanel.marketplace-error-revoked');
-  if (error.code === 'MARKETPLACE_VERSION_BLOCKED') return t('pluginSettingsPanel.marketplace-error-blocked');
-  if (error.code === 'MARKETPLACE_PLUGIN_CHANGED') return t('pluginSettingsPanel.marketplace-error-changed');
-  return error.message;
-};
-
-/**
  * 插件市场弹窗：遍历所有插件源并列出插件，支持在线安装、更新、启用/停用、卸载；
  * "管理插件源"打开二级弹窗。官方注册表的撤销/拉黑状态在这里叠加显示。
  */
 export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = ({ isOpen, onClose, t }) => {
   const { toast } = useDialog();
+  const resolveError = useUserFacingError();
   const {
     busyPluginId,
     uninstallTarget,
@@ -84,9 +67,13 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
     try {
       const result = await pluginMarketplaceService.refresh(sourceId ? { sourceId } : undefined);
       if (result.success) setState(result.state);
-      else toast(describeMarketplaceError(t, result.error), 'error');
+      else {
+        console.error('Marketplace refresh failed:', result.error);
+        toast(resolveError(result.error, { domain: 'plugin', fallback: t('pluginSettingsPanel.marketplace-refresh-failed') }), 'error');
+      }
     } catch (error) {
-      toast(error instanceof Error ? error.message : t('pluginSettingsPanel.marketplace-refresh-failed'), 'error');
+      console.error('Marketplace refresh failed:', error);
+      toast(resolveError(error, { domain: 'plugin', fallback: t('pluginSettingsPanel.marketplace-refresh-failed') }), 'error');
     } finally {
       pendingRefreshCount.current = Math.max(0, pendingRefreshCount.current - 1);
       if (pendingRefreshCount.current === 0) {
@@ -94,7 +81,7 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
         setInitializing(false);
       }
     }
-  }, [t, toast]);
+  }, [resolveError, t, toast]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -180,8 +167,9 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
       });
       if (!result.success) {
         // 某些失败路径（如更新后激活失败）会修改本地插件状态，列表也要跟上。
+        console.error('Install plugin failed:', result.error);
         await pluginRegistry.refresh();
-        toast(describeMarketplaceError(t, result.error), 'error');
+        toast(resolveError(result.error, { domain: 'plugin', fallback: t('pluginSettingsPanel.plugin-installation-failed') }), 'error');
         return;
       }
       await pluginRegistry.refresh();
@@ -195,7 +183,8 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
           : t('pluginSettingsPanel.marketplace-install-success-v1', { v1: plugin.manifest.name }), 'success');
       }
     } catch (error) {
-      toast(error instanceof Error ? error.message : t('pluginSettingsPanel.plugin-installation-failed'), 'error');
+      console.error('Install plugin failed:', error);
+      toast(resolveError(error, { domain: 'plugin', fallback: t('pluginSettingsPanel.plugin-installation-failed') }), 'error');
     } finally {
       setBusyInstallKey(null);
     }
@@ -364,7 +353,7 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
         {entry.status === 'error' && entry.error && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-subtle bg-destructive-tint px-3.5 py-2 text-label-sm text-destructive">
             <span className="min-w-0 break-all">
-              {t('pluginSettingsPanel.marketplace-source-error')}{describeMarketplaceError(t, entry.error)} ({entry.error.code})
+              {t('pluginSettingsPanel.marketplace-source-error')}{resolveError(entry.error, { domain: 'plugin' })}
             </span>
             <Button type="button" variant="outline" size="sm" disabled={loading} onClick={() => void refresh(entry.source.id)}>
               {t('pluginSettingsPanel.marketplace-retry')}

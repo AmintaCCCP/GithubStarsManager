@@ -4,9 +4,11 @@ import { useDialog } from '../../hooks/useDialog';
 import { pluginRegistry } from '../../plugins/pluginRegistry';
 import { buildPluginEnablePrompt } from '../../plugins/pluginEnablePrompt';
 import type { InstalledPlugin } from '../../plugins/types';
+import { useUserFacingError } from '../../utils/userFacingError';
 
 export function usePluginLifecycleActions(t: TranslateFn) {
   const { confirm, toast } = useDialog();
+  const resolveError = useUserFacingError();
   const [busyPluginId, setBusyPluginId] = useState<string | null>(null);
   const [uninstallTarget, setUninstallTarget] = useState<InstalledPlugin | null>(null);
 
@@ -18,26 +20,35 @@ export function usePluginLifecycleActions(t: TranslateFn) {
     setBusyPluginId(plugin.manifest.id);
     try {
       const result = await pluginRegistry.enable(plugin.manifest.id, plugin.manifest.permissions);
-      if (!result.success) toast(result.error.message, 'error');
-      else toast(t('pluginSettingsPanel.plugin-enabled'), 'success');
+      if (!result.success) {
+        console.error('Enable plugin failed:', result.error);
+        toast(resolveError(result.error, { domain: 'plugin', fallback: t('pluginSettingsPanel.failed-to-enable-plugin') }), 'error');
+      } else {
+        toast(t('pluginSettingsPanel.plugin-enabled'), 'success');
+      }
     } catch (error) {
-      toast(error instanceof Error ? error.message : t('pluginSettingsPanel.failed-to-enable-plugin'), 'error');
+      console.error('Enable plugin failed:', error);
+      toast(resolveError(error, { domain: 'plugin', fallback: t('pluginSettingsPanel.failed-to-enable-plugin') }), 'error');
     } finally {
       setBusyPluginId(null);
     }
-  }, [confirm, t, toast]);
+  }, [confirm, resolveError, t, toast]);
 
   const disable = useCallback(async (pluginId: string) => {
     setBusyPluginId(pluginId);
     try {
       const result = await pluginRegistry.disable(pluginId);
-      if (!result.success) toast(result.error.message, 'error');
+      if (!result.success) {
+        console.error('Disable plugin failed:', result.error);
+        toast(resolveError(result.error, { domain: 'plugin', fallback: t('pluginSettingsPanel.failed-to-disable-plugin') }), 'error');
+      }
     } catch (error) {
-      toast(error instanceof Error ? error.message : t('pluginSettingsPanel.failed-to-disable-plugin'), 'error');
+      console.error('Disable plugin failed:', error);
+      toast(resolveError(error, { domain: 'plugin', fallback: t('pluginSettingsPanel.failed-to-disable-plugin') }), 'error');
     } finally {
       setBusyPluginId(null);
     }
-  }, [t, toast]);
+  }, [resolveError, t, toast]);
 
   const confirmUninstall = useCallback(async (removePluginData: boolean) => {
     const target = uninstallTarget;
@@ -49,13 +60,15 @@ export function usePluginLifecycleActions(t: TranslateFn) {
     try {
       result = await pluginRegistry.uninstall(target.manifest.id, removePluginData);
     } catch (error) {
-      toast(error instanceof Error ? error.message : t('pluginSettingsPanel.plugin-uninstall-failed'), 'error');
+      console.error('Uninstall plugin failed:', error);
+      toast(resolveError(error, { domain: 'plugin', fallback: t('pluginSettingsPanel.plugin-uninstall-failed') }), 'error');
       return;
     } finally {
       setBusyPluginId(null);
     }
     if (!result.success) {
-      toast(result.error.message, 'error');
+      console.error('Uninstall plugin failed:', result.error);
+      toast(resolveError(result.error, { domain: 'plugin', fallback: t('pluginSettingsPanel.plugin-uninstall-failed') }), 'error');
       return;
     }
     if (removePluginData && result.dataRemoved === false) {
@@ -65,7 +78,7 @@ export function usePluginLifecycleActions(t: TranslateFn) {
     toast(removePluginData
       ? t('pluginSettingsPanel.plugin-uninstalled-and-its-data-was-deleted')
       : t('pluginSettingsPanel.plugin-uninstalled-its-data-was-kept'), 'success');
-  }, [t, toast, uninstallTarget]);
+  }, [resolveError, t, toast, uninstallTarget]);
 
   return {
     busyPluginId,

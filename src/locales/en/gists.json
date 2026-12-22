@@ -31,7 +31,8 @@
     "content-truncated": "Content truncated",
     "file-copied": "File copied",
     "copy-file": "Copy file",
-    "no-files": "No files"
+    "no-files": "No files",
+    "load-failed": "Failed to load file content. Please try again."
   },
   "gistEditorModal": {
     "edit-gist": "Edit Gist",

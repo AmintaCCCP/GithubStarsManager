@@ -96,32 +96,35 @@ describe('usePluginLifecycleActions', () => {
     expect(result.current.busyPluginId).toBeNull();
   });
 
-  it('toasts error and resets busyPluginId when enable fails or throws', async () => {
+  it('toasts user-facing error without leaking raw messages and resets busyPluginId when enable fails or throws', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { result } = renderHook(() => usePluginLifecycleActions(t));
 
     mocks.enable.mockResolvedValueOnce({ success: false, error: { code: 'ERR', message: 'enable failed' } });
     await act(async () => {
       await result.current.enable(makePlugin());
     });
-    expect(mocks.toast).toHaveBeenCalledWith('enable failed', 'error');
+    expect(mocks.toast).toHaveBeenCalledWith('pluginSettingsPanel.failed-to-enable-plugin', 'error');
     expect(result.current.busyPluginId).toBeNull();
 
     mocks.enable.mockRejectedValueOnce(new Error('network boom'));
     await act(async () => {
       await result.current.enable(makePlugin());
     });
-    expect(mocks.toast).toHaveBeenCalledWith('network boom', 'error');
+    expect(mocks.toast).toHaveBeenLastCalledWith('pluginSettingsPanel.failed-to-enable-plugin', 'error');
     expect(result.current.busyPluginId).toBeNull();
 
     mocks.enable.mockRejectedValueOnce('unknown');
     await act(async () => {
       await result.current.enable(makePlugin());
     });
-    expect(mocks.toast).toHaveBeenCalledWith('pluginSettingsPanel.failed-to-enable-plugin', 'error');
+    expect(mocks.toast).toHaveBeenLastCalledWith('pluginSettingsPanel.failed-to-enable-plugin', 'error');
     expect(result.current.busyPluginId).toBeNull();
+    errorSpy.mockRestore();
   });
 
-  it('disables a plugin and reports error toasts on failure while resetting busyPluginId', async () => {
+  it('disables a plugin and reports user-facing error toasts on failure while resetting busyPluginId', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { result } = renderHook(() => usePluginLifecycleActions(t));
 
     await act(async () => {
@@ -135,15 +138,16 @@ describe('usePluginLifecycleActions', () => {
     await act(async () => {
       await result.current.disable('com.example.demo');
     });
-    expect(mocks.toast).toHaveBeenCalledWith('disable failed', 'error');
+    expect(mocks.toast).toHaveBeenCalledWith('pluginSettingsPanel.failed-to-disable-plugin', 'error');
     expect(result.current.busyPluginId).toBeNull();
 
     mocks.disable.mockRejectedValueOnce(new Error('disable crash'));
     await act(async () => {
       await result.current.disable('com.example.demo');
     });
-    expect(mocks.toast).toHaveBeenCalledWith('disable crash', 'error');
+    expect(mocks.toast).toHaveBeenLastCalledWith('pluginSettingsPanel.failed-to-disable-plugin', 'error');
     expect(result.current.busyPluginId).toBeNull();
+    errorSpy.mockRestore();
   });
 
   it('no-ops confirmUninstall when uninstallTarget is null', async () => {
@@ -206,7 +210,8 @@ describe('usePluginLifecycleActions', () => {
     expect(mocks.toast).toHaveBeenCalledWith('pluginSettingsPanel.plugin-uninstalled-but-some-data-could-not-be-de', 'warning');
   });
 
-  it('toasts error and resets busyPluginId when uninstall returns failure or throws', async () => {
+  it('toasts user-facing error without leaking raw messages and resets busyPluginId when uninstall returns failure or throws', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const plugin = makePlugin();
     const { result } = renderHook(() => usePluginLifecycleActions(t));
 
@@ -217,7 +222,7 @@ describe('usePluginLifecycleActions', () => {
     await act(async () => {
       await result.current.confirmUninstall(false);
     });
-    expect(mocks.toast).toHaveBeenCalledWith('cannot remove', 'error');
+    expect(mocks.toast).toHaveBeenCalledWith('pluginSettingsPanel.plugin-uninstall-failed', 'error');
     expect(result.current.busyPluginId).toBeNull();
 
     mocks.uninstall.mockRejectedValueOnce(new Error('fs error'));
@@ -227,7 +232,8 @@ describe('usePluginLifecycleActions', () => {
     await act(async () => {
       await result.current.confirmUninstall(true);
     });
-    expect(mocks.toast).toHaveBeenCalledWith('fs error', 'error');
+    expect(mocks.toast).toHaveBeenLastCalledWith('pluginSettingsPanel.plugin-uninstall-failed', 'error');
     expect(result.current.busyPluginId).toBeNull();
+    errorSpy.mockRestore();
   });
 });

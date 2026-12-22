@@ -72,7 +72,8 @@
     "bilingual": "zweisprachig",
     "translating": "Übersetzen…",
     "content-already-in-language": "Der Inhalt ist bereits {{language}} und muss nicht übersetzt werden",
-    "original": "Original"
+    "original": "Original",
+    "translation-failed": "Übersetzung fehlgeschlagen. Bitte versuche es erneut."
   },
   "bulkActionToolbar": {
     "plugin-action-failed": "Der Plug-in-Vorgang ist fehlgeschlagen",
@@ -1664,6 +1665,9 @@
     "profile-conflict-webdav-warning": "Die synchronisierte WebDAV-Konfiguration steht in Konflikt mit einem anderen Konto ({{account}}). Verwenden Sie ein eigenes Unterverzeichnis, um Überschreibungen zu vermeiden.",
     "profile-conflict-vector-warning": "Die synchronisierte Vector-Search-Worker-URL steht in Konflikt mit einem anderen Konto ({{account}}). Verwenden Sie pro Konto eine eigene Worker-URL.",
     "dismiss": "Schließen",
+    "switch-account-failed": "Kontowechsel fehlgeschlagen. Bitte versuche es erneut.",
+    "remove-account-failed": "Konto konnte nicht entfernt werden. Bitte versuche es erneut.",
+    "reload-failed": "Arbeitsbereich konnte nicht neu geladen werden. Bitte versuche es erneut.",
     "remove-account-confirm-action": "Konto entfernen"
   },
   "appShell": {

@@ -715,6 +715,7 @@ export interface AppState {
   discoveryLastRefresh: Record<DiscoveryChannelId, string | null>;
   discoveryIsLoading: Record<DiscoveryChannelId, boolean>;
   discoveryIsLoadingMore: Record<DiscoveryChannelId, boolean>;
+  discoveryError: Record<DiscoveryChannelId, string | null>;
   discoveryLoadMoreError: Record<DiscoveryChannelId, string | null>;
   discoveryHydrationState: Record<DiscoveryChannelId, DiscoveryHydrationState | null>;
   selectedDiscoveryChannel: DiscoveryChannelId;

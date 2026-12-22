@@ -124,7 +124,8 @@
     "semantic-empty-ai": "L'IA n'a trouvé aucun dépôt pertinent, reformulez ou ajoutez des mots-clés techniques",
     "hydration-degraded-rate-limit": "Impossible de charger les métadonnées GitHub en direct (limite de requêtes API atteinte). Les étoiles et descriptions sont masquées jusqu'à l'actualisation.",
     "hydration-degraded-api-error": "Impossible de charger les métadonnées GitHub en direct. Les étoiles et descriptions sont masquées jusqu'à l'actualisation.",
-    "hydration-partial": "Certaines métadonnées GitHub n'ont pas pu être chargées. Les dépôts concernés masquent les étoiles et descriptions jusqu'à l'actualisation."
+    "hydration-partial": "Certaines métadonnées GitHub n'ont pas pu être chargées. Les dépôts concernés masquent les étoiles et descriptions jusqu'à l'actualisation.",
+    "channel-load-error-title": "Impossible de charger le canal {{channel}}"
   },
   "weeklyIssueModal": {
     "submission-v1": "N° de contribution {{v1}}",
@@ -166,7 +167,9 @@
     "failed-error": "Échec de la connexion : {{error}}"
   },
   "useWeeklyIssueBody": {
-    "failed-to-load-content-please-check-your-network": "Le chargement du texte a échoué, veuillez vérifier le réseau et réessayer"
+    "failed-to-load-content-please-check-your-network": "Le chargement du texte a échoué, veuillez vérifier le réseau et réessayer",
+    "no-content-available": "Aucun contenu disponible",
+    "github-token-not-found": "Jeton GitHub introuvable. Veuillez vous reconnecter."
   },
   "useXTweetProbe": {
     "connected-parsed-tweetcount-tweets-with-repocoun": "Connexion réussie : {{tweetCount}} tweets analysés, y compris {{repoCount}} liens vers le référentiel GitHub.",

@@ -16,6 +16,7 @@ import { EmptyState, MessageList } from '../features/repository-chat/components/
 import { formatAnswerForCopy, stripCitationsForCopy } from '../features/repository-chat/utils/citationUtils';
 import { RepositoryChatHistoryPanel } from './RepositoryChatHistoryPanel';
 import { Button } from './ui/button';
+import { InlineErrorState } from './ui/inline-error-state';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from './ui/sheet';
 import { Skeleton } from './ui/skeleton';
 
@@ -406,21 +407,15 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
             <div className="relative min-h-0 flex-1">
               <div ref={messageRegionRef} onScroll={handleRegionScroll} className="h-full overflow-y-auto px-4 sm:px-6">
                 {error ? (
-                  <div className="mx-auto mt-16 max-w-md rounded-lg bg-destructive-tint px-5 py-4 text-center text-label text-destructive">
-                    <p>{error}</p>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="mt-3"
-                      onClick={() => {
-                        if (activeSession) void selectSession(activeSession.id);
-                        else void refresh();
-                      }}
-                    >
-                      {t('repositoryChatSheet.retry')}
-                    </Button>
-                  </div>
+                  <InlineErrorState
+                    variant="panel"
+                    message={error}
+                    retryLabel={t('repositoryChatSheet.retry')}
+                    onRetry={() => {
+                      if (activeSession) void selectSession(activeSession.id);
+                      else void refresh();
+                    }}
+                  />
                 ) : isLoading ? (
                   <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 pt-8" role="status" aria-label={t('repositoryChatSheet.restoring-conversation')}>
                     <Skeleton className="ml-auto h-11 w-2/3 rounded-lg" />

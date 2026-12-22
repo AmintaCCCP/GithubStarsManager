@@ -15,6 +15,7 @@ export const createDiscoverySlice: AppStoreSlice<Pick<import('../types').AppActi
   | 'setSelectedDiscoveryChannel'
   | 'setDiscoveryLoading'
   | 'setDiscoveryLoadingMore'
+  | 'setDiscoveryError'
   | 'setDiscoveryLoadMoreError'
   | 'setDiscoveryHydrationState'
   | 'setDiscoveryRepos'
@@ -74,6 +75,10 @@ export const createDiscoverySlice: AppStoreSlice<Pick<import('../types').AppActi
         ...state.discoveryIsLoadingMore,
         [selectedDiscoveryChannel]: false
       },
+      discoveryError: {
+        ...state.discoveryError,
+        [selectedDiscoveryChannel]: null
+      },
       discoveryLoadMoreError: {
         ...state.discoveryLoadMoreError,
         [selectedDiscoveryChannel]: null
@@ -88,6 +93,9 @@ export const createDiscoverySlice: AppStoreSlice<Pick<import('../types').AppActi
     })),
     setDiscoveryLoadingMore: (channel, loading) => set((state) => ({
       discoveryIsLoadingMore: { ...state.discoveryIsLoadingMore, [channel]: loading },
+    })),
+    setDiscoveryError: (channel, error) => set((state) => ({
+      discoveryError: { ...state.discoveryError, [channel]: error },
     })),
     setDiscoveryLoadMoreError: (channel, error) => set((state) => ({
       discoveryLoadMoreError: { ...state.discoveryLoadMoreError, [channel]: error },

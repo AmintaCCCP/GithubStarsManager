@@ -124,7 +124,8 @@
     "semantic-empty-ai": "Die KI hat keine relevanten Repositories gefunden, formuliere um oder ergänze technische Schlüsselwörter",
     "hydration-degraded-rate-limit": "Aktuelle GitHub-Metadaten konnten nicht geladen werden (API-Ratenlimit erreicht). Sterne und Beschreibungen werden bis zum Aktualisieren ausgeblendet.",
     "hydration-degraded-api-error": "Aktuelle GitHub-Metadaten konnten nicht geladen werden. Sterne und Beschreibungen werden bis zum Aktualisieren ausgeblendet.",
-    "hydration-partial": "Einige aktuelle GitHub-Metadaten konnten nicht geladen werden. Betroffene Repositories blenden Sterne und Beschreibungen bis zum Aktualisieren aus."
+    "hydration-partial": "Einige aktuelle GitHub-Metadaten konnten nicht geladen werden. Betroffene Repositories blenden Sterne und Beschreibungen bis zum Aktualisieren aus.",
+    "channel-load-error-title": "Kanal {{channel}} konnte nicht geladen werden"
   },
   "weeklyIssueModal": {
     "submission-v1": "Beitrag #{{v1}}",
@@ -166,7 +167,9 @@
     "failed-error": "Verbindung fehlgeschlagen: {{error}}"
   },
   "useWeeklyIssueBody": {
-    "failed-to-load-content-please-check-your-network": "Das Laden des Textes ist fehlgeschlagen. Bitte überprüfen Sie das Netzwerk und versuchen Sie es erneut"
+    "failed-to-load-content-please-check-your-network": "Das Laden des Textes ist fehlgeschlagen. Bitte überprüfen Sie das Netzwerk und versuchen Sie es erneut",
+    "no-content-available": "Kein Inhalt verfügbar",
+    "github-token-not-found": "GitHub-Token nicht gefunden. Bitte melde dich erneut an."
   },
   "useXTweetProbe": {
     "connected-parsed-tweetcount-tweets-with-repocoun": "Verbindung erfolgreich: {{tweetCount}} Tweets analysiert, einschließlich {{repoCount}} GitHub-Repository-Links.",

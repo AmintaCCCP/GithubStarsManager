@@ -72,7 +72,8 @@
     "translated": "مترجم",
     "bilingual": "ثنائي اللغة",
     "translating": "جارٍ الترجمة…",
-    "content-already-in-language": "المحتوى باللغة {{language}} بالفعل؛ لا حاجة للترجمة"
+    "content-already-in-language": "المحتوى باللغة {{language}} بالفعل؛ لا حاجة للترجمة",
+    "translation-failed": "فشلت الترجمة. يرجى المحاولة مرة أخرى."
   },
   "bulkActionToolbar": {
     "plugin-action-failed": "تعذّر تنفيذ إجراء الإضافة",
@@ -1664,6 +1665,9 @@
     "profile-conflict-webdav-warning": "تهيئة WebDAV المتزامنة تتعارض مع حساب آخر ({{account}}). استخدم مجلدًا فرعيًا منفصلًا لتجنب الكتابة فوق النسخ الاحتياطية.",
     "profile-conflict-vector-warning": "عنوان URL المتزامن لعامل البحث المتجهي يتعارض مع حساب آخر ({{account}}). استخدم عنوان URL مخصصًا للعامل لكل حساب.",
     "dismiss": "إغلاق",
+    "switch-account-failed": "فشل تبديل الحساب. يرجى المحاولة مرة أخرى.",
+    "remove-account-failed": "فشلت إزالة الحساب. يرجى المحاولة مرة أخرى.",
+    "reload-failed": "فشل إعادة تحميل مساحة العمل. يرجى المحاولة مرة أخرى.",
     "remove-account-confirm-action": "إزالة الحساب"
   },
   "appShell": {

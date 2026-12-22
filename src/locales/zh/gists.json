@@ -31,7 +31,8 @@
     "content-truncated": "内容已截断",
     "file-copied": "文件内容已复制",
     "copy-file": "复制文件",
-    "no-files": "没有文件"
+    "no-files": "没有文件",
+    "load-failed": "加载文件内容失败，请重试。"
   },
   "gistEditorModal": {
     "edit-gist": "编辑 Gist",

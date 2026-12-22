@@ -124,7 +124,8 @@
     "semantic-empty-ai": "AI 未找到相關儲存庫，可換個說法或補充技術關鍵字",
     "hydration-degraded-rate-limit": "無法載入即時 GitHub 中繼資料（已達 API 速率限制）。重新整理前將隱藏星標數與簡介。",
     "hydration-degraded-api-error": "無法載入即時 GitHub 中繼資料。重新整理前將隱藏星標數與簡介。",
-    "hydration-partial": "部分即時 GitHub 中繼資料未能載入。受影響的儲存庫在重新整理前將隱藏星標數與簡介。"
+    "hydration-partial": "部分即時 GitHub 中繼資料未能載入。受影響的儲存庫在重新整理前將隱藏星標數與簡介。",
+    "channel-load-error-title": "無法載入 {{channel}} 頻道"
   },
   "weeklyIssueModal": {
     "submission-v1": "投稿 #{{v1}}",
@@ -166,7 +167,9 @@
     "failed-error": "連結失敗：{{error}}"
   },
   "useWeeklyIssueBody": {
-    "failed-to-load-content-please-check-your-network": "正文載入失敗，請檢查網路後重試"
+    "failed-to-load-content-please-check-your-network": "正文載入失敗，請檢查網路後重試",
+    "no-content-available": "暫無內文內容",
+    "github-token-not-found": "找不到 GitHub Token，請重新登入。"
   },
   "useXTweetProbe": {
     "connected-parsed-tweetcount-tweets-with-repocoun": "連接成功：解析到 {{tweetCount}} 條推文，其中 {{repoCount}} 個 GitHub 倉庫連結。",

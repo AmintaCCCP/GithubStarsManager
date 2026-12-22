@@ -72,7 +72,8 @@
     "translated": "Translated",
     "bilingual": "Bilingual",
     "translating": "Translating…",
-    "content-already-in-language": "Content is already in {{language}}; no translation needed"
+    "content-already-in-language": "Content is already in {{language}}; no translation needed",
+    "translation-failed": "Translation failed. Please try again."
   },
   "bulkActionToolbar": {
     "plugin-action-failed": "Plugin action failed",
@@ -1664,6 +1665,9 @@
     "profile-conflict-webdav-warning": "Synced WebDAV configuration conflicts with another account ({{account}}). Use a separate subdirectory to avoid overwriting backups.",
     "profile-conflict-vector-warning": "Synced Vector Search Worker URL conflicts with another account ({{account}}). Use a dedicated Worker URL per account.",
     "dismiss": "Dismiss",
+    "switch-account-failed": "Failed to switch account. Please try again.",
+    "remove-account-failed": "Failed to remove account. Please try again.",
+    "reload-failed": "Failed to reload workspace. Please try again.",
     "remove-account-confirm-action": "Remove account"
   },
   "appShell": {

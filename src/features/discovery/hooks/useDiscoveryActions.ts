@@ -19,6 +19,7 @@ import { isGrepRateLimitError } from '../../../services/grepAppService';
 import { searchRepositoriesSemantically } from '../../../services/semanticRepoSearchService';
 import { discoveryAnalysisStorage, type DiscoveryAnalysisData } from '../../../services/discoveryAnalysisStorage';
 import { isValidGitHubRepositoryId, matchesDiscoveryRepoIdentity } from '../../../utils/repositoryIdentity';
+import { toUserFacingError } from '../../../utils/userFacingError';
 import { useAIConfigStatus } from '../../../hooks/useAIConfigStatus';
 import { useDialog } from '../../../hooks/useDialog';
 import { useAuthSessionGeneration } from '../../../hooks/useAuthSessionGeneration';
@@ -146,6 +147,7 @@ export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement
       currentState.setDiscoveryLoadMoreError(channelId, null);
     } else {
       currentState.setDiscoveryLoading(channelId, true);
+      currentState.setDiscoveryError?.(channelId, null);
     }
     let externalFeedController: AbortController | null = null;
     try {
@@ -357,7 +359,10 @@ export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement
       // 更多时用替换语义写入，否则加深拉取新增的卡片落进已消费窗口内永远补不到
       const replacesOnAppend = channelId === 'x-tweet' || channelId === 'telegram';
       if (append && !replacesOnAppend) currentState.appendDiscoveryRepos(channelId, mergedRepos);
-      else currentState.setDiscoveryRepos(channelId, mergedRepos);
+      else {
+        currentState.setDiscoveryRepos(channelId, mergedRepos);
+        currentState.setDiscoveryError?.(channelId, null);
+      }
       if (result.hydrationStatus === 'partial' || result.hydrationStatus === 'degraded') {
         currentState.setDiscoveryHydrationState(channelId, {
           status: result.hydrationStatus,
@@ -394,16 +399,23 @@ export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement
       if (!isCurrentRequest()) return;
       console.error(`Failed to refresh channel ${channelId}:`, error);
       if (append) {
-        currentState.setDiscoveryLoadMoreError(channelId, tRef.current('useDiscoveryActions.failed-to-load-more-please-retry'));
+        currentState.setDiscoveryLoadMoreError(
+          channelId,
+          toUserFacingError(error, currentState.language, {
+            fallback: tRef.current('useDiscoveryActions.failed-to-load-more-please-retry'),
+          }),
+        );
       } else {
-        const errorMsg = error instanceof Error ? error.message : '';
-        if (channelId === 'x-tweet') {
-          toast(errorMsg ? `${tRef.current('useDiscoveryActions.failed-to-fetch-x-tweets')}: ${errorMsg}` : tRef.current('useDiscoveryActions.failed-to-fetch-x-tweets-please-check-your-netwo'), 'error');
-        } else if (channelId === 'telegram') {
-          toast(errorMsg ? `${tRef.current('useDiscoveryActions.failed-to-fetch-telegram-messages')}: ${errorMsg}` : tRef.current('useDiscoveryActions.failed-to-fetch-telegram-messages-please-check-y'), 'error');
-        } else {
-          toast(errorMsg || tRef.current('useDiscoveryActions.failed-to-fetch-data-please-check-your-network-c'), 'error');
-        }
+        const fallback =
+          channelId === 'x-tweet'
+            ? tRef.current('useDiscoveryActions.failed-to-fetch-x-tweets-please-check-your-netwo')
+            : channelId === 'telegram'
+              ? tRef.current('useDiscoveryActions.failed-to-fetch-telegram-messages-please-check-y')
+              : tRef.current('useDiscoveryActions.failed-to-fetch-data-please-check-your-network-c');
+        currentState.setDiscoveryError?.(
+          channelId,
+          toUserFacingError(error, currentState.language, { fallback }),
+        );
       }
     } finally {
       if (channelId === 'weekly' && isCurrentRequest()) {

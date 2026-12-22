@@ -72,7 +72,8 @@
     "translated": "翻訳",
     "bilingual": "バイリンガル",
     "translating": "翻訳中…",
-    "content-already-in-language": "コンテンツはすでに {{language}} なので、翻訳する必要はありません"
+    "content-already-in-language": "コンテンツはすでに {{language}} なので、翻訳する必要はありません",
+    "translation-failed": "翻訳に失敗しました。もう一度お試しください。"
   },
   "bulkActionToolbar": {
     "plugin-action-failed": "プラグインの操作に失敗しました",
@@ -1664,6 +1665,9 @@
     "profile-conflict-webdav-warning": "同期された WebDAV 設定が他のアカウント（{{account}}）と競合しています。バックアップの上書きを防ぐため別のサブディレクトリを使用してください。",
     "profile-conflict-vector-warning": "同期されたベクトル検索 Worker URL が他のアカウント（{{account}}）と競合しています。アカウントごとに専用の Worker URL を使用してください。",
     "dismiss": "閉じる",
+    "switch-account-failed": "アカウントの切り替えに失敗しました。もう一度お試しください。",
+    "remove-account-failed": "アカウントの削除に失敗しました。もう一度お試しください。",
+    "reload-failed": "ワークスペースの再読み込みに失敗しました。もう一度お試しください。",
     "remove-account-confirm-action": "アカウントを削除"
   },
   "appShell": {

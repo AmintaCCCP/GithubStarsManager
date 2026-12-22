@@ -72,7 +72,8 @@
     "translated": "перевод",
     "bilingual": "двуязычный",
     "translating": "Перевод…",
-    "content-already-in-language": "Содержимое уже {{language}}, переводить не нужно."
+    "content-already-in-language": "Содержимое уже {{language}}, переводить не нужно.",
+    "translation-failed": "Не удалось выполнить перевод. Повторите попытку."
   },
   "bulkActionToolbar": {
     "plugin-action-failed": "Операция плагина не удалась",
@@ -1664,6 +1665,9 @@
     "profile-conflict-webdav-warning": "Синхронизированная конфигурация WebDAV конфликтует с другим аккаунтом ({{account}}). Используйте отдельный подкаталог, чтобы избежать перезаписи резервных копий.",
     "profile-conflict-vector-warning": "Синхронизированный URL Worker векторного поиска конфликтует с другим аккаунтом ({{account}}). Используйте отдельный URL Worker для каждого аккаунта.",
     "dismiss": "Закрыть",
+    "switch-account-failed": "Не удалось переключить аккаунт. Повторите попытку.",
+    "remove-account-failed": "Не удалось удалить аккаунт. Повторите попытку.",
+    "reload-failed": "Не удалось перезагрузить рабочую область. Повторите попытку.",
     "remove-account-confirm-action": "Удалить аккаунт"
   },
   "appShell": {

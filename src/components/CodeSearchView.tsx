@@ -15,6 +15,7 @@ import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 import { Label } from './ui/label';
 import { useSearchShortcuts } from '../hooks/useSearchShortcuts';
 import { CodeSearchSkeletonList } from './ui/skeleton';
+import { useUserFacingError } from '../utils/userFacingError';
 import {
   filterStarredHits,
   isGrepRateLimitError,
@@ -167,9 +168,12 @@ export const CodeSearchView: React.FC = () => {
     useShallow((state) => ({ repositories: state.repositories }))
   );
   const t = useT('app');
+  const resolveError = useUserFacingError();
   // 错误文案经 ref 读取，避免纯语言切换触发网络重搜
   const tRef = useRef(t);
   tRef.current = t;
+  const resolveErrorRef = useRef(resolveError);
+  resolveErrorRef.current = resolveError;
 
   const [query, setQuery] = useState('');
   const [mode, setMode] = useState<GrepMatchMode>('fuzzy');
@@ -237,12 +241,11 @@ export const CodeSearchView: React.FC = () => {
         setPage(nextPage);
       } catch (err) {
         if (controller.signal.aborted || requestIdRef.current !== requestId) return;
-              setError(
+        console.error('Code search failed:', err);
+        setError(
           isGrepRateLimitError(err)
             ? tRef.current('codeSearchView.rate-limited')
-            : err instanceof Error
-              ? err.message
-              : tRef.current('codeSearchView.search-failed')
+            : resolveErrorRef.current(err, { fallback: tRef.current('codeSearchView.search-failed') })
         );
       } finally {
         if (requestIdRef.current === requestId) {

@@ -3,6 +3,7 @@
 
 
 import { useT } from '../i18n/useT';
+import { useUserFacingError } from '../utils/userFacingError';
 import React, { useState, useMemo, useEffect } from 'react';
 import {
   Settings,
@@ -99,6 +100,7 @@ export const Header: React.FC = () => {
   })));
 
   const { confirm, toast } = useDialog();
+  const resolveError = useUserFacingError();
   const {
     profiles,
     activeProfileId,
@@ -185,7 +187,8 @@ export const Header: React.FC = () => {
     try {
       await removeProfile(profileId);
     } catch (err) {
-      toast(err instanceof Error ? err.message : String(err), 'error');
+      console.error('Failed to remove profile:', err);
+      toast(resolveError(err, { fallback: t('accountSwitcher.remove-account-failed') }), 'error');
     }
   };
 
@@ -376,7 +379,8 @@ export const Header: React.FC = () => {
                               onSelect={() => {
                                 if (!isCurrent) {
                                   void switchAccount(profile.id).catch((err) => {
-                                    toast(err instanceof Error ? err.message : String(err), 'error');
+                                    console.error('Failed to switch account:', err);
+                                    toast(resolveError(err, { fallback: t('accountSwitcher.switch-account-failed') }), 'error');
                                   });
                                 }
                               }}

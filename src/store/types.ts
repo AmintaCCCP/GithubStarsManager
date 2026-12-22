@@ -232,6 +232,7 @@ export interface AppActions {
   setSelectedDiscoveryChannel: (channel: DiscoveryChannelId) => void;
   setDiscoveryLoading: (channel: DiscoveryChannelId, loading: boolean) => void;
   setDiscoveryLoadingMore: (channel: DiscoveryChannelId, loading: boolean) => void;
+  setDiscoveryError: (channel: DiscoveryChannelId, error: string | null) => void;
   setDiscoveryLoadMoreError: (channel: DiscoveryChannelId, error: string | null) => void;
   setDiscoveryHydrationState: (channel: DiscoveryChannelId, state: DiscoveryHydrationState | null) => void;
   setDiscoveryRepos: (channel: DiscoveryChannelId, repos: DiscoveryRepo[], append?: boolean) => void;

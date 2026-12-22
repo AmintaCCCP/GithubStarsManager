@@ -7,6 +7,7 @@ import { formatDate, parseValidDate } from '../i18n/format';
 import { useT } from '../i18n/useT';
 import type { AppLanguage } from '../i18n/languages';
 import { Button } from './ui/button';
+import { InlineErrorState } from './ui/inline-error-state';
 import { DiscoveryCardSkeletonList } from './ui/skeleton';
 import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import {
@@ -478,6 +479,7 @@ export const DiscoveryView: React.FC = React.memo(() => {
     discoveryLastRefresh,
     discoveryIsLoading,
     discoveryIsLoadingMore,
+    discoveryError,
     discoveryLoadMoreError,
     discoveryHydrationState,
     selectedDiscoveryChannel,
@@ -611,8 +613,12 @@ export const DiscoveryView: React.FC = React.memo(() => {
 
   const currentIsLoading = discoveryIsLoading?.[selectedDiscoveryChannel] ?? false;
   const currentIsLoadingMore = discoveryIsLoadingMore?.[selectedDiscoveryChannel] ?? false;
+  const currentError = discoveryError?.[selectedDiscoveryChannel] ?? null;
   const currentLoadMoreError = discoveryLoadMoreError?.[selectedDiscoveryChannel] ?? null;
   const currentChannel = safeDiscoveryChannels.find(ch => ch.id === selectedDiscoveryChannel);
+  const currentChannelDisplayName = currentChannel
+    ? discoveryChannelName(currentChannel, language)
+    : selectedDiscoveryChannel;
   const currentChannelIcon = currentChannel?.icon || 'trending';
   const currentChannelEmptyIcon = discoveryChannelEmptyIconMap[currentChannelIcon] || discoveryChannelEmptyIconMap.trending;
   // 周刊同步/补全进度文案（工具栏与空态加载两处共用）
@@ -643,9 +649,11 @@ export const DiscoveryView: React.FC = React.memo(() => {
     window.scrollTo({ top: savedPosition, behavior: 'auto' });
     
     // 取消持久化后，首次打开或切换到空频道时自动加载（代码搜索走本地实时请求，不参与自动拉取）
-    const hasRepos = useAppStore.getState().discoveryRepos[selectedDiscoveryChannel]?.length > 0;
-    const isLoading = useAppStore.getState().discoveryIsLoading[selectedDiscoveryChannel];
-    if (selectedDiscoveryChannel !== 'topic' && selectedDiscoveryChannel !== 'code-search' && selectedDiscoveryChannel !== 'search' && !hasRepos && !isLoading && autoFetchChannelRef.current !== selectedDiscoveryChannel) {
+    const storeState = useAppStore.getState();
+    const hasRepos = (storeState.discoveryRepos?.[selectedDiscoveryChannel]?.length ?? 0) > 0;
+    const isLoading = Boolean(storeState.discoveryIsLoading?.[selectedDiscoveryChannel]);
+    const hasError = Boolean(storeState.discoveryError?.[selectedDiscoveryChannel]);
+    if (selectedDiscoveryChannel !== 'topic' && selectedDiscoveryChannel !== 'code-search' && selectedDiscoveryChannel !== 'search' && !hasRepos && !isLoading && !hasError && autoFetchChannelRef.current !== selectedDiscoveryChannel) {
       autoFetchChannelRef.current = selectedDiscoveryChannel;
       refreshChannel(selectedDiscoveryChannel, 1, false);
     }
@@ -1256,7 +1264,19 @@ export const DiscoveryView: React.FC = React.memo(() => {
               />
             )}
 
-            {!currentIsLoading && allRepos.length === 0 && (
+            {!currentIsLoading && currentError && allRepos.length === 0 && (
+              <InlineErrorState
+                variant="panel"
+                data-testid="discovery-channel-error"
+                title={t('discoveryView.channel-load-error-title', { channel: currentChannelDisplayName })}
+                message={currentError}
+                retryLabel={t('discoveryView.retry')}
+                onRetry={() => void refreshChannel(selectedDiscoveryChannel, 1, false)}
+                retrying={currentIsLoading}
+              />
+            )}
+
+            {!currentIsLoading && !currentError && allRepos.length === 0 && (
               <div className="flex flex-col items-center justify-center py-14 px-6 gap-3 text-center">
                 {currentChannelEmptyIcon}
                 {selectedDiscoveryChannel === 'search' ? (
@@ -1426,6 +1446,17 @@ export const DiscoveryView: React.FC = React.memo(() => {
               );
             })()}
 
+            {currentError && allRepos.length > 0 && (
+              <InlineErrorState
+                variant="compact"
+                data-testid="discovery-channel-error"
+                message={currentError}
+                retryLabel={t('discoveryView.retry')}
+                onRetry={() => void refreshChannel(selectedDiscoveryChannel, 1, false)}
+                retrying={currentIsLoading}
+              />
+            )}
+
             {allRepos.length > 0 && (
               <div className="app-flat-list app-discovery-list">
                 {allRepos.map((repo, index) => (
@@ -1444,26 +1475,18 @@ export const DiscoveryView: React.FC = React.memo(() => {
             )}
 
             {currentLoadMoreError && (
-              <div className="flex flex-col items-center gap-2.5 py-4">
-                <div className="flex items-center gap-1.5 text-destructive">
-                  <X className="size-4" />
-                  <span className="text-label-sm">{currentLoadMoreError}</span>
-                </div>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    const nextPage = discoveryNextPage[selectedDiscoveryChannel];
-                    if (nextPage) {
-                      refreshChannel(selectedDiscoveryChannel, nextPage, true);
-                    }
-                  }}
-                  className="gap-1.5"
-                >
-                  <RefreshCw className="size-3.5" />
-                  {t('discoveryView.retry')}
-                </Button>
-              </div>
+              <InlineErrorState
+                variant="compact"
+                message={currentLoadMoreError}
+                retryLabel={t('discoveryView.retry')}
+                retrying={currentIsLoadingMore}
+                onRetry={() => {
+                  const nextPage = discoveryNextPage[selectedDiscoveryChannel];
+                  if (nextPage) {
+                    refreshChannel(selectedDiscoveryChannel, nextPage, true);
+                  }
+                }}
+              />
             )}
 
             {/* Page Info */}

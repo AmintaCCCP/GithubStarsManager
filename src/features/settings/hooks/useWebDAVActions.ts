@@ -1,5 +1,6 @@
 
 import { useT } from '../../../i18n/useT';
+import { useUserFacingError } from '../../../utils/userFacingError';
 import { useCallback, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { WebDAVConfig } from '../../../types';
@@ -22,6 +23,7 @@ export interface WebDAVActions {
 /** Keeps WebDAV validation and remote connection work outside the settings view. */
 export const useWebDAVActions = (): WebDAVActions => {
   const t = useT('settings');
+  const resolveError = useUserFacingError();
   const { user, webdavConfigs, addWebDAVConfig, updateWebDAVConfig } = useAppStore(useShallow((state) => ({
     user: state.user,
     webdavConfigs: state.webdavConfigs,
@@ -105,11 +107,11 @@ export const useWebDAVActions = (): WebDAVActions => {
       );
     } catch (error) {
       console.error('WebDAV test failed:', error);
-      toast(`${t('useWebDAVActions.webdav-test-failed')}: ${(error as Error).message}`, 'error');
+      toast(`${t('useWebDAVActions.webdav-test-failed')}: ${resolveError(error)}`, 'error');
     } finally {
       setTestingId(null);
     }
-  }, [t, toast]);
+  }, [resolveError, t, toast]);
 
   return { testingId, save, test };
 };

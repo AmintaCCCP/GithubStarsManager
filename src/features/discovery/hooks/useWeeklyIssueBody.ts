@@ -1,10 +1,11 @@
 
 import { useT } from '../../../i18n/useT';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { createGitHubApiService } from '../../../services/githubApiFactory';
 import { fetchWeeklyIssueBody } from '../../../services/weeklyIssuesService';
 import type { WeeklyStoredIssue } from '../../../services/weeklyIssuesStorage';
 import { useAppStore } from '../../../store/useAppStore';
+import { toUserFacingError } from '../../../utils/userFacingError';
 
 /**
  * "查看原贴"弹窗的正文加载：优先本地同步缓存，缺失时实时拉取兜底。
@@ -17,6 +18,11 @@ export const useWeeklyIssueBody = (issueNumber: number, enabled: boolean) => {
   const [issueData, setIssueData] = useState<WeeklyStoredIssue | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [retryTick, setRetryTick] = useState(0);
+
+  const retry = useCallback(() => {
+    setRetryTick((tick) => tick + 1);
+  }, []);
 
   useEffect(() => {
     if (!enabled || !issueNumber) return;
@@ -32,14 +38,21 @@ export const useWeeklyIssueBody = (issueNumber: number, enabled: boolean) => {
         if (!cancelled) {
           setIssueData(result);
           if (!result?.body) {
-            setError(language === 'zh'
-              ? (githubToken ? '暂无正文内容' : 'GitHub Token 未找到，请重新登录。')
-              : (githubToken ? 'No content available' : 'GitHub token not found. Please login again.'));
+            setError(
+              githubToken
+                ? t('useWeeklyIssueBody.no-content-available')
+                : t('useWeeklyIssueBody.github-token-not-found'),
+            );
           }
         }
-      } catch {
+      } catch (err) {
+        console.error('Failed to load weekly issue body:', err);
         if (!cancelled) {
-          setError(t('useWeeklyIssueBody.failed-to-load-content-please-check-your-network'));
+          setError(
+            toUserFacingError(err, language, {
+              fallback: t('useWeeklyIssueBody.failed-to-load-content-please-check-your-network'),
+            }),
+          );
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -49,7 +62,7 @@ export const useWeeklyIssueBody = (issueNumber: number, enabled: boolean) => {
     return () => {
       cancelled = true;
     };
-  }, [enabled, issueNumber, githubToken, language, t]);
+  }, [enabled, issueNumber, githubToken, language, retryTick, t]);
 
-  return { issueData, loading, error };
+  return { issueData, loading, error, retry };
 };

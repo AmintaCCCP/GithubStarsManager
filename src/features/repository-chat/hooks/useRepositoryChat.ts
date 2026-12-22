@@ -20,6 +20,7 @@ import { repositoryChatStorage } from '../../../services/repositoryChatStorage';
 import { DEFAULT_CHAT_TITLES } from './useRepositoryChatSessions';
 import { createSecureId } from '../../../utils/cryptoRandom';
 import { accountIdKey } from '../../../store/helpers/accountWorkspace';
+import { classifyError } from '../../../utils/userFacingError';
 
 /**
  * Generates a unique repository chat entity ID with the specified prefix.
@@ -31,9 +32,8 @@ const createId = (prefix: string): string => createSecureId(prefix);
 
 export const repositoryChatErrorMessage = (unknownError: unknown, language: AppLanguage): string => {
   const t = makeT(language, 'chat');
-  const rawMessage = unknownError instanceof Error ? unknownError.message : String(unknownError ?? '');
-  const isTemporaryServiceFailure = /\b(?:5\d\d|429)\b|upstream|timeout|timed?\s*out|network|fetch|do_request_failed|temporarily unavailable/i.test(rawMessage);
-  if (isTemporaryServiceFailure) {
+  const category = classifyError(unknownError);
+  if (category === 'network' || category === 'timeout' || category === 'rate_limit') {
     return t('useRepositoryChat.the-ai-service-is-temporarily-unavailable-your-q');
   }
   return t('useRepositoryChat.answer-generation-failed-check-the-ai-configurat');

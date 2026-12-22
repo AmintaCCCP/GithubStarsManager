@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { TriangleAlert, ArrowLeftRight, LoaderCircle, RefreshCw, X } from 'lucide-react';
 import { useT } from '../i18n/useT';
+import { useUserFacingError } from '../utils/userFacingError';
 import { useAccountProfiles } from '../hooks/useAccountProfiles';
 import {
   DEFAULT_PROFILE_ID,
@@ -13,6 +14,7 @@ import { Button } from './ui/button';
 
 export const ProfileStatusBanners: React.FC = () => {
   const t = useT('app');
+  const resolveError = useUserFacingError();
   const isAuthenticated = useAppStore((state) => state.isAuthenticated);
   const {
     profiles,
@@ -32,7 +34,8 @@ export const ProfileStatusBanners: React.FC = () => {
     try {
       await switchAccount(profileId);
     } catch (err) {
-      setSwitchError(err instanceof Error ? err.message : String(err));
+      console.error('Switch account failed:', err);
+      setSwitchError(resolveError(err, { fallback: t('accountSwitcher.switch-account-failed') }));
     }
   };
 
@@ -147,7 +150,8 @@ export const ProfileStatusBanners: React.FC = () => {
                 try {
                   await reloadPage();
                 } catch (err) {
-                  setReloadError(err instanceof Error ? err.message : String(err));
+                  console.error('Reload account page failed:', err);
+                  setReloadError(resolveError(err, { fallback: t('accountSwitcher.reload-failed') }));
                 }
               }}
             >

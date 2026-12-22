@@ -124,7 +124,8 @@
     "semantic-empty-ai": "AI 未找到相关仓库，可换个说法或补充技术关键词",
     "hydration-degraded-rate-limit": "无法加载实时 GitHub 元数据（已达 API 速率限制）。刷新前将隐藏星标数与简介。",
     "hydration-degraded-api-error": "无法加载实时 GitHub 元数据。刷新前将隐藏星标数与简介。",
-    "hydration-partial": "部分实时 GitHub 元数据未能加载。受影响的仓库在刷新前将隐藏星标数与简介。"
+    "hydration-partial": "部分实时 GitHub 元数据未能加载。受影响的仓库在刷新前将隐藏星标数与简介。",
+    "channel-load-error-title": "无法加载 {{channel}} 频道"
   },
   "weeklyIssueModal": {
     "submission-v1": "投稿 #{{v1}}",
@@ -166,7 +167,9 @@
     "failed-error": "连接失败：{{error}}"
   },
   "useWeeklyIssueBody": {
-    "failed-to-load-content-please-check-your-network": "正文加载失败，请检查网络后重试"
+    "failed-to-load-content-please-check-your-network": "正文加载失败，请检查网络后重试",
+    "no-content-available": "暂无正文内容",
+    "github-token-not-found": "未找到 GitHub Token，请重新登录。"
   },
   "useXTweetProbe": {
     "connected-parsed-tweetcount-tweets-with-repocoun": "连接成功：解析到 {{tweetCount}} 条推文，其中 {{repoCount}} 个 GitHub 仓库链接。",

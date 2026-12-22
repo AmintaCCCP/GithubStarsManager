@@ -31,7 +31,8 @@
     "content-truncated": "コンテンツが切り詰められています",
     "file-copied": "ファイルの内容がコピーされました",
     "copy-file": "ファイルをコピーする",
-    "no-files": "ファイルがありません"
+    "no-files": "ファイルがありません",
+    "load-failed": "ファイル内容の読み込みに失敗しました。もう一度お試しください。"
   },
   "gistEditorModal": {
     "edit-gist": "要点の編集",
