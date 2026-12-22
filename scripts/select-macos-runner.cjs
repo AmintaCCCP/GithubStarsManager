@@ -1,0 +1,422 @@
+#!/usr/bin/env node
+/**
+ * Dynamically rank and select GitHub-hosted macOS runner pools for desktop
+ * builds based on recent workflow telemetry.
+ *
+ * When a macOS runner pool (e.g. `macos-26` / `macos-latest` arm64) suffers
+ * capacity constraints, jobs can sit queued for 15-30 minutes before GitHub's
+ * orchestrator cancels them. This script inspects recent `build-desktop.yml`
+ * workflow runs via the GitHub REST API (requiring only `actions: read`) and
+ * picks a healthy `primary` pool plus a distinct `fallback` pool.
+ *
+ * Zero external dependencies so it can run inside the lightweight `scope` job
+ * before `npm ci`. Any API failure, rate limit, or timeout degrades safely to
+ * the default priority order.
+ */
+'use strict';
+
+const fs = require('node:fs');
+
+const DEFAULT_MACOS_POOLS = Object.freeze([
+  'macos-15',
+  'macos-15-intel',
+  'macos-26',
+]);
+
+// `macos-latest` currently targets `macos-26` (arm64). Aliasing ensures recent
+// `macos-latest` capacity cancellations immediately penalize `macos-26`.
+const LABEL_ALIASES = Object.freeze({
+  'macos-latest': 'macos-26',
+});
+
+const DEFAULT_WORKFLOW_FILE = 'build-desktop.yml';
+const DEFAULT_LOOKBACK_MS = 6 * 60 * 60 * 1000; // 6 hours
+const DEFAULT_MAX_RUNS = 8;
+const DEFAULT_REQUEST_TIMEOUT_MS = 5000;
+
+const CAPACITY_WAIT_THRESHOLD_MS = 3 * 60 * 1000; // 3 minutes
+const HIGH_QUEUE_LATENCY_SEC = 180; // 3 minutes
+
+/** Normalize a GitHub Actions runner label into a canonical candidate pool. */
+function normalizePoolLabel(label, pools = DEFAULT_MACOS_POOLS) {
+  if (typeof label !== 'string') return null;
+  const trimmed = label.trim().toLowerCase();
+  if (!trimmed) return null;
+  const mapped = LABEL_ALIASES[trimmed] || trimmed;
+  return pools.includes(mapped) ? mapped : null;
+}
+
+/** Resolve which candidate macOS pool a workflow job targeted, if any. */
+function resolvePoolForJob(job, pools = DEFAULT_MACOS_POOLS) {
+  if (!job || typeof job !== 'object') return null;
+
+  if (Array.isArray(job.labels)) {
+    for (const label of job.labels) {
+      const pool = normalizePoolLabel(label, pools);
+      if (pool) return pool;
+    }
+  }
+
+  // Fallback for jobs where labels are omitted: check parenthesized name suffix
+  // such as `build (macos-latest)` or `Build macOS (macos-15-intel)`.
+  if (typeof job.name === 'string') {
+    const match = job.name.match(/\(([^)]+)\)/);
+    if (match) {
+      const pool = normalizePoolLabel(match[1], pools);
+      if (pool) return pool;
+    }
+  }
+
+  return null;
+}
+
+/** Parse an ISO timestamp string into epoch ms, or null if invalid. */
+function parseTimestamp(value) {
+  if (typeof value !== 'string' || !value) return null;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+/** Return true if at least one step in the job actually executed and finished. */
+function hasCompletedStep(job) {
+  if (!Array.isArray(job.steps) || job.steps.length === 0) return false;
+  return job.steps.some((step) => (
+    step
+    && typeof step.conclusion === 'string'
+    && step.conclusion !== 'skipped'
+    && step.conclusion !== 'cancelled'
+  ));
+}
+
+/** Compute recency weight in [0.25, 1.0] for an event timestamp. */
+function recencyWeight(eventMs, nowMs, lookbackMs) {
+  if (!Number.isFinite(eventMs) || lookbackMs <= 0) return 0.5;
+  const ageMs = Math.max(0, nowMs - eventMs);
+  return Math.max(0.25, 1 - (ageMs / lookbackMs));
+}
+
+/**
+ * Score and rank candidate macOS runner pools from observed job telemetry.
+ *
+ * Returns an array of `{ pool, score, metrics }` sorted best-first, breaking
+ * ties by `pools` default priority order.
+ */
+function rankMacosPools(jobs, options = {}) {
+  const pools = Array.isArray(options.pools) && options.pools.length > 0
+    ? options.pools
+    : DEFAULT_MACOS_POOLS;
+  const nowMs = Number.isFinite(options.nowMs) ? options.nowMs : Date.now();
+  const lookbackMs = Number.isFinite(options.lookbackMs)
+    ? options.lookbackMs
+    : DEFAULT_LOOKBACK_MS;
+
+  const statsByPool = new Map();
+  for (const pool of pools) {
+    statsByPool.set(pool, {
+      pool,
+      queuedPenalty: 0,
+      capacityPenalty: 0,
+      latencyPenalty: 0,
+      successBonus: 0,
+      queuedCount: 0,
+      capacityFailureCount: 0,
+      successCount: 0,
+      latestHealthySuccessMs: -Infinity,
+      capacityEvents: [],
+    });
+  }
+
+  const cutoffMs = nowMs - lookbackMs;
+
+  for (const job of Array.isArray(jobs) ? jobs : []) {
+    const pool = resolvePoolForJob(job, pools);
+    if (!pool) continue;
+
+    const createdMs = parseTimestamp(job.created_at);
+    const startedMs = parseTimestamp(job.started_at);
+    const completedMs = parseTimestamp(job.completed_at);
+    const eventMs = completedMs || startedMs || createdMs;
+
+    if (eventMs !== null && eventMs < cutoffMs) continue;
+
+    const stats = statsByPool.get(pool);
+
+    if (job.status === 'queued') {
+      stats.queuedCount += 1;
+      const queuedForMs = createdMs !== null ? Math.max(0, nowMs - createdMs) : 0;
+      const extraPenalty = Math.floor(queuedForMs / (2 * 60 * 1000)) * 10;
+      stats.queuedPenalty += Math.min(80, 40 + extraPenalty);
+      continue;
+    }
+
+    const weight = recencyWeight(eventMs, nowMs, lookbackMs);
+    const queueWaitMs = (createdMs !== null && startedMs !== null)
+      ? Math.max(0, startedMs - createdMs)
+      : null;
+
+    if (job.status === 'completed') {
+      const noStepsRan = !hasCompletedStep(job);
+
+      if (job.conclusion === 'cancelled' || (job.conclusion === 'failure' && noStepsRan)) {
+        // A job cancelled mid-build after completing steps is almost always a
+        // PR concurrency supersede, not a runner-acquisition failure.
+        if (noStepsRan) {
+          const endMs = completedMs || startedMs;
+          const totalWaitMs = (createdMs !== null && endMs !== null)
+            ? Math.max(0, endMs - createdMs)
+            : null;
+          const isCapacityCancel = totalWaitMs === null
+            || totalWaitMs >= CAPACITY_WAIT_THRESHOLD_MS
+            || startedMs === null
+            || (completedMs !== null && startedMs === completedMs);
+
+          const rawPenalty = (isCapacityCancel ? 60 : 10) * weight;
+          stats.capacityFailureCount += 1;
+          stats.capacityEvents.push({ eventMs: eventMs || 0, penalty: rawPenalty });
+        }
+        continue;
+      }
+
+      if (job.conclusion === 'success') {
+        stats.successCount += 1;
+        const waitSec = queueWaitMs !== null ? queueWaitMs / 1000 : 0;
+        if (waitSec < HIGH_QUEUE_LATENCY_SEC) {
+          stats.successBonus = Math.min(30, stats.successBonus + (20 * weight));
+          if (eventMs !== null && eventMs > stats.latestHealthySuccessMs) {
+            stats.latestHealthySuccessMs = eventMs;
+          }
+        }
+      }
+    }
+
+    if (queueWaitMs !== null) {
+      const waitSec = queueWaitMs / 1000;
+      if (waitSec >= HIGH_QUEUE_LATENCY_SEC) {
+        const penalty = Math.min(35, Math.floor((waitSec - 120) / 30) * 5) * weight;
+        stats.latencyPenalty += penalty;
+      }
+    }
+  }
+
+  const ranked = pools.map((pool, defaultIndex) => {
+    const stats = statsByPool.get(pool);
+
+    // If the pool has a more recent healthy success than an older capacity
+    // cancellation, halve the older penalty so recovered pools return to service.
+    let capacityPenalty = 0;
+    for (const ev of stats.capacityEvents) {
+      const recovered = stats.latestHealthySuccessMs > ev.eventMs;
+      capacityPenalty += recovered ? ev.penalty * 0.5 : ev.penalty;
+    }
+    stats.capacityPenalty = capacityPenalty;
+
+    const score = Number((
+      stats.successBonus
+      - stats.queuedPenalty
+      - stats.capacityPenalty
+      - stats.latencyPenalty
+    ).toFixed(2));
+
+    return {
+      pool,
+      score,
+      defaultIndex,
+      metrics: {
+        queuedCount: stats.queuedCount,
+        capacityFailureCount: stats.capacityFailureCount,
+        successCount: stats.successCount,
+        queuedPenalty: Number(stats.queuedPenalty.toFixed(2)),
+        capacityPenalty: Number(stats.capacityPenalty.toFixed(2)),
+        latencyPenalty: Number(stats.latencyPenalty.toFixed(2)),
+        successBonus: Number(stats.successBonus.toFixed(2)),
+      },
+    };
+  });
+
+  ranked.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    return a.defaultIndex - b.defaultIndex;
+  });
+
+  return ranked.map(({ pool, score, metrics }) => ({ pool, score, metrics }));
+}
+
+/** Perform a bounded-timeout GitHub REST API JSON request. */
+async function githubApiGet(url, token, fetchImpl = fetch, timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetchImpl(url, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/vnd.github+json',
+        Authorization: `Bearer ${token}`,
+        'X-GitHub-Api-Version': '2022-11-28',
+        'User-Agent': 'github-stars-manager-ci-macos-selector',
+      },
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      const err = new Error(`GitHub API ${response.status} ${response.statusText || ''}`.trim());
+      err.status = response.status;
+      throw err;
+    }
+    return await response.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Collect recent jobs from `build-desktop.yml` runs within the lookback window. */
+async function fetchRecentMacosJobs(options = {}) {
+  const {
+    repo,
+    token,
+    currentRunId,
+    workflowFile = DEFAULT_WORKFLOW_FILE,
+    apiBaseUrl = 'https://api.github.com',
+    nowMs = Date.now(),
+    lookbackMs = DEFAULT_LOOKBACK_MS,
+    maxRuns = DEFAULT_MAX_RUNS,
+    timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
+    fetchImpl = fetch,
+    logger = console,
+  } = options;
+
+  if (!repo || !token) {
+    return { jobs: [], degraded: true, reason: 'missing repository or token' };
+  }
+
+  const runsUrl = `${apiBaseUrl}/repos/${repo}/actions/workflows/${encodeURIComponent(workflowFile)}/runs?per_page=12`;
+  let runsPayload;
+  try {
+    runsPayload = await githubApiGet(runsUrl, token, fetchImpl, timeoutMs);
+  } catch (err) {
+    logger.warn(`::warning::macOS runner selector could not fetch workflow runs (${err.message}); using default pool order`);
+    return { jobs: [], degraded: true, reason: err.message };
+  }
+
+  const cutoffMs = nowMs - lookbackMs;
+  const candidateRuns = (Array.isArray(runsPayload?.workflow_runs) ? runsPayload.workflow_runs : [])
+    .filter((run) => {
+      if (!run || String(run.id) === String(currentRunId)) return false;
+      const createdMs = parseTimestamp(run.created_at);
+      return createdMs === null || createdMs >= cutoffMs;
+    })
+    .slice(0, maxRuns);
+
+  if (candidateRuns.length === 0) {
+    return { jobs: [], degraded: false, reason: 'no recent runs' };
+  }
+
+  const results = await Promise.allSettled(
+    candidateRuns.map((run) => githubApiGet(
+      `${apiBaseUrl}/repos/${repo}/actions/runs/${run.id}/jobs?per_page=30`,
+      token,
+      fetchImpl,
+      timeoutMs,
+    )),
+  );
+
+  const jobs = [];
+  let failedFetches = 0;
+  for (const res of results) {
+    if (res.status === 'fulfilled' && Array.isArray(res.value?.jobs)) {
+      jobs.push(...res.value.jobs);
+    } else if (res.status === 'rejected') {
+      failedFetches += 1;
+    }
+  }
+
+  if (failedFetches > 0) {
+    logger.warn(`::warning::macOS runner selector skipped ${failedFetches}/${candidateRuns.length} run job fetches due to API errors`);
+  }
+
+  return {
+    jobs,
+    degraded: failedFetches === candidateRuns.length,
+    reason: failedFetches > 0 ? `partial (${failedFetches} failed)` : 'ok',
+  };
+}
+
+/** End-to-end selection returning `{ primary, fallback, ranked, degraded }`. */
+async function selectMacosRunners(options = {}) {
+  const pools = Array.isArray(options.pools) && options.pools.length >= 2
+    ? options.pools
+    : DEFAULT_MACOS_POOLS;
+
+  const telemetry = await fetchRecentMacosJobs(options);
+  const ranked = rankMacosPools(telemetry.jobs, {
+    pools,
+    nowMs: options.nowMs,
+    lookbackMs: options.lookbackMs,
+  });
+
+  return {
+    primary: ranked[0].pool,
+    fallback: ranked[1].pool,
+    ranked,
+    degraded: telemetry.degraded,
+    observedJobs: telemetry.jobs.length,
+  };
+}
+
+/** Write selection outputs to GITHUB_OUTPUT when running in GitHub Actions. */
+function writeOutputs(selection, outputPath = process.env.GITHUB_OUTPUT) {
+  const rankedPools = selection.ranked.map((entry) => entry.pool);
+  if (outputPath) {
+    const lines = [
+      `primary=${selection.primary}`,
+      `fallback=${selection.fallback}`,
+      `ranked=${JSON.stringify(rankedPools)}`,
+    ];
+    fs.appendFileSync(outputPath, `${lines.join('\n')}\n`);
+  }
+}
+
+/** CLI entry point. Always exits 0 with a valid selection (safe degradation). */
+async function main(env = process.env) {
+  const selection = await selectMacosRunners({
+    repo: env.GITHUB_REPOSITORY,
+    token: env.GH_TOKEN || env.GITHUB_TOKEN,
+    currentRunId: env.GITHUB_RUN_ID,
+    workflowFile: env.MACOS_SELECTOR_WORKFLOW || DEFAULT_WORKFLOW_FILE,
+    apiBaseUrl: env.GITHUB_API_URL || 'https://api.github.com',
+  });
+
+  writeOutputs(selection, env.GITHUB_OUTPUT);
+
+  console.log(
+    `select-macos-runner: primary=${selection.primary} fallback=${selection.fallback} `
+    + `(observedJobs=${selection.observedJobs}, degraded=${selection.degraded})`,
+  );
+  for (const entry of selection.ranked) {
+    const m = entry.metrics;
+    console.log(
+      `  - ${entry.pool}: score=${entry.score} `
+      + `(queued=${m.queuedCount}, capFail=${m.capacityFailureCount}, ok=${m.successCount})`,
+    );
+  }
+}
+
+if (require.main === module) {
+  main().catch((err) => {
+    console.warn(`::warning::Unexpected macOS runner selector error (${err.message}); using default pools`);
+    writeOutputs({
+      primary: DEFAULT_MACOS_POOLS[0],
+      fallback: DEFAULT_MACOS_POOLS[1],
+      ranked: DEFAULT_MACOS_POOLS.map((pool) => ({ pool })),
+    });
+  });
+}
+
+module.exports = {
+  DEFAULT_MACOS_POOLS,
+  LABEL_ALIASES,
+  normalizePoolLabel,
+  resolvePoolForJob,
+  rankMacosPools,
+  fetchRecentMacosJobs,
+  selectMacosRunners,
+  writeOutputs,
+};
