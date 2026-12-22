@@ -19,10 +19,10 @@ const SUCCESS_DATA = {
   data: { createUserList: { list: { id: 'L_1', name: 't' } } },
 };
 
-const LIST_SUMMARIES_DATA = {
+const EMPTY_LISTS_DATA = {
   data: {
     user: {
-      lists: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [{ id: 'L_1', name: 't' }] },
+      lists: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] },
     },
   },
 };
@@ -63,16 +63,15 @@ describe('GitHubListsApiService 后端代理回退直连', () => {
     vi.restoreAllMocks();
   });
 
-  it('查询（getUserListSummaries）代理 502 后回退直连并成功', async () => {
+  it('查询（getUserLists）代理 502 后回退直连并成功', async () => {
     const api = makeService(BACKEND_URL);
     vi.mocked(window.fetch)
       .mockResolvedValueOnce(makeJsonResponse(502, { error: 'Bad Gateway', code: 'BAD_GATEWAY', details: 'getaddrinfo ENOTFOUND api.github.com' }, 'Bad Gateway'))
-      .mockResolvedValueOnce(makeJsonResponse(200, LIST_SUMMARIES_DATA));
+      .mockResolvedValueOnce(makeJsonResponse(200, EMPTY_LISTS_DATA));
 
-    const summaries = await api.getUserListSummaries('cgy141514');
+    const lists = await api.getUserLists('cgy141514');
 
-    expect(summaries).toHaveLength(1);
-    expect(summaries[0].id).toBe('L_1');
+    expect(lists).toEqual([]);
     const calls = vi.mocked(window.fetch).mock.calls;
     expect(calls).toHaveLength(2);
     expect(String(calls[0][0])).toBe(PROXY_URL);
@@ -110,10 +109,10 @@ describe('GitHubListsApiService 后端代理回退直连', () => {
     const api = makeService(BACKEND_URL);
     vi.mocked(window.fetch)
       .mockResolvedValueOnce(makeJsonResponse(502, { error: 'Bad Gateway', code: 'BAD_GATEWAY' }, 'Bad Gateway'))
-      .mockResolvedValue(makeJsonResponse(200, LIST_SUMMARIES_DATA));
+      .mockResolvedValue(makeJsonResponse(200, EMPTY_LISTS_DATA));
 
-    await api.getUserListSummaries('first');
-    await api.getUserListSummaries('second');
+    await api.getUserLists('first');
+    await api.getUserLists('second');
 
     const calls = vi.mocked(window.fetch).mock.calls;
     expect(calls).toHaveLength(3);
@@ -136,11 +135,11 @@ describe('GitHubListsApiService 后端代理回退直连', () => {
     const api = makeService(BACKEND_URL);
     vi.mocked(window.fetch)
       .mockResolvedValueOnce(makeJsonResponse(502, { data: null, errors: [{ message: 'Something went wrong while processing a permission-authorized request' }] }, 'Bad Gateway'))
-      .mockResolvedValueOnce(makeJsonResponse(200, LIST_SUMMARIES_DATA));
+      .mockResolvedValueOnce(makeJsonResponse(200, EMPTY_LISTS_DATA));
 
-    const summaries = await api.getUserListSummaries('cgy141514');
+    const lists = await api.getUserLists('cgy141514');
 
-    expect(summaries).toHaveLength(1);
+    expect(lists).toEqual([]);
     const calls = vi.mocked(window.fetch).mock.calls;
     expect(calls).toHaveLength(2);
     // 该 502 无后端 code/details（健康代理透明转发），不切直连，重试仍走代理
@@ -152,11 +151,11 @@ describe('GitHubListsApiService 后端代理回退直连', () => {
     const api = makeService(BACKEND_URL);
     vi.mocked(window.fetch)
       .mockResolvedValueOnce(makeJsonResponse(502, { data: null, errors: [{ message: 'Something went wrong' }] }, 'Bad Gateway'))
-      .mockResolvedValueOnce(makeJsonResponse(200, LIST_SUMMARIES_DATA));
+      .mockResolvedValueOnce(makeJsonResponse(200, EMPTY_LISTS_DATA));
 
-    const summaries = await api.getUserListSummaries('cgy141514');
+    const lists = await api.getUserLists('cgy141514');
 
-    expect(summaries).toHaveLength(1);
+    expect(lists).toEqual([]);
     const calls = vi.mocked(window.fetch).mock.calls;
     expect(calls).toHaveLength(2);
     expect(String(calls[0][0])).toBe(PROXY_URL);
@@ -167,11 +166,11 @@ describe('GitHubListsApiService 后端代理回退直连', () => {
     const api = makeService(BACKEND_URL);
     vi.mocked(window.fetch)
       .mockResolvedValueOnce(makeJsonResponse(403, { data: null, errors: [{ message: 'rate limit' }] }, 'Forbidden', { 'x-ratelimit-remaining': '0' }))
-      .mockResolvedValueOnce(makeJsonResponse(200, LIST_SUMMARIES_DATA));
+      .mockResolvedValueOnce(makeJsonResponse(200, EMPTY_LISTS_DATA));
 
-    const summaries = await api.getUserListSummaries('cgy141514');
+    const lists = await api.getUserLists('cgy141514');
 
-    expect(summaries).toHaveLength(1);
+    expect(lists).toEqual([]);
     const calls = vi.mocked(window.fetch).mock.calls;
     expect(calls).toHaveLength(2);
     expect(String(calls[0][0])).toBe(PROXY_URL);
@@ -280,11 +279,11 @@ describe('GitHubListsApiService 后端代理回退直连', () => {
     const api = makeService(BACKEND_URL);
     vi.mocked(window.fetch)
       .mockRejectedValueOnce(new DOMException('The operation was aborted.', 'AbortError'))
-      .mockResolvedValueOnce(makeJsonResponse(200, LIST_SUMMARIES_DATA));
+      .mockResolvedValueOnce(makeJsonResponse(200, EMPTY_LISTS_DATA));
 
-    const summaries = await api.getUserListSummaries('cgy141514');
+    const lists = await api.getUserLists('cgy141514');
 
-    expect(summaries).toHaveLength(1);
+    expect(lists).toEqual([]);
     const calls = vi.mocked(window.fetch).mock.calls;
     expect(calls).toHaveLength(2);
     expect(String(calls[0][0])).toBe(PROXY_URL);
@@ -316,7 +315,7 @@ describe('GitHubListsApiService 后端代理回退直连', () => {
       return Promise.reject(new DOMException('The operation was aborted.', 'AbortError'));
     });
 
-    await expect(api.getUserListSummaries('cgy141514', controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(api.getUserLists('cgy141514', controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
     expect(vi.mocked(window.fetch).mock.calls).toHaveLength(1);
   });
 
@@ -336,7 +335,7 @@ describe('GitHubListsApiService 后端代理回退直连', () => {
       .mockResolvedValueOnce(makeJsonResponse(502, { error: 'Bad Gateway', code: 'BAD_GATEWAY' }, 'Bad Gateway'))
       .mockResolvedValue(makeJsonResponse(502, { data: null, errors: [{ message: 'Something went wrong' }] }, 'Bad Gateway'));
 
-    await expect(api.getUserListSummaries('cgy141514')).rejects.toThrow(/Something went wrong/);
+    await expect(api.getUserLists('cgy141514')).rejects.toThrow(/Something went wrong/);
   });
 
   it('透传后端代理错误 code/details 到错误信息', async () => {

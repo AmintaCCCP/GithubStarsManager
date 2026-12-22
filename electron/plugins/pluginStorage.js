@@ -175,7 +175,7 @@ function createPluginStorage({ dataRoot, pluginId }) {
     async get(key) {
       validateKey(key);
       const stored = await ensureLoaded();
-      const value = Object.prototype.hasOwnProperty.call(stored, key) ? stored[key] : undefined;
+      const value = Object.hasOwn(stored, key) ? stored[key] : undefined;
       return value === undefined ? null : structuredClone(value);
     },
     async set(key, value) {
@@ -215,7 +215,7 @@ function createPluginStorage({ dataRoot, pluginId }) {
     async delete(key) {
       validateKey(key);
       const stored = await ensureLoaded();
-      const existed = Object.prototype.hasOwnProperty.call(stored, key);
+      const existed = Object.hasOwn(stored, key);
       if (existed) {
         delete stored[key];
         totalEntriesBytes -= entryBytes.get(key) || 0;

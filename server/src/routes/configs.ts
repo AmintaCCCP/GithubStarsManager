@@ -1,4 +1,4 @@
-import { randomUUID } from 'crypto';
+import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { getDb } from '../db/connection.js';
 import { encrypt, decrypt } from '../services/crypto.js';
@@ -755,7 +755,7 @@ router.put('/api/configs/vector-search', (req, res) => {
     const { searchThreshold, searchTopK, enableHyDE, enableReranking, embeddingFormatVersion } = req.body as Record<string, unknown>;
 
     let encryptedToken = '';
-    const hasAuthToken = Object.prototype.hasOwnProperty.call(req.body, 'authToken');
+    const hasAuthToken = Object.hasOwn(req.body, 'authToken');
     if (hasAuthToken && authToken === '') {
       // Explicit empty string = user wants to clear the token
       encryptedToken = '';
