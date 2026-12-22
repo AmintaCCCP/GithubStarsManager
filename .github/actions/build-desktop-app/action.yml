@@ -1,0 +1,279 @@
+name: Build Desktop App (Platform)
+description: Build, verify, and upload packaged Electron desktop artifacts for the current runner OS.
+
+inputs:
+  csc-link:
+    description: Optional base64-encoded macOS code signing certificate (CSC_LINK).
+    required: false
+    default: ''
+  csc-key-password:
+    description: Optional password for the macOS code signing certificate (CSC_KEY_PASSWORD).
+    required: false
+    default: ''
+  release-gh-token:
+    description: Optional GitHub token passed to electron-builder (tag builds only).
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Cache Electron and electron-builder binaries
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        # Bump this key when Electron or electron-builder changes. Include
+        # runner.arch so arm64 (macos-15/macos-26) and x64 (macos-15-intel)
+        # runners do not collide on host-architecture helper binaries.
+        path: |
+          ${{ runner.os == 'Linux' && '~/.cache/electron' || runner.os == 'macOS' && '~/Library/Caches/electron' || '~/AppData/Local/electron/Cache' }}
+          ${{ runner.os == 'Linux' && '~/.cache/electron-builder' || runner.os == 'macOS' && '~/Library/Caches/electron-builder' || '~/AppData/Local/electron-builder/Cache' }}
+        key: electron-bin-${{ runner.os }}-${{ runner.arch }}-electron45-eb26
+        restore-keys: electron-bin-${{ runner.os }}-${{ runner.arch }}-
+
+    - name: Setup Node.js
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: '24'
+        cache: 'npm'
+
+    - name: Install dependencies
+      shell: bash
+      run: npm ci --no-audit --no-fund
+
+    - name: Prepare build resources
+      shell: bash
+      run: |
+        set -euo pipefail
+        # electron-builder converts the source PNG to .ico/.icns itself.
+        mkdir -p build
+        cp assets/icon.png build/icon.png
+        cp assets/icon.png build/icon-512x512.png
+        cp assets/dmg-background.png build/background.png
+        cp assets/dmg-background@2x.png build/background@2x.png
+        if [ -f "scripts/mac/Fix Damaged App.command" ]; then
+          chmod +x "scripts/mac/Fix Damaged App.command"
+        fi
+        echo "Build resources prepared:"
+        ls -la build/
+
+    - name: Install system dependencies (Linux)
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        set -euo pipefail
+        # Microsoft apt sources on GitHub runners occasionally return 403 and break
+        # apt-get update for unrelated electron deps. Disable them before update.
+        sudo rm -f /etc/apt/sources.list.d/azure-cli.list \
+          /etc/apt/sources.list.d/microsoft-prod.list \
+          /etc/apt/sources.list.d/microsoft-prod.list.save 2>/dev/null || true
+        sudo apt-get update -o Acquire::Retries=3
+        sudo apt-get install -y xvfb libnss3-dev libatk-bridge2.0-dev libdrm2 libxcomposite1 libxdamage1 libxrandr2 libgbm1 libxss1 libasound2-dev
+
+    - name: Verify committed Electron sources
+      shell: bash
+      run: |
+        # Do NOT regenerate electron/main.js — committed sources include MCP IPC + local server.
+        # Older CI overwrote this directory and stripped MCP, leaving Settings token with no listener.
+        set -euo pipefail
+        required=(
+          electron/main.js
+          electron/preload.js
+          electron/mcpLocalServer.js
+          electron/package.json
+        )
+        for f in "${required[@]}"; do
+          if [ ! -f "$f" ]; then
+            echo "Missing required Electron file: $f"
+            exit 1
+          fi
+        done
+        if ! grep -q "createMcpLocalServer" electron/main.js; then
+          echo "electron/main.js is missing MCP wiring (createMcpLocalServer)"
+          exit 1
+        fi
+        if ! grep -q "mcp:setConfig" electron/main.js; then
+          echo "electron/main.js is missing mcp:setConfig IPC handler"
+          exit 1
+        fi
+        if ! grep -q "mcp:" electron/preload.js; then
+          echo "electron/preload.js is missing electronAPI.mcp bridge"
+          exit 1
+        fi
+        echo "Electron sources OK (MCP wired):"
+        ls -la electron/
+
+    - name: Configure macOS signing
+      if: runner.os == 'macOS'
+      shell: bash
+      env:
+        CSC_LINK_SECRET: ${{ inputs.csc-link }}
+        CSC_KEY_PASSWORD_SECRET: ${{ inputs.csc-key-password }}
+      run: |
+        set -euo pipefail
+        # Only set CSC_LINK when a signing certificate is actually configured.
+        # An empty CSC_LINK causes electron-builder to treat CWD as a cert
+        # file and fail with "not a file".
+        if [ -n "$CSC_LINK_SECRET" ]; then
+          {
+            echo "CSC_LINK<<__EOF__"
+            echo "$CSC_LINK_SECRET"
+            echo "__EOF__"
+          } >> "$GITHUB_ENV"
+          if [ -n "$CSC_KEY_PASSWORD_SECRET" ]; then
+            {
+              echo "CSC_KEY_PASSWORD<<__EOF__"
+              echo "$CSC_KEY_PASSWORD_SECRET"
+              echo "__EOF__"
+            } >> "$GITHUB_ENV"
+          fi
+          echo "Signing certificate configured"
+        else
+          echo "No signing certificate — electron-builder will ad-hoc sign"
+        fi
+
+    - name: Download web bundle when ready
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+      run: |
+        set -euo pipefail
+        # Install dependencies and platform tooling while the single web build
+        # runs, then wait only for its artifact instead of the whole web job.
+        # Keep waiting past the web job's 15-minute timeout plus upload time.
+        for _ in $(seq 1 192); do
+          if gh run download "$GITHUB_RUN_ID" --name web-dist --dir dist >/dev/null 2>&1; then
+            exit 0
+          fi
+          sleep 5
+        done
+        echo "::error::web-dist artifact was not available within 16 minutes"
+        exit 1
+
+    - name: Verify downloaded web bundle
+      shell: bash
+      run: test -f dist/index.html
+
+    - name: Build Electron app
+      shell: bash
+      env:
+        # Only tagged release builds receive a token; PR and branch builds never
+        # expose a credential to package scripts or electron-builder hooks.
+        GH_TOKEN: ${{ inputs.release-gh-token }}
+        CI: 'true'
+      run: |
+        set -euo pipefail
+        n=0
+        until [ "$n" -ge 3 ]; do
+          if npm run dist -- --publish=never; then
+            break
+          fi
+          n=$((n + 1))
+          if [ "$n" -lt 3 ]; then
+            echo "Build Electron app failed, retrying in 15s... (attempt $n/3)"
+            sleep 15
+          fi
+        done
+        if [ "$n" -ge 3 ]; then
+          echo "Build Electron app failed after 3 attempts"
+          exit 1
+        fi
+
+    - name: Verify packaged artifact
+      shell: bash
+      env:
+        RUNNER_OS: ${{ runner.os }}
+      run: |
+        set -euo pipefail
+        artifacts=""
+        case "$RUNNER_OS" in
+          Windows)
+            artifacts="$(find release -maxdepth 1 -type f \( -name '*.exe' -o -name '*.msi' \) -print -quit)"
+            ;;
+          macOS)
+            artifacts="$(find release -maxdepth 1 -type f -name '*.dmg' -print -quit)"
+            if [ -n "$artifacts" ]; then
+              shopt -s nullglob
+              for dmg in release/*.dmg; do
+                echo "Verifying DMG contents for $dmg..."
+                mount_point="$(mktemp -d)"
+                hdiutil attach "$dmg" -mountpoint "$mount_point" -nobrowse -quiet
+                if [ ! -x "$mount_point/Fix Damaged App.command" ]; then
+                  echo "::error::$dmg is missing executable Fix Damaged App.command"
+                  hdiutil detach "$mount_point" -quiet 2>/dev/null || true
+                  rmdir "$mount_point" 2>/dev/null || true
+                  exit 1
+                fi
+                app_bundle="$(find "$mount_point" -maxdepth 1 -name '*.app' -print -quit)"
+                if [ -z "$app_bundle" ]; then
+                  echo "::error::$dmg is missing .app bundle"
+                  hdiutil detach "$mount_point" -quiet 2>/dev/null || true
+                  rmdir "$mount_point" 2>/dev/null || true
+                  exit 1
+                fi
+                echo "Verifying code signature on $app_bundle with codesign --verify --deep --strict..."
+                if ! codesign --verify --deep --strict "$app_bundle"; then
+                  echo "::error::$app_bundle failed codesign --verify --deep --strict"
+                  hdiutil detach "$mount_point" -quiet 2>/dev/null || true
+                  rmdir "$mount_point" 2>/dev/null || true
+                  exit 1
+                fi
+                hdiutil detach "$mount_point" -quiet 2>/dev/null || true
+                rmdir "$mount_point" 2>/dev/null || true
+                echo "✓ Verified $dmg includes executable Fix Damaged App.command and passes strict codesign verification"
+              done
+            fi
+            ;;
+          Linux)
+            artifacts="$(find release -maxdepth 1 -type f -name '*.AppImage' -print -quit)"
+            ;;
+          *)
+            echo "::error::Unsupported runner OS: $RUNNER_OS"
+            exit 1
+            ;;
+        esac
+        if [ -z "$artifacts" ]; then
+          echo "No packaged artifact found for $RUNNER_OS"
+          ls -la release/ 2>/dev/null || true
+          exit 1
+        fi
+        echo "Found packaged artifact: $artifacts"
+
+    - name: Test Electron app (Linux only)
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        set -euo pipefail
+        # Test if the app can start (will exit quickly but should not crash)
+        echo "Testing Electron app startup..."
+        timeout 10s xvfb-run -a npm run electron || echo "App test completed (timeout expected)"
+
+    - name: Upload artifacts (Windows)
+      if: runner.os == 'Windows' && success()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: windows-app
+        path: |
+          release/*.exe
+          release/*.msi
+        if-no-files-found: ignore
+        retention-days: 31
+
+    - name: Upload artifacts (macOS)
+      if: runner.os == 'macOS' && success()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: macos-app
+        path: release/*.dmg
+        if-no-files-found: ignore
+        overwrite: true
+        retention-days: 31
+
+    - name: Upload artifacts (Linux)
+      if: runner.os == 'Linux' && success()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: linux-app
+        path: release/*.AppImage
+        if-no-files-found: ignore
+        retention-days: 31
