@@ -15,6 +15,7 @@ const hookState = vi.hoisted(() => ({
   backendAvailable: false,
   unindexedRepoCount: 0,
   throwInAppearance: false,
+  suspendInAppearance: false,
 }));
 
 vi.mock('../features/settings/hooks/useBackendAvailability', () => ({
@@ -31,6 +32,9 @@ vi.mock('../store/useAppStore', () => ({
 
 vi.mock('./settings/AppearancePanel', () => ({
   AppearancePanel: () => {
+    if (hookState.suspendInAppearance) {
+      throw new Promise(() => {});
+    }
     if (hookState.throwInAppearance) {
       throw new Error('Failed to load AppearancePanel chunk');
     }
@@ -633,6 +637,24 @@ describe('SettingsPanel lazy-loading & error boundary regression', () => {
     for (const panel of lazyPanels) {
       expect(source).not.toMatch(new RegExp(`^import\\s+[^;]*from\\s+['"]\\./settings/${panel}['"]`, 'm'));
       expect(source).toMatch(new RegExp(`import\\(['"]\\./settings/${panel}['"]\\)`));
+    }
+    expect(source).not.toMatch(/SettingsTabLoadingFallback/);
+    expect(source).toMatch(/SettingsSectionSkeleton/);
+  });
+
+  it('renders SettingsSectionSkeleton while a lazy settings tab is suspended', () => {
+    hookState.suspendInAppearance = true;
+    try {
+      const { container } = render(<SettingsPanel isOpen />);
+      const sidebar = getSidebar() as HTMLElement;
+      fireEvent.click(within(sidebar).getByRole('tab', { name: '外观设置' }));
+
+      const skeleton = container.querySelector('[data-slot="settings-section-skeleton"]');
+      expect(skeleton).not.toBeNull();
+      expect(skeleton).toHaveAttribute('role', 'status');
+      expect(skeleton).toHaveAttribute('aria-live', 'polite');
+    } finally {
+      hookState.suspendInAppearance = false;
     }
   });
 });

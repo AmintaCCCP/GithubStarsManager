@@ -235,4 +235,18 @@ describe('RepositoryReleaseSheet', () => {
     expect(screen.queryByText('已缓存')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: '重新总结' })).toBeInTheDocument();
   });
+
+  it('renders compact TimelineCardSkeletonList while loading releases', () => {
+    hookMocks.state.isLoading = true;
+    hookMocks.state.releases = [];
+    renderSheet();
+
+    const list = screen.getByTestId('release-list');
+    const skeletonList = list.querySelector('[data-slot="timeline-card-skeleton-list"]');
+    expect(skeletonList).not.toBeNull();
+    expect(skeletonList).toHaveAttribute('role', 'status');
+    expect(skeletonList).toHaveAttribute('aria-live', 'polite');
+    expect(list.querySelectorAll('[data-slot="timeline-card-skeleton"]')).toHaveLength(3);
+    expect(list.querySelector('svg.animate-spin')).toBeNull();
+  });
 });

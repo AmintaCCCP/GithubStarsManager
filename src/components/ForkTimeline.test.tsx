@@ -1171,3 +1171,80 @@ describe('ForkTimeline bounded sync worker pool and batched state', () => {
     expect(orgForkInStore?.parent?.full_name).toBe('upstream/o-fork-1');
   });
 });
+
+describe('ForkTimeline loading skeletons and sync guards', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    storeState = createStoreState();
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore);
+    Object.assign(mockUseAppStore, {
+      getState: vi.fn(() => storeState),
+      setState: vi.fn((updater: unknown) => {
+        if (typeof updater === 'function') {
+          storeState = { ...storeState, ...(updater as (state: typeof storeState) => Partial<typeof storeState>)(storeState) };
+        } else if (updater && typeof updater === 'object') {
+          storeState = { ...storeState, ...(updater as Partial<typeof storeState>) };
+        }
+      }),
+    });
+  });
+
+  it('renders TimelineCardSkeletonList while forkIsRefreshing is true and paginatedForks is empty', async () => {
+    MockGitHubApiService.mockImplementation(function () { return {
+      getUserOrganizations: vi.fn().mockResolvedValue([]),
+      getUserForks: vi.fn().mockResolvedValue([]),
+      getOrganizationForks: vi.fn().mockResolvedValue([]),
+      getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+      checkForkSyncNeeded: vi.fn(),
+    } as unknown as GitHubApiService; });
+
+    storeState = createStoreState({ forks: [], forkIsRefreshing: true });
+    const { container, rerender } = render(<ForkTimeline />);
+
+    const skeleton = container.querySelector('[data-slot="timeline-card-skeleton-list"]');
+    expect(skeleton).not.toBeNull();
+    expect(skeleton).toHaveAttribute('role', 'status');
+    expect(screen.queryByText('没有Fork仓库')).not.toBeInTheDocument();
+
+    storeState = createStoreState({ forks: [], forkIsRefreshing: false });
+    rerender(<ForkTimeline />);
+
+    await waitFor(() => {
+      expect(container.querySelector('[data-slot="timeline-card-skeleton-list"]')).toBeNull();
+      expect(screen.getByText('没有Fork仓库')).toBeInTheDocument();
+    });
+  });
+
+  it('renders TimelineCardSkeletonList while organizations are loading and keeps cached forks visible during refresh', async () => {
+    let resolveOrgs!: (orgs: unknown[]) => void;
+    MockGitHubApiService.mockImplementation(function () { return {
+      getUserOrganizations: vi.fn(() => new Promise(resolve => { resolveOrgs = resolve; })),
+      getUserForks: vi.fn().mockResolvedValue([]),
+      getOrganizationForks: vi.fn().mockResolvedValue([]),
+      getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+      checkForkSyncNeeded: vi.fn(),
+    } as unknown as GitHubApiService; });
+
+    storeState = createStoreState({ forks: [], forkIsRefreshing: false });
+    const { container, rerender } = render(<ForkTimeline />);
+
+    await waitFor(() => {
+      expect(container.querySelector('[data-slot="timeline-card-skeleton-list"]')).not.toBeNull();
+    });
+    expect(screen.queryByText('没有Fork仓库')).not.toBeInTheDocument();
+
+    await act(async () => {
+      resolveOrgs([]);
+    });
+
+    await waitFor(() => {
+      expect(container.querySelector('[data-slot="timeline-card-skeleton-list"]')).toBeNull();
+    });
+
+    // Cached forks remain visible during background refresh
+    storeState = createStoreState({ forks: [personalFork], forkIsRefreshing: true });
+    rerender(<ForkTimeline />);
+    expect(container.querySelector('[data-slot="timeline-card-skeleton-list"]')).toBeNull();
+    expect(screen.getByText('tamina/personal-fork')).toBeInTheDocument();
+  });
+});

@@ -20,6 +20,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from './
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from './ui/sheet';
+import { TimelineCardSkeletonList } from './ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { ReleasePluginRecommendations } from './ReleasePluginRecommendations';
@@ -352,10 +353,11 @@ export const RepositoryReleaseSheet: React.FC<RepositoryReleaseSheetProps> = ({
         />
         <div className="-mx-5 min-h-0 flex-1 overflow-y-auto px-5" data-testid="release-list">
           {isLoading ? (
-            <div className="flex h-40 items-center justify-center gap-2 text-label text-secondary" role="status" aria-live="polite">
-              <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-              {t('repositoryReleaseSheet.loading-latest-releases')}
-            </div>
+            <TimelineCardSkeletonList
+              compact
+              label={t('repositoryReleaseSheet.loading-latest-releases')}
+              className="py-1"
+            />
           ) : error ? (
             <div className="flex h-40 flex-col items-center justify-center gap-3 text-center">
               <p className="max-w-sm text-label text-destructive">{error}</p>

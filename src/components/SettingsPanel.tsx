@@ -30,6 +30,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
+import { SettingsSectionSkeleton } from './ui/skeleton';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -110,16 +111,6 @@ const LazyMcpSettingsPanel = React.lazy(() =>
 );
 const LazyPluginSettingsPanel = React.lazy(() =>
   import('./settings/PluginSettingsPanel').then((module) => ({ default: module.PluginSettingsPanel })),
-);
-
-const SettingsTabLoadingFallback: React.FC<{ label: string }> = ({ label }) => (
-  <div
-    className="flex min-h-[12rem] items-center justify-center text-foreground"
-    role="status"
-    aria-live="polite"
-  >
-    <div className="animate-pulse text-label font-medium text-secondary">{label}</div>
-  </div>
 );
 
 type SettingsSectionGroupId = 'app' | 'ai-data' | 'connection';
@@ -960,7 +951,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
       >
         {renderSubTabBar()}
         <ErrorBoundary scope="view" key={activeViewKey} resetKey={activeViewKey}>
-          <Suspense fallback={<SettingsTabLoadingFallback label={t('appShell.loading')} />}>
+          <Suspense fallback={<SettingsSectionSkeleton label={t('appShell.loading')} />}>
             {content}
           </Suspense>
         </ErrorBoundary>
