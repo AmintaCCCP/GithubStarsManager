@@ -170,6 +170,9 @@ export const createDiscoverySlice: AppStoreSlice<Pick<import('../types').AppActi
     }),
     restoreExternalDiscoveryChannel: (channel, index) => set(state => {
       if (!isExternalDiscoveryChannelId(channel.id) || !channel.sourceUrl) return state;
+      if (state.discoveryChannels.filter(existing => existing.sourceUrl).length >= 10) {
+        return state;
+      }
       if (state.discoveryChannels.some(existing => existing.id === channel.id || existing.sourceUrl === channel.sourceUrl)) {
         return state;
       }

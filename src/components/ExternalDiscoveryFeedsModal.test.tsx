@@ -1,0 +1,139 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ExternalDiscoveryFeedsModal } from './ExternalDiscoveryFeedsModal';
+import { createDiscoverySlice } from '../store/slices/discoverySlice';
+import type { DiscoveryChannel, DiscoveryChannelId } from '../types';
+
+const { removeMock, restoreMock, toastUndoMock, storeState } = vi.hoisted(() => ({
+  removeMock: vi.fn(),
+  restoreMock: vi.fn(),
+  toastUndoMock: vi.fn(),
+  storeState: {
+    discoveryChannels: [] as DiscoveryChannel[],
+  },
+}));
+
+vi.mock('../store/useAppStore', () => ({
+  useAppStore: (selector: (state: typeof storeState) => unknown) => selector(storeState),
+}));
+
+vi.mock('../features/discovery/hooks/useExternalDiscoveryFeeds', () => ({
+  useExternalDiscoveryFeeds: () => ({
+    add: vi.fn(),
+    remove: removeMock,
+    restore: restoreMock,
+    isChecking: false,
+    error: '',
+    clearError: vi.fn(),
+  }),
+}));
+
+vi.mock('../hooks/useDialog', () => ({
+  useOptionalDialog: () => ({
+    toast: vi.fn(),
+    toastUndo: toastUndoMock,
+    confirm: vi.fn(),
+  }),
+}));
+
+const makeExternalChannel = (index: number, kind: 'json' | 'rss' = 'json'): DiscoveryChannel => ({
+  id: `external:feed-${index}` as DiscoveryChannelId,
+  name: `Feed ${index}`,
+  nameEn: `Feed ${index}`,
+  icon: 'search',
+  description: `https://example.com/feed-${index}.json`,
+  sourceUrl: `https://example.com/feed-${index}.json`,
+  sourceKind: kind === 'rss' ? 'rss' : undefined,
+  enabled: true,
+});
+
+describe('ExternalDiscoveryFeedsModal', () => {
+  beforeEach(() => {
+    removeMock.mockReset();
+    restoreMock.mockReset();
+    toastUndoMock.mockReset();
+  });
+
+  it('computes originalIndex against unfiltered store discoveryChannels rather than filtered channels prop', () => {
+    const trending: DiscoveryChannel = {
+      id: 'trending',
+      name: 'Trending',
+      nameEn: 'Trending',
+      icon: 'search',
+      description: 'Trending',
+      enabled: true,
+    };
+    const hiddenX: DiscoveryChannel = {
+      id: 'x-tweet',
+      name: 'X',
+      nameEn: 'X',
+      icon: 'search',
+      description: 'X',
+      enabled: false,
+    };
+    const hiddenTg: DiscoveryChannel = {
+      id: 'telegram',
+      name: 'Telegram',
+      nameEn: 'Telegram',
+      icon: 'search',
+      description: 'Telegram',
+      enabled: false,
+    };
+    const targetFeed = makeExternalChannel(1);
+
+    // Unfiltered store has 3 channels before targetFeed (index 3)
+    storeState.discoveryChannels = [trending, hiddenX, hiddenTg, targetFeed];
+    // Filtered prop omits x-tweet and telegram (targetFeed is at index 1 in prop)
+    const filteredChannels = [trending, targetFeed];
+
+    render(
+      <ExternalDiscoveryFeedsModal
+        isOpen
+        onClose={vi.fn()}
+        channels={filteredChannels}
+        mode="json"
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Feed 1/i }));
+
+    expect(removeMock).toHaveBeenCalledWith(targetFeed.id);
+    expect(toastUndoMock).toHaveBeenCalledTimes(1);
+
+    const undoCallback = toastUndoMock.mock.calls[0][1] as () => void;
+    undoCallback();
+
+    expect(restoreMock).toHaveBeenCalledWith(targetFeed, 3);
+  });
+});
+
+describe('discoverySlice restoreExternalDiscoveryChannel', () => {
+  it('enforces the 10-external-feed cap when restoring a channel', () => {
+    let state = {
+      discoveryChannels: Array.from({ length: 10 }, (_, idx) => makeExternalChannel(idx + 1)),
+      selectedDiscoveryChannel: 'trending' as DiscoveryChannelId,
+    };
+    const set = (updater: unknown) => {
+      const patch = typeof updater === 'function'
+        ? (updater as (s: typeof state) => Partial<typeof state>)(state)
+        : (updater as Partial<typeof state>);
+      state = { ...state, ...patch };
+    };
+    const get = () => state;
+    const slice = createDiscoverySlice(set as never, get as never);
+
+    const eleventh = makeExternalChannel(11);
+    slice.restoreExternalDiscoveryChannel(eleventh, 2);
+
+    expect(state.discoveryChannels).toHaveLength(10);
+    expect(state.discoveryChannels.some((ch) => ch.id === eleventh.id)).toBe(false);
+
+    // Removing one feed brings count to 9, allowing restore at the requested index
+    slice.removeExternalDiscoveryChannel('external:feed-1');
+    expect(state.discoveryChannels).toHaveLength(9);
+
+    slice.restoreExternalDiscoveryChannel(eleventh, 2);
+    expect(state.discoveryChannels).toHaveLength(10);
+    expect(state.discoveryChannels[2].id).toBe(eleventh.id);
+  });
+});

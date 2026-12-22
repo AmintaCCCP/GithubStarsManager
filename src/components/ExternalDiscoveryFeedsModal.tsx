@@ -3,6 +3,7 @@ import { highlightCode, highlightCodeSync } from '../lib/highlightCore';
 import { Check, Copy, Trash2 } from 'lucide-react';
 import type { DiscoveryChannel, ExternalFeedKind } from '../types';
 import { useT } from '../i18n/useT';
+import { useAppStore } from '../store/useAppStore';
 import { useExternalDiscoveryFeeds } from '../features/discovery/hooks/useExternalDiscoveryFeeds';
 import { useOptionalDialog } from '../hooks/useDialog';
 import { safeWriteText } from '../utils/clipboardUtils';
@@ -22,6 +23,7 @@ interface Props {
 export function ExternalDiscoveryFeedsModal({ isOpen, onClose, channels, mode }: Props) {
   const t = useT('discovery');
   const dialog = useOptionalDialog();
+  const storeDiscoveryChannels = useAppStore((state) => state.discoveryChannels);
   const { add, remove, restore, isChecking, error, clearError } = useExternalDiscoveryFeeds();
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
@@ -80,7 +82,8 @@ export function ExternalDiscoveryFeedsModal({ isOpen, onClose, channels, mode }:
   };
 
   const handleRemove = (feed: DiscoveryChannel) => {
-    const originalIndex = channels.findIndex((channel) => channel.id === feed.id);
+    const unfilteredChannels = Array.isArray(storeDiscoveryChannels) ? storeDiscoveryChannels : channels;
+    const originalIndex = unfilteredChannels.findIndex((channel) => channel.id === feed.id);
     remove(feed.id);
     dialog?.toastUndo(
       t('externalFeeds.removed', { name: feed.name }),

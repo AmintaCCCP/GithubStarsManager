@@ -123,6 +123,78 @@ describe('GlobalChatHistorySheet', () => {
     });
   });
 
+  it('仅在撤销 Toast 关闭且未撤销时才永久删除会话，悬停超过 6500ms 仍可撤销', async () => {
+    await saveSession(createSession('hover-safe', 1, 'owner/repo-one', '2026-08-26T00:00:00.000Z'));
+    const permDeleteSpy = vi.spyOn(repositoryChatStorage, 'permanentlyDeleteSession');
+
+    renderSheet(<GlobalChatHistorySheet isOpen onClose={() => {}} onSelectSession={() => {}} />);
+    await screen.findByTitle('进入 owner/repo-one 的会话');
+    permDeleteSpy.mockClear();
+
+    vi.useFakeTimers();
+    try {
+      const item = screen.getByTitle('进入 owner/repo-one 的会话').closest('li') as HTMLElement;
+      await act(async () => {
+        fireEvent.click(within(item).getByRole('button', { name: /删除会话/ }));
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+
+      const undoButton = screen.getByRole('button', { name: '撤销' });
+      const toastEl = undoButton.closest('li') as HTMLElement;
+
+      // Hovering pauses Radix Toast beyond the old 6500ms wall-clock timeout
+      act(() => {
+        fireEvent.pointerMove(toastEl);
+        vi.advanceTimersByTime(10000);
+      });
+      expect(permDeleteSpy).not.toHaveBeenCalled();
+
+      // Dismissing without Undo triggers permanent deletion
+      const region = document.querySelector('[role="region"]') as HTMLElement;
+      await act(async () => {
+        fireEvent.pointerLeave(region);
+        vi.advanceTimersByTime(6500);
+        await Promise.resolve();
+      });
+      expect(permDeleteSpy).toHaveBeenCalledWith(
+        'hover-safe',
+        { accountId: '1', accountLogin: 'current-user' },
+        { onlyIfDeleted: true },
+      );
+    } finally {
+      vi.useRealTimers();
+      permDeleteSpy.mockRestore();
+    }
+  });
+
+  it('撤销恢复失败时被安全捕获，不产生未处理的 Promise 拒绝', async () => {
+    await saveSession(createSession('fail-restore', 1, 'owner/repo-one', '2026-08-26T00:00:00.000Z'));
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const restoreSpy = vi.spyOn(repositoryChatStorage, 'restoreSession').mockRejectedValueOnce(new Error('storage error'));
+
+    try {
+      renderSheet(<GlobalChatHistorySheet isOpen onClose={() => {}} onSelectSession={() => {}} />);
+      await screen.findByTitle('进入 owner/repo-one 的会话');
+
+      const item = screen.getByTitle('进入 owner/repo-one 的会话').closest('li') as HTMLElement;
+      fireEvent.click(within(item).getByRole('button', { name: /删除会话/ }));
+
+      const undoButton = await screen.findByRole('button', { name: '撤销' });
+      fireEvent.click(undoButton);
+
+      await waitFor(() => {
+        expect(warnSpy).toHaveBeenCalledWith(
+          '[repository-chat] failed to restore deleted session',
+          expect.any(Error),
+        );
+      });
+    } finally {
+      restoreSpy.mockRestore();
+      warnSpy.mockRestore();
+    }
+  });
+
   it('读取失败时显示错误与重试，恢复后可重载', async () => {
     const purgeDeletedSpy = vi.spyOn(repositoryChatStorage, 'purgeDeletedSessions').mockResolvedValue();
     const purgeEmptySpy = vi.spyOn(repositoryChatStorage, 'purgeEmptySessions').mockResolvedValue();

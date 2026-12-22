@@ -35,27 +35,14 @@ const notifyGlobalHistoryChanged = () => {
   }
 };
 
-const DEFERRED_DELETE_GRACE_MS = 6500;
-const deferredDeleteTimers = new Map<string, ReturnType<typeof setTimeout>>();
-
-export const scheduleDeferredChatDelete = (
+export const permanentlyDeleteSoftDeletedChatSession = async (
   sessionId: string,
   scope: { accountId: string | null; accountLogin: string | null },
-) => {
-  const existingTimer = deferredDeleteTimers.get(sessionId);
-  if (existingTimer) clearTimeout(existingTimer);
-  deferredDeleteTimers.set(sessionId, setTimeout(() => {
-    deferredDeleteTimers.delete(sessionId);
-    void repositoryChatStorage.permanentlyDeleteSession(sessionId, scope, { onlyIfDeleted: true })
-      .catch((error) => console.warn('[repository-chat] deferred permanent deletion failed', error));
-  }, DEFERRED_DELETE_GRACE_MS));
-};
-
-export const cancelDeferredChatDelete = (sessionId: string) => {
-  const existingTimer = deferredDeleteTimers.get(sessionId);
-  if (existingTimer) {
-    clearTimeout(existingTimer);
-    deferredDeleteTimers.delete(sessionId);
+): Promise<void> => {
+  try {
+    await repositoryChatStorage.permanentlyDeleteSession(sessionId, scope, { onlyIfDeleted: true });
+  } catch (error) {
+    console.warn('[repository-chat] deferred permanent deletion failed', error);
   }
 };
 
@@ -64,7 +51,6 @@ export const softDeleteChatSessionWithGrace = async (
   scope: { accountId: string | null; accountLogin: string | null },
 ): Promise<void> => {
   await repositoryChatStorage.softDeleteSession(sessionId, scope);
-  scheduleDeferredChatDelete(sessionId, scope);
   notifyGlobalHistoryChanged();
 };
 
@@ -72,19 +58,10 @@ export const restoreSoftDeletedChatSession = async (
   sessionId: string,
   scope: { accountId: string | null; accountLogin: string | null },
 ): Promise<RepositoryChatSession | null> => {
-  cancelDeferredChatDelete(sessionId);
-  try {
-    const restored = await repositoryChatStorage.restoreSession(sessionId, scope);
-    if (!restored) {
-      scheduleDeferredChatDelete(sessionId, scope);
-      return null;
-    }
-    notifyGlobalHistoryChanged();
-    return restored;
-  } catch (error) {
-    scheduleDeferredChatDelete(sessionId, scope);
-    throw error;
-  }
+  const restored = await repositoryChatStorage.restoreSession(sessionId, scope);
+  if (!restored) return null;
+  notifyGlobalHistoryChanged();
+  return restored;
 };
 
 export interface UseRepositoryChatSessionsOptions {
@@ -283,6 +260,10 @@ export const useRepositoryChatSessions = ({
     }
   }, [activeSession, loadSessionMessages, scope, sessions]);
 
+  const finalizeDeletedSession = useCallback(async (sessionId: string) => {
+    await permanentlyDeleteSoftDeletedChatSession(sessionId, scope);
+  }, [scope]);
+
   const restoreSession = useCallback(async (session: RepositoryChatSession) => {
     const operationId = ++operationIdRef.current;
     try {
@@ -351,6 +332,7 @@ export const useRepositoryChatSessions = ({
     createSession,
     selectSession,
     deleteSession,
+    finalizeDeletedSession,
     restoreSession,
     renameSession,
     startDraft,

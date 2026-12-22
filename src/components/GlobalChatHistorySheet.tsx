@@ -7,6 +7,7 @@ import type { RepositoryChatSession } from '../types/repositoryChat';
 import { useAppStore } from '../store/useAppStore';
 import { repositoryChatStorage } from '../services/repositoryChatStorage';
 import {
+  permanentlyDeleteSoftDeletedChatSession,
   restoreSoftDeletedChatSession,
   softDeleteChatSessionWithGrace,
 } from '../features/repository-chat/hooks/useRepositoryChatSessions';
@@ -207,13 +208,22 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
     toastUndo(
       t('repositoryChatSheet.conversation-deleted'),
       async () => {
-        const restored = await restoreSoftDeletedChatSession(session.id, scope);
-        if (restored && mountedRef.current) {
-          setSessions((previous) => [restored, ...previous.filter((item) => item.id !== restored.id)]
-            .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)));
+        try {
+          const restored = await restoreSoftDeletedChatSession(session.id, scope);
+          if (restored && mountedRef.current) {
+            setSessions((previous) => [restored, ...previous.filter((item) => item.id !== restored.id)]
+              .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)));
+          }
+        } catch (error) {
+          console.warn('[repository-chat] failed to restore deleted session', error);
         }
       },
-      { undoLabel: t('repositoryChatSheet.undo') },
+      {
+        undoLabel: t('repositoryChatSheet.undo'),
+        onDismiss: () => {
+          void permanentlyDeleteSoftDeletedChatSession(session.id, scope);
+        },
+      },
     );
   }, [scope, t, toastUndo]);
 

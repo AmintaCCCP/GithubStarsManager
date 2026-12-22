@@ -101,6 +101,7 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
     createSession,
     selectSession,
     deleteSession,
+    finalizeDeletedSession,
     restoreSession,
     renameSession,
     startDraft,
@@ -249,10 +250,17 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
         () => {
           void restoreSession(deleted);
         },
-        { undoLabel: t('repositoryChatSheet.undo') },
+        {
+          undoLabel: t('repositoryChatSheet.undo'),
+          onDismiss: () => {
+            void finalizeDeletedSession(sessionId);
+          },
+        },
       );
+    } else {
+      void finalizeDeletedSession(sessionId);
     }
-  }, [activeSession?.id, deleteSession, isSending, restoreSession, sessions, t, toastUndo]);
+  }, [activeSession?.id, deleteSession, finalizeDeletedSession, isSending, restoreSession, sessions, t, toastUndo]);
 
   const navigateToAiSettings = () => {
     try {
