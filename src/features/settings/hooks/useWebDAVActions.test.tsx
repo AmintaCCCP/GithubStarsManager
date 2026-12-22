@@ -33,17 +33,44 @@ describe('useWebDAVActions', () => {
     )) as typeof useAppStore);
   });
 
-  it('keeps the WebDAV URL validation message fully localized in Chinese', () => {
+  it('returns localized URL field error without emitting an error toast', () => {
     mocks.validateConfig.mockReturnValue(['WebDAV URL必须以 http:// 或 https:// 开头']);
     const { result } = renderHook(() => useWebDAVActions());
 
-    let saved!: boolean;
+    let res!: ReturnType<typeof result.current.save>;
     act(() => {
-      saved = result.current.save({ name: 'Test', url: 'ftp://invalid', username: 'user', password: 'pass', path: '/' }, null);
+      res = result.current.save({ name: 'Test', url: 'ftp://invalid', username: 'user', password: 'pass', path: '/' }, null);
     });
 
-    expect(saved).toBe(false);
-    expect(mocks.toast).toHaveBeenCalledWith('WebDAV URL必须以 http:// 或 https:// 开头', 'error');
+    expect(res).toEqual({
+      ok: false,
+      fieldErrors: { url: 'WebDAV URL必须以 http:// 或 https:// 开头' },
+    });
+    expect(mocks.toast).not.toHaveBeenCalled();
     expect(storeState.addWebDAVConfig).not.toHaveBeenCalled();
+  });
+
+  it('maps multiple WebDAVService.validateConfig errors into structured fieldErrors', () => {
+    mocks.validateConfig.mockReturnValue([
+      'WebDAV URL是必需的',
+      '用户名是必需的',
+      '密码是必需的',
+      '路径必须以 / 开头',
+    ]);
+    const { result } = renderHook(() => useWebDAVActions());
+
+    let res!: ReturnType<typeof result.current.save>;
+    act(() => {
+      res = result.current.save({ name: 'Test', url: '', username: '', password: '', path: 'invalid' }, null);
+    });
+
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.fieldErrors.url).toBeTruthy();
+      expect(res.fieldErrors.username).toBeTruthy();
+      expect(res.fieldErrors.password).toBeTruthy();
+      expect(res.fieldErrors.path).toBeTruthy();
+    }
+    expect(mocks.toast).not.toHaveBeenCalled();
   });
 });

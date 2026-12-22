@@ -12,6 +12,10 @@ import { syncLocalGitHubTokenToBackend, tryRestoreAuthFromBackend } from '../../
 
 type BackendStatus = 'connected' | 'disconnected' | 'checking';
 
+export type BackendSettingsField = 'url';
+export type BackendSettingsFieldErrors = Partial<Record<BackendSettingsField, string>>;
+export type BackendTestResult = { ok: true } | { ok: false; fieldErrors?: BackendSettingsFieldErrors };
+
 export interface BackendSettingsActions {
   status: BackendStatus;
   health: { version: string; timestamp: string } | null;
@@ -22,7 +26,7 @@ export interface BackendSettingsActions {
   isSyncingFromBackend: boolean;
   setUrlInput: (value: string) => void;
   setSecretInput: (value: string) => void;
-  testConnection: () => Promise<void>;
+  testConnection: () => Promise<BackendTestResult>;
   syncToBackend: () => Promise<void>;
   syncFromBackend: () => Promise<void>;
 }
@@ -90,11 +94,15 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
     void checkConnection(true);
   }, [checkConnection]);
 
-  const testConnection = useCallback(async () => {
+  const testConnection = useCallback(async (): Promise<BackendTestResult> => {
     const trimmedUrl = urlInput.trim();
     if (trimmedUrl && !normalizeBackendUrl(trimmedUrl)) {
-      toast(t('useBackendSettingsActions.invalid-backend-url-remote-backends-must-use-htt'), 'error');
-      return;
+      return {
+        ok: false,
+        fieldErrors: {
+          url: t('useBackendSettingsActions.invalid-backend-url-remote-backends-must-use-htt'),
+        },
+      };
     }
     const previousUrl = backend.backendUrl;
     state.setBackendApiSecret(secretInput || null);
@@ -104,7 +112,7 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
     if (!connected) {
       await backend.init(previousUrl ?? undefined);
       toast(t('useBackendSettingsActions.backend-connection-failed-please-check-the-serve'), 'error');
-      return;
+      return { ok: false };
     }
     try {
       const authOk = secretInput ? await backend.verifyAuth() : true;
@@ -116,11 +124,13 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
       // These are deliberate manual settings actions; app-start restoration is not moved here.
       void tryRestoreAuthFromBackend();
       void syncLocalGitHubTokenToBackend();
+      return { ok: true };
     } catch {
       await backend.init(previousUrl ?? undefined);
       setStatus('disconnected');
       setHealth(null);
       toast(t('useBackendSettingsActions.backend-connection-failed-please-check-the-serve'), 'error');
+      return { ok: false };
     }
   }, [checkConnection, secretInput, state, t, toast, urlInput]);
 

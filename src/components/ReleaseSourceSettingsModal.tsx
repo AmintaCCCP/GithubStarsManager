@@ -6,12 +6,14 @@ import { useT } from '../i18n/useT';
 import type { AppLanguage } from '../i18n/languages';
 import { Button } from './ui/button';
 import { Textarea } from './ui/textarea';
+import { FieldError, FormField } from './ui/form-field';
 import React, { useId, useState } from 'react';
 import { Bell, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import type { CustomReleaseRepository, ReleaseSourceId } from '../types';
 import { useAppStore } from '../store/useAppStore';
 import { Modal } from './Modal';
 import { useDialog } from '../hooks/useDialog';
+import { useFormValidation } from '../hooks/useFormValidation';
 import { useWatchedSourcesSync } from '../features/releases/hooks/useWatchedSourcesSync';
 import {
   CUSTOM_RELEASE_SOURCE_ID,
@@ -141,6 +143,7 @@ const RepoListEditor: React.FC<RepoListEditorProps> = ({
   const removeReleaseSourceRepository = useAppStore(state => state.removeReleaseSourceRepository);
   const { toast } = useDialog();
   const [input, setInput] = useState('');
+  const validation = useFormValidation<'repos'>();
 
   const t = useT('releases');
 
@@ -152,36 +155,39 @@ const RepoListEditor: React.FC<RepoListEditorProps> = ({
     );
 
     if (result.totalTokens === 0) {
-      toast(t('releaseSourceSettingsModal.enter-a-valid-github-repository-for-example-owne'), 'error');
+      validation.setFieldError('repos', t('releaseSourceSettingsModal.enter-a-valid-github-repository-for-example-owne'));
       return;
     }
 
     const isSingle = result.totalTokens === 1;
     if (result.added.length === 0) {
       if (isSingle && result.invalid.length === 1) {
-        toast(t('releaseSourceSettingsModal.enter-a-valid-github-repository-for-example-owne'), 'error');
+        validation.setFieldError('repos', t('releaseSourceSettingsModal.enter-a-valid-github-repository-for-example-owne'));
         return;
       }
       if (isSingle && result.duplicates.length === 1) {
+        validation.clearError('repos');
         toast(t('releaseSourceSettingsModal.this-repository-is-already-in-the-list'), 'info');
         return;
       }
       if (result.invalid.length === 0) {
+        validation.clearError('repos');
         setInput('');
         toast(t('releaseSourceSettingsModal.batch-all-duplicates', { skipped: result.duplicates.length }), 'info');
         return;
       }
       setInput(result.invalid.join('\n'));
-      toast(
+      validation.setFieldError(
+        'repos',
         t('releaseSourceSettingsModal.batch-none-added-with-invalid', {
           skipped: result.duplicates.length,
           invalid: result.invalid.length,
         }),
-        'error'
       );
       return;
     }
 
+    validation.clearError('repos');
     if (result.added.length === 1) {
       addReleaseSourceRepository(sourceId, result.added[0]);
     } else {
@@ -218,40 +224,49 @@ const RepoListEditor: React.FC<RepoListEditorProps> = ({
         <p className="mt-0.5 text-label-sm text-secondary">{description}</p>
       </div>
 
-      <div className="space-y-1.5">
-        <div className="flex items-start gap-2">
-          <Textarea
-            rows={2}
-            aria-label={t('releaseSourceSettingsModal.repository-name')}
-            value={input}
-            onChange={(event) => setInput(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
-              const submitMultiLine = event.metaKey || event.ctrlKey;
-              const submitSingleLine = !event.shiftKey && !input.includes('\n');
-              if (submitMultiLine || submitSingleLine) {
-                event.preventDefault();
-                handleAdd();
-              }
-            }}
-            placeholder={placeholder}
-            className="min-h-[60px] min-w-0 flex-1 resize-y font-mono text-label-sm"
-          />
-          <Button
-            type="button"
-            variant="primary"
-            size="lg"
-            onClick={handleAdd}
-            className="shrink-0"
-          >
-            <Plus className="size-4" />
-            {t('releaseSourceSettingsModal.add')}
-          </Button>
-        </div>
-        <p className="text-label-sm text-tertiary">
-          {t('releaseSourceSettingsModal.batch-input-hint')}
-        </p>
-      </div>
+      <FormField
+        id={`release-source-repos-${sourceId}`}
+        error={validation.errors.repos}
+        hint={t('releaseSourceSettingsModal.batch-input-hint')}
+        hintClassName="text-tertiary"
+      >
+        {(fieldProps) => (
+          <div className="flex items-start gap-2">
+            <Textarea
+              {...fieldProps}
+              ref={validation.registerField('repos')}
+              rows={2}
+              aria-label={t('releaseSourceSettingsModal.repository-name')}
+              value={input}
+              onChange={(event) => {
+                validation.clearError('repos');
+                setInput(event.target.value);
+              }}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+                const submitMultiLine = event.metaKey || event.ctrlKey;
+                const submitSingleLine = !event.shiftKey && !input.includes('\n');
+                if (submitMultiLine || submitSingleLine) {
+                  event.preventDefault();
+                  handleAdd();
+                }
+              }}
+              placeholder={placeholder}
+              className="min-h-[60px] min-w-0 flex-1 resize-y font-mono text-label-sm"
+            />
+            <Button
+              type="button"
+              variant="primary"
+              size="lg"
+              onClick={handleAdd}
+              className="shrink-0"
+            >
+              <Plus className="size-4" />
+              {t('releaseSourceSettingsModal.add')}
+            </Button>
+          </div>
+        )}
+      </FormField>
 
       <PaginatedRepoList
         repos={repos}
@@ -347,7 +362,8 @@ export const ReleaseSourceSettingsModal: React.FC<ReleaseSourceSettingsModalProp
   const releaseSourceSettings = useAppStore(state => state.releaseSourceSettings);
   const releaseSubscriptions = useAppStore(state => state.releaseSubscriptions);
   const toggleReleaseSource = useAppStore(state => state.toggleReleaseSource);
-  const { toast } = useDialog();
+  const [sourceToggleError, setSourceToggleError] = useState<string | null>(null);
+  const sourceToggleErrorId = useId();
 
   const t = useT('releases');
   const enabledSources = new Set(releaseSourceSettings.enabledSourceIds);
@@ -375,20 +391,36 @@ export const ReleaseSourceSettingsModal: React.FC<ReleaseSourceSettingsModalProp
 
   const handleToggle = (sourceId: ReleaseSourceId) => {
     if (enabledSources.has(sourceId) && enabledSources.size === 1) {
-      toast(t('releaseSourceSettingsModal.keep-at-least-one-release-source-enabled'), 'error');
+      setSourceToggleError(t('releaseSourceSettingsModal.keep-at-least-one-release-source-enabled'));
       return;
+    }
+    if (sourceToggleError) {
+      setSourceToggleError(null);
     }
     toggleReleaseSource(sourceId);
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={t('releaseSourceSettingsModal.release-source-settings')} maxWidth="max-w-2xl">
+    <Modal
+      isOpen={isOpen}
+      onClose={() => {
+        setSourceToggleError(null);
+        onClose();
+      }}
+      title={t('releaseSourceSettingsModal.release-source-settings')}
+      maxWidth="max-w-2xl"
+    >
       <div className="space-y-4">
         <div className="rounded-md border border-subtle bg-sunken px-3.5 py-2.5 text-label text-secondary">
           {t('releaseSourceSettingsModal.choose-the-sources-checked-when-refreshing-relea')}
         </div>
 
-        <div className="overflow-hidden rounded-lg border border-subtle bg-raised shadow-elev-1 divide-y divide-subtle">
+        <div className="space-y-1.5">
+          <div
+            aria-invalid={sourceToggleError ? true : undefined}
+            aria-describedby={sourceToggleError ? sourceToggleErrorId : undefined}
+            className="overflow-hidden rounded-lg border border-subtle bg-raised shadow-elev-1 divide-y divide-subtle"
+          >
           {sourceRows.map(source => {
             const checked = enabledSources.has(source.id);
             return (
@@ -431,6 +463,8 @@ export const ReleaseSourceSettingsModal: React.FC<ReleaseSourceSettingsModalProp
               </button>
             );
           })}
+          </div>
+          <FieldError id={sourceToggleErrorId} message={sourceToggleError} />
         </div>
 
         {enabledSources.has(WATCH_CUSTOM_RELEASE_SOURCE_ID) && (

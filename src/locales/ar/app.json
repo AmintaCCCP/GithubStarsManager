@@ -702,7 +702,11 @@
     "clear-discovery-analysis-cache-title": "مسح ذاكرة التخزين المؤقت لتحليل الاكتشاف بالذكاء الاصطناعي",
     "clear-discovery-analysis-cache-desc": "هل تريد مسح جميع تحليلات مستودعات الاكتشاف بالذكاء الاصطناعي المخزّنة مؤقتًا؟",
     "discovery-analysis-cache-cleared": "تم مسح ذاكرة التخزين المؤقت لتحليل الاكتشاف بالذكاء الاصطناعي",
-    "clear-cache-failed": "تعذّر مسح ذاكرة التخزين المؤقت، يرجى المحاولة مرة أخرى."
+    "clear-cache-failed": "تعذّر مسح ذاكرة التخزين المؤقت، يرجى المحاولة مرة أخرى.",
+    "enter-configuration-name": "أدخل اسم الإعداد",
+    "enter-api-endpoint": "أدخل نقطة نهاية واجهة البرمجة",
+    "enter-api-key-required": "أدخل مفتاح واجهة البرمجة",
+    "enter-model-name": "أدخل اسم النموذج"
   },
   "backendPanel": {
     "auto": "تلقائي",

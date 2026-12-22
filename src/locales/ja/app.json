@@ -702,7 +702,11 @@
     "clear-discovery-analysis-cache-title": "ディスカバリー AI 分析キャッシュをクリア",
     "clear-discovery-analysis-cache-desc": "キャッシュ済みのすべてのディスカバリーページのリポジトリ AI 分析結果をクリアしますか？",
     "discovery-analysis-cache-cleared": "ディスカバリー AI 分析キャッシュをクリアしました",
-    "clear-cache-failed": "キャッシュのクリアに失敗しました。もう一度お試しください"
+    "clear-cache-failed": "キャッシュのクリアに失敗しました。もう一度お試しください",
+    "enter-configuration-name": "設定名を入力してください",
+    "enter-api-endpoint": "API エンドポイントを入力してください",
+    "enter-api-key-required": "API キーを入力してください",
+    "enter-model-name": "モデル名を入力してください"
   },
   "backendPanel": {
     "auto": "知的",

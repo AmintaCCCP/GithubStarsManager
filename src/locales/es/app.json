@@ -702,7 +702,11 @@
     "clear-discovery-analysis-cache-title": "Vaciar caché de análisis de IA de Descubrir",
     "clear-discovery-analysis-cache-desc": "¿Vaciar todos los análisis de IA de repositorios de Descubrir en caché?",
     "discovery-analysis-cache-cleared": "Caché de análisis de IA de Descubrir vaciada",
-    "clear-cache-failed": "No se pudo vaciar la caché, inténtalo de nuevo"
+    "clear-cache-failed": "No se pudo vaciar la caché, inténtalo de nuevo",
+    "enter-configuration-name": "Introduce un nombre de configuración",
+    "enter-api-endpoint": "Introduce un punto de conexión de API",
+    "enter-api-key-required": "Introduce una clave de API",
+    "enter-model-name": "Introduce un nombre de modelo"
   },
   "backendPanel": {
     "auto": "inteligente",

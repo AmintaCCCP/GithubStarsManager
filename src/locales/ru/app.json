@@ -702,7 +702,11 @@
     "clear-discovery-analysis-cache-title": "Очистить кэш ИИ-анализа обнаружения",
     "clear-discovery-analysis-cache-desc": "Очистить все кэшированные результаты ИИ-анализа репозиториев со страницы обнаружения?",
     "discovery-analysis-cache-cleared": "Кэш ИИ-анализа обнаружения очищен",
-    "clear-cache-failed": "Не удалось очистить кэш, повторите попытку"
+    "clear-cache-failed": "Не удалось очистить кэш, повторите попытку",
+    "enter-configuration-name": "Введите название конфигурации",
+    "enter-api-endpoint": "Введите адрес API",
+    "enter-api-key-required": "Введите API-ключ",
+    "enter-model-name": "Введите название модели"
   },
   "backendPanel": {
     "auto": "разумный",

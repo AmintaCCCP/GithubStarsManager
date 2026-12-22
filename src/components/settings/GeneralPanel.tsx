@@ -9,10 +9,12 @@ import { version } from '../../../package.json';
 import { PROJECT_REPO_URL } from '../../constants/project';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
+import { FormField } from '../ui/form-field';
 import { Input } from '../ui/input';
 import { Switch } from '../ui/switch';
 import { useDesktopActions } from '../../features/settings/hooks/useDesktopActions';
-import { useGitHubTokenActions } from '../../features/settings/hooks/useGitHubTokenActions';
+import { useGitHubTokenActions, type GitHubTokenField } from '../../features/settings/hooks/useGitHubTokenActions';
+import { useFormValidation } from '../../hooks/useFormValidation';
 import { GitHubTokenPermissions } from '../GitHubTokenPermissions';
 import {
   SettingsCard,
@@ -35,7 +37,16 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({ t }) => {
   })));
   const desktop = useDesktopActions();
   const githubToken = useGitHubTokenActions();
+  const tokenValidation = useFormValidation<GitHubTokenField>();
   const [guideOpen, setGuideOpen] = useState(false);
+
+  const handleUpdateToken = async () => {
+    tokenValidation.clearAllErrors();
+    const result = await githubToken.updateToken();
+    if (result && !result.ok && result.fieldErrors) {
+      tokenValidation.setFieldErrors(result.fieldErrors, { fieldOrder: ['token'] });
+    }
+  };
 
   return (
     <SettingsPageStack>
@@ -102,27 +113,39 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({ t }) => {
                 </p>
               </div>
             </div>
-            <div className="flex flex-col gap-2 pl-7 sm:flex-row sm:items-center">
-              <Input
-                id="settings-github-token"
-                type="password"
-                autoComplete="off"
-                placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
-                value={githubToken.tokenInput}
-                onChange={(event) => githubToken.setTokenInput(event.target.value)}
-                disabled={githubToken.isSaving}
-                className="flex-1"
-              />
-              <Button
-                type="button"
-                variant="primary"
-                size="lg"
-                onClick={() => { void githubToken.updateToken(); }}
-                disabled={githubToken.isSaving || !githubToken.tokenInput.trim()}
-              >
-                {githubToken.isSaving ? t('generalPanel.updating') : t('generalPanel.update-token')}
-              </Button>
-            </div>
+            <FormField
+              id="settings-github-token"
+              error={tokenValidation.errors.token}
+              className="pl-7"
+            >
+              {(fieldProps) => (
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <Input
+                    {...fieldProps}
+                    ref={tokenValidation.registerField('token')}
+                    type="password"
+                    autoComplete="off"
+                    placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
+                    value={githubToken.tokenInput}
+                    onChange={(event) => {
+                      tokenValidation.clearError('token');
+                      githubToken.setTokenInput(event.target.value);
+                    }}
+                    disabled={githubToken.isSaving}
+                    className="flex-1"
+                  />
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="lg"
+                    onClick={() => { void handleUpdateToken(); }}
+                    disabled={githubToken.isSaving}
+                  >
+                    {githubToken.isSaving ? t('generalPanel.updating') : t('generalPanel.update-token')}
+                  </Button>
+                </div>
+              )}
+            </FormField>
           </div>
         </SettingsCard>
       </SettingsSection>

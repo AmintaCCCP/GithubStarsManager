@@ -702,7 +702,11 @@
     "clear-discovery-analysis-cache-title": "Limpar cache de análise de IA de Descoberta",
     "clear-discovery-analysis-cache-desc": "Limpar todas as análises de IA de repositórios de Descoberta em cache?",
     "discovery-analysis-cache-cleared": "Cache de análise de IA de Descoberta limpo",
-    "clear-cache-failed": "Falha ao limpar o cache, tente novamente"
+    "clear-cache-failed": "Falha ao limpar o cache, tente novamente",
+    "enter-configuration-name": "Digite um nome de configuração",
+    "enter-api-endpoint": "Digite um endpoint de API",
+    "enter-api-key-required": "Digite uma chave de API",
+    "enter-model-name": "Digite um nome de modelo"
   },
   "backendPanel": {
     "auto": "inteligente",

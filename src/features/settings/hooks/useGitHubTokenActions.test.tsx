@@ -53,17 +53,38 @@ describe('useGitHubTokenActions', () => {
     expect(result.current.tokenInput).toBe('');
   });
 
-  it('refuses a token that belongs to a different GitHub account', async () => {
+  it('returns an inline field error when token input is empty', async () => {
+    const { result } = renderHook(() => useGitHubTokenActions());
+
+    let res!: Awaited<ReturnType<typeof result.current.updateToken>>;
+    await act(async () => {
+      res = await result.current.updateToken();
+    });
+
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.fieldErrors?.token).toBeTruthy();
+    }
+    expect(mocks.setGitHubToken).not.toHaveBeenCalled();
+    expect(mocks.toast).not.toHaveBeenCalled();
+  });
+
+  it('refuses a token that belongs to a different GitHub account with a field error', async () => {
     mocks.getCurrentUser.mockResolvedValue({ id: 2, login: 'other', name: 'Other', avatar_url: '', email: null });
     const { result } = renderHook(() => useGitHubTokenActions());
     act(() => result.current.setTokenInput('ghp_other'));
 
+    let res!: Awaited<ReturnType<typeof result.current.updateToken>>;
     await act(async () => {
-      await result.current.updateToken();
+      res = await result.current.updateToken();
     });
 
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.fieldErrors?.token).toContain('other');
+    }
     expect(mocks.setGitHubToken).not.toHaveBeenCalled();
     expect(mocks.setUser).not.toHaveBeenCalled();
-    expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('other'), 'error');
+    expect(mocks.toast).not.toHaveBeenCalled();
   });
 });

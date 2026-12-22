@@ -702,7 +702,11 @@
     "clear-discovery-analysis-cache-title": "탐색 페이지 AI 분석 캐시 비우기",
     "clear-discovery-analysis-cache-desc": "캐시된 모든 탐색 페이지 저장소 AI 분석 결과를 비우시겠습니까?",
     "discovery-analysis-cache-cleared": "탐색 페이지 AI 분석 캐시를 비웠습니다",
-    "clear-cache-failed": "캐시 비우기에 실패했습니다. 다시 시도해 주세요"
+    "clear-cache-failed": "캐시 비우기에 실패했습니다. 다시 시도해 주세요",
+    "enter-configuration-name": "구성 이름을 입력하세요",
+    "enter-api-endpoint": "API 엔드포인트를 입력하세요",
+    "enter-api-key-required": "API 키를 입력하세요",
+    "enter-model-name": "모델 이름을 입력하세요"
   },
   "backendPanel": {
     "auto": "지능적인",
