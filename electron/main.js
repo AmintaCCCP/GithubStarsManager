@@ -5,9 +5,9 @@ const { app, BrowserWindow, Menu, Tray, clipboard, nativeImage, nativeTheme, she
 if (process.platform === 'win32') {
   app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 }
-const path = require('path');
-const fs = require('fs');
-const os = require('os');
+const path = require('node:path');
+const fs = require('node:fs');
+const os = require('node:os');
 const isDev = process.env.NODE_ENV === 'development';
 const { createMcpLocalServer } = require('./mcpLocalServer');
 const { readLocaleBundle } = require('./localeBundles');
@@ -899,7 +899,7 @@ ipcMain.handle('set-proxy', async (event, config) => {
 });
 
 ipcMain.handle('test-proxy', async (event, config) => {
-  const net = require('net');
+  const net = require('node:net');
   const connectToProxy = () => new Promise((resolve, reject) => {
     const socket = new net.Socket();
     socket.setTimeout(5000);

@@ -204,14 +204,6 @@ class Logger {
     }
     return Array.from(modules).sort();
   }
-
-  /**
-   * Build the export JSON structure (frontend logs only).
-   * The UI component merges this with backend logs.
-   */
-  exportEntries(filter?: { level?: LogLevel; since?: string }): LogEntry[] {
-    return this.getEntries(filter);
-  }
 }
 
 export const logger = new Logger();

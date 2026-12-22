@@ -107,11 +107,6 @@ export interface GitHubList {
   items: string[];
 }
 
-export interface GitHubListSummary {
-  id: string;
-  name: string;
-}
-
 interface GraphQLResponse<T> {
   data?: T;
   errors?: Array<{ message?: string; type?: string; extensions?: { code?: string } }>;
@@ -138,15 +133,6 @@ type UserListItemsPage = {
     items: {
       pageInfo: { hasNextPage: boolean; endCursor: string | null };
       nodes: Array<{ __typename?: string; id?: string; nameWithOwner?: string } | null> | null;
-    };
-  } | null;
-};
-
-type UserListSummariesPage = {
-  user: {
-    lists: {
-      pageInfo: { hasNextPage: boolean; endCursor: string | null };
-      nodes: Array<GitHubListSummary | null> | null;
     };
   } | null;
 };
@@ -634,46 +620,6 @@ export class GitHubListsApiService {
       }
     }
     return items;
-  }
-
-  /** 获取当前用户全部 Lists 的 id 与名称（不含成员），用于回写前的同名检测。 */
-  async getUserListSummaries(login: string, signal?: AbortSignal): Promise<GitHubListSummary[]> {
-    const summaries: GitHubListSummary[] = [];
-    let hasNextPage = true;
-    let cursor: string | null = null;
-
-    while (hasNextPage) {
-      const data: UserListSummariesPage = await this.request<UserListSummariesPage>(
-        `query($login: String!, $cursor: String) {
-          user(login: $login) {
-            lists(first: 100, after: $cursor) {
-              pageInfo { hasNextPage endCursor }
-              nodes { id name }
-            }
-          }
-        }`,
-        { login, cursor },
-        { signal }
-      );
-      if (!data.user) {
-        throw new Error(`GitHub 用户 "${login}" 不存在或当前 token 无权访问。`);
-      }
-      summaries.push(
-        ...(data.user.lists.nodes ?? []).filter(
-          (node): node is GitHubListSummary => node !== null
-        )
-      );
-      hasNextPage = data.user.lists.pageInfo.hasNextPage;
-      const nextCursor: string | null = data.user.lists.pageInfo.endCursor;
-      // 防御：若 hasNextPage 为 true 但游标为空或未前进，终止分页避免死循环/重复页
-      if (!nextCursor || nextCursor === cursor) {
-        hasNextPage = false;
-      } else {
-        cursor = nextCursor;
-      }
-    }
-
-    return summaries;
   }
 
   /**
