@@ -57,7 +57,6 @@ const storeState = {
   language: 'zh' as const,
   updateRepository: vi.fn(),
   isSidebarCollapsed: false,
-  setSidebarCollapsed: vi.fn(),
   releaseSubscriptions: new Set<number>(),
   searchFilters: {},
   setSearchFilters: vi.fn(),

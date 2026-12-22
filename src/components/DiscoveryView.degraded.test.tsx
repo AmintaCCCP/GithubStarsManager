@@ -109,7 +109,6 @@ describe('DiscoveryView degraded Trending state', () => {
       },
       selectedDiscoveryChannel: 'trending' as DiscoveryChannelId,
       setSelectedDiscoveryChannel: vi.fn(),
-      setDiscoveryScrollPosition: vi.fn(),
       analysisProgress: { current: 0, total: 0 },
       discoveryPlatform: 'All',
       setDiscoveryPlatform: vi.fn(),

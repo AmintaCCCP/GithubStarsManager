@@ -54,7 +54,6 @@ export const createTimelineSlice: AppStoreSlice<Pick<import('../types').AppActio
   | 'removeReleaseSourceRepository'
   | 'updateReleaseSourceRepository'
   | 'updateReleaseSourceRepositories'
-  | 'setForks'
   | 'markForkAsRead'
   | 'setForkSearchQuery'
   | 'setForkIsRefreshing'
@@ -346,13 +345,6 @@ export const createTimelineSlice: AppStoreSlice<Pick<import('../types').AppActio
       }),
 
       // Fork actions
-      setForks: (forks, options) => set((state) => {
-        if (shouldPreserveExisting(forks, state.forks, options?.allowEmpty)) {
-          logger.warn('store.setForks', 'Refusing empty overwrite of local forks');
-          return state;
-        }
-        return { forks };
-      }),
       markForkAsRead: (forkId) => set((state) => {
         const newReadForks = new Set(state.readForks);
         newReadForks.add(forkId);

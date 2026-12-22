@@ -140,7 +140,7 @@ export const PluginIconPickerDialog: React.FC<PluginIconPickerDialogProps> = ({
                 )}
               >
                 <IconComp className="size-4 shrink-0" />
-                <span className="w-full break-words text-caption leading-tight text-secondary">
+                <span className="w-full wrap-break-word text-caption leading-tight text-secondary">
                   {choiceLabel}
                 </span>
               </button>

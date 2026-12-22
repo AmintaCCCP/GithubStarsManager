@@ -132,12 +132,4 @@ export const buildExpectedResetDiscoveryState = () => ({
     search: false,
     'code-search': false,
   },
-  discoveryScrollPositions: {
-    trending: 0,
-    'hot-release': 0,
-    'most-popular': 0,
-    topic: 0,
-    search: 0,
-    'code-search': 0,
-  },
 });

@@ -100,7 +100,6 @@ const baseStoreState = () => ({
   readForks: new Set<number>(),
   githubToken: 'token',
   language: 'zh' as const,
-  setForks: vi.fn(),
   markForkAsRead: vi.fn(),
   forkSearchQuery: '',
   forkIsRefreshing: false,
@@ -123,9 +122,6 @@ describe('ForkTimeline owner filtering', () => {
           Object.assign(storeState, updater);
         }
       }),
-    });
-    storeState.setForks = vi.fn((forks: ForkRepo[]) => {
-      storeState.forks = forks;
     });
     storeState.setForkIsRefreshing = vi.fn((refreshing: boolean) => {
       storeState.forkIsRefreshing = refreshing;

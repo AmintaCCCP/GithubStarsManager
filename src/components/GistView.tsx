@@ -226,7 +226,7 @@ export const GistView: React.FC = () => {
       <aside
         data-context-sidebar="gists"
         aria-label={t('gistView.context-sidebar')}
-        className="context-sidebar w-full lg:w-(--app-sidebar-width) lg:flex-shrink-0 lg:self-start lg:overflow-visible! lg:max-h-none!"
+        className="context-sidebar w-full lg:w-(--app-sidebar-width) lg:shrink-0 lg:self-start lg:overflow-visible! lg:max-h-none!"
       >
         <div className="context-sidebar-head">
           <div>

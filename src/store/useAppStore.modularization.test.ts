@@ -100,7 +100,6 @@ const currentPersistedKeys = [
   'headerMenuConfig',
   'backendApiSecret',
   'syncMode',
-  'syncModeConfigured',
   'categoryListIdMap',
   'searchFilters',
   'repositoryViewMode',
@@ -198,6 +197,7 @@ describe('PR-07 Store modularization compatibility', () => {
       'subscriptionRepos',
       'subscriptionLastRefresh',
       'subscriptionIsLoading',
+      'syncModeConfigured',
       'trendingTimeRange',
     ]) {
       expect(persisted).not.toHaveProperty(transientKey);
@@ -241,6 +241,31 @@ describe('PR-07 Store modularization compatibility', () => {
     expect(repersisted).not.toHaveProperty('forkSelectedFilters');
     expect(repersisted).not.toHaveProperty('forkExpandedRepositories');
     expect(repersisted.forkSearchQuery).toBe('react');
+  });
+
+  it('strips legacy discoveryScrollPositions, subscriptionIsLoading, and syncModeConfigured keys at the hydration boundary without a persistence version bump', () => {
+    const options = persistenceOptions();
+    const merged = options.merge(
+      buildPersistedSnapshot({
+        discoveryScrollPositions: { trending: 240, search: 80 },
+        subscriptionIsLoading: { 'most-stars': true, trending: false },
+        syncModeConfigured: true,
+        syncMode: 'stars-and-lists',
+      }),
+      actualStore.useAppStore.getInitialState(),
+    );
+
+    expect(options.version).toBe(18);
+    expect(merged).not.toHaveProperty('discoveryScrollPositions');
+    expect(merged).not.toHaveProperty('subscriptionIsLoading');
+    expect(merged).not.toHaveProperty('syncModeConfigured');
+    expect(merged.syncMode).toBe('stars-and-lists');
+
+    const repersisted = options.partialize(merged);
+    expect(repersisted).not.toHaveProperty('discoveryScrollPositions');
+    expect(repersisted).not.toHaveProperty('subscriptionIsLoading');
+    expect(repersisted).not.toHaveProperty('syncModeConfigured');
+    expect(repersisted.syncMode).toBe('stars-and-lists');
   });
 
   it('normalizes theme tokens at the hydration boundary without a persistence version bump', () => {

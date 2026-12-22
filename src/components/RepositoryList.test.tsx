@@ -133,7 +133,6 @@ const storeState = {
   setSyncMode: vi.fn((mode: 'stars' | 'stars-and-lists') => {
     storeState.syncMode = mode;
   }),
-  setSyncModeConfigured: vi.fn(),
   toggleReleaseSubscription: vi.fn(),
   batchSubscribeReleases: vi.fn(),
   batchUnsubscribeReleases: vi.fn(),
@@ -464,7 +463,6 @@ describe('RepositoryList actionable empty state', () => {
     const syncButton = screen.getByRole('button', { name: '同步星标仓库' });
     expect(syncButton).toBeEnabled();
     fireEvent.click(syncButton);
-    expect(storeState.setSyncModeConfigured).toHaveBeenCalledWith(true);
     expect(syncStarsMock).toHaveBeenCalledWith('stars-and-lists');
 
     const starFromLinksButton = screen.getByRole('button', { name: '从链接批量 Star' });

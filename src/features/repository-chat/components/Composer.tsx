@@ -55,7 +55,7 @@ export const Composer: React.FC<{
   const depth = DEPTHS.find((item) => item.value === taskDepth)
     ?? (taskDepth === 'unlimited' ? { value: taskDepth, key: 'depth-unlimited' } : DEPTHS[1]!);
   return (
-    <div data-slot="composer" className="sticky bottom-0 mx-auto w-full max-w-3xl bg-gradient-to-t from-card via-card pb-3 pt-4">
+    <div data-slot="composer" className="sticky bottom-0 mx-auto w-full max-w-3xl bg-linear-to-t from-card via-card pb-3 pt-4">
       {editing ? (
         <div className="mb-2 flex items-center justify-between rounded-xl bg-muted/60 px-3 py-1.5 text-xs text-muted-foreground">
           <span>{t('repositoryChatSheet.editing-question')}</span>

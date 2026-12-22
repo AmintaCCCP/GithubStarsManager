@@ -517,12 +517,6 @@
     "sorted-by-default-rules": "按預設規則排序"
   },
   "syncModeChoiceModal": {
-    "choose-sync-scope": "選擇同步範圍",
-    "what-should-be-synced-you-can-change-this-anytim": "選擇開始時要從 GitHub 匯入的內容，之後可隨時在設定中變更。",
-    "starred-repos-only": "僅同步星標儲存庫",
-    "sync-all-your-starred-repositories-default-same": "匯入你在 GitHub 上的所有星標儲存庫。",
-    "starred-repos-lists": "同步星標儲存庫與 GitHub Lists",
-    "also-fetch-your-lists-and-categorize-by-tags-unl": "同時匯入你的星標儲存庫以及 GitHub Lists，並整理為分類與標籤。",
     "close": "關閉"
   },
   "updateChecker": {

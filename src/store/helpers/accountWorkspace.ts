@@ -38,7 +38,6 @@ export interface AccountWorkspaceRuntime {
   defaultCategoryOverrides: Record<string, Partial<Category>>;
   categoryListIdMap: Record<string, string>;
   syncMode: SyncMode;
-  syncModeConfigured: boolean;
 }
 
 export interface AccountWorkspaceSource {
@@ -59,7 +58,6 @@ export interface AccountWorkspaceSource {
   defaultCategoryOverrides: Record<string, Partial<Category>>;
   categoryListIdMap: Record<string, string>;
   syncMode: SyncMode;
-  syncModeConfigured: boolean;
 }
 
 const numberSetToArray = (value: Set<number> | unknown): number[] => (
@@ -146,7 +144,6 @@ export const normalizeAccountWorkspaces = (value: unknown): Record<string, Accou
             )
           : {},
         syncMode: record.syncMode === 'stars-and-lists' ? 'stars-and-lists' : 'stars',
-        syncModeConfigured: record.syncModeConfigured === true,
       }]];
     }),
   );
@@ -170,7 +167,6 @@ export const emptyAccountWorkspace = (): AccountWorkspace => ({
   defaultCategoryOverrides: {},
   categoryListIdMap: {},
   syncMode: 'stars',
-  syncModeConfigured: false,
 });
 
 export const captureAccountWorkspace = (state: AccountWorkspaceSource): AccountWorkspace => ({
@@ -191,7 +187,6 @@ export const captureAccountWorkspace = (state: AccountWorkspaceSource): AccountW
   defaultCategoryOverrides: state.defaultCategoryOverrides,
   categoryListIdMap: state.categoryListIdMap,
   syncMode: state.syncMode,
-  syncModeConfigured: state.syncModeConfigured,
 });
 
 export const applyAccountWorkspace = (workspace: AccountWorkspace | undefined): AccountWorkspaceRuntime => {
@@ -219,7 +214,6 @@ export const applyAccountWorkspace = (workspace: AccountWorkspace | undefined): 
     defaultCategoryOverrides: snapshot.defaultCategoryOverrides,
     categoryListIdMap: snapshot.categoryListIdMap,
     syncMode: snapshot.syncMode,
-    syncModeConfigured: snapshot.syncModeConfigured,
   };
 };
 

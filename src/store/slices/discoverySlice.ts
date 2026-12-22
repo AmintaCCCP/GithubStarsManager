@@ -38,7 +38,6 @@ export const createDiscoverySlice: AppStoreSlice<Pick<import('../types').AppActi
   | 'setDiscoveryHasMore'
   | 'setDiscoveryNextPage'
   | 'setDiscoveryTotalCount'
-  | 'setDiscoveryScrollPosition'
   | 'setTrendingTimeRange'
   | 'setWeeklyOnlyCollected'
   | 'setWeeklySyncStatus'
@@ -277,9 +276,6 @@ export const createDiscoverySlice: AppStoreSlice<Pick<import('../types').AppActi
       telegramFollows: state.telegramFollows.filter(
         (follow) => follow.channel.toLowerCase() !== channel.toLowerCase(),
       ),
-    })),
-  setDiscoveryScrollPosition: (channel, position) => set((state) => ({
-      discoveryScrollPositions: { ...state.discoveryScrollPositions, [channel]: position },
     })),
     appendDiscoveryRepos: (channel, repos) => set((state) => ({
       discoveryRepos: {

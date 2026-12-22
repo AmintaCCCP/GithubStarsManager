@@ -23,10 +23,9 @@ interface StarSyncPanelProps {
 }
 
 export const StarSyncPanel: React.FC<StarSyncPanelProps> = ({ t }) => {
-  const { syncMode, setSyncMode, setSyncModeConfigured, listsPush, customCategories, hiddenDefaultCategoryIds, defaultCategoryOverrides, language } = useAppStore(useShallow((state) => ({
+  const { syncMode, setSyncMode, listsPush, customCategories, hiddenDefaultCategoryIds, defaultCategoryOverrides, language } = useAppStore(useShallow((state) => ({
     syncMode: state.syncMode,
     setSyncMode: state.setSyncMode,
-    setSyncModeConfigured: state.setSyncModeConfigured,
     listsPush: state.listsPush,
     customCategories: state.customCategories,
     hiddenDefaultCategoryIds: state.hiddenDefaultCategoryIds,
@@ -52,7 +51,6 @@ export const StarSyncPanel: React.FC<StarSyncPanelProps> = ({ t }) => {
             aria-labelledby="star-sync-scope-heading"
             onValueChange={(value) => {
               setSyncMode(value as 'stars' | 'stars-and-lists');
-              setSyncModeConfigured(true);
             }}
             className="grid grid-cols-1 gap-2.5 sm:grid-cols-2"
           >

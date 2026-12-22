@@ -121,7 +121,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             </div>
             <div className="min-w-0 flex-1 space-y-1.5">
               <AlertDialogTitle>{title}</AlertDialogTitle>
-              <AlertDialogDescription className="max-h-[50vh] overflow-auto whitespace-pre-wrap break-words">
+              <AlertDialogDescription className="max-h-[50vh] overflow-auto whitespace-pre-wrap wrap-break-word">
                 {message}
               </AlertDialogDescription>
             </div>

@@ -517,12 +517,6 @@
     "sorted-by-default-rules": "デフォルトルールによる並べ替え"
   },
   "syncModeChoiceModal": {
-    "choose-sync-scope": "同期範囲を選択",
-    "what-should-be-synced-you-can-change-this-anytim": "最初に GitHub からインポートする内容を選んでください。設定からいつでも変更できます。",
-    "starred-repos-only": "スター済みリポジトリのみ",
-    "sync-all-your-starred-repositories-default-same": "GitHub でスターしたすべてのリポジトリをインポートします。",
-    "starred-repos-lists": "スター済みリポジトリと GitHub Lists",
-    "also-fetch-your-lists-and-categorize-by-tags-unl": "スター済みリポジトリと GitHub Lists をインポートし、カテゴリとタグとして整理します。",
     "close": "閉じる"
   },
   "updateChecker": {

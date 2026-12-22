@@ -517,12 +517,6 @@
     "sorted-by-default-rules": "Classificar por regras padrão"
   },
   "syncModeChoiceModal": {
-    "choose-sync-scope": "Escolher escopo de sincronização",
-    "what-should-be-synced-you-can-change-this-anytim": "Escolha o que importar do GitHub para começar. Você pode alterar isso quando quiser em Configurações.",
-    "starred-repos-only": "Apenas repositórios com estrela",
-    "sync-all-your-starred-repositories-default-same": "Importa todos os seus repositórios com estrela do GitHub.",
-    "starred-repos-lists": "Repositórios com estrela e GitHub Lists",
-    "also-fetch-your-lists-and-categorize-by-tags-unl": "Importa seus repositórios com estrela junto com suas GitHub Lists como categorias e tags.",
     "close": "Fechar"
   },
   "updateChecker": {

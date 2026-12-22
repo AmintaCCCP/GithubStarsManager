@@ -8,6 +8,7 @@ describe('discoveryAnalysisStorage', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
@@ -176,5 +177,111 @@ describe('discoveryAnalysisStorage', () => {
     await expect(discoveryAnalysisStorage.count()).resolves.toBe(1);
 
     await expect(discoveryAnalysisStorage.deleteAnalysis(0)).resolves.toBeUndefined();
+  });
+
+  it('aborts hanging transactions on timeout, closes the db, and propagates clearAll timeout without notifying', async () => {
+    vi.useFakeTimers();
+
+    const setupHangingTransaction = () => {
+      const abortSpy = vi.fn();
+      const closeSpy = vi.fn();
+
+      const makeHangingReq = () =>
+        ({
+          result: undefined,
+          error: null,
+          onsuccess: null,
+          onerror: null,
+        }) as unknown as IDBRequest;
+
+      const fakeStore = {
+        put: vi.fn(() => makeHangingReq()),
+        get: vi.fn(() => makeHangingReq()),
+        delete: vi.fn(() => makeHangingReq()),
+        clear: vi.fn(() => makeHangingReq()),
+        openCursor: vi.fn(() => makeHangingReq()),
+      } as unknown as IDBObjectStore;
+
+      const fakeTx = {
+        objectStore: vi.fn(() => fakeStore),
+        abort: abortSpy,
+        oncomplete: null as ((this: IDBTransaction, ev: Event) => unknown) | null,
+        onerror: null as ((this: IDBTransaction, ev: Event) => unknown) | null,
+        onabort: null as ((this: IDBTransaction, ev: Event) => unknown) | null,
+        error: null,
+      } as unknown as IDBTransaction;
+
+      const fakeDb = {
+        objectStoreNames: { contains: () => true },
+        transaction: vi.fn(() => fakeTx),
+        close: closeSpy,
+      } as unknown as IDBDatabase;
+
+      const fakeOpenReq = {
+        result: fakeDb,
+        error: null,
+        onupgradeneeded: null as ((ev: IDBVersionChangeEvent) => void) | null,
+        onsuccess: null as ((ev: Event) => void) | null,
+        onerror: null as ((ev: Event) => void) | null,
+      };
+
+      vi.spyOn(window.indexedDB, 'open').mockImplementation(() => {
+        queueMicrotask(() => {
+          fakeOpenReq.onsuccess?.(new Event('success'));
+        });
+        return fakeOpenReq as unknown as IDBOpenDBRequest;
+      });
+
+      return { abortSpy, closeSpy };
+    };
+
+    const events: string[] = [];
+    const unsubscribe = discoveryAnalysisStorage.subscribe((event) => {
+      events.push(event.type);
+    });
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    try {
+      const clearEnv = setupHangingTransaction();
+      const clearPromise = discoveryAnalysisStorage.clearAll();
+      const clearAssertion = expect(clearPromise).rejects.toThrow('DiscoveryAnalysisStorage timeout');
+      await vi.advanceTimersByTimeAsync(3000);
+      await clearAssertion;
+      expect(clearEnv.abortSpy).toHaveBeenCalledTimes(1);
+      expect(clearEnv.closeSpy).toHaveBeenCalledTimes(1);
+
+      const saveEnv = setupHangingTransaction();
+      const savePromise = discoveryAnalysisStorage.saveAnalysis(42, { ai_summary: 'Hung' });
+      await vi.advanceTimersByTimeAsync(3000);
+      await expect(savePromise).resolves.toBeUndefined();
+      expect(saveEnv.abortSpy).toHaveBeenCalledTimes(1);
+      expect(saveEnv.closeSpy).toHaveBeenCalledTimes(1);
+
+      const loadEnv = setupHangingTransaction();
+      const loadPromise = discoveryAnalysisStorage.loadAnalysis(42);
+      await vi.advanceTimersByTimeAsync(3000);
+      await expect(loadPromise).resolves.toBeNull();
+      expect(loadEnv.abortSpy).toHaveBeenCalledTimes(1);
+      expect(loadEnv.closeSpy).toHaveBeenCalledTimes(1);
+
+      const countEnv = setupHangingTransaction();
+      const countPromise = discoveryAnalysisStorage.count();
+      await vi.advanceTimersByTimeAsync(3000);
+      await expect(countPromise).resolves.toBe(0);
+      expect(countEnv.abortSpy).toHaveBeenCalledTimes(1);
+      expect(countEnv.closeSpy).toHaveBeenCalledTimes(1);
+
+      const purgeEnv = setupHangingTransaction();
+      const purgePromise = discoveryAnalysisStorage.purgeExpired(30, Date.parse('2026-03-01T00:00:00.000Z'));
+      await vi.advanceTimersByTimeAsync(3000);
+      await expect(purgePromise).resolves.toBe(0);
+      expect(purgeEnv.abortSpy).toHaveBeenCalledTimes(1);
+      expect(purgeEnv.closeSpy).toHaveBeenCalledTimes(1);
+
+      expect(events).toEqual([]);
+      expect(warnSpy).toHaveBeenCalledTimes(4);
+    } finally {
+      unsubscribe();
+    }
   });
 });

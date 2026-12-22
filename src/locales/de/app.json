@@ -517,12 +517,6 @@
     "sorted-by-default-rules": "Nach Standardregeln sortieren"
   },
   "syncModeChoiceModal": {
-    "choose-sync-scope": "Synchronisierungsumfang wählen",
-    "what-should-be-synced-you-can-change-this-anytim": "Wähle aus, was zum Start aus GitHub importiert werden soll. Du kannst dies jederzeit in den Einstellungen ändern.",
-    "starred-repos-only": "Nur mit Stern markierte Repositories",
-    "sync-all-your-starred-repositories-default-same": "Alle deine auf GitHub mit Stern markierten Repositories importieren.",
-    "starred-repos-lists": "Markierte Repositories und GitHub Lists",
-    "also-fetch-your-lists-and-categorize-by-tags-unl": "Deine markierten Repositories zusammen mit deinen GitHub Lists als Kategorien und Tags importieren.",
     "close": "Schließen"
   },
   "updateChecker": {

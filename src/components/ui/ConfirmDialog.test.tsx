@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { ConfirmDialog } from './ConfirmDialog';
 
 describe('ConfirmDialog', () => {
-  it('renders danger severity with red icon badge, solid destructive confirm button, and break-words typography', () => {
+  it('renders danger severity with red icon badge, solid destructive confirm button, and wrap-break-word typography', () => {
     render(
       <ConfirmDialog
         isOpen
@@ -26,7 +26,7 @@ describe('ConfirmDialog', () => {
     expect(icon?.parentElement).toHaveClass('bg-destructive-tint');
 
     const description = screen.getByText('This will permanently delete owner/repository-name.');
-    expect(description).toHaveClass('break-words');
+    expect(description).toHaveClass('wrap-break-word');
     expect(description).not.toHaveClass('break-all');
 
     const confirmButton = screen.getByRole('button', { name: 'Delete permanently' });

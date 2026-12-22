@@ -1055,7 +1055,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
           <SortByDropdown
             value={searchFilters.sortBy}
             onChange={(value) => setSearchFilters({ sortBy: value })}
-            triggerClassName="!h-9 !min-h-9 max-w-[144px]"
+            triggerClassName="h-9! min-h-9! max-w-[144px]"
           />
           <Tooltip>
             <TooltipTrigger asChild>
@@ -1236,7 +1236,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   );
 
   return (
-    <div className={isMobile ? 'flex flex-col gap-1.5' : 'ui-toolbar app-command-panel !mb-3'}>
+    <div className={isMobile ? 'flex flex-col gap-1.5' : 'ui-toolbar app-command-panel mb-3!'}>
       {isMobile ? mobileToolbar : (
       <>
       {/* Search Input */}
@@ -1340,7 +1340,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                 <CircleAlert className="size-4" aria-hidden="true" />
               </Button>
             </TooltipTrigger>
-            <TooltipContent side="bottom" align="end" className="w-80 max-w-xs whitespace-normal break-words text-left">
+            <TooltipContent side="bottom" align="end" className="w-80 max-w-xs whitespace-normal wrap-break-word text-left">
               <p className="mb-1 font-medium text-foreground">{t('searchBar.about-ai-search-2')}</p>
               <p className="leading-relaxed text-secondary">
                 {activeAIConfig ? t('searchBar.ai-semantic-search-mode-uses-configured-ai-servi') : t('searchBar.fallback-mode-basic-text-search-with-default-sor')}

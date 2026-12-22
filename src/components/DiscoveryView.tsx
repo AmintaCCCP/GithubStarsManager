@@ -484,7 +484,6 @@ export const DiscoveryView: React.FC = React.memo(() => {
     discoveryHydrationState,
     selectedDiscoveryChannel,
     setSelectedDiscoveryChannel,
-    setDiscoveryScrollPosition,
     analysisProgress,
     discoveryPlatform,
     setDiscoveryPlatform,
@@ -861,7 +860,6 @@ export const DiscoveryView: React.FC = React.memo(() => {
           }
           const scrollTop = window.scrollY;
           discoveryScrollPositionsRef.current[selectedDiscoveryChannel] = scrollTop;
-          setDiscoveryScrollPosition(selectedDiscoveryChannel, scrollTop);
           setSelectedDiscoveryChannel(channel);
         }}
         language={language}
@@ -886,7 +884,6 @@ export const DiscoveryView: React.FC = React.memo(() => {
               }
               const scrollTop = window.scrollY;
               discoveryScrollPositionsRef.current[selectedDiscoveryChannel] = scrollTop;
-              setDiscoveryScrollPosition(selectedDiscoveryChannel, scrollTop);
               setSelectedDiscoveryChannel(channel);
             }}
             onRefreshAll={refreshAll}
@@ -996,7 +993,7 @@ export const DiscoveryView: React.FC = React.memo(() => {
                     aria-pressed={weeklyOnlyCollected}
                     className={`inline-flex h-control items-center gap-1.5 rounded-full border px-2.5 text-label font-medium transition-[background-color,color,border-color] duration-micro ease-out-subtle hover:duration-instant ${
                       weeklyOnlyCollected
-                        ? 'border-[var(--accent-tint-strong)] bg-accent-tint text-accent-text'
+                        ? 'border-(--accent-tint-strong) bg-accent-tint text-accent-text'
                         : 'border-default bg-transparent text-secondary hover:bg-fill-hover hover:text-foreground'
                     }`}
                     title={t('discoveryView.only-show-submissions-included-in-the-weekly-iss')}

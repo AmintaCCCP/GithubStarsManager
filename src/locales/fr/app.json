@@ -517,12 +517,6 @@
     "sorted-by-default-rules": "Trier par règles par défaut"
   },
   "syncModeChoiceModal": {
-    "choose-sync-scope": "Choisir la portée de synchronisation",
-    "what-should-be-synced-you-can-change-this-anytim": "Choisissez ce que vous souhaitez importer depuis GitHub pour commencer. Vous pourrez le modifier à tout moment dans les Paramètres.",
-    "starred-repos-only": "Dépôts suivis par étoile uniquement",
-    "sync-all-your-starred-repositories-default-same": "Importer tous vos dépôts GitHub mis en favoris.",
-    "starred-repos-lists": "Dépôts mis en favoris et GitHub Lists",
-    "also-fetch-your-lists-and-categorize-by-tags-unl": "Importer vos dépôts mis en favoris ainsi que vos GitHub Lists sous forme de catégories et d’étiquettes.",
     "close": "Fermer"
   },
   "updateChecker": {

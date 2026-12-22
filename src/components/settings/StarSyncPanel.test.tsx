@@ -31,7 +31,6 @@ describe('StarSyncPanel 推送入口', () => {
     Object.assign(mocks.state, {
       syncMode: 'stars',
       setSyncMode: vi.fn(),
-      setSyncModeConfigured: vi.fn(),
       listsPush: { isRunning: false, total: 0, done: 0 },
       customCategories: [],
       hiddenDefaultCategoryIds: [],

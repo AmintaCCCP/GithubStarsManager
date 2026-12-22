@@ -390,11 +390,11 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.m
                     </button>
                   </PopoverTrigger>
                 </TooltipTrigger>
-                <TooltipContent side="top" align="start" className="max-w-lg whitespace-pre-wrap break-words">
+                <TooltipContent side="top" align="start" className="max-w-lg whitespace-pre-wrap wrap-break-word">
                   {displayDescription}
                 </TooltipContent>
               </Tooltip>
-              <PopoverContent side="top" align="start" className="max-w-lg whitespace-pre-wrap break-words" onClick={(event) => event.stopPropagation()}>
+              <PopoverContent side="top" align="start" className="max-w-lg whitespace-pre-wrap wrap-break-word" onClick={(event) => event.stopPropagation()}>
                 {displayDescription}
               </PopoverContent>
             </Popover>
@@ -424,11 +424,11 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.m
                     </button>
                   </PopoverTrigger>
                 </TooltipTrigger>
-                <TooltipContent side="top" align="start" className="max-w-lg whitespace-pre-wrap break-words">
+                <TooltipContent side="top" align="start" className="max-w-lg whitespace-pre-wrap wrap-break-word">
                   {repo.ai_summary}
                 </TooltipContent>
               </Tooltip>
-              <PopoverContent side="top" align="start" className="max-w-lg whitespace-pre-wrap break-words" onClick={(event) => event.stopPropagation()}>
+              <PopoverContent side="top" align="start" className="max-w-lg whitespace-pre-wrap wrap-break-word" onClick={(event) => event.stopPropagation()}>
                 {repo.ai_summary}
               </PopoverContent>
             </Popover>

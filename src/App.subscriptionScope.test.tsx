@@ -44,7 +44,6 @@ vi.mock('./components/BackToTop', () => ({
 }));
 
 vi.mock('./components/DebugModeIndicator', () => ({ DebugModeIndicator: () => null }));
-vi.mock('./components/SyncModeChoiceModal', () => ({ SyncModeChoiceModal: () => null }));
 vi.mock('./components/ListsPushIndicator', () => ({ ListsPushIndicator: () => null }));
 vi.mock('./components/PluginPageHost', () => ({ PluginPageHost: () => null }));
 vi.mock('./components/DeepLinkHost', () => ({ DeepLinkHost: () => null }));

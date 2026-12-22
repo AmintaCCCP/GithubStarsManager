@@ -65,7 +65,6 @@ const storeState = {
   language: 'zh' as const,
   updateRepository: vi.fn(),
   isSidebarCollapsed: false,
-  setSidebarCollapsed: vi.fn(),
 };
 
 const mockUseAppStore = vi.mocked(useAppStore);

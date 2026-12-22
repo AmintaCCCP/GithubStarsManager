@@ -93,7 +93,7 @@ export const BackToTop: React.FC = () => {
           : 'opacity-0 translate-y-3 pointer-events-none'
         }
         ${isBouncing ? 'animate-bounce-twice' : ''}
-        bottom-[var(--app-back-to-top-bottom)]
+        bottom-(--app-back-to-top-bottom)
         right-4 sm:right-6
       `}
       aria-label={t('backToTop.back-to-top')}
