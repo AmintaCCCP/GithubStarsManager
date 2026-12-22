@@ -37,7 +37,16 @@ describe('classifyError', () => {
     [Object.assign(new Error('Unauthorized'), { status: 401 }), 'auth'],
     [new Error('HTTP 403 Forbidden: bad credentials'), 'auth'],
     [Object.assign(new Error('Too Many Requests'), { status: 429 }), 'rate_limit'],
+    [Object.assign(new Error('API rate limit exceeded'), { status: 403 }), 'rate_limit'],
+    [Object.assign(new Error('You have exceeded a secondary rate limit'), { status: 403 }), 'rate_limit'],
+    [Object.assign(new Error('Abuse detection mechanism triggered'), { status: 403 }), 'rate_limit'],
+    [Object.assign(new Error('Forbidden'), { status: 403, code: 'RATE_LIMITED' }), 'rate_limit'],
+    [Object.assign(new Error('Forbidden'), { status: 403 }), 'auth'],
     [new Error('API rate limit exceeded'), 'rate_limit'],
+    [Object.assign(new Error('Internal Server Error'), { status: 500 }), 'network'],
+    [Object.assign(new Error('Bad Gateway'), { status: 502 }), 'network'],
+    [new Error('AI upstream failed with HTTP 500'), 'network'],
+    [new Error('HTTP 504 Gateway Timeout'), 'timeout'],
     [Object.assign(new Error('Not Found'), { status: 404 }), 'not_found'],
     [{ code: 'MANIFEST_INVALID', message: 'bad manifest' }, 'plugin'],
     [new Error('QuotaExceededError: IndexedDB storage full'), 'storage'],
@@ -107,5 +116,16 @@ describe('toUserFacingError', () => {
     const fallback = 'Custom contextual fallback';
     expect(toUserFacingError(new Error('weird unknown error'), 'en', { fallback })).toBe(fallback);
     expect(toUserFacingError(new Error('Request timed out'), 'en', { fallback })).not.toBe(fallback);
+  });
+
+  it('prefers contextual fallback over domain: plugin for unknown errors, and falls back to plugin category when no fallback is provided', () => {
+    const fallback = 'Marketplace refresh failed';
+    const unknownError = new Error('Opaque failure without keywords');
+    const pluginCategoryMessage = toUserFacingError({ code: 'MANIFEST_INVALID', message: 'bad manifest' }, 'en');
+
+    expect(toUserFacingError(unknownError, 'en', { domain: 'plugin', fallback })).toBe(fallback);
+    expect(toUserFacingError(unknownError, 'en', { domain: 'plugin' })).toBe(pluginCategoryMessage);
+    expect(toUserFacingError(new Error('Failed to fetch'), 'en', { domain: 'plugin', fallback })).not.toBe(fallback);
+    expect(toUserFacingError(new Error('Failed to fetch'), 'en', { domain: 'plugin' })).not.toBe(pluginCategoryMessage);
   });
 });

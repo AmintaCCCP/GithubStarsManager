@@ -46,7 +46,8 @@ vi.mock('./ScrollToBottom', () => ({ ScrollToBottom: () => null }));
 vi.mock('./XTweetSettingsModal', () => ({ XTweetSettingsModal: () => null }));
 vi.mock('./TelegramSettingsModal', () => ({ TelegramSettingsModal: () => null }));
 vi.mock('../hooks/useDialog', () => ({
-  useDialog: () => ({ toast: vi.fn(), confirm: vi.fn() }),
+  useDialog: () => ({ toast: vi.fn(), toastUndo: vi.fn(), confirm: vi.fn() }),
+  useOptionalDialog: () => ({ toast: vi.fn(), toastUndo: vi.fn(), confirm: vi.fn() }),
 }));
 
 const weeklyChannels: DiscoveryChannel[] = [

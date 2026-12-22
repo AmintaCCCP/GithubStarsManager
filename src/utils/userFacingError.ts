@@ -147,18 +147,23 @@ export function classifyError(error: unknown, options?: { domain?: 'default' | '
   const lowerName = name.toLowerCase();
   const combined = `${code} ${name} ${message}`;
 
+  const isRateLimitSignal =
+    upperCode.includes('RATE_LIMIT')
+    || upperCode === 'TOO_MANY_REQUESTS'
+    || /rate[\s_-]*limit|too many requests|\b429\b|secondary rate limit|abuse detection/i.test(combined);
+
   // 1. Explicit status codes
   if (status === 408 || status === 504) return 'timeout';
-  if (status === 429) return 'rate_limit';
+  if (status === 429 || (status === 403 && isRateLimitSignal)) return 'rate_limit';
   if (status === 401 || status === 403) return 'auth';
   if (status === 404) return 'not_found';
-  if (status === 502 || status === 503) return 'network';
+  if (status !== null && status >= 500 && status < 600) return 'network';
 
   // 2. Structured codes and DOM/Storage error names
   if (upperCode === 'GATEWAY_TIMEOUT' || upperCode === 'ETIMEDOUT' || upperCode === 'ECONNABORTED' || upperCode.endsWith('TIMEOUT') || lowerName === 'timeouterror') {
     return 'timeout';
   }
-  if (upperCode.includes('RATE_LIMIT') || upperCode === 'TOO_MANY_REQUESTS') {
+  if (upperCode.includes('RATE_LIMIT') || upperCode === 'TOO_MANY_REQUESTS' || (upperCode === 'FORBIDDEN' && isRateLimitSignal)) {
     return 'rate_limit';
   }
   if (
@@ -227,7 +232,7 @@ export function classifyError(error: unknown, options?: { domain?: 'default' | '
   if (/\b404\b|not found|does not exist|enoent/i.test(combined)) {
     return 'not_found';
   }
-  if (/failed to fetch|network\s*error|networkerror|load failed|fetch failed|econnrefused|econnreset|enotfound|err_network|err_connection|err_internet|err_name_not_resolved|offline|dns|socket|bad gateway|service unavailable|temporarily unavailable|do_request_failed|upstream|\b(?:502|503)\b/i.test(combined)) {
+  if (/failed to fetch|network\s*error|networkerror|load failed|fetch failed|econnrefused|econnreset|enotfound|err_network|err_connection|err_internet|err_name_not_resolved|offline|dns|socket|bad gateway|service unavailable|temporarily unavailable|do_request_failed|upstream|\b5\d\d\b/i.test(combined)) {
     return 'network';
   }
   if (options?.domain === 'plugin' || /\bplugin\b|marketplace|manifest/i.test(combined)) {
@@ -302,9 +307,14 @@ function resolveWithTranslator(
     }
   }
 
-  const category = classifyError(error, { domain: options?.domain });
-  if (category === 'unknown' && options?.fallback) {
-    return options.fallback;
+  const category = classifyError(error);
+  if (category === 'unknown') {
+    if (options?.fallback) {
+      return options.fallback;
+    }
+    if (options?.domain === 'plugin') {
+      return translateCategory(t, 'plugin');
+    }
   }
   return translateCategory(t, category);
 }

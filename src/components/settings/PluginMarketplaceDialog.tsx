@@ -416,7 +416,7 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
         {entry.status === 'error' && entry.error && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-subtle bg-destructive-tint px-3.5 py-2 text-label-sm text-destructive">
             <span className="min-w-0 break-all">
-              {t('pluginSettingsPanel.marketplace-source-error')}{resolveError(entry.error)}
+              {t('pluginSettingsPanel.marketplace-source-error')}{resolveError(entry.error, { domain: 'plugin' })}
             </span>
             <Button type="button" variant="outline" size="sm" disabled={loading} onClick={() => void refresh(entry.source.id)}>
               {t('pluginSettingsPanel.marketplace-retry')}
