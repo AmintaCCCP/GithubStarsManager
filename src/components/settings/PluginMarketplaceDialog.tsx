@@ -3,12 +3,10 @@ import { TriangleAlert, LoaderCircle, Package, RefreshCw, Search, Settings2, Sto
 import { TranslateFn } from '../../i18n/useT';
 import { useDialog } from '../../hooks/useDialog';
 import { pluginRegistry } from '../../plugins/pluginRegistry';
-import { buildPluginEnablePrompt } from '../../plugins/pluginEnablePrompt';
 import { pluginMarketplaceService } from '../../services/pluginMarketplaceService';
 import { pluginRegistryService, type PluginRegistry } from '../../services/pluginRegistryService';
 import { SUPPORTED_API_VERSIONS, comparePluginVersions, findPluginRemoval } from '../../utils/pluginRegistryStatus';
 import type {
-  InstalledPlugin,
   MarketplacePluginEntry,
   MarketplaceState,
   MarketplaceSourceEntry,
@@ -23,6 +21,7 @@ import { Switch } from '../ui/switch';
 import { PluginSourcesDialog } from './PluginSourcesDialog';
 import { PluginUninstallDialog } from './PluginUninstallDialog';
 import { SettingsCard, SettingsDivider } from './SettingsPrimitives';
+import { usePluginLifecycleActions } from './usePluginLifecycleActions';
 
 interface PluginMarketplaceDialogProps {
   isOpen: boolean;
@@ -53,7 +52,15 @@ const describeMarketplaceError = (t: TranslateFn, error: PluginError): string =>
  * "管理插件源"打开二级弹窗。官方注册表的撤销/拉黑状态在这里叠加显示。
  */
 export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = ({ isOpen, onClose, t }) => {
-  const { confirm, toast } = useDialog();
+  const { toast } = useDialog();
+  const {
+    busyPluginId,
+    uninstallTarget,
+    setUninstallTarget,
+    enable,
+    disable,
+    confirmUninstall,
+  } = usePluginLifecycleActions(t);
   const snapshot = useSyncExternalStore(
     pluginRegistry.subscribe,
     pluginRegistry.getSnapshot,
@@ -65,9 +72,7 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
   const [sourcesOpen, setSourcesOpen] = useState(false);
-  const [uninstallTarget, setUninstallTarget] = useState<InstalledPlugin | null>(null);
   const [busyInstallKey, setBusyInstallKey] = useState<string | null>(null);
-  const [busyPluginId, setBusyPluginId] = useState<string | null>(null);
   const [officialRegistry, setOfficialRegistry] = useState<PluginRegistry | null>(null);
   /** 并发刷新计数：归零才清除 loading/initializing。 */
   const pendingRefreshCount = useRef(0);
@@ -160,63 +165,6 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
     || plugin.manifest.name.toLowerCase().includes(query)
     || plugin.manifest.id.toLowerCase().includes(query)
     || (plugin.manifest.description ?? '').toLowerCase().includes(query), [query]);
-
-  const enable = async (installed: InstalledPlugin) => {
-    // 以本地已安装版本的 manifest 为准：目录里的版本可能更新，权限集不一定相同，
-    // 而 pluginManager.enable 要求与已安装 manifest 的权限完全一致。
-    const prompt = buildPluginEnablePrompt(t, installed.manifest);
-    const approved = await confirm(prompt.title, prompt.message, { confirmText: prompt.confirmText, type: 'warning' });
-    if (!approved) return;
-    setBusyPluginId(installed.manifest.id);
-    try {
-      const result = await pluginRegistry.enable(installed.manifest.id, installed.manifest.permissions);
-      if (!result.success) toast(result.error.message, 'error');
-      else toast(t('pluginSettingsPanel.plugin-enabled'), 'success');
-    } catch (error) {
-      toast(error instanceof Error ? error.message : t('pluginSettingsPanel.failed-to-enable-plugin'), 'error');
-    } finally {
-      setBusyPluginId(null);
-    }
-  };
-
-  const disable = async (pluginId: string) => {
-    setBusyPluginId(pluginId);
-    try {
-      const result = await pluginRegistry.disable(pluginId);
-      if (!result.success) toast(result.error.message, 'error');
-    } catch (error) {
-      toast(error instanceof Error ? error.message : t('pluginSettingsPanel.failed-to-disable-plugin'), 'error');
-    } finally {
-      setBusyPluginId(null);
-    }
-  };
-
-  const uninstall = async (removePluginData: boolean) => {
-    const target = uninstallTarget;
-    setUninstallTarget(null);
-    if (!target) return;
-    setBusyPluginId(target.manifest.id);
-    let result;
-    try {
-      result = await pluginRegistry.uninstall(target.manifest.id, removePluginData);
-    } catch (error) {
-      toast(error instanceof Error ? error.message : t('pluginSettingsPanel.plugin-uninstall-failed'), 'error');
-      return;
-    } finally {
-      setBusyPluginId(null);
-    }
-    if (!result.success) {
-      toast(result.error.message, 'error');
-      return;
-    }
-    if (removePluginData && result.dataRemoved === false) {
-      toast(t('pluginSettingsPanel.plugin-uninstalled-but-some-data-could-not-be-de'), 'warning');
-      return;
-    }
-    toast(removePluginData
-      ? t('pluginSettingsPanel.plugin-uninstalled-and-its-data-was-deleted')
-      : t('pluginSettingsPanel.plugin-uninstalled-its-data-was-kept'), 'success');
-  };
 
   const install = async (sourceId: string, plugin: MarketplacePluginEntry, replace: boolean) => {
     const key = `${sourceId}:${plugin.directoryName}`;
@@ -577,7 +525,7 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
         target={uninstallTarget}
         t={t}
         onClose={() => setUninstallTarget(null)}
-        onUninstall={(removePluginData) => void uninstall(removePluginData)}
+        onUninstall={(removePluginData) => void confirmUninstall(removePluginData)}
       />
     </>
   );
