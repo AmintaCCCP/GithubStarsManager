@@ -333,7 +333,7 @@ const RepositoriesView = React.memo(({
       >
         <div
           className={`my-2 w-[2px] rounded-full transition-colors duration-micro ease-out-subtle ${
-            isResizingSidebar ? 'bg-accent-solid/70' : 'bg-transparent group-hover:bg-border-alpha-strong group-focus-visible:bg-border-alpha-strong'
+            isResizingSidebar ? 'bg-accent-solid/70' : 'bg-transparent group-hover:bg-border-strong group-focus-visible:bg-border-strong'
           }`}
         />
       </div>

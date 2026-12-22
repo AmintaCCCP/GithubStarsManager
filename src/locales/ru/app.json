@@ -475,7 +475,10 @@
     "search-results": "Результаты поиска",
     "no-search-results": "Подходящие настройки не найдены",
     "select-section": "Выбрать раздел настроек",
-    "back-to-view": "Назад к {{view}}"
+    "back-to-view": "Назад к {{view}}",
+    "save-and-leave": "Сохранить и выйти",
+    "unsaved-changes-in": "Несохранённые изменения в «{{tab}}»",
+    "unsaved-changes-switch-message": "На этой вкладке есть несохранённые изменения. Сохраните или отмените их перед переходом в «{{target}}»."
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "Просмотр",
@@ -547,7 +550,8 @@
   "useDialog": {
     "close": "закрытие",
     "confirm": "подтверждать",
-    "cancel": "Отмена"
+    "cancel": "Отмена",
+    "undo": "Отменить"
   },
   "modal": {
     "unsaved-changes-title": "Отменить несохранённые изменения?",
@@ -703,7 +707,11 @@
     "clear-discovery-analysis-cache-title": "Очистить кэш ИИ-анализа обнаружения",
     "clear-discovery-analysis-cache-desc": "Очистить все кэшированные результаты ИИ-анализа репозиториев со страницы обнаружения?",
     "discovery-analysis-cache-cleared": "Кэш ИИ-анализа обнаружения очищен",
-    "clear-cache-failed": "Не удалось очистить кэш, повторите попытку"
+    "clear-cache-failed": "Не удалось очистить кэш, повторите попытку",
+    "enter-configuration-name": "Введите название конфигурации",
+    "enter-api-endpoint": "Введите адрес API",
+    "enter-api-key-required": "Введите API-ключ",
+    "enter-model-name": "Введите название модели"
   },
   "backendPanel": {
     "auto": "разумный",
@@ -1067,7 +1075,10 @@
     "event-store": "Хранилище данных",
     "event-app": "Приложение",
     "event-error": "Ошибка",
-    "event-other": "Другое"
+    "event-other": "Другое",
+    "clear-logs-title": "Очистить журналы диагностики",
+    "clear-logs-desc": "Это безвозвратно очистит журналы диагностики в выбранной области. Это действие нельзя отменить.",
+    "clear-logs-confirm": "Очистить журналы"
   },
   "generalPanel": {
     "general-settings": "Общие настройки",
@@ -1662,7 +1673,8 @@
     "dismiss": "Закрыть",
     "switch-account-failed": "Не удалось переключить аккаунт. Повторите попытку.",
     "remove-account-failed": "Не удалось удалить аккаунт. Повторите попытку.",
-    "reload-failed": "Не удалось перезагрузить рабочую область. Повторите попытку."
+    "reload-failed": "Не удалось перезагрузить рабочую область. Повторите попытку.",
+    "remove-account-confirm-action": "Удалить аккаунт"
   },
   "appShell": {
     "loading": "Загрузка…",

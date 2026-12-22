@@ -1,9 +1,20 @@
 import * as React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
+import { useKeepAliveViewActive } from '../../hooks/useKeepAliveViewActive';
 import { cn } from '../../lib/utils';
 
-const Dialog = DialogPrimitive.Root;
+const Dialog = ({
+  open,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Root>) => {
+  const isViewActive = useKeepAliveViewActive();
+  const effectiveOpen = open === undefined ? undefined : open && isViewActive;
+
+  return <DialogPrimitive.Root open={effectiveOpen} {...props} />;
+};
+Dialog.displayName = DialogPrimitive.Root.displayName;
+
 const DialogTrigger = DialogPrimitive.Trigger;
 const DialogPortal = DialogPrimitive.Portal;
 const DialogClose = DialogPrimitive.Close;
@@ -24,6 +35,7 @@ const DialogContent = ({
   closeLabel = 'Close',
   fullscreen = false,
   onOverlayPointerDown,
+  onCloseAutoFocus,
   ref,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
@@ -31,30 +43,47 @@ const DialogContent = ({
   closeLabel?: string;
   fullscreen?: boolean;
   onOverlayPointerDown?: React.PointerEventHandler<HTMLDivElement>;
-}) => (
-  <DialogPortal>
-    <DialogOverlay onPointerDown={onOverlayPointerDown} />
-    <DialogPrimitive.Content
-      ref={ref}
-      className={cn(
-        'app-dialog-content fixed z-modal overflow-y-auto bg-floating text-foreground shadow-elev-3 outline-none',
-        fullscreen
-          ? 'app-dialog-fullscreen'
-          : 'motion-dialog left-1/2 top-1/2 grid max-h-[85vh] w-[calc(100%_-_2rem)] -translate-x-1/2 -translate-y-1/2 rounded-xl p-5',
-        className,
-      )}
-      {...props}
-    >
-      {children}
-      {showClose && (
-        <DialogPrimitive.Close className="app-dialog-close motion-press inline-grid size-control place-items-center rounded-md text-secondary hover:bg-fill-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
-          <X className="size-4" />
-          <span className="sr-only">{closeLabel}</span>
-        </DialogPrimitive.Close>
-      )}
-    </DialogPrimitive.Content>
-  </DialogPortal>
-);
+}) => {
+  const isViewActive = useKeepAliveViewActive();
+  const isViewActiveRef = React.useRef(isViewActive);
+  React.useLayoutEffect(() => {
+    isViewActiveRef.current = isViewActive;
+  }, [isViewActive]);
+
+  const handleCloseAutoFocus: React.ComponentProps<typeof DialogPrimitive.Content>['onCloseAutoFocus'] = (event) => {
+    if (!isViewActiveRef.current) {
+      event.preventDefault();
+      return;
+    }
+    onCloseAutoFocus?.(event);
+  };
+
+  return (
+    <DialogPortal>
+      <DialogOverlay onPointerDown={onOverlayPointerDown} />
+      <DialogPrimitive.Content
+        ref={ref}
+        className={cn(
+          'app-dialog-content fixed z-modal overflow-y-auto bg-floating text-foreground shadow-elev-3 outline-none',
+          fullscreen
+            ? 'app-dialog-fullscreen'
+            : 'motion-dialog left-1/2 top-1/2 grid max-h-[85vh] w-[calc(100%_-_2rem)] -translate-x-1/2 -translate-y-1/2 rounded-xl p-5',
+          className,
+        )}
+        onCloseAutoFocus={handleCloseAutoFocus}
+        {...props}
+      >
+        {children}
+        {showClose && (
+          <DialogPrimitive.Close className="app-dialog-close motion-press inline-grid size-control place-items-center rounded-md text-secondary hover:bg-fill-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+            <X className="size-4" />
+            <span className="sr-only">{closeLabel}</span>
+          </DialogPrimitive.Close>
+        )}
+      </DialogPrimitive.Content>
+    </DialogPortal>
+  );
+};
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
 const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (

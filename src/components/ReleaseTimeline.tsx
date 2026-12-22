@@ -6,6 +6,7 @@ import { PaginationBar } from './ui/PaginationBar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Switch } from './ui/switch';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from './ui/sheet';
+import { TimelineCardSkeletonList } from './ui/skeleton';
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -1490,6 +1491,9 @@ export const ReleaseTimeline: React.FC = () => {
               </>
             )}
             <div className={isMobile ? 'px-3 pt-2.5 pb-4' : undefined}>
+            {releaseIsRefreshing ? (
+              <TimelineCardSkeletonList label={t('releaseTimeline.refreshing')} />
+            ) : (
             <div className="ui-empty-state app-empty-state border-0 bg-paper shadow-elev-0">
               <Package className="size-10 stroke-[1.5] text-tertiary" aria-hidden="true" />
               <div className="app-empty-copy">
@@ -1533,6 +1537,7 @@ export const ReleaseTimeline: React.FC = () => {
                 </>
               )}
             </div>
+            )}
             </div>
           </div>
         </div>
@@ -1643,7 +1648,9 @@ export const ReleaseTimeline: React.FC = () => {
 
        {/* Releases List */}
        <div className="app-flat-list app-release-list">
-         {visibleResultCount === 0 ? (
+         {visibleResultCount === 0 && releaseIsRefreshing ? (
+           <TimelineCardSkeletonList label={t('releaseTimeline.refreshing')} />
+         ) : visibleResultCount === 0 ? (
            <div className="ui-empty-state app-empty-state border-0">
             <Package className="size-10 stroke-[1.5] text-tertiary" aria-hidden="true" />
             <div className="app-empty-copy">

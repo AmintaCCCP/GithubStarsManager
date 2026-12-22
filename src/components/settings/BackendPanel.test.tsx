@@ -124,4 +124,30 @@ describe('BackendPanel token synchronization', () => {
     expect(mocks.syncLocalGitHubTokenToBackend).not.toHaveBeenCalled();
     expect(screen.getByText('Not Connected')).toBeTruthy();
   });
+
+  it('displays an inline field error and focuses the URL input on invalid backend URL', async () => {
+    mocks.backend.checkHealth.mockResolvedValue(null);
+    render(<BackendPanel t={t} />);
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    const urlInput = screen.getByLabelText(/Backend URL/i);
+    fireEvent.change(urlInput, { target: { value: 'http://127.example.com' } });
+    fireEvent.click(screen.getByText('Test Connection'));
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(urlInput).toHaveAttribute('aria-invalid', 'true');
+    expect(document.activeElement).toBe(urlInput);
+    expect(mocks.toast).not.toHaveBeenCalled();
+
+    fireEvent.change(urlInput, { target: { value: 'https://valid.example.com' } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(urlInput).not.toHaveAttribute('aria-invalid', 'true');
+  });
 });

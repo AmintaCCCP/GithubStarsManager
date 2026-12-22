@@ -1,18 +1,11 @@
-import React, { useState } from 'react';
-import { Eye, EyeOff, LoaderCircle, UserPlus } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Eye, EyeOff, LoaderCircle } from 'lucide-react';
 import { useT } from '../i18n/useT';
 import { DUPLICATE_ACCOUNT_ERROR } from '../hooks/useAccountProfiles';
 import { Button } from './ui/button';
 import { Checkbox } from './ui/checkbox';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from './ui/dialog';
 import { Input } from './ui/input';
+import { Modal } from './Modal';
 
 interface AddAccountModalProps {
   open: boolean;
@@ -32,16 +25,25 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleOpenChange = (nextOpen: boolean) => {
-    if (submitting) return;
-    if (!nextOpen) {
+  useEffect(() => {
+    if (!open) {
       setToken('');
       setShowToken(false);
       setCopySettings(true);
       setError(null);
     }
-    onOpenChange(nextOpen);
+  }, [open]);
+
+  const handleClose = () => {
+    if (submitting) return;
+    setToken('');
+    setShowToken(false);
+    setCopySettings(true);
+    setError(null);
+    onOpenChange(false);
   };
+
+  const hasUnsavedChanges = token.trim().length > 0 || !copySettings;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -74,19 +76,20 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <UserPlus className="size-4 text-secondary" />
-            {t('accountSwitcher.add-account-title')}
-          </DialogTitle>
-          <DialogDescription>
-            {t('accountSwitcher.add-account-description')}
-          </DialogDescription>
-        </DialogHeader>
-
+    <Modal
+      isOpen={open}
+      onClose={handleClose}
+      title={t('accountSwitcher.add-account-title')}
+      maxWidth="sm:max-w-md"
+      hasUnsavedChanges={hasUnsavedChanges}
+      closeDisabled={submitting}
+    >
+      {({ requestClose }) => (
         <form onSubmit={handleSubmit} className="space-y-4">
+          <p className="text-label text-secondary">
+            {t('accountSwitcher.add-account-description')}
+          </p>
+
           <div className="space-y-1.5">
             <label htmlFor="add-account-pat" className="text-label font-medium text-foreground">
               {t('accountSwitcher.github-pat-label')}
@@ -141,11 +144,11 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
             </p>
           )}
 
-          <DialogFooter>
+          <div className="flex justify-end gap-2 pt-2">
             <Button
               type="button"
               variant="outline"
-              onClick={() => handleOpenChange(false)}
+              onClick={requestClose}
               disabled={submitting}
             >
               {t('accountSwitcher.cancel')}
@@ -154,9 +157,9 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
               {submitting && <LoaderCircle className="mr-1.5 size-4 animate-spin" />}
               {t('accountSwitcher.add-and-switch')}
             </Button>
-          </DialogFooter>
+          </div>
         </form>
-      </DialogContent>
-    </Dialog>
+      )}
+    </Modal>
   );
 };

@@ -168,7 +168,7 @@ describe('AIConfigPanel checkbox controls', () => {
       expect(dialogMocks.confirm).toHaveBeenCalledWith(
         'aIConfigPanel.clear-release-summary-cache-title',
         'aIConfigPanel.clear-release-summary-cache-desc',
-        expect.objectContaining({ type: 'warning' }),
+        expect.objectContaining({ type: 'danger', confirmText: 'aIConfigPanel.clear-cache' }),
       );
       expect(cacheStorageMocks.releaseClearAll).toHaveBeenCalledTimes(1);
       expect(dialogMocks.toast).toHaveBeenCalledWith('aIConfigPanel.release-summary-cache-cleared', 'success');
@@ -185,7 +185,7 @@ describe('AIConfigPanel checkbox controls', () => {
       expect(dialogMocks.confirm).toHaveBeenCalledWith(
         'aIConfigPanel.clear-discovery-analysis-cache-title',
         'aIConfigPanel.clear-discovery-analysis-cache-desc',
-        expect.objectContaining({ type: 'warning' }),
+        expect.objectContaining({ type: 'danger', confirmText: 'aIConfigPanel.clear-cache' }),
       );
       expect(dialogMocks.toast).toHaveBeenCalledWith('aIConfigPanel.clear-cache-failed', 'error');
     });
@@ -231,5 +231,34 @@ describe('AIConfigPanel checkbox controls', () => {
     const retentionTriggers = screen.getAllByRole('combobox', { name: 'aIConfigPanel.cache-retention' });
     expect(retentionTriggers[0]).toHaveTextContent('aIConfigPanel.cache-retention-7-days');
     expect(retentionTriggers[1]).toHaveTextContent('aIConfigPanel.cache-retention-30-days');
+  });
+
+  it('shows persistent inline errors on empty AI config submit, focuses first invalid field, and clears each error on edit', async () => {
+    const user = userEvent.setup();
+    render(<AIConfigPanel t={t} />);
+
+    await user.click(screen.getByRole('button', { name: /aIConfigPanel.add-ai-config/ }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    // Base URL defaults to OpenAI endpoint, so name, apiKey, and model are empty
+    await user.click(screen.getByRole('button', { name: 'aIConfigPanel.save' }));
+
+    const nameInput = screen.getByLabelText(/aIConfigPanel.configuration-name/);
+    const apiKeyInput = screen.getByLabelText(/aIConfigPanel.api-key/);
+    const modelInput = screen.getByLabelText(/aIConfigPanel.model-name/);
+
+    expect(screen.getByText('aIConfigPanel.enter-configuration-name')).toHaveAttribute('role', 'alert');
+    expect(screen.getByText('aIConfigPanel.enter-api-key-required')).toHaveAttribute('role', 'alert');
+    expect(screen.getByText('aIConfigPanel.enter-model-name')).toHaveAttribute('role', 'alert');
+    expect(nameInput).toHaveAttribute('aria-invalid', 'true');
+    expect(apiKeyInput).toHaveAttribute('aria-invalid', 'true');
+    expect(modelInput).toHaveAttribute('aria-invalid', 'true');
+    expect(document.activeElement).toBe(nameInput);
+    expect(dialogMocks.toast).not.toHaveBeenCalled();
+
+    await user.type(nameInput, 'OpenAI Prod');
+    expect(screen.queryByText('aIConfigPanel.enter-configuration-name')).not.toBeInTheDocument();
+    expect(nameInput).not.toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('aIConfigPanel.enter-api-key-required')).toBeInTheDocument();
   });
 });

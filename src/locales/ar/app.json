@@ -475,7 +475,10 @@
     "search-results": "نتائج البحث",
     "no-search-results": "لا توجد إعدادات مطابقة",
     "select-section": "اختر قسم الإعدادات",
-    "back-to-view": "العودة إلى {{view}}"
+    "back-to-view": "العودة إلى {{view}}",
+    "save-and-leave": "حفظ ومغادرة",
+    "unsaved-changes-in": "تغييرات غير محفوظة في {{tab}}",
+    "unsaved-changes-switch-message": "لديك تعديلات غير محفوظة في هذا التبويب. احفظها أو تجاهلها قبل الانتقال إلى {{target}}."
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "عرض مستودعات مشابهة لـ ",
@@ -547,7 +550,8 @@
   "useDialog": {
     "close": "إغلاق",
     "confirm": "تأكيد",
-    "cancel": "إلغاء"
+    "cancel": "إلغاء",
+    "undo": "تراجع"
   },
   "modal": {
     "unsaved-changes-title": "هل تريد تجاهل التغييرات غير المحفوظة؟",
@@ -703,7 +707,11 @@
     "clear-discovery-analysis-cache-title": "مسح ذاكرة التخزين المؤقت لتحليل الاكتشاف بالذكاء الاصطناعي",
     "clear-discovery-analysis-cache-desc": "هل تريد مسح جميع تحليلات مستودعات الاكتشاف بالذكاء الاصطناعي المخزّنة مؤقتًا؟",
     "discovery-analysis-cache-cleared": "تم مسح ذاكرة التخزين المؤقت لتحليل الاكتشاف بالذكاء الاصطناعي",
-    "clear-cache-failed": "تعذّر مسح ذاكرة التخزين المؤقت، يرجى المحاولة مرة أخرى."
+    "clear-cache-failed": "تعذّر مسح ذاكرة التخزين المؤقت، يرجى المحاولة مرة أخرى.",
+    "enter-configuration-name": "أدخل اسم الإعداد",
+    "enter-api-endpoint": "أدخل نقطة نهاية واجهة البرمجة",
+    "enter-api-key-required": "أدخل مفتاح واجهة البرمجة",
+    "enter-model-name": "أدخل اسم النموذج"
   },
   "backendPanel": {
     "auto": "تلقائي",
@@ -1067,7 +1075,10 @@
     "event-store": "مخزن البيانات",
     "event-app": "التطبيق",
     "event-error": "خطأ",
-    "event-other": "أخرى"
+    "event-other": "أخرى",
+    "clear-logs-title": "مسح سجلات التشخيص",
+    "clear-logs-desc": "سيؤدي هذا إلى مسح سجلات التشخيص نهائيًا في النطاق المحدد. لا يمكن التراجع عن هذا الإجراء.",
+    "clear-logs-confirm": "مسح السجلات"
   },
   "generalPanel": {
     "general-settings": "الإعدادات العامة",
@@ -1662,7 +1673,8 @@
     "dismiss": "إغلاق",
     "switch-account-failed": "فشل تبديل الحساب. يرجى المحاولة مرة أخرى.",
     "remove-account-failed": "فشلت إزالة الحساب. يرجى المحاولة مرة أخرى.",
-    "reload-failed": "فشل إعادة تحميل مساحة العمل. يرجى المحاولة مرة أخرى."
+    "reload-failed": "فشل إعادة تحميل مساحة العمل. يرجى المحاولة مرة أخرى.",
+    "remove-account-confirm-action": "إزالة الحساب"
   },
   "appShell": {
     "loading": "جارٍ التحميل…",

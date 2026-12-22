@@ -475,7 +475,10 @@
     "search-results": "検索結果",
     "no-search-results": "一致する設定が見つかりません",
     "select-section": "設定セクションを選択",
-    "back-to-view": "{{view}}に戻る"
+    "back-to-view": "{{view}}に戻る",
+    "save-and-leave": "保存して移動",
+    "unsaved-changes-in": "{{tab}}に未保存の変更があります",
+    "unsaved-changes-switch-message": "このタブには未保存の編集があります。{{target}}に切り替える前に保存または破棄してください。"
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "見る",
@@ -547,7 +550,8 @@
   "useDialog": {
     "close": "閉鎖",
     "confirm": "確認する",
-    "cancel": "キャンセル"
+    "cancel": "キャンセル",
+    "undo": "元に戻す"
   },
   "modal": {
     "unsaved-changes-title": "未保存の変更を破棄しますか？",
@@ -703,7 +707,11 @@
     "clear-discovery-analysis-cache-title": "ディスカバリー AI 分析キャッシュをクリア",
     "clear-discovery-analysis-cache-desc": "キャッシュ済みのすべてのディスカバリーページのリポジトリ AI 分析結果をクリアしますか？",
     "discovery-analysis-cache-cleared": "ディスカバリー AI 分析キャッシュをクリアしました",
-    "clear-cache-failed": "キャッシュのクリアに失敗しました。もう一度お試しください"
+    "clear-cache-failed": "キャッシュのクリアに失敗しました。もう一度お試しください",
+    "enter-configuration-name": "設定名を入力してください",
+    "enter-api-endpoint": "API エンドポイントを入力してください",
+    "enter-api-key-required": "API キーを入力してください",
+    "enter-model-name": "モデル名を入力してください"
   },
   "backendPanel": {
     "auto": "知的",
@@ -1067,7 +1075,10 @@
     "event-store": "データストア",
     "event-app": "アプリ",
     "event-error": "エラー",
-    "event-other": "その他"
+    "event-other": "その他",
+    "clear-logs-title": "診断ログを消去",
+    "clear-logs-desc": "選択した範囲の診断ログを完全に消去します。この操作は元に戻せません。",
+    "clear-logs-confirm": "ログを消去"
   },
   "generalPanel": {
     "general-settings": "一般設定",
@@ -1662,7 +1673,8 @@
     "dismiss": "閉じる",
     "switch-account-failed": "アカウントの切り替えに失敗しました。もう一度お試しください。",
     "remove-account-failed": "アカウントの削除に失敗しました。もう一度お試しください。",
-    "reload-failed": "ワークスペースの再読み込みに失敗しました。もう一度お試しください。"
+    "reload-failed": "ワークスペースの再読み込みに失敗しました。もう一度お試しください。",
+    "remove-account-confirm-action": "アカウントを削除"
   },
   "appShell": {
     "loading": "読み込み中…",

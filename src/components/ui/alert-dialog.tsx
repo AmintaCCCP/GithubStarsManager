@@ -1,9 +1,20 @@
 import * as React from 'react';
 import * as AlertDialogPrimitive from '@radix-ui/react-alert-dialog';
+import { useKeepAliveViewActive } from '../../hooks/useKeepAliveViewActive';
 import { cn } from '../../lib/utils';
 import { buttonVariants } from './button-variants';
 
-const AlertDialog = AlertDialogPrimitive.Root;
+const AlertDialog = ({
+  open,
+  ...props
+}: React.ComponentProps<typeof AlertDialogPrimitive.Root>) => {
+  const isViewActive = useKeepAliveViewActive();
+  const effectiveOpen = open === undefined ? undefined : open && isViewActive;
+
+  return <AlertDialogPrimitive.Root open={effectiveOpen} {...props} />;
+};
+AlertDialog.displayName = AlertDialogPrimitive.Root.displayName;
+
 const AlertDialogTrigger = AlertDialogPrimitive.Trigger;
 const AlertDialogPortal = AlertDialogPrimitive.Portal;
 
@@ -25,19 +36,41 @@ const AlertDialogOverlay = ({ className, ref, ...props }: React.ComponentProps<t
 );
 AlertDialogOverlay.displayName = AlertDialogPrimitive.Overlay.displayName;
 
-const AlertDialogContent = ({ className, ref, ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Content>) => (
-  <AlertDialogPortal>
-    <AlertDialogOverlay />
-    <AlertDialogPrimitive.Content
-      ref={ref}
-      className={cn(
-        'motion-dialog fixed left-1/2 top-1/2 z-modal grid max-h-[85vh] w-[calc(100%_-_2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-xl bg-floating p-5 text-foreground shadow-elev-3 outline-none',
-        className,
-      )}
-      {...props}
-    />
-  </AlertDialogPortal>
-);
+const AlertDialogContent = ({
+  className,
+  onCloseAutoFocus,
+  ref,
+  ...props
+}: React.ComponentProps<typeof AlertDialogPrimitive.Content>) => {
+  const isViewActive = useKeepAliveViewActive();
+  const isViewActiveRef = React.useRef(isViewActive);
+  React.useLayoutEffect(() => {
+    isViewActiveRef.current = isViewActive;
+  }, [isViewActive]);
+
+  const handleCloseAutoFocus: React.ComponentProps<typeof AlertDialogPrimitive.Content>['onCloseAutoFocus'] = (event) => {
+    if (!isViewActiveRef.current) {
+      event.preventDefault();
+      return;
+    }
+    onCloseAutoFocus?.(event);
+  };
+
+  return (
+    <AlertDialogPortal>
+      <AlertDialogOverlay />
+      <AlertDialogPrimitive.Content
+        ref={ref}
+        className={cn(
+          'motion-dialog fixed left-1/2 top-1/2 z-modal grid max-h-[85vh] w-[calc(100%_-_2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-xl bg-floating p-5 text-foreground shadow-elev-3 outline-none',
+          className,
+        )}
+        onCloseAutoFocus={handleCloseAutoFocus}
+        {...props}
+      />
+    </AlertDialogPortal>
+  );
+};
 AlertDialogContent.displayName = AlertDialogPrimitive.Content.displayName;
 
 const AlertDialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (

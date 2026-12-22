@@ -1,5 +1,6 @@
 import { TranslateFn } from '../../i18n/useT';
 import { Input } from '../ui/input';
+import { FormField } from '../ui/form-field';
 import { Button } from '../ui/button';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import React, { useRef, useState } from 'react';
@@ -7,8 +8,9 @@ import { Check, Cloud, Plus, PenLine, Trash2, X, Plug, RefreshCw } from 'lucide-
 import { WebDAVConfig } from '../../types';
 import { useAppStore } from '../../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
-import { useWebDAVActions } from '../../features/settings/hooks/useWebDAVActions';
+import { useWebDAVActions, type WebDAVField } from '../../features/settings/hooks/useWebDAVActions';
 import { useDialog } from '../../hooks/useDialog';
+import { useFormValidation } from '../../hooks/useFormValidation';
 import { Modal } from '../Modal';
 import { cn } from '../../lib/utils';
 import {
@@ -21,6 +23,15 @@ import {
 interface WebDAVPanelProps {
   t: TranslateFn;
 }
+
+const WEBDAV_FIELD_ORDER: readonly WebDAVField[] = [
+  'name',
+  'url',
+  'username',
+  'password',
+  'path',
+  'customUserAgent',
+];
 
 export const WebDAVPanel: React.FC<WebDAVPanelProps> = ({ t }) => {
   const {
@@ -51,6 +62,7 @@ export const WebDAVPanel: React.FC<WebDAVPanelProps> = ({ t }) => {
     path: '/',
     customUserAgent: '',
   });
+  const validation = useFormValidation<WebDAVField>();
 
   const resetForm = () => {
     setForm({
@@ -61,12 +73,18 @@ export const WebDAVPanel: React.FC<WebDAVPanelProps> = ({ t }) => {
       path: '/',
       customUserAgent: '',
     });
+    validation.clearAllErrors();
     setShowForm(false);
     setEditingId(null);
   };
 
   const handleSave = () => {
-    if (save(form, editingId)) resetForm();
+    const result = save(form, editingId);
+    if (result.ok) {
+      resetForm();
+    } else {
+      validation.setFieldErrors(result.fieldErrors, { fieldOrder: WEBDAV_FIELD_ORDER });
+    }
   };
 
   const handleAdd = (opener: HTMLElement) => {
@@ -96,11 +114,33 @@ export const WebDAVPanel: React.FC<WebDAVPanelProps> = ({ t }) => {
       path: config.path,
       customUserAgent: config.customUserAgent ?? '',
     });
+    validation.clearAllErrors();
     setEditingId(config.id);
     setShowForm(true);
   };
 
   const handleTest = (config: WebDAVConfig) => test(config);
+
+  const editingConfig = editingId ? webdavConfigs.find((config) => config.id === editingId) : undefined;
+  const isFormDirty = showForm && (
+    editingConfig
+      ? (
+        form.name !== editingConfig.name ||
+        form.url !== editingConfig.url ||
+        form.username !== editingConfig.username ||
+        form.password !== editingConfig.password ||
+        form.path !== editingConfig.path ||
+        form.customUserAgent !== (editingConfig.customUserAgent ?? '')
+      )
+      : (
+        form.name !== '' ||
+        form.url !== '' ||
+        form.username !== '' ||
+        form.password !== '' ||
+        form.path !== '/' ||
+        form.customUserAgent !== ''
+      )
+  );
 
   return (
     <SettingsPageStack>
@@ -232,13 +272,15 @@ export const WebDAVPanel: React.FC<WebDAVPanelProps> = ({ t }) => {
         title={editingId ? t('webDAVPanel.edit-webdav-configuration') : t('webDAVPanel.add-webdav-configuration')}
         maxWidth="max-w-2xl"
         scrollable
-        footer={(
+        hasUnsavedChanges={isFormDirty}
+        closeDisabled={testingId !== null}
+        footer={({ requestClose }) => (
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" size="md" onClick={handleClose}>
+            <Button type="button" variant="outline" size="md" onClick={requestClose} disabled={testingId !== null}>
               <X className="size-4" />
               <span>{t('webDAVPanel.cancel')}</span>
             </Button>
-            <Button type="button" variant="primary" size="md" onClick={handleSave}>
+            <Button type="button" variant="primary" size="md" onClick={handleSave} disabled={testingId !== null}>
               <Check className="size-4" />
               <span>{t('webDAVPanel.save')}</span>
             </Button>
@@ -246,86 +288,133 @@ export const WebDAVPanel: React.FC<WebDAVPanelProps> = ({ t }) => {
         )}
       >
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div>
-            <label htmlFor="webdav-name" className="mb-1.5 block text-label font-medium text-foreground">
-              {t('webDAVPanel.configuration-name')} *
-            </label>
-            <Input
-              id="webdav-name"
-              type="text"
-              value={form.name}
-              onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
-              placeholder={t('webDAVPanel.e-g-nutstore')}
-            />
-          </div>
+          <FormField
+            id="webdav-name"
+            label={t('webDAVPanel.configuration-name')}
+            required
+            error={validation.errors.name}
+          >
+            {(fieldProps) => (
+              <Input
+                {...fieldProps}
+                ref={validation.registerField('name')}
+                type="text"
+                value={form.name}
+                onChange={(e) => {
+                  validation.clearError('name');
+                  setForm((prev) => ({ ...prev, name: e.target.value }));
+                }}
+                placeholder={t('webDAVPanel.e-g-nutstore')}
+              />
+            )}
+          </FormField>
 
-          <div>
-            <label htmlFor="webdav-url" className="mb-1.5 block text-label font-medium text-foreground">
-              {t('webDAVPanel.webdav-url')} *
-            </label>
-            <Input
-              id="webdav-url"
-              type="url"
-              value={form.url}
-              onChange={(e) => setForm((prev) => ({ ...prev, url: e.target.value }))}
-              placeholder="https://dav.jianguoyun.com/dav/"
-            />
-          </div>
+          <FormField
+            id="webdav-url"
+            label={t('webDAVPanel.webdav-url')}
+            required
+            error={validation.errors.url}
+          >
+            {(fieldProps) => (
+              <Input
+                {...fieldProps}
+                ref={validation.registerField('url')}
+                type="url"
+                value={form.url}
+                onChange={(e) => {
+                  validation.clearError('url');
+                  setForm((prev) => ({ ...prev, url: e.target.value }));
+                }}
+                placeholder="https://dav.jianguoyun.com/dav/"
+              />
+            )}
+          </FormField>
 
-          <div>
-            <label htmlFor="webdav-username" className="mb-1.5 block text-label font-medium text-foreground">
-              {t('webDAVPanel.username')} *
-            </label>
-            <Input
-              id="webdav-username"
-              type="text"
-              value={form.username}
-              onChange={(e) => setForm((prev) => ({ ...prev, username: e.target.value }))}
-              placeholder={t('webDAVPanel.webdav-username')}
-            />
-          </div>
+          <FormField
+            id="webdav-username"
+            label={t('webDAVPanel.username')}
+            required
+            error={validation.errors.username}
+          >
+            {(fieldProps) => (
+              <Input
+                {...fieldProps}
+                ref={validation.registerField('username')}
+                type="text"
+                value={form.username}
+                onChange={(e) => {
+                  validation.clearError('username');
+                  setForm((prev) => ({ ...prev, username: e.target.value }));
+                }}
+                placeholder={t('webDAVPanel.webdav-username')}
+              />
+            )}
+          </FormField>
 
-          <div>
-            <label htmlFor="webdav-password" className="mb-1.5 block text-label font-medium text-foreground">
-              {t('webDAVPanel.password')} *
-            </label>
-            <Input
-              id="webdav-password"
-              type="password"
-              value={form.password}
-              onChange={(e) => setForm((prev) => ({ ...prev, password: e.target.value }))}
-              placeholder={t('webDAVPanel.webdav-password')}
-            />
-          </div>
+          <FormField
+            id="webdav-password"
+            label={t('webDAVPanel.password')}
+            required
+            error={validation.errors.password}
+          >
+            {(fieldProps) => (
+              <Input
+                {...fieldProps}
+                ref={validation.registerField('password')}
+                type="password"
+                value={form.password}
+                onChange={(e) => {
+                  validation.clearError('password');
+                  setForm((prev) => ({ ...prev, password: e.target.value }));
+                }}
+                placeholder={t('webDAVPanel.webdav-password')}
+              />
+            )}
+          </FormField>
 
-          <div className="md:col-span-2">
-            <label htmlFor="webdav-path" className="mb-1.5 block text-label font-medium text-foreground">
-              {t('webDAVPanel.path')} *
-            </label>
-            <Input
-              id="webdav-path"
-              type="text"
-              value={form.path}
-              onChange={(e) => setForm((prev) => ({ ...prev, path: e.target.value }))}
-              placeholder="/github-stars-manager/"
-            />
-          </div>
+          <FormField
+            id="webdav-path"
+            label={t('webDAVPanel.path')}
+            required
+            error={validation.errors.path}
+            className="md:col-span-2"
+          >
+            {(fieldProps) => (
+              <Input
+                {...fieldProps}
+                ref={validation.registerField('path')}
+                type="text"
+                value={form.path}
+                onChange={(e) => {
+                  validation.clearError('path');
+                  setForm((prev) => ({ ...prev, path: e.target.value }));
+                }}
+                placeholder="/github-stars-manager/"
+              />
+            )}
+          </FormField>
 
-          <div className="md:col-span-2">
-            <label htmlFor="webdav-custom-user-agent" className="mb-1.5 block text-label font-medium text-foreground">
-              {t('webDAVPanel.custom-user-agent')}
-            </label>
-            <Input
-              id="webdav-custom-user-agent"
-              type="text"
-              value={form.customUserAgent}
-              onChange={(e) => setForm((prev) => ({ ...prev, customUserAgent: e.target.value }))}
-              placeholder="rclone/v1.68.0"
-            />
-            <p className="mt-1.5 text-label-sm text-secondary">
-              {t('webDAVPanel.custom-user-agent-hint')}
-            </p>
-          </div>
+          <FormField
+            id="webdav-custom-user-agent"
+            label={t('webDAVPanel.custom-user-agent')}
+            hint={t('webDAVPanel.custom-user-agent-hint')}
+            error={validation.errors.customUserAgent}
+            className="md:col-span-2"
+          >
+            {(fieldProps) => (
+              <Input
+                {...fieldProps}
+                ref={validation.registerField('customUserAgent')}
+                type="text"
+                value={form.customUserAgent}
+                onChange={(e) => {
+                  validation.clearError('customUserAgent');
+                  setForm((prev) => ({ ...prev, customUserAgent: e.target.value }));
+                }}
+                placeholder="rclone/v1.68.0"
+              />
+            )}
+          </FormField>
         </div>
       </Modal>
     </SettingsPageStack>

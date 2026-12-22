@@ -475,7 +475,10 @@
     "search-results": "Search results",
     "no-search-results": "No matching settings",
     "select-section": "Select settings section",
-    "back-to-view": "Back to {{view}}"
+    "back-to-view": "Back to {{view}}",
+    "save-and-leave": "Save and leave",
+    "unsaved-changes-in": "Unsaved changes in {{tab}}",
+    "unsaved-changes-switch-message": "You have unsaved edits on this tab. Save or discard them before switching to {{target}}."
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "Viewing similar repositories of ",
@@ -547,7 +550,8 @@
   "useDialog": {
     "close": "Close",
     "confirm": "Confirm",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "undo": "Undo"
   },
   "modal": {
     "unsaved-changes-title": "Discard unsaved changes?",
@@ -703,7 +707,11 @@
     "clear-discovery-analysis-cache-title": "Clear Discovery AI Analysis Cache",
     "clear-discovery-analysis-cache-desc": "Clear all cached Discovery repository AI analyses?",
     "discovery-analysis-cache-cleared": "Discovery AI analysis cache cleared",
-    "clear-cache-failed": "Failed to clear cache, please try again"
+    "clear-cache-failed": "Failed to clear cache, please try again",
+    "enter-configuration-name": "Enter a configuration name",
+    "enter-api-endpoint": "Enter an API endpoint",
+    "enter-api-key-required": "Enter an API key",
+    "enter-model-name": "Enter a model name"
   },
   "backendPanel": {
     "auto": "Auto",
@@ -1067,7 +1075,10 @@
     "event-store": "Data Store",
     "event-app": "App",
     "event-error": "Error",
-    "event-other": "Other"
+    "event-other": "Other",
+    "clear-logs-title": "Clear diagnostic logs",
+    "clear-logs-desc": "This will permanently clear diagnostic logs in the selected scope. This action cannot be undone.",
+    "clear-logs-confirm": "Clear logs"
   },
   "generalPanel": {
     "general-settings": "General Settings",
@@ -1662,7 +1673,8 @@
     "dismiss": "Dismiss",
     "switch-account-failed": "Failed to switch account. Please try again.",
     "remove-account-failed": "Failed to remove account. Please try again.",
-    "reload-failed": "Failed to reload workspace. Please try again."
+    "reload-failed": "Failed to reload workspace. Please try again.",
+    "remove-account-confirm-action": "Remove account"
   },
   "appShell": {
     "loading": "Loading…",

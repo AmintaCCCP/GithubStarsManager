@@ -14,7 +14,8 @@
     "sync-from-backend": "Sincronizar do back-end",
     "syncing-from-backend-will-overwrite-local-data-c": "A sincronização do back-end substituirá os dados locais. Quer continuar?",
     "synced-from-backend-repos-v1-releases-v2-ai-conf": "Sincronizado do back-end: Warehouse {{v1}}, Release {{v2}}, Configuração de IA {{v3}}, Configuração WebDAV {{v4}}",
-    "webdav-sync-conflict-warning": "A configuração WebDAV sincronizada conflita com a conta {{account}}. Use um subdiretório separado."
+    "webdav-sync-conflict-warning": "A configuração WebDAV sincronizada conflita com a conta {{account}}. Use um subdiretório separado.",
+    "sync-and-overwrite": "Sincronizar e sobrescrever"
   },
   "useBackupActions": {
     "please-configure-and-activate-webdav-service-fir": "Configure e ative o serviço WebDAV primeiro.",
@@ -27,7 +28,8 @@
     "backup-file-is-empty-cannot-restore": "O conteúdo do arquivo de backup está vazio e não pode ser restaurado.",
     "data-restored-from-backup-repositories-v1-releas": "Dados restaurados do backup: Armazém {{v1}}, Versão {{v2}}, Classificação Customizada {{v3}}.",
     "restore-failed": "Falha na recuperação",
-    "restoring-snapshot-will-overwrite-all-current-data": "Restaurar o instantâneo \"{{snapshot}}\" substituirá todos os dados locais atuais. Continuar?"
+    "restoring-snapshot-will-overwrite-all-current-data": "Restaurar o instantâneo \"{{snapshot}}\" substituirá todos os dados locais atuais. Continuar?",
+    "restore-and-overwrite": "Restaurar e sobrescrever"
   },
   "useDesktopActions": {
     "load-failed": "Falha no carregamento",
@@ -51,7 +53,8 @@
     "reset-mcp-token": "Redefinir token MCP",
     "the-old-token-will-stop-working-immediately-upda": "Após a redefinição, o Token antigo torna-se imediatamente inválido e a configuração do Agente precisa ser atualizada. Continuar?",
     "token-reset": "O token foi redefinido",
-    "reset-failed": "Falha na redefinição"
+    "reset-failed": "Falha na redefinição",
+    "reset-token": "Redefinir token"
   },
   "useNetworkActions": {
     "save-failed": "Falha ao salvar"

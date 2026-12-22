@@ -128,10 +128,6 @@ class Logger {
     this.minLevel = level;
   }
 
-  getLevel(): LogLevel {
-    return this.minLevel;
-  }
-
   isDebugMode(): boolean {
     return this.minLevel === 'debug';
   }

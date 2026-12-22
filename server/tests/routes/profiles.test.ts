@@ -324,11 +324,20 @@ describeIfDb('Multi-profile SQLite isolation & profile management', () => {
     expect(listRes.body.profiles.some((p: { id: string }) => p.id === 'p_empty_profile')).toBe(false);
   });
 
+  function withProfileDb<T>(profileId: string, fn: () => T): T {
+    const profileDb = conn.acquireProfileDb(profileId);
+    try {
+      return conn.runWithDbInstance(profileDb, fn);
+    } finally {
+      conn.releaseProfileDb(profileId);
+    }
+  }
+
   it('bounds open profile DB handles to 16 via LRU eviction and closeDb() closes all handles', () => {
     // Open 20 distinct profiles
     for (let i = 1; i <= 20; i++) {
       const id = `p_lru_${i}`;
-      conn.runWithProfileDb(id, () => {
+      withProfileDb(id, () => {
         const db = conn.getDb();
         db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run('idx', String(i));
       });
@@ -337,7 +346,7 @@ describeIfDb('Multi-profile SQLite isolation & profile management', () => {
     expect(conn.getOpenProfileCount()).toBeLessThanOrEqual(16);
 
     // Evicted profile (p_lru_1) can still be transparently re-opened with its persisted data intact
-    const value = conn.runWithProfileDb('p_lru_1', () => {
+    const value = withProfileDb('p_lru_1', () => {
       const row = conn.getDb().prepare('SELECT value FROM settings WHERE key = ?').get('idx') as { value: string };
       return row.value;
     });
@@ -386,7 +395,7 @@ describeIfDb('Multi-profile SQLite isolation & profile management', () => {
 
       // Opening 20 other profiles must NOT evict or close the in-flight handle
       for (let i = 1; i <= 20; i++) {
-        conn.runWithProfileDb(`p_evict_${i}`, () => {
+        withProfileDb(`p_evict_${i}`, () => {
           conn.getDb().prepare('SELECT 1').get();
         });
       }

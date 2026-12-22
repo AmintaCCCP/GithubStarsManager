@@ -17,7 +17,9 @@
     "duplicate": "该来源已添加，或已达到 10 个频道上限。",
     "invalid-format": "来源 JSON 不包含有效的仓库列表。",
     "cors": "无法读取来源；请检查地址及网站的跨域设置。",
-    "unreadable": "无法读取来源；请检查地址、网站状态及 JSON 格式。"
+    "unreadable": "无法读取来源；请检查地址、网站状态及 JSON 格式。",
+    "close": "关闭",
+    "removed": "已移除订阅源「{{name}}」"
   },
   "discoverySidebar": {
     "just-now": "刚刚",

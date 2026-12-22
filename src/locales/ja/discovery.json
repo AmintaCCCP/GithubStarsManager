@@ -17,7 +17,9 @@
     "duplicate": "既に追加済みか、10 件の上限に達しています。",
     "invalid-format": "JSON に有効なリポジトリ一覧がありません。",
     "cors": "フィードを読み取れません。URL と CORS 設定を確認してください。",
-    "unreadable": "フィードを読み取れません。URL、サイトの状態、JSON 形式を確認してください。"
+    "unreadable": "フィードを読み取れません。URL、サイトの状態、JSON 形式を確認してください。",
+    "close": "閉じる",
+    "removed": "フィード「{{name}}」を削除しました"
   },
   "discoverySidebar": {
     "just-now": "ただ",

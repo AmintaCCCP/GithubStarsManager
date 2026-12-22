@@ -1,0 +1,160 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  SettingsDirtyContext,
+  type SettingsDirtyRegistration,
+} from './SettingsDirtyContext';
+import { DialogProvider } from '../../hooks/useDialog';
+import { useAppStore } from '../../store/useAppStore';
+import { changeAppLanguage, i18n } from '../../i18n';
+import { VectorSearchSettings } from './VectorSearchSettings';
+import { NetworkPanel } from './NetworkPanel';
+import { CategoryPanel } from './CategoryPanel';
+import { BackendPanel } from './BackendPanel';
+
+vi.mock('../../store/useAppStore', async (importOriginal) => importOriginal());
+
+vi.mock('../../services/electronProxy', () => ({
+  isElectron: vi.fn(() => true),
+  electronProxy: {
+    setProxy: vi.fn().mockResolvedValue(undefined),
+    testProxy: vi.fn().mockResolvedValue({ success: true }),
+  },
+}));
+
+vi.mock('../../services/backendAdapter', () => ({
+  backend: {
+    isAvailable: false,
+    backendUrl: null,
+    configuredUrl: null,
+    init: vi.fn().mockResolvedValue(undefined),
+    checkHealth: vi.fn().mockResolvedValue(null),
+    rememberActiveUrl: vi.fn(),
+  },
+}));
+
+describe('Settings sub-panel dirty-state registration', () => {
+  const getT = () => {
+    const fixed = i18n.getFixedT('en', 'app');
+    return (key: string, params?: Record<string, unknown>) => fixed(key, params ?? {}) as string;
+  };
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    useAppStore.setState({
+      language: 'en',
+      embeddingConfigs: [],
+      activeEmbeddingConfig: null,
+      vectorSearchConfig: {
+        enabled: false,
+        workerUrl: '',
+        authToken: '',
+        embeddingConfigId: '',
+        indexMode: 'description',
+        readmeMaxChars: 6000,
+        searchThreshold: 0.35,
+        searchTopK: 30,
+        enableHyDE: true,
+        enableReranking: true,
+        batchSize: 32,
+        embedConcurrency: 1,
+      },
+      proxyConfig: {
+        enabled: true,
+        type: 'http',
+        host: '127.0.0.1',
+        port: 7890,
+      },
+      rpcDownloadConfig: {
+        enabled: false,
+        host: '127.0.0.1',
+        port: 6800,
+      },
+      customCategories: [],
+      hiddenDefaultCategoryIds: [],
+      defaultCategoryOverrides: {},
+      categoryOrder: [],
+      backendApiSecret: null,
+    });
+    await changeAppLanguage('en');
+  });
+
+  it('VectorSearchSettings registers isDirty when a field changes and clears on unmount', () => {
+    const tracker: { latest: SettingsDirtyRegistration | null } = { latest: null };
+    const { unmount } = render(
+      <DialogProvider>
+        <SettingsDirtyContext.Provider value={{ registerDirtyState: (entry) => { tracker.latest = entry; } }}>
+          <VectorSearchSettings t={getT()} />
+        </SettingsDirtyContext.Provider>
+      </DialogProvider>,
+    );
+
+    expect(tracker.latest?.isDirty).toBe(false);
+
+    const workerUrlInput = screen.getByPlaceholderText(/workers\.dev/i);
+    fireEvent.change(workerUrlInput, { target: { value: 'https://demo.workers.dev' } });
+    expect(tracker.latest?.isDirty).toBe(true);
+    expect(typeof tracker.latest?.onSave).toBe('function');
+    expect(typeof tracker.latest?.onDiscard).toBe('function');
+
+    unmount();
+    expect(tracker.latest).toBeNull();
+  });
+
+  it('NetworkPanel registers isDirty when proxy host is modified', () => {
+    const tracker: { latest: SettingsDirtyRegistration | null } = { latest: null };
+    render(
+      <DialogProvider>
+        <SettingsDirtyContext.Provider value={{ registerDirtyState: (entry) => { tracker.latest = entry; } }}>
+          <NetworkPanel t={getT()} />
+        </SettingsDirtyContext.Provider>
+      </DialogProvider>,
+    );
+
+    expect(tracker.latest?.isDirty).toBe(false);
+    fireEvent.change(screen.getByLabelText(/^Host$/i), { target: { value: '192.168.1.10' } });
+    expect(tracker.latest?.isDirty).toBe(true);
+    expect(typeof tracker.latest?.onSave).toBe('function');
+    expect(typeof tracker.latest?.onDiscard).toBe('function');
+  });
+
+  it('CategoryPanel registers isDirty when inline category edit has changes', async () => {
+    const user = userEvent.setup();
+    const tracker: { latest: SettingsDirtyRegistration | null } = { latest: null };
+    render(
+      <DialogProvider>
+        <SettingsDirtyContext.Provider value={{ registerDirtyState: (entry) => { tracker.latest = entry; } }}>
+          <CategoryPanel t={getT()} />
+        </SettingsDirtyContext.Provider>
+      </DialogProvider>,
+    );
+
+    expect(tracker.latest?.isDirty).toBe(false);
+    const editButtons = screen.getAllByRole('button', { name: /Edit/i });
+    await user.click(editButtons[0]);
+    expect(tracker.latest?.isDirty).toBe(false);
+
+    const nameInput = screen.getByLabelText(/Category name/i);
+    fireEvent.change(nameInput, { target: { value: 'Edited Category' } });
+    expect(tracker.latest?.isDirty).toBe(true);
+    expect(typeof tracker.latest?.onSave).toBe('function');
+    expect(typeof tracker.latest?.onDiscard).toBe('function');
+  });
+
+  it('BackendPanel registers isDirty when backend URL or secret input is modified', () => {
+    const tracker: { latest: SettingsDirtyRegistration | null } = { latest: null };
+    render(
+      <DialogProvider>
+        <SettingsDirtyContext.Provider value={{ registerDirtyState: (entry) => { tracker.latest = entry; } }}>
+          <BackendPanel t={getT()} />
+        </SettingsDirtyContext.Provider>
+      </DialogProvider>,
+    );
+
+    expect(tracker.latest?.isDirty).toBe(false);
+    fireEvent.change(screen.getByLabelText(/Backend URL/i), { target: { value: 'https://backend.example.com' } });
+    expect(tracker.latest?.isDirty).toBe(true);
+    expect(typeof tracker.latest?.onDiscard).toBe('function');
+  });
+});

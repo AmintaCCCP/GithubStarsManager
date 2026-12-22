@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import { PlugZap, Plus, Trash2, Users } from 'lucide-react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
+import { FormField } from './ui/form-field';
 import { useDialog } from '../hooks/useDialog';
+import { useFormValidation } from '../hooks/useFormValidation';
 
 export interface SocialProbeState {
   probe: (target: string) => Promise<void>;
@@ -51,18 +53,20 @@ export const SocialFollowListCard: React.FC<SocialFollowListCardProps> = ({
   probeState,
   labels,
 }) => {
-  const { toast } = useDialog();
+  const { toast, toastUndo } = useDialog();
   const { probe, isProbing, message, probeOk } = probeState;
   const [input, setInput] = useState('');
+  const validation = useFormValidation<'handle'>();
 
   const handleKeys = new Set(items.map((item) => item.toLowerCase()));
 
   const handleAdd = () => {
     const normalized = normalizeInput(input);
     if (!normalized) {
-      toast(labels.invalidAdd, 'error');
+      validation.setFieldError('handle', labels.invalidAdd);
       return;
     }
+    validation.clearError('handle');
     if (handleKeys.has(normalized.toLowerCase())) {
       toast(labels.duplicate, 'info');
       return;
@@ -74,20 +78,23 @@ export const SocialFollowListCard: React.FC<SocialFollowListCardProps> = ({
 
   const handleRemove = (item: string) => {
     onRemove(item);
-    toast(labels.unfollowed(item), 'info');
+    toastUndo(labels.unfollowed(item), () => {
+      onAdd(item);
+    });
   };
 
   const handleProbe = () => {
     const normalizedInput = normalizeInput(input);
     if (input.trim() && !normalizedInput) {
-      toast(labels.invalidProbe, 'error');
+      validation.setFieldError('handle', labels.invalidProbe);
       return;
     }
     const target = normalizedInput || items[0];
     if (!target) {
-      toast(labels.emptyProbe, 'error');
+      validation.setFieldError('handle', labels.emptyProbe);
       return;
     }
+    validation.clearError('handle');
     void probe(target);
   };
 
@@ -126,29 +133,38 @@ export const SocialFollowListCard: React.FC<SocialFollowListCardProps> = ({
         </p>
       )}
 
-      <div className="flex items-center gap-2">
-        <Input
-          type="text"
-          aria-label={labels.inputAriaLabel}
-          value={input}
-          onChange={(event) => setInput(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' && !event.nativeEvent.isComposing) handleAdd();
-          }}
-          placeholder={placeholder}
-          className="min-w-0 flex-1"
-        />
-        <Button
-          type="button"
-          variant="primary"
-          size="lg"
-          onClick={handleAdd}
-          className="gap-1.5"
-        >
-          <Plus className="size-4" />
-          {labels.addButton}
-        </Button>
-      </div>
+      <FormField error={validation.errors.handle}>
+        {(fieldProps) => (
+          <div className="flex items-center gap-2">
+            <Input
+              {...fieldProps}
+              ref={validation.registerField('handle')}
+              type="text"
+              aria-label={labels.inputAriaLabel}
+              value={input}
+              onChange={(event) => {
+                validation.clearError('handle');
+                setInput(event.target.value);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.nativeEvent.isComposing) handleAdd();
+              }}
+              placeholder={placeholder}
+              className="min-w-0 flex-1"
+            />
+            <Button
+              type="button"
+              variant="primary"
+              size="lg"
+              onClick={handleAdd}
+              className="gap-1.5"
+            >
+              <Plus className="size-4" />
+              {labels.addButton}
+            </Button>
+          </div>
+        )}
+      </FormField>
 
       <div className="mt-3">
         {items.length === 0 ? (

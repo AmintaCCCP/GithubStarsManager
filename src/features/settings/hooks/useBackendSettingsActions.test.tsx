@@ -81,15 +81,20 @@ describe('useBackendSettingsActions 后端地址配置', () => {
     expect(result.current.urlInput).toBe('https://stored.example');
   });
 
-  it('无效地址直接提示，不向该地址发起探测也不提交密钥', async () => {
+  it('无效地址返回字段错误且不弹窗提示，不向该地址发起探测也不提交密钥', async () => {
     const { result } = render();
     act(() => result.current.setUrlInput('http://127.example.com'));
 
+    let res!: Awaited<ReturnType<typeof result.current.testConnection>>;
     await act(async () => {
-      await result.current.testConnection();
+      res = await result.current.testConnection();
     });
 
-    expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('后端地址无效'), 'error');
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.fieldErrors?.url).toContain('后端地址无效');
+    }
+    expect(mocks.toast).not.toHaveBeenCalled();
     expect(mocks.backendInit.mock.calls.every((call) => call[0] === undefined)).toBe(true);
     expect(mocks.setBackendApiSecret).not.toHaveBeenCalled();
   });

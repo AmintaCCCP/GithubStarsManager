@@ -171,7 +171,8 @@
     "batch-added-summary": "已新增 {{added}} 個儲存庫。",
     "batch-added-with-skipped": "已新增 {{added}} 個儲存庫（略過 {{skipped}} 個重複，{{invalid}} 筆無效）。",
     "batch-none-added-with-invalid": "未新增任何儲存庫（{{skipped}} 個重複，{{invalid}} 筆無效）。",
-    "batch-all-duplicates": "輸入的 {{skipped}} 個儲存庫均已在清單中。"
+    "batch-all-duplicates": "輸入的 {{skipped}} 個儲存庫均已在清單中。",
+    "repository-removed": "已從 Release 來源移除 {{repo}}"
   },
   "releaseTimeline": {
     "no-release-subscriptions": "沒有Release訂閱",
@@ -288,7 +289,7 @@
     "view-original-channel-message": "查看頻道訊息原文",
     "view-original-post": "查看原貼",
     "open-on-github": "在GitHub打開",
-    "unstar": "取消Star",
+    "unstar": "取消 Star",
     "add-star": "新增Star",
     "in-weekly": "周刊收錄",
     "issue-weeklyissuenumber": "第 {{weeklyIssueNumber}} 期",

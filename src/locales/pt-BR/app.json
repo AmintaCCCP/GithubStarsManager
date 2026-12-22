@@ -475,7 +475,10 @@
     "search-results": "Resultados da pesquisa",
     "no-search-results": "Nenhuma configuração encontrada",
     "select-section": "Selecionar seção de configurações",
-    "back-to-view": "Voltar para {{view}}"
+    "back-to-view": "Voltar para {{view}}",
+    "save-and-leave": "Salvar e sair",
+    "unsaved-changes-in": "Alterações não salvas em {{tab}}",
+    "unsaved-changes-switch-message": "Você tem edições não salvas nesta aba. Salve ou descarte-as antes de mudar para {{target}}."
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "Visualizando",
@@ -547,7 +550,8 @@
   "useDialog": {
     "close": "encerramento",
     "confirm": "confirmar",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "undo": "Desfazer"
   },
   "modal": {
     "unsaved-changes-title": "Descartar alterações não salvas?",
@@ -703,7 +707,11 @@
     "clear-discovery-analysis-cache-title": "Limpar cache de análise de IA de Descoberta",
     "clear-discovery-analysis-cache-desc": "Limpar todas as análises de IA de repositórios de Descoberta em cache?",
     "discovery-analysis-cache-cleared": "Cache de análise de IA de Descoberta limpo",
-    "clear-cache-failed": "Falha ao limpar o cache, tente novamente"
+    "clear-cache-failed": "Falha ao limpar o cache, tente novamente",
+    "enter-configuration-name": "Digite um nome de configuração",
+    "enter-api-endpoint": "Digite um endpoint de API",
+    "enter-api-key-required": "Digite uma chave de API",
+    "enter-model-name": "Digite um nome de modelo"
   },
   "backendPanel": {
     "auto": "inteligente",
@@ -1067,7 +1075,10 @@
     "event-store": "Armazenamento de dados",
     "event-app": "Aplicativo",
     "event-error": "Erro",
-    "event-other": "Outro"
+    "event-other": "Outro",
+    "clear-logs-title": "Limpar registros de diagnóstico",
+    "clear-logs-desc": "Isso limpará permanentemente os registros de diagnóstico no escopo selecionado. Esta ação não pode ser desfeita.",
+    "clear-logs-confirm": "Limpar registros"
   },
   "generalPanel": {
     "general-settings": "Configurações gerais",
@@ -1662,7 +1673,8 @@
     "dismiss": "Dispensar",
     "switch-account-failed": "Falha ao alternar conta. Tente novamente.",
     "remove-account-failed": "Falha ao remover conta. Tente novamente.",
-    "reload-failed": "Falha ao recarregar o espaço de trabalho. Tente novamente."
+    "reload-failed": "Falha ao recarregar o espaço de trabalho. Tente novamente.",
+    "remove-account-confirm-action": "Remover conta"
   },
   "appShell": {
     "loading": "Carregando…",

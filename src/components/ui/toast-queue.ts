@@ -9,6 +9,7 @@ export interface ToastAction {
 export interface ToastOptions {
   action?: ToastAction;
   duration?: number;
+  onDismiss?: () => void;
 }
 
 export interface ToastItem {
@@ -17,6 +18,7 @@ export interface ToastItem {
   type: ToastType;
   action?: ToastAction;
   duration: number;
+  onDismiss?: () => void;
 }
 
 export const MAX_VISIBLE_TOASTS = 3;

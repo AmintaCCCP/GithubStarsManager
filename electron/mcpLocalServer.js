@@ -3,8 +3,8 @@
  * Implements a practical subset of Streamable HTTP / JSON responses for local agents.
  * Does not depend on @modelcontextprotocol/sdk so the desktop shell stays lean.
  */
-const http = require('http');
-const crypto = require('crypto');
+const http = require('node:http');
+const crypto = require('node:crypto');
 const { version: MCP_SERVER_VERSION } = require('../package.json');
 const {
   buildBatchLookupResult,
@@ -597,10 +597,10 @@ function timingSafeEqualString(a, b) {
 }
 
 function createMcpLocalServer(getState) {
-  /** @type {import('http').Server | null} */
+  /** @type {import('node:http').Server | null} */
   let server = null;
   let lastError = null;
-  /** @type {Map<string, import('http').ServerResponse>} */
+  /** @type {Map<string, import('node:http').ServerResponse>} */
   const sseStreams = new Map();
 
   function writeSse(res, event, data) {

@@ -171,7 +171,8 @@
     "batch-added-summary": "{{added}} repositórios adicionados.",
     "batch-added-with-skipped": "{{added}} repositórios adicionados ({{skipped}} duplicados, {{invalid}} inválidos).",
     "batch-none-added-with-invalid": "Nenhum repositório adicionado ({{skipped}} duplicados, {{invalid}} inválidos).",
-    "batch-all-duplicates": "Todos os {{skipped}} repositórios já estão na lista."
+    "batch-all-duplicates": "Todos os {{skipped}} repositórios já estão na lista.",
+    "repository-removed": "{{repo}} removido das fontes de lançamento"
   },
   "releaseTimeline": {
     "no-release-subscriptions": "Sem assinatura de lançamento",
@@ -288,7 +289,7 @@
     "view-original-channel-message": "Veja o texto original da mensagem do canal",
     "view-original-post": "Ver postagem original",
     "open-on-github": "Abrir no GitHub",
-    "unstar": "CancelStar",
+    "unstar": "Remover estrela",
     "add-star": "Adicionar estrela",
     "in-weekly": "Semanalmente incluído",
     "issue-weeklyissuenumber": "Problema {{weeklyIssueNumber}}",

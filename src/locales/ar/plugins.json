@@ -68,7 +68,10 @@
     "update-auth": "تحديث المصادقة",
     "saved": "تم الحفظ",
     "save-auth": "حفظ المصادقة",
-    "done": "تم"
+    "done": "تم",
+    "clear-cookies-title": "مسح ملفات تعريف ارتباط مصادقة X",
+    "clear-cookies-desc": "سيؤدي مسح ملفات تعريف الارتباط auth_token وct0 المحفوظة إلى إعادة جلب منشورات X إلى وضع تسجيل الخروج.",
+    "clear-cookies-confirm": "مسح ملفات الارتباط"
   },
   "applyPluginActionResult": {
     "opened-in-browser": "تم الفتح في المتصفح",

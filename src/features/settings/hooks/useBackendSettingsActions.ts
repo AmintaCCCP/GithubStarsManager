@@ -13,17 +13,23 @@ import { syncLocalGitHubTokenToBackend, tryRestoreAuthFromBackend } from '../../
 
 type BackendStatus = 'connected' | 'disconnected' | 'checking';
 
+export type BackendSettingsField = 'url';
+export type BackendSettingsFieldErrors = Partial<Record<BackendSettingsField, string>>;
+export type BackendTestResult = { ok: true } | { ok: false; fieldErrors?: BackendSettingsFieldErrors };
+
 export interface BackendSettingsActions {
   status: BackendStatus;
   health: { version: string; timestamp: string } | null;
   urlInput: string;
   secretInput: string;
+  hasUnsavedChanges: boolean;
   backendAvailable: boolean;
   isSyncingToBackend: boolean;
   isSyncingFromBackend: boolean;
   setUrlInput: (value: string) => void;
   setSecretInput: (value: string) => void;
-  testConnection: () => Promise<void>;
+  discardDrafts: () => void;
+  testConnection: () => Promise<BackendTestResult>;
   syncToBackend: () => Promise<void>;
   syncFromBackend: () => Promise<void>;
 }
@@ -62,6 +68,7 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
   const [health, setHealth] = useState<{ version: string; timestamp: string } | null>(null);
   const [isSyncingToBackend, setIsSyncingToBackend] = useState(false);
   const [isSyncingFromBackend, setIsSyncingFromBackend] = useState(false);
+  const [savedUrl, setSavedUrl] = useState(() => backend.configuredUrl?.replace(/\/api$/, '') || '');
   const [urlInput, setUrlInput] = useState(() => backend.configuredUrl?.replace(/\/api$/, '') || '');
   const [secretInput, setSecretInput] = useState(state.backendApiSecret || '');
 
@@ -92,11 +99,15 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
     void checkConnection(true);
   }, [checkConnection]);
 
-  const testConnection = useCallback(async () => {
+  const testConnection = useCallback(async (): Promise<BackendTestResult> => {
     const trimmedUrl = urlInput.trim();
     if (trimmedUrl && !normalizeBackendUrl(trimmedUrl)) {
-      toast(t('useBackendSettingsActions.invalid-backend-url-remote-backends-must-use-htt'), 'error');
-      return;
+      return {
+        ok: false,
+        fieldErrors: {
+          url: t('useBackendSettingsActions.invalid-backend-url-remote-backends-must-use-htt'),
+        },
+      };
     }
     const previousUrl = backend.backendUrl;
     state.setBackendApiSecret(secretInput || null);
@@ -106,7 +117,7 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
     if (!connected) {
       await backend.init(previousUrl ?? undefined);
       toast(t('useBackendSettingsActions.backend-connection-failed-please-check-the-serve'), 'error');
-      return;
+      return { ok: false };
     }
     try {
       const authOk = secretInput ? await backend.verifyAuth() : true;
@@ -114,15 +125,18 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
       // Health and auth both passed — remember the address (shared with the
       // login screen prefill).
       backend.rememberActiveUrl();
+      setSavedUrl(trimmedUrl);
       toast(t('useBackendSettingsActions.backend-connection-successful'), 'success');
       // These are deliberate manual settings actions; app-start restoration is not moved here.
       void tryRestoreAuthFromBackend();
       void syncLocalGitHubTokenToBackend();
+      return { ok: true };
     } catch {
       await backend.init(previousUrl ?? undefined);
       setStatus('disconnected');
       setHealth(null);
       toast(t('useBackendSettingsActions.backend-connection-failed-please-check-the-serve'), 'error');
+      return { ok: false };
     }
   }, [checkConnection, secretInput, state, t, toast, urlInput]);
 
@@ -173,7 +187,7 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
     const confirmed = await confirm(
       t('useBackendSettingsActions.sync-from-backend'),
       t('useBackendSettingsActions.syncing-from-backend-will-overwrite-local-data-c'),
-      { type: 'warning' },
+      { type: 'danger', confirmText: t('useBackendSettingsActions.sync-and-overwrite') },
     );
     if (!confirmed) return;
     setIsSyncingFromBackend(true);
@@ -225,16 +239,27 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
     }
   }, [confirm, resolveError, state, t, toast]);
 
+  const hasUnsavedChanges =
+    urlInput.trim() !== savedUrl.trim() ||
+    secretInput !== (state.backendApiSecret || '');
+
+  const discardDrafts = useCallback(() => {
+    setUrlInput(savedUrl);
+    setSecretInput(state.backendApiSecret || '');
+  }, [savedUrl, state.backendApiSecret]);
+
   return {
     status,
     health,
     urlInput,
     secretInput,
+    hasUnsavedChanges,
     backendAvailable: backend.isAvailable,
     isSyncingToBackend,
     isSyncingFromBackend,
     setUrlInput,
     setSecretInput,
+    discardDrafts,
     testConnection,
     syncToBackend,
     syncFromBackend,

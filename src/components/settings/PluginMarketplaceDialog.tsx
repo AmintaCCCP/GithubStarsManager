@@ -18,6 +18,7 @@ import { Modal } from '../Modal';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
+import { PluginListSkeleton } from '../ui/skeleton';
 import { Switch } from '../ui/switch';
 import { PluginSourcesDialog } from './PluginSourcesDialog';
 import { PluginUninstallDialog } from './PluginUninstallDialog';
@@ -506,10 +507,7 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
 
         <div className="mt-4 space-y-4" data-testid="marketplace-plugin-list">
           {initializing ? (
-            <div className="flex items-center justify-center gap-2 py-12 text-label text-secondary">
-              <LoaderCircle className="size-4 animate-spin text-tertiary" />
-              <span>{t('pluginSettingsPanel.marketplace-loading')}</span>
-            </div>
+            <PluginListSkeleton label={t('pluginSettingsPanel.marketplace-loading')} />
           ) : !hasSources ? (
             <SettingsCard className="flex flex-col items-center justify-center gap-2 px-6 py-10 text-center">
               <Store className="size-10 text-tertiary stroke-[1.5]" aria-hidden="true" />

@@ -19,19 +19,9 @@ import {
 import type { TranslateFn } from '../../i18n/useT';
 import { Github } from '../ui/brand-icons';
 import { Input } from '../ui/input';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '../ui/alert-dialog';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
 import {
-  SettingsNotice,
   SettingsPageStack,
 } from './SettingsPrimitives';
 import {
@@ -329,90 +319,61 @@ export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({
         </TabsContent>
       </Tabs>
 
-      <AlertDialog
-        open={actions.confirmation.isOpen}
-        onOpenChange={(open) => {
-          if (!open && !actions.isDeleting) actions.closeConfirmation();
+      <ConfirmDialog
+        isOpen={actions.confirmation.isOpen && Boolean(actions.confirmation.type)}
+        type="danger"
+        title={actions.confirmation.type ? getDeleteTitle(t, actions.confirmation.type) : ''}
+        message={actions.confirmation.type ? getDeleteDescription(t, actions.confirmation.type) : ''}
+        cancelText={t('dataManagementPanel.cancel')}
+        cancelDisabled={actions.isDeleting}
+        confirmDisabled={
+          actions.isDeleting ||
+          (actions.confirmation.type === 'all' &&
+            actions.confirmation.githubUsernameInput !== actions.user?.login)
+        }
+        preventAutoCloseOnConfirm
+        confirmContent={
+          actions.isDeleting ? (
+            <>
+              <LoaderCircle className="size-4 animate-spin" />
+              <span>{t('dataManagementPanel.deleting')}</span>
+            </>
+          ) : (
+            <>
+              <Trash2 className="size-4" />
+              <span>{t('dataManagementPanel.confirm-delete')}</span>
+            </>
+          )
+        }
+        onConfirm={() => {
+          void actions.handleDelete();
         }}
+        onCancel={actions.closeConfirmation}
+        contentClassName="max-w-md"
       >
-        {actions.confirmation.type && (
-          <AlertDialogContent className="max-w-md">
-            <AlertDialogHeader>
-              <AlertDialogTitle className="flex items-center gap-2 text-destructive">
-                <TriangleAlert className="size-4 shrink-0" />
-                <span>{getDeleteTitle(t, actions.confirmation.type)}</span>
-              </AlertDialogTitle>
-            </AlertDialogHeader>
-
-            <div className="space-y-4">
-              <AlertDialogDescription asChild>
-                <div>
-                  <SettingsNotice tone="destructive" icon={<TriangleAlert />}>
-                    {getDeleteDescription(t, actions.confirmation.type)}
-                  </SettingsNotice>
-                </div>
-              </AlertDialogDescription>
-
-              {actions.confirmation.type === 'all' && actions.user && (
-                <div className="space-y-1.5">
-                  <label htmlFor="delete-all-github-username" className="block text-label font-medium text-foreground">
-                    {t('dataManagementPanel.please-enter-your-github-username-to-confirm-thi')}
-                    <span className="ml-2 font-mono text-secondary">
-                      {actions.user.login}
-                    </span>
-                  </label>
-                  <Input
-                    id="delete-all-github-username"
-                    type="text"
-                    value={actions.confirmation.githubUsernameInput}
-                    onChange={(e) =>
-                      actions.setConfirmation((prev) => ({
-                        ...prev,
-                        githubUsernameInput: e.target.value,
-                      }))
-                    }
-                    placeholder={t('dataManagementPanel.enter-github-username')}
-                  />
-                </div>
-              )}
-
-              <AlertDialogFooter className="pt-2">
-                <AlertDialogCancel
-                  onClick={actions.closeConfirmation}
-                  disabled={actions.isDeleting}
-                  className="flex-1"
-                >
-                  {t('dataManagementPanel.cancel')}
-                </AlertDialogCancel>
-                <AlertDialogAction
-                  onClick={(event) => {
-                    event.preventDefault();
-                    void actions.handleDelete();
-                  }}
-                  disabled={
-                    actions.isDeleting ||
-                    (actions.confirmation.type === 'all' &&
-                      actions.confirmation.githubUsernameInput !== actions.user?.login)
-                  }
-                  className="flex-1 bg-destructive-solid text-on-destructive hover:opacity-95"
-                >
-                  {actions.isDeleting ? (
-                    <>
-                      <LoaderCircle className="size-4 animate-spin" />
-                      <span>{t('dataManagementPanel.deleting')}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Trash2 className="size-4" />
-                      <span>{t('dataManagementPanel.confirm-delete')}</span>
-                    </>
-                  )}
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </div>
-          </AlertDialogContent>
+        {actions.confirmation.type === 'all' && actions.user && (
+          <div className="space-y-1.5">
+            <label htmlFor="delete-all-github-username" className="block text-label font-medium text-foreground">
+              {t('dataManagementPanel.please-enter-your-github-username-to-confirm-thi')}
+              <span className="ml-2 font-mono text-secondary">
+                {actions.user.login}
+              </span>
+            </label>
+            <Input
+              id="delete-all-github-username"
+              type="text"
+              value={actions.confirmation.githubUsernameInput}
+              onChange={(e) =>
+                actions.setConfirmation((prev) => ({
+                  ...prev,
+                  githubUsernameInput: e.target.value,
+                }))
+              }
+              placeholder={t('dataManagementPanel.enter-github-username')}
+            />
+          </div>
         )}
-      </AlertDialog>
+      </ConfirmDialog>
     </SettingsPageStack>
   );
 };

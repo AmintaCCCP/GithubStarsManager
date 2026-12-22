@@ -14,7 +14,8 @@
     "sync-from-backend": "从后端同步",
     "syncing-from-backend-will-overwrite-local-data-c": "从后端同步将覆盖本地数据，是否继续？",
     "synced-from-backend-repos-v1-releases-v2-ai-conf": "已从后端同步：仓库 {{v1}}，发布 {{v2}}，AI配置 {{v3}}，WebDAV配置 {{v4}}",
-    "webdav-sync-conflict-warning": "同步的 WebDAV 配置与账户 {{account}} 冲突，请使用独立子目录以避免覆盖备份。"
+    "webdav-sync-conflict-warning": "同步的 WebDAV 配置与账户 {{account}} 冲突，请使用独立子目录以避免覆盖备份。",
+    "sync-and-overwrite": "同步并覆盖"
   },
   "useBackupActions": {
     "please-configure-and-activate-webdav-service-fir": "请先配置并激活WebDAV服务。",
@@ -27,7 +28,8 @@
     "backup-file-is-empty-cannot-restore": "备份文件内容为空，无法恢复。",
     "data-restored-from-backup-repositories-v1-releas": "已从备份恢复数据：仓库 {{v1}}，发布 {{v2}}，自定义分类 {{v3}}。",
     "restore-failed": "恢复失败",
-    "restoring-snapshot-will-overwrite-all-current-data": "恢复快照“{{snapshot}}”将覆盖当前所有本地数据，确定继续吗？"
+    "restoring-snapshot-will-overwrite-all-current-data": "恢复快照“{{snapshot}}”将覆盖当前所有本地数据，确定继续吗？",
+    "restore-and-overwrite": "恢复并覆盖"
   },
   "useDesktopActions": {
     "load-failed": "加载失败",
@@ -51,7 +53,8 @@
     "reset-mcp-token": "重置 MCP Token",
     "the-old-token-will-stop-working-immediately-upda": "重置后旧 Token 立即失效，需要更新 Agent 配置。是否继续？",
     "token-reset": "Token 已重置",
-    "reset-failed": "重置失败"
+    "reset-failed": "重置失败",
+    "reset-token": "重置令牌"
   },
   "useNetworkActions": {
     "save-failed": "保存失败"

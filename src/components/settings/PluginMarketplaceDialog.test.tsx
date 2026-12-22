@@ -356,4 +356,22 @@ describe('PluginMarketplaceDialog', () => {
     expect(screen.getByTestId('plugin-sources-form-error')).toHaveTextContent('请输入有效的 GitHub 仓库目录地址');
     expect(mocks.addSource).not.toHaveBeenCalled();
   });
+
+  it('renders PluginListSkeleton while initializing the marketplace catalog', async () => {
+    let resolveState!: (value: MarketplaceState) => void;
+    mocks.getState.mockReturnValue(new Promise<MarketplaceState>(resolve => { resolveState = resolve; }));
+
+    renderDialog();
+
+    const list = screen.getByTestId('marketplace-plugin-list');
+    const skeleton = list.querySelector('[data-slot="plugin-list-skeleton"]');
+    expect(skeleton).not.toBeNull();
+    expect(skeleton).toHaveAttribute('role', 'status');
+    expect(skeleton).toHaveAttribute('aria-live', 'polite');
+    expect(list.querySelector('svg.animate-spin')).toBeNull();
+
+    resolveState(marketplaceState());
+    await waitForCatalog();
+    expect(list.querySelector('[data-slot="plugin-list-skeleton"]')).toBeNull();
+  });
 });

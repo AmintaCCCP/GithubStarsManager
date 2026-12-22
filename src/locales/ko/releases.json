@@ -171,7 +171,8 @@
     "batch-added-summary": "저장소 {{added}}개를 추가했습니다.",
     "batch-added-with-skipped": "저장소 {{added}}개를 추가했습니다 (중복 {{skipped}}개, 잘못된 항목 {{invalid}}개).",
     "batch-none-added-with-invalid": "추가된 저장소가 없습니다 (중복 {{skipped}}개, 잘못된 항목 {{invalid}}개).",
-    "batch-all-duplicates": "입력한 {{skipped}}개 저장소가 모두 이미 목록에 있습니다."
+    "batch-all-duplicates": "입력한 {{skipped}}개 저장소가 모두 이미 목록에 있습니다.",
+    "repository-removed": "릴리스 소스에서 {{repo}}을(를) 제거했습니다"
   },
   "releaseTimeline": {
     "no-release-subscriptions": "릴리스 구독 없음",
@@ -288,7 +289,7 @@
     "view-original-channel-message": "채널 메시지의 원본 텍스트 보기",
     "view-original-post": "원본 게시물 보기",
     "open-on-github": "GitHub에서 열기",
-    "unstar": "취소별",
+    "unstar": "스타 해제",
     "add-star": "별 추가",
     "in-weekly": "주간 포함",
     "issue-weeklyissuenumber": "문제 {{weeklyIssueNumber}}",

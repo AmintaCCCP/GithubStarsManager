@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import RepositoryChatSheet from './RepositoryChatSheet';
+import { KeepAliveViewActiveContext } from '../hooks/useKeepAliveViewActive';
 import { DialogProvider } from '../hooks/useDialog';
 import { useAppStore } from '../store/useAppStore';
 import { useRepositoryChat } from '../features/repository-chat/hooks/useRepositoryChat';
@@ -68,6 +69,7 @@ const mockHooks = () => {
     createSession: vi.fn(),
     selectSession: vi.fn(),
     deleteSession: vi.fn(),
+    finalizeDeletedSession: vi.fn(),
     restoreSession: vi.fn(),
     renameSession: vi.fn(),
     startDraft: vi.fn(),
@@ -242,5 +244,42 @@ describe('RepositoryChatSheet', () => {
     renderSheet();
 
     expect(screen.getByLabelText('复制回答')).toBeInTheDocument();
+  });
+
+  it('suspends and preserves the draft via Sheet when KeepAliveViewActiveContext becomes false', async () => {
+    mockHooks();
+    const onClose = vi.fn();
+    const { rerender } = render(
+      <DialogProvider>
+        <KeepAliveViewActiveContext.Provider value={true}>
+          <RepositoryChatSheet isOpen onClose={onClose} repository={repository} />
+        </KeepAliveViewActiveContext.Provider>
+      </DialogProvider>,
+    );
+
+    const textarea = screen.getByLabelText('问题');
+    fireEvent.change(textarea, { target: { value: 'Keep-alive draft' } });
+    expect(textarea).toHaveValue('Keep-alive draft');
+
+    rerender(
+      <DialogProvider>
+        <KeepAliveViewActiveContext.Provider value={false}>
+          <RepositoryChatSheet isOpen onClose={onClose} repository={repository} />
+        </KeepAliveViewActiveContext.Provider>
+      </DialogProvider>,
+    );
+
+    expect(screen.queryByLabelText('问题')).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+
+    rerender(
+      <DialogProvider>
+        <KeepAliveViewActiveContext.Provider value={true}>
+          <RepositoryChatSheet isOpen onClose={onClose} repository={repository} />
+        </KeepAliveViewActiveContext.Provider>
+      </DialogProvider>,
+    );
+
+    await waitFor(() => expect(screen.getByLabelText('问题')).toHaveValue('Keep-alive draft'));
   });
 });

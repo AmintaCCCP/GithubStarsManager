@@ -17,7 +17,9 @@
     "duplicate": "Ce flux existe déjà ou la limite de dix flux est atteinte.",
     "invalid-format": "Le JSON ne contient pas de liste de dépôts valide.",
     "cors": "Impossible de lire le flux. Vérifiez son URL et les réglages CORS.",
-    "unreadable": "Impossible de lire le flux. Vérifiez l'URL, la disponibilité et le format JSON."
+    "unreadable": "Impossible de lire le flux. Vérifiez l'URL, la disponibilité et le format JSON.",
+    "close": "Fermer",
+    "removed": "Flux « {{name}} » supprimé"
   },
   "discoverySidebar": {
     "just-now": "juste",

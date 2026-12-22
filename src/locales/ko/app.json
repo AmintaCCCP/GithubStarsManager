@@ -475,7 +475,10 @@
     "search-results": "검색 결과",
     "no-search-results": "일치하는 설정이 없습니다",
     "select-section": "설정 섹션 선택",
-    "back-to-view": "{{view}}(으)로 돌아가기"
+    "back-to-view": "{{view}}(으)로 돌아가기",
+    "save-and-leave": "저장하고 나가기",
+    "unsaved-changes-in": "{{tab}}에 저장되지 않은 변경 사항이 있습니다",
+    "unsaved-changes-switch-message": "이 탭에 저장되지 않은 편집 내용이 있습니다. {{target}}(으)로 전환하기 전에 저장하거나 삭제하세요."
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "보기",
@@ -547,7 +550,8 @@
   "useDialog": {
     "close": "폐쇄",
     "confirm": "확인하다",
-    "cancel": "취소"
+    "cancel": "취소",
+    "undo": "실행 취소"
   },
   "modal": {
     "unsaved-changes-title": "저장하지 않은 변경 사항을 삭제할까요?",
@@ -703,7 +707,11 @@
     "clear-discovery-analysis-cache-title": "탐색 페이지 AI 분석 캐시 비우기",
     "clear-discovery-analysis-cache-desc": "캐시된 모든 탐색 페이지 저장소 AI 분석 결과를 비우시겠습니까?",
     "discovery-analysis-cache-cleared": "탐색 페이지 AI 분석 캐시를 비웠습니다",
-    "clear-cache-failed": "캐시 비우기에 실패했습니다. 다시 시도해 주세요"
+    "clear-cache-failed": "캐시 비우기에 실패했습니다. 다시 시도해 주세요",
+    "enter-configuration-name": "구성 이름을 입력하세요",
+    "enter-api-endpoint": "API 엔드포인트를 입력하세요",
+    "enter-api-key-required": "API 키를 입력하세요",
+    "enter-model-name": "모델 이름을 입력하세요"
   },
   "backendPanel": {
     "auto": "지능적인",
@@ -1067,7 +1075,10 @@
     "event-store": "데이터 저장소",
     "event-app": "앱",
     "event-error": "오류",
-    "event-other": "기타"
+    "event-other": "기타",
+    "clear-logs-title": "진단 로그 지우기",
+    "clear-logs-desc": "선택한 범위의 진단 로그가 영구적으로 삭제됩니다. 이 작업은 되돌릴 수 없습니다.",
+    "clear-logs-confirm": "로그 지우기"
   },
   "generalPanel": {
     "general-settings": "일반 설정",
@@ -1662,7 +1673,8 @@
     "dismiss": "닫기",
     "switch-account-failed": "계정 전환에 실패했습니다. 다시 시도하세요.",
     "remove-account-failed": "계정 제거에 실패했습니다. 다시 시도하세요.",
-    "reload-failed": "작업 공간을 새로 고치지 못했습니다. 다시 시도하세요."
+    "reload-failed": "작업 공간을 새로 고치지 못했습니다. 다시 시도하세요.",
+    "remove-account-confirm-action": "계정 제거"
   },
   "appShell": {
     "loading": "불러오는 중…",

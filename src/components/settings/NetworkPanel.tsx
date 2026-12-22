@@ -17,6 +17,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from './SettingsPrimitives';
+import { useSettingsDirtyGuard } from './SettingsDirtyContext';
 
 interface NetworkPanelProps {
   t: TranslateFn;
@@ -27,13 +28,31 @@ export const NetworkPanel: React.FC<NetworkPanelProps> = ({ t }) => {
     canUseProxy, form, rpcForm, testing, saving, isProxyToggling, testResult,
     rpcTesting, rpcSaving, isRpcToggling, rpcTestResult, hasStoredSecret,
     isFormValid, isRpcFormValid, hasProxyChanges: hasChanges, hasRpcChanges: rpcHasChanges,
-    setForm, setRpcForm, clearStoredSecret,
+    setForm, setRpcForm, clearStoredSecret, resetDrafts,
     saveProxy: handleSave, testProxy: handleTest, toggleProxy: handleProxyToggle,
     saveRpc: handleRpcSave, testRpc: handleRpcTest, toggleRpc: handleRpcToggle,
   } = useNetworkActions();
   const [showPassword, setShowPassword] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
   const [showSecret, setShowSecret] = useState(false);
+
+  const isDirty = (canUseProxy && hasChanges) || rpcHasChanges;
+
+  useSettingsDirtyGuard({
+    isDirty,
+    onSave: async () => {
+      if (canUseProxy && hasChanges) {
+        const proxySaved = await handleSave();
+        if (!proxySaved) return false;
+      }
+      if (rpcHasChanges) {
+        const rpcSaved = await handleRpcSave();
+        if (!rpcSaved) return false;
+      }
+      return true;
+    },
+    onDiscard: resetDrafts,
+  });
 
   useEffect(() => {
     if (form.username || form.password) setShowAuth(true);

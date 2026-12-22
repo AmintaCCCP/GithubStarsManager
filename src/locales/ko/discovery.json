@@ -17,7 +17,9 @@
     "duplicate": "이미 추가된 피드이거나 10개 제한에 도달했습니다.",
     "invalid-format": "JSON에 유효한 저장소 목록이 없습니다.",
     "cors": "피드를 읽을 수 없습니다. URL과 CORS 설정을 확인하세요.",
-    "unreadable": "피드를 읽을 수 없습니다. URL, 사이트 상태, JSON 형식을 확인하세요."
+    "unreadable": "피드를 읽을 수 없습니다. URL, 사이트 상태, JSON 형식을 확인하세요.",
+    "close": "닫기",
+    "removed": "\"{{name}}\" 피드가 제거되었습니다"
   },
   "discoverySidebar": {
     "just-now": "방금 전",

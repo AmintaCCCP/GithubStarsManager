@@ -34,6 +34,7 @@ import {
 import { useT } from '../i18n/useT';
 import { Modal } from './Modal';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
+import { TimelineCardSkeletonList } from './ui/skeleton';
 import { WorkspacePageHeader } from './WorkspacePageHeader';
 import { ContextSidebarBody } from './ContextSidebarBody';
 import { useSearchShortcuts } from '../hooks/useSearchShortcuts';
@@ -466,7 +467,15 @@ export const ForkTimeline: React.FC = () => {
 
       {/* Fork List */}
       <div className="app-fork-list">
-        {paginatedForks.length === 0 ? (
+        {paginatedForks.length === 0 && (forkIsRefreshing || isLoadingOrganizations) ? (
+          <TimelineCardSkeletonList
+            label={
+              isLoadingOrganizations
+                ? t('forkTimeline.loading-organizations')
+                : t('forkTimeline.refreshing')
+            }
+          />
+        ) : paginatedForks.length === 0 ? (
           <div className="ui-empty-state app-empty-state border-0">
             <Package className="size-10 stroke-[1.5] text-tertiary" aria-hidden="true" />
             <div className="app-empty-copy">

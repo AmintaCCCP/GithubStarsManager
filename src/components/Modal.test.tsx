@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Modal } from './Modal';
+import { KeepAliveViewActiveContext } from '../hooks/useKeepAliveViewActive';
 import * as dialogHook from '../hooks/useDialog';
 import { DialogProvider } from '../hooks/useDialog';
 import { useAppStore } from '../store/useAppStore';
@@ -237,6 +238,7 @@ describe('Modal unsaved-changes guard', () => {
     );
     const optionalDialogSpy = vi.spyOn(dialogHook, 'useOptionalDialog').mockReturnValue({
       toast: vi.fn(),
+      toastUndo: vi.fn(),
       confirm: confirmSpy,
     });
 
@@ -319,5 +321,48 @@ describe('Modal unsaved-changes guard', () => {
 
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('suspends a dirty Modal when KeepAliveViewActiveContext becomes false without spawning a confirm dialog and restores it on return', () => {
+    const onClose = vi.fn();
+
+    const { rerender } = render(
+      <DialogProvider>
+        <KeepAliveViewActiveContext.Provider value={true}>
+          <Modal isOpen onClose={onClose} title="Dirty Keep-Alive Modal" hasUnsavedChanges>
+            <div>Unsaved draft body</div>
+          </Modal>
+        </KeepAliveViewActiveContext.Provider>
+      </DialogProvider>,
+    );
+
+    expect(screen.getByRole('dialog', { name: 'Dirty Keep-Alive Modal' })).toBeInTheDocument();
+
+    rerender(
+      <DialogProvider>
+        <KeepAliveViewActiveContext.Provider value={false}>
+          <Modal isOpen onClose={onClose} title="Dirty Keep-Alive Modal" hasUnsavedChanges>
+            <div>Unsaved draft body</div>
+          </Modal>
+        </KeepAliveViewActiveContext.Provider>
+      </DialogProvider>,
+    );
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+
+    rerender(
+      <DialogProvider>
+        <KeepAliveViewActiveContext.Provider value={true}>
+          <Modal isOpen onClose={onClose} title="Dirty Keep-Alive Modal" hasUnsavedChanges>
+            <div>Unsaved draft body</div>
+          </Modal>
+        </KeepAliveViewActiveContext.Provider>
+      </DialogProvider>,
+    );
+
+    expect(screen.getByRole('dialog', { name: 'Dirty Keep-Alive Modal' })).toBeInTheDocument();
+    expect(screen.getByText('Unsaved draft body')).toBeInTheDocument();
   });
 });

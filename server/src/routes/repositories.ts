@@ -279,7 +279,7 @@ router.put('/api/repositories', (req, res) => {
       for (const repo of repositories) {
         const owner = repo.owner as { login?: string; avatar_url?: string } | undefined;
         // 仅当 payload 显式提供 license 字段时才覆盖已存储值；省略（旧客户端/旧备份）则保留。
-        const licenseProvided = Object.prototype.hasOwnProperty.call(repo, 'license') ? 1 : 0;
+        const licenseProvided = Object.hasOwn(repo, 'license') ? 1 : 0;
         stmt.run(
           repo.id, repo.name, repo.full_name, repo.description ?? null,
           repo.html_url, repo.stargazers_count ?? 0, repo.language ?? null,

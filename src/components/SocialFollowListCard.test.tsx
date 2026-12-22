@@ -8,10 +8,12 @@ import {
 } from './SocialFollowListCard';
 
 const toastMock = vi.fn();
+const toastUndoMock = vi.fn();
 
 vi.mock('../hooks/useDialog', () => ({
   useDialog: () => ({
     toast: toastMock,
+    toastUndo: toastUndoMock,
     alert: vi.fn(),
     confirm: vi.fn(),
   }),
@@ -72,6 +74,7 @@ const renderCard = (overrides: Partial<SocialFollowListCardProps> = {}) => {
 describe('SocialFollowListCard', () => {
   beforeEach(() => {
     toastMock.mockReset();
+    toastUndoMock.mockReset();
   });
 
   it('adds a valid normalized item via click, clears the input, and shows a success toast', () => {
@@ -87,7 +90,7 @@ describe('SocialFollowListCard', () => {
     expect(toastMock).toHaveBeenCalledWith('Added to the follow list.', 'success');
   });
 
-  it('rejects invalid input and case-insensitive duplicates with the expected toasts', () => {
+  it('rejects invalid input inline and case-insensitive duplicates with an info toast', () => {
     const { onAdd } = renderCard({ items: ['ExistingUser'] });
 
     const input = screen.getByRole('textbox', { name: 'Handle' }) as HTMLInputElement;
@@ -95,10 +98,14 @@ describe('SocialFollowListCard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
     expect(onAdd).not.toHaveBeenCalled();
-    expect(toastMock).toHaveBeenCalledWith('Enter a valid handle.', 'error');
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a valid handle.');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(document.activeElement).toBe(input);
+    expect(toastMock).not.toHaveBeenCalled();
 
-    toastMock.mockReset();
     fireEvent.change(input, { target: { value: '@existinguser' } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(input).not.toHaveAttribute('aria-invalid', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
     expect(onAdd).not.toHaveBeenCalled();
@@ -124,8 +131,8 @@ describe('SocialFollowListCard', () => {
     expect(input.value).toBe('');
   });
 
-  it('removes an item and emits an info toast, and renders the empty state when no items exist', () => {
-    const { onRemove, rerender } = renderCard({ items: ['alpha'] });
+  it('removes an item and emits an undo toast that restores it, and renders the empty state when no items exist', () => {
+    const { onAdd, onRemove, rerender } = renderCard({ items: ['alpha'] });
 
     const link = screen.getByRole('link', { name: 'https://example.com/alpha' });
     expect(link).toHaveAttribute('href', 'https://example.com/alpha');
@@ -135,7 +142,12 @@ describe('SocialFollowListCard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Unfollow @alpha' }));
     expect(onRemove).toHaveBeenCalledTimes(1);
     expect(onRemove).toHaveBeenCalledWith('alpha');
-    expect(toastMock).toHaveBeenCalledWith('Unfollowed @alpha.', 'info');
+    expect(toastUndoMock).toHaveBeenCalledTimes(1);
+    expect(toastUndoMock).toHaveBeenCalledWith('Unfollowed @alpha.', expect.any(Function));
+
+    const undoCallback = toastUndoMock.mock.calls[0][1] as () => void;
+    undoCallback();
+    expect(onAdd).toHaveBeenCalledWith('alpha');
 
     rerender(
       <SocialFollowListCard
@@ -162,14 +174,17 @@ describe('SocialFollowListCard', () => {
     expect(probe).toHaveBeenCalledTimes(1);
     expect(probe).toHaveBeenCalledWith('first_item');
 
-    // Invalid non-empty input shows error toast instead of falling back to items[0]
+    // Invalid non-empty input shows inline error instead of falling back to items[0]
     fireEvent.change(input, { target: { value: 'invalid handle!' } });
     fireEvent.click(probeButton);
     expect(probe).toHaveBeenCalledTimes(1);
-    expect(toastMock).toHaveBeenCalledWith('Enter a valid handle to test.', 'error');
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a valid handle to test.');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(toastMock).not.toHaveBeenCalled();
 
-    // Valid input probes the normalized input
+    // Valid input clears error and probes the normalized input
     fireEvent.change(input, { target: { value: '@typed_target' } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     fireEvent.click(probeButton);
     expect(probe).toHaveBeenCalledTimes(2);
     expect(probe).toHaveBeenLastCalledWith('typed_target');

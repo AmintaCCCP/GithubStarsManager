@@ -475,7 +475,10 @@
     "search-results": "Suchergebnisse",
     "no-search-results": "Keine passenden Einstellungen",
     "select-section": "Einstellungsbereich wählen",
-    "back-to-view": "Zurück zu {{view}}"
+    "back-to-view": "Zurück zu {{view}}",
+    "save-and-leave": "Speichern und verlassen",
+    "unsaved-changes-in": "Ungespeicherte Änderungen in {{tab}}",
+    "unsaved-changes-switch-message": "Auf diesem Tab gibt es ungespeicherte Änderungen. Speichern oder verwerfen Sie sie vor dem Wechsel zu {{target}}."
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "Anzeigen",
@@ -547,7 +550,8 @@
   "useDialog": {
     "close": "Schließung",
     "confirm": "bestätigen",
-    "cancel": "Stornieren"
+    "cancel": "Stornieren",
+    "undo": "Rückgängig"
   },
   "modal": {
     "unsaved-changes-title": "Ungespeicherte Änderungen verwerfen?",
@@ -703,7 +707,11 @@
     "clear-discovery-analysis-cache-title": "Cache für KI-Analysen der Discovery-Seite leeren",
     "clear-discovery-analysis-cache-desc": "Alle zwischengespeicherten KI-Analysen von Discovery-Repositories löschen?",
     "discovery-analysis-cache-cleared": "Cache für Discovery-KI-Analysen geleert",
-    "clear-cache-failed": "Cache konnte nicht geleert werden, bitte erneut versuchen"
+    "clear-cache-failed": "Cache konnte nicht geleert werden, bitte erneut versuchen",
+    "enter-configuration-name": "Geben Sie einen Konfigurationsnamen ein",
+    "enter-api-endpoint": "Geben Sie einen API-Endpunkt ein",
+    "enter-api-key-required": "Geben Sie einen API-Schlüssel ein",
+    "enter-model-name": "Geben Sie einen Modellnamen ein"
   },
   "backendPanel": {
     "auto": "intelligent",
@@ -1067,7 +1075,10 @@
     "event-store": "Datenspeicher",
     "event-app": "Anwendung",
     "event-error": "Fehler",
-    "event-other": "Sonstiges"
+    "event-other": "Sonstiges",
+    "clear-logs-title": "Diagnoseprotokolle löschen",
+    "clear-logs-desc": "Dadurch werden die Diagnoseprotokolle im ausgewählten Bereich dauerhaft gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.",
+    "clear-logs-confirm": "Protokolle löschen"
   },
   "generalPanel": {
     "general-settings": "Allgemeine Einstellungen",
@@ -1662,7 +1673,8 @@
     "dismiss": "Schließen",
     "switch-account-failed": "Kontowechsel fehlgeschlagen. Bitte versuche es erneut.",
     "remove-account-failed": "Konto konnte nicht entfernt werden. Bitte versuche es erneut.",
-    "reload-failed": "Arbeitsbereich konnte nicht neu geladen werden. Bitte versuche es erneut."
+    "reload-failed": "Arbeitsbereich konnte nicht neu geladen werden. Bitte versuche es erneut.",
+    "remove-account-confirm-action": "Konto entfernen"
   },
   "appShell": {
     "loading": "Wird geladen…",

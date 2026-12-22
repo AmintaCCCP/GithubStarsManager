@@ -1,11 +1,13 @@
 import { TranslateFn } from '../../i18n/useT';
 import { Input } from '../ui/input';
+import { FormField } from '../ui/form-field';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import React from 'react';
 import { Server, Plug, RefreshCw, Upload, Download, CircleCheckBig, CircleAlert, Route } from 'lucide-react';
-import { useBackendSettingsActions } from '../../features/settings/hooks/useBackendSettingsActions';
+import { useBackendSettingsActions, type BackendSettingsField } from '../../features/settings/hooks/useBackendSettingsActions';
+import { useFormValidation } from '../../hooks/useFormValidation';
 import { useAppStore } from '../../store/useAppStore';
 import type { RouteMode } from '../../types';
 import { cn } from '../../lib/utils';
@@ -17,6 +19,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from './SettingsPrimitives';
+import { useSettingsDirtyGuard } from './SettingsDirtyContext';
 
 interface BackendPanelProps {
   t: TranslateFn;
@@ -28,17 +31,33 @@ export const BackendPanel: React.FC<BackendPanelProps> = ({ t }) => {
     health,
     urlInput,
     secretInput,
+    hasUnsavedChanges,
     backendAvailable,
     isSyncingToBackend,
     isSyncingFromBackend,
     setUrlInput,
     setSecretInput,
-    testConnection: handleTestConnection,
+    discardDrafts,
+    testConnection,
     syncToBackend: handleSyncToBackend,
     syncFromBackend: handleSyncFromBackend,
   } = useBackendSettingsActions();
+  const validation = useFormValidation<BackendSettingsField>();
   const routeMode = useAppStore((state) => state.routeMode);
   const setRouteMode = useAppStore((state) => state.setRouteMode);
+
+  const handleTestConnection = async () => {
+    validation.clearAllErrors();
+    const result = await testConnection();
+    if (result && !result.ok && result.fieldErrors) {
+      validation.setFieldErrors(result.fieldErrors, { fieldOrder: ['url'] });
+    }
+  };
+
+  useSettingsDirtyGuard({
+    isDirty: hasUnsavedChanges,
+    onDiscard: discardDrafts,
+  });
 
   const routeOptions: Array<{ value: RouteMode; label: string; hint: string }> = [
     {
@@ -99,18 +118,25 @@ export const BackendPanel: React.FC<BackendPanelProps> = ({ t }) => {
           </SettingsRow>
           <SettingsDivider />
           <div className="space-y-3 px-3.5 py-3">
-            <div>
-              <label htmlFor="backend-url" className="mb-1.5 block text-label font-medium text-foreground">
-                {t('backendPanel.backend-url')}
-              </label>
-              <Input
-                id="backend-url"
-                type="url"
-                value={urlInput}
-                onChange={(e) => setUrlInput(e.target.value)}
-                placeholder="https://example.com"
-              />
-            </div>
+            <FormField
+              id="backend-url"
+              label={t('backendPanel.backend-url')}
+              error={validation.errors.url}
+            >
+              {(fieldProps) => (
+                <Input
+                  {...fieldProps}
+                  ref={validation.registerField('url')}
+                  type="url"
+                  value={urlInput}
+                  onChange={(e) => {
+                    validation.clearError('url');
+                    setUrlInput(e.target.value);
+                  }}
+                  placeholder="https://example.com"
+                />
+              )}
+            </FormField>
             <div>
               <label htmlFor="backend-api-secret" className="mb-1.5 block text-label font-medium text-foreground">
                 {t('backendPanel.api-secret')}

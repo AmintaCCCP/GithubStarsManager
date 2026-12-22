@@ -293,7 +293,7 @@ export const useGistActions = () => {
     const confirmed = await confirm(
       t('useGistActions.unstar-gist'),
       t('useGistActions.are-you-sure-you-want-to-unstar-this-gist'),
-      { type: 'warning', confirmText: t('useGistActions.unstar') }
+      { type: 'danger', confirmText: t('useGistActions.unstar') }
     );
     if (!confirmed) return;
 

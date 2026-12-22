@@ -8,11 +8,15 @@ import { backend } from '../../../services/backendAdapter';
 import { useAppStore } from '../../../store/useAppStore';
 import { useDialog } from '../../../hooks/useDialog';
 
+export type GitHubTokenField = 'token';
+export type GitHubTokenFieldErrors = Partial<Record<GitHubTokenField, string>>;
+export type GitHubTokenUpdateResult = { ok: true } | { ok: false; fieldErrors?: GitHubTokenFieldErrors };
+
 export interface GitHubTokenActions {
   tokenInput: string;
   isSaving: boolean;
   setTokenInput: (value: string) => void;
-  updateToken: () => Promise<void>;
+  updateToken: () => Promise<GitHubTokenUpdateResult>;
 }
 
 export const useGitHubTokenActions = (): GitHubTokenActions => {
@@ -26,11 +30,15 @@ export const useGitHubTokenActions = (): GitHubTokenActions => {
   const [tokenInput, setTokenInput] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
-  const updateToken = useCallback(async () => {
+  const updateToken = useCallback(async (): Promise<GitHubTokenUpdateResult> => {
     const token = tokenInput.trim();
     if (!token) {
-      toast(t('useGitHubTokenActions.please-enter-a-valid-github-access-token'), 'error');
-      return;
+      return {
+        ok: false,
+        fieldErrors: {
+          token: t('useGitHubTokenActions.please-enter-a-valid-github-access-token'),
+        },
+      };
     }
 
     setIsSaving(true);
@@ -38,11 +46,12 @@ export const useGitHubTokenActions = (): GitHubTokenActions => {
       // 直连校验新 token：代理会用后端库里存的旧 token，导致无效的新令牌被放行。
       const nextUser = await createGitHubApiService(token, { direct: true }).getCurrentUser();
       if (user && nextUser.id !== user.id) {
-        toast(
-          t('useGitHubTokenActions.this-token-belongs-to-v1-but-you-are-signed-in-a', { v1: nextUser.login, v2: user.login }),
-          'error',
-        );
-        return;
+        return {
+          ok: false,
+          fieldErrors: {
+            token: t('useGitHubTokenActions.this-token-belongs-to-v1-but-you-are-signed-in-a', { v1: nextUser.login, v2: user.login }),
+          },
+        };
       }
 
       // When a backend is available, sync the token there FIRST. Committing
@@ -59,18 +68,20 @@ export const useGitHubTokenActions = (): GitHubTokenActions => {
             'error',
           );
           setTokenInput('');
-          return;
+          return { ok: false };
         }
       }
       setGitHubToken(token);
       setUser(nextUser);
       setTokenInput('');
       toast(t('useGitHubTokenActions.github-token-updated'), 'success');
+      return { ok: true };
     } catch (error) {
       const message = error instanceof Error && error.message === GITHUB_TOKEN_INVALID_ERROR
         ? t('useGitHubTokenActions.github-token-has-expired-or-is-invalid')
         : (error instanceof Error ? error.message : t('useGitHubTokenActions.update-failed-please-try-again'));
       toast(message, 'error');
+      return { ok: false };
     } finally {
       setIsSaving(false);
     }

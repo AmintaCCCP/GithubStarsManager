@@ -68,7 +68,10 @@
     "update-auth": "更新鉴权",
     "saved": "已保存",
     "save-auth": "保存鉴权",
-    "done": "完成"
+    "done": "完成",
+    "clear-cookies-title": "清除 X 鉴权 Cookie",
+    "clear-cookies-desc": "清除已保存的 auth_token 和 ct0 Cookie 后，X 推文抓取将恢复为未登录模式。",
+    "clear-cookies-confirm": "清除 Cookie"
   },
   "applyPluginActionResult": {
     "opened-in-browser": "已在浏览器中打开",

@@ -189,30 +189,6 @@ export function runWithDbInstance<T>(db: Database.Database, fn: () => T): T {
   return dbContext.run(db, fn);
 }
 
-export function runWithProfileDb<T>(profileId: string | null | undefined, fn: () => T): T {
-  if (!profileId || profileId === 'default') {
-    return fn();
-  }
-  const profileDb = acquireProfileDb(profileId);
-  let released = false;
-  const release = () => {
-    if (released) return;
-    released = true;
-    releaseProfileDb(profileId);
-  };
-  try {
-    const result = dbContext.run(profileDb, fn);
-    if (result && typeof (result as unknown as PromiseLike<unknown>).then === 'function') {
-      return (result as unknown as Promise<unknown>).finally(release) as unknown as T;
-    }
-    release();
-    return result;
-  } catch (err) {
-    release();
-    throw err;
-  }
-}
-
 function extractProfileMetadataFromDb(db: Database.Database): Omit<ProfileSummary, 'id'> {
   const meta: Omit<ProfileSummary, 'id'> = {};
   try {

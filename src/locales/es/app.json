@@ -475,7 +475,10 @@
     "search-results": "Resultados de búsqueda",
     "no-search-results": "No se encontraron ajustes",
     "select-section": "Seleccionar sección de ajustes",
-    "back-to-view": "Volver a {{view}}"
+    "back-to-view": "Volver a {{view}}",
+    "save-and-leave": "Guardar y salir",
+    "unsaved-changes-in": "Cambios sin guardar en {{tab}}",
+    "unsaved-changes-switch-message": "Tienes cambios sin guardar en esta pestaña. Guárdalos o descártalos antes de cambiar a {{target}}."
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "Visita",
@@ -547,7 +550,8 @@
   "useDialog": {
     "close": "cierre",
     "confirm": "confirmar",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "undo": "Deshacer"
   },
   "modal": {
     "unsaved-changes-title": "¿Descartar los cambios sin guardar?",
@@ -703,7 +707,11 @@
     "clear-discovery-analysis-cache-title": "Vaciar caché de análisis de IA de Descubrir",
     "clear-discovery-analysis-cache-desc": "¿Vaciar todos los análisis de IA de repositorios de Descubrir en caché?",
     "discovery-analysis-cache-cleared": "Caché de análisis de IA de Descubrir vaciada",
-    "clear-cache-failed": "No se pudo vaciar la caché, inténtalo de nuevo"
+    "clear-cache-failed": "No se pudo vaciar la caché, inténtalo de nuevo",
+    "enter-configuration-name": "Introduce un nombre de configuración",
+    "enter-api-endpoint": "Introduce un punto de conexión de API",
+    "enter-api-key-required": "Introduce una clave de API",
+    "enter-model-name": "Introduce un nombre de modelo"
   },
   "backendPanel": {
     "auto": "inteligente",
@@ -1067,7 +1075,10 @@
     "event-store": "Almacén de datos",
     "event-app": "Aplicación",
     "event-error": "Error",
-    "event-other": "Otro"
+    "event-other": "Otro",
+    "clear-logs-title": "Borrar registros de diagnóstico",
+    "clear-logs-desc": "Esto borrará permanentemente los registros de diagnóstico en el ámbito seleccionado. Esta acción no se puede deshacer.",
+    "clear-logs-confirm": "Borrar registros"
   },
   "generalPanel": {
     "general-settings": "Configuraciones generales",
@@ -1662,7 +1673,8 @@
     "dismiss": "Descartar",
     "switch-account-failed": "No se pudo cambiar de cuenta. Inténtalo de nuevo.",
     "remove-account-failed": "No se pudo eliminar la cuenta. Inténtalo de nuevo.",
-    "reload-failed": "No se pudo recargar el espacio de trabajo. Inténtalo de nuevo."
+    "reload-failed": "No se pudo recargar el espacio de trabajo. Inténtalo de nuevo.",
+    "remove-account-confirm-action": "Eliminar cuenta"
   },
   "appShell": {
     "loading": "Cargando…",

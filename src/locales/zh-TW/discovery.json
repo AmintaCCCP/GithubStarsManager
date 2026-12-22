@@ -17,7 +17,9 @@
     "duplicate": "此來源已新增，或已達 10 個頻道上限。",
     "invalid-format": "來源 JSON 不包含有效的儲存庫清單。",
     "cors": "無法讀取來源；請檢查網址及網站的跨來源設定。",
-    "unreadable": "無法讀取來源；請檢查網址、網站狀態及 JSON 格式。"
+    "unreadable": "無法讀取來源；請檢查網址、網站狀態及 JSON 格式。",
+    "close": "關閉",
+    "removed": "已移除訂閱來源「{{name}}」"
   },
   "discoverySidebar": {
     "just-now": "剛剛",

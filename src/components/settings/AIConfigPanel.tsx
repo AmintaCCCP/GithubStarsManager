@@ -4,6 +4,7 @@ import { resolvePromptTemplateLang } from '../../i18n/aiLanguage';
 import { i18n } from '../../i18n';
 import { Textarea } from '../ui/textarea';
 import { Input } from '../ui/input';
+import { FormField } from '../ui/form-field';
 import { Button } from '../ui/button';
 import { Checkbox } from '../ui/checkbox';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
@@ -26,6 +27,7 @@ import { useAICacheManagement } from '../../features/settings/hooks/useAICacheMa
 import { buildFinalApiUrl } from '../../utils/apiUrlBuilder';
 import { SliderInput } from '../ui/SliderInput';
 import { useDialog } from '../../hooks/useDialog';
+import { useFormValidation } from '../../hooks/useFormValidation';
 import { isToolCallCapableApiType } from '../../constants/aiCapabilities';
 import { Modal } from '../Modal';
 import type { RepositoryChatTaskDepth } from '../../types/repositoryChat';
@@ -57,6 +59,10 @@ type AIFormState = {
   mimoPlan: MiMoPlan;
   supportsToolCalls: boolean;
 };
+
+type AIValidationField = 'name' | 'baseUrl' | 'apiKey' | 'model';
+const AI_SAVE_FIELD_ORDER: readonly AIValidationField[] = ['name', 'baseUrl', 'apiKey', 'model'];
+const AI_TEST_FIELD_ORDER: readonly AIValidationField[] = ['baseUrl', 'apiKey', 'model'];
 
 /** 能力判定唯一来源为 aiService，避免 UI 勾选项与运行时判定漂移。 */
 const isToolCallCapable = (apiType: AIApiType): boolean => isToolCallCapableApiType(apiType);
@@ -244,6 +250,8 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
 
   const [form, setForm] = useState<AIFormState>(createDefaultFormState);
   const [initialForm, setInitialForm] = useState<AIFormState>(createDefaultFormState);
+  const validation = useFormValidation<AIValidationField>();
+  const { clearError: clearFieldError } = validation;
 
   // Auto-fill baseUrl when API type changes
   const prevApiTypeRef = useRef<AIApiType>('openai');
@@ -254,6 +262,7 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
       if (nextDefault) {
         if (form.baseUrl === '' || form.baseUrl === prevDefault) {
           setForm(prev => ({ ...prev, baseUrl: nextDefault }));
+          clearFieldError('baseUrl');
         }
       } else if (form.baseUrl === prevDefault) {
         // Clear baseUrl when switching to a type with no default (e.g., openai-compatible)
@@ -261,7 +270,7 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
       }
       prevApiTypeRef.current = form.apiType;
     }
-  }, [form.apiType, form.baseUrl]);
+  }, [clearFieldError, form.apiType, form.baseUrl]);
 
   // Auto-fill baseUrl when MiMo plan changes
   const prevMimoPlanRef = useRef<MiMoPlan>('api');
@@ -270,15 +279,17 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
       const prevEndpoint = MIMO_PLAN_ENDPOINTS[prevMimoPlanRef.current];
       if (form.baseUrl === '' || form.baseUrl === prevEndpoint) {
         setForm(prev => ({ ...prev, baseUrl: MIMO_PLAN_ENDPOINTS[form.mimoPlan] }));
+        clearFieldError('baseUrl');
       }
       prevMimoPlanRef.current = form.mimoPlan;
     }
-  }, [form.apiType, form.baseUrl, form.mimoPlan]);
+  }, [clearFieldError, form.apiType, form.baseUrl, form.mimoPlan]);
 
   const resetForm = () => {
     const defaults = createDefaultFormState();
     setForm(defaults);
     setInitialForm(defaults);
+    validation.clearAllErrors();
     setShowForm(false);
     setEditingId(null);
     setShowCustomPrompt(false);
@@ -288,8 +299,14 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
   };
 
   const handleSave = () => {
-    if (!form.name || !form.baseUrl || !form.apiKey || !form.model) {
-      toast(t('aIConfigPanel.please-fill-in-all-required-fields'), 'error');
+    const fieldErrors: Partial<Record<AIValidationField, string>> = {};
+    if (!form.name.trim()) fieldErrors.name = t('aIConfigPanel.enter-configuration-name');
+    if (!form.baseUrl.trim()) fieldErrors.baseUrl = t('aIConfigPanel.enter-api-endpoint');
+    if (!form.apiKey.trim()) fieldErrors.apiKey = t('aIConfigPanel.enter-api-key-required');
+    if (!form.model.trim()) fieldErrors.model = t('aIConfigPanel.enter-model-name');
+
+    if (Object.keys(fieldErrors).length > 0) {
+      validation.setFieldErrors(fieldErrors, { fieldOrder: AI_SAVE_FIELD_ORDER });
       return;
     }
 
@@ -389,6 +406,7 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
     };
     setForm(loadedForm);
     setInitialForm(loadedForm);
+    validation.clearAllErrors();
     setEditingId(config.id);
     setShowForm(true);
     setShowCustomPrompt(config.useCustomPrompt || false);
@@ -414,8 +432,13 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
   const handleTest = (config: AIConfig) => testConfig(config);
 
   const handleTestForm = async () => {
-    if (!form.baseUrl || !form.apiKey || !form.model) {
-      toast(t('aIConfigPanel.please-fill-in-api-endpoint-api-key-and-model-na'), 'error');
+    const fieldErrors: Partial<Record<AIValidationField, string>> = {};
+    if (!form.baseUrl.trim()) fieldErrors.baseUrl = t('aIConfigPanel.enter-api-endpoint');
+    if (!form.apiKey.trim()) fieldErrors.apiKey = t('aIConfigPanel.enter-api-key-required');
+    if (!form.model.trim()) fieldErrors.model = t('aIConfigPanel.enter-model-name');
+
+    if (Object.keys(fieldErrors).length > 0) {
+      validation.setFieldErrors(fieldErrors, { fieldOrder: AI_TEST_FIELD_ORDER });
       return;
     }
     await testDraft({
@@ -593,23 +616,32 @@ Repository information:
         )}
       >
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div>
-            <label htmlFor="ai-config-name" className="mb-1.5 block text-label font-medium text-foreground">
-              {t('aIConfigPanel.configuration-name')} *
-            </label>
-            <Input
-              id="ai-config-name"
-              type="text"
-              value={form.name}
-              onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
-              placeholder={t('aIConfigPanel.e-g-openai-gpt-4')}
-            />
-          </div>
+          <FormField
+            id="ai-config-name"
+            label={t('aIConfigPanel.configuration-name')}
+            required
+            error={validation.errors.name}
+          >
+            {(fieldProps) => (
+              <Input
+                {...fieldProps}
+                ref={validation.registerField('name')}
+                type="text"
+                value={form.name}
+                onChange={(e) => {
+                  validation.clearError('name');
+                  setForm((prev) => ({ ...prev, name: e.target.value }));
+                }}
+                placeholder={t('aIConfigPanel.e-g-openai-gpt-4')}
+              />
+            )}
+          </FormField>
 
-          <div>
-            <label id="ai-api-type-label" className="mb-1.5 block text-label font-medium text-foreground">
-              {t('aIConfigPanel.api-format')} *
-            </label>
+          <FormField
+            labelId="ai-api-type-label"
+            label={t('aIConfigPanel.api-format')}
+            required
+          >
             <Select value={form.apiType} onValueChange={(value) => setForm((prev) => ({ ...prev, apiType: value as AIApiType }))}>
               <SelectTrigger aria-labelledby="ai-api-type-label" className="w-full"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -622,13 +654,19 @@ Repository information:
                 <SelectItem value="openai-compatible">OpenAI Compatible (Custom Endpoint)</SelectItem>
               </SelectContent>
             </Select>
-          </div>
+          </FormField>
 
           {form.apiType === 'mimo' && (
-            <div>
-              <label id="ai-mimo-plan-label" className="mb-1.5 block text-label font-medium text-foreground">
-                {t('aIConfigPanel.mimo-channel')} *
-              </label>
+            <FormField
+              labelId="ai-mimo-plan-label"
+              label={t('aIConfigPanel.mimo-channel')}
+              required
+              hint={
+                form.mimoPlan === 'api'
+                  ? t('aIConfigPanel.api-key-starts-with-sk-endpoint-api-xiaomimimo-c')
+                  : t('aIConfigPanel.api-key-starts-with-tp-endpoint-token-plan-cn-xi')
+              }
+            >
               <Select value={form.mimoPlan} onValueChange={(value) => setForm((prev) => ({ ...prev, mimoPlan: value as MiMoPlan }))}>
                 <SelectTrigger aria-labelledby="ai-mimo-plan-label" className="w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -636,28 +674,31 @@ Repository information:
                   <SelectItem value="token-plan">{t('aIConfigPanel.token-plan-subscription')}</SelectItem>
                 </SelectContent>
               </Select>
-              <p className="mt-1.5 text-label-sm text-secondary">
-                {form.mimoPlan === 'api'
-                  ? t('aIConfigPanel.api-key-starts-with-sk-endpoint-api-xiaomimimo-c')
-                  : t('aIConfigPanel.api-key-starts-with-tp-endpoint-token-plan-cn-xi')}
-              </p>
-            </div>
+            </FormField>
           )}
 
           <div>
-            <label htmlFor="ai-base-url" className="mb-1.5 block text-label font-medium text-foreground">
-              {t('aIConfigPanel.api-endpoint')} *
-            </label>
-            <Input
+            <FormField
               id="ai-base-url"
-              type="url"
-              value={form.baseUrl}
-              onChange={(e) => setForm((prev) => ({ ...prev, baseUrl: e.target.value }))}
-              placeholder={getEndpointPlaceholder(form.apiType, form.mimoPlan)}
-            />
-            <p className="mt-1.5 text-label-sm text-secondary">
-              {getEndpointHelpText(form.apiType, t)}
-            </p>
+              label={t('aIConfigPanel.api-endpoint')}
+              required
+              hint={getEndpointHelpText(form.apiType, t)}
+              error={validation.errors.baseUrl}
+            >
+              {(fieldProps) => (
+                <Input
+                  {...fieldProps}
+                  ref={validation.registerField('baseUrl')}
+                  type="url"
+                  value={form.baseUrl}
+                  onChange={(e) => {
+                    validation.clearError('baseUrl');
+                    setForm((prev) => ({ ...prev, baseUrl: e.target.value }));
+                  }}
+                  placeholder={getEndpointPlaceholder(form.apiType, form.mimoPlan)}
+                />
+              )}
+            </FormField>
             {form.baseUrl && (
               <p className="mt-1 text-label-sm text-tertiary">
                 {t('aIConfigPanel.final-request-url')}
@@ -668,31 +709,47 @@ Repository information:
             )}
           </div>
 
-          <div>
-            <label htmlFor="ai-api-key" className="mb-1.5 block text-label font-medium text-foreground">
-              {t('aIConfigPanel.api-key')} *
-            </label>
-            <Input
-              id="ai-api-key"
-              type="password"
-              value={form.apiKey}
-              onChange={(e) => setForm((prev) => ({ ...prev, apiKey: e.target.value }))}
-              placeholder={t('aIConfigPanel.enter-api-key')}
-            />
-          </div>
+          <FormField
+            id="ai-api-key"
+            label={t('aIConfigPanel.api-key')}
+            required
+            error={validation.errors.apiKey}
+          >
+            {(fieldProps) => (
+              <Input
+                {...fieldProps}
+                ref={validation.registerField('apiKey')}
+                type="password"
+                value={form.apiKey}
+                onChange={(e) => {
+                  validation.clearError('apiKey');
+                  setForm((prev) => ({ ...prev, apiKey: e.target.value }));
+                }}
+                placeholder={t('aIConfigPanel.enter-api-key')}
+              />
+            )}
+          </FormField>
 
-          <div>
-            <label htmlFor="ai-model-name" className="mb-1.5 block text-label font-medium text-foreground">
-              {t('aIConfigPanel.model-name')} *
-            </label>
-            <Input
-              id="ai-model-name"
-              type="text"
-              value={form.model}
-              onChange={(e) => setForm((prev) => ({ ...prev, model: e.target.value }))}
-              placeholder="gpt-4"
-            />
-          </div>
+          <FormField
+            id="ai-model-name"
+            label={t('aIConfigPanel.model-name')}
+            required
+            error={validation.errors.model}
+          >
+            {(fieldProps) => (
+              <Input
+                {...fieldProps}
+                ref={validation.registerField('model')}
+                type="text"
+                value={form.model}
+                onChange={(e) => {
+                  validation.clearError('model');
+                  setForm((prev) => ({ ...prev, model: e.target.value }));
+                }}
+                placeholder="gpt-4"
+              />
+            )}
+          </FormField>
 
           <div>
             <label id="ai-concurrency-label" className="mb-1.5 block text-label font-medium text-foreground">
@@ -1308,7 +1365,7 @@ Repository information:
                       const confirmed = await confirm(
                         block.confirmTitle,
                         block.confirmDesc,
-                        { type: 'warning', confirmText: t('aIConfigPanel.clear-cache') },
+                        { type: 'danger', confirmText: t('aIConfigPanel.clear-cache') },
                       );
                       if (!confirmed) return;
                       try {

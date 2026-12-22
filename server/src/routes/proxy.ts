@@ -636,8 +636,8 @@ router.post('/api/settings/proxy/test', async (req, res) => {
       return;
     }
 
-    const net = await import('net');
-    type NetSocket = import('net').Socket;
+    const net = await import('node:net');
+    type NetSocket = import('node:net').Socket;
 
     const connectToProxy = (): Promise<NetSocket> =>
       new Promise((resolve, reject) => {
@@ -905,7 +905,7 @@ router.post('/api/settings/rpc-download/test', async (req, res) => {
   }
 
   // Fall back to stored secret only when field is omitted, not when empty
-  const secretProvided = Object.prototype.hasOwnProperty.call(req.body, 'secret');
+  const secretProvided = Object.hasOwn(req.body, 'secret');
   let secret = secretProvided ? requestSecret : undefined;
   if (!secretProvided) {
     const stored = getRpcDownloadConfig();

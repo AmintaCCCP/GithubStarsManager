@@ -475,7 +475,10 @@
     "search-results": "搜尋結果清單",
     "no-search-results": "找不到符合條件的設定項目",
     "select-section": "選擇設定分類",
-    "back-to-view": "回到{{view}}"
+    "back-to-view": "回到{{view}}",
+    "save-and-leave": "儲存並離開",
+    "unsaved-changes-in": "{{tab}}中有未儲存的變更",
+    "unsaved-changes-switch-message": "目前分頁有未儲存的編輯。切換到{{target}}前請先儲存或捨棄變更。"
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "正在查看",
@@ -547,7 +550,8 @@
   "useDialog": {
     "close": "關閉",
     "confirm": "確認",
-    "cancel": "取消"
+    "cancel": "取消",
+    "undo": "復原"
   },
   "modal": {
     "unsaved-changes-title": "捨棄未儲存的變更？",
@@ -703,7 +707,11 @@
     "clear-discovery-analysis-cache-title": "清空發現頁 AI 分析快取",
     "clear-discovery-analysis-cache-desc": "確定要清空所有已快取的發現頁倉庫 AI 分析結果嗎？",
     "discovery-analysis-cache-cleared": "已清空發現頁 AI 分析快取",
-    "clear-cache-failed": "清空快取失敗，請重試"
+    "clear-cache-failed": "清空快取失敗，請重試",
+    "enter-configuration-name": "請輸入設定名稱",
+    "enter-api-endpoint": "請輸入 API 端點",
+    "enter-api-key-required": "請輸入 API 金鑰",
+    "enter-model-name": "請輸入模型名稱"
   },
   "backendPanel": {
     "auto": "智慧",
@@ -1067,7 +1075,10 @@
     "event-store": "資料儲存",
     "event-app": "應用程式",
     "event-error": "錯誤",
-    "event-other": "其它"
+    "event-other": "其它",
+    "clear-logs-title": "清除診斷日誌",
+    "clear-logs-desc": "此操作將永久清除目前範圍內的診斷日誌，且無法復原。",
+    "clear-logs-confirm": "清除日誌"
   },
   "generalPanel": {
     "general-settings": "通用設定",
@@ -1662,7 +1673,8 @@
     "dismiss": "關閉",
     "switch-account-failed": "切換帳號失敗，請重試。",
     "remove-account-failed": "移除帳號失敗，請重試。",
-    "reload-failed": "重新載入工作區失敗，請重試。"
+    "reload-failed": "重新載入工作區失敗，請重試。",
+    "remove-account-confirm-action": "移除帳號"
   },
   "appShell": {
     "loading": "載入中…",

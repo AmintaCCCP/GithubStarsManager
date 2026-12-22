@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SubscriptionRepoCard } from './SubscriptionRepoCard';
+import { DialogProvider } from '../hooks/useDialog';
 import { TooltipProvider } from './ui/tooltip';
 import type { DiscoveryRepo } from '../types';
 
@@ -72,9 +73,11 @@ describe('SubscriptionRepoCard star/unstar archived guard', () => {
     mocks.actions.isStarred = true;
 
     render(
-      <TooltipProvider delayDuration={0}>
-        <SubscriptionRepoCard repo={makeRepo({ archived: true })} />
-      </TooltipProvider>,
+      <DialogProvider>
+        <TooltipProvider delayDuration={0}>
+          <SubscriptionRepoCard repo={makeRepo({ archived: true })} />
+        </TooltipProvider>
+      </DialogProvider>,
     );
 
     const starButton = screen.getByRole('button', { name: '该仓库已归档，GitHub 限制了对其的 Star/Unstar 操作' });
@@ -97,9 +100,11 @@ describe('SubscriptionRepoCard star/unstar archived guard', () => {
     const onStar = vi.fn();
 
     render(
-      <TooltipProvider>
-        <SubscriptionRepoCard repo={makeRepo({ archived: false })} onStar={onStar} />
-      </TooltipProvider>,
+      <DialogProvider>
+        <TooltipProvider>
+          <SubscriptionRepoCard repo={makeRepo({ archived: false })} onStar={onStar} />
+        </TooltipProvider>
+      </DialogProvider>,
     );
 
     const starButton = screen.getByRole('button', { name: '添加Star' });
@@ -109,21 +114,27 @@ describe('SubscriptionRepoCard star/unstar archived guard', () => {
     expect(mocks.actions.star).toHaveBeenCalledWith(onStar);
   });
 
-  it('opens the unstar confirm modal when starred and not archived', async () => {
+  it('opens the shared red danger ConfirmDialog when starred and not archived', async () => {
     const user = userEvent.setup();
     mocks.actions.isStarred = true;
 
     render(
-      <TooltipProvider>
-        <SubscriptionRepoCard repo={makeRepo({ archived: false })} />
-      </TooltipProvider>,
+      <DialogProvider>
+        <TooltipProvider>
+          <SubscriptionRepoCard repo={makeRepo({ archived: false })} />
+        </TooltipProvider>
+      </DialogProvider>,
     );
 
     const unstarButton = screen.getByRole('button', { name: '取消Star' });
     expect(unstarButton).toBeEnabled();
     await user.click(unstarButton);
 
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog).toHaveAttribute('data-confirm-type', 'danger');
     expect(screen.getByText('确认取消 Star')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '取消Star' }));
+    expect(mocks.actions.executeUnstar).toHaveBeenCalledTimes(1);
   });
 });
 

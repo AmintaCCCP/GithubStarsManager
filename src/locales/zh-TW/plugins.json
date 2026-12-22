@@ -68,7 +68,10 @@
     "update-auth": "更新鑑權",
     "saved": "已儲存",
     "save-auth": "保存鑑權",
-    "done": "完成"
+    "done": "完成",
+    "clear-cookies-title": "清除 X 驗證 Cookie",
+    "clear-cookies-desc": "清除已儲存的 auth_token 與 ct0 Cookie 後，X 貼文抓取將恢復為未登入模式。",
+    "clear-cookies-confirm": "清除驗證 Cookie"
   },
   "applyPluginActionResult": {
     "opened-in-browser": "已在瀏覽器中開啟",

@@ -475,7 +475,10 @@
     "search-results": "搜索结果",
     "no-search-results": "未找到匹配的设置项",
     "select-section": "选择设置分组",
-    "back-to-view": "返回{{view}}"
+    "back-to-view": "返回{{view}}",
+    "save-and-leave": "保存并离开",
+    "unsaved-changes-in": "{{tab}}中有未保存的更改",
+    "unsaved-changes-switch-message": "当前标签页有未保存的编辑。切换到{{target}}前请先保存或放弃更改。"
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "正在查看 ",
@@ -547,7 +550,8 @@
   "useDialog": {
     "close": "关闭",
     "confirm": "确认",
-    "cancel": "取消"
+    "cancel": "取消",
+    "undo": "撤销"
   },
   "modal": {
     "unsaved-changes-title": "放弃未保存的更改？",
@@ -703,7 +707,11 @@
     "clear-discovery-analysis-cache-title": "清空发现页 AI 分析缓存",
     "clear-discovery-analysis-cache-desc": "确定要清空所有已缓存的发现页仓库 AI 分析结果吗？",
     "discovery-analysis-cache-cleared": "已清空发现页 AI 分析缓存",
-    "clear-cache-failed": "清空缓存失败，请重试"
+    "clear-cache-failed": "清空缓存失败，请重试",
+    "enter-configuration-name": "请输入配置名称",
+    "enter-api-endpoint": "请输入 API 端点",
+    "enter-api-key-required": "请输入 API 密钥",
+    "enter-model-name": "请输入模型名称"
   },
   "backendPanel": {
     "auto": "智能",
@@ -1067,7 +1075,10 @@
     "event-store": "数据存储",
     "event-app": "应用",
     "event-error": "错误",
-    "event-other": "其他"
+    "event-other": "其他",
+    "clear-logs-title": "清空诊断日志",
+    "clear-logs-desc": "此操作将永久清空当前范围内的诊断日志，且无法撤销。",
+    "clear-logs-confirm": "清空日志"
   },
   "generalPanel": {
     "general-settings": "通用设置",
@@ -1662,7 +1673,8 @@
     "dismiss": "关闭",
     "switch-account-failed": "切换账号失败，请重试。",
     "remove-account-failed": "移除账号失败，请重试。",
-    "reload-failed": "刷新工作区失败，请重试。"
+    "reload-failed": "刷新工作区失败，请重试。",
+    "remove-account-confirm-action": "移除账号"
   },
   "appShell": {
     "loading": "加载中…",

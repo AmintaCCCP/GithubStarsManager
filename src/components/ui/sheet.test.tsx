@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { Sheet, SheetContent } from './sheet';
+import { KeepAliveViewActiveContext } from '../../hooks/useKeepAliveViewActive';
+import { Sheet, SheetContent, SheetTitle } from './sheet';
 
 const SheetHarness = ({ onContainerClick }: { onContainerClick: () => void }) => {
   const [open, setOpen] = useState(true);
@@ -71,4 +72,67 @@ describe('Sheet portal event boundaries', () => {
       expect(dialog.className).not.toContain('slide-in-from-');
     },
   );
+
+  it('suspends portal when KeepAliveViewActiveContext becomes false without calling onOpenChange and reopens on return', async () => {
+    const onOpenChange = vi.fn();
+    const onCloseAutoFocus = vi.fn();
+
+    const { rerender } = render(
+      <KeepAliveViewActiveContext.Provider value={true}>
+        <Sheet open onOpenChange={onOpenChange}>
+          <SheetContent side="right" onCloseAutoFocus={onCloseAutoFocus}>
+            <SheetTitle>Release Sheet</SheetTitle>
+            <div>Sheet body</div>
+          </SheetContent>
+        </Sheet>
+      </KeepAliveViewActiveContext.Provider>,
+    );
+
+    expect(screen.getByRole('dialog', { name: 'Release Sheet' })).toBeInTheDocument();
+
+    rerender(
+      <KeepAliveViewActiveContext.Provider value={false}>
+        <Sheet open onOpenChange={onOpenChange}>
+          <SheetContent side="right" onCloseAutoFocus={onCloseAutoFocus}>
+            <SheetTitle>Release Sheet</SheetTitle>
+            <div>Sheet body</div>
+          </SheetContent>
+        </Sheet>
+      </KeepAliveViewActiveContext.Provider>,
+    );
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(onCloseAutoFocus).not.toHaveBeenCalled();
+
+    rerender(
+      <KeepAliveViewActiveContext.Provider value={true}>
+        <Sheet open onOpenChange={onOpenChange}>
+          <SheetContent side="right" onCloseAutoFocus={onCloseAutoFocus}>
+            <SheetTitle>Release Sheet</SheetTitle>
+            <div>Sheet body</div>
+          </SheetContent>
+        </Sheet>
+      </KeepAliveViewActiveContext.Provider>,
+    );
+
+    expect(screen.getByRole('dialog', { name: 'Release Sheet' })).toBeInTheDocument();
+
+    rerender(
+      <KeepAliveViewActiveContext.Provider value={true}>
+        <Sheet open={false} onOpenChange={onOpenChange}>
+          <SheetContent side="right" onCloseAutoFocus={onCloseAutoFocus}>
+            <SheetTitle>Release Sheet</SheetTitle>
+            <div>Sheet body</div>
+          </SheetContent>
+        </Sheet>
+      </KeepAliveViewActiveContext.Provider>,
+    );
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(onCloseAutoFocus).toHaveBeenCalledTimes(1);
+    });
+  });
 });

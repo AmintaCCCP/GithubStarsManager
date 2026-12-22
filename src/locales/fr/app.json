@@ -475,7 +475,10 @@
     "search-results": "Résultats de recherche",
     "no-search-results": "Aucun paramètre correspondant",
     "select-section": "Sélectionner une section de paramètres",
-    "back-to-view": "Retour à {{view}}"
+    "back-to-view": "Retour à {{view}}",
+    "save-and-leave": "Enregistrer et quitter",
+    "unsaved-changes-in": "Modifications non enregistrées dans {{tab}}",
+    "unsaved-changes-switch-message": "Vous avez des modifications non enregistrées dans cet onglet. Enregistrez-les ou ignorez-les avant de passer à {{target}}."
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "Affichage",
@@ -547,7 +550,8 @@
   "useDialog": {
     "close": "fermeture",
     "confirm": "confirmer",
-    "cancel": "Annuler"
+    "cancel": "Annuler",
+    "undo": "Annuler"
   },
   "modal": {
     "unsaved-changes-title": "Ignorer les modifications non enregistrées ?",
@@ -703,7 +707,11 @@
     "clear-discovery-analysis-cache-title": "Vider le cache d’analyse IA de Découverte",
     "clear-discovery-analysis-cache-desc": "Vider toutes les analyses IA de dépôts de Découverte en cache ?",
     "discovery-analysis-cache-cleared": "Cache d’analyse IA de Découverte vidé",
-    "clear-cache-failed": "Échec du vidage du cache, veuillez réessayer"
+    "clear-cache-failed": "Échec du vidage du cache, veuillez réessayer",
+    "enter-configuration-name": "Saisissez un nom de configuration",
+    "enter-api-endpoint": "Saisissez un point de terminaison API",
+    "enter-api-key-required": "Saisissez une clé API",
+    "enter-model-name": "Saisissez un nom de modèle"
   },
   "backendPanel": {
     "auto": "intelligent",
@@ -1067,7 +1075,10 @@
     "event-store": "Stockage de données",
     "event-app": "Application",
     "event-error": "Erreur",
-    "event-other": "Autre"
+    "event-other": "Autre",
+    "clear-logs-title": "Effacer les journaux de diagnostic",
+    "clear-logs-desc": "Cette action effacera définitivement les journaux de diagnostic dans le périmètre sélectionné. Elle est irréversible.",
+    "clear-logs-confirm": "Effacer les journaux"
   },
   "generalPanel": {
     "general-settings": "Paramètres généraux",
@@ -1662,7 +1673,8 @@
     "dismiss": "Fermer",
     "switch-account-failed": "Échec du changement de compte. Veuillez réessayer.",
     "remove-account-failed": "Échec de la suppression du compte. Veuillez réessayer.",
-    "reload-failed": "Échec du rechargement de l’espace de travail. Veuillez réessayer."
+    "reload-failed": "Échec du rechargement de l’espace de travail. Veuillez réessayer.",
+    "remove-account-confirm-action": "Supprimer le compte"
   },
   "appShell": {
     "loading": "Chargement…",

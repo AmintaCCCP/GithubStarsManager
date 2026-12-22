@@ -17,7 +17,9 @@
     "duplicate": "Esse feed já foi adicionado ou o limite de dez feeds foi atingido.",
     "invalid-format": "O JSON não contém uma lista válida de repositórios.",
     "cors": "Não foi possível ler o feed. Verifique a URL e as configurações de CORS.",
-    "unreadable": "Não foi possível ler o feed. Verifique a URL, a disponibilidade e o formato JSON."
+    "unreadable": "Não foi possível ler o feed. Verifique a URL, a disponibilidade e o formato JSON.",
+    "close": "Fechar",
+    "removed": "Feed \"{{name}}\" removido"
   },
   "discoverySidebar": {
     "just-now": "apenas",

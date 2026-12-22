@@ -1865,4 +1865,61 @@ describe('ReleaseTimeline collapsed-group unmounting and memoized ReleaseCard st
       expect(screen.getByText('折叠期间完成的总结')).toBeInTheDocument();
     });
   });
+
+  it('renders TimelineCardSkeletonList instead of empty state while initial release sync is active', () => {
+    storeState = createStoreState({
+      repositories: [repository],
+      releases: [],
+      releaseSubscriptions: new Set([repository.id]),
+      releaseIsRefreshing: true,
+    });
+
+    const { container, rerender } = render(<ReleaseTimeline />);
+
+    const skeletonList = container.querySelector('[data-slot="timeline-card-skeleton-list"]');
+    expect(skeletonList).not.toBeNull();
+    expect(skeletonList).toHaveAttribute('role', 'status');
+    expect(skeletonList).toHaveAttribute('aria-live', 'polite');
+    expect(screen.queryByText('没有最近的Release')).not.toBeInTheDocument();
+
+    storeState = createStoreState({
+      repositories: [repository],
+      releases: [],
+      releaseSubscriptions: new Set([repository.id]),
+      releaseIsRefreshing: false,
+    });
+    rerender(<ReleaseTimeline />);
+
+    expect(container.querySelector('[data-slot="timeline-card-skeleton-list"]')).toBeNull();
+    expect(screen.getByText('没有最近的Release')).toBeInTheDocument();
+  });
+
+  it('renders TimelineCardSkeletonList when filtered visibleResultCount is 0 during refresh, and keeps cached releases visible when results exist', () => {
+    const release = createRelease();
+    storeState = createStoreState({
+      repositories: [repository],
+      releases: [release],
+      releaseSubscriptions: new Set([repository.id]),
+      releaseSearchQuery: 'no-match-query',
+      releaseIsRefreshing: true,
+    });
+
+    const { container, rerender } = render(<ReleaseTimeline />);
+
+    expect(container.querySelector('[data-slot="timeline-card-skeleton-list"]')).not.toBeNull();
+    expect(screen.queryByText('没有匹配的结果')).not.toBeInTheDocument();
+
+    // With visible cached releases during background refresh, keep cards visible
+    storeState = createStoreState({
+      repositories: [repository],
+      releases: [release],
+      releaseSubscriptions: new Set([repository.id]),
+      releaseSearchQuery: '',
+      releaseIsRefreshing: true,
+    });
+    rerender(<ReleaseTimeline />);
+
+    expect(container.querySelector('[data-slot="timeline-card-skeleton-list"]')).toBeNull();
+    expect(screen.getByText('v1.0.0')).toBeInTheDocument();
+  });
 });

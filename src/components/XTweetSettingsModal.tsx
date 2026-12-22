@@ -5,12 +5,14 @@
 import { useT } from '../i18n/useT';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
+import { FormField } from './ui/form-field';
 import React, { useState, useEffect } from 'react';
 import { Cookie, Eye, EyeOff, KeyRound, PlugZap, X } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { Modal } from './Modal';
 import { SocialFollowListCard } from './SocialFollowListCard';
 import { useDialog } from '../hooks/useDialog';
+import { useFormValidation } from '../hooks/useFormValidation';
 import { useXTweetProbe } from '../features/discovery/hooks/useXTweetProbe';
 import { normalizeXTweetAuth, normalizeXTweetHandleInput } from '../utils/xTweetFollows';
 import { saveEncryptedXAuthViaDesktop, isElectron } from '../services/electronProxy';
@@ -33,7 +35,7 @@ export const XTweetSettingsModal: React.FC<XTweetSettingsModalProps> = ({ isOpen
   const removeXTweetFollow = useAppStore(state => state.removeXTweetFollow);
   const setXTweetAuth = useAppStore(state => state.setXTweetAuth);
   const clearXTweetAuth = useAppStore(state => state.clearXTweetAuth);
-  const { toast } = useDialog();
+  const { toast, confirm } = useDialog();
   const probeState = useXTweetProbe();
 
   const t = useT('plugins');
@@ -41,20 +43,34 @@ export const XTweetSettingsModal: React.FC<XTweetSettingsModalProps> = ({ isOpen
   const [ct0Input, setCt0Input] = useState('');
   const [showAuthToken, setShowAuthToken] = useState(false);
   const [showCt0, setShowCt0] = useState(false);
+  const validation = useFormValidation<'authToken' | 'ct0'>();
+  const { clearAllErrors } = validation;
 
   useEffect(() => {
     if (isOpen) {
+      clearAllErrors();
       setAuthTokenInput(xTweetAuth?.authToken || '');
       setCt0Input(xTweetAuth?.ct0 || '');
     }
-  }, [isOpen, xTweetAuth]);
+  }, [clearAllErrors, isOpen, xTweetAuth]);
 
   const handleSaveAuth = async () => {
     const sanitized = normalizeXTweetAuth({ authToken: authTokenInput, ct0: ct0Input });
     if (!sanitized) {
-      toast(t('xTweetSettingsModal.both-auth-token-and-ct0-must-contain-valid-value'), 'error');
+      const errorMessage = t('xTweetSettingsModal.both-auth-token-and-ct0-must-contain-valid-value');
+      const authTokenValid = Boolean(normalizeXTweetAuth({ authToken: authTokenInput, ct0: 'placeholder' }));
+      const ct0Valid = Boolean(normalizeXTweetAuth({ authToken: 'placeholder', ct0: ct0Input }));
+      const fieldErrors: Partial<Record<'authToken' | 'ct0', string>> = {};
+      if (!authTokenValid) fieldErrors.authToken = errorMessage;
+      if (!ct0Valid) fieldErrors.ct0 = errorMessage;
+      if (!fieldErrors.authToken && !fieldErrors.ct0) {
+        fieldErrors.authToken = errorMessage;
+        fieldErrors.ct0 = errorMessage;
+      }
+      validation.setFieldErrors(fieldErrors, { fieldOrder: ['authToken', 'ct0'] });
       return;
     }
+    validation.clearAllErrors();
     // Eagerly update in-memory state so UI reacts immediately
     setXTweetAuth(sanitized);
     setAuthTokenInput(sanitized.authToken);
@@ -77,8 +93,15 @@ export const XTweetSettingsModal: React.FC<XTweetSettingsModalProps> = ({ isOpen
     }
   };
 
-  const handleClearAuth = () => {
+  const handleClearAuth = async () => {
+    const confirmed = await confirm(
+      t('xTweetSettingsModal.clear-cookies-title'),
+      t('xTweetSettingsModal.clear-cookies-desc'),
+      { type: 'danger', confirmText: t('xTweetSettingsModal.clear-cookies-confirm') },
+    );
+    if (!confirmed) return;
     clearXTweetAuth();
+    validation.clearAllErrors();
     setAuthTokenInput('');
     setCt0Input('');
     toast(t('xTweetSettingsModal.auth-cookies-cleared-back-to-the-signed-out-mode'), 'info');
@@ -89,7 +112,25 @@ export const XTweetSettingsModal: React.FC<XTweetSettingsModalProps> = ({ isOpen
     ct0Input.trim() !== (xTweetAuth?.ct0 || '');
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={t('xTweetSettingsModal.x-tweets-channel-settings')} maxWidth="max-w-2xl">
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={t('xTweetSettingsModal.x-tweets-channel-settings')}
+      maxWidth="max-w-2xl"
+      hasUnsavedChanges={isAuthDirty}
+      scrollable
+      footer={({ requestClose }) => (
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            variant="primary"
+            onClick={requestClose}
+          >
+            {t('xTweetSettingsModal.done')}
+          </Button>
+        </div>
+      )}
+    >
       <div className="space-y-4">
         <div className="rounded-md border border-subtle bg-sunken px-3.5 py-2.5 text-label text-secondary">
           {t('xTweetSettingsModal.refreshing-incrementally-pulls-the-latest-tweets')}
@@ -136,44 +177,62 @@ export const XTweetSettingsModal: React.FC<XTweetSettingsModalProps> = ({ isOpen
             </div>
           </div>
           <div className="grid gap-2 sm:grid-cols-2">
-            <div className="relative">
-              <Input
-                type={showAuthToken ? 'text' : 'password'}
-                aria-label={t('xTweetSettingsModal.auth-token')}
-                value={authTokenInput}
-                onChange={(event) => setAuthTokenInput(event.target.value)}
-                placeholder="auth_token"
-                autoComplete="off"
-                className="w-full pr-9 font-mono"
-              />
-              <button
-                type="button"
-                onClick={() => setShowAuthToken((prev) => !prev)}
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-grid size-control-sm place-items-center rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground transition-colors"
-                aria-label={showAuthToken ? t('xTweetSettingsModal.hide-auth-token') : t('xTweetSettingsModal.show-auth-token')}
-              >
-                {showAuthToken ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-              </button>
-            </div>
-            <div className="relative">
-              <Input
-                type={showCt0 ? 'text' : 'password'}
-                aria-label={t('xTweetSettingsModal.ct0')}
-                value={ct0Input}
-                onChange={(event) => setCt0Input(event.target.value)}
-                placeholder="ct0"
-                autoComplete="off"
-                className="w-full pr-9 font-mono"
-              />
-              <button
-                type="button"
-                onClick={() => setShowCt0((prev) => !prev)}
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-grid size-control-sm place-items-center rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground transition-colors"
-                aria-label={showCt0 ? t('xTweetSettingsModal.hide-ct0') : t('xTweetSettingsModal.show-ct0')}
-              >
-                {showCt0 ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-              </button>
-            </div>
+            <FormField id="xtweet-auth-token" error={validation.errors.authToken}>
+              {(fieldProps) => (
+                <div className="relative">
+                  <Input
+                    {...fieldProps}
+                    ref={validation.registerField('authToken')}
+                    type={showAuthToken ? 'text' : 'password'}
+                    aria-label={t('xTweetSettingsModal.auth-token')}
+                    value={authTokenInput}
+                    onChange={(event) => {
+                      validation.clearError('authToken');
+                      setAuthTokenInput(event.target.value);
+                    }}
+                    placeholder="auth_token"
+                    autoComplete="off"
+                    className="w-full pr-9 font-mono"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowAuthToken((prev) => !prev)}
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-grid size-control-sm place-items-center rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground transition-colors"
+                    aria-label={showAuthToken ? t('xTweetSettingsModal.hide-auth-token') : t('xTweetSettingsModal.show-auth-token')}
+                  >
+                    {showAuthToken ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+                  </button>
+                </div>
+              )}
+            </FormField>
+            <FormField id="xtweet-ct0" error={validation.errors.ct0}>
+              {(fieldProps) => (
+                <div className="relative">
+                  <Input
+                    {...fieldProps}
+                    ref={validation.registerField('ct0')}
+                    type={showCt0 ? 'text' : 'password'}
+                    aria-label={t('xTweetSettingsModal.ct0')}
+                    value={ct0Input}
+                    onChange={(event) => {
+                      validation.clearError('ct0');
+                      setCt0Input(event.target.value);
+                    }}
+                    placeholder="ct0"
+                    autoComplete="off"
+                    className="w-full pr-9 font-mono"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowCt0((prev) => !prev)}
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-grid size-control-sm place-items-center rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground transition-colors"
+                    aria-label={showCt0 ? t('xTweetSettingsModal.hide-ct0') : t('xTweetSettingsModal.show-ct0')}
+                  >
+                    {showCt0 ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+                  </button>
+                </div>
+              )}
+            </FormField>
           </div>
           <div className="mt-2.5 flex items-center justify-between gap-2">
             <span className="flex min-w-0 items-center gap-1.5 text-label-sm text-tertiary">
@@ -187,7 +246,7 @@ export const XTweetSettingsModal: React.FC<XTweetSettingsModalProps> = ({ isOpen
                 <Button
                   type="button"
                   variant="ghost"
-                  onClick={handleClearAuth}
+                  onClick={() => { void handleClearAuth(); }}
                   className="gap-1.5 text-tertiary hover:bg-destructive-tint hover:text-destructive"
                 >
                   <X className="size-3.5" />
@@ -198,7 +257,7 @@ export const XTweetSettingsModal: React.FC<XTweetSettingsModalProps> = ({ isOpen
                 type="button"
                 variant="secondary"
                 onClick={handleSaveAuth}
-                disabled={!authTokenInput.trim() || !ct0Input.trim() || (xTweetAuth !== null && !isAuthDirty)}
+                disabled={xTweetAuth !== null && !isAuthDirty}
                 className="gap-1.5"
               >
                 <PlugZap className="size-3.5" />
@@ -206,16 +265,6 @@ export const XTweetSettingsModal: React.FC<XTweetSettingsModalProps> = ({ isOpen
               </Button>
             </div>
           </div>
-        </div>
-
-        <div className="flex justify-end border-t border-subtle pt-3">
-          <Button
-            type="button"
-            variant="primary"
-            onClick={onClose}
-          >
-            {t('xTweetSettingsModal.done')}
-          </Button>
         </div>
       </div>
     </Modal>

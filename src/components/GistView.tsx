@@ -6,6 +6,7 @@ import { useT } from '../i18n/useT';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from './ui/popover';
+import { TimelineCardSkeletonList } from './ui/skeleton';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -595,6 +596,10 @@ export const GistView: React.FC = () => {
               })}
             </div>
           </div>
+        ) : isRefreshing || isSearching ? (
+          <TimelineCardSkeletonList
+            label={isSearching ? t('app:codeSearchView.searching') : t('app:backendPanel.syncing')}
+          />
         ) : (
           <div className="ui-empty-state app-empty-state border-0">
             <FileCode2 className="size-10 stroke-[1.5] text-tertiary" aria-hidden="true" />

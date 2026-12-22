@@ -16,10 +16,12 @@ vi.mock('../store/useAppStore', () => ({
 }));
 
 const toastMock = vi.fn();
+const toastUndoMock = vi.fn();
 
 vi.mock('../hooks/useDialog', () => ({
   useDialog: () => ({
     toast: toastMock,
+    toastUndo: toastUndoMock,
     alert: vi.fn(),
     confirm: vi.fn(),
   }),
@@ -69,6 +71,7 @@ describe('ReleaseSourceSettingsModal', () => {
   beforeEach(async () => {
     await changeAppLanguage('en');
     toastMock.mockReset();
+    toastUndoMock.mockReset();
     customReleaseRepos = [
       createCustomReleaseRepository('existing/repo', CUSTOM_RELEASE_SOURCE_ID)!,
     ];
@@ -162,5 +165,41 @@ describe('ReleaseSourceSettingsModal', () => {
     ]);
     expect(textarea.value).toBe('');
     expect(toastMock).toHaveBeenCalledWith('Release source repository added.', 'success');
+  });
+
+  it('shows an inline error and focuses the textarea on invalid repository input without emitting an error toast', () => {
+    render(<ReleaseSourceSettingsModal isOpen onClose={vi.fn()} />);
+
+    const textarea = screen.getByRole('textbox', { name: /repository name/i }) as HTMLTextAreaElement;
+    fireEvent.change(textarea, { target: { value: 'not-a-valid-repo' } });
+    fireEvent.click(screen.getByRole('button', { name: /add/i }));
+
+    expect(addReleaseSourceRepository).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(textarea).toHaveAttribute('aria-invalid', 'true');
+    expect(document.activeElement).toBe(textarea);
+    expect(toastMock).not.toHaveBeenCalled();
+
+    fireEvent.change(textarea, { target: { value: 'owner/fixed' } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(textarea).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('removes a custom repository immediately and exposes an Undo toast that restores it', () => {
+    render(<ReleaseSourceSettingsModal isOpen onClose={vi.fn()} />);
+
+    const removeButton = screen.getByRole('button', { name: /remove/i });
+    fireEvent.click(removeButton);
+
+    expect(removeReleaseSourceRepository).toHaveBeenCalledWith(CUSTOM_RELEASE_SOURCE_ID, 'existing/repo');
+    expect(toastUndoMock).toHaveBeenCalledTimes(1);
+    const [message, undoCallback] = toastUndoMock.mock.calls[0];
+    expect(message).toContain('existing/repo');
+
+    undoCallback();
+    expect(addReleaseSourceRepository).toHaveBeenCalledWith(
+      CUSTOM_RELEASE_SOURCE_ID,
+      expect.objectContaining({ full_name: 'existing/repo' }),
+    );
   });
 });
