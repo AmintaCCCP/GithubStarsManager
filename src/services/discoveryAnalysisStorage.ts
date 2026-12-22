@@ -1,4 +1,5 @@
 import { isValidGitHubRepositoryId } from '../utils/repositoryIdentity';
+import { canUseIndexedDB, createIndexedDbClient } from './indexedDbClient';
 
 export interface DiscoveryAnalysisData {
   ai_summary?: string;
@@ -19,6 +20,7 @@ const DB_NAME = 'github-stars-discovery-analysis';
 const STORE_NAME = 'analysis';
 const DB_VERSION = 1;
 const MS_PER_DAY = 86_400_000;
+const TX_TIMEOUT_MS = 3000;
 
 const listeners = new Set<DiscoveryAnalysisListener>();
 
@@ -32,73 +34,19 @@ const notify = (event: DiscoveryAnalysisStorageEvent): void => {
   }
 };
 
-const canUseIndexedDB = (): boolean =>
-  typeof window !== 'undefined' && typeof window.indexedDB !== 'undefined' && window.indexedDB !== null;
-
-const openDb = (): Promise<IDBDatabase> => {
-  return new Promise((resolve, reject) => {
-    const request = window.indexedDB.open(DB_NAME, DB_VERSION);
-
-    request.onupgradeneeded = () => {
-      const db = request.result;
-      if (!db.objectStoreNames.contains(STORE_NAME)) {
-        db.createObjectStore(STORE_NAME);
-      }
-    };
-
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-};
-
-const withTimeout = async <T>(
-  promise: Promise<T>,
-  timeoutMs = 3000,
-  onLate?: (value: T) => void
-): Promise<T> => {
-  let isSettled = false;
-
-  const wrappedPromise = promise
-    .then((value) => {
-      if (isSettled && onLate) {
-        onLate(value);
-      }
-      return value;
-    })
-    .catch((error) => {
-      if (isSettled && onLate) {
-        console.warn('[discoveryAnalysisStorage] Late error after timeout:', error);
-      }
-      throw error;
-    });
-
-  const timeoutPromise = new Promise<T>((_, reject) =>
-    setTimeout(() => {
-      isSettled = true;
-      reject(new Error('DiscoveryAnalysisStorage timeout'));
-    }, timeoutMs)
-  );
-
-  return await Promise.race([wrappedPromise, timeoutPromise]);
-};
+const dbClient = createIndexedDbClient({
+  dbName: DB_NAME,
+  version: DB_VERSION,
+  stores: [STORE_NAME],
+  timeoutLabel: 'DiscoveryAnalysisStorage',
+});
 
 export const discoveryAnalysisStorage = {
   async saveAnalysis(repoId: number, data: DiscoveryAnalysisData): Promise<void> {
     if (!isValidGitHubRepositoryId(repoId) || !canUseIndexedDB()) return;
     try {
-      const db = await withTimeout(openDb(), 3000, (lateDb) => lateDb.close());
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction(STORE_NAME, 'readwrite');
-        tx.objectStore(STORE_NAME).put(JSON.stringify(data), repoId);
-
-        tx.oncomplete = () => {
-          db.close();
-          resolve();
-        };
-        tx.onerror = () => {
-          db.close();
-          reject(tx.error);
-        };
+      await dbClient.runWriteTx(STORE_NAME, TX_TIMEOUT_MS, (store) => {
+        store.put(JSON.stringify(data), repoId);
       });
       notify({ type: 'save' });
     } catch (e) {
@@ -109,30 +57,13 @@ export const discoveryAnalysisStorage = {
   async loadAnalysis(repoId: number): Promise<DiscoveryAnalysisData | null> {
     if (!isValidGitHubRepositoryId(repoId) || !canUseIndexedDB()) return null;
     try {
-      const db = await withTimeout(openDb(), 3000, (lateDb) => lateDb.close());
-      return await new Promise<DiscoveryAnalysisData | null>((resolve, reject) => {
-        const tx = db.transaction(STORE_NAME, 'readonly');
-        const req = tx.objectStore(STORE_NAME).get(repoId);
-
-        req.onsuccess = () => {
-          const raw = req.result as string | undefined;
-          if (!raw) {
-            resolve(null);
-            return;
-          }
-          try {
-            resolve(JSON.parse(raw) as DiscoveryAnalysisData);
-          } catch {
-            resolve(null);
-          }
-        };
-        req.onerror = () => reject(req.error);
-        tx.oncomplete = () => db.close();
-        tx.onerror = () => {
-          db.close();
-          reject(tx.error);
-        };
-      });
+      const raw = await dbClient.runGetTx<string>(STORE_NAME, TX_TIMEOUT_MS, repoId);
+      if (!raw) return null;
+      try {
+        return JSON.parse(raw) as DiscoveryAnalysisData;
+      } catch {
+        return null;
+      }
     } catch (e) {
       console.warn('[discoveryAnalysisStorage] loadAnalysis failed:', e);
       return null;
@@ -144,36 +75,13 @@ export const discoveryAnalysisStorage = {
     if (!canUseIndexedDB()) return result;
 
     try {
-      const db = await withTimeout(openDb(), 3000, (lateDb) => lateDb.close());
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction(STORE_NAME, 'readonly');
-        const req = tx.objectStore(STORE_NAME).openCursor();
-
-        req.onsuccess = () => {
-          const cursor = req.result;
-          if (!cursor) {
-            resolve();
-            return;
-          }
-          const key = cursor.key as number;
-          if (!isValidGitHubRepositoryId(key)) {
-            cursor.continue();
-            return;
-          }
-          const raw = cursor.value as string;
-          try {
-            result.set(key, JSON.parse(raw) as DiscoveryAnalysisData);
-          } catch {
-            // skip corrupted entries
-          }
-          cursor.continue();
-        };
-        req.onerror = () => reject(req.error);
-        tx.oncomplete = () => db.close();
-        tx.onerror = () => {
-          db.close();
-          reject(tx.error);
-        };
+      await dbClient.runCursorTx(STORE_NAME, TX_TIMEOUT_MS, (value, key) => {
+        if (!isValidGitHubRepositoryId(key) || typeof value !== 'string') return;
+        try {
+          result.set(key, JSON.parse(value) as DiscoveryAnalysisData);
+        } catch {
+          // skip corrupted entries
+        }
       });
     } catch (e) {
       console.warn('[discoveryAnalysisStorage] loadAllAnalyses failed:', e);
@@ -185,19 +93,8 @@ export const discoveryAnalysisStorage = {
   async deleteAnalysis(repoId: number): Promise<void> {
     if (!isValidGitHubRepositoryId(repoId) || !canUseIndexedDB()) return;
     try {
-      const db = await withTimeout(openDb(), 3000, (lateDb) => lateDb.close());
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction(STORE_NAME, 'readwrite');
-        tx.objectStore(STORE_NAME).delete(repoId);
-
-        tx.oncomplete = () => {
-          db.close();
-          resolve();
-        };
-        tx.onerror = () => {
-          db.close();
-          reject(tx.error);
-        };
+      await dbClient.runWriteTx(STORE_NAME, TX_TIMEOUT_MS, (store) => {
+        store.delete(repoId);
       });
       notify({ type: 'delete' });
     } catch (e) {
@@ -208,29 +105,11 @@ export const discoveryAnalysisStorage = {
   async count(): Promise<number> {
     if (!canUseIndexedDB()) return 0;
     try {
-      const db = await withTimeout(openDb(), 3000, (lateDb) => lateDb.close());
-      try {
-        return await new Promise<number>((resolve, reject) => {
-          const tx = db.transaction(STORE_NAME, 'readonly');
-          const req = tx.objectStore(STORE_NAME).openCursor();
-          let validCount = 0;
-
-          req.onsuccess = () => {
-            const cursor = req.result;
-            if (!cursor) {
-              resolve(validCount);
-              return;
-            }
-            if (isValidGitHubRepositoryId(cursor.key)) validCount++;
-            cursor.continue();
-          };
-          req.onerror = () => reject(req.error);
-          tx.onerror = () => reject(tx.error);
-          tx.onabort = () => reject(tx.error ?? new Error('transaction aborted'));
-        });
-      } finally {
-        db.close();
-      }
+      let validCount = 0;
+      await dbClient.runCursorTx(STORE_NAME, TX_TIMEOUT_MS, (_value, key) => {
+        if (isValidGitHubRepositoryId(key)) validCount++;
+      });
+      return validCount;
     } catch (e) {
       console.warn('[discoveryAnalysisStorage] count failed:', e);
       return 0;
@@ -239,19 +118,9 @@ export const discoveryAnalysisStorage = {
 
   async clearAll(): Promise<void> {
     if (!canUseIndexedDB()) return;
-    const db = await withTimeout(openDb(), 3000, (lateDb) => lateDb.close());
-    try {
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction(STORE_NAME, 'readwrite');
-        tx.objectStore(STORE_NAME).clear();
-
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-        tx.onabort = () => reject(tx.error ?? new Error('transaction aborted'));
-      });
-    } finally {
-      db.close();
-    }
+    await dbClient.runWriteTx(STORE_NAME, TX_TIMEOUT_MS, (store) => {
+      store.clear();
+    });
     notify({ type: 'clear' });
   },
 
@@ -264,17 +133,14 @@ export const discoveryAnalysisStorage = {
     let deletedCount = 0;
 
     try {
-      const db = await withTimeout(openDb(), 3000, (lateDb) => lateDb.close());
-      try {
-        await new Promise<void>((resolve, reject) => {
-          const tx = db.transaction(STORE_NAME, 'readwrite');
-          const req = tx.objectStore(STORE_NAME).openCursor();
+      await dbClient.runWriteTx(STORE_NAME, TX_TIMEOUT_MS, (store) => {
+        const req = store.openCursor();
+        req.onsuccess = () => {
+          const cursor = req.result;
+          if (!cursor) return;
 
-          req.onsuccess = () => {
-            const cursor = req.result;
-            if (!cursor) return;
-
-            const raw = cursor.value as string;
+          const raw = cursor.value;
+          if (typeof raw === 'string') {
             try {
               const entry = JSON.parse(raw) as DiscoveryAnalysisData;
               if (typeof entry?.analyzed_at === 'string') {
@@ -287,17 +153,11 @@ export const discoveryAnalysisStorage = {
             } catch {
               // skip corrupted entries
             }
+          }
 
-            cursor.continue();
-          };
-          req.onerror = () => reject(req.error);
-          tx.oncomplete = () => resolve();
-          tx.onerror = () => reject(tx.error);
-          tx.onabort = () => reject(tx.error ?? new Error('transaction aborted'));
-        });
-      } finally {
-        db.close();
-      }
+          cursor.continue();
+        };
+      });
 
       if (deletedCount > 0) {
         notify({ type: 'purge' });
