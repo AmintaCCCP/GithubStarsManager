@@ -147,7 +147,7 @@ export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement
       currentState.setDiscoveryLoadMoreError(channelId, null);
     } else {
       currentState.setDiscoveryLoading(channelId, true);
-      currentState.setDiscoveryError(channelId, null);
+      currentState.setDiscoveryError?.(channelId, null);
     }
     let externalFeedController: AbortController | null = null;
     try {
@@ -361,7 +361,7 @@ export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement
       if (append && !replacesOnAppend) currentState.appendDiscoveryRepos(channelId, mergedRepos);
       else {
         currentState.setDiscoveryRepos(channelId, mergedRepos);
-        currentState.setDiscoveryError(channelId, null);
+        currentState.setDiscoveryError?.(channelId, null);
       }
       if (result.hydrationStatus === 'partial' || result.hydrationStatus === 'degraded') {
         currentState.setDiscoveryHydrationState(channelId, {
@@ -412,7 +412,7 @@ export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement
             : channelId === 'telegram'
               ? tRef.current('useDiscoveryActions.failed-to-fetch-telegram-messages-please-check-y')
               : tRef.current('useDiscoveryActions.failed-to-fetch-data-please-check-your-network-c');
-        currentState.setDiscoveryError(
+        currentState.setDiscoveryError?.(
           channelId,
           toUserFacingError(error, currentState.language, { fallback }),
         );

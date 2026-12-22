@@ -651,9 +651,9 @@ export const DiscoveryView: React.FC = React.memo(() => {
     
     // 取消持久化后，首次打开或切换到空频道时自动加载（代码搜索走本地实时请求，不参与自动拉取）
     const storeState = useAppStore.getState();
-    const hasRepos = storeState.discoveryRepos[selectedDiscoveryChannel]?.length > 0;
-    const isLoading = storeState.discoveryIsLoading[selectedDiscoveryChannel];
-    const hasError = Boolean(storeState.discoveryError[selectedDiscoveryChannel]);
+    const hasRepos = (storeState.discoveryRepos?.[selectedDiscoveryChannel]?.length ?? 0) > 0;
+    const isLoading = Boolean(storeState.discoveryIsLoading?.[selectedDiscoveryChannel]);
+    const hasError = Boolean(storeState.discoveryError?.[selectedDiscoveryChannel]);
     if (selectedDiscoveryChannel !== 'topic' && selectedDiscoveryChannel !== 'code-search' && selectedDiscoveryChannel !== 'search' && !hasRepos && !isLoading && !hasError && autoFetchChannelRef.current !== selectedDiscoveryChannel) {
       autoFetchChannelRef.current = selectedDiscoveryChannel;
       refreshChannel(selectedDiscoveryChannel, 1, false);
