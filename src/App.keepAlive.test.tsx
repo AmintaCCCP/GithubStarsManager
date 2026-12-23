@@ -91,7 +91,10 @@ vi.mock('./services/logger', () => ({
 vi.mock('./components/LoginScreen', () => ({ LoginScreen: () => <div data-testid="login-screen" /> }));
 vi.mock('./components/Header', () => ({ Header: () => <header data-testid="app-header" /> }));
 vi.mock('./components/CategorySidebar', () => ({ CategorySidebar: () => null }));
-vi.mock('./components/SearchBar', () => ({ SearchBar: () => null }));
+vi.mock('./components/SearchBar', () => ({
+  SearchBar: () => null,
+  RepositoriesHeaderActions: () => null,
+}));
 vi.mock('./components/WorkspacePageHeader', () => ({ WorkspacePageHeader: () => null }));
 vi.mock('./components/DebugModeIndicator', () => ({ DebugModeIndicator: () => null }));
 vi.mock('./components/BackToTop', () => ({ BackToTop: () => null }));

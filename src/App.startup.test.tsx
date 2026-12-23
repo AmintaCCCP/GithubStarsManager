@@ -93,7 +93,10 @@ vi.mock('./services/autoSync', async () => {
 
 vi.mock('./components/LoginScreen', () => ({ LoginScreen: () => null }));
 vi.mock('./components/Header', () => ({ Header: () => null }));
-vi.mock('./components/SearchBar', () => ({ SearchBar: () => null }));
+vi.mock('./components/SearchBar', () => ({
+  SearchBar: () => null,
+  RepositoriesHeaderActions: () => null,
+}));
 vi.mock('./components/RepositoryList', () => ({ RepositoryList: () => <div data-testid="repositories-view" /> }));
 vi.mock('./components/CategorySidebar', () => ({ CategorySidebar: () => null }));
 vi.mock('./components/ReleaseTimeline', () => {

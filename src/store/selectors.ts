@@ -1,4 +1,74 @@
+import type { Repository } from '../types';
 import type { AppStoreState } from './types';
+
+export type ReleaseTimelineRepository = Pick<
+  Repository,
+  'id' | 'full_name' | 'description' | 'language' | 'topics'
+>;
+
+const sameStringArray = (left: readonly string[], right: readonly string[]): boolean => {
+  if (left === right) return true;
+  if (left.length !== right.length) return false;
+  for (let i = 0; i < left.length; i++) {
+    if (left[i] !== right[i]) return false;
+  }
+  return true;
+};
+
+const sameReleaseTimelineRepository = (
+  left: ReleaseTimelineRepository,
+  right: ReleaseTimelineRepository,
+): boolean => (
+  left.id === right.id
+  && left.full_name === right.full_name
+  && left.description === right.description
+  && left.language === right.language
+  && sameStringArray(left.topics, right.topics)
+);
+
+let cachedRepositoriesInput: Repository[] | null = null;
+let cachedReleaseSubscriptionsInput: Set<number> | null = null;
+let cachedSubscribedRepositories: ReleaseTimelineRepository[] = [];
+
+/**
+ * 仅投影已订阅仓库中 ReleaseTimeline 与 resolveReleaseSources 实际读取的字段，
+ * 并在投影结果结构等价时保持引用稳定，避免未订阅仓库或仅 AI 字段更新触发重渲染。
+ */
+export const selectSubscribedReleaseRepositories = (
+  state: Pick<AppStoreState, 'repositories' | 'releaseSubscriptions'>,
+): ReleaseTimelineRepository[] => {
+  const { repositories, releaseSubscriptions } = state;
+  if (
+    repositories === cachedRepositoriesInput
+    && releaseSubscriptions === cachedReleaseSubscriptionsInput
+  ) {
+    return cachedSubscribedRepositories;
+  }
+
+  const next: ReleaseTimelineRepository[] = [];
+  for (const repo of repositories) {
+    if (!releaseSubscriptions.has(repo.id)) continue;
+    next.push({
+      id: repo.id,
+      full_name: repo.full_name,
+      description: repo.description,
+      language: repo.language,
+      topics: Array.isArray(repo.topics) ? repo.topics : [],
+    });
+  }
+
+  const unchanged = next.length === cachedSubscribedRepositories.length
+    && next.every((item, index) => sameReleaseTimelineRepository(item, cachedSubscribedRepositories[index]));
+
+  cachedRepositoriesInput = repositories;
+  cachedReleaseSubscriptionsInput = releaseSubscriptions;
+  if (unchanged) {
+    return cachedSubscribedRepositories;
+  }
+
+  cachedSubscribedRepositories = next;
+  return next;
+};
 
 /**
  * 将显示模式偏好解析为实际深浅主题：system 跟随操作系统，其余直接生效。
@@ -32,7 +102,7 @@ export const selectAppShellState = (state: AppStoreState) => ({
 
 export const selectReleaseTimelineState = (state: AppStoreState) => ({
   releases: state.releases,
-  repositories: state.repositories,
+  subscribedRepositories: selectSubscribedReleaseRepositories(state),
   releaseSubscriptions: state.releaseSubscriptions,
   releaseSourceSettings: state.releaseSourceSettings,
   readReleases: state.readReleases,

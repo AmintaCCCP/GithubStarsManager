@@ -97,7 +97,9 @@
     "tracked-by-external-release-sources": "{{sources}}를 통해 Release 추적 중(클릭하여 스타 구독 추가)",
     "starred-release-source-disabled": "스타 릴리스 소스 비활성화됨(릴리스 소스 설정에서 활성화)",
     "tracked-by-external-release-sources-starred-disabled": "{{sources}}를 통해 Release 추적 중(스타 릴리스 소스 비활성화됨)",
-    "archived-unstar-disabled-hint": "보관된 저장소는 Star를 취소할 수 없습니다 (GitHub 제한)"
+    "archived-unstar-disabled-hint": "보관된 저장소는 Star를 취소할 수 없습니다 (GitHub 제한)",
+    "retry-analysis": "분석 다시 시도",
+    "ai-error-details": "AI 분석 오류 세부 정보 보기"
   },
   "repositoryEditModal": {
     "edit-repository-info": "창고 정보 편집",
@@ -180,7 +182,9 @@
     "sync-scope-stars-only-full": "스타한 저장소만",
     "sync-scope-stars-and-lists-full": "스타한 저장소 및 GitHub Lists",
     "sync-scope-stars-only-hint": "모든 스타한 저장소를 동기화",
-    "sync-scope-stars-and-lists-hint": "GitHub Lists도 태그와 카테고리로 가져오기"
+    "sync-scope-stars-and-lists-hint": "GitHub Lists도 태그와 카테고리로 가져오기",
+    "clear-search": "검색 지우기",
+    "no-matching-repositories-hint": "일치하는 저장소가 없습니다. 검색어나 필터를 조정해 보세요."
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "별표 확인 취소",
@@ -255,13 +259,13 @@
     "download-failed": "다운로드 실패"
   },
   "useSearchActions": {
-    "ai-semantic-analysis": "AI 의미분석…",
-    "ai-selecting-relevant-repositories": "AI가 선정한 관련 창고…",
-    "ai-request-failed-fell-back-to-local-lexical-sea": "AI 요청이 실패하여 로컬 어휘 검색이 롤백되었습니다.",
-    "ai-analyzing-query": "AI 분석 쿼리…",
-    "generating-query-vector": "쿼리 벡터 생성…",
-    "searching-vector-index": "벡터 라이브러리 검색…",
-    "ai-semantic-reranking": "AI 의미 재정렬…",
+    "ai-semantic-analysis": "검색 의도를 파악하는 중…",
+    "ai-selecting-relevant-repositories": "관련 저장소를 찾는 중…",
+    "ai-request-failed-fell-back-to-local-lexical-sea": "AI 검색을 완료하지 못해 키워드 일치 결과를 표시합니다.",
+    "ai-analyzing-query": "검색 의도를 파악하는 중…",
+    "generating-query-vector": "스마트 검색 준비 중…",
+    "searching-vector-index": "별표한 저장소 검색 중…",
+    "ai-semantic-reranking": "관련도 순으로 정렬 중…",
     "github-token-not-found-please-login-again": "GitHub 토큰을 찾을 수 없습니다. 다시 로그인하세요.",
     "failed-to-get-github-username-please-login-again": "GitHub 사용자 이름을 얻을 수 없습니다. 다시 로그인하십시오.",
     "synced-v1-lists-applied-to-appliedtotal-unlocked": "{{v1}} 목록이 동기화되어 {{appliedTotal}} 잠금 해제된 창고에 적용되었습니다: {{listSummary}}{{createdHint}}",
@@ -273,12 +277,13 @@
     "list-sync-new-categories_one": " (분류 {{count}}개 새로 생성)",
     "list-sync-new-categories_other": " (분류 {{count}}개 새로 생성)",
     "list-sync-complete": "리스트 {{lists}}개를 동기화했습니다(분류 {{newCount}}개 새로 생성).",
-    "vector-fallback-unavailable": "벡터 검색을 사용할 수 없어 키워드 검색 결과를 표시합니다.",
-    "vector-fallback-embedding-failed": "벡터 검색을 사용할 수 없습니다(임베딩 서비스 오류). 키워드 검색 결과를 표시합니다.",
-    "vector-fallback-dense-failed": "벡터 검색을 사용할 수 없습니다(벡터 인덱스 오류). 키워드 검색 결과를 표시합니다.",
-    "vector-fallback-no-matches": "벡터 검색에서 의미 일치 결과를 찾지 못해 키워드 검색 결과를 표시합니다.",
+    "vector-fallback-unavailable": "스마트 검색을 현재 사용할 수 없어 키워드 결과를 표시합니다.",
+    "vector-fallback-embedding-failed": "스마트 검색이 AI 서비스에 연결할 수 없어 키워드 결과를 표시합니다.",
+    "vector-fallback-dense-failed": "스마트 검색 인덱스를 읽을 수 없어 키워드 결과를 표시합니다.",
+    "vector-fallback-no-matches": "스마트 검색에서 유사한 결과를 찾지 못해 키워드 결과를 표시합니다.",
     "search-unexpected-error": "예기치 않은 오류로 검색에 실패했습니다. 다시 시도해 주세요.",
-    "retry": "다시 시도"
+    "retry": "다시 시도",
+    "update-token": "토큰 업데이트"
   },
   "repositoryHealthPanel": {
     "activity": "활동",
@@ -322,7 +327,15 @@
   },
   "bulkActionToolbar": {
     "all-selected-archived-unstar-disabled": "선택한 저장소가 모두 보관되어 Star를 취소할 수 없습니다 (GitHub 제한)",
-    "unstarring-progress": "스타 해제 중 {{current}}/{{total}}"
+    "unstarring-progress": "스타 해제 중 {{current}}/{{total}}",
+    "categorize": "분류",
+    "ai-summary": "AI 요약",
+    "unstar": "별표 해제",
+    "more": "더보기",
+    "confirm-unstar-title_one": "{{count}}개 저장소의 별표를 해제할까요?",
+    "confirm-unstar-title_other": "{{count}}개 저장소의 별표를 해제할까요?",
+    "confirm-unstar-action": "별표 해제 확인",
+    "cancel": "취소"
   },
   "deepLink": {
     "sign-in-required": "이 링크를 처리하려면 먼저 GitHub에 로그인하세요.",
@@ -339,5 +352,25 @@
     "missing-content": "링크에 글 내용이 제공되지 않았습니다.",
     "invalid-content": "링크의 글 내용이 올바르지 않거나 디코딩할 수 없습니다.",
     "content-too-large": "링크의 글 내용이 최대 길이 제한을 초과합니다."
+  },
+  "searchBar": {
+    "search-placeholder": "이름, 설명, 토픽 또는 태그로 검색…",
+    "ai-search-hint": "스마트 검색을 사용하려면 AI 검색 클릭 또는 Shift+Enter",
+    "text-search-active": "이름, 설명, 토픽, 태그 텍스트 일치 결과 표시 중",
+    "ai-search-active": "AI 스마트 검색 결과 표시 중",
+    "ai-search-tooltip": "의미와 의도로 매칭하는 AI 스마트 검색 실행 (Shift+Enter)",
+    "ai-display-short": "AI",
+    "original-display-short": "원문"
+  },
+  "readmeModal": {
+    "workspace-actions": "저장소 작업",
+    "starred": "별표됨",
+    "unstar": "별표 해제",
+    "star": "별표",
+    "ai-analyze": "AI 분석",
+    "analyzing": "분석 중…",
+    "edit": "편집",
+    "releases": "릴리스",
+    "ask-ai": "AI에게 질문"
   }
 }

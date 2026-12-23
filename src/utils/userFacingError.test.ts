@@ -8,7 +8,6 @@ import {
   isGitHubTokenInvalidError,
   toUserFacingError,
   translateBackendErrorCode,
-  translatePluginError,
   type ErrorCategory,
 } from './userFacingError';
 
@@ -62,17 +61,16 @@ describe('classifyError', () => {
   });
 });
 
-describe('translateBackendErrorCode & translatePluginError', () => {
+describe('translateBackendErrorCode & plugin error codes', () => {
   it('translates known backend error codes in both zh and en', () => {
     expect(translateBackendErrorCode('UNAUTHORIZED', 'en')).toBeTruthy();
     expect(translateBackendErrorCode('UNAUTHORIZED', 'zh')).toBeTruthy();
     expect(translateBackendErrorCode('UNKNOWN_BACKEND_CODE', 'en')).toBeNull();
   });
 
-  it('translates known plugin/marketplace error codes in both zh and en', () => {
-    expect(translatePluginError({ code: 'SOURCE_LIST_TIMEOUT' }, 'en')).toContain('timed out');
-    expect(translatePluginError({ code: 'SOURCE_LIST_TIMEOUT' }, 'zh')).toContain('超时');
-    expect(translatePluginError({ code: 'NOT_A_PLUGIN_CODE' }, 'en')).toBeNull();
+  it('translates known plugin/marketplace error codes via toUserFacingError in both zh and en', () => {
+    expect(toUserFacingError({ code: 'SOURCE_LIST_TIMEOUT' }, 'en')).toContain('timed out');
+    expect(toUserFacingError({ code: 'SOURCE_LIST_TIMEOUT' }, 'zh')).toContain('超时');
   });
 });
 
