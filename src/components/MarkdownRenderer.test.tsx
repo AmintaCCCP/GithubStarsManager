@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import MarkdownRenderer, { MATH_PATTERN } from '../components/MarkdownRenderer';
 import { Dialog, DialogContent, DialogTitle } from '../components/ui/dialog';
 import { Sheet, SheetContent, SheetTitle } from '../components/ui/sheet';
+import { KeepAliveViewActiveContext } from '../hooks/useKeepAliveViewActive';
 
 vi.mock('../store/useAppStore', () => ({
   useAppStore: vi.fn((selector) => {
@@ -678,6 +679,121 @@ describe('MarkdownRenderer', () => {
 
       const dialog = screen.getByRole('dialog');
       expect(dialog).toHaveAccessibleName('图片预览');
+    });
+
+    it('suspends the lightbox portal when KeepAliveViewActiveContext becomes false and reopens on return', () => {
+      const { rerender } = render(
+        <KeepAliveViewActiveContext.Provider value={true}>
+          <MarkdownRenderer content="![Keep-alive diagram](https://example.com/keep-alive.png)" />
+        </KeepAliveViewActiveContext.Provider>
+      );
+
+      const triggerImg = screen.getByAltText('Keep-alive diagram');
+      fireEvent.click(triggerImg);
+
+      expect(document.querySelector('[data-slot="lightbox-overlay"]')).toBeInTheDocument();
+      expect(document.querySelector('[data-slot="lightbox-content"]')).toBeInTheDocument();
+
+      // Switch away to another keep-alive route: portal should unmount without losing zoomed state
+      rerender(
+        <KeepAliveViewActiveContext.Provider value={false}>
+          <MarkdownRenderer content="![Keep-alive diagram](https://example.com/keep-alive.png)" />
+        </KeepAliveViewActiveContext.Provider>
+      );
+
+      expect(document.querySelector('[data-slot="lightbox-overlay"]')).not.toBeInTheDocument();
+      expect(document.querySelector('[data-slot="lightbox-content"]')).not.toBeInTheDocument();
+
+      // Return to the route: lightbox should reopen automatically
+      rerender(
+        <KeepAliveViewActiveContext.Provider value={true}>
+          <MarkdownRenderer content="![Keep-alive diagram](https://example.com/keep-alive.png)" />
+        </KeepAliveViewActiveContext.Provider>
+      );
+
+      expect(document.querySelector('[data-slot="lightbox-overlay"]')).toBeInTheDocument();
+      expect(document.querySelector('[data-slot="lightbox-content"]')).toBeInTheDocument();
+    });
+
+    it('suppresses focus restoration while keep-alive view is inactive but restores focus on normal close', async () => {
+      const user = userEvent.setup();
+      const { rerender } = render(
+        <KeepAliveViewActiveContext.Provider value={true}>
+          <MarkdownRenderer content="![Focus diagram](https://example.com/focus.png)" />
+        </KeepAliveViewActiveContext.Provider>
+      );
+
+      const triggerImg = screen.getByAltText('Focus diagram');
+      await user.click(triggerImg);
+      expect(document.querySelector('[data-slot="lightbox-content"]')).toBeInTheDocument();
+
+      // Deactivating the view suspends the lightbox without stealing focus back to the hidden trigger image
+      rerender(
+        <KeepAliveViewActiveContext.Provider value={false}>
+          <MarkdownRenderer content="![Focus diagram](https://example.com/focus.png)" />
+        </KeepAliveViewActiveContext.Provider>
+      );
+
+      expect(document.querySelector('[data-slot="lightbox-content"]')).not.toBeInTheDocument();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(document.activeElement).not.toBe(triggerImg);
+
+      // Returning to the view reopens the lightbox, and normal Escape close restores focus to triggerImg
+      rerender(
+        <KeepAliveViewActiveContext.Provider value={true}>
+          <MarkdownRenderer content="![Focus diagram](https://example.com/focus.png)" />
+        </KeepAliveViewActiveContext.Provider>
+      );
+
+      expect(document.querySelector('[data-slot="lightbox-content"]')).toBeInTheDocument();
+      await user.keyboard('{Escape}');
+
+      await waitFor(() => {
+        expect(document.querySelector('[data-slot="lightbox-content"]')).not.toBeInTheDocument();
+      });
+      expect(document.activeElement).toBe(triggerImg);
+    });
+
+    it('resets drag state when KeepAliveViewActiveContext becomes false mid-drag', () => {
+      const { rerender } = render(
+        <KeepAliveViewActiveContext.Provider value={true}>
+          <MarkdownRenderer content="![Draggable diagram](https://example.com/drag.png)" />
+        </KeepAliveViewActiveContext.Provider>
+      );
+
+      const triggerImg = screen.getByAltText('Draggable diagram');
+      fireEvent.click(triggerImg);
+
+      // Zoom in and begin dragging without releasing mouse button
+      fireEvent.click(screen.getByRole('button', { name: '放大' }));
+      const stage = document.querySelector('[data-slot="lightbox-stage"]') as HTMLElement;
+      fireEvent.mouseDown(stage, { clientX: 100, clientY: 100 });
+      fireEvent.mouseMove(stage, { clientX: 140, clientY: 120 });
+
+      const previewImg = stage.querySelector('img') as HTMLImageElement;
+      expect(previewImg.style.cursor).toBe('grabbing');
+
+      // Switch away mid-drag and return
+      rerender(
+        <KeepAliveViewActiveContext.Provider value={false}>
+          <MarkdownRenderer content="![Draggable diagram](https://example.com/drag.png)" />
+        </KeepAliveViewActiveContext.Provider>
+      );
+      expect(document.querySelector('[data-slot="lightbox-content"]')).not.toBeInTheDocument();
+
+      rerender(
+        <KeepAliveViewActiveContext.Provider value={true}>
+          <MarkdownRenderer content="![Draggable diagram](https://example.com/drag.png)" />
+        </KeepAliveViewActiveContext.Provider>
+      );
+
+      const reopenedStage = document.querySelector('[data-slot="lightbox-stage"]') as HTMLElement;
+      const reopenedImg = reopenedStage.querySelector('img') as HTMLImageElement;
+      expect(reopenedImg.style.cursor).toBe('grab');
+
+      // Clicking backdrop should close cleanly (not blocked by stuck drag state)
+      fireEvent.click(reopenedStage);
+      expect(document.querySelector('[data-slot="lightbox-content"]')).not.toBeInTheDocument();
     });
   });
 

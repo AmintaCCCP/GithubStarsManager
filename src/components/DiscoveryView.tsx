@@ -911,7 +911,7 @@ export const DiscoveryView: React.FC = React.memo(() => {
           />
         </aside>
 
-        <div className="workspace-content app-workspace-content flex flex-col min-h-0 min-w-0 relative">
+        <div className="workspace-content app-workspace-content flex flex-col gap-0! min-h-0 min-w-0 relative">
           <WorkspacePageHeader
             eyebrow={t('discoverySidebar.channels-section')}
             section={t('app:header.menu-subscription')}
@@ -925,7 +925,9 @@ export const DiscoveryView: React.FC = React.memo(() => {
               <span className="app-workspace-meta-pill tabular-nums" data-testid="discovery-header-count">
                 {hasLocalFilters
                   ? t('discoveryView.items-count-with-total', { currentCount: filteredRepos.length, totalCount: allRepos.length })
-                  : t('discoveryView.items-count', { currentCount: currentTotalCount > 0 ? currentTotalCount : allRepos.length })}
+                  : currentTotalCount > 0 && allRepos.length < currentTotalCount
+                    ? t('discoveryView.items-count-with-total', { currentCount: allRepos.length, totalCount: currentTotalCount })
+                    : t('discoveryView.items-count', { currentCount: allRepos.length })}
               </span>
             ) : undefined}
             actions={selectedDiscoveryChannel !== 'code-search' ? (
@@ -962,9 +964,9 @@ export const DiscoveryView: React.FC = React.memo(() => {
             ) : undefined}
           />
           {/* 顶部固定工具栏（始终可见） */}
+          {selectedDiscoveryChannel !== 'code-search' && (
           <div className="shrink-0 pr-2 z-sticky">
-            {selectedDiscoveryChannel !== 'code-search' && (
-            <div className="ui-toolbar app-page-toolbar app-discovery-toolbar mb-3">
+            <div className="ui-toolbar app-page-toolbar app-discovery-toolbar mt-0! mb-3">
               {/* 筛选和操作按钮（代码搜索频道使用自有工具条，此处隐藏仓库维度控件） */}
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -1198,8 +1200,8 @@ export const DiscoveryView: React.FC = React.memo(() => {
                 </div>
               </div>
             </div>
-            )}
           </div>
+          )}
 
           {/* 内容区域 */}
           <div
