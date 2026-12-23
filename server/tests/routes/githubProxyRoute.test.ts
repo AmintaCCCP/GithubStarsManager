@@ -119,6 +119,41 @@ describe('GitHub proxy routes', () => {
     expect(proxyRequestMock).not.toHaveBeenCalled();
   });
 
+  it('rejects non-HTTPS raw URLs on GitHub raw and gist hosts before proxying', async () => {
+    const app = createTestApp();
+
+    for (const url of [
+      'http://raw.githubusercontent.com/octocat/Hello-World/main/README',
+      'http://gist.githubusercontent.com/karpathy/8627fe009c40f57531cb18360106ce95/raw/file',
+    ]) {
+      await request(app)
+        .post('/api/proxy/github-raw')
+        .send({ url })
+        .expect(400, { error: 'Protocol http: not allowed', code: 'PROTOCOL_NOT_ALLOWED' });
+    }
+
+    expect(validateUrlMock).not.toHaveBeenCalled();
+    expect(proxyRequestMock).not.toHaveBeenCalled();
+  });
+
+  it('proxies HTTPS raw.githubusercontent.com URLs normally', async () => {
+    const app = createTestApp();
+    proxyRequestMock.mockResolvedValueOnce({
+      status: 200,
+      data: '# Hello World',
+      headers: { 'content-type': 'text/plain; charset=utf-8' },
+    });
+
+    await request(app)
+      .post('/api/proxy/github-raw')
+      .send({ url: 'https://raw.githubusercontent.com/octocat/Hello-World/main/README' })
+      .expect(200, '# Hello World');
+
+    expect(validateUrlMock).toHaveBeenCalledWith('https://raw.githubusercontent.com/octocat/Hello-World/main/README');
+    expect(proxyRequestMock).toHaveBeenCalledOnce();
+    expect(proxyRequestMock.mock.calls[0][0].headers.Authorization).toBe('Bearer github-token');
+  });
+
   it('does not let client raw headers override server GitHub credentials', async () => {
     const app = createTestApp();
 
