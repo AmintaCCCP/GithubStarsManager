@@ -5,6 +5,7 @@ import { useGitHubTokenActions } from './useGitHubTokenActions';
 
 const mocks = vi.hoisted(() => ({
   getCurrentUser: vi.fn(),
+  setReportAuthStatus: vi.fn(),
   setUser: vi.fn(),
   setGitHubToken: vi.fn(),
   toast: vi.fn(),
@@ -26,6 +27,9 @@ vi.mock('../../../hooks/useDialog', () => ({
 vi.mock('../../../services/githubApi', () => ({
   GITHUB_TOKEN_INVALID_ERROR: 'GitHub token expired or invalid',
   GitHubApiService: class {
+    setReportAuthStatus(enabled: boolean) {
+      mocks.setReportAuthStatus(enabled);
+    }
     getCurrentUser() {
       return mocks.getCurrentUser();
     }
@@ -36,6 +40,7 @@ vi.mock('../../../services/backendAdapter', () => ({ backend: mocks.backend }));
 describe('useGitHubTokenActions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    githubStatusStore.resetForTest();
     mocks.backend.isAvailable = false;
     mocks.getCurrentUser.mockResolvedValue({ id: 1, login: 'octocat', name: 'Octo', avatar_url: '', email: null });
   });
@@ -51,6 +56,7 @@ describe('useGitHubTokenActions', () => {
       await result.current.updateToken();
     });
 
+    expect(mocks.setReportAuthStatus).toHaveBeenCalledWith(false);
     expect(mocks.setGitHubToken).toHaveBeenCalledWith('ghp_new');
     expect(mocks.setUser).toHaveBeenCalledWith(expect.objectContaining({ id: 1, login: 'octocat' }));
     expect(githubStatusStore.getSnapshot().tokenExpired).toBe(false);
@@ -91,5 +97,21 @@ describe('useGitHubTokenActions', () => {
     expect(mocks.setGitHubToken).not.toHaveBeenCalled();
     expect(mocks.setUser).not.toHaveBeenCalled();
     expect(mocks.toast).not.toHaveBeenCalled();
+  });
+
+  it('disables global auth status reporting when validating an invalid candidate token', async () => {
+    mocks.getCurrentUser.mockRejectedValue(new Error('GitHub token expired or invalid'));
+    const { result } = renderHook(() => useGitHubTokenActions());
+    act(() => result.current.setTokenInput('ghp_bad'));
+
+    let res!: Awaited<ReturnType<typeof result.current.updateToken>>;
+    await act(async () => {
+      res = await result.current.updateToken();
+    });
+
+    expect(res.ok).toBe(false);
+    expect(mocks.setReportAuthStatus).toHaveBeenCalledWith(false);
+    expect(githubStatusStore.getSnapshot().tokenExpired).toBe(false);
+    expect(mocks.setGitHubToken).not.toHaveBeenCalled();
   });
 });

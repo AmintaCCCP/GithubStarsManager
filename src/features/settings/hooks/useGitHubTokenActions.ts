@@ -45,7 +45,7 @@ export const useGitHubTokenActions = (): GitHubTokenActions => {
     setIsSaving(true);
     try {
       // 直连校验新 token：代理会用后端库里存的旧 token，导致无效的新令牌被放行。
-      const nextUser = await createGitHubApiService(token, { direct: true }).getCurrentUser();
+      const nextUser = await createGitHubApiService(token, { direct: true, reportAuthStatus: false }).getCurrentUser();
       if (user && nextUser.id !== user.id) {
         return {
           ok: false,

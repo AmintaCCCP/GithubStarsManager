@@ -75,6 +75,45 @@ const serializeGistState = (
     })),
   });
 
+const patchInitialSnapshotFile = (
+  snapshot: string,
+  target: Pick<EditableFile, 'originalFilename' | 'filename'>,
+  patch: { content?: string; lockedReason?: EditableFile['lockedReason'] | null },
+): string => {
+  if (!snapshot) return snapshot;
+  try {
+    const parsed = JSON.parse(snapshot) as {
+      description: string;
+      isPublic: boolean;
+      files: Array<{
+        originalFilename: string | null;
+        filename: string;
+        content: string;
+        deleted: boolean;
+        lockedReason: string | null;
+      }>;
+    };
+    const fileIndex = parsed.files.findIndex((item) =>
+      target.originalFilename
+        ? item.originalFilename === target.originalFilename
+        : item.filename === target.filename,
+    );
+    if (fileIndex === -1) return snapshot;
+    const nextFiles = parsed.files.map((item, idx) =>
+      idx === fileIndex
+        ? {
+            ...item,
+            ...(patch.content !== undefined ? { content: patch.content } : {}),
+            ...(patch.lockedReason !== undefined ? { lockedReason: patch.lockedReason } : {}),
+          }
+        : item,
+    );
+    return JSON.stringify({ ...parsed, files: nextFiles });
+  } catch {
+    return snapshot;
+  }
+};
+
 function mapGistFileToEditable(file: GistFile): EditableFile {
   const content = file.content ?? '';
   return {
@@ -115,9 +154,17 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({
   const mountedRef = useRef(true);
   const hydrateRequestSeqRef = useRef(0);
   const hydrateAbortControllerRef = useRef<AbortController | null>(null);
+  const retryAbortControllersRef = useRef<Map<string, AbortController>>(new Map());
   const loadGistDetailRef = useRef(loadGistDetail);
   const fetchGistFileRawRef = useRef(fetchGistFileRaw);
   const resolveErrorRef = useRef(resolveError);
+
+  const abortRetryControllers = useCallback(() => {
+    for (const retryController of retryAbortControllersRef.current.values()) {
+      retryController.abort();
+    }
+    retryAbortControllersRef.current.clear();
+  }, []);
 
   useEffect(() => {
     isOpenRef.current = isOpen;
@@ -135,8 +182,9 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({
       mountedRef.current = false;
       hydrateAbortControllerRef.current?.abort();
       hydrateAbortControllerRef.current = null;
+      abortRetryControllers();
     };
-  }, []);
+  }, [abortRetryControllers]);
 
   const hydrateFilesFromGist = useCallback(async (
     sourceGist: Gist,
@@ -207,6 +255,7 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({
   }, [t]);
 
   useEffect(() => {
+    abortRetryControllers();
     if (!isOpen) {
       hydrateAbortControllerRef.current?.abort();
       hydrateAbortControllerRef.current = null;
@@ -299,8 +348,9 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({
 
     return () => {
       controller.abort();
+      abortRetryControllers();
     };
-  }, [gist, hydrateFilesFromGist, hydrateRetryTick, isOpen, t]);
+  }, [abortRetryControllers, gist, hydrateFilesFromGist, hydrateRetryTick, isOpen, t]);
 
   const hasUnsavedChanges = useMemo(() => {
     if (!isOpen || !initialSnapshot || isHydrating || Boolean(hydrateError)) return false;
@@ -310,6 +360,7 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({
   const handleClose = () => {
     hydrateAbortControllerRef.current?.abort();
     hydrateAbortControllerRef.current = null;
+    abortRetryControllers();
     hydrateRequestSeqRef.current += 1;
     const emptyFiles = [createEmptyFile()];
     setDescription('');
@@ -369,21 +420,33 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({
     if (!file.rawUrl || !fetchRaw || file.isRetryingRaw) return;
     if (file.size && file.size > MAX_EDITABLE_GIST_FILE_BYTES) return;
 
+    retryAbortControllersRef.current.get(file.id)?.abort();
     const controller = new AbortController();
+    retryAbortControllersRef.current.set(file.id, controller);
     updateFile(file.id, { isRetryingRaw: true });
     try {
       const text = await fetchRaw(file.rawUrl, controller.signal);
-      if (!mountedRef.current || !isOpenRef.current) return;
+      if (
+        !mountedRef.current
+        || !isOpenRef.current
+        || controller.signal.aborted
+        || retryAbortControllersRef.current.get(file.id) !== controller
+      ) {
+        return;
+      }
       if (new Blob([text]).size > MAX_EDITABLE_GIST_FILE_BYTES) {
         updateFile(file.id, {
           isRetryingRaw: false,
           lockedReason: 'too_large',
           lockedError: undefined,
         });
+        setInitialSnapshot((prev) =>
+          patchInitialSnapshotFile(prev, file, { lockedReason: 'too_large' }),
+        );
         return;
       }
-      setFiles((prev) => {
-        const nextFiles = prev.map((item) =>
+      setFiles((prev) =>
+        prev.map((item) =>
           item.id === file.id
             ? {
                 ...item,
@@ -394,16 +457,30 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({
                 isRetryingRaw: false,
               }
             : item,
-        );
-        return nextFiles;
-      });
+        ),
+      );
+      setInitialSnapshot((prev) =>
+        patchInitialSnapshotFile(prev, file, { content: text, lockedReason: null }),
+      );
     } catch (err) {
-      if (!mountedRef.current || !isOpenRef.current || isAbortError(err)) return;
+      if (
+        !mountedRef.current
+        || !isOpenRef.current
+        || controller.signal.aborted
+        || retryAbortControllersRef.current.get(file.id) !== controller
+        || isAbortError(err)
+      ) {
+        return;
+      }
       updateFile(file.id, {
         isRetryingRaw: false,
         lockedReason: 'fetch_failed',
         lockedError: resolveErrorRef.current(err, { fallback: t('gistDetailModal.load-failed') }),
       });
+    } finally {
+      if (retryAbortControllersRef.current.get(file.id) === controller) {
+        retryAbortControllersRef.current.delete(file.id);
+      }
     }
   };
 

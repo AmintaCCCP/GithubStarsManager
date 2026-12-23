@@ -66,4 +66,32 @@ describe('githubStatusStore', () => {
 
     unsubscribe();
   });
+
+  it('clears tokenExpired and cancels/clears active rate-limit waits on resetSession', () => {
+    const onCancel = vi.fn();
+    const listener = vi.fn();
+    const unsubscribe = githubStatusStore.subscribe(listener);
+
+    githubStatusStore.reportTokenExpired();
+    githubStatusStore.beginRateLimitWait({
+      source: 'stars',
+      resetAt: Date.now() + 60_000,
+      remaining: 0,
+      onCancel,
+    });
+    listener.mockClear();
+
+    githubStatusStore.resetSession();
+
+    expect(githubStatusStore.getSnapshot().tokenExpired).toBe(false);
+    expect(githubStatusStore.getSnapshot().rateLimitWait).toBeNull();
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    // Calling again when clean is a no-op
+    githubStatusStore.resetSession();
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    unsubscribe();
+  });
 });

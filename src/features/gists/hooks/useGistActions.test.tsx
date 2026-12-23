@@ -653,6 +653,52 @@ describe('useGistActions batch analysis progress and stop', () => {
       'error',
     );
   });
+
+  it('keeps isRefreshing true when a cancelled first sync settles after a second sync started', async () => {
+    let rejectFirst!: (err: Error) => void;
+    let resolveSecond!: (value: Gist[]) => void;
+
+    mocks.getAllGists
+      .mockImplementationOnce(() => new Promise<Gist[]>((_resolve, reject) => {
+        rejectFirst = reject;
+      }))
+      .mockImplementationOnce(() => new Promise<Gist[]>((resolve) => {
+        resolveSecond = resolve;
+      }));
+    mocks.getAllStarredGists.mockResolvedValue([]);
+
+    const { result } = renderHook(() => useGistActions());
+
+    let firstPromise!: Promise<void>;
+    let secondPromise!: Promise<void>;
+    await act(async () => {
+      firstPromise = result.current.refreshGists();
+      await Promise.resolve();
+    });
+    expect(result.current.isRefreshing).toBe(true);
+
+    await act(async () => {
+      result.current.cancelRefreshGists();
+      secondPromise = result.current.refreshGists();
+      await Promise.resolve();
+    });
+    expect(result.current.isRefreshing).toBe(true);
+
+    // Late rejection from the aborted first request must not clear isRefreshing
+    await act(async () => {
+      const abortErr = new Error('Aborted');
+      abortErr.name = 'AbortError';
+      rejectFirst(abortErr);
+      await firstPromise;
+    });
+    expect(result.current.isRefreshing).toBe(true);
+
+    await act(async () => {
+      resolveSecond([gist]);
+      await secondPromise;
+    });
+    expect(result.current.isRefreshing).toBe(false);
+  });
 });
 
 describe('gist analysis patch helpers', () => {

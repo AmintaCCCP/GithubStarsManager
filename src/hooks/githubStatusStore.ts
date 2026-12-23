@@ -126,6 +126,24 @@ function clearTokenExpired(): void {
   emitChange();
 }
 
+function resetSession(): void {
+  const cancels = Array.from(activeWaits.values()).map((wait) => wait.onCancel);
+  const hadWaits = activeWaits.size > 0;
+  const hadTokenExpired = tokenExpired;
+  activeWaits.clear();
+  tokenExpired = false;
+  if (hadWaits || hadTokenExpired) {
+    emitChange();
+  }
+  for (const cancel of cancels) {
+    try {
+      cancel();
+    } catch {
+      // Ignore individual cancel errors so all active waits are aborted.
+    }
+  }
+}
+
 function resetForTest(): void {
   activeWaits.clear();
   nextWaitId = 1;
@@ -147,6 +165,7 @@ export const githubStatusStore = {
   cancelRateLimitWait,
   reportTokenExpired,
   clearTokenExpired,
+  resetSession,
   resetForTest,
 };
 

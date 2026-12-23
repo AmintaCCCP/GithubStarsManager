@@ -806,9 +806,15 @@ export class GitHubApiService {
   private rateLimitReset: number | null = null;
   private backendUrl: string | null = null;
   private backendAuthToken: string | null = null;
+  private reportAuthStatus = true;
 
   constructor(token: string) {
     this.token = token;
+  }
+
+  /** Controls whether HTTP 401 responses update the global githubStatusStore token-expired state. */
+  setReportAuthStatus(enabled: boolean): void {
+    this.reportAuthStatus = enabled;
   }
 
   /**
@@ -1049,7 +1055,9 @@ export class GitHubApiService {
             throw new Error(translateBackendError(body.code, BACKEND_PROXY_UNAUTHORIZED_ERROR));
           }
         }
-        githubStatusStore.reportTokenExpired();
+        if (this.reportAuthStatus) {
+          githubStatusStore.reportTokenExpired();
+        }
         throw new Error(GITHUB_TOKEN_INVALID_ERROR);
       }
       if (response.status === 403 && remaining === '0') {

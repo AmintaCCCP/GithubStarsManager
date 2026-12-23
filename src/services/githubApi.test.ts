@@ -1799,6 +1799,18 @@ describe('GitHubApiService gist safety, status store, and AbortSignal threading'
     expect(githubStatusStore.getSnapshot().tokenExpired).toBe(true);
   });
 
+  it('does not report tokenExpired on HTTP 401 when setReportAuthStatus(false) is set', async () => {
+    const service = new GitHubApiService('ghp_candidate');
+    service.setReportAuthStatus(false);
+
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      message: 'Bad credentials',
+    }), { status: 401, headers: { 'Content-Type': 'application/json' } })));
+
+    await expect(service.getCurrentUser()).rejects.toThrow(GITHUB_TOKEN_INVALID_ERROR);
+    expect(githubStatusStore.getSnapshot().tokenExpired).toBe(false);
+  });
+
   it('registers rate-limit wait in githubStatusStore and aborts cleanly when cancelled', async () => {
     const resetEpoch = Math.floor((Date.now() + 30_000) / 1000);
     const fullPage = Array.from({ length: 100 }, (_, i) => ({

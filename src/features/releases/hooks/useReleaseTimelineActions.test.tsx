@@ -1024,4 +1024,57 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
       'error',
     );
   });
+
+  it('keeps releaseIsRefreshing true when a cancelled first refresh settles after a second refresh started', async () => {
+    const alpha = makeRepo(1, 'alpha', 'owner/alpha', { subscribed_to_releases: true });
+    useAppStore.setState({
+      language: 'en',
+      githubToken: 'token',
+      repositories: [alpha],
+      searchResults: [alpha],
+      releaseSubscriptions: new Set([alpha.id]),
+      releases: [],
+    });
+
+    let rejectFirst!: (err: Error) => void;
+    let resolveSecond!: (value: { releases: Release[]; latestReleases: Release[]; failedRepos: [] }) => void;
+    githubApiMocks.getMultipleRepositoryReleases
+      .mockImplementationOnce(() => new Promise((_resolve, reject) => {
+        rejectFirst = reject;
+      }))
+      .mockImplementationOnce(() => new Promise((resolve) => {
+        resolveSecond = resolve;
+      }));
+
+    const { result } = renderHook(() => useReleaseTimelineActions());
+
+    let firstPromise!: Promise<void>;
+    let secondPromise!: Promise<void>;
+    await act(async () => {
+      firstPromise = result.current.handleRefresh();
+      await Promise.resolve();
+    });
+    expect(result.current.releaseIsRefreshing).toBe(true);
+
+    await act(async () => {
+      result.current.handleCancelRefresh();
+      secondPromise = result.current.handleRefresh();
+      await Promise.resolve();
+    });
+    expect(result.current.releaseIsRefreshing).toBe(true);
+
+    await act(async () => {
+      const abortErr = new Error('Aborted');
+      abortErr.name = 'AbortError';
+      rejectFirst(abortErr);
+      await firstPromise;
+    });
+    expect(result.current.releaseIsRefreshing).toBe(true);
+
+    await act(async () => {
+      resolveSecond({ releases: [], latestReleases: [], failedRepos: [] });
+      await secondPromise;
+    });
+    expect(result.current.releaseIsRefreshing).toBe(false);
+  });
 });

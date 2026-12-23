@@ -546,8 +546,8 @@ export const useReleaseTimelineActions = () => {
     } finally {
       if (refreshControllerRef.current === controller) {
         refreshControllerRef.current = null;
+        setReleaseIsRefreshing(false);
       }
-      setReleaseIsRefreshing(false);
     }
   }, [state, toast, t]);
 

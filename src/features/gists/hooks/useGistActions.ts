@@ -108,8 +108,8 @@ export const useGistActions = () => {
     } finally {
       if (refreshControllerRef.current === controller) {
         refreshControllerRef.current = null;
+        setIsRefreshing(false);
       }
-      setIsRefreshing(false);
     }
   }, [state, t, toast]);
 

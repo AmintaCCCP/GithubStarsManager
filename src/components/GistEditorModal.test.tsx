@@ -645,4 +645,178 @@ describe('GistEditorModal', () => {
     expect(activeFiles.find((file) => file.filename === 'huge.bin')).toBeUndefined();
     expect(activeFiles.find((file) => file.filename === 'broken.log')).toBeUndefined();
   });
+
+  it('keeps editor clean after retryLockedFile succeeds, preserves other dirty edits, and aborts in-flight retries on close', async () => {
+    const gistWithLockedFile: Gist = {
+      ...existingGist,
+      files: {
+        'editable.ts': {
+          filename: 'editable.ts',
+          type: 'text/plain',
+          language: 'TypeScript',
+          size: 12,
+          content: 'const a = 1;',
+        },
+        'broken.log': {
+          filename: 'broken.log',
+          type: 'text/plain',
+          language: 'Text',
+          size: 50,
+          truncated: true,
+          raw_url: 'https://gist.githubusercontent.com/u/g/raw/broken.log',
+          content: 'truncated-log',
+        },
+      },
+    };
+
+    const loadGistDetail = vi.fn().mockResolvedValue(gistWithLockedFile);
+    const fetchGistFileRaw = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Raw fetch failed'))
+      .mockResolvedValueOnce('full recovered content');
+    const onClose = vi.fn();
+
+    const { rerender } = render(
+      <DialogProvider>
+        <GistEditorModal
+          gist={gistWithLockedFile}
+          isOpen
+          onClose={onClose}
+          onSubmit={vi.fn()}
+          loadGistDetail={loadGistDetail}
+          fetchGistFileRaw={fetchGistFileRaw}
+        />
+      </DialogProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/未能加载此文件的完整内容/)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: '重试' }));
+    await waitFor(() => {
+      expect(screen.getByLabelText('文件内容 2')).toHaveValue('full recovered content');
+    });
+
+    // Zero user edits after retry -> closes immediately without discard confirmation
+    fireEvent.click(screen.getByRole('button', { name: '取消' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+
+    // Re-open with an edited sibling file and an in-flight retry, then close -> signal must abort
+    let capturedRetrySignal: AbortSignal | undefined;
+    fetchGistFileRaw
+      .mockRejectedValueOnce(new Error('Raw fetch failed'))
+      .mockImplementationOnce((_url: string, signal: AbortSignal) => {
+        capturedRetrySignal = signal;
+        return new Promise<string>(() => undefined);
+      });
+
+    rerender(
+      <DialogProvider>
+        <GistEditorModal
+          gist={gistWithLockedFile}
+          isOpen={false}
+          onClose={onClose}
+          onSubmit={vi.fn()}
+          loadGistDetail={loadGistDetail}
+          fetchGistFileRaw={fetchGistFileRaw}
+        />
+      </DialogProvider>,
+    );
+    rerender(
+      <DialogProvider>
+        <GistEditorModal
+          gist={gistWithLockedFile}
+          isOpen
+          onClose={onClose}
+          onSubmit={vi.fn()}
+          loadGistDetail={loadGistDetail}
+          fetchGistFileRaw={fetchGistFileRaw}
+        />
+      </DialogProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/未能加载此文件的完整内容/)).toBeInTheDocument();
+    });
+    fireEvent.change(screen.getByLabelText('文件内容 1'), { target: { value: 'const a = 2;' } });
+    fireEvent.click(screen.getByRole('button', { name: '重试' }));
+    await waitFor(() => {
+      expect(capturedRetrySignal).toBeDefined();
+    });
+    expect(capturedRetrySignal?.aborted).toBe(false);
+
+    rerender(
+      <DialogProvider>
+        <GistEditorModal
+          gist={gistWithLockedFile}
+          isOpen={false}
+          onClose={onClose}
+          onSubmit={vi.fn()}
+          loadGistDetail={loadGistDetail}
+          fetchGistFileRaw={fetchGistFileRaw}
+        />
+      </DialogProvider>,
+    );
+    expect(capturedRetrySignal?.aborted).toBe(true);
+  });
+
+  it('preserves dirty state when another file was edited before retryLockedFile succeeded', async () => {
+    const gistWithLockedFile: Gist = {
+      ...existingGist,
+      files: {
+        'editable.ts': {
+          filename: 'editable.ts',
+          type: 'text/plain',
+          language: 'TypeScript',
+          size: 12,
+          content: 'const a = 1;',
+        },
+        'broken.log': {
+          filename: 'broken.log',
+          type: 'text/plain',
+          language: 'Text',
+          size: 50,
+          truncated: true,
+          raw_url: 'https://gist.githubusercontent.com/u/g/raw/broken.log',
+          content: 'truncated-log',
+        },
+      },
+    };
+
+    const loadGistDetail = vi.fn().mockResolvedValue(gistWithLockedFile);
+    const fetchGistFileRaw = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Raw fetch failed'))
+      .mockResolvedValueOnce('full recovered content');
+    const onClose = vi.fn();
+
+    render(
+      <DialogProvider>
+        <GistEditorModal
+          gist={gistWithLockedFile}
+          isOpen
+          onClose={onClose}
+          onSubmit={vi.fn()}
+          loadGistDetail={loadGistDetail}
+          fetchGistFileRaw={fetchGistFileRaw}
+        />
+      </DialogProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/未能加载此文件的完整内容/)).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText('文件内容 1'), { target: { value: 'const a = 999;' } });
+    fireEvent.click(screen.getByRole('button', { name: '重试' }));
+    await waitFor(() => {
+      expect(screen.getByLabelText('文件内容 2')).toHaveValue('full recovered content');
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: '取消' }));
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
 });
