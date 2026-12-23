@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Gist, Repository, Release } from '../types';
 import { githubStatusStore } from '../hooks/githubStatusStore';
 import { logger } from './logger';
+import { isAbortError } from '../utils/abortUtils';
 import {
   __reset403WarnStateForTest,
   __setGithubSearchPacingForTest,
@@ -1680,6 +1681,59 @@ describe('GitHubApiService GraphQL release pre-filter & bounded pagination', () 
     expect(result.releases.map(r => r.id)).toEqual([600]);
     expect(result.latestReleases?.map(r => r.id)).toEqual([601]);
     expect(result.failedRepos).toEqual([]);
+  });
+});
+
+describe('GitHubApiService write methods AbortSignal support', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('rejects immediately without calling fetch when AbortSignal is already aborted', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const service = new GitHubApiService('token');
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(service.unstarRepository('owner', 'repo', controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(service.starRepository('owner', 'repo', controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(service.syncFork('owner', 'repo', 'main', controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('aborts in-flight unstarRepository, starRepository, and syncFork requests when signal aborts', async () => {
+    const observedSignals: AbortSignal[] = [];
+    vi.stubGlobal('fetch', vi.fn((_input: string | URL, init?: RequestInit) => {
+      const reqSignal = init?.signal as AbortSignal;
+      observedSignals.push(reqSignal);
+      return new Promise<Response>((_resolve, reject) => {
+        if (reqSignal?.aborted) {
+          reject(new DOMException('The operation was aborted.', 'AbortError'));
+          return;
+        }
+        reqSignal?.addEventListener('abort', () => {
+          reject(new DOMException('The operation was aborted.', 'AbortError'));
+        }, { once: true });
+      });
+    }));
+
+    const service = new GitHubApiService('token');
+
+    for (const invoke of [
+      (signal: AbortSignal) => service.unstarRepository('owner', 'repo', signal),
+      (signal: AbortSignal) => service.starRepository('owner', 'repo', signal),
+      (signal: AbortSignal) => service.syncFork('owner', 'repo', 'main', signal),
+    ]) {
+      const controller = new AbortController();
+      const promise = invoke(controller.signal);
+      controller.abort();
+      const rejected = await promise.then(() => null, (err: unknown) => err);
+      expect(isAbortError(rejected)).toBe(true);
+    }
+
+    expect(observedSignals).toHaveLength(3);
+    expect(observedSignals.every(s => s.aborted)).toBe(true);
   });
 });
 
