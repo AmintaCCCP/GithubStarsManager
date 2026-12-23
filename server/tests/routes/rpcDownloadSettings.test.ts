@@ -187,4 +187,146 @@ describe('RPC download host/port hardening', () => {
       fetchMock.mockRestore();
     }
   });
+
+  it('POST /api/settings/rpc-download/test reuses stored secret when normalized (host, port) matches', async () => {
+    const values = createSettingsDb();
+    values.set(
+      'rpc_download_config',
+      JSON.stringify({
+        enabled: true,
+        host: '::1',
+        port: 6800,
+        secret_encrypted: 'aria2-stored-secret',
+      }),
+    );
+    const app = createTestApp();
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ result: { version: '1.37.0' } }),
+    } as Response);
+
+    try {
+      // Bracketed IPv6 + string port should match bare IPv6 + numeric port
+      const ipv6Res = await request(app).post('/api/settings/rpc-download/test').send({
+        host: '[::1]',
+        port: '6800',
+      });
+      expect(ipv6Res.status).toBe(200);
+      expect(ipv6Res.body.success).toBe(true);
+      const ipv6Body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body ?? '{}'));
+      expect(ipv6Body.params).toEqual(['token:aria2-stored-secret']);
+
+      // Hostname case-insensitivity + string port should also match
+      values.set(
+        'rpc_download_config',
+        JSON.stringify({
+          enabled: true,
+          host: 'nas.local',
+          port: 6800,
+          secret_encrypted: 'aria2-stored-secret',
+        }),
+      );
+      const caseRes = await request(app).post('/api/settings/rpc-download/test').send({
+        host: 'NAS.LOCAL',
+        port: '6800',
+      });
+      expect(caseRes.status).toBe(200);
+      expect(caseRes.body.success).toBe(true);
+      const caseBody = JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body ?? '{}'));
+      expect(caseBody.params).toEqual(['token:aria2-stored-secret']);
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
+  it('POST /api/settings/rpc-download/test does NOT send stored secret when host or port changes', async () => {
+    const values = createSettingsDb();
+    values.set(
+      'rpc_download_config',
+      JSON.stringify({
+        enabled: true,
+        host: '192.168.1.5',
+        port: 6800,
+        secret_encrypted: 'aria2-stored-secret',
+      }),
+    );
+    const app = createTestApp();
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ result: { version: '1.37.0' } }),
+    } as Response);
+
+    try {
+      // Different host
+      const hostChangeRes = await request(app).post('/api/settings/rpc-download/test').send({
+        host: '192.168.1.99',
+        port: 6800,
+      });
+      expect(hostChangeRes.status).toBe(200);
+      const hostChangeBody = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body ?? '{}'));
+      expect(hostChangeBody.params).toEqual([]);
+
+      // Different port
+      const portChangeRes = await request(app).post('/api/settings/rpc-download/test').send({
+        host: '192.168.1.5',
+        port: 6801,
+      });
+      expect(portChangeRes.status).toBe(200);
+      const portChangeBody = JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body ?? '{}'));
+      expect(portChangeBody.params).toEqual([]);
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
+  it('PUT /api/settings/rpc-download retains secret only when target is unchanged and clears it when host or port changes', async () => {
+    const values = createSettingsDb();
+    const app = createTestApp();
+
+    // Initial save with secret
+    await request(app)
+      .put('/api/settings/rpc-download')
+      .send({ enabled: true, host: 'nas.local', port: 6800, secret: 'initial-rpc-secret' })
+      .expect(200);
+    expect(JSON.parse(values.get('rpc_download_config') ?? '{}').secret_encrypted).toBe(
+      'encrypted:initial-rpc-secret',
+    );
+
+    // Same normalized target without secret -> retains secret_encrypted
+    await request(app)
+      .put('/api/settings/rpc-download')
+      .send({ enabled: false, host: 'NAS.LOCAL', port: '6800' })
+      .expect(200);
+    expect(JSON.parse(values.get('rpc_download_config') ?? '{}').secret_encrypted).toBe(
+      'encrypted:initial-rpc-secret',
+    );
+
+    // Host changes without secret -> clears secret_encrypted
+    await request(app)
+      .put('/api/settings/rpc-download')
+      .send({ enabled: true, host: 'other.local', port: 6800 })
+      .expect(200);
+    expect(JSON.parse(values.get('rpc_download_config') ?? '{}').secret_encrypted).toBeUndefined();
+
+    // Save again with secret, then change port without secret -> clears secret_encrypted
+    await request(app)
+      .put('/api/settings/rpc-download')
+      .send({ enabled: true, host: '::1', port: 6800, secret: 'ipv6-rpc-secret' })
+      .expect(200);
+    await request(app)
+      .put('/api/settings/rpc-download')
+      .send({ enabled: true, host: '[::1]', port: 6800 })
+      .expect(200);
+    expect(JSON.parse(values.get('rpc_download_config') ?? '{}').secret_encrypted).toBe(
+      'encrypted:ipv6-rpc-secret',
+    );
+
+    await request(app)
+      .put('/api/settings/rpc-download')
+      .send({ enabled: true, host: '[::1]', port: 6801 })
+      .expect(200);
+    expect(JSON.parse(values.get('rpc_download_config') ?? '{}').secret_encrypted).toBeUndefined();
+  });
 });
