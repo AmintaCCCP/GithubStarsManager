@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Repository, Release } from '../types';
+import type { Gist, Repository, Release } from '../types';
+import { githubStatusStore } from '../hooks/githubStatusStore';
 import { logger } from './logger';
 import {
   __reset403WarnStateForTest,
@@ -1679,5 +1680,177 @@ describe('GitHubApiService GraphQL release pre-filter & bounded pagination', () 
     expect(result.releases.map(r => r.id)).toEqual([600]);
     expect(result.latestReleases?.map(r => r.id)).toEqual([601]);
     expect(result.failedRepos).toEqual([]);
+  });
+});
+
+describe('GitHubApiService gist safety, status store, and AbortSignal threading', () => {
+  afterEach(() => {
+    githubStatusStore.resetForTest();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('invalidates cached gist file content when updated_at or raw_url changes in getAllGists', async () => {
+    const existingGist: Gist = {
+      id: 'gist-1',
+      description: 'Cached',
+      public: true,
+      html_url: 'https://gist.github.com/u/gist-1',
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-02T00:00:00Z',
+      comments: 0,
+      owner: { login: 'u', avatar_url: '' },
+      files: {
+        'a.ts': {
+          filename: 'a.ts',
+          type: 'text/plain',
+          language: 'TypeScript',
+          raw_url: 'https://gist.githubusercontent.com/u/gist-1/raw/rev1/a.ts',
+          size: 12,
+          content: 'old content',
+        },
+      },
+    };
+
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify([{
+      id: 'gist-1',
+      description: 'Updated remotely',
+      public: true,
+      html_url: 'https://gist.github.com/u/gist-1',
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-05T00:00:00Z',
+      comments: 0,
+      owner: { login: 'u', avatar_url: '' },
+      files: {
+        'a.ts': {
+          filename: 'a.ts',
+          type: 'text/plain',
+          language: 'TypeScript',
+          raw_url: 'https://gist.githubusercontent.com/u/gist-1/raw/rev2/a.ts',
+          size: 20,
+        },
+      },
+    }]), { status: 200, headers: { 'Content-Type': 'application/json' } })));
+
+    const service = new GitHubApiService('ghp_test');
+    const gists = await service.getAllGists([existingGist]);
+    expect(gists).toHaveLength(1);
+    expect(gists[0].files['a.ts'].content).toBeUndefined();
+  });
+
+  it('sends diff-only PATCH payloads in updateGist without touching unmodified or locked files', async () => {
+    let capturedBody: unknown = null;
+    vi.stubGlobal('fetch', vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      capturedBody = init?.body ? JSON.parse(String(init.body)) : null;
+      return new Response(JSON.stringify({
+        id: 'gist-1',
+        description: 'Updated',
+        public: true,
+        html_url: 'https://gist.github.com/u/gist-1',
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-05T00:00:00Z',
+        comments: 0,
+        owner: { login: 'u', avatar_url: '' },
+        files: {
+          'a.ts': { filename: 'a.ts', type: 'text/plain', language: 'TS', size: 10, content: 'changed' },
+          'b.ts': { filename: 'b.ts', type: 'text/plain', language: 'TS', size: 10, content: 'unchanged' },
+        },
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }));
+
+    const service = new GitHubApiService('ghp_test');
+    await service.updateGist('gist-1', {
+      description: 'Updated',
+      files: [
+        { filename: 'a.ts', content: 'changed' },
+        { filename: 'b.ts', content: 'unchanged', unchanged: true },
+        { filename: 'huge.bin', content: '', locked: true },
+        { filename: 'removed.ts', content: '', deleted: true },
+      ],
+    });
+
+    expect(capturedBody).toEqual({
+      description: 'Updated',
+      files: {
+        'a.ts': { content: 'changed' },
+        'removed.ts': null,
+      },
+    });
+  });
+
+  it('reports tokenExpired to githubStatusStore on GitHub 401 but not on backend proxy UNAUTHORIZED', async () => {
+    const service = new GitHubApiService('ghp_test');
+    (service as unknown as { backendUrl: string | null }).backendUrl = 'http://localhost:3000/api';
+    (service as unknown as { backendAuthToken: string | null }).backendAuthToken = 'secret';
+
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      error: 'Unauthorized',
+      code: 'UNAUTHORIZED',
+    }), { status: 401, headers: { 'Content-Type': 'application/json' } })));
+
+    await expect(service.getCurrentUser()).rejects.toThrow(BACKEND_PROXY_UNAUTHORIZED_ERROR);
+    expect(githubStatusStore.getSnapshot().tokenExpired).toBe(false);
+
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      message: 'Bad credentials',
+    }), { status: 401, headers: { 'Content-Type': 'application/json' } })));
+
+    await expect(service.getCurrentUser()).rejects.toThrow(GITHUB_TOKEN_INVALID_ERROR);
+    expect(githubStatusStore.getSnapshot().tokenExpired).toBe(true);
+  });
+
+  it('registers rate-limit wait in githubStatusStore and aborts cleanly when cancelled', async () => {
+    const resetEpoch = Math.floor((Date.now() + 30_000) / 1000);
+    const fullPage = Array.from({ length: 100 }, (_, i) => ({
+      id: `gist-${i}`,
+      description: `Gist ${i}`,
+      public: true,
+      html_url: `https://gist.github.com/u/gist-${i}`,
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-02T00:00:00Z',
+      comments: 0,
+      owner: { login: 'u', avatar_url: '' },
+      files: {},
+    }));
+
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(fullPage), {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/json',
+        'X-RateLimit-Remaining': '2',
+        'X-RateLimit-Reset': String(resetEpoch),
+      },
+    })));
+
+    const service = new GitHubApiService('ghp_test');
+    const pending = service.getAllGists();
+
+    await vi.waitFor(() => {
+      expect(githubStatusStore.getSnapshot().rateLimitWait).not.toBeNull();
+    });
+    expect(githubStatusStore.getSnapshot().rateLimitWait?.source).toBe('gists');
+
+    githubStatusStore.cancelRateLimitWait();
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    expect(githubStatusStore.getSnapshot().rateLimitWait).toBeNull();
+  });
+
+  it('aborts getAllStarredRepositories, getUserForks, and getOrganizationForks when AbortSignal is aborted', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.signal?.aborted) {
+        const abortErr = new Error('Aborted');
+        abortErr.name = 'AbortError';
+        throw abortErr;
+      }
+      return new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }));
+
+    const controller = new AbortController();
+    controller.abort();
+
+    const service = new GitHubApiService('ghp_test');
+    await expect(service.getAllStarredRepositories(controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(service.getUserForks(controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(service.getOrganizationForks('my-org', controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
   });
 });

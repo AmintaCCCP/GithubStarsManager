@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { githubStatusStore } from '../../../hooks/githubStatusStore';
 import { useGitHubTokenActions } from './useGitHubTokenActions';
 
 const mocks = vi.hoisted(() => ({
@@ -39,7 +40,10 @@ describe('useGitHubTokenActions', () => {
     mocks.getCurrentUser.mockResolvedValue({ id: 1, login: 'octocat', name: 'Octo', avatar_url: '', email: null });
   });
 
-  it('updates the token for the same GitHub user without logging out', async () => {
+  it('updates the token for the same GitHub user without logging out and clears token-expired banner state', async () => {
+    githubStatusStore.reportTokenExpired();
+    expect(githubStatusStore.getSnapshot().tokenExpired).toBe(true);
+
     const { result } = renderHook(() => useGitHubTokenActions());
     act(() => result.current.setTokenInput('ghp_new'));
 
@@ -49,6 +53,7 @@ describe('useGitHubTokenActions', () => {
 
     expect(mocks.setGitHubToken).toHaveBeenCalledWith('ghp_new');
     expect(mocks.setUser).toHaveBeenCalledWith(expect.objectContaining({ id: 1, login: 'octocat' }));
+    expect(githubStatusStore.getSnapshot().tokenExpired).toBe(false);
     expect(mocks.toast).toHaveBeenCalledWith('GitHub Token 已更新', 'success');
     expect(result.current.tokenInput).toBe('');
   });

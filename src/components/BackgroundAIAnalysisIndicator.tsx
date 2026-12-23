@@ -120,10 +120,8 @@ const BackgroundAIAnalysisCard: React.FC<{
 
 /**
  * Persistent background AI analysis status indicator rendered inside
- * FloatingOverlayDock when a repository or discovery AI job continues running
- * while the user navigates to another top-level view. A paused discovery job
- * stays visible on its origin view too because DiscoveryView exposes no resume
- * control of its own.
+ * FloatingOverlayDock when a repository, discovery, or gists AI job continues
+ * running while the user navigates to another top-level view.
  */
 export const BackgroundAIAnalysisIndicator: React.FC = () => {
   const { currentView, setCurrentView } = useAppStore(useShallow((state) => ({
@@ -132,9 +130,8 @@ export const BackgroundAIAnalysisIndicator: React.FC = () => {
   })));
   const jobs = useAIAnalysisJobs();
 
-  const backgroundJobs = [jobs.repositories, jobs.discovery].filter(
-    (job) => job.isRunning
-      && (currentView !== job.originView || (job.kind === 'discovery' && job.isPaused)),
+  const backgroundJobs = [jobs.repositories, jobs.discovery, jobs.gists].filter(
+    (job): job is AIAnalysisJobSnapshot => Boolean(job?.isRunning && currentView !== job.originView),
   );
 
   if (backgroundJobs.length === 0) return null;

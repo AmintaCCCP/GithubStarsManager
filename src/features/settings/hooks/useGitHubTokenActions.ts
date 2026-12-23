@@ -7,6 +7,7 @@ import { createGitHubApiService } from '../../../services/githubApiFactory';
 import { backend } from '../../../services/backendAdapter';
 import { useAppStore } from '../../../store/useAppStore';
 import { useDialog } from '../../../hooks/useDialog';
+import { githubStatusStore } from '../../../hooks/githubStatusStore';
 
 export type GitHubTokenField = 'token';
 export type GitHubTokenFieldErrors = Partial<Record<GitHubTokenField, string>>;
@@ -73,6 +74,7 @@ export const useGitHubTokenActions = (): GitHubTokenActions => {
       }
       setGitHubToken(token);
       setUser(nextUser);
+      githubStatusStore.clearTokenExpired();
       setTokenInput('');
       toast(t('useGitHubTokenActions.github-token-updated'), 'success');
       return { ok: true };
