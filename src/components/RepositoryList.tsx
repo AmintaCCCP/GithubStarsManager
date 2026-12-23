@@ -321,8 +321,9 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   }, [viewportWidth, repositoryViewMode, similarView?.active, isLoading, isMobile, filteredRepositories.length, isViewActive]);
 
   useEffect(() => {
+    if (!isViewActive) return;
     virtualizer.measure();
-  }, [virtualizer, repositoryViewMode, columns, effectiveShowAISummary]);
+  }, [virtualizer, repositoryViewMode, columns, effectiveShowAISummary, isViewActive]);
 
   useEffect(() => {
     if (!isViewActive) return;

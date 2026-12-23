@@ -9,6 +9,7 @@ import {
   type Rect,
   type Virtualizer,
 } from '@tanstack/react-virtual';
+import { useKeepAliveViewActive } from './useKeepAliveViewActive';
 
 const FALLBACK_VIEWPORT_WIDTH = 1200;
 const FALLBACK_VIEWPORT_HEIGHT = 800;
@@ -65,7 +66,10 @@ export function useSafeWindowVirtualizer<
 >(
   options: SafeWindowVirtualizerOptions<TItemElement, TKey>,
 ): ReactVirtualizer<Window, TItemElement, TKey> {
+  const isViewActive = useKeepAliveViewActive();
+
   return useWindowVirtualizer({
+    enabled: isViewActive,
     initialRect: getInitialWindowRect(),
     observeElementRect: safeObserveWindowRect,
     measureElement: safeMeasureElement,

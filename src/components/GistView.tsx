@@ -42,6 +42,7 @@ import type { Gist, GistCategoryId } from '../types';
 import { filterAndSortGists, getGistCategoryItems, resolveGistAiSearchResults } from '../utils/gistUtils';
 import { WorkspacePageHeader } from './WorkspacePageHeader';
 import { ContextSidebarBody } from './ContextSidebarBody';
+import { useKeepAliveViewActive } from '../hooks/useKeepAliveViewActive';
 import { useSafeWindowVirtualizer } from '../hooks/useSafeWindowVirtualizer';
 import { useViewportMetrics } from '../hooks/useViewportMetrics';
 import { useSearchShortcuts } from '../hooks/useSearchShortcuts';
@@ -90,6 +91,7 @@ export const GistView: React.FC = () => {
   } = useGistActions();
   const fallbackAIConfigStatus = useAIConfigStatus();
   const aiConfigStatus = hookAIConfigStatus ?? fallbackAIConfigStatus;
+  const isViewActive = useKeepAliveViewActive();
   const { viewportWidth } = useViewportMetrics();
   const listContainerRef = useRef<HTMLDivElement | null>(null);
   const [scrollMargin, setScrollMargin] = useState(0);
@@ -199,11 +201,12 @@ export const GistView: React.FC = () => {
   };
 
   useLayoutEffect(() => {
+    if (!isViewActive) return;
     const node = listContainerRef.current;
     if (!node) return;
     const nextMargin = Math.max(0, Math.round(node.getBoundingClientRect().top + window.scrollY));
     setScrollMargin((prev) => (prev === nextMargin ? prev : nextMargin));
-  }, [viewportWidth, gistSearchResults.length]);
+  }, [viewportWidth, gistSearchResults.length, isViewActive]);
 
   const estimateGistSize = useCallback(() => ESTIMATED_GIST_ROW_HEIGHT, []);
   const getGistItemKey = useCallback(
