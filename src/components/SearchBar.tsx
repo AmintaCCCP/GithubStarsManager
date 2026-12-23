@@ -16,7 +16,9 @@ import { scopedKey } from '../services/profileStorage';
 import { useShallow } from 'zustand/react/shallow';
 import { useSearchShortcuts } from '../hooks/useSearchShortcuts';
 import { NAVIGATE_SETTINGS_TAB_EVENT, PENDING_SETTINGS_TAB_KEY } from '../hooks/useWebHashRouting';
-import { useSearchActions } from '../features/repositories/hooks/useSearchActions';
+import { useSearchActions, cancelActiveAiSearch } from '../features/repositories/hooks/useSearchActions';
+import { AISetupIndicatorDot, AISetupPopover } from './AISetupPopover';
+import { useAIConfigStatus } from '../hooks/useAIConfigStatus';
 import { useDialog } from '../hooks/useDialog';
 import { isRepoCustomized } from '../utils/repoUtils';
 import { applyRepoFilters, buildLanguageFacets, buildTagFacets, countActiveFilters, createResetSearchFilters, hasActiveSearchFilters, performBasicTextSearch as basicTextSearch, SEARCH_FILTERS_RESET_EVENT } from '../utils/repoSearch';
@@ -171,6 +173,191 @@ const SyncSplitButton: React.FC<SyncSplitButtonProps> = ({
   );
 };
 
+export interface RepositoriesHeaderActionsProps {
+  analysisActions?: MobileRepositoryAnalysisActions;
+}
+
+export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps> = ({
+  analysisActions,
+}) => {
+  const t = useT('app');
+  const [batchStarOpen, setBatchStarOpen] = useState(false);
+  const { language, lastSync, isSyncingStars } = useAppStore(useShallow((state) => ({
+    language: state.language,
+    lastSync: state.lastSync,
+    isSyncingStars: state.isSyncingStars,
+  })));
+  const { confirm } = useDialog();
+  const { syncStars } = useSearchActions();
+  const fallbackAIConfigStatus = useAIConfigStatus();
+  const aiConfigStatus = analysisActions?.aiConfigStatus ?? fallbackAIConfigStatus;
+
+  const openGlobalChatHistory = () => {
+    window.dispatchEvent(new CustomEvent('gsm:open-global-chat-history'));
+  };
+
+  const handleStarAndListSync = async () => {
+    const confirmed = await confirm(
+      t('searchBar.sync-starred-repos-lists'),
+      t('searchBar.sync-lists-confirm-body'),
+      { type: 'warning' }
+    );
+    if (!confirmed) return;
+    await syncStars('stars-and-lists');
+  };
+
+  const formatLastSync = (timestamp: string | null) => {
+    if (!timestamp) return t('searchBar.never');
+    const date = new Date(timestamp);
+    if (Number.isNaN(date.getTime())) return t('searchBar.never');
+    const now = new Date();
+    const diffMs = now.getTime() - date.getTime();
+    const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
+    if (diffHours < 1) return t('searchBar.just-now');
+    if (diffHours < 24) return t('searchBar.diffhours-h-ago', { diffHours: diffHours });
+    return date.toLocaleDateString(getIntlLocale(language));
+  };
+
+  return (
+    <div className="flex flex-wrap items-center gap-1.5" data-testid="repositories-header-actions">
+      <Button
+        type="button"
+        variant="outline"
+        size="md"
+        onClick={() => setBatchStarOpen(true)}
+        className="h-control shrink-0 rounded-md px-2.5 gap-1.5 text-secondary hover:text-foreground"
+      >
+        <Link2 className="size-3.5" aria-hidden="true" />
+        <span>{t('repositories:batchStar.title')}</span>
+      </Button>
+
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant="outline"
+            size="md"
+            onClick={openGlobalChatHistory}
+            className="h-control shrink-0 rounded-md px-2.5 gap-1.5 text-secondary hover:text-foreground"
+            aria-label={t('searchBar.chat-history')}
+          >
+            <History className="size-3.5" aria-hidden="true" />
+            <span>{t('searchBar.chat-history')}</span>
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom">
+          {t('searchBar.view-chat-history-across-repositories')}
+        </TooltipContent>
+      </Tooltip>
+
+      {analysisActions && (
+        aiConfigStatus.isConfigured ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="primary"
+                size="md"
+                disabled={analysisActions.isLoading}
+                aria-label={t('repositories:repositoryList.ai-analysis-actions')}
+                className="h-control w-auto min-w-28 justify-between gap-1.5 rounded-md px-2.5 text-label font-medium shadow-elev-0"
+              >
+                <Bot className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  {analysisActions.isLoading
+                    ? t('repositories:repositoryList.analyzing-v1-v2', {
+                        v1: analysisActions.progress.current,
+                        v2: analysisActions.progress.total,
+                      })
+                    : t('repositories:repositoryList.ai-analysis')}
+                </span>
+                <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuItem
+                disabled={analysisActions.isLoading || analysisActions.totalCount === 0}
+                onSelect={() => analysisActions.onAnalyze(false)}
+              >
+                {t('repositories:repositoryList.analyze-all-v1', { v1: analysisActions.totalCount })}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={analysisActions.isLoading || analysisActions.unanalyzedCount === 0}
+                onSelect={() => analysisActions.onAnalyze(true)}
+              >
+                {t('repositories:repositoryList.analyze-unanalyzed-unanalyzedcount', { unanalyzedCount: analysisActions.unanalyzedCount })}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={analysisActions.isLoading || analysisActions.failedCount === 0}
+                onSelect={() => analysisActions.onAnalyze(false, true)}
+              >
+                {t('repositories:repositoryList.re-analyze-failed-failedcount', { failedCount: analysisActions.failedCount })}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : (
+          <AISetupPopover reason={aiConfigStatus.reason} align="end">
+            <Button
+              type="button"
+              variant="primary"
+              size="md"
+              aria-label={t('repositories:repositoryList.ai-analysis-actions')}
+              className="h-control w-auto min-w-28 justify-between gap-1.5 rounded-md px-2.5 text-label font-medium shadow-elev-0"
+            >
+              <Bot className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>{t('repositories:repositoryList.ai-analysis')}</span>
+              <AISetupIndicatorDot />
+            </Button>
+          </AISetupPopover>
+        )
+      )}
+
+      <div className="flex items-center gap-1">
+        <SyncSplitButton
+          isSyncingStars={isSyncingStars}
+          onSync={() => { void syncStars(); }}
+          onSyncStarsOnly={() => { void syncStars('stars-only'); }}
+          onSyncStarsAndLists={() => { void handleStarAndListSync(); }}
+          heightClassName="h-control"
+        />
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={t('searchBar.last-synced')}
+              className="size-control shrink-0 rounded-md text-tertiary hover:text-foreground"
+            >
+              <Clock className="size-3.5" aria-hidden="true" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" align="end" className="whitespace-nowrap">
+            <p className="font-medium text-foreground">{t('searchBar.last-synced')}</p>
+            <p className="mt-0.5 text-secondary tabular-nums">{formatLastSync(lastSync)}</p>
+          </TooltipContent>
+        </Tooltip>
+      </div>
+
+      {batchStarOpen && (
+        <ErrorBoundary>
+          <Suspense
+            fallback={
+              <LazyOverlayFallback
+                variant="dialog"
+                title={t('common:overlayLoading.loading-batch-import')}
+                onClose={() => setBatchStarOpen(false)}
+              />
+            }
+          >
+            <LazyBatchStarImportDialog isOpen onClose={() => setBatchStarOpen(false)} />
+          </Suspense>
+        </ErrorBoundary>
+      )}
+    </div>
+  );
+};
+
 export interface SearchBarProps {
   onOpenMobileDrawer?: () => void;
   isMobileDrawerOpen?: boolean;
@@ -208,7 +395,6 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     customCategories,
     hiddenDefaultCategoryIds,
     defaultCategoryOverrides,
-    lastSync,
     isSyncingStars,
     repositoryViewMode,
     setRepositoryViewMode,
@@ -227,7 +413,6 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     customCategories: state.customCategories,
     hiddenDefaultCategoryIds: state.hiddenDefaultCategoryIds,
     defaultCategoryOverrides: state.defaultCategoryOverrides,
-    lastSync: state.lastSync,
     isSyncingStars: state.isSyncingStars,
     repositoryViewMode: state.repositoryViewMode ?? 'grid',
     setRepositoryViewMode: state.setRepositoryViewMode,
@@ -251,6 +436,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   const [searchQuery, setSearchQuery] = useState(searchFilters.query);
   const previousStoredQueryRef = useRef(searchFilters.query);
   const [isRealTimeSearch, setIsRealTimeSearch] = useState(false);
+  const [isAiSearchActive, setIsAiSearchActive] = useState(false);
   const [isComposing, setIsComposing] = useState(false);
 
   // External actions such as Quick Access or RepositoryList's empty-state reset
@@ -264,6 +450,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     if (searchFilters.query === '') {
       setSearchQuery('');
       setIsRealTimeSearch(false);
+      setIsAiSearchActive(false);
       clearSearchOutcome();
       return;
     }
@@ -271,6 +458,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     if (searchQuery !== previousStoredQuery) return;
     setSearchQuery(searchFilters.query);
     if (!searchFilters.query.trim()) {
+      setIsAiSearchActive(false);
       clearSearchOutcome();
     }
   }, [searchFilters.query, searchQuery, clearSearchOutcome]);
@@ -279,16 +467,21 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   // (e.g., RepositoryList empty-state reset while searchFilters.query was already '').
   useEffect(() => {
     const handleExternalReset = () => {
+      cancelActiveAiSearch();
+      clearRealTimeDebounce();
+      vectorScoreMapRef.current = null;
+      skipNextTextSearchRef.current = false;
       previousStoredQueryRef.current = '';
       setSearchQuery('');
       setIsRealTimeSearch(false);
+      setIsAiSearchActive(false);
       clearSearchOutcome();
     };
     window.addEventListener(SEARCH_FILTERS_RESET_EVENT, handleExternalReset);
     return () => {
       window.removeEventListener(SEARCH_FILTERS_RESET_EVENT, handleExternalReset);
     };
-  }, [clearSearchOutcome]);
+  }, [clearSearchOutcome, vectorScoreMapRef, skipNextTextSearchRef]);
 
   const openGlobalChatHistory = () => {
     window.dispatchEvent(new CustomEvent('gsm:open-global-chat-history'));
@@ -428,6 +621,11 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   useEffect(() => {
     clearRealTimeDebounce();
 
+    // Never overwrite displayed results while an AI search request is in flight
+    if (isSearching) {
+      return;
+    }
+
     // Skip if vector search just set results
     if (skipNextTextSearchRef.current) {
       skipNextTextSearchRef.current = false;
@@ -444,7 +642,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
 
     if (isRealTimeSearch && searchQuery.trim() && !isComposing) {
       vectorScoreMapRef.current = null;
-      const filtered = filterByRepoName(repositories, searchQuery);
+      const filtered = performBasicTextSearch(repositories, searchQuery);
       hasRealTimeResultsRef.current = true;
       hasFilteredResultsRef.current = true;
       setSearchResults(applyFilters(filtered));
@@ -498,35 +696,31 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     updateRealTimeSearchState(e.currentTarget.value);
   };
 
-  const filterByRepoName = (repos: typeof repositories, query: string) => {
-    const normalizedQuery = query.toLowerCase();
-    return repos.filter(repo =>
-      repo.name.toLowerCase().includes(normalizedQuery) ||
-      repo.full_name.toLowerCase().includes(normalizedQuery)
-    );
-  };
-
   const performRealTimeSearch = (query: string) => {
-    const startTime = performance.now();
+    const trimmed = query.trim();
 
-    if (!query.trim()) {
+    if (!trimmed) {
       resetOrPerformBasicFilter();
       return;
     }
 
     skipNextTextSearchRef.current = false;
+    vectorScoreMapRef.current = null;
+    setIsAiSearchActive(false);
 
-    // Real-time search only matches repository names for fast response
-    const filtered = filterByRepoName(repositories, query);
+    // Commit query to searchFilters so App's isActive, RepositoryList empty states,
+    // and RepositoryCard match highlighting stay synchronized with debounced typing.
+    setSearchFilters({ query: trimmed });
+
+    // Unified 12-field text search across name, full_name, description, AI summary,
+    // AI tags, custom tags, topics, language, categories, notes, and platforms.
+    const filtered = performBasicTextSearch(repositories, trimmed);
 
     // Apply other filters
     const finalFiltered = applyFilters(filtered);
     hasRealTimeResultsRef.current = true;
     hasFilteredResultsRef.current = true;
     setSearchResults(finalFiltered);
-
-    const endTime = performance.now();
-    console.log(`Real-time search completed in ${(endTime - startTime).toFixed(2)}ms`);
   };
 
   const latestRealTimeSearchRef = useRef(performRealTimeSearch);
@@ -592,13 +786,53 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     return filtered;
   };
 
+  const runUnifiedTextSearch = (
+    rawQuery: string,
+    options?: { addToHistory?: boolean; closeDropdowns?: boolean },
+  ) => {
+    const trimmed = rawQuery.trim();
+    if (!trimmed) {
+      handleClearSearch();
+      return;
+    }
+
+    cancelActiveAiSearch();
+    clearRealTimeDebounce();
+    vectorScoreMapRef.current = null;
+    skipNextTextSearchRef.current = false;
+    setIsRealTimeSearch(false);
+    setIsAiSearchActive(false);
+    clearSearchOutcome();
+
+    if (options?.closeDropdowns) {
+      setShowSearchHistory(false);
+      setShowSuggestions(false);
+    }
+
+    if (options?.addToHistory && !searchHistory.includes(trimmed)) {
+      const newHistory = [trimmed, ...searchHistory.slice(0, 9)];
+      setSearchHistory(newHistory);
+      localStorage.setItem(scopedKey('github-stars-search-history'), JSON.stringify(newHistory));
+    }
+
+    setSearchFilters({ query: trimmed });
+
+    const textResults = performBasicTextSearch(repositories, trimmed);
+    const finalFiltered = applyFilters(textResults);
+    hasRealTimeResultsRef.current = false;
+    hasFilteredResultsRef.current = true;
+    setSearchResults(finalFiltered);
+  };
+
   // View-UI 部分（实时搜索开关/历史/建议下拉与搜索历史 localStorage）留在 View，
   // 搜索编排（向量 → 关键词，含 HyDE/rerank 与降级路径）在 useSearchActions.aiSearch。
   const handleAISearch = async () => {
     if (!searchQuery.trim()) return;
 
     // Switch to AI search mode and trigger advanced search
+    clearRealTimeDebounce();
     setIsRealTimeSearch(false);
+    setIsAiSearchActive(true);
     setShowSearchHistory(false);
     setShowSuggestions(false);
 
@@ -616,7 +850,9 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     const activeQuery = searchQuery.trim() || searchFilters.query.trim();
     if (!activeQuery) return;
 
+    clearRealTimeDebounce();
     setIsRealTimeSearch(false);
+    setIsAiSearchActive(true);
     setShowSearchHistory(false);
     setShowSuggestions(false);
     await aiSearch(activeQuery, applyFilters);
@@ -635,23 +871,58 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     window.dispatchEvent(new CustomEvent(NAVIGATE_SETTINGS_TAB_EVENT, { detail: { tab: targetTab } }));
   };
 
+  const restoreResultsAfterQueryClear = () => {
+    const latestState = typeof useAppStore.getState === 'function' ? useAppStore.getState() : undefined;
+    const nextFilters = { ...(latestState?.searchFilters ?? searchFilters), query: '' };
+    if (hasActiveSearchFilters(nextFilters)) {
+      hasRealTimeResultsRef.current = false;
+      hasFilteredResultsRef.current = true;
+      const filtered = applyRepoFilters(repositories, nextFilters, {
+        releaseSubscriptions: latestState?.releaseSubscriptions ?? releaseSubscriptions,
+        releaseSourceSettings: latestState?.releaseSourceSettings ?? releaseSourceSettings,
+        allCategories,
+      });
+      setSearchResults(filtered);
+    } else {
+      hasRealTimeResultsRef.current = false;
+      hasFilteredResultsRef.current = false;
+      setSearchResults(repositories);
+    }
+  };
+
   const handleClearSearch = () => {
+    cancelActiveAiSearch();
+    clearRealTimeDebounce();
+    vectorScoreMapRef.current = null;
+    skipNextTextSearchRef.current = false;
+    previousStoredQueryRef.current = '';
     setSearchQuery('');
     setIsRealTimeSearch(false);
+    setIsAiSearchActive(false);
     clearSearchOutcome();
     setSearchFilters({ query: '' });
+    restoreResultsAfterQueryClear();
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
     setSearchQuery(value);
+    setIsAiSearchActive(false);
 
     if (searchOutcome) {
       clearSearchOutcome();
     }
 
-    if (!value.trim() && searchFilters.query) {
-      setSearchFilters({ query: '' });
+    if (!value.trim()) {
+      cancelActiveAiSearch();
+      clearRealTimeDebounce();
+      vectorScoreMapRef.current = null;
+      skipNextTextSearchRef.current = false;
+      if (searchFilters.query) {
+        previousStoredQueryRef.current = '';
+        setSearchFilters({ query: '' });
+      }
+      restoreResultsAfterQueryClear();
     }
 
     // Keep real-time search armed whenever the input has searchable text.
@@ -703,23 +974,12 @@ export const SearchBar: React.FC<SearchBarProps> = ({
 
   const handleHistoryItemClick = (historyQuery: string) => {
     setSearchQuery(historyQuery);
-    setIsRealTimeSearch(false);
-    clearSearchOutcome();
-    setSearchFilters({ query: historyQuery });
-    setShowSearchHistory(false);
-
-    const textResults = performBasicTextSearch(repositories, historyQuery);
-    const finalFiltered = applyFilters(textResults);
-    hasRealTimeResultsRef.current = false;
-    hasFilteredResultsRef.current = true;
-    setSearchResults(finalFiltered);
+    runUnifiedTextSearch(historyQuery, { closeDropdowns: true });
   };
 
   const handleSuggestionClick = (suggestion: string) => {
     setSearchQuery(suggestion);
-    setIsRealTimeSearch(true);
-    clearSearchOutcome();
-    setShowSuggestions(false);
+    runUnifiedTextSearch(suggestion, { addToHistory: true, closeDropdowns: true });
   };
 
   const clearSearchHistory = () => {
@@ -750,7 +1010,11 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     }
 
     if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-      handleAISearch();
+      if (e.shiftKey) {
+        void handleAISearch();
+      } else {
+        runUnifiedTextSearch(searchQuery, { addToHistory: true, closeDropdowns: true });
+      }
     }
   };
 
@@ -813,10 +1077,19 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   };
 
   const clearFilters = () => {
+    cancelActiveAiSearch();
+    clearRealTimeDebounce();
+    vectorScoreMapRef.current = null;
+    skipNextTextSearchRef.current = false;
+    previousStoredQueryRef.current = '';
     setSearchQuery('');
     setIsRealTimeSearch(false);
+    setIsAiSearchActive(false);
     clearSearchOutcome();
     setSearchFilters(createResetSearchFilters());
+    hasRealTimeResultsRef.current = false;
+    hasFilteredResultsRef.current = false;
+    setSearchResults(repositories);
   };
 
   const activeFiltersCount = countActiveFilters(searchFilters);
@@ -854,18 +1127,6 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     );
     if (!confirmed) return;
     await syncStars('stars-and-lists');
-  };
-
-  const formatLastSync = (timestamp: string | null) => {
-    if (!timestamp) return t('searchBar.never');
-    const date = new Date(timestamp);
-    if (Number.isNaN(date.getTime())) return t('searchBar.never');
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-    if (diffHours < 1) return t('searchBar.just-now');
-    if (diffHours < 24) return t('searchBar.diffhours-h-ago', { diffHours: diffHours });
-    return date.toLocaleDateString(getIntlLocale(language));
   };
 
   // 全局快捷键支持（Ctrl/Cmd+K、Ctrl/Cmd+Shift+F、/、Escape）
@@ -1235,125 +1496,115 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     </div>
   );
 
+  const hasAnalyzedRepos = useMemo(
+    () => mobileAnalysisActions?.hasAnalyzedRepos ?? repositories.some((repo) => repo.analyzed_at && !repo.analysis_failed),
+    [mobileAnalysisActions?.hasAnalyzedRepos, repositories],
+  );
+  const effectiveShowAISummary = hasAnalyzedRepos && showAISummary;
+
   return (
     <div className={isMobile ? 'flex flex-col gap-1.5' : 'ui-toolbar app-command-panel mb-3!'}>
       {isMobile ? mobileToolbar : (
-      <>
-      {/* Search Input */}
-      <div className="app-command-row relative z-40">
-        <div className="flex w-full min-w-0 flex-1 items-center gap-2">
+      <div className="app-command-row relative z-40 flex flex-wrap items-center gap-2" data-testid="desktop-command-bar">
+        {/* Search Input + AI Search */}
+        <div className="flex min-w-[260px] flex-1 items-center gap-1.5">
           <div className="relative min-w-0 flex-1">
-        <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-tertiary" aria-hidden="true" />
-        <Input
-          ref={searchInputRef}
-          type="text"
-          aria-label={t('searchBar.search-repositories')}
-          aria-expanded={showSearchHistory || showSuggestions}
-          aria-controls={showSearchHistory ? 'search-history-dropdown' : showSuggestions ? 'search-suggestions-dropdown' : undefined}
-          placeholder={t('searchBar.type-keywords-for-real-time-search-or-use-ai-sea')}
-          value={searchQuery}
-          onChange={handleInputChange}
-          onKeyDown={handleKeyDown}
-          onFocus={handleInputFocus}
-          onBlur={handleInputBlur}
-          onCompositionStart={handleCompositionStart}
-          onCompositionEnd={handleCompositionEnd}
-          className="h-control-lg w-full rounded-md pl-8 pr-8 text-label"
-        />
-        {searchQuery && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                onClick={handleClearSearch}
-                aria-label={t('searchBar.clear-search')}
-                className="motion-press absolute right-1 top-1/2 -translate-y-1/2 inline-grid size-6 place-items-center rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-              >
-                <X className="size-3.5" aria-hidden="true" />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom">{t('searchBar.clear-search')}</TooltipContent>
-          </Tooltip>
-        )}
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-tertiary" aria-hidden="true" />
+            <Input
+              ref={searchInputRef}
+              type="text"
+              aria-label={t('searchBar.search-repositories')}
+              aria-expanded={showSearchHistory || showSuggestions}
+              aria-controls={showSearchHistory ? 'search-history-dropdown' : showSuggestions ? 'search-suggestions-dropdown' : undefined}
+              placeholder={repositoryT('searchBar.search-placeholder')}
+              value={searchQuery}
+              onChange={handleInputChange}
+              onKeyDown={handleKeyDown}
+              onFocus={handleInputFocus}
+              onBlur={handleInputBlur}
+              onCompositionStart={handleCompositionStart}
+              onCompositionEnd={handleCompositionEnd}
+              className="h-control-lg w-full rounded-md pl-8 pr-8 text-label"
+            />
+            {searchQuery && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={handleClearSearch}
+                    aria-label={t('searchBar.clear-search')}
+                    className="motion-press absolute right-1 top-1/2 -translate-y-1/2 inline-grid size-6 place-items-center rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                  >
+                    <X className="size-3.5" aria-hidden="true" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">{t('searchBar.clear-search')}</TooltipContent>
+              </Tooltip>
+            )}
 
-        {/* Search History Dropdown */}
-        {searchHistoryDropdown}
+            {/* Search History Dropdown */}
+            {searchHistoryDropdown}
 
-        {/* Search Suggestions Dropdown */}
-        {searchSuggestionsDropdown}
+            {/* Search Suggestions Dropdown */}
+            {searchSuggestionsDropdown}
           </div>
-          <div className="relative flex shrink-0 items-center gap-1.5">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span className="inline-flex shrink-0">
-                <Button
-                  onClick={handleAISearch}
-                  variant="secondary"
-                  size="md"
-                  aria-label={isSearching ? t('searchBar.ai-searching') : t('searchBar.ai-search')}
-                  disabled={isSearching || !searchQuery.trim()}
-                  className="h-control shrink-0 rounded-md px-2.5"
-                >
-                  <Bot className="size-3.5" />
-                  <span className="hidden sm:inline">{isSearching ? t('searchBar.ai-searching') : t('searchBar.ai-search')}</span>
-                </Button>
+          <div className="relative flex shrink-0 items-center gap-1">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="inline-flex shrink-0">
+                  <Button
+                    type="button"
+                    onClick={handleAISearch}
+                    variant="secondary"
+                    size="md"
+                    aria-label={isSearching ? t('searchBar.ai-searching') : t('searchBar.ai-search')}
+                    disabled={isSearching || !searchQuery.trim()}
+                    className={`h-control shrink-0 rounded-md px-2.5 gap-1.5 ${
+                      isAiSearchActive || isSearching
+                        ? 'bg-accent-tint text-accent-text shadow-[0_0_0_1px_var(--accent-tint-strong)] hover:bg-accent-tint-strong hover:text-accent-text'
+                        : ''
+                    }`}
+                  >
+                    <Bot className="size-3.5" aria-hidden="true" />
+                    <span>{isSearching ? t('searchBar.ai-searching') : t('searchBar.ai-search')}</span>
+                  </Button>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" className="max-w-xs whitespace-normal">
+                {repositoryT('searchBar.ai-search-tooltip')}
+              </TooltipContent>
+            </Tooltip>
+            {isSearching && searchPhase && (
+              <span className="max-w-[12rem] truncate text-label-sm text-tertiary animate-pulse whitespace-nowrap">
+                {searchPhase}
               </span>
-            </TooltipTrigger>
-            <TooltipContent side="bottom" className="max-w-xs whitespace-normal">
-              {activeAIConfig
-                ? t('searchBar.use-configured-ai-service-for-semantic-search-an')
-                : t('searchBar.use-local-intelligent-ranking-algorithm-for-sear')}
-            </TooltipContent>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                size="md"
-                onClick={openGlobalChatHistory}
-                className="h-control shrink-0 rounded-md px-2.5"
-                aria-label={t('searchBar.chat-history')}
-              >
-                <History className="size-3.5 text-secondary" aria-hidden="true" />
-                <span className="hidden sm:inline">{t('searchBar.chat-history')}</span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom">
-              {t('searchBar.view-chat-history-across-repositories')}
-            </TooltipContent>
-          </Tooltip>
-          {isSearching && searchPhase && (
-            <span className="max-w-[12rem] truncate text-label-sm text-tertiary animate-pulse whitespace-nowrap">
-              {searchPhase}
-            </span>
-          )}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={t('searchBar.about-ai-search')}
-                className="size-control shrink-0 rounded-md text-tertiary hover:text-foreground"
-              >
-                <CircleAlert className="size-4" aria-hidden="true" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom" align="end" className="w-80 max-w-xs whitespace-normal wrap-break-word text-left">
-              <p className="mb-1 font-medium text-foreground">{t('searchBar.about-ai-search-2')}</p>
-              <p className="leading-relaxed text-secondary">
-                {activeAIConfig ? t('searchBar.ai-semantic-search-mode-uses-configured-ai-servi') : t('searchBar.fallback-mode-basic-text-search-with-default-sor')}
-              </p>
-            </TooltipContent>
-          </Tooltip>
+            )}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t('searchBar.about-ai-search')}
+                  className="size-control shrink-0 rounded-md text-tertiary hover:text-foreground"
+                >
+                  <CircleAlert className="size-4" aria-hidden="true" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" align="end" className="w-80 max-w-xs whitespace-normal wrap-break-word text-left">
+                <p className="mb-1 font-medium text-foreground">{t('searchBar.about-ai-search-2')}</p>
+                <p className="leading-relaxed text-secondary">
+                  {activeAIConfig
+                    ? repositoryT('searchBar.ai-search-tooltip')
+                    : t('searchBar.fallback-mode-basic-text-search-with-default-sor')}
+                </p>
+              </TooltipContent>
+            </Tooltip>
           </div>
         </div>
-      </div>
 
-      {/* Filter Controls */}
-      <div className="app-command-filters flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="app-command-filter-group flex flex-wrap items-center gap-1.5">
+        {/* Filters + Sort + Display + Layout Controls */}
+        <div className="app-command-controls relative z-30 flex flex-wrap items-center gap-1.5">
           <Button
             type="button"
             variant="outline"
@@ -1367,24 +1618,13 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                 : 'text-secondary hover:text-foreground'
             }`}
           >
-            <SlidersHorizontal className="size-3.5" />
+            <SlidersHorizontal className="size-3.5" aria-hidden="true" />
             <span>{t('searchBar.filters')}</span>
             {activeFiltersCount > 0 && (
               <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-xs bg-accent-solid px-1 text-caption text-on-accent tabular-nums">
                 {activeFiltersCount}
               </span>
             )}
-          </Button>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="md"
-            onClick={() => setBatchStarOpen(true)}
-            className="h-control rounded-md px-2.5 gap-1.5 text-secondary hover:text-foreground"
-          >
-            <Link2 className="size-3.5" aria-hidden="true" />
-            <span>{repositoryT('batchStar.title')}</span>
           </Button>
 
           {activeFiltersCount > 0 && (
@@ -1395,15 +1635,11 @@ export const SearchBar: React.FC<SearchBarProps> = ({
               onClick={clearFilters}
               className="h-control rounded-md px-2 gap-1 text-tertiary hover:text-foreground"
             >
-              <X className="size-3.5" />
+              <X className="size-3.5" aria-hidden="true" />
               <span>{t('searchBar.clear-all')}</span>
             </Button>
           )}
 
-        </div>
-
-        {/* Sort Controls + Sync Button */}
-        <div className="app-command-controls relative z-30 flex items-center gap-1.5">
           <SortByDropdown
             value={searchFilters.sortBy}
             onChange={(value) => setSearchFilters({ sortBy: value })}
@@ -1428,38 +1664,80 @@ export const SearchBar: React.FC<SearchBarProps> = ({
             </TooltipContent>
           </Tooltip>
 
-          {/* Sync Button */}
-          <div className="flex items-center gap-1.5 ml-0.5">
-            <div className="flex items-center">
-              <SyncSplitButton
-                isSyncingStars={isSyncingStars}
-                onSync={() => { void syncStars(); }}
-                onSyncStarsOnly={() => { void syncStars('stars-only'); }}
-                onSyncStarsAndLists={() => { void handleStarAndListSync(); }}
-                heightClassName="h-control"
-              />
+          {onShowAISummaryChange && (
+            <div
+              className="app-segmented-control shrink-0"
+              role="group"
+              aria-label={repositoryT('repositoryList.display')}
+            >
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={!hasAnalyzedRepos}
+                onClick={() => {
+                  if (hasAnalyzedRepos && !effectiveShowAISummary) {
+                    onShowAISummaryChange(true);
+                  }
+                }}
+                aria-pressed={effectiveShowAISummary}
+                title={hasAnalyzedRepos
+                  ? repositoryT('repositoryList.show-ai-generated-analysis-summary')
+                  : repositoryT('repositoryList.no-ai-analysis-content-available')}
+                className="app-segmented-control-item !w-auto !px-2.5 whitespace-nowrap text-label-sm"
+              >
+                {repositoryT('searchBar.ai-display-short')}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  if (effectiveShowAISummary) {
+                    onShowAISummaryChange(false);
+                  }
+                }}
+                aria-pressed={!effectiveShowAISummary}
+                title={repositoryT('repositoryList.show-repository-original-description')}
+                className="app-segmented-control-item !w-auto !px-2.5 whitespace-nowrap text-label-sm"
+              >
+                {repositoryT('searchBar.original-display-short')}
+              </Button>
             </div>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t('searchBar.last-synced')}
-                  className="size-control shrink-0 rounded-md text-tertiary hover:text-foreground"
-                >
-                  <Clock className="size-3.5" aria-hidden="true" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom" align="end" className="whitespace-nowrap">
-                <p className="font-medium text-foreground">{t('searchBar.last-synced')}</p>
-                <p className="mt-0.5 text-secondary tabular-nums">{formatLastSync(lastSync)}</p>
-              </TooltipContent>
-            </Tooltip>
+          )}
+
+          <div
+            className="app-segmented-control shrink-0"
+            role="group"
+            aria-label={repositoryT('repositoryList.repository-layout')}
+          >
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => setRepositoryViewMode?.('grid')}
+              aria-pressed={repositoryViewMode === 'grid'}
+              aria-label={repositoryT('repositoryList.grid-view')}
+              className="app-segmented-control-item"
+              title={repositoryT('repositoryList.grid-view')}
+            >
+              <LayoutGrid className="size-3.5" aria-hidden="true" />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => setRepositoryViewMode?.('list')}
+              aria-pressed={repositoryViewMode === 'list'}
+              aria-label={repositoryT('repositoryList.list-view')}
+              className="app-segmented-control-item"
+              title={repositoryT('repositoryList.list-view')}
+            >
+              <List className="size-3.5" aria-hidden="true" />
+            </Button>
           </div>
         </div>
       </div>
-      </>
       )}
 
       {/* Search Fallback / Error Banner */}
@@ -1529,21 +1807,21 @@ export const SearchBar: React.FC<SearchBarProps> = ({
       {showSearchStatusIndicator && (
         <div className="app-command-status flex flex-wrap items-center justify-between gap-2 text-label-sm">
           <div className="flex items-center gap-1.5">
-            {isRealTimeSearch ? (
+            {isAiSearchActive ? (
+              <div className="flex items-center gap-1.5 text-secondary">
+                <Bot className="size-3.5 text-tertiary" aria-hidden="true" />
+                <span>{repositoryT('searchBar.ai-search-active')}</span>
+              </div>
+            ) : (
               <div className="flex items-center gap-1.5 text-accent-text">
                 <div className="size-1.5 bg-accent-solid rounded-full animate-pulse"></div>
-                <span>{t('searchBar.real-time-search-mode-matching-repository-names')}</span>
+                <span>{repositoryT('searchBar.text-search-active')}</span>
               </div>
-            ) : searchFilters.query ? (
-              <div className="flex items-center gap-1.5 text-secondary">
-                <Bot className="size-3.5 text-tertiary" />
-                <span>{t('searchBar.ai-semantic-search-mode-intelligent-matching-and')}</span>
-              </div>
-            ) : null}
+            )}
           </div>
-          {isRealTimeSearch && (
+          {!isAiSearchActive && (
             <div className="text-tertiary">
-              {t('searchBar.press-enter-or-click-ai-search-for-deep-search')}
+              {repositoryT('searchBar.ai-search-hint')}
             </div>
           )}
         </div>

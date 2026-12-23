@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render as rtlRender, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { SearchBar } from './SearchBar';
+import { RepositoriesHeaderActions, SearchBar } from './SearchBar';
 import { TooltipProvider } from './ui/tooltip';
 
 const render = (ui: React.ReactElement) =>
@@ -251,7 +251,7 @@ describe('SearchBar', () => {
       expect(setSearchResults).toHaveBeenLastCalledWith([
         expect.objectContaining({ name: 'nested-rain' }),
       ]);
-      expect(screen.getByText('实时搜索模式 - 匹配仓库名称')).toBeInTheDocument();
+      expect(screen.getByText('正在展示名称、描述、主题与标签的匹配结果')).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }
@@ -317,23 +317,31 @@ describe('SearchBar', () => {
     }
   });
 
-  it('selects a suggestion and keeps real-time search enabled', () => {
+  it('selects a suggestion and runs unified text search', () => {
     vi.useFakeTimers();
     const repositories = [createRepository({ id: 1, language: 'TypeScript' })];
-    currentState = createStoreState({ repositories });
+    const setSearchResults = vi.fn();
+    const storeState = createStoreState({ repositories, setSearchResults });
+    storeState.setSearchFilters = vi.fn((filters: Partial<SearchFilters>) => {
+      storeState.searchFilters = { ...storeState.searchFilters, ...filters };
+    });
+    currentState = storeState;
     mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (selector ? selector(currentState) : currentState)) as unknown as typeof useAppStore);
 
     try {
-      render(<SearchBar />);
+      const { rerender } = render(<SearchBar />);
       const input = screen.getByRole('textbox');
       fireEvent.change(input, { target: { value: 'type' } });
       const suggestionItem = screen.getByRole('button', { name: 'TypeScript' });
 
       fireEvent.blur(input);
       fireEvent.click(suggestionItem);
+      rerender(<SearchBar />);
 
       expect(input).toHaveValue('TypeScript');
-      expect(screen.getByText('实时搜索模式 - 匹配仓库名称')).toBeInTheDocument();
+      expect(storeState.setSearchFilters).toHaveBeenCalledWith({ query: 'TypeScript' });
+      expect(setSearchResults).toHaveBeenLastCalledWith([repositories[0]]);
+      expect(screen.getByText('正在展示名称、描述、主题与标签的匹配结果')).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }
@@ -385,7 +393,7 @@ describe('SearchBar', () => {
     window.addEventListener('gsm:open-global-chat-history', dispatchSpy);
 
     try {
-      render(<SearchBar />);
+      render(<RepositoriesHeaderActions />);
       fireEvent.click(screen.getByRole('button', { name: '问答历史' }));
       expect(dispatchSpy).toHaveBeenCalledTimes(1);
     } finally {
@@ -971,8 +979,8 @@ describe('SearchBar', () => {
     rerender(<SearchBar />);
 
     const statusBanner = screen.getByRole('status');
-    expect(statusBanner).toHaveTextContent('向量搜索不可用（向量模型请求失败），已切换为关键词搜索结果。');
-    expect(screen.queryByText('AI语义搜索模式 - 智能匹配和排序')).not.toBeInTheDocument();
+    expect(statusBanner).toHaveTextContent('智能搜索无法连接 AI 服务，已改用关键词匹配结果。');
+    expect(screen.queryByText('正在展示 AI 智能搜索结果')).not.toBeInTheDocument();
 
     // Clicking AI Settings routes directly to the Vector Search tab on fallback
     sessionStorage.removeItem('gsm:pending-settings-tab');
@@ -1356,7 +1364,7 @@ describe('SearchBar', () => {
       rerender(<SearchBar />);
 
       expect(runVectorSearchPipeline).toHaveBeenCalledTimes(1);
-      expect(screen.getByRole('status')).toHaveTextContent('向量搜索不可用（向量模型请求失败），已切换为关键词搜索结果。');
+      expect(screen.getByRole('status')).toHaveTextContent('智能搜索无法连接 AI 服务，已改用关键词匹配结果。');
     } finally {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
     }
@@ -1564,7 +1572,7 @@ describe('SearchBar', () => {
       );
 
       try {
-        render(<SearchBar />);
+        render(viewportWidth >= 1024 ? <RepositoriesHeaderActions /> : <SearchBar />);
 
         const syncButton = screen.getByRole('button', { name: '同步' });
         const moreOptionsButton = screen.getByRole('button', { name: '更多同步选项' });
@@ -1641,7 +1649,7 @@ describe('SearchBar', () => {
       );
 
       try {
-        render(<SearchBar />);
+        render(viewportWidth >= 1024 ? <RepositoriesHeaderActions /> : <SearchBar />);
 
         const syncButton = screen.getByRole('button', { name: '同步' });
         const moreOptionsButton = screen.getByRole('button', { name: '更多同步选项' });
@@ -1689,6 +1697,233 @@ describe('SearchBar', () => {
     expect(document.activeElement).toBe(modalInput);
   });
 
+  it('matches descriptions and tags during unified text search on typing and Enter, and triggers AI search on Shift+Enter', async () => {
+    vi.useFakeTimers();
+    const matchedByDesc = createRepository({
+      id: 1,
+      name: 'alpha',
+      full_name: 'owner/alpha',
+      description: 'Fast distributed SQLite engine',
+      ai_tags: ['storage'],
+    });
+    const unmatched = createRepository({
+      id: 2,
+      name: 'beta',
+      full_name: 'owner/beta',
+      description: 'CSS utilities',
+    });
+    const setSearchResults = vi.fn();
+    const setSearchFilters = vi.fn();
+    currentState = createStoreState({
+      repositories: [matchedByDesc, unmatched],
+      setSearchResults,
+      setSearchFilters,
+      vectorSearchConfig: {
+        enabled: true,
+        workerUrl: 'https://worker.example',
+        authToken: 'token',
+        embeddingConfigId: 'emb',
+        indexMode: 'readme',
+        readmeMaxChars: 6000,
+      },
+      embeddingConfigs: [{
+        id: 'emb',
+        name: 'emb',
+        apiType: 'openai-compatible',
+        baseUrl: 'https://embedding.example',
+        apiKey: 'key',
+        model: 'model',
+        dimensions: 2,
+        isActive: true,
+      } as never],
+    });
+    mockUseAppStore.mockImplementation(
+      ((selector?: (state: unknown) => unknown) => (selector ? selector(currentState) : currentState)) as unknown as typeof useAppStore,
+    );
+
+    try {
+      render(<SearchBar />);
+      const input = screen.getByRole('textbox', { name: '搜索仓库' });
+
+      // Debounced typing matches description (12-field unified search)
+      fireEvent.change(input, { target: { value: 'distributed sqlite' } });
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(setSearchResults).toHaveBeenLastCalledWith([matchedByDesc]);
+      expect(setSearchFilters).toHaveBeenLastCalledWith({ query: 'distributed sqlite' });
+      expect(runVectorSearchPipeline).not.toHaveBeenCalled();
+
+      // Plain Enter runs unified text search, not AI search
+      fireEvent.keyDown(input, { key: 'Enter' });
+      expect(setSearchResults).toHaveBeenLastCalledWith([matchedByDesc]);
+      expect(runVectorSearchPipeline).not.toHaveBeenCalled();
+
+      // Shift+Enter triggers AI search
+      runVectorSearchPipeline.mockResolvedValueOnce({
+        repositories: [matchedByDesc],
+        scoreMap: new Map([['1', 0.95]]),
+        diagnostics: {},
+      });
+      await act(async () => {
+        fireEvent.keyDown(input, { key: 'Enter', shiftKey: true });
+      });
+      expect(runVectorSearchPipeline).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('immediately restores repositories and clears query when clicking the Clear search button (Bug Fix B)', () => {
+    const repoA = createRepository({ id: 1, name: 'alpha', full_name: 'owner/alpha' });
+    const repoB = createRepository({ id: 2, name: 'beta', full_name: 'owner/beta' });
+    const setSearchResults = vi.fn();
+    const setSearchFilters = vi.fn();
+    currentState = createStoreState({
+      repositories: [repoA, repoB],
+      searchFilters: { ...defaultSearchFilters, query: 'no-match-xyz' },
+      setSearchResults,
+      setSearchFilters,
+    });
+    mockUseAppStore.mockImplementation(
+      ((selector?: (state: unknown) => unknown) => (selector ? selector(currentState) : currentState)) as unknown as typeof useAppStore,
+    );
+
+    render(<SearchBar />);
+    const clearButton = screen.getByRole('button', { name: '清除搜索' });
+    fireEvent.click(clearButton);
+
+    expect(setSearchFilters).toHaveBeenCalledWith({ query: '' });
+    expect(setSearchResults).toHaveBeenCalledWith([repoA, repoB]);
+  });
+
+  it('restores searchResults immediately when clearing input by typing while an AI search is in flight', async () => {
+    const repoA = createRepository({ id: 1, name: 'alpha', full_name: 'org/alpha', language: 'TypeScript' });
+    const repoB = createRepository({ id: 2, name: 'beta', full_name: 'org/beta', language: 'Rust' });
+    let resolveVector!: (value: unknown) => void;
+    runVectorSearchPipeline.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveVector = resolve;
+        }),
+    );
+
+    let latestResults: Repository[] = [repoA];
+    const setSearchResults = vi.fn((next: Repository[]) => {
+      latestResults = next;
+    });
+    const setSearchFilters = vi.fn((filters: Partial<SearchFilters>) => {
+      storeState.searchFilters = { ...storeState.searchFilters, ...filters };
+    });
+    const storeState = createStoreState({
+      repositories: [repoA, repoB],
+      searchFilters: { ...defaultSearchFilters, query: 'alpha' },
+      vectorSearchConfig: {
+        enabled: true,
+        workerUrl: 'https://worker.example',
+        authToken: 'token',
+        embeddingConfigId: 'emb-1',
+        indexMode: 'readme',
+        readmeMaxChars: 6000,
+      },
+      embeddingConfigs: [{
+        id: 'emb-1',
+        name: 'Test Emb',
+        apiType: 'openai-compatible',
+        baseUrl: 'https://emb.example/v1',
+        apiKey: 'key',
+        model: 'text-embedding',
+        dimensions: 1536,
+        isActive: true,
+      }],
+      setSearchResults,
+      setSearchFilters,
+    });
+    currentState = storeState;
+    mockUseAppStore.mockImplementation(
+      ((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore,
+    );
+
+    render(<SearchBar />);
+    const input = screen.getByRole('textbox');
+    expect(input).toHaveValue('alpha');
+
+    // Start an in-flight AI search so isSearching === true
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'AI搜索' }));
+    });
+    expect(runVectorSearchPipeline).toHaveBeenCalledTimes(1);
+
+    setSearchResults.mockClear();
+    setSearchFilters.mockClear();
+
+    // Clear the input via typing/Backspace while AI search is still pending
+    fireEvent.change(input, { target: { value: '' } });
+
+    expect(setSearchFilters).toHaveBeenCalledWith({ query: '' });
+    expect(setSearchResults).toHaveBeenLastCalledWith([repoA, repoB]);
+
+    // Settling the aborted AI search must not leave results stuck on stale filtered entries
+    await act(async () => {
+      resolveVector({
+        repositories: [repoA],
+        scoreMap: new Map([[String(repoA.id), 0.9]]),
+        diagnostics: {},
+      });
+    });
+
+    expect(latestResults).toEqual([repoA, repoB]);
+  });
+
+  it('restores filtered results matching remaining active filters when clearing input via typing', () => {
+    const repoTs = createRepository({ id: 1, name: 'alpha', full_name: 'org/alpha', language: 'TypeScript' });
+    const repoRust = createRepository({ id: 2, name: 'beta', full_name: 'org/beta', language: 'Rust' });
+    const setSearchResults = vi.fn();
+    const setSearchFilters = vi.fn();
+    currentState = createStoreState({
+      repositories: [repoTs, repoRust],
+      searchFilters: { ...defaultSearchFilters, query: 'nomatch', languages: ['Rust'] },
+      setSearchResults,
+      setSearchFilters,
+    });
+    mockUseAppStore.mockImplementation(
+      ((selector?: (state: unknown) => unknown) => (selector ? selector(currentState) : currentState)) as unknown as typeof useAppStore,
+    );
+
+    render(<SearchBar />);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '' } });
+
+    expect(setSearchFilters).toHaveBeenCalledWith({ query: '' });
+    expect(setSearchResults).toHaveBeenLastCalledWith([repoRust]);
+  });
+
+  it('renders both Sync and AI Analysis as primary buttons in RepositoriesHeaderActions', () => {
+    currentState = createStoreState({ isSyncingStars: false });
+    mockUseAppStore.mockImplementation(
+      ((selector?: (state: unknown) => unknown) => (selector ? selector(currentState) : currentState)) as unknown as typeof useAppStore,
+    );
+
+    render(
+      <RepositoriesHeaderActions
+        analysisActions={{
+          isLoading: false,
+          progress: { current: 0, total: 0 },
+          totalCount: 5,
+          unanalyzedCount: 3,
+          failedCount: 0,
+          hasAnalyzedRepos: true,
+          aiConfigStatus: { isConfigured: true, reason: 'ready', activeConfig: null },
+          onAnalyze: vi.fn(),
+        }}
+      />,
+    );
+
+    const syncButton = screen.getByRole('button', { name: '同步' });
+    const aiAnalysisButton = screen.getByRole('button', { name: /AI 分析/ });
+    expect(syncButton.closest('div.inline-flex')).toHaveClass('bg-accent-solid', 'text-on-accent');
+    expect(aiAnalysisButton).toHaveAttribute('data-ui-variant', 'primary');
+  });
+
   it('uses semantic primary-foreground overlays on SyncSplitButton and secondary variant on desktop AI Search', () => {
     const originalWidth = window.innerWidth;
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 });
@@ -1698,7 +1933,12 @@ describe('SearchBar', () => {
     );
 
     try {
-      const { container } = render(<SearchBar />);
+      const { container } = render(
+        <>
+          <RepositoriesHeaderActions />
+          <SearchBar />
+        </>,
+      );
 
       const syncButton = screen.getByRole('button', { name: '同步' });
       const moreOptionsButton = screen.getByRole('button', { name: '更多同步选项' });

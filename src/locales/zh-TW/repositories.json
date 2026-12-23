@@ -97,7 +97,9 @@
     "tracked-by-external-release-sources": "已透過 {{sources}} 追蹤 Release（點擊開啟星標訂閱）",
     "starred-release-source-disabled": "星標訂閱來源已關閉，請在 Release 來源設定中啟用",
     "tracked-by-external-release-sources-starred-disabled": "已透過 {{sources}} 追蹤 Release（星標訂閱來源已關閉）",
-    "archived-unstar-disabled-hint": "已封存倉庫無法取消 Star（GitHub 限制）"
+    "archived-unstar-disabled-hint": "已封存倉庫無法取消 Star（GitHub 限制）",
+    "retry-analysis": "重試分析",
+    "ai-error-details": "檢視 AI 分析錯誤詳情"
   },
   "repositoryEditModal": {
     "edit-repository-info": "編輯倉庫訊息",
@@ -180,7 +182,9 @@
     "sync-scope-stars-only-full": "僅同步星標儲存庫",
     "sync-scope-stars-and-lists-full": "同步星標儲存庫與 GitHub Lists",
     "sync-scope-stars-only-hint": "拉取全部已加星標的儲存庫",
-    "sync-scope-stars-and-lists-hint": "同時拉取 GitHub Lists 作為標籤與分類"
+    "sync-scope-stars-and-lists-hint": "同時拉取 GitHub Lists 作為標籤與分類",
+    "clear-search": "清除搜尋",
+    "no-matching-repositories-hint": "找不到符合的儲存庫，請嘗試調整搜尋詞或篩選條件。"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "取消Star確認",
@@ -255,13 +259,13 @@
     "download-failed": "下載失敗"
   },
   "useSearchActions": {
-    "ai-semantic-analysis": "AI 語意分析…",
-    "ai-selecting-relevant-repositories": "AI 精選相關倉庫…",
-    "ai-request-failed-fell-back-to-local-lexical-sea": "AI 請求失敗，已回退本地詞法搜索",
-    "ai-analyzing-query": "AI 分析查詢…",
-    "generating-query-vector": "產生查詢向量…",
-    "searching-vector-index": "檢索向量庫…",
-    "ai-semantic-reranking": "AI 語意重排序…",
+    "ai-semantic-analysis": "正在理解搜尋意圖…",
+    "ai-selecting-relevant-repositories": "正在篩選相關儲存庫…",
+    "ai-request-failed-fell-back-to-local-lexical-sea": "AI 搜尋未能完成，已改用關鍵字比對結果。",
+    "ai-analyzing-query": "正在理解搜尋意圖…",
+    "generating-query-vector": "正在準備智慧搜尋…",
+    "searching-vector-index": "正在搜尋已收藏的儲存庫…",
+    "ai-semantic-reranking": "正在依相關性排序…",
     "github-token-not-found-please-login-again": "GitHub token 找不到，請重新登入。",
     "failed-to-get-github-username-please-login-again": "無法取得 GitHub 使用者名，請重新登入。",
     "synced-v1-lists-applied-to-appliedtotal-unlocked": "已同步 {{v1}} 個 list，並套用到 {{appliedTotal}} 個未鎖定倉庫：{{listSummary}}{{createdHint}}",
@@ -273,12 +277,13 @@
     "list-sync-new-categories_one": "（新建 {{count}} 個分類）",
     "list-sync-new-categories_other": "（新建 {{count}} 個分類）",
     "list-sync-complete": "已同步 {{lists}} 個 list（新建 {{newCount}} 個分類）。",
-    "vector-fallback-unavailable": "向量搜尋無法使用，已改顯示關鍵字搜尋結果。",
-    "vector-fallback-embedding-failed": "向量搜尋無法使用（嵌入服務請求失敗），已改顯示關鍵字搜尋結果。",
-    "vector-fallback-dense-failed": "向量搜尋無法使用（向量索引查詢錯誤），已改顯示關鍵字搜尋結果。",
-    "vector-fallback-no-matches": "向量搜尋未找到語意比對結果，已改顯示關鍵字搜尋結果。",
+    "vector-fallback-unavailable": "智慧搜尋暫時無法使用，已改用關鍵字比對結果。",
+    "vector-fallback-embedding-failed": "智慧搜尋無法連線至 AI 服務，已改用關鍵字比對結果。",
+    "vector-fallback-dense-failed": "智慧搜尋暫時無法讀取索引，已改用關鍵字比對結果。",
+    "vector-fallback-no-matches": "智慧搜尋未找到相近結果，已改用關鍵字比對結果。",
     "search-unexpected-error": "搜尋發生未預期的錯誤，請稍後再試。",
-    "retry": "重試"
+    "retry": "重試",
+    "update-token": "更新權杖"
   },
   "repositoryHealthPanel": {
     "activity": "活躍度",
@@ -322,7 +327,15 @@
   },
   "bulkActionToolbar": {
     "all-selected-archived-unstar-disabled": "所選倉庫均已封存，無法取消 Star（GitHub 限制）",
-    "unstarring-progress": "正在取消星標 {{current}}/{{total}}"
+    "unstarring-progress": "正在取消星標 {{current}}/{{total}}",
+    "categorize": "分類",
+    "ai-summary": "AI 摘要",
+    "unstar": "移除星號",
+    "more": "更多操作",
+    "confirm-unstar-title_one": "確定取消 {{count}} 個儲存庫的 Star 嗎？",
+    "confirm-unstar-title_other": "確定取消 {{count}} 個儲存庫的 Star 嗎？",
+    "confirm-unstar-action": "確認取消 Star",
+    "cancel": "取消操作"
   },
   "deepLink": {
     "sign-in-required": "請先登入 GitHub 後再處理此連結。",
@@ -339,5 +352,25 @@
     "missing-content": "連結中缺少文章內容參數。",
     "invalid-content": "連結中的文章內容參數無效或解碼失敗。",
     "content-too-large": "連結中的文章內容過長，超出最大長度限制。"
+  },
+  "searchBar": {
+    "search-placeholder": "依名稱、描述、主題或標籤搜尋…",
+    "ai-search-hint": "點擊「AI 搜尋」或按 Shift+Enter 使用智慧搜尋",
+    "text-search-active": "正在顯示名稱、描述、主題與標籤的比對結果",
+    "ai-search-active": "正在顯示 AI 智慧搜尋結果",
+    "ai-search-tooltip": "使用 AI 智慧搜尋依語意和意圖比對儲存庫（Shift+Enter）",
+    "ai-display-short": "AI",
+    "original-display-short": "原文"
+  },
+  "readmeModal": {
+    "workspace-actions": "儲存庫操作",
+    "starred": "已加星號",
+    "unstar": "移除星號",
+    "star": "Star",
+    "ai-analyze": "AI 智慧分析",
+    "analyzing": "正在分析…",
+    "edit": "編輯",
+    "releases": "Releases",
+    "ask-ai": "問 AI"
   }
 }

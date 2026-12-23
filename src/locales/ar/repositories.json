@@ -97,7 +97,9 @@
     "tracked-by-external-release-sources": "يتم تتبعه عبر {{sources}} (انقر لإضافة اشتراك للمستودعات المميّزة بنجمة)",
     "starred-release-source-disabled": "مصدر إصدارات المستودعات المميّزة بنجمة معطّل (فعّله في إعدادات مصدر الإصدارات)",
     "tracked-by-external-release-sources-starred-disabled": "يتم تتبعه عبر {{sources}} (مصدر المستودعات المميّزة بنجمة معطّل)",
-    "archived-unstar-disabled-hint": "لا يمكن إزالة النجمة عن مستودع مؤرشف (قيود GitHub)"
+    "archived-unstar-disabled-hint": "لا يمكن إزالة النجمة عن مستودع مؤرشف (قيود GitHub)",
+    "retry-analysis": "إعادة التحليل",
+    "ai-error-details": "عرض تفاصيل خطأ تحليل الذكاء الاصطناعي"
   },
   "repositoryEditModal": {
     "edit-repository-info": "تعديل معلومات المستودع",
@@ -180,7 +182,9 @@
     "sync-scope-stars-only-full": "المستودعات المميزة بنجمة فقط",
     "sync-scope-stars-and-lists-full": "المستودعات المميزة بنجمة وقوائم GitHub",
     "sync-scope-stars-only-hint": "مزامنة جميع مستودعاتك المميزة بنجمة",
-    "sync-scope-stars-and-lists-hint": "جلب قوائم GitHub أيضًا كوسوم وفئات"
+    "sync-scope-stars-and-lists-hint": "جلب قوائم GitHub أيضًا كوسوم وفئات",
+    "clear-search": "مسح البحث",
+    "no-matching-repositories-hint": "لم يتم العثور على مستودعات مطابقة. جرّب تعديل البحث أو الفلاتر."
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "تأكيد إزالة النجمة",
@@ -255,13 +259,13 @@
     "download-failed": "تعذّر التنزيل"
   },
   "useSearchActions": {
-    "ai-semantic-analysis": "جارٍ التحليل الدلالي بالذكاء الاصطناعي…",
-    "ai-selecting-relevant-repositories": "جارٍ اختيار المستودعات ذات الصلة بالذكاء الاصطناعي…",
-    "ai-request-failed-fell-back-to-local-lexical-sea": "تعذّر طلب الذكاء الاصطناعي، وتم الرجوع إلى البحث المحلي بالكلمات.",
-    "ai-analyzing-query": "جارٍ تحليل الاستعلام بالذكاء الاصطناعي…",
-    "generating-query-vector": "جارٍ إنشاء متجه الاستعلام…",
-    "searching-vector-index": "جارٍ البحث في الفهرس المتجهي…",
-    "ai-semantic-reranking": "جارٍ إعادة الترتيب الدلالي بالذكاء الاصطناعي…",
+    "ai-semantic-analysis": "جارٍ فهم بحثك…",
+    "ai-selecting-relevant-repositories": "جارٍ مطابقة المستودعات ذات الصلة…",
+    "ai-request-failed-fell-back-to-local-lexical-sea": "تعذر إكمال البحث بالذكاء الاصطناعي — يتم عرض مطابقات الكلمات المفتاحية بدلاً من ذلك.",
+    "ai-analyzing-query": "جارٍ فهم بحثك…",
+    "generating-query-vector": "جارٍ تحضير البحث الذكي…",
+    "searching-vector-index": "جارٍ البحث في المستودعات المميزة بنجمة…",
+    "ai-semantic-reranking": "جارٍ ترتيب أفضل المطابقات…",
     "github-token-not-found-please-login-again": "رمز الوصول لـ GitHub غير موجود. يرجى تسجيل الدخول مرة أخرى.",
     "failed-to-get-github-username-please-login-again": "تعذّر الحصول على اسم مستخدم GitHub. يرجى تسجيل الدخول مرة أخرى.",
     "synced-v1-lists-applied-to-appliedtotal-unlocked": "تمت مزامنة القوائم: {{v1}}، وتم تطبيقها على المستودعات غير المقفلة: {{appliedTotal}}، {{listSummary}}{{createdHint}}",
@@ -273,12 +277,13 @@
     "list-sync-new-categories_one": " (الفئات الجديدة المنشأة: {{count}})",
     "list-sync-new-categories_other": " (الفئات الجديدة المنشأة: {{count}})",
     "list-sync-complete": "تمت مزامنة القوائم: {{lists}} (الفئات الجديدة المنشأة: {{newCount}}).",
-    "vector-fallback-unavailable": "البحث المتجه غير متاح — يتم عرض نتائج الكلمات المفتاحية.",
-    "vector-fallback-embedding-failed": "البحث المتجه غير متاح (فشل خدمة التضمين) — يتم عرض نتائج الكلمات المفتاحية.",
-    "vector-fallback-dense-failed": "البحث المتجه غير متاح (خطأ في فهرس المتجهات) — يتم عرض نتائج الكلمات المفتاحية.",
-    "vector-fallback-no-matches": "لم يعثر البحث المتجه على مطابقات دلالية — يتم عرض نتائج الكلمات المفتاحية.",
+    "vector-fallback-unavailable": "البحث الذكي غير متاح حالياً — يتم عرض نتائج الكلمات المفتاحية.",
+    "vector-fallback-embedding-failed": "تعذر اتصال البحث الذكي بخدمة الذكاء الاصطناعي — يتم عرض نتائج الكلمات المفتاحية.",
+    "vector-fallback-dense-failed": "تعذر على البحث الذكي قراءة فهرس البحث — يتم عرض نتائج الكلمات المفتاحية.",
+    "vector-fallback-no-matches": "لم يعثر البحث الذكي على مطابقات قريبة — يتم عرض نتائج الكلمات المفتاحية.",
     "search-unexpected-error": "فشل البحث بسبب خطأ غير متوقع. يرجى المحاولة مرة أخرى.",
-    "retry": "إعادة المحاولة"
+    "retry": "إعادة المحاولة",
+    "update-token": "تحديث الرمز"
   },
   "repositoryHealthPanel": {
     "activity": "النشاط",
@@ -322,7 +327,15 @@
   },
   "bulkActionToolbar": {
     "all-selected-archived-unstar-disabled": "جميع المستودعات المحددة مؤرشفة ولا يمكن إزالة النجمة عنها (قيود GitHub)",
-    "unstarring-progress": "جارٍ إزالة النجوم {{current}}/{{total}}"
+    "unstarring-progress": "جارٍ إزالة النجوم {{current}}/{{total}}",
+    "categorize": "تصنيف",
+    "ai-summary": "ملخص AI",
+    "unstar": "إزالة النجمة",
+    "more": "المزيد",
+    "confirm-unstar-title_one": "إزالة النجمة من {{count}} مستودع؟",
+    "confirm-unstar-title_other": "إزالة النجمة من {{count}} مستودعاً؟",
+    "confirm-unstar-action": "تأكيد الإزالة",
+    "cancel": "إلغاء"
   },
   "deepLink": {
     "sign-in-required": "يرجى تسجيل الدخول إلى GitHub أولًا للتعامل مع هذا الرابط.",
@@ -339,5 +352,25 @@
     "missing-content": "لم يُحدَّد محتوى المقال في الرابط.",
     "invalid-content": "محتوى المقال في الرابط غير صالح أو تعذر فك ترميزه.",
     "content-too-large": "محتوى المقال في الرابط يتجاوز الحد الأقصى للطول."
+  },
+  "searchBar": {
+    "search-placeholder": "ابحث بالاسم أو الوصف أو المواضيع أو الوسوم…",
+    "ai-search-hint": "انقر على بحث الذكاء الاصطناعي أو اضغط Shift+Enter للبحث الذكي",
+    "text-search-active": "عرض المطابقات النصية عبر الأسماء والأوصاف والمواضيع والوسوم",
+    "ai-search-active": "عرض نتائج البحث الذكي بالذكاء الاصطناعي",
+    "ai-search-tooltip": "استخدم البحث الذكي بالذكاء الاصطناعي للمطابقة حسب المعنى (Shift+Enter)",
+    "ai-display-short": "AI",
+    "original-display-short": "الأصلي"
+  },
+  "readmeModal": {
+    "workspace-actions": "إجراءات المستودع",
+    "starred": "مميز بنجمة",
+    "unstar": "إزالة النجمة",
+    "star": "تمييز بنجمة",
+    "ai-analyze": "تحليل AI",
+    "analyzing": "جارٍ التحليل…",
+    "edit": "تعديل",
+    "releases": "الإصدارات",
+    "ask-ai": "اسأل AI"
   }
 }

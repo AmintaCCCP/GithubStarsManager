@@ -97,7 +97,9 @@
     "tracked-by-external-release-sources": "Suivi via {{sources}} (cliquer pour ajouter l'abonnement étoilé)",
     "starred-release-source-disabled": "Source de releases étoilées désactivée (activer dans les paramètres des sources)",
     "tracked-by-external-release-sources-starred-disabled": "Suivi via {{sources}} (source de releases étoilées désactivée)",
-    "archived-unstar-disabled-hint": "Impossible de retirer l'étoile d'un dépôt archivé (restriction GitHub)"
+    "archived-unstar-disabled-hint": "Impossible de retirer l'étoile d'un dépôt archivé (restriction GitHub)",
+    "retry-analysis": "Réessayer l'analyse",
+    "ai-error-details": "Voir les détails de l'erreur IA"
   },
   "repositoryEditModal": {
     "edit-repository-info": "Modifier les informations de l'entrepôt",
@@ -180,7 +182,9 @@
     "sync-scope-stars-only-full": "Dépôts favoris uniquement",
     "sync-scope-stars-and-lists-full": "Dépôts favoris et GitHub Lists",
     "sync-scope-stars-only-hint": "Synchronise tous vos dépôts favoris",
-    "sync-scope-stars-and-lists-hint": "Importe aussi GitHub Lists en étiquettes et catégories"
+    "sync-scope-stars-and-lists-hint": "Importe aussi GitHub Lists en étiquettes et catégories",
+    "clear-search": "Effacer la recherche",
+    "no-matching-repositories-hint": "Aucun dépôt correspondant trouvé. Essayez d'ajuster votre recherche ou vos filtres."
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Annuler la confirmation d'étoile",
@@ -255,13 +259,13 @@
     "download-failed": "Le téléchargement a échoué"
   },
   "useSearchActions": {
-    "ai-semantic-analysis": "Analyse sémantique de l’IA…",
-    "ai-selecting-relevant-repositories": "Entrepôt associé sélectionné par l’IA…",
-    "ai-request-failed-fell-back-to-local-lexical-sea": "La requête AI a échoué, la recherche lexicale locale a été annulée",
-    "ai-analyzing-query": "Requête d’analyse IA…",
-    "generating-query-vector": "Générer un vecteur de requête…",
-    "searching-vector-index": "Rechercher une bibliothèque de vecteurs…",
-    "ai-semantic-reranking": "Réorganisation sémantique de l’IA…",
+    "ai-semantic-analysis": "Compréhension de la recherche…",
+    "ai-selecting-relevant-repositories": "Sélection des dépôts pertinents…",
+    "ai-request-failed-fell-back-to-local-lexical-sea": "La recherche IA n'a pas pu aboutir — affichage des correspondances par mots-clés.",
+    "ai-analyzing-query": "Compréhension de la recherche…",
+    "generating-query-vector": "Préparation de la recherche intelligente…",
+    "searching-vector-index": "Recherche dans vos dépôts favoris…",
+    "ai-semantic-reranking": "Classement des meilleurs résultats…",
     "github-token-not-found-please-login-again": "Jeton GitHub introuvable, veuillez vous reconnecter.",
     "failed-to-get-github-username-please-login-again": "Impossible d'obtenir le nom d'utilisateur GitHub, veuillez vous reconnecter.",
     "synced-v1-lists-applied-to-appliedtotal-unlocked": "{{v1}} listes ont été synchronisées et appliquées à {{appliedTotal}} entrepôts déverrouillés : {{listSummary}}{{createdHint}}",
@@ -273,12 +277,13 @@
     "list-sync-new-categories_one": " ({{count}} nouvelle catégorie créée)",
     "list-sync-new-categories_other": " ({{count}} nouvelles catégories créées)",
     "list-sync-complete": "{{lists}} listes synchronisées ({{newCount}} nouvelles catégories créées).",
-    "vector-fallback-unavailable": "Recherche vectorielle indisponible — affichage des résultats par mots-clés.",
-    "vector-fallback-embedding-failed": "Recherche vectorielle indisponible (échec du service d'embeddings) — affichage des résultats par mots-clés.",
-    "vector-fallback-dense-failed": "Recherche vectorielle indisponible (erreur de l'index vectoriel) — affichage des résultats par mots-clés.",
-    "vector-fallback-no-matches": "La recherche vectorielle n'a trouvé aucune correspondance sémantique — affichage des résultats par mots-clés.",
+    "vector-fallback-unavailable": "La recherche intelligente est indisponible — affichage des résultats par mots-clés.",
+    "vector-fallback-embedding-failed": "La recherche intelligente n'a pas pu joindre le service IA — affichage des résultats par mots-clés.",
+    "vector-fallback-dense-failed": "La recherche intelligente n'a pas pu lire l'index — affichage des résultats par mots-clés.",
+    "vector-fallback-no-matches": "La recherche intelligente n'a trouvé aucune correspondance proche — affichage des résultats par mots-clés.",
     "search-unexpected-error": "La recherche a échoué en raison d'une erreur inattendue. Veuillez réessayer.",
-    "retry": "Réessayer"
+    "retry": "Réessayer",
+    "update-token": "Mettre à jour le jeton"
   },
   "repositoryHealthPanel": {
     "activity": "Activité",
@@ -322,7 +327,15 @@
   },
   "bulkActionToolbar": {
     "all-selected-archived-unstar-disabled": "Tous les dépôts sélectionnés sont archivés et ne peuvent pas perdre leur étoile (restriction GitHub)",
-    "unstarring-progress": "Retrait des étoiles {{current}}/{{total}}"
+    "unstarring-progress": "Retrait des étoiles {{current}}/{{total}}",
+    "categorize": "Catégoriser",
+    "ai-summary": "Résumé IA",
+    "unstar": "Retirer l'étoile",
+    "more": "Plus",
+    "confirm-unstar-title_one": "Retirer l'étoile de {{count}} dépôt ?",
+    "confirm-unstar-title_other": "Retirer l'étoile de {{count}} dépôts ?",
+    "confirm-unstar-action": "Confirmer",
+    "cancel": "Annuler"
   },
   "deepLink": {
     "sign-in-required": "Veuillez d'abord vous connecter à GitHub pour traiter ce lien.",
@@ -339,5 +352,25 @@
     "missing-content": "Aucun contenu d'article n'a été fourni dans le lien.",
     "invalid-content": "Le contenu de l'article dans le lien est invalide ou n'a pas pu être décodé.",
     "content-too-large": "Le contenu de l'article dans le lien dépasse la limite maximale de longueur."
+  },
+  "searchBar": {
+    "search-placeholder": "Rechercher par nom, description, sujets ou tags…",
+    "ai-search-hint": "Cliquez sur Recherche IA ou appuyez sur Maj+Entrée pour la recherche intelligente",
+    "text-search-active": "Correspondances texte dans les noms, descriptions, sujets et tags",
+    "ai-search-active": "Résultats de la recherche intelligente IA",
+    "ai-search-tooltip": "Utiliser la recherche intelligente IA par sens et intention (Maj+Entrée)",
+    "ai-display-short": "IA",
+    "original-display-short": "Original"
+  },
+  "readmeModal": {
+    "workspace-actions": "Actions du dépôt",
+    "starred": "Favori",
+    "unstar": "Retirer l'étoile",
+    "star": "Ajouter aux favoris",
+    "ai-analyze": "Analyser avec IA",
+    "analyzing": "Analyse…",
+    "edit": "Modifier",
+    "releases": "Releases",
+    "ask-ai": "Demander à l'IA"
   }
 }

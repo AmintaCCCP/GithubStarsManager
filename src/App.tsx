@@ -1,7 +1,7 @@
 import React, { Suspense, useEffect, useLayoutEffect, useMemo, useCallback, useDeferredValue, useState, useRef } from 'react';
 import { LoginScreen } from './components/LoginScreen';
 import { Header } from './components/Header';
-import { SearchBar } from './components/SearchBar';
+import { SearchBar, RepositoriesHeaderActions } from './components/SearchBar';
 import { RepositoryList, type MobileRepositoryAnalysisActions } from './components/RepositoryList';
 import { CategorySidebar } from './components/CategorySidebar';
 import { WorkspacePageHeader } from './components/WorkspacePageHeader';
@@ -391,14 +391,20 @@ const RepositoriesView = React.memo(({
                   )}
                 </div>
               )}
+              actions={<RepositoriesHeaderActions analysisActions={mobileAnalysisActions} />}
             />
-            <SearchBar />
+            <SearchBar
+              showAISummary={showAISummary}
+              onShowAISummaryChange={setShowAISummary}
+              mobileAnalysisActions={mobileAnalysisActions}
+            />
             <RepositoryList
               repositories={listRepositories}
               selectedCategory={similarView?.active ? 'all' : selectedCategory}
               isPreSorted={isActive && !similarView?.active && searchResults !== repositories}
               showAISummary={showAISummary}
               onShowAISummaryChange={setShowAISummary}
+              onMobileAnalysisActionsChange={setMobileAnalysisActions}
             />
           </div>
         )}
@@ -589,6 +595,8 @@ function App() {
   }, [isAuthenticated]);
 
   // Restore the target view's saved scroll offset before paint on view switch.
+  // Keep isRestoringScrollRef active across the browser's async scroll event
+  // frame so programmatic window.scrollTo does not overwrite the saved offset.
   useLayoutEffect(() => {
     if (!isAuthenticated) return;
     const previousView = activeViewRef.current;
@@ -599,7 +607,21 @@ function App() {
     const targetY = scrollOffsetsRef.current[deferredView] ?? 0;
     isRestoringScrollRef.current = true;
     window.scrollTo({ top: targetY, behavior: 'auto' });
-    isRestoringScrollRef.current = false;
+    let frameId: number | null = null;
+    if (typeof window.requestAnimationFrame === 'function') {
+      frameId = window.requestAnimationFrame(() => {
+        frameId = null;
+        isRestoringScrollRef.current = false;
+      });
+    } else {
+      isRestoringScrollRef.current = false;
+    }
+    return () => {
+      if (frameId !== null && typeof window.cancelAnimationFrame === 'function') {
+        window.cancelAnimationFrame(frameId);
+      }
+      isRestoringScrollRef.current = false;
+    };
   }, [deferredView, isAuthenticated]);
 
   // Language side effect: zustand 的 language 是唯一事实源，这里只负责装载

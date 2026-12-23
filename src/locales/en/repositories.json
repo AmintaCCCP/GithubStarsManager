@@ -97,7 +97,9 @@
     "tracked-by-external-release-sources": "Tracked via {{sources}} (click to add starred subscription)",
     "starred-release-source-disabled": "Starred release source is disabled (enable in Release Source Settings)",
     "tracked-by-external-release-sources-starred-disabled": "Tracked via {{sources}} (starred release source is disabled)",
-    "archived-unstar-disabled-hint": "Cannot unstar an archived repository (GitHub restriction)"
+    "archived-unstar-disabled-hint": "Cannot unstar an archived repository (GitHub restriction)",
+    "retry-analysis": "Retry analysis",
+    "ai-error-details": "View AI analysis error details"
   },
   "repositoryEditModal": {
     "edit-repository-info": "Edit Repository Info",
@@ -180,7 +182,9 @@
     "sync-scope-stars-only-full": "Starred repositories only",
     "sync-scope-stars-and-lists-full": "Starred repositories and GitHub Lists",
     "sync-scope-stars-only-hint": "Sync all your starred repositories",
-    "sync-scope-stars-and-lists-hint": "Also pull GitHub Lists as tags and categories"
+    "sync-scope-stars-and-lists-hint": "Also pull GitHub Lists as tags and categories",
+    "clear-search": "Clear search",
+    "no-matching-repositories-hint": "No matching repositories found. Try adjusting your search or filters."
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Unstar Confirmation",
@@ -255,13 +259,13 @@
     "download-failed": "Download failed"
   },
   "useSearchActions": {
-    "ai-semantic-analysis": "AI semantic analysis…",
-    "ai-selecting-relevant-repositories": "AI selecting relevant repositories…",
-    "ai-request-failed-fell-back-to-local-lexical-sea": "AI request failed, fell back to local lexical search",
-    "ai-analyzing-query": "AI analyzing query…",
-    "generating-query-vector": "Generating query vector…",
-    "searching-vector-index": "Searching vector index…",
-    "ai-semantic-reranking": "AI semantic reranking…",
+    "ai-semantic-analysis": "Understanding your search…",
+    "ai-selecting-relevant-repositories": "Matching relevant repositories…",
+    "ai-request-failed-fell-back-to-local-lexical-sea": "AI search couldn't finish — showing keyword matches instead.",
+    "ai-analyzing-query": "Understanding your search…",
+    "generating-query-vector": "Preparing smart search…",
+    "searching-vector-index": "Searching your starred repositories…",
+    "ai-semantic-reranking": "Ranking best matches…",
     "github-token-not-found-please-login-again": "GitHub token not found. Please login again.",
     "failed-to-get-github-username-please-login-again": "Failed to get GitHub username. Please login again.",
     "synced-v1-lists-applied-to-appliedtotal-unlocked": "Synced {{v1}} lists, applied to {{appliedTotal}} unlocked repositories: {{listSummary}}{{createdHint}}",
@@ -273,12 +277,13 @@
     "list-sync-new-categories_one": " ({{count}} new category created)",
     "list-sync-new-categories_other": " ({{count}} new categories created)",
     "list-sync-complete": "Synced {{lists}} lists ({{newCount}} new categories created).",
-    "vector-fallback-unavailable": "Vector search unavailable — showing keyword results.",
-    "vector-fallback-embedding-failed": "Vector search unavailable (embedding service failed) — showing keyword results.",
-    "vector-fallback-dense-failed": "Vector search unavailable (vector index error) — showing keyword results.",
-    "vector-fallback-no-matches": "Vector search returned no semantic matches — showing keyword results.",
+    "vector-fallback-unavailable": "Smart search is currently unavailable — showing keyword matches instead.",
+    "vector-fallback-embedding-failed": "Smart search couldn't connect to the AI service — showing keyword matches instead.",
+    "vector-fallback-dense-failed": "Smart search couldn't read the search index — showing keyword matches instead.",
+    "vector-fallback-no-matches": "Smart search found no close matches — showing keyword matches instead.",
     "search-unexpected-error": "Search failed due to an unexpected error. Please try again.",
-    "retry": "Retry"
+    "retry": "Retry",
+    "update-token": "Update token"
   },
   "repositoryHealthPanel": {
     "activity": "Activity",
@@ -322,7 +327,15 @@
   },
   "bulkActionToolbar": {
     "all-selected-archived-unstar-disabled": "All selected repositories are archived and cannot be unstarred (GitHub restriction)",
-    "unstarring-progress": "Unstarring {{current}}/{{total}}"
+    "unstarring-progress": "Unstarring {{current}}/{{total}}",
+    "categorize": "Categorize",
+    "ai-summary": "AI Summary",
+    "unstar": "Unstar",
+    "more": "More",
+    "confirm-unstar-title_one": "Unstar {{count}} repository?",
+    "confirm-unstar-title_other": "Unstar {{count}} repositories?",
+    "confirm-unstar-action": "Confirm unstar",
+    "cancel": "Cancel"
   },
   "deepLink": {
     "sign-in-required": "Please sign in to GitHub first to handle this link.",
@@ -339,5 +352,25 @@
     "missing-content": "No article content was provided in the link.",
     "invalid-content": "The article content in the link is invalid or could not be decoded.",
     "content-too-large": "The article content in the link exceeds the maximum length limit."
+  },
+  "searchBar": {
+    "search-placeholder": "Search by name, description, topics, or tags…",
+    "ai-search-hint": "Click AI Search or press Shift+Enter for smart search",
+    "text-search-active": "Showing text matches across names, descriptions, topics, and tags",
+    "ai-search-active": "Showing AI smart search results",
+    "ai-search-tooltip": "Use AI smart search to match by meaning and intent (Shift+Enter)",
+    "ai-display-short": "AI",
+    "original-display-short": "Original"
+  },
+  "readmeModal": {
+    "workspace-actions": "Repository actions",
+    "starred": "Starred",
+    "unstar": "Unstar",
+    "star": "Star",
+    "ai-analyze": "AI Analyze",
+    "analyzing": "Analyzing…",
+    "edit": "Edit",
+    "releases": "Releases",
+    "ask-ai": "Ask AI"
   }
 }

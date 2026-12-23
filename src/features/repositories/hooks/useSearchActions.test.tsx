@@ -1,5 +1,9 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  NAVIGATE_SETTINGS_TAB_EVENT,
+  PENDING_SETTINGS_TAB_KEY,
+} from '../../../hooks/useWebHashRouting';
 import type { Category, Repository, VectorSearchConfig } from '../../../types';
 import {
   applyListsToRepositories,
@@ -55,11 +59,15 @@ vi.mock('../../../services/aiService', () => ({
   ),
 }));
 
-vi.mock('../../../services/githubApi', () => ({
-  GitHubApiService: class {
-    getAllStarredRepositories = mocks.getAllStarredRepositories;
-  },
-}));
+vi.mock('../../../services/githubApi', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../services/githubApi')>();
+  return {
+    ...actual,
+    GitHubApiService: class {
+      getAllStarredRepositories = mocks.getAllStarredRepositories;
+    },
+  };
+});
 
 vi.mock('../../../services/githubApiFactory', () => ({
   createGitHubApiService: () => ({
@@ -111,6 +119,7 @@ const createStoreState = () => ({
   setRepositories: vi.fn(),
   setLastSync: vi.fn(),
   setSyncingStars: vi.fn(),
+  setCurrentView: vi.fn(),
   syncMode: 'stars-only' as 'stars-only' | 'stars-and-lists',
   user: { login: 'me' } as { login: string } | null,
   addCustomCategory: vi.fn(),
@@ -326,7 +335,7 @@ describe('useSearchActions.aiSearch (vector pipeline)', () => {
     expect(mocks.searchRepositoriesWithSelection).toHaveBeenCalledTimes(1);
     expect(result.current.searchOutcome).toEqual({
       status: 'fallback',
-      reason: '向量搜索不可用（向量模型请求失败），已切换为关键词搜索结果。',
+      reason: '智能搜索无法连接 AI 服务，已改用关键词匹配结果。',
     });
   });
 
@@ -341,7 +350,7 @@ describe('useSearchActions.aiSearch (vector pipeline)', () => {
 
       expect(result.current.searchOutcome).toEqual({
         status: 'fallback',
-        reason: '向量搜索不可用，已切换为关键词搜索结果。',
+        reason: '智能搜索暂不可用，已改用关键词匹配结果。',
       });
     } finally {
       warnSpy.mockRestore();
@@ -512,7 +521,7 @@ describe('useSearchActions.keywordSearch', () => {
     const { result } = renderHook(() => useSearchActions());
     await act(async () => { await result.current.aiSearch('foo', identity); });
 
-    expect(mocks.toast).toHaveBeenCalledWith('AI 请求失败，已回退本地词法搜索', 'warning');
+    expect(mocks.toast).toHaveBeenCalledWith('AI 搜索未能完成，已改用关键词匹配结果。', 'warning');
     expect(storeState.setSearchResults).toHaveBeenCalledWith([storeState.repositories[0]]);
     // 兜底结果（加权词法 + CJK bigram 召回）优于过滤 effect 的 AND 整串匹配，
     // 必须置位 skipNextTextSearchRef 防止被其重设（CJK 查询会被重设为空）
@@ -764,13 +773,50 @@ describe('useSearchActions.syncStars', () => {
     expect(mocks.toast).toHaveBeenCalledWith('同步完成！发现 1 个新仓库。', 'success');
   });
 
-  it('shows the token-expired message when the sync error mentions token', async () => {
+  it('shows the token-expired message with an Update token action that navigates to general settings', async () => {
     mocks.getAllStarredRepositories.mockRejectedValue(new Error('Bad credentials: token expired'));
+    const navEvents: string[] = [];
+    const onNav = (event: Event) => {
+      navEvents.push((event as CustomEvent<{ tab?: string }>).detail?.tab ?? '');
+    };
+    window.addEventListener(NAVIGATE_SETTINGS_TAB_EVENT, onNav);
+    sessionStorage.removeItem(PENDING_SETTINGS_TAB_KEY);
+    try {
+      const { result } = renderHook(() => useSearchActions());
+      await act(async () => { await result.current.syncStars(); });
+
+      expect(mocks.toast).toHaveBeenCalledWith(
+        'GitHub token 已过期或无效，请重新登录。',
+        'error',
+        expect.objectContaining({
+          action: expect.objectContaining({
+            label: expect.any(String),
+            onClick: expect.any(Function),
+          }),
+        }),
+      );
+      expect(storeState.setRepositories).not.toHaveBeenCalled();
+
+      const action = mocks.toast.mock.calls[0][2]?.action;
+      act(() => {
+        action?.onClick();
+      });
+      expect(sessionStorage.getItem(PENDING_SETTINGS_TAB_KEY)).toBe('general');
+      expect(storeState.setCurrentView).toHaveBeenCalledWith('settings');
+      expect(navEvents).toEqual(['general']);
+    } finally {
+      window.removeEventListener(NAVIGATE_SETTINGS_TAB_EVENT, onNav);
+      sessionStorage.removeItem(PENDING_SETTINGS_TAB_KEY);
+    }
+  });
+
+  it('exits silently without an error toast when syncStars is aborted', async () => {
+    mocks.getAllStarredRepositories.mockRejectedValue(new DOMException('Aborted', 'AbortError'));
     const { result } = renderHook(() => useSearchActions());
     await act(async () => { await result.current.syncStars(); });
 
-    expect(mocks.toast).toHaveBeenCalledWith('GitHub token 已过期或无效，请重新登录。', 'error');
-    expect(storeState.setRepositories).not.toHaveBeenCalled();
+    expect(mocks.toast).not.toHaveBeenCalled();
+    expect(storeState.setSyncingStars).toHaveBeenLastCalledWith(false);
   });
 
   it('toasts the token-missing message before doing anything', async () => {
