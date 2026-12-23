@@ -934,6 +934,70 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
     expect(useAppStore.getState().releases.map(r => r.id)).toEqual([970]);
   });
 
+  it('freezes store updates while isActive is false and catches up immediately when re-activated', () => {
+    const subscribedRepo = makeRepo(1, 'alpha', 'owner/alpha', { subscribed_to_releases: true });
+    const unsubscribedRepo = makeRepo(2, 'beta', 'owner/beta', { subscribed_to_releases: false });
+    useAppStore.setState({
+      repositories: [subscribedRepo, unsubscribedRepo],
+      releaseSubscriptions: new Set([subscribedRepo.id]),
+      releases: [makeRelease(101, subscribedRepo)],
+    });
+
+    let renderCount = 0;
+    const { result, rerender } = renderHook(
+      ({ isActive }: { isActive: boolean }) => {
+        renderCount += 1;
+        return useReleaseTimelineActions({ isActive });
+      },
+      { initialProps: { isActive: false } },
+    );
+
+    expect(renderCount).toBe(1);
+    expect(result.current.subscribedRepositories).toHaveLength(1);
+    expect(result.current.releases).toHaveLength(1);
+
+    // Mutate unsubscribed repo, subscribed repo metadata, and releases while inactive
+    act(() => {
+      useAppStore.getState().updateRepository({ ...unsubscribedRepo, ai_summary: 'new ai' });
+      useAppStore.getState().updateRepository({ ...subscribedRepo, description: 'updated while hidden' });
+      useAppStore.getState().addReleases([makeRelease(102, subscribedRepo)]);
+    });
+
+    // Zero rerenders while hidden
+    expect(renderCount).toBe(1);
+    expect(result.current.subscribedRepositories[0].description).toBe('alpha description');
+    expect(result.current.releases).toHaveLength(1);
+
+    // Activate: immediately catches up with all store changes
+    rerender({ isActive: true });
+    expect(result.current.subscribedRepositories[0].description).toBe('updated while hidden');
+    expect(result.current.releases.map((r) => r.id)).toEqual([101, 102]);
+
+    const rendersAfterActivate = renderCount;
+
+    // While active, unsubscribed repo and AI-only subscribed repo edits trigger 0 rerenders
+    act(() => {
+      useAppStore.getState().updateRepository({ ...unsubscribedRepo, description: 'ignored' });
+      useAppStore.getState().updateRepository({
+        ...subscribedRepo,
+        description: 'updated while hidden',
+        ai_summary: 'ai only change',
+        ai_tags: ['tag1'],
+      });
+    });
+    expect(renderCount).toBe(rendersAfterActivate);
+
+    // Subscribed repo metadata change triggers immediate update while active
+    act(() => {
+      useAppStore.getState().updateRepository({
+        ...subscribedRepo,
+        description: 'active metadata update',
+      });
+    });
+    expect(renderCount).toBe(rendersAfterActivate + 1);
+    expect(result.current.subscribedRepositories[0].description).toBe('active metadata update');
+  });
+
   it('cancels release refresh silently without clearing stored releases', async () => {
     const alpha = makeRepo(1, 'alpha', 'owner/alpha', { subscribed_to_releases: true });
     const existingRelease = makeRelease(980, alpha);
