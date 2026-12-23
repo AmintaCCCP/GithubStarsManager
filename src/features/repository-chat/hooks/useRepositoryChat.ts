@@ -221,6 +221,8 @@ export const useRepositoryChat = ({
     evidenceByIdRef.current = {};
     loadedEvidenceKeyRef.current = '';
     setEvidenceById({});
+    setError(null);
+    setErrorKind(null);
   }, [session?.id]);
   useEffect(() => {
     // 流式回答会让 messages 每 ~60ms 变化一次，但证据集合只在回合完成时变化；
@@ -378,8 +380,9 @@ export const useRepositoryChat = ({
     sessionOverride?: RepositoryChatSession,
   ) => {
     const activeSession = sessionOverride ?? session;
+    if (!mountedRef.current) return;
     if (!repository || !activeSession || !aiConfig || unavailableReason || sendingRef.current || isSending || (!isRetry && retryInFlightRef.current)) {
-      if (unavailableReason) {
+      if (unavailableReason && mountedRef.current) {
         setError(unavailableReason);
         setErrorKind(null);
       }
@@ -643,6 +646,7 @@ export const useRepositoryChat = ({
     retryInFlightRef.current = true;
     try {
       await repositoryChatStorage.permanentlyDeleteMessages([lastUser.id, lastAssistant.id]);
+      if (!mountedRef.current) return;
       onMessagesChange(baseMessages);
       await send(lastUser.content, baseMessages, true);
     } catch (unknownError) {
@@ -669,7 +673,8 @@ export const useRepositoryChat = ({
     retryInFlightRef.current = true;
     try {
       await repositoryChatStorage.deleteMessagesAfter(session.id, messages[index]!.createdAt, accountScope);
-      if (mountedRef.current) onMessagesChange(baseMessages);
+      if (!mountedRef.current) return false;
+      onMessagesChange(baseMessages);
       await send(normalized, baseMessages, true);
       return true;
     } catch (unknownError) {
@@ -692,7 +697,7 @@ export const useRepositoryChat = ({
     submittedFeedbackIdsRef.current.add(messageId);
     const optimistic = { ...feedbackByIdRef.current, [messageId]: rating };
     feedbackByIdRef.current = optimistic;
-    setFeedbackById(optimistic);
+    if (mountedRef.current) setFeedbackById(optimistic);
     const previousWrite = feedbackWriteChainsRef.current.get(messageId) ?? Promise.resolve();
     const write = previousWrite.catch(() => undefined).then(async () => {
       await repositoryChatStorage.saveFeedback({

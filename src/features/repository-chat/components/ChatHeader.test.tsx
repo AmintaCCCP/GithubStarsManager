@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ChatHeader } from './ChatHeader';
 import type { Repository } from '../../../types';
@@ -70,5 +71,19 @@ describe('ChatHeader', () => {
 
     fireEvent.click(newChatButton);
     expect(onNew).toHaveBeenCalledOnce();
+  });
+
+  it('disables Delete conversation with a stop-first tooltip while sending', async () => {
+    const user = userEvent.setup();
+    const onDelete = vi.fn();
+    renderHeader({ isSending: true, onDelete });
+
+    await user.click(screen.getByRole('button', { name: '更多操作' }));
+
+    const deleteItem = await screen.findByRole('menuitem', { name: '删除会话' });
+    expect(deleteItem).toHaveAttribute('data-disabled');
+    expect(deleteItem).toHaveAttribute('title', '请先停止生成');
+    expect(deleteItem.parentElement).toHaveAttribute('role', 'none');
+    expect(onDelete).not.toHaveBeenCalled();
   });
 });

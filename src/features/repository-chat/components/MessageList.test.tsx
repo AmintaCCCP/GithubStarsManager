@@ -114,6 +114,25 @@ describe('MessageList', () => {
     expect(onRetry).toHaveBeenCalledOnce();
   });
 
+  it('falls back to the neutral stopped notice when aborted content only has an unclosed inline token', () => {
+    for (const raw of ['`', '[docs](https://example.com']) {
+      const onRetry = vi.fn();
+      const { container, unmount } = renderMessages(() => true, {
+        messages: [answer(raw, { status: 'aborted' })],
+        onRetry,
+      });
+
+      expect(screen.getByText('已停止生成。')).toBeInTheDocument();
+      expect(container.querySelector('.lucide-circle-stop')).toBeInTheDocument();
+      expect(screen.queryByText('已停止')).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('复制回答')).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: '重试' }));
+      expect(onRetry).toHaveBeenCalledOnce();
+      unmount();
+    }
+  });
+
   it('preserves destructive error banner and shows Update token recovery action on GitHub auth error', () => {
     const onUpdateGitHubToken = vi.fn();
     const onRetry = vi.fn();

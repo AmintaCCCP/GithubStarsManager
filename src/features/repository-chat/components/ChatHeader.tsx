@@ -108,7 +108,7 @@ export const ChatHeader: React.FC<{
             {t('repositoryChatSheet.chat-settings')}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <div title={stopFirstTooltip}>
+          <div role="none" title={stopFirstTooltip}>
             <DropdownMenuItem className="text-destructive" onSelect={onDelete} disabled={!session || isBusy} title={stopFirstTooltip}>
               <Trash2 className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
               {t('repositoryChatSheet.delete-conversation')}

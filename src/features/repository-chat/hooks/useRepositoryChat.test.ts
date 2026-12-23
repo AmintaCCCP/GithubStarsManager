@@ -937,4 +937,132 @@ describe('useRepositoryChat persistence failures', () => {
     expect(result.current.errorKind).toBe('github_auth');
     expect(result.current.error).toContain('GitHub token has expired or is invalid');
   });
+
+  it('clears error and errorKind when switching to another session', async () => {
+    mocks.saveMessage.mockResolvedValue(undefined);
+    mocks.saveEvidence.mockResolvedValue(undefined);
+    mocks.runRepositoryChatTurn.mockRejectedValue(new Error(GITHUB_TOKEN_INVALID_ERROR));
+
+    const { result, rerender } = renderHook(
+      ({ currentSession }: { currentSession: RepositoryChatSession }) => useRepositoryChat({
+        repository,
+        session: currentSession,
+        messages: emptyMessages,
+        onMessagesChange: vi.fn(),
+        onSessionChange: vi.fn().mockResolvedValue(undefined),
+      }),
+      { initialProps: { currentSession: session } },
+    );
+
+    await act(async () => {
+      await result.current.send('Explain the architecture');
+    });
+
+    expect(result.current.errorKind).toBe('github_auth');
+    expect(result.current.error).toContain('GitHub token has expired or is invalid');
+
+    rerender({ currentSession: { ...session, id: 'session-2' } });
+
+    await waitFor(() => expect(result.current.error).toBeNull());
+    expect(result.current.errorKind).toBeNull();
+  });
+
+  it('does not update messages or start a new turn if unmounted while retry delete is pending', async () => {
+    let resolveDelete!: () => void;
+    mocks.permanentlyDeleteMessages.mockReturnValue(new Promise<void>((resolve) => {
+      resolveDelete = resolve;
+    }));
+    const onMessagesChange = vi.fn();
+    const messages: RepositoryChatMessage[] = [
+      {
+        id: 'failed-user',
+        sessionId: session.id,
+        role: 'user',
+        content: 'What changed?',
+        status: 'complete',
+        evidenceIds: [],
+        createdAt: '2026-08-26T00:00:01.000Z',
+      },
+      {
+        id: 'failed-assistant',
+        sessionId: session.id,
+        role: 'assistant',
+        content: 'Answer generation failed. Please retry.',
+        status: 'error',
+        evidenceIds: [],
+        createdAt: '2026-08-26T00:00:02.000Z',
+      },
+    ];
+    const { result, unmount } = renderHook(() => useRepositoryChat({
+      repository,
+      session,
+      messages,
+      onMessagesChange,
+      onSessionChange: vi.fn().mockResolvedValue(undefined),
+    }));
+
+    let retrying!: Promise<void>;
+    await act(async () => {
+      retrying = result.current.retry();
+      await Promise.resolve();
+    });
+    expect(mocks.permanentlyDeleteMessages).toHaveBeenCalledWith(['failed-user', 'failed-assistant']);
+
+    unmount();
+    resolveDelete();
+    await retrying;
+
+    expect(onMessagesChange).not.toHaveBeenCalled();
+    expect(mocks.runRepositoryChatTurn).not.toHaveBeenCalled();
+  });
+
+  it('returns false and skips send if unmounted while editAndResend delete is pending', async () => {
+    let resolveDelete!: () => void;
+    mocks.deleteMessagesAfter.mockReturnValue(new Promise<void>((resolve) => {
+      resolveDelete = resolve;
+    }));
+    const onMessagesChange = vi.fn();
+    const messages: RepositoryChatMessage[] = [
+      {
+        id: 'user-1',
+        sessionId: session.id,
+        role: 'user',
+        content: 'Original question',
+        status: 'complete',
+        evidenceIds: [],
+        createdAt: '2026-08-26T00:00:01.000Z',
+      },
+      {
+        id: 'assistant-1',
+        sessionId: session.id,
+        role: 'assistant',
+        content: 'Original answer',
+        status: 'complete',
+        evidenceIds: [],
+        createdAt: '2026-08-26T00:00:02.000Z',
+      },
+    ];
+    const { result, unmount } = renderHook(() => useRepositoryChat({
+      repository,
+      session,
+      messages,
+      onMessagesChange,
+      onSessionChange: vi.fn().mockResolvedValue(undefined),
+    }));
+
+    let editing!: Promise<boolean>;
+    await act(async () => {
+      editing = result.current.editAndResend('user-1', 'Updated question');
+      await Promise.resolve();
+    });
+    expect(mocks.deleteMessagesAfter).toHaveBeenCalled();
+
+    unmount();
+    resolveDelete();
+    const ok = await editing;
+
+    expect(ok).toBe(false);
+    expect(onMessagesChange).not.toHaveBeenCalled();
+    expect(mocks.runRepositoryChatTurn).not.toHaveBeenCalled();
+  });
 });

@@ -204,8 +204,8 @@ export const MessageList: React.FC<MessageListProps> = ({
         const isError = message.status === 'error';
         const isAborted = message.status === 'aborted';
         const hasAbortedContent = isAborted
-          && message.content.trim().length > 0
-          && message.content.trim() !== stoppedPlaceholder;
+          && message.content.trim() !== stoppedPlaceholder
+          && remendStreamingMarkdown(postprocessCitationLayout(message.content), { cursor: false }).trim().length > 0;
         const showActionBar = message.status !== 'streaming'
           && !isError
           && (isAborted ? hasAbortedContent : Boolean(message.content));
