@@ -99,7 +99,7 @@
     "jsdom": "^31.3.0",
     "katex": "^0.19.1",
     "lucide-react": "^1.94.0",
-    "mermaid": "^12.4.1",
+    "mermaid": "^13.0.0",
     "postcss": "^8.5.35",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
