@@ -10,7 +10,7 @@ import { buildListsPushPlan, validateListsPushPlan, GITHUB_LISTS_MAX_COUNT, GITH
 import { hasActiveSearchFilters } from '../../utils/repoSearch';
 import { areRepositoryRecordsEqual, replaceRepositoryInList } from '../helpers/repositoryRecords';
 import { shouldPreserveExisting } from '../helpers/accountWorkspace';
-import { findIdentityMatch, isValidGitHubRepositoryId } from '../../utils/repositoryIdentity';
+import { findIdentityMatch, isLegacySyntheticIdRecord, isValidGitHubRepositoryId } from '../../utils/repositoryIdentity';
 
 const LIST_MUTATIONS_CONCURRENCY = 3;
 
@@ -24,11 +24,121 @@ const generateFallbackRepositoryId = (existingRepositories: Repository[]): numbe
   return Math.max(timestamp, maxExistingId + 1) + random;
 };
 
+const mergeMatchedRepository = (existing: Repository, repo: Repository): Repository => ({
+  ...repo,
+  id: existing.id,
+  // 保留自定义编辑的内容
+  custom_description: existing.custom_description,
+  custom_tags: existing.custom_tags,
+  custom_category: existing.custom_category,
+  category_locked: existing.category_locked,
+  last_edited: existing.last_edited,
+  subscribed_to_releases: existing.subscribed_to_releases,
+  // 保留已完成的 AI 分析：入参来自 GitHub 详情 / 发现页数据，
+  // 不带这些字段，直接展开会把已有 AI 摘要与标签清空。
+  // 用 `?? existing.x` 而非无条件回填：入参若显式带了新值则采用新值。
+  ai_summary: repo.ai_summary ?? existing.ai_summary,
+  ai_tags: repo.ai_tags ?? existing.ai_tags,
+  ai_platforms: repo.ai_platforms ?? existing.ai_platforms,
+  analyzed_at: repo.analyzed_at ?? existing.analyzed_at,
+  analysis_failed: repo.analysis_failed ?? existing.analysis_failed,
+  analysis_error: repo.analysis_error ?? existing.analysis_error,
+});
+
+/** 将一批仓库合并到现有列表（单次浅拷贝），保留身份匹配、自定义字段与 AI 字段不变量。 */
+const mergeRepositoriesIntoList = (
+  existingRepositories: Repository[],
+  incomingRepositories: readonly Repository[],
+): Repository[] => {
+  if (incomingRepositories.length === 1) {
+    const repo = incomingRepositories[0];
+    // 单条路径直接复用 WeakMap 缓存的 findIdentityMatch（O(1)）
+    const existing = findIdentityMatch(repo, existingRepositories);
+    if (existing) {
+      const existingRepoIndex = existingRepositories.indexOf(existing);
+      const updatedRepositories = [...existingRepositories];
+      updatedRepositories[existingRepoIndex] = mergeMatchedRepository(existing, repo);
+      return updatedRepositories;
+    }
+    return isValidGitHubRepositoryId(repo.id)
+      ? [...existingRepositories, { ...repo, id: repo.id }]
+      : [...existingRepositories, { ...repo, id: generateFallbackRepositoryId(existingRepositories) }];
+  }
+
+  const updatedRepositories = [...existingRepositories];
+  const indexById = new Map<number, number>();
+  const legacyIndicesByLowerName = new Map<string, number[]>();
+
+  updatedRepositories.forEach((candidate, idx) => {
+    if (isValidGitHubRepositoryId(candidate.id) && !indexById.has(candidate.id)) {
+      indexById.set(candidate.id, idx);
+    }
+    if (candidate.full_name && isLegacySyntheticIdRecord(candidate)) {
+      const lowerName = candidate.full_name.toLowerCase();
+      const bucket = legacyIndicesByLowerName.get(lowerName);
+      if (bucket) bucket.push(idx);
+      else legacyIndicesByLowerName.set(lowerName, [idx]);
+    }
+  });
+
+  for (const repo of incomingRepositories) {
+    let existingIndex: number | undefined;
+    if (isValidGitHubRepositoryId(repo.id)) {
+      existingIndex = indexById.get(repo.id);
+    }
+    if (existingIndex === undefined && repo.full_name) {
+      existingIndex = legacyIndicesByLowerName.get(repo.full_name.toLowerCase())?.[0];
+    }
+
+    if (existingIndex !== undefined) {
+      const existing = updatedRepositories[existingIndex];
+      const merged = mergeMatchedRepository(existing, repo);
+      updatedRepositories[existingIndex] = merged;
+
+      if (isLegacySyntheticIdRecord(merged)) {
+        const oldLower = existing.full_name?.toLowerCase();
+        const newLower = merged.full_name?.toLowerCase();
+        if (oldLower && oldLower !== newLower) {
+          const oldBucket = legacyIndicesByLowerName.get(oldLower);
+          if (oldBucket) {
+            const pos = oldBucket.indexOf(existingIndex);
+            if (pos !== -1) oldBucket.splice(pos, 1);
+          }
+          if (newLower) {
+            const newBucket = legacyIndicesByLowerName.get(newLower);
+            if (newBucket) newBucket.push(existingIndex);
+            else legacyIndicesByLowerName.set(newLower, [existingIndex]);
+          }
+        }
+      }
+    } else {
+      const added: Repository = isValidGitHubRepositoryId(repo.id)
+        ? { ...repo, id: repo.id }
+        : { ...repo, id: generateFallbackRepositoryId(updatedRepositories) };
+      const newIndex = updatedRepositories.length;
+      updatedRepositories.push(added);
+
+      if (isValidGitHubRepositoryId(added.id) && !indexById.has(added.id)) {
+        indexById.set(added.id, newIndex);
+      }
+      if (added.full_name && isLegacySyntheticIdRecord(added)) {
+        const lowerName = added.full_name.toLowerCase();
+        const bucket = legacyIndicesByLowerName.get(lowerName);
+        if (bucket) bucket.push(newIndex);
+        else legacyIndicesByLowerName.set(lowerName, [newIndex]);
+      }
+    }
+  }
+
+  return updatedRepositories;
+};
+
 export const createRepositorySlice: AppStoreSlice<Pick<import('../types').AppActions,
   | 'setRepositories'
   | 'updateRepository'
   | 'updateRepositoriesMetadata'
   | 'addRepository'
+  | 'addRepositories'
   | 'setLoading'
   | 'setSyncingStars'
   | 'setLastSync'
@@ -139,48 +249,7 @@ export const createRepositorySlice: AppStoreSlice<Pick<import('../types').AppAct
         };
       }),
       addRepository: (repo) => set((state) => {
-        // 身份判定统一走 findIdentityMatch（id 优先，合成 id 的名称兜底其次）——
-        // 与星标同步 mergeStarredRepositories 共用同一份规则，避免两处口径漂移。
-        const existing = findIdentityMatch(repo, state.repositories);
-        let updatedRepositories;
-
-        if (existing) {
-          // 同一 GitHub 身份：更新现有仓库（沿用其 ID，保留 AI 分析与自定义字段）。
-          // 入参是完整 GitHub 数据，full_name 等源字段随之刷新（改名即在此生效）。
-          const existingRepoIndex = state.repositories.indexOf(existing);
-          updatedRepositories = [...state.repositories];
-          updatedRepositories[existingRepoIndex] = {
-            ...repo,
-            id: existing.id,
-            // 保留自定义编辑的内容
-            custom_description: existing.custom_description,
-            custom_tags: existing.custom_tags,
-            custom_category: existing.custom_category,
-            category_locked: existing.category_locked,
-            last_edited: existing.last_edited,
-            subscribed_to_releases: existing.subscribed_to_releases,
-            // 保留已完成的 AI 分析：入参来自 GitHub 详情 / 发现页数据，
-            // 不带这些字段，直接展开会把已有 AI 摘要与标签清空。
-            // 用 `?? existing.x` 而非无条件回填：入参若显式带了新值则采用新值。
-            ai_summary: repo.ai_summary ?? existing.ai_summary,
-            ai_tags: repo.ai_tags ?? existing.ai_tags,
-            ai_platforms: repo.ai_platforms ?? existing.ai_platforms,
-            analyzed_at: repo.analyzed_at ?? existing.analyzed_at,
-            analysis_failed: repo.analysis_failed ?? existing.analysis_failed,
-            analysis_error: repo.analysis_error ?? existing.analysis_error,
-          };
-        } else {
-          // 新增为独立记录：本地没有该仓库，或同名但属于**另一个** GitHub 仓库。
-          // 此时绝不能沿用 existing.id —— 否则新仓库会被写到旧仓库的 ID 下：
-          // 用户对新仓库做完 AI 分析后，下次同步按 GitHub ID 匹配不到本地记录
-          // （id 不同，且名称兜底只认领合成 id 记录），分析结果会再次丢失；
-          // 若旧仓库仍在星标里，新仓库的分析还会被错误归属到旧仓库。
-          // 优先沿用入参的 GitHub 真实 id；仅当 id 不可用时，才退回合成 id
-          // （timestamp + random，确保唯一性，避免并发竞态）。
-          updatedRepositories = isValidGitHubRepositoryId(repo.id)
-            ? [...state.repositories, { ...repo, id: repo.id }]
-            : [...state.repositories, { ...repo, id: generateFallbackRepositoryId(state.repositories) }];
-        }
+        const updatedRepositories = mergeRepositoriesIntoList(state.repositories, [repo]);
 
         return {
           repositories: updatedRepositories,
@@ -190,7 +259,19 @@ export const createRepositorySlice: AppStoreSlice<Pick<import('../types').AppAct
           // recomputes results from the updated repositories on its own effect.
           searchResults: hasActiveSearchFilters(state.searchFilters)
             ? state.searchResults
-            : updatedRepositories
+            : updatedRepositories,
+        };
+      }),
+      addRepositories: (repos) => set((state) => {
+        if (repos.length === 0) return state;
+
+        const updatedRepositories = mergeRepositoriesIntoList(state.repositories, repos);
+
+        return {
+          repositories: updatedRepositories,
+          searchResults: hasActiveSearchFilters(state.searchFilters)
+            ? state.searchResults
+            : updatedRepositories,
         };
       }),
       setLoading: (isLoading) => set({ isLoading }),
