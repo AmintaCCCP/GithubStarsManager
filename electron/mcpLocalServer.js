@@ -18,8 +18,22 @@ const {
   searchRepositories,
 } = require('./mcpDiscovery');
 
+const { redactUrl, sanitizeError } = require('./redact');
 const MCP_BATCH_LIMIT = 50;
 const VECTOR_CANDIDATE_LIMIT = 50;
+
+function redactSecretSnippet(text, secret, maxLength) {
+  if (!text) return '';
+  let cleaned = String(text).slice(0, Math.max(maxLength * 4, 1024));
+  if (secret && secret.length >= 4) {
+    cleaned = cleaned.split(secret).join('***');
+    const encoded = encodeURIComponent(secret);
+    if (encoded !== secret) {
+      cleaned = cleaned.split(encoded).join('***');
+    }
+  }
+  return cleaned.slice(0, maxLength);
+}
 
 function getVectorAvailability(snapshot) {
   const vs = snapshot?.vectorSearchConfig;
@@ -87,7 +101,8 @@ async function embedQuery(text, emb) {
   } else if (apiType === 'gemini') {
     // App: batchEmbedContents for query purpose
     const root = baseUrl || 'https://generativelanguage.googleapis.com';
-    url = `${root}/v1beta/models/${model}:batchEmbedContents?key=${encodeURIComponent(apiKey)}`;
+    url = `${root}/v1beta/models/${model}:batchEmbedContents`;
+    if (apiKey) headers['x-goog-api-key'] = apiKey;
     body = {
       requests: [
         {
@@ -126,8 +141,9 @@ async function embedQuery(text, emb) {
   });
   if (!res.ok) {
     const errText = await res.text().catch(() => '');
+    const snippet = redactSecretSnippet(errText, apiKey, 200);
     throw new Error(
-      `Embedding API error ${res.status} (${apiType} ${url}): ${errText.slice(0, 200)}`
+      `Embedding API error ${res.status} (${apiType} ${redactUrl(url)}): ${snippet}`
     );
   }
   const data = await res.json();
@@ -174,9 +190,10 @@ async function runVectorSearch(query, args, snapshot) {
   try {
     vector = await embedQuery(String(query || ''), emb);
   } catch (err) {
+    const sanitized = sanitizeError(err);
     return {
       available: false,
-      reason: `embedding_failed: ${err instanceof Error ? err.message : String(err)}`,
+      reason: `embedding_failed: ${sanitized.message}`,
     };
   }
 
@@ -200,9 +217,10 @@ async function runVectorSearch(query, args, snapshot) {
   }
   if (!res.ok) {
     const errText = await res.text().catch(() => '');
+    const sanitized = sanitizeError(redactSecretSnippet(errText, workerToken, 120));
     return {
       available: false,
-      reason: `worker_query_failed: ${res.status} ${errText.slice(0, 120)}`,
+      reason: `worker_query_failed: ${res.status} ${sanitized.message}`,
     };
   }
 
@@ -777,7 +795,7 @@ function createMcpLocalServer(getState) {
             // MCP SSE: acknowledge POST with 202; actual result rides the SSE stream
             res.writeHead(202).end();
           } catch (err) {
-            lastError = err instanceof Error ? err.message : String(err);
+            lastError = sanitizeError(err).message;
             res.writeHead(400, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ error: 'Invalid JSON-RPC' }));
           }
@@ -832,7 +850,7 @@ function createMcpLocalServer(getState) {
             res.end(JSON.stringify(responses[0] || { jsonrpc: '2.0', result: {} }));
           }
         } catch (err) {
-          lastError = err instanceof Error ? err.message : String(err);
+          lastError = sanitizeError(err).message;
           res.writeHead(400, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ error: 'Invalid JSON-RPC' }));
         }
@@ -841,7 +859,7 @@ function createMcpLocalServer(getState) {
 
     await new Promise((resolve, reject) => {
       server.once('error', (err) => {
-        lastError = err.message;
+        lastError = sanitizeError(err).message;
         server = null;
         reject(err);
       });
