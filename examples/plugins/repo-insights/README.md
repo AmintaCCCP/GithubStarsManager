@@ -32,7 +32,7 @@
 
 ## 安装
 
-设置 → 插件 → 安装本地插件，选择本目录（`examples/plugins/repo-insights`），
+设置 → 扩展 → 插件管理 → 安装本地插件，选择本目录（`examples/plugins/repo-insights`），
 确认权限后启用。之后在任意仓库卡片 `…` 菜单的「插件操作」里点击「仓库洞察」。
 
 ## 实现说明
