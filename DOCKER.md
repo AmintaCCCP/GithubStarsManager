@@ -16,6 +16,36 @@ Deploy **GithubStarsManager** with Docker in minutes. You can run the default **
 | **Full-Stack Single Container** *(Optional)* | `github-stars-manager-fullstack` (`docker-compose.fullstack.yml`) | `8080:3000` (Single Node/Express process) | Personal servers, Mac/homelab, NAS — one container, one image tag, one volume | Additive — same URLs & `backend-data` volume |
 | **Standalone Backend** | `github-stars-manager-backend` *(legacy alias: `-server`)* | `3000:3000` | Self-hosted sync/MCP backend for the Desktop app or a custom frontend | Canonical `-backend` recommended for new setups |
 
+```mermaid
+flowchart LR
+    Client["Browser / MCP Client"]
+    Desktop["Desktop App / Custom Frontend"]
+    Vol[("/app/data Volume<br/>data.db · profiles/*.db · keys")]
+
+    subgraph Split["Split Compose (docker-compose.yml)"]
+        Nginx["Nginx Frontend<br/>8080:80 (Static SPA)"]
+        SplitBE["Node/Express Backend<br/>backend:3000"]
+    end
+
+    subgraph Full["Full-Stack (docker-compose.fullstack.yml)"]
+        FullApp["Single Express Process<br/>8080:3000 (SPA + API + MCP)"]
+    end
+
+    subgraph Standalone["Standalone Backend (docker run)"]
+        StandBE["Node/Express Backend<br/>3000:3000 (API + MCP)"]
+    end
+
+    Client -->|"HTTP :8080"| Nginx
+    Nginx -->|"BACKEND_HOST<br/>/api, /mcp, /sse, /messages"| SplitBE
+    SplitBE --> Vol
+
+    Client -->|"HTTP :8080<br/>Same-origin SPA + API + MCP"| FullApp
+    FullApp --> Vol
+
+    Desktop -->|"HTTP :3000<br/>/api, /mcp, /sse"| StandBE
+    StandBE --> Vol
+```
+
 > [!TIP]
 > All published GHCR images include multi-architecture manifests for **`linux/amd64`** and **`linux/arm64`**. Docker automatically pulls the right build for x86_64 servers, Apple Silicon Macs, and ARM64 SBCs/NAS devices.
 
@@ -299,6 +329,7 @@ If your existing deployment ran without `API_SECRET` before upgrading, choose on
 |---|---|---|---|
 | `BACKEND_HOST` | Split Frontend (`Dockerfile`) | `backend:3000` | Upstream `host:port` that Nginx proxies `/api/`, `/mcp`, `/mcp/`, `/sse`, and `/messages` to. |
 | `RESOLVER` | Split Frontend (`Dockerfile`) | `127.0.0.11` | DNS resolver used by Nginx for runtime upstream resolution (Docker embedded DNS; override in Kubernetes/ECS). |
+| `VITE_BACKEND_AUTO_DETECT` | Docker build arg (`Dockerfile`, `Dockerfile.fullstack`) | `true` | Frontend Vite build argument enabling automatic same-origin backend detection in Docker builds. Override with `--build-arg VITE_BACKEND_AUTO_DETECT=false` to disable auto-detection. |
 | `BACKEND_IMAGE_TAG` | `docker-compose.yml` | `latest` | Backend image tag (e.g., `0.9.4`). |
 | `FRONTEND_IMAGE_TAG` | `docker-compose.yml` | `latest` | Frontend image tag (e.g., `0.9.4`). |
 | `IMAGE_TAG` | `docker-compose.fullstack.yml` | `latest` | Full-stack image tag (e.g., `0.9.4`). |
@@ -336,9 +367,30 @@ Each account profile has its own SQLite database, its own **Enable MCP Server** 
 - **Query parameter:** `http://localhost:8080/mcp?profile=p_<id>` (also supported on `/mcp/sse?profile=p_<id>` and `/sse?profile=p_<id>`)
 - **HTTP header:** `X-GSM-Profile: p_<id>` *(takes precedence over `?profile=` if both are sent)*
 
+```mermaid
+flowchart LR
+    Web["Web UI / Desktop<br/>/api/* + Bearer API_SECRET"]
+    MCP["MCP Client<br/>/mcp · /sse + Bearer mcp_token"]
+    Router{"Profile Router<br/>X-GSM-Profile<br/>or ?profile=&lt;id&gt;"}
+    Invalid["400 Bad Request<br/>Invalid profile ID"]
+    DefaultDB[("/app/data/data.db<br/>Default account + mcp_token")]
+    Check{"Profile DB exists?<br/>(MCP fail-closed)"}
+    ProfileDB[("/app/data/profiles/&lt;profileId&gt;.db<br/>Isolated DB + own mcp_token")]
+    NotFound["404 MCP_DISABLED<br/>No phantom .db created"]
+
+    Web -->|"X-GSM-Profile"| Router
+    MCP -->|"X-GSM-Profile / ?profile=&lt;id&gt;"| Router
+    Router -->|"Invalid ID"| Invalid
+    Router -->|"Empty / default"| DefaultDB
+    Router -->|"Valid profileId (/api/*)"| ProfileDB
+    Router -->|"Valid profileId (MCP)"| Check
+    Check -->|"Exists &amp; MCP enabled"| ProfileDB
+    Check -->|"Missing or disabled"| NotFound
+```
+
 #### Setup Steps
 
-1. Open the app → switch to the target GitHub account → go to **Settings → MCP Server**.
+1. Open the app → switch to the target GitHub account → go to **Settings → Extensions → MCP Server**.
 2. Toggle **Enable MCP Server** (requires a connected backend).
 3. Copy the token and ready-to-paste agent JSON config (for secondary accounts, the UI automatically includes `?profile=<id>` in the URL).
 4. Paste into Claude Code, Cursor, or another MCP client:
@@ -375,7 +427,7 @@ For a secondary account profile (either `?profile=<id>` in the URL or `X-GSM-Pro
 > - **Separate credentials:** MCP uses its own `mcp_token` (`Authorization: Bearer …` or `X-MCP-Token: …`), independent from `API_SECRET`. Resetting the MCP token will not break app↔backend sync.
 > - **Stable token:** Encrypted in that profile's SQLite DB (`mcp_token`), minted once on first enable, and only changes if you click **Reset Token**.
 > - **Fail-closed profile lookup:** Requesting a non-existent profile DB returns `404` (`MCP_DISABLED`) without creating phantom `.db` files; invalid profile IDs return `400`.
-> - **Dynamic tools:** `gsm_vector_search` is advertised only when Vector Search is configured and enabled for that profile. Pure frontend deployments (no backend) hide the MCP settings page.
+> - **Dynamic tools:** `gsm_find_similar_repos` and `gsm_vector_search` are advertised only when Vector Search is configured and enabled for that profile. Pure frontend deployments (no backend) hide the MCP settings page.
 
 ---
 
@@ -463,6 +515,7 @@ docker compose up -d
 ## CORS, Stopping & Desktop Compatibility
 
 - **CORS & Proxy Headers:** In Split mode, Nginx proxies `/api/`, `/mcp`, `/mcp/`, `/sse`, and `/messages` to `BACKEND_HOST` and adds CORS headers for static routes. In Full-Stack mode, Express serves the SPA and API from the same origin and sets Helmet CSP (`CSP_CONNECT_SRC` can extend browser-direct origins for custom AI/Worker endpoints).
+- **Dynamic Gzip Compression:** Both Nginx (`nginx.conf.template`, compression level `6`, minimum `1024` bytes) in Split mode and Express (`server/src/index.ts`) enable dynamic Gzip compression for standard API and static responses. Compression is automatically bypassed for `/mcp`, `/mcp/`, `/sse`, `/messages`, `text/event-stream` SSE responses, and requests carrying the `x-no-compression` header.
 - **Stopping Containers** *(never add `-v` unless you intend to permanently erase `/app/data`)*:
   ```bash
   # Split Compose
@@ -488,5 +541,5 @@ docker compose up -d
 | **Browser-direct AI or Vector Worker requests blocked by CSP** | Custom endpoint origin not in default `connect-src` allowlist | Set `CSP_CONNECT_SRC=https://your-ai-proxy.example.com,https://your-worker.workers.dev` on the backend/full-stack container. |
 | **Full-Stack Compose refuses to start** (`Set API_SECRET in .env...`) | `docker-compose.fullstack.yml` enforces non-empty `API_SECRET` | Add `API_SECRET=<long-random-secret>` to `.env` in the same directory before running `docker compose -f docker-compose.fullstack.yml up -d`. |
 | **Stored tokens/keys unreadable after recreate or migration** | `ENCRYPTION_KEY` changed or `/app/data/.encryption-key` was lost | Restore `/app/data/.encryption-key` from backup, or pass the exact previous `ENCRYPTION_KEY` value. |
-| **MCP returns `404` (`MCP_DISABLED`) for a secondary account** | MCP is disabled for that profile, or `?profile=<id>` doesn't match an existing profile DB | Switch to that account in the app → **Settings → MCP Server**, enable MCP, and copy the generated URL (`?profile=p_…`) and profile-specific token. |
+| **MCP returns `404` (`MCP_DISABLED`) for a secondary account** | MCP is disabled for that profile, or `?profile=<id>` doesn't match an existing profile DB | Switch to that account in the app → **Settings → Extensions → MCP Server**, enable MCP, and copy the generated URL (`?profile=p_…`) and profile-specific token. |
 | **`denied` when pulling GHCR images** | Package visibility or stale registry credentials | Run `docker login ghcr.io -u YOUR_GITHUB_USERNAME` with a PAT containing `read:packages`. |

@@ -57,6 +57,20 @@ const GistCardComponent: React.FC<GistCardProps> = ({
     [gist.files]
   );
 
+  const bodyText = useMemo(() => {
+    const trimmedSummary = gist.ai_summary?.trim();
+    if (trimmedSummary) return trimmedSummary;
+
+    const trimmedDescription = gist.description?.trim();
+    if (trimmedDescription && trimmedDescription !== title) return trimmedDescription;
+
+    if (fileNames && fileNames !== title) return fileNames;
+
+    if (!trimmedDescription && !fileNames) return t('gistCard.no-description');
+
+    return null;
+  }, [gist.ai_summary, gist.description, title, fileNames, t]);
+
   const handleCopyLink = async (event: React.MouseEvent) => {
     event.stopPropagation();
     const result = await safeWriteText(gist.html_url);
@@ -191,9 +205,11 @@ const GistCardComponent: React.FC<GistCardProps> = ({
         </div>
       </div>
 
-      <p className="app-list-row-description mt-2.5 line-clamp-2">
-        {gist.ai_summary || gist.description || fileNames || t('gistCard.no-description')}
-      </p>
+      {bodyText && (
+        <p className="app-list-row-description mt-2.5 line-clamp-2">
+          {bodyText}
+        </p>
+      )}
 
       {gist.analysis_failed && (
         <div className="mt-2.5 rounded-md bg-destructive-tint px-3 py-2 text-label-sm text-destructive">
