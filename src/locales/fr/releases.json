@@ -339,10 +339,10 @@
   "forkBatchSync": {
     "toolbar-button": "Synchro groupée sûre",
     "title": "Synchronisation groupée sûre",
-    "safety-notice": "Seuls les forks strictement fast-forward (en retard, 0 en avance, non archivés, parent intact) sont listés. Utilise uniquement merge-upstream sans forcer.",
+    "safety-notice": "Seuls les forks en retard sur l’amont et sans commits locaux conflictuels sont listés. Vos propres modifications ne seront jamais écrasées.",
     "excluded-notice_one": "{{count}} fork exclu (divergent, à jour, détaché, archivé, en échec ou non vérifié).",
     "excluded-notice_other": "{{count}} forks exclus (divergents, à jour, détachés, archivés, en échec ou non vérifiés).",
-    "no-eligible-forks": "Aucun fork éligible pour la synchronisation groupée sûre.",
+    "no-eligible-forks": "Aucun fork n’est éligible à la synchronisation groupée sécurisée pour le moment.",
     "select-clean": "Sans risque uniquement",
     "select-all": "Tout sélectionner",
     "clear-selection": "Effacer",
@@ -363,6 +363,8 @@
     "summary-conflict_one": "{{count}} conflit",
     "summary-conflict_other": "{{count}} conflits",
     "summary-failed": "{{count}} échecs",
-    "summary-cancelled": "{{count}} annulés"
+    "summary-cancelled": "{{count}} annulés",
+    "how-safe-sync-works": "Fonctionnement de la synchronisation sécurisée",
+    "technical-explanation": "Seuls les forks strictement compatibles avec un fast-forward (en retard sur l’amont, 0 commit d’avance, non archivés, dépôt parent intact) sont éligibles. La synchronisation utilise uniquement l’API GitHub merge-upstream sans forçage."
   }
 }

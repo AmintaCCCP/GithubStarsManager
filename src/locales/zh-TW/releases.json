@@ -339,10 +339,10 @@
   "forkBatchSync": {
     "toolbar-button": "安全批次同步",
     "title": "安全批次同步",
-    "safety-notice": "僅顯示可嚴格快轉的派生（落後上游、領先 0、未封存且上游完整），僅呼叫非強制 merge-upstream API。",
+    "safety-notice": "僅列出落後於上游且無本地衝突提交的 Fork 儲存庫，絕不會覆寫您自己的變更。",
     "excluded-notice_one": "已排除 {{count}} 個復刻（已分歧、已是最新、無上游來源、已封存、檢查失敗或等待檢查）。",
     "excluded-notice_other": "已排除 {{count}} 個復刻（已分歧、已是最新、無上游來源、已封存、檢查失敗或等待檢查）。",
-    "no-eligible-forks": "目前沒有符合安全批次同步條件的派生儲存庫。",
+    "no-eligible-forks": "目前沒有符合安全批次同步條件的 Fork 儲存庫。",
     "select-clean": "僅選無風險項目",
     "select-all": "全選項目",
     "clear-selection": "清除選取",
@@ -363,6 +363,8 @@
     "summary-conflict_one": "衝突 {{count}}",
     "summary-conflict_other": "衝突 {{count}}",
     "summary-failed": "失敗 {{count}}",
-    "summary-cancelled": "已中止 {{count}}"
+    "summary-cancelled": "已中止 {{count}}",
+    "how-safe-sync-works": "安全同步運作方式",
+    "technical-explanation": "僅篩選嚴格可快轉的 Fork（落後上游、領先 0 個提交、未封存且父儲存庫完整），且僅透過 GitHub 非強制性的 merge-upstream API 進行同步。"
   }
 }

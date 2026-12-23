@@ -74,6 +74,6 @@ describe('navigateToSettingsTab', () => {
 
   it('uses tab ids that resolve to the consolidated AI and WebDAV settings sub-tabs', () => {
     expect(resolveSettingsTabTarget('ai')).toEqual({ section: 'aiSearch', subTab: 'ai' });
-    expect(resolveSettingsTabTarget('webdav')).toEqual({ section: 'syncData', subTab: 'webdav' });
+    expect(resolveSettingsTabTarget('webdav')).toEqual({ section: 'webdav', subTab: 'webdav' });
   });
 });

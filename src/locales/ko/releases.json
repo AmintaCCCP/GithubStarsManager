@@ -339,10 +339,10 @@
   "forkBatchSync": {
     "toolbar-button": "안전 일괄 동기화",
     "title": "안전 일괄 동기화",
-    "safety-notice": "엄격히 fast-forward 가능한 포크(뒤처짐, 앞섬 0, 미보관, 상위 저장소 정상)만 표시됩니다. 강제 덮어쓰기 없이 merge-upstream만 사용합니다.",
+    "safety-notice": "업스트림보다 뒤처져 있고 충돌하는 로컬 커밋이 없는 포크만 표시됩니다. 직접 수정한 내용은 절대 덮어쓰지 않습니다.",
     "excluded-notice_one": "{{count}}개 포크가 제외되었습니다(분기됨, 최신, 상위 없음, 보관됨, 실패 또는 미확인).",
     "excluded-notice_other": "{{count}}개 포크가 제외되었습니다(분기됨, 최신, 상위 없음, 보관됨, 실패 또는 미확인).",
-    "no-eligible-forks": "안전 일괄 동기화에 적합한 포크가 없습니다.",
+    "no-eligible-forks": "현재 안전한 일괄 동기화 대상인 포크가 없습니다.",
     "select-clean": "위험 없는 항목만 선택",
     "select-all": "전체 선택",
     "clear-selection": "선택 해제",
@@ -363,6 +363,8 @@
     "summary-conflict_one": "충돌 {{count}}",
     "summary-conflict_other": "충돌 {{count}}",
     "summary-failed": "실패 {{count}}",
-    "summary-cancelled": "취소 {{count}}"
+    "summary-cancelled": "취소 {{count}}",
+    "how-safe-sync-works": "안전 동기화 작동 방식",
+    "technical-explanation": "엄격히 fast-forward 가능한 포크(업스트림보다 뒤처짐, 앞선 커밋 0개, 보관되지 않음, 원본 저장소 정상)만 대상이며 GitHub의 비강제 merge-upstream API만 사용합니다."
   }
 }

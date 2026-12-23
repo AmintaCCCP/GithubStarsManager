@@ -26,6 +26,7 @@ import { useMcpActions } from '../../features/settings/hooks/useMcpActions';
 import { MCP_DEFAULT_PORT, normalizeMcpHost } from '../../utils/mcpHost';
 import {
   SettingsCard,
+  SettingsDisclosure,
   SettingsDivider,
   SettingsNotice,
   SettingsPageStack,
@@ -362,10 +363,11 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
         </SettingsCard>
       </SettingsSection>
 
-      <SettingsNotice tone="neutral">
+      <SettingsDisclosure title={t('mcpSettingsPanel.protocol-and-tool-reference')}>
         <p>{t('mcpSettingsPanel.read-only-tools-gsm-status-gsm-search-repos-gsm')}</p>
-        <p className="mt-1">{t('mcpSettingsPanel.optional-gsm-vector-search-when-vector-search-is')}</p>
-      </SettingsNotice>
+        <p>{t('mcpSettingsPanel.optional-gsm-vector-search-when-vector-search-is')}</p>
+        <p>{t('mcpSettingsPanel.sse-protocol-note')}</p>
+      </SettingsDisclosure>
     </SettingsPageStack>
   );
 };
