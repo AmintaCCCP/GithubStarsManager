@@ -214,6 +214,23 @@ describe('CategorySidebar quick access', () => {
     const needsReviewButton = screen.getByRole('button', { name: /待整理/ });
     expect(within(needsReviewButton).getByText('1')).toBeInTheDocument();
   });
+
+  it('truncates desktop quick-access labels and exposes full label text via title attributes', () => {
+    stubViewport(1440);
+    renderSidebar();
+
+    const allButton = screen.getByRole('button', { name: /全部仓库/ });
+    const subscribedButton = screen.getByRole('button', { name: /已订阅 Release/ });
+    const needsReviewButton = screen.getByRole('button', { name: /待整理/ });
+
+    expect(allButton).toHaveAttribute('title', '全部仓库');
+    expect(subscribedButton).toHaveAttribute('title', '已订阅 Release');
+    expect(needsReviewButton).toHaveAttribute('title', '待整理');
+
+    expect(within(allButton).getByText('全部仓库').className).toContain('truncate');
+    expect(within(subscribedButton).getByText('已订阅 Release').className).toContain('truncate');
+    expect(within(needsReviewButton).getByText('待整理').className).toContain('truncate');
+  });
 });
 
 describe('CategorySidebar category glyphs', () => {
