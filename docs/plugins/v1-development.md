@@ -2,7 +2,7 @@
 
 > 面向本地插件作者的技术参考（`apiVersion: "1"`，涵盖 V1.0–V1.6 全部能力）。
 >
-> 更多文档：[Wiki · 插件使用](../wiki/Plugin-Usage.md) · [Wiki · 插件开发](../wiki/Plugin-Development.md) · [Wiki · Plugin Development (EN)](../wiki/Plugin-Development-EN.md) · [官方示例](../../examples/plugins/)
+> 更多文档：[Wiki · 插件使用](https://github.com/AmintaCCCP/GithubStarsManager/wiki/Plugin-Usage) · [Wiki · 插件开发](https://github.com/AmintaCCCP/GithubStarsManager/wiki/Plugin-Development) · [Wiki · Plugin Development (EN)](https://github.com/AmintaCCCP/GithubStarsManager/wiki/Plugin-Development-EN) · [官方示例](../../examples/plugins/)
 
 ## 能力演进总览
 
@@ -26,6 +26,32 @@
 > [!WARNING]
 > 宿主不会主动把 GitHub Token、AI Key、WebDAV 密码、Electron API、原始 IPC 或 Zustand Store 传给插件。若插件同时声明 `main` 与 `pages`，页面沙箱不会降低 Worker 的本地权限。
 
+```mermaid
+flowchart LR
+  subgraph Host["受信任宿主（Electron 主进程与宿主桥）"]
+    Secrets["凭据与加密存储<br/>GitHub Token · AI Key · WebDAV"]
+    HostBridge["宿主能力路由与权限校验<br/>只读快照 · 隔离 storage · 白名单"]
+    ConfirmGate{"逐次用户确认门禁<br/>ai:invoke · web:search"}
+  end
+
+  subgraph WorkerZone["本地 Node.js 执行环境（非安全沙箱）"]
+    Worker["worker_threads.Worker<br/>仅隔离崩溃/超时 · 可直接访问本机资源"]
+  end
+
+  subgraph PageZone["不可信页面沙箱（独立协议源）"]
+    Iframe["plugin-page://&lt;id&gt; 受限 iframe<br/>无 Node/Electron API · 严格 CSP"]
+  end
+
+  External["外部服务<br/>AI Provider · SearXNG · api.github.com"]
+
+  Worker <-->|"隔离 storage / 只读快照"| HostBridge
+  Iframe <-->|"postMessage 能力桥<br/>校验 origin 与一次性 token"| HostBridge
+  HostBridge -->|"ai.generate / web.search"| ConfirmGate
+  ConfirmGate -->|"用户逐次确认后放行"| External
+  HostBridge -->|"network.request 白名单 GET"| External
+  Secrets -.->|"仅宿主内部鉴权<br/>绝不暴露给插件"| External
+```
+
 ## 最小目录与安装入口
 
 Worker 插件：
@@ -47,7 +73,7 @@ my-plugin/
    └─ style.css
 ```
 
-安装与管理入口位于桌面端 **设置 → 连接与诊断 → 插件管理**：
+安装与管理入口位于桌面端 **设置 → 扩展 → 插件管理**：
 
 - **安装本地插件**：选择包含 `manifest.json` 的本地目录。
 - **插件市场（社区插件注册表）**：用户可添加公开的 GitHub 仓库目录 URL（`https://github.com/{owner}/{repo}[/tree/{ref}[/path]]`）作为插件源，客户端按提交 SHA 固定拉取对应子目录并复用本地安装校验流程。
@@ -121,7 +147,7 @@ my-plugin/
 ### `repositoryActions` 图标与卡片快捷操作
 
 - `icon`（可选字符串）：指定该动作的默认图标 key，支持宿主内置的 59 个 Lucide 图标 key（例如 `plug`、`sparkles`、`chart`、`file-text`、`code`、`tag`、`bookmark`、`rocket` 等，完整列表见 [`src/plugins/pluginIcons.ts`](../../src/plugins/pluginIcons.ts)）。宿主会自动去除首尾空白、转小写并剥离可选的 `lucide:` 前缀；无法识别的 key 会回退到默认 `plug` 图标。
-- 用户可在 **设置 → 连接与诊断 → 插件管理** 中点击插件卡片上的 **自定义图标** 覆盖插件图标，渲染优先级为：**用户自定义图标 > Manifest `action.icon` > 默认 `plug` 图标**。
+- 用户可在 **设置 → 扩展 → 插件管理** 中点击插件卡片上的 **自定义图标** 覆盖插件图标，渲染优先级为：**用户自定义图标 > Manifest `action.icon` > 默认 `plug` 图标**。
 - `placement: "repository-card"` 的已启用动作会自动出现在 **设置 → 应用 → 外观设置 → 仓库卡片快捷操作** 列表中，用户可开启快捷显示将其固定到仓库卡片操作栏，并通过拖拽把手或上移/下移按钮调整顺序（关闭快捷显示时仍保留在卡片 `…` 菜单中）。
 
 ## Worker API
@@ -215,7 +241,7 @@ return {
 }
 ```
 
-启用后可在 **设置 → 连接与诊断 → 插件管理** 点击「打开页面：…」。宿主通过 `plugin-page:` 协议提供页面目录内的静态资源（禁止路径穿越、符号链接逃逸以及读取 `manifest.json` / `main`）。iframe 的 CSP 为 `default-src 'none'`，默认拒绝联网、嵌套页面、Worker、表单和内联脚本。React/Vue 等前端框架需预构建为静态文件并使用相对路径，不要引入 CDN 脚本。
+启用后可在 **设置 → 扩展 → 插件管理** 点击「打开页面：…」。宿主通过 `plugin-page:` 协议提供页面目录内的静态资源（禁止路径穿越、符号链接逃逸以及读取 `manifest.json` / `main`）。iframe 的 CSP 为 `default-src 'none'`，默认拒绝联网、嵌套页面、Worker、表单和内联脚本。React/Vue 等前端框架需预构建为静态文件并使用相对路径，不要引入 CDN 脚本。
 
 > [!TIP]
 > CSP 的 `style-src` 同样不包含 `'unsafe-inline'`：动态插入 `<style>` 或内联 `style` 属性会被静默拦截。需要运行时生成样式时，请使用外链样式表或 Constructable Stylesheet（`new CSSStyleSheet()` + `replaceSync()` 后挂到 `root.adoptedStyleSheets`）。在 Shadow DOM 中 `:root` 无法匹配内部元素，CSS 自定义属性应挂在 `#card` 等实际根节点上（参考 `examples/plugins/repo-info-card`）。
@@ -276,7 +302,7 @@ args: { query: 'open source alternatives', limit: 5 } // query ≤ 200，limit 1
 ```
 
 - **AI 调用**：未配置 Provider 时失败，不会静默回退；请求正文不写入调试日志；关闭页面会中止进行中的请求。
-- **网页搜索**：默认关闭且无预设公共实例，需用户在 **设置 → 连接与诊断 → 插件管理** 顶部填写启用 JSON 输出的公网 HTTPS SearXNG 地址。宿主拒绝非 HTTPS、带凭据、localhost/内网/原始 IP，不跟随重定向，超时 8 秒、响应上限 256 KiB。
+- **网页搜索**：默认关闭且无预设公共实例，需用户在 **设置 → 扩展 → 插件管理** 顶部填写启用 JSON 输出的公网 HTTPS SearXNG 地址。宿主拒绝非 HTTPS、带凭据、localhost/内网/原始 IP，不跟随重定向，超时 8 秒、响应上限 256 KiB。
 
 ## V1.4 弹窗动作（`opensPage`）与页面输出能力
 

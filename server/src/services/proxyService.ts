@@ -46,8 +46,15 @@ const ALWAYS_BLOCKED_RESOLVED_IPS = new Set(['169.254.169.254', 'fd00:ec2::254',
 // axios 自动跟随重定向时不会重跑目标校验，改为手动逐跳处理（见 proxyRequest）。
 const MAX_REDIRECT_HOPS = 5;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
-// 跨主机重定向不携带的凭证头，防止 Authorization/Cookie 泄露到跳转目标。
-const CREDENTIAL_HEADERS = new Set(['authorization', 'cookie', 'proxy-authorization']);
+// 跨源/协议降级重定向不携带的凭证头，防止 Authorization/Cookie/API Key 泄露到跳转目标。
+const CREDENTIAL_HEADERS = new Set([
+  'authorization',
+  'cookie',
+  'proxy-authorization',
+  'x-api-key',
+  'api-key',
+  'x-goog-api-key',
+]);
 
 /** 解析 hostname 并校验全部解析结果（IMDS 封禁 + 严格档私网段）。
  *  解析失败时放行——后续连接会以同样的 DNS 错误自然失败。
@@ -453,7 +460,7 @@ export async function proxyRequest(options: ProxyRequestOptions): Promise<ProxyR
         if (typeof location === 'string' && location) {
           const nextUrl = new URL(location, currentUrl).toString();
           // 跨 origin（跨主机，或同主机 HTTPS→HTTP 降级）跳转不携带凭证头，
-          // 防止 Authorization/Cookie 泄露到其他主机或明文通道
+          // 防止 Authorization/Cookie/API Key 泄露到其他主机或明文通道
           if (new URL(nextUrl).origin !== new URL(currentUrl).origin) {
             currentHeaders = Object.fromEntries(
               Object.entries(currentHeaders).filter(([k]) => !CREDENTIAL_HEADERS.has(k.toLowerCase())),
