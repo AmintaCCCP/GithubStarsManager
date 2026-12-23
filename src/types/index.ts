@@ -954,48 +954,10 @@ export type TopicCategory =
   | 'security' 
   | 'game';
 
-export interface TopicInfo {
-  id: TopicCategory;
-  name: string;
-  nameEn: string;
-  keywords: string;
-}
-
 // Subscription related types
 export interface SubscriptionRepo extends Repository {
   rank: number;
   channel: 'most-stars' | 'most-forks' | 'most-dev' | 'trending';
-}
-
-export interface SubscriptionDev {
-  rank: number;
-  login: string;
-  avatar_url: string;
-  html_url: string;
-  name: string | null;
-  bio: string | null;
-  public_repos: number;
-  followers: number;
-  topRepo: SubscriptionRepo | null;
-}
-
-// GitHub API response types
-export interface GitHubSearchUserResponse {
-  items: Array<{
-    login: string;
-    avatar_url: string;
-    html_url: string;
-  }>;
-}
-
-export interface GitHubUserDetail {
-  login: string;
-  avatar_url: string;
-  html_url: string;
-  name: string | null;
-  bio: string | null;
-  public_repos: number;
-  followers: number;
 }
 
 // Subscription channel types

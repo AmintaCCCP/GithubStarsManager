@@ -1,15 +1,14 @@
 import * as React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
-import { useKeepAliveViewActive } from '../../hooks/useKeepAliveViewActive';
 import { cn } from '../../lib/utils';
+import { useKeepAliveCloseAutoFocus, useKeepAliveOverlayOpen } from './useKeepAliveOverlay';
 
 const Dialog = ({
   open,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root>) => {
-  const isViewActive = useKeepAliveViewActive();
-  const effectiveOpen = open === undefined ? undefined : open && isViewActive;
+  const effectiveOpen = useKeepAliveOverlayOpen(open);
 
   return <DialogPrimitive.Root open={effectiveOpen} {...props} />;
 };
@@ -44,19 +43,7 @@ const DialogContent = ({
   fullscreen?: boolean;
   onOverlayPointerDown?: React.PointerEventHandler<HTMLDivElement>;
 }) => {
-  const isViewActive = useKeepAliveViewActive();
-  const isViewActiveRef = React.useRef(isViewActive);
-  React.useLayoutEffect(() => {
-    isViewActiveRef.current = isViewActive;
-  }, [isViewActive]);
-
-  const handleCloseAutoFocus: React.ComponentProps<typeof DialogPrimitive.Content>['onCloseAutoFocus'] = (event) => {
-    if (!isViewActiveRef.current) {
-      event.preventDefault();
-      return;
-    }
-    onCloseAutoFocus?.(event);
-  };
+  const handleCloseAutoFocus = useKeepAliveCloseAutoFocus(onCloseAutoFocus);
 
   return (
     <DialogPortal>

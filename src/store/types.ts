@@ -64,6 +64,8 @@ export interface AppActions {
   /** 批量更新多个仓库的指定字段，保留当前过滤的 searchResults 不被重置 */
   updateRepositoriesMetadata: (updates: { id: number; patch: Partial<Repository> }[]) => void;
   addRepository: (repo: Repository) => void;
+  /** 批量添加或按身份合并多个仓库，保留自定义字段、AI 字段与当前过滤的 searchResults */
+  addRepositories: (repos: Repository[]) => void;
   setLoading: (loading: boolean) => void;
   setSyncingStars: (syncing: boolean) => void;
   setLastSync: (timestamp: string) => void;

@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { AIConfig, EmbeddingConfig, WebDAVConfig } from '../types';
 import { backend } from './backendAdapter';
+import { logger } from './logger';
 
 vi.mock('../store/useAppStore', () => ({
   useAppStore: { getState: () => ({ backendApiSecret: '' }) },
@@ -379,5 +381,167 @@ describe('backendAdapter fetchSyncRevisions', () => {
     await expect(backend.fetchSyncRevisions()).resolves.toEqual({
       status: 'unsupported',
     });
+  });
+});
+
+describe('backendAdapter encrypted config bulk sync & fetch', () => {
+  const adapter = backend as unknown as BackendAdapterLike;
+
+  afterEach(() => {
+    vi.mocked(window.fetch).mockReset();
+    vi.restoreAllMocks();
+    adapter._backendUrl = null;
+  });
+
+  const makeEmptyBodyResponse = (): Response => ({
+    ok: true,
+    status: 204,
+    json: async () => {
+      throw new SyntaxError('Unexpected end of JSON input');
+    },
+    headers: { forEach: () => {} },
+    clone: () => ({ text: async () => '' }),
+  } as unknown as Response);
+
+  const makeErrorResponse = (status: number, statusText: string, message: string): Response => ({
+    ok: false,
+    status,
+    statusText,
+    json: async () => ({ error: message }),
+    headers: { get: () => null, forEach: () => {} },
+    clone: () => ({ text: async () => JSON.stringify({ error: message }) }),
+  } as unknown as Response);
+
+  const aiConfigs = [
+    { id: 'ai-1', name: 'OpenAI', apiKey: '' } as AIConfig,
+    { id: 'ai-2', name: 'Anthropic', apiKey: 'sk-test' } as AIConfig,
+  ];
+  const webdavConfigs = [
+    { id: 'wd-1', name: 'Nextcloud', password: '' } as WebDAVConfig,
+    { id: 'wd-2', name: 'OwnCloud', password: 'secret' } as WebDAVConfig,
+  ];
+  const embeddingConfigs = [
+    { id: 'emb-1', name: 'TextEmbedding', apiKey: 'emb-key' } as EmbeddingConfig,
+  ];
+
+  it.each([
+    {
+      name: 'AI',
+      endpoint: 'ai',
+      label: 'AI',
+      configs: aiConfigs,
+      sync: () => backend.syncAIConfigs(aiConfigs),
+      fetch: () => backend.fetchAIConfigs(),
+      expectedWarning: {
+        message: 'AI config has empty apiKey, will be skipped',
+        meta: { name: 'OpenAI', id: 'ai-1' },
+      },
+    },
+    {
+      name: 'WebDAV',
+      endpoint: 'webdav',
+      label: 'WebDAV',
+      configs: webdavConfigs,
+      sync: () => backend.syncWebDAVConfigs(webdavConfigs),
+      fetch: () => backend.fetchWebDAVConfigs(),
+      expectedWarning: {
+        message: 'WebDAV config has empty password, will be skipped',
+        meta: { name: 'Nextcloud', id: 'wd-1' },
+      },
+    },
+    {
+      name: 'embedding',
+      endpoint: 'embedding',
+      label: 'embedding',
+      configs: embeddingConfigs,
+      sync: () => backend.syncEmbeddingConfigs(embeddingConfigs),
+      fetch: () => backend.fetchEmbeddingConfigs(),
+      expectedWarning: null,
+    },
+  ])('$name: syncs bulk payload, logs pre-sync warnings, and fetches decrypted configs', async ({
+    endpoint,
+    configs,
+    sync,
+    fetch,
+    expectedWarning,
+  }) => {
+    adapter._backendUrl = 'http://localhost:3000/api';
+    const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+    vi.mocked(window.fetch).mockResolvedValueOnce(makeJsonResponse({ synced: configs.length, skipped: 0 }));
+
+    await sync();
+
+    expect(window.fetch).toHaveBeenCalledWith(
+      `http://localhost:3000/api/configs/${endpoint}/bulk`,
+      expect.objectContaining({
+        method: 'PUT',
+        body: JSON.stringify({ configs }),
+      }),
+    );
+    if (expectedWarning) {
+      expect(warnSpy).toHaveBeenCalledWith('backendAdapter', expectedWarning.message, expectedWarning.meta);
+    } else {
+      expect(warnSpy).not.toHaveBeenCalled();
+    }
+
+    vi.mocked(window.fetch).mockResolvedValueOnce(makeJsonResponse(configs));
+    await expect(fetch()).resolves.toEqual(configs);
+    expect(window.fetch).toHaveBeenLastCalledWith(
+      `http://localhost:3000/api/configs/${endpoint}?decrypt=true`,
+      expect.objectContaining({ headers: expect.any(Object) }),
+    );
+  });
+
+  it.each([
+    {
+      label: 'AI',
+      sync: () => backend.syncAIConfigs(aiConfigs),
+      fetch: () => backend.fetchAIConfigs(),
+    },
+    {
+      label: 'WebDAV',
+      sync: () => backend.syncWebDAVConfigs(webdavConfigs),
+      fetch: () => backend.fetchWebDAVConfigs(),
+    },
+    {
+      label: 'embedding',
+      sync: () => backend.syncEmbeddingConfigs(embeddingConfigs),
+      fetch: () => backend.fetchEmbeddingConfigs(),
+    },
+  ])('$label: throws partial failure with exact casing, tolerates empty body, and translates HTTP errors', async ({
+    label,
+    sync,
+    fetch,
+  }) => {
+    adapter._backendUrl = 'http://localhost:3000/api';
+
+    vi.mocked(window.fetch).mockResolvedValueOnce(makeJsonResponse({
+      synced: 1,
+      skipped: 1,
+      errors: [{ id: '1', name: 'Broken', reason: 'missing secret' }],
+    }));
+    await expect(sync()).rejects.toThrow(`Sync ${label} configs partial failure: 1 skipped (Broken: missing secret)`);
+
+    vi.mocked(window.fetch).mockResolvedValueOnce(makeEmptyBodyResponse());
+    await expect(sync()).resolves.toBeUndefined();
+
+    vi.mocked(window.fetch).mockResolvedValueOnce(makeErrorResponse(400, 'Bad Request', 'invalid payload'));
+    await expect(sync()).rejects.toThrow(`Sync ${label} configs error: 400 - invalid payload`);
+
+    vi.mocked(window.fetch).mockResolvedValueOnce(makeErrorResponse(500, 'Internal Server Error', 'boom'));
+    await expect(fetch()).rejects.toThrow(`Fetch ${label} configs error: 500 - boom`);
+  });
+
+  it('no-ops bulk sync and throws on decrypted fetch when backend URL is unavailable', async () => {
+    adapter._backendUrl = null;
+
+    await expect(backend.syncAIConfigs(aiConfigs)).resolves.toBeUndefined();
+    await expect(backend.syncWebDAVConfigs(webdavConfigs)).resolves.toBeUndefined();
+    await expect(backend.syncEmbeddingConfigs(embeddingConfigs)).resolves.toBeUndefined();
+    expect(window.fetch).not.toHaveBeenCalled();
+
+    await expect(backend.fetchAIConfigs()).rejects.toThrow('Backend not available');
+    await expect(backend.fetchWebDAVConfigs()).rejects.toThrow('Backend not available');
+    await expect(backend.fetchEmbeddingConfigs()).rejects.toThrow('Backend not available');
   });
 });

@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Repository } from '../types';
-import * as repositoryMerge from '../utils/repositoryMerge';
-import { CLIENT_ONLY_REPOSITORY_FIELDS, mergeRepositoriesPreservingLocalMetadata, stripLocalRepositoryFields } from '../utils/repositoryMerge';
+import { CLIENT_ONLY_REPOSITORY_FIELDS, mergeRepositoriesPreservingLocalMetadata } from '../utils/repositoryMerge';
 import { hasActiveSearchFilters } from '../utils/repoSearch';
 import { forceSyncToBackend, quickHash, repositoryPayloadHash, resetSyncHashes, startAutoSync, stopAutoSync, syncFromBackend, syncToBackend, vectorSearchFingerprint } from './autoSync';
 import { backend } from './backendAdapter';
@@ -113,66 +112,15 @@ it('omits client-only fields from both pull and successful-push hashes', () => {
     expect(repositoryPayloadHash(localRepositories)).toBe(repositoryPayloadHash(backendPayload));
   });
 
-  it('stripLocalRepositoryFields removes every client-only field (CodeRabbit push-hash fix)', () => {
-    const repo = createRepository(1, {
-      analysis_error: 'model unavailable',
-      has_fetched_releases: true,
-      last_release_fetch_time: '2026-08-01T00:00:00.000Z',
-      vector_indexed_at: '2026-08-01T00:00:00.000Z',
-      ai_summary: 'summary',
-    });
-
-    const stripped = stripLocalRepositoryFields([repo]);
-
-    // All client-only fields are gone
-    expect(stripped[0].analysis_error).toBeUndefined();
-    expect(stripped[0].has_fetched_releases).toBeUndefined();
-    expect(stripped[0].last_release_fetch_time).toBeUndefined();
-    expect(stripped[0].forks_count).toBeUndefined();
-    expect(stripped[0].forks).toBeUndefined();
-    // Backend-owned fields survive
-    expect(stripped[0].id).toBe(1);
-    expect(stripped[0].name).toBe('repo-1');
-    expect(stripped[0].stargazers_count).toBe(10);
-  });
-
-  it('stripLocalRepositoryFields hash matches the backend pull payload hash (CodeRabbit convergence)', () => {
-    // Model what the server actually returns: no forks_count/forks (not stored),
-    // no analysis_error / has_fetched_releases (client-only), but vector_indexed_at
-    // IS round-tripped (stored + returned by GET /api/repositories).
-    const backendPayload = [createRepository(1, {
-      forks_count: undefined,
-      forks: undefined,
-      vector_indexed_at: '2026-08-01T00:00:00.000Z',
-    })];
-    const localRepos = [createRepository(1, {
-      analysis_error: 'model unavailable',
-      has_fetched_releases: true,
-      vector_indexed_at: '2026-08-01T00:00:00.000Z',
-    })];
-
-    // After push, we hash stripLocalRepositoryFields(state.repositories) — the
-    // state has client-only fields injected by the merge. After pull, we hash
-    // the raw backend payload. These must be equal so the next poll skips the
-    // merge.
-    const pushHash = JSON.stringify(stripLocalRepositoryFields(localRepos));
-    const pullHash = JSON.stringify(backendPayload);
-
-    expect(pushHash).toBe(pullHash);
-  });
-
   it('push and pull fingerprints share the same projection even with analysis_error (CodeRabbit)', () => {
-    // analysis_error is client-only: the backend never stores it. The push side
-    // hashes the store (which may carry analysis_error) through
-    // stripLocalRepositoryFields; the pull side hashes the backend payload
-    // through repositoryPayloadHash (which delegates to the same projection).
-    // Both must yield the same hash so a repo with a local analysis_error
-    // doesn't re-trigger setRepositories forever.
+    // analysis_error is client-only: the backend never stores it. Both sides
+    // hash through repositoryPayloadHash using CLIENT_ONLY_REPOSITORY_FIELDS so
+    // a repo with a local analysis_error doesn't re-trigger setRepositories
+    // forever.
     const backendPayload = [createRepository(1, { forks_count: undefined, forks: undefined })];
     const localRepos = [createRepository(1, { analysis_error: 'model unavailable' })];
 
     expect(repositoryPayloadHash(localRepos)).toBe(repositoryPayloadHash(backendPayload));
-    expect(JSON.stringify(stripLocalRepositoryFields(localRepos))).toBe(JSON.stringify(backendPayload));
   });
 });
 
@@ -705,26 +653,20 @@ describe('releaseSubscriptions synchronization across merge and Docker backend (
 });
 
 describe('streaming sync digests (compact fixed-length fingerprints)', () => {
-  it('returns fixed-length hex digests under 64 chars and never invokes stripLocalRepositoryFields', () => {
-    const stripSpy = vi.spyOn(repositoryMerge, 'stripLocalRepositoryFields');
-    try {
-      const largePayload = Array.from({ length: 100 }, (_, i) =>
-        createRepository(i + 1, {
-          description: 'A'.repeat(200),
-          ai_summary: 'B'.repeat(200),
-          analysis_error: 'transient',
-          has_fetched_releases: true,
-        }),
-      );
+  it('returns fixed-length hex digests under 64 chars', () => {
+    const largePayload = Array.from({ length: 100 }, (_, i) =>
+      createRepository(i + 1, {
+        description: 'A'.repeat(200),
+        ai_summary: 'B'.repeat(200),
+        analysis_error: 'transient',
+        has_fetched_releases: true,
+      }),
+    );
 
-      const digest = repositoryPayloadHash(largePayload);
+    const digest = repositoryPayloadHash(largePayload);
 
-      expect(digest.length).toBeLessThanOrEqual(64);
-      expect(digest).toMatch(/^[0-9a-f]{16}$/);
-      expect(stripSpy).not.toHaveBeenCalled();
-    } finally {
-      stripSpy.mockRestore();
-    }
+    expect(digest.length).toBeLessThanOrEqual(64);
+    expect(digest).toMatch(/^[0-9a-f]{16}$/);
   });
 
   it('produces identical digests when any of the 11 CLIENT_ONLY_REPOSITORY_FIELDS are added', () => {

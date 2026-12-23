@@ -6,6 +6,7 @@ import {
   changedAssetIds,
   detectAssetPlatform,
   effectiveReleaseTime,
+  effectiveReleaseTimestamp,
   findReleasesWithChangedAssets,
   hasAssetsChanged,
   latestEffectiveRelease,
@@ -234,6 +235,48 @@ describe('effectiveReleaseTime', () => {
       ],
     });
     expect(effectiveReleaseTime(release)).toBe('2026-01-10T00:00:00.000Z');
+  });
+
+  it('preserves Invalid Date RangeError behavior for malformed published_at', () => {
+    expect(() => effectiveReleaseTime(makeRelease({ published_at: 'not-a-date' }))).toThrow(RangeError);
+  });
+});
+
+describe('effectiveReleaseTimestamp', () => {
+  const makeRelease = (overrides: Partial<Release> = {}): Release => ({
+    id: 1,
+    tag_name: 'v1',
+    name: 'Release 1',
+    body: null,
+    published_at: '2026-01-01T00:00:00.000Z',
+    html_url: 'https://github.com/owner/repo/releases/tag/v1',
+    assets: [],
+    repository: { id: 1, full_name: 'owner/repo', name: 'repo' },
+    ...overrides,
+  });
+
+  it('returns published_at timestamp when there are no newer assets', () => {
+    expect(effectiveReleaseTimestamp(makeRelease())).toBe(Date.parse('2026-01-01T00:00:00.000Z'));
+    expect(effectiveReleaseTimestamp(makeRelease({ assets: undefined }))).toBe(Date.parse('2026-01-01T00:00:00.000Z'));
+  });
+
+  it('returns the newest valid asset updated_at timestamp when newer than published_at', () => {
+    const release = makeRelease({
+      assets: [
+        makeAsset({ id: 1, updated_at: 'invalid-date' }),
+        makeAsset({ id: 2, updated_at: '2026-01-08T00:00:00.000Z' }),
+        makeAsset({ id: 3, updated_at: '2026-01-04T00:00:00.000Z' }),
+      ],
+    });
+    expect(effectiveReleaseTimestamp(release)).toBe(Date.parse('2026-01-08T00:00:00.000Z'));
+  });
+
+  it('returns NaN when published_at is invalid even if assets have valid updated_at', () => {
+    const release = makeRelease({
+      published_at: 'not-a-date',
+      assets: [makeAsset({ id: 1, updated_at: '2026-01-08T00:00:00.000Z' })],
+    });
+    expect(Number.isNaN(effectiveReleaseTimestamp(release))).toBe(true);
   });
 });
 

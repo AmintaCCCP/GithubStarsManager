@@ -19,6 +19,7 @@ import {
   DropdownMenuTrigger,
 } from './ui/dropdown-menu';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { useKeepAliveViewActive } from '../hooks/useKeepAliveViewActive';
 import { useSearchShortcuts } from '../hooks/useSearchShortcuts';
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import {
@@ -41,9 +42,10 @@ import {
   FolderGit2,
   Ellipsis,
 } from 'lucide-react';
-import { AssetFilter, Release, ReleaseSourceId, Repository } from '../types';
+import { AssetFilter, Release, ReleaseSourceId } from '../types';
 import { useReleaseTimelineActions } from '../features/releases/hooks/useReleaseTimelineActions';
 import { useAppStore } from '../store/useAppStore';
+import type { ReleaseTimelineRepository } from '../store/selectors';
 import { formatDistanceToNow } from 'date-fns';
 import { AssetFilterManager } from './AssetFilterManager';
 import { PRESET_FILTERS } from '../constants/presetFilters';
@@ -62,6 +64,7 @@ import {
 } from '../utils/releaseSources';
 import {
   effectiveReleaseTime,
+  effectiveReleaseTimestamp,
   latestEffectiveRelease,
   shouldShowAssetsUpdatedIndicator,
 } from '../utils/releaseAssets';
@@ -79,9 +82,141 @@ import {
 } from '../utils/assetCompatibility';
 import { getPlatformDisplayName } from './platformMeta';
 
+interface DownloadLinkItem {
+  name: string;
+  url: string;
+  size: number;
+  downloadCount: number;
+  isSourceCode?: boolean;
+  assetId?: number;
+  updatedAt?: string;
+  contentType?: string;
+}
+
+interface DerivedReleaseData {
+  allLinks: DownloadLinkItem[];
+  lowerLinkNames: string[];
+  lowerRealAssetNames: string[];
+  lowerRepoKey: string;
+  publishedTimestamp: number;
+  effectiveTimestamp: number;
+}
+
+const MARKDOWN_LINK_REGEX = /\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g;
+const DOWNLOAD_LINK_EXT_REGEX = /\.(exe|dmg|deb|rpm|apk|ipa|zip|tar\.gz|msi|pkg|appimage)$/i;
+const EMPTY_RELEASE_REPOSITORIES: ReleaseTimelineRepository[] = [];
+
+const derivedReleaseDataCache = new WeakMap<Release, DerivedReleaseData>();
+
+function getDerivedReleaseData(release: Release): DerivedReleaseData {
+  const cached = derivedReleaseDataCache.get(release);
+  if (cached) return cached;
+
+  const publishedTimestamp = Date.parse(release.published_at);
+  const effectiveTimestamp = effectiveReleaseTimestamp(release);
+  let cachedEffectiveTimeIso: string | undefined;
+  const getEffectiveTimeIso = (): string => {
+    if (cachedEffectiveTimeIso === undefined) {
+      cachedEffectiveTimeIso = Number.isNaN(effectiveTimestamp)
+        ? effectiveReleaseTime(release)
+        : new Date(effectiveTimestamp).toISOString();
+    }
+    return cachedEffectiveTimeIso;
+  };
+
+  const allLinks: DownloadLinkItem[] = [];
+  const seenUrls = new Set<string>();
+  const seenNames = new Set<string>();
+  const pushLink = (link: DownloadLinkItem) => {
+    allLinks.push(link);
+    seenUrls.add(link.url);
+    seenNames.add(link.name);
+  };
+
+  if (release.assets && release.assets.length > 0) {
+    for (const asset of release.assets) {
+      pushLink({
+        name: asset.name,
+        url: asset.browser_download_url,
+        size: asset.size,
+        downloadCount: asset.download_count,
+        assetId: asset.id,
+        updatedAt: asset.updated_at,
+        contentType: asset.content_type,
+      });
+    }
+  }
+
+  if (release.zipball_url) {
+    pushLink({
+      name: `Source code (${release.tag_name}.zip)`,
+      url: release.zipball_url,
+      size: 0,
+      downloadCount: 0,
+      isSourceCode: true,
+      // 源码归档没有独立的 updated_at：用 Release 有效时间做版本戳，
+      // 使 RPC 状态 key 随资源替换而变化，避免旧的"已发送 ✓"残留。
+      updatedAt: getEffectiveTimeIso(),
+    });
+  }
+
+  if (release.tarball_url) {
+    pushLink({
+      name: `Source code (${release.tag_name}.tar.gz)`,
+      url: release.tarball_url,
+      size: 0,
+      downloadCount: 0,
+      isSourceCode: true,
+      updatedAt: getEffectiveTimeIso(),
+    });
+  }
+
+  const bodyText = release.body || '';
+  if (bodyText) {
+    MARKDOWN_LINK_REGEX.lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = MARKDOWN_LINK_REGEX.exec(bodyText)) !== null) {
+      const [, name, url] = match;
+      if (
+        url.includes('/download/') ||
+        url.includes('/releases/') ||
+        name.toLowerCase().includes('download') ||
+        DOWNLOAD_LINK_EXT_REGEX.test(url)
+      ) {
+        if (!seenUrls.has(url) && !seenNames.has(name)) {
+          pushLink({
+            name,
+            url,
+            size: 0,
+            downloadCount: 0,
+            updatedAt: getEffectiveTimeIso(),
+          });
+        }
+      }
+    }
+  }
+
+  const lowerLinkNames = allLinks.map((link) =>
+    normalizeMatchedLinkName(link.name.toLowerCase(), link.isSourceCode === true),
+  );
+  const lowerRealAssetNames = (release.assets ?? []).map((asset) => asset.name.toLowerCase());
+  const lowerRepoKey = normalizeRepoKey(release.repository.full_name);
+
+  const derived: DerivedReleaseData = {
+    allLinks,
+    lowerLinkNames,
+    lowerRealAssetNames,
+    lowerRepoKey,
+    publishedTimestamp,
+    effectiveTimestamp,
+  };
+  derivedReleaseDataCache.set(release, derived);
+  return derived;
+}
+
 interface HintsCache {
   releases: Release[];
-  repositories: Repository[];
+  repositories: ReleaseTimelineRepository[];
   hints: Map<number, RepositoryHints>;
 }
 
@@ -92,7 +227,10 @@ interface SystemEvaluationCacheEntry {
   evaluation: CurrentSystemEvaluation;
 }
 
-function sameRepositoryMetadata(left: Repository, right: Repository): boolean {
+function sameRepositoryMetadata(
+  left: ReleaseTimelineRepository,
+  right: ReleaseTimelineRepository,
+): boolean {
   return left.id === right.id
     && left.description === right.description
     && left.language === right.language
@@ -102,7 +240,7 @@ function sameRepositoryMetadata(left: Repository, right: Repository): boolean {
 function hintsSourcesUnchanged(
   cache: HintsCache,
   releases: Release[],
-  repositories: Repository[],
+  repositories: ReleaseTimelineRepository[],
 ): boolean {
   if (cache.releases.length !== releases.length || cache.repositories.length !== repositories.length) {
     return false;
@@ -156,9 +294,11 @@ const ReleaseArtifactActionsScope: React.FC<{ children: React.ReactNode }> = ({ 
 };
 
 export const ReleaseTimeline: React.FC = () => {
+  const isViewActive = useKeepAliveViewActive();
+  const timelineActions = useReleaseTimelineActions({ isActive: isViewActive });
   const {
     releases,
-    repositories,
+    subscribedRepositories: selectedSubscribedRepositories,
     releaseSubscriptions,
     releaseSourceSettings,
     readReleases,
@@ -185,10 +325,14 @@ export const ReleaseTimeline: React.FC = () => {
     lastRefreshTime,
     isMarkingAllRead,
     handleRefresh,
+    handleCancelRefresh,
     handleMarkAllRead,
     handleUnsubscribeRelease,
     handleUnsubscribeReleaseSource,
-  } = useReleaseTimelineActions();
+  } = timelineActions;
+  const subscribedRepositories = selectedSubscribedRepositories
+    ?? (timelineActions as { repositories?: ReleaseTimelineRepository[] }).repositories
+    ?? EMPTY_RELEASE_REPOSITORIES;
   const setCurrentView = useAppStore((state) => state.setCurrentView);
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(20);
@@ -218,10 +362,10 @@ export const ReleaseTimeline: React.FC = () => {
   const expandedRepositories = releaseExpandedRepositories;
 
   const resolvedReleaseSources = useMemo(() => resolveReleaseSources({
-    repositories,
+    repositories: subscribedRepositories,
     releaseSubscriptions,
     releaseSourceSettings,
-  }), [repositories, releaseSubscriptions, releaseSourceSettings]);
+  }), [subscribedRepositories, releaseSubscriptions, releaseSourceSettings]);
   const activeReleaseRepoCount = resolvedReleaseSources.repositories.length;
 
   const filteredReleaseSourceEntries = useMemo(() => {
@@ -242,13 +386,10 @@ export const ReleaseTimeline: React.FC = () => {
   useEffect(() => {
     if (!releaseSourceRepoFilter) return;
     const sourceKey = normalizeRepoKey(releaseSourceRepoFilter);
-    const sourceStillAvailable = resolvedReleaseSources.entries.some(
-      entry => normalizeRepoKey(entry.repository.full_name) === sourceKey,
-    );
-    if (sourceStillAvailable) return;
+    if (resolvedReleaseSources.entryKeys.has(sourceKey)) return;
     setReleaseSourceRepoFilter(null);
     setCurrentPage(1);
-  }, [releaseSourceRepoFilter, resolvedReleaseSources.entries]);
+  }, [releaseSourceRepoFilter, resolvedReleaseSources.entryKeys]);
 
   // 解析激活的过滤器。预设过滤器可被编辑并持久化在 assetFilters 中，优先生效；
   // 常量表仅兜底状态里缺失的预设 id，避免编辑被旧常量绕过。
@@ -301,64 +442,6 @@ export const ReleaseTimeline: React.FC = () => {
     });
   }, []);
 
-  const getDownloadLinks = useCallback((release: Release) => {
-    const links: Array<{ name: string; url: string; size: number; downloadCount: number; isSourceCode?: boolean; assetId?: number; updatedAt?: string; contentType?: string }> = [];
-
-    if (release.assets && release.assets.length > 0) {
-      release.assets.forEach(asset => {
-        links.push({
-          name: asset.name,
-          url: asset.browser_download_url,
-          size: asset.size,
-          downloadCount: asset.download_count,
-          assetId: asset.id,
-          updatedAt: asset.updated_at,
-          contentType: asset.content_type,
-        });
-      });
-    }
-
-    if (release.zipball_url) {
-      links.push({
-        name: `Source code (${release.tag_name}.zip)`,
-        url: release.zipball_url,
-        size: 0,
-        downloadCount: 0,
-        isSourceCode: true,
-        // 源码归档没有独立的 updated_at：用 Release 有效时间做版本戳，
-        // 使 RPC 状态 key 随资源替换而变化，避免旧的"已发送 ✓"残留。
-        updatedAt: effectiveReleaseTime(release),
-      });
-    }
-
-    if (release.tarball_url) {
-      links.push({
-        name: `Source code (${release.tag_name}.tar.gz)`,
-        url: release.tarball_url,
-        size: 0,
-        downloadCount: 0,
-        isSourceCode: true,
-        updatedAt: effectiveReleaseTime(release),
-      });
-    }
-
-    const bodyText = release.body || '';
-    const downloadRegex = /\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g;
-    let match;
-    while ((match = downloadRegex.exec(bodyText)) !== null) {
-      const [, name, url] = match;
-      if (url.includes('/download/') || url.includes('/releases/') || 
-          name.toLowerCase().includes('download') ||
-          /\.(exe|dmg|deb|rpm|apk|ipa|zip|tar\.gz|msi|pkg|appimage)$/i.test(url)) {
-        if (!links.some(link => link.url === url || link.name === name)) {
-          links.push({ name, url, size: 0, downloadCount: 0, updatedAt: effectiveReleaseTime(release) });
-        }
-      }
-    }
-
-    return links;
-  }, []);
-
   const subscribedReleases = useMemo(() =>
     releases.filter(release =>
       releaseBelongsToResolvedSources(release, resolvedReleaseSources) &&
@@ -373,7 +456,7 @@ export const ReleaseTimeline: React.FC = () => {
   const hintsByReleaseId = useMemo(() => {
     if (!currentSystemActive) return new Map<number, RepositoryHints>();
     if (hintsCacheRef.current
-      && hintsSourcesUnchanged(hintsCacheRef.current, releases, repositories)) {
+      && hintsSourcesUnchanged(hintsCacheRef.current, releases, subscribedRepositories)) {
       return hintsCacheRef.current.hints;
     }
     const releasesByRepo = new Map<number, Release[]>();
@@ -388,10 +471,12 @@ export const ReleaseTimeline: React.FC = () => {
     for (const [repoId, list] of releasesByRepo) {
       releasesByRepo.set(repoId, [...list]
         .sort((left, right) =>
-          new Date(right.published_at).getTime() - new Date(left.published_at).getTime())
+          getDerivedReleaseData(right).publishedTimestamp - getDerivedReleaseData(left).publishedTimestamp)
         .slice(0, 11));
     }
-    const repositoriesById = new Map(repositories.map((repository) => [repository.id, repository]));
+    const repositoriesById = new Map(
+      subscribedRepositories.map((repository) => [repository.id, repository]),
+    );
     const hints = new Map<number, RepositoryHints>();
     for (const release of releases) {
       const repository = repositoriesById.get(release.repository.id);
@@ -411,9 +496,9 @@ export const ReleaseTimeline: React.FC = () => {
           : undefined,
       });
     }
-    hintsCacheRef.current = { releases, repositories, hints };
+    hintsCacheRef.current = { releases, repositories: subscribedRepositories, hints };
     return hints;
-  }, [currentSystemActive, releases, repositories]);
+  }, [currentSystemActive, releases, subscribedRepositories]);
 
   const systemEvaluations = useMemo(() => {
     const evaluations = new Map<number, CurrentSystemEvaluation>();
@@ -430,7 +515,7 @@ export const ReleaseTimeline: React.FC = () => {
         evaluations.set(release.id, cached.evaluation);
         continue;
       }
-      const allLinks = getDownloadLinks(release);
+      const { allLinks } = getDerivedReleaseData(release);
       const inputs: AssetLinkInput[] = allLinks.map((link, index) => ({
         index,
         name: link.name,
@@ -452,7 +537,7 @@ export const ReleaseTimeline: React.FC = () => {
       if (!evaluations.has(releaseId)) cache.delete(releaseId);
     }
     return evaluations;
-  }, [currentSystemActive, subscribedReleases, getDownloadLinks, device, hintsByReleaseId]);
+  }, [currentSystemActive, subscribedReleases, device, hintsByReleaseId]);
   const effectiveFilterIds = useMemo(
     () => selectedFilters.filter((filterId) =>
       isBuiltinFilterId(filterId)
@@ -505,7 +590,7 @@ export const ReleaseTimeline: React.FC = () => {
   const releaseCountByRepoName = useMemo(() => {
     const counts = new Map<string, number>();
     subscribedReleases.forEach((release) => {
-      const key = normalizeRepoKey(release.repository.full_name);
+      const key = getDerivedReleaseData(release).lowerRepoKey;
       counts.set(key, (counts.get(key) ?? 0) + 1);
     });
     return counts;
@@ -518,29 +603,22 @@ export const ReleaseTimeline: React.FC = () => {
   // 快照重建信号只看可见 release 的 ID 集合：markReleaseAsRead 会清除
   // “资产已更新”标识并生成新的 releases 数组，但 ID 集合不变——若直接依赖
   // releases，刚展开标记的条目会在“仅显示未读”下立即消失。
-  const subscribedReleaseKey = useMemo(() =>
-    releases
-      .filter(r =>
-        releaseBelongsToResolvedSources(r, resolvedReleaseSources) &&
-        (includePreRelease || !r.prerelease)
-      )
-      .map(r => r.id)
-      .join(','),
-  [releases, resolvedReleaseSources, includePreRelease]);
+  const subscribedReleaseKey = useMemo(
+    () => subscribedReleases.map(r => r.id).join(','),
+    [subscribedReleases],
+  );
   useEffect(() => {
     const state = useAppStore.getState();
     const ids = new Set<number>();
-    releases.forEach(r => {
-      if (releaseBelongsToResolvedSources(r, resolvedReleaseSources) &&
-          (includePreRelease || !r.prerelease) &&
-          !state.readReleases.has(r.id)) {
+    subscribedReleases.forEach(r => {
+      if (!state.readReleases.has(r.id)) {
         ids.add(r.id);
       }
     });
     unreadSnapshotRef.current = ids;
     setSnapshotVersion(v => v + 1);
     // 重建时机由 subscribedReleaseKey/releaseShowMode/releaseLatestMode 决定，
-    // 见上方说明；此处刻意不依赖 releases/resolvedReleaseSources 本身。
+    // 见上方说明；此处刻意不依赖 subscribedReleases 本身。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subscribedReleaseKey, releaseShowMode, releaseLatestMode]);
 
@@ -555,21 +633,25 @@ export const ReleaseTimeline: React.FC = () => {
   // 源码归档伪资产的自动生成后缀由 normalizeMatchedLinkName 剥掉：否则 `zip` /
   // `tar.gz` 会命中每个 Release 上都存在的伪资产，过滤器变相匹配所有 Release。
   const releasesWithLinks = useMemo(() => {
+    const activeRegularFilters = regularFilterIds
+      .map(filterId => resolveActiveFilter(filterId))
+      .filter((active): active is NonNullable<typeof active> => !!active);
+    const hasFilters = effectiveFilterIds.length > 0;
+
     return subscribedReleases.map(release => {
-      const allLinks = getDownloadLinks(release);
-      const lowerLinkNames = allLinks.map(link =>
-        normalizeMatchedLinkName(link.name.toLowerCase(), link.isSourceCode === true)
-      );
-      const lowerRealAssetNames = (release.assets ?? []).map(asset => asset.name.toLowerCase());
-      const lowerRepoKey = normalizeRepoKey(release.repository.full_name);
+      const {
+        allLinks,
+        lowerLinkNames,
+        lowerRealAssetNames,
+        lowerRepoKey,
+        publishedTimestamp,
+      } = getDerivedReleaseData(release);
       // 每个已启用过滤器只求值一次：Release 级取 OR，资产索引取并集
       // （未命中本 Release 的过滤器不贡献任何资产）
-      const evaluations = regularFilterIds
-        .map(filterId => resolveActiveFilter(filterId))
-        .filter((active): active is NonNullable<typeof active> => !!active)
-        .map(active => evaluateAssetFilter(active, lowerRepoKey, lowerLinkNames, lowerRealAssetNames));
+      const evaluations = activeRegularFilters.map(active =>
+        evaluateAssetFilter(active, lowerRepoKey, lowerLinkNames, lowerRealAssetNames),
+      );
       const systemEvaluation = systemEvaluations.get(release.id);
-      const hasFilters = effectiveFilterIds.length > 0;
       const matchesFilters = !hasFilters
         || evaluations.some(({ matchesRelease }) => matchesRelease)
         || (currentSystemActive && systemEvaluation?.matchesRelease === true);
@@ -602,6 +684,8 @@ export const ReleaseTimeline: React.FC = () => {
         release,
         allLinks,
         assetBadges,
+        lowerRepoKey,
+        publishedTimestamp,
         // 无已启用过滤器时不做资产级裁剪，并复用同一数组引用，
         // 避免卡片把「未裁剪」误判成「被过滤后仍显示全部」
         matchedLinks: !hasFilters
@@ -612,7 +696,6 @@ export const ReleaseTimeline: React.FC = () => {
     });
   }, [
     subscribedReleases,
-    getDownloadLinks,
     effectiveFilterIds,
     regularFilterIds,
     resolveActiveFilter,
@@ -622,12 +705,12 @@ export const ReleaseTimeline: React.FC = () => {
 
   const preUnreadFilteredReleases = useMemo(() => {
     let filtered = releasesWithLinks;
+    let isCloned = false;
 
     if (releaseSourceRepoFilter) {
       const sourceKey = normalizeRepoKey(releaseSourceRepoFilter);
-      filtered = filtered.filter(({ release }) =>
-        normalizeRepoKey(release.repository.full_name) === sourceKey
-      );
+      filtered = filtered.filter(({ lowerRepoKey }) => lowerRepoKey === sourceKey);
+      isCloned = true;
     }
 
     // 搜索过滤
@@ -640,6 +723,7 @@ export const ReleaseTimeline: React.FC = () => {
         (release.name || '').toLowerCase().includes(query) ||
         (release.body || '').toLowerCase().includes(query)
       );
+      isCloned = true;
     }
 
     // 资产类型过滤 - 只显示命中任一已启用过滤器的 release（仓库排除 → 仓库包含
@@ -647,12 +731,12 @@ export const ReleaseTimeline: React.FC = () => {
     // 未命中的资产由卡片《显示全部》按钮按需展开（allLinks 一并透传给卡片）
     if (effectiveFilterIds.length > 0) {
       filtered = filtered.filter(({ matchesFilters }) => matchesFilters);
+      isCloned = true;
     }
 
-    return filtered
-      .sort((a, b) =>
-        new Date(b.release.published_at).getTime() - new Date(a.release.published_at).getTime()
-      )
+    const sorted = isCloned ? filtered : [...filtered];
+    return sorted
+      .sort((a, b) => b.publishedTimestamp - a.publishedTimestamp)
       .map(({ release, allLinks, matchedLinks, assetBadges }) => ({
         release,
         displayLinks: matchedLinks,
@@ -704,43 +788,48 @@ export const ReleaseTimeline: React.FC = () => {
       repository: Release['repository'];
       releases: typeof filteredReleases;
       latestRelease: Release;
+      latestPublishedTimestamp: number;
     }>();
 
     filteredReleases.forEach(({ release, displayLinks, allLinks, assetBadges }) => {
       const repoId = release.repository.id;
+      const publishedTimestamp = getDerivedReleaseData(release).publishedTimestamp;
       if (!groups.has(repoId)) {
         groups.set(repoId, {
           repository: release.repository,
           releases: [],
           latestRelease: release,
+          latestPublishedTimestamp: publishedTimestamp,
         });
       }
       const group = groups.get(repoId)!;
       group.releases.push({ release, displayLinks, allLinks, assetBadges });
       // 更新最新发布
-      if (new Date(release.published_at) > new Date(group.latestRelease.published_at)) {
+      if (publishedTimestamp > group.latestPublishedTimestamp) {
         group.latestRelease = release;
+        group.latestPublishedTimestamp = publishedTimestamp;
       }
     });
 
     // 仓库容器的更新时间应覆盖所有可见 Release 的发布时间和资产更新时间。
     // latestRelease 仍用于展示“最新版本”标签，避免改变版本标签的语义。
     return Array.from(groups.values())
-      .map(group => ({
-        ...group,
-        latestUpdatedRelease: latestEffectiveRelease(
+      .map(group => {
+        const latestUpdatedRelease = latestEffectiveRelease(
           group.releases.map(({ release }) => release),
-        ),
-      }))
-      .sort((a, b) => {
-        const aTime = a.latestUpdatedRelease
-          ? new Date(effectiveReleaseTime(a.latestUpdatedRelease)).getTime()
+        );
+        const rawEffectiveTimestamp = latestUpdatedRelease
+          ? getDerivedReleaseData(latestUpdatedRelease).effectiveTimestamp
           : -Infinity;
-        const bTime = b.latestUpdatedRelease
-          ? new Date(effectiveReleaseTime(b.latestUpdatedRelease)).getTime()
-          : -Infinity;
-        return bTime - aTime;
-      });
+        return {
+          repository: group.repository,
+          releases: group.releases,
+          latestRelease: group.latestRelease,
+          latestUpdatedRelease,
+          latestEffectiveTimestamp: Number.isNaN(rawEffectiveTimestamp) ? -Infinity : rawEffectiveTimestamp,
+        };
+      })
+      .sort((a, b) => b.latestEffectiveTimestamp - a.latestEffectiveTimestamp);
   }, [filteredReleases, viewMode]);
 
   // 根据视图模式计算分页
@@ -928,15 +1017,28 @@ export const ReleaseTimeline: React.FC = () => {
         />
       </label>
       {activeReleaseRepoCount > 0 && (
-        <Button
-          variant="primary"
-          onClick={handleRefresh}
-          disabled={releaseIsRefreshing}
-          className="gap-1.5"
-        >
-          <RefreshCw className={`size-3.5 ${releaseIsRefreshing ? 'animate-spin' : ''}`} />
-          <span>{releaseIsRefreshing ? t('releaseTimeline.refreshing') : t('releaseTimeline.refresh')}</span>
-        </Button>
+        <div className="flex items-center gap-1.5">
+          <Button
+            variant="primary"
+            onClick={handleRefresh}
+            disabled={releaseIsRefreshing}
+            className="gap-1.5"
+          >
+            <RefreshCw className={`size-3.5 ${releaseIsRefreshing ? 'animate-spin' : ''}`} />
+            <span>{releaseIsRefreshing ? t('releaseTimeline.refreshing') : t('releaseTimeline.refresh')}</span>
+          </Button>
+          {releaseIsRefreshing && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleCancelRefresh}
+              className="gap-1.5"
+            >
+              <X className="size-3.5" aria-hidden="true" />
+              <span>{t('common:githubStatus.cancel')}</span>
+            </Button>
+          )}
+        </div>
       )}
     </div>
   );
@@ -1212,12 +1314,14 @@ export const ReleaseTimeline: React.FC = () => {
         </section>
 
         <section className="app-side-section app-release-asset-filters" aria-label={t('app:assetFilterManager.filters')}>
-          <AssetFilterManager
-            selectedFilters={selectedFilters}
-            onFilterToggle={handleFilterToggle}
-            onClearFilters={handleClearFilters}
-            currentSystemFilter={currentSystemFilter}
-          />
+          {isViewActive && (
+            <AssetFilterManager
+              selectedFilters={selectedFilters}
+              onFilterToggle={handleFilterToggle}
+              onClearFilters={handleClearFilters}
+              currentSystemFilter={currentSystemFilter}
+            />
+          )}
         </section>
 
         <section className="app-side-section" aria-label={t('releaseTimeline.sources')}>
@@ -1546,6 +1650,43 @@ export const ReleaseTimeline: React.FC = () => {
     );
   }
 
+  const renderReleaseCard = ({
+    release,
+    displayLinks,
+    allLinks,
+    assetBadges,
+  }: (typeof filteredReleases)[number]) => {
+    const isUnread = isReleaseUnread(release.id);
+    const isAssetsExpanded = expandedAssets.has(release.id);
+    const isReleaseNotesExpanded = expandedReleaseNotes.has(release.id);
+    const isFullContent = fullContentReleases.has(release.id);
+    const truncatedBody = releasesTruncatedBody.get(release.id) || release.body || '';
+
+    return (
+      <ReleaseCard
+        key={release.id}
+        release={release}
+        downloadLinks={displayLinks}
+        allDownloadLinks={allLinks}
+        assetBadges={assetBadges}
+        currentPlatform={device.platform ?? undefined}
+        isUnread={isUnread}
+        isAssetsExpanded={isAssetsExpanded}
+        isReleaseNotesExpanded={isReleaseNotesExpanded}
+        isFullContent={isFullContent}
+        truncatedBody={truncatedBody}
+        onToggleAssets={toggleAssets}
+        onToggleReleaseNotes={toggleReleaseNotes}
+        onToggleFullContent={toggleFullContent}
+        onUnsubscribe={handleUnsubscribeRelease}
+        onMarkAsRead={markReleaseAsRead}
+        onMarkAssetAsRead={markAssetAsRead}
+        language={language}
+        formatFileSize={formatFileSize}
+      />
+    );
+  };
+
   return (
     <>
       <div className="route-workspace">
@@ -1699,37 +1840,7 @@ export const ReleaseTimeline: React.FC = () => {
           </div>
         ) : viewMode === 'timeline' ? (
           // 按日期排序视图
-          paginatedReleases.map(({ release, displayLinks, allLinks, assetBadges }) => {
-            const isUnread = isReleaseUnread(release.id);
-            const isAssetsExpanded = expandedAssets.has(release.id);
-            const isReleaseNotesExpanded = expandedReleaseNotes.has(release.id);
-            const isFullContent = fullContentReleases.has(release.id);
-            const truncatedBody = releasesTruncatedBody.get(release.id) || release.body || '';
-
-            return (
-              <ReleaseCard
-                key={release.id}
-                release={release}
-                downloadLinks={displayLinks}
-                allDownloadLinks={allLinks}
-                assetBadges={assetBadges}
-                currentPlatform={device.platform ?? undefined}
-                isUnread={isUnread}
-                isAssetsExpanded={isAssetsExpanded}
-                isReleaseNotesExpanded={isReleaseNotesExpanded}
-                isFullContent={isFullContent}
-                truncatedBody={truncatedBody}
-                onToggleAssets={toggleAssets}
-                onToggleReleaseNotes={toggleReleaseNotes}
-                onToggleFullContent={toggleFullContent}
-                onUnsubscribe={handleUnsubscribeRelease}
-                onMarkAsRead={markReleaseAsRead}
-                onMarkAssetAsRead={markAssetAsRead}
-                language={language}
-                formatFileSize={formatFileSize}
-              />
-            );
-          })
+          paginatedReleases.map(renderReleaseCard)
         ) : (
           // 仓库分类视图
           paginatedRepositoryGroups.map(({ repository, releases, latestRelease, latestUpdatedRelease }) => {
@@ -1806,37 +1917,7 @@ export const ReleaseTimeline: React.FC = () => {
                   {isExpanded && (
                     <div className="border-t border-subtle bg-sunken/60">
                       <div className="p-2 space-y-2">
-                        {releases.map(({ release, displayLinks, allLinks, assetBadges }) => {
-                          const isUnread = isReleaseUnread(release.id);
-                          const isAssetsExpanded = expandedAssets.has(release.id);
-                          const isReleaseNotesExpanded = expandedReleaseNotes.has(release.id);
-                          const isFullContent = fullContentReleases.has(release.id);
-                          const truncatedBody = releasesTruncatedBody.get(release.id) || release.body || '';
-
-                          return (
-                            <ReleaseCard
-                              key={release.id}
-                              release={release}
-                              downloadLinks={displayLinks}
-                              allDownloadLinks={allLinks}
-                              assetBadges={assetBadges}
-                              currentPlatform={device.platform ?? undefined}
-                              isUnread={isUnread}
-                              isAssetsExpanded={isAssetsExpanded}
-                              isReleaseNotesExpanded={isReleaseNotesExpanded}
-                              isFullContent={isFullContent}
-                              truncatedBody={truncatedBody}
-                              onToggleAssets={toggleAssets}
-                              onToggleReleaseNotes={toggleReleaseNotes}
-                              onToggleFullContent={toggleFullContent}
-                              onUnsubscribe={handleUnsubscribeRelease}
-                              onMarkAsRead={markReleaseAsRead}
-                              onMarkAssetAsRead={markAssetAsRead}
-                              language={language}
-                              formatFileSize={formatFileSize}
-                            />
-                          );
-                        })}
+                        {releases.map(renderReleaseCard)}
                       </div>
                     </div>
                   )}

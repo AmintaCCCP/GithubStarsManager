@@ -4,7 +4,7 @@ import type { AppLanguage } from '../i18n/languages';
 import { Button } from './ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import React, { useEffect, useState, useCallback, useRef, useMemo } from 'react';
-import { X, LoaderCircle, CircleAlert, FileText, ExternalLink, List, Type, ArrowUp, Languages, Eye } from 'lucide-react';
+import { X, LoaderCircle, CircleAlert, FileText, ExternalLink, List, Type, ArrowUp, Languages, Eye, Star, Bot, PenLine, PackageOpen, MessageSquareText } from 'lucide-react';
 import BilingualMarkdownRenderer, { DisplayMode, BilingualMarkdownRendererHandle, TranslationStatus } from './BilingualMarkdownRenderer';
 import { stripMarkdownFormatting } from '../utils/markdownUtils';
 import { Repository } from '../types';
@@ -15,7 +15,10 @@ import { useKeepAliveViewActive } from '../hooks/useKeepAliveViewActive';
 import { buildReadmeVariants, DEFAULT_README_VARIANT, type ReadmeVariant } from '../utils/readmeVariants';
 import { isAbortError } from '../utils/abortUtils';
 import { toUserFacingError } from '../utils/userFacingError';
+import type { AIConfigStatus } from '../utils/configGuards';
+import { AISetupIndicatorDot, AISetupPopover } from './AISetupPopover';
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import { Avatar } from './ui/avatar';
 import { DocumentSkeleton } from './ui/skeleton';
 
@@ -25,11 +28,25 @@ interface TocItem {
   level: number;
 }
 
+export interface ReadmeModalWorkspaceActions {
+  isStarred?: boolean;
+  isArchived?: boolean;
+  isUnstarring?: boolean;
+  onUnstar?: () => void;
+  isAnalyzing?: boolean;
+  aiConfigStatus?: AIConfigStatus;
+  onAnalyze?: () => void;
+  onEdit?: () => void;
+  onViewReleases?: () => void;
+  onAskAI?: () => void;
+}
+
 interface ReadmeModalProps {
   isOpen: boolean;
   onClose: () => void;
   onCloseAutoFocus?: () => void;
   repository: Pick<Repository, 'full_name' | 'html_url' | 'owner' | 'default_branch'> | null;
+  workspaceActions?: ReadmeModalWorkspaceActions;
 }
 
 const FONT_SIZES = [
@@ -56,8 +73,10 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
   isOpen,
   onClose,
   onCloseAutoFocus,
-  repository
+  repository,
+  workspaceActions,
 }) => {
+  const repoT = useT('repositories');
   const { language, setReadmeModalOpen } = useAppStore(useShallow((state) => ({
     language: state.language,
     setReadmeModalOpen: state.setReadmeModalOpen,
@@ -573,6 +592,124 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
               </div>
             </div>
             <div className="flex max-w-full flex-wrap items-center justify-end gap-1">
+              {workspaceActions && (
+                <div
+                  className="flex flex-wrap items-center gap-1"
+                  data-testid="readme-workspace-actions"
+                >
+                  {workspaceActions.onUnstar && (
+                    workspaceActions.isArchived ? (
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <span className="inline-flex shrink-0">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled
+                              aria-label={repoT('repositoryCard.archived-unstar-disabled-hint')}
+                              className="h-control gap-1.5 rounded-md px-2 text-label-sm text-secondary"
+                            >
+                              <Star className="size-3.5 fill-current" aria-hidden="true" />
+                              <span className="hidden md:inline">{repoT('readmeModal.starred')}</span>
+                            </Button>
+                          </span>
+                        </TooltipTrigger>
+                        <TooltipContent side="bottom">
+                          {repoT('repositoryCard.archived-unstar-disabled-hint')}
+                        </TooltipContent>
+                      </Tooltip>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={workspaceActions.isUnstarring}
+                        onClick={workspaceActions.onUnstar}
+                        title={repoT('readmeModal.unstar')}
+                        className="h-control gap-1.5 rounded-md px-2 text-label-sm text-secondary hover:text-destructive"
+                      >
+                        <Star className={`size-3.5 ${workspaceActions.isStarred !== false ? 'fill-current text-status-amber' : ''} ${workspaceActions.isUnstarring ? 'animate-pulse' : ''}`} aria-hidden="true" />
+                        <span className="hidden md:inline">{repoT('readmeModal.starred')}</span>
+                      </Button>
+                    )
+                  )}
+
+                  {workspaceActions.onAnalyze && (
+                    workspaceActions.aiConfigStatus && !workspaceActions.aiConfigStatus.isConfigured ? (
+                      <AISetupPopover reason={workspaceActions.aiConfigStatus.reason} align="end">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-control gap-1.5 rounded-md px-2 text-label-sm text-secondary hover:text-foreground"
+                        >
+                          <Bot className="size-3.5" aria-hidden="true" />
+                          <span className="hidden md:inline">{repoT('readmeModal.ai-analyze')}</span>
+                          <AISetupIndicatorDot />
+                        </Button>
+                      </AISetupPopover>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={workspaceActions.isAnalyzing}
+                        onClick={workspaceActions.onAnalyze}
+                        className="h-control gap-1.5 rounded-md px-2 text-label-sm text-secondary hover:text-foreground"
+                      >
+                        {workspaceActions.isAnalyzing ? (
+                          <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Bot className="size-3.5" aria-hidden="true" />
+                        )}
+                        <span className="hidden md:inline">{repoT('readmeModal.ai-analyze')}</span>
+                      </Button>
+                    )
+                  )}
+
+                  {workspaceActions.onEdit && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={workspaceActions.onEdit}
+                      className="h-control gap-1.5 rounded-md px-2 text-label-sm text-secondary hover:text-foreground"
+                    >
+                      <PenLine className="size-3.5" aria-hidden="true" />
+                      <span className="hidden md:inline">{repoT('readmeModal.edit')}</span>
+                    </Button>
+                  )}
+
+                  {workspaceActions.onViewReleases && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={workspaceActions.onViewReleases}
+                      className="h-control gap-1.5 rounded-md px-2 text-label-sm text-secondary hover:text-foreground"
+                    >
+                      <PackageOpen className="size-3.5" aria-hidden="true" />
+                      <span className="hidden md:inline">{repoT('readmeModal.releases')}</span>
+                    </Button>
+                  )}
+
+                  {workspaceActions.onAskAI && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={workspaceActions.onAskAI}
+                      className="h-control gap-1.5 rounded-md px-2 text-label-sm text-secondary hover:text-foreground"
+                    >
+                      <MessageSquareText className="size-3.5" aria-hidden="true" />
+                      <span className="hidden md:inline">{repoT('readmeModal.ask-ai')}</span>
+                    </Button>
+                  )}
+
+                  <div className="mx-1 hidden h-5 w-px bg-separator sm:block" aria-hidden="true" />
+                </div>
+              )}
               {readmeVariants.length > 1 && (
                 <Select value={selectedReadmeKey} onValueChange={handleReadmeVariantChange} disabled={loading || variantsLoading}>
                   <SelectTrigger className="h-control w-auto min-w-[7rem] max-w-[220px] rounded-md px-2 text-label" title={t('readmeModal.switch-readme-language')} aria-label={t('readmeModal.switch-readme-language')}><SelectValue /></SelectTrigger>

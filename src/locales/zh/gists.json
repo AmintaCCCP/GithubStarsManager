@@ -54,7 +54,12 @@
     "file-content-required": "文件内容不能为空",
     "failed-to-create-gist": "创建 Gist 失败",
     "failed-to-update-gist": "更新 Gist 失败",
-    "retry": "重试"
+    "retry": "重试",
+    "loading-gist-content": "正在加载 Gist 内容…",
+    "failed-to-load-gist": "加载最新 Gist 内容失败",
+    "synced-latest-notice": "已同步 GitHub 最新版本，保存时仅提交修改过的文件。",
+    "file-too-large-readonly": "此文件（{{size}}）超过 2 MB 编辑器限制，已锁定为只读，保存时不会修改此文件。",
+    "file-load-failed-readonly": "未能加载此文件的完整内容（{{size}}），已锁定为只读，避免保存时被意外覆盖。"
   },
   "gistView": {
     "library-label": "Gist 库",

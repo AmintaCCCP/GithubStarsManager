@@ -54,7 +54,12 @@
     "file-content-required": "ファイル内容を入力してください",
     "failed-to-create-gist": "Gist の作成に失敗しました",
     "failed-to-update-gist": "Gist の更新に失敗しました",
-    "retry": "再試行"
+    "retry": "再試行",
+    "loading-gist-content": "Gist の内容を読み込み中…",
+    "failed-to-load-gist": "最新の Gist 内容の読み込みに失敗しました",
+    "synced-latest-notice": "最新の GitHub リビジョンと同期しました。変更されたファイルのみが保存されます。",
+    "file-too-large-readonly": "このファイル（{{size}}）は 2 MB のエディター上限を超えているため読み取り専用でロックされています。保存しても変更されません。",
+    "file-load-failed-readonly": "このファイル（{{size}}）の完全な内容を読み込めませんでした。保存時に上書きされないよう読み取り専用でロックされています。"
   },
   "gistView": {
     "gist-access-requires-the-gist-scope": "Gist にアクセスするには Gist 権限が必要です",

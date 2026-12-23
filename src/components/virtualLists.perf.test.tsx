@@ -1,7 +1,8 @@
-import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import React, { Profiler } from 'react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DialogProvider } from '../hooks/useDialog';
+import { KeepAliveViewActiveContext } from '../hooks/useKeepAliveViewActive';
 import { TooltipProvider } from './ui/tooltip';
 import { RepositoryList } from './RepositoryList';
 import { GistView } from './GistView';
@@ -144,9 +145,9 @@ describe('Virtual list & shared observer performance regressions', () => {
   it('bounds mounted RepositoryCard nodes, DOM size, MutationObservers, and showAISummary toggle latency for 500 repos', () => {
     const repos = createRepositories(500);
 
-    const { container, unmount } = render(
+    const { container, rerender, unmount } = render(
       <Wrapper>
-        <RepositoryList repositories={repos} selectedCategory="all" />
+        <RepositoryList repositories={repos} selectedCategory="all" showAISummary />
       </Wrapper>,
     );
 
@@ -163,14 +164,19 @@ describe('Virtual list & shared observer performance regressions', () => {
     expect(activeMutationObservers).toBeLessThanOrEqual(1);
 
     // Verify toggling showAISummary updates mounted cards cleanly without mounting off-screen cards
-    const originalRadio = screen.getByText('原始描述');
-    const aiRadio = screen.getByText('AI分析内容');
-
-    fireEvent.click(originalRadio);
+    rerender(
+      <Wrapper>
+        <RepositoryList repositories={repos} selectedCategory="all" showAISummary={false} />
+      </Wrapper>,
+    );
     expect(grid!.querySelectorAll('.repository-card').length).toBeLessThanOrEqual(40);
     expect(grid!.textContent).toContain('Original description for repository 1');
 
-    fireEvent.click(aiRadio);
+    rerender(
+      <Wrapper>
+        <RepositoryList repositories={repos} selectedCategory="all" showAISummary />
+      </Wrapper>,
+    );
     expect(grid!.querySelectorAll('.repository-card').length).toBeLessThanOrEqual(40);
     expect(grid!.textContent).toContain('AI generated summary for repository 1');
 
@@ -256,5 +262,157 @@ describe('Virtual list & shared observer performance regressions', () => {
     expect(gistList!.querySelectorAll('article.app-list-row').length).toBeLessThanOrEqual(25);
 
     getGistTitleSpy.mockRestore();
+  });
+
+  it('triggers 0 scroll rerenders in hidden RepositoryList and restores visible items when reactivated', () => {
+    const originalScrollYDescriptor = Object.getOwnPropertyDescriptor(window, 'scrollY');
+    let currentScrollY = 0;
+    Object.defineProperty(window, 'scrollY', {
+      configurable: true,
+      get: () => currentScrollY,
+    });
+
+    try {
+      const repos = createRepositories(500);
+      const onRender = vi.fn();
+
+      const { container, rerender } = render(
+        <Wrapper>
+          <KeepAliveViewActiveContext.Provider value={true}>
+            <Profiler id="repo-list-keepalive" onRender={onRender}>
+              <RepositoryList repositories={repos} selectedCategory="all" />
+            </Profiler>
+          </KeepAliveViewActiveContext.Provider>
+        </Wrapper>,
+      );
+
+      expect(container.querySelectorAll('.repository-card').length).toBeGreaterThan(0);
+
+      // Hide view via KeepAliveViewActiveContext
+      rerender(
+        <Wrapper>
+          <KeepAliveViewActiveContext.Provider value={false}>
+            <Profiler id="repo-list-keepalive" onRender={onRender}>
+              <RepositoryList repositories={repos} selectedCategory="all" />
+            </Profiler>
+          </KeepAliveViewActiveContext.Provider>
+        </Wrapper>,
+      );
+
+      onRender.mockClear();
+
+      // Dispatch 50 window scroll events while hidden
+      act(() => {
+        for (let i = 1; i <= 50; i += 1) {
+          currentScrollY = i * 100;
+          window.dispatchEvent(new Event('scroll'));
+        }
+      });
+
+      expect(onRender).toHaveBeenCalledTimes(0);
+
+      // Reactivate view at a restored scroll offset
+      currentScrollY = 1200;
+      rerender(
+        <Wrapper>
+          <KeepAliveViewActiveContext.Provider value={true}>
+            <Profiler id="repo-list-keepalive" onRender={onRender}>
+              <RepositoryList repositories={repos} selectedCategory="all" />
+            </Profiler>
+          </KeepAliveViewActiveContext.Provider>
+        </Wrapper>,
+      );
+
+      const restoredCards = container.querySelectorAll('.repository-card').length;
+      expect(restoredCards).toBeGreaterThan(0);
+      expect(restoredCards).toBeLessThanOrEqual(40);
+    } finally {
+      if (originalScrollYDescriptor) {
+        Object.defineProperty(window, 'scrollY', originalScrollYDescriptor);
+      } else {
+        delete (window as unknown as { scrollY?: number }).scrollY;
+      }
+    }
+  });
+
+  it('triggers 0 scroll rerenders in hidden GistView and restores visible items when reactivated', () => {
+    const originalScrollYDescriptor = Object.getOwnPropertyDescriptor(window, 'scrollY');
+    let currentScrollY = 0;
+    Object.defineProperty(window, 'scrollY', {
+      configurable: true,
+      get: () => currentScrollY,
+    });
+
+    const getGistTitleSpy = vi.spyOn(gistUtils, 'getGistTitle');
+
+    try {
+      const gists = createGists(200);
+      useAppStore.setState({
+        gists,
+        gistSearchResults: gists,
+      });
+
+      const onRender = vi.fn();
+
+      const { container, rerender } = render(
+        <Wrapper>
+          <KeepAliveViewActiveContext.Provider value={true}>
+            <Profiler id="gist-view-keepalive" onRender={onRender}>
+              <GistView />
+            </Profiler>
+          </KeepAliveViewActiveContext.Provider>
+        </Wrapper>,
+      );
+
+      expect(container.querySelectorAll('article.app-list-row').length).toBeGreaterThan(0);
+
+      // Hide view via KeepAliveViewActiveContext
+      rerender(
+        <Wrapper>
+          <KeepAliveViewActiveContext.Provider value={false}>
+            <Profiler id="gist-view-keepalive" onRender={onRender}>
+              <GistView />
+            </Profiler>
+          </KeepAliveViewActiveContext.Provider>
+        </Wrapper>,
+      );
+
+      onRender.mockClear();
+      getGistTitleSpy.mockClear();
+
+      // Dispatch 50 window scroll events while hidden
+      act(() => {
+        for (let i = 1; i <= 50; i += 1) {
+          currentScrollY = i * 100;
+          window.dispatchEvent(new Event('scroll'));
+        }
+      });
+
+      expect(onRender).toHaveBeenCalledTimes(0);
+      expect(getGistTitleSpy).toHaveBeenCalledTimes(0);
+
+      // Reactivate view at a restored scroll offset
+      currentScrollY = 800;
+      rerender(
+        <Wrapper>
+          <KeepAliveViewActiveContext.Provider value={true}>
+            <Profiler id="gist-view-keepalive" onRender={onRender}>
+              <GistView />
+            </Profiler>
+          </KeepAliveViewActiveContext.Provider>
+        </Wrapper>,
+      );
+
+      const restoredCards = container.querySelectorAll('article.app-list-row').length;
+      expect(restoredCards).toBeGreaterThan(0);
+      expect(restoredCards).toBeLessThanOrEqual(25);
+    } finally {
+      getGistTitleSpy.mockRestore();
+      if (originalScrollYDescriptor) {
+        Object.defineProperty(window, 'scrollY', originalScrollYDescriptor);
+      } else {
+        delete (window as unknown as { scrollY?: number }).scrollY;
+      }
+    }
   });
 });

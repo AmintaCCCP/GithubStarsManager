@@ -1,40 +1,44 @@
-
-
-
-
 import { useT } from '../i18n/useT';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import { Textarea } from './ui/textarea';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
 import { Checkbox } from './ui/checkbox';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, Plus, Trash2 } from 'lucide-react';
+import { DocumentSkeleton } from './ui/skeleton';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CheckCircle2, CircleAlert, Plus, RefreshCw, Trash2, TriangleAlert } from 'lucide-react';
 import { Modal } from './Modal';
-import type { Gist } from '../types';
+import type { Gist, GistFile } from '../types';
 import type { GistCreateInput, GistSubmitResult, GistUpdateInput } from '../features/gists/hooks/useGistActions';
 import { createSecureId } from '../utils/cryptoRandom';
+import { isAbortError, useUserFacingError } from '../utils/userFacingError';
+
+/** Safe in-browser edit size limit (2 MB) to avoid freezing the editor on huge truncated files. */
+export const MAX_EDITABLE_GIST_FILE_BYTES = 2 * 1024 * 1024;
 
 interface EditableFile {
   id: string;
   originalFilename?: string;
+  originalContent?: string;
   filename: string;
   content: string;
   deleted?: boolean;
+  rawUrl?: string;
+  size?: number;
+  lockedReason?: 'fetch_failed' | 'too_large';
+  lockedError?: string;
+  isRetryingRaw?: boolean;
 }
 
-interface GistEditorModalProps {
+export interface GistEditorModalProps {
   gist: Gist | null;
   isOpen: boolean;
   onClose: () => void;
   onSubmit: (input: GistCreateInput | GistUpdateInput) => Promise<GistSubmitResult>;
+  loadGistDetail?: (gist: Gist, signal: AbortSignal) => Promise<Gist>;
+  fetchGistFileRaw?: (rawUrl: string, signal: AbortSignal) => Promise<string>;
 }
 
-/**
- * Generates a unique client-side identifier for an editable Gist file.
- *
- * @returns A cryptographically secure unique identifier string.
- */
 const generateFileId = (): string => createSecureId();
 
 const createEmptyFile = (): EditableFile => ({
@@ -42,6 +46,17 @@ const createEmptyFile = (): EditableFile => ({
   filename: 'snippet.txt',
   content: '',
 });
+
+const formatFileSizeLabel = (bytes?: number): string => {
+  if (!bytes || bytes <= 0) return '0 B';
+  if (bytes >= 1024 * 1024) {
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+  if (bytes >= 1024) {
+    return `${Math.round(bytes / 1024)} KB`;
+  }
+  return `${bytes} B`;
+};
 
 const serializeGistState = (
   description: string,
@@ -56,15 +71,80 @@ const serializeGistState = (
       filename: file.filename,
       content: file.content,
       deleted: Boolean(file.deleted),
+      lockedReason: file.lockedReason ?? null,
     })),
   });
 
-export const GistEditorModal: React.FC<GistEditorModalProps> = ({ gist, isOpen, onClose, onSubmit }) => {
+const patchInitialSnapshotFile = (
+  snapshot: string,
+  target: Pick<EditableFile, 'originalFilename' | 'filename'>,
+  patch: { content?: string; lockedReason?: EditableFile['lockedReason'] | null },
+): string => {
+  if (!snapshot) return snapshot;
+  try {
+    const parsed = JSON.parse(snapshot) as {
+      description: string;
+      isPublic: boolean;
+      files: Array<{
+        originalFilename: string | null;
+        filename: string;
+        content: string;
+        deleted: boolean;
+        lockedReason: string | null;
+      }>;
+    };
+    const fileIndex = parsed.files.findIndex((item) =>
+      target.originalFilename
+        ? item.originalFilename === target.originalFilename
+        : item.filename === target.filename,
+    );
+    if (fileIndex === -1) return snapshot;
+    const nextFiles = parsed.files.map((item, idx) =>
+      idx === fileIndex
+        ? {
+            ...item,
+            ...(patch.content !== undefined ? { content: patch.content } : {}),
+            ...(patch.lockedReason !== undefined ? { lockedReason: patch.lockedReason } : {}),
+          }
+        : item,
+    );
+    return JSON.stringify({ ...parsed, files: nextFiles });
+  } catch {
+    return snapshot;
+  }
+};
+
+function mapGistFileToEditable(file: GistFile): EditableFile {
+  const content = file.content ?? '';
+  return {
+    id: generateFileId(),
+    originalFilename: file.filename,
+    originalContent: file.content,
+    filename: file.filename,
+    content,
+    rawUrl: file.raw_url,
+    size: file.size,
+  };
+}
+
+export const GistEditorModal: React.FC<GistEditorModalProps> = ({
+  gist,
+  isOpen,
+  onClose,
+  onSubmit,
+  loadGistDetail,
+  fetchGistFileRaw,
+}) => {
   const t = useT('gists');
+  const resolveError = useUserFacingError();
   const [description, setDescription] = useState('');
   const [isPublic, setIsPublic] = useState(false);
   const [files, setFiles] = useState<EditableFile[]>([createEmptyFile()]);
   const [initialSnapshot, setInitialSnapshot] = useState('');
+  const [isHydrating, setIsHydrating] = useState(false);
+  const [hydrateError, setHydrateError] = useState<string | null>(null);
+  const [isHydratedFromRemote, setIsHydratedFromRemote] = useState(false);
+  const [hydrateRetryTick, setHydrateRetryTick] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
@@ -72,49 +152,224 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({ gist, isOpen, 
   const fieldRefs = useRef<Map<string, HTMLInputElement | HTMLTextAreaElement>>(new Map());
   const isOpenRef = useRef(isOpen);
   const mountedRef = useRef(true);
+  const hydrateRequestSeqRef = useRef(0);
+  const hydrateAbortControllerRef = useRef<AbortController | null>(null);
+  const retryAbortControllersRef = useRef<Map<string, AbortController>>(new Map());
+  const loadGistDetailRef = useRef(loadGistDetail);
+  const fetchGistFileRawRef = useRef(fetchGistFileRaw);
+  const resolveErrorRef = useRef(resolveError);
+
+  const abortRetryControllers = useCallback(() => {
+    for (const retryController of retryAbortControllersRef.current.values()) {
+      retryController.abort();
+    }
+    retryAbortControllersRef.current.clear();
+  }, []);
 
   useEffect(() => {
     isOpenRef.current = isOpen;
   }, [isOpen]);
 
   useEffect(() => {
+    loadGistDetailRef.current = loadGistDetail;
+    fetchGistFileRawRef.current = fetchGistFileRaw;
+    resolveErrorRef.current = resolveError;
+  }, [fetchGistFileRaw, loadGistDetail, resolveError]);
+
+  useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      hydrateAbortControllerRef.current?.abort();
+      hydrateAbortControllerRef.current = null;
+      abortRetryControllers();
     };
-  }, []);
+  }, [abortRetryControllers]);
+
+  const hydrateFilesFromGist = useCallback(async (
+    sourceGist: Gist,
+    signal: AbortSignal,
+  ): Promise<EditableFile[]> => {
+    const rawFiles = Object.values(sourceGist.files || {});
+    if (rawFiles.length === 0) {
+      return [createEmptyFile()];
+    }
+
+    const fetchRaw = fetchGistFileRawRef.current;
+    return Promise.all(rawFiles.map(async (file): Promise<EditableFile> => {
+      const base = mapGistFileToEditable(file);
+      const needsRaw = Boolean(file.truncated || file.content === undefined);
+      if (!needsRaw) {
+        return base;
+      }
+
+      if (file.size && file.size > MAX_EDITABLE_GIST_FILE_BYTES) {
+        return {
+          ...base,
+          content: '',
+          originalContent: undefined,
+          lockedReason: 'too_large',
+        };
+      }
+
+      if (!file.raw_url || !fetchRaw) {
+        return {
+          ...base,
+          content: '',
+          originalContent: undefined,
+          lockedReason: 'fetch_failed',
+        };
+      }
+
+      try {
+        const text = await fetchRaw(file.raw_url, signal);
+        if (signal.aborted) return base;
+        if (new Blob([text]).size > MAX_EDITABLE_GIST_FILE_BYTES) {
+          return {
+            ...base,
+            content: '',
+            originalContent: undefined,
+            lockedReason: 'too_large',
+          };
+        }
+        return {
+          ...base,
+          content: text,
+          originalContent: text,
+          lockedReason: undefined,
+          lockedError: undefined,
+        };
+      } catch (err) {
+        if (signal.aborted || isAbortError(err)) {
+          throw err;
+        }
+        return {
+          ...base,
+          content: '',
+          originalContent: undefined,
+          lockedReason: 'fetch_failed',
+          lockedError: resolveErrorRef.current(err, { fallback: t('gistDetailModal.load-failed') }),
+        };
+      }
+    }));
+  }, [t]);
 
   useEffect(() => {
-    if (!isOpen) return;
-    const nextDescription = gist?.description || '';
-    const nextIsPublic = gist?.public ?? false;
-    const mappedFiles = Object.values(gist?.files || {}).map(file => ({
-      id: generateFileId(),
-      originalFilename: file.filename,
-      filename: file.filename,
-      content: file.content || '',
-    }));
-    const nextFiles = mappedFiles.length > 0 ? mappedFiles : [createEmptyFile()];
-    setDescription(nextDescription);
-    setIsPublic(nextIsPublic);
-    setFiles(nextFiles);
-    setInitialSnapshot(serializeGistState(nextDescription, nextIsPublic, nextFiles));
+    abortRetryControllers();
+    if (!isOpen) {
+      hydrateAbortControllerRef.current?.abort();
+      hydrateAbortControllerRef.current = null;
+      hydrateRequestSeqRef.current += 1;
+      setIsHydrating(false);
+      setHydrateError(null);
+      setIsHydratedFromRemote(false);
+      return;
+    }
+
     setSubmitError(null);
     setHasAttemptedSubmit(false);
     setTouchedFields(new Set());
-  }, [gist, isOpen]);
+
+    // Create mode: no hydration required.
+    if (!gist) {
+      const nextFiles = [createEmptyFile()];
+      setDescription('');
+      setIsPublic(false);
+      setFiles(nextFiles);
+      setInitialSnapshot(serializeGistState('', false, nextFiles));
+      setIsHydrating(false);
+      setHydrateError(null);
+      setIsHydratedFromRemote(false);
+      return;
+    }
+
+    const detailLoader = loadGistDetailRef.current;
+    const rawValues = Object.values(gist.files || {});
+    const hasIncompleteFile = rawValues.some((file) => Boolean(file.truncated || file.content === undefined));
+
+    // Isolated component usage without a detail loader and with complete files: initialize immediately.
+    if (!detailLoader && !hasIncompleteFile) {
+      const nextDescription = gist.description || '';
+      const nextIsPublic = gist.public ?? false;
+      const mappedFiles = rawValues.map(mapGistFileToEditable);
+      const nextFiles = mappedFiles.length > 0 ? mappedFiles : [createEmptyFile()];
+      setDescription(nextDescription);
+      setIsPublic(nextIsPublic);
+      setFiles(nextFiles);
+      setInitialSnapshot(serializeGistState(nextDescription, nextIsPublic, nextFiles));
+      setIsHydrating(false);
+      setHydrateError(null);
+      setIsHydratedFromRemote(false);
+      return;
+    }
+
+    hydrateAbortControllerRef.current?.abort();
+    const controller = new AbortController();
+    hydrateAbortControllerRef.current = controller;
+    const requestSeq = ++hydrateRequestSeqRef.current;
+
+    setIsHydrating(true);
+    setHydrateError(null);
+    setIsHydratedFromRemote(false);
+    setInitialSnapshot('');
+
+    const runHydration = async () => {
+      try {
+        const detailedGist = detailLoader
+          ? await detailLoader(gist, controller.signal)
+          : gist;
+        if (controller.signal.aborted || requestSeq !== hydrateRequestSeqRef.current || !mountedRef.current) {
+          return;
+        }
+        const hydratedFiles = await hydrateFilesFromGist(detailedGist, controller.signal);
+        if (controller.signal.aborted || requestSeq !== hydrateRequestSeqRef.current || !mountedRef.current) {
+          return;
+        }
+        const nextDescription = detailedGist.description || '';
+        const nextIsPublic = detailedGist.public ?? false;
+        setDescription(nextDescription);
+        setIsPublic(nextIsPublic);
+        setFiles(hydratedFiles);
+        setInitialSnapshot(serializeGistState(nextDescription, nextIsPublic, hydratedFiles));
+        setIsHydratedFromRemote(Boolean(detailLoader));
+        setIsHydrating(false);
+      } catch (err) {
+        if (controller.signal.aborted || isAbortError(err) || requestSeq !== hydrateRequestSeqRef.current || !mountedRef.current) {
+          return;
+        }
+        setHydrateError(
+          resolveErrorRef.current(err, { fallback: t('gistEditorModal.failed-to-load-gist') }),
+        );
+        setIsHydrating(false);
+      }
+    };
+
+    void runHydration();
+
+    return () => {
+      controller.abort();
+      abortRetryControllers();
+    };
+  }, [abortRetryControllers, gist, hydrateFilesFromGist, hydrateRetryTick, isOpen, t]);
 
   const hasUnsavedChanges = useMemo(() => {
-    if (!isOpen || !initialSnapshot) return false;
+    if (!isOpen || !initialSnapshot || isHydrating || Boolean(hydrateError)) return false;
     return serializeGistState(description, isPublic, files) !== initialSnapshot;
-  }, [description, files, initialSnapshot, isOpen, isPublic]);
+  }, [description, files, hydrateError, initialSnapshot, isHydrating, isOpen, isPublic]);
 
   const handleClose = () => {
+    hydrateAbortControllerRef.current?.abort();
+    hydrateAbortControllerRef.current = null;
+    abortRetryControllers();
+    hydrateRequestSeqRef.current += 1;
     const emptyFiles = [createEmptyFile()];
     setDescription('');
     setIsPublic(false);
     setFiles(emptyFiles);
     setInitialSnapshot('');
+    setIsHydrating(false);
+    setHydrateError(null);
+    setIsHydratedFromRemote(false);
     setSubmitError(null);
     setHasAttemptedSubmit(false);
     setTouchedFields(new Set());
@@ -160,10 +415,80 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({ gist, isOpen, 
     setFiles(prev => prev.map(file => file.id === id ? { ...file, ...updates } : file));
   };
 
+  const retryLockedFile = async (file: EditableFile) => {
+    const fetchRaw = fetchGistFileRawRef.current;
+    if (!file.rawUrl || !fetchRaw || file.isRetryingRaw) return;
+    if (file.size && file.size > MAX_EDITABLE_GIST_FILE_BYTES) return;
+
+    retryAbortControllersRef.current.get(file.id)?.abort();
+    const controller = new AbortController();
+    retryAbortControllersRef.current.set(file.id, controller);
+    updateFile(file.id, { isRetryingRaw: true });
+    try {
+      const text = await fetchRaw(file.rawUrl, controller.signal);
+      if (
+        !mountedRef.current
+        || !isOpenRef.current
+        || controller.signal.aborted
+        || retryAbortControllersRef.current.get(file.id) !== controller
+      ) {
+        return;
+      }
+      if (new Blob([text]).size > MAX_EDITABLE_GIST_FILE_BYTES) {
+        updateFile(file.id, {
+          isRetryingRaw: false,
+          lockedReason: 'too_large',
+          lockedError: undefined,
+        });
+        setInitialSnapshot((prev) =>
+          patchInitialSnapshotFile(prev, file, { lockedReason: 'too_large' }),
+        );
+        return;
+      }
+      setFiles((prev) =>
+        prev.map((item) =>
+          item.id === file.id
+            ? {
+                ...item,
+                content: text,
+                originalContent: text,
+                lockedReason: undefined,
+                lockedError: undefined,
+                isRetryingRaw: false,
+              }
+            : item,
+        ),
+      );
+      setInitialSnapshot((prev) =>
+        patchInitialSnapshotFile(prev, file, { content: text, lockedReason: null }),
+      );
+    } catch (err) {
+      if (
+        !mountedRef.current
+        || !isOpenRef.current
+        || controller.signal.aborted
+        || retryAbortControllersRef.current.get(file.id) !== controller
+        || isAbortError(err)
+      ) {
+        return;
+      }
+      updateFile(file.id, {
+        isRetryingRaw: false,
+        lockedReason: 'fetch_failed',
+        lockedError: resolveErrorRef.current(err, { fallback: t('gistDetailModal.load-failed') }),
+      });
+    } finally {
+      if (retryAbortControllersRef.current.get(file.id) === controller) {
+        retryAbortControllersRef.current.delete(file.id);
+      }
+    }
+  };
+
   const removeFile = (id: string) => {
     setFiles(prev => {
       const target = prev.find(file => file.id === id);
-      if (!target?.originalFilename) {
+      if (!target || target.lockedReason) return prev;
+      if (!target.originalFilename) {
         return prev.filter(file => file.id !== id);
       }
       return prev.map(file => file.id === id ? { ...file, deleted: true } : file);
@@ -172,6 +497,7 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({ gist, isOpen, 
 
   const findFirstInvalidFieldKey = (): string | null => {
     for (const file of visibleFiles) {
+      if (file.lockedReason) continue;
       const trimmedFilename = file.filename.trim();
       if (!trimmedFilename || duplicateFilenames.has(trimmedFilename)) {
         return `filename:${file.id}`;
@@ -183,8 +509,10 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({ gist, isOpen, 
     return null;
   };
 
+  const canSave = !isSaving && !isHydrating && !hydrateError;
+
   const handleSubmit = async () => {
-    if (isSaving || visibleFiles.length === 0) return;
+    if (!canSave || visibleFiles.length === 0) return;
 
     // Dismiss a stale server error as soon as a new attempt starts, even if
     // client-side validation prevents this attempt from reaching onSubmit.
@@ -201,12 +529,26 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({ gist, isOpen, 
       const result = gist
         ? await onSubmit({
           description,
-          files: files.map(file => ({
-            filename: file.filename.trim(),
-            previousFilename: file.originalFilename,
-            content: file.content,
-            deleted: file.deleted,
-          })),
+          files: files
+            .filter((file) => !file.lockedReason)
+            .map((file) => {
+              const trimmedFilename = file.filename.trim();
+              const isExisting = Boolean(file.originalFilename);
+              const isRenamed = Boolean(file.originalFilename && file.originalFilename !== trimmedFilename);
+              const isUnchanged = isExisting
+                && !file.deleted
+                && !isRenamed
+                && file.originalContent !== undefined
+                && file.content === file.originalContent;
+              return {
+                filename: trimmedFilename,
+                previousFilename: file.originalFilename,
+                content: file.content,
+                deleted: file.deleted,
+                unchanged: isUnchanged || undefined,
+              };
+            })
+            .filter((file) => !file.unchanged),
         })
         : await onSubmit({
           description,
@@ -261,165 +603,249 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({ gist, isOpen, 
             type="button"
             variant="primary"
             onClick={handleSubmit}
-            disabled={isSaving}
+            disabled={!canSave}
           >
             {isSaving ? t('gistEditorModal.saving') : t('gistEditorModal.save')}
           </Button>
         </div>
       )}
     >
-      <div className="space-y-4">
-        {submitError && (
-          <Alert variant="destructive">
-            <AlertCircle className="size-4" aria-hidden="true" />
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                <AlertTitle>
-                  {gist ? t('gistEditorModal.failed-to-update-gist') : t('gistEditorModal.failed-to-create-gist')}
-                </AlertTitle>
-                <AlertDescription className="text-label-sm text-secondary wrap-break-word">
-                  {submitError}
-                </AlertDescription>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleSubmit}
-                disabled={isSaving}
-                className="shrink-0 border border-destructive/40 text-destructive hover:bg-destructive-tint hover:text-destructive"
-              >
-                {t('gistEditorModal.retry')}
-              </Button>
-            </div>
-          </Alert>
-        )}
-
-        <div className="space-y-1.5">
-          <label htmlFor="gist-description" className="text-label font-medium text-foreground">
-            {t('gistEditorModal.description')}
-          </label>
-          <Input
-            id="gist-description"
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            placeholder={t('gistEditorModal.what-is-this-gist-for')}
-          />
+      {isHydrating ? (
+        <div className="rounded-md border border-subtle bg-sunken px-6 py-5">
+          <DocumentSkeleton label={t('gistEditorModal.loading-gist-content')} />
         </div>
-
-        {!gist && (
-          <div className="flex items-center gap-2.5 text-label text-secondary">
-            <Checkbox id="gist-public" aria-label={t('gistEditorModal.public-gist')} checked={isPublic} onCheckedChange={(checked) => setIsPublic(checked === true)} />
-            <label htmlFor="gist-public" className="cursor-pointer text-left">
-              {t('gistEditorModal.public-gist')}
-            </label>
-          </div>
-        )}
-
-        <div className="space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <div className="text-label font-medium text-foreground">{t('gistEditorModal.files')}</div>
-            {hasDuplicateFilenames && (
-              <div id="gist-duplicate-filename-error" className="text-label-sm text-destructive">
-                {t('gistEditorModal.filenames-must-be-unique')}
-              </div>
-            )}
+      ) : hydrateError ? (
+        <Alert variant="destructive">
+          <CircleAlert className="size-4" aria-hidden="true" />
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <AlertTitle>{t('gistEditorModal.failed-to-load-gist')}</AlertTitle>
+              <AlertDescription className="text-label-sm text-secondary wrap-break-word">
+                {hydrateError}
+              </AlertDescription>
+            </div>
             <Button
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => setFiles(prev => [...prev, createEmptyFile()])}
-              className="gap-1.5"
+              onClick={() => setHydrateRetryTick((tick) => tick + 1)}
+              className="shrink-0 gap-1.5 border border-destructive/40 text-destructive hover:bg-destructive-tint hover:text-destructive"
             >
-              <Plus className="size-3.5" />
-              {t('gistEditorModal.add-file')}
+              <RefreshCw className="size-3.5" aria-hidden="true" />
+              {t('gistEditorModal.retry')}
             </Button>
           </div>
+        </Alert>
+      ) : (
+        <div className="space-y-4">
+          {gist && isHydratedFromRemote && (
+            <div className="flex items-center gap-2 rounded-lg border border-subtle bg-sunken px-3 py-2 text-label-sm text-secondary">
+              <CheckCircle2 className="size-4 shrink-0 text-accent-text" aria-hidden="true" />
+              <span>{t('gistEditorModal.synced-latest-notice')}</span>
+            </div>
+          )}
 
-          {visibleFiles.map((file, index) => {
-            const filenameKey = `filename:${file.id}`;
-            const contentKey = `content:${file.id}`;
-            const trimmedFilename = file.filename.trim();
-            const isFilenameEmpty = trimmedFilename.length === 0;
-            const isDuplicateFilename = trimmedFilename.length > 0 && duplicateFilenames.has(trimmedFilename);
-            const showFilenameEmptyError = (hasAttemptedSubmit || touchedFields.has(filenameKey)) && isFilenameEmpty;
-            const isFilenameInvalid = showFilenameEmptyError || isDuplicateFilename;
-            const isContentEmpty = file.content.length === 0;
-            const showContentEmptyError = (hasAttemptedSubmit || touchedFields.has(contentKey)) && isContentEmpty;
-
-            const filenameErrorId = `gist-file-name-error-${file.id}`;
-            const contentErrorId = `gist-file-content-error-${file.id}`;
-            const filenameDescribedBy = [
-              showFilenameEmptyError ? filenameErrorId : null,
-              isDuplicateFilename ? 'gist-duplicate-filename-error' : null,
-            ].filter(Boolean).join(' ') || undefined;
-
-            return (
-              <div key={file.id} className="space-y-2 rounded-lg bg-raised p-3 shadow-elev-1">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <Input
-                      ref={setFieldRef(filenameKey)}
-                      id={`gist-file-name-${file.id}`}
-                      aria-label={t('gistEditorModal.filename-v1', { v1: index + 1 })}
-                      aria-invalid={isFilenameInvalid || undefined}
-                      aria-describedby={filenameDescribedBy}
-                      value={file.filename}
-                      onChange={(event) => {
-                        markTouched(filenameKey);
-                        updateFile(file.id, { filename: event.target.value });
-                      }}
-                      onBlur={() => markTouched(filenameKey)}
-                      className="min-w-0 flex-1 font-mono"
-                      placeholder={`file-${index + 1}.txt`}
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      onClick={() => removeFile(file.id)}
-                      disabled={visibleFiles.length === 1}
-                      className="text-tertiary hover:bg-destructive-tint hover:text-destructive"
-                      title={t('gistEditorModal.delete-file')}
-                    >
-                      <Trash2 className="size-4" />
-                    </Button>
-                  </div>
-                  {showFilenameEmptyError && (
-                    <p id={filenameErrorId} className="text-label-sm text-destructive">
-                      {t('gistEditorModal.filename-required')}
-                    </p>
-                  )}
+          {submitError && (
+            <Alert variant="destructive">
+              <CircleAlert className="size-4" aria-hidden="true" />
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <AlertTitle>
+                    {gist ? t('gistEditorModal.failed-to-update-gist') : t('gistEditorModal.failed-to-create-gist')}
+                  </AlertTitle>
+                  <AlertDescription className="text-label-sm text-secondary wrap-break-word">
+                    {submitError}
+                  </AlertDescription>
                 </div>
-
-                <div className="space-y-1">
-                  <Textarea
-                    ref={setFieldRef(contentKey)}
-                    id={`gist-file-content-${file.id}`}
-                    aria-label={t('gistEditorModal.file-content-v1', { v1: index + 1 })}
-                    aria-invalid={showContentEmptyError || undefined}
-                    aria-describedby={showContentEmptyError ? contentErrorId : undefined}
-                    value={file.content}
-                    onChange={(event) => {
-                      markTouched(contentKey);
-                      updateFile(file.id, { content: event.target.value });
-                    }}
-                    onBlur={() => markTouched(contentKey)}
-                    rows={8}
-                    className="w-full resize-y font-mono text-mono-ui"
-                    placeholder={t('gistEditorModal.enter-file-content')}
-                  />
-                  {showContentEmptyError && (
-                    <p id={contentErrorId} className="text-label-sm text-destructive">
-                      {t('gistEditorModal.file-content-required')}
-                    </p>
-                  )}
-                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleSubmit}
+                  disabled={isSaving}
+                  className="shrink-0 border border-destructive/40 text-destructive hover:bg-destructive-tint hover:text-destructive"
+                >
+                  {t('gistEditorModal.retry')}
+                </Button>
               </div>
-            );
-          })}
+            </Alert>
+          )}
+
+          <div className="space-y-1.5">
+            <label htmlFor="gist-description" className="text-label font-medium text-foreground">
+              {t('gistEditorModal.description')}
+            </label>
+            <Input
+              id="gist-description"
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              placeholder={t('gistEditorModal.what-is-this-gist-for')}
+            />
+          </div>
+
+          {!gist && (
+            <div className="flex items-center gap-2.5 text-label text-secondary">
+              <Checkbox id="gist-public" aria-label={t('gistEditorModal.public-gist')} checked={isPublic} onCheckedChange={(checked) => setIsPublic(checked === true)} />
+              <label htmlFor="gist-public" className="cursor-pointer text-left">
+                {t('gistEditorModal.public-gist')}
+              </label>
+            </div>
+          )}
+
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-label font-medium text-foreground">{t('gistEditorModal.files')}</div>
+              {hasDuplicateFilenames && (
+                <div id="gist-duplicate-filename-error" className="text-label-sm text-destructive">
+                  {t('gistEditorModal.filenames-must-be-unique')}
+                </div>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setFiles(prev => [...prev, createEmptyFile()])}
+                className="gap-1.5"
+              >
+                <Plus className="size-3.5" />
+                {t('gistEditorModal.add-file')}
+              </Button>
+            </div>
+
+            {visibleFiles.map((file, index) => {
+              const filenameKey = `filename:${file.id}`;
+              const contentKey = `content:${file.id}`;
+              const isLocked = Boolean(file.lockedReason);
+              const trimmedFilename = file.filename.trim();
+              const isFilenameEmpty = !isLocked && trimmedFilename.length === 0;
+              const isDuplicateFilename = !isLocked && trimmedFilename.length > 0 && duplicateFilenames.has(trimmedFilename);
+              const showFilenameEmptyError = (hasAttemptedSubmit || touchedFields.has(filenameKey)) && isFilenameEmpty;
+              const isFilenameInvalid = showFilenameEmptyError || isDuplicateFilename;
+              const isContentEmpty = !isLocked && file.content.length === 0;
+              const showContentEmptyError = (hasAttemptedSubmit || touchedFields.has(contentKey)) && isContentEmpty;
+
+              const filenameErrorId = `gist-file-name-error-${file.id}`;
+              const contentErrorId = `gist-file-content-error-${file.id}`;
+              const filenameDescribedBy = [
+                showFilenameEmptyError ? filenameErrorId : null,
+                isDuplicateFilename ? 'gist-duplicate-filename-error' : null,
+              ].filter(Boolean).join(' ') || undefined;
+
+              if (isLocked) {
+                const sizeLabel = formatFileSizeLabel(file.size);
+                const warningMessage = file.lockedReason === 'too_large'
+                  ? t('gistEditorModal.file-too-large-readonly', { size: sizeLabel })
+                  : t('gistEditorModal.file-load-failed-readonly', { size: sizeLabel });
+
+                return (
+                  <div
+                    key={file.id}
+                    data-testid={`locked-gist-file-${file.filename}`}
+                    className="space-y-2 rounded-lg bg-raised p-3 shadow-elev-1"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Input
+                        id={`gist-file-name-${file.id}`}
+                        aria-label={t('gistEditorModal.filename-v1', { v1: index + 1 })}
+                        value={file.filename}
+                        disabled
+                        readOnly
+                        className="min-w-0 flex-1 bg-sunken font-mono text-secondary"
+                      />
+                    </div>
+                    <div
+                      role="alert"
+                      className="flex items-center justify-between gap-3 rounded-md border border-warning/40 bg-warning-tint px-3 py-2.5 text-label-sm text-foreground"
+                    >
+                      <div className="flex items-start gap-2">
+                        <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+                        <span>{warningMessage}</span>
+                      </div>
+                      {file.lockedReason === 'fetch_failed' && file.rawUrl && fetchGistFileRawRef.current && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={file.isRetryingRaw}
+                          onClick={() => void retryLockedFile(file)}
+                          className="shrink-0 gap-1.5"
+                        >
+                          <RefreshCw className={`size-3.5 ${file.isRetryingRaw ? 'animate-spin' : ''}`} aria-hidden="true" />
+                          {t('gistEditorModal.retry')}
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                );
+              }
+
+              return (
+                <div key={file.id} className="space-y-2 rounded-lg bg-raised p-3 shadow-elev-1">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <Input
+                        ref={setFieldRef(filenameKey)}
+                        id={`gist-file-name-${file.id}`}
+                        aria-label={t('gistEditorModal.filename-v1', { v1: index + 1 })}
+                        aria-invalid={isFilenameInvalid || undefined}
+                        aria-describedby={filenameDescribedBy}
+                        value={file.filename}
+                        onChange={(event) => {
+                          markTouched(filenameKey);
+                          updateFile(file.id, { filename: event.target.value });
+                        }}
+                        onBlur={() => markTouched(filenameKey)}
+                        className="min-w-0 flex-1 font-mono"
+                        placeholder={`file-${index + 1}.txt`}
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        onClick={() => removeFile(file.id)}
+                        disabled={visibleFiles.length === 1}
+                        className="text-tertiary hover:bg-destructive-tint hover:text-destructive"
+                        title={t('gistEditorModal.delete-file')}
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
+                    </div>
+                    {showFilenameEmptyError && (
+                      <p id={filenameErrorId} className="text-label-sm text-destructive">
+                        {t('gistEditorModal.filename-required')}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="space-y-1">
+                    <Textarea
+                      ref={setFieldRef(contentKey)}
+                      id={`gist-file-content-${file.id}`}
+                      aria-label={t('gistEditorModal.file-content-v1', { v1: index + 1 })}
+                      aria-invalid={showContentEmptyError || undefined}
+                      aria-describedby={showContentEmptyError ? contentErrorId : undefined}
+                      value={file.content}
+                      onChange={(event) => {
+                        markTouched(contentKey);
+                        updateFile(file.id, { content: event.target.value });
+                      }}
+                      onBlur={() => markTouched(contentKey)}
+                      rows={8}
+                      className="w-full resize-y font-mono text-mono-ui"
+                      placeholder={t('gistEditorModal.enter-file-content')}
+                    />
+                    {showContentEmptyError && (
+                      <p id={contentErrorId} className="text-label-sm text-destructive">
+                        {t('gistEditorModal.file-content-required')}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
     </Modal>
   );
 };

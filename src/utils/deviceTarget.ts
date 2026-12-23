@@ -216,15 +216,6 @@ export function resolveDeviceArchitectureDetails(): Promise<DeviceArchitectureRe
   return architectureProbe;
 }
 
-/**
- * 尽力解析当前设备架构。
- * 拿不到 high-entropy hints 时返回 undefined（例如 Firefox/Safari，或 API 拒绝），
- * 调用方应据此放弃架构过滤而不是假定 x64。
- */
-export function resolveDeviceArchitecture(): Promise<InstallableArchitecture | undefined> {
-  return resolveDeviceArchitectureDetails().then(({ architecture }) => architecture);
-}
-
 /** 仅供测试：清空架构缓存。 */
 export function resetDeviceTargetCacheForTests(): void {
   architectureCache = { architecture: undefined, source: 'none' };

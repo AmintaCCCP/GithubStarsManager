@@ -219,7 +219,6 @@ gh label create ui-preview --description "Force the UI preview workflow" --color
 ```sh
 # 1. Build and serve the app (from the repo root)
 npx vite build
-cp -r src/locales dist/locales
 if [ -d examples/plugins ]; then
   mkdir -p dist/plugins && cp -r examples/plugins/. dist/plugins/
   node -e "const fs=require('node:fs');fs.writeFileSync('dist/plugins/index.json',JSON.stringify(fs.readdirSync('examples/plugins',{withFileTypes:true}).filter(d=>d.isDirectory()).map(d=>d.name).sort())+'\n')"

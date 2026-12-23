@@ -1,8 +1,10 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { create } from 'zustand';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReleaseTimeline } from './ReleaseTimeline';
+import { KeepAliveViewActiveContext } from '../hooks/useKeepAliveViewActive';
 import { useAppStore } from '../store/useAppStore';
 import { forceSyncToBackend } from '../services/autoSync';
 import { defaultReleaseSourceSettings } from '../types';
@@ -21,8 +23,10 @@ const { markAllReleasesOnBackend, releaseCardRenderCounts, analyzeReleaseSummary
   analyzeReleaseSummary: vi.fn(),
   releaseCardRenderCounts: {
     byReleaseId: new Map<number, number>(),
+    allDownloadLinksByReleaseId: new Map<number, unknown[] | undefined>(),
     reset() {
       this.byReleaseId.clear();
+      this.allDownloadLinksByReleaseId.clear();
     },
   },
 }));
@@ -40,6 +44,10 @@ vi.mock('./ReleaseCard', async () => {
     releaseCardRenderCounts.byReleaseId.set(
       props.release.id,
       (releaseCardRenderCounts.byReleaseId.get(props.release.id) ?? 0) + 1,
+    );
+    releaseCardRenderCounts.allDownloadLinksByReleaseId.set(
+      props.release.id,
+      props.allDownloadLinks,
     );
     return <ActualReleaseCard {...props} />;
   });
@@ -1921,5 +1929,317 @@ describe('ReleaseTimeline collapsed-group unmounting and memoized ReleaseCard st
 
     expect(container.querySelector('[data-slot="timeline-card-skeleton-list"]')).toBeNull();
     expect(screen.getByText('v1.0.0')).toBeInTheDocument();
+  });
+});
+
+describe('ReleaseTimeline performance regressions (WeakMap cache & keep-alive gating)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    releaseCardRenderCounts.reset();
+    wireStoreMocks();
+  });
+
+  it('reuses WeakMap-cached allLinks across asset filter toggles and search changes without re-parsing markdown', () => {
+    const releaseWithBodyLinks: Release = {
+      ...createRelease(),
+      id: 901,
+      zipball_url: 'https://github.com/owner/repo/archive/refs/tags/v1.0.0.zip',
+      body: 'Download [Mac DMG](https://github.com/owner/repo/releases/download/v1.0.0/app.dmg) and [Duplicate DMG](https://github.com/owner/repo/releases/download/v1.0.0/app.dmg)',
+    };
+    const zipFilter: AssetFilter = {
+      id: 'filter-zip',
+      name: 'ZIP',
+      keywords: ['.zip'],
+    };
+
+    storeState = createStoreState({
+      repositories: [repository],
+      releases: [releaseWithBodyLinks],
+      releaseSubscriptions: new Set([repository.id]),
+      releaseShowMode: 'all',
+      releaseViewMode: 'timeline',
+      assetFilters: [zipFilter],
+      releaseSelectedFilters: [],
+      releaseSearchQuery: '',
+    });
+
+    const { rerender } = render(<ReleaseTimeline />);
+    const initialAllLinks = releaseCardRenderCounts.allDownloadLinksByReleaseId.get(901);
+    expect(initialAllLinks).toBeDefined();
+    expect(initialAllLinks).toHaveLength(3); // app.zip + zipball + Mac DMG (duplicate URL deduped)
+
+    const execSpy = vi.spyOn(RegExp.prototype, 'exec');
+    try {
+      // Toggle asset filter on and change searchQuery while keeping the same Release reference
+      storeState = createStoreState({
+        repositories: [repository],
+        releases: [releaseWithBodyLinks],
+        releaseSubscriptions: new Set([repository.id]),
+        releaseShowMode: 'all',
+        releaseViewMode: 'timeline',
+        assetFilters: [zipFilter],
+        releaseSelectedFilters: ['filter-zip'],
+        releaseSearchQuery: 'v1.0.0',
+      });
+      rerender(<ReleaseTimeline />);
+
+      const afterFilterAllLinks = releaseCardRenderCounts.allDownloadLinksByReleaseId.get(901);
+      expect(afterFilterAllLinks).toBe(initialAllLinks);
+      const bodyRegexCalls = execSpy.mock.calls.filter(
+        ([input]) => typeof input === 'string' && input.includes('Mac DMG'),
+      );
+      expect(bodyRegexCalls).toHaveLength(0);
+    } finally {
+      execSpy.mockRestore();
+    }
+  });
+
+  const createRealZustandTestStore = (initialOverrides: Partial<ReturnType<typeof baseStoreState>> = {}) => {
+    const useTestStore = create<ReturnType<typeof baseStoreState>>()((set) => ({
+      ...createStoreState(initialOverrides),
+      updateRepository: vi.fn((updatedRepo: Repository) =>
+        set((state) => ({
+          repositories: state.repositories.map((item) =>
+            item.id === updatedRepo.id ? updatedRepo : item,
+          ),
+        })),
+      ),
+      addReleases: vi.fn((incoming: Release[]) =>
+        set((state) => ({
+          releases: [...state.releases, ...incoming],
+        })),
+      ),
+    }));
+
+    mockUseAppStore.mockImplementation(((selector?: (s: ReturnType<typeof baseStoreState>) => unknown) =>
+      selector ? useTestStore(selector) : useTestStore()) as unknown as typeof useAppStore);
+    Object.assign(mockUseAppStore, {
+      getState: () => useTestStore.getState(),
+      setState: useTestStore.setState,
+    });
+
+    return useTestStore;
+  };
+
+  it('triggers 0 profiler commits and 0ms actualDuration across 50 unsubscribed updateRepository calls when hidden', () => {
+    const subscribedRepo: Repository = { ...repository, id: 1, name: 'sub-1', full_name: 'owner/sub-1' };
+    const unsubscribedRepos: Repository[] = Array.from({ length: 50 }, (_, index) => ({
+      ...repository,
+      id: 100 + index,
+      name: `unsub-${index}`,
+      full_name: `owner/unsub-${index}`,
+    }));
+    const release: Release = {
+      ...createRelease(),
+      id: 201,
+      repository: { id: subscribedRepo.id, name: subscribedRepo.name, full_name: subscribedRepo.full_name },
+    };
+
+    const useTestStore = createRealZustandTestStore({
+      repositories: [subscribedRepo, ...unsubscribedRepos],
+      releaseSubscriptions: new Set([subscribedRepo.id]),
+      releases: [release],
+      releaseShowMode: 'all',
+      releaseViewMode: 'timeline',
+    });
+
+    let commitCount = 0;
+    let totalActualDuration = 0;
+    const onRender: React.ProfilerOnRenderCallback = (_id, _phase, actualDuration) => {
+      commitCount += 1;
+      totalActualDuration += actualDuration;
+    };
+
+    render(
+      <KeepAliveViewActiveContext.Provider value={false}>
+        <React.Profiler id="release-timeline-hidden" onRender={onRender}>
+          <ReleaseTimeline />
+        </React.Profiler>
+      </KeepAliveViewActiveContext.Provider>,
+    );
+
+    // Reset counters after initial mount
+    commitCount = 0;
+    totalActualDuration = 0;
+
+    act(() => {
+      for (let i = 0; i < 50; i++) {
+        useTestStore.getState().updateRepository({
+          ...unsubscribedRepos[i],
+          ai_summary: `Batch AI summary ${i}`,
+          ai_tags: ['ai', `tag-${i}`],
+        });
+      }
+      // Even a subscribed repo metadata update must not trigger hidden renders
+      useTestStore.getState().updateRepository({
+        ...subscribedRepo,
+        description: 'Changed while hidden',
+      });
+    });
+
+    expect(commitCount).toBe(0);
+    expect(totalActualDuration).toBe(0);
+  });
+
+  it('triggers 0 rerenders when active for unsubscribed repo and AI-only subscribed repo edits, but updates immediately on subscribed metadata or subscription changes', () => {
+    const subscribedRepo: Repository = {
+      ...repository,
+      id: 1,
+      name: 'sub-1',
+      full_name: 'owner/sub-1',
+      description: 'initial desc',
+      language: 'TypeScript',
+      topics: ['cli'],
+    };
+    const unsubscribedRepo: Repository = {
+      ...repository,
+      id: 2,
+      name: 'unsub-2',
+      full_name: 'owner/unsub-2',
+    };
+    const release: Release = {
+      ...createRelease(),
+      id: 301,
+      repository: { id: subscribedRepo.id, name: subscribedRepo.name, full_name: subscribedRepo.full_name },
+    };
+
+    const useTestStore = createRealZustandTestStore({
+      repositories: [subscribedRepo, unsubscribedRepo],
+      releaseSubscriptions: new Set([subscribedRepo.id]),
+      releases: [release],
+      releaseShowMode: 'all',
+      releaseViewMode: 'timeline',
+    });
+
+    // Measure ReleaseTimeline renders via ReleaseCard (FilterModal lives inside AssetFilterManager
+    // outside this PR's file scope and still subscribes to raw repositories on its own).
+    let timelineRenders = 0;
+    const TrackedTimeline: React.FC = () => {
+      timelineRenders += 1;
+      return <ReleaseTimeline />;
+    };
+
+    render(
+      <KeepAliveViewActiveContext.Provider value={true}>
+        <TrackedTimeline />
+      </KeepAliveViewActiveContext.Provider>,
+    );
+
+    const cardRendersBefore = releaseCardRenderCounts.byReleaseId.get(301) ?? 0;
+    const timelineRendersBefore = timelineRenders;
+
+    // 1. Unsubscribed repo update -> 0 ReleaseTimeline / ReleaseCard rerenders
+    act(() => {
+      useTestStore.getState().updateRepository({
+        ...unsubscribedRepo,
+        description: 'unsubscribed edit',
+        ai_summary: 'unsubscribed ai',
+      });
+    });
+    expect(timelineRenders).toBe(timelineRendersBefore);
+    expect(releaseCardRenderCounts.byReleaseId.get(301)).toBe(cardRendersBefore);
+
+    // 2. Subscribed repo AI-only update -> 0 ReleaseTimeline / ReleaseCard rerenders
+    act(() => {
+      useTestStore.getState().updateRepository({
+        ...subscribedRepo,
+        ai_summary: 'new ai summary',
+        ai_tags: ['ai-tag'],
+        stargazers_count: 42,
+      });
+    });
+    expect(timelineRenders).toBe(timelineRendersBefore);
+    expect(releaseCardRenderCounts.byReleaseId.get(301)).toBe(cardRendersBefore);
+
+    // 3. Subscribed repo release-relevant metadata update -> immediate update in sidebar/sources
+    act(() => {
+      useTestStore.getState().updateRepository({
+        ...subscribedRepo,
+        full_name: 'owner/sub-1-renamed',
+        description: 'updated release metadata',
+      });
+    });
+    expect(screen.getByText('owner/sub-1-renamed')).toBeInTheDocument();
+
+    // 4. releaseSubscriptions change -> immediate update in sidebar/sources
+    act(() => {
+      useTestStore.setState({
+        releaseSubscriptions: new Set([subscribedRepo.id, unsubscribedRepo.id]),
+      });
+    });
+    expect(screen.getByText('owner/unsub-2')).toBeInTheDocument();
+  });
+
+  it('preserves local UI state across hide/show transitions and reflects updates made while hidden', () => {
+    const subscribedRepo: Repository = { ...repository, id: 1, name: 'sub-1', full_name: 'owner/sub-1' };
+    const release1: Release = {
+      ...createRelease(),
+      id: 401,
+      tag_name: 'v1.0.0',
+      repository: { id: subscribedRepo.id, name: subscribedRepo.name, full_name: subscribedRepo.full_name },
+    };
+    const release2: Release = {
+      ...createRelease(),
+      id: 402,
+      tag_name: 'v2.0.0',
+      published_at: '2026-09-01T00:00:00.000Z',
+      repository: { id: subscribedRepo.id, name: subscribedRepo.name, full_name: subscribedRepo.full_name },
+    };
+
+    const useTestStore = createRealZustandTestStore({
+      repositories: [subscribedRepo],
+      releaseSubscriptions: new Set([subscribedRepo.id]),
+      releases: [release1],
+      releaseShowMode: 'all',
+      releaseViewMode: 'timeline',
+    });
+
+    let commitCount = 0;
+    const onRender: React.ProfilerOnRenderCallback = () => {
+      commitCount += 1;
+    };
+
+    const { rerender } = render(
+      <KeepAliveViewActiveContext.Provider value={true}>
+        <React.Profiler id="release-timeline-transition" onRender={onRender}>
+          <ReleaseTimeline />
+        </React.Profiler>
+      </KeepAliveViewActiveContext.Provider>,
+    );
+
+    // Collapse the sources section (local UI state)
+    const collapseButton = screen.getByRole('button', { name: '收起来源' });
+    fireEvent.click(collapseButton);
+    expect(screen.getByRole('button', { name: '展开来源' })).toBeInTheDocument();
+
+    // Hide view
+    rerender(
+      <KeepAliveViewActiveContext.Provider value={false}>
+        <React.Profiler id="release-timeline-transition" onRender={onRender}>
+          <ReleaseTimeline />
+        </React.Profiler>
+      </KeepAliveViewActiveContext.Provider>,
+    );
+
+    commitCount = 0;
+
+    // Add a new release while hidden -> 0 profiler commits
+    act(() => {
+      useTestStore.getState().addReleases([release2]);
+    });
+    expect(commitCount).toBe(0);
+    expect(screen.queryByText('v2.0.0')).not.toBeInTheDocument();
+
+    // Show view again -> new release appears AND local collapsed sources state is preserved
+    rerender(
+      <KeepAliveViewActiveContext.Provider value={true}>
+        <React.Profiler id="release-timeline-transition" onRender={onRender}>
+          <ReleaseTimeline />
+        </React.Profiler>
+      </KeepAliveViewActiveContext.Provider>,
+    );
+
+    expect(screen.getByText('v2.0.0')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '展开来源' })).toBeInTheDocument();
   });
 });
