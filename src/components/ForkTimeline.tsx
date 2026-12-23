@@ -70,6 +70,7 @@ export const ForkTimeline: React.FC = () => {
     isBatchSyncOpen,
     batchSyncState,
     handleRefresh,
+    handleCancelRefresh,
     retryForkSyncCheck,
     handleForkOwnerChange,
     toggleWorkflows,
@@ -436,6 +437,17 @@ export const ForkTimeline: React.FC = () => {
               <RefreshCw className={`size-3.5 ${forkIsRefreshing ? 'animate-spin' : ''}`} />
               <span>{forkIsRefreshing ? t('forkTimeline.refreshing') : t('forkTimeline.refresh')}</span>
             </Button>
+            {forkIsRefreshing && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleCancelRefresh}
+                className="shrink-0 gap-1.5"
+              >
+                <X className="size-3.5" aria-hidden="true" />
+                <span>{t('common:githubStatus.cancel')}</span>
+              </Button>
+            )}
           </div>
         </div>
 

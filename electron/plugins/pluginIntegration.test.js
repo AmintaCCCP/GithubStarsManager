@@ -38,7 +38,7 @@ test('runs the full trusted-local V1 lifecycle with the example plugin', async (
   const pluginId = 'com.githubstarsmanager.markdown-exporter';
   const permissions = ['repositories:read', 'storage', 'clipboard:write'];
 
-  assert.deepEqual(manager.installFromDirectory(source), { success: true, pluginId });
+  assert.deepEqual(await manager.installFromDirectory(source), { success: true, pluginId });
   assert.deepEqual(await manager.enable(pluginId, permissions), { success: true });
 
   const action = await manager.runAction({
@@ -92,7 +92,7 @@ test('runs the V1.1 Smart Release Recommendation example without exposing downlo
   });
   const source = path.resolve(__dirname, '../../examples/plugins/smart-release-recommender');
   const pluginId = 'com.githubstarsmanager.smart-release-recommender';
-  assert.deepEqual(manager.installFromDirectory(source), { success: true, pluginId });
+  assert.deepEqual(await manager.installFromDirectory(source), { success: true, pluginId });
   assert.deepEqual(await manager.enable(pluginId, ['releases:read', 'downloads:create']), { success: true });
   const names = {
     win32: `project-${process.arch}-setup.exe`,
@@ -146,7 +146,7 @@ test('installs and serves the V1.2 page-only example without starting a Worker',
   });
   const source = path.resolve(__dirname, '../../examples/plugins/repo-insights');
   const pluginId = 'com.githubstarsmanager.repo-insights';
-  assert.deepEqual(manager.installFromDirectory(source), { success: true, pluginId });
+  assert.deepEqual(await manager.installFromDirectory(source), { success: true, pluginId });
   assert.deepEqual(
     await manager.enable(pluginId, ['repositories:read', 'network:api.github.com', 'storage', 'ai:invoke']),
     { success: true }
@@ -174,7 +174,7 @@ test('installs the V1.4 modal-action example and serves its opensPage without a 
   });
   const source = path.resolve(__dirname, '../../examples/plugins/repo-info-card');
   const pluginId = 'com.githubstarsmanager.repo-info-card';
-  assert.deepEqual(manager.installFromDirectory(source), { success: true, pluginId });
+  assert.deepEqual(await manager.installFromDirectory(source), { success: true, pluginId });
   assert.deepEqual(
     await manager.enable(pluginId, ['repositories:read', 'ai:invoke', 'clipboard:write', 'downloads:create']),
     { success: true }

@@ -526,11 +526,11 @@ function createPluginMarketplace({
     return promise;
   }
 
-  function clearStagingRoot() {
+  async function clearStagingRoot() {
     try {
-      if (!fs.existsSync(stagingRoot)) return;
-      for (const entry of fs.readdirSync(stagingRoot)) {
-        try { fs.rmSync(path.join(stagingRoot, entry), { recursive: true, force: true }); } catch { /* keep going */ }
+      const entries = await fs.promises.readdir(stagingRoot);
+      for (const entry of entries) {
+        try { await fs.promises.rm(path.join(stagingRoot, entry), { recursive: true, force: true }); } catch { /* keep going */ }
       }
     } catch { /* staging cleanup is best-effort */ }
   }
@@ -686,40 +686,65 @@ function createPluginMarketplace({
       return { ok: false, error: { code: 'MARKETPLACE_PACKAGE_TOO_LARGE', message: 'The plugin package exceeds the installation limits' } };
     }
 
-    let totalBytes = 0;
-    await mapLimit(files, DOWNLOAD_CONCURRENCY, async (entry) => {
+    for (const entry of files) {
       const relative = entry.path.slice(prefix.length);
       if (!validateRelativeEntry(stagingDirectory, relative)) {
-        throw Object.assign(new Error(`Plugin file path '${entry.path}' is unsafe`), { code: 'MARKETPLACE_ENTRY_UNSAFE' });
+        return {
+          ok: false,
+          error: {
+            code: 'MARKETPLACE_ENTRY_UNSAFE',
+            message: sanitizeText(`Plugin file path '${entry.path}' is unsafe`),
+          },
+        };
       }
-      const target = path.join(stagingDirectory, relative);
-      const response = await fetchCapped(
-        fetchImpl,
-        `https://${RAW_HOST}/${encodeURIComponent(parsed.owner)}/${encodeURIComponent(parsed.repo)}`
-        + `/${encodeURIComponent(sha)}/${encodePath(entry.path)}`,
-        { headers: { Accept: 'application/octet-stream' }, maxBytes: MAX_PLUGIN_PACKAGE_BYTES, requestTimeoutMs },
-      );
-      if (!response.ok) {
-        throw Object.assign(
-          new Error(prefixedError('MARKETPLACE_DOWNLOAD', response.error).message),
-          { code: prefixedError('MARKETPLACE_DOWNLOAD', response.error).code },
-        );
-      }
-      const bytes = response.bytes;
-      totalBytes += bytes.byteLength;
-      if (totalBytes > MAX_PLUGIN_PACKAGE_BYTES) {
-        throw Object.assign(new Error('The plugin package exceeds the installation limits'), { code: 'MARKETPLACE_PACKAGE_TOO_LARGE' });
-      }
-      fs.mkdirSync(path.dirname(target), { recursive: true });
-      fs.writeFileSync(target, bytes);
-      return undefined;
-    });
+    }
+
+    let totalBytes = 0;
+    let aborted = false;
+    const pendingTasks = [];
+    try {
+      await mapLimit(files, DOWNLOAD_CONCURRENCY, (entry) => {
+        const task = (async () => {
+          if (aborted) return undefined;
+          const relative = entry.path.slice(prefix.length);
+          const target = path.join(stagingDirectory, relative);
+          const response = await fetchCapped(
+            fetchImpl,
+            `https://${RAW_HOST}/${encodeURIComponent(parsed.owner)}/${encodeURIComponent(parsed.repo)}`
+            + `/${encodeURIComponent(sha)}/${encodePath(entry.path)}`,
+            { headers: { Accept: 'application/octet-stream' }, maxBytes: MAX_PLUGIN_PACKAGE_BYTES, requestTimeoutMs },
+          );
+          if (aborted) return undefined;
+          if (!response.ok) {
+            throw Object.assign(
+              new Error(prefixedError('MARKETPLACE_DOWNLOAD', response.error).message),
+              { code: prefixedError('MARKETPLACE_DOWNLOAD', response.error).code },
+            );
+          }
+          const bytes = response.bytes;
+          totalBytes += bytes.byteLength;
+          if (totalBytes > MAX_PLUGIN_PACKAGE_BYTES) {
+            throw Object.assign(new Error('The plugin package exceeds the installation limits'), { code: 'MARKETPLACE_PACKAGE_TOO_LARGE' });
+          }
+          await fs.promises.mkdir(path.dirname(target), { recursive: true });
+          if (aborted) return undefined;
+          await fs.promises.writeFile(target, bytes);
+          return undefined;
+        })();
+        pendingTasks.push(task);
+        return task;
+      });
+    } catch (error) {
+      aborted = true;
+      await Promise.allSettled(pendingTasks);
+      throw error;
+    }
 
     // 以实际下载的 manifest 为准，拿到插件 id 供更新流程卸载旧版本。
     const manifestPath = path.join(stagingDirectory, 'manifest.json');
     let manifest;
     try {
-      manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+      manifest = JSON.parse(await fs.promises.readFile(manifestPath, 'utf8'));
     } catch {
       return { ok: false, error: { code: 'MARKETPLACE_MANIFEST_INVALID', message: 'The downloaded plugin manifest is missing or unreadable' } };
     }
@@ -784,8 +809,8 @@ function createPluginMarketplace({
       return { success: false, error: commit.error };
     }
 
-    clearStagingRoot();
-    fs.mkdirSync(stagingRoot, { recursive: true });
+    await clearStagingRoot();
+    await fs.promises.mkdir(stagingRoot, { recursive: true });
     const stagingDirectory = path.join(stagingRoot, randomUUID());
     try {
       const downloaded = await downloadPackageFiles(parsed, commit.sha, directoryName, parsed.dirPath, stagingDirectory);
@@ -809,7 +834,7 @@ function createPluginMarketplace({
         // 不 await 会导致 finally 提前清掉 staging，把异步替换流程踩塌。
         return await pluginManager.replaceFromDirectory(stagingDirectory);
       }
-      return pluginManager.installFromDirectory(stagingDirectory);
+      return await pluginManager.installFromDirectory(stagingDirectory);
     } catch (error) {
       return {
         success: false,
@@ -819,7 +844,7 @@ function createPluginMarketplace({
         },
       };
     } finally {
-      try { fs.rmSync(stagingDirectory, { recursive: true, force: true }); } catch { /* best effort */ }
+      try { await fs.promises.rm(stagingDirectory, { recursive: true, force: true }); } catch { /* best effort */ }
     }
   }
 }
