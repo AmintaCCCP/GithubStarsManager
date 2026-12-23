@@ -268,11 +268,14 @@ runs:
       run: |
         set -euo pipefail
         # Test if the app starts and stays alive for 10s without crashing.
+        # Pass --no-sandbox because Ubuntu 24.04 runners restrict unprivileged
+        # user namespaces via AppArmor and npm-installed chrome-sandbox is not
+        # root:4755, which otherwise aborts Electron with SIGTRAP (exit code 1).
         # Do NOT add --preserve-status or --kill-after to timeout so GNU timeout
         # reliably returns 124 when terminating a healthy running process.
         echo "Testing Electron app startup..."
         status=0
-        timeout 10s xvfb-run -a npm run electron || status=$?
+        timeout 10s xvfb-run -a npm run electron -- --no-sandbox || status=$?
         if [ "$status" -eq 124 ]; then
           echo "Electron smoke test passed (process stayed alive for 10s, exit code 124)."
         elif [ "$status" -eq 0 ]; then
