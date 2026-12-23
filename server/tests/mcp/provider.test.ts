@@ -1195,6 +1195,134 @@ describe('MCP provider SQLite query pushdown', () => {
       db.close();
     }
   });
+
+  it('matches Unicode ASCII-folding edge cases (U+0130, U+212A) and ECMAScript whitespace license trimming', () => {
+    const { db, trackedDb, queries, resetQueries } = createTrackedSqliteDb();
+    try {
+      const noIorKDefaults = {
+        language: 'Rust',
+        ai_summary: 'map tool',
+        ai_tags: JSON.stringify(['core']),
+        ai_platforms: JSON.stringify(['macos']),
+        custom_description: null,
+        custom_tags: JSON.stringify([]),
+        custom_category: 'tools',
+        topics: JSON.stringify([]),
+      };
+      insertRepo(db, {
+        ...noIorKDefaults,
+        id: 1,
+        name: 'tr-map',
+        full_name: 'acme/tr-map',
+        description: 'İstanbul map',
+        license: '\u00a0MPL-2.0\u00a0',
+        topics: JSON.stringify(['café']),
+      });
+      insertRepo(db, {
+        ...noIorKDefaults,
+        id: 2,
+        name: 'tr-tag',
+        full_name: 'acme/tr-tag',
+        description: 'tag only',
+        license: '\u00a0Other\u00a0',
+        topics: JSON.stringify(['İzmr']),
+      });
+      insertRepo(db, {
+        ...noIorKDefaults,
+        id: 3,
+        name: 'temp-desc',
+        full_name: 'acme/temp-desc',
+        description: '\u212aevn CAFÉ notes',
+        license: '\ufeffMIT',
+        topics: JSON.stringify(['heat']),
+      });
+      insertRepo(db, {
+        ...noIorKDefaults,
+        id: 4,
+        name: 'temp-tag',
+        full_name: 'acme/temp-tag',
+        description: 'tag only',
+        license: '\u3000',
+        topics: JSON.stringify(['\u212aelvn']),
+      });
+      insertRepo(db, {
+        ...noIorKDefaults,
+        id: 5,
+        name: 'nbsp-mit',
+        full_name: 'acme/nbsp-mit',
+        description: 'nbsp license',
+        license: '\u00a0MIT\u00a0',
+        topics: JSON.stringify([]),
+      });
+      getDbMock.mockReturnValue(trackedDb);
+      const allRepos = provider.loadAllRepositories();
+
+      const fastPathCases = [
+        // U+0130 ('İ') -> 'i\u0307' (both text and JSON array columns) and U+212A ('K') -> 'k'
+        { query: 'i' },
+        { query: 'i\u0307stanbul' },
+        { query: 'i\u0307zmr' },
+        { query: '\u0307' },
+        { query: 'k' },
+        { query: 'kevn' },
+        { query: 'kelvn' },
+        // ECMAScript whitespace trimming for licenses
+        { licenses: ['MIT'] },
+        { licenses: ['__NO_LICENSE__'] },
+        { healthHasLicense: true },
+        { healthHasLicense: false },
+      ];
+
+      for (const filters of fastPathCases) {
+        resetQueries();
+        const pushed = provider.searchRepos({ ...filters, limit: 10, offset: 0 });
+        expect(queries).toHaveLength(2);
+        const baselineRaw = searchRepositories(allRepos, { ...filters, limit: 10, offset: 0 });
+        const baseline = {
+          total: baselineRaw.total,
+          count: baselineRaw.items.length,
+          offset: 0,
+          limit: 10,
+          items: baselineRaw.items.map((r) => projectRepoForAgent(r)),
+        };
+        expect(pushed.total).toBeGreaterThan(0);
+        expect(JSON.stringify(pushed)).toBe(JSON.stringify(baseline));
+      }
+
+      // Specific match assertions proving neither row is masked by accidental ASCII 'i'/'k'
+      expect(provider.searchRepos({ query: 'i\u0307stanbul', limit: 10, offset: 0 }).items.map((r) => r.id)).toEqual([1]);
+      expect(provider.searchRepos({ query: 'i\u0307zmr', limit: 10, offset: 0 }).items.map((r) => r.id)).toEqual([2]);
+      expect(provider.searchRepos({ query: '\u0307', limit: 10, offset: 0 }).items.map((r) => r.id)).toEqual([1, 2]);
+      expect(provider.searchRepos({ query: 'kevn', limit: 10, offset: 0 }).items.map((r) => r.id)).toEqual([3]);
+      expect(provider.searchRepos({ query: 'kelvn', limit: 10, offset: 0 }).items.map((r) => r.id)).toEqual([4]);
+      expect(provider.searchRepos({ licenses: ['MIT'], limit: 10, offset: 0 }).items.map((r) => r.id)).toEqual([5, 3]);
+      expect(provider.searchRepos({ licenses: ['__NO_LICENSE__'], limit: 10, offset: 0 }).items.map((r) => r.id)).toEqual([4, 2]);
+
+      // Mixed non-ASCII token + ASCII token matching U+0130 / U+212A via fallback path
+      const mixedFallbackCases = [
+        { query: 'café i', expectedIds: [3, 1] },
+        { query: 'café k', expectedIds: [3] },
+        { query: 'café kevn', expectedIds: [3] },
+      ];
+      for (const { expectedIds, ...filters } of mixedFallbackCases) {
+        resetQueries();
+        const result = provider.searchRepos({ ...filters, limit: 10, offset: 0 });
+        expect(queries).toHaveLength(1);
+        const baselineRaw = searchRepositories(allRepos, { ...filters, limit: 10, offset: 0 });
+        const baseline = {
+          total: baselineRaw.total,
+          count: baselineRaw.items.length,
+          offset: 0,
+          limit: 10,
+          items: baselineRaw.items.map((r) => projectRepoForAgent(r)),
+        };
+        expect(result.items.map((r) => r.id)).toEqual(expectedIds);
+        expect(JSON.stringify(result)).toBe(JSON.stringify(baseline));
+      }
+    } finally {
+      db.close();
+    }
+  });
 });
 
 async function listenStub(

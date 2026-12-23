@@ -280,9 +280,11 @@ const MS_PER_DAY = 86_400_000;
 
 /**
  * Mirrors normalizeLicense() in repoSearch.ts for SQLite TEXT columns:
- * trims ASCII whitespace and maps NULL / empty / sentinel variants to NO_LICENSE_SENTINEL.
+ * trims ECMAScript WhiteSpace + LineTerminator characters (matching JS String.prototype.trim())
+ * and maps NULL / empty / sentinel variants to NO_LICENSE_SENTINEL.
  */
-const TRIMMED_LICENSE_SQL = "TRIM(COALESCE(license, ''), CHAR(9, 10, 11, 12, 13, 32))";
+const TRIMMED_LICENSE_SQL =
+  "TRIM(COALESCE(license, ''), CHAR(9, 10, 11, 12, 13, 32, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8232, 8233, 8239, 8287, 12288, 65279))";
 const NORMALIZED_LICENSE_SQL = `CASE WHEN LOWER(${TRIMMED_LICENSE_SQL}) IN ('', 'noassertion', 'other', 'none', 'no-license') THEN '${NO_LICENSE_SENTINEL}' ELSE ${TRIMMED_LICENSE_SQL} END`;
 
 const RECENT_ACTIVITY_EPOCH_SQL = "COALESCE(unixepoch(pushed_at, 'subsec'), unixepoch(updated_at, 'subsec'))";
@@ -334,6 +336,24 @@ function parseQueryTokens(query?: string): {
   const allSqlSafe =
     rawTokens.every(isSqlSafeQueryToken) && lowerTokens.every(isSqlSafeQueryToken);
   return { rawTokens, lowerTokens, allSqlSafe };
+}
+
+/**
+ * SQLite's LOWER() only folds ASCII letters (A-Z). Across all of Unicode above
+ * U+007F, exactly two code points lowercase to contain ASCII letters:
+ *   - U+0130 ('İ', CHAR(304)) -> 'i\u0307' ('i' || CHAR(775))
+ *   - U+212A ('K', CHAR(8490)) -> 'k'
+ * Fold those on demand when a query token can match their lowercase form.
+ */
+function sqlLowerForToken(expr: string, token: string): string {
+  let result = `LOWER(${expr})`;
+  if (token.includes('i') || token.includes('\u0307')) {
+    result = `REPLACE(${result}, CHAR(304), 'i' || CHAR(775))`;
+  }
+  if (token.includes('k')) {
+    result = `REPLACE(${result}, CHAR(8490), 'k')`;
+  }
+  return result;
 }
 
 function buildSearchReposWhereClause(filters: McpSearchFilters): {
@@ -430,16 +450,29 @@ function buildSearchReposWhereClause(filters: McpSearchFilters): {
     if (!isSqlSafeQueryToken(rawToken) || !isSqlSafeQueryToken(token)) {
       continue;
     }
+    const needsDotAboveFold = token.includes('i') || token.includes('\u0307');
+    const needsKelvinFold = token.includes('k');
     const tokenClauses: string[] = [];
     for (const col of SEARCHABLE_TEXT_COLUMNS) {
-      tokenClauses.push(`INSTR(LOWER(COALESCE(${col}, '')), ?) > 0`);
+      tokenClauses.push(`INSTR(${sqlLowerForToken(`COALESCE(${col}, '')`, token)}, ?) > 0`);
       params.push(token);
     }
-    tokenClauses.push(`INSTR(LOWER(${NORMALIZED_LICENSE_SQL}), ?) > 0`);
+    tokenClauses.push(`INSTR(${sqlLowerForToken(NORMALIZED_LICENSE_SQL, token)}, ?) > 0`);
     params.push(token);
     for (const col of SEARCHABLE_JSON_ARRAY_COLUMNS) {
+      const prefilterClauses = [
+        `INSTR(LOWER(COALESCE(${col}, '')), ?) > 0`,
+        `INSTR(COALESCE(${col}, ''), '\\') > 0`,
+      ];
+      if (needsDotAboveFold) {
+        prefilterClauses.push(`INSTR(COALESCE(${col}, ''), CHAR(304)) > 0`);
+      }
+      if (needsKelvinFold) {
+        prefilterClauses.push(`INSTR(COALESCE(${col}, ''), CHAR(8490)) > 0`);
+      }
+      const lowerValueExpr = sqlLowerForToken('CAST(value AS TEXT)', token);
       tokenClauses.push(
-        `((INSTR(LOWER(COALESCE(${col}, '')), ?) > 0 OR INSTR(COALESCE(${col}, ''), '\\') > 0) AND CASE WHEN json_valid(${col}) THEN (json_type(${col}) = 'array' AND EXISTS (SELECT 1 FROM json_each(${col}) WHERE INSTR(LOWER(CAST(value AS TEXT)), ?) > 0)) ELSE 0 END)`
+        `((${prefilterClauses.join(' OR ')}) AND CASE WHEN json_valid(${col}) THEN (json_type(${col}) = 'array' AND EXISTS (SELECT 1 FROM json_each(${col}) WHERE INSTR(${lowerValueExpr}, ?) > 0)) ELSE 0 END)`
       );
       params.push(token, token);
     }
