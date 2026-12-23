@@ -373,4 +373,17 @@ describe('GistView loading skeletons and sync guards', () => {
     await screen.findByTestId('gist-card-gist-1');
     spy.mockRestore();
   });
+
+  it('renders a single compact sidebar title without redundant app-side-eyebrow', () => {
+    const { container } = render(<GistView />);
+
+    const sidebarHead = container.querySelector('[data-context-sidebar="gists"] .context-sidebar-head');
+    expect(sidebarHead).not.toBeNull();
+    expect(sidebarHead).toHaveClass('min-h-[44px]!', 'px-4!', 'pt-3!', 'pb-1.5!');
+    expect(sidebarHead?.querySelector('.app-side-eyebrow')).toBeNull();
+
+    const heading = sidebarHead?.querySelector('h2.app-side-title');
+    expect(heading).toHaveTextContent('Gist library');
+    expect(sidebarHead?.querySelector('button[aria-label="Gist access requires the gist scope"]')).not.toBeNull();
+  });
 });
