@@ -37,6 +37,21 @@ describe('AgentActivity', () => {
     expect(summary?.querySelector('.lucide-x')).toBeInTheDocument();
   });
 
+  it('shows a muted stopped icon and summary when the turn was aborted', () => {
+    const { container } = render(
+      <AgentActivity
+        isRunning={false}
+        aborted
+        events={[event({ status: 'running' })]}
+      />,
+    );
+
+    const summary = screen.getByText(/Stopped|已停止/).closest('summary');
+    expect(summary?.querySelector('.lucide-circle-stop')).toBeInTheDocument();
+    expect(summary?.querySelector('.lucide-x')).not.toBeInTheDocument();
+    expect(container.querySelector('.lucide-circle-dashed')).not.toBeInTheDocument();
+  });
+
   it('does not keep a retried tool spinning after its latest event succeeds', () => {
     const { container } = render(
       <AgentActivity

@@ -32,6 +32,7 @@ interface DiscoverySidebarProps {
   lastRefresh: Record<DiscoveryChannelId, string | null>;
   isAnalyzing: boolean;
   language: AppLanguage;
+  showFooter?: boolean;
 }
 
 export const DiscoverySidebar: React.FC<DiscoverySidebarProps> = ({
@@ -45,6 +46,7 @@ export const DiscoverySidebar: React.FC<DiscoverySidebarProps> = ({
   lastRefresh,
   isAnalyzing,
   language,
+  showFooter = true,
 }) => {
   const t = useT('discovery');
 
@@ -68,10 +70,11 @@ export const DiscoverySidebar: React.FC<DiscoverySidebarProps> = ({
   const primaryChannels = enabledChannels.filter(channel => !isSourceChannel(channel));
   const sourceChannels = enabledChannels.filter(isSourceChannel);
   const selectedChannelDefinition = channels.find(channel => channel.id === selectedChannel);
-  
-  const anyLoading = isLoading && typeof isLoading === 'object' ? Object.values(isLoading).some((v): v is boolean => typeof v === 'boolean' && v) : false;
 
-  // 全高纵向 flex：ContextSidebarBody 独立滚动，页脚经 margin-block-start: auto 固定在底部
+  const anyLoading = isLoading && typeof isLoading === 'object'
+    ? Object.values(isLoading).some((v): v is boolean => typeof v === 'boolean' && v)
+    : false;
+
   return (
     <div className="flex h-full min-h-0 w-full shrink-0 flex-col">
       <div className="context-sidebar-head min-h-[44px]! px-4! pt-3! pb-1.5!">
@@ -80,26 +83,26 @@ export const DiscoverySidebar: React.FC<DiscoverySidebarProps> = ({
             {t('discoverySidebar.discovery-channels')}
           </h3>
         </div>
-          <div className="flex shrink-0 items-center gap-1">
-            <DiscoveryChannelMenu
-              channels={channels}
-              language={language}
-              onToggleChannel={onToggleChannel}
-              triggerClassName="size-control rounded-md text-secondary hover:bg-fill-hover hover:text-foreground"
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={onRefreshAll}
-              disabled={anyLoading || isAnalyzing}
-              aria-label={t('discoverySidebar.refresh-all')}
-              title={t('discoverySidebar.refresh-all')}
-              className="size-control rounded-md text-secondary hover:bg-fill-hover hover:text-foreground"
-            >
-              <RefreshCw className={`size-4 ${anyLoading ? 'animate-spin' : ''}`} />
-            </Button>
-          </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <DiscoveryChannelMenu
+            channels={channels}
+            language={language}
+            onToggleChannel={onToggleChannel}
+            triggerClassName="size-control rounded-md text-secondary hover:bg-fill-hover hover:text-foreground"
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={onRefreshAll}
+            disabled={anyLoading || isAnalyzing}
+            aria-label={t('discoverySidebar.refresh-all')}
+            title={t('discoverySidebar.refresh-all')}
+            className="size-control rounded-md text-secondary hover:bg-fill-hover hover:text-foreground"
+          >
+            <RefreshCw className={`size-4 ${anyLoading ? 'animate-spin' : ''}`} />
+          </Button>
+        </div>
       </div>
       <ContextSidebarBody>
         {[
@@ -109,9 +112,11 @@ export const DiscoverySidebar: React.FC<DiscoverySidebarProps> = ({
           <React.Fragment key={section.key}>
             {sectionIndex > 0 && <div className="mx-2 my-1 h-px bg-separator" />}
             <section className="app-side-section" aria-label={section.label}>
-              <p className="app-section-label app-side-group-label text-label-sm font-medium text-tertiary">
-                {section.label}
-              </p>
+              {sourceChannels.length > 0 && (
+                <p className="app-section-label app-side-group-label text-label-sm font-medium text-tertiary">
+                  {section.label}
+                </p>
+              )}
               <div className="app-side-list">
                 {section.items.map((channel) => {
                   const isSelected = selectedChannel === channel.id;
@@ -150,24 +155,26 @@ export const DiscoverySidebar: React.FC<DiscoverySidebarProps> = ({
           </React.Fragment>
         ))}
       </ContextSidebarBody>
-      <div className="context-sidebar-foot border-t border-subtle px-gutter py-2.5">
-        <div className="app-side-foot-status">
-          <span className="app-status-dot" aria-hidden="true" />
-          <span>
-            {selectedChannelDefinition
-              ? discoveryChannelName(selectedChannelDefinition, language)
-              : t('discoverySidebar.discovery-label')}
-          </span>
+      {showFooter && (
+        <div className="context-sidebar-foot border-t border-subtle px-gutter py-2.5">
+          <div className="app-side-foot-status">
+            <span className="app-status-dot" aria-hidden="true" />
+            <span>
+              {selectedChannelDefinition
+                ? discoveryChannelName(selectedChannelDefinition, language)
+                : t('discoverySidebar.discovery-label')}
+            </span>
+          </div>
+          <div className="app-side-foot-meta">
+            {selectedChannel !== 'code-search' && (
+              <span>{t('discoverySidebar.channel-count', {
+                count: totalCount[selectedChannel] ?? 0,
+              })}</span>
+            )}
+            {lastRefresh[selectedChannel] && <span>{formatLastRefresh(lastRefresh[selectedChannel])}</span>}
+          </div>
         </div>
-        <div className="app-side-foot-meta">
-          {selectedChannel !== 'code-search' && (
-            <span>{t('discoverySidebar.channel-count', {
-              count: totalCount[selectedChannel] ?? 0,
-            })}</span>
-          )}
-          {lastRefresh[selectedChannel] && <span>{formatLastRefresh(lastRefresh[selectedChannel])}</span>}
-        </div>
-      </div>
+      )}
     </div>
   );
 };

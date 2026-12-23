@@ -12,14 +12,24 @@
     "rss-invalid": "피드에서 GitHub 저장소 링크를 찾지 못했습니다.",
     "remove": "{{name}} 제거",
     "format": "공개 HTTPS 링크를 붙여넣으세요. JSON 응답의 repositories 필드에 GitHub 저장소를 나열합니다(공개 저장소 최대 30개).",
-    "cors-note": "사이트가 브라우저의 CORS 요청을 허용해야 합니다. GitHub 토큰은 피드로 전송되지 않습니다.",
+    "cors-note": "사이트가 브라우저의 교차 사이트 접근을 허용해야 합니다. GitHub 토큰은 피드로 전송되지 않습니다.",
     "invalid": "이름과 유효한 HTTPS URL을 입력하세요.",
     "duplicate": "이미 추가된 피드이거나 10개 제한에 도달했습니다.",
     "invalid-format": "JSON에 유효한 저장소 목록이 없습니다.",
-    "cors": "피드를 읽을 수 없습니다. URL과 CORS 설정을 확인하세요.",
+    "cors": "피드를 읽을 수 없습니다. URL과 사이트가 브라우저의 교차 사이트 접근을 허용하는지 확인하세요.",
     "unreadable": "피드를 읽을 수 없습니다. URL, 사이트 상태, JSON 형식을 확인하세요.",
     "close": "닫기",
-    "removed": "\"{{name}}\" 피드가 제거되었습니다"
+    "removed": "\"{{name}}\" 피드가 제거되었습니다",
+    "manage-sources": "소스 관리",
+    "builtin-channels": "기본 제공 채널",
+    "custom-feeds": "외부 피드 (RSS / JSON)",
+    "feed-type": "피드 형식",
+    "feed-type-auto": "자동 감지",
+    "feed-type-rss": "RSS / Atom 피드",
+    "feed-type-json": "JSON 피드",
+    "detected-as-rss": "RSS / Atom 피드로 자동 감지됨",
+    "detected-as-json": "JSON 피드로 자동 감지됨",
+    "show-json-example": "JSON 형식 예시"
   },
   "discoverySidebar": {
     "just-now": "방금 전",
@@ -125,7 +135,15 @@
     "hydration-degraded-rate-limit": "실시간 GitHub 메타데이터를 불러올 수 없습니다(API 호출 한도 도달). 새로고침 전까지 스타 수와 설명이 숨겨집니다.",
     "hydration-degraded-api-error": "실시간 GitHub 메타데이터를 불러올 수 없습니다. 새로고침 전까지 스타 수와 설명이 숨겨집니다.",
     "hydration-partial": "일부 실시간 GitHub 메타데이터를 불러올 수 없습니다. 해당 저장소는 새로고침 전까지 스타 수와 설명이 숨겨집니다.",
-    "channel-load-error-title": "{{channel}} 채널을 불러올 수 없습니다"
+    "channel-load-error-title": "{{channel}} 채널을 불러올 수 없습니다",
+    "local-filter-placeholder": "불러온 저장소 필터링…",
+    "local-filter-label": "불러온 저장소 필터링",
+    "hide-starred": "스타한 항목 숨기기",
+    "no-filtered-repos": "현재 필터와 일치하는 저장소가 없습니다",
+    "clear-filters": "필터 초기화",
+    "pause-analysis": "분석 일시중지",
+    "resume-analysis": "분석 재개",
+    "analysis-paused": "일시중지됨"
   },
   "weeklyIssueModal": {
     "submission-v1": "기여 #{{v1}}",
@@ -160,7 +178,8 @@
     "ai-service-configuration-is-incomplete-please-ch": "AI 서비스 구성이 불완전합니다. API 엔드포인트, 키, 모델명을 확인하세요.",
     "ai-analysis-failed-please-check-ai-configuration": "AI 분석에 실패했습니다. AI 구성 및 네트워크 연결을 확인하세요.",
     "ai-analysis-failed-please-check-your-ai-configur": "AI 분석에 실패했습니다. AI 구성을 확인해주세요.",
-    "archived-repository-star-restricted": "이 저장소는 보관됨 상태이며, GitHub에서 Star/Unstar 작업을 제한하고 있습니다."
+    "archived-repository-star-restricted": "이 저장소는 보관됨 상태이며, GitHub에서 Star/Unstar 작업을 제한하고 있습니다.",
+    "open-in-repositories": "저장소에서 열기"
   },
   "useTelegramProbe": {
     "connected-parsed-messagecount-channel-messages-w": "연결 성공: {{repoCount}} GitHub 저장소 링크를 포함하여 {{messageCount}} 채널 메시지가 구문 분석되었습니다.",
@@ -197,5 +216,18 @@
     "streak-days": "{{v1}}일 연속",
     "stars-gained": "처음 기록한 뒤 +{{v1}} stars",
     "first-seen": "1위는 {{v1}}에 처음 기록"
+  },
+  "starTriage": {
+    "title": "새 스타 정리",
+    "close": "닫기",
+    "category": "카테고리",
+    "uncategorized": "미분류",
+    "tags": "태그",
+    "add-tag": "+ 태그 추가",
+    "tag-placeholder": "태그 입력…",
+    "remove-tag": "{{tag}} 태그 제거",
+    "open-in-repositories": "저장소에서 열기",
+    "save": "저장",
+    "saved": "저장소 정리를 저장했습니다"
   }
 }

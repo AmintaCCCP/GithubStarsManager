@@ -574,11 +574,11 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                           ? 'bg-fill-selected! text-foreground!'
                           : 'text-secondary hover:bg-fill-hover hover:text-foreground'
                     }`}
-                    title={isRepoDragging ? t('categorySidebar.drop-here-to-remove-category') : undefined}
+                    title={isRepoDragging ? t('categorySidebar.drop-here-to-remove-category') : t('categorySidebar.all-repositories')}
                   >
                     <span className="app-side-item-label">
                       {isRepoDragging ? <Undo2 className="size-4" /> : <Layers3 className="size-4" />}
-                      <span>{isRepoDragging ? t('categorySidebar.uncategorize') : t('categorySidebar.all-repositories')}</span>
+                      <span className="truncate">{isRepoDragging ? t('categorySidebar.uncategorize') : t('categorySidebar.all-repositories')}</span>
                     </span>
                     {repositories.length > 0 && (
                       <span className="app-side-count tabular-nums">{repositories.length}</span>
@@ -593,10 +593,11 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                         ? 'bg-fill-selected! text-foreground!'
                         : 'text-secondary hover:bg-fill-hover hover:text-foreground'
                     }`}
+                    title={t('searchBar.subscribed-to-releases')}
                   >
                     <span className="app-side-item-label">
                       <BellRing className="size-4" />
-                      <span>{t('searchBar.subscribed-to-releases')}</span>
+                      <span className="truncate">{t('searchBar.subscribed-to-releases')}</span>
                     </span>
                     {subscribedRepoCount > 0 && (
                       <span className="app-side-count tabular-nums">{subscribedRepoCount}</span>
@@ -611,10 +612,11 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                         ? 'bg-fill-selected! text-foreground!'
                         : 'text-secondary hover:bg-fill-hover hover:text-foreground'
                     }`}
+                    title={t('categorySidebar.needs-review')}
                   >
                     <span className="app-side-item-label">
                       <Sparkles className="size-4" />
-                      <span>{t('categorySidebar.needs-review')}</span>
+                      <span className="truncate">{t('categorySidebar.needs-review')}</span>
                     </span>
                     {needsReviewCount > 0 && (
                       <span className="app-side-count tabular-nums">{needsReviewCount}</span>

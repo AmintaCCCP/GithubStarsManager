@@ -12,14 +12,24 @@
     "rss-invalid": "No GitHub repository links were found in the feed.",
     "remove": "Remove {{name}}",
     "format": "Paste a public HTTPS link whose JSON response lists GitHub repositories in its repositories array — up to 30 public repositories.",
-    "cors-note": "The site must allow browser requests (CORS). No GitHub token is sent to the feed.",
+    "cors-note": "The site must allow browser cross-site access. No GitHub token is sent to the feed.",
     "invalid": "Enter a name and a valid HTTPS feed URL.",
     "duplicate": "This feed is already added, or the ten-feed limit was reached.",
     "invalid-format": "The feed JSON does not contain a valid repository list.",
-    "cors": "The feed could not be read. Check its URL and CORS settings.",
+    "cors": "The feed could not be read. Check its URL and whether the site allows browser cross-site access.",
     "unreadable": "The feed could not be read. Check its URL, availability, and JSON format.",
     "close": "Close",
-    "removed": "Removed feed \"{{name}}\""
+    "removed": "Removed feed \"{{name}}\"",
+    "manage-sources": "Manage sources",
+    "builtin-channels": "Built-in channels",
+    "custom-feeds": "External feeds (RSS / JSON)",
+    "feed-type": "Feed format",
+    "feed-type-auto": "Auto-detect",
+    "feed-type-rss": "RSS / Atom feed",
+    "feed-type-json": "JSON feed",
+    "detected-as-rss": "Auto-detected as RSS / Atom feed",
+    "detected-as-json": "Auto-detected as JSON feed",
+    "show-json-example": "JSON format example"
   },
   "discoverySidebar": {
     "just-now": "Just now",
@@ -125,7 +135,15 @@
     "hydration-degraded-rate-limit": "Live GitHub metadata could not be loaded (API rate limit reached). Star counts and descriptions are hidden until refresh.",
     "hydration-degraded-api-error": "Live GitHub metadata could not be loaded. Star counts and descriptions are hidden until refresh.",
     "hydration-partial": "Some live GitHub metadata could not be loaded. Affected repositories hide star counts and descriptions until refresh.",
-    "channel-load-error-title": "Could not load {{channel}} channel"
+    "channel-load-error-title": "Could not load {{channel}} channel",
+    "local-filter-placeholder": "Filter loaded repos…",
+    "local-filter-label": "Filter loaded repositories",
+    "hide-starred": "Hide starred",
+    "no-filtered-repos": "No loaded repositories match the current filters",
+    "clear-filters": "Clear filters",
+    "pause-analysis": "Pause analysis",
+    "resume-analysis": "Resume analysis",
+    "analysis-paused": "Paused"
   },
   "weeklyIssueModal": {
     "submission-v1": "Submission #{{v1}}",
@@ -160,7 +178,8 @@
     "ai-service-configuration-is-incomplete-please-ch": "AI service configuration is incomplete. Please check the API endpoint, key, and model name.",
     "ai-analysis-failed-please-check-ai-configuration": "AI analysis failed, please check AI configuration and network connection",
     "ai-analysis-failed-please-check-your-ai-configur": "AI analysis failed. Please check your AI configuration.",
-    "archived-repository-star-restricted": "This repository is archived. GitHub restricts Star/Unstar operations on archived repositories."
+    "archived-repository-star-restricted": "This repository is archived. GitHub restricts Star/Unstar operations on archived repositories.",
+    "open-in-repositories": "Open in Repositories"
   },
   "useTelegramProbe": {
     "connected-parsed-messagecount-channel-messages-w": "Connected: parsed {{messageCount}} channel messages with {{repoCount}} GitHub repo links.",
@@ -197,5 +216,18 @@
     "streak-days": "{{v1}} days in a row",
     "stars-gained": "+{{v1}} stars since we first recorded it",
     "first-seen": "Top entry first recorded {{v1}}"
+  },
+  "starTriage": {
+    "title": "Organize new star",
+    "close": "Close",
+    "category": "Category",
+    "uncategorized": "Uncategorized",
+    "tags": "Tags",
+    "add-tag": "+ Add tag",
+    "tag-placeholder": "Enter tag…",
+    "remove-tag": "Remove tag {{tag}}",
+    "open-in-repositories": "Open in Repositories",
+    "save": "Save",
+    "saved": "Saved repository organization"
   }
 }

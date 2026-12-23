@@ -80,9 +80,10 @@ export const getLastSettledSearchKey = (): string | null => lastSettledSearchKey
  */
 export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement | null>) => {
   const state = useAppStore(useShallow(selectDiscoveryViewState));
-  const { toast } = useDialog();
+  const { toast, confirm } = useDialog();
   const { discovery: discoveryJob } = useAIAnalysisJobs();
   const isAnalyzing = discoveryJob.isRunning;
+  const isAnalysisPaused = discoveryJob.isPaused;
   const channelRequestVersionRef = useRef<Partial<Record<DiscoveryChannelId, number>>>({});
   const channelLoadingVersionRef = useRef<Record<string, number>>({});
   const channelRequestControllersRef = useRef<Partial<Record<DiscoveryChannelId, AbortController>>>({});
@@ -454,9 +455,17 @@ export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement
     });
   }, [t, toast]);
 
+  const handleTogglePauseAnalysis = useCallback(() => {
+    if (discoveryJob.isPaused) {
+      aiAnalysisJobController.resumeJob('discovery');
+    } else {
+      aiAnalysisJobController.pauseJob('discovery');
+    }
+  }, [discoveryJob.isPaused]);
+
   const handleAbortAnalysis = useCallback(() => {
-    aiAnalysisJobController.abortJobImmediately('discovery', false);
-  }, []);
+    void aiAnalysisJobController.requestStopJob('discovery', confirm);
+  }, [confirm]);
 
   const handleAbortSearch = useCallback(() => {
     // Bump the version first so the aborted request is treated as stale and
@@ -479,5 +488,16 @@ export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement
 
   const aiConfigStatus = useAIConfigStatus();
 
-  return { ...state, t, isAnalyzing, aiConfigStatus, refreshChannel, handleAnalyzePage, handleAbortAnalysis, handleAbortSearch };
+  return {
+    ...state,
+    t,
+    isAnalyzing,
+    isAnalysisPaused,
+    aiConfigStatus,
+    refreshChannel,
+    handleAnalyzePage,
+    handleTogglePauseAnalysis,
+    handleAbortAnalysis,
+    handleAbortSearch,
+  };
 };

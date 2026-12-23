@@ -12,14 +12,24 @@
     "rss-invalid": "RSS 中未找到 GitHub 仓库链接。",
     "remove": "移除 {{name}}",
     "format": "粘贴一个公开的 HTTPS 地址，其返回的 JSON 需在 repositories 字段中列出 GitHub 仓库链接，最多 30 个公开仓库。",
-    "cors-note": "来源网站须允许浏览器跨域读取（CORS）；不会向其发送 GitHub Token。",
+    "cors-note": "来源网站需要允许浏览器跨站访问；不会向其发送 GitHub Token。",
     "invalid": "请输入频道名称和有效的 HTTPS 地址。",
     "duplicate": "该来源已添加，或已达到 10 个频道上限。",
     "invalid-format": "来源 JSON 不包含有效的仓库列表。",
-    "cors": "无法读取来源；请检查地址及网站的跨域设置。",
+    "cors": "无法读取来源；请检查地址是否正确，以及该网站是否允许浏览器跨站访问。",
     "unreadable": "无法读取来源；请检查地址、网站状态及 JSON 格式。",
     "close": "关闭",
-    "removed": "已移除订阅源「{{name}}」"
+    "removed": "已移除订阅源「{{name}}」",
+    "manage-sources": "管理来源",
+    "builtin-channels": "内置频道",
+    "custom-feeds": "外部订阅源（RSS / JSON）",
+    "feed-type": "订阅源格式",
+    "feed-type-auto": "自动识别",
+    "feed-type-rss": "RSS / Atom 订阅",
+    "feed-type-json": "JSON 订阅",
+    "detected-as-rss": "已自动识别为 RSS / Atom 订阅",
+    "detected-as-json": "已自动识别为 JSON 订阅",
+    "show-json-example": "JSON 格式示例"
   },
   "discoverySidebar": {
     "just-now": "刚刚",
@@ -125,7 +135,15 @@
     "hydration-degraded-rate-limit": "无法加载实时 GitHub 元数据（已达 API 速率限制）。刷新前将隐藏星标数与简介。",
     "hydration-degraded-api-error": "无法加载实时 GitHub 元数据。刷新前将隐藏星标数与简介。",
     "hydration-partial": "部分实时 GitHub 元数据未能加载。受影响的仓库在刷新前将隐藏星标数与简介。",
-    "channel-load-error-title": "无法加载 {{channel}} 频道"
+    "channel-load-error-title": "无法加载 {{channel}} 频道",
+    "local-filter-placeholder": "筛选已加载仓库…",
+    "local-filter-label": "筛选当前已加载仓库",
+    "hide-starred": "隐藏已收藏",
+    "no-filtered-repos": "当前已加载仓库中没有符合筛选条件的项目",
+    "clear-filters": "清除筛选",
+    "pause-analysis": "暂停分析",
+    "resume-analysis": "继续分析",
+    "analysis-paused": "已暂停"
   },
   "weeklyIssueModal": {
     "submission-v1": "投稿 #{{v1}}",
@@ -160,7 +178,8 @@
     "ai-service-configuration-is-incomplete-please-ch": "AI服务配置不完整，请检查API端点、密钥和模型名称。",
     "ai-analysis-failed-please-check-ai-configuration": "AI分析失败，请检查AI配置和网络连接",
     "ai-analysis-failed-please-check-your-ai-configur": "AI分析失败，请检查AI配置。",
-    "archived-repository-star-restricted": "该仓库已归档，GitHub 限制了对其的 Star/Unstar 操作。"
+    "archived-repository-star-restricted": "该仓库已归档，GitHub 限制了对其的 Star/Unstar 操作。",
+    "open-in-repositories": "在仓库库中打开"
   },
   "useTelegramProbe": {
     "connected-parsed-messagecount-channel-messages-w": "连接成功：解析到 {{messageCount}} 条频道消息，其中 {{repoCount}} 个 GitHub 仓库链接。",
@@ -197,5 +216,18 @@
     "streak-days": "连续 {{v1}} 天",
     "stars-gained": "自首次记录新增 {{v1}} stars",
     "first-seen": "榜首首次记录于{{v1}}"
+  },
+  "starTriage": {
+    "title": "整理新收藏",
+    "close": "关闭",
+    "category": "分类",
+    "uncategorized": "未分类",
+    "tags": "标签",
+    "add-tag": "+ 添加标签",
+    "tag-placeholder": "输入标签…",
+    "remove-tag": "移除标签 {{tag}}",
+    "open-in-repositories": "在仓库库中打开",
+    "save": "保存",
+    "saved": "已保存仓库归类"
   }
 }

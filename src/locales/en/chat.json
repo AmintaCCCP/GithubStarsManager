@@ -142,7 +142,11 @@
     "suggest-known-issues": "What are the known issues to watch out for?",
     "suggest-recent-changes": "What changed in the latest release?",
     "undo": "Undo",
-    "copy-question": "Copy question"
+    "copy-question": "Copy question",
+    "stopped": "Stopped",
+    "activity-stopped": "Stopped · {{files}} files · {{thoughts}} thoughts · {{duration}}",
+    "stop-generation-first": "Stop generation first",
+    "update-token": "Update token"
   },
   "citationBadge": {
     "open-source-path-linestart": "Open source {{path}}:{{lineStart}}",
@@ -156,7 +160,9 @@
     "configure-an-active-ai-service-first": "Configure an active AI service first.",
     "new-conversation": "New conversation",
     "generation-stopped": "Generation stopped.",
-    "answer-generation-failed-please-retry": "Answer generation failed. Please retry."
+    "answer-generation-failed-please-retry": "Answer generation failed. Please retry.",
+    "github-token-expired": "Your GitHub token has expired or is invalid. Update it in General settings and retry.",
+    "github-rate-limit-exceeded": "GitHub API rate limit reached while reading repository files. Wait a moment and retry."
   },
   "useRepositoryChatSessions": {
     "configure-a-github-token-before-starting-a-conve": "Configure a GitHub token before starting a conversation.",

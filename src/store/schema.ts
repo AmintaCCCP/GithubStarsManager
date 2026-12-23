@@ -520,7 +520,7 @@ export const defaultDiscoveryChannels: DiscoveryChannel[] = [
     nameEn: 'Most Popular',
     icon: 'star',
     description: '星标数超过1000的稳定热门仓库',
-    enabled: true,
+    enabled: false,
   },
   {
     id: 'topic',
@@ -536,7 +536,7 @@ export const defaultDiscoveryChannels: DiscoveryChannel[] = [
     nameEn: 'X Tweets',
     icon: 'tweet',
     description: '关注 X 博主推文中分享的 GitHub 项目',
-    enabled: true,
+    enabled: false,
   },
   {
     id: 'telegram',
@@ -544,7 +544,7 @@ export const defaultDiscoveryChannels: DiscoveryChannel[] = [
     nameEn: 'Telegram Channels',
     icon: 'telegram',
     description: '关注 Telegram 频道消息中分享的 GitHub 项目',
-    enabled: true,
+    enabled: false,
   },
   {
     id: 'weekly',
@@ -552,7 +552,7 @@ export const defaultDiscoveryChannels: DiscoveryChannel[] = [
     nameEn: 'Ruanyifeng Weekly',
     icon: 'weekly',
     description: '阮一峰科技爱好者周刊的开源项目投稿精选',
-    enabled: true,
+    enabled: false,
   },
   {
     id: 'search',
@@ -568,6 +568,6 @@ export const defaultDiscoveryChannels: DiscoveryChannel[] = [
     nameEn: 'Code Search',
     icon: 'search',
     description: '公开仓库代码全文检索，支持正则与仓库/路径/语言过滤',
-    enabled: true,
+    enabled: false,
   },
 ];

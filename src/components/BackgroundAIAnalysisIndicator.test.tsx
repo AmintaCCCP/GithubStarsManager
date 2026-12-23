@@ -181,7 +181,25 @@ describe('BackgroundAIAnalysisIndicator', () => {
     // Pause toggles to Resume and releases beforeunload guard
     fireEvent.click(screen.getByRole('button', { name: /Pause|暂停/ }));
     expect(mocks.pause).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('button', { name: /Resume|继续/ })).toBeInTheDocument();
+    const resumeButton = screen.getByRole('button', { name: /Resume|继续/ });
+    expect(resumeButton).toBeInTheDocument();
+
+    const card = document.querySelector('[data-overlay-item="ai-analysis-repositories"]') as HTMLElement;
+    expect(card.className).toContain('w-96');
+    expect(card.className).toContain('max-w-full');
+    expect(card.className).not.toContain('w-80');
+
+    const controlGroup = resumeButton.parentElement as HTMLElement;
+    const actionRow = controlGroup.parentElement as HTMLElement;
+    expect(controlGroup.className).toContain('shrink-0');
+    expect(actionRow.className).toContain('flex-wrap');
+
+    const returnButton = screen.getByRole('button', { name: /Return to|返回/ });
+    expect(returnButton.className).toContain('min-w-0');
+    expect(returnButton.className).toContain('max-w-full');
+    expect(returnButton.className).toContain('truncate');
+    expect(returnButton.className).not.toContain('whitespace-nowrap');
+    expect(returnButton).toHaveAttribute('title', returnButton.textContent);
 
     const unloadPaused = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(unloadPaused);

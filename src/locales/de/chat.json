@@ -142,7 +142,11 @@
     "suggest-known-issues": "Welche bekannten Probleme sollte ich beachten?",
     "suggest-recent-changes": "Was hat sich in der letzten Version geändert?",
     "undo": "Rückgängig",
-    "copy-question": "Frage kopieren"
+    "copy-question": "Frage kopieren",
+    "stopped": "Gestoppt",
+    "activity-stopped": "Gestoppt · {{files}} Dateien · {{thoughts}} Schritte · {{duration}}",
+    "stop-generation-first": "Zuerst die Generierung stoppen",
+    "update-token": "Token aktualisieren"
   },
   "citationBadge": {
     "open-source-path-linestart": "Quelle ansehen {{path}}:{{lineStart}}",
@@ -156,7 +160,9 @@
     "configure-an-active-ai-service-first": "Bitte konfigurieren Sie zunächst einen gültigen aktiven KI-Dienst.",
     "new-conversation": "neues Gespräch",
     "generation-stopped": "Die Generation hat aufgehört.",
-    "answer-generation-failed-please-retry": "Die Antwortgenerierung ist fehlgeschlagen. Bitte versuchen Sie es erneut."
+    "answer-generation-failed-please-retry": "Die Antwortgenerierung ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
+    "github-token-expired": "Dein GitHub-Token ist abgelaufen oder ungültig. Aktualisiere ihn in den allgemeinen Einstellungen und versuche es erneut.",
+    "github-rate-limit-exceeded": "Das GitHub-API-Ratenlimit wurde beim Lesen von Repository-Dateien erreicht. Warte einen Moment und versuche es erneut."
   },
   "useRepositoryChatSessions": {
     "configure-a-github-token-before-starting-a-conve": "Bitte konfigurieren Sie zuerst das GitHub-Token.",

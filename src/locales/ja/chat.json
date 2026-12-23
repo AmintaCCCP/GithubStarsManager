@@ -142,7 +142,11 @@
     "suggest-known-issues": "このプロジェクトで注意すべき既知の問題は？",
     "suggest-recent-changes": "最新リリースで何が変わりましたか？",
     "undo": "元に戻す",
-    "copy-question": "質問をコピー"
+    "copy-question": "質問をコピー",
+    "stopped": "停止済み",
+    "activity-stopped": "停止済み · {{files}} ファイル · 思考 {{thoughts}} 回 · {{duration}}",
+    "stop-generation-first": "先に生成を停止してください",
+    "update-token": "トークンを更新"
   },
   "citationBadge": {
     "open-source-path-linestart": "ソースを表示 {{path}}:{{lineStart}}",
@@ -156,7 +160,9 @@
     "configure-an-active-ai-service-first": "最初に有効なアクティブな AI サービスを構成してください。",
     "new-conversation": "新しい会話",
     "generation-stopped": "生成が停止しました。",
-    "answer-generation-failed-please-retry": "回答の生成に失敗しました。もう一度お試しください。"
+    "answer-generation-failed-please-retry": "回答の生成に失敗しました。もう一度お試しください。",
+    "github-token-expired": "GitHub トークンの有効期限が切れているか無効です。一般設定でトークンを更新してから再試行してください。",
+    "github-rate-limit-exceeded": "リポジトリファイルの読み込み中に GitHub API のレート制限に達しました。しばらく待ってから再試行してください。"
   },
   "useRepositoryChatSessions": {
     "configure-a-github-token-before-starting-a-conve": "最初に GitHub トークンを構成してください。",
