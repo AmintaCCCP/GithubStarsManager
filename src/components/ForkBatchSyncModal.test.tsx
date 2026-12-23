@@ -19,6 +19,7 @@ describe('ForkBatchSyncModal plain-language copy and collapsible disclosure', ()
         excludedCount={2}
         batchSyncState={{
           isRunning: false,
+          isCancelled: false,
           totalCount: 0,
           completedCount: 0,
           items: [],
