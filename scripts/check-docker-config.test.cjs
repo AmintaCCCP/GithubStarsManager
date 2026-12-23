@@ -79,24 +79,22 @@ test('server/package.json declares Node 24 engines constraint', () => {
 });
 
 test('.github/dependabot.yml includes weekly docker rules for / and /server', () => {
-  const dependabot = readRepoFile('.github/dependabot.yml');
+  const dependabot = readRepoFile('.github/dependabot.yml').replace(/\r\n/g, '\n');
   for (const dir of ['/', '/server']) {
-    const escapedDir = dir.replace(/\//g, '\\/');
-    const pattern = new RegExp(
-      `- package-ecosystem: "docker"\\r?\\n` +
-        `    directory: "${escapedDir}"\\r?\\n` +
-        `    schedule:\\r?\\n` +
-        `      interval: "weekly"\\r?\\n` +
-        `    open-pull-requests-limit: 3\\r?\\n` +
-        `    groups:\\r?\\n` +
-        `      minor-and-patch:\\r?\\n` +
-        `        update-types:\\r?\\n` +
-        `          - "minor"\\r?\\n` +
-        `          - "patch"`,
-    );
-    assert.match(
-      dependabot,
-      pattern,
+    const expectedBlock = [
+      '- package-ecosystem: "docker"',
+      `    directory: "${dir}"`,
+      '    schedule:',
+      '      interval: "weekly"',
+      '    open-pull-requests-limit: 3',
+      '    groups:',
+      '      minor-and-patch:',
+      '        update-types:',
+      '          - "minor"',
+      '          - "patch"',
+    ].join('\n');
+    assert.ok(
+      dependabot.includes(expectedBlock),
       `.github/dependabot.yml must configure weekly docker updates with minor-and-patch grouping for ${dir}`,
     );
   }
