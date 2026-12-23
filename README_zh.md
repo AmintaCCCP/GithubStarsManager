@@ -30,7 +30,7 @@ AI 自动摘要与分类 · 向量语义搜索 · 锚定提交的仓库问答 ·
   <img src="https://img.shields.io/badge/数据存储-100%25%20本地优先-success?style=flat&logo=database&logoColor=white" alt="100% 本地优先" />
   <img src="https://img.shields.io/badge/AI-支持多模型-blue?style=flat&logo=openai&logoColor=white" alt="AI 多模型支持" />
   <img src="https://img.shields.io/badge/平台-macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20Docker-purple?style=flat&logo=electron&logoColor=white" alt="全平台支持" />
-  <img src="https://img.shields.io/badge/界面语言-10%20种语言-008080?style=flat" alt="10 种界面语言" />
+  <img src="https://img.shields.io/badge/界面语言-11%20种语言-008080?style=flat" alt="11 种界面语言" />
   <a href="https://zread.ai/AmintaCCCP/GithubStarsManager"><img src="https://img.shields.io/badge/Ask_Zread-_.svg?style=flat&color=00b0aa&labelColor=000000&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB3aWR0aD0iMTYiIGhlaWdodD0iMTYiIHZpZXdCb3g9IjAgMCAxNiAxNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTQuOTYxNTYgMS42MDAxSDIuMjQxNTZDMS44ODgxIDEuNjAwMSAxLjYwMTU2IDEuODg2NjQgMS42MDE1NiAyLjI0MDFWNC45NjAxQzEuNjAxNTYgNS4zMTM1NiAxLjg4ODEgNS42MDAxIDIuMjQxNTYgNS42MDAxSDQuOTYxNTZDNS4zMTUwMiA1LjYwMDEgNS42MDE1NiA1LjMxMzU2IDUuNjAxNTYgNC45NjAxVjIuMjQwMUM1LjYwMTU2IDEuODg2NjQgNS4zMTUwMiAxLjYwMDEgNC45NjE1NiAxLjYwMDFaIiBmaWxsPSIjZmZmIi8%2BCjxwYXRoIGQ9Ik00Ljk2MTU2IDEwLjM5OTlIMi4yNDE1NkMxLjg4ODEgMTAuMzk5OSAxLjYwMTU2IDEwLjY4NjQgMS42MDE1NiAxMS4wMzk5VjEzLjc1OTlDMS42MDE1NiAxNC4xMTM0IDEuODg4MSAxNC4zOTk5IDIuMjQxNTYgMTQuMzk5OUg0Ljk2MTU2QzUuMzE1MDIgMTQuMzk5OSA1LjYwMTU2IDE0LjExMzQgNS42MDE1NiAxMy43NTk5VjExLjAzOTlDNS42MDE1NiAxMC42ODY0IDUuMzE1MDIgMTAuMzk5OSA0Ljk2MTU2IDEwLjM5OTlaIiBmaWxsPSIjZmZmIi8%2BCjxwYXRoIGQ9Ik0xMy43NTg0IDEuNjAwMUgxMS4wMzg0QzEwLjY4NSAxLjYwMDEgMTAuMzk4NCAxLjg4NjY0IDEwLjM5ODQgMi4yNDAxVjQuOTYwMUMxMC4zOTg0IDUuMzEzNTYgMTAuNjg1IDUuNjAwMSAxMS4wMzg0IDUuNjAwMUgxMy43NTg0QzE0LjExMTkgNS42MDAxIDE0LjM5ODQgNS4zMTM1NiAxNC4zOTg0IDQuOTYwMVYyLjI0MDFDMTQuMzk4NCAxLjg4NjY0IDE0LjExMTkgMS42MDAxIDEzLjc1ODQgMS42MDAxWiIgZmlsbD0iI2ZmZiIvPgo8cGF0aCBkPSJNNCAxMkwxMiA0TDQgMTJaIiBmaWxsPSIjZmZmIi8%2BCjxwYXRoIGQ9Ik00IDEyTDEyIDQiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIxLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgo8L3N2Zz4K&logoColor=ffffff" alt="Ask Zread" /></a>
   <a href="https://linux.do"><img src="https://img.shields.io/badge/LINUX-DO-FFB003.svg?logo=data:image/svg%2bxml;base64,DQo8c3ZnIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgd2lkdGg9IjEwMCIgaGVpZ2h0PSIxMDAiPjxwYXRoIGQ9Ik00Ni44Mi0uMDU1aDYuMjVxMjMuOTY5IDIuMDYyIDM4IDIxLjQyNmM1LjI1OCA3LjY3NiA4LjIxNSAxNi4xNTYgOC44NzUgMjUuNDV2Ni4yNXEtMi4wNjQgMjMuOTY4LTIxLjQzIDM4LTExLjUxMiA3Ljg4NS0yNS40NDUgOC44NzRoLTYuMjVxLTIzLjk3LTIuMDY0LTM4LjAwNC0yMS40M1EuOTcxIDY3LjA1Ni0uMDU0IDUzLjE4di02LjQ3M0MxLjM2MiAzMC43ODEgOC41MDMgMTguMTQ4IDIxLjM3IDguODE3IDI5LjA0NyAzLjU2MiAzNy41MjcuNjA0IDQ2LjgyMS0uMDU2IiBzdHlsZT0ic3Ryb2tlOm5vbmU7ZmlsbC1ydWxlOmV2ZW5vZGQ7ZmlsbDojZWNlY2VjO2ZpbGwtb3BhY2l0eToxIi8+PHBhdGggZD0iTTQ3LjI2NiAyLjk1N3EyMi41My0uNjUgMzcuNzc3IDE1LjczOGE0OS43IDQ5LjcgMCAwIDEgNi44NjcgMTAuMTU3cS00MS45NjQuMjIyLTgzLjkzIDAgOS43NS0xOC42MTYgMzAuMDI0LTI0LjM4N2E2MSA2MSAwIDAgMSA5LjI2Mi0xLjUwOCIgc3R5bGU9InN0cm9rZTpub25lO2ZpbGwtcnVsZTpldmVub2RkO2ZpbGw6IzE5MTkxOTtmaWxsLW9wYWNpdHk6MSIvPjxwYXRoIGQ9Ik03Ljk4IDcwLjkyNmMyNy45NzctLjAzNSA1NS45NTQgMCA4My45My4xMTNRODMuNDI2IDg3LjQ3MyA2Ni4xMyA5NC4wODZxLTE4LjgxIDYuNTQ0LTM2LjgzMi0xLjg5OC0xNC4yMDMtNy4wOS0yMS4zMTctMjEuMjYyIiBzdHlsZT0ic3Ryb2tlOm5vbmU7ZmlsbC1ydWxlOmV2ZW5vZGQ7ZmlsbDojZjlhZjAwO2ZpbGwtb3BhY2l0eToxIi8+PC9zdmc+" alt="LINUX DO" /></a>
 </p>
@@ -56,9 +56,9 @@ https://github.com/user-attachments/assets/ad3493a0-948a-4de5-8de1-4e9afc46ec4d
 星标越攒越多，真正需要时却记不起仓库名；订阅了上百个项目，每次发版都要在几十个安装包里手动翻找。GithubStarsManager 把**整理、检索、阅读、追踪、发现与扩展**收进一个清爽的本地工作台。
 
 <div align="center">
-  <img src="assets/readme/screenshots/repo.png" alt="GithubStarsManager 主界面：1,286 个星标仓库的 AI 摘要与分类侧边栏、支持平台徽章、顶部多账号切换与自定义快捷操作栏" width="100%" />
+  <img src="assets/readme/screenshots/repo.png" alt="GithubStarsManager 主界面：AI 摘要与分类侧边栏、同步与 AI 分析双主按钮、右上角三态主题切换与自定义快捷操作栏" width="100%" />
   <br />
-  <sub><em>桌面工作台主界面：1,286 个星标按 AI 自动分类归档，卡片呈现中文摘要、支持平台与自定义快捷操作栏，右上角支持一键切换多账号与主题。</em></sub>
+  <sub><em>桌面工作台主界面：星标按 AI 自动分类归档，工具栏提供「同步」与「AI分析」双主操作，卡片呈现中文摘要、支持平台与自定义快捷操作栏，右上角支持三态主题切换与多账号切换。</em></sub>
 </div>
 
 <br />
@@ -90,9 +90,9 @@ https://github.com/user-attachments/assets/ad3493a0-948a-4de5-8de1-4e9afc46ec4d
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="assets/readme/screenshots/release.png" alt="Release 时间线：内置「当前系统（macOS · Apple Silicon）」资产过滤器，自动高亮推荐安装包并支持查看日志与 AI 总结" width="100%" /><br />
+      <img src="assets/readme/screenshots/release.png" alt="Release 时间线：内置「当前系统」资产过滤器、多来源订阅与持久化 AI 总结控制" width="100%" /><br />
       <b>Release 追踪与「当前系统」智能选包</b><br />
-      <sub>汇聚订阅仓库的新版本，自动识别本机 OS 与芯片架构并标记推荐安装包，支持 AI 总结更新日志与一键下载。</sub>
+      <sub>汇聚星标、Watch 与自定义仓库的新版本，自动识别本机 OS 与芯片架构并标记推荐安装包，支持持久化 AI 总结更新日志与一键下载。</sub>
     </td>
     <td width="50%" valign="top">
       <img src="assets/readme/screenshots/discovery.png" alt="发现中心：聚合 GitHub 趋势、热门发布、代码搜索与 X 推文、Telegram 频道、阮一峰周刊等精选来源" width="100%" /><br />
@@ -103,14 +103,14 @@ https://github.com/user-attachments/assets/ad3493a0-948a-4de5-8de1-4e9afc46ec4d
 </table>
 
 <details>
-<summary>🖼️ 更多界面 — Fork 管理、Gist 片段库、16 套主题与多模型 AI 配置（点击展开）</summary>
+<summary>🖼️ 更多界面 — Fork 管理、Gist 片段库、设置中心、多模型 AI 与新流程（点击展开）</summary>
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="assets/readme/screenshots/fork.png" alt="Fork 管理：检测上游提交更新，弹窗选择目标分支一键同步，并直接查看和触发 GitHub Actions" width="100%" /><br />
-      <b>Fork 上游同步与 Actions 触发</b><br />
-      <sub>自动检测上游新提交，支持指定分支一键合并同步，在卡片内直接触发 GitHub Actions 工作流。</sub>
+      <img src="assets/readme/screenshots/fork.png" alt="Fork 管理：7 种同步状态分类、高删除/工作流变更风险信号徽章与可选安全批量同步" width="100%" /><br />
+      <b>Fork 七态分类、风险识别与安全批量同步</b><br />
+      <sub>按 7 种同步状态精准分类，自动标记高删除比例、工作流变更等风险信号，支持低风险安全批量同步与 Actions 触发。</sub>
     </td>
     <td width="50%" valign="top">
       <img src="assets/readme/screenshots/gist.png" alt="Gist 片段库：同步个人与星标 Gist，弹窗展示 AI 摘要、语法高亮多文件预览与一键复制" width="100%" /><br />
@@ -120,14 +120,26 @@ https://github.com/user-attachments/assets/ad3493a0-948a-4de5-8de1-4e9afc46ec4d
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="assets/readme/screenshots/settings.png" alt="外观与卡片自定义：16 套内置开发者主题（浅/深色独立配色）、卡片显示字段开关与可拖拽排序的快捷操作栏" width="100%" /><br />
-      <b>16 套主题与高度可定制的工作台</b><br />
-      <sub>支持跟随系统浅/深色并分别记住主题预设，自由开关卡片字段、拖拽排序快捷操作按钮。</sub>
+      <img src="assets/readme/screenshots/settings.png" alt="设置中心与外观设置：3 大分组 9 分区侧边栏、实时搜索框、16 套内置主题（浅/深色独立配色）与卡片显示字段开关" width="100%" /><br />
+      <b>重构设置中心、16 套主题与卡片定制</b><br />
+      <sub>3 组 9 分区侧边栏内置实时搜索框，支持跟随系统浅/深色并独立记忆主题预设，自由开关卡片字段与快捷操作按钮。</sub>
     </td>
     <td width="50%" valign="top">
-      <img src="assets/readme/screenshots/ai.png" alt="多模型 AI 配置：支持 OpenRouter、Gemini、DeepSeek 等多服务商切换，1–10 并发、推理强度、工具调用与 README 翻译引擎设置" width="100%" /><br />
-      <b>灵活的多模型 AI 与并发控制</b><br />
-      <sub>接入任意主流或本地模型，精细调节并发数（1–10）、推理强度、工具调用、自定义提示词与翻译引擎。</sub>
+      <img src="assets/readme/screenshots/ai.png" alt="AI 与搜索设置：AI配置子标签页支持多服务商切换、并发数与推理强度、仓库问答配置及 README 翻译引擎" width="100%" /><br />
+      <b>灵活的多模型 AI 与问答配置</b><br />
+      <sub>接入主流或本地模型，精细调节并发数（1–10）、推理强度、工具调用、问答任务深度与 README 翻译引擎。</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="assets/readme/screenshots/onboarding.png" alt="首次使用渐进式单画布引导：选择同步范围（仅星标仓库或含 GitHub Lists）并一键开始同步或批量导入" width="100%" /><br />
+      <b>首次使用渐进式单画布引导</b><br />
+      <sub>零星标首屏统一在单画布内选择同步范围（仅星标 / 含 GitHub Lists），一键开始同步或从链接批量导入。</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="assets/readme/screenshots/deeplink-batch-preview.png" alt="桌面端 URL Scheme 批量预览弹窗：通过 github-stars-manager:// 协议自动提取文章中的 GitHub 仓库并预览" width="100%" /><br />
+      <b>桌面端 URL Scheme 批量预览入库</b><br />
+      <sub>从浏览器书签、Raycast 或脚本唤起 <code>github-stars-manager://batch-star</code>，自动提取正文中的 GitHub 链接并弹窗预览收藏。</sub>
     </td>
   </tr>
 </table>
@@ -144,9 +156,9 @@ https://github.com/user-attachments/assets/ad3493a0-948a-4de5-8de1-4e9afc46ec4d
 
 **🤖 AI 整理、双语阅读与批量入库**
 
-- **批量 AI 分析**：自动生成摘要、标签、支持平台与分类；支持 1–10 并发、随时暂停/继续，锁定分类永不被 AI 覆盖。
+- **批量 AI 分析**：自动生成摘要、标签、支持平台与分类；支持 1–10 并发、**工具栏行内批处理进度与停止控制**、随时暂停/继续，锁定分类永不被 AI 覆盖。
 - **双语 README 与描述翻译**：内置近全屏 GitHub 风格 Markdown 阅读器（支持 GFM Alerts、KaTeX 公式、Mermaid 图表、自动目录与多语言 README 切换），提供原文 / 译文 / 双语对照及描述自动翻译。
-- **从链接批量 Star**：粘贴文章、Markdown、URL 列表或 JSON，自动提取仓库、预览 README 并一次批量收藏最多 50 个项目（保留最近 10 条账号级历史）。
+- **从链接批量 Star 与桌面 URL Scheme**：粘贴文章、Markdown、URL 列表或 JSON，自动提取仓库、预览 README 并一次批量收藏最多 50 个项目（保留最近 10 条账号级历史）；Electron 桌面端支持通过 `github-stars-manager://` 协议从浏览器、Raycast 或脚本直接添加单仓库或批量预览正文链接。
 - **双语 Wiki 跳转**：按仓库语言一键直达 Deepwiki（EN）或 Zread（ZH）。
 
 </td>
@@ -179,7 +191,7 @@ https://github.com/user-attachments/assets/ad3493a0-948a-4de5-8de1-4e9afc46ec4d
 
 - **内置「当前系统」过滤**：自动识别当前设备的操作系统与 CPU 架构（如 `macOS · Apple Silicon`），在时间线中直接高亮推荐安装包。
 - **精细化资产规则**：支持自定义关键词规则与黑名单、按规则指定必含/必排仓库、仅展示匹配资产（单卡可一键展开全部）以及「仅显示最新版本」模式。
-- **多来源订阅与 AI 总结**：支持星标、Watch 与自定义仓库作为订阅源；展开即可看分页资产、更新日志、源码包与 AI 总结，支持卡片内直下最新 Release 或推送至 **aria2 RPC**。
+- **多来源订阅、三来源统一筛选与 AI 总结缓存**：支持星标、Watch（附 Watch API 权限范围说明）与**多行批量导入自定义源**；仓库页提供「已订阅 Release」三来源统一筛选与交互提示；发布页 AI 总结支持**持久化缓存、清理策略与一键重新总结**，并支持卡片内直下或推送至 **aria2 RPC**。
 
 </td>
   </tr>
@@ -195,27 +207,33 @@ https://github.com/user-attachments/assets/ad3493a0-948a-4de5-8de1-4e9afc46ec4d
 </td>
     <td width="50%" valign="top">
 
-**🎨 重塑的工作台、多账号与桌面运维**
+**🎨 重塑的工作台、效率交互与多账号**
 
-- **16 套开发者主题**：内置 Default、Catppuccin、Dracula、Ghostty、GitHub、Gruvbox、Haze、Night Owl、Nord、One Dark Pro、Paper、Pierre、Rosé Pine、Solarized、Tokyo Night、Vitesse；支持跟随系统自动切换并**独立记忆浅/深色预设**，可微调强调色、圆角、字号与减少动效。
-- **卡片与导航高度可控**：网格/列表视图自由勾选卡片字段，**拖拽排序和开关仓库卡片快捷操作栏**（含插件按钮），并可自定义顶部导航栏顺序与显隐。
+- **首次引导、保活视图与 16 套主题**：内置**首次使用渐进式单画布引导**、**已访问视图保活与应用级后台 AI 分析指示器**，以及 16 套开发者主题（支持三态主题切换与**独立记忆浅/深色预设**、卡片字段开关、**可拖拽排序的快捷操作栏**与顶部导航定制）。
+- **全局快捷键与防误操作体系**：全视图支持搜索快捷键（`Ctrl/Cmd+K` 聚焦搜索、`/` 非输入态快速聚焦、`Ctrl/Cmd+Shift+F` 切换过滤器、`Esc` 清除/失焦）；内置**两级撤销 Toast 与分级确认弹窗**，以及**未保存更改离开保护**与固定弹窗底部操作栏。
 - **多账号无缝切换**：通过存储边界隔离切换多个 GitHub 账号——独立 IndexedDB、认证镜像、按 Profile 隔离的后端 SQLite 与 MCP 端点，以及跨账号 WebDAV / Vectorize 冲突保护。
-- **Fork、Gist 与桌面体验**：Fork 上游同步与 Actions 触发、Gist 片段库、开机自启与 10 语言系统托盘、按版本忽略更新提醒、macOS DMG 内置 Gatekeeper 修复工具，以及自动脱敏的全链路诊断日志。
+- **Fork 七态同步、Gist 与桌面体验**：Fork 管理支持 **7 种同步状态分类**（落后 / 已分叉 / 领先 / 已同步 / 上游分离 / 检查失败 / 待检查）、风险信号识别（高删除比例、工作流变更、归档状态）与**可选低风险安全批量同步**；同时提供 Gist 片段库、开机自启与 **11 语言系统托盘**、macOS DMG 内置 Gatekeeper 修复工具及自动脱敏诊断日志。
 
 </td>
   </tr>
 </table>
 
 <details>
-<summary>⚙️ 设置中心一览 — 3 大分组、15 项设置标签（点击展开）</summary>
+<summary>⚙️ 设置中心一览 — 3 大分组、9 个分区、10 个子标签 + 实时搜索（点击展开）</summary>
 
-重构后的设置外壳将 15 项设置清晰划分为三大分组：
+设置中心侧边栏顶部内置**实时搜索框**，可将全部配置清晰组织为 **3 大分组、9 个一级分区、10 个子标签**：
 
-| 分组 | 包含设置页 | 核心能力 |
-|------|------------|----------|
-| **应用**（3 项） | 通用 · 外观设置 · 星标同步 | 10 种界面语言与开机自启/托盘/更新策略、16 套主题与卡片字段/快捷操作栏拖拽排序、GitHub Lists 双向与选择性同步 |
-| **AI 与数据**（7 项） | AI配置 · WebDAV · 备份恢复 · 后端同步 · 分类管理 · 菜单管理 · 数据管理 | 多模型并发/推理/翻译引擎、WebDAV 自动备份与历史恢复、自建后端连接与请求路由、分类与锁定规则、顶部导航定制、数据导入导出 |
-| **连接与诊断**（5 项） | 诊断日志 · 网络设置 · 插件管理 · 向量搜索 · MCP服务 | 前后端统一日志与脱敏诊断包导出、HTTP/SOCKS5 代理与 aria2 RPC、桌面端插件市场与权限管理、Cloudflare Vectorize 索引、Agent MCP 服务 |
+| 分组 | 一级分区 | 子标签 | 核心能力 |
+|------|----------|--------|----------|
+| **应用** | **通用** | — | 11 种界面语言（含阿拉伯语 RTL）、更换 GitHub Token、开机自启/托盘与自动检查更新策略 |
+| **应用** | **外观设置** | — | 浅色/深色/跟随系统三态模式、16 套主题（浅/深色独立配色）、微调参数、卡片字段开关与快捷操作栏拖拽排序 |
+| **应用** | **星标同步** | — | GitHub Lists 双向与选择性推送同步范围配置 |
+| **AI 与数据** | **AI 与搜索** | `AI配置` · `向量搜索` | 多模型并发/推理强度/工具调用/问答深度/README 翻译引擎；Cloudflare Vectorize 实时维度探测、前置检查清单、统一保存栏、增量索引与二次重排 |
+| **AI 与数据** | **同步与数据** | `WebDAV` · `备份恢复` · `后端同步` · `数据管理` | WebDAV 配置（含自定义 `User-Agent`）；UTC ISO 命名备份与快照选择弹窗恢复；自建后端连接、`API_SECRET` 与按设备请求路由（`auto`/`backend`/`browser`）；JSON 导入导出与重置 |
+| **AI 与数据** | **工作区** | `分类管理` · `菜单管理` | 自定义分类、颜色与 AI 锁定规则；顶部导航栏显隐与顺序定制 |
+| **连接与诊断** | **网络设置** | — | HTTP/SOCKS5 代理（真实协议握手测试）与 aria2 JSON-RPC 远程下载 |
+| **连接与诊断** | **诊断** | — | 前后端统一诊断日志查看、Debug 捕获、敏感信息自动脱敏与诊断包导出 |
+| **连接与诊断** | **扩展** | `MCP服务` · `插件管理` | 本地/远程 MCP 服务与持久化 `gsm_mcp_...` Token；桌面端插件市场、SearXNG 网页搜索与细粒度权限管理 |
 
 </details>
 
@@ -263,7 +281,7 @@ Electron 桌面客户端支持从**社区插件注册表**、自定义外部 Git
 > [!IMPORTANT]
 > **插件信任模型与运行环境**：仅 Electron 桌面端提供插件宿主，浏览器和 Docker 前端不包含该功能。插件安装后默认禁用，启用前必须由用户显式确认 Manifest 中声明的权限。Worker 插件运行在隔离的 Node.js 进程中（**并非安全沙箱**，请仅安装受信任的插件）；页面插件运行在受限 iframe 中。
 
-- 📖 [插件使用指南（Wiki）](https://github.com/AmintaCCCP/GithubStarsManager/wiki/Plugin-Usage) — 安装、启用、权限说明与入口位置（在桌面端前往 **设置 → 连接与诊断 → 插件管理**）
+- 📖 [插件使用指南（Wiki）](https://github.com/AmintaCCCP/GithubStarsManager/wiki/Plugin-Usage) — 安装、启用、权限说明与入口位置（在桌面端前往 **设置 → 连接与诊断 → 扩展 → 插件管理**）
 - 🛠️ [插件开发文档（Wiki）](https://github.com/AmintaCCCP/GithubStarsManager/wiki/Plugin-Development) · [仓库内开发规范（V1）](docs/plugins/v1-development.md) — Manifest 规范、Worker API、页面 Bridge 与限额
 - 📦 示例源码：[`examples/plugins/`](https://github.com/AmintaCCCP/GithubStarsManager/tree/main/examples/plugins)
 
@@ -278,7 +296,10 @@ Electron 桌面客户端支持从**社区插件注册表**、自定义外部 Git
 👉 **[前往 GitHub Releases 下载最新版本（macOS / Windows / Linux）](https://github.com/AmintaCCCP/GithubStarsManager/releases)**
 
 - **macOS 提示「已损坏」？** DMG 安装包内置了 **Fix Damaged App** 工具，双击即可自动解除 Gatekeeper 隔离属性。
-- **日常常驻体验**：支持开机自启、最小化到 10 语言系统托盘、右键重启应用，以及按版本忽略更新提示。
+- **日常常驻体验**：支持开机自启、最小化到 **11 语言**系统托盘、右键重启应用，以及按版本忽略更新提示。
+- **自定义 URL Scheme（`github-stars-manager://`）**：支持从浏览器书签、Raycast 或脚本直接唤起桌面客户端：
+  - 添加单仓库（`add-repo`，别名 `add` / `add-repository` / `repo` / `star`）：`github-stars-manager://add-repo?repo=owner/repo&star=true`（支持 `repo` / `url` / `repository`；`star=true` 直接收藏，`star=false` 打开预览弹窗）。
+  - 文章正文批量预览（`batch-star`，别名 `import-text` / `import-article` / `article` / `batch` / `import`）：`github-stars-manager://batch-star?content=<正文>&encoding=plain|base64|base64url`（支持 `content` / `text` / `body` / `markdown` / `article`，自动打开批量提取与预览弹窗）。
 
 ---
 
@@ -320,6 +341,7 @@ docker compose -f docker-compose.fullstack.yml up -d
 > - 镜像规范名称以角色结尾：`-frontend`、`-backend` 与 `-fullstack`；既有用户使用的 `-server` 后端镜像继续作为兼容别名发布。正式 `vX.Y.Z` 标签与根目录 `package.json` 版本一致，`latest` 与 `sha-*` 用于开发与提交追溯。
 > - 如镜像为私有，请先执行 `docker login ghcr.io`（使用带 `read:packages` 权限的 [PAT](https://github.com/settings/tokens)）。
 > - 完整的部署细节、数据备份、从分离部署迁移到全栈及回滚指南，请参阅 **[DOCKER_zh.md](DOCKER_zh.md)**（英文版：[DOCKER.md](DOCKER.md)）。
+> - **Web / Docker 轻量 Hash URL 路由**：支持直接书签或分享 `#/repos`、`#/gists`、`#/releases`、`#/forks`、`#/discovery` 与 `#/settings` 视图路径，并支持 `category` 与 `tab` 查询参数（如 `#/repos?category=ai-ml`、`#/settings?tab=vectorSearch`）以及浏览器前进/后退历史。
 
 ---
 
@@ -371,7 +393,7 @@ npm run dev
    - Compose 部署：`docker compose exec backend cat /app/data/.api-secret`
    - 独立容器部署：`docker exec <后端容器> cat /app/data/.api-secret`
    - 也可直接查看宿主机挂载的数据卷文件；若该文件不可用，请在服务端显式配置 `API_SECRET` 环境变量。
-2. **在前端完成配对**：在 Web UI（登录页或 **设置 → AI 与数据 → 后端同步**）将密钥填入「API Secret」输入框并测试连接，已有加密数据不受影响。
+2. **在前端完成配对**：在 Web UI（登录页或 **设置 → AI 与数据 → 同步与数据 → 后端同步**）将密钥填入「API Secret」输入框并测试连接，已有加密数据不受影响。
 3. **固定密钥或本地开发**：可在 `.env` 中显式设置 `API_SECRET`（显式配置始终优先）。仅限本地零配置开发时可设置 `ALLOW_INSECURE_NO_AUTH=1`（`npm run dev` 已自动带上，切勿用于公网）。
 4. **务必备份加密密钥**：若依赖自动生成的 `data/.encryption-key`，请妥善备份该文件——加密数据与密钥位于同一数据卷，一旦丢失，所有已存储的 GitHub Token、AI Key 与 WebDAV 密码将无法恢复。
 
@@ -388,7 +410,7 @@ npm run dev
 
 #### 前端连接后端步骤
 
-1. 打开应用 **设置 → AI 与数据 → 后端同步**（或首次登录时选择连接已有后端）。
+1. 打开应用 **设置 → AI 与数据 → 同步与数据 → 后端同步**（或首次登录时选择连接已有后端）。
 2. 填入后端地址与 **API Secret**（`data/.api-secret` 中生成的密钥，或自定义的 `API_SECRET`）。
 3. 点击 **测试连接**，指示灯变绿即表示就绪，随后可通过「同步到后端 / 从后端同步」完成数据互通。
 
@@ -416,7 +438,7 @@ npm run dev
 
 支持 **OpenAI**、**Anthropic（Claude）**、**Ollama（本地部署）**、**DeepSeek / OpenRouter / Gemini** 及任何兼容 OpenAI 接口的私有端点。
 
-在 **设置 → AI 配置** 中添加服务商后，可独立配置 API 端点、模型、并发数（1–10）、推理强度、工具调用开关、自定义分析提示词以及 README 翻译引擎，并一键测试连通性。
+在 **设置 → AI 与数据 → AI 与搜索 → AI配置** 中添加服务商后，可独立配置 API 端点、模型、并发数（1–10）、推理强度、工具调用开关、自定义分析提示词以及 README 翻译引擎，并一键测试连通性。
 
 ---
 
@@ -442,7 +464,7 @@ npm run deploy:interactive   # 任意平台通过 npm 启动
 - **本地记忆，一键复部署**：参数安全保存在 `.deploy-config.json`，后续更新直接选择快速重新部署。
 - **部署即验**：完成后自动执行连通性检测，直接输出可复制到应用里的 Worker URL 与认证 Token。
 
-完整脚本说明与手动 Wrangler 分步指南请参阅 **[cloudflare-worker/README.md](cloudflare-worker/README.md)**。部署完成后，在 **设置 → 连接与诊断 → 向量搜索** 填入 Worker 地址与认证 Token、选择 Embedding 服务商并点击 **重建索引** 或 **增量索引**即可开启。
+完整脚本说明与手动 Wrangler 分步指南请参阅 **[cloudflare-worker/README.md](cloudflare-worker/README.md)**。部署完成后，在 **设置 → AI 与数据 → AI 与搜索 → 向量搜索** 填入 Worker 地址与认证 Token、选择 Embedding 服务商（支持**实时维度探测**、**前置检查清单**与底部**统一保存栏**）并点击 **重建向量索引** 或 **增量索引**即可开启。
 
 <details>
 <summary>📊 支持的 Embedding 服务商与模型维度参考</summary>
@@ -464,7 +486,7 @@ npm run deploy:interactive   # 任意平台通过 npm 启动
 **查找相似仓库**：开启向量搜索后，在任意仓库卡片点击 **查找相似仓库**，应用会结合源仓库画像在向量库中检索最相近的星标（自动排除自身），并在顶部展示锚点横幅，点击重置或切换分类即可返回原视图。
 
 <p align="center">
-  <img src="assets/readme/screenshots/vectorize.png" alt="向量搜索设置：启用开关、重建索引与增量索引状态、多家 Embedding 服务商选择与向量维度自动检测" width="90%" />
+  <img src="assets/readme/screenshots/vectorize.png" alt="向量搜索设置：归属 AI 与搜索分区，展示启用开关、前置检查清单、Embedding 服务商选择、实时维度探测与统一保存栏" width="90%" />
 </p>
 
 ---
@@ -476,7 +498,25 @@ npm run deploy:interactive   # 任意平台通过 npm 启动
 - **Streamable HTTP（推荐）**：后端/Docker 同源 `POST /mcp`，或桌面端本地 `http://127.0.0.1:3927/mcp`。
 - **旧版 SSE**：后端 `/mcp/sse` + `/mcp/sse/messages`，桌面端 `/sse` + `/messages`。
 - **稳定 Bearer 鉴权**：开启时生成固定 Token（`gsm_mcp_...`，与后端 `API_SECRET` 相互独立），重启不变、仅重置时更换；多账号场景可通过 `X-GSM-Profile` 请求头或 `?profile=<id>` 指向指定账号。
-- **一键复制配置**：在 **设置 → MCP 服务** 打开开关后，面板直接生成 Streamable HTTP 与 SSE 两套可复制 JSON 配置。
+- **一键复制配置**：在 **设置 → 连接与诊断 → 扩展 → MCP服务** 打开开关后，面板直接生成 Streamable HTTP 与 SSE 两套可复制 JSON 配置。
+
+```mermaid
+flowchart LR
+  Agent["Coding Agent\n(Claude Code / Cursor)"]
+  MCP["MCP 端点\nPOST /mcp · /mcp/sse · /sse\nBearer gsm_mcp_..."]
+  LocalDB["本地快照 / SQLite\n(关键词 / 证据 / 统计)"]
+  VecCheck{"已启用\n向量搜索?"}
+  Worker["Cloudflare Vectorize\nWorker + Embedding"]
+  Fallback["无向量三阶段\nAI 检索回退"]
+  Result["排序仓库与\n确定性证据"]
+
+  Agent --> MCP
+  MCP --> LocalDB
+  MCP --> VecCheck
+  VecCheck -- "是" --> Worker --> Result
+  VecCheck -- "否 / 离线" --> Fallback --> Result
+  LocalDB --> Result
+```
 
 > [!TIP]
 > 桌面端 MCP 默认仅绑定本机回环地址 `127.0.0.1`（端口 `3927`，可在设置中调整）。纯前端（无后端）模式不显示 MCP 设置页，需使用桌面客户端或连接自建后端。
@@ -511,11 +551,11 @@ npm run deploy:interactive   # 任意平台通过 npm 启动
 
 ### 🌐 网络代理、远程下载（aria2）与诊断日志
 
-在 **设置 → 网络设置** 中（桌面端或连接后端时可用）可一站式配置出站代理与远程下载：
+在 **设置 → 连接与诊断 → 网络设置** 中（桌面端或连接后端时可用）可一站式配置出站代理与远程下载：
 
 - **HTTP / SOCKS5 代理**：支持 HTTP CONNECT 隧道与完整 SOCKS5（含 RFC 1929 认证）；连接测试执行真实协议握手而非仅 TCP 探测；代理密码使用 AES-256-GCM 加密存储。
 - **远程下载（aria2 RPC）**：启动 `aria2c --enable-rpc --rpc-listen-port=6800` 并在设置中填入主机、端口与可选密钥后，Release 资产按钮即可直接将下载任务推送至 aria2（同时支持后端转发与浏览器直连）。
-- **全链路诊断日志**：在 **设置 → 诊断日志** 查看统一的前后端日志，支持 Debug 捕获模式、敏感信息自动脱敏以及一键导出诊断包用于排查问题。
+- **全链路诊断日志**：在 **设置 → 连接与诊断 → 诊断** 查看统一的前后端日志，支持 Debug 捕获模式、敏感信息自动脱敏以及一键导出诊断包用于排查问题。
 
 <p align="center">
   <img src="assets/readme/screenshots/network.png" alt="网络设置：HTTP/SOCKS5 代理配置与连接测试，以及 aria2 JSON-RPC 远程下载配置" width="90%" />
@@ -525,26 +565,72 @@ npm run deploy:interactive   # 任意平台通过 npm 启动
 
 ### 🔄 GitHub Lists 双向同步与 WebDAV 备份
 
-- **GitHub Lists 双向同步**：在 **设置 → 星标同步** 中自由切换「仅星标仓库」与「星标仓库及 list」（持久化生效）。拉取时通过 GraphQL 导入原生 [GitHub Lists](https://github.com/features/lists) 为标签/分类并自动锁定；回写时支持**选择性推送指定分类**（内置 32 列表数量与 32 字符名称预校验），同名覆盖、不存在则私有新建，同时保留本地未管理的其他 list 成员关系。
-- **WebDAV 自动备份**：支持坚果云、Nextcloud、ownCloud 及任意标准 WebDAV 服务，支持自定义 `User-Agent`、增量/手动备份与历史恢复，并内置多账号跨 Profile 冲突保护。
+- **GitHub Lists 双向同步**：在 **设置 → 应用 → 星标同步** 中自由切换「仅星标仓库」与「星标仓库及 list」（持久化生效）。拉取时通过 GraphQL 导入原生 [GitHub Lists](https://github.com/features/lists) 为标签/分类并自动锁定；回写时支持**选择性推送指定分类**（内置 32 列表数量与 32 字符名称预校验），同名覆盖、不存在则私有新建，同时保留本地未管理的其他 list 成员关系。
+- **WebDAV 自动备份与快照恢复**（**设置 → AI 与数据 → 同步与数据 → WebDAV / 备份恢复**）：支持坚果云、Nextcloud、ownCloud 及任意标准 WebDAV 服务，支持自定义 `User-Agent`、**UTC ISO 格式备份文件命名**（`github-stars-backup-YYYY-MM-DDTHH-mm-ssZ.json`）、交互式**备份快照选择弹窗**按历史时间点恢复，并内置多账号跨 Profile 冲突保护。
+
+<p align="center">
+  <img src="assets/readme/screenshots/backup-snapshot.png" alt="备份快照选择弹窗：列出带时间戳与体积的 UTC ISO WebDAV 历史备份快照并支持一键恢复" width="90%" />
+</p>
 
 ---
 
 ## 界面语言
 
-应用原生支持 **10 种界面语言**：简体中文 · English · 日本語 · Español · Português (Brasil) · Русский · 繁體中文 · Français · Deutsch · 한국어。
+应用原生支持 **11 种界面语言**（含阿拉伯语完整 **RTL 从右到左布局**支持）：`简体中文` · `English` · `日本語` · `Español` · `Português (Brasil)` · `Русский` · `繁體中文` · `Français` · `Deutsch` · `한국어` · `العربية`。
 
-- 首次安装自动跟随系统/浏览器语言，也可在登录页右上角或 **设置 → 通用设置** 随时切换。
+- 首次安装自动跟随系统/浏览器语言，也可在登录页右上角或 **设置 → 应用 → 通用** 随时切换（11 语言桌面托盘菜单同步跟随）。
 - **AI 内容与内置分类同步本地化**：仓库摘要与标签、Gist 摘要、Release 更新日志总结及仓库问答回答默认使用当前界面语言输出（自定义提示词完全由用户掌控）；内置分类名称、标签匹配与 GitHub List 改名也会随语言切换自动迁移。
 - 缺失词条自动回退英文；翻译持续校对中，欢迎向 [`src/locales`](src/locales) 提交改进 PR。
 
 ---
 
-## 技术栈
+## 系统架构与技术栈
+
+```mermaid
+flowchart TB
+  subgraph Clients["客户端"]
+    Desktop["Electron 桌面端\n(托盘 · URL Scheme · 插件宿主)"]
+    Web["Web SPA\n(React 19 · Zustand · IndexedDB)"]
+  end
+
+  subgraph OptionalServer["可选自托管服务"]
+    Backend["Express 5 + SQLite 后端\n(/api · 代理 · 加密密钥)"]
+    Worker["Cloudflare Vectorize Worker\n(云端语义索引)"]
+  end
+
+  subgraph External["外部集成"]
+    GitHub["GitHub REST & GraphQL API"]
+    AI["多模型 AI 服务商\n(OpenAI / Anthropic / Ollama)"]
+    WebDAV["WebDAV 存储\n(UTC ISO 备份快照)"]
+    MCPClient["MCP 客户端\n(Claude Code / Cursor)"]
+  end
+
+  Desktop --> GitHub
+  Desktop --> AI
+  Desktop --> WebDAV
+  Desktop --> Worker
+  Web --> GitHub
+  Web --> Backend
+  Backend --> GitHub
+  Backend --> AI
+  Backend --> WebDAV
+  MCPClient --> Desktop
+  MCPClient --> Backend
+```
 
 - **桌面端与前端**：Electron 45 · React 19 · TypeScript · Tailwind CSS 4 · Radix UI（shadcn/ui）· Zustand 5 · Lucide React · Vite 8
 - **可选后端**：Express 5 · `better-sqlite3` 13 · SQLite
 - **可选云端语义索引**：Cloudflare Workers + Cloudflare Vectorize
+
+### 开发者文档索引
+
+- [系统架构总览](docs/architecture.md) — 核心模块划分、运行边界与主要数据流
+- [后端 API 与同步协议](docs/backend-api-and-sync.md) — Express `/api` 接口、密钥加密、多账号 Profile 隔离与同步机制
+- [桌面端架构](docs/desktop-architecture.md) — Electron 主进程/预加载桥接、深层链接、托盘与插件宿主
+- [CI 与测试指南](docs/ci-and-testing.md) — 本地验证门禁、Vitest / Node 测试与发布规范
+- [ADR 0001：前端分层规范](docs/adr/0001-frontend-layering.md) — 组件、Hook、Feature 与 Service 分层约束
+- [发现中心订阅源格式](docs/discovery-feed-format.md) — 自定义 RSS / Atom / JSON 订阅源规范
+- [插件 V1 开发规范](docs/plugins/v1-development.md) — V1.4–V1.6 Manifest 规范、Worker API 与页面 Bridge
 
 ---
 
