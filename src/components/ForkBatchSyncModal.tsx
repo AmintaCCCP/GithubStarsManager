@@ -12,6 +12,7 @@ import { Modal } from './Modal';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import { Checkbox } from './ui/checkbox';
+import { SettingsDisclosure } from './settings/SettingsPrimitives';
 import { useT } from '../i18n/useT';
 import type { SafeBatchSyncCandidate } from '../features/forks/application/forkSyncClassification';
 import type { BatchSyncRunState } from '../features/forks/hooks/useForkTimelineActions';
@@ -212,6 +213,10 @@ export const ForkBatchSyncModal: React.FC<ForkBatchSyncModalProps> = ({
               </p>
             )}
           </div>
+
+          <SettingsDisclosure title={t('forkBatchSync.how-safe-sync-works')}>
+            <p>{t('forkBatchSync.technical-explanation')}</p>
+          </SettingsDisclosure>
 
           {candidates.length === 0 ? (
             <div className="py-8 text-center text-label text-secondary">

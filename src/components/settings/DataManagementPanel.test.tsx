@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { DataManagementPanel } from './DataManagementPanel';
+import { BackupPanel } from './BackupPanel';
 import { DialogProvider } from '../../hooks/useDialog';
 import { useAppStore } from '../../store/useAppStore';
 import type { TranslateFn } from '../../i18n/useT';
@@ -31,7 +32,55 @@ const createBackupFile = (name = 'backup.json', type = 'application/json', conte
   return new File([payload], name, { type });
 };
 
-describe('DataManagementPanel import dropzone', () => {
+describe('DataManagementPanel stacked Storage & Cleanup layout', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    const state = {
+      user: { login: 'octocat' },
+      repositories: [],
+      releases: [],
+      aiConfigs: [],
+      webdavConfigs: [],
+      customCategories: [],
+      defaultCategoryOverrides: {},
+      hiddenDefaultCategoryIds: [],
+      assetFilters: [],
+      discoveryRepos: {},
+      subscriptionRepos: {},
+      releaseSubscriptions: new Set<number>(),
+      releaseSourceSettings: {
+        watchCustomReleaseRepos: [],
+        customReleaseRepos: [],
+      },
+      readReleases: new Set<number>(),
+      language: 'en',
+      setRepositories: vi.fn(),
+      setReleases: vi.fn(),
+      setBackendApiSecret: vi.fn(),
+    };
+
+    mockUseAppStore.mockImplementation(((selector?: (s: typeof state) => unknown) =>
+      selector ? selector(state) : state) as unknown as typeof useAppStore);
+  });
+
+  it('renders Data Overview, Cache Cleanup, Feed & Storage, and Destructive Reset stacked without a nested TabsList', async () => {
+    render(
+      <DialogProvider>
+        <DataManagementPanel t={t} />
+      </DialogProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('dataManagementPanel.data-overview')).toBeInTheDocument();
+    });
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    expect(screen.getByText('dataManagementPanel.cache-storage-section')).toBeInTheDocument();
+    expect(screen.getByText('dataManagementPanel.selective-data-deletion')).toBeInTheDocument();
+    expect(screen.getByText('dataManagementPanel.danger-zone')).toBeInTheDocument();
+  });
+});
+
+describe('BackupPanel import dropzone', () => {
   beforeEach(() => {
     vi.clearAllMocks();
 
@@ -66,7 +115,7 @@ describe('DataManagementPanel import dropzone', () => {
   const renderPanel = async () => {
     const view = render(
       <DialogProvider>
-        <DataManagementPanel t={t} />
+        <BackupPanel t={t} />
       </DialogProvider>,
     );
     await waitFor(() => {

@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import {
   SettingsCard,
+  SettingsDisclosure,
   SettingsDivider,
   SettingsNotice,
   SettingsPageStack,
@@ -741,9 +742,6 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
                 </AlertDescription>
               </Alert>
             )}
-            <SettingsNotice tone="neutral" className="mt-2.5">
-              {t('vectorSearchSettings.must-match-vectorize-index-dimensions')}
-            </SettingsNotice>
           </div>
 
           <div className="flex flex-wrap gap-2">
@@ -981,76 +979,12 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
               </p>
             </div>
           )}
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <label htmlFor="embedding-batch-size" className="block text-label font-medium text-foreground">
-                {t('vectorSearchSettings.embedding-batch-size')}
-              </label>
-              <NumberInput
-                id="embedding-batch-size"
-                min={1}
-                max={128}
-                draftValue={formBatchSizeInput}
-                onDraftChange={setFormBatchSizeInput}
-                onDraftCommit={(parsed) => {
-                  const batchSize = parsed !== null && parsed > 0 ? Math.min(parsed, 128) : 32;
-                  setFormBatchSize(batchSize);
-                  setFormBatchSizeInput(String(batchSize));
-                }}
-                className="w-full"
-              />
-              <p className="text-label-sm text-secondary">
-                {t('vectorSearchSettings.embedding-batch-size-hint')}
-              </p>
-            </div>
-            <div className="space-y-1.5">
-              <label htmlFor="embedding-concurrency" className="block text-label font-medium text-foreground">
-                {t('vectorSearchSettings.embedding-concurrency')}
-              </label>
-              <NumberInput
-                id="embedding-concurrency"
-                min={1}
-                max={8}
-                draftValue={formEmbedConcurrencyInput}
-                onDraftChange={setFormEmbedConcurrencyInput}
-                onDraftCommit={(parsed) => {
-                  const concurrency = parsed !== null && parsed > 0 ? Math.min(parsed, 8) : 1;
-                  setFormEmbedConcurrency(concurrency);
-                  setFormEmbedConcurrencyInput(String(concurrency));
-                }}
-                className="w-full"
-              />
-              <p className="text-label-sm text-secondary">
-                {t('vectorSearchSettings.embedding-concurrency-hint')}
-              </p>
-            </div>
-          </div>
         </SettingsCard>
       </SettingsSection>
 
       <SettingsSection title={t('vectorSearchSettings.search-parameters')}>
         <SettingsCard>
           <div className="space-y-4 p-3.5">
-            <div className="space-y-1.5">
-              <div className="text-label font-medium text-foreground">
-                {t('vectorSearchSettings.similarity-threshold')}
-              </div>
-              <SliderInput
-                value={formSearchThreshold}
-                onChange={setFormSearchThreshold}
-                min={0.1}
-                max={0.8}
-                step={0.05}
-                label={t('vectorSearchSettings.similarity-threshold')}
-                formatValue={(value) => value.toFixed(2)}
-                showMarks={false}
-              />
-              <p className="text-label-sm text-secondary">
-                {t('vectorSearchSettings.higher-stricter-fewer-but-more-precise-results-l')}
-              </p>
-            </div>
-
             <div className="space-y-1.5">
               <label htmlFor="search-topk" className="block text-label font-medium text-foreground">
                 {t('vectorSearchSettings.results-count-top-k')}
@@ -1097,6 +1031,78 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
             />
           </SettingsRow>
         </SettingsCard>
+
+        <SettingsDisclosure title={t('vectorSearchSettings.advanced-indexing-and-search')}>
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <div className="text-label font-medium text-foreground">
+                {t('vectorSearchSettings.similarity-threshold')}
+              </div>
+              <SliderInput
+                value={formSearchThreshold}
+                onChange={setFormSearchThreshold}
+                min={0.1}
+                max={0.8}
+                step={0.05}
+                label={t('vectorSearchSettings.similarity-threshold')}
+                formatValue={(value) => value.toFixed(2)}
+                showMarks={false}
+              />
+              <p className="text-label-sm text-secondary">
+                {t('vectorSearchSettings.higher-stricter-fewer-but-more-precise-results-l')}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <label htmlFor="embedding-batch-size" className="block text-label font-medium text-foreground">
+                  {t('vectorSearchSettings.embedding-batch-size')}
+                </label>
+                <NumberInput
+                  id="embedding-batch-size"
+                  min={1}
+                  max={128}
+                  draftValue={formBatchSizeInput}
+                  onDraftChange={setFormBatchSizeInput}
+                  onDraftCommit={(parsed) => {
+                    const batchSize = parsed !== null && parsed > 0 ? Math.min(parsed, 128) : 32;
+                    setFormBatchSize(batchSize);
+                    setFormBatchSizeInput(String(batchSize));
+                  }}
+                  className="w-full"
+                />
+                <p className="text-label-sm text-secondary">
+                  {t('vectorSearchSettings.embedding-batch-size-hint')}
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor="embedding-concurrency" className="block text-label font-medium text-foreground">
+                  {t('vectorSearchSettings.embedding-concurrency')}
+                </label>
+                <NumberInput
+                  id="embedding-concurrency"
+                  min={1}
+                  max={8}
+                  draftValue={formEmbedConcurrencyInput}
+                  onDraftChange={setFormEmbedConcurrencyInput}
+                  onDraftCommit={(parsed) => {
+                    const concurrency = parsed !== null && parsed > 0 ? Math.min(parsed, 8) : 1;
+                    setFormEmbedConcurrency(concurrency);
+                    setFormEmbedConcurrencyInput(String(concurrency));
+                  }}
+                  className="w-full"
+                />
+                <p className="text-label-sm text-secondary">
+                  {t('vectorSearchSettings.embedding-concurrency-hint')}
+                </p>
+              </div>
+            </div>
+
+            <SettingsNotice tone="neutral">
+              {t('vectorSearchSettings.must-match-vectorize-index-dimensions')}
+            </SettingsNotice>
+          </div>
+        </SettingsDisclosure>
       </SettingsSection>
 
       <SettingsSection
