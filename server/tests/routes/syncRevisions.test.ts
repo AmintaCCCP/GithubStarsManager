@@ -219,14 +219,14 @@ describeIfDb('Per-slice sync_revisions, weak ETags, and 304 Not Modified', () =>
     expect({ ...afterSettings, settings: afterVector.settings }).toEqual(afterVector);
   });
 
-  it('returns 304 Not Modified on all 7 slice GET endpoints without parsing rows', async () => {
+  it('returns 304 Not Modified on all 7 slice GET endpoints (redacted configs) without parsing rows', async () => {
     const endpoints = [
       '/api/repositories?limit=10000',
       '/api/releases?limit=10000',
-      '/api/configs/ai?decrypt=true',
-      '/api/configs/webdav?decrypt=true',
-      '/api/configs/embedding?decrypt=true',
-      '/api/configs/vector-search?decrypt=true',
+      '/api/configs/ai',
+      '/api/configs/webdav',
+      '/api/configs/embedding',
+      '/api/configs/vector-search',
       '/api/settings',
     ];
 
@@ -237,6 +237,7 @@ describeIfDb('Per-slice sync_revisions, weak ETags, and 304 Not Modified', () =>
         .set('Authorization', AUTH_HEADER)
         .expect(200);
       expect(res.headers.etag).toMatch(/^W\/"/);
+      expect(res.headers['cache-control']).toBe('no-cache');
       etags.set(url, res.headers.etag);
     }
 
@@ -258,24 +259,46 @@ describeIfDb('Per-slice sync_revisions, weak ETags, and 304 Not Modified', () =>
     }
   });
 
-  it('produces distinct ETags for query variants (e.g. decrypt=true vs false, page=1 vs page=2)', async () => {
-    const aiMasked = await request(app)
-      .get('/api/configs/ai')
-      .set('Authorization', AUTH_HEADER)
-      .expect(200);
-    const aiDecrypted = await request(app)
-      .get('/api/configs/ai?decrypt=true')
-      .set('Authorization', AUTH_HEADER)
-      .expect(200);
-    expect(aiMasked.headers.etag).not.toBe(aiDecrypted.headers.etag);
+  it('disables HTTP caching and ETag/304 on all four decrypted config endpoints while preserving Vary', async () => {
+    const configEndpoints = [
+      '/api/configs/ai',
+      '/api/configs/webdav',
+      '/api/configs/embedding',
+      '/api/configs/vector-search',
+    ];
 
-    // Sending masked ETag to decrypt=true must return 200, not 304
-    await request(app)
-      .get('/api/configs/ai?decrypt=true')
-      .set('Authorization', AUTH_HEADER)
-      .set('If-None-Match', aiMasked.headers.etag)
-      .expect(200);
+    for (const basePath of configEndpoints) {
+      const masked = await request(app)
+        .get(basePath)
+        .set('Authorization', AUTH_HEADER)
+        .expect(200);
+      expect(masked.headers.etag).toMatch(/^W\/"/);
 
+      const decrypted = await request(app)
+        .get(`${basePath}?decrypt=true`)
+        .set('Authorization', AUTH_HEADER)
+        .expect(200);
+      expect(decrypted.headers['cache-control']).toBe('no-store, no-cache, must-revalidate');
+      expect(decrypted.headers.etag).toBeUndefined();
+      expect(String(decrypted.headers.vary ?? '').toLowerCase()).toContain('x-gsm-profile');
+      expect(String(decrypted.headers.vary ?? '').toLowerCase()).toContain('authorization');
+
+      // Sending redacted ETag or wildcard If-None-Match to ?decrypt=true must still return 200, not 304
+      for (const ifNoneMatch of [masked.headers.etag, '*']) {
+        const conditional = await request(app)
+          .get(`${basePath}?decrypt=true`)
+          .set('Authorization', AUTH_HEADER)
+          .set('If-None-Match', ifNoneMatch)
+          .expect(200);
+        expect(conditional.headers['cache-control']).toBe('no-store, no-cache, must-revalidate');
+        expect(conditional.headers.etag).toBeUndefined();
+        expect(String(conditional.headers.vary ?? '').toLowerCase()).toContain('x-gsm-profile');
+        expect(String(conditional.headers.vary ?? '').toLowerCase()).toContain('authorization');
+      }
+    }
+  });
+
+  it('produces distinct ETags for query variants (e.g. page=1 vs page=2)', async () => {
     const page1 = await request(app)
       .get('/api/repositories?page=1&limit=10')
       .set('Authorization', AUTH_HEADER)

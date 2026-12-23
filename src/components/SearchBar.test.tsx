@@ -1688,4 +1688,42 @@ describe('SearchBar', () => {
     fireEvent.keyDown(document, { key: '/' });
     expect(document.activeElement).toBe(modalInput);
   });
+
+  it('uses semantic primary-foreground overlays on SyncSplitButton and secondary variant on desktop AI Search', () => {
+    const originalWidth = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 });
+    currentState = createStoreState();
+    mockUseAppStore.mockImplementation(
+      ((selector?: (state: unknown) => unknown) => (selector ? selector(currentState) : currentState)) as unknown as typeof useAppStore,
+    );
+
+    try {
+      const { container } = render(<SearchBar />);
+
+      const syncButton = screen.getByRole('button', { name: '同步' });
+      const moreOptionsButton = screen.getByRole('button', { name: '更多同步选项' });
+      const splitContainer = syncButton.closest('.bg-accent-solid');
+      expect(splitContainer).not.toBeNull();
+
+      expect(syncButton).toHaveClass('state-overlay', 'hover:bg-primary-foreground/10');
+      expect(syncButton).not.toHaveClass('hover:bg-white/10');
+      expect(moreOptionsButton).toHaveClass('state-overlay', 'hover:bg-primary-foreground/10');
+      expect(moreOptionsButton).not.toHaveClass('hover:bg-white/10');
+
+      const divider = splitContainer?.querySelector('span[aria-hidden="true"]');
+      expect(divider).toHaveClass('bg-primary-foreground/20');
+      expect(divider).not.toHaveClass('bg-white/25');
+      expect(container.querySelector('.bg-white\\/25')).toBeNull();
+
+      const aiSearchButton = screen.getByRole('button', { name: 'AI搜索' });
+      expect(aiSearchButton).toHaveClass('bg-secondary', 'text-secondary-foreground');
+      expect(aiSearchButton).not.toHaveClass('bg-accent-solid');
+      expect(aiSearchButton).toBeDisabled();
+
+      fireEvent.change(screen.getByRole('textbox', { name: '搜索仓库' }), { target: { value: 'react' } });
+      expect(aiSearchButton).not.toBeDisabled();
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
+    }
+  });
 });

@@ -18,7 +18,7 @@ npm run eval:live
 
 可选环境变量：
 
-- `EVAL_CASES=install-astro,overview-zustand`：只跑指定用例。
+- `EVAL_CASES=install-video-shotcraft,overview-ora`：只跑指定用例。
 - `EVAL_REPORT_PATH=/tmp/report.md`：报告输出路径；默认写入 `tests/repository-chat-eval/reports/`（已 gitignore）。
 - `EVAL_DEBUG=1`：在控制台输出每题的证据、工具事件、指标和完整回答。
 

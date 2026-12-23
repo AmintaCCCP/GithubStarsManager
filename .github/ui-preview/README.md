@@ -37,8 +37,10 @@ show reviewers what a pull request does to the UI. When a commit touches UI code
        desktop-only tray/language sync change shoots nothing instead of every
        page). Any other wiring change still triggers all scenes, because
        boot-time language resolution could re-render anything;
-     - changes to global elements (`App.tsx`, `Header.tsx`,
-       `WorkspacePageHeader.tsx`, shared UI primitives under
+     - changes to top-bar / header chrome (`Header.tsx`,
+       `WorkspacePageHeader.tsx`) map only to the single representative scene
+       `repositories-light` rather than expanding to every view and settings tab;
+     - changes to global elements (`App.tsx`, shared UI primitives under
        `src/components/ui/`, `src/lib/utils.ts`, theme tokens, or
        styling/bundling configs like `src/styles/theme.css`, `postcss.config.js`,
        and `vite.config.ts`) trigger all view + settings scenes. Plugin pages
@@ -137,10 +139,12 @@ where possible, so renamed strings keep working):
 | `repositories-readme-modal` | Readme modal (first card body click) |
 | `repositories-category-edit-modal` | Add-category modal (sidebar) |
 | `repositories-batch-star-import` | Batch star import dialog |
+| `repositories-add-account-modal` | Add-account modal (account switcher menu) |
 | `gists-gist-detail` | Gist detail modal (first gist card) |
 | `gists-new-gist` | New-gist editor |
 | `releases-filter-modal` | Asset filter modal (new filter) |
 | `releases-source-settings` | Release source settings modal |
+| `discovery-external-feeds-modal` | External discovery feeds modal (manage channels menu) |
 
 Deliberately NOT covered, and why: destructive confirmations (plugin
 uninstall, data deletion, WebDAV/category deletes, unstar, plugin enable —
@@ -151,7 +155,7 @@ never provides, consistent with the deferred policy); selection-gated bulk
 modals (need multi-select plus a double-click-to-confirm toolbar);
 discovery channel-gated settings and feed-item modals (triggers render only
 on non-default channels); the diagnostic-log detail modal (the fixture has no
-log entries); `SearchShortcutsHelp` (dead code, no instantiation).
+log entries).
 
 To change what the previews show, edit `fixtures/demo-state.json` — a plain
 snapshot of the app's persisted state shape (repositories, gists, releases,
@@ -250,11 +254,12 @@ Screenshots land in `/tmp/ui-shots/<scene>.png`.
 
 ## Maintenance notes
 
-- `seed.mjs` pins `PERSIST_VERSION = 16`, which must match `version` in
-  `src/store/persistence/options.ts`. Bumping the app's persist version stays
-  safe while the migrate chain covers 16 → latest (the app migrates the seeded
-  legacy snapshot on first launch); prune this constant's history only if the
-  migrate chain is ever rewritten.
+- `seed.mjs` intentionally keeps `PERSIST_VERSION = 16` as a legacy baseline
+  snapshot, while the app's current persistence version in
+  `src/store/persistence/options.ts` is `version: 18`. They do not need to
+  match: on startup the app relies on the v16 → latest migration chain to
+  upgrade the seeded legacy snapshot automatically. Only update or prune
+  this baseline if the migration chain is ever rewritten.
 - The seeding path writes the legacy single-key snapshot (IndexedDB key
   `github-stars-manager`, localStorage fallback), which the storage layer's
   hydrate path consumes when no shard meta exists — the same path an upgrade

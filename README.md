@@ -30,7 +30,7 @@ AI Summaries & Categories · Vector Semantic Search · Commit-Pinned Repo Q&A ·
   <img src="https://img.shields.io/badge/Data_Storage-100%25_Local-2ea44f?style=flat&logo=sqlite&logoColor=white" alt="100% Local Data" />
   <img src="https://img.shields.io/badge/AI-Multi--Model-0969da?style=flat&logo=openai&logoColor=white" alt="Multi-Model AI" />
   <img src="https://img.shields.io/badge/Platform-macOS_%7C_Windows_%7C_Linux_%7C_Docker-6e40c9?style=flat&logo=electron&logoColor=white" alt="All Platforms" />
-  <img src="https://img.shields.io/badge/UI_Languages-10-1f883d?style=flat" alt="10 UI Languages" />
+  <img src="https://img.shields.io/badge/UI_Languages-11-1f883d?style=flat" alt="11 UI Languages" />
   <a href="https://zread.ai/AmintaCCCP/GithubStarsManager"><img src="https://img.shields.io/badge/Ask_Zread-_.svg?style=flat&color=00b0aa&labelColor=000000&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB3aWR0aD0iMTYiIGhlaWdodD0iMTYiIHZpZXdCb3g9IjAgMCAxNiAxNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTQuOTYxNTYgMS42MDAxSDIuMjQxNTZDMS44ODgxIDEuNjAwMSAxLjYwMTU2IDEuODg2NjQgMS42MDE1NiAyLjI0MDFWNC45NjAxQzEuNjAxNTYgNS4zMTM1NiAxLjg4ODEgNS42MDAxIDIuMjQxNTYgNS42MDAxSDQuOTYxNTZDNS4zMTUwMiA1LjYwMDEgNS42MDE1NiA1LjMxMzU2IDUuNjAxNTYgNC45NjAxVjIuMjQwMUM1LjYwMTU2IDEuODg2NjQgNS4zMTUwMiAxLjYwMDEgNC45NjE1NiAxLjYwMDFaIiBmaWxsPSIjZmZmIi8%2BCjxwYXRoIGQ9Ik00Ljk2MTU2IDEwLjM5OTlIMi4yNDE1NkMxLjg4ODEgMTAuMzk5OSAxLjYwMTU2IDEwLjY4NjQgMS42MDE1NiAxMS4wMzk5VjEzLjc1OTlDMS42MDE1NiAxNC4xMTM0IDEuODg4MSAxNC4zOTk5IDIuMjQxNTYgMTQuMzk5OUg0Ljk2MTU2QzUuMzE1MDIgMTQuMzk5OSA1LjYwMTU2IDE0LjExMzQgNS42MDE1NiAxMy43NTk5VjExLjAzOTlDNS42MDE1NiAxMC42ODY0IDUuMzE1MDIgMTAuMzk5OSA0Ljk2MTU2IDEwLjM5OTlaIiBmaWxsPSIjZmZmIi8%2BCjxwYXRoIGQ9Ik0xMy43NTg0IDEuNjAwMUgxMS4wMzg0QzEwLjY4NSAxLjYwMDEgMTAuMzk4NCAxLjg4NjY0IDEwLjM5ODQgMi4yNDAxVjQuOTYwMUMxMC4zOTg0IDUuMzEzNTYgMTAuNjg1IDUuNjAwMSAxMS4wMzg0IDUuNjAwMUgxMy43NTg0QzE0LjExMTkgNS42MDAxIDE0LjM5ODQgNS4zMTM1NiAxNC4zOTg0IDQuOTYwMVYyLjI0MDFDMTQuMzk4NCAxLjg4NjY0IDE0LjExMTkgMS42MDAxIDEzLjc1ODQgMS42MDAxWiIgZmlsbD0iI2ZmZiIvPgo8cGF0aCBkPSJNNCAxMkwxMiA0TDQgMTJaIiBmaWxsPSIjZmZmIi8%2BCjxwYXRoIGQ9Ik00IDEyTDEyIDQiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIxLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgo8L3N2Zz4K&logoColor=ffffff" alt="Ask Zread" /></a>
   <a href="https://linux.do"><img src="https://img.shields.io/badge/LINUX-DO-FFB003.svg?logo=data:image/svg%2bxml;base64,DQo8c3ZnIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgd2lkdGg9IjEwMCIgaGVpZ2h0PSIxMDAiPjxwYXRoIGQ9Ik00Ni44Mi0uMDU1aDYuMjVxMjMuOTY5IDIuMDYyIDM4IDIxLjQyNmM1LjI1OCA3LjY3NiA4LjIxNSAxNi4xNTYgOC44NzUgMjUuNDV2Ni4yNXEtMi4wNjQgMjMuOTY4LTIxLjQzIDM4LTExLjUxMiA3Ljg4NS0yNS40NDUgOC44NzRoLTYuMjVxLTIzLjk3LTIuMDY0LTM4LjAwNC0yMS40M1EuOTcxIDY3LjA1Ni0uMDU0IDUzLjE4di02LjQ3M0MxLjM2MiAzMC43ODEgOC41MDMgMTguMTQ4IDIxLjM3IDguODE3IDI5LjA0NyAzLjU2MiAzNy41MjcuNjA0IDQ2LjgyMS0uMDU2IiBzdHlsZT0ic3Ryb2tlOm5vbmU7ZmlsbC1ydWxlOmV2ZW5vZGQ7ZmlsbDojZWNlY2VjO2ZpbGwtb3BhY2l0eToxIi8+PHBhdGggZD0iTTQ3LjI2NiAyLjk1N3EyMi41My0uNjUgMzcuNzc3IDE1LjczOGE0OS43IDQ5LjcgMCAwIDEgNi44NjcgMTAuMTU3cS00MS45NjQuMjIyLTgzLjkzIDAgOS43NS0xOC42MTYgMzAuMDI0LTI0LjM4N2E2MSA2MSAwIDAgMSA5LjI2Mi0xLjUwOCIgc3R5bGU9InN0cm9rZTpub25lO2ZpbGwtcnVsZTpldmVub2RkO2ZpbGw6IzE5MTkxOTtmaWxsLW9wYWNpdHk6MSIvPjxwYXRoIGQ9Ik03Ljk4IDcwLjkyNmMyNy45NzctLjAzNSA1NS45NTQgMCA4My45My4xMTNRODMuNDI2IDg3LjQ3MyA2Ni4xMyA5NC4wODZxLTE4LjgxIDYuNTQ0LTM2LjgzMi0xLjg5OC0xNC4yMDMtNy4wOS0yMS4zMTctMjEuMjYyIiBzdHlsZT0ic3Ryb2tlOm5vbmU7ZmlsbC1ydWxlOmV2ZW5vZGQ7ZmlsbDojZjlhZjAwO2ZpbGwtb3BhY2l0eToxIi8+PC9zdmc+" alt="LINUX DO" /></a>
 </p>
@@ -58,9 +58,9 @@ https://github.com/user-attachments/assets/ad3493a0-948a-4de5-8de1-4e9afc46ec4d
 Stop starring projects and losing them. Everything from AI organization and semantic discovery to commit-pinned answers and OS-matched downloads lives in one fast desktop or self-hosted workspace.
 
 <p align="center">
-  <img src="assets/readme/screenshots/repo.png" width="100%" alt="GithubStarsManager Stars workspace showing 1,286 AI-organized repositories, category sidebar, platform badges, multi-account switcher, and customizable card quick actions" />
+  <img src="assets/readme/screenshots/repo.png" width="100%" alt="GithubStarsManager Stars workspace showing AI-organized repositories, category sidebar, 3-state theme cycle toggle, Sync and AI Analysis dual primary buttons, platform badges, and customizable card quick actions" />
   <br />
-  <sub><i>Main Stars workspace — smart category sidebar, platform badges, multi-account switching, and draggable card quick actions. Screenshots show the Simplified Chinese UI; the app ships natively in <a href="#interface-languages">10 languages</a>.</i></sub>
+  <sub><i>Main Stars workspace — smart category sidebar, Sync &amp; AI Analysis primary toolbar actions, 3-state theme switcher, platform badges, and draggable card quick actions. Screenshots show the Simplified Chinese UI; the app ships natively in <a href="#interface-languages">11 languages</a> (including Arabic RTL).</i></sub>
 </p>
 
 <table>
@@ -90,9 +90,9 @@ Stop starring projects and losing them. Everything from AI organization and sema
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="assets/readme/screenshots/release.png" width="100%" alt="Unified Release timeline with built-in Current System asset filter highlighting recommended macOS Apple Silicon downloads" />
+      <img src="assets/readme/screenshots/release.png" width="100%" alt="Unified Release timeline with built-in Current System asset filter, multi-source subscriptions, and persistent AI changelog summary controls" />
       <br />
-      <strong>Release tracking with Current System filter</strong> — Auto-detects your OS and CPU architecture to highlight recommended installers, with AI changelog summaries and aria2 downloads.
+      <strong>Release tracking with Current System filter</strong> — Auto-detects your OS and CPU architecture to highlight recommended installers, with multi-source subscriptions, persistent AI changelog summaries, and aria2 downloads.
     </td>
     <td width="50%" valign="top">
       <img src="assets/readme/screenshots/discovery.png" width="100%" alt="Discovery Center aggregating GitHub Trending, Code Search, X Tweets, Telegram channels, and curated newsletters" />
@@ -111,8 +111,8 @@ Stop starring projects and losing them. Everything from AI organization and sema
     <td width="50%" valign="top">
 
 **AI Organization, Bilingual Reading & Batch Import**
-- Auto-sync all stars, then batch-generate summaries, tags, platforms, and categories with pause/resume and **locked categories** AI never overwrites.
-- **Star from Links:** paste prose, Markdown, URLs, or JSON to extract, preview (with README), and batch-star up to 50 repos (keeps 10-item per-account history).
+- Auto-sync all stars, then batch-generate summaries, tags, platforms, and categories with **inline toolbar batch progress & stop controls**, pause/resume, and **locked categories** AI never overwrites.
+- **Star from Links & Desktop URL Scheme:** paste prose, Markdown, URLs, or JSON to extract, preview (with README), and batch-star up to 50 repos (keeps 10-item per-account history); on Electron desktop, invoke `github-stars-manager://` directly from browsers, Raycast, or scripts (`add-repo` & `batch-star`).
 - **Bilingual README & Auto-Translated Descriptions:** near-fullscreen reader with TOC, GFM Alerts, KaTeX, Mermaid, multi-language README switching, and Original / Translated / Bilingual modes.
 
 </td>
@@ -136,7 +136,7 @@ Stop starring projects and losing them. Everything from AI organization and sema
     <td width="50%" valign="top">
 
 **Smart Release Tracking**
-- Aggregate releases from starred, watched, or custom repositories in one inbox with **Latest Version Only** mode and AI changelog summaries.
+- Aggregate releases from starred, watched (with GitHub Watch API scope guidance), or custom repositories (supporting **multi-line batch import**) in one inbox with **Latest Version Only** mode, unified **"Subscribed Releases"** 3-source filtering on the Repos page, and **persistent Release AI summary caching** (with cleanup & one-click regenerate).
 - Built-in **Current System** filter matches your OS and CPU architecture automatically; layer keyword blacklists and per-filter include/exclude repo rules, then download in-browser or via aria2 RPC.
 
 </td>
@@ -152,25 +152,26 @@ Stop starring projects and losing them. Everything from AI organization and sema
     <td width="50%" valign="top">
 
 **Redesigned Workspace, 16 Themes & Multi-Account**
-- Unified desktop Workspace Shell with per-module sidebars, **16 curated themes** (independent light/dark palettes, follow-system mode, custom accent/radius/font scale), toggleable repo card fields, and **draggable card quick actions**.
+- Unified desktop Workspace Shell with **progressive single-canvas first-run onboarding**, **keep-alive visited views** with an app-level background AI analysis indicator, **3-state theme cycle** (Light / Dark / System) across **16 curated themes**, toggleable repo card fields, and **draggable card quick actions**.
+- **Power-user shortcuts & safe interactions:** global search shortcuts across every view (`Ctrl/Cmd+K` focus search, `/` quick focus, `Ctrl/Cmd+Shift+F` toggle filters, `Esc` clear/blur), **two-tier undo toasts & severity-graded confirmation modals**, and **unsaved-change leave guards** with pinned modal footers.
 - **Multi-Account Switching** via storage-boundary isolation: separate local IndexedDB/state, per-profile backend SQLite & MCP endpoints (`X-GSM-Profile` / `?profile=<id>`), and cross-profile WebDAV/Vectorize conflict protection.
-- Also includes **Fork sync & GitHub Actions**, **Gist vault** with AI summaries, and **bidirectional GitHub Lists sync**.
+- **Rich Fork Sync, Gist Vault & Lists:** Fork management with **7 sync status classifications** (`behind`, `diverged`, `ahead`, `identical`, `detached`, `check_failed`, `unchecked`), automated risk signals (high file deletions, workflow changes, archived repos), and **opt-in low-risk safe batch sync**; **Gist vault** with AI summaries; and **bidirectional GitHub Lists sync**.
 
 </td>
   </tr>
 </table>
 
 <details>
-<summary>More Views — Forks, Gists, 16 Themes &amp; AI Config</summary>
+<summary>More Views — Forks, Gists, 16 Themes, AI Config &amp; New Desktop Flows</summary>
 
 <br />
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="assets/readme/screenshots/fork.png" width="100%" alt="Fork management view with upstream update detection, target-branch sync modal, and GitHub Actions triggers" />
+      <img src="assets/readme/screenshots/fork.png" width="100%" alt="Fork management view with 7 sync status classifications, risk signal pills, and opt-in safe batch sync" />
       <br />
-      <strong>Fork Management</strong> — Track upstream commits across all forks, sync into any target branch with conflict handling, and trigger GitHub Actions workflows inline.
+      <strong>Fork Management (7-State Sync &amp; Risk Signals)</strong> — Classify forks across 7 sync states, flag high-deletion or workflow-change risks, run opt-in safe batch sync, and trigger GitHub Actions inline.
     </td>
     <td width="50%" valign="top">
       <img src="assets/readme/screenshots/gist.png" width="100%" alt="Gist vault with AI-generated summary banner, multi-file syntax-highlighted preview, and one-click copy" />
@@ -180,14 +181,26 @@ Stop starring projects and losing them. Everything from AI organization and sema
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="assets/readme/screenshots/settings.png" width="100%" alt="Appearance settings showing 16 built-in themes with independent light and dark palettes, card field toggles, and draggable quick actions" />
+      <img src="assets/readme/screenshots/settings.png" width="100%" alt="Settings Center with 3 groups, 9 sections, live search bar, 16 built-in themes with independent light and dark palettes, and card field toggles" />
       <br />
-      <strong>16 Themes &amp; Card Customization</strong> — Pick separate light/dark palettes from 16 built-in themes, toggle visible repo card fields, and drag to reorder card quick actions.
+      <strong>Settings Center, 16 Themes &amp; Card Customization</strong> — Consolidated 3-group settings sidebar with live search, 16 built-in themes with independent light/dark palettes, and customizable repo card fields.
     </td>
     <td width="50%" valign="top">
-      <img src="assets/readme/screenshots/ai.png" width="100%" alt="AI model configuration modal with provider format, concurrency 1-10, reasoning effort, tool calling toggle, custom prompts, and README translation engine" />
+      <img src="assets/readme/screenshots/ai.png" width="100%" alt="AI &amp; Search settings showing AI Config sub-tab with multi-provider list, Repository Q&amp;A settings, and README translation engine" />
       <br />
-      <strong>Multi-Model AI Config</strong> — Switch between OpenAI, Anthropic, Ollama, DeepSeek, OpenRouter, or custom endpoints with 1–10 concurrency, reasoning effort, tool calling, custom prompts, and README translation engine settings.
+      <strong>Multi-Model AI Config</strong> — Switch between OpenAI, Anthropic, Ollama, DeepSeek, OpenRouter, or custom endpoints with 1–10 concurrency, reasoning effort, tool calling, Q&amp;A depth, and README translation engine settings.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="assets/readme/screenshots/onboarding.png" width="100%" alt="First-run progressive single-canvas onboarding with sync scope radio cards and quick-start actions" />
+      <br />
+      <strong>Progressive First-Run Onboarding</strong> — Single-canvas first-run flow to choose your sync scope (Stars only vs. Stars &amp; GitHub Lists) and start syncing or importing immediately.
+    </td>
+    <td width="50%" valign="top">
+      <img src="assets/readme/screenshots/deeplink-batch-preview.png" width="100%" alt="Desktop URL Scheme batch-star preview dialog automatically extracting repositories from article prose" />
+      <br />
+      <strong>Desktop URL Scheme Batch Preview</strong> — Trigger <code>github-stars-manager://batch-star</code> from browsers or Raycast to extract, inspect, and batch-star repositories from any article or note.
     </td>
   </tr>
 </table>
@@ -195,13 +208,21 @@ Stop starring projects and losing them. Everything from AI organization and sema
 </details>
 
 <details>
-<summary>Full Settings Reference (15 Tabs across 3 Groups)</summary>
+<summary>Full Settings Reference (3 Groups · 9 Sections · 10 Sub-Tabs + Live Search)</summary>
 
-| Group | Tabs | What you can configure |
-|-------|------|------------------------|
-| **Application** | General · Appearance · Star Sync | 10 UI languages, auto-launch & minimize-to-tray, auto-update toggle; 16 themes, follow-system, custom tokens, card fields & draggable quick actions; GitHub Lists bidirectional sync |
-| **AI & data** | AI Config · WebDAV · Backup · Backend · Categories · Menu · Data Management | Multi-provider LLM configs (concurrency, reasoning effort, tool calling, prompts, Q&A budgets, README translation); WebDAV (incl. custom `User-Agent`); incremental backup/restore; self-hosted backend URL, `API_SECRET`, & per-device routing (`auto`/`backend`/`browser`); category colors/locks; top nav visibility & order; JSON import/export & reset |
-| **Connection & diagnostics** | Diagnostic Logs · Network · Plugin Management · Vector Search · MCP Server | Full-stack log viewer with auto-redaction & diagnostic bundle export; HTTP/SOCKS5 proxy & aria2 JSON-RPC; Desktop Plugin Marketplace & permissions; Cloudflare Vectorize & reranking; local/remote MCP server |
+The Settings Center includes a **live search bar** at the top of the sidebar to jump directly to any setting across **3 groups, 9 top-level sections, and 10 sub-tabs**:
+
+| Group | Top-Level Section | Sub-Tabs | What you can configure |
+|-------|-------------------|----------|------------------------|
+| **Application** | **General** | — | 11 UI languages (incl. Arabic RTL), GitHub token update, auto-launch &amp; minimize-to-tray, auto-update toggle |
+| **Application** | **Appearance** | — | 3-state theme mode (Light / Dark / System), 16 themes with independent light/dark palettes, custom tokens, card fields &amp; draggable quick actions |
+| **Application** | **Star Sync** | — | GitHub Lists bidirectional &amp; selective push sync scope |
+| **AI &amp; data** | **AI &amp; Search** | `AI Config` · `Vector Search` | Multi-provider LLM configs (concurrency 1–10, reasoning effort, tool calling, prompts, Q&amp;A budgets, README translation); Cloudflare Vectorize live dimension probing, readiness checklist, incremental indexing &amp; reranking |
+| **AI &amp; data** | **Sync &amp; Data** | `WebDAV` · `Backup` · `Backend` · `Data Management` | WebDAV servers (incl. custom `User-Agent`); UTC ISO backup snapshots &amp; snapshot picker restore; self-hosted backend URL, `API_SECRET`, &amp; per-device routing (`auto`/`backend`/`browser`); JSON import/export &amp; reset |
+| **AI &amp; data** | **Workspace** | `Categories` · `Menu` | Custom categories, colors &amp; AI-lock rules; top navigation visibility &amp; ordering |
+| **Connection &amp; diagnostics** | **Network** | — | HTTP/SOCKS5 proxy with handshake testing &amp; aria2 JSON-RPC remote download |
+| **Connection &amp; diagnostics** | **Diagnostics** | — | Unified frontend/backend log viewer with debug capture, auto-redaction &amp; diagnostic bundle export |
+| **Connection &amp; diagnostics** | **Extensions** | `MCP Server` · `Plugin Management` | Local/remote MCP server &amp; persistent `gsm_mcp_...` token; Desktop Plugin Marketplace, SearXNG search &amp; granular permissions |
 
 </details>
 
@@ -247,7 +268,7 @@ Official showcase plugins in [`examples/plugins/`](examples/plugins/):
   </tr>
 </table>
 
-**Trust model & docs:** Local plugins are **Electron desktop only** (browser and Docker frontend builds do not include the plugin host). Installed plugins stay disabled until you explicitly grant their Manifest permissions. Worker plugins run as isolated Node.js processes (**not a security sandbox**); page plugins render inside a restricted iframe. Enable via **Settings → Plugins**.
+**Trust model & docs:** Local plugins are **Electron desktop only** (browser and Docker frontend builds do not include the plugin host). Installed plugins stay disabled until you explicitly grant their Manifest permissions. Worker plugins run as isolated Node.js processes (**not a security sandbox**); page plugins render inside a restricted iframe. Enable via **Settings → Connection & diagnostics → Extensions → Plugin Management**.
 
 - [Plugin Usage Guide (Wiki)](https://github.com/AmintaCCCP/GithubStarsManager/wiki/Plugin-Usage-EN) — install, enable, permissions, and where plugin actions appear
 - [Plugin Development Guide (Wiki)](https://github.com/AmintaCCCP/GithubStarsManager/wiki/Plugin-Development-EN) — Manifest format, Worker API, page bridge, and platform limits
@@ -263,7 +284,10 @@ Official showcase plugins in [`examples/plugins/`](examples/plugins/):
 No Node.js or CORS setup required — download the slimmed (~100 MB asar-packed) native installer for **macOS, Windows, or Linux**:
 
 - **[Download Latest Release](https://github.com/AmintaCCCP/GithubStarsManager/releases)**
-- Includes **auto-launch**, **minimize-to-tray** (with 10-language tray menu & Restart App), **auto-update toggle** with per-version "Don't remind me", local **MCP server**, and **Plugin Marketplace**.
+- Includes **auto-launch**, **minimize-to-tray** (with 11-language tray menu & Restart App), **auto-update toggle** with per-version "Don't remind me", local **MCP server**, and **Plugin Marketplace**.
+- **Custom URL Scheme (`github-stars-manager://`):** Trigger desktop actions from browser bookmarks, Raycast, or shell scripts:
+  - Single repository (`add-repo`, aliases `add` / `add-repository` / `repo` / `star`): `github-stars-manager://add-repo?repo=owner/repo&star=true` (`star=true` stars directly; `star=false` opens the preview dialog; accepts `repo` / `url` / `repository`).
+  - Article / bulk preview (`batch-star`, aliases `import-text` / `import-article` / `article` / `batch` / `import`): `github-stars-manager://batch-star?content=<text>&encoding=plain|base64|base64url` (accepts `content` / `text` / `body` / `markdown` / `article` and opens the batch preview dialog).
 - **macOS Gatekeeper:** The DMG ships with a built-in **Fix Damaged App** helper if macOS flags the unsigned app on first launch.
 
 ### Docker Self-Host
@@ -291,6 +315,8 @@ The canonical image role names are `-frontend`, `-backend`, and `-fullstack`; th
 > If the GHCR package is private, run `docker login ghcr.io` first using a [GitHub PAT](https://github.com/settings/tokens) with `read:packages` scope.
 
 See [DOCKER.md](DOCKER.md) and the [single-container full-stack guide](DOCKER.md#optional-single-container-full-stack-deployment) for migration, backup, and rollback instructions.
+
+**Web & Docker Lightweight Hash URL Routing:** Bookmark or share specific workspace views directly using `#/repos`, `#/gists`, `#/releases`, `#/forks`, `#/discovery`, and `#/settings` — with optional `category` and `tab` query parameters (e.g. `#/repos?category=ai-ml`, `#/settings?tab=vectorSearch`) and browser back/forward history support.
 
 ### Optional Backend Server
 
@@ -345,12 +371,12 @@ npm run dev
 >    - Compose: `docker compose exec backend cat /app/data/.api-secret`
 >    - Standalone container: `docker exec <backend-container> cat /app/data/.api-secret`
 >    - Or read the file directly from the volume, or set `API_SECRET` explicitly in the server environment.
-> 2. Enter this secret once as the **API Secret** in the web UI (login screen or **Settings → Backend Server**). Existing encrypted data is unaffected.
+> 2. Enter this secret once as the **API Secret** in the web UI (login screen or **Settings → AI & data → Sync & Data → Backend**). Existing encrypted data is unaffected.
 > 3. Optionally pin `API_SECRET` in `.env` (an explicit env var always takes precedence). For zero-config local development only, set `ALLOW_INSECURE_NO_AUTH=1` (`npm run dev` sets this for you).
 > 4. **Back up `data/.encryption-key`:** if you rely on the auto-generated key, it lives on the same volume as your encrypted database — losing the volume makes stored secrets (GitHub token, AI keys, WebDAV passwords) unrecoverable.
 
 **Connecting frontend to backend:**
-1. Open **Settings → Backend Server** (or choose **Already have backend data** on the login screen).
+1. Open **Settings → AI & data → Sync & Data → Backend** (or choose **Already have backend data** on the login screen).
 2. Enter the backend URL and **API Secret** (from `data/.api-secret` or your explicit `API_SECRET`).
 3. Click **Test Connection** and use **Sync to Backend** / **Sync from Backend** (per-device request routing can be set to `auto`, `backend`, or `browser`).
 
@@ -388,7 +414,7 @@ The production build (`npm run build` → `dist/`) is a static site that deploys
 
 ### AI Service Configuration
 
-Configure one or more providers in **Settings → AI Config** and test connections before saving:
+Configure one or more providers in **Settings → AI & data → AI & Search → AI Config** and test connections before saving:
 
 - **OpenAI** (GPT-4o / GPT-4 / o-series) · **Anthropic** (Claude) · **Ollama** (local models, no API key) · **Any OpenAI-compatible API** (DeepSeek, OpenRouter, SiliconFlow, self-hosted endpoints)
 - Tune batch analysis **concurrency (1–10)**, **reasoning effort**, **function calling**, custom system prompts, Q&A retrieval budgets, and your **README translation engine**.
@@ -422,6 +448,7 @@ See [cloudflare-worker/README.md](cloudflare-worker/README.md) for full wizard d
 
 #### Search Capabilities & Embedding Providers
 
+- **Guided setup & live probing:** Configure in **Settings → AI & data → AI & Search → Vector Search** with **live dimension probing**, a **pre-flight readiness checklist**, and a **unified save bar**.
 - **Flexible indexing:** Index repo descriptions or full READMEs, run **Incremental Index** updates, and **auto-detect** vector dimensions.
 - **No-reindex reranking:** Enable SiliconFlow `BAAI/bge-reranker-v2-m3` or LLM reranking anytime without rebuilding your vector index.
 - **Automatic fallback:** When Vector Search is disabled or unreachable, AI Search falls back to the 3-stage keyword + lexical + LLM pipeline.
@@ -440,7 +467,7 @@ See [cloudflare-worker/README.md](cloudflare-worker/README.md) for full wizard d
 > Changing the embedding model requires clicking **Rebuild Index** — different models produce incompatible vector dimensions.
 
 <p align="center">
-  <img src="assets/readme/screenshots/vectorize.png" width="88%" alt="Vector Search settings showing Cloudflare Vectorize Worker connection, incremental indexing, multi-provider embedding chips, and automatic dimension detection" />
+  <img src="assets/readme/screenshots/vectorize.png" width="88%" alt="Vector Search settings under AI &amp; Search showing prerequisite readiness checklist, embedding provider chips, live dimension probing, and unified save bar" />
 </p>
 
 ### MCP Server
@@ -453,7 +480,25 @@ Give coding agents (**Claude Code**, **Cursor**, etc.) direct read-only access t
 - **Multi-account profile targeting:** Scope requests to a specific account profile via `X-GSM-Profile` header or `?profile=<id>`.
 - **Desktop & pure-SPA notes:** Electron binds loopback (`127.0.0.1`) only (port configurable, default `3927`). Pure browser mode without a backend hides the MCP settings page.
 
-Enable in **Settings → MCP Server** and copy the ready-made JSON config straight into your agent.
+Enable in **Settings → Connection & diagnostics → Extensions → MCP Server** and copy the ready-made JSON config straight into your agent.
+
+```mermaid
+flowchart LR
+  Agent["Coding Agent\n(Claude Code / Cursor)"]
+  MCP["MCP Endpoint\nPOST /mcp · /mcp/sse · /sse\nBearer gsm_mcp_..."]
+  LocalDB["Local Snapshot / SQLite\n(Keyword, Evidence, Stats)"]
+  VecCheck{"Vector Search\nEnabled?"}
+  Worker["Cloudflare Vectorize\nWorker + Embeddings"]
+  Fallback["3-Stage Vector-Free\nAI Search Fallback"]
+  Result["Ranked Repos &\nDeterministic Evidence"]
+
+  Agent --> MCP
+  MCP --> LocalDB
+  MCP --> VecCheck
+  VecCheck -- "Yes" --> Worker --> Result
+  VecCheck -- "No / Offline" --> Fallback --> Result
+  LocalDB --> Result
+```
 
 <p align="center">
   <img src="assets/readme/screenshots/mcp.png" width="88%" alt="MCP Server settings running locally on 127.0.0.1:3927 with persistent Bearer token, Streamable HTTP and SSE endpoints, and copyable Agent JSON config" />
@@ -485,8 +530,8 @@ Enable in **Settings → MCP Server** and copy the ready-made JSON config straig
 ### Network Proxy, Remote Download (aria2) & Diagnostic Logs
 
 - **HTTP / SOCKS5 Proxy:** Full HTTP CONNECT and RFC 1929 SOCKS5 auth with protocol-level handshake testing and AES-256-GCM encrypted password storage (Desktop or Backend mode).
-- **aria2 JSON-RPC Remote Download:** Start `aria2c --enable-rpc --rpc-listen-port=6800`, configure host/port/secret in **Settings → Network → Remote Download**, and queue release assets straight to aria2 (works in both backend-proxied and direct browser→aria2 modes).
-- **Diagnostic Logs:** Inspect unified frontend/backend logs in **Settings → Diagnostic Logs**, toggle debug capture, and export auto-redacted diagnostic bundles for bug reports.
+- **aria2 JSON-RPC Remote Download:** Start `aria2c --enable-rpc --rpc-listen-port=6800`, configure host/port/secret in **Settings → Connection & diagnostics → Network**, and queue release assets straight to aria2 (works in both backend-proxied and direct browser→aria2 modes).
+- **Diagnostic Logs:** Inspect unified frontend/backend logs in **Settings → Connection & diagnostics → Diagnostics**, toggle debug capture, and export auto-redacted diagnostic bundles for bug reports.
 
 <p align="center">
   <img src="assets/readme/screenshots/network.png" width="88%" alt="Network settings showing HTTP and SOCKS5 proxy configuration alongside aria2 JSON-RPC remote download settings with live connection testing" />
@@ -494,30 +539,76 @@ Enable in **Settings → MCP Server** and copy the ready-made JSON config straig
 
 ### GitHub Lists Sync & WebDAV Backup
 
-- **GitHub Lists Bidirectional Sync** (**Settings → Star Sync**):
+- **GitHub Lists Bidirectional Sync** (**Settings → Application → Star Sync**):
   - **Pull (GitHub → app):** Switch sync scope to **Starred repos & lists** (persistent) to fetch native [GitHub Lists](https://github.com/features/lists) via GraphQL, apply list names as tags, and map unlocked repos to matching categories with **auto-lock**.
   - **Selective Push (app → GitHub):** Push all or **selected** local categories back as private GitHub Lists with pre-validation against GitHub's 32-list and 32-character limits while preserving memberships in unmanaged lists.
-- **WebDAV Backup** (**Settings → WebDAV**): Back up and restore via Jianguoyun, Nextcloud, ownCloud, or any standard WebDAV server — with auto-backup, incremental snapshots, custom `User-Agent` support, and cross-profile conflict protection.
+- **WebDAV Backup & Snapshot Picker** (**Settings → AI & data → Sync & Data → WebDAV** / **Backup**): Back up and restore via Jianguoyun, Nextcloud, ownCloud, or any standard WebDAV server — with auto-backup, **UTC ISO backup filenames** (`github-stars-backup-YYYY-MM-DDTHH-mm-ssZ.json`), an interactive **Snapshot Picker Modal** to restore any historical backup, custom `User-Agent` support, and cross-profile conflict protection.
+
+<p align="center">
+  <img src="assets/readme/screenshots/backup-snapshot.png" width="88%" alt="Backup snapshot picker modal listing UTC ISO WebDAV backup snapshots with timestamps, file sizes, and one-click restore" />
+</p>
 
 ---
 
 ## Interface Languages
 
-The UI ships natively in **10 languages**:
+The UI ships natively in **11 languages** (including full **RTL layout support** for Arabic):
 
-`简体中文` · `English` · `日本語` · `Español` · `Português (Brasil)` · `Русский` · `繁體中文` · `Français` · `Deutsch` · `한국어`
+`简体中文` · `English` · `日本語` · `Español` · `Português (Brasil)` · `Русский` · `繁體中文` · `Français` · `Deutsch` · `한국어` · `العربية`
 
-- Auto-detects your browser/OS language on first launch; switch anytime in **Settings → General → Language** or on the login screen (desktop tray menu follows too).
+- Auto-detects your browser/OS language on first launch; switch anytime in **Settings → Application → General** or on the login screen (the 11-language desktop tray menu follows too).
 - Built-in AI prompts (repo summaries & tags, Gist summaries, Release changelog digests, Repository Q&A) and built-in categories follow the selected UI language automatically.
 - Missing keys gracefully fall back to English. Translation improvements via PR are always welcome in [`src/locales`](src/locales).
 
 ---
 
-## Tech Stack
+## Architecture & Tech Stack
+
+```mermaid
+flowchart TB
+  subgraph Clients["Clients"]
+    Desktop["Electron Desktop App\n(Tray · Deep Links · Plugin Host)"]
+    Web["Web SPA\n(React 19 · Zustand · IndexedDB)"]
+  end
+
+  subgraph OptionalServer["Optional Self-Hosted Services"]
+    Backend["Express 5 + SQLite Backend\n(/api · Proxy · Encrypted Secrets)"]
+    Worker["Cloudflare Vectorize Worker\n(Semantic Index)"]
+  end
+
+  subgraph External["External Integrations"]
+    GitHub["GitHub REST & GraphQL API"]
+    AI["Multi-Model AI Providers\n(OpenAI / Anthropic / Ollama)"]
+    WebDAV["WebDAV Storage\n(UTC ISO Snapshots)"]
+    MCPClient["MCP Clients\n(Claude Code / Cursor)"]
+  end
+
+  Desktop --> GitHub
+  Desktop --> AI
+  Desktop --> WebDAV
+  Desktop --> Worker
+  Web --> GitHub
+  Web --> Backend
+  Backend --> GitHub
+  Backend --> AI
+  Backend --> WebDAV
+  MCPClient --> Desktop
+  MCPClient --> Backend
+```
 
 - **Frontend:** React 19 · TypeScript · Tailwind CSS 4 · Radix UI (shadcn/ui) · Zustand 5 · Lucide React · Vite 8
 - **Desktop:** Electron 45
 - **Optional Backend:** Express 5 · better-sqlite3 13 · SQLite
+
+### Developer Documentation
+
+- [System Architecture](docs/architecture.md) — high-level modules, runtime boundaries, and data flows
+- [Backend API & Sync](docs/backend-api-and-sync.md) — Express `/api` endpoints, encryption, profile isolation, and sync protocol
+- [Desktop Architecture](docs/desktop-architecture.md) — Electron main/preload bridges, deep links, tray, and plugin host
+- [CI & Testing Guide](docs/ci-and-testing.md) — local verification gates, Vitest/Node tests, and release hygiene
+- [ADR 0001: Frontend Layering](docs/adr/0001-frontend-layering.md) — component, hook, feature, and service boundary rules
+- [Discovery Feed Format](docs/discovery-feed-format.md) — schema for custom RSS/Atom/JSON discovery feeds
+- [Plugin V1 Development Reference](docs/plugins/v1-development.md) — V1.4–V1.6 Manifest spec, Worker API, and Page Bridge
 
 ---
 

@@ -122,7 +122,7 @@ const SyncSplitButton: React.FC<SyncSplitButtonProps> = ({
                 variant="ghost"
                 onClick={onSync}
                 disabled={isSyncingStars}
-                className={`${heightClassName} rounded-none border-0 bg-transparent px-2.5 text-label font-medium text-on-accent shadow-none hover:bg-white/10 hover:text-on-accent disabled:opacity-50`}
+                className={`${heightClassName} state-overlay rounded-none border-0 bg-transparent px-2.5 text-label font-medium text-on-accent shadow-none hover:bg-primary-foreground/10 hover:text-on-accent disabled:opacity-50`}
               >
                 <RefreshCw className={`size-3.5 ${isSyncingStars ? 'animate-spin' : ''}`} />
                 <span className="whitespace-nowrap">{t('searchBar.sync')}</span>
@@ -131,7 +131,7 @@ const SyncSplitButton: React.FC<SyncSplitButtonProps> = ({
           </TooltipTrigger>
           <TooltipContent side="bottom">{t('searchBar.sync-starred-repositories')}</TooltipContent>
         </Tooltip>
-        <span className="my-1.5 w-px bg-white/25" aria-hidden="true" />
+        <span className="my-1.5 w-px bg-primary-foreground/20" aria-hidden="true" />
         <Tooltip>
           <TooltipTrigger asChild>
             <span className="inline-flex shrink-0">
@@ -141,7 +141,7 @@ const SyncSplitButton: React.FC<SyncSplitButtonProps> = ({
                   variant="ghost"
                   disabled={isSyncingStars}
                   aria-label={t('searchBar.more-sync-options')}
-                  className={`group ${heightClassName} rounded-none border-0 bg-transparent px-1.5 text-on-accent shadow-none hover:bg-white/10 hover:text-on-accent disabled:opacity-50`}
+                  className={`group ${heightClassName} state-overlay rounded-none border-0 bg-transparent px-1.5 text-on-accent shadow-none hover:bg-primary-foreground/10 hover:text-on-accent disabled:opacity-50`}
                 >
                   <ChevronDown className="size-3.5 transition-transform group-data-[state=open]:rotate-180" />
                 </Button>
@@ -1288,7 +1288,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
               <span className="inline-flex shrink-0">
                 <Button
                   onClick={handleAISearch}
-                  variant="primary"
+                  variant="secondary"
                   size="md"
                   aria-label={isSearching ? t('searchBar.ai-searching') : t('searchBar.ai-search')}
                   disabled={isSearching || !searchQuery.trim()}
