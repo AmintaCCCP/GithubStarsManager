@@ -113,6 +113,16 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Cache TypeScript incremental build info
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            *.tsbuildinfo
+            node_modules/.tmp
+          key: tsbuildinfo-${{ runner.os }}-${{ hashFiles('tsconfig*.json', 'package-lock.json') }}-${{ github.sha }}
+          restore-keys: |
+            tsbuildinfo-${{ runner.os }}-${{ hashFiles('tsconfig*.json', 'package-lock.json') }}-
+
       - name: Typecheck
         run: npm run typecheck
 
@@ -157,10 +167,27 @@ jobs:
         with:
           node-version: '24'
 
-      - name: Dependency audit (report-only baseline)
-        # Advisory-only until the existing transitive backlog is cleared.
-        # npm audit reads the lockfile directly, so this job needs no install.
-        run: npm audit --audit-level=high || true
+      - name: Audit root production dependencies
+        # npm audit reads the lockfile directly, so these steps need no install.
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Audit server dependencies
+        working-directory: server
+        run: npm audit --audit-level=high
+
+      - name: Audit Cloudflare Worker dependencies
+        working-directory: cloudflare-worker
+        run: npm audit --audit-level=high
+
+      - name: Audit UI preview dependencies
+        working-directory: .github/ui-preview
+        run: npm audit --audit-level=high
+
+      - name: Audit root dev dependencies (report-only baseline)
+        # Keep existing root devDependencies advisories visible without masking
+        # runtime or subpackage vulnerabilities enforced above.
+        continue-on-error: true
+        run: npm audit --audit-level=high
 
   tests:
     name: Tests (${{ matrix.shard }}/3)
