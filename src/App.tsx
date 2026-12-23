@@ -696,11 +696,11 @@ function App() {
               inert={!isActive ? true : undefined}
               className={isActive ? 'motion-safe:animate-fade-in' : 'hidden'}
             >
-              <KeepAliveViewActiveContext.Provider value={isActive}>
+              <KeepAliveViewActiveContext value={isActive}>
                 <Suspense fallback={<ViewLoadingFallback />}>
                   {renderView(view)}
                 </Suspense>
-              </KeepAliveViewActiveContext.Provider>
+              </KeepAliveViewActiveContext>
             </div>
           );
         })}

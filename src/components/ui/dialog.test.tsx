@@ -8,7 +8,7 @@ describe('Dialog keep-alive view suspension', () => {
     const onOpenChange = vi.fn();
 
     const { rerender } = render(
-      <KeepAliveViewActiveContext.Provider value={true}>
+      <KeepAliveViewActiveContext value={true}>
         <Dialog open onOpenChange={onOpenChange}>
           <DialogContent>
             <DialogTitle>Edit Dialog</DialogTitle>
@@ -16,13 +16,13 @@ describe('Dialog keep-alive view suspension', () => {
             <div>Dialog body</div>
           </DialogContent>
         </Dialog>
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
 
     expect(screen.getByRole('dialog', { name: 'Edit Dialog' })).toBeInTheDocument();
 
     rerender(
-      <KeepAliveViewActiveContext.Provider value={false}>
+      <KeepAliveViewActiveContext value={false}>
         <Dialog open onOpenChange={onOpenChange}>
           <DialogContent>
             <DialogTitle>Edit Dialog</DialogTitle>
@@ -30,14 +30,14 @@ describe('Dialog keep-alive view suspension', () => {
             <div>Dialog body</div>
           </DialogContent>
         </Dialog>
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(onOpenChange).not.toHaveBeenCalled();
 
     rerender(
-      <KeepAliveViewActiveContext.Provider value={true}>
+      <KeepAliveViewActiveContext value={true}>
         <Dialog open onOpenChange={onOpenChange}>
           <DialogContent>
             <DialogTitle>Edit Dialog</DialogTitle>
@@ -45,7 +45,7 @@ describe('Dialog keep-alive view suspension', () => {
             <div>Dialog body</div>
           </DialogContent>
         </Dialog>
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
 
     expect(screen.getByRole('dialog', { name: 'Edit Dialog' })).toBeInTheDocument();
@@ -55,7 +55,7 @@ describe('Dialog keep-alive view suspension', () => {
     const onCloseAutoFocus = vi.fn();
 
     const { rerender } = render(
-      <KeepAliveViewActiveContext.Provider value={true}>
+      <KeepAliveViewActiveContext value={true}>
         <button type="button">Trigger</button>
         <Dialog open={false}>
           <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
@@ -63,7 +63,7 @@ describe('Dialog keep-alive view suspension', () => {
             <DialogDescription>Description</DialogDescription>
           </DialogContent>
         </Dialog>
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
 
     const trigger = screen.getByRole('button', { name: 'Trigger' });
@@ -71,7 +71,7 @@ describe('Dialog keep-alive view suspension', () => {
 
     // Open dialog while view is active
     rerender(
-      <KeepAliveViewActiveContext.Provider value={true}>
+      <KeepAliveViewActiveContext value={true}>
         <button type="button">Trigger</button>
         <Dialog open>
           <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
@@ -79,13 +79,13 @@ describe('Dialog keep-alive view suspension', () => {
             <DialogDescription>Description</DialogDescription>
           </DialogContent>
         </Dialog>
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
     expect(screen.getByRole('dialog', { name: 'Focus Guard Dialog' })).toBeInTheDocument();
 
     // Suspend via view deactivation: should not call onCloseAutoFocus or return focus to hidden trigger
     rerender(
-      <KeepAliveViewActiveContext.Provider value={false}>
+      <KeepAliveViewActiveContext value={false}>
         <button type="button">Trigger</button>
         <Dialog open>
           <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
@@ -93,7 +93,7 @@ describe('Dialog keep-alive view suspension', () => {
             <DialogDescription>Description</DialogDescription>
           </DialogContent>
         </Dialog>
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -103,7 +103,7 @@ describe('Dialog keep-alive view suspension', () => {
 
     // Reopen while active, then close normally
     rerender(
-      <KeepAliveViewActiveContext.Provider value={true}>
+      <KeepAliveViewActiveContext value={true}>
         <button type="button">Trigger</button>
         <Dialog open>
           <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
@@ -111,12 +111,12 @@ describe('Dialog keep-alive view suspension', () => {
             <DialogDescription>Description</DialogDescription>
           </DialogContent>
         </Dialog>
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
     expect(screen.getByRole('dialog', { name: 'Focus Guard Dialog' })).toBeInTheDocument();
 
     rerender(
-      <KeepAliveViewActiveContext.Provider value={true}>
+      <KeepAliveViewActiveContext value={true}>
         <button type="button">Trigger</button>
         <Dialog open={false}>
           <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
@@ -124,7 +124,7 @@ describe('Dialog keep-alive view suspension', () => {
             <DialogDescription>Description</DialogDescription>
           </DialogContent>
         </Dialog>
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -133,7 +133,7 @@ describe('Dialog keep-alive view suspension', () => {
     });
   });
 
-  it('stays open when rendered outside KeepAliveViewActiveContext.Provider', () => {
+  it('stays open when rendered outside KeepAliveViewActiveContext', () => {
     const onOpenChange = vi.fn();
 
     render(

@@ -271,18 +271,18 @@ describe('ReadmeModal multilingual README switching', () => {
     const onClose = vi.fn();
 
     const { rerender } = render(
-      <KeepAliveViewActiveContext.Provider value={true}>
+      <KeepAliveViewActiveContext value={true}>
         <ReadmeModal isOpen onClose={onClose} repository={mockRepository} />
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
 
     expect(await screen.findByText('Default README content')).toBeInTheDocument();
     expect(mockStoreState.setReadmeModalOpen).toHaveBeenLastCalledWith(true);
 
     rerender(
-      <KeepAliveViewActiveContext.Provider value={false}>
+      <KeepAliveViewActiveContext value={false}>
         <ReadmeModal isOpen onClose={onClose} repository={mockRepository} />
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -290,9 +290,9 @@ describe('ReadmeModal multilingual README switching', () => {
     expect(onClose).not.toHaveBeenCalled();
 
     rerender(
-      <KeepAliveViewActiveContext.Provider value={true}>
+      <KeepAliveViewActiveContext value={true}>
         <ReadmeModal isOpen onClose={onClose} repository={mockRepository} />
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
 
     expect(await screen.findByText('Default README content')).toBeInTheDocument();

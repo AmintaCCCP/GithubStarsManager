@@ -1,22 +1,19 @@
 import * as React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
-import { useKeepAliveViewActive } from '../../hooks/useKeepAliveViewActive';
 import { cn } from '../../lib/utils';
+import { useKeepAliveCloseAutoFocus, useKeepAliveOverlayOpen } from './useKeepAliveOverlay';
 
 const Sheet = ({
   open,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root>) => {
-  const isViewActive = useKeepAliveViewActive();
-  const effectiveOpen = open === undefined ? undefined : open && isViewActive;
+  const effectiveOpen = useKeepAliveOverlayOpen(open);
 
   return <DialogPrimitive.Root open={effectiveOpen} {...props} />;
 };
 Sheet.displayName = 'Sheet';
 
-const SheetTrigger = DialogPrimitive.Trigger;
-const SheetClose = DialogPrimitive.Close;
 const SheetPortal = DialogPrimitive.Portal;
 
 const SheetOverlay = ({ className, onClick, ref, ...props }: React.ComponentProps<typeof DialogPrimitive.Overlay>) => (
@@ -64,19 +61,7 @@ const SheetContent = ({
   /** 追加到内置关闭按钮上的类，用于与自定义头部行垂直居中对齐（如 top-2）。 */
   closeClassName?: string;
 }) => {
-  const isViewActive = useKeepAliveViewActive();
-  const isViewActiveRef = React.useRef(isViewActive);
-  React.useLayoutEffect(() => {
-    isViewActiveRef.current = isViewActive;
-  }, [isViewActive]);
-
-  const handleCloseAutoFocus: React.ComponentProps<typeof DialogPrimitive.Content>['onCloseAutoFocus'] = (event) => {
-    if (!isViewActiveRef.current) {
-      event.preventDefault();
-      return;
-    }
-    onCloseAutoFocus?.(event);
-  };
+  const handleCloseAutoFocus = useKeepAliveCloseAutoFocus(onCloseAutoFocus);
 
   return (
     <SheetPortal>
@@ -120,11 +105,6 @@ const SheetHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElemen
 );
 SheetHeader.displayName = 'SheetHeader';
 
-const SheetFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div className={cn('mt-auto flex flex-col-reverse gap-2 sm:flex-row sm:justify-end', className)} {...props} />
-);
-SheetFooter.displayName = 'SheetFooter';
-
 const SheetTitle = ({ className, ref, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) => (
   <DialogPrimitive.Title
     ref={ref}
@@ -147,11 +127,8 @@ export {
   Sheet,
   SheetPortal,
   SheetOverlay,
-  SheetTrigger,
-  SheetClose,
   SheetContent,
   SheetHeader,
-  SheetFooter,
   SheetTitle,
   SheetDescription,
 };
