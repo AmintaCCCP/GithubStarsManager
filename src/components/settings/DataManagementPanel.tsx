@@ -40,7 +40,7 @@ export type { DataManagementSubSection } from './data-management/types';
 interface DataManagementPanelProps {
   t: TranslateFn;
   activeSubSection?: DataManagementSubSection;
-  onSubSectionChange?: (subSection: DataManagementSubSection) => void;
+  onSubSectionChange?: (subSection: DataManagementSubSection | undefined) => void;
 }
 
 const getDeleteDescription = (t: TranslateFn, type: DeleteOperation): string => {
@@ -110,12 +110,12 @@ export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({
   activeSubSection,
   onSubSectionChange,
 }) => {
-  void onSubSectionChange;
   const cacheSectionRef = useRef<HTMLDivElement | null>(null);
   const storageSectionRef = useRef<HTMLDivElement | null>(null);
   const resetSectionRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    if (!activeSubSection) return;
     const targetRef =
       activeSubSection === 'cache'
         ? cacheSectionRef
@@ -127,7 +127,8 @@ export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({
     if (targetRef?.current && typeof targetRef.current.scrollIntoView === 'function') {
       targetRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
-  }, [activeSubSection]);
+    onSubSectionChange?.(undefined);
+  }, [activeSubSection, onSubSectionChange]);
 
   const actions = useDataManagementActions(t);
 

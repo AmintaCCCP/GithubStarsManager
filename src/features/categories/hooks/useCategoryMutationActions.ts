@@ -10,12 +10,10 @@ export const createCustomCategoryId = (): string => `custom-${Date.now()}`;
 
 export const useCategoryMutationActions = () => {
   const {
-    addCustomCategory,
     deleteCustomCategory,
     hideDefaultCategory,
     showDefaultCategory,
   } = useAppStore(useShallow((state) => ({
-    addCustomCategory: state.addCustomCategory,
     deleteCustomCategory: state.deleteCustomCategory,
     hideDefaultCategory: state.hideDefaultCategory,
     showDefaultCategory: state.showDefaultCategory,
@@ -50,16 +48,73 @@ export const useCategoryMutationActions = () => {
 
     if (!confirmed) return false;
 
+    const prevState = useAppStore.getState();
+    const prevCustomCategoryIndex = prevState.customCategories.findIndex((item) => item.id === category.id);
+    const prevCustomCategory = prevCustomCategoryIndex >= 0
+      ? prevState.customCategories[prevCustomCategoryIndex]
+      : category;
+    const prevRepoById = new Map(
+      prevState.repositories
+        .filter((repo) => repo.custom_category === prevCustomCategory.name)
+        .map((repo) => [repo.id, repo]),
+    );
+    const prevSearchResultById = new Map(
+      prevState.searchResults
+        .filter((repo) => repo.custom_category === prevCustomCategory.name)
+        .map((repo) => [repo.id, repo]),
+    );
+    const prevSelectedCategory = prevState.selectedCategory;
+
     deleteCustomCategory(category.id);
     try {
       await syncCategories();
       return true;
     } catch {
-      addCustomCategory?.(category);
+      useAppStore.setState((state) => {
+        const insertIndex = prevCustomCategoryIndex >= 0
+          ? Math.min(prevCustomCategoryIndex, state.customCategories.length)
+          : state.customCategories.length;
+        const nextCustomCategories = state.customCategories.some((item) => item.id === prevCustomCategory.id)
+          ? state.customCategories
+          : [
+            ...state.customCategories.slice(0, insertIndex),
+            prevCustomCategory,
+            ...state.customCategories.slice(insertIndex),
+          ];
+
+        const restoreRepo = <T extends { id: number; custom_category?: string; category_locked?: boolean; last_edited?: string }>(
+          repo: T,
+          prevMap: Map<number, T>,
+        ): T => {
+          const snapshot = prevMap.get(repo.id);
+          if (!snapshot || repo.custom_category !== undefined) {
+            return repo;
+          }
+          return {
+            ...repo,
+            custom_category: snapshot.custom_category,
+            category_locked: snapshot.category_locked,
+            last_edited: snapshot.last_edited,
+          };
+        };
+
+        return {
+          customCategories: nextCustomCategories,
+          repositories: prevRepoById.size > 0
+            ? state.repositories.map((repo) => restoreRepo(repo, prevRepoById))
+            : state.repositories,
+          searchResults: prevSearchResultById.size > 0
+            ? state.searchResults.map((repo) => restoreRepo(repo, prevSearchResultById))
+            : state.searchResults,
+          selectedCategory: prevSelectedCategory === category.id && state.selectedCategory === 'all'
+            ? prevSelectedCategory
+            : state.selectedCategory,
+        };
+      });
       toast(t('categorySidebar.failed-to-delete-category-please-check-backend-c'), 'error');
       return false;
     }
-  }, [addCustomCategory, confirm, deleteCustomCategory, syncCategories, t, toast]);
+  }, [confirm, deleteCustomCategory, syncCategories, t, toast]);
 
   const hideDefaultCategoryWithConfirm = useCallback(async (category: Category): Promise<boolean> => {
     const confirmed = await confirm(
@@ -70,16 +125,27 @@ export const useCategoryMutationActions = () => {
 
     if (!confirmed) return false;
 
+    const prevState = useAppStore.getState();
+    const wasHidden = prevState.hiddenDefaultCategoryIds.includes(category.id);
+    const prevSelectedCategory = prevState.selectedCategory;
+
     hideDefaultCategory(category.id);
     try {
       await syncCategories();
       return true;
     } catch {
-      showDefaultCategory(category.id);
+      useAppStore.setState((state) => ({
+        hiddenDefaultCategoryIds: wasHidden
+          ? state.hiddenDefaultCategoryIds
+          : state.hiddenDefaultCategoryIds.filter((id) => id !== category.id),
+        selectedCategory: prevSelectedCategory === category.id && state.selectedCategory === 'all'
+          ? prevSelectedCategory
+          : state.selectedCategory,
+      }));
       toast(t('categorySidebar.failed-to-hide-category-please-check-backend-con'), 'error');
       return false;
     }
-  }, [confirm, hideDefaultCategory, showDefaultCategory, syncCategories, t, toast]);
+  }, [confirm, hideDefaultCategory, syncCategories, t, toast]);
 
   const showDefaultCategoryWithSync = useCallback(async (categoryId: string): Promise<boolean> => {
     showDefaultCategory(categoryId);

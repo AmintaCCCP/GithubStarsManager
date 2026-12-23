@@ -88,7 +88,7 @@ describe('DataManagementPanel modular sub-panels', () => {
     expect(mocks.openConfirmation).toHaveBeenCalledWith('all');
   });
 
-  it('scrolls the targeted storage section into view when activeSubSection is provided', () => {
+  it('does not scroll when activeSubSection is omitted', () => {
     const scrollIntoViewMock = vi.fn();
     const originalDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
@@ -98,10 +98,41 @@ describe('DataManagementPanel modular sub-panels', () => {
     });
 
     try {
-      render(<DataManagementPanel t={t} activeSubSection="cache" />);
+      render(<DataManagementPanel t={t} />);
+
+      expect(screen.getByText('Data Overview')).toBeTruthy();
+      expect(scrollIntoViewMock).not.toHaveBeenCalled();
+    } finally {
+      if (originalDescriptor) {
+        Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', originalDescriptor);
+      } else {
+        delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+      }
+    }
+  });
+
+  it('scrolls the targeted storage section into view and clears activeSubSection when provided', () => {
+    const scrollIntoViewMock = vi.fn();
+    const onSubSectionChange = vi.fn();
+    const originalDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      writable: true,
+      value: scrollIntoViewMock,
+    });
+
+    try {
+      render(
+        <DataManagementPanel
+          t={t}
+          activeSubSection="cache"
+          onSubSectionChange={onSubSectionChange}
+        />,
+      );
 
       expect(screen.getByText('Outdated Release Records')).toBeTruthy();
       expect(scrollIntoViewMock).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+      expect(onSubSectionChange).toHaveBeenCalledWith(undefined);
     } finally {
       if (originalDescriptor) {
         Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', originalDescriptor);

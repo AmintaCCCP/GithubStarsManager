@@ -83,6 +83,48 @@ describe('useCategoryMutationActions', () => {
   });
 
   it('rolls back custom category deletion and shows an error toast when backend sync fails', async () => {
+    const affectedRepo = {
+      id: 1,
+      name: 'alpha',
+      full_name: 'octocat/alpha',
+      html_url: 'https://github.com/octocat/alpha',
+      description: null,
+      language: 'TypeScript',
+      stargazers_count: 10,
+      forks: 1,
+      forks_count: 1,
+      open_issues_count: 0,
+      topics: [],
+      created_at: '2025-01-01T00:00:00Z',
+      updated_at: '2025-01-02T00:00:00Z',
+      pushed_at: '2025-01-02T00:00:00Z',
+      owner: { login: 'octocat', avatar_url: 'https://example.com/a.png' },
+      custom_category: customCategory.name,
+      category_locked: true,
+      last_edited: '2025-01-03T00:00:00Z',
+    };
+    const unrelatedRepo = {
+      ...affectedRepo,
+      id: 2,
+      name: 'beta',
+      full_name: 'octocat/beta',
+      html_url: 'https://github.com/octocat/beta',
+      custom_category: 'Other',
+      category_locked: false,
+    };
+    const secondCustomCategory = {
+      id: 'custom-456',
+      name: 'Second',
+      icon: 'lucide:star',
+      keywords: [],
+      isCustom: true,
+    };
+    useAppStore.setState({
+      customCategories: [customCategory, secondCustomCategory],
+      repositories: [affectedRepo, unrelatedRepo],
+      searchResults: [affectedRepo],
+      selectedCategory: customCategory.id,
+    });
     mocks.forceSyncToBackend.mockRejectedValue(new Error('network error'));
     const { result } = renderHook(() => useCategoryMutationActions());
 
@@ -92,12 +134,27 @@ describe('useCategoryMutationActions', () => {
     });
 
     expect(deleted).toBe(false);
-    expect(useAppStore.getState().customCategories).toEqual([customCategory]);
+    expect(useAppStore.getState().customCategories).toEqual([customCategory, secondCustomCategory]);
     expect(useAppStore.getState().categoryOrder).toEqual(['all', 'ai', 'custom-123']);
+    expect(useAppStore.getState().repositories[0]).toMatchObject({
+      id: 1,
+      custom_category: customCategory.name,
+      category_locked: true,
+      last_edited: '2025-01-03T00:00:00Z',
+    });
+    expect(useAppStore.getState().repositories[1]).toEqual(unrelatedRepo);
+    expect(useAppStore.getState().searchResults[0]).toMatchObject({
+      id: 1,
+      custom_category: customCategory.name,
+      category_locked: true,
+      last_edited: '2025-01-03T00:00:00Z',
+    });
+    expect(useAppStore.getState().selectedCategory).toBe(customCategory.id);
     expect(mocks.toast).toHaveBeenCalledWith(expect.any(String), 'error');
   });
 
   it('hides a default category after confirm and rolls back on sync failure', async () => {
+    useAppStore.setState({ selectedCategory: 'ai' });
     mocks.forceSyncToBackend.mockRejectedValue(new Error('sync failed'));
     const { result } = renderHook(() => useCategoryMutationActions());
 
@@ -115,6 +172,7 @@ describe('useCategoryMutationActions', () => {
     expect(mocks.confirm).toHaveBeenCalledTimes(1);
     expect(mocks.forceSyncToBackend).toHaveBeenCalledWith({ reportFailures: true });
     expect(useAppStore.getState().hiddenDefaultCategoryIds).toEqual([]);
+    expect(useAppStore.getState().selectedCategory).toBe('ai');
     expect(mocks.toast).toHaveBeenCalledWith(expect.any(String), 'error');
   });
 

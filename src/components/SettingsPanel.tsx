@@ -460,7 +460,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   const [isAdvancedExpanded, setIsAdvancedExpanded] = useState<boolean>(
     () => ADVANCED_SETTINGS_SECTIONS.has(initialTarget.section),
   );
-  const [dataSubSection, setDataSubSection] = useState<DataManagementSubSection>('cache');
+  const [dataSubSection, setDataSubSection] = useState<DataManagementSubSection | undefined>(undefined);
   const [searchQuery, setSearchQuery] = useState('');
 
   const sections: ConsolidatedSectionItem[] = useMemo(() => {
@@ -779,9 +779,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         if (validSubTab) {
           setSubTabBySection((prev) => ({ ...prev, [nextSection]: validSubTab }));
         }
-        if (options.dataSub) {
-          setDataSubSection(options.dataSub);
-        }
+        setDataSubSection(options.dataSub);
 
         if (!isModal) {
           if (options.syncHash || fellBack) {
