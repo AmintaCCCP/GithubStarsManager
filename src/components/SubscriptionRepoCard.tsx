@@ -17,6 +17,7 @@ import { WeeklyIssueModal } from './WeeklyIssueModal';
 import { XTweetModal } from './XTweetModal';
 import { TelegramMessageModal } from './TelegramMessageModal';
 import { useDialog } from '../hooks/useDialog';
+import { useKeepAliveViewActive } from '../hooks/useKeepAliveViewActive';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from './ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
@@ -33,6 +34,7 @@ interface StarTriagePopoverBodyProps {
   onSave: (categoryId: string | undefined, tags: string[]) => Promise<void>;
   onOpenInRepositories: () => void;
   onClose: () => void;
+  isAddingTagRef: React.MutableRefObject<boolean>;
 }
 
 const StarTriagePopoverBody: React.FC<StarTriagePopoverBodyProps> = ({
@@ -41,6 +43,7 @@ const StarTriagePopoverBody: React.FC<StarTriagePopoverBodyProps> = ({
   onSave,
   onOpenInRepositories,
   onClose,
+  isAddingTagRef,
 }) => {
   const t = useT('discovery');
   const storeState = typeof useAppStore.getState === 'function' ? useAppStore.getState() : undefined;
@@ -69,28 +72,13 @@ const StarTriagePopoverBody: React.FC<StarTriagePopoverBodyProps> = ({
   const [tagDraft, setTagDraft] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const tagInputRef = useRef<HTMLInputElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      if (isAddingTag) return;
-      onClose();
-    };
-    const handlePointerDown = (event: PointerEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (!target) return;
-      if (containerRef.current?.contains(target)) return;
-      if (target.closest('[data-radix-popper-content-wrapper], [role="listbox"]')) return;
-      onClose();
-    };
-    document.addEventListener('keydown', handleKeyDown, true);
-    document.addEventListener('pointerdown', handlePointerDown, true);
+    isAddingTagRef.current = isAddingTag;
     return () => {
-      document.removeEventListener('keydown', handleKeyDown, true);
-      document.removeEventListener('pointerdown', handlePointerDown, true);
+      isAddingTagRef.current = false;
     };
-  }, [isAddingTag, onClose]);
+  }, [isAddingTag, isAddingTagRef]);
 
   const commitTagDraft = () => {
     const next = tagDraft.trim();
@@ -121,7 +109,7 @@ const StarTriagePopoverBody: React.FC<StarTriagePopoverBodyProps> = ({
   };
 
   return (
-    <div ref={containerRef} className="flex flex-col gap-3" onClick={(event) => event.stopPropagation()}>
+    <div className="flex flex-col gap-3" onClick={(event) => event.stopPropagation()}>
       <div className="flex items-center justify-between gap-2">
         <span className="text-label-lg font-semibold text-foreground">
           {t('starTriage.title')}
@@ -250,6 +238,18 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.m
 
   const t = useT('releases');
   const { confirm } = useDialog();
+  const isViewActive = useKeepAliveViewActive();
+  const isViewActiveRef = useRef(isViewActive);
+  isViewActiveRef.current = isViewActive;
+  const mountedRef = useRef(true);
+  const isAddingTagRef = useRef(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   // 「自动翻译仓库描述」：发现页卡片原始描述与 AI 总结同时展示，有描述即翻译；
   // 翻译中/失败/同语言时回退原文。
@@ -274,6 +274,12 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.m
 
   const [readmeModalOpen, setReadmeModalOpen] = useState(false);
   const [triageOpen, setTriageOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isViewActive) {
+      setTriageOpen(false);
+    }
+  }, [isViewActive]);
   // 周刊频道："查看原贴"弹窗
   const [issueModalOpen, setIssueModalOpen] = useState(false);
   // X 推文频道："查看原贴"弹窗
@@ -328,7 +334,7 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.m
       return;
     }
     void Promise.resolve(star(onStar)).then((starred) => {
-      if (starred) {
+      if (starred && mountedRef.current && isViewActiveRef.current) {
         setTriageOpen(true);
       }
     });
@@ -565,7 +571,10 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.m
                   ? t('subscriptionRepoCard.archived-star-disabled-hint')
                   : (isStarred ? t('subscriptionRepoCard.unstar') : t('subscriptionRepoCard.add-star'));
                 return (
-                  <Popover open={triageOpen} onOpenChange={setTriageOpen}>
+                  <Popover
+                    open={triageOpen && isViewActive}
+                    onOpenChange={(nextOpen) => setTriageOpen(isViewActive ? nextOpen : false)}
+                  >
                     <Tooltip>
                       <PopoverAnchor asChild>
                         <TooltipTrigger asChild>
@@ -595,12 +604,18 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.m
                       </PopoverAnchor>
                       <TooltipContent side="top">{starLabel}</TooltipContent>
                     </Tooltip>
-                    {triageOpen && (
+                    {triageOpen && isViewActive && (
                       <PopoverContent
                         side="bottom"
                         align="end"
                         className="w-72 p-3.5"
-                        onEscapeKeyDown={() => setTriageOpen(false)}
+                        onEscapeKeyDown={(event) => {
+                          if (isAddingTagRef.current) {
+                            event.preventDefault();
+                            return;
+                          }
+                          setTriageOpen(false);
+                        }}
                         onPointerDownOutside={() => setTriageOpen(false)}
                         onClick={(event) => event.stopPropagation()}
                       >
@@ -612,6 +627,7 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.m
                           )}
                           onOpenInRepositories={() => openInRepositories?.()}
                           onClose={() => setTriageOpen(false)}
+                          isAddingTagRef={isAddingTagRef}
                         />
                       </PopoverContent>
                     )}

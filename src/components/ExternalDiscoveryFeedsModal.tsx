@@ -26,6 +26,9 @@ export function detectFeedKindFromUrl(rawUrl: string): ExternalFeedKind {
     const parsed = new URL(trimmed);
     const pathname = parsed.pathname.toLowerCase();
     const search = parsed.search.toLowerCase();
+    if (pathname.endsWith('.json')) {
+      return 'json';
+    }
     if (
       /\.(xml|rss|atom)$/.test(pathname)
       || /(^|\/)(rss|atom|feed)(\/|$)/.test(pathname)
@@ -35,6 +38,10 @@ export function detectFeedKindFromUrl(rawUrl: string): ExternalFeedKind {
     }
     return 'json';
   } catch {
+    const withoutQueryOrHash = trimmed.split(/[?#]/, 1)[0] ?? trimmed;
+    if (withoutQueryOrHash.endsWith('.json')) {
+      return 'json';
+    }
     if (/\.(xml|rss|atom)(\?|#|$)/.test(trimmed) || /(^|\/)(rss|atom|feed)(\/|\?|#|$)/.test(trimmed)) {
       return 'rss';
     }

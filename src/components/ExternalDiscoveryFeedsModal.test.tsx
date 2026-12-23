@@ -111,6 +111,9 @@ describe('ExternalDiscoveryFeedsModal', () => {
     expect(detectFeedKindFromUrl('https://example.com/blog/rss')).toBe('rss');
     expect(detectFeedKindFromUrl('https://example.com/atom.xml')).toBe('rss');
     expect(detectFeedKindFromUrl('https://example.com/repos.json')).toBe('json');
+    expect(detectFeedKindFromUrl('https://example.com/feed/repos.json')).toBe('json');
+    expect(detectFeedKindFromUrl('https://example.com/rss/list.json')).toBe('json');
+    expect(detectFeedKindFromUrl('not-a-url/feed/repos.json?v=1')).toBe('json');
 
     const jsonFeed = makeExternalChannel(1, 'json');
     const rssFeed = makeExternalChannel(2, 'rss');
