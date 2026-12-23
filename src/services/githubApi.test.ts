@@ -1737,6 +1737,147 @@ describe('GitHubApiService write methods AbortSignal support', () => {
   });
 });
 
+describe('GitHubApiService discovery search methods', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const makeSearchResponse = (repos: Repository[], totalCount = 100) => ({
+    total_count: totalCount,
+    items: repos,
+  });
+
+  it('getHotReleaseRepositories builds updated-desc query, maps ranks, channel, and pagination', async () => {
+    const service = new GitHubApiService('token');
+    const repos = [makeRepository(1, 'owner/hot-1'), makeRepository(2, 'owner/hot-2')];
+    const makeRequestSpy = vi.spyOn(
+      service as unknown as { makeRequest: (endpoint: string, options?: unknown, signal?: AbortSignal) => Promise<unknown> },
+      'makeRequest',
+    ).mockResolvedValueOnce(makeSearchResponse(repos, 42));
+
+    const result = await service.getHotReleaseRepositories('Macos', 2, 2);
+
+    const [endpoint] = makeRequestSpy.mock.calls[0] ?? [];
+    const parsed = new URL(`https://api.github.com${endpoint}`);
+    expect(parsed.pathname).toBe('/search/repositories');
+    expect(parsed.searchParams.get('q')).toMatch(/^stars:>10 archived:false pushed:>=\d{4}-\d{2}-\d{2} macos OR mac OR osx$/);
+    expect(parsed.searchParams.get('sort')).toBe('updated');
+    expect(parsed.searchParams.get('order')).toBe('desc');
+    expect(parsed.searchParams.get('per_page')).toBe('2');
+    expect(parsed.searchParams.get('page')).toBe('2');
+
+    expect(result).toEqual({
+      repos: [
+        expect.objectContaining({ id: 1, rank: 3, channel: 'hot-release', platform: 'Macos' }),
+        expect.objectContaining({ id: 2, rank: 4, channel: 'hot-release', platform: 'Macos' }),
+      ],
+      hasMore: true,
+      nextPageIndex: 3,
+      totalCount: 42,
+    });
+  });
+
+  it('getMostPopular builds stars-desc query and omits platform qualifier for All', async () => {
+    const service = new GitHubApiService('token');
+    const repos = [makeRepository(10, 'owner/popular-1')];
+    const makeRequestSpy = vi.spyOn(
+      service as unknown as { makeRequest: (endpoint: string, options?: unknown, signal?: AbortSignal) => Promise<unknown> },
+      'makeRequest',
+    ).mockResolvedValueOnce(makeSearchResponse(repos, 1));
+
+    const result = await service.getMostPopular('All', 1, 20);
+
+    const [endpoint] = makeRequestSpy.mock.calls[0] ?? [];
+    const parsed = new URL(`https://api.github.com${endpoint}`);
+    expect(parsed.pathname).toBe('/search/repositories');
+    expect(parsed.searchParams.get('q')).toMatch(/^stars:>1000 archived:false created:<\d{4}-\d{2}-\d{2} pushed:>=\d{4}-\d{2}-\d{2}$/);
+    expect(parsed.searchParams.get('sort')).toBe('stars');
+    expect(parsed.searchParams.get('order')).toBe('desc');
+    expect(parsed.searchParams.get('per_page')).toBe('20');
+    expect(parsed.searchParams.get('page')).toBe('1');
+
+    expect(result).toEqual({
+      repos: [
+        expect.objectContaining({ id: 10, rank: 1, channel: 'most-popular', platform: 'All' }),
+      ],
+      hasMore: false,
+      nextPageIndex: 2,
+      totalCount: 1,
+    });
+  });
+
+  it('searchByTopic builds topic query with platform qualifier and channel=topic', async () => {
+    const service = new GitHubApiService('token');
+    const repos = [makeRepository(20, 'owner/topic-1')];
+    const makeRequestSpy = vi.spyOn(
+      service as unknown as { makeRequest: (endpoint: string, options?: unknown, signal?: AbortSignal) => Promise<unknown> },
+      'makeRequest',
+    ).mockResolvedValueOnce(makeSearchResponse(repos, 15));
+
+    const result = await service.searchByTopic('rust cli', 'Linux', 3, 5);
+
+    const [endpoint] = makeRequestSpy.mock.calls[0] ?? [];
+    const parsed = new URL(`https://api.github.com${endpoint}`);
+    expect(parsed.pathname).toBe('/search/repositories');
+    expect(parsed.searchParams.get('q')).toBe('rust cli in:name,description,topics stars:>10 archived:false linux');
+    expect(parsed.searchParams.get('sort')).toBe('stars');
+    expect(parsed.searchParams.get('order')).toBe('desc');
+    expect(parsed.searchParams.get('per_page')).toBe('5');
+    expect(parsed.searchParams.get('page')).toBe('3');
+
+    expect(result).toEqual({
+      repos: [
+        expect.objectContaining({ id: 20, rank: 11, channel: 'topic', platform: 'Linux' }),
+      ],
+      hasMore: false,
+      nextPageIndex: 4,
+      totalCount: 15,
+    });
+  });
+
+  it('searchRepositories appends platform and language qualifiers, sort params, and forwards AbortSignal', async () => {
+    const service = new GitHubApiService('token');
+    const repos = [makeRepository(30, 'owner/search-1'), makeRepository(31, 'owner/search-2')];
+    const controller = new AbortController();
+    const makeRequestSpy = vi.spyOn(
+      service as unknown as { makeRequest: (endpoint: string, options?: unknown, signal?: AbortSignal) => Promise<unknown> },
+      'makeRequest',
+    ).mockResolvedValueOnce(makeSearchResponse(repos, 99));
+
+    const result = await service.searchRepositories(
+      'markdown editor',
+      'Windows',
+      'TypeScript',
+      'MostForks',
+      'Ascending',
+      2,
+      2,
+      controller.signal,
+    );
+
+    const [endpoint, options, signal] = makeRequestSpy.mock.calls[0] ?? [];
+    const parsed = new URL(`https://api.github.com${endpoint}`);
+    expect(parsed.pathname).toBe('/search/repositories');
+    expect(parsed.searchParams.get('q')).toBe('markdown editor archived:false windows language:TypeScript');
+    expect(parsed.searchParams.get('sort')).toBe('forks');
+    expect(parsed.searchParams.get('order')).toBe('asc');
+    expect(parsed.searchParams.get('per_page')).toBe('2');
+    expect(parsed.searchParams.get('page')).toBe('2');
+    expect(options).toEqual({});
+    expect(signal).toBe(controller.signal);
+
+    expect(result).toEqual({
+      repos: [
+        expect.objectContaining({ id: 30, rank: 3, channel: 'search', platform: 'Windows' }),
+        expect.objectContaining({ id: 31, rank: 4, channel: 'search', platform: 'Windows' }),
+      ],
+      hasMore: true,
+      nextPageIndex: 3,
+      totalCount: 99,
+    });
+  });
+});
+
 describe('GitHubApiService gist safety, status store, and AbortSignal threading', () => {
   afterEach(() => {
     githubStatusStore.resetForTest();
