@@ -2,9 +2,10 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import RepositoryChatSheet from './RepositoryChatSheet';
 import { KeepAliveViewActiveContext } from '../hooks/useKeepAliveViewActive';
+import { NAVIGATE_SETTINGS_TAB_EVENT, PENDING_SETTINGS_TAB_KEY } from '../hooks/useWebHashRouting';
 import { DialogProvider } from '../hooks/useDialog';
 import { useAppStore } from '../store/useAppStore';
-import { useRepositoryChat } from '../features/repository-chat/hooks/useRepositoryChat';
+import { useRepositoryChat, type RepositoryChatErrorKind } from '../features/repository-chat/hooks/useRepositoryChat';
 import { useRepositoryChatSessions } from '../features/repository-chat/hooks/useRepositoryChatSessions';
 import { noVerifiedSummaryResponse } from '../services/repositoryChatService';
 import type { Repository } from '../types';
@@ -53,10 +54,13 @@ const answerMessage: RepositoryChatMessage = {
 
 let activeSession: RepositoryChatSession | null;
 let sessionError: string | null;
+let chatError: string | null;
+let chatErrorKind: RepositoryChatErrorKind | null;
 let messages: RepositoryChatMessage[];
 let isSending: boolean;
 const stop = vi.fn();
 const loadEvidence = vi.fn();
+const setCurrentViewMock = vi.fn();
 
 const mockHooks = () => {
   vi.mocked(useRepositoryChatSessions).mockReturnValue({
@@ -80,7 +84,8 @@ const mockHooks = () => {
     canChat: true,
     unavailableReason: '',
     isSending,
-    error: null,
+    error: chatError,
+    errorKind: chatErrorKind,
     toolEvents: [],
     evidenceById: {},
     feedbackById: {},
@@ -109,10 +114,13 @@ describe('RepositoryChatSheet', () => {
     currentView = 'repositories';
     activeSession = session('session-a');
     sessionError = null;
+    chatError = null;
+    chatErrorKind = null;
     messages = [userMessage];
     isSending = false;
     stop.mockReset();
     loadEvidence.mockReset();
+    setCurrentViewMock.mockReset();
     vi.mocked(useAppStore).mockImplementation(((selector: (state: {
       language: 'zh';
       currentView: 'repositories' | 'settings';
@@ -123,7 +131,7 @@ describe('RepositoryChatSheet', () => {
     }) => unknown) => selector({
       language: 'zh',
       currentView,
-      setCurrentView: vi.fn(),
+      setCurrentView: setCurrentViewMock,
       setSettingsReturnView: vi.fn(),
       repositoryChatSettings: { layout: 'sheet', taskDepth: 'default' },
       setRepositoryChatSettings: vi.fn(),
@@ -281,5 +289,69 @@ describe('RepositoryChatSheet', () => {
     );
 
     await waitFor(() => expect(screen.getByLabelText('问题')).toHaveValue('Keep-alive draft'));
+  });
+
+  it('allows copying non-empty aborted replies and hides copy for empty aborted replies', async () => {
+    messages = [
+      userMessage,
+      { ...answerMessage, id: 'aborted-partial', status: 'aborted', content: 'Partial answer content' },
+    ];
+    loadEvidence.mockResolvedValue({});
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(window, 'isSecureContext', { configurable: true, value: true });
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    mockHooks();
+    const view = renderSheet();
+
+    fireEvent.click(screen.getByLabelText('复制回答'));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('Partial answer content'));
+
+    messages = [
+      userMessage,
+      { ...answerMessage, id: 'aborted-empty', status: 'aborted', content: '' },
+    ];
+    mockHooks();
+    view.rerender(
+      <DialogProvider>
+        <RepositoryChatSheet isOpen onClose={vi.fn()} repository={repository} />
+      </DialogProvider>,
+    );
+    expect(screen.queryByLabelText('复制回答')).not.toBeInTheDocument();
+  });
+
+  it('disables header New chat while a turn is sending', () => {
+    isSending = true;
+    mockHooks();
+    renderSheet();
+
+    const newChatButton = screen.getByRole('button', { name: '新建会话' });
+    expect(newChatButton).toBeDisabled();
+    expect(newChatButton).toHaveAttribute('title', '请先停止生成');
+  });
+
+  it('dispatches NAVIGATE_SETTINGS_TAB_EVENT for general settings when Update token is clicked on GitHub auth error', () => {
+    messages = [
+      userMessage,
+      { ...answerMessage, id: 'err-1', status: 'error', content: '回答生成失败，请重试。' },
+    ];
+    chatError = 'GitHub Token 已过期或无效。请在通用设置中更新 Token 后重试。';
+    chatErrorKind = 'github_auth';
+    mockHooks();
+    renderSheet();
+
+    const dispatched: Array<{ tab?: string }> = [];
+    const listener = (event: Event) => {
+      dispatched.push((event as CustomEvent<{ tab?: string }>).detail);
+    };
+    window.addEventListener(NAVIGATE_SETTINGS_TAB_EVENT, listener);
+    try {
+      fireEvent.click(screen.getByRole('button', { name: '更新 Token' }));
+    } finally {
+      window.removeEventListener(NAVIGATE_SETTINGS_TAB_EVENT, listener);
+    }
+
+    expect(sessionStorage.getItem(PENDING_SETTINGS_TAB_KEY)).toBe('general');
+    expect(setCurrentViewMock).toHaveBeenCalledWith('settings');
+    expect(dispatched).toEqual([{ tab: 'general' }]);
   });
 });

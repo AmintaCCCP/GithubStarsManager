@@ -142,7 +142,11 @@
     "suggest-known-issues": "這個專案有哪些已知問題需要注意？",
     "suggest-recent-changes": "最近的版本更新了什麼？",
     "undo": "復原",
-    "copy-question": "複製問題"
+    "copy-question": "複製問題",
+    "stopped": "已中止",
+    "activity-stopped": "已中止 · {{files}} 個檔案 · 思考 {{thoughts}} 次 · {{duration}}",
+    "stop-generation-first": "請先停止產生",
+    "update-token": "更新權杖"
   },
   "citationBadge": {
     "open-source-path-linestart": "看來源 {{path}}:{{lineStart}}",
@@ -156,7 +160,9 @@
     "configure-an-active-ai-service-first": "請先設定有效的活動 AI 服務。",
     "new-conversation": "新對話",
     "generation-stopped": "已停止生成。",
-    "answer-generation-failed-please-retry": "回答生成失敗，請重試。"
+    "answer-generation-failed-please-retry": "回答生成失敗，請重試。",
+    "github-token-expired": "GitHub 權杖已過期或無效。請在一般設定中更新權杖後重試。",
+    "github-rate-limit-exceeded": "讀取儲存庫檔案時觸發了 GitHub API 速率限制。請稍候片刻後重試。"
   },
   "useRepositoryChatSessions": {
     "configure-a-github-token-before-starting-a-conve": "請先設定 GitHub token。",
