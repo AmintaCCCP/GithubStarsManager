@@ -13,6 +13,7 @@ vi.mock('../store/useAppStore', () => ({
   useAppStore: (selector: (state: typeof mocks.state) => unknown) => selector(mocks.state),
 }));
 
+import { KeepAliveViewActiveContext } from '../hooks/useKeepAliveViewActive';
 import { ScrollToBottom } from './ScrollToBottom';
 
 const createScrollableContainer = () => {
@@ -75,5 +76,26 @@ describe('ScrollToBottom', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /scroll to bottom|滚动到底部/i }));
     expect(container.scrollTo).toHaveBeenCalledWith({ top: 2000, behavior: 'smooth' });
+  });
+
+  it('hides the button and detaches scroll listeners when the keep-alive view is inactive', () => {
+    const container = createScrollableContainer();
+    const removeSpy = vi.spyOn(container, 'removeEventListener');
+    const ref: React.RefObject<HTMLElement | null> = { current: container };
+
+    const { rerender } = render(
+      <KeepAliveViewActiveContext.Provider value={true}>
+        <ScrollToBottom scrollContainerRef={ref} />
+      </KeepAliveViewActiveContext.Provider>,
+    );
+    expect(screen.getByRole('button', { name: /scroll to bottom|滚动到底部/i })).toBeInTheDocument();
+
+    rerender(
+      <KeepAliveViewActiveContext.Provider value={false}>
+        <ScrollToBottom scrollContainerRef={ref} />
+      </KeepAliveViewActiveContext.Provider>,
+    );
+    expect(screen.queryByRole('button', { name: /scroll to bottom|滚动到底部/i })).not.toBeInTheDocument();
+    expect(removeSpy).toHaveBeenCalledWith('scroll', expect.any(Function));
   });
 });
