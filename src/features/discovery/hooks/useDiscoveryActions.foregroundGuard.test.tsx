@@ -9,16 +9,19 @@ vi.mock('../../../store/useAppStore', async () => await vi.importActual('../../.
 
 const mocks = vi.hoisted(() => ({
   toast: vi.fn(),
+  confirm: vi.fn(),
   prefetchReadmes: vi.fn(),
   analyzeRepositories: vi.fn(),
   abort: vi.fn(),
+  pause: vi.fn(),
+  resume: vi.fn(),
   loadAllAnalyses: vi.fn(),
   purgeExpired: vi.fn(),
   saveAnalysis: vi.fn(),
 }));
 
 vi.mock('../../../hooks/useDialog', () => ({
-  useDialog: () => ({ toast: mocks.toast, confirm: vi.fn() }),
+  useDialog: () => ({ toast: mocks.toast, confirm: mocks.confirm }),
 }));
 
 vi.mock('../../../services/githubApiFactory', () => ({
@@ -41,6 +44,8 @@ vi.mock('../../../services/discoveryAnalysisStorage', () => ({
 vi.mock('../../../services/aiAnalysisOptimizer', () => ({
   AIAnalysisOptimizer: class {
     abort = mocks.abort;
+    pause = mocks.pause;
+    resume = mocks.resume;
     isAborted = () => false;
     prefetchReadmes = mocks.prefetchReadmes;
     analyzeRepositories = mocks.analyzeRepositories;
@@ -150,5 +155,57 @@ describe('useDiscoveryActions — foreground task guard', () => {
     const idleEvent = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(idleEvent);
     expect(idleEvent.defaultPrevented).toBe(false);
+  });
+
+  it('pauses, resumes, and requires confirmation before stopping a running Discovery AI job', async () => {
+    let finishAnalysis!: () => void;
+    mocks.analyzeRepositories.mockImplementation(() => new Promise((resolve) => {
+      finishAnalysis = () => resolve([]);
+    }));
+    mocks.confirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+
+    const { result } = renderHook(() => useDiscoveryActions({ current: null } as RefObject<HTMLDivElement | null>));
+
+    let runPromise!: Promise<void>;
+    act(() => {
+      runPromise = result.current.handleAnalyzePage();
+    });
+
+    await waitFor(() => expect(result.current.isAnalyzing).toBe(true));
+
+    // Pause
+    act(() => {
+      result.current.handleTogglePauseAnalysis();
+    });
+    expect(mocks.pause).toHaveBeenCalledTimes(1);
+    expect(result.current.isAnalysisPaused).toBe(true);
+
+    // Resume
+    act(() => {
+      result.current.handleTogglePauseAnalysis();
+    });
+    expect(mocks.resume).toHaveBeenCalledTimes(1);
+    expect(result.current.isAnalysisPaused).toBe(false);
+
+    // Stop rejected by user confirmation -> does NOT abort
+    await act(async () => {
+      result.current.handleAbortAnalysis();
+      await Promise.resolve();
+    });
+    expect(mocks.confirm).toHaveBeenCalledTimes(1);
+    expect(mocks.abort).not.toHaveBeenCalled();
+
+    // Stop confirmed by user -> aborts optimizer
+    await act(async () => {
+      result.current.handleAbortAnalysis();
+      await Promise.resolve();
+    });
+    expect(mocks.confirm).toHaveBeenCalledTimes(2);
+    expect(mocks.abort).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      finishAnalysis();
+      await runPromise;
+    });
   });
 });

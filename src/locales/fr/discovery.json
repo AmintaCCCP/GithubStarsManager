@@ -12,14 +12,24 @@
     "rss-invalid": "Aucun lien de dépôt GitHub trouvé dans le flux.",
     "remove": "Supprimer {{name}}",
     "format": "Collez un lien HTTPS public dont la réponse JSON liste des dépôts GitHub dans son champ repositories, jusqu'à 30 dépôts publics.",
-    "cors-note": "Le site doit autoriser les requêtes du navigateur (CORS). Le jeton GitHub n'est pas envoyé au flux.",
+    "cors-note": "Le site doit autoriser l'accès inter-sites depuis le navigateur. Aucun jeton GitHub n'est envoyé au flux.",
     "invalid": "Saisissez un nom et une URL HTTPS valide.",
     "duplicate": "Ce flux existe déjà ou la limite de dix flux est atteinte.",
     "invalid-format": "Le JSON ne contient pas de liste de dépôts valide.",
-    "cors": "Impossible de lire le flux. Vérifiez son URL et les réglages CORS.",
+    "cors": "Impossible de lire le flux. Vérifiez son URL et si le site autorise l'accès inter-sites du navigateur.",
     "unreadable": "Impossible de lire le flux. Vérifiez l'URL, la disponibilité et le format JSON.",
     "close": "Fermer",
-    "removed": "Flux « {{name}} » supprimé"
+    "removed": "Flux « {{name}} » supprimé",
+    "manage-sources": "Gérer les sources",
+    "builtin-channels": "Canaux intégrés",
+    "custom-feeds": "Flux externes (RSS / JSON)",
+    "feed-type": "Format du flux",
+    "feed-type-auto": "Détection automatique",
+    "feed-type-rss": "Flux RSS / Atom",
+    "feed-type-json": "Flux JSON",
+    "detected-as-rss": "Détecté automatiquement comme flux RSS / Atom",
+    "detected-as-json": "Détecté automatiquement comme flux JSON",
+    "show-json-example": "Exemple de format JSON"
   },
   "discoverySidebar": {
     "just-now": "juste",
@@ -125,7 +135,15 @@
     "hydration-degraded-rate-limit": "Impossible de charger les métadonnées GitHub en direct (limite de requêtes API atteinte). Les étoiles et descriptions sont masquées jusqu'à l'actualisation.",
     "hydration-degraded-api-error": "Impossible de charger les métadonnées GitHub en direct. Les étoiles et descriptions sont masquées jusqu'à l'actualisation.",
     "hydration-partial": "Certaines métadonnées GitHub n'ont pas pu être chargées. Les dépôts concernés masquent les étoiles et descriptions jusqu'à l'actualisation.",
-    "channel-load-error-title": "Impossible de charger le canal {{channel}}"
+    "channel-load-error-title": "Impossible de charger le canal {{channel}}",
+    "local-filter-placeholder": "Filtrer les dépôts chargés…",
+    "local-filter-label": "Filtrer les dépôts chargés",
+    "hide-starred": "Masquer les favoris",
+    "no-filtered-repos": "Aucun dépôt chargé ne correspond aux filtres actuels",
+    "clear-filters": "Effacer les filtres",
+    "pause-analysis": "Mettre l'analyse en pause",
+    "resume-analysis": "Reprendre l'analyse",
+    "analysis-paused": "En pause"
   },
   "weeklyIssueModal": {
     "submission-v1": "N° de contribution {{v1}}",
@@ -160,7 +178,8 @@
     "ai-service-configuration-is-incomplete-please-ch": "La configuration du service AI est incomplète, veuillez vérifier le point de terminaison de l'API, la clé et le nom du modèle.",
     "ai-analysis-failed-please-check-ai-configuration": "L'analyse de l'IA a échoué. Veuillez vérifier la configuration de l'IA et la connexion réseau.",
     "ai-analysis-failed-please-check-your-ai-configur": "L'analyse de l'IA a échoué, veuillez vérifier la configuration de l'IA.",
-    "archived-repository-star-restricted": "Ce dépôt est archivé. GitHub restreint les opérations Star/Unstar sur les dépôts archivés."
+    "archived-repository-star-restricted": "Ce dépôt est archivé. GitHub restreint les opérations Star/Unstar sur les dépôts archivés.",
+    "open-in-repositories": "Ouvrir dans les dépôts"
   },
   "useTelegramProbe": {
     "connected-parsed-messagecount-channel-messages-w": "Connexion réussie : {{messageCount}} messages du canal ont été analysés, y compris {{repoCount}} liens du référentiel GitHub.",
@@ -197,5 +216,18 @@
     "streak-days": "{{v1}} jours d’affilée",
     "stars-gained": "+{{v1}} stars depuis le premier relevé",
     "first-seen": "Premier relevé du leader {{v1}}"
+  },
+  "starTriage": {
+    "title": "Classer le nouveau favori",
+    "close": "Fermer",
+    "category": "Catégorie",
+    "uncategorized": "Non classé",
+    "tags": "Étiquettes",
+    "add-tag": "+ Ajouter un tag",
+    "tag-placeholder": "Saisir un tag…",
+    "remove-tag": "Retirer l'étiquette {{tag}}",
+    "open-in-repositories": "Ouvrir dans les dépôts",
+    "save": "Enregistrer",
+    "saved": "Classement du dépôt enregistré"
   }
 }

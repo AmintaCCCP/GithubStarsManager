@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
     analyze: vi.fn(),
     star: vi.fn(),
     executeUnstar: vi.fn(),
+    saveTriage: vi.fn(),
+    openInRepositories: vi.fn(),
     isAnalyzing: false,
     isStarring: false,
     isStarred: false,
@@ -135,6 +137,52 @@ describe('SubscriptionRepoCard star/unstar archived guard', () => {
     expect(screen.getByText('确认取消 Star')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '取消Star' }));
     expect(mocks.actions.executeUnstar).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the non-blocking inline triage popover after starring, saves category/tags, and dismisses on Escape without unstarring', async () => {
+    const user = userEvent.setup();
+    mocks.actions.star.mockResolvedValueOnce(true);
+    mocks.actions.saveTriage.mockResolvedValueOnce(undefined);
+
+    render(
+      <DialogProvider>
+        <TooltipProvider>
+          <SubscriptionRepoCard repo={makeRepo({ archived: false, topics: ['llm', 'sdk'] })} />
+        </TooltipProvider>
+      </DialogProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: '添加Star' }));
+    const triageHeading = await screen.findByText('整理新收藏');
+    expect(triageHeading).toBeInTheDocument();
+    const popoverContainer = triageHeading.closest('[data-radix-popper-content-wrapper]') as HTMLElement;
+    expect(popoverContainer).toHaveTextContent('llm');
+    expect(popoverContainer).toHaveTextContent('sdk');
+
+    // Add a new tag and save
+    await user.click(screen.getByRole('button', { name: /\+ 添加标签/ }));
+    const tagInput = screen.getByRole('textbox', { name: '输入标签…' });
+    await user.type(tagInput, 'agent{Enter}');
+    expect(popoverContainer).toHaveTextContent('agent');
+
+    await user.click(screen.getByRole('button', { name: '保存' }));
+    expect(mocks.actions.saveTriage).toHaveBeenCalledWith(undefined, ['llm', 'sdk', 'agent']);
+    expect(screen.queryByText('整理新收藏')).not.toBeInTheDocument();
+
+    // Re-star to test Escape dismiss without unstarring
+    mocks.actions.star.mockResolvedValueOnce(true);
+    await user.click(screen.getByRole('button', { name: '添加Star' }));
+    expect(await screen.findByText('整理新收藏')).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByText('整理新收藏')).not.toBeInTheDocument();
+    expect(mocks.actions.executeUnstar).not.toHaveBeenCalled();
+
+    // Re-star to test Open in Repositories link
+    mocks.actions.star.mockResolvedValueOnce(true);
+    await user.click(screen.getByRole('button', { name: '添加Star' }));
+    await user.click(await screen.findByRole('button', { name: '在仓库库中打开' }));
+    expect(mocks.actions.openInRepositories).toHaveBeenCalledTimes(1);
   });
 });
 
