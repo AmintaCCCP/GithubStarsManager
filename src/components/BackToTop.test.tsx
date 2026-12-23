@@ -98,4 +98,19 @@ describe('BackToTop', () => {
     });
     expect(button.className).toContain('animate-bounce-twice');
   });
+
+  it('ignores gsm:back-to-top-bounce while readmeModalOpen is true', () => {
+    mocks.state.readmeModalOpen = true;
+    const { rerender } = render(<BackToTop />);
+
+    act(() => {
+      window.dispatchEvent(new Event('gsm:back-to-top-bounce'));
+    });
+
+    mocks.state.readmeModalOpen = false;
+    rerender(<BackToTop />);
+
+    const button = screen.getByRole('button', { name: /back to top|返回顶部/i });
+    expect(button.className).not.toContain('animate-bounce-twice');
+  });
 });

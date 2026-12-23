@@ -56,7 +56,7 @@ export const BackToTop: React.FC = () => {
   // 监听全局跳跃动画事件
   useEffect(() => {
     const handleBounceEvent = () => {
-      if (isVisible) {
+      if (isVisible && !readmeModalOpen) {
         triggerBounce();
       }
     };
@@ -68,7 +68,7 @@ export const BackToTop: React.FC = () => {
         clearTimeout(bounceTimeoutRef.current);
       }
     };
-  }, [isVisible, triggerBounce]);
+  }, [isVisible, readmeModalOpen, triggerBounce]);
 
   if (!isVisible || readmeModalOpen) {
     return null;

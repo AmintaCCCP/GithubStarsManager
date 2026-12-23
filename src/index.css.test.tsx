@@ -127,6 +127,17 @@ describe('index.css Tailwind v4 @layer components cascade', () => {
     const fullscreenDialog = screen.getByRole('dialog');
     expect(fullscreenDialog.className).toContain('app-dialog-fullscreen');
     expect(fullscreenDialog.className).not.toContain('max-h-[85vh]');
+
+    rerender(
+      <Modal isOpen onClose={() => {}} title="Fullscreen Non-Scrollable" fullscreen>
+        <div>Fullscreen Body</div>
+      </Modal>,
+    );
+
+    const nonScrollableFullscreenDialog = screen.getByRole('dialog');
+    expect(nonScrollableFullscreenDialog.className).toContain('app-dialog-fullscreen');
+    expect(nonScrollableFullscreenDialog.className).not.toContain('overflow-y-auto');
+    expect(nonScrollableFullscreenDialog.className).not.toContain('max-h-[85vh]');
   });
 
   it('renders WorkspacePageHeader with utility overrides targeting .app-workspace-meta-pill', () => {
