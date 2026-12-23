@@ -112,8 +112,8 @@ test('docker-publish-fullstack.yml includes all required frontend config paths o
     'scripts/check-bundle-size.cjs',
   ];
 
-  const pushMatch = workflow.match(/^  push:\r?\n([\s\S]*?)^  pull_request:/m);
-  const prMatch = workflow.match(/^  pull_request:\r?\n([\s\S]*?)^  workflow_dispatch:/m);
+  const pushMatch = workflow.match(/^ {2}push:\r?\n([\s\S]*?)^ {2}pull_request:/m);
+  const prMatch = workflow.match(/^ {2}pull_request:\r?\n([\s\S]*?)^ {2}workflow_dispatch:/m);
   assert.ok(pushMatch, 'docker-publish-fullstack.yml must define on.push');
   assert.ok(prMatch, 'docker-publish-fullstack.yml must define on.pull_request');
 
@@ -140,7 +140,7 @@ test('all Docker publish workflows have push path filters, least-privilege valid
     const content = readRepoFile(file);
 
     // Push trigger has both tags: ['v*'] and paths filter
-    const pushBlock = content.match(/^  push:\r?\n([\s\S]*?)^  pull_request:/m);
+    const pushBlock = content.match(/^ {2}push:\r?\n([\s\S]*?)^ {2}pull_request:/m);
     assert.ok(pushBlock, `${file} must have on.push block`);
     assert.match(pushBlock[1], /^\s+tags:\s*\['v\*'\]/m, `${file} on.push must keep v* tags`);
     assert.match(pushBlock[1], /^\s+paths:/m, `${file} on.push must include paths filter`);
