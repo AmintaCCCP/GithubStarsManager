@@ -27,6 +27,18 @@ vi.mock('@tanstack/react-virtual', () => ({
 }));
 
 describe('useSafeWindowVirtualizer keep-alive gating', () => {
+  it('defaults enabled to true outside KeepAliveViewActiveContext', () => {
+    capturedOptionsHolder.current = null;
+    renderHook(() =>
+      useSafeWindowVirtualizer({
+        count: 10,
+        estimateSize: () => 180,
+      }),
+    );
+
+    expect(getCapturedOptions()?.enabled).toBe(true);
+  });
+
   it('gates enabled on KeepAliveViewActiveContext, preserves cached positive sizes when hidden, and calls measure() on reactivation', () => {
     mockMeasure.mockClear();
     capturedOptionsHolder.current = null;
@@ -80,5 +92,37 @@ describe('useSafeWindowVirtualizer keep-alive gating', () => {
     });
     expect(getCapturedOptions()?.enabled).toBe(true);
     expect(mockMeasure).toHaveBeenCalled();
+  });
+
+  it('combines caller enabled with KeepAliveViewActiveContext so hidden views stay gated', () => {
+    capturedOptionsHolder.current = null;
+
+    let isActive = false;
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <KeepAliveViewActiveContext.Provider value={isActive}>
+        {children}
+      </KeepAliveViewActiveContext.Provider>
+    );
+
+    const { rerender } = renderHook(
+      ({ enabled }: { enabled: boolean }) =>
+        useSafeWindowVirtualizer({
+          count: 10,
+          estimateSize: () => 180,
+          enabled,
+        }),
+      { wrapper, initialProps: { enabled: true } },
+    );
+
+    // Hidden keep-alive view stays disabled even if caller passes enabled=true
+    expect(getCapturedOptions()?.enabled).toBe(false);
+
+    // Active keep-alive view still respects caller enabled=false
+    isActive = true;
+    rerender({ enabled: false });
+    expect(getCapturedOptions()?.enabled).toBe(false);
+
+    rerender({ enabled: true });
+    expect(getCapturedOptions()?.enabled).toBe(true);
   });
 });

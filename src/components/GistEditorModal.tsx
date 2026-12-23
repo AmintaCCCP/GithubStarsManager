@@ -6,7 +6,7 @@ import { Button } from './ui/button';
 import { Checkbox } from './ui/checkbox';
 import { DocumentSkeleton } from './ui/skeleton';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, CheckCircle2, Plus, RefreshCw, Trash2, TriangleAlert } from 'lucide-react';
+import { CheckCircle2, CircleAlert, Plus, RefreshCw, Trash2, TriangleAlert } from 'lucide-react';
 import { Modal } from './Modal';
 import type { Gist, GistFile } from '../types';
 import type { GistCreateInput, GistSubmitResult, GistUpdateInput } from '../features/gists/hooks/useGistActions';
@@ -616,7 +616,7 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({
         </div>
       ) : hydrateError ? (
         <Alert variant="destructive">
-          <AlertCircle className="size-4" aria-hidden="true" />
+          <CircleAlert className="size-4" aria-hidden="true" />
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
               <AlertTitle>{t('gistEditorModal.failed-to-load-gist')}</AlertTitle>
@@ -647,7 +647,7 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({
 
           {submitError && (
             <Alert variant="destructive">
-              <AlertCircle className="size-4" aria-hidden="true" />
+              <CircleAlert className="size-4" aria-hidden="true" />
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <AlertTitle>

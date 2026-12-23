@@ -181,7 +181,9 @@ const RepositoriesView = React.memo(({
   }, [similarView?.active, hasActiveQueryOrFilter, exitSimilarView]);
 
   const [sidebarWidth, setSidebarWidth] = useState<number>(readPersistedSidebarWidth);
-  const [isResizingSidebar, setIsResizingSidebar] = useState(false);
+  const sidebarWidthRef = useRef<number>(sidebarWidth);
+  const workspaceRef = useRef<HTMLDivElement | null>(null);
+  const separatorRef = useRef<HTMLDivElement | null>(null);
   const resizeCleanupRef = useRef<(() => void) | null>(null);
   const isMobile = useIsMobile();
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
@@ -206,37 +208,87 @@ const RepositoriesView = React.memo(({
     }
   }, []);
 
+  const applySidebarWidthToDom = useCallback((width: number) => {
+    sidebarWidthRef.current = width;
+    workspaceRef.current?.style.setProperty('--app-sidebar-width', `${width}px`);
+    separatorRef.current?.setAttribute('aria-valuenow', String(width));
+  }, []);
+
+  const setResizingVisualState = useCallback((active: boolean) => {
+    const workspace = workspaceRef.current;
+    if (workspace) {
+      if (active) {
+        workspace.dataset.resizing = 'true';
+        workspace.classList.add('select-none');
+      } else {
+        delete workspace.dataset.resizing;
+        workspace.classList.remove('select-none');
+      }
+    }
+    const separator = separatorRef.current;
+    if (separator) {
+      if (active) {
+        separator.dataset.resizing = 'true';
+      } else {
+        delete separator.dataset.resizing;
+      }
+    }
+  }, []);
+
   const commitSidebarWidth = useCallback((nextWidth: number) => {
     // End any in-flight drag first so its deferred persist (stopResizing) cannot
     // overwrite the value we are about to commit.
     resizeCleanupRef.current?.();
     const clamped = Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, Math.round(nextWidth)));
+    applySidebarWidthToDom(clamped);
     setSidebarWidth(clamped);
     persistSidebarWidth(clamped);
-  }, [persistSidebarWidth]);
+  }, [applySidebarWidthToDom, persistSidebarWidth]);
 
   const handleSidebarResizeStart = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
     event.preventDefault();
+    resizeCleanupRef.current?.();
     const startX = event.clientX;
     // In RTL the sidebar sits on the right, so dragging left must widen it.
     const directionSign = getComputedStyle(event.currentTarget).direction === 'rtl' ? -1 : 1;
-    const startWidth = sidebarWidth;
+    const startWidth = sidebarWidthRef.current;
     let latestWidth = startWidth;
-    setIsResizingSidebar(true);
+    let rafId: number | null = null;
+    let cleanedUp = false;
+    setResizingVisualState(true);
+
+    const flushWidth = () => {
+      rafId = null;
+      applySidebarWidthToDom(latestWidth);
+    };
 
     const handlePointerMove = (moveEvent: PointerEvent) => {
-      const next = Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, Math.round(startWidth + directionSign * (moveEvent.clientX - startX))));
+      const next = Math.min(
+        MAX_SIDEBAR_WIDTH,
+        Math.max(MIN_SIDEBAR_WIDTH, Math.round(startWidth + directionSign * (moveEvent.clientX - startX))),
+      );
+      if (next === latestWidth) return;
       latestWidth = next;
-      setSidebarWidth(next);
+      if (rafId === null) {
+        rafId = window.requestAnimationFrame(flushWidth);
+      }
     };
 
     const stopResizing = () => {
-      setIsResizingSidebar(false);
+      if (cleanedUp) return;
+      cleanedUp = true;
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      applySidebarWidthToDom(latestWidth);
+      setResizingVisualState(false);
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', stopResizing);
       window.removeEventListener('pointercancel', stopResizing);
       resizeCleanupRef.current = null;
+      setSidebarWidth(latestWidth);
       persistSidebarWidth(latestWidth);
     };
 
@@ -244,7 +296,7 @@ const RepositoriesView = React.memo(({
     window.addEventListener('pointerup', stopResizing);
     window.addEventListener('pointercancel', stopResizing);
     resizeCleanupRef.current = stopResizing;
-  }, [sidebarWidth, persistSidebarWidth]);
+  }, [applySidebarWidthToDom, persistSidebarWidth, setResizingVisualState]);
 
   const handleSidebarResizeReset = useCallback(() => {
     commitSidebarWidth(DEFAULT_SIDEBAR_WIDTH);
@@ -256,11 +308,11 @@ const RepositoriesView = React.memo(({
     switch (event.key) {
       case 'ArrowLeft':
         event.preventDefault();
-        commitSidebarWidth(sidebarWidth - step);
+        commitSidebarWidth(sidebarWidthRef.current - step);
         break;
       case 'ArrowRight':
         event.preventDefault();
-        commitSidebarWidth(sidebarWidth + step);
+        commitSidebarWidth(sidebarWidthRef.current + step);
         break;
       case 'Home':
         event.preventDefault();
@@ -278,7 +330,7 @@ const RepositoriesView = React.memo(({
       default:
         break;
     }
-  }, [sidebarWidth, commitSidebarWidth]);
+  }, [commitSidebarWidth]);
 
   // 相似仓库视图激活时，列表数据源切换为相似结果，且忽略分类过滤
   const listRepositories = similarView?.active
@@ -309,7 +361,8 @@ const RepositoriesView = React.memo(({
 
   return (
     <div
-      className={`route-workspace lg:[&_.linear-sidebar]:border-e-0 ${isResizingSidebar ? 'select-none' : ''}`}
+      ref={workspaceRef}
+      className="route-workspace lg:[&_.linear-sidebar]:border-e-0 data-[resizing=true]:select-none"
       style={{ '--app-sidebar-width': `${sidebarWidth}px` } as React.CSSProperties}
     >
       <CategorySidebar
@@ -320,6 +373,7 @@ const RepositoriesView = React.memo(({
         onMobileOpenChange={setMobileDrawerOpen}
       />
       <div
+        ref={separatorRef}
         role="separator"
         tabIndex={0}
         aria-orientation="vertical"
@@ -333,11 +387,7 @@ const RepositoriesView = React.memo(({
         className="group hidden w-2 shrink-0 cursor-col-resize items-stretch justify-center self-stretch rounded-sm select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:flex"
       >
         <div
-          className={`transition-[width,background-color] duration-micro ease-out-subtle ${
-            isResizingSidebar
-              ? 'w-[2px] bg-accent-solid/70'
-              : 'w-px bg-border group-hover:w-[2px] group-hover:bg-accent-solid/70 group-focus-visible:w-[2px] group-focus-visible:bg-accent-solid/70'
-          }`}
+          className="w-px bg-border transition-[width,background-color] duration-micro ease-out-subtle group-hover:w-[2px] group-hover:bg-accent-solid/70 group-focus-visible:w-[2px] group-focus-visible:bg-accent-solid/70 group-data-[resizing=true]:w-[2px] group-data-[resizing=true]:bg-accent-solid/70"
         />
       </div>
       <div className={`workspace-content app-workspace-content flex flex-col p-0! lg:py-2! lg:pr-2.5! lg:pl-0! ${isMobile ? 'gap-0!' : ''}`}>
