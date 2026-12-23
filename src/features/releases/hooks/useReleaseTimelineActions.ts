@@ -1,5 +1,5 @@
 import { useT } from "../../../i18n/useT";
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useAppStore } from '../../../store/useAppStore';
 import { selectReleaseTimelineState } from '../../../store/selectors';
@@ -21,6 +21,8 @@ import {
 import type { AccountWorkspace, AppState, CustomReleaseRepository, Release, ReleaseSourceId, ReleaseSourceSettings, Repository } from '../../../types';
 import { findReleasesWithChangedAssets } from '../../../utils/releaseAssets';
 import { accountIdKey } from '../../../store/helpers/accountWorkspace';
+import { isAbortError, isGitHubRateLimitError, isGitHubTokenInvalidError } from '../../../utils/userFacingError';
+import { navigateToSettingsTab } from '../../../utils/settingsNavigation';
 
 interface ScopedEntryRollback {
   entry: CustomReleaseRepository;
@@ -370,6 +372,20 @@ export const useReleaseTimelineActions = ({ isActive = true }: UseReleaseTimelin
   const [lastRefreshTime, setLastRefreshTime] = useState<string | null>(null);
   const [isMarkingAllRead, setIsMarkingAllRead] = useState(false);
   const t = useT('releases');
+  const refreshControllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => () => {
+    refreshControllerRef.current?.abort();
+    refreshControllerRef.current = null;
+  }, []);
+
+  const handleCancelRefresh = useCallback(() => {
+    const controller = refreshControllerRef.current;
+    if (!controller) return;
+    refreshControllerRef.current = null;
+    controller.abort();
+    state.setReleaseIsRefreshing(false);
+  }, [state]);
 
   const handleRefresh = useCallback(async () => {
     const {
@@ -398,6 +414,10 @@ export const useReleaseTimelineActions = ({ isActive = true }: UseReleaseTimelin
       return;
     }
 
+    refreshControllerRef.current?.abort();
+    const controller = new AbortController();
+    refreshControllerRef.current = controller;
+
     setReleaseIsRefreshing(true);
     try {
       const githubApi = createGitHubApiService(githubToken);
@@ -407,8 +427,17 @@ export const useReleaseTimelineActions = ({ isActive = true }: UseReleaseTimelin
       );
       const { releases: newReleases, latestReleases, failedRepos } = await githubApi.getMultipleRepositoryReleases(
         subscribedRepos,
-        { includePreRelease, refreshExistingAssets: true, localLatestReleasesByRepo, localReleaseIdsByRepo },
+        {
+          includePreRelease,
+          refreshExistingAssets: true,
+          localLatestReleasesByRepo,
+          localReleaseIdsByRepo,
+          signal: controller.signal,
+        },
       );
+      if (controller.signal.aborted || refreshControllerRef.current !== controller) {
+        return;
+      }
       const stateAfterFetch = useAppStore.getState();
       if (accountIdKey(stateAfterFetch.user) !== accountIdKey(currentState.user)) {
         return;
@@ -506,10 +535,27 @@ export const useReleaseTimelineActions = ({ isActive = true }: UseReleaseTimelin
         : (t('useReleaseTimelineActions.refresh-completed-found-v1-new-releases-updatedp-2', { v1: actuallyNewReleases.length, updatedPart: updatedPart }));
       toast(message, actuallyNewReleases.length > 0 || updatedReleases.length > 0 ? 'success' : 'info');
     } catch (error) {
+      if (isAbortError(error) || controller.signal.aborted) {
+        return;
+      }
       console.error('Refresh failed:', error);
-      toast(t('useReleaseTimelineActions.release-refresh-failed-please-check-your-network'), 'error');
+      if (isGitHubTokenInvalidError(error)) {
+        toast(t('common:githubStatus.token-expired-toast'), 'error', {
+          action: {
+            label: t('common:githubStatus.update-token'),
+            onClick: () => navigateToSettingsTab('general'),
+          },
+        });
+      } else if (isGitHubRateLimitError(error)) {
+        toast(t('common:githubStatus.rate-limit-exceeded-toast'), 'error');
+      } else {
+        toast(t('useReleaseTimelineActions.release-refresh-failed-please-check-your-network'), 'error');
+      }
     } finally {
-      setReleaseIsRefreshing(false);
+      if (refreshControllerRef.current === controller) {
+        refreshControllerRef.current = null;
+        setReleaseIsRefreshing(false);
+      }
     }
   }, [state, toast, t]);
 
@@ -712,6 +758,7 @@ export const useReleaseTimelineActions = ({ isActive = true }: UseReleaseTimelin
     lastRefreshTime,
     isMarkingAllRead,
     handleRefresh,
+    handleCancelRefresh,
     handleMarkAllRead,
     handleUnsubscribeRelease,
     handleUnsubscribeReleaseSource,

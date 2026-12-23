@@ -339,10 +339,10 @@
   "forkBatchSync": {
     "toolbar-button": "Sichere Stapelsynchronisierung",
     "title": "Sichere Stapelsynchronisierung",
-    "safety-notice": "Nur strikt Fast-Forward-fähige Forks (hinter Upstream, 0 voraus, nicht archiviert, intaktes Ursprungs-Repo) werden angezeigt. Nutzt nur merge-upstream ohne Force.",
+    "safety-notice": "Es werden nur Forks aufgeführt, die hinter dem Upstream liegen und keine widersprüchlichen lokalen Commits enthalten. Ihre eigenen Änderungen werden niemals überschrieben.",
     "excluded-notice_one": "{{count}} Fork ausgeschlossen (abgewichen, aktuell, getrennt, archiviert, fehlgeschlagen oder ungeprüft).",
     "excluded-notice_other": "{{count}} Forks ausgeschlossen (abgewichen, aktuell, getrennt, archiviert, fehlgeschlagen oder ungeprüft).",
-    "no-eligible-forks": "Keine Forks für die sichere Stapelsynchronisierung geeignet.",
+    "no-eligible-forks": "Derzeit sind keine Forks für eine sichere Stapelsynchronisierung geeignet.",
     "select-clean": "Nur risikofreie wählen",
     "select-all": "Alle auswählen",
     "clear-selection": "Auswahl leeren",
@@ -363,6 +363,8 @@
     "summary-conflict_one": "{{count}} Konflikt",
     "summary-conflict_other": "{{count}} Konflikte",
     "summary-failed": "{{count}} fehlgeschlagen",
-    "summary-cancelled": "{{count}} abgebrochen"
+    "summary-cancelled": "{{count}} abgebrochen",
+    "how-safe-sync-works": "So funktioniert die sichere Synchronisierung",
+    "technical-explanation": "Es kommen nur strikt per Fast-Forward aktualisierbare Forks infrage (hinter Upstream, 0 Commits voraus, nicht archiviert, intaktes Ursprungs-Repository). Die Synchronisierung nutzt ausschließlich die nicht-erzwingende GitHub-API „merge-upstream“."
   }
 }

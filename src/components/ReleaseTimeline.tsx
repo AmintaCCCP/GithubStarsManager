@@ -325,6 +325,7 @@ export const ReleaseTimeline: React.FC = () => {
     lastRefreshTime,
     isMarkingAllRead,
     handleRefresh,
+    handleCancelRefresh,
     handleMarkAllRead,
     handleUnsubscribeRelease,
     handleUnsubscribeReleaseSource,
@@ -1016,15 +1017,28 @@ export const ReleaseTimeline: React.FC = () => {
         />
       </label>
       {activeReleaseRepoCount > 0 && (
-        <Button
-          variant="primary"
-          onClick={handleRefresh}
-          disabled={releaseIsRefreshing}
-          className="gap-1.5"
-        >
-          <RefreshCw className={`size-3.5 ${releaseIsRefreshing ? 'animate-spin' : ''}`} />
-          <span>{releaseIsRefreshing ? t('releaseTimeline.refreshing') : t('releaseTimeline.refresh')}</span>
-        </Button>
+        <div className="flex items-center gap-1.5">
+          <Button
+            variant="primary"
+            onClick={handleRefresh}
+            disabled={releaseIsRefreshing}
+            className="gap-1.5"
+          >
+            <RefreshCw className={`size-3.5 ${releaseIsRefreshing ? 'animate-spin' : ''}`} />
+            <span>{releaseIsRefreshing ? t('releaseTimeline.refreshing') : t('releaseTimeline.refresh')}</span>
+          </Button>
+          {releaseIsRefreshing && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleCancelRefresh}
+              className="gap-1.5"
+            >
+              <X className="size-3.5" aria-hidden="true" />
+              <span>{t('common:githubStatus.cancel')}</span>
+            </Button>
+          )}
+        </div>
       )}
     </div>
   );

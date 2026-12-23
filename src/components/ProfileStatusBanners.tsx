@@ -11,6 +11,7 @@ import {
 } from '../services/profileStorage';
 import { useAppStore } from '../store/useAppStore';
 import { Button } from './ui/button';
+import { GitHubStatusBanner } from './GitHubStatusBanner';
 
 export const ProfileStatusBanners: React.FC = () => {
   const t = useT('app');
@@ -60,6 +61,7 @@ export const ProfileStatusBanners: React.FC = () => {
 
   return (
     <>
+      <GitHubStatusBanner />
       {isSwitching && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-scrim backdrop-blur-[2px]"

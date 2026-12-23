@@ -339,10 +339,10 @@
   "forkBatchSync": {
     "toolbar-button": "Safe Batch Sync",
     "title": "Safe Batch Sync",
-    "safety-notice": "Only strictly fast-forwardable forks (behind upstream, 0 ahead, non-archived, intact parent) are listed. Uses non-force merge-upstream only.",
+    "safety-notice": "Only forks that are behind upstream with no conflicting local commits are listed. Your own changes will never be overwritten.",
     "excluded-notice_one": "{{count}} fork was excluded (diverged, up to date, detached, archived, failed, or unchecked).",
     "excluded-notice_other": "{{count}} forks were excluded (diverged, up to date, detached, archived, failed, or unchecked).",
-    "no-eligible-forks": "No fast-forwardable forks are eligible for safe batch sync.",
+    "no-eligible-forks": "No forks are eligible for safe batch sync right now.",
     "select-clean": "Select clean only",
     "select-all": "Select all",
     "clear-selection": "Clear",
@@ -363,6 +363,8 @@
     "summary-conflict_one": "{{count}} conflict",
     "summary-conflict_other": "{{count}} conflicts",
     "summary-failed": "{{count}} failed",
-    "summary-cancelled": "{{count}} cancelled"
+    "summary-cancelled": "{{count}} cancelled",
+    "how-safe-sync-works": "How safe sync works",
+    "technical-explanation": "Only strictly fast-forwardable forks (behind upstream, 0 commits ahead, not archived, with an intact parent repository) are eligible. Syncing uses GitHub's non-force merge-upstream API only."
   }
 }

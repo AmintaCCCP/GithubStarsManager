@@ -998,6 +998,70 @@ describe('AIService vector query analysis and graded reranking', () => {
     const privateResult = service['scoreRepositoriesByKeywords']([repo], '技能', ['skill']);
     expect(privateResult).toEqual(publicResult);
   });
+
+  it('rankLexicalCandidates scores all fields in a single pass without Object.values allocations and preserves exact scores and tie-breaking', () => {
+    const repos = [
+      makeRepo({
+        id: 2,
+        name: 'readme',
+        full_name: 'acme/readme',
+        description: 'README optimizer',
+        language: 'TypeScript',
+        topics: ['docs'],
+        ai_summary: 'Improves project documentation',
+        ai_tags: ['skill'],
+        ai_platforms: ['cli'],
+        custom_description: 'Custom readme helper',
+        custom_tags: ['favorite'],
+        license: 'MIT',
+        stargazers_count: 99,
+      }),
+      makeRepo({
+        id: 1,
+        name: 'readme',
+        full_name: 'acme/readme',
+        description: 'README optimizer',
+        language: 'TypeScript',
+        topics: ['docs'],
+        ai_summary: 'Improves project documentation',
+        ai_tags: ['skill'],
+        ai_platforms: ['cli'],
+        custom_description: 'Custom readme helper',
+        custom_tags: ['favorite'],
+        license: 'MIT',
+        stargazers_count: 99,
+      }),
+      makeRepo({
+        id: 3,
+        name: 'unrelated-repo',
+        full_name: 'acme/unrelated-repo',
+        description: 'Nothing matches here',
+        stargazers_count: 10_000,
+      }),
+    ];
+
+    const valuesSpy = vi.spyOn(Object, 'values');
+    try {
+      const ranked = AIService.rankLexicalCandidates(repos, 'readme', ['skill', 'mit'], {
+        includePopularity: false,
+      });
+
+      expect(valuesSpy).not.toHaveBeenCalled();
+      // Unrelated repo with high stars must be excluded (score === 0 before popularity)
+      expect(ranked.map(item => item.repo.id)).toEqual([1, 2]);
+      // Exact score: queryWord 'readme' (name 0.4 + fullName 0.35 + description 0.3 + customDescription 0.32)
+      // + aiTerm 'skill' (aiTags 0.13) + aiTerm 'mit' (license 0.12)
+      // + exact name match (0.5 + 0.3)
+      const expectedScore = 0.4 + 0.35 + 0.3 + 0.32 + 0.13 + 0.12 + 0.5 + 0.3;
+      expect(ranked[0].score).toBeCloseTo(expectedScore, 12);
+      expect(ranked[1].score).toBeCloseTo(expectedScore, 12);
+
+      // Empty query with no terms returns empty array immediately
+      expect(AIService.rankLexicalCandidates(repos, '   ', [])).toEqual([]);
+    } finally {
+      valuesSpy.mockRestore();
+    }
+  });
 });
 
 describe('AIService — 慢/限流 OpenAI 兼容网关的防御性解析', () => {

@@ -54,7 +54,12 @@
     "file-content-required": "Le contenu du fichier ne peut pas être vide",
     "failed-to-create-gist": "Échec de la création du Gist",
     "failed-to-update-gist": "Échec de la mise à jour du Gist",
-    "retry": "Réessayer"
+    "retry": "Réessayer",
+    "loading-gist-content": "Chargement du contenu du Gist…",
+    "failed-to-load-gist": "Échec du chargement du dernier contenu du Gist",
+    "synced-latest-notice": "Synchronisé avec la dernière révision GitHub. Seuls les fichiers modifiés seront enregistrés.",
+    "file-too-large-readonly": "Ce fichier ({{size}}) dépasse la limite de 2 Mo de l’éditeur et est verrouillé en lecture seule. Il restera inchangé lors de l’enregistrement.",
+    "file-load-failed-readonly": "Impossible de charger le contenu complet de ce fichier ({{size}}). Il est verrouillé en lecture seule afin que l’enregistrement ne l’écrase pas."
   },
   "gistView": {
     "gist-access-requires-the-gist-scope": "L'accès à Gist nécessite des autorisations essentielles",

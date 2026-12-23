@@ -162,7 +162,8 @@
     "name-icon": "名字/圖標",
     "all": "全部",
     "editing-default-category-will-override-original": "編輯預設分類將覆蓋原始設置，可隨時還原。",
-    "save": "儲存"
+    "save": "儲存",
+    "this-default-category-has-been-modified-prefix": "此預設分類已被修改，原始分類："
   },
   "categorySidebar": {
     "delete-category-confirmation": "刪除分類確認",
@@ -194,7 +195,8 @@
     "needs-review": "待檢視",
     "synced": "星標已同步",
     "repository-count_one": "{{count}} 個儲存庫",
-    "repository-count_other": "{{count}} 個儲存庫"
+    "repository-count_other": "{{count}} 個儲存庫",
+    "category-actions": "{{name}} 操作選項"
   },
   "codeSearchView": {
     "show-less": "收起",
@@ -210,7 +212,7 @@
     "match-mode": "匹配模式",
     "fuzzy": "模糊",
     "whole-word": "全詞精確",
-    "regexp-re2": "正規 (RE2)",
+    "regexp-re2": "正規表示式",
     "match-case": "區分大小寫",
     "starred-only": "只顯示我收藏的倉庫",
     "filters": "篩選",
@@ -233,7 +235,8 @@
     "loading-more": "正在加載更多…",
     "load-more-v1-v2": "加載更多（已加載 {{v1}}/{{v2}}）",
     "rate-limited": "觸發代碼搜尋限流（429），請稍後重試",
-    "search-failed": "搜尋失敗，請重試"
+    "search-failed": "搜尋失敗，請重試",
+    "regexp-syntax-hint": "採用 RE2 正規表示式語法"
   },
   "header": {
     "menu": "選單",
@@ -478,7 +481,14 @@
     "back-to-view": "回到{{view}}",
     "save-and-leave": "儲存並離開",
     "unsaved-changes-in": "{{tab}}中有未儲存的變更",
-    "unsaved-changes-switch-message": "目前分頁有未儲存的編輯。切換到{{target}}前請先儲存或捨棄變更。"
+    "unsaved-changes-switch-message": "目前分頁有未儲存的編輯。切換到{{target}}前請先儲存或捨棄變更。",
+    "section-primary": "一般設定",
+    "section-advanced": "進階設定",
+    "sync-backup": "同步與備份",
+    "github-sync": "同步至 GitHub",
+    "backup-export": "備份與匯出",
+    "storage-cleanup": "儲存與清理",
+    "webdav-backend": "WebDAV 與後端"
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "正在查看",
@@ -711,9 +721,9 @@
     "auto": "智慧",
     "use-backend-when-available-otherwise-this-device": "有後端走後端，無後端走本機網絡",
     "prefer-backend": "優先走後端",
-    "backend-proxied-request-families-prefer-the-back": "支援後端代理的請求族優先經後端伺服器出站",
+    "backend-proxied-request-families-prefer-the-back": "優先透過後端伺服器發送支援的網路請求",
     "browser-direct": "瀏覽器直連",
-    "skip-backend-proxying-and-use-this-device-networ": "跳過後端代理，走當前設備網絡",
+    "skip-backend-proxying-and-use-this-device-networ": "不經過後端伺服器，直接從目前裝置發起網路連線",
     "connected": "已連接",
     "checking": "檢查中…",
     "not-connected": "未連接",
@@ -721,14 +731,14 @@
     "connection-ok": "連接正常",
     "version": "版本",
     "network-request-routing": "網路請求路由",
-    "choose-where-backend-proxied-github-release-requ": "選擇支援後端代理的 GitHub/Release 請求從哪裡發出。此項僅影響本設備，不參與後端與自動同步。",
+    "choose-where-backend-proxied-github-release-requ": "選擇 GitHub 與版本發佈請求是透過後端伺服器轉發，還是直接從目前裝置發起。此設定僅適用於目前裝置，不會同步。",
     "the-backend-is-unreachable-right-now-so-auto-pre": "目前後端不可達，「智慧型 / 優先走後端」與「瀏覽器直連」實際效果一致（皆從本裝置網路發出），切換不會改變現狀。",
     "tip-pick-browser-direct-when-the-server-e-g-a-ma": "提示：伺服器（如境內 VPS）存取不了 GitHub 時選「瀏覽器直連」。 aria2 的下載流量由 aria2 進程所在機器發出，與本設定無關。瀏覽器直連下載有鑑權的大體積資產會佔用標籤頁記憶體。",
     "backend-url": "後端地址",
     "api-secret": "API 金鑰",
-    "enter-backend-api-secret-optional": "輸入後端 API_SECRET（可選）",
+    "enter-backend-api-secret-optional": "輸入後端存取金鑰（選填）",
     "test-connection": "測試連接",
-    "the-backend-url-is-shared-with-the-login-screen": "後端位址與登入頁「已有後端資料」使用相同設定：修改後點擊\"測試連線\"重新探測並記住，留空則自動探測（優先記住的位址，否則目前網站）。如果後端設定了 API_SECRET 環境變量，在下方輸入相同的值，未設定則留空。",
+    "the-backend-url-is-shared-with-the-login-screen": "與登入畫面共用相同的後端網址。修改後點擊「測試連線」即可儲存；留空則自動偵測。",
     "sync-to-backend": "同步到後端",
     "upload-local-data-to-backend": "將本機資料上傳到後端",
     "syncing": "同步中…",
@@ -740,7 +750,9 @@
     "release-information": "Release 發布訊息",
     "ai-service-configurations": "AI 服務配置",
     "webdav-configurations": "WebDAV 配置",
-    "category-visibility-settings": "分類顯示設定"
+    "category-visibility-settings": "分類顯示設定",
+    "technical-details": "技術細節與說明",
+    "api-secret-env-note": "若後端伺服器已設定環境變數 API_SECRET，請於上方的 API 金鑰欄位填入相同數值；未設定則留空即可。"
   },
   "backupPanel": {
     "backup-restore": "備份與復原",
@@ -768,7 +780,8 @@
     "select-backup-snapshot-description": "選擇要還原的 WebDAV 快照。還原操作將會取代您目前的本機資料。",
     "backup-snapshots-list": "備份快照清單",
     "cancel": "關閉",
-    "restore-selected": "還原所選快照"
+    "restore-selected": "還原所選快照",
+    "webdav-cloud-snapshots": "WebDAV 雲端快照"
   },
   "categoryPanel": {
     "delete-custom-category": "確定要刪除這個自訂分類嗎？",
@@ -823,7 +836,8 @@
     "move-to-bottom": "置底",
     "edit": "編輯",
     "hide": "隱藏",
-    "hidden-default-categories": "隱藏的預設分類"
+    "hidden-default-categories": "隱藏的預設分類",
+    "push-to-github-lists-link": "推送到 GitHub 清單"
   },
   "dataManagementPanel": {
     "repositories": "倉儲資料",
@@ -1118,8 +1132,8 @@
     "enable-mcp-service": "啟用 MCP 服務",
     "status": "狀態",
     "refresh": "重新整理",
-    "vector-search-not-configured-gsm-vector-search-w": "向量搜尋未配置：Agent 不會看到 gsm_vector_search 工具。可在「向量搜尋」中配置。",
-    "vector-search-enabled-gsm-vector-search-is-liste": "向量搜尋已啟用，將暴露 gsm_vector_search。",
+    "vector-search-not-configured-gsm-vector-search-w": "尚未設定語意向量搜尋，AI 助手目前僅能使用標準關鍵字搜尋。請至「向量搜尋」頁面進行設定。",
+    "vector-search-enabled-gsm-vector-search-is-liste": "語意向量搜尋已啟用，已連線的 AI 助手可直接使用。",
     "local-listen": "本地監聽",
     "host": "主機",
     "port": "連接埠",
@@ -1142,8 +1156,10 @@
     "copy-sse-json": "複製 SSE JSON",
     "read-only-tools-gsm-status-gsm-search-repos-gsm": "只讀工具：gsm_status / gsm_search_repos / gsm_get_repo / gsm_list_categories / gsm_list_repos_by_category / gsm_stats",
     "optional-gsm-vector-search-when-vector-search-is": "可選：gsm_vector_search（需已配置向量搜尋）",
-    "prefer-streamable-http-json-above-if-the-client": "優先使用 Streamable HTTP（上面 JSON）。若用戶端只支援舊版 SSE，請用下方 SSE URL：GET 開啟流後 POST 到 messages。",
-    "status-with-value": "狀態: {{status}}"
+    "prefer-streamable-http-json-above-if-the-client": "大多數用戶端建議優先使用上方的預設設定；僅在用戶端不支援 Streamable HTTP 時，才改用下方的舊版 SSE 設定。",
+    "status-with-value": "狀態: {{status}}",
+    "protocol-and-tool-reference": "通訊協定與工具參考",
+    "sse-protocol-note": "舊版 SSE 傳輸會先以 GET 開啟事件串流，再透過 POST 將用戶端請求送往 messages 端點。"
   },
   "menuManagementPanel": {
     "menu-management": "選單管理",
@@ -1491,7 +1507,7 @@
     "high-precision-slower": "🎯 精度高，速度較慢",
     "readme-max-characters": "README 截取字元數",
     "embedding-batch-size": "Embedding 批次大小",
-    "embedding-batch-size-hint": "每個 embedding 請求包含的倉庫數。遇到 429 限流時調小。",
+    "embedding-batch-size-hint": "每次請求處理的儲存庫數量。若服務商回報速率限制錯誤，請調低此數值。",
     "embedding-concurrency": "Embedding 並發數",
     "embedding-concurrency-hint": "同時送出的請求數。除非服務商允許，否則保持 1。",
     "recommended-4000-8000-longer-higher-precision-bu": "建議 4000-8000，越長精度越高但索引越慢",
@@ -1510,12 +1526,12 @@
     "search-parameters": "搜尋參數",
     "similarity-threshold": "相似度閾值",
     "higher-stricter-fewer-but-more-precise-results-l": "越高越嚴格，結果越少但更精確；越低越寬鬆，召回更多但可能有噪音",
-    "results-count-top-k": "傳回結果數 (Top K)",
-    "max-results-from-vector-search-more-wider-recall": "向量檢索傳回的最大結果數，越多召回越廣但 LLM 重新排序成本越高",
-    "hyde-query-preprocessing": "HyDE 查詢預處理",
-    "ai-generates-ideal-repo-description-before-searc": "讓 AI 產生理想倉庫描述再搜索，提升短查詢和中文查詢的召回率",
-    "llm-semantic-reranking": "LLM 語意重新排序",
-    "llm-reranks-vector-results-by-semantic-relevance": "用 LLM 對向量搜尋結果做語意排序，顯著提升排序質量",
+    "results-count-top-k": "最大結果數量",
+    "max-results-from-vector-search-more-wider-recall": "每次搜尋最多傳回的儲存庫數量。數值越高可找到更多相符項目，但耗時稍長。",
+    "hyde-query-preprocessing": "使用 AI 擴展簡短查詢",
+    "ai-generates-ideal-repo-description-before-searc": "搜尋前先將簡短或非英文查詢改寫成更完整的描述，以提升搜尋召回率。",
+    "llm-semantic-reranking": "使用 AI 優化結果排序",
+    "llm-reranks-vector-results-by-semantic-relevance": "使用目前的 AI 模型依相關性重新排列搜尋結果，讓最相符的儲存庫優先顯示。",
     "save-search-parameters": "儲存搜尋參數",
     "delete-index": "刪除索引",
     "if-you-changed-the-embedding-model-different-dim": "如果更換了 Embedding 模型（維度不同），則需要刪除舊索引後重新建立。",
@@ -1561,7 +1577,8 @@
     "unsaved-changes": "有尚未儲存的變更",
     "all-changes-saved": "所有變更皆已儲存",
     "discard-changes": "捨棄變更",
-    "save-changes": "儲存變更"
+    "save-changes": "儲存變更",
+    "advanced-indexing-and-search": "進階索引與搜尋參數"
   },
   "webDAVPanel": {
     "webdav-configuration": "WebDAV配置",
