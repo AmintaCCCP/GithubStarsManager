@@ -108,33 +108,47 @@ function inspectPluginSource(sourceDirectory) {
   return { resolvedSource, manifest };
 }
 
-function copyPluginPackage(sourceDirectory, targetDirectory) {
+async function pathExists(targetPath) {
+  try {
+    await fs.promises.lstat(targetPath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function copyPluginPackage(sourceDirectory, targetDirectory) {
   let fileCount = 0;
   let totalBytes = 0;
 
-  function copyDirectory(source, target) {
-    fs.mkdirSync(target, { recursive: true });
-    for (const entry of fs.readdirSync(source, { withFileTypes: true })) {
+  async function copyDirectory(source, target) {
+    await fs.promises.mkdir(target, { recursive: true });
+    const entries = await fs.promises.readdir(source, { withFileTypes: true });
+    for (const entry of entries) {
       const sourcePath = path.join(source, entry.name);
       const targetPath = path.join(target, entry.name);
       if (entry.isSymbolicLink()) {
         throw Object.assign(new Error('Plugin packages cannot contain symbolic links'), { code: 'PLUGIN_PACKAGE_SYMLINK' });
       }
       if (entry.isDirectory()) {
-        copyDirectory(sourcePath, targetPath);
+        await copyDirectory(sourcePath, targetPath);
         continue;
       }
       if (!entry.isFile()) continue;
+      const stat = await fs.promises.lstat(sourcePath);
+      if (stat.isSymbolicLink()) {
+        throw Object.assign(new Error('Plugin packages cannot contain symbolic links'), { code: 'PLUGIN_PACKAGE_SYMLINK' });
+      }
       fileCount += 1;
-      totalBytes += fs.statSync(sourcePath).size;
+      totalBytes += stat.size;
       if (fileCount > MAX_PLUGIN_PACKAGE_FILES || totalBytes > MAX_PLUGIN_PACKAGE_BYTES) {
         throw Object.assign(new Error('Plugin package exceeds the installation limits'), { code: 'PLUGIN_PACKAGE_TOO_LARGE' });
       }
-      fs.copyFileSync(sourcePath, targetPath, fs.constants.COPYFILE_EXCL);
+      await fs.promises.copyFile(sourcePath, targetPath, fs.constants.COPYFILE_EXCL);
     }
   }
 
-  copyDirectory(sourceDirectory, targetDirectory);
+  await copyDirectory(sourceDirectory, targetDirectory);
 }
 
 function createPluginManager({
@@ -509,7 +523,7 @@ function createPluginManager({
         }),
       };
     },
-    installFromDirectory(sourceDirectory) {
+    async installFromDirectory(sourceDirectory) {
       if (typeof sourceDirectory !== 'string' || sourceDirectory.trim() === '') {
         return { success: false, error: { code: 'PLUGIN_INSTALL_SOURCE_INVALID', message: 'Plugin source directory is invalid' } };
       }
@@ -520,25 +534,25 @@ function createPluginManager({
         return { success: false, error: safeError(error, 'PLUGIN_INSTALL_SOURCE_INVALID') };
       }
       const targetDirectory = path.join(resolvedRoot, inspected.manifest.id);
-      if (fs.existsSync(targetDirectory)) {
+      if (await pathExists(targetDirectory)) {
         return { success: false, error: { code: 'PLUGIN_ALREADY_INSTALLED', message: 'Plugin is already installed' } };
       }
-      fs.mkdirSync(resolvedRoot, { recursive: true });
+      await fs.promises.mkdir(resolvedRoot, { recursive: true });
       const temporaryDirectory = path.join(
         resolvedRoot,
         `.installing-${inspected.manifest.id}-${process.pid}-${Date.now()}`
       );
       try {
-        copyPluginPackage(inspected.resolvedSource, temporaryDirectory);
+        await copyPluginPackage(inspected.resolvedSource, temporaryDirectory);
         const copied = inspectPluginSource(temporaryDirectory);
         if (copied.manifest.id !== inspected.manifest.id) {
           throw Object.assign(new Error('Plugin manifest changed during installation'), { code: 'PLUGIN_INSTALL_CHANGED' });
         }
-        fs.renameSync(temporaryDirectory, targetDirectory);
+        await fs.promises.rename(temporaryDirectory, targetDirectory);
         invalidateScanCache();
         return { success: true, pluginId: inspected.manifest.id };
       } catch (error) {
-        try { fs.rmSync(temporaryDirectory, { recursive: true, force: true }); } catch { /* best-effort cleanup */ }
+        try { await fs.promises.rm(temporaryDirectory, { recursive: true, force: true }); } catch { /* best-effort cleanup */ }
         return { success: false, error: safeError(error, 'PLUGIN_INSTALL_FAILED') };
       }
     },
@@ -564,7 +578,7 @@ function createPluginManager({
       const pluginId = inspected.manifest.id;
       return runLifecycle(pluginId, async () => {
         const existing = (scanCache || scan()).plugins.find((plugin) => plugin.manifest.id === pluginId);
-        if (!existing) return this.installFromDirectory(sourceDirectory);
+        if (!existing) return await this.installFromDirectory(sourceDirectory);
 
         const previousState = stateFor(pluginId);
         const wasEnabled = previousState.enabled === true;
@@ -582,14 +596,14 @@ function createPluginManager({
           }
           await flushAndEvictStorage(pluginId);
           await flushAndEvictLogger(pluginId);
-          fs.renameSync(previousDirectory, backupDirectory);
+          await fs.promises.rename(previousDirectory, backupDirectory);
           invalidateScanCache();
-          const installed = this.installFromDirectory(sourceDirectory);
+          const installed = await this.installFromDirectory(sourceDirectory);
 
           if (!installed.success) {
             // 回滚：清掉可能存在的半成品目录，把旧版本原样挪回来并恢复状态。
-            try { fs.rmSync(path.join(resolvedRoot, pluginId), { recursive: true, force: true }); } catch { /* best-effort cleanup */ }
-            fs.renameSync(backupDirectory, previousDirectory);
+            try { await fs.promises.rm(path.join(resolvedRoot, pluginId), { recursive: true, force: true }); } catch { /* best-effort cleanup */ }
+            await fs.promises.rename(backupDirectory, previousDirectory);
             invalidateScanCache();
             state.plugins[pluginId] = { ...previousState };
             saveState();
@@ -605,7 +619,7 @@ function createPluginManager({
             }
             return installed;
           }
-          try { fs.rmSync(backupDirectory, { recursive: true, force: true }); } catch { /* best-effort cleanup */ }
+          try { await fs.promises.rm(backupDirectory, { recursive: true, force: true }); } catch { /* best-effort cleanup */ }
           invalidateScanCache();
           const permissionsUnchanged = samePermissions(inspected.manifest.permissions, previousState.grantedPermissions);
           if (wasEnabled && permissionsUnchanged) {
@@ -637,12 +651,12 @@ function createPluginManager({
             keptEnabled: false,
           };
         } catch (error) {
-          // installFromDirectory 若在 rename/commit 前同步抛错（如 mkdirSync 失败），
+          // installFromDirectory 若在 rename/commit 前抛错（如 mkdir 失败），
           // 内部分支不会执行：这里兜底把备份目录挪回原位；原先启用中的插件还要把
           // 运行时拉回来，否则状态位启用但实际没有 Worker。
           try {
-            if (fs.existsSync(backupDirectory) && !fs.existsSync(previousDirectory)) {
-              fs.renameSync(backupDirectory, previousDirectory);
+            if (await pathExists(backupDirectory) && !(await pathExists(previousDirectory))) {
+              await fs.promises.rename(backupDirectory, previousDirectory);
               invalidateScanCache();
               state.plugins[pluginId] = { ...previousState };
               saveState();
@@ -799,15 +813,15 @@ function createPluginManager({
 
       const pluginDirectory = path.join(resolvedRoot, plugin.directoryName);
       try {
-        const rootRealPath = fs.realpathSync(resolvedRoot);
-        const pluginRealPath = fs.realpathSync(pluginDirectory);
+        const rootRealPath = await fs.promises.realpath(resolvedRoot);
+        const pluginRealPath = await fs.promises.realpath(pluginDirectory);
         if (!isInside(rootRealPath, pluginRealPath)) {
           return {
             success: false,
             error: { code: 'PLUGIN_DIRECTORY_OUTSIDE_ROOT', message: 'Plugin directory is outside the plugin root' },
           };
         }
-        fs.rmSync(pluginDirectory, { recursive: true, force: false });
+        await fs.promises.rm(pluginDirectory, { recursive: true, force: false });
         delete state.plugins[pluginId];
         saveState();
         invalidateScanCache();
