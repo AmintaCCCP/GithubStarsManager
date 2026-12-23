@@ -46,5 +46,19 @@
     "description-incomplete": "目前的 AI 服務設定不完整，請前往設定檢查端點網址、API 金鑰與模型名稱。",
     "not-now": "暫不設定",
     "setup-hint": "AI 設定為選用項目，點擊了解設定"
+  },
+  "githubStatus": {
+    "source-stars": "星號儲存庫",
+    "source-gists": "Gist",
+    "source-releases": "發行版本",
+    "source-forks": "Fork 儲存庫",
+    "source-general": "GitHub 資料",
+    "rate-limit-waiting": "同步{{source}}時達到 GitHub API 速率限制（剩餘 {{remaining}} 次），將在 {{countdown}} 後重試…",
+    "cancel-sync": "中止同步",
+    "cancel": "中止",
+    "token-expired-banner": "您的 GitHub 權杖無效或已過期（HTTP 401）。請前往設定更新權杖以恢復同步。",
+    "token-expired-toast": "GitHub 權杖無效或已過期，請在設定中更新權杖。",
+    "rate-limit-exceeded-toast": "已達到 GitHub API 速率限制，請稍後再試。",
+    "update-token": "更新權杖"
   }
 }

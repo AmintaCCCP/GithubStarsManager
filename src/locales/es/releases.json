@@ -339,10 +339,10 @@
   "forkBatchSync": {
     "toolbar-button": "Sincronización segura",
     "title": "Sincronización segura por lotes",
-    "safety-notice": "Solo se muestran forks con avance rápido estricto (detrás del origen, 0 delante, no archivados y con origen intacto). Usa únicamente merge-upstream sin forzar.",
+    "safety-notice": "Solo se muestran los forks atrasados respecto al repositorio original sin commits locales en conflicto. Tus propios cambios nunca se sobrescribirán.",
     "excluded-notice_one": "Se excluyó {{count}} fork (divergente, actualizado, sin origen, archivado, con error o pendiente).",
     "excluded-notice_other": "Se excluyeron {{count}} forks (divergentes, actualizados, sin origen, archivados, con error o pendientes).",
-    "no-eligible-forks": "No hay forks elegibles para la sincronización segura por lotes.",
+    "no-eligible-forks": "No hay forks aptos para la sincronización segura por lotes en este momento.",
     "select-clean": "Solo sin riesgos",
     "select-all": "Seleccionar todo",
     "clear-selection": "Limpiar",
@@ -363,6 +363,8 @@
     "summary-conflict_one": "{{count}} conflicto",
     "summary-conflict_other": "{{count}} conflictos",
     "summary-failed": "{{count}} fallidos",
-    "summary-cancelled": "{{count}} cancelados"
+    "summary-cancelled": "{{count}} cancelados",
+    "how-safe-sync-works": "Cómo funciona la sincronización segura",
+    "technical-explanation": "Solo son aptos los forks estrictamente avanzables mediante fast-forward (atrasados respecto al original, 0 commits por delante, sin archivar y con repositorio padre intacto). La sincronización usa únicamente la API no forzada merge-upstream de GitHub."
   }
 }

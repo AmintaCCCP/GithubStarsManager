@@ -244,30 +244,16 @@ describe('GitHub proxy routes', () => {
     expect(options.headers.Authorization).toBe('Bearer github-token');
   });
 
-  it('forwards body.query_params through the dedicated users search route', async () => {
-    const app = createTestApp();
-
-    await request(app)
-      .post('/api/proxy/github/search/users')
-      .send({ query_params: { q: 'octocat', per_page: '10' } })
-      .expect(200, { ok: true });
-
-    expect(proxyRequestMock).toHaveBeenCalledOnce();
-    expect(proxyRequestMock.mock.calls[0][0].url).toBe(
-      'https://api.github.com/search/users?q=octocat&per_page=10',
-    );
-  });
-
   it('merges URL query parameters with body.query_params, preferring the body', async () => {
     const app = createTestApp();
 
     await request(app)
-      .post('/api/proxy/github/search/users?q=octocat&per_page=5')
-      .send({ query_params: { q: 'hubot', sort: 'repositories' } })
+      .post('/api/proxy/github/search/repositories?q=octocat&per_page=5')
+      .send({ query_params: { q: 'hubot', sort: 'stars' } })
       .expect(200, { ok: true });
 
     expect(proxyRequestMock.mock.calls[0][0].url).toBe(
-      'https://api.github.com/search/users?q=hubot&per_page=5&sort=repositories',
+      'https://api.github.com/search/repositories?q=hubot&per_page=5&sort=stars',
     );
   });
 

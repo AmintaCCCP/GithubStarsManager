@@ -339,10 +339,10 @@
   "forkBatchSync": {
     "toolbar-button": "Sincronização em lote segura",
     "title": "Sincronização em lote segura",
-    "safety-notice": "Apenas forks com avanço rápido estrito (atrás do upstream, 0 à frente, não arquivados e com origem intacta) são listados. Usa apenas merge-upstream sem forçar.",
+    "safety-notice": "Apenas forks atrasados em relação ao upstream e sem commits locais conflitantes são listados. Suas próprias alterações nunca serão sobrescritas.",
     "excluded-notice_one": "{{count}} fork excluído (divergente, atualizado, desvinculado, arquivado, com falha ou não verificado).",
     "excluded-notice_other": "{{count}} forks excluídos (divergentes, atualizados, desvinculados, arquivados, com falha ou não verificados).",
-    "no-eligible-forks": "Nenhum fork elegível para sincronização em lote segura.",
+    "no-eligible-forks": "Nenhum fork está elegível para sincronização segura em lote no momento.",
     "select-clean": "Selecionar sem risco",
     "select-all": "Selecionar tudo",
     "clear-selection": "Limpar",
@@ -363,6 +363,8 @@
     "summary-conflict_one": "{{count}} conflito",
     "summary-conflict_other": "{{count}} conflitos",
     "summary-failed": "{{count}} falhas",
-    "summary-cancelled": "{{count}} cancelados"
+    "summary-cancelled": "{{count}} cancelados",
+    "how-safe-sync-works": "Como funciona a sincronização segura",
+    "technical-explanation": "Apenas forks estritamente elegíveis para fast-forward (atrasados em relação ao upstream, 0 commits à frente, não arquivados e com repositório pai intacto) são incluídos. A sincronização usa apenas a API merge-upstream sem força do GitHub."
   }
 }

@@ -162,7 +162,8 @@
     "name-icon": "Name/Symbol",
     "all": "alle",
     "editing-default-category-will-override-original": "Durch Bearbeiten der Standardkategorien werden die ursprünglichen Einstellungen überschrieben und können jederzeit wiederhergestellt werden.",
-    "save": "speichern"
+    "save": "speichern",
+    "this-default-category-has-been-modified-prefix": "Diese Standardkategorie wurde geändert. Original:"
   },
   "categorySidebar": {
     "delete-category-confirmation": "Kategoriebestätigung löschen",
@@ -194,7 +195,8 @@
     "needs-review": "Zu prüfen",
     "synced": "Synchronisiert",
     "repository-count_one": "{{count}} Repository",
-    "repository-count_other": "{{count}} Repositories"
+    "repository-count_other": "{{count}} Repositories",
+    "category-actions": "Aktionen für {{name}}"
   },
   "codeSearchView": {
     "show-less": "schließen",
@@ -210,7 +212,7 @@
     "match-mode": "Übereinstimmungsmuster",
     "fuzzy": "Vage",
     "whole-word": "Genaues ganzes Wort",
-    "regexp-re2": "Regulär (RE2)",
+    "regexp-re2": "Regulärer Ausdruck",
     "match-case": "Groß- und Kleinschreibung beachten",
     "starred-only": "Zeige nur meine Lieblingslager",
     "filters": "Filter",
@@ -233,7 +235,8 @@
     "loading-more": "Mehr laden…",
     "load-more-v1-v2": "Mehr laden ({{v1}}/{{v2}} geladen)",
     "rate-limited": "Aktuelles Limit für Codesuche auslösen (429), bitte versuchen Sie es später noch einmal",
-    "search-failed": "Die Suche ist fehlgeschlagen. Bitte versuchen Sie es erneut"
+    "search-failed": "Die Suche ist fehlgeschlagen. Bitte versuchen Sie es erneut",
+    "regexp-syntax-hint": "Verwendet die RE2-Syntax für reguläre Ausdrücke"
   },
   "header": {
     "menu": "Speisekarte",
@@ -478,7 +481,14 @@
     "back-to-view": "Zurück zu {{view}}",
     "save-and-leave": "Speichern und verlassen",
     "unsaved-changes-in": "Ungespeicherte Änderungen in {{tab}}",
-    "unsaved-changes-switch-message": "Auf diesem Tab gibt es ungespeicherte Änderungen. Speichern oder verwerfen Sie sie vor dem Wechsel zu {{target}}."
+    "unsaved-changes-switch-message": "Auf diesem Tab gibt es ungespeicherte Änderungen. Speichern oder verwerfen Sie sie vor dem Wechsel zu {{target}}.",
+    "section-primary": "Einstellungen",
+    "section-advanced": "Erweitert",
+    "sync-backup": "Synchronisierung & Backup",
+    "github-sync": "GitHub-Synchronisierung",
+    "backup-export": "Sicherung & Export",
+    "storage-cleanup": "Speicher & Bereinigung",
+    "webdav-backend": "WebDAV & Server-Backend"
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "Anzeigen",
@@ -711,23 +721,23 @@
     "auto": "intelligent",
     "use-backend-when-available-otherwise-this-device": "Wenn ein Backend vorhanden ist, verwenden Sie das Backend. Wenn kein Backend vorhanden ist, verwenden Sie das lokale Netzwerk.",
     "prefer-backend": "Priorisieren Sie das Backend",
-    "backend-proxied-request-families-prefer-the-back": "Anforderungsfamilien, die Back-End-Proxys unterstützen, werden ausgehend über den Back-End-Server priorisiert.",
+    "backend-proxied-request-families-prefer-the-back": "Unterstützte Anfragen bevorzugt über Ihren Backend-Server senden",
     "browser-direct": "Direkte Browserverbindung",
-    "skip-backend-proxying-and-use-this-device-networ": "Überspringen Sie den Backend-Proxy und wechseln Sie zum aktuellen Gerätenetzwerk",
+    "skip-backend-proxying-and-use-this-device-networ": "Direkt von diesem Gerät ohne Backend-Server verbinden",
     "connected": "Verbunden",
     "checking": "Überprüfung…",
     "not-connected": "Nicht verbunden",
     "backend-server": "Backend-Server",
     "connection-ok": "Die Verbindung ist normal",
     "network-request-routing": "Weiterleitung von Netzwerkanforderungen",
-    "choose-where-backend-proxied-github-release-requ": "Wählen Sie aus, wo GitHub-/Release-Anfragen mit Unterstützung für Backend-Proxys gestellt werden. Dieses Element betrifft nur dieses Gerät und ist nicht am Backend und der automatischen Synchronisierung beteiligt.",
+    "choose-where-backend-proxied-github-release-requ": "Wählen Sie, ob GitHub- und Release-Anfragen über Ihren Backend-Server oder direkt von diesem Gerät gesendet werden. Diese Einstellung gilt nur für dieses Gerät und wird nicht synchronisiert.",
     "the-backend-is-unreachable-right-now-so-auto-pre": "Derzeit ist das Backend nicht erreichbar, „Smart/Backend priorisieren“ und „Browser-Direktverbindung“ haben die gleiche tatsächliche Wirkung (beide werden vom Netzwerk dieses Geräts gesendet), und der Wechsel ändert den Status Quo nicht.",
     "tip-pick-browser-direct-when-the-server-e-g-a-ma": "Tipp: Wählen Sie „Browser-Direktverbindung“, wenn der Server (z. B. ein inländischer VPS) nicht auf GitHub zugreifen kann. Der Download-Verkehr von aria2 wird von der Maschine gesendet, auf der sich der aria2-Prozess befindet, und hat nichts mit dieser Einstellung zu tun. Das direkte Herunterladen authentifizierter großer Assets aus dem Browser belegt den Speicher der Registerkartenseite.",
     "backend-url": "Backend-Adresse",
     "api-secret": "API-Schlüssel",
-    "enter-backend-api-secret-optional": "Geben Sie Backend API_SECRET ein (optional)",
+    "enter-backend-api-secret-optional": "Backend-Geheimnis eingeben (optional)",
     "test-connection": "Testverbindung",
-    "the-backend-url-is-shared-with-the-login-screen": "Die Backend-Adresse verwendet dieselbe Konfiguration wie die „Vorhandenen Backend-Daten“ auf der Anmeldeseite: Klicken Sie nach der Änderung auf „Verbindung testen“, um sie erneut zu erkennen und zu speichern. Wenn Sie das Feld leer lassen, wird es automatisch erkannt (die gespeicherte Adresse erhält Vorrang, andernfalls die aktuelle Site). Wenn für das Backend die Umgebungsvariable API_SECRET festgelegt ist, geben Sie unten denselben Wert ein oder lassen Sie das Feld leer, wenn es nicht festgelegt ist.",
+    "the-backend-url-is-shared-with-the-login-screen": "Wird mit dem Anmeldebildschirm geteilt. Bearbeiten Sie die URL und klicken Sie auf „Verbindung testen“, um sie zu speichern, oder lassen Sie das Feld zur automatischen Erkennung leer.",
     "sync-to-backend": "Mit Backend synchronisieren",
     "upload-local-data-to-backend": "Laden Sie lokale Daten in das Backend hoch",
     "syncing": "Synchronisierung...",
@@ -740,7 +750,9 @@
     "ai-service-configurations": "KI-Dienstkonfiguration",
     "webdav-configurations": "WebDAV-Konfiguration",
     "category-visibility-settings": "Anzeigeeinstellungen für Kategorien",
-    "version": "Version"
+    "version": "Version",
+    "technical-details": "Technische Details",
+    "api-secret-env-note": "Wenn Ihr Backend-Server die Umgebungsvariable API_SECRET setzt, tragen Sie denselben Wert oben im Feld „API-Geheimnis“ ein. Lassen Sie es andernfalls leer."
   },
   "backupPanel": {
     "backup-restore": "Sicherung und Wiederherstellung",
@@ -768,7 +780,8 @@
     "select-backup-snapshot-description": "Wählen Sie einen WebDAV-Schnappschuss zur Wiederherstellung. Dadurch werden Ihre aktuellen lokalen Daten ersetzt.",
     "backup-snapshots-list": "Sicherungsschnappschüsse",
     "cancel": "Abbrechen",
-    "restore-selected": "Auswahl wiederherstellen"
+    "restore-selected": "Auswahl wiederherstellen",
+    "webdav-cloud-snapshots": "WebDAV-Cloud-Schnappschüsse"
   },
   "categoryPanel": {
     "delete-custom-category": "Möchten Sie diese benutzerdefinierte Kategorie wirklich löschen?",
@@ -823,7 +836,8 @@
     "move-to-bottom": "unten",
     "edit": "bearbeiten",
     "hide": "verstecken",
-    "hidden-default-categories": "Versteckte Standardkategorien"
+    "hidden-default-categories": "Versteckte Standardkategorien",
+    "push-to-github-lists-link": "An GitHub-Listen senden"
   },
   "dataManagementPanel": {
     "repositories": "Lagerdaten",
@@ -1118,8 +1132,8 @@
     "enable-mcp-service": "Aktivieren Sie den MCP-Dienst",
     "status": "Zustand",
     "refresh": "auffrischen",
-    "vector-search-not-configured-gsm-vector-search-w": "Vektorsuche nicht konfiguriert: Der Agent sieht das Tool gsm_vector_search nicht. Kann in „Vektorsuche“ konfiguriert werden.",
-    "vector-search-enabled-gsm-vector-search-is-liste": "Die Vektorsuche ist aktiviert, gsm_vector_search wird angezeigt.",
+    "vector-search-not-configured-gsm-vector-search-w": "Die semantische Vektorsuche ist noch nicht konfiguriert, daher können KI-Agenten nur die normale Stichwortsuche nutzen. Konfigurieren Sie sie unter „Vektorsuche“.",
+    "vector-search-enabled-gsm-vector-search-is-liste": "Die semantische Vektorsuche ist aktiviert und steht verbundenen KI-Agenten zur Verfügung.",
     "local-listen": "Lokale Überwachung",
     "host": "Gastgeber",
     "port": "Hafen",
@@ -1142,8 +1156,10 @@
     "copy-sse-json": "Kopieren Sie SSE JSON",
     "read-only-tools-gsm-status-gsm-search-repos-gsm": "Schreibgeschützte Tools: gsm_status/gsm_search_repos/gsm_get_repo/gsm_list_categories/gsm_list_repos_by_category/gsm_stats",
     "optional-gsm-vector-search-when-vector-search-is": "Optional: gsm_vector_search (Vektorsuche muss konfiguriert sein)",
-    "prefer-streamable-http-json-above-if-the-client": "Bevorzugen Sie Streamable HTTP (JSON oben). Wenn der Client nur die alte Version von SSE unterstützt, verwenden Sie die folgende SSE-URL: GET, um den Stream zu öffnen, und dann POST an Nachrichten.",
-    "status-with-value": "Status: {{status}}"
+    "prefer-streamable-http-json-above-if-the-client": "Verwenden Sie für die meisten Clients die primäre Konfiguration oben. Nutzen Sie die ältere SSE-Konfiguration unten nur, wenn Ihr Client kein Streamable HTTP unterstützt.",
+    "status-with-value": "Status: {{status}}",
+    "protocol-and-tool-reference": "Protokoll- & Werkzeugreferenz",
+    "sse-protocol-note": "Der ältere SSE-Transport öffnet einen Ereignisstream per GET und sendet Client-Anfragen per POST an den messages-Endpunkt."
   },
   "menuManagementPanel": {
     "menu-management": "Menüverwaltung",
@@ -1491,7 +1507,7 @@
     "high-precision-slower": "🎯 Hohe Genauigkeit, langsame Geschwindigkeit",
     "readme-max-characters": "README fängt die Anzahl der Zeichen ab",
     "embedding-batch-size": "Embedding-Batchgröße",
-    "embedding-batch-size-hint": "Repositories pro Embedding-Anfrage. Bei 429 verringern.",
+    "embedding-batch-size-hint": "Anzahl der pro Anfrage verarbeiteten Repositories. Verringern Sie diesen Wert bei Ratenbegrenzungsfehlern Ihres Anbieters.",
     "embedding-concurrency": "Embedding-Parallelität",
     "embedding-concurrency-hint": "Gleichzeitige Embedding-Anfragen. Bei Unsicherheit 1 lassen.",
     "recommended-4000-8000-longer-higher-precision-bu": "Empfohlen: 4000-8000. Je länger der Wert, desto höher die Genauigkeit, aber desto langsamer der Index.",
@@ -1510,12 +1526,12 @@
     "search-parameters": "Suchparameter",
     "similarity-threshold": "Ähnlichkeitsschwelle",
     "higher-stricter-fewer-but-more-precise-results-l": "Höher ist strenger, mit weniger Ergebnissen, aber präziser; niedriger ist entspannter, mit mehr Rückrufen, aber möglicherweise laut",
-    "results-count-top-k": "Anzahl der zurückgegebenen Ergebnisse (Top K)",
-    "max-results-from-vector-search-more-wider-recall": "Die maximale Anzahl der vom Vektorabruf zurückgegebenen Ergebnisse. Je mehr Ergebnisse vorhanden sind, desto umfassender ist der Rückruf, aber desto höher sind auch die LLM-Nachbestellungskosten.",
-    "hyde-query-preprocessing": "HyDE-Abfragevorverarbeitung",
-    "ai-generates-ideal-repo-description-before-searc": "Lassen Sie die KI die ideale Lagerbeschreibung generieren und dann suchen, um die Rückrufrate von Kurzanfragen und chinesischen Anfragen zu verbessern.",
-    "llm-semantic-reranking": "Semantische Neuordnung des LLM",
-    "llm-reranks-vector-results-by-semantic-relevance": "Verwenden Sie LLM, um Vektorsuchergebnisse semantisch zu sortieren und so die Sortierqualität erheblich zu verbessern",
+    "results-count-top-k": "Maximale Ergebnisse",
+    "max-results-from-vector-search-more-wider-recall": "Maximale Anzahl der pro Suche zurückgegebenen Repositories. Höhere Werte finden mehr Treffer, dauern aber etwas länger.",
+    "hyde-query-preprocessing": "Kurze Suchanfragen mit KI erweitern",
+    "ai-generates-ideal-repo-description-before-searc": "Formuliert kurze oder nicht-englische Suchanfragen vor der Suche zu einer ausführlicheren Beschreibung um, um mehr relevante Treffer zu finden.",
+    "llm-semantic-reranking": "Ergebnisreihenfolge mit KI verbessern",
+    "llm-reranks-vector-results-by-semantic-relevance": "Sortiert Suchergebnisse mit Ihrem KI-Modell nach Relevanz neu, damit die besten Treffer ganz oben stehen.",
     "save-search-parameters": "Suchparameter speichern",
     "delete-index": "Index löschen",
     "if-you-changed-the-embedding-model-different-dim": "Wenn das Einbettungsmodell ersetzt wird (mit anderen Dimensionen), muss der alte Index gelöscht und neu erstellt werden.",
@@ -1561,7 +1577,8 @@
     "unsaved-changes": "Ungespeicherte Änderungen",
     "all-changes-saved": "Alle Änderungen gespeichert",
     "discard-changes": "Verwerfen",
-    "save-changes": "Änderungen speichern"
+    "save-changes": "Änderungen speichern",
+    "advanced-indexing-and-search": "Erweiterte Indexierung & Suche"
   },
   "webDAVPanel": {
     "webdav-configuration": "WebDAV-Konfiguration",

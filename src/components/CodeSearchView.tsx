@@ -384,7 +384,11 @@ export const CodeSearchView: React.FC = () => {
             </div>
             <div className="flex items-center gap-1.5">
               <RadioGroupItem value="regexp" id="grep-mode-regexp" />
-              <Label htmlFor="grep-mode-regexp" className="cursor-pointer text-label font-normal text-secondary">
+              <Label
+                htmlFor="grep-mode-regexp"
+                title={t('codeSearchView.regexp-syntax-hint')}
+                className="cursor-pointer text-label font-normal text-secondary"
+              >
                 {t('codeSearchView.regexp-re2')}
               </Label>
             </div>

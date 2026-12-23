@@ -398,6 +398,16 @@ describeIfDb('SQLite secondary indexes and migration v5', () => {
     expect(mcpRepoReleasesPlan.join('\n')).toContain('SEARCH releases USING INDEX idx_releases_repo_id_published_at');
     expect(mcpRepoReleasesPlan.join('\n')).not.toContain('USE TEMP B-TREE FOR ORDER BY');
 
+    // 10. POST /api/releases/mark-all-read (filtered to unread or NULL rows via MULTI-INDEX OR)
+    const markAllReadPlan = getQueryPlanDetails(
+      db,
+      'UPDATE releases SET is_read = 1 WHERE is_read = 0 OR is_read IS NULL'
+    );
+    const markAllReadPlanText = markAllReadPlan.join('\n');
+    expect(markAllReadPlanText).toContain('MULTI-INDEX OR');
+    expect(markAllReadPlanText).toContain('idx_releases_is_read_published_at');
+    expect(markAllReadPlanText).not.toContain('SCAN releases');
+
     // Rows with NULL published_at must still come last (repo 20 has a NULL release).
     const orderedRows = db
       .prepare('SELECT published_at FROM releases WHERE repo_id = ? ORDER BY published_at DESC, id DESC')

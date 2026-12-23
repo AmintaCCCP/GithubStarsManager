@@ -46,5 +46,19 @@
     "description-incomplete": "В активной конфигурации AI не заполнены обязательные поля. Проверьте адрес API, ключ и модель в Настройках.",
     "not-now": "Не сейчас",
     "setup-hint": "Настройка AI необязательна — нажмите для настройки"
+  },
+  "githubStatus": {
+    "source-stars": "избранных репозиториев",
+    "source-gists": "Gist",
+    "source-releases": "релизов",
+    "source-forks": "форков",
+    "source-general": "данных GitHub",
+    "rate-limit-waiting": "Достигнут лимит запросов GitHub API при синхронизации {{source}} (осталось {{remaining}}). Ожидание {{countdown}} перед повтором…",
+    "cancel-sync": "Отменить синхронизацию",
+    "cancel": "Отмена",
+    "token-expired-banner": "Ваш токен GitHub недействителен или истёк (HTTP 401). Обновите токен в настройках, чтобы возобновить синхронизацию.",
+    "token-expired-toast": "Токен GitHub недействителен или истёк. Пожалуйста, обновите его в настройках.",
+    "rate-limit-exceeded-toast": "Достигнут лимит запросов GitHub API. Подождите немного и повторите попытку.",
+    "update-token": "Обновить токен"
   }
 }

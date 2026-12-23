@@ -39,6 +39,8 @@ interface DataBackupSubPanelProps {
   onImportMerge: () => void;
   onImportReplace: () => void;
   hasMaskedSecrets: (data: ExportData['data']) => boolean;
+  hideOverview?: boolean;
+  hideIncludeKeysToggle?: boolean;
 }
 
 export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
@@ -57,6 +59,8 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
   onImportMerge,
   onImportReplace,
   hasMaskedSecrets,
+  hideOverview = false,
+  hideIncludeKeysToggle = false,
 }) => {
   const language = useAppStore((state) => state.language);
   const importPreviewExportDate = parseValidDate(importPreview.data?.exportDate);
@@ -105,26 +109,28 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
 
   return (
   <SettingsPageStack>
-    <SettingsSection title={t('dataManagementPanel.data-overview')}>
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-        {dataStats.map((stat) => (
-          <SettingsCard key={stat.key} className="flex items-center gap-3 px-3.5 py-3">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-sunken text-tertiary [&_svg]:size-4">
-              {stat.icon}
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-label-sm text-secondary">{stat.label}</p>
-              <p className="text-title font-semibold text-foreground tabular-nums">
-                {stat.count}
-              </p>
-            </div>
-          </SettingsCard>
-        ))}
-      </div>
-    </SettingsSection>
+    {!hideOverview && (
+      <SettingsSection title={t('dataManagementPanel.data-overview')}>
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+          {dataStats.map((stat) => (
+            <SettingsCard key={stat.key} className="flex items-center gap-3 px-3.5 py-3">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-sunken text-tertiary [&_svg]:size-4">
+                {stat.icon}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-label-sm text-secondary">{stat.label}</p>
+                <p className="text-title font-semibold text-foreground tabular-nums">
+                  {stat.count}
+                </p>
+              </div>
+            </SettingsCard>
+          ))}
+        </div>
+      </SettingsSection>
+    )}
 
     <SettingsSection title={t('dataManagementPanel.data-export-import')}>
-      <IncludeKeysToggle t={t} />
+      {!hideIncludeKeysToggle && <IncludeKeysToggle t={t} />}
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <SettingsCard className="flex flex-col p-3.5">

@@ -46,5 +46,19 @@
     "description-incomplete": "有効な AI プロバイダーの必須項目が不足しています。設定でエンドポイント・API キー・モデルを確認してください。",
     "not-now": "今はしない",
     "setup-hint": "AI 設定は任意です — クリックして設定"
+  },
+  "githubStatus": {
+    "source-stars": "スター付きリポジトリ",
+    "source-gists": "Gist",
+    "source-releases": "リリース",
+    "source-forks": "フォーク",
+    "source-general": "GitHub データ",
+    "rate-limit-waiting": "{{source}} の同期中に GitHub API のレート制限に達しました（残り {{remaining}} 回）。{{countdown}} 後に再試行します…",
+    "cancel-sync": "同期をキャンセル",
+    "cancel": "キャンセル",
+    "token-expired-banner": "GitHub トークンが無効または期限切れです（HTTP 401）。同期を再開するには設定でトークンを更新してください。",
+    "token-expired-toast": "GitHub トークンが無効または期限切れです。設定でトークンを更新してください。",
+    "rate-limit-exceeded-toast": "GitHub API のレート制限に達しました。しばらく待ってから再試行してください。",
+    "update-token": "トークンを更新"
   }
 }

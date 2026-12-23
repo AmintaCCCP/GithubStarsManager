@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GistDetailModal } from './GistDetailModal';
 import type { Gist } from '../types';
@@ -94,5 +94,62 @@ describe('GistDetailModal', () => {
     await waitFor(() => {
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
     });
+  });
+
+  it('renders optional workspace actions for owned and starred gists and invokes callbacks', () => {
+    const onAnalyze = vi.fn();
+    const onEdit = vi.fn();
+    const onUnstar = vi.fn();
+    const onDelete = vi.fn();
+    const gistWithContent: Gist = {
+      ...rawGist,
+      starred: true,
+      files: {
+        'notes.ts': {
+          ...rawGist.files['notes.ts'],
+          content: 'export const x = 1;',
+        },
+      },
+    };
+
+    const { rerender } = render(
+      <GistDetailModal
+        gist={gistWithContent}
+        isOpen
+        onClose={vi.fn()}
+        isMine={true}
+        aiConfigStatus={{ isConfigured: true, reason: 'ready', activeConfig: null }}
+        onAnalyze={onAnalyze}
+        onEdit={onEdit}
+        onUnstar={onUnstar}
+        onDelete={onDelete}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'AI analyze' }));
+    expect(onAnalyze).toHaveBeenCalledWith(gistWithContent);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(onEdit).toHaveBeenCalledWith(gistWithContent);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Unstar' }));
+    expect(onUnstar).toHaveBeenCalledWith(gistWithContent);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(onDelete).toHaveBeenCalledWith(gistWithContent);
+
+    rerender(
+      <GistDetailModal
+        gist={gistWithContent}
+        isOpen
+        onClose={vi.fn()}
+        isMine={false}
+        onEdit={onEdit}
+        onDelete={onDelete}
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
   });
 });

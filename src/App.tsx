@@ -28,6 +28,7 @@ import { ListsPushIndicator } from './components/ListsPushIndicator';
 import { BackgroundAIAnalysisIndicator } from './components/BackgroundAIAnalysisIndicator';
 import { FloatingOverlayDock } from './components/FloatingOverlayDock';
 import { aiAnalysisJobController } from './hooks/aiAnalysisJobController';
+import { githubStatusStore } from './hooks/githubStatusStore';
 import type { AppState } from './types';
 import { PluginPageHost } from './components/PluginPageHost';
 import { DeepLinkHost } from './components/DeepLinkHost';
@@ -603,6 +604,7 @@ function App() {
     if (prevAuthSessionIdentityRef.current === authSessionIdentity) return;
     prevAuthSessionIdentityRef.current = authSessionIdentity;
     aiAnalysisJobController.abortAllJobs();
+    githubStatusStore.resetSession();
     scrollOffsetsRef.current = {};
     setSettingsReturnView?.(null);
     setWorkspaceSessionKey((prev) => prev + 1);

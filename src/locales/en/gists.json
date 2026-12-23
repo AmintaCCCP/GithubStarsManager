@@ -54,7 +54,12 @@
     "file-content-required": "File content cannot be empty",
     "failed-to-create-gist": "Failed to create Gist",
     "failed-to-update-gist": "Failed to update Gist",
-    "retry": "Retry"
+    "retry": "Retry",
+    "loading-gist-content": "Loading Gist content…",
+    "failed-to-load-gist": "Failed to load latest Gist content",
+    "synced-latest-notice": "Synced with the latest GitHub revision. Only changed files will be saved.",
+    "file-too-large-readonly": "This file ({{size}}) exceeds the 2 MB editor limit and is locked as read-only. It will remain unchanged when you save.",
+    "file-load-failed-readonly": "Failed to load the full content of this file ({{size}}). It is locked as read-only so saving will not overwrite it."
   },
   "gistView": {
     "library-label": "Gist library",

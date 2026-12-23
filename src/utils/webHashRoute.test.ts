@@ -63,10 +63,12 @@ describe('webHashRoute utilities', () => {
       view: 'settings',
       settingsTab: 'syncData',
     });
-    expect(resolveSettingsTabTarget('webdav')).toEqual({ section: 'syncData', subTab: 'webdav' });
+    expect(resolveSettingsTabTarget('starSync')).toEqual({ section: 'syncData', subTab: 'starSync' });
+    expect(resolveSettingsTabTarget('syncData')).toEqual({ section: 'syncData', subTab: 'starSync' });
     expect(resolveSettingsTabTarget('backup')).toEqual({ section: 'syncData', subTab: 'backup' });
-    expect(resolveSettingsTabTarget('backend')).toEqual({ section: 'syncData', subTab: 'backend' });
     expect(resolveSettingsTabTarget('data')).toEqual({ section: 'syncData', subTab: 'data' });
+    expect(resolveSettingsTabTarget('webdav')).toEqual({ section: 'webdav', subTab: 'webdav' });
+    expect(resolveSettingsTabTarget('backend')).toEqual({ section: 'webdav', subTab: 'backend' });
     expect(resolveSettingsTabTarget('ai')).toEqual({ section: 'aiSearch', subTab: 'ai' });
     expect(resolveSettingsTabTarget('vectorSearch')).toEqual({ section: 'aiSearch', subTab: 'vectorSearch' });
     expect(resolveSettingsTabTarget('category')).toEqual({ section: 'workspace', subTab: 'category' });

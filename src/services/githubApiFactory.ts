@@ -22,6 +22,11 @@ export interface CreateGitHubApiServiceOptions {
    * （与 githubListsApi 的 sticky 直连回退惯例一致）。
    */
   direct?: boolean;
+  /**
+   * Set to false when validating a candidate token so a rejected candidate
+   * does not trigger the global session token-expired banner.
+   */
+  reportAuthStatus?: boolean;
 }
 
 export function createGitHubApiService(
@@ -29,6 +34,10 @@ export function createGitHubApiService(
   options: CreateGitHubApiServiceOptions = {},
 ): GitHubApiService {
   const api = new GitHubApiService(token);
+
+  if (options.reportAuthStatus === false) {
+    api.setReportAuthStatus(false);
+  }
 
   if (!options.direct && shouldAttachBackend()) {
     api.setBackendUrl(backend.backendUrl);
