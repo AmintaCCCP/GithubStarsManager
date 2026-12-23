@@ -162,7 +162,8 @@
     "name-icon": "名前/アイコン",
     "all": "全て",
     "editing-default-category-will-override-original": "デフォルトのカテゴリを編集すると元の設定が上書きされ、いつでも復元できます。",
-    "save": "保存"
+    "save": "保存",
+    "this-default-category-has-been-modified-prefix": "このデフォルトカテゴリは変更されています。元の設定："
   },
   "categorySidebar": {
     "delete-category-confirmation": "カテゴリ削除の確認",
@@ -194,7 +195,8 @@
     "needs-review": "整理待ち",
     "synced": "同期済み",
     "repository-count_one": "{{count}} 件のリポジトリ",
-    "repository-count_other": "{{count}} 件のリポジトリ"
+    "repository-count_other": "{{count}} 件のリポジトリ",
+    "category-actions": "{{name}} の操作"
   },
   "codeSearchView": {
     "show-less": "近い",
@@ -210,7 +212,7 @@
     "match-mode": "一致パターン",
     "fuzzy": "漠然",
     "whole-word": "正確な単語全体",
-    "regexp-re2": "レギュラー(RE2)",
+    "regexp-re2": "正規表現",
     "match-case": "大文字と小文字を区別",
     "starred-only": "お気に入りの倉庫のみを表示します",
     "filters": "フィルター",
@@ -233,7 +235,8 @@
     "loading-more": "さらに読み込み中…",
     "load-more-v1-v2": "もっと読み込む ({{v1}}/{{v2}} 読み込まれました)",
     "rate-limited": "トリガー コード検索の電流制限 (429)。後でもう一度お試しください。",
-    "search-failed": "検索に失敗しました。もう一度お試しください"
+    "search-failed": "検索に失敗しました。もう一度お試しください",
+    "regexp-syntax-hint": "RE2 正規表現構文を使用します"
   },
   "header": {
     "menu": "メニュー",
@@ -478,7 +481,14 @@
     "back-to-view": "{{view}}に戻る",
     "save-and-leave": "保存して移動",
     "unsaved-changes-in": "{{tab}}に未保存の変更があります",
-    "unsaved-changes-switch-message": "このタブには未保存の編集があります。{{target}}に切り替える前に保存または破棄してください。"
+    "unsaved-changes-switch-message": "このタブには未保存の編集があります。{{target}}に切り替える前に保存または破棄してください。",
+    "section-primary": "基本設定",
+    "section-advanced": "詳細設定",
+    "sync-backup": "同期とバックアップ",
+    "github-sync": "GitHub 同期",
+    "backup-export": "バックアップとエクスポート",
+    "storage-cleanup": "ストレージとクリーンアップ",
+    "webdav-backend": "WebDAV とバックエンド"
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "見る",
@@ -711,9 +721,9 @@
     "auto": "知的",
     "use-backend-when-available-otherwise-this-device": "バックエンドがある場合は、バックエンドを使用します。バックエンドがない場合は、ローカル ネットワークを使用します。",
     "prefer-backend": "バックエンドを優先する",
-    "backend-proxied-request-families-prefer-the-back": "バックエンド プロキシをサポートするリクエスト ファミリは、バックエンド サーバーを通じてアウトバウンドに優先されます。",
+    "backend-proxied-request-families-prefer-the-back": "対応リクエストを優先的にバックエンドサーバー経由で送信します",
     "browser-direct": "ブラウザ直接接続",
-    "skip-backend-proxying-and-use-this-device-networ": "バックエンド プロキシをスキップして、現在のデバイス ネットワークに移動します。",
+    "skip-backend-proxying-and-use-this-device-networ": "バックエンドサーバーを使わず、このデバイスから直接接続します",
     "connected": "接続済み",
     "checking": "チェック中…",
     "not-connected": "接続されていません",
@@ -721,14 +731,14 @@
     "connection-ok": "接続は正常です",
     "version": "バージョン",
     "network-request-routing": "ネットワークリクエストルーティング",
-    "choose-where-backend-proxied-github-release-requ": "バックエンド プロキシのサポートを使用して、GitHub/リリース リクエストの送信元を選択します。この項目はこのデバイスにのみ影響し、バックエンドと自動同期には関与しません。",
+    "choose-where-backend-proxied-github-release-requ": "GitHub やリリース取得のリクエストをバックエンドサーバー経由にするか、このデバイスから直接送信するかを選択します。この設定はこのデバイスのみに適用され、同期されません。",
     "the-backend-is-unreachable-right-now-so-auto-pre": "現在、バックエンドに到達できず、「スマート/優先バックエンド」と「ブラウザ直接接続」の実際の効果は同じであり（どちらもこのデバイスのネットワークから送信されます）、切り替えても現状は変わりません。",
     "tip-pick-browser-direct-when-the-server-e-g-a-ma": "ヒント：サーバー（国内VPSなど）がGitHubにアクセスできない場合は「ブラウザ直接接続」を選択してください。 aria2 のダウンロード トラフィックは、aria2 プロセスが配置されているマシンによって送信され、この設定とは関係ありません。認証された大きなアセットをブラウザから直接ダウンロードすると、タブ ページのメモリが占​​有されます。",
     "backend-url": "バックエンドアドレス",
     "api-secret": "APIキー",
-    "enter-backend-api-secret-optional": "バックエンド API_SECRET を入力します (オプション)",
+    "enter-backend-api-secret-optional": "バックエンドシークレットを入力（任意）",
     "test-connection": "テスト接続",
-    "the-backend-url-is-shared-with-the-login-screen": "バックエンド アドレスは、ログイン ページの [既存のバックエンド データ] と同じ構成を使用します。変更後、[接続のテスト] をクリックして再検出して記憶します。空白のままにすると、自動的に検出されます（記憶されているアドレスが優先され、それ以外の場合は現在のサイトが優先されます）。バックエンドに API_SECRET 環境変数が設定されている場合は、以下に同じ値を入力するか、設定されていない場合は空白のままにします。",
+    "the-backend-url-is-shared-with-the-login-screen": "ログイン画面と共有されます。URL を変更して「接続テスト」を押すと保存され、空欄にすると自動検出します。",
     "sync-to-backend": "バックエンドと同期する",
     "upload-local-data-to-backend": "ローカル データをバックエンドにアップロードする",
     "syncing": "同期中...",
@@ -740,7 +750,9 @@
     "release-information": "リリースリリース情報",
     "ai-service-configurations": "AIサービス構成",
     "webdav-configurations": "WebDAV設定",
-    "category-visibility-settings": "カテゴリ表示設定"
+    "category-visibility-settings": "カテゴリ表示設定",
+    "technical-details": "技術的な詳細",
+    "api-secret-env-note": "バックエンドサーバーで環境変数 API_SECRET を設定している場合は、上の API シークレット欄に同じ値を入力してください。未設定の場合は空欄のままで構いません。"
   },
   "backupPanel": {
     "backup-restore": "バックアップとリカバリ",
@@ -768,7 +780,8 @@
     "select-backup-snapshot-description": "復元する WebDAV スナップショットを選択してください。復元すると現在のローカルデータが置き換えられます。",
     "backup-snapshots-list": "バックアップスナップショット一覧",
     "cancel": "キャンセル",
-    "restore-selected": "選択したスナップショットを復元"
+    "restore-selected": "選択したスナップショットを復元",
+    "webdav-cloud-snapshots": "WebDAV クラウドスナップショット"
   },
   "categoryPanel": {
     "delete-custom-category": "このカスタム カテゴリを削除してもよろしいですか?",
@@ -823,7 +836,8 @@
     "move-to-bottom": "底",
     "edit": "編集",
     "hide": "隠れる",
-    "hidden-default-categories": "非表示のデフォルト カテゴリ"
+    "hidden-default-categories": "非表示のデフォルト カテゴリ",
+    "push-to-github-lists-link": "GitHub Lists へ同期"
   },
   "dataManagementPanel": {
     "repositories": "倉庫データ",
@@ -1118,8 +1132,8 @@
     "enable-mcp-service": "MCP サービスを有効にする",
     "status": "州",
     "refresh": "リフレッシュする",
-    "vector-search-not-configured-gsm-vector-search-w": "ベクトル検索が構成されていません: エージェントは gsm_vector_search ツールを認識しません。 「ベクトル検索」で設定できます。",
-    "vector-search-enabled-gsm-vector-search-is-liste": "ベクトル検索が有効になり、gsm_vector_search が公開されます。",
+    "vector-search-not-configured-gsm-vector-search-w": "セマンティックベクトル検索が未設定のため、AI エージェントは通常のキーワード検索のみ利用できます。「ベクトル検索」で設定してください。",
+    "vector-search-enabled-gsm-vector-search-is-liste": "セマンティックベクトル検索が有効になっており、接続中の AI エージェントから利用できます。",
     "local-listen": "ローカル監視",
     "host": "ホスト",
     "port": "ポート",
@@ -1142,8 +1156,10 @@
     "copy-sse-json": "SSE JSON をコピー",
     "read-only-tools-gsm-status-gsm-search-repos-gsm": "読み取り専用ツール: gsm_status/gsm_search_repos/gsm_get_repo/gsm_list_categories/gsm_list_repos_by_category/gsm_stats",
     "optional-gsm-vector-search-when-vector-search-is": "オプション: gsm_vector_search (ベクトル検索を構成する必要があります)",
-    "prefer-streamable-http-json-above-if-the-client": "ストリーミング可能な HTTP (上記の JSON) を優先します。クライアントが古いバージョンの SSE のみをサポートしている場合は、次の SSE URL を使用します: GET でストリームを開き、メッセージに POST します。",
-    "status-with-value": "ステータス: {{status}}"
+    "prefer-streamable-http-json-above-if-the-client": "ほとんどのクライアントでは上の標準設定を使用してください。Streamable HTTP に対応していない場合のみ下の旧 SSE 設定を使用します。",
+    "status-with-value": "ステータス: {{status}}",
+    "protocol-and-tool-reference": "プロトコルとツール一覧",
+    "sse-protocol-note": "旧 SSE トランスポートは GET でイベントストリームを開き、messages エンドポイントへ POST でリクエストを送信します。"
   },
   "menuManagementPanel": {
     "menu-management": "メニュー管理",
@@ -1491,7 +1507,7 @@
     "high-precision-slower": "🎯 高精度、低速",
     "readme-max-characters": "README が文字数をインターセプトする",
     "embedding-batch-size": "Embedding バッチサイズ",
-    "embedding-batch-size-hint": "1 リクエストあたりのリポジトリ数。429 が出る場合は小さくします。",
+    "embedding-batch-size-hint": "1回のリクエストで処理するリポジトリ数です。プロバイダーからレート制限エラーが出る場合は下げてください。",
     "embedding-concurrency": "Embedding の同時実行数",
     "embedding-concurrency-hint": "同時に送るリクエスト数。プロバイダーが許す場合以外は 1 のままにします。",
     "recommended-4000-8000-longer-higher-precision-bu": "推奨: 4000 ～ 8000。値が長いほど精度は高くなりますが、インデックスは遅くなります。",
@@ -1510,12 +1526,12 @@
     "search-parameters": "検索パラメータ",
     "similarity-threshold": "類似性のしきい値",
     "higher-stricter-fewer-but-more-precise-results-l": "値が高いほど厳格になり、結果は少なくなりますが、より正確になります。低いほどリラックスし、リコールが多くなりますが、ノイズが多くなる可能性があります。",
-    "results-count-top-k": "返された結果の数 (上位 K)",
-    "max-results-from-vector-search-more-wider-recall": "ベクトル検索によって返される結果の最大数。結果が多いほど再現範囲は広くなりますが、LLM の再注文コストは高くなります。",
-    "hyde-query-preprocessing": "HyDE クエリの前処理",
-    "ai-generates-ideal-repo-description-before-searc": "AI に理想的な倉庫の説明を生成させて検索し、短いクエリと中国語のクエリの再現率を向上させます。",
-    "llm-semantic-reranking": "LLM セマンティック並べ替え",
-    "llm-reranks-vector-results-by-semantic-relevance": "LLM を使用してベクトル検索結果を意味的に並べ替え、並べ替えの品質を大幅に向上させる",
+    "results-count-top-k": "最大表示件数",
+    "max-results-from-vector-search-more-wider-recall": "1回の検索で返すリポジトリの最大数です。大きいほど候補が広がりますが、処理に少し時間がかかります。",
+    "hyde-query-preprocessing": "AI で短い検索クエリを拡張",
+    "ai-generates-ideal-repo-description-before-searc": "検索前に短いクエリや日本語クエリをより詳しい説明文へ補完し、検索精度を高めます。",
+    "llm-semantic-reranking": "AI で検索結果の並び順を最適化",
+    "llm-reranks-vector-results-by-semantic-relevance": "設定済みの AI モデルで関連度順に結果を並べ替え、最も合うリポジトリを上位に表示します。",
     "save-search-parameters": "検索パラメータを保存する",
     "delete-index": "インデックスの削除",
     "if-you-changed-the-embedding-model-different-dim": "埋め込みモデルが (異なるディメンションで) 置き換えられた場合は、古いインデックスを削除して再作成する必要があります。",
@@ -1561,7 +1577,8 @@
     "unsaved-changes": "未保存の変更があります",
     "all-changes-saved": "すべての変更を保存済みです",
     "discard-changes": "破棄",
-    "save-changes": "変更を保存"
+    "save-changes": "変更を保存",
+    "advanced-indexing-and-search": "高度なインデックス・検索設定"
   },
   "webDAVPanel": {
     "webdav-configuration": "WebDAV設定",

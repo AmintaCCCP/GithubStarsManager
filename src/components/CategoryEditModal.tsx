@@ -11,6 +11,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useFormValidation } from '../hooks/useFormValidation';
 import { validateCategoryName } from '../utils/categoryUtils';
 import { useStarSyncActions } from '../features/settings/hooks/useStarSyncActions';
+import { createCustomCategoryId } from '../features/categories/hooks/useCategoryMutationActions';
 import { GITHUB_LISTS_NAME_MAX_LENGTH } from '../store/helpers/listsPushPlan';
 import { CategoryGlyph } from './CategoryGlyph';
 
@@ -141,7 +142,7 @@ export const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
 
     if (isCreating) {
       const categoryData: Category = {
-        id: Date.now().toString(),
+        id: createCustomCategoryId(),
         name: categoryName,
         icon: formData.icon,
         keywords: formData.keywords.split(',').map(k => k.trim()).filter(k => k),
@@ -354,8 +355,16 @@ export const CategoryEditModal: React.FC<CategoryEditModalProps> = ({
         {/* Default Category Modified Hint */}
         {category && !category.isCustom && isDefaultCategoryModified && originalCategory && (
           <div className="app-form-notice border-0! bg-warning-tint!">
-            <p className="app-form-hint text-warning!">
-              {t('categoryEditModal.this-default-category-has-been-modified-original', { v1: originalCategory.icon, v2: originalCategory.name })}
+            <p className="app-form-hint flex flex-wrap items-center gap-1.5 text-warning!">
+              <span>{t('categoryEditModal.this-default-category-has-been-modified-prefix')}</span>
+              <span className="inline-flex items-center gap-1 font-medium text-foreground">
+                <CategoryGlyph
+                  icon={originalCategory.icon}
+                  name={originalCategory.name}
+                  categoryId={originalCategory.id}
+                />
+                <span>{originalCategory.name}</span>
+              </span>
             </p>
             <div className="app-form-inline-actions">
               <span>{t('categoryEditModal.reset')}</span>

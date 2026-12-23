@@ -30,10 +30,10 @@ export type SettingsTabId = (typeof VALID_SETTINGS_TABS)[number];
 export const CONSOLIDATED_SETTINGS_SECTIONS = [
   'general',
   'appearance',
-  'starSync',
-  'aiSearch',
   'syncData',
+  'aiSearch',
   'workspace',
+  'webdav',
   'network',
   'diagnostics',
   'extensions',
@@ -41,15 +41,23 @@ export const CONSOLIDATED_SETTINGS_SECTIONS = [
 
 export type ConsolidatedSettingsSectionId = (typeof CONSOLIDATED_SETTINGS_SECTIONS)[number];
 
+export const ADVANCED_SETTINGS_SECTIONS: ReadonlySet<ConsolidatedSettingsSectionId> = new Set<ConsolidatedSettingsSectionId>([
+  'webdav',
+  'network',
+  'diagnostics',
+  'extensions',
+]);
+
 export type SettingsSubTabId =
+  | 'starSync'
+  | 'backup'
+  | 'data'
   | 'ai'
   | 'vectorSearch'
-  | 'webdav'
-  | 'backup'
-  | 'backend'
-  | 'data'
   | 'category'
   | 'menu'
+  | 'webdav'
+  | 'backend'
   | 'mcp'
   | 'plugins';
 
@@ -61,18 +69,18 @@ export interface ResolvedSettingsTabTarget {
 const LEGACY_TAB_TARGETS: Record<SettingsTabId, ResolvedSettingsTabTarget> = {
   general: { section: 'general' },
   appearance: { section: 'appearance' },
-  starSync: { section: 'starSync' },
+  syncData: { section: 'syncData', subTab: 'starSync' },
+  starSync: { section: 'syncData', subTab: 'starSync' },
+  backup: { section: 'syncData', subTab: 'backup' },
+  data: { section: 'syncData', subTab: 'data' },
   aiSearch: { section: 'aiSearch', subTab: 'ai' },
   ai: { section: 'aiSearch', subTab: 'ai' },
   vectorSearch: { section: 'aiSearch', subTab: 'vectorSearch' },
-  syncData: { section: 'syncData', subTab: 'webdav' },
-  webdav: { section: 'syncData', subTab: 'webdav' },
-  backup: { section: 'syncData', subTab: 'backup' },
-  backend: { section: 'syncData', subTab: 'backend' },
-  data: { section: 'syncData', subTab: 'data' },
   workspace: { section: 'workspace', subTab: 'category' },
   category: { section: 'workspace', subTab: 'category' },
   menu: { section: 'workspace', subTab: 'menu' },
+  webdav: { section: 'webdav', subTab: 'webdav' },
+  backend: { section: 'webdav', subTab: 'backend' },
   diagnostics: { section: 'diagnostics' },
   logs: { section: 'diagnostics' },
   network: { section: 'network' },

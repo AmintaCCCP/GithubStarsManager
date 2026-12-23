@@ -150,6 +150,7 @@ describe('SettingsPanel dirty-state guards', () => {
     expect(await screen.findByTestId('VectorSearchSettings-content')).toBeInTheDocument();
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
 
+    await user.click(screen.getByRole('button', { name: /Advanced/i }));
     await user.click(within(tablist).getByRole('tab', { name: /Network/i }));
     expect(await screen.findByTestId('NetworkPanel-content')).toBeInTheDocument();
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
@@ -177,7 +178,8 @@ describe('SettingsPanel dirty-state guards', () => {
     await user.click(screen.getByRole('tab', { name: /Vector Search/i }));
     expect(await screen.findByTestId('VectorSearchSettings-content')).toBeInTheDocument();
 
-    // 1. Sidebar switch to Network -> Keep editing
+    // 1. Expand Advanced group and sidebar switch to Network -> Keep editing
+    await user.click(screen.getByRole('button', { name: /Advanced/i }));
     await user.click(within(tablist).getByRole('tab', { name: /Network/i }));
     const alertDialog = await screen.findByRole('alertdialog');
     expect(within(alertDialog).getByText(/Unsaved changes in Vector Search/i)).toBeInTheDocument();
@@ -245,8 +247,9 @@ describe('SettingsPanel dirty-state guards', () => {
     );
 
     const sidebar = document.querySelector('[data-context-sidebar="settings"]') as HTMLElement;
-    await user.click(within(sidebar).getByRole('tab', { name: /Sync & Data/i }));
-    await user.click(screen.getByRole('tab', { name: /Backend/i }));
+    await user.click(within(sidebar).getByRole('button', { name: /Advanced/i }));
+    await user.click(within(sidebar).getByRole('tab', { name: /WebDAV & Backend/i }));
+    await user.click(screen.getByRole('tab', { name: /^Backend$/i }));
     expect(await screen.findByTestId('BackendPanel-content')).toBeInTheDocument();
 
     // BackendPanel does not provide onSave -> only 2 actions (Keep editing, Discard changes)

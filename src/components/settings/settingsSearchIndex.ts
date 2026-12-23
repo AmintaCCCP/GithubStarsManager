@@ -31,10 +31,10 @@ export function buildSettingsSearchIndex({
 }: BuildSearchIndexParams): SettingsSearchEntry[] {
   const generalLabel = t('settingsPanel.general');
   const appearanceLabel = t('settingsPanel.appearance');
-  const starSyncLabel = t('settingsPanel.star-sync');
+  const syncBackupLabel = t('settingsPanel.sync-backup');
   const aiSearchLabel = t('settingsPanel.ai-search');
-  const syncDataLabel = t('settingsPanel.sync-data');
   const workspaceLabel = t('settingsPanel.workspace');
+  const webdavBackendLabel = t('settingsPanel.webdav-backend');
   const diagnosticsLabel = t('settingsPanel.diagnostics');
   const extensionsLabel = t('settingsPanel.extensions');
 
@@ -69,13 +69,54 @@ export function buildSettingsSearchIndex({
       sectionLabel: appearanceLabel,
       keywords: ['theme', 'dark', 'light', 'font', 'language', 'locale', 'card', '外观', '主题', '字体', '语言'],
     },
-    // Star Sync
+    // Sync & Backup
     {
       id: 'star-sync',
-      section: 'starSync',
-      title: starSyncLabel,
-      sectionLabel: starSyncLabel,
-      keywords: ['star', 'sync', 'auto', 'interval', 'schedule', '星标', '同步'],
+      section: 'syncData',
+      subTab: 'starSync',
+      title: t('settingsPanel.github-sync'),
+      sectionLabel: syncBackupLabel,
+      subTabLabel: t('settingsPanel.github-sync'),
+      keywords: ['star', 'sync', 'github', 'lists', 'auto', 'interval', 'schedule', '星标', '同步'],
+    },
+    {
+      id: 'sync-backup',
+      section: 'syncData',
+      subTab: 'backup',
+      title: t('settingsPanel.backup-export'),
+      sectionLabel: syncBackupLabel,
+      subTabLabel: t('settingsPanel.backup-export'),
+      keywords: ['backup', 'restore', 'snapshot', 'export', 'import', 'json', 'data', '备份', '恢复', '导出', '导入'],
+    },
+    {
+      id: 'data-cache-cleanup',
+      section: 'syncData',
+      subTab: 'data',
+      dataSubSection: 'cache',
+      title: t('dataManagementPanel.subtab-cache'),
+      sectionLabel: syncBackupLabel,
+      subTabLabel: t('settingsPanel.storage-cleanup'),
+      keywords: ['cache', 'clean', 'cleanup', 'history', 'summary', '缓存', '清理'],
+    },
+    {
+      id: 'data-feed-storage',
+      section: 'syncData',
+      subTab: 'data',
+      dataSubSection: 'storage',
+      title: t('dataManagementPanel.subtab-storage'),
+      sectionLabel: syncBackupLabel,
+      subTabLabel: t('settingsPanel.storage-cleanup'),
+      keywords: ['storage', 'feed', 'discovery', 'subscription', 'delete', '存储', '删除'],
+    },
+    {
+      id: 'data-destructive-reset',
+      section: 'syncData',
+      subTab: 'data',
+      dataSubSection: 'reset',
+      title: t('dataManagementPanel.subtab-reset'),
+      sectionLabel: syncBackupLabel,
+      subTabLabel: t('settingsPanel.storage-cleanup'),
+      keywords: ['reset', 'danger', 'wipe', 'delete all', 'clear', '重置', '清空', '危险'],
     },
     // AI & Search
     {
@@ -96,74 +137,6 @@ export function buildSettingsSearchIndex({
       subTabLabel: t('settingsPanel.vector-search'),
       keywords: ['vector', 'search', 'semantic', 'embedding', 'index', '向量', '搜索', '索引'],
     },
-    // Sync & Data
-    {
-      id: 'sync-webdav',
-      section: 'syncData',
-      subTab: 'webdav',
-      title: t('settingsPanel.webdav'),
-      sectionLabel: syncDataLabel,
-      subTabLabel: t('settingsPanel.webdav'),
-      keywords: ['webdav', 'cloud', 'sync', 'remote', 'server', '云同步'],
-    },
-    {
-      id: 'sync-backup',
-      section: 'syncData',
-      subTab: 'backup',
-      title: t('settingsPanel.backup'),
-      sectionLabel: syncDataLabel,
-      subTabLabel: t('settingsPanel.backup'),
-      keywords: ['backup', 'restore', 'snapshot', '备份', '恢复'],
-    },
-    {
-      id: 'sync-backend',
-      section: 'syncData',
-      subTab: 'backend',
-      title: t('settingsPanel.backend'),
-      sectionLabel: syncDataLabel,
-      subTabLabel: t('settingsPanel.backend'),
-      keywords: ['backend', 'server', 'self-hosted', 'docker', 'api', '后端'],
-    },
-    {
-      id: 'data-export-import',
-      section: 'syncData',
-      subTab: 'data',
-      dataSubSection: 'backup',
-      title: t('dataManagementPanel.data-export-import'),
-      sectionLabel: syncDataLabel,
-      subTabLabel: t('settingsPanel.data-management'),
-      keywords: ['export', 'import', 'json', 'backup', 'data', '导出', '导入', '备份'],
-    },
-    {
-      id: 'data-cache-cleanup',
-      section: 'syncData',
-      subTab: 'data',
-      dataSubSection: 'cache',
-      title: t('dataManagementPanel.subtab-cache'),
-      sectionLabel: syncDataLabel,
-      subTabLabel: t('settingsPanel.data-management'),
-      keywords: ['cache', 'clean', 'cleanup', 'history', 'summary', '缓存', '清理'],
-    },
-    {
-      id: 'data-feed-storage',
-      section: 'syncData',
-      subTab: 'data',
-      dataSubSection: 'storage',
-      title: t('dataManagementPanel.subtab-storage'),
-      sectionLabel: syncDataLabel,
-      subTabLabel: t('settingsPanel.data-management'),
-      keywords: ['storage', 'feed', 'discovery', 'subscription', 'delete', '存储', '删除'],
-    },
-    {
-      id: 'data-destructive-reset',
-      section: 'syncData',
-      subTab: 'data',
-      dataSubSection: 'reset',
-      title: t('dataManagementPanel.subtab-reset'),
-      sectionLabel: syncDataLabel,
-      subTabLabel: t('settingsPanel.data-management'),
-      keywords: ['reset', 'danger', 'wipe', 'delete all', 'clear', '重置', '清空', '危险'],
-    },
     // Workspace
     {
       id: 'workspace-categories',
@@ -183,7 +156,26 @@ export function buildSettingsSearchIndex({
       subTabLabel: t('settingsPanel.menu'),
       keywords: ['menu', 'navigation', 'nav', 'sidebar', 'tabs', '菜单', '导航'],
     },
-    // Diagnostics
+    // Advanced: WebDAV & Backend
+    {
+      id: 'sync-webdav',
+      section: 'webdav',
+      subTab: 'webdav',
+      title: t('settingsPanel.webdav'),
+      sectionLabel: webdavBackendLabel,
+      subTabLabel: t('settingsPanel.webdav'),
+      keywords: ['webdav', 'cloud', 'sync', 'remote', 'server', '云同步'],
+    },
+    {
+      id: 'sync-backend',
+      section: 'webdav',
+      subTab: 'backend',
+      title: t('settingsPanel.backend'),
+      sectionLabel: webdavBackendLabel,
+      subTabLabel: t('settingsPanel.backend'),
+      keywords: ['backend', 'server', 'self-hosted', 'docker', 'api', '后端'],
+    },
+    // Advanced: Diagnostics
     {
       id: 'diagnostics-logs',
       section: 'diagnostics',

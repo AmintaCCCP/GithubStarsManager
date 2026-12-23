@@ -162,7 +162,8 @@
     "name-icon": "имя/значок",
     "all": "все",
     "editing-default-category-will-override-original": "Редактирование категорий по умолчанию приведет к перезаписи исходных настроек, и их можно будет восстановить в любое время.",
-    "save": "сохранять"
+    "save": "сохранять",
+    "this-default-category-has-been-modified-prefix": "Эта стандартная категория изменена. Исходная:"
   },
   "categorySidebar": {
     "delete-category-confirmation": "Подтверждение удаления категории",
@@ -194,7 +195,8 @@
     "needs-review": "Требуют разбора",
     "synced": "Синхронизировано",
     "repository-count_one": "{{count}} репозиторий",
-    "repository-count_other": "Репозиториев: {{count}}"
+    "repository-count_other": "Репозиториев: {{count}}",
+    "category-actions": "Действия для {{name}}"
   },
   "codeSearchView": {
     "show-less": "закрывать",
@@ -210,7 +212,7 @@
     "match-mode": "шаблон соответствия",
     "fuzzy": "Нечеткий",
     "whole-word": "Точное целое слово",
-    "regexp-re2": "Обычный (RE2)",
+    "regexp-re2": "Регулярное выражение",
     "match-case": "с учетом регистра",
     "starred-only": "Показывать только мои любимые склады",
     "filters": "фильтр",
@@ -233,7 +235,8 @@
     "loading-more": "Загрузка еще…",
     "load-more-v1-v2": "Загрузить еще ({{v1}}/{{v2}} загружено)",
     "rate-limited": "Ограничение тока поиска кода триггера (429), повторите попытку позже.",
-    "search-failed": "Поиск не удался, попробуйте еще раз"
+    "search-failed": "Поиск не удался, попробуйте еще раз",
+    "regexp-syntax-hint": "Использует синтаксис регулярных выражений RE2"
   },
   "header": {
     "menu": "меню",
@@ -478,7 +481,14 @@
     "back-to-view": "Назад к {{view}}",
     "save-and-leave": "Сохранить и выйти",
     "unsaved-changes-in": "Несохранённые изменения в «{{tab}}»",
-    "unsaved-changes-switch-message": "На этой вкладке есть несохранённые изменения. Сохраните или отмените их перед переходом в «{{target}}»."
+    "unsaved-changes-switch-message": "На этой вкладке есть несохранённые изменения. Сохраните или отмените их перед переходом в «{{target}}».",
+    "section-primary": "Основные настройки",
+    "section-advanced": "Расширенные",
+    "sync-backup": "Синхронизация и резервное копирование",
+    "github-sync": "Синхронизация с GitHub",
+    "backup-export": "Резервное копирование и экспорт",
+    "storage-cleanup": "Хранилище и очистка",
+    "webdav-backend": "WebDAV и сервер"
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "Просмотр",
@@ -711,9 +721,9 @@
     "auto": "разумный",
     "use-backend-when-available-otherwise-this-device": "Если есть бэкэнд, используйте бэкэнд; если бэкенда нет, используйте локальную сеть.",
     "prefer-backend": "Приоритизация серверной части",
-    "backend-proxied-request-families-prefer-the-back": "Семейства запросов, поддерживающие внутренние прокси, имеют приоритет для исходящих запросов через внутренний сервер.",
+    "backend-proxied-request-families-prefer-the-back": "Сначала отправлять поддерживаемые запросы через сервер-бэкенд",
     "browser-direct": "Прямое подключение к браузеру",
-    "skip-backend-proxying-and-use-this-device-networ": "Пропустите внутренний прокси и перейдите в сеть текущего устройства.",
+    "skip-backend-proxying-and-use-this-device-networ": "Подключаться напрямую с этого устройства без сервера-бэкенда",
     "connected": "Подключено",
     "checking": "Проверка…",
     "not-connected": "Не подключено",
@@ -721,14 +731,14 @@
     "connection-ok": "Соединение нормальное",
     "version": "Версия",
     "network-request-routing": "Маршрутизация сетевых запросов",
-    "choose-where-backend-proxied-github-release-requ": "Выберите, откуда будут отправляться запросы GitHub/Release с поддержкой серверных прокси. Этот пункт влияет только на это устройство и не участвует в серверной и автоматической синхронизации.",
+    "choose-where-backend-proxied-github-release-requ": "Выберите, отправлять ли запросы GitHub и релизов через сервер-бэкенд или напрямую с этого устройства. Настройка действует только на этом устройстве и не синхронизируется.",
     "the-backend-is-unreachable-right-now-so-auto-pre": "В настоящее время серверная часть недоступна, «Умный/приоритетный сервер» и «Прямое подключение через браузер» имеют одинаковый фактический эффект (оба отправляются из сети этого устройства), и переключение не изменит статус-кво.",
     "tip-pick-browser-direct-when-the-server-e-g-a-ma": "Совет: выберите «Прямое подключение через браузер», если сервер (например, домашний VPS) не может получить доступ к GitHub. Трафик загрузки aria2 отправляется машиной, на которой расположен процесс aria2, и не имеет никакого отношения к этому параметру. Прямая загрузка аутентифицированных больших ресурсов из браузера будет занимать память страницы вкладок.",
     "backend-url": "Внутренний адрес",
     "api-secret": "API-ключ",
-    "enter-backend-api-secret-optional": "Введите серверный API_SECRET (необязательно).",
+    "enter-backend-api-secret-optional": "Введите секрет сервера (необязательно)",
     "test-connection": "тестовое соединение",
-    "the-backend-url-is-shared-with-the-login-screen": "Внутренний адрес использует ту же конфигурацию, что и «Существующие внутренние данные» на странице входа: после изменения нажмите «Проверить соединение», чтобы повторно обнаружить и запомнить его. Если оставить это поле пустым, он будет определен автоматически (приоритет будет отдан запомнённому адресу, в противном случае – текущему сайту). Если на серверной стороне установлена ​​переменная среды API_SECRET, введите то же значение ниже или оставьте его пустым, если оно не установлено.",
+    "the-backend-url-is-shared-with-the-login-screen": "Используется совместно с экраном входа. Измените URL и нажмите «Проверить подключение», чтобы сохранить его, или оставьте пустым для автоопределения.",
     "sync-to-backend": "Синхронизировать с серверной частью",
     "upload-local-data-to-backend": "Загрузить локальные данные на серверную часть",
     "syncing": "Синхронизация...",
@@ -740,7 +750,9 @@
     "release-information": "Информация о выпуске релиза",
     "ai-service-configurations": "Конфигурация службы ИИ",
     "webdav-configurations": "Конфигурация WebDAV",
-    "category-visibility-settings": "Настройки отображения категорий"
+    "category-visibility-settings": "Настройки отображения категорий",
+    "technical-details": "Технические подробности",
+    "api-secret-env-note": "Если на сервере задана переменная окружения API_SECRET, введите то же значение в поле API Secret выше. В противном случае оставьте его пустым."
   },
   "backupPanel": {
     "backup-restore": "Резервное копирование и восстановление",
@@ -768,7 +780,8 @@
     "select-backup-snapshot-description": "Выберите снимок WebDAV для восстановления. Восстановление заменит текущие локальные данные.",
     "backup-snapshots-list": "Снимки резервных копий",
     "cancel": "Отмена",
-    "restore-selected": "Восстановить выбранный"
+    "restore-selected": "Восстановить выбранный",
+    "webdav-cloud-snapshots": "Облачные снимки WebDAV"
   },
   "categoryPanel": {
     "delete-custom-category": "Вы уверены, что хотите удалить эту пользовательскую категорию?",
@@ -823,7 +836,8 @@
     "move-to-bottom": "нижний",
     "edit": "редактировать",
     "hide": "скрывать",
-    "hidden-default-categories": "Скрытые категории по умолчанию"
+    "hidden-default-categories": "Скрытые категории по умолчанию",
+    "push-to-github-lists-link": "Отправить в списки GitHub"
   },
   "dataManagementPanel": {
     "repositories": "складские данные",
@@ -1118,8 +1132,8 @@
     "enable-mcp-service": "Включить службу MCP",
     "status": "состояние",
     "refresh": "обновить",
-    "vector-search-not-configured-gsm-vector-search-w": "Векторный поиск не настроен: агент не увидит инструмент gsm_vector_search. Можно настроить в «Векторном поиске».",
-    "vector-search-enabled-gsm-vector-search-is-liste": "Векторный поиск включен, gsm_vector_search будет открыт.",
+    "vector-search-not-configured-gsm-vector-search-w": "Семантический векторный поиск ещё не настроен, поэтому ИИ-агенты могут использовать только обычный поиск по ключевым словам. Настройте его в разделе «Векторный поиск».",
+    "vector-search-enabled-gsm-vector-search-is-liste": "Семантический векторный поиск включён и доступен подключённым ИИ-агентам.",
     "local-listen": "Локальный мониторинг",
     "host": "Хозяин",
     "port": "порт",
@@ -1142,8 +1156,10 @@
     "copy-sse-json": "Копировать SSE JSON",
     "read-only-tools-gsm-status-gsm-search-repos-gsm": "Инструменты только для чтения: gsm_status/gsm_search_repos/gsm_get_repo/gsm_list_categories/gsm_list_repos_by_category/gsm_stats",
     "optional-gsm-vector-search-when-vector-search-is": "Необязательно: gsm_vector_search (необходимо настроить векторный поиск)",
-    "prefer-streamable-http-json-above-if-the-client": "Предпочитайте потоковый HTTP (JSON выше). Если клиент поддерживает только старую версию SSE, используйте следующий URL-адрес SSE: GET, чтобы открыть поток, а затем POST для сообщений.",
-    "status-with-value": "Статус: {{status}}"
+    "prefer-streamable-http-json-above-if-the-client": "Для большинства клиентов используйте основную конфигурацию выше. Используйте устаревшую конфигурацию SSE ниже только если клиент не поддерживает Streamable HTTP.",
+    "status-with-value": "Статус: {{status}}",
+    "protocol-and-tool-reference": "Справка по протоколу и инструментам",
+    "sse-protocol-note": "Устаревший транспорт SSE открывает поток событий через GET и отправляет запросы клиента через POST на конечную точку messages."
   },
   "menuManagementPanel": {
     "menu-management": "Управление меню",
@@ -1491,7 +1507,7 @@
     "high-precision-slower": "🎯 Высокая точность, низкая скорость",
     "readme-max-characters": "README перехватывает количество символов",
     "embedding-batch-size": "Размер пакета embedding",
-    "embedding-batch-size-hint": "Репозиториев в одном запросе embedding. Уменьшите при 429.",
+    "embedding-batch-size-hint": "Число репозиториев на один запрос. Уменьшите значение, если провайдер сообщает о превышении лимита запросов.",
     "embedding-concurrency": "Параллелизм embedding",
     "embedding-concurrency-hint": "Одновременных запросов embedding. Оставьте 1, если провайдер не разрешает больше.",
     "recommended-4000-8000-longer-higher-precision-bu": "Рекомендуется: 4000-8000. Чем длиннее значение, тем выше точность, но медленнее индекс.",
@@ -1510,12 +1526,12 @@
     "search-parameters": "Параметры поиска",
     "similarity-threshold": "порог сходства",
     "higher-stricter-fewer-but-more-precise-results-l": "Чем выше, тем более строгим, с меньшим количеством результатов, но более точным; нижний уровень более расслаблен, с большим количеством воспоминаний, но потенциально шумный",
-    "results-count-top-k": "Количество возвращенных результатов (Top K)",
-    "max-results-from-vector-search-more-wider-recall": "Максимальное количество результатов, возвращаемых векторным поиском. Чем больше результатов, тем шире отзыв, но тем выше стоимость повторного заказа LLM.",
-    "hyde-query-preprocessing": "Предварительная обработка запросов HyDE",
-    "ai-generates-ideal-repo-description-before-searc": "Позвольте ИИ сгенерировать идеальное описание склада, а затем выполнить поиск, чтобы повысить скорость запоминания коротких запросов и запросов на китайском языке.",
-    "llm-semantic-reranking": "Семантическое изменение порядка LLM",
-    "llm-reranks-vector-results-by-semantic-relevance": "Используйте LLM для семантической сортировки результатов векторного поиска, что значительно повышает качество сортировки.",
+    "results-count-top-k": "Максимум результатов",
+    "max-results-from-vector-search-more-wider-recall": "Максимальное число репозиториев за один поиск. Большее значение расширяет охват, но немного замедляет поиск.",
+    "hyde-query-preprocessing": "Расширять короткие запросы с помощью ИИ",
+    "ai-generates-ideal-repo-description-before-searc": "Перед поиском преобразует короткие или неанглоязычные запросы в развёрнутое описание для лучшего охвата.",
+    "llm-semantic-reranking": "Улучшать порядок результатов с помощью ИИ",
+    "llm-reranks-vector-results-by-semantic-relevance": "Использует вашу модель ИИ для повторной сортировки результатов по релевантности, поднимая лучшие совпадения вверх.",
     "save-search-parameters": "Сохранить параметры поиска",
     "delete-index": "Удалить индекс",
     "if-you-changed-the-embedding-model-different-dim": "Если модель внедрения заменяется (с другими измерениями), старый индекс необходимо удалить и создать заново.",
@@ -1561,7 +1577,8 @@
     "unsaved-changes": "Есть несохранённые изменения",
     "all-changes-saved": "Все изменения сохранены",
     "discard-changes": "Отменить",
-    "save-changes": "Сохранить изменения"
+    "save-changes": "Сохранить изменения",
+    "advanced-indexing-and-search": "Расширенная индексация и поиск"
   },
   "webDAVPanel": {
     "webdav-configuration": "Конфигурация WebDAV",

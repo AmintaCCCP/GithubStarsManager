@@ -13,6 +13,7 @@ import type { RouteMode } from '../../types';
 import { cn } from '../../lib/utils';
 import {
   SettingsCard,
+  SettingsDisclosure,
   SettingsDivider,
   SettingsNotice,
   SettingsPageStack,
@@ -208,9 +209,10 @@ export const BackendPanel: React.FC<BackendPanelProps> = ({ t }) => {
             {t('backendPanel.the-backend-is-unreachable-right-now-so-auto-pre')}
           </SettingsNotice>
         )}
-        <p className="px-0.5 text-label-sm text-tertiary">
-          {t('backendPanel.tip-pick-browser-direct-when-the-server-e-g-a-ma')}
-        </p>
+        <SettingsDisclosure title={t('backendPanel.technical-details')}>
+          <p>{t('backendPanel.api-secret-env-note')}</p>
+          <p>{t('backendPanel.tip-pick-browser-direct-when-the-server-e-g-a-ma')}</p>
+        </SettingsDisclosure>
       </SettingsSection>
 
       {backendAvailable && (
