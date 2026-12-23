@@ -129,6 +129,7 @@ vi.mock('./components/SearchBar', () => ({
     mocks.renderCounts.searchBar += 1;
     return <div data-testid="mock-search-bar" />;
   },
+  RepositoriesHeaderActions: () => null,
 }));
 vi.mock('./components/RepositoryList', () => ({
   RepositoryList: () => {

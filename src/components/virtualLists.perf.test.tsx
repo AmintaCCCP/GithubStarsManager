@@ -145,9 +145,9 @@ describe('Virtual list & shared observer performance regressions', () => {
   it('bounds mounted RepositoryCard nodes, DOM size, MutationObservers, and showAISummary toggle latency for 500 repos', () => {
     const repos = createRepositories(500);
 
-    const { container, unmount } = render(
+    const { container, rerender, unmount } = render(
       <Wrapper>
-        <RepositoryList repositories={repos} selectedCategory="all" />
+        <RepositoryList repositories={repos} selectedCategory="all" showAISummary />
       </Wrapper>,
     );
 
@@ -164,14 +164,19 @@ describe('Virtual list & shared observer performance regressions', () => {
     expect(activeMutationObservers).toBeLessThanOrEqual(1);
 
     // Verify toggling showAISummary updates mounted cards cleanly without mounting off-screen cards
-    const originalRadio = screen.getByText('原始描述');
-    const aiRadio = screen.getByText('AI分析内容');
-
-    fireEvent.click(originalRadio);
+    rerender(
+      <Wrapper>
+        <RepositoryList repositories={repos} selectedCategory="all" showAISummary={false} />
+      </Wrapper>,
+    );
     expect(grid!.querySelectorAll('.repository-card').length).toBeLessThanOrEqual(40);
     expect(grid!.textContent).toContain('Original description for repository 1');
 
-    fireEvent.click(aiRadio);
+    rerender(
+      <Wrapper>
+        <RepositoryList repositories={repos} selectedCategory="all" showAISummary />
+      </Wrapper>,
+    );
     expect(grid!.querySelectorAll('.repository-card').length).toBeLessThanOrEqual(40);
     expect(grid!.textContent).toContain('AI generated summary for repository 1');
 

@@ -1,168 +1,128 @@
 import React from 'react';
-import { act, render } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, renderHook } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { KeepAliveViewActiveContext } from './useKeepAliveViewActive';
 import { useSafeWindowVirtualizer } from './useSafeWindowVirtualizer';
 
-interface HarnessProps {
-  count?: number;
+const mockMeasure = vi.fn();
+interface CapturedOptions {
   enabled?: boolean;
-  onRender?: () => void;
-  onVirtualizerChange?: () => void;
+  measureElement?: (element: Element, entry: ResizeObserverEntry | undefined, instance: unknown) => number;
 }
 
-const VirtualizerHarness: React.FC<HarnessProps> = ({
-  count = 500,
-  enabled,
-  onRender,
-  onVirtualizerChange,
-}) => {
-  onRender?.();
-  const virtualizer = useSafeWindowVirtualizer({
-    count,
-    estimateSize: () => 100,
-    onChange: () => {
-      onVirtualizerChange?.();
-    },
-    ...(enabled !== undefined ? { enabled } : {}),
-  });
+const capturedOptionsHolder: { current: CapturedOptions | null } = { current: null };
+const getCapturedOptions = (): CapturedOptions | null => capturedOptionsHolder.current;
 
-  const items = virtualizer.getVirtualItems();
-
-  return (
-    <div data-testid="virtual-list" data-item-count={items.length}>
-      {items.map((item) => (
-        <div key={item.key} data-index={item.index} data-testid={`item-${item.index}`}>
-          Item {item.index}
-        </div>
-      ))}
-    </div>
-  );
-};
+vi.mock('@tanstack/react-virtual', () => ({
+  measureElement: (el: Element) => el.getBoundingClientRect().height,
+  observeWindowRect: vi.fn(),
+  useWindowVirtualizer: (options: CapturedOptions) => {
+    capturedOptionsHolder.current = options;
+    return {
+      measure: mockMeasure,
+      getVirtualItems: () => [],
+      getTotalSize: () => 0,
+    };
+  },
+}));
 
 describe('useSafeWindowVirtualizer keep-alive gating', () => {
-  const originalInnerWidth = window.innerWidth;
-  const originalInnerHeight = window.innerHeight;
-  const originalScrollYDescriptor = Object.getOwnPropertyDescriptor(window, 'scrollY');
-  let currentScrollY = 0;
+  it('defaults enabled to true outside KeepAliveViewActiveContext', () => {
+    capturedOptionsHolder.current = null;
+    renderHook(() =>
+      useSafeWindowVirtualizer({
+        count: 10,
+        estimateSize: () => 180,
+      }),
+    );
 
-  const dispatchScroll = (y: number) => {
-    currentScrollY = y;
-    window.dispatchEvent(new Event('scroll'));
-  };
-
-  beforeEach(() => {
-    currentScrollY = 0;
-    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1280 });
-    Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 800 });
-    Object.defineProperty(window, 'scrollY', {
-      configurable: true,
-      get: () => currentScrollY,
-    });
+    expect(getCapturedOptions()?.enabled).toBe(true);
   });
 
-  afterEach(() => {
-    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: originalInnerWidth });
-    Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: originalInnerHeight });
-    if (originalScrollYDescriptor) {
-      Object.defineProperty(window, 'scrollY', originalScrollYDescriptor);
-    } else {
-      delete (window as unknown as { scrollY?: number }).scrollY;
-    }
+  it('gates enabled on KeepAliveViewActiveContext, preserves cached positive sizes when hidden, and calls measure() on reactivation', () => {
+    mockMeasure.mockClear();
+    capturedOptionsHolder.current = null;
+
+    let isActive = true;
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <KeepAliveViewActiveContext.Provider value={isActive}>
+        {children}
+      </KeepAliveViewActiveContext.Provider>
+    );
+
+    const { rerender } = renderHook(
+      () =>
+        useSafeWindowVirtualizer({
+          count: 10,
+          estimateSize: () => 180,
+        }),
+      { wrapper },
+    );
+
+    expect(getCapturedOptions()?.enabled).toBe(true);
+
+    const mockInstance = {
+      options: {
+        indexAttribute: 'data-index',
+        getItemKey: (index: number) => index,
+        estimateSize: () => 180,
+      },
+      measurementsCache: [],
+    };
+
+    // Measure a positive height while active so it gets cached
+    const rowEl = document.createElement('div');
+    rowEl.setAttribute('data-index', '0');
+    rowEl.getBoundingClientRect = () => ({ height: 240 } as DOMRect);
+    expect(getCapturedOptions()?.measureElement?.(rowEl, undefined, mockInstance)).toBe(240);
+
+    // Transition to hidden (display: none -> 0px height)
+    isActive = false;
+    rerender();
+    expect(getCapturedOptions()?.enabled).toBe(false);
+
+    rowEl.getBoundingClientRect = () => ({ height: 0 } as DOMRect);
+    // Cached positive height (240) is preserved instead of 0
+    expect(getCapturedOptions()?.measureElement?.(rowEl, undefined, mockInstance)).toBe(240);
+
+    // Reactivate -> measure() must be called to recover layout
+    isActive = true;
+    act(() => {
+      rerender();
+    });
+    expect(getCapturedOptions()?.enabled).toBe(true);
+    expect(mockMeasure).toHaveBeenCalled();
   });
 
-  it('defaults enabled to true outside KeepAliveViewActiveContext and reacts to scroll', () => {
-    const onVirtualizerChange = vi.fn();
-    const { getByTestId } = render(
-      <VirtualizerHarness onVirtualizerChange={onVirtualizerChange} />,
+  it('combines caller enabled with KeepAliveViewActiveContext so hidden views stay gated', () => {
+    capturedOptionsHolder.current = null;
+
+    let isActive = false;
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <KeepAliveViewActiveContext.Provider value={isActive}>
+        {children}
+      </KeepAliveViewActiveContext.Provider>
     );
 
-    expect(Number(getByTestId('virtual-list').getAttribute('data-item-count'))).toBeGreaterThan(0);
-
-    onVirtualizerChange.mockClear();
-    act(() => {
-      dispatchScroll(1500);
-    });
-
-    expect(onVirtualizerChange).toHaveBeenCalled();
-    expect(getByTestId('virtual-list').querySelector('[data-index="15"]')).not.toBeNull();
-  });
-
-  it('triggers 0 onChange notifications and 0 rerenders across 50 window scroll events when inactive', () => {
-    const onRender = vi.fn();
-    const onVirtualizerChange = vi.fn();
-
-    const { rerender, getByTestId } = render(
-      <KeepAliveViewActiveContext.Provider value={true}>
-        <VirtualizerHarness onRender={onRender} onVirtualizerChange={onVirtualizerChange} />
-      </KeepAliveViewActiveContext.Provider>,
+    const { rerender } = renderHook(
+      ({ enabled }: { enabled: boolean }) =>
+        useSafeWindowVirtualizer({
+          count: 10,
+          estimateSize: () => 180,
+          enabled,
+        }),
+      { wrapper, initialProps: { enabled: true } },
     );
 
-    expect(Number(getByTestId('virtual-list').getAttribute('data-item-count'))).toBeGreaterThan(0);
+    // Hidden keep-alive view stays disabled even if caller passes enabled=true
+    expect(getCapturedOptions()?.enabled).toBe(false);
 
-    // Deactivate keep-alive view
-    rerender(
-      <KeepAliveViewActiveContext.Provider value={false}>
-        <VirtualizerHarness onRender={onRender} onVirtualizerChange={onVirtualizerChange} />
-      </KeepAliveViewActiveContext.Provider>,
-    );
+    // Active keep-alive view still respects caller enabled=false
+    isActive = true;
+    rerender({ enabled: false });
+    expect(getCapturedOptions()?.enabled).toBe(false);
 
-    onRender.mockClear();
-    onVirtualizerChange.mockClear();
-
-    // Simulate 50 window scroll events in another active tab
-    act(() => {
-      for (let i = 1; i <= 50; i += 1) {
-        dispatchScroll(i * 100);
-      }
-    });
-
-    expect(onVirtualizerChange).toHaveBeenCalledTimes(0);
-    expect(onRender).toHaveBeenCalledTimes(0);
-
-    // Reactivate at scrollY = 1200 and verify visible items restore cleanly
-    act(() => {
-      currentScrollY = 1200;
-    });
-    rerender(
-      <KeepAliveViewActiveContext.Provider value={true}>
-        <VirtualizerHarness onRender={onRender} onVirtualizerChange={onVirtualizerChange} />
-      </KeepAliveViewActiveContext.Provider>,
-    );
-
-    expect(Number(getByTestId('virtual-list').getAttribute('data-item-count'))).toBeGreaterThan(0);
-    expect(getByTestId('virtual-list').querySelector('[data-index="12"]')).not.toBeNull();
-  });
-
-  it('allows explicit caller enabled option to override KeepAliveViewActiveContext', () => {
-    const onVirtualizerChange = vi.fn();
-
-    // Explicit enabled=true overrides inactive context
-    const { rerender, getByTestId } = render(
-      <KeepAliveViewActiveContext.Provider value={false}>
-        <VirtualizerHarness enabled={true} onVirtualizerChange={onVirtualizerChange} />
-      </KeepAliveViewActiveContext.Provider>,
-    );
-
-    expect(Number(getByTestId('virtual-list').getAttribute('data-item-count'))).toBeGreaterThan(0);
-    onVirtualizerChange.mockClear();
-
-    act(() => {
-      dispatchScroll(1000);
-    });
-    expect(onVirtualizerChange).toHaveBeenCalled();
-
-    // Explicit enabled=false overrides active context
-    rerender(
-      <KeepAliveViewActiveContext.Provider value={true}>
-        <VirtualizerHarness enabled={false} onVirtualizerChange={onVirtualizerChange} />
-      </KeepAliveViewActiveContext.Provider>,
-    );
-
-    onVirtualizerChange.mockClear();
-    act(() => {
-      dispatchScroll(2000);
-    });
-    expect(onVirtualizerChange).toHaveBeenCalledTimes(0);
+    rerender({ enabled: true });
+    expect(getCapturedOptions()?.enabled).toBe(true);
   });
 });

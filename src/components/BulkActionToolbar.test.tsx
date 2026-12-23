@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { BulkActionToolbar } from './BulkActionToolbar';
 import { TooltipProvider } from './ui/tooltip';
@@ -94,7 +94,7 @@ describe('BulkActionToolbar archived unstar guard', () => {
     );
   });
 
-  it('enables the Unstar button for mixed or non-archived selections and triggers unstar on double click', async () => {
+  it('enables the Unstar button for mixed or non-archived selections and requires explicit popover confirmation', async () => {
     const user = userEvent.setup();
     const onBulkAction = vi.fn().mockResolvedValue(undefined);
     const repos = [makeRepo(1, { archived: true }), makeRepo(2, { archived: false })];
@@ -114,12 +114,15 @@ describe('BulkActionToolbar archived unstar guard', () => {
 
     await user.click(unstarButton);
     expect(onBulkAction).not.toHaveBeenCalled();
-    await user.click(unstarButton);
+
+    // Explicit confirmation popover appears
+    const confirmButton = await screen.findByRole('button', { name: '确认取消 Star' });
+    await user.click(confirmButton);
     expect(onBulkAction).toHaveBeenCalledWith('unstar', repos);
   });
 });
 
-describe('BulkActionToolbar tooltips and accessibility', () => {
+describe('BulkActionToolbar primary actions and More dropdown', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.pluginActions = [
@@ -136,50 +139,7 @@ describe('BulkActionToolbar tooltips and accessibility', () => {
       selector({ language: 'zh' }));
   });
 
-  it('exposes localized aria-labels and Radix tooltips on hover and keyboard focus for all ten icon buttons', async () => {
-    const user = userEvent.setup();
-    const repo = makeRepo(1, { archived: false });
-
-    renderToolbar({
-      selectedCount: 1,
-      repositories: [repo],
-      allSelectedArchived: false,
-      onSelectAll: vi.fn(),
-      onDeselectAll: vi.fn(),
-      onBulkAction: vi.fn().mockResolvedValue(undefined),
-      onClose: vi.fn(),
-    });
-
-    const expectedLabels = [
-      '取消 Star',
-      '分类',
-      'AI总结',
-      '订阅 Release',
-      '取消订阅 Release',
-      '锁定分类',
-      '解锁分类',
-      '批量还原',
-      '插件操作',
-      '关闭工具栏',
-    ];
-
-    for (const label of expectedLabels) {
-      const button = screen.getByRole('button', { name: label });
-      expect(button).toHaveAttribute('aria-label', label);
-
-      await user.hover(button);
-      expect(await screen.findByRole('tooltip', { name: label })).toBeInTheDocument();
-      await user.unhover(button);
-      await user.keyboard('{Escape}');
-    }
-
-    // Verify keyboard focus also opens a Radix tooltip
-    const categorizeButton = screen.getByRole('button', { name: '分类' });
-    fireEvent.focus(categorizeButton);
-    expect(await screen.findByRole('tooltip', { name: '分类' })).toBeInTheDocument();
-  });
-
-  it('hides the Radix tooltip on the armed button while its two-click confirmation popover is active', async () => {
+  it('executes non-destructive primary actions (Categorize, AI Summary) on a single click', async () => {
     const user = userEvent.setup();
     const onBulkAction = vi.fn().mockResolvedValue(undefined);
     const repo = makeRepo(1, { archived: false });
@@ -195,22 +155,49 @@ describe('BulkActionToolbar tooltips and accessibility', () => {
     });
 
     const categorizeButton = screen.getByRole('button', { name: '分类' });
-
-    await user.hover(categorizeButton);
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('分类');
-
-    // First click arms confirmation popover and suppresses hover tooltip for this action
-    await user.click(categorizeButton);
-    expect(screen.getByRole('status')).toHaveTextContent('再次点击确认批量分类');
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
-
-    // Hovering the armed button again should not show a colliding Radix tooltip
-    await user.hover(categorizeButton);
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
-
-    // Second click confirms and runs the bulk action
     await user.click(categorizeButton);
     expect(onBulkAction).toHaveBeenCalledWith('categorize', [repo]);
+
+    const summarizeButton = screen.getByRole('button', { name: 'AI总结' });
+    await user.click(summarizeButton);
+    expect(onBulkAction).toHaveBeenCalledWith('ai-summary', [repo]);
+  });
+
+  it('groups secondary actions and plugin actions inside the More dropdown menu', async () => {
+    const user = userEvent.setup();
+    const onBulkAction = vi.fn().mockResolvedValue(undefined);
+    const repo = makeRepo(1, { archived: false });
+
+    renderToolbar({
+      selectedCount: 1,
+      repositories: [repo],
+      allSelectedArchived: false,
+      onSelectAll: vi.fn(),
+      onDeselectAll: vi.fn(),
+      onBulkAction,
+      onClose: vi.fn(),
+    });
+
+    // Secondary actions are not top-level buttons
+    expect(screen.queryByRole('button', { name: '订阅 Release' })).not.toBeInTheDocument();
+
+    const moreButton = screen.getByRole('button', { name: '更多' });
+    await user.click(moreButton);
+
+    expect(await screen.findByRole('menuitem', { name: '订阅 Release' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: '取消订阅 Release' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: '锁定分类' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: '解锁分类' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: '批量还原' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Run test action' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('menuitem', { name: '锁定分类' }));
+    expect(onBulkAction).toHaveBeenCalledWith('lock-category', [repo]);
+
+    // Close button still exposes localized aria-label and Radix tooltip
+    const closeButton = screen.getByRole('button', { name: '关闭工具栏' });
+    await user.hover(closeButton);
+    expect(await screen.findByRole('tooltip', { name: '关闭工具栏' })).toBeInTheDocument();
   });
 });
 
@@ -257,5 +244,39 @@ describe('BulkActionToolbar inline unstar progress', () => {
     const stopButton = screen.getByRole('button', { name: 'Stop' });
     await user.click(stopButton);
     expect(onStopUnstar).toHaveBeenCalledTimes(1);
+  });
+
+  it('resets unstar confirmation popover when toolbar hides and reopens', async () => {
+    const user = userEvent.setup();
+    const repo = makeRepo(1, { archived: false });
+    const baseProps: React.ComponentProps<typeof BulkActionToolbar> = {
+      selectedCount: 1,
+      repositories: [repo],
+      allSelectedArchived: false,
+      onSelectAll: vi.fn(),
+      onDeselectAll: vi.fn(),
+      onBulkAction: vi.fn().mockResolvedValue(undefined),
+      onClose: vi.fn(),
+    };
+
+    const { rerender } = renderToolbar({ ...baseProps, isVisible: true });
+
+    await user.click(screen.getByRole('button', { name: 'Unstar selected repositories' }));
+    expect(await screen.findByRole('button', { name: 'Confirm unstar' })).toBeInTheDocument();
+
+    // Hide toolbar and re-show it
+    rerender(
+      <TooltipProvider delayDuration={0}>
+        <BulkActionToolbar {...baseProps} isVisible={false} />
+      </TooltipProvider>,
+    );
+    expect(screen.queryByRole('button', { name: 'Confirm unstar' })).not.toBeInTheDocument();
+
+    rerender(
+      <TooltipProvider delayDuration={0}>
+        <BulkActionToolbar {...baseProps} isVisible={true} />
+      </TooltipProvider>,
+    );
+    expect(screen.queryByRole('button', { name: 'Confirm unstar' })).not.toBeInTheDocument();
   });
 });

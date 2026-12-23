@@ -10,6 +10,8 @@ import {
 import { makeT } from '../../../i18n/useT';
 import type { AppLanguage } from '../../../i18n/languages';
 import { createGitHubApiService } from '../../../services/githubApiFactory';
+import { mapPool } from '../../../services/githubListsApi';
+import { isAbortError } from '../../../utils/abortUtils';
 import type { Repository } from '../../../types';
 import type { ImportedRepositoryCandidate } from '../../../types/repositoryImport';
 import { isArchivedRepository } from '../../../utils/repositoryHealth';
@@ -18,6 +20,8 @@ import { isLikelySameLanguage } from '../../../utils/textLanguage';
 
 const MAX_CANDIDATES = 50;
 const RESOLVE_BATCH_SIZE = 5;
+const STAR_WRITE_CONCURRENCY = 3;
+const STAR_ROW_FLUSH_BATCH_SIZE = 3;
 
 function formatBatchStarError(error: unknown, language: AppLanguage): string {
   const t = makeT(language, 'repositories');
@@ -42,7 +46,7 @@ export interface BatchStarRow {
 export function useBatchStarImport() {
   const githubToken = useAppStore(state => state.githubToken);
   const language = useAppStore(state => state.language);
-  const addRepository = useAppStore(state => state.addRepository);
+  const addRepositories = useAppStore(state => state.addRepositories);
   const [rows, setRows] = useState<BatchStarRow[]>([]);
   const [duplicateCount, setDuplicateCount] = useState(0);
   const [inputError, setInputError] = useState('');
@@ -252,9 +256,9 @@ export function useBatchStarImport() {
     setTranslationsVisible(true);
   }, [language, rows, translations, translationsVisible]);
 
-  /** Stars the selected repositories one by one, records each result
-   *  independently, then syncs the store to the backend when at least one
-   *  star succeeded. */
+  /** Stars the selected repositories with bounded concurrency, batches row
+   *  status updates, commits all succeeded repositories in one store update,
+   *  then syncs the store to the backend when at least one star succeeded. */
   const starSelected = useCallback(async () => {
     if (isAnyBusy() || !githubToken) return;
     const selected = rows.map((row, index) => ({ row, index }))
@@ -265,37 +269,75 @@ export function useBatchStarImport() {
     setIsStarring(true);
     setSyncError('');
     const api = createGitHubApiService(githubToken);
-    let starredCount = 0;
+    const controller = new AbortController();
+    const pendingRowPatches = new Map<number, Partial<BatchStarRow>>();
+
+    const flushRowPatches = () => {
+      if (pendingRowPatches.size === 0) return;
+      const snapshot = new Map(pendingRowPatches);
+      pendingRowPatches.clear();
+      setRows(current => current.map((item, itemIndex) => {
+        const patch = snapshot.get(itemIndex);
+        return patch ? { ...item, ...patch } : item;
+      }));
+    };
+
     try {
-      for (const { row, index } of selected) {
-        const detail = row.detail!;
-        if (isArchivedRepository(detail) === true) {
-          setRows(current => current.map((item, itemIndex) => itemIndex === index
-            ? {
-              ...item,
-              status: 'failed',
-              selected: false,
-              error: makeT(language, 'repositories')('useRepositoryCardActions.archived-repository-star-restricted'),
-            }
-            : item
-          ));
-          continue;
-        }
-        try {
-          await api.starRepository(detail.owner.login, detail.name);
-          addRepository({ ...detail, starred_at: new Date().toISOString() } as Repository);
-          starredCount += 1;
-          setRows(current => current.map((item, itemIndex) =>
-            itemIndex === index ? { ...item, status: 'starred', selected: false } : item
-          ));
-        } catch (error) {
-          setRows(current => current.map((item, itemIndex) => itemIndex === index
-            ? { ...item, status: 'failed', selected: false, error: formatBatchStarError(error, language) }
-            : item
-          ));
+      const archivedError = makeT(language, 'repositories')('useRepositoryCardActions.archived-repository-star-restricted');
+      const starTargets: Array<{ row: BatchStarRow; index: number }> = [];
+      for (const entry of selected) {
+        if (isArchivedRepository(entry.row.detail!) === true) {
+          pendingRowPatches.set(entry.index, {
+            status: 'failed',
+            selected: false,
+            error: archivedError,
+          });
+        } else {
+          starTargets.push(entry);
         }
       }
-      if (starredCount > 0) {
+      flushRowPatches();
+
+      const succeededReposByOrder: Array<Repository | undefined> = new Array(starTargets.length);
+
+      try {
+        await mapPool(
+          starTargets,
+          async ({ row, index }, targetIdx) => {
+            if (controller.signal.aborted) return;
+            const detail = row.detail!;
+            try {
+              await api.starRepository(detail.owner.login, detail.name, controller.signal);
+              succeededReposByOrder[targetIdx] = { ...detail, starred_at: new Date().toISOString() } as Repository;
+              pendingRowPatches.set(index, { status: 'starred', selected: false });
+            } catch (error) {
+              if (isAbortError(error)) {
+                controller.abort();
+                return;
+              }
+              pendingRowPatches.set(index, {
+                status: 'failed',
+                selected: false,
+                error: formatBatchStarError(error, language),
+              });
+            }
+            if (pendingRowPatches.size >= STAR_ROW_FLUSH_BATCH_SIZE) {
+              flushRowPatches();
+            }
+          },
+          STAR_WRITE_CONCURRENCY,
+          controller.signal,
+        );
+      } catch (error) {
+        if (!isAbortError(error, controller.signal)) {
+          throw error;
+        }
+      }
+      flushRowPatches();
+
+      const succeededRepos = succeededReposByOrder.filter((repo): repo is Repository => repo !== undefined);
+      if (succeededRepos.length > 0) {
+        addRepositories(succeededRepos);
         try {
           await forceSyncToBackend({ reportFailures: true });
         } catch (error) {
@@ -306,7 +348,7 @@ export function useBatchStarImport() {
       starringRef.current = false;
       setIsStarring(false);
     }
-  }, [addRepository, githubToken, language, rows]);
+  }, [addRepositories, githubToken, language, rows]);
 
   return {
     rows, duplicateCount, inputError, isResolving, isStarring, syncError,

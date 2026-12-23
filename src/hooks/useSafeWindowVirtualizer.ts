@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import {
   measureElement as defaultMeasureElement,
   observeWindowRect,
@@ -35,18 +36,6 @@ const safeObserveWindowRect = <TItemElement extends Element, TKey extends Key>(
     });
   });
 
-const safeMeasureElement = <TItemElement extends Element, TKey extends Key>(
-  element: TItemElement,
-  entry: ResizeObserverEntry | undefined,
-  instance: Virtualizer<Window, TItemElement, TKey>,
-): number => {
-  const measured = defaultMeasureElement(element, entry, instance);
-  if (measured > 0) return measured;
-  const indexAttr = element.getAttribute(instance.options.indexAttribute);
-  const index = indexAttr !== null ? Number.parseInt(indexAttr, 10) : Number.NaN;
-  return Number.isFinite(index) ? instance.options.estimateSize(index) : instance.options.estimateSize(0);
-};
-
 export type SafeWindowVirtualizerOptions<
   TItemElement extends Element,
   TKey extends Key = Key,
@@ -58,7 +47,7 @@ export type SafeWindowVirtualizerOptions<
 /**
  * Wrapper around `useWindowVirtualizer` that preserves dynamic browser measurement
  * while falling back to a non-zero viewport rect and `estimateSize` when layout rects
- * are zero (e.g., jsdom tests).
+ * are zero (e.g., jsdom tests), and suspends virtualization while a keep-alive view is hidden.
  */
 export function useSafeWindowVirtualizer<
   TItemElement extends Element = HTMLElement,
@@ -67,12 +56,68 @@ export function useSafeWindowVirtualizer<
   options: SafeWindowVirtualizerOptions<TItemElement, TKey>,
 ): ReactVirtualizer<Window, TItemElement, TKey> {
   const isViewActive = useKeepAliveViewActive();
+  const isViewActiveRef = useRef(isViewActive);
+  const wasViewActiveRef = useRef(isViewActive);
+  const cachedSizesRef = useRef<Map<Key, number>>(new Map());
 
-  return useWindowVirtualizer({
-    enabled: isViewActive,
+  useLayoutEffect(() => {
+    isViewActiveRef.current = isViewActive;
+  }, [isViewActive]);
+
+  const measureElement = useCallback(
+    (
+      element: TItemElement,
+      entry: ResizeObserverEntry | undefined,
+      instance: Virtualizer<Window, TItemElement, TKey>,
+    ): number => {
+      const indexAttr = element.getAttribute(instance.options.indexAttribute);
+      const index = indexAttr !== null ? Number.parseInt(indexAttr, 10) : Number.NaN;
+      const hasValidIndex = Number.isFinite(index);
+      const itemKey = hasValidIndex ? instance.options.getItemKey(index) : undefined;
+      const existingCachedSize =
+        itemKey !== undefined
+          ? cachedSizesRef.current.get(itemKey) ?? instance.measurementsCache[index]?.size
+          : undefined;
+
+      if (!isViewActiveRef.current) {
+        if (existingCachedSize !== undefined && existingCachedSize > 0) {
+          return existingCachedSize;
+        }
+        return hasValidIndex ? instance.options.estimateSize(index) : instance.options.estimateSize(0);
+      }
+
+      const measured = defaultMeasureElement(element, entry, instance);
+      if (measured > 0) {
+        if (itemKey !== undefined) {
+          cachedSizesRef.current.set(itemKey, measured);
+        }
+        return measured;
+      }
+
+      if (existingCachedSize !== undefined && existingCachedSize > 0) {
+        return existingCachedSize;
+      }
+
+      return hasValidIndex ? instance.options.estimateSize(index) : instance.options.estimateSize(0);
+    },
+    [],
+  );
+
+  const virtualizer = useWindowVirtualizer({
     initialRect: getInitialWindowRect(),
     observeElementRect: safeObserveWindowRect,
-    measureElement: safeMeasureElement,
+    measureElement,
     ...options,
+    enabled: isViewActive && (options.enabled ?? true),
   });
+
+  useEffect(() => {
+    const wasActive = wasViewActiveRef.current;
+    wasViewActiveRef.current = isViewActive;
+    if (!wasActive && isViewActive) {
+      virtualizer.measure();
+    }
+  }, [isViewActive, virtualizer]);
+
+  return virtualizer;
 }
