@@ -142,7 +142,11 @@
     "suggest-known-issues": "주의해야 할 알려진 문제는 무엇인가요?",
     "suggest-recent-changes": "최신 릴리스에서 무엇이 변경되었나요?",
     "undo": "실행 취소",
-    "copy-question": "질문 복사"
+    "copy-question": "질문 복사",
+    "stopped": "중지됨",
+    "activity-stopped": "중지됨 · 파일 {{files}}개 · 추론 {{thoughts}}회 · {{duration}}",
+    "stop-generation-first": "먼저 생성을 중지하세요",
+    "update-token": "토큰 업데이트"
   },
   "citationBadge": {
     "open-source-path-linestart": "소스 보기 {{path}}:{{lineStart}}",
@@ -156,7 +160,9 @@
     "configure-an-active-ai-service-first": "먼저 유효한 활성 AI 서비스를 구성하세요.",
     "new-conversation": "새로운 대화",
     "generation-stopped": "세대가 멈췄습니다.",
-    "answer-generation-failed-please-retry": "답변 생성에 실패했습니다. 다시 시도해 주세요."
+    "answer-generation-failed-please-retry": "답변 생성에 실패했습니다. 다시 시도해 주세요.",
+    "github-token-expired": "GitHub 토큰이 만료되었거나 유효하지 않습니다. 일반 설정에서 토큰을 업데이트한 후 다시 시도하세요.",
+    "github-rate-limit-exceeded": "저장소 파일을 읽는 중 GitHub API 요청 한도에 도달했습니다. 잠시 후 다시 시도하세요."
   },
   "useRepositoryChatSessions": {
     "configure-a-github-token-before-starting-a-conve": "먼저 GitHub 토큰을 구성하세요.",

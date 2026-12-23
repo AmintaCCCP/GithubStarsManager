@@ -2,7 +2,6 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import {
   detectDevicePlatformSync,
   resetDeviceTargetCacheForTests,
-  resolveDeviceArchitecture,
   resolveDeviceArchitectureDetails,
 } from './deviceTarget';
 
@@ -132,12 +131,12 @@ describe('detectDevicePlatformSync', () => {
   });
 });
 
-describe('resolveDeviceArchitecture', () => {
+describe('resolveDeviceArchitectureDetails', () => {
   it('derives x64 from the high-entropy architecture and bitness hints', async () => {
     const getHighEntropyValues = vi.fn().mockResolvedValue({ architecture: 'x86', bitness: '64' });
     stubNavigator({ userAgentData: { platform: 'Windows', getHighEntropyValues } });
 
-    await expect(resolveDeviceArchitecture()).resolves.toBe('x64');
+    await expect(resolveDeviceArchitectureDetails()).resolves.toMatchObject({ architecture: 'x64' });
     expect(getHighEntropyValues).toHaveBeenCalledWith(['architecture', 'bitness']);
   });
 
@@ -147,7 +146,7 @@ describe('resolveDeviceArchitecture', () => {
         getHighEntropyValues: vi.fn().mockResolvedValue({ architecture: 'arm', bitness: '64' }),
       },
     });
-    await expect(resolveDeviceArchitecture()).resolves.toBe('arm64');
+    await expect(resolveDeviceArchitectureDetails()).resolves.toMatchObject({ architecture: 'arm64' });
 
     resetDeviceTargetCacheForTests();
     stubNavigator({
@@ -155,22 +154,22 @@ describe('resolveDeviceArchitecture', () => {
         getHighEntropyValues: vi.fn().mockResolvedValue({ architecture: 'x86', bitness: '32' }),
       },
     });
-    await expect(resolveDeviceArchitecture()).resolves.toBe('x86');
+    await expect(resolveDeviceArchitectureDetails()).resolves.toMatchObject({ architecture: 'x86' });
   });
 
   it('caches the result so the hint API is queried once', async () => {
     const getHighEntropyValues = vi.fn().mockResolvedValue({ architecture: 'arm', bitness: '64' });
     stubNavigator({ userAgentData: { getHighEntropyValues } });
 
-    await resolveDeviceArchitecture();
-    await resolveDeviceArchitecture();
+    await resolveDeviceArchitectureDetails();
+    await resolveDeviceArchitectureDetails();
 
     expect(getHighEntropyValues).toHaveBeenCalledTimes(1);
   });
 
   it('returns undefined when the hint API is unavailable', async () => {
     stubNavigator({ userAgentData: { platform: 'Windows' } });
-    await expect(resolveDeviceArchitecture()).resolves.toBeUndefined();
+    expect((await resolveDeviceArchitectureDetails()).architecture).toBeUndefined();
   });
 
   it('returns undefined instead of failing when the hint call rejects', async () => {
@@ -179,7 +178,7 @@ describe('resolveDeviceArchitecture', () => {
         getHighEntropyValues: vi.fn().mockRejectedValue(new Error('not allowed')),
       },
     });
-    await expect(resolveDeviceArchitecture()).resolves.toBeUndefined();
+    expect((await resolveDeviceArchitectureDetails()).architecture).toBeUndefined();
   });
 
   it('falls back to the platform string when high-entropy hints hang', async () => {
@@ -241,8 +240,8 @@ describe('resolveDeviceArchitecture', () => {
         getHighEntropyValues,
       },
     });
-    await expect(resolveDeviceArchitecture()).resolves.toBe('arm');
-    await expect(resolveDeviceArchitecture()).resolves.toBe('arm');
+    await expect(resolveDeviceArchitectureDetails()).resolves.toMatchObject({ architecture: 'arm' });
+    await expect(resolveDeviceArchitectureDetails()).resolves.toMatchObject({ architecture: 'arm' });
     expect(getHighEntropyValues).toHaveBeenCalledTimes(1);
   });
 
@@ -252,7 +251,7 @@ describe('resolveDeviceArchitecture', () => {
       platform: 'Linux aarch64',
       userAgent: 'Mozilla/5.0 (X11; Linux aarch64)',
     });
-    await expect(resolveDeviceArchitecture()).resolves.toBe('arm64');
+    await expect(resolveDeviceArchitectureDetails()).resolves.toMatchObject({ architecture: 'arm64' });
 
     resetDeviceTargetCacheForTests();
     stubNavigator({
@@ -260,7 +259,7 @@ describe('resolveDeviceArchitecture', () => {
       platform: 'Linux armv8l',
       userAgent: 'Mozilla/5.0 (Android 14; Mobile; rv:142.0) Gecko/142.0 Firefox/142.0',
     });
-    await expect(resolveDeviceArchitecture()).resolves.toBe('arm');
+    await expect(resolveDeviceArchitectureDetails()).resolves.toMatchObject({ architecture: 'arm' });
   });
 
   it('never trusts the Intel token in a macOS user agent', async () => {
@@ -269,6 +268,6 @@ describe('resolveDeviceArchitecture', () => {
       platform: 'MacIntel',
       userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)',
     });
-    await expect(resolveDeviceArchitecture()).resolves.toBeUndefined();
+    expect((await resolveDeviceArchitectureDetails()).architecture).toBeUndefined();
   });
 });

@@ -46,5 +46,19 @@
     "description-incomplete": "활성 AI 제공자에 필수 항목이 누락되었습니다. 설정에서 엔드포인트, API 키, 모델 이름을 확인해 주세요.",
     "not-now": "나중에",
     "setup-hint": "AI 설정은 선택 사항입니다 — 클릭하여 설정"
+  },
+  "githubStatus": {
+    "source-stars": "스타 저장소",
+    "source-gists": "Gist",
+    "source-releases": "릴리스",
+    "source-forks": "포크",
+    "source-general": "GitHub 데이터",
+    "rate-limit-waiting": "{{source}} 동기화 중 GitHub API 속도 제한에 도달했습니다(남은 횟수: {{remaining}}). {{countdown}} 후 다시 시도합니다…",
+    "cancel-sync": "동기화 취소",
+    "cancel": "취소",
+    "token-expired-banner": "GitHub 토큰이 유효하지 않거나 만료되었습니다(HTTP 401). 동기화를 재개하려면 설정에서 토큰을 업데이트하세요.",
+    "token-expired-toast": "GitHub 토큰이 유효하지 않거나 만료되었습니다. 설정에서 토큰을 업데이트하세요.",
+    "rate-limit-exceeded-toast": "GitHub API 속도 제한에 도달했습니다. 잠시 후 다시 시도하세요.",
+    "update-token": "토큰 업데이트"
   }
 }

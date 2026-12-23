@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Category, Repository } from '../../types';
 import { defaultCategories } from '../schema';
-import { getAllCategories, getCategoryNameVariants, translateCategoryName } from '../helpers/categoryHelpers';
+import { getAllCategories, getCategoryNameVariants } from '../helpers/categoryHelpers';
 import { computeCustomCategory, matchesCategory, resolveCategoryAssignment } from '../../utils/categoryUtils';
 import { fixturePath, readFixture, shouldUpdateFixtures, writeFixture } from '../../test/fixtureIo';
 
@@ -46,7 +46,6 @@ const customDeploymentCategory: Category = {
 };
 
 const buildSnapshot = () => {
-  const zhNames = getAllCategories([], 'zh').map((category) => category.name);
   const zhCategories = getAllCategories([], 'zh');
   const enCategories = getAllCategories([], 'en');
   const catsWithCustom = [...zhCategories, customDeploymentCategory];
@@ -56,10 +55,6 @@ const buildSnapshot = () => {
     getAllCategories: {
       zh: zhCategories,
       en: enCategories,
-    },
-    translateCategoryName: {
-      inputs: zhNames,
-      outputs: zhNames.map((name) => translateCategoryName(name)),
     },
     categoryNameVariants: {
       devtools: getCategoryNameVariants('开发工具'),

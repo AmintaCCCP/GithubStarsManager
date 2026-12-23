@@ -28,6 +28,7 @@ import { ListsPushIndicator } from './components/ListsPushIndicator';
 import { BackgroundAIAnalysisIndicator } from './components/BackgroundAIAnalysisIndicator';
 import { FloatingOverlayDock } from './components/FloatingOverlayDock';
 import { aiAnalysisJobController } from './hooks/aiAnalysisJobController';
+import { githubStatusStore } from './hooks/githubStatusStore';
 import type { AppState } from './types';
 import { PluginPageHost } from './components/PluginPageHost';
 import { DeepLinkHost } from './components/DeepLinkHost';
@@ -78,7 +79,7 @@ const LazyGistView = React.lazy(() =>
   ]).then(([module]) => ({ default: module.GistView }))
 );
 
-const DEFAULT_SIDEBAR_WIDTH = 232;
+const DEFAULT_SIDEBAR_WIDTH = 256;
 const MIN_SIDEBAR_WIDTH = 196;
 const MAX_SIDEBAR_WIDTH = 340;
 const SIDEBAR_WIDTH_STORAGE_KEY = 'gsm:sidebar-width';
@@ -332,8 +333,10 @@ const RepositoriesView = React.memo(({
         className="group hidden w-2 shrink-0 cursor-col-resize items-stretch justify-center self-stretch rounded-sm select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:flex"
       >
         <div
-          className={`my-2 w-[2px] rounded-full transition-colors duration-micro ease-out-subtle ${
-            isResizingSidebar ? 'bg-accent-solid/70' : 'bg-transparent group-hover:bg-border-strong group-focus-visible:bg-border-strong'
+          className={`transition-[width,background-color] duration-micro ease-out-subtle ${
+            isResizingSidebar
+              ? 'w-[2px] bg-accent-solid/70'
+              : 'w-px bg-border group-hover:w-[2px] group-hover:bg-accent-solid/70 group-focus-visible:w-[2px] group-focus-visible:bg-accent-solid/70'
           }`}
         />
       </div>
@@ -557,6 +560,7 @@ function App() {
     if (prevAuthSessionIdentityRef.current === authSessionIdentity) return;
     prevAuthSessionIdentityRef.current = authSessionIdentity;
     aiAnalysisJobController.abortAllJobs();
+    githubStatusStore.resetSession();
     scrollOffsetsRef.current = {};
     setSettingsReturnView?.(null);
     setWorkspaceSessionKey((prev) => prev + 1);
@@ -725,8 +729,8 @@ function App() {
           );
         })}
       </main>
-      <BackToTop />
       <FloatingOverlayDock>
+        <BackToTop />
         <BackgroundAIAnalysisIndicator />
         <ListsPushIndicator />
         <DebugModeIndicator />

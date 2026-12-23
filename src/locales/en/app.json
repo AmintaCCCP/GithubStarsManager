@@ -162,7 +162,8 @@
     "name-icon": "Name/Icon",
     "all": "All",
     "editing-default-category-will-override-original": "Editing default category will override original settings. You can reset anytime.",
-    "save": "Save"
+    "save": "Save",
+    "this-default-category-has-been-modified-prefix": "This default category has been modified. Original:"
   },
   "categorySidebar": {
     "delete-category-confirmation": "Delete Category Confirmation",
@@ -194,7 +195,8 @@
     "needs-review": "Needs review",
     "synced": "Stars synced",
     "repository-count_one": "{{count}} repository",
-    "repository-count_other": "{{count}} repositories"
+    "repository-count_other": "{{count}} repositories",
+    "category-actions": "Actions for {{name}}"
   },
   "codeSearchView": {
     "show-less": "Show less",
@@ -210,7 +212,7 @@
     "match-mode": "Match mode",
     "fuzzy": "Fuzzy",
     "whole-word": "Whole word",
-    "regexp-re2": "Regexp (RE2)",
+    "regexp-re2": "Regular expression",
     "match-case": "Match case",
     "starred-only": "Starred only",
     "filters": "Filters",
@@ -233,7 +235,8 @@
     "loading-more": "Loading more…",
     "load-more-v1-v2": "Load more ({{v1}}/{{v2}})",
     "rate-limited": "Code search rate limited (429), please retry later",
-    "search-failed": "Search failed, please retry"
+    "search-failed": "Search failed, please retry",
+    "regexp-syntax-hint": "Uses RE2 regular expression syntax"
   },
   "header": {
     "menu": "Menu",
@@ -478,7 +481,14 @@
     "back-to-view": "Back to {{view}}",
     "save-and-leave": "Save and leave",
     "unsaved-changes-in": "Unsaved changes in {{tab}}",
-    "unsaved-changes-switch-message": "You have unsaved edits on this tab. Save or discard them before switching to {{target}}."
+    "unsaved-changes-switch-message": "You have unsaved edits on this tab. Save or discard them before switching to {{target}}.",
+    "section-primary": "Settings",
+    "section-advanced": "Advanced",
+    "sync-backup": "Sync & Backup",
+    "github-sync": "GitHub Sync",
+    "backup-export": "Backup & Export",
+    "storage-cleanup": "Storage & Cleanup",
+    "webdav-backend": "WebDAV & Backend"
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "Viewing similar repositories of ",
@@ -711,9 +721,9 @@
     "auto": "Auto",
     "use-backend-when-available-otherwise-this-device": "Use backend when available, otherwise this device",
     "prefer-backend": "Prefer backend",
-    "backend-proxied-request-families-prefer-the-back": "Backend-proxied request families prefer the backend egress",
+    "backend-proxied-request-families-prefer-the-back": "Send supported requests through your backend server first",
     "browser-direct": "Browser direct",
-    "skip-backend-proxying-and-use-this-device-networ": "Skip backend proxying and use this device network",
+    "skip-backend-proxying-and-use-this-device-networ": "Connect directly from this device without using the backend server",
     "connected": "Connected",
     "checking": "Checking…",
     "not-connected": "Not Connected",
@@ -721,14 +731,14 @@
     "connection-ok": "Connection OK",
     "version": "Version",
     "network-request-routing": "Network Request Routing",
-    "choose-where-backend-proxied-github-release-requ": "Choose where backend-proxied GitHub/Release requests originate. This only affects this device and is never synced.",
+    "choose-where-backend-proxied-github-release-requ": "Choose whether GitHub and release requests go through your backend server or directly from this device. This setting only applies to this device and is not synced.",
     "the-backend-is-unreachable-right-now-so-auto-pre": "The backend is unreachable right now, so \"Auto / Prefer backend\" and \"Browser direct\" behave identically (both use this device). Switching will not change current behavior.",
     "tip-pick-browser-direct-when-the-server-e-g-a-ma": "Tip: pick \"Browser direct\" when the server (e.g. a mainland-China VPS) cannot reach GitHub. aria2 download traffic leaves from wherever aria2 runs and is unaffected. Authenticated large assets downloaded via browser direct consume tab memory.",
     "backend-url": "Backend URL",
     "api-secret": "API Secret",
-    "enter-backend-api-secret-optional": "Enter backend API_SECRET (optional)",
+    "enter-backend-api-secret-optional": "Enter backend secret (optional)",
     "test-connection": "Test Connection",
-    "the-backend-url-is-shared-with-the-login-screen": "The backend URL is shared with the login screen's \"Already have backend data\" flow: edit it and press \"Test Connection\" to re-probe and remember it; leave empty to auto-detect (remembered URL first, then the current site). If the backend has API_SECRET env var set, enter the same value below. Leave empty if not set.",
+    "the-backend-url-is-shared-with-the-login-screen": "Shared with the login screen. Edit the URL and click Test Connection to save it, or leave it blank to detect automatically.",
     "sync-to-backend": "Sync to Backend",
     "upload-local-data-to-backend": "Upload local data to backend",
     "syncing": "Syncing…",
@@ -740,7 +750,9 @@
     "release-information": "Release information",
     "ai-service-configurations": "AI service configurations",
     "webdav-configurations": "WebDAV configurations",
-    "category-visibility-settings": "Category visibility settings"
+    "category-visibility-settings": "Category visibility settings",
+    "technical-details": "Technical details",
+    "api-secret-env-note": "If your backend server sets an API_SECRET environment variable, enter the same value in the API Secret field above. Leave it empty otherwise."
   },
   "backupPanel": {
     "backup-restore": "Backup & Restore",
@@ -768,7 +780,8 @@
     "select-backup-snapshot-description": "Choose a WebDAV snapshot to restore. Restoring replaces your current local data.",
     "backup-snapshots-list": "Backup Snapshots",
     "cancel": "Cancel",
-    "restore-selected": "Restore Selected"
+    "restore-selected": "Restore Selected",
+    "webdav-cloud-snapshots": "WebDAV Cloud Snapshots"
   },
   "categoryPanel": {
     "delete-custom-category": "Delete Custom Category?",
@@ -823,7 +836,8 @@
     "move-to-bottom": "Move to bottom",
     "edit": "Edit",
     "hide": "Hide",
-    "hidden-default-categories": "Hidden Default Categories"
+    "hidden-default-categories": "Hidden Default Categories",
+    "push-to-github-lists-link": "Push to GitHub Lists"
   },
   "dataManagementPanel": {
     "repositories": "Repositories",
@@ -1118,8 +1132,8 @@
     "enable-mcp-service": "Enable MCP service",
     "status": "Status",
     "refresh": "Refresh",
-    "vector-search-not-configured-gsm-vector-search-w": "Vector search not configured: gsm_vector_search will not be listed. Configure under Vector Search.",
-    "vector-search-enabled-gsm-vector-search-is-liste": "Vector search enabled; gsm_vector_search is listed.",
+    "vector-search-not-configured-gsm-vector-search-w": "Semantic vector search is not configured yet, so AI agents can only use standard keyword search. Configure it under Vector Search.",
+    "vector-search-enabled-gsm-vector-search-is-liste": "Semantic vector search is enabled and available to connected AI agents.",
     "local-listen": "Local Listen",
     "host": "Host",
     "port": "Port",
@@ -1142,8 +1156,10 @@
     "copy-sse-json": "Copy SSE JSON",
     "read-only-tools-gsm-status-gsm-search-repos-gsm": "Read-only tools: gsm_status / gsm_search_repos / gsm_get_repo / gsm_list_categories / gsm_list_repos_by_category / gsm_stats",
     "optional-gsm-vector-search-when-vector-search-is": "Optional: gsm_vector_search (when vector search is configured)",
-    "prefer-streamable-http-json-above-if-the-client": "Prefer Streamable HTTP (JSON above). If the client only supports legacy SSE, use the SSE URL below: GET opens the stream, then POST to messages.",
-    "status-with-value": "Status: {{status}}"
+    "prefer-streamable-http-json-above-if-the-client": "Use the primary config above for most clients. Use the legacy SSE config below only if your client does not support Streamable HTTP.",
+    "status-with-value": "Status: {{status}}",
+    "protocol-and-tool-reference": "Protocol & tool reference",
+    "sse-protocol-note": "Legacy SSE transport opens an event stream via GET and sends client requests via POST to the messages endpoint."
   },
   "menuManagementPanel": {
     "menu-management": "Menu Management",
@@ -1491,7 +1507,7 @@
     "high-precision-slower": "🎯 High precision, slower",
     "readme-max-characters": "README Max Characters",
     "embedding-batch-size": "Embedding Batch Size",
-    "embedding-batch-size-hint": "Number of repositories per embedding request. Lower it if the API returns 429.",
+    "embedding-batch-size-hint": "Number of repositories processed per request. Lower this if your provider reports rate-limit errors.",
     "embedding-concurrency": "Embedding Concurrency",
     "embedding-concurrency-hint": "Requests sent at the same time. Keep 1 unless the provider allows more.",
     "recommended-4000-8000-longer-higher-precision-bu": "Recommended 4000-8000. Longer = higher precision but slower indexing",
@@ -1510,12 +1526,12 @@
     "search-parameters": "Search Parameters",
     "similarity-threshold": "Similarity Threshold",
     "higher-stricter-fewer-but-more-precise-results-l": "Higher = stricter, fewer but more precise results; Lower = more recall but may include noise",
-    "results-count-top-k": "Results Count (Top K)",
-    "max-results-from-vector-search-more-wider-recall": "Max results from vector search. More = wider recall but higher LLM reranking cost",
-    "hyde-query-preprocessing": "HyDE Query Preprocessing",
-    "ai-generates-ideal-repo-description-before-searc": "AI generates ideal repo description before searching, improves recall for short/Chinese queries",
-    "llm-semantic-reranking": "LLM Semantic Reranking",
-    "llm-reranks-vector-results-by-semantic-relevance": "LLM reranks vector results by semantic relevance, significantly improves ranking quality",
+    "results-count-top-k": "Maximum results",
+    "max-results-from-vector-search-more-wider-recall": "Maximum repositories returned per search. Higher values find more matches but take slightly longer.",
+    "hyde-query-preprocessing": "Expand short queries with AI",
+    "ai-generates-ideal-repo-description-before-searc": "Rewrites short or non-English queries into a fuller description before searching to improve recall.",
+    "llm-semantic-reranking": "Improve result order with AI",
+    "llm-reranks-vector-results-by-semantic-relevance": "Uses your AI model to re-sort search results by relevance for better top matches.",
     "save-search-parameters": "Save Search Parameters",
     "delete-index": "Delete Index",
     "if-you-changed-the-embedding-model-different-dim": "If you changed the Embedding model (different dimensions), you need to delete the old index and recreate it.",
@@ -1561,7 +1577,8 @@
     "unsaved-changes": "Unsaved changes",
     "all-changes-saved": "All changes saved",
     "discard-changes": "Discard",
-    "save-changes": "Save Changes"
+    "save-changes": "Save Changes",
+    "advanced-indexing-and-search": "Advanced indexing & search"
   },
   "webDAVPanel": {
     "webdav-configuration": "WebDAV Configuration",

@@ -84,6 +84,9 @@ const createStoreState = () => ({
   updateDiscoveryRepo: vi.fn(),
   addRepository: vi.fn(),
   deleteRepository: vi.fn(),
+  updateRepository: vi.fn(),
+  setSearchFilters: vi.fn(),
+  setCurrentView: vi.fn(),
 });
 
 let storeState = createStoreState();
@@ -239,7 +242,56 @@ describe('useDiscoveryRepoActions.star', () => {
     expect(onStarOrder).toBeLessThan(syncOrder);
 
     expect(result.current.optimisticStarred).toBeNull();
-    expect(mocks.toast).toHaveBeenCalledWith('已成功添加 Star', 'success');
+    expect(mocks.toast).toHaveBeenCalledWith(
+      '已成功添加 Star',
+      'success',
+      expect.objectContaining({
+        action: expect.objectContaining({
+          label: '在仓库库中打开',
+          onClick: expect.any(Function),
+        }),
+      }),
+    );
+  });
+
+  it('navigates to Repositories filtered to the repo when openInRepositories or the toast fallback action is triggered', async () => {
+    mocks.starRepository.mockResolvedValue(undefined);
+    const { result } = renderHook(() => useDiscoveryRepoActions({ repo }));
+    let starred = false;
+    await act(async () => {
+      starred = await result.current.star();
+    });
+    expect(starred).toBe(true);
+
+    const toastOptions = mocks.toast.mock.calls[0][2] as { action: { onClick: () => void } };
+    act(() => {
+      toastOptions.action.onClick();
+    });
+
+    expect(storeState.setSearchFilters).toHaveBeenCalledWith(
+      expect.objectContaining({ query: 'owner/discovered-repo' }),
+    );
+    expect(storeState.setCurrentView).toHaveBeenCalledWith('repositories');
+  });
+
+  it('saves category and tags for the newly starred repo via saveTriage and syncs to backend', async () => {
+    storeState.repositories = [{ id: repo.id, full_name: repo.full_name }];
+    const { result } = renderHook(() => useDiscoveryRepoActions({ repo }));
+
+    await act(async () => {
+      await result.current.saveTriage('ai-ml', ['llm', ' sdk ', 'llm', '']);
+    });
+
+    expect(storeState.updateRepository).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: repo.id,
+        full_name: repo.full_name,
+        custom_category: 'ai-ml',
+        category_locked: true,
+        custom_tags: ['llm', 'sdk'],
+      }),
+    );
+    expect(mocks.forceSyncToBackend).toHaveBeenCalledTimes(1);
   });
 
   it('rolls back the optimistic state and toasts when starring fails', async () => {
@@ -250,7 +302,7 @@ describe('useDiscoveryRepoActions.star', () => {
     storeState.repositories = [{ id: 1, full_name: 'other/repo' }];
     const { result } = renderHook(() => useDiscoveryRepoActions({ repo }));
 
-    let pending!: Promise<void>;
+    let pending!: Promise<boolean>;
     act(() => {
       pending = result.current.star();
     });

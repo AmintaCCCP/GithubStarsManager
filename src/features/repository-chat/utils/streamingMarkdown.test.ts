@@ -31,4 +31,13 @@ describe('remendStreamingMarkdown', () => {
     );
     expect(remendStreamingMarkdown('See [docs](')).toBe('See ▍');
   });
+
+  it('omits the cursor when cursor is false', () => {
+    expect(remendStreamingMarkdown('Run this:\n\n```bash\nnpm install', { cursor: false })).toBe(
+      'Run this:\n\n```bash\nnpm install\n```',
+    );
+    expect(remendStreamingMarkdown('`', { cursor: false })).toBe('');
+    expect(remendStreamingMarkdown('[docs](https://example.com', { cursor: false })).toBe('');
+    expect(remendStreamingMarkdown('', { cursor: false })).toBe('');
+  });
 });

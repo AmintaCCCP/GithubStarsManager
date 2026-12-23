@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Repository, Release } from '../types';
+import type { Gist, Repository, Release } from '../types';
+import { githubStatusStore } from '../hooks/githubStatusStore';
 import { logger } from './logger';
+import { isAbortError } from '../utils/abortUtils';
 import {
   __reset403WarnStateForTest,
   __setGithubSearchPacingForTest,
@@ -1679,5 +1681,383 @@ describe('GitHubApiService GraphQL release pre-filter & bounded pagination', () 
     expect(result.releases.map(r => r.id)).toEqual([600]);
     expect(result.latestReleases?.map(r => r.id)).toEqual([601]);
     expect(result.failedRepos).toEqual([]);
+  });
+});
+
+describe('GitHubApiService write methods AbortSignal support', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('rejects immediately without calling fetch when AbortSignal is already aborted', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const service = new GitHubApiService('token');
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(service.unstarRepository('owner', 'repo', controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(service.starRepository('owner', 'repo', controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(service.syncFork('owner', 'repo', 'main', controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('aborts in-flight unstarRepository, starRepository, and syncFork requests when signal aborts', async () => {
+    const observedSignals: AbortSignal[] = [];
+    vi.stubGlobal('fetch', vi.fn((_input: string | URL, init?: RequestInit) => {
+      const reqSignal = init?.signal as AbortSignal;
+      observedSignals.push(reqSignal);
+      return new Promise<Response>((_resolve, reject) => {
+        if (reqSignal?.aborted) {
+          reject(new DOMException('The operation was aborted.', 'AbortError'));
+          return;
+        }
+        reqSignal?.addEventListener('abort', () => {
+          reject(new DOMException('The operation was aborted.', 'AbortError'));
+        }, { once: true });
+      });
+    }));
+
+    const service = new GitHubApiService('token');
+
+    for (const invoke of [
+      (signal: AbortSignal) => service.unstarRepository('owner', 'repo', signal),
+      (signal: AbortSignal) => service.starRepository('owner', 'repo', signal),
+      (signal: AbortSignal) => service.syncFork('owner', 'repo', 'main', signal),
+    ]) {
+      const controller = new AbortController();
+      const promise = invoke(controller.signal);
+      controller.abort();
+      const rejected = await promise.then(() => null, (err: unknown) => err);
+      expect(isAbortError(rejected)).toBe(true);
+    }
+
+    expect(observedSignals).toHaveLength(3);
+    expect(observedSignals.every(s => s.aborted)).toBe(true);
+  });
+});
+
+describe('GitHubApiService discovery search methods', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const makeSearchResponse = (repos: Repository[], totalCount = 100) => ({
+    total_count: totalCount,
+    items: repos,
+  });
+
+  it('getHotReleaseRepositories builds updated-desc query, maps ranks, channel, and pagination', async () => {
+    const service = new GitHubApiService('token');
+    const repos = [makeRepository(1, 'owner/hot-1'), makeRepository(2, 'owner/hot-2')];
+    const makeRequestSpy = vi.spyOn(
+      service as unknown as { makeRequest: (endpoint: string, options?: unknown, signal?: AbortSignal) => Promise<unknown> },
+      'makeRequest',
+    ).mockResolvedValueOnce(makeSearchResponse(repos, 42));
+
+    const result = await service.getHotReleaseRepositories('Macos', 2, 2);
+
+    const [endpoint] = makeRequestSpy.mock.calls[0] ?? [];
+    const parsed = new URL(`https://api.github.com${endpoint}`);
+    expect(parsed.pathname).toBe('/search/repositories');
+    expect(parsed.searchParams.get('q')).toMatch(/^stars:>10 archived:false pushed:>=\d{4}-\d{2}-\d{2} macos OR mac OR osx$/);
+    expect(parsed.searchParams.get('sort')).toBe('updated');
+    expect(parsed.searchParams.get('order')).toBe('desc');
+    expect(parsed.searchParams.get('per_page')).toBe('2');
+    expect(parsed.searchParams.get('page')).toBe('2');
+
+    expect(result).toEqual({
+      repos: [
+        expect.objectContaining({ id: 1, rank: 3, channel: 'hot-release', platform: 'Macos' }),
+        expect.objectContaining({ id: 2, rank: 4, channel: 'hot-release', platform: 'Macos' }),
+      ],
+      hasMore: true,
+      nextPageIndex: 3,
+      totalCount: 42,
+    });
+  });
+
+  it('getMostPopular builds stars-desc query and omits platform qualifier for All', async () => {
+    const service = new GitHubApiService('token');
+    const repos = [makeRepository(10, 'owner/popular-1')];
+    const makeRequestSpy = vi.spyOn(
+      service as unknown as { makeRequest: (endpoint: string, options?: unknown, signal?: AbortSignal) => Promise<unknown> },
+      'makeRequest',
+    ).mockResolvedValueOnce(makeSearchResponse(repos, 1));
+
+    const result = await service.getMostPopular('All', 1, 20);
+
+    const [endpoint] = makeRequestSpy.mock.calls[0] ?? [];
+    const parsed = new URL(`https://api.github.com${endpoint}`);
+    expect(parsed.pathname).toBe('/search/repositories');
+    expect(parsed.searchParams.get('q')).toMatch(/^stars:>1000 archived:false created:<\d{4}-\d{2}-\d{2} pushed:>=\d{4}-\d{2}-\d{2}$/);
+    expect(parsed.searchParams.get('sort')).toBe('stars');
+    expect(parsed.searchParams.get('order')).toBe('desc');
+    expect(parsed.searchParams.get('per_page')).toBe('20');
+    expect(parsed.searchParams.get('page')).toBe('1');
+
+    expect(result).toEqual({
+      repos: [
+        expect.objectContaining({ id: 10, rank: 1, channel: 'most-popular', platform: 'All' }),
+      ],
+      hasMore: false,
+      nextPageIndex: 2,
+      totalCount: 1,
+    });
+  });
+
+  it('searchByTopic builds topic query with platform qualifier and channel=topic', async () => {
+    const service = new GitHubApiService('token');
+    const repos = [makeRepository(20, 'owner/topic-1')];
+    const makeRequestSpy = vi.spyOn(
+      service as unknown as { makeRequest: (endpoint: string, options?: unknown, signal?: AbortSignal) => Promise<unknown> },
+      'makeRequest',
+    ).mockResolvedValueOnce(makeSearchResponse(repos, 15));
+
+    const result = await service.searchByTopic('rust cli', 'Linux', 3, 5);
+
+    const [endpoint] = makeRequestSpy.mock.calls[0] ?? [];
+    const parsed = new URL(`https://api.github.com${endpoint}`);
+    expect(parsed.pathname).toBe('/search/repositories');
+    expect(parsed.searchParams.get('q')).toBe('rust cli in:name,description,topics stars:>10 archived:false linux');
+    expect(parsed.searchParams.get('sort')).toBe('stars');
+    expect(parsed.searchParams.get('order')).toBe('desc');
+    expect(parsed.searchParams.get('per_page')).toBe('5');
+    expect(parsed.searchParams.get('page')).toBe('3');
+
+    expect(result).toEqual({
+      repos: [
+        expect.objectContaining({ id: 20, rank: 11, channel: 'topic', platform: 'Linux' }),
+      ],
+      hasMore: false,
+      nextPageIndex: 4,
+      totalCount: 15,
+    });
+  });
+
+  it('searchRepositories appends platform and language qualifiers, sort params, and forwards AbortSignal', async () => {
+    const service = new GitHubApiService('token');
+    const repos = [makeRepository(30, 'owner/search-1'), makeRepository(31, 'owner/search-2')];
+    const controller = new AbortController();
+    const makeRequestSpy = vi.spyOn(
+      service as unknown as { makeRequest: (endpoint: string, options?: unknown, signal?: AbortSignal) => Promise<unknown> },
+      'makeRequest',
+    ).mockResolvedValueOnce(makeSearchResponse(repos, 99));
+
+    const result = await service.searchRepositories(
+      'markdown editor',
+      'Windows',
+      'TypeScript',
+      'MostForks',
+      'Ascending',
+      2,
+      2,
+      controller.signal,
+    );
+
+    const [endpoint, options, signal] = makeRequestSpy.mock.calls[0] ?? [];
+    const parsed = new URL(`https://api.github.com${endpoint}`);
+    expect(parsed.pathname).toBe('/search/repositories');
+    expect(parsed.searchParams.get('q')).toBe('markdown editor archived:false windows language:TypeScript');
+    expect(parsed.searchParams.get('sort')).toBe('forks');
+    expect(parsed.searchParams.get('order')).toBe('asc');
+    expect(parsed.searchParams.get('per_page')).toBe('2');
+    expect(parsed.searchParams.get('page')).toBe('2');
+    expect(options).toEqual({});
+    expect(signal).toBe(controller.signal);
+
+    expect(result).toEqual({
+      repos: [
+        expect.objectContaining({ id: 30, rank: 3, channel: 'search', platform: 'Windows' }),
+        expect.objectContaining({ id: 31, rank: 4, channel: 'search', platform: 'Windows' }),
+      ],
+      hasMore: true,
+      nextPageIndex: 3,
+      totalCount: 99,
+    });
+  });
+});
+
+describe('GitHubApiService gist safety, status store, and AbortSignal threading', () => {
+  afterEach(() => {
+    githubStatusStore.resetForTest();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('invalidates cached gist file content when updated_at or raw_url changes in getAllGists', async () => {
+    const existingGist: Gist = {
+      id: 'gist-1',
+      description: 'Cached',
+      public: true,
+      html_url: 'https://gist.github.com/u/gist-1',
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-02T00:00:00Z',
+      comments: 0,
+      owner: { login: 'u', avatar_url: '' },
+      files: {
+        'a.ts': {
+          filename: 'a.ts',
+          type: 'text/plain',
+          language: 'TypeScript',
+          raw_url: 'https://gist.githubusercontent.com/u/gist-1/raw/rev1/a.ts',
+          size: 12,
+          content: 'old content',
+        },
+      },
+    };
+
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify([{
+      id: 'gist-1',
+      description: 'Updated remotely',
+      public: true,
+      html_url: 'https://gist.github.com/u/gist-1',
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-05T00:00:00Z',
+      comments: 0,
+      owner: { login: 'u', avatar_url: '' },
+      files: {
+        'a.ts': {
+          filename: 'a.ts',
+          type: 'text/plain',
+          language: 'TypeScript',
+          raw_url: 'https://gist.githubusercontent.com/u/gist-1/raw/rev2/a.ts',
+          size: 20,
+        },
+      },
+    }]), { status: 200, headers: { 'Content-Type': 'application/json' } })));
+
+    const service = new GitHubApiService('ghp_test');
+    const gists = await service.getAllGists([existingGist]);
+    expect(gists).toHaveLength(1);
+    expect(gists[0].files['a.ts'].content).toBeUndefined();
+  });
+
+  it('sends diff-only PATCH payloads in updateGist without touching unmodified or locked files', async () => {
+    let capturedBody: unknown = null;
+    vi.stubGlobal('fetch', vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      capturedBody = init?.body ? JSON.parse(String(init.body)) : null;
+      return new Response(JSON.stringify({
+        id: 'gist-1',
+        description: 'Updated',
+        public: true,
+        html_url: 'https://gist.github.com/u/gist-1',
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-05T00:00:00Z',
+        comments: 0,
+        owner: { login: 'u', avatar_url: '' },
+        files: {
+          'a.ts': { filename: 'a.ts', type: 'text/plain', language: 'TS', size: 10, content: 'changed' },
+          'b.ts': { filename: 'b.ts', type: 'text/plain', language: 'TS', size: 10, content: 'unchanged' },
+        },
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }));
+
+    const service = new GitHubApiService('ghp_test');
+    await service.updateGist('gist-1', {
+      description: 'Updated',
+      files: [
+        { filename: 'a.ts', content: 'changed' },
+        { filename: 'b.ts', content: 'unchanged', unchanged: true },
+        { filename: 'huge.bin', content: '', locked: true },
+        { filename: 'removed.ts', content: '', deleted: true },
+      ],
+    });
+
+    expect(capturedBody).toEqual({
+      description: 'Updated',
+      files: {
+        'a.ts': { content: 'changed' },
+        'removed.ts': null,
+      },
+    });
+  });
+
+  it('reports tokenExpired to githubStatusStore on GitHub 401 but not on backend proxy UNAUTHORIZED', async () => {
+    const service = new GitHubApiService('ghp_test');
+    (service as unknown as { backendUrl: string | null }).backendUrl = 'http://localhost:3000/api';
+    (service as unknown as { backendAuthToken: string | null }).backendAuthToken = 'secret';
+
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      error: 'Unauthorized',
+      code: 'UNAUTHORIZED',
+    }), { status: 401, headers: { 'Content-Type': 'application/json' } })));
+
+    await expect(service.getCurrentUser()).rejects.toThrow(BACKEND_PROXY_UNAUTHORIZED_ERROR);
+    expect(githubStatusStore.getSnapshot().tokenExpired).toBe(false);
+
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      message: 'Bad credentials',
+    }), { status: 401, headers: { 'Content-Type': 'application/json' } })));
+
+    await expect(service.getCurrentUser()).rejects.toThrow(GITHUB_TOKEN_INVALID_ERROR);
+    expect(githubStatusStore.getSnapshot().tokenExpired).toBe(true);
+  });
+
+  it('does not report tokenExpired on HTTP 401 when setReportAuthStatus(false) is set', async () => {
+    const service = new GitHubApiService('ghp_candidate');
+    service.setReportAuthStatus(false);
+
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      message: 'Bad credentials',
+    }), { status: 401, headers: { 'Content-Type': 'application/json' } })));
+
+    await expect(service.getCurrentUser()).rejects.toThrow(GITHUB_TOKEN_INVALID_ERROR);
+    expect(githubStatusStore.getSnapshot().tokenExpired).toBe(false);
+  });
+
+  it('registers rate-limit wait in githubStatusStore and aborts cleanly when cancelled', async () => {
+    const resetEpoch = Math.floor((Date.now() + 30_000) / 1000);
+    const fullPage = Array.from({ length: 100 }, (_, i) => ({
+      id: `gist-${i}`,
+      description: `Gist ${i}`,
+      public: true,
+      html_url: `https://gist.github.com/u/gist-${i}`,
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-02T00:00:00Z',
+      comments: 0,
+      owner: { login: 'u', avatar_url: '' },
+      files: {},
+    }));
+
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(fullPage), {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/json',
+        'X-RateLimit-Remaining': '2',
+        'X-RateLimit-Reset': String(resetEpoch),
+      },
+    })));
+
+    const service = new GitHubApiService('ghp_test');
+    const pending = service.getAllGists();
+
+    await vi.waitFor(() => {
+      expect(githubStatusStore.getSnapshot().rateLimitWait).not.toBeNull();
+    });
+    expect(githubStatusStore.getSnapshot().rateLimitWait?.source).toBe('gists');
+
+    githubStatusStore.cancelRateLimitWait();
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    expect(githubStatusStore.getSnapshot().rateLimitWait).toBeNull();
+  });
+
+  it('aborts getAllStarredRepositories, getUserForks, and getOrganizationForks when AbortSignal is aborted', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.signal?.aborted) {
+        const abortErr = new Error('Aborted');
+        abortErr.name = 'AbortError';
+        throw abortErr;
+      }
+      return new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }));
+
+    const controller = new AbortController();
+    controller.abort();
+
+    const service = new GitHubApiService('ghp_test');
+    await expect(service.getAllStarredRepositories(controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(service.getUserForks(controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(service.getOrganizationForks('my-org', controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
   });
 });

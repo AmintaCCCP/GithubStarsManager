@@ -3013,81 +3013,74 @@ Output only the JSON object.`;
       ]),
     ];
 
+    if (queryWords.length === 0 && terms.length === 0) {
+      return [];
+    }
+
     const scoredRepos: Array<{ repo: Repository; score: number }> = [];
     for (const repo of repositories) {
       let score = 0;
 
-      const searchableFields = {
-        name: repo.name.toLowerCase(),
-        fullName: repo.full_name.toLowerCase(),
-        description: (repo.description || '').toLowerCase(),
-        language: (repo.language || '').toLowerCase(),
-        topics: (repo.topics || []).join(' ').toLowerCase(),
-        aiSummary: (repo.ai_summary || '').toLowerCase(),
-        aiTags: (repo.ai_tags || []).join(' ').toLowerCase(),
-        aiPlatforms: (repo.ai_platforms || []).join(' ').toLowerCase(),
-        customDescription: (repo.custom_description || '').toLowerCase(),
-        customTags: (repo.custom_tags || []).join(' ').toLowerCase(),
-        license: normalizeLicense(repo.license).toLowerCase(),
-      };
+      const name = repo.name.toLowerCase();
+      const fullName = repo.full_name.toLowerCase();
+      const description = (repo.description || '').toLowerCase();
+      const language = (repo.language || '').toLowerCase();
+      const topics = (repo.topics || []).join(' ').toLowerCase();
+      const aiSummary = (repo.ai_summary || '').toLowerCase();
+      const aiTags = (repo.ai_tags || []).join(' ').toLowerCase();
+      const aiPlatforms = (repo.ai_platforms || []).join(' ').toLowerCase();
+      const customDescription = (repo.custom_description || '').toLowerCase();
+      const customTags = (repo.custom_tags || []).join(' ').toLowerCase();
+      const license = normalizeLicense(repo.license).toLowerCase();
 
-      // 完全无命中（查询词与扩展词均未命中）的仓库不进入候选
-      const hasMatch = queryWords.some(word => {
-        return Object.values(searchableFields).some(fieldValue => {
-          return fieldValue.includes(word);
-        });
-      }) || terms.some(term => {
-        return Object.values(searchableFields).some(fieldValue => {
-          return fieldValue.includes(term);
-        });
-      });
-
-      if (!hasMatch) continue;
-
-      // Calculate relevance score
-      queryWords.forEach(word => {
+      // 单次遍历完成命中检测与加权打分；所有字段权重均严格大于 0，
+      // 因此遍历结束后 score === 0 等价于完全无命中
+      for (const word of queryWords) {
         // Name matches (highest weight)
-        if (searchableFields.name.includes(word)) score += 0.4;
-        if (searchableFields.fullName.includes(word)) score += 0.35;
+        if (name.includes(word)) score += 0.4;
+        if (fullName.includes(word)) score += 0.35;
 
         // Description matches
-        if (searchableFields.description.includes(word)) score += 0.3;
-        if (searchableFields.customDescription.includes(word)) score += 0.32;
+        if (description.includes(word)) score += 0.3;
+        if (customDescription.includes(word)) score += 0.32;
 
         // Tags and topics matches
-        if (searchableFields.topics.includes(word)) score += 0.25;
-        if (searchableFields.aiTags.includes(word)) score += 0.22;
-        if (searchableFields.customTags.includes(word)) score += 0.24;
+        if (topics.includes(word)) score += 0.25;
+        if (aiTags.includes(word)) score += 0.22;
+        if (customTags.includes(word)) score += 0.24;
 
         // AI summary matches
-        if (searchableFields.aiSummary.includes(word)) score += 0.15;
+        if (aiSummary.includes(word)) score += 0.15;
 
         // Platform and language matches
-        if (searchableFields.aiPlatforms.includes(word)) score += 0.18;
-        if (searchableFields.language.includes(word)) score += 0.12;
+        if (aiPlatforms.includes(word)) score += 0.18;
+        if (language.includes(word)) score += 0.12;
 
         // License matches
-        if (searchableFields.license.includes(word)) score += 0.2;
-      });
+        if (license.includes(word)) score += 0.2;
+      }
 
       // AI 扩展词：较弱权重的同类命中
-      terms.forEach(term => {
-        if (searchableFields.name.includes(term)) score += 0.25;
-        if (searchableFields.fullName.includes(term)) score += 0.2;
-        if (searchableFields.customDescription.includes(term)) score += 0.2;
-        if (searchableFields.description.includes(term)) score += 0.18;
-        if (searchableFields.topics.includes(term)) score += 0.15;
-        if (searchableFields.aiTags.includes(term)) score += 0.13;
-        if (searchableFields.customTags.includes(term)) score += 0.14;
-        if (searchableFields.aiPlatforms.includes(term)) score += 0.1;
-        if (searchableFields.aiSummary.includes(term)) score += 0.1;
-        if (searchableFields.license.includes(term)) score += 0.12;
-        if (searchableFields.language.includes(term)) score += 0.08;
-      });
+      for (const term of terms) {
+        if (name.includes(term)) score += 0.25;
+        if (fullName.includes(term)) score += 0.2;
+        if (customDescription.includes(term)) score += 0.2;
+        if (description.includes(term)) score += 0.18;
+        if (topics.includes(term)) score += 0.15;
+        if (aiTags.includes(term)) score += 0.13;
+        if (customTags.includes(term)) score += 0.14;
+        if (aiPlatforms.includes(term)) score += 0.1;
+        if (aiSummary.includes(term)) score += 0.1;
+        if (license.includes(term)) score += 0.12;
+        if (language.includes(term)) score += 0.08;
+      }
+
+      // 完全无命中（查询词与扩展词均未命中）的仓库不进入候选
+      if (score === 0) continue;
 
       // Boost for exact matches
-      if (searchableFields.name === normalizedQuery) score += 0.5;
-      if (searchableFields.name.includes(normalizedQuery)) score += 0.3;
+      if (name === normalizedQuery) score += 0.5;
+      if (name.includes(normalizedQuery)) score += 0.3;
 
       if (options.includePopularity !== false) {
         score += Math.log10(repo.stargazers_count + 1) * 0.05;

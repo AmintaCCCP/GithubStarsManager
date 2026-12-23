@@ -16,6 +16,7 @@ import type {
 } from '../../../types/repositoryChat';
 import { runRepositoryChatTurn } from '../../../services/repositoryChatRunner';
 import { AIService } from '../../../services/aiService';
+import { GITHUB_TOKEN_INVALID_ERROR } from '../../../services/githubApi';
 import { repositoryChatStorage } from '../../../services/repositoryChatStorage';
 import { DEFAULT_CHAT_TITLES } from './useRepositoryChatSessions';
 import { createSecureId } from '../../../utils/cryptoRandom';
@@ -30,10 +31,85 @@ import { classifyError } from '../../../utils/userFacingError';
  */
 const createId = (prefix: string): string => createSecureId(prefix);
 
-export const repositoryChatErrorMessage = (unknownError: unknown, language: AppLanguage): string => {
-  const t = makeT(language, 'chat');
+export type RepositoryChatErrorKind =
+  | 'github_auth'
+  | 'github_rate_limit'
+  | 'ai_transient'
+  | 'ai_config';
+
+const extractChatErrorFields = (unknownError: unknown): { code: string; status: number | null; message: string } => {
+  if (unknownError && typeof unknownError === 'object') {
+    const record = unknownError as Record<string, unknown>;
+    const code = typeof record.code === 'string' ? record.code : '';
+    const status = typeof record.status === 'number'
+      ? record.status
+      : typeof record.statusCode === 'number'
+        ? record.statusCode
+        : null;
+    const message = typeof record.message === 'string'
+      ? record.message
+      : unknownError instanceof Error
+        ? unknownError.message
+        : '';
+    return { code, status, message };
+  }
+  if (typeof unknownError === 'string') {
+    return { code: '', status: null, message: unknownError };
+  }
+  return { code: '', status: null, message: '' };
+};
+
+export const classifyRepositoryChatError = (unknownError: unknown): RepositoryChatErrorKind => {
+  const { code, status, message } = extractChatErrorFields(unknownError);
+  const upperCode = code.toUpperCase();
+  const isAiApiError = /\bAI API error\b/i.test(message);
+
+  if (
+    message.includes(GITHUB_TOKEN_INVALID_ERROR)
+    || upperCode === 'GITHUB_TOKEN_NOT_CONFIGURED'
+    || upperCode === 'GITHUB_TOKEN_DECRYPT_FAILED'
+    || (!isAiApiError && /GitHub API error:\s*401\b/i.test(message))
+    || (!isAiApiError && /github/i.test(message) && (
+      status === 401
+      || /\b401\b|bad credentials|unauthorized|token expired|invalid token/i.test(message)
+    ))
+  ) {
+    return 'github_auth';
+  }
+
+  if (
+    !isAiApiError
+    && (
+      upperCode === 'GITHUB_RATE_LIMIT'
+      || /GitHub API rate limit exceeded/i.test(message)
+      || /GitHub API error:\s*429\b/i.test(message)
+      || /\bAPI rate limit exceeded for\b/i.test(message)
+      || (/github/i.test(message) && (
+        status === 429
+        || /rate[\s_-]*limit|too many requests|\b429\b|secondary rate limit|abuse detection/i.test(message)
+      ))
+    )
+  ) {
+    return 'github_rate_limit';
+  }
+
   const category = classifyError(unknownError);
   if (category === 'network' || category === 'timeout' || category === 'rate_limit') {
+    return 'ai_transient';
+  }
+  return 'ai_config';
+};
+
+export const repositoryChatErrorMessage = (unknownError: unknown, language: AppLanguage): string => {
+  const t = makeT(language, 'chat');
+  const kind = classifyRepositoryChatError(unknownError);
+  if (kind === 'github_auth') {
+    return t('useRepositoryChat.github-token-expired');
+  }
+  if (kind === 'github_rate_limit') {
+    return t('useRepositoryChat.github-rate-limit-exceeded');
+  }
+  if (kind === 'ai_transient') {
     return t('useRepositoryChat.the-ai-service-is-temporarily-unavailable-your-q');
   }
   return t('useRepositoryChat.answer-generation-failed-check-the-ai-configurat');
@@ -74,6 +150,7 @@ export const useRepositoryChat = ({
     repositoryChatSettings: state.repositoryChatSettings,
   })));
   const abortControllerRef = useRef<AbortController | null>(null);
+  const mountedRef = useRef(true);
   const sendingRef = useRef(false);
   const retryInFlightRef = useRef(false);
   const toolEventIdsRef = useRef<Map<string, { id: string; createdAt: string }>>(new Map());
@@ -86,6 +163,7 @@ export const useRepositoryChat = ({
   };
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorKind, setErrorKind] = useState<RepositoryChatErrorKind | null>(null);
   const [toolEvents, setToolEvents] = useState<RepositoryChatToolEvent[]>([]);
   const [evidenceById, setEvidenceById] = useState<Record<string, ToolEvidence>>({});
   const [feedbackById, setFeedbackById] = useState<Record<string, 'up' | 'down'>>({});
@@ -99,6 +177,14 @@ export const useRepositoryChat = ({
   const accountId = accountIdKey(user);
   const accountLogin = user?.login ?? null;
   const accountScope = useMemo(() => ({ accountId, accountLogin }), [accountId, accountLogin]);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      abortControllerRef.current?.abort();
+    };
+  }, []);
+
   useEffect(() => {
     sessionRef.current = session;
   }, [session]);
@@ -126,7 +212,7 @@ export const useRepositoryChat = ({
       ...Object.fromEntries(evidences.map((evidence) => [evidence.id, evidence])),
     };
     evidenceByIdRef.current = next;
-    setEvidenceById(next);
+    if (mountedRef.current) setEvidenceById(next);
     return next;
   }, []);
 
@@ -135,6 +221,8 @@ export const useRepositoryChat = ({
     evidenceByIdRef.current = {};
     loadedEvidenceKeyRef.current = '';
     setEvidenceById({});
+    setError(null);
+    setErrorKind(null);
   }, [session?.id]);
   useEffect(() => {
     // 流式回答会让 messages 每 ~60ms 变化一次，但证据集合只在回合完成时变化；
@@ -250,9 +338,11 @@ export const useRepositoryChat = ({
       createdAt,
     };
     toolEventIdsRef.current.set(eventKey, { id: toolEvent.id, createdAt });
-    setToolEvents((previous) => existing
-      ? previous.map((item) => item.id === existing.id ? toolEvent : item)
-      : [...previous, toolEvent]);
+    if (mountedRef.current) {
+      setToolEvents((previous) => existing
+        ? previous.map((item) => item.id === existing.id ? toolEvent : item)
+        : [...previous, toolEvent]);
+    }
     // Running and terminal states arrive asynchronously. Serialize writes for
     // one event ID so an older delayed running write cannot overwrite success.
     const previousWrite = toolEventWriteChainsRef.current.get(toolEvent.id) ?? Promise.resolve();
@@ -290,8 +380,12 @@ export const useRepositoryChat = ({
     sessionOverride?: RepositoryChatSession,
   ) => {
     const activeSession = sessionOverride ?? session;
+    if (!mountedRef.current) return;
     if (!repository || !activeSession || !aiConfig || unavailableReason || sendingRef.current || isSending || (!isRetry && retryInFlightRef.current)) {
-      if (unavailableReason) setError(unavailableReason);
+      if (unavailableReason && mountedRef.current) {
+        setError(unavailableReason);
+        setErrorKind(null);
+      }
       return;
     }
     const normalizedQuestion = question.trim();
@@ -302,9 +396,16 @@ export const useRepositoryChat = ({
     sendingRef.current = true;
     setIsSending(true);
     setError(null);
+    setErrorKind(null);
     toolEventIdsRef.current.clear();
     toolEventWriteChainsRef.current.clear();
     const priorEvidence = await loadPriorEvidence(baseMessages);
+    if (controller.signal.aborted) {
+      if (abortControllerRef.current === controller) abortControllerRef.current = null;
+      sendingRef.current = false;
+      if (mountedRef.current) setIsSending(false);
+      return;
+    }
     const userCreatedAt = nextTimelineTimestamp();
     const assistantCreatedAt = nextTimelineTimestamp();
     const userMessage: RepositoryChatMessage = {
@@ -349,12 +450,14 @@ export const useRepositoryChat = ({
           globalThis.clearTimeout(streamFlushTimer);
           streamFlushTimer = null;
         }
+        if (!mountedRef.current) return;
         onMessagesChange([...baseMessages, userMessage, withLiveEvidence(assistantMessage, content)]);
       };
       const scheduleStreamedFlush = () => {
-        if (streamFlushTimer) return;
+        if (streamFlushTimer || !mountedRef.current) return;
         streamFlushTimer = globalThis.setTimeout(() => {
           streamFlushTimer = null;
+          if (!mountedRef.current) return;
           onMessagesChange([...baseMessages, userMessage, withLiveEvidence(assistantMessage, streamedContent)]);
         }, 60);
       };
@@ -383,6 +486,7 @@ export const useRepositoryChat = ({
             const additions = evidences.filter((evidence) => !known.has(evidence.id));
             if (additions.length === 0) return;
             liveEvidence = [...liveEvidence, ...additions];
+            if (!mountedRef.current) return;
             setEvidenceById((previous) => ({
               ...previous,
               ...Object.fromEntries(additions.map((evidence) => [evidence.id, evidence])),
@@ -391,6 +495,7 @@ export const useRepositoryChat = ({
           },
           onAnswerChunk: (fullText) => {
             streamedContent = fullText;
+            if (!mountedRef.current) return;
             if (fullText.length === 0) {
               // 流式降级：立即清空已流出的无效内容。
               flushStreamedContent('');
@@ -399,6 +504,9 @@ export const useRepositoryChat = ({
             scheduleStreamedFlush();
           },
         });
+        if (controller.signal.aborted) {
+          throw new DOMException('Aborted', 'AbortError');
+        }
         // 拿到最终结果后立即取消挂起的节流刷新：否则最后一个分片若在
         // saveEvidence/saveMessage 等持久化 await 之前不足 60ms 到达，挂起
         // 定时器会把已完成的回答覆盖回流式状态（status: streaming 且无证据）。
@@ -437,7 +545,9 @@ export const useRepositoryChat = ({
           ...savedEvidenceIds,
         ]));
         await repositoryChatStorage.saveMessage({ ...completedAssistant, evidenceIds: persistedEvidenceIds });
-        onMessagesChange([...baseMessages, userMessage, completedAssistant]);
+        if (mountedRef.current) {
+          onMessagesChange([...baseMessages, userMessage, completedAssistant]);
+        }
         const latestSession = sessionRef.current?.id === activeSession.id
           ? sessionRef.current
           : activeSession;
@@ -451,15 +561,17 @@ export const useRepositoryChat = ({
           modelLabelAtTime: `${aiConfig.name} · ${aiConfig.model}`,
           updatedAt: new Date().toISOString(),
         };
-        try {
-          await onSessionChange(updatedSession, { titleIfCurrent: latestSession.title });
-          retainNewestSession(updatedSession);
-        } catch (persistenceError) {
-          // The completed transcript is still valid even when only its metadata
-          // write fails; never replace a verified answer with a storage error.
-          console.warn('[repository-chat] unable to persist session metadata', persistenceError);
+        if (mountedRef.current) {
+          try {
+            await onSessionChange(updatedSession, { titleIfCurrent: latestSession.title });
+            retainNewestSession(updatedSession);
+          } catch (persistenceError) {
+            // The completed transcript is still valid even when only its metadata
+            // write fails; never replace a verified answer with a storage error.
+            console.warn('[repository-chat] unable to persist session metadata', persistenceError);
+          }
         }
-        if (fallbackTitle !== latestSession.title) {
+        if (mountedRef.current && fallbackTitle !== latestSession.title) {
           void new AIService(aiConfig, language).generateChatText({
             system: language === 'zh'
               ? '为仓库问答会话生成一个不超过 16 个汉字、不加引号和标点的标题。只输出标题。'
@@ -468,6 +580,7 @@ export const useRepositoryChat = ({
             temperature: 0,
             maxTokens: 64,
           }).then(async (generated) => {
+            if (!mountedRef.current) return;
             const title = generated.replace(/^["'“”‘’]|["'“”‘’]$/g, '').replace(/\s+/g, ' ').trim().slice(0, 48);
             const currentSession = sessionRef.current;
             if (
@@ -488,24 +601,33 @@ export const useRepositoryChat = ({
       const failedAssistant: RepositoryChatMessage = {
         ...withLiveEvidence(assistantMessage),
         content: aborted
-          ? (streamedContent || (t('useRepositoryChat.generation-stopped')))
+          ? streamedContent
           : (t('useRepositoryChat.answer-generation-failed-please-retry')),
         status: aborted ? 'aborted' : 'error',
       };
-      // The visible transcript must always settle, even if the persistence backend
-      // is unavailable and cannot record the terminal failure state.
-      onMessagesChange([...baseMessages, userMessage, failedAssistant]);
+      // The visible transcript must always settle while mounted, even if the
+      // persistence backend is unavailable and cannot record the terminal state.
+      if (mountedRef.current) {
+        onMessagesChange([...baseMessages, userMessage, failedAssistant]);
+      }
       try {
         await Promise.all(liveEvidence.map((evidence) => repositoryChatStorage.saveEvidence(evidence)));
         await repositoryChatStorage.saveMessage(failedAssistant);
       } catch {
         // The original error is already represented in the transcript and banner.
       }
-      if (!aborted) setError(repositoryChatErrorMessage(unknownError, language));
+      if (!aborted && mountedRef.current) {
+        setError(repositoryChatErrorMessage(unknownError, language));
+        setErrorKind(classifyRepositoryChatError(unknownError));
+      }
     } finally {
-      abortControllerRef.current = null;
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
       sendingRef.current = false;
-      setIsSending(false);
+      if (mountedRef.current) {
+        setIsSending(false);
+      }
     }
   }, [aiConfig, githubToken, isSending, language, loadPriorEvidence, messages, onMessagesChange, onSessionChange, persistToolEvent, repository, repositoryChatSettings.agentBudget, repositoryChatSettings.enableAgentToolLoop, repositoryChatSettings.fastPath, repositoryChatSettings.maxToolsPerTurn, repositoryChatSettings.streamingMode, repositoryChatSettings.taskDepth, retainNewestSession, session, unavailableReason, t]);
 
@@ -524,10 +646,14 @@ export const useRepositoryChat = ({
     retryInFlightRef.current = true;
     try {
       await repositoryChatStorage.permanentlyDeleteMessages([lastUser.id, lastAssistant.id]);
+      if (!mountedRef.current) return;
       onMessagesChange(baseMessages);
       await send(lastUser.content, baseMessages, true);
     } catch (unknownError) {
-      setError(repositoryChatErrorMessage(unknownError, language));
+      if (mountedRef.current) {
+        setError(repositoryChatErrorMessage(unknownError, language));
+        setErrorKind(classifyRepositoryChatError(unknownError));
+      }
     } finally {
       retryInFlightRef.current = false;
     }
@@ -547,11 +673,15 @@ export const useRepositoryChat = ({
     retryInFlightRef.current = true;
     try {
       await repositoryChatStorage.deleteMessagesAfter(session.id, messages[index]!.createdAt, accountScope);
+      if (!mountedRef.current) return false;
       onMessagesChange(baseMessages);
       await send(normalized, baseMessages, true);
       return true;
     } catch (unknownError) {
-      setError(repositoryChatErrorMessage(unknownError, language));
+      if (mountedRef.current) {
+        setError(repositoryChatErrorMessage(unknownError, language));
+        setErrorKind(classifyRepositoryChatError(unknownError));
+      }
       return false;
     } finally {
       retryInFlightRef.current = false;
@@ -567,7 +697,7 @@ export const useRepositoryChat = ({
     submittedFeedbackIdsRef.current.add(messageId);
     const optimistic = { ...feedbackByIdRef.current, [messageId]: rating };
     feedbackByIdRef.current = optimistic;
-    setFeedbackById(optimistic);
+    if (mountedRef.current) setFeedbackById(optimistic);
     const previousWrite = feedbackWriteChainsRef.current.get(messageId) ?? Promise.resolve();
     const write = previousWrite.catch(() => undefined).then(async () => {
       await repositoryChatStorage.saveFeedback({
@@ -589,8 +719,11 @@ export const useRepositoryChat = ({
         else delete rolledBack[messageId];
         submittedFeedbackIdsRef.current.delete(messageId);
         feedbackByIdRef.current = rolledBack;
-        setFeedbackById(rolledBack);
-        setError(repositoryChatErrorMessage(unknownError, language));
+        if (mountedRef.current) {
+          setFeedbackById(rolledBack);
+          setError(repositoryChatErrorMessage(unknownError, language));
+          setErrorKind(classifyRepositoryChatError(unknownError));
+        }
       }
     } finally {
       if (feedbackWriteChainsRef.current.get(messageId) === write) {
@@ -604,6 +737,7 @@ export const useRepositoryChat = ({
     unavailableReason,
     isSending,
     error,
+    errorKind,
     toolEvents,
     evidenceById,
     feedbackById,

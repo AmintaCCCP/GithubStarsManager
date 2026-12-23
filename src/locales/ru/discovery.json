@@ -12,14 +12,24 @@
     "rss-invalid": "В ленте не найдены ссылки на репозитории GitHub.",
     "remove": "Удалить {{name}}",
     "format": "Вставьте публичную HTTPS-ссылку, JSON-ответ которой перечисляет репозитории GitHub в поле repositories — до 30 публичных репозиториев.",
-    "cors-note": "Сайт должен разрешать запросы браузера (CORS). Токен GitHub в ленту не отправляется.",
+    "cors-note": "Сайт должен разрешать межсайтовый доступ из браузера. Токен GitHub в ленту не отправляется.",
     "invalid": "Укажите название и корректный HTTPS-адрес.",
     "duplicate": "Лента уже добавлена либо достигнут предел в десять лент.",
     "invalid-format": "JSON не содержит корректного списка репозиториев.",
-    "cors": "Не удалось прочитать ленту. Проверьте адрес и настройки CORS.",
+    "cors": "Не удалось прочитать ленту. Проверьте адрес и разрешает ли сайт межсайтовый доступ из браузера.",
     "unreadable": "Не удалось прочитать ленту. Проверьте адрес, доступность и формат JSON.",
     "close": "Закрыть",
-    "removed": "Лента «{{name}}» удалена"
+    "removed": "Лента «{{name}}» удалена",
+    "manage-sources": "Управление источниками",
+    "builtin-channels": "Встроенные каналы",
+    "custom-feeds": "Внешние ленты (RSS / JSON)",
+    "feed-type": "Формат ленты",
+    "feed-type-auto": "Автоопределение",
+    "feed-type-rss": "Лента RSS / Atom",
+    "feed-type-json": "Лента JSON",
+    "detected-as-rss": "Автоматически определено как лента RSS / Atom",
+    "detected-as-json": "Автоматически определено как лента JSON",
+    "show-json-example": "Пример формата JSON"
   },
   "discoverySidebar": {
     "just-now": "только",
@@ -125,7 +135,15 @@
     "hydration-degraded-rate-limit": "Не удалось загрузить актуальные метаданные GitHub (достигнут лимит API). Звёзды и описания скрыты до обновления.",
     "hydration-degraded-api-error": "Не удалось загрузить актуальные метаданные GitHub. Звёзды и описания скрыты до обновления.",
     "hydration-partial": "Часть метаданных GitHub не удалось загрузить. Для затронутых репозиториев звёзды и описания скрыты до обновления.",
-    "channel-load-error-title": "Не удалось загрузить канал «{{channel}}»"
+    "channel-load-error-title": "Не удалось загрузить канал «{{channel}}»",
+    "local-filter-placeholder": "Фильтр загруженных репо…",
+    "local-filter-label": "Фильтр загруженных репозиториев",
+    "hide-starred": "Скрыть отмеченные",
+    "no-filtered-repos": "Среди загруженных репозиториев нет совпадений с фильтрами",
+    "clear-filters": "Сбросить фильтры",
+    "pause-analysis": "Приостановить анализ",
+    "resume-analysis": "Возобновить анализ",
+    "analysis-paused": "На паузе"
   },
   "weeklyIssueModal": {
     "submission-v1": "Вклад №{{v1}}",
@@ -160,7 +178,8 @@
     "ai-service-configuration-is-incomplete-please-ch": "Конфигурация службы AI не завершена. Проверьте конечную точку API, ключ и название модели.",
     "ai-analysis-failed-please-check-ai-configuration": "Анализ AI не удался. Проверьте конфигурацию AI и сетевое соединение.",
     "ai-analysis-failed-please-check-your-ai-configur": "Анализ AI не удался, проверьте конфигурацию AI.",
-    "archived-repository-star-restricted": "Этот репозиторий находится в архиве. GitHub ограничивает операции Star/Unstar для архивных репозиториев."
+    "archived-repository-star-restricted": "Этот репозиторий находится в архиве. GitHub ограничивает операции Star/Unstar для архивных репозиториев.",
+    "open-in-repositories": "Открыть в репозиториях"
   },
   "useTelegramProbe": {
     "connected-parsed-messagecount-channel-messages-w": "Соединение успешно: проанализировано {{messageCount}} сообщений канала, включая {{repoCount}} ссылки на репозиторий GitHub.",
@@ -197,5 +216,18 @@
     "streak-days": "{{v1}} дней подряд",
     "stars-gained": "+{{v1}} stars с первого наблюдения",
     "first-seen": "Первая запись о лидере: {{v1}}"
+  },
+  "starTriage": {
+    "title": "Организовать новую звезду",
+    "close": "Закрыть",
+    "category": "Категория",
+    "uncategorized": "Без категории",
+    "tags": "Теги",
+    "add-tag": "+ Добавить тег",
+    "tag-placeholder": "Введите тег…",
+    "remove-tag": "Удалить тег {{tag}}",
+    "open-in-repositories": "Открыть в репозиториях",
+    "save": "Сохранить",
+    "saved": "Классификация репозитория сохранена"
   }
 }

@@ -12,6 +12,7 @@ import { useAIConfigStatus } from '../../../hooks/useAIConfigStatus';
 import { applyDiscoveryAnalysisFailure, applyDiscoveryAnalysisSuccess } from '../../repositories/application/discoveryRepoPatches';
 import { findIdentityMatch } from '../../../utils/repositoryIdentity';
 import { isArchivedRepository } from '../../../utils/repositoryHealth';
+import { createResetSearchFilters } from '../../../utils/repoSearch';
 import { requireActiveAIConfig, type AIConfigStatus } from '../../../utils/configGuards';
 
 export interface UseDiscoveryRepoActionsOptions {
@@ -20,8 +21,10 @@ export interface UseDiscoveryRepoActionsOptions {
 
 export interface DiscoveryRepoActions {
   analyze: (onAnalyzed?: (repo: DiscoveryRepo) => void) => Promise<void>;
-  star: (onStar?: (repo: DiscoveryRepo) => void) => Promise<void>;
+  star: (onStar?: (repo: DiscoveryRepo) => void) => Promise<boolean>;
   executeUnstar: () => Promise<void>;
+  saveTriage: (categoryId: string | undefined, tags: string[]) => Promise<void>;
+  openInRepositories: () => void;
   isAnalyzing: boolean;
   isStarring: boolean;
   isStarred: boolean;
@@ -153,12 +156,35 @@ export const useDiscoveryRepoActions = ({ repo }: UseDiscoveryRepoActionsOptions
     }
   }, [githubToken, isArchived, repo, deleteRepository, t, toast]);
 
+  const openInRepositories = useCallback(() => {
+    const store = typeof useAppStore.getState === 'function' ? useAppStore.getState() : undefined;
+    store?.setSearchFilters?.({
+      ...createResetSearchFilters(),
+      query: repo.full_name,
+    });
+    store?.setCurrentView?.('repositories');
+  }, [repo.full_name]);
+
+  const saveTriage = useCallback(async (categoryId: string | undefined, tags: string[]) => {
+    const store = typeof useAppStore.getState === 'function' ? useAppStore.getState() : undefined;
+    const matched = store ? findIdentityMatch(repo, store.repositories ?? []) : undefined;
+    if (!matched || !store?.updateRepository) return;
+    const normalizedTags = Array.from(new Set(tags.map((tag) => tag.trim()).filter(Boolean)));
+    store.updateRepository({
+      ...matched,
+      custom_category: categoryId || undefined,
+      category_locked: Boolean(categoryId),
+      custom_tags: normalizedTags,
+    });
+    await forceSyncToBackend();
+  }, [repo]);
+
   // 添加Star（取消Star路径由 View 确认 Modal 承担，不在本方法内）
-  const star = useCallback(async (onStar?: (repo: DiscoveryRepo) => void) => {
-    if (!githubToken || isStarring) return;
+  const star = useCallback(async (onStar?: (repo: DiscoveryRepo) => void): Promise<boolean> => {
+    if (!githubToken || isStarring) return false;
     if (isArchived) {
       toast(t('useDiscoveryRepoActions.archived-repository-star-restricted'), 'warning');
-      return;
+      return false;
     }
 
     setIsStarring(true);
@@ -183,7 +209,13 @@ export const useDiscoveryRepoActions = ({ repo }: UseDiscoveryRepoActionsOptions
       // 操作成功，清除乐观状态
       setOptimisticStarred(null);
 
-      toast(t('useDiscoveryRepoActions.successfully-starred'), 'success');
+      toast(t('useDiscoveryRepoActions.successfully-starred'), 'success', {
+        action: {
+          label: t('useDiscoveryRepoActions.open-in-repositories'),
+          onClick: openInRepositories,
+        },
+      });
+      return true;
     } catch (error) {
       // 操作失败，回滚乐观状态
       setOptimisticStarred(null);
@@ -194,10 +226,11 @@ export const useDiscoveryRepoActions = ({ repo }: UseDiscoveryRepoActionsOptions
         const errorMessage = t('useDiscoveryRepoActions.failed-to-star-repository-please-check-your-netw');
         toast(errorMessage, 'error');
       }
+      return false;
     } finally {
       setIsStarring(false);
     }
-  }, [githubToken, isArchived, isStarring, repo, t, toast, addRepository]);
+  }, [githubToken, isArchived, isStarring, repo, t, toast, addRepository, openInRepositories]);
 
   // 单卡 AI 分析（无 forceSync、成功无 toast、重新分析无 confirm——与 RepositoryCard 不同，勿"补齐"）
   const analyze = useCallback(async (onAnalyzed?: (repo: DiscoveryRepo) => void) => {
@@ -278,11 +311,13 @@ export const useDiscoveryRepoActions = ({ repo }: UseDiscoveryRepoActionsOptions
     analyze,
     star,
     executeUnstar,
+    saveTriage,
+    openInRepositories,
     isAnalyzing,
     isStarring,
     isStarred,
     isArchived,
     optimisticStarred,
     aiConfigStatus,
-  }), [aiConfigStatus, analyze, star, executeUnstar, isAnalyzing, isStarring, isStarred, isArchived, optimisticStarred]);
+  }), [aiConfigStatus, analyze, star, executeUnstar, saveTriage, openInRepositories, isAnalyzing, isStarring, isStarred, isArchived, optimisticStarred]);
 };

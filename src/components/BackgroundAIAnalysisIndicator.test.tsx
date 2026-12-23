@@ -17,6 +17,8 @@ const mocks = vi.hoisted(() => ({
   abort: vi.fn(),
   getStats: vi.fn(() => ({ averageResponseTime: 10 })),
   forceSyncToBackend: vi.fn(),
+  getGistForAnalysis: vi.fn(),
+  analyzeGist: vi.fn(),
 }));
 
 let mockStoreState = {
@@ -57,14 +59,26 @@ vi.mock('../services/aiAnalysisOptimizer', () => ({
       getStats: mocks.getStats,
     };
   }),
+  AIRateLimiter: vi.fn(function AIRateLimiter() {
+    return {
+      waitIfNeeded: vi.fn().mockResolvedValue(undefined),
+    };
+  }),
 }));
 
 vi.mock('../services/aiService', () => ({
-  AIService: vi.fn(),
+  AIService: vi.fn(function AIService() {
+    return {
+      analyzeGist: mocks.analyzeGist,
+    };
+  }),
 }));
 
 vi.mock('../services/githubApiFactory', () => ({
-  createGitHubApiService: vi.fn(() => ({})),
+  createGitHubApiService: vi.fn(() => ({
+    getGistForAnalysis: mocks.getGistForAnalysis,
+    getGistContentPreview: () => 'preview',
+  })),
 }));
 
 vi.mock('../services/autoSync', () => ({
@@ -181,7 +195,25 @@ describe('BackgroundAIAnalysisIndicator', () => {
     // Pause toggles to Resume and releases beforeunload guard
     fireEvent.click(screen.getByRole('button', { name: /Pause|暂停/ }));
     expect(mocks.pause).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('button', { name: /Resume|继续/ })).toBeInTheDocument();
+    const resumeButton = screen.getByRole('button', { name: /Resume|继续/ });
+    expect(resumeButton).toBeInTheDocument();
+
+    const card = document.querySelector('[data-overlay-item="ai-analysis-repositories"]') as HTMLElement;
+    expect(card.className).toContain('w-96');
+    expect(card.className).toContain('max-w-full');
+    expect(card.className).not.toContain('w-80');
+
+    const controlGroup = resumeButton.parentElement as HTMLElement;
+    const actionRow = controlGroup.parentElement as HTMLElement;
+    expect(controlGroup.className).toContain('shrink-0');
+    expect(actionRow.className).toContain('flex-wrap');
+
+    const returnButton = screen.getByRole('button', { name: /Return to|返回/ });
+    expect(returnButton.className).toContain('min-w-0');
+    expect(returnButton.className).toContain('max-w-full');
+    expect(returnButton.className).toContain('truncate');
+    expect(returnButton.className).not.toContain('whitespace-nowrap');
+    expect(returnButton).toHaveAttribute('title', returnButton.textContent);
 
     const unloadPaused = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(unloadPaused);
@@ -223,7 +255,7 @@ describe('BackgroundAIAnalysisIndicator', () => {
     expect(document.querySelector('[data-overlay-item="ai-analysis-repositories"]')).toBeNull();
   });
 
-  it('keeps a paused discovery job visible on its origin view so it can be resumed', async () => {
+  it('hides a paused discovery job on its origin view', async () => {
     let finishAnalysis: (() => void) | undefined;
     mocks.prefetchReadmes.mockResolvedValue(new Map());
     mocks.analyzeRepositories.mockImplementation(() => new Promise<void>((resolve) => {
@@ -278,16 +310,88 @@ describe('BackgroundAIAnalysisIndicator', () => {
         <BackgroundAIAnalysisIndicator />
       </FloatingOverlayDock>,
     );
-    expect(document.querySelector('[data-overlay-item="ai-analysis-discovery"]')).not.toBeNull();
-    expect(screen.queryByRole('button', { name: /Return to/ })).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
-    expect(mocks.resume).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(document.querySelector('[data-overlay-item="ai-analysis-discovery"]')).toBeNull());
+    expect(document.querySelector('[data-overlay-item="ai-analysis-discovery"]')).toBeNull();
 
     finishAnalysis?.();
     await act(async () => {
       await jobPromise;
+    });
+  });
+
+  it('shows a running gists job on other views and hides it on the gists view', async () => {
+    let releaseGist!: () => void;
+    mocks.confirm.mockResolvedValue(true);
+    mocks.analyzeGist.mockImplementation(
+      () => new Promise<string>((resolve) => {
+        releaseGist = () => resolve('Summary');
+      }),
+    );
+    mocks.getGistForAnalysis.mockResolvedValue({
+      id: 'gist-1',
+      description: 'My Gist',
+      public: true,
+      html_url: 'https://gist.github.com/u/gist-1',
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+      comments: 0,
+      owner: { login: 'u', avatar_url: '' },
+      files: { 'a.ts': { filename: 'a.ts', type: 'text/plain', language: 'TS', size: 10, content: 'x' } },
+    });
+
+    mockStoreState.currentView = 'repositories';
+    const { rerender } = render(
+      <FloatingOverlayDock>
+        <BackgroundAIAnalysisIndicator />
+      </FloatingOverlayDock>,
+    );
+
+    let gistsJobPromise!: Promise<boolean>;
+    act(() => {
+      gistsJobPromise = aiAnalysisJobController.runGistsJob({
+        githubToken: 'token-1',
+        aiConfigs: [{
+          id: 'cfg-1',
+          name: 'OpenAI',
+          baseUrl: 'https://api.example.com/v1',
+          apiKey: 'secret',
+          model: 'gpt-4o-mini',
+          isActive: true,
+        }],
+        activeAIConfig: 'cfg-1',
+        language: 'en',
+        gists: [{
+          id: 'gist-1',
+          description: 'My Gist',
+          public: true,
+          html_url: 'https://gist.github.com/u/gist-1',
+          created_at: '2026-01-01T00:00:00Z',
+          updated_at: '2026-01-01T00:00:00Z',
+          comments: 0,
+          owner: { login: 'u', avatar_url: '' },
+          files: { 'a.ts': { filename: 'a.ts', type: 'text/plain', language: 'TS', size: 10, content: 'x' } },
+        }],
+        updateGist: vi.fn(),
+        setAnalyzingGist: vi.fn(),
+        toast: mocks.toast,
+        confirm: mocks.confirm,
+        tGists: (key: string) => key,
+      });
+    });
+
+    await waitFor(() => expect(document.querySelector('[data-overlay-item="ai-analysis-gists"]')).not.toBeNull());
+    expect(screen.getByRole('button', { name: /Return to/ })).toBeTruthy();
+
+    mockStoreState.currentView = 'gists';
+    rerender(
+      <FloatingOverlayDock>
+        <BackgroundAIAnalysisIndicator />
+      </FloatingOverlayDock>,
+    );
+    expect(document.querySelector('[data-overlay-item="ai-analysis-gists"]')).toBeNull();
+
+    releaseGist?.();
+    await act(async () => {
+      await gistsJobPromise;
     });
   });
 });

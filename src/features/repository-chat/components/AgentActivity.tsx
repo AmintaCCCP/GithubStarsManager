@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Check, ChevronRight, CircleDashed, Search, X } from 'lucide-react';
+import { Check, ChevronRight, CircleDashed, CircleStop, Search, X } from 'lucide-react';
 import { useT } from '../../../i18n/useT';
 import type { RepositoryChatToolEvent, RepositoryChatTurnMetrics } from '../../../types/repositoryChat';
 
@@ -24,7 +24,8 @@ export const AgentActivity: React.FC<{
   events: RepositoryChatToolEvent[];
   isRunning: boolean;
   failed?: boolean;
-}> = ({ events, isRunning, failed = false }) => {
+  aborted?: boolean;
+}> = ({ events, isRunning, failed = false, aborted = false }) => {
   const t = useT('chat');
   const timelineEvents = events.filter((event) => event.toolName !== 'turn_metrics');
   const metrics = parseTurnMetrics(events.filter((event) => event.toolName === 'turn_metrics').at(-1)?.detail);
@@ -70,31 +71,39 @@ export const AgentActivity: React.FC<{
           </span>
         ) : failed ? (
           <X className="h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
+        ) : aborted ? (
+          <CircleStop className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         ) : (
           <Check className="h-4 w-4 shrink-0 text-emerald-500" aria-hidden="true" />
         )}
         <span className="min-w-0 flex-1 truncate">
           {isRunning
             ? runningLabel
-            : t('repositoryChatSheet.activity-finished', {
-                files: fileCount,
-                thoughts: thoughtCount,
-                duration: formatDuration(durationMs),
-              })}
+            : aborted
+              ? t('repositoryChatSheet.activity-stopped', {
+                  files: fileCount,
+                  thoughts: thoughtCount,
+                  duration: formatDuration(durationMs),
+                })
+              : t('repositoryChatSheet.activity-finished', {
+                  files: fileCount,
+                  thoughts: thoughtCount,
+                  duration: formatDuration(durationMs),
+                })}
         </span>
         <ChevronRight className="h-3.5 w-3.5 shrink-0 transition-transform group-open/activity:rotate-90" aria-hidden="true" />
       </summary>
       <div className="ml-2 mt-1 space-y-1 border-l border-border/70 pl-3">
         {groups.map((group, index) => {
           const latest = group.events.at(-1)!;
-          const failed = latest.status === 'error';
-          const running = latest.status === 'running' || latest.status === 'pending';
+          const itemFailed = latest.status === 'error';
+          const running = isRunning && (latest.status === 'running' || latest.status === 'pending');
           const count = group.events.length > 1 ? ` ×${group.events.length}` : '';
           return (
             <div key={`${latest.id}-${index}`} className="flex items-center gap-2 rounded-md px-1 py-1 text-muted-foreground">
               {running ? (
                 <CircleDashed className="h-3.5 w-3.5 animate-spin text-primary" aria-hidden="true" />
-              ) : failed ? (
+              ) : itemFailed ? (
                 <X className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
               ) : (
                 <Search className="h-3.5 w-3.5" aria-hidden="true" />

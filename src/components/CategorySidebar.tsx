@@ -11,13 +11,14 @@ import {
   Sparkles,
   CircleCheck,
   Layers3,
+  MoreHorizontal,
 } from 'lucide-react';
 import { Category, Repository } from '../types';
 import { useAppStore, getAllCategories, sortCategoriesByOrder } from '../store/useAppStore';
 import { useRepositoryDragStore } from '../store/useRepositoryDragStore';
 import { useShallow } from 'zustand/react/shallow';
 import { CategoryEditModal } from './CategoryEditModal';
-import { useCategorySyncActions } from '../features/repositories/hooks/useCategorySyncActions';
+import { useCategoryMutationActions } from '../features/categories/hooks/useCategoryMutationActions';
 import { cancelActiveAiSearch } from '../features/repositories/hooks/useSearchActions';
 import { getAICategory, getDefaultCategory, computeCustomCategory, countRepositoriesByCategory } from '../utils/categoryUtils';
 import { buildActiveReleaseSourceIndex, isRepositoryTrackedInIndex } from '../utils/releaseSources';
@@ -25,6 +26,12 @@ import { useDialog } from '../hooks/useDialog';
 import { CategoryGlyph } from './CategoryGlyph';
 import { ContextSidebarBody } from './ContextSidebarBody';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from './ui/sheet';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu';
 import { useIsMobile } from '../hooks/useIsMobile';
 
 interface CategorySidebarProps {
@@ -48,9 +55,6 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
     defaultCategoryOverrides,
     categoryOrder,
     categoryMatchMode,
-    deleteCustomCategory,
-    hideDefaultCategory,
-    showDefaultCategory,
     language,
     updateRepository,
     releaseSubscriptions,
@@ -65,9 +69,6 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
     defaultCategoryOverrides: state.defaultCategoryOverrides,
     categoryOrder: state.categoryOrder,
     categoryMatchMode: state.categoryMatchMode,
-    deleteCustomCategory: state.deleteCustomCategory,
-    hideDefaultCategory: state.hideDefaultCategory,
-    showDefaultCategory: state.showDefaultCategory,
     language: state.language,
     updateRepository: state.updateRepository,
     releaseSubscriptions: state.releaseSubscriptions,
@@ -78,8 +79,14 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
     isSyncingStars: state.isSyncingStars,
   })));
 
-  const { toast, confirm } = useDialog();
-  const { forceSyncToBackend } = useCategorySyncActions();
+  const { toast } = useDialog();
+  const {
+    isSyncingCategories,
+    hasCategorySyncFailure,
+    syncCategories,
+    deleteCustomCategoryWithConfirm,
+    hideDefaultCategoryWithConfirm,
+  } = useCategoryMutationActions();
   const t = useT('app');
   // 仓库卡片拖拽中：驱动「全部分类」变为「取消分类」热区提示
   const isRepoDragging = useRepositoryDragStore((state) => state.isDragging);
@@ -87,23 +94,6 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [isCreatingCategory, setIsCreatingCategory] = useState(false);
-  // 分类同步进行中/失败时，footer 不显示「已同步」：lastSync 只反映星标同步，
-  // 分类变更是否落库需要单独跟踪，避免同步失败后状态文案失真
-  const [isSyncingCategories, setIsSyncingCategories] = useState(false);
-  const [hasCategorySyncFailure, setHasCategorySyncFailure] = useState(false);
-
-  const syncCategories = async () => {
-    setIsSyncingCategories(true);
-    try {
-      await forceSyncToBackend({ reportFailures: true });
-      setHasCategorySyncFailure(false);
-    } catch (error) {
-      setHasCategorySyncFailure(true);
-      throw error;
-    } finally {
-      setIsSyncingCategories(false);
-    }
-  };
   const [dragOverCategoryId, setDragOverCategoryId] = useState<string | null>(null);
   // 用于防止拖拽后触发点击的标志
   const justDroppedRef = useRef(false);
@@ -218,38 +208,11 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
   };
 
   const handleDeleteCategory = async (category: Category) => {
-    const confirmed = await confirm(
-      t('categorySidebar.delete-category-confirmation'),
-      t('categorySidebar.delete-custom-category-v1-repositories-will-stay', { v1: category.name }),
-      { type: 'danger', confirmText: t('categorySidebar.delete') }
-    );
-
-    if (!confirmed) return;
-
-    deleteCustomCategory(category.id);
-    try {
-      await syncCategories();
-    } catch {
-      toast(t('categorySidebar.failed-to-delete-category-please-check-backend-c'), 'error');
-    }
+    await deleteCustomCategoryWithConfirm(category);
   };
 
   const handleHideDefaultCategory = async (category: Category) => {
-    const confirmed = await confirm(
-      t('categorySidebar.hide-category-confirmation'),
-      t('categorySidebar.hide-default-category-v1-this-will-not-delete-an', { v1: category.name }),
-      { type: 'warning' }
-    );
-
-    if (!confirmed) return;
-
-    hideDefaultCategory(category.id);
-    try {
-      await syncCategories();
-    } catch {
-      showDefaultCategory(category.id);
-      toast(t('categorySidebar.failed-to-hide-category-please-check-backend-con'), 'error');
-    }
+    await hideDefaultCategoryWithConfirm(category);
   };
 
   const handleCloseModal = () => {
@@ -611,11 +574,11 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                           ? 'bg-fill-selected! text-foreground!'
                           : 'text-secondary hover:bg-fill-hover hover:text-foreground'
                     }`}
-                    title={isRepoDragging ? t('categorySidebar.drop-here-to-remove-category') : undefined}
+                    title={isRepoDragging ? t('categorySidebar.drop-here-to-remove-category') : t('categorySidebar.all-repositories')}
                   >
                     <span className="app-side-item-label">
                       {isRepoDragging ? <Undo2 className="size-4" /> : <Layers3 className="size-4" />}
-                      <span>{isRepoDragging ? t('categorySidebar.uncategorize') : t('categorySidebar.all-repositories')}</span>
+                      <span className="truncate">{isRepoDragging ? t('categorySidebar.uncategorize') : t('categorySidebar.all-repositories')}</span>
                     </span>
                     {repositories.length > 0 && (
                       <span className="app-side-count tabular-nums">{repositories.length}</span>
@@ -630,10 +593,11 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                         ? 'bg-fill-selected! text-foreground!'
                         : 'text-secondary hover:bg-fill-hover hover:text-foreground'
                     }`}
+                    title={t('searchBar.subscribed-to-releases')}
                   >
                     <span className="app-side-item-label">
                       <BellRing className="size-4" />
-                      <span>{t('searchBar.subscribed-to-releases')}</span>
+                      <span className="truncate">{t('searchBar.subscribed-to-releases')}</span>
                     </span>
                     {subscribedRepoCount > 0 && (
                       <span className="app-side-count tabular-nums">{subscribedRepoCount}</span>
@@ -648,10 +612,11 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                         ? 'bg-fill-selected! text-foreground!'
                         : 'text-secondary hover:bg-fill-hover hover:text-foreground'
                     }`}
+                    title={t('categorySidebar.needs-review')}
                   >
                     <span className="app-side-item-label">
                       <Sparkles className="size-4" />
-                      <span>{t('categorySidebar.needs-review')}</span>
+                      <span className="truncate">{t('categorySidebar.needs-review')}</span>
                     </span>
                     {needsReviewCount > 0 && (
                       <span className="app-side-count tabular-nums">{needsReviewCount}</span>
@@ -698,7 +663,13 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                       return (
                         <div
                           key={category.id}
-                          className="group relative"
+                          className={`group flex h-row-sidebar items-center rounded-sm transition-colors duration-micro ease-out-subtle hover:duration-instant ${
+                            isDragTarget
+                              ? 'bg-success-tint text-status-green ring-1 ring-status-green/30'
+                              : isSelected
+                                ? 'bg-fill-selected text-foreground'
+                                : 'text-secondary hover:bg-fill-hover hover:text-foreground'
+                          }`}
                           onDragOver={(event) => {
                             event.preventDefault();
                             setDragOverCategoryId(category.id);
@@ -715,16 +686,16 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                             onClick={() => handleCategoryClick(category.id)}
                             aria-pressed={isSelected}
                             size="sm"
-                            className={`app-side-item flex w-full h-row-sidebar! rounded-sm! font-normal! items-center justify-between pr-2 text-left ${
+                            className={`app-side-item flex min-w-0 flex-1 h-row-sidebar! rounded-sm! bg-transparent! hover:bg-transparent! font-normal! items-center justify-between pr-1 text-left ${
                               isDragTarget
-                                ? 'bg-success-tint! text-status-green! ring-1 ring-status-green/30'
+                                ? 'text-status-green!'
                                 : isSelected
-                                  ? 'bg-fill-selected! text-foreground!'
-                                  : 'text-secondary hover:bg-fill-hover hover:text-foreground'
+                                  ? 'text-foreground!'
+                                  : 'text-inherit'
                             }`}
                             title={t('categorySidebar.drag-hint', { name: category.name })}
                           >
-                            <span className="app-side-item-label">
+                            <span className="app-side-item-label min-w-0 flex-1">
                               <CategoryGlyph
                                 icon={category.icon}
                                 name={category.name}
@@ -734,7 +705,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                             </span>
                             {(count > 0 || isDragTarget) && (
                               <span
-                                className={`app-side-count ml-auto flex shrink-0 justify-center tabular-nums transition-opacity duration-micro ease-out-subtle group-hover:opacity-0 group-focus-within:opacity-0 ${
+                                className={`app-side-count ml-auto flex shrink-0 justify-center tabular-nums ${
                                   isDragTarget ? 'text-status-green!' : ''
                                 }`}
                               >
@@ -743,50 +714,47 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                             )}
                           </Button>
 
-                          <div className="pointer-events-none absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-0.5 opacity-0 transition-opacity duration-micro ease-out-subtle group-hover:pointer-events-auto group-hover:opacity-100 group-hover:duration-instant group-focus-within:pointer-events-auto group-focus-within:opacity-100">
-                            <Button
-                              variant="ghost"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleEditCategory(category);
-                              }}
-                              size="icon"
-                              className="linear-icon-button app-side-action-button"
-                              title={t('categorySidebar.edit-category')}
-                              aria-label={t('categorySidebar.edit-category')}
-                            >
-                              <PencilLine />
-                            </Button>
-                            {category.isCustom ? (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
                               <Button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  void handleDeleteCategory(category);
-                                }}
+                                type="button"
                                 variant="ghost"
                                 size="icon"
-                                className="linear-icon-button app-side-action-button"
-                                title={t('categorySidebar.delete-category')}
-                                aria-label={t('categorySidebar.delete-category')}
+                                onClick={(e) => e.stopPropagation()}
+                                className="linear-icon-button app-side-action-button mr-0.5 shrink-0 text-tertiary hover:text-foreground"
+                                title={t('categorySidebar.category-actions', { name: category.name })}
+                                aria-label={t('categorySidebar.category-actions', { name: category.name })}
                               >
-                                <Trash2 />
+                                <MoreHorizontal className="size-3.5" />
                               </Button>
-                            ) : (
-                              <Button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  void handleHideDefaultCategory(category);
-                                }}
-                                variant="ghost"
-                                size="icon"
-                                className="linear-icon-button app-side-action-button"
-                                title={t('categorySidebar.hide-default-category')}
-                                aria-label={t('categorySidebar.hide-default-category')}
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+                              <DropdownMenuItem
+                                onSelect={() => handleEditCategory(category)}
+                                className="gap-2"
                               >
-                                <EyeOff />
-                              </Button>
-                            )}
-                          </div>
+                                <PencilLine className="size-3.5" aria-hidden="true" />
+                                <span>{t('categorySidebar.edit-category')}</span>
+                              </DropdownMenuItem>
+                              {category.isCustom ? (
+                                <DropdownMenuItem
+                                  onSelect={() => { void handleDeleteCategory(category); }}
+                                  className="gap-2 text-destructive focus:text-destructive"
+                                >
+                                  <Trash2 className="size-3.5" aria-hidden="true" />
+                                  <span>{t('categorySidebar.delete-category')}</span>
+                                </DropdownMenuItem>
+                              ) : (
+                                <DropdownMenuItem
+                                  onSelect={() => { void handleHideDefaultCategory(category); }}
+                                  className="gap-2"
+                                >
+                                  <EyeOff className="size-3.5" aria-hidden="true" />
+                                  <span>{t('categorySidebar.hide-default-category')}</span>
+                                </DropdownMenuItem>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </div>
                       );
                     })}

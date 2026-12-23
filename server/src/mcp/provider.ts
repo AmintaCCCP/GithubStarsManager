@@ -3,9 +3,11 @@ import { parseJsonColumn } from '../db/jsonColumn.js';
 import { decrypt } from '../services/crypto.js';
 import { config } from '../config.js';
 import { logger } from '../services/logger.js';
+import { redactUrl, sanitizeError } from '../services/logSanitizer.js';
 import {
   type McpRepository,
   type McpSearchFilters,
+  NO_LICENSE_SENTINEL,
   normalizeLicense,
   projectRepoForAgent,
   searchRepositories,
@@ -19,7 +21,7 @@ import {
   VECTOR_CANDIDATE_LIMIT,
 } from './discovery.js';
 import { buildRepoEvidence, type McpReleaseEvidence } from './evidence.js';
-import type { HealthReleaseInput } from './repoHealth.js';
+import { NO_RECENT_ACTIVITY_DAYS, type HealthReleaseInput } from './repoHealth.js';
 
 export function transformRepoRow(row: Record<string, unknown>): McpRepository {
   return {
@@ -274,6 +276,86 @@ export function listCategories(): Array<Record<string, unknown>> {
   }));
 }
 
+const MS_PER_DAY = 86_400_000;
+
+/**
+ * Mirrors normalizeLicense() in repoSearch.ts for SQLite TEXT columns:
+ * trims ECMAScript WhiteSpace + LineTerminator characters (matching JS String.prototype.trim())
+ * and maps NULL / empty / sentinel variants to NO_LICENSE_SENTINEL.
+ */
+const TRIMMED_LICENSE_SQL =
+  "TRIM(COALESCE(license, ''), CHAR(9, 10, 11, 12, 13, 32, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8232, 8233, 8239, 8287, 12288, 65279))";
+const NORMALIZED_LICENSE_SQL = `CASE WHEN LOWER(${TRIMMED_LICENSE_SQL}) IN ('', 'noassertion', 'other', 'none', 'no-license') THEN '${NO_LICENSE_SENTINEL}' ELSE ${TRIMMED_LICENSE_SQL} END`;
+
+const RECENT_ACTIVITY_EPOCH_SQL = "COALESCE(unixepoch(pushed_at, 'subsec'), unixepoch(updated_at, 'subsec'))";
+
+const SEARCHABLE_TEXT_COLUMNS = [
+  'name',
+  'full_name',
+  'description',
+  'custom_description',
+  'language',
+  'ai_summary',
+  'custom_category',
+] as const;
+
+const SEARCHABLE_JSON_ARRAY_COLUMNS = [
+  'topics',
+  'ai_tags',
+  'ai_platforms',
+  'custom_tags',
+] as const;
+
+/**
+ * SQLite's LOWER() only folds ASCII letters (A-Z). A token is SQL-safe iff it
+ * contains no non-ASCII character whose lowercase differs from its uppercase
+ * (ASCII and uncased scripts like CJK are safe; accented Latin / Cyrillic /
+ * Greek / etc. fall back to in-memory performBasicTextSearch).
+ */
+function isSqlSafeQueryToken(token: string): boolean {
+  for (const ch of token) {
+    const codePoint = ch.codePointAt(0);
+    if (codePoint !== undefined && codePoint > 0x7f && ch.toLowerCase() !== ch.toUpperCase()) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function parseQueryTokens(query?: string): {
+  rawTokens: string[];
+  lowerTokens: string[];
+  allSqlSafe: boolean;
+} {
+  const trimmed = query?.trim() ?? '';
+  if (!trimmed) {
+    return { rawTokens: [], lowerTokens: [], allSqlSafe: true };
+  }
+  const rawTokens = trimmed.split(/\s+/).filter(Boolean);
+  const lowerTokens = trimmed.toLowerCase().split(/\s+/).filter(Boolean);
+  const allSqlSafe =
+    rawTokens.every(isSqlSafeQueryToken) && lowerTokens.every(isSqlSafeQueryToken);
+  return { rawTokens, lowerTokens, allSqlSafe };
+}
+
+/**
+ * SQLite's LOWER() only folds ASCII letters (A-Z). Across all of Unicode above
+ * U+007F, exactly two code points lowercase to contain ASCII letters:
+ *   - U+0130 ('İ', CHAR(304)) -> 'i\u0307' ('i' || CHAR(775))
+ *   - U+212A ('K', CHAR(8490)) -> 'k'
+ * Fold those on demand when a query token can match their lowercase form.
+ */
+function sqlLowerForToken(expr: string, token: string): string {
+  let result = `LOWER(${expr})`;
+  if (token.includes('i') || token.includes('\u0307')) {
+    result = `REPLACE(${result}, CHAR(304), 'i' || CHAR(775))`;
+  }
+  if (token.includes('k')) {
+    result = `REPLACE(${result}, CHAR(8490), 'k')`;
+  }
+  return result;
+}
+
 function buildSearchReposWhereClause(filters: McpSearchFilters): {
   whereSql: string;
   params: unknown[];
@@ -294,6 +376,11 @@ function buildSearchReposWhereClause(filters: McpSearchFilters): {
       clauses.push(`language IN (${placeholders})`);
       params.push(...nonEmpty);
     }
+  }
+  if (filters.licenses?.length) {
+    const placeholders = filters.licenses.map(() => '?').join(', ');
+    clauses.push(`(${NORMALIZED_LICENSE_SQL}) IN (${placeholders})`);
+    params.push(...filters.licenses);
   }
   if (typeof filters.minStars === 'number' && !Number.isNaN(filters.minStars)) {
     clauses.push('COALESCE(stargazers_count, 0) >= ?');
@@ -332,6 +419,65 @@ function buildSearchReposWhereClause(filters: McpSearchFilters): {
         : 'COALESCE(category_locked, 0) = 0'
     );
   }
+  // Repository Health predicates (mirroring matchesRepoFilters & repoHealth.ts).
+  if (filters.healthArchived !== undefined) {
+    // The repositories table has no `archived` column, so isArchivedRepository()
+    // always returns undefined and strict equality against a boolean is always false.
+    clauses.push('1 = 0');
+  }
+  if (filters.healthRecentActivity !== undefined) {
+    const cutoffSeconds = (Date.now() - NO_RECENT_ACTIVITY_DAYS * MS_PER_DAY) / 1000;
+    if (filters.healthRecentActivity) {
+      clauses.push(`(${RECENT_ACTIVITY_EPOCH_SQL}) > ?`);
+      params.push(cutoffSeconds);
+    } else {
+      clauses.push(`(${RECENT_ACTIVITY_EPOCH_SQL} IS NULL OR (${RECENT_ACTIVITY_EPOCH_SQL}) <= ?)`);
+      params.push(cutoffSeconds);
+    }
+  }
+  if (filters.healthHasLicense !== undefined) {
+    clauses.push(
+      filters.healthHasLicense
+        ? `(${NORMALIZED_LICENSE_SQL}) != ?`
+        : `(${NORMALIZED_LICENSE_SQL}) = ?`
+    );
+    params.push(NO_LICENSE_SENTINEL);
+  }
+  const { rawTokens, lowerTokens } = parseQueryTokens(filters.query);
+  for (let i = 0; i < lowerTokens.length; i += 1) {
+    const token = lowerTokens[i];
+    const rawToken = rawTokens[i] ?? token;
+    if (!isSqlSafeQueryToken(rawToken) || !isSqlSafeQueryToken(token)) {
+      continue;
+    }
+    const needsDotAboveFold = token.includes('i') || token.includes('\u0307');
+    const needsKelvinFold = token.includes('k');
+    const tokenClauses: string[] = [];
+    for (const col of SEARCHABLE_TEXT_COLUMNS) {
+      tokenClauses.push(`INSTR(${sqlLowerForToken(`COALESCE(${col}, '')`, token)}, ?) > 0`);
+      params.push(token);
+    }
+    tokenClauses.push(`INSTR(${sqlLowerForToken(NORMALIZED_LICENSE_SQL, token)}, ?) > 0`);
+    params.push(token);
+    for (const col of SEARCHABLE_JSON_ARRAY_COLUMNS) {
+      const prefilterClauses = [
+        `INSTR(LOWER(COALESCE(${col}, '')), ?) > 0`,
+        `INSTR(COALESCE(${col}, ''), '\\') > 0`,
+      ];
+      if (needsDotAboveFold) {
+        prefilterClauses.push(`INSTR(COALESCE(${col}, ''), CHAR(304)) > 0`);
+      }
+      if (needsKelvinFold) {
+        prefilterClauses.push(`INSTR(COALESCE(${col}, ''), CHAR(8490)) > 0`);
+      }
+      const lowerValueExpr = sqlLowerForToken('CAST(value AS TEXT)', token);
+      tokenClauses.push(
+        `((${prefilterClauses.join(' OR ')}) AND CASE WHEN json_valid(${col}) THEN (json_type(${col}) = 'array' AND EXISTS (SELECT 1 FROM json_each(${col}) WHERE INSTR(${lowerValueExpr}, ?) > 0)) ELSE 0 END)`
+      );
+      params.push(token, token);
+    }
+    clauses.push(`(${tokenClauses.join(' OR ')})`);
+  }
 
   return {
     whereSql: clauses.length > 0 ? ` WHERE ${clauses.join(' AND ')}` : '',
@@ -340,13 +486,9 @@ function buildSearchReposWhereClause(filters: McpSearchFilters): {
 }
 
 function canUseSqlPaginationFastPath(filters: McpSearchFilters): boolean {
-  if (filters.query?.trim()) return false;
   if (filters.tags?.length) return false;
   if (filters.platforms?.length) return false;
-  if (filters.licenses?.length) return false;
-  if (filters.healthArchived !== undefined) return false;
-  if (filters.healthRecentActivity !== undefined) return false;
-  if (filters.healthHasLicense !== undefined) return false;
+  if (!parseQueryTokens(filters.query).allSqlSafe) return false;
   return true;
 }
 
@@ -532,6 +674,19 @@ async function fetchWithTimeout(
   }
 }
 
+function redactSecretSnippet(text: string, secret: string, maxLength: number): string {
+  if (!text) return '';
+  let cleaned = text.slice(0, Math.max(maxLength * 4, 1024));
+  if (secret && secret.length >= 4) {
+    cleaned = cleaned.split(secret).join('***');
+    const encoded = encodeURIComponent(secret);
+    if (encoded !== secret) {
+      cleaned = cleaned.split(encoded).join('***');
+    }
+  }
+  return cleaned.slice(0, maxLength);
+}
+
 /**
  * Match app EmbeddingClient URL rules in vectorSearchService.ts:
  * - openai / siliconflow: `${baseUrl}/v1/embeddings` (baseUrl usually host without /v1)
@@ -563,7 +718,8 @@ async function embedQuery(
     body = { model, input: texts };
   } else if (apiType === 'gemini') {
     const root = baseUrl || 'https://generativelanguage.googleapis.com';
-    url = `${root}/v1beta/models/${model}:batchEmbedContents?key=${encodeURIComponent(apiKey)}`;
+    url = `${root}/v1beta/models/${model}:batchEmbedContents`;
+    if (apiKey) headers['x-goog-api-key'] = apiKey;
     body = {
       requests: texts.map((t) => ({
         model: `models/${model}`,
@@ -599,7 +755,8 @@ async function embedQuery(
   });
   if (!res.ok) {
     const text = await res.text().catch(() => '');
-    throw new Error(`Embedding API error ${res.status} (${apiType} ${url}): ${text.slice(0, 200)}`);
+    const snippet = redactSecretSnippet(text, apiKey, 200);
+    throw new Error(`Embedding API error ${res.status} (${apiType} ${redactUrl(url)}): ${snippet}`);
   }
   const data = (await res.json()) as Record<string, unknown>;
 
@@ -683,10 +840,11 @@ export async function vectorSearch(
   try {
     vector = await embedQuery([query], emb);
   } catch (err) {
+    const sanitized = sanitizeError(err);
     logger.warn('mcp.vector', 'Embedding failed', {
-      error: err instanceof Error ? err.message : String(err),
+      error: sanitized.message,
     });
-    return { available: false, reason: `embedding_failed: ${err instanceof Error ? err.message : String(err)}` };
+    return { available: false, reason: `embedding_failed: ${sanitized.message}` };
   }
 
   const workerUrl = String(vs.worker_url).replace(/\/$/, '');
@@ -710,7 +868,8 @@ export async function vectorSearch(
   }
   if (!res.ok) {
     const text = await res.text().catch(() => '');
-    return { available: false, reason: `worker_query_failed: ${res.status} ${text.slice(0, 120)}` };
+    const sanitized = sanitizeError(redactSecretSnippet(text, workerToken, 120));
+    return { available: false, reason: `worker_query_failed: ${res.status} ${sanitized.message}` };
   }
   let data: {
     matches?: Array<{ id: string; score: number; metadata?: Record<string, unknown> }>;

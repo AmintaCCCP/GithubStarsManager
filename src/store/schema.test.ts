@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeAICacheSettings, normalizeRepositoryChatSettings } from './schema';
+import { defaultDiscoveryChannels, normalizeAICacheSettings, normalizeRepositoryChatSettings } from './schema';
 
 describe('normalizeRepositoryChatSettings', () => {
   it('migrates legacy tool limits into the evidence-driven agent budget', () => {
@@ -77,5 +77,16 @@ describe('normalizeAICacheSettings', () => {
     expect(normalizeAICacheSettings({ releaseSummary: { retentionDays: 999 } }).releaseSummary.retentionDays).toBe(365);
     expect(normalizeAICacheSettings({ releaseSummary: { retentionDays: -5 } }).releaseSummary.retentionDays).toBe(0);
     expect(normalizeAICacheSettings({ releaseSummary: { retentionDays: 0 } }).releaseSummary.retentionDays).toBe(0);
+  });
+});
+
+describe('defaultDiscoveryChannels', () => {
+  it('enables only the 4 core channels by default and marks the other 5 as opt-in while preserving all channel IDs', () => {
+    const enabledIds = defaultDiscoveryChannels.filter((ch) => ch.enabled).map((ch) => ch.id);
+    const disabledIds = defaultDiscoveryChannels.filter((ch) => !ch.enabled).map((ch) => ch.id);
+
+    expect(enabledIds).toEqual(['trending', 'hot-release', 'topic', 'search']);
+    expect(disabledIds).toEqual(['most-popular', 'x-tweet', 'telegram', 'weekly', 'code-search']);
+    expect(defaultDiscoveryChannels).toHaveLength(9);
   });
 });

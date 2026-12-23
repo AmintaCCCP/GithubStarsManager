@@ -12,6 +12,8 @@ export const ChatHeader: React.FC<{
   session: RepositoryChatSession | null;
   fullscreen: boolean;
   historyOpen: boolean;
+  isSending?: boolean;
+  isLoading?: boolean;
   onBack?: () => void;
   onNew: () => void;
   onToggleHistory: () => void;
@@ -25,6 +27,8 @@ export const ChatHeader: React.FC<{
   session,
   fullscreen,
   historyOpen,
+  isSending = false,
+  isLoading = false,
   onBack,
   onNew,
   onToggleHistory,
@@ -35,6 +39,8 @@ export const ChatHeader: React.FC<{
   onDelete,
 }) => {
   const t = useT('chat');
+  const isBusy = isSending || isLoading;
+  const stopFirstTooltip = isSending ? t('repositoryChatSheet.stop-generation-first') : undefined;
   return (
     <header className="flex h-11 shrink-0 items-center gap-1.5 border-b border-border/70">
       {onBack ? (
@@ -65,10 +71,20 @@ export const ChatHeader: React.FC<{
           @{session.sourceRefSha.slice(0, 7)}
         </a>
       ) : null}
-      <Button type="button" variant="ghost" size="sm" className="h-8 gap-1 px-2" onClick={onNew}>
-        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-        <span className="hidden sm:inline">{t('repositoryChatSheet.new-chat')}</span>
-      </Button>
+      <span className="inline-flex" title={stopFirstTooltip}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="h-8 gap-1 px-2"
+          onClick={onNew}
+          disabled={isBusy}
+          title={stopFirstTooltip}
+        >
+          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+          <span className="hidden sm:inline">{t('repositoryChatSheet.new-chat')}</span>
+        </Button>
+      </span>
       <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={onToggleFullscreen} aria-label={fullscreen ? t('repositoryChatSheet.exit-fullscreen') : t('repositoryChatSheet.fullscreen')}>
         {fullscreen ? <Minimize2 className="h-4 w-4" aria-hidden="true" /> : <Maximize2 className="h-4 w-4" aria-hidden="true" />}
       </Button>
@@ -92,10 +108,12 @@ export const ChatHeader: React.FC<{
             {t('repositoryChatSheet.chat-settings')}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem className="text-destructive" onSelect={onDelete} disabled={!session}>
-            <Trash2 className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
-            {t('repositoryChatSheet.delete-conversation')}
-          </DropdownMenuItem>
+          <div role="none" title={stopFirstTooltip}>
+            <DropdownMenuItem className="text-destructive" onSelect={onDelete} disabled={!session || isBusy} title={stopFirstTooltip}>
+              <Trash2 className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
+              {t('repositoryChatSheet.delete-conversation')}
+            </DropdownMenuItem>
+          </div>
         </DropdownMenuContent>
       </DropdownMenu>
     </header>

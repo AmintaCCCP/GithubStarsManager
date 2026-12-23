@@ -507,4 +507,46 @@ describe('App route-aware context sidebars', () => {
     expect(inactiveGistsPane?.hasAttribute('hidden')).toBe(true);
     expect(inactiveGistsPane?.hasAttribute('inert')).toBe(true);
   });
+
+  it('repositories 路由桌面端侧栏默认宽 256px、静息态显示 1px 分隔线，且双击/键盘重置回 256px', async () => {
+    localStorage.removeItem('gsm:sidebar-width');
+    const { fireEvent } = await import('@testing-library/react');
+    renderApp();
+
+    await screen.findByLabelText('仓库分类');
+    const resizer = screen.getByRole('separator');
+    expect(resizer).toHaveAttribute('aria-valuenow', '256');
+    expect(resizer).toHaveAttribute('aria-valuemin', '196');
+    expect(resizer).toHaveAttribute('aria-valuemax', '340');
+
+    const innerLine = resizer.firstElementChild as HTMLElement;
+    expect(innerLine).not.toBeNull();
+    expect(innerLine.className).toContain('w-px');
+    expect(innerLine.className).toContain('bg-border');
+    expect(innerLine.className).not.toContain('bg-transparent');
+    expect(innerLine.className).toContain('group-hover:w-[2px]');
+    expect(innerLine.className).toContain('group-hover:bg-accent-solid/70');
+    expect(innerLine.className).toContain('group-focus-visible:w-[2px]');
+    expect(innerLine.className).toContain('group-focus-visible:bg-accent-solid/70');
+
+    // Resize via keyboard then double-click to reset to 256
+    fireEvent.keyDown(resizer, { key: 'ArrowRight' });
+    expect(resizer).toHaveAttribute('aria-valuenow', '272');
+
+    fireEvent.doubleClick(resizer);
+    expect(resizer).toHaveAttribute('aria-valuenow', '256');
+
+    // Resize to minimum via Home then press Enter / '0' to reset to 256
+    fireEvent.keyDown(resizer, { key: 'Home' });
+    expect(resizer).toHaveAttribute('aria-valuenow', '196');
+
+    fireEvent.keyDown(resizer, { key: 'Enter' });
+    expect(resizer).toHaveAttribute('aria-valuenow', '256');
+
+    fireEvent.keyDown(resizer, { key: 'End' });
+    expect(resizer).toHaveAttribute('aria-valuenow', '340');
+
+    fireEvent.keyDown(resizer, { key: '0' });
+    expect(resizer).toHaveAttribute('aria-valuenow', '256');
+  });
 });

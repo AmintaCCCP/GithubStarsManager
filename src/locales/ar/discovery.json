@@ -12,14 +12,24 @@
     "rss-invalid": "لم يتم العثور على روابط مستودعات GitHub في الخلاصة.",
     "remove": "إزالة {{name}}",
     "format": "الصق رابط HTTPS عامًا تتضمن استجابته JSON قائمة مستودعات GitHub في المصفوفة repositories — حتى 30 مستودعًا عامًا.",
-    "cors-note": "يجب أن يسمح الموقع بطلبات المتصفح (CORS). لا يتم إرسال رمز وصول GitHub إلى الخلاصة.",
+    "cors-note": "يجب أن يسمح الموقع بالوصول عبر المواقع من المتصفح. لا يتم إرسال رمز GitHub إلى الخلاصة.",
     "invalid": "أدخل اسمًا ورابط خلاصة HTTPS صالحًا.",
     "duplicate": "تمت إضافة هذه الخلاصة بالفعل، أو تم الوصول إلى حد العشر خلاصات.",
     "invalid-format": "لا تحتوي استجابة JSON للخلاصة على قائمة مستودعات صالحة.",
-    "cors": "تعذّر قراءة الخلاصة. تحقق من رابطها وإعدادات CORS.",
+    "cors": "تعذّر قراءة الخلاصة. تحقق من الرابط وما إذا كان الموقع يسمح بالوصول عبر المواقع من المتصفح.",
     "unreadable": "تعذّر قراءة الخلاصة. تحقق من رابطها وتوفّرها وتنسيق JSON.",
     "close": "إغلاق",
-    "removed": "تمت إزالة الخلاصة \"{{name}}\""
+    "removed": "تمت إزالة الخلاصة \"{{name}}\"",
+    "manage-sources": "إدارة المصادر",
+    "builtin-channels": "القنوات المدمجة",
+    "custom-feeds": "الخلاصات الخارجية (RSS / JSON)",
+    "feed-type": "تنسيق الخلاصة",
+    "feed-type-auto": "اكتشاف تلقائي",
+    "feed-type-rss": "خلاصة RSS / Atom",
+    "feed-type-json": "خلاصة JSON",
+    "detected-as-rss": "تم الاكتشاف تلقائيًا كخلاصة RSS / Atom",
+    "detected-as-json": "تم الاكتشاف تلقائيًا كخلاصة JSON",
+    "show-json-example": "مثال لتنسيق JSON"
   },
   "discoverySidebar": {
     "just-now": "الآن",
@@ -125,7 +135,15 @@
     "hydration-degraded-rate-limit": "تعذر تحميل بيانات GitHub الوصفية المباشرة (تم بلوغ حد طلبات API). يتم إخفاء عدد النجوم والأوصاف حتى التحديث.",
     "hydration-degraded-api-error": "تعذر تحميل بيانات GitHub الوصفية المباشرة. يتم إخفاء عدد النجوم والأوصاف حتى التحديث.",
     "hydration-partial": "تعذر تحميل بعض بيانات GitHub الوصفية المباشرة. تخفي المستودعات المتأثرة عدد النجوم والأوصاف حتى التحديث.",
-    "channel-load-error-title": "تعذر تحميل قناة {{channel}}"
+    "channel-load-error-title": "تعذر تحميل قناة {{channel}}",
+    "local-filter-placeholder": "تصفية المستودعات المحمّلة…",
+    "local-filter-label": "تصفية المستودعات المحمّلة",
+    "hide-starred": "إخفاء المميزة بنجمة",
+    "no-filtered-repos": "لا توجد مستودعات محمّلة تطابق عوامل التصفية الحالية",
+    "clear-filters": "مسح التصفية",
+    "pause-analysis": "إيقاف التحليل مؤقتًا",
+    "resume-analysis": "استئناف التحليل",
+    "analysis-paused": "متوقف مؤقتًا"
   },
   "weeklyIssueModal": {
     "submission-v1": "إرسال #{{v1}}",
@@ -160,7 +178,8 @@
     "ai-service-configuration-is-incomplete-please-ch": "تهيئة خدمة الذكاء الاصطناعي غير مكتملة. يرجى التحقق من نقطة النهاية، والمفتاح، واسم النموذج.",
     "ai-analysis-failed-please-check-ai-configuration": "تعذّر تحليل الذكاء الاصطناعي. يرجى التحقق من تهيئة الذكاء الاصطناعي واتصال الشبكة.",
     "ai-analysis-failed-please-check-your-ai-configur": "تعذّر تحليل الذكاء الاصطناعي. يرجى التحقق من تهيئة الذكاء الاصطناعي.",
-    "archived-repository-star-restricted": "هذا المستودع مؤرشف. يقيّد GitHub عمليات إضافة النجمة وإزالتها على المستودعات المؤرشفة."
+    "archived-repository-star-restricted": "هذا المستودع مؤرشف. يقيّد GitHub عمليات إضافة النجمة وإزالتها على المستودعات المؤرشفة.",
+    "open-in-repositories": "فتح في المستودعات"
   },
   "useTelegramProbe": {
     "connected-parsed-messagecount-channel-messages-w": "تم الاتصال. الرسائل المحللة: {{messageCount}}، وروابط مستودعات GitHub: {{repoCount}}.",
@@ -197,5 +216,18 @@
     "streak-days": "الأيام المتتالية: {{v1}}",
     "stars-gained": "النجوم المكتسبة منذ أول تسجيل: +{{v1}}",
     "first-seen": "أول تسجيل للمدخل الأعلى: {{v1}}"
+  },
+  "starTriage": {
+    "title": "تنظيم النجمة الجديدة",
+    "close": "إغلاق",
+    "category": "الفئة",
+    "uncategorized": "غير مصنّف",
+    "tags": "الوسوم",
+    "add-tag": "+ إضافة وسم",
+    "tag-placeholder": "أدخل وسمًا…",
+    "remove-tag": "إزالة الوسم {{tag}}",
+    "open-in-repositories": "فتح في المستودعات",
+    "save": "حفظ",
+    "saved": "تم حفظ تنظيم المستودع"
   }
 }

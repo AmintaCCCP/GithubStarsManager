@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ExternalDiscoveryFeedsModal } from './ExternalDiscoveryFeedsModal';
+import { ExternalDiscoveryFeedsModal, detectFeedKindFromUrl } from './ExternalDiscoveryFeedsModal';
 import { createDiscoverySlice } from '../store/slices/discoverySlice';
 import type { DiscoveryChannel, DiscoveryChannelId } from '../types';
 
@@ -104,6 +104,31 @@ describe('ExternalDiscoveryFeedsModal', () => {
     undoCallback();
 
     expect(restoreMock).toHaveBeenCalledWith(targetFeed, 3);
+  });
+
+  it('auto-detects RSS/Atom vs JSON feed URLs and shows plain-language cross-site access copy without raw CORS jargon', () => {
+    expect(detectFeedKindFromUrl('https://example.com/feed.xml')).toBe('rss');
+    expect(detectFeedKindFromUrl('https://example.com/blog/rss')).toBe('rss');
+    expect(detectFeedKindFromUrl('https://example.com/atom.xml')).toBe('rss');
+    expect(detectFeedKindFromUrl('https://example.com/repos.json')).toBe('json');
+    expect(detectFeedKindFromUrl('https://example.com/feed/repos.json')).toBe('json');
+    expect(detectFeedKindFromUrl('https://example.com/rss/list.json')).toBe('json');
+    expect(detectFeedKindFromUrl('not-a-url/feed/repos.json?v=1')).toBe('json');
+
+    const jsonFeed = makeExternalChannel(1, 'json');
+    const rssFeed = makeExternalChannel(2, 'rss');
+    render(
+      <ExternalDiscoveryFeedsModal
+        isOpen
+        onClose={vi.fn()}
+        channels={[jsonFeed, rssFeed]}
+        onToggleChannel={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Feed 1')).toBeInTheDocument();
+    expect(screen.getByText('Feed 2')).toBeInTheDocument();
+    expect(screen.queryByText(/\bCORS\b/)).not.toBeInTheDocument();
   });
 });
 

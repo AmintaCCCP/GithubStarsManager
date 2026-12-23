@@ -55,28 +55,6 @@ export const getAllCategories = (
   return [...translatedDefaults, ...customCategories];
 };
 
-// Helper function to translate category names
-export const translateCategoryName = (zhName: string): string => {
-  const translations: Record<string, string> = {
-    '全部分类': 'All Categories',
-    'Web应用': 'Web Apps',
-    '移动应用': 'Mobile Apps',
-    '桌面应用': 'Desktop Apps',
-    '数据库': 'Database',
-    'AI/机器学习': 'AI/Machine Learning',
-    '开发工具': 'Development Tools',
-    '安全工具': 'Security Tools',
-    '游戏': 'Games',
-    '设计工具': 'Design Tools',
-    '效率工具': 'Productivity Tools',
-    '教育学习': 'Education',
-    '社交网络': 'Social Network',
-    '数据分析': 'Data Analytics'
-  };
-
-  return translations[zhName] || zhName;
-};
-
 // Helper function to get all possible name variants for a category (original + translated)
 export const getCategoryNameVariants = (originalName: string, overrideName?: string): string[] => {
   const variants = new Set<string>([originalName]);

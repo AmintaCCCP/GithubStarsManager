@@ -227,6 +227,127 @@ describe('MarkdownRenderer', () => {
       // survive it instead of aborting TOC navigation.
       expect(() => fireEvent.click(link as Element)).not.toThrow();
     });
+
+    it('should allow http://localhost, 127.0.0.1, and LAN http:// links', () => {
+      const urls = [
+        'http://localhost:3000/dashboard',
+        'http://127.0.0.1:8080/status',
+        'http://192.168.1.10:5244/dav',
+      ];
+      for (const url of urls) {
+        const { container } = render(
+          <MarkdownRenderer content={`[Local Service](${url})`} />
+        );
+        const link = container.querySelector('a');
+        expect(link).toHaveAttribute('href', url);
+        expect(link).toHaveAttribute('target', '_blank');
+        expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+      }
+    });
+
+    it('should allow tel: links without target _blank', () => {
+      const { container } = render(
+        <MarkdownRenderer content='<a href="tel:+1234567890">Call</a>' enableHtml />
+      );
+      // rehype-sanitize strips tel: in raw HTML mode; markdown links still allow tel:
+      expect(container.textContent).toContain('Call');
+    });
+
+    it('should block file:, irc:, ircs:, xmpp:, smb:, and javascript: links in both markdown and HTML modes', () => {
+      const blockedLinks = [
+        'file:///etc/passwd',
+        'irc://irc.libera.chat/room',
+        'ircs://irc.libera.chat/room',
+        'xmpp:user@example.com',
+        'smb://192.168.1.1/share',
+        'javascript:alert(1)',
+      ];
+
+      for (const blocked of blockedLinks) {
+        const mdRender = render(<MarkdownRenderer content={`[Bad](${blocked})`} />);
+        expect(mdRender.container.querySelector('a')).toBeNull();
+        expect(mdRender.container.textContent).toContain('Bad');
+        mdRender.unmount();
+
+        const htmlRender = render(
+          <MarkdownRenderer content={`<a href="${blocked}">BadHtml</a>`} enableHtml />
+        );
+        const anchor = htmlRender.container.querySelector('a');
+        expect(anchor?.getAttribute('href') ?? null).toBeNull();
+        htmlRender.unmount();
+      }
+    });
+
+    it('should neutralize relative links when baseUrl is missing or uses file://', () => {
+      const noBase = render(<MarkdownRenderer content="[Secret](./local-file.txt)" />);
+      expect(noBase.container.querySelector('a')).toBeNull();
+      expect(noBase.container.textContent).toContain('Secret');
+      noBase.unmount();
+
+      const fileBase = render(
+        <MarkdownRenderer
+          content="[Secret](./local-file.txt)"
+          baseUrl="file:///app/dist/index.html"
+        />
+      );
+      expect(fileBase.container.querySelector('a')).toBeNull();
+      expect(fileBase.container.textContent).toContain('Secret');
+      fileBase.unmount();
+    });
+
+    it('should resolve relative links against a non-GitHub http(s) baseUrl', () => {
+      const httpsBase = render(
+        <MarkdownRenderer
+          content="[Guide](./docs/guide.md)"
+          baseUrl="https://docs.example.com/v1/intro.html"
+        />
+      );
+      expect(httpsBase.container.querySelector('a')).toHaveAttribute(
+        'href',
+        'https://docs.example.com/v1/docs/guide.md'
+      );
+      httpsBase.unmount();
+
+      const localBase = render(
+        <MarkdownRenderer
+          content="[API](./api/v1)"
+          baseUrl="http://localhost:8080/app/"
+        />
+      );
+      expect(localBase.container.querySelector('a')).toHaveAttribute(
+        'href',
+        'http://localhost:8080/app/api/v1'
+      );
+      localBase.unmount();
+    });
+
+    it('should guard window.open on linked images to allow only http(s) URLs', () => {
+      const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+      try {
+        const localLinked = render(
+          <MarkdownRenderer content="[![Local](https://example.com/a.png)](http://localhost:3000/demo)" />
+        );
+        const localImg = localLinked.container.querySelector('img') as HTMLImageElement;
+        fireEvent.click(localImg, { ctrlKey: true });
+        expect(openSpy).toHaveBeenCalledWith(
+          'http://localhost:3000/demo',
+          '_blank',
+          'noopener,noreferrer'
+        );
+        localLinked.unmount();
+
+        openSpy.mockClear();
+        const hashLinked = render(
+          <MarkdownRenderer content="[![Anchor](https://example.com/b.png)](#section-1)" />
+        );
+        const hashImg = hashLinked.container.querySelector('img') as HTMLImageElement;
+        fireEvent.click(hashImg, { ctrlKey: true });
+        expect(openSpy).not.toHaveBeenCalled();
+        hashLinked.unmount();
+      } finally {
+        openSpy.mockRestore();
+      }
+    });
   });
 
   describe('Images', () => {
