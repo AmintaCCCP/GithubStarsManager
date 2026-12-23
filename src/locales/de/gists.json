@@ -54,7 +54,12 @@
     "file-content-required": "Dateiinhalt darf nicht leer sein",
     "failed-to-create-gist": "Gist konnte nicht erstellt werden",
     "failed-to-update-gist": "Gist konnte nicht aktualisiert werden",
-    "retry": "Erneut versuchen"
+    "retry": "Erneut versuchen",
+    "loading-gist-content": "Gist-Inhalt wird geladen…",
+    "failed-to-load-gist": "Aktueller Gist-Inhalt konnte nicht geladen werden",
+    "synced-latest-notice": "Mit der neuesten GitHub-Version synchronisiert. Nur geänderte Dateien werden gespeichert.",
+    "file-too-large-readonly": "Diese Datei ({{size}}) überschreitet das Editor-Limit von 2 MB und ist schreibgeschützt gesperrt. Sie bleibt beim Speichern unverändert.",
+    "file-load-failed-readonly": "Der vollständige Inhalt dieser Datei ({{size}}) konnte nicht geladen werden. Sie ist schreibgeschützt gesperrt, damit sie beim Speichern nicht überschrieben wird."
   },
   "gistView": {
     "gist-access-requires-the-gist-scope": "Für den Zugriff auf Gist sind Gist-Berechtigungen erforderlich",

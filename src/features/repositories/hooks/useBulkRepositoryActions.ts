@@ -13,6 +13,8 @@ import { useDialog } from '../../../hooks/useDialog';
 import { forceSyncToBackend } from '../../../services/autoSync';
 import { createGitHubApiService } from '../../../services/githubApiFactory';
 import { isGitHubArchivedRepositoryError } from '../../../services/githubApi';
+import { mapPool } from '../../../services/githubListsApi';
+import { isAbortError } from '../../../utils/abortUtils';
 import { isArchivedRepository } from '../../../utils/repositoryHealth';
 import { computeCustomCategory, getAICategory, getDefaultCategory } from '../../../utils/categoryUtils';
 import {
@@ -45,6 +47,8 @@ export interface BulkRepositoryActions {
   lockCategory: (repositories: Repository[]) => Promise<boolean>;
   unlockCategory: (repositories: Repository[]) => Promise<boolean>;
 }
+
+const BULK_UNSTAR_CONCURRENCY = 3;
 
 const formatFailures = (language: AppLanguage, failedRepositories: string[]) => {
   const t = makeT(language, 'repositories');
@@ -112,26 +116,43 @@ export const useBulkRepositoryActions = ({
     let processedCount = 0;
 
     const runResult = await unstarJob.run(unstarTargets.length, async (ctx) => {
-      for (const repository of unstarTargets) {
-        if (ctx.isStopRequested()) {
-          break;
+      try {
+        await mapPool(
+          unstarTargets,
+          async (repository) => {
+            if (ctx.isStopRequested()) {
+              return;
+            }
+            try {
+              const [owner, name] = repository.full_name.split('/');
+              await githubApi.unstarRepository(owner, name, ctx.signal);
+              successIds.push(repository.id);
+            } catch (error) {
+              if (isAbortError(error)) {
+                if (!ctx.isStopRequested()) {
+                  unstarJob.requestStop();
+                }
+                return;
+              }
+              console.error(`Failed to unstar ${repository.full_name}:`, error);
+              if (isGitHubArchivedRepositoryError(error)) {
+                failedRepositories.push(
+                  t('useBulkRepositoryActions.failed-archived-reason', { repo: repository.full_name }),
+                );
+              } else {
+                failedRepositories.push(repository.full_name);
+              }
+            }
+            processedCount += 1;
+            ctx.setProgress(processedCount, unstarTargets.length);
+          },
+          BULK_UNSTAR_CONCURRENCY,
+          ctx.signal,
+        );
+      } catch (error) {
+        if (!isAbortError(error, ctx.signal)) {
+          throw error;
         }
-        try {
-          const [owner, name] = repository.full_name.split('/');
-          await githubApi.unstarRepository(owner, name);
-          successIds.push(repository.id);
-        } catch (error) {
-          console.error(`Failed to unstar ${repository.full_name}:`, error);
-          if (isGitHubArchivedRepositoryError(error)) {
-            failedRepositories.push(
-              t('useBulkRepositoryActions.failed-archived-reason', { repo: repository.full_name }),
-            );
-          } else {
-            failedRepositories.push(repository.full_name);
-          }
-        }
-        processedCount += 1;
-        ctx.setProgress(processedCount, unstarTargets.length);
       }
     });
 

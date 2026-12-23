@@ -1139,7 +1139,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     })();
 
     return (
-      <SettingsDirtyContext.Provider value={dirtyContextValue}>
+      <SettingsDirtyContext value={dirtyContextValue}>
         <div
           key={`${resolvedActiveSection}-${activeViewKey}`}
           role="tabpanel"
@@ -1155,7 +1155,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             </Suspense>
           </ErrorBoundary>
         </div>
-      </SettingsDirtyContext.Provider>
+      </SettingsDirtyContext>
     );
   };
 

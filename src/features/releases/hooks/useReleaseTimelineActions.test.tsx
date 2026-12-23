@@ -933,4 +933,212 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
     expect(options.localReleaseIdsByRepo).toBeInstanceOf(Map);
     expect(useAppStore.getState().releases.map(r => r.id)).toEqual([970]);
   });
+
+  it('freezes store updates while isActive is false and catches up immediately when re-activated', () => {
+    const subscribedRepo = makeRepo(1, 'alpha', 'owner/alpha', { subscribed_to_releases: true });
+    const unsubscribedRepo = makeRepo(2, 'beta', 'owner/beta', { subscribed_to_releases: false });
+    useAppStore.setState({
+      repositories: [subscribedRepo, unsubscribedRepo],
+      releaseSubscriptions: new Set([subscribedRepo.id]),
+      releases: [makeRelease(101, subscribedRepo)],
+    });
+
+    let renderCount = 0;
+    const { result, rerender } = renderHook(
+      ({ isActive }: { isActive: boolean }) => {
+        renderCount += 1;
+        return useReleaseTimelineActions({ isActive });
+      },
+      { initialProps: { isActive: false } },
+    );
+
+    expect(renderCount).toBe(1);
+    expect(result.current.subscribedRepositories).toHaveLength(1);
+    expect(result.current.releases).toHaveLength(1);
+
+    // Mutate unsubscribed repo, subscribed repo metadata, and releases while inactive
+    act(() => {
+      useAppStore.getState().updateRepository({ ...unsubscribedRepo, ai_summary: 'new ai' });
+      useAppStore.getState().updateRepository({ ...subscribedRepo, description: 'updated while hidden' });
+      useAppStore.getState().addReleases([makeRelease(102, subscribedRepo)]);
+    });
+
+    // Zero rerenders while hidden
+    expect(renderCount).toBe(1);
+    expect(result.current.subscribedRepositories[0].description).toBe('alpha description');
+    expect(result.current.releases).toHaveLength(1);
+
+    // Activate: immediately catches up with all store changes
+    rerender({ isActive: true });
+    expect(result.current.subscribedRepositories[0].description).toBe('updated while hidden');
+    expect(result.current.releases.map((r) => r.id)).toEqual([101, 102]);
+
+    const rendersAfterActivate = renderCount;
+
+    // While active, unsubscribed repo and AI-only subscribed repo edits trigger 0 rerenders
+    act(() => {
+      useAppStore.getState().updateRepository({ ...unsubscribedRepo, description: 'ignored' });
+      useAppStore.getState().updateRepository({
+        ...subscribedRepo,
+        description: 'updated while hidden',
+        ai_summary: 'ai only change',
+        ai_tags: ['tag1'],
+      });
+    });
+    expect(renderCount).toBe(rendersAfterActivate);
+
+    // Subscribed repo metadata change triggers immediate update while active
+    act(() => {
+      useAppStore.getState().updateRepository({
+        ...subscribedRepo,
+        description: 'active metadata update',
+      });
+    });
+    expect(renderCount).toBe(rendersAfterActivate + 1);
+    expect(result.current.subscribedRepositories[0].description).toBe('active metadata update');
+  });
+
+  it('cancels release refresh silently without clearing stored releases', async () => {
+    const alpha = makeRepo(1, 'alpha', 'owner/alpha', { subscribed_to_releases: true });
+    const existingRelease = makeRelease(980, alpha);
+
+    useAppStore.setState({
+      language: 'en',
+      githubToken: 'token',
+      repositories: [alpha],
+      searchResults: [alpha],
+      releaseSubscriptions: new Set([alpha.id]),
+      releases: [existingRelease],
+    });
+
+    let capturedSignal: AbortSignal | undefined;
+    githubApiMocks.getMultipleRepositoryReleases.mockImplementationOnce(
+      (_repos: unknown, options?: { signal?: AbortSignal }) => {
+        capturedSignal = options?.signal;
+        return new Promise((_resolve, reject) => {
+          options?.signal?.addEventListener('abort', () => {
+            const err = new Error('Aborted');
+            err.name = 'AbortError';
+            reject(err);
+          });
+        });
+      },
+    );
+
+    const { result } = renderHook(() => useReleaseTimelineActions());
+
+    let refreshPromise!: Promise<void>;
+    await act(async () => {
+      refreshPromise = result.current.handleRefresh();
+      await Promise.resolve();
+    });
+
+    expect(result.current.releaseIsRefreshing).toBe(true);
+
+    await act(async () => {
+      result.current.handleCancelRefresh();
+      await refreshPromise;
+    });
+
+    expect(capturedSignal?.aborted).toBe(true);
+    expect(result.current.releaseIsRefreshing).toBe(false);
+    expect(useAppStore.getState().releases.map(r => r.id)).toEqual([980]);
+    expect(dialogMocks.toast).not.toHaveBeenCalled();
+  });
+
+  it('shows Update token toast action on 401 and rate-limit toast on rate limit during release refresh', async () => {
+    const alpha = makeRepo(1, 'alpha', 'owner/alpha', { subscribed_to_releases: true });
+    useAppStore.setState({
+      language: 'en',
+      githubToken: 'token',
+      repositories: [alpha],
+      searchResults: [alpha],
+      releaseSubscriptions: new Set([alpha.id]),
+      releases: [],
+    });
+
+    githubApiMocks.getMultipleRepositoryReleases.mockRejectedValueOnce(
+      new Error('GitHub token expired or invalid'),
+    );
+
+    const { result } = renderHook(() => useReleaseTimelineActions());
+    await act(async () => {
+      await result.current.handleRefresh();
+    });
+
+    expect(dialogMocks.toast).toHaveBeenCalledWith(
+      'GitHub token is invalid or expired. Please update your token in Settings.',
+      'error',
+      expect.objectContaining({
+        action: expect.objectContaining({ label: 'Update token' }),
+      }),
+    );
+
+    dialogMocks.toast.mockClear();
+    githubApiMocks.getMultipleRepositoryReleases.mockRejectedValueOnce(
+      new Error('GitHub API rate limit exceeded.'),
+    );
+
+    await act(async () => {
+      await result.current.handleRefresh();
+    });
+
+    expect(dialogMocks.toast).toHaveBeenCalledWith(
+      'GitHub API rate limit reached. Please wait a moment and try again.',
+      'error',
+    );
+  });
+
+  it('keeps releaseIsRefreshing true when a cancelled first refresh settles after a second refresh started', async () => {
+    const alpha = makeRepo(1, 'alpha', 'owner/alpha', { subscribed_to_releases: true });
+    useAppStore.setState({
+      language: 'en',
+      githubToken: 'token',
+      repositories: [alpha],
+      searchResults: [alpha],
+      releaseSubscriptions: new Set([alpha.id]),
+      releases: [],
+    });
+
+    let rejectFirst!: (err: Error) => void;
+    let resolveSecond!: (value: { releases: Release[]; latestReleases: Release[]; failedRepos: [] }) => void;
+    githubApiMocks.getMultipleRepositoryReleases
+      .mockImplementationOnce(() => new Promise((_resolve, reject) => {
+        rejectFirst = reject;
+      }))
+      .mockImplementationOnce(() => new Promise((resolve) => {
+        resolveSecond = resolve;
+      }));
+
+    const { result } = renderHook(() => useReleaseTimelineActions());
+
+    let firstPromise!: Promise<void>;
+    let secondPromise!: Promise<void>;
+    await act(async () => {
+      firstPromise = result.current.handleRefresh();
+      await Promise.resolve();
+    });
+    expect(result.current.releaseIsRefreshing).toBe(true);
+
+    await act(async () => {
+      result.current.handleCancelRefresh();
+      secondPromise = result.current.handleRefresh();
+      await Promise.resolve();
+    });
+    expect(result.current.releaseIsRefreshing).toBe(true);
+
+    await act(async () => {
+      const abortErr = new Error('Aborted');
+      abortErr.name = 'AbortError';
+      rejectFirst(abortErr);
+      await firstPromise;
+    });
+    expect(result.current.releaseIsRefreshing).toBe(true);
+
+    await act(async () => {
+      resolveSecond({ releases: [], latestReleases: [], failedRepos: [] });
+      await secondPromise;
+    });
+    expect(result.current.releaseIsRefreshing).toBe(false);
+  });
 });

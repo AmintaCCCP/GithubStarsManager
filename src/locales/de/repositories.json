@@ -97,7 +97,9 @@
     "tracked-by-external-release-sources": "Über {{sources}} verfolgt (klicken für Star-Abo)",
     "starred-release-source-disabled": "Star-Release-Quelle deaktiviert (in den Release-Quelleneinstellungen aktivieren)",
     "tracked-by-external-release-sources-starred-disabled": "Über {{sources}} verfolgt (Star-Release-Quelle deaktiviert)",
-    "archived-unstar-disabled-hint": "Star kann bei einem archivierten Repository nicht entfernt werden (GitHub-Einschränkung)"
+    "archived-unstar-disabled-hint": "Star kann bei einem archivierten Repository nicht entfernt werden (GitHub-Einschränkung)",
+    "retry-analysis": "Analyse wiederholen",
+    "ai-error-details": "KI-Analysefehler anzeigen"
   },
   "repositoryEditModal": {
     "edit-repository-info": "Lagerinformationen bearbeiten",
@@ -180,7 +182,9 @@
     "sync-scope-stars-only-full": "Nur markierte Repositories",
     "sync-scope-stars-and-lists-full": "Markierte Repositories und GitHub Lists",
     "sync-scope-stars-only-hint": "Synchronisiert alle Ihre markierten Repositories",
-    "sync-scope-stars-and-lists-hint": "Übernimmt auch GitHub Lists als Tags und Kategorien"
+    "sync-scope-stars-and-lists-hint": "Übernimmt auch GitHub Lists als Tags und Kategorien",
+    "clear-search": "Suche leeren",
+    "no-matching-repositories-hint": "Keine passenden Repositories gefunden. Passe deine Suche oder Filter an."
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Star-Bestätigung abbrechen",
@@ -255,13 +259,13 @@
     "download-failed": "Der Download ist fehlgeschlagen"
   },
   "useSearchActions": {
-    "ai-semantic-analysis": "Semantische KI-Analyse…",
-    "ai-selecting-relevant-repositories": "KI wählte zugehöriges Lager aus…",
-    "ai-request-failed-fell-back-to-local-lexical-sea": "AI-Anfrage fehlgeschlagen, lokale lexikalische Suche wurde zurückgesetzt",
-    "ai-analyzing-query": "KI-Analyseabfrage…",
-    "generating-query-vector": "Abfragevektor generieren…",
-    "searching-vector-index": "Vektorbibliothek durchsuchen…",
-    "ai-semantic-reranking": "Semantische Neuordnung der KI…",
+    "ai-semantic-analysis": "Suche wird verstanden…",
+    "ai-selecting-relevant-repositories": "Passende Repositories werden ausgewählt…",
+    "ai-request-failed-fell-back-to-local-lexical-sea": "KI-Suche konnte nicht abgeschlossen werden — stattdessen werden Schlüsselwort-Treffer angezeigt.",
+    "ai-analyzing-query": "Suche wird verstanden…",
+    "generating-query-vector": "Intelligente Suche wird vorbereitet…",
+    "searching-vector-index": "Markierte Repositories werden durchsucht…",
+    "ai-semantic-reranking": "Beste Treffer werden sortiert…",
     "github-token-not-found-please-login-again": "GitHub-Token nicht gefunden, bitte melden Sie sich erneut an.",
     "failed-to-get-github-username-please-login-again": "Der GitHub-Benutzername konnte nicht abgerufen werden. Bitte melden Sie sich erneut an.",
     "synced-v1-lists-applied-to-appliedtotal-unlocked": "{{v1}} Listen wurden synchronisiert und auf {{appliedTotal}} entsperrte Lagerhäuser angewendet: {{listSummary}}{{createdHint}}",
@@ -273,12 +277,13 @@
     "list-sync-new-categories_one": " ({{count}} neue Kategorie erstellt)",
     "list-sync-new-categories_other": " ({{count}} neue Kategorien erstellt)",
     "list-sync-complete": "{{lists}} Listen synchronisiert ({{newCount}} neue Kategorien erstellt).",
-    "vector-fallback-unavailable": "Vektorsuche nicht verfügbar — Stichwortergebnisse werden angezeigt.",
-    "vector-fallback-embedding-failed": "Vektorsuche nicht verfügbar (Fehler beim Embedding-Dienst) — Stichwortergebnisse werden angezeigt.",
-    "vector-fallback-dense-failed": "Vektorsuche nicht verfügbar (Fehler im Vektorindex) — Stichwortergebnisse werden angezeigt.",
-    "vector-fallback-no-matches": "Die Vektorsuche ergab keine semantischen Treffer — Stichwortergebnisse werden angezeigt.",
+    "vector-fallback-unavailable": "Intelligente Suche ist derzeit nicht verfügbar — Schlüsselwort-Treffer werden angezeigt.",
+    "vector-fallback-embedding-failed": "Intelligente Suche konnte den KI-Dienst nicht erreichen — Schlüsselwort-Treffer werden angezeigt.",
+    "vector-fallback-dense-failed": "Intelligente Suche konnte den Suchindex nicht lesen — Schlüsselwort-Treffer werden angezeigt.",
+    "vector-fallback-no-matches": "Intelligente Suche fand keine nahen Treffer — Schlüsselwort-Treffer werden angezeigt.",
     "search-unexpected-error": "Die Suche ist aufgrund eines unerwarteten Fehlers fehlgeschlagen. Bitte versuchen Sie es erneut.",
-    "retry": "Erneut versuchen"
+    "retry": "Erneut versuchen",
+    "update-token": "Token aktualisieren"
   },
   "repositoryHealthPanel": {
     "activity": "Aktivität",
@@ -322,7 +327,15 @@
   },
   "bulkActionToolbar": {
     "all-selected-archived-unstar-disabled": "Alle ausgewählten Repositories sind archiviert; Star kann nicht entfernt werden (GitHub-Einschränkung)",
-    "unstarring-progress": "Sterne entfernen {{current}}/{{total}}"
+    "unstarring-progress": "Sterne entfernen {{current}}/{{total}}",
+    "categorize": "Kategorisieren",
+    "ai-summary": "KI-Zusammenfassung",
+    "unstar": "Stern entfernen",
+    "more": "Mehr",
+    "confirm-unstar-title_one": "Stern von {{count}} Repository entfernen?",
+    "confirm-unstar-title_other": "Stern von {{count}} Repositories entfernen?",
+    "confirm-unstar-action": "Entfernen bestätigen",
+    "cancel": "Abbrechen"
   },
   "deepLink": {
     "sign-in-required": "Bitte melden Sie sich zuerst bei GitHub an, um diesen Link zu verarbeiten.",
@@ -339,5 +352,25 @@
     "missing-content": "Im Link wurde kein Artikelinhalt angegeben.",
     "invalid-content": "Der Artikelinhalt im Link ist ungültig oder konnte nicht dekodiert werden.",
     "content-too-large": "Der Artikelinhalt im Link überschreitet die maximal zulässige Länge."
+  },
+  "searchBar": {
+    "search-placeholder": "Nach Name, Beschreibung, Themen oder Tags suchen…",
+    "ai-search-hint": "Klicke auf KI-Suche oder drücke Shift+Enter für intelligente Suche",
+    "text-search-active": "Texttreffer in Namen, Beschreibungen, Themen und Tags",
+    "ai-search-active": "Ergebnisse der KI-Suche",
+    "ai-search-tooltip": "KI-Suche nach Bedeutung und Absicht ausführen (Shift+Enter)",
+    "ai-display-short": "KI",
+    "original-display-short": "Original"
+  },
+  "readmeModal": {
+    "workspace-actions": "Repository-Aktionen",
+    "starred": "Mit Stern",
+    "unstar": "Stern entfernen",
+    "star": "Stern",
+    "ai-analyze": "KI-Analyse",
+    "analyzing": "Analysiere…",
+    "edit": "Bearbeiten",
+    "releases": "Releases",
+    "ask-ai": "KI fragen"
   }
 }

@@ -30,6 +30,7 @@ import { getNetworkEntries } from '../../services/fetchCapture';
 import { version as appVersion } from '../../../package.json';
 import { useAppStore } from '../../store/useAppStore';
 import { useDialog } from '../../hooks/useDialog';
+import { useKeepAliveViewActive } from '../../hooks/useKeepAliveViewActive';
 import { useDiagnosticBackendActions, DiagnosticScope } from '../../features/settings/hooks/useDiagnosticBackendActions';
 import { cn } from '../../lib/utils';
 import {
@@ -316,6 +317,22 @@ const DataBlock: React.FC<{ data: unknown; emptyText: string }> = ({ data, empty
 
 // ─── Main Panel ────────────────────────────────────────────────
 export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) => {
+  const isViewActive = useKeepAliveViewActive();
+  const [isDocumentVisible, setIsDocumentVisible] = useState(
+    () => (typeof document === 'undefined' ? true : document.visibilityState === 'visible'),
+  );
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const handleVisibilityChange = () => {
+      setIsDocumentVisible(document.visibilityState === 'visible');
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, []);
+  const isPollingActive = isViewActive && isDocumentVisible;
+
   // Debug mode state
   const [frontendDebug, setFrontendDebug] = useState(() => {
     const saved = sessionStorage.getItem('gsm:frontend-debug');
@@ -326,7 +343,7 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
     return false;
   });
   // Log entries state
-  const [entries, setEntries] = useState<LogEntry[]>(() => logger.getEntries());
+  const [entries, setEntries] = useState<LogEntry[]>(() => [...logger.getEntries()]);
   const [isExporting, setIsExporting] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [detailEntry, setDetailEntry] = useState<LogEntry | null>(null);
@@ -345,16 +362,18 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
   const [exportWindow, setExportWindow] = useState<1 | 24 | null>(24);
   const [isExportingBundle, setIsExportingBundle] = useState(false);
   const [showNetworkLedger, setShowNetworkLedger] = useState(false);
-  const [networkEntries, setNetworkEntries] = useState<LogEntry[]>(() => getNetworkEntries());
+  const [networkEntries, setNetworkEntries] = useState<LogEntry[]>(() => (isPollingActive ? getNetworkEntries() : []));
   const {
     backendAvailable, backendUrl, backendDebug, backendEntries, backendLogCount,
     clear: clearBackend, refresh: refreshBackend, toggleDebug: toggleBackendDebug, fetchLogs: fetchBackendLogs,
-  } = useDiagnosticBackendActions({ selectedScope });
+  } = useDiagnosticBackendActions({ selectedScope, enabled: isPollingActive });
   const [selectedEventTypes, setSelectedEventTypes] = useState<Set<LogEventType>>(new Set());
   const [showEventTypeDropdown, setShowEventTypeDropdown] = useState(false);
 
   // Real-time frontend log subscription
   useEffect(() => {
+    if (!isPollingActive) return;
+    setEntries([...logger.getEntries()]);
     const handleLogAdded = (e: Event) => {
       const entry = (e as CustomEvent<LogEntry>).detail;
       if (entry) {
@@ -371,12 +390,12 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
       window.removeEventListener('gsm:diagnostic-log-added', handleLogAdded);
       window.removeEventListener('gsm:diagnostic-logs-cleared', handleLogsCleared);
     };
-  }, []);
+  }, [isPollingActive]);
 
 
   // Desktop journal polling (main-process + plugin entries), 10s cadence.
   useEffect(() => {
-    if (!isDesktopJournal) return;
+    if (!isDesktopJournal || !isPollingActive) return;
     let active = true;
     const load = async () => {
       try {
@@ -389,15 +408,15 @@ export const DiagnosticLogsPanel: React.FC<DiagnosticLogsPanelProps> = ({ t }) =
     void load();
     const interval = setInterval(() => { void load(); }, 10_000);
     return () => { active = false; clearInterval(interval); };
-  }, [isDesktopJournal]);
+  }, [isDesktopJournal, isPollingActive]);
 
   // Network ledger refresh while visible in debug mode.
   useEffect(() => {
-    if (!frontendDebug || !showNetworkLedger) return;
+    if (!frontendDebug || !showNetworkLedger || !isPollingActive) return;
     setNetworkEntries(getNetworkEntries());
     const interval = setInterval(() => setNetworkEntries(getNetworkEntries()), 2000);
     return () => clearInterval(interval);
-  }, [frontendDebug, showNetworkLedger]);
+  }, [frontendDebug, showNetworkLedger, isPollingActive]);
 
   // Merge entries — sorted by timestamp DESCENDING (newest first)
   const sortNewestFirst = (list: LogEntry[]) => [...list].sort((a, b) => b.timestamp.localeCompare(a.timestamp));

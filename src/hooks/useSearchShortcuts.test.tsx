@@ -400,18 +400,18 @@ describe('useSearchShortcuts', () => {
       const onClearSearch = vi.fn();
 
       const { rerender } = render(
-        <KeepAliveViewActiveContext.Provider value={false}>
+        <KeepAliveViewActiveContext value={false}>
           <ShortcutHarness onFocusSearch={onFocusSearch} onClearSearch={onClearSearch} />
-        </KeepAliveViewActiveContext.Provider>,
+        </KeepAliveViewActiveContext>,
       );
 
       fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
       expect(onFocusSearch).not.toHaveBeenCalled();
 
       rerender(
-        <KeepAliveViewActiveContext.Provider value>
+        <KeepAliveViewActiveContext value>
           <ShortcutHarness onFocusSearch={onFocusSearch} onClearSearch={onClearSearch} />
-        </KeepAliveViewActiveContext.Provider>,
+        </KeepAliveViewActiveContext>,
       );
 
       fireEvent.keyDown(document, { key: 'k', ctrlKey: true });

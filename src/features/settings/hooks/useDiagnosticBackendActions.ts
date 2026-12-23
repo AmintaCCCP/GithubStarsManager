@@ -9,6 +9,7 @@ export type DiagnosticScope = 'all' | 'frontend' | 'backend' | 'main' | 'plugins
 
 interface UseDiagnosticBackendActionsOptions {
   selectedScope: DiagnosticScope;
+  enabled?: boolean;
 }
 
 interface BackendLogsResponse {
@@ -22,7 +23,10 @@ const getHeaders = (): HeadersInit => ({
 });
 
 /** Encapsulates optional backend diagnostics so the panel remains usable offline. */
-export const useDiagnosticBackendActions = ({ selectedScope }: UseDiagnosticBackendActionsOptions) => {
+export const useDiagnosticBackendActions = ({
+  selectedScope,
+  enabled = true,
+}: UseDiagnosticBackendActionsOptions) => {
   const [backendDebug, setBackendDebug] = useState(false);
   const [backendEntries, setBackendEntries] = useState<LogEntry[]>([]);
   const [backendLogCount, setBackendLogCount] = useState(0);
@@ -74,11 +78,11 @@ export const useDiagnosticBackendActions = ({ selectedScope }: UseDiagnosticBack
       setBackendLogCount(0);
       return;
     }
-    if (!backendAvailable) return;
+    if (!backendAvailable || !enabled) return;
     void refresh();
     const interval = setInterval(() => { void refresh(); }, 10_000);
     return () => clearInterval(interval);
-  }, [backendAvailable, refresh, selectedScope]);
+  }, [backendAvailable, enabled, refresh, selectedScope]);
 
   const toggleDebug = useCallback(async () => {
     const next = !backendDebug;
