@@ -64,10 +64,10 @@ const DialogContent = ({
       <DialogPrimitive.Content
         ref={ref}
         className={cn(
-          'app-dialog-content fixed z-modal overflow-y-auto bg-floating text-foreground shadow-elev-3 outline-none',
+          'app-dialog-content fixed z-modal bg-floating text-foreground shadow-elev-3 outline-none',
           fullscreen
             ? 'app-dialog-fullscreen'
-            : 'motion-dialog left-1/2 top-1/2 grid max-h-[85vh] w-[calc(100%_-_2rem)] -translate-x-1/2 -translate-y-1/2 rounded-xl p-5',
+            : 'motion-dialog left-1/2 top-1/2 grid max-h-[85vh] w-[calc(100%_-_2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl p-5',
           className,
         )}
         onCloseAutoFocus={handleCloseAutoFocus}

@@ -445,27 +445,6 @@ const LoadMoreButton: React.FC<LoadMoreButtonProps> = ({
 };
 
 
-interface DataStatsProps {
-  currentCount: number;
-  totalCount: number;
-  language: AppLanguage;
-}
-
-const DataStats: React.FC<DataStatsProps> = ({ currentCount, totalCount }) => {
-  const t = useT('discovery');
-  
-  return (
-    <div className="flex items-center gap-1.5 text-label-sm text-tertiary tabular-nums">
-      <div className="size-1.5 rounded-full bg-accent-solid" />
-      <span>
-        {totalCount > 0 && currentCount < totalCount
-          ? t('discoveryView.items-count-with-total', { currentCount, totalCount })
-          : t('discoveryView.items-count', { currentCount })}
-      </span>
-    </div>
-  );
-};
-
 export const DiscoveryView: React.FC = React.memo(() => {
   const isViewActive = useKeepAliveViewActive();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -895,7 +874,7 @@ export const DiscoveryView: React.FC = React.memo(() => {
           />
         </aside>
 
-        <div className="workspace-content app-workspace-content flex flex-col min-h-0 min-w-0 relative">
+        <div className="workspace-content app-workspace-content flex flex-col gap-0! min-h-0 min-w-0 relative">
           <WorkspacePageHeader
             eyebrow={t('discoverySidebar.channels-section')}
             section={t('app:header.menu-subscription')}
@@ -907,7 +886,9 @@ export const DiscoveryView: React.FC = React.memo(() => {
               : undefined}
             meta={selectedDiscoveryChannel !== 'code-search' ? (
               <span className="app-workspace-meta-pill">
-                {t('discoveryView.items-count', { currentCount: currentTotalCount })}
+                {currentTotalCount > 0 && allRepos.length < currentTotalCount
+                  ? t('discoveryView.items-count-with-total', { currentCount: allRepos.length, totalCount: currentTotalCount })
+                  : t('discoveryView.items-count', { currentCount: allRepos.length })}
               </span>
             ) : undefined}
             actions={selectedDiscoveryChannel !== 'code-search' ? (
@@ -944,13 +925,13 @@ export const DiscoveryView: React.FC = React.memo(() => {
             ) : undefined}
           />
           {/* 顶部工具栏 - 随滚动显示/隐藏 */}
+          {selectedDiscoveryChannel !== 'code-search' && (
           <div 
             className={`shrink-0 pr-2 transition-transform duration-base ease-out z-sticky ${
               isToolbarVisible ? 'translate-y-0' : '-translate-y-full opacity-0 pointer-events-none'
             }`}
           >
-            {selectedDiscoveryChannel !== 'code-search' && (
-            <div className="ui-toolbar app-page-toolbar app-discovery-toolbar mb-3">
+            <div className="ui-toolbar app-page-toolbar app-discovery-toolbar mt-0! mb-3">
               {/* 第二行：筛选和操作按钮（代码搜索频道使用自有工具条，此处隐藏仓库维度控件） */}
               <div className="flex items-center gap-2 flex-wrap">
                 {selectedDiscoveryChannel === 'trending' && (
@@ -1114,16 +1095,11 @@ export const DiscoveryView: React.FC = React.memo(() => {
                       </Button>
                     </AISetupPopover>
                   )}
-                  <DataStats
-                    currentCount={allRepos.length}
-                    totalCount={currentTotalCount}
-                    language={language}
-                  />
                 </div>
               </div>
             </div>
-            )}
           </div>
+          )}
 
           {/* 内容区域 */}
           <div

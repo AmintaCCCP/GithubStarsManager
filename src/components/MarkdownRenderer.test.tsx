@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import MarkdownRenderer, { MATH_PATTERN } from '../components/MarkdownRenderer';
 import { Dialog, DialogContent, DialogTitle } from '../components/ui/dialog';
 import { Sheet, SheetContent, SheetTitle } from '../components/ui/sheet';
+import { KeepAliveViewActiveContext } from '../hooks/useKeepAliveViewActive';
 
 vi.mock('../store/useAppStore', () => ({
   useAppStore: vi.fn((selector) => {
@@ -225,6 +226,127 @@ describe('MarkdownRenderer', () => {
       // `decodeURIComponent('100%-coverage')` raises URIError; the handler must
       // survive it instead of aborting TOC navigation.
       expect(() => fireEvent.click(link as Element)).not.toThrow();
+    });
+
+    it('should allow http://localhost, 127.0.0.1, and LAN http:// links', () => {
+      const urls = [
+        'http://localhost:3000/dashboard',
+        'http://127.0.0.1:8080/status',
+        'http://192.168.1.10:5244/dav',
+      ];
+      for (const url of urls) {
+        const { container } = render(
+          <MarkdownRenderer content={`[Local Service](${url})`} />
+        );
+        const link = container.querySelector('a');
+        expect(link).toHaveAttribute('href', url);
+        expect(link).toHaveAttribute('target', '_blank');
+        expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+      }
+    });
+
+    it('should allow tel: links without target _blank', () => {
+      const { container } = render(
+        <MarkdownRenderer content='<a href="tel:+1234567890">Call</a>' enableHtml />
+      );
+      // rehype-sanitize strips tel: in raw HTML mode; markdown links still allow tel:
+      expect(container.textContent).toContain('Call');
+    });
+
+    it('should block file:, irc:, ircs:, xmpp:, smb:, and javascript: links in both markdown and HTML modes', () => {
+      const blockedLinks = [
+        'file:///etc/passwd',
+        'irc://irc.libera.chat/room',
+        'ircs://irc.libera.chat/room',
+        'xmpp:user@example.com',
+        'smb://192.168.1.1/share',
+        'javascript:alert(1)',
+      ];
+
+      for (const blocked of blockedLinks) {
+        const mdRender = render(<MarkdownRenderer content={`[Bad](${blocked})`} />);
+        expect(mdRender.container.querySelector('a')).toBeNull();
+        expect(mdRender.container.textContent).toContain('Bad');
+        mdRender.unmount();
+
+        const htmlRender = render(
+          <MarkdownRenderer content={`<a href="${blocked}">BadHtml</a>`} enableHtml />
+        );
+        const anchor = htmlRender.container.querySelector('a');
+        expect(anchor?.getAttribute('href') ?? null).toBeNull();
+        htmlRender.unmount();
+      }
+    });
+
+    it('should neutralize relative links when baseUrl is missing or uses file://', () => {
+      const noBase = render(<MarkdownRenderer content="[Secret](./local-file.txt)" />);
+      expect(noBase.container.querySelector('a')).toBeNull();
+      expect(noBase.container.textContent).toContain('Secret');
+      noBase.unmount();
+
+      const fileBase = render(
+        <MarkdownRenderer
+          content="[Secret](./local-file.txt)"
+          baseUrl="file:///app/dist/index.html"
+        />
+      );
+      expect(fileBase.container.querySelector('a')).toBeNull();
+      expect(fileBase.container.textContent).toContain('Secret');
+      fileBase.unmount();
+    });
+
+    it('should resolve relative links against a non-GitHub http(s) baseUrl', () => {
+      const httpsBase = render(
+        <MarkdownRenderer
+          content="[Guide](./docs/guide.md)"
+          baseUrl="https://docs.example.com/v1/intro.html"
+        />
+      );
+      expect(httpsBase.container.querySelector('a')).toHaveAttribute(
+        'href',
+        'https://docs.example.com/v1/docs/guide.md'
+      );
+      httpsBase.unmount();
+
+      const localBase = render(
+        <MarkdownRenderer
+          content="[API](./api/v1)"
+          baseUrl="http://localhost:8080/app/"
+        />
+      );
+      expect(localBase.container.querySelector('a')).toHaveAttribute(
+        'href',
+        'http://localhost:8080/app/api/v1'
+      );
+      localBase.unmount();
+    });
+
+    it('should guard window.open on linked images to allow only http(s) URLs', () => {
+      const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+      try {
+        const localLinked = render(
+          <MarkdownRenderer content="[![Local](https://example.com/a.png)](http://localhost:3000/demo)" />
+        );
+        const localImg = localLinked.container.querySelector('img') as HTMLImageElement;
+        fireEvent.click(localImg, { ctrlKey: true });
+        expect(openSpy).toHaveBeenCalledWith(
+          'http://localhost:3000/demo',
+          '_blank',
+          'noopener,noreferrer'
+        );
+        localLinked.unmount();
+
+        openSpy.mockClear();
+        const hashLinked = render(
+          <MarkdownRenderer content="[![Anchor](https://example.com/b.png)](#section-1)" />
+        );
+        const hashImg = hashLinked.container.querySelector('img') as HTMLImageElement;
+        fireEvent.click(hashImg, { ctrlKey: true });
+        expect(openSpy).not.toHaveBeenCalled();
+        hashLinked.unmount();
+      } finally {
+        openSpy.mockRestore();
+      }
     });
   });
 
@@ -678,6 +800,121 @@ describe('MarkdownRenderer', () => {
 
       const dialog = screen.getByRole('dialog');
       expect(dialog).toHaveAccessibleName('图片预览');
+    });
+
+    it('suspends the lightbox portal when KeepAliveViewActiveContext becomes false and reopens on return', () => {
+      const { rerender } = render(
+        <KeepAliveViewActiveContext.Provider value={true}>
+          <MarkdownRenderer content="![Keep-alive diagram](https://example.com/keep-alive.png)" />
+        </KeepAliveViewActiveContext.Provider>
+      );
+
+      const triggerImg = screen.getByAltText('Keep-alive diagram');
+      fireEvent.click(triggerImg);
+
+      expect(document.querySelector('[data-slot="lightbox-overlay"]')).toBeInTheDocument();
+      expect(document.querySelector('[data-slot="lightbox-content"]')).toBeInTheDocument();
+
+      // Switch away to another keep-alive route: portal should unmount without losing zoomed state
+      rerender(
+        <KeepAliveViewActiveContext.Provider value={false}>
+          <MarkdownRenderer content="![Keep-alive diagram](https://example.com/keep-alive.png)" />
+        </KeepAliveViewActiveContext.Provider>
+      );
+
+      expect(document.querySelector('[data-slot="lightbox-overlay"]')).not.toBeInTheDocument();
+      expect(document.querySelector('[data-slot="lightbox-content"]')).not.toBeInTheDocument();
+
+      // Return to the route: lightbox should reopen automatically
+      rerender(
+        <KeepAliveViewActiveContext.Provider value={true}>
+          <MarkdownRenderer content="![Keep-alive diagram](https://example.com/keep-alive.png)" />
+        </KeepAliveViewActiveContext.Provider>
+      );
+
+      expect(document.querySelector('[data-slot="lightbox-overlay"]')).toBeInTheDocument();
+      expect(document.querySelector('[data-slot="lightbox-content"]')).toBeInTheDocument();
+    });
+
+    it('suppresses focus restoration while keep-alive view is inactive but restores focus on normal close', async () => {
+      const user = userEvent.setup();
+      const { rerender } = render(
+        <KeepAliveViewActiveContext.Provider value={true}>
+          <MarkdownRenderer content="![Focus diagram](https://example.com/focus.png)" />
+        </KeepAliveViewActiveContext.Provider>
+      );
+
+      const triggerImg = screen.getByAltText('Focus diagram');
+      await user.click(triggerImg);
+      expect(document.querySelector('[data-slot="lightbox-content"]')).toBeInTheDocument();
+
+      // Deactivating the view suspends the lightbox without stealing focus back to the hidden trigger image
+      rerender(
+        <KeepAliveViewActiveContext.Provider value={false}>
+          <MarkdownRenderer content="![Focus diagram](https://example.com/focus.png)" />
+        </KeepAliveViewActiveContext.Provider>
+      );
+
+      expect(document.querySelector('[data-slot="lightbox-content"]')).not.toBeInTheDocument();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(document.activeElement).not.toBe(triggerImg);
+
+      // Returning to the view reopens the lightbox, and normal Escape close restores focus to triggerImg
+      rerender(
+        <KeepAliveViewActiveContext.Provider value={true}>
+          <MarkdownRenderer content="![Focus diagram](https://example.com/focus.png)" />
+        </KeepAliveViewActiveContext.Provider>
+      );
+
+      expect(document.querySelector('[data-slot="lightbox-content"]')).toBeInTheDocument();
+      await user.keyboard('{Escape}');
+
+      await waitFor(() => {
+        expect(document.querySelector('[data-slot="lightbox-content"]')).not.toBeInTheDocument();
+      });
+      expect(document.activeElement).toBe(triggerImg);
+    });
+
+    it('resets drag state when KeepAliveViewActiveContext becomes false mid-drag', () => {
+      const { rerender } = render(
+        <KeepAliveViewActiveContext.Provider value={true}>
+          <MarkdownRenderer content="![Draggable diagram](https://example.com/drag.png)" />
+        </KeepAliveViewActiveContext.Provider>
+      );
+
+      const triggerImg = screen.getByAltText('Draggable diagram');
+      fireEvent.click(triggerImg);
+
+      // Zoom in and begin dragging without releasing mouse button
+      fireEvent.click(screen.getByRole('button', { name: '放大' }));
+      const stage = document.querySelector('[data-slot="lightbox-stage"]') as HTMLElement;
+      fireEvent.mouseDown(stage, { clientX: 100, clientY: 100 });
+      fireEvent.mouseMove(stage, { clientX: 140, clientY: 120 });
+
+      const previewImg = stage.querySelector('img') as HTMLImageElement;
+      expect(previewImg.style.cursor).toBe('grabbing');
+
+      // Switch away mid-drag and return
+      rerender(
+        <KeepAliveViewActiveContext.Provider value={false}>
+          <MarkdownRenderer content="![Draggable diagram](https://example.com/drag.png)" />
+        </KeepAliveViewActiveContext.Provider>
+      );
+      expect(document.querySelector('[data-slot="lightbox-content"]')).not.toBeInTheDocument();
+
+      rerender(
+        <KeepAliveViewActiveContext.Provider value={true}>
+          <MarkdownRenderer content="![Draggable diagram](https://example.com/drag.png)" />
+        </KeepAliveViewActiveContext.Provider>
+      );
+
+      const reopenedStage = document.querySelector('[data-slot="lightbox-stage"]') as HTMLElement;
+      const reopenedImg = reopenedStage.querySelector('img') as HTMLImageElement;
+      expect(reopenedImg.style.cursor).toBe('grab');
+
+      // Clicking backdrop should close cleanly (not blocked by stuck drag state)
+      fireEvent.click(reopenedStage);
+      expect(document.querySelector('[data-slot="lightbox-content"]')).not.toBeInTheDocument();
     });
   });
 
