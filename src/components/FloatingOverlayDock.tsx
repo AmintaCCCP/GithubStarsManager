@@ -8,16 +8,6 @@ const DOCK_OBSTACLE_ID = 'floating-overlay-dock';
 const DOCK_GAP_PX = 16;
 const TOAST_CLEARANCE_GAP_PX = 12;
 const FALLBACK_DOCK_HEIGHT_PX = 56;
-const DOCK_HEIGHT_CSS_VAR = '--app-overlay-dock-height';
-
-function syncDockHeightCssVar(heightPx: number): void {
-  if (typeof document === 'undefined') return;
-  if (heightPx > 0) {
-    document.documentElement.style.setProperty(DOCK_HEIGHT_CSS_VAR, `${Math.ceil(heightPx)}px`);
-  } else {
-    document.documentElement.style.removeProperty(DOCK_HEIGHT_CSS_VAR);
-  }
-}
 
 interface FloatingOverlayDockProps {
   children: React.ReactNode;
@@ -42,7 +32,6 @@ export const FloatingOverlayDock: React.FC<FloatingOverlayDockProps> = ({ childr
     const measure = () => {
       if (node.children.length === 0) {
         setToastBottomObstacle(DOCK_OBSTACLE_ID, null);
-        syncDockHeightCssVar(0);
         return;
       }
 
@@ -55,7 +44,6 @@ export const FloatingOverlayDock: React.FC<FloatingOverlayDockProps> = ({ childr
         : fallbackBottom;
 
       const layoutHeight = node.offsetHeight;
-      syncDockHeightCssVar(layoutHeight);
       const untransformedClearance = layoutHeight > 0
         ? Math.ceil(effectiveBottom + layoutHeight) + TOAST_CLEARANCE_GAP_PX
         : 0;
@@ -100,7 +88,6 @@ export const FloatingOverlayDock: React.FC<FloatingOverlayDockProps> = ({ childr
       window.removeEventListener('resize', measure);
       node.removeEventListener('transitionend', handleTransitionEnd);
       setToastBottomObstacle(DOCK_OBSTACLE_ID, null);
-      syncDockHeightCssVar(0);
     };
   }, [bulkToolbarOffset]);
 
@@ -109,7 +96,7 @@ export const FloatingOverlayDock: React.FC<FloatingOverlayDockProps> = ({ childr
       ref={dockRef}
       data-floating-overlay-dock="true"
       style={{ bottom: 'var(--app-overlay-dock-bottom)' }}
-      className="pointer-events-none fixed right-4 z-floating flex max-w-[calc(100vw_-_2rem)] flex-col items-end gap-2 transition-[bottom] duration-base ease-out-snappy"
+      className="pointer-events-none fixed right-4 z-floating flex max-w-[calc(100vw_-_2rem)] flex-col items-end gap-2 transition-[bottom] duration-base ease-out-snappy sm:right-(--app-overlay-right-inset)"
     >
       {children}
     </aside>
