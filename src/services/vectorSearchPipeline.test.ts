@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Repository } from '../types';
 import { AIService } from './aiService';
+import * as crossEncoderReranker from './crossEncoderReranker';
 import { logger } from './logger';
 import type { GradedRerankResult } from './vectorSearchPipeline';
 import type { EmbeddingClient, VectorSearchService } from './vectorSearchService';
@@ -598,5 +599,98 @@ describe('vectorSearchPipeline', () => {
       idealDenseFailed: false,
       emptyFusedRecall: true,
     });
+  });
+
+  it('calls deriveRepoKind at most once per repository in scoreStructuredSignals and rankStructuredCandidates', () => {
+    const repos = [
+      makeRepo({
+        id: 1,
+        full_name: 'acme/readme-skill',
+        description: 'Agent skill to optimize GitHub README files',
+        ai_tags: ['skill', 'codex'],
+      }),
+      makeRepo({
+        id: 2,
+        full_name: 'acme/cli-tool',
+        description: 'Command line utility for markdown linting',
+        ai_tags: ['cli'],
+      }),
+      makeRepo({
+        id: 3,
+        full_name: 'acme/mcp-server',
+        description: 'MCP server for repository automation',
+        ai_tags: ['mcp'],
+      }),
+    ];
+
+    const deriveSpy = vi.spyOn(crossEncoderReranker, 'deriveRepoKind');
+    try {
+      const singleScore = scoreStructuredSignals(repos[0], analysis, 'github readme skill');
+      expect(singleScore).toBeGreaterThan(0);
+      expect(deriveSpy).toHaveBeenCalledTimes(1);
+
+      deriveSpy.mockClear();
+      const ranked = rankStructuredCandidates(repos, analysis, 'github readme skill');
+      expect(deriveSpy).toHaveBeenCalledTimes(repos.length);
+
+      // Exact score parity with per-repo scoreStructuredSignals
+      const expected = repos
+        .map(repo => ({ repo, score: scoreStructuredSignals(repo, analysis, 'github readme skill') }))
+        .filter(item => item.score > 0)
+        .sort((a, b) => b.score - a.score || a.repo.id - b.repo.id)
+        .map((item, index) => ({ ...item, rank: index + 1 }));
+      expect(ranked).toEqual(expected);
+    } finally {
+      deriveSpy.mockRestore();
+    }
+  });
+
+  it('matches scoreStructuredSignals parity for lowConfidenceFacets, null analysis fallback, and empty queries', () => {
+    const repos = [
+      makeRepo({
+        id: 10,
+        full_name: 'acme/readme-skill',
+        description: 'Optimize GitHub README files',
+        topics: ['readme', 'codex'],
+        ai_tags: ['skill'],
+      }),
+      makeRepo({
+        id: 11,
+        full_name: 'acme/prompt-pack',
+        description: 'Prompt templates for codex workflows',
+        topics: ['prompt'],
+      }),
+    ];
+
+    const lowConfAnalysis: VectorQueryAnalysis = {
+      ...analysis,
+      facets: {
+        artifact: ['skills'], // alias -> 'skill'
+        action: ['optimize'],
+        domain: ['readme'],
+        platform: ['codex'],
+      },
+      lowConfidenceFacets: ['PLATFORM', 'domain'],
+    };
+
+    const withAnalysis = rankStructuredCandidates(repos, lowConfAnalysis, 'readme');
+    expect(withAnalysis).toEqual(
+      repos
+        .map(repo => ({ repo, score: scoreStructuredSignals(repo, lowConfAnalysis, 'readme') }))
+        .filter(item => item.score > 0)
+        .sort((a, b) => b.score - a.score || a.repo.id - b.repo.id)
+        .map((item, index) => ({ ...item, rank: index + 1 })),
+    );
+
+    const withNullAnalysis = rankStructuredCandidates(repos, null, 'readme skills');
+    expect(withNullAnalysis).toEqual(
+      repos
+        .map(repo => ({ repo, score: scoreStructuredSignals(repo, null, 'readme skills') }))
+        .filter(item => item.score > 0)
+        .sort((a, b) => b.score - a.score || a.repo.id - b.repo.id)
+        .map((item, index) => ({ ...item, rank: index + 1 })),
+    );
+
+    expect(rankStructuredCandidates(repos, null, '   ')).toEqual([]);
   });
 });
