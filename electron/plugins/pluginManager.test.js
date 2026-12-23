@@ -1222,3 +1222,36 @@ test('keeps the event loop responsive during multi-file async installFromDirecto
   assert.deepEqual(blockingCalls.filter((name) => name !== 'renameSync'), []);
   assert.equal(fs.existsSync(path.join(root, pluginId)), false);
 });
+
+test('serializes concurrent installFromDirectory calls for the same pluginId without corrupting staging', async (t) => {
+  const root = createWorkspace(t);
+  const sourceRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-plugin-concurrent-install-'));
+  t.after(() => fs.rmSync(sourceRoot, { recursive: true, force: true }));
+
+  const pluginId = 'com.example.concurrent-install';
+  const files = { 'worker.js': 'module.exports = {};' };
+  for (let i = 0; i < 40; i += 1) {
+    files[`assets/file-${i}.txt`] = `payload-${i}-`.repeat(32);
+  }
+  const source = writePlugin(sourceRoot, 'concurrent-install', validManifest(pluginId), files);
+  const statePath = path.join(root, '..', `${path.basename(root)}-concurrent-state.json`);
+  const manager = createPluginManager({ pluginsRoot: root, statePath });
+  t.after(() => fs.rmSync(statePath, { force: true }));
+
+  const [first, second] = await Promise.all([
+    manager.installFromDirectory(source),
+    manager.installFromDirectory(source),
+  ]);
+  const results = [first, second];
+  const successes = results.filter((result) => result.success);
+  const failures = results.filter((result) => !result.success);
+
+  assert.equal(successes.length, 1);
+  assert.deepEqual(successes[0], { success: true, pluginId });
+  assert.equal(failures.length, 1);
+  assert.equal(failures[0].error.code, 'PLUGIN_ALREADY_INSTALLED');
+  assert.equal(fs.existsSync(path.join(root, pluginId, 'worker.js')), true);
+  assert.equal(fs.existsSync(path.join(root, pluginId, 'assets', 'file-39.txt')), true);
+  const entries = fs.readdirSync(root);
+  assert.deepEqual(entries, [pluginId]);
+});

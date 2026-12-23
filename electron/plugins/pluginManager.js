@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { randomUUID } = require('node:crypto');
 const { MAX_MANIFEST_BYTES, validateManifest } = require('./manifestSchema');
 const { createPluginRuntime } = require('./pluginRuntime');
 const {
@@ -278,6 +279,63 @@ function createPluginManager({
     recordError(pluginId, error);
   }
 
+  async function installFromDirectoryUnlocked(inspected) {
+    const targetDirectory = path.join(resolvedRoot, inspected.manifest.id);
+    if (await pathExists(targetDirectory)) {
+      return { success: false, error: { code: 'PLUGIN_ALREADY_INSTALLED', message: 'Plugin is already installed' } };
+    }
+    await fs.promises.mkdir(resolvedRoot, { recursive: true });
+    const temporaryDirectory = path.join(
+      resolvedRoot,
+      `.installing-${inspected.manifest.id}-${process.pid}-${randomUUID()}`
+    );
+    try {
+      await copyPluginPackage(inspected.resolvedSource, temporaryDirectory);
+      const copied = inspectPluginSource(temporaryDirectory);
+      if (copied.manifest.id !== inspected.manifest.id) {
+        throw Object.assign(new Error('Plugin manifest changed during installation'), { code: 'PLUGIN_INSTALL_CHANGED' });
+      }
+      await fs.promises.rename(temporaryDirectory, targetDirectory);
+      invalidateScanCache();
+      return { success: true, pluginId: inspected.manifest.id };
+    } catch (error) {
+      try { await fs.promises.rm(temporaryDirectory, { recursive: true, force: true }); } catch { /* best-effort cleanup */ }
+      return { success: false, error: safeError(error, 'PLUGIN_INSTALL_FAILED') };
+    }
+  }
+
+  async function disableUnlocked(pluginId) {
+    const plugin = findPlugin(pluginId);
+    if (!plugin) {
+      return { success: false, error: { code: 'PLUGIN_NOT_FOUND', message: 'Plugin was not found' } };
+    }
+    const pendingActivation = activations.get(pluginId);
+    if (pendingActivation) {
+      // Wait for the in-flight activation, otherwise its Worker would stay alive after this disable.
+      try {
+        await pendingActivation;
+      } catch {
+        // The activation caller reports its own failure; disable still has to clean up.
+      }
+    }
+    const runtime = runtimes.get(pluginId);
+    try {
+      if (runtime) await runtime.deactivate();
+    } catch {
+      runtime.terminate();
+    } finally {
+      runtimes.delete(pluginId);
+    }
+    state.plugins[pluginId] = {
+      enabled: false,
+      grantedPermissions: [...stateFor(pluginId).grantedPermissions],
+    };
+    saveState();
+    await flushAndEvictStorage(pluginId);
+    await flushAndEvictLogger(pluginId);
+    return { success: true };
+  }
+
   function findPlugin(pluginId) {
     const scanResult = scanCache || scan();
     return scanResult.plugins.find((plugin) => plugin.manifest.id === pluginId) || null;
@@ -533,28 +591,7 @@ function createPluginManager({
       } catch (error) {
         return { success: false, error: safeError(error, 'PLUGIN_INSTALL_SOURCE_INVALID') };
       }
-      const targetDirectory = path.join(resolvedRoot, inspected.manifest.id);
-      if (await pathExists(targetDirectory)) {
-        return { success: false, error: { code: 'PLUGIN_ALREADY_INSTALLED', message: 'Plugin is already installed' } };
-      }
-      await fs.promises.mkdir(resolvedRoot, { recursive: true });
-      const temporaryDirectory = path.join(
-        resolvedRoot,
-        `.installing-${inspected.manifest.id}-${process.pid}-${Date.now()}`
-      );
-      try {
-        await copyPluginPackage(inspected.resolvedSource, temporaryDirectory);
-        const copied = inspectPluginSource(temporaryDirectory);
-        if (copied.manifest.id !== inspected.manifest.id) {
-          throw Object.assign(new Error('Plugin manifest changed during installation'), { code: 'PLUGIN_INSTALL_CHANGED' });
-        }
-        await fs.promises.rename(temporaryDirectory, targetDirectory);
-        invalidateScanCache();
-        return { success: true, pluginId: inspected.manifest.id };
-      } catch (error) {
-        try { await fs.promises.rm(temporaryDirectory, { recursive: true, force: true }); } catch { /* best-effort cleanup */ }
-        return { success: false, error: safeError(error, 'PLUGIN_INSTALL_FAILED') };
-      }
+      return runLifecycle(inspected.manifest.id, () => installFromDirectoryUnlocked(inspected));
     },
     /**
      * 用新版本原子替换已安装插件（更新场景，插件市场使用）。
@@ -578,12 +615,12 @@ function createPluginManager({
       const pluginId = inspected.manifest.id;
       return runLifecycle(pluginId, async () => {
         const existing = (scanCache || scan()).plugins.find((plugin) => plugin.manifest.id === pluginId);
-        if (!existing) return await this.installFromDirectory(sourceDirectory);
+        if (!existing) return await installFromDirectoryUnlocked(inspected);
 
         const previousState = stateFor(pluginId);
         const wasEnabled = previousState.enabled === true;
         const previousDirectory = path.join(resolvedRoot, existing.directoryName);
-        const backupDirectory = path.join(resolvedRoot, `.replacing-${pluginId}-${process.pid}-${Date.now()}`);
+        const backupDirectory = path.join(resolvedRoot, `.replacing-${pluginId}-${process.pid}-${randomUUID()}`);
         try {
           // 已在 runLifecycle 队列内：直接停掉 Worker，不能再走 disable（会重入同一队列死锁）。
           const runtime = runtimes.get(pluginId);
@@ -598,7 +635,7 @@ function createPluginManager({
           await flushAndEvictLogger(pluginId);
           await fs.promises.rename(previousDirectory, backupDirectory);
           invalidateScanCache();
-          const installed = await this.installFromDirectory(sourceDirectory);
+          const installed = await installFromDirectoryUnlocked(inspected);
 
           if (!installed.success) {
             // 回滚：清掉可能存在的半成品目录，把旧版本原样挪回来并恢复状态。
@@ -704,37 +741,7 @@ function createPluginManager({
       });
     },
     async disable(pluginId) {
-      return runLifecycle(pluginId, async () => {
-        const plugin = findPlugin(pluginId);
-        if (!plugin) {
-          return { success: false, error: { code: 'PLUGIN_NOT_FOUND', message: 'Plugin was not found' } };
-        }
-        const pendingActivation = activations.get(pluginId);
-        if (pendingActivation) {
-          // Wait for the in-flight activation, otherwise its Worker would stay alive after this disable.
-          try {
-            await pendingActivation;
-          } catch {
-            // The activation caller reports its own failure; disable still has to clean up.
-          }
-        }
-        const runtime = runtimes.get(pluginId);
-        try {
-          if (runtime) await runtime.deactivate();
-        } catch {
-          runtime.terminate();
-        } finally {
-          runtimes.delete(pluginId);
-        }
-        state.plugins[pluginId] = {
-          enabled: false,
-          grantedPermissions: [...stateFor(pluginId).grantedPermissions],
-        };
-        saveState();
-        await flushAndEvictStorage(pluginId);
-        await flushAndEvictLogger(pluginId);
-        return { success: true };
-      });
+      return runLifecycle(pluginId, () => disableUnlocked(pluginId));
     },
     getPage(pluginId, pageId) {
       const plugin = findPlugin(pluginId);
@@ -804,45 +811,47 @@ function createPluginManager({
           error: { code: 'PLUGIN_UNINSTALL_OPTIONS_INVALID', message: 'Plugin uninstall options are invalid' },
         };
       }
-      const plugin = findPlugin(pluginId);
-      if (!plugin) {
-        return { success: false, error: { code: 'PLUGIN_NOT_FOUND', message: 'Plugin was not found' } };
-      }
-      const disabled = await this.disable(pluginId);
-      if (!disabled.success) return disabled;
+      return runLifecycle(pluginId, async () => {
+        const plugin = findPlugin(pluginId);
+        if (!plugin) {
+          return { success: false, error: { code: 'PLUGIN_NOT_FOUND', message: 'Plugin was not found' } };
+        }
+        const disabled = await disableUnlocked(pluginId);
+        if (!disabled.success) return disabled;
 
-      const pluginDirectory = path.join(resolvedRoot, plugin.directoryName);
-      try {
-        const rootRealPath = await fs.promises.realpath(resolvedRoot);
-        const pluginRealPath = await fs.promises.realpath(pluginDirectory);
-        if (!isInside(rootRealPath, pluginRealPath)) {
-          return {
-            success: false,
-            error: { code: 'PLUGIN_DIRECTORY_OUTSIDE_ROOT', message: 'Plugin directory is outside the plugin root' },
-          };
-        }
-        await fs.promises.rm(pluginDirectory, { recursive: true, force: false });
-        delete state.plugins[pluginId];
-        saveState();
-        invalidateScanCache();
-      } catch (error) {
-        return { success: false, error: safeError(error, 'PLUGIN_UNINSTALL_FAILED') };
-      }
-      // The installed directory is already gone, so a data-removal failure is reported instead of
-      // being thrown: the caller can tell the user that files are still on disk.
-      let dataRemoved = false;
-      if (removePluginData) {
+        const pluginDirectory = path.join(resolvedRoot, plugin.directoryName);
         try {
-          await flushAndEvictStorage(pluginId);
-          await flushAndEvictLogger(pluginId);
-          const storageRemoved = removePluginStorage({ dataRoot: resolvedDataRoot, pluginId });
-          const logsRemoved = removePluginLogs({ logsRoot: resolvedLogsRoot, pluginId });
-          dataRemoved = storageRemoved && logsRemoved;
-        } catch {
-          dataRemoved = false;
+          const rootRealPath = await fs.promises.realpath(resolvedRoot);
+          const pluginRealPath = await fs.promises.realpath(pluginDirectory);
+          if (!isInside(rootRealPath, pluginRealPath)) {
+            return {
+              success: false,
+              error: { code: 'PLUGIN_DIRECTORY_OUTSIDE_ROOT', message: 'Plugin directory is outside the plugin root' },
+            };
+          }
+          await fs.promises.rm(pluginDirectory, { recursive: true, force: false });
+          delete state.plugins[pluginId];
+          saveState();
+          invalidateScanCache();
+        } catch (error) {
+          return { success: false, error: safeError(error, 'PLUGIN_UNINSTALL_FAILED') };
         }
-      }
-      return { success: true, dataRemoved };
+        // The installed directory is already gone, so a data-removal failure is reported instead of
+        // being thrown: the caller can tell the user that files are still on disk.
+        let dataRemoved = false;
+        if (removePluginData) {
+          try {
+            await flushAndEvictStorage(pluginId);
+            await flushAndEvictLogger(pluginId);
+            const storageRemoved = removePluginStorage({ dataRoot: resolvedDataRoot, pluginId });
+            const logsRemoved = removePluginLogs({ logsRoot: resolvedLogsRoot, pluginId });
+            dataRemoved = storageRemoved && logsRemoved;
+          } catch {
+            dataRemoved = false;
+          }
+        }
+        return { success: true, dataRemoved };
+      });
     },
     async runAction(request) {
       let validated;

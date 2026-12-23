@@ -306,4 +306,42 @@ describe('mcpElectronBridge', () => {
     expect(mcpApi.pushSnapshot).toHaveBeenCalledTimes(2);
     expect(mcpApi.start).toHaveBeenCalledTimes(3);
   });
+
+  it('discards in-flight pushLifecycle state after stopMcpElectronBridge so restart syncs fully', async () => {
+    let resolveSnapshot!: (value: { success: boolean }) => void;
+    const pendingSnapshot = new Promise<{ success: boolean }>((resolve) => {
+      resolveSnapshot = resolve;
+    });
+    mcpApi.pushSnapshot.mockReturnValueOnce(pendingSnapshot);
+
+    mocks.resetState(
+      makeInitialState({
+        mcpConfig: { enabled: true, host: '127.0.0.1', port: 3927, token: 'tok' },
+      })
+    );
+    startMcpElectronBridge();
+    await vi.advanceTimersByTimeAsync(350);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(mcpApi.setConfig).toHaveBeenCalledTimes(1);
+    expect(mcpApi.pushSnapshot).toHaveBeenCalledTimes(1);
+    expect(mcpApi.start).not.toHaveBeenCalled();
+
+    // Stop while pushSnapshot is still in flight.
+    stopMcpElectronBridge();
+    resolveSnapshot({ success: true });
+    await flushBridge();
+
+    // Stale lifecycle must not start the server after stop; queued stop ran.
+    expect(mcpApi.start).not.toHaveBeenCalled();
+    expect(mcpApi.stop).toHaveBeenCalledTimes(1);
+
+    // Re-starting must perform a full setConfig + pushSnapshot + start cycle.
+    startMcpElectronBridge();
+    await flushBridge();
+    expect(mcpApi.setConfig).toHaveBeenCalledTimes(2);
+    expect(mcpApi.pushSnapshot).toHaveBeenCalledTimes(2);
+    expect(mcpApi.start).toHaveBeenCalledTimes(1);
+  });
 });

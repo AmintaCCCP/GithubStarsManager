@@ -20,6 +20,7 @@ let lastConfigHostPort: string | null = null;
 let lastSnapshotFingerprint: string | null = null;
 let serverRunning = false;
 let stoppedForBackend = false;
+let bridgeEpoch = 0;
 
 function resetSyncState(): void {
   lastConfigSignature = null;
@@ -44,7 +45,8 @@ function enqueue(task: () => Promise<void>): void {
   });
 }
 
-async function pushLifecycle(): Promise<void> {
+async function pushLifecycle(epoch: number): Promise<void> {
+  if (epoch !== bridgeEpoch) return;
   if (!isElectron() || !window.electronAPI?.mcp) return;
   const api = window.electronAPI.mcp;
 
@@ -53,6 +55,7 @@ async function pushLifecycle(): Promise<void> {
     if (stoppedForBackend) return;
     try {
       await api.stop();
+      if (epoch !== bridgeEpoch) return;
       stoppedForBackend = true;
       serverRunning = false;
     } catch (err) {
@@ -85,6 +88,7 @@ async function pushLifecycle(): Promise<void> {
           port: mcpConfig.port,
           token: mcpConfig.token,
         });
+        if (epoch !== bridgeEpoch) return;
         lastConfigSignature = configSignature;
         lastConfigHostPort = hostPort;
         serverRunning = false;
@@ -100,6 +104,7 @@ async function pushLifecycle(): Promise<void> {
         port: mcpConfig.port,
         token: mcpConfig.token,
       });
+      if (epoch !== bridgeEpoch) return;
       lastConfigSignature = configSignature;
       lastConfigHostPort = hostPort;
       if (addressChanged) {
@@ -112,11 +117,13 @@ async function pushLifecycle(): Promise<void> {
     if (fingerprint !== lastSnapshotFingerprint) {
       // Pass runtime secrets only over IPC to main (never logged / never disk-persisted by MCP)
       await api.pushSnapshot(snapshot);
+      if (epoch !== bridgeEpoch) return;
       lastSnapshotFingerprint = fingerprint;
     }
 
     if (!serverRunning) {
       const startResult = await api.start();
+      if (epoch !== bridgeEpoch) return;
       if (startResult && startResult.success === false) {
         serverRunning = false;
         logger.warn('mcp.bridge', 'MCP start returned failure', {
@@ -134,10 +141,11 @@ async function pushLifecycle(): Promise<void> {
 }
 
 function schedulePush(): void {
+  const epoch = bridgeEpoch;
   clearDebounce();
   debounceTimer = setTimeout(() => {
     debounceTimer = null;
-    enqueue(() => pushLifecycle());
+    enqueue(() => pushLifecycle(epoch));
   }, 300);
 }
 
@@ -176,6 +184,7 @@ export function startMcpElectronBridge(): void {
 }
 
 export function stopMcpElectronBridge(): void {
+  bridgeEpoch += 1;
   clearDebounce();
   if (unsub) {
     unsub();
