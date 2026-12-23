@@ -220,7 +220,70 @@ function normalizeArtifact(value: string): string {
   return ARTIFACT_ALIASES[normalized] || normalized;
 }
 
-function repositorySignalText(repo: Repository): {
+interface PreparedStructuredFacet {
+  facet: keyof VectorQueryAnalysis['facets'];
+  weight: number;
+  multiplier: number;
+  values: string[];
+}
+
+interface PreparedStructuredQuery {
+  facets: PreparedStructuredFacet[];
+  highPrecisionTerms: string[];
+  fallbackTerms: Array<{ term: string; normalizedArtifact: string }>;
+  isEmpty: boolean;
+}
+
+const STRUCTURED_FACET_WEIGHTS: ReadonlyArray<readonly [keyof VectorQueryAnalysis['facets'], number]> = [
+  ['artifact', 2.4],
+  ['action', 1.2],
+  ['domain', 1.6],
+  ['platform', 1.2],
+];
+
+function prepareStructuredQuery(
+  analysis: VectorQueryAnalysis | null,
+  rawQuery: string,
+): PreparedStructuredQuery {
+  const lowConfidence = new Set((analysis?.lowConfidenceFacets || []).map(value => value.toLowerCase()));
+  const facets: PreparedStructuredFacet[] = [];
+  let hasAnyFacetValue = false;
+
+  for (const [facet, weight] of STRUCTURED_FACET_WEIGHTS) {
+    const multiplier = lowConfidence.has(facet) ? 0.5 : 1;
+    const values: string[] = [];
+    for (const rawValue of analysis?.facets[facet] || []) {
+      const normalizedValue = facet === 'artifact'
+        ? normalizeArtifact(rawValue)
+        : rawValue.trim().toLowerCase();
+      if (normalizedValue) values.push(normalizedValue);
+    }
+    if (values.length > 0) hasAnyFacetValue = true;
+    facets.push({ facet, weight, multiplier, values });
+  }
+
+  const highPrecisionTerms: string[] = [];
+  for (const term of analysis?.highPrecisionTerms || []) {
+    const normalized = term.trim().toLowerCase();
+    if (normalized) highPrecisionTerms.push(normalized);
+  }
+
+  const fallbackTerms = analysis
+    ? []
+    : rawQuery.toLowerCase().split(/\s+/).filter(Boolean).map(term => ({
+        term,
+        normalizedArtifact: normalizeArtifact(term),
+      }));
+
+  return {
+    facets,
+    highPrecisionTerms,
+    fallbackTerms,
+    isEmpty: !hasAnyFacetValue && highPrecisionTerms.length === 0 && fallbackTerms.length === 0,
+  };
+}
+
+function repositorySignalText(repo: Repository, repoKind: string = deriveRepoKind(repo)): {
   text: string;
   tags: Set<string>;
   highPrecisionText: string;
@@ -241,7 +304,7 @@ function repositorySignalText(repo: Repository): {
       repo.ai_summary || '',
       repo.custom_description || '',
       ...tags,
-      deriveRepoKind(repo),
+      repoKind,
     ].join(' ').toLowerCase(),
     tags: new Set(tags),
     highPrecisionText: [
@@ -255,47 +318,49 @@ function repositorySignalText(repo: Repository): {
   };
 }
 
+function scorePreparedStructuredSignals(
+  repo: Repository,
+  prepared: PreparedStructuredQuery,
+): number {
+  if (prepared.isEmpty) return 0;
+  const repoKind = deriveRepoKind(repo);
+  const signals = repositorySignalText(repo, repoKind);
+  let score = 0;
+
+  for (const { facet, weight, multiplier, values } of prepared.facets) {
+    if (values.length === 0) continue;
+    let facetSum = 0;
+    for (const normalizedValue of values) {
+      if (facet === 'artifact' && repoKind === normalizedValue) {
+        facetSum += weight;
+      } else if (signals.tags.has(normalizedValue)) {
+        facetSum += weight;
+      } else if (signals.text.includes(normalizedValue)) {
+        facetSum += weight * 0.5;
+      }
+    }
+    score += facetSum * multiplier;
+  }
+
+  for (const normalized of prepared.highPrecisionTerms) {
+    if (signals.highPrecisionText.includes(normalized)) score += 0.9;
+    else if (signals.text.includes(normalized)) score += 0.3;
+  }
+
+  for (const { term, normalizedArtifact } of prepared.fallbackTerms) {
+    if (signals.tags.has(term)) score += 0.8;
+    else if (repoKind === normalizedArtifact) score += 1.2;
+  }
+
+  return finiteScore(score);
+}
+
 export function scoreStructuredSignals(
   repo: Repository,
   analysis: VectorQueryAnalysis | null,
   rawQuery: string,
 ): number {
-  const signals = repositorySignalText(repo);
-  const repoKind = deriveRepoKind(repo);
-  const lowConfidence = new Set((analysis?.lowConfidenceFacets || []).map(value => value.toLowerCase()));
-  let score = 0;
-
-  const facetScore = (facet: keyof VectorQueryAnalysis['facets'], weight: number): number => {
-    const multiplier = lowConfidence.has(facet) ? 0.5 : 1;
-    return (analysis?.facets[facet] || []).reduce((sum, rawValue) => {
-      const normalizedValue = facet === 'artifact' ? normalizeArtifact(rawValue) : rawValue.trim().toLowerCase();
-      if (!normalizedValue) return sum;
-      if (facet === 'artifact' && repoKind === normalizedValue) return sum + weight;
-      if (signals.tags.has(normalizedValue)) return sum + weight;
-      return signals.text.includes(normalizedValue) ? sum + weight * 0.5 : sum;
-    }, 0) * multiplier;
-  };
-
-  score += facetScore('artifact', 2.4);
-  score += facetScore('action', 1.2);
-  score += facetScore('domain', 1.6);
-  score += facetScore('platform', 1.2);
-
-  for (const term of analysis?.highPrecisionTerms || []) {
-    const normalized = term.trim().toLowerCase();
-    if (!normalized) continue;
-    if (signals.highPrecisionText.includes(normalized)) score += 0.9;
-    else if (signals.text.includes(normalized)) score += 0.3;
-  }
-
-  if (!analysis) {
-    for (const term of rawQuery.toLowerCase().split(/\s+/).filter(Boolean)) {
-      if (signals.tags.has(term)) score += 0.8;
-      else if (repoKind === normalizeArtifact(term)) score += 1.2;
-    }
-  }
-
-  return finiteScore(score);
+  return scorePreparedStructuredSignals(repo, prepareStructuredQuery(analysis, rawQuery));
 }
 
 export function rankStructuredCandidates(
@@ -303,11 +368,15 @@ export function rankStructuredCandidates(
   analysis: VectorQueryAnalysis | null,
   rawQuery: string,
 ): RankedChannel[] {
-  return repositories
-    .map(repo => ({ repo, score: scoreStructuredSignals(repo, analysis, rawQuery) }))
-    .filter(item => item.score > 0)
-    .sort((a, b) => b.score - a.score || a.repo.id - b.repo.id)
-    .map((item, index) => ({ ...item, rank: index + 1 }));
+  const prepared = prepareStructuredQuery(analysis, rawQuery);
+  if (prepared.isEmpty) return [];
+  const scored: Array<{ repo: Repository; score: number }> = [];
+  for (const repo of repositories) {
+    const score = scorePreparedStructuredSignals(repo, prepared);
+    if (score > 0) scored.push({ repo, score });
+  }
+  scored.sort((a, b) => b.score - a.score || a.repo.id - b.repo.id);
+  return scored.map((item, index) => ({ ...item, rank: index + 1 }));
 }
 
 export function fuseCandidates(input: {
