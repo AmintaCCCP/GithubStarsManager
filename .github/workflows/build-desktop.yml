@@ -351,7 +351,7 @@ jobs:
       # --notes ...`, and softprops would overwrite it if a workflow `body`
       # were present. No `generate_release_notes` either, so nothing
       # machine-generated is appended to the hand-written notes.
-      uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
+      uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
       with:
         files: release-files/*
         draft: false
