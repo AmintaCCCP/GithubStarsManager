@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # `dist` only contains static assets, so build it once on the native builder.
 # The final nginx stage remains target-platform aware for amd64 and arm64.
-FROM --platform=$BUILDPLATFORM node:22-alpine AS build
+FROM --platform=$BUILDPLATFORM node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS build
 
 WORKDIR /app
 ARG VITE_BACKEND_AUTO_DETECT=true
@@ -12,7 +12,7 @@ ENV ELECTRON_SKIP_BINARY_DOWNLOAD=1 \
 COPY package*.json ./
 
 # Install dependencies
-RUN npm ci --no-audit --no-fund
+RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 
 # Copy source code
 COPY . .
@@ -22,7 +22,7 @@ COPY . .
 RUN npm run build --ignore-scripts
 
 # Production stage
-FROM nginx:alpine
+FROM nginx:1.31.11-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
 
 # Remove default nginx config that conflicts with ours
 RUN rm -f /etc/nginx/conf.d/default.conf
