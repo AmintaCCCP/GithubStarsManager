@@ -44,19 +44,16 @@ const createRepository = (id: number, overrides: Partial<Repository> = {}): Repo
 describe('discovery channel visibility', () => {
   beforeEach(() => {
     useAppStore.setState({
-      discoveryChannels: useAppStore.getInitialState().discoveryChannels.map(channel => ({
-        ...channel,
-        enabled: channel.id === 'telegram' ? true : channel.enabled,
-      })),
-      selectedDiscoveryChannel: 'telegram',
+      discoveryChannels: useAppStore.getInitialState().discoveryChannels.map(channel => ({ ...channel })),
+      selectedDiscoveryChannel: 'hot-release',
     });
   });
 
   it('hides a channel and selects another visible channel', () => {
-    useAppStore.getState().toggleDiscoveryChannel('telegram');
+    useAppStore.getState().toggleDiscoveryChannel('hot-release');
 
     const state = useAppStore.getState();
-    expect(state.discoveryChannels.find(channel => channel.id === 'telegram')?.enabled).toBe(false);
+    expect(state.discoveryChannels.find(channel => channel.id === 'hot-release')?.enabled).toBe(false);
     expect(state.selectedDiscoveryChannel).toBe('trending');
   });
 
