@@ -11,7 +11,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "axios": "^1.22.0",
     "better-sqlite3": "^13.2.0",
     "compression": "^1.8.2",
