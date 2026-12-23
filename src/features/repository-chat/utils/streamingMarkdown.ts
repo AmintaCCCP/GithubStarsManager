@@ -34,7 +34,10 @@ const remendLine = (line: string): string => {
  * withheld until their closing delimiter arrives; an open fence is closed
  * temporarily so code does not flash as prose.
  */
-export const remendStreamingMarkdown = (content: string): string => {
+export const remendStreamingMarkdown = (
+  content: string,
+  options?: { cursor?: boolean },
+): string => {
   let fence: { char: string; length: number } | null = null;
   const lines = content.split('\n').map((line) => {
     if (fence) {
@@ -55,5 +58,6 @@ export const remendStreamingMarkdown = (content: string): string => {
   if (openFence) lines.push(openFence.char.repeat(openFence.length));
   const text = lines.join('\n').replace(/\s+$/g, '');
   if (!text) return '';
+  if (options?.cursor === false) return text;
   return openFence ? `${text}\n\n▍` : `${text} ▍`;
 };

@@ -46,7 +46,8 @@ vi.mock('../../../services/aiService', () => ({
   },
 }));
 
-import { repositoryChatErrorMessage, useRepositoryChat } from './useRepositoryChat';
+import { classifyRepositoryChatError, repositoryChatErrorMessage, useRepositoryChat } from './useRepositoryChat';
+import { GITHUB_TOKEN_INVALID_ERROR } from '../../../services/githubApi';
 
 const repository: Repository = {
   id: 1,
@@ -116,6 +117,34 @@ describe('repositoryChatErrorMessage', () => {
 
     expect(message).toBe('Answer generation failed. Check the AI configuration and retry.');
     expect(message).not.toContain('provider-specific');
+  });
+
+  it('distinguishes GitHub token expiration from AI provider auth errors', () => {
+    const githubExpired = new Error(GITHUB_TOKEN_INVALID_ERROR);
+    const github401 = new Error('GitHub API error: 401 Bad Credentials');
+    const ai401 = new Error('AI API error: 401 - Invalid API key');
+
+    expect(classifyRepositoryChatError(githubExpired)).toBe('github_auth');
+    expect(classifyRepositoryChatError(github401)).toBe('github_auth');
+    expect(classifyRepositoryChatError(ai401)).toBe('ai_config');
+
+    expect(repositoryChatErrorMessage(githubExpired, 'en')).toContain('GitHub token has expired or is invalid');
+    expect(repositoryChatErrorMessage(github401, 'zh')).toContain('GitHub Token 已过期或无效');
+    expect(repositoryChatErrorMessage(ai401, 'en')).toBe('Answer generation failed. Check the AI configuration and retry.');
+  });
+
+  it('distinguishes GitHub API rate-limit errors from AI provider rate-limit errors', () => {
+    const githubRateLimit = new Error('GitHub API rate limit exceeded. Resets at 12:00:00');
+    const githubSecondaryLimit = new Error('GitHub API error: 403 You have exceeded a secondary rate limit');
+    const aiRateLimit = Object.assign(new Error('AI API error: 429 Too Many Requests'), { status: 429 });
+
+    expect(classifyRepositoryChatError(githubRateLimit)).toBe('github_rate_limit');
+    expect(classifyRepositoryChatError(githubSecondaryLimit)).toBe('github_rate_limit');
+    expect(classifyRepositoryChatError(aiRateLimit)).toBe('ai_transient');
+
+    expect(repositoryChatErrorMessage(githubRateLimit, 'en')).toContain('GitHub API rate limit');
+    expect(repositoryChatErrorMessage(githubRateLimit, 'zh')).toContain('GitHub API 速率限制');
+    expect(repositoryChatErrorMessage(aiRateLimit, 'en')).toContain('AI service is temporarily unavailable');
   });
 });
 
@@ -841,5 +870,71 @@ describe('useRepositoryChat persistence failures', () => {
 
     expect(result.current.error).toBe('Answer generation failed. Check the AI configuration and retry.');
     expect(mocks.runRepositoryChatTurn).not.toHaveBeenCalled();
+  });
+
+  it('aborts an active turn on unmount, skips React state updates, and still persists the settled aborted message', async () => {
+    mocks.saveMessage.mockResolvedValue(undefined);
+    mocks.saveEvidence.mockResolvedValue(undefined);
+    let capturedSignal: AbortSignal | undefined;
+    mocks.runRepositoryChatTurn.mockImplementation((input: {
+      signal?: AbortSignal;
+      onAnswerChunk?: (text: string) => void;
+    }) => new Promise((_resolve, reject) => {
+      capturedSignal = input.signal;
+      input.onAnswerChunk?.('## Partial Markdown\n\n```ts\nconst x = 1;');
+      input.signal?.addEventListener('abort', () => {
+        reject(new DOMException('Aborted', 'AbortError'));
+      });
+    }));
+
+    const onMessagesChange = vi.fn();
+    const { result, unmount } = renderHook(() => useRepositoryChat({
+      repository,
+      session,
+      messages: emptyMessages,
+      onMessagesChange,
+      onSessionChange: vi.fn().mockResolvedValue(undefined),
+    }));
+
+    let sending!: Promise<void>;
+    await act(async () => {
+      sending = result.current.send('How does scheduling work?');
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(mocks.runRepositoryChatTurn).toHaveBeenCalled());
+    const callCountBeforeUnmount = onMessagesChange.mock.calls.length;
+
+    unmount();
+    expect(capturedSignal?.aborted).toBe(true);
+
+    await sending;
+
+    expect(onMessagesChange).toHaveBeenCalledTimes(callCountBeforeUnmount);
+    expect(mocks.saveMessage).toHaveBeenLastCalledWith(expect.objectContaining({
+      role: 'assistant',
+      status: 'aborted',
+      content: '## Partial Markdown\n\n```ts\nconst x = 1;',
+    }));
+  });
+
+  it('sets errorKind to github_auth when a turn fails with GITHUB_TOKEN_INVALID_ERROR', async () => {
+    mocks.saveMessage.mockResolvedValue(undefined);
+    mocks.saveEvidence.mockResolvedValue(undefined);
+    mocks.runRepositoryChatTurn.mockRejectedValue(new Error(GITHUB_TOKEN_INVALID_ERROR));
+
+    const { result } = renderHook(() => useRepositoryChat({
+      repository,
+      session,
+      messages: emptyMessages,
+      onMessagesChange: vi.fn(),
+      onSessionChange: vi.fn().mockResolvedValue(undefined),
+    }));
+
+    await act(async () => {
+      await result.current.send('Explain the architecture');
+    });
+
+    expect(result.current.errorKind).toBe('github_auth');
+    expect(result.current.error).toContain('GitHub token has expired or is invalid');
   });
 });

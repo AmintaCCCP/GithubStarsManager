@@ -142,7 +142,11 @@
     "suggest-known-issues": "¿Qué problemas conocidos debo tener en cuenta?",
     "suggest-recent-changes": "¿Qué cambió en la última versión?",
     "undo": "Deshacer",
-    "copy-question": "Copiar pregunta"
+    "copy-question": "Copiar pregunta",
+    "stopped": "Detenido",
+    "activity-stopped": "Detenido · {{files}} archivos · {{thoughts}} razonamientos · {{duration}}",
+    "stop-generation-first": "Detén la generación primero",
+    "update-token": "Actualizar token"
   },
   "citationBadge": {
     "open-source-path-linestart": "Ver fuente {{path}}:{{lineStart}}",
@@ -156,7 +160,9 @@
     "configure-an-active-ai-service-first": "Primero configure un servicio de IA activo válido.",
     "new-conversation": "nueva conversación",
     "generation-stopped": "La generación se ha detenido.",
-    "answer-generation-failed-please-retry": "Error al generar la respuesta, inténtelo de nuevo."
+    "answer-generation-failed-please-retry": "Error al generar la respuesta, inténtelo de nuevo.",
+    "github-token-expired": "Tu token de GitHub ha caducado o no es válido. Actualízalo en Configuración general e inténtalo de nuevo.",
+    "github-rate-limit-exceeded": "Se alcanzó el límite de velocidad de la API de GitHub al leer los archivos del repositorio. Espera un momento e inténtalo de nuevo."
   },
   "useRepositoryChatSessions": {
     "configure-a-github-token-before-starting-a-conve": "Primero configure el token de GitHub.",
