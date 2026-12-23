@@ -60,6 +60,12 @@ const BANNED_GITHUB_API_NEW_SELECTOR = {
     'Build GitHub API clients with createGitHubApiService(token) from services/githubApiFactory so the route-mode setting (auto/backend/browser) applies. Direct construction skips backend proxying.',
 };
 
+const BANNED_REACT_CONTEXT_PROVIDER_SELECTOR = {
+  selector: "JSXOpeningElement > JSXMemberExpression[object.name=/Context$/][property.name='Provider']",
+  message:
+    'Use React 19 direct context syntax <MyContext value={...}> instead of deprecated <MyContext.Provider value={...}>.',
+};
+
 const BANNED_BINARY_ZH_MESSAGE =
   "Do not branch UI copy or formatting on binary language === 'zh' checks. Use useT/makeT translation keys or a documented adapter in src/i18n/ so all 11 locales stay in parity.";
 
@@ -231,6 +237,19 @@ export default defineConfig([
   },
   {
     /**
+     * React 19 Context guardrail across production source files:
+     * render <MyContext value={...}> directly instead of deprecated <MyContext.Provider>.
+     * Non-context Radix primitives (e.g. ToastPrimitive.Provider, TooltipPrimitive.Provider)
+     * remain allowed.
+     */
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/**/*.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': ['error', BANNED_REACT_CONTEXT_PROVIDER_SELECTOR],
+    },
+  },
+  {
+    /**
      * Route-mode & i18n adapter rule for non-component source modules:
      * - GitHub API clients must be built via createGitHubApiService()
      * - date-fns/locale must only be imported inside src/i18n/
@@ -258,6 +277,7 @@ export default defineConfig([
         'error',
         BANNED_GITHUB_API_NEW_SELECTOR,
         BANNED_DATE_FNS_LOCALE_DYNAMIC_SELECTOR,
+        BANNED_REACT_CONTEXT_PROVIDER_SELECTOR,
       ],
     },
   },
@@ -277,6 +297,7 @@ export default defineConfig([
       'no-restricted-syntax': [
         'error',
         BANNED_DATE_FNS_LOCALE_DYNAMIC_SELECTOR,
+        BANNED_REACT_CONTEXT_PROVIDER_SELECTOR,
       ],
     },
   },
@@ -322,6 +343,7 @@ export default defineConfig([
         BANNED_GITHUB_API_NEW_SELECTOR,
         BANNED_DATE_FNS_LOCALE_DYNAMIC_SELECTOR,
         ...BANNED_UI_I18N_SYNTAX_SELECTORS,
+        BANNED_REACT_CONTEXT_PROVIDER_SELECTOR,
       ],
     },
   },
@@ -346,6 +368,7 @@ export default defineConfig([
         BANNED_GITHUB_API_NEW_SELECTOR,
         BANNED_DATE_FNS_LOCALE_DYNAMIC_SELECTOR,
         ...BANNED_BARE_LOCALE_METHOD_SELECTORS,
+        BANNED_REACT_CONTEXT_PROVIDER_SELECTOR,
       ],
     },
   },
@@ -366,6 +389,7 @@ export default defineConfig([
         BANNED_GITHUB_API_NEW_SELECTOR,
         BANNED_DATE_FNS_LOCALE_DYNAMIC_SELECTOR,
         ...BANNED_UI_I18N_SYNTAX_SELECTORS,
+        BANNED_REACT_CONTEXT_PROVIDER_SELECTOR,
       ],
     },
   },
@@ -425,6 +449,7 @@ export default defineConfig([
         },
         BANNED_GITHUB_API_NEW_SELECTOR,
         BANNED_DATE_FNS_LOCALE_DYNAMIC_SELECTOR,
+        BANNED_REACT_CONTEXT_PROVIDER_SELECTOR,
       ],
     },
   },

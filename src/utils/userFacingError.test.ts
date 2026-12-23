@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { APP_LANGUAGES } from '../i18n/languages';
 import {
   classifyError,
+  classifyGitHubError,
   isAbortError,
+  isGitHubRateLimitError,
+  isGitHubTokenInvalidError,
   toUserFacingError,
   translateBackendErrorCode,
-  translatePluginError,
   type ErrorCategory,
 } from './userFacingError';
 
@@ -59,17 +61,16 @@ describe('classifyError', () => {
   });
 });
 
-describe('translateBackendErrorCode & translatePluginError', () => {
+describe('translateBackendErrorCode & plugin error codes', () => {
   it('translates known backend error codes in both zh and en', () => {
     expect(translateBackendErrorCode('UNAUTHORIZED', 'en')).toBeTruthy();
     expect(translateBackendErrorCode('UNAUTHORIZED', 'zh')).toBeTruthy();
     expect(translateBackendErrorCode('UNKNOWN_BACKEND_CODE', 'en')).toBeNull();
   });
 
-  it('translates known plugin/marketplace error codes in both zh and en', () => {
-    expect(translatePluginError({ code: 'SOURCE_LIST_TIMEOUT' }, 'en')).toContain('timed out');
-    expect(translatePluginError({ code: 'SOURCE_LIST_TIMEOUT' }, 'zh')).toContain('超时');
-    expect(translatePluginError({ code: 'NOT_A_PLUGIN_CODE' }, 'en')).toBeNull();
+  it('translates known plugin/marketplace error codes via toUserFacingError in both zh and en', () => {
+    expect(toUserFacingError({ code: 'SOURCE_LIST_TIMEOUT' }, 'en')).toContain('timed out');
+    expect(toUserFacingError({ code: 'SOURCE_LIST_TIMEOUT' }, 'zh')).toContain('超时');
   });
 });
 
@@ -127,5 +128,25 @@ describe('toUserFacingError', () => {
     expect(toUserFacingError(unknownError, 'en', { domain: 'plugin' })).toBe(pluginCategoryMessage);
     expect(toUserFacingError(new Error('Failed to fetch'), 'en', { domain: 'plugin', fallback })).not.toBe(fallback);
     expect(toUserFacingError(new Error('Failed to fetch'), 'en', { domain: 'plugin' })).not.toBe(pluginCategoryMessage);
+  });
+
+  it('classifies GitHub token-invalid and rate-limit errors while keeping backend proxy auth codes separate', () => {
+    expect(isGitHubTokenInvalidError(new Error('GitHub token expired or invalid'))).toBe(true);
+    expect(isGitHubTokenInvalidError({ status: 401, message: 'GitHub API error: 401 Bad credentials' })).toBe(true);
+    expect(isGitHubTokenInvalidError({ code: 'UNAUTHORIZED', status: 401, message: 'Backend Unauthorized' })).toBe(false);
+    expect(isGitHubTokenInvalidError({ code: 'AUTH_NOT_CONFIGURED', status: 401, message: 'Auth not configured' })).toBe(false);
+
+    expect(isGitHubRateLimitError(new Error('GitHub API rate limit exceeded.'))).toBe(true);
+    expect(isGitHubRateLimitError({ status: 429, message: 'Too many requests' })).toBe(true);
+    expect(isGitHubRateLimitError({ status: 403, message: 'API rate limit exceeded' })).toBe(true);
+    expect(isGitHubRateLimitError(new Error('Network error'))).toBe(false);
+
+    const abortErr = new Error('Aborted');
+    abortErr.name = 'AbortError';
+    expect(classifyGitHubError(abortErr)).toBe('abort');
+    expect(classifyGitHubError(new Error('GitHub token expired or invalid'))).toBe('token_invalid');
+    expect(classifyGitHubError(new Error('GitHub API rate limit exceeded.'))).toBe('rate_limit');
+    expect(classifyGitHubError(new Error('Resource not accessible by personal access token'))).toBe('permission');
+    expect(classifyGitHubError(new Error('Something else'))).toBe('other');
   });
 });

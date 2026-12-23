@@ -1,5 +1,5 @@
 import { useT } from "../../../i18n/useT";
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useAppStore } from '../../../store/useAppStore';
 import { selectReleaseTimelineState } from '../../../store/selectors';
@@ -21,6 +21,8 @@ import {
 import type { AccountWorkspace, AppState, CustomReleaseRepository, Release, ReleaseSourceId, ReleaseSourceSettings, Repository } from '../../../types';
 import { findReleasesWithChangedAssets } from '../../../utils/releaseAssets';
 import { accountIdKey } from '../../../store/helpers/accountWorkspace';
+import { isAbortError, isGitHubRateLimitError, isGitHubTokenInvalidError } from '../../../utils/userFacingError';
+import { navigateToSettingsTab } from '../../../utils/settingsNavigation';
 
 interface ScopedEntryRollback {
   entry: CustomReleaseRepository;
@@ -348,16 +350,42 @@ const buildLocalReleaseIndex = (
   };
 };
 
+export interface UseReleaseTimelineActionsOptions {
+  isActive?: boolean;
+}
+
 /**
  * Keeps ReleaseTimeline presentation-only by owning remote refresh, optimistic
  * unsubscribe with rollback, and backend read-state synchronization.
  */
-export const useReleaseTimelineActions = () => {
-  const state = useAppStore(useShallow(selectReleaseTimelineState));
+export const useReleaseTimelineActions = ({ isActive = true }: UseReleaseTimelineActionsOptions = {}) => {
+  const frozenStateRef = useRef<ReturnType<typeof selectReleaseTimelineState> | null>(null);
+  const state = useAppStore(useShallow((storeState) => {
+    if (!isActive && frozenStateRef.current !== null) {
+      return frozenStateRef.current;
+    }
+    const next = selectReleaseTimelineState(storeState);
+    frozenStateRef.current = next;
+    return next;
+  }));
   const { toast, confirm } = useDialog();
   const [lastRefreshTime, setLastRefreshTime] = useState<string | null>(null);
   const [isMarkingAllRead, setIsMarkingAllRead] = useState(false);
   const t = useT('releases');
+  const refreshControllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => () => {
+    refreshControllerRef.current?.abort();
+    refreshControllerRef.current = null;
+  }, []);
+
+  const handleCancelRefresh = useCallback(() => {
+    const controller = refreshControllerRef.current;
+    if (!controller) return;
+    refreshControllerRef.current = null;
+    controller.abort();
+    state.setReleaseIsRefreshing(false);
+  }, [state]);
 
   const handleRefresh = useCallback(async () => {
     const {
@@ -386,6 +414,10 @@ export const useReleaseTimelineActions = () => {
       return;
     }
 
+    refreshControllerRef.current?.abort();
+    const controller = new AbortController();
+    refreshControllerRef.current = controller;
+
     setReleaseIsRefreshing(true);
     try {
       const githubApi = createGitHubApiService(githubToken);
@@ -395,16 +427,23 @@ export const useReleaseTimelineActions = () => {
       );
       const { releases: newReleases, latestReleases, failedRepos } = await githubApi.getMultipleRepositoryReleases(
         subscribedRepos,
-        { includePreRelease, refreshExistingAssets: true, localLatestReleasesByRepo, localReleaseIdsByRepo },
+        {
+          includePreRelease,
+          refreshExistingAssets: true,
+          localLatestReleasesByRepo,
+          localReleaseIdsByRepo,
+          signal: controller.signal,
+        },
       );
+      if (controller.signal.aborted || refreshControllerRef.current !== controller) {
+        return;
+      }
       const stateAfterFetch = useAppStore.getState();
       if (accountIdKey(stateAfterFetch.user) !== accountIdKey(currentState.user)) {
         return;
       }
       const activeSourcesAfterFetch = resolveReleaseSources(stateAfterFetch);
-      const activeRepoKeysAfterFetch = new Set(
-        activeSourcesAfterFetch.repositories.map(repo => normalizeRepoKey(repo.full_name)),
-      );
+      const activeRepoKeysAfterFetch = activeSourcesAfterFetch.entryKeys;
       const activeEntriesByKey = new Map(
         activeSourcesAfterFetch.entries.map(entry => [normalizeRepoKey(entry.repository.full_name), entry]),
       );
@@ -464,9 +503,7 @@ export const useReleaseTimelineActions = () => {
       }
 
       const latestState = useAppStore.getState();
-      const activeRepoKeys = new Set(
-        resolveReleaseSources(latestState).repositories.map(repo => normalizeRepoKey(repo.full_name)),
-      );
+      const activeRepoKeys = resolveReleaseSources(latestState).entryKeys;
       const existingReleases = latestState.releases;
       const existingReleaseIds = new Set(existingReleases.map(item => item.id));
       const actuallyNewById = new Map<number, Release>();
@@ -498,10 +535,27 @@ export const useReleaseTimelineActions = () => {
         : (t('useReleaseTimelineActions.refresh-completed-found-v1-new-releases-updatedp-2', { v1: actuallyNewReleases.length, updatedPart: updatedPart }));
       toast(message, actuallyNewReleases.length > 0 || updatedReleases.length > 0 ? 'success' : 'info');
     } catch (error) {
+      if (isAbortError(error) || controller.signal.aborted) {
+        return;
+      }
       console.error('Refresh failed:', error);
-      toast(t('useReleaseTimelineActions.release-refresh-failed-please-check-your-network'), 'error');
+      if (isGitHubTokenInvalidError(error)) {
+        toast(t('common:githubStatus.token-expired-toast'), 'error', {
+          action: {
+            label: t('common:githubStatus.update-token'),
+            onClick: () => navigateToSettingsTab('general'),
+          },
+        });
+      } else if (isGitHubRateLimitError(error)) {
+        toast(t('common:githubStatus.rate-limit-exceeded-toast'), 'error');
+      } else {
+        toast(t('useReleaseTimelineActions.release-refresh-failed-please-check-your-network'), 'error');
+      }
     } finally {
-      setReleaseIsRefreshing(false);
+      if (refreshControllerRef.current === controller) {
+        refreshControllerRef.current = null;
+        setReleaseIsRefreshing(false);
+      }
     }
   }, [state, toast, t]);
 
@@ -600,9 +654,7 @@ export const useReleaseTimelineActions = () => {
     }
 
     const stateBeforeReleaseRemoval = useAppStore.getState();
-    const stillActive = resolveReleaseSources(stateBeforeReleaseRemoval).entries.some(
-      entry => normalizeRepoKey(entry.repository.full_name) === repoKey,
-    );
+    const stillActive = resolveReleaseSources(stateBeforeReleaseRemoval).entryKeys.has(repoKey);
     if (!stillActive) {
       const matchingReleases = stateBeforeReleaseRemoval.releases.filter(
         release => normalizeRepoKey(release.repository.full_name) === repoKey,
@@ -706,6 +758,7 @@ export const useReleaseTimelineActions = () => {
     lastRefreshTime,
     isMarkingAllRead,
     handleRefresh,
+    handleCancelRefresh,
     handleMarkAllRead,
     handleUnsubscribeRelease,
     handleUnsubscribeReleaseSource,

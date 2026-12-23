@@ -97,7 +97,9 @@
     "tracked-by-external-release-sources": "已通过 {{sources}} 追踪 Release（点击开启星标订阅）",
     "starred-release-source-disabled": "星标订阅来源已关闭，请在 Release 来源设置中启用",
     "tracked-by-external-release-sources-starred-disabled": "已通过 {{sources}} 追踪 Release（星标订阅来源已关闭）",
-    "archived-unstar-disabled-hint": "已归档仓库无法取消 Star（GitHub 限制）"
+    "archived-unstar-disabled-hint": "已归档仓库无法取消 Star（GitHub 限制）",
+    "retry-analysis": "重试分析",
+    "ai-error-details": "查看 AI 分析错误详情"
   },
   "repositoryEditModal": {
     "edit-repository-info": "编辑仓库信息",
@@ -180,7 +182,9 @@
     "sync-scope-stars-only-full": "仅同步星标仓库",
     "sync-scope-stars-and-lists-full": "同步星标仓库与 GitHub Lists",
     "sync-scope-stars-only-hint": "拉取全部已加星标的仓库",
-    "sync-scope-stars-and-lists-hint": "同时拉取 GitHub Lists 作为标签与分类"
+    "sync-scope-stars-and-lists-hint": "同时拉取 GitHub Lists 作为标签与分类",
+    "clear-search": "清除搜索",
+    "no-matching-repositories-hint": "未找到匹配的仓库，请尝试调整搜索词或筛选条件。"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "取消Star确认",
@@ -255,13 +259,13 @@
     "download-failed": "下载失败"
   },
   "useSearchActions": {
-    "ai-semantic-analysis": "AI 语义分析…",
-    "ai-selecting-relevant-repositories": "AI 精选相关仓库…",
-    "ai-request-failed-fell-back-to-local-lexical-sea": "AI 请求失败，已回退本地词法搜索",
-    "ai-analyzing-query": "AI 分析查询…",
-    "generating-query-vector": "生成查询向量…",
-    "searching-vector-index": "检索向量库…",
-    "ai-semantic-reranking": "AI 语义重排序…",
+    "ai-semantic-analysis": "正在理解搜索意图…",
+    "ai-selecting-relevant-repositories": "正在筛选相关仓库…",
+    "ai-request-failed-fell-back-to-local-lexical-sea": "AI 搜索未能完成，已改用关键词匹配结果。",
+    "ai-analyzing-query": "正在理解搜索意图…",
+    "generating-query-vector": "正在准备智能搜索…",
+    "searching-vector-index": "正在搜索已收藏的仓库…",
+    "ai-semantic-reranking": "正在按相关性排序…",
     "github-token-not-found-please-login-again": "GitHub token 未找到，请重新登录。",
     "failed-to-get-github-username-please-login-again": "无法获取 GitHub 用户名，请重新登录。",
     "synced-v1-lists-applied-to-appliedtotal-unlocked": "已同步 {{v1}} 个 list，并应用到 {{appliedTotal}} 个未锁定仓库：{{listSummary}}{{createdHint}}",
@@ -273,12 +277,13 @@
     "list-sync-new-categories_one": "（新建 {{count}} 个分类）",
     "list-sync-new-categories_other": "（新建 {{count}} 个分类）",
     "list-sync-complete": "已同步 {{lists}} 个 list（新建 {{newCount}} 个分类）。",
-    "vector-fallback-unavailable": "向量搜索不可用，已切换为关键词搜索结果。",
-    "vector-fallback-embedding-failed": "向量搜索不可用（向量模型请求失败），已切换为关键词搜索结果。",
-    "vector-fallback-dense-failed": "向量搜索不可用（向量索引查询失败），已切换为关键词搜索结果。",
-    "vector-fallback-no-matches": "向量搜索未找到语义匹配，已切换为关键词搜索结果。",
+    "vector-fallback-unavailable": "智能搜索暂不可用，已改用关键词匹配结果。",
+    "vector-fallback-embedding-failed": "智能搜索无法连接 AI 服务，已改用关键词匹配结果。",
+    "vector-fallback-dense-failed": "智能搜索暂时无法读取索引，已改用关键词匹配结果。",
+    "vector-fallback-no-matches": "智能搜索未找到相近结果，已改用关键词匹配结果。",
     "search-unexpected-error": "搜索遇到意外错误，请重试。",
-    "retry": "重试"
+    "retry": "重试",
+    "update-token": "更新 Token"
   },
   "repositoryHealthPanel": {
     "activity": "活跃度",
@@ -322,7 +327,15 @@
   },
   "bulkActionToolbar": {
     "all-selected-archived-unstar-disabled": "所选仓库均已归档，无法取消 Star（GitHub 限制）",
-    "unstarring-progress": "正在取消 Star {{current}}/{{total}}"
+    "unstarring-progress": "正在取消 Star {{current}}/{{total}}",
+    "categorize": "分类",
+    "ai-summary": "AI 总结",
+    "unstar": "取消 Star",
+    "more": "更多",
+    "confirm-unstar-title_one": "确定取消 {{count}} 个仓库的 Star 吗？",
+    "confirm-unstar-title_other": "确定取消 {{count}} 个仓库的 Star 吗？",
+    "confirm-unstar-action": "确认取消 Star",
+    "cancel": "取消"
   },
   "deepLink": {
     "sign-in-required": "请先登录 GitHub 后再处理此链接。",
@@ -339,5 +352,25 @@
     "missing-content": "链接中缺少文章内容参数。",
     "invalid-content": "链接中的文章内容参数无效或解码失败。",
     "content-too-large": "链接中的文章内容过长，超出最大长度限制。"
+  },
+  "searchBar": {
+    "search-placeholder": "按名称、描述、主题或标签搜索…",
+    "ai-search-hint": "点击「AI 搜索」或按 Shift+Enter 使用智能搜索",
+    "text-search-active": "正在展示名称、描述、主题与标签的匹配结果",
+    "ai-search-active": "正在展示 AI 智能搜索结果",
+    "ai-search-tooltip": "使用 AI 智能搜索按语义和意图匹配仓库（Shift+Enter）",
+    "ai-display-short": "AI",
+    "original-display-short": "原始"
+  },
+  "readmeModal": {
+    "workspace-actions": "仓库操作",
+    "starred": "已 Star",
+    "unstar": "取消 Star",
+    "star": "Star",
+    "ai-analyze": "AI 分析",
+    "analyzing": "分析中…",
+    "edit": "编辑",
+    "releases": "Releases",
+    "ask-ai": "问 AI"
   }
 }

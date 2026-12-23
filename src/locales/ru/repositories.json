@@ -97,7 +97,9 @@
     "tracked-by-external-release-sources": "Отслеживается через {{sources}} (нажмите, чтобы добавить подписку по звезде)",
     "starred-release-source-disabled": "Источник релизов по звёздам отключён (включите в настройках источников)",
     "tracked-by-external-release-sources-starred-disabled": "Отслеживается через {{sources}} (источник релизов по звёздам отключён)",
-    "archived-unstar-disabled-hint": "Нельзя отменить звезду у архивного репозитория (ограничение GitHub)"
+    "archived-unstar-disabled-hint": "Нельзя отменить звезду у архивного репозитория (ограничение GitHub)",
+    "retry-analysis": "Повторить анализ",
+    "ai-error-details": "Показать детали ошибки ИИ-анализа"
   },
   "repositoryEditModal": {
     "edit-repository-info": "Редактировать информацию о складе",
@@ -180,7 +182,9 @@
     "sync-scope-stars-only-full": "Только избранные репозитории",
     "sync-scope-stars-and-lists-full": "Избранные репозитории и GitHub Lists",
     "sync-scope-stars-only-hint": "Синхронизировать все ваши избранные репозитории",
-    "sync-scope-stars-and-lists-hint": "Также загрузить GitHub Lists как теги и категории"
+    "sync-scope-stars-and-lists-hint": "Также загрузить GitHub Lists как теги и категории",
+    "clear-search": "Очистить поиск",
+    "no-matching-repositories-hint": "Подходящие репозитории не найдены. Попробуйте изменить запрос или фильтры."
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Отменить звездное подтверждение",
@@ -255,13 +259,13 @@
     "download-failed": "Загрузка не удалась"
   },
   "useSearchActions": {
-    "ai-semantic-analysis": "Семантический анализ ИИ…",
-    "ai-selecting-relevant-repositories": "ИИ выбрал соответствующий склад…",
-    "ai-request-failed-fell-back-to-local-lexical-sea": "Запрос ИИ не выполнен, выполнен откат к локальному лексическому поиску.",
-    "ai-analyzing-query": "Запрос на анализ ИИ…",
-    "generating-query-vector": "Создать вектор запроса…",
-    "searching-vector-index": "Найти векторную библиотеку…",
-    "ai-semantic-reranking": "Семантическое переупорядочение ИИ…",
+    "ai-semantic-analysis": "Анализируем запрос…",
+    "ai-selecting-relevant-repositories": "Подбираем подходящие репозитории…",
+    "ai-request-failed-fell-back-to-local-lexical-sea": "ИИ-поиск не удалось завершить — показаны совпадения по ключевым словам.",
+    "ai-analyzing-query": "Анализируем запрос…",
+    "generating-query-vector": "Подготовка умного поиска…",
+    "searching-vector-index": "Поиск по избранным репозиториям…",
+    "ai-semantic-reranking": "Сортировка лучших совпадений…",
     "github-token-not-found-please-login-again": "Токен GitHub не найден. Войдите снова.",
     "failed-to-get-github-username-please-login-again": "Не удалось получить имя пользователя GitHub, войдите снова.",
     "synced-v1-lists-applied-to-appliedtotal-unlocked": "Списки {{v1}} синхронизированы и применены к разблокированным складам ({{appliedTotal}}): {{listSummary}}{{createdHint}}",
@@ -273,12 +277,13 @@
     "list-sync-new-categories_one": " (создана {{count}} новая категория)",
     "list-sync-new-categories_other": " (создано {{count}} новых категорий)",
     "list-sync-complete": "Синхронизировано списков: {{lists}} (создано категорий: {{newCount}}).",
-    "vector-fallback-unavailable": "Векторный поиск недоступен — показаны результаты по ключевым словам.",
-    "vector-fallback-embedding-failed": "Векторный поиск недоступен (ошибка сервиса эмбеддингов) — показаны результаты по ключевым словам.",
-    "vector-fallback-dense-failed": "Векторный поиск недоступен (ошибка векторного индекса) — показаны результаты по ключевым словам.",
-    "vector-fallback-no-matches": "Векторный поиск не нашёл семантических совпадений — показаны результаты по ключевым словам.",
+    "vector-fallback-unavailable": "Умный поиск сейчас недоступен — показаны совпадения по ключевым словам.",
+    "vector-fallback-embedding-failed": "Умный поиск не смог подключиться к ИИ-сервису — показаны совпадения по ключевым словам.",
+    "vector-fallback-dense-failed": "Умный поиск не смог прочитать индекс — показаны совпадения по ключевым словам.",
+    "vector-fallback-no-matches": "Умный поиск не нашёл близких совпадений — показаны результаты по ключевым словам.",
     "search-unexpected-error": "Поиск завершился с непредвиденной ошибкой. Попробуйте ещё раз.",
-    "retry": "Повторить"
+    "retry": "Повторить",
+    "update-token": "Обновить токен"
   },
   "repositoryHealthPanel": {
     "activity": "Активность",
@@ -322,7 +327,15 @@
   },
   "bulkActionToolbar": {
     "all-selected-archived-unstar-disabled": "Все выбранные репозитории находятся в архиве, отмена звезды невозможна (ограничение GitHub)",
-    "unstarring-progress": "Снятие звёзд {{current}}/{{total}}"
+    "unstarring-progress": "Снятие звёзд {{current}}/{{total}}",
+    "categorize": "Категория",
+    "ai-summary": "ИИ-сводка",
+    "unstar": "Убрать звезду",
+    "more": "Ещё",
+    "confirm-unstar-title_one": "Убрать звезду у {{count}} репозитория?",
+    "confirm-unstar-title_other": "Убрать звезду у {{count}} репозиториев?",
+    "confirm-unstar-action": "Подтвердить",
+    "cancel": "Отмена"
   },
   "deepLink": {
     "sign-in-required": "Сначала войдите в GitHub, чтобы обработать эту ссылку.",
@@ -339,5 +352,25 @@
     "missing-content": "В ссылке не указано содержимое статьи.",
     "invalid-content": "Содержимое статьи в ссылке недопустимо или не может быть декодировано.",
     "content-too-large": "Содержимое статьи в ссылке превышает максимально допустимую длину."
+  },
+  "searchBar": {
+    "search-placeholder": "Поиск по названию, описанию, темам или тегам…",
+    "ai-search-hint": "Нажмите «ИИ-поиск» или Shift+Enter для умного поиска",
+    "text-search-active": "Показаны текстовые совпадения по названиям, описаниям, темам и тегам",
+    "ai-search-active": "Показаны результаты умного ИИ-поиска",
+    "ai-search-tooltip": "Умный ИИ-поиск по смыслу и намерению (Shift+Enter)",
+    "ai-display-short": "ИИ",
+    "original-display-short": "Оригинал"
+  },
+  "readmeModal": {
+    "workspace-actions": "Действия с репозиторием",
+    "starred": "В избранном",
+    "unstar": "Убрать звезду",
+    "star": "В избранное",
+    "ai-analyze": "ИИ-анализ",
+    "analyzing": "Анализ…",
+    "edit": "Изменить",
+    "releases": "Релизы",
+    "ask-ai": "Спросить ИИ"
   }
 }

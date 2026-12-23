@@ -1,12 +1,12 @@
 import { useT } from "../i18n/useT";
-import type { AppLanguage } from '../i18n/languages';
 import React, { useState, useRef } from 'react';
-import { X, Star, FolderOpen, Bot, Bell, BellOff, SquareCheckBig, Square, LoaderCircle, Lock, LockOpen, RotateCcw, Plug, type LucideIcon } from 'lucide-react';
+import { X, Star, FolderOpen, Bot, Bell, BellOff, SquareCheckBig, Square, LoaderCircle, Lock, LockOpen, RotateCcw, Ellipsis, type LucideIcon } from 'lucide-react';
 import { Repository } from '../types';
 import { useAppStore } from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { Button } from './ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import { usePluginActions } from '../plugins/hooks/usePluginActions';
 import { applyPluginActionResult } from '../plugins/applyPluginActionResult';
@@ -31,13 +31,6 @@ interface BulkActionToolbarProps {
   isVisible?: boolean;
 }
 
-interface TooltipState {
-  action: string;
-  message: string;
-  x: number;
-  y: number;
-}
-
 interface RegisteredExporter {
   id: string;
   title: string;
@@ -47,105 +40,13 @@ interface RegisteredExporter {
   pluginName: string;
 }
 
-const PluginBulkMenu: React.FC<{
-  actions: RegisteredPluginAction[];
-  exporters: RegisteredExporter[];
-  repositories: Repository[];
-  language: AppLanguage;
-  disabled: boolean;
-  onBusyChange: (busy: boolean) => void;
-}> = ({ actions, exporters, repositories, language, disabled, onBusyChange }) => {
-  const { toast } = useDialog();
-  const t = useT('app');
-
-  const runAction = async (action: RegisteredPluginAction) => {
-    onBusyChange(true);
-    try {
-      const operation = await pluginClient.runAction({
-        pluginId: action.pluginId,
-        actionId: action.id,
-        repositories,
-      });
-      if (!operation.success) return toast(operation.error.message, 'error');
-      await applyPluginActionResult(operation.result, toast, language);
-    } catch {
-      toast(t('bulkActionToolbar.plugin-action-failed'), 'error');
-    } finally {
-      onBusyChange(false);
-    }
-  };
-
-  const runExporter = async (exporter: RegisteredExporter) => {
-    onBusyChange(true);
-    try {
-      const operation = await pluginClient.runExporter({
-        pluginId: exporter.pluginId,
-        exporterId: exporter.id,
-        repositories,
-      });
-      if (!operation.success) return toast(operation.error.message, 'error');
-      const url = URL.createObjectURL(new Blob([operation.result.content], { type: operation.result.mimeType }));
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = operation.result.fileName;
-      anchor.click();
-      URL.revokeObjectURL(url);
-      toast(t('bulkActionToolbar.export-complete'), 'success');
-    } catch {
-      toast(t('bulkActionToolbar.plugin-export-failed'), 'error');
-    } finally {
-      onBusyChange(false);
-    }
-  };
-
-  return (
-    <DropdownMenu>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              disabled={disabled}
-              aria-label={t('bulkActionToolbar.plugin-actions')}
-              className="size-control shrink-0 rounded-md bg-fill-hover text-secondary hover:bg-fill-pressed hover:text-foreground"
-            >
-              <Plug className="size-4" />
-            </Button>
-          </DropdownMenuTrigger>
-        </TooltipTrigger>
-        <TooltipContent side="top">
-          {t('bulkActionToolbar.plugin-actions')}
-        </TooltipContent>
-      </Tooltip>
-      <DropdownMenuContent align="end">
-        {actions.map((action) => (
-          <DropdownMenuItem key={`${action.pluginId}:${action.id}`} onSelect={() => void runAction(action)}>
-            <PluginIcon pluginId={action.pluginId} icon={action.icon} className="mr-2 size-4" />
-            {action.title}
-          </DropdownMenuItem>
-        ))}
-        {exporters.map((exporter) => (
-          <DropdownMenuItem key={`${exporter.pluginId}:export:${exporter.id}`} onSelect={() => void runExporter(exporter)}>
-            <FolderOpen className="mr-2 size-4" />
-            {exporter.title}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-};
-
-interface StandardBulkActionDescriptor {
+interface SecondaryBulkActionDescriptor {
   action: string;
   labelKey: string;
   Icon: LucideIcon;
 }
 
-const STANDARD_BULK_ACTIONS: readonly StandardBulkActionDescriptor[] = [
-  { action: 'categorize', labelKey: 'bulkActionToolbar.categorize-selected-repositories', Icon: FolderOpen },
-  { action: 'ai-summary', labelKey: 'bulkActionToolbar.generate-ai-summaries', Icon: Bot },
+const SECONDARY_BULK_ACTIONS: readonly SecondaryBulkActionDescriptor[] = [
   { action: 'subscribe', labelKey: 'bulkActionToolbar.subscribe-to-releases', Icon: Bell },
   { action: 'unsubscribe', labelKey: 'bulkActionToolbar.unsubscribe-from-releases', Icon: BellOff },
   { action: 'lock-category', labelKey: 'bulkActionToolbar.lock-categories', Icon: Lock },
@@ -172,15 +73,14 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
   const isRepositoriesViewActive = currentView === undefined || currentView === 'repositories';
   const pluginActions = usePluginActions('bulk-toolbar');
   const pluginExporters = usePluginExporters();
+  const { toast } = useDialog();
   const [isProcessing, setIsProcessing] = useState(false);
-  const [showConfirm, setShowConfirm] = useState<string | null>(null);
+  const [activeAction, setActiveAction] = useState<string | null>(null);
+  const [unstarConfirmOpen, setUnstarConfirmOpen] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
   const [shouldRender, setShouldRender] = useState(isVisible);
   const [isShaking, setIsShaking] = useState(false);
-  const [tooltip, setTooltip] = useState<TooltipState | null>(null);
-  const confirmTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const shakeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const tooltipTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toolbarRef = useRef<HTMLDivElement | null>(null);
 
   useToastBottomObstacle('bulk-toolbar', shouldRender && !isClosing && isRepositoriesViewActive, toolbarRef, 72, 16);
@@ -193,6 +93,7 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
       setIsClosing(false);
     } else {
       setIsClosing(true);
+      setUnstarConfirmOpen(false);
       const timer = setTimeout(() => {
         setShouldRender(false);
       }, 300); // 动画持续时间
@@ -200,22 +101,14 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
     }
   }, [isVisible]);
 
-  // 清理 shake timeout 和 confirm timeout on unmount
   React.useEffect(() => {
     return () => {
       if (shakeTimeoutRef.current) {
         clearTimeout(shakeTimeoutRef.current);
       }
-      if (confirmTimeoutRef.current) {
-        clearTimeout(confirmTimeoutRef.current);
-      }
-      if (tooltipTimeoutRef.current) {
-        clearTimeout(tooltipTimeoutRef.current);
-      }
     };
   }, []);
 
-  // 触发抖动动画
   const triggerShake = () => {
     setIsShaking(true);
     if (shakeTimeoutRef.current) {
@@ -226,60 +119,54 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
     }, 500);
   };
 
-  const handleAction = async (action: string, e?: React.MouseEvent) => {
-    if (showConfirm === action) {
-      setIsProcessing(true);
-      if (confirmTimeoutRef.current) {
-        clearTimeout(confirmTimeoutRef.current);
-        confirmTimeoutRef.current = null;
-      }
-      if (tooltipTimeoutRef.current) {
-        clearTimeout(tooltipTimeoutRef.current);
-        tooltipTimeoutRef.current = null;
-      }
-      setTooltip(null);
-      try {
-        await onBulkAction(action, repositories);
-      } finally {
-        setIsProcessing(false);
-        setShowConfirm(null);
-      }
-    } else {
-      if (confirmTimeoutRef.current) {
-        clearTimeout(confirmTimeoutRef.current);
-      }
-      if (tooltipTimeoutRef.current) {
-        clearTimeout(tooltipTimeoutRef.current);
-      }
-      setShowConfirm(action);
+  const executeAction = async (action: string) => {
+    setIsProcessing(true);
+    setActiveAction(action);
+    try {
+      await onBulkAction(action, repositories);
+    } finally {
+      setIsProcessing(false);
+      setActiveAction(null);
+    }
+  };
 
-      // 显示弱气泡提示
-      if (e) {
-        const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-        const getActionLabel = (actionId: string): string => {
-          switch (actionId) {
-            case 'unstar': return t('bulkActionToolbar.action-unstar');
-            case 'categorize': return t('bulkActionToolbar.action-categorize');
-            case 'ai-summary': return t('bulkActionToolbar.action-ai-summary');
-            case 'subscribe': return t('bulkActionToolbar.action-subscribe');
-            case 'unsubscribe': return t('bulkActionToolbar.action-unsubscribe');
-            case 'lock-category': return t('bulkActionToolbar.action-lock-category');
-            case 'unlock-category': return t('bulkActionToolbar.action-unlock-category');
-            case 'restore': return t('bulkActionToolbar.action-restore');
-            default: return '';
-          }
-        };
-        const message = t('bulkActionToolbar.click-again-to-confirm-v1', { v1: getActionLabel(action) });
-        setTooltip({
-          action,
-          message,
-          x: rect.left + rect.width / 2,
-          y: rect.top - 40,
-        });
-        tooltipTimeoutRef.current = setTimeout(() => setTooltip(null), 3000);
-      }
+  const runPluginAction = async (action: RegisteredPluginAction) => {
+    setIsProcessing(true);
+    try {
+      const operation = await pluginClient.runAction({
+        pluginId: action.pluginId,
+        actionId: action.id,
+        repositories,
+      });
+      if (!operation.success) return toast(operation.error.message, 'error');
+      await applyPluginActionResult(operation.result, toast, language);
+    } catch {
+      toast(t('bulkActionToolbar.plugin-action-failed'), 'error');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
 
-      confirmTimeoutRef.current = setTimeout(() => setShowConfirm(null), 3000);
+  const runPluginExporter = async (exporter: RegisteredExporter) => {
+    setIsProcessing(true);
+    try {
+      const operation = await pluginClient.runExporter({
+        pluginId: exporter.pluginId,
+        exporterId: exporter.id,
+        repositories,
+      });
+      if (!operation.success) return toast(operation.error.message, 'error');
+      const url = URL.createObjectURL(new Blob([operation.result.content], { type: operation.result.mimeType }));
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = operation.result.fileName;
+      anchor.click();
+      URL.revokeObjectURL(url);
+      toast(t('bulkActionToolbar.export-complete'), 'success');
+    } catch {
+      toast(t('bulkActionToolbar.plugin-export-failed'), 'error');
+    } finally {
+      setIsProcessing(false);
     }
   };
 
@@ -299,9 +186,7 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
     }, 300);
   };
 
-  // 处理点击工具栏背景（非按钮区域）
   const handleToolbarClick = (e: React.MouseEvent) => {
-    // 如果点击的是工具栏背景本身（不是按钮），触发抖动提示
     if (e.target === e.currentTarget) {
       triggerShake();
     }
@@ -321,12 +206,14 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
     : t('bulkActionToolbar.unstar-selected-repositories');
 
   React.useEffect(() => {
-    if (isUnstarDisabledByArchive && showConfirm === 'unstar') {
-      setShowConfirm(null);
+    if (isUnstarDisabledByArchive && unstarConfirmOpen) {
+      setUnstarConfirmOpen(false);
     }
-  }, [isUnstarDisabledByArchive, showConfirm]);
+  }, [isUnstarDisabledByArchive, unstarConfirmOpen]);
 
   if (!shouldRender) return null;
+
+  const hasPluginMenuItems = pluginActions.actions.length > 0 || pluginExporters.exporters.length > 0;
 
   return (
     <div
@@ -358,7 +245,7 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
                       disabled={isBusy}
                       className="h-control-sm gap-1 rounded-sm px-2 text-label-sm text-secondary hover:text-foreground"
                     >
-                      <SquareCheckBig className="size-3.5" />
+                      <SquareCheckBig className="size-3.5" aria-hidden="true" />
                       <span>{t('bulkActionToolbar.select-all')}</span>
                     </Button>
                   </span>
@@ -378,7 +265,7 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
                       disabled={isBusy}
                       className="h-control-sm gap-1 rounded-sm px-2 text-label-sm text-secondary hover:text-foreground"
                     >
-                      <Square className="size-3.5" />
+                      <Square className="size-3.5" aria-hidden="true" />
                       <span>{t('bulkActionToolbar.deselect-all-2')}</span>
                     </Button>
                   </span>
@@ -435,87 +322,169 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
               </Button>
             </div>
           ) : (
-            <div className="-mx-1 flex items-center justify-between gap-1 overflow-x-auto px-1 pb-0.5 sm:mx-0 sm:justify-start sm:px-0 sm:pb-0">
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span className="inline-flex shrink-0">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label={unstarLabel}
-                      onClick={(e) => {
-                        if (isUnstarDisabledByArchive) return;
-                        void handleAction('unstar', e);
-                      }}
-                      disabled={isBusy || isUnstarDisabledByArchive}
-                      className={`size-control shrink-0 rounded-md p-0 ${
-                        showConfirm === 'unstar'
-                          ? 'bg-destructive-solid text-on-destructive hover:bg-destructive-solid'
-                          : 'bg-fill-hover text-secondary hover:bg-fill-pressed hover:text-foreground'
-                      }`}
-                    >
-                      {isProcessing && showConfirm === 'unstar' ? (
-                        <LoaderCircle className="size-4 animate-spin" />
-                      ) : (
-                        <Star className="size-4" />
-                      )}
-                    </Button>
-                  </span>
-                </TooltipTrigger>
-                {showConfirm !== 'unstar' && (
+            <div className="-mx-1 flex items-center justify-between gap-1.5 overflow-x-auto px-1 pb-0.5 sm:mx-0 sm:justify-start sm:px-0 sm:pb-0">
+              {/* Primary Action 1: Categorize (single-click) */}
+              <Button
+                type="button"
+                variant="outline"
+                size="md"
+                aria-label={t('bulkActionToolbar.categorize-selected-repositories')}
+                onClick={() => void executeAction('categorize')}
+                disabled={isBusy}
+                className="h-control shrink-0 gap-1.5 rounded-md px-2.5 text-label text-secondary hover:text-foreground"
+              >
+                {isProcessing && activeAction === 'categorize' ? (
+                  <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <FolderOpen className="size-3.5" aria-hidden="true" />
+                )}
+                <span>{t('repositories:bulkActionToolbar.categorize')}</span>
+              </Button>
+
+              {/* Primary Action 2: AI Summary (single-click) */}
+              <Button
+                type="button"
+                variant="outline"
+                size="md"
+                aria-label={t('bulkActionToolbar.generate-ai-summaries')}
+                onClick={() => void executeAction('ai-summary')}
+                disabled={isBusy}
+                className="h-control shrink-0 gap-1.5 rounded-md px-2.5 text-label text-secondary hover:text-foreground"
+              >
+                {isProcessing && activeAction === 'ai-summary' ? (
+                  <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Bot className="size-3.5" aria-hidden="true" />
+                )}
+                <span>{t('repositories:bulkActionToolbar.ai-summary')}</span>
+              </Button>
+
+              {/* Primary Action 3: Unstar (explicit confirmation popover) */}
+              {isUnstarDisabledByArchive ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span className="inline-flex shrink-0">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="md"
+                        aria-label={unstarLabel}
+                        disabled
+                        className="h-control shrink-0 gap-1.5 rounded-md px-2.5 text-label text-secondary"
+                      >
+                        <Star className="size-3.5" aria-hidden="true" />
+                        <span>{t('repositories:bulkActionToolbar.unstar')}</span>
+                      </Button>
+                    </span>
+                  </TooltipTrigger>
                   <TooltipContent side="top">
                     {unstarLabel}
                   </TooltipContent>
-                )}
-              </Tooltip>
-
-              {STANDARD_BULK_ACTIONS.map(({ action, labelKey, Icon }) => {
-                const label = t(labelKey);
-                return (
-                  <Tooltip key={action}>
-                    <TooltipTrigger asChild>
+                </Tooltip>
+              ) : (
+                <Popover open={unstarConfirmOpen} onOpenChange={setUnstarConfirmOpen}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="md"
+                      aria-label={unstarLabel}
+                      disabled={isBusy}
+                      className="h-control shrink-0 gap-1.5 rounded-md px-2.5 text-label text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    >
+                      {isProcessing && activeAction === 'unstar' ? (
+                        <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Star className="size-3.5" aria-hidden="true" />
+                      )}
+                      <span>{t('repositories:bulkActionToolbar.unstar')}</span>
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent side="top" align="end" className="w-72 p-3">
+                    <p className="text-label font-medium text-foreground">
+                      {t('repositories:bulkActionToolbar.confirm-unstar-title', { count: selectedCount })}
+                    </p>
+                    <div className="mt-3 flex items-center justify-end gap-2">
                       <Button
                         type="button"
                         variant="ghost"
-                        size="icon"
-                        aria-label={label}
-                        onClick={(e) => handleAction(action, e)}
-                        disabled={isBusy}
-                        className={`size-control shrink-0 rounded-md p-0 ${
-                          showConfirm === action
-                            ? 'bg-accent-solid text-on-accent hover:bg-accent-solid'
-                            : 'bg-fill-hover text-secondary hover:bg-fill-pressed hover:text-foreground'
-                        }`}
+                        size="sm"
+                        onClick={() => setUnstarConfirmOpen(false)}
                       >
-                        {isProcessing && showConfirm === action ? (
-                          <LoaderCircle className="size-4 animate-spin" />
-                        ) : (
-                          <Icon className="size-4" />
-                        )}
+                        {t('repositories:bulkActionToolbar.cancel')}
                       </Button>
-                    </TooltipTrigger>
-                    {showConfirm !== action && (
-                      <TooltipContent side="top">
-                        {label}
-                      </TooltipContent>
-                    )}
-                  </Tooltip>
-                );
-              })}
-
-              {(pluginActions.actions.length > 0 || pluginExporters.exporters.length > 0) && (
-                <PluginBulkMenu
-                  actions={pluginActions.actions}
-                  exporters={pluginExporters.exporters}
-                  repositories={repositories}
-                  language={language}
-                  disabled={isBusy}
-                  onBusyChange={setIsProcessing}
-                />
+                      <Button
+                        type="button"
+                        variant="danger"
+                        size="sm"
+                        disabled={isBusy}
+                        onClick={() => {
+                          setUnstarConfirmOpen(false);
+                          void executeAction('unstar');
+                        }}
+                      >
+                        {t('repositories:bulkActionToolbar.confirm-unstar-action')}
+                      </Button>
+                    </div>
+                  </PopoverContent>
+                </Popover>
               )}
 
-              <div className="mx-1.5 hidden h-5 w-px bg-separator sm:block" />
+              {/* Secondary Actions & Plugin Actions Menu */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="md"
+                    disabled={isBusy}
+                    aria-label={t('repositories:bulkActionToolbar.more')}
+                    className="h-control shrink-0 gap-1.5 rounded-md px-2.5 text-label text-secondary hover:text-foreground"
+                  >
+                    <Ellipsis className="size-3.5" aria-hidden="true" />
+                    <span>{t('repositories:bulkActionToolbar.more')}</span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent side="top" align="end" className="w-56">
+                  {SECONDARY_BULK_ACTIONS.map(({ action, labelKey, Icon }) => (
+                    <DropdownMenuItem
+                      key={action}
+                      disabled={isBusy}
+                      onSelect={() => void executeAction(action)}
+                    >
+                      <Icon className="mr-2 size-4" aria-hidden="true" />
+                      <span>{t(labelKey)}</span>
+                    </DropdownMenuItem>
+                  ))}
+                  {hasPluginMenuItems && (
+                    <>
+                      <DropdownMenuSeparator />
+                      {pluginActions.actions.map((action) => (
+                        <DropdownMenuItem
+                          key={`${action.pluginId}:${action.id}`}
+                          disabled={isBusy}
+                          onSelect={() => void runPluginAction(action)}
+                        >
+                          <PluginIcon pluginId={action.pluginId} icon={action.icon} className="mr-2 size-4" />
+                          <span>{action.title}</span>
+                        </DropdownMenuItem>
+                      ))}
+                      {pluginExporters.exporters.map((exporter) => (
+                        <DropdownMenuItem
+                          key={`${exporter.pluginId}:export:${exporter.id}`}
+                          disabled={isBusy}
+                          onSelect={() => void runPluginExporter(exporter)}
+                        >
+                          <FolderOpen className="mr-2 size-4" aria-hidden="true" />
+                          <span>{exporter.title}</span>
+                        </DropdownMenuItem>
+                      ))}
+                    </>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+
+              <div className="mx-1 hidden h-5 w-px bg-separator sm:block" />
 
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -528,7 +497,7 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
                     disabled={isBusy}
                     className="size-control shrink-0 rounded-md p-0 text-tertiary hover:text-foreground"
                   >
-                    <X className="size-4" />
+                    <X className="size-4" aria-hidden="true" />
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent side="top">
@@ -539,22 +508,6 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
           )}
         </div>
       </div>
-
-      {/* 弱气泡提示 */}
-      {tooltip && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="popover-styled motion-popover pointer-events-none fixed z-tooltip px-2.5 py-1 text-label-sm text-foreground"
-          style={{
-            left: tooltip.x,
-            top: tooltip.y,
-            transform: 'translateX(-50%)',
-          }}
-        >
-          {tooltip.message}
-        </div>
-      )}
     </div>
   );
 };

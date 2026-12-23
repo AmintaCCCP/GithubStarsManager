@@ -878,117 +878,88 @@ class BackendAdapter {
     return res.json() as Promise<{ releases: Release[]; total: number }>;
   }
 
-  async syncAIConfigs(configs: AIConfig[]): Promise<void> {
+  private async syncEncryptedConfigs<T>(
+    endpointSegment: 'ai' | 'webdav' | 'embedding',
+    label: 'AI' | 'WebDAV' | 'embedding',
+    configs: T[],
+    beforeSync?: (configs: T[]) => void,
+  ): Promise<void> {
     if (!this._backendUrl) return;
 
-    // Pre-sync validation: warn about configs that will likely be skipped
-    for (const c of configs) {
-      if (!c.apiKey) {
-        logger.warn('backendAdapter', 'AI config has empty apiKey, will be skipped', { name: c.name, id: c.id });
-      }
-    }
+    beforeSync?.(configs);
 
-    const res = await this.fetchWithRetry(`${this._backendUrl}/configs/ai/bulk`, {
+    const res = await this.fetchWithRetry(`${this._backendUrl}/configs/${endpointSegment}/bulk`, {
       method: 'PUT',
       headers: this.getAuthHeaders(),
       body: JSON.stringify({ configs })
     }, 30000, 3);
-    if (!res.ok) await this.throwTranslatedError(res, 'Sync AI configs error');
+    if (!res.ok) await this.throwTranslatedError(res, `Sync ${label} configs error`);
 
     // Parse response and throw on partial failure so callers don't clear pending changes
+    const partialFailurePrefix = `Sync ${label} configs partial failure`;
     try {
       const data = await res.json() as { synced?: number; skipped?: number; errors?: Array<{ id: string; name: string; reason: string }> };
       if (data.skipped && data.skipped > 0) {
         const reasons = data.errors?.map(e => `${e.name}: ${e.reason}`).join('; ') ?? '';
-        throw new Error(`Sync AI configs partial failure: ${data.skipped} skipped${reasons ? ` (${reasons})` : ''}`);
+        throw new Error(`${partialFailurePrefix}: ${data.skipped} skipped${reasons ? ` (${reasons})` : ''}`);
       }
     } catch (err) {
       // Re-throw our own errors; ignore JSON parse errors from empty responses
-      if (err instanceof Error && err.message.startsWith('Sync AI configs partial failure')) throw err;
+      if (err instanceof Error && err.message.startsWith(partialFailurePrefix)) throw err;
     }
+  }
+
+  private async fetchEncryptedConfigs<T>(
+    endpointSegment: 'ai' | 'webdav' | 'embedding',
+    label: 'AI' | 'WebDAV' | 'embedding',
+  ): Promise<T[]> {
+    if (!this._backendUrl) throw new Error('Backend not available');
+
+    const res = await this.fetchWithTimeout(`${this._backendUrl}/configs/${endpointSegment}?decrypt=true`, {
+      headers: this.getAuthHeaders()
+    });
+    if (!res.ok) await this.throwTranslatedError(res, `Fetch ${label} configs error`);
+    return res.json() as Promise<T[]>;
+  }
+
+  async syncAIConfigs(configs: AIConfig[]): Promise<void> {
+    return this.syncEncryptedConfigs('ai', 'AI', configs, (items) => {
+      // Pre-sync validation: warn about configs that will likely be skipped
+      for (const c of items) {
+        if (!c.apiKey) {
+          logger.warn('backendAdapter', 'AI config has empty apiKey, will be skipped', { name: c.name, id: c.id });
+        }
+      }
+    });
   }
 
   async fetchAIConfigs(): Promise<AIConfig[]> {
-    if (!this._backendUrl) throw new Error('Backend not available');
-
-    const res = await this.fetchWithTimeout(`${this._backendUrl}/configs/ai?decrypt=true`, {
-      headers: this.getAuthHeaders()
-    });
-    if (!res.ok) await this.throwTranslatedError(res, 'Fetch AI configs error');
-    return res.json() as Promise<AIConfig[]>;
+    return this.fetchEncryptedConfigs<AIConfig>('ai', 'AI');
   }
 
   async syncWebDAVConfigs(configs: WebDAVConfig[]): Promise<void> {
-    if (!this._backendUrl) return;
-
-    // Pre-sync validation: warn about configs that will likely be skipped
-    for (const c of configs) {
-      if (!c.password) {
-        logger.warn('backendAdapter', 'WebDAV config has empty password, will be skipped', { name: c.name, id: c.id });
+    return this.syncEncryptedConfigs('webdav', 'WebDAV', configs, (items) => {
+      // Pre-sync validation: warn about configs that will likely be skipped
+      for (const c of items) {
+        if (!c.password) {
+          logger.warn('backendAdapter', 'WebDAV config has empty password, will be skipped', { name: c.name, id: c.id });
+        }
       }
-    }
-
-    const res = await this.fetchWithRetry(`${this._backendUrl}/configs/webdav/bulk`, {
-      method: 'PUT',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify({ configs })
-    }, 30000, 3);
-    if (!res.ok) await this.throwTranslatedError(res, 'Sync WebDAV configs error');
-
-    // Parse response and throw on partial failure so callers don't clear pending changes
-    try {
-      const data = await res.json() as { synced?: number; skipped?: number; errors?: Array<{ id: string; name: string; reason: string }> };
-      if (data.skipped && data.skipped > 0) {
-        const reasons = data.errors?.map(e => `${e.name}: ${e.reason}`).join('; ') ?? '';
-        throw new Error(`Sync WebDAV configs partial failure: ${data.skipped} skipped${reasons ? ` (${reasons})` : ''}`);
-      }
-    } catch (err) {
-      // Re-throw our own errors; ignore JSON parse errors from empty responses
-      if (err instanceof Error && err.message.startsWith('Sync WebDAV configs partial failure')) throw err;
-    }
+    });
   }
 
   async fetchWebDAVConfigs(): Promise<WebDAVConfig[]> {
-    if (!this._backendUrl) throw new Error('Backend not available');
-
-    const res = await this.fetchWithTimeout(`${this._backendUrl}/configs/webdav?decrypt=true`, {
-      headers: this.getAuthHeaders()
-    });
-    if (!res.ok) await this.throwTranslatedError(res, 'Fetch WebDAV configs error');
-    return res.json() as Promise<WebDAVConfig[]>;
+    return this.fetchEncryptedConfigs<WebDAVConfig>('webdav', 'WebDAV');
   }
 
   // === Embedding Configs ===
 
   async syncEmbeddingConfigs(configs: EmbeddingConfig[]): Promise<void> {
-    if (!this._backendUrl) return;
-
-    const res = await this.fetchWithRetry(`${this._backendUrl}/configs/embedding/bulk`, {
-      method: 'PUT',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify({ configs })
-    }, 30000, 3);
-    if (!res.ok) await this.throwTranslatedError(res, 'Sync embedding configs error');
-
-    try {
-      const data = await res.json() as { synced?: number; skipped?: number; errors?: Array<{ id: string; name: string; reason: string }> };
-      if (data.skipped && data.skipped > 0) {
-        const reasons = data.errors?.map(e => `${e.name}: ${e.reason}`).join('; ') ?? '';
-        throw new Error(`Sync embedding configs partial failure: ${data.skipped} skipped${reasons ? ` (${reasons})` : ''}`);
-      }
-    } catch (err) {
-      if (err instanceof Error && err.message.startsWith('Sync embedding configs partial failure')) throw err;
-    }
+    return this.syncEncryptedConfigs('embedding', 'embedding', configs);
   }
 
   async fetchEmbeddingConfigs(): Promise<EmbeddingConfig[]> {
-    if (!this._backendUrl) throw new Error('Backend not available');
-
-    const res = await this.fetchWithTimeout(`${this._backendUrl}/configs/embedding?decrypt=true`, {
-      headers: this.getAuthHeaders()
-    });
-    if (!res.ok) await this.throwTranslatedError(res, 'Fetch embedding configs error');
-    return res.json() as Promise<EmbeddingConfig[]>;
+    return this.fetchEncryptedConfigs<EmbeddingConfig>('embedding', 'embedding');
   }
 
   // === Vector Search Config ===

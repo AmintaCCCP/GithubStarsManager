@@ -28,8 +28,17 @@ export const REPOSITORY_CARD_ACTION_IDS: readonly BuiltinRepositoryCardActionId[
   'github',
 ];
 
+const DEFAULT_VISIBLE_REPOSITORY_CARD_ACTION_IDS: ReadonlySet<BuiltinRepositoryCardActionId> = new Set([
+  'analyze',
+  'ask',
+  'github',
+]);
+
 export const DEFAULT_REPOSITORY_CARD_ACTIONS: RepositoryCardActionPreference[] =
-  REPOSITORY_CARD_ACTION_IDS.map((id) => ({ id, visible: true }));
+  REPOSITORY_CARD_ACTION_IDS.map((id) => ({
+    id,
+    visible: DEFAULT_VISIBLE_REPOSITORY_CARD_ACTION_IDS.has(id),
+  }));
 
 export const isPluginActionId = (id: string): id is `plugin:${string}` => id.startsWith('plugin:');
 

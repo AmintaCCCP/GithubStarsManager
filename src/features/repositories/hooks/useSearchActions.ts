@@ -4,6 +4,8 @@ import { useShallow } from 'zustand/react/shallow';
 import type { Category, Repository } from '../../../types';
 import { useAppStore, getAllCategories } from '../../../store/useAppStore';
 import { AIService, isAbortError } from '../../../services/aiService';
+import { GITHUB_TOKEN_INVALID_ERROR } from '../../../services/githubApi';
+import { NAVIGATE_SETTINGS_TAB_EVENT, PENDING_SETTINGS_TAB_KEY } from '../../../hooks/useWebHashRouting';
 import { EmbeddingClient, VectorSearchService } from '../../../services/vectorSearchService';
 import { CrossEncoderReranker } from '../../../services/crossEncoderReranker';
 import {
@@ -559,6 +561,9 @@ export const useSearchActions = (): SearchActions => {
             toast(t('useSearchActions.list-sync-complete', { lists: lists.length, newCount: createdCategoriesCount }), 'info');
           }
         } catch (listError) {
+          if (isAbortError(listError)) {
+            return;
+          }
           console.error('List sync failed:', listError);
           toast(
             t('useSearchActions.list-sync-failed-starred-repositories-were-synce'),
@@ -593,9 +598,34 @@ export const useSearchActions = (): SearchActions => {
       }
 
     } catch (error) {
+      if (isAbortError(error)) {
+        return;
+      }
       console.error('Sync failed:', error);
-      if (error instanceof Error && error.message.includes('token')) {
-        toast(t('useSearchActions.github-token-has-expired-or-is-invalid-please-lo'), 'error');
+      if (error instanceof Error && (error.message === GITHUB_TOKEN_INVALID_ERROR || error.message.includes('token'))) {
+        toast(
+          t('useSearchActions.github-token-has-expired-or-is-invalid-please-lo'),
+          'error',
+          {
+            action: {
+              label: t('useSearchActions.update-token'),
+              onClick: () => {
+                try {
+                  sessionStorage.setItem(PENDING_SETTINGS_TAB_KEY, 'general');
+                } catch {
+                  // Ignore storage restrictions and still attempt view + event navigation.
+                }
+                const storeState = useAppStore.getState?.();
+                const originView = storeState?.currentView && storeState.currentView !== 'settings'
+                  ? storeState.currentView
+                  : 'repositories';
+                storeState?.setSettingsReturnView?.(originView);
+                storeState?.setCurrentView?.('settings');
+                window.dispatchEvent(new CustomEvent(NAVIGATE_SETTINGS_TAB_EVENT, { detail: { tab: 'general' } }));
+              },
+            },
+          },
+        );
       } else {
         toast(
           t('useSearchActions.sync-failed-please-check-your-network-connection'),

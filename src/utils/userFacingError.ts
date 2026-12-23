@@ -129,6 +129,54 @@ export function isAbortError(error: unknown): boolean {
   return message.trim().toLowerCase() === 'aborted';
 }
 
+export type GitHubErrorKind = 'token_invalid' | 'rate_limit' | 'permission' | 'abort' | 'other';
+
+const BACKEND_PROXY_AUTH_CODES = new Set(['UNAUTHORIZED', 'AUTH_NOT_CONFIGURED']);
+
+/**
+ * Detects an expired or invalid GitHub token error (HTTP 401 from GitHub),
+ * keeping backend API-secret errors (`UNAUTHORIZED`, `AUTH_NOT_CONFIGURED`) separate.
+ */
+export function isGitHubTokenInvalidError(error: unknown): boolean {
+  const { code, status, message } = extractErrorMetadata(error);
+  const upperCode = code.toUpperCase();
+  if (BACKEND_PROXY_AUTH_CODES.has(upperCode)) return false;
+  if (/backend api key|backend.*unauthorized|api_secret/i.test(message)) return false;
+  if (message === 'GitHub token expired or invalid') return true;
+  if (/github token (?:has )?expired|github token.*invalid/i.test(message)) return true;
+  if (status === 401 && /github|bad credentials/i.test(message)) return true;
+  return false;
+}
+
+/**
+ * Detects GitHub API rate-limit errors (HTTP 429 or 403 rate-limit exhausted).
+ */
+export function isGitHubRateLimitError(error: unknown): boolean {
+  const { status, message } = extractErrorMetadata(error);
+  if (status === 429) return true;
+  return /github api rate limit exceeded/i.test(message)
+    || /github api error:\s*429\b/i.test(message)
+    || (status === 403 && /rate[\s_-]*limit|secondary rate limit|abuse detection/i.test(message))
+    || /rate limit exceeded/i.test(message);
+}
+
+/**
+ * Classifies a GitHub API error for targeted recovery flows (cancel, token update, rate-limit).
+ */
+export function classifyGitHubError(error: unknown): GitHubErrorKind {
+  if (isAbortError(error)) return 'abort';
+  if (isGitHubTokenInvalidError(error)) return 'token_invalid';
+  if (isGitHubRateLimitError(error)) return 'rate_limit';
+  const { name, message } = extractErrorMetadata(error);
+  if (
+    name === 'GitHubTokenPermissionError'
+    || /resource not accessible by personal access token/i.test(message)
+  ) {
+    return 'permission';
+  }
+  return 'other';
+}
+
 function resolvePluginCodeKey(code: string): string | null {
   if (!code) return null;
   if (code.includes('RATE_LIMITED')) return 'RATE_LIMITED';
@@ -274,21 +322,6 @@ export function translateBackendErrorCode(
   if (!code || !BACKEND_ERROR_CODES.has(code)) return null;
   const t = makeT(language, 'errors');
   return t(`backend.${code}`);
-}
-
-/**
- * Translates a known plugin / marketplace error code via the `errors` i18next namespace.
- * Returns `null` when the error has no mapped plugin code.
- */
-export function translatePluginError(
-  error: unknown,
-  language: AppLanguage = getCurrentAppLanguage(),
-): string | null {
-  const { code } = extractErrorMetadata(error);
-  const pluginKey = resolvePluginCodeKey(code);
-  if (!pluginKey) return null;
-  const t = makeT(language, 'errors');
-  return t(`plugin.${pluginKey}`);
 }
 
 function resolveWithTranslator(

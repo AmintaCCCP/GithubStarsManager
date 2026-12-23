@@ -28,8 +28,17 @@ import { logger } from './logger';
 import { getProfileHeader } from './profileStorage';
 import { redactInline } from '../utils/logSanitizer';
 import { isReadmeCandidateItem, type GitHubReadmeCandidateItem } from '../utils/readmeVariants';
-import { createCombinedAbortController } from '../utils/abortUtils';
+import { createCombinedAbortController, isAbortError } from '../utils/abortUtils';
 import { translateBackendError } from '../utils/backendErrors';
+import { githubStatusStore, type GitHubSyncSource } from '../hooks/githubStatusStore';
+
+function inferGitHubSyncSource(endpoint: string, operationTag?: string): GitHubSyncSource {
+  if (operationTag === 'fork' || endpoint.includes('type=forks')) return 'forks';
+  if (operationTag === 'release' || endpoint.includes('/releases')) return 'releases';
+  if (endpoint.startsWith('/gists')) return 'gists';
+  if (endpoint.startsWith('/user/starred')) return 'stars';
+  return 'general';
+}
 
 // 单次 fetch 尝试的超时：断网/睡眠时挂起的连接不会自行 reject，
 // 没有超时会让上层同步流程永远等待，刷新按钮一直处于禁用状态。
@@ -71,12 +80,18 @@ export function isGitHubRateLimitError(error: unknown): boolean {
 }
 
 /** 退避等待，可被父信号中止。 */
+function createAbortError(): Error {
+  const error = new Error('Aborted');
+  error.name = 'AbortError';
+  return error;
+}
+
 function delayWithAbort(delayMs: number, signal: AbortSignal | undefined): Promise<void> {
   return new Promise<void>((resolve, reject) => {
     const onAbort = () => {
       clearTimeout(timeoutId);
       signal?.removeEventListener('abort', onAbort);
-      reject(new Error('Aborted'));
+      reject(createAbortError());
     };
     const timeoutId = setTimeout(() => {
       signal?.removeEventListener('abort', onAbort);
@@ -472,7 +487,14 @@ export interface GistCreateInput {
 
 export interface GistUpdateInput {
   description?: string;
-  files?: Array<GistFileInput & { previousFilename?: string; deleted?: boolean }>;
+  files?: Array<
+    GistFileInput & {
+      previousFilename?: string;
+      deleted?: boolean;
+      unchanged?: boolean;
+      locked?: boolean;
+    }
+  >;
 }
 
 export interface LocalReleaseAssetSnapshot {
@@ -535,6 +557,8 @@ export interface ReleaseFetchOptions {
    * 曾被旧水印跳过，或本地记录缺失），触发有界首页回填而非仅按 published_at > sinceTime 过滤。
    */
   localReleaseIdsByRepo?: ReadonlyMap<string, ReadonlySet<number>>;
+  /** Optional AbortSignal to cancel the release refresh mid-flight. */
+  signal?: AbortSignal;
 }
 
 function normalizeReleaseTimestamp(value: string | null | undefined): string {
@@ -782,9 +806,15 @@ export class GitHubApiService {
   private rateLimitReset: number | null = null;
   private backendUrl: string | null = null;
   private backendAuthToken: string | null = null;
+  private reportAuthStatus = true;
 
   constructor(token: string) {
     this.token = token;
+  }
+
+  /** Controls whether HTTP 401 responses update the global githubStatusStore token-expired state. */
+  setReportAuthStatus(enabled: boolean): void {
+    this.reportAuthStatus = enabled;
   }
 
   /**
@@ -866,23 +896,39 @@ export class GitHubApiService {
       const waitMs = (this.rateLimitReset * 1000) - Date.now();
       if (waitMs > 0) {
         logger.warn('githubApi', 'Rate limit low, waiting for reset', { remaining: this.rateLimitRemaining, resetTime: this.rateLimitReset });
-        // Honor abort signal during rate limit wait
-        await new Promise<void>((resolve, reject) => {
-          const timeoutId = setTimeout(() => resolve(), waitMs + 1000);
-          const signalHandler = () => {
-            clearTimeout(timeoutId);
-            reject(new Error('Aborted'));
-          };
-          signal?.addEventListener('abort', signalHandler);
-          // Also check if already aborted
-          if (signal?.aborted) {
-            clearTimeout(timeoutId);
-            signal?.removeEventListener('abort', signalHandler);
-            reject(new Error('Aborted'));
-          }
-        }).catch(err => {
-          if (err.message === 'Aborted') throw err;
+        const waitAbortController = new AbortController();
+        const waitId = githubStatusStore.beginRateLimitWait({
+          remaining: this.rateLimitRemaining,
+          resetAt: this.rateLimitReset * 1000,
+          source: inferGitHubSyncSource(endpoint, operationTag),
+          onCancel: () => waitAbortController.abort(),
         });
+        // Honor both caller abort signal and banner cancel button during rate limit wait
+        try {
+          await new Promise<void>((resolve, reject) => {
+            const cleanup = () => {
+              signal?.removeEventListener('abort', abortHandler);
+              waitAbortController.signal.removeEventListener('abort', abortHandler);
+            };
+            const timeoutId = setTimeout(() => {
+              cleanup();
+              resolve();
+            }, waitMs + 1000);
+            const abortHandler = () => {
+              clearTimeout(timeoutId);
+              cleanup();
+              reject(createAbortError());
+            };
+            signal?.addEventListener('abort', abortHandler);
+            waitAbortController.signal.addEventListener('abort', abortHandler);
+            // Also check if already aborted
+            if (signal?.aborted || waitAbortController.signal.aborted) {
+              abortHandler();
+            }
+          });
+        } finally {
+          githubStatusStore.endRateLimitWait(waitId);
+        }
       }
     }
 
@@ -1009,6 +1055,9 @@ export class GitHubApiService {
             throw new Error(translateBackendError(body.code, BACKEND_PROXY_UNAUTHORIZED_ERROR));
           }
         }
+        if (this.reportAuthStatus) {
+          githubStatusStore.reportTokenExpired();
+        }
         throw new Error(GITHUB_TOKEN_INVALID_ERROR);
       }
       if (response.status === 403 && remaining === '0') {
@@ -1113,29 +1162,31 @@ export class GitHubApiService {
     return data as T;
   }
 
-  async getCurrentUser(): Promise<GitHubUser> {
-    return this.makeRequest<GitHubUser>('/user');
+  async getCurrentUser(signal?: AbortSignal): Promise<GitHubUser> {
+    return this.makeRequest<GitHubUser>('/user', {}, signal);
   }
 
-  async getStarredRepositories(page = 1, perPage = 100): Promise<Repository[]> {
+  async getStarredRepositories(page = 1, perPage = 100, signal?: AbortSignal): Promise<Repository[]> {
     const repos = await this.makeRequest<Repository[]>(
       `/user/starred?page=${page}&per_page=${perPage}&sort=updated`,
       {
         headers: {
           'Accept': 'application/vnd.github.star+json'
         }
-      }
+      },
+      signal,
     );
     return repos;
   }
 
-  async getAllStarredRepositories(): Promise<Repository[]> {
+  async getAllStarredRepositories(signal?: AbortSignal): Promise<Repository[]> {
     let allRepos: Repository[] = [];
     let page = 1;
     const perPage = 100;
 
     while (true) {
-      const repos = await this.getStarredRepositories(page, perPage);
+      if (signal?.aborted) throw createAbortError();
+      const repos = await this.getStarredRepositories(page, perPage, signal);
       if (repos.length === 0) break;
 
       allRepos = [...allRepos, ...repos];
@@ -1144,7 +1195,7 @@ export class GitHubApiService {
       page++;
 
       // Rate limiting protection
-      await new Promise(resolve => setTimeout(resolve, 100));
+      await delayWithAbort(100, signal);
     }
 
     return allRepos;
@@ -1152,12 +1203,24 @@ export class GitHubApiService {
 
   private mergeGistMetadata(existing: Gist | undefined, incoming: Gist, starred?: boolean): Gist {
     // 列表 API 不返回文件内容，深度合并文件以保留已加载过的 content；
+    // 若远端 updated_at 或文件 raw_url 已变化，则使缓存的 content 失效，避免返回过期内容。
     // starred 仅信任显式传入或接口新值，不再回退到缓存，避免取消收藏后状态陈旧。
+    const gistUpdatedChanged = Boolean(
+      existing?.updated_at
+      && incoming.updated_at
+      && existing.updated_at !== incoming.updated_at,
+    );
     const mergedFiles: Record<string, GistFile> = { ...incoming.files };
-    if (existing?.files) {
+    if (existing?.files && !gistUpdatedChanged) {
       for (const [filename, file] of Object.entries(mergedFiles)) {
         const existingFile = existing.files[filename];
         if (existingFile) {
+          const rawUrlChanged = Boolean(
+            existingFile.raw_url
+            && file.raw_url
+            && existingFile.raw_url !== file.raw_url,
+          );
+          if (rawUrlChanged) continue;
           // 优先保留已加载过的完整内容：
           // - incoming.content 不存在（列表 API 不返回 content）
           // - incoming 标记为截断，而 existing 已有完整内容
@@ -1181,18 +1244,19 @@ export class GitHubApiService {
     };
   }
 
-  async getGists(page = 1, perPage = 100): Promise<Gist[]> {
-    return this.makeRequest<Gist[]>(`/gists?page=${page}&per_page=${perPage}`);
+  async getGists(page = 1, perPage = 100, signal?: AbortSignal): Promise<Gist[]> {
+    return this.makeRequest<Gist[]>(`/gists?page=${page}&per_page=${perPage}`, {}, signal);
   }
 
-  async getAllGists(existingGists: Gist[] = []): Promise<Gist[]> {
+  async getAllGists(existingGists: Gist[] = [], signal?: AbortSignal): Promise<Gist[]> {
     let allGists: Gist[] = [];
     let page = 1;
     const perPage = 100;
     const existingById = new Map(existingGists.map(gist => [gist.id, gist]));
 
     while (true) {
-      const gists = await this.getGists(page, perPage);
+      if (signal?.aborted) throw createAbortError();
+      const gists = await this.getGists(page, perPage, signal);
       if (gists.length === 0) break;
 
       allGists = [
@@ -1202,24 +1266,25 @@ export class GitHubApiService {
 
       if (gists.length < perPage) break;
       page++;
-      await new Promise(resolve => setTimeout(resolve, 100));
+      await delayWithAbort(100, signal);
     }
 
     return allGists;
   }
 
-  async getStarredGists(page = 1, perPage = 100): Promise<Gist[]> {
-    return this.makeRequest<Gist[]>(`/gists/starred?page=${page}&per_page=${perPage}`);
+  async getStarredGists(page = 1, perPage = 100, signal?: AbortSignal): Promise<Gist[]> {
+    return this.makeRequest<Gist[]>(`/gists/starred?page=${page}&per_page=${perPage}`, {}, signal);
   }
 
-  async getAllStarredGists(existingGists: Gist[] = []): Promise<Gist[]> {
+  async getAllStarredGists(existingGists: Gist[] = [], signal?: AbortSignal): Promise<Gist[]> {
     let allGists: Gist[] = [];
     let page = 1;
     const perPage = 100;
     const existingById = new Map(existingGists.map(gist => [gist.id, gist]));
 
     while (true) {
-      const gists = await this.getStarredGists(page, perPage);
+      if (signal?.aborted) throw createAbortError();
+      const gists = await this.getStarredGists(page, perPage, signal);
       if (gists.length === 0) break;
 
       allGists = [
@@ -1229,14 +1294,14 @@ export class GitHubApiService {
 
       if (gists.length < perPage) break;
       page++;
-      await new Promise(resolve => setTimeout(resolve, 100));
+      await delayWithAbort(100, signal);
     }
 
     return allGists;
   }
 
-  async getGist(gistId: string, existing?: Gist): Promise<Gist> {
-    const gist = await this.makeRequest<Gist>(`/gists/${encodeURIComponent(gistId)}`);
+  async getGist(gistId: string, existing?: Gist, signal?: AbortSignal): Promise<Gist> {
+    const gist = await this.makeRequest<Gist>(`/gists/${encodeURIComponent(gistId)}`, {}, signal);
     return this.mergeGistMetadata(existing, gist, existing?.starred);
   }
 
@@ -1246,7 +1311,7 @@ export class GitHubApiService {
    */
   async getGistForAnalysis(gistId: string, existing?: Gist, signal?: AbortSignal): Promise<Gist> {
     try {
-      return await this.getGist(gistId, existing);
+      return await this.getGist(gistId, existing, signal);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       const isServerFailure = /5\d{2}/.test(msg);
@@ -1325,14 +1390,38 @@ export class GitHubApiService {
 
   async updateGist(gistId: string, input: GistUpdateInput, existing?: Gist): Promise<Gist> {
     const files = (input.files || []).reduce<Record<string, { content?: string; filename?: string } | null>>((acc, file) => {
-      if (file.deleted) {
-        acc[file.previousFilename || file.filename] = null;
+      if (file.locked || file.unchanged) {
         return acc;
       }
 
-      acc[file.previousFilename || file.filename] = {
+      const key = file.previousFilename || file.filename;
+      if (file.deleted) {
+        acc[key] = null;
+        return acc;
+      }
+
+      const isRenamed = Boolean(file.previousFilename && file.previousFilename !== file.filename);
+      const existingFile = file.previousFilename ? existing?.files?.[file.previousFilename] : undefined;
+
+      if (existingFile) {
+        // Never overwrite a truncated file that was not hydrated in full.
+        if (existingFile.truncated && existingFile.content === undefined) {
+          return acc;
+        }
+        const hasKnownOriginalContent = existingFile.content !== undefined && !existingFile.truncated;
+        const isContentUnchanged = hasKnownOriginalContent && file.content === existingFile.content;
+        if (!isRenamed && isContentUnchanged) {
+          return acc;
+        }
+        if (isRenamed && isContentUnchanged) {
+          acc[key] = { filename: file.filename };
+          return acc;
+        }
+      }
+
+      acc[key] = {
         content: file.content,
-        ...(file.previousFilename && file.previousFilename !== file.filename ? { filename: file.filename } : {}),
+        ...(isRenamed ? { filename: file.filename } : {}),
       };
       return acc;
     }, {});
@@ -1706,7 +1795,7 @@ export class GitHubApiService {
       }
 
       // Rate limiting protection between pages
-      await new Promise(resolve => setTimeout(resolve, 100));
+      await delayWithAbort(100, options.signal);
     }
 
     return allReleases;
@@ -2158,7 +2247,11 @@ export class GitHubApiService {
       refreshExistingAssets = false,
       localLatestReleasesByRepo,
       localReleaseIdsByRepo,
+      signal,
     } = options;
+    if (signal?.aborted) {
+      throw new Error('Aborted');
+    }
     const localLatestKnown = localLatestReleasesByRepo !== undefined;
     const allReleases: Release[] = [];
     const latestReleases: Release[] = [];
@@ -2169,9 +2262,15 @@ export class GitHubApiService {
       try {
         graphqlSnapshots = await this.graphqlFetchReleaseSnapshots(
           repositories.map((repo) => repo.full_name),
-          { batchDeadline },
+          { batchDeadline, signal },
         );
       } catch (error) {
+        if (isGitHubAbortError(error) || signal?.aborted) {
+          throw error;
+        }
+        if (error instanceof Error && error.message === GITHUB_TOKEN_INVALID_ERROR) {
+          throw error;
+        }
         logger.warn('githubApi', 'GraphQL release pre-filter failed, falling back to REST', error);
       }
     }
@@ -2192,9 +2291,11 @@ export class GitHubApiService {
     // Controlled concurrency: process 3 repos at a time
     const concurrency = 3;
     let index = 0;
+    let fatalError: unknown = null;
 
     const workers = Array.from({ length: Math.min(concurrency, reposToHydrate.length) }, async () => {
       while (true) {
+        if (fatalError || signal?.aborted) break;
         const currentIndex = index++;
         if (currentIndex >= reposToHydrate.length) break;
 
@@ -2235,6 +2336,7 @@ export class GitHubApiService {
             releases = await this.fetchAllReleasesForRepo(owner, name, {
               maxPages: DEFAULT_INITIAL_RELEASE_SYNC_MAX_PAGES,
               batchDeadline,
+              signal,
             });
             if (needsBackfill && refreshExistingAssets && releases.length > 0) {
               const latest = includePreRelease
@@ -2263,7 +2365,7 @@ export class GitHubApiService {
                 hitBudgetDuringPagination = true;
                 break;
               }
-              const { releases: batch, hasMore } = await this.getRepositoryReleasesPage(owner, name, page, 10);
+              const { releases: batch, hasMore } = await this.getRepositoryReleasesPage(owner, name, page, 10, signal);
 
               if (batch.length === 0 && !hasMore) break;
 
@@ -2336,6 +2438,14 @@ export class GitHubApiService {
 
           allReleases.push(...releases);
         } catch (error) {
+          if (isGitHubAbortError(error) || signal?.aborted) {
+            fatalError = error;
+            break;
+          }
+          if (error instanceof Error && error.message === GITHUB_TOKEN_INVALID_ERROR) {
+            fatalError = error;
+            break;
+          }
           failedRepos.push({
             repoId: repo.id,
             full_name: repo.full_name,
@@ -2344,11 +2454,23 @@ export class GitHubApiService {
         }
 
         // Rate limiting protection between repos
-        await new Promise(resolve => setTimeout(resolve, 150));
+        try {
+          await delayWithAbort(150, signal);
+        } catch (delayError) {
+          fatalError = delayError;
+          break;
+        }
       }
     });
 
     await Promise.all(workers);
+
+    if (fatalError) {
+      throw fatalError;
+    }
+    if (signal?.aborted) {
+      throw new Error('Aborted');
+    }
 
     // Sort by published date (newest first)
     const sortedReleases = allReleases.sort((a, b) =>
@@ -2372,10 +2494,21 @@ export class GitHubApiService {
     return { releases: sortedReleases, failedRepos };
   }
 
-  private async mutateStarredRepository(owner: string, repo: string, method: 'PUT' | 'DELETE'): Promise<void> {
+  private async mutateStarredRepository(
+    owner: string,
+    repo: string,
+    method: 'PUT' | 'DELETE',
+    signal?: AbortSignal,
+  ): Promise<void> {
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
     try {
-      await this.makeRequest<void>(`/user/starred/${owner}/${repo}`, { method });
+      await this.makeRequest<void>(`/user/starred/${owner}/${repo}`, { method }, signal);
     } catch (error) {
+      if (isAbortError(error, signal)) {
+        throw error;
+      }
       if (isGitHubArchivedRepositoryError(error)) {
         throw error;
       }
@@ -2387,8 +2520,11 @@ export class GitHubApiService {
         }
         let repoDetail: { archived?: boolean } | null = null;
         try {
-          repoDetail = await this.makeRequest<{ archived?: boolean }>(`/repos/${owner}/${repo}`);
-        } catch {
+          repoDetail = await this.makeRequest<{ archived?: boolean }>(`/repos/${owner}/${repo}`, {}, signal);
+        } catch (probeError) {
+          if (isAbortError(probeError, signal)) {
+            throw probeError;
+          }
           // Best-effort probe failed; rethrow the original 403 error below.
         }
         if (repoDetail?.archived === true) {
@@ -2399,12 +2535,12 @@ export class GitHubApiService {
     }
   }
 
-  async unstarRepository(owner: string, repo: string): Promise<void> {
-    await this.mutateStarredRepository(owner, repo, 'DELETE');
+  async unstarRepository(owner: string, repo: string, signal?: AbortSignal): Promise<void> {
+    await this.mutateStarredRepository(owner, repo, 'DELETE', signal);
   }
 
-  async starRepository(owner: string, repo: string): Promise<void> {
-    await this.mutateStarredRepository(owner, repo, 'PUT');
+  async starRepository(owner: string, repo: string, signal?: AbortSignal): Promise<void> {
+    await this.mutateStarredRepository(owner, repo, 'PUT', signal);
   }
 
   /** GitHub returns 204 for a starred repository and 404 when it is not starred. */
@@ -2703,27 +2839,41 @@ export class GitHubApiService {
     }
   }
 
-  async getHotReleaseRepositories(
-    platform: DiscoveryPlatform,
-    page: number = 1,
-    perPage: number = 20
-  ): Promise<PaginatedDiscoveryRepositories> {
-    const fourteenDaysAgo = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+  private async searchDiscoveryRepositories(params: {
+    baseQuery: string;
+    platform: DiscoveryPlatform;
+    channel: DiscoveryChannelId;
+    page: number;
+    perPage: number;
+    sort?: string;
+    order?: string;
+    languageQuery?: string;
+    signal?: AbortSignal;
+  }): Promise<PaginatedDiscoveryRepositories> {
+    const { baseQuery, platform, channel, page, perPage, sort, order, languageQuery, signal } = params;
     const platformQuery = this.buildPlatformQuery(platform);
 
-    let query = `stars:>10 archived:false pushed:>=${fourteenDaysAgo}`;
+    let query = baseQuery;
     if (platformQuery) {
       query += ` ${platformQuery}`;
     }
+    if (languageQuery) {
+      query += ` ${languageQuery}`;
+    }
 
-    const data = await this.makeRequest<GitHubSearchRepoResponse>(
-      `/search/repositories?q=${encodeURIComponent(query)}&sort=updated&order=desc&per_page=${perPage}&page=${page}`
-    );
+    let url = `/search/repositories?q=${encodeURIComponent(query)}&per_page=${perPage}&page=${page}`;
+    if (sort) {
+      url += `&sort=${sort}&order=${order}`;
+    }
+
+    const data = signal !== undefined
+      ? await this.makeRequest<GitHubSearchRepoResponse>(url, {}, signal)
+      : await this.makeRequest<GitHubSearchRepoResponse>(url);
 
     const repos = (data.items || []).map((repo, index) => ({
       ...repo,
       rank: (page - 1) * perPage + index + 1,
-      channel: 'hot-release' as DiscoveryChannelId,
+      channel,
       platform,
     }));
 
@@ -2733,6 +2883,24 @@ export class GitHubApiService {
       nextPageIndex: page + 1,
       totalCount: data.total_count,
     };
+  }
+
+  async getHotReleaseRepositories(
+    platform: DiscoveryPlatform,
+    page: number = 1,
+    perPage: number = 20
+  ): Promise<PaginatedDiscoveryRepositories> {
+    const fourteenDaysAgo = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+
+    return this.searchDiscoveryRepositories({
+      baseQuery: `stars:>10 archived:false pushed:>=${fourteenDaysAgo}`,
+      platform,
+      channel: 'hot-release',
+      page,
+      perPage,
+      sort: 'updated',
+      order: 'desc',
+    });
   }
 
   async getMostPopular(
@@ -2742,30 +2910,16 @@ export class GitHubApiService {
   ): Promise<PaginatedDiscoveryRepositories> {
     const sixMonthsAgo = new Date(Date.now() - 6 * 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
     const oneYearAgo = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-    const platformQuery = this.buildPlatformQuery(platform);
 
-    let query = `stars:>1000 archived:false created:<${sixMonthsAgo} pushed:>=${oneYearAgo}`;
-    if (platformQuery) {
-      query += ` ${platformQuery}`;
-    }
-
-    const data = await this.makeRequest<GitHubSearchRepoResponse>(
-      `/search/repositories?q=${encodeURIComponent(query)}&sort=stars&order=desc&per_page=${perPage}&page=${page}`
-    );
-
-    const repos = (data.items || []).map((repo, index) => ({
-      ...repo,
-      rank: (page - 1) * perPage + index + 1,
-      channel: 'most-popular' as DiscoveryChannelId,
+    return this.searchDiscoveryRepositories({
+      baseQuery: `stars:>1000 archived:false created:<${sixMonthsAgo} pushed:>=${oneYearAgo}`,
       platform,
-    }));
-
-    return {
-      repos,
-      hasMore: repos.length === perPage,
-      nextPageIndex: page + 1,
-      totalCount: data.total_count,
-    };
+      channel: 'most-popular',
+      page,
+      perPage,
+      sort: 'stars',
+      order: 'desc',
+    });
   }
 
   async searchByTopic(
@@ -2774,30 +2928,15 @@ export class GitHubApiService {
     page: number = 1,
     perPage: number = 20
   ): Promise<PaginatedDiscoveryRepositories> {
-    const platformQuery = this.buildPlatformQuery(platform);
-
-    let query = `${searchKeywords} in:name,description,topics stars:>10 archived:false`;
-    if (platformQuery) {
-      query += ` ${platformQuery}`;
-    }
-
-    const data = await this.makeRequest<GitHubSearchRepoResponse>(
-      `/search/repositories?q=${encodeURIComponent(query)}&sort=stars&order=desc&per_page=${perPage}&page=${page}`
-    );
-
-    const repos = (data.items || []).map((repo, index) => ({
-      ...repo,
-      rank: (page - 1) * perPage + index + 1,
-      channel: 'topic' as DiscoveryChannelId,
+    return this.searchDiscoveryRepositories({
+      baseQuery: `${searchKeywords} in:name,description,topics stars:>10 archived:false`,
       platform,
-    }));
-
-    return {
-      repos,
-      hasMore: repos.length === perPage,
-      nextPageIndex: page + 1,
-      totalCount: data.total_count,
-    };
+      channel: 'topic',
+      page,
+      perPage,
+      sort: 'stars',
+      order: 'desc',
+    });
   }
 
   async getTopicRepositories(
@@ -2843,38 +2982,20 @@ export class GitHubApiService {
     perPage: number = 20,
     signal?: AbortSignal,
   ): Promise<PaginatedDiscoveryRepositories> {
-    const platformQuery = this.buildPlatformQuery(platform);
     const languageQuery = this.buildLanguageQuery(language);
     const { sort, order } = this.buildSortParams(sortBy, sortOrder);
 
-    let searchQuery = `${query} archived:false`;
-    if (platformQuery) {
-      searchQuery += ` ${platformQuery}`;
-    }
-    if (languageQuery) {
-      searchQuery += ` ${languageQuery}`;
-    }
-
-    let url = `/search/repositories?q=${encodeURIComponent(searchQuery)}&per_page=${perPage}&page=${page}`;
-    if (sort) {
-      url += `&sort=${sort}&order=${order}`;
-    }
-
-    const data = await this.makeRequest<GitHubSearchRepoResponse>(url, {}, signal);
-
-    const repos = (data.items || []).map((repo, index) => ({
-      ...repo,
-      rank: (page - 1) * perPage + index + 1,
-      channel: 'search' as DiscoveryChannelId,
+    return this.searchDiscoveryRepositories({
+      baseQuery: `${query} archived:false`,
       platform,
-    }));
-
-    return {
-      repos,
-      hasMore: repos.length === perPage,
-      nextPageIndex: page + 1,
-      totalCount: data.total_count,
-    };
+      channel: 'search',
+      page,
+      perPage,
+      sort,
+      order,
+      languageQuery,
+      signal,
+    });
   }
 
 
@@ -2888,51 +3009,61 @@ export class GitHubApiService {
     }
   }
 
-  private async getPaginatedFromEndpoint<T>(endpoint: string, operationTag: string): Promise<T[]> {
+  private async getPaginatedFromEndpoint<T>(endpoint: string, operationTag: string, signal?: AbortSignal): Promise<T[]> {
     let allItems: T[] = [];
     let page = 1;
     const perPage = 100;
 
     while (true) {
+      if (signal?.aborted) throw createAbortError();
       const separator = endpoint.includes('?') ? '&' : '?';
       const items = await this.makeRequest<T[]>(
         `${endpoint}${separator}per_page=${perPage}&page=${page}`,
-        { operationTag }
+        { operationTag },
+        signal,
       );
       allItems = [...allItems, ...items];
       if (items.length < perPage) break;
       page++;
       // Rate limiting protection
-      await new Promise(resolve => setTimeout(resolve, 100));
+      await delayWithAbort(100, signal);
     }
 
     return allItems;
   }
 
-  private async getForksFromEndpoint(endpoint: string): Promise<ForkRepo[]> {
-    return this.getPaginatedFromEndpoint<ForkRepo>(endpoint, 'fork');
+  private async getForksFromEndpoint(endpoint: string, signal?: AbortSignal): Promise<ForkRepo[]> {
+    return this.getPaginatedFromEndpoint<ForkRepo>(endpoint, 'fork', signal);
   }
 
-  async getUserForks(): Promise<ForkRepo[]> {
+  async getUserForks(signal?: AbortSignal): Promise<ForkRepo[]> {
     try {
       // Use /user/repos?type=forks to get only repositories the user has forked
-      return await this.getForksFromEndpoint('/user/repos?type=forks&sort=updated');
+      return await this.getForksFromEndpoint('/user/repos?type=forks&sort=updated', signal);
     } catch (error) {
       logger.warn('githubApi', 'Failed to fetch user forks', error);
       throw error;
     }
   }
 
-  async getOrganizationForks(orgLogin: string): Promise<ForkRepo[]> {
+  async getOrganizationForks(orgLogin: string, signal?: AbortSignal): Promise<ForkRepo[]> {
     try {
-      return await this.getForksFromEndpoint(`/orgs/${encodeURIComponent(orgLogin)}/repos?type=forks&sort=updated`);
+      return await this.getForksFromEndpoint(`/orgs/${encodeURIComponent(orgLogin)}/repos?type=forks&sort=updated`, signal);
     } catch (error) {
       logger.warn('githubApi', 'Failed to fetch organization forks', { orgLogin, error });
       throw error;
     }
   }
 
-  async syncFork(owner: string, repo: string, branch: string): Promise<{ hasUpdates: boolean; sourceUpdatedAt: string | null; mergeType?: string }> {
+  async syncFork(
+    owner: string,
+    repo: string,
+    branch: string,
+    signal?: AbortSignal,
+  ): Promise<{ hasUpdates: boolean; sourceUpdatedAt: string | null; mergeType?: string }> {
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
     // Use GitHub's merge upstream API to sync the fork with its upstream
     try {
       const result = await this.makeRequest<{ merge_type: string; message?: string }>(
@@ -2941,7 +3072,8 @@ export class GitHubApiService {
           method: 'POST',
           body: JSON.stringify({ branch }),
           operationTag: 'fork',
-        }
+        },
+        signal,
       );
       return {
         hasUpdates: result.merge_type !== 'none',
@@ -2949,6 +3081,9 @@ export class GitHubApiService {
         mergeType: result.merge_type,
       };
     } catch (error) {
+      if (isAbortError(error, signal)) {
+        throw error;
+      }
       if (error instanceof Error) {
         const msg = error.message;
         if (msg.includes('404')) throw new Error('NOT_A_FORK');

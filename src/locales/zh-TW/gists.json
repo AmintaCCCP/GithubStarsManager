@@ -54,7 +54,12 @@
     "file-content-required": "檔案內容不能為空",
     "failed-to-create-gist": "建立 Gist 失敗",
     "failed-to-update-gist": "更新 Gist 失敗",
-    "retry": "重試"
+    "retry": "重試",
+    "loading-gist-content": "正在載入 Gist 內容…",
+    "failed-to-load-gist": "載入最新 Gist 內容失敗",
+    "synced-latest-notice": "已同步 GitHub 最新版本，儲存時僅提交變更過的檔案。",
+    "file-too-large-readonly": "此檔案（{{size}}）超過 2 MB 編輯器限制，已鎖定為唯讀，儲存時不會變更此檔案。",
+    "file-load-failed-readonly": "無法載入此檔案的完整內容（{{size}}），已鎖定為唯讀，避免儲存時遭到覆寫。"
   },
   "gistView": {
     "gist-access-requires-the-gist-scope": "存取 Gist 需要 gist 權限",

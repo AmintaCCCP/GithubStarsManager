@@ -1,21 +1,19 @@
 import * as React from 'react';
 import * as AlertDialogPrimitive from '@radix-ui/react-alert-dialog';
-import { useKeepAliveViewActive } from '../../hooks/useKeepAliveViewActive';
 import { cn } from '../../lib/utils';
 import { buttonVariants } from './button-variants';
+import { useKeepAliveCloseAutoFocus, useKeepAliveOverlayOpen } from './useKeepAliveOverlay';
 
 const AlertDialog = ({
   open,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Root>) => {
-  const isViewActive = useKeepAliveViewActive();
-  const effectiveOpen = open === undefined ? undefined : open && isViewActive;
+  const effectiveOpen = useKeepAliveOverlayOpen(open);
 
   return <AlertDialogPrimitive.Root open={effectiveOpen} {...props} />;
 };
 AlertDialog.displayName = AlertDialogPrimitive.Root.displayName;
 
-const AlertDialogTrigger = AlertDialogPrimitive.Trigger;
 const AlertDialogPortal = AlertDialogPrimitive.Portal;
 
 const AlertDialogCancel = ({ className, ref, ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Cancel>) => (
@@ -42,19 +40,7 @@ const AlertDialogContent = ({
   ref,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content>) => {
-  const isViewActive = useKeepAliveViewActive();
-  const isViewActiveRef = React.useRef(isViewActive);
-  React.useLayoutEffect(() => {
-    isViewActiveRef.current = isViewActive;
-  }, [isViewActive]);
-
-  const handleCloseAutoFocus: React.ComponentProps<typeof AlertDialogPrimitive.Content>['onCloseAutoFocus'] = (event) => {
-    if (!isViewActiveRef.current) {
-      event.preventDefault();
-      return;
-    }
-    onCloseAutoFocus?.(event);
-  };
+  const handleCloseAutoFocus = useKeepAliveCloseAutoFocus(onCloseAutoFocus);
 
   return (
     <AlertDialogPortal>
@@ -102,7 +88,6 @@ export {
   AlertDialog,
   AlertDialogPortal,
   AlertDialogOverlay,
-  AlertDialogTrigger,
   AlertDialogContent,
   AlertDialogHeader,
   AlertDialogFooter,

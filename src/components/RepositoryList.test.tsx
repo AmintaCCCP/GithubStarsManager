@@ -5,6 +5,7 @@ import { useAppStore, getAllCategories } from '../store/useAppStore';
 import type { Category, Repository, SearchFilters, SimilarViewState } from '../types';
 
 const syncStarsMock = vi.fn().mockResolvedValue(undefined);
+const cancelActiveAiSearchMock = vi.fn();
 
 vi.mock('../store/useAppStore', () => ({
   useAppStore: vi.fn(),
@@ -15,6 +16,7 @@ vi.mock('../features/repositories/hooks/useSearchActions', () => ({
   useSearchActions: () => ({
     syncStars: syncStarsMock,
   }),
+  cancelActiveAiSearch: () => cancelActiveAiSearchMock(),
 }));
 
 vi.mock('./BatchStarImportDialog', () => ({
@@ -110,6 +112,7 @@ const searchFilters: SearchFilters = {
 };
 
 const storeState = {
+  repositories: [] as Repository[],
   githubToken: null,
   aiConfigs: [],
   activeAIConfig: null,
@@ -128,6 +131,7 @@ const storeState = {
   setAnalysisProgress: vi.fn(),
   searchFilters,
   setSearchFilters: vi.fn(),
+  setSearchResults: vi.fn(),
   isSyncingStars: false,
   syncMode: 'stars' as 'stars' | 'stars-and-lists',
   setSyncMode: vi.fn((mode: 'stars' | 'stars-and-lists') => {
@@ -280,23 +284,14 @@ describe('RepositoryList view mode controls', () => {
     expect(storeState.resetSimilarView).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps the established grid as default and switches cards to the compact list mode', () => {
+  it('keeps the established grid as default and renders cards in list mode when repositoryViewMode changes', () => {
     const { rerender } = render(<RepositoryList repositories={[repository]} selectedCategory="all" />);
 
-    const card = screen.getByTestId('repository-card-1');
-    expect(card).toHaveAttribute('data-view-mode', 'grid');
-    expect(screen.getByTitle('多列卡片')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('repository-card-1')).toHaveAttribute('data-view-mode', 'grid');
 
-    const layoutControls = screen.getByRole('group', { name: '仓库布局' });
-    const toolbar = layoutControls.closest('.ui-toolbar');
-    expect(toolbar?.lastElementChild).toContainElement(layoutControls);
-
-    fireEvent.click(screen.getByTitle('单列列表'));
-
-    expect(storeState.setRepositoryViewMode).toHaveBeenCalledWith('list');
+    storeState.repositoryViewMode = 'list';
     rerender(<RepositoryList repositories={[repository]} selectedCategory="all" />);
     expect(screen.getByTestId('repository-card-1')).toHaveAttribute('data-view-mode', 'list');
-    expect(screen.getByTitle('单列列表')).toHaveAttribute('aria-pressed', 'true');
   });
 });
 
@@ -315,86 +310,34 @@ describe('RepositoryList AI summary display toggle', () => {
     full_name: 'owner/plain-repo',
   };
 
-  it('renders cards with AI summary content enabled by default', () => {
+  it('renders cards with AI summary content enabled by default when analyzed repositories exist', () => {
     render(<RepositoryList repositories={[analyzedRepository, plainRepository]} selectedCategory="all" />);
 
     expect(screen.getByTestId('repository-card-10')).toHaveAttribute('data-show-ai', 'true');
   });
 
-  it('switches to original descriptions and back to AI content when analyzed repositories exist', () => {
-    render(<RepositoryList repositories={[analyzedRepository, plainRepository]} selectedCategory="all" />);
+  it('respects controlled showAISummary prop when switching between original and AI content', () => {
+    const { rerender } = render(
+      <RepositoryList repositories={[analyzedRepository, plainRepository]} selectedCategory="all" showAISummary />,
+    );
+    expect(screen.getByTestId('repository-card-10')).toHaveAttribute('data-show-ai', 'true');
 
-    fireEvent.click(screen.getByText('原始描述'));
+    rerender(
+      <RepositoryList repositories={[analyzedRepository, plainRepository]} selectedCategory="all" showAISummary={false} />,
+    );
     expect(screen.getByTestId('repository-card-10')).toHaveAttribute('data-show-ai', 'false');
 
-    fireEvent.click(screen.getByText('AI分析内容'));
+    rerender(
+      <RepositoryList repositories={[analyzedRepository, plainRepository]} selectedCategory="all" showAISummary />,
+    );
     expect(screen.getByTestId('repository-card-10')).toHaveAttribute('data-show-ai', 'true');
   });
 
-  it('selects Original and disables AI Analysis on initial load when no repositories are analyzed', () => {
-    render(<RepositoryList repositories={[plainRepository]} selectedCategory="all" />);
-
-    const aiRadio = screen.getByRole('radio', { name: 'AI分析内容' });
-    const originalRadio = screen.getByRole('radio', { name: '原始描述' });
-
-    expect(aiRadio).toBeDisabled();
-    expect(aiRadio).toHaveAttribute('aria-checked', 'false');
-    expect(originalRadio).toBeEnabled();
-    expect(originalRadio).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByTestId('repository-card-11')).toHaveAttribute('data-show-ai', 'false');
-  });
-
-  it('automatically transitions to AI Analysis once analyzed repositories arrive without losing user preference', () => {
+  it('falls back to original descriptions when no repositories are analyzed and transitions automatically once analyzed repos arrive', () => {
     const { rerender } = render(<RepositoryList repositories={[plainRepository]} selectedCategory="all" />);
-
-    expect(screen.getByRole('radio', { name: 'AI分析内容' })).toBeDisabled();
-    expect(screen.getByRole('radio', { name: '原始描述' })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByTestId('repository-card-11')).toHaveAttribute('data-show-ai', 'false');
 
     rerender(<RepositoryList repositories={[analyzedRepository, plainRepository]} selectedCategory="all" />);
-
-    expect(screen.getByRole('radio', { name: 'AI分析内容' })).toBeEnabled();
-    expect(screen.getByRole('radio', { name: 'AI分析内容' })).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByRole('radio', { name: '原始描述' })).toHaveAttribute('aria-checked', 'false');
-    expect(screen.getByTestId('repository-card-10')).toHaveAttribute('data-show-ai', 'true');
-  });
-
-  it('keeps original descriptions when the AI option has no analyzed repositories to show', () => {
-    render(<RepositoryList repositories={[plainRepository]} selectedCategory="all" />);
-
-    fireEvent.click(screen.getByText('原始描述'));
-    expect(screen.getByTestId('repository-card-11')).toHaveAttribute('data-show-ai', 'false');
-
-    fireEvent.click(screen.getByText('AI分析内容'));
-    expect(screen.getByTestId('repository-card-11')).toHaveAttribute('data-show-ai', 'false');
-  });
-
-  it('does not clear the AI summary preference when selecting the already-effective Original option in a view without analyzed repositories', () => {
-    const onShowAISummaryChange = vi.fn();
-    const { rerender } = render(
-      <RepositoryList
-        repositories={[plainRepository]}
-        selectedCategory="all"
-        showAISummary
-        onShowAISummaryChange={onShowAISummaryChange}
-      />,
-    );
-
-    // Original is only the derived effective mode here; neither its label nor its
-    // radio item represents a new user choice, so the stored preference must survive.
-    fireEvent.click(screen.getByText('原始描述'));
-    fireEvent.click(screen.getByRole('radio', { name: '原始描述' }));
-    expect(onShowAISummaryChange).not.toHaveBeenCalled();
-
-    rerender(
-      <RepositoryList
-        repositories={[analyzedRepository, plainRepository]}
-        selectedCategory="all"
-        showAISummary
-        onShowAISummaryChange={onShowAISummaryChange}
-      />,
-    );
-    expect(screen.getByRole('radio', { name: 'AI分析内容' })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByTestId('repository-card-10')).toHaveAttribute('data-show-ai', 'true');
   });
 
@@ -412,23 +355,9 @@ describe('RepositoryList AI summary display toggle', () => {
     expect(screen.getByTestId('repository-card-10')).toHaveAttribute('data-show-ai', 'true');
 
     rerender(<RepositoryList repositories={[lockedPlainRepository]} selectedCategory="cat-x" />);
-    expect(screen.getByRole('radio', { name: 'AI分析内容' })).toBeDisabled();
-    expect(screen.getByRole('radio', { name: '原始描述' })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByTestId('repository-card-11')).toHaveAttribute('data-show-ai', 'false');
 
     rerender(<RepositoryList repositories={[analyzedRepository]} selectedCategory="all" />);
-    expect(screen.getByRole('radio', { name: 'AI分析内容' })).toBeEnabled();
-    expect(screen.getByRole('radio', { name: 'AI分析内容' })).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByTestId('repository-card-10')).toHaveAttribute('data-show-ai', 'true');
-  });
-
-  it('restores the AI summary default on a fresh mount', () => {
-    const first = render(<RepositoryList repositories={[analyzedRepository]} selectedCategory="all" />);
-    fireEvent.click(screen.getByText('原始描述'));
-    expect(first.getByTestId('repository-card-10')).toHaveAttribute('data-show-ai', 'false');
-
-    first.unmount();
-    render(<RepositoryList repositories={[analyzedRepository]} selectedCategory="all" />);
     expect(screen.getByTestId('repository-card-10')).toHaveAttribute('data-show-ai', 'true');
   });
 
@@ -470,14 +399,23 @@ describe('RepositoryList actionable empty state', () => {
     expect(await screen.findByTestId('batch-star-import-dialog')).toBeInTheDocument();
   });
 
-  it('opens inline AI setup popover instead of running analysis when AI is unconfigured', async () => {
-    render(<RepositoryList repositories={[repository]} selectedCategory="all" />);
+  it('reports unconfigured AI status via onMobileAnalysisActionsChange for the header AI Analysis button', () => {
+    const onAnalysisActionsChange = vi.fn();
+    render(
+      <RepositoryList
+        repositories={[repository]}
+        selectedCategory="all"
+        onMobileAnalysisActionsChange={onAnalysisActionsChange}
+      />,
+    );
 
-    const aiButton = screen.getByRole('button', { name: 'AI 分析操作' });
-    expect(aiButton.querySelector('[data-testid="ai-setup-indicator"]')).toBeInTheDocument();
-    fireEvent.click(aiButton);
-
-    expect(await screen.findByText('尚未配置 AI 服务')).toBeInTheDocument();
+    expect(onAnalysisActionsChange).toHaveBeenCalledWith(
+      expect.objectContaining({
+        aiConfigStatus: expect.objectContaining({ isConfigured: false }),
+        totalCount: 1,
+        unanalyzedCount: 1,
+      }),
+    );
     expect(mockAnalysisJob.run).not.toHaveBeenCalled();
   });
 
@@ -515,22 +453,23 @@ describe('RepositoryList actionable empty state', () => {
 
 describe('RepositoryList empty-state full reset', () => {
   it.each([
-    ['healthArchived', { healthArchived: true }],
-    ['healthRecentActivity', { healthRecentActivity: true }],
-    ['healthHasLicense', { healthHasLicense: false }],
-    ['query', { query: 'nonexistent-keyword' }],
-  ] as const)('shows the reset button when only %s is active and clears all filters and query on click', (_label, activeOverride) => {
+    ['healthArchived', { healthArchived: true }, '清除搜索和筛选'],
+    ['healthRecentActivity', { healthRecentActivity: true }, '清除搜索和筛选'],
+    ['healthHasLicense', { healthHasLicense: false }, '清除搜索和筛选'],
+    ['query', { query: 'nonexistent-keyword' }, '清除搜索'],
+  ] as const)('shows the reset button when only %s is active and clears all filters and query on click', (_label, activeOverride, expectedButtonLabel) => {
     Object.assign(searchFilters, activeOverride);
     const dispatchSpy = vi.spyOn(window, 'dispatchEvent');
 
     try {
       render(<RepositoryList repositories={[]} selectedCategory="all" />);
 
-      const resetButton = screen.getByRole('button', { name: '清除搜索和筛选' });
+      const resetButton = screen.getByRole('button', { name: expectedButtonLabel });
       expect(resetButton).toBeInTheDocument();
 
       fireEvent.click(resetButton);
 
+      expect(cancelActiveAiSearchMock).toHaveBeenCalled();
       expect(storeState.setSearchFilters).toHaveBeenCalledWith({
         query: '',
         tags: [],
@@ -554,6 +493,18 @@ describe('RepositoryList empty-state full reset', () => {
     } finally {
       dispatchSpy.mockRestore();
     }
+  });
+
+  it('never shows first-run sync empty state when storeRepositories is non-empty and search returns 0 matches (Bug Fix A)', () => {
+    storeState.repositories = [repository];
+    render(<RepositoryList repositories={[]} selectedCategory="all" />);
+
+    expect(screen.queryByRole('button', { name: '同步星标仓库' })).not.toBeInTheDocument();
+    const clearButton = screen.getByRole('button', { name: '清除搜索' });
+    fireEvent.click(clearButton);
+
+    expect(cancelActiveAiSearchMock).toHaveBeenCalled();
+    expect(storeState.setSearchResults).toHaveBeenCalledWith([repository]);
   });
 
   it('does not show the empty-state reset button when no query or filters are active', () => {
@@ -585,5 +536,27 @@ describe('RepositoryList bulk toolbar bottom padding', () => {
     });
     expect(outerWrapper).not.toHaveClass('pb-24');
     expect(outerWrapper).not.toHaveClass('sm:pb-20');
+  });
+
+  it('immediately deselects all on Escape key or single-click on blank area', async () => {
+    const { container } = render(<RepositoryList repositories={[repository]} selectedCategory="all" />);
+
+    fireEvent.click(screen.getByTestId('repository-card-1'));
+    expect(await screen.findByTestId('bulk-action-toolbar')).toBeInTheDocument();
+
+    // Pressing Escape exits selection mode immediately
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => {
+      expect(screen.queryByTestId('bulk-action-toolbar')).not.toBeInTheDocument();
+    });
+
+    // Re-enter selection mode, then single-click on blank container area
+    fireEvent.click(screen.getByTestId('repository-card-1'));
+    expect(await screen.findByTestId('bulk-action-toolbar')).toBeInTheDocument();
+
+    fireEvent.click(container.querySelector('[data-virtual-blank-area="true"]') as HTMLElement);
+    await waitFor(() => {
+      expect(screen.queryByTestId('bulk-action-toolbar')).not.toBeInTheDocument();
+    });
   });
 });

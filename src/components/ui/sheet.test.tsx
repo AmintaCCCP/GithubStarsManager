@@ -78,27 +78,27 @@ describe('Sheet portal event boundaries', () => {
     const onCloseAutoFocus = vi.fn();
 
     const { rerender } = render(
-      <KeepAliveViewActiveContext.Provider value={true}>
+      <KeepAliveViewActiveContext value={true}>
         <Sheet open onOpenChange={onOpenChange}>
           <SheetContent side="right" onCloseAutoFocus={onCloseAutoFocus}>
             <SheetTitle>Release Sheet</SheetTitle>
             <div>Sheet body</div>
           </SheetContent>
         </Sheet>
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
 
     expect(screen.getByRole('dialog', { name: 'Release Sheet' })).toBeInTheDocument();
 
     rerender(
-      <KeepAliveViewActiveContext.Provider value={false}>
+      <KeepAliveViewActiveContext value={false}>
         <Sheet open onOpenChange={onOpenChange}>
           <SheetContent side="right" onCloseAutoFocus={onCloseAutoFocus}>
             <SheetTitle>Release Sheet</SheetTitle>
             <div>Sheet body</div>
           </SheetContent>
         </Sheet>
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -107,27 +107,27 @@ describe('Sheet portal event boundaries', () => {
     expect(onCloseAutoFocus).not.toHaveBeenCalled();
 
     rerender(
-      <KeepAliveViewActiveContext.Provider value={true}>
+      <KeepAliveViewActiveContext value={true}>
         <Sheet open onOpenChange={onOpenChange}>
           <SheetContent side="right" onCloseAutoFocus={onCloseAutoFocus}>
             <SheetTitle>Release Sheet</SheetTitle>
             <div>Sheet body</div>
           </SheetContent>
         </Sheet>
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
 
     expect(screen.getByRole('dialog', { name: 'Release Sheet' })).toBeInTheDocument();
 
     rerender(
-      <KeepAliveViewActiveContext.Provider value={true}>
+      <KeepAliveViewActiveContext value={true}>
         <Sheet open={false} onOpenChange={onOpenChange}>
           <SheetContent side="right" onCloseAutoFocus={onCloseAutoFocus}>
             <SheetTitle>Release Sheet</SheetTitle>
             <div>Sheet body</div>
           </SheetContent>
         </Sheet>
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

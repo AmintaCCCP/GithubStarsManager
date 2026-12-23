@@ -8,8 +8,10 @@ import { Button } from './ui/button';
 import { DocumentSkeleton } from './ui/skeleton';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { highlightCode, highlightCodeSync } from '../lib/highlightCore';
-import { CircleAlert, Copy, ExternalLink, RefreshCw } from 'lucide-react';
+import { Bot, CircleAlert, Copy, ExternalLink, LoaderCircle, PenLine, RefreshCw, StarOff, Trash2 } from 'lucide-react';
 import { Modal } from './Modal';
+import { AISetupIndicatorDot, AISetupPopover } from './AISetupPopover';
+import type { AIConfigStatus } from '../utils/configGuards';
 import type { Gist, GistFile } from '../types';
 import { getGistTitle, inferGistCodeLanguage } from '../utils/gistUtils';
 import { safeWriteText } from '../utils/clipboardUtils';
@@ -19,10 +21,18 @@ import { useDialog } from '../hooks/useDialog';
 import { isAbortError, useUserFacingError } from '../utils/userFacingError';
 import 'highlight.js/styles/github.min.css';
 
-interface GistDetailModalProps {
+export interface GistDetailModalProps {
   gist: Gist | null;
   isOpen: boolean;
   onClose: () => void;
+  isMine?: boolean;
+  isAnalyzing?: boolean;
+  isMutating?: boolean;
+  aiConfigStatus?: AIConfigStatus;
+  onAnalyze?: (gist: Gist) => void | Promise<void>;
+  onEdit?: (gist: Gist) => void;
+  onUnstar?: (gist: Gist) => void | Promise<void>;
+  onDelete?: (gist: Gist) => void | Promise<void>;
 }
 
 interface HighlightedCodeProps {
@@ -148,7 +158,19 @@ const HighlightedCode: React.FC<HighlightedCodeProps> = ({ file, fetchRaw, onCon
   );
 };
 
-export const GistDetailModal: React.FC<GistDetailModalProps> = ({ gist, isOpen, onClose }) => {
+export const GistDetailModal: React.FC<GistDetailModalProps> = ({
+  gist,
+  isOpen,
+  onClose,
+  isMine = false,
+  isAnalyzing = false,
+  isMutating = false,
+  aiConfigStatus,
+  onAnalyze,
+  onEdit,
+  onUnstar,
+  onDelete,
+}) => {
   const updateGist = useAppStore(state => state.updateGist);
   const language = useAppStore(state => state.language);
   const { fetchGistFileRaw } = useGistActions();
@@ -238,6 +260,70 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({ gist, isOpen, 
             <span>{gist.public ? t('gistDetailModal.public') : t('gistDetailModal.secret')}</span>
           </div>
           <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+            {onAnalyze && (
+              aiConfigStatus && !aiConfigStatus.isConfigured ? (
+                <AISetupPopover reason={aiConfigStatus.reason} align="end">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="gap-1.5 text-secondary hover:text-foreground"
+                  >
+                    <Bot className="size-3.5" aria-hidden="true" />
+                    <span>{t('gistCard.ai-analyze')}</span>
+                    <AISetupIndicatorDot />
+                  </Button>
+                </AISetupPopover>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isAnalyzing}
+                  onClick={() => void onAnalyze(gist)}
+                  className="gap-1.5"
+                >
+                  {isAnalyzing
+                    ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+                    : <Bot className="size-3.5" aria-hidden="true" />}
+                  {t('gistCard.ai-analyze')}
+                </Button>
+              )
+            )}
+            {isMine && onEdit && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isMutating}
+                onClick={() => onEdit(gist)}
+                className="gap-1.5"
+              >
+                <PenLine className="size-3.5" aria-hidden="true" />
+                {t('gistCard.edit')}
+              </Button>
+            )}
+            {gist.starred && onUnstar && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isMutating}
+                onClick={() => void onUnstar(gist)}
+                className="gap-1.5 text-warning"
+              >
+                <StarOff className="size-3.5" aria-hidden="true" />
+                {t('gistCard.unstar')}
+              </Button>
+            )}
+            {isMine && onDelete && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isMutating}
+                onClick={() => void onDelete(gist)}
+                className="gap-1.5 text-destructive hover:bg-destructive-tint hover:text-destructive"
+              >
+                <Trash2 className="size-3.5" aria-hidden="true" />
+                {t('gistCard.delete')}
+              </Button>
+            )}
             <Button
               type="button"
               variant="outline"

@@ -47,7 +47,10 @@ vi.mock('./components/DebugModeIndicator', () => ({ DebugModeIndicator: () => nu
 vi.mock('./components/ListsPushIndicator', () => ({ ListsPushIndicator: () => null }));
 vi.mock('./components/PluginPageHost', () => ({ PluginPageHost: () => null }));
 vi.mock('./components/DeepLinkHost', () => ({ DeepLinkHost: () => null }));
-vi.mock('./components/SearchBar', () => ({ SearchBar: () => <div data-testid="mock-search-bar" /> }));
+vi.mock('./components/SearchBar', () => ({
+  SearchBar: () => <div data-testid="mock-search-bar" />,
+  RepositoriesHeaderActions: () => null,
+}));
 vi.mock('./components/CategorySidebar', () => ({ CategorySidebar: () => <aside data-testid="mock-sidebar" /> }));
 vi.mock('./components/RepositoryList', () => ({
   RepositoryList: ({ repositories, isPreSorted }: { repositories: Repository[]; isPreSorted?: boolean }) => (

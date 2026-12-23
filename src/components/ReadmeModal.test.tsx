@@ -271,18 +271,18 @@ describe('ReadmeModal multilingual README switching', () => {
     const onClose = vi.fn();
 
     const { rerender } = render(
-      <KeepAliveViewActiveContext.Provider value={true}>
+      <KeepAliveViewActiveContext value={true}>
         <ReadmeModal isOpen onClose={onClose} repository={mockRepository} />
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
 
     expect(await screen.findByText('Default README content')).toBeInTheDocument();
     expect(mockStoreState.setReadmeModalOpen).toHaveBeenLastCalledWith(true);
 
     rerender(
-      <KeepAliveViewActiveContext.Provider value={false}>
+      <KeepAliveViewActiveContext value={false}>
         <ReadmeModal isOpen onClose={onClose} repository={mockRepository} />
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -290,12 +290,58 @@ describe('ReadmeModal multilingual README switching', () => {
     expect(onClose).not.toHaveBeenCalled();
 
     rerender(
-      <KeepAliveViewActiveContext.Provider value={true}>
+      <KeepAliveViewActiveContext value={true}>
         <ReadmeModal isOpen onClose={onClose} repository={mockRepository} />
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
 
     expect(await screen.findByText('Default README content')).toBeInTheDocument();
     expect(mockStoreState.setReadmeModalOpen).toHaveBeenLastCalledWith(true);
+  });
+
+  it('renders optional workspaceActions bar when provided and omits it for read-only callers', async () => {
+    const user = userEvent.setup();
+    const onAnalyze = vi.fn();
+    const onEdit = vi.fn();
+    const onReleases = vi.fn();
+    const onAsk = vi.fn();
+    const onUnstar = vi.fn();
+
+    const { rerender } = render(<ReadmeModal isOpen onClose={vi.fn()} repository={mockRepository} />);
+    await screen.findByText('Default README content');
+    expect(screen.queryByRole('button', { name: '编辑' })).not.toBeInTheDocument();
+
+    rerender(
+      <ReadmeModal
+        isOpen
+        onClose={vi.fn()}
+        repository={mockRepository}
+        workspaceActions={{
+          onAnalyze,
+          onEdit,
+          onViewReleases: onReleases,
+          onAskAI: onAsk,
+          onUnstar,
+          isAnalyzing: false,
+          isUnstarring: false,
+          isArchived: false,
+        }}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'AI 分析' }));
+    expect(onAnalyze).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: '编辑' }));
+    expect(onEdit).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: 'Releases' }));
+    expect(onReleases).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: '问 AI' }));
+    expect(onAsk).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: '已 Star' }));
+    expect(onUnstar).toHaveBeenCalledTimes(1);
   });
 });

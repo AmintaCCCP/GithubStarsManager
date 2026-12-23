@@ -250,4 +250,59 @@ describe('useBackupActions', () => {
       await Promise.all([r1, r2, b1, b2]);
     });
   });
+
+  it('passes structured backup payload to uploadFile without pretty-printing and preserves secret redaction', async () => {
+    mocks.uploadFile.mockResolvedValue(true);
+    const stringifySpy = vi.spyOn(JSON, 'stringify');
+    useAppStore.setState({
+      aiConfigs: [{
+        id: 'ai-1',
+        name: 'OpenAI',
+        apiType: 'openai',
+        baseUrl: 'https://api.openai.com/v1',
+        apiKey: 'sk-live-secret',
+        model: 'gpt-4o-mini',
+        isActive: true,
+      }],
+      webdavConfigs: [activeWebDAV],
+      activeWebDAVConfig: 'dav-1',
+      proxyConfig: {
+        enabled: true,
+        type: 'http',
+        host: '127.0.0.1',
+        port: 7890,
+        username: 'proxy-user',
+        password: 'proxy-password',
+      },
+      rpcDownloadConfig: {
+        ...useAppStore.getState().rpcDownloadConfig,
+        enabled: true,
+        secret: 'rpc-secret-token',
+      },
+      backendApiSecret: 'backend-secret-token',
+      includeKeysInBackup: false,
+    });
+
+    try {
+      const { result } = renderHook(() => useBackupActions());
+      await act(async () => {
+        await result.current.backup();
+      });
+
+      expect(mocks.uploadFile).toHaveBeenCalledTimes(1);
+      const uploadedPayload = mocks.uploadFile.mock.calls[0][1] as Record<string, unknown>;
+      // Must not pretty-print with indentation before upload
+      expect(typeof uploadedPayload).toBe('object');
+      expect(stringifySpy).not.toHaveBeenCalledWith(expect.anything(), null, 2);
+
+      // Secret redaction rules remain intact
+      expect((uploadedPayload.aiConfigs as Array<{ apiKey: string }>)[0].apiKey).toBe('***');
+      expect((uploadedPayload.webdavConfigs as Array<{ password: string }>)[0].password).toBe('***');
+      expect((uploadedPayload.proxyConfig as { password: string }).password).toBe('***');
+      expect((uploadedPayload.rpcDownloadConfig as { secret: string }).secret).toBe('***');
+      expect(uploadedPayload.backendApiSecret).toBe('***');
+    } finally {
+      stringifySpy.mockRestore();
+    }
+  });
 });
