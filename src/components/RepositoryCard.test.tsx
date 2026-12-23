@@ -359,6 +359,26 @@ describe('RepositoryCard view modes', () => {
     await waitFor(() => expect(screen.queryByRole('menuitem', { name: '查找同类仓库' })).not.toBeInTheDocument());
   });
 
+  it('keeps list-only similar search out of grid mode while sharing menu dismissal on card whitespace', async () => {
+    const user = userEvent.setup();
+    const { container } = renderRepositoryCard('grid');
+    const card = container.firstElementChild as HTMLElement;
+
+    expect(screen.getByTestId('grid-action-row')).toBeInTheDocument();
+    expect(screen.queryByTestId('list-action-row')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '更多仓库操作' }));
+    expect(screen.getByRole('menuitem', { name: '取消 Star' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: '查找同类仓库' })).not.toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.pointerDown(card);
+      fireEvent.click(card);
+    });
+    await waitFor(() => expect(screen.queryByRole('menuitem', { name: '取消 Star' })).not.toBeInTheDocument());
+    expect(screen.queryByTestId('readme-modal')).not.toBeInTheDocument();
+  });
+
 
   it('does not let the card keyboard handler intercept list menu or direct edit activation', async () => {
     const user = userEvent.setup();

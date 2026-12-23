@@ -24,7 +24,7 @@ import {
   FolderOpen,
   Info,
   TriangleAlert,
-  MoreHorizontal,
+  Ellipsis,
   EyeOff,
 } from 'lucide-react';
 import { Modal } from './Modal';
@@ -595,7 +595,7 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
                     className="size-6 rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground"
                     aria-label={`${t('repositoryEditModal.description')} ${t('repositoryEditModal.more-options')}`}
                   >
-                    <MoreHorizontal className="size-3.5" />
+                    <Ellipsis className="size-3.5" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
@@ -799,7 +799,7 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
                     className="size-6 rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground"
                     aria-label={`${t('repositoryEditModal.tags')} ${t('repositoryEditModal.more-options')}`}
                   >
-                    <MoreHorizontal className="size-3.5" />
+                    <Ellipsis className="size-3.5" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">

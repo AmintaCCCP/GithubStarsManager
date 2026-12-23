@@ -1546,6 +1546,43 @@ export const ReleaseTimeline: React.FC = () => {
     );
   }
 
+  const renderReleaseCard = ({
+    release,
+    displayLinks,
+    allLinks,
+    assetBadges,
+  }: (typeof filteredReleases)[number]) => {
+    const isUnread = isReleaseUnread(release.id);
+    const isAssetsExpanded = expandedAssets.has(release.id);
+    const isReleaseNotesExpanded = expandedReleaseNotes.has(release.id);
+    const isFullContent = fullContentReleases.has(release.id);
+    const truncatedBody = releasesTruncatedBody.get(release.id) || release.body || '';
+
+    return (
+      <ReleaseCard
+        key={release.id}
+        release={release}
+        downloadLinks={displayLinks}
+        allDownloadLinks={allLinks}
+        assetBadges={assetBadges}
+        currentPlatform={device.platform ?? undefined}
+        isUnread={isUnread}
+        isAssetsExpanded={isAssetsExpanded}
+        isReleaseNotesExpanded={isReleaseNotesExpanded}
+        isFullContent={isFullContent}
+        truncatedBody={truncatedBody}
+        onToggleAssets={toggleAssets}
+        onToggleReleaseNotes={toggleReleaseNotes}
+        onToggleFullContent={toggleFullContent}
+        onUnsubscribe={handleUnsubscribeRelease}
+        onMarkAsRead={markReleaseAsRead}
+        onMarkAssetAsRead={markAssetAsRead}
+        language={language}
+        formatFileSize={formatFileSize}
+      />
+    );
+  };
+
   return (
     <>
       <div className="route-workspace">
@@ -1699,37 +1736,7 @@ export const ReleaseTimeline: React.FC = () => {
           </div>
         ) : viewMode === 'timeline' ? (
           // 按日期排序视图
-          paginatedReleases.map(({ release, displayLinks, allLinks, assetBadges }) => {
-            const isUnread = isReleaseUnread(release.id);
-            const isAssetsExpanded = expandedAssets.has(release.id);
-            const isReleaseNotesExpanded = expandedReleaseNotes.has(release.id);
-            const isFullContent = fullContentReleases.has(release.id);
-            const truncatedBody = releasesTruncatedBody.get(release.id) || release.body || '';
-
-            return (
-              <ReleaseCard
-                key={release.id}
-                release={release}
-                downloadLinks={displayLinks}
-                allDownloadLinks={allLinks}
-                assetBadges={assetBadges}
-                currentPlatform={device.platform ?? undefined}
-                isUnread={isUnread}
-                isAssetsExpanded={isAssetsExpanded}
-                isReleaseNotesExpanded={isReleaseNotesExpanded}
-                isFullContent={isFullContent}
-                truncatedBody={truncatedBody}
-                onToggleAssets={toggleAssets}
-                onToggleReleaseNotes={toggleReleaseNotes}
-                onToggleFullContent={toggleFullContent}
-                onUnsubscribe={handleUnsubscribeRelease}
-                onMarkAsRead={markReleaseAsRead}
-                onMarkAssetAsRead={markAssetAsRead}
-                language={language}
-                formatFileSize={formatFileSize}
-              />
-            );
-          })
+          paginatedReleases.map(renderReleaseCard)
         ) : (
           // 仓库分类视图
           paginatedRepositoryGroups.map(({ repository, releases, latestRelease, latestUpdatedRelease }) => {
@@ -1806,37 +1813,7 @@ export const ReleaseTimeline: React.FC = () => {
                   {isExpanded && (
                     <div className="border-t border-subtle bg-sunken/60">
                       <div className="p-2 space-y-2">
-                        {releases.map(({ release, displayLinks, allLinks, assetBadges }) => {
-                          const isUnread = isReleaseUnread(release.id);
-                          const isAssetsExpanded = expandedAssets.has(release.id);
-                          const isReleaseNotesExpanded = expandedReleaseNotes.has(release.id);
-                          const isFullContent = fullContentReleases.has(release.id);
-                          const truncatedBody = releasesTruncatedBody.get(release.id) || release.body || '';
-
-                          return (
-                            <ReleaseCard
-                              key={release.id}
-                              release={release}
-                              downloadLinks={displayLinks}
-                              allDownloadLinks={allLinks}
-                              assetBadges={assetBadges}
-                              currentPlatform={device.platform ?? undefined}
-                              isUnread={isUnread}
-                              isAssetsExpanded={isAssetsExpanded}
-                              isReleaseNotesExpanded={isReleaseNotesExpanded}
-                              isFullContent={isFullContent}
-                              truncatedBody={truncatedBody}
-                              onToggleAssets={toggleAssets}
-                              onToggleReleaseNotes={toggleReleaseNotes}
-                              onToggleFullContent={toggleFullContent}
-                              onUnsubscribe={handleUnsubscribeRelease}
-                              onMarkAsRead={markReleaseAsRead}
-                              onMarkAssetAsRead={markAssetAsRead}
-                              language={language}
-                              formatFileSize={formatFileSize}
-                            />
-                          );
-                        })}
+                        {releases.map(renderReleaseCard)}
                       </div>
                     </div>
                   )}

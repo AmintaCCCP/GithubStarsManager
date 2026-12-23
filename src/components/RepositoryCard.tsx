@@ -1347,6 +1347,59 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
     return `${baseClasses} ${selectedClasses} ${exitingClasses}`.trim();
   }, [isSelected, isExitingSelection, viewMode]);
 
+  const sharedOverflowActionRowProps: Omit<
+    OverflowActionRowProps,
+    | 'testId'
+    | 'className'
+    | 'menuAlign'
+    | 'vectorSearchAvailable'
+    | 'isFindingSimilar'
+    | 'onFindSimilar'
+    | 'persistFindSimilarInMenu'
+  > = {
+    actionRowRef: overflowActionRowRef,
+    visibleActionCount: visibleOverflowActionCount,
+    primaryActionCount: primaryOverflowActionCount,
+    actionPreferences,
+    selectionMode,
+    onAskRepository,
+    repository,
+    language,
+    docsUrl,
+    githubUrl: repository.html_url,
+    aiButtonTitle,
+    isAnalyzing,
+    isSubscribed,
+    isStarredSubscribed,
+    isStarredSourceEnabled,
+    activeReleaseSources,
+    externalReleaseSources,
+    unstarring,
+    isArchived,
+    pluginActions: pluginActions.actions,
+    pluginActionRunsRef,
+    runningPluginActionIds,
+    setRunningPluginActionIds,
+    isActionsMenuOpen,
+    onActionsMenuOpenChange: setIsActionsMenuOpen,
+    onAnalyze: handleAIAnalyze,
+    aiConfigStatus,
+    onAsk: onAskRepository ? () => onAskRepository(repository) : undefined,
+    onToggleReleaseSubscription: toggleReleaseSubscription,
+    onEdit: () => setEditModalOpen(true),
+    editButtonTitle: displayContent.isCustomized
+      ? t('repositoryCard.customized-edit-repository-info')
+      : t('repositoryCard.edit-repository-info'),
+    onViewReleases: () => setReleaseSheetOpen(true),
+    onUnstar: handleUnstar,
+    onMenuPointerDownOutside: (target) => {
+      if (cardRef.current?.contains(target)) {
+        menuDismissedByPointerDownRef.current = true;
+      }
+    },
+    t,
+  };
+
   return (
     <div
       ref={cardRef}
@@ -1411,52 +1464,14 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
             )}
             {!selectionMode ? (
               <OverflowActionRow
-                actionRowRef={overflowActionRowRef}
+                {...sharedOverflowActionRowProps}
                 testId="list-action-row"
                 className="app-repository-actions flex min-w-0 flex-1 items-center justify-end gap-0.5 overflow-hidden opacity-100"
-                visibleActionCount={visibleOverflowActionCount}
-                primaryActionCount={primaryOverflowActionCount}
-                actionPreferences={actionPreferences}
-                selectionMode={selectionMode}
-                onAskRepository={onAskRepository}
-                repository={repository}
-                language={language}
-                docsUrl={docsUrl}
-                githubUrl={repository.html_url}
-                aiButtonTitle={aiButtonTitle}
-                isAnalyzing={isAnalyzing}
-                isSubscribed={isSubscribed}
-                isStarredSubscribed={isStarredSubscribed}
-                isStarredSourceEnabled={isStarredSourceEnabled}
-                activeReleaseSources={activeReleaseSources}
-                externalReleaseSources={externalReleaseSources}
-                unstarring={unstarring}
-                isArchived={isArchived}
+                menuAlign="end"
                 vectorSearchAvailable={vectorSearchAvailable}
                 isFindingSimilar={isFindingSimilar}
                 onFindSimilar={handleFindSimilar}
                 persistFindSimilarInMenu
-                pluginActions={pluginActions.actions}
-                pluginActionRunsRef={pluginActionRunsRef}
-                runningPluginActionIds={runningPluginActionIds}
-                setRunningPluginActionIds={setRunningPluginActionIds}
-                isActionsMenuOpen={isActionsMenuOpen}
-                onActionsMenuOpenChange={setIsActionsMenuOpen}
-                onAnalyze={handleAIAnalyze}
-                aiConfigStatus={aiConfigStatus}
-                onAsk={onAskRepository ? () => onAskRepository(repository) : undefined}
-                onToggleReleaseSubscription={toggleReleaseSubscription}
-                onEdit={() => setEditModalOpen(true)}
-                editButtonTitle={displayContent.isCustomized ? t('repositoryCard.customized-edit-repository-info') : t('repositoryCard.edit-repository-info')}
-                onViewReleases={() => setReleaseSheetOpen(true)}
-                onUnstar={handleUnstar}
-                menuAlign="end"
-                onMenuPointerDownOutside={(target) => {
-                  if (cardRef.current?.contains(target)) {
-                    menuDismissedByPointerDownRef.current = true;
-                  }
-                }}
-                t={t}
               />
             ) : null}
           </div>
@@ -1519,48 +1534,10 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
 
       {viewMode === 'grid' && !selectionMode && (
         <OverflowActionRow
-          actionRowRef={overflowActionRowRef}
+          {...sharedOverflowActionRowProps}
           testId="grid-action-row"
           className="app-repository-actions flex w-full items-center justify-start gap-0.5 overflow-hidden opacity-100"
-          visibleActionCount={visibleOverflowActionCount}
-          primaryActionCount={primaryOverflowActionCount}
-          actionPreferences={actionPreferences}
-          selectionMode={selectionMode}
-          onAskRepository={onAskRepository}
-          repository={repository}
-          language={language}
-          docsUrl={docsUrl}
-          githubUrl={repository.html_url}
-          aiButtonTitle={aiButtonTitle}
-          isAnalyzing={isAnalyzing}
-          isSubscribed={isSubscribed}
-          isStarredSubscribed={isStarredSubscribed}
-          isStarredSourceEnabled={isStarredSourceEnabled}
-          activeReleaseSources={activeReleaseSources}
-          externalReleaseSources={externalReleaseSources}
-          unstarring={unstarring}
-          isArchived={isArchived}
-          pluginActions={pluginActions.actions}
-          pluginActionRunsRef={pluginActionRunsRef}
-          runningPluginActionIds={runningPluginActionIds}
-          setRunningPluginActionIds={setRunningPluginActionIds}
-          isActionsMenuOpen={isActionsMenuOpen}
-          onActionsMenuOpenChange={setIsActionsMenuOpen}
-          onAnalyze={handleAIAnalyze}
-          aiConfigStatus={aiConfigStatus}
-          onAsk={onAskRepository ? () => onAskRepository(repository) : undefined}
-          onToggleReleaseSubscription={toggleReleaseSubscription}
-          onEdit={() => setEditModalOpen(true)}
-          editButtonTitle={displayContent.isCustomized ? t('repositoryCard.customized-edit-repository-info') : t('repositoryCard.edit-repository-info')}
-          onViewReleases={() => setReleaseSheetOpen(true)}
-          onUnstar={handleUnstar}
           menuAlign="start"
-          onMenuPointerDownOutside={(target) => {
-            if (cardRef.current?.contains(target)) {
-              menuDismissedByPointerDownRef.current = true;
-            }
-          }}
-          t={t}
         />
       )}
 

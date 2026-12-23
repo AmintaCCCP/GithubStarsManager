@@ -9,7 +9,7 @@ import { Input } from './ui/input';
 import { Button } from './ui/button';
 import { Checkbox } from './ui/checkbox';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, Plus, Trash2 } from 'lucide-react';
+import { CircleAlert, Plus, Trash2 } from 'lucide-react';
 import { Modal } from './Modal';
 import type { Gist } from '../types';
 import type { GistCreateInput, GistSubmitResult, GistUpdateInput } from '../features/gists/hooks/useGistActions';
@@ -271,7 +271,7 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({ gist, isOpen, 
       <div className="space-y-4">
         {submitError && (
           <Alert variant="destructive">
-            <AlertCircle className="size-4" aria-hidden="true" />
+            <CircleAlert className="size-4" aria-hidden="true" />
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <AlertTitle>
