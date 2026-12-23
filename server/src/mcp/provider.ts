@@ -7,6 +7,7 @@ import { redactUrl, sanitizeError } from '../services/logSanitizer.js';
 import {
   type McpRepository,
   type McpSearchFilters,
+  NO_LICENSE_SENTINEL,
   normalizeLicense,
   projectRepoForAgent,
   searchRepositories,
@@ -20,7 +21,7 @@ import {
   VECTOR_CANDIDATE_LIMIT,
 } from './discovery.js';
 import { buildRepoEvidence, type McpReleaseEvidence } from './evidence.js';
-import type { HealthReleaseInput } from './repoHealth.js';
+import { NO_RECENT_ACTIVITY_DAYS, type HealthReleaseInput } from './repoHealth.js';
 
 export function transformRepoRow(row: Record<string, unknown>): McpRepository {
   return {
@@ -275,6 +276,66 @@ export function listCategories(): Array<Record<string, unknown>> {
   }));
 }
 
+const MS_PER_DAY = 86_400_000;
+
+/**
+ * Mirrors normalizeLicense() in repoSearch.ts for SQLite TEXT columns:
+ * trims ASCII whitespace and maps NULL / empty / sentinel variants to NO_LICENSE_SENTINEL.
+ */
+const TRIMMED_LICENSE_SQL = "TRIM(COALESCE(license, ''), CHAR(9, 10, 11, 12, 13, 32))";
+const NORMALIZED_LICENSE_SQL = `CASE WHEN LOWER(${TRIMMED_LICENSE_SQL}) IN ('', 'noassertion', 'other', 'none', 'no-license') THEN '${NO_LICENSE_SENTINEL}' ELSE ${TRIMMED_LICENSE_SQL} END`;
+
+const RECENT_ACTIVITY_EPOCH_SQL = "COALESCE(unixepoch(pushed_at, 'subsec'), unixepoch(updated_at, 'subsec'))";
+
+const SEARCHABLE_TEXT_COLUMNS = [
+  'name',
+  'full_name',
+  'description',
+  'custom_description',
+  'language',
+  'ai_summary',
+  'custom_category',
+] as const;
+
+const SEARCHABLE_JSON_ARRAY_COLUMNS = [
+  'topics',
+  'ai_tags',
+  'ai_platforms',
+  'custom_tags',
+] as const;
+
+/**
+ * SQLite's LOWER() only folds ASCII letters (A-Z). A token is SQL-safe iff it
+ * contains no non-ASCII character whose lowercase differs from its uppercase
+ * (ASCII and uncased scripts like CJK are safe; accented Latin / Cyrillic /
+ * Greek / etc. fall back to in-memory performBasicTextSearch).
+ */
+function isSqlSafeQueryToken(token: string): boolean {
+  for (const ch of token) {
+    const codePoint = ch.codePointAt(0);
+    if (codePoint !== undefined && codePoint > 0x7f && ch.toLowerCase() !== ch.toUpperCase()) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function parseQueryTokens(query?: string): {
+  rawTokens: string[];
+  lowerTokens: string[];
+  allSqlSafe: boolean;
+} {
+  const trimmed = query?.trim() ?? '';
+  if (!trimmed) {
+    return { rawTokens: [], lowerTokens: [], allSqlSafe: true };
+  }
+  const rawTokens = trimmed.split(/\s+/).filter(Boolean);
+  const lowerTokens = trimmed.toLowerCase().split(/\s+/).filter(Boolean);
+  const allSqlSafe =
+    rawTokens.every(isSqlSafeQueryToken) && lowerTokens.every(isSqlSafeQueryToken);
+  return { rawTokens, lowerTokens, allSqlSafe };
+}
+
 function buildSearchReposWhereClause(filters: McpSearchFilters): {
   whereSql: string;
   params: unknown[];
@@ -295,6 +356,11 @@ function buildSearchReposWhereClause(filters: McpSearchFilters): {
       clauses.push(`language IN (${placeholders})`);
       params.push(...nonEmpty);
     }
+  }
+  if (filters.licenses?.length) {
+    const placeholders = filters.licenses.map(() => '?').join(', ');
+    clauses.push(`(${NORMALIZED_LICENSE_SQL}) IN (${placeholders})`);
+    params.push(...filters.licenses);
   }
   if (typeof filters.minStars === 'number' && !Number.isNaN(filters.minStars)) {
     clauses.push('COALESCE(stargazers_count, 0) >= ?');
@@ -333,6 +399,52 @@ function buildSearchReposWhereClause(filters: McpSearchFilters): {
         : 'COALESCE(category_locked, 0) = 0'
     );
   }
+  // Repository Health predicates (mirroring matchesRepoFilters & repoHealth.ts).
+  if (filters.healthArchived !== undefined) {
+    // The repositories table has no `archived` column, so isArchivedRepository()
+    // always returns undefined and strict equality against a boolean is always false.
+    clauses.push('1 = 0');
+  }
+  if (filters.healthRecentActivity !== undefined) {
+    const cutoffSeconds = (Date.now() - NO_RECENT_ACTIVITY_DAYS * MS_PER_DAY) / 1000;
+    if (filters.healthRecentActivity) {
+      clauses.push(`(${RECENT_ACTIVITY_EPOCH_SQL}) > ?`);
+      params.push(cutoffSeconds);
+    } else {
+      clauses.push(`(${RECENT_ACTIVITY_EPOCH_SQL} IS NULL OR (${RECENT_ACTIVITY_EPOCH_SQL}) <= ?)`);
+      params.push(cutoffSeconds);
+    }
+  }
+  if (filters.healthHasLicense !== undefined) {
+    clauses.push(
+      filters.healthHasLicense
+        ? `(${NORMALIZED_LICENSE_SQL}) != ?`
+        : `(${NORMALIZED_LICENSE_SQL}) = ?`
+    );
+    params.push(NO_LICENSE_SENTINEL);
+  }
+  const { rawTokens, lowerTokens } = parseQueryTokens(filters.query);
+  for (let i = 0; i < lowerTokens.length; i += 1) {
+    const token = lowerTokens[i];
+    const rawToken = rawTokens[i] ?? token;
+    if (!isSqlSafeQueryToken(rawToken) || !isSqlSafeQueryToken(token)) {
+      continue;
+    }
+    const tokenClauses: string[] = [];
+    for (const col of SEARCHABLE_TEXT_COLUMNS) {
+      tokenClauses.push(`INSTR(LOWER(COALESCE(${col}, '')), ?) > 0`);
+      params.push(token);
+    }
+    tokenClauses.push(`INSTR(LOWER(${NORMALIZED_LICENSE_SQL}), ?) > 0`);
+    params.push(token);
+    for (const col of SEARCHABLE_JSON_ARRAY_COLUMNS) {
+      tokenClauses.push(
+        `((INSTR(LOWER(COALESCE(${col}, '')), ?) > 0 OR INSTR(COALESCE(${col}, ''), '\\') > 0) AND CASE WHEN json_valid(${col}) THEN (json_type(${col}) = 'array' AND EXISTS (SELECT 1 FROM json_each(${col}) WHERE INSTR(LOWER(CAST(value AS TEXT)), ?) > 0)) ELSE 0 END)`
+      );
+      params.push(token, token);
+    }
+    clauses.push(`(${tokenClauses.join(' OR ')})`);
+  }
 
   return {
     whereSql: clauses.length > 0 ? ` WHERE ${clauses.join(' AND ')}` : '',
@@ -341,13 +453,9 @@ function buildSearchReposWhereClause(filters: McpSearchFilters): {
 }
 
 function canUseSqlPaginationFastPath(filters: McpSearchFilters): boolean {
-  if (filters.query?.trim()) return false;
   if (filters.tags?.length) return false;
   if (filters.platforms?.length) return false;
-  if (filters.licenses?.length) return false;
-  if (filters.healthArchived !== undefined) return false;
-  if (filters.healthRecentActivity !== undefined) return false;
-  if (filters.healthHasLicense !== undefined) return false;
+  if (!parseQueryTokens(filters.query).allSqlSafe) return false;
   return true;
 }
 

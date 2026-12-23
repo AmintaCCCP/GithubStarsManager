@@ -972,15 +972,40 @@ describe('MCP provider SQLite query pushdown', () => {
       expect(structured.count).toBeLessThanOrEqual(3);
       expect(structured.total).toBeGreaterThan(structured.count);
 
-      // 3) Non-SQL filters fall back to single-query + in-memory searchRepositories with exact parity
-      const fallbackCases = [
+      // 3) Pushed-down filters (SQL-safe query, licenses, health) use the 2-query SQL fast path with bounded rows read
+      const pushedFastPathCases = [
         { query: 'repo-1', limit: 5 },
-        { tags: ['vector'], limit: 5 },
-        { platforms: ['macos'], limit: 5 },
         { licenses: ['MIT'], limit: 5 },
         { healthArchived: false, limit: 5 },
+        { healthArchived: true, limit: 5 },
         { healthRecentActivity: true, limit: 5 },
+        { healthRecentActivity: false, limit: 5 },
         { healthHasLicense: true, limit: 5 },
+        { healthHasLicense: false, limit: 5 },
+      ];
+      for (const filters of pushedFastPathCases) {
+        resetQueries();
+        const result = provider.searchRepos(filters);
+        expect(queries).toHaveLength(2);
+        expect(queries[0]).toMatch(/SELECT COUNT\(\*\) AS total FROM repositories WHERE/i);
+        expect(queries[1]).toMatch(/ORDER BY .* LIMIT \? OFFSET \?/i);
+        expect(getRowsRead()).toBeLessThanOrEqual(5);
+        const baselineRaw = searchRepositories(allRepos, filters);
+        const baseline = {
+          total: baselineRaw.total,
+          count: baselineRaw.items.length,
+          offset: 0,
+          limit: 5,
+          items: baselineRaw.items.map((r) => projectRepoForAgent(r)),
+        };
+        expect(JSON.stringify(result)).toBe(JSON.stringify(baseline));
+      }
+
+      // 4) Non-SQL filters (tags, platforms, non-ASCII cased query) fall back to single-query + in-memory searchRepositories
+      const fallbackCases = [
+        { tags: ['vector'], limit: 5 },
+        { platforms: ['macos'], limit: 5 },
+        { query: 'Café', limit: 5 },
       ];
       for (const filters of fallbackCases) {
         resetQueries();
@@ -998,13 +1023,174 @@ describe('MCP provider SQLite query pushdown', () => {
         expect(JSON.stringify(result)).toBe(JSON.stringify(baseline));
       }
 
-      // 4) Fractional limit/offset are truncated before SQL binding and match the fallback path
+      // 5) Fractional limit/offset are truncated before SQL binding and match the fallback path
       expect(provider.searchRepos({ limit: 2.9, offset: 1.9 })).toEqual(
         provider.searchRepos({ limit: 2, offset: 1 })
       );
       expect(provider.searchRepos({ tags: ['vector'], limit: 2.9, offset: 1.9 })).toEqual(
         provider.searchRepos({ tags: ['vector'], limit: 2, offset: 1 })
       );
+    } finally {
+      db.close();
+    }
+  });
+
+  it('maintains byte-for-byte parity for license sentinels, timestamps, malformed JSON, special chars, and non-ASCII fallback', () => {
+    const { db, trackedDb, queries, getRowsRead, resetQueries } = createTrackedSqliteDb();
+    try {
+      const now = Date.now();
+      const recentIso = new Date(now - 30 * 86_400_000).toISOString();
+      const staleIso = new Date(now - 400 * 86_400_000).toISOString();
+
+      insertRepo(db, {
+        id: 1,
+        name: 'percent_100%[ok]',
+        full_name: 'acme/percent_100%[ok]',
+        description: `Special chars "quoted" and 'single' [brackets] 100%_match`,
+        license: '  MIT \t\n',
+        pushed_at: recentIso,
+        updated_at: staleIso,
+        topics: JSON.stringify(['sqlite-fast', '中文标签']),
+        ai_tags: JSON.stringify(['vector']),
+        ai_platforms: JSON.stringify(['linux']),
+        custom_tags: JSON.stringify(['starred-core']),
+      });
+      insertRepo(db, {
+        id: 2,
+        name: 'sentinel-other',
+        full_name: 'acme/sentinel-other',
+        description: 'Has whitespace-padded sentinel license and malformed JSON arrays',
+        license: '  Other \r\n',
+        pushed_at: 'not-a-valid-date',
+        updated_at: recentIso,
+        topics: '{malformed-json',
+        ai_tags: '{"not":"an-array"}',
+        ai_platforms: 'null',
+        custom_tags: '42',
+      });
+      insertRepo(db, {
+        id: 3,
+        name: 'sentinel-no-license',
+        full_name: 'acme/sentinel-no-license',
+        description: 'Stale repo with no-license sentinel and CAFÉ notes',
+        license: ' no-license ',
+        pushed_at: staleIso,
+        updated_at: staleIso,
+        topics: JSON.stringify(['legacy']),
+        ai_tags: JSON.stringify([]),
+        ai_platforms: JSON.stringify(['macos']),
+        custom_tags: JSON.stringify([]),
+      });
+      insertRepo(db, {
+        id: 4,
+        name: 'null-timestamps',
+        full_name: 'acme/null-timestamps',
+        description: 'Repo with null/empty timestamps and Über / Straße text',
+        license: 'None',
+        pushed_at: null,
+        updated_at: '',
+        topics: JSON.stringify(['unicode-case']),
+        ai_tags: JSON.stringify(['ÜBER']),
+        ai_platforms: JSON.stringify(['windows']),
+        custom_tags: JSON.stringify([]),
+      });
+      insertRepo(db, {
+        id: 5,
+        name: 'apache-repo',
+        full_name: 'acme/apache-repo',
+        description: 'Recent repo via updated_at with Apache-2.0',
+        custom_description: '中文描述搜索测试',
+        license: '\tApache-2.0 ',
+        pushed_at: '',
+        updated_at: recentIso,
+        topics: JSON.stringify(['http']),
+        ai_tags: JSON.stringify(['backend']),
+        ai_platforms: JSON.stringify(['docker']),
+        custom_tags: JSON.stringify(['prod']),
+      });
+      getDbMock.mockReturnValue(trackedDb);
+
+      const allRepos = provider.loadAllRepositories();
+
+      const sqlFastPathCases = [
+        // License normalization & sentinels
+        { licenses: ['MIT'] },
+        { licenses: ['Apache-2.0'] },
+        { licenses: ['__NO_LICENSE__'] },
+        { licenses: ['MIT', '__NO_LICENSE__'] },
+        { healthHasLicense: true },
+        { healthHasLicense: false },
+        // healthArchived always 0 rows on fast path
+        { healthArchived: true },
+        { healthArchived: false },
+        // healthRecentActivity (pushed_at, invalid pushed_at -> updated_at fallback, stale, null/empty)
+        { healthRecentActivity: true },
+        { healthRecentActivity: false },
+        // SQLite LIKE-special characters and quotes (handled safely via INSTR)
+        { query: '100%_' },
+        { query: '[ok]' },
+        { query: `"quoted" 'single'` },
+        { query: '[brackets]' },
+        // JSON array column search + malformed JSON resilience
+        { query: 'sqlite-fast' },
+        { query: 'starred-core' },
+        { query: 'docker' },
+        { query: 'malformed-json' },
+        // Normalized license searchable via query
+        { query: '__no_license__' },
+        { query: 'apache-2.0' },
+        // Uncased Unicode (CJK) stays on SQL fast path
+        { query: '中文描述' },
+        { query: '中文标签' },
+        // Combined query + license + health
+        { query: 'recent apache-2.0', licenses: ['Apache-2.0'], healthRecentActivity: true, healthHasLicense: true },
+      ];
+
+      for (const filters of sqlFastPathCases) {
+        resetQueries();
+        const pushed = provider.searchRepos({ ...filters, limit: 10, offset: 0 });
+        expect(queries).toHaveLength(2);
+        expect(queries[0]).toMatch(/SELECT COUNT\(\*\) AS total FROM repositories WHERE/i);
+        expect(queries[1]).toMatch(/ORDER BY .* LIMIT \? OFFSET \?/i);
+        expect(getRowsRead()).toBeLessThanOrEqual(10);
+
+        const baselineRaw = searchRepositories(allRepos, { ...filters, limit: 10, offset: 0 });
+        const baseline = {
+          total: baselineRaw.total,
+          count: baselineRaw.items.length,
+          offset: 0,
+          limit: 10,
+          items: baselineRaw.items.map((r) => projectRepoForAgent(r)),
+        };
+        expect(JSON.stringify(pushed)).toBe(JSON.stringify(baseline));
+      }
+
+      // Non-ASCII cased queries must fall back to in-memory performBasicTextSearch for exact Unicode folding
+      const unicodeFallbackCases = [
+        { query: 'café' },
+        { query: 'CAFÉ' },
+        { query: 'über' },
+        { query: 'straße' },
+        { query: 'café stale' },
+      ];
+
+      for (const filters of unicodeFallbackCases) {
+        resetQueries();
+        const result = provider.searchRepos({ ...filters, limit: 10, offset: 0 });
+        expect(queries).toHaveLength(1);
+        expect(queries[0]).not.toMatch(/OFFSET/i);
+
+        const baselineRaw = searchRepositories(allRepos, { ...filters, limit: 10, offset: 0 });
+        const baseline = {
+          total: baselineRaw.total,
+          count: baselineRaw.items.length,
+          offset: 0,
+          limit: 10,
+          items: baselineRaw.items.map((r) => projectRepoForAgent(r)),
+        };
+        expect(result.total).toBeGreaterThan(0);
+        expect(JSON.stringify(result)).toBe(JSON.stringify(baseline));
+      }
     } finally {
       db.close();
     }
