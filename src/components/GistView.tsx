@@ -34,6 +34,7 @@ import {
 import { GistCard } from './GistCard';
 import { GistDetailModal } from './GistDetailModal';
 import { GistEditorModal } from './GistEditorModal';
+import { AIAnalysisInlineProgressBar } from './AIAnalysisInlineProgressBar';
 import { useGistActions, type GistCreateInput, type GistUpdateInput } from '../features/gists/hooks/useGistActions';
 import { useAIConfigStatus } from '../hooks/useAIConfigStatus';
 import { AISetupIndicatorDot, AISetupPopover } from './AISetupPopover';
@@ -45,6 +46,7 @@ import { ContextSidebarBody } from './ContextSidebarBody';
 import { useSafeWindowVirtualizer } from '../hooks/useSafeWindowVirtualizer';
 import { useViewportMetrics } from '../hooks/useViewportMetrics';
 import { useSearchShortcuts } from '../hooks/useSearchShortcuts';
+import { useKeepAliveViewActive } from '../hooks/useKeepAliveViewActive';
 
 const ESTIMATED_GIST_ROW_HEIGHT = 128;
 const GIST_LIST_OVERSCAN = 4;
@@ -74,13 +76,18 @@ export const GistView: React.FC = () => {
     isRefreshing,
     isSearching,
     isAnalyzingAll,
+    isAnalysisPaused = false,
     analysisProgress = { current: 0, total: 0 },
+    togglePauseAnalysis,
     requestStopAnalysis,
     isMutating,
     refreshGists,
+    cancelRefreshGists,
     aiSearch: runAiSearch,
     analyzeVisibleGists,
     fetchGistDetail,
+    fetchGistForEdit,
+    fetchGistFileRaw,
     submitGist,
     analyzeOne,
     unstarGist,
@@ -88,6 +95,7 @@ export const GistView: React.FC = () => {
     isAnalyzingGist,
     aiConfigStatus: hookAIConfigStatus,
   } = useGistActions();
+  const isViewActive = useKeepAliveViewActive();
   const fallbackAIConfigStatus = useAIConfigStatus();
   const aiConfigStatus = hookAIConfigStatus ?? fallbackAIConfigStatus;
   const { viewportWidth } = useViewportMetrics();
@@ -199,11 +207,24 @@ export const GistView: React.FC = () => {
   };
 
   useLayoutEffect(() => {
+    if (!isViewActive) return;
     const node = listContainerRef.current;
     if (!node) return;
     const nextMargin = Math.max(0, Math.round(node.getBoundingClientRect().top + window.scrollY));
     setScrollMargin((prev) => (prev === nextMargin ? prev : nextMargin));
-  }, [viewportWidth, gistSearchResults.length]);
+  }, [isViewActive, viewportWidth, gistSearchResults.length]);
+
+  const resolvedDetailGist = useMemo(() => {
+    if (!detailGist) return null;
+    const latestFromStore =
+      gists.find((item) => item.id === detailGist.id)
+      || starredGists.find((item) => item.id === detailGist.id);
+    if (!latestFromStore) return detailGist;
+    return {
+      ...latestFromStore,
+      files: Object.keys(detailGist.files || {}).length > 0 ? detailGist.files : latestFromStore.files,
+    };
+  }, [detailGist, gists, starredGists]);
 
   const estimateGistSize = useCallback(() => ESTIMATED_GIST_ROW_HEIGHT, []);
   const getGistItemKey = useCallback(
@@ -442,38 +463,14 @@ export const GistView: React.FC = () => {
                   </AISetupPopover>
                 )}
                 {isAnalyzingAll && analysisProgress.total > 0 && (
-                  <div className="flex flex-wrap items-center gap-2 rounded-md border border-subtle bg-sunken px-2.5 py-1">
-                    <div
-                      role="progressbar"
-                      aria-label={`${t('gistView.ai-analyze')} ${analysisProgress.current}/${analysisProgress.total}`}
-                      aria-valuenow={analysisProgress.current}
-                      aria-valuemin={0}
-                      aria-valuemax={analysisProgress.total}
-                      className="h-1.5 w-20 overflow-hidden rounded-full bg-fill-hover sm:w-28"
-                    >
-                      <div
-                        className="h-full rounded-full bg-accent-solid transition-[width] duration-300"
-                        style={{
-                          width: `${Math.min(100, Math.round((analysisProgress.current / analysisProgress.total) * 100))}%`,
-                        }}
-                      />
-                    </div>
-                    <span className="text-label-sm text-secondary tabular-nums">
-                      {analysisProgress.current}/{analysisProgress.total} · {Math.min(100, Math.round((analysisProgress.current / analysisProgress.total) * 100))}%
-                    </span>
-                    <Button
-                      type="button"
-                      variant="danger"
-                      size="sm"
-                      onClick={() => requestStopAnalysis?.()}
-                      className="h-control-sm rounded-sm px-2 text-label-sm"
-                    >
-                      {t('repositories:repositoryList.stop')}
-                    </Button>
-                    <span className="text-label-sm text-tertiary">
-                      {t('repositories:repositoryList.foreground-keep-tab-open-hint')}
-                    </span>
-                  </div>
+                  <AIAnalysisInlineProgressBar
+                    current={analysisProgress.current}
+                    total={analysisProgress.total}
+                    isPaused={isAnalysisPaused}
+                    onTogglePause={() => togglePauseAnalysis?.()}
+                    onStop={() => requestStopAnalysis?.()}
+                    ariaLabel={`${t('gistView.ai-analyze')} ${analysisProgress.current}/${analysisProgress.total}`}
+                  />
                 )}
                 <Button
                   type="button"
@@ -485,6 +482,17 @@ export const GistView: React.FC = () => {
                   <RefreshCw className={`size-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
                   {t('gistView.sync')}
                 </Button>
+                {isRefreshing && cancelRefreshGists && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={cancelRefreshGists}
+                    className="gap-1.5"
+                  >
+                    <X className="size-3.5" aria-hidden="true" />
+                    {t('common:githubStatus.cancel')}
+                  </Button>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -648,12 +656,32 @@ export const GistView: React.FC = () => {
         )}
       </section>
 
-      <GistDetailModal gist={detailGist} isOpen={isDetailOpen} onClose={() => setIsDetailOpen(false)} />
+      <GistDetailModal
+        gist={resolvedDetailGist}
+        isOpen={isDetailOpen}
+        onClose={() => setIsDetailOpen(false)}
+        isMine={Boolean(resolvedDetailGist && resolvedDetailGist.owner?.login === user?.login)}
+        isAnalyzing={resolvedDetailGist ? isAnalyzingGist(resolvedDetailGist.id) : false}
+        isMutating={isMutating}
+        aiConfigStatus={aiConfigStatus}
+        onAnalyze={analyzeOne}
+        onEdit={(target) => {
+          setIsDetailOpen(false);
+          handleEditGist(target);
+        }}
+        onUnstar={(target) => unstarGist(target, handleUnstarredGist)}
+        onDelete={(target) => deleteGist(target, () => {
+          setIsDetailOpen(false);
+          setDetailGist(null);
+        })}
+      />
       <GistEditorModal
         gist={editingGist}
         isOpen={isEditorOpen}
         onClose={() => setIsEditorOpen(false)}
         onSubmit={handleSubmitGist}
+        loadGistDetail={fetchGistForEdit}
+        fetchGistFileRaw={fetchGistFileRaw}
       />
     </div>
   );

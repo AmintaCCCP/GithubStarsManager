@@ -46,5 +46,19 @@
     "description-incomplete": "Des champs requis manquent pour votre fournisseur IA actif. Vérifiez le point de terminaison, la clé API et le modèle.",
     "not-now": "Pas maintenant",
     "setup-hint": "Configuration IA optionnelle — cliquer pour configurer"
+  },
+  "githubStatus": {
+    "source-stars": "dépôts favoris",
+    "source-gists": "Gists",
+    "source-releases": "versions",
+    "source-forks": "forks",
+    "source-general": "données GitHub",
+    "rate-limit-waiting": "Limite de débit de l’API GitHub atteinte lors de la synchronisation de {{source}} ({{remaining}} restantes). Attente de {{countdown}} avant de réessayer…",
+    "cancel-sync": "Annuler la synchronisation",
+    "cancel": "Annuler",
+    "token-expired-banner": "Votre jeton GitHub est invalide ou expiré (HTTP 401). Mettez à jour votre jeton dans les paramètres pour reprendre la synchronisation.",
+    "token-expired-toast": "Le jeton GitHub est invalide ou expiré. Veuillez le mettre à jour dans les paramètres.",
+    "rate-limit-exceeded-toast": "Limite de débit de l’API GitHub atteinte. Veuillez patienter un instant et réessayer.",
+    "update-token": "Mettre à jour le jeton"
   }
 }
