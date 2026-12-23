@@ -142,7 +142,11 @@
     "suggest-known-issues": "Какие известные проблемы следует учитывать?",
     "suggest-recent-changes": "Что изменилось в последнем релизе?",
     "undo": "Отменить",
-    "copy-question": "Копировать вопрос"
+    "copy-question": "Копировать вопрос",
+    "stopped": "Остановлено",
+    "activity-stopped": "Остановлено · {{files}} файлов · {{thoughts}} шагов · {{duration}}",
+    "stop-generation-first": "Сначала остановите генерацию",
+    "update-token": "Обновить токен"
   },
   "citationBadge": {
     "open-source-path-linestart": "Посмотреть источник {{path}}:{{lineStart}}",
@@ -156,7 +160,9 @@
     "configure-an-active-ai-service-first": "Сначала настройте действительную активную службу AI.",
     "new-conversation": "новый разговор",
     "generation-stopped": "Генерация остановлена.",
-    "answer-generation-failed-please-retry": "Не удалось создать ответ. Повторите попытку."
+    "answer-generation-failed-please-retry": "Не удалось создать ответ. Повторите попытку.",
+    "github-token-expired": "Срок действия токена GitHub истёк или он недействителен. Обновите его в общих настройках и повторите попытку.",
+    "github-rate-limit-exceeded": "При чтении файлов репозитория достигнут лимит запросов GitHub API. Подождите немного и повторите попытку."
   },
   "useRepositoryChatSessions": {
     "configure-a-github-token-before-starting-a-conve": "Сначала настройте токен GitHub.",

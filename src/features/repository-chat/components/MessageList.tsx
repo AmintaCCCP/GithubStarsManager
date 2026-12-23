@@ -1,9 +1,10 @@
 import React, { useCallback, useMemo } from 'react';
-import { Check, Copy, PenLine, LoaderCircle, RefreshCw, Sparkles, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { Check, CircleStop, Copy, PenLine, LoaderCircle, RefreshCw, Sparkles, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useT } from '../../../i18n/useT';
 import type { AppLanguage } from '../../../i18n/languages';
 import type { Repository } from '../../../types';
 import type { RepositoryChatMessage, RepositoryChatToolEvent, ToolEvidence } from '../../../types/repositoryChat';
+import type { RepositoryChatErrorKind } from '../hooks/useRepositoryChat';
 import MarkdownRenderer from '../../../components/MarkdownRenderer';
 import { postprocessCitationLayout } from '../../../utils/citationPostprocess';
 import { CitationBadge } from './CitationBadge';
@@ -25,6 +26,7 @@ interface AssistantBodyProps {
   language: AppLanguage;
   baseUrl: string;
   streaming: boolean;
+  remend?: boolean;
 }
 
 const AssistantBody: React.FC<AssistantBodyProps> = ({
@@ -34,6 +36,7 @@ const AssistantBody: React.FC<AssistantBodyProps> = ({
   language,
   baseUrl,
   streaming,
+  remend = false,
 }) => {
   const evidences = useMemo(
     () => evidenceIds.map((id) => evidenceById[id]).filter((evidence): evidence is ToolEvidence => Boolean(evidence)),
@@ -48,7 +51,11 @@ const AssistantBody: React.FC<AssistantBodyProps> = ({
     const sourceNumber = numberByKey.get(citationSourceKey(resolved));
     return sourceNumber ? <CitationBadge target={resolved} language={language} index={sourceNumber} /> : null;
   }, [evidences, language, numberByKey]);
-  const rendered = streaming ? remendStreamingMarkdown(processed) : processed;
+  const rendered = streaming
+    ? remendStreamingMarkdown(processed)
+    : remend
+      ? remendStreamingMarkdown(processed, { cursor: false })
+      : processed;
   return (
     <>
       <MarkdownRenderer
@@ -125,6 +132,8 @@ interface MessageListProps {
   isSending: boolean;
   canRegenerate: boolean;
   errorMessage: string | null;
+  errorKind?: RepositoryChatErrorKind | null;
+  onUpdateGitHubToken?: () => void;
   isAnswerCopyable: (message: RepositoryChatMessage) => boolean;
   onCopy: (message: RepositoryChatMessage) => void;
   onEdit: (message: RepositoryChatMessage) => void;
@@ -143,6 +152,8 @@ export const MessageList: React.FC<MessageListProps> = ({
   isSending,
   canRegenerate,
   errorMessage,
+  errorKind = null,
+  onUpdateGitHubToken,
   isAnswerCopyable,
   onCopy,
   onEdit,
@@ -152,6 +163,7 @@ export const MessageList: React.FC<MessageListProps> = ({
 }) => {
   const t = useT('chat');
   const lastAssistantId = [...messages].reverse().find((message) => message.role === 'assistant')?.id;
+  const stoppedPlaceholder = t('useRepositoryChat.generation-stopped');
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-7 pb-8 pt-5">
       {messages.map((message) => {
@@ -189,19 +201,43 @@ export const MessageList: React.FC<MessageListProps> = ({
           );
         }
         const isLastAssistant = message.id === lastAssistantId;
-        const failed = message.status === 'error' || message.status === 'aborted';
+        const isError = message.status === 'error';
+        const isAborted = message.status === 'aborted';
+        const hasAbortedContent = isAborted
+          && message.content.trim() !== stoppedPlaceholder
+          && remendStreamingMarkdown(postprocessCitationLayout(message.content), { cursor: false }).trim().length > 0;
+        const showActionBar = message.status !== 'streaming'
+          && !isError
+          && (isAborted ? hasAbortedContent : Boolean(message.content));
         const selectedFeedback = feedbackById[message.id];
         return (
           <article key={message.id} data-message-role="assistant" className="group/message min-w-0">
             {messageEvents.length > 0 && (message.status !== 'streaming' || !message.content) ? (
-              <AgentActivity events={messageEvents} isRunning={message.status === 'streaming'} failed={failed} />
+              <AgentActivity events={messageEvents} isRunning={message.status === 'streaming'} failed={isError} aborted={isAborted} />
             ) : null}
-            {failed ? (
+            {isError ? (
               <div className="flex items-start gap-2 rounded-2xl border border-destructive/25 bg-destructive/5 px-3.5 py-3 text-sm text-destructive">
                 <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
                 <p className="min-w-0 flex-1 leading-6">{isLastAssistant && errorMessage ? errorMessage : message.content}</p>
                 {isLastAssistant ? (
-                  <Button type="button" variant="ghost" size="sm" className="-my-1 h-7 shrink-0 px-2 text-xs" onClick={onRetry} disabled={isSending}>
+                  <div className="-my-1 flex shrink-0 items-center gap-1">
+                    {errorKind === 'github_auth' && onUpdateGitHubToken ? (
+                      <Button type="button" variant="outline" size="sm" className="h-7 px-2 text-xs text-foreground" onClick={onUpdateGitHubToken}>
+                        {t('repositoryChatSheet.update-token')}
+                      </Button>
+                    ) : null}
+                    <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={onRetry} disabled={isSending}>
+                      {t('repositoryChatSheet.retry')}
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            ) : isAborted && !hasAbortedContent ? (
+              <div className="flex items-center gap-2 rounded-2xl border border-border bg-muted/40 px-3.5 py-2.5 text-sm text-muted-foreground">
+                <CircleStop className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <p className="min-w-0 flex-1 leading-6">{stoppedPlaceholder}</p>
+                {isLastAssistant ? (
+                  <Button type="button" variant="ghost" size="sm" className="-my-1 h-7 shrink-0 px-2 text-xs text-foreground" onClick={onRetry} disabled={isSending}>
                     {t('repositoryChatSheet.retry')}
                   </Button>
                 ) : null}
@@ -214,6 +250,7 @@ export const MessageList: React.FC<MessageListProps> = ({
                 language={language}
                 baseUrl={repository.html_url}
                 streaming={message.status === 'streaming'}
+                remend={isAborted}
               />
             ) : (
               <div className="flex items-center gap-2 py-1 text-sm text-muted-foreground">
@@ -221,24 +258,43 @@ export const MessageList: React.FC<MessageListProps> = ({
                 {t('repositoryChatSheet.generating')}
               </div>
             )}
-            {message.status !== 'streaming' && !failed && message.content ? (
-              <div className={`mt-1 flex items-center gap-0.5 transition-opacity ${isLastAssistant ? 'opacity-100' : 'opacity-0 group-hover/message:opacity-100 focus-within:opacity-100'}`}>
-                {isAnswerCopyable(message) ? (
-                  <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" onClick={() => onCopy(message)} aria-label={t('repositoryChatSheet.copy-answer')} title={t('repositoryChatSheet.copy-answer-with-sources')}>
-                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Button>
+            {showActionBar ? (
+              <div className="mt-1.5 flex items-center gap-1">
+                {isAborted ? (
+                  <>
+                    <span className="inline-flex items-center rounded-full border border-border bg-muted/60 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                      {t('repositoryChatSheet.stopped')}
+                    </span>
+                    <span className="mx-1 h-3.5 w-px bg-border" aria-hidden="true" />
+                  </>
                 ) : null}
-                {isLastAssistant ? (
-                  <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" disabled={!canRegenerate || isSending} onClick={onRegenerate} aria-label={t('repositoryChatSheet.regenerate')} title={t('repositoryChatSheet.regenerate-this-answer')}>
-                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                <div className={`flex items-center gap-0.5 transition-opacity ${isLastAssistant ? 'opacity-100' : 'opacity-0 group-hover/message:opacity-100 focus-within:opacity-100'}`}>
+                  {isAnswerCopyable(message) ? (
+                    <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" onClick={() => onCopy(message)} aria-label={t('repositoryChatSheet.copy-answer')} title={t('repositoryChatSheet.copy-answer-with-sources')}>
+                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Button>
+                  ) : null}
+                  {isLastAssistant ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 text-muted-foreground"
+                      disabled={!canRegenerate || isSending}
+                      onClick={isAborted ? onRetry : onRegenerate}
+                      aria-label={isAborted ? t('repositoryChatSheet.retry') : t('repositoryChatSheet.regenerate')}
+                      title={isAborted ? t('repositoryChatSheet.retry') : t('repositoryChatSheet.regenerate-this-answer')}
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Button>
+                  ) : null}
+                  <Button type="button" variant="ghost" size="icon" className={`h-7 w-7 ${selectedFeedback === 'up' ? 'text-emerald-500' : 'text-muted-foreground'}`} onClick={() => onFeedback(message.id, 'up')} aria-label={t('repositoryChatSheet.helpful')}>
+                    {selectedFeedback === 'up' ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <ThumbsUp className="h-3.5 w-3.5" aria-hidden="true" />}
                   </Button>
-                ) : null}
-                <Button type="button" variant="ghost" size="icon" className={`h-7 w-7 ${selectedFeedback === 'up' ? 'text-emerald-500' : 'text-muted-foreground'}`} onClick={() => onFeedback(message.id, 'up')} aria-label={t('repositoryChatSheet.helpful')}>
-                  {selectedFeedback === 'up' ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <ThumbsUp className="h-3.5 w-3.5" aria-hidden="true" />}
-                </Button>
-                <Button type="button" variant="ghost" size="icon" className={`h-7 w-7 ${selectedFeedback === 'down' ? 'text-destructive' : 'text-muted-foreground'}`} onClick={() => onFeedback(message.id, 'down')} aria-label={t('repositoryChatSheet.not-helpful')}>
-                  <ThumbsDown className="h-3.5 w-3.5" aria-hidden="true" />
-                </Button>
+                  <Button type="button" variant="ghost" size="icon" className={`h-7 w-7 ${selectedFeedback === 'down' ? 'text-destructive' : 'text-muted-foreground'}`} onClick={() => onFeedback(message.id, 'down')} aria-label={t('repositoryChatSheet.not-helpful')}>
+                    <ThumbsDown className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Button>
+                </div>
               </div>
             ) : null}
           </article>

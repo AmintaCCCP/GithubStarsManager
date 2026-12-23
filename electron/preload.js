@@ -1,6 +1,26 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
-if (process.isMainFrame) contextBridge.exposeInMainWorld('electronAPI', {
+const DEV_SERVER_ORIGIN = 'http://localhost:5173';
+
+function isTrustedPreloadLocation(loc) {
+  if (!loc || typeof loc !== 'object') return false;
+  if (process.env.NODE_ENV === 'development') {
+    return (loc.protocol === 'http:' || loc.protocol === 'https:') && loc.origin === DEV_SERVER_ORIGIN;
+  }
+  if (loc.protocol !== 'file:' || loc.hostname) return false;
+  let decodedPath;
+  try {
+    decodedPath = decodeURIComponent(String(loc.pathname || ''));
+  } catch {
+    return false;
+  }
+  const normalizedPath = decodedPath.replace(/\\/g, '/');
+  return process.platform === 'win32'
+    ? normalizedPath.toLowerCase().endsWith('/dist/index.html')
+    : normalizedPath.endsWith('/dist/index.html');
+}
+
+if (process.isMainFrame && isTrustedPreloadLocation(window.location)) contextBridge.exposeInMainWorld('electronAPI', {
   setProxy: (config) => ipcRenderer.invoke('set-proxy', config),
   testProxy: (config) => ipcRenderer.invoke('test-proxy', config),
   xFetchTimeline: (handle) => ipcRenderer.invoke('x-fetch-timeline', handle),
