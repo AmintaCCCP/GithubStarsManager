@@ -87,41 +87,41 @@ describe('LazyOverlayFallback', () => {
       const onClose = vi.fn();
 
       const { rerender } = render(
-        <KeepAliveViewActiveContext.Provider value={true}>
+        <KeepAliveViewActiveContext value={true}>
           <LazyOverlayFallback
             variant={variant}
             title={`Loading ${variant}…`}
             closeLabel="Close"
             onClose={onClose}
           />
-        </KeepAliveViewActiveContext.Provider>,
+        </KeepAliveViewActiveContext>,
       );
 
       expect(screen.getByRole('dialog', { name: `Loading ${variant}…` })).toBeInTheDocument();
 
       rerender(
-        <KeepAliveViewActiveContext.Provider value={false}>
+        <KeepAliveViewActiveContext value={false}>
           <LazyOverlayFallback
             variant={variant}
             title={`Loading ${variant}…`}
             closeLabel="Close"
             onClose={onClose}
           />
-        </KeepAliveViewActiveContext.Provider>,
+        </KeepAliveViewActiveContext>,
       );
 
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(onClose).not.toHaveBeenCalled();
 
       rerender(
-        <KeepAliveViewActiveContext.Provider value={true}>
+        <KeepAliveViewActiveContext value={true}>
           <LazyOverlayFallback
             variant={variant}
             title={`Loading ${variant}…`}
             closeLabel="Close"
             onClose={onClose}
           />
-        </KeepAliveViewActiveContext.Provider>,
+        </KeepAliveViewActiveContext>,
       );
 
       expect(screen.getByRole('dialog', { name: `Loading ${variant}…` })).toBeInTheDocument();

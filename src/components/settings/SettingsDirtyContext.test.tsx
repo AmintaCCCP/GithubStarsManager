@@ -82,9 +82,9 @@ describe('Settings sub-panel dirty-state registration', () => {
     const tracker: { latest: SettingsDirtyRegistration | null } = { latest: null };
     const { unmount } = render(
       <DialogProvider>
-        <SettingsDirtyContext.Provider value={{ registerDirtyState: (entry) => { tracker.latest = entry; } }}>
+        <SettingsDirtyContext value={{ registerDirtyState: (entry) => { tracker.latest = entry; } }}>
           <VectorSearchSettings t={getT()} />
-        </SettingsDirtyContext.Provider>
+        </SettingsDirtyContext>
       </DialogProvider>,
     );
 
@@ -104,9 +104,9 @@ describe('Settings sub-panel dirty-state registration', () => {
     const tracker: { latest: SettingsDirtyRegistration | null } = { latest: null };
     render(
       <DialogProvider>
-        <SettingsDirtyContext.Provider value={{ registerDirtyState: (entry) => { tracker.latest = entry; } }}>
+        <SettingsDirtyContext value={{ registerDirtyState: (entry) => { tracker.latest = entry; } }}>
           <NetworkPanel t={getT()} />
-        </SettingsDirtyContext.Provider>
+        </SettingsDirtyContext>
       </DialogProvider>,
     );
 
@@ -121,9 +121,9 @@ describe('Settings sub-panel dirty-state registration', () => {
     const tracker: { latest: SettingsDirtyRegistration | null } = { latest: null };
     render(
       <DialogProvider>
-        <SettingsDirtyContext.Provider value={{ registerDirtyState: (entry) => { tracker.latest = entry; } }}>
+        <SettingsDirtyContext value={{ registerDirtyState: (entry) => { tracker.latest = entry; } }}>
           <BackendPanel t={getT()} />
-        </SettingsDirtyContext.Provider>
+        </SettingsDirtyContext>
       </DialogProvider>,
     );
 

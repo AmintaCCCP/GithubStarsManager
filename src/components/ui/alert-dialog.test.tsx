@@ -17,7 +17,7 @@ describe('AlertDialog keep-alive view suspension', () => {
     const onOpenChange = vi.fn();
 
     const { rerender } = render(
-      <KeepAliveViewActiveContext.Provider value={true}>
+      <KeepAliveViewActiveContext value={true}>
         <AlertDialog open onOpenChange={onOpenChange}>
           <AlertDialogContent>
             <AlertDialogHeader>
@@ -30,13 +30,13 @@ describe('AlertDialog keep-alive view suspension', () => {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
 
     expect(screen.getByRole('alertdialog', { name: 'Delete Session' })).toBeInTheDocument();
 
     rerender(
-      <KeepAliveViewActiveContext.Provider value={false}>
+      <KeepAliveViewActiveContext value={false}>
         <AlertDialog open onOpenChange={onOpenChange}>
           <AlertDialogContent>
             <AlertDialogHeader>
@@ -49,14 +49,14 @@ describe('AlertDialog keep-alive view suspension', () => {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
 
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(onOpenChange).not.toHaveBeenCalled();
 
     rerender(
-      <KeepAliveViewActiveContext.Provider value={true}>
+      <KeepAliveViewActiveContext value={true}>
         <AlertDialog open onOpenChange={onOpenChange}>
           <AlertDialogContent>
             <AlertDialogHeader>
@@ -69,7 +69,7 @@ describe('AlertDialog keep-alive view suspension', () => {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
 
     expect(screen.getByRole('alertdialog', { name: 'Delete Session' })).toBeInTheDocument();
@@ -79,7 +79,7 @@ describe('AlertDialog keep-alive view suspension', () => {
     const onCloseAutoFocus = vi.fn();
 
     const { rerender } = render(
-      <KeepAliveViewActiveContext.Provider value={true}>
+      <KeepAliveViewActiveContext value={true}>
         <AlertDialog open>
           <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
             <AlertDialogHeader>
@@ -91,11 +91,11 @@ describe('AlertDialog keep-alive view suspension', () => {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
 
     rerender(
-      <KeepAliveViewActiveContext.Provider value={false}>
+      <KeepAliveViewActiveContext value={false}>
         <AlertDialog open>
           <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
             <AlertDialogHeader>
@@ -107,7 +107,7 @@ describe('AlertDialog keep-alive view suspension', () => {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
 
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
@@ -115,7 +115,7 @@ describe('AlertDialog keep-alive view suspension', () => {
     expect(onCloseAutoFocus).not.toHaveBeenCalled();
 
     rerender(
-      <KeepAliveViewActiveContext.Provider value={true}>
+      <KeepAliveViewActiveContext value={true}>
         <AlertDialog open>
           <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
             <AlertDialogHeader>
@@ -127,11 +127,11 @@ describe('AlertDialog keep-alive view suspension', () => {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
 
     rerender(
-      <KeepAliveViewActiveContext.Provider value={true}>
+      <KeepAliveViewActiveContext value={true}>
         <AlertDialog open={false}>
           <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
             <AlertDialogHeader>
@@ -143,7 +143,7 @@ describe('AlertDialog keep-alive view suspension', () => {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-      </KeepAliveViewActiveContext.Provider>,
+      </KeepAliveViewActiveContext>,
     );
 
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
@@ -152,7 +152,7 @@ describe('AlertDialog keep-alive view suspension', () => {
     });
   });
 
-  it('stays open when rendered outside KeepAliveViewActiveContext.Provider', () => {
+  it('stays open when rendered outside KeepAliveViewActiveContext', () => {
     render(
       <AlertDialog open>
         <AlertDialogContent>

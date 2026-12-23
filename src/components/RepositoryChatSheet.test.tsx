@@ -259,9 +259,9 @@ describe('RepositoryChatSheet', () => {
     const onClose = vi.fn();
     const { rerender } = render(
       <DialogProvider>
-        <KeepAliveViewActiveContext.Provider value={true}>
+        <KeepAliveViewActiveContext value={true}>
           <RepositoryChatSheet isOpen onClose={onClose} repository={repository} />
-        </KeepAliveViewActiveContext.Provider>
+        </KeepAliveViewActiveContext>
       </DialogProvider>,
     );
 
@@ -271,9 +271,9 @@ describe('RepositoryChatSheet', () => {
 
     rerender(
       <DialogProvider>
-        <KeepAliveViewActiveContext.Provider value={false}>
+        <KeepAliveViewActiveContext value={false}>
           <RepositoryChatSheet isOpen onClose={onClose} repository={repository} />
-        </KeepAliveViewActiveContext.Provider>
+        </KeepAliveViewActiveContext>
       </DialogProvider>,
     );
 
@@ -282,9 +282,9 @@ describe('RepositoryChatSheet', () => {
 
     rerender(
       <DialogProvider>
-        <KeepAliveViewActiveContext.Provider value={true}>
+        <KeepAliveViewActiveContext value={true}>
           <RepositoryChatSheet isOpen onClose={onClose} repository={repository} />
-        </KeepAliveViewActiveContext.Provider>
+        </KeepAliveViewActiveContext>
       </DialogProvider>,
     );
 

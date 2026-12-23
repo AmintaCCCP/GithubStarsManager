@@ -328,11 +328,11 @@ describe('Modal unsaved-changes guard', () => {
 
     const { rerender } = render(
       <DialogProvider>
-        <KeepAliveViewActiveContext.Provider value={true}>
+        <KeepAliveViewActiveContext value={true}>
           <Modal isOpen onClose={onClose} title="Dirty Keep-Alive Modal" hasUnsavedChanges>
             <div>Unsaved draft body</div>
           </Modal>
-        </KeepAliveViewActiveContext.Provider>
+        </KeepAliveViewActiveContext>
       </DialogProvider>,
     );
 
@@ -340,11 +340,11 @@ describe('Modal unsaved-changes guard', () => {
 
     rerender(
       <DialogProvider>
-        <KeepAliveViewActiveContext.Provider value={false}>
+        <KeepAliveViewActiveContext value={false}>
           <Modal isOpen onClose={onClose} title="Dirty Keep-Alive Modal" hasUnsavedChanges>
             <div>Unsaved draft body</div>
           </Modal>
-        </KeepAliveViewActiveContext.Provider>
+        </KeepAliveViewActiveContext>
       </DialogProvider>,
     );
 
@@ -354,11 +354,11 @@ describe('Modal unsaved-changes guard', () => {
 
     rerender(
       <DialogProvider>
-        <KeepAliveViewActiveContext.Provider value={true}>
+        <KeepAliveViewActiveContext value={true}>
           <Modal isOpen onClose={onClose} title="Dirty Keep-Alive Modal" hasUnsavedChanges>
             <div>Unsaved draft body</div>
           </Modal>
-        </KeepAliveViewActiveContext.Provider>
+        </KeepAliveViewActiveContext>
       </DialogProvider>,
     );
 

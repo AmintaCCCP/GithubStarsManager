@@ -18,11 +18,6 @@ const TableBody = ({ className, ref, ...props }: React.ComponentProps<'tbody'>) 
 );
 TableBody.displayName = 'TableBody';
 
-const TableFooter = ({ className, ref, ...props }: React.ComponentProps<'tfoot'>) => (
-  <tfoot ref={ref} className={cn('border-t border-subtle bg-sunken font-medium [&>tr]:last:border-b-0', className)} {...props} />
-);
-TableFooter.displayName = 'TableFooter';
-
 const TableRow = ({ className, ref, ...props }: React.ComponentProps<'tr'>) => (
   <tr ref={ref} className={cn('border-b border-subtle transition-[background-color] duration-micro ease-out-subtle hover:duration-instant hover:bg-fill-hover', className)} {...props} />
 );
@@ -42,18 +37,11 @@ const TableCell = ({ className, ref, ...props }: React.ComponentProps<'td'>) => 
 );
 TableCell.displayName = 'TableCell';
 
-const TableCaption = ({ className, ref, ...props }: React.ComponentProps<'caption'>) => (
-  <caption ref={ref} className={cn('mt-4 text-sm text-muted-foreground', className)} {...props} />
-);
-TableCaption.displayName = 'TableCaption';
-
 export {
   Table,
   TableHeader,
   TableBody,
-  TableFooter,
   TableHead,
   TableRow,
   TableCell,
-  TableCaption,
 };

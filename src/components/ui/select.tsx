@@ -39,8 +39,6 @@ const Select = ({
   );
 };
 Select.displayName = SelectPrimitive.Root.displayName;
-
-const SelectGroup = SelectPrimitive.Group;
 const SelectValue = SelectPrimitive.Value;
 
 const SelectTrigger = ({ className, children, ref, ...props }: React.ComponentProps<typeof SelectPrimitive.Trigger>) => (
@@ -120,11 +118,6 @@ const SelectContent = ({
 };
 SelectContent.displayName = SelectPrimitive.Content.displayName;
 
-const SelectLabel = ({ className, ref, ...props }: React.ComponentProps<typeof SelectPrimitive.Label>) => (
-  <SelectPrimitive.Label ref={ref} className={cn('px-2 pt-1.5 pb-1 text-label-sm font-medium text-tertiary', className)} {...props} />
-);
-SelectLabel.displayName = SelectPrimitive.Label.displayName;
-
 const SelectItem = ({ className, children, ref, ...props }: React.ComponentProps<typeof SelectPrimitive.Item>) => (
   <SelectPrimitive.Item
     ref={ref}
@@ -144,20 +137,12 @@ const SelectItem = ({ className, children, ref, ...props }: React.ComponentProps
 );
 SelectItem.displayName = SelectPrimitive.Item.displayName;
 
-const SelectSeparator = ({ className, ref, ...props }: React.ComponentProps<typeof SelectPrimitive.Separator>) => (
-  <SelectPrimitive.Separator ref={ref} className={cn('-mx-1 my-1 h-px bg-separator', className)} {...props} />
-);
-SelectSeparator.displayName = SelectPrimitive.Separator.displayName;
-
 export {
   Select,
-  SelectGroup,
   SelectValue,
   SelectTrigger,
   SelectContent,
-  SelectLabel,
   SelectItem,
-  SelectSeparator,
   SelectScrollUpButton,
   SelectScrollDownButton,
 };
