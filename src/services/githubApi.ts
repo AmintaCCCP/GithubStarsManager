@@ -2703,27 +2703,41 @@ export class GitHubApiService {
     }
   }
 
-  async getHotReleaseRepositories(
-    platform: DiscoveryPlatform,
-    page: number = 1,
-    perPage: number = 20
-  ): Promise<PaginatedDiscoveryRepositories> {
-    const fourteenDaysAgo = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+  private async searchDiscoveryRepositories(params: {
+    baseQuery: string;
+    platform: DiscoveryPlatform;
+    channel: DiscoveryChannelId;
+    page: number;
+    perPage: number;
+    sort?: string;
+    order?: string;
+    languageQuery?: string;
+    signal?: AbortSignal;
+  }): Promise<PaginatedDiscoveryRepositories> {
+    const { baseQuery, platform, channel, page, perPage, sort, order, languageQuery, signal } = params;
     const platformQuery = this.buildPlatformQuery(platform);
 
-    let query = `stars:>10 archived:false pushed:>=${fourteenDaysAgo}`;
+    let query = baseQuery;
     if (platformQuery) {
       query += ` ${platformQuery}`;
     }
+    if (languageQuery) {
+      query += ` ${languageQuery}`;
+    }
 
-    const data = await this.makeRequest<GitHubSearchRepoResponse>(
-      `/search/repositories?q=${encodeURIComponent(query)}&sort=updated&order=desc&per_page=${perPage}&page=${page}`
-    );
+    let url = `/search/repositories?q=${encodeURIComponent(query)}&per_page=${perPage}&page=${page}`;
+    if (sort) {
+      url += `&sort=${sort}&order=${order}`;
+    }
+
+    const data = signal !== undefined
+      ? await this.makeRequest<GitHubSearchRepoResponse>(url, {}, signal)
+      : await this.makeRequest<GitHubSearchRepoResponse>(url);
 
     const repos = (data.items || []).map((repo, index) => ({
       ...repo,
       rank: (page - 1) * perPage + index + 1,
-      channel: 'hot-release' as DiscoveryChannelId,
+      channel,
       platform,
     }));
 
@@ -2733,6 +2747,24 @@ export class GitHubApiService {
       nextPageIndex: page + 1,
       totalCount: data.total_count,
     };
+  }
+
+  async getHotReleaseRepositories(
+    platform: DiscoveryPlatform,
+    page: number = 1,
+    perPage: number = 20
+  ): Promise<PaginatedDiscoveryRepositories> {
+    const fourteenDaysAgo = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+
+    return this.searchDiscoveryRepositories({
+      baseQuery: `stars:>10 archived:false pushed:>=${fourteenDaysAgo}`,
+      platform,
+      channel: 'hot-release',
+      page,
+      perPage,
+      sort: 'updated',
+      order: 'desc',
+    });
   }
 
   async getMostPopular(
@@ -2742,30 +2774,16 @@ export class GitHubApiService {
   ): Promise<PaginatedDiscoveryRepositories> {
     const sixMonthsAgo = new Date(Date.now() - 6 * 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
     const oneYearAgo = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-    const platformQuery = this.buildPlatformQuery(platform);
 
-    let query = `stars:>1000 archived:false created:<${sixMonthsAgo} pushed:>=${oneYearAgo}`;
-    if (platformQuery) {
-      query += ` ${platformQuery}`;
-    }
-
-    const data = await this.makeRequest<GitHubSearchRepoResponse>(
-      `/search/repositories?q=${encodeURIComponent(query)}&sort=stars&order=desc&per_page=${perPage}&page=${page}`
-    );
-
-    const repos = (data.items || []).map((repo, index) => ({
-      ...repo,
-      rank: (page - 1) * perPage + index + 1,
-      channel: 'most-popular' as DiscoveryChannelId,
+    return this.searchDiscoveryRepositories({
+      baseQuery: `stars:>1000 archived:false created:<${sixMonthsAgo} pushed:>=${oneYearAgo}`,
       platform,
-    }));
-
-    return {
-      repos,
-      hasMore: repos.length === perPage,
-      nextPageIndex: page + 1,
-      totalCount: data.total_count,
-    };
+      channel: 'most-popular',
+      page,
+      perPage,
+      sort: 'stars',
+      order: 'desc',
+    });
   }
 
   async searchByTopic(
@@ -2774,30 +2792,15 @@ export class GitHubApiService {
     page: number = 1,
     perPage: number = 20
   ): Promise<PaginatedDiscoveryRepositories> {
-    const platformQuery = this.buildPlatformQuery(platform);
-
-    let query = `${searchKeywords} in:name,description,topics stars:>10 archived:false`;
-    if (platformQuery) {
-      query += ` ${platformQuery}`;
-    }
-
-    const data = await this.makeRequest<GitHubSearchRepoResponse>(
-      `/search/repositories?q=${encodeURIComponent(query)}&sort=stars&order=desc&per_page=${perPage}&page=${page}`
-    );
-
-    const repos = (data.items || []).map((repo, index) => ({
-      ...repo,
-      rank: (page - 1) * perPage + index + 1,
-      channel: 'topic' as DiscoveryChannelId,
+    return this.searchDiscoveryRepositories({
+      baseQuery: `${searchKeywords} in:name,description,topics stars:>10 archived:false`,
       platform,
-    }));
-
-    return {
-      repos,
-      hasMore: repos.length === perPage,
-      nextPageIndex: page + 1,
-      totalCount: data.total_count,
-    };
+      channel: 'topic',
+      page,
+      perPage,
+      sort: 'stars',
+      order: 'desc',
+    });
   }
 
   async getTopicRepositories(
@@ -2843,38 +2846,20 @@ export class GitHubApiService {
     perPage: number = 20,
     signal?: AbortSignal,
   ): Promise<PaginatedDiscoveryRepositories> {
-    const platformQuery = this.buildPlatformQuery(platform);
     const languageQuery = this.buildLanguageQuery(language);
     const { sort, order } = this.buildSortParams(sortBy, sortOrder);
 
-    let searchQuery = `${query} archived:false`;
-    if (platformQuery) {
-      searchQuery += ` ${platformQuery}`;
-    }
-    if (languageQuery) {
-      searchQuery += ` ${languageQuery}`;
-    }
-
-    let url = `/search/repositories?q=${encodeURIComponent(searchQuery)}&per_page=${perPage}&page=${page}`;
-    if (sort) {
-      url += `&sort=${sort}&order=${order}`;
-    }
-
-    const data = await this.makeRequest<GitHubSearchRepoResponse>(url, {}, signal);
-
-    const repos = (data.items || []).map((repo, index) => ({
-      ...repo,
-      rank: (page - 1) * perPage + index + 1,
-      channel: 'search' as DiscoveryChannelId,
+    return this.searchDiscoveryRepositories({
+      baseQuery: `${query} archived:false`,
       platform,
-    }));
-
-    return {
-      repos,
-      hasMore: repos.length === perPage,
-      nextPageIndex: page + 1,
-      totalCount: data.total_count,
-    };
+      channel: 'search',
+      page,
+      perPage,
+      sort,
+      order,
+      languageQuery,
+      signal,
+    });
   }
 
 

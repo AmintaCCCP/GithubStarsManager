@@ -276,21 +276,6 @@ export function translateBackendErrorCode(
   return t(`backend.${code}`);
 }
 
-/**
- * Translates a known plugin / marketplace error code via the `errors` i18next namespace.
- * Returns `null` when the error has no mapped plugin code.
- */
-export function translatePluginError(
-  error: unknown,
-  language: AppLanguage = getCurrentAppLanguage(),
-): string | null {
-  const { code } = extractErrorMetadata(error);
-  const pluginKey = resolvePluginCodeKey(code);
-  if (!pluginKey) return null;
-  const t = makeT(language, 'errors');
-  return t(`plugin.${pluginKey}`);
-}
-
 function resolveWithTranslator(
   t: TranslateFn,
   error: unknown,
