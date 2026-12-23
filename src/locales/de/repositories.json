@@ -332,7 +332,8 @@
     "ai-summary": "KI-Zusammenfassung",
     "unstar": "Stern entfernen",
     "more": "Mehr",
-    "confirm-unstar-title": "Stern von {{count}} Repositories entfernen?",
+    "confirm-unstar-title_one": "Stern von {{count}} Repository entfernen?",
+    "confirm-unstar-title_other": "Stern von {{count}} Repositories entfernen?",
     "confirm-unstar-action": "Entfernen bestätigen",
     "cancel": "Abbrechen"
   },

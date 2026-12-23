@@ -283,7 +283,7 @@
     "vector-fallback-no-matches": "智慧搜尋未找到相近結果，已改用關鍵字比對結果。",
     "search-unexpected-error": "搜尋發生未預期的錯誤，請稍後再試。",
     "retry": "重試",
-    "update-token": "更新 Token"
+    "update-token": "更新權杖"
   },
   "repositoryHealthPanel": {
     "activity": "活躍度",
@@ -330,11 +330,12 @@
     "unstarring-progress": "正在取消星標 {{current}}/{{total}}",
     "categorize": "分類",
     "ai-summary": "AI 摘要",
-    "unstar": "取消 Star",
-    "more": "更多",
-    "confirm-unstar-title": "確定取消 {{count}} 個儲存庫的 Star 嗎？",
+    "unstar": "移除星號",
+    "more": "更多操作",
+    "confirm-unstar-title_one": "確定取消 {{count}} 個儲存庫的 Star 嗎？",
+    "confirm-unstar-title_other": "確定取消 {{count}} 個儲存庫的 Star 嗎？",
     "confirm-unstar-action": "確認取消 Star",
-    "cancel": "取消"
+    "cancel": "取消操作"
   },
   "deepLink": {
     "sign-in-required": "請先登入 GitHub 後再處理此連結。",
@@ -359,15 +360,15 @@
     "ai-search-active": "正在顯示 AI 智慧搜尋結果",
     "ai-search-tooltip": "使用 AI 智慧搜尋依語意和意圖比對儲存庫（Shift+Enter）",
     "ai-display-short": "AI",
-    "original-display-short": "原始"
+    "original-display-short": "原文"
   },
   "readmeModal": {
     "workspace-actions": "儲存庫操作",
-    "starred": "已 Star",
-    "unstar": "取消 Star",
+    "starred": "已加星號",
+    "unstar": "移除星號",
     "star": "Star",
-    "ai-analyze": "AI 分析",
-    "analyzing": "分析中…",
+    "ai-analyze": "AI 智慧分析",
+    "analyzing": "正在分析…",
     "edit": "編輯",
     "releases": "Releases",
     "ask-ai": "問 AI"

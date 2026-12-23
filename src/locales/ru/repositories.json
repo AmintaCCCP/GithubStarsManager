@@ -332,7 +332,8 @@
     "ai-summary": "ИИ-сводка",
     "unstar": "Убрать звезду",
     "more": "Ещё",
-    "confirm-unstar-title": "Убрать звезду у {{count}} репозиториев?",
+    "confirm-unstar-title_one": "Убрать звезду у {{count}} репозитория?",
+    "confirm-unstar-title_other": "Убрать звезду у {{count}} репозиториев?",
     "confirm-unstar-action": "Подтвердить",
     "cancel": "Отмена"
   },

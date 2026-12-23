@@ -332,7 +332,8 @@
     "ai-summary": "Résumé IA",
     "unstar": "Retirer l'étoile",
     "more": "Plus",
-    "confirm-unstar-title": "Retirer l'étoile de {{count}} dépôts ?",
+    "confirm-unstar-title_one": "Retirer l'étoile de {{count}} dépôt ?",
+    "confirm-unstar-title_other": "Retirer l'étoile de {{count}} dépôts ?",
     "confirm-unstar-action": "Confirmer",
     "cancel": "Annuler"
   },

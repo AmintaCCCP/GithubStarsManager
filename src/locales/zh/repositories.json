@@ -332,7 +332,8 @@
     "ai-summary": "AI 总结",
     "unstar": "取消 Star",
     "more": "更多",
-    "confirm-unstar-title": "确定取消 {{count}} 个仓库的 Star 吗？",
+    "confirm-unstar-title_one": "确定取消 {{count}} 个仓库的 Star 吗？",
+    "confirm-unstar-title_other": "确定取消 {{count}} 个仓库的 Star 吗？",
     "confirm-unstar-action": "确认取消 Star",
     "cancel": "取消"
   },

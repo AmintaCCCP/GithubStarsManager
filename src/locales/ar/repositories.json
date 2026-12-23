@@ -332,7 +332,8 @@
     "ai-summary": "ملخص AI",
     "unstar": "إزالة النجمة",
     "more": "المزيد",
-    "confirm-unstar-title": "إزالة النجمة من {{count}} مستودعاً؟",
+    "confirm-unstar-title_one": "إزالة النجمة من {{count}} مستودع؟",
+    "confirm-unstar-title_other": "إزالة النجمة من {{count}} مستودعاً؟",
     "confirm-unstar-action": "تأكيد الإزالة",
     "cancel": "إلغاء"
   },

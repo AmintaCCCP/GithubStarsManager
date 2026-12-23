@@ -332,7 +332,8 @@
     "ai-summary": "Resumen IA",
     "unstar": "Quitar estrella",
     "more": "Más",
-    "confirm-unstar-title": "¿Quitar estrella a {{count}} repositorios?",
+    "confirm-unstar-title_one": "¿Quitar estrella a {{count}} repositorio?",
+    "confirm-unstar-title_other": "¿Quitar estrella a {{count}} repositorios?",
     "confirm-unstar-action": "Confirmar",
     "cancel": "Cancelar"
   },

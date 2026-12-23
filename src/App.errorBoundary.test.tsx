@@ -89,7 +89,10 @@ vi.mock('./components/Header', () => ({
   ),
 }));
 vi.mock('./components/LoginScreen', () => ({ LoginScreen: () => null }));
-vi.mock('./components/SearchBar', () => ({ SearchBar: () => null }));
+vi.mock('./components/SearchBar', () => ({
+  SearchBar: () => null,
+  RepositoriesHeaderActions: () => null,
+}));
 vi.mock('./components/CategorySidebar', () => ({ CategorySidebar: () => null }));
 vi.mock('./components/WorkspacePageHeader', () => ({ WorkspacePageHeader: () => null }));
 vi.mock('./components/BackToTop', () => ({ BackToTop: () => null }));

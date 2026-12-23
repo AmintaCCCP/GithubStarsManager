@@ -332,7 +332,8 @@
     "ai-summary": "AI 要約",
     "unstar": "スター解除",
     "more": "その他",
-    "confirm-unstar-title": "{{count}} 件のスターを解除しますか？",
+    "confirm-unstar-title_one": "{{count}} 件のスターを解除しますか？",
+    "confirm-unstar-title_other": "{{count}} 件のスターを解除しますか？",
     "confirm-unstar-action": "解除を確定",
     "cancel": "キャンセル"
   },

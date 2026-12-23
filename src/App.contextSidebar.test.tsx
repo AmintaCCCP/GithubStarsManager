@@ -178,7 +178,10 @@ vi.mock('./features/lifecycle/hooks/useBackendLifecycle', () => ({ useBackendLif
 
 vi.mock('./components/LoginScreen', () => ({ LoginScreen: () => null }));
 vi.mock('./components/Header', () => ({ Header: () => null }));
-vi.mock('./components/SearchBar', () => ({ SearchBar: () => null }));
+vi.mock('./components/SearchBar', () => ({
+  SearchBar: () => null,
+  RepositoriesHeaderActions: () => null,
+}));
 vi.mock('./components/RepositoryList', () => ({ RepositoryList: () => <div data-testid="repositories-view" /> }));
 vi.mock('./components/CategoryEditModal', () => ({
   CategoryEditModal: ({ isOpen }: { isOpen: boolean }) =>

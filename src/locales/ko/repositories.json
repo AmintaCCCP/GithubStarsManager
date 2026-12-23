@@ -332,7 +332,8 @@
     "ai-summary": "AI 요약",
     "unstar": "별표 해제",
     "more": "더보기",
-    "confirm-unstar-title": "{{count}}개 저장소의 별표를 해제할까요?",
+    "confirm-unstar-title_one": "{{count}}개 저장소의 별표를 해제할까요?",
+    "confirm-unstar-title_other": "{{count}}개 저장소의 별표를 해제할까요?",
     "confirm-unstar-action": "별표 해제 확인",
     "cancel": "취소"
   },
