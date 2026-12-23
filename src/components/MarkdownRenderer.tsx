@@ -5,9 +5,11 @@
 import { useT } from '../i18n/useT';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
+import { Dialog } from './ui/dialog';
 import { DocumentSkeleton } from './ui/skeleton';
-import React, { memo, useState, useCallback, useContext, useEffect, useRef, useMemo } from 'react';
+import React, { memo, useState, useCallback, useContext, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { useKeepAliveViewActive } from '../hooks/useKeepAliveViewActive';
 import ReactMarkdown, { type Components, type ExtraProps } from 'react-markdown';
 import type { PluggableList } from 'unified';
 import remarkGfm from 'remark-gfm';
@@ -458,6 +460,18 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
   const dragStartRef = useRef({ x: 0, y: 0, posX: 0, posY: 0 });
   const didDragRef = useRef(false);
   const imgRef = useRef<HTMLImageElement>(null);
+  const isViewActive = useKeepAliveViewActive();
+  const isViewActiveRef = useRef(isViewActive);
+  useLayoutEffect(() => {
+    isViewActiveRef.current = isViewActive;
+  }, [isViewActive]);
+
+  useEffect(() => {
+    if (!isViewActive) {
+      setIsDragging(false);
+      didDragRef.current = false;
+    }
+  }, [isViewActive]);
 
   const imageUrl = useMemo(() => resolveImageSrc(src || '', baseUrl), [src, baseUrl]);
   const pictureSources = useContext(PictureSourcesContext);
@@ -768,7 +782,7 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
         </span>
       )}
 
-      <DialogPrimitive.Root
+      <Dialog
         open={isZoomed}
         onOpenChange={(open) => {
           if (!open) {
@@ -799,6 +813,10 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
               }
             }}
             onCloseAutoFocus={(e) => {
+              if (!isViewActiveRef.current) {
+                e.preventDefault();
+                return;
+              }
               if (imgRef.current) {
                 e.preventDefault();
                 imgRef.current.focus();
@@ -990,7 +1008,7 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
             </div>
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
-      </DialogPrimitive.Root>
+      </Dialog>
     </>
   );
 };
