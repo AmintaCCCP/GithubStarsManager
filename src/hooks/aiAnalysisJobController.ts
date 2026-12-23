@@ -6,16 +6,19 @@ import {
   type DiscoveryChannelId,
   type DiscoveryPlatform,
   type DiscoveryRepo,
+  type Gist,
   type Repository,
 } from '../types';
 import { getAllCategories, useAppStore } from '../store/useAppStore';
 import { AIAnalysisOptimizer, type AnalysisResult } from '../services/aiAnalysisOptimizer';
-import { AIService } from '../services/aiService';
+import { AIRateLimiter } from '../services/aiRequestLimiter';
+import { AIService, getRetryAfterMsFromError, isRateLimitedError } from '../services/aiService';
 import { createGitHubApiService } from '../services/githubApiFactory';
 import { forceSyncToBackend } from '../services/autoSync';
 import { discoveryAnalysisStorage } from '../services/discoveryAnalysisStorage';
 import { buildCategoryHints, resolveCategoryAssignment } from '../utils/categoryUtils';
 import { requireActiveAIConfig } from '../utils/configGuards';
+import { getGistTitle } from '../utils/gistUtils';
 import { isValidGitHubRepositoryId } from '../utils/repositoryIdentity';
 import { applyAnalysisFailure, applyAnalysisSuccess } from '../features/repositories/application/repositoryPatches';
 import { retainForegroundGuard } from './useForegroundTaskGuard';
@@ -24,8 +27,8 @@ import { makeT } from '../i18n/useT';
 import type { ToastOptions, ToastType } from '../components/ui/Toast';
 import type { AppLanguage } from '../i18n/languages';
 
-export type AIAnalysisJobKind = 'repositories' | 'discovery';
-export type AIAnalysisOriginView = 'repositories' | 'subscription';
+export type AIAnalysisJobKind = 'repositories' | 'discovery' | 'gists';
+export type AIAnalysisOriginView = 'repositories' | 'subscription' | 'gists';
 export type RepositoryAnalysisScope = 'all' | 'unanalyzed' | 'failed' | 'selected';
 
 export interface AIAnalysisJobSnapshot {
@@ -40,6 +43,7 @@ export interface AIAnalysisJobSnapshot {
 export interface AIAnalysisJobsSnapshot {
   repositories: AIAnalysisJobSnapshot;
   discovery: AIAnalysisJobSnapshot;
+  gists: AIAnalysisJobSnapshot;
 }
 
 type ToastFn = (message: string, type?: ToastType, options?: ToastOptions) => void;
@@ -80,6 +84,258 @@ export interface RunDiscoveryJobParams {
   tDiscovery: (key: string, params?: Record<string, unknown>) => string;
 }
 
+export interface RunGistsJobParams {
+  gists: Gist[];
+  githubToken: string | null;
+  aiConfigs: AIConfig[];
+  activeAIConfig: string | null;
+  language: AppLanguage;
+  updateGist: (gist: Gist) => void;
+  setAnalyzingGist: (gistId: string, analyzing: boolean) => void;
+  toast: ToastFn;
+  confirm: ConfirmFn;
+  tGists: (key: string, params?: Record<string, unknown>) => string;
+}
+
+interface ControllableOptimizer {
+  pause(): void;
+  resume(): void;
+  abort(): void;
+  isAborted(): boolean;
+  isPaused(): boolean;
+}
+
+interface GistBatchResult {
+  gist: Gist;
+  detail?: Gist;
+  success: boolean;
+  summary?: string;
+  error?: Error;
+  aborted?: boolean;
+}
+
+class GistBatchOptimizer implements ControllableOptimizer {
+  private readonly maxConcurrency = 10;
+  private readonly minConcurrency = 1;
+  private readonly targetResponseTime = 5000;
+  private readonly maxRetries = 3;
+  private readonly retryDelayBaseMs = 1000;
+  private currentConcurrency: number;
+  private responseTimes: number[] = [];
+  private aborted = false;
+  private paused = false;
+  private activeWorkers = 0;
+  private shouldExitWorkers = false;
+  private readonly batchAbortController = new AbortController();
+  private readonly sharedLimiter: AIRateLimiter;
+
+  constructor(concurrency?: number, requestsPerMinute?: number) {
+    this.currentConcurrency = Math.max(1, concurrency || 3);
+    this.sharedLimiter = new AIRateLimiter({
+      maxConcurrency: 0,
+      requestsPerMinute: requestsPerMinute || 0,
+    });
+  }
+
+  abort(): void {
+    this.aborted = true;
+    this.shouldExitWorkers = true;
+    this.batchAbortController.abort();
+  }
+
+  pause(): void {
+    this.paused = true;
+  }
+
+  resume(): void {
+    this.paused = false;
+  }
+
+  isAborted(): boolean {
+    return this.aborted;
+  }
+
+  isPaused(): boolean {
+    return this.paused;
+  }
+
+  private abortableDelay(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+      const signal = this.batchAbortController.signal;
+      if (signal.aborted) {
+        resolve();
+        return;
+      }
+      const onAbort = () => {
+        clearTimeout(timer);
+        signal.removeEventListener('abort', onAbort);
+        resolve();
+      };
+      const timer = setTimeout(() => {
+        signal.removeEventListener('abort', onAbort);
+        resolve();
+      }, ms);
+      signal.addEventListener('abort', onAbort);
+    });
+  }
+
+  private async waitWhilePaused(): Promise<void> {
+    while (this.paused && !this.aborted) {
+      await this.abortableDelay(200);
+    }
+  }
+
+  private recordResponseTime(duration: number): void {
+    this.responseTimes.push(duration);
+    if (this.responseTimes.length > 20) {
+      this.responseTimes.shift();
+    }
+    if (this.responseTimes.length >= 5) {
+      const recent = this.responseTimes.slice(-5);
+      const recentAvg = recent.reduce((acc, value) => acc + value, 0) / recent.length;
+      const oldConcurrency = this.currentConcurrency;
+      if (recentAvg > this.targetResponseTime * 1.5) {
+        this.currentConcurrency = Math.max(this.minConcurrency, Math.floor(this.currentConcurrency * 0.8));
+      } else if (recentAvg < this.targetResponseTime * 0.7 && this.currentConcurrency < this.maxConcurrency) {
+        this.currentConcurrency = Math.min(this.maxConcurrency, this.currentConcurrency + 1);
+      }
+      if (this.currentConcurrency < oldConcurrency) {
+        this.shouldExitWorkers = true;
+      }
+    }
+  }
+
+  private calculateRetryDelay(attempt: number): number {
+    return this.retryDelayBaseMs * Math.pow(2, attempt) + Math.random() * 500;
+  }
+
+  private async analyzeGistWithRetry(
+    gist: Gist,
+    githubApi: ReturnType<typeof createGitHubApiService>,
+    aiService: AIService,
+  ): Promise<GistBatchResult> {
+    let lastError: Error | undefined;
+    for (let attempt = 0; attempt <= this.maxRetries; attempt++) {
+      if (this.aborted) {
+        return { gist, success: false, aborted: true };
+      }
+      await this.waitWhilePaused();
+      if (this.aborted) {
+        return { gist, success: false, aborted: true };
+      }
+
+      try {
+        const release = await this.sharedLimiter.acquire(this.batchAbortController.signal);
+        try {
+          const analysisStart = Date.now();
+          const detail = await githubApi.getGistForAnalysis(gist.id, gist, this.batchAbortController.signal);
+          if (this.aborted) {
+            return { gist, success: false, aborted: true };
+          }
+          const summary = await aiService.analyzeGist(
+            detail,
+            githubApi.getGistContentPreview(detail),
+            this.batchAbortController.signal,
+          );
+          const duration = Date.now() - analysisStart;
+          this.sharedLimiter.notifySuccess();
+          this.recordResponseTime(duration);
+          return { gist, detail, success: true, summary };
+        } finally {
+          release();
+        }
+      } catch (error) {
+        if (this.aborted || this.batchAbortController.signal.aborted) {
+          return { gist, success: false, aborted: true };
+        }
+        lastError = error instanceof Error ? error : new Error(String(error));
+        if (isRateLimitedError(error)) {
+          this.sharedLimiter.notifyRateLimit(getRetryAfterMsFromError(error));
+        }
+        if (attempt < this.maxRetries) {
+          const cooldownWait = this.sharedLimiter.getStatus().cooldownRemainingMs;
+          const delayMs = Math.max(this.calculateRetryDelay(attempt), cooldownWait);
+          await this.abortableDelay(delayMs);
+        }
+      }
+    }
+
+    return { gist, success: false, error: lastError };
+  }
+
+  async analyzeGists(
+    gists: Gist[],
+    githubApi: ReturnType<typeof createGitHubApiService>,
+    aiService: AIService,
+    callbacks: {
+      onItemStart?: (gist: Gist) => void;
+      onItemFinish?: (gist: Gist) => void;
+      onResult?: (result: GistBatchResult) => void;
+      onProgress?: (completed: number, total: number) => void;
+    },
+  ): Promise<GistBatchResult[]> {
+    const results: GistBatchResult[] = [];
+    const pending = [...gists];
+    const total = gists.length;
+    let completed = 0;
+    const workerPromises: Promise<void>[] = [];
+    let totalWorkersStarted = 0;
+
+    const worker = async (workerId: number): Promise<void> => {
+      this.activeWorkers++;
+      try {
+        while (pending.length > 0) {
+          if (this.aborted) break;
+          if (this.shouldExitWorkers && workerId >= this.currentConcurrency) break;
+
+          await this.waitWhilePaused();
+          if (this.aborted) break;
+          if (this.shouldExitWorkers && workerId >= this.currentConcurrency) break;
+
+          const gist = pending.shift();
+          if (!gist) break;
+
+          callbacks.onItemStart?.(gist);
+          try {
+            const result = await this.analyzeGistWithRetry(gist, githubApi, aiService);
+            if (result.aborted || this.aborted) break;
+            completed += 1;
+            results.push(result);
+            callbacks.onResult?.(result);
+            callbacks.onProgress?.(completed, total);
+          } finally {
+            callbacks.onItemFinish?.(gist);
+          }
+        }
+      } finally {
+        this.activeWorkers--;
+      }
+    };
+
+    const initialWorkers = Math.min(this.currentConcurrency, gists.length);
+    for (let i = 0; i < initialWorkers; i++) {
+      workerPromises.push(worker(totalWorkersStarted++));
+    }
+
+    const concurrencyMonitor = async (): Promise<void> => {
+      while (pending.length > 0 && !this.aborted) {
+        await this.abortableDelay(1000);
+        if (this.shouldExitWorkers) {
+          this.shouldExitWorkers = false;
+          continue;
+        }
+        if (this.activeWorkers < this.currentConcurrency) {
+          workerPromises.push(worker(totalWorkersStarted++));
+        }
+      }
+    };
+
+    workerPromises.push(concurrencyMonitor());
+    await Promise.all(workerPromises);
+    return results;
+  }
+}
+
 const createIdleJobSnapshot = (
   kind: AIAnalysisJobKind,
   originView: AIAnalysisOriginView,
@@ -108,7 +364,7 @@ const createRepositoryOptimizer = (concurrency?: number, requestsPerMinute?: num
 });
 
 interface JobRuntime {
-  optimizer: AIAnalysisOptimizer | null;
+  optimizer: ControllableOptimizer | null;
   stopRequested: boolean;
   silentAbort: boolean;
   unsyncedCompletedCount: number;
@@ -126,11 +382,13 @@ const createRuntime = (): JobRuntime => ({
 let snapshot: AIAnalysisJobsSnapshot = {
   repositories: createIdleJobSnapshot('repositories', 'repositories'),
   discovery: createIdleJobSnapshot('discovery', 'subscription'),
+  gists: createIdleJobSnapshot('gists', 'gists'),
 };
 
 const runtimes: Record<AIAnalysisJobKind, JobRuntime> = {
   repositories: createRuntime(),
   discovery: createRuntime(),
+  gists: createRuntime(),
 };
 
 const listeners = new Set<() => void>();
@@ -139,7 +397,8 @@ let releaseForegroundGuard: (() => void) | null = null;
 function syncForegroundGuard(): void {
   const shouldGuard =
     (snapshot.repositories.isRunning && !snapshot.repositories.isPaused)
-    || (snapshot.discovery.isRunning && !snapshot.discovery.isPaused);
+    || (snapshot.discovery.isRunning && !snapshot.discovery.isPaused)
+    || (snapshot.gists.isRunning && !snapshot.gists.isPaused);
 
   if (shouldGuard && !releaseForegroundGuard) {
     releaseForegroundGuard = retainForegroundGuard();
@@ -250,6 +509,7 @@ function abortJobImmediately(kind: AIAnalysisJobKind, silent = false): void {
 function abortAllJobs(): void {
   abortJobImmediately('repositories', true);
   abortJobImmediately('discovery', true);
+  abortJobImmediately('gists', true);
 }
 
 async function runRepositoryJob(params: RunRepositoryJobParams): Promise<boolean> {
@@ -639,11 +899,164 @@ async function runDiscoveryJob(params: RunDiscoveryJobParams): Promise<void> {
   }
 }
 
+async function runGistsJob(params: RunGistsJobParams): Promise<boolean> {
+  const {
+    gists,
+    githubToken,
+    aiConfigs,
+    activeAIConfig,
+    language,
+    updateGist,
+    setAnalyzingGist,
+    toast,
+    confirm,
+    tGists,
+  } = params;
+
+  if (snapshot.gists.isRunning) return false;
+
+  if (!githubToken) {
+    toast(tGists('useGistActions.github-token-not-found-please-login-again'), 'error');
+    return false;
+  }
+
+  const activeConfig = requireActiveAIConfig({
+    aiConfigs,
+    activeAIConfig,
+    toast,
+    language,
+  });
+  if (!activeConfig) {
+    return false;
+  }
+
+  const targets = gists.filter((gist) => !gist.analyzed_at || gist.analysis_failed);
+  if (targets.length === 0) {
+    toast(tGists('useGistActions.no-gists-need-analysis-in-the-current-list'), 'info');
+    return false;
+  }
+
+  const confirmed = await confirm(
+    tGists('useGistActions.batch-ai-analysis'),
+    tGists('useGistActions.analyze-v1-gists-continue', { v1: targets.length }),
+    { type: 'warning' },
+  );
+  if (!confirmed) return false;
+  if (snapshot.gists.isRunning) return false;
+
+  const optimizer = new GistBatchOptimizer(activeConfig.concurrency, activeConfig.requestsPerMinute);
+  const runtime = runtimes.gists;
+  runtime.optimizer = optimizer;
+  runtime.stopRequested = false;
+  runtime.silentAbort = false;
+  runtime.unsyncedCompletedCount = 0;
+
+  updateJobSnapshot('gists', () => ({
+    kind: 'gists',
+    originView: 'gists',
+    isRunning: true,
+    isPaused: false,
+    progress: { current: 0, total: targets.length },
+    currentItemLabel: targets[0] ? getGistTitle(targets[0]) : null,
+  }));
+
+  let success = 0;
+  let failed = 0;
+  let completedCount = 0;
+
+  try {
+    const githubApi = createGitHubApiService(githubToken);
+    const aiService = new AIService(activeConfig, language);
+
+    await optimizer.analyzeGists(targets, githubApi, aiService, {
+      onItemStart: (gist) => {
+        if (runtime.optimizer !== optimizer || runtime.silentAbort) return;
+        setAnalyzingGist(gist.id, true);
+        updateJobSnapshot('gists', (prev) => ({
+          ...prev,
+          currentItemLabel: getGistTitle(gist),
+        }));
+      },
+      onItemFinish: (gist) => {
+        setAnalyzingGist(gist.id, false);
+      },
+      onResult: (result) => {
+        if (runtime.optimizer !== optimizer || runtime.silentAbort) return;
+        const now = new Date().toISOString();
+        if (result.success && result.detail && result.summary !== undefined) {
+          updateGist({
+            ...result.detail,
+            ai_summary: result.summary.trim(),
+            analyzed_at: now,
+            analysis_failed: false,
+            analysis_error: undefined,
+          });
+          success += 1;
+        } else {
+          updateGist({
+            ...result.gist,
+            analyzed_at: now,
+            analysis_failed: true,
+            analysis_error: result.error?.message || String(result.error || ''),
+          });
+          failed += 1;
+        }
+        completedCount += 1;
+      },
+      onProgress: (current, total) => {
+        if (runtime.optimizer !== optimizer || runtime.silentAbort) return;
+        updateJobSnapshot('gists', (prev) => ({
+          ...prev,
+          progress: { current, total },
+        }));
+      },
+    });
+
+    if (runtime.silentAbort) {
+      return false;
+    }
+
+    if (runtime.stopRequested) {
+      const remaining = Math.max(0, targets.length - completedCount);
+      toast(
+        tGists('useGistActions.ai-analysis-stopped', { success, failed, remaining }),
+        failed > 0 ? 'error' : 'warning',
+      );
+      return true;
+    }
+
+    toast(
+      tGists('useGistActions.ai-analysis-done-success-succeeded-failed-failed', {
+        success,
+        failed,
+      }),
+      failed > 0 ? 'error' : 'success',
+    );
+    return true;
+  } catch (error) {
+    if (runtime.silentAbort) {
+      return false;
+    }
+    console.error('Gist batch AI analysis failed:', error);
+    toast(tGists('useGistActions.gist-ai-analysis-failed'), 'error');
+    return false;
+  } finally {
+    if (runtime.optimizer === optimizer) {
+      runtime.optimizer = null;
+      runtime.stopRequested = false;
+      runtime.silentAbort = false;
+      runtime.unsyncedCompletedCount = 0;
+      updateJobSnapshot('gists', () => createIdleJobSnapshot('gists', 'gists'));
+    }
+  }
+}
+
 export const aiAnalysisJobController = {
   subscribe,
   getSnapshot,
   runRepositoryJob,
   runDiscoveryJob,
+  runGistsJob,
   pauseJob,
   resumeJob,
   requestStopJob,

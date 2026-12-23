@@ -46,5 +46,19 @@
     "description-incomplete": "Bei Ihrem aktiven KI-Anbieter fehlen Pflichtfelder. Prüfen Sie Endpunkt, API-Schlüssel und Modell in den Einstellungen.",
     "not-now": "Nicht jetzt",
     "setup-hint": "KI-Einrichtung optional — zum Konfigurieren klicken"
+  },
+  "githubStatus": {
+    "source-stars": "markierten Repositories",
+    "source-gists": "Gists",
+    "source-releases": "Releases",
+    "source-forks": "Forks",
+    "source-general": "GitHub-Daten",
+    "rate-limit-waiting": "GitHub-API-Ratenlimit beim Synchronisieren von {{source}} erreicht ({{remaining}} verbleibend). Warte {{countdown}} vor erneutem Versuch…",
+    "cancel-sync": "Synchronisierung abbrechen",
+    "cancel": "Abbrechen",
+    "token-expired-banner": "Ihr GitHub-Token ist ungültig oder abgelaufen (HTTP 401). Aktualisieren Sie Ihr Token in den Einstellungen, um die Synchronisierung fortzusetzen.",
+    "token-expired-toast": "Das GitHub-Token ist ungültig oder abgelaufen. Bitte aktualisieren Sie es in den Einstellungen.",
+    "rate-limit-exceeded-toast": "GitHub-API-Ratenlimit erreicht. Bitte warten Sie einen Moment und versuchen Sie es erneut.",
+    "update-token": "Token aktualisieren"
   }
 }
