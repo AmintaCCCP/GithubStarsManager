@@ -216,6 +216,26 @@ const normalizeRepoBaseUrl = (baseUrl?: string): string | undefined => {
   return `https://github.com/${owner}/${repo}`;
 };
 
+const stripControlAndWhitespace = (value: string): string => {
+  let result = '';
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f || /\s/.test(value[i])) continue;
+    result += value[i];
+  }
+  return result;
+};
+
+const isSafeExternalLinkUrl = (rawUrl: string): boolean => {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return false;
+  }
+  return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && Boolean(parsed.hostname);
+};
+
 /** Anchor that externalizes non-anchor links and keeps in-page TOC jumps smooth. */
 const MarkdownLink: React.FC<{ href?: string; children?: React.ReactNode; baseUrl?: string; headingIds?: Map<string, string> }> = ({
   href,
@@ -225,23 +245,34 @@ const MarkdownLink: React.FC<{ href?: string; children?: React.ReactNode; baseUr
 }) => {
   if (!href) return <>{children}</>;
 
-  const isMailto = href.startsWith('mailto:');
-  const isTel = href.startsWith('tel:');
+  const resolveHref = (link: string): string | null => {
+    const trimmed = link.trim();
+    if (!trimmed) return null;
+    if (trimmed.startsWith('#')) {
+      return trimmed;
+    }
 
-  const resolveHref = (link: string): string => {
+    const compact = stripControlAndWhitespace(trimmed);
+    if (!compact) return null;
+    if (/^(?:mailto|tel):/i.test(compact)) {
+      return /^(?:mailto|tel):/i.test(trimmed) ? trimmed : null;
+    }
+
     // `//host/path` inherits the document scheme. The desktop client serves the
     // UI from `file://`, where that becomes a bogus `file://host/path`, so pin
     // protocol-relative links to HTTPS instead.
-    if (link.startsWith('//')) return `https:${link}`;
-    if (link.startsWith('http://') || link.startsWith('https://')) {
-      return link;
+    if (trimmed.startsWith('//')) {
+      const candidate = `https:${trimmed}`;
+      return isSafeExternalLinkUrl(candidate) ? candidate : null;
     }
-    if (link.startsWith('#')) {
-      return link;
+
+    // Any explicit scheme (including control/whitespace-obfuscated schemes) must
+    // be http:// or https://; reject file:, irc:, ircs:, xmpp:, javascript:, smb:, data:, etc.
+    if (/^[a-zA-Z][a-zA-Z\d+.-]*:/.test(compact)) {
+      if (!/^https?:\/\//i.test(trimmed)) return null;
+      return isSafeExternalLinkUrl(trimmed) ? trimmed : null;
     }
-    if (link.startsWith('mailto:') || link.startsWith('tel:')) {
-      return link;
-    }
+
     // Normalize to the repo root so a caller passing an issue/release page URL
     // (see normalizeRepoBaseUrl) still yields correct in-repo links.
     const repoBase = normalizeRepoBaseUrl(baseUrl);
@@ -250,24 +281,41 @@ const MarkdownLink: React.FC<{ href?: string; children?: React.ReactNode; baseUr
         // Root-relative links (`/docs/CONTRIBUTING.md`) mean a repo file, same
         // contract as resolveImageSrc — resolving them verbatim would drop the
         // repo path and produce `https://github.com/docs/CONTRIBUTING.md`.
-        const repoRelative = link.startsWith('/') ? link.slice(1) : link;
-        return new URL(repoRelative, repoBase + '/blob/HEAD/').href;
+        const repoRelative = trimmed.startsWith('/') ? trimmed.slice(1) : trimmed;
+        const resolved = new URL(repoRelative, repoBase + '/blob/HEAD/').href;
+        return isSafeExternalLinkUrl(resolved) ? resolved : null;
       } catch {
-        return link;
+        return null;
       }
     }
-    return link;
+
+    // Non-GitHub http(s) baseUrl: resolve relative links against it instead of
+    // letting them fall through to the desktop client's `file://` origin.
+    if (baseUrl && isSafeExternalLinkUrl(baseUrl)) {
+      try {
+        const resolved = new URL(trimmed, baseUrl).href;
+        return isSafeExternalLinkUrl(resolved) ? resolved : null;
+      } catch {
+        return null;
+      }
+    }
+
+    return null;
   };
 
   const resolvedHref = resolveHref(href);
-  const isHashLink = href.startsWith('#');
+  if (!resolvedHref) return <>{children}</>;
+
+  const isHashLink = resolvedHref.startsWith('#');
+  const isMailto = /^mailto:/i.test(resolvedHref);
+  const isTel = /^tel:/i.test(resolvedHref);
   const isSpecialLink = isMailto || isTel;
 
   const handleAnchorClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.stopPropagation();
     if (isHashLink && headingIds) {
       e.preventDefault();
-      const anchorText = decodeAnchorFragment(href.substring(1));
+      const anchorText = decodeAnchorFragment(resolvedHref.substring(1));
       const targetId = headingIds.get(anchorText);
       if (targetId) {
         const targetElement = document.getElementById(targetId);
@@ -521,7 +569,9 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
   const handleImageClick = useCallback((e: React.MouseEvent) => {
     if (isInsideLink && parentLinkHref) {
       if (e.ctrlKey || e.metaKey) {
-        window.open(parentLinkHref, '_blank', 'noopener,noreferrer');
+        if (isSafeExternalLinkUrl(parentLinkHref)) {
+          window.open(parentLinkHref, '_blank', 'noopener,noreferrer');
+        }
         return;
       }
     }
@@ -768,7 +818,9 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
               onClick={(e) => {
                 e.stopPropagation();
                 e.preventDefault();
-                window.open(parentLinkHref, '_blank', 'noopener,noreferrer');
+                if (isSafeExternalLinkUrl(parentLinkHref)) {
+                  window.open(parentLinkHref, '_blank', 'noopener,noreferrer');
+                }
               }}
             >
               <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -929,7 +981,9 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
                     size="icon"
                     onClick={(e) => {
                       e.stopPropagation();
-                      window.open(parentLinkHref, '_blank', 'noopener,noreferrer');
+                      if (isSafeExternalLinkUrl(parentLinkHref)) {
+                        window.open(parentLinkHref, '_blank', 'noopener,noreferrer');
+                      }
                     }}
                     className="h-10 w-10 p-0 shrink-0 rounded-full text-overlay-foreground/80 hover:bg-overlay-foreground/15 hover:text-overlay-foreground transition-colors"
                     title={t('markdownRenderer.open-link')}

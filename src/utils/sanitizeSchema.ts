@@ -17,6 +17,10 @@ import { defaultSchema } from 'rehype-sanitize';
  */
 export const githubMarkdownSchema = {
   ...defaultSchema,
+  protocols: {
+    ...defaultSchema.protocols,
+    href: ['http', 'https', 'mailto'],
+  },
   tagNames: [...(defaultSchema.tagNames ?? []), 'svg', 'path'],
   attributes: {
     ...defaultSchema.attributes,
