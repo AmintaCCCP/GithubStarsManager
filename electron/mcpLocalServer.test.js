@@ -746,3 +746,157 @@ test('Electron vector tools reject malformed worker payloads instead of returnin
     await new Promise((resolve) => workerUpstream.server.close(resolve));
   }
 });
+
+test('Electron MCP sends Gemini key via x-goog-api-key header and redacts secrets on HTTP 400', async () => {
+  const canaryKey = 'test-gemini-canary-key-98765';
+  const capturedRequests = [];
+  let callCount = 0;
+
+  const embeddingUpstream = await listen((request, response) => {
+    callCount += 1;
+    capturedRequests.push({ url: request.url || '', headers: request.headers });
+    response.writeHead(400, { 'Content-Type': 'application/json' });
+    const message =
+      callCount === 1
+        ? 'Invalid argument'
+        : `Invalid argument echoing ${canaryKey}`;
+    response.end(JSON.stringify({ error: { code: 400, message } }));
+  });
+  const mcpPortProbe = await listen((_request, response) => response.end());
+  await new Promise((resolve) => mcpPortProbe.server.close(resolve));
+
+  const state = {
+    config: { enabled: true, host: '127.0.0.1', port: mcpPortProbe.port, token: 'local-token' },
+    snapshot: {
+      repositories: [repo({ id: 1, full_name: 'acme/source', name: 'source' })],
+      customCategories: [],
+      releases: [],
+      vectorSearchConfig: {
+        enabled: true,
+        workerUrl: 'http://127.0.0.1:1',
+        authToken: 'worker-token',
+        searchTopK: 20,
+        embedding: {
+          apiType: 'gemini',
+          baseUrl: `http://127.0.0.1:${embeddingUpstream.port}`,
+          model: 'text-embedding-004',
+          apiKey: canaryKey,
+        },
+      },
+    },
+  };
+  const local = createMcpLocalServer(() => state);
+
+  try {
+    const started = await local.start();
+
+    const vector = await postJson(
+      started.url,
+      {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'gsm_vector_search', arguments: { query: 'test query' } },
+      },
+      'local-token'
+    );
+    const vectorRaw = JSON.stringify(vector.body);
+    const vectorData = JSON.parse(vector.body.result.content[0].text);
+    assert.equal(vectorData.available, false);
+    assert.match(vectorData.reason, /embedding_failed/);
+    assert.match(vectorData.reason, /400/);
+    assert.equal(vectorRaw.includes(canaryKey), false);
+
+    const similar = await postJson(
+      started.url,
+      {
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/call',
+        params: { name: 'gsm_find_similar_repos', arguments: { idOrFullName: 'acme/source' } },
+      },
+      'local-token'
+    );
+    const similarRaw = JSON.stringify(similar.body);
+    const similarData = JSON.parse(similar.body.result.content[0].text);
+    assert.equal(similarData.available, false);
+    assert.match(similarData.reason, /embedding_failed/);
+    assert.match(similarData.reason, /400/);
+    assert.equal(similarRaw.includes(canaryKey), false);
+
+    assert.equal(capturedRequests.length, 2);
+    for (const req of capturedRequests) {
+      const parsed = new URL(req.url, `http://127.0.0.1:${embeddingUpstream.port}`);
+      assert.equal(parsed.pathname, '/v1beta/models/text-embedding-004:batchEmbedContents');
+      assert.equal(parsed.searchParams.has('key'), false);
+      assert.equal(req.headers['x-goog-api-key'], canaryKey);
+    }
+  } finally {
+    await local.stop();
+    await new Promise((resolve) => embeddingUpstream.server.close(resolve));
+  }
+});
+
+test('Electron MCP redacts custom baseUrl query params and upstream secrets in embedding errors', async () => {
+  const proxySecret = 'test-proxy-secret-12345';
+  const bearerSecret = 'test-bearer-secret-67890';
+  const upstreamSecret = 'test-upstream-secret-54321';
+
+  const embeddingUpstream = await listen((_request, response) => {
+    response.writeHead(400, { 'Content-Type': 'application/json' });
+    response.end(
+      JSON.stringify({
+        error: `Rejected Bearer ${bearerSecret} for https://upstream.example/embed?key=${upstreamSecret}`,
+      })
+    );
+  });
+  const mcpPortProbe = await listen((_request, response) => response.end());
+  await new Promise((resolve) => mcpPortProbe.server.close(resolve));
+
+  const state = {
+    config: { enabled: true, host: '127.0.0.1', port: mcpPortProbe.port, token: 'local-token' },
+    snapshot: {
+      repositories: [repo({ id: 1, full_name: 'acme/source', name: 'source' })],
+      customCategories: [],
+      releases: [],
+      vectorSearchConfig: {
+        enabled: true,
+        workerUrl: 'http://127.0.0.1:1',
+        authToken: 'worker-token',
+        searchTopK: 20,
+        embedding: {
+          apiType: 'openai-compatible',
+          baseUrl: `http://127.0.0.1:${embeddingUpstream.port}/v1/embeddings?api_key=${proxySecret}`,
+          model: 'text-embedding-3-small',
+          apiKey: bearerSecret,
+        },
+      },
+    },
+  };
+  const local = createMcpLocalServer(() => state);
+
+  try {
+    const started = await local.start();
+    const vector = await postJson(
+      started.url,
+      {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'gsm_vector_search', arguments: { query: 'test query' } },
+      },
+      'local-token'
+    );
+    const vectorRaw = JSON.stringify(vector.body);
+    const vectorData = JSON.parse(vector.body.result.content[0].text);
+    assert.equal(vectorData.available, false);
+    assert.match(vectorData.reason, /embedding_failed/);
+    assert.match(vectorData.reason, /400/);
+    assert.equal(vectorRaw.includes(proxySecret), false);
+    assert.equal(vectorRaw.includes(bearerSecret), false);
+    assert.equal(vectorRaw.includes(upstreamSecret), false);
+  } finally {
+    await local.stop();
+    await new Promise((resolve) => embeddingUpstream.server.close(resolve));
+  }
+});

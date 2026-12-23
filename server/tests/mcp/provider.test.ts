@@ -1,15 +1,19 @@
+import http from 'node:http';
 import Database from 'better-sqlite3';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { initializeSchema } from '../../src/db/schema.js';
 import { projectRepoForAgent, searchRepositories } from '../../src/mcp/repoSearch.js';
 
-const { getDbMock } = vi.hoisted(() => ({ getDbMock: vi.fn() }));
+const { getDbMock, loggerWarnMock } = vi.hoisted(() => ({
+  getDbMock: vi.fn(),
+  loggerWarnMock: vi.fn(),
+}));
 
 vi.mock('../../src/db/connection.js', () => ({ getDb: getDbMock }));
 vi.mock('../../src/services/crypto.js', () => ({ decrypt: (value: string) => value }));
 vi.mock('../../src/config.js', () => ({ config: { encryptionKey: 'test-key' } }));
 vi.mock('../../src/services/logger.js', () => ({
-  logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
+  logger: { warn: loggerWarnMock, error: vi.fn(), info: vi.fn() },
 }));
 
 const provider = await import('../../src/mcp/provider.js');
@@ -58,6 +62,7 @@ function configureDb(options: {
   repos?: Record<string, unknown>[];
   releases?: Record<string, unknown>[];
   vectorEnabled?: boolean;
+  embeddingConfig?: Record<string, unknown>;
 } = {}) {
   const repos = options.repos ?? [repoRow()];
   const releases = options.releases ?? [];
@@ -73,6 +78,7 @@ function configureDb(options: {
     model: 'bge-m3',
     api_key_encrypted: '',
     base_url: 'http://127.0.0.1:11434',
+    ...options.embeddingConfig,
   };
 
   getDbMock.mockReturnValue({
@@ -1001,6 +1007,127 @@ describe('MCP provider SQLite query pushdown', () => {
       );
     } finally {
       db.close();
+    }
+  });
+});
+
+async function listenStub(
+  handler: http.RequestListener
+): Promise<{ server: http.Server; port: number }> {
+  const server = http.createServer(handler);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+  const address = server.address();
+  if (!address || typeof address === 'string') {
+    throw new Error('Failed to resolve stub server port');
+  }
+  return { server, port: address.port };
+}
+
+describe('MCP provider Gemini key header and error redaction', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    loggerWarnMock.mockClear();
+  });
+
+  it('sends Gemini API key in x-goog-api-key header and never leaks it in MCP errors or logs', async () => {
+    const canaryKey = 'test-gemini-canary-key-98765';
+    const capturedRequests: Array<{ url: string; headers: http.IncomingHttpHeaders }> = [];
+    let callCount = 0;
+
+    const stub = await listenStub((req, res) => {
+      callCount += 1;
+      capturedRequests.push({ url: req.url || '', headers: req.headers });
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      const message =
+        callCount === 1
+          ? 'Invalid argument'
+          : `Invalid argument echoing ${canaryKey}`;
+      res.end(JSON.stringify({ error: { code: 400, message } }));
+    });
+
+    try {
+      configureDb({
+        embeddingConfig: {
+          api_type: 'gemini',
+          model: 'text-embedding-004',
+          api_key_encrypted: canaryKey,
+          base_url: `http://127.0.0.1:${stub.port}`,
+        },
+      });
+
+      const searchResult = await provider.vectorSearch('test query');
+      expect(searchResult.available).toBe(false);
+      if (searchResult.available) throw new Error('Expected unavailable vector search result');
+      expect(searchResult.reason).toContain('embedding_failed');
+      expect(searchResult.reason).toContain('400');
+      expect(JSON.stringify(searchResult)).not.toContain(canaryKey);
+
+      const similarResult = await provider.findSimilarRepositories('acme/alpha');
+      expect('available' in similarResult && similarResult.available).toBe(false);
+      if (!('available' in similarResult) || similarResult.available) {
+        throw new Error('Expected unavailable similar repositories result');
+      }
+      expect(similarResult.reason).toContain('embedding_failed');
+      expect(similarResult.reason).toContain('400');
+      expect(JSON.stringify(similarResult)).not.toContain(canaryKey);
+
+      expect(capturedRequests).toHaveLength(2);
+      for (const req of capturedRequests) {
+        const parsed = new URL(req.url, `http://127.0.0.1:${stub.port}`);
+        expect(parsed.pathname).toBe('/v1beta/models/text-embedding-004:batchEmbedContents');
+        expect(parsed.searchParams.has('key')).toBe(false);
+        expect(req.headers['x-goog-api-key']).toBe(canaryKey);
+      }
+
+      expect(loggerWarnMock).toHaveBeenCalledTimes(2);
+      expect(JSON.stringify(loggerWarnMock.mock.calls)).not.toContain(canaryKey);
+    } finally {
+      await new Promise<void>((resolve) => stub.server.close(() => resolve()));
+    }
+  });
+
+  it('redacts custom base_url query params and echoed upstream secrets in embedding errors', async () => {
+    const proxySecret = 'test-proxy-secret-12345';
+    const bearerSecret = 'test-bearer-secret-67890';
+    const upstreamSecret = 'test-upstream-secret-54321';
+
+    const stub = await listenStub((_req, res) => {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(
+        JSON.stringify({
+          error: `Rejected Bearer ${bearerSecret} for https://upstream.example/embed?key=${upstreamSecret}`,
+        })
+      );
+    });
+
+    try {
+      configureDb({
+        embeddingConfig: {
+          api_type: 'openai-compatible',
+          model: 'text-embedding-3-small',
+          api_key_encrypted: bearerSecret,
+          base_url: `http://127.0.0.1:${stub.port}/v1/embeddings?api_key=${proxySecret}`,
+        },
+      });
+
+      const result = await provider.vectorSearch('test query');
+      expect(result.available).toBe(false);
+      if (result.available) throw new Error('Expected unavailable vector search result');
+      expect(result.reason).toContain('embedding_failed');
+      expect(result.reason).toContain('400');
+
+      const serialized = JSON.stringify(result);
+      expect(serialized).not.toContain(proxySecret);
+      expect(serialized).not.toContain(bearerSecret);
+      expect(serialized).not.toContain(upstreamSecret);
+
+      const serializedLogs = JSON.stringify(loggerWarnMock.mock.calls);
+      expect(serializedLogs).not.toContain(proxySecret);
+      expect(serializedLogs).not.toContain(bearerSecret);
+      expect(serializedLogs).not.toContain(upstreamSecret);
+    } finally {
+      await new Promise<void>((resolve) => stub.server.close(() => resolve()));
     }
   });
 });

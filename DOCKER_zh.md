@@ -16,6 +16,36 @@
 | **全栈单容器** *(可选)* | `github-stars-manager-fullstack`（`docker-compose.fullstack.yml`） | `8080:3000`（单 Node/Express 进程） | 个人服务器、Mac、NAS 或 homelab——一个容器、一个标签、一个数据卷 | 新增方式，复用同一 URL 与 `backend-data` 卷 |
 | **独立后端** | `github-stars-manager-backend` *（兼容别名：`-server`）* | `3000:3000` | 仅需自托管同步/MCP 后端以配合桌面端或自定义前端 | 新部署推荐使用规范 `-backend` 镜像 |
 
+```mermaid
+flowchart LR
+    Client["浏览器 / MCP 客户端"]
+    Desktop["桌面端 / 自定义前端"]
+    Vol[("/app/data 持久卷<br/>data.db · profiles/*.db · 密钥")]
+
+    subgraph Split["前后端分离 (docker-compose.yml)"]
+        Nginx["Nginx 前端<br/>8080:80 (静态 SPA)"]
+        SplitBE["Node/Express 后端<br/>backend:3000"]
+    end
+
+    subgraph Full["全栈单容器 (docker-compose.fullstack.yml)"]
+        FullApp["单 Express 进程<br/>8080:3000 (SPA + API + MCP)"]
+    end
+
+    subgraph Standalone["独立后端 (docker run)"]
+        StandBE["Node/Express 后端<br/>3000:3000 (API + MCP)"]
+    end
+
+    Client -->|"HTTP :8080"| Nginx
+    Nginx -->|"BACKEND_HOST<br/>/api, /mcp, /sse, /messages"| SplitBE
+    SplitBE --> Vol
+
+    Client -->|"HTTP :8080<br/>同源 SPA + API + MCP"| FullApp
+    FullApp --> Vol
+
+    Desktop -->|"HTTP :3000<br/>/api, /mcp, /sse"| StandBE
+    StandBE --> Vol
+```
+
 > [!TIP]
 > 所有已发布的 GHCR 镜像均同时提供 **`linux/amd64`** 与 **`linux/arm64`** 多架构变体。Docker 会根据宿主机架构自动拉取对应版本（支持 x86_64 服务器、Apple Silicon Mac 及 ARM64 NAS/开发板）。
 
@@ -299,6 +329,7 @@ docker exec github-stars-backend cat /app/data/.api-secret
 |---|---|---|---|
 | `BACKEND_HOST` | 分离前端（`Dockerfile`） | `backend:3000` | Nginx 转发 `/api/`、`/mcp`、`/mcp/`、`/sse` 与 `/messages` 的上游 `主机:端口`。 |
 | `RESOLVER` | 分离前端（`Dockerfile`） | `127.0.0.11` | Nginx 运行时 DNS 解析器（默认 Docker 内置 DNS；在 Kubernetes/ECS 等环境按需覆盖）。 |
+| `VITE_BACKEND_AUTO_DETECT` | Docker 构建参数（`Dockerfile`、`Dockerfile.fullstack`） | `true` | 前端 Vite 构建参数，默认在 Docker 镜像构建时启用同源后端自动探测；如需关闭，可在构建时传入 `--build-arg VITE_BACKEND_AUTO_DETECT=false`。 |
 | `BACKEND_IMAGE_TAG` | `docker-compose.yml` | `latest` | 分离部署后端镜像标签（如 `0.9.4`）。 |
 | `FRONTEND_IMAGE_TAG` | `docker-compose.yml` | `latest` | 分离部署前端镜像标签（如 `0.9.4`）。 |
 | `IMAGE_TAG` | `docker-compose.fullstack.yml` | `latest` | 全栈单容器镜像标签（如 `0.9.4`）。 |
@@ -336,9 +367,30 @@ GithubStarsManager 支持在多个 GitHub 账号间切换，并在服务端提�
 - **URL 查询参数：** `http://localhost:8080/mcp?profile=p_<id>`（同样支持 `/mcp/sse?profile=p_<id>` 与 `/sse?profile=p_<id>`）
 - **HTTP 请求头：** `X-GSM-Profile: p_<id>` *（两者同时传入时以请求头为准）*
 
+```mermaid
+flowchart LR
+    Web["Web UI / 桌面端<br/>/api/* + Bearer API_SECRET"]
+    MCP["MCP 客户端<br/>/mcp · /sse + Bearer mcp_token"]
+    Router{"Profile 路由<br/>X-GSM-Profile<br/>或 ?profile=&lt;id&gt;"}
+    Invalid["400 Bad Request<br/>非法 Profile ID"]
+    DefaultDB[("/app/data/data.db<br/>默认账号 + mcp_token")]
+    Check{"Profile 库存在？<br/>(MCP 安全闭环)"}
+    ProfileDB[("/app/data/profiles/&lt;profileId&gt;.db<br/>独立数据库 + 专属 mcp_token")]
+    NotFound["404 MCP_DISABLED<br/>不创建空 .db 文件"]
+
+    Web -->|"X-GSM-Profile"| Router
+    MCP -->|"X-GSM-Profile / ?profile=&lt;id&gt;"| Router
+    Router -->|"非法 ID"| Invalid
+    Router -->|"为空 / default"| DefaultDB
+    Router -->|"合法 profileId (/api/*)"| ProfileDB
+    Router -->|"合法 profileId (MCP)"| Check
+    Check -->|"存在且已开启 MCP"| ProfileDB
+    Check -->|"不存在或未开启"| NotFound
+```
+
 #### 接入步骤
 
-1. 在应用中切换到目标 GitHub 账号 → 打开 **设置 → MCP 服务**。
+1. 在应用中切换到目标 GitHub 账号 → 打开 **设置 → 扩展 → MCP 服务**。
 2. 开启 **启用 MCP 服务**（需要已连接后端）。
 3. 复制生成的 Token 与客户端 JSON 配置（附加账号会自动在 URL 中带好 `?profile=<id>`）。
 4. 粘贴至 Claude Code、Cursor 等客户端的 MCP 配置中：
@@ -375,7 +427,7 @@ GithubStarsManager 支持在多个 GitHub 账号间切换，并在服务端提�
 > - **独立凭据：** MCP 使用独立的 `mcp_token`（支持 `Authorization: Bearer …` 或 `X-MCP-Token: …`），与 `API_SECRET` 相互独立；重置 MCP Token 不会影响应用与后端同步。
 > - **稳定持久化：** MCP Token 加密存储在对应账号的 SQLite 数据库中（`mcp_token`），首次开启时生成，仅在点击**重置 Token** 时变更。
 > - **安全校验：** 请求不存在的账号数据库会直接返回 `404`（`MCP_DISABLED`），不会创建空 `.db` 文件；非法 Profile ID 返回 `400`。
-> - **按需暴露工具：** 仅当当前账号已配置并启用向量搜索时，才会暴露 `gsm_vector_search` 工具。纯前端部署（无后端）不显示 MCP 设置页。
+> - **按需暴露工具：** 仅当当前账号已配置并启用向量搜索时，才会暴露 `gsm_find_similar_repos` 与 `gsm_vector_search` 两项工具。纯前端部署（无后端）不显示 MCP 设置页。
 
 ---
 
@@ -463,6 +515,7 @@ docker compose up -d
 ## CORS、停止清理与桌面端兼容性
 
 - **CORS 与反代头：** 分离部署中，Nginx 负责代理 `/api/`、`/mcp`、`/mcp/`、`/sse`、`/messages` 到 `BACKEND_HOST` 并为静态路由附加 CORS 头；全栈部署中，Express 同源提供页面与 API，并由 Helmet 管理 CSP（可通过 `CSP_CONNECT_SRC` 为浏览器直连模式追加自定义 AI/Worker 域名）。
+- **动态 Gzip 压缩：** 分离部署下的 Nginx（`nginx.conf.template`，压缩级别 `6`、最小 `1024` 字节）与 Express 服务端（`server/src/index.ts`）均启用动态 Gzip 压缩以优化常规 API 与静态资源传输，并自动对 `/mcp`、`/mcp/`、`/sse`、`/messages` 路径、`text/event-stream` SSE 流式响应以及携带 `x-no-compression` 请求头的请求绕过压缩。
 - **停止与清理** *（除非已做好备份并明确要销毁数据，否则切勿使用 `docker compose down -v` 或 `docker volume rm`）*：
   ```bash
   # 停止前后端分离部署
@@ -488,5 +541,5 @@ docker compose up -d
 | **浏览器直连模式请求自定义 AI 或 Worker 被 CSP 拦截** | 自定义域名不在默认 `connect-src` 白名单中 | 在后端/全栈容器设置 `CSP_CONNECT_SRC=https://your-ai-proxy.example.com,https://your-worker.workers.dev`。 |
 | **全栈 Compose 启动报错**（`Set API_SECRET in .env...`） | `docker-compose.fullstack.yml` 强制要求设置非空 `API_SECRET` | 在同目录 `.env` 中添加 `API_SECRET=<高强度随机密钥>` 后重新执行启动命令。 |
 | **重建或迁移后已保存的 Token / 密钥无法读取** | `ENCRYPTION_KEY` 发生变化或 `/app/data/.encryption-key` 丢失 | 从备份恢复 `/app/data/.encryption-key`，或传入迁移前完全一致的 `ENCRYPTION_KEY`。 |
-| **附加账号的 MCP 请求返回 `404`（`MCP_DISABLED`）** | 该账号尚未启用 MCP，或 `?profile=<id>` 与实际 Profile ID 不匹配 | 在应用中切换到该账号 → **设置 → MCP 服务**开启 MCP，并复制该账号专属的 URL（`?profile=p_…`）与 Token。 |
+| **附加账号的 MCP 请求返回 `404`（`MCP_DISABLED`）** | 该账号尚未启用 MCP，或 `?profile=<id>` 与实际 Profile ID 不匹配 | 在应用中切换到该账号 → **设置 → 扩展 → MCP 服务**开启 MCP，并复制该账号专属的 URL（`?profile=p_…`）与 Token。 |
 | **拉取 GHCR 镜像提示 `denied`** | 包权限为私有或本地登录凭据失效 | 使用带 `read:packages` 权限的 GitHub PAT 执行 `docker login ghcr.io -u YOUR_GITHUB_USERNAME`。 |

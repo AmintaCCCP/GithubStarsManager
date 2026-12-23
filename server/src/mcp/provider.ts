@@ -3,6 +3,7 @@ import { parseJsonColumn } from '../db/jsonColumn.js';
 import { decrypt } from '../services/crypto.js';
 import { config } from '../config.js';
 import { logger } from '../services/logger.js';
+import { redactUrl, sanitizeError } from '../services/logSanitizer.js';
 import {
   type McpRepository,
   type McpSearchFilters,
@@ -532,6 +533,19 @@ async function fetchWithTimeout(
   }
 }
 
+function redactSecretSnippet(text: string, secret: string, maxLength: number): string {
+  if (!text) return '';
+  let cleaned = text.slice(0, Math.max(maxLength * 4, 1024));
+  if (secret && secret.length >= 4) {
+    cleaned = cleaned.split(secret).join('***');
+    const encoded = encodeURIComponent(secret);
+    if (encoded !== secret) {
+      cleaned = cleaned.split(encoded).join('***');
+    }
+  }
+  return cleaned.slice(0, maxLength);
+}
+
 /**
  * Match app EmbeddingClient URL rules in vectorSearchService.ts:
  * - openai / siliconflow: `${baseUrl}/v1/embeddings` (baseUrl usually host without /v1)
@@ -563,7 +577,8 @@ async function embedQuery(
     body = { model, input: texts };
   } else if (apiType === 'gemini') {
     const root = baseUrl || 'https://generativelanguage.googleapis.com';
-    url = `${root}/v1beta/models/${model}:batchEmbedContents?key=${encodeURIComponent(apiKey)}`;
+    url = `${root}/v1beta/models/${model}:batchEmbedContents`;
+    if (apiKey) headers['x-goog-api-key'] = apiKey;
     body = {
       requests: texts.map((t) => ({
         model: `models/${model}`,
@@ -599,7 +614,8 @@ async function embedQuery(
   });
   if (!res.ok) {
     const text = await res.text().catch(() => '');
-    throw new Error(`Embedding API error ${res.status} (${apiType} ${url}): ${text.slice(0, 200)}`);
+    const snippet = redactSecretSnippet(text, apiKey, 200);
+    throw new Error(`Embedding API error ${res.status} (${apiType} ${redactUrl(url)}): ${snippet}`);
   }
   const data = (await res.json()) as Record<string, unknown>;
 
@@ -683,10 +699,11 @@ export async function vectorSearch(
   try {
     vector = await embedQuery([query], emb);
   } catch (err) {
+    const sanitized = sanitizeError(err);
     logger.warn('mcp.vector', 'Embedding failed', {
-      error: err instanceof Error ? err.message : String(err),
+      error: sanitized.message,
     });
-    return { available: false, reason: `embedding_failed: ${err instanceof Error ? err.message : String(err)}` };
+    return { available: false, reason: `embedding_failed: ${sanitized.message}` };
   }
 
   const workerUrl = String(vs.worker_url).replace(/\/$/, '');
@@ -710,7 +727,8 @@ export async function vectorSearch(
   }
   if (!res.ok) {
     const text = await res.text().catch(() => '');
-    return { available: false, reason: `worker_query_failed: ${res.status} ${text.slice(0, 120)}` };
+    const sanitized = sanitizeError(redactSecretSnippet(text, workerToken, 120));
+    return { available: false, reason: `worker_query_failed: ${res.status} ${sanitized.message}` };
   }
   let data: {
     matches?: Array<{ id: string; score: number; metadata?: Record<string, unknown> }>;
