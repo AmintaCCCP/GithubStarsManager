@@ -93,6 +93,7 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
       setIsClosing(false);
     } else {
       setIsClosing(true);
+      setUnstarConfirmOpen(false);
       const timer = setTimeout(() => {
         setShouldRender(false);
       }, 300); // 动画持续时间

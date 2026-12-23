@@ -871,18 +871,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     window.dispatchEvent(new CustomEvent(NAVIGATE_SETTINGS_TAB_EVENT, { detail: { tab: targetTab } }));
   };
 
-  const handleClearSearch = () => {
-    cancelActiveAiSearch();
-    clearRealTimeDebounce();
-    vectorScoreMapRef.current = null;
-    skipNextTextSearchRef.current = false;
-    previousStoredQueryRef.current = '';
-    setSearchQuery('');
-    setIsRealTimeSearch(false);
-    setIsAiSearchActive(false);
-    clearSearchOutcome();
-    setSearchFilters({ query: '' });
-
+  const restoreResultsAfterQueryClear = () => {
     const latestState = typeof useAppStore.getState === 'function' ? useAppStore.getState() : undefined;
     const nextFilters = { ...(latestState?.searchFilters ?? searchFilters), query: '' };
     if (hasActiveSearchFilters(nextFilters)) {
@@ -899,6 +888,20 @@ export const SearchBar: React.FC<SearchBarProps> = ({
       hasFilteredResultsRef.current = false;
       setSearchResults(repositories);
     }
+  };
+
+  const handleClearSearch = () => {
+    cancelActiveAiSearch();
+    clearRealTimeDebounce();
+    vectorScoreMapRef.current = null;
+    skipNextTextSearchRef.current = false;
+    previousStoredQueryRef.current = '';
+    setSearchQuery('');
+    setIsRealTimeSearch(false);
+    setIsAiSearchActive(false);
+    clearSearchOutcome();
+    setSearchFilters({ query: '' });
+    restoreResultsAfterQueryClear();
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -919,6 +922,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
         previousStoredQueryRef.current = '';
         setSearchFilters({ query: '' });
       }
+      restoreResultsAfterQueryClear();
     }
 
     // Keep real-time search armed whenever the input has searchable text.

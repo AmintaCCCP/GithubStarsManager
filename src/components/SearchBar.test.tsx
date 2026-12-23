@@ -1797,6 +1797,106 @@ describe('SearchBar', () => {
     expect(setSearchResults).toHaveBeenCalledWith([repoA, repoB]);
   });
 
+  it('restores searchResults immediately when clearing input by typing while an AI search is in flight', async () => {
+    const repoA = createRepository({ id: 1, name: 'alpha', full_name: 'org/alpha', language: 'TypeScript' });
+    const repoB = createRepository({ id: 2, name: 'beta', full_name: 'org/beta', language: 'Rust' });
+    let resolveVector!: (value: unknown) => void;
+    runVectorSearchPipeline.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveVector = resolve;
+        }),
+    );
+
+    let latestResults: Repository[] = [repoA];
+    const setSearchResults = vi.fn((next: Repository[]) => {
+      latestResults = next;
+    });
+    const setSearchFilters = vi.fn((filters: Partial<SearchFilters>) => {
+      storeState.searchFilters = { ...storeState.searchFilters, ...filters };
+    });
+    const storeState = createStoreState({
+      repositories: [repoA, repoB],
+      searchFilters: { ...defaultSearchFilters, query: 'alpha' },
+      vectorSearchConfig: {
+        enabled: true,
+        workerUrl: 'https://worker.example',
+        authToken: 'token',
+        embeddingConfigId: 'emb-1',
+        indexMode: 'readme',
+        readmeMaxChars: 6000,
+      },
+      embeddingConfigs: [{
+        id: 'emb-1',
+        name: 'Test Emb',
+        apiType: 'openai-compatible',
+        baseUrl: 'https://emb.example/v1',
+        apiKey: 'key',
+        model: 'text-embedding',
+        dimensions: 1536,
+        isActive: true,
+      }],
+      setSearchResults,
+      setSearchFilters,
+    });
+    currentState = storeState;
+    mockUseAppStore.mockImplementation(
+      ((selector?: (state: unknown) => unknown) => (selector ? selector(storeState) : storeState)) as unknown as typeof useAppStore,
+    );
+
+    render(<SearchBar />);
+    const input = screen.getByRole('textbox');
+    expect(input).toHaveValue('alpha');
+
+    // Start an in-flight AI search so isSearching === true
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'AI搜索' }));
+    });
+    expect(runVectorSearchPipeline).toHaveBeenCalledTimes(1);
+
+    setSearchResults.mockClear();
+    setSearchFilters.mockClear();
+
+    // Clear the input via typing/Backspace while AI search is still pending
+    fireEvent.change(input, { target: { value: '' } });
+
+    expect(setSearchFilters).toHaveBeenCalledWith({ query: '' });
+    expect(setSearchResults).toHaveBeenLastCalledWith([repoA, repoB]);
+
+    // Settling the aborted AI search must not leave results stuck on stale filtered entries
+    await act(async () => {
+      resolveVector({
+        repositories: [repoA],
+        scoreMap: new Map([[String(repoA.id), 0.9]]),
+        diagnostics: {},
+      });
+    });
+
+    expect(latestResults).toEqual([repoA, repoB]);
+  });
+
+  it('restores filtered results matching remaining active filters when clearing input via typing', () => {
+    const repoTs = createRepository({ id: 1, name: 'alpha', full_name: 'org/alpha', language: 'TypeScript' });
+    const repoRust = createRepository({ id: 2, name: 'beta', full_name: 'org/beta', language: 'Rust' });
+    const setSearchResults = vi.fn();
+    const setSearchFilters = vi.fn();
+    currentState = createStoreState({
+      repositories: [repoTs, repoRust],
+      searchFilters: { ...defaultSearchFilters, query: 'nomatch', languages: ['Rust'] },
+      setSearchResults,
+      setSearchFilters,
+    });
+    mockUseAppStore.mockImplementation(
+      ((selector?: (state: unknown) => unknown) => (selector ? selector(currentState) : currentState)) as unknown as typeof useAppStore,
+    );
+
+    render(<SearchBar />);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '' } });
+
+    expect(setSearchFilters).toHaveBeenCalledWith({ query: '' });
+    expect(setSearchResults).toHaveBeenLastCalledWith([repoRust]);
+  });
+
   it('renders both Sync and AI Analysis as primary buttons in RepositoriesHeaderActions', () => {
     currentState = createStoreState({ isSyncingStars: false });
     mockUseAppStore.mockImplementation(

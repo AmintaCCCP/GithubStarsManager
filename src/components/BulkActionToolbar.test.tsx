@@ -245,4 +245,38 @@ describe('BulkActionToolbar inline unstar progress', () => {
     await user.click(stopButton);
     expect(onStopUnstar).toHaveBeenCalledTimes(1);
   });
+
+  it('resets unstar confirmation popover when toolbar hides and reopens', async () => {
+    const user = userEvent.setup();
+    const repo = makeRepo(1, { archived: false });
+    const baseProps: React.ComponentProps<typeof BulkActionToolbar> = {
+      selectedCount: 1,
+      repositories: [repo],
+      allSelectedArchived: false,
+      onSelectAll: vi.fn(),
+      onDeselectAll: vi.fn(),
+      onBulkAction: vi.fn().mockResolvedValue(undefined),
+      onClose: vi.fn(),
+    };
+
+    const { rerender } = renderToolbar({ ...baseProps, isVisible: true });
+
+    await user.click(screen.getByRole('button', { name: 'Unstar selected repositories' }));
+    expect(await screen.findByRole('button', { name: 'Confirm unstar' })).toBeInTheDocument();
+
+    // Hide toolbar and re-show it
+    rerender(
+      <TooltipProvider delayDuration={0}>
+        <BulkActionToolbar {...baseProps} isVisible={false} />
+      </TooltipProvider>,
+    );
+    expect(screen.queryByRole('button', { name: 'Confirm unstar' })).not.toBeInTheDocument();
+
+    rerender(
+      <TooltipProvider delayDuration={0}>
+        <BulkActionToolbar {...baseProps} isVisible={true} />
+      </TooltipProvider>,
+    );
+    expect(screen.queryByRole('button', { name: 'Confirm unstar' })).not.toBeInTheDocument();
+  });
 });
