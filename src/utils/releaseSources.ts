@@ -46,14 +46,21 @@ export interface NormalizedGitHubRepoInput {
   html_url: string;
 }
 
-export interface ResolvedReleaseSourceRepository {
-  repository: Repository;
+export type ReleaseSourceRepositorySummary = Pick<Repository, 'id' | 'full_name'> & Partial<Repository>;
+
+export interface ResolvedReleaseSourceRepository<
+  TRepo extends ReleaseSourceRepositorySummary = ReleaseSourceRepositorySummary,
+> {
+  repository: TRepo;
   sources: ReleaseSourceId[];
 }
 
-export interface ResolvedReleaseSources {
-  repositories: Repository[];
-  entries: ResolvedReleaseSourceRepository[];
+export interface ResolvedReleaseSources<
+  TRepo extends ReleaseSourceRepositorySummary = Repository,
+> {
+  repositories: TRepo[];
+  entries: ResolvedReleaseSourceRepository<TRepo>[];
+  entryKeys: ReadonlySet<string>;
   enabledSourceIds: ReleaseSourceId[];
 }
 
@@ -320,14 +327,20 @@ export const mergeReleaseSourceSettings = (
   });
 };
 
-export const resolveReleaseSources = (
-  state: Pick<AppState, 'repositories' | 'releaseSubscriptions' | 'releaseSourceSettings'>
-): ResolvedReleaseSources => {
+export const resolveReleaseSources = <
+  TRepo extends ReleaseSourceRepositorySummary = Repository,
+>(
+  state: {
+    repositories: TRepo[];
+    releaseSubscriptions: AppState['releaseSubscriptions'];
+    releaseSourceSettings?: AppState['releaseSourceSettings'];
+  }
+): ResolvedReleaseSources<TRepo | Repository> => {
   const settings = normalizeReleaseSourceSettings(state.releaseSourceSettings);
   const enabled = new Set(settings.enabledSourceIds);
-  const entriesByKey = new Map<string, ResolvedReleaseSourceRepository>();
+  const entriesByKey = new Map<string, ResolvedReleaseSourceRepository<TRepo | Repository>>();
 
-  const addRepository = (repository: Repository, sourceId: ReleaseSourceId) => {
+  const addRepository = (repository: TRepo | Repository, sourceId: ReleaseSourceId) => {
     const key = normalizeRepoKey(repository.full_name);
     const existing = entriesByKey.get(key);
     if (existing) {
@@ -358,8 +371,10 @@ export const resolveReleaseSources = (
   }
 
   const entries = Array.from(entriesByKey.values());
+  const entryKeys = new Set(entriesByKey.keys());
   return {
     entries,
+    entryKeys,
     repositories: entries.map(entry => entry.repository),
     enabledSourceIds: settings.enabledSourceIds,
   };
@@ -396,9 +411,14 @@ export const getSourcesForReleaseRepository = (
 
 export const releaseBelongsToResolvedSources = (
   release: Release,
-  resolved: ResolvedReleaseSources
+  resolved: Pick<ResolvedReleaseSources<ReleaseSourceRepositorySummary>, 'entries'> & {
+    entryKeys?: ReadonlySet<string>;
+  }
 ): boolean => {
   const repoKey = normalizeRepoKey(release.repository.full_name);
+  if (resolved.entryKeys) {
+    return resolved.entryKeys.has(repoKey);
+  }
   return resolved.entries.some(entry => normalizeRepoKey(entry.repository.full_name) === repoKey);
 };
 

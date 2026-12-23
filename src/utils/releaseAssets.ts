@@ -92,6 +92,24 @@ export function findReleasesWithChangedAssets(
 }
 
 /**
+ * 计算 Release 的有效时间戳（毫秒）。
+ * 使用 Date.parse 避免为每条 Release 与资产重复分配 Date 对象；
+ * 若 published_at 无法解析，保持 NaN（与 Invalid Date 语义一致）。
+ */
+export function effectiveReleaseTimestamp(release: Pick<Release, 'published_at' | 'assets'>): number {
+  let latest = Date.parse(release.published_at);
+  if (Array.isArray(release.assets)) {
+    for (const asset of release.assets) {
+      const assetTime = Date.parse(asset.updated_at);
+      if (!Number.isNaN(assetTime) && assetTime > latest) {
+        latest = assetTime;
+      }
+    }
+  }
+  return latest;
+}
+
+/**
  * 计算 Release 的有效展示时间。
  * GitHub 的 Release 对象没有 updated_at，资产变更时 published_at 不会变化；
  * 资产更新时间已包含在 assets[].updated_at 中（每次替换/重传都会更新）。
@@ -99,16 +117,7 @@ export function findReleasesWithChangedAssets(
  * 返回标准化 ISO 字符串（toISOString），保证不同时间戳格式（含/不含毫秒）可稳定比较。
  */
 export function effectiveReleaseTime(release: Pick<Release, 'published_at' | 'assets'>): string {
-  let latest = new Date(release.published_at).getTime();
-  if (Array.isArray(release.assets)) {
-    for (const asset of release.assets) {
-      const assetTime = new Date(asset.updated_at).getTime();
-      if (!Number.isNaN(assetTime) && assetTime > latest) {
-        latest = assetTime;
-      }
-    }
-  }
-  return new Date(latest).toISOString();
+  return new Date(effectiveReleaseTimestamp(release)).toISOString();
 }
 
 /**
@@ -125,11 +134,7 @@ export function latestEffectiveRelease<T extends Pick<Release, 'published_at' | 
   let latestTime = -Infinity;
 
   for (const release of releases) {
-    if (Number.isNaN(new Date(release.published_at).getTime())) {
-      continue;
-    }
-
-    const effectiveTime = new Date(effectiveReleaseTime(release)).getTime();
+    const effectiveTime = effectiveReleaseTimestamp(release);
     if (!Number.isNaN(effectiveTime) && effectiveTime > latestTime) {
       latestRelease = release;
       latestTime = effectiveTime;
