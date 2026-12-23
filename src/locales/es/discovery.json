@@ -12,14 +12,24 @@
     "rss-invalid": "No se encontraron enlaces a repositorios de GitHub en el feed.",
     "remove": "Eliminar {{name}}",
     "format": "Pega un enlace HTTPS público cuya respuesta JSON enumere repositorios de GitHub en su campo repositories, hasta 30 repositorios públicos.",
-    "cors-note": "El sitio debe permitir solicitudes del navegador (CORS). No se envía el token de GitHub al feed.",
+    "cors-note": "El sitio debe permitir el acceso entre sitios desde el navegador. No se envía el token de GitHub al feed.",
     "invalid": "Introduce un nombre y una URL HTTPS válida.",
     "duplicate": "El feed ya existe o se alcanzó el límite de diez feeds.",
     "invalid-format": "El JSON no contiene una lista válida de repositorios.",
-    "cors": "No se pudo leer el feed. Comprueba la URL y la configuración CORS.",
+    "cors": "No se pudo leer el feed. Comprueba la URL y si el sitio permite el acceso entre sitios del navegador.",
     "unreadable": "No se pudo leer el feed. Comprueba la URL, la disponibilidad y el formato JSON.",
     "close": "Cerrar",
-    "removed": "Se eliminó el feed \"{{name}}\""
+    "removed": "Se eliminó el feed \"{{name}}\"",
+    "manage-sources": "Gestionar fuentes",
+    "builtin-channels": "Canales integrados",
+    "custom-feeds": "Fuentes externas (RSS / JSON)",
+    "feed-type": "Formato del feed",
+    "feed-type-auto": "Detección automática",
+    "feed-type-rss": "Feed RSS / Atom",
+    "feed-type-json": "Feed JSON",
+    "detected-as-rss": "Detectado automáticamente como feed RSS / Atom",
+    "detected-as-json": "Detectado automáticamente como feed JSON",
+    "show-json-example": "Ejemplo de formato JSON"
   },
   "discoverySidebar": {
     "just-now": "justo",
@@ -125,7 +135,15 @@
     "hydration-degraded-rate-limit": "No se pudieron cargar los metadatos en vivo de GitHub (límite de solicitudes de la API alcanzado). Las estrellas y descripciones se ocultan hasta actualizar.",
     "hydration-degraded-api-error": "No se pudieron cargar los metadatos en vivo de GitHub. Las estrellas y descripciones se ocultan hasta actualizar.",
     "hydration-partial": "No se pudieron cargar algunos metadatos en vivo de GitHub. Los repositorios afectados ocultan estrellas y descripciones hasta actualizar.",
-    "channel-load-error-title": "No se pudo cargar el canal {{channel}}"
+    "channel-load-error-title": "No se pudo cargar el canal {{channel}}",
+    "local-filter-placeholder": "Filtrar repos cargados…",
+    "local-filter-label": "Filtrar repositorios cargados",
+    "hide-starred": "Ocultar destacados",
+    "no-filtered-repos": "Ningún repositorio cargado coincide con los filtros actuales",
+    "clear-filters": "Limpiar filtros",
+    "pause-analysis": "Pausar análisis",
+    "resume-analysis": "Reanudar análisis",
+    "analysis-paused": "En pausa"
   },
   "weeklyIssueModal": {
     "submission-v1": "Contribución #{{v1}}",
@@ -160,7 +178,8 @@
     "ai-service-configuration-is-incomplete-please-ch": "La configuración del servicio de IA está incompleta; verifique el punto final de la API, la clave y el nombre del modelo.",
     "ai-analysis-failed-please-check-ai-configuration": "El análisis de IA falló; verifique la configuración de IA y la conexión de red",
     "ai-analysis-failed-please-check-your-ai-configur": "El análisis de IA falló, verifique la configuración de IA.",
-    "archived-repository-star-restricted": "Este repositorio está archivado. GitHub restringe las operaciones de Star/Unstar en repositorios archivados."
+    "archived-repository-star-restricted": "Este repositorio está archivado. GitHub restringe las operaciones de Star/Unstar en repositorios archivados.",
+    "open-in-repositories": "Abrir en Repositorios"
   },
   "useTelegramProbe": {
     "connected-parsed-messagecount-channel-messages-w": "Conexión exitosa: se analizaron {{messageCount}} mensajes del canal, incluidos {{repoCount}} enlaces al repositorio de GitHub.",
@@ -197,5 +216,18 @@
     "streak-days": "{{v1}} días seguidos",
     "stars-gained": "+{{v1}} stars desde la primera vez",
     "first-seen": "El primero se registró {{v1}}"
+  },
+  "starTriage": {
+    "title": "Organizar nueva estrella",
+    "close": "Cerrar",
+    "category": "Categoría",
+    "uncategorized": "Sin categoría",
+    "tags": "Etiquetas",
+    "add-tag": "+ Añadir etiqueta",
+    "tag-placeholder": "Escribe una etiqueta…",
+    "remove-tag": "Quitar etiqueta {{tag}}",
+    "open-in-repositories": "Abrir en Repositorios",
+    "save": "Guardar",
+    "saved": "Organización del repositorio guardada"
   }
 }

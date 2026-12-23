@@ -12,14 +12,24 @@
     "rss-invalid": "Keine GitHub-Repository-Links im Feed gefunden.",
     "remove": "{{name}} entfernen",
     "format": "Füge einen öffentlichen HTTPS-Link ein, dessen JSON-Antwort GitHub-Repositories im Feld „repositories“ auflistet – bis zu 30 öffentliche Repositories.",
-    "cors-note": "Die Website muss Browseranfragen (CORS) erlauben. Das GitHub-Token wird nicht an den Feed gesendet.",
+    "cors-note": "Die Website muss den websiteübergreifenden Browserzugriff erlauben. Es wird kein GitHub-Token an den Feed gesendet.",
     "invalid": "Geben Sie einen Namen und eine gültige HTTPS-URL ein.",
     "duplicate": "Der Feed ist bereits vorhanden oder das Limit von zehn Feeds wurde erreicht.",
     "invalid-format": "Das JSON enthält keine gültige Repository-Liste.",
-    "cors": "Feed konnte nicht gelesen werden. Prüfen Sie URL und CORS-Einstellungen.",
+    "cors": "Der Feed konnte nicht gelesen werden. Prüfen Sie die URL und ob die Website websiteübergreifenden Browserzugriff erlaubt.",
     "unreadable": "Feed konnte nicht gelesen werden. Prüfen Sie URL, Verfügbarkeit und JSON-Format.",
     "close": "Schließen",
-    "removed": "Feed „{{name}}“ entfernt"
+    "removed": "Feed „{{name}}“ entfernt",
+    "manage-sources": "Quellen verwalten",
+    "builtin-channels": "Integrierte Kanäle",
+    "custom-feeds": "Externe Feeds (RSS / JSON)",
+    "feed-type": "Feed-Format",
+    "feed-type-auto": "Automatisch erkennen",
+    "feed-type-rss": "RSS-/Atom-Feed",
+    "feed-type-json": "JSON-Feed",
+    "detected-as-rss": "Automatisch als RSS-/Atom-Feed erkannt",
+    "detected-as-json": "Automatisch als JSON-Feed erkannt",
+    "show-json-example": "JSON-Formatbeispiel"
   },
   "discoverySidebar": {
     "just-now": "Nur",
@@ -125,7 +135,15 @@
     "hydration-degraded-rate-limit": "Aktuelle GitHub-Metadaten konnten nicht geladen werden (API-Ratenlimit erreicht). Sterne und Beschreibungen werden bis zum Aktualisieren ausgeblendet.",
     "hydration-degraded-api-error": "Aktuelle GitHub-Metadaten konnten nicht geladen werden. Sterne und Beschreibungen werden bis zum Aktualisieren ausgeblendet.",
     "hydration-partial": "Einige aktuelle GitHub-Metadaten konnten nicht geladen werden. Betroffene Repositories blenden Sterne und Beschreibungen bis zum Aktualisieren aus.",
-    "channel-load-error-title": "Kanal {{channel}} konnte nicht geladen werden"
+    "channel-load-error-title": "Kanal {{channel}} konnte nicht geladen werden",
+    "local-filter-placeholder": "Geladene Repos filtern…",
+    "local-filter-label": "Geladene Repositories filtern",
+    "hide-starred": "Mit Stern ausblenden",
+    "no-filtered-repos": "Keine geladenen Repositories entsprechen den aktuellen Filtern",
+    "clear-filters": "Filter zurücksetzen",
+    "pause-analysis": "Analyse pausieren",
+    "resume-analysis": "Analyse fortsetzen",
+    "analysis-paused": "Pausiert"
   },
   "weeklyIssueModal": {
     "submission-v1": "Beitrag #{{v1}}",
@@ -160,7 +178,8 @@
     "ai-service-configuration-is-incomplete-please-ch": "Die Konfiguration des AI-Dienstes ist unvollständig. Bitte überprüfen Sie den API-Endpunkt, den Schlüssel und den Modellnamen.",
     "ai-analysis-failed-please-check-ai-configuration": "Die KI-Analyse ist fehlgeschlagen. Bitte überprüfen Sie die KI-Konfiguration und die Netzwerkverbindung",
     "ai-analysis-failed-please-check-your-ai-configur": "Die KI-Analyse ist fehlgeschlagen. Bitte überprüfen Sie die KI-Konfiguration.",
-    "archived-repository-star-restricted": "Dieses Repository ist archiviert. GitHub schränkt Star/Unstar-Vorgänge für archivierte Repositories ein."
+    "archived-repository-star-restricted": "Dieses Repository ist archiviert. GitHub schränkt Star/Unstar-Vorgänge für archivierte Repositories ein.",
+    "open-in-repositories": "In Repositories öffnen"
   },
   "useTelegramProbe": {
     "connected-parsed-messagecount-channel-messages-w": "Verbindung erfolgreich: {{messageCount}} Kanalnachrichten wurden analysiert, einschließlich {{repoCount}} GitHub-Repository-Links.",
@@ -197,5 +216,18 @@
     "streak-days": "{{v1}} Tage in Folge",
     "stars-gained": "+{{v1}} stars seit dem ersten Eintrag",
     "first-seen": "Erster Eintrag des Spitzenreiters {{v1}}"
+  },
+  "starTriage": {
+    "title": "Neuen Stern einordnen",
+    "close": "Schließen",
+    "category": "Kategorie",
+    "uncategorized": "Unkategorisiert",
+    "tags": "Schlagwörter",
+    "add-tag": "+ Tag hinzufügen",
+    "tag-placeholder": "Tag eingeben…",
+    "remove-tag": "Tag {{tag}} entfernen",
+    "open-in-repositories": "In Repositories öffnen",
+    "save": "Speichern",
+    "saved": "Repository-Einordnung gespeichert"
   }
 }

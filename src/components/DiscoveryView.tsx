@@ -27,12 +27,15 @@ import {
   Calendar,
   Newspaper,
   Users,
-  TriangleAlert
+  TriangleAlert,
+  Pause,
+  Play,
+  Square,
 } from 'lucide-react';
 import { SiAndroid, SiApple, SiLinux, SiX, SiTelegram } from '@icons-pack/react-simple-icons';
 import { SiWindows } from './SiWindows';
 import { useAppStore } from '../store/useAppStore';
-import { getDiscoveryRepoKeys } from '../utils/repositoryIdentity';
+import { findIdentityMatch, getDiscoveryRepoKeys } from '../utils/repositoryIdentity';
 import { buildDiscoverySearchKey, getLastSettledSearchKey, useDiscoveryActions } from '../features/discovery/hooks/useDiscoveryActions';
 import { useAIConfigStatus } from '../hooks/useAIConfigStatus';
 import { AISetupIndicatorDot, AISetupPopover } from './AISetupPopover';
@@ -361,8 +364,6 @@ interface LoadMoreButtonProps {
   onLoadMore: () => void;
   isLoading: boolean;
   hasMore: boolean;
-  totalCount: number;
-  language: AppLanguage;
 }
 
 /** 语义搜索四阶段（顺序即管道顺序），UI 据此渲染进度指示。 */
@@ -400,7 +401,6 @@ const LoadMoreButton: React.FC<LoadMoreButtonProps> = ({
   onLoadMore,
   isLoading,
   hasMore,
-  totalCount,
 }) => {
   const t = useT('discovery');
 
@@ -412,9 +412,6 @@ const LoadMoreButton: React.FC<LoadMoreButtonProps> = ({
           <span className="text-label-sm">{t('discoveryView.all-loaded')}</span>
           <div className="w-8 h-px bg-separator" />
         </div>
-        <span className="text-label-sm text-tertiary tabular-nums">
-          {t('discoveryView.total-totalcount-items', { totalCount: totalCount })}
-        </span>
       </div>
     );
   }
@@ -444,6 +441,7 @@ const LoadMoreButton: React.FC<LoadMoreButtonProps> = ({
   );
 };
 
+const REFRESH_ALL_CONCURRENCY = 3;
 
 export const DiscoveryView: React.FC = React.memo(() => {
   const isViewActive = useKeepAliveViewActive();
@@ -497,17 +495,27 @@ export const DiscoveryView: React.FC = React.memo(() => {
     telegramSyncStatus,
     t,
     isAnalyzing,
+    isAnalysisPaused = false,
     aiConfigStatus: hookAIConfigStatus,
     refreshChannel,
     handleAnalyzePage,
+    handleTogglePauseAnalysis,
     handleAbortAnalysis,
     handleAbortSearch,
   } = useDiscoveryActions(scrollContainerRef);
+  const starredRepositories = useAppStore((state) => state.repositories);
+  const safeStarredRepos = useMemo(
+    () => (Array.isArray(starredRepositories) ? starredRepositories : []),
+    [starredRepositories],
+  );
   const fallbackAIConfigStatus = useAIConfigStatus();
   const aiConfigStatus = hookAIConfigStatus ?? fallbackAIConfigStatus;
 
   const [searchInput, setSearchInput] = useState(discoverySearchQuery);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const [localKeyword, setLocalKeyword] = useState('');
+  const [localLanguage, setLocalLanguage] = useState('All');
+  const [hideStarred, setHideStarred] = useState(false);
 
   useSearchShortcuts({
     inputRef: searchInputRef,
@@ -526,12 +534,9 @@ export const DiscoveryView: React.FC = React.memo(() => {
   const [tweetSettingsOpen, setTweetSettingsOpen] = useState(false);
   // Telegram 频道：关注频道设置弹窗
   const [telegramSettingsOpen, setTelegramSettingsOpen] = useState(false);
-  // 工具栏显示状态
-  const [isToolbarVisible, setIsToolbarVisible] = useState(true);
-  const lastScrollY = useRef(0);
-  const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // 用于在频道切换时直接读取最新滚动位置，避免订阅整个 map 导致 effect 重跑
   const discoveryScrollPositionsRef = useRef<Record<string, number>>({});
+  const lastRestoredChannelRef = useRef<DiscoveryChannelId | null>(null);
   // 用于记录最近一次自动拉取的频道，防止空频道无限循环拉取
   const autoFetchChannelRef = useRef<string | null>(null);
   const appliedTopicRef = useRef<{ topic: string | null; platform: DiscoveryPlatform } | null>(null);
@@ -572,9 +577,54 @@ export const DiscoveryView: React.FC = React.memo(() => {
     () => (discoveryRepos && discoveryRepos[selectedDiscoveryChannel]) || [],
     [discoveryRepos, selectedDiscoveryChannel]
   );
+
+  // 客户端本地筛选：语言列表 + 关键词 + 隐藏已收藏
+  const availableLocalLanguages = useMemo(() => {
+    const languages = new Set<string>();
+    for (const repo of allRepos) {
+      if (repo.language && repo.language.trim()) {
+        languages.add(repo.language.trim());
+      }
+    }
+    return Array.from(languages).sort((a, b) => a.localeCompare(b));
+  }, [allRepos]);
+
+  const trimmedLocalKeyword = localKeyword.trim().toLowerCase();
+  const hasLocalFilters = trimmedLocalKeyword.length > 0 || localLanguage !== 'All' || hideStarred;
+
+  const filteredRepos = useMemo(() => {
+    if (!hasLocalFilters) return allRepos;
+    return allRepos.filter((repo) => {
+      if (localLanguage !== 'All' && (repo.language ?? '').toLowerCase() !== localLanguage.toLowerCase()) {
+        return false;
+      }
+      if (hideStarred && findIdentityMatch(repo, safeStarredRepos)) {
+        return false;
+      }
+      if (trimmedLocalKeyword) {
+        const haystack = [
+          repo.full_name,
+          repo.name,
+          repo.description,
+          repo.ai_summary,
+          repo.language,
+          ...(repo.topics ?? []),
+          ...(repo.ai_tags ?? []),
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (!haystack.includes(trimmedLocalKeyword)) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [allRepos, hasLocalFilters, localLanguage, hideStarred, safeStarredRepos, trimmedLocalKeyword]);
+
   // 同一列表理论上不应有重复仓库，但分页结果漂移 / 外部 feed 仍可能带入副本；
   // 对重复的 full_name 追加序号，保证 React key 在列表内唯一。
-  const repoKeys = useMemo(() => getDiscoveryRepoKeys(allRepos), [allRepos]);
+  const repoKeys = useMemo(() => getDiscoveryRepoKeys(filteredRepos), [filteredRepos]);
 
   const currentLastRefresh = discoveryLastRefresh?.[selectedDiscoveryChannel] ?? null;
 
@@ -621,12 +671,12 @@ export const DiscoveryView: React.FC = React.memo(() => {
 
 
 
-  // 切换频道时恢复滚动位置，并自动加载空数据
+  // 切换频道时重置本地筛选并自动加载空数据
   useEffect(() => {
-    // 恢复当前频道的滚动位置（从 ref 读取最新值，避免订阅整个 map）
-    const savedPosition = discoveryScrollPositionsRef.current[selectedDiscoveryChannel] || 0;
-    window.scrollTo({ top: savedPosition, behavior: 'auto' });
-    
+    setLocalKeyword('');
+    setLocalLanguage('All');
+    setHideStarred(false);
+
     // 取消持久化后，首次打开或切换到空频道时自动加载（代码搜索走本地实时请求，不参与自动拉取）
     const storeState = useAppStore.getState();
     const hasRepos = (storeState.discoveryRepos?.[selectedDiscoveryChannel]?.length ?? 0) > 0;
@@ -637,6 +687,20 @@ export const DiscoveryView: React.FC = React.memo(() => {
       refreshChannel(selectedDiscoveryChannel, 1, false);
     }
   }, [selectedDiscoveryChannel, refreshChannel]);
+
+  // 仅当 Discovery 视图处于 keep-alive 激活状态时才恢复频道滚动位置；
+  // 后台隐藏期间频道变化会推迟到视图重新激活后再恢复，避免抢占其它视图的滚动位置。
+  useEffect(() => {
+    if (!isViewActive) {
+      return;
+    }
+    if (lastRestoredChannelRef.current === selectedDiscoveryChannel) {
+      return;
+    }
+    lastRestoredChannelRef.current = selectedDiscoveryChannel;
+    const savedPosition = discoveryScrollPositionsRef.current[selectedDiscoveryChannel] || 0;
+    window.scrollTo({ top: savedPosition, behavior: 'auto' });
+  }, [isViewActive, selectedDiscoveryChannel]);
 
   // 只在查询/模式真正变化时触发搜索。组件重新挂载（切到别的页面再切回发现页）
   // 时，同一查询已完成或已取消则复用现有结果，不重跑整条语义搜索。
@@ -734,43 +798,6 @@ export const DiscoveryView: React.FC = React.memo(() => {
     return formatDate(date, language);
   }, [language, t]);
 
-  // 处理滚动事件：保存滚动位置、控制工具栏显示、控制侧栏固定
-  const handleScroll = useCallback(() => {
-    // 获取页面滚动位置（支持window滚动和元素滚动）
-    const currentScrollY = window.scrollY || window.pageYOffset || 0;
-
-    // 控制工具栏显示/隐藏
-    if (scrollTimeoutRef.current) {
-      clearTimeout(scrollTimeoutRef.current);
-    }
-
-    // 向上滚动或接近顶部时显示工具栏，向下滚动时隐藏
-    if (currentScrollY < 50 || currentScrollY < lastScrollY.current) {
-      setIsToolbarVisible(true);
-    } else if (currentScrollY > lastScrollY.current + 10) {
-      setIsToolbarVisible(false);
-    }
-
-    lastScrollY.current = currentScrollY;
-
-    // 滚动停止后重新显示工具栏
-    scrollTimeoutRef.current = setTimeout(() => {
-      setIsToolbarVisible(true);
-    }, 1500);
-  }, []);
-
-  // 监听 window 滚动事件（仅当前可见视图响应，隐藏的 keep-alive 视图不抢滚动状态）
-  useEffect(() => {
-    if (!isViewActive) return;
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', handleScroll);
-      if (scrollTimeoutRef.current) {
-        clearTimeout(scrollTimeoutRef.current);
-      }
-    };
-  }, [handleScroll, isViewActive]);
-
   const handleSearch = useCallback(() => {
     if (selectedDiscoveryChannel === 'search') {
       const query = searchInput.trim();
@@ -811,9 +838,18 @@ export const DiscoveryView: React.FC = React.memo(() => {
 
   const refreshAll = useCallback(async () => {
     const enabledChannels = safeDiscoveryChannels.filter(ch => ch.enabled && ch.id !== 'code-search');
-    for (const channel of enabledChannels) {
-      await refreshChannel(channel.id, 1, false);
-    }
+    if (enabledChannels.length === 0) return;
+    let nextIndex = 0;
+    const workerCount = Math.min(REFRESH_ALL_CONCURRENCY, enabledChannels.length);
+    await Promise.all(
+      Array.from({ length: workerCount }, async () => {
+        while (nextIndex < enabledChannels.length) {
+          const channel = enabledChannels[nextIndex++];
+          if (!channel) break;
+          await refreshChannel(channel.id, 1, false);
+        }
+      }),
+    );
   }, [safeDiscoveryChannels, refreshChannel]);
 
   const mobileChannels = useMemo(() => {
@@ -871,6 +907,7 @@ export const DiscoveryView: React.FC = React.memo(() => {
             lastRefresh={discoveryLastRefresh}
             isAnalyzing={isAnalyzing}
             language={language}
+            showFooter={false}
           />
         </aside>
 
@@ -885,10 +922,12 @@ export const DiscoveryView: React.FC = React.memo(() => {
               ? `${t('discoveryView.updated')} ${formatLastRefresh(currentLastRefresh)}`
               : undefined}
             meta={selectedDiscoveryChannel !== 'code-search' ? (
-              <span className="app-workspace-meta-pill">
-                {currentTotalCount > 0 && allRepos.length < currentTotalCount
-                  ? t('discoveryView.items-count-with-total', { currentCount: allRepos.length, totalCount: currentTotalCount })
-                  : t('discoveryView.items-count', { currentCount: allRepos.length })}
+              <span className="app-workspace-meta-pill tabular-nums" data-testid="discovery-header-count">
+                {hasLocalFilters
+                  ? t('discoveryView.items-count-with-total', { currentCount: filteredRepos.length, totalCount: allRepos.length })
+                  : currentTotalCount > 0 && allRepos.length < currentTotalCount
+                    ? t('discoveryView.items-count-with-total', { currentCount: allRepos.length, totalCount: currentTotalCount })
+                    : t('discoveryView.items-count', { currentCount: allRepos.length })}
               </span>
             ) : undefined}
             actions={selectedDiscoveryChannel !== 'code-search' ? (
@@ -924,16 +963,13 @@ export const DiscoveryView: React.FC = React.memo(() => {
               </Tooltip>
             ) : undefined}
           />
-          {/* 顶部工具栏 - 随滚动显示/隐藏 */}
+          {/* 顶部固定工具栏（始终可见） */}
           {selectedDiscoveryChannel !== 'code-search' && (
-          <div 
-            className={`shrink-0 pr-2 transition-transform duration-base ease-out z-sticky ${
-              isToolbarVisible ? 'translate-y-0' : '-translate-y-full opacity-0 pointer-events-none'
-            }`}
-          >
+          <div className="shrink-0 pr-2 z-sticky">
             <div className="ui-toolbar app-page-toolbar app-discovery-toolbar mt-0! mb-3">
-              {/* 第二行：筛选和操作按钮（代码搜索频道使用自有工具条，此处隐藏仓库维度控件） */}
-              <div className="flex items-center gap-2 flex-wrap">
+              {/* 筛选和操作按钮（代码搜索频道使用自有工具条，此处隐藏仓库维度控件） */}
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2 flex-wrap">
                 {selectedDiscoveryChannel === 'trending' && (
             <div className="app-discovery-time-filter">
               <Select value={trendingTimeRange} onValueChange={(value) => setTrendingTimeRange(value as TrendingTimeRange)}>
@@ -1025,23 +1061,74 @@ export const DiscoveryView: React.FC = React.memo(() => {
                     {t('discoveryView.channel-list')}
                   </Button>
                 )}
-                <div className="flex items-center gap-2 flex-wrap">
-                  {!currentChannel?.sourceUrl && selectedDiscoveryChannel !== 'weekly' && selectedDiscoveryChannel !== 'x-tweet' && selectedDiscoveryChannel !== 'telegram' && (
-                    <PlatformFilter
-                      platform={discoveryPlatform}
-                      onPlatformChange={setDiscoveryPlatform}
-                      language={language}
-                    />
-                  )}
-                  <SortAlgorithmTooltip
-                    channelId={selectedDiscoveryChannel}
+                {!currentChannel?.sourceUrl && selectedDiscoveryChannel !== 'weekly' && selectedDiscoveryChannel !== 'x-tweet' && selectedDiscoveryChannel !== 'telegram' && (
+                  <PlatformFilter
+                    platform={discoveryPlatform}
+                    onPlatformChange={setDiscoveryPlatform}
                     language={language}
                   />
+                )}
+                <Select value={localLanguage} onValueChange={setLocalLanguage}>
+                  <SelectTrigger
+                    aria-label={t('discoveryView.programming-language')}
+                    className="h-control w-auto min-w-28 px-2.5 text-label font-medium"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="All">{t('discoveryView.all-languages')}</SelectItem>
+                    {availableLocalLanguages.map((lang) => (
+                      <SelectItem key={lang} value={lang}>
+                        {lang}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <div className="relative flex items-center">
+                  <Search className="pointer-events-none absolute left-2.5 size-3.5 text-tertiary" />
+                  <Input
+                    type="text"
+                    value={localKeyword}
+                    onChange={(event) => setLocalKeyword(event.target.value)}
+                    placeholder={t('discoveryView.local-filter-placeholder')}
+                    aria-label={t('discoveryView.local-filter-label')}
+                    className="h-control w-48 pl-8 pr-7 text-label"
+                  />
+                  {localKeyword && (
+                    <button
+                      type="button"
+                      onClick={() => setLocalKeyword('')}
+                      aria-label={t('externalFeeds.close')}
+                      className="absolute right-2 text-tertiary hover:text-foreground"
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setHideStarred((prev) => !prev)}
+                  aria-pressed={hideStarred}
+                  className={`inline-flex h-control items-center gap-1.5 rounded-md border px-2.5 text-label font-medium transition-[background-color,color,border-color] duration-micro ease-out-subtle hover:duration-instant ${
+                    hideStarred
+                      ? 'border-(--accent-tint-strong) bg-fill-selected text-foreground'
+                      : 'border-default bg-transparent text-secondary hover:bg-fill-hover hover:text-foreground'
+                  }`}
+                >
+                  {hideStarred && <Check className="size-3.5 text-accent-text" />}
+                  <span>{t('discoveryView.hide-starred')}</span>
+                </button>
+                <SortAlgorithmTooltip
+                  channelId={selectedDiscoveryChannel}
+                  language={language}
+                />
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
                   {isAnalyzingThisChannel ? (
                     <div className="flex items-center gap-1">
                       <div className="relative">
                         <div className="relative flex h-control items-center gap-1.5 overflow-hidden rounded-md bg-fill-hover px-2.5 text-secondary">
-                          <div 
+                          <div
                             className="absolute left-0 top-0 h-full bg-accent-tint-strong transition-[width] duration-slow ease-out"
                             style={{
                               width: analysisProgress.total > 0
@@ -1054,9 +1141,24 @@ export const DiscoveryView: React.FC = React.memo(() => {
                             <span className="text-label-sm font-medium text-foreground">
                               {analysisProgress.current}/{analysisProgress.total}
                             </span>
+                            {isAnalysisPaused && (
+                              <span className="text-caption font-medium text-secondary">
+                                {t('discoveryView.analysis-paused')}
+                              </span>
+                            )}
                           </div>
                         </div>
                       </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        onClick={handleTogglePauseAnalysis}
+                        aria-label={isAnalysisPaused ? t('discoveryView.resume-analysis') : t('discoveryView.pause-analysis')}
+                        title={isAnalysisPaused ? t('discoveryView.resume-analysis') : t('discoveryView.pause-analysis')}
+                      >
+                        {isAnalysisPaused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
+                      </Button>
                       <Button
                         type="button"
                         variant="ghost"
@@ -1065,7 +1167,7 @@ export const DiscoveryView: React.FC = React.memo(() => {
                         aria-label={t('discoveryView.stop-analysis')}
                         title={t('discoveryView.stop')}
                       >
-                        <X className="size-3.5" />
+                        <Square className="size-3.5" />
                       </Button>
                     </div>
                   ) : aiConfigStatus.isConfigured ? (
@@ -1433,9 +1535,29 @@ export const DiscoveryView: React.FC = React.memo(() => {
               />
             )}
 
-            {allRepos.length > 0 && (
+            {allRepos.length > 0 && filteredRepos.length === 0 && (
+              <div className="flex flex-col items-center justify-center rounded-lg border border-subtle bg-paper py-10 px-6 gap-2.5 text-center">
+                <p className="text-label text-secondary">
+                  {t('discoveryView.no-filtered-repos')}
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setLocalKeyword('');
+                    setLocalLanguage('All');
+                    setHideStarred(false);
+                  }}
+                >
+                  {t('discoveryView.clear-filters')}
+                </Button>
+              </div>
+            )}
+
+            {filteredRepos.length > 0 && (
               <div className="app-flat-list app-discovery-list">
-                {allRepos.map((repo, index) => (
+                {filteredRepos.map((repo, index) => (
                   <div key={repoKeys[index]} data-repo-index={index}>
                     <SubscriptionRepoCard repo={repo} desktopSafeMode={isDesktopSafeMode} />
                   </div>
@@ -1465,26 +1587,12 @@ export const DiscoveryView: React.FC = React.memo(() => {
               />
             )}
 
-            {/* Page Info */}
-            {!currentIsLoading && allRepos.length > 0 && (
-              <div className="flex items-center justify-between rounded-lg bg-paper px-4 py-2.5 shadow-elev-0 text-label-sm tabular-nums">
-                <div className="flex items-center gap-2 text-tertiary">
-                  <div className="size-1.5 rounded-full bg-accent-solid" />
-                  <span>
-                    {t('discoveryView.total')} <strong className="font-medium text-foreground">{allRepos.length}</strong> {t('discoveryView.items')}
-                  </span>
-                </div>
-              </div>
-            )}
-
             {/* Load More Button */}
             {!currentIsLoading && !currentIsLoadingMore && allRepos.length > 0 && (
               <LoadMoreButton
                 onLoadMore={handleLoadMore}
                 isLoading={false}
                 hasMore={discoveryHasMore[selectedDiscoveryChannel] ?? false}
-                totalCount={currentTotalCount}
-                language={language}
               />
             )}
             </>

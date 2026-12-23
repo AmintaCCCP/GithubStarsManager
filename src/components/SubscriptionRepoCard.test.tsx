@@ -3,6 +3,7 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SubscriptionRepoCard } from './SubscriptionRepoCard';
 import { DialogProvider } from '../hooks/useDialog';
+import { KeepAliveViewActiveContext } from '../hooks/useKeepAliveViewActive';
 import { TooltipProvider } from './ui/tooltip';
 import type { DiscoveryRepo } from '../types';
 
@@ -12,6 +13,8 @@ const mocks = vi.hoisted(() => ({
     analyze: vi.fn(),
     star: vi.fn(),
     executeUnstar: vi.fn(),
+    saveTriage: vi.fn(),
+    openInRepositories: vi.fn(),
     isAnalyzing: false,
     isStarring: false,
     isStarred: false,
@@ -135,6 +138,152 @@ describe('SubscriptionRepoCard star/unstar archived guard', () => {
     expect(screen.getByText('确认取消 Star')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '取消Star' }));
     expect(mocks.actions.executeUnstar).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the non-blocking inline triage popover after starring, saves category/tags, and dismisses on Escape without unstarring', async () => {
+    const user = userEvent.setup();
+    mocks.actions.star.mockResolvedValueOnce(true);
+    mocks.actions.saveTriage.mockResolvedValueOnce(undefined);
+
+    render(
+      <DialogProvider>
+        <TooltipProvider>
+          <SubscriptionRepoCard repo={makeRepo({ archived: false, topics: ['llm', 'sdk'] })} />
+        </TooltipProvider>
+      </DialogProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: '添加Star' }));
+    const triageHeading = await screen.findByText('整理新收藏');
+    expect(triageHeading).toBeInTheDocument();
+    const popoverContainer = triageHeading.closest('[data-radix-popper-content-wrapper]') as HTMLElement;
+    expect(popoverContainer).toHaveTextContent('llm');
+    expect(popoverContainer).toHaveTextContent('sdk');
+
+    // Add a new tag and save
+    await user.click(screen.getByRole('button', { name: /\+ 添加标签/ }));
+    const tagInput = screen.getByRole('textbox', { name: '输入标签…' });
+    await user.type(tagInput, 'agent{Enter}');
+    expect(popoverContainer).toHaveTextContent('agent');
+
+    await user.click(screen.getByRole('button', { name: '保存' }));
+    expect(mocks.actions.saveTriage).toHaveBeenCalledWith(undefined, ['llm', 'sdk', 'agent']);
+    expect(screen.queryByText('整理新收藏')).not.toBeInTheDocument();
+
+    // Re-star to test Escape dismiss without unstarring
+    mocks.actions.star.mockResolvedValueOnce(true);
+    await user.click(screen.getByRole('button', { name: '添加Star' }));
+    expect(await screen.findByText('整理新收藏')).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByText('整理新收藏')).not.toBeInTheDocument();
+    expect(mocks.actions.executeUnstar).not.toHaveBeenCalled();
+
+    // Re-star to test Open in Repositories link
+    mocks.actions.star.mockResolvedValueOnce(true);
+    await user.click(screen.getByRole('button', { name: '添加Star' }));
+    await user.click(await screen.findByRole('button', { name: '在仓库库中打开' }));
+    expect(mocks.actions.openInRepositories).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes only the category Select dropdown on Escape, keeping the triage popover open until a second Escape', async () => {
+    const user = userEvent.setup();
+    mocks.actions.star.mockResolvedValueOnce(true);
+
+    render(
+      <DialogProvider>
+        <TooltipProvider>
+          <SubscriptionRepoCard repo={makeRepo({ archived: false, topics: ['llm'] })} />
+        </TooltipProvider>
+      </DialogProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: '添加Star' }));
+    expect(await screen.findByText('整理新收藏')).toBeInTheDocument();
+
+    // Open the category Select dropdown
+    const trigger = screen.getByRole('combobox', { name: '分类' });
+    await user.click(trigger);
+    expect(await screen.findByRole('listbox')).toBeInTheDocument();
+
+    // First Escape closes only the Select dropdown, NOT the triage popover
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(screen.getByText('整理新收藏')).toBeInTheDocument();
+
+    // Pressing Escape while adding a tag cancels only the tag input, NOT the triage popover
+    await user.click(screen.getByRole('button', { name: /\+ 添加标签/ }));
+    expect(screen.getByRole('textbox', { name: '输入标签…' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('textbox', { name: '输入标签…' })).not.toBeInTheDocument();
+    expect(screen.getByText('整理新收藏')).toBeInTheDocument();
+
+    // Final Escape closes the triage popover without unstarring
+    await user.keyboard('{Escape}');
+    expect(screen.queryByText('整理新收藏')).not.toBeInTheDocument();
+    expect(mocks.actions.executeUnstar).not.toHaveBeenCalled();
+  });
+
+  it('closes the triage popover on keep-alive view deactivation and does not open it after view becomes inactive during pending star()', async () => {
+    const user = userEvent.setup();
+    let resolveStar: ((value: boolean) => void) | undefined;
+    mocks.actions.star.mockImplementationOnce(() => new Promise<boolean>((resolve) => {
+      resolveStar = resolve;
+    }));
+
+    const repo = makeRepo({ archived: false, topics: ['llm'] });
+    const { rerender } = render(
+      <KeepAliveViewActiveContext.Provider value={true}>
+        <DialogProvider>
+          <TooltipProvider>
+            <SubscriptionRepoCard repo={repo} />
+          </TooltipProvider>
+        </DialogProvider>
+      </KeepAliveViewActiveContext.Provider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: '添加Star' }));
+    // Navigate away while star() is still pending
+    rerender(
+      <KeepAliveViewActiveContext.Provider value={false}>
+        <DialogProvider>
+          <TooltipProvider>
+            <SubscriptionRepoCard repo={repo} />
+          </TooltipProvider>
+        </DialogProvider>
+      </KeepAliveViewActiveContext.Provider>,
+    );
+
+    await act(async () => {
+      resolveStar?.(true);
+      await Promise.resolve();
+    });
+    expect(screen.queryByText('整理新收藏')).not.toBeInTheDocument();
+
+    // Re-activate view, star to open popover, then deactivate view
+    rerender(
+      <KeepAliveViewActiveContext.Provider value={true}>
+        <DialogProvider>
+          <TooltipProvider>
+            <SubscriptionRepoCard repo={repo} />
+          </TooltipProvider>
+        </DialogProvider>
+      </KeepAliveViewActiveContext.Provider>,
+    );
+    mocks.actions.star.mockResolvedValueOnce(true);
+    await user.click(screen.getByRole('button', { name: '添加Star' }));
+    expect(await screen.findByText('整理新收藏')).toBeInTheDocument();
+
+    rerender(
+      <KeepAliveViewActiveContext.Provider value={false}>
+        <DialogProvider>
+          <TooltipProvider>
+            <SubscriptionRepoCard repo={repo} />
+          </TooltipProvider>
+        </DialogProvider>
+      </KeepAliveViewActiveContext.Provider>,
+    );
+    expect(screen.queryByText('整理新收藏')).not.toBeInTheDocument();
   });
 });
 

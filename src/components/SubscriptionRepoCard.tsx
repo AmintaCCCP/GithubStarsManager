@@ -1,10 +1,12 @@
 import { getIntlLocale } from '../i18n/format';
 import { useT } from "../i18n/useT";
-import React, { useState, useMemo, useCallback } from 'react';
-import { Star, StarOff, ExternalLink, Bot, GitFork, Sparkles, BookOpen, FileText, Calendar } from 'lucide-react';
+import React, { useState, useMemo, useCallback, useRef, useEffect } from 'react';
+import { Star, StarOff, ExternalLink, Bot, GitFork, Sparkles, BookOpen, FileText, Calendar, X } from 'lucide-react';
 import { getPlatformIcon as getSharedPlatformIcon } from './platformMeta';
 import type { DiscoveryRepo } from '../types';
 import { useAppStore } from '../store/useAppStore';
+import { getAllCategories } from '../store/helpers/categoryHelpers';
+import { findIdentityMatch } from '../utils/repositoryIdentity';
 import { useDiscoveryRepoActions } from '../features/discovery/hooks/useDiscoveryRepoActions';
 import { useAIConfigStatus } from '../hooks/useAIConfigStatus';
 import { AISetupIndicatorDot, AISetupPopover } from './AISetupPopover';
@@ -15,10 +17,213 @@ import { WeeklyIssueModal } from './WeeklyIssueModal';
 import { XTweetModal } from './XTweetModal';
 import { TelegramMessageModal } from './TelegramMessageModal';
 import { useDialog } from '../hooks/useDialog';
+import { useKeepAliveViewActive } from '../hooks/useKeepAliveViewActive';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
-import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from './ui/popover';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
+import { Input } from './ui/input';
 import { Button } from './ui/button';
 import { Avatar } from './ui/avatar';
+import type { AppLanguage } from '../i18n/languages';
+
+const NO_CATEGORY_VALUE = '__none__';
+
+interface StarTriagePopoverBodyProps {
+  repo: DiscoveryRepo;
+  language: AppLanguage;
+  onSave: (categoryId: string | undefined, tags: string[]) => Promise<void>;
+  onOpenInRepositories: () => void;
+  onClose: () => void;
+  isAddingTagRef: React.MutableRefObject<boolean>;
+}
+
+const StarTriagePopoverBody: React.FC<StarTriagePopoverBodyProps> = ({
+  repo,
+  language,
+  onSave,
+  onOpenInRepositories,
+  onClose,
+  isAddingTagRef,
+}) => {
+  const t = useT('discovery');
+  const storeState = typeof useAppStore.getState === 'function' ? useAppStore.getState() : undefined;
+  const matchedLocalRepo = storeState?.repositories
+    ? findIdentityMatch(repo, storeState.repositories)
+    : undefined;
+
+  const categories = useMemo(
+    () => getAllCategories(
+      storeState?.customCategories ?? [],
+      language,
+      storeState?.hiddenDefaultCategoryIds ?? [],
+      storeState?.defaultCategoryOverrides ?? {},
+    ).filter((cat) => cat.id !== 'all' && cat.id !== 'uncategorized'),
+    [language, storeState?.customCategories, storeState?.defaultCategoryOverrides, storeState?.hiddenDefaultCategoryIds],
+  );
+
+  const [selectedCategory, setSelectedCategory] = useState<string>(matchedLocalRepo?.custom_category ?? '');
+  const [tags, setTags] = useState<string[]>(() => {
+    const initial = matchedLocalRepo?.custom_tags?.length
+      ? matchedLocalRepo.custom_tags
+      : (repo.ai_tags?.length ? repo.ai_tags.slice(0, 3) : (repo.topics?.slice(0, 3) ?? []));
+    return Array.from(new Set(initial.map((tag) => tag.trim()).filter(Boolean)));
+  });
+  const [isAddingTag, setIsAddingTag] = useState(false);
+  const [tagDraft, setTagDraft] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  const tagInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    isAddingTagRef.current = isAddingTag;
+    return () => {
+      isAddingTagRef.current = false;
+    };
+  }, [isAddingTag, isAddingTagRef]);
+
+  const commitTagDraft = () => {
+    const next = tagDraft.trim();
+    if (next && !tags.some((existing) => existing.toLowerCase() === next.toLowerCase())) {
+      setTags((prev) => [...prev, next]);
+    }
+    setTagDraft('');
+    setIsAddingTag(false);
+  };
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    try {
+      const pendingTag = tagDraft.trim();
+      const finalTags = pendingTag && !tags.some((existing) => existing.toLowerCase() === pendingTag.toLowerCase())
+        ? [...tags, pendingTag]
+        : tags;
+      await onSave(selectedCategory || undefined, finalTags);
+      onClose();
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleOpenInRepos = () => {
+    onClose();
+    onOpenInRepositories();
+  };
+
+  return (
+    <div className="flex flex-col gap-3" onClick={(event) => event.stopPropagation()}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-label-lg font-semibold text-foreground">
+          {t('starTriage.title')}
+        </span>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          onClick={onClose}
+          aria-label={t('starTriage.close')}
+          className="size-6 text-tertiary hover:text-foreground"
+        >
+          <X className="size-3.5" />
+        </Button>
+      </div>
+
+      <div className="flex flex-col gap-1">
+        <label className="text-label-sm font-medium text-secondary">
+          {t('starTriage.category')}
+        </label>
+        <Select
+          value={selectedCategory || NO_CATEGORY_VALUE}
+          onValueChange={(value) => setSelectedCategory(value === NO_CATEGORY_VALUE ? '' : value)}
+        >
+          <SelectTrigger aria-label={t('starTriage.category')} className="h-control w-full px-2.5 text-label">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={NO_CATEGORY_VALUE}>{t('starTriage.uncategorized')}</SelectItem>
+            {categories.map((category) => (
+              <SelectItem key={category.id} value={category.id}>
+                {category.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <label className="text-label-sm font-medium text-secondary">
+          {t('starTriage.tags')}
+        </label>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {tags.map((tag) => (
+            <span
+              key={tag}
+              className="inline-flex items-center gap-1 rounded-xs bg-fill-hover px-2 py-0.5 text-label-sm font-medium text-foreground"
+            >
+              <span>{tag}</span>
+              <button
+                type="button"
+                aria-label={t('starTriage.remove-tag', { tag })}
+                onClick={() => setTags((prev) => prev.filter((item) => item !== tag))}
+                className="text-tertiary hover:text-foreground leading-none"
+              >
+                <X className="size-3" />
+              </button>
+            </span>
+          ))}
+          {isAddingTag ? (
+            <Input
+              ref={tagInputRef}
+              type="text"
+              autoFocus
+              value={tagDraft}
+              onChange={(event) => setTagDraft(event.target.value)}
+              onBlur={commitTagDraft}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  commitTagDraft();
+                } else if (event.key === 'Escape') {
+                  event.stopPropagation();
+                  setTagDraft('');
+                  setIsAddingTag(false);
+                }
+              }}
+              placeholder={t('starTriage.tag-placeholder')}
+              aria-label={t('starTriage.tag-placeholder')}
+              className="h-6 w-28 px-2 text-label-sm"
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => setIsAddingTag(true)}
+              className="inline-flex items-center gap-1 rounded-xs border border-dashed border-default px-2 py-0.5 text-label-sm font-medium text-secondary hover:border-strong hover:text-foreground transition-colors"
+            >
+              <span>{t('starTriage.add-tag')}</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between gap-2 border-t border-subtle pt-2.5">
+        <button
+          type="button"
+          onClick={handleOpenInRepos}
+          className="text-label-sm font-medium text-accent-text hover:underline"
+        >
+          {t('starTriage.open-in-repositories')}
+        </button>
+        <Button
+          type="button"
+          variant="primary"
+          size="sm"
+          disabled={isSaving}
+          onClick={() => { void handleSave(); }}
+        >
+          {t('starTriage.save')}
+        </Button>
+      </div>
+    </div>
+  );
+};
 
 interface SubscriptionRepoCardProps {
   repo: DiscoveryRepo;
@@ -33,6 +238,18 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.m
 
   const t = useT('releases');
   const { confirm } = useDialog();
+  const isViewActive = useKeepAliveViewActive();
+  const isViewActiveRef = useRef(isViewActive);
+  isViewActiveRef.current = isViewActive;
+  const mountedRef = useRef(true);
+  const isAddingTagRef = useRef(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   // 「自动翻译仓库描述」：发现页卡片原始描述与 AI 总结同时展示，有描述即翻译；
   // 翻译中/失败/同语言时回退原文。
@@ -43,6 +260,8 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.m
     analyze,
     star,
     executeUnstar,
+    saveTriage,
+    openInRepositories,
     isAnalyzing,
     isStarring,
     isStarred,
@@ -54,6 +273,13 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.m
   const isArchived = isArchivedFromActions ?? isArchivedRepository(repo) === true;
 
   const [readmeModalOpen, setReadmeModalOpen] = useState(false);
+  const [triageOpen, setTriageOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isViewActive) {
+      setTriageOpen(false);
+    }
+  }, [isViewActive]);
   // 周刊频道："查看原贴"弹窗
   const [issueModalOpen, setIssueModalOpen] = useState(false);
   // X 推文频道："查看原贴"弹窗
@@ -107,7 +333,11 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.m
       });
       return;
     }
-    void star(onStar);
+    void Promise.resolve(star(onStar)).then((starred) => {
+      if (starred && mountedRef.current && isViewActiveRef.current) {
+        setTriageOpen(true);
+      }
+    });
   };
 
   // 处理在ZRead打开
@@ -335,39 +565,73 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.m
                 <TooltipContent side="top">{t('subscriptionRepoCard.open-on-github')}</TooltipContent>
               </Tooltip>
 
-              {/* Star button */}
+              {/* Star button + non-blocking post-star triage popover */}
               {(() => {
                 const starLabel = isArchived
                   ? t('subscriptionRepoCard.archived-star-disabled-hint')
                   : (isStarred ? t('subscriptionRepoCard.unstar') : t('subscriptionRepoCard.add-star'));
                 return (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <span className="inline-flex shrink-0">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={handleStar}
-                          disabled={!githubToken || isStarring || isArchived}
-                          className={`app-row-action ${
-                            isStarred
-                              ? 'text-accent-text'
-                              : ''
-                          }`}
-                          aria-label={starLabel}
-                        >
-                          {isStarring ? (
-                            <div className="size-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                          ) : isStarred ? (
-                            <StarOff className="size-3.5" />
-                          ) : (
-                            <Star className="size-3.5" />
+                  <Popover
+                    open={triageOpen && isViewActive}
+                    onOpenChange={(nextOpen) => setTriageOpen(isViewActive ? nextOpen : false)}
+                  >
+                    <Tooltip>
+                      <PopoverAnchor asChild>
+                        <TooltipTrigger asChild>
+                          <span className="inline-flex shrink-0">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={handleStar}
+                              disabled={!githubToken || isStarring || isArchived}
+                              className={`app-row-action ${
+                                isStarred
+                                  ? 'text-accent-text'
+                                  : ''
+                              }`}
+                              aria-label={starLabel}
+                            >
+                              {isStarring ? (
+                                <div className="size-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                              ) : isStarred ? (
+                                <StarOff className="size-3.5" />
+                              ) : (
+                                <Star className="size-3.5" />
+                              )}
+                            </Button>
+                          </span>
+                        </TooltipTrigger>
+                      </PopoverAnchor>
+                      <TooltipContent side="top">{starLabel}</TooltipContent>
+                    </Tooltip>
+                    {triageOpen && isViewActive && (
+                      <PopoverContent
+                        side="bottom"
+                        align="end"
+                        className="w-72 p-3.5"
+                        onEscapeKeyDown={(event) => {
+                          if (isAddingTagRef.current) {
+                            event.preventDefault();
+                            return;
+                          }
+                          setTriageOpen(false);
+                        }}
+                        onPointerDownOutside={() => setTriageOpen(false)}
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        <StarTriagePopoverBody
+                          repo={repo}
+                          language={language}
+                          onSave={(categoryId, tags) => (
+                            saveTriage ? saveTriage(categoryId, tags) : Promise.resolve()
                           )}
-                        </Button>
-                      </span>
-                    </TooltipTrigger>
-                    <TooltipContent side="top">{starLabel}</TooltipContent>
-                  </Tooltip>
+                          onOpenInRepositories={() => openInRepositories?.()}
+                          onClose={() => setTriageOpen(false)}
+                          isAddingTagRef={isAddingTagRef}
+                        />
+                      </PopoverContent>
+                    )}
+                  </Popover>
                 );
               })()}
             </div>
