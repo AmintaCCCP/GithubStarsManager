@@ -11,6 +11,7 @@ import { makeT } from '../../../i18n/useT';
 import type { AppLanguage } from '../../../i18n/languages';
 import { createGitHubApiService } from '../../../services/githubApiFactory';
 import { mapPool } from '../../../services/githubListsApi';
+import { isAbortError } from '../../../utils/abortUtils';
 import type { Repository } from '../../../types';
 import type { ImportedRepositoryCandidate } from '../../../types/repositoryImport';
 import { isArchivedRepository } from '../../../utils/repositoryHealth';
@@ -268,6 +269,7 @@ export function useBatchStarImport() {
     setIsStarring(true);
     setSyncError('');
     const api = createGitHubApiService(githubToken);
+    const controller = new AbortController();
     const pendingRowPatches = new Map<number, Partial<BatchStarRow>>();
 
     const flushRowPatches = () => {
@@ -298,27 +300,39 @@ export function useBatchStarImport() {
 
       const succeededReposByOrder: Array<Repository | undefined> = new Array(starTargets.length);
 
-      await mapPool(
-        starTargets,
-        async ({ row, index }, targetIdx) => {
-          const detail = row.detail!;
-          try {
-            await api.starRepository(detail.owner.login, detail.name);
-            succeededReposByOrder[targetIdx] = { ...detail, starred_at: new Date().toISOString() } as Repository;
-            pendingRowPatches.set(index, { status: 'starred', selected: false });
-          } catch (error) {
-            pendingRowPatches.set(index, {
-              status: 'failed',
-              selected: false,
-              error: formatBatchStarError(error, language),
-            });
-          }
-          if (pendingRowPatches.size >= STAR_ROW_FLUSH_BATCH_SIZE) {
-            flushRowPatches();
-          }
-        },
-        STAR_WRITE_CONCURRENCY,
-      );
+      try {
+        await mapPool(
+          starTargets,
+          async ({ row, index }, targetIdx) => {
+            if (controller.signal.aborted) return;
+            const detail = row.detail!;
+            try {
+              await api.starRepository(detail.owner.login, detail.name, controller.signal);
+              succeededReposByOrder[targetIdx] = { ...detail, starred_at: new Date().toISOString() } as Repository;
+              pendingRowPatches.set(index, { status: 'starred', selected: false });
+            } catch (error) {
+              if (isAbortError(error)) {
+                controller.abort();
+                return;
+              }
+              pendingRowPatches.set(index, {
+                status: 'failed',
+                selected: false,
+                error: formatBatchStarError(error, language),
+              });
+            }
+            if (pendingRowPatches.size >= STAR_ROW_FLUSH_BATCH_SIZE) {
+              flushRowPatches();
+            }
+          },
+          STAR_WRITE_CONCURRENCY,
+          controller.signal,
+        );
+      } catch (error) {
+        if (!isAbortError(error, controller.signal)) {
+          throw error;
+        }
+      }
       flushRowPatches();
 
       const succeededRepos = succeededReposByOrder.filter((repo): repo is Repository => repo !== undefined);

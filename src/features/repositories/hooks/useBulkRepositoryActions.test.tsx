@@ -506,4 +506,44 @@ describe('useBulkRepositoryActions', () => {
       'error',
     );
   });
+
+  it('stops bulk unstar when an external AbortError fires (e.g. rate-limit wait cancelled) without dispatching queued repos', async () => {
+    storeState.language = 'en' as unknown as 'zh';
+    const repos = Array.from({ length: 6 }, (_, i) => repository(i + 1));
+    const signals: Array<AbortSignal | undefined> = [];
+
+    mocks.unstarRepository.mockImplementation(async (_owner: string, name: string, signal?: AbortSignal) => {
+      signals.push(signal);
+      if (name === 'repository-1') return;
+      if (name === 'repository-2') {
+        const abortErr = new Error('Aborted');
+        abortErr.name = 'AbortError';
+        throw abortErr;
+      }
+      await new Promise<void>((_resolve, reject) => {
+        signal?.addEventListener('abort', () => {
+          const abortErr = new Error('Aborted');
+          abortErr.name = 'AbortError';
+          reject(abortErr);
+        }, { once: true });
+      });
+    });
+
+    const { result } = renderActions();
+    let completed = false;
+    await act(async () => {
+      completed = await result.current.unstar(repos);
+    });
+
+    expect(completed).toBe(true);
+    expect(mocks.unstarRepository).toHaveBeenCalledTimes(3);
+    expect(signals.every(signal => signal?.aborted)).toBe(true);
+    expect(storeState.deleteRepositories).toHaveBeenCalledTimes(1);
+    expect(storeState.deleteRepositories).toHaveBeenCalledWith([1]);
+    expect(mocks.forceSyncToBackend).toHaveBeenCalledTimes(1);
+    expect(mocks.toast).toHaveBeenCalledWith(
+      'Bulk unstar stopped: 1 unstarred, 0 failed, 5 remaining',
+      'warning',
+    );
+  });
 });

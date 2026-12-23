@@ -129,6 +129,9 @@ export const useBulkRepositoryActions = ({
               successIds.push(repository.id);
             } catch (error) {
               if (isAbortError(error)) {
+                if (!ctx.isStopRequested()) {
+                  unstarJob.requestStop();
+                }
                 return;
               }
               console.error(`Failed to unstar ${repository.full_name}:`, error);

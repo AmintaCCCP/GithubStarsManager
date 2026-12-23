@@ -1378,4 +1378,61 @@ describe('ForkTimeline loading skeletons and sync guards', () => {
     expect(storeState.readForks.has(200)).toBe(true);
     expect(storeState.readForks.size).toBe(1);
   });
+
+  it('cancels runSafeBatchSync when an external AbortError fires (e.g. rate-limit wait cancelled) and stops dispatching queued forks', async () => {
+    const forks = Array.from({ length: 6 }, (_, i) => createFork(300 + i, 'tamina', `rl-cancel-fork-${i + 1}`));
+    storeState = createStoreState({ forks });
+
+    const checkForkSyncNeeded = vi.fn().mockResolvedValue(makeSyncResult('behind', { behindBy: 1, aheadBy: 0 }));
+    const signals: Array<AbortSignal | undefined> = [];
+
+    const syncFork = vi.fn().mockImplementation(
+      async (_owner: string, repo: string, _branch: string, signal?: AbortSignal) => {
+        signals.push(signal);
+        if (repo === 'rl-cancel-fork-1') {
+          return { hasUpdates: true, sourceUpdatedAt: '2026-02-10T00:00:00Z', mergeType: 'fast-forward' };
+        }
+        if (repo === 'rl-cancel-fork-2') {
+          const abortErr = new Error('Aborted');
+          abortErr.name = 'AbortError';
+          throw abortErr;
+        }
+        await new Promise<void>((_resolve, reject) => {
+          signal?.addEventListener('abort', () => {
+            const abortErr = new Error('Aborted');
+            abortErr.name = 'AbortError';
+            reject(abortErr);
+          }, { once: true });
+        });
+        return { hasUpdates: false, sourceUpdatedAt: null, mergeType: 'none' };
+      },
+    );
+
+    MockGitHubApiService.mockImplementation(function () { return {
+      getUserOrganizations: vi.fn().mockResolvedValue([]),
+      getUserForks: vi.fn().mockResolvedValue(forks),
+      getOrganizationForks: vi.fn().mockResolvedValue([]),
+      getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+      checkForkSyncNeeded,
+      getBranches: vi.fn().mockResolvedValue(['main']),
+      syncFork,
+    } as unknown as GitHubApiService; });
+
+    const { result } = renderHook(() => useForkTimelineActions());
+    await act(async () => {
+      await result.current.loadForksForOwner('tamina');
+    });
+
+    await act(async () => {
+      await result.current.runSafeBatchSync(forks.map(f => f.id));
+    });
+
+    expect(syncFork).toHaveBeenCalledTimes(3);
+    expect(signals.every(signal => signal?.aborted)).toBe(true);
+    expect(result.current.batchSyncState.isCancelled).toBe(true);
+    expect(result.current.batchSyncState.items.filter(item => item.status === 'updated')).toHaveLength(1);
+    expect(result.current.batchSyncState.items.filter(item => item.status === 'cancelled')).toHaveLength(5);
+    expect(storeState.readForks.has(300)).toBe(true);
+    expect(storeState.readForks.size).toBe(1);
+  });
 });

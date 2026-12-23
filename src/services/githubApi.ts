@@ -2501,7 +2501,7 @@ export class GitHubApiService {
     signal?: AbortSignal,
   ): Promise<void> {
     if (signal?.aborted) {
-      throw new DOMException('The operation was aborted.', 'AbortError');
+      throw createAbortError();
     }
     try {
       await this.makeRequest<void>(`/user/starred/${owner}/${repo}`, { method }, signal);
@@ -3077,7 +3077,7 @@ export class GitHubApiService {
     signal?: AbortSignal,
   ): Promise<{ hasUpdates: boolean; sourceUpdatedAt: string | null; mergeType?: string }> {
     if (signal?.aborted) {
-      throw new DOMException('The operation was aborted.', 'AbortError');
+      throw createAbortError();
     }
     // Use GitHub's merge upstream API to sync the fork with its upstream
     try {

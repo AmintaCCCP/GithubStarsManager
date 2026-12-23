@@ -118,7 +118,7 @@ describe('useBatchStarImport', () => {
     expect(result.current.duplicateCount).toBe(1);
     act(() => result.current.toggleRow(0));
     await act(() => result.current.starSelected());
-    expect(mocks.starRepository).toHaveBeenCalledWith('new-owner', 'repo');
+    expect(mocks.starRepository).toHaveBeenCalledWith('new-owner', 'repo', expect.any(AbortSignal));
   });
 
   it('records partial success and syncs only successfully starred repositories', async () => {
@@ -327,5 +327,44 @@ describe('useBatchStarImport', () => {
     expect(result.current.rows[8].error).toMatch(/Starring|starring/i);
     expect(result.current.rows[14]).toMatchObject({ status: 'failed', error: 'network timeout' });
     expect(result.current.rows.filter(r => r.status === 'starred')).toHaveLength(ITEM_COUNT - 3);
+  });
+
+  it('aborts remaining starSelected requests on external AbortError without recording raw Aborted failure errors', async () => {
+    const links = Array.from({ length: 6 }, (_, i) => `https://github.com/owner/cancel-repo-${i + 1}`).join('\n');
+    mocks.getRepositoryDetails.mockImplementation(async (owner: string, name: string) => ({
+      ...detail(owner, name),
+      id: 100 + Number(name.split('-')[2]),
+    }));
+
+    const signals: Array<AbortSignal | undefined> = [];
+    mocks.starRepository.mockImplementation(async (_owner: string, name: string, signal?: AbortSignal) => {
+      signals.push(signal);
+      if (name === 'cancel-repo-1') return;
+      if (name === 'cancel-repo-2') {
+        const abortErr = new Error('Aborted');
+        abortErr.name = 'AbortError';
+        throw abortErr;
+      }
+      await new Promise<void>((_resolve, reject) => {
+        signal?.addEventListener('abort', () => {
+          const abortErr = new Error('Aborted');
+          abortErr.name = 'AbortError';
+          reject(abortErr);
+        }, { once: true });
+      });
+    });
+
+    const { result } = renderHook(() => useBatchStarImport());
+    await act(() => result.current.preview(links));
+    await act(() => result.current.starSelected());
+
+    expect(mocks.starRepository).toHaveBeenCalledTimes(3);
+    expect(signals.every(signal => signal?.aborted)).toBe(true);
+    expect(mocks.addRepositories).toHaveBeenCalledTimes(1);
+    expect(mocks.addRepositories.mock.calls[0][0]).toHaveLength(1);
+    expect(mocks.forceSyncToBackend).toHaveBeenCalledTimes(1);
+    expect(result.current.rows.filter(r => r.status === 'starred')).toHaveLength(1);
+    expect(result.current.rows.filter(r => r.status === 'failed')).toHaveLength(0);
+    expect(result.current.rows.filter(r => r.status === 'ready')).toHaveLength(5);
   });
 });

@@ -766,6 +766,8 @@ export const useForkTimelineActions = () => {
             } catch (error) {
               if (!isCurrentSession(requestSession)) return;
               if (isAbortError(error)) {
+                batchCancelRequestedRef.current = true;
+                controller.abort();
                 workingItems[index] = { ...workingItems[index], status: 'cancelled' };
                 return;
               }
