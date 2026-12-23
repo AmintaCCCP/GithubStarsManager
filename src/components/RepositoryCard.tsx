@@ -10,7 +10,7 @@ import {
   getPlatformIcon,
 } from './platformMeta';
 import { useRepositoryPlatforms } from '../hooks/useRepositoryPlatforms';
-import { GripVertical, Star, StarOff, ExternalLink, Calendar, Bell, BellOff, Bot, Sparkles, Terminal, PenLine, BookOpen, Square, SquareCheckBig, LoaderCircle, CircleHelp, Search, Scale, Ellipsis, PackageOpen, MessageSquareText } from 'lucide-react';
+import { GripVertical, Star, StarOff, ExternalLink, Calendar, Bell, BellOff, Bot, Sparkles, Terminal, PenLine, BookOpen, Square, SquareCheckBig, LoaderCircle, Search, Scale, Ellipsis, PackageOpen, MessageSquareText, RefreshCw } from 'lucide-react';
 import { Repository, Category, type ReleaseSourceId } from '../types';
 import { formatReleaseSourceLabels } from '../utils/releaseSources';
 import { useAppStore } from '../store/useAppStore';
@@ -40,6 +40,7 @@ import { useAIConfigStatus } from '../hooks/useAIConfigStatus';
 import type { AIConfigStatus } from '../utils/configGuards';
 import { AISetupIndicatorDot, AISetupPopover } from './AISetupPopover';
 import { useTranslatedDescription } from '../hooks/useTranslatedDescription';
+import { useKeepAliveViewActive } from '../hooks/useKeepAliveViewActive';
 import { getViewportMetrics, subscribeViewportMetrics } from '../hooks/useViewportMetrics';
 import { Button } from './ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu';
@@ -777,7 +778,8 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
   viewMode = 'grid',
   onAskRepository,
 }) => {
-    const t = useT('repositories');
+  const t = useT('repositories');
+  const isViewActive = useKeepAliveViewActive();
   const language = useAppStore((state) => state.language);
   // 卡片可见字段（开发守则 §14）：未提供时按默认（显示）处理
   const cardFields = useAppStore((state) => state.repositoryCardFields);
@@ -842,7 +844,13 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
   const primaryOverflowActionCount = availableActionPreferences.filter((item) => item.visible).length;
   const [visibleOverflowActionCount, setVisibleOverflowActionCount] = useState(primaryOverflowActionCount);
 
+  const suppressReadmeFocusRestoreRef = useRef(false);
+
   const restoreReadmeTriggerFocus = useCallback(() => {
+    if (suppressReadmeFocusRestoreRef.current) {
+      suppressReadmeFocusRestoreRef.current = false;
+      return;
+    }
     cardRef.current?.focus();
   }, []);
 
@@ -858,6 +866,8 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
   }, [viewMode, selectionMode]);
 
   useEffect(() => {
+    if (!isViewActive) return;
+
     const updateVisibleActionCount = () => {
       const width = overflowActionRowRef.current?.clientWidth ?? 0;
       // A zero width occurs during hidden/JSDOM rendering; retain all actions
@@ -882,7 +892,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
       observer.disconnect();
       unsubscribeViewport();
     };
-  }, [viewMode, primaryOverflowActionCount, selectionMode]);
+  }, [viewMode, primaryOverflowActionCount, selectionMode, isViewActive]);
 
   // 高亮搜索关键词的工具函数 - 使用缓存优化
   const highlightSearchTerm = useCallback((text: string, searchTerm: string): React.ReactNode => {
@@ -1394,10 +1404,43 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
               </span>
             )}
             {displayContent.isAnalysisFailed ? (
-              <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded-xs bg-destructive-tint px-1.5 text-label-sm font-medium text-destructive">
-                <Bot className="size-3" />
-                {t('repositoryCard.analysis-failed')}
-              </span>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={(e) => e.stopPropagation()}
+                    aria-label={t('repositoryCard.ai-error-details')}
+                    className="inline-flex h-5 shrink-0 items-center gap-1 rounded-xs bg-destructive-tint px-1.5 text-label-sm font-medium text-destructive transition-colors hover:bg-destructive/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                  >
+                    <Bot className="size-3" aria-hidden="true" />
+                    <span>{t('repositoryCard.analysis-failed')}</span>
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent
+                  side="top"
+                  align="end"
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-72 max-w-xs p-2.5 text-label-sm text-secondary"
+                >
+                  <p className="leading-relaxed whitespace-normal wrap-break-word">
+                    {repository.analysis_error || t('repositoryCard.ai-analysis-failed-please-check-ai-configuration')}
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isAnalyzing}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void handleAIAnalyze();
+                    }}
+                    className="mt-2 h-7 w-full gap-1.5 text-label-sm"
+                  >
+                    <RefreshCw className={isAnalyzing ? 'size-3 animate-spin' : 'size-3'} aria-hidden="true" />
+                    <span>{t('repositoryCard.retry-analysis')}</span>
+                  </Button>
+                </PopoverContent>
+              </Popover>
             ) : displayContent.isAnalyzed ? (
               <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded-xs bg-accent-tint px-1.5 text-label-sm font-medium text-accent-text">
                 <Sparkles className="size-3" />
@@ -1540,6 +1583,10 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
           externalReleaseSources={externalReleaseSources}
           unstarring={unstarring}
           isArchived={isArchived}
+          vectorSearchAvailable={vectorSearchAvailable}
+          isFindingSimilar={isFindingSimilar}
+          onFindSimilar={handleFindSimilar}
+          persistFindSimilarInMenu
           pluginActions={pluginActions.actions}
           pluginActionRunsRef={pluginActionRunsRef}
           runningPluginActionIds={runningPluginActionIds}
@@ -1603,26 +1650,43 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
             </Tooltip>
           )}
           {displayContent.isAnalysisFailed ? (
-            <div className="inline-flex h-5 items-center gap-1 rounded-xs bg-destructive-tint px-1.5 text-label-sm text-destructive">
-              <Bot className="size-3" />
-              <span>{t('repositoryCard.failed')}</span>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label={t('repositoryCard.ai-analysis-failed-click-ai-button-to-retry')}
-                    className="inline-flex size-4 shrink-0 items-center justify-center rounded-full text-destructive/80 transition-colors hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                  >
-                    <CircleHelp className="size-3" aria-hidden="true" />
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent side="top" align="start" className="w-72 max-w-xs p-2.5 text-label-sm text-secondary">
-                  <p className="leading-relaxed whitespace-normal wrap-break-word">
-                    {repository.analysis_error || (t('repositoryCard.ai-analysis-failed-please-check-ai-configuration'))}
-                  </p>
-                </PopoverContent>
-              </Popover>
-            </div>
+            <Popover>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  onClick={(e) => e.stopPropagation()}
+                  aria-label={t('repositoryCard.ai-error-details')}
+                  className="inline-flex h-5 items-center gap-1 rounded-xs bg-destructive-tint px-1.5 text-label-sm font-medium text-destructive transition-colors hover:bg-destructive/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                >
+                  <Bot className="size-3" aria-hidden="true" />
+                  <span>{t('repositoryCard.failed')}</span>
+                </button>
+              </PopoverTrigger>
+              <PopoverContent
+                side="top"
+                align="start"
+                onClick={(e) => e.stopPropagation()}
+                className="w-72 max-w-xs p-2.5 text-label-sm text-secondary"
+              >
+                <p className="leading-relaxed whitespace-normal wrap-break-word">
+                  {repository.analysis_error || t('repositoryCard.ai-analysis-failed-please-check-ai-configuration')}
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isAnalyzing}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void handleAIAnalyze();
+                  }}
+                  className="mt-2 h-7 w-full gap-1.5 text-label-sm"
+                >
+                  <RefreshCw className={isAnalyzing ? 'size-3 animate-spin' : 'size-3'} aria-hidden="true" />
+                  <span>{t('repositoryCard.retry-analysis')}</span>
+                </Button>
+              </PopoverContent>
+            </Popover>
           ) : displayContent.isAnalyzed ? (
             displayContent.analyzedAt ? (
               <Tooltip>
@@ -1727,35 +1791,14 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
         {/* Update time is a compact footer in list mode and stays centered between divider and card edge. */}
         <div className={viewMode === 'list' ? 'app-repository-list-time flex-none' : 'mt-4'}>
         <div className={`app-repository-card-footer flex items-center justify-between border-t border-subtle text-tertiary tabular-nums ${viewMode === 'list' ? 'w-full text-label-sm' : 'pt-2 text-label-sm'}`}>
-          <div className="group/footer relative flex min-w-0 items-center gap-1.5">
+          <div className="relative flex min-w-0 items-center gap-1.5">
             {isRepositoryCardFieldVisible(cardFields, 'lastUpdated') && (
             <>
-            <Calendar className={`size-3.5 shrink-0 transition-opacity duration-150 ${viewMode === 'grid' && vectorSearchAvailable && !selectionMode ? `group-hover:opacity-0 group-hover:invisible group-focus-within/footer:opacity-0 group-focus-within/footer:invisible ${isFindingSimilar ? 'invisible' : ''}` : ''}`} />
-            <span className={`truncate transition-opacity duration-150 ${viewMode === 'grid' && vectorSearchAvailable && !selectionMode ? `group-hover:opacity-0 group-hover:invisible group-focus-within/footer:opacity-0 group-focus-within/footer:invisible ${isFindingSimilar ? 'invisible' : ''}` : ''}`}>
+            <Calendar className="size-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">
               {t('repositoryCard.last-pushed-time', { time: formatDistanceToNow(new Date(repository.pushed_at || repository.updated_at), { addSuffix: true, locale: getDateFnsLocale(language) }) })}
             </span>
             </>
-            )}
-
-            {viewMode === 'grid' && vectorSearchAvailable && !selectionMode && (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleFindSimilar();
-                    }}
-                    disabled={isFindingSimilar}
-                    aria-label={t('repositoryCard.find-similar-repositories-2')}
-                    className={`app-repository-similar-action absolute -inset-y-1 left-0 flex h-auto items-center gap-1.5 px-0! py-0! text-label-sm font-normal text-accent-text transition-opacity duration-150 hover:underline disabled:cursor-not-allowed disabled:hover:no-underline ${isFindingSimilar ? 'opacity-100 pointer-events-auto' : 'opacity-0 group-hover:opacity-100 group-focus-within/footer:opacity-100 focus-visible:opacity-100 pointer-events-none group-hover:pointer-events-auto group-focus-within/footer:pointer-events-auto focus-visible:pointer-events-auto'}`}
-                  >
-                    {isFindingSimilar ? <LoaderCircle className="size-3.5 animate-spin" /> : <Search className="size-3.5" />}
-                    <span>{t('repositoryCard.find-similar')}</span>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="top">{t('repositoryCard.find-similar-repositories-2')}</TooltipContent>
-              </Tooltip>
             )}
           </div>
 
@@ -1836,6 +1879,32 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
               onClose={() => setReadmeModalOpen(false)}
               onCloseAutoFocus={restoreReadmeTriggerFocus}
               repository={repository}
+              workspaceActions={{
+                isStarred: true,
+                isArchived,
+                isUnstarring: unstarring,
+                onUnstar: () => { void handleUnstar(); },
+                isAnalyzing,
+                aiConfigStatus,
+                onAnalyze: () => { void handleAIAnalyze(); },
+                onEdit: () => {
+                  suppressReadmeFocusRestoreRef.current = true;
+                  setReadmeModalOpen(false);
+                  setEditModalOpen(true);
+                },
+                onViewReleases: () => {
+                  suppressReadmeFocusRestoreRef.current = true;
+                  setReadmeModalOpen(false);
+                  setReleaseSheetOpen(true);
+                },
+                onAskAI: onAskRepository
+                  ? () => {
+                      suppressReadmeFocusRestoreRef.current = true;
+                      setReadmeModalOpen(false);
+                      onAskRepository(repository);
+                    }
+                  : undefined,
+              }}
             />
           </Suspense>
         </ErrorBoundary>,

@@ -1,9 +1,44 @@
 import * as React from 'react';
 import * as SelectPrimitive from '@radix-ui/react-select';
 import { Check, ChevronDown, ChevronUp } from 'lucide-react';
+import { useKeepAliveViewActive } from '../../hooks/useKeepAliveViewActive';
 import { cn } from '../../lib/utils';
 
-const Select = SelectPrimitive.Root;
+const Select = ({
+  open,
+  defaultOpen,
+  onOpenChange,
+  ...props
+}: React.ComponentProps<typeof SelectPrimitive.Root>) => {
+  const isViewActive = useKeepAliveViewActive();
+  const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen ?? false);
+  const isControlled = open !== undefined;
+  const currentOpen = isControlled ? open : uncontrolledOpen;
+  const effectiveOpen = currentOpen && isViewActive;
+
+  React.useEffect(() => {
+    if (!isViewActive && !isControlled && uncontrolledOpen) {
+      setUncontrolledOpen(false);
+    }
+  }, [isViewActive, isControlled, uncontrolledOpen]);
+
+  const handleOpenChange = React.useCallback((nextOpen: boolean) => {
+    if (!isViewActive && nextOpen) return;
+    if (!isControlled) {
+      setUncontrolledOpen(nextOpen);
+    }
+    onOpenChange?.(nextOpen);
+  }, [isViewActive, isControlled, onOpenChange]);
+
+  return (
+    <SelectPrimitive.Root
+      open={effectiveOpen}
+      onOpenChange={handleOpenChange}
+      {...props}
+    />
+  );
+};
+Select.displayName = SelectPrimitive.Root.displayName;
 const SelectValue = SelectPrimitive.Value;
 
 const SelectTrigger = ({ className, children, ref, ...props }: React.ComponentProps<typeof SelectPrimitive.Trigger>) => (
@@ -41,28 +76,46 @@ const SelectContent = ({
   className,
   children,
   position = 'popper',
+  onCloseAutoFocus,
   ref,
   ...props
-}: React.ComponentProps<typeof SelectPrimitive.Content>) => (
-  <SelectPrimitive.Portal>
-    <SelectPrimitive.Content
-      ref={ref}
-      className={cn(
-        'popover-styled motion-popover relative z-dropdown max-h-96 min-w-[8rem] overflow-hidden rounded-lg bg-floating text-foreground shadow-elev-2',
-        position === 'popper' && 'data-[side=bottom]:translate-y-1 data-[side=top]:-translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1',
-        className,
-      )}
-      position={position}
-      {...props}
-    >
-      <SelectScrollUpButton />
-      <SelectPrimitive.Viewport className={cn('p-1', position === 'popper' && 'h-(--radix-select-trigger-height) w-full min-w-(--radix-select-trigger-width)')}>
-        {children}
-      </SelectPrimitive.Viewport>
-      <SelectScrollDownButton />
-    </SelectPrimitive.Content>
-  </SelectPrimitive.Portal>
-);
+}: React.ComponentProps<typeof SelectPrimitive.Content>) => {
+  const isViewActive = useKeepAliveViewActive();
+  const isViewActiveRef = React.useRef(isViewActive);
+  React.useLayoutEffect(() => {
+    isViewActiveRef.current = isViewActive;
+  }, [isViewActive]);
+
+  const handleCloseAutoFocus: React.ComponentProps<typeof SelectPrimitive.Content>['onCloseAutoFocus'] = (event) => {
+    if (!isViewActiveRef.current) {
+      event.preventDefault();
+      return;
+    }
+    onCloseAutoFocus?.(event);
+  };
+
+  return (
+    <SelectPrimitive.Portal>
+      <SelectPrimitive.Content
+        ref={ref}
+        className={cn(
+          'popover-styled motion-popover relative z-dropdown max-h-96 min-w-[8rem] overflow-hidden rounded-lg bg-floating text-foreground shadow-elev-2',
+          position === 'popper' && 'data-[side=bottom]:translate-y-1 data-[side=top]:-translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1',
+          className,
+        )}
+        position={position}
+        onCloseAutoFocus={handleCloseAutoFocus}
+        {...props}
+      >
+        <SelectScrollUpButton />
+        <SelectPrimitive.Viewport className={cn('p-1', position === 'popper' && 'h-(--radix-select-trigger-height) w-full min-w-(--radix-select-trigger-width)')}>
+          {children}
+        </SelectPrimitive.Viewport>
+        <SelectScrollDownButton />
+      </SelectPrimitive.Content>
+    </SelectPrimitive.Portal>
+  );
+};
 SelectContent.displayName = SelectPrimitive.Content.displayName;
 
 const SelectItem = ({ className, children, ref, ...props }: React.ComponentProps<typeof SelectPrimitive.Item>) => (

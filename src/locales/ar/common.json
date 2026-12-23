@@ -46,5 +46,19 @@
     "description-incomplete": "ينقص مزوّد الذكاء الاصطناعي النشط بعض الحقول المطلوبة. تحقّق من نقطة النهاية ومفتاح API واسم النموذج في الإعدادات.",
     "not-now": "ليس الآن",
     "setup-hint": "إعداد الذكاء الاصطناعي اختياري — انقر للتهيئة"
+  },
+  "githubStatus": {
+    "source-stars": "المستودعات المميزة بنجمة",
+    "source-gists": "مقتطفات Gist",
+    "source-releases": "الإصدارات",
+    "source-forks": "التفريعات",
+    "source-general": "بيانات GitHub",
+    "rate-limit-waiting": "تم الوصول إلى حد معدل GitHub API أثناء مزامنة {{source}} (المتبقي {{remaining}}). جارٍ الانتظار {{countdown}} قبل إعادة المحاولة…",
+    "cancel-sync": "إلغاء المزامنة",
+    "cancel": "إلغاء",
+    "token-expired-banner": "رمز GitHub غير صالح أو منتهي الصلاحية (HTTP 401). حدّث الرمز في الإعدادات لاستئناف المزامنة.",
+    "token-expired-toast": "رمز GitHub غير صالح أو منتهي الصلاحية. يرجى تحديث الرمز في الإعدادات.",
+    "rate-limit-exceeded-toast": "تم الوصول إلى حد معدل GitHub API. يرجى الانتظار قليلاً ثم المحاولة مرة أخرى.",
+    "update-token": "تحديث الرمز"
   }
 }

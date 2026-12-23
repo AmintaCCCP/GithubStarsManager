@@ -1,5 +1,5 @@
 import { makeT, useT } from "../../../i18n/useT";
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { Gist } from '../../../types';
 import type { GistCreateInput, GistUpdateInput } from '../../../services/githubApi';
@@ -7,11 +7,13 @@ import { useAppStore } from '../../../store/useAppStore';
 import { selectGistViewState } from '../../../store/selectors';
 import { createGitHubApiService } from '../../../services/githubApiFactory';
 import { AIService } from '../../../services/aiService';
-import { useBatchJob } from '../../../hooks/useBatchJob';
+import { aiAnalysisJobController, useAIAnalysisJobs } from '../../../hooks/aiAnalysisJobController';
 import { useDialog } from '../../../hooks/useDialog';
 import { applyGistAnalysisFilter, filterAndSortGists } from '../../../utils/gistUtils';
 import { requireActiveAIConfig } from '../../../utils/configGuards';
 import { useAIConfigStatus } from '../../../hooks/useAIConfigStatus';
+import { isAbortError, isGitHubRateLimitError, isGitHubTokenInvalidError } from '../../../utils/userFacingError';
+import { navigateToSettingsTab } from '../../../utils/settingsNavigation';
 
 export type { GistCreateInput, GistUpdateInput };
 
@@ -40,7 +42,8 @@ export const useGistActions = () => {
   const { toast, confirm } = useDialog();
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
-  const batchAnalysisJob = useBatchJob();
+  const refreshControllerRef = useRef<AbortController | null>(null);
+  const gistsJob = useAIAnalysisJobs().gists;
   const [isMutating, setIsMutating] = useState(false);
   // isAnalyzingGist(id) 的渲染值恒等于 store 集合值：原 GistCard 的本地 isAnalyzingLocal
   // 与 setAnalyzingGist 同置同清，渲染上与集合值等价，故本 hook 只操作 store 集合、
@@ -52,26 +55,61 @@ export const useGistActions = () => {
   );
   const t = useT('gists');
 
+  useEffect(() => () => {
+    refreshControllerRef.current?.abort();
+    refreshControllerRef.current = null;
+  }, []);
+
+  const cancelRefreshGists = useCallback(() => {
+    const controller = refreshControllerRef.current;
+    if (!controller) return;
+    refreshControllerRef.current = null;
+    controller.abort();
+    setIsRefreshing(false);
+  }, []);
+
   const refreshGists = useCallback(async () => {
     if (!state.githubToken) {
       toast(t('useGistActions.github-token-not-found-please-login-again'), 'error');
       return;
     }
+    refreshControllerRef.current?.abort();
+    const controller = new AbortController();
+    refreshControllerRef.current = controller;
+
     setIsRefreshing(true);
     try {
       const api = createGitHubApiService(state.githubToken);
       const [mine, starred] = await Promise.all([
-        api.getAllGists(state.gists),
-        api.getAllStarredGists([...state.gists, ...state.starredGists]),
+        api.getAllGists(state.gists, controller.signal),
+        api.getAllStarredGists([...state.gists, ...state.starredGists], controller.signal),
       ]);
+      if (controller.signal.aborted || refreshControllerRef.current !== controller) return;
       const starredIds = new Set(starred.map(gist => gist.id));
       state.setGists(mine.map(gist => ({ ...gist, starred: starredIds.has(gist.id) || gist.starred })));
       state.setStarredGists(starred);
       toast(t('useGistActions.gists-synced'), 'success');
     } catch (error) {
-      toast(error instanceof Error ? error.message : t('useGistActions.failed-to-sync-gists'), 'error');
+      if (isAbortError(error) || controller.signal.aborted) {
+        return;
+      }
+      if (isGitHubTokenInvalidError(error)) {
+        toast(t('common:githubStatus.token-expired-toast'), 'error', {
+          action: {
+            label: t('common:githubStatus.update-token'),
+            onClick: () => navigateToSettingsTab('general'),
+          },
+        });
+      } else if (isGitHubRateLimitError(error)) {
+        toast(t('common:githubStatus.rate-limit-exceeded-toast'), 'error');
+      } else {
+        toast(error instanceof Error ? error.message : t('useGistActions.failed-to-sync-gists'), 'error');
+      }
     } finally {
-      setIsRefreshing(false);
+      if (refreshControllerRef.current === controller) {
+        refreshControllerRef.current = null;
+        setIsRefreshing(false);
+      }
     }
   }, [state, t, toast]);
 
@@ -113,84 +151,43 @@ export const useGistActions = () => {
   }, [state, t, toast]);
 
   const analyzeVisibleGists = useCallback(async () => {
-    if (batchAnalysisJob.isRunning) return;
-    if (!state.githubToken) {
-      toast(t('useGistActions.github-token-not-found-please-login-again'), 'error');
-      return;
-    }
-    const activeConfig = requireActiveAIConfig({
+    await aiAnalysisJobController.runGistsJob({
+      gists: state.gistSearchResults,
+      githubToken: state.githubToken,
       aiConfigs: state.aiConfigs,
       activeAIConfig: state.activeAIConfig,
-      toast,
       language: state.language,
+      updateGist: state.updateGist,
+      setAnalyzingGist: state.setAnalyzingGist,
+      toast,
+      confirm,
+      tGists: t,
     });
-    if (!activeConfig) {
-      return;
+  }, [confirm, state, t, toast]);
+
+  const togglePauseAnalysis = useCallback(() => {
+    if (gistsJob.isPaused) {
+      aiAnalysisJobController.resumeJob('gists');
+    } else {
+      aiAnalysisJobController.pauseJob('gists');
     }
-    const targets = state.gistSearchResults.filter(gist => !gist.analyzed_at || gist.analysis_failed);
-    if (targets.length === 0) {
-      toast(t('useGistActions.no-gists-need-analysis-in-the-current-list'), 'info');
-      return;
+  }, [gistsJob.isPaused]);
+
+  const requestStopAnalysis = useCallback(() => {
+    void aiAnalysisJobController.requestStopJob('gists', confirm);
+  }, [confirm]);
+
+  const fetchGistForEdit = useCallback(async (gist: Gist, signal?: AbortSignal): Promise<Gist> => {
+    if (!state.githubToken) {
+      const currentLanguage = useAppStore.getState().language;
+      throw new Error(makeT(currentLanguage, 'gists')('useGistActions.github-token-not-found-please-login-again'));
     }
-    const confirmed = await confirm(t('useGistActions.batch-ai-analysis'), t('useGistActions.analyze-v1-gists-continue', { v1: targets.length }), { type: 'warning' });
-    if (!confirmed) return;
-
-    const api = createGitHubApiService(state.githubToken);
-    const aiService = new AIService(activeConfig, state.language);
-    let success = 0;
-    let failed = 0;
-    let completedCount = 0;
-    const concurrency = activeConfig.concurrency && activeConfig.concurrency > 1 ? activeConfig.concurrency : 1;
-
-    const runResult = await batchAnalysisJob.run(targets.length, async (ctx) => {
-      const isAbortError = (error: unknown) =>
-        ctx.signal.aborted
-        || (error instanceof Error && (error.name === 'AbortError' || /abort/i.test(error.message)));
-
-      const analyzeOneTarget = async (gist: Gist) => {
-        if (ctx.isStopRequested()) return;
-        state.setAnalyzingGist(gist.id, true);
-        try {
-          const detail = await api.getGistForAnalysis(gist.id, gist, ctx.signal);
-          if (ctx.isStopRequested()) return;
-          const summary = await aiService.analyzeGist(detail, api.getGistContentPreview(detail), ctx.signal);
-          if (ctx.isStopRequested()) return;
-          state.updateGist(applyGistAnalysisSuccess(detail, summary, new Date().toISOString()));
-          success += 1;
-          completedCount += 1;
-          ctx.setProgress(completedCount, targets.length);
-        } catch (error) {
-          if (isAbortError(error)) {
-            return;
-          }
-          state.updateGist(applyGistAnalysisFailure(gist, error instanceof Error ? error.message : String(error), new Date().toISOString()));
-          failed += 1;
-          completedCount += 1;
-          ctx.setProgress(completedCount, targets.length);
-        } finally {
-          state.setAnalyzingGist(gist.id, false);
-        }
-      };
-
-      for (let index = 0; index < targets.length; index += concurrency) {
-        if (ctx.isStopRequested()) break;
-        await Promise.all(targets.slice(index, index + concurrency).map(analyzeOneTarget));
-      }
-    });
-
-    if (!runResult.completed) return;
-
-    if (runResult.stopped) {
-      const remaining = Math.max(0, targets.length - completedCount);
-      toast(
-        t('useGistActions.ai-analysis-stopped', { success, failed, remaining }),
-        failed > 0 ? 'error' : 'warning',
-      );
-      return;
+    const detail = await createGitHubApiService(state.githubToken).getGist(gist.id, gist, signal);
+    if (!signal?.aborted) {
+      state.updateGist(detail);
     }
-
-    toast(t('useGistActions.ai-analysis-done-success-succeeded-failed-failed', { success: success, failed: failed }), failed > 0 ? 'error' : 'success');
-  }, [batchAnalysisJob, confirm, state, t, toast]);
+    return detail;
+  }, [state]);
 
   const fetchGistDetail = useCallback(async (gist: Gist): Promise<Gist | null> => {
     if (!state.githubToken) return null;
@@ -363,14 +360,18 @@ export const useGistActions = () => {
     aiConfigStatus,
     isRefreshing,
     isSearching,
-    isAnalyzingAll: batchAnalysisJob.isRunning,
-    analysisProgress: batchAnalysisJob.progress,
-    requestStopAnalysis: batchAnalysisJob.requestStop,
+    isAnalyzingAll: gistsJob.isRunning,
+    isAnalysisPaused: gistsJob.isPaused,
+    analysisProgress: gistsJob.progress,
+    togglePauseAnalysis,
+    requestStopAnalysis,
     isMutating,
     refreshGists,
+    cancelRefreshGists,
     aiSearch,
     analyzeVisibleGists,
     fetchGistDetail,
+    fetchGistForEdit,
     submitGist,
     analyzeOne,
     unstarGist,

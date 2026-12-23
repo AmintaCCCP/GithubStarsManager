@@ -1,10 +1,8 @@
 import type {
   ProxyConfig,
-  Repository,
   Category,
   EmbeddingConfig,
   McpServiceConfig,
-  Release,
 } from '../types';
 import type { ElectronPluginAPI } from '../plugins/types';
 import type { LogEntry } from './logger';
@@ -71,10 +69,56 @@ export interface McpVectorRuntimeConfig {
   > | null;
 }
 
+export interface McpSnapshotRepository {
+  id: number;
+  name: string;
+  full_name: string;
+  html_url: string;
+  description: string | null;
+  language: string | null;
+  stargazers_count: number;
+  forks_count: number;
+  forks: number;
+  open_issues_count?: number;
+  default_branch?: string;
+  topics: string[];
+  license?: string | null;
+  created_at: string;
+  updated_at: string;
+  pushed_at: string;
+  starred_at?: string;
+  archived?: boolean;
+  disabled?: boolean;
+  fork?: boolean;
+  is_template?: boolean;
+  has_fetched_releases?: boolean;
+  ai_summary?: string;
+  ai_tags?: string[];
+  ai_platforms?: string[];
+  analyzed_at?: string;
+  analysis_failed?: boolean;
+  subscribed_to_releases?: boolean;
+  custom_description?: string;
+  custom_tags?: string[];
+  custom_category?: string;
+  category_locked?: boolean;
+}
+
+export interface McpSnapshotRelease {
+  id: number;
+  repo_id: number;
+  tag_name: string;
+  name: string | null;
+  html_url: string;
+  published_at: string;
+  prerelease?: boolean;
+  draft?: boolean;
+}
+
 export interface McpDataSnapshot {
-  repositories: Repository[];
+  repositories: McpSnapshotRepository[];
   customCategories: Category[];
-  releases: Release[];
+  releases: McpSnapshotRelease[];
   vectorSearchConfig: McpVectorRuntimeConfig;
   snapshotAt: string;
 }

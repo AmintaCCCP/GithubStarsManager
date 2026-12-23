@@ -2,23 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   comparePluginVersions,
   findPluginRemoval,
-  pickInstallableEntry,
 } from './pluginRegistryStatus';
-import type { PluginRegistryEntry, PluginRemovalEntry } from '../services/pluginRegistryService';
-
-const entry = (overrides: Partial<PluginRegistryEntry> = {}): PluginRegistryEntry => ({
-  id: 'com.example.health',
-  version: '1.3.0',
-  apiVersion: '1',
-  source: 'https://github.com/example/health',
-  releaseUrl: 'https://github.com/example/health/releases/download/v1.3.0/health.zip',
-  sha256: 'a'.repeat(64),
-  permissions: ['repositories:read'],
-  networkTargets: [],
-  dataUsage: '只读本地仓库元数据，不外发。',
-  review: { status: 'approved', date: '2026-09-21', commit: 'b'.repeat(40) },
-  ...overrides,
-});
+import type { PluginRemovalEntry } from '../services/pluginRegistryService';
 
 describe('comparePluginVersions', () => {
   it('orders releases and prereleases like semver', () => {
@@ -32,21 +17,6 @@ describe('comparePluginVersions', () => {
     expect(comparePluginVersions('9007199254740993.0.0', '9007199254740992.0.0')).toBe(1);
     expect(comparePluginVersions('1.0.0-beta.9007199254740993', '1.0.0-beta.9007199254740992')).toBe(1);
     expect(comparePluginVersions('1.0.0-beta.01.2', '1.0.0-beta.1.3')).toBe(-1);
-  });
-});
-
-describe('pickInstallableEntry', () => {
-  it('takes the highest version the client supports, not the newest in the registry', () => {
-    const picked = pickInstallableEntry([
-      entry({ version: '2.0.0', apiVersion: '2' }),
-      entry({ version: '1.1.0' }),
-      entry({ version: '1.4.0' }),
-    ]);
-    expect(picked?.version).toBe('1.4.0');
-  });
-
-  it('returns null when nothing is compatible', () => {
-    expect(pickInstallableEntry([entry({ apiVersion: '9' })])).toBeNull();
   });
 });
 

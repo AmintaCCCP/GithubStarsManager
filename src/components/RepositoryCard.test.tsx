@@ -209,7 +209,7 @@ beforeEach(() => {
     license: true,
     lastUpdated: true,
   };
-  storeState.repositoryCardActions = DEFAULT_REPOSITORY_CARD_ACTIONS.map((item) => ({ ...item }));
+  storeState.repositoryCardActions = DEFAULT_REPOSITORY_CARD_ACTIONS.map((item) => ({ ...item, visible: true }));
   storeState.pluginCustomIcons = {};
   storeState.vectorSearchConfig.enabled = true;
   Object.assign(actionMocks.actions, {
@@ -282,7 +282,7 @@ describe('RepositoryCard view modes', () => {
     ]);
     await user.click(screen.getByRole('button', { name: '更多仓库操作' }));
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent?.trim())).toEqual([
-      '取消订阅 Release', '在 Zread 中查看', '取消 Star',
+      '取消订阅 Release', '在 Zread 中查看', '查找同类仓库', '取消 Star',
     ]);
   });
 
@@ -426,11 +426,29 @@ describe('RepositoryCard view modes', () => {
 
   it('does not show a separator above Unstar when it is the only grid menu item', async () => {
     const user = userEvent.setup();
+    actionMocks.actions.vectorSearchAvailable = false;
     renderRepositoryCard('grid');
 
     await user.click(screen.getByRole('button', { name: '更多仓库操作' }));
     expect(screen.getAllByRole('menuitem')).toHaveLength(1);
     expect(screen.queryByRole('separator')).not.toBeInTheDocument();
+  });
+
+  it('shows only analyze, ask, and github inline under DEFAULT_REPOSITORY_CARD_ACTIONS', async () => {
+    const user = userEvent.setup();
+    storeState.repositoryCardActions = DEFAULT_REPOSITORY_CARD_ACTIONS.map((item) => ({ ...item }));
+    renderRepositoryCard('grid', { onAskRepository: vi.fn() });
+
+    const actionRow = screen.getByTestId('grid-action-row');
+    expect(
+      Array.from(actionRow.children)
+        .slice(0, 3)
+        .map((element) => element.getAttribute('aria-label') ?? element.querySelector('[aria-label]')?.getAttribute('aria-label')),
+    ).toEqual(['AI分析此仓库', '问答此仓库', '在GitHub上查看']);
+
+    await user.click(screen.getByRole('button', { name: '更多仓库操作' }));
+    expect(screen.getByRole('menuitem', { name: '编辑仓库信息' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: '查找同类仓库' })).toBeInTheDocument();
   });
 
   it('closes the grid action menu without opening README when card whitespace is clicked', async () => {
@@ -466,9 +484,9 @@ describe('RepositoryCard view modes', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent('已自定义，编辑仓库信息');
   });
 
-  it('opens the AI analysis failure help via click and keyboard and closes with Escape', async () => {
+  it('opens the AI analysis failure popover with retry button via click and keyboard in grid and list modes and closes with Escape', async () => {
     const user = userEvent.setup();
-    render(
+    const { rerender } = render(
       <DialogProvider>
         <TooltipProvider delayDuration={0}>
           <RepositoryCard
@@ -480,26 +498,41 @@ describe('RepositoryCard view modes', () => {
       </DialogProvider>,
     );
 
-    const helpButton = screen.getByRole('button', { name: 'AI分析失败，点击AI按钮重新分析' });
-    expect(helpButton).toBeInTheDocument();
+    const failedBadge = screen.getByRole('button', { name: '查看 AI 分析错误详情' });
+    expect(failedBadge).toBeInTheDocument();
 
-    await user.hover(helpButton);
+    await user.hover(failedBadge);
     expect(screen.queryByText('provider rate limit')).not.toBeInTheDocument();
 
-    helpButton.focus();
-    expect(helpButton).toHaveFocus();
+    failedBadge.focus();
+    expect(failedBadge).toHaveFocus();
     await user.keyboard('{Enter}');
     expect(await screen.findByText('provider rate limit')).toBeInTheDocument();
 
     await user.keyboard('{Escape}');
     expect(screen.queryByText('provider rate limit')).not.toBeInTheDocument();
 
-    await user.click(helpButton);
+    await user.click(failedBadge);
     expect(await screen.findByText('provider rate limit')).toBeInTheDocument();
-    await act(async () => {
-      await user.click(document.body);
-    });
-    await waitFor(() => expect(screen.queryByText('provider rate limit')).not.toBeInTheDocument());
+    const retryBtn = screen.getByRole('button', { name: '重试分析' });
+    await user.click(retryBtn);
+    expect(actionMocks.actions.analyze).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('readme-modal')).not.toBeInTheDocument();
+
+    // Also works in list mode
+    rerender(
+      <DialogProvider>
+        <TooltipProvider delayDuration={0}>
+          <RepositoryCard
+            repository={{ ...repository, analysis_failed: true, analysis_error: 'provider rate limit' }}
+            allCategories={[]}
+            viewMode="list"
+          />
+        </TooltipProvider>
+      </DialogProvider>,
+    );
+    await user.click(screen.getByRole('button', { name: '查看 AI 分析错误详情' }));
+    expect(await screen.findByText('provider rate limit')).toBeInTheDocument();
   });
 
   it('falls back cleanly without crashing when analyzed_at is missing or invalid', () => {
@@ -516,7 +549,6 @@ describe('RepositoryCard view modes', () => {
     );
 
     expect(screen.getByRole('button', { name: '分析失败' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'AI分析失败，点击AI按钮重新分析' })).toBeInTheDocument();
 
     rerender(
       <DialogProvider>
@@ -622,12 +654,19 @@ describe('RepositoryCard view modes', () => {
     expect(footer?.parentElement).toHaveClass('mt-4');
   });
 
-  it('hides the last-pushed text while the similar-repository status is active', () => {
-    actionMocks.actions.isFindingSimilar = true;
+  it('keeps last-pushed always visible in grid mode and places Find similar inside the overflow menu', async () => {
+    const user = userEvent.setup();
     renderRepositoryCard('grid', { onAskRepository: vi.fn() });
 
-    expect(screen.getByRole('button', { name: '查找相似仓库' })).toHaveClass('opacity-100', 'pointer-events-auto');
-    expect(screen.getByText(/最近提交/)).toHaveClass('invisible');
+    const lastPushed = screen.getByText(/最近提交/);
+    expect(lastPushed).toBeInTheDocument();
+    expect(lastPushed).not.toHaveClass('invisible');
+    expect(lastPushed).not.toHaveClass('group-hover:opacity-0');
+
+    await user.click(screen.getByRole('button', { name: '更多仓库操作' }));
+    const findSimilarItem = screen.getByRole('menuitem', { name: '查找同类仓库' });
+    await user.click(findSimilarItem);
+    expect(actionMocks.actions.findSimilar).toHaveBeenCalledTimes(1);
   });
 
   it('collapses trailing grid actions into a more-actions menu when the card is narrow', async () => {

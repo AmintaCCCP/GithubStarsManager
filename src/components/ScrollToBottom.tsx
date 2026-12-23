@@ -5,6 +5,7 @@
 import { useT } from '../i18n/useT';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { ArrowDown } from 'lucide-react';
+import { useKeepAliveViewActive } from '../hooks/useKeepAliveViewActive';
 import { useAppStore } from '../store/useAppStore';
 import { Button } from './ui/button';
 
@@ -15,7 +16,8 @@ interface ScrollToBottomProps {
 export const ScrollToBottom: React.FC<ScrollToBottomProps> = ({ 
   scrollContainerRef 
 }) => {
-    const t = useT('app');
+  const t = useT('app');
+  const isViewActive = useKeepAliveViewActive();
   const [isVisible, setIsVisible] = useState(false);
   // 当 README 模态框打开时隐藏按钮，避免遮挡模态框内容
   const readmeModalOpen = useAppStore(state => state.readmeModalOpen);
@@ -65,6 +67,11 @@ export const ScrollToBottom: React.FC<ScrollToBottomProps> = ({
   }, [reduceMotion, scrollContainerRef]);
 
   useEffect(() => {
+    if (!isViewActive) {
+      setIsVisible(false);
+      return;
+    }
+
     const container = scrollContainerRef.current;
     if (!container) return;
 
@@ -80,7 +87,7 @@ export const ScrollToBottom: React.FC<ScrollToBottomProps> = ({
       }
       window.removeEventListener('scroll', checkVisibility);
     };
-  }, [checkVisibility, scrollContainerRef]);
+  }, [checkVisibility, isViewActive, scrollContainerRef]);
 
   return (
     <Button

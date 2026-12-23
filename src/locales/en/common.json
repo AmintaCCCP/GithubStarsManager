@@ -46,5 +46,19 @@
     "description-incomplete": "Your active AI provider is missing required fields. Check the endpoint, API key, and model in Settings.",
     "not-now": "Not now",
     "setup-hint": "AI setup optional — click to configure"
+  },
+  "githubStatus": {
+    "source-stars": "starred repositories",
+    "source-gists": "Gists",
+    "source-releases": "releases",
+    "source-forks": "forks",
+    "source-general": "GitHub data",
+    "rate-limit-waiting": "GitHub API rate limit reached while syncing {{source}} ({{remaining}} remaining). Waiting {{countdown}} before retrying…",
+    "cancel-sync": "Cancel sync",
+    "cancel": "Cancel",
+    "token-expired-banner": "Your GitHub token is invalid or expired (HTTP 401). Update your token in Settings to resume syncing.",
+    "token-expired-toast": "GitHub token is invalid or expired. Please update your token in Settings.",
+    "rate-limit-exceeded-toast": "GitHub API rate limit reached. Please wait a moment and try again.",
+    "update-token": "Update token"
   }
 }

@@ -614,4 +614,158 @@ describe('batched repository slice mutations', () => {
     expect(Array.from(state.releaseSubscriptions as Set<number>)).toEqual([3]);
     expect(Array.from(state.readReleases as Set<number>)).toEqual([103]);
   });
+
+  it('addRepositories merges a batch in one store transition with addRepository parity', () => {
+    const existingWithMetadata = makeRepo({
+      id: 10,
+      name: 'existing-repo',
+      full_name: 'owner/existing-repo',
+      description: 'old description',
+      custom_description: 'My custom note',
+      custom_tags: ['favorite'],
+      custom_category: 'Tools',
+      category_locked: true,
+      last_edited: '2026-01-05T00:00:00Z',
+      subscribed_to_releases: true,
+      ai_summary: 'Existing AI summary',
+      ai_tags: ['cli'],
+      ai_platforms: ['macOS'],
+      analyzed_at: '2026-01-06T00:00:00Z',
+      analysis_failed: false,
+      analysis_error: undefined,
+    });
+    const syntheticRepo = makeRepo({
+      id: 1_700_000_000_000,
+      name: 'synthetic-repo',
+      full_name: 'owner/synthetic-repo',
+      custom_category: 'SyntheticCat',
+      ai_summary: 'Synthetic AI summary',
+    });
+
+    const state: Record<string, unknown> = {
+      repositories: [existingWithMetadata, syntheticRepo],
+      searchResults: [existingWithMetadata, syntheticRepo],
+      searchFilters: { ...initialSearchFilters },
+    };
+
+    let transitions = 0;
+    const set = (partial: unknown) => {
+      const next = typeof partial === 'function'
+        ? (partial as (current: Record<string, unknown>) => Record<string, unknown>)(state)
+        : partial as Record<string, unknown>;
+      if (next !== state) {
+        transitions++;
+        Object.assign(state, next);
+      }
+    };
+    const slice = createRepositorySlice(set as never, (() => state) as never);
+
+    // Empty batch is a no-op
+    slice.addRepositories([]);
+    expect(transitions).toBe(0);
+
+    const updatedExisting = makeRepo({
+      id: 10,
+      name: 'renamed-repo',
+      full_name: 'owner/renamed-repo',
+      description: 'fresh description',
+    });
+    const matchedSynthetic = makeRepo({
+      id: 20,
+      name: 'synthetic-repo',
+      full_name: 'owner/synthetic-repo',
+      description: 'resolved from GitHub',
+      ai_summary: 'Updated AI summary',
+    });
+    const brandNew = makeRepo({
+      id: 30,
+      name: 'brand-new',
+      full_name: 'owner/brand-new',
+    });
+    const intraBatchDuplicate = makeRepo({
+      id: 30,
+      name: 'brand-new',
+      full_name: 'owner/brand-new',
+      description: 'latest in batch',
+    });
+    const fallbackA = makeRepo({ id: 0, name: 'fallback-a', full_name: 'owner/fallback-a' });
+    const fallbackB = makeRepo({ id: 0, name: 'fallback-b', full_name: 'owner/fallback-b' });
+
+    slice.addRepositories([
+      updatedExisting,
+      matchedSynthetic,
+      brandNew,
+      intraBatchDuplicate,
+      fallbackA,
+      fallbackB,
+    ]);
+
+    expect(transitions).toBe(1);
+    const repos = state.repositories as Repository[];
+    expect(repos).toHaveLength(5);
+    expect(state.searchResults).toBe(repos);
+
+    // Existing repo updated by ID while preserving custom & AI fields
+    expect(repos[0]).toMatchObject({
+      id: 10,
+      full_name: 'owner/renamed-repo',
+      description: 'fresh description',
+      custom_description: 'My custom note',
+      custom_tags: ['favorite'],
+      custom_category: 'Tools',
+      category_locked: true,
+      last_edited: '2026-01-05T00:00:00Z',
+      subscribed_to_releases: true,
+      ai_summary: 'Existing AI summary',
+      ai_tags: ['cli'],
+      ai_platforms: ['macOS'],
+      analyzed_at: '2026-01-06T00:00:00Z',
+    });
+
+    // Synthetic-ID repo matched by full_name, retains custom fields and accepts explicit new AI summary
+    expect(repos[1]).toMatchObject({
+      id: 1_700_000_000_000,
+      custom_category: 'SyntheticCat',
+      ai_summary: 'Updated AI summary',
+    });
+
+    // Intra-batch duplicate merged into single entry
+    expect(repos[2]).toMatchObject({
+      id: 30,
+      full_name: 'owner/brand-new',
+      description: 'latest in batch',
+    });
+
+    // Multiple fallback-ID repos receive distinct valid numeric IDs
+    expect(repos[3].id).toBeGreaterThan(0);
+    expect(repos[4].id).toBeGreaterThan(0);
+    expect(repos[3].id).not.toBe(repos[4].id);
+  });
+
+  it('addRepositories preserves filtered searchResults when search filters are active', () => {
+    const existing = makeRepo({ id: 1, name: 'one', full_name: 'owner/one' });
+    const filteredResults = [existing];
+    const state: Record<string, unknown> = {
+      repositories: [existing],
+      searchResults: filteredResults,
+      searchFilters: { ...initialSearchFilters, query: 'one' },
+    };
+    const set = (partial: unknown) => {
+      const next = typeof partial === 'function'
+        ? (partial as (current: Record<string, unknown>) => Record<string, unknown>)(state)
+        : partial as Record<string, unknown>;
+      if (next !== state) {
+        Object.assign(state, next);
+      }
+    };
+    const slice = createRepositorySlice(set as never, (() => state) as never);
+
+    slice.addRepositories([
+      makeRepo({ id: 2, name: 'two', full_name: 'owner/two' }),
+      makeRepo({ id: 3, name: 'three', full_name: 'owner/three' }),
+    ]);
+
+    expect((state.repositories as Repository[]).map(r => r.id)).toEqual([1, 2, 3]);
+    expect(state.searchResults).toBe(filteredResults);
+  });
 });

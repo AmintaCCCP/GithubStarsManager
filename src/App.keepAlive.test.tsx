@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { githubStatusStore } from './hooks/githubStatusStore';
 
 const mocks = vi.hoisted(() => {
   const storeState = {
@@ -90,7 +91,10 @@ vi.mock('./services/logger', () => ({
 vi.mock('./components/LoginScreen', () => ({ LoginScreen: () => <div data-testid="login-screen" /> }));
 vi.mock('./components/Header', () => ({ Header: () => <header data-testid="app-header" /> }));
 vi.mock('./components/CategorySidebar', () => ({ CategorySidebar: () => null }));
-vi.mock('./components/SearchBar', () => ({ SearchBar: () => null }));
+vi.mock('./components/SearchBar', () => ({
+  SearchBar: () => null,
+  RepositoriesHeaderActions: () => null,
+}));
 vi.mock('./components/WorkspacePageHeader', () => ({ WorkspacePageHeader: () => null }));
 vi.mock('./components/DebugModeIndicator', () => ({ DebugModeIndicator: () => null }));
 vi.mock('./components/BackToTop', () => ({ BackToTop: () => null }));
@@ -239,6 +243,7 @@ describe('App keep-alive views, scroll restoration, and account reset', () => {
     await waitFor(() => expect(screen.getByTestId('mock-release-timeline')).toBeInTheDocument());
 
     // Switch account from alice -> bob
+    const resetSessionSpy = vi.spyOn(githubStatusStore, 'resetSession');
     mocks.storeState.user = { id: 2, login: 'bob', avatar_url: 'https://example.com/bob.png' };
     mocks.storeState.githubToken = 'token-bob';
     mocks.storeState.currentView = 'repositories';
@@ -248,13 +253,14 @@ describe('App keep-alive views, scroll restoration, and account reset', () => {
     });
 
     expect(mocks.abortAllJobs).toHaveBeenCalledTimes(1);
+    expect(resetSessionSpy).toHaveBeenCalledTimes(1);
     expect(mocks.storeState.setSettingsReturnView).toHaveBeenCalledWith(null);
     // Previous-account local state and Releases view instance are completely cleared
     expect(screen.getByTestId('repo-local-state')).toHaveTextContent('0');
     expect(screen.queryByTestId('mock-release-timeline')).not.toBeInTheDocument();
     expect(scrollToSpy).toHaveBeenLastCalledWith({ top: 0, behavior: 'auto' });
 
-    // Logout also aborts active jobs
+    // Logout also aborts active jobs and resets GitHub status state
     mocks.storeState.isAuthenticated = false;
     mocks.storeState.user = null;
     mocks.storeState.githubToken = null;
@@ -264,6 +270,7 @@ describe('App keep-alive views, scroll restoration, and account reset', () => {
     });
 
     expect(mocks.abortAllJobs).toHaveBeenCalledTimes(2);
+    expect(resetSessionSpy).toHaveBeenCalledTimes(2);
     expect(screen.getByTestId('login-screen')).toBeInTheDocument();
   });
 });

@@ -20,7 +20,6 @@ import healthRouter from './routes/health.js';
 import profilesRouter from './routes/profiles.js';
 import repositoriesRouter from './routes/repositories.js';
 import releasesRouter from './routes/releases.js';
-import categoriesRouter from './routes/categories.js';
 import configsRouter from './routes/configs.js';
 import syncRouter from './routes/sync.js';
 import authRestoreRouter from './routes/authRestore.js';
@@ -256,7 +255,6 @@ export function createApp(): express.Express {
   // Wave 2: Data CRUD routes
   app.use(repositoriesRouter);
   app.use(releasesRouter);
-  app.use(categoriesRouter);
   app.use(configsRouter);
   app.use(syncRouter);
   app.use(authRestoreRouter);

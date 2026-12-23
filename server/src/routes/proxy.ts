@@ -189,12 +189,6 @@ router.post(
   createGitHubSearchHandler('search/repositories', 'GitHub search repositories proxy error'),
 );
 
-// POST /api/proxy/github/search/users
-router.post(
-  '/api/proxy/github/search/users',
-  createGitHubSearchHandler('search/users', 'GitHub search users proxy error'),
-);
-
 // POST /api/proxy/github/*
 router.post(/^\/api\/proxy\/github\/(.*)/, async (req, res) => {
   try {

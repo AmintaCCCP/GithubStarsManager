@@ -74,17 +74,6 @@ export class WebDAVService {
     this.config = config;
   }
 
-  // 压缩JSON数据，减少传输大小
-  private compressData(content: string): string {
-    try {
-      const data = JSON.parse(content);
-      return JSON.stringify(data);
-    } catch (e) {
-      logger.warn('webdav', 'JSON压缩失败，使用原始内容', e);
-      return content;
-    }
-  }
-
   // 检测文件是否过大，提供优化建议
   private analyzeFileSize(content: string): { sizeKB: number; isLarge: boolean; suggestions: string[] } {
     const sizeKB = Math.round(content.length / 1024);
@@ -598,7 +587,7 @@ export class WebDAVService {
     }
   }
 
-  async uploadFile(filename: string, content: string): Promise<boolean> {
+  async uploadFile(filename: string, content: string | Record<string, unknown>): Promise<boolean> {
     if (!isSafeSingleSegmentFilename(filename)) {
       throw new Error('非法文件名：仅允许安全的单个文件名。');
     }
@@ -608,22 +597,22 @@ export class WebDAVService {
         throw new Error('WebDAV URL必须以 http:// 或 https:// 开头');
       }
 
-      // 分析文件大小并压缩数据
-      const fileAnalysis = this.analyzeFileSize(content);
-      const compressedContent = this.compressData(content);
+      // 结构化备份对象仅做单次紧凑序列化；预序列化字符串直接透传，避免重复解析
+      const payload = typeof content === 'string' ? content : JSON.stringify(content);
+      const fileAnalysis = this.analyzeFileSize(payload);
 
       if (fileAnalysis.isLarge) {
         logger.warn('webdav', '大文件备份', { sizeKB: fileAnalysis.sizeKB, suggestions: fileAnalysis.suggestions });
       }
 
-      logger.info('webdav', '文件大小', { sizeKB: fileAnalysis.sizeKB, compressedKB: Math.round(compressedContent.length / 1024) });
+      logger.info('webdav', '文件大小', { sizeKB: fileAnalysis.sizeKB });
 
       // 确保目录存在；missingPath 记录"确认缺失且无法创建"的最深目录，
       // 供 PUT 失败时给出可操作的提示（如禁止 MKCOL 的网关）
       const dirState = await this.ensureDirectoryExists();
 
-      // 动态计算超时时间：基于压缩后文件大小，最小60秒，最大300秒
-      const finalSizeKB = Math.round(compressedContent.length / 1024);
+      // 动态计算超时时间：基于最终紧凑载荷大小，最小60秒，最大300秒
+      const finalSizeKB = fileAnalysis.sizeKB;
       const dynamicTimeout = Math.max(60000, Math.min(300000, finalSizeKB * 100)); // 每KB 100ms
       logger.info('webdav', '设置超时时间', { dynamicTimeout });
 
@@ -639,7 +628,7 @@ export class WebDAVService {
               'Authorization': this.getAuthHeader(),
               'Content-Type': 'application/json',
             },
-            body: compressedContent,
+            body: payload,
             signal: controller.signal,
             timeoutMs: dynamicTimeout,
           });
