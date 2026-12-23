@@ -915,4 +915,316 @@ describe('createWindow Electron 45 wiring', () => {
     assert.match(listenerBody, /String\(details\.message\s*\?\?\s*''\)\.slice\(0,\s*2000\)/);
     assert.match(listenerBody, /diagLog\.record\(/);
   });
+
+  it('guards will-navigate, will-frame-navigate, and setWindowOpenHandler in createWindow', () => {
+    const { body } = readCreateWindowBody();
+    assert.match(
+      body,
+      /mainWindow\.webContents\.on\('will-navigate',\s*\(event,\s*url\)\s*=>\s*\{\s*if\s*\(!isTrustedAppUrl\(url\)\)\s*\{\s*event\.preventDefault\(\);\s*\}\s*\}\);/,
+    );
+    assert.match(
+      body,
+      /mainWindow\.webContents\.on\('will-frame-navigate',\s*\(event\)\s*=>\s*\{\s*if\s*\(event\.isMainFrame\)\s*\{\s*if\s*\(!isTrustedAppUrl\(event\.url\)\)\s*\{\s*event\.preventDefault\(\);\s*\}\s*return;\s*\}/,
+    );
+    assert.match(
+      body,
+      /mainWindow\.webContents\.setWindowOpenHandler\(\(\{\s*url\s*\}\)\s*=>\s*\{\s*if\s*\(isSafeExternalHttpUrl\(url\)\)\s*\{\s*void shell\.openExternal\(url\);\s*\}\s*return\s*\{\s*action:\s*'deny'\s*\};\s*\}\);/,
+    );
+  });
+});
+
+describe('Electron main navigation, IPC origin, and external URL guards', () => {
+  const vm = require('node:vm');
+  const mainSource = fs.readFileSync(path.join(__dirname, 'main.js'), 'utf8');
+
+  function loadMainGuardHelpers() {
+    const startMarker = 'const DEV_SERVER_URL =';
+    const endMarker = "const { createMcpLocalServer } = require('./mcpLocalServer');";
+    const startIdx = mainSource.indexOf(startMarker);
+    const endIdx = mainSource.indexOf(endMarker);
+    assert.ok(startIdx >= 0 && endIdx > startIdx, 'guard helper block must exist in main.js');
+    const block = mainSource.slice(startIdx, endIdx);
+
+    const registeredHandlers = new Map();
+    const sandbox = {
+      path,
+      pathToFileURL: require('node:url').pathToFileURL,
+      __dirname,
+      process,
+      URL,
+      isDev: false,
+      mainWindow: null,
+      ipcMain: {
+        handle(channel, fn) {
+          registeredHandlers.set(channel, fn);
+        },
+      },
+      setMainWindow(win) {
+        sandbox.mainWindow = win;
+      },
+      setActiveAppIndexUrl: null,
+    };
+
+    vm.runInNewContext(
+      `${block}
+      this.exports = {
+        normalizeFilePathname,
+        isTrustedAppUrl,
+        isSafeExternalHttpUrl,
+        isTrustedIpcSender,
+        handleTrustedIpc,
+        setActiveAppIndexUrl(nextUrl) { activeAppIndexUrl = nextUrl; },
+      };`,
+      sandbox,
+    );
+
+    return {
+      ...sandbox.exports,
+      setMainWindow: sandbox.setMainWindow,
+      registeredHandlers,
+    };
+  }
+
+  it('isTrustedAppUrl validates exact prod dist/index.html file URL (ignoring query/hash, supporting Windows/POSIX) and dev server origin', () => {
+    const { isTrustedAppUrl } = loadMainGuardHelpers();
+
+    // Production POSIX
+    const posixIndex = 'file:///Applications/GitHub%20Stars/resources/app.asar/dist/index.html';
+    assert.equal(
+      isTrustedAppUrl(posixIndex, { isDev: false, trustedFileUrl: posixIndex, platform: 'darwin' }),
+      true,
+    );
+    assert.equal(
+      isTrustedAppUrl(`${posixIndex}?tab=stars#/settings`, { isDev: false, trustedFileUrl: posixIndex, platform: 'darwin' }),
+      true,
+    );
+    assert.equal(
+      isTrustedAppUrl('file:///Applications/GitHub Stars/resources/app.asar/dist/index.html', {
+        isDev: false,
+        trustedFileUrl: posixIndex,
+        platform: 'darwin',
+      }),
+      true,
+    );
+    assert.equal(
+      isTrustedAppUrl('file:///etc/passwd', { isDev: false, trustedFileUrl: posixIndex, platform: 'darwin' }),
+      false,
+    );
+    assert.equal(
+      isTrustedAppUrl('file:///Applications/GitHub%20Stars/resources/app.asar/dist/other.html', {
+        isDev: false,
+        trustedFileUrl: posixIndex,
+        platform: 'darwin',
+      }),
+      false,
+    );
+    assert.equal(
+      isTrustedAppUrl('file://evil.example/Applications/GitHub%20Stars/resources/app.asar/dist/index.html', {
+        isDev: false,
+        trustedFileUrl: posixIndex,
+        platform: 'darwin',
+      }),
+      false,
+    );
+    assert.equal(
+      isTrustedAppUrl('https://evil.example/', { isDev: false, trustedFileUrl: posixIndex, platform: 'darwin' }),
+      false,
+    );
+
+    // Production Windows (drive letter / case-insensitivity)
+    const winIndex = 'file:///C:/Program%20Files/GitHubStarsManager/resources/app.asar/dist/index.html';
+    assert.equal(
+      isTrustedAppUrl('file:///c:/program%20files/githubstarsmanager/resources/app.asar/dist/index.html#home', {
+        isDev: false,
+        trustedFileUrl: winIndex,
+        platform: 'win32',
+      }),
+      true,
+    );
+    assert.equal(
+      isTrustedAppUrl('file:///D:/Program%20Files/GitHubStarsManager/resources/app.asar/dist/index.html', {
+        isDev: false,
+        trustedFileUrl: winIndex,
+        platform: 'win32',
+      }),
+      false,
+    );
+
+    // Development mode (Vite dev server)
+    assert.equal(isTrustedAppUrl('http://localhost:5173/', { isDev: true }), true);
+    assert.equal(isTrustedAppUrl('http://localhost:5173/settings?x=1#top', { isDev: true }), true);
+    assert.equal(isTrustedAppUrl('http://localhost:5174/', { isDev: true }), false);
+    assert.equal(isTrustedAppUrl('https://evil.example/', { isDev: true }), false);
+    assert.equal(isTrustedAppUrl(posixIndex, { isDev: true }), false);
+  });
+
+  it('isSafeExternalHttpUrl allows https, http://localhost, 127.0.0.1, and LAN http URLs while blocking non-HTTP(S) schemes', () => {
+    const { isSafeExternalHttpUrl } = loadMainGuardHelpers();
+
+    // Allowed
+    assert.equal(isSafeExternalHttpUrl('https://github.com/AmintaCCCP/GithubStarsManager'), true);
+    assert.equal(isSafeExternalHttpUrl('http://localhost:3000/dashboard'), true);
+    assert.equal(isSafeExternalHttpUrl('http://127.0.0.1:8080/api'), true);
+    assert.equal(isSafeExternalHttpUrl('http://192.168.1.10:5244/dav'), true);
+    assert.equal(isSafeExternalHttpUrl('http://10.0.0.5/docs'), true);
+
+    // Blocked
+    assert.equal(isSafeExternalHttpUrl('file:///etc/passwd'), false);
+    assert.equal(isSafeExternalHttpUrl('file:///C:/Windows/System32/calc.exe'), false);
+    assert.equal(isSafeExternalHttpUrl('irc://irc.libera.chat/room'), false);
+    assert.equal(isSafeExternalHttpUrl('ircs://irc.libera.chat/room'), false);
+    assert.equal(isSafeExternalHttpUrl('xmpp:user@example.com'), false);
+    assert.equal(isSafeExternalHttpUrl('javascript:alert(1)'), false);
+    assert.equal(isSafeExternalHttpUrl('smb://192.168.1.1/share'), false);
+    assert.equal(isSafeExternalHttpUrl('data:text/html,<script>alert(1)</script>'), false);
+    assert.equal(isSafeExternalHttpUrl(''), false);
+    assert.equal(isSafeExternalHttpUrl(null), false);
+  });
+
+  it('isTrustedIpcSender and handleTrustedIpc enforce mainFrame identity and senderFrame.url', async () => {
+    const helpers = loadMainGuardHelpers();
+    const trustedUrl = 'file:///app/dist/index.html';
+    helpers.setActiveAppIndexUrl(trustedUrl);
+
+    const mainFrame = { url: `${trustedUrl}#/stars` };
+    const subframe = { url: 'gsm-plugin://demo-plugin/index.html' };
+    const untrustedMainFrame = { url: 'https://evil.example/' };
+    const webContents = { mainFrame };
+    helpers.setMainWindow({ isDestroyed: () => false, webContents });
+
+    assert.equal(helpers.isTrustedIpcSender({ sender: webContents, senderFrame: mainFrame }), true);
+    assert.equal(helpers.isTrustedIpcSender({ sender: webContents, senderFrame: subframe }), false);
+    assert.equal(helpers.isTrustedIpcSender({ sender: webContents, senderFrame: untrustedMainFrame }), false);
+    assert.equal(helpers.isTrustedIpcSender({ sender: {}, senderFrame: mainFrame }), false);
+
+    helpers.handleTrustedIpc('test:channel', () => 'ok');
+    const handler = helpers.registeredHandlers.get('test:channel');
+    assert.equal(handler({ sender: webContents, senderFrame: mainFrame }), 'ok');
+    assert.throws(
+      () => handler({ sender: webContents, senderFrame: untrustedMainFrame }),
+      /Unauthorized IPC sender/,
+    );
+  });
+
+  it('guards every ipcMain.handle and ipcMain.on in electron/main.js and validates plugins:runAction external URLs', () => {
+    // Only handleTrustedIpc itself and the 5 explicit isMainPluginFrame handlers may call ipcMain.handle directly.
+    const directHandleCalls = [...mainSource.matchAll(/ipcMain\.handle\(\s*(['"`])([^'"`]+)\1/g)].map((m) => m[2]);
+    assert.deepEqual(
+      directHandleCalls.sort(),
+      [
+        'plugins:configureWebSearch',
+        'plugins:getPage',
+        'plugins:getSearchEndpoint',
+        'plugins:requestPageCapability',
+        'plugins:searchWeb',
+      ],
+    );
+    assert.match(mainSource, /function isMainPluginFrame\(event\)\s*\{\s*return isTrustedIpcSender\(event\);\s*\}/);
+    assert.match(
+      mainSource,
+      /ipcMain\.on\('diagnostics:flush',\s*\(event,\s*payload\)\s*=>\s*\{\s*if\s*\(!isTrustedIpcSender\(event\)\)\s*return;/,
+    );
+    assert.match(
+      mainSource,
+      /if\s*\(operation\.success\s*&&\s*operation\.result\.type\s*===\s*'open-external'\)\s*\{\s*if\s*\(!isSafeExternalHttpUrl\(operation\.result\.url\)\)/,
+    );
+  });
+
+  it('electron/preload.js exposes window.electronAPI only for main frame on trusted app origin/URL', () => {
+    const preloadSource = fs.readFileSync(path.join(__dirname, 'preload.js'), 'utf8');
+
+    function runPreload({ isMainFrame, location, nodeEnv = 'production', platform = 'darwin' }) {
+      let exposedKey = null;
+      const sandbox = {
+        require(mod) {
+          if (mod === 'electron') {
+            return {
+              contextBridge: {
+                exposeInMainWorld(key) {
+                  exposedKey = key;
+                },
+              },
+              ipcRenderer: { invoke: () => {}, send: () => {}, on: () => {}, removeListener: () => {} },
+            };
+          }
+          throw new Error(`Unexpected require in sandboxed preload: ${mod}`);
+        },
+        process: {
+          isMainFrame,
+          platform,
+          env: { NODE_ENV: nodeEnv },
+        },
+        window: { location },
+        decodeURIComponent,
+        String,
+      };
+      vm.runInNewContext(preloadSource, sandbox);
+      return exposedKey;
+    }
+
+    // Trusted prod main frame (POSIX & Windows)
+    assert.equal(
+      runPreload({
+        isMainFrame: true,
+        location: { protocol: 'file:', hostname: '', pathname: '/app/dist/index.html' },
+      }),
+      'electronAPI',
+    );
+    assert.equal(
+      runPreload({
+        isMainFrame: true,
+        platform: 'win32',
+        location: { protocol: 'file:', hostname: '', pathname: '/C:/Program%20Files/App/dist/Index.html' },
+      }),
+      'electronAPI',
+    );
+
+    // Trusted dev main frame
+    assert.equal(
+      runPreload({
+        isMainFrame: true,
+        nodeEnv: 'development',
+        location: { protocol: 'http:', origin: 'http://localhost:5173', hostname: 'localhost', pathname: '/' },
+      }),
+      'electronAPI',
+    );
+
+    // Untrusted cases: subframe, remote origin, wrong file path, remote file host
+    assert.equal(
+      runPreload({
+        isMainFrame: false,
+        location: { protocol: 'file:', hostname: '', pathname: '/app/dist/index.html' },
+      }),
+      null,
+    );
+    assert.equal(
+      runPreload({
+        isMainFrame: true,
+        location: { protocol: 'https:', origin: 'https://evil.example', hostname: 'evil.example', pathname: '/dist/index.html' },
+      }),
+      null,
+    );
+    assert.equal(
+      runPreload({
+        isMainFrame: true,
+        location: { protocol: 'file:', hostname: 'evil.example', pathname: '/app/dist/index.html' },
+      }),
+      null,
+    );
+    assert.equal(
+      runPreload({
+        isMainFrame: true,
+        location: { protocol: 'file:', hostname: '', pathname: '/etc/passwd' },
+      }),
+      null,
+    );
+    assert.equal(
+      runPreload({
+        isMainFrame: true,
+        nodeEnv: 'development',
+        location: { protocol: 'http:', origin: 'http://evil.example:5173', hostname: 'evil.example', pathname: '/' },
+      }),
+      null,
+    );
+  });
 });

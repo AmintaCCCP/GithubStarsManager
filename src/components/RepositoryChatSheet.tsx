@@ -6,6 +6,7 @@ import type { Repository } from '../types';
 import type { RepositoryChatMessage, RepositoryChatSession, ToolEvidence } from '../types/repositoryChat';
 import { useAppStore } from '../store/useAppStore';
 import { useDialog } from '../hooks/useDialog';
+import { NAVIGATE_SETTINGS_TAB_EVENT, PENDING_SETTINGS_TAB_KEY } from '../hooks/useWebHashRouting';
 import { safeWriteText } from '../utils/clipboardUtils';
 import { useRepositoryChatSessions } from '../features/repository-chat/hooks/useRepositoryChatSessions';
 import { useRepositoryChat } from '../features/repository-chat/hooks/useRepositoryChat';
@@ -114,6 +115,7 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
     unavailableReason,
     isSending,
     error: chatError,
+    errorKind: chatErrorKind,
     toolEvents,
     evidenceById,
     feedbackById,
@@ -263,16 +265,19 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
     }
   }, [activeSession?.id, deleteSession, finalizeDeletedSession, isSending, restoreSession, sessions, t, toastUndo]);
 
-  const navigateToAiSettings = () => {
+  const navigateToSettingsTab = useCallback((tab: 'ai' | 'general') => {
     try {
-      sessionStorage.setItem('gsm:pending-settings-tab', 'ai');
+      sessionStorage.setItem(PENDING_SETTINGS_TAB_KEY, tab);
     } catch {
       // Ignore storage restrictions and still attempt view + event navigation.
     }
     setSettingsReturnView?.('repositories');
     setCurrentView('settings');
-    window.dispatchEvent(new CustomEvent('gsm:navigate-to-settings-tab', { detail: { tab: 'ai' } }));
-  };
+    window.dispatchEvent(new CustomEvent(NAVIGATE_SETTINGS_TAB_EVENT, { detail: { tab } }));
+  }, [setCurrentView, setSettingsReturnView]);
+
+  const navigateToAiSettings = () => navigateToSettingsTab('ai');
+  const navigateToGeneralSettings = () => navigateToSettingsTab('general');
 
   const handleCopyAnswer = async (message: RepositoryChatMessage) => {
     const loadedEvidence = await loadEvidence(message.evidenceIds).catch(() => null);
@@ -334,9 +339,9 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
     message.role === 'assistant'
     && message.status !== 'streaming'
     && message.status !== 'error'
-    && message.status !== 'aborted'
-    && message.content.length > 0
+    && message.content.trim().length > 0
     && message.content.trim() !== t('repositoryChatService.no-verified-summary')
+    && !(message.status === 'aborted' && message.content.trim() === t('useRepositoryChat.generation-stopped'))
   ), [t]);
 
   return (
@@ -372,6 +377,8 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
             session={activeSession}
             fullscreen={fullscreen}
             historyOpen={showHistory}
+            isSending={isSending}
+            isLoading={isLoading}
             onBack={onBack}
             onNew={startNewConversation}
             onToggleHistory={() => setShowHistory((previous) => !previous)}
@@ -447,6 +454,8 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
                     isSending={isSending}
                     canRegenerate={Boolean(lastMessage && lastMessage.role === 'assistant' && lastMessage === messages[messages.length - 1])}
                     errorMessage={chatError}
+                    errorKind={chatErrorKind ?? null}
+                    onUpdateGitHubToken={navigateToGeneralSettings}
                     isAnswerCopyable={isCopyable}
                     onCopy={(message) => {
                       void handleCopyAnswer(message);

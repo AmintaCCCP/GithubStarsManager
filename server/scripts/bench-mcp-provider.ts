@@ -83,6 +83,10 @@ function seedDatabase(rowCount: number): Database.Database {
     )`
   );
 
+  const now = Date.now();
+  const recentIso = new Date(now - 30 * 86_400_000).toISOString();
+  const staleIso = new Date(now - 500 * 86_400_000).toISOString();
+
   const seedTx = db.transaction(() => {
     for (let i = 1; i <= rowCount; i += 1) {
       const lang = LANGUAGES[i % LANGUAGES.length];
@@ -90,6 +94,7 @@ function seedDatabase(rowCount: number): Database.Database {
       const license = LICENSES[i % LICENSES.length];
       const analyzed = i % 5 !== 0;
       const failed = analyzed && i % 20 === 0 ? 1 : 0;
+      const activityIso = i % 3 === 0 ? staleIso : recentIso;
       insertRepo.run({
         id: i,
         name: `repo-${i}`,
@@ -99,8 +104,8 @@ function seedDatabase(rowCount: number): Database.Database {
         stargazers_count: (i * 37) % 25000,
         language: lang,
         created_at: '2024-01-15T00:00:00.000Z',
-        updated_at: '2026-02-01T00:00:00.000Z',
-        pushed_at: '2026-02-10T00:00:00.000Z',
+        updated_at: activityIso,
+        pushed_at: activityIso,
         starred_at: '2026-02-12T00:00:00.000Z',
         owner_login: 'acme',
         owner_avatar_url: 'https://avatars.githubusercontent.com/u/1?v=4',
@@ -199,6 +204,26 @@ function runSuite(rowCount: number) {
     limit: 20,
     offset: 0,
   };
+  const keywordSearchFilters: McpSearchFilters = {
+    query: 'sqlite vector',
+    limit: 20,
+    offset: 0,
+  };
+  const licenseHealthFilters: McpSearchFilters = {
+    licenses: ['MIT', 'Apache-2.0'],
+    healthHasLicense: true,
+    healthRecentActivity: true,
+    limit: 20,
+    offset: 0,
+  };
+  const combinedQueryLicenseHealthFilters: McpSearchFilters = {
+    query: 'mcp tooling',
+    licenses: ['MIT'],
+    healthRecentActivity: true,
+    minStars: 2000,
+    limit: 20,
+    offset: 0,
+  };
 
   try {
     if (rowCount === 5_000) {
@@ -210,8 +235,16 @@ function runSuite(rowCount: number) {
 
     runWithDbInstance(db, () => {
       const structuredCheck = searchRepos(searchFilters);
-      if (structuredCheck.total === 0) {
-        throw new Error('Structured search benchmark matched 0 rows; check seed/filter alignment');
+      const keywordCheck = searchRepos(keywordSearchFilters);
+      const licenseHealthCheck = searchRepos(licenseHealthFilters);
+      const combinedCheck = searchRepos(combinedQueryLicenseHealthFilters);
+      if (
+        structuredCheck.total === 0 ||
+        keywordCheck.total === 0 ||
+        licenseHealthCheck.total === 0 ||
+        combinedCheck.total === 0
+      ) {
+        throw new Error('Search benchmark matched 0 rows; check seed/filter alignment');
       }
 
       const rows = [
@@ -260,6 +293,21 @@ function runSuite(rowCount: number) {
           op: `searchRepos() structured (${structuredCheck.total})`,
           baseline: measure(() => baselineSearchRepos(searchFilters), iterations),
           postFix: measure(() => searchRepos(searchFilters), iterations),
+        },
+        {
+          op: `searchRepos() query (${keywordCheck.total})`,
+          baseline: measure(() => baselineSearchRepos(keywordSearchFilters), iterations),
+          postFix: measure(() => searchRepos(keywordSearchFilters), iterations),
+        },
+        {
+          op: `searchRepos() license+health (${licenseHealthCheck.total})`,
+          baseline: measure(() => baselineSearchRepos(licenseHealthFilters), iterations),
+          postFix: measure(() => searchRepos(licenseHealthFilters), iterations),
+        },
+        {
+          op: `searchRepos() query+lic+hlth (${combinedCheck.total})`,
+          baseline: measure(() => baselineSearchRepos(combinedQueryLicenseHealthFilters), iterations),
+          postFix: measure(() => searchRepos(combinedQueryLicenseHealthFilters), iterations),
         },
       ];
 

@@ -1,15 +1,19 @@
+import http from 'node:http';
 import Database from 'better-sqlite3';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { initializeSchema } from '../../src/db/schema.js';
 import { projectRepoForAgent, searchRepositories } from '../../src/mcp/repoSearch.js';
 
-const { getDbMock } = vi.hoisted(() => ({ getDbMock: vi.fn() }));
+const { getDbMock, loggerWarnMock } = vi.hoisted(() => ({
+  getDbMock: vi.fn(),
+  loggerWarnMock: vi.fn(),
+}));
 
 vi.mock('../../src/db/connection.js', () => ({ getDb: getDbMock }));
 vi.mock('../../src/services/crypto.js', () => ({ decrypt: (value: string) => value }));
 vi.mock('../../src/config.js', () => ({ config: { encryptionKey: 'test-key' } }));
 vi.mock('../../src/services/logger.js', () => ({
-  logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
+  logger: { warn: loggerWarnMock, error: vi.fn(), info: vi.fn() },
 }));
 
 const provider = await import('../../src/mcp/provider.js');
@@ -58,6 +62,7 @@ function configureDb(options: {
   repos?: Record<string, unknown>[];
   releases?: Record<string, unknown>[];
   vectorEnabled?: boolean;
+  embeddingConfig?: Record<string, unknown>;
 } = {}) {
   const repos = options.repos ?? [repoRow()];
   const releases = options.releases ?? [];
@@ -73,6 +78,7 @@ function configureDb(options: {
     model: 'bge-m3',
     api_key_encrypted: '',
     base_url: 'http://127.0.0.1:11434',
+    ...options.embeddingConfig,
   };
 
   getDbMock.mockReturnValue({
@@ -966,15 +972,40 @@ describe('MCP provider SQLite query pushdown', () => {
       expect(structured.count).toBeLessThanOrEqual(3);
       expect(structured.total).toBeGreaterThan(structured.count);
 
-      // 3) Non-SQL filters fall back to single-query + in-memory searchRepositories with exact parity
-      const fallbackCases = [
+      // 3) Pushed-down filters (SQL-safe query, licenses, health) use the 2-query SQL fast path with bounded rows read
+      const pushedFastPathCases = [
         { query: 'repo-1', limit: 5 },
-        { tags: ['vector'], limit: 5 },
-        { platforms: ['macos'], limit: 5 },
         { licenses: ['MIT'], limit: 5 },
         { healthArchived: false, limit: 5 },
+        { healthArchived: true, limit: 5 },
         { healthRecentActivity: true, limit: 5 },
+        { healthRecentActivity: false, limit: 5 },
         { healthHasLicense: true, limit: 5 },
+        { healthHasLicense: false, limit: 5 },
+      ];
+      for (const filters of pushedFastPathCases) {
+        resetQueries();
+        const result = provider.searchRepos(filters);
+        expect(queries).toHaveLength(2);
+        expect(queries[0]).toMatch(/SELECT COUNT\(\*\) AS total FROM repositories WHERE/i);
+        expect(queries[1]).toMatch(/ORDER BY .* LIMIT \? OFFSET \?/i);
+        expect(getRowsRead()).toBeLessThanOrEqual(5);
+        const baselineRaw = searchRepositories(allRepos, filters);
+        const baseline = {
+          total: baselineRaw.total,
+          count: baselineRaw.items.length,
+          offset: 0,
+          limit: 5,
+          items: baselineRaw.items.map((r) => projectRepoForAgent(r)),
+        };
+        expect(JSON.stringify(result)).toBe(JSON.stringify(baseline));
+      }
+
+      // 4) Non-SQL filters (tags, platforms, non-ASCII cased query) fall back to single-query + in-memory searchRepositories
+      const fallbackCases = [
+        { tags: ['vector'], limit: 5 },
+        { platforms: ['macos'], limit: 5 },
+        { query: 'Café', limit: 5 },
       ];
       for (const filters of fallbackCases) {
         resetQueries();
@@ -992,7 +1023,7 @@ describe('MCP provider SQLite query pushdown', () => {
         expect(JSON.stringify(result)).toBe(JSON.stringify(baseline));
       }
 
-      // 4) Fractional limit/offset are truncated before SQL binding and match the fallback path
+      // 5) Fractional limit/offset are truncated before SQL binding and match the fallback path
       expect(provider.searchRepos({ limit: 2.9, offset: 1.9 })).toEqual(
         provider.searchRepos({ limit: 2, offset: 1 })
       );
@@ -1001,6 +1032,416 @@ describe('MCP provider SQLite query pushdown', () => {
       );
     } finally {
       db.close();
+    }
+  });
+
+  it('maintains byte-for-byte parity for license sentinels, timestamps, malformed JSON, special chars, and non-ASCII fallback', () => {
+    const { db, trackedDb, queries, getRowsRead, resetQueries } = createTrackedSqliteDb();
+    try {
+      const now = Date.now();
+      const recentIso = new Date(now - 30 * 86_400_000).toISOString();
+      const staleIso = new Date(now - 400 * 86_400_000).toISOString();
+
+      insertRepo(db, {
+        id: 1,
+        name: 'percent_100%[ok]',
+        full_name: 'acme/percent_100%[ok]',
+        description: `Special chars "quoted" and 'single' [brackets] 100%_match`,
+        license: '  MIT \t\n',
+        pushed_at: recentIso,
+        updated_at: staleIso,
+        topics: JSON.stringify(['sqlite-fast', '中文标签']),
+        ai_tags: JSON.stringify(['vector']),
+        ai_platforms: JSON.stringify(['linux']),
+        custom_tags: JSON.stringify(['starred-core']),
+      });
+      insertRepo(db, {
+        id: 2,
+        name: 'sentinel-other',
+        full_name: 'acme/sentinel-other',
+        description: 'Has whitespace-padded sentinel license and malformed JSON arrays',
+        license: '  Other \r\n',
+        pushed_at: 'not-a-valid-date',
+        updated_at: recentIso,
+        topics: '{malformed-json',
+        ai_tags: '{"not":"an-array"}',
+        ai_platforms: 'null',
+        custom_tags: '42',
+      });
+      insertRepo(db, {
+        id: 3,
+        name: 'sentinel-no-license',
+        full_name: 'acme/sentinel-no-license',
+        description: 'Stale repo with no-license sentinel and CAFÉ notes',
+        license: ' no-license ',
+        pushed_at: staleIso,
+        updated_at: staleIso,
+        topics: JSON.stringify(['legacy']),
+        ai_tags: JSON.stringify([]),
+        ai_platforms: JSON.stringify(['macos']),
+        custom_tags: JSON.stringify([]),
+      });
+      insertRepo(db, {
+        id: 4,
+        name: 'null-timestamps',
+        full_name: 'acme/null-timestamps',
+        description: 'Repo with null/empty timestamps and Über / Straße text',
+        license: 'None',
+        pushed_at: null,
+        updated_at: '',
+        topics: JSON.stringify(['unicode-case']),
+        ai_tags: JSON.stringify(['ÜBER']),
+        ai_platforms: JSON.stringify(['windows']),
+        custom_tags: JSON.stringify([]),
+      });
+      insertRepo(db, {
+        id: 5,
+        name: 'apache-repo',
+        full_name: 'acme/apache-repo',
+        description: 'Recent repo via updated_at with Apache-2.0',
+        custom_description: '中文描述搜索测试',
+        license: '\tApache-2.0 ',
+        pushed_at: '',
+        updated_at: recentIso,
+        topics: JSON.stringify(['http']),
+        ai_tags: JSON.stringify(['backend']),
+        ai_platforms: JSON.stringify(['docker']),
+        custom_tags: JSON.stringify(['prod']),
+      });
+      getDbMock.mockReturnValue(trackedDb);
+
+      const allRepos = provider.loadAllRepositories();
+
+      const sqlFastPathCases = [
+        // License normalization & sentinels
+        { licenses: ['MIT'] },
+        { licenses: ['Apache-2.0'] },
+        { licenses: ['__NO_LICENSE__'] },
+        { licenses: ['MIT', '__NO_LICENSE__'] },
+        { healthHasLicense: true },
+        { healthHasLicense: false },
+        // healthArchived always 0 rows on fast path
+        { healthArchived: true },
+        { healthArchived: false },
+        // healthRecentActivity (pushed_at, invalid pushed_at -> updated_at fallback, stale, null/empty)
+        { healthRecentActivity: true },
+        { healthRecentActivity: false },
+        // SQLite LIKE-special characters and quotes (handled safely via INSTR)
+        { query: '100%_' },
+        { query: '[ok]' },
+        { query: `"quoted" 'single'` },
+        { query: '[brackets]' },
+        // JSON array column search + malformed JSON resilience
+        { query: 'sqlite-fast' },
+        { query: 'starred-core' },
+        { query: 'docker' },
+        { query: 'malformed-json' },
+        // Normalized license searchable via query
+        { query: '__no_license__' },
+        { query: 'apache-2.0' },
+        // Uncased Unicode (CJK) stays on SQL fast path
+        { query: '中文描述' },
+        { query: '中文标签' },
+        // Combined query + license + health
+        { query: 'recent apache-2.0', licenses: ['Apache-2.0'], healthRecentActivity: true, healthHasLicense: true },
+      ];
+
+      for (const filters of sqlFastPathCases) {
+        resetQueries();
+        const pushed = provider.searchRepos({ ...filters, limit: 10, offset: 0 });
+        expect(queries).toHaveLength(2);
+        expect(queries[0]).toMatch(/SELECT COUNT\(\*\) AS total FROM repositories WHERE/i);
+        expect(queries[1]).toMatch(/ORDER BY .* LIMIT \? OFFSET \?/i);
+        expect(getRowsRead()).toBeLessThanOrEqual(10);
+
+        const baselineRaw = searchRepositories(allRepos, { ...filters, limit: 10, offset: 0 });
+        const baseline = {
+          total: baselineRaw.total,
+          count: baselineRaw.items.length,
+          offset: 0,
+          limit: 10,
+          items: baselineRaw.items.map((r) => projectRepoForAgent(r)),
+        };
+        expect(JSON.stringify(pushed)).toBe(JSON.stringify(baseline));
+      }
+
+      // Non-ASCII cased queries must fall back to in-memory performBasicTextSearch for exact Unicode folding
+      const unicodeFallbackCases = [
+        { query: 'café' },
+        { query: 'CAFÉ' },
+        { query: 'über' },
+        { query: 'straße' },
+        { query: 'café stale' },
+      ];
+
+      for (const filters of unicodeFallbackCases) {
+        resetQueries();
+        const result = provider.searchRepos({ ...filters, limit: 10, offset: 0 });
+        expect(queries).toHaveLength(1);
+        expect(queries[0]).not.toMatch(/OFFSET/i);
+
+        const baselineRaw = searchRepositories(allRepos, { ...filters, limit: 10, offset: 0 });
+        const baseline = {
+          total: baselineRaw.total,
+          count: baselineRaw.items.length,
+          offset: 0,
+          limit: 10,
+          items: baselineRaw.items.map((r) => projectRepoForAgent(r)),
+        };
+        expect(result.total).toBeGreaterThan(0);
+        expect(JSON.stringify(result)).toBe(JSON.stringify(baseline));
+      }
+    } finally {
+      db.close();
+    }
+  });
+
+  it('matches Unicode ASCII-folding edge cases (U+0130, U+212A) and ECMAScript whitespace license trimming', () => {
+    const { db, trackedDb, queries, resetQueries } = createTrackedSqliteDb();
+    try {
+      const noIorKDefaults = {
+        language: 'Rust',
+        ai_summary: 'map tool',
+        ai_tags: JSON.stringify(['core']),
+        ai_platforms: JSON.stringify(['macos']),
+        custom_description: null,
+        custom_tags: JSON.stringify([]),
+        custom_category: 'tools',
+        topics: JSON.stringify([]),
+      };
+      insertRepo(db, {
+        ...noIorKDefaults,
+        id: 1,
+        name: 'tr-map',
+        full_name: 'acme/tr-map',
+        description: 'İstanbul map',
+        license: '\u00a0MPL-2.0\u00a0',
+        topics: JSON.stringify(['café']),
+      });
+      insertRepo(db, {
+        ...noIorKDefaults,
+        id: 2,
+        name: 'tr-tag',
+        full_name: 'acme/tr-tag',
+        description: 'tag only',
+        license: '\u00a0Other\u00a0',
+        topics: JSON.stringify(['İzmr']),
+      });
+      insertRepo(db, {
+        ...noIorKDefaults,
+        id: 3,
+        name: 'temp-desc',
+        full_name: 'acme/temp-desc',
+        description: '\u212aevn CAFÉ notes',
+        license: '\ufeffMIT',
+        topics: JSON.stringify(['heat']),
+      });
+      insertRepo(db, {
+        ...noIorKDefaults,
+        id: 4,
+        name: 'temp-tag',
+        full_name: 'acme/temp-tag',
+        description: 'tag only',
+        license: '\u3000',
+        topics: JSON.stringify(['\u212aelvn']),
+      });
+      insertRepo(db, {
+        ...noIorKDefaults,
+        id: 5,
+        name: 'nbsp-mit',
+        full_name: 'acme/nbsp-mit',
+        description: 'nbsp license',
+        license: '\u00a0MIT\u00a0',
+        topics: JSON.stringify([]),
+      });
+      getDbMock.mockReturnValue(trackedDb);
+      const allRepos = provider.loadAllRepositories();
+
+      const fastPathCases = [
+        // U+0130 ('İ') -> 'i\u0307' (both text and JSON array columns) and U+212A ('K') -> 'k'
+        { query: 'i' },
+        { query: 'i\u0307stanbul' },
+        { query: 'i\u0307zmr' },
+        { query: '\u0307' },
+        { query: 'k' },
+        { query: 'kevn' },
+        { query: 'kelvn' },
+        // ECMAScript whitespace trimming for licenses
+        { licenses: ['MIT'] },
+        { licenses: ['__NO_LICENSE__'] },
+        { healthHasLicense: true },
+        { healthHasLicense: false },
+      ];
+
+      for (const filters of fastPathCases) {
+        resetQueries();
+        const pushed = provider.searchRepos({ ...filters, limit: 10, offset: 0 });
+        expect(queries).toHaveLength(2);
+        const baselineRaw = searchRepositories(allRepos, { ...filters, limit: 10, offset: 0 });
+        const baseline = {
+          total: baselineRaw.total,
+          count: baselineRaw.items.length,
+          offset: 0,
+          limit: 10,
+          items: baselineRaw.items.map((r) => projectRepoForAgent(r)),
+        };
+        expect(pushed.total).toBeGreaterThan(0);
+        expect(JSON.stringify(pushed)).toBe(JSON.stringify(baseline));
+      }
+
+      // Specific match assertions proving neither row is masked by accidental ASCII 'i'/'k'
+      expect(provider.searchRepos({ query: 'i\u0307stanbul', limit: 10, offset: 0 }).items.map((r) => r.id)).toEqual([1]);
+      expect(provider.searchRepos({ query: 'i\u0307zmr', limit: 10, offset: 0 }).items.map((r) => r.id)).toEqual([2]);
+      expect(provider.searchRepos({ query: '\u0307', limit: 10, offset: 0 }).items.map((r) => r.id)).toEqual([1, 2]);
+      expect(provider.searchRepos({ query: 'kevn', limit: 10, offset: 0 }).items.map((r) => r.id)).toEqual([3]);
+      expect(provider.searchRepos({ query: 'kelvn', limit: 10, offset: 0 }).items.map((r) => r.id)).toEqual([4]);
+      expect(provider.searchRepos({ licenses: ['MIT'], limit: 10, offset: 0 }).items.map((r) => r.id)).toEqual([5, 3]);
+      expect(provider.searchRepos({ licenses: ['__NO_LICENSE__'], limit: 10, offset: 0 }).items.map((r) => r.id)).toEqual([4, 2]);
+
+      // Mixed non-ASCII token + ASCII token matching U+0130 / U+212A via fallback path
+      const mixedFallbackCases = [
+        { query: 'café i', expectedIds: [3, 1] },
+        { query: 'café k', expectedIds: [3] },
+        { query: 'café kevn', expectedIds: [3] },
+      ];
+      for (const { expectedIds, ...filters } of mixedFallbackCases) {
+        resetQueries();
+        const result = provider.searchRepos({ ...filters, limit: 10, offset: 0 });
+        expect(queries).toHaveLength(1);
+        const baselineRaw = searchRepositories(allRepos, { ...filters, limit: 10, offset: 0 });
+        const baseline = {
+          total: baselineRaw.total,
+          count: baselineRaw.items.length,
+          offset: 0,
+          limit: 10,
+          items: baselineRaw.items.map((r) => projectRepoForAgent(r)),
+        };
+        expect(result.items.map((r) => r.id)).toEqual(expectedIds);
+        expect(JSON.stringify(result)).toBe(JSON.stringify(baseline));
+      }
+    } finally {
+      db.close();
+    }
+  });
+});
+
+async function listenStub(
+  handler: http.RequestListener
+): Promise<{ server: http.Server; port: number }> {
+  const server = http.createServer(handler);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+  const address = server.address();
+  if (!address || typeof address === 'string') {
+    throw new Error('Failed to resolve stub server port');
+  }
+  return { server, port: address.port };
+}
+
+describe('MCP provider Gemini key header and error redaction', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    loggerWarnMock.mockClear();
+  });
+
+  it('sends Gemini API key in x-goog-api-key header and never leaks it in MCP errors or logs', async () => {
+    const canaryKey = 'test-gemini-canary-key-98765';
+    const capturedRequests: Array<{ url: string; headers: http.IncomingHttpHeaders }> = [];
+    let callCount = 0;
+
+    const stub = await listenStub((req, res) => {
+      callCount += 1;
+      capturedRequests.push({ url: req.url || '', headers: req.headers });
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      const message =
+        callCount === 1
+          ? 'Invalid argument'
+          : `Invalid argument echoing ${canaryKey}`;
+      res.end(JSON.stringify({ error: { code: 400, message } }));
+    });
+
+    try {
+      configureDb({
+        embeddingConfig: {
+          api_type: 'gemini',
+          model: 'text-embedding-004',
+          api_key_encrypted: canaryKey,
+          base_url: `http://127.0.0.1:${stub.port}`,
+        },
+      });
+
+      const searchResult = await provider.vectorSearch('test query');
+      expect(searchResult.available).toBe(false);
+      if (searchResult.available) throw new Error('Expected unavailable vector search result');
+      expect(searchResult.reason).toContain('embedding_failed');
+      expect(searchResult.reason).toContain('400');
+      expect(JSON.stringify(searchResult)).not.toContain(canaryKey);
+
+      const similarResult = await provider.findSimilarRepositories('acme/alpha');
+      expect('available' in similarResult && similarResult.available).toBe(false);
+      if (!('available' in similarResult) || similarResult.available) {
+        throw new Error('Expected unavailable similar repositories result');
+      }
+      expect(similarResult.reason).toContain('embedding_failed');
+      expect(similarResult.reason).toContain('400');
+      expect(JSON.stringify(similarResult)).not.toContain(canaryKey);
+
+      expect(capturedRequests).toHaveLength(2);
+      for (const req of capturedRequests) {
+        const parsed = new URL(req.url, `http://127.0.0.1:${stub.port}`);
+        expect(parsed.pathname).toBe('/v1beta/models/text-embedding-004:batchEmbedContents');
+        expect(parsed.searchParams.has('key')).toBe(false);
+        expect(req.headers['x-goog-api-key']).toBe(canaryKey);
+      }
+
+      expect(loggerWarnMock).toHaveBeenCalledTimes(2);
+      expect(JSON.stringify(loggerWarnMock.mock.calls)).not.toContain(canaryKey);
+    } finally {
+      await new Promise<void>((resolve) => stub.server.close(() => resolve()));
+    }
+  });
+
+  it('redacts custom base_url query params and echoed upstream secrets in embedding errors', async () => {
+    const proxySecret = 'test-proxy-secret-12345';
+    const bearerSecret = 'test-bearer-secret-67890';
+    const upstreamSecret = 'test-upstream-secret-54321';
+
+    const stub = await listenStub((_req, res) => {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(
+        JSON.stringify({
+          error: `Rejected Bearer ${bearerSecret} for https://upstream.example/embed?key=${upstreamSecret}`,
+        })
+      );
+    });
+
+    try {
+      configureDb({
+        embeddingConfig: {
+          api_type: 'openai-compatible',
+          model: 'text-embedding-3-small',
+          api_key_encrypted: bearerSecret,
+          base_url: `http://127.0.0.1:${stub.port}/v1/embeddings?api_key=${proxySecret}`,
+        },
+      });
+
+      const result = await provider.vectorSearch('test query');
+      expect(result.available).toBe(false);
+      if (result.available) throw new Error('Expected unavailable vector search result');
+      expect(result.reason).toContain('embedding_failed');
+      expect(result.reason).toContain('400');
+
+      const serialized = JSON.stringify(result);
+      expect(serialized).not.toContain(proxySecret);
+      expect(serialized).not.toContain(bearerSecret);
+      expect(serialized).not.toContain(upstreamSecret);
+
+      const serializedLogs = JSON.stringify(loggerWarnMock.mock.calls);
+      expect(serializedLogs).not.toContain(proxySecret);
+      expect(serializedLogs).not.toContain(bearerSecret);
+      expect(serializedLogs).not.toContain(upstreamSecret);
+    } finally {
+      await new Promise<void>((resolve) => stub.server.close(() => resolve()));
     }
   });
 });

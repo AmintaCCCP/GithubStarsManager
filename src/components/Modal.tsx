@@ -202,7 +202,8 @@ export const Modal: React.FC<ModalProps> = ({
         aria-describedby={undefined}
         fullscreen={fullscreen}
         className={cn(
-          scrollable && 'flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0',
+          scrollable && 'flex flex-col gap-0 overflow-hidden p-0',
+          scrollable && !fullscreen && 'max-h-[85vh]',
           !fullscreen && maxWidth,
           dialogClassName,
         )}

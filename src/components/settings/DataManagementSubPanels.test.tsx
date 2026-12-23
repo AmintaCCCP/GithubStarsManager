@@ -69,24 +69,18 @@ vi.mock('./IncludeKeysToggle', () => ({
 describe('DataManagementPanel modular sub-panels', () => {
   const t = makeT('en', 'app');
 
-  it('renders Backup & Export by default and switches between Cache Cleanup, Feed & Storage, and Destructive Reset', async () => {
+  it('renders Cache Cleanup, Feed & Storage, and Destructive Reset stacked without nested tabs', async () => {
     const user = userEvent.setup();
     render(<DataManagementPanel t={t} />);
 
-    // Default sub-panel: Backup & Export
-    expect(screen.getByText('Data Export & Import')).toBeTruthy();
-    expect(screen.queryByText('Danger Zone')).toBeNull();
+    // No nested 3rd-level TabsList; Backup & Export lives in BackupPanel
+    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(screen.queryByText('Data Export & Import')).toBeNull();
 
-    // Switch to Cache Cleanup
-    await user.click(screen.getByRole('tab', { name: /Cache Cleanup/i }));
+    // All stacked storage & cleanup sub-panels are visible
+    expect(screen.getByText('Data Overview')).toBeTruthy();
     expect(screen.getByText('Outdated Release Records')).toBeTruthy();
-
-    // Switch to Feed & Storage
-    await user.click(screen.getByRole('tab', { name: /Feed & Storage/i }));
     expect(screen.getByText('Selective Data Deletion')).toBeTruthy();
-
-    // Switch to Destructive Reset
-    await user.click(screen.getByRole('tab', { name: /Destructive Reset/i }));
     expect(screen.getByText('Danger Zone')).toBeTruthy();
 
     const deleteAllButton = screen.getByRole('button', { name: /Delete All Data/i });
@@ -94,10 +88,57 @@ describe('DataManagementPanel modular sub-panels', () => {
     expect(mocks.openConfirmation).toHaveBeenCalledWith('all');
   });
 
-  it('respects controlled activeSubSection prop for deep-linking from settings search', () => {
-    render(<DataManagementPanel t={t} activeSubSection="cache" />);
+  it('does not scroll when activeSubSection is omitted', () => {
+    const scrollIntoViewMock = vi.fn();
+    const originalDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      writable: true,
+      value: scrollIntoViewMock,
+    });
 
-    expect(screen.getByText('Outdated Release Records')).toBeTruthy();
-    expect(screen.queryByText('Data Export & Import')).toBeNull();
+    try {
+      render(<DataManagementPanel t={t} />);
+
+      expect(screen.getByText('Data Overview')).toBeTruthy();
+      expect(scrollIntoViewMock).not.toHaveBeenCalled();
+    } finally {
+      if (originalDescriptor) {
+        Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', originalDescriptor);
+      } else {
+        delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+      }
+    }
+  });
+
+  it('scrolls the targeted storage section into view and clears activeSubSection when provided', () => {
+    const scrollIntoViewMock = vi.fn();
+    const onSubSectionChange = vi.fn();
+    const originalDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      writable: true,
+      value: scrollIntoViewMock,
+    });
+
+    try {
+      render(
+        <DataManagementPanel
+          t={t}
+          activeSubSection="cache"
+          onSubSectionChange={onSubSectionChange}
+        />,
+      );
+
+      expect(screen.getByText('Outdated Release Records')).toBeTruthy();
+      expect(scrollIntoViewMock).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+      expect(onSubSectionChange).toHaveBeenCalledWith(undefined);
+    } finally {
+      if (originalDescriptor) {
+        Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', originalDescriptor);
+      } else {
+        delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+      }
+    }
   });
 });

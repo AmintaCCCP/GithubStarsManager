@@ -142,7 +142,11 @@
     "suggest-known-issues": "ما المشكلات المعروفة التي يجب الانتباه إليها؟",
     "suggest-recent-changes": "ما الذي تغير في أحدث إصدار؟",
     "undo": "تراجع",
-    "copy-question": "نسخ السؤال"
+    "copy-question": "نسخ السؤال",
+    "stopped": "متوقف",
+    "activity-stopped": "متوقف · {{files}} ملفات · {{thoughts}} خطوات تفكير · {{duration}}",
+    "stop-generation-first": "أوقف التوليد أولاً",
+    "update-token": "تحديث الرمز"
   },
   "citationBadge": {
     "open-source-path-linestart": "فتح المصدر {{path}}:{{lineStart}}",
@@ -156,7 +160,9 @@
     "configure-an-active-ai-service-first": "يرجى تهيئة خدمة ذكاء اصطناعي نشطة أولًا.",
     "new-conversation": "محادثة جديدة",
     "generation-stopped": "تم إيقاف التوليد.",
-    "answer-generation-failed-please-retry": "تعذّر توليد الإجابة. يرجى إعادة المحاولة."
+    "answer-generation-failed-please-retry": "تعذّر توليد الإجابة. يرجى إعادة المحاولة.",
+    "github-token-expired": "انتهت صلاحية رمز GitHub أو أنه غير صالح. حدّثه من الإعدادات العامة ثم أعد المحاولة.",
+    "github-rate-limit-exceeded": "تم بلوغ حد طلبات GitHub API أثناء قراءة ملفات المستودع. انتظر لحظة ثم أعد المحاولة."
   },
   "useRepositoryChatSessions": {
     "configure-a-github-token-before-starting-a-conve": "يرجى تهيئة رمز GitHub قبل بدء محادثة.",

@@ -80,7 +80,7 @@ describe('BackupPanel', () => {
     });
   });
 
-  it('shows a Configure WebDAV action button in the warning notice and disables IncludeKeysToggle when WebDAV is inactive', () => {
+  it('shows a Configure WebDAV action button in the warning notice and keeps the single IncludeKeysToggle enabled for local JSON export when WebDAV is inactive', () => {
     mocks.useBackupActions.mockReturnValue({
       activeConfig: undefined,
       isBackingUp: false,
@@ -98,8 +98,9 @@ describe('BackupPanel', () => {
     fireEvent.click(configureButton);
     expect(mocks.navigateToSettingsTab).toHaveBeenCalledWith('webdav');
 
-    const includeKeysSwitch = screen.getByRole('switch', { name: 'Include keys in backup/export' });
-    expect(includeKeysSwitch).toBeDisabled();
+    const includeKeysSwitches = screen.getAllByRole('switch', { name: 'Include keys in backup/export' });
+    expect(includeKeysSwitches).toHaveLength(1);
+    expect(includeKeysSwitches[0]).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Start Backup' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Start Restore' })).toBeDisabled();
   });

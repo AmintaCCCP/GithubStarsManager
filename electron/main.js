@@ -8,7 +8,86 @@ if (process.platform === 'win32') {
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
+const { pathToFileURL } = require('node:url');
 const isDev = process.env.NODE_ENV === 'development';
+const DEV_SERVER_URL = 'http://localhost:5173';
+const DEV_SERVER_ORIGIN = new URL(DEV_SERVER_URL).origin;
+const DEFAULT_PROD_INDEX_URL = pathToFileURL(path.resolve(__dirname, '../dist/index.html')).href;
+let activeAppIndexUrl = DEFAULT_PROD_INDEX_URL;
+
+function normalizeFilePathname(pathname, platform = process.platform) {
+  if (typeof pathname !== 'string' || !pathname) return null;
+  let decoded;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    return null;
+  }
+  const normalized = decoded.replace(/\\/g, '/');
+  return platform === 'win32' ? normalized.toLowerCase() : normalized;
+}
+
+function isTrustedAppUrl(rawUrl, options = {}) {
+  if (typeof rawUrl !== 'string' || !rawUrl) return false;
+  const devMode = options.isDev ?? isDev;
+  const devOrigin = options.devOrigin ?? DEV_SERVER_ORIGIN;
+  const trustedFileUrl = options.trustedFileUrl ?? activeAppIndexUrl;
+  const platform = options.platform ?? process.platform;
+
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return false;
+  }
+
+  if (devMode) {
+    return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && parsed.origin === devOrigin;
+  }
+
+  if (parsed.protocol !== 'file:' || parsed.hostname !== '') return false;
+
+  let expected;
+  try {
+    expected = new URL(trustedFileUrl);
+  } catch {
+    return false;
+  }
+  if (expected.protocol !== 'file:' || expected.hostname !== '') return false;
+
+  const actualPath = normalizeFilePathname(parsed.pathname, platform);
+  const expectedPath = normalizeFilePathname(expected.pathname, platform);
+  return actualPath !== null && expectedPath !== null && actualPath === expectedPath;
+}
+
+/** Allow http: and https: external URLs (including localhost and LAN HTTP services); reject non-HTTP(S) schemes. */
+function isSafeExternalHttpUrl(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return false;
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+  return Boolean(parsed.hostname);
+}
+
+function isTrustedIpcSender(event) {
+  if (!event || !mainWindow || mainWindow.isDestroyed()) return false;
+  if (event.sender !== mainWindow.webContents) return false;
+  if (event.senderFrame !== mainWindow.webContents.mainFrame) return false;
+  return isTrustedAppUrl(event.senderFrame?.url);
+}
+
+function handleTrustedIpc(channel, handler) {
+  ipcMain.handle(channel, (event, ...args) => {
+    if (!isTrustedIpcSender(event)) {
+      throw new Error(`Unauthorized IPC sender for ${channel}`);
+    }
+    return handler(event, ...args);
+  });
+}
 const { createMcpLocalServer } = require('./mcpLocalServer');
 const { readLocaleBundle } = require('./localeBundles');
 // 主进程出站请求的网络栈选择：npm undici@8 的 ProxyAgent（getFetchDispatcher）
@@ -216,6 +295,7 @@ function createWindow() {
       (validatedURL.includes('/dist/index.html') || validatedURL.endsWith('dist/index.html'));
     if (!fallbackAttempted && !alreadyOnFallback && fs.existsSync(fallbackPath)) {
       fallbackAttempted = true;
+      activeAppIndexUrl = pathToFileURL(path.resolve(fallbackPath)).href;
       console.log('Loading fallback page:', fallbackPath);
       mainWindow.loadFile(fallbackPath);
     }
@@ -281,7 +361,7 @@ function createWindow() {
   });
 
   if (isDev) {
-    mainWindow.loadURL('http://localhost:5173');
+    mainWindow.loadURL(DEV_SERVER_URL);
     mainWindow.webContents.openDevTools();
   } else {
     // 生产环境：尝试多个可能的路径
@@ -307,6 +387,7 @@ function createWindow() {
     }
 
     if (indexPath) {
+      activeAppIndexUrl = pathToFileURL(path.resolve(indexPath)).href;
       console.log('Loading application from:', indexPath);
       mainWindow.loadFile(indexPath).catch(error => {
         console.error('Failed to load file:', error);
@@ -415,12 +496,25 @@ function createWindow() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate));
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    if (isSafeExternalHttpUrl(url)) {
+      void shell.openExternal(url);
+    }
     return { action: 'deny' };
   });
 
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (!isTrustedAppUrl(url)) {
+      event.preventDefault();
+    }
+  });
+
   mainWindow.webContents.on('will-frame-navigate', (event) => {
-    if (event.isMainFrame) return;
+    if (event.isMainFrame) {
+      if (!isTrustedAppUrl(event.url)) {
+        event.preventDefault();
+      }
+      return;
+    }
     if (!event.url.startsWith(`${PAGE_SCHEME}://`)) {
       event.preventDefault();
       return;
@@ -497,7 +591,7 @@ function getFetchDispatcher() {
 }
 
 // X 推文频道：主进程代抓 x.com 未登录主页
-ipcMain.handle('x-fetch-timeline', async (_event, handle) => {
+handleTrustedIpc('x-fetch-timeline', async (_event, handle) => {
   if (typeof handle !== 'string' || !/^[A-Za-z0-9_]{1,15}$/.test(handle)) {
     return { success: false, error: 'invalid handle' };
   }
@@ -548,7 +642,7 @@ ipcMain.handle('x-fetch-timeline', async (_event, handle) => {
 
 // Telegram 频道：主进程代抓 t.me/s/<name> 公开网页预览（渲染进程受 CORS 限制；
 // net.fetch 走 Chromium 网络栈，自动跟随应用内已设置的代理）
-ipcMain.handle('telegram-fetch-channel', async (_event, channel, before) => {
+handleTrustedIpc('telegram-fetch-channel', async (_event, channel, before) => {
   if (typeof channel !== 'string' || !/^[A-Za-z0-9_]{3,64}$/.test(channel)) {
     return { success: false, error: 'invalid channel' };
   }
@@ -608,7 +702,7 @@ const WEBDAV_ALLOWED_METHODS = new Set([
   'GET', 'HEAD', 'PUT', 'POST', 'DELETE', 'OPTIONS',
   'PROPFIND', 'PROPPATCH', 'MKCOL', 'COPY', 'MOVE', 'LOCK', 'UNLOCK',
 ]);
-ipcMain.handle('webdav-request', async (_event, params) => {
+handleTrustedIpc('webdav-request', async (_event, params) => {
   const { url, method, headers, body, timeoutMs } = params ?? {};
   if (typeof url !== 'string') {
     return { success: false, error: 'invalid url' };
@@ -757,7 +851,7 @@ async function getXGuestToken(forceRefresh = false) {
   return xGuestToken;
 }
 
-ipcMain.handle('x-fetch-graphql', async (_event, url, auth) => {
+handleTrustedIpc('x-fetch-graphql', async (_event, url, auth) => {
   if (typeof url !== 'string' || !isAllowedXProxyUrl(url)) {
     return { success: false, error: 'invalid url' };
   }
@@ -849,7 +943,7 @@ ipcMain.handle('x-fetch-graphql', async (_event, url, auth) => {
   }
 });
 
-ipcMain.handle('x-auth:save', async (_event, auth, profileId) => {
+handleTrustedIpc('x-auth:save', async (_event, auth, profileId) => {
   if (auth === null || auth === undefined) {
     console.log('[x-auth:save] clearing (null payload)');
     return saveEncryptedXAuth({ fs, pathModule: path, userDataPath: app.getPath('userData'), safeStorage }, null, profileId);
@@ -880,25 +974,25 @@ ipcMain.handle('x-auth:save', async (_event, auth, profileId) => {
   return result;
 });
 
-ipcMain.handle('x-auth:get', async (_event, profileId) => {
+handleTrustedIpc('x-auth:get', async (_event, profileId) => {
   const result = loadEncryptedXAuth({ fs, pathModule: path, userDataPath: app.getPath('userData'), safeStorage }, profileId);
   console.log('[x-auth:get] result:', result ? 'found credentials' : 'no credentials on disk');
   return result;
 });
 
-ipcMain.handle('x-auth:clear', async (_event, profileId) => {
+handleTrustedIpc('x-auth:clear', async (_event, profileId) => {
   const result = clearEncryptedXAuth({ fs, pathModule: path, userDataPath: app.getPath('userData') }, profileId);
   console.log('[x-auth:clear] result:', result.success ? 'OK' : `FAIL: ${result.error}`);
   return result;
 });
 
-ipcMain.handle('set-proxy', async (event, config) => {
+handleTrustedIpc('set-proxy', async (event, config) => {
   saveProxyConfig(config);
   await applyProxy(config);
   return { success: true };
 });
 
-ipcMain.handle('test-proxy', async (event, config) => {
+handleTrustedIpc('test-proxy', async (event, config) => {
   const net = require('node:net');
   const connectToProxy = () => new Promise((resolve, reject) => {
     const socket = new net.Socket();
@@ -1222,31 +1316,31 @@ nativeTheme.on('updated', () => {
   if (iconPath) tray.setImage(nativeImage.createFromPath(iconPath));
 });
 
-ipcMain.handle('desktop:getPrefs', () => ({ ...desktopPrefs }));
+handleTrustedIpc('desktop:getPrefs', () => ({ ...desktopPrefs }));
 
-ipcMain.handle('desktop:setAutoLaunch', async (_e, enabled) =>
+handleTrustedIpc('desktop:setAutoLaunch', async (_e, enabled) =>
   setAutoLaunchWithRollback(!!enabled),
 );
 
-ipcMain.handle('desktop:setCloseToTray', (_e, enabled) => {
+handleTrustedIpc('desktop:setCloseToTray', (_e, enabled) => {
   const prefs = persistDesktopPrefs({ closeToTray: !!enabled });
   refreshTrayMenu();
   return { success: true, prefs: { ...prefs } };
 });
 
-ipcMain.handle('desktop:setMinimizeToTray', (_e, enabled) => {
+handleTrustedIpc('desktop:setMinimizeToTray', (_e, enabled) => {
   const prefs = persistDesktopPrefs({ minimizeToTray: !!enabled });
   refreshTrayMenu();
   return { success: true, prefs: { ...prefs } };
 });
 
-ipcMain.handle('desktop:setLanguage', (_e, language) => {
+handleTrustedIpc('desktop:setLanguage', (_e, language) => {
   const prefs = persistDesktopPrefs({ language: normalizeLanguage(language) });
   refreshTrayMenu();
   return { success: true, prefs: { ...prefs } };
 });
 
-ipcMain.handle('desktop:readLocaleBundle', (_e, language, tier) => {
+handleTrustedIpc('desktop:readLocaleBundle', (_e, language, tier) => {
   if (isDev) {
     return { success: false, error: 'Disabled in development mode' };
   }
@@ -1260,14 +1354,14 @@ ipcMain.handle('desktop:readLocaleBundle', (_e, language, tier) => {
   });
 });
 
-ipcMain.handle('desktop:show', () => {
+handleTrustedIpc('desktop:show', () => {
   restoreMainWindow();
   return { success: true };
 });
 
-ipcMain.handle('deep-link:consumePending', () => deepLinkCoordinator.consumePending());
+handleTrustedIpc('deep-link:consumePending', () => deepLinkCoordinator.consumePending());
 
-ipcMain.handle('deep-link:notifyResult', (_event, payload) => {
+handleTrustedIpc('deep-link:notifyResult', (_event, payload) => {
   try {
     const windowVisibleAndFocused = Boolean(
       mainWindow &&
@@ -1325,7 +1419,7 @@ function normalizeMcpHost() {
   return '127.0.0.1';
 }
 
-ipcMain.handle('mcp:setConfig', async (_e, config) => {
+handleTrustedIpc('mcp:setConfig', async (_e, config) => {
   const previousHost = mcpConfig.host;
   const previousPort = mcpConfig.port;
   mcpConfig = {
@@ -1344,12 +1438,12 @@ ipcMain.handle('mcp:setConfig', async (_e, config) => {
   return { success: true };
 });
 
-ipcMain.handle('mcp:pushSnapshot', async (_e, snapshot) => {
+handleTrustedIpc('mcp:pushSnapshot', async (_e, snapshot) => {
   mcpSnapshot = snapshot || null;
   return { success: true };
 });
 
-ipcMain.handle('mcp:start', async () => {
+handleTrustedIpc('mcp:start', async () => {
   try {
     return await mcpServer.start();
   } catch (err) {
@@ -1357,7 +1451,7 @@ ipcMain.handle('mcp:start', async () => {
   }
 });
 
-ipcMain.handle('mcp:stop', async () => mcpServer.stop());
+handleTrustedIpc('mcp:stop', async () => mcpServer.stop());
 
 // ── Trusted local plugin host (discovery, lifecycle, and restricted IPC) ──
 let pluginManager = null;
@@ -1432,8 +1526,8 @@ function getPluginMarketplace() {
   return pluginMarketplace;
 }
 
-ipcMain.handle('plugins:list', async () => getPluginManager().list());
-ipcMain.handle('plugins:installFromDirectory', async () => {
+handleTrustedIpc('plugins:list', async () => getPluginManager().list());
+handleTrustedIpc('plugins:installFromDirectory', async () => {
   const selection = await dialog.showOpenDialog(mainWindow, {
     title: 'Select plugin directory',
     properties: ['openDirectory'],
@@ -1441,18 +1535,24 @@ ipcMain.handle('plugins:installFromDirectory', async () => {
   if (selection.canceled || selection.filePaths.length !== 1) return { success: false, canceled: true };
   return getPluginManager().installFromDirectory(selection.filePaths[0]);
 });
-ipcMain.handle('plugins:enable', async (_event, pluginId, grantedPermissions) =>
+handleTrustedIpc('plugins:enable', async (_event, pluginId, grantedPermissions) =>
   getPluginManager().enable(pluginId, grantedPermissions)
 );
-ipcMain.handle('plugins:disable', async (_event, pluginId) =>
+handleTrustedIpc('plugins:disable', async (_event, pluginId) =>
   getPluginManager().disable(pluginId)
 );
-ipcMain.handle('plugins:uninstall', async (_event, pluginId, removePluginData) =>
+handleTrustedIpc('plugins:uninstall', async (_event, pluginId, removePluginData) =>
   getPluginManager().uninstall(pluginId, removePluginData)
 );
-ipcMain.handle('plugins:runAction', async (_event, request) => {
+handleTrustedIpc('plugins:runAction', async (_event, request) => {
   const operation = await getPluginManager().runAction(request);
   if (operation.success && operation.result.type === 'open-external') {
+    if (!isSafeExternalHttpUrl(operation.result.url)) {
+      return {
+        success: false,
+        error: { code: 'PLUGIN_EXTERNAL_URL_BLOCKED', message: 'Blocked unsafe external URL' },
+      };
+    }
     try {
       await shell.openExternal(operation.result.url);
     } catch {
@@ -1464,16 +1564,16 @@ ipcMain.handle('plugins:runAction', async (_event, request) => {
   }
   return operation;
 });
-ipcMain.handle('plugins:runProcessor', async (_event, request) =>
+handleTrustedIpc('plugins:runProcessor', async (_event, request) =>
   getPluginManager().runProcessor(request)
 );
-ipcMain.handle('plugins:pushSnapshot', async (_event, snapshot) =>
+handleTrustedIpc('plugins:pushSnapshot', async (_event, snapshot) =>
   getPluginManager().updateSnapshot(snapshot)
 );
-ipcMain.handle('plugins:runReleaseProcessor', async (_event, request) =>
+handleTrustedIpc('plugins:runReleaseProcessor', async (_event, request) =>
   getPluginManager().runReleaseProcessor(request)
 );
-ipcMain.handle('plugins:downloadReleaseAsset', async (_event, request) => {
+handleTrustedIpc('plugins:downloadReleaseAsset', async (_event, request) => {
   const resolved = getPluginManager().getDownloadAsset(
     request?.pluginId,
     request?.releaseId,
@@ -1489,33 +1589,32 @@ ipcMain.handle('plugins:downloadReleaseAsset', async (_event, request) => {
 });
 // 社区插件注册表（开发守则 §17）：主进程取回并逐条校验，渲染进程只拿到校验过的结构。
 // 这里不下载任何插件包，也不做任何安装动作。
-ipcMain.handle('plugins:loadRegistry', async () => loadPluginRegistry({
+handleTrustedIpc('plugins:loadRegistry', async () => loadPluginRegistry({
   fetchImpl: (url, options) => net.fetch(url, options),
 }));
 // 插件市场（自助插件源）：源的增删改查与遍历、从源安装/更新插件。
 // 安装动作下载的是整个插件目录，复用 pluginManager 的校验与落位，不在渲染进程沾手文件。
-ipcMain.handle('plugins:marketplace:getState', async () => getPluginMarketplace().getState());
-ipcMain.handle('plugins:marketplace:addSource', async (_event, input) =>
+handleTrustedIpc('plugins:marketplace:getState', async () => getPluginMarketplace().getState());
+handleTrustedIpc('plugins:marketplace:addSource', async (_event, input) =>
   getPluginMarketplace().addSource(input)
 );
-ipcMain.handle('plugins:marketplace:updateSource', async (_event, input) =>
+handleTrustedIpc('plugins:marketplace:updateSource', async (_event, input) =>
   getPluginMarketplace().updateSource(input)
 );
-ipcMain.handle('plugins:marketplace:removeSource', async (_event, input) =>
+handleTrustedIpc('plugins:marketplace:removeSource', async (_event, input) =>
   getPluginMarketplace().removeSource(input)
 );
-ipcMain.handle('plugins:marketplace:refresh', async (_event, options) =>
+handleTrustedIpc('plugins:marketplace:refresh', async (_event, options) =>
   getPluginMarketplace().refresh(options)
 );
-ipcMain.handle('plugins:marketplace:install', async (_event, request) =>
+handleTrustedIpc('plugins:marketplace:install', async (_event, request) =>
   getPluginMarketplace().install(request)
 );
-ipcMain.handle('plugins:runExporter', async (_event, request) =>
+handleTrustedIpc('plugins:runExporter', async (_event, request) =>
   getPluginManager().runExporter(request)
 );
 function isMainPluginFrame(event) {
-  return mainWindow && event.sender === mainWindow.webContents &&
-    event.senderFrame === mainWindow.webContents.mainFrame;
+  return isTrustedIpcSender(event);
 }
 ipcMain.handle('plugins:getPage', async (event, pluginId, pageId) => {
   if (!isMainPluginFrame(event)) return { success: false, error: { code: 'PLUGIN_IPC_DENIED', message: 'Plugin IPC requires the main frame' } };
@@ -1549,7 +1648,7 @@ function applyDiagnosticsPayload(payload) {
   return payload.entries;
 }
 
-ipcMain.handle('diagnostics:append', (_event, payload) => {
+handleTrustedIpc('diagnostics:append', (_event, payload) => {
   try {
     const entries = applyDiagnosticsPayload(payload);
     if (entries === null) return { success: false, error: 'invalid payload' };
@@ -1560,14 +1659,15 @@ ipcMain.handle('diagnostics:append', (_event, payload) => {
 });
 
 // One-way shutdown path: pagehide/beforeunload flush before the page dies.
-ipcMain.on('diagnostics:flush', (_event, payload) => {
+ipcMain.on('diagnostics:flush', (event, payload) => {
+  if (!isTrustedIpcSender(event)) return;
   try {
     const entries = applyDiagnosticsPayload(payload);
     if (entries !== null) diagLog.ingestRenderer(entries);
   } catch { /* shutdown must never throw */ }
 });
 
-ipcMain.handle('diagnostics:read', async (_event, options) => {
+handleTrustedIpc('diagnostics:read', async (_event, options) => {
   try {
     const since = typeof options?.since === 'string' ? options.since : undefined;
     const limit = Number.isFinite(options?.limit)
@@ -1583,7 +1683,7 @@ ipcMain.handle('diagnostics:read', async (_event, options) => {
   }
 });
 
-ipcMain.handle('diagnostics:exportBundle', async (_event, payload) => exportDiagnosticsBundle(payload));
+handleTrustedIpc('diagnostics:exportBundle', async (_event, payload) => exportDiagnosticsBundle(payload));
 
 /** Read the tail of every plugin's own JSONL log (<userData>/plugin-logs). */
 async function readPluginLogTails({ limit = 1000 } = {}) {

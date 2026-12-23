@@ -142,7 +142,11 @@
     "suggest-known-issues": "Quels problèmes connus faut-il surveiller ?",
     "suggest-recent-changes": "Qu’est-ce qui a changé dans la dernière version ?",
     "undo": "Annuler",
-    "copy-question": "Copier la question"
+    "copy-question": "Copier la question",
+    "stopped": "Arrêté",
+    "activity-stopped": "Arrêté · {{files}} fichiers · {{thoughts}} réflexions · {{duration}}",
+    "stop-generation-first": "Arrêtez d’abord la génération",
+    "update-token": "Mettre à jour le jeton"
   },
   "citationBadge": {
     "open-source-path-linestart": "Afficher la source {{path}} :{{lineStart}}",
@@ -156,7 +160,9 @@
     "configure-an-active-ai-service-first": "Veuillez d'abord configurer un service AI actif valide.",
     "new-conversation": "nouvelle conversation",
     "generation-stopped": "La génération s'est arrêtée.",
-    "answer-generation-failed-please-retry": "Échec de la génération de réponse, veuillez réessayer."
+    "answer-generation-failed-please-retry": "Échec de la génération de réponse, veuillez réessayer.",
+    "github-token-expired": "Votre jeton GitHub a expiré ou n’est pas valide. Mettez-le à jour dans les paramètres généraux puis réessayez.",
+    "github-rate-limit-exceeded": "La limite de débit de l’API GitHub a été atteinte lors de la lecture des fichiers du dépôt. Patientez un instant et réessayez."
   },
   "useRepositoryChatSessions": {
     "configure-a-github-token-before-starting-a-conve": "Veuillez d'abord configurer le jeton GitHub.",

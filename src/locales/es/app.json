@@ -162,7 +162,8 @@
     "name-icon": "nombre/icono",
     "all": "todo",
     "editing-default-category-will-override-original": "La edición de las categorías predeterminadas sobrescribirá la configuración original y podrá restaurarse en cualquier momento.",
-    "save": "ahorrar"
+    "save": "ahorrar",
+    "this-default-category-has-been-modified-prefix": "Esta categoría predeterminada ha sido modificada. Original:"
   },
   "categorySidebar": {
     "delete-category-confirmation": "Eliminar confirmación de categoría",
@@ -194,7 +195,8 @@
     "needs-review": "Revisión pendiente",
     "synced": "Sincronizado",
     "repository-count_one": "{{count}} repositorio",
-    "repository-count_other": "{{count}} repositorios"
+    "repository-count_other": "{{count}} repositorios",
+    "category-actions": "Acciones para {{name}}"
   },
   "codeSearchView": {
     "show-less": "cerca",
@@ -210,7 +212,7 @@
     "match-mode": "patrón de coincidencia",
     "fuzzy": "Impreciso",
     "whole-word": "Palabra completa precisa",
-    "regexp-re2": "Regular (RE2)",
+    "regexp-re2": "Expresión regular",
     "match-case": "distingue mayúsculas y minúsculas",
     "starred-only": "Mostrar solo mis almacenes favoritos",
     "filters": "filtrar",
@@ -233,7 +235,8 @@
     "loading-more": "Cargando más…",
     "load-more-v1-v2": "Cargar más ({{v1}}/{{v2}} cargado)",
     "rate-limited": "Límite actual de búsqueda de código de activación (429), inténtelo de nuevo más tarde",
-    "search-failed": "La búsqueda falló, por favor inténtalo de nuevo"
+    "search-failed": "La búsqueda falló, por favor inténtalo de nuevo",
+    "regexp-syntax-hint": "Usa la sintaxis de expresiones regulares RE2"
   },
   "header": {
     "menu": "menú",
@@ -478,7 +481,14 @@
     "back-to-view": "Volver a {{view}}",
     "save-and-leave": "Guardar y salir",
     "unsaved-changes-in": "Cambios sin guardar en {{tab}}",
-    "unsaved-changes-switch-message": "Tienes cambios sin guardar en esta pestaña. Guárdalos o descártalos antes de cambiar a {{target}}."
+    "unsaved-changes-switch-message": "Tienes cambios sin guardar en esta pestaña. Guárdalos o descártalos antes de cambiar a {{target}}.",
+    "section-primary": "Configuración",
+    "section-advanced": "Avanzado",
+    "sync-backup": "Sincronización y respaldo",
+    "github-sync": "Sincronización con GitHub",
+    "backup-export": "Respaldo y exportación",
+    "storage-cleanup": "Almacenamiento y limpieza",
+    "webdav-backend": "WebDAV y servidor"
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "Visita",
@@ -711,9 +721,9 @@
     "auto": "inteligente",
     "use-backend-when-available-otherwise-this-device": "Si hay un backend, utilícelo; si no hay backend, use la red local.",
     "prefer-backend": "Priorizar el backend",
-    "backend-proxied-request-families-prefer-the-back": "Las familias de solicitudes que admiten servidores proxy de back-end tienen prioridad en la salida a través del servidor de back-end.",
+    "backend-proxied-request-families-prefer-the-back": "Enviar primero las solicitudes compatibles a través de tu servidor backend",
     "browser-direct": "Conexión directa al navegador",
-    "skip-backend-proxying-and-use-this-device-networ": "Omita el proxy backend y vaya a la red del dispositivo actual",
+    "skip-backend-proxying-and-use-this-device-networ": "Conectar directamente desde este dispositivo sin usar el servidor backend",
     "connected": "Conectado",
     "checking": "De cheques…",
     "not-connected": "No conectado",
@@ -721,14 +731,14 @@
     "connection-ok": "La conexión es normal.",
     "version": "Versión",
     "network-request-routing": "Enrutamiento de solicitudes de red",
-    "choose-where-backend-proxied-github-release-requ": "Seleccione desde dónde se realizan las solicitudes de GitHub/Release con soporte para servidores proxy backend. Este elemento solo afecta a este dispositivo y no participa en la sincronización automática ni en el backend.",
+    "choose-where-backend-proxied-github-release-requ": "Elige si las solicitudes de GitHub y lanzamientos pasan por tu servidor backend o directamente desde este dispositivo. Esta opción solo aplica a este dispositivo y no se sincroniza.",
     "the-backend-is-unreachable-right-now-so-auto-pre": "Actualmente, el backend es inaccesible, \"Smart/Priorizar backend\" y \"Conexión directa del navegador\" tienen el mismo efecto real (ambos se envían desde la red de este dispositivo) y el cambio no cambiará el status quo.",
     "tip-pick-browser-direct-when-the-server-e-g-a-ma": "Consejo: seleccione \"Conexión directa del navegador\" cuando el servidor (como un VPS doméstico) no pueda acceder a GitHub. El tráfico de descarga de aria2 lo envía la máquina donde se encuentra el proceso aria2 y no tiene nada que ver con esta configuración. La descarga directa de activos grandes autenticados desde el navegador ocupará la memoria de la página de pestañas.",
     "backend-url": "dirección de fondo",
     "api-secret": "clave API",
-    "enter-backend-api-secret-optional": "Ingrese API_SECRET de backend (opcional)",
+    "enter-backend-api-secret-optional": "Introduce el secreto del servidor (opcional)",
     "test-connection": "conexión de prueba",
-    "the-backend-url-is-shared-with-the-login-screen": "La dirección de backend utiliza la misma configuración que los \"Datos de backend existentes\" en la página de inicio de sesión: después de la modificación, haga clic en \"Probar conexión\" para volver a detectarla y recordarla. Si se deja en blanco, se detectará automáticamente (se dará prioridad a la dirección recordada; de lo contrario, al sitio actual). Si el backend tiene configurada la variable de entorno API_SECRET, ingrese el mismo valor a continuación o déjelo en blanco si no está configurado.",
+    "the-backend-url-is-shared-with-the-login-screen": "Compartida con la pantalla de inicio de sesión. Edita la URL y pulsa Probar conexión para guardarla, o déjala vacía para detección automática.",
     "sync-to-backend": "Sincronizar con el backend",
     "upload-local-data-to-backend": "Cargar datos locales al backend",
     "syncing": "Sincronizando...",
@@ -740,7 +750,9 @@
     "release-information": "Lanzar información de lanzamiento",
     "ai-service-configurations": "Configuración del servicio de IA",
     "webdav-configurations": "Configuración WebDAV",
-    "category-visibility-settings": "Configuración de visualización de categorías"
+    "category-visibility-settings": "Configuración de visualización de categorías",
+    "technical-details": "Detalles técnicos",
+    "api-secret-env-note": "Si tu servidor backend define la variable de entorno API_SECRET, introduce el mismo valor en el campo Secreto API de arriba. De lo contrario, déjalo vacío."
   },
   "backupPanel": {
     "backup-restore": "Copia de seguridad y recuperación",
@@ -768,7 +780,8 @@
     "select-backup-snapshot-description": "Elige una instantánea de WebDAV para restaurar. La restauración reemplaza tus datos locales actuales.",
     "backup-snapshots-list": "Copias de seguridad",
     "cancel": "Cancelar",
-    "restore-selected": "Restaurar selección"
+    "restore-selected": "Restaurar selección",
+    "webdav-cloud-snapshots": "Instantáneas en la nube WebDAV"
   },
   "categoryPanel": {
     "delete-custom-category": "¿Está seguro de que desea eliminar esta categoría personalizada?",
@@ -823,7 +836,8 @@
     "move-to-bottom": "abajo",
     "edit": "editar",
     "hide": "esconder",
-    "hidden-default-categories": "Categorías predeterminadas ocultas"
+    "hidden-default-categories": "Categorías predeterminadas ocultas",
+    "push-to-github-lists-link": "Enviar a listas de GitHub"
   },
   "dataManagementPanel": {
     "repositories": "datos del almacén",
@@ -1118,8 +1132,8 @@
     "enable-mcp-service": "Habilitar el servicio MCP",
     "status": "estado",
     "refresh": "refrescar",
-    "vector-search-not-configured-gsm-vector-search-w": "Búsqueda de vectores no configurada: el agente no verá la herramienta gsm_vector_search. Se puede configurar en \"Búsqueda vectorial\".",
-    "vector-search-enabled-gsm-vector-search-is-liste": "La búsqueda de vectores está habilitada, se expondrá gsm_vector_search.",
+    "vector-search-not-configured-gsm-vector-search-w": "La búsqueda vectorial semántica aún no está configurada, por lo que los agentes de IA solo pueden usar la búsqueda por palabras clave. Configúrala en Búsqueda vectorial.",
+    "vector-search-enabled-gsm-vector-search-is-liste": "La búsqueda vectorial semántica está activada y disponible para los agentes de IA conectados.",
     "local-listen": "Monitoreo local",
     "host": "Anfitrión",
     "port": "puerto",
@@ -1142,8 +1156,10 @@
     "copy-sse-json": "Copiar SSE JSON",
     "read-only-tools-gsm-status-gsm-search-repos-gsm": "Herramientas de solo lectura: gsm_status/gsm_search_repos/gsm_get_repo/gsm_list_categories/gsm_list_repos_by_category/gsm_stats",
     "optional-gsm-vector-search-when-vector-search-is": "Opcional: gsm_vector_search (se debe configurar la búsqueda de vectores)",
-    "prefer-streamable-http-json-above-if-the-client": "Prefiere HTTP Streamable (JSON arriba). Si el cliente solo admite la versión anterior de SSE, use la siguiente URL de SSE: GET para abrir la transmisión y luego PUBLICAR en los mensajes.",
-    "status-with-value": "Estado: {{status}}"
+    "prefer-streamable-http-json-above-if-the-client": "Usa la configuración principal de arriba para la mayoría de los clientes. Usa la configuración SSE heredada de abajo solo si tu cliente no admite Streamable HTTP.",
+    "status-with-value": "Estado: {{status}}",
+    "protocol-and-tool-reference": "Referencia de protocolo y herramientas",
+    "sse-protocol-note": "El transporte SSE heredado abre un flujo de eventos mediante GET y envía las solicitudes del cliente mediante POST al endpoint messages."
   },
   "menuManagementPanel": {
     "menu-management": "Gestión de menús",
@@ -1491,7 +1507,7 @@
     "high-precision-slower": "🎯 Alta precisión, velocidad lenta",
     "readme-max-characters": "README intercepta el número de caracteres",
     "embedding-batch-size": "Tamaño de lote de embedding",
-    "embedding-batch-size-hint": "Repositorios por solicitud de embedding. Redúcelo si aparece 429.",
+    "embedding-batch-size-hint": "Número de repositorios procesados por solicitud. Redúcelo si tu proveedor indica errores de límite de frecuencia.",
     "embedding-concurrency": "Concurrencia de embedding",
     "embedding-concurrency-hint": "Solicitudes de embedding simultáneas. Déjalo en 1 salvo que el proveedor lo permita.",
     "recommended-4000-8000-longer-higher-precision-bu": "Recomendado: 4000-8000. Cuanto más largo sea el valor, mayor será la precisión pero más lento será el índice.",
@@ -1510,12 +1526,12 @@
     "search-parameters": "Parámetros de búsqueda",
     "similarity-threshold": "umbral de similitud",
     "higher-stricter-fewer-but-more-precise-results-l": "Cuanto más alto es más estricto, con menos resultados pero más preciso; más bajo es más relajado, con más retiros pero potencialmente ruidoso",
-    "results-count-top-k": "Número de resultados devueltos (Top K)",
-    "max-results-from-vector-search-more-wider-recall": "El número máximo de resultados devueltos por la recuperación de vectores. Cuantos más resultados, mayor será el retiro, pero mayor será el costo de reordenar el LLM.",
-    "hyde-query-preprocessing": "Preprocesamiento de consultas HyDE",
-    "ai-generates-ideal-repo-description-before-searc": "Deje que la IA genere la descripción ideal del almacén y luego busque para mejorar la tasa de recuperación de consultas breves y consultas en chino.",
-    "llm-semantic-reranking": "Reordenamiento semántico LLM",
-    "llm-reranks-vector-results-by-semantic-relevance": "Utilice LLM para ordenar semánticamente los resultados de la búsqueda vectorial, mejorando significativamente la calidad de la clasificación.",
+    "results-count-top-k": "Resultados máximos",
+    "max-results-from-vector-search-more-wider-recall": "Máximo de repositorios devueltos por búsqueda. Valores más altos encuentran más coincidencias pero tardan un poco más.",
+    "hyde-query-preprocessing": "Ampliar consultas cortas con IA",
+    "ai-generates-ideal-repo-description-before-searc": "Reescribe consultas cortas o en otros idiomas en una descripción más completa antes de buscar para mejorar los resultados.",
+    "llm-semantic-reranking": "Mejorar el orden de resultados con IA",
+    "llm-reranks-vector-results-by-semantic-relevance": "Usa tu modelo de IA para reordenar los resultados por relevancia y mostrar primero las mejores coincidencias.",
     "save-search-parameters": "Guardar parámetros de búsqueda",
     "delete-index": "Eliminar índice",
     "if-you-changed-the-embedding-model-different-dim": "Si se reemplaza el modelo de incrustación (con dimensiones diferentes), es necesario eliminar y volver a crear el índice anterior.",
@@ -1561,7 +1577,8 @@
     "unsaved-changes": "Cambios sin guardar",
     "all-changes-saved": "Todos los cambios guardados",
     "discard-changes": "Descartar",
-    "save-changes": "Guardar cambios"
+    "save-changes": "Guardar cambios",
+    "advanced-indexing-and-search": "Indexación y búsqueda avanzadas"
   },
   "webDAVPanel": {
     "webdav-configuration": "Configuración WebDAV",

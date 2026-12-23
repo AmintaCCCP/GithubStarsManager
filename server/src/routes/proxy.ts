@@ -189,12 +189,6 @@ router.post(
   createGitHubSearchHandler('search/repositories', 'GitHub search repositories proxy error'),
 );
 
-// POST /api/proxy/github/search/users
-router.post(
-  '/api/proxy/github/search/users',
-  createGitHubSearchHandler('search/users', 'GitHub search users proxy error'),
-);
-
 // POST /api/proxy/github/*
 router.post(/^\/api\/proxy\/github\/(.*)/, async (req, res) => {
   try {
@@ -283,6 +277,11 @@ router.post('/api/proxy/github-raw', async (req, res) => {
       parsed = new URL(body.url);
     } catch {
       res.status(400).json({ error: 'Invalid URL format', code: 'INVALID_URL' });
+      return;
+    }
+
+    if (parsed.protocol !== 'https:') {
+      res.status(400).json({ error: `Protocol ${parsed.protocol} not allowed`, code: 'PROTOCOL_NOT_ALLOWED' });
       return;
     }
 
@@ -776,6 +775,43 @@ function isSafeRpcPort(port: unknown): boolean {
   return false;
 }
 
+function normalizeRpcHost(host: unknown): string | null {
+  if (typeof host !== 'string') return null;
+  const trimmed = host.trim().toLowerCase();
+  if (!trimmed) return null;
+  if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+    const inner = trimmed.slice(1, -1);
+    return inner || null;
+  }
+  return trimmed;
+}
+
+function normalizeRpcPort(port: unknown): number | null {
+  if (typeof port === 'number') {
+    return Number.isInteger(port) && port >= 1 && port <= 65535 ? port : null;
+  }
+  if (typeof port === 'string') {
+    const trimmed = port.trim();
+    if (!/^\d+$/.test(trimmed)) return null;
+    const n = Number(trimmed);
+    return n >= 1 && n <= 65535 ? n : null;
+  }
+  return null;
+}
+
+function isSameRpcTarget(
+  hostA: unknown,
+  portA: unknown,
+  hostB: unknown,
+  portB: unknown,
+): boolean {
+  const normHostA = normalizeRpcHost(hostA);
+  const normHostB = normalizeRpcHost(hostB);
+  const normPortA = normalizeRpcPort(portA);
+  const normPortB = normalizeRpcPort(portB);
+  return normHostA !== null && normHostA === normHostB && normPortA !== null && normPortA === normPortB;
+}
+
 // URL 标准要求 IPv6 主机使用方括号：把裸 IPv6（如 `::1`）规范化为 `[::1]`，
 // 已带方括号或普通主机名/IPv4 原样返回。测试连接与下载两条路径共用。
 function buildRpcUrl(host: string, port: number | string): string {
@@ -856,12 +892,15 @@ router.put('/api/settings/rpc-download', (req, res) => {
     } else if (secretProvided && !secret) {
       // Explicitly empty secret - clear stored secret
     } else {
-      // Secret field omitted - preserve existing encrypted secret
+      // Secret field omitted - preserve existing encrypted secret only if target host/port is unchanged
       const existing = db.prepare('SELECT value FROM settings WHERE key = ?').get('rpc_download_config') as { value: string } | undefined;
       if (existing?.value) {
         try {
           const parsed = JSON.parse(existing.value);
-          if (parsed.secret_encrypted) {
+          if (
+            parsed.secret_encrypted &&
+            isSameRpcTarget(host, port, parsed.host, parsed.port)
+          ) {
             configToStore.secret_encrypted = parsed.secret_encrypted;
           }
         } catch { /* ignore */ }
@@ -904,12 +943,12 @@ router.post('/api/settings/rpc-download/test', async (req, res) => {
     return;
   }
 
-  // Fall back to stored secret only when field is omitted, not when empty
+  // Fall back to stored secret only when field is omitted and target host/port matches stored config
   const secretProvided = Object.hasOwn(req.body, 'secret');
   let secret = secretProvided ? requestSecret : undefined;
   if (!secretProvided) {
     const stored = getRpcDownloadConfig();
-    if (stored && stored.secret) {
+    if (stored && stored.secret && isSameRpcTarget(host, port, stored.host, stored.port)) {
       secret = stored.secret;
     }
   }

@@ -43,10 +43,10 @@ describe('Tailwind v4 theme token compilation', () => {
     // text-destructive-text -> var(--destructive-text)
     expect(compiled).toMatch(/\.text-destructive-text\s*\{[^}]*color:\s*var\(--destructive-text\)/);
 
-    // bg-border-strong (including group-hover / group-focus-visible variants) -> hsl(var(--border-strong))
+    // bg-border-strong -> hsl(var(--border-strong)) and sidebar resizer group-hover / group-focus-visible accent highlights
     expect(compiled).toMatch(/bg-border-strong[^{]*\{[^}]*background-color:\s*hsl\(var\(--border-strong\)\)/);
-    expect(compiled).toMatch(/group-hover\\:bg-border-strong/);
-    expect(compiled).toMatch(/group-focus-visible\\:bg-border-strong/);
+    expect(compiled).toMatch(/group-hover\\:bg-accent-solid\\\/70/);
+    expect(compiled).toMatch(/group-focus-visible\\:bg-accent-solid\\\/70/);
 
     // bg-raised -> var(--surface-raised)
     expect(compiled).toMatch(/\.bg-raised\s*\{[^}]*background-color:\s*var\(--surface-raised\)/);

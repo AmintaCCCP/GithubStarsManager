@@ -22,6 +22,41 @@ function jsonResponse(data, status = 200) {
   });
 }
 
+const BEARER_PREFIX = 'Bearer ';
+const textEncoder = new TextEncoder();
+
+async function isAuthorizedRequest(request, expectedToken) {
+  const authHeader = request.headers.get('Authorization');
+  if (!authHeader || !authHeader.startsWith(BEARER_PREFIX)) {
+    return false;
+  }
+
+  const token = authHeader.slice(BEARER_PREFIX.length);
+  if (!token) {
+    return false;
+  }
+
+  const [providedDigest, expectedDigest] = await Promise.all([
+    crypto.subtle.digest('SHA-256', textEncoder.encode(token)),
+    crypto.subtle.digest('SHA-256', textEncoder.encode(expectedToken)),
+  ]);
+
+  if (typeof crypto.subtle.timingSafeEqual === 'function') {
+    return crypto.subtle.timingSafeEqual(providedDigest, expectedDigest);
+  }
+
+  const a = new Uint8Array(providedDigest);
+  const b = new Uint8Array(expectedDigest);
+  if (a.byteLength !== b.byteLength) {
+    return false;
+  }
+  let diff = 0;
+  for (let i = 0; i < a.byteLength; i++) {
+    diff |= a[i] ^ b[i];
+  }
+  return diff === 0;
+}
+
 export default {
   async fetch(request, env) {
     // CORS 预检
@@ -33,8 +68,7 @@ export default {
     if (!env.AUTH_TOKEN) {
       return jsonResponse({ success: false, error: 'Server auth not configured' }, 500);
     }
-    const token = request.headers.get('Authorization')?.replace('Bearer ', '') ?? '';
-    if (token !== env.AUTH_TOKEN) {
+    if (!(await isAuthorizedRequest(request, env.AUTH_TOKEN))) {
       return jsonResponse({ success: false, error: 'Unauthorized' }, 401);
     }
 

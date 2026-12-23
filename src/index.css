@@ -195,8 +195,7 @@
   --app-bulk-toolbar-offset: 0px;
   --app-overlay-dock-gap: 1rem;
   --app-overlay-dock-bottom: calc(var(--app-overlay-dock-gap) + var(--app-bulk-toolbar-offset));
-  --app-overlay-dock-height: 0px;
-  --app-back-to-top-bottom: max(5rem, calc(var(--app-overlay-dock-bottom) + var(--app-overlay-dock-height) + 0.5rem));
+  --app-overlay-right-inset: 1.25rem;
   --app-gutter-inline: clamp(1rem, 2vw, 1.75rem);
   --app-content-padding-block: 1.25rem;
   --app-content-padding-inline: var(--app-gutter-inline);
@@ -2119,89 +2118,91 @@ button.ui-switch[data-state='checked'] .ui-switch-thumb {
    7. Workspace Header, Command Bar, Filters & Segmented Controls
    ========================================================================== */
 
-.app-workspace-page-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1.5rem;
-  margin: 0;
-  padding: 0 0 0.75rem;
-  border: 0;
-}
+@layer components {
+  .app-workspace-page-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1.5rem;
+    margin: 0;
+    padding: 0 0 0.75rem;
+    border: 0;
+  }
 
-.app-workspace-page-header-copy {
-  min-width: 0;
-}
+  .app-workspace-page-header-copy {
+    min-width: 0;
+  }
 
-.app-workspace-breadcrumb {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
-  margin-block-end: 0.25rem;
-  color: var(--text-tertiary);
-  font-size: var(--fs-caption);
-  font-weight: 500;
-}
+  .app-workspace-breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    margin-block-end: 0.25rem;
+    color: var(--text-tertiary);
+    font-size: var(--fs-caption);
+    font-weight: 500;
+  }
 
-.app-workspace-title-row {
-  display: flex;
-  min-width: 0;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.625rem;
-}
+  .app-workspace-title-row {
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.625rem;
+  }
 
-.app-workspace-title {
-  margin: 0;
-  color: var(--text);
-  font-size: var(--fs-title);
-  font-weight: 600;
-  letter-spacing: -0.015em;
-  line-height: var(--lh-title);
-}
+  .app-workspace-title {
+    margin: 0;
+    color: var(--text);
+    font-size: var(--fs-title);
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: var(--lh-title);
+  }
 
-.app-workspace-description {
-  max-width: 64rem;
-  margin: 0.25rem 0 0;
-  color: var(--text-secondary);
-  font-size: var(--fs-label);
-  line-height: var(--lh-label);
-}
+  .app-workspace-description {
+    max-width: 64rem;
+    margin: 0.25rem 0 0;
+    color: var(--text-secondary);
+    font-size: var(--fs-label);
+    line-height: var(--lh-label);
+  }
 
-.app-workspace-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.375rem;
-}
+  .app-workspace-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+  }
 
-.app-workspace-meta-pill,
-.app-list-row-tag {
-  display: inline-flex;
-  min-height: 1.375rem;
-  align-items: center;
-  padding-inline: 0.5rem;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-xs);
-  background: var(--fill-hover);
-  color: var(--text-secondary);
-  font-size: var(--fs-label-sm);
-  font-variant-numeric: tabular-nums;
-}
+  .app-workspace-meta-pill,
+  .app-list-row-tag {
+    display: inline-flex;
+    min-height: 1.375rem;
+    align-items: center;
+    padding-inline: 0.5rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-xs);
+    background: var(--fill-hover);
+    color: var(--text-secondary);
+    font-size: var(--fs-label-sm);
+    font-variant-numeric: tabular-nums;
+  }
 
-.app-workspace-page-actions {
-  display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.5rem;
-}
+  .app-workspace-page-actions {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
 
-.app-workspace-header-note {
-  color: var(--text-tertiary);
-  font-size: var(--fs-label-sm);
-  white-space: nowrap;
+  .app-workspace-header-note {
+    color: var(--text-tertiary);
+    font-size: var(--fs-label-sm);
+    white-space: nowrap;
+  }
 }
 
 .app-command-panel,
@@ -3254,128 +3255,113 @@ button.ui-switch[data-state='checked'] .ui-switch-thumb {
 }
 
 /* Dialogs & Modals */
-.app-dialog-overlay {
-  background: var(--scrim);
-  backdrop-filter: blur(2px);
-  -webkit-backdrop-filter: blur(2px);
-}
-
-.app-dialog-content {
-  width: calc(100% - 2rem);
-  max-width: var(--app-dialog-default-width);
-  gap: var(--app-dialog-gap);
-  padding: var(--app-dialog-padding);
-  border: 0;
-  border-radius: var(--app-dialog-radius);
-  background: var(--surface-floating);
-  color: var(--text);
-  box-shadow: var(--elev-3);
-}
-
-.app-dialog-content.max-w-sm { max-width: 24rem; }
-.app-dialog-content.max-w-md { max-width: var(--app-dialog-md-width); }
-.app-dialog-content.max-w-lg { max-width: var(--app-dialog-lg-width); }
-.app-dialog-content.max-w-2xl { max-width: var(--app-dialog-xl-width); }
-.app-dialog-content.max-w-3xl { max-width: var(--app-dialog-wide-width); }
-.app-dialog-content.max-w-5xl { max-width: var(--app-dialog-settings-width); }
-
-.app-dialog-content.p-0 {
-  padding: 0;
-}
-
-/* The unlayered `gap` above outranks Tailwind's layered `gap-0`, so scrollable
-   dialogs (header / body / footer) have to cancel it here. */
-.app-dialog-content.gap-0 {
-  gap: 0;
-}
-
-.app-dialog-content.app-dialog-fullscreen {
-  position: fixed;
-  inset: 0;
-  width: var(--app-dialog-fullscreen-width);
-  max-width: var(--app-dialog-fullscreen-width);
-  height: var(--app-dialog-fullscreen-height);
-  max-height: var(--app-dialog-fullscreen-height);
-  margin: 0;
-  padding: 0;
-  transform: none;
-  translate: none;
-  border: 0;
-  border-radius: var(--app-dialog-fullscreen-radius);
-  overflow: hidden;
-}
-
-.app-dialog-content.app-dialog-fullscreen > * {
-  min-width: 0;
-}
-
-.app-dialog-close {
-  position: absolute;
-  top: 0.75rem;
-  right: 0.75rem;
-  display: inline-grid;
-  width: var(--app-dialog-close-size);
-  height: var(--app-dialog-close-size);
-  place-items: center;
-  border: 0;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--text-secondary);
-  opacity: 1;
-}
-
-.app-dialog-close:hover {
-  background: var(--fill-hover);
-  color: var(--text);
-}
-
-.app-dialog-close > svg {
-  width: 1rem;
-  height: 1rem;
-}
-
-.app-dialog-header {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  padding-inline-end: var(--app-dialog-close-size);
-  padding-block-end: 0.75rem;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.app-dialog-title {
-  color: var(--text);
-  font-size: var(--fs-label-lg);
-  font-weight: 600;
-  letter-spacing: -0.011em;
-}
-
-.app-dialog-description {
-  color: var(--text-secondary);
-  font-size: var(--fs-label);
-  line-height: 1.45;
-}
-
-.app-dialog-footer {
-  display: flex;
-  flex-direction: column-reverse;
-  gap: 0.5rem;
-  padding-block-start: 0.875rem;
-  border-top: 1px solid var(--border-subtle);
-}
-
-@media (min-width: 640px) {
-  .app-dialog-footer {
-    flex-direction: row;
-    justify-content: flex-end;
+@layer components {
+  .app-dialog-overlay {
+    background: var(--scrim);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
   }
-}
 
-.app-dialog-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-inline-start: auto;
+  .app-dialog-content {
+    width: calc(100% - 2rem);
+    max-width: var(--app-dialog-default-width);
+    gap: var(--app-dialog-gap);
+    padding: var(--app-dialog-padding);
+    border: 0;
+    border-radius: var(--app-dialog-radius);
+    background: var(--surface-floating);
+    color: var(--text);
+    box-shadow: var(--elev-3);
+  }
+
+  .app-dialog-content.app-dialog-fullscreen {
+    position: fixed;
+    inset: 0;
+    width: var(--app-dialog-fullscreen-width);
+    max-width: var(--app-dialog-fullscreen-width);
+    height: var(--app-dialog-fullscreen-height);
+    max-height: var(--app-dialog-fullscreen-height);
+    margin: 0;
+    padding: 0;
+    transform: none;
+    translate: none;
+    border: 0;
+    border-radius: var(--app-dialog-fullscreen-radius);
+    overflow: hidden;
+  }
+
+  .app-dialog-content.app-dialog-fullscreen > * {
+    min-width: 0;
+  }
+
+  .app-dialog-close {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.75rem;
+    display: inline-grid;
+    width: var(--app-dialog-close-size);
+    height: var(--app-dialog-close-size);
+    place-items: center;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--text-secondary);
+    opacity: 1;
+  }
+
+  .app-dialog-close:hover {
+    background: var(--fill-hover);
+    color: var(--text);
+  }
+
+  .app-dialog-close > svg {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  .app-dialog-header {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding-inline-end: var(--app-dialog-close-size);
+    padding-block-end: 0.75rem;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .app-dialog-title {
+    color: var(--text);
+    font-size: var(--fs-label-lg);
+    font-weight: 600;
+    letter-spacing: -0.011em;
+  }
+
+  .app-dialog-description {
+    color: var(--text-secondary);
+    font-size: var(--fs-label);
+    line-height: 1.45;
+  }
+
+  .app-dialog-footer {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 0.5rem;
+    padding-block-start: 0.875rem;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  @media (min-width: 640px) {
+    .app-dialog-footer {
+      flex-direction: row;
+      justify-content: flex-end;
+    }
+  }
+
+  .app-dialog-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-inline-start: auto;
+  }
 }
 
 /* Category Editor & Forms */
