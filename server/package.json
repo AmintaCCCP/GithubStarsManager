@@ -11,7 +11,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "axios": "^1.22.0",
     "better-sqlite3": "^13.2.0",
     "compression": "^1.8.2",
@@ -34,7 +34,7 @@
     "cross-env": "^10.1.0",
     "supertest": "^7.3.2",
     "tsx": "^4.23.16",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   },
   "overrides": {
