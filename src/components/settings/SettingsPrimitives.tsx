@@ -1,5 +1,11 @@
 import React from 'react';
 import { cn } from '../../lib/utils';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '../ui/accordion';
 
 interface SettingsPageStackProps {
   children: React.ReactNode;
@@ -206,4 +212,57 @@ export const SettingsNotice: React.FC<SettingsNoticeProps> = ({
       </>
     )}
   </div>
+);
+
+interface SettingsDisclosureProps {
+  title: React.ReactNode;
+  description?: React.ReactNode;
+  icon?: React.ReactNode;
+  children: React.ReactNode;
+  defaultOpen?: boolean;
+  className?: string;
+  contentClassName?: string;
+  value?: string;
+}
+
+/**
+ * Reusable collapsible disclosure built on Radix Accordion.
+ * Collapsed by default; keyboard-accessible with `aria-expanded`.
+ */
+export const SettingsDisclosure: React.FC<SettingsDisclosureProps> = ({
+  title,
+  description,
+  icon,
+  children,
+  defaultOpen = false,
+  className,
+  contentClassName,
+  value = 'disclosure',
+}) => (
+  <SettingsCard className={className}>
+    <Accordion type="single" collapsible defaultValue={defaultOpen ? value : undefined}>
+      <AccordionItem value={value} className="border-b-0">
+        <AccordionTrigger className="px-3.5 py-2.5 text-label font-medium text-foreground hover:bg-fill-hover hover:text-foreground">
+          <span className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
+            {icon && (
+              <span className="flex size-4 shrink-0 items-center justify-center text-tertiary [&_svg]:size-4">
+                {icon}
+              </span>
+            )}
+            <span className="min-w-0 flex-1">
+              <span className="block truncate">{title}</span>
+              {description && (
+                <span className="mt-px block text-label-sm font-normal text-secondary">
+                  {description}
+                </span>
+              )}
+            </span>
+          </span>
+        </AccordionTrigger>
+        <AccordionContent className={cn('border-t border-subtle px-3.5 py-3 text-label-sm text-secondary', contentClassName)}>
+          {children}
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
+  </SettingsCard>
 );

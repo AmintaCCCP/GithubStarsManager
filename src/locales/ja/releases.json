@@ -339,10 +339,10 @@
   "forkBatchSync": {
     "toolbar-button": "安全な一括同期",
     "title": "安全な一括同期",
-    "safety-notice": "厳密にファストフォワード可能なフォーク（遅れあり・先行0・未アーカイブ・親あり）のみ対象です。非強制の merge-upstream のみを使用します。",
+    "safety-notice": "アップストリームより遅れており、競合するローカルコミットがないフォークのみを表示します。独自の変更が上書きされることはありません。",
     "excluded-notice_one": "{{count}} 件のフォークを除外しました（分岐・最新・親なし・アーカイブ・確認失敗・未確認）。",
     "excluded-notice_other": "{{count}} 件のフォークを除外しました（分岐・最新・親なし・アーカイブ・確認失敗・未確認）。",
-    "no-eligible-forks": "安全な一括同期の対象となるフォークはありません。",
+    "no-eligible-forks": "現在、安全な一括同期の対象となるフォークはありません。",
     "select-clean": "リスクなしのみ選択",
     "select-all": "すべて選択",
     "clear-selection": "選択解除",
@@ -363,6 +363,8 @@
     "summary-conflict_one": "競合 {{count}}",
     "summary-conflict_other": "競合 {{count}}",
     "summary-failed": "失敗 {{count}}",
-    "summary-cancelled": "キャンセル {{count}}"
+    "summary-cancelled": "キャンセル {{count}}",
+    "how-safe-sync-works": "安全な同期の仕組み",
+    "technical-explanation": "厳密に fast-forward 可能なフォーク（アップストリームより遅れており先行コミット 0 件、アーカイブされていない、親リポジトリが存在）のみが対象で、GitHub の非強制 merge-upstream API のみを使用します。"
   }
 }

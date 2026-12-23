@@ -51,6 +51,7 @@ import {
 } from '../hooks/useWebHashRouting';
 import {
   VALID_SETTINGS_TABS,
+  ADVANCED_SETTINGS_SECTIONS,
   resolveSettingsTabTarget,
   type ConsolidatedSettingsSectionId,
   type ResolvedSettingsTabTarget,
@@ -128,7 +129,7 @@ const LazyPluginSettingsPanel = React.lazy(() =>
   import('./settings/PluginSettingsPanel').then((module) => ({ default: module.PluginSettingsPanel })),
 );
 
-type SettingsSectionGroupId = 'app' | 'ai-data' | 'connection';
+type SettingsSectionGroupId = 'primary' | 'advanced';
 
 interface SettingsSubTabItem {
   id: SettingsSubTabId;
@@ -456,13 +457,15 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   >(() => (
     initialTarget.subTab ? { [initialTarget.section]: initialTarget.subTab } : {}
   ));
-  const [dataSubSection, setDataSubSection] = useState<DataManagementSubSection>('backup');
+  const [isAdvancedExpanded, setIsAdvancedExpanded] = useState<boolean>(
+    () => ADVANCED_SETTINGS_SECTIONS.has(initialTarget.section),
+  );
+  const [dataSubSection, setDataSubSection] = useState<DataManagementSubSection | undefined>(undefined);
   const [searchQuery, setSearchQuery] = useState('');
 
   const sections: ConsolidatedSectionItem[] = useMemo(() => {
-    const appGroupLabel = t('settingsPanel.section-app');
-    const aiDataGroupLabel = t('settingsPanel.section-ai-data');
-    const connectionGroupLabel = t('settingsPanel.section-connection');
+    const primaryGroupLabel = t('settingsPanel.section-primary');
+    const advancedGroupLabel = t('settingsPanel.section-advanced');
 
     const extensionsSubTabs: SettingsSubTabItem[] = [
       ...(showMcp
@@ -484,29 +487,46 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     return [
       {
         id: 'general',
-        group: 'app',
-        groupLabel: appGroupLabel,
+        group: 'primary',
+        groupLabel: primaryGroupLabel,
         label: t('settingsPanel.general'),
         icon: <Globe className="size-4" strokeWidth={1.75} />,
       },
       {
         id: 'appearance',
-        group: 'app',
-        groupLabel: appGroupLabel,
+        group: 'primary',
+        groupLabel: primaryGroupLabel,
         label: t('settingsPanel.appearance'),
         icon: <Palette className="size-4" strokeWidth={1.75} />,
       },
       {
-        id: 'starSync',
-        group: 'app',
-        groupLabel: appGroupLabel,
-        label: t('settingsPanel.star-sync'),
-        icon: <Star className="size-4" strokeWidth={1.75} />,
+        id: 'syncData',
+        group: 'primary',
+        groupLabel: primaryGroupLabel,
+        label: t('settingsPanel.sync-backup'),
+        icon: <HardDrive className="size-4" strokeWidth={1.75} />,
+        subTabs: [
+          {
+            id: 'starSync',
+            label: t('settingsPanel.github-sync'),
+            icon: <Star className="size-3.5" strokeWidth={1.75} />,
+          },
+          {
+            id: 'backup',
+            label: t('settingsPanel.backup-export'),
+            icon: <Database className="size-3.5" strokeWidth={1.75} />,
+          },
+          {
+            id: 'data',
+            label: t('settingsPanel.storage-cleanup'),
+            icon: <Trash2 className="size-3.5" strokeWidth={1.75} />,
+          },
+        ],
       },
       {
         id: 'aiSearch',
-        group: 'ai-data',
-        groupLabel: aiDataGroupLabel,
+        group: 'primary',
+        groupLabel: primaryGroupLabel,
         label: t('settingsPanel.ai-search'),
         icon: <Bot className="size-4" strokeWidth={1.75} />,
         badge: unindexedRepoCount > 0 ? unindexedRepoCount : undefined,
@@ -525,38 +545,9 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         ],
       },
       {
-        id: 'syncData',
-        group: 'ai-data',
-        groupLabel: aiDataGroupLabel,
-        label: t('settingsPanel.sync-data'),
-        icon: <HardDrive className="size-4" strokeWidth={1.75} />,
-        subTabs: [
-          {
-            id: 'webdav',
-            label: t('settingsPanel.webdav'),
-            icon: <Cloud className="size-3.5" strokeWidth={1.75} />,
-          },
-          {
-            id: 'backup',
-            label: t('settingsPanel.backup'),
-            icon: <Database className="size-3.5" strokeWidth={1.75} />,
-          },
-          {
-            id: 'backend',
-            label: t('settingsPanel.backend'),
-            icon: <Server className="size-3.5" strokeWidth={1.75} />,
-          },
-          {
-            id: 'data',
-            label: t('settingsPanel.data-management'),
-            icon: <Trash2 className="size-3.5" strokeWidth={1.75} />,
-          },
-        ],
-      },
-      {
         id: 'workspace',
-        group: 'ai-data',
-        groupLabel: aiDataGroupLabel,
+        group: 'primary',
+        groupLabel: primaryGroupLabel,
         label: t('settingsPanel.workspace'),
         icon: <SlidersHorizontal className="size-4" strokeWidth={1.75} />,
         subTabs: [
@@ -572,27 +563,46 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           },
         ],
       },
+      {
+        id: 'webdav',
+        group: 'advanced',
+        groupLabel: advancedGroupLabel,
+        label: t('settingsPanel.webdav-backend'),
+        icon: <Cloud className="size-4" strokeWidth={1.75} />,
+        subTabs: [
+          {
+            id: 'webdav',
+            label: t('settingsPanel.webdav'),
+            icon: <Cloud className="size-3.5" strokeWidth={1.75} />,
+          },
+          {
+            id: 'backend',
+            label: t('settingsPanel.backend'),
+            icon: <Server className="size-3.5" strokeWidth={1.75} />,
+          },
+        ],
+      },
       ...(showNetwork
         ? [{
           id: 'network' as ConsolidatedSettingsSectionId,
-          group: 'connection' as const,
-          groupLabel: connectionGroupLabel,
+          group: 'advanced' as const,
+          groupLabel: advancedGroupLabel,
           label: t('settingsPanel.network'),
           icon: <Wifi className="size-4" strokeWidth={1.75} />,
         }]
         : []),
       {
         id: 'diagnostics',
-        group: 'connection',
-        groupLabel: connectionGroupLabel,
+        group: 'advanced',
+        groupLabel: advancedGroupLabel,
         label: t('settingsPanel.diagnostics'),
         icon: <Activity className="size-4" strokeWidth={1.75} />,
       },
       ...(showExtensions
         ? [{
           id: 'extensions' as ConsolidatedSettingsSectionId,
-          group: 'connection' as const,
-          groupLabel: connectionGroupLabel,
+          group: 'advanced' as const,
+          groupLabel: advancedGroupLabel,
           label: t('settingsPanel.extensions'),
           icon: <Puzzle className="size-4" strokeWidth={1.75} />,
           subTabs: extensionsSubTabs,
@@ -763,12 +773,13 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
 
       const performNavigate = () => {
         setActiveSection(nextSection);
+        if (ADVANCED_SETTINGS_SECTIONS.has(nextSection)) {
+          setIsAdvancedExpanded(true);
+        }
         if (validSubTab) {
           setSubTabBySection((prev) => ({ ...prev, [nextSection]: validSubTab }));
         }
-        if (options.dataSub) {
-          setDataSubSection(options.dataSub);
-        }
+        setDataSubSection(options.dataSub);
 
         if (!isModal) {
           if (options.syncHash || fellBack) {
@@ -881,9 +892,8 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     () =>
       (
         [
-          { id: 'app', label: t('settingsPanel.section-app') },
-          { id: 'ai-data', label: t('settingsPanel.section-ai-data') },
-          { id: 'connection', label: t('settingsPanel.section-connection') },
+          { id: 'primary', label: t('settingsPanel.section-primary') },
+          { id: 'advanced', label: t('settingsPanel.section-advanced') },
         ] as const
       )
         .map((group) => ({
@@ -955,56 +965,84 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
 
   const renderSidebarRows = () => (
     filteredSidebarGroups.length > 0 ? (
-      filteredSidebarGroups.map((group) => (
-        <div key={group.id} className="app-side-section">
-          <p
-            className="app-section-label app-side-group-label text-label-sm font-medium text-tertiary select-none"
-            aria-hidden="true"
-          >
-            {group.label}
-          </p>
-          <div className="app-side-list">
-            {group.items.map((section) => {
-              const isActive = resolvedActiveSection === section.id;
-              return (
-                <button
-                  key={section.id}
-                  type="button"
-                  onClick={() => handleSelectSection(section.id)}
-                  role="tab"
-                  id={`settings-tab-${section.id}`}
-                  aria-selected={isActive}
-                  aria-controls={`settings-tabpanel-${section.id}`}
+      filteredSidebarGroups.map((group) => {
+        const isAdvancedGroup = group.id === 'advanced';
+        const isExpanded = !isAdvancedGroup || isAdvancedExpanded || Boolean(matchedSectionIds);
+        return (
+          <div key={group.id} className="app-side-section">
+            {isAdvancedGroup ? (
+              <button
+                type="button"
+                aria-expanded={isExpanded}
+                aria-controls="settings-advanced-group-list"
+                onClick={() => setIsAdvancedExpanded((prev) => !prev)}
+                className="app-section-label app-side-group-label flex w-full items-center justify-between gap-2 rounded-sm px-2 py-1 text-left text-label-sm font-medium text-tertiary transition-colors hover:bg-fill-hover hover:text-foreground select-none"
+              >
+                <span>{group.label}</span>
+                <ChevronDown
+                  aria-hidden="true"
                   className={cn(
-                    'app-side-item flex h-row-sidebar min-h-row-sidebar w-full items-center justify-between gap-2 rounded-sm px-2 text-left text-label select-none -outline-offset-2 transition-[background-color,color] duration-micro ease-out-subtle hover:duration-instant',
-                    isActive
-                      ? 'bg-fill-selected font-medium text-foreground'
-                      : 'font-normal text-secondary hover:bg-fill-hover hover:text-foreground',
+                    'size-3.5 shrink-0 transition-transform duration-150',
+                    isExpanded && 'rotate-180',
                   )}
-                >
-                  <span className="app-side-item-label min-w-0 flex-1">
-                    <span className={cn('flex size-4 shrink-0 items-center justify-center [&_svg]:size-4', isActive ? 'text-foreground' : 'text-tertiary')}>
-                      {section.icon}
-                    </span>
-                    <span className="truncate">{section.label}</span>
-                  </span>
-                  {section.badge != null && (
-                    <span
-                      aria-label={`${section.label}: ${section.badge}`}
+                />
+              </button>
+            ) : (
+              <p
+                className="app-section-label app-side-group-label text-label-sm font-medium text-tertiary select-none"
+                aria-hidden="true"
+              >
+                {group.label}
+              </p>
+            )}
+            {isExpanded && (
+              <div
+                id={isAdvancedGroup ? 'settings-advanced-group-list' : undefined}
+                className="app-side-list"
+              >
+                {group.items.map((section) => {
+                  const isActive = resolvedActiveSection === section.id;
+                  return (
+                    <button
+                      key={section.id}
+                      type="button"
+                      onClick={() => handleSelectSection(section.id)}
+                      role="tab"
+                      id={`settings-tab-${section.id}`}
+                      aria-selected={isActive}
+                      aria-controls={`settings-tabpanel-${section.id}`}
                       className={cn(
-                        'app-side-count ml-auto shrink-0 text-label-sm tabular-nums',
-                        isActive ? 'font-medium text-foreground' : 'font-normal text-tertiary',
+                        'app-side-item flex h-row-sidebar min-h-row-sidebar w-full items-center justify-between gap-2 rounded-sm px-2 text-left text-label select-none -outline-offset-2 transition-[background-color,color] duration-micro ease-out-subtle hover:duration-instant',
+                        isActive
+                          ? 'bg-fill-selected font-medium text-foreground'
+                          : 'font-normal text-secondary hover:bg-fill-hover hover:text-foreground',
                       )}
                     >
-                      {section.badge > 99 ? '99+' : section.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+                      <span className="app-side-item-label min-w-0 flex-1">
+                        <span className={cn('flex size-4 shrink-0 items-center justify-center [&_svg]:size-4', isActive ? 'text-foreground' : 'text-tertiary')}>
+                          {section.icon}
+                        </span>
+                        <span className="truncate">{section.label}</span>
+                      </span>
+                      {section.badge != null && (
+                        <span
+                          aria-label={`${section.label}: ${section.badge}`}
+                          className={cn(
+                            'app-side-count ml-auto shrink-0 text-label-sm tabular-nums',
+                            isActive ? 'font-medium text-foreground' : 'font-normal text-tertiary',
+                          )}
+                        >
+                          {section.badge > 99 ? '99+' : section.badge}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
-        </div>
-      ))
+        );
+      })
     ) : (
       <p className="px-3 py-4 text-label-sm text-tertiary">
         {t('settingsPanel.no-search-results')}

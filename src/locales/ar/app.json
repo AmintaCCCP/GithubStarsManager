@@ -162,7 +162,8 @@
     "name-icon": "الاسم والأيقونة",
     "all": "الكل",
     "editing-default-category-will-override-original": "تعديل الفئة الافتراضية سيتجاوز الإعدادات الأصلية. يمكنك إعادة التعيين في أي وقت.",
-    "save": "حفظ"
+    "save": "حفظ",
+    "this-default-category-has-been-modified-prefix": "تم تعديل هذه الفئة الافتراضية. الأصل:"
   },
   "categorySidebar": {
     "delete-category-confirmation": "تأكيد حذف الفئة",
@@ -194,7 +195,8 @@
     "needs-review": "بحاجة إلى مراجعة",
     "synced": "تمت مزامنة النجوم",
     "repository-count_one": "مستودع واحد ({{count}})",
-    "repository-count_other": "المستودعات: {{count}}"
+    "repository-count_other": "المستودعات: {{count}}",
+    "category-actions": "إجراءات {{name}}"
   },
   "codeSearchView": {
     "show-less": "عرض أقل",
@@ -210,7 +212,7 @@
     "match-mode": "وضع المطابقة",
     "fuzzy": "تقريبي",
     "whole-word": "كلمة كاملة",
-    "regexp-re2": "تعبير نمطي (RE2)",
+    "regexp-re2": "تعبير نمطي",
     "match-case": "مطابقة حالة الحروف",
     "starred-only": "المميزة بنجمة فقط",
     "filters": "المرشّحات",
@@ -233,7 +235,8 @@
     "loading-more": "جارٍ تحميل المزيد…",
     "load-more-v1-v2": "تحميل المزيد ({{v1}}/{{v2}})",
     "rate-limited": "تم تجاوز حد الطلبات لبحث الكود (429)، يرجى إعادة المحاولة لاحقًا.",
-    "search-failed": "تعذّر البحث، يرجى إعادة المحاولة."
+    "search-failed": "تعذّر البحث، يرجى إعادة المحاولة.",
+    "regexp-syntax-hint": "يستخدم صيغة التعبيرات النمطية RE2"
   },
   "header": {
     "menu": "القائمة",
@@ -478,7 +481,14 @@
     "back-to-view": "العودة إلى {{view}}",
     "save-and-leave": "حفظ ومغادرة",
     "unsaved-changes-in": "تغييرات غير محفوظة في {{tab}}",
-    "unsaved-changes-switch-message": "لديك تعديلات غير محفوظة في هذا التبويب. احفظها أو تجاهلها قبل الانتقال إلى {{target}}."
+    "unsaved-changes-switch-message": "لديك تعديلات غير محفوظة في هذا التبويب. احفظها أو تجاهلها قبل الانتقال إلى {{target}}.",
+    "section-primary": "الإعدادات",
+    "section-advanced": "متقدم",
+    "sync-backup": "المزامنة والنسخ الاحتياطي",
+    "github-sync": "مزامنة GitHub",
+    "backup-export": "النسخ الاحتياطي والتصدير",
+    "storage-cleanup": "التخزين والتنظيف",
+    "webdav-backend": "WebDAV والخادم"
   },
   "similarViewBanner": {
     "viewing-similar-repositories-of": "عرض مستودعات مشابهة لـ ",
@@ -711,9 +721,9 @@
     "auto": "تلقائي",
     "use-backend-when-available-otherwise-this-device": "استخدام الخادم الخلفي عند توفره، وإلا فهذا الجهاز",
     "prefer-backend": "تفضيل الخادم الخلفي",
-    "backend-proxied-request-families-prefer-the-back": "الطلبات الموجّهة عبر الخادم الخلفي تفضّل مخرج الخادم",
+    "backend-proxied-request-families-prefer-the-back": "إرسال الطلبات المدعومة عبر خادم الواجهة الخلفية أولاً",
     "browser-direct": "المتصفح مباشرة",
-    "skip-backend-proxying-and-use-this-device-networ": "تخطي التوجيه عبر الخادم الخلفي واستخدام شبكة هذا الجهاز",
+    "skip-backend-proxying-and-use-this-device-networ": "الاتصال مباشرة من هذا الجهاز دون استخدام الخادم الخلفي",
     "connected": "متصل",
     "checking": "جارٍ الفحص…",
     "not-connected": "غير متصل",
@@ -721,14 +731,14 @@
     "connection-ok": "الاتصال سليم",
     "version": "الإصدار",
     "network-request-routing": "توجيه طلبات الشبكة",
-    "choose-where-backend-proxied-github-release-requ": "اختر مصدر طلبات GitHub والإصدارات الموجّهة عبر الخادم الخلفي. يؤثر هذا على هذا الجهاز فقط ولا تتم مزامنته أبدًا.",
+    "choose-where-backend-proxied-github-release-requ": "اختر ما إذا كانت طلبات GitHub والإصدارات تمر عبر خادم الواجهة الخلفية أو مباشرة من هذا الجهاز. ينطبق هذا الإعداد على هذا الجهاز فقط ولا تتم مزامنته.",
     "the-backend-is-unreachable-right-now-so-auto-pre": "الخادم الخلفي غير متاح حاليًا، لذا يتصرف «تلقائي / تفضيل الخادم الخلفي» و«المتصفح مباشرةً» بالطريقة نفسها (كلاهما يستخدم هذا الجهاز). لن يغيّر التبديل السلوك الحالي.",
     "tip-pick-browser-direct-when-the-server-e-g-a-ma": "نصيحة: اختر «المتصفح مباشرةً» عندما لا يستطيع الخادم الخلفي (مثل VPS في البر الرئيسي للصين) الوصول إلى GitHub. تخرج حركة تنزيل aria2 من المكان الذي يعمل فيه aria2 ولا تتأثر. تستهلك الأصول الكبيرة المصادَقة والمُنزَّلة عبر المتصفح مباشرةً ذاكرة علامة التبويب.",
     "backend-url": "رابط الخادم الخلفي",
     "api-secret": "المفتاح السري لـ API",
-    "enter-backend-api-secret-optional": "أدخل API_SECRET للخادم الخلفي (اختياري)",
+    "enter-backend-api-secret-optional": "أدخل سر الخادم (اختياري)",
     "test-connection": "اختبار الاتصال",
-    "the-backend-url-is-shared-with-the-login-screen": "رابط الخادم الخلفي مشترك مع تدفق «لدي بيانات خادم بالفعل» في شاشة تسجيل الدخول: عدّله واضغط «اختبار الاتصال» لإعادة الفحص وحفظه؛ واتركه فارغًا للكشف التلقائي (الرابط المحفوظ أولًا، ثم الموقع الحالي). إذا كان متغير البيئة API_SECRET مضبوطًا في الخادم الخلفي، فأدخل القيمة نفسها أدناه. اتركه فارغًا إذا لم يكن مضبوطًا.",
+    "the-backend-url-is-shared-with-the-login-screen": "مشترك مع شاشة تسجيل الدخول. عدّل الرابط واضغط على اختبار الاتصال لحفظه، أو اتركه فارغاً للاكتشاف التلقائي.",
     "sync-to-backend": "المزامنة إلى الخادم الخلفي",
     "upload-local-data-to-backend": "رفع البيانات المحلية إلى الخادم الخلفي",
     "syncing": "جارٍ المزامنة…",
@@ -740,7 +750,9 @@
     "release-information": "معلومات الإصدار",
     "ai-service-configurations": "تكوينات خدمات الذكاء الاصطناعي",
     "webdav-configurations": "تكوينات WebDAV",
-    "category-visibility-settings": "إعدادات مستوى ظهور الفئة"
+    "category-visibility-settings": "إعدادات مستوى ظهور الفئة",
+    "technical-details": "التفاصيل التقنية",
+    "api-secret-env-note": "إذا كان خادم الواجهة الخلفية يضبط متغير البيئة API_SECRET، فأدخل نفس القيمة في حقل سر API أعلاه، وإلا فاتركه فارغاً."
   },
   "backupPanel": {
     "backup-restore": "نسخة احتياطية واستعادة",
@@ -768,7 +780,8 @@
     "select-backup-snapshot-description": "اختر لقطة WebDAV لاستعادتها. ستؤدي الاستعادة إلى استبدال بياناتك المحلية الحالية.",
     "backup-snapshots-list": "لقطات النسخ الاحتياطي",
     "cancel": "إلغاء",
-    "restore-selected": "استعادة المحدد"
+    "restore-selected": "استعادة المحدد",
+    "webdav-cloud-snapshots": "لقطات WebDAV السحابية"
   },
   "categoryPanel": {
     "delete-custom-category": "هل تريد حذف الفئة المخصصة؟",
@@ -823,7 +836,8 @@
     "move-to-bottom": "نقل إلى آخر القائمة",
     "edit": "تعديل",
     "hide": "إخفاء",
-    "hidden-default-categories": "الفئات الافتراضية المخفية"
+    "hidden-default-categories": "الفئات الافتراضية المخفية",
+    "push-to-github-lists-link": "دفع إلى قوائم GitHub"
   },
   "dataManagementPanel": {
     "repositories": "المستودعات",
@@ -1118,8 +1132,8 @@
     "enable-mcp-service": "تفعيل خدمة MCP",
     "status": "الحالة",
     "refresh": "تحديث",
-    "vector-search-not-configured-gsm-vector-search-w": "البحث المتجهي غير مُهيّأ: لن تُدرج أداة gsm_vector_search. يمكن ضبطه ضمن «البحث المتجهي».",
-    "vector-search-enabled-gsm-vector-search-is-liste": "البحث المتجهي مفعّل؛ تم إدراج gsm_vector_search.",
+    "vector-search-not-configured-gsm-vector-search-w": "لم يتم إعداد البحث الدلالي بالمتجهات بعد، لذا يمكن لوكلاء الذكاء الاصطناعي استخدام البحث بالكلمات المفتاحية فقط. قم بإعداده في قسم البحث بالمتجهات.",
+    "vector-search-enabled-gsm-vector-search-is-liste": "البحث الدلالي بالمتجهات مفعّل ومتاح لوكلاء الذكاء الاصطناعي المتصلين.",
     "local-listen": "الاستماع المحلي",
     "host": "المضيف",
     "port": "المنفذ",
@@ -1142,8 +1156,10 @@
     "copy-sse-json": "نسخ SSE JSON",
     "read-only-tools-gsm-status-gsm-search-repos-gsm": "أدوات للقراءة فقط: gsm_status / gsm_search_repos / gsm_get_repo / gsm_list_categories / gsm_list_repos_by_category / gsm_stats",
     "optional-gsm-vector-search-when-vector-search-is": "اختياري: gsm_vector_search (عند ضبط البحث المتجهي)",
-    "prefer-streamable-http-json-above-if-the-client": "يُفضل HTTP القابل للبث (JSON أعلاه). إذا كان العميل يدعم SSE القديم فقط، استخدم رابط SSE أدناه: GET يفتح التدفق، ثم POST للرسائل.",
-    "status-with-value": "الحالة: {{status}}"
+    "prefer-streamable-http-json-above-if-the-client": "استخدم الإعداد الرئيسي أعلاه لمعظم العملاء. استخدم إعداد SSE القديم أدناه فقط إذا كان عميلك لا يدعم Streamable HTTP.",
+    "status-with-value": "الحالة: {{status}}",
+    "protocol-and-tool-reference": "مرجع البروتوكول والأدوات",
+    "sse-protocol-note": "يفتح نقل SSE القديم تدفق أحداث عبر GET ويرسل طلبات العميل عبر POST إلى نقطة النهاية messages."
   },
   "menuManagementPanel": {
     "menu-management": "إدارة القائمة",
@@ -1491,7 +1507,7 @@
     "high-precision-slower": "🎯 دقة عالية، أبطأ",
     "readme-max-characters": "الحد الأقصى لعدد الأحرف في README",
     "embedding-batch-size": "حجم دفعة التضمين",
-    "embedding-batch-size-hint": "عدد المستودعات في كل طلب تضمين. قلّله إذا أعادت API الخطأ 429.",
+    "embedding-batch-size-hint": "عدد المستودعات المعالجة في كل طلب. خفّض هذه القيمة إذا أبلغ المزود عن أخطاء حد المعدل.",
     "embedding-concurrency": "تزامن طلبات التضمين",
     "embedding-concurrency-hint": "عدد الطلبات المرسلة في الوقت نفسه. أبقِه 1 ما لم يسمح المزوّد بأكثر.",
     "recommended-4000-8000-longer-higher-precision-bu": "موصى به 4000-8000. الأطول = دقة أعلى لكن أبطأ في الفهرسة",
@@ -1510,12 +1526,12 @@
     "search-parameters": "معاملات البحث",
     "similarity-threshold": "حد التشابه",
     "higher-stricter-fewer-but-more-precise-results-l": "أعلى = أكثر صرامة، نتائج أقل لكن أدق؛ أدنى = استدعاء أوسع لكن قد يتضمن ضوضاء",
-    "results-count-top-k": "عدد النتائج (Top K)",
-    "max-results-from-vector-search-more-wider-recall": "الحد الأقصى للنتائج من البحث المتجهي. كلما زاد العدد اتسع الاستدعاء، لكن تكلفة إعادة الترتيب بواسطة LLM ترتفع.",
-    "hyde-query-preprocessing": "معالجة استعلام HyDE المسبقة",
-    "ai-generates-ideal-repo-description-before-searc": "يُنشئ الذكاء الاصطناعي وصفًا مثاليًا للمستودع قبل البحث، ما يحسّن الاستدعاء للاستعلامات القصيرة والاستعلامات بالصينية.",
-    "llm-semantic-reranking": "إعادة ترتيب دلالي بواسطة LLM",
-    "llm-reranks-vector-results-by-semantic-relevance": "يعيد LLM ترتيب نتائج المتجهات حسب الصلة الدلالية، ما يحسّن جودة الترتيب بشكل ملحوظ.",
+    "results-count-top-k": "الحد الأقصى للنتائج",
+    "max-results-from-vector-search-more-wider-recall": "الحد الأقصى للمستودعات المعروضة في كل بحث. القيم الأعلى تعثر على نتائج أكثر لكنها تستغرق وقتاً أطول قليلاً.",
+    "hyde-query-preprocessing": "توسيع الاستعلامات القصيرة بالذكاء الاصطناعي",
+    "ai-generates-ideal-repo-description-before-searc": "يعيد صياغة الاستعلامات القصيرة أو غير الإنجليزية إلى وصف أوضح قبل البحث لتحسين النتائج.",
+    "llm-semantic-reranking": "تحسين ترتيب النتائج بالذكاء الاصطناعي",
+    "llm-reranks-vector-results-by-semantic-relevance": "يستخدم نموذج الذكاء الاصطناعي لإعادة ترتيب النتائج حسب الصلة لإظهار أفضل التطابقات أولاً.",
     "save-search-parameters": "حفظ معاملات البحث",
     "delete-index": "حذف الفهرس",
     "if-you-changed-the-embedding-model-different-dim": "إذا غيّرت نموذج التضمين (بأبعاد مختلفة)، فاحذف الفهرس القديم وأعد إنشاءه.",
@@ -1561,7 +1577,8 @@
     "unsaved-changes": "تغييرات غير محفوظة",
     "all-changes-saved": "تم حفظ جميع التغييرات",
     "discard-changes": "تجاهل",
-    "save-changes": "حفظ التغييرات"
+    "save-changes": "حفظ التغييرات",
+    "advanced-indexing-and-search": "الفهرسة والبحث المتقدم"
   },
   "webDAVPanel": {
     "webdav-configuration": "تهيئة WebDAV",
