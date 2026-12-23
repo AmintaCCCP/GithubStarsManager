@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Router } from 'express';
+import { Router, type Response } from 'express';
 import { getDb } from '../db/connection.js';
 import { encrypt, decrypt } from '../services/crypto.js';
 import { config } from '../config.js';
@@ -7,6 +7,22 @@ import { logger } from '../services/logger.js';
 import { checkSliceNotModified } from '../services/syncRevisions.js';
 
 const router = Router();
+const DECRYPTED_CACHE_CONTROL = 'no-store, no-cache, must-revalidate';
+
+/**
+ * Sends a decrypted config JSON response without triggering Express's default
+ * ETag generation or 304 freshness handling, while preserving Vary headers.
+ */
+function sendNoStoreJson(res: Response, body: unknown): void {
+  const payload = Buffer.from(JSON.stringify(body), 'utf8');
+  res.vary('X-GSM-Profile');
+  res.vary('Authorization');
+  res.setHeader('Cache-Control', DECRYPTED_CACHE_CONTROL);
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.removeHeader('ETag');
+  res.status(200);
+  res.end(payload);
+}
 
 type SecretStatus = 'ok' | 'empty' | 'decrypt_failed';
 
@@ -218,7 +234,7 @@ router.get('/api/configs/ai', (req, res) => {
   try {
     const db = getDb();
     const shouldDecrypt = req.query.decrypt === 'true';
-    if (checkSliceNotModified(req, res, db, 'ai', shouldDecrypt ? 'd=1' : 'd=0')) {
+    if (!shouldDecrypt && checkSliceNotModified(req, res, db, 'ai', 'd=0')) {
       return;
     }
     const rows = db.prepare('SELECT * FROM ai_configs ORDER BY id ASC').all() as Record<string, unknown>[];
@@ -246,6 +262,10 @@ router.get('/api/configs/ai', (req, res) => {
         mimoPlan: row.mimo_plan ?? null,
       };
     });
+    if (shouldDecrypt) {
+      sendNoStoreJson(res, configs);
+      return;
+    }
     res.json(configs);
   } catch (err) {
     logger.errorFromError('configs.getAI', 'GET /api/configs/ai error', err);
@@ -315,7 +335,7 @@ router.get('/api/configs/webdav', (req, res) => {
   try {
     const db = getDb();
     const shouldDecrypt = req.query.decrypt === 'true';
-    if (checkSliceNotModified(req, res, db, 'webdav', shouldDecrypt ? 'd=1' : 'd=0')) {
+    if (!shouldDecrypt && checkSliceNotModified(req, res, db, 'webdav', 'd=0')) {
       return;
     }
     const rows = db.prepare('SELECT * FROM webdav_configs ORDER BY id ASC').all() as Record<string, unknown>[];
@@ -339,6 +359,10 @@ router.get('/api/configs/webdav', (req, res) => {
         customUserAgent: (row.custom_user_agent as string | undefined) ?? undefined,
       };
     });
+    if (shouldDecrypt) {
+      sendNoStoreJson(res, configs);
+      return;
+    }
     res.json(configs);
   } catch (err) {
     logger.errorFromError('configs.getWebDAV', 'GET /api/configs/webdav error', err);
@@ -606,7 +630,7 @@ router.get('/api/configs/embedding', (req, res) => {
   try {
     const db = getDb();
     const shouldDecrypt = req.query.decrypt === 'true';
-    if (checkSliceNotModified(req, res, db, 'embedding', shouldDecrypt ? 'd=1' : 'd=0')) {
+    if (!shouldDecrypt && checkSliceNotModified(req, res, db, 'embedding', 'd=0')) {
       return;
     }
     const rows = db.prepare('SELECT * FROM embedding_configs ORDER BY id ASC').all() as Record<string, unknown>[];
@@ -630,6 +654,10 @@ router.get('/api/configs/embedding', (req, res) => {
         isActive: !!row.is_active,
       };
     });
+    if (shouldDecrypt) {
+      sendNoStoreJson(res, configs);
+      return;
+    }
     res.json(configs);
   } catch (err) {
     logger.errorFromError('configs.getEmbedding', 'GET /api/configs/embedding error', err);
@@ -698,13 +726,18 @@ router.get('/api/configs/vector-search', (req, res) => {
   try {
     const db = getDb();
     const shouldDecrypt = req.query.decrypt === 'true';
-    if (checkSliceNotModified(req, res, db, 'vectorSearch', shouldDecrypt ? 'd=1' : 'd=0')) {
+    if (!shouldDecrypt && checkSliceNotModified(req, res, db, 'vectorSearch', 'd=0')) {
       return;
     }
     const row = db.prepare('SELECT * FROM vector_search_configs WHERE id = ?').get('default') as Record<string, unknown> | undefined;
 
     if (!row) {
-      res.json({ enabled: false, workerUrl: '', authToken: '', embeddingConfigId: '', indexMode: 'readme', readmeMaxChars: 6000, searchThreshold: 0.35, searchTopK: 30, enableHyDE: true, enableReranking: true });
+      const emptyConfig = { enabled: false, workerUrl: '', authToken: '', embeddingConfigId: '', indexMode: 'readme', readmeMaxChars: 6000, searchThreshold: 0.35, searchTopK: 30, enableHyDE: true, enableReranking: true };
+      if (shouldDecrypt) {
+        sendNoStoreJson(res, emptyConfig);
+      } else {
+        res.json(emptyConfig);
+      }
       return;
     }
 
@@ -725,7 +758,7 @@ router.get('/api/configs/vector-search', (req, res) => {
       try { status = JSON.parse(row.status_json); } catch { /* ignore */ }
     }
 
-    res.json({
+    const payload = {
       enabled: !!row.enabled,
       workerUrl: row.worker_url ?? '',
       authToken,
@@ -740,7 +773,13 @@ router.get('/api/configs/vector-search', (req, res) => {
       embeddingFormatVersion: typeof row.embedding_format_version === 'number' ? row.embedding_format_version : undefined,
       status,
       lastSyncAt: row.last_sync_at ?? null,
-    });
+    };
+
+    if (shouldDecrypt) {
+      sendNoStoreJson(res, payload);
+      return;
+    }
+    res.json(payload);
   } catch (err) {
     logger.errorFromError('configs.getVectorSearch', 'GET /api/configs/vector-search error', err);
     res.status(500).json({ error: 'Failed to fetch vector search config', code: 'FETCH_VECTOR_SEARCH_CONFIG_FAILED' });
