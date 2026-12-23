@@ -201,7 +201,9 @@ router.post('/api/releases/batch-read', (req, res) => {
 router.post('/api/releases/mark-all-read', (_req, res) => {
   try {
     const db = getDb();
-    const result = db.prepare('UPDATE releases SET is_read = 1').run();
+    const result = db
+      .prepare('UPDATE releases SET is_read = 1 WHERE is_read = 0 OR is_read IS NULL')
+      .run();
     res.json({ updated: result.changes });
   } catch (err) {
     console.error('POST /api/releases/mark-all-read error:', err);
