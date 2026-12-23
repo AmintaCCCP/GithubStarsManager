@@ -2,7 +2,8 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { randomUUID } = require('node:crypto');
+
+const { writeJsonFileAtomic } = require('./atomicJsonFile');
 
 /**
  * 插件市场（自助插件源）的状态文件：记录用户添加的插件源列表。
@@ -92,22 +93,7 @@ function createMarketplaceStateStore(statePath) {
     },
     save(state) {
       const normalized = normalizeState(state);
-      fs.mkdirSync(path.dirname(resolvedPath), { recursive: true });
-      const temporaryPath = `${resolvedPath}.${process.pid}.${randomUUID()}.tmp`;
-      try {
-        fs.writeFileSync(temporaryPath, `${JSON.stringify(normalized, null, 2)}\n`, {
-          encoding: 'utf8',
-          mode: 0o600,
-        });
-        fs.renameSync(temporaryPath, resolvedPath);
-      } catch (error) {
-        try {
-          fs.unlinkSync(temporaryPath);
-        } catch {
-          // Ignore cleanup errors; the original save error is more useful.
-        }
-        throw error;
-      }
+      writeJsonFileAtomic(resolvedPath, normalized);
     },
   };
 }
