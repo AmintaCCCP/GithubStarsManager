@@ -44,7 +44,10 @@ const createRepository = (id: number, overrides: Partial<Repository> = {}): Repo
 describe('discovery channel visibility', () => {
   beforeEach(() => {
     useAppStore.setState({
-      discoveryChannels: useAppStore.getInitialState().discoveryChannels.map(channel => ({ ...channel })),
+      discoveryChannels: useAppStore.getInitialState().discoveryChannels.map(channel => ({
+        ...channel,
+        enabled: channel.id === 'telegram' ? true : channel.enabled,
+      })),
       selectedDiscoveryChannel: 'telegram',
     });
   });
