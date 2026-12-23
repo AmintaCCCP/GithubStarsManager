@@ -121,7 +121,7 @@ export const useBackupActions = (): BackupActions => {
         version: '1.2',
       };
       const filename = formatBackupFilename(now);
-      const success = await new WebDAVService(resolvedConfig).uploadFile(filename, JSON.stringify(backupData, null, 2));
+      const success = await new WebDAVService(resolvedConfig).uploadFile(filename, backupData);
       if (success) {
         state.setLastBackup(nowIso);
         toast(t('useBackupActions.data-backup-successful'), 'success');

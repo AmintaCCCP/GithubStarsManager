@@ -19,8 +19,13 @@ describe('normalizeRepositoryCardActions', () => {
     expect(new Set(result.map((item) => item.id)).size).toBe(REPOSITORY_CARD_ACTION_IDS.length);
   });
 
-  it('falls back to the existing visible order when no preference exists', () => {
-    expect(normalizeRepositoryCardActions(undefined).map((item) => item.id)).toEqual(REPOSITORY_CARD_ACTION_IDS);
-    expect(normalizeRepositoryCardActions(undefined).every((item) => item.visible)).toBe(true);
+  it('falls back to the default visible subset (analyze, ask, github) when no preference exists', () => {
+    const defaults = normalizeRepositoryCardActions(undefined);
+    expect(defaults.map((item) => item.id)).toEqual(REPOSITORY_CARD_ACTION_IDS);
+    expect(defaults.filter((item) => item.visible).map((item) => item.id)).toEqual([
+      'analyze',
+      'ask',
+      'github',
+    ]);
   });
 });

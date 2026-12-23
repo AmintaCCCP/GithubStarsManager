@@ -97,7 +97,9 @@
     "tracked-by-external-release-sources": "{{sources}} で Release を追跡中（クリックしてスター購読を追加）",
     "starred-release-source-disabled": "スター購読ソースが無効です（リリースソース設定で有効化）",
     "tracked-by-external-release-sources-starred-disabled": "{{sources}} で Release を追跡中（スター購読ソースは無効）",
-    "archived-unstar-disabled-hint": "アーカイブ済みリポジトリはスターを解除できません（GitHub の制限）"
+    "archived-unstar-disabled-hint": "アーカイブ済みリポジトリはスターを解除できません（GitHub の制限）",
+    "retry-analysis": "分析を再試行",
+    "ai-error-details": "AI 分析エラーの詳細を表示"
   },
   "repositoryEditModal": {
     "edit-repository-info": "倉庫情報の編集",
@@ -180,7 +182,9 @@
     "sync-scope-stars-only-full": "スター済みリポジトリのみ",
     "sync-scope-stars-and-lists-full": "スター済みリポジトリと GitHub Lists",
     "sync-scope-stars-only-hint": "スター済みの全リポジトリを同期",
-    "sync-scope-stars-and-lists-hint": "GitHub Lists もタグとカテゴリとして取得"
+    "sync-scope-stars-and-lists-hint": "GitHub Lists もタグとカテゴリとして取得",
+    "clear-search": "検索をクリア",
+    "no-matching-repositories-hint": "一致するリポジトリが見つかりません。検索条件やフィルターを調整してください。"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "スター確認をキャンセルする",
@@ -255,13 +259,13 @@
     "download-failed": "ダウンロードに失敗しました"
   },
   "useSearchActions": {
-    "ai-semantic-analysis": "AI セマンティック分析…",
-    "ai-selecting-relevant-repositories": "AIが関連倉庫を選択…",
-    "ai-request-failed-fell-back-to-local-lexical-sea": "AIリクエストが失敗したため、ローカルの語彙検索にフォールバックしました。",
-    "ai-analyzing-query": "AI分析クエリ…",
-    "generating-query-vector": "クエリ ベクトルを生成します…",
-    "searching-vector-index": "ベクター ライブラリを検索…",
-    "ai-semantic-reranking": "AI セマンティック並べ替え…",
+    "ai-semantic-analysis": "検索内容を理解しています…",
+    "ai-selecting-relevant-repositories": "関連リポジトリを抽出しています…",
+    "ai-request-failed-fell-back-to-local-lexical-sea": "AI 検索を完了できませんでした。代わりにキーワード一致を表示しています。",
+    "ai-analyzing-query": "検索内容を理解しています…",
+    "generating-query-vector": "スマート検索を準備しています…",
+    "searching-vector-index": "スター済みリポジトリを検索しています…",
+    "ai-semantic-reranking": "関連度順に並べ替えています…",
     "github-token-not-found-please-login-again": "GitHub トークンが見つかりません。再度ログインしてください。",
     "failed-to-get-github-username-please-login-again": "GitHub ユーザー名を取得できません。再度ログインしてください。",
     "synced-v1-lists-applied-to-appliedtotal-unlocked": "{{v1}} 個のリストが同期され、ロックされていない {{appliedTotal}} 個のウェアハウスに適用されました: {{listSummary}}{{createdHint}}",
@@ -273,12 +277,13 @@
     "list-sync-new-categories_one": "（{{count}} 個の分類を新規作成）",
     "list-sync-new-categories_other": "（{{count}} 個の分類を新規作成）",
     "list-sync-complete": "{{lists}} 個の list を同期しました（{{newCount}} 個の分類を新規作成）。",
-    "vector-fallback-unavailable": "ベクトル検索を利用できないため、キーワード検索の結果を表示しています。",
-    "vector-fallback-embedding-failed": "ベクトル検索を利用できません（埋め込みサービスエラー）。キーワード検索の結果を表示しています。",
-    "vector-fallback-dense-failed": "ベクトル検索を利用できません（ベクトルインデックスエラー）。キーワード検索の結果を表示しています。",
-    "vector-fallback-no-matches": "ベクトル検索で意味的な一致が見つからなかったため、キーワード検索の結果を表示しています。",
+    "vector-fallback-unavailable": "スマート検索は現在利用できません。キーワード一致を表示しています。",
+    "vector-fallback-embedding-failed": "スマート検索が AI サービスに接続できませんでした。キーワード一致を表示しています。",
+    "vector-fallback-dense-failed": "スマート検索のインデックスを読み込めませんでした。キーワード一致を表示しています。",
+    "vector-fallback-no-matches": "スマート検索で近い一致が見つかりませんでした。キーワード一致を表示しています。",
     "search-unexpected-error": "予期しないエラーにより検索に失敗しました。もう一度お試しください。",
-    "retry": "再試行"
+    "retry": "再試行",
+    "update-token": "トークンを更新"
   },
   "repositoryHealthPanel": {
     "activity": "アクティビティ",
@@ -322,7 +327,15 @@
   },
   "bulkActionToolbar": {
     "all-selected-archived-unstar-disabled": "選択されたリポジトリはすべてアーカイブ済みのため、スターを解除できません（GitHub の制限）",
-    "unstarring-progress": "スター解除中 {{current}}/{{total}}"
+    "unstarring-progress": "スター解除中 {{current}}/{{total}}",
+    "categorize": "分類",
+    "ai-summary": "AI 要約",
+    "unstar": "スター解除",
+    "more": "その他",
+    "confirm-unstar-title_one": "{{count}} 件のスターを解除しますか？",
+    "confirm-unstar-title_other": "{{count}} 件のスターを解除しますか？",
+    "confirm-unstar-action": "解除を確定",
+    "cancel": "キャンセル"
   },
   "deepLink": {
     "sign-in-required": "このリンクを処理するには、先に GitHub にサインインしてください。",
@@ -339,5 +352,25 @@
     "missing-content": "リンクに記事の内容が含まれていません。",
     "invalid-content": "リンク内の記事の内容が無効であるか、デコードできませんでした。",
     "content-too-large": "リンク内の記事の内容が最大文字数制限を超えています。"
+  },
+  "searchBar": {
+    "search-placeholder": "名前、説明、トピック、タグで検索…",
+    "ai-search-hint": "スマート検索には AI 検索をクリックまたは Shift+Enter",
+    "text-search-active": "名前・説明・トピック・タグのテキスト一致を表示中",
+    "ai-search-active": "AI スマート検索結果を表示中",
+    "ai-search-tooltip": "意味や意図で一致する AI スマート検索を実行（Shift+Enter）",
+    "ai-display-short": "AI",
+    "original-display-short": "原文"
+  },
+  "readmeModal": {
+    "workspace-actions": "リポジトリ操作",
+    "starred": "スター済み",
+    "unstar": "スター解除",
+    "star": "スター",
+    "ai-analyze": "AI 分析",
+    "analyzing": "分析中…",
+    "edit": "編集",
+    "releases": "リリース",
+    "ask-ai": "AI に質問"
   }
 }

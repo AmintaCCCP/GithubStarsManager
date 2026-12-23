@@ -1,7 +1,7 @@
 import React, { Suspense, useEffect, useLayoutEffect, useMemo, useCallback, useDeferredValue, useState, useRef } from 'react';
 import { LoginScreen } from './components/LoginScreen';
 import { Header } from './components/Header';
-import { SearchBar } from './components/SearchBar';
+import { SearchBar, RepositoriesHeaderActions } from './components/SearchBar';
 import { RepositoryList, type MobileRepositoryAnalysisActions } from './components/RepositoryList';
 import { CategorySidebar } from './components/CategorySidebar';
 import { WorkspacePageHeader } from './components/WorkspacePageHeader';
@@ -28,6 +28,7 @@ import { ListsPushIndicator } from './components/ListsPushIndicator';
 import { BackgroundAIAnalysisIndicator } from './components/BackgroundAIAnalysisIndicator';
 import { FloatingOverlayDock } from './components/FloatingOverlayDock';
 import { aiAnalysisJobController } from './hooks/aiAnalysisJobController';
+import { githubStatusStore } from './hooks/githubStatusStore';
 import type { AppState } from './types';
 import { PluginPageHost } from './components/PluginPageHost';
 import { DeepLinkHost } from './components/DeepLinkHost';
@@ -180,7 +181,9 @@ const RepositoriesView = React.memo(({
   }, [similarView?.active, hasActiveQueryOrFilter, exitSimilarView]);
 
   const [sidebarWidth, setSidebarWidth] = useState<number>(readPersistedSidebarWidth);
-  const [isResizingSidebar, setIsResizingSidebar] = useState(false);
+  const sidebarWidthRef = useRef<number>(sidebarWidth);
+  const workspaceRef = useRef<HTMLDivElement | null>(null);
+  const separatorRef = useRef<HTMLDivElement | null>(null);
   const resizeCleanupRef = useRef<(() => void) | null>(null);
   const isMobile = useIsMobile();
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
@@ -205,37 +208,87 @@ const RepositoriesView = React.memo(({
     }
   }, []);
 
+  const applySidebarWidthToDom = useCallback((width: number) => {
+    sidebarWidthRef.current = width;
+    workspaceRef.current?.style.setProperty('--app-sidebar-width', `${width}px`);
+    separatorRef.current?.setAttribute('aria-valuenow', String(width));
+  }, []);
+
+  const setResizingVisualState = useCallback((active: boolean) => {
+    const workspace = workspaceRef.current;
+    if (workspace) {
+      if (active) {
+        workspace.dataset.resizing = 'true';
+        workspace.classList.add('select-none');
+      } else {
+        delete workspace.dataset.resizing;
+        workspace.classList.remove('select-none');
+      }
+    }
+    const separator = separatorRef.current;
+    if (separator) {
+      if (active) {
+        separator.dataset.resizing = 'true';
+      } else {
+        delete separator.dataset.resizing;
+      }
+    }
+  }, []);
+
   const commitSidebarWidth = useCallback((nextWidth: number) => {
     // End any in-flight drag first so its deferred persist (stopResizing) cannot
     // overwrite the value we are about to commit.
     resizeCleanupRef.current?.();
     const clamped = Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, Math.round(nextWidth)));
+    applySidebarWidthToDom(clamped);
     setSidebarWidth(clamped);
     persistSidebarWidth(clamped);
-  }, [persistSidebarWidth]);
+  }, [applySidebarWidthToDom, persistSidebarWidth]);
 
   const handleSidebarResizeStart = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
     event.preventDefault();
+    resizeCleanupRef.current?.();
     const startX = event.clientX;
     // In RTL the sidebar sits on the right, so dragging left must widen it.
     const directionSign = getComputedStyle(event.currentTarget).direction === 'rtl' ? -1 : 1;
-    const startWidth = sidebarWidth;
+    const startWidth = sidebarWidthRef.current;
     let latestWidth = startWidth;
-    setIsResizingSidebar(true);
+    let rafId: number | null = null;
+    let cleanedUp = false;
+    setResizingVisualState(true);
+
+    const flushWidth = () => {
+      rafId = null;
+      applySidebarWidthToDom(latestWidth);
+    };
 
     const handlePointerMove = (moveEvent: PointerEvent) => {
-      const next = Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, Math.round(startWidth + directionSign * (moveEvent.clientX - startX))));
+      const next = Math.min(
+        MAX_SIDEBAR_WIDTH,
+        Math.max(MIN_SIDEBAR_WIDTH, Math.round(startWidth + directionSign * (moveEvent.clientX - startX))),
+      );
+      if (next === latestWidth) return;
       latestWidth = next;
-      setSidebarWidth(next);
+      if (rafId === null) {
+        rafId = window.requestAnimationFrame(flushWidth);
+      }
     };
 
     const stopResizing = () => {
-      setIsResizingSidebar(false);
+      if (cleanedUp) return;
+      cleanedUp = true;
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      applySidebarWidthToDom(latestWidth);
+      setResizingVisualState(false);
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', stopResizing);
       window.removeEventListener('pointercancel', stopResizing);
       resizeCleanupRef.current = null;
+      setSidebarWidth(latestWidth);
       persistSidebarWidth(latestWidth);
     };
 
@@ -243,7 +296,7 @@ const RepositoriesView = React.memo(({
     window.addEventListener('pointerup', stopResizing);
     window.addEventListener('pointercancel', stopResizing);
     resizeCleanupRef.current = stopResizing;
-  }, [sidebarWidth, persistSidebarWidth]);
+  }, [applySidebarWidthToDom, persistSidebarWidth, setResizingVisualState]);
 
   const handleSidebarResizeReset = useCallback(() => {
     commitSidebarWidth(DEFAULT_SIDEBAR_WIDTH);
@@ -255,11 +308,11 @@ const RepositoriesView = React.memo(({
     switch (event.key) {
       case 'ArrowLeft':
         event.preventDefault();
-        commitSidebarWidth(sidebarWidth - step);
+        commitSidebarWidth(sidebarWidthRef.current - step);
         break;
       case 'ArrowRight':
         event.preventDefault();
-        commitSidebarWidth(sidebarWidth + step);
+        commitSidebarWidth(sidebarWidthRef.current + step);
         break;
       case 'Home':
         event.preventDefault();
@@ -277,7 +330,7 @@ const RepositoriesView = React.memo(({
       default:
         break;
     }
-  }, [sidebarWidth, commitSidebarWidth]);
+  }, [commitSidebarWidth]);
 
   // 相似仓库视图激活时，列表数据源切换为相似结果，且忽略分类过滤
   const listRepositories = similarView?.active
@@ -308,7 +361,8 @@ const RepositoriesView = React.memo(({
 
   return (
     <div
-      className={`route-workspace lg:[&_.linear-sidebar]:border-e-0 ${isResizingSidebar ? 'select-none' : ''}`}
+      ref={workspaceRef}
+      className="route-workspace lg:[&_.linear-sidebar]:border-e-0 data-[resizing=true]:select-none"
       style={{ '--app-sidebar-width': `${sidebarWidth}px` } as React.CSSProperties}
     >
       <CategorySidebar
@@ -319,6 +373,7 @@ const RepositoriesView = React.memo(({
         onMobileOpenChange={setMobileDrawerOpen}
       />
       <div
+        ref={separatorRef}
         role="separator"
         tabIndex={0}
         aria-orientation="vertical"
@@ -332,11 +387,7 @@ const RepositoriesView = React.memo(({
         className="group hidden w-2 shrink-0 cursor-col-resize items-stretch justify-center self-stretch rounded-sm select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:flex"
       >
         <div
-          className={`transition-[width,background-color] duration-micro ease-out-subtle ${
-            isResizingSidebar
-              ? 'w-[2px] bg-accent-solid/70'
-              : 'w-px bg-border group-hover:w-[2px] group-hover:bg-accent-solid/70 group-focus-visible:w-[2px] group-focus-visible:bg-accent-solid/70'
-          }`}
+          className="w-px bg-border transition-[width,background-color] duration-micro ease-out-subtle group-hover:w-[2px] group-hover:bg-accent-solid/70 group-focus-visible:w-[2px] group-focus-visible:bg-accent-solid/70 group-data-[resizing=true]:w-[2px] group-data-[resizing=true]:bg-accent-solid/70"
         />
       </div>
       <div className={`workspace-content app-workspace-content flex flex-col p-0! lg:py-2! lg:pr-2.5! lg:pl-0! ${isMobile ? 'gap-0!' : ''}`}>
@@ -390,14 +441,20 @@ const RepositoriesView = React.memo(({
                   )}
                 </div>
               )}
+              actions={<RepositoriesHeaderActions analysisActions={mobileAnalysisActions} />}
             />
-            <SearchBar />
+            <SearchBar
+              showAISummary={showAISummary}
+              onShowAISummaryChange={setShowAISummary}
+              mobileAnalysisActions={mobileAnalysisActions}
+            />
             <RepositoryList
               repositories={listRepositories}
               selectedCategory={similarView?.active ? 'all' : selectedCategory}
               isPreSorted={isActive && !similarView?.active && searchResults !== repositories}
               showAISummary={showAISummary}
               onShowAISummaryChange={setShowAISummary}
+              onMobileAnalysisActionsChange={setMobileAnalysisActions}
             />
           </div>
         )}
@@ -553,6 +610,7 @@ function App() {
     if (prevAuthSessionIdentityRef.current === authSessionIdentity) return;
     prevAuthSessionIdentityRef.current = authSessionIdentity;
     aiAnalysisJobController.abortAllJobs();
+    githubStatusStore.resetSession();
     scrollOffsetsRef.current = {};
     setSettingsReturnView?.(null);
     setWorkspaceSessionKey((prev) => prev + 1);
@@ -587,6 +645,8 @@ function App() {
   }, [isAuthenticated]);
 
   // Restore the target view's saved scroll offset before paint on view switch.
+  // Keep isRestoringScrollRef active across the browser's async scroll event
+  // frame so programmatic window.scrollTo does not overwrite the saved offset.
   useLayoutEffect(() => {
     if (!isAuthenticated) return;
     const previousView = activeViewRef.current;
@@ -597,7 +657,21 @@ function App() {
     const targetY = scrollOffsetsRef.current[deferredView] ?? 0;
     isRestoringScrollRef.current = true;
     window.scrollTo({ top: targetY, behavior: 'auto' });
-    isRestoringScrollRef.current = false;
+    let frameId: number | null = null;
+    if (typeof window.requestAnimationFrame === 'function') {
+      frameId = window.requestAnimationFrame(() => {
+        frameId = null;
+        isRestoringScrollRef.current = false;
+      });
+    } else {
+      isRestoringScrollRef.current = false;
+    }
+    return () => {
+      if (frameId !== null && typeof window.cancelAnimationFrame === 'function') {
+        window.cancelAnimationFrame(frameId);
+      }
+      isRestoringScrollRef.current = false;
+    };
   }, [deferredView, isAuthenticated]);
 
   // Language side effect: zustand 的 language 是唯一事实源，这里只负责装载
@@ -696,11 +770,11 @@ function App() {
               inert={!isActive ? true : undefined}
               className={isActive ? 'motion-safe:animate-fade-in' : 'hidden'}
             >
-              <KeepAliveViewActiveContext.Provider value={isActive}>
+              <KeepAliveViewActiveContext value={isActive}>
                 <Suspense fallback={<ViewLoadingFallback />}>
                   {renderView(view)}
                 </Suspense>
-              </KeepAliveViewActiveContext.Provider>
+              </KeepAliveViewActiveContext>
             </div>
           );
         })}

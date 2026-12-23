@@ -916,4 +916,53 @@ describe('WebDAVService.listFileEntries', () => {
     await davService().downloadFile('my backup.json');
     expect(vi.mocked(window.fetch).mock.calls[0][0]).toBe('https://dav.example.com/backup/my%20backup.json');
   });
+
+  it('uploadFile 对结构化对象执行单次紧凑序列化且不调用 JSON.parse', async () => {
+    vi.mocked(window.fetch)
+      .mockResolvedValueOnce(new Response(null, { status: 201 })) // MKCOL
+      .mockResolvedValueOnce(new Response(null, { status: 201 })); // PUT
+
+    const parseSpy = vi.spyOn(JSON, 'parse');
+    const stringifySpy = vi.spyOn(JSON, 'stringify');
+    try {
+      const payloadObj = {
+        repositories: [{ id: 1, name: 'stars-manager' }],
+        version: '1.2',
+      };
+
+      await expect(davService().uploadFile('backup.json', payloadObj)).resolves.toBe(true);
+
+      expect(parseSpy).not.toHaveBeenCalled();
+      expect(stringifySpy).toHaveBeenCalledTimes(1);
+      expect(stringifySpy).toHaveBeenCalledWith(payloadObj);
+
+      const putCall = vi.mocked(window.fetch).mock.calls.find(([, init]) => init?.method === 'PUT');
+      expect(putCall?.[1]?.body).toBe('{"repositories":[{"id":1,"name":"stars-manager"}],"version":"1.2"}');
+    } finally {
+      parseSpy.mockRestore();
+      stringifySpy.mockRestore();
+    }
+  });
+
+  it('uploadFile 对预序列化字符串直接透传且不调用 JSON.parse 或重复 JSON.stringify', async () => {
+    vi.mocked(backend).isAvailable = true;
+    proxyWebDAV.mockResolvedValue(new Response('', { status: 201 }));
+
+    const parseSpy = vi.spyOn(JSON, 'parse');
+    const stringifySpy = vi.spyOn(JSON, 'stringify');
+    try {
+      const rawContent = '{"compact":true}';
+      await expect(davService().uploadFile('raw.json', rawContent)).resolves.toBe(true);
+
+      expect(parseSpy).not.toHaveBeenCalled();
+      expect(stringifySpy).not.toHaveBeenCalled();
+
+      const putCall = proxyWebDAV.mock.calls.find((call) => call[1] === 'PUT');
+      expect(putCall?.[3]).toBe(rawContent);
+      expect(putCall?.[7]).toBe(60000);
+    } finally {
+      parseSpy.mockRestore();
+      stringifySpy.mockRestore();
+    }
+  });
 });

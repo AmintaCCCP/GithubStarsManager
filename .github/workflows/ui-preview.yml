@@ -205,7 +205,6 @@ jobs:
       - name: Build app
         run: |
           npx vite build
-          cp -R src/locales dist/locales
           if [ -d examples/plugins ]; then
             mkdir -p dist/plugins
             cp -R examples/plugins/. dist/plugins/

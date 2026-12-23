@@ -6,29 +6,4 @@ const Card = ({ className, ref, ...props }: React.ComponentProps<'div'>) => (
 );
 Card.displayName = 'Card';
 
-const CardHeader = ({ className, ref, ...props }: React.ComponentProps<'div'>) => (
-  <div ref={ref} className={cn('flex flex-col gap-1.5 px-5', className)} {...props} />
-);
-CardHeader.displayName = 'CardHeader';
-
-const CardTitle = ({ className, ref, ...props }: React.ComponentProps<'h3'>) => (
-  <h3 ref={ref} className={cn('text-label-lg font-semibold leading-none', className)} {...props} />
-);
-CardTitle.displayName = 'CardTitle';
-
-const CardDescription = ({ className, ref, ...props }: React.ComponentProps<'p'>) => (
-  <p ref={ref} className={cn('text-label-sm text-secondary', className)} {...props} />
-);
-CardDescription.displayName = 'CardDescription';
-
-const CardContent = ({ className, ref, ...props }: React.ComponentProps<'div'>) => (
-  <div ref={ref} className={cn('px-5', className)} {...props} />
-);
-CardContent.displayName = 'CardContent';
-
-const CardFooter = ({ className, ref, ...props }: React.ComponentProps<'div'>) => (
-  <div ref={ref} className={cn('flex items-center px-5', className)} {...props} />
-);
-CardFooter.displayName = 'CardFooter';
-
-export { Card, CardHeader, CardFooter, CardTitle, CardDescription, CardContent };
+export { Card };

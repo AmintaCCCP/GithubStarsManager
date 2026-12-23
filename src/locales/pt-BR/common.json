@@ -46,5 +46,19 @@
     "description-incomplete": "O provedor de IA ativo está sem campos obrigatórios. Verifique endpoint, chave de API e modelo nas Configurações.",
     "not-now": "Agora não",
     "setup-hint": "Configuração de IA opcional — clique para configurar"
+  },
+  "githubStatus": {
+    "source-stars": "repositórios favoritos",
+    "source-gists": "Gists",
+    "source-releases": "lançamentos",
+    "source-forks": "forks",
+    "source-general": "dados do GitHub",
+    "rate-limit-waiting": "Limite de requisições da API do GitHub atingido ao sincronizar {{source}} ({{remaining}} restantes). Aguardando {{countdown}} antes de tentar novamente…",
+    "cancel-sync": "Cancelar sincronização",
+    "cancel": "Cancelar",
+    "token-expired-banner": "Seu token do GitHub é inválido ou expirou (HTTP 401). Atualize seu token em Configurações para retomar a sincronização.",
+    "token-expired-toast": "O token do GitHub é inválido ou expirou. Atualize seu token em Configurações.",
+    "rate-limit-exceeded-toast": "Limite de requisições da API do GitHub atingido. Aguarde um momento e tente novamente.",
+    "update-token": "Atualizar token"
   }
 }

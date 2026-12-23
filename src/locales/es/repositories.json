@@ -97,7 +97,9 @@
     "tracked-by-external-release-sources": "Rastreado vía {{sources}} (clic para añadir suscripción de estrella)",
     "starred-release-source-disabled": "Fuente de releases de estrellas desactivada (actívala en Configuración de fuentes)",
     "tracked-by-external-release-sources-starred-disabled": "Rastreado vía {{sources}} (fuente de releases de estrellas desactivada)",
-    "archived-unstar-disabled-hint": "No se puede quitar la estrella de un repositorio archivado (restricción de GitHub)"
+    "archived-unstar-disabled-hint": "No se puede quitar la estrella de un repositorio archivado (restricción de GitHub)",
+    "retry-analysis": "Reintentar análisis",
+    "ai-error-details": "Ver detalles del error de IA"
   },
   "repositoryEditModal": {
     "edit-repository-info": "Editar información del almacén",
@@ -180,7 +182,9 @@
     "sync-scope-stars-only-full": "Solo repositorios con estrella",
     "sync-scope-stars-and-lists-full": "Repositorios con estrella y GitHub Lists",
     "sync-scope-stars-only-hint": "Sincroniza todos tus repositorios con estrella",
-    "sync-scope-stars-and-lists-hint": "Importa también GitHub Lists como etiquetas y categorías"
+    "sync-scope-stars-and-lists-hint": "Importa también GitHub Lists como etiquetas y categorías",
+    "clear-search": "Limpiar búsqueda",
+    "no-matching-repositories-hint": "No se encontraron repositorios coincidentes. Intenta ajustar tu búsqueda o filtros."
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Cancelar confirmación de estrella",
@@ -255,13 +259,13 @@
     "download-failed": "Descarga fallida"
   },
   "useSearchActions": {
-    "ai-semantic-analysis": "Análisis semántico de IA...",
-    "ai-selecting-relevant-repositories": "Almacén relacionado seleccionado por IA...",
-    "ai-request-failed-fell-back-to-local-lexical-sea": "La solicitud de IA falló, la búsqueda léxica local se revirtió",
-    "ai-analyzing-query": "Consulta de análisis de IA...",
-    "generating-query-vector": "Generar vector de consulta…",
-    "searching-vector-index": "Buscar biblioteca de vectores…",
-    "ai-semantic-reranking": "Reordenamiento semántico de IA...",
+    "ai-semantic-analysis": "Entendiendo tu búsqueda…",
+    "ai-selecting-relevant-repositories": "Seleccionando repositorios relevantes…",
+    "ai-request-failed-fell-back-to-local-lexical-sea": "La búsqueda con IA no pudo completarse — mostrando coincidencias por palabras clave.",
+    "ai-analyzing-query": "Entendiendo tu búsqueda…",
+    "generating-query-vector": "Preparando búsqueda inteligente…",
+    "searching-vector-index": "Buscando en tus repositorios con estrella…",
+    "ai-semantic-reranking": "Ordenando mejores coincidencias…",
     "github-token-not-found-please-login-again": "No se encontró el token de GitHub. Inicie sesión nuevamente.",
     "failed-to-get-github-username-please-login-again": "No se puede obtener el nombre de usuario de GitHub, inicie sesión nuevamente.",
     "synced-v1-lists-applied-to-appliedtotal-unlocked": "{{v1}} listas se han sincronizado y aplicado a {{appliedTotal}} almacenes desbloqueados: {{listSummary}}{{createdHint}}",
@@ -273,12 +277,13 @@
     "list-sync-new-categories_one": " ({{count}} categoría nueva creada)",
     "list-sync-new-categories_other": " ({{count}} categorías nuevas creadas)",
     "list-sync-complete": "Se sincronizaron {{lists}} listas ({{newCount}} categorías nuevas creadas).",
-    "vector-fallback-unavailable": "Búsqueda vectorial no disponible; se muestran resultados por palabras clave.",
-    "vector-fallback-embedding-failed": "Búsqueda vectorial no disponible (error del servicio de embeddings); se muestran resultados por palabras clave.",
-    "vector-fallback-dense-failed": "Búsqueda vectorial no disponible (error del índice vectorial); se muestran resultados por palabras clave.",
-    "vector-fallback-no-matches": "La búsqueda vectorial no encontró coincidencias semánticas; se muestran resultados por palabras clave.",
+    "vector-fallback-unavailable": "La búsqueda inteligente no está disponible — mostrando resultados por palabras clave.",
+    "vector-fallback-embedding-failed": "La búsqueda inteligente no pudo conectar con el servicio de IA — mostrando resultados por palabras clave.",
+    "vector-fallback-dense-failed": "La búsqueda inteligente no pudo leer el índice — mostrando resultados por palabras clave.",
+    "vector-fallback-no-matches": "La búsqueda inteligente no encontró coincidencias cercanas — mostrando resultados por palabras clave.",
     "search-unexpected-error": "La búsqueda falló debido a un error inesperado. Inténtalo de nuevo.",
-    "retry": "Reintentar"
+    "retry": "Reintentar",
+    "update-token": "Actualizar token"
   },
   "repositoryHealthPanel": {
     "activity": "Actividad",
@@ -322,7 +327,15 @@
   },
   "bulkActionToolbar": {
     "all-selected-archived-unstar-disabled": "Todos los repositorios seleccionados están archivados y no se les puede quitar la estrella (restricción de GitHub)",
-    "unstarring-progress": "Quitando estrellas {{current}}/{{total}}"
+    "unstarring-progress": "Quitando estrellas {{current}}/{{total}}",
+    "categorize": "Categorizar",
+    "ai-summary": "Resumen IA",
+    "unstar": "Quitar estrella",
+    "more": "Más",
+    "confirm-unstar-title_one": "¿Quitar estrella a {{count}} repositorio?",
+    "confirm-unstar-title_other": "¿Quitar estrella a {{count}} repositorios?",
+    "confirm-unstar-action": "Confirmar",
+    "cancel": "Cancelar"
   },
   "deepLink": {
     "sign-in-required": "Inicia sesión en GitHub primero para procesar este enlace.",
@@ -339,5 +352,25 @@
     "missing-content": "No se proporcionó contenido del artículo en el enlace.",
     "invalid-content": "El contenido del artículo en el enlace no es válido o no se pudo decodificar.",
     "content-too-large": "El contenido del artículo en el enlace supera el límite máximo de longitud."
+  },
+  "searchBar": {
+    "search-placeholder": "Buscar por nombre, descripción, temas o etiquetas…",
+    "ai-search-hint": "Haz clic en Búsqueda IA o pulsa Shift+Enter para búsqueda inteligente",
+    "text-search-active": "Mostrando coincidencias de texto en nombres, descripciones, temas y etiquetas",
+    "ai-search-active": "Mostrando resultados de búsqueda inteligente IA",
+    "ai-search-tooltip": "Usar búsqueda inteligente IA por significado e intención (Shift+Enter)",
+    "ai-display-short": "IA",
+    "original-display-short": "Original"
+  },
+  "readmeModal": {
+    "workspace-actions": "Acciones del repositorio",
+    "starred": "Con estrella",
+    "unstar": "Quitar estrella",
+    "star": "Estrella",
+    "ai-analyze": "Analizar IA",
+    "analyzing": "Analizando…",
+    "edit": "Editar",
+    "releases": "Releases",
+    "ask-ai": "Preguntar IA"
   }
 }

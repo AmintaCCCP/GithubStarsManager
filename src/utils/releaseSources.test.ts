@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import type { AppState, Repository } from '../types';
+import { describe, expect, it, vi } from 'vitest';
+import type { AppState, Release, Repository } from '../types';
 import { defaultReleaseSourceSettings } from '../types';
 import {
   CUSTOM_RELEASE_SOURCE_ID,
@@ -12,6 +12,7 @@ import {
   isRepositoryTrackedInIndex,
   normalizeGitHubRepoInput,
   parseCustomReleaseRepositoriesInput,
+  releaseBelongsToResolvedSources,
   resolveReleaseSources,
 } from './releaseSources';
 
@@ -258,5 +259,47 @@ describe('releaseSources utilities', () => {
     expect(result.duplicates).toEqual([]);
     expect(result.invalid).toEqual([]);
     expect(result.totalTokens).toBe(0);
+  });
+
+  it('exposes normalized entryKeys on ResolvedReleaseSources and uses O(1) lookup with fallback', () => {
+    const starred = createRepository(1, 'Owner/Alpha');
+    const customRepo = createCustomReleaseRepository('Other/Beta', CUSTOM_RELEASE_SOURCE_ID)!;
+
+    const resolved = resolveReleaseSources(createState({
+      repositories: [starred],
+      releaseSubscriptions: new Set([1]),
+      releaseSourceSettings: {
+        enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, CUSTOM_RELEASE_SOURCE_ID],
+        watchCustomReleaseRepos: [],
+        customReleaseRepos: [customRepo],
+      },
+    }));
+
+    expect(Array.from(resolved.entryKeys)).toEqual(['owner/alpha', 'other/beta']);
+
+    const makeRelease = (fullName: string): Release => ({
+      id: 1,
+      tag_name: 'v1.0.0',
+      name: 'v1.0.0',
+      body: null,
+      published_at: '2026-01-01T00:00:00.000Z',
+      html_url: `https://github.com/${fullName}/releases/tag/v1.0.0`,
+      assets: [],
+      repository: { id: 1, name: fullName.split('/')[1], full_name: fullName },
+    });
+
+    const hasSpy = vi.spyOn(resolved.entryKeys, 'has');
+    expect(releaseBelongsToResolvedSources(makeRelease('OWNER/ALPHA'), resolved)).toBe(true);
+    expect(releaseBelongsToResolvedSources(makeRelease('other/beta'), resolved)).toBe(true);
+    expect(releaseBelongsToResolvedSources(makeRelease('unknown/repo'), resolved)).toBe(false);
+    expect(hasSpy).toHaveBeenCalledTimes(3);
+
+    // Fallback path for synthetic fixtures without entryKeys
+    expect(
+      releaseBelongsToResolvedSources(makeRelease('OWNER/ALPHA'), { entries: resolved.entries }),
+    ).toBe(true);
+    expect(
+      releaseBelongsToResolvedSources(makeRelease('unknown/repo'), { entries: resolved.entries }),
+    ).toBe(false);
   });
 });

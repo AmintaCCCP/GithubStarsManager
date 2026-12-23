@@ -54,7 +54,12 @@
     "file-content-required": "파일 내용을 비워 둘 수 없습니다",
     "failed-to-create-gist": "Gist 생성에 실패했습니다",
     "failed-to-update-gist": "Gist 업데이트에 실패했습니다",
-    "retry": "다시 시도"
+    "retry": "다시 시도",
+    "loading-gist-content": "Gist 내용을 불러오는 중…",
+    "failed-to-load-gist": "최신 Gist 내용을 불러오지 못했습니다",
+    "synced-latest-notice": "최신 GitHub 리비전과 동기화되었습니다. 변경된 파일만 저장됩니다.",
+    "file-too-large-readonly": "이 파일({{size}})은 2 MB 편집기 제한을 초과하여 읽기 전용으로 잠겨 있습니다. 저장 시 변경되지 않습니다.",
+    "file-load-failed-readonly": "이 파일({{size}})의 전체 내용을 불러오지 못했습니다. 저장 시 덮어쓰지 않도록 읽기 전용으로 잠겨 있습니다."
   },
   "gistView": {
     "gist-access-requires-the-gist-scope": "Gist에 액세스하려면 Gist 권한이 필요합니다.",

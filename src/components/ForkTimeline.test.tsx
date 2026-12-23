@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ForkTimeline } from './ForkTimeline';
 import { ForkBatchSyncModal } from './ForkBatchSyncModal';
-import { useForkTimelineActions } from '../features/forks/hooks/useForkTimelineActions';
+import { FORK_SYNC_STATE_BATCH_SIZE, useForkTimelineActions } from '../features/forks/hooks/useForkTimelineActions';
 import { useAppStore } from '../store/useAppStore';
 import { GitHubApiService } from '../services/githubApi';
 import type { ForkRepo, ForkSyncCheckResult } from '../types';
@@ -697,8 +697,16 @@ describe('ForkTimeline rich status taxonomy, single-fork modal, and Safe Batch S
     });
 
     let resolveFirstSync: (val: { hasUpdates: boolean; sourceUpdatedAt: string | null; mergeType: string }) => void = () => undefined;
-    const syncFork = vi.fn().mockImplementationOnce(
-      () => new Promise((resolve) => { resolveFirstSync = resolve; }),
+    const syncFork = vi.fn().mockImplementation(
+      (_owner: string, repo: string, _branch: string, signal?: AbortSignal) => new Promise((resolve, reject) => {
+        if (repo === 'clean-a') {
+          resolveFirstSync = resolve;
+          return;
+        }
+        signal?.addEventListener('abort', () => {
+          reject(new DOMException('Aborted', 'AbortError'));
+        }, { once: true });
+      }),
     );
 
     MockGitHubApiService.mockImplementation(function () { return {
@@ -731,8 +739,9 @@ describe('ForkTimeline rich status taxonomy, single-fork modal, and Safe Batch S
     // Start batch sync of the 2 selected clean forks
     fireEvent.click(within(dialog).getByRole('button', { name: '同步已选 (2)' }));
 
-    await waitFor(() => expect(syncFork).toHaveBeenCalledTimes(1));
-    expect(syncFork).toHaveBeenCalledWith('tamina', 'clean-a', 'main');
+    await waitFor(() => expect(syncFork).toHaveBeenCalledTimes(2));
+    expect(syncFork).toHaveBeenCalledWith('tamina', 'clean-a', 'main', expect.any(AbortSignal));
+    expect(syncFork).toHaveBeenCalledWith('tamina', 'clean-b', 'main', expect.any(AbortSignal));
 
     // Cancel remaining while first fork is still syncing
     fireEvent.click(within(dialog).getByRole('button', { name: '取消剩余任务' }));
@@ -744,8 +753,7 @@ describe('ForkTimeline rich status taxonomy, single-fork modal, and Safe Batch S
       expect(within(dialog).getByText('已取消 1')).toBeInTheDocument();
     });
 
-    // Second fork was never synced because run was cancelled
-    expect(syncFork).toHaveBeenCalledTimes(1);
+    // First fork succeeded and second fork was cancelled via AbortSignal
     expect(storeState.readForks.has(cleanForkA.id)).toBe(true);
     expect(storeState.readForks.has(cleanForkB.id)).toBe(false);
   });
@@ -865,7 +873,7 @@ describe('ForkTimeline rich status taxonomy, single-fork modal, and Safe Batch S
     });
 
     await waitFor(() => expect(syncFork).toHaveBeenCalledTimes(1));
-    expect(syncFork).toHaveBeenCalledWith('tamina', 'safe-behind', 'main');
+    expect(syncFork).toHaveBeenCalledWith('tamina', 'safe-behind', 'main', expect.any(AbortSignal));
 
     resolveSync({ hasUpdates: true, sourceUpdatedAt: '2026-02-02T00:00:00Z', mergeType: 'fast-forward' });
     await act(async () => {
@@ -1242,5 +1250,189 @@ describe('ForkTimeline loading skeletons and sync guards', () => {
     rerender(<ForkTimeline />);
     expect(container.querySelector('[data-slot="timeline-card-skeleton-list"]')).toBeNull();
     expect(screen.getByText('tamina/personal-fork')).toBeInTheDocument();
+  });
+
+  it('runs runSafeBatchSync with bounded concurrency (<= 3), >= 2.5x speedup, per-item error isolation, and batched store flushes', async () => {
+    const LATENCY_MS = 20;
+    const ITEM_COUNT = 30;
+    const forks = Array.from({ length: ITEM_COUNT }, (_, i) => createFork(100 + i, 'tamina', `batch-fork-${i + 1}`));
+    storeState = createStoreState({ forks });
+
+    const checkForkSyncNeeded = vi.fn().mockResolvedValue(makeSyncResult('behind', { behindBy: 2, aheadBy: 0 }));
+
+    let inFlight = 0;
+    let peakInFlight = 0;
+    const syncFork = vi.fn().mockImplementation(async (_owner: string, repo: string) => {
+      inFlight += 1;
+      peakInFlight = Math.max(peakInFlight, inFlight);
+      try {
+        await new Promise((resolve) => setTimeout(resolve, LATENCY_MS));
+        if (repo === 'batch-fork-4') throw new Error('MERGE_CONFLICT');
+        if (repo === 'batch-fork-11') throw new Error('GitHub API error: 500');
+        return { hasUpdates: true, sourceUpdatedAt: '2026-02-10T00:00:00Z', mergeType: 'fast-forward' };
+      } finally {
+        inFlight -= 1;
+      }
+    });
+
+    MockGitHubApiService.mockImplementation(function () { return {
+      getUserOrganizations: vi.fn().mockResolvedValue([]),
+      getUserForks: vi.fn().mockResolvedValue(forks),
+      getOrganizationForks: vi.fn().mockResolvedValue([]),
+      getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+      checkForkSyncNeeded,
+      getBranches: vi.fn().mockResolvedValue(['main']),
+      syncFork,
+    } as unknown as GitHubApiService; });
+
+    const { result } = renderHook(() => useForkTimelineActions());
+    await act(async () => {
+      await result.current.loadForksForOwner('tamina');
+    });
+
+    const setStateSpy = vi.mocked(useAppStore.setState);
+    setStateSpy.mockClear();
+
+    const start = performance.now();
+    await act(async () => {
+      await result.current.runSafeBatchSync(forks.map(f => f.id));
+    });
+    const elapsedMs = performance.now() - start;
+    const serialBaselineMs = ITEM_COUNT * LATENCY_MS;
+
+    expect(peakInFlight).toBeGreaterThan(1);
+    expect(peakInFlight).toBeLessThanOrEqual(3);
+    expect(elapsedMs).toBeLessThan(serialBaselineMs / 2.5);
+
+    // 30 items with FORK_SYNC_STATE_BATCH_SIZE=10 -> 3 batched flushes (instead of 28 per-item writes)
+    expect(setStateSpy.mock.calls.length).toBeLessThanOrEqual(Math.ceil(ITEM_COUNT / FORK_SYNC_STATE_BATCH_SIZE));
+    expect(setStateSpy.mock.calls.length).toBeGreaterThanOrEqual(1);
+
+    // Per-item error classification preserved
+    const byName = new Map(result.current.batchSyncState.items.map(item => [item.fullName, item]));
+    expect(byName.get('tamina/batch-fork-4')).toMatchObject({ status: 'conflict', error: 'MERGE_CONFLICT' });
+    expect(byName.get('tamina/batch-fork-11')).toMatchObject({ status: 'failed', error: 'GitHub API error: 500' });
+    expect(result.current.batchSyncState.items.filter(item => item.status === 'updated')).toHaveLength(ITEM_COUNT - 2);
+    expect(storeState.readForks.size).toBe(ITEM_COUNT - 2);
+  });
+
+  it('aborts in-flight runSafeBatchSync requests via AbortSignal on cancel and stops dispatching queued forks', async () => {
+    const forks = Array.from({ length: 5 }, (_, i) => createFork(200 + i, 'tamina', `cancel-fork-${i + 1}`));
+    storeState = createStoreState({ forks });
+
+    const checkForkSyncNeeded = vi.fn().mockResolvedValue(makeSyncResult('behind', { behindBy: 1, aheadBy: 0 }));
+    const signals: Array<AbortSignal | undefined> = [];
+    let resolveFirst!: (val: { hasUpdates: boolean; sourceUpdatedAt: string | null; mergeType: string }) => void;
+
+    const syncFork = vi.fn().mockImplementation(
+      (_owner: string, repo: string, _branch: string, signal?: AbortSignal) => new Promise((resolve, reject) => {
+        signals.push(signal);
+        if (repo === 'cancel-fork-1') {
+          resolveFirst = resolve;
+          return;
+        }
+        signal?.addEventListener('abort', () => {
+          reject(new DOMException('Aborted', 'AbortError'));
+        }, { once: true });
+      }),
+    );
+
+    MockGitHubApiService.mockImplementation(function () { return {
+      getUserOrganizations: vi.fn().mockResolvedValue([]),
+      getUserForks: vi.fn().mockResolvedValue(forks),
+      getOrganizationForks: vi.fn().mockResolvedValue([]),
+      getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+      checkForkSyncNeeded,
+      getBranches: vi.fn().mockResolvedValue(['main']),
+      syncFork,
+    } as unknown as GitHubApiService; });
+
+    const { result } = renderHook(() => useForkTimelineActions());
+    await act(async () => {
+      await result.current.loadForksForOwner('tamina');
+    });
+
+    let runPromise!: Promise<void>;
+    act(() => {
+      runPromise = result.current.runSafeBatchSync(forks.map(f => f.id));
+    });
+
+    // Only 3 forks dispatched initially (concurrency cap)
+    await waitFor(() => expect(syncFork).toHaveBeenCalledTimes(3));
+
+    act(() => {
+      result.current.cancelSafeBatchSync();
+    });
+    expect(signals.every(signal => signal?.aborted)).toBe(true);
+
+    resolveFirst({ hasUpdates: true, sourceUpdatedAt: '2026-02-10T00:00:00Z', mergeType: 'fast-forward' });
+    await act(async () => {
+      await runPromise;
+    });
+
+    // Queued forks #4 and #5 were never dispatched
+    expect(syncFork).toHaveBeenCalledTimes(3);
+    expect(result.current.batchSyncState.isCancelled).toBe(true);
+    expect(result.current.batchSyncState.items.filter(item => item.status === 'updated')).toHaveLength(1);
+    expect(result.current.batchSyncState.items.filter(item => item.status === 'cancelled')).toHaveLength(4);
+    expect(storeState.readForks.has(200)).toBe(true);
+    expect(storeState.readForks.size).toBe(1);
+  });
+
+  it('cancels runSafeBatchSync when an external AbortError fires (e.g. rate-limit wait cancelled) and stops dispatching queued forks', async () => {
+    const forks = Array.from({ length: 6 }, (_, i) => createFork(300 + i, 'tamina', `rl-cancel-fork-${i + 1}`));
+    storeState = createStoreState({ forks });
+
+    const checkForkSyncNeeded = vi.fn().mockResolvedValue(makeSyncResult('behind', { behindBy: 1, aheadBy: 0 }));
+    const signals: Array<AbortSignal | undefined> = [];
+
+    const syncFork = vi.fn().mockImplementation(
+      async (_owner: string, repo: string, _branch: string, signal?: AbortSignal) => {
+        signals.push(signal);
+        if (repo === 'rl-cancel-fork-1') {
+          return { hasUpdates: true, sourceUpdatedAt: '2026-02-10T00:00:00Z', mergeType: 'fast-forward' };
+        }
+        if (repo === 'rl-cancel-fork-2') {
+          const abortErr = new Error('Aborted');
+          abortErr.name = 'AbortError';
+          throw abortErr;
+        }
+        await new Promise<void>((_resolve, reject) => {
+          signal?.addEventListener('abort', () => {
+            const abortErr = new Error('Aborted');
+            abortErr.name = 'AbortError';
+            reject(abortErr);
+          }, { once: true });
+        });
+        return { hasUpdates: false, sourceUpdatedAt: null, mergeType: 'none' };
+      },
+    );
+
+    MockGitHubApiService.mockImplementation(function () { return {
+      getUserOrganizations: vi.fn().mockResolvedValue([]),
+      getUserForks: vi.fn().mockResolvedValue(forks),
+      getOrganizationForks: vi.fn().mockResolvedValue([]),
+      getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+      checkForkSyncNeeded,
+      getBranches: vi.fn().mockResolvedValue(['main']),
+      syncFork,
+    } as unknown as GitHubApiService; });
+
+    const { result } = renderHook(() => useForkTimelineActions());
+    await act(async () => {
+      await result.current.loadForksForOwner('tamina');
+    });
+
+    await act(async () => {
+      await result.current.runSafeBatchSync(forks.map(f => f.id));
+    });
+
+    expect(syncFork).toHaveBeenCalledTimes(3);
+    expect(signals.every(signal => signal?.aborted)).toBe(true);
+    expect(result.current.batchSyncState.isCancelled).toBe(true);
+    expect(result.current.batchSyncState.items.filter(item => item.status === 'updated')).toHaveLength(1);
+    expect(result.current.batchSyncState.items.filter(item => item.status === 'cancelled')).toHaveLength(5);
+    expect(storeState.readForks.has(300)).toBe(true);
+    expect(storeState.readForks.size).toBe(1);
   });
 });

@@ -1,4 +1,4 @@
-import type { PluginRegistryEntry, PluginRemovalEntry } from '../services/pluginRegistryService';
+import type { PluginRemovalEntry } from '../services/pluginRegistryService';
 
 const compareNumericIdentifiers = (left: string, right: string): number => {
   const a = left.replace(/^0+(?=\d)/, '');
@@ -69,11 +69,3 @@ export const findPluginRemoval = findRemoval;
 
 /** 客户端支持的 Plugin API 版本；注册表里声明别的版本的条目一律不采用。 */
 export const SUPPORTED_API_VERSIONS = new Set(['1']);
-
-/** 取"客户端支持的最高版本"——不是注册表里的最新版本。 */
-export const pickInstallableEntry = (versions: PluginRegistryEntry[]): PluginRegistryEntry | null => {
-  const compatible = versions
-    .filter((entry) => SUPPORTED_API_VERSIONS.has(entry.apiVersion) && !Number.isNaN(comparePluginVersions(entry.version, entry.version)))
-    .sort((left, right) => comparePluginVersions(right.version, left.version));
-  return compatible[0] ?? null;
-};

@@ -4,6 +4,25 @@ on:
   push:
     branches: [main]
     tags: ['v*']
+    paths:
+      - 'Dockerfile.fullstack'
+      - 'Dockerfile.fullstack.dockerignore'
+      - 'docker-compose.fullstack.yml'
+      - '.github/workflows/docker-publish-fullstack.yml'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'index.html'
+      - 'tsconfig.json'
+      - 'tsconfig.app.json'
+      - 'tsconfig.node.json'
+      - 'postcss.config.js'
+      - 'tailwind.config.js'
+      - 'scripts/check-bundle-size.cjs'
+      - 'src/**'
+      - 'public/**'
+      - 'vite.config.ts'
+      - 'nginx.conf.template'
+      - 'server/**'
   pull_request:
     branches: [main]
     paths:
@@ -13,6 +32,13 @@ on:
       - '.github/workflows/docker-publish-fullstack.yml'
       - 'package.json'
       - 'package-lock.json'
+      - 'index.html'
+      - 'tsconfig.json'
+      - 'tsconfig.app.json'
+      - 'tsconfig.node.json'
+      - 'postcss.config.js'
+      - 'tailwind.config.js'
+      - 'scripts/check-bundle-size.cjs'
       - 'src/**'
       - 'public/**'
       - 'vite.config.ts'
@@ -90,6 +116,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
 
     steps:
       - name: Checkout code
@@ -147,6 +175,19 @@ jobs:
             type=gha,scope=github-stars-manager-fullstack-publish-${{ github.ref_type }},timeout=5m
             type=gha,scope=github-stars-manager-fullstack-publish-branch,timeout=5m
           cache-to: type=gha,scope=github-stars-manager-fullstack-publish-${{ github.ref_type }},mode=max,timeout=5m,ignore-error=true
+
+      - name: Normalize image name for attestation
+        id: subject
+        shell: bash
+        run: |
+          echo "name=${REGISTRY}/${IMAGE_NAME,,}" >> "$GITHUB_OUTPUT"
+
+      - name: Generate build provenance attestation
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.subject.outputs.name }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
 
       - name: Move latest to this build when it is current main
         if: github.ref == 'refs/heads/main'
