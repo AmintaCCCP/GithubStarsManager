@@ -350,12 +350,24 @@ const buildLocalReleaseIndex = (
   };
 };
 
+export interface UseReleaseTimelineActionsOptions {
+  isActive?: boolean;
+}
+
 /**
  * Keeps ReleaseTimeline presentation-only by owning remote refresh, optimistic
  * unsubscribe with rollback, and backend read-state synchronization.
  */
-export const useReleaseTimelineActions = () => {
-  const state = useAppStore(useShallow(selectReleaseTimelineState));
+export const useReleaseTimelineActions = ({ isActive = true }: UseReleaseTimelineActionsOptions = {}) => {
+  const frozenStateRef = useRef<ReturnType<typeof selectReleaseTimelineState> | null>(null);
+  const state = useAppStore(useShallow((storeState) => {
+    if (!isActive && frozenStateRef.current !== null) {
+      return frozenStateRef.current;
+    }
+    const next = selectReleaseTimelineState(storeState);
+    frozenStateRef.current = next;
+    return next;
+  }));
   const { toast, confirm } = useDialog();
   const [lastRefreshTime, setLastRefreshTime] = useState<string | null>(null);
   const [isMarkingAllRead, setIsMarkingAllRead] = useState(false);
@@ -431,9 +443,7 @@ export const useReleaseTimelineActions = () => {
         return;
       }
       const activeSourcesAfterFetch = resolveReleaseSources(stateAfterFetch);
-      const activeRepoKeysAfterFetch = new Set(
-        activeSourcesAfterFetch.repositories.map(repo => normalizeRepoKey(repo.full_name)),
-      );
+      const activeRepoKeysAfterFetch = activeSourcesAfterFetch.entryKeys;
       const activeEntriesByKey = new Map(
         activeSourcesAfterFetch.entries.map(entry => [normalizeRepoKey(entry.repository.full_name), entry]),
       );
@@ -493,9 +503,7 @@ export const useReleaseTimelineActions = () => {
       }
 
       const latestState = useAppStore.getState();
-      const activeRepoKeys = new Set(
-        resolveReleaseSources(latestState).repositories.map(repo => normalizeRepoKey(repo.full_name)),
-      );
+      const activeRepoKeys = resolveReleaseSources(latestState).entryKeys;
       const existingReleases = latestState.releases;
       const existingReleaseIds = new Set(existingReleases.map(item => item.id));
       const actuallyNewById = new Map<number, Release>();
@@ -646,9 +654,7 @@ export const useReleaseTimelineActions = () => {
     }
 
     const stateBeforeReleaseRemoval = useAppStore.getState();
-    const stillActive = resolveReleaseSources(stateBeforeReleaseRemoval).entries.some(
-      entry => normalizeRepoKey(entry.repository.full_name) === repoKey,
-    );
+    const stillActive = resolveReleaseSources(stateBeforeReleaseRemoval).entryKeys.has(repoKey);
     if (!stillActive) {
       const matchingReleases = stateBeforeReleaseRemoval.releases.filter(
         release => normalizeRepoKey(release.repository.full_name) === repoKey,
