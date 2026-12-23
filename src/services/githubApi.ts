@@ -28,7 +28,7 @@ import { logger } from './logger';
 import { getProfileHeader } from './profileStorage';
 import { redactInline } from '../utils/logSanitizer';
 import { isReadmeCandidateItem, type GitHubReadmeCandidateItem } from '../utils/readmeVariants';
-import { createCombinedAbortController } from '../utils/abortUtils';
+import { createCombinedAbortController, isAbortError } from '../utils/abortUtils';
 import { translateBackendError } from '../utils/backendErrors';
 import { githubStatusStore, type GitHubSyncSource } from '../hooks/githubStatusStore';
 
@@ -2494,10 +2494,21 @@ export class GitHubApiService {
     return { releases: sortedReleases, failedRepos };
   }
 
-  private async mutateStarredRepository(owner: string, repo: string, method: 'PUT' | 'DELETE'): Promise<void> {
+  private async mutateStarredRepository(
+    owner: string,
+    repo: string,
+    method: 'PUT' | 'DELETE',
+    signal?: AbortSignal,
+  ): Promise<void> {
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
     try {
-      await this.makeRequest<void>(`/user/starred/${owner}/${repo}`, { method });
+      await this.makeRequest<void>(`/user/starred/${owner}/${repo}`, { method }, signal);
     } catch (error) {
+      if (isAbortError(error, signal)) {
+        throw error;
+      }
       if (isGitHubArchivedRepositoryError(error)) {
         throw error;
       }
@@ -2509,8 +2520,11 @@ export class GitHubApiService {
         }
         let repoDetail: { archived?: boolean } | null = null;
         try {
-          repoDetail = await this.makeRequest<{ archived?: boolean }>(`/repos/${owner}/${repo}`);
-        } catch {
+          repoDetail = await this.makeRequest<{ archived?: boolean }>(`/repos/${owner}/${repo}`, {}, signal);
+        } catch (probeError) {
+          if (isAbortError(probeError, signal)) {
+            throw probeError;
+          }
           // Best-effort probe failed; rethrow the original 403 error below.
         }
         if (repoDetail?.archived === true) {
@@ -2521,12 +2535,12 @@ export class GitHubApiService {
     }
   }
 
-  async unstarRepository(owner: string, repo: string): Promise<void> {
-    await this.mutateStarredRepository(owner, repo, 'DELETE');
+  async unstarRepository(owner: string, repo: string, signal?: AbortSignal): Promise<void> {
+    await this.mutateStarredRepository(owner, repo, 'DELETE', signal);
   }
 
-  async starRepository(owner: string, repo: string): Promise<void> {
-    await this.mutateStarredRepository(owner, repo, 'PUT');
+  async starRepository(owner: string, repo: string, signal?: AbortSignal): Promise<void> {
+    await this.mutateStarredRepository(owner, repo, 'PUT', signal);
   }
 
   /** GitHub returns 204 for a starred repository and 404 when it is not starred. */
@@ -3041,7 +3055,15 @@ export class GitHubApiService {
     }
   }
 
-  async syncFork(owner: string, repo: string, branch: string): Promise<{ hasUpdates: boolean; sourceUpdatedAt: string | null; mergeType?: string }> {
+  async syncFork(
+    owner: string,
+    repo: string,
+    branch: string,
+    signal?: AbortSignal,
+  ): Promise<{ hasUpdates: boolean; sourceUpdatedAt: string | null; mergeType?: string }> {
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
     // Use GitHub's merge upstream API to sync the fork with its upstream
     try {
       const result = await this.makeRequest<{ merge_type: string; message?: string }>(
@@ -3050,7 +3072,8 @@ export class GitHubApiService {
           method: 'POST',
           body: JSON.stringify({ branch }),
           operationTag: 'fork',
-        }
+        },
+        signal,
       );
       return {
         hasUpdates: result.merge_type !== 'none',
@@ -3058,6 +3081,9 @@ export class GitHubApiService {
         mergeType: result.merge_type,
       };
     } catch (error) {
+      if (isAbortError(error, signal)) {
+        throw error;
+      }
       if (error instanceof Error) {
         const msg = error.message;
         if (msg.includes('404')) throw new Error('NOT_A_FORK');
