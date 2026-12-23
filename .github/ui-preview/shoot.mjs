@@ -28,6 +28,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { seedPersistedState, PERSIST_VERSION } from './seed.mjs';
 import { SETTINGS_TABS, SCENE_VARIANTS } from './detect.mjs';
+import { createLocaleResolver, collectLocaleNamespaces } from './locales.mjs';
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 
@@ -269,27 +270,6 @@ async function fetchJson(url) {
 const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
- * Resolve a click target's accessible name from the built bundle's zh locale
- * (the preview renders zh). Key format: "<ns>:<dotted.key.path>". The build
- * job copies src/locales next to the bundle (import.meta.glob ships locale
- * JSONs only as JS chunks), so the raw files are statically served at
- * /locales/<lang>/<ns>.json; a missing key or file skips the variant.
- * @param {string} url - Base preview server URL.
- * @param {string} nsKey - Namespace-qualified locale key.
- * @returns {Promise<string | null>} The translated text, or null when missing.
- */
-async function resolveLocaleText(url, nsKey) {
-  const sep = nsKey.indexOf(':');
-  if (sep < 0) return null;
-  const ns = nsKey.slice(0, sep);
-  const keyPath = nsKey.slice(sep + 1).split('.');
-  const data = await fetchJson(new URL(`/locales/zh/${encodeURIComponent(ns)}.json`, url).href);
-  let node = data;
-  for (const key of keyPath) node = node?.[key];
-  return typeof node === 'string' && node.trim() ? node : null;
-}
-
-/**
  * Resolve the fixture repository a card-anchored step targets. A number picks
  * the repository at that fixture index; `{ withReleases: true }` picks the
  * first fixture repository that has release entries (a release sheet opened
@@ -316,11 +296,11 @@ function resolveFixtureRepo(baseState, selector) {
  * @param {import('playwright').Page} page - The base scene's settled page.
  * @param {object} step - A click step from VARIANT_ACTIONS.
  * @param {object} baseState - Base demo fixture (for fixture-indexed steps).
- * @param {string} url - Base preview server URL (for locale text resolution).
+ * @param {ReturnType<typeof createLocaleResolver>} localeResolver - Preview server locale resolver.
  */
-async function runVariantStep(page, step, baseState, url) {
+async function runVariantStep(page, step, baseState, localeResolver) {
   if (step.clickLocaleKey) {
-    const text = await resolveLocaleText(url, step.clickLocaleKey);
+    const text = await localeResolver.resolveLocaleText(step.clickLocaleKey);
     if (!text) throw new Error(`locale text for ${step.clickLocaleKey} not found in the built bundle`);
     let scope = page;
     if (step.withinRepoCard) {
@@ -364,11 +344,11 @@ async function runVariantStep(page, step, baseState, url) {
  * @param {import('playwright').Page} page - The base scene's settled page.
  * @param {string} variantSpec - The variant's full scene spec.
  * @param {object} baseState - Base demo fixture (for fixture-indexed steps).
- * @param {string} url - Base preview server URL (for locale text resolution).
+ * @param {ReturnType<typeof createLocaleResolver>} localeResolver - Preview server locale resolver.
  * @param {string} outDir - Directory where the screenshot PNG will be saved.
  * @returns {Promise<{ scene: string, path: string } | null>} Shot record, or null when skipped.
  */
-async function shootVariant(page, variantSpec, baseState, url, outDir) {
+async function shootVariant(page, variantSpec, baseState, localeResolver, outDir) {
   const action = VARIANT_ACTIONS[variantSpec];
   const shotPath = path.join(outDir, `${variantSpec}.png`);
   if (!action) {
@@ -377,11 +357,11 @@ async function shootVariant(page, variantSpec, baseState, url, outDir) {
   }
   try {
     for (const step of action.steps ?? []) {
-      await runVariantStep(page, step, baseState, url);
+      await runVariantStep(page, step, baseState, localeResolver);
     }
     let readySelector = action.readySelector ?? null;
     if (action.readyLocaleKey) {
-      const title = await resolveLocaleText(url, action.readyLocaleKey);
+      const title = await localeResolver.resolveLocaleText(action.readyLocaleKey);
       if (!title) throw new Error(`locale text for ${action.readyLocaleKey} not found in the built bundle`);
       // Escape backslashes AND quotes: escaping only quotes lets a title
       // backslash escape the escape character and break the selector string.
@@ -901,9 +881,10 @@ async function waitForSettingsTab(page, scene) {
  * @param {object} scene - Scene configuration describing views and store overrides.
  * @param {string} url - Base preview server URL.
  * @param {string} outDir - Directory where the screenshot PNG will be saved.
+ * @param {ReturnType<typeof createLocaleResolver>} localeResolver - Preview server locale resolver.
  * @returns {Promise<Array<{ scene: string, path: string }>>} Screenshot records: the base scene (when `scene.captureBase !== false`), then any interaction variants (skipped ones omitted).
  */
-async function shootScene(browser, baseState, scene, url, outDir) {
+async function shootScene(browser, baseState, scene, url, outDir, localeResolver) {
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
     deviceScaleFactor: 2,
@@ -1054,7 +1035,7 @@ async function shootScene(browser, baseState, scene, url, outDir) {
         console.log(`  ✓ ${scene.name} -> ${shotPath}`);
         baseResults.push({ scene: scene.name, path: shotPath });
       }
-      return await finishScene(page, scene, baseResults, baseState, url, outDir);
+      return await finishScene(page, scene, baseResults, baseState, localeResolver, outDir);
     }
 
     // The app shell renders only after hydration; wait for it, then for real
@@ -1081,7 +1062,7 @@ async function shootScene(browser, baseState, scene, url, outDir) {
       console.log(`  ✓ ${scene.name} -> ${shotPath}`);
       baseResults.push({ scene: scene.name, path: shotPath });
     }
-    return await finishScene(page, scene, baseResults, baseState, url, outDir);
+    return await finishScene(page, scene, baseResults, baseState, localeResolver, outDir);
   } finally {
     await context.close();
   }
@@ -1128,11 +1109,11 @@ async function resetPageForVariant(page, scene) {
  * @param {object} scene - Scene configuration, possibly carrying `variants`.
  * @param {Array<{ scene: string, path: string }>} results - Base shot records.
  * @param {object} baseState - Base demo fixture (for fixture-indexed steps).
- * @param {string} url - Base preview server URL.
+ * @param {ReturnType<typeof createLocaleResolver>} localeResolver - Preview server locale resolver.
  * @param {string} outDir - Directory where variant PNGs will be saved.
  * @returns {Promise<Array<{ scene: string, path: string }>>} All shot records.
  */
-async function finishScene(page, scene, results, baseState, url, outDir) {
+async function finishScene(page, scene, results, baseState, localeResolver, outDir) {
   const variants = scene.variants ?? [];
   for (let i = 0; i < variants.length; i += 1) {
     const variant = variants[i];
@@ -1147,7 +1128,7 @@ async function finishScene(page, scene, results, baseState, url, outDir) {
         continue;
       }
     }
-    const variantResult = await shootVariant(page, variant.spec, baseState, url, outDir);
+    const variantResult = await shootVariant(page, variant.spec, baseState, localeResolver, outDir);
     if (variantResult) results.push(variantResult);
   }
   return results;
@@ -1222,6 +1203,24 @@ async function main() {
     }
   }
 
+  const localeResolver = createLocaleResolver(args.url);
+  const variantLocaleKeys = [];
+  for (const scene of staticScenes) {
+    for (const variant of scene.variants ?? []) {
+      const action = VARIANT_ACTIONS[variant.spec];
+      if (!action) continue;
+      for (const step of action.steps ?? []) {
+        if (step.clickLocaleKey) variantLocaleKeys.push(step.clickLocaleKey);
+      }
+      if (action.readyLocaleKey) variantLocaleKeys.push(action.readyLocaleKey);
+    }
+  }
+  if (variantLocaleKeys.length > 0) {
+    // Fail fast before launching Chromium if the served bundle is missing
+    // zh locale bundles, preventing silent skips of all locale-driven variants.
+    await localeResolver.assertLocaleBundlesReachable(collectLocaleNamespaces(variantLocaleKeys));
+  }
+
   // Start from an empty output directory: the output path lives under
   // $RUNNER_TEMP where PR code (npm postinstall) has already run, so a stale
   // or planted file must never survive into the uploaded artifact.
@@ -1232,7 +1231,7 @@ async function main() {
   const results = [];
   try {
     for (const scene of [...staticScenes, ...pluginScenes]) {
-      for (const result of await shootScene(browser, baseState, scene, args.url, args.out)) {
+      for (const result of await shootScene(browser, baseState, scene, args.url, args.out, localeResolver)) {
         if (result) results.push(result);
       }
     }
