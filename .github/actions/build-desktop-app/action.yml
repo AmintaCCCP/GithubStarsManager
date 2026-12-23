@@ -21,14 +21,14 @@ runs:
     - name: Cache Electron and electron-builder binaries
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        # Bump this key when Electron or electron-builder changes. Include
-        # runner.arch so arm64 (macos-15/macos-26/xcode-27) and x64
-        # (macos-15-intel/macos-26-intel) runners do not collide on
-        # host-architecture helper binaries.
+        # Key on OS, arch, and package-lock.json so Electron / electron-builder
+        # upgrades automatically save a fresh cache while arm64
+        # (macos-15/macos-26/xcode-27) and x64 (macos-15-intel/macos-26-intel)
+        # runners do not collide on host-architecture helper binaries.
         path: |
           ${{ runner.os == 'Linux' && '~/.cache/electron' || runner.os == 'macOS' && '~/Library/Caches/electron' || '~/AppData/Local/electron/Cache' }}
           ${{ runner.os == 'Linux' && '~/.cache/electron-builder' || runner.os == 'macOS' && '~/Library/Caches/electron-builder' || '~/AppData/Local/electron-builder/Cache' }}
-        key: electron-bin-${{ runner.os }}-${{ runner.arch }}-electron45-eb26
+        key: electron-bin-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
         restore-keys: electron-bin-${{ runner.os }}-${{ runner.arch }}-
 
     - name: Setup Node.js
@@ -141,10 +141,32 @@ runs:
         set -euo pipefail
         # Install dependencies and platform tooling while the single web build
         # runs, then wait only for its artifact instead of the whole web job.
-        # Keep waiting past the web job's 15-minute timeout plus upload time.
+        # Keep waiting past the web job's 15-minute timeout plus upload time,
+        # but fast-fail if "Build web bundle" finishes without succeeding.
+        success_retries=0
         for _ in $(seq 1 192); do
           if gh run download "$GITHUB_RUN_ID" --name web-dist --dir dist >/dev/null 2>&1; then
             exit 0
+          fi
+          web_job_state="$(
+            MSYS_NO_PATHCONV=1 gh api --paginate \
+              "/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT:-1}/jobs" \
+              --jq '.jobs[] | select(.name == "Build web bundle") | "\(.status)\t\(.conclusion // "")"' \
+              2>/dev/null | head -n 1 || true
+          )"
+          if [ -n "$web_job_state" ]; then
+            IFS=$'\t' read -r web_status web_conclusion <<< "$web_job_state"
+            if [ "$web_status" = "completed" ]; then
+              if [ "$web_conclusion" != "success" ]; then
+                echo "::error::Build web bundle job completed with conclusion '${web_conclusion:-unknown}'; aborting desktop build."
+                exit 1
+              fi
+              success_retries=$((success_retries + 1))
+              if [ "$success_retries" -ge 12 ]; then
+                echo "::error::Build web bundle succeeded, but web-dist artifact was still unavailable after 60s."
+                exit 1
+              fi
+            fi
           fi
           sleep 5
         done
@@ -245,9 +267,24 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
-        # Test if the app can start (will exit quickly but should not crash)
+        # Test if the app starts and stays alive for 10s without crashing.
+        # Pass --no-sandbox because Ubuntu 24.04 runners restrict unprivileged
+        # user namespaces via AppArmor and npm-installed chrome-sandbox is not
+        # root:4755, which otherwise aborts Electron with SIGTRAP (exit code 1).
+        # Pass --disable-gpu for reliable headless Xvfb startup.
+        # Do NOT add --preserve-status or --kill-after to timeout so GNU timeout
+        # reliably returns 124 when terminating a healthy running process.
         echo "Testing Electron app startup..."
-        timeout 10s xvfb-run -a npm run electron || echo "App test completed (timeout expected)"
+        status=0
+        timeout 10s xvfb-run -a npm run electron -- --no-sandbox --disable-gpu || status=$?
+        if [ "$status" -eq 124 ]; then
+          echo "Electron smoke test passed (process stayed alive for 10s, exit code 124)."
+        elif [ "$status" -eq 0 ]; then
+          echo "Electron smoke test passed (process exited cleanly with code 0)."
+        else
+          echo "::error::Electron smoke test failed with exit code $status"
+          exit "$status"
+        fi
 
     - name: Upload artifacts (Windows)
       if: runner.os == 'Windows' && success()
