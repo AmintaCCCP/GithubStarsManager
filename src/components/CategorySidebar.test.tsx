@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { CategorySidebar } from './CategorySidebar';
 import { useAppStore } from '../store/useAppStore';
@@ -98,6 +99,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   useRepositoryDragStore.getState().endDrag();
   storeState.isSidebarCollapsed = false;
+  storeState.customCategories = [];
   mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) => (
     selector ? selector(storeState) : storeState
   )) as typeof useAppStore);
@@ -163,7 +165,7 @@ describe('CategorySidebar add-category placement (three layouts)', () => {
     const addButtons = screen.getAllByRole('button', { name: '添加分类' });
     expect(addButtons).toHaveLength(1);
     expect(addButtons[0].closest('.app-collection-row')).not.toBeNull();
-    expect(screen.getByRole('button', { name: /分类B/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '分类B' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: '折叠侧栏' })).toBeNull();
     expect(screen.queryByRole('button', { name: '展开侧栏' })).toBeNull();
   });
@@ -233,17 +235,36 @@ describe('CategorySidebar quick access', () => {
   });
 });
 
-describe('CategorySidebar category glyphs', () => {
-  it('renders persisted emoji data through a Lucide glyph without changing the edit payload', () => {
+describe('CategorySidebar category glyphs and persistent menu', () => {
+  it('renders persisted emoji data through a Lucide glyph and opens edit modal via persistent row menu without fading count', async () => {
+    const user = userEvent.setup();
     stubViewport(1440);
 
-    renderSidebar();
+    storeState.customCategories = [
+      { id: 'cat-b', name: '分类B', icon: '📦', keywords: [], isCustom: true },
+    ];
+    const repositories = [
+      { id: 1, full_name: 'owner/repo-b', custom_category: '分类B', category_locked: true },
+    ] as Repository[];
 
-    const categoryButton = screen.getByRole('button', { name: /分类B/ });
+    renderSidebar(repositories);
+
+    const categoryButton = screen.getByRole('button', { name: /^分类B\s*1$/ });
     expect(within(categoryButton).queryByText('📦')).not.toBeInTheDocument();
     expect(categoryButton.querySelector('svg.app-category-glyph')).not.toBeNull();
 
-    fireEvent.click(within(categoryButton.closest('.group') as HTMLElement).getByRole('button', { name: '编辑分类' }));
+    // Count badge is always visible (no group-hover:opacity-0)
+    const countSpan = within(categoryButton).getByText('1');
+    expect(countSpan).toBeInTheDocument();
+    expect(countSpan.className).not.toContain('group-hover:opacity-0');
+
+    // Open persistent DropdownMenu for 分类B
+    const menuTrigger = screen.getByRole('button', { name: '分类B 的操作' });
+    expect(menuTrigger).toBeInTheDocument();
+    await user.click(menuTrigger);
+
+    const editMenuItem = await screen.findByRole('menuitem', { name: '编辑分类' });
+    await user.click(editMenuItem);
     expect(modalSpy.props?.category).toEqual(expect.objectContaining({ id: 'cat-b', icon: '📦' }));
   });
 });

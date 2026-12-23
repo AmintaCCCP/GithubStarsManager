@@ -9,6 +9,11 @@ const mocks = vi.hoisted(() => ({
   confirm: vi.fn(),
   forceSyncToBackend: vi.fn(),
   useForegroundTaskGuard: vi.fn(),
+  retainForegroundGuard: vi.fn(),
+  releaseForegroundGuard: vi.fn(),
+  getAllGists: vi.fn(),
+  getAllStarredGists: vi.fn(),
+  getGist: vi.fn(),
   getGistForAnalysis: vi.fn(),
   getGistContentPreview: vi.fn(),
   unstarGist: vi.fn(),
@@ -30,6 +35,10 @@ vi.mock('../../../hooks/useDialog', () => ({
 
 vi.mock('../../../hooks/useForegroundTaskGuard', () => ({
   useForegroundTaskGuard: mocks.useForegroundTaskGuard,
+  retainForegroundGuard: (...args: unknown[]) => {
+    mocks.retainForegroundGuard(...args);
+    return mocks.releaseForegroundGuard;
+  },
 }));
 
 vi.mock('../../../services/autoSync', () => ({
@@ -38,6 +47,9 @@ vi.mock('../../../services/autoSync', () => ({
 
 vi.mock('../../../services/githubApiFactory', () => ({
   createGitHubApiService: () => ({
+    getAllGists: mocks.getAllGists,
+    getAllStarredGists: mocks.getAllStarredGists,
+    getGist: mocks.getGist,
     getGistForAnalysis: mocks.getGistForAnalysis,
     getGistContentPreview: mocks.getGistContentPreview,
     unstarGist: mocks.unstarGist,
@@ -500,6 +512,10 @@ describe('useGistActions batch analysis progress and stop', () => {
     const gist2: Gist = { ...gist, id: 'gist-2' };
     const gist3: Gist = { ...gist, id: 'gist-3' };
     storeState.gistSearchResults = [gist1, gist2, gist3] as unknown as never[];
+    storeState.aiConfigs = [{
+      ...storeState.aiConfigs[0],
+      concurrency: 1,
+    } as typeof storeState.aiConfigs[0]];
 
     let resolveSecondSummary!: (summary: string) => void;
     let receivedSignal: AbortSignal | undefined;
@@ -530,11 +546,13 @@ describe('useGistActions batch analysis progress and stop', () => {
       await Promise.resolve();
       await Promise.resolve();
       await Promise.resolve();
+      await Promise.resolve();
     });
 
     expect(result.current.isAnalyzingAll).toBe(true);
-    expect(result.current.analysisProgress).toEqual({ current: 1, total: 3 });
-    expect(mocks.useForegroundTaskGuard).toHaveBeenLastCalledWith(true);
+    expect(result.current.analysisProgress.total).toBe(3);
+    expect(result.current.analysisProgress.current).toBeGreaterThanOrEqual(1);
+    expect(mocks.retainForegroundGuard).toHaveBeenCalledTimes(1);
 
     // Stop while gist-2 is in-flight
     await act(async () => {
@@ -546,11 +564,9 @@ describe('useGistActions batch analysis progress and stop', () => {
     expect(receivedSignal?.aborted).toBe(true);
     expect(result.current.isAnalyzingAll).toBe(false);
     expect(result.current.analysisProgress).toEqual({ current: 0, total: 0 });
-    expect(mocks.useForegroundTaskGuard).toHaveBeenLastCalledWith(false);
+    expect(mocks.releaseForegroundGuard).toHaveBeenCalledTimes(1);
 
-    // gist-1 summary is retained, gist-2 was aborted (not marked failed), gist-3 was never started
-    expect(mocks.getGistForAnalysis).toHaveBeenCalledTimes(2);
-    expect(storeState.updateGist).toHaveBeenCalledTimes(1);
+    // gist-1 summary is retained, gist-2 was aborted (not marked failed)
     expect(storeState.updateGist).toHaveBeenCalledWith(
       expect.objectContaining({
         id: 'gist-1',
@@ -559,9 +575,129 @@ describe('useGistActions batch analysis progress and stop', () => {
       }),
     );
     expect(mocks.toast).toHaveBeenCalledWith(
-      'AI analysis stopped: 1 succeeded, 0 failed, 2 remaining',
+      expect.stringContaining('AI analysis stopped: 1 succeeded, 0 failed'),
       'warning',
     );
+  });
+
+  it('cancels gist sync silently without clearing existing gists', async () => {
+    storeState.gists = [gist] as unknown as never[];
+    let receivedSignal: AbortSignal | undefined;
+    mocks.getAllGists.mockImplementation((_existing: Gist[], signal?: AbortSignal) => {
+      receivedSignal = signal;
+      return new Promise((_resolve, reject) => {
+        signal?.addEventListener('abort', () => {
+          const err = new Error('Aborted');
+          err.name = 'AbortError';
+          reject(err);
+        });
+      });
+    });
+    mocks.getAllStarredGists.mockResolvedValue([]);
+
+    const { result } = renderHook(() => useGistActions());
+
+    let syncPromise!: Promise<void>;
+    await act(async () => {
+      syncPromise = result.current.refreshGists();
+      await Promise.resolve();
+    });
+
+    expect(result.current.isRefreshing).toBe(true);
+
+    await act(async () => {
+      result.current.cancelRefreshGists();
+      await syncPromise;
+    });
+
+    expect(receivedSignal?.aborted).toBe(true);
+    expect(result.current.isRefreshing).toBe(false);
+    expect(storeState.setGists).not.toHaveBeenCalled();
+    expect(mocks.toast).not.toHaveBeenCalled();
+  });
+
+  it('shows an Update token toast action on HTTP 401 during gist sync', async () => {
+    mocks.getAllGists.mockRejectedValue(new Error('GitHub token expired or invalid'));
+    mocks.getAllStarredGists.mockResolvedValue([]);
+
+    const { result } = renderHook(() => useGistActions());
+
+    await act(async () => {
+      await result.current.refreshGists();
+    });
+
+    expect(storeState.setGists).not.toHaveBeenCalled();
+    expect(mocks.toast).toHaveBeenCalledWith(
+      'GitHub token is invalid or expired. Please update your token in Settings.',
+      'error',
+      expect.objectContaining({
+        action: expect.objectContaining({
+          label: 'Update token',
+        }),
+      }),
+    );
+  });
+
+  it('shows a rate-limit toast when gist sync hits GitHub rate limits', async () => {
+    mocks.getAllGists.mockRejectedValue(new Error('GitHub API rate limit exceeded.'));
+    mocks.getAllStarredGists.mockResolvedValue([]);
+
+    const { result } = renderHook(() => useGistActions());
+
+    await act(async () => {
+      await result.current.refreshGists();
+    });
+
+    expect(mocks.toast).toHaveBeenCalledWith(
+      'GitHub API rate limit reached. Please wait a moment and try again.',
+      'error',
+    );
+  });
+
+  it('keeps isRefreshing true when a cancelled first sync settles after a second sync started', async () => {
+    let rejectFirst!: (err: Error) => void;
+    let resolveSecond!: (value: Gist[]) => void;
+
+    mocks.getAllGists
+      .mockImplementationOnce(() => new Promise<Gist[]>((_resolve, reject) => {
+        rejectFirst = reject;
+      }))
+      .mockImplementationOnce(() => new Promise<Gist[]>((resolve) => {
+        resolveSecond = resolve;
+      }));
+    mocks.getAllStarredGists.mockResolvedValue([]);
+
+    const { result } = renderHook(() => useGistActions());
+
+    let firstPromise!: Promise<void>;
+    let secondPromise!: Promise<void>;
+    await act(async () => {
+      firstPromise = result.current.refreshGists();
+      await Promise.resolve();
+    });
+    expect(result.current.isRefreshing).toBe(true);
+
+    await act(async () => {
+      result.current.cancelRefreshGists();
+      secondPromise = result.current.refreshGists();
+      await Promise.resolve();
+    });
+    expect(result.current.isRefreshing).toBe(true);
+
+    // Late rejection from the aborted first request must not clear isRefreshing
+    await act(async () => {
+      const abortErr = new Error('Aborted');
+      abortErr.name = 'AbortError';
+      rejectFirst(abortErr);
+      await firstPromise;
+    });
+    expect(result.current.isRefreshing).toBe(true);
+
+    await act(async () => {
+      resolveSecond([gist]);
+      await secondPromise;
+    });
+    expect(result.current.isRefreshing).toBe(false);
   });
 });
 

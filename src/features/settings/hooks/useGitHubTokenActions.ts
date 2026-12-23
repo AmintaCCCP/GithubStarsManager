@@ -7,6 +7,7 @@ import { createGitHubApiService } from '../../../services/githubApiFactory';
 import { backend } from '../../../services/backendAdapter';
 import { useAppStore } from '../../../store/useAppStore';
 import { useDialog } from '../../../hooks/useDialog';
+import { githubStatusStore } from '../../../hooks/githubStatusStore';
 
 export type GitHubTokenField = 'token';
 export type GitHubTokenFieldErrors = Partial<Record<GitHubTokenField, string>>;
@@ -44,7 +45,7 @@ export const useGitHubTokenActions = (): GitHubTokenActions => {
     setIsSaving(true);
     try {
       // 直连校验新 token：代理会用后端库里存的旧 token，导致无效的新令牌被放行。
-      const nextUser = await createGitHubApiService(token, { direct: true }).getCurrentUser();
+      const nextUser = await createGitHubApiService(token, { direct: true, reportAuthStatus: false }).getCurrentUser();
       if (user && nextUser.id !== user.id) {
         return {
           ok: false,
@@ -73,6 +74,7 @@ export const useGitHubTokenActions = (): GitHubTokenActions => {
       }
       setGitHubToken(token);
       setUser(nextUser);
+      githubStatusStore.clearTokenExpired();
       setTokenInput('');
       toast(t('useGitHubTokenActions.github-token-updated'), 'success');
       return { ok: true };

@@ -634,7 +634,7 @@ test('installs a validated local directory as disabled without copying symlinks'
   });
   const manager = createPluginManager({ pluginsRoot: root });
 
-  assert.deepEqual(manager.installFromDirectory(source), {
+  assert.deepEqual(await manager.installFromDirectory(source), {
     success: true,
     pluginId: 'com.example.install',
   });
@@ -653,7 +653,7 @@ test('installs a validated local directory as disabled without copying symlinks'
     // node:test 的 t.skip 只标记跳过、不会终止回调，必须显式 return
     return;
   }
-  assert.equal(manager.installFromDirectory(linked).error.code, 'PLUGIN_PACKAGE_SYMLINK');
+  assert.equal((await manager.installFromDirectory(linked)).error.code, 'PLUGIN_PACKAGE_SYMLINK');
   assert.equal(fs.existsSync(path.join(root, 'com.example.linked-install')), false);
 });
 
@@ -933,7 +933,7 @@ test('readPageResource caches page roots across concurrent reads with zero sync 
     pluginsRoot,
     statePath: path.join(workspace, 'plugins-state.json'),
   });
-  assert.deepEqual(manager.installFromDirectory(sourceV1), { success: true, pluginId });
+  assert.deepEqual(await manager.installFromDirectory(sourceV1), { success: true, pluginId });
   assert.deepEqual(await manager.enable(pluginId, []), { success: true });
   const page = manager.getPage(pluginId, 'dashboard');
   assert.equal(page.success, true);
@@ -996,7 +996,7 @@ test('readPageResource caches page roots across concurrent reads with zero sync 
   // Uninstalling immediately returns 404 (null) and reinstalling serves the newly installed files.
   assert.deepEqual(await manager.uninstall(pluginId, false), { success: true, dataRemoved: false });
   assert.equal(await manager.readPageResource(page.url), null);
-  assert.deepEqual(manager.installFromDirectory(sourceV1), { success: true, pluginId });
+  assert.deepEqual(await manager.installFromDirectory(sourceV1), { success: true, pluginId });
   assert.deepEqual(await manager.enable(pluginId, []), { success: true });
   assert.match((await manager.readPageResource(page.url)).body.toString(), /v1/);
 });
@@ -1156,4 +1156,102 @@ test('a runtime failure flushes and evicts the cached logger before reporting th
   const result = await pending;
   assert.equal(result.success, false);
   assert.equal(result.error.code, 'PLUGIN_ACTION_FAILED');
+});
+
+test('keeps the event loop responsive during multi-file async installFromDirectory and uninstall', async (t) => {
+  const root = createWorkspace(t);
+  const sourceRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-plugin-async-io-'));
+  t.after(() => fs.rmSync(sourceRoot, { recursive: true, force: true }));
+
+  const pluginId = 'com.example.async-io';
+  const files = { 'worker.js': 'module.exports = {};' };
+  for (let i = 0; i < 120; i += 1) {
+    files[`assets/group-${i % 6}/file-${i}.txt`] = `payload-${i}-`.repeat(64);
+  }
+  const source = writePlugin(sourceRoot, 'async-io', validManifest(pluginId), files);
+  const manager = createPluginManager({
+    pluginsRoot: root,
+    statePath: path.join(root, '..', `${path.basename(root)}-async-state.json`),
+  });
+  t.after(() => fs.rmSync(path.join(root, '..', `${path.basename(root)}-async-state.json`), { force: true }));
+
+  const blockingCalls = [];
+  const originals = {
+    copyFileSync: fs.copyFileSync,
+    rmSync: fs.rmSync,
+    renameSync: fs.renameSync,
+  };
+  for (const name of Object.keys(originals)) {
+    fs[name] = function (...args) {
+      blockingCalls.push(name);
+      return originals[name].apply(this, args);
+    };
+  }
+  t.after(() => {
+    for (const [name, fn] of Object.entries(originals)) {
+      fs[name] = fn;
+    }
+  });
+
+  async function measureTicksWhile(promise) {
+    let ticks = 0;
+    let done = false;
+    const pump = () => {
+      if (done) return;
+      ticks += 1;
+      setImmediate(pump);
+    };
+    setImmediate(pump);
+    const value = await promise;
+    done = true;
+    return { value, ticks };
+  }
+
+  const installed = await measureTicksWhile(manager.installFromDirectory(source));
+  assert.deepEqual(installed.value, { success: true, pluginId });
+  assert.ok(installed.ticks >= 1, `expected event-loop ticks during async install, got ${installed.ticks}`);
+  assert.deepEqual(blockingCalls, []);
+  assert.equal(fs.existsSync(path.join(root, pluginId, 'assets', 'group-0', 'file-0.txt')), true);
+
+  // Populate scan cache so uninstall exercises only the async removal path.
+  await manager.list();
+  blockingCalls.length = 0;
+  const uninstalled = await measureTicksWhile(manager.uninstall(pluginId, false));
+  assert.deepEqual(uninstalled.value, { success: true, dataRemoved: false });
+  assert.ok(uninstalled.ticks >= 1, `expected event-loop ticks during async uninstall, got ${uninstalled.ticks}`);
+  assert.deepEqual(blockingCalls.filter((name) => name !== 'renameSync'), []);
+  assert.equal(fs.existsSync(path.join(root, pluginId)), false);
+});
+
+test('serializes concurrent installFromDirectory calls for the same pluginId without corrupting staging', async (t) => {
+  const root = createWorkspace(t);
+  const sourceRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-plugin-concurrent-install-'));
+  t.after(() => fs.rmSync(sourceRoot, { recursive: true, force: true }));
+
+  const pluginId = 'com.example.concurrent-install';
+  const files = { 'worker.js': 'module.exports = {};' };
+  for (let i = 0; i < 40; i += 1) {
+    files[`assets/file-${i}.txt`] = `payload-${i}-`.repeat(32);
+  }
+  const source = writePlugin(sourceRoot, 'concurrent-install', validManifest(pluginId), files);
+  const statePath = path.join(root, '..', `${path.basename(root)}-concurrent-state.json`);
+  const manager = createPluginManager({ pluginsRoot: root, statePath });
+  t.after(() => fs.rmSync(statePath, { force: true }));
+
+  const [first, second] = await Promise.all([
+    manager.installFromDirectory(source),
+    manager.installFromDirectory(source),
+  ]);
+  const results = [first, second];
+  const successes = results.filter((result) => result.success);
+  const failures = results.filter((result) => !result.success);
+
+  assert.equal(successes.length, 1);
+  assert.deepEqual(successes[0], { success: true, pluginId });
+  assert.equal(failures.length, 1);
+  assert.equal(failures[0].error.code, 'PLUGIN_ALREADY_INSTALLED');
+  assert.equal(fs.existsSync(path.join(root, pluginId, 'worker.js')), true);
+  assert.equal(fs.existsSync(path.join(root, pluginId, 'assets', 'file-39.txt')), true);
+  const entries = fs.readdirSync(root);
+  assert.deepEqual(entries, [pluginId]);
 });

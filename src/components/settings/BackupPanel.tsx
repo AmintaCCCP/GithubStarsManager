@@ -7,6 +7,11 @@ import { useAppStore } from '../../store/useAppStore';
 import { IncludeKeysToggle } from './IncludeKeysToggle';
 import { BackupSnapshotPickerModal } from './BackupSnapshotPickerModal';
 import { useBackupActions } from '../../features/settings/hooks/useBackupActions';
+import {
+  hasMaskedSecrets,
+  useDataManagementActions,
+} from '../../features/settings/hooks/useDataManagementActions';
+import { DataBackupSubPanel } from './data-management/DataBackupSubPanel';
 import type { BackupSnapshot } from '../../features/settings/application/backupSnapshots';
 import { navigateToSettingsTab } from '../../utils/settingsNavigation';
 import {
@@ -35,6 +40,7 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
     listSnapshots,
     restoreSnapshot,
   } = useBackupActions();
+  const dataActions = useDataManagementActions(t);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [snapshots, setSnapshots] = useState<BackupSnapshot[]>([]);
   const [selectedFilename, setSelectedFilename] = useState('');
@@ -104,37 +110,57 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
 
   return (
     <SettingsPageStack>
-      {!activeConfig && (
-        <SettingsNotice
-          tone="warning"
-          icon={<CircleAlert />}
-          role="alert"
-          action={
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => navigateToSettingsTab('webdav')}
-              className="whitespace-nowrap"
-            >
-              {t('backupPanel.configure-webdav')}
-            </Button>
-          }
-        >
-          <p className="font-medium text-foreground">
-            {t('backupPanel.please-configure-and-activate-webdav-service-fir')}
-          </p>
-          <p className="mt-0.5 text-secondary">
-            {t('backupPanel.backup-and-restore-features-require-webdav-servi')}
-          </p>
-        </SettingsNotice>
-      )}
-
       <SettingsSection title={t('backupPanel.backup-restore')}>
-        <IncludeKeysToggle t={t} disabled={!activeConfig} />
+        <IncludeKeysToggle t={t} />
       </SettingsSection>
 
-      <SettingsSection>
+      <DataBackupSubPanel
+        t={t}
+        dataStats={[]}
+        exportItems={dataActions.exportItems}
+        selectedExportTypes={dataActions.selectedExportTypes}
+        onToggleExportType={dataActions.toggleExportType}
+        isExporting={dataActions.isExporting}
+        onExportSelected={dataActions.handleExportSelected}
+        onImportFile={dataActions.processImportFile}
+        onImportFileChange={dataActions.handleImportFile}
+        importPreview={dataActions.importPreview}
+        isImporting={dataActions.isImporting}
+        onCloseImportPreview={dataActions.closeImportPreview}
+        onImportMerge={dataActions.handleImportMerge}
+        onImportReplace={dataActions.handleImportReplace}
+        hasMaskedSecrets={hasMaskedSecrets}
+        hideOverview
+        hideIncludeKeysToggle
+      />
+
+      <SettingsSection title={t('backupPanel.webdav-cloud-snapshots')}>
+        {!activeConfig && (
+          <SettingsNotice
+            tone="warning"
+            icon={<CircleAlert />}
+            role="alert"
+            action={
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => navigateToSettingsTab('webdav')}
+                className="whitespace-nowrap"
+              >
+                {t('backupPanel.configure-webdav')}
+              </Button>
+            }
+          >
+            <p className="font-medium text-foreground">
+              {t('backupPanel.please-configure-and-activate-webdav-service-fir')}
+            </p>
+            <p className="mt-0.5 text-secondary">
+              {t('backupPanel.backup-and-restore-features-require-webdav-servi')}
+            </p>
+          </SettingsNotice>
+        )}
+
         <SettingsCard>
           {lastBackupDate && (
             <>

@@ -4,6 +4,7 @@ import type { AppStoreSlice } from '../types';
 import { accountIdKey, applyAccountWorkspace, captureAccountWorkspace, switchAccountWorkspace } from '../helpers/accountWorkspace';
 import { clearAuthMirror, writeAuthMirror, writeSessionBackendSecret } from '../persistence/authStorage';
 import { ACTIVE_PROFILE_ID, clearPendingSeed, syncActiveProfileMetadata } from '../../services/profileStorage';
+import { githubStatusStore } from '../../hooks/githubStatusStore';
 
 export const createAuthSlice: AppStoreSlice<Pick<import('../types').AppActions, 'setUser' | 'setGitHubToken' | 'setBackendApiSecret' | 'logout'>> = (set, get) => ({
       setUser: (user) => {
@@ -57,6 +58,7 @@ export const createAuthSlice: AppStoreSlice<Pick<import('../types').AppActions, 
         // login restore) applies every shard even if the backend data has
         // not changed since this session.
         resetSyncHashes();
+        githubStatusStore.resetSession();
         set({
           user: null,
           githubToken: null,

@@ -46,5 +46,19 @@
     "description-incomplete": "当前 AI 服务配置不完整，请前往设置检查接口地址、API 密钥和模型名称。",
     "not-now": "暂不配置",
     "setup-hint": "AI 配置为可选项，点击了解配置"
+  },
+  "githubStatus": {
+    "source-stars": "星标仓库",
+    "source-gists": "Gist",
+    "source-releases": "发布版本",
+    "source-forks": "Fork 仓库",
+    "source-general": "GitHub 数据",
+    "rate-limit-waiting": "同步{{source}}时触发 GitHub API 速率限制（剩余 {{remaining}} 次），将在 {{countdown}} 后自动重试…",
+    "cancel-sync": "取消同步",
+    "cancel": "取消",
+    "token-expired-banner": "您的 GitHub 令牌无效或已过期（HTTP 401）。请前往设置更新令牌以恢复同步。",
+    "token-expired-toast": "GitHub 令牌无效或已过期，请在设置中更新令牌。",
+    "rate-limit-exceeded-toast": "已达到 GitHub API 速率限制，请稍后再试。",
+    "update-token": "更新令牌"
   }
 }

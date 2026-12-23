@@ -18,6 +18,12 @@ import { useDialog } from '../../../hooks/useDialog';
 import { useAuthSessionGeneration, type AuthSessionGeneration } from '../../../hooks/useAuthSessionGeneration';
 import { isAbortError } from '../../../utils/abortUtils';
 import {
+  isAbortError as isUserAbortError,
+  isGitHubRateLimitError,
+  isGitHubTokenInvalidError,
+} from '../../../utils/userFacingError';
+import { navigateToSettingsTab } from '../../../utils/settingsNavigation';
+import {
   createFailedForkResult,
   createSyncedForkResult,
   isSafeBatchSyncCandidate,
@@ -240,7 +246,9 @@ export const useForkTimelineActions = () => {
     try {
       const api = createGitHubApiService(state.githubToken);
       const isPersonalOwner = isSameGitHubLogin(ownerLogin, personalOwnerLogin);
-      const fetchedForks = isPersonalOwner ? await api.getUserForks() : await api.getOrganizationForks(ownerLogin);
+      const fetchedForks = isPersonalOwner
+        ? await api.getUserForks(controller.signal)
+        : await api.getOrganizationForks(ownerLogin, controller.signal);
       if (!isActiveRefresh()) return;
 
       let resolvedOwnerLogin = ownerLogin;
@@ -250,7 +258,7 @@ export const useForkTimelineActions = () => {
         if (matchingFork) {
           resolvedOwnerLogin = matchingFork.owner.login;
         } else {
-          refreshedUser = await api.getCurrentUser();
+          refreshedUser = await api.getCurrentUser(controller.signal);
           if (!isActiveRefresh()) return;
           if (refreshedUser.login) resolvedOwnerLogin = refreshedUser.login;
         }
@@ -418,10 +426,21 @@ export const useForkTimelineActions = () => {
       }
       toast(newCount > 0 ? t('useForkTimelineActions.refresh-completed-found-newcount-new-forks', { newCount: newCount }) : t('useForkTimelineActions.refresh-completed'), newCount > 0 ? 'success' : 'info');
     } catch (error) {
-      if (isAbortError(error, controller.signal) || !isActiveRefresh()) return;
+      if (isAbortError(error, controller.signal) || isUserAbortError(error) || !isActiveRefresh()) return;
       console.error('Fork refresh failed:', error);
       logger.error('githubApi', 'Refresh forks failed', { owner: ownerLogin, error: error instanceof Error ? error.message : String(error), durationMs: Date.now() - startTime });
-      toast(t('useForkTimelineActions.fork-refresh-failed-please-check-your-network-co'), 'error');
+      if (isGitHubTokenInvalidError(error)) {
+        toast(t('common:githubStatus.token-expired-toast'), 'error', {
+          action: {
+            label: t('common:githubStatus.update-token'),
+            onClick: () => navigateToSettingsTab('general'),
+          },
+        });
+      } else if (isGitHubRateLimitError(error)) {
+        toast(t('common:githubStatus.rate-limit-exceeded-toast'), 'error');
+      } else {
+        toast(t('useForkTimelineActions.fork-refresh-failed-please-check-your-network-co'), 'error');
+      }
     } finally {
       if (refreshRequestRef.current?.id === refreshRequest.id) {
         refreshRequestRef.current = null;
@@ -429,6 +448,14 @@ export const useForkTimelineActions = () => {
       }
     }
   }, [captureSession, isCurrentSession, state, personalOwnerLogin, t, toast]);
+
+  const handleCancelRefresh = useCallback(() => {
+    const active = refreshRequestRef.current;
+    if (!active) return;
+    refreshRequestRef.current = null;
+    active.controller.abort();
+    state.setForkIsRefreshing(false);
+  }, [state]);
 
   const retryForkSyncCheck = useCallback(async (fork: ForkRepo) => {
     const githubToken = useAppStore.getState().githubToken;
@@ -889,6 +916,7 @@ export const useForkTimelineActions = () => {
     t,
     loadForksForOwner,
     handleRefresh: () => loadForksForOwner(activeForkOwner),
+    handleCancelRefresh,
     retryForkSyncCheck,
     handleForkOwnerChange,
     toggleWorkflows,

@@ -1,14 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import {
-  TriangleAlert,
   Bot,
   Cloud,
   Database,
-  Download,
   Eye,
   Funnel,
   FolderTree,
-  HardDrive,
   LoaderCircle,
   Rss,
   Search,
@@ -20,15 +17,14 @@ import type { TranslateFn } from '../../i18n/useT';
 import { Github } from '../ui/brand-icons';
 import { Input } from '../ui/input';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
 import {
+  SettingsCard,
   SettingsPageStack,
+  SettingsSection,
 } from './SettingsPrimitives';
 import {
-  hasMaskedSecrets,
   useDataManagementActions,
 } from '../../features/settings/hooks/useDataManagementActions';
-import { DataBackupSubPanel } from './data-management/DataBackupSubPanel';
 import { CacheCleanupSubPanel } from './data-management/CacheCleanupSubPanel';
 import { FeedStorageSubPanel } from './data-management/FeedStorageSubPanel';
 import { DestructiveResetSubPanel } from './data-management/DestructiveResetSubPanel';
@@ -44,7 +40,7 @@ export type { DataManagementSubSection } from './data-management/types';
 interface DataManagementPanelProps {
   t: TranslateFn;
   activeSubSection?: DataManagementSubSection;
-  onSubSectionChange?: (subSection: DataManagementSubSection) => void;
+  onSubSectionChange?: (subSection: DataManagementSubSection | undefined) => void;
 }
 
 const getDeleteDescription = (t: TranslateFn, type: DeleteOperation): string => {
@@ -114,23 +110,25 @@ export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({
   activeSubSection,
   onSubSectionChange,
 }) => {
-  const [internalSubSection, setInternalSubSection] = useState<DataManagementSubSection>(
-    activeSubSection ?? 'backup',
-  );
+  const cacheSectionRef = useRef<HTMLDivElement | null>(null);
+  const storageSectionRef = useRef<HTMLDivElement | null>(null);
+  const resetSectionRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (activeSubSection) {
-      setInternalSubSection(activeSubSection);
+    if (!activeSubSection) return;
+    const targetRef =
+      activeSubSection === 'cache'
+        ? cacheSectionRef
+        : activeSubSection === 'storage'
+          ? storageSectionRef
+          : activeSubSection === 'reset'
+            ? resetSectionRef
+            : null;
+    if (targetRef?.current && typeof targetRef.current.scrollIntoView === 'function') {
+      targetRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
-  }, [activeSubSection]);
-
-  const currentSubSection = activeSubSection ?? internalSubSection;
-
-  const handleSubSectionChange = (next: string) => {
-    const typed = next as DataManagementSubSection;
-    setInternalSubSection(typed);
-    onSubSectionChange?.(typed);
-  };
+    onSubSectionChange?.(undefined);
+  }, [activeSubSection, onSubSectionChange]);
 
   const actions = useDataManagementActions(t);
 
@@ -244,80 +242,49 @@ export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({
 
   return (
     <SettingsPageStack>
-      <Tabs value={currentSubSection} onValueChange={handleSubSectionChange} className="w-full">
-        <TabsList
-          aria-label={t('dataManagementPanel.subsections-label')}
-          className="h-auto w-full flex-wrap justify-start gap-1 p-1"
-        >
-          <TabsTrigger value="backup" className="gap-1.5">
-            <Download className="size-3.5" />
-            <span>{t('dataManagementPanel.subtab-backup')}</span>
-          </TabsTrigger>
-          <TabsTrigger value="cache" className="gap-1.5">
-            <Sparkles className="size-3.5" />
-            <span>{t('dataManagementPanel.subtab-cache')}</span>
-            {cleanupSuggestions.length > 0 && (
-              <span className="ml-0.5 text-label-sm text-tertiary tabular-nums">
-                {cleanupSuggestions.length}
+      <SettingsSection title={t('dataManagementPanel.data-overview')}>
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+          {dataStats.map((stat) => (
+            <SettingsCard key={stat.key} className="flex items-center gap-3 px-3.5 py-3">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-sunken text-tertiary [&_svg]:size-4">
+                {stat.icon}
               </span>
-            )}
-          </TabsTrigger>
-          <TabsTrigger value="storage" className="gap-1.5">
-            <HardDrive className="size-3.5" />
-            <span>{t('dataManagementPanel.subtab-storage')}</span>
-          </TabsTrigger>
-          <TabsTrigger value="reset" className="gap-1.5">
-            <TriangleAlert className="size-3.5" />
-            <span>{t('dataManagementPanel.subtab-reset')}</span>
-          </TabsTrigger>
-        </TabsList>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-label-sm text-secondary">{stat.label}</p>
+                <p className="text-title font-semibold text-foreground tabular-nums">
+                  {stat.count}
+                </p>
+              </div>
+            </SettingsCard>
+          ))}
+        </div>
+      </SettingsSection>
 
-        <TabsContent value="backup" className="mt-4">
-          <DataBackupSubPanel
-            t={t}
-            dataStats={dataStats}
-            exportItems={actions.exportItems}
-            selectedExportTypes={actions.selectedExportTypes}
-            onToggleExportType={actions.toggleExportType}
-            isExporting={actions.isExporting}
-            onExportSelected={actions.handleExportSelected}
-            onImportFile={actions.processImportFile}
-            onImportFileChange={actions.handleImportFile}
-            importPreview={actions.importPreview}
-            isImporting={actions.isImporting}
-            onCloseImportPreview={actions.closeImportPreview}
-            onImportMerge={actions.handleImportMerge}
-            onImportReplace={actions.handleImportReplace}
-            hasMaskedSecrets={hasMaskedSecrets}
-          />
-        </TabsContent>
+      <div ref={cacheSectionRef} data-storage-section="cache">
+        <CacheCleanupSubPanel
+          t={t}
+          cleanupSuggestions={cleanupSuggestions}
+          cacheStats={cacheStats}
+          onCleanup={(key) => { void actions.handleCleanup(key); }}
+          onRequestDelete={actions.openConfirmation}
+        />
+      </div>
 
-        <TabsContent value="cache" className="mt-4">
-          <CacheCleanupSubPanel
-            t={t}
-            cleanupSuggestions={cleanupSuggestions}
-            cacheStats={cacheStats}
-            onCleanup={(key) => { void actions.handleCleanup(key); }}
-            onRequestDelete={actions.openConfirmation}
-          />
-        </TabsContent>
+      <div ref={storageSectionRef} data-storage-section="storage">
+        <FeedStorageSubPanel
+          t={t}
+          dataStats={dataStats}
+          onRequestDelete={actions.openConfirmation}
+        />
+      </div>
 
-        <TabsContent value="storage" className="mt-4">
-          <FeedStorageSubPanel
-            t={t}
-            dataStats={dataStats}
-            onRequestDelete={actions.openConfirmation}
-          />
-        </TabsContent>
-
-        <TabsContent value="reset" className="mt-4">
-          <DestructiveResetSubPanel
-            t={t}
-            operationLogs={actions.operationLogs}
-            onRequestDeleteAll={() => actions.openConfirmation('all')}
-          />
-        </TabsContent>
-      </Tabs>
+      <div ref={resetSectionRef} data-storage-section="reset">
+        <DestructiveResetSubPanel
+          t={t}
+          operationLogs={actions.operationLogs}
+          onRequestDeleteAll={() => actions.openConfirmation('all')}
+        />
+      </div>
 
       <ConfirmDialog
         isOpen={actions.confirmation.isOpen && Boolean(actions.confirmation.type)}

@@ -54,7 +54,12 @@
     "file-content-required": "لا يمكن أن يكون محتوى الملف فارغًا",
     "failed-to-create-gist": "فشل إنشاء Gist",
     "failed-to-update-gist": "فشل تحديث Gist",
-    "retry": "إعادة المحاولة"
+    "retry": "إعادة المحاولة",
+    "loading-gist-content": "جارٍ تحميل محتوى Gist…",
+    "failed-to-load-gist": "فشل تحميل أحدث محتوى لـ Gist",
+    "synced-latest-notice": "تمت المزامنة مع أحدث نسخة على GitHub. سيتم حفظ الملفات المعدّلة فقط.",
+    "file-too-large-readonly": "يتجاوز هذا الملف ({{size}}) حد المحرر البالغ 2 ميجابايت وهو مقفل للقراءة فقط. سيبقى دون تغيير عند الحفظ.",
+    "file-load-failed-readonly": "تعذر تحميل المحتوى الكامل لهذا الملف ({{size}}). تم قفله للقراءة فقط حتى لا يتم استبداله عند الحفظ."
   },
   "gistView": {
     "library-label": "مكتبة Gist",
