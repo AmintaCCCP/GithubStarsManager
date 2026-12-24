@@ -18,6 +18,10 @@ import {
   syncActiveProfileMetadata,
 } from '../../services/profileStorage';
 import { githubStatusStore } from '../../hooks/githubStatusStore';
+import {
+  INITIAL_VECTOR_INDEXING_STATE,
+  vectorIndexingJobController,
+} from '../../hooks/vectorIndexingJobController';
 
 export const createAuthSlice: AppStoreSlice<
   Pick<
@@ -77,12 +81,14 @@ export const createAuthSlice: AppStoreSlice<
     // not changed since this session.
     resetSyncHashes();
     githubStatusStore.resetSession();
+    vectorIndexingJobController.abortSilentlyAndReset();
     set({
       user: null,
       githubToken: null,
       backendApiSecret: null,
       isAuthenticated: false,
       accountWorkspaces,
+      vectorIndexingState: { ...INITIAL_VECTOR_INDEXING_STATE },
       ...applyAccountWorkspace(undefined),
     });
   },

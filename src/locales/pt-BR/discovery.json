@@ -143,7 +143,8 @@
     "clear-filters": "Limpar filtros",
     "pause-analysis": "Pausar análise",
     "resume-analysis": "Retomar análise",
-    "analysis-paused": "Pausado"
+    "analysis-paused": "Pausado",
+    "grace-retained-badge": "Recém-favoritado · oculta ao fechar"
   },
   "weeklyIssueModal": {
     "submission-v1": "Contribuição #{{v1}}",

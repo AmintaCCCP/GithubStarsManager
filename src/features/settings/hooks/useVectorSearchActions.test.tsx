@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Repository } from '../../../types';
 import { useVectorSearchActions, type VectorIndexDraft } from './useVectorSearchActions';
 import { useAppStore } from '../../../store/useAppStore';
+import { vectorIndexingJobController } from '../../../hooks/vectorIndexingJobController';
 
 const mocks = vi.hoisted(() => ({
   useAppStore: vi.fn(),
@@ -121,6 +122,7 @@ const mockUseAppStore = vi.mocked(useAppStore);
 describe('useVectorSearchActions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vectorIndexingJobController._resetForTests();
     storeState = createStoreState();
     mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) =>
       selector ? selector(storeState) : storeState) as typeof useAppStore);
@@ -484,5 +486,166 @@ describe('useVectorSearchActions', () => {
     });
     expect(result.current.embeddingTestResult).toBeNull();
     expect(result.current.testingEmbedding).toBe(false);
+  });
+
+  it('aborts an in-flight indexing job from a remounted hook after settings unmount and flushes stamps', async () => {
+    mocks.indexAllRepos.mockImplementation(
+      (
+        _repos,
+        _client,
+        _worker,
+        options: {
+          onRepoIndexed?: (id: number) => void;
+          signal: AbortSignal;
+        },
+      ) =>
+        new Promise((_resolve, reject) => {
+          options.onRepoIndexed?.(1);
+          options.signal.addEventListener('abort', () =>
+            reject(new DOMException('Aborted', 'AbortError')),
+          );
+        }),
+    );
+
+    const firstMount = renderHook(() => useVectorSearchActions());
+    let indexing!: Promise<void>;
+    act(() => {
+      indexing = firstMount.result.current.rebuildIndex(draft);
+    });
+    await waitFor(() => expect(mocks.indexAllRepos).toHaveBeenCalledTimes(1));
+
+    // User navigates away from Vector Search settings -> unmounts first hook instance
+    firstMount.unmount();
+
+    // User returns (or FloatingOverlayDock calls abort) -> remounted hook aborts the singleton job
+    const secondMount = renderHook(() => useVectorSearchActions());
+    act(() => {
+      secondMount.result.current.abortIndexing();
+    });
+    await act(async () => {
+      await indexing;
+    });
+
+    expect(mocks.updateRepositoriesMetadata).toHaveBeenCalledWith([
+      expect.objectContaining({
+        id: 1,
+        patch: expect.objectContaining({ vector_indexed_at: expect.any(String) }),
+      }),
+    ]);
+    expect(mocks.setVectorIndexingState).toHaveBeenLastCalledWith({
+      isIndexing: false,
+      phase: null,
+      result: null,
+    });
+  });
+
+  it('ignores concurrent rebuildIndex or incrementalIndex calls while a job is already active', async () => {
+    let resolveJob!: (value: {
+      indexed: number;
+      skipped: number;
+      errors: number;
+      indexedRepoIds: number[];
+    }) => void;
+    mocks.indexAllRepos.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveJob = resolve;
+        }),
+    );
+
+    const { result } = renderHook(() => useVectorSearchActions());
+    let firstRun!: Promise<void>;
+    act(() => {
+      firstRun = result.current.rebuildIndex(draft);
+    });
+    await waitFor(() => expect(mocks.indexAllRepos).toHaveBeenCalledTimes(1));
+
+    // Second concurrent call is synchronously ignored by the singleton guard
+    await act(async () => {
+      await result.current.incrementalIndex(draft);
+      await result.current.rebuildIndex(draft);
+    });
+    expect(mocks.indexAllRepos).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveJob({ indexed: 1, skipped: 0, errors: 0, indexedRepoIds: [1] });
+      await firstRun;
+    });
+  });
+
+  it('silently aborts and resets indexing state on logout or account switch without letting stale callbacks write back', async () => {
+    let capturedOptions:
+      | {
+          onProgress?: (
+            phase: 'readme' | 'embedding' | 'uploading',
+            done: number,
+            total: number,
+          ) => void;
+          onRepoIndexed?: (id: number) => void;
+          signal: AbortSignal;
+        }
+      | undefined;
+    let resolveStale!: (value: {
+      indexed: number;
+      skipped: number;
+      errors: number;
+      indexedRepoIds: number[];
+    }) => void;
+
+    mocks.indexAllRepos.mockImplementation(
+      (
+        _repos,
+        _client,
+        _worker,
+        options: {
+          onProgress?: (
+            phase: 'readme' | 'embedding' | 'uploading',
+            done: number,
+            total: number,
+          ) => void;
+          onRepoIndexed?: (id: number) => void;
+          signal: AbortSignal;
+        },
+      ) => {
+        capturedOptions = options;
+        return new Promise((resolve) => {
+          resolveStale = resolve;
+        });
+      },
+    );
+
+    const { result } = renderHook(() => useVectorSearchActions());
+    let run!: Promise<void>;
+    act(() => {
+      run = result.current.rebuildIndex(draft);
+    });
+    await waitFor(() => expect(mocks.indexAllRepos).toHaveBeenCalledTimes(1));
+
+    act(() => {
+      vectorIndexingJobController.abortSilentlyAndReset();
+    });
+
+    expect(capturedOptions?.signal.aborted).toBe(true);
+    expect(mocks.setVectorIndexingState).toHaveBeenLastCalledWith({
+      isIndexing: false,
+      phase: null,
+      phaseDone: 0,
+      phaseTotal: 0,
+      result: null,
+    });
+
+    mocks.setVectorIndexingState.mockClear();
+    mocks.updateRepositoriesMetadata.mockClear();
+
+    // Late progress/resolve from stale run must be ignored
+    await act(async () => {
+      capturedOptions?.onProgress?.('embedding', 1, 1);
+      capturedOptions?.onRepoIndexed?.(1);
+      resolveStale({ indexed: 1, skipped: 0, errors: 0, indexedRepoIds: [1] });
+      await run;
+    });
+
+    expect(mocks.setVectorIndexingState).not.toHaveBeenCalled();
+    expect(mocks.updateRepositoriesMetadata).not.toHaveBeenCalled();
   });
 });

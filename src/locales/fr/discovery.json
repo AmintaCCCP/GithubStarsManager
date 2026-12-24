@@ -143,7 +143,8 @@
     "clear-filters": "Effacer les filtres",
     "pause-analysis": "Mettre l'analyse en pause",
     "resume-analysis": "Reprendre l'analyse",
-    "analysis-paused": "En pause"
+    "analysis-paused": "En pause",
+    "grace-retained-badge": "Ajouté · masqué à la fermeture"
   },
   "weeklyIssueModal": {
     "submission-v1": "N° de contribution {{v1}}",

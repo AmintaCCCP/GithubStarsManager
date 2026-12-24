@@ -1703,6 +1703,23 @@ button.ui-switch[data-state='checked'] .ui-switch-thumb {
     max-height: 100%;
     flex-direction: column;
     overflow: hidden;
+    border-inline-end: 0;
+  }
+}
+
+.discovery-card-grace-exiting {
+  opacity: 0;
+  transform: translateY(-4px) scale(0.99);
+  pointer-events: none;
+  transition:
+    opacity 200ms var(--ease-exit),
+    transform 200ms var(--ease-exit);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .discovery-card-grace-exiting {
+    transform: none;
+    transition: none;
   }
 }
 

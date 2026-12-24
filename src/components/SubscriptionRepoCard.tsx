@@ -253,14 +253,32 @@ interface SubscriptionRepoCardProps {
   repo: DiscoveryRepo;
   onStar?: (repo: DiscoveryRepo) => void;
   onAnalyze?: (repo: DiscoveryRepo) => void;
+  onStarStart?: (repo: DiscoveryRepo) => void;
+  onStarFailed?: (repo: DiscoveryRepo) => void;
+  onTriageEnd?: (repo: DiscoveryRepo) => void;
+  onUnstarConfirmed?: (repo: DiscoveryRepo) => void;
+  isGraceRetained?: boolean;
+  isGraceExiting?: boolean;
   desktopSafeMode?: boolean;
 }
 
 export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.memo(
-  ({ repo, onStar, onAnalyze, desktopSafeMode = false }) => {
+  ({
+    repo,
+    onStar,
+    onAnalyze,
+    onStarStart,
+    onStarFailed,
+    onTriageEnd,
+    onUnstarConfirmed,
+    isGraceRetained = false,
+    isGraceExiting = false,
+    desktopSafeMode = false,
+  }) => {
     const language = useAppStore((state) => state.language);
     const githubToken = useAppStore((state) => state.githubToken);
 
+    const tDiscovery = useT('discovery');
     const t = useT('releases');
     const { confirm } = useDialog();
     const isViewActive = useKeepAliveViewActive();
@@ -299,12 +317,27 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.m
 
     const [readmeModalOpen, setReadmeModalOpen] = useState(false);
     const [triageOpen, setTriageOpen] = useState(false);
+    const triageOpenRef = useRef(false);
+
+    const openTriage = useCallback(() => {
+      triageOpenRef.current = true;
+      setTriageOpen(true);
+    }, []);
+
+    const closeTriage = useCallback(() => {
+      const wasOpen = triageOpenRef.current;
+      triageOpenRef.current = false;
+      setTriageOpen(false);
+      if (wasOpen) {
+        onTriageEnd?.(repo);
+      }
+    }, [onTriageEnd, repo]);
 
     useEffect(() => {
-      if (!isViewActive) {
-        setTriageOpen(false);
+      if (!isViewActive && triageOpenRef.current) {
+        closeTriage();
       }
-    }, [isViewActive]);
+    }, [closeTriage, isViewActive]);
     // 周刊频道："查看原贴"弹窗
     const [issueModalOpen, setIssueModalOpen] = useState(false);
     // X 推文频道："查看原贴"弹窗
@@ -371,15 +404,25 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.m
             cancelText: t('subscriptionRepoCard.cancel'),
           },
         ).then((confirmed) => {
-          if (confirmed) void executeUnstar();
+          if (confirmed) {
+            onUnstarConfirmed?.(repo);
+            void executeUnstar();
+          }
         });
         return;
       }
-      void Promise.resolve(star(onStar)).then((starred) => {
-        if (starred && mountedRef.current && isViewActiveRef.current) {
-          setTriageOpen(true);
-        }
-      });
+      onStarStart?.(repo);
+      void Promise.resolve(star(onStar))
+        .then((starred) => {
+          if (starred && mountedRef.current && isViewActiveRef.current) {
+            openTriage();
+          } else if (!starred) {
+            onStarFailed?.(repo);
+          }
+        })
+        .catch(() => {
+          onStarFailed?.(repo);
+        });
     };
 
     // 处理在ZRead打开
@@ -449,7 +492,11 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.m
       <>
         <div
           onClick={handleCardClick}
-          className="app-list-row app-discovery-card ui-card transition-[color,background-color,border-color,box-shadow] duration-micro ease-out-subtle hover:duration-instant cursor-pointer"
+          data-grace-retained={isGraceRetained ? 'true' : undefined}
+          data-grace-exiting={isGraceExiting ? 'true' : undefined}
+          className={`app-list-row app-discovery-card ui-card transition-[color,background-color,border-color,box-shadow] duration-micro ease-out-subtle hover:duration-instant cursor-pointer ${
+            isGraceRetained ? 'border-accent-solid/40! ring-1 ring-accent-solid/20' : ''
+          } ${isGraceExiting ? 'discovery-card-grace-exiting' : ''}`}
           style={{ userSelect: 'none' }}
           onCopy={(e) => e.preventDefault()}
           onCut={(e) => e.preventDefault()}
@@ -480,6 +527,11 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.m
                   <span className="font-semibold text-label-lg text-foreground truncate">
                     {cardTitle}
                   </span>
+                  {isGraceRetained && !isGraceExiting && (
+                    <span className="shrink-0 rounded-full border border-(--accent-tint-strong) bg-accent-tint px-2 py-0.5 text-caption font-medium text-accent-text">
+                      {tDiscovery('discoveryView.grace-retained-badge')}
+                    </span>
+                  )}
                 </div>
 
                 {/* Action buttons */}
@@ -637,7 +689,13 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.m
                     return (
                       <Popover
                         open={triageOpen && isViewActive}
-                        onOpenChange={(nextOpen) => setTriageOpen(isViewActive ? nextOpen : false)}
+                        onOpenChange={(nextOpen) => {
+                          if (!isViewActive || !nextOpen) {
+                            closeTriage();
+                          } else {
+                            openTriage();
+                          }
+                        }}
                       >
                         <Tooltip>
                           <PopoverAnchor asChild>
@@ -676,9 +734,9 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.m
                                 event.preventDefault();
                                 return;
                               }
-                              setTriageOpen(false);
+                              closeTriage();
                             }}
-                            onPointerDownOutside={() => setTriageOpen(false)}
+                            onPointerDownOutside={() => closeTriage()}
                             onClick={(event) => event.stopPropagation()}
                           >
                             <StarTriagePopoverBody
@@ -688,7 +746,7 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.m
                                 saveTriage ? saveTriage(categoryId, tags) : Promise.resolve()
                               }
                               onOpenInRepositories={() => openInRepositories?.()}
-                              onClose={() => setTriageOpen(false)}
+                              onClose={closeTriage}
                               isAddingTagRef={isAddingTagRef}
                             />
                           </PopoverContent>
