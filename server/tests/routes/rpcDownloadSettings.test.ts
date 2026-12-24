@@ -329,4 +329,61 @@ describe('RPC download host/port hardening', () => {
       .expect(200);
     expect(JSON.parse(values.get('rpc_download_config') ?? '{}').secret_encrypted).toBeUndefined();
   });
+
+  it('POST /api/settings/rpc-download/test maps AbortSignal.timeout() TimeoutError to Connection timeout', async () => {
+    createSettingsDb();
+    const app = createTestApp();
+    const timeoutSpy = vi.spyOn(AbortSignal, 'timeout');
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockRejectedValue(
+        new DOMException('The operation was aborted due to timeout', 'TimeoutError'),
+      );
+
+    try {
+      const res = await request(app).post('/api/settings/rpc-download/test').send({
+        host: '192.168.1.5',
+        port: 6800,
+      });
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({
+        success: false,
+        error: 'Connection timeout (192.168.1.5:6800)',
+      });
+      expect(timeoutSpy).toHaveBeenCalledWith(5000);
+    } finally {
+      fetchMock.mockRestore();
+      timeoutSpy.mockRestore();
+    }
+  });
+
+  it('POST /api/download/rpc maps AbortSignal.timeout() TimeoutError to Connection timeout', async () => {
+    const values = createSettingsDb();
+    values.set(
+      'rpc_download_config',
+      JSON.stringify({ enabled: true, host: '192.168.1.5', port: 6800 }),
+    );
+    const app = createTestApp();
+    const timeoutSpy = vi.spyOn(AbortSignal, 'timeout');
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockRejectedValue(
+        new DOMException('The operation was aborted due to timeout', 'TimeoutError'),
+      );
+
+    try {
+      const res = await request(app).post('/api/download/rpc').send({
+        url: 'https://example.com/file.zip',
+      });
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({
+        success: false,
+        error: 'Connection timeout (192.168.1.5:6800)',
+      });
+      expect(timeoutSpy).toHaveBeenCalledWith(10000);
+    } finally {
+      fetchMock.mockRestore();
+      timeoutSpy.mockRestore();
+    }
+  });
 });
