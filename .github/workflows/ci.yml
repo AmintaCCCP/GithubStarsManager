@@ -28,6 +28,8 @@ jobs:
     timeout-minutes: 5
     outputs:
       run: ${{ steps.scope.outputs.run }}
+      server: ${{ steps.scope.outputs.server || 'true' }}
+      worker: ${{ steps.scope.outputs.worker || 'true' }}
 
     steps:
       - name: Checkout repository
@@ -36,7 +38,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      - name: Detect docs-only pull request
+      - name: Detect CI scope
         id: scope
         env:
           GITHUB_EVENT_NAME: ${{ github.event_name }}
@@ -50,7 +52,11 @@ jobs:
             node "$script"
           else
             echo "::warning::Trusted ci-scope script unavailable; running full CI"
-            echo "run=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "run=true"
+              echo "server=true"
+              echo "worker=true"
+            } >> "$GITHUB_OUTPUT"
           fi
 
   quality:
@@ -152,27 +158,8 @@ jobs:
           shellcheck --version
           "$workdir/actionlint" -ignore 'unexpected key "queue" for "concurrency" section'
 
-  audit:
-    name: Dependency audit
-    needs: changes
-    if: needs.changes.outputs.run == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '26'
-
-      - name: Audit root production dependencies
-        # npm audit reads the lockfile directly, so these steps need no install.
-        run: npm audit --omit=dev --audit-level=high
+      - name: Audit root dependencies
+        run: npm audit --audit-level=high
 
       - name: Audit server dependencies
         working-directory: server
@@ -183,13 +170,7 @@ jobs:
         run: npm audit --audit-level=high
 
       - name: Audit UI preview dependencies
-        working-directory: .github/ui-preview
-        run: npm audit --audit-level=high
-
-      - name: Audit root dev dependencies (report-only baseline)
-        # Keep existing root devDependencies advisories visible without masking
-        # runtime or subpackage vulnerabilities enforced above.
-        continue-on-error: true
+        working-directory: scripts/ui-preview
         run: npm audit --audit-level=high
 
   tests:
@@ -221,7 +202,7 @@ jobs:
       - name: Run Vitest shard
         run: npx vitest run --shard=${{ matrix.shard }}/3
 
-      # The node:test and standalone .github/ui-preview unit scripts are fast;
+      # The node:test and standalone scripts/ui-preview unit scripts are fast;
       # running them beside shard 1 avoids a fourth dependency install without
       # extending the critical path.
       - name: Run node test suites
@@ -253,10 +234,12 @@ jobs:
       - name: Build
         run: npm run build
 
-  server:
-    name: Server quality gates
+  subprojects:
+    name: Subproject quality gates
     needs: changes
-    if: needs.changes.outputs.run == 'true'
+    if: >-
+      needs.changes.outputs.run == 'true' &&
+      (needs.changes.outputs.server == 'true' || needs.changes.outputs.worker == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
 
@@ -271,48 +254,36 @@ jobs:
         with:
           node-version: '26'
           cache: 'npm'
-          cache-dependency-path: server/package-lock.json
+          cache-dependency-path: |
+            server/package-lock.json
+            cloudflare-worker/package-lock.json
 
-      - name: Install dependencies
+      - name: Install server dependencies
+        if: needs.changes.outputs.server == 'true'
         run: npm ci --no-audit --no-fund
         working-directory: server
 
-      - name: Typecheck
+      - name: Typecheck server
+        if: needs.changes.outputs.server == 'true'
         run: npx tsc -p tsconfig.typecheck.json --noEmit
         working-directory: server
 
-      - name: Run tests
+      - name: Run server tests
+        if: needs.changes.outputs.server == 'true'
         run: npm test
         working-directory: server
 
-      - name: Build
+      - name: Build server
+        if: needs.changes.outputs.server == 'true'
         run: npm run build
         working-directory: server
 
-  worker:
-    name: Worker typecheck
-    needs: changes
-    if: needs.changes.outputs.run == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '26'
-          cache: 'npm'
-          cache-dependency-path: cloudflare-worker/package-lock.json
-
-      - name: Install dependencies
+      - name: Install Cloudflare Worker dependencies
+        if: needs.changes.outputs.worker == 'true'
         run: npm ci --no-audit --no-fund
         working-directory: cloudflare-worker
 
-      - name: Typecheck
+      - name: Typecheck Cloudflare Worker
+        if: needs.changes.outputs.worker == 'true'
         run: npx tsc --noEmit
         working-directory: cloudflare-worker

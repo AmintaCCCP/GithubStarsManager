@@ -14,6 +14,40 @@ const path = require('node:path');
 
 const DEFAULT_ROOT = path.resolve(__dirname, '..');
 
+const FULL_SCOPE = Object.freeze({
+  run: true,
+  server: true,
+  worker: true,
+  desktop: true,
+});
+
+const DESKTOP_PREFIXES = [
+  'src/',
+  'public/',
+  'electron/',
+  'assets/',
+  'scripts/mac/',
+  '.github/actions/build-desktop-app/',
+];
+
+const DESKTOP_EXACT_PATHS = new Set([
+  'index.html',
+  'vite.config.ts',
+  'postcss.config.js',
+  'tsconfig.json',
+  'tsconfig.app.json',
+  'tsconfig.node.json',
+  'package.json',
+  'package-lock.json',
+  'electron-builder.yml',
+  'scripts/update-version.cjs',
+  'scripts/check-bundle-size.cjs',
+  'scripts/check-release-version.cjs',
+  'scripts/select-macos-runner.cjs',
+  'scripts/ci-scope.cjs',
+  '.github/workflows/build-desktop.yml',
+]);
+
 /** Return true when a repository-relative path is documentation. */
 function isDocsPath(filePath) {
   return (
@@ -27,6 +61,46 @@ function isDocsPath(filePath) {
 /** Return true only for a non-empty changeset containing documentation. */
 function docsOnly(files) {
   return files.length > 0 && files.every(isDocsPath);
+}
+
+/** Return true when a path affects backend server CI checks. */
+function isServerPath(filePath) {
+  return (
+    filePath.startsWith('server/') ||
+    filePath.startsWith('electron/') ||
+    filePath.startsWith('tests/fixtures/') ||
+    filePath === 'package.json' ||
+    filePath === '.github/workflows/ci.yml' ||
+    filePath === 'scripts/ci-scope.cjs'
+  );
+}
+
+/** Return true when a path affects Cloudflare Worker CI checks. */
+function isWorkerPath(filePath) {
+  return (
+    filePath.startsWith('cloudflare-worker/') ||
+    filePath === '.github/workflows/ci.yml' ||
+    filePath === 'scripts/ci-scope.cjs'
+  );
+}
+
+/** Return true when a path affects desktop build inputs. */
+function isDesktopPath(filePath) {
+  return (
+    DESKTOP_EXACT_PATHS.has(filePath) ||
+    DESKTOP_PREFIXES.some((prefix) => filePath.startsWith(prefix))
+  );
+}
+
+/** Classify changed files into CI scope booleans. */
+function classifyScope(files) {
+  if (files.length === 0) return { ...FULL_SCOPE };
+  return {
+    run: !docsOnly(files),
+    server: files.some(isServerPath),
+    worker: files.some(isWorkerPath),
+    desktop: files.some(isDesktopPath),
+  };
 }
 
 /** List every path changed between two commits, including rename endpoints. */
@@ -45,19 +119,25 @@ function changedFiles(root, base, head) {
   return result.stdout.split('\0').filter(Boolean);
 }
 
-/** Publish the decision as a GitHub Actions step output. */
-function writeOutput(run) {
-  const value = run ? 'true' : 'false';
+/** Publish the decisions as GitHub Actions step outputs. */
+function writeOutput(scope) {
+  const entries = [
+    ['run', scope.run ? 'true' : 'false'],
+    ['server', scope.server ? 'true' : 'false'],
+    ['worker', scope.worker ? 'true' : 'false'],
+    ['desktop', scope.desktop ? 'true' : 'false'],
+  ];
   if (process.env.GITHUB_OUTPUT) {
-    require('node:fs').appendFileSync(process.env.GITHUB_OUTPUT, `run=${value}\n`);
+    const body = entries.map(([key, value]) => `${key}=${value}`).join('\n') + '\n';
+    require('node:fs').appendFileSync(process.env.GITHUB_OUTPUT, body);
   }
-  console.log(`ci-scope: run=${value}`);
+  console.log(`ci-scope: ${entries.map(([key, value]) => `${key}=${value}`).join(' ')}`);
 }
 
-/** Classify the current event and decide whether full CI is required. */
+/** Classify the current event and decide which CI scopes are required. */
 function run(env = process.env) {
   if (env.GITHUB_EVENT_NAME !== 'pull_request') {
-    writeOutput(true);
+    writeOutput(FULL_SCOPE);
     return;
   }
 
@@ -65,20 +145,27 @@ function run(env = process.env) {
   const head = env.PR_HEAD_SHA || 'HEAD';
   if (!base) {
     console.warn('ci-scope: pull request base SHA missing; running full CI');
-    writeOutput(true);
+    writeOutput(FULL_SCOPE);
     return;
   }
 
   try {
     const files = changedFiles(env.CI_SCOPE_ROOT || DEFAULT_ROOT, base, head);
     console.log(`ci-scope: ${files.length} changed file(s)`);
-    writeOutput(!docsOnly(files));
+    writeOutput(classifyScope(files));
   } catch (err) {
     console.warn(`ci-scope: ${err.message}; running full CI`);
-    writeOutput(true);
+    writeOutput(FULL_SCOPE);
   }
 }
 
 if (require.main === module) run();
 
-module.exports = { docsOnly, isDocsPath };
+module.exports = {
+  classifyScope,
+  docsOnly,
+  isDesktopPath,
+  isDocsPath,
+  isServerPath,
+  isWorkerPath,
+};

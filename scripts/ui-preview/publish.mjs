@@ -66,12 +66,39 @@ function requireEnv(name) {
   return value;
 }
 
+function buildRemoteUrl(repo) {
+  return `https://github.com/${repo}.git`;
+}
+
+function buildGitAuthEnv(token, baseEnv = process.env) {
+  if (typeof token !== 'string' || token.length === 0 || /[\r\n]/.test(token)) {
+    throw new Error('publish: invalid GITHUB_TOKEN for Git authentication');
+  }
+  const rawCount = String(baseEnv.GIT_CONFIG_COUNT ?? '').trim();
+  const count = /^\d+$/.test(rawCount) ? Number(rawCount) : 0;
+  const credentials = Buffer.from(`x-access-token:${token}`, 'utf8').toString('base64');
+  return {
+    ...baseEnv,
+    GIT_TERMINAL_PROMPT: '0',
+    GIT_CONFIG_COUNT: String(count + 1),
+    [`GIT_CONFIG_KEY_${count}`]: 'http.https://github.com/.extraheader',
+    [`GIT_CONFIG_VALUE_${count}`]: `AUTHORIZATION: basic ${credentials}`,
+  };
+}
+
 function git(cwd, ...args) {
   return execFileSync('git', ['-C', cwd, ...args], {
     encoding: 'utf8',
     // Fail fast instead of prompting on CI; keep the token out of any error
     // message that could echo the command line.
     env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+  });
+}
+
+function gitWithAuth(cwd, token, ...args) {
+  return execFileSync('git', ['-C', cwd, ...args], {
+    encoding: 'utf8',
+    env: buildGitAuthEnv(token),
   });
 }
 
@@ -174,7 +201,7 @@ async function readSceneLabels(dir) {
   return labels;
 }
 
-export { isWellFormedPng };
+export { isWellFormedPng, buildRemoteUrl, buildGitAuthEnv };
 
 async function listShotFiles(dir) {
   const entries = await readdir(dir, { withFileTypes: true });
@@ -235,7 +262,7 @@ async function commitShots(args) {
   const branch = process.env.UI_PREVIEW_BRANCH ?? DEFAULT_BRANCH;
 
   const shots = await listShotFiles(shotsDir);
-  const remote = `https://x-access-token:${token}@github.com/${repo}.git`;
+  const remote = buildRemoteUrl(repo);
   const workdir = await mkdtemp(path.join(tmpdir(), 'ui-previews-'));
 
   try {
@@ -250,21 +277,11 @@ async function commitShots(args) {
     gitInit('config', 'user.email', '41898282+github-actions[bot]@users.noreply.github.com');
     gitInit('config', 'commit.gpgsign', 'false');
     gitInit('remote', 'add', 'origin', remote);
-    // Credentials go through a helper instead of the remote URL so the token
-    // can never leak via a git error message echoing the command line.
-    gitInit(
-      'config',
-      'credential.helper',
-      `!f() { echo "username=x-access-token"; echo "password=${token}"; }; f`,
-    );
 
     // The branch usually exists; a missing one is the very first preview.
     let hasBranch = true;
     try {
-      execFileSync('git', ['fetch', '-q', '--depth', '1', 'origin', branch], {
-        cwd: workdir,
-        encoding: 'utf8',
-      });
+      gitWithAuth(workdir, token, 'fetch', '-q', '--depth', '1', 'origin', branch);
     } catch {
       hasBranch = false;
     }
@@ -312,11 +329,7 @@ async function commitShots(args) {
     // never the fetched baseline, or deleted sha directories could resurface.
     for (let attempt = 1; attempt <= 2; attempt += 1) {
       try {
-        execFileSync('git', ['push', '-q', 'origin', `HEAD:refs/heads/${branch}`], {
-          cwd: workdir,
-          encoding: 'utf8',
-          env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
-        });
+        gitWithAuth(workdir, token, 'push', '-q', 'origin', `HEAD:refs/heads/${branch}`);
         console.log(
           `publish: pushed ${shots.length} screenshot(s) to ${branch} under pr-${pr}/${sha}`,
         );
@@ -324,11 +337,7 @@ async function commitShots(args) {
       } catch (error) {
         if (attempt === 2) throw error;
         console.warn("publish: push rejected (branch moved); replaying only this run's commit");
-        execFileSync('git', ['fetch', '-q', '--depth', '1', 'origin', branch], {
-          cwd: workdir,
-          encoding: 'utf8',
-          env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
-        });
+        gitWithAuth(workdir, token, 'fetch', '-q', '--depth', '1', 'origin', branch);
         git(workdir, 'checkout', '-q', '-B', branch, 'FETCH_HEAD');
         git(workdir, 'cherry-pick', previewCommit);
       }

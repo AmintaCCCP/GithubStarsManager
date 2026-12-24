@@ -76,7 +76,7 @@ test('server/package.json declares Node 26 engines constraint', () => {
   assert.deepEqual(pkg.engines, { node: '>=26 <27' });
 });
 
-test('.github/dependabot.yml includes weekly docker rules for / and /server', () => {
+test('.github/dependabot.yml includes weekly docker rules for / and /server with node major-version ignore', () => {
   const dependabot = readRepoFile('.github/dependabot.yml').replace(/\r\n/g, '\n');
   for (const dir of ['/', '/server']) {
     const expectedBlock = [
@@ -90,10 +90,14 @@ test('.github/dependabot.yml includes weekly docker rules for / and /server', ()
       '        update-types:',
       '          - "minor"',
       '          - "patch"',
+      '    ignore:',
+      '      - dependency-name: "node"',
+      '        update-types:',
+      '          - "version-update:semver-major"',
     ].join('\n');
     assert.ok(
       dependabot.includes(expectedBlock),
-      `.github/dependabot.yml must configure weekly docker updates with minor-and-patch grouping for ${dir}`,
+      `.github/dependabot.yml must configure weekly docker updates with minor-and-patch grouping and node semver-major ignore for ${dir}`,
     );
   }
 });

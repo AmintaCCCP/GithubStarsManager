@@ -4,7 +4,7 @@ name: UI preview build
 # PR touches UI code and, if so, builds the static web bundle with read-only
 # permissions and uploads it alongside preview metadata for ui-preview.yml
 # (workflow_run) to shoot and publish.
-# See .github/ui-preview/README.md.
+# See scripts/ui-preview/README.md.
 
 on:
   pull_request:
@@ -42,7 +42,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
-          sparse-checkout: .github/ui-preview
+          sparse-checkout: |
+            scripts/ui-preview
+            .github/ui-preview
           persist-credentials: false
 
       # GITHUB_OUTPUT is provided by the runner; detect.mjs only reads it.
@@ -54,7 +56,12 @@ jobs:
           EVENT_ACTION: ${{ github.event.action }}
           BEFORE_SHA: ${{ github.event.before }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: node .github/ui-preview/detect.mjs
+        run: |
+          if [ -f scripts/ui-preview/detect.mjs ]; then
+            node scripts/ui-preview/detect.mjs
+          else
+            node .github/ui-preview/detect.mjs
+          fi
 
   build:
     name: Build PR

@@ -13,7 +13,7 @@
  *
  * IMPORTANT: Keep this module zero-dependency (never import `playwright`),
  * because `npm run test:node` runs unit tests without installing
- * `.github/ui-preview/node_modules`.
+ * `scripts/ui-preview/node_modules`.
  */
 
 export const LOCALE_TIERS = ['core', 'deferred'];
