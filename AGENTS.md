@@ -73,7 +73,7 @@ npm run build
 npm audit --omit=dev --audit-level=high
 (cd server && npm audit --audit-level=high)
 (cd cloudflare-worker && npm audit --audit-level=high)
-(cd .github/ui-preview && npm audit --audit-level=high)
+(cd scripts/ui-preview && npm audit --audit-level=high)
 ```
 
 ### Backend Server Checks (`server` job)

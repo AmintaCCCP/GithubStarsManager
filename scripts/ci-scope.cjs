@@ -67,6 +67,9 @@ function docsOnly(files) {
 function isServerPath(filePath) {
   return (
     filePath.startsWith('server/') ||
+    filePath.startsWith('electron/') ||
+    filePath.startsWith('tests/fixtures/') ||
+    filePath === 'package.json' ||
     filePath === '.github/workflows/ci.yml' ||
     filePath === 'scripts/ci-scope.cjs'
   );

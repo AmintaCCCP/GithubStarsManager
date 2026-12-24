@@ -116,6 +116,42 @@ test('server, worker, and desktop path matchers classify subprojects accurately'
   assert.equal(isDesktopPath('scripts/ui-preview/publish.mjs'), false);
 });
 
+test('server scope includes shared Electron modules, fixtures, and root package.json', () => {
+  for (const filePath of [
+    'electron/mcpLocalServer.js',
+    'electron/mcpDiscovery.js',
+    'electron/repoHealth.js',
+    'tests/fixtures/sanitization-vectors.json',
+    'package.json',
+  ]) {
+    assert.equal(isServerPath(filePath), true, filePath);
+  }
+  assert.equal(isServerPath('src/App.tsx'), false);
+  assert.equal(isServerPath('cloudflare-worker/src/index.ts'), false);
+  assert.equal(isServerPath('tests/services/logSanitizer.test.ts'), false);
+  assert.equal(isServerPath('scripts/ui-preview/publish.mjs'), false);
+  assert.equal(isServerPath('package-lock.json'), false);
+
+  assert.deepEqual(classifyScope(['electron/mcpDiscovery.js']), {
+    run: true,
+    server: true,
+    worker: false,
+    desktop: true,
+  });
+  assert.deepEqual(classifyScope(['tests/fixtures/sanitization-vectors.json']), {
+    run: true,
+    server: true,
+    worker: false,
+    desktop: false,
+  });
+  assert.deepEqual(classifyScope(['package.json']), {
+    run: true,
+    server: true,
+    worker: false,
+    desktop: true,
+  });
+});
+
 test('classifyScope handles empty, docs-only, frontend, subproject, docker, and mixed changes', () => {
   assert.deepEqual(classifyScope([]), {
     run: true,
