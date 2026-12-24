@@ -499,21 +499,119 @@ describe('semanticRepoSearchService — runGithubSearchRecall', () => {
     ).rejects.toThrow(/all recall requests failed/);
     expect(forbidden).toHaveBeenCalledTimes(3);
 
+    const fiveQueries: RepoSearchQuery[] = [
+      { terms: ['terminal file manager'], scope: 'metadata' },
+      { terms: ['terminal manager'], scope: 'metadata' },
+      { terms: ['file manager'], scope: 'readme' },
+      { terms: ['terminal browser'], scope: 'any' },
+      { terms: ['file explorer'], scope: 'any' },
+    ];
+
     for (const message of [
       'GitHub API error: 429 Too Many Requests',
       'GitHub API rate limit exceeded. Resets at 2030/1/1',
     ]) {
-      const limited = vi.fn(async () => {
-        throw new Error(message);
+      const siblingAborted = vi.fn();
+      const limited = vi.fn(async (_q: string, _perPage?: number, signal?: AbortSignal) => {
+        if (limited.mock.calls.length === 1) {
+          throw new Error(message);
+        }
+        return new Promise<Repository[]>((_resolve, reject) => {
+          const onAbort = () => {
+            siblingAborted();
+            const err = new Error('Aborted');
+            err.name = 'AbortError';
+            reject(err);
+          };
+          if (signal?.aborted) {
+            onAbort();
+          } else {
+            signal?.addEventListener('abort', onAbort, { once: true });
+          }
+        });
       });
       await expect(
         runGithubSearchRecall('terminal file manager', '', {
           api: makeApi({ rawSearch: limited }),
-          aiService: makeAi({ generateQueries: async () => generated }),
+          aiService: makeAi({ generateQueries: async () => fiveQueries }),
         }),
       ).rejects.toThrow(message);
-      expect(limited).toHaveBeenCalledTimes(1);
+      // Only the first wave (<= GITHUB_RECALL_CONCURRENCY = 3) starts; wave 2 never starts
+      expect(limited.mock.calls.length).toBeLessThanOrEqual(3);
+      expect(siblingAborted).toHaveBeenCalled();
     }
+  });
+
+  it('以有界并发（上限 3）执行 5 条查询，并在响应乱序到达时按原始下标确定性归并', async () => {
+    const fiveQueries: RepoSearchQuery[] = [
+      { terms: ['terminal file manager'], scope: 'metadata' },
+      { terms: ['terminal manager'], scope: 'metadata' },
+      { terms: ['file manager'], scope: 'readme' },
+      { terms: ['terminal browser'], scope: 'any' },
+      { terms: ['file explorer'], scope: 'any' },
+    ];
+
+    // Delays arranged so later queries resolve before earlier queries (out-of-order arrival)
+    const delaysByQuery = new Map<string, number>([
+      ['terminal file manager in:name,description,topics', 40],
+      ['terminal manager in:name,description,topics', 25],
+      ['file manager in:readme', 5],
+      ['terminal browser', 10],
+      ['file explorer', 2],
+    ]);
+
+    let inFlight = 0;
+    let peakInFlight = 0;
+
+    const rawSearch = vi.fn(async (q: string) => {
+      inFlight++;
+      peakInFlight = Math.max(peakInFlight, inFlight);
+      try {
+        await new Promise((r) => setTimeout(r, delaysByQuery.get(q) ?? 0));
+        if (q.startsWith('terminal file manager')) {
+          return [makeSearchRepo('Owner/Shared', 100), makeSearchRepo('o/q0', 10)];
+        }
+        if (q.startsWith('terminal manager')) {
+          return [makeSearchRepo('owner/shared', 200), makeSearchRepo('o/q1', 20)];
+        }
+        if (q.startsWith('file manager')) {
+          return [makeSearchRepo('OWNER/SHARED', 300), makeSearchRepo('o/q2', 30)];
+        }
+        if (q.startsWith('terminal browser')) {
+          return [makeSearchRepo('o/q3', 40)];
+        }
+        return [makeSearchRepo('o/q4', 50)];
+      } finally {
+        inFlight--;
+      }
+    });
+
+    const result = await runGithubSearchRecall('terminal file manager', '', {
+      api: makeApi({ rawSearch }),
+      aiService: makeAi({ generateQueries: async () => fiveQueries }),
+    });
+
+    expect(rawSearch).toHaveBeenCalledTimes(5);
+    expect(peakInFlight).toBeGreaterThan(1);
+    expect(peakInFlight).toBeLessThanOrEqual(3);
+
+    // Query 0 resolved LAST, yet still wins canonical casing, highest score (5 * 25 = 125),
+    // and evidence attribution because merging runs in strict index order 0..4.
+    expect(result.aggregation.get('owner/shared')).toMatchObject({
+      repo: 'Owner/Shared',
+      count: 125,
+    });
+    expect(result.evidence.get('owner/shared')).toBe(
+      'gh_search=terminal file manager in:name,description,topics',
+    );
+    expect([...result.aggregation.keys()]).toEqual([
+      'owner/shared',
+      'o/q0',
+      'o/q1',
+      'o/q2',
+      'o/q3',
+      'o/q4',
+    ]);
   });
 
   it('查询生成解析失败返回空池且不发起 GitHub 请求；abort 向上传播', async () => {
