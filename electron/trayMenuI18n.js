@@ -117,15 +117,6 @@ const LANGUAGE_MATCHERS = [
 ];
 
 /**
- * Check if the given code is exactly one of the supported languages.
- * @param {unknown} code
- * @returns {boolean}
- */
-function isSupportedLanguage(code) {
-  return typeof code === 'string' && SUPPORTED_LANGUAGES.includes(code);
-}
-
-/**
  * Normalize an arbitrary locale or language tag into a supported AppLanguage.
  * Defaults to 'zh' on empty/non-string input; falls back to 'en' on unknown locales.
  * @param {unknown} raw
@@ -163,7 +154,6 @@ module.exports = {
   DEFAULT_LANGUAGE,
   FALLBACK_LANGUAGE,
   TRAY_TRANSLATIONS,
-  isSupportedLanguage,
   normalizeLanguage,
   getTrayMenuLabels,
 };

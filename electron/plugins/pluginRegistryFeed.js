@@ -5,6 +5,7 @@ const {
   validateRegistryEntry,
   validateRemovedEntry,
 } = require('./pluginRegistrySchema');
+const { readBodyTextCapped } = require('./readBodyCap');
 
 /**
  * 社区插件注册表的读取（开发守则 §17 / §18）。
@@ -31,51 +32,6 @@ const parseJson = (text, label) => {
   }
 };
 
-const tooLarge = () => ({
-  ok: false,
-  error: { code: 'REGISTRY_TOO_LARGE', message: 'Registry is larger than the accepted size' },
-});
-
-const readResponseText = async (response, controller) => {
-  const contentLength = Number(response.headers?.get?.('content-length'));
-  if (Number.isFinite(contentLength) && contentLength > MAX_REGISTRY_BYTES) {
-    controller.abort();
-    return tooLarge();
-  }
-
-  if (response.body?.getReader) {
-    const reader = response.body.getReader();
-    const chunks = [];
-    let totalBytes = 0;
-    try {
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        const chunk = Buffer.from(value);
-        totalBytes += chunk.byteLength;
-        if (totalBytes > MAX_REGISTRY_BYTES) {
-          controller.abort();
-          await reader.cancel().catch(() => undefined);
-          return tooLarge();
-        }
-        chunks.push(chunk);
-      }
-    } finally {
-      reader.releaseLock?.();
-    }
-    return { ok: true, text: Buffer.concat(chunks, totalBytes).toString('utf8') };
-  }
-
-  const text = await response.text();
-  if (typeof text !== 'string') {
-    return {
-      ok: false,
-      error: { code: 'REGISTRY_READ_FAILED', message: 'Registry body was empty' },
-    };
-  }
-  return Buffer.byteLength(text, 'utf8') > MAX_REGISTRY_BYTES ? tooLarge() : { ok: true, text };
-};
-
 const fetchJson = async (fetchImpl, url, requestTimeoutMs) => {
   const controller = new AbortController();
   let timedOut = false;
@@ -100,7 +56,16 @@ const fetchJson = async (fetchImpl, url, requestTimeoutMs) => {
     }
     let body;
     try {
-      body = await readResponseText(response, controller);
+      body = await readBodyTextCapped(response, controller, MAX_REGISTRY_BYTES, {
+        tooLargeError: {
+          code: 'REGISTRY_TOO_LARGE',
+          message: 'Registry is larger than the accepted size',
+        },
+        emptyError: {
+          code: 'REGISTRY_READ_FAILED',
+          message: 'Registry body was empty',
+        },
+      });
     } catch (error) {
       if (timedOut) {
         return {
