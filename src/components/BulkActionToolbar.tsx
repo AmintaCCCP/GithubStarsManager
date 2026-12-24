@@ -252,15 +252,15 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
     <div
       ref={toolbarRef}
       data-bulk-action-toolbar="true"
-      className={`fixed bottom-0 left-0 right-0 z-toolbar border-t border-subtle bg-floating shadow-elev-3 ${
+      className={`bulk-action-toolbar-dock fixed bottom-0 z-toolbar border-t border-subtle bg-floating shadow-elev-3 lg:border-s lg:border-subtle ${
         isClosing ? 'animate-slide-down' : 'animate-slide-up'
       } ${isShaking ? 'animate-shake' : ''}`}
       onClick={handleToolbarClick}
     >
-      <div className="mx-auto max-w-7xl px-4 py-2.5 sm:px-6">
+      <div className="mx-auto w-full max-w-7xl px-4 py-2.5 sm:px-6 lg:mx-0 lg:max-w-none lg:ps-5 lg:pe-7">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           {/* Selection Info */}
-          <div className="flex items-center justify-between gap-3 sm:justify-start">
+          <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-start">
             <span className="text-label font-semibold text-foreground tabular-nums">
               {t('bulkActionToolbar.selected-selectedcount', { selectedCount: selectedCount })}
             </span>
@@ -310,8 +310,8 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
 
           {/* Action Buttons or Active Unstar Progress */}
           {isUnstarring && unstarProgress ? (
-            <div className="flex flex-wrap items-center justify-between gap-2.5 sm:justify-end">
-              <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2.5 sm:justify-end">
+              <div className="flex min-w-0 flex-wrap items-center gap-2.5">
                 <LoaderCircle
                   className="size-4 shrink-0 animate-spin text-accent-text"
                   aria-hidden="true"
@@ -354,7 +354,7 @@ export const BulkActionToolbar: React.FC<BulkActionToolbarProps> = ({
               </Button>
             </div>
           ) : (
-            <div className="-mx-1 flex items-center justify-between gap-1.5 overflow-x-auto px-1 pb-0.5 sm:mx-0 sm:justify-start sm:px-0 sm:pb-0">
+            <div className="-mx-1 flex min-w-0 items-center justify-between gap-1.5 overflow-x-auto px-1 pb-0.5 sm:mx-0 sm:justify-end sm:px-0 sm:pb-0">
               {/* Primary Action 1: Categorize (single-click) */}
               <Button
                 type="button"

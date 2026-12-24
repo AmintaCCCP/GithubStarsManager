@@ -184,7 +184,11 @@
     "sync-scope-stars-only-hint": "Sincroniza todos tus repositorios con estrella",
     "sync-scope-stars-and-lists-hint": "Importa también GitHub Lists como etiquetas y categorías",
     "clear-search": "Limpiar búsqueda",
-    "no-matching-repositories-hint": "No se encontraron repositorios coincidentes. Intenta ajustar tu búsqueda o filtros."
+    "no-matching-repositories-hint": "No se encontraron repositorios coincidentes. Intenta ajustar tu búsqueda o filtros.",
+    "paused-v1-v2": "En pausa ({{v1}}/{{v2}})",
+    "analysis-paused": "En pausa",
+    "paused-at-item": "En pausa en {{item}}",
+    "paused-progress-preserved-hint": "El progreso se ha guardado: haz clic en Reanudar para continuar"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "Cancelar confirmación de estrella",

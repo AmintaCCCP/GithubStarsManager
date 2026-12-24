@@ -17,6 +17,7 @@ import {
   FileCode2,
   CircleHelp,
   LoaderCircle,
+  Pause,
   Plus,
   RefreshCw,
   Search,
@@ -438,7 +439,6 @@ export const GistView: React.FC = () => {
             <span>{t(`gistView.category-${selectedGistCategory}`)}</span>
           </div>
           <div className="app-side-foot-meta">
-            <span>{t('gistView.gist-count', { count: currentCategoryItems.length })}</span>
             <span>{t('gistView.analyzed-count', { count: analyzedGistCount })}</span>
           </div>
         </div>
@@ -449,9 +449,20 @@ export const GistView: React.FC = () => {
           eyebrow={t('gistView.library-label')}
           title={t('app:header.menu-gists')}
           meta={
-            <span className="app-workspace-meta-pill">
-              {t('gistView.gist-count', { count: gistSearchResults.length })}
-            </span>
+            <>
+              <span className="app-workspace-meta-pill">
+                {t('gistView.gist-count', { count: gistSearchResults.length })}
+              </span>
+              {gistSearchFilters.query &&
+                (isAiSearchActive ? (
+                  <span className="inline-flex items-center gap-1 text-accent-text">
+                    <Bot className="size-3.5" aria-hidden="true" />
+                    <span>{t('gistView.ai-search-active')}</span>
+                  </span>
+                ) : (
+                  <span className="text-accent-text">{t('gistView.search-applied')}</span>
+                ))}
+            </>
           }
         />
         <div className="ui-toolbar app-page-toolbar app-gist-toolbar">
@@ -550,9 +561,13 @@ export const GistView: React.FC = () => {
                     className="gap-1.5"
                   >
                     {isAnalyzingAll ? (
-                      <LoaderCircle className="size-3.5 animate-spin" />
+                      isAnalysisPaused ? (
+                        <Pause className="size-3.5" aria-hidden="true" />
+                      ) : (
+                        <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+                      )
                     ) : (
-                      <Bot className="size-3.5" />
+                      <Bot className="size-3.5" aria-hidden="true" />
                     )}
                     {t('gistView.ai-analyze')}
                   </Button>
@@ -670,19 +685,6 @@ export const GistView: React.FC = () => {
               </div>
             </div>
           </div>
-        </div>
-
-        <div className="flex items-center justify-between text-label-sm text-tertiary tabular-nums">
-          <span>{t('gistView.gist-count', { count: gistSearchResults.length })}</span>
-          {gistSearchFilters.query &&
-            (isAiSearchActive ? (
-              <span className="inline-flex items-center gap-1 text-accent-text">
-                <Bot className="size-3.5" aria-hidden="true" />
-                <span>{t('gistView.ai-search-active')}</span>
-              </span>
-            ) : (
-              <span className="text-accent-text">{t('gistView.search-applied')}</span>
-            ))}
         </div>
 
         {gistSearchResults.length > 0 ? (

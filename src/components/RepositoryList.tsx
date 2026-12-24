@@ -1,8 +1,10 @@
+import { ensureDeferredTierLoaded } from '../i18n';
 import { useT } from '../i18n/useT';
 import React, { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useShallow } from 'zustand/react/shallow';
-import { Bot, Link2, ListChecks, Pause, Play, RefreshCw, SearchX, Star, X } from 'lucide-react';
+import { Link2, ListChecks, RefreshCw, SearchX, Star, X } from 'lucide-react';
+import { AIAnalysisInlineProgressBar } from './AIAnalysisInlineProgressBar';
 import { RepositoryCard } from './RepositoryCard';
 import { SimilarViewBanner } from './SimilarViewBanner';
 import type { RestoreConfig } from './BulkRestoreModal';
@@ -21,6 +23,7 @@ import {
   sortRepositories,
 } from '../utils/repoSearch';
 import { useRepositoryAnalysisJob } from '../features/repositories/hooks/useRepositoryAnalysisJob';
+import { useAIAnalysisJobs } from '../hooks/aiAnalysisJobController';
 import { useBulkRepositoryActions } from '../features/repositories/hooks/useBulkRepositoryActions';
 import {
   useSearchActions,
@@ -34,12 +37,22 @@ import { useViewportMetrics } from '../hooks/useViewportMetrics';
 import { Button } from './ui/button';
 import { LazyOverlayFallback } from './ui/lazy-overlay-fallback';
 
+const loadDeferredLocaleForActiveLanguage = () => {
+  const activeLanguage =
+    typeof useAppStore.getState === 'function' ? useAppStore.getState()?.language : undefined;
+  return ensureDeferredTierLoaded(activeLanguage).catch(() => undefined);
+};
+
 const LazyRepositoryChatSheet = React.lazy(() =>
-  import('./RepositoryChatSheet').then((module) => ({ default: module.default })),
+  Promise.all([import('./RepositoryChatSheet'), loadDeferredLocaleForActiveLanguage()]).then(
+    ([module]) => ({ default: module.default }),
+  ),
 );
 
 const LazyGlobalChatHistorySheet = React.lazy(() =>
-  import('./GlobalChatHistorySheet').then((module) => ({ default: module.GlobalChatHistorySheet })),
+  Promise.all([import('./GlobalChatHistorySheet'), loadDeferredLocaleForActiveLanguage()]).then(
+    ([module]) => ({ default: module.GlobalChatHistorySheet }),
+  ),
 );
 
 const LazyBulkActionToolbar = React.lazy(() =>
@@ -64,6 +77,7 @@ export interface MobileRepositoryAnalysisActions {
   failedCount: number;
   hasAnalyzedRepos: boolean;
   isLoading: boolean;
+  isPaused?: boolean;
   progress: { current: number; total: number };
   aiConfigStatus?: ReturnType<typeof useAIConfigStatus>;
   onAnalyze: (onlyUnanalyzed: boolean, onlyFailed?: boolean) => void;
@@ -201,6 +215,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     [customCategories, language, hiddenDefaultCategoryIds, defaultCategoryOverrides],
   );
   const analysisJob = useRepositoryAnalysisJob({ allCategories });
+  const { repositories: repositoryAnalysisSnapshot } = useAIAnalysisJobs();
   const bulkActions = useBulkRepositoryActions({ allCategories });
   const isLoading = analysisJob.isRunning;
   const { isPaused, progress: analysisProgress } = analysisJob;
@@ -451,6 +466,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
       failedCount: repositoryStats.failedCount,
       hasAnalyzedRepos,
       isLoading,
+      isPaused,
       progress: analysisProgress,
       aiConfigStatus,
       onAnalyze: triggerMobileAIAnalyze,
@@ -462,6 +478,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     repositoryStats.failedCount,
     hasAnalyzedRepos,
     isLoading,
+    isPaused,
     analysisProgress,
     aiConfigStatus,
     triggerMobileAIAnalyze,
@@ -957,53 +974,16 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
 
       {/* Active AI analysis progress bar (only while running) */}
       {isLoading && analysisProgress.total > 0 && (
-        <div className="flex flex-col gap-1.5 rounded-md border border-subtle bg-paper px-3 py-2">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 flex-1 items-center gap-2">
-              <Bot className="size-3.5 shrink-0 text-accent-text" aria-hidden="true" />
-              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-fill-hover">
-                <div
-                  className="h-full rounded-full bg-accent-solid transition-[width] duration-300"
-                  style={{ width: `${(analysisProgress.current / analysisProgress.total) * 100}%` }}
-                />
-              </div>
-              <span className="shrink-0 text-label-sm text-secondary tabular-nums">
-                {analysisProgress.current}/{analysisProgress.total}
-              </span>
-            </div>
-            <div className="flex shrink-0 items-center gap-1.5">
-              <Button
-                variant="outline"
-                size="icon-sm"
-                onClick={handlePauseResume}
-                className={
-                  isMobile
-                    ? 'size-9 rounded-sm text-secondary hover:text-foreground'
-                    : 'size-control-sm rounded-sm text-secondary hover:text-foreground'
-                }
-                aria-label={isPaused ? t('repositoryList.resume') : t('repositoryList.pause')}
-                title={isPaused ? t('repositoryList.resume') : t('repositoryList.pause')}
-              >
-                {isPaused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
-              </Button>
-              <Button
-                variant="danger"
-                size="sm"
-                onClick={handleStop}
-                className={
-                  isMobile
-                    ? 'h-9 rounded-sm px-2.5 text-label-sm'
-                    : 'h-control-sm rounded-sm px-2 text-label-sm'
-                }
-              >
-                {t('repositoryList.stop')}
-              </Button>
-            </div>
-          </div>
-          <span className="text-label-sm text-tertiary">
-            {t('repositoryList.foreground-keep-tab-open-hint')}
-          </span>
-        </div>
+        <AIAnalysisInlineProgressBar
+          variant="card"
+          current={analysisProgress.current}
+          total={analysisProgress.total}
+          isPaused={isPaused}
+          currentItemLabel={repositoryAnalysisSnapshot.currentItemLabel}
+          onTogglePause={handlePauseResume}
+          onStop={handleStop}
+          ariaLabel={`${t('repositoryList.ai-analysis')} ${analysisProgress.current}/${analysisProgress.total}`}
+        />
       )}
 
       {/* Repository Grid / List (window-virtualized) */}

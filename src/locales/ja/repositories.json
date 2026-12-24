@@ -184,7 +184,11 @@
     "sync-scope-stars-only-hint": "スター済みの全リポジトリを同期",
     "sync-scope-stars-and-lists-hint": "GitHub Lists もタグとカテゴリとして取得",
     "clear-search": "検索をクリア",
-    "no-matching-repositories-hint": "一致するリポジトリが見つかりません。検索条件やフィルターを調整してください。"
+    "no-matching-repositories-hint": "一致するリポジトリが見つかりません。検索条件やフィルターを調整してください。",
+    "paused-v1-v2": "一時停止 ({{v1}}/{{v2}})",
+    "analysis-paused": "一時停止中",
+    "paused-at-item": "{{item}} で一時停止中",
+    "paused-progress-preserved-hint": "進捗は保存されています。「再開」をクリックして分析を続行できます"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "スター確認をキャンセルする",

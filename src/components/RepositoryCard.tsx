@@ -1,5 +1,6 @@
 import { formatDate, getDateFnsLocale, getIntlLocale, parseValidDate } from '../i18n/format';
 import { getRepositoryDocsUrl } from '../i18n/externalLinks';
+import { ensureDeferredTierLoaded } from '../i18n';
 import { useT, type TranslateFn } from '../i18n/useT';
 import type { AppLanguage } from '../i18n/languages';
 import React, { Suspense, useState, useRef, useEffect, useMemo, useCallback } from 'react';
@@ -87,8 +88,16 @@ const LazyReadmeModal = React.lazy(() =>
   import('./ReadmeModal').then((module) => ({ default: module.ReadmeModal })),
 );
 
+const loadDeferredLocaleForActiveLanguage = () => {
+  const activeLanguage =
+    typeof useAppStore.getState === 'function' ? useAppStore.getState()?.language : undefined;
+  return ensureDeferredTierLoaded(activeLanguage).catch(() => undefined);
+};
+
 const LazyRepositoryReleaseSheet = React.lazy(() =>
-  import('./RepositoryReleaseSheet').then((module) => ({ default: module.RepositoryReleaseSheet })),
+  Promise.all([import('./RepositoryReleaseSheet'), loadDeferredLocaleForActiveLanguage()]).then(
+    ([module]) => ({ default: module.RepositoryReleaseSheet }),
+  ),
 );
 
 const ReadmeModalLoadingFallback: React.FC<{

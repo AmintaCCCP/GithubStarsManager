@@ -1,0 +1,125 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  __resetLocaleLoaderForTests,
+  ensureLanguageTierLoaded,
+  hasLanguageTierLoaded,
+  type I18nNamespace,
+} from './index';
+import { useT } from './useT';
+import { desktopBridge } from '../services/electronProxy';
+import type { AppLanguage } from './languages';
+
+const mockState = vi.hoisted(() => ({
+  language: 'zh' as AppLanguage,
+}));
+
+vi.mock('../store/useAppStore', () => ({
+  useAppStore: Object.assign(
+    vi.fn((selector?: (state: typeof mockState) => unknown) =>
+      selector ? selector(mockState) : mockState,
+    ),
+    {
+      getState: () => mockState,
+    },
+  ),
+}));
+
+function makeJsonResponse(body: Record<string, Record<string, unknown>>): Response {
+  return {
+    ok: true,
+    status: 200,
+    json: async () => body,
+  } as Response;
+}
+
+const DeferredProbe: React.FC<{ namespace: I18nNamespace; i18nKey: string }> = ({
+  namespace,
+  i18nKey,
+}) => {
+  const t = useT(namespace);
+  return <div data-testid="probe">{t(i18nKey)}</div>;
+};
+
+describe('useT on-demand deferred locale loading', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    mockState.language = 'zh';
+    __resetLocaleLoaderForTests({ clearResources: true });
+    vi.spyOn(desktopBridge, 'isSupported').mockReturnValue(false);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('loads the active language deferred tier on demand when a deferred namespace is used and re-renders', async () => {
+    let resolveZhDeferred!: (value: Response) => void;
+    const zhDeferredPromise = new Promise<Response>((resolve) => {
+      resolveZhDeferred = resolve;
+    });
+
+    const fetchMock = vi.fn((url: string) => {
+      if (url === './locales/en/deferred.json') {
+        return Promise.resolve(
+          makeJsonResponse({
+            gists: {},
+            releases: {},
+            discovery: {},
+            chat: { title: 'Chat History' },
+            plugins: {},
+            settings: {},
+            search: {},
+            ai: {},
+            services: {},
+          }),
+        );
+      }
+      if (url === './locales/zh/deferred.json') {
+        return zhDeferredPromise;
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${url}`));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    // Preload English fallback deferred bundle to simulate the fallback-to-English bug condition
+    await ensureLanguageTierLoaded('en', 'deferred');
+    expect(hasLanguageTierLoaded('zh', 'deferred')).toBe(false);
+
+    render(<DeferredProbe namespace="chat" i18nKey="title" />);
+
+    expect(screen.getByTestId('probe')).toHaveTextContent('Chat History');
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith('./locales/zh/deferred.json');
+    });
+
+    resolveZhDeferred(
+      makeJsonResponse({
+        gists: {},
+        releases: { heading: '版本动态' },
+        discovery: {},
+        chat: { title: '问答历史' },
+        plugins: {},
+        settings: {},
+        search: {},
+        ai: {},
+        services: {},
+      }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('probe')).toHaveTextContent('问答历史');
+    });
+    expect(hasLanguageTierLoaded('zh', 'deferred')).toBe(true);
+  });
+
+  it('does not fetch deferred tier when using a core namespace', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<DeferredProbe namespace="repositories" i18nKey="repositoryList.ai-analysis" />);
+
+    await Promise.resolve();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
