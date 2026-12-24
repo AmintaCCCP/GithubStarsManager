@@ -152,4 +152,18 @@ describe('BackendPanel token synchronization', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(urlInput).not.toHaveAttribute('aria-invalid', 'true');
   });
+
+  it('renders Backend Server only once in the card row without a duplicate section heading', async () => {
+    mocks.backend.checkHealth.mockResolvedValue(null);
+    render(<BackendPanel t={t} />);
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(
+      screen.queryByRole('heading', { name: t('backendPanel.backend-server') }),
+    ).not.toBeInTheDocument();
+    expect(screen.getAllByText(t('backendPanel.backend-server'))).toHaveLength(1);
+  });
 });
