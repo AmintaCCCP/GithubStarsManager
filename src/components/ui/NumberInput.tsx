@@ -9,6 +9,8 @@ interface BaseNumberInputProps {
   placeholder?: string;
   className?: string;
   allowUndefined?: boolean;
+  'aria-invalid'?: React.AriaAttributes['aria-invalid'];
+  'aria-describedby'?: string;
   ref?: React.Ref<HTMLInputElement>;
 }
 
@@ -47,6 +49,8 @@ export const NumberInput = (props: NumberInputProps) => {
     placeholder,
     className = '',
     allowUndefined = false,
+    'aria-invalid': ariaInvalid,
+    'aria-describedby': ariaDescribedBy,
   } = props;
   const draftMode = isDraftProps(props);
   const isInteger = step % 1 === 0;
@@ -163,6 +167,8 @@ export const NumberInput = (props: NumberInputProps) => {
       max={max}
       step={step}
       placeholder={placeholder}
+      aria-invalid={ariaInvalid}
+      aria-describedby={ariaDescribedBy}
       className={`[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${className}`}
     />
   );

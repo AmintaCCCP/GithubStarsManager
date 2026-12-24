@@ -11,6 +11,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useDialog } from '../../hooks/useDialog';
+import { useFormValidation } from '../../hooks/useFormValidation';
 import { pluginClient } from '../../plugins/pluginClient';
 import { pluginRegistry } from '../../plugins/pluginRegistry';
 import { PluginIcon } from '../../plugins/pluginIcons';
@@ -23,6 +24,7 @@ import { usePluginLifecycleActions } from './usePluginLifecycleActions';
 import type { InstalledPlugin } from '../../plugins/types';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
+import { FormField } from '../ui/form-field';
 import { Input } from '../ui/input';
 import { PluginListSkeleton } from '../ui/skeleton';
 import { Switch } from '../ui/switch';
@@ -33,6 +35,16 @@ import {
   SettingsPageStack,
   SettingsSection,
 } from './SettingsPrimitives';
+import { useSettingsDirtyGuard } from './SettingsDirtyContext';
+
+function isValidHttpUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
 
 interface PluginSettingsPanelProps {
   t: TranslateFn;
@@ -54,7 +66,9 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
   const [iconPickerTarget, setIconPickerTarget] = useState<InstalledPlugin | null>(null);
   const [marketplaceOpen, setMarketplaceOpen] = useState(false);
   const [marketplaceReloadSignal, setMarketplaceReloadSignal] = useState(0);
+  const [savedSearchEndpoint, setSavedSearchEndpoint] = useState('');
   const [searchEndpoint, setSearchEndpoint] = useState('');
+  const validation = useFormValidation<'searchEndpoint'>();
 
   const refresh = async () => {
     setLoading(true);
@@ -74,7 +88,11 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
     void refresh();
     void pluginClient
       .getSearchEndpoint()
-      .then((result) => setSearchEndpoint(result.endpoint ?? ''))
+      .then((result) => {
+        const endpoint = result.endpoint ?? '';
+        setSavedSearchEndpoint(endpoint);
+        setSearchEndpoint(endpoint);
+      })
       .catch(() => {
         toast(t('pluginSettingsPanel.failed-to-load-search-service-settings'), 'error');
       });
@@ -82,24 +100,45 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const saveSearchEndpoint = async () => {
+  const saveSearchEndpoint = async (): Promise<boolean> => {
+    validation.clearAllErrors();
+    const trimmed = searchEndpoint.trim();
+    if (trimmed && !isValidHttpUrl(trimmed)) {
+      validation.setFieldError('searchEndpoint', t('pluginSettingsPanel.search-endpoint-invalid'));
+      return false;
+    }
     try {
-      const result = await pluginClient.configureWebSearch(searchEndpoint.trim() || null);
-      toast(
-        result.success
-          ? t('pluginSettingsPanel.search-service-settings-saved')
-          : result.error.message,
-        result.success ? 'success' : 'error',
-      );
+      const result = await pluginClient.configureWebSearch(trimmed || null);
+      if (!result.success) {
+        validation.setFieldError('searchEndpoint', result.error.message);
+        return false;
+      }
+      setSavedSearchEndpoint(trimmed);
+      setSearchEndpoint(trimmed);
+      toast(t('pluginSettingsPanel.search-service-settings-saved'), 'success');
+      return true;
     } catch (error) {
-      toast(
+      validation.setFieldError(
+        'searchEndpoint',
         error instanceof Error
           ? error.message
           : t('pluginSettingsPanel.failed-to-save-search-service-settings'),
-        'error',
       );
+      return false;
     }
   };
+
+  const isSearchEndpointDirty =
+    pluginClient.isSupported() && searchEndpoint.trim() !== savedSearchEndpoint.trim();
+
+  useSettingsDirtyGuard({
+    isDirty: isSearchEndpointDirty,
+    onSave: saveSearchEndpoint,
+    onDiscard: () => {
+      setSearchEndpoint(savedSearchEndpoint);
+      validation.clearAllErrors();
+    },
+  });
 
   const install = async () => {
     setLoading(true);
@@ -158,35 +197,37 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
     <SettingsPageStack>
       <SettingsSection title={t('pluginSettingsPanel.plugin-web-search-service-searxng')}>
         <SettingsCard className="space-y-3 p-3.5">
-          <div>
-            <label
-              htmlFor="plugin-search-endpoint"
-              className="block text-label font-medium text-foreground"
-            >
-              {t('pluginSettingsPanel.plugin-web-search-service-searxng')}
-            </label>
-            <p className="mt-px text-label-sm text-secondary">
-              {t('pluginSettingsPanel.enter-a-trusted-https-instance-url-with-json-out')}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Input
-              id="plugin-search-endpoint"
-              type="url"
-              value={searchEndpoint}
-              onChange={(event) => setSearchEndpoint(event.target.value)}
-              placeholder="https://search.example.com"
-              className="min-w-[240px] flex-1"
-            />
-            <Button
-              type="button"
-              variant="outline"
-              size="lg"
-              onClick={() => void saveSearchEndpoint()}
-            >
-              {t('pluginSettingsPanel.save-search-service')}
-            </Button>
-          </div>
+          <FormField
+            id="plugin-search-endpoint"
+            label={t('pluginSettingsPanel.plugin-web-search-service-searxng')}
+            hint={t('pluginSettingsPanel.enter-a-trusted-https-instance-url-with-json-out')}
+            error={validation.errors.searchEndpoint}
+          >
+            {(fieldProps) => (
+              <div className="flex flex-wrap gap-2">
+                <Input
+                  {...fieldProps}
+                  ref={validation.registerField('searchEndpoint')}
+                  type="url"
+                  value={searchEndpoint}
+                  onChange={(event) => {
+                    validation.clearError('searchEndpoint');
+                    setSearchEndpoint(event.target.value);
+                  }}
+                  placeholder="https://search.example.com"
+                  className="min-w-[240px] flex-1"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  onClick={() => void saveSearchEndpoint()}
+                >
+                  {t('pluginSettingsPanel.save-search-service')}
+                </Button>
+              </div>
+            )}
+          </FormField>
         </SettingsCard>
       </SettingsSection>
 

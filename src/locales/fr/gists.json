@@ -97,7 +97,8 @@
     "analyzed-count": "{{count}} analysés",
     "sync-gists": "Synchroniser les Gists",
     "create-new-gist": "Créer un nouveau Gist",
-    "clear-all-filters": "Effacer tous les filtres"
+    "clear-all-filters": "Effacer tous les filtres",
+    "ai-search-active": "Recherche IA appliquée"
   },
   "useGistActions": {
     "github-token-not-found-please-login-again": "Jeton GitHub introuvable, veuillez vous reconnecter.",

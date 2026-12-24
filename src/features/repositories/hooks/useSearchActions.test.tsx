@@ -288,8 +288,8 @@ describe('useSearchActions.aiSearch (vector pipeline)', () => {
     });
 
     const { result } = renderHook(() => useSearchActions());
-    let first!: Promise<void>;
-    let second!: Promise<void>;
+    let first!: Promise<boolean>;
+    let second!: Promise<boolean>;
     act(() => {
       first = result.current.aiSearch('first', identity);
     });
@@ -648,7 +648,7 @@ describe('useSearchActions.keywordSearch', () => {
     );
 
     const { result } = renderHook(() => useSearchActions());
-    let first!: Promise<void>;
+    let first!: Promise<boolean>;
     await act(async () => {
       first = result.current.aiSearch('first', identity);
     });
@@ -1283,5 +1283,152 @@ describe('useSearchActions.syncStars failure retry actions', () => {
     });
 
     expect(mocks.getAllStarredRepositories).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('useSearchActions.syncStars cancellation, progress, rate-limit & session guard', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    setupStoreMocks();
+  });
+
+  it('reports paginated progress and clears progress when sync finishes', async () => {
+    const setStarSyncProgress = vi.fn();
+    (storeState as Record<string, unknown>).setStarSyncProgress = setStarSyncProgress;
+    storeState.syncMode = 'stars-and-lists';
+    mocks.getAllStarredRepositories.mockImplementation(
+      async (
+        _signal?: AbortSignal,
+        onProgress?: (progress: { page: number; fetchedCount: number }) => void,
+      ) => {
+        onProgress?.({ page: 1, fetchedCount: 100 });
+        onProgress?.({ page: 2, fetchedCount: 150 });
+        return [baseRepo({ id: 1, full_name: 'owner/repo-1' })];
+      },
+    );
+    mocks.getUserLists.mockResolvedValue([]);
+    mocks.forceSyncToBackend.mockResolvedValue(undefined);
+
+    const { result } = renderHook(() => useSearchActions());
+    await act(async () => {
+      await result.current.syncStars();
+    });
+
+    expect(setStarSyncProgress).toHaveBeenCalledWith({ phase: 'stars', page: 0, fetchedCount: 0 });
+    expect(setStarSyncProgress).toHaveBeenCalledWith({
+      phase: 'stars',
+      page: 1,
+      fetchedCount: 100,
+    });
+    expect(setStarSyncProgress).toHaveBeenCalledWith({
+      phase: 'stars',
+      page: 2,
+      fetchedCount: 150,
+    });
+    expect(setStarSyncProgress).toHaveBeenCalledWith({
+      phase: 'lists',
+      page: 0,
+      fetchedCount: 1,
+    });
+    expect(setStarSyncProgress).toHaveBeenLastCalledWith(null);
+  });
+
+  it('aborts active star sync silently via cancelSync without error toast or writing lastSync', async () => {
+    const setStarSyncProgress = vi.fn();
+    (storeState as Record<string, unknown>).setStarSyncProgress = setStarSyncProgress;
+    let capturedSignal: AbortSignal | undefined;
+    mocks.getAllStarredRepositories.mockImplementation(
+      (signal?: AbortSignal) =>
+        new Promise<Repository[]>((_resolve, reject) => {
+          capturedSignal = signal;
+          signal?.addEventListener('abort', () => {
+            reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
+          });
+        }),
+    );
+
+    const { result } = renderHook(() => useSearchActions());
+    let syncPromise!: Promise<void>;
+    await act(async () => {
+      syncPromise = result.current.syncStars();
+      await Promise.resolve();
+    });
+
+    expect(capturedSignal?.aborted).toBe(false);
+    act(() => {
+      result.current.cancelSync();
+    });
+    await act(async () => {
+      await syncPromise;
+    });
+
+    expect(capturedSignal?.aborted).toBe(true);
+    expect(storeState.setRepositories).not.toHaveBeenCalled();
+    expect(storeState.setLastSync).not.toHaveBeenCalled();
+    expect(mocks.toast).not.toHaveBeenCalled();
+    expect(setStarSyncProgress).toHaveBeenLastCalledWith(null);
+    expect(storeState.setSyncingStars).toHaveBeenLastCalledWith(false);
+  });
+
+  it('classifies 403/429 rate-limit errors to rate-limit-exceeded-toast instead of network error', async () => {
+    mocks.getAllStarredRepositories.mockRejectedValue(
+      new Error('GitHub API rate limit exceeded. Resets at 12:00:00'),
+    );
+
+    const { result } = renderHook(() => useSearchActions());
+    await act(async () => {
+      await result.current.syncStars();
+    });
+
+    expect(mocks.toast).toHaveBeenCalledWith('已达到 GitHub API 速率限制，请稍后再试。', 'error');
+  });
+
+  it('aborts and discards stale results when auth session changes mid-sync', async () => {
+    let resolveRepos!: (repos: Repository[]) => void;
+    let capturedSignal: AbortSignal | undefined;
+    mocks.getAllStarredRepositories.mockImplementation(
+      (signal?: AbortSignal) =>
+        new Promise<Repository[]>((resolve) => {
+          capturedSignal = signal;
+          resolveRepos = resolve;
+        }),
+    );
+
+    const { result, rerender } = renderHook(() => useSearchActions());
+    let syncPromise!: Promise<void>;
+    await act(async () => {
+      syncPromise = result.current.syncStars();
+      await Promise.resolve();
+    });
+
+    // Simulate switching account / logout mid-sync
+    storeState.githubToken = 'ghp_other_account';
+    storeState.user = { ...storeState.user!, login: 'other-user' };
+    rerender();
+
+    expect(capturedSignal?.aborted).toBe(true);
+
+    await act(async () => {
+      resolveRepos([baseRepo({ id: 42, full_name: 'stale/repo' })]);
+      await syncPromise;
+    });
+
+    expect(storeState.setRepositories).not.toHaveBeenCalled();
+    expect(storeState.setLastSync).not.toHaveBeenCalled();
+    expect(mocks.forceSyncToBackend).not.toHaveBeenCalled();
+  });
+
+  it('returns false from aiSearch when neither AI config nor vector search is configured', async () => {
+    storeState.aiConfigs = [];
+    (storeState as { activeAIConfig: string | null }).activeAIConfig = null;
+    storeState.repositories = [baseRepo({ id: 1, name: 'alpha', full_name: 'owner/alpha' })];
+
+    const { result } = renderHook(() => useSearchActions());
+    let ranAi = true;
+    await act(async () => {
+      ranAi = await result.current.aiSearch('alpha', identity);
+    });
+
+    expect(ranAi).toBe(false);
   });
 });

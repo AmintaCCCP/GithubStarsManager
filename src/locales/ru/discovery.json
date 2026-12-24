@@ -29,7 +29,9 @@
     "feed-type-json": "Лента JSON",
     "detected-as-rss": "Автоматически определено как лента RSS / Atom",
     "detected-as-json": "Автоматически определено как лента JSON",
-    "show-json-example": "Пример формата JSON"
+    "show-json-example": "Пример формата JSON",
+    "view-json-example": "Показать пример формата JSON",
+    "hide-json-example": "Скрыть пример формата JSON"
   },
   "discoverySidebar": {
     "just-now": "только",

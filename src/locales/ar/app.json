@@ -736,7 +736,6 @@
     "tip-pick-browser-direct-when-the-server-e-g-a-ma": "نصيحة: اختر «المتصفح مباشرةً» عندما لا يستطيع الخادم الخلفي (مثل VPS في البر الرئيسي للصين) الوصول إلى GitHub. تخرج حركة تنزيل aria2 من المكان الذي يعمل فيه aria2 ولا تتأثر. تستهلك الأصول الكبيرة المصادَقة والمُنزَّلة عبر المتصفح مباشرةً ذاكرة علامة التبويب.",
     "backend-url": "رابط الخادم الخلفي",
     "api-secret": "المفتاح السري لـ API",
-    "enter-backend-api-secret-optional": "أدخل سر الخادم (اختياري)",
     "test-connection": "اختبار الاتصال",
     "the-backend-url-is-shared-with-the-login-screen": "مشترك مع شاشة تسجيل الدخول. عدّل الرابط واضغط على اختبار الاتصال لحفظه، أو اتركه فارغاً للاكتشاف التلقائي.",
     "sync-to-backend": "المزامنة إلى الخادم الخلفي",
@@ -752,7 +751,9 @@
     "webdav-configurations": "تكوينات WebDAV",
     "category-visibility-settings": "إعدادات مستوى ظهور الفئة",
     "technical-details": "التفاصيل التقنية",
-    "api-secret-env-note": "إذا كان خادم الواجهة الخلفية يضبط متغير البيئة API_SECRET، فأدخل نفس القيمة في حقل سر API أعلاه، وإلا فاتركه فارغاً."
+    "api-secret-env-note": "يفرض الخادم المصادقة بمفتاح API افتراضيًا: أدخل قيمة متغير البيئة API_SECRET أو اقرأ المفتاح المُولَّد تلقائيًا من data/.api-secret على الخادم. يُسمح بالاتصال دون مفتاح فقط في وضع التطوير عند تفعيل ALLOW_INSECURE_NO_AUTH صراحةً.",
+    "enter-backend-api-secret": "أدخل API_SECRET للخادم أو المفتاح من data/.api-secret",
+    "api-secret-helper": "يفرض الخادم المصادقة بمفتاح API افتراضيًا. إذا لم يتم تعيين API_SECRET، اقرأ المفتاح المُولَّد تلقائيًا من ملف data/.api-secret على الخادم."
   },
   "backupPanel": {
     "backup-restore": "نسخة احتياطية واستعادة",
@@ -1314,7 +1315,8 @@
     "default-icon": "أيقونة افتراضية",
     "search-icons": "بحث عن أيقونات…",
     "reset-icon": "استعادة الأيقونة الافتراضية",
-    "no-icons-found": "لم يتم العثور على أيقونات مطابقة"
+    "no-icons-found": "لم يتم العثور على أيقونات مطابقة",
+    "search-endpoint-invalid": "يرجى إدخال عنوان URL صالح بـ HTTP أو HTTPS لخدمة البحث"
   },
   "pushCategoriesModal": {
     "push-selected-categories": "دفع الفئات المحددة",
@@ -1701,5 +1703,9 @@
     "resume": "استئناف",
     "stop": "إيقاف",
     "return-to-view": "العودة إلى {{view}}"
+  },
+  "passwordInput": {
+    "show": "إظهار",
+    "hide": "إخفاء"
   }
 }

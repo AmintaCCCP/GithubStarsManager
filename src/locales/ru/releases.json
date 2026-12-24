@@ -27,7 +27,9 @@
     "risk-active-workflows": "Активные workflow",
     "risk-archived": "В архиве",
     "compare-changes": "Сравнить на GitHub",
-    "retry-check": "Повторить проверку"
+    "retry-check": "Повторить проверку",
+    "workflows-load-failed": "Не удалось загрузить рабочие процессы",
+    "retry-workflows": "Повторить"
   },
   "forkTimeline": {
     "personal-account": "Личный кабинет",
@@ -248,7 +250,13 @@
     "unsubscribe-source": "Отписаться от {{repo}}",
     "search-sources": "Поиск источников",
     "search-source-repositories": "Поиск репозитория…",
-    "no-matching-source-repositories": "Нет подходящих исходных репозиториев"
+    "no-matching-source-repositories": "Нет подходящих исходных репозиториев",
+    "mark-all-read-count": "Прочитать все ({{count}})",
+    "mark-filtered-read": "Прочитать отфильтрованные ({{count}})",
+    "mark-all-read-menu-item": "Отметить все как прочитанные ({{count}})",
+    "mark-read-scope-menu": "Дополнительные параметры прочтения",
+    "mark-filtered-read-hint": "Затронет только текущие результаты фильтра",
+    "mark-all-read-hint": "Очистит все отслеживаемые репозитории"
   },
   "repositoryReleaseSheet": {
     "this-release-has-no-downloadable-assets": "Для этого выпуска нет загружаемых ресурсов.",
@@ -320,7 +328,15 @@
     "v1-is-not-in-any-release-source-confirming-will": "\"{{v1}}\" в настоящее время отсутствует ни в одном источнике выпуска. После подтверждения удаляются только локально кэшированные записи Release.",
     "v1-comes-from-multiple-release-sources-v2-confir": "\"{{v1}}\" поступает из нескольких источников выпуска одновременно: {{v2}}. Подтверждением будет отписка и от этих источников.",
     "releases-updated_one": ", обновлён {{count}} релиз",
-    "releases-updated_other": ", обновлено релизов: {{count}}"
+    "releases-updated_other": ", обновлено релизов: {{count}}",
+    "filtered-marked-as-read_one": "Отмечен прочитанным {{count}} отфильтрованный релиз",
+    "filtered-marked-as-read_other": "Отмечены прочитанными {{count}} отфильтрованных релизов",
+    "all-marked-as-read-count_one": "Отмечен прочитанным {{count}} непрочитанный релиз",
+    "all-marked-as-read-count_other": "Отмечены прочитанными все {{count}} непрочитанных релизов",
+    "undo": "Отменить",
+    "undo-mark-read-success": "Массовое прочтение отменено",
+    "undo-mark-read-failed": "Не удалось отменить массовое прочтение",
+    "failed-to-mark-filtered-as-read": "Не удалось отметить отфильтрованные релизы прочитанными"
   },
   "useWatchedSourcesSync": {
     "synced-v1-watch-repositories": "{{v1}} Репозитории часов синхронизированы.",

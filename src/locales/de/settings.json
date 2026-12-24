@@ -5,7 +5,6 @@
   },
   "useBackendSettingsActions": {
     "invalid-backend-url-remote-backends-must-use-htt": "Ungültige Backend-Adresse: Das Remote-Backend erfordert HTTPS, nur localhost kann HTTP verwenden",
-    "backend-connection-failed-please-check-the-serve": "Die Backend-Verbindung ist fehlgeschlagen. Bitte überprüfen Sie, ob der Serverstatus oder das API-Geheimnis korrekt ist.",
     "backend-connection-successful": "Backend-Verbindung erfolgreich!",
     "backend-not-available": "Backend ist nicht verfügbar",
     "partial-sync-failure-v1-failed-v2-succeeded": "Teilweise Synchronisierung fehlgeschlagen: {{v1}} fehlgeschlagen, {{v2}} erfolgreich",
@@ -15,7 +14,10 @@
     "syncing-from-backend-will-overwrite-local-data-c": "Durch die Synchronisierung vom Backend werden lokale Daten überschrieben. Möchten Sie fortfahren?",
     "synced-from-backend-repos-v1-releases-v2-ai-conf": "Vom Backend synchronisiert: Warehouse {{v1}}, Release {{v2}}, AI-Konfiguration {{v3}}, WebDAV-Konfiguration {{v4}}",
     "webdav-sync-conflict-warning": "Synchronisierte WebDAV-Konfiguration steht in Konflikt mit Konto {{account}}. Verwenden Sie ein eigenes Unterverzeichnis.",
-    "sync-and-overwrite": "Synchronisieren und überschreiben"
+    "sync-and-overwrite": "Synchronisieren und überschreiben",
+    "backend-unreachable": "Backend-Server nicht erreichbar. Bitte prüfen Sie URL und Serverstatus; die bisherigen Verbindungseinstellungen wurden beibehalten.",
+    "api-secret-missing": "Der Backend-Server erfordert ein API-Secret. Geben Sie API_SECRET oder den Schlüssel aus data/.api-secret ein; Ihr bisheriges Secret wurde beibehalten.",
+    "api-secret-invalid": "Überprüfung des API-Secrets fehlgeschlagen. Bitte prüfen Sie API_SECRET oder data/.api-secret auf dem Server; Ihr bisheriges Secret wurde beibehalten."
   },
   "useBackupActions": {
     "please-configure-and-activate-webdav-service-fir": "Bitte konfigurieren und aktivieren Sie zunächst den WebDAV-Dienst.",
@@ -57,7 +59,9 @@
     "reset-token": "Token zurücksetzen"
   },
   "useNetworkActions": {
-    "save-failed": "Speichern fehlgeschlagen"
+    "save-failed": "Speichern fehlgeschlagen",
+    "host-is-required": "Host ist erforderlich",
+    "port-must-be-between-1-and-65535": "Port muss zwischen 1 und 65535 liegen"
   },
   "useStarSyncActions": {
     "not-connected-to-github-yet": "Nicht bei GitHub angemeldet, bitte verbinden Sie sich zuerst",

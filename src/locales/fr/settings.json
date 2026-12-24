@@ -5,7 +5,6 @@
   },
   "useBackendSettingsActions": {
     "invalid-backend-url-remote-backends-must-use-htt": "Adresse du backend invalide : le backend distant nécessite HTTPS, seul l'hôte local peut utiliser HTTP",
-    "backend-connection-failed-please-check-the-serve": "La connexion backend a échoué, veuillez vérifier si l'état du serveur ou le secret API est correct.",
     "backend-connection-successful": "Connexion back-end réussie !",
     "backend-not-available": "Le backend n'est pas disponible",
     "partial-sync-failure-v1-failed-v2-succeeded": "Échec de la synchronisation partielle : {{v1}} a échoué, {{v2}} a réussi",
@@ -15,7 +14,10 @@
     "syncing-from-backend-will-overwrite-local-data-c": "La synchronisation depuis le backend écrasera les données locales. Voulez-vous continuer ?",
     "synced-from-backend-repos-v1-releases-v2-ai-conf": "Synchronisé depuis le backend : Warehouse {{v1}}, Release {{v2}}, Configuration AI {{v3}}, Configuration WebDAV {{v4}}",
     "webdav-sync-conflict-warning": "La configuration WebDAV synchronisée est en conflit avec le compte {{account}}. Utilisez un sous-répertoire distinct.",
-    "sync-and-overwrite": "Synchroniser et écraser"
+    "sync-and-overwrite": "Synchroniser et écraser",
+    "backend-unreachable": "Impossible de joindre le serveur backend. Vérifiez l'URL et l'état du serveur ; vos paramètres précédents ont été conservés.",
+    "api-secret-missing": "Le serveur backend exige un secret API. Saisissez API_SECRET ou la clé de data/.api-secret ; votre secret précédent a été conservé.",
+    "api-secret-invalid": "Échec de la vérification du secret API. Vérifiez API_SECRET ou data/.api-secret sur le serveur ; votre secret précédent a été conservé."
   },
   "useBackupActions": {
     "please-configure-and-activate-webdav-service-fir": "Veuillez d'abord configurer et activer le service WebDAV.",
@@ -57,7 +59,9 @@
     "reset-token": "Réinitialiser le jeton"
   },
   "useNetworkActions": {
-    "save-failed": "Échec de l'enregistrement"
+    "save-failed": "Échec de l'enregistrement",
+    "host-is-required": "L'hôte est requis",
+    "port-must-be-between-1-and-65535": "Le port doit être compris entre 1 et 65535"
   },
   "useStarSyncActions": {
     "not-connected-to-github-yet": "Vous n'êtes pas connecté à GitHub, veuillez d'abord vous connecter",

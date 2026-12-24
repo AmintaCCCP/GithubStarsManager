@@ -152,4 +152,50 @@ describe('BackendPanel token synchronization', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(urlInput).not.toHaveAttribute('aria-invalid', 'true');
   });
+
+  it('toggles API secret visibility and surfaces inline secret errors on auth failure', async () => {
+    mocks.backend.checkHealth.mockResolvedValue(health);
+    mocks.backend.verifyAuth.mockResolvedValueOnce(false);
+
+    render(<BackendPanel t={t} />);
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    const secretInput = screen.getByLabelText(/API Secret/i);
+    expect(secretInput).toHaveAttribute('type', 'password');
+    expect(secretInput.getAttribute('placeholder')).not.toMatch(/optional/i);
+    expect(screen.getByText(/data\/\.api-secret/i)).toBeInTheDocument();
+
+    const toggle = screen.getByRole('button', { name: /Show|显示/ });
+    fireEvent.click(toggle);
+    expect(secretInput).toHaveAttribute('type', 'text');
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.change(secretInput, { target: { value: 'wrong-secret' } });
+    fireEvent.click(screen.getByText('Test Connection'));
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(secretInput).toHaveAttribute('aria-invalid', 'true');
+    expect(document.activeElement).toBe(secretInput);
+  });
+
+  it('renders Backend Server only once in the card row without a duplicate section heading', async () => {
+    mocks.backend.checkHealth.mockResolvedValue(null);
+    render(<BackendPanel t={t} />);
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(
+      screen.queryByRole('heading', { name: t('backendPanel.backend-server') }),
+    ).not.toBeInTheDocument();
+    expect(screen.getAllByText(t('backendPanel.backend-server'))).toHaveLength(1);
+  });
 });

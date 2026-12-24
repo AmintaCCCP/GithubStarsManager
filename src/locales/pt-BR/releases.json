@@ -27,7 +27,9 @@
     "risk-active-workflows": "Workflows ativos",
     "risk-archived": "Arquivado",
     "compare-changes": "Comparar no GitHub",
-    "retry-check": "Tentar novamente"
+    "retry-check": "Tentar novamente",
+    "workflows-load-failed": "Falha ao carregar fluxos de trabalho",
+    "retry-workflows": "Tentar novamente"
   },
   "forkTimeline": {
     "personal-account": "Conta pessoal",
@@ -248,7 +250,13 @@
     "unsubscribe-source": "Cancelar inscrição de {{repo}}",
     "search-sources": "Pesquisar fontes",
     "search-source-repositories": "Pesquisar repositório…",
-    "no-matching-source-repositories": "Nenhum repositório de origem correspondente"
+    "no-matching-source-repositories": "Nenhum repositório de origem correspondente",
+    "mark-all-read-count": "Marcar tudo como lido ({{count}})",
+    "mark-filtered-read": "Marcar filtrados como lidos ({{count}})",
+    "mark-all-read-menu-item": "Marcar todos como lidos ({{count}})",
+    "mark-read-scope-menu": "Mais opções para marcar como lido",
+    "mark-filtered-read-hint": "Afeta apenas os resultados filtrados atuais",
+    "mark-all-read-hint": "Limpa todos os repositórios assinados"
   },
   "repositoryReleaseSheet": {
     "this-release-has-no-downloadable-assets": "Não há recursos para download para esta versão.",
@@ -320,7 +328,15 @@
     "v1-is-not-in-any-release-source-confirming-will": "\"{{v1}}\" não está atualmente em nenhuma fonte de lançamento. Após a confirmação, apenas os registros de versão armazenados em cache local serão removidos.",
     "v1-comes-from-multiple-release-sources-v2-confir": "\"{{v1}}\" vem de diversas fontes de lançamento ao mesmo tempo: {{v2}}. A confirmação também cancelará a assinatura dessas fontes.",
     "releases-updated_one": ", {{count}} lançamento atualizado",
-    "releases-updated_other": ", {{count}} lançamentos atualizados"
+    "releases-updated_other": ", {{count}} lançamentos atualizados",
+    "filtered-marked-as-read_one": "{{count}} lançamento filtrado marcado como lido",
+    "filtered-marked-as-read_other": "{{count}} lançamentos filtrados marcados como lidos",
+    "all-marked-as-read-count_one": "{{count}} lançamento não lido marcado como lido",
+    "all-marked-as-read-count_other": "Todos os {{count}} lançamentos não lidos marcados como lidos",
+    "undo": "Desfazer",
+    "undo-mark-read-success": "Marcação em lote como lido desfeita",
+    "undo-mark-read-failed": "Falha ao desfazer a marcação em lote como lido",
+    "failed-to-mark-filtered-as-read": "Falha ao marcar lançamentos filtrados como lidos"
   },
   "useWatchedSourcesSync": {
     "synced-v1-watch-repositories": "{{v1}} Os repositórios de observação foram sincronizados.",

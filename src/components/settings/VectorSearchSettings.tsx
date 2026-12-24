@@ -1,6 +1,7 @@
 import { TranslateFn } from '../../i18n/useT';
 import { formatDate, formatNumber, parseValidDate } from '../../i18n/format';
 import { Input } from '../ui/input';
+import { PasswordInput } from '../ui/password-input';
 import { FormField } from '../ui/form-field';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
@@ -11,8 +12,6 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '../ui/tabs';
 import React, { useState } from 'react';
 import {
   Search,
-  Eye,
-  EyeOff,
   LoaderCircle,
   CircleCheckBig,
   CircleX,
@@ -120,10 +119,8 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
   const [formDimensions, setFormDimensions] = useState(savedDimensions);
   const [formDimensionsInput, setFormDimensionsInput] = useState(String(savedDimensions));
   const dimensionsInputRef = React.useRef<HTMLInputElement>(null);
-  const [showApiKey, setShowApiKey] = useState(false);
   const [formWorkerUrl, setFormWorkerUrl] = useState(savedWorkerUrl);
   const [formAuthToken, setFormAuthToken] = useState(savedAuthToken);
-  const [showAuthToken, setShowAuthToken] = useState(false);
   const [formIndexMode, setFormIndexMode] = useState<'description' | 'readme'>(savedIndexMode);
   const [formReadmeMaxChars, setFormReadmeMaxChars] = useState(savedReadmeMaxChars);
   const [formReadmeMaxCharsInput, setFormReadmeMaxCharsInput] = useState(
@@ -727,35 +724,17 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
             >
               {t('vectorSearchSettings.api-key')}
             </label>
-            <div className="relative">
-              <Input
-                id="embedding-api-key"
-                type={showApiKey ? 'text' : 'password'}
-                value={formApiKey}
-                onChange={(e) => {
-                  setFormApiKey(e.target.value);
-                  invalidateEmbeddingProbe();
-                }}
-                placeholder={
-                  formApiType === 'ollama' ? t('vectorSearchSettings.optional') : 'sk-xxx'
-                }
-                className="pr-9"
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={
-                  showApiKey
-                    ? t('vectorSearchSettings.hide-api-key')
-                    : t('vectorSearchSettings.show-api-key')
-                }
-                onClick={() => setShowApiKey(!showApiKey)}
-                className="absolute right-1 top-1/2 -translate-y-1/2 text-secondary"
-              >
-                {showApiKey ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-              </Button>
-            </div>
+            <PasswordInput
+              id="embedding-api-key"
+              value={formApiKey}
+              onChange={(e) => {
+                setFormApiKey(e.target.value);
+                invalidateEmbeddingProbe();
+              }}
+              placeholder={formApiType === 'ollama' ? t('vectorSearchSettings.optional') : 'sk-xxx'}
+              showLabel={t('vectorSearchSettings.show-api-key')}
+              hideLabel={t('vectorSearchSettings.hide-api-key')}
+            />
             {formApiType === 'ollama' && (
               <p className="mt-1.5 text-label-sm text-secondary">
                 {t('vectorSearchSettings.ollama-local-models-can-leave-this-empty')}
@@ -919,30 +898,14 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
             >
               {t('vectorSearchSettings.auth-token')}
             </label>
-            <div className="relative">
-              <Input
-                id="vectorize-auth-token"
-                type={showAuthToken ? 'text' : 'password'}
-                value={formAuthToken}
-                onChange={(e) => setFormAuthToken(e.target.value)}
-                placeholder={t('vectorSearchSettings.worker-authentication-token')}
-                className="pr-9"
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={
-                  showAuthToken
-                    ? t('vectorSearchSettings.hide-auth-token')
-                    : t('vectorSearchSettings.show-auth-token')
-                }
-                onClick={() => setShowAuthToken(!showAuthToken)}
-                className="absolute right-1 top-1/2 -translate-y-1/2 text-secondary"
-              >
-                {showAuthToken ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-              </Button>
-            </div>
+            <PasswordInput
+              id="vectorize-auth-token"
+              value={formAuthToken}
+              onChange={(e) => setFormAuthToken(e.target.value)}
+              placeholder={t('vectorSearchSettings.worker-authentication-token')}
+              showLabel={t('vectorSearchSettings.show-auth-token')}
+              hideLabel={t('vectorSearchSettings.hide-auth-token')}
+            />
           </div>
 
           <div>
@@ -1050,55 +1013,50 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
         </SettingsCard>
       </SettingsSection>
 
-      <SettingsSection title={t('vectorSearchSettings.index-content')}>
+      <SettingsSection
+        title={t('vectorSearchSettings.index-content')}
+        titleId="embedding-index-content-label"
+      >
         <SettingsCard className="space-y-4 p-3.5">
-          <div className="space-y-2">
-            <h4
-              id="embedding-index-content-label"
-              className="block text-label font-medium text-foreground"
+          <div
+            role="group"
+            aria-labelledby="embedding-index-content-label"
+            className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+          >
+            <button
+              type="button"
+              onClick={() => setFormIndexMode('description')}
+              aria-pressed={formIndexMode === 'description'}
+              className={`flex flex-col items-start rounded-md p-3 text-left transition-[background-color,box-shadow] duration-micro ease-out-subtle hover:duration-instant ${
+                formIndexMode === 'description'
+                  ? 'bg-fill-selected shadow-elev-0 ring-1 ring-primary/40'
+                  : 'bg-sunken/60 shadow-elev-0 hover:bg-fill-hover'
+              }`}
             >
-              {t('vectorSearchSettings.index-content')}
-            </h4>
-            <div
-              role="group"
-              aria-labelledby="embedding-index-content-label"
-              className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+              <span className="block text-label font-medium text-foreground">
+                {t('vectorSearchSettings.description')}
+              </span>
+              <span className="mt-0.5 block text-label-sm text-secondary">
+                {t('vectorSearchSettings.fast-lower-precision')}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setFormIndexMode('readme')}
+              aria-pressed={formIndexMode === 'readme'}
+              className={`flex flex-col items-start rounded-md p-3 text-left transition-[background-color,box-shadow] duration-micro ease-out-subtle hover:duration-instant ${
+                formIndexMode === 'readme'
+                  ? 'bg-fill-selected shadow-elev-0 ring-1 ring-primary/40'
+                  : 'bg-sunken/60 shadow-elev-0 hover:bg-fill-hover'
+              }`}
             >
-              <button
-                type="button"
-                onClick={() => setFormIndexMode('description')}
-                aria-pressed={formIndexMode === 'description'}
-                className={`flex flex-col items-start rounded-md p-3 text-left transition-[background-color,box-shadow] duration-micro ease-out-subtle hover:duration-instant ${
-                  formIndexMode === 'description'
-                    ? 'bg-fill-selected shadow-elev-0 ring-1 ring-primary/40'
-                    : 'bg-sunken/60 shadow-elev-0 hover:bg-fill-hover'
-                }`}
-              >
-                <span className="block text-label font-medium text-foreground">
-                  {t('vectorSearchSettings.description')}
-                </span>
-                <span className="mt-0.5 block text-label-sm text-secondary">
-                  {t('vectorSearchSettings.fast-lower-precision')}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setFormIndexMode('readme')}
-                aria-pressed={formIndexMode === 'readme'}
-                className={`flex flex-col items-start rounded-md p-3 text-left transition-[background-color,box-shadow] duration-micro ease-out-subtle hover:duration-instant ${
-                  formIndexMode === 'readme'
-                    ? 'bg-fill-selected shadow-elev-0 ring-1 ring-primary/40'
-                    : 'bg-sunken/60 shadow-elev-0 hover:bg-fill-hover'
-                }`}
-              >
-                <span className="block text-label font-medium text-foreground">
-                  {t('vectorSearchSettings.readme-content')}
-                </span>
-                <span className="mt-0.5 block text-label-sm text-secondary">
-                  {t('vectorSearchSettings.high-precision-slower')}
-                </span>
-              </button>
-            </div>
+              <span className="block text-label font-medium text-foreground">
+                {t('vectorSearchSettings.readme-content')}
+              </span>
+              <span className="mt-0.5 block text-label-sm text-secondary">
+                {t('vectorSearchSettings.high-precision-slower')}
+              </span>
+            </button>
           </div>
 
           {formIndexMode === 'readme' && (

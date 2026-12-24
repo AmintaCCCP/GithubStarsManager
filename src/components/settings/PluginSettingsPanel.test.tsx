@@ -1,6 +1,7 @@
-import { render, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PluginSettingsPanel } from './PluginSettingsPanel';
+import { SettingsDirtyContext, type SettingsDirtyRegistration } from './SettingsDirtyContext';
 import { makeT } from '../../i18n/useT';
 import type { InstalledPlugin } from '../../plugins/types';
 
@@ -15,6 +16,8 @@ const mocks = vi.hoisted(() => {
     installLocal: vi.fn(),
     uninstall: vi.fn(),
     openPluginsDir: vi.fn(),
+    getSearchEndpoint: vi.fn(),
+    configureWebSearch: vi.fn(),
     getIconOverride: vi.fn(() => null),
     setIconOverride: vi.fn(),
     toast: vi.fn(),
@@ -35,7 +38,8 @@ vi.mock('../../plugins/pluginClient', () => ({
   pluginClient: {
     isSupported: mocks.isSupported,
     openPluginsDir: mocks.openPluginsDir,
-    getSearchEndpoint: vi.fn().mockResolvedValue({ endpoint: '' }),
+    getSearchEndpoint: mocks.getSearchEndpoint,
+    configureWebSearch: mocks.configureWebSearch,
   },
 }));
 
@@ -68,6 +72,9 @@ const t = makeT('en', 'app');
 describe('PluginSettingsPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.getSearchEndpoint.mockResolvedValue({ endpoint: '' });
+    mocks.configureWebSearch.mockResolvedValue({ success: true });
+    mocks.refresh.mockResolvedValue(undefined);
   });
 
   it('renders PluginListSkeleton while scanning local plugins with empty snapshot', async () => {
@@ -96,6 +103,55 @@ describe('PluginSettingsPanel', () => {
     resolveRefresh();
     await waitFor(() => {
       expect(container.querySelector('[data-slot="plugin-list-skeleton"]')).toBeNull();
+    });
+  });
+
+  it('tracks SearXNG endpoint dirty state, validates invalid URLs inline, allows local HTTP, and resets on discard', async () => {
+    mocks.getSearchEndpoint.mockResolvedValue({ endpoint: 'http://localhost:8080' });
+    const holder: { current: SettingsDirtyRegistration | null } = { current: null };
+    const registerDirtyState = (entry: SettingsDirtyRegistration | null) => {
+      holder.current = entry;
+    };
+
+    render(
+      <SettingsDirtyContext.Provider value={{ registerDirtyState }}>
+        <PluginSettingsPanel t={t} />
+      </SettingsDirtyContext.Provider>,
+    );
+
+    const input = await screen.findByLabelText(
+      t('pluginSettingsPanel.plugin-web-search-service-searxng'),
+    );
+    await waitFor(() => {
+      expect(input).toHaveValue('http://localhost:8080');
+    });
+    expect(holder.current?.isDirty).toBe(false);
+
+    fireEvent.change(input, { target: { value: 'not-a-url' } });
+    await waitFor(() => {
+      expect(holder.current?.isDirty).toBe(true);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Save/i }));
+    await waitFor(() => {
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+    });
+    expect(document.activeElement).toBe(input);
+    expect(mocks.configureWebSearch).not.toHaveBeenCalled();
+
+    holder.current?.onDiscard?.();
+    await waitFor(() => {
+      expect(input).toHaveValue('http://localhost:8080');
+      expect(holder.current?.isDirty).toBe(false);
+    });
+
+    fireEvent.change(input, { target: { value: 'http://127.0.0.1:8888' } });
+    fireEvent.click(screen.getByRole('button', { name: /Save/i }));
+    await waitFor(() => {
+      expect(mocks.configureWebSearch).toHaveBeenCalledWith('http://127.0.0.1:8888');
+    });
+    await waitFor(() => {
+      expect(holder.current?.isDirty).toBe(false);
     });
   });
 });

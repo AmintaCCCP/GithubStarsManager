@@ -184,7 +184,11 @@
     "sync-scope-stars-only-hint": "スター済みの全リポジトリを同期",
     "sync-scope-stars-and-lists-hint": "GitHub Lists もタグとカテゴリとして取得",
     "clear-search": "検索をクリア",
-    "no-matching-repositories-hint": "一致するリポジトリが見つかりません。検索条件やフィルターを調整してください。"
+    "no-matching-repositories-hint": "一致するリポジトリが見つかりません。検索条件やフィルターを調整してください。",
+    "paused-v1-v2": "一時停止 ({{v1}}/{{v2}})",
+    "analysis-paused": "一時停止中",
+    "paused-at-item": "{{item}} で一時停止中",
+    "paused-progress-preserved-hint": "進捗は保存されています。「再開」をクリックして分析を続行できます"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "スター確認をキャンセルする",
@@ -360,7 +364,10 @@
     "ai-search-active": "AI スマート検索結果を表示中",
     "ai-search-tooltip": "意味や意図で一致する AI スマート検索を実行（Shift+Enter）",
     "ai-display-short": "AI",
-    "original-display-short": "原文"
+    "original-display-short": "原文",
+    "syncing": "同期中…",
+    "syncing-page-progress": "同期中 · {{page}} ページ目（{{fetched}} 件）",
+    "syncing-lists": "リストを同期中…"
   },
   "readmeModal": {
     "workspace-actions": "リポジトリ操作",

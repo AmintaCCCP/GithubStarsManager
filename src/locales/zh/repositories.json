@@ -184,7 +184,11 @@
     "sync-scope-stars-only-hint": "拉取全部已加星标的仓库",
     "sync-scope-stars-and-lists-hint": "同时拉取 GitHub Lists 作为标签与分类",
     "clear-search": "清除搜索",
-    "no-matching-repositories-hint": "未找到匹配的仓库，请尝试调整搜索词或筛选条件。"
+    "no-matching-repositories-hint": "未找到匹配的仓库，请尝试调整搜索词或筛选条件。",
+    "paused-v1-v2": "已暂停 ({{v1}}/{{v2}})",
+    "analysis-paused": "已暂停",
+    "paused-at-item": "已暂停于 {{item}}",
+    "paused-progress-preserved-hint": "当前进度已保留，点击「继续」恢复分析"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "取消Star确认",
@@ -360,7 +364,10 @@
     "ai-search-active": "正在展示 AI 智能搜索结果",
     "ai-search-tooltip": "使用 AI 智能搜索按语义和意图匹配仓库（Shift+Enter）",
     "ai-display-short": "AI",
-    "original-display-short": "原始"
+    "original-display-short": "原始",
+    "syncing": "同步中…",
+    "syncing-page-progress": "同步中 · 第 {{page}} 页（{{fetched}} 个）",
+    "syncing-lists": "同步列表中…"
   },
   "readmeModal": {
     "workspace-actions": "仓库操作",

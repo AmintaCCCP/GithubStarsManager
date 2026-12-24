@@ -735,7 +735,6 @@
     "tip-pick-browser-direct-when-the-server-e-g-a-ma": "Astuce : sélectionnez « Connexion directe au navigateur » lorsque le serveur (tel qu'un VPS domestique) ne peut pas accéder à GitHub. Le trafic de téléchargement d'aria2 est envoyé par la machine sur laquelle se trouve le processus aria2 et n'a rien à voir avec ce paramètre. Le téléchargement direct d’actifs volumineux authentifiés à partir du navigateur occupera la mémoire des pages à onglet.",
     "backend-url": "Adresse du serveur principal",
     "api-secret": "Clé API",
-    "enter-backend-api-secret-optional": "Saisir le secret du serveur (facultatif)",
     "test-connection": "tester la connexion",
     "the-backend-url-is-shared-with-the-login-screen": "Partagée avec l’écran de connexion. Modifiez l’URL puis cliquez sur Tester la connexion pour l’enregistrer, ou laissez vide pour la détection automatique.",
     "sync-to-backend": "Synchroniser avec le backend",
@@ -752,7 +751,9 @@
     "category-visibility-settings": "Paramètres d'affichage des catégories",
     "version": "Version",
     "technical-details": "Détails techniques",
-    "api-secret-env-note": "Si votre serveur backend définit la variable d’environnement API_SECRET, saisissez la même valeur dans le champ Secret API ci-dessus. Sinon, laissez-le vide."
+    "api-secret-env-note": "Le serveur impose par défaut l'authentification par secret API : saisissez la variable d'environnement API_SECRET ou lisez la clé générée automatiquement dans data/.api-secret sur le serveur. Les connexions sans clé ne sont autorisées qu'en mode développement avec ALLOW_INSECURE_NO_AUTH activé explicitement.",
+    "enter-backend-api-secret": "Saisir API_SECRET du serveur ou la clé de data/.api-secret",
+    "api-secret-helper": "Le serveur impose par défaut l'authentification par secret API. Si API_SECRET n'est pas défini, lisez la clé générée automatiquement dans data/.api-secret sur le serveur."
   },
   "backupPanel": {
     "backup-restore": "Sauvegarde et récupération",
@@ -1314,7 +1315,8 @@
     "default-icon": "Icône par défaut",
     "search-icons": "Rechercher des icônes…",
     "reset-icon": "Rétablir l'icône par défaut",
-    "no-icons-found": "Aucune icône correspondante trouvée"
+    "no-icons-found": "Aucune icône correspondante trouvée",
+    "search-endpoint-invalid": "Veuillez saisir une URL HTTP ou HTTPS valide pour le service de recherche"
   },
   "pushCategoriesModal": {
     "push-selected-categories": "Envoyer les catégories sélectionnées",
@@ -1701,5 +1703,9 @@
     "resume": "Reprendre",
     "stop": "Arrêter",
     "return-to-view": "Retour à {{view}}"
+  },
+  "passwordInput": {
+    "show": "Afficher",
+    "hide": "Masquer"
   }
 }

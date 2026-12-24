@@ -124,12 +124,17 @@ export const useGistActions = () => {
   }, [state, t, toast]);
 
   const aiSearch = useCallback(
-    async (query: string, categoryItems: Gist[], onReranked: (ranked: Gist[]) => void) => {
-      if (!query.trim()) return;
+    async (
+      query: string,
+      categoryItems: Gist[],
+      onReranked: (ranked: Gist[]) => void,
+    ): Promise<boolean> => {
+      if (!query.trim()) return false;
       const activeConfig = state.aiConfigs.find((config) => config.id === state.activeAIConfig);
       if (!activeConfig) {
+        toast(t('useGistActions.please-configure-ai-service-in-settings-first'), 'info');
         state.setGistSearchFilters({ query });
-        return;
+        return false;
       }
       setIsSearching(true);
       try {
@@ -152,10 +157,12 @@ export const useGistActions = () => {
         onReranked(ranked);
         currentState.setGistSearchFilters({ query });
         currentState.setGistSearchResults(filteredRanked);
+        return true;
       } catch (error) {
         console.error('Gist AI search failed, falling back to keyword filtering:', error);
         toast(t('useGistActions.ai-search-fallback-warning'), 'warning');
         state.setGistSearchFilters({ query });
+        return false;
       } finally {
         setIsSearching(false);
       }

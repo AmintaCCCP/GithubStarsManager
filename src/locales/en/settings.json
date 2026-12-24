@@ -5,7 +5,6 @@
   },
   "useBackendSettingsActions": {
     "invalid-backend-url-remote-backends-must-use-htt": "Invalid backend URL: remote backends must use HTTPS; only localhost may use HTTP",
-    "backend-connection-failed-please-check-the-serve": "Backend connection failed. Please check the server status or whether the API Secret is correct.",
     "backend-connection-successful": "Backend connection successful!",
     "backend-not-available": "Backend not available",
     "partial-sync-failure-v1-failed-v2-succeeded": "Partial sync failure: {{v1}} failed, {{v2}} succeeded",
@@ -15,7 +14,10 @@
     "syncing-from-backend-will-overwrite-local-data-c": "Syncing from backend will overwrite local data. Continue?",
     "synced-from-backend-repos-v1-releases-v2-ai-conf": "Synced from backend: repos {{v1}}, releases {{v2}}, AI configs {{v3}}, WebDAV configs {{v4}}",
     "webdav-sync-conflict-warning": "Synced WebDAV config conflicts with account {{account}}. Use a separate subdirectory to avoid overwriting backups.",
-    "sync-and-overwrite": "Sync and overwrite"
+    "sync-and-overwrite": "Sync and overwrite",
+    "backend-unreachable": "Unable to reach the backend server. Please check the URL and server status; your previous connection settings were preserved.",
+    "api-secret-missing": "API secret is required by the backend server. Enter API_SECRET or the key from data/.api-secret on the server; your previous secret was preserved.",
+    "api-secret-invalid": "API secret verification failed. Please check API_SECRET or data/.api-secret on the server; your previous secret was preserved."
   },
   "useBackupActions": {
     "please-configure-and-activate-webdav-service-fir": "Please configure and activate WebDAV service first.",
@@ -57,7 +59,9 @@
     "reset-token": "Reset token"
   },
   "useNetworkActions": {
-    "save-failed": "Save failed"
+    "save-failed": "Save failed",
+    "host-is-required": "Host is required",
+    "port-must-be-between-1-and-65535": "Port must be between 1 and 65535"
   },
   "useStarSyncActions": {
     "not-connected-to-github-yet": "Not connected to GitHub yet",

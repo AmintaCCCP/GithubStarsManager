@@ -47,10 +47,15 @@ vi.mock('../../../services/githubApiFactory', () => ({
   createGitHubApiService: vi.fn(() => githubApiMocks),
 }));
 
+const backendMocks = vi.hoisted(() => ({
+  markAllReleasesAsRead: vi.fn().mockResolvedValue(undefined),
+  updateReleasesReadStatus: vi.fn().mockResolvedValue({ status: 'ok', missingIds: [] }),
+  updateReleaseReadStatus: vi.fn().mockResolvedValue(true),
+  syncReleases: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock('../../../services/backendAdapter', () => ({
-  backend: {
-    markAllReleasesAsRead: vi.fn().mockResolvedValue(undefined),
-  },
+  backend: backendMocks,
 }));
 
 beforeAll(async () => {
@@ -1279,5 +1284,215 @@ describe('useReleaseTimelineActions scoped unsubscribe rollback', () => {
       await secondPromise;
     });
     expect(result.current.releaseIsRefreshing).toBe(false);
+  });
+});
+
+describe('useReleaseTimelineActions scoped batch mark-read and undo', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    backendMocks.markAllReleasesAsRead.mockResolvedValue(undefined);
+    backendMocks.updateReleasesReadStatus.mockResolvedValue({ status: 'ok', missingIds: [] });
+    backendMocks.updateReleaseReadStatus.mockResolvedValue(true);
+    backendMocks.syncReleases.mockResolvedValue(undefined);
+    const initial = useAppStore.getInitialState();
+    useAppStore.setState({
+      ...initial,
+      language: 'zh',
+      githubToken: 'token-a',
+      user: makeUser(1, 'alice'),
+      repositories: [],
+      releases: [],
+      releaseSubscriptions: new Set(),
+      readReleases: new Set(),
+    });
+  });
+
+  it('marks only filtered release IDs via batch-read API, preserves other releases, and restores snapshot on undo', async () => {
+    const alpha = makeRepo(1, 'alpha', 'owner/alpha');
+    const beta = makeRepo(2, 'beta', 'owner/beta');
+    const r1 = makeRelease(101, alpha, { is_read: false, updated_asset_ids: [501] });
+    const r2 = makeRelease(102, beta, { is_read: false, updated_asset_ids: [502] });
+    useAppStore.setState({
+      repositories: [alpha, beta],
+      releaseSubscriptions: new Set([1, 2]),
+      releases: [r1, r2],
+      readReleases: new Set(),
+    });
+
+    const { result } = renderHook(() => useReleaseTimelineActions());
+
+    await act(async () => {
+      await result.current.handleMarkAllRead({ scope: 'filtered', releaseIds: [101] });
+    });
+
+    expect(backendMocks.updateReleasesReadStatus).toHaveBeenCalledWith([
+      { id: 101, is_read: true },
+    ]);
+    expect(backendMocks.markAllReleasesAsRead).not.toHaveBeenCalled();
+
+    const afterMark = useAppStore.getState();
+    expect(afterMark.readReleases).toEqual(new Set([101]));
+    expect(afterMark.releases.find((r) => r.id === 101)?.is_read).toBe(true);
+    expect(afterMark.releases.find((r) => r.id === 101)?.updated_asset_ids).toEqual([]);
+    // Release 102 outside filtered scope remains untouched
+    expect(afterMark.releases.find((r) => r.id === 102)?.is_read).toBe(false);
+    expect(afterMark.releases.find((r) => r.id === 102)?.updated_asset_ids).toEqual([502]);
+
+    // 8000ms toast with Undo action
+    expect(dialogMocks.toast).toHaveBeenCalledWith(
+      '已将当前筛选的 1 条 Release 标为已读',
+      'success',
+      expect.objectContaining({
+        duration: 8000,
+        action: expect.objectContaining({ label: '撤销' }),
+      }),
+    );
+
+    const toastOptions = dialogMocks.toast.mock.calls[0][2] as {
+      action: { onClick: () => void };
+    };
+    await act(async () => {
+      toastOptions.action.onClick();
+      await Promise.resolve();
+    });
+
+    expect(backendMocks.updateReleasesReadStatus).toHaveBeenLastCalledWith([
+      { id: 101, is_read: false },
+    ]);
+    const afterUndo = useAppStore.getState();
+    expect(afterUndo.readReleases).toEqual(new Set());
+    expect(afterUndo.releases.find((r) => r.id === 101)?.is_read).toBe(false);
+    expect(afterUndo.releases.find((r) => r.id === 101)?.updated_asset_ids).toEqual([501]);
+    expect(dialogMocks.toast).toHaveBeenCalledWith('已撤销批量已读', 'info');
+  });
+
+  it('rolls back both readReleases and releases (is_read & updated_asset_ids) when backend fails', async () => {
+    const alpha = makeRepo(1, 'alpha', 'owner/alpha');
+    const r1 = makeRelease(101, alpha, { is_read: false, updated_asset_ids: [501, 502] });
+    useAppStore.setState({
+      repositories: [alpha],
+      releaseSubscriptions: new Set([1]),
+      releases: [r1],
+      readReleases: new Set([999]),
+    });
+
+    backendMocks.markAllReleasesAsRead.mockRejectedValueOnce(new Error('network down'));
+
+    const { result } = renderHook(() => useReleaseTimelineActions());
+    await act(async () => {
+      await result.current.handleMarkAllRead({ scope: 'all' });
+    });
+
+    const state = useAppStore.getState();
+    expect(state.readReleases).toEqual(new Set([999]));
+    expect(state.releases[0].is_read).toBe(false);
+    expect(state.releases[0].updated_asset_ids).toEqual([501, 502]);
+    expect(dialogMocks.toast).toHaveBeenCalledWith('标记全部已读失败', 'error');
+  });
+
+  it('falls back to single-release patches when batch-read is unsupported', async () => {
+    const alpha = makeRepo(1, 'alpha', 'owner/alpha');
+    const r1 = makeRelease(101, alpha, { is_read: false, updated_asset_ids: [501] });
+    useAppStore.setState({
+      repositories: [alpha],
+      releaseSubscriptions: new Set([1]),
+      releases: [r1],
+      readReleases: new Set(),
+    });
+    backendMocks.updateReleasesReadStatus.mockResolvedValueOnce({ status: 'unsupported' });
+
+    const { result } = renderHook(() => useReleaseTimelineActions());
+    await act(async () => {
+      await result.current.handleMarkAllRead({ scope: 'filtered', releaseIds: [101] });
+    });
+
+    expect(backendMocks.updateReleaseReadStatus).toHaveBeenCalledWith(101, true);
+    expect(useAppStore.getState().readReleases).toEqual(new Set([101]));
+    expect(useAppStore.getState().releases[0].is_read).toBe(true);
+    expect(dialogMocks.toast).toHaveBeenCalledWith(
+      '已将当前筛选的 1 条 Release 标为已读',
+      'success',
+      expect.any(Object),
+    );
+  });
+
+  it('upserts releases reported missing by batch-read instead of reporting a false success', async () => {
+    const alpha = makeRepo(1, 'alpha', 'owner/alpha');
+    const r1 = makeRelease(101, alpha, { is_read: false, updated_asset_ids: [501] });
+    useAppStore.setState({
+      repositories: [alpha],
+      releaseSubscriptions: new Set([1]),
+      releases: [r1],
+      readReleases: new Set(),
+    });
+    backendMocks.updateReleasesReadStatus.mockResolvedValueOnce({
+      status: 'ok',
+      missingIds: [101],
+    });
+    backendMocks.updateReleaseReadStatus.mockResolvedValueOnce(false);
+
+    const { result } = renderHook(() => useReleaseTimelineActions());
+    await act(async () => {
+      await result.current.handleMarkAllRead({ scope: 'filtered', releaseIds: [101] });
+    });
+
+    expect(backendMocks.updateReleaseReadStatus).toHaveBeenCalledWith(101, true);
+    expect(backendMocks.syncReleases).toHaveBeenCalledWith([
+      expect.objectContaining({ id: 101, is_read: true }),
+    ]);
+    expect(dialogMocks.toast).toHaveBeenCalledWith(
+      '已将当前筛选的 1 条 Release 标为已读',
+      'success',
+      expect.any(Object),
+    );
+  });
+
+  it('invalidates stale undo callbacks when a newer batch mark-read runs or auth session changes', async () => {
+    const alpha = makeRepo(1, 'alpha', 'owner/alpha');
+    const beta = makeRepo(2, 'beta', 'owner/beta');
+    const r1 = makeRelease(101, alpha, { is_read: false, updated_asset_ids: [501] });
+    const r2 = makeRelease(102, beta, { is_read: false, updated_asset_ids: [502] });
+    useAppStore.setState({
+      repositories: [alpha, beta],
+      releaseSubscriptions: new Set([1, 2]),
+      releases: [r1, r2],
+      readReleases: new Set(),
+    });
+
+    const { result } = renderHook(() => useReleaseTimelineActions());
+
+    // First batch mark-read
+    await act(async () => {
+      await result.current.handleMarkAllRead({ scope: 'filtered', releaseIds: [101] });
+    });
+    const firstUndo = (dialogMocks.toast.mock.calls[0][2] as { action: { onClick: () => void } })
+      .action.onClick;
+
+    // Second batch mark-read invalidates first undo
+    await act(async () => {
+      await result.current.handleMarkAllRead({ scope: 'filtered', releaseIds: [102] });
+    });
+    const secondUndo = (dialogMocks.toast.mock.calls[1][2] as { action: { onClick: () => void } })
+      .action.onClick;
+
+    backendMocks.updateReleasesReadStatus.mockClear();
+    await act(async () => {
+      firstUndo();
+      await Promise.resolve();
+    });
+    // First undo was stale -> no-op
+    expect(backendMocks.updateReleasesReadStatus).not.toHaveBeenCalled();
+    expect(useAppStore.getState().readReleases).toEqual(new Set([101, 102]));
+
+    // Switch auth session -> invalidates second undo too
+    act(() => {
+      useAppStore.setState({ user: makeUser(2, 'bob'), githubToken: 'token-b' });
+    });
+    await act(async () => {
+      secondUndo();
+      await Promise.resolve();
+    });
+    expect(backendMocks.updateReleasesReadStatus).not.toHaveBeenCalled();
+    expect(useAppStore.getState().readReleases).toEqual(new Set([101, 102]));
   });
 });

@@ -1,5 +1,6 @@
 import { TranslateFn } from '../../i18n/useT';
 import { Input } from '../ui/input';
+import { PasswordInput } from '../ui/password-input';
 import { FormField } from '../ui/form-field';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
@@ -14,6 +15,7 @@ import {
   CircleCheckBig,
   CircleAlert,
   Route,
+  Key,
 } from 'lucide-react';
 import {
   useBackendSettingsActions,
@@ -63,13 +65,16 @@ export const BackendPanel: React.FC<BackendPanelProps> = ({ t }) => {
     validation.clearAllErrors();
     const result = await testConnection();
     if (result && !result.ok && result.fieldErrors) {
-      validation.setFieldErrors(result.fieldErrors, { fieldOrder: ['url'] });
+      validation.setFieldErrors(result.fieldErrors, { fieldOrder: ['url', 'secret'] });
     }
   };
 
   useSettingsDirtyGuard({
     isDirty: hasUnsavedChanges,
-    onDiscard: discardDrafts,
+    onDiscard: () => {
+      discardDrafts();
+      validation.clearAllErrors();
+    },
   });
 
   const routeOptions: Array<{ value: RouteMode; label: string; hint: string }> = [
@@ -114,7 +119,7 @@ export const BackendPanel: React.FC<BackendPanelProps> = ({ t }) => {
 
   return (
     <SettingsPageStack>
-      <SettingsSection title={t('backendPanel.backend-server')}>
+      <SettingsSection>
         <SettingsCard>
           <SettingsRow
             icon={<Server />}
@@ -160,38 +165,43 @@ export const BackendPanel: React.FC<BackendPanelProps> = ({ t }) => {
                 />
               )}
             </FormField>
-            <div>
-              <label
-                htmlFor="backend-api-secret"
-                className="mb-1.5 block text-label font-medium text-foreground"
-              >
-                {t('backendPanel.api-secret')}
-              </label>
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <Input
-                  id="backend-api-secret"
-                  type="password"
-                  value={secretInput}
-                  onChange={(e) => setSecretInput(e.target.value)}
-                  className="flex-1"
-                  placeholder={t('backendPanel.enter-backend-api-secret-optional')}
-                />
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="lg"
-                  onClick={handleTestConnection}
-                  disabled={status === 'checking'}
-                >
-                  {status === 'checking' ? (
-                    <RefreshCw className="size-4 animate-spin" />
-                  ) : (
-                    <Plug className="size-4" />
-                  )}
-                  <span>{t('backendPanel.test-connection')}</span>
-                </Button>
-              </div>
-            </div>
+            <FormField
+              id="backend-api-secret"
+              label={t('backendPanel.api-secret')}
+              error={validation.errors.secret}
+              hint={t('backendPanel.api-secret-helper')}
+            >
+              {(fieldProps) => (
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <PasswordInput
+                    {...fieldProps}
+                    ref={validation.registerField('secret')}
+                    leadingIcon={<Key className="size-4" aria-hidden="true" />}
+                    value={secretInput}
+                    onChange={(e) => {
+                      validation.clearError('secret');
+                      setSecretInput(e.target.value);
+                    }}
+                    containerClassName="flex-1"
+                    placeholder={t('backendPanel.enter-backend-api-secret')}
+                  />
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="lg"
+                    onClick={handleTestConnection}
+                    disabled={status === 'checking'}
+                  >
+                    {status === 'checking' ? (
+                      <RefreshCw className="size-4 animate-spin" />
+                    ) : (
+                      <Plug className="size-4" />
+                    )}
+                    <span>{t('backendPanel.test-connection')}</span>
+                  </Button>
+                </div>
+              )}
+            </FormField>
           </div>
         </SettingsCard>
       </SettingsSection>

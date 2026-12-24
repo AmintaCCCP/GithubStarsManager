@@ -1354,7 +1354,10 @@ export class GitHubApiService {
     return repos;
   }
 
-  async getAllStarredRepositories(signal?: AbortSignal): Promise<Repository[]> {
+  async getAllStarredRepositories(
+    signal?: AbortSignal,
+    onProgress?: (progress: { page: number; fetchedCount: number }) => void,
+  ): Promise<Repository[]> {
     let allRepos: Repository[] = [];
     let page = 1;
     const perPage = 100;
@@ -1362,9 +1365,11 @@ export class GitHubApiService {
     while (true) {
       if (signal?.aborted) throw createAbortError();
       const repos = await this.getStarredRepositories(page, perPage, signal);
+      if (signal?.aborted) throw createAbortError();
       if (repos.length === 0) break;
 
       allRepos = [...allRepos, ...repos];
+      onProgress?.({ page, fetchedCount: allRepos.length });
 
       if (repos.length < perPage) break;
       page++;
@@ -3586,7 +3591,7 @@ export class GitHubApiService {
       return data.workflows || [];
     } catch (error) {
       logger.warn('githubApi', `Failed to fetch workflows for ${owner}/${repo}`, error);
-      return [];
+      throw error;
     }
   }
 

@@ -3,9 +3,11 @@ import { resolvePromptTemplateLang } from '../../i18n/aiLanguage';
 import { i18n } from '../../i18n';
 import { Textarea } from '../ui/textarea';
 import { Input } from '../ui/input';
+import { PasswordInput } from '../ui/password-input';
 import { FormField } from '../ui/form-field';
 import { Button } from '../ui/button';
 import { Checkbox } from '../ui/checkbox';
+import { Switch } from '../ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import {
@@ -45,6 +47,7 @@ import type { RepositoryChatTaskDepth } from '../../types/repositoryChat';
 
 import {
   SettingsCard,
+  SettingsDisclosure,
   SettingsDivider,
   SettingsNotice,
   SettingsPageStack,
@@ -745,10 +748,9 @@ Repository information:
             error={validation.errors.apiKey}
           >
             {(fieldProps) => (
-              <Input
+              <PasswordInput
                 {...fieldProps}
                 ref={validation.registerField('apiKey')}
-                type="password"
                 value={form.apiKey}
                 onChange={(e) => {
                   validation.clearError('apiKey');
@@ -1042,14 +1044,19 @@ Repository information:
         description={t('aIConfigPanel.reads-pinned-source-on-demand-and-keeps-local-co')}
       >
         <SettingsCard>
-          <SettingsRow icon={<MessageSquare />} title={t('aIConfigPanel.enable-repository-chat')}>
-            <Checkbox
+          <SettingsRow
+            icon={<MessageSquare />}
+            title={
+              <label htmlFor="repository-chat-enabled" className="cursor-pointer">
+                {t('aIConfigPanel.enable-repository-chat')}
+              </label>
+            }
+          >
+            <Switch
               id="repository-chat-enabled"
               aria-label={t('aIConfigPanel.enable-repository-chat')}
               checked={repositoryChatSettings.enabled}
-              onCheckedChange={(checked) =>
-                setRepositoryChatSettings({ enabled: checked === true })
-              }
+              onCheckedChange={(checked) => setRepositoryChatSettings({ enabled: checked })}
             />
           </SettingsRow>
           <SettingsDivider />
@@ -1146,274 +1153,265 @@ Repository information:
               </p>
             </div>
           </div>
-          <SettingsDivider />
-          <details className="px-3.5 py-3">
-            <summary className="cursor-pointer text-label font-medium text-foreground">
-              {t('aIConfigPanel.advanced-settings')}
-              <span className="ml-2 text-label-sm font-normal text-secondary">
-                {t('aIConfigPanel.used-by-the-chat-window-when-task-depth-is-defau')}
-              </span>
-            </summary>
-            <div className="mt-3.5 grid gap-4 md:grid-cols-2">
-              <label
-                htmlFor="repository-chat-web-tools"
-                className="flex cursor-pointer items-start gap-2.5 text-label text-foreground"
-              >
-                <Checkbox
-                  id="repository-chat-web-tools"
-                  checked={repositoryChatSettings.enableWebTools}
-                  onCheckedChange={(checked) =>
-                    setRepositoryChatSettings({ enableWebTools: checked === true })
-                  }
-                  className="mt-0.5"
-                />
-                <span>
-                  <span className="font-medium">
-                    {t('aIConfigPanel.external-web-search-and-fetch')}
-                  </span>
-                  <span className="mt-0.5 block text-label-sm text-secondary">
-                    {t('aIConfigPanel.disabled-by-default-the-current-version-does-not')}
-                  </span>
-                </span>
-              </label>
-              <label
-                htmlFor="repository-chat-agent-loop"
-                className="flex cursor-pointer items-start gap-2.5 text-label text-foreground"
-              >
-                <Checkbox
-                  id="repository-chat-agent-loop"
-                  checked={repositoryChatSettings.enableAgentToolLoop}
-                  onCheckedChange={(checked) =>
-                    setRepositoryChatSettings({ enableAgentToolLoop: checked === true })
-                  }
-                  className="mt-0.5"
-                />
-                <span>
-                  <span className="font-medium">
-                    {t('aIConfigPanel.tool-loop-mode-experimental')}
-                  </span>
-                  <span className="mt-0.5 block text-label-sm text-secondary">
-                    {t('aIConfigPanel.evidence-gathering-is-driven-by-native-function')}
-                  </span>
-                </span>
-              </label>
-              <label
-                htmlFor="repository-chat-fast-path"
-                className="flex cursor-pointer items-start gap-2.5 text-label text-foreground"
-              >
-                <Checkbox
-                  id="repository-chat-fast-path"
-                  checked={repositoryChatSettings.fastPath}
-                  onCheckedChange={(checked) =>
-                    setRepositoryChatSettings({ fastPath: checked === true })
-                  }
-                  className="mt-0.5"
-                />
-                <span>
-                  <span className="font-medium">{t('aIConfigPanel.readme-fast-path')}</span>
-                  <span className="mt-0.5 block text-label-sm text-secondary">
-                    {t('aIConfigPanel.for-simple-usage-overview-or-deployment-questions-ans')}
-                  </span>
-                </span>
-              </label>
-              <div>
-                <label
-                  id="repository-chat-streaming-label"
-                  className="mb-1.5 block text-label font-medium text-foreground"
-                >
-                  {t('aIConfigPanel.streaming-answers')}
-                </label>
-                <Select
-                  value={repositoryChatSettings.streamingMode}
-                  onValueChange={(value) =>
-                    setRepositoryChatSettings({ streamingMode: value === 'off' ? 'off' : 'auto' })
-                  }
-                >
-                  <SelectTrigger
-                    aria-labelledby="repository-chat-streaming-label"
-                    className="w-full"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="auto">
-                      {t('aIConfigPanel.auto-falls-back-to-full-response-when-unsupporte')}
-                    </SelectItem>
-                    <SelectItem value="off">{t('aIConfigPanel.off')}</SelectItem>
-                  </SelectContent>
-                </Select>
-                <p className="mt-1.5 text-label-sm text-secondary">
-                  {t('aIConfigPanel.applies-to-the-final-answer-only-retrieval-still')}
-                </p>
-              </div>
-              <div>
-                <label
-                  htmlFor="repository-chat-tool-limit"
-                  className="mb-1.5 block text-label font-medium text-foreground"
-                >
-                  {t('aIConfigPanel.maximum-tool-calls-per-turn')}
-                </label>
-                <Input
-                  id="repository-chat-tool-limit"
-                  type="number"
-                  min={1}
-                  max={48}
-                  value={repositoryChatSettings.agentBudget.maxToolCalls}
-                  onChange={(event) => {
-                    const parsed = Number(event.target.value);
-                    const maxToolCalls = Number.isFinite(parsed)
-                      ? Math.min(48, Math.max(1, Math.trunc(parsed)))
-                      : 20;
-                    setRepositoryChatSettings({
-                      maxToolsPerTurn: maxToolCalls,
-                      agentBudget: { ...repositoryChatSettings.agentBudget, maxToolCalls },
-                    });
-                  }}
-                />
-                <p className="mt-1.5 text-label-sm text-secondary">
-                  {t('aIConfigPanel.limits-all-read-only-tool-calls-to-prevent-unbou')}
-                </p>
-              </div>
-              <div>
-                <label
-                  htmlFor="repository-chat-turn-limit"
-                  className="mb-1.5 block text-label font-medium text-foreground"
-                >
-                  {t('aIConfigPanel.maximum-evidence-rounds')}
-                </label>
-                <Input
-                  id="repository-chat-turn-limit"
-                  type="number"
-                  min={1}
-                  max={8}
-                  value={repositoryChatSettings.agentBudget.maxTurns}
-                  onChange={(event) => {
-                    const parsed = Number(event.target.value);
-                    const maxTurns = Number.isFinite(parsed)
-                      ? Math.min(8, Math.max(1, Math.trunc(parsed)))
-                      : 4;
-                    setRepositoryChatSettings({
-                      agentBudget: { ...repositoryChatSettings.agentBudget, maxTurns },
-                    });
-                  }}
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="repository-chat-no-progress-limit"
-                  className="mb-1.5 block text-label font-medium text-foreground"
-                >
-                  {t('aIConfigPanel.maximum-consecutive-no-progress-rounds')}
-                </label>
-                <Input
-                  id="repository-chat-no-progress-limit"
-                  type="number"
-                  min={1}
-                  max={4}
-                  value={repositoryChatSettings.agentBudget.maxNoProgressRounds}
-                  onChange={(event) => {
-                    const parsed = Number(event.target.value);
-                    const maxNoProgressRounds = Number.isFinite(parsed)
-                      ? Math.min(4, Math.max(1, Math.trunc(parsed)))
-                      : 2;
-                    setRepositoryChatSettings({
-                      agentBudget: { ...repositoryChatSettings.agentBudget, maxNoProgressRounds },
-                    });
-                  }}
-                />
-                <p className="mt-1.5 text-label-sm text-secondary">
-                  {t('aIConfigPanel.stops-repeated-retrieval-after-consecutive-round')}
-                </p>
-              </div>
-              <div>
-                <label
-                  htmlFor="repository-chat-read-limit"
-                  className="mb-1.5 block text-label font-medium text-foreground"
-                >
-                  {t('aIConfigPanel.maximum-files-read')}
-                </label>
-                <Input
-                  id="repository-chat-read-limit"
-                  type="number"
-                  min={1}
-                  max={16}
-                  value={repositoryChatSettings.agentBudget.maxReadFiles}
-                  onChange={(event) => {
-                    const parsed = Number(event.target.value);
-                    const maxReadFiles = Number.isFinite(parsed)
-                      ? Math.min(16, Math.max(1, Math.trunc(parsed)))
-                      : 6;
-                    setRepositoryChatSettings({
-                      agentBudget: {
-                        ...repositoryChatSettings.agentBudget,
-                        maxReadFiles,
-                        maxCodeReads: Math.min(
-                          repositoryChatSettings.agentBudget.maxCodeReads,
-                          maxReadFiles,
-                        ),
-                      },
-                    });
-                  }}
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="repository-chat-code-read-limit"
-                  className="mb-1.5 block text-label font-medium text-foreground"
-                >
-                  {t('aIConfigPanel.maximum-code-files-read')}
-                </label>
-                <Input
-                  id="repository-chat-code-read-limit"
-                  type="number"
-                  min={0}
-                  max={12}
-                  value={repositoryChatSettings.agentBudget.maxCodeReads}
-                  onChange={(event) => {
-                    const parsed = Number(event.target.value);
-                    const maxCodeReads = Number.isFinite(parsed)
-                      ? Math.min(
-                          repositoryChatSettings.agentBudget.maxReadFiles,
-                          Math.min(12, Math.max(0, Math.trunc(parsed))),
-                        )
-                      : 3;
-                    setRepositoryChatSettings({
-                      agentBudget: { ...repositoryChatSettings.agentBudget, maxCodeReads },
-                    });
-                  }}
-                />
-                <p className="mt-1.5 text-label-sm text-secondary">
-                  {t('aIConfigPanel.code-is-read-only-when-documentation-evidence-is')}
-                </p>
-              </div>
-              <div>
-                <label
-                  htmlFor="repository-chat-duration-limit"
-                  className="mb-1.5 block text-label font-medium text-foreground"
-                >
-                  {t('aIConfigPanel.maximum-execution-time-seconds')}
-                </label>
-                <Input
-                  id="repository-chat-duration-limit"
-                  type="number"
-                  min={15}
-                  max={300}
-                  value={Math.round(repositoryChatSettings.agentBudget.maxDurationMs / 1000)}
-                  onChange={(event) => {
-                    const parsed = Number(event.target.value);
-                    const maxDurationMs =
-                      (Number.isFinite(parsed)
-                        ? Math.min(300, Math.max(15, Math.trunc(parsed)))
-                        : 90) * 1000;
-                    setRepositoryChatSettings({
-                      agentBudget: { ...repositoryChatSettings.agentBudget, maxDurationMs },
-                    });
-                  }}
-                />
-              </div>
-            </div>
-          </details>
         </SettingsCard>
+        <SettingsDisclosure
+          title={t('aIConfigPanel.advanced-settings')}
+          description={t('aIConfigPanel.used-by-the-chat-window-when-task-depth-is-defau')}
+        >
+          <div className="grid gap-4 md:grid-cols-2">
+            <label
+              htmlFor="repository-chat-web-tools"
+              className="flex cursor-pointer items-start justify-between gap-3 text-label text-foreground"
+            >
+              <span>
+                <span className="font-medium">
+                  {t('aIConfigPanel.external-web-search-and-fetch')}
+                </span>
+                <span className="mt-0.5 block text-label-sm text-secondary">
+                  {t('aIConfigPanel.disabled-by-default-the-current-version-does-not')}
+                </span>
+              </span>
+              <Switch
+                id="repository-chat-web-tools"
+                checked={repositoryChatSettings.enableWebTools}
+                onCheckedChange={(checked) =>
+                  setRepositoryChatSettings({ enableWebTools: checked })
+                }
+                className="mt-0.5"
+              />
+            </label>
+            <label
+              htmlFor="repository-chat-agent-loop"
+              className="flex cursor-pointer items-start justify-between gap-3 text-label text-foreground"
+            >
+              <span>
+                <span className="font-medium">
+                  {t('aIConfigPanel.tool-loop-mode-experimental')}
+                </span>
+                <span className="mt-0.5 block text-label-sm text-secondary">
+                  {t('aIConfigPanel.evidence-gathering-is-driven-by-native-function')}
+                </span>
+              </span>
+              <Switch
+                id="repository-chat-agent-loop"
+                checked={repositoryChatSettings.enableAgentToolLoop}
+                onCheckedChange={(checked) =>
+                  setRepositoryChatSettings({ enableAgentToolLoop: checked })
+                }
+                className="mt-0.5"
+              />
+            </label>
+            <label
+              htmlFor="repository-chat-fast-path"
+              className="flex cursor-pointer items-start justify-between gap-3 text-label text-foreground"
+            >
+              <span>
+                <span className="font-medium">{t('aIConfigPanel.readme-fast-path')}</span>
+                <span className="mt-0.5 block text-label-sm text-secondary">
+                  {t('aIConfigPanel.for-simple-usage-overview-or-deployment-questions-ans')}
+                </span>
+              </span>
+              <Switch
+                id="repository-chat-fast-path"
+                checked={repositoryChatSettings.fastPath}
+                onCheckedChange={(checked) => setRepositoryChatSettings({ fastPath: checked })}
+                className="mt-0.5"
+              />
+            </label>
+            <div>
+              <label
+                id="repository-chat-streaming-label"
+                className="mb-1.5 block text-label font-medium text-foreground"
+              >
+                {t('aIConfigPanel.streaming-answers')}
+              </label>
+              <Select
+                value={repositoryChatSettings.streamingMode}
+                onValueChange={(value) =>
+                  setRepositoryChatSettings({ streamingMode: value === 'off' ? 'off' : 'auto' })
+                }
+              >
+                <SelectTrigger aria-labelledby="repository-chat-streaming-label" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="auto">
+                    {t('aIConfigPanel.auto-falls-back-to-full-response-when-unsupporte')}
+                  </SelectItem>
+                  <SelectItem value="off">{t('aIConfigPanel.off')}</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="mt-1.5 text-label-sm text-secondary">
+                {t('aIConfigPanel.applies-to-the-final-answer-only-retrieval-still')}
+              </p>
+            </div>
+            <div>
+              <label
+                htmlFor="repository-chat-tool-limit"
+                className="mb-1.5 block text-label font-medium text-foreground"
+              >
+                {t('aIConfigPanel.maximum-tool-calls-per-turn')}
+              </label>
+              <Input
+                id="repository-chat-tool-limit"
+                type="number"
+                min={1}
+                max={48}
+                value={repositoryChatSettings.agentBudget.maxToolCalls}
+                onChange={(event) => {
+                  const parsed = Number(event.target.value);
+                  const maxToolCalls = Number.isFinite(parsed)
+                    ? Math.min(48, Math.max(1, Math.trunc(parsed)))
+                    : 20;
+                  setRepositoryChatSettings({
+                    maxToolsPerTurn: maxToolCalls,
+                    agentBudget: { ...repositoryChatSettings.agentBudget, maxToolCalls },
+                  });
+                }}
+              />
+              <p className="mt-1.5 text-label-sm text-secondary">
+                {t('aIConfigPanel.limits-all-read-only-tool-calls-to-prevent-unbou')}
+              </p>
+            </div>
+            <div>
+              <label
+                htmlFor="repository-chat-turn-limit"
+                className="mb-1.5 block text-label font-medium text-foreground"
+              >
+                {t('aIConfigPanel.maximum-evidence-rounds')}
+              </label>
+              <Input
+                id="repository-chat-turn-limit"
+                type="number"
+                min={1}
+                max={8}
+                value={repositoryChatSettings.agentBudget.maxTurns}
+                onChange={(event) => {
+                  const parsed = Number(event.target.value);
+                  const maxTurns = Number.isFinite(parsed)
+                    ? Math.min(8, Math.max(1, Math.trunc(parsed)))
+                    : 4;
+                  setRepositoryChatSettings({
+                    agentBudget: { ...repositoryChatSettings.agentBudget, maxTurns },
+                  });
+                }}
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="repository-chat-no-progress-limit"
+                className="mb-1.5 block text-label font-medium text-foreground"
+              >
+                {t('aIConfigPanel.maximum-consecutive-no-progress-rounds')}
+              </label>
+              <Input
+                id="repository-chat-no-progress-limit"
+                type="number"
+                min={1}
+                max={4}
+                value={repositoryChatSettings.agentBudget.maxNoProgressRounds}
+                onChange={(event) => {
+                  const parsed = Number(event.target.value);
+                  const maxNoProgressRounds = Number.isFinite(parsed)
+                    ? Math.min(4, Math.max(1, Math.trunc(parsed)))
+                    : 2;
+                  setRepositoryChatSettings({
+                    agentBudget: { ...repositoryChatSettings.agentBudget, maxNoProgressRounds },
+                  });
+                }}
+              />
+              <p className="mt-1.5 text-label-sm text-secondary">
+                {t('aIConfigPanel.stops-repeated-retrieval-after-consecutive-round')}
+              </p>
+            </div>
+            <div>
+              <label
+                htmlFor="repository-chat-read-limit"
+                className="mb-1.5 block text-label font-medium text-foreground"
+              >
+                {t('aIConfigPanel.maximum-files-read')}
+              </label>
+              <Input
+                id="repository-chat-read-limit"
+                type="number"
+                min={1}
+                max={16}
+                value={repositoryChatSettings.agentBudget.maxReadFiles}
+                onChange={(event) => {
+                  const parsed = Number(event.target.value);
+                  const maxReadFiles = Number.isFinite(parsed)
+                    ? Math.min(16, Math.max(1, Math.trunc(parsed)))
+                    : 6;
+                  setRepositoryChatSettings({
+                    agentBudget: {
+                      ...repositoryChatSettings.agentBudget,
+                      maxReadFiles,
+                      maxCodeReads: Math.min(
+                        repositoryChatSettings.agentBudget.maxCodeReads,
+                        maxReadFiles,
+                      ),
+                    },
+                  });
+                }}
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="repository-chat-code-read-limit"
+                className="mb-1.5 block text-label font-medium text-foreground"
+              >
+                {t('aIConfigPanel.maximum-code-files-read')}
+              </label>
+              <Input
+                id="repository-chat-code-read-limit"
+                type="number"
+                min={0}
+                max={12}
+                value={repositoryChatSettings.agentBudget.maxCodeReads}
+                onChange={(event) => {
+                  const parsed = Number(event.target.value);
+                  const maxCodeReads = Number.isFinite(parsed)
+                    ? Math.min(
+                        repositoryChatSettings.agentBudget.maxReadFiles,
+                        Math.min(12, Math.max(0, Math.trunc(parsed))),
+                      )
+                    : 3;
+                  setRepositoryChatSettings({
+                    agentBudget: { ...repositoryChatSettings.agentBudget, maxCodeReads },
+                  });
+                }}
+              />
+              <p className="mt-1.5 text-label-sm text-secondary">
+                {t('aIConfigPanel.code-is-read-only-when-documentation-evidence-is')}
+              </p>
+            </div>
+            <div>
+              <label
+                htmlFor="repository-chat-duration-limit"
+                className="mb-1.5 block text-label font-medium text-foreground"
+              >
+                {t('aIConfigPanel.maximum-execution-time-seconds')}
+              </label>
+              <Input
+                id="repository-chat-duration-limit"
+                type="number"
+                min={15}
+                max={300}
+                value={Math.round(repositoryChatSettings.agentBudget.maxDurationMs / 1000)}
+                onChange={(event) => {
+                  const parsed = Number(event.target.value);
+                  const maxDurationMs =
+                    (Number.isFinite(parsed)
+                      ? Math.min(300, Math.max(15, Math.trunc(parsed)))
+                      : 90) * 1000;
+                  setRepositoryChatSettings({
+                    agentBudget: { ...repositoryChatSettings.agentBudget, maxDurationMs },
+                  });
+                }}
+              />
+            </div>
+          </div>
+        </SettingsDisclosure>
       </SettingsSection>
 
       <SettingsSection title={t('aIConfigPanel.translation-engine')}>
@@ -1466,10 +1464,10 @@ Repository information:
             }
             description={t('aIConfigPanel.when-enabled-card-repository-description')}
           >
-            <Checkbox
+            <Switch
               id="auto-translate-repo-descriptions"
               checked={autoTranslateRepoDescription}
-              onCheckedChange={(checked) => setAutoTranslateRepoDescription(checked === true)}
+              onCheckedChange={setAutoTranslateRepoDescription}
             />
           </SettingsRow>
         </SettingsCard>
@@ -1493,12 +1491,12 @@ Repository information:
                 }
                 description={block.description}
               >
-                <Checkbox
+                <Switch
                   id={block.checkboxId}
                   aria-label={block.title}
                   checked={block.policy.enabled}
                   onCheckedChange={(checked) => {
-                    void block.onPolicyChange({ enabled: checked === true });
+                    void block.onPolicyChange({ enabled: checked });
                   }}
                 />
               </SettingsRow>

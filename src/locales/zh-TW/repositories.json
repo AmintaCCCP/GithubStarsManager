@@ -184,7 +184,11 @@
     "sync-scope-stars-only-hint": "拉取全部已加星標的儲存庫",
     "sync-scope-stars-and-lists-hint": "同時拉取 GitHub Lists 作為標籤與分類",
     "clear-search": "清除搜尋",
-    "no-matching-repositories-hint": "找不到符合的儲存庫，請嘗試調整搜尋詞或篩選條件。"
+    "no-matching-repositories-hint": "找不到符合的儲存庫，請嘗試調整搜尋詞或篩選條件。",
+    "paused-v1-v2": "已暫停 ({{v1}}/{{v2}})",
+    "analysis-paused": "已暫停",
+    "paused-at-item": "已暫停於 {{item}}",
+    "paused-progress-preserved-hint": "目前進度已保留，點擊「繼續」恢復分析"
   },
   "useBulkRepositoryActions": {
     "unstar-confirmation": "取消Star確認",
@@ -360,7 +364,10 @@
     "ai-search-active": "正在顯示 AI 智慧搜尋結果",
     "ai-search-tooltip": "使用 AI 智慧搜尋依語意和意圖比對儲存庫（Shift+Enter）",
     "ai-display-short": "AI",
-    "original-display-short": "原文"
+    "original-display-short": "原文",
+    "syncing": "正在同步…",
+    "syncing-page-progress": "正在同步 · 第 {{page}} 頁（{{fetched}} 個）",
+    "syncing-lists": "正在同步清單…"
   },
   "readmeModal": {
     "workspace-actions": "儲存庫操作",

@@ -5,7 +5,6 @@
   },
   "useBackendSettingsActions": {
     "invalid-backend-url-remote-backends-must-use-htt": "Dirección de backend no válida: el backend remoto requiere HTTPS, solo el host local puede usar HTTP",
-    "backend-connection-failed-please-check-the-serve": "La conexión de backend falló. Verifique si el estado del servidor o el secreto de API son correctos.",
     "backend-connection-successful": "¡La conexión de backend fue exitosa!",
     "backend-not-available": "El servidor no está disponible",
     "partial-sync-failure-v1-failed-v2-succeeded": "Error de sincronización parcial: {{v1}} falló, {{v2}} se realizó correctamente",
@@ -15,7 +14,10 @@
     "syncing-from-backend-will-overwrite-local-data-c": "La sincronización desde el backend sobrescribirá los datos locales. ¿Quieres continuar?",
     "synced-from-backend-repos-v1-releases-v2-ai-conf": "Sincronizado desde backend: Almacén {{v1}}, Versión {{v2}}, Configuración AI {{v3}}, Configuración WebDAV {{v4}}",
     "webdav-sync-conflict-warning": "La configuración WebDAV sincronizada entra en conflicto con la cuenta {{account}}. Usa un subdirectorio separado.",
-    "sync-and-overwrite": "Sincronizar y sobrescribir"
+    "sync-and-overwrite": "Sincronizar y sobrescribir",
+    "backend-unreachable": "No se pudo conectar con el servidor backend. Verifica la URL y el estado del servidor; se conservó tu configuración anterior.",
+    "api-secret-missing": "El servidor backend requiere un secreto de API. Introduce API_SECRET o la clave de data/.api-secret; se conservó tu secreto anterior.",
+    "api-secret-invalid": "Error al verificar el secreto de API. Comprueba API_SECRET o data/.api-secret en el servidor; se conservó tu secreto anterior."
   },
   "useBackupActions": {
     "please-configure-and-activate-webdav-service-fir": "Primero configure y active el servicio WebDAV.",
@@ -57,7 +59,9 @@
     "reset-token": "Restablecer token"
   },
   "useNetworkActions": {
-    "save-failed": "Error al guardar"
+    "save-failed": "Error al guardar",
+    "host-is-required": "El host es obligatorio",
+    "port-must-be-between-1-and-65535": "El puerto debe estar entre 1 y 65535"
   },
   "useStarSyncActions": {
     "not-connected-to-github-yet": "No has iniciado sesión en GitHub, conéctate primero",

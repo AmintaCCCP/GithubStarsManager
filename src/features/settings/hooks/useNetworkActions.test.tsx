@@ -95,4 +95,24 @@ describe('useNetworkActions', () => {
       expect.objectContaining({ secret: 'rpc-secret' }),
     );
   });
+
+  it('validates required host and port range 1-65535 for proxy and RPC without restricting local hosts', () => {
+    const { result } = renderHook(() => useNetworkActions());
+
+    expect(result.current.validateProxy()).toEqual({});
+    expect(result.current.validateRpc()).toEqual({});
+
+    act(() => {
+      result.current.setForm({ ...proxyConfig, host: '   ', port: 0 });
+      result.current.setRpcForm({ ...rpcDownloadConfig, host: '', port: 70000 });
+    });
+
+    const proxyErrors = result.current.validateProxy();
+    expect(proxyErrors.proxyHost).toBeTruthy();
+    expect(proxyErrors.proxyPort).toBeTruthy();
+
+    const rpcErrors = result.current.validateRpc();
+    expect(rpcErrors.rpcHost).toBeTruthy();
+    expect(rpcErrors.rpcPort).toBeTruthy();
+  });
 });

@@ -24,6 +24,7 @@ import {
   isAbortError as isUserAbortError,
   isGitHubRateLimitError,
   isGitHubTokenInvalidError,
+  useUserFacingError,
 } from '../../../utils/userFacingError';
 import { navigateToSettingsTab } from '../../../utils/settingsNavigation';
 import {
@@ -79,6 +80,7 @@ export const useForkTimelineActions = () => {
   const [lastRefreshTime, setLastRefreshTime] = useState<string | null>(null);
   const [expandedWorkflows, setExpandedWorkflows] = useState<Set<number>>(new Set());
   const [workflowsMap, setWorkflowsMap] = useState<Record<number, WorkflowDefinition[]>>({});
+  const [workflowErrors, setWorkflowErrors] = useState<Record<number, string>>({});
   const [loadingWorkflows, setLoadingWorkflows] = useState<Set<number>>(new Set());
   const workflowLoadInFlightRef = useRef<Map<number, AuthSessionGeneration>>(new Map());
   const refreshRequestRef = useRef<{
@@ -119,6 +121,7 @@ export const useForkTimelineActions = () => {
   const batchSyncInFlightIdRef = useRef<number | null>(null);
   const nextBatchSyncRunIdRef = useRef(0);
   const t = useT('common');
+  const formatUserFacingError = useUserFacingError();
   const activeForkOwner = selectedForkOwner || personalOwnerLogin;
 
   useEffect(() => {
@@ -146,6 +149,10 @@ export const useForkTimelineActions = () => {
     batchSyncInFlightIdRef.current = null;
     setSyncingForks(new Set());
     setRetryingForks(new Set());
+    setWorkflowsMap({});
+    setWorkflowErrors({});
+    setLoadingWorkflows(new Set());
+    workflowLoadInFlightRef.current.clear();
     setBatchSyncState(INITIAL_BATCH_SYNC_STATE);
     setIsBatchSyncOpen(false);
   }, [authSessionIdentity, isCurrentSession, setForkIsRefreshing]);
@@ -240,6 +247,12 @@ export const useForkTimelineActions = () => {
       )
         return;
       workflowLoadInFlightRef.current.set(forkId, requestSession);
+      setWorkflowErrors((previous) => {
+        if (!(forkId in previous)) return previous;
+        const next = { ...previous };
+        delete next[forkId];
+        return next;
+      });
       setLoadingWorkflows((previous) => new Set(previous).add(forkId));
       try {
         const [owner, repo] = fork.full_name.split('/');
@@ -252,6 +265,8 @@ export const useForkTimelineActions = () => {
       } catch (error) {
         if (!isCurrentSession(requestSession)) return;
         console.error('Failed to load workflows:', error);
+        const errorMessage = formatUserFacingError(error);
+        setWorkflowErrors((previous) => ({ ...previous, [forkId]: errorMessage }));
       } finally {
         const isLatestRequest =
           workflowLoadInFlightRef.current.get(forkId)?.generation === requestSession.generation;
@@ -265,7 +280,12 @@ export const useForkTimelineActions = () => {
         }
       }
     },
-    [captureSession, isCurrentSession],
+    [captureSession, formatUserFacingError, isCurrentSession],
+  );
+
+  const retryLoadWorkflows = useCallback(
+    (forkId: number) => loadWorkflows(forkId),
+    [loadWorkflows],
   );
 
   const loadForksForOwner = useCallback(
@@ -633,11 +653,11 @@ export const useForkTimelineActions = () => {
       else nextExpandedWorkflows.delete(forkId);
       setExpandedWorkflows(nextExpandedWorkflows);
 
-      if (isExpanding && !workflowsMap[forkId]) {
+      if (isExpanding && (!workflowsMap[forkId] || Boolean(workflowErrors[forkId]))) {
         void loadWorkflows(forkId);
       }
     },
-    [expandedWorkflows, workflowsMap, loadWorkflows],
+    [expandedWorkflows, workflowsMap, workflowErrors, loadWorkflows],
   );
 
   const handleSyncUpstream = useCallback(
@@ -1096,6 +1116,7 @@ export const useForkTimelineActions = () => {
     lastRefreshTime,
     expandedWorkflows,
     workflowsMap,
+    workflowErrors,
     loadingWorkflows,
     syncingForks,
     retryingForks,
@@ -1114,6 +1135,7 @@ export const useForkTimelineActions = () => {
     retryForkSyncCheck,
     handleForkOwnerChange,
     toggleWorkflows,
+    retryLoadWorkflows,
     handleSyncUpstream,
     confirmSyncUpstream,
     openBatchSync,

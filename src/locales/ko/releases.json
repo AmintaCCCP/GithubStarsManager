@@ -27,7 +27,9 @@
     "risk-active-workflows": "활성 워크플로",
     "risk-archived": "보관됨",
     "compare-changes": "GitHub에서 비교",
-    "retry-check": "다시 확인"
+    "retry-check": "다시 확인",
+    "workflows-load-failed": "워크플로를 불러오지 못했습니다",
+    "retry-workflows": "다시 시도"
   },
   "forkTimeline": {
     "personal-account": "개인 계정",
@@ -248,7 +250,13 @@
     "unsubscribe-source": "{{repo}} 구독 취소",
     "search-sources": "소스 검색",
     "search-source-repositories": "저장소 이름 검색…",
-    "no-matching-source-repositories": "일치하는 소스 저장소가 없습니다"
+    "no-matching-source-repositories": "일치하는 소스 저장소가 없습니다",
+    "mark-all-read-count": "모두 읽음 ({{count}})",
+    "mark-filtered-read": "필터된 항목 읽음 ({{count}})",
+    "mark-all-read-menu-item": "모두 읽음으로 표시 ({{count}})",
+    "mark-read-scope-menu": "일괄 읽음 추가 옵션",
+    "mark-filtered-read-hint": "현재 필터 결과에만 적용됩니다",
+    "mark-all-read-hint": "구독한 모든 저장소를 읽음 처리합니다"
   },
   "repositoryReleaseSheet": {
     "this-release-has-no-downloadable-assets": "이 릴리스에는 다운로드 가능한 자산이 없습니다.",
@@ -320,7 +328,15 @@
     "v1-is-not-in-any-release-source-confirming-will": "\"{{v1}}\"은(는) 현재 릴리스 소스에 없습니다. 확인 후에는 로컬에 캐시된 릴리스 레코드만 제거됩니다.",
     "v1-comes-from-multiple-release-sources-v2-confir": "\"{{v1}}\"은(는) 여러 릴리스 소스에서 동시에 제공됩니다: {{v2}}. 확인하면 이러한 소스에서도 구독이 취소됩니다.",
     "releases-updated_one": ", Release {{count}}개가 업데이트됨",
-    "releases-updated_other": ", Release {{count}}개가 업데이트됨"
+    "releases-updated_other": ", Release {{count}}개가 업데이트됨",
+    "filtered-marked-as-read_one": "필터된 릴리스 {{count}}개를 읽음으로 표시했습니다",
+    "filtered-marked-as-read_other": "필터된 릴리스 {{count}}개를 읽음으로 표시했습니다",
+    "all-marked-as-read-count_one": "읽지 않은 릴리스 {{count}}개를 모두 읽음으로 표시했습니다",
+    "all-marked-as-read-count_other": "읽지 않은 릴리스 {{count}}개를 모두 읽음으로 표시했습니다",
+    "undo": "실행 취소",
+    "undo-mark-read-success": "일괄 읽음 표시를 취소했습니다",
+    "undo-mark-read-failed": "일괄 읽음 표시 취소에 실패했습니다",
+    "failed-to-mark-filtered-as-read": "필터된 릴리스 읽음 처리에 실패했습니다"
   },
   "useWatchedSourcesSync": {
     "synced-v1-watch-repositories": "{{v1}} 감시 저장소가 동기화되었습니다.",

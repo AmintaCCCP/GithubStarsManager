@@ -105,9 +105,10 @@ const bootstrap = async (): Promise<void> => {
       }
     };
     scheduleIdlePrefetch(() => {
-      void ensureLanguageTierLoaded(activeInitialLanguage, 'deferred').catch((err) => {
+      const targetLanguage = useAppStore.getState().language || activeInitialLanguage;
+      void ensureLanguageTierLoaded(targetLanguage, 'deferred').catch((err) => {
         logger.warn('i18n', 'Idle deferred locale prefetch failed', {
-          initialLanguage: activeInitialLanguage,
+          targetLanguage,
           err,
         });
       });

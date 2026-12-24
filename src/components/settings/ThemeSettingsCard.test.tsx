@@ -410,4 +410,11 @@ describe('ThemeSettingsCard', () => {
     await user.click(screen.getByRole('button', { name: 'Background color' }));
     expect(await screen.findByRole('button', { name: 'Slate 50 (#f8fafc)' })).toBeInTheDocument();
   });
+
+  it('omits the duplicate Appearance section heading because the page header already shows it', () => {
+    render(<ThemeSettingsCard t={t} />);
+    expect(
+      screen.queryByRole('heading', { name: t('themeSettingsCard.appearance') }),
+    ).not.toBeInTheDocument();
+  });
 });

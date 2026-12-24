@@ -29,7 +29,9 @@
     "feed-type-json": "JSON フィード",
     "detected-as-rss": "RSS / Atom フィードとして自動判別されました",
     "detected-as-json": "JSON フィードとして自動判別されました",
-    "show-json-example": "JSON 形式の例"
+    "show-json-example": "JSON 形式の例",
+    "view-json-example": "JSON 形式の例を表示",
+    "hide-json-example": "JSON 形式の例を非表示"
   },
   "discoverySidebar": {
     "just-now": "ただ",

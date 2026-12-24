@@ -1,9 +1,9 @@
 import { useT } from '../i18n/useT';
 import { Button } from './ui/button';
-import { Input } from './ui/input';
+import { PasswordInput } from './ui/password-input';
 import { FormField } from './ui/form-field';
 import React, { useState, useEffect } from 'react';
-import { Cookie, Eye, EyeOff, KeyRound, PlugZap, X } from 'lucide-react';
+import { Cookie, KeyRound, PlugZap, X } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { Modal } from './Modal';
 import { SocialFollowListCard } from './SocialFollowListCard';
@@ -37,8 +37,6 @@ export const XTweetSettingsModal: React.FC<XTweetSettingsModalProps> = ({ isOpen
   const t = useT('plugins');
   const [authTokenInput, setAuthTokenInput] = useState('');
   const [ct0Input, setCt0Input] = useState('');
-  const [showAuthToken, setShowAuthToken] = useState(false);
-  const [showCt0, setShowCt0] = useState(false);
   const validation = useFormValidation<'authToken' | 'ct0'>();
   const { clearAllErrors } = validation;
 
@@ -176,66 +174,40 @@ export const XTweetSettingsModal: React.FC<XTweetSettingsModalProps> = ({ isOpen
           <div className="grid gap-2 sm:grid-cols-2">
             <FormField id="xtweet-auth-token" error={validation.errors.authToken}>
               {(fieldProps) => (
-                <div className="relative">
-                  <Input
-                    {...fieldProps}
-                    ref={validation.registerField('authToken')}
-                    type={showAuthToken ? 'text' : 'password'}
-                    aria-label={t('xTweetSettingsModal.auth-token')}
-                    value={authTokenInput}
-                    onChange={(event) => {
-                      validation.clearError('authToken');
-                      setAuthTokenInput(event.target.value);
-                    }}
-                    placeholder="auth_token"
-                    autoComplete="off"
-                    className="w-full pr-9 font-mono"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowAuthToken((prev) => !prev)}
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-grid size-control-sm place-items-center rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground transition-colors"
-                    aria-label={
-                      showAuthToken
-                        ? t('xTweetSettingsModal.hide-auth-token')
-                        : t('xTweetSettingsModal.show-auth-token')
-                    }
-                  >
-                    {showAuthToken ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-                  </button>
-                </div>
+                <PasswordInput
+                  {...fieldProps}
+                  ref={validation.registerField('authToken')}
+                  aria-label={t('xTweetSettingsModal.auth-token')}
+                  showLabel={t('xTweetSettingsModal.show-auth-token')}
+                  hideLabel={t('xTweetSettingsModal.hide-auth-token')}
+                  value={authTokenInput}
+                  onChange={(event) => {
+                    validation.clearError('authToken');
+                    setAuthTokenInput(event.target.value);
+                  }}
+                  placeholder="auth_token"
+                  autoComplete="off"
+                  className="font-mono"
+                />
               )}
             </FormField>
             <FormField id="xtweet-ct0" error={validation.errors.ct0}>
               {(fieldProps) => (
-                <div className="relative">
-                  <Input
-                    {...fieldProps}
-                    ref={validation.registerField('ct0')}
-                    type={showCt0 ? 'text' : 'password'}
-                    aria-label={t('xTweetSettingsModal.ct0')}
-                    value={ct0Input}
-                    onChange={(event) => {
-                      validation.clearError('ct0');
-                      setCt0Input(event.target.value);
-                    }}
-                    placeholder="ct0"
-                    autoComplete="off"
-                    className="w-full pr-9 font-mono"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowCt0((prev) => !prev)}
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-grid size-control-sm place-items-center rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground transition-colors"
-                    aria-label={
-                      showCt0
-                        ? t('xTweetSettingsModal.hide-ct0')
-                        : t('xTweetSettingsModal.show-ct0')
-                    }
-                  >
-                    {showCt0 ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-                  </button>
-                </div>
+                <PasswordInput
+                  {...fieldProps}
+                  ref={validation.registerField('ct0')}
+                  aria-label={t('xTweetSettingsModal.ct0')}
+                  showLabel={t('xTweetSettingsModal.show-ct0')}
+                  hideLabel={t('xTweetSettingsModal.hide-ct0')}
+                  value={ct0Input}
+                  onChange={(event) => {
+                    validation.clearError('ct0');
+                    setCt0Input(event.target.value);
+                  }}
+                  placeholder="ct0"
+                  autoComplete="off"
+                  className="font-mono"
+                />
               )}
             </FormField>
           </div>
