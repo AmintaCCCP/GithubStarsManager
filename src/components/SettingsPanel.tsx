@@ -51,7 +51,6 @@ import {
 } from '../hooks/useWebHashRouting';
 import {
   VALID_SETTINGS_TABS,
-  ADVANCED_SETTINGS_SECTIONS,
   resolveSettingsTabTarget,
   type ConsolidatedSettingsSectionId,
   type ResolvedSettingsTabTarget,
@@ -467,9 +466,6 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   const [subTabBySection, setSubTabBySection] = useState<
     Partial<Record<ConsolidatedSettingsSectionId, SettingsSubTabId>>
   >(() => (initialTarget.subTab ? { [initialTarget.section]: initialTarget.subTab } : {}));
-  const [isAdvancedExpanded, setIsAdvancedExpanded] = useState<boolean>(() =>
-    ADVANCED_SETTINGS_SECTIONS.has(initialTarget.section),
-  );
   const [dataSubSection, setDataSubSection] = useState<DataManagementSubSection | undefined>(
     undefined,
   );
@@ -797,9 +793,6 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
 
       const performNavigate = () => {
         setActiveSection(nextSection);
-        if (ADVANCED_SETTINGS_SECTIONS.has(nextSection)) {
-          setIsAdvancedExpanded(true);
-        }
         if (validSubTab) {
           setSubTabBySection((prev) => ({ ...prev, [nextSection]: validSubTab }));
         }
@@ -998,89 +991,61 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
 
   const renderSidebarRows = () =>
     filteredSidebarGroups.length > 0 ? (
-      filteredSidebarGroups.map((group) => {
-        const isAdvancedGroup = group.id === 'advanced';
-        const isExpanded = !isAdvancedGroup || isAdvancedExpanded || Boolean(matchedSectionIds);
-        return (
-          <div key={group.id} className="app-side-section">
-            {isAdvancedGroup ? (
-              <button
-                type="button"
-                aria-expanded={isExpanded}
-                aria-controls="settings-advanced-group-list"
-                onClick={() => setIsAdvancedExpanded((prev) => !prev)}
-                className="app-section-label app-side-group-label flex w-full items-center justify-between gap-2 rounded-sm px-2 py-1 text-left text-label-sm font-medium text-tertiary transition-colors hover:bg-fill-hover hover:text-foreground select-none"
-              >
-                <span>{group.label}</span>
-                <ChevronDown
-                  aria-hidden="true"
+      filteredSidebarGroups.map((group) => (
+        <div key={group.id} className="app-side-section">
+          <p
+            className="app-section-label app-side-group-label text-label-sm font-medium text-tertiary select-none"
+            aria-hidden="true"
+          >
+            {group.label}
+          </p>
+          <div className="app-side-list">
+            {group.items.map((section) => {
+              const isActive = resolvedActiveSection === section.id;
+              return (
+                <button
+                  key={section.id}
+                  type="button"
+                  onClick={() => handleSelectSection(section.id)}
+                  role="tab"
+                  id={`settings-tab-${section.id}`}
+                  aria-selected={isActive}
+                  aria-controls={`settings-tabpanel-${section.id}`}
                   className={cn(
-                    'size-3.5 shrink-0 transition-transform duration-150',
-                    isExpanded && 'rotate-180',
+                    'app-side-item flex h-row-sidebar min-h-row-sidebar w-full items-center justify-between gap-2 rounded-sm px-2 text-left text-label select-none -outline-offset-2 transition-[background-color,color] duration-micro ease-out-subtle hover:duration-instant',
+                    isActive
+                      ? 'bg-fill-selected font-medium text-foreground'
+                      : 'font-normal text-secondary hover:bg-fill-hover hover:text-foreground',
                   )}
-                />
-              </button>
-            ) : (
-              <p
-                className="app-section-label app-side-group-label text-label-sm font-medium text-tertiary select-none"
-                aria-hidden="true"
-              >
-                {group.label}
-              </p>
-            )}
-            {isExpanded && (
-              <div
-                id={isAdvancedGroup ? 'settings-advanced-group-list' : undefined}
-                className="app-side-list"
-              >
-                {group.items.map((section) => {
-                  const isActive = resolvedActiveSection === section.id;
-                  return (
-                    <button
-                      key={section.id}
-                      type="button"
-                      onClick={() => handleSelectSection(section.id)}
-                      role="tab"
-                      id={`settings-tab-${section.id}`}
-                      aria-selected={isActive}
-                      aria-controls={`settings-tabpanel-${section.id}`}
+                >
+                  <span className="app-side-item-label min-w-0 flex-1">
+                    <span
                       className={cn(
-                        'app-side-item flex h-row-sidebar min-h-row-sidebar w-full items-center justify-between gap-2 rounded-sm px-2 text-left text-label select-none -outline-offset-2 transition-[background-color,color] duration-micro ease-out-subtle hover:duration-instant',
-                        isActive
-                          ? 'bg-fill-selected font-medium text-foreground'
-                          : 'font-normal text-secondary hover:bg-fill-hover hover:text-foreground',
+                        'flex size-4 shrink-0 items-center justify-center [&_svg]:size-4',
+                        isActive ? 'text-foreground' : 'text-tertiary',
                       )}
                     >
-                      <span className="app-side-item-label min-w-0 flex-1">
-                        <span
-                          className={cn(
-                            'flex size-4 shrink-0 items-center justify-center [&_svg]:size-4',
-                            isActive ? 'text-foreground' : 'text-tertiary',
-                          )}
-                        >
-                          {section.icon}
-                        </span>
-                        <span className="truncate">{section.label}</span>
-                      </span>
-                      {section.badge != null && (
-                        <span
-                          aria-label={`${section.label}: ${section.badge}`}
-                          className={cn(
-                            'app-side-count ml-auto shrink-0 text-label-sm tabular-nums',
-                            isActive ? 'font-medium text-foreground' : 'font-normal text-tertiary',
-                          )}
-                        >
-                          {section.badge > 99 ? '99+' : section.badge}
-                        </span>
+                      {section.icon}
+                    </span>
+                    <span className="truncate">{section.label}</span>
+                  </span>
+                  {section.badge != null && (
+                    <span
+                      aria-label={`${section.label}: ${section.badge}`}
+                      className={cn(
+                        'app-side-count ml-auto shrink-0 text-label-sm tabular-nums',
+                        isActive ? 'font-medium text-foreground' : 'font-normal text-tertiary',
                       )}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+                    >
+                      {section.badge > 99 ? '99+' : section.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
-        );
-      })
+        </div>
+      ))
     ) : (
       <p className="px-3 py-4 text-label-sm text-tertiary">
         {t('settingsPanel.no-search-results')}
