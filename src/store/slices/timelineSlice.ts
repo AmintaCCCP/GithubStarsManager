@@ -1,4 +1,4 @@
-import type { CustomReleaseRepository, Repository } from '../../types';
+import type { CustomReleaseRepository, Release, Repository } from '../../types';
 import { logger } from '../../services/logger';
 import {
   CUSTOM_RELEASE_SOURCE_ID,
@@ -9,6 +9,137 @@ import {
 import type { AppStoreSlice } from '../types';
 import { shouldPreserveExisting } from '../helpers/accountWorkspace';
 import { areRepositoryRecordsEqual } from '../helpers/repositoryRecords';
+
+export interface ReleaseReadSnapshotItem {
+  id: number;
+  wasInReadReleases: boolean;
+  is_read: boolean | undefined;
+  updated_asset_ids: number[] | undefined;
+}
+
+export interface ReleaseReadStateSlice {
+  releases: Release[];
+  readReleases: Set<number>;
+}
+
+/**
+ * Captures the exact pre-mutation read state for a specific set of release IDs,
+ * including `readReleases` membership, `is_read`, and cloned `updated_asset_ids`.
+ */
+export const captureReleaseReadSnapshot = (
+  state: ReleaseReadStateSlice,
+  releaseIds: Iterable<number>,
+): ReleaseReadSnapshotItem[] => {
+  const idSet = new Set(releaseIds);
+  if (idSet.size === 0) return [];
+
+  const releaseById = new Map(state.releases.map((release) => [release.id, release]));
+  const snapshot: ReleaseReadSnapshotItem[] = [];
+
+  for (const id of idSet) {
+    const release = releaseById.get(id);
+    snapshot.push({
+      id,
+      wasInReadReleases: state.readReleases.has(id),
+      is_read: release?.is_read,
+      updated_asset_ids: release?.updated_asset_ids ? [...release.updated_asset_ids] : undefined,
+    });
+  }
+
+  return snapshot;
+};
+
+/**
+ * Marks only the specified release IDs as read, updating `readReleases`,
+ * `is_read: true`, and clearing `updated_asset_ids` on affected releases.
+ */
+export const applyMarkReleasesAsReadByIds = (
+  state: ReleaseReadStateSlice,
+  releaseIds: Iterable<number>,
+): ReleaseReadStateSlice => {
+  const idSet = new Set(releaseIds);
+  if (idSet.size === 0) {
+    return { readReleases: state.readReleases, releases: state.releases };
+  }
+
+  let readReleasesChanged = false;
+  const nextReadReleases = new Set(state.readReleases);
+  for (const id of idSet) {
+    if (!nextReadReleases.has(id)) {
+      nextReadReleases.add(id);
+      readReleasesChanged = true;
+    }
+  }
+
+  let releasesChanged = false;
+  const nextReleases = state.releases.map((release) => {
+    if (!idSet.has(release.id)) return release;
+    const hasBadges = !!release.updated_asset_ids && release.updated_asset_ids.length > 0;
+    if (release.is_read === true && !hasBadges) return release;
+    releasesChanged = true;
+    return {
+      ...release,
+      is_read: true,
+      ...(hasBadges ? { updated_asset_ids: [] } : {}),
+    };
+  });
+
+  return {
+    readReleases: readReleasesChanged ? nextReadReleases : state.readReleases,
+    releases: releasesChanged ? nextReleases : state.releases,
+  };
+};
+
+/**
+ * Restores `readReleases`, `is_read`, and `updated_asset_ids` for the releases
+ * recorded in a pre-mutation snapshot without disturbing unrelated releases.
+ */
+export const applyRestoreReleasesReadSnapshot = (
+  state: ReleaseReadStateSlice,
+  snapshot: ReleaseReadSnapshotItem[],
+): ReleaseReadStateSlice => {
+  if (snapshot.length === 0) {
+    return { readReleases: state.readReleases, releases: state.releases };
+  }
+
+  const snapshotById = new Map(snapshot.map((item) => [item.id, item]));
+  const nextReadReleases = new Set(state.readReleases);
+  let readReleasesChanged = false;
+
+  for (const item of snapshot) {
+    if (item.wasInReadReleases) {
+      if (!nextReadReleases.has(item.id)) {
+        nextReadReleases.add(item.id);
+        readReleasesChanged = true;
+      }
+    } else if (nextReadReleases.has(item.id)) {
+      nextReadReleases.delete(item.id);
+      readReleasesChanged = true;
+    }
+  }
+
+  let releasesChanged = false;
+  const nextReleases = state.releases.map((release) => {
+    const item = snapshotById.get(release.id);
+    if (!item) return release;
+    releasesChanged = true;
+    const restored: Release = {
+      ...release,
+      is_read: item.is_read,
+    };
+    if (item.updated_asset_ids !== undefined) {
+      restored.updated_asset_ids = [...item.updated_asset_ids];
+    } else {
+      delete restored.updated_asset_ids;
+    }
+    return restored;
+  });
+
+  return {
+    readReleases: readReleasesChanged ? nextReadReleases : state.readReleases,
+    releases: releasesChanged ? nextReleases : state.releases,
+  };
+};
 
 const patchRepoSubscriptionInList = (
   list: Repository[],
@@ -376,22 +507,12 @@ export const createTimelineSlice: AppStoreSlice<
     }));
   },
   markAllReleasesAsRead: () =>
-    set((state) => {
-      const allReleaseIds = new Set(state.releases.map((r) => r.id));
-      // "全部已读"视为用户已看过所有更新：一并清除资产级"资产已更新"标识，
-      // 并同步记录上的 is_read=true，避免后续 autoSync 整表推送时用陈旧的
-      // is_read:false 覆盖后端 mark-all-read 已置为已读的状态。
-      const releases = state.releases.map((release) => {
-        const hasBadges = !!release.updated_asset_ids && release.updated_asset_ids.length > 0;
-        if (release.is_read === true && !hasBadges) return release;
-        return {
-          ...release,
-          is_read: true,
-          ...(hasBadges ? { updated_asset_ids: [] } : {}),
-        };
-      });
-      return { readReleases: allReleaseIds, releases };
-    }),
+    set((state) =>
+      applyMarkReleasesAsReadByIds(
+        state,
+        state.releases.map((r) => r.id),
+      ),
+    ),
 
   // Fork actions
   markForkAsRead: (forkId) =>

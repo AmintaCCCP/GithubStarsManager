@@ -3,6 +3,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useAppStore } from '../../../store/useAppStore';
 import { selectReleaseTimelineState } from '../../../store/selectors';
+import {
+  applyMarkReleasesAsReadByIds,
+  applyRestoreReleasesReadSnapshot,
+  captureReleaseReadSnapshot,
+} from '../../../store/slices/timelineSlice';
 import { createGitHubApiService } from '../../../services/githubApiFactory';
 import type { LocalReleaseSnapshot } from '../../../services/githubApi';
 import { forceSyncToBackend } from '../../../services/autoSync';
@@ -367,6 +372,13 @@ export interface UseReleaseTimelineActionsOptions {
   isActive?: boolean;
 }
 
+export interface MarkReleasesReadOptions {
+  scope?: 'all' | 'filtered';
+  releaseIds?: number[];
+}
+
+const MARK_READ_UNDO_TOAST_DURATION_MS = 8000;
+
 /**
  * Keeps ReleaseTimeline presentation-only by owning remote refresh, optimistic
  * unsubscribe with rollback, and backend read-state synchronization.
@@ -390,6 +402,14 @@ export const useReleaseTimelineActions = ({
   const [isMarkingAllRead, setIsMarkingAllRead] = useState(false);
   const t = useT('releases');
   const refreshControllerRef = useRef<AbortController | null>(null);
+  const batchReadRevisionRef = useRef(0);
+  const authSessionIdentity = useAppStore(
+    (storeState) => `${storeState.githubToken ?? ''}\u0000${accountIdKey(storeState.user) ?? ''}`,
+  );
+
+  useEffect(() => {
+    batchReadRevisionRef.current += 1;
+  }, [authSessionIdentity]);
 
   useEffect(
     () => () => {
@@ -604,20 +624,119 @@ export const useReleaseTimelineActions = ({
     }
   }, [state, toast, t]);
 
-  const handleMarkAllRead = useCallback(async () => {
-    const readReleasesBeforeUpdate = new Set(useAppStore.getState().readReleases);
-    setIsMarkingAllRead(true);
-    try {
-      state.markAllReleasesAsRead();
-      await backend.markAllReleasesAsRead();
-      toast(t('useReleaseTimelineActions.all-marked-as-read'), 'success');
-    } catch {
-      useAppStore.setState({ readReleases: readReleasesBeforeUpdate });
-      toast(t('useReleaseTimelineActions.failed-to-mark-all-as-read'), 'error');
-    } finally {
-      setIsMarkingAllRead(false);
-    }
-  }, [state, t, toast]);
+  const handleMarkAllRead = useCallback(
+    async (options: MarkReleasesReadOptions = {}) => {
+      const scope = options.scope ?? 'all';
+      const stateBefore = useAppStore.getState();
+      const originAccountId = accountIdKey(stateBefore.user);
+
+      const affectedIds =
+        scope === 'filtered'
+          ? Array.from(new Set(options.releaseIds ?? []))
+          : stateBefore.releases
+              .filter(
+                (release) =>
+                  !stateBefore.readReleases.has(release.id) ||
+                  release.is_read !== true ||
+                  (release.updated_asset_ids?.length ?? 0) > 0,
+              )
+              .map((release) => release.id);
+
+      if (scope === 'filtered' && affectedIds.length === 0) {
+        return;
+      }
+
+      const snapshot = captureReleaseReadSnapshot(stateBefore, affectedIds);
+      const unreadCountMarked = snapshot.filter((item) => !item.wasInReadReleases).length;
+      const revision = ++batchReadRevisionRef.current;
+
+      setIsMarkingAllRead(true);
+      try {
+        if (affectedIds.length > 0) {
+          useAppStore.setState((current) => applyMarkReleasesAsReadByIds(current, affectedIds));
+        }
+        if (scope === 'filtered') {
+          await backend.updateReleasesReadStatus(affectedIds.map((id) => ({ id, is_read: true })));
+        } else {
+          await backend.markAllReleasesAsRead();
+        }
+
+        if (batchReadRevisionRef.current !== revision) {
+          return;
+        }
+        if (accountIdKey(useAppStore.getState().user) !== originAccountId) {
+          return;
+        }
+
+        const unreadRestoredIds = snapshot
+          .filter((item) => !item.wasInReadReleases)
+          .map((item) => item.id);
+
+        const handleUndo = async () => {
+          if (batchReadRevisionRef.current !== revision) {
+            return;
+          }
+          if (accountIdKey(useAppStore.getState().user) !== originAccountId) {
+            return;
+          }
+          // Invalidate immediately so rapid double-clicks cannot trigger undo twice.
+          batchReadRevisionRef.current += 1;
+
+          useAppStore.setState((current) => applyRestoreReleasesReadSnapshot(current, snapshot));
+          try {
+            if (unreadRestoredIds.length > 0) {
+              await backend.updateReleasesReadStatus(
+                unreadRestoredIds.map((id) => ({ id, is_read: false })),
+              );
+            }
+            if (accountIdKey(useAppStore.getState().user) === originAccountId) {
+              toast(t('useReleaseTimelineActions.undo-mark-read-success'), 'info');
+            }
+          } catch {
+            if (accountIdKey(useAppStore.getState().user) === originAccountId) {
+              useAppStore.setState((current) => applyMarkReleasesAsReadByIds(current, affectedIds));
+              toast(t('useReleaseTimelineActions.undo-mark-read-failed'), 'error');
+            }
+          }
+        };
+
+        const displayCount = unreadCountMarked > 0 ? unreadCountMarked : affectedIds.length;
+        const successMessage =
+          scope === 'filtered'
+            ? t('useReleaseTimelineActions.filtered-marked-as-read', { count: displayCount })
+            : displayCount > 0
+              ? t('useReleaseTimelineActions.all-marked-as-read-count', { count: displayCount })
+              : t('useReleaseTimelineActions.all-marked-as-read');
+
+        toast(successMessage, 'success', {
+          duration: MARK_READ_UNDO_TOAST_DURATION_MS,
+          ...(snapshot.length > 0
+            ? {
+                action: {
+                  label: t('useReleaseTimelineActions.undo'),
+                  onClick: () => {
+                    void handleUndo();
+                  },
+                },
+              }
+            : {}),
+        });
+      } catch {
+        if (accountIdKey(useAppStore.getState().user) === originAccountId) {
+          useAppStore.setState((current) => applyRestoreReleasesReadSnapshot(current, snapshot));
+        }
+        toast(
+          scope === 'filtered'
+            ? t('useReleaseTimelineActions.failed-to-mark-filtered-as-read')
+            : t('useReleaseTimelineActions.failed-to-mark-all-as-read'),
+          'error',
+        );
+      } finally {
+        setIsMarkingAllRead(false);
+      }
+    },
+    [t, toast],
+  );
 
   const {
     updateRepository,

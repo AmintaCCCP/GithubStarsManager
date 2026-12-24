@@ -1657,3 +1657,183 @@ describe('ForkTimeline loading skeletons and sync guards', () => {
     expect(storeState.readForks.size).toBe(1);
   });
 });
+
+describe('ForkTimeline workflow error recovery vs empty state', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    storeState = createStoreState();
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
+    Object.assign(mockUseAppStore, {
+      getState: vi.fn(() => storeState),
+      setState: vi.fn((updater: unknown) => {
+        if (typeof updater === 'function') {
+          Object.assign(
+            storeState,
+            (updater as (state: typeof storeState) => Partial<typeof storeState>)(storeState),
+          );
+        } else if (updater && typeof updater === 'object') {
+          Object.assign(storeState, updater);
+        }
+      }),
+    });
+  });
+
+  it('renders empty state when repository genuinely has no workflows', async () => {
+    const user = userEvent.setup();
+    const getRepositoryWorkflows = vi.fn().mockResolvedValue([]);
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockResolvedValue([]),
+        getUserForks: vi.fn().mockResolvedValue([personalFork]),
+        getOrganizationForks: vi.fn().mockResolvedValue([]),
+        getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+        checkForkSyncNeeded: vi.fn().mockResolvedValue(makeSyncResult('identical')),
+        getBranches: vi.fn().mockResolvedValue(['main']),
+        syncFork: vi.fn(),
+        getRepositoryWorkflows,
+      } as unknown as GitHubApiService;
+    });
+
+    render(<ForkTimeline />);
+    await user.click(screen.getByRole('button', { name: '显示工作流' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('暂无工作流')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('工作流加载失败')).not.toBeInTheDocument();
+  });
+
+  it('renders inline error with retry button on workflow load failure and recovers on retry', async () => {
+    const user = userEvent.setup();
+    const getRepositoryWorkflows = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('GitHub API rate limit exceeded'))
+      .mockResolvedValueOnce([
+        {
+          id: 901,
+          name: 'CI Pipeline',
+          path: '.github/workflows/ci.yml',
+          state: 'active',
+          created_at: '2026-01-01T00:00:00Z',
+          updated_at: '2026-01-02T00:00:00Z',
+          url: 'https://api.github.com/repos/tamina/personal-fork/actions/workflows/901',
+          html_url: 'https://github.com/tamina/personal-fork/actions/workflows/ci.yml',
+        },
+      ]);
+
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockResolvedValue([]),
+        getUserForks: vi.fn().mockResolvedValue([personalFork]),
+        getOrganizationForks: vi.fn().mockResolvedValue([]),
+        getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+        checkForkSyncNeeded: vi.fn().mockResolvedValue(makeSyncResult('identical')),
+        getBranches: vi.fn().mockResolvedValue(['main']),
+        syncFork: vi.fn(),
+        getRepositoryWorkflows,
+      } as unknown as GitHubApiService;
+    });
+
+    render(<ForkTimeline />);
+    await user.click(screen.getByRole('button', { name: '显示工作流' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+      expect(screen.getByText('工作流加载失败')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('暂无工作流')).not.toBeInTheDocument();
+
+    const retryButton = screen.getByRole('button', { name: '重试' });
+    storeState.markForkAsRead.mockClear();
+    await user.click(retryButton);
+
+    // Retry button stops propagation so clicking it does not bubble to card onClick.
+    expect(storeState.markForkAsRead).not.toHaveBeenCalled();
+
+    await waitFor(() => {
+      expect(screen.getByText('CI Pipeline')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('工作流加载失败')).not.toBeInTheDocument();
+    expect(getRepositoryWorkflows).toHaveBeenCalledTimes(2);
+  });
+
+  it('retries loading workflows automatically when collapsing and re-expanding an errored card', async () => {
+    const user = userEvent.setup();
+    const getRepositoryWorkflows = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce([
+        {
+          id: 902,
+          name: 'Release Build',
+          path: '.github/workflows/release.yml',
+          state: 'active',
+          created_at: '2026-01-01T00:00:00Z',
+          updated_at: '2026-01-02T00:00:00Z',
+          url: 'https://api.github.com/repos/tamina/personal-fork/actions/workflows/902',
+          html_url: 'https://github.com/tamina/personal-fork/actions/workflows/release.yml',
+        },
+      ]);
+
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockResolvedValue([]),
+        getUserForks: vi.fn().mockResolvedValue([personalFork]),
+        getOrganizationForks: vi.fn().mockResolvedValue([]),
+        getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+        checkForkSyncNeeded: vi.fn().mockResolvedValue(makeSyncResult('identical')),
+        getBranches: vi.fn().mockResolvedValue(['main']),
+        syncFork: vi.fn(),
+        getRepositoryWorkflows,
+      } as unknown as GitHubApiService;
+    });
+
+    render(<ForkTimeline />);
+    await user.click(screen.getByRole('button', { name: '显示工作流' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('工作流加载失败')).toBeInTheDocument();
+    });
+
+    // Collapse then re-expand: should retry because failed result was not cached as []
+    await user.click(screen.getByRole('button', { name: '隐藏工作流' }));
+    await user.click(screen.getByRole('button', { name: '显示工作流' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Release Build')).toBeInTheDocument();
+    });
+    expect(getRepositoryWorkflows).toHaveBeenCalledTimes(2);
+  });
+
+  it('clears workflowsMap and workflowErrors when authSessionIdentity changes', async () => {
+    const getRepositoryWorkflows = vi.fn().mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    MockGitHubApiService.mockImplementation(function () {
+      return {
+        getUserOrganizations: vi.fn().mockResolvedValue([]),
+        getUserForks: vi.fn().mockResolvedValue([personalFork]),
+        getOrganizationForks: vi.fn().mockResolvedValue([]),
+        getCurrentUser: vi.fn().mockResolvedValue(storeState.user),
+        checkForkSyncNeeded: vi.fn().mockResolvedValue(makeSyncResult('identical')),
+        getBranches: vi.fn().mockResolvedValue(['main']),
+        syncFork: vi.fn(),
+        getRepositoryWorkflows,
+      } as unknown as GitHubApiService;
+    });
+
+    const { result, rerender } = renderHook(() => useForkTimelineActions());
+    await act(async () => {
+      await result.current.retryLoadWorkflows(personalFork.id);
+    });
+    expect(result.current.workflowErrors[personalFork.id]).toBeTruthy();
+
+    // Switch auth session token
+    storeState = createStoreState({ githubToken: 'next-token' });
+    rerender();
+
+    await waitFor(() => {
+      expect(result.current.workflowErrors).toEqual({});
+      expect(result.current.workflowsMap).toEqual({});
+    });
+  });
+});
