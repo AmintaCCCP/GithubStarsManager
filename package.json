@@ -17,6 +17,9 @@
     "check:plugin-registry": "node scripts/check-plugin-registry.cjs",
     "check:pr-release-files": "node scripts/check-pr-release-files.cjs",
     "lint": "eslint . --max-warnings=0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "prepare": "husky",
     "typecheck": "tsc -b --noEmit",
     "preview": "vite preview",
     "test": "vitest",
@@ -92,18 +95,22 @@
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-react-refresh": "^0.5.8",
     "fake-indexeddb": "^6.2.9",
     "github-markdown-css": "^5.9.0",
     "globals": "^17.15.0",
     "highlight.js": "^11.13.0",
+    "husky": "^9.1.7",
     "i18next": "^27.2.16",
     "jsdom": "^31.3.0",
     "katex": "^0.19.1",
+    "lint-staged": "^17.7.1",
     "lucide-react": "^1.94.0",
     "mermaid": "^13.0.0",
     "postcss": "^8.5.35",
+    "prettier": "^3.10.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",
@@ -134,5 +141,14 @@
     "minimatch": "^11.0.8",
     "tar": "^7.5.24",
     "postcss-selector-parser": "^7.2.1"
+  },
+  "lint-staged": {
+    "*.{ts,tsx}": [
+      "prettier --write",
+      "eslint --no-warn-ignored --max-warnings=0"
+    ],
+    "*.{js,jsx,mjs,cjs,json,css,md,yml,yaml}": [
+      "prettier --write"
+    ]
   }
 }

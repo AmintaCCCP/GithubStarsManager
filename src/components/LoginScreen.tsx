@@ -442,7 +442,11 @@ export const LoginScreen: React.FC = () => {
       <div className="relative m-auto w-full max-w-[450px] pt-10 sm:pt-0">
         <div className="mb-4 text-center">
           <div className="mx-auto mb-2.5 flex size-11 items-center justify-center overflow-hidden rounded-lg bg-paper shadow-elev-0">
-            <img src="./icon.png" alt="GitHub Stars Manager" className="h-full w-full object-cover" />
+            <img
+              src="./icon.png"
+              alt="GitHub Stars Manager" // i18n-allow-literal
+              className="h-full w-full object-cover"
+            />
           </div>
           <h1 className="mb-0.5 text-title font-semibold text-foreground">GitHub Stars Manager</h1> {/* i18n-allow-literal */}
           <p className="text-label text-secondary">{t('loginScreen.ai-powered-repository-management')}</p>

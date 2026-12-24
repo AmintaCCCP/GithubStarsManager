@@ -1,0 +1,16 @@
+{
+  "semi": true,
+  "singleQuote": true,
+  "tabWidth": 2,
+  "trailingComma": "all",
+  "printWidth": 100,
+  "endOfLine": "lf",
+  "overrides": [
+    {
+      "files": [".github/dependabot.yml"],
+      "options": {
+        "singleQuote": false
+      }
+    }
+  ]
+}

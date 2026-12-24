@@ -802,6 +802,7 @@ const X_BROWSER_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKi
 // x.com 公共 Web 客户端 Bearer（public-by-design）：随 x.com 前端 JS 分发给
 // 所有访客、浏览器请求 x.com 一律携带的公开常量，非用户凭据、无特权访问，
 // GitGuardian 的通用高熵检测对它属误报。
+// prettier-ignore
 const X_BEARER_TOKEN = 'AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA';
 const X_GUEST_ACTIVATE_URL = 'https://api.x.com/1.1/guest/activate.json';
 /** guest token 进程内缓存：激活端点有频控，跨请求复用；403/401 时强制刷新 */
