@@ -36,6 +36,7 @@ import { useAIConfigStatus } from '../hooks/useAIConfigStatus';
 import { AISetupIndicatorDot, AISetupPopover } from './AISetupPopover';
 import { effectiveReleaseTime, shouldShowAssetsUpdatedIndicator } from '../utils/releaseAssets';
 import { Button } from './ui/button';
+import { CardPrimaryTrigger } from './ui/card';
 import { Badge } from './ui/badge';
 import { ReleasePluginRecommendations } from './ReleasePluginRecommendations';
 import type { InstallablePlatform } from '../types/installableAsset';
@@ -81,6 +82,7 @@ interface ReleaseCardProps {
   /** Keyed by URL because card-local link order can differ from the filter input order. */
   assetBadges?: Map<string, 'recommended' | 'emulated' | 'unverified'>;
   currentPlatform?: InstallablePlatform;
+  headingLevel?: 'h2' | 'h3';
   isUnread: boolean;
   isAssetsExpanded: boolean;
   isReleaseNotesExpanded: boolean;
@@ -150,6 +152,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
     allDownloadLinks,
     assetBadges,
     currentPlatform,
+    headingLevel = 'h2',
     isUnread,
     isAssetsExpanded,
     isReleaseNotesExpanded,
@@ -270,16 +273,17 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
       [isSummaryExpanded, summary, generateSummary, release],
     );
 
+    const HeadingTag = headingLevel;
+
     return (
       <div
-        onClick={() => onMarkAsRead(release.id)}
-        className={`release-card ui-card transition-[color,background-color,border-color,box-shadow] duration-micro ease-out-subtle hover:duration-instant cursor-pointer ${
+        className={`release-card ui-card transition-[color,background-color,border-color,box-shadow] duration-micro ease-out-subtle hover:duration-instant ${
           isAnyExpanded ? 'is-expanded bg-raised! hover:bg-raised!' : ''
         }`}
       >
         {/* 头部区域 - 仅显示元信息，不可点击展开 */}
         <div
-          className={`px-3.5 py-3 sm:px-4 ${
+          className={`relative px-3.5 py-3 sm:px-4 ${
             isAnyExpanded
               ? 'transition-[background-color] duration-micro ease-out-subtle hover:bg-fill-hover hover:duration-instant'
               : ''
@@ -295,9 +299,21 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
               </div>
               <div className="min-w-0 flex-1 ml-2.5">
                 <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                  <h4 className="font-semibold text-foreground text-label-lg truncate">
-                    {release.repository.name}
-                  </h4>
+                  <HeadingTag
+                    className={`font-semibold text-foreground text-label-lg min-w-0 ${isUnread ? '' : 'truncate'}`}
+                  >
+                    {isUnread ? (
+                      <CardPrimaryTrigger
+                        onClick={() => onMarkAsRead(release.id)}
+                        aria-label={`${release.repository.name}, ${t('common:cardActions.mark-as-read')}`}
+                        className="max-w-full truncate"
+                      >
+                        <span className="truncate">{release.repository.name}</span>
+                      </CardPrimaryTrigger>
+                    ) : (
+                      release.repository.name
+                    )}
+                  </HeadingTag>
                   {/* 超长 tag（如含完整 SHA 的 tag）截断为省略号，避免把右侧时间列挤出或覆盖。
                       title 在触摸设备/键盘上不可达，超长 tag 故渲染为按钮：
                       点击或回车展开显示完整 tag（换行、不破坏布局），再次操作收起 */}
@@ -305,7 +321,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                     <button
                       type="button"
                       onClick={handleToggleTag}
-                      className={`linear-card-tag px-1.5 py-0.5 text-label-sm font-medium tabular-nums shrink-0 cursor-pointer text-left ${
+                      className={`linear-card-tag relative z-10 px-1.5 py-0.5 text-label-sm font-medium tabular-nums shrink-0 cursor-pointer text-left ${
                         isTagExpanded
                           ? 'max-w-full whitespace-normal break-all'
                           : 'max-w-[min(200px,100%)] truncate'
@@ -362,7 +378,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                 )}
               </div>
               {/* 固定宽度需容纳英文五控件（Assets/Notes/Summary+2图标，约340px），否则换行按钮会溢出头部 */}
-              <div className="app-row-actions flex items-center justify-end shrink-0 md:w-[344px] md:min-w-[344px]">
+              <div className="app-row-actions relative z-10 flex items-center justify-end shrink-0 md:w-[344px] md:min-w-[344px]">
                 {downloadLinks.length > 0 && (
                   <Button
                     onClick={(e) => {
@@ -374,9 +390,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                     title={
                       isAssetsExpanded ? t('releaseCard.hide-assets') : t('releaseCard.show-assets')
                     }
-                    aria-label={
-                      isAssetsExpanded ? t('releaseCard.hide-assets') : t('releaseCard.show-assets')
-                    }
+                    aria-label={`${t('releaseCard.assets')} (${isAssetsExpanded ? t('releaseCard.hide-assets') : t('releaseCard.show-assets')})`}
                     aria-expanded={isAssetsExpanded}
                   >
                     {isAssetsExpanded ? (
@@ -406,11 +420,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                         ? t('releaseCard.hide-changelog')
                         : t('releaseCard.show-changelog')
                     }
-                    aria-label={
-                      isReleaseNotesExpanded
-                        ? t('releaseCard.hide-changelog')
-                        : t('releaseCard.show-changelog')
-                    }
+                    aria-label={`${t('releaseCard.notes')} (${isReleaseNotesExpanded ? t('releaseCard.hide-changelog') : t('releaseCard.show-changelog')})`}
                     aria-expanded={isReleaseNotesExpanded}
                   >
                     <BookOpen className="size-3.5" />
@@ -432,7 +442,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                         variant="ghost"
                         className="app-row-action app-row-action--label whitespace-nowrap"
                         title={t('releaseCard.ai-summary-of-this-update')}
-                        aria-label={t('releaseCard.ai-summary-of-this-update')}
+                        aria-label={`${t('releaseCard.summary')} (${t('releaseCard.ai-summary-of-this-update')})`}
                       >
                         <Sparkles className="size-3.5" />
                         <span className="text-label-sm font-medium">
@@ -454,13 +464,13 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                             ? t('releaseCard.retry-ai-summary')
                             : t('releaseCard.ai-summary-of-this-update')
                       }
-                      aria-label={
+                      aria-label={`${t('releaseCard.summary')} (${
                         isSummaryExpanded
                           ? t('releaseCard.hide-ai-summary')
                           : summary.status === 'error'
                             ? t('releaseCard.retry-ai-summary')
                             : t('releaseCard.ai-summary-of-this-update')
-                      }
+                      })`}
                       aria-expanded={isSummaryExpanded}
                     >
                       {summary.status === 'loading' ? (
@@ -511,7 +521,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
 
         {/* 可展开内容区域 */}
         <div
-          className="grid transition-[grid-template-rows] duration-300 ease-in-out"
+          className="relative z-10 grid transition-[grid-template-rows] duration-300 ease-in-out"
           style={{
             gridTemplateRows:
               isAssetsExpanded || isReleaseNotesExpanded || isSummaryExpanded ? '1fr' : '0fr',

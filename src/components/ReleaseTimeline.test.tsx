@@ -311,7 +311,7 @@ describe('ReleaseTimeline unread snapshot', () => {
     const itemTexts = await screen.findAllByText('owner/repo');
     expect(itemTexts.length).toBeGreaterThan(0);
 
-    await user.click(screen.getByRole('button', { name: '显示下载资产' }));
+    await user.click(screen.getByRole('button', { name: '资产 (显示下载资产)' }));
 
     await waitFor(() => {
       expect(storeState.markReleaseAsRead).toHaveBeenCalledWith(101);
@@ -423,7 +423,7 @@ describe('ReleaseTimeline asset filter matching', () => {
     activateFilter();
 
     render(<ReleaseTimeline />);
-    const assetToggles = await screen.findAllByRole('button', { name: '显示下载资产' });
+    const assetToggles = await screen.findAllByRole('button', { name: '资产 (显示下载资产)' });
     await user.click(assetToggles[0]);
 
     expect(await screen.findByText('app-portable.zip')).toBeInTheDocument();
@@ -454,7 +454,7 @@ describe('ReleaseTimeline asset filter matching', () => {
     activateFilter({ id: 'f1', name: 'macOS', keywords: ['macos', 'arm64'] });
 
     render(<ReleaseTimeline />);
-    const assetToggles = await screen.findAllByRole('button', { name: '显示下载资产' });
+    const assetToggles = await screen.findAllByRole('button', { name: '资产 (显示下载资产)' });
     await user.click(assetToggles[0]);
 
     // 只保留名称含 macos 或 arm64 的那一项
@@ -483,7 +483,7 @@ describe('ReleaseTimeline asset filter matching', () => {
     });
 
     render(<ReleaseTimeline />);
-    const assetToggles = await screen.findAllByRole('button', { name: '显示下载资产' });
+    const assetToggles = await screen.findAllByRole('button', { name: '资产 (显示下载资产)' });
     await user.click(assetToggles[0]);
 
     expect(await screen.findByText('beta-1.0.zip')).toBeInTheDocument();
@@ -960,7 +960,7 @@ describe('ReleaseTimeline current-system built-in filter', () => {
       'true',
     );
 
-    await user.click(await screen.findByRole('button', { name: '显示下载资产' }));
+    await user.click(await screen.findByRole('button', { name: '资产 (显示下载资产)' }));
     expect(await screen.findByText('App-arm64.dmg')).toBeInTheDocument();
     expect(screen.queryByText('App-setup.exe')).not.toBeInTheDocument();
     expect(screen.queryByText('App-x86_64.AppImage')).not.toBeInTheDocument();
@@ -983,7 +983,7 @@ describe('ReleaseTimeline current-system built-in filter', () => {
 
     render(<ReleaseTimeline />);
     await expectMainText('owner/alpha');
-    await user.click(await screen.findByRole('button', { name: '显示下载资产' }));
+    await user.click(await screen.findByRole('button', { name: '资产 (显示下载资产)' }));
     expect(await screen.findByText('App-arm64.dmg')).toBeInTheDocument();
     expect(await screen.findByText('App-setup.exe')).toBeInTheDocument();
   });
@@ -1981,7 +1981,7 @@ describe('ReleaseTimeline collapsed-group unmounting and memoized ReleaseCard st
 
     // Toggle assets on the first card
     releaseCardRenderCounts.reset();
-    const assetButtons = screen.getAllByRole('button', { name: '显示下载资产' });
+    const assetButtons = screen.getAllByRole('button', { name: '资产 (显示下载资产)' });
     fireEvent.click(assetButtons[0]);
 
     expect(releaseCardRenderCounts.byReleaseId.get(items[0].rel.id)).toBe(1);
@@ -1991,7 +1991,7 @@ describe('ReleaseTimeline collapsed-group unmounting and memoized ReleaseCard st
 
     // Toggle release notes on the second card
     releaseCardRenderCounts.reset();
-    const noteButtons = screen.getAllByRole('button', { name: '显示更新日志' });
+    const noteButtons = screen.getAllByRole('button', { name: '日志 (显示更新日志)' });
     fireEvent.click(noteButtons[1]);
 
     expect(releaseCardRenderCounts.byReleaseId.get(items[1].rel.id)).toBe(1);
@@ -2017,7 +2017,7 @@ describe('ReleaseTimeline collapsed-group unmounting and memoized ReleaseCard st
     expect(releaseCardRenderCounts.byReleaseId.size).toBe(2);
 
     releaseCardRenderCounts.reset();
-    const assetButtons = screen.getAllByRole('button', { name: '显示下载资产' });
+    const assetButtons = screen.getAllByRole('button', { name: '资产 (显示下载资产)' });
     fireEvent.click(assetButtons[0]);
 
     expect(releaseCardRenderCounts.byReleaseId.get(items[0].rel.id)).toBe(1);
@@ -2062,7 +2062,7 @@ describe('ReleaseTimeline collapsed-group unmounting and memoized ReleaseCard st
 
     const { container, rerender } = render(<ReleaseTimeline />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'AI 总结本次更新' }));
+    fireEvent.click(screen.getByRole('button', { name: '总结 (AI 总结本次更新)' }));
     await waitFor(() => expect(analyzeReleaseSummary).toHaveBeenCalledTimes(1));
     const signal = analyzeReleaseSummary.mock.calls[0][2] as AbortSignal;
     expect(signal.aborted).toBe(false);
@@ -2076,7 +2076,7 @@ describe('ReleaseTimeline collapsed-group unmounting and memoized ReleaseCard st
     // Re-expanding before the request finishes restores the loading state (still disabled).
     storeState.releaseExpandedRepositories = new Set([repo.id]);
     rerender(<ReleaseTimeline />);
-    expect(screen.getByRole('button', { name: 'AI 总结本次更新' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '总结 (AI 总结本次更新)' })).toBeDisabled();
 
     await act(async () => {
       resolveSummary('折叠期间完成的总结');

@@ -32,7 +32,8 @@ vi.mock('../features/discovery/hooks/useDiscoveryRepoActions', () => ({
 }));
 
 vi.mock('./ReadmeModal', () => ({
-  ReadmeModal: () => null,
+  ReadmeModal: ({ isOpen }: { isOpen?: boolean }) =>
+    isOpen ? <div data-testid="readme-modal" /> : null,
 }));
 
 const makeRepo = (overrides: Partial<DiscoveryRepo> = {}): DiscoveryRepo => ({
@@ -292,6 +293,25 @@ describe('SubscriptionRepoCard star/unstar archived guard', () => {
       </KeepAliveViewActiveContext>,
     );
     expect(screen.queryByText('整理新收藏')).not.toBeInTheDocument();
+  });
+
+  it('opens ReadmeModal via keyboard Enter and Space on CardPrimaryTrigger without opening from sibling actions', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <DialogProvider>
+        <TooltipProvider>
+          <SubscriptionRepoCard repo={makeRepo({ archived: false })} />
+        </TooltipProvider>
+      </DialogProvider>,
+    );
+
+    const primaryButton = screen.getByRole('button', { name: 'owner/repo-sub' });
+    expect(screen.queryByTestId('readme-modal')).not.toBeInTheDocument();
+
+    primaryButton.focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByTestId('readme-modal')).toBeInTheDocument();
   });
 });
 

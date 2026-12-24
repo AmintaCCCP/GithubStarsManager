@@ -34,6 +34,7 @@ import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from './ui/pop
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
+import { CardPrimaryTrigger } from './ui/card';
 import { Avatar } from './ui/avatar';
 import type { AppLanguage } from '../i18n/languages';
 
@@ -494,10 +495,9 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.m
     return (
       <>
         <div
-          onClick={handleCardClick}
           data-grace-retained={isGraceRetained ? 'true' : undefined}
           data-grace-exiting={isGraceExiting ? 'true' : undefined}
-          className={`app-list-row app-discovery-card ui-card transition-[color,background-color,border-color,box-shadow] duration-micro ease-out-subtle hover:duration-instant cursor-pointer ${
+          className={`app-list-row app-discovery-card ui-card relative transition-[color,background-color,border-color,box-shadow] duration-micro ease-out-subtle hover:duration-instant ${
             isGraceRetained ? 'border-accent-solid/40! ring-1 ring-accent-solid/20' : ''
           } ${isGraceExiting ? 'discovery-card-grace-exiting' : ''}`}
           style={{ userSelect: 'none' }}
@@ -527,9 +527,12 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.m
                       className="size-5 rounded-sm"
                     />
                   )}
-                  <span className="font-semibold text-label-lg text-foreground truncate">
-                    {cardTitle}
-                  </span>
+                  <CardPrimaryTrigger
+                    onClick={handleCardClick}
+                    className="font-semibold text-label-lg text-foreground truncate"
+                  >
+                    <span className="truncate">{cardTitle}</span>
+                  </CardPrimaryTrigger>
                   {isGraceRetained && !isGraceExiting && (
                     <span className="shrink-0 rounded-full border border-(--accent-tint-strong) bg-accent-tint px-2 py-0.5 text-caption font-medium text-accent-text">
                       {tDiscovery('discoveryView.grace-retained-badge')}
@@ -538,7 +541,7 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.m
                 </div>
 
                 {/* Action buttons */}
-                <div className="app-row-actions flex items-center shrink-0">
+                <div className="app-row-actions relative z-10 flex items-center shrink-0">
                   {/* AI Analyze button */}
                   {(() => {
                     const analyzeLabel =
@@ -769,7 +772,7 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.m
                         <button
                           type="button"
                           onClick={(event) => event.stopPropagation()}
-                          className="relative mb-2.5 block w-full cursor-text text-left"
+                          className="relative z-10 mb-2.5 block w-full cursor-text text-left"
                         >
                           <span className="block text-label text-secondary line-clamp-2 rounded-xs px-1 -mx-1 hover:bg-fill-hover transition-[background-color] duration-micro ease-out-subtle hover:duration-instant">
                             {displayDescription}
@@ -811,7 +814,7 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.m
                         <button
                           type="button"
                           onClick={(event) => event.stopPropagation()}
-                          className="relative mb-2.5 flex w-full cursor-text items-start gap-1.5 text-left"
+                          className="relative z-10 mb-2.5 flex w-full cursor-text items-start gap-1.5 text-left"
                         >
                           <Bot
                             className="mt-0.5 size-3.5 shrink-0 text-tertiary"
@@ -892,7 +895,7 @@ export const SubscriptionRepoCard: React.FC<SubscriptionRepoCardProps> = React.m
                   <span className="text-label-sm text-tertiary">
                     {t('subscriptionRepoCard.platforms')}
                   </span>
-                  <div className="flex items-center gap-1.5">
+                  <div className="relative z-10 flex items-center gap-1.5">
                     {repo.ai_platforms.slice(0, 5).map((platform) => (
                       <Tooltip key={platform}>
                         <TooltipTrigger asChild>

@@ -19,6 +19,7 @@ import {
 import type { ForkRepo, ForkSyncCheckResult, WorkflowDefinition } from '../types';
 import { formatDistanceToNow } from 'date-fns';
 import { Button } from './ui/button';
+import { CardPrimaryTrigger } from './ui/card';
 import { Badge } from './ui/badge';
 
 interface ForkCardProps {
@@ -110,13 +111,12 @@ const ForkCard: React.FC<ForkCardProps> = memo(
 
     return (
       <div
-        onClick={onMarkAsRead}
-        className={`fork-card ui-card cursor-pointer transition-[background-color,box-shadow] duration-micro ease-out-subtle hover:duration-instant ${
+        className={`fork-card ui-card transition-[background-color,box-shadow] duration-micro ease-out-subtle hover:duration-instant ${
           isWorkflowsExpanded ? 'bg-raised shadow-elev-1' : ''
         }`}
       >
         {/* Header */}
-        <div className="px-3.5 py-3 sm:px-4">
+        <div className="relative px-3.5 py-3 sm:px-4">
           <div className="flex items-stretch justify-between gap-3">
             <div className="flex items-center min-w-0 flex-1">
               <span className="app-unread-marker-slot" aria-hidden="true">
@@ -127,7 +127,19 @@ const ForkCard: React.FC<ForkCardProps> = memo(
               </div>
               <div className="min-w-0 flex-1 ml-2.5">
                 <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                  <h4 className="app-list-row-title truncate">{fork.name}</h4>
+                  <h2 className={`app-list-row-title min-w-0 ${isUnread ? '' : 'truncate'}`}>
+                    {isUnread ? (
+                      <CardPrimaryTrigger
+                        onClick={onMarkAsRead}
+                        aria-label={`${fork.name}, ${t('common:cardActions.mark-as-read')}`}
+                        className="max-w-full truncate"
+                      >
+                        <span className="truncate">{fork.name}</span>
+                      </CardPrimaryTrigger>
+                    ) : (
+                      fork.name
+                    )}
+                  </h2>
                   {fork.language && (
                     <span className="app-list-row-tag shrink-0">{fork.language}</span>
                   )}
@@ -173,7 +185,7 @@ const ForkCard: React.FC<ForkCardProps> = memo(
                           href={parentUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-accent-text hover:underline font-mono truncate"
+                          className="relative z-10 text-accent-text hover:underline font-mono truncate"
                           onClick={(e) => {
                             e.stopPropagation();
                             onMarkAsRead();
@@ -193,7 +205,7 @@ const ForkCard: React.FC<ForkCardProps> = memo(
                       href={syncResult.compareUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-accent-text hover:underline shrink-0"
+                      className="relative z-10 inline-flex items-center gap-1 text-accent-text hover:underline shrink-0"
                       onClick={(e) => {
                         e.stopPropagation();
                         onMarkAsRead();
@@ -240,7 +252,7 @@ const ForkCard: React.FC<ForkCardProps> = memo(
                   </div>
                 )}
               </div>
-              <div className="app-row-actions flex items-center shrink-0">
+              <div className="app-row-actions relative z-10 flex items-center shrink-0">
                 {status === 'check_failed' && onRetryCheck && (
                   <Button
                     variant="ghost"
@@ -340,7 +352,7 @@ const ForkCard: React.FC<ForkCardProps> = memo(
 
         {/* Expandable Workflows section */}
         <div
-          className="grid transition-[grid-template-rows] duration-300 ease-in-out"
+          className="relative z-10 grid transition-[grid-template-rows] duration-300 ease-in-out"
           style={{ gridTemplateRows: isWorkflowsExpanded ? '1fr' : '0fr' }}
         >
           <div className="overflow-hidden min-h-0">

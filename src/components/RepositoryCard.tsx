@@ -3,7 +3,7 @@ import { getRepositoryDocsUrl } from '../i18n/externalLinks';
 import { ensureDeferredTierLoaded } from '../i18n';
 import { useT, type TranslateFn } from '../i18n/useT';
 import type { AppLanguage } from '../i18n/languages';
-import React, { Suspense, useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import React, { Suspense, useId, useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { getPlatformDisplayName, getPlatformIcon } from './platformMeta';
 import { useRepositoryPlatforms } from '../hooks/useRepositoryPlatforms';
@@ -935,7 +935,9 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
   const [isActionsMenuOpen, setIsActionsMenuOpen] = useState(false);
   const pluginActionRunsRef = useRef(new Map<string, PluginActionRun>());
   const [runningPluginActionIds, setRunningPluginActionIds] = useState<Set<string>>(new Set());
-  const cardRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLElement>(null);
+  const primaryActionRef = useRef<HTMLButtonElement>(null);
+  const headingId = useId();
   const menuDismissedByPointerDownRef = useRef(false);
   const releaseSheetOutsideDismissedAtRef = useRef<number | null>(null);
   const editModalOutsideDismissedAtRef = useRef<number | null>(null);
@@ -957,7 +959,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
       suppressReadmeFocusRestoreRef.current = false;
       return;
     }
-    cardRef.current?.focus();
+    primaryActionRef.current?.focus();
   }, []);
 
   useEffect(
@@ -1233,12 +1235,12 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
 
   const dragStartPosRef = useRef<{ x: number; y: number } | null>(null);
   const isDraggingRef = useRef(false);
-  const dragHandleRef = useRef<HTMLDivElement>(null);
+  const dragHandleRef = useRef<HTMLButtonElement>(null);
   const touchStartPosRef = useRef<{ x: number; y: number } | null>(null);
   const isTouchDraggingRef = useRef(false);
   const touchSuppressTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const handleDragStart = (event: React.DragEvent<HTMLDivElement>) => {
+  const handleDragStart = (event: React.DragEvent<HTMLElement>) => {
     event.dataTransfer.setData('application/x-gsm-repository-id', String(repository.id));
     event.dataTransfer.effectAllowed = 'move';
 
@@ -1349,7 +1351,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
 
   // 使用 useCallback 优化事件处理函数
   const handleCardClick = useCallback(
-    (event: React.MouseEvent<HTMLDivElement>) => {
+    (event: React.MouseEvent<HTMLElement>) => {
       // 点击目标是链接/按钮等交互元素时永不拦截：链接导航与按钮动作必须保留
       // 默认行为；时间窗防误触（弹窗关闭防抖/拖拽标志）只应作用于卡片空白区域。
       // 交互元素检查必须先于所有拦截分支，否则弹窗关闭防抖或拖拽标志一旦
@@ -1429,7 +1431,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
 
   // 处理鼠标按下事件，阻止焦点变化导致页面滚动
   const handleMouseDown = useCallback(
-    (event: React.MouseEvent<HTMLDivElement>) => {
+    (event: React.MouseEvent<HTMLElement>) => {
       // 在选择模式下，阻止默认行为以防止焦点变化
       if (selectionMode && onSelect) {
         event.preventDefault();
@@ -1438,29 +1440,8 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
     [selectionMode, onSelect],
   );
 
-  // 处理键盘事件，使卡片可键盘操作
-  // 当编辑模态框或README模态框打开时，禁用卡片键盘事件
+  // 当编辑模态框或README模态框打开时，禁用主标题按钮
   const isModalOpen = editModalOpen || readmeModalOpen || releaseSheetOpen;
-
-  const handleCardKeyDown = useCallback(
-    (event: React.KeyboardEvent<HTMLDivElement>) => {
-      // 仅由卡片自身获得焦点时处理，避免拦截三点菜单等后代控件的原生键盘行为。
-      if (event.target !== event.currentTarget) return;
-
-      // 如果任何模态框打开，不处理键盘事件
-      if (isModalOpen) return;
-
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        if (selectionMode && onSelect) {
-          onSelect(repository.id);
-        } else {
-          setReadmeModalOpen(true);
-        }
-      }
-    },
-    [selectionMode, onSelect, repository.id, isModalOpen],
-  );
 
   // 使用 useMemo 缓存卡片类名，避免重复计算
   const cardClassName = useMemo(() => {
@@ -1529,8 +1510,9 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
   };
 
   return (
-    <div
+    <article
       ref={cardRef}
+      aria-labelledby={headingId}
       className={cardClassName}
       onClick={handleCardClick}
       onPointerDown={() => {
@@ -1539,16 +1521,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
         }
       }}
       onMouseDown={handleMouseDown}
-      onKeyDown={handleCardKeyDown}
-      tabIndex={isModalOpen ? -1 : 0}
-      role="button"
-      aria-label={
-        showDescription
-          ? `${repository.full_name} - ${repository.description || 'No description'}`
-          : repository.full_name
-      }
       data-selection-mode={selectionMode}
-      aria-disabled={isModalOpen}
     >
       {/* Header - Repository Info */}
       <div className="app-repository-card-header flex items-start gap-2.5">
@@ -1559,9 +1532,26 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
           className="size-7 rounded-sm shadow-elev-0"
         />
         <div className="app-repository-card-identity min-w-0 flex-1">
-          <h3 className="text-label-lg font-medium text-foreground truncate">
-            {highlightSearchTerm(repository.name, searchQuery)}
-          </h3>
+          <h2 id={headingId} className="text-label-lg font-medium text-foreground">
+            <button
+              ref={primaryActionRef}
+              type="button"
+              tabIndex={isModalOpen ? -1 : 0}
+              aria-pressed={selectionMode ? isSelected : undefined}
+              onClick={(event) => {
+                event.stopPropagation();
+                if (isModalOpen) return;
+                if (selectionMode && onSelect) {
+                  onSelect(repository.id);
+                } else {
+                  setReadmeModalOpen(true);
+                }
+              }}
+              className="block w-full truncate rounded-xs text-left font-inherit text-inherit focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-raised"
+            >
+              {highlightSearchTerm(repository.name, searchQuery)}
+            </button>
+          </h2>
           <p className="app-repository-card-owner font-mono text-label-sm text-tertiary truncate">
             {repository.owner.login}
           </p>
@@ -1642,51 +1632,51 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
 
         {viewMode === 'grid' && !selectionMode && (
           <div className="hidden lg:block relative shrink-0 -mt-0.5 opacity-0 transition-opacity duration-micro group-hover:opacity-100 group-focus-within:opacity-100">
-            <div
-              ref={dragHandleRef}
-              draggable
-              onDragStart={handleDragStart}
-              onDragEnd={handleDragEnd}
-              onMouseDown={handleDragHandleMouseDown}
-              onClick={(e) => {
-                handleDragHandleClick(e);
-                // 显示弱气泡提示
-                setShowDragHint(true);
-                if (dragHintTimeoutRef.current) {
-                  clearTimeout(dragHintTimeoutRef.current);
-                }
-                dragHintTimeoutRef.current = setTimeout(() => {
-                  setShowDragHint(false);
-                }, 2000);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  // 键盘等价的分类操作：打开编辑弹窗完成分类，
-                  // 而不是仅显示拖拽提示气泡（拖拽本身无键盘等价物）。
-                  setEditModalOpen(true);
-                }
-              }}
-              onTouchStart={handleTouchStart}
-              onTouchMove={handleTouchMove}
-              onTouchEnd={handleTouchEnd}
-              tabIndex={0}
-              role="button"
-              aria-label={t('repositoryCard.edit-repository-category')}
-              className="inline-grid size-control-sm place-items-center rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground cursor-grab active:cursor-grabbing touch-manipulation"
-            >
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span className="inline-grid size-full place-items-center">
-                    <GripVertical className="size-3.5" />
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent side="top">
-                  {t('repositoryCard.drag-me-to-sidebar-to-categorize')}
-                </TooltipContent>
-              </Tooltip>
-            </div>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  ref={dragHandleRef}
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  draggable
+                  onDragStart={handleDragStart}
+                  onDragEnd={handleDragEnd}
+                  onMouseDown={handleDragHandleMouseDown}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleDragHandleClick(e);
+                    // 显示弱气泡提示
+                    setShowDragHint(true);
+                    if (dragHintTimeoutRef.current) {
+                      clearTimeout(dragHintTimeoutRef.current);
+                    }
+                    dragHintTimeoutRef.current = setTimeout(() => {
+                      setShowDragHint(false);
+                    }, 2000);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      // 键盘等价的分类操作：打开编辑弹窗完成分类，
+                      // 而不是仅显示拖拽提示气泡（拖拽本身无键盘等价物）。
+                      setEditModalOpen(true);
+                    }
+                  }}
+                  onTouchStart={handleTouchStart}
+                  onTouchMove={handleTouchMove}
+                  onTouchEnd={handleTouchEnd}
+                  aria-label={t('repositoryCard.edit-repository-category')}
+                  className="size-control-sm rounded-sm text-tertiary hover:bg-fill-hover hover:text-foreground cursor-grab active:cursor-grabbing touch-manipulation"
+                >
+                  <GripVertical className="size-3.5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="top">
+                {t('repositoryCard.drag-me-to-sidebar-to-categorize')}
+              </TooltipContent>
+            </Tooltip>
             {/* 弱气泡提示 */}
             {showDragHint && (
               <div className="popover-styled motion-popover absolute top-full right-0 z-50 mt-1.5 whitespace-nowrap px-2.5 py-1.5 text-label-sm text-foreground">
@@ -2086,7 +2076,7 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
           </ErrorBoundary>,
           document.body,
         )}
-    </div>
+    </article>
   );
 };
 

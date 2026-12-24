@@ -19,6 +19,7 @@ import { useDialog } from '../hooks/useDialog';
 import { safeWriteText } from '../utils/clipboardUtils';
 import { getGistFileCount, getGistPrimaryLanguage, getGistTitle } from '../utils/gistUtils';
 import { Button } from './ui/button';
+import { CardPrimaryTrigger } from './ui/card';
 import { AISetupIndicatorDot, AISetupPopover } from './AISetupPopover';
 import type { AIConfigStatus } from '../utils/configGuards';
 
@@ -107,10 +108,14 @@ const GistCardComponent: React.FC<GistCardProps> = ({
   };
 
   return (
-    <article onClick={() => onOpen(gist)} className="app-list-row ui-card group cursor-pointer">
+    <article className="app-list-row ui-card group relative">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
-          <h3 className="app-list-row-title truncate">{title}</h3>
+          <h3 className="app-list-row-title min-w-0">
+            <CardPrimaryTrigger onClick={() => onOpen(gist)} className="block w-full truncate">
+              {title}
+            </CardPrimaryTrigger>
+          </h3>
           <div className="mt-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-label-sm text-tertiary tabular-nums">
             <span className="inline-flex items-center gap-1.5">
               <User className="size-3.5 shrink-0" />
@@ -135,7 +140,7 @@ const GistCardComponent: React.FC<GistCardProps> = ({
           </div>
         </div>
 
-        <div className="app-row-actions flex shrink-0 items-center">
+        <div className="app-row-actions relative z-10 flex shrink-0 items-center">
           {aiConfigStatus && !aiConfigStatus.isConfigured ? (
             <AISetupPopover reason={aiConfigStatus.reason} stopPropagation>
               <Button
@@ -158,6 +163,7 @@ const GistCardComponent: React.FC<GistCardProps> = ({
               disabled={isAnalyzing}
               className="app-row-action"
               title={t('gistCard.ai-analyze')}
+              aria-label={t('gistCard.ai-analyze')}
             >
               {isAnalyzing ? (
                 <LoaderCircle className="size-3.5 animate-spin" />
@@ -172,6 +178,7 @@ const GistCardComponent: React.FC<GistCardProps> = ({
             onClick={handleCopyLink}
             className="app-row-action"
             title={t('gistCard.copy-link')}
+            aria-label={t('gistCard.copy-link')}
           >
             <Copy className="size-3.5" />
           </Button>
@@ -182,6 +189,7 @@ const GistCardComponent: React.FC<GistCardProps> = ({
             onClick={(event) => event.stopPropagation()}
             className="app-row-action"
             title={t('gistCard.open-link')}
+            aria-label={t('gistCard.open-link')}
           >
             <ExternalLink className="size-3.5" />
           </a>
@@ -193,6 +201,7 @@ const GistCardComponent: React.FC<GistCardProps> = ({
               disabled={isMutating}
               className="app-row-action text-warning"
               title={t('gistCard.unstar')}
+              aria-label={t('gistCard.unstar')}
             >
               <StarOff className="size-3.5" />
             </Button>
@@ -208,6 +217,7 @@ const GistCardComponent: React.FC<GistCardProps> = ({
                 }}
                 className="app-row-action"
                 title={t('gistCard.edit')}
+                aria-label={t('gistCard.edit')}
               >
                 <PenLine className="size-3.5" />
               </Button>
@@ -218,6 +228,7 @@ const GistCardComponent: React.FC<GistCardProps> = ({
                 disabled={isMutating}
                 className="app-row-action text-destructive"
                 title={t('gistCard.delete')}
+                aria-label={t('gistCard.delete')}
               >
                 <Trash2 className="size-3.5" />
               </Button>

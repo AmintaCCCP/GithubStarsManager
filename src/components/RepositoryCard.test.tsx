@@ -1396,7 +1396,7 @@ describe('RepositoryCard rapid touch drags (CodeRabbit round 2)', () => {
     // 关闭的字段不渲染：仓库没有语言/许可证可断言文案，这里断言描述与标签消失
     expect(screen.queryByText('Repository description')).not.toBeInTheDocument();
     expect(screen.queryByText('TypeScript')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'owner/example-repository' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'example-repository' })).toBeInTheDocument();
     // 仍然开着的字段照常显示
     expect(screen.getByText('128')).toBeInTheDocument();
   });
@@ -1740,5 +1740,66 @@ describe('RepositoryCard isRepoCustomized short-circuiting', () => {
       aiSpy.mockRestore();
       defaultSpy.mockRestore();
     }
+  });
+});
+
+describe('RepositoryCard accessible article landmark and native title button', () => {
+  it('renders an article labelled by an h2 containing a native title button without nested interactive wrappers', () => {
+    const { container } = renderRepositoryCard('grid');
+    const article = container.firstElementChild as HTMLElement;
+
+    expect(article.tagName).toBe('ARTICLE');
+    expect(article).not.toHaveAttribute('role', 'button');
+    expect(article).not.toHaveAttribute('tabindex');
+    expect(article).toHaveAttribute('aria-labelledby');
+
+    const heading = screen.getByRole('heading', { level: 2, name: 'example-repository' });
+    expect(heading.id).toBe(article.getAttribute('aria-labelledby'));
+
+    const titleButton = screen.getByRole('button', { name: 'example-repository' });
+    expect(titleButton.tagName).toBe('BUTTON');
+    expect(heading).toContainElement(titleButton);
+    expect(titleButton.querySelector('button, a, [role="button"]')).toBeNull();
+  });
+
+  it('activates README modal via keyboard Enter and Space on the title button and toggles selection in selection mode', async () => {
+    const user = userEvent.setup();
+    renderRepositoryCard('grid');
+
+    const titleButton = screen.getByRole('button', { name: 'example-repository' });
+    titleButton.focus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByTestId('readme-modal')).toBeInTheDocument();
+
+    cleanup();
+    const onSelect = vi.fn();
+    render(
+      <DialogProvider>
+        <TooltipProvider delayDuration={0}>
+          <RepositoryCard
+            repository={repository}
+            allCategories={[]}
+            viewMode="grid"
+            selectionMode
+            isSelected={false}
+            onSelect={onSelect}
+          />
+        </TooltipProvider>
+      </DialogProvider>,
+    );
+
+    const selectTitleBtn = screen.getByRole('button', { name: 'example-repository' });
+    expect(selectTitleBtn).toHaveAttribute('aria-pressed', 'false');
+    selectTitleBtn.focus();
+    await user.keyboard(' ');
+    expect(onSelect).toHaveBeenCalledWith(repository.id);
+  });
+
+  it('uses a native draggable button for the grid drag handle', () => {
+    renderRepositoryCard('grid');
+
+    const dragButton = screen.getByRole('button', { name: '编辑仓库分类' });
+    expect(dragButton.tagName).toBe('BUTTON');
+    expect(dragButton).toHaveAttribute('draggable', 'true');
   });
 });

@@ -37,6 +37,7 @@ import {
   DropdownMenuTrigger,
 } from './ui/dropdown-menu';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { useKeepAliveViewActive } from '../hooks/useKeepAliveViewActive';
 
 const LazyCategoryEditModal = React.lazy(() =>
   import('./CategoryEditModal').then((module) => ({ default: module.CategoryEditModal })),
@@ -57,6 +58,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
   mobileOpen,
   onMobileOpenChange,
 }) => {
+  const isViewActive = useKeepAliveViewActive();
   const {
     customCategories,
     hiddenDefaultCategoryIds,
@@ -581,9 +583,11 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
 
   return (
     <aside
+      id={isViewActive ? 'workspace-sidebar' : undefined}
+      tabIndex={-1}
       data-context-sidebar="repositories"
       aria-label={t('categorySidebar.categories')}
-      className="w-full lg:w-auto lg:self-stretch"
+      className="w-full focus:outline-none lg:w-auto lg:self-stretch"
     >
       <div className="app-category-sidebar-shell relative flex shrink-0">
         <div className="linear-sidebar relative w-(--app-sidebar-width) overflow-visible">
