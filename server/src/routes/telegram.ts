@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { logger } from '../services/logger.js';
+import { proxyPublicHtml } from '../services/publicHtmlProxy.js';
 
 /**
  * Telegram 频道：服务端代抓 t.me/s/<name> 公开网页预览 HTML。
@@ -10,9 +10,6 @@ import { logger } from '../services/logger.js';
  */
 const TG_CHANNEL_PATTERN = /^[A-Za-z0-9_]{3,64}$/;
 const BEFORE_PATTERN = /^\d{1,20}$/;
-const FETCH_TIMEOUT_MS = 20_000;
-const BROWSER_UA =
-  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36';
 
 const router: Router = Router();
 
@@ -27,31 +24,13 @@ router.get('/api/telegram/channel/:channel', async (req, res) => {
     res.status(400).json({ error: 'invalid before cursor', code: 'INVALID_BEFORE' });
     return;
   }
-  try {
-    const url = before ? `https://t.me/s/${channel}?before=${before}` : `https://t.me/s/${channel}`;
-    const response = await fetch(url, {
-      headers: {
-        'User-Agent': BROWSER_UA,
-        Accept: 'text/html,application/xhtml+xml',
-        'Accept-Language': 'en-US,en;q=0.9',
-      },
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      redirect: 'follow',
-    });
-    if (!response.ok) {
-      logger.warn('telegram', `t.me responded ${response.status} for @${channel}`);
-      res.status(502).json({ error: `t.me responded ${response.status}`, code: 'UPSTREAM_ERROR' });
-      return;
-    }
-    const html = await response.text();
-    res.json({ html });
-  } catch (error) {
-    logger.warn('telegram', `fetch failed for @${channel}`, error);
-    res.status(502).json({
-      error: error instanceof Error ? error.message : 'fetch failed',
-      code: 'UPSTREAM_ERROR',
-    });
-  }
+  const url = before ? `https://t.me/s/${channel}?before=${before}` : `https://t.me/s/${channel}`;
+  await proxyPublicHtml(res, {
+    url,
+    logScope: 'telegram',
+    upstreamLabel: 't.me',
+    targetLabel: `@${channel}`,
+  });
 });
 
 export default router;

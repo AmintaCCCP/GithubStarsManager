@@ -63,3 +63,22 @@ describe('PUT /api/settings', () => {
     expect(values.get('activeAIConfig')).toBe('default');
   });
 });
+
+describe('Removed single-item config routes', () => {
+  it('returns 404 for removed single-item AI, WebDAV, and Embedding endpoints', async () => {
+    createSettingsDb();
+    const app = createTestApp();
+
+    await request(app).post('/api/configs/ai').send({}).expect(404);
+    await request(app).put('/api/configs/ai/1').send({}).expect(404);
+    await request(app).delete('/api/configs/ai/1').expect(404);
+
+    await request(app).post('/api/configs/webdav').send({}).expect(404);
+    await request(app).put('/api/configs/webdav/1').send({}).expect(404);
+    await request(app).delete('/api/configs/webdav/1').expect(404);
+
+    await request(app).post('/api/configs/embedding').send({}).expect(404);
+    await request(app).put('/api/configs/embedding/1').send({}).expect(404);
+    await request(app).delete('/api/configs/embedding/1').expect(404);
+  });
+});

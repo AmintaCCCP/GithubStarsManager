@@ -154,3 +154,10 @@ describe('POST /api/releases/batch-read', () => {
       .expect(400);
   });
 });
+
+describe('Removed single-item release route', () => {
+  it('returns 404 for removed DELETE /api/releases/:id', async () => {
+    captureStatements();
+    await request(createTestApp()).delete('/api/releases/1').expect(404);
+  });
+});

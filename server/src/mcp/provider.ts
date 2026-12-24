@@ -761,13 +761,9 @@ async function fetchWithTimeout(
   init: RequestInit,
   timeoutMs = FETCH_TIMEOUT_MS,
 ): Promise<Response> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(url, { ...init, signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
-  }
+  const timeoutSignal = AbortSignal.timeout(timeoutMs);
+  const signal = init.signal ? AbortSignal.any([init.signal, timeoutSignal]) : timeoutSignal;
+  return await fetch(url, { ...init, signal });
 }
 
 function redactSecretSnippet(text: string, secret: string, maxLength: number): string {

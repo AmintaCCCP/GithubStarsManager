@@ -274,27 +274,22 @@ describe('MCP provider discovery', () => {
   });
 
   it('maps a worker timeout abort to worker_query_failed instead of throwing', async () => {
+    const timeoutSpy = vi.spyOn(AbortSignal, 'timeout');
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(jsonResponse({ embeddings: [[0.1, 0.2]] }))
-      .mockImplementationOnce(
-        (_url: unknown, init?: { signal?: AbortSignal }) =>
-          new Promise((_resolve, reject) => {
-            init?.signal?.addEventListener('abort', () =>
-              reject(new DOMException('This operation was aborted', 'AbortError')),
-            );
-          }),
+      .mockRejectedValueOnce(
+        new DOMException('The operation was aborted due to timeout', 'TimeoutError'),
       );
     vi.stubGlobal('fetch', fetchMock);
-    vi.useFakeTimers();
     try {
-      const pending = provider.vectorSearch('retrieval', {});
-      await vi.advanceTimersByTimeAsync(15_000);
-      const result = await pending;
+      const result = await provider.vectorSearch('retrieval', {});
+      expect(timeoutSpy).toHaveBeenCalledWith(15_000);
+      expect(fetchMock.mock.calls[1]?.[1]?.signal).toBeInstanceOf(AbortSignal);
       expect(result).toMatchObject({ available: false });
       expect((result as { reason: string }).reason).toBe('worker_query_failed');
     } finally {
-      vi.useRealTimers();
+      timeoutSpy.mockRestore();
     }
   });
 
