@@ -11,7 +11,7 @@ function readRepoFile(relPath) {
 
 const DOCKERFILES = ['Dockerfile', 'Dockerfile.fullstack', 'server/Dockerfile'];
 
-test('all Dockerfiles declare syntax=docker/dockerfile:1, use pinned Node 24 multi-arch digests, and mount BuildKit npm caches', () => {
+test('all Dockerfiles declare syntax=docker/dockerfile:1, use pinned Node 26 multi-arch digests, and mount BuildKit npm caches', () => {
   for (const relPath of DOCKERFILES) {
     const content = readRepoFile(relPath);
     const lines = content.split(/\r?\n/);
@@ -28,6 +28,12 @@ test('all Dockerfiles declare syntax=docker/dockerfile:1, use pinned Node 24 mul
       `${relPath} must not reference legacy node:22 images`,
     );
 
+    assert.doesNotMatch(
+      content,
+      /node:24/,
+      `${relPath} must not reference legacy node:24 images`,
+    );
+
     const fromLines = lines.filter((line) => /^FROM\s+/i.test(line));
     assert.ok(fromLines.length > 0, `${relPath} must contain FROM stages`);
 
@@ -35,8 +41,8 @@ test('all Dockerfiles declare syntax=docker/dockerfile:1, use pinned Node 24 mul
       if (/\bnode:/.test(line)) {
         assert.match(
           line,
-          /\bnode:24\.\d+\.\d+-alpine@sha256:[a-f0-9]{64}\b/,
-          `${relPath} Node stage must pin an explicit Node 24 alpine version and sha256 digest: ${line}`,
+          /\bnode:26\.\d+\.\d+-alpine@sha256:[a-f0-9]{64}\b/,
+          `${relPath} Node stage must pin an explicit Node 26 alpine version and sha256 digest: ${line}`,
         );
       } else if (/\bnginx:/.test(line)) {
         assert.match(
@@ -63,19 +69,19 @@ test('frontend build stages preserve --platform=$BUILDPLATFORM', () => {
   const frontendDockerfile = readRepoFile('Dockerfile');
   assert.match(
     frontendDockerfile,
-    /^FROM --platform=\$BUILDPLATFORM node:24\.\d+\.\d+-alpine@sha256:[a-f0-9]{64} AS build$/m,
+    /^FROM --platform=\$BUILDPLATFORM node:26\.\d+\.\d+-alpine@sha256:[a-f0-9]{64} AS build$/m,
   );
 
   const fullstackDockerfile = readRepoFile('Dockerfile.fullstack');
   assert.match(
     fullstackDockerfile,
-    /^FROM --platform=\$BUILDPLATFORM node:24\.\d+\.\d+-alpine@sha256:[a-f0-9]{64} AS frontend-build$/m,
+    /^FROM --platform=\$BUILDPLATFORM node:26\.\d+\.\d+-alpine@sha256:[a-f0-9]{64} AS frontend-build$/m,
   );
 });
 
-test('server/package.json declares Node 24 engines constraint', () => {
+test('server/package.json declares Node 26 engines constraint', () => {
   const pkg = JSON.parse(readRepoFile('server/package.json'));
-  assert.deepEqual(pkg.engines, { node: '>=24 <25' });
+  assert.deepEqual(pkg.engines, { node: '>=26 <27' });
 });
 
 test('.github/dependabot.yml includes weekly docker rules for / and /server', () => {

@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # `dist` only contains static assets, so build it once on the native builder.
 # The final nginx stage remains target-platform aware for amd64 and arm64.
-FROM --platform=$BUILDPLATFORM node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS build
+FROM --platform=$BUILDPLATFORM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build
 
 WORKDIR /app
 ARG VITE_BACKEND_AUTO_DETECT=true

@@ -2,7 +2,7 @@
 
 # The frontend build only produces static assets. Build it once on the native
 # BuildKit platform instead of emulating ARM64 for Node/Vite work.
-FROM --platform=$BUILDPLATFORM node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS frontend-build
+FROM --platform=$BUILDPLATFORM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS frontend-build
 WORKDIR /frontend
 ARG VITE_BACKEND_AUTO_DETECT=true
 ENV ELECTRON_SKIP_BINARY_DOWNLOAD=1 \
@@ -14,7 +14,7 @@ RUN npm run build
 
 # Keep this stage target-platform aware: better-sqlite3 may contain native code
 # and must match the final amd64 or arm64 Node runtime.
-FROM node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS server-build
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS server-build
 RUN apk add --no-cache python3 make g++
 WORKDIR /app
 COPY server/package*.json ./
@@ -24,7 +24,7 @@ RUN npm run build && npm prune --omit=dev
 
 # One Node/Express process serves the SPA, API and MCP endpoints. This avoids
 # introducing nginx plus process supervision into a single-container deployment.
-FROM node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS runtime
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS runtime
 ENV NODE_ENV=production \
     STATIC_DIR=/app/public
 WORKDIR /app
