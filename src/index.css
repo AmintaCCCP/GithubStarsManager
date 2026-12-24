@@ -1633,6 +1633,10 @@ button.ui-switch[data-state='checked'] .ui-switch-thumb {
   gap: 0;
 }
 
+.bulk-action-toolbar-dock {
+  inset-inline: 0;
+}
+
 .workspace-content,
 .workspace-content.app-workspace-content {
   flex: 1 1 0%;
@@ -1663,6 +1667,10 @@ button.ui-switch[data-state='checked'] .ui-switch-thumb {
   .route-workspace {
     flex-direction: row;
     align-items: flex-start;
+  }
+
+  .route-workspace .bulk-action-toolbar-dock {
+    inset-inline-start: calc(var(--app-sidebar-width, 256px) + 0.5rem);
   }
 
   .route-workspace > [data-context-sidebar] {
