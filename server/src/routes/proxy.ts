@@ -1058,7 +1058,8 @@ async function fetchWithTimeout(
     ? AbortSignal.any([fetchInit.signal, timeoutSignal])
     : timeoutSignal;
   // codeql[js/request-forgery] 目标是用户配置的自有 aria2 RPC（典型为内网 NAS），按业务必须支持 http 内网地址；host/port 已做 URL 结构字符校验。
-  return await fetch(url, { ...fetchInit, signal });
+  const response = await fetch(url, { ...fetchInit, signal });
+  return response;
 }
 
 // POST /api/settings/rpc-download/test
