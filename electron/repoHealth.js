@@ -87,10 +87,16 @@ function releasesForRepository(releases, repositoryId) {
  * @param {object} repo 已存储的仓库记录。
  * @param {Array} [releases] 该仓库的 Release；不传表示调用方没有这项数据，Release 相关事实为 null。
  * @param {number} [now] 计算「距今多久」的基准时间，便于测试注入。
+ * @param {{ prefilteredSorted?: boolean }} [options] 可选配置；`prefilteredSorted: true` 表示调用方已过滤为该仓库、丢弃无效时间戳并按发布时间降序排列。
  */
-function deriveRepositoryHealthFacts(repo, releases, now = Date.now()) {
+function deriveRepositoryHealthFacts(repo, releases, now = Date.now(), options) {
   const provided = Array.isArray(releases);
-  const own = provided ? releasesForRepository(releases, repo?.id) : [];
+  const prefilteredSorted = options?.prefilteredSorted === true;
+  const own = provided
+    ? prefilteredSorted
+      ? releases
+      : releasesForRepository(releases, repo?.id)
+    : [];
   const latest = own[0] ?? null;
   const latestStable = own.find((release) => !isPrereleaseRelease(release)) ?? null;
   const latestPrerelease = own.find((release) => isPrereleaseRelease(release)) ?? null;
