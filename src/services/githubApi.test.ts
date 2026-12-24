@@ -2717,6 +2717,40 @@ describe('GitHubApiService Link-header bounded concurrent pagination', () => {
     expect(repos[0].starred_at).toBe('2026-01-01T00:00:00Z');
   });
 
+  it('emits monotonically non-decreasing pagination progress when pages resolve out of order', async () => {
+    const totalPages = 4;
+    // 后发先至：第 4 页最先返回，第 2 页最后返回，用来暴露页码回跳
+    const pageDelays: Record<number, number> = { 1: 0, 2: 40, 3: 20, 4: 5 };
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      const page = Number(url.searchParams.get('page') ?? '1');
+      await new Promise((r) => setTimeout(r, pageDelays[page] ?? 0));
+      const ids = Array.from({ length: 100 }, (_, idx) => (page - 1) * 100 + idx + 1);
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'X-RateLimit-Remaining': '4500',
+      };
+      if (page === 1) {
+        headers.Link = `<https://api.github.com/user/starred?page=${totalPages}&per_page=100>; rel="last"`;
+      }
+      return new Response(JSON.stringify(makeStarredPayload(ids)), { status: 200, headers });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const service = new GitHubApiService('ghp_test');
+    const progress: Array<{ page: number; fetchedCount: number }> = [];
+    const repos = await service.getAllStarredRepositories(undefined, (p) => progress.push(p));
+
+    expect(repos).toHaveLength(400);
+    expect(progress[0]).toEqual({ page: 1, fetchedCount: 100 });
+    for (let i = 1; i < progress.length; i++) {
+      expect(progress[i].page).toBeGreaterThanOrEqual(progress[i - 1].page);
+      expect(progress[i].fetchedCount).toBeGreaterThanOrEqual(progress[i - 1].fetchedCount);
+    }
+    expect(progress[progress.length - 1]).toEqual({ page: totalPages, fetchedCount: 400 });
+  });
+
   it('falls back to sequential pagination without 100ms fixed delay when Link header is absent', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = new URL(String(input));

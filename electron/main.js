@@ -2107,7 +2107,7 @@ async function exportDiagnosticsBundle(payload = {}) {
 /** Best-effort plugin manifest summary for snapshots; never throws. */
 async function listPluginsForSnapshot() {
   try {
-    const result = await getPluginManager().list();
+    const result = await getPluginManager().list({ refresh: false });
     return (result?.plugins ?? []).map((plugin) => ({
       id: plugin?.manifest?.id,
       version: plugin?.manifest?.version,

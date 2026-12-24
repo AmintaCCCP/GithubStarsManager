@@ -61,7 +61,6 @@ const MAX_ADAPTIVE_RETRY_AFTER_MS = 5000;
 interface GitHubResponseHeaders {
   link: string | null;
   rateLimitRemaining: number | null;
-  rateLimitReset: number | null;
   retryAfterSeconds: number | null;
 }
 
@@ -1380,7 +1379,6 @@ export class GitHubApiService {
     const responseHeadersInfo: GitHubResponseHeaders = {
       link: finalResponse.headers.get('Link'),
       rateLimitRemaining: parseOptionalInt(finalResponse.headers.get('X-RateLimit-Remaining')),
-      rateLimitReset: parseOptionalInt(finalResponse.headers.get('X-RateLimit-Reset')),
       retryAfterSeconds: parseRetryAfterSeconds(finalResponse.headers.get('Retry-After')),
     };
 
@@ -1474,6 +1472,20 @@ export class GitHubApiService {
       }
     };
 
+    // 并发抓页时各页完成顺序不确定（第 4 页可能先于第 2 页返回），而调用方把
+    // page/fetchedCount 直接渲染到同步进度条。这里统一收口，只上报单调不减的
+    // 快照，避免进度条页码回跳。
+    let reportedPage = 0;
+    let reportedFetchedCount = 0;
+    const reportProgress = (page: number, fetchedCount: number): void => {
+      const nextPage = Math.max(reportedPage, page);
+      const nextCount = Math.max(reportedFetchedCount, fetchedCount);
+      if (nextPage === reportedPage && nextCount === reportedFetchedCount) return;
+      reportedPage = nextPage;
+      reportedFetchedCount = nextCount;
+      onPageFetched?.({ page: nextPage, fetchedCount: nextCount });
+    };
+
     try {
       const firstResponse = await fetchPage(1, perPage, childController.signal);
       if (signal?.aborted) {
@@ -1485,7 +1497,7 @@ export class GitHubApiService {
       }
 
       let fetchedCount = firstItems.length;
-      onPageFetched?.({ page: 1, fetchedCount });
+      reportProgress(1, fetchedCount);
       if (signal?.aborted) {
         throw createAbortError();
       }
@@ -1545,7 +1557,7 @@ export class GitHubApiService {
               const items = Array.isArray(res.data) ? res.data : [];
               pageSlots[page - 1] = items;
               fetchedCount += items.length;
-              onPageFetched?.({ page, fetchedCount });
+              reportProgress(page, fetchedCount);
               if (signal?.aborted) {
                 if (fatalError === null) fatalError = createAbortError();
                 childController.abort();
@@ -1601,7 +1613,7 @@ export class GitHubApiService {
 
         appendUnique(items);
         fetchedCount += items.length;
-        onPageFetched?.({ page, fetchedCount });
+        reportProgress(page, fetchedCount);
         if (signal?.aborted) {
           throw createAbortError();
         }

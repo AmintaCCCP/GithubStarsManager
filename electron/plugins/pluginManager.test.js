@@ -1612,3 +1612,228 @@ test('serializes concurrent installFromDirectory calls for the same pluginId wit
   const entries = fs.readdirSync(root);
   assert.deepEqual(entries, [pluginId]);
 });
+
+test('scanAsync matches sync scan parity and error codes without sync fs calls', async (t) => {
+  const root = createWorkspace(t);
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-plugin-async-outside-'));
+  t.after(() => fs.rmSync(outside, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(outside, 'worker.js'), '');
+  fs.writeFileSync(
+    path.join(outside, 'manifest.json'),
+    JSON.stringify(validManifest('com.example.outside')),
+  );
+
+  writePlugin(root, 'a-valid', validManifest('com.example.valid'), { 'worker.js': '' });
+  writePlugin(root, 'b-dup', validManifest('com.example.valid'), { 'worker.js': '' });
+  fs.mkdirSync(path.join(root, 'c-missing-manifest'));
+  const tooLargeDir = path.join(root, 'd-too-large');
+  fs.mkdirSync(tooLargeDir);
+  const { MAX_MANIFEST_BYTES } = require('./manifestSchema');
+  fs.writeFileSync(path.join(tooLargeDir, 'manifest.json'), 'x'.repeat(MAX_MANIFEST_BYTES + 1));
+  writePlugin(root, 'e-escape', validManifest('com.example.escape', { main: '../outside.js' }));
+
+  let hasSymlinks = false;
+  try {
+    fs.symlinkSync(outside, path.join(root, 'f-outside-link'), 'junction');
+    hasSymlinks = true;
+  } catch {
+    // Symlinks may be unavailable on some platforms
+  }
+
+  const manager = createPluginManager({ pluginsRoot: root });
+  const syncResult = manager.scan();
+
+  const syncCalls = [];
+  const originals = {
+    existsSync: fs.existsSync,
+    readdirSync: fs.readdirSync,
+    statSync: fs.statSync,
+    realpathSync: fs.realpathSync,
+    readFileSync: fs.readFileSync,
+  };
+  for (const name of Object.keys(originals)) {
+    fs[name] = function (...args) {
+      syncCalls.push(name);
+      return originals[name].apply(this, args);
+    };
+  }
+  t.after(() => {
+    for (const [name, fn] of Object.entries(originals)) {
+      fs[name] = fn;
+    }
+  });
+
+  const asyncResult = await manager.scanAsync();
+  assert.deepEqual(syncCalls, []);
+  assert.deepEqual(asyncResult, syncResult);
+  const errorMap = new Map(
+    asyncResult.invalidPlugins.map((item) => [item.directoryName, item.code]),
+  );
+  assert.equal(errorMap.get('b-dup'), 'PLUGIN_ID_DUPLICATE');
+  assert.equal(errorMap.get('c-missing-manifest'), 'MANIFEST_NOT_FOUND');
+  assert.equal(errorMap.get('d-too-large'), 'MANIFEST_TOO_LARGE');
+  assert.equal(errorMap.get('e-escape'), 'PLUGIN_ENTRY_OUTSIDE_DIRECTORY');
+  if (hasSymlinks) {
+    assert.equal(errorMap.get('f-outside-link'), 'PLUGIN_DIRECTORY_OUTSIDE_ROOT');
+  }
+});
+
+test('deduplicates concurrent initialize() and list({ refresh: false }) into a single async scan', async (t) => {
+  const root = createWorkspace(t);
+  const statePath = path.join(root, '..', `${path.basename(root)}-dedup-state.json`);
+  t.after(() => fs.rmSync(statePath, { force: true }));
+  writePlugin(root, 'alpha', validManifest('com.example.alpha'), { 'worker.js': '' });
+  fs.writeFileSync(
+    statePath,
+    JSON.stringify({
+      version: 1,
+      plugins: { 'com.example.alpha': { enabled: true, grantedPermissions: [] } },
+    }),
+  );
+
+  let readdirCalls = 0;
+  const originalReaddir = fs.promises.readdir;
+  fs.promises.readdir = async function (...args) {
+    if (String(args[0]) === root) readdirCalls += 1;
+    return originalReaddir.apply(this, args);
+  };
+  t.after(() => {
+    fs.promises.readdir = originalReaddir;
+  });
+
+  let runtimeCreations = 0;
+  let releaseActivate;
+  const gate = new Promise((resolve) => {
+    releaseActivate = resolve;
+  });
+  const manager = createPluginManager({
+    pluginsRoot: root,
+    statePath,
+    runtimeFactory: () => {
+      runtimeCreations += 1;
+      return {
+        async activate() {
+          await gate;
+        },
+        async deactivate() {},
+        terminate() {},
+      };
+    },
+  });
+
+  const initA = manager.initialize();
+  const initB = manager.initialize();
+  const snapshotList = manager.list({ refresh: false });
+  releaseActivate();
+  const [, , listed] = await Promise.all([initA, initB, snapshotList]);
+
+  assert.equal(readdirCalls, 1);
+  assert.equal(runtimeCreations, 1);
+  assert.equal(listed.plugins.length, 1);
+  assert.equal(listed.plugins[0].status, 'active');
+});
+
+test('generation guard prevents stale in-flight scanAsync from overwriting scanCache after invalidation', async (t) => {
+  const root = createWorkspace(t);
+  const statePath = path.join(root, '..', `${path.basename(root)}-gen-state.json`);
+  t.after(() => fs.rmSync(statePath, { force: true }));
+  writePlugin(root, 'first', validManifest('com.example.first'), { 'worker.js': '' });
+
+  let holdFirstReaddir = true;
+  let releaseFirstReaddir;
+  const firstGate = new Promise((resolve) => {
+    releaseFirstReaddir = resolve;
+  });
+  let firstReaddirEntered;
+  const enteredPromise = new Promise((resolve) => {
+    firstReaddirEntered = resolve;
+  });
+
+  const originalReaddir = fs.promises.readdir;
+  fs.promises.readdir = async function (...args) {
+    if (holdFirstReaddir && String(args[0]) === root) {
+      holdFirstReaddir = false;
+      const entries = await originalReaddir.apply(this, args);
+      firstReaddirEntered();
+      await firstGate;
+      return entries;
+    }
+    return originalReaddir.apply(this, args);
+  };
+  t.after(() => {
+    fs.promises.readdir = originalReaddir;
+  });
+
+  const manager = createPluginManager({ pluginsRoot: root, statePath });
+  const staleScan = manager.scanAsync();
+  await enteredPromise;
+
+  // Add a second plugin and force cache invalidation via sync scan() while staleScan is in flight
+  writePlugin(root, 'second', validManifest('com.example.second'), { 'worker.js': '' });
+  const freshSync = manager.scan();
+  assert.equal(freshSync.plugins.length, 2);
+
+  releaseFirstReaddir();
+  const staleResult = await staleScan;
+  assert.equal(staleResult.plugins.length, 1);
+
+  // Cache must still hold the newer 2-plugin scan, not the stale 1-plugin result
+  const listed = await manager.list({ refresh: false });
+  assert.deepEqual(
+    listed.plugins.map((plugin) => plugin.manifest.id),
+    ['com.example.first', 'com.example.second'],
+  );
+});
+
+test('initialize() activates enabled plugins with bounded concurrency and isolates single-plugin failure', async (t) => {
+  const root = createWorkspace(t);
+  const statePath = path.join(root, '..', `${path.basename(root)}-conc-state.json`);
+  t.after(() => fs.rmSync(statePath, { force: true }));
+
+  const pluginIds = Array.from({ length: 6 }, (_, i) => `com.example.p${i + 1}`);
+  const statePlugins = {};
+  for (const id of pluginIds) {
+    writePlugin(root, id, validManifest(id), { 'worker.js': '' });
+    statePlugins[id] = { enabled: true, grantedPermissions: [] };
+  }
+  fs.writeFileSync(statePath, JSON.stringify({ version: 1, plugins: statePlugins }));
+
+  let inFlight = 0;
+  let maxInFlight = 0;
+  const activated = [];
+  const manager = createPluginManager({
+    pluginsRoot: root,
+    statePath,
+    runtimeFactory: ({ pluginId }) => ({
+      async activate() {
+        inFlight += 1;
+        if (inFlight > maxInFlight) maxInFlight = inFlight;
+        await new Promise((resolve) => setTimeout(resolve, 25));
+        inFlight -= 1;
+        if (pluginId === 'com.example.p3') {
+          throw Object.assign(new Error('boom'), { code: 'PLUGIN_RUNTIME_ERROR' });
+        }
+        activated.push(pluginId);
+      },
+      async deactivate() {},
+      terminate() {},
+    }),
+  });
+
+  await manager.initialize();
+
+  assert.ok(
+    maxInFlight >= 2,
+    `expected concurrent activation (>=2), got maxInFlight=${maxInFlight}`,
+  );
+  assert.ok(maxInFlight <= 4, `expected bounded concurrency (<=4), got maxInFlight=${maxInFlight}`);
+  assert.equal(activated.length, 5);
+  assert.equal(activated.includes('com.example.p3'), false);
+
+  const listed = await manager.list({ refresh: false });
+  const statusById = new Map(listed.plugins.map((plugin) => [plugin.manifest.id, plugin.status]));
+  assert.equal(statusById.get('com.example.p3'), 'error');
+  for (const id of pluginIds) {
+    if (id !== 'com.example.p3') assert.equal(statusById.get(id), 'active');
+  }
+});

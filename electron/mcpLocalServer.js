@@ -7,12 +7,13 @@ const http = require('node:http');
 const crypto = require('node:crypto');
 const { version: MCP_SERVER_VERSION } = require('../package.json');
 const {
+  MAX_RELEASES_PER_REPO_EVIDENCE,
   buildBatchLookupResult,
   buildRepoEvidence,
   buildRepositoryEmbeddingText,
   buildStats,
   filterVectorCandidates,
-  getLatestCachedRelease,
+  formatLatestCachedRelease,
   hasActiveVectorFilters,
   projectRepo,
   searchRepositories,
@@ -21,6 +22,108 @@ const {
 const { redactUrl, sanitizeError } = require('./redact');
 const MCP_BATCH_LIMIT = 50;
 const VECTOR_CANDIDATE_LIMIT = 50;
+
+/** @type {WeakMap<object, { byId: Map<string, object>, byLowerFullName: Map<string, object>, getReleasesByRepoId: () => Map<number, { validReleases: Array<object>, latestRelease: object | null }> }>} */
+const snapshotIndexCache = new WeakMap();
+
+function buildReleasesIndex(releases) {
+  /** @type {Map<number, { validDecorated: Array<{ release: object, timestamp: number, id: number }>, best: object | null, bestDate: number, bestId: number }>} */
+  const buckets = new Map();
+  if (Array.isArray(releases)) {
+    for (const release of releases) {
+      const repoId = Number(release?.repository?.id ?? release?.repo_id);
+      if (!Number.isFinite(repoId)) continue;
+      let bucket = buckets.get(repoId);
+      if (!bucket) {
+        bucket = {
+          validDecorated: [],
+          best: null,
+          bestDate: Number.NEGATIVE_INFINITY,
+          bestId: Number.NEGATIVE_INFINITY,
+        };
+        buckets.set(repoId, bucket);
+      }
+
+      const parsed = release.published_at
+        ? Date.parse(release.published_at)
+        : Number.NEGATIVE_INFINITY;
+      const hasValidTimestamp = Number.isFinite(parsed);
+      const candidateDate = hasValidTimestamp ? parsed : Number.NEGATIVE_INFINITY;
+      const candidateId = Number(release.id || 0);
+
+      if (
+        bucket.best === null ||
+        candidateDate > bucket.bestDate ||
+        (candidateDate === bucket.bestDate && candidateId > bucket.bestId)
+      ) {
+        bucket.best = release;
+        bucket.bestDate = candidateDate;
+        bucket.bestId = candidateId;
+      }
+
+      if (hasValidTimestamp) {
+        bucket.validDecorated.push({ release, timestamp: parsed, id: candidateId });
+      }
+    }
+  }
+
+  /** @type {Map<number, { validReleases: Array<object>, latestRelease: object | null }>} */
+  const releasesByRepoId = new Map();
+  for (const [repoId, bucket] of buckets) {
+    bucket.validDecorated.sort(
+      (left, right) => right.timestamp - left.timestamp || right.id - left.id,
+    );
+    const validReleases = bucket.validDecorated
+      .slice(0, MAX_RELEASES_PER_REPO_EVIDENCE)
+      .map((item) => item.release);
+    releasesByRepoId.set(repoId, {
+      validReleases,
+      latestRelease: formatLatestCachedRelease(bucket.best),
+    });
+  }
+  return releasesByRepoId;
+}
+
+function getSnapshotIndex(snapshot) {
+  if (!snapshot || typeof snapshot !== 'object') {
+    const emptyReleases = new Map();
+    return {
+      byId: new Map(),
+      byLowerFullName: new Map(),
+      getReleasesByRepoId: () => emptyReleases,
+    };
+  }
+
+  const cached = snapshotIndexCache.get(snapshot);
+  if (cached) return cached;
+
+  const repos = Array.isArray(snapshot.repositories) ? snapshot.repositories : [];
+  const byId = new Map();
+  const byLowerFullName = new Map();
+  for (const repo of repos) {
+    if (!repo) continue;
+    const idKey = String(repo.id);
+    if (!byId.has(idKey)) byId.set(idKey, repo);
+    if (repo.full_name) {
+      const lowerFullName = String(repo.full_name).toLowerCase();
+      if (!byLowerFullName.has(lowerFullName)) byLowerFullName.set(lowerFullName, repo);
+    }
+  }
+
+  let releasesByRepoId = null;
+  const index = {
+    byId,
+    byLowerFullName,
+    getReleasesByRepoId() {
+      if (releasesByRepoId === null) {
+        releasesByRepoId = buildReleasesIndex(snapshot.releases);
+      }
+      return releasesByRepoId;
+    },
+  };
+  snapshotIndexCache.set(snapshot, index);
+  return index;
+}
 
 function redactSecretSnippet(text, secret, maxLength) {
   if (!text) return '';
@@ -243,8 +346,7 @@ async function runVectorSearch(query, args, snapshot) {
     };
   }
   const matches = data.matches;
-  const repos = Array.isArray(snapshot?.repositories) ? snapshot.repositories : [];
-  const byId = new Map(repos.map((r) => [String(r.id), r]));
+  const { byId } = getSnapshotIndex(snapshot);
 
   const candidates = matches
     .map((m) => {
@@ -456,19 +558,15 @@ function getMcpToolDefinitions(vectorAvailable) {
   return tools;
 }
 
-function findSnapshotRepository(repos, idOrFullName) {
+function findSnapshotRepository(snapshot, idOrFullName) {
   const key = String(idOrFullName || '');
-  return repos.find(
-    (repo) =>
-      String(repo.id) === key ||
-      (repo.full_name && String(repo.full_name).toLowerCase() === key.toLowerCase()),
-  );
+  const index = getSnapshotIndex(snapshot);
+  return index.byId.get(key) || index.byLowerFullName.get(key.toLowerCase());
 }
 
 async function callTool(name, args, snapshot) {
   const repos = Array.isArray(snapshot?.repositories) ? snapshot.repositories : [];
   const categories = Array.isArray(snapshot?.customCategories) ? snapshot.customCategories : [];
-  const releases = Array.isArray(snapshot?.releases) ? snapshot.releases : [];
   const vectorInfo = getVectorAvailability(snapshot);
 
   const text = (data) => ({
@@ -507,7 +605,7 @@ async function callTool(name, args, snapshot) {
     }
     case 'gsm_get_repo': {
       const key = String(args?.idOrFullName || '');
-      const repo = findSnapshotRepository(repos, key);
+      const repo = findSnapshotRepository(snapshot, key);
       if (!repo) return text({ error: 'not_found', idOrFullName: key });
       return text(projectRepo(repo, 2000));
     }
@@ -527,14 +625,24 @@ async function callTool(name, args, snapshot) {
       }
       const normalizedInputs = inputs.map((input) => input.trim());
       return text(
-        buildBatchLookupResult(normalizedInputs, (input) => findSnapshotRepository(repos, input)),
+        buildBatchLookupResult(normalizedInputs, (input) =>
+          findSnapshotRepository(snapshot, input),
+        ),
       );
     }
     case 'gsm_get_repo_evidence': {
       const key = String(args?.idOrFullName || '').trim();
-      const repo = findSnapshotRepository(repos, key);
+      const repo = findSnapshotRepository(snapshot, key);
       if (!repo) return text({ error: 'not_found', idOrFullName: key });
-      return text(buildRepoEvidence(repo, getLatestCachedRelease(releases, repo.id), releases));
+      const releaseEntry = getSnapshotIndex(snapshot).getReleasesByRepoId().get(Number(repo.id));
+      return text(
+        buildRepoEvidence(
+          repo,
+          releaseEntry?.latestRelease ?? null,
+          releaseEntry?.validReleases ?? [],
+          { prefilteredSorted: true },
+        ),
+      );
     }
     case 'gsm_list_categories':
       return text({ categories });
@@ -562,7 +670,7 @@ async function callTool(name, args, snapshot) {
         });
       }
       const key = String(args?.idOrFullName || '').trim();
-      const source = findSnapshotRepository(repos, key);
+      const source = findSnapshotRepository(snapshot, key);
       if (!source) return text({ error: 'not_found', idOrFullName: key });
       const requestedTopK = Math.min(50, Math.max(1, Number(args?.topK) || 10));
       const result = await runVectorSearch(
