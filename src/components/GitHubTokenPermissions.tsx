@@ -146,7 +146,7 @@ export function GitHubTokenPermissions({ heading = true }: { heading?: boolean }
               onClick={() => setMode(tabMode)}
               onKeyDown={(event) => handleTabKeyDown(event, tabMode)}
               className={cn(
-                'motion-press h-control-sm rounded-sm px-2 text-label-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+                'motion-press h-control-sm rounded-sm px-2 text-label-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 selected
                   ? 'bg-floating text-foreground shadow-elev-1'
                   : 'text-secondary hover:text-foreground',
@@ -183,7 +183,7 @@ export function GitHubTokenPermissions({ heading = true }: { heading?: boolean }
                         setShowFineGrainedDetails(false);
                         tabRefs.current.classic?.focus();
                       }}
-                      className="inline-flex items-center gap-1 font-medium text-warning underline underline-offset-2 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                      className="inline-flex items-center gap-1 font-medium text-warning underline underline-offset-2 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <span>{t('loginScreen.token-permissions-switch-to-classic-short')}</span>
                       <ArrowRight className="size-3" aria-hidden />
@@ -193,7 +193,7 @@ export function GitHubTokenPermissions({ heading = true }: { heading?: boolean }
                       aria-expanded={showFineGrainedDetails}
                       aria-controls={fineGrainedDetailsId}
                       onClick={() => setShowFineGrainedDetails((prev) => !prev)}
-                      className="inline-flex items-center gap-0.5 text-secondary transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                      className="inline-flex items-center gap-0.5 text-secondary transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <span>{t('loginScreen.token-permissions-details')}</span>
                       <ChevronDown

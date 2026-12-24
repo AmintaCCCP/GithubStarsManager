@@ -38,7 +38,7 @@ const DropdownMenuSubTrigger = ({
   <DropdownMenuPrimitive.SubTrigger
     ref={ref}
     className={cn(
-      'flex min-h-row-menu cursor-default select-none items-center gap-2 rounded-md px-2 py-1 text-label font-normal outline-none transition-[background-color,color] duration-micro ease-out-subtle hover:duration-instant focus:bg-fill-hover data-[state=open]:bg-fill-hover [&_svg:not([class*="size-"])]:size-4 [&>svg:not([class*="text-"])]:text-secondary',
+      'flex min-h-row-menu cursor-default select-none items-center gap-2 rounded-md px-2 py-1 text-label font-normal outline-none transition-[background-color,color] duration-micro ease-out-subtle hover:duration-instant focus:bg-fill-hover focus:ring-2 focus:ring-inset focus:ring-ring focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-[state=open]:bg-fill-hover [&_svg:not([class*="size-"])]:size-4 [&>svg:not([class*="text-"])]:text-secondary',
       inset && 'pl-8',
       className,
     )}
@@ -108,7 +108,7 @@ const DropdownMenuItem = ({
   <DropdownMenuPrimitive.Item
     ref={ref}
     className={cn(
-      'relative flex min-h-row-menu cursor-default select-none items-center gap-2 rounded-md px-2 py-1 text-label font-normal outline-none transition-[background-color,color] duration-micro ease-out-subtle hover:duration-instant focus:bg-fill-hover focus:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-45 [&_svg:not([class*="size-"])]:size-4 [&>svg:not([class*="text-"])]:text-secondary',
+      'relative flex min-h-row-menu cursor-default select-none items-center gap-2 rounded-md px-2 py-1 text-label font-normal outline-none transition-[background-color,color] duration-micro ease-out-subtle hover:duration-instant focus:bg-fill-hover focus:text-foreground focus:ring-2 focus:ring-inset focus:ring-ring focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-[disabled]:pointer-events-none data-[disabled]:opacity-45 [&_svg:not([class*="size-"])]:size-4 [&>svg:not([class*="text-"])]:text-secondary',
       inset && 'pl-8',
       className,
     )}
@@ -127,7 +127,7 @@ const DropdownMenuCheckboxItem = ({
   <DropdownMenuPrimitive.CheckboxItem
     ref={ref}
     className={cn(
-      'relative flex min-h-row-menu cursor-default select-none items-center rounded-md py-1 pl-8 pr-2 text-label outline-none transition-[background-color,color] duration-micro ease-out-subtle hover:duration-instant focus:bg-fill-hover focus:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-45',
+      'relative flex min-h-row-menu cursor-default select-none items-center rounded-md py-1 pl-8 pr-2 text-label outline-none transition-[background-color,color] duration-micro ease-out-subtle hover:duration-instant focus:bg-fill-hover focus:text-foreground focus:ring-2 focus:ring-inset focus:ring-ring focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-[disabled]:pointer-events-none data-[disabled]:opacity-45',
       className,
     )}
     checked={checked}
@@ -152,7 +152,7 @@ const DropdownMenuRadioItem = ({
   <DropdownMenuPrimitive.RadioItem
     ref={ref}
     className={cn(
-      'relative flex min-h-row-menu cursor-default select-none items-center rounded-md py-1 pl-8 pr-2 text-label outline-none transition-[background-color,color] duration-micro ease-out-subtle hover:duration-instant focus:bg-fill-hover focus:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-45',
+      'relative flex min-h-row-menu cursor-default select-none items-center rounded-md py-1 pl-8 pr-2 text-label outline-none transition-[background-color,color] duration-micro ease-out-subtle hover:duration-instant focus:bg-fill-hover focus:text-foreground focus:ring-2 focus:ring-inset focus:ring-ring focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-[disabled]:pointer-events-none data-[disabled]:opacity-45',
       className,
     )}
     {...props}

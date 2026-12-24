@@ -483,7 +483,7 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
               <div
                 ref={messageRegionRef}
                 onScroll={handleRegionScroll}
-                className="h-full overflow-y-auto px-4 sm:px-6"
+                className="h-full overflow-y-auto scroll-pb-36 px-4 sm:px-6"
               >
                 {error ? (
                   <InlineErrorState

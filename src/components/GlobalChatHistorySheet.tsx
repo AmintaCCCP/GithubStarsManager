@@ -425,7 +425,7 @@ export const GlobalChatHistorySheet: React.FC<GlobalChatHistorySheetProps> = ({
                           >
                             <button
                               type="button"
-                              className="motion-press flex h-auto min-h-[56px] min-w-0 flex-1 items-center justify-start gap-2.5 rounded-md px-2.5 py-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                              className="motion-press flex h-auto min-h-[56px] min-w-0 flex-1 items-center justify-start gap-2.5 rounded-md px-2.5 py-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
                               onClick={() => onSelectSession(targetRepository, session.id)}
                               title={t('globalChatHistorySheet.open-conversation-in-v1', {
                                 v1: session.repoFullName,
