@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=24 <25"
+    "node": ">=26 <27"
   },
   "scripts": {
     "dev": "cross-env ALLOW_INSECURE_NO_AUTH=1 tsx watch src/index.ts",
