@@ -401,6 +401,23 @@ describe('ForkTimeline owner filtering', () => {
     expect(await screen.findByText('没有Fork仓库')).toBeInTheDocument();
     expect(screen.queryAllByText('仓库分类')).toHaveLength(0);
   });
+
+  it('preserves the Workflows visible noun label on ForkCard when expanded', async () => {
+    storeState.forks = [personalFork];
+
+    render(<ForkTimeline />);
+
+    const workflowsToggle = await screen.findByRole('button', { name: '显示工作流' });
+    expect(workflowsToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(workflowsToggle).toHaveTextContent('工作流');
+
+    fireEvent.click(workflowsToggle);
+
+    const expandedToggle = await screen.findByRole('button', { name: '隐藏工作流' });
+    expect(expandedToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(expandedToggle).toHaveTextContent('工作流');
+    expect(expandedToggle).not.toHaveTextContent('隐藏');
+  });
 });
 
 describe('ForkTimeline async session and sync contracts', () => {
