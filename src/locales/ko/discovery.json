@@ -29,7 +29,9 @@
     "feed-type-json": "JSON 피드",
     "detected-as-rss": "RSS / Atom 피드로 자동 감지됨",
     "detected-as-json": "JSON 피드로 자동 감지됨",
-    "show-json-example": "JSON 형식 예시"
+    "show-json-example": "JSON 형식 예시",
+    "view-json-example": "JSON 형식 예시 보기",
+    "hide-json-example": "JSON 형식 예시 숨기기"
   },
   "discoverySidebar": {
     "just-now": "방금 전",

@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { highlightCode, highlightCodeSync } from '../lib/highlightCore';
-import { Check, Copy, Trash2 } from 'lucide-react';
+import { Check, ChevronRight, Copy, Trash2 } from 'lucide-react';
 import type { AppLanguage } from '../i18n/languages';
 import { discoveryChannelName } from '../i18n/discoveryNames';
 import type { DiscoveryChannel, DiscoveryChannelId, ExternalFeedKind } from '../types';
@@ -78,8 +78,10 @@ export function ExternalDiscoveryFeedsModal({
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
   const [feedKindSelection, setFeedKindSelection] = useState<FeedKindSelection>(mode ?? 'auto');
+  const [showJsonExample, setShowJsonExample] = useState(false);
   const [copied, setCopied] = useState(false);
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const jsonExampleId = useId();
 
   const isUnifiedMode = !mode;
   const effectiveKind: ExternalFeedKind = useMemo(() => {
@@ -116,6 +118,8 @@ export function ExternalDiscoveryFeedsModal({
       setName('');
       setUrl('');
       setFeedKindSelection(mode ?? 'auto');
+      setShowJsonExample(false);
+      setCopied(false);
       clearError();
     }
   }, [clearError, isOpen, mode]);
@@ -190,7 +194,7 @@ export function ExternalDiscoveryFeedsModal({
       scrollable
       footer={({ requestClose }) => (
         <div className="flex justify-end">
-          <Button type="button" variant="primary" onClick={requestClose} disabled={isChecking}>
+          <Button type="button" variant="secondary" onClick={requestClose} disabled={isChecking}>
             {t('externalFeeds.close')}
           </Button>
         </div>
@@ -286,33 +290,59 @@ export function ExternalDiscoveryFeedsModal({
               {effectiveKind === 'rss' ? t('externalFeeds.rssFormat') : t('externalFeeds.format')}
             </p>
             {effectiveKind === 'json' && (
-              <div className="relative rounded-md border border-subtle bg-sunken">
-                <pre className="overflow-x-auto p-3 pr-11 font-mono text-mono-ui leading-relaxed text-foreground">
-                  <code
-                    dangerouslySetInnerHTML={
-                      highlightedExample ? { __html: highlightedExample } : undefined
-                    }
-                  >
-                    {highlightedExample ? undefined : FEED_EXAMPLE_JSON}
-                  </code>
-                </pre>
-                <Button
+              <div className="space-y-2">
+                <button
                   type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  className="absolute right-1.5 top-1.5 text-tertiary hover:text-foreground"
-                  aria-label={t('externalFeeds.copy')}
-                  title={t('externalFeeds.copy')}
-                  onClick={() => {
-                    void handleCopyExample();
-                  }}
+                  aria-expanded={showJsonExample}
+                  aria-controls={jsonExampleId}
+                  onClick={() => setShowJsonExample((prev) => !prev)}
+                  className="flex w-full cursor-pointer items-center gap-2 rounded-md border border-subtle bg-sunken/60 px-3 py-2 text-left text-label-sm font-medium text-secondary transition-colors hover:bg-fill-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                 >
-                  {copied ? (
-                    <Check className="size-3.5 text-status-green" />
-                  ) : (
-                    <Copy className="size-3.5" />
-                  )}
-                </Button>
+                  <ChevronRight
+                    aria-hidden="true"
+                    className={`size-3.5 shrink-0 text-tertiary transition-transform duration-150 ${
+                      showJsonExample ? 'rotate-90' : ''
+                    }`}
+                  />
+                  <span>
+                    {showJsonExample
+                      ? t('externalFeeds.hide-json-example')
+                      : t('externalFeeds.view-json-example')}
+                  </span>
+                </button>
+                {showJsonExample && (
+                  <div
+                    id={jsonExampleId}
+                    className="relative rounded-md border border-subtle bg-sunken"
+                  >
+                    <pre className="overflow-x-auto p-3 pr-11 font-mono text-mono-ui leading-relaxed text-foreground">
+                      <code
+                        dangerouslySetInnerHTML={
+                          highlightedExample ? { __html: highlightedExample } : undefined
+                        }
+                      >
+                        {highlightedExample ? undefined : FEED_EXAMPLE_JSON}
+                      </code>
+                    </pre>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      className="absolute right-1.5 top-1.5 text-tertiary hover:text-foreground"
+                      aria-label={t('externalFeeds.copy')}
+                      title={t('externalFeeds.copy')}
+                      onClick={() => {
+                        void handleCopyExample();
+                      }}
+                    >
+                      {copied ? (
+                        <Check className="size-3.5 text-status-green" />
+                      ) : (
+                        <Copy className="size-3.5" />
+                      )}
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
             <p className="text-label-sm text-tertiary">{t('externalFeeds.cors-note')}</p>

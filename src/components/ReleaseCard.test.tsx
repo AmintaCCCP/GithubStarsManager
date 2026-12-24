@@ -282,6 +282,46 @@ describe('ReleaseCard asset updated indicator', () => {
     expect(screen.getByRole('link', { name: 'View on GitHub' })).toBeInTheDocument();
   });
 
+  it('preserves Assets and Notes visible noun labels when both panels are expanded (zh & en)', () => {
+    const release = makeRelease(1, { body: 'release notes body', updated_asset_ids: [101] });
+
+    const { unmount } = renderCard({
+      language: 'zh',
+      release,
+      isAssetsExpanded: true,
+      isReleaseNotesExpanded: true,
+      truncatedBody: 'release notes body',
+    });
+
+    const zhAssetsBtn = screen.getByRole('button', { name: '隐藏下载资产' });
+    const zhNotesBtn = screen.getByRole('button', { name: '隐藏更新日志' });
+    expect(zhAssetsBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(zhNotesBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(zhAssetsBtn).toHaveTextContent('资产');
+    expect(zhNotesBtn).toHaveTextContent('日志');
+    expect(zhAssetsBtn).not.toHaveTextContent('隐藏');
+    expect(zhNotesBtn).not.toHaveTextContent('隐藏');
+    unmount();
+
+    storeState.language = 'en';
+    renderCard({
+      language: 'en',
+      release,
+      isAssetsExpanded: true,
+      isReleaseNotesExpanded: true,
+      truncatedBody: 'release notes body',
+    });
+
+    const enAssetsBtn = screen.getByRole('button', { name: 'Hide Assets' });
+    const enNotesBtn = screen.getByRole('button', { name: 'Hide Changelog' });
+    expect(enAssetsBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(enNotesBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(enAssetsBtn).toHaveTextContent('Assets');
+    expect(enNotesBtn).toHaveTextContent('Notes');
+    expect(enAssetsBtn).not.toHaveTextContent('Hide');
+    expect(enNotesBtn).not.toHaveTextContent('Hide');
+  });
+
   it('renders pluralized, locale-formatted download counts', () => {
     storeState.language = 'en';
     renderCard({

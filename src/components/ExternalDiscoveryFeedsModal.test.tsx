@@ -1,16 +1,23 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ExternalDiscoveryFeedsModal, detectFeedKindFromUrl } from './ExternalDiscoveryFeedsModal';
 import { createDiscoverySlice } from '../store/slices/discoverySlice';
 import type { DiscoveryChannel, DiscoveryChannelId } from '../types';
 
-const { removeMock, restoreMock, toastUndoMock, storeState } = vi.hoisted(() => ({
-  removeMock: vi.fn(),
-  restoreMock: vi.fn(),
-  toastUndoMock: vi.fn(),
-  storeState: {
-    discoveryChannels: [] as DiscoveryChannel[],
-  },
+const { removeMock, restoreMock, toastUndoMock, safeWriteTextMock, storeState } = vi.hoisted(
+  () => ({
+    removeMock: vi.fn(),
+    restoreMock: vi.fn(),
+    toastUndoMock: vi.fn(),
+    safeWriteTextMock: vi.fn(),
+    storeState: {
+      discoveryChannels: [] as DiscoveryChannel[],
+    },
+  }),
+);
+
+vi.mock('../utils/clipboardUtils', () => ({
+  safeWriteText: (...args: unknown[]) => safeWriteTextMock(...args),
 }));
 
 vi.mock('../store/useAppStore', () => ({
@@ -52,6 +59,8 @@ describe('ExternalDiscoveryFeedsModal', () => {
     removeMock.mockReset();
     restoreMock.mockReset();
     toastUndoMock.mockReset();
+    safeWriteTextMock.mockReset();
+    safeWriteTextMock.mockResolvedValue({ success: true });
   });
 
   it('computes originalIndex against unfiltered store discoveryChannels rather than filtered channels prop', () => {
@@ -129,6 +138,72 @@ describe('ExternalDiscoveryFeedsModal', () => {
     expect(screen.getByText('Feed 1')).toBeInTheDocument();
     expect(screen.getByText('Feed 2')).toBeInTheDocument();
     expect(screen.queryByText(/\bCORS\b/)).not.toBeInTheDocument();
+  });
+
+  it('collapses the JSON format example by default, expands/copies on demand, resets on close, and demotes footer Close to secondary', async () => {
+    const { rerender } = render(
+      <ExternalDiscoveryFeedsModal
+        isOpen
+        onClose={vi.fn()}
+        channels={[]}
+        onToggleChannel={vi.fn()}
+      />,
+    );
+
+    const toggleButton = screen.getByRole('button', { name: 'View JSON format example' });
+    expect(toggleButton).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: 'Copy' })).not.toBeInTheDocument();
+
+    // Only "Add feed" uses primary variant; footer "Close" uses secondary variant
+    const addButton = screen.getByRole('button', { name: 'Add feed' });
+    expect(addButton).toHaveAttribute('data-ui-variant', 'primary');
+    const footerClose = screen
+      .getByTestId('modal-footer')
+      .querySelector('button') as HTMLButtonElement;
+    expect(footerClose).toHaveTextContent('Close');
+    expect(footerClose).toHaveAttribute('data-ui-variant', 'secondary');
+
+    // Expand JSON example and trigger copy
+    fireEvent.click(toggleButton);
+    expect(toggleButton).toHaveAttribute('aria-expanded', 'true');
+    expect(toggleButton).toHaveTextContent('Hide JSON format example');
+    const copyButton = screen.getByRole('button', { name: 'Copy' });
+    expect(copyButton).toBeInTheDocument();
+
+    fireEvent.click(copyButton);
+    await waitFor(() => {
+      expect(safeWriteTextMock).toHaveBeenCalledWith(expect.stringContaining('"repositories"'));
+    });
+
+    // Collapse via second click
+    fireEvent.click(toggleButton);
+    expect(toggleButton).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: 'Copy' })).not.toBeInTheDocument();
+
+    // Expand again, then close and reopen -> resets to collapsed
+    fireEvent.click(toggleButton);
+    expect(toggleButton).toHaveAttribute('aria-expanded', 'true');
+    rerender(
+      <ExternalDiscoveryFeedsModal
+        isOpen={false}
+        onClose={vi.fn()}
+        channels={[]}
+        onToggleChannel={vi.fn()}
+      />,
+    );
+    rerender(
+      <ExternalDiscoveryFeedsModal
+        isOpen
+        onClose={vi.fn()}
+        channels={[]}
+        onToggleChannel={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'View JSON format example' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(screen.queryByRole('button', { name: 'Copy' })).not.toBeInTheDocument();
   });
 });
 

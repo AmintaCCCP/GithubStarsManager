@@ -76,6 +76,8 @@ export const Modal: React.FC<ModalProps> = ({
   unsavedChangesConfirm,
 }) => {
   const { isScrolling, handleScroll } = useScrollbarFlash(isOpen);
+  const scrollAreaRef = React.useRef<HTMLDivElement | null>(null);
+  const [hasBottomOverflow, setHasBottomOverflow] = React.useState(false);
   const dialog = useSafeOptionalDialog();
   const t = useT('app');
   const confirmingCloseRef = React.useRef(false);
@@ -161,21 +163,94 @@ export const Modal: React.FC<ModalProps> = ({
   const resolvedChildren = typeof children === 'function' ? children(renderContext) : children;
   const resolvedFooter = typeof footer === 'function' ? footer(renderContext) : footer;
 
+  const updateBottomOverflow = React.useCallback(() => {
+    const el = scrollAreaRef.current;
+    if (!el) {
+      setHasBottomOverflow(false);
+      return;
+    }
+    setHasBottomOverflow(el.scrollHeight - el.clientHeight - el.scrollTop > 2);
+  }, []);
+
+  const handleScrollAreaScroll = React.useCallback(() => {
+    handleScroll();
+    updateBottomOverflow();
+  }, [handleScroll, updateBottomOverflow]);
+
+  React.useEffect(() => {
+    if (!isOpen || !scrollable) {
+      setHasBottomOverflow(false);
+      return;
+    }
+
+    let rafId = 0;
+    let resizeObserver: ResizeObserver | null = null;
+    let mutationObserver: MutationObserver | null = null;
+
+    const attachObservers = () => {
+      const el = scrollAreaRef.current;
+      if (!el) return;
+      updateBottomOverflow();
+
+      if (typeof ResizeObserver !== 'undefined') {
+        resizeObserver = new ResizeObserver(() => {
+          updateBottomOverflow();
+        });
+        resizeObserver.observe(el);
+        Array.from(el.children).forEach((child) => resizeObserver?.observe(child));
+      }
+
+      if (typeof MutationObserver !== 'undefined') {
+        mutationObserver = new MutationObserver(() => {
+          updateBottomOverflow();
+        });
+        mutationObserver.observe(el, { childList: true, subtree: true });
+      }
+    };
+
+    attachObservers();
+    rafId = window.requestAnimationFrame(() => {
+      if (!resizeObserver && !mutationObserver) {
+        attachObservers();
+      } else {
+        updateBottomOverflow();
+      }
+    });
+    window.addEventListener('resize', updateBottomOverflow);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', updateBottomOverflow);
+      resizeObserver?.disconnect();
+      mutationObserver?.disconnect();
+    };
+  }, [isOpen, scrollable, updateBottomOverflow]);
+
   const content = scrollable ? (
     <>
       <DialogHeader className="shrink-0 border-b border-subtle px-5 py-4 pr-12">
         <DialogTitle>{title}</DialogTitle>
       </DialogHeader>
-      <div
-        data-testid="modal-scroll-area"
-        className={cn(
-          'min-h-0 flex-1 overflow-y-auto px-5 py-4 scrollbar-on-scroll',
-          isScrolling && 'scrolling',
-          contentClassName,
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div
+          ref={scrollAreaRef}
+          data-testid="modal-scroll-area"
+          className={cn(
+            'min-h-0 flex-1 overflow-y-auto px-5 py-4 scrollbar-on-scroll',
+            isScrolling && 'scrolling',
+            contentClassName,
+          )}
+          onScroll={handleScrollAreaScroll}
+        >
+          {resolvedChildren}
+        </div>
+        {hasBottomOverflow && (
+          <div
+            aria-hidden="true"
+            data-testid="modal-scroll-overflow-indicator"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-floating via-floating/85 to-transparent shadow-[inset_0_-10px_10px_-10px_rgba(15,23,42,0.18)] dark:shadow-[inset_0_-10px_12px_-10px_rgba(0,0,0,0.45)]"
+          />
         )}
-        onScroll={handleScroll}
-      >
-        {resolvedChildren}
       </div>
       {resolvedFooter && (
         <div data-testid="modal-footer" className="shrink-0 border-t border-subtle px-5 py-3.5">
