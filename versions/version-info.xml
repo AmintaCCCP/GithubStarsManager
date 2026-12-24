@@ -850,4 +850,24 @@
     </changelog>
     <downloadUrl>https://github.com/AmintaCCCP/GithubStarsManager/releases/tag/v0.9.4</downloadUrl>
   </version>
+  <version>
+    <number>0.9.5</number>
+    <releaseDate>2026-12-24</releaseDate>
+    <changelog>
+      <item>feat: 新增原生 Windows ARM64 NSIS 安装包（-arm64.exe），ARM 设备无需转译即可运行。(PR #857)</item>
+      <item>feat: 统一首次启动引导为单一渐进式画布，减少弹窗跳转。(PR #785)</item>
+      <item>feat: 已访问视图切换保持挂载并将 AI 分析任务提升至应用级运行，新增共享批量任务工具栏进度与停止控件。(PR #780, #791)</item>
+      <item>feat: 引入两级破坏性操作交互体系（撤销 Toast 与风险分级 ConfirmDialog），新增统一面向用户的错误映射与内联恢复状态。(PR #793, #794)</item>
+      <item>feat: 新增共享骨架屏、头像与懒加载回退组件，补齐各视图骨架屏、FormField 内联校验、统一 PasswordInput 与未保存更改守卫。(PR #787, #792, #796, #797, #864)</item>
+      <item>feat: 设置中心扁平化为 2 层结构并改写通俗化文案，统一分类编辑与 AI 面板控件，默认展开「高级设置」分组。(PR #833, #861, #881)</item>
+      <item>feat: 精简发现页默认频道，新增统一订阅源管理器、固定筛选、Star 后归类流程、向量索引单例指示与隐藏已 Star 宽限期。(PR #834, #858, #865)</item>
+      <item>feat: 优化搜索快捷键作用域与桌面端多视图交互，支持按筛选范围标记 Release 已读并撤销、Fork 失败重试、Star 同步取消与进度及 Gist 批量 AI 分析。(PR #786, #821, #823, #835, #836, #859, #862, #863)</item>
+      <item>security: 加固 aria2 密钥复用与 github-raw HTTPS 代理、跨域重定向剥离 API Key、敏感配置禁缓存、Gemini 请求头传参脱敏、Worker 恒定时间鉴权及 Electron 导航与 IPC 来源校验。(PR #819, #820, #822, #824, #827, #829)</item>
+      <item>perf: 全链路性能优化：MCP/SQLite 查询与过滤下推、异步插件与 Electron I/O、有界并发批处理与同步、非活动设置懒加载、保活视图虚拟列表门控与入口 bundle 拆分。(PR #778, #779, #781-#784, #788, #789, #837-#842, #866-#870)</item>
+      <item>fix: 迁移样式至 CSS-first Tailwind v4 并补齐主题令牌，将图片灯箱迁至 Radix Dialog 并在非活动保活视图挂起浮层，修复国际化、问答中断渲染、AI 暂停态反馈与批量 Star 关闭守卫。(PR #776, #777, #790, #795, #798, #818, #832, #860, #880)</item>
+      <item>refactor: 完成大批代码重构与死代码清理，抽取共享工作池、事务助手、AdaptiveBatchRunner 与统计视图，现代化 React 19 与工具函数，并全面更新技术文档与架构图。(PR #765-#775, #799-#803, #825, #826, #828, #830, #831, #843, #847, #848, #850, #871-#874)</item>
+      <item>build: 升级 Node.js 26 LTS，引入 Prettier/Husky/lint-staged 格式门禁与 AGENTS.md，加固 macOS/Linux/Docker CI 与安全审计，并升级 wrangler、typescript、hono、mermaid、i18next 等依赖。(PR #804-#812, #814-#817, #844-#846, #849, #853, #854, #856, #875-#879)</item>
+    </changelog>
+    <downloadUrl>https://github.com/AmintaCCCP/GithubStarsManager/releases/tag/v0.9.5</downloadUrl>
+  </version>
 </versions>
