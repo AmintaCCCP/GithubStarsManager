@@ -16,19 +16,26 @@ export const FAST_PATH_FOCI: readonly FastPathFocus[] = ['usage', 'general', 'de
 /** 根目录 README（含 readme.txt / README.zh.md 等变体），快速路径唯一读取对象。 */
 export const ROOT_README_PATH = /^readme(?:\.[a-z0-9_-]+)?\.(?:md|mdx|markdown|txt)$/i;
 
-export const findRootReadmePath = (paths: string[]): string | null => paths.find((path) => ROOT_README_PATH.test(path)) ?? null;
+export const findRootReadmePath = (paths: string[]): string | null =>
+  paths.find((path) => ROOT_README_PATH.test(path)) ?? null;
 
 const FAST_PATH_HEADING_PATTERNS: Record<FastPathFocus, RegExp> = {
-  usage: /(?:^|\b)(?:install(?:ation)?|setup|quick\s*start|getting\s*started|usage|how\s+to\s+use|use|requirements|prerequisites|dependencies)(?:\b|$)|安装|快速开始|快速上手|使用(?:方法|指南|说明)?|开始使用|环境要求|前置条件|依赖/i,
-  general: /(?:^|\b)(?:what\s+it\s+does|overview|introduction|features?|about|highlights?|why)(?:\b|$)|简介|介绍|功能(?:特性)?|这是什么|核心能力|特性/i,
-  deployment: /(?:^|\b)(?:deploy(?:ment)?|docker|self[-\s]?host(?:ing)?|production|hosting|compose)(?:\b|$)|部署|容器化|自托管|生产环境/i,
+  usage:
+    /(?:^|\b)(?:install(?:ation)?|setup|quick\s*start|getting\s*started|usage|how\s+to\s+use|use|requirements|prerequisites|dependencies)(?:\b|$)|安装|快速开始|快速上手|使用(?:方法|指南|说明)?|开始使用|环境要求|前置条件|依赖/i,
+  general:
+    /(?:^|\b)(?:what\s+it\s+does|overview|introduction|features?|about|highlights?|why)(?:\b|$)|简介|介绍|功能(?:特性)?|这是什么|核心能力|特性/i,
+  deployment:
+    /(?:^|\b)(?:deploy(?:ment)?|docker|self[-\s]?host(?:ing)?|production|hosting|compose)(?:\b|$)|部署|容器化|自托管|生产环境/i,
 };
 
 /**
  * 判定本轮是否允许快速路径：设置开关未显式关闭，且任务深度不是
  * deep/unlimited（深入档位以全面取证为目标，快速路径默认关闭）。
  */
-export const resolveFastPathEnabled = (input: { fastPath?: boolean; taskDepth?: 'default' | 'quick' | 'deep' | 'unlimited' }): boolean =>
+export const resolveFastPathEnabled = (input: {
+  fastPath?: boolean;
+  taskDepth?: 'default' | 'quick' | 'deep' | 'unlimited';
+}): boolean =>
   input.fastPath !== false && input.taskDepth !== 'deep' && input.taskDepth !== 'unlimited';
 
 /**
@@ -38,12 +45,15 @@ export const resolveFastPathEnabled = (input: { fastPath?: boolean; taskDepth?: 
 export const hasPriorAssistantTurn = (messages: ReadonlyArray<{ role: string }>): boolean =>
   messages.slice(0, -1).some((message) => message.role === 'assistant');
 
-const questionTerms = (question: string): string[] => Array.from(new Set(
-  question
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}_]+/u)
-    .filter((term) => term.length >= 2),
-));
+const questionTerms = (question: string): string[] =>
+  Array.from(
+    new Set(
+      question
+        .toLowerCase()
+        .split(/[^\p{L}\p{N}_]+/u)
+        .filter((term) => term.length >= 2),
+    ),
+  );
 
 /** 问题词与标题的常见同源词（use → usage 等），补齐子串匹配漏掉的形态变化。 */
 const TERM_VARIANTS: Record<string, string[]> = {
@@ -58,9 +68,14 @@ const TERM_VARIANTS: Record<string, string[]> = {
 
 const headingRelevance = (title: string, terms: string[]): number => {
   const collapsed = title.toLowerCase();
-  return terms.reduce((score, term) => (
-    score + ([term, ...(TERM_VARIANTS[term] ?? [])].some((variant) => collapsed.includes(variant)) ? 1 : 0)
-  ), 0);
+  return terms.reduce(
+    (score, term) =>
+      score +
+      ([term, ...(TERM_VARIANTS[term] ?? [])].some((variant) => collapsed.includes(variant))
+        ? 1
+        : 0),
+    0,
+  );
 };
 
 /**
@@ -97,10 +112,19 @@ export const selectFastPathSegments = (
   focus: FastPathFocus,
   question: string,
 ): Array<{ lineStart: number; lineEnd: number; excerpt: string; label: string }> => {
-  const intents = [focus, ...FAST_PATH_FOCI.filter((candidate) => candidate !== focus && FAST_PATH_HEADING_PATTERNS[candidate].test(question))];
+  const intents = [
+    focus,
+    ...FAST_PATH_FOCI.filter(
+      (candidate) => candidate !== focus && FAST_PATH_HEADING_PATTERNS[candidate].test(question),
+    ),
+  ];
   const patterns = intents.map((candidate) => FAST_PATH_HEADING_PATTERNS[candidate]);
   const terms = questionTerms(question);
-  const normalizedQuestion = question.toLowerCase().replace(/[^\p{L}\p{N}\s]+/gu, ' ').replace(/\s+/g, ' ').trim();
+  const normalizedQuestion = question
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   // 多词标题原样出现在问题里时直接入选（如 “offline mode” → `## Offline Mode`）。
   // 只认两词及以上的完整短语，避免 “support” 这类动词把 `## Support` 链接区
   // 误当作证据；一级标题是项目名（如 `# Open WebUI`），选中它会让
@@ -108,20 +132,32 @@ export const selectFastPathSegments = (
   const phraseTitles = document.headings
     .filter((heading) => {
       if (heading.level <= 1) return false;
-      const title = heading.title.toLowerCase().replace(/[^\p{L}\p{N}\s]+/gu, ' ').replace(/\s+/g, ' ').trim();
-      return title.split(' ').length >= 2 && title.length >= 5 && normalizedQuestion.includes(title);
+      const title = heading.title
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return (
+        title.split(' ').length >= 2 && title.length >= 5 && normalizedQuestion.includes(title)
+      );
     })
     .map((heading) => heading.title);
-  let matchedTitles = Array.from(new Set([
-    ...document.headings
-    .filter((heading) => patterns.some((pattern) => pattern.test(heading.title)))
-    .map((heading) => heading.title),
-    ...phraseTitles,
-  ]));
+  let matchedTitles = Array.from(
+    new Set([
+      ...document.headings
+        .filter((heading) => patterns.some((pattern) => pattern.test(heading.title)))
+        .map((heading) => heading.title),
+      ...phraseTitles,
+    ]),
+  );
   // 有些 README 把 Docker 部署写在 Quick Start / Installation 里而不单列
   // Deployment 标题（如 n8n）。仅当问题明确提到容器且没有部署标题时回落到
   // usage 标题，避免让“如何部署到生产”误取通用安装章节。
-  if (matchedTitles.length === 0 && focus === 'deployment' && /docker|compose|容器/i.test(question)) {
+  if (
+    matchedTitles.length === 0 &&
+    focus === 'deployment' &&
+    /docker|compose|容器/i.test(question)
+  ) {
     matchedTitles = document.headings
       .filter((heading) => FAST_PATH_HEADING_PATTERNS.usage.test(heading.title))
       .map((heading) => heading.title);
@@ -129,7 +165,9 @@ export const selectFastPathSegments = (
   const rankByTitle = (title: string): number => headingRelevance(title, terms);
   const ranked = sectionSegments(document, matchedTitles, rankByTitle)
     .map((segment) => ({ segment, score: rankByTitle(segment.label) }))
-    .sort((left, right) => right.score - left.score || left.segment.lineStart - right.segment.lineStart);
+    .sort(
+      (left, right) => right.score - left.score || left.segment.lineStart - right.segment.lineStart,
+    );
   const lines = document.content.split('\n');
   // 先按意图保名额，再按得分补足到 3 段；导语段的名额分配在补足之后进行，
   // 只能挤占填充章节（见上方截断优先级），因此无需再对结果做 slice 截断。
@@ -200,7 +238,12 @@ export const selectFastPathSegments = (
   // 位于截断点之后、或摘录末尾只剩标题截断残段的行不计入正文，防止可见摘录
   // 只有标题与空白的章节入选并直接作答。
   const rangeHasBodyContent = (lineStart: number, lineEnd: number): boolean =>
-    hasBodyContent(lines.slice(lineStart - 1, lineEnd).join('\n').slice(0, MAX_EVIDENCE_EXCERPT_CHARS));
+    hasBodyContent(
+      lines
+        .slice(lineStart - 1, lineEnd)
+        .join('\n')
+        .slice(0, MAX_EVIDENCE_EXCERPT_CHARS),
+    );
   type RankedItem = (typeof ranked)[number];
   // 行区间 [lineStart, lineEnd] 的拼接文本按 MAX_EVIDENCE_EXCERPT_CHARS 截断后
   // 仍覆盖到的最后一行（审计 U7mZ）：第 L 行在拼接文本中的起始偏移等于其前各
@@ -228,20 +271,36 @@ export const selectFastPathSegments = (
   // 在内的最早嵌套已选章节起始行之前，两段零重叠、不重复输出）。候选自身包含
   // 已入选嵌套章节时落入包含方向前缀处置，admits 按前缀可见范围做正文校验，
   // 前缀摘录不可见即拒绝，不浪费名额。
-  const overlapDisposition = (candidate: RankedItem, pool: ReadonlySet<RankedItem>): null | 'contained' | { prefixEnd: number } => {
+  const overlapDisposition = (
+    candidate: RankedItem,
+    pool: ReadonlySet<RankedItem>,
+  ): null | 'contained' | { prefixEnd: number } => {
     let prefixEnd: number | null = null;
     for (const item of pool) {
-      if (candidate.segment.lineStart > item.segment.lineStart && candidate.segment.lineStart <= item.segment.lineEnd) {
+      if (
+        candidate.segment.lineStart > item.segment.lineStart &&
+        candidate.segment.lineStart <= item.segment.lineEnd
+      ) {
         let effectiveEnd = excerptCoveredLineEnd(item.segment.lineStart, item.segment.lineEnd);
         for (const nested of pool) {
-          if (nested !== item && nested.segment.lineStart > item.segment.lineStart && nested.segment.lineStart <= item.segment.lineEnd) {
+          if (
+            nested !== item &&
+            nested.segment.lineStart > item.segment.lineStart &&
+            nested.segment.lineStart <= item.segment.lineEnd
+          ) {
             effectiveEnd = Math.min(effectiveEnd, nested.segment.lineStart - 1);
           }
         }
         if (candidate.segment.lineStart < effectiveEnd) return 'contained';
       }
-      if (candidate.segment.lineStart < item.segment.lineStart && item.segment.lineStart <= candidate.segment.lineEnd) {
-        prefixEnd = prefixEnd === null ? item.segment.lineStart - 1 : Math.min(prefixEnd, item.segment.lineStart - 1);
+      if (
+        candidate.segment.lineStart < item.segment.lineStart &&
+        item.segment.lineStart <= candidate.segment.lineEnd
+      ) {
+        prefixEnd =
+          prefixEnd === null
+            ? item.segment.lineStart - 1
+            : Math.min(prefixEnd, item.segment.lineStart - 1);
       }
     }
     return prefixEnd === null ? null : { prefixEnd };
@@ -254,16 +313,29 @@ export const selectFastPathSegments = (
   // 摘录必含非标题正文。
   const admits = (candidate: RankedItem, pool: ReadonlySet<RankedItem>): boolean => {
     const disposition = overlapDisposition(candidate, pool);
-    const visibleEnd = Math.min(candidate.segment.lineEnd, excerptCoveredLineEnd(candidate.segment.lineStart, candidate.segment.lineEnd));
+    const visibleEnd = Math.min(
+      candidate.segment.lineEnd,
+      excerptCoveredLineEnd(candidate.segment.lineStart, candidate.segment.lineEnd),
+    );
     if (disposition === null) return rangeHasBodyContent(candidate.segment.lineStart, visibleEnd);
     if (disposition === 'contained') return false;
-    return rangeHasBodyContent(candidate.segment.lineStart, Math.min(disposition.prefixEnd, visibleEnd));
+    return rangeHasBodyContent(
+      candidate.segment.lineStart,
+      Math.min(disposition.prefixEnd, visibleEnd),
+    );
   };
   const reserved = new Set<RankedItem>();
   for (const intent of intents) {
-    const covered = Array.from(reserved).some((item) => FAST_PATH_HEADING_PATTERNS[intent].test(item.segment.label));
+    const covered = Array.from(reserved).some((item) =>
+      FAST_PATH_HEADING_PATTERNS[intent].test(item.segment.label),
+    );
     if (covered) continue;
-    const best = ranked.find((item) => !reserved.has(item) && FAST_PATH_HEADING_PATTERNS[intent].test(item.segment.label) && admits(item, reserved));
+    const best = ranked.find(
+      (item) =>
+        !reserved.has(item) &&
+        FAST_PATH_HEADING_PATTERNS[intent].test(item.segment.label) &&
+        admits(item, reserved),
+    );
     if (best) reserved.add(best);
   }
   const chosen = new Set<RankedItem>(reserved);
@@ -308,7 +380,8 @@ export const selectFastPathSegments = (
   let leadSourceOriginalEnd: number | null = null;
   if (focus === 'general') {
     const openingHeading = document.headings[0];
-    const opensWithLowerLevelHeading = openingHeading !== undefined && openingHeading.lineStart === 1 && openingHeading.level > 1;
+    const opensWithLowerLevelHeading =
+      openingHeading !== undefined && openingHeading.lineStart === 1 && openingHeading.level > 1;
     // 首行是否为标题行（审计 Up06）：首行为普通说明文字时，第 1 行本身就是
     // 导语内容，有效性下限不得把它排除在检查之外。
     const firstLineIsHeading = openingHeading?.lineStart === 1;
@@ -321,24 +394,34 @@ export const selectFastPathSegments = (
     // 说明文字前有超长空白行时，按 24,000 字符截断后的摘录只含标题与空白，
     // 该前导段不得占名额；摘录构造与下方 excerpt 字段的实际输出完全一致。
     const leadHasContentBeyondHeading = (lineEnd: number): boolean => {
-      const excerptLines = lines.slice(0, lineEnd).join('\n').slice(0, MAX_EVIDENCE_EXCERPT_CHARS).split('\n');
-      return excerptLines.slice(firstLineIsHeading ? 1 : 0).some((line) => !isHeadingOrFragmentLine(line));
+      const excerptLines = lines
+        .slice(0, lineEnd)
+        .join('\n')
+        .slice(0, MAX_EVIDENCE_EXCERPT_CHARS)
+        .split('\n');
+      return excerptLines
+        .slice(firstLineIsHeading ? 1 : 0)
+        .some((line) => !isHeadingOrFragmentLine(line));
     };
     if (openingHeading && opensWithLowerLevelHeading) {
-      const openingSection = sectionSegments(document, [openingHeading.title])
-        .find((segment) => segment.lineStart === openingHeading.lineStart) ?? null;
+      const openingSection =
+        sectionSegments(document, [openingHeading.title]).find(
+          (segment) => segment.lineStart === openingHeading.lineStart,
+        ) ?? null;
       if (
-        openingSection
-        && chosen.size > 0
-        && chosen.size < 3
-        && !Array.from(chosen).some((item) => item.segment.lineStart === openingHeading.lineStart)
+        openingSection &&
+        chosen.size > 0 &&
+        chosen.size < 3 &&
+        !Array.from(chosen).some((item) => item.segment.lineStart === openingHeading.lineStart)
       ) {
         // 审计 UctX：嵌套已选章节起始于开头章节行范围内时，前导段截断到该章节
         // 起始行之前（而非整体跳过，保留嵌套章节之上的章节自述内容）。
         const nestedChosenLineStart = Array.from(chosen).reduce(
-          (min, item) => (item.segment.lineStart > openingSection.lineStart && item.segment.lineStart <= openingSection.lineEnd
-            ? Math.min(min, item.segment.lineStart)
-            : min),
+          (min, item) =>
+            item.segment.lineStart > openingSection.lineStart &&
+            item.segment.lineStart <= openingSection.lineEnd
+              ? Math.min(min, item.segment.lineStart)
+              : min,
           Number.POSITIVE_INFINITY,
         );
         const lineEnd = Math.min(openingSection.lineEnd, nestedChosenLineStart - 1);
@@ -401,16 +484,22 @@ export const selectFastPathSegments = (
   const effectiveSegments = new Map<RankedItem, OutputSegment>();
   for (const item of chosenItems) {
     const nestedLineStarts = chosenItems
-      .filter((other) => other !== item
-        && other.segment.lineStart > item.segment.lineStart
-        && other.segment.lineStart <= item.segment.lineEnd)
+      .filter(
+        (other) =>
+          other !== item &&
+          other.segment.lineStart > item.segment.lineStart &&
+          other.segment.lineStart <= item.segment.lineEnd,
+      )
       .map((other) => other.segment.lineStart);
     if (nestedLineStarts.length === 0) continue;
     const lineEnd = Math.min(...nestedLineStarts) - 1;
     effectiveSegments.set(item, {
       lineStart: item.segment.lineStart,
       lineEnd,
-      excerpt: lines.slice(item.segment.lineStart - 1, lineEnd).join('\n').slice(0, MAX_EVIDENCE_EXCERPT_CHARS),
+      excerpt: lines
+        .slice(item.segment.lineStart - 1, lineEnd)
+        .join('\n')
+        .slice(0, MAX_EVIDENCE_EXCERPT_CHARS),
       label: item.segment.label,
     });
   }
@@ -486,18 +575,27 @@ export const selectFastPathSegments = (
   const boundaryStack: Array<{ level: number; lineStart: number }> = [];
   for (let index = document.headings.length - 1; index >= 0; index -= 1) {
     const heading = document.headings[index];
-    while (boundaryStack.length > 0 && boundaryStack[boundaryStack.length - 1].level > heading.level) boundaryStack.pop();
-    nextSameOrHigherLevelLineStart[index] = boundaryStack.length > 0
-      ? boundaryStack[boundaryStack.length - 1].lineStart
-      : lines.length + 1;
+    while (
+      boundaryStack.length > 0 &&
+      boundaryStack[boundaryStack.length - 1].level > heading.level
+    )
+      boundaryStack.pop();
+    nextSameOrHigherLevelLineStart[index] =
+      boundaryStack.length > 0
+        ? boundaryStack[boundaryStack.length - 1].lineStart
+        : lines.length + 1;
     boundaryStack.push({ level: heading.level, lineStart: heading.lineStart });
   }
-  const leftoverCandidates: Array<{ score: number; visibleEnd: number; segment: OutputSegment }> = [];
+  const leftoverCandidates: Array<{ score: number; visibleEnd: number; segment: OutputSegment }> =
+    [];
   for (const run of leftoverRuns) {
     for (let headingIndex = 0; headingIndex < document.headings.length; headingIndex += 1) {
       const heading = document.headings[headingIndex];
       if (heading.lineStart < run.lineStart || heading.lineStart > run.lineEnd) continue;
-      const sectionEnd = Math.max(heading.lineStart, nextSameOrHigherLevelLineStart[headingIndex] - 1);
+      const sectionEnd = Math.max(
+        heading.lineStart,
+        nextSameOrHigherLevelLineStart[headingIndex] - 1,
+      );
       const lineEnd = Math.min(sectionEnd, run.lineEnd);
       if (lineEnd < heading.lineStart) continue;
       const visibleEnd = excerptCoveredLineEnd(heading.lineStart, lineEnd);
@@ -505,11 +603,14 @@ export const selectFastPathSegments = (
       if (lastLeftover && lastLeftover.segment.lineEnd >= heading.lineStart) {
         // 上一候选覆盖该标题：仅当标题位于其可见摘录之内且摘录内确有正文时才
         // 跳过；标题后只有空白、正文位于截断点之后时，该标题照常独立参选。
-        const headingOffset = documentLineOffset(heading.lineStart) - documentLineOffset(lastLeftover.segment.lineStart);
+        const headingOffset =
+          documentLineOffset(heading.lineStart) -
+          documentLineOffset(lastLeftover.segment.lineStart);
         if (
-          heading.lineStart < lastLeftover.visibleEnd
-          && hasBodyContent(lastLeftover.segment.excerpt.slice(headingOffset))
-        ) continue;
+          heading.lineStart < lastLeftover.visibleEnd &&
+          hasBodyContent(lastLeftover.segment.excerpt.slice(headingOffset))
+        )
+          continue;
         // 标题在可见摘录之外：上一候选截断到该标题之前（输出层同一截断语义，
         // 重建 excerpt 与原摘录一致，不丢失已可见正文），该标题作为独立候选
         // 参与名额分配。visibleEnd 同步收敛到截断后的区间（重建摘录未再触达
@@ -518,7 +619,10 @@ export const selectFastPathSegments = (
         lastLeftover.segment = {
           lineStart: lastLeftover.segment.lineStart,
           lineEnd: truncatedEnd,
-          excerpt: lines.slice(lastLeftover.segment.lineStart - 1, truncatedEnd).join('\n').slice(0, MAX_EVIDENCE_EXCERPT_CHARS),
+          excerpt: lines
+            .slice(lastLeftover.segment.lineStart - 1, truncatedEnd)
+            .join('\n')
+            .slice(0, MAX_EVIDENCE_EXCERPT_CHARS),
           label: lastLeftover.segment.label,
         };
         lastLeftover.visibleEnd = Math.min(lastLeftover.visibleEnd, truncatedEnd);
@@ -530,7 +634,10 @@ export const selectFastPathSegments = (
         segment: {
           lineStart: heading.lineStart,
           lineEnd,
-          excerpt: lines.slice(heading.lineStart - 1, lineEnd).join('\n').slice(0, MAX_EVIDENCE_EXCERPT_CHARS),
+          excerpt: lines
+            .slice(heading.lineStart - 1, lineEnd)
+            .join('\n')
+            .slice(0, MAX_EVIDENCE_EXCERPT_CHARS),
           label: heading.title,
         },
       });
@@ -541,7 +648,9 @@ export const selectFastPathSegments = (
   // 顺序分配会让零分章节挤掉与问题词重合的章节（如得分 0 的 `### Linux` 挤掉
   // 问题提到 Windows 时的 `### Windows`），快速路径接受该回答且不回落完整循环，
   // 高分说明因此缺失。得分排序与最终输出排序使用同一比较规则。
-  const rankedLeftovers = [...leftoverCandidates].sort((left, right) => right.score - left.score || left.segment.lineStart - right.segment.lineStart);
+  const rankedLeftovers = [...leftoverCandidates].sort(
+    (left, right) => right.score - left.score || left.segment.lineStart - right.segment.lineStart,
+  );
   let slotBudget = 3 - outputEntries.length - (lead ? 1 : 0);
   for (const candidate of rankedLeftovers) {
     if (slotBudget <= 0) break;
@@ -550,7 +659,9 @@ export const selectFastPathSegments = (
   }
   // 输出保持相关度排序（导语段固定在最前，其后得分降序、行号升序），剩余小节
   // 候选按同一比较规则并入。
-  outputEntries.sort((left, right) => right.score - left.score || left.segment.lineStart - right.segment.lineStart);
+  outputEntries.sort(
+    (left, right) => right.score - left.score || left.segment.lineStart - right.segment.lineStart,
+  );
   const segments = outputEntries.map((entry) => entry.segment);
   return lead ? [lead, ...segments] : segments;
 };
@@ -559,6 +670,7 @@ export const selectFastPathSegments = (
  * 快速路径回答的补充说明：允许模型声明“README 未覆盖 X”，不因可选需求
  * 缺失而臆测（方案 §1.1）。追加在 buildUserPrompt 之后，随回答提示词下发。
  */
-export const fastPathAnswerNote = (language: AppLanguage): string => language === 'zh'
-  ? '\n\n本轮为快速路径：证据仅来自根 README 的相关章节。回答必须直接给出用户所问的具体命令或步骤，不要只描述它在文档中的位置。若 README 未覆盖用户问题的某个部分，直接说明“未在已读取文件中找到：X”即可；不要为了补全可选需求继续检索，也不得臆测。'
-  : '\n\nThis turn used the fast path: evidence comes only from the matched root README sections. Answer with the concrete command or steps the user asked for; do not merely describe where they live in the docs. If the README does not cover part of the question, state “not found in the files read: X” instead of retrieving further or guessing.';
+export const fastPathAnswerNote = (language: AppLanguage): string =>
+  language === 'zh'
+    ? '\n\n本轮为快速路径：证据仅来自根 README 的相关章节。回答必须直接给出用户所问的具体命令或步骤，不要只描述它在文档中的位置。若 README 未覆盖用户问题的某个部分，直接说明“未在已读取文件中找到：X”即可；不要为了补全可选需求继续检索，也不得臆测。'
+    : '\n\nThis turn used the fast path: evidence comes only from the matched root README sections. Answer with the concrete command or steps the user asked for; do not merely describe where they live in the docs. If the README does not cover part of the question, state “not found in the files read: X” instead of retrieving further or guessing.';

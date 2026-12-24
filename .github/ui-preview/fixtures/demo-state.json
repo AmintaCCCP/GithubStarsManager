@@ -30,27 +30,14 @@
         "login": "ollama",
         "avatar_url": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='64'%20height='64'%3E%3Crect%20width='64'%20height='64'%20rx='32'%20fill='%230ea5e9'/%3E%3C/svg%3E"
       },
-      "topics": [
-        "llm",
-        "local-inference",
-        "golang",
-        "ai"
-      ],
+      "topics": ["llm", "local-inference", "golang", "ai"],
       "archived": false,
       "fork": false,
       "open_issues_count": 1420,
       "default_branch": "main",
       "ai_summary": "本地大模型运行时，支持一键拉取并运行 Llama、Qwen、DeepSeek 等主流开源模型，提供 OpenAI 兼容 API 与模型管理 CLI，是本地推理场景的事实标准。",
-      "ai_tags": [
-        "AI 推理",
-        "本地部署",
-        "开发者工具"
-      ],
-      "ai_platforms": [
-        "macOS",
-        "Linux",
-        "Windows"
-      ],
+      "ai_tags": ["AI 推理", "本地部署", "开发者工具"],
+      "ai_platforms": ["macOS", "Linux", "Windows"],
       "analyzed_at": "2026-10-02T14:30:00Z",
       "license": "MIT"
     },
@@ -72,24 +59,14 @@
         "login": "vitejs",
         "avatar_url": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='64'%20height='64'%3E%3Crect%20width='64'%20height='64'%20rx='32'%20fill='%23a855f7'/%3E%3C/svg%3E"
       },
-      "topics": [
-        "frontend",
-        "bundler",
-        "dev-server",
-        "esm"
-      ],
+      "topics": ["frontend", "bundler", "dev-server", "esm"],
       "archived": false,
       "fork": false,
       "open_issues_count": 780,
       "default_branch": "main",
       "ai_summary": "新一代前端构建工具，基于原生 ESM 的秒级冷启动开发服务器，配合 Rollup 生产构建，插件生态覆盖主流框架。",
-      "ai_tags": [
-        "构建工具",
-        "前端工程化"
-      ],
-      "ai_platforms": [
-        "Web"
-      ],
+      "ai_tags": ["构建工具", "前端工程化"],
+      "ai_platforms": ["Web"],
       "analyzed_at": "2026-09-20T11:02:00Z",
       "license": "MIT"
     },
@@ -111,27 +88,14 @@
         "login": "microsoft",
         "avatar_url": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='64'%20height='64'%3E%3Crect%20width='64'%20height='64'%20rx='32'%20fill='%232563eb'/%3E%3C/svg%3E"
       },
-      "topics": [
-        "testing",
-        "e2e",
-        "automation",
-        "browser"
-      ],
+      "topics": ["testing", "e2e", "automation", "browser"],
       "archived": false,
       "fork": false,
       "open_issues_count": 640,
       "default_branch": "main",
       "ai_summary": "微软出品的端到端测试与自动化框架，跨 Chromium/Firefox/WebKit 三引擎，提供自动等待、追踪与代码生成，CI 集成成熟。",
-      "ai_tags": [
-        "自动化测试",
-        "浏览器自动化",
-        "CI/CD"
-      ],
-      "ai_platforms": [
-        "macOS",
-        "Linux",
-        "Windows"
-      ],
+      "ai_tags": ["自动化测试", "浏览器自动化", "CI/CD"],
+      "ai_platforms": ["macOS", "Linux", "Windows"],
       "analyzed_at": "2026-10-06T09:40:00Z",
       "license": "Apache-2.0"
     },
@@ -153,12 +117,7 @@
         "login": "BurntSushi",
         "avatar_url": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='64'%20height='64'%3E%3Crect%20width='64'%20height='64'%20rx='32'%20fill='%23f59e0b'/%3E%3C/svg%3E"
       },
-      "topics": [
-        "search",
-        "cli",
-        "regex",
-        "rust"
-      ],
+      "topics": ["search", "cli", "regex", "rust"],
       "archived": false,
       "fork": false,
       "open_issues_count": 96,
@@ -183,23 +142,14 @@
         "login": "tailwindlabs",
         "avatar_url": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='64'%20height='64'%3E%3Crect%20width='64'%20height='64'%20rx='32'%20fill='%2306b6d4'/%3E%3C/svg%3E"
       },
-      "topics": [
-        "css",
-        "design-system",
-        "utility-first"
-      ],
+      "topics": ["css", "design-system", "utility-first"],
       "archived": false,
       "fork": false,
       "open_issues_count": 210,
       "default_branch": "main",
       "ai_summary": "原子化 CSS 框架，以工具类组合替代语义类名，v4 引擎改为编译期按需生成，与主流框架深度集成。",
-      "ai_tags": [
-        "CSS",
-        "UI 开发"
-      ],
-      "ai_platforms": [
-        "Web"
-      ],
+      "ai_tags": ["CSS", "UI 开发"],
+      "ai_platforms": ["Web"],
       "analyzed_at": "2026-08-30T15:12:00Z",
       "license": "MIT"
     },
@@ -221,12 +171,7 @@
         "login": "jesseduffield",
         "avatar_url": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='64'%20height='64'%3E%3Crect%20width='64'%20height='64'%20rx='32'%20fill='%2310b981'/%3E%3C/svg%3E"
       },
-      "topics": [
-        "git",
-        "tui",
-        "terminal",
-        "golang"
-      ],
+      "topics": ["git", "tui", "terminal", "golang"],
       "archived": false,
       "fork": false,
       "open_issues_count": 810,
@@ -251,25 +196,14 @@
         "login": "zed-industries",
         "avatar_url": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='64'%20height='64'%3E%3Crect%20width='64'%20height='64'%20rx='32'%20fill='%23ef4444'/%3E%3C/svg%3E"
       },
-      "topics": [
-        "editor",
-        "ide",
-        "rust",
-        "collaboration"
-      ],
+      "topics": ["editor", "ide", "rust", "collaboration"],
       "archived": false,
       "fork": false,
       "open_issues_count": 3200,
       "default_branch": "main",
       "ai_summary": "高性能协作代码编辑器，Rust + GPU 渲染实现极低延迟，内置 LSP、AI 辅助与多人实时协作。",
-      "ai_tags": [
-        "编辑器",
-        "开发工具"
-      ],
-      "ai_platforms": [
-        "macOS",
-        "Linux"
-      ],
+      "ai_tags": ["编辑器", "开发工具"],
+      "ai_platforms": ["macOS", "Linux"],
       "analyzed_at": "2026-10-15T10:00:00Z",
       "license": "GPL-3.0"
     },
@@ -291,12 +225,7 @@
         "login": "facebook",
         "avatar_url": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='64'%20height='64'%3E%3Crect%20width='64'%20height='64'%20rx='32'%20fill='%233b82f6'/%3E%3C/svg%3E"
       },
-      "topics": [
-        "ui",
-        "frontend",
-        "javascript",
-        "react"
-      ],
+      "topics": ["ui", "frontend", "javascript", "react"],
       "archived": false,
       "fork": false,
       "open_issues_count": 980,
@@ -321,26 +250,14 @@
         "login": "lobehub",
         "avatar_url": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='64'%20height='64'%3E%3Crect%20width='64'%20height='64'%20rx='32'%20fill='%238b5cf6'/%3E%3C/svg%3E"
       },
-      "topics": [
-        "chatbot",
-        "ai",
-        "nextjs",
-        "agents"
-      ],
+      "topics": ["chatbot", "ai", "nextjs", "agents"],
       "archived": false,
       "fork": false,
       "open_issues_count": 1800,
       "default_branch": "main",
       "ai_summary": "开源 AI 对话框架，支持多模型聚合、插件市场、知识库与 Agent 编排，界面设计现代，适合自建 AI 助手平台。",
-      "ai_tags": [
-        "AI 应用",
-        "聊天机器人",
-        "知识库"
-      ],
-      "ai_platforms": [
-        "Web",
-        "Docker"
-      ],
+      "ai_tags": ["AI 应用", "聊天机器人", "知识库"],
+      "ai_platforms": ["Web", "Docker"],
       "analyzed_at": "2026-10-20T13:45:00Z",
       "license": "Apache-2.0"
     },
@@ -362,25 +279,14 @@
         "login": "excalidraw",
         "avatar_url": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='64'%20height='64'%3E%3Crect%20width='64'%20height='64'%20rx='32'%20fill='%23f472b6'/%3E%3C/svg%3E"
       },
-      "topics": [
-        "whiteboard",
-        "diagrams",
-        "canvas",
-        "react"
-      ],
+      "topics": ["whiteboard", "diagrams", "canvas", "react"],
       "archived": false,
       "fork": false,
       "open_issues_count": 1500,
       "default_branch": "master",
       "ai_summary": "手绘风格虚拟白板，支持协作编辑、端到端加密分享与多种导出格式，可嵌入第三方应用。",
-      "ai_tags": [
-        "绘图工具",
-        "协作",
-        "白板"
-      ],
-      "ai_platforms": [
-        "Web"
-      ],
+      "ai_tags": ["绘图工具", "协作", "白板"],
+      "ai_platforms": ["Web"],
       "analyzed_at": "2026-09-05T17:20:00Z",
       "license": "MIT"
     },
@@ -402,11 +308,7 @@
         "login": "junegunn",
         "avatar_url": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='64'%20height='64'%3E%3Crect%20width='64'%20height='64'%20rx='32'%20fill='%2314b8a6'/%3E%3C/svg%3E"
       },
-      "topics": [
-        "cli",
-        "fuzzy-search",
-        "terminal"
-      ],
+      "topics": ["cli", "fuzzy-search", "terminal"],
       "archived": false,
       "fork": false,
       "open_issues_count": 320,
@@ -431,26 +333,14 @@
         "login": "supabase",
         "avatar_url": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='64'%20height='64'%3E%3Crect%20width='64'%20height='64'%20rx='32'%20fill='%233ecf8e'/%3E%3C/svg%3E"
       },
-      "topics": [
-        "postgres",
-        "database",
-        "backend",
-        "firebase"
-      ],
+      "topics": ["postgres", "database", "backend", "firebase"],
       "archived": false,
       "fork": false,
       "open_issues_count": 2400,
       "default_branch": "master",
       "ai_summary": "开源 Postgres 开发平台，提供数据库、认证、存储、实时订阅与边缘函数的一体化后端服务，可自托管。",
-      "ai_tags": [
-        "数据库",
-        "后端服务",
-        "BaaS"
-      ],
-      "ai_platforms": [
-        "Web",
-        "Docker"
-      ],
+      "ai_tags": ["数据库", "后端服务", "BaaS"],
+      "ai_platforms": ["Web", "Docker"],
       "analyzed_at": "2026-10-25T08:30:00Z",
       "license": "Apache-2.0"
     },
@@ -472,11 +362,7 @@
         "login": "wireguard",
         "avatar_url": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='64'%20height='64'%3E%3Crect%20width='64'%20height='64'%20rx='32'%20fill='%23888198'/%3E%3C/svg%3E"
       },
-      "topics": [
-        "vpn",
-        "networking",
-        "encryption"
-      ],
+      "topics": ["vpn", "networking", "encryption"],
       "archived": false,
       "fork": false,
       "open_issues_count": 45,
@@ -501,25 +387,14 @@
         "login": "shadcn-ui",
         "avatar_url": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='64'%20height='64'%3E%3Crect%20width='64'%20height='64'%20rx='32'%20fill='%23221c35'/%3E%3C/svg%3E"
       },
-      "topics": [
-        "components",
-        "react",
-        "radix-ui",
-        "design-system"
-      ],
+      "topics": ["components", "react", "radix-ui", "design-system"],
       "archived": false,
       "fork": false,
       "open_issues_count": 1900,
       "default_branch": "main",
       "ai_summary": "基于 Radix UI 与 Tailwind 的组件分发模式，代码直接复制进项目而非依赖安装，可深度定制，已成 React 组件事实标准之一。",
-      "ai_tags": [
-        "组件库",
-        "React",
-        "设计系统"
-      ],
-      "ai_platforms": [
-        "Web"
-      ],
+      "ai_tags": ["组件库", "React", "设计系统"],
+      "ai_platforms": ["Web"],
       "analyzed_at": "2026-10-10T12:15:00Z",
       "license": "MIT"
     },
@@ -541,12 +416,7 @@
         "login": "windmill-labs",
         "avatar_url": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='64'%20height='64'%3E%3Crect%20width='64'%20height='64'%20rx='32'%20fill='%2306b6d4'/%3E%3C/svg%3E"
       },
-      "topics": [
-        "workflow",
-        "automation",
-        "internal-tools",
-        "low-code"
-      ],
+      "topics": ["workflow", "automation", "internal-tools", "low-code"],
       "archived": false,
       "fork": false,
       "open_issues_count": 420,
@@ -571,10 +441,7 @@
         "login": "demo-labs",
         "avatar_url": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='64'%20height='64'%3E%3Crect%20width='64'%20height='64'%20rx='32'%20fill='%2394a3b8'/%3E%3C/svg%3E"
       },
-      "topics": [
-        "vector-search",
-        "prototype"
-      ],
+      "topics": ["vector-search", "prototype"],
       "archived": true,
       "fork": false,
       "open_issues_count": 0,
@@ -855,16 +722,8 @@
       "is_read": false
     }
   ],
-  "releaseSubscriptions": [
-    101001,
-    101002,
-    101003,
-    101005
-  ],
-  "readReleases": [
-    501002,
-    501005
-  ],
+  "releaseSubscriptions": [101001, 101002, 101003, 101005],
+  "readReleases": [501002, 501005],
   "forks": [
     {
       "id": 201001,

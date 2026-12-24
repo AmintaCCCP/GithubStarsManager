@@ -1,5 +1,5 @@
 import { getIntlLocale } from '../i18n/format';
-import { useT } from "../i18n/useT";
+import { useT } from '../i18n/useT';
 import React from 'react';
 import { ExternalLink, Calendar } from 'lucide-react';
 import { Modal } from './Modal';
@@ -18,13 +18,18 @@ interface TelegramMessageModalProps {
  * （t.me 公开预览输出的 HTML 片段，渲染走 rehype-sanitize），页脚附频道、
  * 时间与原消息链接。
  */
-export const TelegramMessageModal: React.FC<TelegramMessageModalProps> = ({ isOpen, onClose, message }) => {
-  const language = useAppStore(state => state.language);
+export const TelegramMessageModal: React.FC<TelegramMessageModalProps> = ({
+  isOpen,
+  onClose,
+  message,
+}) => {
+  const language = useAppStore((state) => state.language);
   const t = useT('plugins');
 
-  const messageDate = message.createdAt && Number.isFinite(Date.parse(message.createdAt))
-    ? new Date(message.createdAt).toLocaleString(getIntlLocale(language))
-    : '';
+  const messageDate =
+    message.createdAt && Number.isFinite(Date.parse(message.createdAt))
+      ? new Date(message.createdAt).toLocaleString(getIntlLocale(language))
+      : '';
 
   return (
     <Modal
@@ -59,11 +64,7 @@ export const TelegramMessageModal: React.FC<TelegramMessageModalProps> = ({ isOp
       }
     >
       {message.content ? (
-        <MarkdownRenderer
-          content={message.content}
-          enableHtml
-          baseUrl={message.html_url}
-        />
+        <MarkdownRenderer content={message.content} enableHtml baseUrl={message.html_url} />
       ) : (
         <div className="py-10 text-center text-label text-tertiary">
           {t('telegramMessageModal.this-message-is-media-only-and-has-no-text-conte')}

@@ -24,13 +24,17 @@ interface TrendingHistoryPanelProps {
  */
 export const TrendingHistoryPanel: React.FC<TrendingHistoryPanelProps> = ({ period, platform }) => {
   const t = useT('discovery');
-  const { snapshots, appLanguage } = useAppStore(useShallow((state) => ({
-    snapshots: state.trendingSnapshots,
-    appLanguage: state.language,
-  })));
+  const { snapshots, appLanguage } = useAppStore(
+    useShallow((state) => ({
+      snapshots: state.trendingSnapshots,
+      appLanguage: state.language,
+    })),
+  );
 
   const bucketSize = useMemo(
-    () => snapshots.filter((snapshot) => snapshot.period === period && snapshot.platform === platform).length,
+    () =>
+      snapshots.filter((snapshot) => snapshot.period === period && snapshot.platform === platform)
+        .length,
     [snapshots, period, platform],
   );
 
@@ -43,19 +47,26 @@ export const TrendingHistoryPanel: React.FC<TrendingHistoryPanelProps> = ({ peri
   if (bucketSize < 2 || highlights.length === 0) return null;
 
   const iconFor = (kind: 'new-entry' | 'rising' | 'falling') => {
-    if (kind === 'rising') return <ArrowUpRight className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />;
-    if (kind === 'falling') return <ArrowDownRight className="h-3.5 w-3.5 text-rose-500" aria-hidden="true" />;
+    if (kind === 'rising')
+      return <ArrowUpRight className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />;
+    if (kind === 'falling')
+      return <ArrowDownRight className="h-3.5 w-3.5 text-rose-500" aria-hidden="true" />;
     return <Sparkles className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />;
   };
 
-  const labelFor = (kind: 'new-entry' | 'rising' | 'falling') => (
-    kind === 'rising' ? t('trendingHistoryPanel.rising')
-      : kind === 'falling' ? t('trendingHistoryPanel.falling')
-        : t('trendingHistoryPanel.new-entry')
-  );
+  const labelFor = (kind: 'new-entry' | 'rising' | 'falling') =>
+    kind === 'rising'
+      ? t('trendingHistoryPanel.rising')
+      : kind === 'falling'
+        ? t('trendingHistoryPanel.falling')
+        : t('trendingHistoryPanel.new-entry');
 
   return (
-    <section className="ui-toolbar p-3" aria-label={t('trendingHistoryPanel.title')} data-testid="trending-history">
+    <section
+      className="ui-toolbar p-3"
+      aria-label={t('trendingHistoryPanel.title')}
+      data-testid="trending-history"
+    >
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
           <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />
@@ -66,7 +77,9 @@ export const TrendingHistoryPanel: React.FC<TrendingHistoryPanelProps> = ({ peri
 
       <ul className="grid gap-2 sm:grid-cols-2">
         {highlights.map((highlight) => {
-          const row = rows.find((candidate) => candidate.repositoryFullName === highlight.repositoryFullName);
+          const row = rows.find(
+            (candidate) => candidate.repositoryFullName === highlight.repositoryFullName,
+          );
           return (
             <li
               key={`${highlight.kind}-${highlight.repositoryFullName}`}
@@ -75,7 +88,10 @@ export const TrendingHistoryPanel: React.FC<TrendingHistoryPanelProps> = ({ peri
             >
               {iconFor(highlight.kind)}
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-xs font-medium text-foreground" title={highlight.repositoryFullName}>
+                <span
+                  className="block truncate text-xs font-medium text-foreground"
+                  title={highlight.repositoryFullName}
+                >
                   {highlight.repositoryFullName}
                 </span>
                 <span className="block truncate text-[11px] text-muted-foreground">
@@ -84,9 +100,7 @@ export const TrendingHistoryPanel: React.FC<TrendingHistoryPanelProps> = ({ peri
                   {row ? ` · ${t('trendingHistoryPanel.streak-days', { v1: row.streakDays })}` : ''}
                 </span>
               </span>
-              <span className="shrink-0 text-[11px] text-muted-foreground">
-                #{highlight.rank}
-              </span>
+              <span className="shrink-0 text-[11px] text-muted-foreground">#{highlight.rank}</span>
             </li>
           );
         })}
@@ -100,7 +114,9 @@ export const TrendingHistoryPanel: React.FC<TrendingHistoryPanelProps> = ({ peri
               locale: getDateFnsLocale(appLanguage),
             }),
           })}
-          {rows[0].starsGained !== null ? ` · ${t('trendingHistoryPanel.stars-gained', { v1: rows[0].starsGained })}` : ''}
+          {rows[0].starsGained !== null
+            ? ` · ${t('trendingHistoryPanel.stars-gained', { v1: rows[0].starsGained })}`
+            : ''}
         </p>
       )}
     </section>

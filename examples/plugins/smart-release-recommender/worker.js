@@ -42,7 +42,7 @@ module.exports = {
     host = context;
   },
   async runReleaseProcessor({ release: inputRelease, hostEnvironment }) {
-    const release = await host.github.getRelease(inputRelease.id) || inputRelease;
+    const release = (await host.github.getRelease(inputRelease.id)) || inputRelease;
     const ranked = release.assets
       .map((asset) => ({ asset, score: scoreAsset(asset, hostEnvironment) }))
       .sort((left, right) => right.score - left.score);

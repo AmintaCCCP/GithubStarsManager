@@ -32,7 +32,7 @@ interface SimilarViewState {
   active: boolean;
   anchorRepoFullName: string;
   anchorRepoName: string;
-  similarResults: Repository[];        // 当前相似结果（渲染用）
+  similarResults: Repository[]; // 当前相似结果（渲染用）
   originalSearchResults: Repository[]; // 进入前的 searchResults 快照，重置恢复用
 }
 ```

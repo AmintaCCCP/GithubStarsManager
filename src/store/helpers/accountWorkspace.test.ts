@@ -82,17 +82,31 @@ describe('workspaceHasData predicate', () => {
 
   it('returns true when content lists hold items', () => {
     expect(workspaceHasData({ repositories: [repo(1)] })).toBe(true);
-    expect(workspaceHasData({ gists: [{ id: 'g1' } as unknown as import('../../types').Gist] })).toBe(true);
-    expect(workspaceHasData({ starredGists: [{ id: 'g2' } as unknown as import('../../types').Gist] })).toBe(true);
-    expect(workspaceHasData({ releases: [{ id: 10 } as unknown as import('../../types').Release] })).toBe(true);
-    expect(workspaceHasData({ forks: [{ id: 20 } as unknown as import('../../types').ForkRepo] })).toBe(true);
+    expect(
+      workspaceHasData({ gists: [{ id: 'g1' } as unknown as import('../../types').Gist] }),
+    ).toBe(true);
+    expect(
+      workspaceHasData({ starredGists: [{ id: 'g2' } as unknown as import('../../types').Gist] }),
+    ).toBe(true);
+    expect(
+      workspaceHasData({ releases: [{ id: 10 } as unknown as import('../../types').Release] }),
+    ).toBe(true);
+    expect(
+      workspaceHasData({ forks: [{ id: 20 } as unknown as import('../../types').ForkRepo] }),
+    ).toBe(true);
   });
 
   it('returns true when user-defined categories or category mappings exist', () => {
-    expect(workspaceHasData({ customCategories: [{ id: 'c1', name: 'Cat', icon: '', isCustom: true, keywords: [] }] })).toBe(true);
+    expect(
+      workspaceHasData({
+        customCategories: [{ id: 'c1', name: 'Cat', icon: '', isCustom: true, keywords: [] }],
+      }),
+    ).toBe(true);
     expect(workspaceHasData({ categoryOrder: ['c1'] })).toBe(true);
     expect(workspaceHasData({ hiddenDefaultCategoryIds: ['all'] })).toBe(true);
-    expect(workspaceHasData({ defaultCategoryOverrides: { all: { name: 'Everything' } } })).toBe(true);
+    expect(workspaceHasData({ defaultCategoryOverrides: { all: { name: 'Everything' } } })).toBe(
+      true,
+    );
     expect(workspaceHasData({ categoryListIdMap: { c1: 'L1' } })).toBe(true);
   });
 });
@@ -150,7 +164,13 @@ describe('account workspace switching', () => {
   it('restores a parked snapshot when live lists are empty', () => {
     const parked = captureAccountWorkspace(source({ repositories: [repo(1)] }));
     const current = {
-      ...source({ repositories: [], lastSync: null, customCategories: [], categoryOrder: [], categoryListIdMap: {} }),
+      ...source({
+        repositories: [],
+        lastSync: null,
+        customCategories: [],
+        categoryOrder: [],
+        categoryListIdMap: {},
+      }),
       accountWorkspaces: { '1': parked },
     };
     const result = switchAccountWorkspace(current, null, '1');

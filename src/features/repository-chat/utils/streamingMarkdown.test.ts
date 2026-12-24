@@ -13,15 +13,21 @@ describe('remendStreamingMarkdown', () => {
   });
 
   it('does not treat an escaped backtick as an unfinished inline code span', () => {
-    expect(remendStreamingMarkdown('Use \\`literal\\` backticks')).toBe('Use \\`literal\\` backticks ▍');
+    expect(remendStreamingMarkdown('Use \\`literal\\` backticks')).toBe(
+      'Use \\`literal\\` backticks ▍',
+    );
   });
 
   it('keeps multiline emphasis visible while streaming', () => {
-    expect(remendStreamingMarkdown('**first line\nsecond line**')).toBe('**first line\nsecond line** ▍');
+    expect(remendStreamingMarkdown('**first line\nsecond line**')).toBe(
+      '**first line\nsecond line** ▍',
+    );
   });
 
   it('keeps complete inline tokens and returns an empty cursor for empty output', () => {
-    expect(remendStreamingMarkdown('Answer `/README.md - 9-12`')).toBe('Answer `/README.md - 9-12` ▍');
+    expect(remendStreamingMarkdown('Answer `/README.md - 9-12`')).toBe(
+      'Answer `/README.md - 9-12` ▍',
+    );
     expect(remendStreamingMarkdown('')).toBe('');
   });
 

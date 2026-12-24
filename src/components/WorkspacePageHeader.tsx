@@ -27,11 +27,7 @@ export const WorkspacePageHeader: React.FC<WorkspacePageHeaderProps> = ({
           </div>
         )}
       </div>
-      {description && (
-        <p className="mt-0.5 truncate text-label-sm text-tertiary">
-          {description}
-        </p>
-      )}
+      {description && <p className="mt-0.5 truncate text-label-sm text-tertiary">{description}</p>}
     </div>
     {actions && (
       <div className="app-workspace-page-actions flex shrink-0 flex-wrap items-center justify-end gap-1.5">

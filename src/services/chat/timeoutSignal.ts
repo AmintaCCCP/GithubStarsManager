@@ -27,6 +27,7 @@ export const withTimeoutSignal = async <T>(
   }
 };
 
-export const isTransientAgentError = (error: unknown): boolean => /\b(?:429|5\d\d)\b|timeout|timed?\s*out|network|fetch|upstream|temporar(?:y|ily)|rate.?limit/i.test(
-  error instanceof Error ? error.message : String(error ?? ''),
-);
+export const isTransientAgentError = (error: unknown): boolean =>
+  /\b(?:429|5\d\d)\b|timeout|timed?\s*out|network|fetch|upstream|temporar(?:y|ily)|rate.?limit/i.test(
+    error instanceof Error ? error.message : String(error ?? ''),
+  );

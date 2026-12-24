@@ -17,14 +17,8 @@ import type { TranslateFn } from '../../i18n/useT';
 import { Github } from '../ui/brand-icons';
 import { Input } from '../ui/input';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
-import {
-  SettingsCard,
-  SettingsPageStack,
-  SettingsSection,
-} from './SettingsPrimitives';
-import {
-  useDataManagementActions,
-} from '../../features/settings/hooks/useDataManagementActions';
+import { SettingsCard, SettingsPageStack, SettingsSection } from './SettingsPrimitives';
+import { useDataManagementActions } from '../../features/settings/hooks/useDataManagementActions';
 import { CacheCleanupSubPanel } from './data-management/CacheCleanupSubPanel';
 import { FeedStorageSubPanel } from './data-management/FeedStorageSubPanel';
 import { DestructiveResetSubPanel } from './data-management/DestructiveResetSubPanel';
@@ -132,96 +126,99 @@ export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({
 
   const actions = useDataManagementActions(t);
 
-  const dataStats = useMemo<DataStatItem[]>(() => [
-    {
-      key: 'repositories',
-      label: t('dataManagementPanel.stars-repositories'),
-      description: t('dataManagementPanel.github-stars-repositories-with-ai-summaries-tags'),
-      count: actions.counts.repositories,
-      icon: <Github className="size-4" />,
-      category: 'core',
-    },
-    {
-      key: 'releases',
-      label: t('dataManagementPanel.release-records'),
-      description: t('dataManagementPanel.release-version-info-for-subscribed-repos-includ'),
-      count: actions.counts.releases,
-      icon: <Tag className="size-4" />,
-      category: 'feed',
-    },
-    {
-      key: 'aiConfigs',
-      label: t('dataManagementPanel.ai-service-configs'),
-      description: t('dataManagementPanel.ai-analysis-service-configs-including-api-keys-m'),
-      count: actions.counts.aiConfigs,
-      icon: <Bot className="size-4" />,
-      category: 'config',
-    },
-    {
-      key: 'webdavConfigs',
-      label: t('dataManagementPanel.webdav-sync-configs'),
-      description: t('dataManagementPanel.webdav-server-addresses-and-credentials-cloud-ba'),
-      count: actions.counts.webdavConfigs,
-      icon: <Cloud className="size-4" />,
-      category: 'config',
-    },
-    {
-      key: 'categorySettings',
-      label: t('dataManagementPanel.category-display-settings'),
-      description: t('dataManagementPanel.custom-categories-default-category-overrides-and'),
-      count: actions.counts.categorySettings,
-      icon: <FolderTree className="size-4" />,
-      category: 'config',
-    },
-    {
-      key: 'assetFilters',
-      label: t('dataManagementPanel.asset-filter-presets'),
-      description: t('dataManagementPanel.release-asset-filtering-rule-presets-re-create-f'),
-      count: actions.counts.assetFilters,
-      icon: <Funnel className="size-4" />,
-      category: 'config',
-    },
-    {
-      key: 'discoveryData',
-      label: t('dataManagementPanel.discovery-cache'),
-      description: t('dataManagementPanel.cached-repos-from-discovery-channels-safe-to-cle'),
-      count: actions.counts.discoveryData,
-      icon: <Sparkles className="size-4" />,
-      category: 'cache',
-    },
-    {
-      key: 'subscriptionData',
-      label: t('dataManagementPanel.subscription-feed-cache'),
-      description: t('dataManagementPanel.cached-repos-from-subscription-feeds-safe-to-cle'),
-      count: actions.counts.subscriptionData,
-      icon: <Rss className="size-4" />,
-      category: 'cache',
-    },
-    {
-      key: 'releaseSubscriptions',
-      label: t('dataManagementPanel.release-subscriptions-read'),
-      description: t('dataManagementPanel.subscribed-repo-list-source-settings-and-read-ma'),
-      count: actions.counts.releaseSubscriptions,
-      icon: <Eye className="size-4" />,
-      category: 'feed',
-    },
-    {
-      key: 'releaseSummaryCache',
-      label: t('dataManagementPanel.release-summary-cache'),
-      description: t('dataManagementPanel.release-summary-cache-desc'),
-      count: actions.counts.releaseSummaryCache,
-      icon: <Database className="size-4" />,
-      category: 'cache',
-    },
-    {
-      key: 'searchHistory',
-      label: t('dataManagementPanel.search-history'),
-      description: t('dataManagementPanel.search-bar-history-and-current-filter-settings-s'),
-      count: actions.counts.searchHistory,
-      icon: <Search className="size-4" />,
-      category: 'cache',
-    },
-  ], [actions.counts, t]);
+  const dataStats = useMemo<DataStatItem[]>(
+    () => [
+      {
+        key: 'repositories',
+        label: t('dataManagementPanel.stars-repositories'),
+        description: t('dataManagementPanel.github-stars-repositories-with-ai-summaries-tags'),
+        count: actions.counts.repositories,
+        icon: <Github className="size-4" />,
+        category: 'core',
+      },
+      {
+        key: 'releases',
+        label: t('dataManagementPanel.release-records'),
+        description: t('dataManagementPanel.release-version-info-for-subscribed-repos-includ'),
+        count: actions.counts.releases,
+        icon: <Tag className="size-4" />,
+        category: 'feed',
+      },
+      {
+        key: 'aiConfigs',
+        label: t('dataManagementPanel.ai-service-configs'),
+        description: t('dataManagementPanel.ai-analysis-service-configs-including-api-keys-m'),
+        count: actions.counts.aiConfigs,
+        icon: <Bot className="size-4" />,
+        category: 'config',
+      },
+      {
+        key: 'webdavConfigs',
+        label: t('dataManagementPanel.webdav-sync-configs'),
+        description: t('dataManagementPanel.webdav-server-addresses-and-credentials-cloud-ba'),
+        count: actions.counts.webdavConfigs,
+        icon: <Cloud className="size-4" />,
+        category: 'config',
+      },
+      {
+        key: 'categorySettings',
+        label: t('dataManagementPanel.category-display-settings'),
+        description: t('dataManagementPanel.custom-categories-default-category-overrides-and'),
+        count: actions.counts.categorySettings,
+        icon: <FolderTree className="size-4" />,
+        category: 'config',
+      },
+      {
+        key: 'assetFilters',
+        label: t('dataManagementPanel.asset-filter-presets'),
+        description: t('dataManagementPanel.release-asset-filtering-rule-presets-re-create-f'),
+        count: actions.counts.assetFilters,
+        icon: <Funnel className="size-4" />,
+        category: 'config',
+      },
+      {
+        key: 'discoveryData',
+        label: t('dataManagementPanel.discovery-cache'),
+        description: t('dataManagementPanel.cached-repos-from-discovery-channels-safe-to-cle'),
+        count: actions.counts.discoveryData,
+        icon: <Sparkles className="size-4" />,
+        category: 'cache',
+      },
+      {
+        key: 'subscriptionData',
+        label: t('dataManagementPanel.subscription-feed-cache'),
+        description: t('dataManagementPanel.cached-repos-from-subscription-feeds-safe-to-cle'),
+        count: actions.counts.subscriptionData,
+        icon: <Rss className="size-4" />,
+        category: 'cache',
+      },
+      {
+        key: 'releaseSubscriptions',
+        label: t('dataManagementPanel.release-subscriptions-read'),
+        description: t('dataManagementPanel.subscribed-repo-list-source-settings-and-read-ma'),
+        count: actions.counts.releaseSubscriptions,
+        icon: <Eye className="size-4" />,
+        category: 'feed',
+      },
+      {
+        key: 'releaseSummaryCache',
+        label: t('dataManagementPanel.release-summary-cache'),
+        description: t('dataManagementPanel.release-summary-cache-desc'),
+        count: actions.counts.releaseSummaryCache,
+        icon: <Database className="size-4" />,
+        category: 'cache',
+      },
+      {
+        key: 'searchHistory',
+        label: t('dataManagementPanel.search-history'),
+        description: t('dataManagementPanel.search-bar-history-and-current-filter-settings-s'),
+        count: actions.counts.searchHistory,
+        icon: <Search className="size-4" />,
+        category: 'cache',
+      },
+    ],
+    [actions.counts, t],
+  );
 
   const cacheStats = useMemo(
     () => dataStats.filter((stat) => stat.category === 'cache'),
@@ -229,14 +226,20 @@ export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({
   );
 
   const cleanupSuggestions = useMemo<DataCleanupSuggestion[]>(
-    () => actions.cleanupSuggestions.map((item) => ({
-      ...item,
-      icon:
-        item.key === 'oldReleases' ? <Tag className="size-4" />
-          : item.key === 'discoveryCache' ? <Sparkles className="size-4" />
-            : item.key === 'unanalyzedRepos' ? <Bot className="size-4" />
-              : <Eye className="size-4" />,
-    })),
+    () =>
+      actions.cleanupSuggestions.map((item) => ({
+        ...item,
+        icon:
+          item.key === 'oldReleases' ? (
+            <Tag className="size-4" />
+          ) : item.key === 'discoveryCache' ? (
+            <Sparkles className="size-4" />
+          ) : item.key === 'unanalyzedRepos' ? (
+            <Bot className="size-4" />
+          ) : (
+            <Eye className="size-4" />
+          ),
+      })),
     [actions.cleanupSuggestions],
   );
 
@@ -265,7 +268,9 @@ export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({
           t={t}
           cleanupSuggestions={cleanupSuggestions}
           cacheStats={cacheStats}
-          onCleanup={(key) => { void actions.handleCleanup(key); }}
+          onCleanup={(key) => {
+            void actions.handleCleanup(key);
+          }}
           onRequestDelete={actions.openConfirmation}
         />
       </div>
@@ -290,7 +295,9 @@ export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({
         isOpen={actions.confirmation.isOpen && Boolean(actions.confirmation.type)}
         type="danger"
         title={actions.confirmation.type ? getDeleteTitle(t, actions.confirmation.type) : ''}
-        message={actions.confirmation.type ? getDeleteDescription(t, actions.confirmation.type) : ''}
+        message={
+          actions.confirmation.type ? getDeleteDescription(t, actions.confirmation.type) : ''
+        }
         cancelText={t('dataManagementPanel.cancel')}
         cancelDisabled={actions.isDeleting}
         confirmDisabled={
@@ -320,11 +327,12 @@ export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({
       >
         {actions.confirmation.type === 'all' && actions.user && (
           <div className="space-y-1.5">
-            <label htmlFor="delete-all-github-username" className="block text-label font-medium text-foreground">
+            <label
+              htmlFor="delete-all-github-username"
+              className="block text-label font-medium text-foreground"
+            >
               {t('dataManagementPanel.please-enter-your-github-username-to-confirm-thi')}
-              <span className="ml-2 font-mono text-secondary">
-                {actions.user.login}
-              </span>
+              <span className="ml-2 font-mono text-secondary">{actions.user.login}</span>
             </label>
             <Input
               id="delete-all-github-username"

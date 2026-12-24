@@ -8,16 +8,21 @@ const SCROLL_STOP_DELAY_MS = 700;
  * active 变为 false（如弹窗关闭）时清掉挂起的定时器并复位，避免迟到的
  * 状态更新落在已关闭的视图上。
  */
-export const useScrollbarFlash = (active: boolean): {
+export const useScrollbarFlash = (
+  active: boolean,
+): {
   isScrolling: boolean;
   handleScroll: () => void;
 } => {
   const [isScrolling, setIsScrolling] = React.useState(false);
   const scrollStopTimerRef = React.useRef<number | null>(null);
 
-  React.useEffect(() => () => {
-    if (scrollStopTimerRef.current) window.clearTimeout(scrollStopTimerRef.current);
-  }, []);
+  React.useEffect(
+    () => () => {
+      if (scrollStopTimerRef.current) window.clearTimeout(scrollStopTimerRef.current);
+    },
+    [],
+  );
 
   React.useEffect(() => {
     if (active) return;

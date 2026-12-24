@@ -86,19 +86,20 @@ function parseTimestamp(value) {
 /** Return true if at least one step in the job actually executed and finished. */
 function hasCompletedStep(job) {
   if (!Array.isArray(job.steps) || job.steps.length === 0) return false;
-  return job.steps.some((step) => (
-    step
-    && typeof step.conclusion === 'string'
-    && step.conclusion !== 'skipped'
-    && step.conclusion !== 'cancelled'
-  ));
+  return job.steps.some(
+    (step) =>
+      step &&
+      typeof step.conclusion === 'string' &&
+      step.conclusion !== 'skipped' &&
+      step.conclusion !== 'cancelled',
+  );
 }
 
 /** Compute recency weight in [0.25, 1.0] for an event timestamp. */
 function recencyWeight(eventMs, nowMs, lookbackMs) {
   if (!Number.isFinite(eventMs) || lookbackMs <= 0) return 0.5;
   const ageMs = Math.max(0, nowMs - eventMs);
-  return Math.max(0.25, 1 - (ageMs / lookbackMs));
+  return Math.max(0.25, 1 - ageMs / lookbackMs);
 }
 
 /**
@@ -108,13 +109,10 @@ function recencyWeight(eventMs, nowMs, lookbackMs) {
  * ties by `pools` default priority order.
  */
 function rankMacosPools(jobs, options = {}) {
-  const pools = Array.isArray(options.pools) && options.pools.length > 0
-    ? options.pools
-    : DEFAULT_MACOS_POOLS;
+  const pools =
+    Array.isArray(options.pools) && options.pools.length > 0 ? options.pools : DEFAULT_MACOS_POOLS;
   const nowMs = Number.isFinite(options.nowMs) ? options.nowMs : Date.now();
-  const lookbackMs = Number.isFinite(options.lookbackMs)
-    ? options.lookbackMs
-    : DEFAULT_LOOKBACK_MS;
+  const lookbackMs = Number.isFinite(options.lookbackMs) ? options.lookbackMs : DEFAULT_LOOKBACK_MS;
 
   const statsByPool = new Map();
   for (const pool of pools) {
@@ -156,9 +154,8 @@ function rankMacosPools(jobs, options = {}) {
     }
 
     const weight = recencyWeight(eventMs, nowMs, lookbackMs);
-    const queueWaitMs = (createdMs !== null && startedMs !== null)
-      ? Math.max(0, startedMs - createdMs)
-      : null;
+    const queueWaitMs =
+      createdMs !== null && startedMs !== null ? Math.max(0, startedMs - createdMs) : null;
 
     if (job.status === 'completed') {
       const noStepsRan = !hasCompletedStep(job);
@@ -168,13 +165,13 @@ function rankMacosPools(jobs, options = {}) {
         // PR concurrency supersede, not a runner-acquisition failure.
         if (noStepsRan) {
           const endMs = completedMs || startedMs;
-          const totalWaitMs = (createdMs !== null && endMs !== null)
-            ? Math.max(0, endMs - createdMs)
-            : null;
-          const isCapacityCancel = totalWaitMs === null
-            || totalWaitMs >= CAPACITY_WAIT_THRESHOLD_MS
-            || startedMs === null
-            || (completedMs !== null && startedMs === completedMs);
+          const totalWaitMs =
+            createdMs !== null && endMs !== null ? Math.max(0, endMs - createdMs) : null;
+          const isCapacityCancel =
+            totalWaitMs === null ||
+            totalWaitMs >= CAPACITY_WAIT_THRESHOLD_MS ||
+            startedMs === null ||
+            (completedMs !== null && startedMs === completedMs);
 
           const rawPenalty = (isCapacityCancel ? 60 : 10) * weight;
           stats.capacityFailureCount += 1;
@@ -187,7 +184,7 @@ function rankMacosPools(jobs, options = {}) {
         stats.successCount += 1;
         const waitSec = queueWaitMs !== null ? queueWaitMs / 1000 : 0;
         if (waitSec < HIGH_QUEUE_LATENCY_SEC) {
-          stats.successBonus = Math.min(30, stats.successBonus + (20 * weight));
+          stats.successBonus = Math.min(30, stats.successBonus + 20 * weight);
           if (eventMs !== null && eventMs > stats.latestHealthySuccessMs) {
             stats.latestHealthySuccessMs = eventMs;
           }
@@ -216,12 +213,14 @@ function rankMacosPools(jobs, options = {}) {
     }
     stats.capacityPenalty = capacityPenalty;
 
-    const score = Number((
-      stats.successBonus
-      - stats.queuedPenalty
-      - stats.capacityPenalty
-      - stats.latencyPenalty
-    ).toFixed(2));
+    const score = Number(
+      (
+        stats.successBonus -
+        stats.queuedPenalty -
+        stats.capacityPenalty -
+        stats.latencyPenalty
+      ).toFixed(2),
+    );
 
     return {
       pool,
@@ -298,7 +297,9 @@ async function fetchRecentMacosJobs(options = {}) {
   try {
     runsPayload = await githubApiGet(runsUrl, token, fetchImpl, timeoutMs);
   } catch (err) {
-    logger.warn(`::warning::macOS runner selector could not fetch workflow runs (${err.message}); using default pool order`);
+    logger.warn(
+      `::warning::macOS runner selector could not fetch workflow runs (${err.message}); using default pool order`,
+    );
     return { jobs: [], degraded: true, reason: err.message };
   }
 
@@ -316,12 +317,14 @@ async function fetchRecentMacosJobs(options = {}) {
   }
 
   const results = await Promise.allSettled(
-    candidateRuns.map((run) => githubApiGet(
-      `${apiBaseUrl}/repos/${repo}/actions/runs/${run.id}/jobs?per_page=30`,
-      token,
-      fetchImpl,
-      timeoutMs,
-    )),
+    candidateRuns.map((run) =>
+      githubApiGet(
+        `${apiBaseUrl}/repos/${repo}/actions/runs/${run.id}/jobs?per_page=30`,
+        token,
+        fetchImpl,
+        timeoutMs,
+      ),
+    ),
   );
 
   const jobs = [];
@@ -335,7 +338,9 @@ async function fetchRecentMacosJobs(options = {}) {
   }
 
   if (failedFetches > 0) {
-    logger.warn(`::warning::macOS runner selector skipped ${failedFetches}/${candidateRuns.length} run job fetches due to API errors`);
+    logger.warn(
+      `::warning::macOS runner selector skipped ${failedFetches}/${candidateRuns.length} run job fetches due to API errors`,
+    );
   }
 
   return {
@@ -347,9 +352,8 @@ async function fetchRecentMacosJobs(options = {}) {
 
 /** End-to-end selection returning `{ primary, fallback, ranked, degraded }`. */
 async function selectMacosRunners(options = {}) {
-  const pools = Array.isArray(options.pools) && options.pools.length >= 2
-    ? options.pools
-    : DEFAULT_MACOS_POOLS;
+  const pools =
+    Array.isArray(options.pools) && options.pools.length >= 2 ? options.pools : DEFAULT_MACOS_POOLS;
 
   const telemetry = await fetchRecentMacosJobs(options);
   const ranked = rankMacosPools(telemetry.jobs, {
@@ -393,21 +397,23 @@ async function main(env = process.env) {
   writeOutputs(selection, env.GITHUB_OUTPUT);
 
   console.log(
-    `select-macos-runner: primary=${selection.primary} fallback=${selection.fallback} `
-    + `(observedJobs=${selection.observedJobs}, degraded=${selection.degraded})`,
+    `select-macos-runner: primary=${selection.primary} fallback=${selection.fallback} ` +
+      `(observedJobs=${selection.observedJobs}, degraded=${selection.degraded})`,
   );
   for (const entry of selection.ranked) {
     const m = entry.metrics;
     console.log(
-      `  - ${entry.pool}: score=${entry.score} `
-      + `(queued=${m.queuedCount}, capFail=${m.capacityFailureCount}, ok=${m.successCount})`,
+      `  - ${entry.pool}: score=${entry.score} ` +
+        `(queued=${m.queuedCount}, capFail=${m.capacityFailureCount}, ok=${m.successCount})`,
     );
   }
 }
 
 if (require.main === module) {
   main().catch((err) => {
-    console.warn(`::warning::Unexpected macOS runner selector error (${err.message}); using default pools`);
+    console.warn(
+      `::warning::Unexpected macOS runner selector error (${err.message}); using default pools`,
+    );
     writeOutputs({
       primary: DEFAULT_MACOS_POOLS[0],
       fallback: DEFAULT_MACOS_POOLS[1],

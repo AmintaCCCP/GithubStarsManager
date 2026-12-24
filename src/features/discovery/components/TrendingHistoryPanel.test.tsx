@@ -8,10 +8,11 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../../../store/useAppStore', () => ({
-  useAppStore: (selector: (state: unknown) => unknown) => selector({
-    trendingSnapshots: mocks.snapshots,
-    language: 'zh',
-  }),
+  useAppStore: (selector: (state: unknown) => unknown) =>
+    selector({
+      trendingSnapshots: mocks.snapshots,
+      language: 'zh',
+    }),
 }));
 
 const DAY = 24 * 60 * 60 * 1000;

@@ -27,11 +27,11 @@ To make triage fast, please include:
 
 ## Response targets
 
-| Stage | Target |
-| --- | --- |
-| Acknowledgement | within 48 hours |
-| Initial assessment (affected? severity) | within 7 days |
-| Fix or mitigation for accepted reports | best effort, agreed per case |
+| Stage                                   | Target                       |
+| --------------------------------------- | ---------------------------- |
+| Acknowledgement                         | within 48 hours              |
+| Initial assessment (affected? severity) | within 7 days                |
+| Fix or mitigation for accepted reports  | best effort, agreed per case |
 
 If a report is accepted, the maintainer will coordinate disclosure: you will
 be credited in the release notes unless you prefer to remain anonymous, and

@@ -13,7 +13,10 @@ const keywordKey = (value: string): string => value.trim().toLowerCase();
  * 空字符串关键词必须剔除——`includes("")` 恒为 true，`keywords: [""]` 会变相
  * 匹配所有 Release，击穿"畸形全空 filter 不意外匹配"的防御。
  */
-const sanitizeStringArray = (value: unknown, key: (item: string) => string): string[] | undefined => {
+const sanitizeStringArray = (
+  value: unknown,
+  key: (item: string) => string,
+): string[] | undefined => {
   if (!Array.isArray(value)) return undefined;
 
   const seen = new Set<string>();
@@ -46,9 +49,10 @@ export const normalizeAssetFilters = (filters: unknown): AssetFilter[] => {
 
   return filters
     .filter((filter): filter is Record<string, unknown> => !!filter && typeof filter === 'object')
-    .map(filter => {
+    .map((filter) => {
       if (
-        typeof filter.id !== 'string' || filter.id.length === 0 ||
+        typeof filter.id !== 'string' ||
+        filter.id.length === 0 ||
         isBuiltinFilterId(filter.id) ||
         typeof filter.name !== 'string' ||
         !Array.isArray(filter.keywords)
@@ -105,8 +109,8 @@ const linkHitsKeywordRules = (
   keywords: string[],
   excludeKeywords: string[],
 ): boolean =>
-  !excludeKeywords.some(keyword => lowerName.includes(keyword.toLowerCase())) &&
-  (keywords.length === 0 || keywords.some(keyword => lowerName.includes(keyword.toLowerCase())));
+  !excludeKeywords.some((keyword) => lowerName.includes(keyword.toLowerCase())) &&
+  (keywords.length === 0 || keywords.some((keyword) => lowerName.includes(keyword.toLowerCase())));
 
 /** 「仓库规则」求值结果：排除优先于包含（排除列表命中的仓库永不被本过滤器命中）。 */
 type RepoRuleOutcome = 'excluded' | 'included' | 'none';
@@ -115,10 +119,10 @@ const resolveRepoRule = (
   filter: Pick<AssetFilter, 'keywords'> & Partial<AssetFilter>,
   lowerRepoKey: string,
 ): RepoRuleOutcome => {
-  if ((filter.alwaysExcludeRepos ?? []).some(name => normalizeRepoKey(name) === lowerRepoKey)) {
+  if ((filter.alwaysExcludeRepos ?? []).some((name) => normalizeRepoKey(name) === lowerRepoKey)) {
     return 'excluded';
   }
-  if ((filter.includeRepos ?? []).some(name => normalizeRepoKey(name) === lowerRepoKey)) {
+  if ((filter.includeRepos ?? []).some((name) => normalizeRepoKey(name) === lowerRepoKey)) {
     return 'included';
   }
   return 'none';
@@ -170,8 +174,7 @@ export const evaluateAssetFilter = (
   lowerRealAssetNames: readonly string[],
 ): AssetFilterEvaluation => {
   const noIndexes = (): Set<number> => new Set<number>();
-  const allIndexes = (): Set<number> =>
-    new Set(lowerMatchedLinkNames.map((_, index) => index));
+  const allIndexes = (): Set<number> => new Set(lowerMatchedLinkNames.map((_, index) => index));
 
   const repoRule = resolveRepoRule(filter, lowerRepoKey);
   if (repoRule === 'excluded') {
@@ -183,13 +186,15 @@ export const evaluateAssetFilter = (
 
   // 防御未经过 normalizeAssetFilters 的数据：空字符串关键词经 includes("") 恒为
   // true，会让包含词击穿匹配、排除词隐藏全部 Release，这里先剔除。
-  const keywords = (filter.keywords ?? []).filter(keyword => keyword.trim().length > 0);
-  const excludeKeywords = (filter.excludeKeywords ?? []).filter(keyword => keyword.trim().length > 0);
+  const keywords = (filter.keywords ?? []).filter((keyword) => keyword.trim().length > 0);
+  const excludeKeywords = (filter.excludeKeywords ?? []).filter(
+    (keyword) => keyword.trim().length > 0,
+  );
 
   if (keywords.length === 0 && excludeKeywords.length === 0) {
     // 纯仓库规则：白名单命中已在上方返回，这里只剩「仅排除列表」的负向过滤器
-    const matchesRelease = (filter.includeRepos ?? []).length === 0
-      && (filter.alwaysExcludeRepos ?? []).length > 0;
+    const matchesRelease =
+      (filter.includeRepos ?? []).length === 0 && (filter.alwaysExcludeRepos ?? []).length > 0;
     return { matchesRelease, matchedLinkIndexes: matchesRelease ? allIndexes() : noIndexes() };
   }
 

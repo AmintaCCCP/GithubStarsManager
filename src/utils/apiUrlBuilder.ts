@@ -1,9 +1,7 @@
 import { AIApiType } from '../types';
 
 export function buildApiUrl(baseUrl: string, pathWithVersion: string): string {
-  const baseUrlWithSlash = baseUrl.endsWith('/')
-    ? baseUrl
-    : `${baseUrl}/`;
+  const baseUrlWithSlash = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
 
   const versionPrefix = pathWithVersion.split('/')[0] || '';
 

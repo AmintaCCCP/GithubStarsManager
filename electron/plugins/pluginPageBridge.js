@@ -3,18 +3,42 @@
 const { protocolError } = require('./pluginProtocol');
 
 const METHODS = {
-  'repositories.search': { capability: 'github', operation: 'searchRepositories', fields: ['query', 'limit'] },
-  'repositories.get': { capability: 'github', operation: 'getRepository', fields: ['repositoryId'] },
+  'repositories.search': {
+    capability: 'github',
+    operation: 'searchRepositories',
+    fields: ['query', 'limit'],
+  },
+  'repositories.get': {
+    capability: 'github',
+    operation: 'getRepository',
+    fields: ['repositoryId'],
+  },
   'releases.get': { capability: 'github', operation: 'getRelease', fields: ['releaseId'] },
   'storage.get': { capability: 'storage', operation: 'get', fields: ['key'] },
   'storage.set': { capability: 'storage', operation: 'set', fields: ['key', 'value'] },
   'storage.delete': { capability: 'storage', operation: 'delete', fields: ['key'] },
-  'ai.generate': { capability: 'ai', operation: 'generate', fields: ['system', 'user', 'maxTokens'] },
+  'ai.generate': {
+    capability: 'ai',
+    operation: 'generate',
+    fields: ['system', 'user', 'maxTokens'],
+  },
   'web.search': { capability: 'web', operation: 'search', fields: ['query', 'limit'] },
-  'network.request': { capability: 'network', operation: 'request', fields: ['host', 'path', 'query'] },
+  'network.request': {
+    capability: 'network',
+    operation: 'request',
+    fields: ['host', 'path', 'query'],
+  },
   'clipboard.write': { capability: 'clipboard', operation: 'write', fields: ['text'] },
-  'clipboard.writeImage': { capability: 'clipboard', operation: 'writeImage', fields: ['dataBase64'] },
-  'downloads.saveFile': { capability: 'downloads', operation: 'saveFile', fields: ['fileName', 'dataBase64'] },
+  'clipboard.writeImage': {
+    capability: 'clipboard',
+    operation: 'writeImage',
+    fields: ['dataBase64'],
+  },
+  'downloads.saveFile': {
+    capability: 'downloads',
+    operation: 'saveFile',
+    fields: ['fileName', 'dataBase64'],
+  },
   // V1.6 页面外链：插件页面里的链接（如自定义字段插件的 URL 字段）交给宿主
   // 用系统浏览器打开。沙箱 iframe 的普通 <a> 导航会被宿主与 CSP 拦截，页面
   // 没有 allow-popups，因此这是页面打开外链的唯一通道，权限为 external:open。
@@ -27,7 +51,11 @@ const MAX_OPEN_EXTERNAL_URL_CHARS = 2048;
  *  localhost 的口径一致，页面外链只应指向公网资源。IPv4 映射的 IPv6 形式
  *  （::ffff:127.0.0.1 等）同样要还原后判定，不能只按字符串前缀匹配。 */
 function isLoopbackOrLinkLocalHost(hostname) {
-  const host = String(hostname).toLowerCase().replace(/^\[/, '').replace(/\]$/, '').replace(/\.$/, '');
+  const host = String(hostname)
+    .toLowerCase()
+    .replace(/^\[/, '')
+    .replace(/\]$/, '')
+    .replace(/\.$/, '');
   if (host === 'localhost' || host.endsWith('.localhost')) return true;
   if (host === '::1' || host === '::' || host === '0.0.0.0') return true;
 
@@ -61,9 +89,14 @@ function isLoopbackOrLinkLocalHost(hostname) {
 /** 只放行 http/https 绝对 URL：拒绝 javascript:、file:、插件页 scheme 等一切
  *  非 Web 协议与回环目标，主进程 openExternal 宿主操作会再做一次同样的复核。 */
 function isOpenExternalUrlAllowed(value) {
-  if (typeof value !== 'string' || !value || value.length > MAX_OPEN_EXTERNAL_URL_CHARS) return false;
+  if (typeof value !== 'string' || !value || value.length > MAX_OPEN_EXTERNAL_URL_CHARS)
+    return false;
   let url;
-  try { url = new URL(value); } catch { return false; }
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') return false;
   if (!url.hostname || isLoopbackOrLinkLocalHost(url.hostname)) return false;
   return true;
@@ -115,17 +148,26 @@ function argsBudget(method) {
 
 function validateNetworkRequestArgs(args) {
   if (typeof args.host !== 'string' || !NETWORK_ALLOWED_HOSTS.has(args.host)) return false;
-  if (typeof args.path !== 'string' || !args.path ||
-    Buffer.byteLength(args.path, 'utf8') > MAX_NETWORK_PATH_BYTES) return false;
+  if (
+    typeof args.path !== 'string' ||
+    !args.path ||
+    Buffer.byteLength(args.path, 'utf8') > MAX_NETWORK_PATH_BYTES
+  )
+    return false;
   // 只允许纯路径：不带查询串、片段、凭据、反斜杠或空白，避免任何拼接歧义。
-  if (!args.path.startsWith('/') || /[?#\\\s]/.test(args.path) || !/^[\x21-\x7e]+$/.test(args.path)) return false;
+  if (!args.path.startsWith('/') || /[?#\\\s]/.test(args.path) || !/^[\x21-\x7e]+$/.test(args.path))
+    return false;
   if (args.path.includes('//') || args.path.endsWith('/')) return false;
   const segments = args.path.split('/').filter(Boolean);
   // '.' / '..' 段会被 URL 规范化解析掉，造成路径越界，直接拒绝。
   if (segments.some((segment) => segment === '.' || segment === '..')) return false;
   if (segments[0] === 'users') {
     // 所有者资料：/users/{login}。
-    return segments.length === 2 && NETWORK_ALLOWED_USER_PATHS.length > 0 && GITHUB_OWNER_RE.test(segments[1]);
+    return (
+      segments.length === 2 &&
+      NETWORK_ALLOWED_USER_PATHS.length > 0 &&
+      GITHUB_OWNER_RE.test(segments[1])
+    );
   }
   if (segments[0] !== 'repos' || segments.length < 3) return false;
   const [repos, owner, repo, ...tail] = segments;
@@ -133,27 +175,49 @@ function validateNetworkRequestArgs(args) {
   // 模板尾段逐段比较：{owner}/{repo} 已单独校验，其余段必须与白名单完全一致。
   const tailMatches = NETWORK_ALLOWED_REPO_PATHS.some((template) => {
     const templateTail = template.split('/').filter(Boolean).slice(3);
-    return templateTail.length === tail.length && templateTail.every((part, index) => part === tail[index]);
+    return (
+      templateTail.length === tail.length &&
+      templateTail.every((part, index) => part === tail[index])
+    );
   });
   if (!tailMatches) return false;
   if (args.query === undefined) return true;
   if (!args.query || typeof args.query !== 'object' || Array.isArray(args.query)) return false;
   const keys = Object.keys(args.query);
   if (keys.some((key) => key !== 'per_page' && key !== 'page' && key !== 'state')) return false;
-  if ('per_page' in args.query && (!Number.isInteger(args.query.per_page) || args.query.per_page < 1 || args.query.per_page > 100)) return false;
-  if ('page' in args.query && (!Number.isInteger(args.query.page) || args.query.page < 1 || args.query.page > 100)) return false;
+  if (
+    'per_page' in args.query &&
+    (!Number.isInteger(args.query.per_page) || args.query.per_page < 1 || args.query.per_page > 100)
+  )
+    return false;
+  if (
+    'page' in args.query &&
+    (!Number.isInteger(args.query.page) || args.query.page < 1 || args.query.page > 100)
+  )
+    return false;
   if ('state' in args.query && !['open', 'closed', 'all'].includes(args.query.state)) return false;
   return true;
 }
 
 function validatePageCapabilityRequest(input) {
-  if (!input || typeof input !== 'object' || Array.isArray(input) ||
-    Object.keys(input).some((field) => !['pluginId', 'pageId', 'method', 'args'].includes(field))) {
+  if (
+    !input ||
+    typeof input !== 'object' ||
+    Array.isArray(input) ||
+    Object.keys(input).some((field) => !['pluginId', 'pageId', 'method', 'args'].includes(field))
+  ) {
     throw protocolError('PLUGIN_PAGE_REQUEST_INVALID', 'Page request is invalid');
   }
   const { pluginId, pageId, method, args = {} } = input;
-  if (typeof pluginId !== 'string' || typeof pageId !== 'string' || typeof method !== 'string' ||
-    !Object.hasOwn(METHODS, method) || !args || typeof args !== 'object' || Array.isArray(args)) {
+  if (
+    typeof pluginId !== 'string' ||
+    typeof pageId !== 'string' ||
+    typeof method !== 'string' ||
+    !Object.hasOwn(METHODS, method) ||
+    !args ||
+    typeof args !== 'object' ||
+    Array.isArray(args)
+  ) {
     throw protocolError('PLUGIN_PAGE_REQUEST_INVALID', 'Page request is invalid');
   }
   const definition = METHODS[method];
@@ -163,12 +227,19 @@ function validatePageCapabilityRequest(input) {
   if (Buffer.byteLength(JSON.stringify(args), 'utf8') > argsBudget(method)) {
     throw protocolError('PLUGIN_PAGE_REQUEST_TOO_LARGE', 'Page request is too large');
   }
-  if (method === 'repositories.search' &&
-    (typeof args.query !== 'string' || args.query.length > 200 ||
-      (args.limit !== undefined && (!Number.isInteger(args.limit) || args.limit < 1 || args.limit > 100)))) {
+  if (
+    method === 'repositories.search' &&
+    (typeof args.query !== 'string' ||
+      args.query.length > 200 ||
+      (args.limit !== undefined &&
+        (!Number.isInteger(args.limit) || args.limit < 1 || args.limit > 100)))
+  ) {
     throw protocolError('PLUGIN_PAGE_REQUEST_INVALID', 'Repository search arguments are invalid');
   }
-  if (method === 'repositories.get' && (!Number.isSafeInteger(args.repositoryId) || args.repositoryId <= 0)) {
+  if (
+    method === 'repositories.get' &&
+    (!Number.isSafeInteger(args.repositoryId) || args.repositoryId <= 0)
+  ) {
     throw protocolError('PLUGIN_PAGE_REQUEST_INVALID', 'Repository id is invalid');
   }
   if (method === 'releases.get' && (!Number.isSafeInteger(args.releaseId) || args.releaseId <= 0)) {
@@ -177,39 +248,69 @@ function validatePageCapabilityRequest(input) {
   if (method.startsWith('storage.') && (typeof args.key !== 'string' || !args.key)) {
     throw protocolError('PLUGIN_PAGE_REQUEST_INVALID', 'Storage key is invalid');
   }
-  if (method === 'ai.generate' &&
-    (typeof args.system !== 'string' || args.system.length > 2000 ||
-      typeof args.user !== 'string' || !args.user.trim() || args.user.length > MAX_AI_USER_CHARS ||
-      (args.maxTokens !== undefined && (!Number.isInteger(args.maxTokens) || args.maxTokens < 1 || args.maxTokens > 4000)))) {
+  if (
+    method === 'ai.generate' &&
+    (typeof args.system !== 'string' ||
+      args.system.length > 2000 ||
+      typeof args.user !== 'string' ||
+      !args.user.trim() ||
+      args.user.length > MAX_AI_USER_CHARS ||
+      (args.maxTokens !== undefined &&
+        (!Number.isInteger(args.maxTokens) || args.maxTokens < 1 || args.maxTokens > 4000)))
+  ) {
     throw protocolError('PLUGIN_PAGE_REQUEST_INVALID', 'AI request arguments are invalid');
   }
-  if (method === 'web.search' &&
-    (typeof args.query !== 'string' || !args.query.trim() || args.query.length > 200 ||
-      (args.limit !== undefined && (!Number.isInteger(args.limit) || args.limit < 1 || args.limit > 10)))) {
+  if (
+    method === 'web.search' &&
+    (typeof args.query !== 'string' ||
+      !args.query.trim() ||
+      args.query.length > 200 ||
+      (args.limit !== undefined &&
+        (!Number.isInteger(args.limit) || args.limit < 1 || args.limit > 10)))
+  ) {
     throw protocolError('PLUGIN_PAGE_REQUEST_INVALID', 'Web search arguments are invalid');
   }
   if (method === 'network.request' && !validateNetworkRequestArgs(args)) {
     throw protocolError('PLUGIN_PAGE_REQUEST_INVALID', 'Network request arguments are invalid');
   }
-  if (method === 'clipboard.write' &&
-    (typeof args.text !== 'string' || args.text.length === 0 || args.text.length > MAX_CLIPBOARD_TEXT_CHARS)) {
+  if (
+    method === 'clipboard.write' &&
+    (typeof args.text !== 'string' ||
+      args.text.length === 0 ||
+      args.text.length > MAX_CLIPBOARD_TEXT_CHARS)
+  ) {
     throw protocolError('PLUGIN_PAGE_REQUEST_INVALID', 'Clipboard text arguments are invalid');
   }
   if (method === 'shell.openExternal' && !isOpenExternalUrlAllowed(args.url)) {
     throw protocolError('PLUGIN_PAGE_REQUEST_INVALID', 'Open-external URL arguments are invalid');
   }
   if (method === 'clipboard.writeImage' || method === 'downloads.saveFile') {
-    if (typeof args.dataBase64 !== 'string' || args.dataBase64.length === 0 ||
-      !BASE64_RE.test(args.dataBase64) || Buffer.from(args.dataBase64, 'base64').length === 0) {
+    if (
+      typeof args.dataBase64 !== 'string' ||
+      args.dataBase64.length === 0 ||
+      !BASE64_RE.test(args.dataBase64) ||
+      Buffer.from(args.dataBase64, 'base64').length === 0
+    ) {
       throw protocolError('PLUGIN_PAGE_REQUEST_INVALID', 'Base64 payload arguments are invalid');
     }
   }
-  if (method === 'downloads.saveFile' &&
-    (typeof args.fileName !== 'string' || !args.fileName.trim() || args.fileName.length > 200 ||
-      /[\\/]/.test(args.fileName) || args.fileName.startsWith('.'))) {
+  if (
+    method === 'downloads.saveFile' &&
+    (typeof args.fileName !== 'string' ||
+      !args.fileName.trim() ||
+      args.fileName.length > 200 ||
+      /[\\/]/.test(args.fileName) ||
+      args.fileName.startsWith('.'))
+  ) {
     throw protocolError('PLUGIN_PAGE_REQUEST_INVALID', 'Download file name arguments are invalid');
   }
-  return { pluginId, pageId, capability: definition.capability, operation: definition.operation, args };
+  return {
+    pluginId,
+    pageId,
+    capability: definition.capability,
+    operation: definition.operation,
+    args,
+  };
 }
 
 module.exports = {

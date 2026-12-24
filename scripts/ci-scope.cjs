@@ -16,10 +16,12 @@ const DEFAULT_ROOT = path.resolve(__dirname, '..');
 
 /** Return true when a repository-relative path is documentation. */
 function isDocsPath(filePath) {
-  return filePath === 'README.md'
-    || filePath === 'README_zh.md'
-    || filePath.endsWith('.md')
-    || filePath.startsWith('docs/');
+  return (
+    filePath === 'README.md' ||
+    filePath === 'README_zh.md' ||
+    filePath.endsWith('.md') ||
+    filePath.startsWith('docs/')
+  );
 }
 
 /** Return true only for a non-empty changeset containing documentation. */

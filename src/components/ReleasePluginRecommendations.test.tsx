@@ -6,7 +6,8 @@ const storeState: Record<string, unknown> = { language: 'en' };
 
 vi.mock('../store/useAppStore', () => ({
   useAppStore: vi.fn((selector?: (state: unknown) => unknown) =>
-    selector ? selector(storeState) : storeState),
+    selector ? selector(storeState) : storeState,
+  ),
 }));
 
 const mocks = vi.hoisted(() => ({
@@ -17,10 +18,15 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../plugins/hooks/useReleaseProcessors', () => ({
   useReleaseProcessors: () => ({
-    processors: [{
-      pluginId: 'com.example.release', pluginName: 'Recommender', id: 'recommend',
-      title: 'Recommend', canDownload: true,
-    }],
+    processors: [
+      {
+        pluginId: 'com.example.release',
+        pluginName: 'Recommender',
+        id: 'recommend',
+        title: 'Recommend',
+        canDownload: true,
+      },
+    ],
     runProcessor: mocks.runProcessor,
     download: mocks.download,
   }),
@@ -29,11 +35,25 @@ vi.mock('../plugins/hooks/useReleaseProcessors', () => ({
 vi.mock('../hooks/useDialog', () => ({ useDialog: () => ({ toast: mocks.toast }) }));
 
 const release = {
-  id: 2, tag_name: 'v1', name: null, body: null, published_at: '2026-01-01',
-  html_url: 'https://github.com/o/p/releases/tag/v1', repository: { id: 1, full_name: 'o/p', name: 'p' },
-  assets: [{ id: 3, name: 'p-x64.exe', size: 10, download_count: 0,
-    browser_download_url: 'https://github.com/o/p/releases/download/v1/p-x64.exe',
-    content_type: 'application/octet-stream', created_at: '2026-01-01', updated_at: '2026-01-01' }],
+  id: 2,
+  tag_name: 'v1',
+  name: null,
+  body: null,
+  published_at: '2026-01-01',
+  html_url: 'https://github.com/o/p/releases/tag/v1',
+  repository: { id: 1, full_name: 'o/p', name: 'p' },
+  assets: [
+    {
+      id: 3,
+      name: 'p-x64.exe',
+      size: 10,
+      download_count: 0,
+      browser_download_url: 'https://github.com/o/p/releases/download/v1/p-x64.exe',
+      content_type: 'application/octet-stream',
+      created_at: '2026-01-01',
+      updated_at: '2026-01-01',
+    },
+  ],
 };
 
 describe('ReleasePluginRecommendations', () => {
@@ -52,9 +72,13 @@ describe('ReleasePluginRecommendations', () => {
     expect(screen.getByText('Confidence: 90%')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Host download' }));
-    await waitFor(() => expect(mocks.download).toHaveBeenCalledWith(
-      expect.objectContaining({ pluginId: 'com.example.release' }), 2, 3
-    ));
+    await waitFor(() =>
+      expect(mocks.download).toHaveBeenCalledWith(
+        expect.objectContaining({ pluginId: 'com.example.release' }),
+        2,
+        3,
+      ),
+    );
   });
 
   it('does not bubble analyze or download clicks to the release card', async () => {
@@ -64,7 +88,11 @@ describe('ReleasePluginRecommendations', () => {
       result: { recommendedAssetId: 3, confidence: 0.9, reason: 'Windows x64 installer' },
     });
     mocks.download.mockResolvedValue({ success: true, fileName: 'p-x64.exe', bytes: 10 });
-    render(<div onClick={onClick}><ReleasePluginRecommendations release={release} language="en" /></div>);
+    render(
+      <div onClick={onClick}>
+        <ReleasePluginRecommendations release={release} language="en" />
+      </div>,
+    );
 
     fireEvent.click(screen.getByRole('button', { name: 'Analyze' }));
     await screen.findByText('p-x64.exe');

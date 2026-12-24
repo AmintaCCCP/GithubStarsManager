@@ -83,7 +83,9 @@ const categories = [
 ];
 
 beforeAll(async () => {
-  const { indexedDBStorage } = await vi.importActual<typeof import('../services/indexedDbStorage')>('../services/indexedDbStorage');
+  const { indexedDBStorage } = await vi.importActual<typeof import('../services/indexedDbStorage')>(
+    '../services/indexedDbStorage',
+  );
   window.localStorage?.removeItem?.('github-stars-manager');
   await indexedDBStorage.removeItem('github-stars-manager');
 });
@@ -147,11 +149,15 @@ describe('batched store actions regression (K=300 of N=3000)', () => {
 
     // 4. restore -> <= 1
     resetStore();
-    expect(await measure(() => result.current.restore(targetRepos, {
-      description: { enabled: true, target: 'original' },
-      tags: { enabled: false, target: 'original' },
-      category: { enabled: false, target: 'original' },
-    }))).toBe(1);
+    expect(
+      await measure(() =>
+        result.current.restore(targetRepos, {
+          description: { enabled: true, target: 'original' },
+          tags: { enabled: false, target: 'original' },
+          category: { enabled: false, target: 'original' },
+        }),
+      ),
+    ).toBe(1);
 
     // 5. subscribe -> <= 2
     resetStore({ releaseSubscriptions: new Set<number>() });
@@ -163,7 +169,7 @@ describe('batched store actions regression (K=300 of N=3000)', () => {
     expect(useAppStore.getState().releaseSubscriptions.size).toBe(0);
 
     // 7. unstar -> <= 1
-    resetStore({ releaseSubscriptions: new Set(targetRepos.map(r => r.id)) });
+    resetStore({ releaseSubscriptions: new Set(targetRepos.map((r) => r.id)) });
     expect(await measure(() => result.current.unstar(targetRepos))).toBe(1);
     expect(useAppStore.getState().repositories).toHaveLength(LIBRARY_SIZE - BATCH_SIZE);
 
@@ -172,13 +178,13 @@ describe('batched store actions regression (K=300 of N=3000)', () => {
 
   it('emits at most 2 metadata/source notifications during release timeline refresh with zero Array.prototype.find scans', async () => {
     const baseRepos = makeRepositories(LIBRARY_SIZE);
-    const starredTargetIds = baseRepos.slice(0, 100).map(r => r.id);
-    const watchEntries = baseRepos.slice(100, 200).map(r =>
-      createCustomReleaseRepository(r.full_name, WATCH_CUSTOM_RELEASE_SOURCE_ID)!,
-    );
-    const customEntries = baseRepos.slice(200, 300).map(r =>
-      createCustomReleaseRepository(r.full_name, CUSTOM_RELEASE_SOURCE_ID)!,
-    );
+    const starredTargetIds = baseRepos.slice(0, 100).map((r) => r.id);
+    const watchEntries = baseRepos
+      .slice(100, 200)
+      .map((r) => createCustomReleaseRepository(r.full_name, WATCH_CUSTOM_RELEASE_SOURCE_ID)!);
+    const customEntries = baseRepos
+      .slice(200, 300)
+      .map((r) => createCustomReleaseRepository(r.full_name, CUSTOM_RELEASE_SOURCE_ID)!);
 
     act(() => {
       useAppStore.setState({
@@ -205,8 +211,8 @@ describe('batched store actions regression (K=300 of N=3000)', () => {
     let metadataOrSourceNotifications = 0;
     const unsubscribe = useAppStore.subscribe((next, prev) => {
       if (
-        next.repositories !== prev.repositories
-        || next.releaseSourceSettings !== prev.releaseSourceSettings
+        next.repositories !== prev.repositories ||
+        next.releaseSourceSettings !== prev.releaseSourceSettings
       ) {
         metadataOrSourceNotifications++;
       }
@@ -234,7 +240,10 @@ describe('batched store actions regression (K=300 of N=3000)', () => {
 
   it('preserves state references on unmatched deleteRepositories and ignores unknown sourceId in updateReleaseSourceRepositories', () => {
     const baseRepos = makeRepositories(2);
-    const customEntry = createCustomReleaseRepository(baseRepos[0].full_name, CUSTOM_RELEASE_SOURCE_ID)!;
+    const customEntry = createCustomReleaseRepository(
+      baseRepos[0].full_name,
+      CUSTOM_RELEASE_SOURCE_ID,
+    )!;
     const readReleases = new Set([999]);
     const releaseSubscriptions = new Set([baseRepos[0].id]);
 

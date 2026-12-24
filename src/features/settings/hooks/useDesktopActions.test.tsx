@@ -12,7 +12,12 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../../../services/electronProxy', () => ({
-  DEFAULT_DESKTOP_PREFS: { autoLaunch: false, closeToTray: true, minimizeToTray: true, language: 'zh' },
+  DEFAULT_DESKTOP_PREFS: {
+    autoLaunch: false,
+    closeToTray: true,
+    minimizeToTray: true,
+    language: 'zh',
+  },
   desktopBridge: {
     isSupported: mocks.isSupported,
     getPrefs: mocks.getPrefs,
@@ -22,7 +27,6 @@ vi.mock('../../../services/electronProxy', () => ({
     setLanguage: mocks.setLanguage,
   },
 }));
-
 
 describe('useDesktopActions', () => {
   beforeEach(() => {
@@ -34,21 +38,38 @@ describe('useDesktopActions', () => {
     const { result } = renderHook(() => useDesktopActions());
     expect(result.current.supported).toBe(false);
     expect(result.current.loading).toBe(false);
-    expect(result.current.prefs).toEqual({ autoLaunch: false, closeToTray: true, minimizeToTray: true, language: 'zh' });
+    expect(result.current.prefs).toEqual({
+      autoLaunch: false,
+      closeToTray: true,
+      minimizeToTray: true,
+      language: 'zh',
+    });
     expect(mocks.getPrefs).not.toHaveBeenCalled();
   });
 
   it('loads prefs from the Electron bridge', async () => {
     mocks.isSupported.mockReturnValue(true);
-    mocks.getPrefs.mockResolvedValue({ autoLaunch: true, closeToTray: false, minimizeToTray: true });
+    mocks.getPrefs.mockResolvedValue({
+      autoLaunch: true,
+      closeToTray: false,
+      minimizeToTray: true,
+    });
     const { result } = renderHook(() => useDesktopActions());
     await waitFor(() => expect(result.current.loading).toBe(false));
-    expect(result.current.prefs).toEqual({ autoLaunch: true, closeToTray: false, minimizeToTray: true });
+    expect(result.current.prefs).toEqual({
+      autoLaunch: true,
+      closeToTray: false,
+      minimizeToTray: true,
+    });
   });
 
   it('commits toggle results on success', async () => {
     mocks.isSupported.mockReturnValue(true);
-    mocks.getPrefs.mockResolvedValue({ autoLaunch: false, closeToTray: true, minimizeToTray: true });
+    mocks.getPrefs.mockResolvedValue({
+      autoLaunch: false,
+      closeToTray: true,
+      minimizeToTray: true,
+    });
     mocks.setAutoLaunch.mockResolvedValue({
       success: true,
       prefs: { autoLaunch: true, closeToTray: true, minimizeToTray: true },
@@ -65,7 +86,11 @@ describe('useDesktopActions', () => {
 
   it('rolls back to confirmed prefs and surfaces the error on failure', async () => {
     mocks.isSupported.mockReturnValue(true);
-    mocks.getPrefs.mockResolvedValue({ autoLaunch: false, closeToTray: true, minimizeToTray: true });
+    mocks.getPrefs.mockResolvedValue({
+      autoLaunch: false,
+      closeToTray: true,
+      minimizeToTray: true,
+    });
     mocks.setCloseToTray.mockResolvedValue({ success: false, error: 'OS denied' });
     const { result } = renderHook(() => useDesktopActions());
     await waitFor(() => expect(result.current.loading).toBe(false));
@@ -78,7 +103,11 @@ describe('useDesktopActions', () => {
 
   it('drops a second toggle while an IPC write is in flight', async () => {
     mocks.isSupported.mockReturnValue(true);
-    mocks.getPrefs.mockResolvedValue({ autoLaunch: false, closeToTray: true, minimizeToTray: true });
+    mocks.getPrefs.mockResolvedValue({
+      autoLaunch: false,
+      closeToTray: true,
+      minimizeToTray: true,
+    });
     type Prefs = { autoLaunch: boolean; closeToTray: boolean; minimizeToTray: boolean };
     let resolveFirst: ((v: { success: boolean; prefs: Prefs }) => void) | null = null;
     mocks.setAutoLaunch.mockImplementationOnce(
@@ -99,7 +128,10 @@ describe('useDesktopActions', () => {
     });
     expect(mocks.setAutoLaunch).toHaveBeenCalledTimes(1);
     await act(async () => {
-      resolveFirst?.({ success: true, prefs: { autoLaunch: true, closeToTray: true, minimizeToTray: true } });
+      resolveFirst?.({
+        success: true,
+        prefs: { autoLaunch: true, closeToTray: true, minimizeToTray: true },
+      });
       await first;
       await second;
     });

@@ -1,9 +1,5 @@
 import type { AppState, Release, Repository } from '../types';
-import type {
-  McpDataSnapshot,
-  McpSnapshotRelease,
-  McpSnapshotRepository,
-} from './electronProxy';
+import type { McpDataSnapshot, McpSnapshotRelease, McpSnapshotRepository } from './electronProxy';
 
 export type McpSnapshotState = Pick<
   AppState,
@@ -40,14 +36,20 @@ function projectRepository(repo: Repository): McpSnapshotRepository {
     ...(repo.disabled !== undefined ? { disabled: repo.disabled } : {}),
     ...(repo.fork !== undefined ? { fork: repo.fork } : {}),
     ...(repo.is_template !== undefined ? { is_template: repo.is_template } : {}),
-    ...(repo.has_fetched_releases !== undefined ? { has_fetched_releases: repo.has_fetched_releases } : {}),
+    ...(repo.has_fetched_releases !== undefined
+      ? { has_fetched_releases: repo.has_fetched_releases }
+      : {}),
     ...(repo.ai_summary !== undefined ? { ai_summary: repo.ai_summary } : {}),
     ...(repo.ai_tags !== undefined ? { ai_tags: repo.ai_tags } : {}),
     ...(repo.ai_platforms !== undefined ? { ai_platforms: repo.ai_platforms } : {}),
     ...(repo.analyzed_at !== undefined ? { analyzed_at: repo.analyzed_at } : {}),
     ...(repo.analysis_failed !== undefined ? { analysis_failed: repo.analysis_failed } : {}),
-    ...(repo.subscribed_to_releases !== undefined ? { subscribed_to_releases: repo.subscribed_to_releases } : {}),
-    ...(repo.custom_description !== undefined ? { custom_description: repo.custom_description } : {}),
+    ...(repo.subscribed_to_releases !== undefined
+      ? { subscribed_to_releases: repo.subscribed_to_releases }
+      : {}),
+    ...(repo.custom_description !== undefined
+      ? { custom_description: repo.custom_description }
+      : {}),
     ...(repo.custom_tags !== undefined ? { custom_tags: repo.custom_tags } : {}),
     ...(repo.custom_category !== undefined ? { custom_category: repo.custom_category } : {}),
     ...(repo.category_locked !== undefined ? { category_locked: repo.category_locked } : {}),
@@ -67,10 +69,7 @@ function projectRelease(release: ReleaseWithOptionalDraft): McpSnapshotRelease {
   };
 }
 
-export function buildMcpDataSnapshot(
-  state: McpSnapshotState,
-  snapshotAt: string
-): McpDataSnapshot {
+export function buildMcpDataSnapshot(state: McpSnapshotState, snapshotAt: string): McpDataSnapshot {
   const vectorSearchConfig = state.vectorSearchConfig;
   const embedding =
     state.embeddingConfigs.find((config) => config.id === vectorSearchConfig.embeddingConfigId) ||
@@ -107,7 +106,10 @@ export function buildMcpDataSnapshot(
  * produce identical fingerprints and skip redundant IPC pushes.
  */
 export function computeMcpSnapshotFingerprint(
-  snapshot: Pick<McpDataSnapshot, 'repositories' | 'customCategories' | 'releases' | 'vectorSearchConfig'>
+  snapshot: Pick<
+    McpDataSnapshot,
+    'repositories' | 'customCategories' | 'releases' | 'vectorSearchConfig'
+  >,
 ): string {
   const serialized = JSON.stringify({
     repositories: snapshot.repositories,

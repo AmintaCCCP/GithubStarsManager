@@ -29,16 +29,24 @@ const hslTripletToRelativeLuminance = (triplet: string): number => {
   const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation;
   const segment = (((hue % 360) + 360) % 360) / 60;
   const x = chroma * (1 - Math.abs((segment % 2) - 1));
-  const [r1, g1, b1] = segment < 1 ? [chroma, x, 0]
-    : segment < 2 ? [x, chroma, 0]
-      : segment < 3 ? [0, chroma, x]
-        : segment < 4 ? [0, x, chroma]
-          : segment < 5 ? [x, 0, chroma]
-            : [chroma, 0, x];
+  const [r1, g1, b1] =
+    segment < 1
+      ? [chroma, x, 0]
+      : segment < 2
+        ? [x, chroma, 0]
+        : segment < 3
+          ? [0, chroma, x]
+          : segment < 4
+            ? [0, x, chroma]
+            : segment < 5
+              ? [x, 0, chroma]
+              : [chroma, 0, x];
   const offset = lightness - chroma / 2;
   const channels = [r1 + offset, g1 + offset, b1 + offset];
   const toLinear = (ch: number) => (ch <= 0.03928 ? ch / 12.92 : ((ch + 0.055) / 1.055) ** 2.4);
-  return 0.2126 * toLinear(channels[0]) + 0.7152 * toLinear(channels[1]) + 0.0722 * toLinear(channels[2]);
+  return (
+    0.2126 * toLinear(channels[0]) + 0.7152 * toLinear(channels[1]) + 0.0722 * toLinear(channels[2])
+  );
 };
 
 const tripletContrast = (left: string, right: string): number => {
@@ -53,29 +61,33 @@ describe('normalizeThemeTokens', () => {
     expect(normalizeThemeTokens(null)).toEqual(DEFAULT_THEME_TOKENS);
     expect(normalizeThemeTokens('nope')).toEqual(DEFAULT_THEME_TOKENS);
     expect(normalizeThemeTokens([])).toEqual(DEFAULT_THEME_TOKENS);
-    expect(normalizeThemeTokens({
-      accentColor: 'red',
-      backgroundColor: '#fff',
-      surfaceColor: 'rgb(0,0,0)',
-      textColor: 'invalid',
-      borderColor: '123456',
-      fontFamily: 'comic-sans',
-      radius: 'huge',
-      density: 'packed',
-      borderContrast: 'ultra',
-      shadowStrength: 'heavy',
-      animation: 'fast',
-      fontScale: 'big',
-    })).toEqual(DEFAULT_THEME_TOKENS);
+    expect(
+      normalizeThemeTokens({
+        accentColor: 'red',
+        backgroundColor: '#fff',
+        surfaceColor: 'rgb(0,0,0)',
+        textColor: 'invalid',
+        borderColor: '123456',
+        fontFamily: 'comic-sans',
+        radius: 'huge',
+        density: 'packed',
+        borderContrast: 'ultra',
+        shadowStrength: 'heavy',
+        animation: 'fast',
+        fontScale: 'big',
+      }),
+    ).toEqual(DEFAULT_THEME_TOKENS);
   });
 
   it('remains backward-compatible with old persisted snapshots and normalizes hex casing', () => {
-    expect(normalizeThemeTokens({
-      accentColor: '  #2563EB  ',
-      fontScale: 1.1,
-      radius: 'large',
-      animation: 'reduced',
-    })).toEqual({
+    expect(
+      normalizeThemeTokens({
+        accentColor: '  #2563EB  ',
+        fontScale: 1.1,
+        radius: 'large',
+        animation: 'reduced',
+      }),
+    ).toEqual({
       ...DEFAULT_THEME_TOKENS,
       accentColor: '#2563eb',
       fontScale: 1.1,
@@ -85,20 +97,22 @@ describe('normalizeThemeTokens', () => {
   });
 
   it('accepts and normalizes all extended design tokens', () => {
-    expect(normalizeThemeTokens({
-      accentColor: ' #7C3AED ',
-      backgroundColor: ' #0F172A ',
-      surfaceColor: ' #1E293B ',
-      textColor: ' #F8FAFC ',
-      borderColor: ' #334155 ',
-      fontFamily: 'mono',
-      fontScale: 1.25,
-      radius: 'small',
-      density: 'compact',
-      borderContrast: 'strong',
-      shadowStrength: 'none',
-      animation: 'reduced',
-    })).toEqual({
+    expect(
+      normalizeThemeTokens({
+        accentColor: ' #7C3AED ',
+        backgroundColor: ' #0F172A ',
+        surfaceColor: ' #1E293B ',
+        textColor: ' #F8FAFC ',
+        borderColor: ' #334155 ',
+        fontFamily: 'mono',
+        fontScale: 1.25,
+        radius: 'small',
+        density: 'compact',
+        borderContrast: 'strong',
+        shadowStrength: 'none',
+        animation: 'reduced',
+      }),
+    ).toEqual({
       accentColor: '#7c3aed',
       backgroundColor: '#0f172a',
       surfaceColor: '#1e293b',
@@ -238,46 +252,66 @@ describe('themeTokenStyle', () => {
   });
 
   it('maps backgroundColor and surfaceColor and keeps accent emphasis readable on custom surfaces', () => {
-    const bgOnly = themeTokenStyle({
-      ...DEFAULT_THEME_TOKENS,
-      accentColor: '#1e3a8a',
-      backgroundColor: '#000000',
-    }, '0 0% 100%');
+    const bgOnly = themeTokenStyle(
+      {
+        ...DEFAULT_THEME_TOKENS,
+        accentColor: '#1e3a8a',
+        backgroundColor: '#000000',
+      },
+      '0 0% 100%',
+    );
     expect(bgOnly.variables['--background']).toBe('0 0% 0%');
     expect(bgOnly.variables['--card']).toBeNull();
     expect(bgOnly.variables['--popover']).toBeNull();
     // Dark blue accent on black background must be lightened for readability
     expect(bgOnly.variables['--primary-emphasis']).not.toBe(bgOnly.variables['--primary']);
 
-    const both = themeTokenStyle({
-      ...DEFAULT_THEME_TOKENS,
-      accentColor: '#1e3a8a',
-      backgroundColor: '#000000',
-      surfaceColor: '#ffffff',
-    }, '220 10.7% 5.5%');
+    const both = themeTokenStyle(
+      {
+        ...DEFAULT_THEME_TOKENS,
+        accentColor: '#1e3a8a',
+        backgroundColor: '#000000',
+        surfaceColor: '#ffffff',
+      },
+      '220 10.7% 5.5%',
+    );
     expect(both.variables['--background']).toBe('0 0% 0%');
     expect(both.variables['--card']).toBe('0 0% 100%');
     expect(both.variables['--popover']).toBe('0 0% 100%');
     // Emphasis balances both the white card and black background for readability
-    expect(tripletContrast(both.variables['--primary-emphasis']!, '0 0% 100%')).toBeGreaterThanOrEqual(4.5);
-    expect(tripletContrast(both.variables['--primary-emphasis']!, '0 0% 0%')).toBeGreaterThanOrEqual(4.5);
+    expect(
+      tripletContrast(both.variables['--primary-emphasis']!, '0 0% 100%'),
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(
+      tripletContrast(both.variables['--primary-emphasis']!, '0 0% 0%'),
+    ).toBeGreaterThanOrEqual(4.5);
 
     // When backgroundColor is black, surfaceColor is null, and the card surface is light,
     // --primary-emphasis locates the narrow feasible dual-surface lightness interval so both surfaces stay readable.
     const lightCardTriplet = '210 33.3% 99.2%';
-    const darkBgLightCard = themeTokenStyle({
-      ...DEFAULT_THEME_TOKENS,
-      accentColor: '#ffff00',
-      backgroundColor: '#000000',
-      surfaceColor: null,
-    }, '0 0% 100%', lightCardTriplet);
+    const darkBgLightCard = themeTokenStyle(
+      {
+        ...DEFAULT_THEME_TOKENS,
+        accentColor: '#ffff00',
+        backgroundColor: '#000000',
+        surfaceColor: null,
+      },
+      '0 0% 100%',
+      lightCardTriplet,
+    );
     expect(darkBgLightCard.variables['--background']).toBe('0 0% 0%');
     expect(darkBgLightCard.variables['--card']).toBeNull();
-    expect(tripletContrast(darkBgLightCard.variables['--primary-emphasis']!, lightCardTriplet)).toBeGreaterThanOrEqual(4.5);
-    expect(tripletContrast(darkBgLightCard.variables['--primary-emphasis']!, '0 0% 0%')).toBeGreaterThanOrEqual(4.5);
+    expect(
+      tripletContrast(darkBgLightCard.variables['--primary-emphasis']!, lightCardTriplet),
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(
+      tripletContrast(darkBgLightCard.variables['--primary-emphasis']!, '0 0% 0%'),
+    ).toBeGreaterThanOrEqual(4.5);
 
     // Direct helper check when single lightness can satisfy both (including narrow and sub-0.1% intervals) vs falling back to primary surface
-    expect(pickAccentEmphasisForSurfaces('#2563eb', '0 0% 100%', '210 10% 95.3%', 4.5)).toBe('221.2 83.2% 53.3%');
+    expect(pickAccentEmphasisForSurfaces('#2563eb', '0 0% 100%', '210 10% 95.3%', 4.5)).toBe(
+      '221.2 83.2% 53.3%',
+    );
     const narrowDual = pickAccentEmphasisForSurfaces('#ffff00', '0 0% 98.7%', '0 0% 0.4%', 4.5);
     expect(narrowDual).not.toBeNull();
     expect(tripletContrast(narrowDual!, '0 0% 98.7%')).toBeGreaterThanOrEqual(4.5);
@@ -291,12 +325,16 @@ describe('themeTokenStyle', () => {
   it('computes exact feasible dual-surface --primary-emphasis for #ffff00 on 210 33.3% 99.2% and 0 0% 0%', () => {
     const primarySurface = '210 33.3% 99.2%';
     const secondarySurface = '0 0% 0%';
-    const style = themeTokenStyle({
-      ...DEFAULT_THEME_TOKENS,
-      accentColor: '#ffff00',
-      backgroundColor: '#000000',
-      surfaceColor: null,
-    }, secondarySurface, primarySurface);
+    const style = themeTokenStyle(
+      {
+        ...DEFAULT_THEME_TOKENS,
+        accentColor: '#ffff00',
+        backgroundColor: '#000000',
+        surfaceColor: null,
+      },
+      secondarySurface,
+      primarySurface,
+    );
 
     const emphasis = style.variables['--primary-emphasis'];
     expect(emphasis).not.toBeNull();
@@ -307,10 +345,14 @@ describe('themeTokenStyle', () => {
   it('uses one-sided luminance bisect for --ring on mid-gray card and white background (#808000)', () => {
     const cardSurface = '0 0% 50.2%';
     const backgroundSurface = '0 0% 100%';
-    const style = themeTokenStyle({
-      ...DEFAULT_THEME_TOKENS,
-      accentColor: '#808000',
-    }, backgroundSurface, cardSurface);
+    const style = themeTokenStyle(
+      {
+        ...DEFAULT_THEME_TOKENS,
+        accentColor: '#808000',
+      },
+      backgroundSurface,
+      cardSurface,
+    );
 
     const ring = style.variables['--ring'];
     expect(ring).not.toBeNull();
@@ -327,14 +369,19 @@ describe('themeTokenStyle', () => {
   });
 
   it('maps textColor to all foreground variables and derives readable --muted-foreground', () => {
-    const lightStyle = themeTokenStyle({ ...DEFAULT_THEME_TOKENS, textColor: '#1e293b' }, '0 0% 100%');
+    const lightStyle = themeTokenStyle(
+      { ...DEFAULT_THEME_TOKENS, textColor: '#1e293b' },
+      '0 0% 100%',
+    );
     const expected = hexToHslTriplet('#1e293b');
     expect(lightStyle.variables['--foreground']).toBe(expected);
     expect(lightStyle.variables['--card-foreground']).toBe(expected);
     expect(lightStyle.variables['--popover-foreground']).toBe(expected);
     expect(lightStyle.variables['--secondary-foreground']).toBe(expected);
     expect(lightStyle.variables['--accent-foreground']).toBe(expected);
-    expect(lightStyle.variables['--muted-foreground']).toMatch(/^\d+(\.\d+)? \d+(\.\d+)?% \d+(\.\d+)?%$/);
+    expect(lightStyle.variables['--muted-foreground']).toMatch(
+      /^\d+(\.\d+)? \d+(\.\d+)?% \d+(\.\d+)?%$/,
+    );
     expect(lightStyle.variables['--muted-foreground']).not.toBe(expected);
 
     const darkStyle = themeTokenStyle({
@@ -342,9 +389,13 @@ describe('themeTokenStyle', () => {
       surfaceColor: '#182132',
       textColor: '#f8fafc',
     });
-    expect(darkStyle.variables['--muted-foreground']).toMatch(/^\d+(\.\d+)? \d+(\.\d+)?% \d+(\.\d+)?%$/);
+    expect(darkStyle.variables['--muted-foreground']).toMatch(
+      /^\d+(\.\d+)? \d+(\.\d+)?% \d+(\.\d+)?%$/,
+    );
     expect(darkStyle.variables['--muted-foreground']).not.toBe(hexToHslTriplet('#f8fafc'));
-    expect(darkStyle.variables['--muted-foreground']).not.toBe(lightStyle.variables['--muted-foreground']);
+    expect(darkStyle.variables['--muted-foreground']).not.toBe(
+      lightStyle.variables['--muted-foreground'],
+    );
   });
 
   it('maps borderColor and borderContrast independently and together', () => {
@@ -359,14 +410,26 @@ describe('themeTokenStyle', () => {
     const subtle = themeTokenStyle({ ...DEFAULT_THEME_TOKENS, borderContrast: 'subtle' });
     expect(subtle.variables['--border']).toBeNull();
     expect(subtle.variables['--input']).toBeNull();
-    expect(subtle.variables['--border-subtle']).toBe('color-mix(in srgb, hsl(var(--foreground)) 4%, transparent)');
-    expect(subtle.variables['--border-default']).toBe('color-mix(in srgb, hsl(var(--foreground)) 6%, transparent)');
-    expect(subtle.variables['--border-alpha-strong']).toBe('color-mix(in srgb, hsl(var(--foreground)) 11%, transparent)');
+    expect(subtle.variables['--border-subtle']).toBe(
+      'color-mix(in srgb, hsl(var(--foreground)) 4%, transparent)',
+    );
+    expect(subtle.variables['--border-default']).toBe(
+      'color-mix(in srgb, hsl(var(--foreground)) 6%, transparent)',
+    );
+    expect(subtle.variables['--border-alpha-strong']).toBe(
+      'color-mix(in srgb, hsl(var(--foreground)) 11%, transparent)',
+    );
 
     const strong = themeTokenStyle({ ...DEFAULT_THEME_TOKENS, borderContrast: 'strong' });
-    expect(strong.variables['--border-subtle']).toBe('color-mix(in srgb, hsl(var(--foreground)) 12%, transparent)');
-    expect(strong.variables['--border-default']).toBe('color-mix(in srgb, hsl(var(--foreground)) 18%, transparent)');
-    expect(strong.variables['--border-alpha-strong']).toBe('color-mix(in srgb, hsl(var(--foreground)) 28%, transparent)');
+    expect(strong.variables['--border-subtle']).toBe(
+      'color-mix(in srgb, hsl(var(--foreground)) 12%, transparent)',
+    );
+    expect(strong.variables['--border-default']).toBe(
+      'color-mix(in srgb, hsl(var(--foreground)) 18%, transparent)',
+    );
+    expect(strong.variables['--border-alpha-strong']).toBe(
+      'color-mix(in srgb, hsl(var(--foreground)) 28%, transparent)',
+    );
   });
 
   it('maps shadowStrength none, subtle, and strong', () => {
@@ -411,9 +474,15 @@ describe('themeTokenStyle', () => {
   });
 
   it('maps fontFamily system, serif, and mono to --font-sans', () => {
-    expect(themeTokenStyle({ ...DEFAULT_THEME_TOKENS, fontFamily: 'system' }).variables['--font-sans']).toContain('system-ui');
-    expect(themeTokenStyle({ ...DEFAULT_THEME_TOKENS, fontFamily: 'serif' }).variables['--font-sans']).toContain('ui-serif');
-    expect(themeTokenStyle({ ...DEFAULT_THEME_TOKENS, fontFamily: 'mono' }).variables['--font-sans']).toContain('JetBrains Mono');
+    expect(
+      themeTokenStyle({ ...DEFAULT_THEME_TOKENS, fontFamily: 'system' }).variables['--font-sans'],
+    ).toContain('system-ui');
+    expect(
+      themeTokenStyle({ ...DEFAULT_THEME_TOKENS, fontFamily: 'serif' }).variables['--font-sans'],
+    ).toContain('ui-serif');
+    expect(
+      themeTokenStyle({ ...DEFAULT_THEME_TOKENS, fontFamily: 'mono' }).variables['--font-sans'],
+    ).toContain('JetBrains Mono');
   });
 
   it('maps radius and font scale', () => {
@@ -428,20 +497,23 @@ describe('applyThemeTokens', () => {
 
   it('writes inline variables, the root font size and the animation attribute', () => {
     const element = root();
-    applyThemeTokens({
-      accentColor: '#2563eb',
-      backgroundColor: '#0f172a',
-      surfaceColor: '#1e293b',
-      textColor: '#f8fafc',
-      borderColor: '#334155',
-      fontFamily: 'mono',
-      fontScale: 1.25,
-      radius: 'large',
-      density: 'compact',
-      borderContrast: 'strong',
-      shadowStrength: 'none',
-      animation: 'reduced',
-    }, element);
+    applyThemeTokens(
+      {
+        accentColor: '#2563eb',
+        backgroundColor: '#0f172a',
+        surfaceColor: '#1e293b',
+        textColor: '#f8fafc',
+        borderColor: '#334155',
+        fontFamily: 'mono',
+        fontScale: 1.25,
+        radius: 'large',
+        density: 'compact',
+        borderContrast: 'strong',
+        shadowStrength: 'none',
+        animation: 'reduced',
+      },
+      element,
+    );
 
     expect(element.style.getPropertyValue('--primary')).toBe('221.2 83.2% 53.3%');
     expect(element.style.getPropertyValue('--background')).toBe(hexToHslTriplet('#0f172a'));
@@ -459,20 +531,23 @@ describe('applyThemeTokens', () => {
 
   it('removes the inline overrides so the theme preset takes over again', () => {
     const element = root();
-    applyThemeTokens({
-      accentColor: '#2563eb',
-      backgroundColor: '#0f172a',
-      surfaceColor: '#1e293b',
-      textColor: '#f8fafc',
-      borderColor: '#334155',
-      fontFamily: 'serif',
-      fontScale: 1.25,
-      radius: 'large',
-      density: 'comfortable',
-      borderContrast: 'strong',
-      shadowStrength: 'strong',
-      animation: 'reduced',
-    }, element);
+    applyThemeTokens(
+      {
+        accentColor: '#2563eb',
+        backgroundColor: '#0f172a',
+        surfaceColor: '#1e293b',
+        textColor: '#f8fafc',
+        borderColor: '#334155',
+        fontFamily: 'serif',
+        fontScale: 1.25,
+        radius: 'large',
+        density: 'comfortable',
+        borderContrast: 'strong',
+        shadowStrength: 'strong',
+        animation: 'reduced',
+      },
+      element,
+    );
     applyThemeTokens(DEFAULT_THEME_TOKENS, element);
 
     for (const variable of [
@@ -520,12 +595,15 @@ describe('applyThemeTokens', () => {
 
   it('uses both background and card surfaces when surfaceColor is null and backgroundColor is set', () => {
     const element = root();
-    applyThemeTokens({
-      ...DEFAULT_THEME_TOKENS,
-      accentColor: '#ffff00',
-      backgroundColor: '#000000',
-      surfaceColor: null,
-    }, element);
+    applyThemeTokens(
+      {
+        ...DEFAULT_THEME_TOKENS,
+        accentColor: '#ffff00',
+        backgroundColor: '#000000',
+        surfaceColor: null,
+      },
+      element,
+    );
 
     const emphasis = element.style.getPropertyValue('--primary-emphasis');
     expect(emphasis).not.toBe('');

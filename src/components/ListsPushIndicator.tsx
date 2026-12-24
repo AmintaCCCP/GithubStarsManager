@@ -1,7 +1,3 @@
-
-
-
-
 import { useT } from '../i18n/useT';
 import React, { useEffect, useRef } from 'react';
 import { useAppStore } from '../store/useAppStore';
@@ -14,11 +10,13 @@ import { useDialog } from '../hooks/useDialog';
  * 进度浮层，并在完成/失败时给出 toast 反馈。
  */
 export const ListsPushIndicator: React.FC = () => {
-  const { listsPush, resetListsPush } = useAppStore(useShallow((state) => ({
-    language: state.language,
-    listsPush: state.listsPush,
-    resetListsPush: state.resetListsPush,
-  })));
+  const { listsPush, resetListsPush } = useAppStore(
+    useShallow((state) => ({
+      language: state.language,
+      listsPush: state.listsPush,
+      resetListsPush: state.resetListsPush,
+    })),
+  );
   const { toast } = useDialog();
   const t = useT('app');
 
@@ -57,9 +55,8 @@ export const ListsPushIndicator: React.FC = () => {
 
   if (!listsPush.isRunning) return null;
 
-  const percent = listsPush.total > 0
-    ? Math.min(100, Math.round((listsPush.done / listsPush.total) * 100))
-    : 0;
+  const percent =
+    listsPush.total > 0 ? Math.min(100, Math.round((listsPush.done / listsPush.total) * 100)) : 0;
 
   return (
     <div
@@ -82,9 +79,7 @@ export const ListsPushIndicator: React.FC = () => {
         />
       </div>
       {listsPush.currentLabel && (
-        <p className="truncate text-label-sm text-tertiary">
-          {listsPush.currentLabel}
-        </p>
+        <p className="truncate text-label-sm text-tertiary">{listsPush.currentLabel}</p>
       )}
     </div>
   );

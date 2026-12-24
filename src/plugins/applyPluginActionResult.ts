@@ -1,7 +1,3 @@
-
-
-
-
 import { makeT } from '../i18n/useT';
 import type { AppLanguage } from '../i18n/languages';
 import type { PluginActionResult } from './types';
@@ -31,7 +27,9 @@ export async function applyPluginActionResult(
     return;
   }
   if (result.suggestedAction === 'save') {
-    const url = URL.createObjectURL(new Blob([result.content], { type: 'text/plain;charset=utf-8' }));
+    const url = URL.createObjectURL(
+      new Blob([result.content], { type: 'text/plain;charset=utf-8' }),
+    );
     const anchor = document.createElement('a');
     anchor.href = url;
     anchor.download = 'plugin-output.txt';

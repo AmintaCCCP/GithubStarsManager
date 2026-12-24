@@ -1,11 +1,18 @@
-
-
-
-
 import { formatDate, parseValidDate } from '../i18n/format';
 import { useT } from '../i18n/useT';
 import React, { useMemo } from 'react';
-import { Bot, Clock, Copy, PenLine, ExternalLink, FileCode2, LoaderCircle, StarOff, Trash2, User } from 'lucide-react';
+import {
+  Bot,
+  Clock,
+  Copy,
+  PenLine,
+  ExternalLink,
+  FileCode2,
+  LoaderCircle,
+  StarOff,
+  Trash2,
+  User,
+} from 'lucide-react';
 import type { Gist } from '../types';
 import { useAppStore } from '../store/useAppStore';
 import { useDialog } from '../hooks/useDialog';
@@ -52,9 +59,13 @@ const GistCardComponent: React.FC<GistCardProps> = ({
   const fileCount = getGistFileCount(gist);
   const updatedDate = parseValidDate(gist.updated_at);
 
-  const fileNames = useMemo(() =>
-    Object.values(gist.files || {}).slice(0, 3).map(file => file.filename).join(', '),
-    [gist.files]
+  const fileNames = useMemo(
+    () =>
+      Object.values(gist.files || {})
+        .slice(0, 3)
+        .map((file) => file.filename)
+        .join(', '),
+    [gist.files],
   );
 
   const bodyText = useMemo(() => {
@@ -74,7 +85,10 @@ const GistCardComponent: React.FC<GistCardProps> = ({
   const handleCopyLink = async (event: React.MouseEvent) => {
     event.stopPropagation();
     const result = await safeWriteText(gist.html_url);
-    toast(result.success ? t('gistCard.link-copied') : (result.error || t('gistCard.copy-failed')), result.success ? 'success' : 'error');
+    toast(
+      result.success ? t('gistCard.link-copied') : result.error || t('gistCard.copy-failed'),
+      result.success ? 'success' : 'error',
+    );
   };
 
   const handleAnalyze = (event: React.MouseEvent) => {
@@ -93,10 +107,7 @@ const GistCardComponent: React.FC<GistCardProps> = ({
   };
 
   return (
-    <article
-      onClick={() => onOpen(gist)}
-      className="app-list-row ui-card group cursor-pointer"
-    >
+    <article onClick={() => onOpen(gist)} className="app-list-row ui-card group cursor-pointer">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
           <h3 className="app-list-row-title truncate">{title}</h3>
@@ -113,8 +124,14 @@ const GistCardComponent: React.FC<GistCardProps> = ({
               <FileCode2 className="size-3.5 shrink-0" />
               {t('gistCard.file-count', { count: fileCount })}
             </span>
-            {primaryLanguage && <span className="rounded-xs bg-fill-hover px-1.5 py-px text-caption font-medium text-secondary">{primaryLanguage}</span>}
-            <span className="rounded-xs bg-fill-hover px-1.5 py-px text-caption text-tertiary">{gist.public ? t('gistCard.public') : t('gistCard.secret')}</span>
+            {primaryLanguage && (
+              <span className="rounded-xs bg-fill-hover px-1.5 py-px text-caption font-medium text-secondary">
+                {primaryLanguage}
+              </span>
+            )}
+            <span className="rounded-xs bg-fill-hover px-1.5 py-px text-caption text-tertiary">
+              {gist.public ? t('gistCard.public') : t('gistCard.secret')}
+            </span>
           </div>
         </div>
 
@@ -142,7 +159,11 @@ const GistCardComponent: React.FC<GistCardProps> = ({
               className="app-row-action"
               title={t('gistCard.ai-analyze')}
             >
-              {isAnalyzing ? <LoaderCircle className="size-3.5 animate-spin" /> : <Bot className="size-3.5" />}
+              {isAnalyzing ? (
+                <LoaderCircle className="size-3.5 animate-spin" />
+              ) : (
+                <Bot className="size-3.5" />
+              )}
             </Button>
           )}
           <Button
@@ -205,11 +226,7 @@ const GistCardComponent: React.FC<GistCardProps> = ({
         </div>
       </div>
 
-      {bodyText && (
-        <p className="app-list-row-description mt-2.5 line-clamp-2">
-          {bodyText}
-        </p>
-      )}
+      {bodyText && <p className="app-list-row-description mt-2.5 line-clamp-2">{bodyText}</p>}
 
       {gist.analysis_failed && (
         <div className="mt-2.5 rounded-md bg-destructive-tint px-3 py-2 text-label-sm text-destructive">

@@ -1,12 +1,7 @@
 import type { Request, Response, NextFunction } from 'express';
 import { logger } from '../services/logger.js';
 
-export function errorHandler(
-  err: Error,
-  _req: Request,
-  res: Response,
-  _next: NextFunction
-): void {
+export function errorHandler(err: Error, _req: Request, res: Response, _next: NextFunction): void {
   logger.errorFromError('errorHandler.global', 'Unhandled error', err);
 
   if (res.headersSent) {

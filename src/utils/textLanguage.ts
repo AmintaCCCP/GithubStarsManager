@@ -10,8 +10,7 @@ import type { AppLanguage } from '../i18n/languages';
  * - 误判为「相同语言」主要发生在拉丁语系内部虚词平手时，按英文兜底
  *   （技术类描述以英文为主），同样只是少翻译一次边缘文本。
  */
-const countMatches = (text: string, pattern: RegExp): number =>
-  (text.match(pattern) ?? []).length;
+const countMatches = (text: string, pattern: RegExp): number => (text.match(pattern) ?? []).length;
 
 // 主要书写系统的字符区间（覆盖扩展区）。
 const HAN_PATTERN = /[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]/g;
@@ -23,9 +22,10 @@ const CYRILLIC_PATTERN = /[\u0400-\u04FF]/g;
 const ARABIC_SCRIPT_PATTERN = /\p{Script=Arabic}/gu;
 const LETTER_PATTERN = /\p{L}/u;
 const countArabicLetters = (text: string): number =>
-  (text.match(ARABIC_SCRIPT_PATTERN) ?? []).filter(char => LETTER_PATTERN.test(char)).length;
+  (text.match(ARABIC_SCRIPT_PATTERN) ?? []).filter((char) => LETTER_PATTERN.test(char)).length;
 // Letters that Persian and Urdu use but Arabic does not (پ چ ژ گ ک ی ے ں ھ ہ ٹ ڈ ڑ).
-const PERSIAN_URDU_PATTERN = /[\u067E\u0686\u0698\u06AF\u06A9\u06CC\u06D2\u06BA\u06BE\u06C1\u0679\u0688\u0691]/g;
+const PERSIAN_URDU_PATTERN =
+  /[\u067E\u0686\u0698\u06AF\u06A9\u06CC\u06D2\u06BA\u06BE\u06C1\u0679\u0688\u0691]/g;
 // Letters that Arabic uses where Persian and Urdu use another form (ة ي ك ى).
 const ARABIC_ONLY_PATTERN = /[\u0629\u064A\u0643\u0649]/g;
 // 拉丁字母：基础区 + 扩展区（法/德/西/葡的变音字母）。
@@ -37,8 +37,14 @@ const ACCENTED_LATIN_PATTERN = /[\u00C0-\u00FF\u0152\u0153]/g;
 
 // 拉丁语系常用虚词（整词匹配）。英法德西葡虚词高度重合（de/la/in 等
 // 跨语言共享），只在某语言「严格胜出」时采信，平手按英文兜底。
-const LATIN_STOPWORD_PATTERNS: Array<{ lang: 'en' | 'fr' | 'de' | 'es' | 'pt-BR'; pattern: RegExp }> = [
-  { lang: 'en', pattern: /\b(?:the|and|for|with|your|from|this|that|are|into|not|you|can|will)\b/gi },
+const LATIN_STOPWORD_PATTERNS: Array<{
+  lang: 'en' | 'fr' | 'de' | 'es' | 'pt-BR';
+  pattern: RegExp;
+}> = [
+  {
+    lang: 'en',
+    pattern: /\b(?:the|and|for|with|your|from|this|that|are|into|not|you|can|will)\b/gi,
+  },
   { lang: 'fr', pattern: /\b(?:les|des|une|pour|avec|dans|est|sur|aux|cette|votre|sont)\b/gi },
   { lang: 'de', pattern: /\b(?:der|die|das|und|für|mit|von|den|dem|ein|eine|ist|sich|auf)\b/gi },
   { lang: 'es', pattern: /\b(?:los|las|una|del|que|más|como|pero|sus|son|este)\b/gi },

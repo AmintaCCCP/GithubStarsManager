@@ -1,7 +1,3 @@
-
-
-
-
 import { discoveryChannelName, discoveryPlatformName } from '../i18n/discoveryNames';
 import { formatDate, parseValidDate } from '../i18n/format';
 import { useT } from '../i18n/useT';
@@ -36,7 +32,11 @@ import { SiAndroid, SiApple, SiLinux, SiX, SiTelegram } from '@icons-pack/react-
 import { SiWindows } from './SiWindows';
 import { useAppStore } from '../store/useAppStore';
 import { findIdentityMatch, getDiscoveryRepoKeys } from '../utils/repositoryIdentity';
-import { buildDiscoverySearchKey, getLastSettledSearchKey, useDiscoveryActions } from '../features/discovery/hooks/useDiscoveryActions';
+import {
+  buildDiscoverySearchKey,
+  getLastSettledSearchKey,
+  useDiscoveryActions,
+} from '../features/discovery/hooks/useDiscoveryActions';
 import { useAIConfigStatus } from '../hooks/useAIConfigStatus';
 import { AISetupIndicatorDot, AISetupPopover } from './AISetupPopover';
 import { useWebScrapeSupport } from '../hooks/useWebScrapeSupport';
@@ -55,7 +55,13 @@ import { TelegramSettingsModal } from './TelegramSettingsModal';
 import { Input } from './ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from './ui/dropdown-menu';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu';
 import { WorkspacePageHeader } from './WorkspacePageHeader';
 import type {
   DiscoveryChannel,
@@ -66,7 +72,7 @@ import type {
   SortBy,
   SortOrder,
   TopicCategory,
-  TrendingTimeRange
+  TrendingTimeRange,
 } from '../types';
 
 const discoveryChannelIconMap: Record<DiscoveryChannelIcon, React.ReactNode> = {
@@ -100,13 +106,13 @@ interface MobileTabNavProps {
   language: AppLanguage;
 }
 
-const MobileTabNav: React.FC<MobileTabNavProps> = ({ 
-  channels, 
+const MobileTabNav: React.FC<MobileTabNavProps> = ({
+  channels,
   allChannels,
-  selectedChannel, 
+  selectedChannel,
   onChannelSelect,
   onToggleChannel,
-  language 
+  language,
 }) => {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<Map<DiscoveryChannelId, HTMLButtonElement>>(new Map());
@@ -136,8 +142,9 @@ const MobileTabNav: React.FC<MobileTabNavProps> = ({
     const activeButton = tabRefs.current.get(selectedChannel);
     if (activeButton && scrollContainerRef.current) {
       const container = scrollContainerRef.current;
-      const scrollLeft = activeButton.offsetLeft - (container.offsetWidth / 2) + (activeButton.offsetWidth / 2);
-      
+      const scrollLeft =
+        activeButton.offsetLeft - container.offsetWidth / 2 + activeButton.offsetWidth / 2;
+
       container.scrollTo({
         left: Math.max(0, scrollLeft),
         behavior: 'smooth',
@@ -161,13 +168,13 @@ const MobileTabNav: React.FC<MobileTabNavProps> = ({
     if (!isScrollingRef.current) {
       isScrollingRef.current = true;
     }
-    
+
     updateIndicator();
 
     if (scrollTimeoutRef.current) {
       clearTimeout(scrollTimeoutRef.current);
     }
-    
+
     scrollTimeoutRef.current = setTimeout(() => {
       isScrollingRef.current = false;
     }, 150);
@@ -185,9 +192,7 @@ const MobileTabNav: React.FC<MobileTabNavProps> = ({
   }, []);
 
   return (
-    <div 
-      className="relative w-full border-b border-subtle bg-navigator/95 backdrop-blur-sm lg:hidden"
-    >
+    <div className="relative w-full border-b border-subtle bg-navigator/95 backdrop-blur-sm lg:hidden">
       <div className="flex min-w-0 items-center">
         <div
           ref={scrollContainerRef}
@@ -216,9 +221,10 @@ const MobileTabNav: React.FC<MobileTabNavProps> = ({
               aria-selected={selectedChannel === channel.id}
               className={`
                 relative shrink-0 px-3 snap-start
-                ${selectedChannel === channel.id
-                  ? 'text-foreground'
-                  : 'text-secondary hover:text-foreground hover:bg-fill-hover'
+                ${
+                  selectedChannel === channel.id
+                    ? 'text-foreground'
+                    : 'text-secondary hover:text-foreground hover:bg-fill-hover'
                 }
               `}
             >
@@ -236,7 +242,7 @@ const MobileTabNav: React.FC<MobileTabNavProps> = ({
           triggerClassName="size-9 shrink-0 mr-1"
         />
       </div>
-      
+
       {/* Active indicator */}
       <div
         className="absolute bottom-0 h-0.5 bg-accent-solid rounded-full transition-transform duration-base ease-out will-change-transform"
@@ -255,9 +261,18 @@ interface PlatformFilterProps {
   language: AppLanguage;
 }
 
-const PlatformFilter: React.FC<PlatformFilterProps> = ({ platform, onPlatformChange, language }) => {
-    const t = useT('discovery');
-  const platforms: { id: DiscoveryPlatform; name: string; nameEn: string; icon: React.ReactNode }[] = [
+const PlatformFilter: React.FC<PlatformFilterProps> = ({
+  platform,
+  onPlatformChange,
+  language,
+}) => {
+  const t = useT('discovery');
+  const platforms: {
+    id: DiscoveryPlatform;
+    name: string;
+    nameEn: string;
+    icon: React.ReactNode;
+  }[] = [
     { id: 'All', name: '全部平台', nameEn: 'All Platforms', icon: <Globe className="size-3.5" /> },
     { id: 'Android', name: 'Android', nameEn: 'Android', icon: <SiAndroid className="size-3.5" /> },
     { id: 'Macos', name: 'macOS', nameEn: 'macOS', icon: <SiApple className="size-3.5" /> },
@@ -265,7 +280,7 @@ const PlatformFilter: React.FC<PlatformFilterProps> = ({ platform, onPlatformCha
     { id: 'Linux', name: 'Linux', nameEn: 'Linux', icon: <SiLinux className="size-3.5" /> },
   ];
 
-  const selectedPlatform = platforms.find(p => p.id === platform);
+  const selectedPlatform = platforms.find((p) => p.id === platform);
 
   return (
     <DropdownMenu>
@@ -273,16 +288,26 @@ const PlatformFilter: React.FC<PlatformFilterProps> = ({ platform, onPlatformCha
         <Button
           type="button"
           variant="outline"
-          aria-label={t('discoveryView.platform-filter-v1', { v1: discoveryPlatformName(selectedPlatform ?? { id: 'All', name: '全部平台', nameEn: 'All Platforms' }, language) })}
+          aria-label={t('discoveryView.platform-filter-v1', {
+            v1: discoveryPlatformName(
+              selectedPlatform ?? { id: 'All', name: '全部平台', nameEn: 'All Platforms' },
+              language,
+            ),
+          })}
           className="gap-1.5"
         >
           <Funnel className="size-3.5 text-tertiary" />
-          <span className="hidden xl:inline">{selectedPlatform ? discoveryPlatformName(selectedPlatform, language) : ''}</span>
+          <span className="hidden xl:inline">
+            {selectedPlatform ? discoveryPlatformName(selectedPlatform, language) : ''}
+          </span>
           <ChevronDown className="size-3.5 text-tertiary" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48">
-        <DropdownMenuRadioGroup value={platform} onValueChange={(value) => onPlatformChange(value as DiscoveryPlatform)}>
+        <DropdownMenuRadioGroup
+          value={platform}
+          onValueChange={(value) => onPlatformChange(value as DiscoveryPlatform)}
+        >
           {platforms.map((p) => (
             <DropdownMenuRadioItem
               key={p.id}
@@ -325,7 +350,7 @@ const CustomSelect: React.FC<CustomSelectProps> = ({
   ariaLabel,
   disabled = false,
 }) => {
-  const selectedOption = options.find(o => o.value === value);
+  const selectedOption = options.find((o) => o.value === value);
 
   return (
     <DropdownMenu>
@@ -337,7 +362,9 @@ const CustomSelect: React.FC<CustomSelectProps> = ({
           aria-label={ariaLabel ?? selectedOption?.label}
           className={`gap-1.5 ${className}`}
         >
-          {selectedOption?.icon && <span className="size-3.5 text-tertiary">{selectedOption.icon}</span>}
+          {selectedOption?.icon && (
+            <span className="size-3.5 text-tertiary">{selectedOption.icon}</span>
+          )}
           <span>{selectedOption?.label}</span>
           <ChevronDown className="size-3.5 text-tertiary" />
         </Button>
@@ -350,7 +377,9 @@ const CustomSelect: React.FC<CustomSelectProps> = ({
               value={option.value}
               className={`gap-2 ${value === option.value ? 'bg-fill-selected text-foreground font-medium' : ''}`}
             >
-              {option.icon && <span className="size-3.5 shrink-0 text-tertiary">{option.icon}</span>}
+              {option.icon && (
+                <span className="size-3.5 shrink-0 text-tertiary">{option.icon}</span>
+              )}
               <span>{option.label}</span>
             </DropdownMenuRadioItem>
           ))}
@@ -370,9 +399,12 @@ interface LoadMoreButtonProps {
 const SEMANTIC_PHASE_ORDER = ['expanding', 'recalling', 'enriching', 'reranking'] as const;
 
 /** 语义搜索过程状态：已完成打勾、当前阶段旋转 + 脉冲 + 明细（如补全计数）、未到阶段弱化。 */
-const SemanticSearchProgress: React.FC<{ phase: string; detail: string | null }> = ({ phase, detail }) => {
+const SemanticSearchProgress: React.FC<{ phase: string; detail: string | null }> = ({
+  phase,
+  detail,
+}) => {
   const t = useT('discovery');
-  const currentIndex = SEMANTIC_PHASE_ORDER.indexOf(phase as typeof SEMANTIC_PHASE_ORDER[number]);
+  const currentIndex = SEMANTIC_PHASE_ORDER.indexOf(phase as (typeof SEMANTIC_PHASE_ORDER)[number]);
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-label-sm text-tertiary">
       {SEMANTIC_PHASE_ORDER.map((step, index) => {
@@ -383,11 +415,13 @@ const SemanticSearchProgress: React.FC<{ phase: string; detail: string | null }>
             key={step}
             className={`flex items-center gap-1.5 ${active ? 'font-medium text-accent-text' : ''} ${!done && !active ? 'opacity-50' : ''}`}
           >
-            {done
-              ? <Check className="size-3 text-status-green" />
-              : active
-                ? <LoaderCircle className="size-3 animate-spin" />
-                : <span className="size-1.5 rounded-full bg-current" />}
+            {done ? (
+              <Check className="size-3 text-status-green" />
+            ) : active ? (
+              <LoaderCircle className="size-3 animate-spin" />
+            ) : (
+              <span className="size-1.5 rounded-full bg-current" />
+            )}
             <span>{t(`discoveryView.search-phase-${step}`)}</span>
             {active && detail && <span className="tabular-nums">({detail})</span>}
           </span>
@@ -397,11 +431,7 @@ const SemanticSearchProgress: React.FC<{ phase: string; detail: string | null }>
   );
 };
 
-const LoadMoreButton: React.FC<LoadMoreButtonProps> = ({
-  onLoadMore,
-  isLoading,
-  hasMore,
-}) => {
+const LoadMoreButton: React.FC<LoadMoreButtonProps> = ({ onLoadMore, isLoading, hasMore }) => {
   const t = useT('discovery');
 
   if (!hasMore) {
@@ -446,7 +476,7 @@ const REFRESH_ALL_CONCURRENCY = 3;
 export const DiscoveryView: React.FC = React.memo(() => {
   const isViewActive = useKeepAliveViewActive();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const toggleDiscoveryChannel = useAppStore(state => state.toggleDiscoveryChannel);
+  const toggleDiscoveryChannel = useAppStore((state) => state.toggleDiscoveryChannel);
   const { supported: scrapeSupport, settled: scrapeSupportSettled } = useWebScrapeSupport();
   const {
     githubToken,
@@ -528,7 +558,7 @@ export const DiscoveryView: React.FC = React.memo(() => {
       setDiscoverySearchQuery('');
     },
   });
-  
+
   const sidebarRef = useRef<HTMLDivElement>(null);
   // X 推文频道：关注列表设置弹窗
   const [tweetSettingsOpen, setTweetSettingsOpen] = useState(false);
@@ -539,7 +569,9 @@ export const DiscoveryView: React.FC = React.memo(() => {
   const lastRestoredChannelRef = useRef<DiscoveryChannelId | null>(null);
   // 用于记录最近一次自动拉取的频道，防止空频道无限循环拉取
   const autoFetchChannelRef = useRef<string | null>(null);
-  const appliedTopicRef = useRef<{ topic: string | null; platform: DiscoveryPlatform } | null>(null);
+  const appliedTopicRef = useRef<{ topic: string | null; platform: DiscoveryPlatform } | null>(
+    null,
+  );
 
   const isAnalyzingThisChannel = isAnalyzing && analysisProgress.total > 0;
   const isDesktopSafeMode = useMemo(() => {
@@ -551,8 +583,9 @@ export const DiscoveryView: React.FC = React.memo(() => {
     // 可用性未确定（启动探测中）先全部显示，避免 Web+后端用户的可用频道闪烁；
     // 纯浏览器模式（无桌面壳、无后端）无法抓取 X 推文与 Telegram，落定后直接隐藏
     if (!scrapeSupportSettled || scrapeSupport) return discoveryChannels.filter(Boolean);
-    return discoveryChannels.filter(channel => Boolean(channel)
-      && channel.id !== 'x-tweet' && channel.id !== 'telegram');
+    return discoveryChannels.filter(
+      (channel) => Boolean(channel) && channel.id !== 'x-tweet' && channel.id !== 'telegram',
+    );
   }, [discoveryChannels, scrapeSupport, scrapeSupportSettled]);
 
   // 抓取支持落定后（纯浏览器模式）：隐藏频道移出列表，确保仍有一个可见启用
@@ -560,22 +593,33 @@ export const DiscoveryView: React.FC = React.memo(() => {
   // 道回退到可见频道
   useEffect(() => {
     if (!scrapeSupportSettled || scrapeSupport) return;
-    const visibleEnabledExists = safeDiscoveryChannels.some(ch => ch.enabled && ch.id !== 'code-search');
+    const visibleEnabledExists = safeDiscoveryChannels.some(
+      (ch) => ch.enabled && ch.id !== 'code-search',
+    );
     if (!visibleEnabledExists) {
-      if (!safeDiscoveryChannels.find(ch => ch.id === 'trending')?.enabled) toggleDiscoveryChannel('trending');
+      if (!safeDiscoveryChannels.find((ch) => ch.id === 'trending')?.enabled)
+        toggleDiscoveryChannel('trending');
       setSelectedDiscoveryChannel('trending');
       return;
     }
     if (selectedDiscoveryChannel === 'x-tweet' || selectedDiscoveryChannel === 'telegram') {
-      const fallback = safeDiscoveryChannels.find(ch => ch.enabled && ch.id !== 'code-search')?.id ?? 'trending';
+      const fallback =
+        safeDiscoveryChannels.find((ch) => ch.enabled && ch.id !== 'code-search')?.id ?? 'trending';
       setSelectedDiscoveryChannel(fallback);
     }
-  }, [scrapeSupport, scrapeSupportSettled, selectedDiscoveryChannel, safeDiscoveryChannels, toggleDiscoveryChannel, setSelectedDiscoveryChannel]);
+  }, [
+    scrapeSupport,
+    scrapeSupportSettled,
+    selectedDiscoveryChannel,
+    safeDiscoveryChannels,
+    toggleDiscoveryChannel,
+    setSelectedDiscoveryChannel,
+  ]);
 
   // 获取当前频道的所有仓库
   const allRepos = useMemo(
     () => (discoveryRepos && discoveryRepos[selectedDiscoveryChannel]) || [],
-    [discoveryRepos, selectedDiscoveryChannel]
+    [discoveryRepos, selectedDiscoveryChannel],
   );
 
   // 客户端本地筛选：语言列表 + 关键词 + 隐藏已收藏
@@ -595,7 +639,10 @@ export const DiscoveryView: React.FC = React.memo(() => {
   const filteredRepos = useMemo(() => {
     if (!hasLocalFilters) return allRepos;
     return allRepos.filter((repo) => {
-      if (localLanguage !== 'All' && (repo.language ?? '').toLowerCase() !== localLanguage.toLowerCase()) {
+      if (
+        localLanguage !== 'All' &&
+        (repo.language ?? '').toLowerCase() !== localLanguage.toLowerCase()
+      ) {
         return false;
       }
       if (hideStarred && findIdentityMatch(repo, safeStarredRepos)) {
@@ -620,7 +667,14 @@ export const DiscoveryView: React.FC = React.memo(() => {
       }
       return true;
     });
-  }, [allRepos, hasLocalFilters, localLanguage, hideStarred, safeStarredRepos, trimmedLocalKeyword]);
+  }, [
+    allRepos,
+    hasLocalFilters,
+    localLanguage,
+    hideStarred,
+    safeStarredRepos,
+    trimmedLocalKeyword,
+  ]);
 
   // 同一列表理论上不应有重复仓库，但分页结果漂移 / 外部 feed 仍可能带入副本；
   // 对重复的 full_name 追加序号，保证 React key 在列表内唯一。
@@ -644,32 +698,46 @@ export const DiscoveryView: React.FC = React.memo(() => {
   const currentIsLoadingMore = discoveryIsLoadingMore?.[selectedDiscoveryChannel] ?? false;
   const currentError = discoveryError?.[selectedDiscoveryChannel] ?? null;
   const currentLoadMoreError = discoveryLoadMoreError?.[selectedDiscoveryChannel] ?? null;
-  const currentChannel = safeDiscoveryChannels.find(ch => ch.id === selectedDiscoveryChannel);
+  const currentChannel = safeDiscoveryChannels.find((ch) => ch.id === selectedDiscoveryChannel);
   const currentChannelDisplayName = currentChannel
     ? discoveryChannelName(currentChannel, language)
     : selectedDiscoveryChannel;
   const currentChannelIcon = currentChannel?.icon || 'trending';
-  const currentChannelEmptyIcon = discoveryChannelEmptyIconMap[currentChannelIcon] || discoveryChannelEmptyIconMap.trending;
+  const currentChannelEmptyIcon =
+    discoveryChannelEmptyIconMap[currentChannelIcon] || discoveryChannelEmptyIconMap.trending;
   // 周刊同步/补全进度文案（工具栏与空态加载两处共用）
   const weeklyStatusText = weeklySyncStatus
-    ? (weeklySyncStatus.phase === 'syncing'
+    ? weeklySyncStatus.phase === 'syncing'
       ? t('discoveryView.syncing-weekly-submissions-v1-scanned', { v1: weeklySyncStatus.current })
-      : t('discoveryView.fetching-repo-details-v1-v2', { v1: weeklySyncStatus.current, v2: weeklySyncStatus.total }))
+      : t('discoveryView.fetching-repo-details-v1-v2', {
+          v1: weeklySyncStatus.current,
+          v2: weeklySyncStatus.total,
+        })
     : null;
   // X 推文同步/补全进度文案
   const xTweetStatusText = xTweetSyncStatus
-    ? (xTweetSyncStatus.phase === 'syncing'
-      ? t('discoveryView.fetching-timelines-v1-v2', { v1: xTweetSyncStatus.current, v2: xTweetSyncStatus.total })
-      : t('discoveryView.fetching-repo-details-v1-v2', { v1: xTweetSyncStatus.current, v2: xTweetSyncStatus.total }))
+    ? xTweetSyncStatus.phase === 'syncing'
+      ? t('discoveryView.fetching-timelines-v1-v2', {
+          v1: xTweetSyncStatus.current,
+          v2: xTweetSyncStatus.total,
+        })
+      : t('discoveryView.fetching-repo-details-v1-v2', {
+          v1: xTweetSyncStatus.current,
+          v2: xTweetSyncStatus.total,
+        })
     : null;
   // Telegram 频道同步/补全进度文案
   const telegramStatusText = telegramSyncStatus
-    ? (telegramSyncStatus.phase === 'syncing'
-      ? t('discoveryView.fetching-channel-messages-v1-v2', { v1: telegramSyncStatus.current, v2: telegramSyncStatus.total })
-      : t('discoveryView.fetching-repo-details-v1-v2', { v1: telegramSyncStatus.current, v2: telegramSyncStatus.total }))
+    ? telegramSyncStatus.phase === 'syncing'
+      ? t('discoveryView.fetching-channel-messages-v1-v2', {
+          v1: telegramSyncStatus.current,
+          v2: telegramSyncStatus.total,
+        })
+      : t('discoveryView.fetching-repo-details-v1-v2', {
+          v1: telegramSyncStatus.current,
+          v2: telegramSyncStatus.total,
+        })
     : null;
-
-
 
   // 切换频道时重置本地筛选并自动加载空数据
   useEffect(() => {
@@ -682,7 +750,15 @@ export const DiscoveryView: React.FC = React.memo(() => {
     const hasRepos = (storeState.discoveryRepos?.[selectedDiscoveryChannel]?.length ?? 0) > 0;
     const isLoading = Boolean(storeState.discoveryIsLoading?.[selectedDiscoveryChannel]);
     const hasError = Boolean(storeState.discoveryError?.[selectedDiscoveryChannel]);
-    if (selectedDiscoveryChannel !== 'topic' && selectedDiscoveryChannel !== 'code-search' && selectedDiscoveryChannel !== 'search' && !hasRepos && !isLoading && !hasError && autoFetchChannelRef.current !== selectedDiscoveryChannel) {
+    if (
+      selectedDiscoveryChannel !== 'topic' &&
+      selectedDiscoveryChannel !== 'code-search' &&
+      selectedDiscoveryChannel !== 'search' &&
+      !hasRepos &&
+      !isLoading &&
+      !hasError &&
+      autoFetchChannelRef.current !== selectedDiscoveryChannel
+    ) {
       autoFetchChannelRef.current = selectedDiscoveryChannel;
       refreshChannel(selectedDiscoveryChannel, 1, false);
     }
@@ -720,7 +796,9 @@ export const DiscoveryView: React.FC = React.memo(() => {
     refreshChannel('search', 1, false);
     // StrictMode replays effects after cleanup; restore the last settled key
     // so the aborted replay can restart without repeating a completed search.
-    return () => { lastAutoSearchKeyRef.current = getLastSettledSearchKey(); };
+    return () => {
+      lastAutoSearchKeyRef.current = getLastSettledSearchKey();
+    };
   }, [
     selectedDiscoveryChannel,
     discoverySearchQuery,
@@ -754,7 +832,10 @@ export const DiscoveryView: React.FC = React.memo(() => {
   // X 推文关注列表/鉴权变化时重建列表：只在集合真正变化时触发（挂载/切频道
   // 不触发，避免与空频道自动加载 effect 双重调用导致同步被中止重启）
   // 修订号区分"不同 Cookie 之间的切换"，布尔值做不到
-  const xTweetFollowsSignature = `${xTweetFollows.map(follow => follow.handle.toLowerCase()).sort().join(',')}|${xTweetAuth !== null}|${xTweetAuthRevision ?? 0}`;
+  const xTweetFollowsSignature = `${xTweetFollows
+    .map((follow) => follow.handle.toLowerCase())
+    .sort()
+    .join(',')}|${xTweetAuth !== null}|${xTweetAuthRevision ?? 0}`;
   const prevXTweetFollowsRef = useRef(xTweetFollowsSignature);
   useEffect(() => {
     if (prevXTweetFollowsRef.current === xTweetFollowsSignature) return;
@@ -766,7 +847,10 @@ export const DiscoveryView: React.FC = React.memo(() => {
 
   // Telegram 关注列表变化时重建列表：只在关注集真正变化时触发（挂载/切频道
   // 不触发，避免与空频道自动加载 effect 双重调用导致同步被中止重启）
-  const telegramFollowsSignature = telegramFollows.map(follow => follow.channel.toLowerCase()).sort().join(',');
+  const telegramFollowsSignature = telegramFollows
+    .map((follow) => follow.channel.toLowerCase())
+    .sort()
+    .join(',');
   const prevTelegramFollowsRef = useRef(telegramFollowsSignature);
   useEffect(() => {
     if (prevTelegramFollowsRef.current === telegramFollowsSignature) return;
@@ -783,20 +867,29 @@ export const DiscoveryView: React.FC = React.memo(() => {
     if (applied?.topic === discoverySelectedTopic && applied.platform === discoveryPlatform) return;
     appliedTopicRef.current = { topic: discoverySelectedTopic, platform: discoveryPlatform };
     refreshChannel('topic', 1, false);
-  }, [githubToken, discoverySelectedTopic, discoveryPlatform, selectedDiscoveryChannel, refreshChannel]);
+  }, [
+    githubToken,
+    discoverySelectedTopic,
+    discoveryPlatform,
+    selectedDiscoveryChannel,
+    refreshChannel,
+  ]);
 
-  const formatLastRefresh = useCallback((timestamp: string | null) => {
-    const date = parseValidDate(timestamp);
-    if (!date) return '';
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffMin = Math.floor(diffMs / (1000 * 60));
-    if (diffMin < 1) return t('discoveryView.just-now');
-    if (diffMin < 60) return t('discoveryView.diffmin-m-ago', { diffMin: diffMin });
-    const diffHours = Math.floor(diffMin / 60);
-    if (diffHours < 24) return t('discoveryView.diffhours-h-ago', { diffHours: diffHours });
-    return formatDate(date, language);
-  }, [language, t]);
+  const formatLastRefresh = useCallback(
+    (timestamp: string | null) => {
+      const date = parseValidDate(timestamp);
+      if (!date) return '';
+      const now = new Date();
+      const diffMs = now.getTime() - date.getTime();
+      const diffMin = Math.floor(diffMs / (1000 * 60));
+      if (diffMin < 1) return t('discoveryView.just-now');
+      if (diffMin < 60) return t('discoveryView.diffmin-m-ago', { diffMin: diffMin });
+      const diffHours = Math.floor(diffMin / 60);
+      if (diffHours < 24) return t('discoveryView.diffhours-h-ago', { diffHours: diffHours });
+      return formatDate(date, language);
+    },
+    [language, t],
+  );
 
   const handleSearch = useCallback(() => {
     if (selectedDiscoveryChannel === 'search') {
@@ -805,39 +898,50 @@ export const DiscoveryView: React.FC = React.memo(() => {
       if (query === discoverySearchQuery) refreshChannel('search', 1, false);
       else setDiscoverySearchQuery(query);
     }
-  }, [selectedDiscoveryChannel, discoverySearchQuery, searchInput, setDiscoverySearchQuery, refreshChannel]);
+  }, [
+    selectedDiscoveryChannel,
+    discoverySearchQuery,
+    searchInput,
+    setDiscoverySearchQuery,
+    refreshChannel,
+  ]);
 
   // 搜索模式切换：关键词 ↔ AI 语义。这里只写 store；查询/模式变化的自动搜索
   // 统一由下方 key 守卫 effect 触发，避免重复请求。
-  const handleSearchModeChange = useCallback((value: string) => {
-    setDiscoverySearchMode(value as 'keyword' | 'semantic');
-  }, [setDiscoverySearchMode]);
+  const handleSearchModeChange = useCallback(
+    (value: string) => {
+      setDiscoverySearchMode(value as 'keyword' | 'semantic');
+    },
+    [setDiscoverySearchMode],
+  );
 
   const handleLoadMore = useCallback(async () => {
     if (!discoveryHasMore[selectedDiscoveryChannel]) {
       return;
     }
-    
+
     if (currentIsLoading) {
       return;
     }
-    
+
     const nextPage = discoveryNextPage[selectedDiscoveryChannel];
     if (!nextPage) {
       return;
     }
-    
+
     await refreshChannel(selectedDiscoveryChannel, nextPage, true);
   }, [
     discoveryHasMore,
     discoveryNextPage,
     selectedDiscoveryChannel,
     currentIsLoading,
-    refreshChannel
+    refreshChannel,
   ]);
 
   const refreshAll = useCallback(async () => {
-    const enabledChannels = safeDiscoveryChannels.filter(ch => ch.enabled && ch.id !== 'code-search');
+    const enabledChannels = safeDiscoveryChannels.filter(
+      (ch) => ch.enabled && ch.id !== 'code-search',
+    );
     if (enabledChannels.length === 0) return;
     let nextIndex = 0;
     const workerCount = Math.min(REFRESH_ALL_CONCURRENCY, enabledChannels.length);
@@ -854,8 +958,8 @@ export const DiscoveryView: React.FC = React.memo(() => {
 
   const mobileChannels = useMemo(() => {
     return safeDiscoveryChannels
-      .filter(ch => ch.enabled)
-      .map(ch => ({
+      .filter((ch) => ch.enabled)
+      .map((ch) => ({
         ...ch,
         icon: discoveryChannelIconMap[ch.icon] || <Crown className="w-4 h-4" />,
       }));
@@ -880,9 +984,7 @@ export const DiscoveryView: React.FC = React.memo(() => {
         language={language}
       />
 
-      <div
-        className="route-workspace flex-1 min-h-0 min-w-0"
-      >
+      <div className="route-workspace flex-1 min-h-0 min-w-0">
         <aside
           ref={sidebarRef}
           data-context-sidebar="discovery"
@@ -915,690 +1017,796 @@ export const DiscoveryView: React.FC = React.memo(() => {
           <WorkspacePageHeader
             eyebrow={t('discoverySidebar.channels-section')}
             section={t('app:header.menu-subscription')}
-            title={currentChannel
-              ? discoveryChannelName(currentChannel, language)
-              : t('discoveryView.repo-search')}
-            description={currentLastRefresh
-              ? `${t('discoveryView.updated')} ${formatLastRefresh(currentLastRefresh)}`
-              : undefined}
-            meta={selectedDiscoveryChannel !== 'code-search' ? (
-              <span className="app-workspace-meta-pill tabular-nums" data-testid="discovery-header-count">
-                {hasLocalFilters
-                  ? t('discoveryView.items-count-with-total', { currentCount: filteredRepos.length, totalCount: allRepos.length })
-                  : currentTotalCount > 0 && allRepos.length < currentTotalCount
-                    ? t('discoveryView.items-count-with-total', { currentCount: allRepos.length, totalCount: currentTotalCount })
-                    : t('discoveryView.items-count', { currentCount: allRepos.length })}
-              </span>
-            ) : undefined}
-            actions={selectedDiscoveryChannel !== 'code-search' ? (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span className="inline-flex shrink-0">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => refreshChannel(selectedDiscoveryChannel, 1, false)}
-                      disabled={currentIsLoading || isAnalyzing}
-                      className="ui-icon-button"
-                      aria-label={t('discoveryView.refresh')}
-                    >
-                      <RefreshCw className={`w-4 h-4 ${currentIsLoading ? 'animate-spin' : ''}`} />
-                    </Button>
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent
-                  side="bottom"
-                  align="end"
-                  className={selectedDiscoveryChannel === 'hot-release' ? 'flex-col items-start gap-0.5 whitespace-normal text-left' : undefined}
+            title={
+              currentChannel
+                ? discoveryChannelName(currentChannel, language)
+                : t('discoveryView.repo-search')
+            }
+            description={
+              currentLastRefresh
+                ? `${t('discoveryView.updated')} ${formatLastRefresh(currentLastRefresh)}`
+                : undefined
+            }
+            meta={
+              selectedDiscoveryChannel !== 'code-search' ? (
+                <span
+                  className="app-workspace-meta-pill tabular-nums"
+                  data-testid="discovery-header-count"
                 >
-                  <span className={selectedDiscoveryChannel === 'hot-release' ? 'font-medium text-foreground' : undefined}>
-                    {t('discoveryView.refresh')}
-                  </span>
-                  {selectedDiscoveryChannel === 'hot-release' && (
-                    <span className="text-secondary">
-                      {t('discoveryView.each-refresh-shows-different-content')}
+                  {hasLocalFilters
+                    ? t('discoveryView.items-count-with-total', {
+                        currentCount: filteredRepos.length,
+                        totalCount: allRepos.length,
+                      })
+                    : currentTotalCount > 0 && allRepos.length < currentTotalCount
+                      ? t('discoveryView.items-count-with-total', {
+                          currentCount: allRepos.length,
+                          totalCount: currentTotalCount,
+                        })
+                      : t('discoveryView.items-count', { currentCount: allRepos.length })}
+                </span>
+              ) : undefined
+            }
+            actions={
+              selectedDiscoveryChannel !== 'code-search' ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span className="inline-flex shrink-0">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => refreshChannel(selectedDiscoveryChannel, 1, false)}
+                        disabled={currentIsLoading || isAnalyzing}
+                        className="ui-icon-button"
+                        aria-label={t('discoveryView.refresh')}
+                      >
+                        <RefreshCw
+                          className={`w-4 h-4 ${currentIsLoading ? 'animate-spin' : ''}`}
+                        />
+                      </Button>
                     </span>
-                  )}
-                </TooltipContent>
-              </Tooltip>
-            ) : undefined}
+                  </TooltipTrigger>
+                  <TooltipContent
+                    side="bottom"
+                    align="end"
+                    className={
+                      selectedDiscoveryChannel === 'hot-release'
+                        ? 'flex-col items-start gap-0.5 whitespace-normal text-left'
+                        : undefined
+                    }
+                  >
+                    <span
+                      className={
+                        selectedDiscoveryChannel === 'hot-release'
+                          ? 'font-medium text-foreground'
+                          : undefined
+                      }
+                    >
+                      {t('discoveryView.refresh')}
+                    </span>
+                    {selectedDiscoveryChannel === 'hot-release' && (
+                      <span className="text-secondary">
+                        {t('discoveryView.each-refresh-shows-different-content')}
+                      </span>
+                    )}
+                  </TooltipContent>
+                </Tooltip>
+              ) : undefined
+            }
           />
           {/* 顶部固定工具栏（始终可见） */}
           {selectedDiscoveryChannel !== 'code-search' && (
-          <div className="shrink-0 pr-2 z-sticky">
-            <div className="ui-toolbar app-page-toolbar app-discovery-toolbar mt-0! mb-3">
-              {/* 筛选和操作按钮（代码搜索频道使用自有工具条，此处隐藏仓库维度控件） */}
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="flex items-center gap-2 flex-wrap">
-                {selectedDiscoveryChannel === 'trending' && (
-            <div className="app-discovery-time-filter">
-              <Select value={trendingTimeRange} onValueChange={(value) => setTrendingTimeRange(value as TrendingTimeRange)}>
-                <SelectTrigger aria-label={t('discoveryView.time-range')} className="app-discovery-time-select h-control w-auto min-w-28 px-2.5 text-label font-medium">
-                  <span className="app-discovery-time-select-value">
-                    <Calendar className="size-3.5 text-tertiary" />
-                    <SelectValue />
-                  </span>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="daily">{t('discoveryView.today')}</SelectItem>
-                  <SelectItem value="weekly">{t('discoveryView.this-week')}</SelectItem>
-                  <SelectItem value="monthly">{t('discoveryView.this-month')}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-        {selectedDiscoveryChannel === 'topic' && (
-                  <Select value={discoverySelectedTopic || 'all'} onValueChange={(value) => setDiscoverySelectedTopic(value === 'all' ? null : value as TopicCategory)}>
-                    <SelectTrigger aria-label={t('discoveryView.topic-filter')} className="h-control w-auto min-w-28 px-2.5 text-label font-medium"><SelectValue placeholder={t('discoveryView.topic')} /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">{t('discoveryView.topic')}</SelectItem>
-                      <SelectItem value="ai">{t('discoveryView.ai')}</SelectItem>
-                      <SelectItem value="ml">{t('discoveryView.ml')}</SelectItem>
-                      <SelectItem value="database">{t('discoveryView.db')}</SelectItem>
-                      <SelectItem value="web">{t('discoveryView.web')}</SelectItem>
-                      <SelectItem value="mobile">{t('discoveryView.mobile')}</SelectItem>
-                      <SelectItem value="devtools">{t('discoveryView.devtools')}</SelectItem>
-                      <SelectItem value="security">{t('discoveryView.security')}</SelectItem>
-                      <SelectItem value="game">{t('discoveryView.game')}</SelectItem>
-                    </SelectContent>
-                  </Select>
-                )}
-                {selectedDiscoveryChannel === 'weekly' && (
-                  <button
-                    type="button"
-                    onClick={() => setWeeklyOnlyCollected(!weeklyOnlyCollected)}
-                    aria-pressed={weeklyOnlyCollected}
-                    className={`inline-flex h-control items-center gap-1.5 rounded-full border px-2.5 text-label font-medium transition-[background-color,color,border-color] duration-micro ease-out-subtle hover:duration-instant ${
-                      weeklyOnlyCollected
-                        ? 'border-(--accent-tint-strong) bg-accent-tint text-accent-text'
-                        : 'border-default bg-transparent text-secondary hover:bg-fill-hover hover:text-foreground'
-                    }`}
-                    title={t('discoveryView.only-show-submissions-included-in-the-weekly-iss')}
-                  >
-                    <Newspaper className="size-3.5" />
-                    {t('discoveryView.in-weekly')}
-                  </button>
-                )}
-                {selectedDiscoveryChannel === 'weekly' && weeklyStatusText && (
-                  <span className="flex items-center gap-1.5 text-label-sm text-tertiary tabular-nums" aria-live="polite">
-                    <LoaderCircle className="size-3.5 animate-spin" />
-                    {weeklyStatusText}
-                  </span>
-                )}
-                {selectedDiscoveryChannel === 'x-tweet' && xTweetStatusText && (
-                  <span className="flex items-center gap-1.5 text-label-sm text-tertiary tabular-nums" aria-live="polite">
-                    <LoaderCircle className="size-3.5 animate-spin" />
-                    {xTweetStatusText}
-                  </span>
-                )}
-                {selectedDiscoveryChannel === 'x-tweet' && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setTweetSettingsOpen(true)}
-                    className="gap-1.5"
-                    title={t('discoveryView.manage-the-follow-list')}
-                  >
-                    <Users className="size-3.5 text-tertiary" />
-                    {t('discoveryView.follow-list')}
-                  </Button>
-                )}
-                {selectedDiscoveryChannel === 'telegram' && telegramStatusText && (
-                  <span className="flex items-center gap-1.5 text-label-sm text-tertiary tabular-nums" aria-live="polite">
-                    <LoaderCircle className="size-3.5 animate-spin" />
-                    {telegramStatusText}
-                  </span>
-                )}
-                {selectedDiscoveryChannel === 'telegram' && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setTelegramSettingsOpen(true)}
-                    className="gap-1.5"
-                    title={t('discoveryView.manage-the-channel-list')}
-                  >
-                    <Users className="size-3.5 text-tertiary" />
-                    {t('discoveryView.channel-list')}
-                  </Button>
-                )}
-                {!currentChannel?.sourceUrl && selectedDiscoveryChannel !== 'weekly' && selectedDiscoveryChannel !== 'x-tweet' && selectedDiscoveryChannel !== 'telegram' && (
-                  <PlatformFilter
-                    platform={discoveryPlatform}
-                    onPlatformChange={setDiscoveryPlatform}
-                    language={language}
-                  />
-                )}
-                <Select value={localLanguage} onValueChange={setLocalLanguage}>
-                  <SelectTrigger
-                    aria-label={t('discoveryView.programming-language')}
-                    className="h-control w-auto min-w-28 px-2.5 text-label font-medium"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="All">{t('discoveryView.all-languages')}</SelectItem>
-                    {availableLocalLanguages.map((lang) => (
-                      <SelectItem key={lang} value={lang}>
-                        {lang}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <div className="relative flex items-center">
-                  <Search className="pointer-events-none absolute left-2.5 size-3.5 text-tertiary" />
-                  <Input
-                    type="text"
-                    value={localKeyword}
-                    onChange={(event) => setLocalKeyword(event.target.value)}
-                    placeholder={t('discoveryView.local-filter-placeholder')}
-                    aria-label={t('discoveryView.local-filter-label')}
-                    className="h-control w-48 pl-8 pr-7 text-label"
-                  />
-                  {localKeyword && (
-                    <button
-                      type="button"
-                      onClick={() => setLocalKeyword('')}
-                      aria-label={t('externalFeeds.close')}
-                      className="absolute right-2 text-tertiary hover:text-foreground"
-                    >
-                      <X className="size-3.5" />
-                    </button>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setHideStarred((prev) => !prev)}
-                  aria-pressed={hideStarred}
-                  className={`inline-flex h-control items-center gap-1.5 rounded-md border px-2.5 text-label font-medium transition-[background-color,color,border-color] duration-micro ease-out-subtle hover:duration-instant ${
-                    hideStarred
-                      ? 'border-(--accent-tint-strong) bg-fill-selected text-foreground'
-                      : 'border-default bg-transparent text-secondary hover:bg-fill-hover hover:text-foreground'
-                  }`}
-                >
-                  {hideStarred && <Check className="size-3.5 text-accent-text" />}
-                  <span>{t('discoveryView.hide-starred')}</span>
-                </button>
-                <SortAlgorithmTooltip
-                  channelId={selectedDiscoveryChannel}
-                  language={language}
-                />
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  {isAnalyzingThisChannel ? (
-                    <div className="flex items-center gap-1">
-                      <div className="relative">
-                        <div className="relative flex h-control items-center gap-1.5 overflow-hidden rounded-md bg-fill-hover px-2.5 text-secondary">
-                          <div
-                            className="absolute left-0 top-0 h-full bg-accent-tint-strong transition-[width] duration-slow ease-out"
-                            style={{
-                              width: analysisProgress.total > 0
-                                ? `${Math.min((analysisProgress.current / analysisProgress.total) * 100, 100)}%`
-                                : '0%',
-                            }}
-                          />
-                          <div className="relative flex items-center gap-1.5 z-10 tabular-nums">
-                            <Bot className="size-3.5 text-accent-text" />
-                            <span className="text-label-sm font-medium text-foreground">
-                              {analysisProgress.current}/{analysisProgress.total}
+            <div className="shrink-0 pr-2 z-sticky">
+              <div className="ui-toolbar app-page-toolbar app-discovery-toolbar mt-0! mb-3">
+                {/* 筛选和操作按钮（代码搜索频道使用自有工具条，此处隐藏仓库维度控件） */}
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {selectedDiscoveryChannel === 'trending' && (
+                      <div className="app-discovery-time-filter">
+                        <Select
+                          value={trendingTimeRange}
+                          onValueChange={(value) =>
+                            setTrendingTimeRange(value as TrendingTimeRange)
+                          }
+                        >
+                          <SelectTrigger
+                            aria-label={t('discoveryView.time-range')}
+                            className="app-discovery-time-select h-control w-auto min-w-28 px-2.5 text-label font-medium"
+                          >
+                            <span className="app-discovery-time-select-value">
+                              <Calendar className="size-3.5 text-tertiary" />
+                              <SelectValue />
                             </span>
-                            {isAnalysisPaused && (
-                              <span className="text-caption font-medium text-secondary">
-                                {t('discoveryView.analysis-paused')}
-                              </span>
-                            )}
-                          </div>
-                        </div>
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="daily">{t('discoveryView.today')}</SelectItem>
+                            <SelectItem value="weekly">{t('discoveryView.this-week')}</SelectItem>
+                            <SelectItem value="monthly">{t('discoveryView.this-month')}</SelectItem>
+                          </SelectContent>
+                        </Select>
                       </div>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        onClick={handleTogglePauseAnalysis}
-                        aria-label={isAnalysisPaused ? t('discoveryView.resume-analysis') : t('discoveryView.pause-analysis')}
-                        title={isAnalysisPaused ? t('discoveryView.resume-analysis') : t('discoveryView.pause-analysis')}
+                    )}
+                    {selectedDiscoveryChannel === 'topic' && (
+                      <Select
+                        value={discoverySelectedTopic || 'all'}
+                        onValueChange={(value) =>
+                          setDiscoverySelectedTopic(
+                            value === 'all' ? null : (value as TopicCategory),
+                          )
+                        }
                       >
-                        {isAnalysisPaused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
-                      </Button>
-                      <Button
+                        <SelectTrigger
+                          aria-label={t('discoveryView.topic-filter')}
+                          className="h-control w-auto min-w-28 px-2.5 text-label font-medium"
+                        >
+                          <SelectValue placeholder={t('discoveryView.topic')} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">{t('discoveryView.topic')}</SelectItem>
+                          <SelectItem value="ai">{t('discoveryView.ai')}</SelectItem>
+                          <SelectItem value="ml">{t('discoveryView.ml')}</SelectItem>
+                          <SelectItem value="database">{t('discoveryView.db')}</SelectItem>
+                          <SelectItem value="web">{t('discoveryView.web')}</SelectItem>
+                          <SelectItem value="mobile">{t('discoveryView.mobile')}</SelectItem>
+                          <SelectItem value="devtools">{t('discoveryView.devtools')}</SelectItem>
+                          <SelectItem value="security">{t('discoveryView.security')}</SelectItem>
+                          <SelectItem value="game">{t('discoveryView.game')}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    )}
+                    {selectedDiscoveryChannel === 'weekly' && (
+                      <button
                         type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        onClick={handleAbortAnalysis}
-                        aria-label={t('discoveryView.stop-analysis')}
-                        title={t('discoveryView.stop')}
+                        onClick={() => setWeeklyOnlyCollected(!weeklyOnlyCollected)}
+                        aria-pressed={weeklyOnlyCollected}
+                        className={`inline-flex h-control items-center gap-1.5 rounded-full border px-2.5 text-label font-medium transition-[background-color,color,border-color] duration-micro ease-out-subtle hover:duration-instant ${
+                          weeklyOnlyCollected
+                            ? 'border-(--accent-tint-strong) bg-accent-tint text-accent-text'
+                            : 'border-default bg-transparent text-secondary hover:bg-fill-hover hover:text-foreground'
+                        }`}
+                        title={t('discoveryView.only-show-submissions-included-in-the-weekly-iss')}
                       >
-                        <Square className="size-3.5" />
-                      </Button>
-                    </div>
-                  ) : aiConfigStatus.isConfigured ? (
-                    <Button
-                      type="button"
-                      variant="primary"
-                      onClick={handleAnalyzePage}
-                      disabled={isAnalyzing || currentIsLoading}
-                      className="shrink-0 gap-1.5"
-                      title={t('discoveryView.analyze-with-ai')}
-                    >
-                      <Bot className="size-3.5" />
-                      <span className="hidden sm:inline">{t('discoveryView.ai-analyze')}</span>
-                    </Button>
-                  ) : (
-                    <AISetupPopover reason={aiConfigStatus.reason}>
+                        <Newspaper className="size-3.5" />
+                        {t('discoveryView.in-weekly')}
+                      </button>
+                    )}
+                    {selectedDiscoveryChannel === 'weekly' && weeklyStatusText && (
+                      <span
+                        className="flex items-center gap-1.5 text-label-sm text-tertiary tabular-nums"
+                        aria-live="polite"
+                      >
+                        <LoaderCircle className="size-3.5 animate-spin" />
+                        {weeklyStatusText}
+                      </span>
+                    )}
+                    {selectedDiscoveryChannel === 'x-tweet' && xTweetStatusText && (
+                      <span
+                        className="flex items-center gap-1.5 text-label-sm text-tertiary tabular-nums"
+                        aria-live="polite"
+                      >
+                        <LoaderCircle className="size-3.5 animate-spin" />
+                        {xTweetStatusText}
+                      </span>
+                    )}
+                    {selectedDiscoveryChannel === 'x-tweet' && (
                       <Button
                         type="button"
                         variant="outline"
-                        disabled={currentIsLoading}
-                        className="shrink-0 gap-1.5 text-secondary hover:text-foreground"
+                        onClick={() => setTweetSettingsOpen(true)}
+                        className="gap-1.5"
+                        title={t('discoveryView.manage-the-follow-list')}
+                      >
+                        <Users className="size-3.5 text-tertiary" />
+                        {t('discoveryView.follow-list')}
+                      </Button>
+                    )}
+                    {selectedDiscoveryChannel === 'telegram' && telegramStatusText && (
+                      <span
+                        className="flex items-center gap-1.5 text-label-sm text-tertiary tabular-nums"
+                        aria-live="polite"
+                      >
+                        <LoaderCircle className="size-3.5 animate-spin" />
+                        {telegramStatusText}
+                      </span>
+                    )}
+                    {selectedDiscoveryChannel === 'telegram' && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setTelegramSettingsOpen(true)}
+                        className="gap-1.5"
+                        title={t('discoveryView.manage-the-channel-list')}
+                      >
+                        <Users className="size-3.5 text-tertiary" />
+                        {t('discoveryView.channel-list')}
+                      </Button>
+                    )}
+                    {!currentChannel?.sourceUrl &&
+                      selectedDiscoveryChannel !== 'weekly' &&
+                      selectedDiscoveryChannel !== 'x-tweet' &&
+                      selectedDiscoveryChannel !== 'telegram' && (
+                        <PlatformFilter
+                          platform={discoveryPlatform}
+                          onPlatformChange={setDiscoveryPlatform}
+                          language={language}
+                        />
+                      )}
+                    <Select value={localLanguage} onValueChange={setLocalLanguage}>
+                      <SelectTrigger
+                        aria-label={t('discoveryView.programming-language')}
+                        className="h-control w-auto min-w-28 px-2.5 text-label font-medium"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="All">{t('discoveryView.all-languages')}</SelectItem>
+                        {availableLocalLanguages.map((lang) => (
+                          <SelectItem key={lang} value={lang}>
+                            {lang}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <div className="relative flex items-center">
+                      <Search className="pointer-events-none absolute left-2.5 size-3.5 text-tertiary" />
+                      <Input
+                        type="text"
+                        value={localKeyword}
+                        onChange={(event) => setLocalKeyword(event.target.value)}
+                        placeholder={t('discoveryView.local-filter-placeholder')}
+                        aria-label={t('discoveryView.local-filter-label')}
+                        className="h-control w-48 pl-8 pr-7 text-label"
+                      />
+                      {localKeyword && (
+                        <button
+                          type="button"
+                          onClick={() => setLocalKeyword('')}
+                          aria-label={t('externalFeeds.close')}
+                          className="absolute right-2 text-tertiary hover:text-foreground"
+                        >
+                          <X className="size-3.5" />
+                        </button>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setHideStarred((prev) => !prev)}
+                      aria-pressed={hideStarred}
+                      className={`inline-flex h-control items-center gap-1.5 rounded-md border px-2.5 text-label font-medium transition-[background-color,color,border-color] duration-micro ease-out-subtle hover:duration-instant ${
+                        hideStarred
+                          ? 'border-(--accent-tint-strong) bg-fill-selected text-foreground'
+                          : 'border-default bg-transparent text-secondary hover:bg-fill-hover hover:text-foreground'
+                      }`}
+                    >
+                      {hideStarred && <Check className="size-3.5 text-accent-text" />}
+                      <span>{t('discoveryView.hide-starred')}</span>
+                    </button>
+                    <SortAlgorithmTooltip
+                      channelId={selectedDiscoveryChannel}
+                      language={language}
+                    />
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {isAnalyzingThisChannel ? (
+                      <div className="flex items-center gap-1">
+                        <div className="relative">
+                          <div className="relative flex h-control items-center gap-1.5 overflow-hidden rounded-md bg-fill-hover px-2.5 text-secondary">
+                            <div
+                              className="absolute left-0 top-0 h-full bg-accent-tint-strong transition-[width] duration-slow ease-out"
+                              style={{
+                                width:
+                                  analysisProgress.total > 0
+                                    ? `${Math.min((analysisProgress.current / analysisProgress.total) * 100, 100)}%`
+                                    : '0%',
+                              }}
+                            />
+                            <div className="relative flex items-center gap-1.5 z-10 tabular-nums">
+                              <Bot className="size-3.5 text-accent-text" />
+                              <span className="text-label-sm font-medium text-foreground">
+                                {analysisProgress.current}/{analysisProgress.total}
+                              </span>
+                              {isAnalysisPaused && (
+                                <span className="text-caption font-medium text-secondary">
+                                  {t('discoveryView.analysis-paused')}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          onClick={handleTogglePauseAnalysis}
+                          aria-label={
+                            isAnalysisPaused
+                              ? t('discoveryView.resume-analysis')
+                              : t('discoveryView.pause-analysis')
+                          }
+                          title={
+                            isAnalysisPaused
+                              ? t('discoveryView.resume-analysis')
+                              : t('discoveryView.pause-analysis')
+                          }
+                        >
+                          {isAnalysisPaused ? (
+                            <Play className="size-3.5" />
+                          ) : (
+                            <Pause className="size-3.5" />
+                          )}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          onClick={handleAbortAnalysis}
+                          aria-label={t('discoveryView.stop-analysis')}
+                          title={t('discoveryView.stop')}
+                        >
+                          <Square className="size-3.5" />
+                        </Button>
+                      </div>
+                    ) : aiConfigStatus.isConfigured ? (
+                      <Button
+                        type="button"
+                        variant="primary"
+                        onClick={handleAnalyzePage}
+                        disabled={isAnalyzing || currentIsLoading}
+                        className="shrink-0 gap-1.5"
                         title={t('discoveryView.analyze-with-ai')}
                       >
                         <Bot className="size-3.5" />
                         <span className="hidden sm:inline">{t('discoveryView.ai-analyze')}</span>
-                        <AISetupIndicatorDot />
                       </Button>
-                    </AISetupPopover>
-                  )}
+                    ) : (
+                      <AISetupPopover reason={aiConfigStatus.reason}>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={currentIsLoading}
+                          className="shrink-0 gap-1.5 text-secondary hover:text-foreground"
+                          title={t('discoveryView.analyze-with-ai')}
+                        >
+                          <Bot className="size-3.5" />
+                          <span className="hidden sm:inline">{t('discoveryView.ai-analyze')}</span>
+                          <AISetupIndicatorDot />
+                        </Button>
+                      </AISetupPopover>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
           )}
 
           {/* 内容区域 */}
-          <div
-            ref={scrollContainerRef}
-            className="flex-1 overflow-y-auto space-y-4 pr-2"
-          >
+          <div ref={scrollContainerRef} className="flex-1 overflow-y-auto space-y-4 pr-2">
             {selectedDiscoveryChannel === 'code-search' && <CodeSearchView />}
             {selectedDiscoveryChannel !== 'code-search' && (
-            <>
-            {selectedDiscoveryChannel === 'search' && (
-              <div className="ui-toolbar space-y-3">
-                <div className="flex flex-col sm:flex-row gap-2">
-                  {/* 搜索模式下拉：关键词（默认，行为不变）/ AI 语义（全网仓库） */}
-                  <CustomSelect
-                    value={discoverySearchMode}
-                    onChange={handleSearchModeChange}
-                    ariaLabel={t('discoveryView.search-mode')}
-                    className="h-control-lg"
-                    options={[
-                      { value: 'keyword', label: t('discoveryView.search-mode-keyword'), icon: <Search className="size-3.5" /> },
-                      { value: 'semantic', label: t('discoveryView.search-mode-semantic'), icon: <Bot className="size-3.5" /> },
-                    ]}
-                  />
-                  <div className="flex-1 relative">
-                    <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-tertiary" />
-                    <Input
-                      ref={searchInputRef}
-                      type="text"
-                      aria-label={discoverySearchMode === 'semantic'
-                        ? t('discoveryView.search-mode-semantic-placeholder')
-                        : t('discoveryView.search-repositories')}
-                      value={searchInput}
-                      onChange={(e) => setSearchInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' && !e.nativeEvent.isComposing) handleSearch();
-                      }}
-                      placeholder={discoverySearchMode === 'semantic'
-                        ? t('discoveryView.search-mode-semantic-placeholder')
-                        : t('discoveryView.search-repositories-2')}
-                      className="w-full pl-8 pr-4" />
+              <>
+                {selectedDiscoveryChannel === 'search' && (
+                  <div className="ui-toolbar space-y-3">
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      {/* 搜索模式下拉：关键词（默认，行为不变）/ AI 语义（全网仓库） */}
+                      <CustomSelect
+                        value={discoverySearchMode}
+                        onChange={handleSearchModeChange}
+                        ariaLabel={t('discoveryView.search-mode')}
+                        className="h-control-lg"
+                        options={[
+                          {
+                            value: 'keyword',
+                            label: t('discoveryView.search-mode-keyword'),
+                            icon: <Search className="size-3.5" />,
+                          },
+                          {
+                            value: 'semantic',
+                            label: t('discoveryView.search-mode-semantic'),
+                            icon: <Bot className="size-3.5" />,
+                          },
+                        ]}
+                      />
+                      <div className="flex-1 relative">
+                        <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-tertiary" />
+                        <Input
+                          ref={searchInputRef}
+                          type="text"
+                          aria-label={
+                            discoverySearchMode === 'semantic'
+                              ? t('discoveryView.search-mode-semantic-placeholder')
+                              : t('discoveryView.search-repositories')
+                          }
+                          value={searchInput}
+                          onChange={(e) => setSearchInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' && !e.nativeEvent.isComposing) handleSearch();
+                          }}
+                          placeholder={
+                            discoverySearchMode === 'semantic'
+                              ? t('discoveryView.search-mode-semantic-placeholder')
+                              : t('discoveryView.search-repositories-2')
+                          }
+                          className="w-full pl-8 pr-4"
+                        />
+                      </div>
+                      {currentIsLoading ? (
+                        <Button
+                          variant="secondary"
+                          size="lg"
+                          onClick={handleAbortSearch}
+                          aria-label={t('discoveryView.stop')}
+                          title={t('discoveryView.stop')}
+                          className="gap-1.5"
+                        >
+                          <X className="size-3.5" />
+                          <span className="hidden sm:inline">{t('discoveryView.stop')}</span>
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="primary"
+                          size="lg"
+                          onClick={handleSearch}
+                          aria-label={t('discoveryView.search')}
+                          disabled={!searchInput.trim()}
+                          className="gap-1.5"
+                        >
+                          <Search className="size-3.5" />
+                          <span className="hidden sm:inline">{t('discoveryView.search')}</span>
+                        </Button>
+                      )}
+                    </div>
+                    {discoverySearchMode === 'semantic' && (
+                      <p className="text-label-sm text-tertiary">
+                        {t('discoveryView.search-mode-hint')}
+                      </p>
+                    )}
+                    {discoverySearchPhase && (
+                      <SemanticSearchProgress
+                        phase={discoverySearchPhase}
+                        detail={discoverySearchPhaseDetail}
+                      />
+                    )}
+
+                    <div className="flex flex-wrap gap-2">
+                      <Select
+                        value={discoveryLanguage}
+                        onValueChange={(value) =>
+                          setDiscoveryLanguage(value as ProgrammingLanguage)
+                        }
+                      >
+                        <SelectTrigger
+                          aria-label={t('discoveryView.programming-language')}
+                          className="h-control w-auto min-w-32 px-2.5 text-label font-medium"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="All">{t('discoveryView.all-languages')}</SelectItem>
+                          <SelectItem value="JavaScript">JavaScript</SelectItem>
+                          <SelectItem value="TypeScript">TypeScript</SelectItem>
+                          <SelectItem value="Python">Python</SelectItem>
+                          <SelectItem value="Java">Java</SelectItem>
+                          <SelectItem value="Kotlin">Kotlin</SelectItem>
+                          <SelectItem value="Go">Go</SelectItem>
+                          <SelectItem value="Rust">Rust</SelectItem>
+                          <SelectItem value="CSharp">C#</SelectItem>
+                          <SelectItem value="CPlusPlus">C++</SelectItem>
+                          <SelectItem value="C">C</SelectItem>
+                          <SelectItem value="Swift">Swift</SelectItem>
+                          <SelectItem value="Dart">Dart</SelectItem>
+                          <SelectItem value="Ruby">Ruby</SelectItem>
+                          <SelectItem value="PHP">PHP</SelectItem>
+                        </SelectContent>
+                      </Select>
+
+                      {/* 语义模式由 AI 按相关性排序，排序选项无意义，禁用 */}
+                      <CustomSelect
+                        value={discoverySortBy}
+                        onChange={(value) => setDiscoverySortBy(value as SortBy)}
+                        ariaLabel={t('discoveryView.discovery-sort-field')}
+                        disabled={discoverySearchMode === 'semantic'}
+                        options={[
+                          { value: 'BestMatch', label: t('discoveryView.best-match') },
+                          { value: 'MostStars', label: t('discoveryView.most-stars') },
+                          { value: 'MostForks', label: t('discoveryView.most-forks') },
+                        ]}
+                      />
+
+                      <CustomSelect
+                        value={discoverySortOrder}
+                        onChange={(value) => setDiscoverySortOrder(value as SortOrder)}
+                        ariaLabel={t('discoveryView.discovery-sort-order')}
+                        disabled={discoverySearchMode === 'semantic'}
+                        options={[
+                          { value: 'Descending', label: t('discoveryView.descending') },
+                          { value: 'Ascending', label: t('discoveryView.ascending') },
+                        ]}
+                      />
+                    </div>
                   </div>
-                  {currentIsLoading ? (
-                    <Button
-                      variant="secondary"
-                      size="lg"
-                      onClick={handleAbortSearch}
-                      aria-label={t('discoveryView.stop')}
-                      title={t('discoveryView.stop')}
-                      className="gap-1.5"
-                    >
-                      <X className="size-3.5" />
-                      <span className="hidden sm:inline">{t('discoveryView.stop')}</span>
-                    </Button>
-                  ) : (
-                    <Button
-                      variant="primary"
-                      size="lg"
-                      onClick={handleSearch}
-                      aria-label={t('discoveryView.search')}
-                      disabled={!searchInput.trim()}
-                      className="gap-1.5"
-                    >
-                      <Search className="size-3.5" />
-                      <span className="hidden sm:inline">{t('discoveryView.search')}</span>
-                    </Button>
-                  )}
-                </div>
-                {discoverySearchMode === 'semantic' && (
-                  <p className="text-label-sm text-tertiary">
-                    {t('discoveryView.search-mode-hint')}
-                  </p>
                 )}
-                {discoverySearchPhase && (
-                  <SemanticSearchProgress phase={discoverySearchPhase} detail={discoverySearchPhaseDetail} />
+
+                {currentIsLoading && allRepos.length === 0 && (
+                  <DiscoveryCardSkeletonList
+                    primaryStatus={t('discoveryView.fetching-data')}
+                    secondaryStatus={
+                      selectedDiscoveryChannel === 'weekly' && weeklyStatusText
+                        ? weeklyStatusText
+                        : selectedDiscoveryChannel === 'x-tweet' && xTweetStatusText
+                          ? xTweetStatusText
+                          : selectedDiscoveryChannel === 'telegram' && telegramStatusText
+                            ? telegramStatusText
+                            : t('discoveryView.waiting-for-github-api-response')
+                    }
+                  />
                 )}
-                
-                <div className="flex flex-wrap gap-2">
-                  <Select value={discoveryLanguage} onValueChange={(value) => setDiscoveryLanguage(value as ProgrammingLanguage)}>
-                    <SelectTrigger aria-label={t('discoveryView.programming-language')} className="h-control w-auto min-w-32 px-2.5 text-label font-medium"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="All">{t('discoveryView.all-languages')}</SelectItem>
-                      <SelectItem value="JavaScript">JavaScript</SelectItem>
-                      <SelectItem value="TypeScript">TypeScript</SelectItem>
-                      <SelectItem value="Python">Python</SelectItem>
-                      <SelectItem value="Java">Java</SelectItem>
-                      <SelectItem value="Kotlin">Kotlin</SelectItem>
-                      <SelectItem value="Go">Go</SelectItem>
-                      <SelectItem value="Rust">Rust</SelectItem>
-                      <SelectItem value="CSharp">C#</SelectItem>
-                      <SelectItem value="CPlusPlus">C++</SelectItem>
-                      <SelectItem value="C">C</SelectItem>
-                      <SelectItem value="Swift">Swift</SelectItem>
-                      <SelectItem value="Dart">Dart</SelectItem>
-                      <SelectItem value="Ruby">Ruby</SelectItem>
-                      <SelectItem value="PHP">PHP</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  
-                  {/* 语义模式由 AI 按相关性排序，排序选项无意义，禁用 */}
-                  <CustomSelect
-                    value={discoverySortBy}
-                    onChange={(value) => setDiscoverySortBy(value as SortBy)}
-                    ariaLabel={t('discoveryView.discovery-sort-field')}
-                    disabled={discoverySearchMode === 'semantic'}
-                    options={[
-                      { value: 'BestMatch', label: t('discoveryView.best-match') },
-                      { value: 'MostStars', label: t('discoveryView.most-stars') },
-                      { value: 'MostForks', label: t('discoveryView.most-forks') },
-                    ]}
+
+                {!currentIsLoading && currentError && allRepos.length === 0 && (
+                  <InlineErrorState
+                    variant="panel"
+                    data-testid="discovery-channel-error"
+                    title={t('discoveryView.channel-load-error-title', {
+                      channel: currentChannelDisplayName,
+                    })}
+                    message={currentError}
+                    retryLabel={t('discoveryView.retry')}
+                    onRetry={() => void refreshChannel(selectedDiscoveryChannel, 1, false)}
+                    retrying={currentIsLoading}
                   />
+                )}
 
-                  <CustomSelect
-                    value={discoverySortOrder}
-                    onChange={(value) => setDiscoverySortOrder(value as SortOrder)}
-                    ariaLabel={t('discoveryView.discovery-sort-order')}
-                    disabled={discoverySearchMode === 'semantic'}
-                    options={[
-                      { value: 'Descending', label: t('discoveryView.descending') },
-                      { value: 'Ascending', label: t('discoveryView.ascending') },
-                    ]}
-                  />
-                </div>
-              </div>
-            )}
-
-            {currentIsLoading && allRepos.length === 0 && (
-              <DiscoveryCardSkeletonList
-                primaryStatus={t('discoveryView.fetching-data')}
-                secondaryStatus={
-                  selectedDiscoveryChannel === 'weekly' && weeklyStatusText
-                    ? weeklyStatusText
-                    : selectedDiscoveryChannel === 'x-tweet' && xTweetStatusText
-                    ? xTweetStatusText
-                    : selectedDiscoveryChannel === 'telegram' && telegramStatusText
-                    ? telegramStatusText
-                    : t('discoveryView.waiting-for-github-api-response')
-                }
-              />
-            )}
-
-            {!currentIsLoading && currentError && allRepos.length === 0 && (
-              <InlineErrorState
-                variant="panel"
-                data-testid="discovery-channel-error"
-                title={t('discoveryView.channel-load-error-title', { channel: currentChannelDisplayName })}
-                message={currentError}
-                retryLabel={t('discoveryView.retry')}
-                onRetry={() => void refreshChannel(selectedDiscoveryChannel, 1, false)}
-                retrying={currentIsLoading}
-              />
-            )}
-
-            {!currentIsLoading && !currentError && allRepos.length === 0 && (
-              <div className="flex flex-col items-center justify-center py-14 px-6 gap-3 text-center">
-                {currentChannelEmptyIcon}
-                {selectedDiscoveryChannel === 'search' ? (
-                  <div className="space-y-1.5 max-w-sm">
-                    <p className="text-label-lg font-medium text-foreground">
-                      {t('discoveryView.repo-search')}
-                    </p>
-                    <p className="text-label text-secondary">
-                      {/* 仅当语义搜索真的给出了空态原因（召回为空/AI 判空）才显示语义空态文案：
+                {!currentIsLoading && !currentError && allRepos.length === 0 && (
+                  <div className="flex flex-col items-center justify-center py-14 px-6 gap-3 text-center">
+                    {currentChannelEmptyIcon}
+                    {selectedDiscoveryChannel === 'search' ? (
+                      <div className="space-y-1.5 max-w-sm">
+                        <p className="text-label-lg font-medium text-foreground">
+                          {t('discoveryView.repo-search')}
+                        </p>
+                        <p className="text-label text-secondary">
+                          {/* 仅当语义搜索真的给出了空态原因（召回为空/AI 判空）才显示语义空态文案：
                           语义模式但回退到关键词搜索（如 AI 配置不完整）时 reason 为 null，
                           此时显示通用关键词文案，不能宣称"语义召回为空" */}
-                      {discoverySearchMode === 'semantic' && discoverySearchQuery.trim() && discoverySearchEmptyReason
-                        ? (discoverySearchEmptyReason === 'ai_empty'
-                            ? t('discoveryView.semantic-empty-ai')
-                            : t('discoveryView.semantic-empty-recall'))
-                        : t('discoveryView.enter-keywords-to-search-github-repositories')}
-                    </p>
+                          {discoverySearchMode === 'semantic' &&
+                          discoverySearchQuery.trim() &&
+                          discoverySearchEmptyReason
+                            ? discoverySearchEmptyReason === 'ai_empty'
+                              ? t('discoveryView.semantic-empty-ai')
+                              : t('discoveryView.semantic-empty-recall')
+                            : t('discoveryView.enter-keywords-to-search-github-repositories')}
+                        </p>
+                      </div>
+                    ) : selectedDiscoveryChannel === 'x-tweet' ? (
+                      <>
+                        <div className="space-y-1.5 max-w-sm">
+                          <p className="text-label-lg font-medium text-foreground">
+                            {t('discoveryView.x-tweets')}
+                          </p>
+                          <p className="text-label text-secondary">
+                            {t('discoveryView.fetches-github-projects-from-followed-accounts-l')}
+                          </p>
+                        </div>
+                        <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+                          <Button
+                            variant="secondary"
+                            onClick={() => refreshChannel('x-tweet', 1, false)}
+                            disabled={currentIsLoading}
+                            className="gap-1.5"
+                          >
+                            <RefreshCw className="size-3.5" />
+                            {t('discoveryView.start-sync')}
+                          </Button>
+                          <Button
+                            variant="outline"
+                            onClick={() => setTweetSettingsOpen(true)}
+                            disabled={currentIsLoading}
+                            className="gap-1.5"
+                          >
+                            <Users className="size-3.5" />
+                            {t('discoveryView.follow-list')}
+                          </Button>
+                        </div>
+                      </>
+                    ) : selectedDiscoveryChannel === 'telegram' ? (
+                      <>
+                        <div className="space-y-1.5 max-w-sm">
+                          <p className="text-label-lg font-medium text-foreground">
+                            {t('discoveryView.telegram-channels')}
+                          </p>
+                          <p className="text-label text-secondary">
+                            {t('discoveryView.fetches-github-projects-from-followed-channels-m')}
+                          </p>
+                        </div>
+                        <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+                          <Button
+                            variant="secondary"
+                            onClick={() => refreshChannel('telegram', 1, false)}
+                            disabled={currentIsLoading}
+                            className="gap-1.5"
+                          >
+                            <RefreshCw className="size-3.5" />
+                            {t('discoveryView.start-sync')}
+                          </Button>
+                          <Button
+                            variant="outline"
+                            onClick={() => setTelegramSettingsOpen(true)}
+                            disabled={currentIsLoading}
+                            className="gap-1.5"
+                          >
+                            <Users className="size-3.5" />
+                            {t('discoveryView.channel-list')}
+                          </Button>
+                        </div>
+                      </>
+                    ) : selectedDiscoveryChannel === 'weekly' ? (
+                      <>
+                        <div className="space-y-1.5 max-w-sm">
+                          <p className="text-label-lg font-medium text-foreground">
+                            {t('discoveryView.ruanyifeng-weekly')}
+                          </p>
+                          <p className="text-label text-secondary">
+                            {t('discoveryView.sync-open-source-submissions-from-the-weekly-ear')}
+                          </p>
+                        </div>
+                        <Button
+                          variant="secondary"
+                          onClick={() => refreshChannel('weekly', 1, false)}
+                          disabled={currentIsLoading}
+                          className="mt-2 gap-1.5"
+                        >
+                          <RefreshCw className="size-3.5" />
+                          {t('discoveryView.start-sync')}
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        <div className="space-y-1.5 max-w-sm">
+                          <p className="text-label-lg font-medium text-foreground">
+                            {t('discoveryView.no-data-yet')}
+                          </p>
+                          <p className="text-label text-secondary">
+                            {t('discoveryView.click-refresh-to-fetch-latest-rankings')}
+                          </p>
+                        </div>
+                        <Button
+                          variant="secondary"
+                          onClick={() => refreshChannel(selectedDiscoveryChannel, 1, false)}
+                          disabled={currentIsLoading}
+                          className="mt-2 gap-1.5"
+                        >
+                          <RefreshCw className="size-3.5" />
+                          {t('discoveryView.refresh-now')}
+                        </Button>
+                      </>
+                    )}
                   </div>
-                ) : selectedDiscoveryChannel === 'x-tweet' ? (
-                  <>
-                    <div className="space-y-1.5 max-w-sm">
-                      <p className="text-label-lg font-medium text-foreground">
-                        {t('discoveryView.x-tweets')}
-                      </p>
-                      <p className="text-label text-secondary">
-                        {t('discoveryView.fetches-github-projects-from-followed-accounts-l')}
-                      </p>
-                    </div>
-                    <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
-                      <Button
-                        variant="secondary"
-                        onClick={() => refreshChannel('x-tweet', 1, false)}
-                        disabled={currentIsLoading}
-                        className="gap-1.5"
-                      >
-                        <RefreshCw className="size-3.5" />
-                        {t('discoveryView.start-sync')}
-                      </Button>
-                      <Button
-                        variant="outline"
-                        onClick={() => setTweetSettingsOpen(true)}
-                        disabled={currentIsLoading}
-                        className="gap-1.5"
-                      >
-                        <Users className="size-3.5" />
-                        {t('discoveryView.follow-list')}
-                      </Button>
-                    </div>
-                  </>
-                ) : selectedDiscoveryChannel === 'telegram' ? (
-                  <>
-                    <div className="space-y-1.5 max-w-sm">
-                      <p className="text-label-lg font-medium text-foreground">
-                        {t('discoveryView.telegram-channels')}
-                      </p>
-                      <p className="text-label text-secondary">
-                        {t('discoveryView.fetches-github-projects-from-followed-channels-m')}
-                      </p>
-                    </div>
-                    <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
-                      <Button
-                        variant="secondary"
-                        onClick={() => refreshChannel('telegram', 1, false)}
-                        disabled={currentIsLoading}
-                        className="gap-1.5"
-                      >
-                        <RefreshCw className="size-3.5" />
-                        {t('discoveryView.start-sync')}
-                      </Button>
-                      <Button
-                        variant="outline"
-                        onClick={() => setTelegramSettingsOpen(true)}
-                        disabled={currentIsLoading}
-                        className="gap-1.5"
-                      >
-                        <Users className="size-3.5" />
-                        {t('discoveryView.channel-list')}
-                      </Button>
-                    </div>
-                  </>
-                ) : selectedDiscoveryChannel === 'weekly' ? (
-                  <>
-                    <div className="space-y-1.5 max-w-sm">
-                      <p className="text-label-lg font-medium text-foreground">
-                        {t('discoveryView.ruanyifeng-weekly')}
-                      </p>
-                      <p className="text-label text-secondary">
-                        {t('discoveryView.sync-open-source-submissions-from-the-weekly-ear')}
-                      </p>
-                    </div>
-                    <Button
-                      variant="secondary"
-                      onClick={() => refreshChannel('weekly', 1, false)}
-                      disabled={currentIsLoading}
-                      className="mt-2 gap-1.5"
-                    >
-                      <RefreshCw className="size-3.5" />
-                      {t('discoveryView.start-sync')}
-                    </Button>
-                  </>
-                ) : (
-                  <>
-                    <div className="space-y-1.5 max-w-sm">
-                      <p className="text-label-lg font-medium text-foreground">
-                        {t('discoveryView.no-data-yet')}
-                      </p>
-                      <p className="text-label text-secondary">
-                        {t('discoveryView.click-refresh-to-fetch-latest-rankings')}
-                      </p>
-                    </div>
-                    <Button
-                      variant="secondary"
-                      onClick={() => refreshChannel(selectedDiscoveryChannel, 1, false)}
-                      disabled={currentIsLoading}
-                      className="mt-2 gap-1.5"
-                    >
-                      <RefreshCw className="size-3.5" />
-                      {t('discoveryView.refresh-now')}
-                    </Button>
-                  </>
                 )}
-              </div>
-            )}
 
-            {selectedDiscoveryChannel === 'trending' && (
-              <TrendingHistoryPanel period={trendingTimeRange} platform={discoveryPlatform} />
-            )}
+                {selectedDiscoveryChannel === 'trending' && (
+                  <TrendingHistoryPanel period={trendingTimeRange} platform={discoveryPlatform} />
+                )}
 
-            {(() => {
-              const currentHydrationState = discoveryHydrationState?.[selectedDiscoveryChannel] ?? null;
-              if (
-                selectedDiscoveryChannel !== 'trending'
-                || allRepos.length === 0
-                || !currentHydrationState
-                || (currentHydrationState.status !== 'partial' && currentHydrationState.status !== 'degraded')
-              ) {
-                return null;
-              }
-              return (
-                <div
-                  role="status"
-                  data-testid="trending-hydration-banner"
-                  className="flex items-center justify-between gap-3 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3.5 py-2 text-amber-900 dark:border-amber-700/40 dark:bg-amber-950/30 dark:text-amber-200/90"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <TriangleAlert className="size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-                    <p className="text-label-sm leading-snug">
-                      {currentHydrationState.status === 'partial'
-                        ? t('discoveryView.hydration-partial')
-                        : currentHydrationState.reason === 'rate-limit'
-                          ? t('discoveryView.hydration-degraded-rate-limit')
-                          : t('discoveryView.hydration-degraded-api-error')}
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => refreshChannel('trending', 1, false)}
-                    disabled={currentIsLoading}
-                    className="h-7 shrink-0 gap-1.5 border-amber-500/40 bg-amber-500/10 px-2.5 text-label-sm font-medium text-amber-900 hover:bg-amber-500/20 dark:border-amber-700/50 dark:bg-amber-900/30 dark:text-amber-200 dark:hover:bg-amber-900/50"
-                  >
-                    <RefreshCw className={`size-3 ${currentIsLoading ? 'animate-spin' : ''}`} />
-                    <span>{t('discoveryView.retry')}</span>
-                  </Button>
-                </div>
-              );
-            })()}
-
-            {currentError && allRepos.length > 0 && (
-              <InlineErrorState
-                variant="compact"
-                data-testid="discovery-channel-error"
-                message={currentError}
-                retryLabel={t('discoveryView.retry')}
-                onRetry={() => void refreshChannel(selectedDiscoveryChannel, 1, false)}
-                retrying={currentIsLoading}
-              />
-            )}
-
-            {allRepos.length > 0 && filteredRepos.length === 0 && (
-              <div className="flex flex-col items-center justify-center rounded-lg border border-subtle bg-paper py-10 px-6 gap-2.5 text-center">
-                <p className="text-label text-secondary">
-                  {t('discoveryView.no-filtered-repos')}
-                </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setLocalKeyword('');
-                    setLocalLanguage('All');
-                    setHideStarred(false);
-                  }}
-                >
-                  {t('discoveryView.clear-filters')}
-                </Button>
-              </div>
-            )}
-
-            {filteredRepos.length > 0 && (
-              <div className="app-flat-list app-discovery-list">
-                {filteredRepos.map((repo, index) => (
-                  <div key={repoKeys[index]} data-repo-index={index}>
-                    <SubscriptionRepoCard repo={repo} desktopSafeMode={isDesktopSafeMode} />
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {currentIsLoadingMore && (
-              <div className="flex items-center justify-center py-6 gap-2.5">
-                <LoaderCircle className="size-4 animate-spin text-accent-text" />
-                <span className="text-label-sm text-secondary">{t('discoveryView.loading-more')}</span>
-              </div>
-            )}
-
-            {currentLoadMoreError && (
-              <InlineErrorState
-                variant="compact"
-                message={currentLoadMoreError}
-                retryLabel={t('discoveryView.retry')}
-                retrying={currentIsLoadingMore}
-                onRetry={() => {
-                  const nextPage = discoveryNextPage[selectedDiscoveryChannel];
-                  if (nextPage) {
-                    refreshChannel(selectedDiscoveryChannel, nextPage, true);
+                {(() => {
+                  const currentHydrationState =
+                    discoveryHydrationState?.[selectedDiscoveryChannel] ?? null;
+                  if (
+                    selectedDiscoveryChannel !== 'trending' ||
+                    allRepos.length === 0 ||
+                    !currentHydrationState ||
+                    (currentHydrationState.status !== 'partial' &&
+                      currentHydrationState.status !== 'degraded')
+                  ) {
+                    return null;
                   }
-                }}
-              />
-            )}
+                  return (
+                    <div
+                      role="status"
+                      data-testid="trending-hydration-banner"
+                      className="flex items-center justify-between gap-3 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3.5 py-2 text-amber-900 dark:border-amber-700/40 dark:bg-amber-950/30 dark:text-amber-200/90"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <TriangleAlert
+                          className="size-4 shrink-0 text-amber-600 dark:text-amber-400"
+                          aria-hidden="true"
+                        />
+                        <p className="text-label-sm leading-snug">
+                          {currentHydrationState.status === 'partial'
+                            ? t('discoveryView.hydration-partial')
+                            : currentHydrationState.reason === 'rate-limit'
+                              ? t('discoveryView.hydration-degraded-rate-limit')
+                              : t('discoveryView.hydration-degraded-api-error')}
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => refreshChannel('trending', 1, false)}
+                        disabled={currentIsLoading}
+                        className="h-7 shrink-0 gap-1.5 border-amber-500/40 bg-amber-500/10 px-2.5 text-label-sm font-medium text-amber-900 hover:bg-amber-500/20 dark:border-amber-700/50 dark:bg-amber-900/30 dark:text-amber-200 dark:hover:bg-amber-900/50"
+                      >
+                        <RefreshCw className={`size-3 ${currentIsLoading ? 'animate-spin' : ''}`} />
+                        <span>{t('discoveryView.retry')}</span>
+                      </Button>
+                    </div>
+                  );
+                })()}
 
-            {/* Load More Button */}
-            {!currentIsLoading && !currentIsLoadingMore && allRepos.length > 0 && (
-              <LoadMoreButton
-                onLoadMore={handleLoadMore}
-                isLoading={false}
-                hasMore={discoveryHasMore[selectedDiscoveryChannel] ?? false}
-              />
-            )}
-            </>
-            )}
+                {currentError && allRepos.length > 0 && (
+                  <InlineErrorState
+                    variant="compact"
+                    data-testid="discovery-channel-error"
+                    message={currentError}
+                    retryLabel={t('discoveryView.retry')}
+                    onRetry={() => void refreshChannel(selectedDiscoveryChannel, 1, false)}
+                    retrying={currentIsLoading}
+                  />
+                )}
 
+                {allRepos.length > 0 && filteredRepos.length === 0 && (
+                  <div className="flex flex-col items-center justify-center rounded-lg border border-subtle bg-paper py-10 px-6 gap-2.5 text-center">
+                    <p className="text-label text-secondary">
+                      {t('discoveryView.no-filtered-repos')}
+                    </p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setLocalKeyword('');
+                        setLocalLanguage('All');
+                        setHideStarred(false);
+                      }}
+                    >
+                      {t('discoveryView.clear-filters')}
+                    </Button>
+                  </div>
+                )}
 
+                {filteredRepos.length > 0 && (
+                  <div className="app-flat-list app-discovery-list">
+                    {filteredRepos.map((repo, index) => (
+                      <div key={repoKeys[index]} data-repo-index={index}>
+                        <SubscriptionRepoCard repo={repo} desktopSafeMode={isDesktopSafeMode} />
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {currentIsLoadingMore && (
+                  <div className="flex items-center justify-center py-6 gap-2.5">
+                    <LoaderCircle className="size-4 animate-spin text-accent-text" />
+                    <span className="text-label-sm text-secondary">
+                      {t('discoveryView.loading-more')}
+                    </span>
+                  </div>
+                )}
+
+                {currentLoadMoreError && (
+                  <InlineErrorState
+                    variant="compact"
+                    message={currentLoadMoreError}
+                    retryLabel={t('discoveryView.retry')}
+                    retrying={currentIsLoadingMore}
+                    onRetry={() => {
+                      const nextPage = discoveryNextPage[selectedDiscoveryChannel];
+                      if (nextPage) {
+                        refreshChannel(selectedDiscoveryChannel, nextPage, true);
+                      }
+                    }}
+                  />
+                )}
+
+                {/* Load More Button */}
+                {!currentIsLoading && !currentIsLoadingMore && allRepos.length > 0 && (
+                  <LoadMoreButton
+                    onLoadMore={handleLoadMore}
+                    isLoading={false}
+                    hasMore={discoveryHasMore[selectedDiscoveryChannel] ?? false}
+                  />
+                )}
+              </>
+            )}
           </div>
 
           {/* 滚动到底部按钮 */}
@@ -1607,12 +1815,14 @@ export const DiscoveryView: React.FC = React.memo(() => {
           {/* X 推文频道关注列表设置 */}
           <XTweetSettingsModal
             isOpen={tweetSettingsOpen}
-            onClose={() => setTweetSettingsOpen(false)} />
+            onClose={() => setTweetSettingsOpen(false)}
+          />
 
           {/* Telegram 频道关注列表设置 */}
           <TelegramSettingsModal
             isOpen={telegramSettingsOpen}
-            onClose={() => setTelegramSettingsOpen(false)} />
+            onClose={() => setTelegramSettingsOpen(false)}
+          />
         </div>
       </div>
     </div>

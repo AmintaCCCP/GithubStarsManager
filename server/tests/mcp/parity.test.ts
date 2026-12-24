@@ -6,7 +6,9 @@ const providerMocks = vi.hoisted(() => ({
   getRepositories: vi.fn(),
   getRepoEvidence: vi.fn(),
   getStats: vi.fn(),
-  getVectorAvailability: vi.fn((): { available: boolean; reason?: string } => ({ available: true })),
+  getVectorAvailability: vi.fn((): { available: boolean; reason?: string } => ({
+    available: true,
+  })),
   listCategories: vi.fn(),
   loadAllRepositories: vi.fn(() => []),
   searchRepos: vi.fn(),
@@ -17,7 +19,8 @@ const providerMocks = vi.hoisted(() => ({
 vi.mock('../../src/mcp/provider.js', () => providerMocks);
 
 const { registerMcpTools } = await import('../../src/mcp/tools.js');
-const { getMcpToolAvailability: getBackendToolAvailability } = await import('../../src/mcp/tools.js');
+const { getMcpToolAvailability: getBackendToolAvailability } =
+  await import('../../src/mcp/tools.js');
 const { buildRepoEvidence: buildBackendRepoEvidence } = await import('../../src/mcp/evidence.js');
 const { searchRepositories: backendSearch } = await import('../../src/mcp/repoSearch.js');
 const electronModule = await import('../../../electron/mcpLocalServer.js');
@@ -53,10 +56,12 @@ describe('backend/Electron MCP parity', () => {
 
   it('keeps the same names and input property sets for vector-enabled MCP', () => {
     const backend = getBackendTools().map(contract);
-    const electron = getElectronTools(true).map((tool: { name: string; inputSchema?: { properties?: Record<string, unknown> } }) => ({
-      name: tool.name,
-      properties: Object.keys(tool.inputSchema?.properties || {}),
-    }));
+    const electron = getElectronTools(true).map(
+      (tool: { name: string; inputSchema?: { properties?: Record<string, unknown> } }) => ({
+        name: tool.name,
+        properties: Object.keys(tool.inputSchema?.properties || {}),
+      }),
+    );
 
     expect(electron).toEqual(backend);
   });
@@ -70,13 +75,18 @@ describe('backend/Electron MCP parity', () => {
   it('keeps structured availability metadata identical in both runtimes', () => {
     for (const vectorAvailable of [true, false]) {
       expect(getElectronToolAvailability(vectorAvailable)).toEqual(
-        getBackendToolAvailability(vectorAvailable)
+        getBackendToolAvailability(vectorAvailable),
       );
     }
   });
 
   it('keeps evidence freshness metadata identical in both runtimes', () => {
-    const fixture = parityRepo({ id: 1, name: 'alpha', full_name: 'acme/alpha', stargazers_count: 10 });
+    const fixture = parityRepo({
+      id: 1,
+      name: 'alpha',
+      full_name: 'acme/alpha',
+      stargazers_count: 10,
+    });
     const backend = buildBackendRepoEvidence(fixture, null);
     const electron = electronDiscovery.buildRepoEvidence(fixture, null);
     expect(electron.evidence.evidenceFreshness).toEqual(backend.evidence.evidenceFreshness);
@@ -107,9 +117,24 @@ describe('backend/Electron MCP parity', () => {
       default_branch: 'main',
     };
     const releases = [
-      { repo_id: 1, tag_name: 'v1.0.0', published_at: '2025-01-01T00:00:00.000Z', prerelease: false },
-      { repo_id: 1, tag_name: 'v2.0.0-rc1', published_at: '2026-06-01T00:00:00.000Z', prerelease: true },
-      { repo_id: 99, tag_name: 'v9.0.0', published_at: '2026-07-01T00:00:00.000Z', prerelease: false },
+      {
+        repo_id: 1,
+        tag_name: 'v1.0.0',
+        published_at: '2025-01-01T00:00:00.000Z',
+        prerelease: false,
+      },
+      {
+        repo_id: 1,
+        tag_name: 'v2.0.0-rc1',
+        published_at: '2026-06-01T00:00:00.000Z',
+        prerelease: true,
+      },
+      {
+        repo_id: 99,
+        tag_name: 'v9.0.0',
+        published_at: '2026-07-01T00:00:00.000Z',
+        prerelease: false,
+      },
     ];
 
     const electron = electronHealth.deriveRepositoryHealthFacts(fixture, releases, now);
@@ -122,7 +147,12 @@ describe('backend/Electron MCP parity', () => {
   it('keeps unknown health facts unknown in both runtimes', async () => {
     const electronHealth = await import('../../../electron/repoHealth.js');
     const backendHealth = await import('../../src/mcp/repoHealth.js');
-    const fixture = parityRepo({ id: 2, name: 'beta', full_name: 'acme/beta', stargazers_count: 5 });
+    const fixture = parityRepo({
+      id: 2,
+      name: 'beta',
+      full_name: 'acme/beta',
+      stargazers_count: 5,
+    });
 
     const electron = electronHealth.deriveRepositoryHealthFacts(fixture, undefined, 0);
     const backend = backendHealth.deriveRepositoryHealthFacts(fixture, undefined, 0);
@@ -140,17 +170,12 @@ describe('backend/Electron MCP parity', () => {
       parityRepo({ id: 4, name: 'solo', full_name: 'other/solo', stargazers_count: 5 }),
     ];
     // 输入顺序与预期输出相反，证明 tie-break 真正生效而非继承输入顺序
-    const expected = [
-      'acme/alpha',
-      'acme/mid',
-      'acme/zeta',
-      'other/solo',
-    ];
+    const expected = ['acme/alpha', 'acme/mid', 'acme/zeta', 'other/solo'];
     const backend = backendSearch(fixtures, {});
     const electron = electronDiscovery.searchRepositories(fixtures, {});
     expect(backend.items.map((repo: { full_name: string }) => repo.full_name)).toEqual(expected);
     expect(electron.items.map((repo: { full_name: string }) => repo.full_name)).toEqual(
-      backend.items.map((repo: { full_name: string }) => repo.full_name)
+      backend.items.map((repo: { full_name: string }) => repo.full_name),
     );
   });
 
@@ -164,7 +189,7 @@ describe('backend/Electron MCP parity', () => {
     expect(backend.items).toHaveLength(1);
     expect(electron.limit).toBe(1);
     expect(electron.items.map((repo: { full_name: string }) => repo.full_name)).toEqual(
-      backend.items.map((repo: { full_name: string }) => repo.full_name)
+      backend.items.map((repo: { full_name: string }) => repo.full_name),
     );
   });
 
@@ -203,9 +228,13 @@ describe('backend/Electron MCP parity', () => {
     for (const sortBy of ['stars', 'updated', 'name', 'starred', 'created'] as const) {
       for (const sortOrder of ['desc', 'asc'] as const) {
         const backend = backendSearch(fixtures, { sortBy, sortOrder, limit: 20 });
-        const electron = electronDiscovery.searchRepositories(fixtures, { sortBy, sortOrder, limit: 20 });
+        const electron = electronDiscovery.searchRepositories(fixtures, {
+          sortBy,
+          sortOrder,
+          limit: 20,
+        });
         expect(electron.items.map((repo: { full_name: string }) => repo.full_name)).toEqual(
-          backend.items.map((repo: { full_name: string }) => repo.full_name)
+          backend.items.map((repo: { full_name: string }) => repo.full_name),
         );
       }
     }

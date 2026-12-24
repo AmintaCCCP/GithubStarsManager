@@ -48,9 +48,7 @@ const OverlaySkeletonBody: React.FC<{
   if (contentVariant === 'list') {
     return (
       <div className="flex flex-col gap-3">
-        {showStatusText ? (
-          <p className="text-label-sm text-secondary">{statusText}</p>
-        ) : null}
+        {showStatusText ? <p className="text-label-sm text-secondary">{statusText}</p> : null}
         {[0, 1, 2, 3].map((index) => (
           <div
             key={index}
@@ -69,9 +67,7 @@ const OverlaySkeletonBody: React.FC<{
 
   return (
     <div className="flex flex-col gap-4">
-      {showStatusText ? (
-        <p className="text-label-sm text-secondary">{statusText}</p>
-      ) : null}
+      {showStatusText ? <p className="text-label-sm text-secondary">{statusText}</p> : null}
       <div className="space-y-2.5">
         <Skeleton className="h-4 w-1/3" />
         <Skeleton className="h-9 w-full rounded-md" />
@@ -118,7 +114,9 @@ export const LazyOverlayFallback: React.FC<LazyOverlayFallbackProps> = ({
       if (
         event.key === 'Escape' &&
         !event.defaultPrevented &&
-        !document.querySelector('[role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"]')
+        !document.querySelector(
+          '[role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"]',
+        )
       ) {
         event.preventDefault();
         onClose();
@@ -171,7 +169,12 @@ export const LazyOverlayFallback: React.FC<LazyOverlayFallbackProps> = ({
 
   if (variant === 'sheet') {
     return (
-      <Sheet open onOpenChange={(open) => { if (!open) onClose?.(); }}>
+      <Sheet
+        open
+        onOpenChange={(open) => {
+          if (!open) onClose?.();
+        }}
+      >
         <SheetContent
           side={side}
           showClose={Boolean(onClose)}
@@ -209,16 +212,19 @@ export const LazyOverlayFallback: React.FC<LazyOverlayFallbackProps> = ({
   }
 
   return (
-    <Dialog open onOpenChange={(open) => { if (!open) onClose?.(); }}>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose?.();
+      }}
+    >
       <DialogContent
         fullscreen={fullscreen}
         showClose={Boolean(onClose)}
         closeLabel={resolvedCloseLabel}
         aria-describedby={undefined}
         className={cn(
-          fullscreen
-            ? 'flex flex-col overflow-hidden p-6'
-            : 'w-[calc(100%_-_2rem)] max-w-lg p-6',
+          fullscreen ? 'flex flex-col overflow-hidden p-6' : 'w-[calc(100%_-_2rem)] max-w-lg p-6',
           className,
         )}
         onEscapeKeyDown={handleEscapeKeyDown}

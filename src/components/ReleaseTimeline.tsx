@@ -1,5 +1,5 @@
 import { getDateFnsLocale } from '../i18n/format';
-import { useT } from "../i18n/useT";
+import { useT } from '../i18n/useT';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
 import { PaginationBar } from './ui/PaginationBar';
@@ -50,7 +50,10 @@ import { formatDistanceToNow } from 'date-fns';
 import { AssetFilterManager } from './AssetFilterManager';
 import { PRESET_FILTERS } from '../constants/presetFilters';
 import ReleaseCard from './ReleaseCard';
-import { ReleaseArtifactActionsContext, useReleaseArtifactActions } from '../hooks/useReleaseArtifactActions';
+import {
+  ReleaseArtifactActionsContext,
+  useReleaseArtifactActions,
+} from '../hooks/useReleaseArtifactActions';
 import { ReleaseSourceSettingsModal } from './ReleaseSourceSettingsModal';
 import { ReleaseSourceUnsubscribeModal } from './ReleaseSourceUnsubscribeModal';
 import { WorkspacePageHeader } from './WorkspacePageHeader';
@@ -69,10 +72,7 @@ import {
   shouldShowAssetsUpdatedIndicator,
 } from '../utils/releaseAssets';
 import { evaluateAssetFilter, normalizeMatchedLinkName } from '../utils/assetFilters';
-import {
-  BUILTIN_CURRENT_SYSTEM_FILTER_ID,
-  isBuiltinFilterId,
-} from '../constants/builtinFilters';
+import { BUILTIN_CURRENT_SYSTEM_FILTER_ID, isBuiltinFilterId } from '../constants/builtinFilters';
 import { useDeviceTarget } from '../hooks/useDeviceTarget';
 import {
   evaluateCurrentSystem,
@@ -231,10 +231,12 @@ function sameRepositoryMetadata(
   left: ReleaseTimelineRepository,
   right: ReleaseTimelineRepository,
 ): boolean {
-  return left.id === right.id
-    && left.description === right.description
-    && left.language === right.language
-    && left.topics.join('\u0000') === right.topics.join('\u0000');
+  return (
+    left.id === right.id &&
+    left.description === right.description &&
+    left.language === right.language &&
+    left.topics.join('\u0000') === right.topics.join('\u0000')
+  );
 }
 
 function hintsSourcesUnchanged(
@@ -242,20 +244,27 @@ function hintsSourcesUnchanged(
   releases: Release[],
   repositories: ReleaseTimelineRepository[],
 ): boolean {
-  if (cache.releases.length !== releases.length || cache.repositories.length !== repositories.length) {
+  if (
+    cache.releases.length !== releases.length ||
+    cache.repositories.length !== repositories.length
+  ) {
     return false;
   }
   const previousReleases = new Map(cache.releases.map((release) => [release.id, release]));
   for (const release of releases) {
     const previous = previousReleases.get(release.id);
-    if (!previous
-      || previous.repository.id !== release.repository.id
-      || previous.published_at !== release.published_at
-      || previous.assets !== release.assets) {
+    if (
+      !previous ||
+      previous.repository.id !== release.repository.id ||
+      previous.published_at !== release.published_at ||
+      previous.assets !== release.assets
+    ) {
       return false;
     }
   }
-  const previousRepositories = new Map(cache.repositories.map((repository) => [repository.id, repository]));
+  const previousRepositories = new Map(
+    cache.repositories.map((repository) => [repository.id, repository]),
+  );
   return repositories.every((repository) => {
     const previous = previousRepositories.get(repository.id);
     return !!previous && sameRepositoryMetadata(previous, repository);
@@ -330,9 +339,10 @@ export const ReleaseTimeline: React.FC = () => {
     handleUnsubscribeRelease,
     handleUnsubscribeReleaseSource,
   } = timelineActions;
-  const subscribedRepositories = selectedSubscribedRepositories
-    ?? (timelineActions as { repositories?: ReleaseTimelineRepository[] }).repositories
-    ?? EMPTY_RELEASE_REPOSITORIES;
+  const subscribedRepositories =
+    selectedSubscribedRepositories ??
+    (timelineActions as { repositories?: ReleaseTimelineRepository[] }).repositories ??
+    EMPTY_RELEASE_REPOSITORIES;
   const setCurrentView = useAppStore((state) => state.setCurrentView);
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(20);
@@ -341,7 +351,8 @@ export const ReleaseTimeline: React.FC = () => {
   const [expandedReleaseNotes, setExpandedReleaseNotes] = useState<Set<number>>(new Set());
   const [fullContentReleases, setFullContentReleases] = useState<Set<number>>(new Set());
   const [isReleaseSourceSettingsOpen, setIsReleaseSourceSettingsOpen] = useState(false);
-  const [unsubscribeTarget, setUnsubscribeTarget] = useState<ResolvedReleaseSourceRepository | null>(null);
+  const [unsubscribeTarget, setUnsubscribeTarget] =
+    useState<ResolvedReleaseSourceRepository | null>(null);
   const [releaseSourceRepoFilter, setReleaseSourceRepoFilter] = useState<string | null>(null);
   const [releaseSourcesExpanded, setReleaseSourcesExpanded] = useState(true);
   const [isSourceSearchOpen, setIsSourceSearchOpen] = useState(false);
@@ -361,11 +372,15 @@ export const ReleaseTimeline: React.FC = () => {
   const searchQuery = releaseSearchQuery;
   const expandedRepositories = releaseExpandedRepositories;
 
-  const resolvedReleaseSources = useMemo(() => resolveReleaseSources({
-    repositories: subscribedRepositories,
-    releaseSubscriptions,
-    releaseSourceSettings,
-  }), [subscribedRepositories, releaseSubscriptions, releaseSourceSettings]);
+  const resolvedReleaseSources = useMemo(
+    () =>
+      resolveReleaseSources({
+        repositories: subscribedRepositories,
+        releaseSubscriptions,
+        releaseSourceSettings,
+      }),
+    [subscribedRepositories, releaseSubscriptions, releaseSourceSettings],
+  );
   const activeReleaseRepoCount = resolvedReleaseSources.repositories.length;
 
   const filteredReleaseSourceEntries = useMemo(() => {
@@ -393,45 +408,53 @@ export const ReleaseTimeline: React.FC = () => {
 
   // 解析激活的过滤器。预设过滤器可被编辑并持久化在 assetFilters 中，优先生效；
   // 常量表仅兜底状态里缺失的预设 id，避免编辑被旧常量绕过。
-  const resolveActiveFilter = useCallback((filterId: string): (Pick<AssetFilter, 'id' | 'keywords'> & Partial<AssetFilter>) | undefined =>
-    assetFilters.find(filter => filter.id === filterId) ??
-    PRESET_FILTERS.find(preset => preset.id === filterId),
-  [assetFilters]);
+  const resolveActiveFilter = useCallback(
+    (filterId: string): (Pick<AssetFilter, 'id' | 'keywords'> & Partial<AssetFilter>) | undefined =>
+      assetFilters.find((filter) => filter.id === filterId) ??
+      PRESET_FILTERS.find((preset) => preset.id === filterId),
+    [assetFilters],
+  );
 
   // Toggle assets expansion for a specific release
-  const toggleAssets = useCallback((releaseId: number) => {
-    setExpandedAssets(prev => {
-      const newSet = new Set(prev);
-      if (newSet.has(releaseId)) {
-        newSet.delete(releaseId);
-      } else {
-        newSet.add(releaseId);
-        // Mark as read when expanding assets
-        markReleaseAsRead(releaseId);
-      }
-      return newSet;
-    });
-  }, [markReleaseAsRead]);
+  const toggleAssets = useCallback(
+    (releaseId: number) => {
+      setExpandedAssets((prev) => {
+        const newSet = new Set(prev);
+        if (newSet.has(releaseId)) {
+          newSet.delete(releaseId);
+        } else {
+          newSet.add(releaseId);
+          // Mark as read when expanding assets
+          markReleaseAsRead(releaseId);
+        }
+        return newSet;
+      });
+    },
+    [markReleaseAsRead],
+  );
 
   // Toggle release notes expansion for a specific release
-  const toggleReleaseNotes = useCallback((releaseId: number) => {
-    setExpandedReleaseNotes(prev => {
-      const newSet = new Set(prev);
-      if (newSet.has(releaseId)) {
-        newSet.delete(releaseId);
-      } else {
-        newSet.add(releaseId);
-        // Mark as read when expanding release notes
-        markReleaseAsRead(releaseId);
-      }
-      return newSet;
-    });
-  }, [markReleaseAsRead]);
+  const toggleReleaseNotes = useCallback(
+    (releaseId: number) => {
+      setExpandedReleaseNotes((prev) => {
+        const newSet = new Set(prev);
+        if (newSet.has(releaseId)) {
+          newSet.delete(releaseId);
+        } else {
+          newSet.add(releaseId);
+          // Mark as read when expanding release notes
+          markReleaseAsRead(releaseId);
+        }
+        return newSet;
+      });
+    },
+    [markReleaseAsRead],
+  );
 
   // Toggle full content view
   const toggleFullContent = useCallback((releaseId: number, e: React.MouseEvent) => {
     e.stopPropagation();
-    setFullContentReleases(prev => {
+    setFullContentReleases((prev) => {
       const newSet = new Set(prev);
       if (newSet.has(releaseId)) {
         newSet.delete(releaseId);
@@ -442,12 +465,14 @@ export const ReleaseTimeline: React.FC = () => {
     });
   }, []);
 
-  const subscribedReleases = useMemo(() =>
-    releases.filter(release =>
-      releaseBelongsToResolvedSources(release, resolvedReleaseSources) &&
-      (includePreRelease || !release.prerelease)
-    ),
-    [releases, resolvedReleaseSources, includePreRelease]
+  const subscribedReleases = useMemo(
+    () =>
+      releases.filter(
+        (release) =>
+          releaseBelongsToResolvedSources(release, resolvedReleaseSources) &&
+          (includePreRelease || !release.prerelease),
+      ),
+    [releases, resolvedReleaseSources, includePreRelease],
   );
 
   const currentSystemSelected = selectedFilters.includes(BUILTIN_CURRENT_SYSTEM_FILTER_ID);
@@ -455,8 +480,10 @@ export const ReleaseTimeline: React.FC = () => {
 
   const hintsByReleaseId = useMemo(() => {
     if (!currentSystemActive) return new Map<number, RepositoryHints>();
-    if (hintsCacheRef.current
-      && hintsSourcesUnchanged(hintsCacheRef.current, releases, subscribedRepositories)) {
+    if (
+      hintsCacheRef.current &&
+      hintsSourcesUnchanged(hintsCacheRef.current, releases, subscribedRepositories)
+    ) {
       return hintsCacheRef.current.hints;
     }
     const releasesByRepo = new Map<number, Release[]>();
@@ -469,10 +496,16 @@ export const ReleaseTimeline: React.FC = () => {
     // (the extra one covers the release being evaluated) instead of copying N-1
     // siblings into every release's hints.
     for (const [repoId, list] of releasesByRepo) {
-      releasesByRepo.set(repoId, [...list]
-        .sort((left, right) =>
-          getDerivedReleaseData(right).publishedTimestamp - getDerivedReleaseData(left).publishedTimestamp)
-        .slice(0, 11));
+      releasesByRepo.set(
+        repoId,
+        [...list]
+          .sort(
+            (left, right) =>
+              getDerivedReleaseData(right).publishedTimestamp -
+              getDerivedReleaseData(left).publishedTimestamp,
+          )
+          .slice(0, 11),
+      );
     }
     const repositoriesById = new Map(
       subscribedRepositories.map((repository) => [repository.id, repository]),
@@ -508,10 +541,12 @@ export const ReleaseTimeline: React.FC = () => {
     for (const release of subscribedReleases) {
       const hints = hintsByReleaseId.get(release.id);
       const cached = cache.get(release.id);
-      if (cached
-        && cached.release === release
-        && cached.deviceKey === deviceKey
-        && cached.hints === hints) {
+      if (
+        cached &&
+        cached.release === release &&
+        cached.deviceKey === deviceKey &&
+        cached.hints === hints
+      ) {
         evaluations.set(release.id, cached.evaluation);
         continue;
       }
@@ -525,11 +560,7 @@ export const ReleaseTimeline: React.FC = () => {
         downloadCount: link.downloadCount,
         assetId: link.assetId,
       }));
-      const evaluation = evaluateCurrentSystem(
-        inputs,
-        device,
-        hints,
-      );
+      const evaluation = evaluateCurrentSystem(inputs, device, hints);
       cache.set(release.id, { release, deviceKey, hints, evaluation });
       evaluations.set(release.id, evaluation);
     }
@@ -539,11 +570,12 @@ export const ReleaseTimeline: React.FC = () => {
     return evaluations;
   }, [currentSystemActive, subscribedReleases, device, hintsByReleaseId]);
   const effectiveFilterIds = useMemo(
-    () => selectedFilters.filter((filterId) =>
-      isBuiltinFilterId(filterId)
-        ? filterId === BUILTIN_CURRENT_SYSTEM_FILTER_ID && currentSystemActive
-        : true,
-    ),
+    () =>
+      selectedFilters.filter((filterId) =>
+        isBuiltinFilterId(filterId)
+          ? filterId === BUILTIN_CURRENT_SYSTEM_FILTER_ID && currentSystemActive
+          : true,
+      ),
     [selectedFilters, currentSystemActive],
   );
   const regularFilterIds = useMemo(
@@ -555,11 +587,12 @@ export const ReleaseTimeline: React.FC = () => {
     [systemEvaluations],
   );
   // Only blame the device filter for an empty list when nothing else narrowed it.
-  const deviceEmptyState = currentSystemActive
-    && currentSystemMatchCount === 0
-    && regularFilterIds.length === 0
-    && !searchQuery.trim()
-    && !releaseSourceRepoFilter;
+  const deviceEmptyState =
+    currentSystemActive &&
+    currentSystemMatchCount === 0 &&
+    regularFilterIds.length === 0 &&
+    !searchQuery.trim() &&
+    !releaseSourceRepoFilter;
   const currentSystemFilter = useMemo(() => {
     const platformName = device.platform ? getPlatformDisplayName(device.platform) : '';
     const label = !device.platform
@@ -576,12 +609,12 @@ export const ReleaseTimeline: React.FC = () => {
     return {
       id: BUILTIN_CURRENT_SYSTEM_FILTER_ID as typeof BUILTIN_CURRENT_SYSTEM_FILTER_ID,
       status: !device.platform
-        ? 'unsupported' as const
+        ? ('unsupported' as const)
         : !device.architectureSettled
-          ? 'detecting-arch' as const
+          ? ('detecting-arch' as const)
           : !device.architecture
-            ? 'arch-unknown' as const
-            : 'ready' as const,
+            ? ('arch-unknown' as const)
+            : ('ready' as const),
       platform: device.platform,
       label,
     };
@@ -604,19 +637,19 @@ export const ReleaseTimeline: React.FC = () => {
   // “资产已更新”标识并生成新的 releases 数组，但 ID 集合不变——若直接依赖
   // releases，刚展开标记的条目会在“仅显示未读”下立即消失。
   const subscribedReleaseKey = useMemo(
-    () => subscribedReleases.map(r => r.id).join(','),
+    () => subscribedReleases.map((r) => r.id).join(','),
     [subscribedReleases],
   );
   useEffect(() => {
     const state = useAppStore.getState();
     const ids = new Set<number>();
-    subscribedReleases.forEach(r => {
+    subscribedReleases.forEach((r) => {
       if (!state.readReleases.has(r.id)) {
         ids.add(r.id);
       }
     });
     unreadSnapshotRef.current = ids;
-    setSnapshotVersion(v => v + 1);
+    setSnapshotVersion((v) => v + 1);
     // 重建时机由 subscribedReleaseKey/releaseShowMode/releaseLatestMode 决定，
     // 见上方说明；此处刻意不依赖 subscribedReleases 本身。
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -634,37 +667,33 @@ export const ReleaseTimeline: React.FC = () => {
   // `tar.gz` 会命中每个 Release 上都存在的伪资产，过滤器变相匹配所有 Release。
   const releasesWithLinks = useMemo(() => {
     const activeRegularFilters = regularFilterIds
-      .map(filterId => resolveActiveFilter(filterId))
+      .map((filterId) => resolveActiveFilter(filterId))
       .filter((active): active is NonNullable<typeof active> => !!active);
     const hasFilters = effectiveFilterIds.length > 0;
 
-    return subscribedReleases.map(release => {
-      const {
-        allLinks,
-        lowerLinkNames,
-        lowerRealAssetNames,
-        lowerRepoKey,
-        publishedTimestamp,
-      } = getDerivedReleaseData(release);
+    return subscribedReleases.map((release) => {
+      const { allLinks, lowerLinkNames, lowerRealAssetNames, lowerRepoKey, publishedTimestamp } =
+        getDerivedReleaseData(release);
       // 每个已启用过滤器只求值一次：Release 级取 OR，资产索引取并集
       // （未命中本 Release 的过滤器不贡献任何资产）
-      const evaluations = activeRegularFilters.map(active =>
+      const evaluations = activeRegularFilters.map((active) =>
         evaluateAssetFilter(active, lowerRepoKey, lowerLinkNames, lowerRealAssetNames),
       );
       const systemEvaluation = systemEvaluations.get(release.id);
-      const matchesFilters = !hasFilters
-        || evaluations.some(({ matchesRelease }) => matchesRelease)
-        || (currentSystemActive && systemEvaluation?.matchesRelease === true);
+      const matchesFilters =
+        !hasFilters ||
+        evaluations.some(({ matchesRelease }) => matchesRelease) ||
+        (currentSystemActive && systemEvaluation?.matchesRelease === true);
       const matchedLinkIndexes = new Set<number>();
       if (currentSystemActive && systemEvaluation) {
-        systemEvaluation.orderedIndexes.forEach(index => matchedLinkIndexes.add(index));
+        systemEvaluation.orderedIndexes.forEach((index) => matchedLinkIndexes.add(index));
       }
       evaluations.forEach(({ matchedLinkIndexes: indexes }) =>
-        indexes.forEach(index => matchedLinkIndexes.add(index))
+        indexes.forEach((index) => matchedLinkIndexes.add(index)),
       );
       const orderedMatchedIndexes: number[] = [];
       if (currentSystemActive && systemEvaluation) {
-        systemEvaluation.orderedIndexes.forEach(index => {
+        systemEvaluation.orderedIndexes.forEach((index) => {
           if (!orderedMatchedIndexes.includes(index)) orderedMatchedIndexes.push(index);
         });
       }
@@ -690,7 +719,7 @@ export const ReleaseTimeline: React.FC = () => {
         // 避免卡片把「未裁剪」误判成「被过滤后仍显示全部」
         matchedLinks: !hasFilters
           ? allLinks
-          : orderedMatchedIndexes.map(index => allLinks[index]).filter(Boolean),
+          : orderedMatchedIndexes.map((index) => allLinks[index]).filter(Boolean),
         matchesFilters,
       };
     });
@@ -716,12 +745,13 @@ export const ReleaseTimeline: React.FC = () => {
     // 搜索过滤
     if (searchQuery.trim()) {
       const query = searchQuery.toLowerCase();
-      filtered = filtered.filter(({ release }) =>
-        release.repository.name.toLowerCase().includes(query) ||
-        release.repository.full_name.toLowerCase().includes(query) ||
-        release.tag_name.toLowerCase().includes(query) ||
-        (release.name || '').toLowerCase().includes(query) ||
-        (release.body || '').toLowerCase().includes(query)
+      filtered = filtered.filter(
+        ({ release }) =>
+          release.repository.name.toLowerCase().includes(query) ||
+          release.repository.full_name.toLowerCase().includes(query) ||
+          release.tag_name.toLowerCase().includes(query) ||
+          (release.name || '').toLowerCase().includes(query) ||
+          (release.body || '').toLowerCase().includes(query),
       );
       isCloned = true;
     }
@@ -749,7 +779,7 @@ export const ReleaseTimeline: React.FC = () => {
   const latestModeReleases = useMemo(() => {
     if (releaseLatestMode !== 'latest') return preUnreadFilteredReleases;
 
-    const repoMap = new Map<number, typeof preUnreadFilteredReleases[0]>();
+    const repoMap = new Map<number, (typeof preUnreadFilteredReleases)[0]>();
     for (const item of preUnreadFilteredReleases) {
       const repoId = item.release.repository.id;
       const existing = repoMap.get(repoId);
@@ -777,19 +807,22 @@ export const ReleaseTimeline: React.FC = () => {
   }, [latestModeReleases, releaseShowMode, snapshotVersion]);
 
   const unreadCount = useMemo(() => {
-    return subscribedReleases.filter(r => !readReleases.has(r.id)).length;
+    return subscribedReleases.filter((r) => !readReleases.has(r.id)).length;
   }, [subscribedReleases, readReleases]);
 
   // 按仓库分组的 Release 数据（仅仓库视图需要）
   const repositoryGroups = useMemo(() => {
     if (viewMode === 'timeline') return [];
 
-    const groups = new Map<number, {
-      repository: Release['repository'];
-      releases: typeof filteredReleases;
-      latestRelease: Release;
-      latestPublishedTimestamp: number;
-    }>();
+    const groups = new Map<
+      number,
+      {
+        repository: Release['repository'];
+        releases: typeof filteredReleases;
+        latestRelease: Release;
+        latestPublishedTimestamp: number;
+      }
+    >();
 
     filteredReleases.forEach(({ release, displayLinks, allLinks, assetBadges }) => {
       const repoId = release.repository.id;
@@ -814,7 +847,7 @@ export const ReleaseTimeline: React.FC = () => {
     // 仓库容器的更新时间应覆盖所有可见 Release 的发布时间和资产更新时间。
     // latestRelease 仍用于展示“最新版本”标签，避免改变版本标签的语义。
     return Array.from(groups.values())
-      .map(group => {
+      .map((group) => {
         const latestUpdatedRelease = latestEffectiveRelease(
           group.releases.map(({ release }) => release),
         );
@@ -826,27 +859,31 @@ export const ReleaseTimeline: React.FC = () => {
           releases: group.releases,
           latestRelease: group.latestRelease,
           latestUpdatedRelease,
-          latestEffectiveTimestamp: Number.isNaN(rawEffectiveTimestamp) ? -Infinity : rawEffectiveTimestamp,
+          latestEffectiveTimestamp: Number.isNaN(rawEffectiveTimestamp)
+            ? -Infinity
+            : rawEffectiveTimestamp,
         };
       })
       .sort((a, b) => b.latestEffectiveTimestamp - a.latestEffectiveTimestamp);
   }, [filteredReleases, viewMode]);
 
   // 根据视图模式计算分页
-  const totalPages = viewMode === 'timeline'
-    ? Math.ceil(filteredReleases.length / itemsPerPage)
-    : Math.ceil(repositoryGroups.length / itemsPerPage);
-  const visibleResultCount = viewMode === 'timeline'
-    ? filteredReleases.length
-    : repositoryGroups.length;
+  const totalPages =
+    viewMode === 'timeline'
+      ? Math.ceil(filteredReleases.length / itemsPerPage)
+      : Math.ceil(repositoryGroups.length / itemsPerPage);
+  const visibleResultCount =
+    viewMode === 'timeline' ? filteredReleases.length : repositoryGroups.length;
   const clampedPage = Math.max(1, Math.min(currentPage, totalPages || 1));
   const startIndex = (clampedPage - 1) * itemsPerPage;
   const paginatedReleases = useMemo(
-    () => (viewMode === 'timeline' ? filteredReleases.slice(startIndex, startIndex + itemsPerPage) : []),
+    () =>
+      viewMode === 'timeline' ? filteredReleases.slice(startIndex, startIndex + itemsPerPage) : [],
     [viewMode, filteredReleases, startIndex, itemsPerPage],
   );
   const paginatedRepositoryGroups = useMemo(
-    () => (viewMode === 'timeline' ? [] : repositoryGroups.slice(startIndex, startIndex + itemsPerPage)),
+    () =>
+      viewMode === 'timeline' ? [] : repositoryGroups.slice(startIndex, startIndex + itemsPerPage),
     [viewMode, repositoryGroups, startIndex, itemsPerPage],
   );
 
@@ -857,8 +894,6 @@ export const ReleaseTimeline: React.FC = () => {
       setCurrentPage(Math.min(Math.max(currentPage, 1), maxPage));
     }
   }, [totalPages, currentPage]);
-
-
 
   const isMobile = useIsMobile();
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
@@ -916,9 +951,12 @@ export const ReleaseTimeline: React.FC = () => {
 
   const t = useT('releases');
 
-  const isReleaseUnread = useCallback((releaseId: number) => {
-    return !readReleases.has(releaseId);
-  }, [readReleases]);
+  const isReleaseUnread = useCallback(
+    (releaseId: number) => {
+      return !readReleases.has(releaseId);
+    },
+    [readReleases],
+  );
 
   const getTruncatedBody = useCallback((body: string, maxLength = 300) => {
     if (body.length <= maxLength) return body;
@@ -942,14 +980,16 @@ export const ReleaseTimeline: React.FC = () => {
       }
 
       const beforeCut = body.substring(0, cutPoint);
-      const openBrackets = (beforeCut.match(/\[/g) || []).length - (beforeCut.match(/\]/g) || []).length;
-      const openParens = (beforeCut.match(/\(/g) || []).length - (beforeCut.match(/\)/g) || []).length;
+      const openBrackets =
+        (beforeCut.match(/\[/g) || []).length - (beforeCut.match(/\]/g) || []).length;
+      const openParens =
+        (beforeCut.match(/\(/g) || []).length - (beforeCut.match(/\)/g) || []).length;
       const openBackticks = (beforeCut.match(/`/g) || []).length;
 
       if (openBrackets > 0 || openParens > 0) {
         const lastOpenBracket = beforeCut.lastIndexOf('[');
         const lastOpenParen = beforeCut.lastIndexOf('(');
-        const validIndices = [lastOpenBracket, lastOpenParen].filter(i => i >= 0);
+        const validIndices = [lastOpenBracket, lastOpenParen].filter((i) => i >= 0);
         if (validIndices.length > 0) {
           const minIndex = Math.min(...validIndices);
           if (minIndex > maxLength * 0.5) {
@@ -988,7 +1028,13 @@ export const ReleaseTimeline: React.FC = () => {
       });
     });
     return map;
-  }, [viewMode, paginatedReleases, paginatedRepositoryGroups, expandedRepositories, getTruncatedBody]);
+  }, [
+    viewMode,
+    paginatedReleases,
+    paginatedRepositoryGroups,
+    expandedRepositories,
+    getTruncatedBody,
+  ]);
 
   const releaseHeaderActions = (
     <div className="app-release-header-actions">
@@ -1025,7 +1071,9 @@ export const ReleaseTimeline: React.FC = () => {
             className="gap-1.5"
           >
             <RefreshCw className={`size-3.5 ${releaseIsRefreshing ? 'animate-spin' : ''}`} />
-            <span>{releaseIsRefreshing ? t('releaseTimeline.refreshing') : t('releaseTimeline.refresh')}</span>
+            <span>
+              {releaseIsRefreshing ? t('releaseTimeline.refreshing') : t('releaseTimeline.refresh')}
+            </span>
           </Button>
           {releaseIsRefreshing && (
             <Button
@@ -1090,7 +1138,9 @@ export const ReleaseTimeline: React.FC = () => {
           <span className="truncate">{t('releaseTimeline.release-timeline')}</span>
           {subscribedReleases.length > 0 && (
             <>
-              <span className="shrink-0 text-label-sm font-normal text-tertiary" aria-hidden="true">·</span>
+              <span className="shrink-0 text-label-sm font-normal text-tertiary" aria-hidden="true">
+                ·
+              </span>
               <span className="shrink-0 text-label-sm font-normal text-tertiary tabular-nums">
                 {visibleResultCount}
               </span>
@@ -1129,7 +1179,10 @@ export const ReleaseTimeline: React.FC = () => {
           </Button>
 
           <div className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-tertiary" aria-hidden="true" />
+            <Search
+              className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-tertiary"
+              aria-hidden="true"
+            />
             <Input
               ref={searchInputRef}
               type="text"
@@ -1190,7 +1243,11 @@ export const ReleaseTimeline: React.FC = () => {
                 className="h-9 min-h-9 gap-1.5 px-3"
               >
                 <RefreshCw className={`size-3.5 ${releaseIsRefreshing ? 'animate-spin' : ''}`} />
-                <span>{releaseIsRefreshing ? t('releaseTimeline.refreshing') : t('releaseTimeline.refresh')}</span>
+                <span>
+                  {releaseIsRefreshing
+                    ? t('releaseTimeline.refreshing')
+                    : t('releaseTimeline.refresh')}
+                </span>
               </Button>
             )}
 
@@ -1217,7 +1274,9 @@ export const ReleaseTimeline: React.FC = () => {
                 </DropdownMenuCheckboxItem>
                 <DropdownMenuItem
                   disabled={isMarkingAllRead || unreadCount === 0}
-                  onSelect={() => { void handleMarkAllRead(); }}
+                  onSelect={() => {
+                    void handleMarkAllRead();
+                  }}
                 >
                   <CircleCheckBig className="size-4" aria-hidden="true" />
                   <span>{t('releaseTimeline.mark-all-read')}</span>
@@ -1245,206 +1304,222 @@ export const ReleaseTimeline: React.FC = () => {
   );
 
   const releaseSidebarBody = (
-      <ContextSidebarBody className={isMobile ? 'flex-1' : undefined}>
-        <section className="app-side-section" aria-label={t('releaseTimeline.inbox-section')}>
-          <p className="app-section-label app-side-group-label">
-            {t('releaseTimeline.inbox-section')}
-          </p>
-          <div className="app-side-list">
+    <ContextSidebarBody className={isMobile ? 'flex-1' : undefined}>
+      <section className="app-side-section" aria-label={t('releaseTimeline.inbox-section')}>
+        <p className="app-section-label app-side-group-label">
+          {t('releaseTimeline.inbox-section')}
+        </p>
+        <div className="app-side-list">
+          <Button
+            variant="ghost"
+            onClick={() => handleShowModeChange('all')}
+            disabled={activeReleaseRepoCount === 0}
+            aria-pressed={releaseShowMode === 'all'}
+            className="app-side-item justify-between"
+          >
+            <span className="app-side-item-label">
+              <Inbox className="h-4 w-4" />
+              <span>{t('releaseTimeline.all-releases')}</span>
+            </span>
+            <span className="app-side-count">{subscribedReleases.length}</span>
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={() => handleShowModeChange('unread')}
+            disabled={activeReleaseRepoCount === 0}
+            aria-pressed={releaseShowMode === 'unread'}
+            className="app-side-item justify-between"
+          >
+            <span className="app-side-item-label">
+              <Mail className="h-4 w-4" />
+              <span>{t('releaseTimeline.unread-filter')}</span>
+            </span>
+            <span className="app-side-count">{unreadCount}</span>
+          </Button>
+        </div>
+      </section>
+
+      <section className="app-side-section" aria-label={t('releaseTimeline.version-range')}>
+        <p className="app-section-label app-side-group-label">
+          {t('releaseTimeline.version-range')}
+        </p>
+        <div className="app-side-list">
+          <Button
+            variant="ghost"
+            onClick={() => handleLatestModeChange('all')}
+            disabled={activeReleaseRepoCount === 0}
+            aria-pressed={releaseLatestMode === 'all'}
+            className="app-side-item justify-between"
+          >
+            <span className="app-side-item-label">
+              <Package className="h-4 w-4" />
+              <span>{t('releaseTimeline.show-all-versions')}</span>
+            </span>
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={() => handleLatestModeChange('latest')}
+            disabled={activeReleaseRepoCount === 0}
+            aria-pressed={releaseLatestMode === 'latest'}
+            className="app-side-item justify-between"
+          >
+            <span className="app-side-item-label">
+              <BadgeCheck className="h-4 w-4" />
+              <span>{t('releaseTimeline.latest-version-only')}</span>
+            </span>
+            <span className="app-side-count">{latestOnlyRepoCount}</span>
+          </Button>
+        </div>
+      </section>
+
+      <section
+        className="app-side-section app-release-asset-filters"
+        aria-label={t('app:assetFilterManager.filters')}
+      >
+        {isViewActive && (
+          <AssetFilterManager
+            selectedFilters={selectedFilters}
+            onFilterToggle={handleFilterToggle}
+            onClearFilters={handleClearFilters}
+            currentSystemFilter={currentSystemFilter}
+          />
+        )}
+      </section>
+
+      <section className="app-side-section" aria-label={t('releaseTimeline.sources')}>
+        <div className="app-collection-row">
+          <p className="app-section-label">{t('releaseTimeline.sources')}</p>
+          <div className="flex items-center gap-1">
             <Button
+              type="button"
+              onClick={() => {
+                if (isSourceSearchOpen) {
+                  setIsSourceSearchOpen(false);
+                  setSourceSearchQuery('');
+                } else {
+                  shouldFocusSourceSearchRef.current = true;
+                  setIsSourceSearchOpen(true);
+                  if (!releaseSourcesExpanded) {
+                    setReleaseSourcesExpanded(true);
+                  }
+                }
+              }}
               variant="ghost"
-              onClick={() => handleShowModeChange('all')}
-              disabled={activeReleaseRepoCount === 0}
-              aria-pressed={releaseShowMode === 'all'}
-              className="app-side-item justify-between"
+              size="icon"
+              className="linear-icon-button"
+              aria-pressed={isSourceSearchOpen}
+              title={t('releaseTimeline.search-sources')}
+              aria-label={t('releaseTimeline.search-sources')}
             >
-              <span className="app-side-item-label">
-                <Inbox className="h-4 w-4" />
-                <span>{t('releaseTimeline.all-releases')}</span>
-              </span>
-              <span className="app-side-count">{subscribedReleases.length}</span>
+              <Search className="h-4 w-4" />
             </Button>
             <Button
+              ref={sourceSettingsButtonRef}
+              onClick={() => {
+                if (isMobile) setMobileFiltersOpen(false);
+                setIsReleaseSourceSettingsOpen(true);
+              }}
               variant="ghost"
-              onClick={() => handleShowModeChange('unread')}
-              disabled={activeReleaseRepoCount === 0}
-              aria-pressed={releaseShowMode === 'unread'}
-              className="app-side-item justify-between"
+              size="icon"
+              className="linear-icon-button"
+              title={t('releaseTimeline.release-source-settings')}
+              aria-label={t('releaseTimeline.release-source-settings')}
             >
-              <span className="app-side-item-label">
-                <Mail className="h-4 w-4" />
-                <span>{t('releaseTimeline.unread-filter')}</span>
-              </span>
-              <span className="app-side-count">{unreadCount}</span>
+              <SlidersHorizontal className="h-4 w-4" />
+            </Button>
+            <Button
+              onClick={() => setReleaseSourcesExpanded((expanded) => !expanded)}
+              variant="ghost"
+              size="icon"
+              className="linear-icon-button"
+              title={
+                releaseSourcesExpanded
+                  ? t('releaseTimeline.collapse-sources')
+                  : t('releaseTimeline.expand-sources')
+              }
+              aria-label={
+                releaseSourcesExpanded
+                  ? t('releaseTimeline.collapse-sources')
+                  : t('releaseTimeline.expand-sources')
+              }
+              aria-expanded={releaseSourcesExpanded}
+              aria-controls="release-source-list"
+            >
+              <ChevronDown
+                className={`h-4 w-4 transition-transform ${releaseSourcesExpanded ? '' : '-rotate-90'}`}
+              />
             </Button>
           </div>
-        </section>
-
-        <section className="app-side-section" aria-label={t('releaseTimeline.version-range')}>
-          <p className="app-section-label app-side-group-label">
-            {t('releaseTimeline.version-range')}
-          </p>
-          <div className="app-side-list">
-            <Button
-              variant="ghost"
-              onClick={() => handleLatestModeChange('all')}
-              disabled={activeReleaseRepoCount === 0}
-              aria-pressed={releaseLatestMode === 'all'}
-              className="app-side-item justify-between"
-            >
-              <span className="app-side-item-label">
-                <Package className="h-4 w-4" />
-                <span>{t('releaseTimeline.show-all-versions')}</span>
-              </span>
-            </Button>
-            <Button
-              variant="ghost"
-              onClick={() => handleLatestModeChange('latest')}
-              disabled={activeReleaseRepoCount === 0}
-              aria-pressed={releaseLatestMode === 'latest'}
-              className="app-side-item justify-between"
-            >
-              <span className="app-side-item-label">
-                <BadgeCheck className="h-4 w-4" />
-                <span>{t('releaseTimeline.latest-version-only')}</span>
-              </span>
-              <span className="app-side-count">{latestOnlyRepoCount}</span>
-            </Button>
-          </div>
-        </section>
-
-        <section className="app-side-section app-release-asset-filters" aria-label={t('app:assetFilterManager.filters')}>
-          {isViewActive && (
-            <AssetFilterManager
-              selectedFilters={selectedFilters}
-              onFilterToggle={handleFilterToggle}
-              onClearFilters={handleClearFilters}
-              currentSystemFilter={currentSystemFilter}
+        </div>
+        {isSourceSearchOpen && releaseSourcesExpanded && (
+          <div className="relative mb-1">
+            <Search
+              className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-tertiary"
+              aria-hidden="true"
             />
-          )}
-        </section>
-
-        <section className="app-side-section" aria-label={t('releaseTimeline.sources')}>
-          <div className="app-collection-row">
-            <p className="app-section-label">{t('releaseTimeline.sources')}</p>
-            <div className="flex items-center gap-1">
+            <Input
+              ref={sourceSearchInputRef}
+              type="text"
+              value={sourceSearchQuery}
+              onChange={(e) => setSourceSearchQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  e.preventDefault();
+                  setIsSourceSearchOpen(false);
+                  setSourceSearchQuery('');
+                }
+              }}
+              placeholder={t('releaseTimeline.search-source-repositories')}
+              aria-label={t('releaseTimeline.search-source-repositories')}
+              className="h-control w-full pl-7 pr-7 text-label-sm"
+            />
+            {sourceSearchQuery && (
               <Button
                 type="button"
+                variant="ghost"
+                size="icon-sm"
                 onClick={() => {
-                  if (isSourceSearchOpen) {
-                    setIsSourceSearchOpen(false);
-                    setSourceSearchQuery('');
-                  } else {
-                    shouldFocusSourceSearchRef.current = true;
-                    setIsSourceSearchOpen(true);
-                    if (!releaseSourcesExpanded) {
-                      setReleaseSourcesExpanded(true);
-                    }
-                  }
+                  setSourceSearchQuery('');
+                  sourceSearchInputRef.current?.focus();
                 }}
-                variant="ghost"
-                size="icon"
-                className="linear-icon-button"
-                aria-pressed={isSourceSearchOpen}
-                title={t('releaseTimeline.search-sources')}
-                aria-label={t('releaseTimeline.search-sources')}
+                aria-label={t('releaseTimeline.clear-search')}
+                title={t('releaseTimeline.clear-search')}
+                className="absolute right-0.5 top-1/2 -translate-y-1/2 text-tertiary hover:text-foreground"
               >
-                <Search className="h-4 w-4" />
+                <X className="size-3.5" aria-hidden="true" />
               </Button>
-              <Button
-                ref={sourceSettingsButtonRef}
-                onClick={() => {
-                  if (isMobile) setMobileFiltersOpen(false);
-                  setIsReleaseSourceSettingsOpen(true);
-                }}
-                variant="ghost"
-                size="icon"
-                className="linear-icon-button"
-                title={t('releaseTimeline.release-source-settings')}
-                aria-label={t('releaseTimeline.release-source-settings')}
-              >
-                <SlidersHorizontal className="h-4 w-4" />
-              </Button>
-              <Button
-                onClick={() => setReleaseSourcesExpanded((expanded) => !expanded)}
-                variant="ghost"
-                size="icon"
-                className="linear-icon-button"
-                title={releaseSourcesExpanded
-                  ? t('releaseTimeline.collapse-sources')
-                  : t('releaseTimeline.expand-sources')}
-                aria-label={releaseSourcesExpanded
-                  ? t('releaseTimeline.collapse-sources')
-                  : t('releaseTimeline.expand-sources')}
-                aria-expanded={releaseSourcesExpanded}
-                aria-controls="release-source-list"
-              >
-                <ChevronDown className={`h-4 w-4 transition-transform ${releaseSourcesExpanded ? '' : '-rotate-90'}`} />
-              </Button>
-            </div>
+            )}
           </div>
-          {isSourceSearchOpen && releaseSourcesExpanded && (
-            <div className="relative mb-1">
-              <Search
-                className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-tertiary"
-                aria-hidden="true"
-              />
-              <Input
-                ref={sourceSearchInputRef}
-                type="text"
-                value={sourceSearchQuery}
-                onChange={(e) => setSourceSearchQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape') {
-                    e.preventDefault();
-                    setIsSourceSearchOpen(false);
-                    setSourceSearchQuery('');
-                  }
-                }}
-                placeholder={t('releaseTimeline.search-source-repositories')}
-                aria-label={t('releaseTimeline.search-source-repositories')}
-                className="h-control w-full pl-7 pr-7 text-label-sm"
-              />
-              {sourceSearchQuery && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={() => {
-                    setSourceSearchQuery('');
-                    sourceSearchInputRef.current?.focus();
-                  }}
-                  aria-label={t('releaseTimeline.clear-search')}
-                  title={t('releaseTimeline.clear-search')}
-                  className="absolute right-0.5 top-1/2 -translate-y-1/2 text-tertiary hover:text-foreground"
-                >
-                  <X className="size-3.5" aria-hidden="true" />
-                </Button>
-              )}
-            </div>
-          )}
-          {releaseSourcesExpanded && (
-            <div id="release-source-list" className="app-side-list">
-              {resolvedReleaseSources.entries.length === 0 ? (
-                <p className="app-side-empty">{t('releaseTimeline.sources-2')}</p>
-              ) : filteredReleaseSourceEntries.length === 0 ? (
-                <p className="app-side-empty">{t('releaseTimeline.no-matching-source-repositories')}</p>
-              ) : filteredReleaseSourceEntries.map((entry) => {
+        )}
+        {releaseSourcesExpanded && (
+          <div id="release-source-list" className="app-side-list">
+            {resolvedReleaseSources.entries.length === 0 ? (
+              <p className="app-side-empty">{t('releaseTimeline.sources-2')}</p>
+            ) : filteredReleaseSourceEntries.length === 0 ? (
+              <p className="app-side-empty">
+                {t('releaseTimeline.no-matching-source-repositories')}
+              </p>
+            ) : (
+              filteredReleaseSourceEntries.map((entry) => {
                 const repoName = entry.repository.full_name;
                 const count = releaseCountByRepoName.get(normalizeRepoKey(repoName)) ?? 0;
                 const sourceLabels = formatReleaseSourceLabels(entry.sources, language);
                 const sourceTitle = sourceLabels ? `${repoName} · ${sourceLabels}` : repoName;
-                const isSelected = !!releaseSourceRepoFilter
-                  && normalizeRepoKey(releaseSourceRepoFilter) === normalizeRepoKey(repoName);
+                const isSelected =
+                  !!releaseSourceRepoFilter &&
+                  normalizeRepoKey(releaseSourceRepoFilter) === normalizeRepoKey(repoName);
                 return (
-                  <div key={repoName} className="app-side-source-row relative flex w-full items-center">
+                  <div
+                    key={repoName}
+                    className="app-side-source-row relative flex w-full items-center"
+                  >
                     <Button
                       variant="ghost"
                       onClick={() => {
                         setReleaseSourceRepoFilter((current) =>
                           current && normalizeRepoKey(current) === normalizeRepoKey(repoName)
                             ? null
-                            : repoName
+                            : repoName,
                         );
                         setCurrentPage(1);
                         if (isMobile) setMobileFiltersOpen(false);
@@ -1455,7 +1530,10 @@ export const ReleaseTimeline: React.FC = () => {
                       aria-label={sourceTitle}
                     >
                       <span className="app-side-item-label min-w-0 flex-1">
-                        <span className="app-side-source-icons inline-flex shrink-0 items-center gap-0.5" aria-hidden="true">
+                        <span
+                          className="app-side-source-icons inline-flex shrink-0 items-center gap-0.5"
+                          aria-hidden="true"
+                        >
                           {entry.sources.map((sourceId) => {
                             const SourceIcon = RELEASE_SOURCE_ICON_MAP[sourceId];
                             return <SourceIcon key={sourceId} className="h-3.5 w-3.5 shrink-0" />;
@@ -1482,24 +1560,25 @@ export const ReleaseTimeline: React.FC = () => {
                     </Button>
                   </div>
                 );
-              })}
-            </div>
-          )}
-        </section>
-      </ContextSidebarBody>
+              })
+            )}
+          </div>
+        )}
+      </section>
+    </ContextSidebarBody>
   );
 
   const releaseSidebarFoot = (
-      <div className="context-sidebar-foot">
-        <div className="app-side-foot-status">
-          <span className="app-status-dot" aria-hidden="true" />
-          <span>{t('releaseTimeline.release')}</span>
-        </div>
-        <div className="app-side-foot-meta">
-          <span>{t('releaseTimeline.release-count', { count: subscribedReleases.length })}</span>
-          {lastRefreshTime && <CircleCheck className="h-3.5 w-3.5" aria-hidden="true" />}
-        </div>
+    <div className="context-sidebar-foot">
+      <div className="app-side-foot-status">
+        <span className="app-status-dot" aria-hidden="true" />
+        <span>{t('releaseTimeline.release')}</span>
       </div>
+      <div className="app-side-foot-meta">
+        <span>{t('releaseTimeline.release-count', { count: subscribedReleases.length })}</span>
+        {lastRefreshTime && <CircleCheck className="h-3.5 w-3.5" aria-hidden="true" />}
+      </div>
+    </div>
   );
 
   const releaseContextSidebar = isMobile ? (
@@ -1530,9 +1609,7 @@ export const ReleaseTimeline: React.FC = () => {
       <div className="context-sidebar-head">
         <div>
           <p className="app-side-eyebrow">{t('releaseTimeline.inbox-label')}</p>
-          <h3 className="app-side-title">
-            {t('releaseTimeline.filters')}
-          </h3>
+          <h3 className="app-side-title">{t('releaseTimeline.filters')}</h3>
         </div>
       </div>
       {releaseSidebarBody}
@@ -1558,7 +1635,9 @@ export const ReleaseTimeline: React.FC = () => {
             trigger.focus();
             return;
           }
-          const fallbackSourceButton = document.querySelector<HTMLElement>('#release-source-list .app-side-item');
+          const fallbackSourceButton = document.querySelector<HTMLElement>(
+            '#release-source-list .app-side-item',
+          );
           if (fallbackSourceButton?.isConnected) {
             fallbackSourceButton.focus();
             return;
@@ -1579,69 +1658,80 @@ export const ReleaseTimeline: React.FC = () => {
       <>
         <div className="route-workspace">
           {releaseContextSidebar}
-          <div className={`workspace-content app-workspace-content ${isMobile ? 'gap-0! p-0!' : ''}`}>
-            {isMobile ? mobileReleaseStickyHeader : (
+          <div
+            className={`workspace-content app-workspace-content ${isMobile ? 'gap-0! p-0!' : ''}`}
+          >
+            {isMobile ? (
+              mobileReleaseStickyHeader
+            ) : (
               <>
                 <WorkspacePageHeader
                   eyebrow={t('releaseTimeline.inbox-label')}
                   section={t('app:header.menu-releases')}
                   title={t('releaseTimeline.release-timeline')}
-                  description={t('releaseTimeline.latest-releases-from-your-activereleaserepocount', {
-                    activeReleaseRepoCount: subscribedRepoCount,
-                  })}
+                  description={t(
+                    'releaseTimeline.latest-releases-from-your-activereleaserepocount',
+                    {
+                      activeReleaseRepoCount: subscribedRepoCount,
+                    },
+                  )}
                   actions={releaseHeaderActions}
                 />
                 {releaseToolbar}
               </>
             )}
             <div className={isMobile ? 'px-3 pt-2.5 pb-4' : undefined}>
-            {releaseIsRefreshing ? (
-              <TimelineCardSkeletonList label={t('releaseTimeline.refreshing')} />
-            ) : (
-            <div className="ui-empty-state app-empty-state border-0 bg-paper shadow-elev-0">
-              <Package className="size-10 stroke-[1.5] text-tertiary" aria-hidden="true" />
-              <div className="app-empty-copy">
-                <h3 className="app-empty-title">
-                  {subscribedRepoCount === 0 ? t('releaseTimeline.no-release-subscriptions') : t('releaseTimeline.no-recent-releases')}
-                </h3>
-                <p className="app-empty-description">
-                  {subscribedRepoCount === 0
-                    ? t('releaseTimeline.subscribe-to-repository-releases-from-the-reposi')
-                    : t('releaseTimeline.you-re-subscribed-to-subscribedrepocount-reposit', { subscribedRepoCount: subscribedRepoCount })}
-                </p>
-              </div>
-
-              {subscribedRepoCount === 0 && (
-                <>
-                  <div className="mt-2 flex flex-wrap items-center justify-center gap-2.5">
-                    <Button
-                      type="button"
-                      variant="primary"
-                      size="lg"
-                      onClick={() => setCurrentView('repositories')}
-                      className="gap-1.5"
-                    >
-                      <FolderGit2 className="size-3.5" aria-hidden="true" />
-                      {t('releaseTimeline.go-to-repositories')}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="lg"
-                      onClick={() => setIsReleaseSourceSettingsOpen(true)}
-                      className="gap-1.5"
-                    >
-                      <SlidersHorizontal className="size-3.5" aria-hidden="true" />
-                      {t('releaseTimeline.configure-release-sources')}
-                    </Button>
+              {releaseIsRefreshing ? (
+                <TimelineCardSkeletonList label={t('releaseTimeline.refreshing')} />
+              ) : (
+                <div className="ui-empty-state app-empty-state border-0 bg-paper shadow-elev-0">
+                  <Package className="size-10 stroke-[1.5] text-tertiary" aria-hidden="true" />
+                  <div className="app-empty-copy">
+                    <h3 className="app-empty-title">
+                      {subscribedRepoCount === 0
+                        ? t('releaseTimeline.no-release-subscriptions')
+                        : t('releaseTimeline.no-recent-releases')}
+                    </h3>
+                    <p className="app-empty-description">
+                      {subscribedRepoCount === 0
+                        ? t('releaseTimeline.subscribe-to-repository-releases-from-the-reposi')
+                        : t('releaseTimeline.you-re-subscribed-to-subscribedrepocount-reposit', {
+                            subscribedRepoCount: subscribedRepoCount,
+                          })}
+                    </p>
                   </div>
-                  <p className="app-empty-note">
-                    {t('releaseTimeline.you-can-also-use-watch-repository-sync-or-a-cust')}
-                  </p>
-                </>
+
+                  {subscribedRepoCount === 0 && (
+                    <>
+                      <div className="mt-2 flex flex-wrap items-center justify-center gap-2.5">
+                        <Button
+                          type="button"
+                          variant="primary"
+                          size="lg"
+                          onClick={() => setCurrentView('repositories')}
+                          className="gap-1.5"
+                        >
+                          <FolderGit2 className="size-3.5" aria-hidden="true" />
+                          {t('releaseTimeline.go-to-repositories')}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="lg"
+                          onClick={() => setIsReleaseSourceSettingsOpen(true)}
+                          className="gap-1.5"
+                        >
+                          <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+                          {t('releaseTimeline.configure-release-sources')}
+                        </Button>
+                      </div>
+                      <p className="app-empty-note">
+                        {t('releaseTimeline.you-can-also-use-watch-repository-sync-or-a-cust')}
+                      </p>
+                    </>
+                  )}
+                </div>
               )}
-            </div>
-            )}
             </div>
           </div>
         </div>
@@ -1694,255 +1784,306 @@ export const ReleaseTimeline: React.FC = () => {
         <div className={`workspace-content app-workspace-content ${isMobile ? 'gap-0! p-0!' : ''}`}>
           {isMobile && mobileReleaseStickyHeader}
           <div className={isMobile ? 'w-full px-3 pt-2.5 pb-4' : 'w-full'}>
-      {/* Header */}
-      {!isMobile && (
-      <div className="mb-4">
-        <WorkspacePageHeader
-          eyebrow={t('releaseTimeline.inbox-label')}
-          section={t('app:header.menu-releases')}
-          title={t('releaseTimeline.release-timeline')}
-          description={t('releaseTimeline.latest-releases-from-your-activereleaserepocount', { activeReleaseRepoCount: activeReleaseRepoCount })}
-          actions={(
-            releaseHeaderActions
-          )}
-        />
-
-        {releaseToolbar}
-
-        {/* Results Info and Controls */}
-        <div className="flex flex-col gap-2 mb-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-            {visibleResultCount > 0 && (
-              <span className="text-label-sm text-tertiary tabular-nums">
-                {viewMode === 'timeline'
-                  ? releaseShowMode === 'unread'
-                    ? t('releaseTimeline.showing-v1-v2-of-v3-unread-total-v4', { v1: startIndex + 1, v2: Math.min(startIndex + itemsPerPage, filteredReleases.length), v3: filteredReleases.length, v4: preUnreadFilteredReleases.length })
-                    : t('releaseTimeline.showing-v1-v2-of-v3-releases', { v1: startIndex + 1, v2: Math.min(startIndex + itemsPerPage, filteredReleases.length), v3: filteredReleases.length })
-                  : releaseShowMode === 'unread'
-                    ? t('releaseTimeline.showing-v1-v2-of-v3-unread-repos-total-v4', { v1: startIndex + 1, v2: Math.min(startIndex + itemsPerPage, repositoryGroups.length), v3: repositoryGroups.length, v4: preUnreadFilteredReleases.length })
-                    : t('releaseTimeline.showing-v1-v2-of-v3-repositories', { v1: startIndex + 1, v2: Math.min(startIndex + itemsPerPage, repositoryGroups.length), v3: repositoryGroups.length })
-                }
-              </span>
-            )}
-            {releaseShowMode === 'all' && unreadCount > 0 && (
-              <span className="text-label-sm text-accent-text tabular-nums">
-                ({unreadCount} {t('releaseTimeline.unread')})
-              </span>
-            )}
-            {(searchQuery || releaseSourceRepoFilter || selectedFilters.length > 0) && (
-              <span className="text-label-sm text-accent-text">
-                ({t('releaseTimeline.filtered')})
-              </span>
-            )}
-            {releaseLatestMode === 'latest' && (
-              <span className="text-label-sm text-accent-text">
-                ({t('releaseTimeline.latest-only')})
-              </span>
-            )}
-          </div>
-
-          <div className="flex w-full flex-wrap items-center justify-start gap-2 lg:w-auto lg:justify-end">
-            {/* Items per page selector */}
-            <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
-              <span className="whitespace-nowrap text-label-sm text-tertiary">{t('releaseTimeline.per-page')}</span>
-              <Select value={String(itemsPerPage)} onValueChange={(value) => { setItemsPerPage(Number(value)); setCurrentPage(1); }}>
-                <SelectTrigger aria-label={t('releaseTimeline.items-per-page')} className="h-control w-20 shrink-0 px-2.5 text-label tabular-nums"><SelectValue /></SelectTrigger>
-                <SelectContent><SelectItem value="20">20</SelectItem><SelectItem value="50">50</SelectItem><SelectItem value="100">100</SelectItem><SelectItem value="200">200</SelectItem></SelectContent>
-              </Select>
-            </div>
-
-            {/* Mark All Read button */}
-            <Button
-              variant="outline"
-              onClick={handleMarkAllRead}
-              disabled={isMarkingAllRead || unreadCount === 0}
-              className="shrink-0 gap-1.5"
-              title={t('releaseTimeline.mark-all-as-read')}
-            >
-              {isMarkingAllRead ? <RefreshCw className="size-3.5 animate-spin" /> : <CircleCheckBig className="size-3.5" />}
-              <span>{t('releaseTimeline.mark-all-read')}</span>
-            </Button>
-            <Select
-              value={viewMode}
-              onValueChange={(value) => {
-                if (value === 'timeline' || value === 'repository') {
-                  setReleaseViewMode(value);
-                  setCurrentPage(1);
-                }
-              }}
-            >
-              <SelectTrigger
-                aria-label={t('releaseTimeline.view-mode')}
-                className="app-release-view-select h-control"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="timeline">{t('releaseTimeline.timeline-view')}</SelectItem>
-                <SelectItem value="repository">{t('releaseTimeline.repository-view')}</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-      </div>
-      )}
-
-       {/* Releases List */}
-       <div className="app-flat-list app-release-list">
-         {visibleResultCount === 0 && releaseIsRefreshing ? (
-           <TimelineCardSkeletonList label={t('releaseTimeline.refreshing')} />
-         ) : visibleResultCount === 0 ? (
-           <div className="ui-empty-state app-empty-state border-0">
-            <Package className="size-10 stroke-[1.5] text-tertiary" aria-hidden="true" />
-            <div className="app-empty-copy">
-              <h3 className="app-empty-title">
-                {releaseShowMode === 'unread' && unreadCount === 0
-                  ? t('releaseTimeline.no-unread-releases')
-                  : t('releaseTimeline.no-matching-results')}
-              </h3>
-              <p className="app-empty-description">
-                {releaseShowMode === 'unread' && unreadCount === 0
-                  ? t('releaseTimeline.all-releases-have-been-marked-as-read')
-                  : deviceEmptyState
-                    ? t('releaseTimeline.no-assets-for-device', { device: currentSystemFilter.label })
-                    : effectiveFilterIds.length > 0
-                    ? t('releaseTimeline.no-assets-match-the-current-filters-try-differen')
-                    : t('releaseTimeline.no-matching-releases-found')}
-              </p>
-            </div>
-            {releaseShowMode === 'unread' && (
-              <Button
-                variant="secondary"
-                onClick={() => handleShowModeChange('all')}
-                className="mt-2"
-              >
-                {t('releaseTimeline.show-all-2')}
-              </Button>
-            )}
-            {deviceEmptyState && releaseShowMode !== 'unread' && (
-              <Button
-                variant="secondary"
-                onClick={() => handleFilterToggle(BUILTIN_CURRENT_SYSTEM_FILTER_ID)}
-                className="mt-2"
-              >
-                {t('releaseTimeline.disable-current-system-filter')}
-              </Button>
-            )}
-            {effectiveFilterIds.length > 0 && !deviceEmptyState && releaseShowMode !== 'unread' && (
-              <Button
-                variant="secondary"
-                onClick={handleClearFilters}
-                className="mt-2"
-              >
-                {t('releaseTimeline.clear-filters')}
-              </Button>
-            )}
-          </div>
-        ) : viewMode === 'timeline' ? (
-          // 按日期排序视图
-          paginatedReleases.map(renderReleaseCard)
-        ) : (
-          // 仓库分类视图
-          paginatedRepositoryGroups.map(({ repository, releases, latestRelease, latestUpdatedRelease }) => {
-            const isExpanded = expandedRepositories.has(repository.id);
-            const hasUnread = releases.some(({ release }) => isReleaseUnread(release.id));
-            const latestEffectiveTime = latestUpdatedRelease
-              ? effectiveReleaseTime(latestUpdatedRelease)
-              : null;
-            // 仓库分组头部的“资产已更新”与资产行共用同一事实来源（updated_asset_ids），
-            // 只要组内任一 Release 存在未清除的资产级标识就展示，避免“头部有标识、
-            // 展开后无任何资产行带标识”的不一致。
-            const latestAssetsUpdated = releases.some(
-              ({ release }) => shouldShowAssetsUpdatedIndicator(release)
-            );
-
-            return (
-              <ReleaseArtifactActionsScope key={repository.id}>
-                <div className="ui-card overflow-hidden">
-                {/* Repository Header */}
-                <Button
-                  variant="ghost"
-                  onClick={() => toggleReleaseExpandedRepository(repository.id)}
-                  aria-expanded={isExpanded}
-                  aria-controls={`release-group-${repository.id}`}
-                  className="h-auto! w-full flex items-center justify-between rounded-none px-3.5 py-2.5 font-normal hover:bg-fill-hover"
-                >
-                  <span className="flex items-center gap-2.5 min-w-0">
-                    <span className="app-unread-marker-slot" aria-hidden="true">
-                      {hasUnread && <span className="app-unread-marker" />}
-                    </span>
-                    <span className="flex items-center justify-center size-7 bg-fill-hover rounded-sm shrink-0 text-secondary">
-                      <LayoutGrid className="size-3.5" />
-                    </span>
-                    <span className="text-left min-w-0">
-                      <span className="block font-semibold text-label-lg text-foreground truncate">
-                        {repository.name}
-                      </span>
-                      <span className="block text-label-sm text-tertiary font-mono truncate">
-                        {repository.full_name}
-                      </span>
-                    </span>
-                  </span>
-                  <span className="flex items-center gap-3 min-w-0 ml-2">
-                    <span className="text-right min-w-0 tabular-nums">
-                      <span className="hidden sm:block text-label-sm text-tertiary">
-                        {releases.length} {t('releaseTimeline.releases')}
-                      </span>
-                      {latestRelease && (
-                        <>
-                          <span className="block text-label-sm text-secondary truncate">
-                            {t('releaseTimeline.latest')} {latestRelease.tag_name}
-                          </span>
-                          {latestEffectiveTime && (
-                            <span className="flex items-center justify-end gap-1.5 text-label-sm text-tertiary whitespace-nowrap">
-                              {formatDistanceToNow(new Date(latestEffectiveTime), { addSuffix: true, locale: getDateFnsLocale(language) })}
-                              {latestAssetsUpdated && (
-                                <span className="rounded-xs bg-accent-tint px-1.5 py-px text-caption font-medium text-accent-text">
-                                  {t('releaseTimeline.assets-updated')}
-                                </span>
-                              )}
-                            </span>
-                          )}
-                        </>
-                      )}
-                    </span>
-                    <span className={`transform transition-transform duration-fast shrink-0 ${isExpanded ? 'rotate-180' : ''}`}>
-                      <ChevronDown className="size-4 text-tertiary" />
-                    </span>
-                  </span>
-                </Button>
-
-                {/* Repository Releases (Collapsible) */}
-                <div id={`release-group-${repository.id}`}>
-                  {isExpanded && (
-                    <div className="border-t border-subtle bg-sunken/60">
-                      <div className="p-2 space-y-2">
-                        {releases.map(renderReleaseCard)}
-                      </div>
-                    </div>
+            {/* Header */}
+            {!isMobile && (
+              <div className="mb-4">
+                <WorkspacePageHeader
+                  eyebrow={t('releaseTimeline.inbox-label')}
+                  section={t('app:header.menu-releases')}
+                  title={t('releaseTimeline.release-timeline')}
+                  description={t(
+                    'releaseTimeline.latest-releases-from-your-activereleaserepocount',
+                    { activeReleaseRepoCount: activeReleaseRepoCount },
                   )}
+                  actions={releaseHeaderActions}
+                />
+
+                {releaseToolbar}
+
+                {/* Results Info and Controls */}
+                <div className="flex flex-col gap-2 mb-3 lg:flex-row lg:items-center lg:justify-between">
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                    {visibleResultCount > 0 && (
+                      <span className="text-label-sm text-tertiary tabular-nums">
+                        {viewMode === 'timeline'
+                          ? releaseShowMode === 'unread'
+                            ? t('releaseTimeline.showing-v1-v2-of-v3-unread-total-v4', {
+                                v1: startIndex + 1,
+                                v2: Math.min(startIndex + itemsPerPage, filteredReleases.length),
+                                v3: filteredReleases.length,
+                                v4: preUnreadFilteredReleases.length,
+                              })
+                            : t('releaseTimeline.showing-v1-v2-of-v3-releases', {
+                                v1: startIndex + 1,
+                                v2: Math.min(startIndex + itemsPerPage, filteredReleases.length),
+                                v3: filteredReleases.length,
+                              })
+                          : releaseShowMode === 'unread'
+                            ? t('releaseTimeline.showing-v1-v2-of-v3-unread-repos-total-v4', {
+                                v1: startIndex + 1,
+                                v2: Math.min(startIndex + itemsPerPage, repositoryGroups.length),
+                                v3: repositoryGroups.length,
+                                v4: preUnreadFilteredReleases.length,
+                              })
+                            : t('releaseTimeline.showing-v1-v2-of-v3-repositories', {
+                                v1: startIndex + 1,
+                                v2: Math.min(startIndex + itemsPerPage, repositoryGroups.length),
+                                v3: repositoryGroups.length,
+                              })}
+                      </span>
+                    )}
+                    {releaseShowMode === 'all' && unreadCount > 0 && (
+                      <span className="text-label-sm text-accent-text tabular-nums">
+                        ({unreadCount} {t('releaseTimeline.unread')})
+                      </span>
+                    )}
+                    {(searchQuery || releaseSourceRepoFilter || selectedFilters.length > 0) && (
+                      <span className="text-label-sm text-accent-text">
+                        ({t('releaseTimeline.filtered')})
+                      </span>
+                    )}
+                    {releaseLatestMode === 'latest' && (
+                      <span className="text-label-sm text-accent-text">
+                        ({t('releaseTimeline.latest-only')})
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex w-full flex-wrap items-center justify-start gap-2 lg:w-auto lg:justify-end">
+                    {/* Items per page selector */}
+                    <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
+                      <span className="whitespace-nowrap text-label-sm text-tertiary">
+                        {t('releaseTimeline.per-page')}
+                      </span>
+                      <Select
+                        value={String(itemsPerPage)}
+                        onValueChange={(value) => {
+                          setItemsPerPage(Number(value));
+                          setCurrentPage(1);
+                        }}
+                      >
+                        <SelectTrigger
+                          aria-label={t('releaseTimeline.items-per-page')}
+                          className="h-control w-20 shrink-0 px-2.5 text-label tabular-nums"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="20">20</SelectItem>
+                          <SelectItem value="50">50</SelectItem>
+                          <SelectItem value="100">100</SelectItem>
+                          <SelectItem value="200">200</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    {/* Mark All Read button */}
+                    <Button
+                      variant="outline"
+                      onClick={handleMarkAllRead}
+                      disabled={isMarkingAllRead || unreadCount === 0}
+                      className="shrink-0 gap-1.5"
+                      title={t('releaseTimeline.mark-all-as-read')}
+                    >
+                      {isMarkingAllRead ? (
+                        <RefreshCw className="size-3.5 animate-spin" />
+                      ) : (
+                        <CircleCheckBig className="size-3.5" />
+                      )}
+                      <span>{t('releaseTimeline.mark-all-read')}</span>
+                    </Button>
+                    <Select
+                      value={viewMode}
+                      onValueChange={(value) => {
+                        if (value === 'timeline' || value === 'repository') {
+                          setReleaseViewMode(value);
+                          setCurrentPage(1);
+                        }
+                      }}
+                    >
+                      <SelectTrigger
+                        aria-label={t('releaseTimeline.view-mode')}
+                        className="app-release-view-select h-control"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="timeline">
+                          {t('releaseTimeline.timeline-view')}
+                        </SelectItem>
+                        <SelectItem value="repository">
+                          {t('releaseTimeline.repository-view')}
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
               </div>
-              </ReleaseArtifactActionsScope>
-            );
-          })
-        )}
-      </div>
+            )}
 
-      {/* Bottom Pagination */}
-      <PaginationBar
-        currentPage={clampedPage}
-        totalPages={totalPages}
-        onPageChange={setCurrentPage}
-        labels={{
-          first: t('releaseTimeline.first-page'),
-          previous: t('releaseTimeline.previous-page'),
-          next: t('releaseTimeline.next-page'),
-          last: t('releaseTimeline.last-page'),
-        }}
-      />
+            {/* Releases List */}
+            <div className="app-flat-list app-release-list">
+              {visibleResultCount === 0 && releaseIsRefreshing ? (
+                <TimelineCardSkeletonList label={t('releaseTimeline.refreshing')} />
+              ) : visibleResultCount === 0 ? (
+                <div className="ui-empty-state app-empty-state border-0">
+                  <Package className="size-10 stroke-[1.5] text-tertiary" aria-hidden="true" />
+                  <div className="app-empty-copy">
+                    <h3 className="app-empty-title">
+                      {releaseShowMode === 'unread' && unreadCount === 0
+                        ? t('releaseTimeline.no-unread-releases')
+                        : t('releaseTimeline.no-matching-results')}
+                    </h3>
+                    <p className="app-empty-description">
+                      {releaseShowMode === 'unread' && unreadCount === 0
+                        ? t('releaseTimeline.all-releases-have-been-marked-as-read')
+                        : deviceEmptyState
+                          ? t('releaseTimeline.no-assets-for-device', {
+                              device: currentSystemFilter.label,
+                            })
+                          : effectiveFilterIds.length > 0
+                            ? t('releaseTimeline.no-assets-match-the-current-filters-try-differen')
+                            : t('releaseTimeline.no-matching-releases-found')}
+                    </p>
+                  </div>
+                  {releaseShowMode === 'unread' && (
+                    <Button
+                      variant="secondary"
+                      onClick={() => handleShowModeChange('all')}
+                      className="mt-2"
+                    >
+                      {t('releaseTimeline.show-all-2')}
+                    </Button>
+                  )}
+                  {deviceEmptyState && releaseShowMode !== 'unread' && (
+                    <Button
+                      variant="secondary"
+                      onClick={() => handleFilterToggle(BUILTIN_CURRENT_SYSTEM_FILTER_ID)}
+                      className="mt-2"
+                    >
+                      {t('releaseTimeline.disable-current-system-filter')}
+                    </Button>
+                  )}
+                  {effectiveFilterIds.length > 0 &&
+                    !deviceEmptyState &&
+                    releaseShowMode !== 'unread' && (
+                      <Button variant="secondary" onClick={handleClearFilters} className="mt-2">
+                        {t('releaseTimeline.clear-filters')}
+                      </Button>
+                    )}
+                </div>
+              ) : viewMode === 'timeline' ? (
+                // 按日期排序视图
+                paginatedReleases.map(renderReleaseCard)
+              ) : (
+                // 仓库分类视图
+                paginatedRepositoryGroups.map(
+                  ({ repository, releases, latestRelease, latestUpdatedRelease }) => {
+                    const isExpanded = expandedRepositories.has(repository.id);
+                    const hasUnread = releases.some(({ release }) => isReleaseUnread(release.id));
+                    const latestEffectiveTime = latestUpdatedRelease
+                      ? effectiveReleaseTime(latestUpdatedRelease)
+                      : null;
+                    // 仓库分组头部的“资产已更新”与资产行共用同一事实来源（updated_asset_ids），
+                    // 只要组内任一 Release 存在未清除的资产级标识就展示，避免“头部有标识、
+                    // 展开后无任何资产行带标识”的不一致。
+                    const latestAssetsUpdated = releases.some(({ release }) =>
+                      shouldShowAssetsUpdatedIndicator(release),
+                    );
+
+                    return (
+                      <ReleaseArtifactActionsScope key={repository.id}>
+                        <div className="ui-card overflow-hidden">
+                          {/* Repository Header */}
+                          <Button
+                            variant="ghost"
+                            onClick={() => toggleReleaseExpandedRepository(repository.id)}
+                            aria-expanded={isExpanded}
+                            aria-controls={`release-group-${repository.id}`}
+                            className="h-auto! w-full flex items-center justify-between rounded-none px-3.5 py-2.5 font-normal hover:bg-fill-hover"
+                          >
+                            <span className="flex items-center gap-2.5 min-w-0">
+                              <span className="app-unread-marker-slot" aria-hidden="true">
+                                {hasUnread && <span className="app-unread-marker" />}
+                              </span>
+                              <span className="flex items-center justify-center size-7 bg-fill-hover rounded-sm shrink-0 text-secondary">
+                                <LayoutGrid className="size-3.5" />
+                              </span>
+                              <span className="text-left min-w-0">
+                                <span className="block font-semibold text-label-lg text-foreground truncate">
+                                  {repository.name}
+                                </span>
+                                <span className="block text-label-sm text-tertiary font-mono truncate">
+                                  {repository.full_name}
+                                </span>
+                              </span>
+                            </span>
+                            <span className="flex items-center gap-3 min-w-0 ml-2">
+                              <span className="text-right min-w-0 tabular-nums">
+                                <span className="hidden sm:block text-label-sm text-tertiary">
+                                  {releases.length} {t('releaseTimeline.releases')}
+                                </span>
+                                {latestRelease && (
+                                  <>
+                                    <span className="block text-label-sm text-secondary truncate">
+                                      {t('releaseTimeline.latest')} {latestRelease.tag_name}
+                                    </span>
+                                    {latestEffectiveTime && (
+                                      <span className="flex items-center justify-end gap-1.5 text-label-sm text-tertiary whitespace-nowrap">
+                                        {formatDistanceToNow(new Date(latestEffectiveTime), {
+                                          addSuffix: true,
+                                          locale: getDateFnsLocale(language),
+                                        })}
+                                        {latestAssetsUpdated && (
+                                          <span className="rounded-xs bg-accent-tint px-1.5 py-px text-caption font-medium text-accent-text">
+                                            {t('releaseTimeline.assets-updated')}
+                                          </span>
+                                        )}
+                                      </span>
+                                    )}
+                                  </>
+                                )}
+                              </span>
+                              <span
+                                className={`transform transition-transform duration-fast shrink-0 ${isExpanded ? 'rotate-180' : ''}`}
+                              >
+                                <ChevronDown className="size-4 text-tertiary" />
+                              </span>
+                            </span>
+                          </Button>
+
+                          {/* Repository Releases (Collapsible) */}
+                          <div id={`release-group-${repository.id}`}>
+                            {isExpanded && (
+                              <div className="border-t border-subtle bg-sunken/60">
+                                <div className="p-2 space-y-2">
+                                  {releases.map(renderReleaseCard)}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </ReleaseArtifactActionsScope>
+                    );
+                  },
+                )
+              )}
+            </div>
+
+            {/* Bottom Pagination */}
+            <PaginationBar
+              currentPage={clampedPage}
+              totalPages={totalPages}
+              onPageChange={setCurrentPage}
+              labels={{
+                first: t('releaseTimeline.first-page'),
+                previous: t('releaseTimeline.previous-page'),
+                next: t('releaseTimeline.next-page'),
+                last: t('releaseTimeline.last-page'),
+              }}
+            />
+          </div>
         </div>
-      </div>
       </div>
       {releaseSourceModals}
     </>

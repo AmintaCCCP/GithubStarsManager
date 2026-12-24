@@ -1,11 +1,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 
-const {
-  MANIFEST_VERSION,
-  PLUGIN_API_VERSION,
-  validateManifest,
-} = require('./manifestSchema');
+const { MANIFEST_VERSION, PLUGIN_API_VERSION, validateManifest } = require('./manifestSchema');
 
 function manifest(overrides = {}) {
   return {
@@ -61,11 +57,11 @@ test('rejects unknown top-level and contribution fields', () => {
 test('rejects incompatible manifest and API versions', () => {
   assert.equal(
     validateManifest(manifest({ manifestVersion: 2 })).code,
-    'MANIFEST_VERSION_UNSUPPORTED'
+    'MANIFEST_VERSION_UNSUPPORTED',
   );
   assert.equal(
     validateManifest(manifest({ apiVersion: '2' })).code,
-    'PLUGIN_API_VERSION_UNSUPPORTED'
+    'PLUGIN_API_VERSION_UNSUPPORTED',
   );
 });
 
@@ -74,7 +70,7 @@ test('rejects malformed ids, versions, permissions, and contributions', () => {
   assert.equal(validateManifest(manifest({ version: 'latest' })).code, 'MANIFEST_FIELD_INVALID');
   assert.equal(
     validateManifest(manifest({ permissions: ['credentials:read'] })).code,
-    'MANIFEST_PERMISSION_UNKNOWN'
+    'MANIFEST_PERMISSION_UNKNOWN',
   );
 
   const input = manifest();
@@ -103,7 +99,9 @@ test('rejects page-only manifests that declare Worker contributions', () => {
     permissions: ['repositories:read'],
     contributes: {
       pages: [{ id: 'dashboard', title: 'Dashboard', entry: 'ui/index.html' }],
-      repositoryActions: [{ id: 'export-markdown', title: 'Export as Markdown', placement: 'bulk-toolbar' }],
+      repositoryActions: [
+        { id: 'export-markdown', title: 'Export as Markdown', placement: 'bulk-toolbar' },
+      ],
     },
   });
   delete input.main;
@@ -127,18 +125,26 @@ test('requires repositories:read for repository contributions', () => {
   assert.deepEqual(validateManifest(manifest({ permissions: [] })), {
     success: false,
     code: 'MANIFEST_PERMISSION_REQUIRED',
-    message: "Repository contributions require permission 'repositories:read' or 'privateRepositories:read'",
+    message:
+      "Repository contributions require permission 'repositories:read' or 'privateRepositories:read'",
   });
-  assert.equal(validateManifest(manifest({ permissions: ['privateRepositories:read'] })).success, true);
+  assert.equal(
+    validateManifest(manifest({ permissions: ['privateRepositories:read'] })).success,
+    true,
+  );
 });
 
 test('validates repository processors and exporters', () => {
-  const result = validateManifest(manifest({
-    contributes: {
-      repositoryProcessors: [{ id: 'health', title: 'Analyze health' }],
-      exporters: [{ id: 'markdown', title: 'Markdown', fileExtension: '.md', mimeType: 'text/markdown' }],
-    },
-  }));
+  const result = validateManifest(
+    manifest({
+      contributes: {
+        repositoryProcessors: [{ id: 'health', title: 'Analyze health' }],
+        exporters: [
+          { id: 'markdown', title: 'Markdown', fileExtension: '.md', mimeType: 'text/markdown' },
+        ],
+      },
+    }),
+  );
   assert.equal(result.success, true);
 
   const invalid = manifest({
@@ -151,11 +157,19 @@ test('validates repository processors and exporters', () => {
 
 test('requires releases:read for release processors and accepts download permission', () => {
   const contribution = { releaseProcessors: [{ id: 'recommend', title: 'Recommend asset' }] };
-  assert.equal(validateManifest(manifest({ permissions: [], contributes: contribution })).code, 'MANIFEST_PERMISSION_REQUIRED');
-  assert.equal(validateManifest(manifest({
-    permissions: ['releases:read', 'downloads:create'],
-    contributes: contribution,
-  })).success, true);
+  assert.equal(
+    validateManifest(manifest({ permissions: [], contributes: contribution })).code,
+    'MANIFEST_PERMISSION_REQUIRED',
+  );
+  assert.equal(
+    validateManifest(
+      manifest({
+        permissions: ['releases:read', 'downloads:create'],
+        contributes: contribution,
+      }),
+    ).success,
+    true,
+  );
 });
 
 test('accepts a page-only manifest whose actions open modal pages (V1.4)', () => {
@@ -194,7 +208,8 @@ test('rejects opensPage that does not reference a contributed page', () => {
   assert.deepEqual(validateManifest(input), {
     success: false,
     code: 'MANIFEST_FIELD_INVALID',
-    message: "Manifest field 'contributes.repositoryActions' opensPage 'missing' does not match a contributed page",
+    message:
+      "Manifest field 'contributes.repositoryActions' opensPage 'missing' does not match a contributed page",
   });
 });
 
@@ -205,28 +220,32 @@ test('restricts opensPage actions to the repository-card placement and valid ids
     ],
     pages: [{ id: 'dashboard', title: 'Dashboard', entry: 'ui/index.html' }],
   };
-  assert.equal(
-    validateManifest(manifest({ contributes: base })).code,
-    'MANIFEST_FIELD_INVALID'
-  );
+  assert.equal(validateManifest(manifest({ contributes: base })).code, 'MANIFEST_FIELD_INVALID');
 
   const badId = {
     repositoryActions: [
-      { id: 'open-card', title: 'Open card', placement: 'repository-card', opensPage: 'Not A Page' },
+      {
+        id: 'open-card',
+        title: 'Open card',
+        placement: 'repository-card',
+        opensPage: 'Not A Page',
+      },
     ],
     pages: [{ id: 'dashboard', title: 'Dashboard', entry: 'ui/index.html' }],
   };
-  assert.equal(
-    validateManifest(manifest({ contributes: badId })).code,
-    'MANIFEST_FIELD_INVALID'
-  );
+  assert.equal(validateManifest(manifest({ contributes: badId })).code, 'MANIFEST_FIELD_INVALID');
 });
 
 test('still requires main when a manifest mixes opensPage and Worker actions', () => {
   const input = manifest({
     contributes: {
       repositoryActions: [
-        { id: 'open-card', title: 'Open card', placement: 'repository-card', opensPage: 'dashboard' },
+        {
+          id: 'open-card',
+          title: 'Open card',
+          placement: 'repository-card',
+          opensPage: 'dashboard',
+        },
         { id: 'copy-repo', title: 'Copy repo', placement: 'repository-card' },
       ],
       pages: [{ id: 'dashboard', title: 'Dashboard', entry: 'ui/index.html' }],
@@ -242,8 +261,20 @@ test('accepts display mode on opensPage actions and defaults to fullscreen (V1.6
   const input = manifest({
     contributes: {
       repositoryActions: [
-        { id: 'open-fields', title: 'Custom fields', placement: 'repository-card', opensPage: 'fields', display: 'popup' },
-        { id: 'open-dashboard', title: 'Dashboard', placement: 'repository-card', opensPage: 'dashboard', display: 'fullscreen' },
+        {
+          id: 'open-fields',
+          title: 'Custom fields',
+          placement: 'repository-card',
+          opensPage: 'fields',
+          display: 'popup',
+        },
+        {
+          id: 'open-dashboard',
+          title: 'Dashboard',
+          placement: 'repository-card',
+          opensPage: 'dashboard',
+          display: 'fullscreen',
+        },
       ],
       pages: [
         { id: 'fields', title: 'Fields', entry: 'ui/index.html' },
@@ -263,7 +294,13 @@ test('rejects an unknown display mode', () => {
   const input = manifest({
     contributes: {
       repositoryActions: [
-        { id: 'open-fields', title: 'Custom fields', placement: 'repository-card', opensPage: 'fields', display: 'sidebar' },
+        {
+          id: 'open-fields',
+          title: 'Custom fields',
+          placement: 'repository-card',
+          opensPage: 'fields',
+          display: 'sidebar',
+        },
       ],
       pages: [{ id: 'fields', title: 'Fields', entry: 'ui/index.html' }],
     },

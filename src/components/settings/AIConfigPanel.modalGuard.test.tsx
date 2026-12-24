@@ -70,7 +70,9 @@ describe('AIConfigPanel modal unsaved-changes guard', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     focusSpy.mockClear();
 
-    const modalCancel = screen.getByTestId('modal-footer').querySelector('button') as HTMLButtonElement;
+    const modalCancel = screen
+      .getByTestId('modal-footer')
+      .querySelector('button') as HTMLButtonElement;
     await user.click(modalCancel);
 
     await waitFor(() => {
@@ -101,7 +103,9 @@ describe('AIConfigPanel modal unsaved-changes guard', () => {
     const promptTextarea = screen.getByLabelText(/^Custom Prompt/i);
     fireEvent.change(promptTextarea, { target: { value: 'Custom analysis prompt' } });
 
-    const modalCancel = screen.getByTestId('modal-footer').querySelector('button') as HTMLButtonElement;
+    const modalCancel = screen
+      .getByTestId('modal-footer')
+      .querySelector('button') as HTMLButtonElement;
     await user.click(modalCancel);
 
     expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
@@ -142,7 +146,9 @@ describe('AIConfigPanel modal unsaved-changes guard', () => {
     const addButton = screen.getByRole('button', { name: 'Add AI Config' });
     const focusSpy = vi.spyOn(addButton, 'focus');
     await user.click(addButton);
-    fireEvent.change(screen.getByLabelText(/Configuration Name/i), { target: { value: 'Prod OpenAI' } });
+    fireEvent.change(screen.getByLabelText(/Configuration Name/i), {
+      target: { value: 'Prod OpenAI' },
+    });
     fireEvent.change(screen.getByLabelText(/API Key/i), { target: { value: 'sk-test-123' } });
     fireEvent.change(screen.getByLabelText(/Model Name/i), { target: { value: 'gpt-4o' } });
     focusSpy.mockClear();

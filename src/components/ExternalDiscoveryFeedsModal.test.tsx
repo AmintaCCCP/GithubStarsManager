@@ -139,9 +139,10 @@ describe('discoverySlice restoreExternalDiscoveryChannel', () => {
       selectedDiscoveryChannel: 'trending' as DiscoveryChannelId,
     };
     const set = (updater: unknown) => {
-      const patch = typeof updater === 'function'
-        ? (updater as (s: typeof state) => Partial<typeof state>)(state)
-        : (updater as Partial<typeof state>);
+      const patch =
+        typeof updater === 'function'
+          ? (updater as (s: typeof state) => Partial<typeof state>)(state)
+          : (updater as Partial<typeof state>);
       state = { ...state, ...patch };
     };
     const get = () => state;

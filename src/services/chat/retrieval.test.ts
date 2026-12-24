@@ -11,7 +11,7 @@ import {
   sectionSegments,
 } from './retrieval';
 
-const treeEntry = (path: string): TreeEntry => ({ path, type: 'blob' } as TreeEntry);
+const treeEntry = (path: string): TreeEntry => ({ path, type: 'blob' }) as TreeEntry;
 
 describe('rankedCandidatePaths', () => {
   it('keeps the full ranked list instead of truncating to 80 paths', () => {
@@ -33,7 +33,11 @@ describe('collapseCandidateDirectories', () => {
       'gallery/source/notes.txt',
     ];
     const collapsed = collapseCandidateDirectories(paths, { threshold: 8 });
-    expect(collapsed.filter((path) => path === 'gallery/source/file-0.md' || path === 'gallery/source/file-1.md')).toHaveLength(2);
+    expect(
+      collapsed.filter(
+        (path) => path === 'gallery/source/file-0.md' || path === 'gallery/source/file-1.md',
+      ),
+    ).toHaveLength(2);
     expect(collapsed).toContain('gallery/source/*.md (12 files)');
     expect(collapsed).not.toContain('gallery/source/file-5.md');
     expect(collapsed).toContain('gallery/source/notes.txt');
@@ -59,24 +63,46 @@ describe('detectResearchFocus', () => {
   });
 
   it('prefers implementation when a scaffolding question also asks how it works internally', () => {
-    expect(detectResearchFocus('How does the create a new project API work internally?')).toBe('implementation');
+    expect(detectResearchFocus('How does the create a new project API work internally?')).toBe(
+      'implementation',
+    );
     expect(detectResearchFocus('创建项目时内部是如何实现的？')).toBe('implementation');
   });
 });
 
 describe('sectionSegments', () => {
   it('selects a short heading that appears as a standalone word in the request', () => {
-    const content = ['# Docs', '', '## API', 'GET /items', '', '## Reference', 'Full list.'].join('\n');
-    const document = { path: 'docs.md', content, headings: makeMarkdownHeadings(content), linkedDocumentationPaths: [] };
+    const content = ['# Docs', '', '## API', 'GET /items', '', '## Reference', 'Full list.'].join(
+      '\n',
+    );
+    const document = {
+      path: 'docs.md',
+      content,
+      headings: makeMarkdownHeadings(content),
+      linkedDocumentationPaths: [],
+    };
 
-    expect(sectionSegments(document, ['API reference']).map((segment) => segment.label)).toEqual(['API', 'Reference']);
+    expect(sectionSegments(document, ['API reference']).map((segment) => segment.label)).toEqual([
+      'API',
+      'Reference',
+    ]);
   });
 
   it('selects a short heading when the request uses a hyphenated form', () => {
-    const content = ['# Docs', '', '## API', 'GET /items', '', '## Reference', 'Full list.'].join('\n');
-    const document = { path: 'docs.md', content, headings: makeMarkdownHeadings(content), linkedDocumentationPaths: [] };
+    const content = ['# Docs', '', '## API', 'GET /items', '', '## Reference', 'Full list.'].join(
+      '\n',
+    );
+    const document = {
+      path: 'docs.md',
+      content,
+      headings: makeMarkdownHeadings(content),
+      linkedDocumentationPaths: [],
+    };
 
-    expect(sectionSegments(document, ['API-reference']).map((segment) => segment.label)).toEqual(['API', 'Reference']);
+    expect(sectionSegments(document, ['API-reference']).map((segment) => segment.label)).toEqual([
+      'API',
+      'Reference',
+    ]);
   });
 });
 
@@ -87,8 +113,14 @@ describe('rankedCandidatePaths entry-file bonus', () => {
       treeEntry('src/webhook/signature.ts'),
     ];
 
-    const paths = rankedCandidatePaths(entries, 'Where is the webhook signature verified?', 'implementation');
-    const firstUnmatchedEntry = paths.findIndex((path) => /packages\/pkg-\d+\/src\/index\.ts$/.test(path));
+    const paths = rankedCandidatePaths(
+      entries,
+      'Where is the webhook signature verified?',
+      'implementation',
+    );
+    const firstUnmatchedEntry = paths.findIndex((path) =>
+      /packages\/pkg-\d+\/src\/index\.ts$/.test(path),
+    );
 
     expect(paths.indexOf('src/webhook/signature.ts')).toBeLessThan(firstUnmatchedEntry);
   });
@@ -114,20 +146,28 @@ describe('isCreativeRequest', () => {
 
 describe('standalone question parsing', () => {
   it('does not truncate rewritten follow-ups used for retrieval', () => {
-    const question = `How do I install this project on Windows? ${'Keep every detail. '.repeat(30)}`.trim();
-    const parsed = parseStandaloneQuestion(JSON.stringify({ standalone_question: question }), 'fallback');
-    const understanding = parseQueryUnderstanding(JSON.stringify({ standalone_question: question }), {
-      intent: 'general',
-      standaloneQuestion: 'fallback',
-      entities: [],
-      searchConcepts: [],
-      likelyDocumentTopics: [],
-      informationScope: 'both',
-      answerRequirements: [],
-      optionalEnrichment: [],
-      initialTargets: [],
-      target: '',
-    }, new Set());
+    const question =
+      `How do I install this project on Windows? ${'Keep every detail. '.repeat(30)}`.trim();
+    const parsed = parseStandaloneQuestion(
+      JSON.stringify({ standalone_question: question }),
+      'fallback',
+    );
+    const understanding = parseQueryUnderstanding(
+      JSON.stringify({ standalone_question: question }),
+      {
+        intent: 'general',
+        standaloneQuestion: 'fallback',
+        entities: [],
+        searchConcepts: [],
+        likelyDocumentTopics: [],
+        informationScope: 'both',
+        answerRequirements: [],
+        optionalEnrichment: [],
+        initialTargets: [],
+        target: '',
+      },
+      new Set(),
+    );
 
     expect(parsed).toBe(question);
     expect(understanding.standaloneQuestion).toBe(question);

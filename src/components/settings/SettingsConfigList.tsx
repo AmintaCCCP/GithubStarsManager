@@ -118,7 +118,7 @@ export function SettingsConfigList<T extends { id: string }>({
     <SettingsSection
       title={title}
       titleId={titleId}
-      actions={(
+      actions={
         <div className="flex items-center gap-2">
           {showCancel && (
             <Button type="button" variant="outline" size="sm" onClick={onCancel}>
@@ -126,22 +126,23 @@ export function SettingsConfigList<T extends { id: string }>({
               <span>{labels.cancel}</span>
             </Button>
           )}
-          <Button type="button" variant="primary" size="sm" onClick={(event) => onAdd(event.currentTarget)}>
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            onClick={(event) => onAdd(event.currentTarget)}
+          >
             <Plus className="size-3.5" />
             <span>{labels.add}</span>
           </Button>
         </div>
-      )}
+      }
     >
       {items.length === 0 ? (
         <SettingsCard className="flex flex-col items-center justify-center gap-2 px-6 py-10 text-center">
           {emptyState.icon}
-          <p className="text-label font-medium text-foreground">
-            {emptyState.title}
-          </p>
-          <p className="max-w-sm text-label-sm text-secondary">
-            {emptyState.description}
-          </p>
+          <p className="text-label font-medium text-foreground">{emptyState.title}</p>
+          <p className="max-w-sm text-label-sm text-secondary">{emptyState.description}</p>
         </SettingsCard>
       ) : (
         <SettingsCard>
@@ -169,9 +170,7 @@ export function SettingsConfigList<T extends { id: string }>({
                         id={`${radioIdPrefix}-${item.id}`}
                         aria-label={getItemAriaLabel(item)}
                       />
-                      <div className="min-w-0 flex-1">
-                        {renderItemContent(item)}
-                      </div>
+                      <div className="min-w-0 flex-1">{renderItemContent(item)}</div>
                     </div>
 
                     <div className="flex shrink-0 items-center gap-1">

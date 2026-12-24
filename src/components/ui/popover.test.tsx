@@ -3,7 +3,12 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { KeepAliveViewActiveContext } from '../../hooks/useKeepAliveViewActive';
 import { Popover, PopoverContent, PopoverTrigger } from './popover';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './dropdown-menu';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from './dropdown-menu';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select';
 
 describe('Radix Popover/DropdownMenu/Select keep-alive Portal suspension', () => {

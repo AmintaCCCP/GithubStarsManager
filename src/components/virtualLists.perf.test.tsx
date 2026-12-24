@@ -75,8 +75,16 @@ describe('Virtual list & shared observer performance regressions', () => {
     activeMutationObservers = 0;
     createdMutationObservers = 0;
 
-    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1280 });
-    Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 800 });
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value: 1280,
+    });
+    Object.defineProperty(window, 'innerHeight', {
+      configurable: true,
+      writable: true,
+      value: 800,
+    });
 
     class CountingMutationObserver extends OriginalMutationObserver {
       private isActive = false;
@@ -132,14 +140,28 @@ describe('Virtual list & shared observer performance regressions', () => {
         isAnalyzed: undefined,
       },
       analyzingGistIds: new Set<string>(),
-      user: { id: 1, login: 'owner', name: 'Owner', avatar_url: 'https://example.com/avatar.png', email: null },
+      user: {
+        id: 1,
+        login: 'owner',
+        name: 'Owner',
+        avatar_url: 'https://example.com/avatar.png',
+        email: null,
+      },
     });
   });
 
   afterEach(() => {
     globalThis.MutationObserver = OriginalMutationObserver;
-    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: originalInnerWidth });
-    Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: originalInnerHeight });
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value: originalInnerWidth,
+    });
+    Object.defineProperty(window, 'innerHeight', {
+      configurable: true,
+      writable: true,
+      value: originalInnerHeight,
+    });
   });
 
   it('bounds mounted RepositoryCard nodes, DOM size, MutationObservers, and showAISummary toggle latency for 500 repos', () => {

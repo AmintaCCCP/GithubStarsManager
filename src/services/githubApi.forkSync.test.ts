@@ -40,7 +40,9 @@ describe('GitHubApiService.checkForkSyncNeeded', () => {
     expect(result.status).toBe('behind');
     expect(result.behindBy).toBe(4);
     expect(result.aheadBy).toBe(0);
-    expect(result.compareUrl).toBe('https://github.com/alice/demo/compare/upstream:main...alice:main');
+    expect(result.compareUrl).toBe(
+      'https://github.com/alice/demo/compare/upstream:main...alice:main',
+    );
     expect(result.riskSignals.highDeletionRisk).toBe(false);
     expect(result.riskSignals.hasAnyRisk).toBe(false);
   });
@@ -144,7 +146,9 @@ describe('GitHubApiService.checkForkSyncNeeded', () => {
     const requestedPaths: string[] = [];
 
     fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
-      const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
+      const url = new URL(
+        typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
+      );
       requestedPaths.push(url.pathname);
 
       if (url.pathname === '/repos/tamina/demo-fork') {
@@ -176,14 +180,17 @@ describe('GitHubApiService.checkForkSyncNeeded', () => {
 
     requestedPaths.length = 0;
 
-    const repeatResult = await api.checkForkSyncNeeded('tamina', 'demo-fork', 'main', 'upstream/demo-fork');
+    const repeatResult = await api.checkForkSyncNeeded(
+      'tamina',
+      'demo-fork',
+      'main',
+      'upstream/demo-fork',
+    );
     expect(repeatResult.status).toBe('behind');
     expect(repeatResult.behindBy).toBe(3);
     expect(repeatResult.parentFullName).toBe('upstream/demo-fork');
     expect(repeatResult.parentHtmlUrl).toBeUndefined();
-    expect(requestedPaths).toEqual([
-      '/repos/tamina/demo-fork/compare/upstream:main...tamina:main',
-    ]);
+    expect(requestedPaths).toEqual(['/repos/tamina/demo-fork/compare/upstream:main...tamina:main']);
   });
 
   it('short-circuits immediately without calling fetch when passed an already-aborted AbortSignal', async () => {
@@ -200,19 +207,28 @@ describe('GitHubApiService.checkForkSyncNeeded', () => {
   it('forwards AbortSignal to fetch and rejects when aborted mid-flight', async () => {
     const controller = new AbortController();
 
-    fetchMock.mockImplementation((_input: RequestInfo | URL, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
-      const signal = init?.signal;
-      if (signal?.aborted) {
-        reject(new DOMException('The operation was aborted.', 'AbortError'));
-        return;
-      }
-      signal?.addEventListener('abort', () => {
-        reject(new DOMException('The operation was aborted.', 'AbortError'));
-      });
-    }));
+    fetchMock.mockImplementation(
+      (_input: RequestInfo | URL, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          const signal = init?.signal;
+          if (signal?.aborted) {
+            reject(new DOMException('The operation was aborted.', 'AbortError'));
+            return;
+          }
+          signal?.addEventListener('abort', () => {
+            reject(new DOMException('The operation was aborted.', 'AbortError'));
+          });
+        }),
+    );
 
     const api = new GitHubApiService('test-token');
-    const promise = api.checkForkSyncNeeded('tamina', 'demo-fork', 'main', 'upstream/demo-fork', controller.signal);
+    const promise = api.checkForkSyncNeeded(
+      'tamina',
+      'demo-fork',
+      'main',
+      'upstream/demo-fork',
+      controller.signal,
+    );
 
     controller.abort();
     await expect(promise).rejects.toThrow();

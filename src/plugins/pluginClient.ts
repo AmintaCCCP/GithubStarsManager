@@ -6,10 +6,14 @@ import type {
   RunPluginActionResult,
 } from './types';
 
-const unavailableError = () => ({
-  success: false,
-  error: { code: 'PLUGIN_API_UNAVAILABLE', message: 'Plugin API is available only in the desktop app' },
-} as const);
+const unavailableError = () =>
+  ({
+    success: false,
+    error: {
+      code: 'PLUGIN_API_UNAVAILABLE',
+      message: 'Plugin API is available only in the desktop app',
+    },
+  }) as const;
 
 const unavailable = (): PluginOperationResult => unavailableError();
 
@@ -43,27 +47,37 @@ export const pluginClient = {
   async runAction(request: RunPluginActionRequest): Promise<RunPluginActionResult> {
     return api()?.runAction(request) ?? unavailableAction();
   },
-  async runProcessor(request: Parameters<ElectronPluginAPI['runProcessor']>[0]): ReturnType<ElectronPluginAPI['runProcessor']> {
+  async runProcessor(
+    request: Parameters<ElectronPluginAPI['runProcessor']>[0],
+  ): ReturnType<ElectronPluginAPI['runProcessor']> {
     const pluginApi = api();
     if (!pluginApi) return unavailableError();
     return pluginApi.runProcessor(request);
   },
-  async pushSnapshot(snapshot: Parameters<ElectronPluginAPI['pushSnapshot']>[0]): ReturnType<ElectronPluginAPI['pushSnapshot']> {
+  async pushSnapshot(
+    snapshot: Parameters<ElectronPluginAPI['pushSnapshot']>[0],
+  ): ReturnType<ElectronPluginAPI['pushSnapshot']> {
     const pluginApi = api();
     if (!pluginApi) return unavailableError();
     return pluginApi.pushSnapshot(snapshot);
   },
-  async runReleaseProcessor(request: Parameters<ElectronPluginAPI['runReleaseProcessor']>[0]): ReturnType<ElectronPluginAPI['runReleaseProcessor']> {
+  async runReleaseProcessor(
+    request: Parameters<ElectronPluginAPI['runReleaseProcessor']>[0],
+  ): ReturnType<ElectronPluginAPI['runReleaseProcessor']> {
     const pluginApi = api();
     if (!pluginApi) return unavailableError();
     return pluginApi.runReleaseProcessor(request);
   },
-  async downloadReleaseAsset(request: Parameters<ElectronPluginAPI['downloadReleaseAsset']>[0]): ReturnType<ElectronPluginAPI['downloadReleaseAsset']> {
+  async downloadReleaseAsset(
+    request: Parameters<ElectronPluginAPI['downloadReleaseAsset']>[0],
+  ): ReturnType<ElectronPluginAPI['downloadReleaseAsset']> {
     const pluginApi = api();
     if (!pluginApi) return unavailableError();
     return pluginApi.downloadReleaseAsset(request);
   },
-  async runExporter(request: Parameters<ElectronPluginAPI['runExporter']>[0]): ReturnType<ElectronPluginAPI['runExporter']> {
+  async runExporter(
+    request: Parameters<ElectronPluginAPI['runExporter']>[0],
+  ): ReturnType<ElectronPluginAPI['runExporter']> {
     const pluginApi = api();
     if (!pluginApi) return unavailableError();
     return pluginApi.runExporter(request);
@@ -73,7 +87,9 @@ export const pluginClient = {
     if (!pluginApi) return unavailableError();
     return pluginApi.getPage(pluginId, pageId);
   },
-  async requestPageCapability(request: Parameters<ElectronPluginAPI['requestPageCapability']>[0]): ReturnType<ElectronPluginAPI['requestPageCapability']> {
+  async requestPageCapability(
+    request: Parameters<ElectronPluginAPI['requestPageCapability']>[0],
+  ): ReturnType<ElectronPluginAPI['requestPageCapability']> {
     const pluginApi = api();
     if (!pluginApi) return unavailableError();
     return pluginApi.requestPageCapability(request);
@@ -81,10 +97,14 @@ export const pluginClient = {
   async getSearchEndpoint(): ReturnType<ElectronPluginAPI['getSearchEndpoint']> {
     return api()?.getSearchEndpoint() ?? { endpoint: null };
   },
-  async configureWebSearch(endpoint: string | null): ReturnType<ElectronPluginAPI['configureWebSearch']> {
+  async configureWebSearch(
+    endpoint: string | null,
+  ): ReturnType<ElectronPluginAPI['configureWebSearch']> {
     return api()?.configureWebSearch(endpoint) ?? unavailable();
   },
-  async searchWeb(request: Parameters<ElectronPluginAPI['searchWeb']>[0]): ReturnType<ElectronPluginAPI['searchWeb']> {
+  async searchWeb(
+    request: Parameters<ElectronPluginAPI['searchWeb']>[0],
+  ): ReturnType<ElectronPluginAPI['searchWeb']> {
     const pluginApi = api();
     if (!pluginApi) return unavailableError();
     return pluginApi.searchWeb(request);

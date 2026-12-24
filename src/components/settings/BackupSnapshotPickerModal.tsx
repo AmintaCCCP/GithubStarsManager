@@ -29,10 +29,7 @@ interface BackupSnapshotPickerModalProps {
   onCloseAutoFocus?: React.ComponentProps<typeof DialogContent>['onCloseAutoFocus'];
 }
 
-function formatSnapshotTimestamp(
-  snapshot: BackupSnapshot,
-  language: AppLanguage,
-): string | null {
+function formatSnapshotTimestamp(snapshot: BackupSnapshot, language: AppLanguage): string | null {
   if (snapshot.timestampMs === null || !Number.isFinite(snapshot.timestampMs)) return null;
   if (snapshot.isDateOnly) {
     return formatDate(snapshot.timestampMs, language, {
@@ -103,11 +100,7 @@ export const BackupSnapshotPickerModal: React.FC<BackupSnapshotPickerModalProps>
                   )}
                 >
                   <div className="flex min-w-0 items-center gap-3">
-                    <RadioGroupItem
-                      id={optionId}
-                      value={snapshot.filename}
-                      className="shrink-0"
-                    />
+                    <RadioGroupItem id={optionId} value={snapshot.filename} className="shrink-0" />
                     <div className="min-w-0">
                       <div className="truncate text-label font-medium text-foreground">
                         {formattedTimestamp ?? snapshot.filename}
@@ -141,12 +134,7 @@ export const BackupSnapshotPickerModal: React.FC<BackupSnapshotPickerModalProps>
         </div>
 
         <DialogFooter className="border-t border-separator bg-raised/60 px-5 py-3.5 sm:justify-between">
-          <Button
-            type="button"
-            variant="outline"
-            size="md"
-            onClick={() => onOpenChange(false)}
-          >
+          <Button type="button" variant="outline" size="md" onClick={() => onOpenChange(false)}>
             {t('backupPanel.cancel')}
           </Button>
           <Button

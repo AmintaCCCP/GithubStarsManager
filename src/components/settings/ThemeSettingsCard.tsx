@@ -124,7 +124,8 @@ const FineTuneSubgroup: React.FC<FineTuneSubgroupProps> = ({ title, children }) 
   </div>
 );
 
-type ColorTokenKey = 'accentColor' | 'backgroundColor' | 'surfaceColor' | 'textColor' | 'borderColor';
+type ColorTokenKey =
+  'accentColor' | 'backgroundColor' | 'surfaceColor' | 'textColor' | 'borderColor';
 
 interface ColorTokenConfig {
   key: ColorTokenKey;
@@ -169,31 +170,36 @@ export const ThemeSettingsCard: React.FC<ThemeSettingsCardProps> = ({ t }) => {
     updateThemeTokens,
     repositoryCardFields,
     setRepositoryCardField,
-  } = useAppStore(useShallow((state) => ({
-    themeMode: state.themeMode,
-    systemTheme: state.systemTheme,
-    setThemeMode: state.setThemeMode,
-    themePresetLight: state.themePresetLight,
-    themePresetDark: state.themePresetDark,
-    setThemePresetLight: state.setThemePresetLight,
-    setThemePresetDark: state.setThemePresetDark,
-    themeTokens: state.themeTokens,
-    updateThemeTokens: state.updateThemeTokens,
-    repositoryCardFields: state.repositoryCardFields,
-    setRepositoryCardField: state.setRepositoryCardField,
-  })));
+  } = useAppStore(
+    useShallow((state) => ({
+      themeMode: state.themeMode,
+      systemTheme: state.systemTheme,
+      setThemeMode: state.setThemeMode,
+      themePresetLight: state.themePresetLight,
+      themePresetDark: state.themePresetDark,
+      setThemePresetLight: state.setThemePresetLight,
+      setThemePresetDark: state.setThemePresetDark,
+      themeTokens: state.themeTokens,
+      updateThemeTokens: state.updateThemeTokens,
+      repositoryCardFields: state.repositoryCardFields,
+      setRepositoryCardField: state.setRepositoryCardField,
+    })),
+  );
 
   const theme = resolveTheme(themeMode, systemTheme);
   const [editMode, setEditMode] = React.useState<'light' | 'dark'>(theme);
   const editPresetId = editMode === 'dark' ? themePresetDark : themePresetLight;
   const activePreset = getThemePreset(editPresetId);
-  const setEditPreset = React.useCallback((preset: ThemePresetId) => {
-    if (editMode === 'dark') {
-      setThemePresetDark(preset);
-    } else {
-      setThemePresetLight(preset);
-    }
-  }, [editMode, setThemePresetDark, setThemePresetLight]);
+  const setEditPreset = React.useCallback(
+    (preset: ThemePresetId) => {
+      if (editMode === 'dark') {
+        setThemePresetDark(preset);
+      } else {
+        setThemePresetLight(preset);
+      }
+    },
+    [editMode, setThemePresetDark, setThemePresetLight],
+  );
 
   React.useEffect(() => {
     if (themeMode === 'light' || themeMode === 'dark') setEditMode(themeMode);
@@ -201,22 +207,29 @@ export const ThemeSettingsCard: React.FC<ThemeSettingsCardProps> = ({ t }) => {
 
   const activeColors = editMode === 'dark' ? activePreset.darkColors : activePreset.lightColors;
   const presetAccentColor = hslTripletToHex(activeColors.primary) ?? '#2563eb';
-  const presetBackgroundColor = hslTripletToHex(activeColors.background) ?? (editMode === 'dark' ? '#0f172a' : '#f8fafc');
-  const presetSurfaceColor = hslTripletToHex(activeColors.card) ?? (editMode === 'dark' ? '#182132' : '#ffffff');
-  const presetTextColor = hslTripletToHex(activeColors.foreground) ?? (editMode === 'dark' ? '#f8fafc' : '#0f172a');
-  const presetBorderColor = hslTripletToHex(activeColors.border) ?? (editMode === 'dark' ? '#334155' : '#e2e8f0');
+  const presetBackgroundColor =
+    hslTripletToHex(activeColors.background) ?? (editMode === 'dark' ? '#0f172a' : '#f8fafc');
+  const presetSurfaceColor =
+    hslTripletToHex(activeColors.card) ?? (editMode === 'dark' ? '#182132' : '#ffffff');
+  const presetTextColor =
+    hslTripletToHex(activeColors.foreground) ?? (editMode === 'dark' ? '#f8fafc' : '#0f172a');
+  const presetBorderColor =
+    hslTripletToHex(activeColors.border) ?? (editMode === 'dark' ? '#334155' : '#e2e8f0');
 
-  const colorPickerLabels = React.useMemo(() => ({
-    resetLabel: t('themeSettingsCard.follow-the-theme-preset'),
-    defaultBadgeLabel: t('themeSettingsCard.follow-the-theme-preset'),
-    hexInputLabel: t('themeSettingsCard.hex-color-input'),
-    eyedropperLabel: t('themeSettingsCard.pick-color-from-screen'),
-    padAriaLabel: t('themeSettingsCard.color-pad-aria-label'),
-    padRoleDescription: t('themeSettingsCard.color-pad-role-description'),
-    padValueText: (saturation: number, brightness: number) =>
-      t('themeSettingsCard.color-pad-value-text', { saturation, brightness }),
-    hueAriaLabel: t('themeSettingsCard.color-hue-aria-label'),
-  }), [t]);
+  const colorPickerLabels = React.useMemo(
+    () => ({
+      resetLabel: t('themeSettingsCard.follow-the-theme-preset'),
+      defaultBadgeLabel: t('themeSettingsCard.follow-the-theme-preset'),
+      hexInputLabel: t('themeSettingsCard.hex-color-input'),
+      eyedropperLabel: t('themeSettingsCard.pick-color-from-screen'),
+      padAriaLabel: t('themeSettingsCard.color-pad-aria-label'),
+      padRoleDescription: t('themeSettingsCard.color-pad-role-description'),
+      padValueText: (saturation: number, brightness: number) =>
+        t('themeSettingsCard.color-pad-value-text', { saturation, brightness }),
+      hueAriaLabel: t('themeSettingsCard.color-hue-aria-label'),
+    }),
+    [t],
+  );
 
   const colorTokenRows: readonly ColorTokenConfig[] = React.useMemo(
     () => [
@@ -230,7 +243,10 @@ export const ThemeSettingsCard: React.FC<ThemeSettingsCardProps> = ({ t }) => {
         key: 'backgroundColor',
         labelKey: 'themeSettingsCard.background-color',
         fallbackColor: presetBackgroundColor,
-        presets: BACKGROUND_PRESETS.map((preset) => ({ hex: preset.hex, label: t(preset.labelKey) })),
+        presets: BACKGROUND_PRESETS.map((preset) => ({
+          hex: preset.hex,
+          label: t(preset.labelKey),
+        })),
       },
       {
         key: 'surfaceColor',
@@ -251,7 +267,14 @@ export const ThemeSettingsCard: React.FC<ThemeSettingsCardProps> = ({ t }) => {
         presets: BORDER_PRESETS.map((preset) => ({ hex: preset.hex, label: t(preset.labelKey) })),
       },
     ],
-    [presetAccentColor, presetBackgroundColor, presetBorderColor, presetSurfaceColor, presetTextColor, t],
+    [
+      presetAccentColor,
+      presetBackgroundColor,
+      presetBorderColor,
+      presetSurfaceColor,
+      presetTextColor,
+      t,
+    ],
   );
 
   const fontFamilyOptions = React.useMemo(
@@ -284,59 +307,78 @@ export const ThemeSettingsCard: React.FC<ThemeSettingsCardProps> = ({ t }) => {
   );
 
   const borderContrastOptions = React.useMemo(
-    () => BORDER_CONTRAST_OPTIONS.map((value) => ({ value, label: t(BORDER_CONTRAST_LABEL_KEYS[value]) })),
+    () =>
+      BORDER_CONTRAST_OPTIONS.map((value) => ({
+        value,
+        label: t(BORDER_CONTRAST_LABEL_KEYS[value]),
+      })),
     [t],
   );
 
   const shadowStrengthOptions = React.useMemo(
-    () => SHADOW_STRENGTH_OPTIONS.map((value) => ({ value, label: t(SHADOW_STRENGTH_LABEL_KEYS[value]) })),
+    () =>
+      SHADOW_STRENGTH_OPTIONS.map((value) => ({
+        value,
+        label: t(SHADOW_STRENGTH_LABEL_KEYS[value]),
+      })),
     [t],
   );
 
-  const handlePresetGridKeyDown = React.useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
-    const keys = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End'];
-    if (!keys.includes(event.key)) return;
-    const buttons = Array.from(
-      event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"][data-theme-preset-id]'),
-    );
-    if (buttons.length === 0) return;
-    const currentIndex = buttons.findIndex((button) => button === document.activeElement);
-    let nextIndex: number;
-    if (event.key === 'Home') {
-      nextIndex = 0;
-    } else if (event.key === 'End') {
-      nextIndex = buttons.length - 1;
-    } else {
-      const forward = event.key === 'ArrowRight' || event.key === 'ArrowDown';
-      nextIndex = currentIndex === -1
-        ? 0
-        : (currentIndex + (forward ? 1 : -1) + buttons.length) % buttons.length;
-    }
-    const nextButton = buttons[nextIndex];
-    const nextPresetId = nextButton?.dataset.themePresetId;
-    if (nextPresetId) {
-      setEditPreset(nextPresetId as ThemePresetId);
-    }
-    event.preventDefault();
-    nextButton?.focus();
-  }, [setEditPreset]);
+  const handlePresetGridKeyDown = React.useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>) => {
+      const keys = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End'];
+      if (!keys.includes(event.key)) return;
+      const buttons = Array.from(
+        event.currentTarget.querySelectorAll<HTMLButtonElement>(
+          '[role="radio"][data-theme-preset-id]',
+        ),
+      );
+      if (buttons.length === 0) return;
+      const currentIndex = buttons.findIndex((button) => button === document.activeElement);
+      let nextIndex: number;
+      if (event.key === 'Home') {
+        nextIndex = 0;
+      } else if (event.key === 'End') {
+        nextIndex = buttons.length - 1;
+      } else {
+        const forward = event.key === 'ArrowRight' || event.key === 'ArrowDown';
+        nextIndex =
+          currentIndex === -1
+            ? 0
+            : (currentIndex + (forward ? 1 : -1) + buttons.length) % buttons.length;
+      }
+      const nextButton = buttons[nextIndex];
+      const nextPresetId = nextButton?.dataset.themePresetId;
+      if (nextPresetId) {
+        setEditPreset(nextPresetId as ThemePresetId);
+      }
+      event.preventDefault();
+      nextButton?.focus();
+    },
+    [setEditPreset],
+  );
 
-  const handleEditModeKeyDown = React.useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
-    const keys = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End'];
-    if (!keys.includes(event.key)) return;
-    let nextMode: 'light' | 'dark';
-    if (event.key === 'Home') {
-      nextMode = 'light';
-    } else if (event.key === 'End') {
-      nextMode = 'dark';
-    } else {
-      nextMode = editMode === 'light' ? 'dark' : 'light';
-    }
-    const nextButton = event.currentTarget.querySelector<HTMLButtonElement>(`[data-edit-mode='${nextMode}']`);
-    setEditMode(nextMode);
-    nextButton?.focus();
-    event.preventDefault();
-  }, [editMode]);
+  const handleEditModeKeyDown = React.useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>) => {
+      const keys = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End'];
+      if (!keys.includes(event.key)) return;
+      let nextMode: 'light' | 'dark';
+      if (event.key === 'Home') {
+        nextMode = 'light';
+      } else if (event.key === 'End') {
+        nextMode = 'dark';
+      } else {
+        nextMode = editMode === 'light' ? 'dark' : 'light';
+      }
+      const nextButton = event.currentTarget.querySelector<HTMLButtonElement>(
+        `[data-edit-mode='${nextMode}']`,
+      );
+      setEditMode(nextMode);
+      nextButton?.focus();
+      event.preventDefault();
+    },
+    [editMode],
+  );
 
   const modeOptions = [
     { value: 'light' as const, icon: Sun, label: t('themeSettingsCard.light') },
@@ -377,7 +419,10 @@ export const ThemeSettingsCard: React.FC<ThemeSettingsCardProps> = ({ t }) => {
                       id={`theme-mode-${opt.value}`}
                       aria-labelledby={`theme-mode-${opt.value}-label`}
                     />
-                    <Icon className={cn('size-4', isSelected ? 'text-foreground' : 'text-tertiary')} aria-hidden="true" />
+                    <Icon
+                      className={cn('size-4', isSelected ? 'text-foreground' : 'text-tertiary')}
+                      aria-hidden="true"
+                    />
                     <span
                       id={`theme-mode-${opt.value}-label`}
                       className="whitespace-nowrap text-label font-medium text-foreground"
@@ -427,9 +472,11 @@ export const ThemeSettingsCard: React.FC<ThemeSettingsCardProps> = ({ t }) => {
                             : 'text-secondary hover:text-foreground',
                         )}
                       >
-                        {mode === 'light'
-                          ? <Sun className="size-3.5" aria-hidden="true" />
-                          : <Moon className="size-3.5" aria-hidden="true" />}
+                        {mode === 'light' ? (
+                          <Sun className="size-3.5" aria-hidden="true" />
+                        ) : (
+                          <Moon className="size-3.5" aria-hidden="true" />
+                        )}
                         {t(mode === 'light' ? 'themeSettingsCard.light' : 'themeSettingsCard.dark')}
                       </button>
                     );
@@ -510,7 +557,9 @@ export const ThemeSettingsCard: React.FC<ThemeSettingsCardProps> = ({ t }) => {
                       )}
                     </span>
                     <span className="truncate px-0.5 text-label-sm font-medium text-foreground">
-                      {THEME_PRESET_LABEL_KEYS[preset.id] ? t(THEME_PRESET_LABEL_KEYS[preset.id]!) : preset.labelEn}
+                      {THEME_PRESET_LABEL_KEYS[preset.id]
+                        ? t(THEME_PRESET_LABEL_KEYS[preset.id]!)
+                        : preset.labelEn}
                     </span>
                   </button>
                 );
@@ -528,7 +577,10 @@ export const ThemeSettingsCard: React.FC<ThemeSettingsCardProps> = ({ t }) => {
               <AccordionContent className="space-y-4 pb-3.5 pt-1">
                 <FineTuneSubgroup title={t('themeSettingsCard.group-colors')}>
                   {colorTokenRows.map((config) => (
-                    <div key={config.key} className="flex flex-wrap items-center justify-between gap-3">
+                    <div
+                      key={config.key}
+                      className="flex flex-wrap items-center justify-between gap-3"
+                    >
                       <span className="text-label font-medium text-foreground">
                         {t(config.labelKey)}
                       </span>
@@ -552,7 +604,9 @@ export const ThemeSettingsCard: React.FC<ThemeSettingsCardProps> = ({ t }) => {
                   <TokenSelectRow
                     label={t('themeSettingsCard.font-family')}
                     value={themeTokens.fontFamily ?? 'default'}
-                    onValueChange={(value) => updateThemeTokens({ fontFamily: value as ThemeFontFamily })}
+                    onValueChange={(value) =>
+                      updateThemeTokens({ fontFamily: value as ThemeFontFamily })
+                    }
                     options={fontFamilyOptions}
                   />
                   <TokenSelectRow
@@ -582,13 +636,17 @@ export const ThemeSettingsCard: React.FC<ThemeSettingsCardProps> = ({ t }) => {
                   <TokenSelectRow
                     label={t('themeSettingsCard.border-contrast')}
                     value={themeTokens.borderContrast ?? 'default'}
-                    onValueChange={(value) => updateThemeTokens({ borderContrast: value as ThemeBorderContrast })}
+                    onValueChange={(value) =>
+                      updateThemeTokens({ borderContrast: value as ThemeBorderContrast })
+                    }
                     options={borderContrastOptions}
                   />
                   <TokenSelectRow
                     label={t('themeSettingsCard.shadow-strength')}
                     value={themeTokens.shadowStrength ?? 'default'}
-                    onValueChange={(value) => updateThemeTokens({ shadowStrength: value as ThemeShadowStrength })}
+                    onValueChange={(value) =>
+                      updateThemeTokens({ shadowStrength: value as ThemeShadowStrength })
+                    }
                     options={shadowStrengthOptions}
                   />
                   <div className="flex items-center justify-between gap-4">
@@ -603,9 +661,11 @@ export const ThemeSettingsCard: React.FC<ThemeSettingsCardProps> = ({ t }) => {
                     <Switch
                       aria-label={t('themeSettingsCard.reduce-motion')}
                       checked={themeTokens.animation === 'reduced'}
-                      onCheckedChange={(checked) => updateThemeTokens({
-                        animation: checked ? 'reduced' : 'normal',
-                      })}
+                      onCheckedChange={(checked) =>
+                        updateThemeTokens({
+                          animation: checked ? 'reduced' : 'normal',
+                        })
+                      }
                     />
                   </div>
                 </FineTuneSubgroup>

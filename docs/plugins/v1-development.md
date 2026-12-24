@@ -6,21 +6,21 @@
 
 ## 能力演进总览
 
-| 版本 | 核心能力 | 参考实现 |
-|---|---|---|
-| **V1.0** | 本地 Worker 插件（`worker_threads.Worker`）、Manifest 校验、隔离 `storage`、仓库操作 / 处理器 / 导出器 | [`markdown-exporter`](../../examples/plugins/markdown-exporter) |
-| **V1.1** | Release 处理器（`runReleaseProcessor`）、只读内存快照 `github.*` API、用户确认的 Release Asset 宿主下载 | [`smart-release-recommender`](../../examples/plugins/smart-release-recommender) |
-| **V1.2** | 沙箱页面贡献（`contributes.pages`）、`plugin-page:` 自定义协议、严格 CSP、`postMessage` 能力桥 | — |
-| **V1.3** | 页面高级能力：逐次确认的 `ai.generate`（`ai:invoke`）与 SearXNG `web.search`（`web:search`） | — |
-| **V1.4** | 仓库卡片弹窗动作（`opensPage`）、仓库元数据与 README 上下文下发、页面输出能力（剪贴板文本/图片、原生保存文件） | [`repo-info-card`](../../examples/plugins/repo-info-card) |
-| **V1.5** | 页面只读网络代理 `network.request`（`network:api.github.com`）、账号标签 `accountTag` / `acct` | [`repo-insights`](../../examples/plugins/repo-insights) |
-| **V1.6** | 紧凑小弹窗形态（`display: "popup"`）、页面外链能力 `shell.openExternal`（`external:open`）、自定义图标与卡片快捷操作排序、自助插件源市场 | [`repo-custom-fields`](../../examples/plugins/repo-custom-fields) |
+| 版本     | 核心能力                                                                                                                                 | 参考实现                                                                        |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| **V1.0** | 本地 Worker 插件（`worker_threads.Worker`）、Manifest 校验、隔离 `storage`、仓库操作 / 处理器 / 导出器                                   | [`markdown-exporter`](../../examples/plugins/markdown-exporter)                 |
+| **V1.1** | Release 处理器（`runReleaseProcessor`）、只读内存快照 `github.*` API、用户确认的 Release Asset 宿主下载                                  | [`smart-release-recommender`](../../examples/plugins/smart-release-recommender) |
+| **V1.2** | 沙箱页面贡献（`contributes.pages`）、`plugin-page:` 自定义协议、严格 CSP、`postMessage` 能力桥                                           | —                                                                               |
+| **V1.3** | 页面高级能力：逐次确认的 `ai.generate`（`ai:invoke`）与 SearXNG `web.search`（`web:search`）                                             | —                                                                               |
+| **V1.4** | 仓库卡片弹窗动作（`opensPage`）、仓库元数据与 README 上下文下发、页面输出能力（剪贴板文本/图片、原生保存文件）                           | [`repo-info-card`](../../examples/plugins/repo-info-card)                       |
+| **V1.5** | 页面只读网络代理 `network.request`（`network:api.github.com`）、账号标签 `accountTag` / `acct`                                           | [`repo-insights`](../../examples/plugins/repo-insights)                         |
+| **V1.6** | 紧凑小弹窗形态（`display: "popup"`）、页面外链能力 `shell.openExternal`（`external:open`）、自定义图标与卡片快捷操作排序、自助插件源市场 | [`repo-custom-fields`](../../examples/plugins/repo-custom-fields)               |
 
 ## 安全边界与信任模型
 
-| 插件形态 | 运行环境 | 信任假设 |
-|---|---|---|
-| **Worker 插件**（含 `main`） | 独立 `worker_threads.Worker` | **受信任的本地 Node.js 代码**。Worker 仅隔离生命周期、崩溃与超时，**不是安全沙箱**；插件代码仍可能直接访问本机文件、环境变量和网络。 |
+| 插件形态                                         | 运行环境                                                                       | 信任假设                                                                                                                                            |
+| ------------------------------------------------ | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Worker 插件**（含 `main`）                     | 独立 `worker_threads.Worker`                                                   | **受信任的本地 Node.js 代码**。Worker 仅隔离生命周期、崩溃与超时，**不是安全沙箱**；插件代码仍可能直接访问本机文件、环境变量和网络。                |
 | **页面插件**（`contributes.pages`，可无 `main`） | `sandbox="allow-scripts allow-same-origin"` iframe + `plugin-page://<id>` 协议 | **不可信页面内容**。无 Node.js、无 Electron API、无凭据；`allow-same-origin` 仅保留独立协议源以便宿主校验来源并拒绝文档导航替换，与宿主仍属不同源。 |
 
 > [!WARNING]
@@ -84,20 +84,20 @@ my-plugin/
 
 未实现的预留权限可以出现在 Manifest 中，但不会解锁对应 Host API：
 
-| 权限 | 适用范围 | 行为与约束 |
-|---|---|---|
-| `repositories:read` | Worker + 页面 | 读取宿主已加载的仓库快照，**包含已收藏的私有仓库元数据**；启用时会有单独提示。 |
-| `privateRepositories:read` | Worker + 页面 | 预留的独立过滤权限；当前与 `repositories:read` 同样覆盖私有仓库，也可单独满足仓库贡献校验。 |
-| `releases:read` | Worker + 页面 | 读取宿主已加载的 Release / Asset 快照（不含下载 URL）。 |
-| `storage` | Worker + 页面 | 按插件隔离的持久化 JSON 存储。 |
-| `clipboard:write` | Worker + 页面 | Worker Action 的 `copy` 建议，以及页面 Bridge 的 `clipboard.write` / `clipboard.writeImage`（V1.4）。 |
-| `external:open` | Worker + 页面 | Worker Action 的 `open-external`（仅无凭据 HTTPS），以及页面 Bridge 的 `shell.openExternal`（V1.6，http/https 白名单）。 |
-| `downloads:create` | Worker + 页面 | Release 推荐显示「宿主下载」，以及页面 Bridge 的 `downloads.saveFile`（V1.4）；始终由用户在原生对话框中确认保存位置。 |
-| `ai:invoke` | **仅页面 Bridge** | 逐次弹窗确认后调用当前激活的 AI Provider；Worker `context` 不提供此能力。 |
-| `web:search` | **仅页面 Bridge** | 逐次弹窗确认后查询用户配置的 SearXNG HTTPS 实例；Worker `context` 不提供此能力。 |
-| `network:<domain>` | **仅页面 Bridge**（V1.5） | 按主机授权的只读 GET 代理；当前仅支持 `api.github.com` 且路径受白名单限制（见「V1.5 页面网络能力」）。域名须为公网主机名，禁止 `localhost`；Worker 不提供此能力。 |
-| `repositories:write` | 预留 | V1 不提供写入仓库的 Host API。 |
-| `gists:read` | 预留 | V1 不提供 Gist 查询 API。 |
+| 权限                       | 适用范围                  | 行为与约束                                                                                                                                                        |
+| -------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `repositories:read`        | Worker + 页面             | 读取宿主已加载的仓库快照，**包含已收藏的私有仓库元数据**；启用时会有单独提示。                                                                                    |
+| `privateRepositories:read` | Worker + 页面             | 预留的独立过滤权限；当前与 `repositories:read` 同样覆盖私有仓库，也可单独满足仓库贡献校验。                                                                       |
+| `releases:read`            | Worker + 页面             | 读取宿主已加载的 Release / Asset 快照（不含下载 URL）。                                                                                                           |
+| `storage`                  | Worker + 页面             | 按插件隔离的持久化 JSON 存储。                                                                                                                                    |
+| `clipboard:write`          | Worker + 页面             | Worker Action 的 `copy` 建议，以及页面 Bridge 的 `clipboard.write` / `clipboard.writeImage`（V1.4）。                                                             |
+| `external:open`            | Worker + 页面             | Worker Action 的 `open-external`（仅无凭据 HTTPS），以及页面 Bridge 的 `shell.openExternal`（V1.6，http/https 白名单）。                                          |
+| `downloads:create`         | Worker + 页面             | Release 推荐显示「宿主下载」，以及页面 Bridge 的 `downloads.saveFile`（V1.4）；始终由用户在原生对话框中确认保存位置。                                             |
+| `ai:invoke`                | **仅页面 Bridge**         | 逐次弹窗确认后调用当前激活的 AI Provider；Worker `context` 不提供此能力。                                                                                         |
+| `web:search`               | **仅页面 Bridge**         | 逐次弹窗确认后查询用户配置的 SearXNG HTTPS 实例；Worker `context` 不提供此能力。                                                                                  |
+| `network:<domain>`         | **仅页面 Bridge**（V1.5） | 按主机授权的只读 GET 代理；当前仅支持 `api.github.com` 且路径受白名单限制（见「V1.5 页面网络能力」）。域名须为公网主机名，禁止 `localhost`；Worker 不提供此能力。 |
+| `repositories:write`       | 预留                      | V1 不提供写入仓库的 Host API。                                                                                                                                    |
+| `gists:read`               | 预留                      | V1 不提供 Gist 查询 API。                                                                                                                                         |
 
 ## Manifest 规范
 
@@ -123,12 +123,8 @@ my-plugin/
         "placement": "repository-card"
       }
     ],
-    "repositoryProcessors": [
-      { "id": "health", "title": "Repository health" }
-    ],
-    "releaseProcessors": [
-      { "id": "recommend-asset", "title": "Recommend asset" }
-    ],
+    "repositoryProcessors": [{ "id": "health", "title": "Repository health" }],
+    "releaseProcessors": [{ "id": "recommend-asset", "title": "Recommend asset" }],
     "exporters": [
       {
         "id": "markdown",
@@ -137,9 +133,7 @@ my-plugin/
         "mimeType": "text/markdown"
       }
     ],
-    "pages": [
-      { "id": "dashboard", "title": "Repository Health", "entry": "ui/index.html" }
-    ]
+    "pages": [{ "id": "dashboard", "title": "Repository Health", "entry": "ui/index.html" }]
   }
 }
 ```
@@ -193,7 +187,7 @@ const release = await context.github.getRelease(releaseId);
 
 ```js
 return { type: 'text', content: '...', suggestedAction: 'copy' }; // 或 'save'
-return { type: 'notice', level: 'info', message: 'Done' };        // info | warning | error
+return { type: 'notice', level: 'info', message: 'Done' }; // info | warning | error
 return { type: 'open-external', url: 'https://example.com' };
 ```
 
@@ -201,7 +195,7 @@ return { type: 'open-external', url: 'https://example.com' };
 
 ```js
 return {
-  repositories: [{ id: 1, summary: 'Active', tags: ['healthy'], category: 'tools' }]
+  repositories: [{ id: 1, summary: 'Active', tags: ['healthy'], category: 'tools' }],
 };
 ```
 
@@ -217,7 +211,7 @@ return { content: '# Repositories', fileName: 'stars.md' };
 return {
   recommendedAssetId: 123,
   confidence: 0.92,
-  reason: 'Windows x64 installer'
+  reason: 'Windows x64 installer',
 };
 ```
 
@@ -251,35 +245,38 @@ return {
 iframe 加载完成后宿主发送 `plugin-page:init`（含一次性 `token` 以及弹窗模式下的 `context`）。页面通过 `window.parent.postMessage` 发起能力请求：
 
 ```js
-window.parent.postMessage({
-  type: 'plugin-page:request',
-  pluginId: 'com.githubstarsmanager.repo-insights',
-  pageId: 'insights',
-  requestId: 'request_1',
-  token,
-  method: 'repositories.search',
-  args: { query: 'react', limit: 20 },
-  origin: window.location.origin,
-}, '*');
+window.parent.postMessage(
+  {
+    type: 'plugin-page:request',
+    pluginId: 'com.githubstarsmanager.repo-insights',
+    pageId: 'insights',
+    requestId: 'request_1',
+    token,
+    method: 'repositories.search',
+    args: { query: 'react', limit: 20 },
+    origin: window.location.origin,
+  },
+  '*',
+);
 ```
 
 宿主窗口在开发期为 `localhost`、打包后为 `file://`，因此页面发往宿主必须使用 `'*'` 并在消息体中携带 `origin`；宿主严格校验 `event.source`、`event.origin === 'plugin-page://<插件 id>'`、消息内 `origin` 字段、一次性 `token` 与参数 Schema，回包时定向发往该精确来源。
 
 页面 Bridge 支持的全部方法：
 
-| 方法 | 所需权限 | 说明 |
-|---|---|---|
-| `repositories.search` | `repositories:read` / `privateRepositories:read` | 搜索内存仓库快照（`query` ≤ 200，`limit` 1–100） |
-| `repositories.get` | `repositories:read` / `privateRepositories:read` | 按 `repositoryId` 读取单个仓库快照 |
-| `releases.get` | `releases:read` | 按 `releaseId` 读取 Release 快照 |
-| `storage.get` / `set` / `delete` | `storage` | 读写隔离插件存储 |
-| `ai.generate` | `ai:invoke` | V1.3：逐次确认后调用当前激活 AI Provider |
-| `web.search` | `web:search` | V1.3：逐次确认后查询用户配置的 SearXNG |
-| `clipboard.write` | `clipboard:write` | V1.4：写入文本到系统剪贴板（≤ 200,000 字符） |
-| `clipboard.writeImage` | `clipboard:write` | V1.4：解码 PNG base64 写入剪贴板图像（10 MiB 载荷上限） |
-| `downloads.saveFile` | `downloads:create` | V1.4：原生保存对话框确认后写文件（10 MiB 载荷上限） |
-| `network.request` | `network:<domain>` | V1.5：经宿主代理发起白名单只读 GET 请求 |
-| `shell.openExternal` | `external:open` | V1.6：经宿主用系统浏览器打开 http/https 外链 |
+| 方法                             | 所需权限                                         | 说明                                                    |
+| -------------------------------- | ------------------------------------------------ | ------------------------------------------------------- |
+| `repositories.search`            | `repositories:read` / `privateRepositories:read` | 搜索内存仓库快照（`query` ≤ 200，`limit` 1–100）        |
+| `repositories.get`               | `repositories:read` / `privateRepositories:read` | 按 `repositoryId` 读取单个仓库快照                      |
+| `releases.get`                   | `releases:read`                                  | 按 `releaseId` 读取 Release 快照                        |
+| `storage.get` / `set` / `delete` | `storage`                                        | 读写隔离插件存储                                        |
+| `ai.generate`                    | `ai:invoke`                                      | V1.3：逐次确认后调用当前激活 AI Provider                |
+| `web.search`                     | `web:search`                                     | V1.3：逐次确认后查询用户配置的 SearXNG                  |
+| `clipboard.write`                | `clipboard:write`                                | V1.4：写入文本到系统剪贴板（≤ 200,000 字符）            |
+| `clipboard.writeImage`           | `clipboard:write`                                | V1.4：解码 PNG base64 写入剪贴板图像（10 MiB 载荷上限） |
+| `downloads.saveFile`             | `downloads:create`                               | V1.4：原生保存对话框确认后写文件（10 MiB 载荷上限）     |
+| `network.request`                | `network:<domain>`                               | V1.5：经宿主代理发起白名单只读 GET 请求                 |
+| `shell.openExternal`             | `external:open`                                  | V1.6：经宿主用系统浏览器打开 http/https 外链            |
 
 ## V1.3 页面高级能力（`ai.generate` 与 `web.search`）
 
@@ -319,9 +316,7 @@ args: { query: 'open source alternatives', limit: 5 } // query ≤ 200，limit 1
         "opensPage": "info-card"
       }
     ],
-    "pages": [
-      { "id": "info-card", "title": "Repository Info Card", "entry": "ui/index.html" }
-    ]
+    "pages": [{ "id": "info-card", "title": "Repository Info Card", "entry": "ui/index.html" }]
   }
 }
 ```
@@ -401,30 +396,30 @@ args: {
 
 ## 限额汇总
 
-| 项目 | 上限 |
-|---|---|
-| Manifest / 安装包 | 256 KiB / 2000 文件 / 50 MiB（禁止符号链接） |
-| 单次仓库列表 / 快照上限 | 1000 仓库/次；快照 10000 仓库 / 20000 Release（合计 64 MiB） |
-| Action / Processor / Exporter 输出 | 1 MiB / 1 MiB / 5 MiB |
-| Storage 键 / 单值 / 插件总配额 | 128 字符 / 64 KiB / 1 MiB |
-| 日志单条 / 文件 | 4000 字符 / 1 MiB（轮转 `.log.1`） |
-| Worker 调用超时 | 5 秒 |
-| 页面资源 / 并发 / 频率 | 单文件 20 MiB；8 并发 / 120 次每分钟 |
-| 页面请求载荷 | 1 MiB（`clipboard.writeImage` / `downloads.saveFile` 为 10 MiB） |
-| `network.request` 超时 / 正文 | 15 秒 / 4 MiB |
-| `ai.generate`（system / user / 输出） | 2000 / 160000 / 65536 字符 |
-| `web.search`（query / limit / 超时 / 响应） | 200 字符 / 1–10 / 8 秒 / 256 KiB |
-| 剪贴板文本 / 宿主下载资源 | 200,000 字符 / 8 GiB |
-| 市场插件源 / 单源目录探测 | 最多 50 个源 / 每源 200 个子目录 |
+| 项目                                        | 上限                                                             |
+| ------------------------------------------- | ---------------------------------------------------------------- |
+| Manifest / 安装包                           | 256 KiB / 2000 文件 / 50 MiB（禁止符号链接）                     |
+| 单次仓库列表 / 快照上限                     | 1000 仓库/次；快照 10000 仓库 / 20000 Release（合计 64 MiB）     |
+| Action / Processor / Exporter 输出          | 1 MiB / 1 MiB / 5 MiB                                            |
+| Storage 键 / 单值 / 插件总配额              | 128 字符 / 64 KiB / 1 MiB                                        |
+| 日志单条 / 文件                             | 4000 字符 / 1 MiB（轮转 `.log.1`）                               |
+| Worker 调用超时                             | 5 秒                                                             |
+| 页面资源 / 并发 / 频率                      | 单文件 20 MiB；8 并发 / 120 次每分钟                             |
+| 页面请求载荷                                | 1 MiB（`clipboard.writeImage` / `downloads.saveFile` 为 10 MiB） |
+| `network.request` 超时 / 正文               | 15 秒 / 4 MiB                                                    |
+| `ai.generate`（system / user / 输出）       | 2000 / 160000 / 65536 字符                                       |
+| `web.search`（query / limit / 超时 / 响应） | 200 字符 / 1–10 / 8 秒 / 256 KiB                                 |
+| 剪贴板文本 / 宿主下载资源                   | 200,000 字符 / 8 GiB                                             |
+| 市场插件源 / 单源目录探测                   | 最多 50 个源 / 每源 200 个子目录                                 |
 
 ## 官方示例
 
 仓库 [`examples/plugins/`](../../examples/plugins/) 包含 5 个完整可安装示例（同时也是插件市场的默认内置源）：
 
-| 目录 | 形态 | 核心演示能力 |
-|---|---|---|
-| [`markdown-exporter`](../../examples/plugins/markdown-exporter) | Worker | 卡片 + 批量 Action、Processor、Exporter、`storage`、`clipboard:write` |
-| [`smart-release-recommender`](../../examples/plugins/smart-release-recommender) | Worker | Release Processor、`hostEnvironment`、`downloads:create` 宿主下载 |
-| [`repo-info-card`](../../examples/plugins/repo-info-card) | 页面（V1.4 全屏弹窗） | `opensPage`、仓库元数据 + README 上下文、`ai.generate` 长文本、Shadow DOM + Constructable Stylesheet、PNG 导出 |
-| [`repo-insights`](../../examples/plugins/repo-insights) | 页面（V1.5 全屏弹窗） | `network.request` 实时指标、本地打包 Chart.js、健康度评分、`ai:invoke` 动态分析、按 `accountTag` 隔离的 `storage` 缓存 |
-| [`repo-custom-fields`](../../examples/plugins/repo-custom-fields) | 页面（V1.6 紧凑弹窗） | `display: "popup"`、`shell.openExternal` 外链、`storage` 按仓库存字段、预览 ⇄ 编辑与拖拽排序 |
+| 目录                                                                            | 形态                  | 核心演示能力                                                                                                           |
+| ------------------------------------------------------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| [`markdown-exporter`](../../examples/plugins/markdown-exporter)                 | Worker                | 卡片 + 批量 Action、Processor、Exporter、`storage`、`clipboard:write`                                                  |
+| [`smart-release-recommender`](../../examples/plugins/smart-release-recommender) | Worker                | Release Processor、`hostEnvironment`、`downloads:create` 宿主下载                                                      |
+| [`repo-info-card`](../../examples/plugins/repo-info-card)                       | 页面（V1.4 全屏弹窗） | `opensPage`、仓库元数据 + README 上下文、`ai.generate` 长文本、Shadow DOM + Constructable Stylesheet、PNG 导出         |
+| [`repo-insights`](../../examples/plugins/repo-insights)                         | 页面（V1.5 全屏弹窗） | `network.request` 实时指标、本地打包 Chart.js、健康度评分、`ai:invoke` 动态分析、按 `accountTag` 隔离的 `storage` 缓存 |
+| [`repo-custom-fields`](../../examples/plugins/repo-custom-fields)               | 页面（V1.6 紧凑弹窗） | `display: "popup"`、`shell.openExternal` 外链、`storage` 按仓库存字段、预览 ⇄ 编辑与拖拽排序                           |

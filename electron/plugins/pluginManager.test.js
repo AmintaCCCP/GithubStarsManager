@@ -65,13 +65,16 @@ test('reports damaged plugins without preventing valid plugins from loading', (t
 
   const result = createPluginManager({ pluginsRoot: root }).scan();
 
-  assert.deepEqual(result.plugins.map((plugin) => plugin.manifest.id), ['com.example.valid']);
+  assert.deepEqual(
+    result.plugins.map((plugin) => plugin.manifest.id),
+    ['com.example.valid'],
+  );
   assert.deepEqual(
     result.invalidPlugins.map((plugin) => [plugin.directoryName, plugin.code]),
     [
       ['damaged', 'MANIFEST_JSON_INVALID'],
       ['missing-manifest', 'MANIFEST_NOT_FOUND'],
-    ]
+    ],
   );
 });
 
@@ -82,7 +85,10 @@ test('rejects duplicate plugin ids deterministically', (t) => {
 
   const result = createPluginManager({ pluginsRoot: root }).scan();
 
-  assert.deepEqual(result.plugins.map((plugin) => plugin.directoryName), ['alpha']);
+  assert.deepEqual(
+    result.plugins.map((plugin) => plugin.directoryName),
+    ['alpha'],
+  );
   assert.deepEqual(result.invalidPlugins, [
     {
       directoryName: 'beta',
@@ -109,7 +115,7 @@ test('rejects escaping, missing, and directory entry paths', (t) => {
       ['directory', 'PLUGIN_ENTRY_NOT_FILE'],
       ['escape', 'PLUGIN_ENTRY_OUTSIDE_DIRECTORY'],
       ['missing', 'PLUGIN_ENTRY_NOT_FOUND'],
-    ]
+    ],
   );
 });
 
@@ -128,10 +134,15 @@ test('scanning reads metadata but never executes plugin code', (t) => {
 
 test('reuses cached discovery for lookups and scan explicitly refreshes it', (t) => {
   const root = createWorkspace(t);
-  writePlugin(root, 'page', validManifest('com.example.cached', {
-    main: undefined,
-    contributes: { pages: [{ id: 'dashboard', title: 'Dashboard', entry: 'index.html' }] },
-  }), { 'index.html': '<!doctype html>' });
+  writePlugin(
+    root,
+    'page',
+    validManifest('com.example.cached', {
+      main: undefined,
+      contributes: { pages: [{ id: 'dashboard', title: 'Dashboard', entry: 'index.html' }] },
+    }),
+    { 'index.html': '<!doctype html>' },
+  );
   const manager = createPluginManager({ pluginsRoot: root });
   const originalRead = fs.readFileSync;
   let manifestReads = 0;
@@ -139,7 +150,9 @@ test('reuses cached discovery for lookups and scan explicitly refreshes it', (t)
     if (String(args[0]).endsWith('manifest.json')) manifestReads += 1;
     return originalRead.apply(this, args);
   };
-  t.after(() => { fs.readFileSync = originalRead; });
+  t.after(() => {
+    fs.readFileSync = originalRead;
+  });
 
   manager.scan();
   manager.getPage('com.example.cached', 'dashboard');
@@ -171,11 +184,15 @@ test('rejects symlinked plugin directories and entry files that escape the plugi
   fs.writeFileSync(path.join(outside, 'worker.js'), '');
   fs.writeFileSync(
     path.join(outside, 'manifest.json'),
-    JSON.stringify(validManifest('com.example.linked-directory'))
+    JSON.stringify(validManifest('com.example.linked-directory')),
   );
 
   const directoryLink = path.join(root, 'linked-directory');
-  const entryDirectory = writePlugin(root, 'linked-entry', validManifest('com.example.linked-entry'));
+  const entryDirectory = writePlugin(
+    root,
+    'linked-entry',
+    validManifest('com.example.linked-entry'),
+  );
   try {
     fs.symlinkSync(outside, directoryLink, 'junction');
     fs.symlinkSync(path.join(outside, 'worker.js'), path.join(entryDirectory, 'worker.js'), 'file');
@@ -190,19 +207,37 @@ test('rejects symlinked plugin directories and entry files that escape the plugi
     [
       ['linked-directory', 'PLUGIN_DIRECTORY_OUTSIDE_ROOT'],
       ['linked-entry', 'PLUGIN_ENTRY_OUTSIDE_DIRECTORY'],
-    ]
+    ],
   );
 });
 
 function createFakeRuntime(events, actionResult = { type: 'text', content: 'ok' }) {
   return {
-    async activate() { events.push('activate'); },
-    async deactivate() { events.push('deactivate'); },
-    async runAction(input) { events.push(['runAction', input]); return actionResult; },
-    async runProcessor(input) { events.push(['runProcessor', input]); return { repositories: [] }; },
-    async runReleaseProcessor(input) { events.push(['runReleaseProcessor', input]); return { recommendedAssetId: 3, confidence: 0.9, reason: 'Windows x64' }; },
-    async runExporter(input) { events.push(['runExporter', input]); return { content: '# Export' }; },
-    terminate() { events.push('terminate'); },
+    async activate() {
+      events.push('activate');
+    },
+    async deactivate() {
+      events.push('deactivate');
+    },
+    async runAction(input) {
+      events.push(['runAction', input]);
+      return actionResult;
+    },
+    async runProcessor(input) {
+      events.push(['runProcessor', input]);
+      return { repositories: [] };
+    },
+    async runReleaseProcessor(input) {
+      events.push(['runReleaseProcessor', input]);
+      return { recommendedAssetId: 3, confidence: 0.9, reason: 'Windows x64' };
+    },
+    async runExporter(input) {
+      events.push(['runExporter', input]);
+      return { content: '# Export' };
+    },
+    terminate() {
+      events.push('terminate');
+    },
   };
 }
 
@@ -210,12 +245,17 @@ test('requires exact permission confirmation before enabling and persists lifecy
   const root = createWorkspace(t);
   const statePath = path.join(root, '..', `${path.basename(root)}-state.json`);
   t.after(() => fs.rmSync(statePath, { force: true }));
-  writePlugin(root, 'exporter', validManifest('com.example.exporter', {
-    permissions: ['repositories:read'],
-    contributes: {
-      repositoryActions: [{ id: 'export', title: 'Export', placement: 'bulk-toolbar' }],
-    },
-  }), { 'worker.js': '' });
+  writePlugin(
+    root,
+    'exporter',
+    validManifest('com.example.exporter', {
+      permissions: ['repositories:read'],
+      contributes: {
+        repositoryActions: [{ id: 'export', title: 'Export', placement: 'bulk-toolbar' }],
+      },
+    }),
+    { 'worker.js': '' },
+  );
   const events = [];
   const manager = createPluginManager({
     pluginsRoot: root,
@@ -224,24 +264,37 @@ test('requires exact permission confirmation before enabling and persists lifecy
   });
 
   assert.equal((await manager.list()).plugins[0].status, 'disabled');
-  assert.equal((await manager.enable('com.example.exporter', [])).error.code, 'PLUGIN_PERMISSION_CONFIRMATION_REQUIRED');
-  assert.deepEqual(await manager.enable('com.example.exporter', ['repositories:read']), { success: true });
+  assert.equal(
+    (await manager.enable('com.example.exporter', [])).error.code,
+    'PLUGIN_PERMISSION_CONFIRMATION_REQUIRED',
+  );
+  assert.deepEqual(await manager.enable('com.example.exporter', ['repositories:read']), {
+    success: true,
+  });
   assert.equal((await manager.list()).plugins[0].status, 'active');
   assert.deepEqual(events, ['activate']);
 
   assert.deepEqual(await manager.disable('com.example.exporter'), { success: true });
   assert.equal((await manager.list()).plugins[0].status, 'disabled');
   assert.deepEqual(events, ['activate', 'deactivate']);
-  assert.equal(JSON.parse(fs.readFileSync(statePath, 'utf8')).plugins['com.example.exporter'].enabled, false);
+  assert.equal(
+    JSON.parse(fs.readFileSync(statePath, 'utf8')).plugins['com.example.exporter'].enabled,
+    false,
+  );
 });
 
 test('rejects duplicated or unknown granted permissions instead of enabling', async (t) => {
   const root = createWorkspace(t);
   const statePath = path.join(root, '..', `${path.basename(root)}-state.json`);
   t.after(() => fs.rmSync(statePath, { force: true }));
-  writePlugin(root, 'duplicates', validManifest('com.example.duplicates', {
-    permissions: ['repositories:read', 'ai:invoke'],
-  }), { 'worker.js': '' });
+  writePlugin(
+    root,
+    'duplicates',
+    validManifest('com.example.duplicates', {
+      permissions: ['repositories:read', 'ai:invoke'],
+    }),
+    { 'worker.js': '' },
+  );
   const events = [];
   const manager = createPluginManager({
     pluginsRoot: root,
@@ -249,7 +302,10 @@ test('rejects duplicated or unknown granted permissions instead of enabling', as
     runtimeFactory: () => createFakeRuntime(events),
   });
 
-  const duplicated = await manager.enable('com.example.duplicates', ['repositories:read', 'repositories:read']);
+  const duplicated = await manager.enable('com.example.duplicates', [
+    'repositories:read',
+    'repositories:read',
+  ]);
   assert.equal(duplicated.error.code, 'PLUGIN_PERMISSION_CONFIRMATION_REQUIRED');
   const unknown = await manager.enable('com.example.duplicates', ['repositories:read', 'made:up']);
   assert.equal(unknown.error.code, 'PLUGIN_PERMISSION_CONFIRMATION_REQUIRED');
@@ -257,7 +313,7 @@ test('rejects duplicated or unknown granted permissions instead of enabling', as
 
   assert.deepEqual(
     await manager.enable('com.example.duplicates', ['repositories:read', 'ai:invoke']),
-    { success: true }
+    { success: true },
   );
   assert.deepEqual(events, ['activate']);
 });
@@ -272,7 +328,10 @@ test('coalesces concurrent activation requests for the same plugin', async (t) =
   const manager = createPluginManager({
     pluginsRoot: root,
     statePath,
-    runtimeFactory: () => { runtimeCount += 1; return createFakeRuntime(events); },
+    runtimeFactory: () => {
+      runtimeCount += 1;
+      return createFakeRuntime(events);
+    },
   });
 
   const [first, second] = await Promise.all([
@@ -292,7 +351,9 @@ test('concurrent enable waits for a failing in-flight activation instead of repo
   t.after(() => fs.rmSync(statePath, { force: true }));
   writePlugin(root, 'failing', validManifest('com.example.failing'), { 'worker.js': '' });
   let releaseActivation;
-  const gate = new Promise((resolve) => { releaseActivation = resolve; });
+  const gate = new Promise((resolve) => {
+    releaseActivation = resolve;
+  });
   const manager = createPluginManager({
     pluginsRoot: root,
     statePath,
@@ -323,15 +384,27 @@ test('never leaves an active Worker when a plugin is disabled during activation'
   writePlugin(root, 'slow', validManifest('com.example.slow'), { 'worker.js': '' });
   const events = [];
   let releaseActivation;
-  const gate = new Promise((resolve) => { releaseActivation = resolve; });
+  const gate = new Promise((resolve) => {
+    releaseActivation = resolve;
+  });
   const manager = createPluginManager({
     pluginsRoot: root,
     statePath,
     runtimeFactory: () => ({
-      async activate() { events.push('activate'); await gate; events.push('activated'); },
-      async deactivate() { events.push('deactivate'); },
-      async runAction() { return { type: 'text', content: 'ok' }; },
-      terminate() { events.push('terminate'); },
+      async activate() {
+        events.push('activate');
+        await gate;
+        events.push('activated');
+      },
+      async deactivate() {
+        events.push('deactivate');
+      },
+      async runAction() {
+        return { type: 'text', content: 'ok' };
+      },
+      terminate() {
+        events.push('terminate');
+      },
     }),
   });
 
@@ -352,14 +425,24 @@ test('serializes overlapping enable and disable so a later disable wins', async 
   writePlugin(root, 'overlap', validManifest('com.example.overlap'), { 'worker.js': '' });
   const events = [];
   let releaseDisable;
-  const gate = new Promise((resolve) => { releaseDisable = resolve; });
+  const gate = new Promise((resolve) => {
+    releaseDisable = resolve;
+  });
   const manager = createPluginManager({
     pluginsRoot: root,
     statePath,
     runtimeFactory: () => ({
-      async activate() { events.push('activate'); },
-      async deactivate() { events.push('deactivate-start'); await gate; events.push('deactivate-end'); },
-      terminate() { events.push('terminate'); },
+      async activate() {
+        events.push('activate');
+      },
+      async deactivate() {
+        events.push('deactivate-start');
+        await gate;
+        events.push('deactivate-end');
+      },
+      terminate() {
+        events.push('terminate');
+      },
     }),
   });
 
@@ -378,12 +461,15 @@ test('restores enabled plugins and disables them when permissions change', async
   const statePath = path.join(root, '..', `${path.basename(root)}-state.json`);
   t.after(() => fs.rmSync(statePath, { force: true }));
   writePlugin(root, 'plugin', validManifest('com.example.restore'), { 'worker.js': '' });
-  fs.writeFileSync(statePath, JSON.stringify({
-    version: 1,
-    plugins: {
-      'com.example.restore': { enabled: true, grantedPermissions: [] },
-    },
-  }));
+  fs.writeFileSync(
+    statePath,
+    JSON.stringify({
+      version: 1,
+      plugins: {
+        'com.example.restore': { enabled: true, grantedPermissions: [] },
+      },
+    }),
+  );
   const restoredEvents = [];
   const restored = createPluginManager({
     pluginsRoot: root,
@@ -410,12 +496,17 @@ test('runs only declared actions for active plugins with sanitized repository da
   const root = createWorkspace(t);
   const statePath = path.join(root, '..', `${path.basename(root)}-state.json`);
   t.after(() => fs.rmSync(statePath, { force: true }));
-  writePlugin(root, 'actions', validManifest('com.example.actions', {
-    permissions: ['repositories:read'],
-    contributes: {
-      repositoryActions: [{ id: 'export', title: 'Export', placement: 'bulk-toolbar' }],
-    },
-  }), { 'worker.js': '' });
+  writePlugin(
+    root,
+    'actions',
+    validManifest('com.example.actions', {
+      permissions: ['repositories:read'],
+      contributes: {
+        repositoryActions: [{ id: 'export', title: 'Export', placement: 'bulk-toolbar' }],
+      },
+    }),
+    { 'worker.js': '' },
+  );
   const events = [];
   const manager = createPluginManager({
     pluginsRoot: root,
@@ -425,26 +516,30 @@ test('runs only declared actions for active plugins with sanitized repository da
   await manager.enable('com.example.actions', ['repositories:read']);
 
   const missing = await manager.runAction({
-    pluginId: 'com.example.actions', actionId: 'missing', repositories: [],
+    pluginId: 'com.example.actions',
+    actionId: 'missing',
+    repositories: [],
   });
   assert.equal(missing.error.code, 'PLUGIN_ACTION_NOT_FOUND');
 
   const result = await manager.runAction({
     pluginId: 'com.example.actions',
     actionId: 'export',
-    repositories: [{
-      id: 1,
-      name: 'project',
-      full_name: 'owner/project',
-      description: null,
-      html_url: 'https://github.com/owner/project',
-      created_at: '2026-01-01T00:00:00Z',
-      updated_at: '2026-01-01T00:00:00Z',
-      pushed_at: '2026-01-01T00:00:00Z',
-      owner: { login: 'owner', avatar_url: 'private' },
-      topics: [],
-      token: 'must not cross',
-    }],
+    repositories: [
+      {
+        id: 1,
+        name: 'project',
+        full_name: 'owner/project',
+        description: null,
+        html_url: 'https://github.com/owner/project',
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+        pushed_at: '2026-01-01T00:00:00Z',
+        owner: { login: 'owner', avatar_url: 'private' },
+        topics: [],
+        token: 'must not cross',
+      },
+    ],
   });
   assert.deepEqual(result, { success: true, result: { type: 'text', content: 'ok' } });
   const actionInput = events.find((event) => Array.isArray(event))[1];
@@ -469,7 +564,10 @@ test('disables a plugin before uninstalling only its validated directory', async
   });
   await manager.enable('com.example.remove', []);
 
-  assert.deepEqual(await manager.uninstall('com.example.remove'), { success: true, dataRemoved: false });
+  assert.deepEqual(await manager.uninstall('com.example.remove'), {
+    success: true,
+    dataRemoved: false,
+  });
   assert.deepEqual(events, ['activate', 'deactivate']);
   assert.equal(fs.existsSync(pluginDirectory), false);
   assert.equal(fs.readFileSync(sibling, 'utf8'), 'keep');
@@ -482,12 +580,22 @@ test('keeps or deletes isolated plugin storage and logs according to uninstall c
   const dataRoot = path.join(workspace, 'plugin-data');
   const logsRoot = path.join(workspace, 'plugin-logs');
   const statePath = path.join(workspace, 'plugins-state.json');
-  writePlugin(pluginsRoot, 'keep-data', validManifest('com.example.keep-data', { permissions: ['storage'] }), {
-    'worker.js': '',
-  });
-  writePlugin(pluginsRoot, 'wipe-data', validManifest('com.example.wipe-data', { permissions: ['storage'] }), {
-    'worker.js': '',
-  });
+  writePlugin(
+    pluginsRoot,
+    'keep-data',
+    validManifest('com.example.keep-data', { permissions: ['storage'] }),
+    {
+      'worker.js': '',
+    },
+  );
+  writePlugin(
+    pluginsRoot,
+    'wipe-data',
+    validManifest('com.example.wipe-data', { permissions: ['storage'] }),
+    {
+      'worker.js': '',
+    },
+  );
   fs.mkdirSync(dataRoot, { recursive: true });
   fs.mkdirSync(logsRoot, { recursive: true });
   fs.writeFileSync(path.join(dataRoot, 'com.example.keep-data.json'), '{"settings":true}\n');
@@ -505,25 +613,39 @@ test('keeps or deletes isolated plugin storage and logs according to uninstall c
   await manager.enable('com.example.keep-data', ['storage']);
   await manager.enable('com.example.wipe-data', ['storage']);
 
-  assert.deepEqual(await manager.uninstall('com.example.keep-data', false), { success: true, dataRemoved: false });
+  assert.deepEqual(await manager.uninstall('com.example.keep-data', false), {
+    success: true,
+    dataRemoved: false,
+  });
   assert.equal(fs.existsSync(path.join(dataRoot, 'com.example.keep-data.json')), true);
   assert.equal(fs.existsSync(path.join(logsRoot, 'com.example.keep-data.log')), true);
 
-  assert.deepEqual(await manager.uninstall('com.example.wipe-data', true), { success: true, dataRemoved: true });
+  assert.deepEqual(await manager.uninstall('com.example.wipe-data', true), {
+    success: true,
+    dataRemoved: true,
+  });
   assert.equal(fs.existsSync(path.join(dataRoot, 'com.example.wipe-data.json')), false);
   assert.equal(fs.existsSync(path.join(logsRoot, 'com.example.wipe-data.log')), false);
   assert.equal(fs.existsSync(path.join(logsRoot, 'com.example.wipe-data.log.1')), false);
-  assert.equal((await manager.uninstall('com.example.wipe-data', 'yes')).error.code, 'PLUGIN_UNINSTALL_OPTIONS_INVALID');
+  assert.equal(
+    (await manager.uninstall('com.example.wipe-data', 'yes')).error.code,
+    'PLUGIN_UNINSTALL_OPTIONS_INVALID',
+  );
 });
 
 test('does not disable a plugin when a release snapshot is invalid', async (t) => {
   const root = createWorkspace(t);
   const statePath = path.join(root, '..', `${path.basename(root)}-state.json`);
   t.after(() => fs.rmSync(statePath, { force: true }));
-  writePlugin(root, 'release', validManifest('com.example.release', {
-    permissions: ['releases:read'],
-    contributes: { releaseProcessors: [{ id: 'recommend', title: 'Recommend' }] },
-  }), { 'worker.js': '' });
+  writePlugin(
+    root,
+    'release',
+    validManifest('com.example.release', {
+      permissions: ['releases:read'],
+      contributes: { releaseProcessors: [{ id: 'recommend', title: 'Recommend' }] },
+    }),
+    { 'worker.js': '' },
+  );
   const events = [];
   const manager = createPluginManager({
     pluginsRoot: root,
@@ -540,16 +662,18 @@ test('does not disable a plugin when a release snapshot is invalid', async (t) =
       published_at: '2026-01-01',
       html_url: 'https://github.com/owner/project/releases/tag/v1',
       repository: { id: 1, full_name: 'owner/project', name: 'project' },
-      assets: [{
-        id: 21,
-        name: 'app.zip',
-        size: 1,
-        download_count: 0,
-        browser_download_url: 'https://evil.example/app.zip',
-        content_type: 'application/zip',
-        created_at: '2026-01-01',
-        updated_at: '2026-01-01',
-      }],
+      assets: [
+        {
+          id: 21,
+          name: 'app.zip',
+          size: 1,
+          download_count: 0,
+          browser_download_url: 'https://evil.example/app.zip',
+          content_type: 'application/zip',
+          created_at: '2026-01-01',
+          updated_at: '2026-01-01',
+        },
+      ],
     },
   });
   assert.equal(result.success, false);
@@ -562,13 +686,20 @@ test('runs declared processors and exporters for active plugins', async (t) => {
   const root = createWorkspace(t);
   const statePath = path.join(root, '..', `${path.basename(root)}-state.json`);
   t.after(() => fs.rmSync(statePath, { force: true }));
-  writePlugin(root, 'tools', validManifest('com.example.tools', {
-    permissions: ['repositories:read'],
-    contributes: {
-      repositoryProcessors: [{ id: 'health', title: 'Health' }],
-      exporters: [{ id: 'markdown', title: 'Markdown', fileExtension: '.md', mimeType: 'text/markdown' }],
-    },
-  }), { 'worker.js': '' });
+  writePlugin(
+    root,
+    'tools',
+    validManifest('com.example.tools', {
+      permissions: ['repositories:read'],
+      contributes: {
+        repositoryProcessors: [{ id: 'health', title: 'Health' }],
+        exporters: [
+          { id: 'markdown', title: 'Markdown', fileExtension: '.md', mimeType: 'text/markdown' },
+        ],
+      },
+    }),
+    { 'worker.js': '' },
+  );
   const events = [];
   const manager = createPluginManager({
     pluginsRoot: root,
@@ -576,51 +707,104 @@ test('runs declared processors and exporters for active plugins', async (t) => {
     runtimeFactory: () => createFakeRuntime(events),
   });
   await manager.enable('com.example.tools', ['repositories:read']);
-  const repositories = [{
-    id: 1, name: 'p', full_name: 'o/p', html_url: 'https://github.com/o/p',
-    created_at: '2026-01-01', updated_at: '2026-01-01', pushed_at: '2026-01-01',
-    owner: { login: 'o' }, topics: [],
-  }];
-
-  assert.deepEqual(await manager.runProcessor({
-    pluginId: 'com.example.tools', processorId: 'health', repositories,
-  }), { success: true, result: { repositories: [] } });
-  assert.deepEqual(await manager.runExporter({
-    pluginId: 'com.example.tools', exporterId: 'markdown', repositories,
-  }), {
-    success: true,
-    result: {
-      content: '# Export',
-      fileName: 'com.example.tools-markdown.md',
-      mimeType: 'text/markdown',
+  const repositories = [
+    {
+      id: 1,
+      name: 'p',
+      full_name: 'o/p',
+      html_url: 'https://github.com/o/p',
+      created_at: '2026-01-01',
+      updated_at: '2026-01-01',
+      pushed_at: '2026-01-01',
+      owner: { login: 'o' },
+      topics: [],
     },
-  });
+  ];
+
+  assert.deepEqual(
+    await manager.runProcessor({
+      pluginId: 'com.example.tools',
+      processorId: 'health',
+      repositories,
+    }),
+    { success: true, result: { repositories: [] } },
+  );
+  assert.deepEqual(
+    await manager.runExporter({
+      pluginId: 'com.example.tools',
+      exporterId: 'markdown',
+      repositories,
+    }),
+    {
+      success: true,
+      result: {
+        content: '# Export',
+        fileName: 'com.example.tools-markdown.md',
+        mimeType: 'text/markdown',
+      },
+    },
+  );
 });
 
 test('runs declared release processors and authorizes only Host-known asset downloads', async (t) => {
   const root = createWorkspace(t);
   const statePath = path.join(root, '..', `${path.basename(root)}-state.json`);
   t.after(() => fs.rmSync(statePath, { force: true }));
-  writePlugin(root, 'release', validManifest('com.example.release', {
-    permissions: ['releases:read', 'downloads:create'],
-    contributes: { releaseProcessors: [{ id: 'recommend', title: 'Recommend' }] },
-  }), { 'worker.js': '' });
+  writePlugin(
+    root,
+    'release',
+    validManifest('com.example.release', {
+      permissions: ['releases:read', 'downloads:create'],
+      contributes: { releaseProcessors: [{ id: 'recommend', title: 'Recommend' }] },
+    }),
+    { 'worker.js': '' },
+  );
   const events = [];
-  const manager = createPluginManager({ pluginsRoot: root, statePath, runtimeFactory: () => createFakeRuntime(events) });
+  const manager = createPluginManager({
+    pluginsRoot: root,
+    statePath,
+    runtimeFactory: () => createFakeRuntime(events),
+  });
   await manager.enable('com.example.release', ['releases:read', 'downloads:create']);
   const release = {
-    id: 2, tag_name: 'v1', name: null, body: null, published_at: '2026-01-01',
-    html_url: 'https://github.com/o/p/releases/tag/v1', repository: { id: 1, full_name: 'o/p', name: 'p' },
-    assets: [{ id: 3, name: 'p-x64.exe', size: 10, download_count: 0,
-      browser_download_url: 'https://github.com/o/p/releases/download/v1/p-x64.exe',
-      content_type: 'application/octet-stream', created_at: '2026-01-01', updated_at: '2026-01-01' }],
+    id: 2,
+    tag_name: 'v1',
+    name: null,
+    body: null,
+    published_at: '2026-01-01',
+    html_url: 'https://github.com/o/p/releases/tag/v1',
+    repository: { id: 1, full_name: 'o/p', name: 'p' },
+    assets: [
+      {
+        id: 3,
+        name: 'p-x64.exe',
+        size: 10,
+        download_count: 0,
+        browser_download_url: 'https://github.com/o/p/releases/download/v1/p-x64.exe',
+        content_type: 'application/octet-stream',
+        created_at: '2026-01-01',
+        updated_at: '2026-01-01',
+      },
+    ],
   };
-  assert.equal((await manager.runReleaseProcessor({
-    pluginId: 'com.example.release', processorId: 'recommend', release,
-  })).success, true);
+  assert.equal(
+    (
+      await manager.runReleaseProcessor({
+        pluginId: 'com.example.release',
+        processorId: 'recommend',
+        release,
+      })
+    ).success,
+    true,
+  );
   assert.equal(manager.getDownloadAsset('com.example.release', 2, 3).success, true);
-  assert.equal(manager.getDownloadAsset('com.example.release', 2, 4).error.code, 'PLUGIN_ASSET_NOT_FOUND');
-  const payload = events.find((event) => Array.isArray(event) && event[0] === 'runReleaseProcessor')[1];
+  assert.equal(
+    manager.getDownloadAsset('com.example.release', 2, 4).error.code,
+    'PLUGIN_ASSET_NOT_FOUND',
+  );
+  const payload = events.find(
+    (event) => Array.isArray(event) && event[0] === 'runReleaseProcessor',
+  )[1];
   assert.equal('browser_download_url' in payload.release.assets[0], false);
   assert.equal(typeof payload.hostEnvironment.os, 'string');
 });
@@ -676,11 +860,16 @@ test('rejects oversized manifests and activates page-only plugins without a Work
   assert.equal(listed.invalidPlugins[0].code, 'MANIFEST_TOO_LARGE');
   const enabled = await manager.enable('com.example.page-only', []);
   assert.deepEqual(enabled, { success: true });
-  assert.equal(manager.getPage('com.example.page-only', 'dashboard').url,
-    'plugin-page://com.example.page-only/dashboard/index.html');
+  assert.equal(
+    manager.getPage('com.example.page-only', 'dashboard').url,
+    'plugin-page://com.example.page-only/dashboard/index.html',
+  );
   assert.equal((await manager.list()).plugins[0].status, 'active');
   assert.deepEqual(await manager.disable('com.example.page-only'), { success: true });
-  assert.equal(manager.getPage('com.example.page-only', 'dashboard').error.code, 'PLUGIN_NOT_ACTIVE');
+  assert.equal(
+    manager.getPage('com.example.page-only', 'dashboard').error.code,
+    'PLUGIN_NOT_ACTIVE',
+  );
 });
 
 test('page requests use the declared Host capability and stop after disable', async (t) => {
@@ -694,24 +883,56 @@ test('page requests use the declared Host capability and stop after disable', as
   delete manifest.main;
   writePlugin(root, 'health-page', manifest, { 'ui/index.html': '<!doctype html>' });
   const manager = createPluginManager({ pluginsRoot: root, statePath });
-  manager.updateSnapshot({ repositories: [{
-    id: 1, name: 'repo', full_name: 'owner/repo', html_url: 'https://github.com/owner/repo',
-    description: 'Example', stargazers_count: 5, created_at: '2026-01-01',
-    updated_at: '2026-01-01', pushed_at: '2026-01-01', owner: { login: 'owner' }, topics: [],
-  }], releases: [] });
+  manager.updateSnapshot({
+    repositories: [
+      {
+        id: 1,
+        name: 'repo',
+        full_name: 'owner/repo',
+        html_url: 'https://github.com/owner/repo',
+        description: 'Example',
+        stargazers_count: 5,
+        created_at: '2026-01-01',
+        updated_at: '2026-01-01',
+        pushed_at: '2026-01-01',
+        owner: { login: 'owner' },
+        topics: [],
+      },
+    ],
+    releases: [],
+  });
   assert.deepEqual(await manager.enable(manifest.id, manifest.permissions), { success: true });
   const result = await manager.requestPageCapability({
-    pluginId: manifest.id, pageId: 'dashboard', method: 'repositories.search', args: { query: 'owner', limit: 5 },
+    pluginId: manifest.id,
+    pageId: 'dashboard',
+    method: 'repositories.search',
+    args: { query: 'owner', limit: 5 },
   });
   assert.equal(result.success, true);
   assert.equal(result.value[0].full_name, 'owner/repo');
-  assert.equal((await manager.requestPageCapability({
-    pluginId: manifest.id, pageId: 'dashboard', method: 'releases.get', args: { releaseId: 1 },
-  })).error.code, 'PLUGIN_PERMISSION_DENIED');
+  assert.equal(
+    (
+      await manager.requestPageCapability({
+        pluginId: manifest.id,
+        pageId: 'dashboard',
+        method: 'releases.get',
+        args: { releaseId: 1 },
+      })
+    ).error.code,
+    'PLUGIN_PERMISSION_DENIED',
+  );
   await manager.disable(manifest.id);
-  assert.equal((await manager.requestPageCapability({
-    pluginId: manifest.id, pageId: 'dashboard', method: 'repositories.search', args: { query: 'owner' },
-  })).error.code, 'PLUGIN_NOT_ACTIVE');
+  assert.equal(
+    (
+      await manager.requestPageCapability({
+        pluginId: manifest.id,
+        pageId: 'dashboard',
+        method: 'repositories.search',
+        args: { query: 'owner' },
+      })
+    ).error.code,
+    'PLUGIN_NOT_ACTIVE',
+  );
 });
 
 test('AI page requests only authorize a declared and enabled permission', async (t) => {
@@ -725,7 +946,12 @@ test('AI page requests only authorize a declared and enabled permission', async 
   delete manifest.main;
   writePlugin(root, 'ai-page', manifest, { 'ui/index.html': '<!doctype html>' });
   const manager = createPluginManager({ pluginsRoot: root, statePath });
-  const request = { pluginId: manifest.id, pageId: 'dashboard', method: 'ai.generate', args: { system: '', user: 'Example' } };
+  const request = {
+    pluginId: manifest.id,
+    pageId: 'dashboard',
+    method: 'ai.generate',
+    args: { system: '', user: 'Example' },
+  };
   assert.equal((await manager.requestPageCapability(request)).error.code, 'PLUGIN_NOT_ACTIVE');
   assert.deepEqual(await manager.enable(manifest.id, manifest.permissions), { success: true });
   assert.deepEqual(await manager.requestPageCapability(request), { success: true, value: null });
@@ -744,16 +970,31 @@ test('web search uses only the user-configured endpoint after page authorization
   delete manifest.main;
   writePlugin(root, 'search-page', manifest, { 'ui/index.html': '<!doctype html>' });
   const calls = [];
-  const manager = createPluginManager({ pluginsRoot: root, statePath,
-    webSearch: async (endpoint, args) => { calls.push([endpoint, args]); return [{ title: 'Example' }]; },
+  const manager = createPluginManager({
+    pluginsRoot: root,
+    statePath,
+    webSearch: async (endpoint, args) => {
+      calls.push([endpoint, args]);
+      return [{ title: 'Example' }];
+    },
   });
-  const request = { pluginId: manifest.id, pageId: 'dashboard', args: { query: 'Example', limit: 2 } };
+  const request = {
+    pluginId: manifest.id,
+    pageId: 'dashboard',
+    args: { query: 'Example', limit: 2 },
+  };
   assert.equal((await manager.searchWeb(request)).error.code, 'PLUGIN_NOT_ACTIVE');
   assert.deepEqual(await manager.enable(manifest.id, manifest.permissions), { success: true });
   assert.equal((await manager.searchWeb(request)).error.code, 'PLUGIN_SEARCH_NOT_CONFIGURED');
-  assert.equal(manager.configureWebSearch('http://localhost:8888').error.code, 'PLUGIN_SEARCH_ENDPOINT_INVALID');
+  assert.equal(
+    manager.configureWebSearch('http://localhost:8888').error.code,
+    'PLUGIN_SEARCH_ENDPOINT_INVALID',
+  );
   assert.deepEqual(manager.configureWebSearch('https://search.example.com'), { success: true });
-  assert.deepEqual(await manager.searchWeb(request), { success: true, value: [{ title: 'Example' }] });
+  assert.deepEqual(await manager.searchWeb(request), {
+    success: true,
+    value: [{ title: 'Example' }],
+  });
   assert.deepEqual(calls, [['https://search.example.com', { query: 'Example', limit: 2 }]]);
   assert.deepEqual(manager.getSearchEndpoint(), { endpoint: 'https://search.example.com' });
   await manager.disable(manifest.id);
@@ -809,20 +1050,37 @@ test('shares one storage instance between worker and page and flushes/evicts on 
   assert.equal(created.length, 1);
 
   // Worker writes through capabilityHandler; page reads from the exact same cached storage instance.
-  await workerCapabilityHandler({ capability: 'storage', operation: 'set', args: { key: 'fromWorker', value: { ok: true } } });
+  await workerCapabilityHandler({
+    capability: 'storage',
+    operation: 'set',
+    args: { key: 'fromWorker', value: { ok: true } },
+  });
   const pageRead = await manager.requestPageCapability({
-    pluginId, pageId: 'dashboard', method: 'storage.get', args: { key: 'fromWorker' },
+    pluginId,
+    pageId: 'dashboard',
+    method: 'storage.get',
+    args: { key: 'fromWorker' },
   });
   assert.deepEqual(pageRead, { success: true, value: { ok: true } });
   assert.equal(created.length, 1);
 
   // Page writes; worker reads from the same instance without instantiating a new storage.
-  assert.deepEqual(await manager.requestPageCapability({
-    pluginId, pageId: 'dashboard', method: 'storage.set', args: { key: 'fromPage', value: 42 },
-  }), { success: true, value: null });
+  assert.deepEqual(
+    await manager.requestPageCapability({
+      pluginId,
+      pageId: 'dashboard',
+      method: 'storage.set',
+      args: { key: 'fromPage', value: 42 },
+    }),
+    { success: true, value: null },
+  );
   assert.equal(
-    await workerCapabilityHandler({ capability: 'storage', operation: 'get', args: { key: 'fromPage' } }),
-    42
+    await workerCapabilityHandler({
+      capability: 'storage',
+      operation: 'get',
+      args: { key: 'fromPage' },
+    }),
+    42,
   );
   assert.equal(created.length, 1);
 
@@ -833,9 +1091,15 @@ test('shares one storage instance between worker and page and flushes/evicts on 
   // Re-enabling creates a fresh storage instance that loads persisted data from disk.
   assert.deepEqual(await manager.enable(pluginId, ['storage']), { success: true });
   assert.equal(created.length, 2);
-  assert.deepEqual(await manager.requestPageCapability({
-    pluginId, pageId: 'dashboard', method: 'storage.get', args: { key: 'fromPage' },
-  }), { success: true, value: 42 });
+  assert.deepEqual(
+    await manager.requestPageCapability({
+      pluginId,
+      pageId: 'dashboard',
+      method: 'storage.get',
+      args: { key: 'fromPage' },
+    }),
+    { success: true, value: 42 },
+  );
 
   // Shutdown flushes and evicts all active storage instances.
   await manager.shutdown();
@@ -854,12 +1118,17 @@ test('a runtime failure waits for the storage flush before reporting the failure
   const workspace = createWorkspace(t);
   const pluginsRoot = path.join(workspace, 'plugins');
   const pluginId = 'com.example.fail-flush';
-  writePlugin(pluginsRoot, 'fail-flush', validManifest(pluginId, {
-    permissions: ['repositories:read', 'storage'],
-    contributes: {
-      repositoryActions: [{ id: 'boom', title: 'Boom', placement: 'bulk-toolbar' }],
-    },
-  }), { 'worker.js': '' });
+  writePlugin(
+    pluginsRoot,
+    'fail-flush',
+    validManifest(pluginId, {
+      permissions: ['repositories:read', 'storage'],
+      contributes: {
+        repositoryActions: [{ id: 'boom', title: 'Boom', placement: 'bulk-toolbar' }],
+      },
+    }),
+    { 'worker.js': '' },
+  );
 
   let releaseFlush;
   let flushStarted = false;
@@ -867,12 +1136,18 @@ test('a runtime failure waits for the storage flush before reporting the failure
     pluginsRoot,
     statePath: path.join(workspace, 'plugins-state.json'),
     storageFactory: () => ({
-      async get() { return null; },
+      async get() {
+        return null;
+      },
       async set() {},
-      async delete() { return false; },
+      async delete() {
+        return false;
+      },
       flush() {
         flushStarted = true;
-        return new Promise((resolve) => { releaseFlush = resolve; });
+        return new Promise((resolve) => {
+          releaseFlush = resolve;
+        });
       },
     }),
     runtimeFactory: () => ({
@@ -881,17 +1156,29 @@ test('a runtime failure waits for the storage flush before reporting the failure
       async runAction() {
         throw Object.assign(new Error('action failed'), { code: 'PLUGIN_ACTION_FAILED' });
       },
-      async runProcessor() { throw new Error('unused'); },
-      async runReleaseProcessor() { throw new Error('unused'); },
-      async runExporter() { throw new Error('unused'); },
+      async runProcessor() {
+        throw new Error('unused');
+      },
+      async runReleaseProcessor() {
+        throw new Error('unused');
+      },
+      async runExporter() {
+        throw new Error('unused');
+      },
       terminate() {},
     }),
   });
 
-  assert.deepEqual(await manager.enable(pluginId, ['repositories:read', 'storage']), { success: true });
+  assert.deepEqual(await manager.enable(pluginId, ['repositories:read', 'storage']), {
+    success: true,
+  });
   let settled = false;
-  const pending = manager.runAction({ pluginId, actionId: 'boom', repositories: [] })
-    .then((result) => { settled = true; return result; });
+  const pending = manager
+    .runAction({ pluginId, actionId: 'boom', repositories: [] })
+    .then((result) => {
+      settled = true;
+      return result;
+    });
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(flushStarted, true);
   assert.equal(settled, false);
@@ -920,12 +1207,18 @@ test('readPageResource caches page roots across concurrent reads with zero sync 
   };
 
   fs.mkdirSync(path.join(sourceV1, 'ui-v1'), { recursive: true });
-  fs.writeFileSync(path.join(sourceV1, 'manifest.json'), JSON.stringify(makeManifest('1.0.0', 'ui-v1/index.html')));
+  fs.writeFileSync(
+    path.join(sourceV1, 'manifest.json'),
+    JSON.stringify(makeManifest('1.0.0', 'ui-v1/index.html')),
+  );
   fs.writeFileSync(path.join(sourceV1, 'ui-v1', 'index.html'), '<!doctype html><p>v1</p>');
   fs.writeFileSync(path.join(sourceV1, 'ui-v1', 'app.js'), 'window.version = 1;');
 
   fs.mkdirSync(path.join(sourceV2, 'ui-v2'), { recursive: true });
-  fs.writeFileSync(path.join(sourceV2, 'manifest.json'), JSON.stringify(makeManifest('2.0.0', 'ui-v2/index.html')));
+  fs.writeFileSync(
+    path.join(sourceV2, 'manifest.json'),
+    JSON.stringify(makeManifest('2.0.0', 'ui-v2/index.html')),
+  );
   fs.writeFileSync(path.join(sourceV2, 'ui-v2', 'index.html'), '<!doctype html><p>v2</p>');
   fs.writeFileSync(path.join(sourceV2, 'ui-v2', 'app.js'), 'window.version = 2;');
 
@@ -991,7 +1284,10 @@ test('readPageResource caches page roots across concurrent reads with zero sync 
   assert.equal(replaced.success, true);
   assert.equal(replaced.keptEnabled, true);
   assert.match((await manager.readPageResource(page.url)).body.toString(), /v2/);
-  assert.match((await manager.readPageResource(page.url.replace('index.html', 'app.js'))).body.toString(), /version = 2/);
+  assert.match(
+    (await manager.readPageResource(page.url.replace('index.html', 'app.js'))).body.toString(),
+    /version = 2/,
+  );
 
   // Uninstalling immediately returns 404 (null) and reinstalling serves the newly installed files.
   assert.deepEqual(await manager.uninstall(pluginId, false), { success: true, dataRemoved: false });
@@ -1050,15 +1346,39 @@ test('shares one cached logger between worker and page and flushes/evicts on dis
   assert.equal(created.length, 1);
 
   // Worker logs and repeated page requests reuse the exact same cached mirrored logger instance.
-  await workerCapabilityHandler({ capability: 'log', operation: 'info', args: { message: 'from-worker' } });
-  await workerCapabilityHandler({ capability: 'log', operation: 'warning', args: { message: 'worker-warn', metadata: { seq: 1 } } });
-  await workerCapabilityHandler({ capability: 'log', operation: 'error', args: { message: 'worker-err' } });
-  assert.deepEqual(await manager.requestPageCapability({
-    pluginId, pageId: 'dashboard', method: 'storage.get', args: { key: 'k1' },
-  }), { success: true, value: null });
-  assert.deepEqual(await manager.requestPageCapability({
-    pluginId, pageId: 'dashboard', method: 'storage.get', args: { key: 'k2' },
-  }), { success: true, value: null });
+  await workerCapabilityHandler({
+    capability: 'log',
+    operation: 'info',
+    args: { message: 'from-worker' },
+  });
+  await workerCapabilityHandler({
+    capability: 'log',
+    operation: 'warning',
+    args: { message: 'worker-warn', metadata: { seq: 1 } },
+  });
+  await workerCapabilityHandler({
+    capability: 'log',
+    operation: 'error',
+    args: { message: 'worker-err' },
+  });
+  assert.deepEqual(
+    await manager.requestPageCapability({
+      pluginId,
+      pageId: 'dashboard',
+      method: 'storage.get',
+      args: { key: 'k1' },
+    }),
+    { success: true, value: null },
+  );
+  assert.deepEqual(
+    await manager.requestPageCapability({
+      pluginId,
+      pageId: 'dashboard',
+      method: 'storage.get',
+      args: { key: 'k2' },
+    }),
+    { success: true, value: null },
+  );
   assert.equal(created.length, 1);
   assert.deepEqual(
     mirrored.map((entry) => [entry.level, entry.module, entry.message]),
@@ -1066,7 +1386,7 @@ test('shares one cached logger between worker and page and flushes/evicts on dis
       ['info', `plugins.${pluginId}`, 'from-worker'],
       ['warn', `plugins.${pluginId}`, 'worker-warn'],
       ['error', `plugins.${pluginId}`, 'worker-err'],
-    ]
+    ],
   );
 
   // Disable flushes and evicts the cached logger so all tail logs are on disk.
@@ -1082,10 +1402,15 @@ test('shares one cached logger between worker and page and flushes/evicts on dis
   assert.deepEqual(await manager.enable(pluginId, ['storage']), { success: true });
   assert.equal(created.length, 2);
   const upgradeSource = path.join(workspace, 'upgrade-source');
-  writePlugin(upgradeSource, 'v2', { ...manifest, version: '2.0.0' }, {
-    'worker.js': '',
-    'ui/index.html': '<!doctype html>',
-  });
+  writePlugin(
+    upgradeSource,
+    'v2',
+    { ...manifest, version: '2.0.0' },
+    {
+      'worker.js': '',
+      'ui/index.html': '<!doctype html>',
+    },
+  );
   const replaced = await manager.replaceFromDirectory(path.join(upgradeSource, 'v2'));
   assert.equal(replaced.success, true);
   assert.equal(flushCalls.length, 2);
@@ -1100,7 +1425,11 @@ test('shares one cached logger between worker and page and flushes/evicts on dis
   await manager.disable(pluginId);
   assert.deepEqual(await manager.enable(pluginId, ['storage']), { success: true });
   assert.equal(created.length, 4);
-  await workerCapabilityHandler({ capability: 'log', operation: 'info', args: { message: 'before-uninstall' } });
+  await workerCapabilityHandler({
+    capability: 'log',
+    operation: 'info',
+    args: { message: 'before-uninstall' },
+  });
   assert.deepEqual(await manager.uninstall(pluginId, true), { success: true, dataRemoved: true });
   assert.equal(flushCalls.length, 4);
   await new Promise((resolve) => setTimeout(resolve, 20));
@@ -1111,12 +1440,17 @@ test('a runtime failure flushes and evicts the cached logger before reporting th
   const workspace = createWorkspace(t);
   const pluginsRoot = path.join(workspace, 'plugins');
   const pluginId = 'com.example.fail-logger-flush';
-  writePlugin(pluginsRoot, 'fail-logger-flush', validManifest(pluginId, {
-    permissions: ['repositories:read'],
-    contributes: {
-      repositoryActions: [{ id: 'boom', title: 'Boom', placement: 'bulk-toolbar' }],
-    },
-  }), { 'worker.js': '' });
+  writePlugin(
+    pluginsRoot,
+    'fail-logger-flush',
+    validManifest(pluginId, {
+      permissions: ['repositories:read'],
+      contributes: {
+        repositoryActions: [{ id: 'boom', title: 'Boom', placement: 'bulk-toolbar' }],
+      },
+    }),
+    { 'worker.js': '' },
+  );
 
   let releaseFlush;
   let flushStarted = false;
@@ -1127,7 +1461,9 @@ test('a runtime failure flushes and evicts the cached logger before reporting th
       log() {},
       flush() {
         flushStarted = true;
-        return new Promise((resolve) => { releaseFlush = resolve; });
+        return new Promise((resolve) => {
+          releaseFlush = resolve;
+        });
       },
       flushSync() {},
     }),
@@ -1137,17 +1473,27 @@ test('a runtime failure flushes and evicts the cached logger before reporting th
       async runAction() {
         throw Object.assign(new Error('action failed'), { code: 'PLUGIN_ACTION_FAILED' });
       },
-      async runProcessor() { throw new Error('unused'); },
-      async runReleaseProcessor() { throw new Error('unused'); },
-      async runExporter() { throw new Error('unused'); },
+      async runProcessor() {
+        throw new Error('unused');
+      },
+      async runReleaseProcessor() {
+        throw new Error('unused');
+      },
+      async runExporter() {
+        throw new Error('unused');
+      },
       terminate() {},
     }),
   });
 
   assert.deepEqual(await manager.enable(pluginId, ['repositories:read']), { success: true });
   let settled = false;
-  const pending = manager.runAction({ pluginId, actionId: 'boom', repositories: [] })
-    .then((result) => { settled = true; return result; });
+  const pending = manager
+    .runAction({ pluginId, actionId: 'boom', repositories: [] })
+    .then((result) => {
+      settled = true;
+      return result;
+    });
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(flushStarted, true);
   assert.equal(settled, false);
@@ -1173,7 +1519,9 @@ test('keeps the event loop responsive during multi-file async installFromDirecto
     pluginsRoot: root,
     statePath: path.join(root, '..', `${path.basename(root)}-async-state.json`),
   });
-  t.after(() => fs.rmSync(path.join(root, '..', `${path.basename(root)}-async-state.json`), { force: true }));
+  t.after(() =>
+    fs.rmSync(path.join(root, '..', `${path.basename(root)}-async-state.json`), { force: true }),
+  );
 
   const blockingCalls = [];
   const originals = {
@@ -1209,7 +1557,10 @@ test('keeps the event loop responsive during multi-file async installFromDirecto
 
   const installed = await measureTicksWhile(manager.installFromDirectory(source));
   assert.deepEqual(installed.value, { success: true, pluginId });
-  assert.ok(installed.ticks >= 1, `expected event-loop ticks during async install, got ${installed.ticks}`);
+  assert.ok(
+    installed.ticks >= 1,
+    `expected event-loop ticks during async install, got ${installed.ticks}`,
+  );
   assert.deepEqual(blockingCalls, []);
   assert.equal(fs.existsSync(path.join(root, pluginId, 'assets', 'group-0', 'file-0.txt')), true);
 
@@ -1218,8 +1569,14 @@ test('keeps the event loop responsive during multi-file async installFromDirecto
   blockingCalls.length = 0;
   const uninstalled = await measureTicksWhile(manager.uninstall(pluginId, false));
   assert.deepEqual(uninstalled.value, { success: true, dataRemoved: false });
-  assert.ok(uninstalled.ticks >= 1, `expected event-loop ticks during async uninstall, got ${uninstalled.ticks}`);
-  assert.deepEqual(blockingCalls.filter((name) => name !== 'renameSync'), []);
+  assert.ok(
+    uninstalled.ticks >= 1,
+    `expected event-loop ticks during async uninstall, got ${uninstalled.ticks}`,
+  );
+  assert.deepEqual(
+    blockingCalls.filter((name) => name !== 'renameSync'),
+    [],
+  );
   assert.equal(fs.existsSync(path.join(root, pluginId)), false);
 });
 

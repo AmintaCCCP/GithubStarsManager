@@ -1,4 +1,3 @@
-
 import { useT } from '../../../i18n/useT';
 import { useUserFacingError } from '../../../utils/userFacingError';
 import { useCallback, useEffect, useState } from 'react';
@@ -9,13 +8,17 @@ import { useDialog } from '../../../hooks/useDialog';
 import { backend } from '../../../services/backendAdapter';
 import { findConflictingWebdavProfile } from '../../../services/profileStorage';
 import { normalizeBackendUrl } from '../../../utils/backendUrl';
-import { syncLocalGitHubTokenToBackend, tryRestoreAuthFromBackend } from '../../../services/autoSync';
+import {
+  syncLocalGitHubTokenToBackend,
+  tryRestoreAuthFromBackend,
+} from '../../../services/autoSync';
 
 type BackendStatus = 'connected' | 'disconnected' | 'checking';
 
 export type BackendSettingsField = 'url';
 export type BackendSettingsFieldErrors = Partial<Record<BackendSettingsField, string>>;
-export type BackendTestResult = { ok: true } | { ok: false; fieldErrors?: BackendSettingsFieldErrors };
+export type BackendTestResult =
+  { ok: true } | { ok: false; fieldErrors?: BackendSettingsFieldErrors };
 
 export interface BackendSettingsActions {
   status: BackendStatus;
@@ -41,59 +44,68 @@ export interface BackendSettingsActions {
 export const useBackendSettingsActions = (): BackendSettingsActions => {
   const t = useT('settings');
   const resolveError = useUserFacingError();
-  const state = useAppStore(useShallow((store) => ({
-    repositories: store.repositories,
-    releases: store.releases,
-    aiConfigs: store.aiConfigs,
-    webdavConfigs: store.webdavConfigs,
-    activeAIConfig: store.activeAIConfig,
-    activeWebDAVConfig: store.activeWebDAVConfig,
-    hiddenDefaultCategoryIds: store.hiddenDefaultCategoryIds,
-    categoryOrder: store.categoryOrder,
-    customCategories: store.customCategories,
-    assetFilters: store.assetFilters,
-    defaultCategoryOverrides: store.defaultCategoryOverrides,
-    collapsedSidebarCategoryCount: store.collapsedSidebarCategoryCount,
-    backendApiSecret: store.backendApiSecret,
-    setBackendApiSecret: store.setBackendApiSecret,
-    setRepositories: store.setRepositories,
-    setReleases: store.setReleases,
-    setAIConfigs: store.setAIConfigs,
-    setWebDAVConfigs: store.setWebDAVConfigs,
-    showDefaultCategory: store.showDefaultCategory,
-    hideDefaultCategory: store.hideDefaultCategory,
-  })));
+  const state = useAppStore(
+    useShallow((store) => ({
+      repositories: store.repositories,
+      releases: store.releases,
+      aiConfigs: store.aiConfigs,
+      webdavConfigs: store.webdavConfigs,
+      activeAIConfig: store.activeAIConfig,
+      activeWebDAVConfig: store.activeWebDAVConfig,
+      hiddenDefaultCategoryIds: store.hiddenDefaultCategoryIds,
+      categoryOrder: store.categoryOrder,
+      customCategories: store.customCategories,
+      assetFilters: store.assetFilters,
+      defaultCategoryOverrides: store.defaultCategoryOverrides,
+      collapsedSidebarCategoryCount: store.collapsedSidebarCategoryCount,
+      backendApiSecret: store.backendApiSecret,
+      setBackendApiSecret: store.setBackendApiSecret,
+      setRepositories: store.setRepositories,
+      setReleases: store.setReleases,
+      setAIConfigs: store.setAIConfigs,
+      setWebDAVConfigs: store.setWebDAVConfigs,
+      showDefaultCategory: store.showDefaultCategory,
+      hideDefaultCategory: store.hideDefaultCategory,
+    })),
+  );
   const { toast, confirm } = useDialog();
   const [status, setStatus] = useState<BackendStatus>('disconnected');
   const [health, setHealth] = useState<{ version: string; timestamp: string } | null>(null);
   const [isSyncingToBackend, setIsSyncingToBackend] = useState(false);
   const [isSyncingFromBackend, setIsSyncingFromBackend] = useState(false);
-  const [savedUrl, setSavedUrl] = useState(() => backend.configuredUrl?.replace(/\/api$/, '') || '');
-  const [urlInput, setUrlInput] = useState(() => backend.configuredUrl?.replace(/\/api$/, '') || '');
+  const [savedUrl, setSavedUrl] = useState(
+    () => backend.configuredUrl?.replace(/\/api$/, '') || '',
+  );
+  const [urlInput, setUrlInput] = useState(
+    () => backend.configuredUrl?.replace(/\/api$/, '') || '',
+  );
   const [secretInput, setSecretInput] = useState(state.backendApiSecret || '');
 
-  const checkConnection = useCallback(async (syncToken: boolean, preferredUrl?: string, allowAutoDetect = false) => {
-    setStatus('checking');
-    try {
-      if (allowAutoDetect) {
-        await backend.init(preferredUrl, { allowAutoDetect: true });
-      } else {
-        await backend.init(preferredUrl);
+  const checkConnection = useCallback(
+    async (syncToken: boolean, preferredUrl?: string, allowAutoDetect = false) => {
+      setStatus('checking');
+      try {
+        if (allowAutoDetect) {
+          await backend.init(preferredUrl, { allowAutoDetect: true });
+        } else {
+          await backend.init(preferredUrl);
+        }
+        const healthData = await backend.checkHealth();
+        if (healthData) {
+          setStatus('connected');
+          setHealth({ version: healthData.version, timestamp: healthData.timestamp });
+          if (syncToken) void syncLocalGitHubTokenToBackend();
+          return true;
+        }
+      } catch {
+        // A disconnected backend must leave the settings screen usable.
       }
-      const healthData = await backend.checkHealth();
-      if (healthData) {
-        setStatus('connected');
-        setHealth({ version: healthData.version, timestamp: healthData.timestamp });
-        if (syncToken) void syncLocalGitHubTokenToBackend();
-        return true;
-      }
-    } catch {
-      // A disconnected backend must leave the settings screen usable.
-    }
-    setStatus('disconnected');
-    setHealth(null);
-    return false;
-  }, []);
+      setStatus('disconnected');
+      setHealth(null);
+      return false;
+    },
+    [],
+  );
 
   useEffect(() => {
     void checkConnection(true);
@@ -116,7 +128,10 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
     const connected = await checkConnection(false, trimmedUrl || undefined, !trimmedUrl);
     if (!connected) {
       await backend.init(previousUrl ?? undefined);
-      toast(t('useBackendSettingsActions.backend-connection-failed-please-check-the-serve'), 'error');
+      toast(
+        t('useBackendSettingsActions.backend-connection-failed-please-check-the-serve'),
+        'error',
+      );
       return { ok: false };
     }
     try {
@@ -135,7 +150,10 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
       await backend.init(previousUrl ?? undefined);
       setStatus('disconnected');
       setHealth(null);
-      toast(t('useBackendSettingsActions.backend-connection-failed-please-check-the-serve'), 'error');
+      toast(
+        t('useBackendSettingsActions.backend-connection-failed-please-check-the-serve'),
+        'error',
+      );
       return { ok: false };
     }
   }, [checkConnection, secretInput, state, t, toast, urlInput]);
@@ -166,10 +184,27 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
       const failures = results.filter((result) => result.status === 'rejected');
       const successes = results.filter((result) => result.status === 'fulfilled');
       if (failures.length) {
-        console.warn('Some syncs failed:', failures.map((failure) => (failure as PromiseRejectedResult).reason));
-        toast(t('useBackendSettingsActions.partial-sync-failure-v1-failed-v2-succeeded', { v1: failures.length, v2: successes.length }), 'error');
+        console.warn(
+          'Some syncs failed:',
+          failures.map((failure) => (failure as PromiseRejectedResult).reason),
+        );
+        toast(
+          t('useBackendSettingsActions.partial-sync-failure-v1-failed-v2-succeeded', {
+            v1: failures.length,
+            v2: successes.length,
+          }),
+          'error',
+        );
       } else {
-        toast(t('useBackendSettingsActions.synced-to-backend-repos-v1-releases-v2-ai-config', { v1: state.repositories.length, v2: state.releases.length, v3: state.aiConfigs.length, v4: state.webdavConfigs.length }), 'success');
+        toast(
+          t('useBackendSettingsActions.synced-to-backend-repos-v1-releases-v2-ai-config', {
+            v1: state.repositories.length,
+            v2: state.releases.length,
+            v3: state.aiConfigs.length,
+            v4: state.webdavConfigs.length,
+          }),
+          'success',
+        );
       }
     } catch (error) {
       console.error('Sync to backend failed:', error);
@@ -192,13 +227,14 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
     if (!confirmed) return;
     setIsSyncingFromBackend(true);
     try {
-      const [repoData, releaseData, aiConfigData, webdavConfigData, settingsData] = await Promise.all([
-        backend.fetchRepositories(),
-        backend.fetchReleases(),
-        backend.fetchAIConfigs(),
-        backend.fetchWebDAVConfigs(),
-        backend.fetchSettings(),
-      ]);
+      const [repoData, releaseData, aiConfigData, webdavConfigData, settingsData] =
+        await Promise.all([
+          backend.fetchRepositories(),
+          backend.fetchReleases(),
+          backend.fetchAIConfigs(),
+          backend.fetchWebDAVConfigs(),
+          backend.fetchSettings(),
+        ]);
       state.setRepositories(repoData.repositories, { allowEmpty: true });
       state.setReleases(releaseData.releases, { allowEmpty: true });
       state.setAIConfigs(aiConfigData);
@@ -216,21 +252,36 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
         return false;
       });
       state.setWebDAVConfigs(acceptedWebdavConfigs);
-      const serverHidden = Array.isArray(settingsData.hiddenDefaultCategoryIds) ? settingsData.hiddenDefaultCategoryIds : [];
-      for (const categoryId of serverHidden) if (typeof categoryId === 'string') state.hideDefaultCategory(categoryId);
+      const serverHidden = Array.isArray(settingsData.hiddenDefaultCategoryIds)
+        ? settingsData.hiddenDefaultCategoryIds
+        : [];
+      for (const categoryId of serverHidden)
+        if (typeof categoryId === 'string') state.hideDefaultCategory(categoryId);
       for (const categoryId of state.hiddenDefaultCategoryIds) {
-        if (typeof categoryId === 'string' && !serverHidden.includes(categoryId)) state.showDefaultCategory(categoryId);
+        if (typeof categoryId === 'string' && !serverHidden.includes(categoryId))
+          state.showDefaultCategory(categoryId);
       }
       if (
-        settingsData.defaultCategoryOverrides !== null
-        && typeof settingsData.defaultCategoryOverrides === 'object'
-        && !Array.isArray(settingsData.defaultCategoryOverrides)
+        settingsData.defaultCategoryOverrides !== null &&
+        typeof settingsData.defaultCategoryOverrides === 'object' &&
+        !Array.isArray(settingsData.defaultCategoryOverrides)
       ) {
         useAppStore.setState({
-          defaultCategoryOverrides: settingsData.defaultCategoryOverrides as Record<string, Partial<Category>>,
+          defaultCategoryOverrides: settingsData.defaultCategoryOverrides as Record<
+            string,
+            Partial<Category>
+          >,
         });
       }
-      toast(t('useBackendSettingsActions.synced-from-backend-repos-v1-releases-v2-ai-conf', { v1: repoData.repositories.length, v2: releaseData.releases.length, v3: aiConfigData.length, v4: webdavConfigData.length }), 'success');
+      toast(
+        t('useBackendSettingsActions.synced-from-backend-repos-v1-releases-v2-ai-conf', {
+          v1: repoData.repositories.length,
+          v2: releaseData.releases.length,
+          v3: aiConfigData.length,
+          v4: webdavConfigData.length,
+        }),
+        'success',
+      );
     } catch (error) {
       console.error('Sync from backend failed:', error);
       toast(`${t('useBackendSettingsActions.sync-failed')}: ${resolveError(error)}`, 'error');
@@ -240,8 +291,7 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
   }, [confirm, resolveError, state, t, toast]);
 
   const hasUnsavedChanges =
-    urlInput.trim() !== savedUrl.trim() ||
-    secretInput !== (state.backendApiSecret || '');
+    urlInput.trim() !== savedUrl.trim() || secretInput !== (state.backendApiSecret || '');
 
   const discardDrafts = useCallback(() => {
     setUrlInput(savedUrl);

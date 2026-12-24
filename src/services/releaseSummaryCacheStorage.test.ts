@@ -372,7 +372,10 @@ describe('releaseSummaryCacheStorage', () => {
       openReq.onsuccess = () => {
         const db = openReq.result;
         const tx = db.transaction('summaries', 'readwrite');
-        tx.objectStore('summaries').put({ key: '909:en', bodyHash, updatedAt: Number.NaN }, '909:en');
+        tx.objectStore('summaries').put(
+          { key: '909:en', bodyHash, updatedAt: Number.NaN },
+          '909:en',
+        );
         tx.oncomplete = () => {
           db.close();
           resolve();

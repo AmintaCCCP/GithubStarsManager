@@ -71,8 +71,7 @@ type StatusCallback = DiscoverySyncStatusCallback;
 const isUpstreamNotFound = (error: unknown): boolean =>
   /\b404\b/.test(error instanceof Error ? error.message : String(error));
 
-export const isValidXTweetHandle = (handle: string): boolean =>
-  /^[A-Za-z0-9_]{1,15}$/.test(handle);
+export const isValidXTweetHandle = (handle: string): boolean => /^[A-Za-z0-9_]{1,15}$/.test(handle);
 
 export type XTimelineTransport = (handle: string) => Promise<string>;
 
@@ -197,7 +196,7 @@ export const defaultXGraphQLTransport: XGraphQLTransport = async (url, auth) => 
     if (!response.ok) {
       let upstreamStatus: number | undefined;
       try {
-        const payload = await response.clone().json() as { upstreamStatus?: unknown };
+        const payload = (await response.clone().json()) as { upstreamStatus?: unknown };
         if (typeof payload?.upstreamStatus === 'number') upstreamStatus = payload.upstreamStatus;
       } catch {
         // 非 JSON 错误体：只报告外层状态
@@ -221,21 +220,25 @@ export const buildUserTweetsUrl = (
   cursor: string | null | undefined,
   queryId: string,
 ): string =>
-  `https://x.com/i/api/graphql/${queryId}/UserTweets?variables=${encodeURIComponent(compactJson({
-    userId,
-    count: USER_TWEETS_PAGE_SIZE,
-    ...(cursor ? { cursor } : {}),
-    includePromotedContent: false,
-    withQuickPromoteEligibilityTweetFields: false,
-    withVoice: false,
-  }))}&features=${encodeURIComponent(X_GRAPHQL_FEATURES)}`;
+  `https://x.com/i/api/graphql/${queryId}/UserTweets?variables=${encodeURIComponent(
+    compactJson({
+      userId,
+      count: USER_TWEETS_PAGE_SIZE,
+      ...(cursor ? { cursor } : {}),
+      includePromotedContent: false,
+      withQuickPromoteEligibilityTweetFields: false,
+      withVoice: false,
+    }),
+  )}&features=${encodeURIComponent(X_GRAPHQL_FEATURES)}`;
 
 /** UserByScreenName 请求 URL（handle → rest_id） */
 export const buildUserByScreenNameUrl = (handle: string, queryId: string): string =>
-  `https://x.com/i/api/graphql/${queryId}/UserByScreenName?variables=${encodeURIComponent(compactJson({
-    screen_name: handle,
-    withGrokTranslatedBio: false,
-  }))}`;
+  `https://x.com/i/api/graphql/${queryId}/UserByScreenName?variables=${encodeURIComponent(
+    compactJson({
+      screen_name: handle,
+      withGrokTranslatedBio: false,
+    }),
+  )}`;
 
 /**
  * 从登录态首页引用的 main.<hash>.js bundle 提取当前 queryId
@@ -246,13 +249,18 @@ export async function extractXGraphQLQueryIds(
   graphQL: XGraphQLTransport,
 ): Promise<Record<string, string>> {
   const homeHtml = await graphQL('https://x.com/home', auth);
-  const mainJsUrl = homeHtml.match(/https:\/\/abs\.twimg\.com\/responsive-web\/client-web\/main\.[a-zA-Z0-9_-]+\.js/)?.[0];
+  const mainJsUrl = homeHtml.match(
+    /https:\/\/abs\.twimg\.com\/responsive-web\/client-web\/main\.[a-zA-Z0-9_-]+\.js/,
+  )?.[0];
   if (!mainJsUrl) throw new Error('无法定位 x.com 主脚本（页面结构可能已变化）');
   const mainJs = await graphQL(mainJsUrl, auth);
   const ids: Record<string, string> = {};
   for (const operation of X_GRAPHQL_OPERATIONS) {
-    const id = mainJs.match(new RegExp(`queryId:"([A-Za-z0-9_-]+)",operationName:"${operation}"`))?.[1]
-      || mainJs.match(new RegExp(`operationName:"${operation}"[^{}]*?queryId:"([A-Za-z0-9_-]+)"`))?.[1];
+    const id =
+      mainJs.match(new RegExp(`queryId:"([A-Za-z0-9_-]+)",operationName:"${operation}"`))?.[1] ||
+      mainJs.match(
+        new RegExp(`operationName:"${operation}"[^{}]*?queryId:"([A-Za-z0-9_-]+)"`),
+      )?.[1];
     if (id) ids[operation] = id;
   }
   if (!ids.UserTweets || !ids.UserByScreenName) {
@@ -298,7 +306,9 @@ async function resolveXUserId(
       throw new Error('X 鉴权已失效（auth_token/ct0 无效或过期），请在设置中更新或清除鉴权配置');
     }
     if (message.includes('403')) {
-      throw new Error('X 请求被拒绝（HTTP 403，可能触发了 Cloudflare 防火墙拦截、IP 限制或账号受限）');
+      throw new Error(
+        'X 请求被拒绝（HTTP 403，可能触发了 Cloudflare 防火墙拦截、IP 限制或账号受限）',
+      );
     }
     if (!isUpstreamNotFound(error)) throw error;
     logger.warn('xTweet', 'UserByScreenName queryId stale, re-extracting from bundle');
@@ -342,7 +352,9 @@ export function buildTweetContentHtml(
     if (start < pos || start >= end || end > fullText.length) continue;
     parts.push(escapeHtmlText(fullText.slice(pos, start)));
     const href = entity.expanded_url || entity.url || '';
-    parts.push(`<a href="${escapeHtmlText(href)}">${escapeHtmlText(fullText.slice(start, end))}</a>`);
+    parts.push(
+      `<a href="${escapeHtmlText(href)}">${escapeHtmlText(fullText.slice(start, end))}</a>`,
+    );
     pos = end;
   }
   parts.push(escapeHtmlText(fullText.slice(pos)));
@@ -394,8 +406,10 @@ export function parseXUserTweetsJson(
     throw new Error(`无法获取 @${handle} 的时间线（账号可能不存在、受限制或已注销）`);
   }
   const displayName = userResult.core?.name || handle;
-  const instructions = (userResult.timeline_v2 ?? userResult.timeline)?.timeline?.instructions ?? [];
-  const entries = (instructions.find((instruction) => instruction.type === 'TimelineAddEntries')?.entries ?? []) as Array<{
+  const instructions =
+    (userResult.timeline_v2 ?? userResult.timeline)?.timeline?.instructions ?? [];
+  const entries = (instructions.find((instruction) => instruction.type === 'TimelineAddEntries')
+    ?.entries ?? []) as Array<{
     entryId?: string;
     content?: {
       entryType?: string;
@@ -421,7 +435,8 @@ export function parseXUserTweetsJson(
       nextCursor = entry.content.value;
       continue;
     }
-    if (!entryId.startsWith('tweet-') || entry.content?.entryType !== 'TimelineTimelineItem') continue;
+    if (!entryId.startsWith('tweet-') || entry.content?.entryType !== 'TimelineTimelineItem')
+      continue;
     const result = entry.content?.itemContent?.tweet_results?.result;
     if (!result || result.__typename === 'TweetTombstone') continue;
     const tweetId = result.rest_id ?? result.tweet?.rest_id ?? entryId.slice('tweet-'.length);
@@ -435,12 +450,13 @@ export function parseXUserTweetsJson(
       content: buildTweetContentHtml(legacy.full_text, urls),
       htmlUrl: `https://x.com/${handle}/status/${tweetId}`,
       createdAt: tweetDateToIso(legacy.created_at ?? ''),
-      repoFullNames: [...new Set(
-        extractRepoFullNames([
-          ...urls.map((u) => u.expanded_url ?? ''),
-          legacy.full_text,
-        ].join('\n')),
-      )].map((fullName) => fullName.toLowerCase()),
+      repoFullNames: [
+        ...new Set(
+          extractRepoFullNames(
+            [...urls.map((u) => u.expanded_url ?? ''), legacy.full_text].join('\n'),
+          ),
+        ),
+      ].map((fullName) => fullName.toLowerCase()),
     });
   }
   return { tweets, nextCursor, exhausted: nextCursor === null };
@@ -467,7 +483,9 @@ async function fetchXUserTimelinePage(
       throw new Error('X 鉴权已失效（auth_token/ct0 无效或过期），请在设置中更新或清除鉴权配置');
     }
     if (message.includes('403')) {
-      throw new Error('X 请求被拒绝（HTTP 403，可能触发了 Cloudflare 防火墙拦截、IP 限制或账号受限）');
+      throw new Error(
+        'X 请求被拒绝（HTTP 403，可能触发了 Cloudflare 防火墙拦截、IP 限制或账号受限）',
+      );
     }
     if (!isUpstreamNotFound(error)) throw error;
     logger.warn('xTweet', 'UserTweets queryId stale, re-extracting from bundle');
@@ -504,9 +522,7 @@ async function fetchAndIngestXUserPage(
   const userId = await resolveXUserId(handle, meta, auth, graphQL);
   const key = handle.toLowerCase();
   const known = meta.pages[key];
-  const cursor = page <= 1
-    ? null
-    : (meta.pages[key]?.cursor ?? null);
+  const cursor = page <= 1 ? null : (meta.pages[key]?.cursor ?? null);
   const body = await fetchXUserTimelinePage(userId, cursor, meta, auth, graphQL);
   const parsed = parseXUserTweetsJson(body, handle);
   if (cursor === null || cursor === undefined) {
@@ -583,11 +599,13 @@ export function parseXTimelineHtml(html: string, handle: string): XStoredTweet[]
     const fullText = body.match(/full_text:"((?:[^"\\]|\\.)*)"/);
     if (!fullText) continue;
     const content = unescapeFlightString(fullText[1]);
-    const repoFullNames = [...new Set(
-      [...body.matchAll(/expanded_url:"(https:\/\/github\.com\/[^"]+)"/g)]
-        .map((m) => extractRepoFullNames(unescapeFlightString(m[1])))
-        .flat(),
-    )].map((fullName) => fullName.toLowerCase());
+    const repoFullNames = [
+      ...new Set(
+        [...body.matchAll(/expanded_url:"(https:\/\/github\.com\/[^"]+)"/g)]
+          .map((m) => extractRepoFullNames(unescapeFlightString(m[1])))
+          .flat(),
+      ),
+    ].map((fullName) => fullName.toLowerCase());
     tweets.set(tweetId, {
       tweetId,
       handle,
@@ -665,7 +683,9 @@ export function buildXTweetDiscoveryRepos(
     });
   }
   list.sort((a, b) => (b.xTweet?.createdAt ?? '').localeCompare(a.xTweet?.createdAt ?? ''));
-  list.forEach((repo, index) => { repo.rank = index + 1; });
+  list.forEach((repo, index) => {
+    repo.rank = index + 1;
+  });
   return list;
 }
 
@@ -714,9 +734,11 @@ export async function syncXTweetChannel(
   auth: XTweetAuth | null = null,
   graphQL: XGraphQLTransport = defaultXGraphQLTransport,
 ): Promise<PaginatedDiscoveryRepositories> {
-  const handles = [...new Set(
-    follows.map((follow) => follow.handle).filter((handle) => isValidXTweetHandle(handle)),
-  )];
+  const handles = [
+    ...new Set(
+      follows.map((follow) => follow.handle).filter((handle) => isValidXTweetHandle(handle)),
+    ),
+  ];
   if (handles.length === 0) {
     return { repos: [], hasMore: false, nextPageIndex: page + 1, totalCount: 0 };
   }
@@ -729,7 +751,8 @@ export async function syncXTweetChannel(
   const meta0 = await xTweetStorage.getSyncMeta();
   const recent = isRecentlySynced(meta0, signature);
   // 预读快照：不触网时直接复用为结算数据，避免同一次调用里重复全量遍历
-  let snapshot: { tweets: Map<string, XStoredTweet>; repos: Map<string, XStoredRepo> } | null = null;
+  let snapshot: { tweets: Map<string, XStoredTweet>; repos: Map<string, XStoredRepo> } | null =
+    null;
   let needsSync = page <= 1 && !recent;
   if (!needsSync) {
     const [tweets, repos] = await Promise.all([
@@ -791,9 +814,10 @@ export async function syncXTweetChannel(
       }
 
       const enrichTargets = reposNeedingDetail(repos, touchedRepoKeys, Date.now());
-      const touchedRepos = () => [...touchedRepoKeys]
-        .map((key) => repos.get(key))
-        .filter((repo): repo is XStoredRepo => Boolean(repo));
+      const touchedRepos = () =>
+        [...touchedRepoKeys]
+          .map((key) => repos.get(key))
+          .filter((repo): repo is XStoredRepo => Boolean(repo));
       try {
         await enrichRepos(api, enrichTargets, onStatus, {
           loggerCategory: 'xTweet',
@@ -852,14 +876,17 @@ async function syncXTweetChannelWithAuth(
   const currentFingerprint = xTweetAuthFingerprint(auth);
   const signature = `${followsSignatureOf(handles)}|${currentFingerprint}`;
 
-  let snapshot: { tweets: Map<string, XStoredTweet>; repos: Map<string, XStoredRepo> } | null = null;
+  let snapshot: { tweets: Map<string, XStoredTweet>; repos: Map<string, XStoredRepo> } | null =
+    null;
   let settledMeta: XTweetSyncMeta | null = null;
 
   await syncRunner.run(async (signal) => {
     // 鉴权指纹变化检查必须置于 needsSync 判断和缓存快照读取之前；
     // 检测到变化时先 clearAll()，若抛错立即终止整轮，确保不发起上游请求或提交结果
     let meta = await xTweetStorage.getSyncMeta();
-    const prevFingerprint = meta.authFingerprint || (meta.followsSignature.includes('|') ? meta.followsSignature.split('|')[1] : '');
+    const prevFingerprint =
+      meta.authFingerprint ||
+      (meta.followsSignature.includes('|') ? meta.followsSignature.split('|')[1] : '');
     const authChanged = Boolean(prevFingerprint && prevFingerprint !== currentFingerprint);
 
     if (authChanged) {
@@ -898,11 +925,19 @@ async function syncXTweetChannelWithAuth(
       onStatus?.({ phase: 'syncing', current: succeeded, total: targets.length });
       try {
         const pendingKeys = await fetchAndIngestXUserPage(
-          handle, page, meta, auth, tweets, repos, graphQL, signal,
+          handle,
+          page,
+          meta,
+          auth,
+          tweets,
+          repos,
+          graphQL,
+          signal,
         );
         for (const key of pendingKeys) touchedRepoKeys.add(key);
       } catch (error) {
-        if (isAbortError(error) || isPersistenceError(error) || isStalledCursorError(error)) throw error;
+        if (isAbortError(error) || isPersistenceError(error) || isStalledCursorError(error))
+          throw error;
         // 抓取/解析失败只跳过该博主（账号不存在/网络抖动不拖垮整轮）
         logger.warn('xTweet', `Authenticated timeline fetch failed for @${handle}`, error);
         firstError = firstError ?? error;
@@ -919,9 +954,10 @@ async function syncXTweetChannelWithAuth(
     }
 
     const enrichTargets = reposNeedingDetail(repos, touchedRepoKeys, Date.now());
-    const touchedRepos = () => [...touchedRepoKeys]
-      .map((key) => repos.get(key))
-      .filter((repo): repo is XStoredRepo => Boolean(repo));
+    const touchedRepos = () =>
+      [...touchedRepoKeys]
+        .map((key) => repos.get(key))
+        .filter((repo): repo is XStoredRepo => Boolean(repo));
     try {
       await enrichRepos(api, enrichTargets, onStatus, {
         loggerCategory: 'xTweet',

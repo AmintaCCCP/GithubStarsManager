@@ -138,12 +138,14 @@ export const EVAL_CASES: EvalCase[] = [
     mustInclude: ['npm create astro'],
     maxChars: 1_400,
     maxCitationRepeats: 3,
-    followUps: [{
-      question: 'How do I install Astro manually?',
-      mustInclude: ['npm install astro'],
-      // 断言要求手动安装命令是可执行步骤，避免“不要使用/不受支持”这类句子通过。
-      mustIncludeInCode: ['npm install astro'],
-    }],
+    followUps: [
+      {
+        question: 'How do I install Astro manually?',
+        mustInclude: ['npm install astro'],
+        // 断言要求手动安装命令是可执行步骤，避免“不要使用/不受支持”这类句子通过。
+        mustIncludeInCode: ['npm install astro'],
+      },
+    ],
   },
   {
     id: 'overview-zustand',

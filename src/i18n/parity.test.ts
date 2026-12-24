@@ -27,7 +27,10 @@ const loadLanguageKeys = (): Record<string, Set<string>> => {
       for (const file of readdirSync(dir)) {
         if (!file.endsWith('.json')) continue;
         const namespace = file.replace(/\.json$/, '');
-        const content = JSON.parse(readFileSync(path.join(dir, file), 'utf8')) as Record<string, unknown>;
+        const content = JSON.parse(readFileSync(path.join(dir, file), 'utf8')) as Record<
+          string,
+          unknown
+        >;
         for (const key of collectKeys(content)) keys.add(`${namespace}:${key}`);
       }
     }

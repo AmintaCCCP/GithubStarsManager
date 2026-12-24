@@ -1,7 +1,10 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useBatchStarImport } from './useBatchStarImport';
-import { GitHubArchivedRepositoryError, GitHubTokenPermissionError } from '../../../services/githubApi';
+import {
+  GitHubArchivedRepositoryError,
+  GitHubTokenPermissionError,
+} from '../../../services/githubApi';
 import { createRepositorySlice } from '../../../store/slices/repositorySlice';
 import { initialSearchFilters } from '../../../store/schema';
 import type { Repository } from '../../../types';
@@ -17,20 +20,33 @@ const mocks = vi.hoisted(() => ({
   translateBatch: vi.fn(),
 }));
 vi.mock('../../../store/useAppStore', () => ({
-  useAppStore: (selector: (state: unknown) => unknown) => selector({
-    githubToken: mocks.token, language: mocks.language, addRepositories: mocks.addRepositories,
-  }),
+  useAppStore: (selector: (state: unknown) => unknown) =>
+    selector({
+      githubToken: mocks.token,
+      language: mocks.language,
+      addRepositories: mocks.addRepositories,
+    }),
 }));
 vi.mock('../../../services/githubApiFactory', () => ({ createGitHubApiService: () => mocks }));
 vi.mock('../../../services/autoSync', () => ({ forceSyncToBackend: mocks.forceSyncToBackend }));
 vi.mock('../../../services/translateService', () => ({ translateBatch: mocks.translateBatch }));
 
 const detail = (owner: string, name: string) => ({
-  id: 1, name, full_name: `${owner}/${name}`, description: 'A repository',
-  html_url: `https://github.com/${owner}/${name}`, stargazers_count: 10,
-  forks_count: 0, forks: 0, language: 'TypeScript', topics: [], license: 'MIT',
+  id: 1,
+  name,
+  full_name: `${owner}/${name}`,
+  description: 'A repository',
+  html_url: `https://github.com/${owner}/${name}`,
+  stargazers_count: 10,
+  forks_count: 0,
+  forks: 0,
+  language: 'TypeScript',
+  topics: [],
+  license: 'MIT',
   owner: { login: owner, avatar_url: '' },
-  created_at: '', updated_at: '', pushed_at: '',
+  created_at: '',
+  updated_at: '',
+  pushed_at: '',
 });
 
 describe('useBatchStarImport', () => {
@@ -46,15 +62,23 @@ describe('useBatchStarImport', () => {
   });
 
   it('extracts seven unique repositories from a video summary without starring on preview', async () => {
-    const names = ['hypit-ai/hypit', 'oraen/oraenView', 'Vincentwei1021/anything2explainer',
-      'lanxiuyun/Catrace', 'CialloKing/ba-click-fx', 'CialloKing/ba-click-fx-desktop', 'jslxxgyy/EarthQuakeWarning'];
-    const text = `本期视频中提到的一些内容： [anything2explainer](https://search.bilibili.com/all?keyword=anything2explainer)\n${
-      names.map(name => `项目说明 [https://github.com/${name}](https://github.com/${name})`).join('\n')}`;
+    const names = [
+      'hypit-ai/hypit',
+      'oraen/oraenView',
+      'Vincentwei1021/anything2explainer',
+      'lanxiuyun/Catrace',
+      'CialloKing/ba-click-fx',
+      'CialloKing/ba-click-fx-desktop',
+      'jslxxgyy/EarthQuakeWarning',
+    ];
+    const text = `本期视频中提到的一些内容： [anything2explainer](https://search.bilibili.com/all?keyword=anything2explainer)\n${names
+      .map((name) => `项目说明 [https://github.com/${name}](https://github.com/${name})`)
+      .join('\n')}`;
     const { result } = renderHook(() => useBatchStarImport());
     await act(() => result.current.preview(text));
-    expect(result.current.rows.map(row => row.detail?.full_name)).toEqual(names);
+    expect(result.current.rows.map((row) => row.detail?.full_name)).toEqual(names);
     expect(result.current.duplicateCount).toBe(7);
-    expect(result.current.rows.every(row => row.selected)).toBe(true);
+    expect(result.current.rows.every((row) => row.selected)).toBe(true);
     expect(mocks.starRepository).not.toHaveBeenCalled();
   });
 
@@ -62,8 +86,13 @@ describe('useBatchStarImport', () => {
     mocks.isRepositoryStarred.mockResolvedValue(true);
     mocks.getRepositoryDetails.mockRejectedValueOnce(new Error('GitHub API error: 404 Not Found'));
     const { result } = renderHook(() => useBatchStarImport());
-    await act(() => result.current.preview('https://github.com/owner/missing https://github.com/owner/existing'));
-    expect(result.current.rows.map(row => row.status)).toEqual(['unavailable', 'already-starred']);
+    await act(() =>
+      result.current.preview('https://github.com/owner/missing https://github.com/owner/existing'),
+    );
+    expect(result.current.rows.map((row) => row.status)).toEqual([
+      'unavailable',
+      'already-starred',
+    ]);
     await act(() => result.current.starSelected());
     expect(mocks.starRepository).not.toHaveBeenCalled();
   });
@@ -88,11 +117,15 @@ describe('useBatchStarImport', () => {
   it('explains an archived repository restriction when starring rejects with GitHubArchivedRepositoryError', async () => {
     mocks.starRepository.mockRejectedValueOnce(new GitHubArchivedRepositoryError());
     const { result } = renderHook(() => useBatchStarImport());
-    await act(() => result.current.preview('https://github.com/owner/archived https://github.com/owner/active'));
+    await act(() =>
+      result.current.preview('https://github.com/owner/archived https://github.com/owner/active'),
+    );
     await act(() => result.current.starSelected());
     expect(result.current.rows[0].status).toBe('failed');
     expect(result.current.rows[0].selected).toBe(false);
-    expect(result.current.rows[0].error).toBe('该仓库已归档，GitHub 限制了对其的 Star/Unstar 操作。');
+    expect(result.current.rows[0].error).toBe(
+      '该仓库已归档，GitHub 限制了对其的 Star/Unstar 操作。',
+    );
     expect(result.current.rows[1].status).toBe('starred');
   });
 
@@ -106,11 +139,15 @@ describe('useBatchStarImport', () => {
     await act(() => result.current.starSelected());
     expect(mocks.starRepository).not.toHaveBeenCalled();
     expect(result.current.rows[0].status).toBe('failed');
-    expect(result.current.rows[0].error).toBe('该仓库已归档，GitHub 限制了对其的 Star/Unstar 操作。');
+    expect(result.current.rows[0].error).toBe(
+      '该仓库已归档，GitHub 限制了对其的 Star/Unstar 操作。',
+    );
   });
 
   it('requires selection for bare names and renamed repositories, and deduplicates canonical names', async () => {
-    mocks.getRepositoryDetails.mockImplementation(async (_owner, name) => detail('new-owner', name));
+    mocks.getRepositoryDetails.mockImplementation(async (_owner, name) =>
+      detail('new-owner', name),
+    );
     const { result } = renderHook(() => useBatchStarImport());
     await act(() => result.current.preview('old-owner/repo https://github.com/new-owner/repo'));
     expect(result.current.rows).toHaveLength(1);
@@ -124,9 +161,11 @@ describe('useBatchStarImport', () => {
   it('records partial success and syncs only successfully starred repositories', async () => {
     mocks.starRepository.mockRejectedValueOnce(new Error('Forbidden'));
     const { result } = renderHook(() => useBatchStarImport());
-    await act(() => result.current.preview('https://github.com/owner/first https://github.com/owner/second'));
+    await act(() =>
+      result.current.preview('https://github.com/owner/first https://github.com/owner/second'),
+    );
     await act(() => result.current.starSelected());
-    expect(result.current.rows.map(row => row.status)).toEqual(['failed', 'starred']);
+    expect(result.current.rows.map((row) => row.status)).toEqual(['failed', 'starred']);
     expect(mocks.addRepositories).toHaveBeenCalledTimes(1);
     expect(mocks.addRepositories.mock.calls[0][0]).toHaveLength(1);
     expect(mocks.addRepositories.mock.calls[0][0][0].full_name).toBe('owner/second');
@@ -147,7 +186,11 @@ describe('useBatchStarImport', () => {
     const { result } = renderHook(() => useBatchStarImport());
     await act(() => result.current.preview('https://search.bilibili.com/all'));
     expect(result.current.inputError).toBe('no-repositories');
-    await act(() => result.current.preview(Array.from({ length: 51 }, (_, i) => `https://github.com/owner/repo${i}`).join('\n')));
+    await act(() =>
+      result.current.preview(
+        Array.from({ length: 51 }, (_, i) => `https://github.com/owner/repo${i}`).join('\n'),
+      ),
+    );
     expect(result.current.inputError).toBe('too-many-repositories');
     expect(mocks.getRepositoryDetails).not.toHaveBeenCalled();
   });
@@ -155,15 +198,17 @@ describe('useBatchStarImport', () => {
   it('selects and inverts only repositories that can still be starred', async () => {
     mocks.isRepositoryStarred.mockResolvedValueOnce(true);
     const { result } = renderHook(() => useBatchStarImport());
-    await act(() => result.current.preview('https://github.com/owner/first https://github.com/owner/second'));
-    expect(result.current.rows.map(row => row.status)).toEqual(['already-starred', 'ready']);
+    await act(() =>
+      result.current.preview('https://github.com/owner/first https://github.com/owner/second'),
+    );
+    expect(result.current.rows.map((row) => row.status)).toEqual(['already-starred', 'ready']);
 
     act(() => result.current.selectAll());
-    expect(result.current.rows.map(row => row.selected)).toEqual([false, true]);
+    expect(result.current.rows.map((row) => row.selected)).toEqual([false, true]);
     act(() => result.current.invertSelection());
-    expect(result.current.rows.map(row => row.selected)).toEqual([false, false]);
+    expect(result.current.rows.map((row) => row.selected)).toEqual([false, false]);
     act(() => result.current.invertSelection());
-    expect(result.current.rows.map(row => row.selected)).toEqual([false, true]);
+    expect(result.current.rows.map((row) => row.selected)).toEqual([false, true]);
   });
 
   it('translates descriptions into the interface language and reverts by toggling', async () => {
@@ -172,7 +217,13 @@ describe('useBatchStarImport', () => {
     await act(() => result.current.preview('https://github.com/owner/repo'));
 
     await act(() => result.current.toggleTranslations());
-    expect(mocks.translateBatch).toHaveBeenCalledWith(['A repository'], 'zh', undefined, undefined, 'plain');
+    expect(mocks.translateBatch).toHaveBeenCalledWith(
+      ['A repository'],
+      'zh',
+      undefined,
+      undefined,
+      'plain',
+    );
     expect(result.current.translations).toEqual({ 'owner/repo': '一个仓库' });
     expect(result.current.translationsVisible).toBe(true);
     expect(result.current.translationError).toBe('');
@@ -186,7 +237,10 @@ describe('useBatchStarImport', () => {
   });
 
   it('keeps same-language descriptions original without a translation request', async () => {
-    mocks.getRepositoryDetails.mockImplementation(async (owner, name) => ({ ...detail(owner, name), description: '中文描述' }));
+    mocks.getRepositoryDetails.mockImplementation(async (owner, name) => ({
+      ...detail(owner, name),
+      description: '中文描述',
+    }));
     const { result } = renderHook(() => useBatchStarImport());
     await act(() => result.current.preview('https://github.com/owner/repo'));
 
@@ -228,9 +282,10 @@ describe('useBatchStarImport', () => {
     let resolveFirst!: (value: ReturnType<typeof detail>) => void;
     mocks.getRepositoryDetails
       .mockImplementationOnce(
-        () => new Promise((resolve) => {
-          resolveFirst = resolve;
-        }),
+        () =>
+          new Promise((resolve) => {
+            resolveFirst = resolve;
+          }),
       )
       .mockImplementationOnce(async (owner, name) => detail(owner, name));
 
@@ -244,7 +299,7 @@ describe('useBatchStarImport', () => {
 
     await act(() => result.current.preview('https://github.com/owner/second', { supersede: true }));
     expect(result.current.isResolving).toBe(false);
-    expect(result.current.rows.map(row => row.detail?.full_name)).toEqual(['owner/second']);
+    expect(result.current.rows.map((row) => row.detail?.full_name)).toEqual(['owner/second']);
 
     await act(async () => {
       resolveFirst(detail('owner', 'first'));
@@ -252,13 +307,16 @@ describe('useBatchStarImport', () => {
     });
 
     expect(result.current.isResolving).toBe(false);
-    expect(result.current.rows.map(row => row.detail?.full_name)).toEqual(['owner/second']);
+    expect(result.current.rows.map((row) => row.detail?.full_name)).toEqual(['owner/second']);
   });
 
   it('stars 30 selected repositories with bounded concurrency (<= 3), >= 2.5x speedup, error isolation, and a single Zustand repositories write', async () => {
     const LATENCY_MS = 20;
     const ITEM_COUNT = 30;
-    const links = Array.from({ length: ITEM_COUNT }, (_, i) => `https://github.com/owner/repo-${i + 1}`).join('\n');
+    const links = Array.from(
+      { length: ITEM_COUNT },
+      (_, i) => `https://github.com/owner/repo-${i + 1}`,
+    ).join('\n');
 
     mocks.getRepositoryDetails.mockImplementation(async (owner: string, name: string) => ({
       ...detail(owner, name),
@@ -273,9 +331,10 @@ describe('useBatchStarImport', () => {
     };
     let storeWriteCount = 0;
     const set = (partial: unknown) => {
-      const next = typeof partial === 'function'
-        ? (partial as (s: Record<string, unknown>) => Record<string, unknown>)(sliceState)
-        : partial as Record<string, unknown>;
+      const next =
+        typeof partial === 'function'
+          ? (partial as (s: Record<string, unknown>) => Record<string, unknown>)(sliceState)
+          : (partial as Record<string, unknown>);
       if (next !== sliceState) {
         storeWriteCount += 1;
         Object.assign(sliceState, next);
@@ -315,7 +374,7 @@ describe('useBatchStarImport', () => {
     // Exactly 1 batched store commit for all 27 succeeded repositories
     expect(mocks.addRepositories).toHaveBeenCalledTimes(1);
     expect(storeWriteCount).toBe(1);
-    expect((sliceState.repositories as Repository[])).toHaveLength(ITEM_COUNT - 3);
+    expect(sliceState.repositories as Repository[]).toHaveLength(ITEM_COUNT - 3);
     expect(mocks.forceSyncToBackend).toHaveBeenCalledTimes(1);
 
     // Verify per-item error classifications are preserved
@@ -326,45 +385,54 @@ describe('useBatchStarImport', () => {
     expect(result.current.rows[8].status).toBe('failed');
     expect(result.current.rows[8].error).toMatch(/Starring|starring/i);
     expect(result.current.rows[14]).toMatchObject({ status: 'failed', error: 'network timeout' });
-    expect(result.current.rows.filter(r => r.status === 'starred')).toHaveLength(ITEM_COUNT - 3);
+    expect(result.current.rows.filter((r) => r.status === 'starred')).toHaveLength(ITEM_COUNT - 3);
   });
 
   it('aborts remaining starSelected requests on external AbortError without recording raw Aborted failure errors', async () => {
-    const links = Array.from({ length: 6 }, (_, i) => `https://github.com/owner/cancel-repo-${i + 1}`).join('\n');
+    const links = Array.from(
+      { length: 6 },
+      (_, i) => `https://github.com/owner/cancel-repo-${i + 1}`,
+    ).join('\n');
     mocks.getRepositoryDetails.mockImplementation(async (owner: string, name: string) => ({
       ...detail(owner, name),
       id: 100 + Number(name.split('-')[2]),
     }));
 
     const signals: Array<AbortSignal | undefined> = [];
-    mocks.starRepository.mockImplementation(async (_owner: string, name: string, signal?: AbortSignal) => {
-      signals.push(signal);
-      if (name === 'cancel-repo-1') return;
-      if (name === 'cancel-repo-2') {
-        const abortErr = new Error('Aborted');
-        abortErr.name = 'AbortError';
-        throw abortErr;
-      }
-      await new Promise<void>((_resolve, reject) => {
-        signal?.addEventListener('abort', () => {
+    mocks.starRepository.mockImplementation(
+      async (_owner: string, name: string, signal?: AbortSignal) => {
+        signals.push(signal);
+        if (name === 'cancel-repo-1') return;
+        if (name === 'cancel-repo-2') {
           const abortErr = new Error('Aborted');
           abortErr.name = 'AbortError';
-          reject(abortErr);
-        }, { once: true });
-      });
-    });
+          throw abortErr;
+        }
+        await new Promise<void>((_resolve, reject) => {
+          signal?.addEventListener(
+            'abort',
+            () => {
+              const abortErr = new Error('Aborted');
+              abortErr.name = 'AbortError';
+              reject(abortErr);
+            },
+            { once: true },
+          );
+        });
+      },
+    );
 
     const { result } = renderHook(() => useBatchStarImport());
     await act(() => result.current.preview(links));
     await act(() => result.current.starSelected());
 
     expect(mocks.starRepository).toHaveBeenCalledTimes(3);
-    expect(signals.every(signal => signal?.aborted)).toBe(true);
+    expect(signals.every((signal) => signal?.aborted)).toBe(true);
     expect(mocks.addRepositories).toHaveBeenCalledTimes(1);
     expect(mocks.addRepositories.mock.calls[0][0]).toHaveLength(1);
     expect(mocks.forceSyncToBackend).toHaveBeenCalledTimes(1);
-    expect(result.current.rows.filter(r => r.status === 'starred')).toHaveLength(1);
-    expect(result.current.rows.filter(r => r.status === 'failed')).toHaveLength(0);
-    expect(result.current.rows.filter(r => r.status === 'ready')).toHaveLength(5);
+    expect(result.current.rows.filter((r) => r.status === 'starred')).toHaveLength(1);
+    expect(result.current.rows.filter((r) => r.status === 'failed')).toHaveLength(0);
+    expect(result.current.rows.filter((r) => r.status === 'ready')).toHaveLength(5);
   });
 });

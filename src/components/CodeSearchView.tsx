@@ -1,7 +1,3 @@
-
-
-
-
 import { useT, TranslateFn } from '../i18n/useT';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ExternalLink, FileCode2, LoaderCircle, RefreshCw, Search, Star, X } from 'lucide-react';
@@ -69,7 +65,9 @@ const FacetGroup: React.FC<{
               }`}
             >
               <span className="truncate">{bucket.val}</span>
-              <span className="shrink-0 text-caption text-tertiary tabular-nums">{bucket.count}</span>
+              <span className="shrink-0 text-caption text-tertiary tabular-nums">
+                {bucket.count}
+              </span>
             </button>
           );
         })}
@@ -80,7 +78,9 @@ const FacetGroup: React.FC<{
           onClick={() => setExpanded((v) => !v)}
           className="text-label-sm text-accent-text hover:underline"
         >
-          {expanded ? t('codeSearchView.show-less') : t('codeSearchView.show-all-v1', { v1: buckets.length })}
+          {expanded
+            ? t('codeSearchView.show-less')
+            : t('codeSearchView.show-all-v1', { v1: buckets.length })}
         </button>
       )}
     </div>
@@ -101,7 +101,9 @@ const HitCard: React.FC<{ hit: GrepCodeHit; isStarred: boolean; t: TranslateFn }
     .map((segment) => encodeURIComponent(segment))
     .join('/');
   const fileUrl =
-    repo && hit.path ? `https://github.com/${repo}/blob/${branch}/${encodedPath}` : `https://github.com/${repo}`;
+    repo && hit.path
+      ? `https://github.com/${repo}/blob/${branch}/${encodedPath}`
+      : `https://github.com/${repo}`;
   const snippet = useMemo(() => sanitizeGrepSnippet(hit.snippetHtml), [hit.snippetHtml]);
   if (!repo) return null;
   return (
@@ -123,7 +125,11 @@ const HitCard: React.FC<{ hit: GrepCodeHit; isStarred: boolean; t: TranslateFn }
           </Badge>
         )}
         <span className="text-label-sm text-tertiary font-mono">{hit.branch}</span>
-        {hit.language && <Badge variant="secondary" className="border-0">{hit.language}</Badge>}
+        {hit.language && (
+          <Badge variant="secondary" className="border-0">
+            {hit.language}
+          </Badge>
+        )}
         {hit.totalMatches && (
           <span className="text-label-sm text-tertiary tabular-nums">
             {hit.totalMatches} {t('codeSearchView.matches')}
@@ -165,7 +171,7 @@ const HitCard: React.FC<{ hit: GrepCodeHit; isStarred: boolean; t: TranslateFn }
 /** 代码高级搜索视图：实时防抖查询 + 匹配模式 + 分面筛选 + 收藏过滤 + 分页。 */
 export const CodeSearchView: React.FC = () => {
   const { repositories } = useAppStore(
-    useShallow((state) => ({ repositories: state.repositories }))
+    useShallow((state) => ({ repositories: state.repositories })),
   );
   const t = useT('app');
   const resolveError = useUserFacingError();
@@ -230,13 +236,11 @@ export const CodeSearchView: React.FC = () => {
             paths: [...selectedPaths],
             page: nextPage,
           },
-          { signal: controller.signal }
+          { signal: controller.signal },
         );
         if (requestIdRef.current !== requestId) return;
         setResult((prev) =>
-          append && prev
-            ? { ...data, hits: [...prev.hits, ...data.hits] }
-            : data
+          append && prev ? { ...data, hits: [...prev.hits, ...data.hits] } : data,
         );
         setPage(nextPage);
       } catch (err) {
@@ -245,7 +249,9 @@ export const CodeSearchView: React.FC = () => {
         setError(
           isGrepRateLimitError(err)
             ? tRef.current('codeSearchView.rate-limited')
-            : resolveErrorRef.current(err, { fallback: tRef.current('codeSearchView.search-failed') })
+            : resolveErrorRef.current(err, {
+                fallback: tRef.current('codeSearchView.search-failed'),
+              }),
         );
       } finally {
         if (requestIdRef.current === requestId) {
@@ -254,7 +260,7 @@ export const CodeSearchView: React.FC = () => {
         }
       }
     },
-    [query, mode, caseSensitive, selectedLangs, selectedRepos, selectedPaths]
+    [query, mode, caseSensitive, selectedLangs, selectedRepos, selectedPaths],
   );
 
   // 实时搜索：输入防抖后自动请求第 1 页
@@ -281,7 +287,7 @@ export const CodeSearchView: React.FC = () => {
       abortRef.current?.abort();
       if (debounceRef.current) clearTimeout(debounceRef.current);
     },
-    []
+    [],
   );
 
   const visibleHits = useMemo(() => {
@@ -357,7 +363,11 @@ export const CodeSearchView: React.FC = () => {
             disabled={query.trim().length < MIN_QUERY_LENGTH || loading}
             className="shrink-0 gap-1.5"
           >
-            {loading ? <LoaderCircle className="size-3.5 animate-spin" /> : <Search className="size-3.5" />}
+            {loading ? (
+              <LoaderCircle className="size-3.5 animate-spin" />
+            ) : (
+              <Search className="size-3.5" />
+            )}
             {t('codeSearchView.search')}
           </Button>
         </div>
@@ -372,13 +382,19 @@ export const CodeSearchView: React.FC = () => {
           >
             <div className="flex items-center gap-1.5">
               <RadioGroupItem value="fuzzy" id="grep-mode-fuzzy" />
-              <Label htmlFor="grep-mode-fuzzy" className="cursor-pointer text-label font-normal text-secondary">
+              <Label
+                htmlFor="grep-mode-fuzzy"
+                className="cursor-pointer text-label font-normal text-secondary"
+              >
                 {t('codeSearchView.fuzzy')}
               </Label>
             </div>
             <div className="flex items-center gap-1.5">
               <RadioGroupItem value="words" id="grep-mode-words" />
-              <Label htmlFor="grep-mode-words" className="cursor-pointer text-label font-normal text-secondary">
+              <Label
+                htmlFor="grep-mode-words"
+                className="cursor-pointer text-label font-normal text-secondary"
+              >
                 {t('codeSearchView.whole-word')}
               </Label>
             </div>
@@ -395,13 +411,19 @@ export const CodeSearchView: React.FC = () => {
           </RadioGroup>
           <div className="flex items-center gap-2">
             <Switch id="grep-case" checked={caseSensitive} onCheckedChange={setCaseSensitive} />
-            <Label htmlFor="grep-case" className="cursor-pointer text-label font-normal text-secondary">
+            <Label
+              htmlFor="grep-case"
+              className="cursor-pointer text-label font-normal text-secondary"
+            >
               {t('codeSearchView.match-case')}
             </Label>
           </div>
           <div className="flex items-center gap-2">
             <Switch id="grep-starred" checked={starredOnly} onCheckedChange={setStarredOnly} />
-            <Label htmlFor="grep-starred" className="flex cursor-pointer items-center gap-1 text-label font-normal text-secondary">
+            <Label
+              htmlFor="grep-starred"
+              className="flex cursor-pointer items-center gap-1 text-label font-normal text-secondary"
+            >
               <Star className="size-3.5" />
               {t('codeSearchView.starred-only')}
             </Label>
@@ -409,56 +431,66 @@ export const CodeSearchView: React.FC = () => {
         </div>
 
         {/* 动态过滤器 */}
-        {result && (result.repoFacets.length > 0 || result.langFacets.length > 0 || result.pathFacets.length > 0) && (
-          <div className="space-y-2.5 border-t border-subtle pt-3">
-            <div className="flex items-center justify-between">
-              <p className="text-label font-medium text-foreground">
-                {t('codeSearchView.filters')}
+        {result &&
+          (result.repoFacets.length > 0 ||
+            result.langFacets.length > 0 ||
+            result.pathFacets.length > 0) && (
+            <div className="space-y-2.5 border-t border-subtle pt-3">
+              <div className="flex items-center justify-between">
+                <p className="text-label font-medium text-foreground">
+                  {t('codeSearchView.filters')}
+                  {hasActiveFilters && (
+                    <span className="ml-2 text-label-sm font-normal text-tertiary">
+                      {t('codeSearchView.selections-re-search-automatically')}
+                    </span>
+                  )}
+                </p>
                 {hasActiveFilters && (
-                  <span className="ml-2 text-label-sm font-normal text-tertiary">
-                    {t('codeSearchView.selections-re-search-automatically')}
-                  </span>
+                  <button
+                    type="button"
+                    onClick={clearFilters}
+                    className="text-label-sm text-accent-text hover:underline"
+                  >
+                    {t('codeSearchView.clear-filters')}
+                  </button>
                 )}
-              </p>
-              {hasActiveFilters && (
-                <button type="button" onClick={clearFilters} className="text-label-sm text-accent-text hover:underline">
-                  {t('codeSearchView.clear-filters')}
-                </button>
-              )}
+              </div>
+              <FacetGroup
+                title={t('codeSearchView.repository')}
+                buckets={result.repoFacets}
+                selected={selectedRepos}
+                onToggle={(v) => setSelectedRepos((prev) => toggleInSet(prev, v))}
+                t={t}
+              />
+              <FacetGroup
+                title={t('codeSearchView.language')}
+                buckets={result.langFacets}
+                selected={selectedLangs}
+                onToggle={(v) => setSelectedLangs((prev) => toggleInSet(prev, v))}
+                t={t}
+              />
+              <FacetGroup
+                title={t('codeSearchView.path')}
+                buckets={result.pathFacets}
+                selected={selectedPaths}
+                onToggle={(v) => setSelectedPaths((prev) => toggleInSet(prev, v))}
+                t={t}
+              />
             </div>
-            <FacetGroup
-              title={t('codeSearchView.repository')}
-              buckets={result.repoFacets}
-              selected={selectedRepos}
-              onToggle={(v) => setSelectedRepos((prev) => toggleInSet(prev, v))}
-              t={t}
-            />
-            <FacetGroup
-              title={t('codeSearchView.language')}
-              buckets={result.langFacets}
-              selected={selectedLangs}
-              onToggle={(v) => setSelectedLangs((prev) => toggleInSet(prev, v))}
-              t={t}
-            />
-            <FacetGroup
-              title={t('codeSearchView.path')}
-              buckets={result.pathFacets}
-              selected={selectedPaths}
-              onToggle={(v) => setSelectedPaths((prev) => toggleInSet(prev, v))}
-              t={t}
-            />
-          </div>
-        )}
+          )}
       </div>
 
       {/* 状态区 */}
-      {loading && !result && (
-        <CodeSearchSkeletonList label={t('codeSearchView.searching-code')} />
-      )}
+      {loading && !result && <CodeSearchSkeletonList label={t('codeSearchView.searching-code')} />}
       {error && (
         <div className="flex flex-col items-center gap-3 rounded-lg bg-destructive-tint px-4 py-6 text-center">
           <p className="max-w-md text-label text-destructive">{error}</p>
-          <Button variant="outline" size="sm" onClick={() => void runSearch(1, false)} className="gap-1.5">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void runSearch(1, false)}
+            className="gap-1.5"
+          >
             <RefreshCw className="size-3.5" />
             {t('codeSearchView.retry')}
           </Button>
@@ -467,7 +499,9 @@ export const CodeSearchView: React.FC = () => {
       {!loading && !error && !result && (
         <div className="flex flex-col items-center justify-center gap-3 py-14 text-center">
           <Search className="size-10 stroke-[1.5] text-tertiary" />
-          <p className="text-label-lg font-medium text-foreground">{t('codeSearchView.code-search')}</p>
+          <p className="text-label-lg font-medium text-foreground">
+            {t('codeSearchView.code-search')}
+          </p>
           <p className="max-w-sm text-label text-secondary">
             {t('codeSearchView.full-text-code-search-across-public-repos-with-f')}
           </p>
@@ -477,7 +511,10 @@ export const CodeSearchView: React.FC = () => {
         <div className="space-y-3">
           <div className="flex items-center gap-2 text-label-sm text-tertiary tabular-nums">
             <span>
-              {t('codeSearchView.total')} <strong className="font-medium text-foreground">{starredOnly ? visibleHits.length : result.total}</strong>{' '}
+              {t('codeSearchView.total')}{' '}
+              <strong className="font-medium text-foreground">
+                {starredOnly ? visibleHits.length : result.total}
+              </strong>{' '}
               {t('codeSearchView.results')}
               {starredOnly && (
                 <span className="ml-1">

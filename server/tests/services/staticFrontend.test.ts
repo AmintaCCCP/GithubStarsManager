@@ -12,7 +12,10 @@ const temporaryDirectories: string[] = [];
 function createStaticDirectory(): string {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-static-'));
   temporaryDirectories.push(directory);
-  fs.writeFileSync(path.join(directory, 'index.html'), '<!doctype html><title>GithubStarsManager</title>');
+  fs.writeFileSync(
+    path.join(directory, 'index.html'),
+    '<!doctype html><title>GithubStarsManager</title>',
+  );
   fs.writeFileSync(path.join(directory, 'app.js'), 'window.appLoaded = true;');
   fs.mkdirSync(path.join(directory, 'api'));
   fs.writeFileSync(path.join(directory, 'api', 'not-found'), 'must not shadow an API path');
@@ -36,7 +39,10 @@ describe('mountStaticFrontend', () => {
     app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
     expect(mountStaticFrontend(app, createStaticDirectory())).toBe(true);
 
-    await request(app).get('/app.js').expect(200).expect('Content-Type', /javascript/);
+    await request(app)
+      .get('/app.js')
+      .expect(200)
+      .expect('Content-Type', /javascript/);
     const spaResponse = await request(app).get('/repositories/42').expect(200);
     expect(spaResponse.text).toContain('GithubStarsManager');
     await request(app).get('/api/health').expect(200, { status: 'ok' });

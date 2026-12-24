@@ -96,7 +96,9 @@ const LazyAIConfigPanel = React.lazy(() =>
   import('./settings/AIConfigPanel').then((module) => ({ default: module.AIConfigPanel })),
 );
 const LazyVectorSearchSettings = React.lazy(() =>
-  import('./settings/VectorSearchSettings').then((module) => ({ default: module.VectorSearchSettings })),
+  import('./settings/VectorSearchSettings').then((module) => ({
+    default: module.VectorSearchSettings,
+  })),
 );
 const LazyWebDAVPanel = React.lazy(() =>
   import('./settings/WebDAVPanel').then((module) => ({ default: module.WebDAVPanel })),
@@ -108,16 +110,22 @@ const LazyBackendPanel = React.lazy(() =>
   import('./settings/BackendPanel').then((module) => ({ default: module.BackendPanel })),
 );
 const LazyDataManagementPanel = React.lazy(() =>
-  import('./settings/DataManagementPanel').then((module) => ({ default: module.DataManagementPanel })),
+  import('./settings/DataManagementPanel').then((module) => ({
+    default: module.DataManagementPanel,
+  })),
 );
 const LazyCategoryPanel = React.lazy(() =>
   import('./settings/CategoryPanel').then((module) => ({ default: module.CategoryPanel })),
 );
 const LazyMenuManagementPanel = React.lazy(() =>
-  import('./settings/MenuManagementPanel').then((module) => ({ default: module.MenuManagementPanel })),
+  import('./settings/MenuManagementPanel').then((module) => ({
+    default: module.MenuManagementPanel,
+  })),
 );
 const LazyDiagnosticLogsPanel = React.lazy(() =>
-  import('./settings/DiagnosticLogsPanel').then((module) => ({ default: module.DiagnosticLogsPanel })),
+  import('./settings/DiagnosticLogsPanel').then((module) => ({
+    default: module.DiagnosticLogsPanel,
+  })),
 );
 const LazyNetworkPanel = React.lazy(() =>
   import('./settings/NetworkPanel').then((module) => ({ default: module.NetworkPanel })),
@@ -126,7 +134,9 @@ const LazyMcpSettingsPanel = React.lazy(() =>
   import('./settings/McpSettingsPanel').then((module) => ({ default: module.McpSettingsPanel })),
 );
 const LazyPluginSettingsPanel = React.lazy(() =>
-  import('./settings/PluginSettingsPanel').then((module) => ({ default: module.PluginSettingsPanel })),
+  import('./settings/PluginSettingsPanel').then((module) => ({
+    default: module.PluginSettingsPanel,
+  })),
 );
 
 type SettingsSectionGroupId = 'primary' | 'advanced';
@@ -292,9 +302,7 @@ const MobileSettingsNav: React.FC<MobileSettingsNavProps> = ({
                 className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-label text-foreground transition-colors hover:bg-fill-hover focus-visible:bg-fill-hover"
               >
                 <span className="truncate font-medium">{entry.title}</span>
-                <span className="shrink-0 text-label-sm text-tertiary">
-                  {entry.sectionLabel}
-                </span>
+                <span className="shrink-0 text-label-sm text-tertiary">{entry.sectionLabel}</span>
               </button>
             ))
           ) : (
@@ -362,7 +370,9 @@ const MobileSettingsNav: React.FC<MobileSettingsNavProps> = ({
                               {item.badge > 99 ? '99+' : item.badge}
                             </span>
                           )}
-                          {isActive && <Check className="size-3.5 text-foreground" aria-hidden="true" />}
+                          {isActive && (
+                            <Check className="size-3.5 text-foreground" aria-hidden="true" />
+                          )}
                         </span>
                       </DropdownMenuItem>
                     );
@@ -382,11 +392,13 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   onClose,
   isModal = false,
 }) => {
-  const { setCurrentView, settingsReturnView } = useAppStore(useShallow((state) => ({
-    language: state.language,
-    setCurrentView: state.setCurrentView,
-    settingsReturnView: state.settingsReturnView,
-  })));
+  const { setCurrentView, settingsReturnView } = useAppStore(
+    useShallow((state) => ({
+      language: state.language,
+      setCurrentView: state.setCurrentView,
+      settingsReturnView: state.settingsReturnView,
+    })),
+  );
 
   const t = useT('app');
   const dialog = useSafeOptionalDialog();
@@ -454,13 +466,13 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   );
   const [subTabBySection, setSubTabBySection] = useState<
     Partial<Record<ConsolidatedSettingsSectionId, SettingsSubTabId>>
-  >(() => (
-    initialTarget.subTab ? { [initialTarget.section]: initialTarget.subTab } : {}
-  ));
-  const [isAdvancedExpanded, setIsAdvancedExpanded] = useState<boolean>(
-    () => ADVANCED_SETTINGS_SECTIONS.has(initialTarget.section),
+  >(() => (initialTarget.subTab ? { [initialTarget.section]: initialTarget.subTab } : {}));
+  const [isAdvancedExpanded, setIsAdvancedExpanded] = useState<boolean>(() =>
+    ADVANCED_SETTINGS_SECTIONS.has(initialTarget.section),
   );
-  const [dataSubSection, setDataSubSection] = useState<DataManagementSubSection | undefined>(undefined);
+  const [dataSubSection, setDataSubSection] = useState<DataManagementSubSection | undefined>(
+    undefined,
+  );
   const [searchQuery, setSearchQuery] = useState('');
 
   const sections: ConsolidatedSectionItem[] = useMemo(() => {
@@ -469,18 +481,22 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
 
     const extensionsSubTabs: SettingsSubTabItem[] = [
       ...(showMcp
-        ? [{
-          id: 'mcp' as SettingsSubTabId,
-          label: t('settingsPanel.mcp-server'),
-          icon: <Cable className="size-3.5" strokeWidth={1.75} />,
-        }]
+        ? [
+            {
+              id: 'mcp' as SettingsSubTabId,
+              label: t('settingsPanel.mcp-server'),
+              icon: <Cable className="size-3.5" strokeWidth={1.75} />,
+            },
+          ]
         : []),
       ...(showPlugins
-        ? [{
-          id: 'plugins' as SettingsSubTabId,
-          label: t('settingsPanel.plugins'),
-          icon: <Plug className="size-3.5" strokeWidth={1.75} />,
-        }]
+        ? [
+            {
+              id: 'plugins' as SettingsSubTabId,
+              label: t('settingsPanel.plugins'),
+              icon: <Plug className="size-3.5" strokeWidth={1.75} />,
+            },
+          ]
         : []),
     ];
 
@@ -583,13 +599,15 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         ],
       },
       ...(showNetwork
-        ? [{
-          id: 'network' as ConsolidatedSettingsSectionId,
-          group: 'advanced' as const,
-          groupLabel: advancedGroupLabel,
-          label: t('settingsPanel.network'),
-          icon: <Wifi className="size-4" strokeWidth={1.75} />,
-        }]
+        ? [
+            {
+              id: 'network' as ConsolidatedSettingsSectionId,
+              group: 'advanced' as const,
+              groupLabel: advancedGroupLabel,
+              label: t('settingsPanel.network'),
+              icon: <Wifi className="size-4" strokeWidth={1.75} />,
+            },
+          ]
         : []),
       {
         id: 'diagnostics',
@@ -599,14 +617,16 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         icon: <Activity className="size-4" strokeWidth={1.75} />,
       },
       ...(showExtensions
-        ? [{
-          id: 'extensions' as ConsolidatedSettingsSectionId,
-          group: 'advanced' as const,
-          groupLabel: advancedGroupLabel,
-          label: t('settingsPanel.extensions'),
-          icon: <Puzzle className="size-4" strokeWidth={1.75} />,
-          subTabs: extensionsSubTabs,
-        }]
+        ? [
+            {
+              id: 'extensions' as ConsolidatedSettingsSectionId,
+              group: 'advanced' as const,
+              groupLabel: advancedGroupLabel,
+              label: t('settingsPanel.extensions'),
+              icon: <Puzzle className="size-4" strokeWidth={1.75} />,
+              subTabs: extensionsSubTabs,
+            },
+          ]
         : []),
     ];
   }, [t, unindexedRepoCount, showNetwork, showMcp, showPlugins, showExtensions]);
@@ -616,9 +636,11 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     [sections],
   );
 
-  const normalizedActiveSection = resolveAvailableSettingsTarget(activeSection, showNetwork).section;
-  const resolvedActiveSectionItem =
-    sectionById.get(normalizedActiveSection) ?? sections[0];
+  const normalizedActiveSection = resolveAvailableSettingsTarget(
+    activeSection,
+    showNetwork,
+  ).section;
+  const resolvedActiveSectionItem = sectionById.get(normalizedActiveSection) ?? sections[0];
   const resolvedActiveSection = resolvedActiveSectionItem.id;
 
   const activeSubTab: SettingsSubTabId | undefined = useMemo(() => {
@@ -641,8 +663,12 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   }, [activeSection, resolvedActiveSection, activeSubTab, isModal]);
 
   const activeTabLabel = useMemo(() => {
-    const activeSubTabItem = resolvedActiveSectionItem.subTabs?.find((item) => item.id === activeSubTab);
-    return activeSubTabItem?.label ?? resolvedActiveSectionItem.label ?? t('settingsPanel.settings');
+    const activeSubTabItem = resolvedActiveSectionItem.subTabs?.find(
+      (item) => item.id === activeSubTab,
+    );
+    return (
+      activeSubTabItem?.label ?? resolvedActiveSectionItem.label ?? t('settingsPanel.settings')
+    );
   }, [activeSubTab, resolvedActiveSectionItem, t]);
 
   const runWithDirtyGuard = useCallback(
@@ -684,11 +710,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           if (confirmed) {
             chosenAction = 'discard';
           }
-          if (
-            !mountedRef.current ||
-            !isOpenRef.current ||
-            sessionRef.current !== requestSession
-          ) {
+          if (!mountedRef.current || !isOpenRef.current || sessionRef.current !== requestSession) {
             return;
           }
           if (chosenAction === 'discard') {
@@ -722,17 +744,19 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     [activeTabLabel, dialog, t],
   );
 
-  const returnViewTarget = !isModal && settingsReturnView && settingsReturnView !== 'settings'
-    ? settingsReturnView
-    : null;
+  const returnViewTarget =
+    !isModal && settingsReturnView && settingsReturnView !== 'settings' ? settingsReturnView : null;
   const returnButtonLabel = returnViewTarget
     ? t('settingsPanel.back-to-view', { view: t(`header.menu-${returnViewTarget}`) })
     : null;
   const handleReturnToCaller = useCallback(() => {
     if (!returnViewTarget) return;
-    runWithDirtyGuard(() => {
-      setCurrentView(returnViewTarget);
-    }, t(`header.menu-${returnViewTarget}`));
+    runWithDirtyGuard(
+      () => {
+        setCurrentView(returnViewTarget);
+      },
+      t(`header.menu-${returnViewTarget}`),
+    );
   }, [returnViewTarget, runWithDirtyGuard, setCurrentView, t]);
 
   const handleClose = useCallback(() => {
@@ -784,7 +808,10 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         if (!isModal) {
           if (options.syncHash || fellBack) {
             const hashTab: SettingsTabId = validSubTab ?? nextSection;
-            syncSettingsTabHash(hashTab, options.syncHash ? (options.hashMode ?? 'push') : 'replace');
+            syncSettingsTabHash(
+              hashTab,
+              options.syncHash ? (options.hashMode ?? 'push') : 'replace',
+            );
           }
           if (changed) {
             window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -798,21 +825,32 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         return;
       }
 
-      const targetSubTabLabel = targetSectionItem.subTabs?.find((item) => item.id === validSubTab)?.label;
-      const targetLabel = nextSection === resolvedActiveSection
-        ? (targetSubTabLabel ?? targetSectionItem.label)
-        : targetSectionItem.label;
+      const targetSubTabLabel = targetSectionItem.subTabs?.find(
+        (item) => item.id === validSubTab,
+      )?.label;
+      const targetLabel =
+        nextSection === resolvedActiveSection
+          ? (targetSubTabLabel ?? targetSectionItem.label)
+          : targetSectionItem.label;
 
       runWithDirtyGuard(performNavigate, targetLabel);
     },
-    [sectionById, sections, resolvedActiveSection, activeSubTab, dataSubSection, isModal, showNetwork, runWithDirtyGuard],
+    [
+      sectionById,
+      sections,
+      resolvedActiveSection,
+      activeSubTab,
+      dataSubSection,
+      isModal,
+      showNetwork,
+      runWithDirtyGuard,
+    ],
   );
 
   const handleSelectSection = useCallback(
     (sectionId: ConsolidatedSettingsSectionId) => {
       const sectionItem = sectionById.get(sectionId);
-      const preferredSubTab =
-        subTabBySection[sectionId] ?? sectionItem?.subTabs?.[0]?.id;
+      const preferredSubTab = subTabBySection[sectionId] ?? sectionItem?.subTabs?.[0]?.id;
       navigateToTarget(preferredSubTab ?? sectionId, { syncHash: true });
     },
     [navigateToTarget, sectionById, subTabBySection],
@@ -825,10 +863,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     [navigateToTarget],
   );
 
-  const VALID_TABS: ReadonlySet<string> = useMemo(
-    () => new Set(VALID_SETTINGS_TABS),
-    [],
-  );
+  const VALID_TABS: ReadonlySet<string> = useMemo(() => new Set(VALID_SETTINGS_TABS), []);
 
   useEffect(() => {
     const stored = sessionStorage.getItem(PENDING_SETTINGS_TAB_KEY);
@@ -948,9 +983,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 <span className="truncate text-label font-medium text-foreground">
                   {entry.title}
                 </span>
-                <span className="truncate text-label-sm text-tertiary">
-                  {entry.sectionLabel}
-                </span>
+                <span className="truncate text-label-sm text-tertiary">{entry.sectionLabel}</span>
               </button>
             ))
           ) : (
@@ -963,7 +996,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     </div>
   );
 
-  const renderSidebarRows = () => (
+  const renderSidebarRows = () =>
     filteredSidebarGroups.length > 0 ? (
       filteredSidebarGroups.map((group) => {
         const isAdvancedGroup = group.id === 'advanced';
@@ -1019,7 +1052,12 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                       )}
                     >
                       <span className="app-side-item-label min-w-0 flex-1">
-                        <span className={cn('flex size-4 shrink-0 items-center justify-center [&_svg]:size-4', isActive ? 'text-foreground' : 'text-tertiary')}>
+                        <span
+                          className={cn(
+                            'flex size-4 shrink-0 items-center justify-center [&_svg]:size-4',
+                            isActive ? 'text-foreground' : 'text-tertiary',
+                          )}
+                        >
                           {section.icon}
                         </span>
                         <span className="truncate">{section.label}</span>
@@ -1047,8 +1085,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
       <p className="px-3 py-4 text-label-sm text-tertiary">
         {t('settingsPanel.no-search-results')}
       </p>
-    )
-  );
+    );
 
   const renderSubTabBar = () => {
     const subTabs = resolvedActiveSectionItem.subTabs;
@@ -1077,7 +1114,12 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   : 'text-secondary hover:text-foreground',
               )}
             >
-              <span className={cn('shrink-0 [&_svg]:size-3.5', isSelected ? 'text-foreground' : 'text-tertiary')}>
+              <span
+                className={cn(
+                  'shrink-0 [&_svg]:size-3.5',
+                  isSelected ? 'text-foreground' : 'text-tertiary',
+                )}
+              >
                 {subTab.icon}
               </span>
               <span>{subTab.label}</span>
@@ -1273,11 +1315,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             <h2 className="app-side-title">{t('settingsPanel.settings')}</h2>
           </div>
           {renderDesktopSearch()}
-          <ContextSidebarBody
-            as="nav"
-            role="tablist"
-            aria-label={t('settingsPanel.settings-tabs')}
-          >
+          <ContextSidebarBody as="nav" role="tablist" aria-label={t('settingsPanel.settings-tabs')}>
             {renderSidebarRows()}
           </ContextSidebarBody>
         </aside>
@@ -1319,9 +1357,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             )}
           </header>
           <div className="px-4 py-5 sm:px-6 sm:py-6">
-            <div className="mx-auto max-w-3xl">
-              {renderTabContent()}
-            </div>
+            <div className="mx-auto max-w-3xl">{renderTabContent()}</div>
           </div>
         </div>
       </div>

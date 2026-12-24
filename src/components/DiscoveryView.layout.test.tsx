@@ -41,8 +41,24 @@ const createDiscoveryActionsReturn = (t: ReturnType<typeof useT>) => ({
   githubToken: 'token',
   language: 'zh' as const,
   discoveryChannels: [
-    { id: 'trending' as const, name: '趋势榜', nameEn: 'Trending', icon: 'trending' as const, description: '', descriptionEn: '', enabled: true },
-    { id: 'code-search' as const, name: '代码搜索', nameEn: 'Code Search', icon: 'code' as const, description: '', descriptionEn: '', enabled: true },
+    {
+      id: 'trending' as const,
+      name: '趋势榜',
+      nameEn: 'Trending',
+      icon: 'trending' as const,
+      description: '',
+      descriptionEn: '',
+      enabled: true,
+    },
+    {
+      id: 'code-search' as const,
+      name: '代码搜索',
+      nameEn: 'Code Search',
+      icon: 'code' as const,
+      description: '',
+      descriptionEn: '',
+      enabled: true,
+    },
   ],
   discoveryRepos: mockDiscoveryRepos,
   discoveryLastRefresh: { trending: null, 'code-search': null },
@@ -165,7 +181,7 @@ describe('DiscoveryView layout and item count consolidation', () => {
       trendingSnapshots: [],
     };
     mockUseAppStore.mockImplementation(((selector?: (s: typeof state) => unknown) =>
-      (selector ? selector(state) : state)) as unknown as typeof useAppStore);
+      selector ? selector(state) : state) as unknown as typeof useAppStore);
     (mockUseAppStore as unknown as { getState: () => typeof state }).getState = () => state;
   });
 
@@ -207,7 +223,9 @@ describe('DiscoveryView layout and item count consolidation', () => {
 
     const metaPill = container.querySelector('.app-workspace-meta-pill');
     expect(metaPill).toHaveTextContent('2 项（共 25 项）');
-    expect(container.querySelector('.app-discovery-toolbar')?.textContent).not.toContain('2 项（共 25 项）');
+    expect(container.querySelector('.app-discovery-toolbar')?.textContent).not.toContain(
+      '2 项（共 25 项）',
+    );
   });
 
   it('omits header meta count and outer toolbar wrapper on the code-search channel', () => {

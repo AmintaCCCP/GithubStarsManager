@@ -1,11 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Repository } from '../types';
-import {
-  forceSyncToBackend,
-  resetSyncHashes,
-  startAutoSync,
-  stopAutoSync,
-} from './autoSync';
+import { forceSyncToBackend, resetSyncHashes, startAutoSync, stopAutoSync } from './autoSync';
 import { backend } from './backendAdapter';
 import { useAppStore } from '../store/useAppStore';
 
@@ -97,7 +92,10 @@ describe('autoSync bounded periodic flush', () => {
     // Total elapsed after 8th update: 7 * 1800 = 12,600ms; still resets 2s debounce each time.
     for (let i = 1; i <= 8; i += 1) {
       useAppStore.getState().updateRepository(
-        createRepository(i, { ai_summary: `summary-${i}`, analyzed_at: '2026-01-04T00:00:00.000Z' }),
+        createRepository(i, {
+          ai_summary: `summary-${i}`,
+          analyzed_at: '2026-01-04T00:00:00.000Z',
+        }),
       );
       if (i < 8) {
         await vi.advanceTimersByTimeAsync(1800);
@@ -108,9 +106,11 @@ describe('autoSync bounded periodic flush', () => {
 
     // Another update at 14.4s resets the 2s debounce past 16s, but max-wait fires at 15.0s.
     await vi.advanceTimersByTimeAsync(1800);
-    useAppStore.getState().updateRepository(
-      createRepository(9, { ai_summary: 'summary-9', analyzed_at: '2026-01-04T00:00:00.000Z' }),
-    );
+    useAppStore
+      .getState()
+      .updateRepository(
+        createRepository(9, { ai_summary: 'summary-9', analyzed_at: '2026-01-04T00:00:00.000Z' }),
+      );
     expect(backend.syncRepositories).not.toHaveBeenCalled();
 
     await vi.advanceTimersByTimeAsync(600);
@@ -120,25 +120,32 @@ describe('autoSync bounded periodic flush', () => {
   it('flushes immediately after 10 rapid repository updates without waiting for a 2s idle gap', async () => {
     for (let i = 1; i <= 9; i += 1) {
       useAppStore.getState().updateRepository(
-        createRepository(i, { ai_summary: `summary-${i}`, analyzed_at: '2026-01-04T00:00:00.000Z' }),
+        createRepository(i, {
+          ai_summary: `summary-${i}`,
+          analyzed_at: '2026-01-04T00:00:00.000Z',
+        }),
       );
       await vi.advanceTimersByTimeAsync(200);
     }
 
     expect(backend.syncRepositories).not.toHaveBeenCalled();
 
-    useAppStore.getState().updateRepository(
-      createRepository(10, { ai_summary: 'summary-10', analyzed_at: '2026-01-04T00:00:00.000Z' }),
-    );
+    useAppStore
+      .getState()
+      .updateRepository(
+        createRepository(10, { ai_summary: 'summary-10', analyzed_at: '2026-01-04T00:00:00.000Z' }),
+      );
     await Promise.resolve();
 
     expect(backend.syncRepositories).toHaveBeenCalledTimes(1);
   });
 
   it('clears pending debounce and max-wait timers when forceSyncToBackend runs', async () => {
-    useAppStore.getState().updateRepository(
-      createRepository(1, { ai_summary: 'summary-1', analyzed_at: '2026-01-04T00:00:00.000Z' }),
-    );
+    useAppStore
+      .getState()
+      .updateRepository(
+        createRepository(1, { ai_summary: 'summary-1', analyzed_at: '2026-01-04T00:00:00.000Z' }),
+      );
 
     await forceSyncToBackend();
     expect(backend.syncRepositories).toHaveBeenCalledTimes(1);

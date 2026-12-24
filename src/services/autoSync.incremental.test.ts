@@ -133,7 +133,13 @@ describe('autoSync incremental dirty-item delta sync', () => {
 
     expect(backend.syncRepositories).toHaveBeenCalledTimes(1);
     expect(backend.syncRepositories).toHaveBeenCalledWith(
-      [expect.objectContaining({ id: 2, custom_description: 'Edited note', custom_tags: ['featured'] })],
+      [
+        expect.objectContaining({
+          id: 2,
+          custom_description: 'Edited note',
+          custom_tags: ['featured'],
+        }),
+      ],
       { isFullSync: false },
     );
     expect(backend.deleteRepository).not.toHaveBeenCalled();
@@ -233,7 +239,9 @@ describe('autoSync incremental dirty-item delta sync', () => {
     vi.clearAllMocks();
 
     // Edit repo 1 and delete repo 3
-    useAppStore.getState().updateRepository({ ...repos[0], custom_description: 'Pending local edit' });
+    useAppStore
+      .getState()
+      .updateRepository({ ...repos[0], custom_description: 'Pending local edit' });
     useAppStore.getState().deleteRepository(3);
 
     vi.mocked(backend.syncRepositories).mockRejectedValueOnce(new Error('network down'));
@@ -247,12 +255,18 @@ describe('autoSync incremental dirty-item delta sync', () => {
 
     // Background poll must NOT overwrite pending local edits while dirty/deleted IDs are queued
     vi.mocked(backend.fetchRepositories).mockResolvedValue({
-      repositories: [createRepository(1, { custom_description: 'Stale remote' }), createRepository(2), createRepository(3)],
+      repositories: [
+        createRepository(1, { custom_description: 'Stale remote' }),
+        createRepository(2),
+        createRepository(3),
+      ],
       total: 3,
     });
     await syncFromBackend();
     expect(backend.fetchRepositories).not.toHaveBeenCalled();
-    expect(useAppStore.getState().repositories.find((r) => r.id === 1)?.custom_description).toBe('Pending local edit');
+    expect(useAppStore.getState().repositories.find((r) => r.id === 1)?.custom_description).toBe(
+      'Pending local edit',
+    );
     expect(useAppStore.getState().repositories.find((r) => r.id === 3)).toBeUndefined();
 
     // Subsequent retry pushes only the retained dirty repo 1 and deleted repo 3
@@ -354,14 +368,18 @@ describe('autoSync incremental dirty-item delta sync', () => {
     expect(backend.deleteRepositories).toHaveBeenCalledTimes(1);
     const calledIds = vi.mocked(backend.deleteRepositories).mock.calls[0][0];
     expect(calledIds).toHaveLength(20);
-    expect([...calledIds].sort((a, b) => a - b)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
+    expect([...calledIds].sort((a, b) => a - b)).toEqual(
+      Array.from({ length: 20 }, (_, i) => i + 1),
+    );
     expect(backend.deleteRepository).not.toHaveBeenCalled();
     expect(backend.syncRepositories).not.toHaveBeenCalled();
   });
 
   it('batches 20 release read updates into 1 updateReleasesReadStatus call and upserts only missing IDs', async () => {
     vi.useFakeTimers();
-    const releases = Array.from({ length: 25 }, (_, i) => createRelease(i + 1, 1, { is_read: false }));
+    const releases = Array.from({ length: 25 }, (_, i) =>
+      createRelease(i + 1, 1, { is_read: false }),
+    );
     useAppStore.setState({ repositories: [createRepository(1)], releases });
     vi.mocked(backend.updateReleasesReadStatus).mockResolvedValueOnce({
       status: 'ok',
@@ -393,7 +411,12 @@ describe('autoSync incremental dirty-item delta sync', () => {
 
   it('falls back to single-item deleteRepository when deleteRepositories returns 404 (unsupported)', async () => {
     vi.useFakeTimers();
-    const repos = [createRepository(1), createRepository(2), createRepository(3), createRepository(4)];
+    const repos = [
+      createRepository(1),
+      createRepository(2),
+      createRepository(3),
+      createRepository(4),
+    ];
     useAppStore.setState({ repositories: repos, releases: [] });
     vi.mocked(backend.deleteRepositories).mockResolvedValueOnce({ status: 'unsupported' });
 
@@ -408,7 +431,12 @@ describe('autoSync incremental dirty-item delta sync', () => {
 
     expect(backend.deleteRepositories).toHaveBeenCalledTimes(1);
     expect(backend.deleteRepository).toHaveBeenCalledTimes(3);
-    expect(vi.mocked(backend.deleteRepository).mock.calls.map((c) => c[0]).sort((a, b) => a - b)).toEqual([1, 2, 3]);
+    expect(
+      vi
+        .mocked(backend.deleteRepository)
+        .mock.calls.map((c) => c[0])
+        .sort((a, b) => a - b),
+    ).toEqual([1, 2, 3]);
   });
 
   it('falls back to single-item updateReleaseReadStatus when updateReleasesReadStatus returns 404 (unsupported)', async () => {
@@ -424,7 +452,9 @@ describe('autoSync incremental dirty-item delta sync', () => {
     vi.clearAllMocks();
 
     useAppStore.setState((state) => ({
-      releases: state.releases.map((r) => (r.id === 10 || r.id === 20 ? { ...r, is_read: true } : r)),
+      releases: state.releases.map((r) =>
+        r.id === 10 || r.id === 20 ? { ...r, is_read: true } : r,
+      ),
     }));
 
     await vi.advanceTimersByTimeAsync(2000);
@@ -463,7 +493,10 @@ describe('autoSync incremental dirty-item delta sync', () => {
 
     // Retry succeeds with the re-queued snapshots
     vi.mocked(backend.deleteRepositories).mockResolvedValueOnce({ status: 'ok' });
-    vi.mocked(backend.updateReleasesReadStatus).mockResolvedValueOnce({ status: 'ok', missingIds: [] });
+    vi.mocked(backend.updateReleasesReadStatus).mockResolvedValueOnce({
+      status: 'ok',
+      missingIds: [],
+    });
 
     const ok = await syncToBackend();
     expect(ok).toBe(true);
@@ -473,11 +506,14 @@ describe('autoSync incremental dirty-item delta sync', () => {
 
   it('benchmark: batch endpoints reduce 20 repo deletes + 20 release read updates from 40 requests to 2 with >= 10x speedup', async () => {
     const PER_REQUEST_LATENCY_MS = 25;
-    const waitLatency = () => new Promise<void>((resolve) => setTimeout(resolve, PER_REQUEST_LATENCY_MS));
+    const waitLatency = () =>
+      new Promise<void>((resolve) => setTimeout(resolve, PER_REQUEST_LATENCY_MS));
 
     // Baseline ("before"): serial single-item calls (20 deletes + 20 release read updates = 40 requests)
     const reposBefore = Array.from({ length: 25 }, (_, i) => createRepository(i + 1));
-    const releasesBefore = Array.from({ length: 25 }, (_, i) => createRelease(i + 1, 25, { is_read: false }));
+    const releasesBefore = Array.from({ length: 25 }, (_, i) =>
+      createRelease(i + 1, 25, { is_read: false }),
+    );
     useAppStore.setState({ repositories: reposBefore, releases: releasesBefore });
 
     const savedDeleteBatch = backend.deleteRepositories;
@@ -519,7 +555,9 @@ describe('autoSync incremental dirty-item delta sync', () => {
     // Optimized ("after"): transactional batch endpoints (1 repo batch delete + 1 release batch read = 2 requests)
     resetSyncHashes();
     const reposAfter = Array.from({ length: 25 }, (_, i) => createRepository(i + 1));
-    const releasesAfter = Array.from({ length: 25 }, (_, i) => createRelease(i + 1, 25, { is_read: false }));
+    const releasesAfter = Array.from({ length: 25 }, (_, i) =>
+      createRelease(i + 1, 25, { is_read: false }),
+    );
     useAppStore.setState({ repositories: reposAfter, releases: releasesAfter });
 
     let afterRequests = 0;
@@ -563,17 +601,20 @@ describe('BackendAdapter incremental HTTP contracts', () => {
     globalThis.fetch = fetchImpl;
     const actual = await vi.importActual<typeof import('./backendAdapter')>('./backendAdapter');
     const adapter = Object.create(Object.getPrototypeOf(actual.backend)) as typeof actual.backend;
-    (adapter as unknown as { _backendUrl: string; _apiSecret: string | null })._backendUrl = 'http://localhost:3000/api';
+    (adapter as unknown as { _backendUrl: string; _apiSecret: string | null })._backendUrl =
+      'http://localhost:3000/api';
     (adapter as unknown as { _backendUrl: string; _apiSecret: string | null })._apiSecret = null;
     return adapter;
   }
 
   it('defaults syncRepositories to isFullSync: true and sends isFullSync: false when requested', async () => {
     const calls: Array<{ url: string; method?: string; body?: string }> = [];
-    const adapter = await createConnectedAdapter(vi.fn(async (input, init) => {
-      calls.push({ url: String(input), method: init?.method, body: String(init?.body ?? '') });
-      return new Response(JSON.stringify({ upserted: 1 }), { status: 200 });
-    }) as unknown as typeof fetch);
+    const adapter = await createConnectedAdapter(
+      vi.fn(async (input, init) => {
+        calls.push({ url: String(input), method: init?.method, body: String(init?.body ?? '') });
+        return new Response(JSON.stringify({ upserted: 1 }), { status: 200 });
+      }) as unknown as typeof fetch,
+    );
 
     const repo = createRepository(1);
     await adapter.syncRepositories([repo]);
@@ -667,9 +708,9 @@ describe('BackendAdapter incremental HTTP contracts', () => {
       ]),
     ).resolves.toEqual({ status: 'ok', missingIds: [9] });
 
-    await expect(
-      adapter.updateReleasesReadStatus([{ id: 8, is_read: true }]),
-    ).resolves.toEqual({ status: 'unsupported' });
+    await expect(adapter.updateReleasesReadStatus([{ id: 8, is_read: true }])).resolves.toEqual({
+      status: 'unsupported',
+    });
 
     expect(new URL(calls[0].url).pathname).toBe('/api/releases/batch-read');
     expect(calls[0].method).toBe('POST');

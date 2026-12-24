@@ -14,7 +14,12 @@ function emptyState() {
 }
 
 function normalizeState(input) {
-  if (!input || ![1, STATE_VERSION].includes(input.version) || !input.plugins || typeof input.plugins !== 'object') {
+  if (
+    !input ||
+    ![1, STATE_VERSION].includes(input.version) ||
+    !input.plugins ||
+    typeof input.plugins !== 'object'
+  ) {
     return emptyState();
   }
   const state = emptyState();
@@ -22,7 +27,9 @@ function normalizeState(input) {
     try {
       searchUrl(input.searchEndpoint);
       state.searchEndpoint = input.searchEndpoint;
-    } catch { /* Ignore a damaged endpoint without discarding plugin enablement. */ }
+    } catch {
+      /* Ignore a damaged endpoint without discarding plugin enablement. */
+    }
   }
   for (const [pluginId, value] of Object.entries(input.plugins)) {
     if (!PLUGIN_ID_RE.test(pluginId)) continue;
@@ -35,9 +42,16 @@ function normalizeState(input) {
       ...(value.lastError && typeof value.lastError === 'object'
         ? {
             lastError: {
-              code: typeof value.lastError.code === 'string' ? value.lastError.code : 'PLUGIN_ERROR',
-              message: typeof value.lastError.message === 'string' ? value.lastError.message : 'Plugin failed',
-              at: typeof value.lastError.at === 'string' ? value.lastError.at : new Date(0).toISOString(),
+              code:
+                typeof value.lastError.code === 'string' ? value.lastError.code : 'PLUGIN_ERROR',
+              message:
+                typeof value.lastError.message === 'string'
+                  ? value.lastError.message
+                  : 'Plugin failed',
+              at:
+                typeof value.lastError.at === 'string'
+                  ? value.lastError.at
+                  : new Date(0).toISOString(),
             },
           }
         : {}),

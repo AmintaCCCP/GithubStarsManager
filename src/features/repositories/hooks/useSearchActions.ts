@@ -1,18 +1,24 @@
-import { useT } from "../../../i18n/useT";
+import { useT } from '../../../i18n/useT';
 import { useCallback, useEffect, useMemo, useState, type RefObject, useRef } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { Category, Repository } from '../../../types';
 import { useAppStore, getAllCategories } from '../../../store/useAppStore';
 import { AIService, isAbortError } from '../../../services/aiService';
 import { GITHUB_TOKEN_INVALID_ERROR } from '../../../services/githubApi';
-import { NAVIGATE_SETTINGS_TAB_EVENT, PENDING_SETTINGS_TAB_KEY } from '../../../hooks/useWebHashRouting';
+import {
+  NAVIGATE_SETTINGS_TAB_EVENT,
+  PENDING_SETTINGS_TAB_KEY,
+} from '../../../hooks/useWebHashRouting';
 import { EmbeddingClient, VectorSearchService } from '../../../services/vectorSearchService';
 import { CrossEncoderReranker } from '../../../services/crossEncoderReranker';
 import {
   runVectorSearchPipeline,
   type VectorSearchDegradationReason,
 } from '../../../services/vectorSearchPipeline';
-import { createGitHubApiService, createGitHubListsApiService } from '../../../services/githubApiFactory';
+import {
+  createGitHubApiService,
+  createGitHubListsApiService,
+} from '../../../services/githubApiFactory';
 import { forceSyncToBackend } from '../../../services/autoSync';
 import { useDialog } from '../../../hooks/useDialog';
 import type { GitHubList } from '../../../services/githubListsApi';
@@ -43,8 +49,9 @@ export const cancelActiveAiSearch = () => {
 export const countNewStarredRepositories = (
   newRepos: Repository[],
   storeRepos: Repository[],
-): number => assignStarredRepositories(newRepos, storeRepos)
-  .filter(assignment => assignment === undefined).length;
+): number =>
+  assignStarredRepositories(newRepos, storeRepos).filter((assignment) => assignment === undefined)
+    .length;
 
 // SearchBar 725-750：星标同步结果与本地仓库逐字段合并（license `?? null` 回填）。
 export const mergeStarredRepositories = (
@@ -100,8 +107,8 @@ export const planListCategories = (
   // 仓库会从分类结果中消失（如 list 名为 "web apps" 而分类为 "Web Apps"）。
   const categoryByLowerName = new Map(
     localCategories
-      .filter(c => c.id !== 'all' && !isReservedCategoryName(c.name))
-      .map(c => [c.name.toLowerCase(), c.name])
+      .filter((c) => c.id !== 'all' && !isReservedCategoryName(c.name))
+      .map((c) => [c.name.toLowerCase(), c.name]),
   );
   const toCreate: Category[] = [];
   lists.forEach((list, idx) => {
@@ -126,7 +133,7 @@ export const applyListsToRepositories = (
   lists: GitHubList[],
   categoryByLowerName: Map<string, string>,
 ): { repositories: Repository[]; appliedTagsCount: Record<string, number> } => {
-  const listRepoMap = new Map(repositories.map(repo => [repo.full_name.toLowerCase(), repo]));
+  const listRepoMap = new Map(repositories.map((repo) => [repo.full_name.toLowerCase(), repo]));
   const appliedTagsCount: Record<string, number> = {};
 
   // DEC-4：只判定锁定状态。
@@ -136,9 +143,7 @@ export const applyListsToRepositories = (
   //   变化都被跳过，导致"无法将云端 list 拉取到本地"）。
   // - 本次运行中被前面的 list 刚锁定：保留已分配的分类/锁定，继续追加后续 list 的标签
   const preExistingLocked = new Set(
-    repositories
-      .filter(r => r.category_locked)
-      .map(r => r.full_name.toLowerCase())
+    repositories.filter((r) => r.category_locked).map((r) => r.full_name.toLowerCase()),
   );
 
   for (const list of lists) {
@@ -195,9 +200,7 @@ export const applyListsToRepositories = (
   }
 
   return {
-    repositories: repositories.map(repo =>
-      listRepoMap.get(repo.full_name.toLowerCase()) || repo
-    ),
+    repositories: repositories.map((repo) => listRepoMap.get(repo.full_name.toLowerCase()) || repo),
     appliedTagsCount,
   };
 };
@@ -249,24 +252,26 @@ export const useSearchActions = (): SearchActions => {
     customCategories,
     hiddenDefaultCategoryIds,
     defaultCategoryOverrides,
-  } = useAppStore(useShallow((state) => ({
-    repositories: state.repositories,
-    aiConfigs: state.aiConfigs,
-    activeAIConfig: state.activeAIConfig,
-    language: state.language,
-    setSearchFilters: state.setSearchFilters,
-    setSearchResults: state.setSearchResults,
-    githubToken: state.githubToken,
-    setRepositories: state.setRepositories,
-    setLastSync: state.setLastSync,
-    setSyncingStars: state.setSyncingStars,
-    syncMode: state.syncMode,
-    user: state.user,
-    addCustomCategory: state.addCustomCategory,
-    customCategories: state.customCategories,
-    hiddenDefaultCategoryIds: state.hiddenDefaultCategoryIds,
-    defaultCategoryOverrides: state.defaultCategoryOverrides,
-  })));
+  } = useAppStore(
+    useShallow((state) => ({
+      repositories: state.repositories,
+      aiConfigs: state.aiConfigs,
+      activeAIConfig: state.activeAIConfig,
+      language: state.language,
+      setSearchFilters: state.setSearchFilters,
+      setSearchResults: state.setSearchResults,
+      githubToken: state.githubToken,
+      setRepositories: state.setRepositories,
+      setLastSync: state.setLastSync,
+      setSyncingStars: state.setSyncingStars,
+      syncMode: state.syncMode,
+      user: state.user,
+      addCustomCategory: state.addCustomCategory,
+      customCategories: state.customCategories,
+      hiddenDefaultCategoryIds: state.hiddenDefaultCategoryIds,
+      defaultCategoryOverrides: state.defaultCategoryOverrides,
+    })),
+  );
 
   const { toast } = useDialog();
   const [isSearching, setIsSearching] = useState(false);
@@ -280,333 +285,399 @@ export const useSearchActions = (): SearchActions => {
     setSearchOutcome(null);
   }, []);
 
-  const getVectorFallbackReason = useCallback((reason: VectorSearchDegradationReason | null | undefined): string => {
-    switch (reason) {
-      case 'embedding_failed':
-        return t('useSearchActions.vector-fallback-embedding-failed');
-      case 'dense_recall_failed':
-        return t('useSearchActions.vector-fallback-dense-failed');
-      case 'empty_recall':
-        return t('useSearchActions.vector-fallback-no-matches');
-      default:
-        return t('useSearchActions.vector-fallback-unavailable');
-    }
-  }, [t]);
-
-  const keywordSearch = useCallback(async (
-    query: string,
-    applyFilters: (repos: Repository[]) => Repository[],
-    options?: { signal?: AbortSignal },
-  ): Promise<void> => {
-    const activeConfig = aiConfigs.find(config => config.id === activeAIConfig);
-
-    let filtered = repositories;
-    let aiOrdered = false;
-    if (activeConfig) {
-      try {
-        // 无向量降级链：查询扩展+意图复述 → 词法候选召回 → LLM 精选排序
-        setSearchPhase(t('useSearchActions.ai-semantic-analysis'));
-        const aiService = new AIService(activeConfig, language);
-        const aiResults = await aiService.searchRepositoriesWithSelection(repositories, query, {
-          signal: options?.signal,
-          onPhase: (phase) => {
-            setSearchPhase(phase === 'selecting'
-              ? t('useSearchActions.ai-selecting-relevant-repositories')
-              : t('useSearchActions.ai-semantic-analysis'));
-          },
-          onFallback: (reason) => {
-            // 端点抖动/配置问题时用户看到的不能只是"空结果"：明确告知已降级
-            if (reason === 'ai_failed') {
-              toast(t('useSearchActions.ai-request-failed-fell-back-to-local-lexical-sea'), 'warning');
-            }
-          },
-        });
-        console.log('✅ AI selection search completed, results:', aiResults.length);
-        filtered = aiResults;
-        aiOrdered = true;
-      } catch (error) {
-        // 取消不是失败：向上传播交给 aiSearch 静默结束，不产出兜底结果
-        if (options?.signal?.aborted || isAbortError(error)) {
-          throw new DOMException('Search cancelled', 'AbortError');
-        }
-        console.warn('❌ AI search failed, falling back to basic search:', error);
-        toast(t('useSearchActions.ai-request-failed-fell-back-to-local-lexical-sea'), 'warning');
-        filtered = performBasicTextSearch(repositories, query);
+  const getVectorFallbackReason = useCallback(
+    (reason: VectorSearchDegradationReason | null | undefined): string => {
+      switch (reason) {
+        case 'embedding_failed':
+          return t('useSearchActions.vector-fallback-embedding-failed');
+        case 'dense_recall_failed':
+          return t('useSearchActions.vector-fallback-dense-failed');
+        case 'empty_recall':
+          return t('useSearchActions.vector-fallback-no-matches');
+        default:
+          return t('useSearchActions.vector-fallback-unavailable');
       }
-    } else {
-      console.log('⚠️ No AI config found, using basic text search');
-      // Basic text search if no AI config
-      filtered = performBasicTextSearch(repositories, query);
-    }
+    },
+    [t],
+  );
 
-    if (options?.signal?.aborted) {
-      throw new DOMException('Search cancelled', 'AbortError');
-    }
+  const keywordSearch = useCallback(
+    async (
+      query: string,
+      applyFilters: (repos: Repository[]) => Repository[],
+      options?: { signal?: AbortSignal },
+    ): Promise<void> => {
+      const activeConfig = aiConfigs.find((config) => config.id === activeAIConfig);
 
-    // Apply other filters and update results
-    const finalFiltered = applyFilters(filtered);
-    if (aiOrdered) {
-      // AI 返回的顺序（LLM 精选序或词法兜底序）就是相关性顺序；applyFilters 会按
-      // 排序控件重排（默认 star 降序），这里恢复 AI 顺序——与向量路径的
-      // rerankOrder 恢复逻辑同构。
-      const aiOrder = new Map(filtered.map((repo, index) => [String(repo.id), index]));
-      finalFiltered.sort((a, b) =>
-        (aiOrder.get(String(a.id)) ?? Number.MAX_SAFE_INTEGER)
-        - (aiOrder.get(String(b.id)) ?? Number.MAX_SAFE_INTEGER));
-      // 下面 setSearchFilters({ query }) 会触发 SearchBar 的过滤 effect，用基础
-      // 文本搜索+star 排序重设结果——LLM 精选的顺序、子集与显式空态都会被覆盖。
-      // 与向量路径同用 skipNextTextSearchRef 挡掉这次 effect（含空结果场景）。
-      skipNextTextSearchRef.current = true;
-    }
-    setSearchResults(finalFiltered);
-
-    // Update search filters to mark that AI search was performed
-    setSearchFilters({ query });
-  }, [repositories, aiConfigs, activeAIConfig, language, setSearchResults, setSearchFilters, toast, t]);
-
-  const aiSearch = useCallback(async (
-    query: string,
-    applyFilters: (repos: Repository[]) => Repository[],
-  ): Promise<void> => {
-    if (!query.trim()) return;
-
-    // 新搜索接管：中止上一次仍在途的 AI 请求（搜索进行中按 Enter 可再次触发），
-    // 防止过期结果落盘覆盖新结果。被取代的搜索在 finally 里不复位搜索状态。
-    aiSearchAbortRef.current?.abort();
-    const controller = new AbortController();
-    aiSearchAbortRef.current = controller;
-
-    setIsSearching(true);
-    setSearchPhase(null);
-    setSearchOutcome(null);
-    vectorScoreMapRef.current = null;
-
-    try {
-      // ====== 向量搜索分支 ======
-      // 保持原时机：非响应式 getState() 读取（原文件如此，不改成响应式 selector）
-      const vsConfig = useAppStore.getState().vectorSearchConfig;
-      const embConfigs = useAppStore.getState().embeddingConfigs;
-      const activeEmbConfig = embConfigs.find(c => c.id === vsConfig?.embeddingConfigId);
-      let vectorFallbackReason: string | null = null;
-
-      if (vsConfig?.enabled && vsConfig?.workerUrl && activeEmbConfig) {
+      let filtered = repositories;
+      let aiOrdered = false;
+      if (activeConfig) {
         try {
-          const embeddingClient = new EmbeddingClient(activeEmbConfig);
-          const vectorService = new VectorSearchService(vsConfig);
-          const aiConfig = aiConfigs.find(config => config.id === activeAIConfig);
-          const aiService = aiConfig
-            && (vsConfig.enableHyDE !== false || vsConfig.enableReranking !== false)
-            ? new AIService(aiConfig, language)
-            : null;
-          const crossEncoder = activeEmbConfig.apiType === 'siliconflow'
-            ? new CrossEncoderReranker(activeEmbConfig)
-            : null;
-          const result = await runVectorSearchPipeline({
-            query,
-            repositories,
-            vectorConfig: vsConfig,
-            embeddingConfig: activeEmbConfig,
-            aiService,
-            embeddingClient,
-            vectorService,
-            crossEncoder,
-            signal: controller.signal,
+          // 无向量降级链：查询扩展+意图复述 → 词法候选召回 → LLM 精选排序
+          setSearchPhase(t('useSearchActions.ai-semantic-analysis'));
+          const aiService = new AIService(activeConfig, language);
+          const aiResults = await aiService.searchRepositoriesWithSelection(repositories, query, {
+            signal: options?.signal,
             onPhase: (phase) => {
               setSearchPhase(
-                phase === 'analyzing'
-                  ? t('useSearchActions.ai-analyzing-query')
-                  : phase === 'embedding'
-                    ? t('useSearchActions.generating-query-vector')
-                    : phase === 'recalling'
-                      ? t('useSearchActions.searching-vector-index')
-                      : t('useSearchActions.ai-semantic-reranking'),
+                phase === 'selecting'
+                  ? t('useSearchActions.ai-selecting-relevant-repositories')
+                  : t('useSearchActions.ai-semantic-analysis'),
               );
             },
+            onFallback: (reason) => {
+              // 端点抖动/配置问题时用户看到的不能只是"空结果"：明确告知已降级
+              if (reason === 'ai_failed') {
+                toast(
+                  t('useSearchActions.ai-request-failed-fell-back-to-local-lexical-sea'),
+                  'warning',
+                );
+              }
+            },
           });
-
-          if (controller.signal.aborted || aiSearchAbortRef.current !== controller) {
-            throw new DOMException('Search superseded', 'AbortError');
+          console.log('✅ AI selection search completed, results:', aiResults.length);
+          filtered = aiResults;
+          aiOrdered = true;
+        } catch (error) {
+          // 取消不是失败：向上传播交给 aiSearch 静默结束，不产出兜底结果
+          if (options?.signal?.aborted || isAbortError(error)) {
+            throw new DOMException('Search cancelled', 'AbortError');
           }
-          if (result === null || result.degradation?.fallbackToKeyword) {
-            const fallbackReason = getVectorFallbackReason(result?.degradation?.reason);
-            await keywordSearch(query, applyFilters, { signal: controller.signal });
-            if (!controller.signal.aborted && aiSearchAbortRef.current === controller) {
-              setSearchOutcome({ status: 'fallback', reason: fallbackReason });
+          console.warn('❌ AI search failed, falling back to basic search:', error);
+          toast(t('useSearchActions.ai-request-failed-fell-back-to-local-lexical-sea'), 'warning');
+          filtered = performBasicTextSearch(repositories, query);
+        }
+      } else {
+        console.log('⚠️ No AI config found, using basic text search');
+        // Basic text search if no AI config
+        filtered = performBasicTextSearch(repositories, query);
+      }
+
+      if (options?.signal?.aborted) {
+        throw new DOMException('Search cancelled', 'AbortError');
+      }
+
+      // Apply other filters and update results
+      const finalFiltered = applyFilters(filtered);
+      if (aiOrdered) {
+        // AI 返回的顺序（LLM 精选序或词法兜底序）就是相关性顺序；applyFilters 会按
+        // 排序控件重排（默认 star 降序），这里恢复 AI 顺序——与向量路径的
+        // rerankOrder 恢复逻辑同构。
+        const aiOrder = new Map(filtered.map((repo, index) => [String(repo.id), index]));
+        finalFiltered.sort(
+          (a, b) =>
+            (aiOrder.get(String(a.id)) ?? Number.MAX_SAFE_INTEGER) -
+            (aiOrder.get(String(b.id)) ?? Number.MAX_SAFE_INTEGER),
+        );
+        // 下面 setSearchFilters({ query }) 会触发 SearchBar 的过滤 effect，用基础
+        // 文本搜索+star 排序重设结果——LLM 精选的顺序、子集与显式空态都会被覆盖。
+        // 与向量路径同用 skipNextTextSearchRef 挡掉这次 effect（含空结果场景）。
+        skipNextTextSearchRef.current = true;
+      }
+      setSearchResults(finalFiltered);
+
+      // Update search filters to mark that AI search was performed
+      setSearchFilters({ query });
+    },
+    [
+      repositories,
+      aiConfigs,
+      activeAIConfig,
+      language,
+      setSearchResults,
+      setSearchFilters,
+      toast,
+      t,
+    ],
+  );
+
+  const aiSearch = useCallback(
+    async (query: string, applyFilters: (repos: Repository[]) => Repository[]): Promise<void> => {
+      if (!query.trim()) return;
+
+      // 新搜索接管：中止上一次仍在途的 AI 请求（搜索进行中按 Enter 可再次触发），
+      // 防止过期结果落盘覆盖新结果。被取代的搜索在 finally 里不复位搜索状态。
+      aiSearchAbortRef.current?.abort();
+      const controller = new AbortController();
+      aiSearchAbortRef.current = controller;
+
+      setIsSearching(true);
+      setSearchPhase(null);
+      setSearchOutcome(null);
+      vectorScoreMapRef.current = null;
+
+      try {
+        // ====== 向量搜索分支 ======
+        // 保持原时机：非响应式 getState() 读取（原文件如此，不改成响应式 selector）
+        const vsConfig = useAppStore.getState().vectorSearchConfig;
+        const embConfigs = useAppStore.getState().embeddingConfigs;
+        const activeEmbConfig = embConfigs.find((c) => c.id === vsConfig?.embeddingConfigId);
+        let vectorFallbackReason: string | null = null;
+
+        if (vsConfig?.enabled && vsConfig?.workerUrl && activeEmbConfig) {
+          try {
+            const embeddingClient = new EmbeddingClient(activeEmbConfig);
+            const vectorService = new VectorSearchService(vsConfig);
+            const aiConfig = aiConfigs.find((config) => config.id === activeAIConfig);
+            const aiService =
+              aiConfig && (vsConfig.enableHyDE !== false || vsConfig.enableReranking !== false)
+                ? new AIService(aiConfig, language)
+                : null;
+            const crossEncoder =
+              activeEmbConfig.apiType === 'siliconflow'
+                ? new CrossEncoderReranker(activeEmbConfig)
+                : null;
+            const result = await runVectorSearchPipeline({
+              query,
+              repositories,
+              vectorConfig: vsConfig,
+              embeddingConfig: activeEmbConfig,
+              aiService,
+              embeddingClient,
+              vectorService,
+              crossEncoder,
+              signal: controller.signal,
+              onPhase: (phase) => {
+                setSearchPhase(
+                  phase === 'analyzing'
+                    ? t('useSearchActions.ai-analyzing-query')
+                    : phase === 'embedding'
+                      ? t('useSearchActions.generating-query-vector')
+                      : phase === 'recalling'
+                        ? t('useSearchActions.searching-vector-index')
+                        : t('useSearchActions.ai-semantic-reranking'),
+                );
+              },
+            });
+
+            if (controller.signal.aborted || aiSearchAbortRef.current !== controller) {
+              throw new DOMException('Search superseded', 'AbortError');
+            }
+            if (result === null || result.degradation?.fallbackToKeyword) {
+              const fallbackReason = getVectorFallbackReason(result?.degradation?.reason);
+              await keywordSearch(query, applyFilters, { signal: controller.signal });
+              if (!controller.signal.aborted && aiSearchAbortRef.current === controller) {
+                setSearchOutcome({ status: 'fallback', reason: fallbackReason });
+              }
+              return;
+            }
+
+            const finalFiltered = applyFilters([...result.repositories]);
+            const order = new Map(
+              result.repositories.map((repo, index) => [String(repo.id), index]),
+            );
+            finalFiltered.sort(
+              (a, b) =>
+                (order.get(String(a.id)) ?? Number.MAX_SAFE_INTEGER) -
+                (order.get(String(b.id)) ?? Number.MAX_SAFE_INTEGER),
+            );
+            vectorScoreMapRef.current = { query, scores: result.scoreMap };
+            skipNextTextSearchRef.current = true;
+            setSearchResults(finalFiltered);
+            setSearchFilters({ query });
+            if (result.degradation?.degraded) {
+              setSearchOutcome({
+                status: 'fallback',
+                reason: getVectorFallbackReason(result.degradation.reason),
+              });
+            } else {
+              setSearchOutcome({ status: 'vector', reason: null });
             }
             return;
+          } catch (vectorError) {
+            if (controller.signal.aborted || isAbortError(vectorError)) {
+              throw new DOMException('Search superseded', 'AbortError');
+            }
+            console.warn('❌ Vector search failed, falling back to keyword search:', vectorError);
+            vectorFallbackReason = getVectorFallbackReason(null);
           }
+        }
+        // ====== 向量搜索分支结束 ======
 
-          const finalFiltered = applyFilters([...result.repositories]);
-          const order = new Map(
-            result.repositories.map((repo, index) => [String(repo.id), index]),
-          );
-          finalFiltered.sort((a, b) =>
-            (order.get(String(a.id)) ?? Number.MAX_SAFE_INTEGER)
-            - (order.get(String(b.id)) ?? Number.MAX_SAFE_INTEGER));
-          vectorScoreMapRef.current = { query, scores: result.scoreMap };
-          skipNextTextSearchRef.current = true;
-          setSearchResults(finalFiltered);
-          setSearchFilters({ query });
-          if (result.degradation?.degraded) {
-            setSearchOutcome({
-              status: 'fallback',
-              reason: getVectorFallbackReason(result.degradation.reason),
-            });
-          } else {
-            setSearchOutcome({ status: 'vector', reason: null });
-          }
+        await keywordSearch(query, applyFilters, { signal: controller.signal });
+        if (
+          vectorFallbackReason &&
+          !controller.signal.aborted &&
+          aiSearchAbortRef.current === controller
+        ) {
+          setSearchOutcome({ status: 'fallback', reason: vectorFallbackReason });
+        }
+      } catch (error) {
+        // 取消不是失败：静默结束当前搜索（不产出结果），不当作可恢复的 AI 失败
+        if (controller.signal.aborted || isAbortError(error)) {
+          console.log('🚫 AI search cancelled');
           return;
-        } catch (vectorError) {
-          if (controller.signal.aborted || isAbortError(vectorError)) {
-            throw new DOMException('Search superseded', 'AbortError');
-          }
-          console.warn('❌ Vector search failed, falling back to keyword search:', vectorError);
-          vectorFallbackReason = getVectorFallbackReason(null);
+        }
+        console.error('💥 Search failed:', error);
+        if (aiSearchAbortRef.current === controller) {
+          const errorReason = t('useSearchActions.search-unexpected-error');
+          toast(errorReason, 'error');
+          setSearchOutcome({ status: 'error', reason: errorReason });
+        }
+      } finally {
+        // 仅当本次搜索仍是"当前搜索"时才复位状态：被新搜索取代的旧搜索
+        // 不把新搜索的 isSearching/searchPhase 状态清掉
+        if (aiSearchAbortRef.current === controller) {
+          aiSearchAbortRef.current = null;
+          setIsSearching(false);
+          setSearchPhase(null);
         }
       }
-      // ====== 向量搜索分支结束 ======
+    },
+    [
+      repositories,
+      aiConfigs,
+      activeAIConfig,
+      language,
+      setSearchResults,
+      setSearchFilters,
+      keywordSearch,
+      getVectorFallbackReason,
+      toast,
+      t,
+    ],
+  );
 
-      await keywordSearch(query, applyFilters, { signal: controller.signal });
-      if (vectorFallbackReason && !controller.signal.aborted && aiSearchAbortRef.current === controller) {
-        setSearchOutcome({ status: 'fallback', reason: vectorFallbackReason });
-      }
-    } catch (error) {
-      // 取消不是失败：静默结束当前搜索（不产出结果），不当作可恢复的 AI 失败
-      if (controller.signal.aborted || isAbortError(error)) {
-        console.log('🚫 AI search cancelled');
+  const syncStars = useCallback(
+    async (mode: 'auto' | 'stars-only' | 'stars-and-lists' = 'auto') => {
+      if (!githubToken) {
+        toast(t('useSearchActions.github-token-not-found-please-login-again'), 'error');
         return;
       }
-      console.error('💥 Search failed:', error);
-      if (aiSearchAbortRef.current === controller) {
-        const errorReason = t('useSearchActions.search-unexpected-error');
-        toast(errorReason, 'error');
-        setSearchOutcome({ status: 'error', reason: errorReason });
+
+      if (useAppStore.getState?.()?.isSyncingStars) {
+        return;
       }
-    } finally {
-      // 仅当本次搜索仍是"当前搜索"时才复位状态：被新搜索取代的旧搜索
-      // 不把新搜索的 isSearching/searchPhase 状态清掉
-      if (aiSearchAbortRef.current === controller) {
-        aiSearchAbortRef.current = null;
-        setIsSearching(false);
-        setSearchPhase(null);
-      }
-    }
-  }, [repositories, aiConfigs, activeAIConfig, language, setSearchResults, setSearchFilters, keywordSearch, getVectorFallbackReason, toast, t]);
 
-  const syncStars = useCallback(async (mode: 'auto' | 'stars-only' | 'stars-and-lists' = 'auto') => {
-    if (!githubToken) {
-      toast(t('useSearchActions.github-token-not-found-please-login-again'), 'error');
-      return;
-    }
+      setSyncingStars(true);
+      try {
+        const githubApi = createGitHubApiService(githubToken);
+        const newRepositories = await githubApi.getAllStarredRepositories();
 
-    if (useAppStore.getState?.()?.isSyncingStars) {
-      return;
-    }
+        const storeRepos = useAppStore.getState().repositories;
+        const mergedRepositories = mergeStarredRepositories(newRepositories, storeRepos);
 
-    setSyncingStars(true);
-    try {
-      const githubApi = createGitHubApiService(githubToken);
-      const newRepositories = await githubApi.getAllStarredRepositories();
+        // 解析本次同步范围：
+        // - 'auto'：跟随持久化配置 syncMode
+        // - 'stars-only'：强制仅星标（忽略 syncMode，供下拉菜单显式选择）
+        // - 'stars-and-lists'：强制星标及 list（供下拉菜单显式选择）
+        const syncLists =
+          mode === 'stars-and-lists' || (mode === 'auto' && syncMode === 'stars-and-lists');
+        let finalRepositories = mergedRepositories;
 
-      const storeRepos = useAppStore.getState().repositories;
-      const mergedRepositories = mergeStarredRepositories(newRepositories, storeRepos);
+        if (syncLists) {
+          const appliedTagsCount: Record<string, number> = {};
+          try {
+            const listsApi = createGitHubListsApiService(githubToken);
+            const login = user?.login;
+            if (!login) {
+              throw new Error(
+                t('useSearchActions.failed-to-get-github-username-please-login-again'),
+              );
+            }
+            const lists = await listsApi.getUserLists(login);
 
-      // 解析本次同步范围：
-      // - 'auto'：跟随持久化配置 syncMode
-      // - 'stars-only'：强制仅星标（忽略 syncMode，供下拉菜单显式选择）
-      // - 'stars-and-lists'：强制星标及 list（供下拉菜单显式选择）
-      const syncLists = mode === 'stars-and-lists' || (mode === 'auto' && syncMode === 'stars-and-lists');
-      let finalRepositories = mergedRepositories;
+            // allCategories 与 View 的 useMemo 同源同值（getAllCategories 四参口径）
+            const allCategories = getAllCategories(
+              customCategories,
+              language,
+              hiddenDefaultCategoryIds,
+              defaultCategoryOverrides,
+            );
+            // 为云端存在、但本地无同名分类的 list 自动创建自定义分类。
+            // 修复"GitHub list 有很多新分类但本地从没拉到过"——原逻辑只贴 custom_tags
+            // 标签，不建分类，导致左侧分类树永远只有历史分类。
+            // 用每 list 递增的下标做 id 后缀，避免同一毫秒内多个 list 撞 id。
+            const { toCreate, categoryByLowerName } = planListCategories(
+              lists,
+              allCategories,
+              (idx) => `custom-sync-${Date.now()}-${idx}`,
+            );
+            toCreate.forEach((category) => addCustomCategory(category));
+            const createdCategoriesCount = toCreate.length;
 
-      if (syncLists) {
-        const appliedTagsCount: Record<string, number> = {};
-        try {
-          const listsApi = createGitHubListsApiService(githubToken);
-          const login = user?.login;
-          if (!login) {
-            throw new Error(t('useSearchActions.failed-to-get-github-username-please-login-again'));
-          }
-          const lists = await listsApi.getUserLists(login);
+            const { repositories: listAppliedRepositories, appliedTagsCount: counts } =
+              applyListsToRepositories(finalRepositories, lists, categoryByLowerName);
+            finalRepositories = listAppliedRepositories;
+            Object.assign(appliedTagsCount, counts);
 
-          // allCategories 与 View 的 useMemo 同源同值（getAllCategories 四参口径）
-          const allCategories = getAllCategories(customCategories, language, hiddenDefaultCategoryIds, defaultCategoryOverrides);
-          // 为云端存在、但本地无同名分类的 list 自动创建自定义分类。
-          // 修复"GitHub list 有很多新分类但本地从没拉到过"——原逻辑只贴 custom_tags
-          // 标签，不建分类，导致左侧分类树永远只有历史分类。
-          // 用每 list 递增的下标做 id 后缀，避免同一毫秒内多个 list 撞 id。
-          const { toCreate, categoryByLowerName } = planListCategories(
-            lists,
-            allCategories,
-            (idx) => `custom-sync-${Date.now()}-${idx}`,
-          );
-          toCreate.forEach((category) => addCustomCategory(category));
-          const createdCategoriesCount = toCreate.length;
-
-          const { repositories: listAppliedRepositories, appliedTagsCount: counts } =
-            applyListsToRepositories(finalRepositories, lists, categoryByLowerName);
-          finalRepositories = listAppliedRepositories;
-          Object.assign(appliedTagsCount, counts);
-
-          if (Object.keys(appliedTagsCount).length > 0) {
-            const appliedTotal = Object.values(appliedTagsCount).reduce((a, b) => a + b, 0);
-            const listSummary = Object.entries(appliedTagsCount)
-              .map(([name, count]) => `${name}(${count})`)
-              .join('、');
-            const createdHint = createdCategoriesCount > 0
-              ? t('useSearchActions.list-sync-new-categories', { count: createdCategoriesCount })
-              : '';
-            toast(t('useSearchActions.synced-v1-lists-applied-to-appliedtotal-unlocked', { v1: lists.length, appliedTotal: appliedTotal, listSummary: listSummary, createdHint: createdHint }), 'info');
-          } else if (createdCategoriesCount > 0) {
-            // 命中数为 0，但本次新建了分类（云端 list 与本地无交集但仍有其名分类）
-            toast(t('useSearchActions.list-sync-complete', { lists: lists.length, newCount: createdCategoriesCount }), 'info');
-          }
-        } catch (listError) {
-          if (isAbortError(listError)) {
-            return;
-          }
-          console.error('List sync failed:', listError);
-          toast(
-            t('useSearchActions.list-sync-failed-starred-repositories-were-synce'),
-            'error',
-            {
+            if (Object.keys(appliedTagsCount).length > 0) {
+              const appliedTotal = Object.values(appliedTagsCount).reduce((a, b) => a + b, 0);
+              const listSummary = Object.entries(appliedTagsCount)
+                .map(([name, count]) => `${name}(${count})`)
+                .join('、');
+              const createdHint =
+                createdCategoriesCount > 0
+                  ? t('useSearchActions.list-sync-new-categories', {
+                      count: createdCategoriesCount,
+                    })
+                  : '';
+              toast(
+                t('useSearchActions.synced-v1-lists-applied-to-appliedtotal-unlocked', {
+                  v1: lists.length,
+                  appliedTotal: appliedTotal,
+                  listSummary: listSummary,
+                  createdHint: createdHint,
+                }),
+                'info',
+              );
+            } else if (createdCategoriesCount > 0) {
+              // 命中数为 0，但本次新建了分类（云端 list 与本地无交集但仍有其名分类）
+              toast(
+                t('useSearchActions.list-sync-complete', {
+                  lists: lists.length,
+                  newCount: createdCategoriesCount,
+                }),
+                'info',
+              );
+            }
+          } catch (listError) {
+            if (isAbortError(listError)) {
+              return;
+            }
+            console.error('List sync failed:', listError);
+            toast(t('useSearchActions.list-sync-failed-starred-repositories-were-synce'), 'error', {
               action: {
                 label: t('useSearchActions.retry'),
                 onClick: () => {
                   void syncStarsRef.current?.(mode);
                 },
               },
-            },
-          );
-          // 不中断：星标同步结果仍然生效
+            });
+            // 不中断：星标同步结果仍然生效
+          }
         }
-      }
 
-      // 「新增仓库」计数必须与 mergeStarredRepositories 用同一套匹配口径
-      // （id 优先，full_name 兜底）：否则被 full_name 兜底救回的存量仓库
-      // 会被误报为新增，弹出「发现 N 个新仓库」的错误提示。
-      const newRepoCount = countNewStarredRepositories(newRepositories, storeRepos);
+        // 「新增仓库」计数必须与 mergeStarredRepositories 用同一套匹配口径
+        // （id 优先，full_name 兜底）：否则被 full_name 兜底救回的存量仓库
+        // 会被误报为新增，弹出「发现 N 个新仓库」的错误提示。
+        const newRepoCount = countNewStarredRepositories(newRepositories, storeRepos);
 
-      setRepositories(finalRepositories);
-      await forceSyncToBackend();
+        setRepositories(finalRepositories);
+        await forceSyncToBackend();
 
-      setLastSync(new Date().toISOString());
+        setLastSync(new Date().toISOString());
 
-      if (newRepoCount > 0) {
-        toast(t('useSearchActions.sync-completed-found-newrepocount-new-repositori', { newRepoCount: newRepoCount }), 'success');
-      } else {
-        toast(t('useSearchActions.sync-completed-all-repositories-are-up-to-date'), 'info');
-      }
-
-    } catch (error) {
-      if (isAbortError(error)) {
-        return;
-      }
-      console.error('Sync failed:', error);
-      if (error instanceof Error && (error.message === GITHUB_TOKEN_INVALID_ERROR || error.message.includes('token'))) {
-        toast(
-          t('useSearchActions.github-token-has-expired-or-is-invalid-please-lo'),
-          'error',
-          {
+        if (newRepoCount > 0) {
+          toast(
+            t('useSearchActions.sync-completed-found-newrepocount-new-repositori', {
+              newRepoCount: newRepoCount,
+            }),
+            'success',
+          );
+        } else {
+          toast(t('useSearchActions.sync-completed-all-repositories-are-up-to-date'), 'info');
+        }
+      } catch (error) {
+        if (isAbortError(error)) {
+          return;
+        }
+        console.error('Sync failed:', error);
+        if (
+          error instanceof Error &&
+          (error.message === GITHUB_TOKEN_INVALID_ERROR || error.message.includes('token'))
+        ) {
+          toast(t('useSearchActions.github-token-has-expired-or-is-invalid-please-lo'), 'error', {
             action: {
               label: t('useSearchActions.update-token'),
               onClick: () => {
@@ -616,49 +687,74 @@ export const useSearchActions = (): SearchActions => {
                   // Ignore storage restrictions and still attempt view + event navigation.
                 }
                 const storeState = useAppStore.getState?.();
-                const originView = storeState?.currentView && storeState.currentView !== 'settings'
-                  ? storeState.currentView
-                  : 'repositories';
+                const originView =
+                  storeState?.currentView && storeState.currentView !== 'settings'
+                    ? storeState.currentView
+                    : 'repositories';
                 storeState?.setSettingsReturnView?.(originView);
                 storeState?.setCurrentView?.('settings');
-                window.dispatchEvent(new CustomEvent(NAVIGATE_SETTINGS_TAB_EVENT, { detail: { tab: 'general' } }));
+                window.dispatchEvent(
+                  new CustomEvent(NAVIGATE_SETTINGS_TAB_EVENT, { detail: { tab: 'general' } }),
+                );
               },
             },
-          },
-        );
-      } else {
-        toast(
-          t('useSearchActions.sync-failed-please-check-your-network-connection'),
-          'error',
-          {
+          });
+        } else {
+          toast(t('useSearchActions.sync-failed-please-check-your-network-connection'), 'error', {
             action: {
               label: t('useSearchActions.retry'),
               onClick: () => {
                 void syncStarsRef.current?.(mode);
               },
             },
-          },
-        );
+          });
+        }
+      } finally {
+        setSyncingStars(false);
       }
-    } finally {
-      setSyncingStars(false);
-    }
-  }, [githubToken, setSyncingStars, syncMode, user, t, toast, addCustomCategory, customCategories, language, hiddenDefaultCategoryIds, defaultCategoryOverrides, setRepositories, setLastSync]);
+    },
+    [
+      githubToken,
+      setSyncingStars,
+      syncMode,
+      user,
+      t,
+      toast,
+      addCustomCategory,
+      customCategories,
+      language,
+      hiddenDefaultCategoryIds,
+      defaultCategoryOverrides,
+      setRepositories,
+      setLastSync,
+    ],
+  );
 
   const syncStarsRef = useRef<typeof syncStars | null>(null);
   useEffect(() => {
     syncStarsRef.current = syncStars;
   }, [syncStars]);
 
-  return useMemo(() => ({
-    isSearching,
-    searchPhase,
-    searchOutcome,
-    clearSearchOutcome,
-    vectorScoreMapRef,
-    skipNextTextSearchRef,
-    aiSearch,
-    keywordSearch,
-    syncStars,
-  }), [isSearching, searchPhase, searchOutcome, clearSearchOutcome, aiSearch, keywordSearch, syncStars]);
+  return useMemo(
+    () => ({
+      isSearching,
+      searchPhase,
+      searchOutcome,
+      clearSearchOutcome,
+      vectorScoreMapRef,
+      skipNextTextSearchRef,
+      aiSearch,
+      keywordSearch,
+      syncStars,
+    }),
+    [
+      isSearching,
+      searchPhase,
+      searchOutcome,
+      clearSearchOutcome,
+      aiSearch,
+      keywordSearch,
+      syncStars,
+    ],
+  );
 };

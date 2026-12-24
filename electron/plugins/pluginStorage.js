@@ -136,7 +136,7 @@ function createPluginStorage({ dataRoot, pluginId }) {
           // persist the value whose set() already rejected.
           if (!dirty) restoreCommittedSnapshot();
           throw error;
-        }
+        },
       )
       .finally(() => {
         if (activeWrite === current) activeWrite = null;
@@ -184,13 +184,22 @@ function createPluginStorage({ dataRoot, pluginId }) {
       try {
         serializedValue = JSON.stringify(value);
       } catch {
-        throw protocolError('PLUGIN_STORAGE_VALUE_INVALID', 'Plugin storage value must be JSON serializable');
+        throw protocolError(
+          'PLUGIN_STORAGE_VALUE_INVALID',
+          'Plugin storage value must be JSON serializable',
+        );
       }
       if (typeof serializedValue !== 'string') {
-        throw protocolError('PLUGIN_STORAGE_VALUE_INVALID', 'Plugin storage value must be JSON serializable');
+        throw protocolError(
+          'PLUGIN_STORAGE_VALUE_INVALID',
+          'Plugin storage value must be JSON serializable',
+        );
       }
       if (Buffer.byteLength(serializedValue, 'utf8') > MAX_STORAGE_VALUE_BYTES) {
-        throw protocolError('PLUGIN_STORAGE_VALUE_TOO_LARGE', 'Plugin storage value exceeds the size limit');
+        throw protocolError(
+          'PLUGIN_STORAGE_VALUE_TOO_LARGE',
+          'Plugin storage value exceeds the size limit',
+        );
       }
       const normalizedValue = JSON.parse(serializedValue);
       const stored = await ensureLoaded();

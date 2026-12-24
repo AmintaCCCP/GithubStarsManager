@@ -1,14 +1,20 @@
-
-
-
-
 import { useT } from '../i18n/useT';
 import { formatDate, formatNumber, parseValidDate } from '../i18n/format';
 import { Button } from './ui/button';
 import { DocumentSkeleton } from './ui/skeleton';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { highlightCode, highlightCodeSync } from '../lib/highlightCore';
-import { Bot, CircleAlert, Copy, ExternalLink, LoaderCircle, PenLine, RefreshCw, StarOff, Trash2 } from 'lucide-react';
+import {
+  Bot,
+  CircleAlert,
+  Copy,
+  ExternalLink,
+  LoaderCircle,
+  PenLine,
+  RefreshCw,
+  StarOff,
+  Trash2,
+} from 'lucide-react';
 import { Modal } from './Modal';
 import { AISetupIndicatorDot, AISetupPopover } from './AISetupPopover';
 import type { AIConfigStatus } from '../utils/configGuards';
@@ -135,7 +141,7 @@ const HighlightedCode: React.FC<HighlightedCodeProps> = ({ file, fetchRaw, onCon
           variant="secondary"
           onClick={() => {
             setRawContent(null);
-            setRetryTick(tick => tick + 1);
+            setRetryTick((tick) => tick + 1);
           }}
           className="gap-1.5"
         >
@@ -152,7 +158,7 @@ const HighlightedCode: React.FC<HighlightedCodeProps> = ({ file, fetchRaw, onCon
         className={`language-${language} hljs font-mono text-foreground`}
         dangerouslySetInnerHTML={highlightedHtml ? { __html: highlightedHtml } : undefined}
       >
-        {highlightedHtml ? undefined : (content || '')}
+        {highlightedHtml ? undefined : content || ''}
       </code>
     </pre>
   );
@@ -171,8 +177,8 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
   onUnstar,
   onDelete,
 }) => {
-  const updateGist = useAppStore(state => state.updateGist);
-  const language = useAppStore(state => state.language);
+  const updateGist = useAppStore((state) => state.updateGist);
+  const language = useAppStore((state) => state.language);
   const { fetchGistFileRaw } = useGistActions();
   const { toast } = useDialog();
   const [activeFilename, setActiveFilename] = useState<string>('');
@@ -181,33 +187,35 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
   const t = useT('gists');
 
   const files = useMemo(() => Object.values(gist?.files || {}), [gist]);
-  const activeFile = files.find(file => file.filename === activeFilename) || files[0];
-  const loadedContentKey = gist && activeFile
-    ? `${gist.id}:${activeFile.filename}:${activeFile.raw_url ?? ''}`
-    : null;
+  const activeFile = files.find((file) => file.filename === activeFilename) || files[0];
+  const loadedContentKey =
+    gist && activeFile ? `${gist.id}:${activeFile.filename}:${activeFile.raw_url ?? ''}` : null;
   const loadedActiveContent = loadedContentKey ? loadedContents[loadedContentKey] : undefined;
-  const hasLoadedActiveContent = Boolean(loadedContentKey && Object.prototype.hasOwnProperty.call(loadedContents, loadedContentKey));
-  const effectiveActiveFile = activeFile && hasLoadedActiveContent
-    ? { ...activeFile, content: loadedActiveContent, truncated: false }
-    : activeFile;
-  const requiresLoadedContent = Boolean(activeFile && !hasLoadedActiveContent && (
-    activeFile.truncated || (!activeFile.content && activeFile.raw_url)
-  ));
+  const hasLoadedActiveContent = Boolean(
+    loadedContentKey && Object.prototype.hasOwnProperty.call(loadedContents, loadedContentKey),
+  );
+  const effectiveActiveFile =
+    activeFile && hasLoadedActiveContent
+      ? { ...activeFile, content: loadedActiveContent, truncated: false }
+      : activeFile;
+  const requiresLoadedContent = Boolean(
+    activeFile &&
+    !hasLoadedActiveContent &&
+    (activeFile.truncated || (!activeFile.content && activeFile.raw_url)),
+  );
   const canCopyActiveFile = Boolean(effectiveActiveFile) && !requiresLoadedContent;
-  const activeCopyContent = effectiveActiveFile
-    ? effectiveActiveFile.content ?? ''
-    : '';
+  const activeCopyContent = effectiveActiveFile ? (effectiveActiveFile.content ?? '') : '';
 
   // 截断文件按需拉取到的 raw 内容回写 store，避免每次重开弹窗都重新请求。
   const handleContentLoaded = (filename: string, content: string, rawUrl?: string) => {
     if (!gist) return;
     const cacheKey = `${gist.id}:${filename}:${rawUrl ?? ''}`;
-    setLoadedContents(previous => ({ ...previous, [cacheKey]: content }));
+    setLoadedContents((previous) => ({ ...previous, [cacheKey]: content }));
     const state = useAppStore.getState();
     const latest =
-      state.gists.find(item => item.id === gist.id) ||
-      state.starredGists.find(item => item.id === gist.id) ||
-      state.gistSearchResults.find(item => item.id === gist.id) ||
+      state.gists.find((item) => item.id === gist.id) ||
+      state.starredGists.find((item) => item.id === gist.id) ||
+      state.gistSearchResults.find((item) => item.id === gist.id) ||
       gist;
 
     const targetFile = latest.files?.[filename];
@@ -215,10 +223,10 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
     if (targetFile.content && !targetFile.truncated) return;
     updateGist({
       ...latest,
-        files: {
-          ...latest.files,
-          [filename]: { ...targetFile, content, truncated: false },
-        },
+      files: {
+        ...latest.files,
+        [filename]: { ...targetFile, content, truncated: false },
+      },
     });
   };
 
@@ -238,7 +246,10 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
 
   const handleCopy = async (text: string, message: string) => {
     const result = await safeWriteText(text);
-    toast(result.success ? message : (result.error || t('gistDetailModal.copy-failed')), result.success ? 'success' : 'error');
+    toast(
+      result.success ? message : result.error || t('gistDetailModal.copy-failed'),
+      result.success ? 'success' : 'error',
+    );
   };
 
   if (!gist) return null;
@@ -253,15 +264,18 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
             {updatedAtDate && (
               <>
                 <span className="mx-2">·</span>
-                <span>{t('gistDetailModal.updated')} {formatDate(updatedAtDate, language, { dateStyle: 'medium', timeStyle: 'short' })}</span>
+                <span>
+                  {t('gistDetailModal.updated')}{' '}
+                  {formatDate(updatedAtDate, language, { dateStyle: 'medium', timeStyle: 'short' })}
+                </span>
               </>
             )}
             <span className="mx-2">·</span>
             <span>{gist.public ? t('gistDetailModal.public') : t('gistDetailModal.secret')}</span>
           </div>
           <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-            {onAnalyze && (
-              aiConfigStatus && !aiConfigStatus.isConfigured ? (
+            {onAnalyze &&
+              (aiConfigStatus && !aiConfigStatus.isConfigured ? (
                 <AISetupPopover reason={aiConfigStatus.reason} align="end">
                   <Button
                     type="button"
@@ -281,13 +295,14 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
                   onClick={() => void onAnalyze(gist)}
                   className="gap-1.5"
                 >
-                  {isAnalyzing
-                    ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
-                    : <Bot className="size-3.5" aria-hidden="true" />}
+                  {isAnalyzing ? (
+                    <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Bot className="size-3.5" aria-hidden="true" />
+                  )}
                   {t('gistCard.ai-analyze')}
                 </Button>
-              )
-            )}
+              ))}
             {isMine && onEdit && (
               <Button
                 type="button"
@@ -352,7 +367,7 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
         )}
 
         <div className="flex flex-wrap gap-1.5">
-          {files.map(file => {
+          {files.map((file) => {
             const isSelected = activeFile?.filename === file.filename;
             return (
               <Button
@@ -378,9 +393,12 @@ export const GistDetailModal: React.FC<GistDetailModalProps> = ({
           <div className="min-w-0 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
-                <div className="truncate text-label font-medium text-foreground">{activeFile.filename}</div>
+                <div className="truncate text-label font-medium text-foreground">
+                  {activeFile.filename}
+                </div>
                 <div className="text-label-sm text-tertiary tabular-nums">
-                  {activeFile.language || inferGistCodeLanguage(activeFile.filename)} · {formatNumber(activeFile.size, language)} bytes
+                  {activeFile.language || inferGistCodeLanguage(activeFile.filename)} ·{' '}
+                  {formatNumber(activeFile.size, language)} bytes
                   {activeFile.truncated ? ` · ${t('gistDetailModal.content-truncated')}` : ''}
                 </div>
               </div>

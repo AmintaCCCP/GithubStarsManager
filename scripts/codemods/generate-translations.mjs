@@ -15,11 +15,23 @@ const localesDir = path.join(rootDir, 'src', 'locales');
 
 const argLangs = process.argv.find((a) => a.startsWith('--langs='));
 const argNs = process.argv.find((a) => a.startsWith('--ns='));
-const LANGS = (argLangs ? argLangs.split('=')[1].split(',') : ['ja', 'es', 'pt-BR', 'ru', 'zh-TW', 'fr', 'de', 'ko', 'ar']);
+const LANGS = argLangs
+  ? argLangs.split('=')[1].split(',')
+  : ['ja', 'es', 'pt-BR', 'ru', 'zh-TW', 'fr', 'de', 'ko', 'ar'];
 const ONLY_NS = argNs ? argNs.split('=')[1].split(',') : null;
 const FILL = process.argv.includes('--fill');
 
-const GTL = { 'pt-BR': 'pt-BR', 'zh-TW': 'zh-TW', ja: 'ja', es: 'es', ru: 'ru', fr: 'fr', de: 'de', ko: 'ko', ar: 'ar' };
+const GTL = {
+  'pt-BR': 'pt-BR',
+  'zh-TW': 'zh-TW',
+  ja: 'ja',
+  es: 'es',
+  ru: 'ru',
+  fr: 'fr',
+  de: 'de',
+  ko: 'ko',
+  ar: 'ar',
+};
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -54,8 +66,11 @@ function protectPlaceholders(text) {
 function restorePlaceholders(translated, names, fallback) {
   if (!translated) return fallback;
   // 索引集合必须与占位符完全一致（0..n-1 顺序无缺漏），否则整条回退
-  const indices = [...translated.matchAll(/\{\{(\d+)\}\}/g)].map((match) => Number(match[1])).sort((a, b) => a - b);
-  const invalid = indices.length !== names.length || indices.some((value, index) => value !== index);
+  const indices = [...translated.matchAll(/\{\{(\d+)\}\}/g)]
+    .map((match) => Number(match[1]))
+    .sort((a, b) => a - b);
+  const invalid =
+    indices.length !== names.length || indices.some((value, index) => value !== index);
   if (invalid) return fallback;
   return translated.replace(/\{\{(\d+)\}\}/g, (_, index) => `{{${names[Number(index)]}}}`);
 }
@@ -66,11 +81,30 @@ const isMostlyAscii = (text) => /^[\x00-\x7F]+$/.test(text);
 async function main() {
   const zhNamespaces = {};
   const enNamespaces = {};
-  const nsFiles = (ONLY_NS ?? ['common', 'app', 'login', 'repositories', 'gists', 'releases', 'discovery', 'chat', 'search', 'plugins', 'settings', 'ai', 'services', 'errors']);
+  const nsFiles = ONLY_NS ?? [
+    'common',
+    'app',
+    'login',
+    'repositories',
+    'gists',
+    'releases',
+    'discovery',
+    'chat',
+    'search',
+    'plugins',
+    'settings',
+    'ai',
+    'services',
+    'errors',
+  ];
   for (const ns of nsFiles) {
     try {
-      zhNamespaces[ns] = JSON.parse(readFileSync(path.join(localesDir, 'zh', `${ns}.json`), 'utf8'));
-      enNamespaces[ns] = JSON.parse(readFileSync(path.join(localesDir, 'en', `${ns}.json`), 'utf8'));
+      zhNamespaces[ns] = JSON.parse(
+        readFileSync(path.join(localesDir, 'zh', `${ns}.json`), 'utf8'),
+      );
+      enNamespaces[ns] = JSON.parse(
+        readFileSync(path.join(localesDir, 'en', `${ns}.json`), 'utf8'),
+      );
     } catch {
       zhNamespaces[ns] = {};
       enNamespaces[ns] = {};
@@ -84,12 +118,17 @@ async function main() {
       const enData = enNamespaces[ns] ?? {};
       if (Object.keys(zhData).length === 0) continue;
       let existing;
-      try { existing = JSON.parse(readFileSync(path.join(localesDir, lang, `${ns}.json`), 'utf8')); } catch { existing = {}; }
+      try {
+        existing = JSON.parse(readFileSync(path.join(localesDir, lang, `${ns}.json`), 'utf8'));
+      } catch {
+        existing = {};
+      }
       const out = {};
       let count = 0;
       const jobs = [];
       for (const [component, entries] of Object.entries(zhData)) {
-        if (component === '__proto__' || component === 'constructor' || component === 'prototype') continue;
+        if (component === '__proto__' || component === 'constructor' || component === 'prototype')
+          continue;
         out[component] = {};
         // Walk nested objects leaf by leaf so every leaf is handled on its own.
         const walk = (zhNode, enNode, curNode, target, trail) => {
@@ -104,7 +143,12 @@ async function main() {
               continue;
             }
             // --fill must be checked before the ASCII shortcut: keep existing translations.
-            if (FILL && typeof currentValue === 'string' && currentValue !== '' && currentValue !== enValue) {
+            if (
+              FILL &&
+              typeof currentValue === 'string' &&
+              currentValue !== '' &&
+              currentValue !== enValue
+            ) {
               target[key] = currentValue;
               continue;
             }

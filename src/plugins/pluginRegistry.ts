@@ -14,21 +14,26 @@ function emit() {
 
 async function refresh(): Promise<PluginListResult> {
   const version = ++refreshVersion;
-  const request = pluginClient.list().then((result) => {
-    if (version === refreshVersion) {
-      snapshot = result;
-      loaded = true;
-      emit();
-    }
-    return result;
-  }).finally(() => {
-    if (loading === request) loading = null;
-  });
+  const request = pluginClient
+    .list()
+    .then((result) => {
+      if (version === refreshVersion) {
+        snapshot = result;
+        loaded = true;
+        emit();
+      }
+      return result;
+    })
+    .finally(() => {
+      if (loading === request) loading = null;
+    });
   loading = request;
   return request;
 }
 
-async function mutate(operation: () => Promise<PluginOperationResult>): Promise<PluginOperationResult> {
+async function mutate(
+  operation: () => Promise<PluginOperationResult>,
+): Promise<PluginOperationResult> {
   const result = await operation();
   await refresh();
   return result;

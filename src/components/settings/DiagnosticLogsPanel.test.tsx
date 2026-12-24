@@ -17,7 +17,9 @@ vi.mock('../../hooks/useDialog', () => ({
   useDialog: () => ({ confirm: vi.fn().mockResolvedValue(true) }),
 }));
 
-const mockT = ((key: string) => key) as unknown as React.ComponentProps<typeof DiagnosticLogsPanel>['t'];
+const mockT = ((key: string) => key) as unknown as React.ComponentProps<
+  typeof DiagnosticLogsPanel
+>['t'];
 
 function setDocumentVisibilityState(state: DocumentVisibilityState) {
   Object.defineProperty(document, 'visibilityState', {
@@ -133,7 +135,9 @@ describe('DiagnosticLogsPanel visibility gating', () => {
     });
 
     // Enable frontend debug + open network ledger so the 2s network timer is active
-    fireEvent.click(screen.getByRole('switch', { name: 'diagnosticLogsPanel.toggle-frontend-debug' }));
+    fireEvent.click(
+      screen.getByRole('switch', { name: 'diagnosticLogsPanel.toggle-frontend-debug' }),
+    );
     fireEvent.click(screen.getByRole('button', { name: /diagnosticLogsPanel\.network-ledger/ }));
 
     // Set user filter state (search query + toggle warn level off)
@@ -201,7 +205,9 @@ describe('DiagnosticLogsPanel visibility gating', () => {
     expect(screen.getByText('catchup log emitted while hidden')).toBeInTheDocument();
 
     // User filters preserved across hide/show
-    expect(screen.getByLabelText('diagnosticLogsPanel.search-log-modules-or-messages')).toHaveValue('catchup');
+    expect(screen.getByLabelText('diagnosticLogsPanel.search-log-modules-or-messages')).toHaveValue(
+      'catchup',
+    );
     expect(screen.getByRole('button', { name: 'warn' })).toHaveAttribute('aria-pressed', 'false');
   });
 });

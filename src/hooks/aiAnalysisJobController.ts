@@ -20,7 +20,10 @@ import { buildCategoryHints, resolveCategoryAssignment } from '../utils/category
 import { requireActiveAIConfig } from '../utils/configGuards';
 import { getGistTitle } from '../utils/gistUtils';
 import { isValidGitHubRepositoryId } from '../utils/repositoryIdentity';
-import { applyAnalysisFailure, applyAnalysisSuccess } from '../features/repositories/application/repositoryPatches';
+import {
+  applyAnalysisFailure,
+  applyAnalysisSuccess,
+} from '../features/repositories/application/repositoryPatches';
 import { retainForegroundGuard } from './useForegroundTaskGuard';
 import { getCurrentAppLanguage } from '../i18n';
 import { makeT } from '../i18n/useT';
@@ -195,8 +198,14 @@ class GistBatchOptimizer implements ControllableOptimizer {
       const recentAvg = recent.reduce((acc, value) => acc + value, 0) / recent.length;
       const oldConcurrency = this.currentConcurrency;
       if (recentAvg > this.targetResponseTime * 1.5) {
-        this.currentConcurrency = Math.max(this.minConcurrency, Math.floor(this.currentConcurrency * 0.8));
-      } else if (recentAvg < this.targetResponseTime * 0.7 && this.currentConcurrency < this.maxConcurrency) {
+        this.currentConcurrency = Math.max(
+          this.minConcurrency,
+          Math.floor(this.currentConcurrency * 0.8),
+        );
+      } else if (
+        recentAvg < this.targetResponseTime * 0.7 &&
+        this.currentConcurrency < this.maxConcurrency
+      ) {
         this.currentConcurrency = Math.min(this.maxConcurrency, this.currentConcurrency + 1);
       }
       if (this.currentConcurrency < oldConcurrency) {
@@ -228,7 +237,11 @@ class GistBatchOptimizer implements ControllableOptimizer {
         const release = await this.sharedLimiter.acquire(this.batchAbortController.signal);
         try {
           const analysisStart = Date.now();
-          const detail = await githubApi.getGistForAnalysis(gist.id, gist, this.batchAbortController.signal);
+          const detail = await githubApi.getGistForAnalysis(
+            gist.id,
+            gist,
+            this.batchAbortController.signal,
+          );
           if (this.aborted) {
             return { gist, success: false, aborted: true };
           }
@@ -348,20 +361,21 @@ const createIdleJobSnapshot = (
   currentItemLabel: null,
 });
 
-const createRepositoryOptimizer = (concurrency?: number, requestsPerMinute?: number) => new AIAnalysisOptimizer({
-  initialConcurrency: concurrency || 3,
-  maxConcurrency: 10,
-  minConcurrency: 1,
-  targetResponseTime: 5000,
-  batchDelayMs: 100,
-  maxRetries: 3,
-  retryDelayBaseMs: 1000,
-  enableAdaptiveConcurrency: true,
-  rateLimiter: {
-    maxConcurrency: 0,
-    requestsPerMinute: requestsPerMinute || 0,
-  },
-});
+const createRepositoryOptimizer = (concurrency?: number, requestsPerMinute?: number) =>
+  new AIAnalysisOptimizer({
+    initialConcurrency: concurrency || 3,
+    maxConcurrency: 10,
+    minConcurrency: 1,
+    targetResponseTime: 5000,
+    batchDelayMs: 100,
+    maxRetries: 3,
+    retryDelayBaseMs: 1000,
+    enableAdaptiveConcurrency: true,
+    rateLimiter: {
+      maxConcurrency: 0,
+      requestsPerMinute: requestsPerMinute || 0,
+    },
+  });
 
 interface JobRuntime {
   optimizer: ControllableOptimizer | null;
@@ -396,9 +410,9 @@ let releaseForegroundGuard: (() => void) | null = null;
 
 function syncForegroundGuard(): void {
   const shouldGuard =
-    (snapshot.repositories.isRunning && !snapshot.repositories.isPaused)
-    || (snapshot.discovery.isRunning && !snapshot.discovery.isPaused)
-    || (snapshot.gists.isRunning && !snapshot.gists.isPaused);
+    (snapshot.repositories.isRunning && !snapshot.repositories.isPaused) ||
+    (snapshot.discovery.isRunning && !snapshot.discovery.isPaused) ||
+    (snapshot.gists.isRunning && !snapshot.gists.isPaused);
 
   if (shouldGuard && !releaseForegroundGuard) {
     releaseForegroundGuard = retainForegroundGuard();
@@ -468,11 +482,14 @@ async function requestStopJob(
 ): Promise<boolean> {
   if (!snapshot[kind].isRunning) return false;
 
-  const lang = (typeof useAppStore.getState === 'function' ? useAppStore.getState()?.language : undefined)
-    ?? getCurrentAppLanguage();
+  const lang =
+    (typeof useAppStore.getState === 'function' ? useAppStore.getState()?.language : undefined) ??
+    getCurrentAppLanguage();
   const repoT = makeT(lang, 'repositories');
   const title = options?.title ?? repoT('useRepositoryAnalysisJob.stop-ai-analysis');
-  const message = options?.message ?? repoT('useRepositoryAnalysisJob.are-you-sure-you-want-to-stop-ai-analysis-analyz');
+  const message =
+    options?.message ??
+    repoT('useRepositoryAnalysisJob.are-you-sure-you-want-to-stop-ai-analysis-analyz');
 
   const confirmed = await confirm(title, message, { type: 'warning' });
   if (!confirmed || !snapshot[kind].isRunning) return false;
@@ -548,23 +565,31 @@ async function runRepositoryJob(params: RunRepositoryJobParams): Promise<boolean
   }
 
   if (repositories.length === 0) {
-    const message = scope === 'failed'
-      ? tRepo('useRepositoryAnalysisJob.no-failed-repositories-to-re-analyze')
-      : scope === 'unanalyzed'
-        ? tRepo('useRepositoryAnalysisJob.all-repositories-have-been-analyzed')
-        : tRepo('useRepositoryAnalysisJob.no-repositories-to-analyze');
+    const message =
+      scope === 'failed'
+        ? tRepo('useRepositoryAnalysisJob.no-failed-repositories-to-re-analyze')
+        : scope === 'unanalyzed'
+          ? tRepo('useRepositoryAnalysisJob.all-repositories-have-been-analyzed')
+          : tRepo('useRepositoryAnalysisJob.no-repositories-to-analyze');
     toast(message, 'info');
     return false;
   }
 
-  const actionText = scope === 'failed'
-    ? tRepo('useRepositoryAnalysisJob.failed')
-    : scope === 'unanalyzed'
-      ? tRepo('useRepositoryAnalysisJob.unanalyzed')
-      : tRepo('useRepositoryAnalysisJob.all');
-  const baseConfirmationMessage = scope === 'selected'
-    ? tRepo('useRepositoryAnalysisJob.will-analyze-v1-repositories-with-ai-this-may-ta', { v1: repositories.length })
-    : tRepo('useRepositoryAnalysisJob.will-analyze-v1-actiontext-repositories-with-ai', { v1: repositories.length, actionText });
+  const actionText =
+    scope === 'failed'
+      ? tRepo('useRepositoryAnalysisJob.failed')
+      : scope === 'unanalyzed'
+        ? tRepo('useRepositoryAnalysisJob.unanalyzed')
+        : tRepo('useRepositoryAnalysisJob.all');
+  const baseConfirmationMessage =
+    scope === 'selected'
+      ? tRepo('useRepositoryAnalysisJob.will-analyze-v1-repositories-with-ai-this-may-ta', {
+          v1: repositories.length,
+        })
+      : tRepo('useRepositoryAnalysisJob.will-analyze-v1-actiontext-repositories-with-ai', {
+          v1: repositories.length,
+          actionText,
+        });
   const confirmationMessage = `${baseConfirmationMessage}\n\n${tRepo('useRepositoryAnalysisJob.foreground-execution-warning')}`;
 
   const confirmed = await confirm(
@@ -576,7 +601,10 @@ async function runRepositoryJob(params: RunRepositoryJobParams): Promise<boolean
 
   if (snapshot.repositories.isRunning) return false;
 
-  const optimizer = createRepositoryOptimizer(activeConfig.concurrency, activeConfig.requestsPerMinute);
+  const optimizer = createRepositoryOptimizer(
+    activeConfig.concurrency,
+    activeConfig.requestsPerMinute,
+  );
   const runtime = runtimes.repositories;
   runtime.optimizer = optimizer;
   runtime.stopRequested = false;
@@ -602,7 +630,9 @@ async function runRepositoryJob(params: RunRepositoryJobParams): Promise<boolean
   try {
     const githubApi = createGitHubApiService(githubToken);
     const aiService = new AIService(activeConfig, language);
-    const categoryNames = allCategories.filter((category) => category.id !== 'all').map((category) => category.name);
+    const categoryNames = allCategories
+      .filter((category) => category.id !== 'all')
+      .map((category) => category.name);
     const aiCategoryHints = buildCategoryHints(allCategories);
 
     const onResult = (result: AnalysisResult) => {
@@ -615,23 +645,27 @@ async function runRepositoryJob(params: RunRepositoryJobParams): Promise<boolean
           allCategories,
         );
         const wasCategoryLocked = !!result.repo.category_locked;
-        updateRepository(applyAnalysisSuccess(result.repo, {
-          summary: result.summary,
-          tags: result.tags,
-          platforms: result.platforms,
-          category: resolvedCategory,
-          categoryLocked: wasCategoryLocked,
-          analyzedAt: new Date().toISOString(),
-        }));
+        updateRepository(
+          applyAnalysisSuccess(result.repo, {
+            summary: result.summary,
+            tags: result.tags,
+            platforms: result.platforms,
+            category: resolvedCategory,
+            categoryLocked: wasCategoryLocked,
+            analyzedAt: new Date().toISOString(),
+          }),
+        );
         successCount += 1;
         runtime.unsyncedCompletedCount += 1;
         return;
       }
 
-      updateRepository(applyAnalysisFailure(result.repo, {
-        analyzedAt: new Date().toISOString(),
-        error: result.error?.message || undefined,
-      }));
+      updateRepository(
+        applyAnalysisFailure(result.repo, {
+          analyzedAt: new Date().toISOString(),
+          error: result.error?.message || undefined,
+        }),
+      );
       failedCount += 1;
       runtime.unsyncedCompletedCount += 1;
     };
@@ -649,7 +683,9 @@ async function runRepositoryJob(params: RunRepositoryJobParams): Promise<boolean
           ...prev,
           progress: { current, total },
         }));
-        console.log(`AI Analysis Progress: ${current}/${total}, Concurrency: ${currentConcurrency}`);
+        console.log(
+          `AI Analysis Progress: ${current}/${total}, Concurrency: ${currentConcurrency}`,
+        );
       },
       onResult,
       (repo) => {
@@ -723,7 +759,9 @@ async function runRepositoryJob(params: RunRepositoryJobParams): Promise<boolean
       runtime.unsyncedCompletedCount = 0;
       setLoading(false);
       setAnalysisProgress({ current: 0, total: 0 });
-      updateJobSnapshot('repositories', () => createIdleJobSnapshot('repositories', 'repositories'));
+      updateJobSnapshot('repositories', () =>
+        createIdleJobSnapshot('repositories', 'repositories'),
+      );
     }
   }
 }
@@ -815,10 +853,17 @@ async function runDiscoveryJob(params: RunDiscoveryJobParams): Promise<void> {
         }));
       },
       (result) => {
-        if (optimizer.isAborted() || runtime.optimizer !== optimizer || runtime.silentAbort || !result.repo) return;
+        if (
+          optimizer.isAborted() ||
+          runtime.optimizer !== optimizer ||
+          runtime.silentAbort ||
+          !result.repo
+        )
+          return;
         const analyzedAt = new Date().toISOString();
-        const discoveryCachePolicy = useAppStore.getState().aiCacheSettings?.discoveryAnalysis
-          ?? DEFAULT_AI_CACHE_SETTINGS.discoveryAnalysis;
+        const discoveryCachePolicy =
+          useAppStore.getState().aiCacheSettings?.discoveryAnalysis ??
+          DEFAULT_AI_CACHE_SETTINGS.discoveryAnalysis;
         if (result.success) {
           const updatedRepo: DiscoveryRepo = {
             ...result.repo,
@@ -828,7 +873,11 @@ async function runDiscoveryJob(params: RunDiscoveryJobParams): Promise<void> {
             ai_summary: result.summary,
             ai_tags: result.tags,
             ai_platforms: result.platforms,
-            custom_category: resolveCategoryAssignment({ ...result.repo, ai_summary: result.summary }, result.tags || [], categories),
+            custom_category: resolveCategoryAssignment(
+              { ...result.repo, ai_summary: result.summary },
+              result.tags || [],
+              categories,
+            ),
             category_locked: !!result.repo.category_locked,
             analyzed_at: analyzedAt,
             analysis_failed: false,
@@ -879,7 +928,9 @@ async function runDiscoveryJob(params: RunDiscoveryJobParams): Promise<void> {
     const failCount = results.length - successCount;
     toast(
       tDiscovery(
-        failCount > 0 ? 'useDiscoveryActions.ai-analysis-complete-with-failures' : 'useDiscoveryActions.ai-analysis-complete',
+        failCount > 0
+          ? 'useDiscoveryActions.ai-analysis-complete-with-failures'
+          : 'useDiscoveryActions.ai-analysis-complete',
         { successCount, failCount },
       ),
       successCount === 0 ? 'error' : failCount > 0 ? 'info' : 'success',
@@ -887,7 +938,10 @@ async function runDiscoveryJob(params: RunDiscoveryJobParams): Promise<void> {
   } catch (error) {
     if (optimizer.isAborted() || runtime.optimizer !== optimizer || runtime.silentAbort) return;
     console.error('AI analysis error:', error);
-    toast(tDiscovery('useDiscoveryActions.ai-analysis-failed-please-check-your-ai-configur'), 'error');
+    toast(
+      tDiscovery('useDiscoveryActions.ai-analysis-failed-please-check-your-ai-configur'),
+      'error',
+    );
   } finally {
     if (runtime.optimizer === optimizer) {
       runtime.optimizer = null;
@@ -944,7 +998,10 @@ async function runGistsJob(params: RunGistsJobParams): Promise<boolean> {
   if (!confirmed) return false;
   if (snapshot.gists.isRunning) return false;
 
-  const optimizer = new GistBatchOptimizer(activeConfig.concurrency, activeConfig.requestsPerMinute);
+  const optimizer = new GistBatchOptimizer(
+    activeConfig.concurrency,
+    activeConfig.requestsPerMinute,
+  );
   const runtime = runtimes.gists;
   runtime.optimizer = optimizer;
   runtime.stopRequested = false;

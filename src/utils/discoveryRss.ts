@@ -6,15 +6,44 @@
 
 /** GitHub 站内非仓库功能区（这些首段是 GitHub 保留路径，不可能是用户名）。 */
 const NON_REPO_SEGMENTS = new Set([
-  'topics', 'trending', 'features', 'marketplace', 'collections', 'explore',
-  'sponsors', 'orgs', 'apps', 'search', 'settings', 'notifications', 'login',
-  'join', 'pricing', 'security', 'events', 'about', 'contact', 'docs', 'site',
-  'new', 'import', 'gist', 'gists', 'labs', 'customer-stories', 'readme',
-  'maintainer', 'sponsored', 'enterprise', 'team', 'pricing',
+  'topics',
+  'trending',
+  'features',
+  'marketplace',
+  'collections',
+  'explore',
+  'sponsors',
+  'orgs',
+  'apps',
+  'search',
+  'settings',
+  'notifications',
+  'login',
+  'join',
+  'pricing',
+  'security',
+  'events',
+  'about',
+  'contact',
+  'docs',
+  'site',
+  'new',
+  'import',
+  'gist',
+  'gists',
+  'labs',
+  'customer-stories',
+  'readme',
+  'maintainer',
+  'sponsored',
+  'enterprise',
+  'team',
+  'pricing',
 ]);
 
 /** 末段不允许以点结尾，避免从正文句子里截出 "repo." 这样的尾部句号。 */
-const GITHUB_REPO_LINK = /https?:\/\/github\.com\/([A-Za-z0-9_.-]*[A-Za-z0-9_-])\/([A-Za-z0-9_.-]*[A-Za-z0-9_-])/gi;
+const GITHUB_REPO_LINK =
+  /https?:\/\/github\.com\/([A-Za-z0-9_.-]*[A-Za-z0-9_-])\/([A-Za-z0-9_.-]*[A-Za-z0-9_-])/gi;
 
 function isRssLike(text: string): boolean {
   if (/<html[\s>]/i.test(text)) return false;

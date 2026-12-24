@@ -7,7 +7,11 @@ import { useSafeWindowVirtualizer } from './useSafeWindowVirtualizer';
 const mockMeasure = vi.fn();
 interface CapturedOptions {
   enabled?: boolean;
-  measureElement?: (element: Element, entry: ResizeObserverEntry | undefined, instance: unknown) => number;
+  measureElement?: (
+    element: Element,
+    entry: ResizeObserverEntry | undefined,
+    instance: unknown,
+  ) => number;
 }
 
 const capturedOptionsHolder: { current: CapturedOptions | null } = { current: null };
@@ -73,7 +77,7 @@ describe('useSafeWindowVirtualizer keep-alive gating', () => {
     // Measure a positive height while active so it gets cached
     const rowEl = document.createElement('div');
     rowEl.setAttribute('data-index', '0');
-    rowEl.getBoundingClientRect = () => ({ height: 240 } as DOMRect);
+    rowEl.getBoundingClientRect = () => ({ height: 240 }) as DOMRect;
     expect(getCapturedOptions()?.measureElement?.(rowEl, undefined, mockInstance)).toBe(240);
 
     // Transition to hidden (display: none -> 0px height)
@@ -81,7 +85,7 @@ describe('useSafeWindowVirtualizer keep-alive gating', () => {
     rerender();
     expect(getCapturedOptions()?.enabled).toBe(false);
 
-    rowEl.getBoundingClientRect = () => ({ height: 0 } as DOMRect);
+    rowEl.getBoundingClientRect = () => ({ height: 0 }) as DOMRect;
     // Cached positive height (240) is preserved instead of 0
     expect(getCapturedOptions()?.measureElement?.(rowEl, undefined, mockInstance)).toBe(240);
 

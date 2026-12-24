@@ -1,4 +1,3 @@
-
 import { TranslateFn } from '../../i18n/useT';
 import { resolvePromptTemplateLang } from '../../i18n/aiLanguage';
 import { i18n } from '../../i18n';
@@ -9,7 +8,20 @@ import { Button } from '../ui/button';
 import { Checkbox } from '../ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
-import { Bot, Trash2, Save, X, Plug, RefreshCw, MessageSquare, Eye, EyeOff, CircleAlert, Languages, Database } from 'lucide-react';
+import {
+  Bot,
+  Trash2,
+  Save,
+  X,
+  Plug,
+  RefreshCw,
+  MessageSquare,
+  Eye,
+  EyeOff,
+  CircleAlert,
+  Languages,
+  Database,
+} from 'lucide-react';
 import {
   AIConfig,
   AIApiType,
@@ -152,21 +164,23 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
     updateAIConfig,
     deleteAIConfig,
     setActiveAIConfig,
-  } = useAppStore(useShallow((state) => ({
-    aiConfigs: state.aiConfigs,
-    activeAIConfig: state.activeAIConfig,
-    language: state.language,
-    translationEngine: state.translationEngine,
-    autoTranslateRepoDescription: state.autoTranslateRepoDescription,
-    repositoryChatSettings: state.repositoryChatSettings,
-    setTranslationEngine: state.setTranslationEngine,
-    setAutoTranslateRepoDescription: state.setAutoTranslateRepoDescription,
-    setRepositoryChatSettings: state.setRepositoryChatSettings,
-    addAIConfig: state.addAIConfig,
-    updateAIConfig: state.updateAIConfig,
-    deleteAIConfig: state.deleteAIConfig,
-    setActiveAIConfig: state.setActiveAIConfig,
-  })));
+  } = useAppStore(
+    useShallow((state) => ({
+      aiConfigs: state.aiConfigs,
+      activeAIConfig: state.activeAIConfig,
+      language: state.language,
+      translationEngine: state.translationEngine,
+      autoTranslateRepoDescription: state.autoTranslateRepoDescription,
+      repositoryChatSettings: state.repositoryChatSettings,
+      setTranslationEngine: state.setTranslationEngine,
+      setAutoTranslateRepoDescription: state.setAutoTranslateRepoDescription,
+      setRepositoryChatSettings: state.setRepositoryChatSettings,
+      addAIConfig: state.addAIConfig,
+      updateAIConfig: state.updateAIConfig,
+      deleteAIConfig: state.deleteAIConfig,
+      setActiveAIConfig: state.setActiveAIConfig,
+    })),
+  );
 
   const { toast, confirm } = useDialog();
   const tChat = i18n.getFixedT(language, 'chat');
@@ -220,7 +234,10 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showCustomPrompt, setShowCustomPrompt] = useState(false);
   const [showDefaultPrompt, setShowDefaultPrompt] = useState(false);
-  const [notification, setNotification] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
+  const [notification, setNotification] = useState<{
+    type: 'success' | 'error' | 'info';
+    message: string;
+  } | null>(null);
   const notificationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -252,12 +269,12 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
       const prevDefault = DEFAULT_API_ENDPOINTS[prevApiTypeRef.current];
       if (nextDefault) {
         if (form.baseUrl === '' || form.baseUrl === prevDefault) {
-          setForm(prev => ({ ...prev, baseUrl: nextDefault }));
+          setForm((prev) => ({ ...prev, baseUrl: nextDefault }));
           clearFieldError('baseUrl');
         }
       } else if (form.baseUrl === prevDefault) {
         // Clear baseUrl when switching to a type with no default (e.g., openai-compatible)
-        setForm(prev => ({ ...prev, baseUrl: '' }));
+        setForm((prev) => ({ ...prev, baseUrl: '' }));
       }
       prevApiTypeRef.current = form.apiType;
     }
@@ -269,7 +286,7 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
     if (form.apiType === 'mimo' && form.mimoPlan !== prevMimoPlanRef.current) {
       const prevEndpoint = MIMO_PLAN_ENDPOINTS[prevMimoPlanRef.current];
       if (form.baseUrl === '' || form.baseUrl === prevEndpoint) {
-        setForm(prev => ({ ...prev, baseUrl: MIMO_PLAN_ENDPOINTS[form.mimoPlan] }));
+        setForm((prev) => ({ ...prev, baseUrl: MIMO_PLAN_ENDPOINTS[form.mimoPlan] }));
         clearFieldError('baseUrl');
       }
       prevMimoPlanRef.current = form.mimoPlan;
@@ -289,7 +306,10 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
     prevMimoPlanRef.current = 'api';
   };
 
-  const { recordOpener, markClosing, handleCloseAutoFocus } = useModalOpenerFocus(showForm, resetForm);
+  const { recordOpener, markClosing, handleCloseAutoFocus } = useModalOpenerFocus(
+    showForm,
+    resetForm,
+  );
 
   const handleSave = () => {
     const fieldErrors: Partial<Record<AIValidationField, string>> = {};
@@ -304,7 +324,7 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
     }
 
     if (editingId) {
-      const existingConfig = aiConfigs.find(c => c.id === editingId);
+      const existingConfig = aiConfigs.find((c) => c.id === editingId);
       if (existingConfig) {
         const updates: Partial<AIConfig> = {
           name: form.name,
@@ -317,7 +337,8 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
           concurrency: form.concurrency,
           reasoningEffort: form.reasoningEffort || undefined,
           mimoPlan: form.apiType === 'mimo' ? form.mimoPlan : undefined,
-          supportsToolCalls: form.supportsToolCalls && isToolCallCapable(form.apiType) ? true : undefined,
+          supportsToolCalls:
+            form.supportsToolCalls && isToolCallCapable(form.apiType) ? true : undefined,
           isActive: existingConfig.isActive,
         };
         updateAIConfig(editingId, updates);
@@ -336,7 +357,8 @@ export const AIConfigPanel: React.FC<AIConfigPanelProps> = ({ t }) => {
         concurrency: form.concurrency,
         reasoningEffort: form.reasoningEffort || undefined,
         mimoPlan: form.apiType === 'mimo' ? form.mimoPlan : undefined,
-        supportsToolCalls: form.supportsToolCalls && isToolCallCapable(form.apiType) ? true : undefined,
+        supportsToolCalls:
+          form.supportsToolCalls && isToolCallCapable(form.apiType) ? true : undefined,
       };
       addAIConfig(config);
       if (!activeAIConfig) setActiveAIConfig(config.id);
@@ -508,35 +530,37 @@ Repository information:
     return form.customPrompt === defaultPrompt;
   }, [form.customPrompt, defaultPrompt]);
 
-  const handleUseCustomPromptChange = useCallback((checked: boolean) => {
-    setForm(prev => {
-      const newCustomPrompt = checked && prev.customPrompt.trim() === '' 
-        ? defaultPrompt 
-        : prev.customPrompt;
-      return { 
-        ...prev, 
-        useCustomPrompt: checked,
-        customPrompt: newCustomPrompt
-      };
-    });
-    
-    if (checked) {
-      setShowCustomPrompt(true);
-      setShowDefaultPrompt(false);
-      if (form.customPrompt.trim() === '') {
-        showNotification('info', t('aIConfigPanel.default-prompt-auto-filled-you-can-modify-it'));
+  const handleUseCustomPromptChange = useCallback(
+    (checked: boolean) => {
+      setForm((prev) => {
+        const newCustomPrompt =
+          checked && prev.customPrompt.trim() === '' ? defaultPrompt : prev.customPrompt;
+        return {
+          ...prev,
+          useCustomPrompt: checked,
+          customPrompt: newCustomPrompt,
+        };
+      });
+
+      if (checked) {
+        setShowCustomPrompt(true);
+        setShowDefaultPrompt(false);
+        if (form.customPrompt.trim() === '') {
+          showNotification('info', t('aIConfigPanel.default-prompt-auto-filled-you-can-modify-it'));
+        }
+      } else {
+        setShowCustomPrompt(false);
       }
-    } else {
-      setShowCustomPrompt(false);
-    }
-  }, [defaultPrompt, form.customPrompt, showNotification, t]);
+    },
+    [defaultPrompt, form.customPrompt, showNotification, t],
+  );
 
   const handleToggleDefaultPrompt = useCallback(() => {
     if (showCustomPrompt) {
       showNotification('info', t('aIConfigPanel.please-close-the-custom-prompt-editor-first'));
       return;
     }
-    setShowDefaultPrompt(prev => !prev);
+    setShowDefaultPrompt((prev) => !prev);
   }, [showCustomPrompt, showNotification, t]);
 
   const handleRestoreDefaultPrompt = useCallback(async () => {
@@ -549,14 +573,21 @@ Repository information:
       const confirmed = await confirm(
         t('aIConfigPanel.restore-default-prompt'),
         t('aIConfigPanel.this-will-overwrite-your-current-changes'),
-        { type: 'warning' }
+        { type: 'warning' },
       );
       if (!confirmed) return;
     }
 
-    setForm(prev => ({ ...prev, customPrompt: defaultPrompt }));
+    setForm((prev) => ({ ...prev, customPrompt: defaultPrompt }));
     showNotification('success', t('aIConfigPanel.default-prompt-restored'));
-  }, [defaultPrompt, isCustomPromptModified, isCustomPromptSameAsDefault, showNotification, t, confirm]);
+  }, [
+    defaultPrompt,
+    isCustomPromptModified,
+    isCustomPromptSameAsDefault,
+    showNotification,
+    t,
+    confirm,
+  ]);
 
   return (
     <SettingsPageStack>
@@ -565,7 +596,11 @@ Repository information:
         onClose={handleClose}
         hasUnsavedChanges={hasUnsavedChanges}
         onCloseAutoFocus={handleCloseAutoFocus}
-        title={editingId ? t('aIConfigPanel.edit-ai-configuration') : t('aIConfigPanel.add-ai-configuration')}
+        title={
+          editingId
+            ? t('aIConfigPanel.edit-ai-configuration')
+            : t('aIConfigPanel.add-ai-configuration')
+        }
         maxWidth="max-w-3xl"
         scrollable
         footer={({ requestClose }) => (
@@ -574,7 +609,13 @@ Repository information:
               <X className="size-4" />
               <span>{t('aIConfigPanel.cancel')}</span>
             </Button>
-            <Button type="button" variant="outline" size="md" onClick={handleTestForm} disabled={testingForm}>
+            <Button
+              type="button"
+              variant="outline"
+              size="md"
+              onClick={handleTestForm}
+              disabled={testingForm}
+            >
               {testingForm ? (
                 <RefreshCw className="size-4 animate-spin" />
               ) : (
@@ -611,13 +652,16 @@ Repository information:
             )}
           </FormField>
 
-          <FormField
-            labelId="ai-api-type-label"
-            label={t('aIConfigPanel.api-format')}
-            required
-          >
-            <Select value={form.apiType} onValueChange={(value) => setForm((prev) => ({ ...prev, apiType: value as AIApiType }))}>
-              <SelectTrigger aria-labelledby="ai-api-type-label" className="w-full"><SelectValue /></SelectTrigger>
+          <FormField labelId="ai-api-type-label" label={t('aIConfigPanel.api-format')} required>
+            <Select
+              value={form.apiType}
+              onValueChange={(value) =>
+                setForm((prev) => ({ ...prev, apiType: value as AIApiType }))
+              }
+            >
+              <SelectTrigger aria-labelledby="ai-api-type-label" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
                 <SelectItem value="openai">OpenAI (Chat Completions)</SelectItem>
                 <SelectItem value="openai-responses">OpenAI (Responses)</SelectItem>
@@ -625,7 +669,9 @@ Repository information:
                 <SelectItem value="gemini">Gemini</SelectItem>
                 <SelectItem value="deepseek">DeepSeek</SelectItem>
                 <SelectItem value="mimo">Xiaomi MiMo</SelectItem>
-                <SelectItem value="openai-compatible">OpenAI Compatible (Custom Endpoint)</SelectItem>
+                <SelectItem value="openai-compatible">
+                  OpenAI Compatible (Custom Endpoint)
+                </SelectItem>
               </SelectContent>
             </Select>
           </FormField>
@@ -641,11 +687,20 @@ Repository information:
                   : t('aIConfigPanel.api-key-starts-with-tp-endpoint-token-plan-cn-xi')
               }
             >
-              <Select value={form.mimoPlan} onValueChange={(value) => setForm((prev) => ({ ...prev, mimoPlan: value as MiMoPlan }))}>
-                <SelectTrigger aria-labelledby="ai-mimo-plan-label" className="w-full"><SelectValue /></SelectTrigger>
+              <Select
+                value={form.mimoPlan}
+                onValueChange={(value) =>
+                  setForm((prev) => ({ ...prev, mimoPlan: value as MiMoPlan }))
+                }
+              >
+                <SelectTrigger aria-labelledby="ai-mimo-plan-label" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="api">{t('aIConfigPanel.api-pay-as-you-go')}</SelectItem>
-                  <SelectItem value="token-plan">{t('aIConfigPanel.token-plan-subscription')}</SelectItem>
+                  <SelectItem value="token-plan">
+                    {t('aIConfigPanel.token-plan-subscription')}
+                  </SelectItem>
                 </SelectContent>
               </Select>
             </FormField>
@@ -726,7 +781,10 @@ Repository information:
           </FormField>
 
           <div>
-            <label id="ai-concurrency-label" className="mb-1.5 block text-label font-medium text-foreground">
+            <label
+              id="ai-concurrency-label"
+              className="mb-1.5 block text-label font-medium text-foreground"
+            >
               {t('aIConfigPanel.concurrency')}
             </label>
             <SliderInput
@@ -743,11 +801,24 @@ Repository information:
           </div>
 
           <div>
-            <label id="ai-reasoning-effort-label" className="mb-1.5 block text-label font-medium text-foreground">
+            <label
+              id="ai-reasoning-effort-label"
+              className="mb-1.5 block text-label font-medium text-foreground"
+            >
               {t('aIConfigPanel.reasoning-effort')}
             </label>
-            <Select value={form.reasoningEffort || 'default'} onValueChange={(value) => setForm((prev) => ({ ...prev, reasoningEffort: value === 'default' ? '' : value as AIReasoningEffort }))}>
-              <SelectTrigger aria-labelledby="ai-reasoning-effort-label" className="w-full"><SelectValue /></SelectTrigger>
+            <Select
+              value={form.reasoningEffort || 'default'}
+              onValueChange={(value) =>
+                setForm((prev) => ({
+                  ...prev,
+                  reasoningEffort: value === 'default' ? '' : (value as AIReasoningEffort),
+                }))
+              }
+            >
+              <SelectTrigger aria-labelledby="ai-reasoning-effort-label" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
                 <SelectItem value="default">{t('aIConfigPanel.default-do-not-send')}</SelectItem>
                 <SelectItem value="none">{t('aIConfigPanel.none-no-reasoning')}</SelectItem>
@@ -764,10 +835,22 @@ Repository information:
 
           {isToolCallCapable(form.apiType) && (
             <div className="md:col-span-2">
-              <label htmlFor="ai-config-supports-tool-calls" className="flex cursor-pointer items-start gap-2.5 text-label text-foreground">
-                <Checkbox id="ai-config-supports-tool-calls" checked={form.supportsToolCalls} onCheckedChange={(checked) => setForm((prev) => ({ ...prev, supportsToolCalls: checked === true }))} className="mt-0.5" />
+              <label
+                htmlFor="ai-config-supports-tool-calls"
+                className="flex cursor-pointer items-start gap-2.5 text-label text-foreground"
+              >
+                <Checkbox
+                  id="ai-config-supports-tool-calls"
+                  checked={form.supportsToolCalls}
+                  onCheckedChange={(checked) =>
+                    setForm((prev) => ({ ...prev, supportsToolCalls: checked === true }))
+                  }
+                  className="mt-0.5"
+                />
                 <span>
-                  <span className="font-medium">{t('aIConfigPanel.supports-tool-calling-function-calling')}</span>
+                  <span className="font-medium">
+                    {t('aIConfigPanel.supports-tool-calling-function-calling')}
+                  </span>
                   <span className="mt-0.5 block text-label-sm text-secondary">
                     {t('aIConfigPanel.lets-repository-chat-use-the-experimental-tool-l')}
                   </span>
@@ -781,7 +864,13 @@ Repository information:
           {notification && (
             <SettingsNotice
               role={notification.type === 'error' ? 'alert' : 'status'}
-              tone={notification.type === 'success' ? 'success' : notification.type === 'error' ? 'destructive' : 'neutral'}
+              tone={
+                notification.type === 'success'
+                  ? 'success'
+                  : notification.type === 'error'
+                    ? 'destructive'
+                    : 'neutral'
+              }
               icon={notification.type === 'error' ? <CircleAlert /> : undefined}
             >
               {notification.message}
@@ -814,7 +903,11 @@ Repository information:
                 className="text-secondary"
               >
                 {showDefaultPrompt ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-                <span>{showDefaultPrompt ? t('aIConfigPanel.hide-default-prompt') : t('aIConfigPanel.view-default-prompt')}</span>
+                <span>
+                  {showDefaultPrompt
+                    ? t('aIConfigPanel.hide-default-prompt')
+                    : t('aIConfigPanel.view-default-prompt')}
+                </span>
               </Button>
             </div>
             {form.useCustomPrompt && (
@@ -844,17 +937,16 @@ Repository information:
           {showCustomPrompt && (
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label htmlFor="ai-custom-prompt" className="block text-label-sm font-medium text-secondary">
+                <label
+                  htmlFor="ai-custom-prompt"
+                  className="block text-label-sm font-medium text-secondary"
+                >
                   {t('aIConfigPanel.custom-prompt')}
                   {isCustomPromptModified && (
-                    <span className="ml-1.5 text-tertiary">
-                      ({t('aIConfigPanel.modified')})
-                    </span>
+                    <span className="ml-1.5 text-tertiary">({t('aIConfigPanel.modified')})</span>
                   )}
                   {isCustomPromptSameAsDefault && (
-                    <span className="ml-1.5 text-tertiary">
-                      ({t('aIConfigPanel.default')})
-                    </span>
+                    <span className="ml-1.5 text-tertiary">({t('aIConfigPanel.default')})</span>
                   )}
                 </label>
                 <span className="text-label-sm text-tertiary tabular-nums">
@@ -894,7 +986,8 @@ Repository information:
               )}
             </h4>
             <p className="mt-px truncate text-label-sm text-secondary">
-              {(config.apiType || 'openai').toUpperCase()} • {config.baseUrl} • {config.model} • {t('aIConfigPanel.concurrency')}: {config.concurrency || 1}
+              {(config.apiType || 'openai').toUpperCase()} • {config.baseUrl} • {config.model} •{' '}
+              {t('aIConfigPanel.concurrency')}: {config.concurrency || 1}
               {config.reasoningEffort ? ` • reasoning: ${config.reasoningEffort}` : ''}
             </p>
             {(config.apiKeyStatus === 'decrypt_failed' || config.apiKeyStatus === 'empty') && (
@@ -933,7 +1026,8 @@ Repository information:
           );
           if (confirmed) {
             if (config.id) {
-              if (repositoryChatSettings.chatConfigId === config.id) setRepositoryChatSettings({ chatConfigId: null });
+              if (repositoryChatSettings.chatConfigId === config.id)
+                setRepositoryChatSettings({ chatConfigId: null });
               deleteAIConfig(config.id);
             } else {
               toast(t('aIConfigPanel.delete-failed-invalid-config-id'), 'error');
@@ -948,34 +1042,54 @@ Repository information:
         description={t('aIConfigPanel.reads-pinned-source-on-demand-and-keeps-local-co')}
       >
         <SettingsCard>
-          <SettingsRow
-            icon={<MessageSquare />}
-            title={t('aIConfigPanel.enable-repository-chat')}
-          >
+          <SettingsRow icon={<MessageSquare />} title={t('aIConfigPanel.enable-repository-chat')}>
             <Checkbox
               id="repository-chat-enabled"
               aria-label={t('aIConfigPanel.enable-repository-chat')}
               checked={repositoryChatSettings.enabled}
-              onCheckedChange={(checked) => setRepositoryChatSettings({ enabled: checked === true })}
+              onCheckedChange={(checked) =>
+                setRepositoryChatSettings({ enabled: checked === true })
+              }
             />
           </SettingsRow>
           <SettingsDivider />
           <div className="grid gap-4 px-3.5 py-3.5 md:grid-cols-2">
             <div>
-              <label id="repository-chat-model-label" className="mb-1.5 block text-label font-medium text-foreground">
+              <label
+                id="repository-chat-model-label"
+                className="mb-1.5 block text-label font-medium text-foreground"
+              >
                 {t('aIConfigPanel.chat-model')}
               </label>
-              <Select value={repositoryChatSettings.chatConfigId ?? '__active__'} onValueChange={(value) => setRepositoryChatSettings({ chatConfigId: value === '__active__' ? null : value })}>
-                <SelectTrigger aria-labelledby="repository-chat-model-label" className="w-full"><SelectValue /></SelectTrigger>
+              <Select
+                value={repositoryChatSettings.chatConfigId ?? '__active__'}
+                onValueChange={(value) =>
+                  setRepositoryChatSettings({ chatConfigId: value === '__active__' ? null : value })
+                }
+              >
+                <SelectTrigger aria-labelledby="repository-chat-model-label" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="__active__">{t('aIConfigPanel.use-active-ai-configuration')}</SelectItem>
-                  {aiConfigs.map((config) => <SelectItem key={config.id} value={config.id}>{config.name} · {config.model}</SelectItem>)}
+                  <SelectItem value="__active__">
+                    {t('aIConfigPanel.use-active-ai-configuration')}
+                  </SelectItem>
+                  {aiConfigs.map((config) => (
+                    <SelectItem key={config.id} value={config.id}>
+                      {config.name} · {config.model}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
-              <p className="mt-1.5 text-label-sm text-secondary">{t('aIConfigPanel.only-the-configuration-id-is-saved-no-api-key-ba')}</p>
+              <p className="mt-1.5 text-label-sm text-secondary">
+                {t('aIConfigPanel.only-the-configuration-id-is-saved-no-api-key-ba')}
+              </p>
             </div>
             <div>
-              <label htmlFor="repository-chat-retention-days" className="mb-1.5 block text-label font-medium text-foreground">
+              <label
+                htmlFor="repository-chat-retention-days"
+                className="mb-1.5 block text-label font-medium text-foreground"
+              >
                 {t('aIConfigPanel.retain-local-conversations-days')}
               </label>
               <Input
@@ -986,25 +1100,50 @@ Repository information:
                 value={repositoryChatSettings.retainSessionDays}
                 onChange={(event) => {
                   const parsed = Number(event.target.value);
-                  setRepositoryChatSettings({ retainSessionDays: Number.isFinite(parsed) ? Math.min(365, Math.max(1, parsed)) : 90 });
+                  setRepositoryChatSettings({
+                    retainSessionDays: Number.isFinite(parsed)
+                      ? Math.min(365, Math.max(1, parsed))
+                      : 90,
+                  });
                 }}
               />
-              <p className="mt-1.5 text-label-sm text-secondary">{t('aIConfigPanel.deleting-an-individual-conversation-always-takes')}</p>
+              <p className="mt-1.5 text-label-sm text-secondary">
+                {t('aIConfigPanel.deleting-an-individual-conversation-always-takes')}
+              </p>
             </div>
             <div>
-              <label id="repository-chat-task-depth-label" className="mb-1.5 block text-label font-medium text-foreground">
+              <label
+                id="repository-chat-task-depth-label"
+                className="mb-1.5 block text-label font-medium text-foreground"
+              >
                 {tChat('repositoryChatSheet.task-depth')}
               </label>
-              <Select value={repositoryChatSettings.taskDepth} onValueChange={(value) => setRepositoryChatSettings({ taskDepth: value as RepositoryChatTaskDepth })}>
-                <SelectTrigger aria-labelledby="repository-chat-task-depth-label" className="w-full"><SelectValue /></SelectTrigger>
+              <Select
+                value={repositoryChatSettings.taskDepth}
+                onValueChange={(value) =>
+                  setRepositoryChatSettings({ taskDepth: value as RepositoryChatTaskDepth })
+                }
+              >
+                <SelectTrigger
+                  aria-labelledby="repository-chat-task-depth-label"
+                  className="w-full"
+                >
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="quick">{tChat('repositoryChatSheet.depth-quick')}</SelectItem>
-                  <SelectItem value="default">{tChat('repositoryChatSheet.depth-default')}</SelectItem>
+                  <SelectItem value="default">
+                    {tChat('repositoryChatSheet.depth-default')}
+                  </SelectItem>
                   <SelectItem value="deep">{tChat('repositoryChatSheet.depth-deep')}</SelectItem>
-                  <SelectItem value="unlimited">{tChat('repositoryChatSheet.depth-unlimited')}</SelectItem>
+                  <SelectItem value="unlimited">
+                    {tChat('repositoryChatSheet.depth-unlimited')}
+                  </SelectItem>
                 </SelectContent>
               </Select>
-              <p className="mt-1.5 text-label-sm text-secondary">{tChat('repositoryChatSheet.task-depth-controls-retrieval-rounds-and-read-sc')}</p>
+              <p className="mt-1.5 text-label-sm text-secondary">
+                {tChat('repositoryChatSheet.task-depth-controls-retrieval-rounds-and-read-sc')}
+              </p>
             </div>
           </div>
           <SettingsDivider />
@@ -1016,40 +1155,104 @@ Repository information:
               </span>
             </summary>
             <div className="mt-3.5 grid gap-4 md:grid-cols-2">
-              <label htmlFor="repository-chat-web-tools" className="flex cursor-pointer items-start gap-2.5 text-label text-foreground">
-                <Checkbox id="repository-chat-web-tools" checked={repositoryChatSettings.enableWebTools} onCheckedChange={(checked) => setRepositoryChatSettings({ enableWebTools: checked === true })} className="mt-0.5" />
+              <label
+                htmlFor="repository-chat-web-tools"
+                className="flex cursor-pointer items-start gap-2.5 text-label text-foreground"
+              >
+                <Checkbox
+                  id="repository-chat-web-tools"
+                  checked={repositoryChatSettings.enableWebTools}
+                  onCheckedChange={(checked) =>
+                    setRepositoryChatSettings({ enableWebTools: checked === true })
+                  }
+                  className="mt-0.5"
+                />
                 <span>
-                  <span className="font-medium">{t('aIConfigPanel.external-web-search-and-fetch')}</span>
-                  <span className="mt-0.5 block text-label-sm text-secondary">{t('aIConfigPanel.disabled-by-default-the-current-version-does-not')}</span>
+                  <span className="font-medium">
+                    {t('aIConfigPanel.external-web-search-and-fetch')}
+                  </span>
+                  <span className="mt-0.5 block text-label-sm text-secondary">
+                    {t('aIConfigPanel.disabled-by-default-the-current-version-does-not')}
+                  </span>
                 </span>
               </label>
-              <label htmlFor="repository-chat-agent-loop" className="flex cursor-pointer items-start gap-2.5 text-label text-foreground">
-                <Checkbox id="repository-chat-agent-loop" checked={repositoryChatSettings.enableAgentToolLoop} onCheckedChange={(checked) => setRepositoryChatSettings({ enableAgentToolLoop: checked === true })} className="mt-0.5" />
+              <label
+                htmlFor="repository-chat-agent-loop"
+                className="flex cursor-pointer items-start gap-2.5 text-label text-foreground"
+              >
+                <Checkbox
+                  id="repository-chat-agent-loop"
+                  checked={repositoryChatSettings.enableAgentToolLoop}
+                  onCheckedChange={(checked) =>
+                    setRepositoryChatSettings({ enableAgentToolLoop: checked === true })
+                  }
+                  className="mt-0.5"
+                />
                 <span>
-                  <span className="font-medium">{t('aIConfigPanel.tool-loop-mode-experimental')}</span>
-                  <span className="mt-0.5 block text-label-sm text-secondary">{t('aIConfigPanel.evidence-gathering-is-driven-by-native-function')}</span>
+                  <span className="font-medium">
+                    {t('aIConfigPanel.tool-loop-mode-experimental')}
+                  </span>
+                  <span className="mt-0.5 block text-label-sm text-secondary">
+                    {t('aIConfigPanel.evidence-gathering-is-driven-by-native-function')}
+                  </span>
                 </span>
               </label>
-              <label htmlFor="repository-chat-fast-path" className="flex cursor-pointer items-start gap-2.5 text-label text-foreground">
-                <Checkbox id="repository-chat-fast-path" checked={repositoryChatSettings.fastPath} onCheckedChange={(checked) => setRepositoryChatSettings({ fastPath: checked === true })} className="mt-0.5" />
+              <label
+                htmlFor="repository-chat-fast-path"
+                className="flex cursor-pointer items-start gap-2.5 text-label text-foreground"
+              >
+                <Checkbox
+                  id="repository-chat-fast-path"
+                  checked={repositoryChatSettings.fastPath}
+                  onCheckedChange={(checked) =>
+                    setRepositoryChatSettings({ fastPath: checked === true })
+                  }
+                  className="mt-0.5"
+                />
                 <span>
                   <span className="font-medium">{t('aIConfigPanel.readme-fast-path')}</span>
-                  <span className="mt-0.5 block text-label-sm text-secondary">{t('aIConfigPanel.for-simple-usage-overview-or-deployment-questions-ans')}</span>
+                  <span className="mt-0.5 block text-label-sm text-secondary">
+                    {t('aIConfigPanel.for-simple-usage-overview-or-deployment-questions-ans')}
+                  </span>
                 </span>
               </label>
               <div>
-                <label id="repository-chat-streaming-label" className="mb-1.5 block text-label font-medium text-foreground">{t('aIConfigPanel.streaming-answers')}</label>
-                <Select value={repositoryChatSettings.streamingMode} onValueChange={(value) => setRepositoryChatSettings({ streamingMode: value === 'off' ? 'off' : 'auto' })}>
-                  <SelectTrigger aria-labelledby="repository-chat-streaming-label" className="w-full"><SelectValue /></SelectTrigger>
+                <label
+                  id="repository-chat-streaming-label"
+                  className="mb-1.5 block text-label font-medium text-foreground"
+                >
+                  {t('aIConfigPanel.streaming-answers')}
+                </label>
+                <Select
+                  value={repositoryChatSettings.streamingMode}
+                  onValueChange={(value) =>
+                    setRepositoryChatSettings({ streamingMode: value === 'off' ? 'off' : 'auto' })
+                  }
+                >
+                  <SelectTrigger
+                    aria-labelledby="repository-chat-streaming-label"
+                    className="w-full"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="auto">{t('aIConfigPanel.auto-falls-back-to-full-response-when-unsupporte')}</SelectItem>
+                    <SelectItem value="auto">
+                      {t('aIConfigPanel.auto-falls-back-to-full-response-when-unsupporte')}
+                    </SelectItem>
                     <SelectItem value="off">{t('aIConfigPanel.off')}</SelectItem>
                   </SelectContent>
                 </Select>
-                <p className="mt-1.5 text-label-sm text-secondary">{t('aIConfigPanel.applies-to-the-final-answer-only-retrieval-still')}</p>
+                <p className="mt-1.5 text-label-sm text-secondary">
+                  {t('aIConfigPanel.applies-to-the-final-answer-only-retrieval-still')}
+                </p>
               </div>
               <div>
-                <label htmlFor="repository-chat-tool-limit" className="mb-1.5 block text-label font-medium text-foreground">{t('aIConfigPanel.maximum-tool-calls-per-turn')}</label>
+                <label
+                  htmlFor="repository-chat-tool-limit"
+                  className="mb-1.5 block text-label font-medium text-foreground"
+                >
+                  {t('aIConfigPanel.maximum-tool-calls-per-turn')}
+                </label>
                 <Input
                   id="repository-chat-tool-limit"
                   type="number"
@@ -1058,14 +1261,26 @@ Repository information:
                   value={repositoryChatSettings.agentBudget.maxToolCalls}
                   onChange={(event) => {
                     const parsed = Number(event.target.value);
-                    const maxToolCalls = Number.isFinite(parsed) ? Math.min(48, Math.max(1, Math.trunc(parsed))) : 20;
-                    setRepositoryChatSettings({ maxToolsPerTurn: maxToolCalls, agentBudget: { ...repositoryChatSettings.agentBudget, maxToolCalls } });
+                    const maxToolCalls = Number.isFinite(parsed)
+                      ? Math.min(48, Math.max(1, Math.trunc(parsed)))
+                      : 20;
+                    setRepositoryChatSettings({
+                      maxToolsPerTurn: maxToolCalls,
+                      agentBudget: { ...repositoryChatSettings.agentBudget, maxToolCalls },
+                    });
                   }}
                 />
-                <p className="mt-1.5 text-label-sm text-secondary">{t('aIConfigPanel.limits-all-read-only-tool-calls-to-prevent-unbou')}</p>
+                <p className="mt-1.5 text-label-sm text-secondary">
+                  {t('aIConfigPanel.limits-all-read-only-tool-calls-to-prevent-unbou')}
+                </p>
               </div>
               <div>
-                <label htmlFor="repository-chat-turn-limit" className="mb-1.5 block text-label font-medium text-foreground">{t('aIConfigPanel.maximum-evidence-rounds')}</label>
+                <label
+                  htmlFor="repository-chat-turn-limit"
+                  className="mb-1.5 block text-label font-medium text-foreground"
+                >
+                  {t('aIConfigPanel.maximum-evidence-rounds')}
+                </label>
                 <Input
                   id="repository-chat-turn-limit"
                   type="number"
@@ -1074,13 +1289,22 @@ Repository information:
                   value={repositoryChatSettings.agentBudget.maxTurns}
                   onChange={(event) => {
                     const parsed = Number(event.target.value);
-                    const maxTurns = Number.isFinite(parsed) ? Math.min(8, Math.max(1, Math.trunc(parsed))) : 4;
-                    setRepositoryChatSettings({ agentBudget: { ...repositoryChatSettings.agentBudget, maxTurns } });
+                    const maxTurns = Number.isFinite(parsed)
+                      ? Math.min(8, Math.max(1, Math.trunc(parsed)))
+                      : 4;
+                    setRepositoryChatSettings({
+                      agentBudget: { ...repositoryChatSettings.agentBudget, maxTurns },
+                    });
                   }}
                 />
               </div>
               <div>
-                <label htmlFor="repository-chat-no-progress-limit" className="mb-1.5 block text-label font-medium text-foreground">{t('aIConfigPanel.maximum-consecutive-no-progress-rounds')}</label>
+                <label
+                  htmlFor="repository-chat-no-progress-limit"
+                  className="mb-1.5 block text-label font-medium text-foreground"
+                >
+                  {t('aIConfigPanel.maximum-consecutive-no-progress-rounds')}
+                </label>
                 <Input
                   id="repository-chat-no-progress-limit"
                   type="number"
@@ -1089,14 +1313,25 @@ Repository information:
                   value={repositoryChatSettings.agentBudget.maxNoProgressRounds}
                   onChange={(event) => {
                     const parsed = Number(event.target.value);
-                    const maxNoProgressRounds = Number.isFinite(parsed) ? Math.min(4, Math.max(1, Math.trunc(parsed))) : 2;
-                    setRepositoryChatSettings({ agentBudget: { ...repositoryChatSettings.agentBudget, maxNoProgressRounds } });
+                    const maxNoProgressRounds = Number.isFinite(parsed)
+                      ? Math.min(4, Math.max(1, Math.trunc(parsed)))
+                      : 2;
+                    setRepositoryChatSettings({
+                      agentBudget: { ...repositoryChatSettings.agentBudget, maxNoProgressRounds },
+                    });
                   }}
                 />
-                <p className="mt-1.5 text-label-sm text-secondary">{t('aIConfigPanel.stops-repeated-retrieval-after-consecutive-round')}</p>
+                <p className="mt-1.5 text-label-sm text-secondary">
+                  {t('aIConfigPanel.stops-repeated-retrieval-after-consecutive-round')}
+                </p>
               </div>
               <div>
-                <label htmlFor="repository-chat-read-limit" className="mb-1.5 block text-label font-medium text-foreground">{t('aIConfigPanel.maximum-files-read')}</label>
+                <label
+                  htmlFor="repository-chat-read-limit"
+                  className="mb-1.5 block text-label font-medium text-foreground"
+                >
+                  {t('aIConfigPanel.maximum-files-read')}
+                </label>
                 <Input
                   id="repository-chat-read-limit"
                   type="number"
@@ -1105,13 +1340,29 @@ Repository information:
                   value={repositoryChatSettings.agentBudget.maxReadFiles}
                   onChange={(event) => {
                     const parsed = Number(event.target.value);
-                    const maxReadFiles = Number.isFinite(parsed) ? Math.min(16, Math.max(1, Math.trunc(parsed))) : 6;
-                    setRepositoryChatSettings({ agentBudget: { ...repositoryChatSettings.agentBudget, maxReadFiles, maxCodeReads: Math.min(repositoryChatSettings.agentBudget.maxCodeReads, maxReadFiles) } });
+                    const maxReadFiles = Number.isFinite(parsed)
+                      ? Math.min(16, Math.max(1, Math.trunc(parsed)))
+                      : 6;
+                    setRepositoryChatSettings({
+                      agentBudget: {
+                        ...repositoryChatSettings.agentBudget,
+                        maxReadFiles,
+                        maxCodeReads: Math.min(
+                          repositoryChatSettings.agentBudget.maxCodeReads,
+                          maxReadFiles,
+                        ),
+                      },
+                    });
                   }}
                 />
               </div>
               <div>
-                <label htmlFor="repository-chat-code-read-limit" className="mb-1.5 block text-label font-medium text-foreground">{t('aIConfigPanel.maximum-code-files-read')}</label>
+                <label
+                  htmlFor="repository-chat-code-read-limit"
+                  className="mb-1.5 block text-label font-medium text-foreground"
+                >
+                  {t('aIConfigPanel.maximum-code-files-read')}
+                </label>
                 <Input
                   id="repository-chat-code-read-limit"
                   type="number"
@@ -1120,14 +1371,28 @@ Repository information:
                   value={repositoryChatSettings.agentBudget.maxCodeReads}
                   onChange={(event) => {
                     const parsed = Number(event.target.value);
-                    const maxCodeReads = Number.isFinite(parsed) ? Math.min(repositoryChatSettings.agentBudget.maxReadFiles, Math.min(12, Math.max(0, Math.trunc(parsed)))) : 3;
-                    setRepositoryChatSettings({ agentBudget: { ...repositoryChatSettings.agentBudget, maxCodeReads } });
+                    const maxCodeReads = Number.isFinite(parsed)
+                      ? Math.min(
+                          repositoryChatSettings.agentBudget.maxReadFiles,
+                          Math.min(12, Math.max(0, Math.trunc(parsed))),
+                        )
+                      : 3;
+                    setRepositoryChatSettings({
+                      agentBudget: { ...repositoryChatSettings.agentBudget, maxCodeReads },
+                    });
                   }}
                 />
-                <p className="mt-1.5 text-label-sm text-secondary">{t('aIConfigPanel.code-is-read-only-when-documentation-evidence-is')}</p>
+                <p className="mt-1.5 text-label-sm text-secondary">
+                  {t('aIConfigPanel.code-is-read-only-when-documentation-evidence-is')}
+                </p>
               </div>
               <div>
-                <label htmlFor="repository-chat-duration-limit" className="mb-1.5 block text-label font-medium text-foreground">{t('aIConfigPanel.maximum-execution-time-seconds')}</label>
+                <label
+                  htmlFor="repository-chat-duration-limit"
+                  className="mb-1.5 block text-label font-medium text-foreground"
+                >
+                  {t('aIConfigPanel.maximum-execution-time-seconds')}
+                </label>
                 <Input
                   id="repository-chat-duration-limit"
                   type="number"
@@ -1136,8 +1401,13 @@ Repository information:
                   value={Math.round(repositoryChatSettings.agentBudget.maxDurationMs / 1000)}
                   onChange={(event) => {
                     const parsed = Number(event.target.value);
-                    const maxDurationMs = (Number.isFinite(parsed) ? Math.min(300, Math.max(15, Math.trunc(parsed))) : 90) * 1000;
-                    setRepositoryChatSettings({ agentBudget: { ...repositoryChatSettings.agentBudget, maxDurationMs } });
+                    const maxDurationMs =
+                      (Number.isFinite(parsed)
+                        ? Math.min(300, Math.max(15, Math.trunc(parsed)))
+                        : 90) * 1000;
+                    setRepositoryChatSettings({
+                      agentBudget: { ...repositoryChatSettings.agentBudget, maxDurationMs },
+                    });
                   }}
                 />
               </div>
@@ -1151,16 +1421,30 @@ Repository information:
           <div className="px-3.5 py-3">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div>
-                <label id="translation-engine-label" className="mb-1.5 flex items-center gap-2 text-label font-medium text-foreground">
+                <label
+                  id="translation-engine-label"
+                  className="mb-1.5 flex items-center gap-2 text-label font-medium text-foreground"
+                >
                   <Languages className="size-4 text-tertiary" aria-hidden="true" />
                   <span>{t('aIConfigPanel.engine-used-for-readme-document-translation')}</span>
                 </label>
-                <Select value={translationEngine} onValueChange={(value) => setTranslationEngine(value as TranslationEngine)}>
-                  <SelectTrigger aria-labelledby="translation-engine-label" className="w-full"><SelectValue /></SelectTrigger>
+                <Select
+                  value={translationEngine}
+                  onValueChange={(value) => setTranslationEngine(value as TranslationEngine)}
+                >
+                  <SelectTrigger aria-labelledby="translation-engine-label" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="microsoft">{t('aIConfigPanel.microsoft-translate-free')}</SelectItem>
-                    <SelectItem value="google">{t('aIConfigPanel.google-translate-free')}</SelectItem>
-                    <SelectItem value="ai">{t('aIConfigPanel.ai-translation-uses-the-active-ai-configuration')}</SelectItem>
+                    <SelectItem value="microsoft">
+                      {t('aIConfigPanel.microsoft-translate-free')}
+                    </SelectItem>
+                    <SelectItem value="google">
+                      {t('aIConfigPanel.google-translate-free')}
+                    </SelectItem>
+                    <SelectItem value="ai">
+                      {t('aIConfigPanel.ai-translation-uses-the-active-ai-configuration')}
+                    </SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -1175,11 +1459,11 @@ Repository information:
           </div>
           <SettingsDivider />
           <SettingsRow
-            title={(
+            title={
               <label htmlFor="auto-translate-repo-descriptions" className="cursor-pointer">
                 {t('aIConfigPanel.auto-translate-repo-descriptions')}
               </label>
-            )}
+            }
             description={t('aIConfigPanel.when-enabled-card-repository-description')}
           >
             <Checkbox
@@ -1202,11 +1486,11 @@ Repository information:
               {index > 0 && <SettingsDivider />}
               <SettingsRow
                 icon={<Database aria-hidden="true" />}
-                title={(
+                title={
                   <label htmlFor={block.checkboxId} className="cursor-pointer">
                     {block.title}
                   </label>
-                )}
+                }
                 description={block.description}
               >
                 <Checkbox
@@ -1257,11 +1541,10 @@ Repository information:
                     size="sm"
                     disabled={block.isClearing}
                     onClick={async () => {
-                      const confirmed = await confirm(
-                        block.confirmTitle,
-                        block.confirmDesc,
-                        { type: 'danger', confirmText: t('aIConfigPanel.clear-cache') },
-                      );
+                      const confirmed = await confirm(block.confirmTitle, block.confirmDesc, {
+                        type: 'danger',
+                        confirmText: t('aIConfigPanel.clear-cache'),
+                      });
                       if (!confirmed) return;
                       try {
                         await block.onClear();

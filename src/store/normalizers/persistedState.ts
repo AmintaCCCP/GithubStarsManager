@@ -1,4 +1,3 @@
-
 import type {
   Category,
   DiscoveryChannelId,
@@ -50,7 +49,7 @@ export const normalizePluginCustomIcons = (value: unknown): Record<string, strin
 
 export const normalizePersistedState = (
   persisted: PersistedAppState | undefined,
-  currentState: AppStoreState
+  currentState: AppStoreState,
 ): Partial<AppStoreState> => {
   const safePersisted = persisted ?? {};
   // 旧版持久化只有 theme/themePreset 单值；新契约是 themeMode +
@@ -82,30 +81,41 @@ export const normalizePersistedState = (
   void _legacyDiscoveryScrollPositions;
   void _legacySubscriptionIsLoading;
   void _legacySyncModeConfigured;
-  const resolvedLegacyTheme = legacyTheme === 'light' || legacyTheme === 'dark' ? legacyTheme : null;
+  const resolvedLegacyTheme =
+    legacyTheme === 'light' || legacyTheme === 'dark' ? legacyTheme : null;
   const themeMode: AppStoreState['themeMode'] =
-    safePersisted.themeMode === 'light' || safePersisted.themeMode === 'dark' || safePersisted.themeMode === 'system'
+    safePersisted.themeMode === 'light' ||
+    safePersisted.themeMode === 'dark' ||
+    safePersisted.themeMode === 'system'
       ? safePersisted.themeMode
       : (resolvedLegacyTheme ?? 'dark');
   const legacyPreset = resolveThemePresetId(legacyThemePreset);
   const themePresetLight = resolveThemePresetId(safePersisted.themePresetLight, legacyPreset);
   const themePresetDark = resolveThemePresetId(safePersisted.themePresetDark, legacyPreset);
   const persistedDiscoveryChannels = (safePersisted as Record<string, unknown>).discoveryChannels;
-  const normalizedDiscoveryChannels = [...defaultDiscoveryChannels.map((defaultChannel) => {
-    const persistedChannel = Array.isArray(persistedDiscoveryChannels)
-      ? persistedDiscoveryChannels.find((channel: unknown) =>
-          (channel as Record<string, unknown>)?.id === defaultChannel.id
-        ) as Record<string, unknown> | undefined
-      : undefined;
-    return {
-      ...defaultChannel,
-      enabled: persistedChannel?.enabled !== false,
-    };
-  }), ...normalizeExternalDiscoveryChannels(persistedDiscoveryChannels)];
+  const normalizedDiscoveryChannels = [
+    ...defaultDiscoveryChannels.map((defaultChannel) => {
+      const persistedChannel = Array.isArray(persistedDiscoveryChannels)
+        ? (persistedDiscoveryChannels.find(
+            (channel: unknown) => (channel as Record<string, unknown>)?.id === defaultChannel.id,
+          ) as Record<string, unknown> | undefined)
+        : undefined;
+      return {
+        ...defaultChannel,
+        enabled: persistedChannel?.enabled !== false,
+      };
+    }),
+    ...normalizeExternalDiscoveryChannels(persistedDiscoveryChannels),
+  ];
   // 抓取支持结论未落定（Web 启动探测中）时不做可见性决策，完整保留持久化的
   // 启用标志，避免误启用「趋势」并被后续持久化写入固化（桌面端恒定已落定）
   const scrapeSupportSettled = isScrapeSupportSettled();
-  if (scrapeSupportSettled && !normalizedDiscoveryChannels.some(channel => channel.enabled && isChannelScrapable(channel.id))) {
+  if (
+    scrapeSupportSettled &&
+    !normalizedDiscoveryChannels.some(
+      (channel) => channel.enabled && isChannelScrapable(channel.id),
+    )
+  ) {
     normalizedDiscoveryChannels[0] = { ...normalizedDiscoveryChannels[0], enabled: true };
   }
   const authMirror = readAuthMirror();
@@ -119,7 +129,7 @@ export const normalizePersistedState = (
       : (authMirror?.githubToken ?? null);
   const resolvedBackendApiSecret =
     typeof safePersisted.backendApiSecret === 'string'
-      ? (safePersisted.backendApiSecret || null)
+      ? safePersisted.backendApiSecret || null
       : (authMirror?.backendApiSecret ?? currentState.backendApiSecret ?? null);
 
   const repositories = Array.isArray(safePersisted.repositories) ? safePersisted.repositories : [];
@@ -139,33 +149,39 @@ export const normalizePersistedState = (
     const key = String(repoId);
     const publishedTime = new Date(release.published_at).getTime();
     const previous = latestReleaseTimeByRepoId.get(key);
-    latestReleaseTimeByRepoId.set(key, previous === undefined ? publishedTime : Math.max(previous, publishedTime));
+    latestReleaseTimeByRepoId.set(
+      key,
+      previous === undefined ? publishedTime : Math.max(previous, publishedTime),
+    );
   }
   const needsReleaseBackfill = repositories.some(
-    repo => latestReleaseTimeByRepoId.has(String(repo.id)) && !repo.has_fetched_releases,
+    (repo) => latestReleaseTimeByRepoId.has(String(repo.id)) && !repo.has_fetched_releases,
   );
   const migratedRepositories = needsReleaseBackfill
-    ? repositories.map(repo => {
-      if (repo.has_fetched_releases) {
-        return repo;
-      }
-      // Backfill last_release_fetch_time from the latest persisted release timestamp
-      const latestReleaseTime = latestReleaseTimeByRepoId.get(String(repo.id));
-      if (latestReleaseTime === undefined) {
-        return repo;
-      }
-      return {
-        ...repo,
-        has_fetched_releases: true,
-        last_release_fetch_time: repo.last_release_fetch_time || (latestReleaseTime ? new Date(latestReleaseTime).toISOString() : new Date().toISOString())
-      };
-    })
+    ? repositories.map((repo) => {
+        if (repo.has_fetched_releases) {
+          return repo;
+        }
+        // Backfill last_release_fetch_time from the latest persisted release timestamp
+        const latestReleaseTime = latestReleaseTimeByRepoId.get(String(repo.id));
+        if (latestReleaseTime === undefined) {
+          return repo;
+        }
+        return {
+          ...repo,
+          has_fetched_releases: true,
+          last_release_fetch_time:
+            repo.last_release_fetch_time ||
+            (latestReleaseTime
+              ? new Date(latestReleaseTime).toISOString()
+              : new Date().toISOString()),
+        };
+      })
     : repositories;
 
   // Default includePreRelease to true if not set (backward compatibility)
-  const includePreRelease = safePersisted.includePreRelease !== undefined
-    ? safePersisted.includePreRelease
-    : true;
+  const includePreRelease =
+    safePersisted.includePreRelease !== undefined ? safePersisted.includePreRelease : true;
 
   const normalizedAssetFilters = normalizeAssetFilters(safePersisted.assetFilters);
 
@@ -188,10 +204,14 @@ export const normalizePersistedState = (
     repositories: migratedRepositories,
     gists,
     starredGists,
-    gistSearchResults: Array.isArray(safePersisted.gistSearchResults) ? safePersisted.gistSearchResults : gists,
-    selectedGistCategory: safePersisted.selectedGistCategory === 'starred' || safePersisted.selectedGistCategory === 'mine'
-      ? safePersisted.selectedGistCategory
-      : 'all',
+    gistSearchResults: Array.isArray(safePersisted.gistSearchResults)
+      ? safePersisted.gistSearchResults
+      : gists,
+    selectedGistCategory:
+      safePersisted.selectedGistCategory === 'starred' ||
+      safePersisted.selectedGistCategory === 'mine'
+        ? safePersisted.selectedGistCategory
+        : 'all',
     // 不恢复分析中状态：异步任务无法在页面重载后存活，恢复会导致卡片永久卡在“分析中”状态。
     analyzingRepositoryIds: new Set<number>(),
     analyzingGistIds: new Set<string>(),
@@ -203,19 +223,20 @@ export const normalizePersistedState = (
     readReleases: normalizeNumberSet(safePersisted.readReleases),
     readForks: normalizeNumberSet(safePersisted.readForks),
     forks: Array.isArray(safePersisted.forks) ? safePersisted.forks : [],
-    forkSearchQuery: typeof safePersisted.forkSearchQuery === 'string' ? safePersisted.forkSearchQuery : '',
+    forkSearchQuery:
+      typeof safePersisted.forkSearchQuery === 'string' ? safePersisted.forkSearchQuery : '',
     releaseExpandedRepositories: normalizeNumberSet(safePersisted.releaseExpandedRepositories),
     includePreRelease,
     syncMode: safePersisted.syncMode === 'stars-and-lists' ? 'stars-and-lists' : 'stars',
     // 分类 id → GitHub List id 映射：仅保留字符串键值对，防止损坏数据污染状态
-    categoryListIdMap: safePersisted.categoryListIdMap
-      && typeof safePersisted.categoryListIdMap === 'object'
-      ? Object.fromEntries(
-          Object.entries(safePersisted.categoryListIdMap).filter(
-            ([key, value]) => typeof key === 'string' && typeof value === 'string'
+    categoryListIdMap:
+      safePersisted.categoryListIdMap && typeof safePersisted.categoryListIdMap === 'object'
+        ? Object.fromEntries(
+            Object.entries(safePersisted.categoryListIdMap).filter(
+              ([key, value]) => typeof key === 'string' && typeof value === 'string',
+            ),
           )
-        )
-      : {},
+        : {},
     searchFilters: {
       ...initialSearchFilters,
       ...safePersisted.searchFilters,
@@ -229,21 +250,32 @@ export const normalizePersistedState = (
       sortOrder: safePersisted.gistSearchFilters?.sortOrder || 'desc',
     },
     webdavConfigs: Array.isArray(safePersisted.webdavConfigs) ? safePersisted.webdavConfigs : [],
-    embeddingConfigs: Array.isArray(safePersisted.embeddingConfigs) ? safePersisted.embeddingConfigs : [],
-    activeEmbeddingConfig: typeof safePersisted.activeEmbeddingConfig === 'string' ? safePersisted.activeEmbeddingConfig : null,
+    embeddingConfigs: Array.isArray(safePersisted.embeddingConfigs)
+      ? safePersisted.embeddingConfigs
+      : [],
+    activeEmbeddingConfig:
+      typeof safePersisted.activeEmbeddingConfig === 'string'
+        ? safePersisted.activeEmbeddingConfig
+        : null,
     vectorSearchConfig: normalizeVectorSearchConfig(
       safePersisted.vectorSearchConfig,
-      safePersisted.embeddingConfigs
+      safePersisted.embeddingConfigs,
     ),
     vectorSearchStatus: normalizeVectorSearchStatus(
-      safePersisted.vectorSearchStatus ?? currentState.vectorSearchStatus
+      safePersisted.vectorSearchStatus ?? currentState.vectorSearchStatus,
     ),
-// Persist full mcpConfig including token so Agent configs stay stable across restarts
+    // Persist full mcpConfig including token so Agent configs stay stable across restarts
     // unless the user explicitly resets the token.
     mcpConfig: normalizeMcpConfig((safePersisted as Record<string, unknown>).mcpConfig),
-    repositoryChatSettings: normalizeRepositoryChatSettings((safePersisted as Record<string, unknown>).repositoryChatSettings),
-    aiCacheSettings: normalizeAICacheSettings((safePersisted as Record<string, unknown>).aiCacheSettings),
-    customCategories: Array.isArray(safePersisted.customCategories) ? safePersisted.customCategories : [],
+    repositoryChatSettings: normalizeRepositoryChatSettings(
+      (safePersisted as Record<string, unknown>).repositoryChatSettings,
+    ),
+    aiCacheSettings: normalizeAICacheSettings(
+      (safePersisted as Record<string, unknown>).aiCacheSettings,
+    ),
+    customCategories: Array.isArray(safePersisted.customCategories)
+      ? safePersisted.customCategories
+      : [],
     hiddenDefaultCategoryIds: (() => {
       const persistedIds = (safePersisted as Record<string, unknown>).hiddenDefaultCategoryIds;
       return Array.isArray(persistedIds)
@@ -253,106 +285,250 @@ export const normalizePersistedState = (
     defaultCategoryOverrides: (() => {
       const persisted = (safePersisted as Record<string, unknown>).defaultCategoryOverrides;
       return persisted && typeof persisted === 'object' && !Array.isArray(persisted)
-        ? persisted as Record<string, Partial<Category>>
+        ? (persisted as Record<string, Partial<Category>>)
         : {};
     })(),
-    categoryOrder: Array.isArray(safePersisted.categoryOrder) ? safePersisted.categoryOrder.filter((id: unknown): id is string => typeof id === 'string') : [],
-    collapsedSidebarCategoryCount: typeof safePersisted.collapsedSidebarCategoryCount === 'number' && safePersisted.collapsedSidebarCategoryCount > 0 ? safePersisted.collapsedSidebarCategoryCount : 20,
+    categoryOrder: Array.isArray(safePersisted.categoryOrder)
+      ? safePersisted.categoryOrder.filter((id: unknown): id is string => typeof id === 'string')
+      : [],
+    collapsedSidebarCategoryCount:
+      typeof safePersisted.collapsedSidebarCategoryCount === 'number' &&
+      safePersisted.collapsedSidebarCategoryCount > 0
+        ? safePersisted.collapsedSidebarCategoryCount
+        : 20,
     categoryMatchMode: safePersisted.categoryMatchMode === 'legacy' ? 'legacy' : 'effective',
     assetFilters: normalizedAssetFilters.length > 0 ? normalizedAssetFilters : defaultPresetFilters,
     // Trending 快照（开发守则 §7）：逐份校验并裁剪，坏快照不进内存
-    trendingSnapshots: normalizeTrendingSnapshots((safePersisted as Record<string, unknown>).trendingSnapshots),
+    trendingSnapshots: normalizeTrendingSnapshots(
+      (safePersisted as Record<string, unknown>).trendingSnapshots,
+    ),
     // 卡片可见字段（开发守则 §14）：逐项校验，非法值按默认（显示）处理
-    repositoryCardFields: normalizeRepositoryCardFields((safePersisted as Record<string, unknown>).repositoryCardFields),
-    repositoryCardActions: normalizeRepositoryCardActions((safePersisted as Record<string, unknown>).repositoryCardActions),
-    pluginCustomIcons: normalizePluginCustomIcons((safePersisted as Record<string, unknown>).pluginCustomIcons),
-    language: isAppLanguage(safePersisted.language) ? safePersisted.language : currentState.language,
-    translationEngine: safePersisted.translationEngine === 'google' || safePersisted.translationEngine === 'ai'
-      ? safePersisted.translationEngine
-      : 'microsoft',
-    autoTranslateRepoDescription: typeof safePersisted.autoTranslateRepoDescription === 'boolean'
-      ? safePersisted.autoTranslateRepoDescription
-      : false,
+    repositoryCardFields: normalizeRepositoryCardFields(
+      (safePersisted as Record<string, unknown>).repositoryCardFields,
+    ),
+    repositoryCardActions: normalizeRepositoryCardActions(
+      (safePersisted as Record<string, unknown>).repositoryCardActions,
+    ),
+    pluginCustomIcons: normalizePluginCustomIcons(
+      (safePersisted as Record<string, unknown>).pluginCustomIcons,
+    ),
+    language: isAppLanguage(safePersisted.language)
+      ? safePersisted.language
+      : currentState.language,
+    translationEngine:
+      safePersisted.translationEngine === 'google' || safePersisted.translationEngine === 'ai'
+        ? safePersisted.translationEngine
+        : 'microsoft',
+    autoTranslateRepoDescription:
+      typeof safePersisted.autoTranslateRepoDescription === 'boolean'
+        ? safePersisted.autoTranslateRepoDescription
+        : false,
     // 更新检查偏好：自动检查开关默认开启；"不再提示"版本须为非空字符串
-    autoUpdateCheckEnabled: typeof safePersisted.autoUpdateCheckEnabled === 'boolean'
-      ? safePersisted.autoUpdateCheckEnabled
-      : true,
-    updatePromptDismissedVersion: typeof safePersisted.updatePromptDismissedVersion === 'string' && safePersisted.updatePromptDismissedVersion
-      ? safePersisted.updatePromptDismissedVersion
-      : null,
+    autoUpdateCheckEnabled:
+      typeof safePersisted.autoUpdateCheckEnabled === 'boolean'
+        ? safePersisted.autoUpdateCheckEnabled
+        : true,
+    updatePromptDismissedVersion:
+      typeof safePersisted.updatePromptDismissedVersion === 'string' &&
+      safePersisted.updatePromptDismissedVersion
+        ? safePersisted.updatePromptDismissedVersion
+        : null,
     isAuthenticated: !!(resolvedUser && resolvedGithubToken),
     releaseViewMode: safePersisted.releaseViewMode || 'timeline',
     releaseShowMode: safePersisted.releaseShowMode === 'unread' ? 'unread' : 'all',
     releaseLatestMode: safePersisted.releaseLatestMode === 'latest' ? 'latest' : 'all',
-    releaseSelectedFilters: Array.isArray(safePersisted.releaseSelectedFilters) ? safePersisted.releaseSelectedFilters : [],
-    releaseSearchQuery: typeof safePersisted.releaseSearchQuery === 'string' ? safePersisted.releaseSearchQuery : '',
+    releaseSelectedFilters: Array.isArray(safePersisted.releaseSelectedFilters)
+      ? safePersisted.releaseSelectedFilters
+      : [],
+    releaseSearchQuery:
+      typeof safePersisted.releaseSearchQuery === 'string' ? safePersisted.releaseSearchQuery : '',
     discoveryChannels: normalizedDiscoveryChannels,
     // discoveryRepos is session-only runtime data. Never revive a stale legacy
     // cache during hydration, even if a historical snapshot contains the field.
-    discoveryRepos: { 'trending': [], 'hot-release': [], 'most-popular': [], 'topic': [], 'x-tweet': [], 'telegram': [], 'weekly': [], 'search': [], 'code-search': [] } as Record<DiscoveryChannelId, DiscoveryRepo[]>,
-    discoveryLastRefresh: { 'trending': null, 'hot-release': null, 'most-popular': null, 'topic': null, 'x-tweet': null, 'telegram': null, 'weekly': null, 'search': null, 'code-search': null },
-    discoveryTotalCount: { 'trending': 0, 'hot-release': 0, 'most-popular': 0, 'topic': 0, 'x-tweet': 0, 'telegram': 0, 'weekly': 0, 'search': 0, 'code-search': 0 },
+    discoveryRepos: {
+      trending: [],
+      'hot-release': [],
+      'most-popular': [],
+      topic: [],
+      'x-tweet': [],
+      telegram: [],
+      weekly: [],
+      search: [],
+      'code-search': [],
+    } as Record<DiscoveryChannelId, DiscoveryRepo[]>,
+    discoveryLastRefresh: {
+      trending: null,
+      'hot-release': null,
+      'most-popular': null,
+      topic: null,
+      'x-tweet': null,
+      telegram: null,
+      weekly: null,
+      search: null,
+      'code-search': null,
+    },
+    discoveryTotalCount: {
+      trending: 0,
+      'hot-release': 0,
+      'most-popular': 0,
+      topic: 0,
+      'x-tweet': 0,
+      telegram: 0,
+      weekly: 0,
+      search: 0,
+      'code-search': 0,
+    },
     // 选中频道保留持久化值（存在且启用即可；未落定时 Visibility 判定延后，
     // 由 DiscoveryView 在抓取支持结论落定后再纠偏，避免 Web+后端用户启动探测
     // 未完成时丢失选择）
-    selectedDiscoveryChannel: normalizedDiscoveryChannels.some(channel => channel.id === safePersisted.selectedDiscoveryChannel && channel.enabled && (!scrapeSupportSettled || isChannelScrapable(channel.id)))
-      ? safePersisted.selectedDiscoveryChannel as DiscoveryChannelId
-      : normalizedDiscoveryChannels.find(channel => channel.enabled && (!scrapeSupportSettled || isChannelScrapable(channel.id)))?.id ?? defaultDiscoveryChannels[0].id,
+    selectedDiscoveryChannel: normalizedDiscoveryChannels.some(
+      (channel) =>
+        channel.id === safePersisted.selectedDiscoveryChannel &&
+        channel.enabled &&
+        (!scrapeSupportSettled || isChannelScrapable(channel.id)),
+    )
+      ? (safePersisted.selectedDiscoveryChannel as DiscoveryChannelId)
+      : (normalizedDiscoveryChannels.find(
+          (channel) => channel.enabled && (!scrapeSupportSettled || isChannelScrapable(channel.id)),
+        )?.id ?? defaultDiscoveryChannels[0].id),
     // discoveryIsLoading 不持久化，始终重置为 false（防止旧数据格式异常）
-    discoveryIsLoading: { 'trending': false, 'hot-release': false, 'most-popular': false, 'topic': false, 'x-tweet': false, 'telegram': false, 'weekly': false, 'search': false, 'code-search': false },
-    discoveryIsLoadingMore: { 'trending': false, 'hot-release': false, 'most-popular': false, 'topic': false, 'x-tweet': false, 'telegram': false, 'weekly': false, 'search': false, 'code-search': false },
-    discoveryError: { 'trending': null, 'hot-release': null, 'most-popular': null, 'topic': null, 'x-tweet': null, 'telegram': null, 'weekly': null, 'search': null, 'code-search': null },
-    discoveryLoadMoreError: { 'trending': null, 'hot-release': null, 'most-popular': null, 'topic': null, 'x-tweet': null, 'telegram': null, 'weekly': null, 'search': null, 'code-search': null },
-    discoveryHydrationState: { 'trending': null, 'hot-release': null, 'most-popular': null, 'topic': null, 'x-tweet': null, 'telegram': null, 'weekly': null, 'search': null, 'code-search': null },
-    discoveryHasMore: { 'trending': false, 'hot-release': false, 'most-popular': false, 'topic': false, 'x-tweet': false, 'telegram': false, 'weekly': false, 'search': false, 'code-search': false },
-    discoveryNextPage: { 'trending': 1, 'hot-release': 1, 'most-popular': 1, 'topic': 1, 'x-tweet': 1, 'telegram': 1, 'weekly': 1, 'search': 1, 'code-search': 1 },
-  trendingTimeRange: 'weekly' as TrendingTimeRange,
+    discoveryIsLoading: {
+      trending: false,
+      'hot-release': false,
+      'most-popular': false,
+      topic: false,
+      'x-tweet': false,
+      telegram: false,
+      weekly: false,
+      search: false,
+      'code-search': false,
+    },
+    discoveryIsLoadingMore: {
+      trending: false,
+      'hot-release': false,
+      'most-popular': false,
+      topic: false,
+      'x-tweet': false,
+      telegram: false,
+      weekly: false,
+      search: false,
+      'code-search': false,
+    },
+    discoveryError: {
+      trending: null,
+      'hot-release': null,
+      'most-popular': null,
+      topic: null,
+      'x-tweet': null,
+      telegram: null,
+      weekly: null,
+      search: null,
+      'code-search': null,
+    },
+    discoveryLoadMoreError: {
+      trending: null,
+      'hot-release': null,
+      'most-popular': null,
+      topic: null,
+      'x-tweet': null,
+      telegram: null,
+      weekly: null,
+      search: null,
+      'code-search': null,
+    },
+    discoveryHydrationState: {
+      trending: null,
+      'hot-release': null,
+      'most-popular': null,
+      topic: null,
+      'x-tweet': null,
+      telegram: null,
+      weekly: null,
+      search: null,
+      'code-search': null,
+    },
+    discoveryHasMore: {
+      trending: false,
+      'hot-release': false,
+      'most-popular': false,
+      topic: false,
+      'x-tweet': false,
+      telegram: false,
+      weekly: false,
+      search: false,
+      'code-search': false,
+    },
+    discoveryNextPage: {
+      trending: 1,
+      'hot-release': 1,
+      'most-popular': 1,
+      topic: 1,
+      'x-tweet': 1,
+      telegram: 1,
+      weekly: 1,
+      search: 1,
+      'code-search': 1,
+    },
+    trendingTimeRange: 'weekly' as TrendingTimeRange,
     xTweetFollows: normalizeXTweetFollows(safePersisted.xTweetFollows),
     // xTweetAuth 仅由桌面端 safeStorage 安全加密存储（Web 模式仅在内存），debouncedPersistStorage 不将其写入快照（CWE-922）。
     // hydration 期间保留当前运行态 currentState.xTweetAuth，避免冲掉桌面端已恢复的鉴权状态。
     xTweetAuth: normalizeXTweetAuth(currentState.xTweetAuth),
-    xTweetAuthRevision: typeof (safePersisted as Record<string, unknown>).xTweetAuthRevision === 'number'
-      && Number.isFinite((safePersisted as Record<string, unknown>).xTweetAuthRevision)
-      ? (safePersisted as Record<string, unknown>).xTweetAuthRevision as number
-      : 0,
+    xTweetAuthRevision:
+      typeof (safePersisted as Record<string, unknown>).xTweetAuthRevision === 'number' &&
+      Number.isFinite((safePersisted as Record<string, unknown>).xTweetAuthRevision)
+        ? ((safePersisted as Record<string, unknown>).xTweetAuthRevision as number)
+        : 0,
     telegramFollows: normalizeTelegramFollows(safePersisted.telegramFollows),
     // 确保 subscription 相关状态包含 trending 键
     subscriptionRepos: {
       'most-stars': [],
       'most-forks': [],
       'most-dev': [],
-      'trending': [],
-      ...(safePersisted.subscriptionRepos as Record<string, unknown> || {}),
+      trending: [],
+      ...((safePersisted.subscriptionRepos as Record<string, unknown>) || {}),
     },
     subscriptionLastRefresh: {
       'most-stars': null,
       'most-forks': null,
       'most-dev': null,
-      'trending': null,
-      ...((safePersisted as Record<string, unknown>).subscriptionLastRefresh as Record<string, unknown> || {}),
+      trending: null,
+      ...(((safePersisted as Record<string, unknown>).subscriptionLastRefresh as Record<
+        string,
+        unknown
+      >) || {}),
     },
     // 确保 subscriptionChannels 包含 trending，且所有频道都有 nameEn（兼容旧数据）
     subscriptionChannels: (() => {
       const persisted = (safePersisted as Record<string, unknown>).subscriptionChannels;
-      const defaultChannelsMap = new Map(defaultSubscriptionChannels.map(ch => [ch.id, ch]));
+      const defaultChannelsMap = new Map(defaultSubscriptionChannels.map((ch) => [ch.id, ch]));
       if (!Array.isArray(persisted)) return defaultSubscriptionChannels;
       // 合并：使用 persisted 的频道，但补全缺失的字段（nameEn、trending 等）
-      return persisted.map((ch: unknown) => {
-        const chRecord = ch as Record<string, unknown>;
-        const defaultCh = defaultChannelsMap.get(chRecord.id as string);
-        if (defaultCh) {
-          return {
-            ...(chRecord as Partial<SubscriptionChannel>),
-            name: defaultCh.name, // 始终使用中文名称（默认定义）
-            nameEn: (chRecord.nameEn as string) || defaultCh.nameEn || (chRecord.name as string) || defaultCh.nameEn,
-            icon: (chRecord.icon as string) || defaultCh.icon,
-            description: (chRecord.description as string) || defaultCh.description,
-          } as unknown as SubscriptionChannel;
-        }
-        return chRecord as unknown as SubscriptionChannel;
-      }).concat(
-        defaultSubscriptionChannels.filter(dch => !persisted.some((ch: unknown) => (ch as Record<string, unknown>).id === dch.id))
-      );
+      return persisted
+        .map((ch: unknown) => {
+          const chRecord = ch as Record<string, unknown>;
+          const defaultCh = defaultChannelsMap.get(chRecord.id as string);
+          if (defaultCh) {
+            return {
+              ...(chRecord as Partial<SubscriptionChannel>),
+              name: defaultCh.name, // 始终使用中文名称（默认定义）
+              nameEn:
+                (chRecord.nameEn as string) ||
+                defaultCh.nameEn ||
+                (chRecord.name as string) ||
+                defaultCh.nameEn,
+              icon: (chRecord.icon as string) || defaultCh.icon,
+              description: (chRecord.description as string) || defaultCh.description,
+            } as unknown as SubscriptionChannel;
+          }
+          return chRecord as unknown as SubscriptionChannel;
+        })
+        .concat(
+          defaultSubscriptionChannels.filter(
+            (dch) =>
+              !persisted.some((ch: unknown) => (ch as Record<string, unknown>).id === dch.id),
+          ),
+        );
     })(),
     proxyConfig: (() => {
       const p = (safePersisted as Record<string, unknown>).proxyConfig;
@@ -360,7 +536,8 @@ export const normalizePersistedState = (
         const obj = p as Record<string, unknown>;
         const validType = obj.type === 'http' || obj.type === 'socks5' ? obj.type : 'http';
         const validHost = typeof obj.host === 'string' ? obj.host : '';
-        const validPort = typeof obj.port === 'number' && Number.isFinite(obj.port) ? obj.port : 7890;
+        const validPort =
+          typeof obj.port === 'number' && Number.isFinite(obj.port) ? obj.port : 7890;
         return {
           enabled: typeof obj.enabled === 'boolean' ? obj.enabled : false,
           type: validType as import('../../types').ProxyType,
@@ -396,8 +573,10 @@ export const normalizePersistedState = (
       // 防御性过滤：跳过非对象或 null 的损坏数据
       const persistedMap = new Map(
         persisted
-          .filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null)
-          .map((item) => [item.id, item])
+          .filter(
+            (item): item is Record<string, unknown> => typeof item === 'object' && item !== null,
+          )
+          .map((item) => [item.id, item]),
       );
       return defaultHeaderMenuConfig.map((defaultItem) => {
         const persistedItem = persistedMap.get(defaultItem.id);
@@ -405,7 +584,11 @@ export const normalizePersistedState = (
         const isRequired = REQUIRED_HEADER_MENU_IDS.has(defaultItem.id);
         return {
           ...defaultItem,
-          visible: isRequired ? true : (typeof persistedItem.visible === 'boolean' ? persistedItem.visible : defaultItem.visible),
+          visible: isRequired
+            ? true
+            : typeof persistedItem.visible === 'boolean'
+              ? persistedItem.visible
+              : defaultItem.visible,
           order: typeof persistedItem.order === 'number' ? persistedItem.order : defaultItem.order,
         };
       });

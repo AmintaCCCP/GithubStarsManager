@@ -63,7 +63,8 @@ describeIfDb('helmet CSP for browser-direct route mode', () => {
   it('keeps script-src strict when no SPA shell is served', async () => {
     delete process.env.STATIC_DIR;
     const csp = await cspOf(createApp());
-    const scriptSrc = csp.split(';').find((directive) => directive.trim().startsWith('script-src')) ?? '';
+    const scriptSrc =
+      csp.split(';').find((directive) => directive.trim().startsWith('script-src')) ?? '';
     expect(scriptSrc.trim()).toBe("script-src 'self'");
     expect(scriptSrc).not.toContain('unsafe-inline');
   });
@@ -78,7 +79,7 @@ describeIfDb('helmet CSP for browser-direct route mode', () => {
         `<script type="module">${inlineScript}</script>`,
         '<script type="module">import\'data:text/javascript,if(!import.meta.resolve)throw Error("x")\'</script>',
         '</head><body><div id="root"></div></body></html>',
-      ].join('')
+      ].join(''),
     );
 
     process.env.STATIC_DIR = staticDir;
@@ -92,7 +93,8 @@ describeIfDb('helmet CSP for browser-direct route mode', () => {
       expect(shellResponse.text).toContain(inlineScript);
       expect(shellResponse.text).toContain('data:text/javascript');
 
-      const scriptSrc = csp.split(';').find((directive) => directive.trim().startsWith('script-src')) ?? '';
+      const scriptSrc =
+        csp.split(';').find((directive) => directive.trim().startsWith('script-src')) ?? '';
       const hash = crypto.createHash('sha256').update(inlineScript, 'utf8').digest('base64');
       expect(scriptSrc).toContain("'self'");
       expect(scriptSrc).toContain(`'sha256-${hash}'`);
@@ -109,7 +111,7 @@ describeIfDb('helmet CSP for browser-direct route mode', () => {
     const inlineScript = 'window.__vite_is_modern_browser=true';
     fs.writeFileSync(
       path.join(staticDir, 'index.html'),
-      `<!doctype html><HTML><BODY><SCRIPT type="module">${inlineScript}</SCRIPT></BODY></HTML>`
+      `<!doctype html><HTML><BODY><SCRIPT type="module">${inlineScript}</SCRIPT></BODY></HTML>`,
     );
 
     process.env.STATIC_DIR = staticDir;
@@ -128,7 +130,7 @@ describeIfDb('helmet CSP for browser-direct route mode', () => {
     const inlineScript = 'window.__vite_is_modern_browser=true;\nwindow.__vite_crlf_probe=1;';
     fs.writeFileSync(
       path.join(staticDir, 'index.html'),
-      `<!doctype html><html><head><script type="module">${inlineScript.replace(/\n/g, '\r\n')}</script></head></html>`
+      `<!doctype html><html><head><script type="module">${inlineScript.replace(/\n/g, '\r\n')}</script></head></html>`,
     );
 
     process.env.STATIC_DIR = staticDir;
@@ -144,7 +146,8 @@ describeIfDb('helmet CSP for browser-direct route mode', () => {
 
   it('allows browser-direct GitHub API and AI provider origins in connect-src', async () => {
     const csp = await cspOf(createApp());
-    const connectSrc = csp.split(';').find((directive) => directive.trim().startsWith('connect-src')) ?? '';
+    const connectSrc =
+      csp.split(';').find((directive) => directive.trim().startsWith('connect-src')) ?? '';
     expect(connectSrc).toContain("'self'");
     expect(connectSrc).toContain('https://api.github.com');
     expect(connectSrc).toContain('https://raw.githubusercontent.com');
@@ -166,7 +169,8 @@ describeIfDb('helmet CSP for browser-direct route mode', () => {
     process.env.CSP_CONNECT_SRC = 'https://ai.example.com, https://worker.example.org';
     try {
       const csp = await cspOf(createApp());
-      const connectSrc = csp.split(';').find((directive) => directive.trim().startsWith('connect-src')) ?? '';
+      const connectSrc =
+        csp.split(';').find((directive) => directive.trim().startsWith('connect-src')) ?? '';
       expect(connectSrc).toContain('https://ai.example.com');
       expect(connectSrc).toContain('https://worker.example.org');
     } finally {
@@ -185,7 +189,9 @@ describeIfDb('helmet CSP for browser-direct route mode', () => {
     try {
       const app = createApp();
       const response = await request(app).get('/api/health');
-      expect(response.headers['content-security-policy'] ?? '').not.toContain('upgrade-insecure-requests');
+      expect(response.headers['content-security-policy'] ?? '').not.toContain(
+        'upgrade-insecure-requests',
+      );
     } finally {
       delete process.env.CSP_UPGRADE_INSECURE_REQUESTS;
     }

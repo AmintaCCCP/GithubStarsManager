@@ -8,24 +8,50 @@ const mocks = vi.hoisted(() => {
     calls,
     unsubscribe,
     backend: {
-      init: vi.fn(async () => { calls.push('backend.init'); }),
+      init: vi.fn(async () => {
+        calls.push('backend.init');
+      }),
       isAvailable: true,
     },
-    tryRestoreAuthFromBackend: vi.fn(async () => { calls.push('restore-auth'); return false; }),
-    syncLocalGitHubTokenToBackend: vi.fn(async () => { calls.push('sync-local-token'); }),
-    syncFromBackend: vi.fn(async () => { calls.push('sync-from-backend'); }),
-    startAutoSync: vi.fn(() => { calls.push('start-auto-sync'); return unsubscribe; }),
-    stopAutoSync: vi.fn(() => { calls.push('stop-auto-sync'); }),
-    startMcpElectronBridge: vi.fn(() => { calls.push('start-mcp'); }),
-    refreshMcpElectronBridge: vi.fn(() => { calls.push('refresh-mcp'); }),
-    stopMcpElectronBridge: vi.fn(() => { calls.push('stop-mcp'); }),
-    startPluginSnapshotBridge: vi.fn(() => { calls.push('start-plugin-snapshot'); }),
-    stopPluginSnapshotBridge: vi.fn(() => { calls.push('stop-plugin-snapshot'); }),
+    tryRestoreAuthFromBackend: vi.fn(async () => {
+      calls.push('restore-auth');
+      return false;
+    }),
+    syncLocalGitHubTokenToBackend: vi.fn(async () => {
+      calls.push('sync-local-token');
+    }),
+    syncFromBackend: vi.fn(async () => {
+      calls.push('sync-from-backend');
+    }),
+    startAutoSync: vi.fn(() => {
+      calls.push('start-auto-sync');
+      return unsubscribe;
+    }),
+    stopAutoSync: vi.fn(() => {
+      calls.push('stop-auto-sync');
+    }),
+    startMcpElectronBridge: vi.fn(() => {
+      calls.push('start-mcp');
+    }),
+    refreshMcpElectronBridge: vi.fn(() => {
+      calls.push('refresh-mcp');
+    }),
+    stopMcpElectronBridge: vi.fn(() => {
+      calls.push('stop-mcp');
+    }),
+    startPluginSnapshotBridge: vi.fn(() => {
+      calls.push('start-plugin-snapshot');
+    }),
+    stopPluginSnapshotBridge: vi.fn(() => {
+      calls.push('stop-plugin-snapshot');
+    }),
     pluginClient: {
       isSupported: vi.fn(() => true),
     },
     pluginRegistry: {
-      ensureLoaded: vi.fn(async () => { calls.push('ensure-plugins-loaded'); }),
+      ensureLoaded: vi.fn(async () => {
+        calls.push('ensure-plugins-loaded');
+      }),
     },
   };
 });
@@ -91,7 +117,10 @@ describe('useBackendLifecycle', () => {
   it('does not block local bridge startup on a slow pending backend probe', async () => {
     let resolveInit!: () => void;
     mocks.backend.init.mockImplementationOnce(
-      () => new Promise<void>((resolve) => { resolveInit = resolve; }),
+      () =>
+        new Promise<void>((resolve) => {
+          resolveInit = resolve;
+        }),
     );
     mocks.backend.isAvailable = false;
 

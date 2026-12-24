@@ -92,15 +92,27 @@ describe('runRepositoryChatTurnLifecycle', () => {
     const runLoop = vi.fn();
 
     await expect(
-      runRepositoryChatTurnLifecycle(makeInput({ session: { ...session, sourceRefSha: '' } }), { resolveTurnLimits, createEvidenceToolbox }, runLoop),
+      runRepositoryChatTurnLifecycle(
+        makeInput({ session: { ...session, sourceRefSha: '' } }),
+        { resolveTurnLimits, createEvidenceToolbox },
+        runLoop,
+      ),
     ).rejects.toThrow('A pinned source SHA is required before asking this repository');
 
     await expect(
-      runRepositoryChatTurnLifecycle(makeInput({ githubToken: '', language: 'zh' }), { resolveTurnLimits, createEvidenceToolbox }, runLoop),
+      runRepositoryChatTurnLifecycle(
+        makeInput({ githubToken: '', language: 'zh' }),
+        { resolveTurnLimits, createEvidenceToolbox },
+        runLoop,
+      ),
     ).rejects.toThrow('请先配置 GitHub token。');
 
     await expect(
-      runRepositoryChatTurnLifecycle(makeInput({ question: '   ', language: 'en' }), { resolveTurnLimits, createEvidenceToolbox }, runLoop),
+      runRepositoryChatTurnLifecycle(
+        makeInput({ question: '   ', language: 'en' }),
+        { resolveTurnLimits, createEvidenceToolbox },
+        runLoop,
+      ),
     ).rejects.toThrow('Enter a question.');
 
     expect(createEvidenceToolbox).not.toHaveBeenCalled();
@@ -126,7 +138,11 @@ describe('runRepositoryChatTurnLifecycle', () => {
     );
 
     expect(result).toEqual({ content: 'Answer', evidences: [] });
-    expect(emitTurnMetrics).toHaveBeenCalledWith({ fastPath: false, endReason: 'error', rounds: 2 });
+    expect(emitTurnMetrics).toHaveBeenCalledWith({
+      fastPath: false,
+      endReason: 'error',
+      rounds: 2,
+    });
   });
 
   it('records endReason=aborted when caller signal is aborted on throw', async () => {
@@ -140,7 +156,7 @@ describe('runRepositoryChatTurnLifecycle', () => {
         {
           resolveTurnLimits: () => ({ budget, answerMaxTokens: 4096 }),
           createEvidenceToolbox: () => toolbox,
-          createAIService: () => ({} as AIService),
+          createAIService: () => ({}) as AIService,
         },
         async (_input, deps) => {
           deps.state.rounds = 3;
@@ -149,7 +165,11 @@ describe('runRepositoryChatTurnLifecycle', () => {
       ),
     ).rejects.toThrow('aborted');
 
-    expect(emitTurnMetrics).toHaveBeenCalledWith({ fastPath: false, endReason: 'aborted', rounds: 3 });
+    expect(emitTurnMetrics).toHaveBeenCalledWith({
+      fastPath: false,
+      endReason: 'aborted',
+      rounds: 3,
+    });
   });
 });
 

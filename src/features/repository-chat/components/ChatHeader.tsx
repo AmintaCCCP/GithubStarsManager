@@ -1,11 +1,28 @@
 import React from 'react';
-import { ArrowLeft, Download, ExternalLink, Maximize2, Minimize2, Ellipsis, PanelLeft, Plus, Settings2, Trash2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  Download,
+  ExternalLink,
+  Maximize2,
+  Minimize2,
+  Ellipsis,
+  PanelLeft,
+  Plus,
+  Settings2,
+  Trash2,
+} from 'lucide-react';
 import { useT } from '../../../i18n/useT';
 import type { Repository } from '../../../types';
 import type { RepositoryChatSession } from '../../../types/repositoryChat';
 import { Button } from '../../../components/ui/button';
 import { Avatar } from '../../../components/ui/avatar';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../../../components/ui/dropdown-menu';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '../../../components/ui/dropdown-menu';
 
 export const ChatHeader: React.FC<{
   repository: Repository;
@@ -44,11 +61,26 @@ export const ChatHeader: React.FC<{
   return (
     <header className="flex h-11 shrink-0 items-center gap-1.5 border-b border-border/70">
       {onBack ? (
-        <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={onBack} aria-label={t('repositoryChatSheet.back-to-history')}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8"
+          onClick={onBack}
+          aria-label={t('repositoryChatSheet.back-to-history')}
+        >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         </Button>
       ) : null}
-      <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={onToggleHistory} aria-label={t('repositoryChatSheet.history')} aria-pressed={historyOpen}>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="h-8 w-8"
+        onClick={onToggleHistory}
+        aria-label={t('repositoryChatSheet.history')}
+        aria-pressed={historyOpen}
+      >
         <PanelLeft className="h-4 w-4" aria-hidden="true" />
       </Button>
       <Avatar
@@ -85,12 +117,33 @@ export const ChatHeader: React.FC<{
           <span className="hidden sm:inline">{t('repositoryChatSheet.new-chat')}</span>
         </Button>
       </span>
-      <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={onToggleFullscreen} aria-label={fullscreen ? t('repositoryChatSheet.exit-fullscreen') : t('repositoryChatSheet.fullscreen')}>
-        {fullscreen ? <Minimize2 className="h-4 w-4" aria-hidden="true" /> : <Maximize2 className="h-4 w-4" aria-hidden="true" />}
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="h-8 w-8"
+        onClick={onToggleFullscreen}
+        aria-label={
+          fullscreen
+            ? t('repositoryChatSheet.exit-fullscreen')
+            : t('repositoryChatSheet.fullscreen')
+        }
+      >
+        {fullscreen ? (
+          <Minimize2 className="h-4 w-4" aria-hidden="true" />
+        ) : (
+          <Maximize2 className="h-4 w-4" aria-hidden="true" />
+        )}
       </Button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={t('repositoryChatSheet.more-actions')}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8"
+            aria-label={t('repositoryChatSheet.more-actions')}
+          >
             <Ellipsis className="h-4 w-4" aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
@@ -109,7 +162,12 @@ export const ChatHeader: React.FC<{
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <div role="none" title={stopFirstTooltip}>
-            <DropdownMenuItem className="text-destructive" onSelect={onDelete} disabled={!session || isBusy} title={stopFirstTooltip}>
+            <DropdownMenuItem
+              className="text-destructive"
+              onSelect={onDelete}
+              disabled={!session || isBusy}
+              title={stopFirstTooltip}
+            >
               <Trash2 className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
               {t('repositoryChatSheet.delete-conversation')}
             </DropdownMenuItem>

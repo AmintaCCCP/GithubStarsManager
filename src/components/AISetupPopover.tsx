@@ -57,11 +57,12 @@ export const AISetupPopover: React.FC<AISetupPopoverProps> = ({
     onOpenChange?.(nextOpen);
   };
 
-  const description = reason === 'key_invalid'
-    ? t('aiSetupPopover.description-key-invalid')
-    : reason === 'incomplete'
-      ? t('aiSetupPopover.description-incomplete')
-      : t('aiSetupPopover.description-missing');
+  const description =
+    reason === 'key_invalid'
+      ? t('aiSetupPopover.description-key-invalid')
+      : reason === 'incomplete'
+        ? t('aiSetupPopover.description-incomplete')
+        : t('aiSetupPopover.description-missing');
 
   const handleOpenSettings = (event: React.MouseEvent) => {
     if (stopPropagation) {
@@ -80,9 +81,7 @@ export const AISetupPopover: React.FC<AISetupPopoverProps> = ({
 
   return (
     <Popover open={isOpen} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        {children}
-      </PopoverTrigger>
+      <PopoverTrigger asChild>{children}</PopoverTrigger>
       <PopoverContent
         align={align}
         side={side}
@@ -103,18 +102,11 @@ export const AISetupPopover: React.FC<AISetupPopoverProps> = ({
                 {t('aiSetupPopover.optional-badge')}
               </span>
             </div>
-            <p className="mt-1 text-label-sm leading-relaxed text-secondary">
-              {description}
-            </p>
+            <p className="mt-1 text-label-sm leading-relaxed text-secondary">{description}</p>
           </div>
         </div>
         <div className="mt-3 flex items-center justify-end gap-2">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={handleDismiss}
-          >
+          <Button type="button" variant="ghost" size="sm" onClick={handleDismiss}>
             {t('aiSetupPopover.not-now')}
           </Button>
           <Button

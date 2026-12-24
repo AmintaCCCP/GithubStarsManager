@@ -26,7 +26,10 @@ const LEGACY_DATE_FILENAME_RE = /^github-stars-backup-(\d{4})-(\d{2})-(\d{2})\.j
  * Example: `github-stars-backup-2026-12-20T01-30-00Z.json`
  */
 export function formatBackupFilename(date: Date = new Date()): string {
-  const isoSeconds = date.toISOString().replace(/\.\d{3}Z$/, 'Z').replace(/:/g, '-');
+  const isoSeconds = date
+    .toISOString()
+    .replace(/\.\d{3}Z$/, 'Z')
+    .replace(/:/g, '-');
   return `${BACKUP_FILE_PREFIX}${isoSeconds}.json`;
 }
 
@@ -50,11 +53,13 @@ function parseIsoFilenameTimestamp(filename: string): number | null {
   const millis = millisStr ? Number.parseInt(millisStr.padEnd(3, '0'), 10) : 0;
 
   if (
-    month < 1 || month > 12
-    || day < 1 || day > 31
-    || hours > 23
-    || minutes > 59
-    || seconds > 59
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > 31 ||
+    hours > 23 ||
+    minutes > 59 ||
+    seconds > 59
   ) {
     return null;
   }
@@ -63,13 +68,13 @@ function parseIsoFilenameTimestamp(filename: string): number | null {
   if (Number.isNaN(ms)) return null;
   const check = new Date(ms);
   if (
-    check.getUTCFullYear() !== year
-    || check.getUTCMonth() !== month - 1
-    || check.getUTCDate() !== day
-    || check.getUTCHours() !== hours
-    || check.getUTCMinutes() !== minutes
-    || check.getUTCSeconds() !== seconds
-    || check.getUTCMilliseconds() !== millis
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() !== month - 1 ||
+    check.getUTCDate() !== day ||
+    check.getUTCHours() !== hours ||
+    check.getUTCMinutes() !== minutes ||
+    check.getUTCSeconds() !== seconds ||
+    check.getUTCMilliseconds() !== millis
   ) {
     return null;
   }
@@ -86,9 +91,9 @@ function parseLegacyDateFilenameTimestamp(filename: string): number | null {
   if (Number.isNaN(ms)) return null;
   const check = new Date(ms);
   if (
-    check.getUTCFullYear() !== year
-    || check.getUTCMonth() !== month - 1
-    || check.getUTCDate() !== day
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() !== month - 1 ||
+    check.getUTCDate() !== day
   ) {
     return null;
   }
@@ -131,17 +136,24 @@ export function toBackupSnapshot(entry: BackupFileEntryInput): BackupSnapshot {
   };
 }
 
-function mergeDuplicateSnapshot(existing: BackupSnapshot, candidate: BackupSnapshot): BackupSnapshot {
-  const timestampMs = existing.timestampMs !== null && candidate.timestampMs !== null
-    ? (existing.isDateOnly && !candidate.isDateOnly ? candidate.timestampMs : existing.timestampMs)
-    : (existing.timestampMs ?? candidate.timestampMs);
-  const isDateOnly = timestampMs === null
-    ? false
-    : (existing.timestampMs !== null && !existing.isDateOnly)
+function mergeDuplicateSnapshot(
+  existing: BackupSnapshot,
+  candidate: BackupSnapshot,
+): BackupSnapshot {
+  const timestampMs =
+    existing.timestampMs !== null && candidate.timestampMs !== null
+      ? existing.isDateOnly && !candidate.isDateOnly
+        ? candidate.timestampMs
+        : existing.timestampMs
+      : (existing.timestampMs ?? candidate.timestampMs);
+  const isDateOnly =
+    timestampMs === null
       ? false
-      : (candidate.timestampMs !== null && !candidate.isDateOnly)
+      : existing.timestampMs !== null && !existing.isDateOnly
         ? false
-        : existing.isDateOnly || candidate.isDateOnly;
+        : candidate.timestampMs !== null && !candidate.isDateOnly
+          ? false
+          : existing.isDateOnly || candidate.isDateOnly;
   return {
     filename: existing.filename,
     timestampMs,

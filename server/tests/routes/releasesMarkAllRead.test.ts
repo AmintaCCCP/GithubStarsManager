@@ -64,17 +64,59 @@ describeIfDb('POST /api/releases/mark-all-read unread-only filtering', () => {
       ) VALUES (?, ?, ?, ?, ?, ?, '[]', ?, 'alice/repo', 'repo', 0, 0, ?)
     `);
 
-    insertRelease.run(1, 'v1.0.0', 'Release 1', 'notes', '2026-01-01T00:00:00.000Z', 'https://github.com/alice/repo/releases/tag/v1.0.0', 1, 1);
-    insertRelease.run(2, 'v1.1.0', 'Release 2', 'notes', '2026-01-02T00:00:00.000Z', 'https://github.com/alice/repo/releases/tag/v1.1.0', 1, 1);
-    insertRelease.run(3, 'v1.2.0', 'Release 3', 'notes', '2026-01-03T00:00:00.000Z', 'https://github.com/alice/repo/releases/tag/v1.2.0', 1, 0);
-    insertRelease.run(4, 'v1.3.0', 'Release 4', 'notes', '2026-01-04T00:00:00.000Z', 'https://github.com/alice/repo/releases/tag/v1.3.0', 1, 0);
-    insertRelease.run(5, 'v1.4.0', 'Release 5', 'notes', '2026-01-05T00:00:00.000Z', 'https://github.com/alice/repo/releases/tag/v1.4.0', 1, null);
+    insertRelease.run(
+      1,
+      'v1.0.0',
+      'Release 1',
+      'notes',
+      '2026-01-01T00:00:00.000Z',
+      'https://github.com/alice/repo/releases/tag/v1.0.0',
+      1,
+      1,
+    );
+    insertRelease.run(
+      2,
+      'v1.1.0',
+      'Release 2',
+      'notes',
+      '2026-01-02T00:00:00.000Z',
+      'https://github.com/alice/repo/releases/tag/v1.1.0',
+      1,
+      1,
+    );
+    insertRelease.run(
+      3,
+      'v1.2.0',
+      'Release 3',
+      'notes',
+      '2026-01-03T00:00:00.000Z',
+      'https://github.com/alice/repo/releases/tag/v1.2.0',
+      1,
+      0,
+    );
+    insertRelease.run(
+      4,
+      'v1.3.0',
+      'Release 4',
+      'notes',
+      '2026-01-04T00:00:00.000Z',
+      'https://github.com/alice/repo/releases/tag/v1.3.0',
+      1,
+      0,
+    );
+    insertRelease.run(
+      5,
+      'v1.4.0',
+      'Release 5',
+      'notes',
+      '2026-01-05T00:00:00.000Z',
+      'https://github.com/alice/repo/releases/tag/v1.4.0',
+      1,
+      null,
+    );
 
     const revBeforeFirst = (
-      await request(app)
-        .get('/api/sync/revisions')
-        .set('Authorization', AUTH_HEADER)
-        .expect(200)
+      await request(app).get('/api/sync/revisions').set('Authorization', AUTH_HEADER).expect(200)
     ).body.releases as number;
 
     // First call: must update exactly the 2 zero rows + 1 NULL row = 3 rows
@@ -90,10 +132,7 @@ describeIfDb('POST /api/releases/mark-all-read unread-only filtering', () => {
     expect(remainingUnread.c).toBe(0);
 
     const revAfterFirst = (
-      await request(app)
-        .get('/api/sync/revisions')
-        .set('Authorization', AUTH_HEADER)
-        .expect(200)
+      await request(app).get('/api/sync/revisions').set('Authorization', AUTH_HEADER).expect(200)
     ).body.releases as number;
     expect(revAfterFirst).toBe(revBeforeFirst + 3);
 
@@ -113,10 +152,7 @@ describeIfDb('POST /api/releases/mark-all-read unread-only filtering', () => {
     expect(secondMark.body).toEqual({ updated: 0 });
 
     const revAfterSecond = (
-      await request(app)
-        .get('/api/sync/revisions')
-        .set('Authorization', AUTH_HEADER)
-        .expect(200)
+      await request(app).get('/api/sync/revisions').set('Authorization', AUTH_HEADER).expect(200)
     ).body.releases as number;
     expect(revAfterSecond).toBe(revAfterFirst);
 

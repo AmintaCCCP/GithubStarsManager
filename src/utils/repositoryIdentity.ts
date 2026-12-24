@@ -46,10 +46,7 @@ export const normalizeRepositoryFullName = (fullName?: string | null): string =>
  * 避免未补全的 Trending 条目全部共享 id: 0 时发生键冲突；
  * 仅在 full_name 为空时回退到有效 id 或索引。
  */
-export const getDiscoveryRepoKey = (
-  repo: RepositoryIdentity,
-  index?: number,
-): string => {
+export const getDiscoveryRepoKey = (repo: RepositoryIdentity, index?: number): string => {
   const normalized = normalizeRepositoryFullName(repo.full_name);
   if (normalized) return normalized;
   if (isValidGitHubRepositoryId(repo.id)) return String(repo.id);
@@ -99,9 +96,7 @@ interface RepositoryIdentityIndex {
 // WeakMap 随旧数组 GC 自动回收，避免内存泄漏，并让同一次渲染周期内多张卡片的查找均摊 O(1)。
 const identityIndexCache = new WeakMap<readonly Repository[], RepositoryIdentityIndex>();
 
-const getRepositoryIdentityIndex = (
-  candidates: readonly Repository[],
-): RepositoryIdentityIndex => {
+const getRepositoryIdentityIndex = (candidates: readonly Repository[]): RepositoryIdentityIndex => {
   const cached = identityIndexCache.get(candidates);
   if (cached) return cached;
 

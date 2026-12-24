@@ -63,7 +63,10 @@ router.post('/api/logs/debug', (req, res) => {
   try {
     const enabled = req.body.enabled === true;
     logger.setLevel(enabled ? 'debug' : 'info');
-    logger.info('logs.debug', enabled ? 'Backend debug mode enabled' : 'Backend debug mode disabled');
+    logger.info(
+      'logs.debug',
+      enabled ? 'Backend debug mode enabled' : 'Backend debug mode disabled',
+    );
     res.json({ success: true, debugMode: logger.isDebugMode() });
   } catch (err) {
     logger.errorFromError('logs.debugToggle', 'Failed to toggle debug mode', err);

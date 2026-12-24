@@ -6,9 +6,14 @@ import { githubStatusStore } from './hooks/githubStatusStore';
 const mocks = vi.hoisted(() => {
   const storeState = {
     isAuthenticated: true,
-    user: { id: 1, login: 'alice', avatar_url: 'https://example.com/alice.png' } as { id: number; login: string; avatar_url: string } | null,
+    user: { id: 1, login: 'alice', avatar_url: 'https://example.com/alice.png' } as {
+      id: number;
+      login: string;
+      avatar_url: string;
+    } | null,
     githubToken: 'token-alice' as string | null,
-    currentView: 'repositories' as 'repositories' | 'gists' | 'releases' | 'forks' | 'settings' | 'subscription',
+    currentView: 'repositories' as
+      'repositories' | 'gists' | 'releases' | 'forks' | 'settings' | 'subscription',
     settingsReturnView: null as string | null,
     selectedCategory: 'all',
     themeMode: 'dark' as const,
@@ -43,9 +48,9 @@ const mocks = vi.hoisted(() => {
   return {
     storeState,
     useAppStore: Object.assign(
-      vi.fn((selector?: (state: typeof storeState) => unknown) => (
-        selector ? selector(storeState) : storeState
-      )),
+      vi.fn((selector?: (state: typeof storeState) => unknown) =>
+        selector ? selector(storeState) : storeState,
+      ),
       {
         getState: vi.fn(() => storeState),
       },
@@ -67,8 +72,22 @@ vi.mock('./hooks/aiAnalysisJobController', () => ({
     abortAllJobs: mocks.abortAllJobs,
   },
   useAIAnalysisJobs: () => ({
-    repositories: { kind: 'repositories', originView: 'repositories', isRunning: false, isPaused: false, progress: { current: 0, total: 0 }, currentItemLabel: null },
-    discovery: { kind: 'discovery', originView: 'subscription', isRunning: false, isPaused: false, progress: { current: 0, total: 0 }, currentItemLabel: null },
+    repositories: {
+      kind: 'repositories',
+      originView: 'repositories',
+      isRunning: false,
+      isPaused: false,
+      progress: { current: 0, total: 0 },
+      currentItemLabel: null,
+    },
+    discovery: {
+      kind: 'discovery',
+      originView: 'subscription',
+      isRunning: false,
+      isPaused: false,
+      progress: { current: 0, total: 0 },
+      currentItemLabel: null,
+    },
   }),
 }));
 
@@ -88,7 +107,9 @@ vi.mock('./services/logger', () => ({
     errorFromError: vi.fn(),
   },
 }));
-vi.mock('./components/LoginScreen', () => ({ LoginScreen: () => <div data-testid="login-screen" /> }));
+vi.mock('./components/LoginScreen', () => ({
+  LoginScreen: () => <div data-testid="login-screen" />,
+}));
 vi.mock('./components/Header', () => ({ Header: () => <header data-testid="app-header" /> }));
 vi.mock('./components/CategorySidebar', () => ({ CategorySidebar: () => null }));
 vi.mock('./components/SearchBar', () => ({
@@ -103,7 +124,9 @@ vi.mock('./components/ProfileStatusBanners', () => ({ ProfileStatusBanners: () =
 vi.mock('./components/ListsPushIndicator', () => ({ ListsPushIndicator: () => null }));
 vi.mock('./components/PluginPageHost', () => ({ PluginPageHost: () => null }));
 vi.mock('./components/DeepLinkHost', () => ({ DeepLinkHost: () => null }));
-vi.mock('./components/ErrorBoundary', () => ({ ErrorBoundary: ({ children }: { children: React.ReactNode }) => children }));
+vi.mock('./components/ErrorBoundary', () => ({
+  ErrorBoundary: ({ children }: { children: React.ReactNode }) => children,
+}));
 
 vi.mock('./components/RepositoryList', () => ({
   RepositoryList: () => {

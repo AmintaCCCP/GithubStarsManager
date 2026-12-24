@@ -5,7 +5,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const proxyRequestMock = vi.fn();
 const validateUrlMock = vi.fn();
 let storedGitHubToken: { value: string } | undefined = { value: 'encrypted-token' };
-const decryptMock = vi.fn((value: string) => (value === 'encrypted-token' ? 'github-token' : value));
+const decryptMock = vi.fn((value: string) =>
+  value === 'encrypted-token' ? 'github-token' : value,
+);
 
 vi.mock('../../src/db/connection.js', () => ({
   getDb: () => ({
@@ -13,9 +15,10 @@ vi.mock('../../src/db/connection.js', () => ({
       get: (key: string) => {
         if (!sql.includes('FROM settings')) return undefined;
         if (key === 'github_token') return storedGitHubToken;
-        if (key === 'proxy_config') return {
-          value: JSON.stringify({ enabled: true, type: 'http', host: '127.0.0.1', port: 7890 }),
-        };
+        if (key === 'proxy_config')
+          return {
+            value: JSON.stringify({ enabled: true, type: 'http', host: '127.0.0.1', port: 7890 }),
+          };
         return undefined;
       },
     }),
@@ -47,8 +50,14 @@ describe('GitHub proxy routes', () => {
     validateUrlMock.mockReset();
     storedGitHubToken = { value: 'encrypted-token' };
     decryptMock.mockReset();
-    decryptMock.mockImplementation((value: string) => (value === 'encrypted-token' ? 'github-token' : value));
-    proxyRequestMock.mockResolvedValue({ status: 200, data: { ok: true }, headers: { 'content-type': 'application/json' } });
+    decryptMock.mockImplementation((value: string) =>
+      value === 'encrypted-token' ? 'github-token' : value,
+    );
+    proxyRequestMock.mockResolvedValue({
+      status: 200,
+      data: { ok: true },
+      headers: { 'content-type': 'application/json' },
+    });
   });
 
   it('forwards GitHub API request body and configured proxy', async () => {
@@ -70,7 +79,12 @@ describe('GitHub proxy routes', () => {
     expect(options.body).toBe(JSON.stringify({ description: 'updated' }));
     expect(options.headers.Authorization).toBe('Bearer github-token');
     expect(options.headers['Content-Type']).toBe('application/json');
-    expect(options.proxyConfig).toMatchObject({ enabled: true, type: 'http', host: '127.0.0.1', port: 7890 });
+    expect(options.proxyConfig).toMatchObject({
+      enabled: true,
+      type: 'http',
+      host: '127.0.0.1',
+      port: 7890,
+    });
   });
 
   it('proxies raw gist file URLs through the configured proxy as text', async () => {
@@ -83,16 +97,27 @@ describe('GitHub proxy routes', () => {
 
     await request(app)
       .post('/api/proxy/github-raw')
-      .send({ url: 'https://gist.githubusercontent.com/karpathy/8627fe009c40f57531cb18360106ce95/raw/file' })
+      .send({
+        url: 'https://gist.githubusercontent.com/karpathy/8627fe009c40f57531cb18360106ce95/raw/file',
+      })
       .expect(200, 'raw file text');
 
-    expect(validateUrlMock).toHaveBeenCalledWith('https://gist.githubusercontent.com/karpathy/8627fe009c40f57531cb18360106ce95/raw/file');
+    expect(validateUrlMock).toHaveBeenCalledWith(
+      'https://gist.githubusercontent.com/karpathy/8627fe009c40f57531cb18360106ce95/raw/file',
+    );
     expect(proxyRequestMock).toHaveBeenCalledOnce();
     const options = proxyRequestMock.mock.calls[0][0];
-    expect(options.url).toBe('https://gist.githubusercontent.com/karpathy/8627fe009c40f57531cb18360106ce95/raw/file');
+    expect(options.url).toBe(
+      'https://gist.githubusercontent.com/karpathy/8627fe009c40f57531cb18360106ce95/raw/file',
+    );
     expect(options.method).toBe('GET');
     expect(options.preserveRawResponse).toBe(true);
-    expect(options.proxyConfig).toMatchObject({ enabled: true, type: 'http', host: '127.0.0.1', port: 7890 });
+    expect(options.proxyConfig).toMatchObject({
+      enabled: true,
+      type: 'http',
+      host: '127.0.0.1',
+      port: 7890,
+    });
   });
 
   it('rejects malformed raw gist URLs as client errors', async () => {
@@ -149,7 +174,9 @@ describe('GitHub proxy routes', () => {
       .send({ url: 'https://raw.githubusercontent.com/octocat/Hello-World/main/README' })
       .expect(200, '# Hello World');
 
-    expect(validateUrlMock).toHaveBeenCalledWith('https://raw.githubusercontent.com/octocat/Hello-World/main/README');
+    expect(validateUrlMock).toHaveBeenCalledWith(
+      'https://raw.githubusercontent.com/octocat/Hello-World/main/README',
+    );
     expect(proxyRequestMock).toHaveBeenCalledOnce();
     expect(proxyRequestMock.mock.calls[0][0].headers.Authorization).toBe('Bearer github-token');
   });
@@ -214,7 +241,9 @@ describe('GitHub proxy routes', () => {
     const app = createTestApp();
 
     await request(app)
-      .post('/api/proxy/github/search/repositories?q=terminal%20file%20manager%20in%3Aname%2Cdescription%2Ctopics&per_page=25')
+      .post(
+        '/api/proxy/github/search/repositories?q=terminal%20file%20manager%20in%3Aname%2Cdescription%2Ctopics&per_page=25',
+      )
       .send({ method: 'GET' })
       .expect(200, { ok: true });
 
@@ -285,20 +314,26 @@ describe('GitHub proxy routes', () => {
     });
     const app = createTestApp();
 
-    await request(app)
-      .post('/api/proxy/github/user')
-      .send({ method: 'GET' })
-      .expect(500, { error: 'Failed to decrypt GitHub token', code: 'GITHUB_TOKEN_DECRYPT_FAILED' });
+    await request(app).post('/api/proxy/github/user').send({ method: 'GET' }).expect(500, {
+      error: 'Failed to decrypt GitHub token',
+      code: 'GITHUB_TOKEN_DECRYPT_FAILED',
+    });
 
     await request(app)
       .post('/api/proxy/github-raw')
       .send({ url: 'https://raw.githubusercontent.com/octocat/Hello-World/main/README' })
-      .expect(500, { error: 'Failed to decrypt GitHub token', code: 'GITHUB_TOKEN_DECRYPT_FAILED' });
+      .expect(500, {
+        error: 'Failed to decrypt GitHub token',
+        code: 'GITHUB_TOKEN_DECRYPT_FAILED',
+      });
 
     await request(app)
       .post('/api/proxy/github/search/repositories')
       .send({ query_params: { q: 'terminal' } })
-      .expect(500, { error: 'Failed to decrypt GitHub token', code: 'GITHUB_TOKEN_DECRYPT_FAILED' });
+      .expect(500, {
+        error: 'Failed to decrypt GitHub token',
+        code: 'GITHUB_TOKEN_DECRYPT_FAILED',
+      });
 
     expect(proxyRequestMock).not.toHaveBeenCalled();
   });

@@ -16,7 +16,9 @@ function writePlugin(t, source) {
 }
 
 test('activates a plugin, runs an action, and deactivates it', async (t) => {
-  const entryPath = writePlugin(t, `
+  const entryPath = writePlugin(
+    t,
+    `
     let active = false;
     module.exports = {
       activate(context) { active = context.pluginId === 'com.example.runtime'; },
@@ -26,7 +28,8 @@ test('activates a plugin, runs an action, and deactivates it', async (t) => {
       },
       deactivate() { active = false; },
     };
-  `);
+  `,
+  );
   const runtime = createPluginRuntime({
     entryPath,
     pluginId: 'com.example.runtime',
@@ -37,8 +40,11 @@ test('activates a plugin, runs an action, and deactivates it', async (t) => {
   await runtime.activate();
   assert.equal(runtime.isActive(), true);
   assert.deepEqual(
-    await runtime.runAction({ actionId: 'show-name', repositories: [{ full_name: 'owner/project' }] }),
-    { type: 'text', content: 'owner/project' }
+    await runtime.runAction({
+      actionId: 'show-name',
+      repositories: [{ full_name: 'owner/project' }],
+    }),
+    { type: 'text', content: 'owner/project' },
   );
   await runtime.deactivate();
   assert.equal(runtime.isActive(), false);
@@ -54,7 +60,10 @@ test('surfaces plugin startup and action errors without crashing the host', asyn
   });
   await assert.rejects(broken.activate(), { code: 'PLUGIN_RUNTIME_ERROR', message: 'load failed' });
 
-  const actionEntry = writePlugin(t, `module.exports = { runAction() { throw new Error('action failed'); } };`);
+  const actionEntry = writePlugin(
+    t,
+    `module.exports = { runAction() { throw new Error('action failed'); } };`,
+  );
   const action = createPluginRuntime({
     entryPath: actionEntry,
     pluginId: 'com.example.action',
@@ -70,7 +79,10 @@ test('surfaces plugin startup and action errors without crashing the host', asyn
 });
 
 test('terminates a plugin runtime when a call times out', async (t) => {
-  const entryPath = writePlugin(t, `module.exports = { runAction() { return new Promise(() => {}); } };`);
+  const entryPath = writePlugin(
+    t,
+    `module.exports = { runAction() { return new Promise(() => {}); } };`,
+  );
   const runtime = createPluginRuntime({
     entryPath,
     pluginId: 'com.example.timeout',
@@ -89,7 +101,9 @@ test('terminates a plugin runtime when a call times out', async (t) => {
 });
 
 test('exposes only permission-backed Host capabilities to plugin code', async (t) => {
-  const entryPath = writePlugin(t, `
+  const entryPath = writePlugin(
+    t,
+    `
     let stored;
     module.exports = {
       async activate(context) {
@@ -99,7 +113,8 @@ test('exposes only permission-backed Host capabilities to plugin code', async (t
       },
       runAction() { return { type: 'text', content: String(stored) }; },
     };
-  `);
+  `,
+  );
   const events = [];
   const runtime = createPluginRuntime({
     entryPath,
@@ -115,16 +130,24 @@ test('exposes only permission-backed Host capabilities to plugin code', async (t
 
   await runtime.activate();
   assert.deepEqual(await runtime.runAction({ actionId: 'show', repositories: [] }), {
-    type: 'text', content: '42',
+    type: 'text',
+    content: '42',
   });
-  assert.deepEqual(events.map((event) => [event.capability, event.operation]), [
-    ['storage', 'set'], ['storage', 'get'], ['log', 'info'],
-  ]);
+  assert.deepEqual(
+    events.map((event) => [event.capability, event.operation]),
+    [
+      ['storage', 'set'],
+      ['storage', 'get'],
+      ['log', 'info'],
+    ],
+  );
   await runtime.deactivate();
 });
 
 test('exposes GitHub repository reads when only privateRepositories:read is granted', async (t) => {
-  const entryPath = writePlugin(t, `
+  const entryPath = writePlugin(
+    t,
+    `
     let context;
     module.exports = {
       activate(value) { context = value; },
@@ -134,7 +157,8 @@ test('exposes GitHub repository reads when only privateRepositories:read is gran
         return { type: 'text', content: repository.full_name };
       },
     };
-  `);
+  `,
+  );
   const events = [];
   const runtime = createPluginRuntime({
     entryPath,
@@ -150,7 +174,8 @@ test('exposes GitHub repository reads when only privateRepositories:read is gran
 
   await runtime.activate();
   assert.deepEqual(await runtime.runAction({ actionId: 'show', repositories: [] }), {
-    type: 'text', content: 'owner/private',
+    type: 'text',
+    content: 'owner/private',
   });
   assert.deepEqual(events, [
     ['github', 'searchRepositories'],
@@ -160,7 +185,9 @@ test('exposes GitHub repository reads when only privateRepositories:read is gran
 });
 
 test('runs release processors with semantic GitHub Host capabilities', async (t) => {
-  const entryPath = writePlugin(t, `
+  const entryPath = writePlugin(
+    t,
+    `
     let context;
     module.exports = {
       activate(value) { context = value; },
@@ -169,14 +196,20 @@ test('runs release processors with semantic GitHub Host capabilities', async (t)
         return { recommendedAssetId: release.assets[0].id, confidence: 1, reason: 'matched' };
       },
     };
-  `);
+  `,
+  );
   const runtime = createPluginRuntime({
-    entryPath, pluginId: 'com.example.release', permissions: ['releases:read'], timeoutMs: 2000,
+    entryPath,
+    pluginId: 'com.example.release',
+    permissions: ['releases:read'],
+    timeoutMs: 2000,
     capabilityHandler: async () => ({ assets: [{ id: 7 }] }),
   });
   await runtime.activate();
   assert.deepEqual(await runtime.runReleaseProcessor({ release: { id: 4, assets: [{ id: 7 }] } }), {
-    recommendedAssetId: 7, confidence: 1, reason: 'matched',
+    recommendedAssetId: 7,
+    confidence: 1,
+    reason: 'matched',
   });
   await runtime.deactivate();
 });
@@ -191,9 +224,14 @@ class FakeWorker extends EventEmitter {
   postMessage(message) {
     this.messages.push(message);
     if (message.type === 'request') {
-      queueMicrotask(() => this.emit('message', {
-        type: 'response', requestId: message.requestId, success: true, result: null,
-      }));
+      queueMicrotask(() =>
+        this.emit('message', {
+          type: 'response',
+          requestId: message.requestId,
+          success: true,
+          result: null,
+        }),
+      );
     }
   }
 
@@ -211,7 +249,10 @@ test('clears the active runtime when a Worker exits with code zero unexpectedly'
     }
   }
   const runtime = createPluginRuntime({
-    entryPath: 'unused.js', pluginId: 'com.example.exit', permissions: [], WorkerClass: CapturedWorker,
+    entryPath: 'unused.js',
+    pluginId: 'com.example.exit',
+    permissions: [],
+    WorkerClass: CapturedWorker,
   });
 
   await runtime.activate();
@@ -229,9 +270,14 @@ test('does not deliver an old Worker capability response to a replacement Worker
     }
   }
   let resolveCapability;
-  const capability = new Promise((resolve) => { resolveCapability = resolve; });
+  const capability = new Promise((resolve) => {
+    resolveCapability = resolve;
+  });
   const runtime = createPluginRuntime({
-    entryPath: 'unused.js', pluginId: 'com.example.race', permissions: [], WorkerClass: CapturedWorker,
+    entryPath: 'unused.js',
+    pluginId: 'com.example.race',
+    permissions: [],
+    WorkerClass: CapturedWorker,
     capabilityHandler: () => capability,
   });
 
@@ -245,7 +291,10 @@ test('does not deliver an old Worker capability response to a replacement Worker
 
   assert.equal(workers.length, 2);
   assert.equal(runtime.isActive(), true);
-  assert.equal(workers[1].messages.some((message) => message.type === 'host-response'), false);
+  assert.equal(
+    workers[1].messages.some((message) => message.type === 'host-response'),
+    false,
+  );
   runtime.terminate();
 });
 
@@ -258,7 +307,10 @@ test('keeps the replacement Worker active when the previous Worker exits late', 
     }
   }
   const runtime = createPluginRuntime({
-    entryPath: 'unused.js', pluginId: 'com.example.stale-exit', permissions: [], WorkerClass: CapturedWorker,
+    entryPath: 'unused.js',
+    pluginId: 'com.example.stale-exit',
+    permissions: [],
+    WorkerClass: CapturedWorker,
   });
 
   await runtime.activate();
@@ -276,7 +328,7 @@ test('keeps the replacement Worker active when the previous Worker exits late', 
   assert.equal(workers.length, 2);
   assert.equal(
     workers[1].messages.filter((message) => message.type === 'request').length,
-    requestsBefore + 1
+    requestsBefore + 1,
   );
   runtime.terminate();
 });
@@ -293,9 +345,14 @@ test('keeps a replacement Worker active after a stale startup timeout would have
     postMessage(message) {
       this.messages.push(message);
       if (message.type === 'request') {
-        queueMicrotask(() => this.emit('message', {
-          type: 'response', requestId: message.requestId, success: true, result: null,
-        }));
+        queueMicrotask(() =>
+          this.emit('message', {
+            type: 'response',
+            requestId: message.requestId,
+            success: true,
+            result: null,
+          }),
+        );
       }
     }
 
@@ -334,7 +391,10 @@ test('ignores late failure events from a Worker that was already replaced', asyn
     }
   }
   const runtime = createPluginRuntime({
-    entryPath: 'unused.js', pluginId: 'com.example.stale-failure', permissions: [], WorkerClass: CapturedWorker,
+    entryPath: 'unused.js',
+    pluginId: 'com.example.stale-failure',
+    permissions: [],
+    WorkerClass: CapturedWorker,
   });
 
   await runtime.activate();
@@ -342,7 +402,10 @@ test('ignores late failure events from a Worker that was already replaced', asyn
   await runtime.activate();
 
   workers[0].emit('error', new Error('late failure'));
-  workers[0].emit('message', { type: 'startup-error', error: { code: 'PLUGIN_RUNTIME_ERROR', message: 'late' } });
+  workers[0].emit('message', {
+    type: 'startup-error',
+    error: { code: 'PLUGIN_RUNTIME_ERROR', message: 'late' },
+  });
 
   assert.equal(runtime.isActive(), true);
   await runtime.activate();

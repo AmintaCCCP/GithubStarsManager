@@ -1,7 +1,3 @@
-
-
-
-
 import { useT } from '../../../i18n/useT';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
@@ -11,15 +7,19 @@ import { createGitHubApiService } from '../../../services/githubApiFactory';
 import { shouldBypassBackend } from '../../../services/routeMode';
 import { useAppStore } from '../../../store/useAppStore';
 import { useDialog } from '../../../hooks/useDialog';
-import { computeRpcDownloadKey, useReleaseArtifactActions } from '../../../hooks/useReleaseArtifactActions';
+import {
+  computeRpcDownloadKey,
+  useReleaseArtifactActions,
+} from '../../../hooks/useReleaseArtifactActions';
 import type { ReleaseDownloadLink } from '../../../utils/releaseDownloadLinks';
 import { isAbortError } from '../../../utils/abortUtils';
 
 const REMOTE_RELEASE_PAGE_SIZE = 100;
 const MAX_LIVE_RELEASES = 200;
 
-const asString = (value: unknown): string | null => typeof value === 'string' ? value : null;
-const asNumber = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) ? value : null;
+const asString = (value: unknown): string | null => (typeof value === 'string' ? value : null);
+const asNumber = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isFinite(value) ? value : null;
 
 const mapBackendAsset = (value: unknown): ReleaseAsset | null => {
   if (!value || typeof value !== 'object') return null;
@@ -87,13 +87,11 @@ const getRepositoryCoordinates = (fullName: string): { owner: string; name: stri
   return { owner, name };
 };
 
-const getErrorMessage = (error: unknown): string => (
-  error instanceof Error ? error.message : String(error)
-);
+const getErrorMessage = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
 
-const isPublishedReleaseRecord = (value: Record<string, unknown>): boolean => (
-  value.draft !== true && typeof value.published_at === 'string'
-);
+const isPublishedReleaseRecord = (value: Record<string, unknown>): boolean =>
+  value.draft !== true && typeof value.published_at === 'string';
 
 const downloadBrowserBlob = (blob: Blob, fileName: string) => {
   const objectUrl = URL.createObjectURL(blob);
@@ -108,15 +106,13 @@ const downloadBrowserBlob = (blob: Blob, fileName: string) => {
 };
 
 export const useRepositoryReleaseSheet = (repository: Repository) => {
-  const {
-
-    githubToken,
-    rpcDownloadConfig,
-  } = useAppStore(useShallow((state) => ({
-    language: state.language,
-    githubToken: state.githubToken,
-    rpcDownloadConfig: state.rpcDownloadConfig,
-  })));
+  const { githubToken, rpcDownloadConfig } = useAppStore(
+    useShallow((state) => ({
+      language: state.language,
+      githubToken: state.githubToken,
+      rpcDownloadConfig: state.rpcDownloadConfig,
+    })),
+  );
   const { toast } = useDialog();
   // RPC 发送与 AI 总结动作委托共享 hook（避免第三份拷贝）；summaries/downloadStates
   // 的对外形状由 hook 供给，downloadStates 的 key 已版本化为 computeRpcDownloadKey(link)。
@@ -130,7 +126,9 @@ export const useRepositoryReleaseSheet = (repository: Repository) => {
   const [error, setError] = useState<string | null>(null);
   // 非 RPC（浏览器）下载路径的行内 sending 状态不属 RPC 委托范围，留在本 hook；
   // 同样使用版本化 key，与 RPC 状态合并后对外暴露。
-  const [browserDownloadStates, setBrowserDownloadStates] = useState<Record<string, 'idle' | 'sending'>>({});
+  const [browserDownloadStates, setBrowserDownloadStates] = useState<
+    Record<string, 'idle' | 'sending'>
+  >({});
   const fetchAbortRef = useRef<AbortController | null>(null);
   const t = useT('repositories');
 
@@ -142,22 +140,28 @@ export const useRepositoryReleaseSheet = (repository: Repository) => {
 
   useEffect(() => cancelPendingRequests, [cancelPendingRequests]);
 
-  const fetchAllPages = useCallback(async (
-    getPage: (page: number, signal: AbortSignal) => Promise<{ releases: Release[]; hasMore: boolean }>,
-    signal: AbortSignal,
-  ): Promise<Release[]> => {
-    const collected: Release[] = [];
-    let page = 1;
+  const fetchAllPages = useCallback(
+    async (
+      getPage: (
+        page: number,
+        signal: AbortSignal,
+      ) => Promise<{ releases: Release[]; hasMore: boolean }>,
+      signal: AbortSignal,
+    ): Promise<Release[]> => {
+      const collected: Release[] = [];
+      let page = 1;
 
-    while (collected.length < MAX_LIVE_RELEASES) {
-      const { releases, hasMore } = await getPage(page, signal);
-      collected.push(...releases.slice(0, MAX_LIVE_RELEASES - collected.length));
-      if (!hasMore || collected.length >= MAX_LIVE_RELEASES) break;
-      page += 1;
-    }
+      while (collected.length < MAX_LIVE_RELEASES) {
+        const { releases, hasMore } = await getPage(page, signal);
+        collected.push(...releases.slice(0, MAX_LIVE_RELEASES - collected.length));
+        if (!hasMore || collected.length >= MAX_LIVE_RELEASES) break;
+        page += 1;
+      }
 
-    return collected;
-  }, []);
+      return collected;
+    },
+    [],
+  );
 
   const loadReleases = useCallback(async () => {
     fetchAbortRef.current?.abort();
@@ -176,7 +180,13 @@ export const useRepositoryReleaseSheet = (repository: Repository) => {
       if (!shouldBypassBackend() && backend.isAvailable) {
         try {
           liveReleases = await fetchAllPages(async (page, signal) => {
-            const records = await backend.getRepositoryReleases(owner, name, page, REMOTE_RELEASE_PAGE_SIZE, signal);
+            const records = await backend.getRepositoryReleases(
+              owner,
+              name,
+              page,
+              REMOTE_RELEASE_PAGE_SIZE,
+              signal,
+            );
             return {
               releases: records
                 .filter(isPublishedReleaseRecord)
@@ -192,11 +202,23 @@ export const useRepositoryReleaseSheet = (repository: Repository) => {
 
       if (liveReleases === null) {
         if (!githubToken) {
-          throw backendError || new Error(t('useRepositoryReleaseSheet.configure-a-github-token-in-settings-or-connect'));
+          throw (
+            backendError ||
+            new Error(
+              t('useRepositoryReleaseSheet.configure-a-github-token-in-settings-or-connect'),
+            )
+          );
         }
         const githubApi = createGitHubApiService(githubToken, { direct: true });
         liveReleases = await fetchAllPages(
-          (page, signal) => githubApi.getRepositoryReleasesPage(owner, name, page, REMOTE_RELEASE_PAGE_SIZE, signal),
+          (page, signal) =>
+            githubApi.getRepositoryReleasesPage(
+              owner,
+              name,
+              page,
+              REMOTE_RELEASE_PAGE_SIZE,
+              signal,
+            ),
           controller.signal,
         );
       }
@@ -215,49 +237,60 @@ export const useRepositoryReleaseSheet = (repository: Repository) => {
     }
   }, [resetArtifactStates, fetchAllPages, githubToken, repository, t]);
 
-  const sendAssetToRpc = useCallback(async (link: ReleaseDownloadLink) => {
-    // enabled 守卫留在 sheet：ReleaseCard 侧由按钮显隐承担（共享 hook 不重复判断）
-    if (!rpcDownloadConfig.enabled) return;
-    await sendRpcDownload(link);
-  }, [sendRpcDownload, rpcDownloadConfig.enabled]);
+  const sendAssetToRpc = useCallback(
+    async (link: ReleaseDownloadLink) => {
+      // enabled 守卫留在 sheet：ReleaseCard 侧由按钮显隐承担（共享 hook 不重复判断）
+      if (!rpcDownloadConfig.enabled) return;
+      await sendRpcDownload(link);
+    },
+    [sendRpcDownload, rpcDownloadConfig.enabled],
+  );
 
-  const downloadAsset = useCallback(async (link: ReleaseDownloadLink) => {
-    if (rpcDownloadConfig.enabled) {
-      await sendAssetToRpc(link);
-      return;
-    }
-
-    const downloadKey = computeRpcDownloadKey(link);
-    if (browserDownloadStates[downloadKey] === 'sending') return;
-    setBrowserDownloadStates((previous) => ({ ...previous, [downloadKey]: 'sending' }));
-
-    try {
-      let blob: Blob;
-      if (githubToken && link.authenticatedUrl) {
-        const response = await fetch(link.authenticatedUrl, {
-          headers: {
-            Accept: 'application/octet-stream',
-            Authorization: `Bearer ${githubToken}`,
-          },
-        });
-        if (!response.ok) {
-          throw new Error(`${t('useRepositoryReleaseSheet.download-failed')} (${response.status})`);
-        }
-        blob = await response.blob();
-      } else if (!shouldBypassBackend() && backend.isAvailable && link.authenticatedPath) {
-        blob = await backend.downloadGitHubResource(link.authenticatedPath);
-      } else {
-        window.open(link.url, '_blank', 'noopener,noreferrer');
-        setBrowserDownloadStates((previous) => ({ ...previous, [downloadKey]: 'idle' }));
+  const downloadAsset = useCallback(
+    async (link: ReleaseDownloadLink) => {
+      if (rpcDownloadConfig.enabled) {
+        await sendAssetToRpc(link);
         return;
       }
-      downloadBrowserBlob(blob, link.name);
-      setBrowserDownloadStates((previous) => ({ ...previous, [downloadKey]: 'idle' }));
-    } catch (downloadError) {
-      setBrowserDownloadStates((previous) => ({ ...previous, [downloadKey]: 'idle' }));
-      toast(`${t('useRepositoryReleaseSheet.download-failed')}: ${getErrorMessage(downloadError)}`, 'error');
-    }
-  }, [browserDownloadStates, githubToken, rpcDownloadConfig.enabled, sendAssetToRpc, t, toast]);
+
+      const downloadKey = computeRpcDownloadKey(link);
+      if (browserDownloadStates[downloadKey] === 'sending') return;
+      setBrowserDownloadStates((previous) => ({ ...previous, [downloadKey]: 'sending' }));
+
+      try {
+        let blob: Blob;
+        if (githubToken && link.authenticatedUrl) {
+          const response = await fetch(link.authenticatedUrl, {
+            headers: {
+              Accept: 'application/octet-stream',
+              Authorization: `Bearer ${githubToken}`,
+            },
+          });
+          if (!response.ok) {
+            throw new Error(
+              `${t('useRepositoryReleaseSheet.download-failed')} (${response.status})`,
+            );
+          }
+          blob = await response.blob();
+        } else if (!shouldBypassBackend() && backend.isAvailable && link.authenticatedPath) {
+          blob = await backend.downloadGitHubResource(link.authenticatedPath);
+        } else {
+          window.open(link.url, '_blank', 'noopener,noreferrer');
+          setBrowserDownloadStates((previous) => ({ ...previous, [downloadKey]: 'idle' }));
+          return;
+        }
+        downloadBrowserBlob(blob, link.name);
+        setBrowserDownloadStates((previous) => ({ ...previous, [downloadKey]: 'idle' }));
+      } catch (downloadError) {
+        setBrowserDownloadStates((previous) => ({ ...previous, [downloadKey]: 'idle' }));
+        toast(
+          `${t('useRepositoryReleaseSheet.download-failed')}: ${getErrorMessage(downloadError)}`,
+          'error',
+        );
+      }
+    },
+    [browserDownloadStates, githubToken, rpcDownloadConfig.enabled, sendAssetToRpc, t, toast],
+  );
 
   const generateSummary = artifactActions.generateSummary;
 

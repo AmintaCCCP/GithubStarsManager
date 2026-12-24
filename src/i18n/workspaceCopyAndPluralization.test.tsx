@@ -20,7 +20,7 @@ const mockStoreState: { language: AppLanguage } = { language: 'en' };
 
 vi.mock('../store/useAppStore', () => ({
   useAppStore: (selector?: (state: typeof mockStoreState) => unknown) =>
-    (selector ? selector(mockStoreState) : mockStoreState),
+    selector ? selector(mockStoreState) : mockStoreState,
 }));
 
 vi.mock('../hooks/useDialog', () => ({
@@ -190,13 +190,7 @@ describe('workspace copy, pluralization, and locale date formatting', () => {
   it('renders GistCard with pluralized file count and active app language date', () => {
     const gist = makeGist(1);
     const { rerender } = render(
-      <GistCard
-        gist={gist}
-        isMine
-        onOpen={vi.fn()}
-        onEdit={vi.fn()}
-        onUnstarred={vi.fn()}
-      />,
+      <GistCard gist={gist} isMine onOpen={vi.fn()} onEdit={vi.fn()} onUnstarred={vi.fn()} />,
     );
 
     expect(screen.getByText('1 file')).toBeInTheDocument();
@@ -218,14 +212,16 @@ describe('workspace copy, pluralization, and locale date formatting', () => {
 
   it('renders DiscoverySidebar with singular item count and active language date', () => {
     const oldTimestamp = '2025-05-10T12:00:00.000Z';
-    const channels: DiscoveryChannel[] = [{
-      id: 'trending',
-      name: '热门',
-      nameEn: 'Trending',
-      icon: 'trending',
-      description: 'Trending repos',
-      enabled: true,
-    }];
+    const channels: DiscoveryChannel[] = [
+      {
+        id: 'trending',
+        name: '热门',
+        nameEn: 'Trending',
+        icon: 'trending',
+        description: 'Trending repos',
+        enabled: true,
+      },
+    ];
     const counts = {
       trending: 1,
       'hot-release': 0,

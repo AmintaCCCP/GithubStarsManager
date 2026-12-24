@@ -3,12 +3,20 @@ import * as RadioGroupPrimitive from '@radix-ui/react-radio-group';
 import { Circle } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
-const RadioGroup = ({ className, ref, ...props }: React.ComponentProps<typeof RadioGroupPrimitive.Root>) => (
+const RadioGroup = ({
+  className,
+  ref,
+  ...props
+}: React.ComponentProps<typeof RadioGroupPrimitive.Root>) => (
   <RadioGroupPrimitive.Root ref={ref} className={cn('grid gap-2', className)} {...props} />
 );
 RadioGroup.displayName = RadioGroupPrimitive.Root.displayName;
 
-const RadioGroupItem = ({ className, ref, ...props }: React.ComponentProps<typeof RadioGroupPrimitive.Item>) => (
+const RadioGroupItem = ({
+  className,
+  ref,
+  ...props
+}: React.ComponentProps<typeof RadioGroupPrimitive.Item>) => (
   <RadioGroupPrimitive.Item
     ref={ref}
     className={cn(

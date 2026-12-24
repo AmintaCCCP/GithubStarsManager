@@ -82,7 +82,10 @@ function withRepo(callback) {
 }
 
 test('APP_LANGUAGES and namespaces stay in sync with the TypeScript source', () => {
-  const languagesTs = fs.readFileSync(path.join(__dirname, '..', 'src', 'i18n', 'languages.ts'), 'utf8');
+  const languagesTs = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'i18n', 'languages.ts'),
+    'utf8',
+  );
   const indexTs = fs.readFileSync(path.join(__dirname, '..', 'src', 'i18n', 'index.ts'), 'utf8');
   const codes = [...languagesTs.matchAll(/code: '([^']+)'/g)].map((match) => match[1]);
   const namespaceBlock = indexTs.match(/export const I18N_NAMESPACES = \[([\s\S]*?)\];/)[1];
@@ -96,11 +99,20 @@ test('looksHardcodedCopy flags JSX and UI props, and honors the allow comment', 
   assert.equal(Boolean(gate.looksHardcodedCopy('      <p>こんにちは</p>')), true);
   assert.equal(Boolean(gate.looksHardcodedCopy('      <p>안녕하세요</p>')), true);
   assert.equal(Boolean(gate.looksHardcodedCopy('      <p>Save failed now</p>')), true);
-  assert.equal(Boolean(gate.looksHardcodedCopy('      <p>保存失败</p> // i18n-allow-literal')), false);
+  assert.equal(
+    Boolean(gate.looksHardcodedCopy('      <p>保存失败</p> // i18n-allow-literal')),
+    false,
+  );
   assert.equal(Boolean(gate.looksHardcodedCopy('      placeholder="Search"')), false);
-  assert.equal(Boolean(gate.looksHardcodedCopy('      placeholder="Enter your GitHub token"')), true);
+  assert.equal(
+    Boolean(gate.looksHardcodedCopy('      placeholder="Enter your GitHub token"')),
+    true,
+  );
   assert.equal(Boolean(gate.looksHardcodedCopy('      const tPair = useTPair();')), true);
-  assert.equal(Boolean(gate.looksHardcodedCopy('      const tPair = useTPair(); // i18n-allow-literal')), true);
+  assert.equal(
+    Boolean(gate.looksHardcodedCopy('      const tPair = useTPair(); // i18n-allow-literal')),
+    true,
+  );
   assert.equal(Boolean(gate.looksHardcodedCopy("      return <span>{t('hello')}</span>;")), false);
 });
 
@@ -149,7 +161,9 @@ test('prop-drilled t() still resolves keys from any namespace', () =>
 test('bound useT namespace does not fall back to another namespace', () =>
   withRepo((root) => {
     for (const language of LANGUAGES) {
-      writeJson(path.join(root, 'src', 'locales', language, 'app.json'), { other: `${language} other` });
+      writeJson(path.join(root, 'src', 'locales', language, 'app.json'), {
+        other: `${language} other`,
+      });
       writeJson(path.join(root, 'src', 'locales', language, 'common.json'), {
         hello: language === 'zh' || language === 'zh-TW' ? '你好世界' : `${language} hello world`,
       });
@@ -167,7 +181,8 @@ test('bound useT does not resolve dotted keys from another namespace', () =>
   withRepo((root) => {
     for (const language of LANGUAGES) {
       writeJson(path.join(root, 'src', 'locales', language, 'app.json'), {
-        'panel.hello': language === 'zh' || language === 'zh-TW' ? '你好世界' : `${language} hello world`,
+        'panel.hello':
+          language === 'zh' || language === 'zh-TW' ? '你好世界' : `${language} hello world`,
       });
     }
     fs.writeFileSync(
@@ -206,7 +221,7 @@ test('PR added hardcoded copy fails, allow-literal does not', () =>
   withRepo((root) => {
     fs.writeFileSync(
       path.join(root, 'src', 'components', 'Hello.tsx'),
-      "export const Hello = () => <button>Save this now</button>;\n",
+      'export const Hello = () => <button>Save this now</button>;\n',
     );
     git(root, ['add', '.']);
     git(root, ['commit', '-m', 'hardcoded']);
@@ -216,7 +231,7 @@ test('PR added hardcoded copy fails, allow-literal does not', () =>
 
     fs.writeFileSync(
       path.join(root, 'src', 'components', 'Hello.tsx'),
-      "export const Hello = () => <button>Save this now</button>; // i18n-allow-literal\n",
+      'export const Hello = () => <button>Save this now</button>; // i18n-allow-literal\n',
     );
     git(root, ['add', '.']);
     git(root, ['commit', '-m', 'allowed']);
@@ -238,7 +253,7 @@ test('multiline JSX and same-line t() plus hardcoded copy both fail', () =>
 
     fs.writeFileSync(
       path.join(root, 'src', 'components', 'Hello.tsx'),
-      "export const Hello = () => (\n  <button>\n    Save this now\n  </button>\n);\n",
+      'export const Hello = () => (\n  <button>\n    Save this now\n  </button>\n);\n',
     );
     git(root, ['add', '.']);
     git(root, ['commit', '-m', 'multiline']);

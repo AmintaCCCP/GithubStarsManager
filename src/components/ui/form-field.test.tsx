@@ -20,7 +20,13 @@ describe('FormField and FieldError', () => {
 
   it('wires aria-invalid, aria-describedby, and role="alert" when error is present', () => {
     render(
-      <FormField id="api-key" label="API Key" required hint="Keep it secret" error="API key is required">
+      <FormField
+        id="api-key"
+        label="API Key"
+        required
+        hint="Keep it secret"
+        error="API key is required"
+      >
         {(fieldProps) => <Input {...fieldProps} />}
       </FormField>,
     );

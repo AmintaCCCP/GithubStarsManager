@@ -14,7 +14,14 @@ import { useDialog } from '../hooks/useDialog';
 import { useScrollbarFlash } from '../hooks/useScrollbarFlash';
 import { cn } from '../lib/utils';
 import { Button } from './ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from './ui/dialog';
 
 interface UpdateCheckerProps {
   onUpdateAvailable?: (version: VersionInfo) => void;
@@ -28,18 +35,21 @@ const ERROR_MESSAGE_KEY_BY_CODE: Record<UpdateCheckErrorCode, string> = {
 };
 
 export const UpdateChecker: React.FC<UpdateCheckerProps> = ({ onUpdateAvailable, renderRow }) => {
-  const { language, setUpdateNotification, setUpdatePromptDismissedVersion } = useAppStore(useShallow((state) => ({
-    language: state.language,
-    setUpdateNotification: state.setUpdateNotification,
-    setUpdatePromptDismissedVersion: state.setUpdatePromptDismissedVersion,
-  })));
+  const { language, setUpdateNotification, setUpdatePromptDismissedVersion } = useAppStore(
+    useShallow((state) => ({
+      language: state.language,
+      setUpdateNotification: state.setUpdateNotification,
+      setUpdatePromptDismissedVersion: state.setUpdatePromptDismissedVersion,
+    })),
+  );
   const { toast } = useDialog();
   const { checkForUpdates: checkForUpdatesRemote, openDownloadUrl } = useUpdateActions();
   const [isChecking, setIsChecking] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<VersionInfo | null>(null);
   const [showUpdateDialog, setShowUpdateDialog] = useState(false);
   const [errorCode, setErrorCode] = useState<UpdateCheckErrorCode | null>(null);
-  const { isScrolling: isChangelogScrolling, handleScroll: handleChangelogScroll } = useScrollbarFlash(showUpdateDialog);
+  const { isScrolling: isChangelogScrolling, handleScroll: handleChangelogScroll } =
+    useScrollbarFlash(showUpdateDialog);
 
   const t = useT('app');
 
@@ -152,7 +162,10 @@ export const UpdateChecker: React.FC<UpdateCheckerProps> = ({ onUpdateAvailable,
       )}
 
       <Dialog open={showUpdateDialog} onOpenChange={setShowUpdateDialog}>
-        <DialogContent className="flex max-h-[85vh] max-w-2xl flex-col gap-0 overflow-hidden p-0" closeLabel={t('updateChecker.close')}>
+        <DialogContent
+          className="flex max-h-[85vh] max-w-2xl flex-col gap-0 overflow-hidden p-0"
+          closeLabel={t('updateChecker.close')}
+        >
           <DialogHeader className="shrink-0 space-y-2.5 border-b border-subtle px-6 py-5 pr-12">
             <div className="flex items-center gap-3">
               <div className="flex size-10 items-center justify-center rounded-lg bg-accent-tint text-accent-text">
@@ -160,25 +173,34 @@ export const UpdateChecker: React.FC<UpdateCheckerProps> = ({ onUpdateAvailable,
               </div>
               <div>
                 <DialogTitle>{t('updateChecker.new-version-available')}</DialogTitle>
-                <DialogDescription className="tabular-nums">v{updateInfo?.number}</DialogDescription>
+                <DialogDescription className="tabular-nums">
+                  v{updateInfo?.number}
+                </DialogDescription>
               </div>
             </div>
             {updateInfo && (
               <div className="flex items-center gap-2 text-label-sm text-secondary">
                 <Calendar className="size-3.5 text-tertiary" />
-                <span>{t('updateChecker.release-date')} {formatDate(updateInfo.releaseDate)}</span>
+                <span>
+                  {t('updateChecker.release-date')} {formatDate(updateInfo.releaseDate)}
+                </span>
               </div>
             )}
           </DialogHeader>
           {updateInfo && (
             <div
-              className={cn('min-h-0 flex-1 overflow-y-auto px-6 py-5 scrollbar-on-scroll', isChangelogScrolling && 'scrolling')}
+              className={cn(
+                'min-h-0 flex-1 overflow-y-auto px-6 py-5 scrollbar-on-scroll',
+                isChangelogScrolling && 'scrolling',
+              )}
               onScroll={handleChangelogScroll}
               tabIndex={0}
               role="region"
               aria-label={t('updateChecker.what-s-new')}
             >
-              <h4 className="mb-2.5 text-label font-medium text-foreground">{t('updateChecker.what-s-new')}</h4>
+              <h4 className="mb-2.5 text-label font-medium text-foreground">
+                {t('updateChecker.what-s-new')}
+              </h4>
               <ul className="space-y-1.5">
                 {updateInfo.changelog.map((item, index) => (
                   <li key={index} className="flex items-start gap-2.5 text-label text-secondary">

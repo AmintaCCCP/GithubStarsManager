@@ -97,7 +97,7 @@ function buildScriptSrc(): string[] {
   collectInlineScripts(parse(html) as HtmlNode, scripts);
 
   const hashes = scripts.map(
-    (body) => `'sha256-${crypto.createHash('sha256').update(body, 'utf8').digest('base64')}'`
+    (body) => `'sha256-${crypto.createHash('sha256').update(body, 'utf8').digest('base64')}'`,
   );
   const directives = ["'self'", ...new Set(hashes)];
   if (html.toLowerCase().includes('data:text/javascript')) {
@@ -120,7 +120,7 @@ const COMPRESSION_EXCLUDED_PATHS = ['/mcp', '/sse', '/messages'];
 
 function isCompressionExcludedPath(requestPath: string): boolean {
   return COMPRESSION_EXCLUDED_PATHS.some(
-    (prefix) => requestPath === prefix || requestPath.startsWith(`${prefix}/`)
+    (prefix) => requestPath === prefix || requestPath.startsWith(`${prefix}/`),
   );
 }
 
@@ -202,7 +202,7 @@ export function createApp(): express.Express {
         'mcp-session-id',
         'Last-Event-ID',
       ],
-    })
+    }),
   );
   app.use(morgan('combined', { stream: morganLoggerStream }));
   app.use(
@@ -210,7 +210,7 @@ export function createApp(): express.Express {
       threshold: 1024,
       level: 6,
       filter: shouldCompressResponse,
-    })
+    }),
   );
 
   // In separated deployments behind a trusted reverse proxy (e.g. Nginx),
@@ -295,7 +295,10 @@ function startServer(): void {
   const server = app.listen(config.port, () => {
     logger.info('server.start', `Server running on port ${config.port}`);
     if (!config.apiSecret) {
-      logger.warn('server.auth', 'Running without API_SECRET and ALLOW_INSECURE_NO_AUTH is enabled — auth is disabled (dev mode)');
+      logger.warn(
+        'server.auth',
+        'Running without API_SECRET and ALLOW_INSECURE_NO_AUTH is enabled — auth is disabled (dev mode)',
+      );
     }
   });
 
@@ -316,7 +319,8 @@ function startServer(): void {
 
 // Only start server when run directly (not imported for tests)
 const isMainModule =
-  process.argv[1] && new URL(import.meta.url).pathname === new URL(`file://${process.argv[1]}`).pathname;
+  process.argv[1] &&
+  new URL(import.meta.url).pathname === new URL(`file://${process.argv[1]}`).pathname;
 if (isMainModule) {
   startServer();
 }

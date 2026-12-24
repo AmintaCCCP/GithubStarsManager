@@ -9,13 +9,14 @@ const alertVariants = cva(
       variant: {
         default: 'border-subtle bg-sunken text-foreground',
         warning: 'border-warning/30 bg-warning-tint text-foreground [&>svg]:text-status-amber',
-        destructive: 'border-destructive/30 bg-destructive-tint text-foreground [&>svg]:text-destructive',
+        destructive:
+          'border-destructive/30 bg-destructive-tint text-foreground [&>svg]:text-destructive',
       },
     },
     defaultVariants: {
       variant: 'default',
     },
-  }
+  },
 );
 
 const Alert = ({
@@ -29,7 +30,11 @@ const Alert = ({
 Alert.displayName = 'Alert';
 
 const AlertTitle = ({ className, ref, ...props }: React.ComponentProps<'h5'>) => (
-  <h5 ref={ref} className={cn('mb-1 font-medium leading-none tracking-tight', className)} {...props} />
+  <h5
+    ref={ref}
+    className={cn('mb-1 font-medium leading-none tracking-tight', className)}
+    {...props}
+  />
 );
 AlertTitle.displayName = 'AlertTitle';
 

@@ -35,10 +35,16 @@ describe('buildListsPushPlan', () => {
       [makeCategory()],
       [{ id: 'L_web', name: 'Web应用' }],
       { web: 'L_web' },
-      overrides
+      overrides,
     );
     expect(plan).toEqual([
-      { kind: 'persisted', categoryId: 'web', listId: 'L_web', remoteName: 'Web应用', targetName: 'Web应用' },
+      {
+        kind: 'persisted',
+        categoryId: 'web',
+        listId: 'L_web',
+        remoteName: 'Web应用',
+        targetName: 'Web应用',
+      },
     ]);
   });
 
@@ -47,23 +53,22 @@ describe('buildListsPushPlan', () => {
       [makeCategory({ name: 'Web Apps' })],
       [{ id: 'L_legacy', name: 'Web应用' }],
       {},
-      overrides
+      overrides,
     );
     expect(plan).toEqual([
-      { kind: 'matched', categoryId: 'web', listId: 'L_legacy', remoteName: 'Web应用', targetName: 'Web Apps' },
+      {
+        kind: 'matched',
+        categoryId: 'web',
+        listId: 'L_legacy',
+        remoteName: 'Web应用',
+        targetName: 'Web Apps',
+      },
     ]);
   });
 
   it('远端不存在时记为 create（名称为当前语言分类名）', () => {
-    const plan = buildListsPushPlan(
-      [makeCategory({ name: 'Web Apps' })],
-      [],
-      {},
-      overrides
-    );
-    expect(plan).toEqual([
-      { kind: 'create', categoryId: 'web', name: 'Web Apps' },
-    ]);
+    const plan = buildListsPushPlan([makeCategory({ name: 'Web Apps' })], [], {}, overrides);
+    expect(plan).toEqual([{ kind: 'create', categoryId: 'web', name: 'Web Apps' }]);
   });
 
   it('persistedId 指向的远端 list 已不存在时降级为名称匹配/新建', () => {
@@ -71,7 +76,7 @@ describe('buildListsPushPlan', () => {
       [makeCategory()],
       [{ id: 'L_other', name: '别的' }],
       { web: 'L_gone' },
-      overrides
+      overrides,
     );
     expect(plan[0].kind).toBe('create');
   });
@@ -79,9 +84,7 @@ describe('buildListsPushPlan', () => {
 
 describe('validateListsPushPlan', () => {
   it('未触发限制时返回 null', () => {
-    const plan: ListsPushPlanEntry[] = [
-      { kind: 'create', categoryId: 'web', name: 'Web应用' },
-    ];
+    const plan: ListsPushPlanEntry[] = [{ kind: 'create', categoryId: 'web', name: 'Web应用' }];
     expect(validateListsPushPlan(plan, 10)).toBeNull();
   });
 
@@ -92,13 +95,21 @@ describe('validateListsPushPlan', () => {
       { kind: 'create', categoryId: 'b', name: longName },
     ];
     const issue = validateListsPushPlan(plan, 0)!;
-    expect(issue.tooLongNames).toEqual([{ name: longName, length: GITHUB_LISTS_NAME_MAX_LENGTH + 1 }]);
+    expect(issue.tooLongNames).toEqual([
+      { name: longName, length: GITHUB_LISTS_NAME_MAX_LENGTH + 1 },
+    ]);
   });
 
   it('名称一致的复用项不检查长度（不会写入）', () => {
     const longName = 'a'.repeat(GITHUB_LISTS_NAME_MAX_LENGTH + 1);
     const plan: ListsPushPlanEntry[] = [
-      { kind: 'persisted', categoryId: 'a', listId: 'L_a', remoteName: longName, targetName: longName },
+      {
+        kind: 'persisted',
+        categoryId: 'a',
+        listId: 'L_a',
+        remoteName: longName,
+        targetName: longName,
+      },
     ];
     expect(validateListsPushPlan(plan, 1)).toBeNull();
   });
@@ -118,7 +129,11 @@ describe('validateListsPushPlan', () => {
       { kind: 'create', categoryId: 'b', name: 'B' },
     ];
     const issue = validateListsPushPlan(plan, GITHUB_LISTS_MAX_COUNT - 1)!;
-    expect(issue.countExceeded).toEqual({ existing: GITHUB_LISTS_MAX_COUNT - 1, needed: 2, available: 1 });
+    expect(issue.countExceeded).toEqual({
+      existing: GITHUB_LISTS_MAX_COUNT - 1,
+      needed: 2,
+      available: 1,
+    });
   });
 
   it('复用与改名不占用新建额度', () => {
@@ -131,9 +146,7 @@ describe('validateListsPushPlan', () => {
 
   it('名称与数量问题可同时报告', () => {
     const longName = 'a'.repeat(GITHUB_LISTS_NAME_MAX_LENGTH + 1);
-    const plan: ListsPushPlanEntry[] = [
-      { kind: 'create', categoryId: 'a', name: longName },
-    ];
+    const plan: ListsPushPlanEntry[] = [{ kind: 'create', categoryId: 'a', name: longName }];
     const issue = validateListsPushPlan(plan, GITHUB_LISTS_MAX_COUNT)!;
     expect(issue.tooLongNames).toHaveLength(1);
     expect(issue.countExceeded).not.toBeNull();

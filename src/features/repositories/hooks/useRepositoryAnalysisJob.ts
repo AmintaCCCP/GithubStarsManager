@@ -1,4 +1,4 @@
-import { useT } from "../../../i18n/useT";
+import { useT } from '../../../i18n/useT';
 import { useCallback, useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { Category, Repository } from '../../../types';
@@ -51,15 +51,17 @@ export const useRepositoryAnalysisJob = ({
     updateRepository,
     setLoading,
     setAnalysisProgress,
-  } = useAppStore(useShallow((state) => ({
-    githubToken: state.githubToken,
-    aiConfigs: state.aiConfigs,
-    activeAIConfig: state.activeAIConfig,
-    language: state.language,
-    updateRepository: state.updateRepository,
-    setLoading: state.setLoading,
-    setAnalysisProgress: state.setAnalysisProgress,
-  })));
+  } = useAppStore(
+    useShallow((state) => ({
+      githubToken: state.githubToken,
+      aiConfigs: state.aiConfigs,
+      activeAIConfig: state.activeAIConfig,
+      language: state.language,
+      updateRepository: state.updateRepository,
+      setLoading: state.setLoading,
+      setAnalysisProgress: state.setAnalysisProgress,
+    })),
+  );
 
   const { toast, confirm } = useDialog();
   const t = useT('repositories');
@@ -73,58 +75,70 @@ export const useRepositoryAnalysisJob = ({
     aiAnalysisJobController.resumeJob('repositories');
   }, []);
 
-  const requestStop = useCallback(async () => (
-    aiAnalysisJobController.requestStopJob('repositories', confirm, {
-      title: t('useRepositoryAnalysisJob.stop-ai-analysis'),
-      message: t('useRepositoryAnalysisJob.are-you-sure-you-want-to-stop-ai-analysis-analyz'),
-    })
-  ), [confirm, t]);
+  const requestStop = useCallback(
+    async () =>
+      aiAnalysisJobController.requestStopJob('repositories', confirm, {
+        title: t('useRepositoryAnalysisJob.stop-ai-analysis'),
+        message: t('useRepositoryAnalysisJob.are-you-sure-you-want-to-stop-ai-analysis-analyz'),
+      }),
+    [confirm, t],
+  );
 
-  const run = useCallback(async ({
-    repositories,
-    scope,
-    syncOnComplete,
-  }: RunRepositoryAnalysisOptions) => (
-    aiAnalysisJobController.runRepositoryJob({
-      repositories,
-      scope,
-      syncOnComplete,
-      allCategories,
-      githubToken,
+  const run = useCallback(
+    async ({ repositories, scope, syncOnComplete }: RunRepositoryAnalysisOptions) =>
+      aiAnalysisJobController.runRepositoryJob({
+        repositories,
+        scope,
+        syncOnComplete,
+        allCategories,
+        githubToken,
+        aiConfigs,
+        activeAIConfig,
+        language,
+        updateRepository,
+        setLoading,
+        setAnalysisProgress,
+        toast,
+        confirm,
+        tRepo: t,
+      }),
+    [
       aiConfigs,
       activeAIConfig,
-      language,
-      updateRepository,
-      setLoading,
-      setAnalysisProgress,
-      toast,
+      allCategories,
       confirm,
-      tRepo: t,
-    })
-  ), [
-    aiConfigs,
-    activeAIConfig,
-    allCategories,
-    confirm,
-    githubToken,
-    language,
-    setAnalysisProgress,
-    setLoading,
-    t,
-    toast,
-    updateRepository,
-  ]);
+      githubToken,
+      language,
+      setAnalysisProgress,
+      setLoading,
+      t,
+      toast,
+      updateRepository,
+    ],
+  );
 
   const aiConfigStatus = useAIConfigStatus();
 
-  return useMemo(() => ({
-    run,
-    pause,
-    resume,
-    requestStop,
-    isRunning: jobState.isRunning,
-    isPaused: jobState.isPaused,
-    progress: jobState.progress,
-    aiConfigStatus,
-  }), [aiConfigStatus, jobState.isPaused, jobState.isRunning, jobState.progress, pause, requestStop, resume, run]);
+  return useMemo(
+    () => ({
+      run,
+      pause,
+      resume,
+      requestStop,
+      isRunning: jobState.isRunning,
+      isPaused: jobState.isPaused,
+      progress: jobState.progress,
+      aiConfigStatus,
+    }),
+    [
+      aiConfigStatus,
+      jobState.isPaused,
+      jobState.isRunning,
+      jobState.progress,
+      pause,
+      requestStop,
+      resume,
+      run,
+    ],
+  );
 };

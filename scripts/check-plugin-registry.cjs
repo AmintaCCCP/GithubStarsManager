@@ -33,9 +33,9 @@ function collectSchemaViolations(value, schema, relativePath) {
   addFormats(ajv);
   const validate = ajv.compile(schema);
   if (validate(value)) return [];
-  return validate.errors.map((error) => (
-    `${relativePath}${error.instancePath || error.dataPath || ''}: ${error.message}`
-  ));
+  return validate.errors.map(
+    (error) => `${relativePath}${error.instancePath || error.dataPath || ''}: ${error.message}`,
+  );
 }
 
 function sortedUnique(values) {
@@ -61,7 +61,9 @@ function collectViolations(root = DEFAULT_ROOT) {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
     const key = `${entry.id ?? ''}\0${entry.version ?? ''}`;
     if (versions.has(key)) {
-      violations.push(`community-plugins.json[${index}]: duplicate (id, version) ${entry.id}@${entry.version}`);
+      violations.push(
+        `community-plugins.json[${index}]: duplicate (id, version) ${entry.id}@${entry.version}`,
+      );
     }
     versions.add(key);
 
@@ -71,8 +73,9 @@ function collectViolations(root = DEFAULT_ROOT) {
         .map((permission) => permission.slice('network:'.length)),
     );
     const declaredTargets = sortedUnique(
-      (Array.isArray(entry.networkTargets) ? entry.networkTargets : [])
-        .filter((target) => typeof target === 'string'),
+      (Array.isArray(entry.networkTargets) ? entry.networkTargets : []).filter(
+        (target) => typeof target === 'string',
+      ),
     );
     if (!sameStrings(permissionTargets, declaredTargets)) {
       violations.push(
@@ -83,13 +86,16 @@ function collectViolations(root = DEFAULT_ROOT) {
 
   const removalCoverage = new Map();
   for (const [index, entry] of removed.entries()) {
-    if (!entry || typeof entry !== 'object' || Array.isArray(entry) || typeof entry.id !== 'string') continue;
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry) || typeof entry.id !== 'string')
+      continue;
     const previous = removalCoverage.get(entry.id) ?? [];
     const versionsForEntry = Array.isArray(entry.versions) ? entry.versions : [];
     const coversAll = versionsForEntry.length === 0;
     for (const item of previous) {
-      const overlaps = coversAll || item.coversAll
-        || versionsForEntry.some((version) => item.versions.has(version));
+      const overlaps =
+        coversAll ||
+        item.coversAll ||
+        versionsForEntry.some((version) => item.versions.has(version));
       if (overlaps) {
         violations.push(
           `removed-plugins.json[${index}]: overlaps entry ${item.index} for ${entry.id}; removal records must be unambiguous`,

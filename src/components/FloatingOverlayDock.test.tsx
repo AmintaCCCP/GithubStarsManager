@@ -3,10 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FloatingOverlayDock } from './FloatingOverlayDock';
 import { BackToTop } from './BackToTop';
 import { DialogProvider } from '../hooks/useDialog';
-import {
-  clearToastBottomObstacles,
-  setBulkToolbarOffset,
-} from '../hooks/useToastViewportOffset';
+import { clearToastBottomObstacles, setBulkToolbarOffset } from '../hooks/useToastViewportOffset';
 
 const storeMocks = vi.hoisted(() => ({
   state: {
@@ -16,7 +13,8 @@ const storeMocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../store/useAppStore', () => ({
-  useAppStore: (selector: (state: typeof storeMocks.state) => unknown) => selector(storeMocks.state),
+  useAppStore: (selector: (state: typeof storeMocks.state) => unknown) =>
+    selector(storeMocks.state),
 }));
 
 describe('FloatingOverlayDock', () => {
@@ -38,7 +36,9 @@ describe('FloatingOverlayDock', () => {
     render(
       <FloatingOverlayDock>
         <div data-testid="push-card">Pushing categories to Lists</div>
-        <button type="button" data-testid="debug-pill">DEBUG FE</button>
+        <button type="button" data-testid="debug-pill">
+          DEBUG FE
+        </button>
       </FloatingOverlayDock>,
     );
 
@@ -74,7 +74,9 @@ describe('FloatingOverlayDock', () => {
     act(() => {
       setBulkToolbarOffset(72);
     });
-    expect(document.documentElement.style.getPropertyValue('--app-bulk-toolbar-offset')).toBe('72px');
+    expect(document.documentElement.style.getPropertyValue('--app-bulk-toolbar-offset')).toBe(
+      '72px',
+    );
 
     act(() => {
       setBulkToolbarOffset(null);
@@ -103,9 +105,9 @@ describe('FloatingOverlayDock', () => {
     const dock = document.querySelector('[data-floating-overlay-dock="true"]') as HTMLElement;
     const viewport = document.querySelector('ol') as HTMLElement;
     Object.defineProperty(dock, 'offsetHeight', { value: 40, configurable: true });
-    const computedStyleSpy = vi.spyOn(window, 'getComputedStyle').mockReturnValue(
-      { bottom: '88px' } as CSSStyleDeclaration,
-    );
+    const computedStyleSpy = vi
+      .spyOn(window, 'getComputedStyle')
+      .mockReturnValue({ bottom: '88px' } as CSSStyleDeclaration);
 
     try {
       fireEvent.transitionEnd(dock, { propertyName: 'bottom' });

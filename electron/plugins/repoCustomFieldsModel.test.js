@@ -27,7 +27,12 @@ test('sanitizeDoc normalizes stored data and survives malformed input', () => {
   });
   assert.equal(doc.schema, 1);
   assert.equal(doc.fields.length, 3);
-  assert.deepEqual(doc.fields[0], { id: 'a', type: 'link', name: '官网', value: 'https://openai.com' });
+  assert.deepEqual(doc.fields[0], {
+    id: 'a',
+    type: 'link',
+    name: '官网',
+    value: 'https://openai.com',
+  });
   // 缺失 id 补齐、未知 format 回退为 markdown；未知类型与非法条目被丢弃。
   assert.equal(doc.fields[1].type, 'note');
   assert.match(doc.fields[1].id, /^f_\d+_/);
@@ -42,7 +47,10 @@ test('sanitizeDoc normalizes stored data and survives malformed input', () => {
 
 test('sanitizeDoc caps the number of fields', () => {
   const many = Array.from({ length: model.MAX_FIELDS + 10 }, (_, index) => ({
-    id: `f${index}`, type: 'text', name: `n${index}`, value: 'v',
+    id: `f${index}`,
+    type: 'text',
+    name: `n${index}`,
+    value: 'v',
   }));
   assert.equal(model.sanitizeDoc({ fields: many }).fields.length, model.MAX_FIELDS);
 });
@@ -60,35 +68,61 @@ test('draftToDoc validates names, links and value budgets', () => {
     { id: 'c', type: 'link', name: '官网', value: 'https://openai.com' },
   ]);
 
-  assert.deepEqual(model.draftToDoc([{ id: 'a', type: 'text', name: '   ', value: 'x' }]),
-    { ok: false, problems: [{ index: 0, kind: 'name' }] });
+  assert.deepEqual(model.draftToDoc([{ id: 'a', type: 'text', name: '   ', value: 'x' }]), {
+    ok: false,
+    problems: [{ index: 0, kind: 'name' }],
+  });
   // 链接字段可以不填名称（issue #574：无自定义名时显示链接）。
-  const unnamedLink = model.draftToDoc([{ id: 'a', type: 'link', name: '', value: 'https://openai.com' }]);
+  const unnamedLink = model.draftToDoc([
+    { id: 'a', type: 'link', name: '', value: 'https://openai.com' },
+  ]);
   assert.equal(unnamedLink.ok, true);
-  assert.deepEqual(unnamedLink.doc.fields, [{ id: 'a', type: 'link', name: '', value: 'https://openai.com' }]);
+  assert.deepEqual(unnamedLink.doc.fields, [
+    { id: 'a', type: 'link', name: '', value: 'https://openai.com' },
+  ]);
   // 但链接值本身不能为空。
-  assert.deepEqual(model.draftToDoc([{ id: 'a', type: 'link', name: '', value: '  ' }]),
-    { ok: false, problems: [{ index: 0, kind: 'value' }] });
-  assert.deepEqual(model.draftToDoc([{ id: 'a', type: 'link', name: 'L', value: 'ftp://x' }]),
-    { ok: false, problems: [{ index: 0, kind: 'value' }] });
-  assert.deepEqual(model.draftToDoc([{ id: 'a', type: 'link', name: 'L', value: 'javascript:alert(1)' }]),
-    { ok: false, problems: [{ index: 0, kind: 'value' }] });
-  assert.deepEqual(model.draftToDoc([{ id: 'a', type: 'text', name: 'N', value: 'x'.repeat(model.MAX_VALUE_CHARS + 1) }]),
-    { ok: false, problems: [{ index: 0, kind: 'value' }] });
-  const tooMany = Array.from({ length: model.MAX_FIELDS + 1 }, () => ({ type: 'text', name: 'n', value: 'v' }));
+  assert.deepEqual(model.draftToDoc([{ id: 'a', type: 'link', name: '', value: '  ' }]), {
+    ok: false,
+    problems: [{ index: 0, kind: 'value' }],
+  });
+  assert.deepEqual(model.draftToDoc([{ id: 'a', type: 'link', name: 'L', value: 'ftp://x' }]), {
+    ok: false,
+    problems: [{ index: 0, kind: 'value' }],
+  });
+  assert.deepEqual(
+    model.draftToDoc([{ id: 'a', type: 'link', name: 'L', value: 'javascript:alert(1)' }]),
+    { ok: false, problems: [{ index: 0, kind: 'value' }] },
+  );
+  assert.deepEqual(
+    model.draftToDoc([
+      { id: 'a', type: 'text', name: 'N', value: 'x'.repeat(model.MAX_VALUE_CHARS + 1) },
+    ]),
+    { ok: false, problems: [{ index: 0, kind: 'value' }] },
+  );
+  const tooMany = Array.from({ length: model.MAX_FIELDS + 1 }, () => ({
+    type: 'text',
+    name: 'n',
+    value: 'v',
+  }));
   assert.equal(model.draftToDoc(tooMany).ok, false);
 });
 
 test('draftToDoc rejects documents that exceed the 64 KiB storage budget', () => {
   const big = Array.from({ length: model.MAX_FIELDS }, (_, index) => ({
-    id: `f${index}`, type: 'note', name: `字段${index}`, value: 'x'.repeat(model.MAX_VALUE_CHARS),
+    id: `f${index}`,
+    type: 'note',
+    name: `字段${index}`,
+    value: 'x'.repeat(model.MAX_VALUE_CHARS),
   }));
   const result = model.draftToDoc(big);
   assert.equal(result.ok, false);
   assert.deepEqual(result.problems, [{ index: -1, kind: 'doc' }]);
 
   const small = Array.from({ length: model.MAX_FIELDS }, (_, index) => ({
-    id: `f${index}`, type: 'text', name: `字段${index}`, value: '短内容',
+    id: `f${index}`,
+    type: 'text',
+    name: `字段${index}`,
+    value: '短内容',
   }));
   assert.equal(model.draftToDoc(small).ok, true);
 });
@@ -124,17 +158,19 @@ test('isExternalUrl mirrors the host shell.openExternal whitelist', () => {
 });
 
 test('renderMarkdown escapes everything and only emits whitelisted tags', () => {
-  const html = model.renderMarkdown([
-    '# 标题 <script>alert(1)</script>',
-    '',
-    '- **粗体** 与 *斜体* 和 ~~删除~~ 以及 `code <img>`',
-    '- [链接](https://openai.com) 与 [坏链接](javascript:alert(1))',
-    '> 引用 <b>x</b>',
-    '',
-    '```js',
-    'const a = "<script>";',
-    '```',
-  ].join('\n'));
+  const html = model.renderMarkdown(
+    [
+      '# 标题 <script>alert(1)</script>',
+      '',
+      '- **粗体** 与 *斜体* 和 ~~删除~~ 以及 `code <img>`',
+      '- [链接](https://openai.com) 与 [坏链接](javascript:alert(1))',
+      '> 引用 <b>x</b>',
+      '',
+      '```js',
+      'const a = "<script>";',
+      '```',
+    ].join('\n'),
+  );
 
   assert.equal(html.includes('<script'), false);
   assert.equal(html.includes('<img'), false);

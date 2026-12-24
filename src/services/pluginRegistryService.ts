@@ -44,9 +44,8 @@ interface PluginRegistryElectronAPI {
   load: () => Promise<PluginRegistryLoadResult>;
 }
 
-const getApi = (): PluginRegistryElectronAPI | undefined => (
-  typeof window === 'undefined' ? undefined : window.electronAPI?.plugins?.registry
-);
+const getApi = (): PluginRegistryElectronAPI | undefined =>
+  typeof window === 'undefined' ? undefined : window.electronAPI?.plugins?.registry;
 
 export const pluginRegistryService = {
   /** 只有桌面端有这条通道；Web 形态返回 false，界面据此隐藏社区区块。 */
@@ -57,7 +56,13 @@ export const pluginRegistryService = {
   async load(): Promise<PluginRegistryLoadResult> {
     const api = getApi();
     if (!api) {
-      return { success: false, error: { code: 'REGISTRY_UNAVAILABLE', message: 'Plugin registry is only available in the desktop client' } };
+      return {
+        success: false,
+        error: {
+          code: 'REGISTRY_UNAVAILABLE',
+          message: 'Plugin registry is only available in the desktop client',
+        },
+      };
     }
     return api.load();
   },

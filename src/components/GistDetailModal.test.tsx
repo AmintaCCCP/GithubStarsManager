@@ -80,9 +80,7 @@ describe('GistDetailModal', () => {
       }),
     );
 
-    const { container } = render(
-      <GistDetailModal gist={rawGist} isOpen onClose={vi.fn()} />,
-    );
+    const { container } = render(<GistDetailModal gist={rawGist} isOpen onClose={vi.fn()} />);
 
     const status = await screen.findByRole('status');
     expect(status).toHaveAttribute('aria-live', 'polite');

@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import type { Category, Repository } from '../../types';
 import { defaultCategories } from '../schema';
 import { getAllCategories, getCategoryNameVariants } from '../helpers/categoryHelpers';
-import { computeCustomCategory, matchesCategory, resolveCategoryAssignment } from '../../utils/categoryUtils';
+import {
+  computeCustomCategory,
+  matchesCategory,
+  resolveCategoryAssignment,
+} from '../../utils/categoryUtils';
 import { fixturePath, readFixture, shouldUpdateFixtures, writeFixture } from '../../test/fixtureIo';
 
 /**
@@ -13,23 +17,24 @@ import { fixturePath, readFixture, shouldUpdateFixtures, writeFixture } from '..
  */
 const FIXTURE_FILE = fixturePath(import.meta.url, 'category-language.snapshot.json');
 
-const makeRepo = (partial: Partial<Repository>): Repository => ({
-  id: 1,
-  name: 'sample-app',
-  full_name: 'acme/sample-app',
-  description: 'A sample repository',
-  html_url: 'https://github.com/acme/sample-app',
-  stargazers_count: 1,
-  forks_count: 0,
-  forks: 0,
-  language: 'TypeScript',
-  created_at: '2024-01-01T00:00:00Z',
-  updated_at: '2024-06-01T00:00:00Z',
-  pushed_at: '2024-06-01T00:00:00Z',
-  owner: { login: 'acme', avatar_url: '' },
-  topics: [],
-  ...partial,
-}) as Repository;
+const makeRepo = (partial: Partial<Repository>): Repository =>
+  ({
+    id: 1,
+    name: 'sample-app',
+    full_name: 'acme/sample-app',
+    description: 'A sample repository',
+    html_url: 'https://github.com/acme/sample-app',
+    stargazers_count: 1,
+    forks_count: 0,
+    forks: 0,
+    language: 'TypeScript',
+    created_at: '2024-01-01T00:00:00Z',
+    updated_at: '2024-06-01T00:00:00Z',
+    pushed_at: '2024-06-01T00:00:00Z',
+    owner: { login: 'acme', avatar_url: '' },
+    topics: [],
+    ...partial,
+  }) as Repository;
 
 const categoryIn = (language: 'zh' | 'en', id: string): Category => {
   const found = getAllCategories([], language).find((category) => category.id === id);
@@ -63,25 +68,89 @@ const buildSnapshot = () => {
       withOverride: getCategoryNameVariants('开发工具', 'My Tools'),
     },
     matchesCategory: {
-      lockedZhName_vs_zhWeb: matchesCategory(makeRepo({ custom_category: 'Web应用', category_locked: true }), categoryIn('zh', 'web'), 'effective'),
-      lockedZhName_vs_enWeb: matchesCategory(makeRepo({ custom_category: 'Web应用', category_locked: true }), categoryIn('en', 'web'), 'effective'),
-      lockedEnName_vs_enWeb: matchesCategory(makeRepo({ custom_category: 'Web Apps', category_locked: true }), categoryIn('en', 'web'), 'effective'),
-      lockedEnName_vs_zhWeb: matchesCategory(makeRepo({ custom_category: 'Web Apps', category_locked: true }), categoryIn('zh', 'web'), 'effective'),
-      lockedCustomExactName: matchesCategory(makeRepo({ custom_category: 'My Tools', category_locked: true }), { id: 'c1', name: 'My Tools', icon: 'x', keywords: [], isCustom: true }, 'effective'),
-      emptyCustomCategory_vs_zhWeb: matchesCategory(makeRepo({ custom_category: '', category_locked: true }), categoryIn('zh', 'web'), 'effective'),
-      zhAiTags_vs_zhDevtools: matchesCategory(makeRepo({ ai_tags: ['开发工具', 'cli'] }), categoryIn('zh', 'devtools')),
-      enAiTags_vs_enDevtools: matchesCategory(makeRepo({ ai_tags: ['development tools'] }), categoryIn('en', 'devtools')),
-      enAiTags_vs_zhDevtools: matchesCategory(makeRepo({ ai_tags: ['development tools'] }), categoryIn('zh', 'devtools')),
-      effectiveCustomTagsBeatAiTags: matchesCategory(makeRepo({ custom_tags: ['database'], ai_tags: ['game'] }), categoryIn('zh', 'database'), 'effective'),
-      repoTextFallback_vs_enDesktop: matchesCategory(makeRepo({ ai_tags: [], description: 'A desktop app built with electron' }), categoryIn('en', 'desktop')),
+      lockedZhName_vs_zhWeb: matchesCategory(
+        makeRepo({ custom_category: 'Web应用', category_locked: true }),
+        categoryIn('zh', 'web'),
+        'effective',
+      ),
+      lockedZhName_vs_enWeb: matchesCategory(
+        makeRepo({ custom_category: 'Web应用', category_locked: true }),
+        categoryIn('en', 'web'),
+        'effective',
+      ),
+      lockedEnName_vs_enWeb: matchesCategory(
+        makeRepo({ custom_category: 'Web Apps', category_locked: true }),
+        categoryIn('en', 'web'),
+        'effective',
+      ),
+      lockedEnName_vs_zhWeb: matchesCategory(
+        makeRepo({ custom_category: 'Web Apps', category_locked: true }),
+        categoryIn('zh', 'web'),
+        'effective',
+      ),
+      lockedCustomExactName: matchesCategory(
+        makeRepo({ custom_category: 'My Tools', category_locked: true }),
+        { id: 'c1', name: 'My Tools', icon: 'x', keywords: [], isCustom: true },
+        'effective',
+      ),
+      emptyCustomCategory_vs_zhWeb: matchesCategory(
+        makeRepo({ custom_category: '', category_locked: true }),
+        categoryIn('zh', 'web'),
+        'effective',
+      ),
+      zhAiTags_vs_zhDevtools: matchesCategory(
+        makeRepo({ ai_tags: ['开发工具', 'cli'] }),
+        categoryIn('zh', 'devtools'),
+      ),
+      enAiTags_vs_enDevtools: matchesCategory(
+        makeRepo({ ai_tags: ['development tools'] }),
+        categoryIn('en', 'devtools'),
+      ),
+      enAiTags_vs_zhDevtools: matchesCategory(
+        makeRepo({ ai_tags: ['development tools'] }),
+        categoryIn('zh', 'devtools'),
+      ),
+      effectiveCustomTagsBeatAiTags: matchesCategory(
+        makeRepo({ custom_tags: ['database'], ai_tags: ['game'] }),
+        categoryIn('zh', 'database'),
+        'effective',
+      ),
+      repoTextFallback_vs_enDesktop: matchesCategory(
+        makeRepo({ ai_tags: [], description: 'A desktop app built with electron' }),
+        categoryIn('en', 'desktop'),
+      ),
     },
     resolveCategoryAssignment: {
-      zhDefaultHit_returnsUndefined: resolveCategoryAssignment(makeRepo({ ai_tags: ['开发工具', 'cli'] }), ['开发工具', 'cli'], zhCategories),
-      enDefaultHit_returnsUndefined: resolveCategoryAssignment(makeRepo({ ai_tags: ['development tools'] }), ['development tools'], enCategories),
-      customHit_returnsName: resolveCategoryAssignment(makeRepo({ ai_tags: ['deploy'] }), ['deploy'], catsWithCustom),
-      lockedKept_whenValid: resolveCategoryAssignment(makeRepo({ ai_tags: ['game'], custom_category: '部署', category_locked: true }), ['game'], catsWithCustom),
-      emptyCleared_kept: resolveCategoryAssignment(makeRepo({ ai_tags: ['game'], custom_category: '' }), ['game'], zhCategories),
-      noMatch_returnsUndefined: resolveCategoryAssignment(makeRepo({ ai_tags: ['zzzunmatched'] }), ['zzzunmatched'], zhCategories),
+      zhDefaultHit_returnsUndefined: resolveCategoryAssignment(
+        makeRepo({ ai_tags: ['开发工具', 'cli'] }),
+        ['开发工具', 'cli'],
+        zhCategories,
+      ),
+      enDefaultHit_returnsUndefined: resolveCategoryAssignment(
+        makeRepo({ ai_tags: ['development tools'] }),
+        ['development tools'],
+        enCategories,
+      ),
+      customHit_returnsName: resolveCategoryAssignment(
+        makeRepo({ ai_tags: ['deploy'] }),
+        ['deploy'],
+        catsWithCustom,
+      ),
+      lockedKept_whenValid: resolveCategoryAssignment(
+        makeRepo({ ai_tags: ['game'], custom_category: '部署', category_locked: true }),
+        ['game'],
+        catsWithCustom,
+      ),
+      emptyCleared_kept: resolveCategoryAssignment(
+        makeRepo({ ai_tags: ['game'], custom_category: '' }),
+        ['game'],
+        zhCategories,
+      ),
+      noMatch_returnsUndefined: resolveCategoryAssignment(
+        makeRepo({ ai_tags: ['zzzunmatched'] }),
+        ['zzzunmatched'],
+        zhCategories,
+      ),
     },
     computeCustomCategory: {
       empty: computeCustomCategory('', 'Web应用', 'Web应用'),

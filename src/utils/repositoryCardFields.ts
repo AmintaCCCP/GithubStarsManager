@@ -11,7 +11,7 @@ import {
  * 同一条路径，不需要为每个新字段单独写迁移。
  */
 export const normalizeRepositoryCardFields = (value: unknown): RepositoryCardFields => {
-  const record = value && typeof value === 'object' ? value as Record<string, unknown> : {};
+  const record = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
   const normalized = { ...DEFAULT_REPOSITORY_CARD_FIELDS };
   for (const id of REPOSITORY_CARD_FIELD_IDS) {
     if (typeof record[id] === 'boolean') normalized[id] = record[id] as boolean;

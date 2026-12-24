@@ -70,7 +70,8 @@ export interface RepositoryHealthFact {
  * - `no-releases`：仅在已确认同步过 Release（`has_fetched_releases === true`）时才给出。
  * - `no-recent-activity`：最近一次 push 超过 `NO_RECENT_ACTIVITY_DAYS`，中性描述。
  */
-export type RepositoryHealthSignalId = 'archived' | 'disabled' | 'no-releases' | 'no-recent-activity';
+export type RepositoryHealthSignalId =
+  'archived' | 'disabled' | 'no-releases' | 'no-recent-activity';
 
 export interface RepositoryHealthSignal {
   id: RepositoryHealthSignalId;

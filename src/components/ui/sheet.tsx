@@ -4,10 +4,7 @@ import { X } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { useKeepAliveCloseAutoFocus, useKeepAliveOverlayOpen } from './useKeepAliveOverlay';
 
-const Sheet = ({
-  open,
-  ...props
-}: React.ComponentProps<typeof DialogPrimitive.Root>) => {
+const Sheet = ({ open, ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) => {
   const effectiveOpen = useKeepAliveOverlayOpen(open);
 
   return <DialogPrimitive.Root open={effectiveOpen} {...props} />;
@@ -16,14 +13,16 @@ Sheet.displayName = 'Sheet';
 
 const SheetPortal = DialogPrimitive.Portal;
 
-const SheetOverlay = ({ className, onClick, ref, ...props }: React.ComponentProps<typeof DialogPrimitive.Overlay>) => (
+const SheetOverlay = ({
+  className,
+  onClick,
+  ref,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Overlay>) => (
   <DialogPrimitive.Overlay
     ref={ref}
     data-slot="sheet-overlay"
-    className={cn(
-      'motion-scrim fixed inset-0 z-modal bg-scrim',
-      className,
-    )}
+    className={cn('motion-scrim fixed inset-0 z-modal bg-scrim', className)}
     onClick={(event) => {
       event.stopPropagation();
       onClick?.(event);
@@ -86,10 +85,12 @@ const SheetContent = ({
       >
         {children}
         {showClose && (
-          <DialogPrimitive.Close className={cn(
-            'motion-press absolute right-3 top-3 inline-grid size-control place-items-center rounded-md text-secondary hover:bg-fill-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none',
-            closeClassName,
-          )}>
+          <DialogPrimitive.Close
+            className={cn(
+              'motion-press absolute right-3 top-3 inline-grid size-control place-items-center rounded-md text-secondary hover:bg-fill-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none',
+              closeClassName,
+            )}
+          >
             <X className="size-4" aria-hidden="true" />
             <span className="sr-only">{closeLabel}</span>
           </DialogPrimitive.Close>
@@ -105,7 +106,11 @@ const SheetHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElemen
 );
 SheetHeader.displayName = 'SheetHeader';
 
-const SheetTitle = ({ className, ref, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) => (
+const SheetTitle = ({
+  className,
+  ref,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Title>) => (
   <DialogPrimitive.Title
     ref={ref}
     className={cn('text-label-lg font-semibold leading-none tracking-tight', className)}
@@ -114,7 +119,11 @@ const SheetTitle = ({ className, ref, ...props }: React.ComponentProps<typeof Di
 );
 SheetTitle.displayName = DialogPrimitive.Title.displayName;
 
-const SheetDescription = ({ className, ref, ...props }: React.ComponentProps<typeof DialogPrimitive.Description>) => (
+const SheetDescription = ({
+  className,
+  ref,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Description>) => (
   <DialogPrimitive.Description
     ref={ref}
     className={cn('text-label text-secondary', className)}

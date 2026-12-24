@@ -70,15 +70,27 @@ function buildSystemInfo({
     arch: process.arch,
     chromeVersion: versions?.chrome ?? null,
     nodeVersion: versions?.node ?? null,
-    locale: typeof Intl !== 'undefined' && Intl.DateTimeFormat ? Intl.DateTimeFormat().resolvedOptions().locale : null,
-    timezone: typeof Intl !== 'undefined' && Intl.DateTimeFormat ? Intl.DateTimeFormat().resolvedOptions().timeZone : null,
+    locale:
+      typeof Intl !== 'undefined' && Intl.DateTimeFormat
+        ? Intl.DateTimeFormat().resolvedOptions().locale
+        : null,
+    timezone:
+      typeof Intl !== 'undefined' && Intl.DateTimeFormat
+        ? Intl.DateTimeFormat().resolvedOptions().timeZone
+        : null,
     proxyShape: describeProxyShape(proxyConfig),
     routeMode: routeMode ?? null,
-    pluginCount: Array.isArray(plugins) ? plugins.filter((p) => p && typeof p === 'object').length : 0,
+    pluginCount: Array.isArray(plugins)
+      ? plugins.filter((p) => p && typeof p === 'object').length
+      : 0,
     plugins: Array.isArray(plugins)
       ? plugins
           .filter((p) => p && typeof p === 'object')
-          .map((p) => ({ id: String(p.id ?? ''), version: String(p.version ?? ''), enabled: !!p.enabled }))
+          .map((p) => ({
+            id: String(p.id ?? ''),
+            version: String(p.version ?? ''),
+            enabled: !!p.enabled,
+          }))
           .slice(0, 100)
       : [],
     sessionId,

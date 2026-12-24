@@ -105,7 +105,7 @@ describe('upsertReleases (unit)', () => {
       {
         allowStringifiedAssets: false,
         repoFieldPrecedence: 'nestedFirst',
-      }
+      },
     );
 
     expect(count).toBe(3);
@@ -137,7 +137,7 @@ describe('upsertReleases (unit)', () => {
       {
         allowStringifiedAssets: false,
         repoFieldPrecedence: 'nestedFirst',
-      }
+      },
     );
     expect(mockDisallow.executions[0].params[9]).toBe(JSON.stringify(stringified));
     expect(mockDisallow.executions[1].params[9]).toBe(JSON.stringify(arrayAssets));
@@ -154,7 +154,7 @@ describe('upsertReleases (unit)', () => {
       {
         allowStringifiedAssets: true,
         repoFieldPrecedence: 'flatFirst',
-      }
+      },
     );
     expect(mockAllow.executions[0].params[9]).toBe(stringified);
     expect(mockAllow.executions[1].params[9]).toBe(JSON.stringify(arrayAssets));
@@ -196,9 +196,17 @@ describe('upsertReleases (unit)', () => {
       allowStringifiedAssets: false,
       repoFieldPrecedence: 'nestedFirst',
     });
-    expect(nestedMock.executions[0].params.slice(10, 13)).toEqual([200, 'nested/repo', 'nested-repo']);
+    expect(nestedMock.executions[0].params.slice(10, 13)).toEqual([
+      200,
+      'nested/repo',
+      'nested-repo',
+    ]);
     expect(nestedMock.executions[1].params.slice(10, 13)).toEqual([101, 'flat/only', 'only']);
-    expect(nestedMock.executions[2].params.slice(10, 13)).toEqual([202, 'nested/only', 'only-nested']);
+    expect(nestedMock.executions[2].params.slice(10, 13)).toEqual([
+      202,
+      'nested/only',
+      'only-nested',
+    ]);
 
     const flatMock = createMockDb();
     upsertReleases(flatMock.db, [releaseWithBoth, releaseWithFlatOnly, releaseWithNestedOnly], {
@@ -207,7 +215,11 @@ describe('upsertReleases (unit)', () => {
     });
     expect(flatMock.executions[0].params.slice(10, 13)).toEqual([100, 'flat/repo', 'flat-repo']);
     expect(flatMock.executions[1].params.slice(10, 13)).toEqual([101, 'flat/only', 'only']);
-    expect(flatMock.executions[2].params.slice(10, 13)).toEqual([202, 'nested/only', 'only-nested']);
+    expect(flatMock.executions[2].params.slice(10, 13)).toEqual([
+      202,
+      'nested/only',
+      'only-nested',
+    ]);
   });
 });
 
@@ -249,7 +261,10 @@ describeIfDb('upsertReleases (SQLite integration)', () => {
       allowStringifiedAssets: false,
       repoFieldPrecedence: 'nestedFirst',
     });
-    const row1 = db.prepare('SELECT name, is_read FROM releases WHERE id = 42').get() as { name: string; is_read: number };
+    const row1 = db.prepare('SELECT name, is_read FROM releases WHERE id = 42').get() as {
+      name: string;
+      is_read: number;
+    };
     expect(row1).toEqual({ name: 'Initial', is_read: 0 });
 
     // Mark as read explicitly
@@ -257,7 +272,10 @@ describeIfDb('upsertReleases (SQLite integration)', () => {
       allowStringifiedAssets: false,
       repoFieldPrecedence: 'nestedFirst',
     });
-    const row2 = db.prepare('SELECT name, is_read FROM releases WHERE id = 42').get() as { name: string; is_read: number };
+    const row2 = db.prepare('SELECT name, is_read FROM releases WHERE id = 42').get() as {
+      name: string;
+      is_read: number;
+    };
     expect(row2).toEqual({ name: 'Initial', is_read: 1 });
 
     // Update metadata without is_read -> preserves is_read = 1
@@ -265,11 +283,16 @@ describeIfDb('upsertReleases (SQLite integration)', () => {
       allowStringifiedAssets: false,
       repoFieldPrecedence: 'nestedFirst',
     });
-    const row3 = db.prepare('SELECT name, is_read FROM releases WHERE id = 42').get() as { name: string; is_read: number };
+    const row3 = db.prepare('SELECT name, is_read FROM releases WHERE id = 42').get() as {
+      name: string;
+      is_read: number;
+    };
     expect(row3).toEqual({ name: 'Updated', is_read: 1 });
 
     const revBeforeNoOp = (
-      db.prepare("SELECT revision FROM sync_revisions WHERE slice = 'releases'").get() as { revision: number }
+      db.prepare("SELECT revision FROM sync_revisions WHERE slice = 'releases'").get() as {
+        revision: number;
+      }
     ).revision;
 
     // Re-upserting identical metadata without is_read should be a no-op (no revision bump)
@@ -278,7 +301,9 @@ describeIfDb('upsertReleases (SQLite integration)', () => {
       repoFieldPrecedence: 'nestedFirst',
     });
     const revAfterNoOp = (
-      db.prepare("SELECT revision FROM sync_revisions WHERE slice = 'releases'").get() as { revision: number }
+      db.prepare("SELECT revision FROM sync_revisions WHERE slice = 'releases'").get() as {
+        revision: number;
+      }
     ).revision;
     expect(revAfterNoOp).toBe(revBeforeNoOp);
 
@@ -287,10 +312,15 @@ describeIfDb('upsertReleases (SQLite integration)', () => {
       allowStringifiedAssets: false,
       repoFieldPrecedence: 'nestedFirst',
     });
-    const row4 = db.prepare('SELECT name, is_read FROM releases WHERE id = 42').get() as { name: string; is_read: number };
+    const row4 = db.prepare('SELECT name, is_read FROM releases WHERE id = 42').get() as {
+      name: string;
+      is_read: number;
+    };
     expect(row4).toEqual({ name: 'Updated', is_read: 0 });
     const revAfterOverwrite = (
-      db.prepare("SELECT revision FROM sync_revisions WHERE slice = 'releases'").get() as { revision: number }
+      db.prepare("SELECT revision FROM sync_revisions WHERE slice = 'releases'").get() as {
+        revision: number;
+      }
     ).revision;
     expect(revAfterOverwrite).toBeGreaterThan(revAfterNoOp);
   });

@@ -18,14 +18,16 @@ interface UseWebHashRoutingParams {
   selectedCategory: string;
 }
 
-const getCurrentUrlWithHash = (hash: string): string => (
-  `${window.location.pathname}${window.location.search}${hash}`
-);
+const getCurrentUrlWithHash = (hash: string): string =>
+  `${window.location.pathname}${window.location.search}${hash}`;
 
 /**
  * 在 Web/Docker 全页设置视图下，将当前选中的设置子标签同步到 `#/settings?tab=...`。
  */
-export const syncSettingsTabHash = (tab: SettingsTabId, mode: 'push' | 'replace' = 'push'): void => {
+export const syncSettingsTabHash = (
+  tab: SettingsTabId,
+  mode: 'push' | 'replace' = 'push',
+): void => {
   if (typeof window === 'undefined' || isElectron()) return;
   const nextHash = formatWebHashRoute({ view: 'settings', settingsTab: tab });
   if (window.location.hash === nextHash) return;
@@ -95,7 +97,7 @@ export function useWebHashRouting({
         window.dispatchEvent(
           new CustomEvent(NAVIGATE_SETTINGS_TAB_EVENT, {
             detail: { tab: parsed.settingsTab, fromHash: true },
-          })
+          }),
         );
       }
       // 派发事件可能已同步改写 hash（例如隐藏网络分区回退到诊断），以派发后的地址栏为准
@@ -125,11 +127,10 @@ export function useWebHashRouting({
     if (applyingFromHashRef.current) return;
 
     const currentParsed = parseWebHashRoute(window.location.hash);
-    const preservedSettingsTab = (
+    const preservedSettingsTab =
       currentView === 'settings' && currentParsed?.view === 'settings'
         ? currentParsed.settingsTab
-        : undefined
-    );
+        : undefined;
 
     const nextHash = formatWebHashRoute({
       view: currentView,
@@ -174,7 +175,7 @@ export function useWebHashRouting({
         window.dispatchEvent(
           new CustomEvent(NAVIGATE_SETTINGS_TAB_EVENT, {
             detail: { tab: targetTab, fromHash: true },
-          })
+          }),
         );
       } else {
         // 离开设置路由时清理未消费的挂载交接值，避免下次打开设置时误用

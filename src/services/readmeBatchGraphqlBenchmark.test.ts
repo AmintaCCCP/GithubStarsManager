@@ -62,7 +62,10 @@ describe('Vector README GraphQL per-batch streaming before-and-after benchmark',
             readmeCache.set(repo.full_name, sampleReadme);
           }),
         );
-        baselinePeakReadmeBytes = Math.max(baselinePeakReadmeBytes, readmeCache.size * sampleReadme.length);
+        baselinePeakReadmeBytes = Math.max(
+          baselinePeakReadmeBytes,
+          readmeCache.size * sampleReadme.length,
+        );
       }
       for (let i = 0; i < repos.length; i += BATCH_SIZE) {
         if (baselineFirstEmbedAtMs < 0) baselineFirstEmbedAtMs = Date.now() - baselineStart;
@@ -82,30 +85,33 @@ describe('Vector README GraphQL per-batch streaming before-and-after benchmark',
     let afterFirstEmbedAtMs = -1;
     let afterPeakReadmeBytes = 0;
 
-    vi.stubGlobal('fetch', vi.fn(async (input: string | URL, init?: RequestInit) => {
-      const pathname = new URL(String(input)).pathname;
-      if (pathname === '/graphql' && init?.method === 'POST') {
-        afterGraphqlRequests++;
-        const parsed = JSON.parse(String(init.body)) as { query: string };
-        const aliases = [...parsed.query.matchAll(/\ba(\d+): repository/g)];
-        const data: Record<string, unknown> = {};
-        for (const [, idxStr] of aliases) {
-          data[`a${idxStr}`] = {
-            readmeMd: { text: sampleReadme },
-            readmeLowerMd: null,
-            readmeUpperMd: null,
-            readmeRst: null,
-            readmePlain: null,
-            rootTree: { entries: [{ name: 'README.md', type: 'blob' }] },
-          };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string | URL, init?: RequestInit) => {
+        const pathname = new URL(String(input)).pathname;
+        if (pathname === '/graphql' && init?.method === 'POST') {
+          afterGraphqlRequests++;
+          const parsed = JSON.parse(String(init.body)) as { query: string };
+          const aliases = [...parsed.query.matchAll(/\ba(\d+): repository/g)];
+          const data: Record<string, unknown> = {};
+          for (const [, idxStr] of aliases) {
+            data[`a${idxStr}`] = {
+              readmeMd: { text: sampleReadme },
+              readmeLowerMd: null,
+              readmeUpperMd: null,
+              readmeRst: null,
+              readmePlain: null,
+              rootTree: { entries: [{ name: 'README.md', type: 'blob' }] },
+            };
+          }
+          await delay(SIMULATED_GITHUB_RTT_MS);
+          return new Response(JSON.stringify({ data }), { status: 200 });
         }
+        afterRestRequests++;
         await delay(SIMULATED_GITHUB_RTT_MS);
-        return new Response(JSON.stringify({ data }), { status: 200 });
-      }
-      afterRestRequests++;
-      await delay(SIMULATED_GITHUB_RTT_MS);
-      return new Response(JSON.stringify({}), { status: 200 });
-    }));
+        return new Response(JSON.stringify({}), { status: 200 });
+      }),
+    );
 
     const githubApi = new GitHubApiService('test-token');
     const afterStart = Date.now();

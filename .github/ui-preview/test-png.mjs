@@ -7,7 +7,7 @@ const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
   for (let n = 0; n < 256; n += 1) {
     let c = n;
-    for (let k = 0; k < 8; k += 1) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
     table[n] = c >>> 0;
   }
   return table;
@@ -36,7 +36,12 @@ const buildPng = ({ width = 1, height = 1, colorType = 6, bitDepth = 8 } = {}) =
   ihdr[9] = colorType;
   const raw = Buffer.alloc(height * (1 + width * 4), 0xff);
   for (let y = 0; y < height; y += 1) raw[y * (1 + width * 4)] = 0; // filter: none
-  return Buffer.concat([PNG_MAGIC, chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+  return Buffer.concat([
+    PNG_MAGIC,
+    chunk('IHDR', ihdr),
+    chunk('IDAT', deflateSync(raw)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
 };
 
 /** Return the png with IHDR data mutated by `mutate` and a FRESH CRC, so a
@@ -69,9 +74,17 @@ const good = buildPng();
 check('minimal valid PNG', isWellFormedPng(good), true);
 check('grayscale 1-bit variant', isWellFormedPng(buildPng({ colorType: 0, bitDepth: 1 })), true);
 check('signature only rejected', isWellFormedPng(PNG_MAGIC), false);
-check('signature + garbage rejected', isWellFormedPng(Buffer.concat([PNG_MAGIC, Buffer.alloc(4096, 0xde)])), false);
+check(
+  'signature + garbage rejected',
+  isWellFormedPng(Buffer.concat([PNG_MAGIC, Buffer.alloc(4096, 0xde)])),
+  false,
+);
 check('truncated rejected', isWellFormedPng(good.subarray(0, Math.floor(good.length / 2))), false);
-check('trailing bytes rejected', isWellFormedPng(Buffer.concat([good, Buffer.from([0x00])])), false);
+check(
+  'trailing bytes rejected',
+  isWellFormedPng(Buffer.concat([good, Buffer.from([0x00])])),
+  false,
+);
 
 // IHDR chunk layout: 8-byte signature, 4-byte length, 4-byte type, 13-byte
 // data, 4-byte CRC -> the CRC lives at offsets 29..32.
@@ -81,8 +94,24 @@ check('corrupted CRC rejected', isWellFormedPng(badCrc), false);
 
 check('zero width rejected', isWellFormedPng(withIhdr(good, (d) => d.writeUInt32BE(0, 0))), false);
 check('zero height rejected', isWellFormedPng(withIhdr(good, (d) => d.writeUInt32BE(0, 4))), false);
-check('invalid color type rejected', isWellFormedPng(withIhdr(good, (d) => { d[9] = 5; })), false);
-check('invalid bit depth rejected', isWellFormedPng(withIhdr(good, (d) => { d[8] = 3; })), false);
+check(
+  'invalid color type rejected',
+  isWellFormedPng(
+    withIhdr(good, (d) => {
+      d[9] = 5;
+    }),
+  ),
+  false,
+);
+check(
+  'invalid bit depth rejected',
+  isWellFormedPng(
+    withIhdr(good, (d) => {
+      d[8] = 3;
+    }),
+  ),
+  false,
+);
 
 const duplicatedIhdr = Buffer.concat([chunk('IHDR', good.subarray(16, 29)), good.subarray(8)]);
 check('duplicate IHDR rejected', isWellFormedPng(duplicatedIhdr), false);

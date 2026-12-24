@@ -10,7 +10,8 @@ process.env.ALLOW_INSECURE_NO_AUTH = '1';
 process.env.ENCRYPTION_KEY = 'f'.repeat(64);
 process.env.API_SECRET = 'import-time-placeholder';
 
-const { isInsecureNoAuthEnabled, resolveApiSecret, resolveEncryptionKey } = await import('../src/config.js');
+const { isInsecureNoAuthEnabled, resolveApiSecret, resolveEncryptionKey } =
+  await import('../src/config.js');
 
 const ENV_KEYS = ['API_SECRET', 'ALLOW_INSECURE_NO_AUTH', 'ENCRYPTION_KEY'] as const;
 let savedEnv: Record<string, string | undefined> = {};
@@ -45,9 +46,12 @@ describe('isInsecureNoAuthEnabled', () => {
     expect(isInsecureNoAuthEnabled(value)).toBe(true);
   });
 
-  it.each(['0', 'false', 'FALSE', 'yes', 'on', '', '  ', undefined])('treats %j as disabled', (value) => {
-    expect(isInsecureNoAuthEnabled(value)).toBe(false);
-  });
+  it.each(['0', 'false', 'FALSE', 'yes', 'on', '', '  ', undefined])(
+    'treats %j as disabled',
+    (value) => {
+      expect(isInsecureNoAuthEnabled(value)).toBe(false);
+    },
+  );
 });
 
 describe('resolveApiSecret', () => {
@@ -126,7 +130,10 @@ describe('resolveApiSecret', () => {
 
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
-      expect(resolveApiSecret(dir)).toEqual({ secret: 'existing-persisted-secret', source: 'generated' });
+      expect(resolveApiSecret(dir)).toEqual({
+        secret: 'existing-persisted-secret',
+        source: 'generated',
+      });
     } finally {
       vi.restoreAllMocks();
     }

@@ -26,10 +26,7 @@ const EXPECTED_RELEASE_INDEXES = [
   'idx_releases_is_read_published_at',
 ] as const;
 
-const ALL_EXPECTED_INDEXES = [
-  ...EXPECTED_REPO_INDEXES,
-  ...EXPECTED_RELEASE_INDEXES,
-] as const;
+const ALL_EXPECTED_INDEXES = [...EXPECTED_REPO_INDEXES, ...EXPECTED_RELEASE_INDEXES] as const;
 
 interface IndexListRow {
   seq: number;
@@ -46,11 +43,18 @@ interface QueryPlanRow {
   detail: string;
 }
 
-function getIndexList(db: DatabaseType.Database, table: 'repositories' | 'releases'): IndexListRow[] {
+function getIndexList(
+  db: DatabaseType.Database,
+  table: 'repositories' | 'releases',
+): IndexListRow[] {
   return db.prepare(`PRAGMA index_list('${table}')`).all() as IndexListRow[];
 }
 
-function getQueryPlanDetails(db: DatabaseType.Database, sql: string, params: unknown[] = []): string[] {
+function getQueryPlanDetails(
+  db: DatabaseType.Database,
+  sql: string,
+  params: unknown[] = [],
+): string[] {
   const rows = db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...params) as QueryPlanRow[];
   return rows.map((r) => r.detail);
 }
@@ -154,7 +158,7 @@ function seedSampleData(db: DatabaseType.Database, repoCount = 200, releasesPerR
           i,
           fullName,
           name,
-          isRead
+          isRead,
         );
         releaseId++;
       }
@@ -192,9 +196,9 @@ describeIfDb('SQLite secondary indexes and migration v5', () => {
     runMigrations(db);
     runMigrations(db);
 
-    const versionRow = db
-      .prepare('SELECT MAX(version) as version FROM schema_version')
-      .get() as { version: number };
+    const versionRow = db.prepare('SELECT MAX(version) as version FROM schema_version').get() as {
+      version: number;
+    };
     expect(versionRow.version).toBe(5);
 
     const repoIndexes = getIndexList(db, 'repositories');
@@ -221,12 +225,14 @@ describeIfDb('SQLite secondary indexes and migration v5', () => {
 
     // Insert two rows whose full_name differs only by letter case.
     // Migration must succeed because idx_repositories_full_name_nocase is non-unique.
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO repositories (id, name, full_name, html_url, stargazers_count, owner_login)
       VALUES
         (10001, 'Repo', 'alice/Repo', 'https://github.com/alice/Repo', 42, 'alice'),
         (10002, 'repo', 'Alice/repo', 'https://github.com/Alice/repo', 99, 'Alice')
-    `).run();
+    `,
+    ).run();
 
     seedSampleData(db, 50, 3);
 
@@ -242,9 +248,9 @@ describeIfDb('SQLite secondary indexes and migration v5', () => {
 
     runMigrations(db);
 
-    const versionRow = db
-      .prepare('SELECT MAX(version) as version FROM schema_version')
-      .get() as { version: number };
+    const versionRow = db.prepare('SELECT MAX(version) as version FROM schema_version').get() as {
+      version: number;
+    };
     expect(versionRow.version).toBe(5);
 
     const repoAfter = getIndexList(db, 'repositories');
@@ -268,7 +274,9 @@ describeIfDb('SQLite secondary indexes and migration v5', () => {
 
     // Both case-only duplicate rows remain intact
     const duplicateCount = db
-      .prepare("SELECT COUNT(*) as c FROM repositories WHERE full_name = 'alice/repo' COLLATE NOCASE")
+      .prepare(
+        "SELECT COUNT(*) as c FROM repositories WHERE full_name = 'alice/repo' COLLATE NOCASE",
+      )
       .get() as { c: number };
     expect(duplicateCount.c).toBe(2);
   });
@@ -286,9 +294,9 @@ describeIfDb('SQLite secondary indexes and migration v5', () => {
 
     runMigrations(db);
 
-    const versionRow = db
-      .prepare('SELECT MAX(version) as version FROM schema_version')
-      .get() as { version: number };
+    const versionRow = db.prepare('SELECT MAX(version) as version FROM schema_version').get() as {
+      version: number;
+    };
     expect(versionRow.version).toBe(5);
 
     const allIndexNames = [
@@ -314,7 +322,7 @@ describeIfDb('SQLite secondary indexes and migration v5', () => {
     const reposPagePlan = getQueryPlanDetails(
       db,
       'SELECT * FROM repositories ORDER BY stargazers_count DESC LIMIT ? OFFSET ?',
-      [100, 0]
+      [100, 0],
     );
     expect(reposPagePlan.join('\n')).toContain('USING INDEX idx_repositories_stargazers_count');
     expect(reposPagePlan.join('\n')).not.toContain('USE TEMP B-TREE FOR ORDER BY');
@@ -323,7 +331,7 @@ describeIfDb('SQLite secondary indexes and migration v5', () => {
     const mcpLoadAllPlan = getQueryPlanDetails(
       db,
       'SELECT * FROM repositories ORDER BY stargazers_count DESC LIMIT ?',
-      [50000]
+      [50000],
     );
     expect(mcpLoadAllPlan.join('\n')).toContain('USING INDEX idx_repositories_stargazers_count');
     expect(mcpLoadAllPlan.join('\n')).not.toContain('USE TEMP B-TREE FOR ORDER BY');
@@ -332,15 +340,17 @@ describeIfDb('SQLite secondary indexes and migration v5', () => {
     const mcpGetRepoPlan = getQueryPlanDetails(
       db,
       'SELECT * FROM repositories WHERE full_name = ? COLLATE NOCASE',
-      ['OWNER1/REPO-1']
+      ['OWNER1/REPO-1'],
     );
-    expect(mcpGetRepoPlan.join('\n')).toContain('SEARCH repositories USING INDEX idx_repositories_full_name_nocase');
+    expect(mcpGetRepoPlan.join('\n')).toContain(
+      'SEARCH repositories USING INDEX idx_repositories_full_name_nocase',
+    );
 
     // 4. GET /api/releases (unfiltered)
     const releasesAllPlan = getQueryPlanDetails(
       db,
       'SELECT * FROM releases ORDER BY published_at DESC LIMIT ? OFFSET ?',
-      [50, 0]
+      [50, 0],
     );
     expect(releasesAllPlan.join('\n')).toContain('USING INDEX idx_releases_published_at');
     expect(releasesAllPlan.join('\n')).not.toContain('USE TEMP B-TREE FOR ORDER BY');
@@ -349,25 +359,29 @@ describeIfDb('SQLite secondary indexes and migration v5', () => {
     const releasesByRepoPlan = getQueryPlanDetails(
       db,
       'SELECT * FROM releases WHERE repo_id = ? ORDER BY published_at DESC LIMIT ? OFFSET ?',
-      [1, 50, 0]
+      [1, 50, 0],
     );
-    expect(releasesByRepoPlan.join('\n')).toContain('SEARCH releases USING INDEX idx_releases_repo_id_published_at');
+    expect(releasesByRepoPlan.join('\n')).toContain(
+      'SEARCH releases USING INDEX idx_releases_repo_id_published_at',
+    );
     expect(releasesByRepoPlan.join('\n')).not.toContain('USE TEMP B-TREE FOR ORDER BY');
 
     // 6. GET /api/releases (filtered by unread=true / is_read = 0)
     const releasesUnreadPlan = getQueryPlanDetails(
       db,
       'SELECT * FROM releases WHERE is_read = 0 ORDER BY published_at DESC LIMIT ? OFFSET ?',
-      [50, 0]
+      [50, 0],
     );
-    expect(releasesUnreadPlan.join('\n')).toContain('SEARCH releases USING INDEX idx_releases_is_read_published_at');
+    expect(releasesUnreadPlan.join('\n')).toContain(
+      'SEARCH releases USING INDEX idx_releases_is_read_published_at',
+    );
     expect(releasesUnreadPlan.join('\n')).not.toContain('USE TEMP B-TREE FOR ORDER BY');
 
     // 7. DELETE /api/repositories/:id -> DELETE FROM releases WHERE repo_id = ?
     const deleteReleasesPlan = getQueryPlanDetails(
       db,
       'DELETE FROM releases WHERE repo_id = ?',
-      [1]
+      [1],
     );
     expect(deleteReleasesPlan.join('\n')).toContain('idx_releases_repo_id_published_at');
     expect(deleteReleasesPlan.join('\n')).not.toContain('SCAN releases');
@@ -380,9 +394,11 @@ describeIfDb('SQLite secondary indexes and migration v5', () => {
        WHERE repo_id = ?
        ORDER BY published_at DESC, id DESC
        LIMIT 1`,
-      [1]
+      [1],
     );
-    expect(mcpLatestReleasePlan.join('\n')).toContain('SEARCH releases USING INDEX idx_releases_repo_id_published_at');
+    expect(mcpLatestReleasePlan.join('\n')).toContain(
+      'SEARCH releases USING INDEX idx_releases_repo_id_published_at',
+    );
     expect(mcpLatestReleasePlan.join('\n')).not.toContain('USE TEMP B-TREE FOR ORDER BY');
 
     // 9. MCP getRepositoryReleases
@@ -393,15 +409,17 @@ describeIfDb('SQLite secondary indexes and migration v5', () => {
        WHERE repo_id = ?
        ORDER BY published_at DESC, id DESC
        LIMIT ?`,
-      [1, 500]
+      [1, 500],
     );
-    expect(mcpRepoReleasesPlan.join('\n')).toContain('SEARCH releases USING INDEX idx_releases_repo_id_published_at');
+    expect(mcpRepoReleasesPlan.join('\n')).toContain(
+      'SEARCH releases USING INDEX idx_releases_repo_id_published_at',
+    );
     expect(mcpRepoReleasesPlan.join('\n')).not.toContain('USE TEMP B-TREE FOR ORDER BY');
 
     // 10. POST /api/releases/mark-all-read (filtered to unread or NULL rows via MULTI-INDEX OR)
     const markAllReadPlan = getQueryPlanDetails(
       db,
-      'UPDATE releases SET is_read = 1 WHERE is_read = 0 OR is_read IS NULL'
+      'UPDATE releases SET is_read = 1 WHERE is_read = 0 OR is_read IS NULL',
     );
     const markAllReadPlanText = markAllReadPlan.join('\n');
     expect(markAllReadPlanText).toContain('MULTI-INDEX OR');
@@ -410,7 +428,9 @@ describeIfDb('SQLite secondary indexes and migration v5', () => {
 
     // Rows with NULL published_at must still come last (repo 20 has a NULL release).
     const orderedRows = db
-      .prepare('SELECT published_at FROM releases WHERE repo_id = ? ORDER BY published_at DESC, id DESC')
+      .prepare(
+        'SELECT published_at FROM releases WHERE repo_id = ? ORDER BY published_at DESC, id DESC',
+      )
       .all(20) as Array<{ published_at: string | null }>;
     expect(orderedRows.length).toBe(5);
     expect(orderedRows.at(-1)?.published_at).toBeNull();
@@ -428,8 +448,10 @@ describeIfDb('SQLite secondary indexes and migration v5', () => {
       db.exec(`DROP INDEX IF EXISTS ${indexName}`);
     }
 
-    const repoCount = (db.prepare('SELECT COUNT(*) as c FROM repositories').get() as { c: number }).c;
-    const releaseCount = (db.prepare('SELECT COUNT(*) as c FROM releases').get() as { c: number }).c;
+    const repoCount = (db.prepare('SELECT COUNT(*) as c FROM repositories').get() as { c: number })
+      .c;
+    const releaseCount = (db.prepare('SELECT COUNT(*) as c FROM releases').get() as { c: number })
+      .c;
     expect(repoCount).toBe(10);
     expect(releaseCount).toBe(20);
   });

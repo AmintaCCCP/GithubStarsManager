@@ -24,8 +24,12 @@ const actionMocks = vi.hoisted(() => ({
     isSubscribed: true,
     isStarredSubscribed: true,
     isStarredSourceEnabled: true,
-    activeReleaseSources: ['starred-release-subscription'] as Array<'starred-release-subscription' | 'watch-custom-release' | 'custom-release'>,
-    externalReleaseSources: [] as Array<'starred-release-subscription' | 'watch-custom-release' | 'custom-release'>,
+    activeReleaseSources: ['starred-release-subscription'] as Array<
+      'starred-release-subscription' | 'watch-custom-release' | 'custom-release'
+    >,
+    externalReleaseSources: [] as Array<
+      'starred-release-subscription' | 'watch-custom-release' | 'custom-release'
+    >,
     isAnalyzing: false,
     isFindingSimilar: false,
     isUnstarring: false,
@@ -49,15 +53,13 @@ vi.mock('./RepositoryEditModal', () => ({
   }: {
     isOpen: boolean;
     onOutsideDismiss?: () => void;
-  }) => (
-    isOpen ? <div data-testid="repository-edit-modal" onPointerDown={onOutsideDismiss} /> : null
-  ),
+  }) =>
+    isOpen ? <div data-testid="repository-edit-modal" onPointerDown={onOutsideDismiss} /> : null,
 }));
 
 vi.mock('./ReadmeModal', () => ({
-  ReadmeModal: ({ isOpen }: { isOpen: boolean }) => (
-    isOpen ? <div data-testid="readme-modal" /> : null
-  ),
+  ReadmeModal: ({ isOpen }: { isOpen: boolean }) =>
+    isOpen ? <div data-testid="readme-modal" /> : null,
 }));
 
 vi.mock('./RepositoryReleaseSheet', () => ({
@@ -116,7 +118,14 @@ const storeState = {
   setAnalyzingRepository: vi.fn(),
   language: 'zh' as const,
   // 卡片可见字段（开发守则 §14）：默认全开，单个用例里按需改
-  repositoryCardFields: { description: true, tags: true, language: true, stars: true, license: true, lastUpdated: true },
+  repositoryCardFields: {
+    description: true,
+    tags: true,
+    language: true,
+    stars: true,
+    license: true,
+    lastUpdated: true,
+  },
   repositoryCardActions: DEFAULT_REPOSITORY_CARD_ACTIONS.map((item) => ({ ...item })),
   pluginCustomIcons: {} as Record<string, string>,
   updateRepository: vi.fn(),
@@ -130,16 +139,18 @@ const storeState = {
     readmeMaxChars: 6000,
   },
   vectorSearchStatus: { connected: true, vectorCount: 1, dimensions: 1536 },
-  embeddingConfigs: [{
-    id: 'embedding',
-    name: 'Test embedding',
-    apiType: 'openai-compatible' as const,
-    baseUrl: 'https://example.com/v1',
-    apiKey: 'test-key',
-    model: 'test-model',
-    dimensions: 1536,
-    isActive: true,
-  }],
+  embeddingConfigs: [
+    {
+      id: 'embedding',
+      name: 'Test embedding',
+      apiType: 'openai-compatible' as const,
+      baseUrl: 'https://example.com/v1',
+      apiKey: 'test-key',
+      model: 'test-model',
+      dimensions: 1536,
+      isActive: true,
+    },
+  ],
   activeEmbeddingConfig: 'embedding',
   repositories: [repository],
   enterSimilarView: vi.fn(),
@@ -151,13 +162,19 @@ const mockUseAppStore = vi.mocked(useAppStore);
 const renderRepositoryCard = (
   viewMode: 'list' | 'grid',
   options: { onAskRepository?: (repository: Repository) => void; selectionMode?: boolean } = {},
-) => render(
-  <DialogProvider>
-    <TooltipProvider>
-      <RepositoryCard repository={repository} allCategories={[]} viewMode={viewMode} {...options} />
-    </TooltipProvider>
-  </DialogProvider>
-);
+) =>
+  render(
+    <DialogProvider>
+      <TooltipProvider>
+        <RepositoryCard
+          repository={repository}
+          allCategories={[]}
+          viewMode={viewMode}
+          {...options}
+        />
+      </TooltipProvider>
+    </DialogProvider>,
+  );
 
 const mockPluginAction = (actionId: string, title: string) => {
   storeState.repositoryCardActions = [
@@ -165,28 +182,32 @@ const mockPluginAction = (actionId: string, title: string) => {
     ...DEFAULT_REPOSITORY_CARD_ACTIONS,
   ];
   pluginClientMocks.list.mockResolvedValue({
-    plugins: [{
-      directoryName: 'repo-dupe',
-      manifest: {
-        manifestVersion: 1,
-        id: 'com.example.dupe',
-        name: 'Duplicate Plugin',
-        version: '1.0.0',
-        apiVersion: '1',
-        permissions: [],
-        contributes: {
-          repositoryActions: [{
-            id: actionId,
-            title,
-            placement: 'repository-card',
-            icon: 'file-text',
-          }],
+    plugins: [
+      {
+        directoryName: 'repo-dupe',
+        manifest: {
+          manifestVersion: 1,
+          id: 'com.example.dupe',
+          name: 'Duplicate Plugin',
+          version: '1.0.0',
+          apiVersion: '1',
+          permissions: [],
+          contributes: {
+            repositoryActions: [
+              {
+                id: actionId,
+                title,
+                placement: 'repository-card',
+                icon: 'file-text',
+              },
+            ],
+          },
         },
+        enabled: true,
+        status: 'active',
+        grantedPermissions: [],
       },
-      enabled: true,
-      status: 'active',
-      grantedPermissions: [],
-    }],
+    ],
     invalidPlugins: [],
   });
 };
@@ -209,7 +230,10 @@ beforeEach(() => {
     license: true,
     lastUpdated: true,
   };
-  storeState.repositoryCardActions = DEFAULT_REPOSITORY_CARD_ACTIONS.map((item) => ({ ...item, visible: true }));
+  storeState.repositoryCardActions = DEFAULT_REPOSITORY_CARD_ACTIONS.map((item) => ({
+    ...item,
+    visible: true,
+  }));
   storeState.pluginCustomIcons = {};
   storeState.vectorSearchConfig.enabled = true;
   Object.assign(actionMocks.actions, {
@@ -224,9 +248,8 @@ beforeEach(() => {
     isArchived: false,
     vectorSearchAvailable: true,
   });
-  mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) => (
-    selector ? selector(storeState) : storeState
-  )) as typeof useAppStore);
+  mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) =>
+    selector ? selector(storeState) : storeState) as typeof useAppStore);
 });
 
 afterEach(() => {
@@ -243,7 +266,9 @@ describe('RepositoryCard view modes', () => {
     storeState.repositoryCardActions = [
       { id: 'github', visible: true },
       { id: 'ask', visible: false },
-      ...DEFAULT_REPOSITORY_CARD_ACTIONS.filter((item) => item.id !== 'github' && item.id !== 'ask'),
+      ...DEFAULT_REPOSITORY_CARD_ACTIONS.filter(
+        (item) => item.id !== 'github' && item.id !== 'ask',
+      ),
     ];
     renderRepositoryCard('grid', { onAskRepository: vi.fn() });
 
@@ -276,13 +301,18 @@ describe('RepositoryCard view modes', () => {
     expect(
       Array.from(actionRow.children)
         .slice(0, 4)
-        .map((element) => element.getAttribute('aria-label') ?? element.querySelector('[aria-label]')?.getAttribute('aria-label')),
-    ).toEqual([
-      '编辑仓库信息', '在GitHub上查看', 'AI分析此仓库', '问答此仓库',
-    ]);
+        .map(
+          (element) =>
+            element.getAttribute('aria-label') ??
+            element.querySelector('[aria-label]')?.getAttribute('aria-label'),
+        ),
+    ).toEqual(['编辑仓库信息', '在GitHub上查看', 'AI分析此仓库', '问答此仓库']);
     await user.click(screen.getByRole('button', { name: '更多仓库操作' }));
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent?.trim())).toEqual([
-      '取消订阅 Release', '在 Zread 中查看', '查找同类仓库', '取消 Star',
+      '取消订阅 Release',
+      '在 Zread 中查看',
+      '查找同类仓库',
+      '取消 Star',
     ]);
   });
 
@@ -304,7 +334,9 @@ describe('RepositoryCard view modes', () => {
     await user.click(moreActions);
     expect(screen.getByRole('menuitem', { name: '查找同类仓库' })).toBeInTheDocument();
     await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('menuitem', { name: '查找同类仓库' })).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.queryByRole('menuitem', { name: '查找同类仓库' })).not.toBeInTheDocument(),
+    );
   });
 
   it('only exposes similar-repository search in the menu when vector search is available', async () => {
@@ -343,22 +375,27 @@ describe('RepositoryCard view modes', () => {
       fireEvent.pointerDown(card);
       fireEvent.click(card);
     });
-    await waitFor(() => expect(screen.queryByRole('menuitem', { name: '查找同类仓库' })).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.queryByRole('menuitem', { name: '查找同类仓库' })).not.toBeInTheDocument(),
+    );
     expect(screen.queryByTestId('readme-modal')).not.toBeInTheDocument();
 
     await user.click(moreActions);
     await act(async () => {
       fireEvent.pointerDown(document.body);
     });
-    await waitFor(() => expect(screen.queryByRole('menuitem', { name: '查找同类仓库' })).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.queryByRole('menuitem', { name: '查找同类仓库' })).not.toBeInTheDocument(),
+    );
 
     await user.click(moreActions);
     await act(async () => {
       fireEvent.keyDown(document, { key: 'Escape' });
     });
-    await waitFor(() => expect(screen.queryByRole('menuitem', { name: '查找同类仓库' })).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.queryByRole('menuitem', { name: '查找同类仓库' })).not.toBeInTheDocument(),
+    );
   });
-
 
   it('does not let the card keyboard handler intercept list menu or direct edit activation', async () => {
     const user = userEvent.setup();
@@ -385,13 +422,15 @@ describe('RepositoryCard view modes', () => {
 
   it('keeps Unstar at the bottom of the grid menu and delegates it to the domain Hook', async () => {
     const user = userEvent.setup();
-    storeState.aiConfigs = [{
-      id: 'ai-1',
-      name: 'OpenAI',
-      baseUrl: 'https://api.openai.com/v1',
-      apiKey: 'sk-test-key',
-      model: 'gpt-4o-mini',
-    }];
+    storeState.aiConfigs = [
+      {
+        id: 'ai-1',
+        name: 'OpenAI',
+        baseUrl: 'https://api.openai.com/v1',
+        apiKey: 'sk-test-key',
+        model: 'gpt-4o-mini',
+      },
+    ];
     storeState.activeAIConfig = 'ai-1';
     try {
       renderRepositoryCard('grid');
@@ -443,7 +482,11 @@ describe('RepositoryCard view modes', () => {
     expect(
       Array.from(actionRow.children)
         .slice(0, 3)
-        .map((element) => element.getAttribute('aria-label') ?? element.querySelector('[aria-label]')?.getAttribute('aria-label')),
+        .map(
+          (element) =>
+            element.getAttribute('aria-label') ??
+            element.querySelector('[aria-label]')?.getAttribute('aria-label'),
+        ),
     ).toEqual(['AI分析此仓库', '问答此仓库', '在GitHub上查看']);
 
     await user.click(screen.getByRole('button', { name: '更多仓库操作' }));
@@ -463,7 +506,9 @@ describe('RepositoryCard view modes', () => {
       fireEvent.click(card);
     });
 
-    await waitFor(() => expect(screen.queryByRole('menuitem', { name: '取消 Star' })).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.queryByRole('menuitem', { name: '取消 Star' })).not.toBeInTheDocument(),
+    );
     expect(screen.queryByTestId('readme-modal')).not.toBeInTheDocument();
   });
 
@@ -472,7 +517,11 @@ describe('RepositoryCard view modes', () => {
     render(
       <DialogProvider>
         <TooltipProvider delayDuration={0}>
-          <RepositoryCard repository={{ ...repository, custom_description: 'My summary' }} allCategories={[]} viewMode="grid" />
+          <RepositoryCard
+            repository={{ ...repository, custom_description: 'My summary' }}
+            allCategories={[]}
+            viewMode="grid"
+          />
         </TooltipProvider>
       </DialogProvider>,
     );
@@ -490,7 +539,11 @@ describe('RepositoryCard view modes', () => {
       <DialogProvider>
         <TooltipProvider delayDuration={0}>
           <RepositoryCard
-            repository={{ ...repository, analysis_failed: true, analysis_error: 'provider rate limit' }}
+            repository={{
+              ...repository,
+              analysis_failed: true,
+              analysis_error: 'provider rate limit',
+            }}
             allCategories={[]}
             viewMode="grid"
           />
@@ -524,7 +577,11 @@ describe('RepositoryCard view modes', () => {
       <DialogProvider>
         <TooltipProvider delayDuration={0}>
           <RepositoryCard
-            repository={{ ...repository, analysis_failed: true, analysis_error: 'provider rate limit' }}
+            repository={{
+              ...repository,
+              analysis_failed: true,
+              analysis_error: 'provider rate limit',
+            }}
             allCategories={[]}
             viewMode="list"
           />
@@ -585,7 +642,9 @@ describe('RepositoryCard view modes', () => {
 
     const releaseButton = screen.getByRole('button', { name: '查看 Release' });
     const zreadLink = screen.getByRole('link', { name: '在Zread中查看' });
-    expect(releaseButton.compareDocumentPosition(zreadLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      releaseButton.compareDocumentPosition(zreadLink) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
 
     await user.click(releaseButton);
     expect(await screen.findByTestId('repository-release-sheet')).toBeInTheDocument();
@@ -768,29 +827,33 @@ describe('RepositoryCard view modes', () => {
   it('keeps the plugin page dialog after the card menu closes', async () => {
     const user = userEvent.setup();
     pluginClientMocks.list.mockResolvedValue({
-      plugins: [{
-        directoryName: 'repo-info-card',
-        manifest: {
-          manifestVersion: 1,
-          id: 'com.githubstarsmanager.repo-info-card',
-          name: '仓库信息卡',
-          version: '0.1.0',
-          apiVersion: '1',
-          permissions: ['repositories:read'],
-          contributes: {
-            repositoryActions: [{
-              id: 'generate-info-card',
-              title: '生成仓库信息卡',
-              placement: 'repository-card',
-              opensPage: 'info-card',
-            }],
-            pages: [{ id: 'info-card', title: 'Repository Info Card', entry: 'ui/index.html' }],
+      plugins: [
+        {
+          directoryName: 'repo-info-card',
+          manifest: {
+            manifestVersion: 1,
+            id: 'com.githubstarsmanager.repo-info-card',
+            name: '仓库信息卡',
+            version: '0.1.0',
+            apiVersion: '1',
+            permissions: ['repositories:read'],
+            contributes: {
+              repositoryActions: [
+                {
+                  id: 'generate-info-card',
+                  title: '生成仓库信息卡',
+                  placement: 'repository-card',
+                  opensPage: 'info-card',
+                },
+              ],
+              pages: [{ id: 'info-card', title: 'Repository Info Card', entry: 'ui/index.html' }],
+            },
           },
+          enabled: true,
+          status: 'active',
+          grantedPermissions: ['repositories:read'],
         },
-        enabled: true,
-        status: 'active',
-        grantedPermissions: ['repositories:read'],
-      }],
+      ],
       invalidPlugins: [],
     });
     const { unmount } = render(
@@ -816,30 +879,34 @@ describe('RepositoryCard view modes', () => {
   it('opens a non-fullscreen popup when the plugin action declares display:popup (V1.6)', async () => {
     const user = userEvent.setup();
     pluginClientMocks.list.mockResolvedValue({
-      plugins: [{
-        directoryName: 'repo-custom-fields',
-        manifest: {
-          manifestVersion: 1,
-          id: 'com.githubstarsmanager.repo-custom-fields',
-          name: '仓库自定义信息',
-          version: '0.1.0',
-          apiVersion: '1',
-          permissions: ['repositories:read', 'storage', 'external:open'],
-          contributes: {
-            repositoryActions: [{
-              id: 'custom-fields',
-              title: '仓库自定义信息',
-              placement: 'repository-card',
-              opensPage: 'fields',
-              display: 'popup',
-            }],
-            pages: [{ id: 'fields', title: 'Custom Fields', entry: 'ui/index.html' }],
+      plugins: [
+        {
+          directoryName: 'repo-custom-fields',
+          manifest: {
+            manifestVersion: 1,
+            id: 'com.githubstarsmanager.repo-custom-fields',
+            name: '仓库自定义信息',
+            version: '0.1.0',
+            apiVersion: '1',
+            permissions: ['repositories:read', 'storage', 'external:open'],
+            contributes: {
+              repositoryActions: [
+                {
+                  id: 'custom-fields',
+                  title: '仓库自定义信息',
+                  placement: 'repository-card',
+                  opensPage: 'fields',
+                  display: 'popup',
+                },
+              ],
+              pages: [{ id: 'fields', title: 'Custom Fields', entry: 'ui/index.html' }],
+            },
           },
+          enabled: true,
+          status: 'active',
+          grantedPermissions: ['repositories:read', 'storage', 'external:open'],
         },
-        enabled: true,
-        status: 'active',
-        grantedPermissions: ['repositories:read', 'storage', 'external:open'],
-      }],
+      ],
       invalidPlugins: [],
     });
     render(
@@ -863,29 +930,33 @@ describe('RepositoryCard view modes', () => {
       'com.githubstarsmanager.repo-info-card': 'rocket',
     };
     pluginClientMocks.list.mockResolvedValue({
-      plugins: [{
-        directoryName: 'repo-info-card',
-        manifest: {
-          manifestVersion: 1,
-          id: 'com.githubstarsmanager.repo-info-card',
-          name: '仓库信息卡',
-          version: '0.1.0',
-          apiVersion: '1',
-          permissions: ['repositories:read'],
-          contributes: {
-            repositoryActions: [{
-              id: 'generate-info-card',
-              title: '生成仓库信息卡',
-              placement: 'repository-card',
-              opensPage: 'info-card',
-            }],
-            pages: [{ id: 'info-card', title: 'Repository Info Card', entry: 'ui/index.html' }],
+      plugins: [
+        {
+          directoryName: 'repo-info-card',
+          manifest: {
+            manifestVersion: 1,
+            id: 'com.githubstarsmanager.repo-info-card',
+            name: '仓库信息卡',
+            version: '0.1.0',
+            apiVersion: '1',
+            permissions: ['repositories:read'],
+            contributes: {
+              repositoryActions: [
+                {
+                  id: 'generate-info-card',
+                  title: '生成仓库信息卡',
+                  placement: 'repository-card',
+                  opensPage: 'info-card',
+                },
+              ],
+              pages: [{ id: 'info-card', title: 'Repository Info Card', entry: 'ui/index.html' }],
+            },
           },
+          enabled: true,
+          status: 'active',
+          grantedPermissions: ['repositories:read'],
         },
-        enabled: true,
-        status: 'active',
-        grantedPermissions: ['repositories:read'],
-      }],
+      ],
       invalidPlugins: [],
     });
 
@@ -913,29 +984,33 @@ describe('RepositoryCard view modes', () => {
       ...DEFAULT_REPOSITORY_CARD_ACTIONS,
     ];
     pluginClientMocks.list.mockResolvedValue({
-      plugins: [{
-        directoryName: 'repo-info-card',
-        manifest: {
-          manifestVersion: 1,
-          id: 'com.githubstarsmanager.repo-info-card',
-          name: '仓库信息卡',
-          version: '0.1.0',
-          apiVersion: '1',
-          permissions: ['repositories:read'],
-          contributes: {
-            repositoryActions: [{
-              id: 'generate-info-card',
-              title: '生成仓库信息卡',
-              placement: 'repository-card',
-              opensPage: 'info-card',
-            }],
-            pages: [{ id: 'info-card', title: 'Repository Info Card', entry: 'ui/index.html' }],
+      plugins: [
+        {
+          directoryName: 'repo-info-card',
+          manifest: {
+            manifestVersion: 1,
+            id: 'com.githubstarsmanager.repo-info-card',
+            name: '仓库信息卡',
+            version: '0.1.0',
+            apiVersion: '1',
+            permissions: ['repositories:read'],
+            contributes: {
+              repositoryActions: [
+                {
+                  id: 'generate-info-card',
+                  title: '生成仓库信息卡',
+                  placement: 'repository-card',
+                  opensPage: 'info-card',
+                },
+              ],
+              pages: [{ id: 'info-card', title: 'Repository Info Card', entry: 'ui/index.html' }],
+            },
           },
+          enabled: true,
+          status: 'active',
+          grantedPermissions: ['repositories:read'],
         },
-        enabled: true,
-        status: 'active',
-        grantedPermissions: ['repositories:read'],
-      }],
+      ],
       invalidPlugins: [],
     });
 
@@ -1057,9 +1132,12 @@ describe('RepositoryCard view modes', () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
     const resolvers: Array<(value: unknown) => void> = [];
-    pluginClientMocks.runAction.mockImplementation(() => new Promise((resolve) => {
-      resolvers.push(resolve);
-    }));
+    pluginClientMocks.runAction.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolvers.push(resolve);
+        }),
+    );
     mockPluginAction('export-card', '导出卡片');
 
     const renderCard = (viewMode: 'list' | 'grid') => (
@@ -1095,7 +1173,10 @@ describe('RepositoryCard view modes', () => {
 
     // The first run resolving after its timeout must not apply a late result.
     await act(async () => {
-      resolvers[0]({ success: true, result: { type: 'text', content: 'late', suggestedAction: 'copy' } });
+      resolvers[0]({
+        success: true,
+        result: { type: 'text', content: 'late', suggestedAction: 'copy' },
+      });
       await Promise.resolve();
     });
     expect(writeText).not.toHaveBeenCalled();
@@ -1111,15 +1192,20 @@ describe('RepositoryCard view modes', () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
     const resolvers: Array<(value: unknown) => void> = [];
-    pluginClientMocks.runAction.mockImplementation(() => new Promise((resolve) => {
-      resolvers.push(resolve);
-    }));
+    pluginClientMocks.runAction.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolvers.push(resolve);
+        }),
+    );
     mockPluginAction('unmount-card', '卸载卡片');
 
     const Harness = ({ show }: { show: boolean }) => (
       <DialogProvider>
         <TooltipProvider>
-          {show ? <RepositoryCard repository={repository} allCategories={[]} viewMode="list" /> : null}
+          {show ? (
+            <RepositoryCard repository={repository} allCategories={[]} viewMode="list" />
+          ) : null}
         </TooltipProvider>
       </DialogProvider>
     );
@@ -1137,7 +1223,10 @@ describe('RepositoryCard view modes', () => {
     expect(screen.queryByText('插件操作超时')).not.toBeInTheDocument();
 
     await act(async () => {
-      resolvers[0]({ success: true, result: { type: 'text', content: 'late', suggestedAction: 'copy' } });
+      resolvers[0]({
+        success: true,
+        result: { type: 'text', content: 'late', suggestedAction: 'copy' },
+      });
       await Promise.resolve();
     });
     expect(writeText).not.toHaveBeenCalled();
@@ -1145,9 +1234,12 @@ describe('RepositoryCard view modes', () => {
 
   it('does not show stale clipboard success after a plugin action times out', async () => {
     let resolveClipboard: () => void = () => {};
-    const writeText = vi.fn(() => new Promise<void>((resolve) => {
-      resolveClipboard = resolve;
-    }));
+    const writeText = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveClipboard = resolve;
+        }),
+    );
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
     pluginClientMocks.runAction.mockResolvedValue({
       success: true,
@@ -1225,7 +1317,6 @@ describe('RepositoryCard interactive-element click exemption (issue #353)', () =
     });
   });
 });
-
 
 describe('RepositoryCard touch-drag click suppression (CodeRabbit #355)', () => {
   it('suppresses the compatibility click after a touch drag even when a compatibility mousemove fires', () => {
@@ -1344,13 +1435,19 @@ describe('RepositoryCard display preferences (issue #565)', () => {
     analyzed_at: '2026-01-04T00:00:00.000Z',
   };
 
-  const renderPrefCard = (repo: Repository, showAISummary = true) => render(
-    <DialogProvider>
-      <TooltipProvider>
-        <RepositoryCard repository={repo} allCategories={[]} viewMode="grid" showAISummary={showAISummary} />
-      </TooltipProvider>
-    </DialogProvider>
-  );
+  const renderPrefCard = (repo: Repository, showAISummary = true) =>
+    render(
+      <DialogProvider>
+        <TooltipProvider>
+          <RepositoryCard
+            repository={repo}
+            allCategories={[]}
+            viewMode="grid"
+            showAISummary={showAISummary}
+          />
+        </TooltipProvider>
+      </DialogProvider>,
+    );
 
   it('follows the list display switch when no per-repo preference is set', () => {
     renderPrefCard(prefRepo);
@@ -1393,7 +1490,7 @@ describe('RepositoryCard display preferences (issue #565)', () => {
             showAISummary={true}
           />
         </TooltipProvider>
-      </DialogProvider>
+      </DialogProvider>,
     );
     expect(screen.getByText('Original description text')).toBeInTheDocument();
     expect(screen.queryByText('AI summary text')).not.toBeInTheDocument();
@@ -1411,7 +1508,9 @@ describe('RepositoryCard release subscription presentation', () => {
 
     renderRepositoryCard('grid');
 
-    const subscribeButton = screen.getByRole('button', { name: /已通过.*Watch 仓库.*追踪 Release/ });
+    const subscribeButton = screen.getByRole('button', {
+      name: /已通过.*Watch 仓库.*追踪 Release/,
+    });
     expect(subscribeButton).toHaveAttribute('aria-pressed', 'false');
     expect(subscribeButton.querySelector('svg.lucide-bell')).toBeInTheDocument();
   });
@@ -1460,7 +1559,11 @@ describe('RepositoryCard archived unstar guard', () => {
     const { rerender } = render(
       <DialogProvider>
         <TooltipProvider delayDuration={0}>
-          <RepositoryCard repository={{ ...repository, archived: true }} allCategories={[]} viewMode="grid" />
+          <RepositoryCard
+            repository={{ ...repository, archived: true }}
+            allCategories={[]}
+            viewMode="grid"
+          />
         </TooltipProvider>
       </DialogProvider>,
     );
@@ -1476,7 +1579,11 @@ describe('RepositoryCard archived unstar guard', () => {
     rerender(
       <DialogProvider>
         <TooltipProvider delayDuration={0}>
-          <RepositoryCard repository={{ ...repository, archived: true }} allCategories={[]} viewMode="list" />
+          <RepositoryCard
+            repository={{ ...repository, archived: true }}
+            allCategories={[]}
+            viewMode="list"
+          />
         </TooltipProvider>
       </DialogProvider>,
     );
@@ -1495,7 +1602,11 @@ describe('RepositoryCard archived unstar guard', () => {
     const { rerender } = render(
       <DialogProvider>
         <TooltipProvider>
-          <RepositoryCard repository={{ ...repository, archived: false }} allCategories={[]} viewMode="grid" />
+          <RepositoryCard
+            repository={{ ...repository, archived: false }}
+            allCategories={[]}
+            viewMode="grid"
+          />
         </TooltipProvider>
       </DialogProvider>,
     );
@@ -1504,30 +1615,40 @@ describe('RepositoryCard archived unstar guard', () => {
     rerender(
       <DialogProvider>
         <TooltipProvider>
-          <RepositoryCard repository={{ ...repository, archived: true }} allCategories={[]} viewMode="grid" />
+          <RepositoryCard
+            repository={{ ...repository, archived: true }}
+            allCategories={[]}
+            viewMode="grid"
+          />
         </TooltipProvider>
       </DialogProvider>,
     );
 
     await user.click(screen.getByRole('button', { name: '更多仓库操作' }));
-    expect(screen.getByRole('menuitem', { name: '取消 Star' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('menuitem', { name: '取消 Star' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(screen.getByText('已归档仓库无法取消 Star（GitHub 限制）')).toBeInTheDocument();
   });
 });
 
 describe('RepositoryCard footer typography', () => {
-  it.each(['grid', 'list'] as const)('omits leading-none on the card footer wrapper in %s mode so timestamp descenders are not clipped', (viewMode) => {
-    const { container } = renderRepositoryCard(viewMode);
+  it.each(['grid', 'list'] as const)(
+    'omits leading-none on the card footer wrapper in %s mode so timestamp descenders are not clipped',
+    (viewMode) => {
+      const { container } = renderRepositoryCard(viewMode);
 
-    const footer = container.querySelector('.app-repository-card-footer');
-    expect(footer).not.toBeNull();
-    expect(footer).toHaveClass('text-label-sm');
+      const footer = container.querySelector('.app-repository-card-footer');
+      expect(footer).not.toBeNull();
+      expect(footer).toHaveClass('text-label-sm');
 
-    const footerInner = footer?.firstElementChild as HTMLElement | null;
-    expect(footerInner).not.toBeNull();
-    expect(footerInner).not.toHaveClass('leading-none');
+      const footerInner = footer?.firstElementChild as HTMLElement | null;
+      expect(footerInner).not.toBeNull();
+      expect(footerInner).not.toHaveClass('leading-none');
 
-    const timestamp = footerInner?.querySelector('span.truncate');
-    expect(timestamp).not.toBeNull();
-  });
+      const timestamp = footerInner?.querySelector('span.truncate');
+      expect(timestamp).not.toBeNull();
+    },
+  );
 });

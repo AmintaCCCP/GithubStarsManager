@@ -155,7 +155,10 @@ export const ForkBatchSyncModal: React.FC<ForkBatchSyncModalProps> = ({
   const footer = isPreviewPhase ? (
     <div className="flex items-center justify-between gap-2">
       <span className="text-label-sm text-secondary tabular-nums">
-        {t('forkBatchSync.selected-count', { selected: selectedCandidateIds.length, total: candidates.length })}
+        {t('forkBatchSync.selected-count', {
+          selected: selectedCandidateIds.length,
+          total: candidates.length,
+        })}
       </span>
       <div className="flex items-center gap-2">
         <Button type="button" variant="outline" onClick={onClose}>
@@ -298,9 +301,7 @@ export const ForkBatchSyncModal: React.FC<ForkBatchSyncModalProps> = ({
                             </Badge>
                           )}
                           {riskSignals.hasActiveWorkflows && (
-                            <Badge variant="outline">
-                              {t('forkCard.risk-active-workflows')}
-                            </Badge>
+                            <Badge variant="outline">{t('forkCard.risk-active-workflows')}</Badge>
                           )}
                           {syncResult.compareUrl && (
                             <a
@@ -360,9 +361,7 @@ export const ForkBatchSyncModal: React.FC<ForkBatchSyncModalProps> = ({
                 className="flex items-center justify-between gap-3 px-3.5 py-2.5"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="font-mono text-label text-foreground truncate">
-                    {item.fullName}
-                  </p>
+                  <p className="font-mono text-label text-foreground truncate">{item.fullName}</p>
                   <p className="text-label-sm text-tertiary font-mono truncate">
                     {item.branch}
                     {item.error ? ` · ${item.error}` : ''}

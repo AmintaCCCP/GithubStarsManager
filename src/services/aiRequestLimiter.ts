@@ -99,13 +99,16 @@ export class AIRateLimiter {
 
     let retryWait = 0;
     if (typeof retryAfterMs === 'number' && Number.isFinite(retryAfterMs) && retryAfterMs > 0) {
-      retryWait = Math.min(retryAfterMs, this.config.maxRetryAfterMs ?? DEFAULT_CONFIG.maxRetryAfterMs);
+      retryWait = Math.min(
+        retryAfterMs,
+        this.config.maxRetryAfterMs ?? DEFAULT_CONFIG.maxRetryAfterMs,
+      );
     }
 
     const attempt = this.consecutiveRateLimits - 1;
     const backoff = Math.min(
       this.config.backoffCapMs ?? DEFAULT_CONFIG.backoffCapMs,
-      (this.config.backoffBaseMs ?? DEFAULT_CONFIG.backoffBaseMs) * 2 ** Math.min(attempt, 6)
+      (this.config.backoffBaseMs ?? DEFAULT_CONFIG.backoffBaseMs) * 2 ** Math.min(attempt, 6),
     );
 
     // 抖动只作用于本地指数退避；服务端 Retry-After 作为最短等待，绝不被缩短
@@ -131,8 +134,8 @@ export class AIRateLimiter {
     const threshold = this.config.cooldownThreshold ?? DEFAULT_CONFIG.cooldownThreshold;
     return {
       active: this.active,
-      requestsPerMinute: (this.config.requestsPerMinute ?? 0),
-      maxConcurrency: (this.config.maxConcurrency ?? 0),
+      requestsPerMinute: this.config.requestsPerMinute ?? 0,
+      maxConcurrency: this.config.maxConcurrency ?? 0,
       consecutiveRateLimits: this.consecutiveRateLimits,
       cooldownRemainingMs: Math.max(0, this.cooldownUntil - now),
       circuitOpen: this.consecutiveRateLimits >= threshold,
@@ -185,10 +188,13 @@ export class AIRateLimiter {
         signal?.removeEventListener('abort', onAbort);
         reject(createAbortError());
       };
-      const timer = setTimeout(() => {
-        signal?.removeEventListener('abort', onAbort);
-        resolve();
-      }, Math.min(ms, WAIT_POLL_MS));
+      const timer = setTimeout(
+        () => {
+          signal?.removeEventListener('abort', onAbort);
+          resolve();
+        },
+        Math.min(ms, WAIT_POLL_MS),
+      );
       signal?.addEventListener('abort', onAbort);
       if (signal?.aborted) onAbort();
     });

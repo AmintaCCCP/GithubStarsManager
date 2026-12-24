@@ -4,10 +4,7 @@ import { X } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { useKeepAliveCloseAutoFocus, useKeepAliveOverlayOpen } from './useKeepAliveOverlay';
 
-const Dialog = ({
-  open,
-  ...props
-}: React.ComponentProps<typeof DialogPrimitive.Root>) => {
+const Dialog = ({ open, ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) => {
   const effectiveOpen = useKeepAliveOverlayOpen(open);
 
   return <DialogPrimitive.Root open={effectiveOpen} {...props} />;
@@ -18,7 +15,11 @@ const DialogTrigger = DialogPrimitive.Trigger;
 const DialogPortal = DialogPrimitive.Portal;
 const DialogClose = DialogPrimitive.Close;
 
-const DialogOverlay = ({ className, ref, ...props }: React.ComponentProps<typeof DialogPrimitive.Overlay>) => (
+const DialogOverlay = ({
+  className,
+  ref,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Overlay>) => (
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn('app-dialog-overlay motion-scrim fixed inset-0 z-modal bg-scrim', className)}
@@ -83,13 +84,29 @@ const DialogFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivEleme
 );
 DialogFooter.displayName = 'DialogFooter';
 
-const DialogTitle = ({ className, ref, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) => (
-  <DialogPrimitive.Title ref={ref} className={cn('app-dialog-title text-label-lg font-semibold', className)} {...props} />
+const DialogTitle = ({
+  className,
+  ref,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Title>) => (
+  <DialogPrimitive.Title
+    ref={ref}
+    className={cn('app-dialog-title text-label-lg font-semibold', className)}
+    {...props}
+  />
 );
 DialogTitle.displayName = DialogPrimitive.Title.displayName;
 
-const DialogDescription = ({ className, ref, ...props }: React.ComponentProps<typeof DialogPrimitive.Description>) => (
-  <DialogPrimitive.Description ref={ref} className={cn('app-dialog-description text-label text-secondary', className)} {...props} />
+const DialogDescription = ({
+  className,
+  ref,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Description>) => (
+  <DialogPrimitive.Description
+    ref={ref}
+    className={cn('app-dialog-description text-label text-secondary', className)}
+    {...props}
+  />
 );
 DialogDescription.displayName = DialogPrimitive.Description.displayName;
 

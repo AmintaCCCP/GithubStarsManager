@@ -1,4 +1,13 @@
-import React, { Suspense, useEffect, useLayoutEffect, useMemo, useCallback, useDeferredValue, useState, useRef } from 'react';
+import React, {
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useCallback,
+  useDeferredValue,
+  useState,
+  useRef,
+} from 'react';
 import { LoginScreen } from './components/LoginScreen';
 import { Header } from './components/Header';
 import { SearchBar, RepositoriesHeaderActions } from './components/SearchBar';
@@ -49,34 +58,29 @@ const loadDeferredLocaleForActiveLanguage = () => {
 };
 
 const LazyReleaseTimeline = React.lazy(() =>
-  Promise.all([
-    import('./components/ReleaseTimeline'),
-    loadDeferredLocaleForActiveLanguage(),
-  ]).then(([module]) => ({ default: module.ReleaseTimeline }))
+  Promise.all([import('./components/ReleaseTimeline'), loadDeferredLocaleForActiveLanguage()]).then(
+    ([module]) => ({ default: module.ReleaseTimeline }),
+  ),
 );
 const LazyForkTimeline = React.lazy(() =>
-  Promise.all([
-    import('./components/ForkTimeline'),
-    loadDeferredLocaleForActiveLanguage(),
-  ]).then(([module]) => ({ default: module.ForkTimeline }))
+  Promise.all([import('./components/ForkTimeline'), loadDeferredLocaleForActiveLanguage()]).then(
+    ([module]) => ({ default: module.ForkTimeline }),
+  ),
 );
 const LazySettingsPanel = React.lazy(() =>
-  Promise.all([
-    import('./components/SettingsPanel'),
-    loadDeferredLocaleForActiveLanguage(),
-  ]).then(([module]) => ({ default: module.SettingsPanel }))
+  Promise.all([import('./components/SettingsPanel'), loadDeferredLocaleForActiveLanguage()]).then(
+    ([module]) => ({ default: module.SettingsPanel }),
+  ),
 );
 const LazyDiscoveryView = React.lazy(() =>
-  Promise.all([
-    import('./components/DiscoveryView'),
-    loadDeferredLocaleForActiveLanguage(),
-  ]).then(([module]) => ({ default: module.DiscoveryView }))
+  Promise.all([import('./components/DiscoveryView'), loadDeferredLocaleForActiveLanguage()]).then(
+    ([module]) => ({ default: module.DiscoveryView }),
+  ),
 );
 const LazyGistView = React.lazy(() =>
-  Promise.all([
-    import('./components/GistView'),
-    loadDeferredLocaleForActiveLanguage(),
-  ]).then(([module]) => ({ default: module.GistView }))
+  Promise.all([import('./components/GistView'), loadDeferredLocaleForActiveLanguage()]).then(
+    ([module]) => ({ default: module.GistView }),
+  ),
 );
 
 const DEFAULT_SIDEBAR_WIDTH = 256;
@@ -109,311 +113,398 @@ const LazyViewBoundary: React.FC<{ children: React.ReactNode; resetKey?: string 
   children,
   resetKey,
 }) => (
-  <ErrorBoundary scope="view" resetKey={resetKey}>{children}</ErrorBoundary>
+  <ErrorBoundary scope="view" resetKey={resetKey}>
+    {children}
+  </ErrorBoundary>
 );
 
 /**
  * Main repository view combining category sidebar, search bar, and repository list.
  * Switches between search results and full list based on active search filters.
  */
-const RepositoriesView = React.memo(({
-  selectedCategory,
-  onCategorySelect
-}: {
-  selectedCategory: string;
-  onCategorySelect: (category: string) => void;
-}) => {
-  const t = useT('app');
-  const similarView = useAppStore((state) => state.similarView);
-  const exitSimilarView = useAppStore((state) => state.exitSimilarView);
-  const {
-    repositories,
-    searchResults,
-    searchFilters,
-    language,
-    customCategories,
-    hiddenDefaultCategoryIds,
-    defaultCategoryOverrides,
-    categoryMatchMode,
-  } = useAppStore(useShallow((state) => ({
-    repositories: state.repositories,
-    searchResults: state.searchResults,
-    searchFilters: state.searchFilters,
-    language: state.language,
-    customCategories: state.customCategories,
-    hiddenDefaultCategoryIds: state.hiddenDefaultCategoryIds,
-    defaultCategoryOverrides: state.defaultCategoryOverrides,
-    categoryMatchMode: state.categoryMatchMode,
-  })));
-  const isActive = hasActiveSearchFilters(searchFilters);
-  const allCategories = useMemo(
-    () => getAllCategories(customCategories, language, hiddenDefaultCategoryIds, defaultCategoryOverrides),
-    [customCategories, language, hiddenDefaultCategoryIds, defaultCategoryOverrides]
-  );
-  const currentCategory = allCategories.find((category) => category.id === selectedCategory);
-  const currentCategoryRepositories = useMemo(() => {
-    if (selectedCategory === 'all') return repositories;
-    const category = allCategories.find((item) => item.id === selectedCategory);
-    return category
-      ? repositories.filter((repository) => matchesCategory(repository, category, categoryMatchMode))
-      : [];
-  }, [repositories, selectedCategory, allCategories, categoryMatchMode]);
-  const analyzedRepositoryCount = useMemo(
-    () => currentCategoryRepositories.reduce(
-      (count, repository) => count + (repository.analyzed_at && !repository.analysis_failed ? 1 : 0),
-      0
-    ),
-    [currentCategoryRepositories]
-  );
-  // Similar view preserves the user's sort preference, which is not a search
-  // filter and must not trigger the "search takes precedence" exit.
-  const hasActiveQueryOrFilter = hasActiveSearchFilters({
-    ...searchFilters,
-    sortBy: 'stars',
-    sortOrder: 'desc',
-  });
-
-  // 相似视图下用户发起搜索时，自动退出相似视图（搜索优先于相似浏览，避免界面歧义）
-  useEffect(() => {
-    if (similarView?.active && hasActiveQueryOrFilter) {
-      exitSimilarView();
-    }
-  }, [similarView?.active, hasActiveQueryOrFilter, exitSimilarView]);
-
-  const [sidebarWidth, setSidebarWidth] = useState<number>(readPersistedSidebarWidth);
-  const sidebarWidthRef = useRef<number>(sidebarWidth);
-  const workspaceRef = useRef<HTMLDivElement | null>(null);
-  const separatorRef = useRef<HTMLDivElement | null>(null);
-  const resizeCleanupRef = useRef<(() => void) | null>(null);
-  const isMobile = useIsMobile();
-  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
-  const [showAISummary, setShowAISummary] = useState(true);
-  const [mobileAnalysisActions, setMobileAnalysisActions] = useState<MobileRepositoryAnalysisActions | undefined>(undefined);
-
-  useEffect(() => {
-    if (!isMobile && mobileDrawerOpen) {
-      setMobileDrawerOpen(false);
-    }
-  }, [isMobile, mobileDrawerOpen]);
-
-  useEffect(() => () => {
-    resizeCleanupRef.current?.();
-  }, []);
-
-  const persistSidebarWidth = useCallback((width: number) => {
-    try {
-      localStorage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, String(width));
-    } catch {
-      // Ignore storage write failures in restricted environments.
-    }
-  }, []);
-
-  const applySidebarWidthToDom = useCallback((width: number) => {
-    sidebarWidthRef.current = width;
-    workspaceRef.current?.style.setProperty('--app-sidebar-width', `${width}px`);
-    separatorRef.current?.setAttribute('aria-valuenow', String(width));
-  }, []);
-
-  const setResizingVisualState = useCallback((active: boolean) => {
-    const workspace = workspaceRef.current;
-    if (workspace) {
-      if (active) {
-        workspace.dataset.resizing = 'true';
-        workspace.classList.add('select-none');
-      } else {
-        delete workspace.dataset.resizing;
-        workspace.classList.remove('select-none');
-      }
-    }
-    const separator = separatorRef.current;
-    if (separator) {
-      if (active) {
-        separator.dataset.resizing = 'true';
-      } else {
-        delete separator.dataset.resizing;
-      }
-    }
-  }, []);
-
-  const commitSidebarWidth = useCallback((nextWidth: number) => {
-    // End any in-flight drag first so its deferred persist (stopResizing) cannot
-    // overwrite the value we are about to commit.
-    resizeCleanupRef.current?.();
-    const clamped = Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, Math.round(nextWidth)));
-    applySidebarWidthToDom(clamped);
-    setSidebarWidth(clamped);
-    persistSidebarWidth(clamped);
-  }, [applySidebarWidthToDom, persistSidebarWidth]);
-
-  const handleSidebarResizeStart = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0) return;
-    event.preventDefault();
-    resizeCleanupRef.current?.();
-    const startX = event.clientX;
-    // In RTL the sidebar sits on the right, so dragging left must widen it.
-    const directionSign = getComputedStyle(event.currentTarget).direction === 'rtl' ? -1 : 1;
-    const startWidth = sidebarWidthRef.current;
-    let latestWidth = startWidth;
-    let rafId: number | null = null;
-    let cleanedUp = false;
-    setResizingVisualState(true);
-
-    const flushWidth = () => {
-      rafId = null;
-      applySidebarWidthToDom(latestWidth);
-    };
-
-    const handlePointerMove = (moveEvent: PointerEvent) => {
-      const next = Math.min(
-        MAX_SIDEBAR_WIDTH,
-        Math.max(MIN_SIDEBAR_WIDTH, Math.round(startWidth + directionSign * (moveEvent.clientX - startX))),
-      );
-      if (next === latestWidth) return;
-      latestWidth = next;
-      if (rafId === null) {
-        rafId = window.requestAnimationFrame(flushWidth);
-      }
-    };
-
-    const stopResizing = () => {
-      if (cleanedUp) return;
-      cleanedUp = true;
-      if (rafId !== null) {
-        window.cancelAnimationFrame(rafId);
-        rafId = null;
-      }
-      applySidebarWidthToDom(latestWidth);
-      setResizingVisualState(false);
-      window.removeEventListener('pointermove', handlePointerMove);
-      window.removeEventListener('pointerup', stopResizing);
-      window.removeEventListener('pointercancel', stopResizing);
-      resizeCleanupRef.current = null;
-      setSidebarWidth(latestWidth);
-      persistSidebarWidth(latestWidth);
-    };
-
-    window.addEventListener('pointermove', handlePointerMove);
-    window.addEventListener('pointerup', stopResizing);
-    window.addEventListener('pointercancel', stopResizing);
-    resizeCleanupRef.current = stopResizing;
-  }, [applySidebarWidthToDom, persistSidebarWidth, setResizingVisualState]);
-
-  const handleSidebarResizeReset = useCallback(() => {
-    commitSidebarWidth(DEFAULT_SIDEBAR_WIDTH);
-  }, [commitSidebarWidth]);
-
-  const handleSidebarResizeKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
-    // Arrow keys follow the visual side: in RTL the sidebar is on the right.
-    const step = (event.shiftKey ? 32 : 16) * (getComputedStyle(event.currentTarget).direction === 'rtl' ? -1 : 1);
-    switch (event.key) {
-      case 'ArrowLeft':
-        event.preventDefault();
-        commitSidebarWidth(sidebarWidthRef.current - step);
-        break;
-      case 'ArrowRight':
-        event.preventDefault();
-        commitSidebarWidth(sidebarWidthRef.current + step);
-        break;
-      case 'Home':
-        event.preventDefault();
-        commitSidebarWidth(MIN_SIDEBAR_WIDTH);
-        break;
-      case 'End':
-        event.preventDefault();
-        commitSidebarWidth(MAX_SIDEBAR_WIDTH);
-        break;
-      case 'Enter':
-      case '0':
-        event.preventDefault();
-        commitSidebarWidth(DEFAULT_SIDEBAR_WIDTH);
-        break;
-      default:
-        break;
-    }
-  }, [commitSidebarWidth]);
-
-  // 相似仓库视图激活时，列表数据源切换为相似结果，且忽略分类过滤
-  const listRepositories = similarView?.active
-    ? similarView.similarResults
-    : (isActive ? searchResults : repositories);
-  const currentCategoryTitle = selectedCategory === 'all'
-    ? t('categorySidebar.all-repositories')
-    : currentCategory?.name ?? t('categorySidebar.all-repositories');
-
-  const isFirstRunEmptyCanvas = repositories.length === 0 && !isActive && !similarView?.active;
-
-  if (isFirstRunEmptyCanvas) {
-    return (
-      <div className="flex min-h-[calc(100vh-4rem)] w-full items-center justify-center px-4 py-8 sm:px-6">
-        <div className="w-full max-w-xl">
-          <RepositoryList
-            repositories={listRepositories}
-            selectedCategory="all"
-            isPreSorted={false}
-            showAISummary={showAISummary}
-            onShowAISummaryChange={setShowAISummary}
-            onMobileAnalysisActionsChange={setMobileAnalysisActions}
-          />
-        </div>
-      </div>
+const RepositoriesView = React.memo(
+  ({
+    selectedCategory,
+    onCategorySelect,
+  }: {
+    selectedCategory: string;
+    onCategorySelect: (category: string) => void;
+  }) => {
+    const t = useT('app');
+    const similarView = useAppStore((state) => state.similarView);
+    const exitSimilarView = useAppStore((state) => state.exitSimilarView);
+    const {
+      repositories,
+      searchResults,
+      searchFilters,
+      language,
+      customCategories,
+      hiddenDefaultCategoryIds,
+      defaultCategoryOverrides,
+      categoryMatchMode,
+    } = useAppStore(
+      useShallow((state) => ({
+        repositories: state.repositories,
+        searchResults: state.searchResults,
+        searchFilters: state.searchFilters,
+        language: state.language,
+        customCategories: state.customCategories,
+        hiddenDefaultCategoryIds: state.hiddenDefaultCategoryIds,
+        defaultCategoryOverrides: state.defaultCategoryOverrides,
+        categoryMatchMode: state.categoryMatchMode,
+      })),
     );
-  }
+    const isActive = hasActiveSearchFilters(searchFilters);
+    const allCategories = useMemo(
+      () =>
+        getAllCategories(
+          customCategories,
+          language,
+          hiddenDefaultCategoryIds,
+          defaultCategoryOverrides,
+        ),
+      [customCategories, language, hiddenDefaultCategoryIds, defaultCategoryOverrides],
+    );
+    const currentCategory = allCategories.find((category) => category.id === selectedCategory);
+    const currentCategoryRepositories = useMemo(() => {
+      if (selectedCategory === 'all') return repositories;
+      const category = allCategories.find((item) => item.id === selectedCategory);
+      return category
+        ? repositories.filter((repository) =>
+            matchesCategory(repository, category, categoryMatchMode),
+          )
+        : [];
+    }, [repositories, selectedCategory, allCategories, categoryMatchMode]);
+    const analyzedRepositoryCount = useMemo(
+      () =>
+        currentCategoryRepositories.reduce(
+          (count, repository) =>
+            count + (repository.analyzed_at && !repository.analysis_failed ? 1 : 0),
+          0,
+        ),
+      [currentCategoryRepositories],
+    );
+    // Similar view preserves the user's sort preference, which is not a search
+    // filter and must not trigger the "search takes precedence" exit.
+    const hasActiveQueryOrFilter = hasActiveSearchFilters({
+      ...searchFilters,
+      sortBy: 'stars',
+      sortOrder: 'desc',
+    });
 
-  return (
-    <div
-      ref={workspaceRef}
-      className="route-workspace lg:[&_.linear-sidebar]:border-e-0 data-[resizing=true]:select-none"
-      style={{ '--app-sidebar-width': `${sidebarWidth}px` } as React.CSSProperties}
-    >
-      <CategorySidebar
-        repositories={repositories}
-        selectedCategory={selectedCategory}
-        onCategorySelect={onCategorySelect}
-        mobileOpen={mobileDrawerOpen}
-        onMobileOpenChange={setMobileDrawerOpen}
-      />
+    // 相似视图下用户发起搜索时，自动退出相似视图（搜索优先于相似浏览，避免界面歧义）
+    useEffect(() => {
+      if (similarView?.active && hasActiveQueryOrFilter) {
+        exitSimilarView();
+      }
+    }, [similarView?.active, hasActiveQueryOrFilter, exitSimilarView]);
+
+    const [sidebarWidth, setSidebarWidth] = useState<number>(readPersistedSidebarWidth);
+    const sidebarWidthRef = useRef<number>(sidebarWidth);
+    const workspaceRef = useRef<HTMLDivElement | null>(null);
+    const separatorRef = useRef<HTMLDivElement | null>(null);
+    const resizeCleanupRef = useRef<(() => void) | null>(null);
+    const isMobile = useIsMobile();
+    const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+    const [showAISummary, setShowAISummary] = useState(true);
+    const [mobileAnalysisActions, setMobileAnalysisActions] = useState<
+      MobileRepositoryAnalysisActions | undefined
+    >(undefined);
+
+    useEffect(() => {
+      if (!isMobile && mobileDrawerOpen) {
+        setMobileDrawerOpen(false);
+      }
+    }, [isMobile, mobileDrawerOpen]);
+
+    useEffect(
+      () => () => {
+        resizeCleanupRef.current?.();
+      },
+      [],
+    );
+
+    const persistSidebarWidth = useCallback((width: number) => {
+      try {
+        localStorage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, String(width));
+      } catch {
+        // Ignore storage write failures in restricted environments.
+      }
+    }, []);
+
+    const applySidebarWidthToDom = useCallback((width: number) => {
+      sidebarWidthRef.current = width;
+      workspaceRef.current?.style.setProperty('--app-sidebar-width', `${width}px`);
+      separatorRef.current?.setAttribute('aria-valuenow', String(width));
+    }, []);
+
+    const setResizingVisualState = useCallback((active: boolean) => {
+      const workspace = workspaceRef.current;
+      if (workspace) {
+        if (active) {
+          workspace.dataset.resizing = 'true';
+          workspace.classList.add('select-none');
+        } else {
+          delete workspace.dataset.resizing;
+          workspace.classList.remove('select-none');
+        }
+      }
+      const separator = separatorRef.current;
+      if (separator) {
+        if (active) {
+          separator.dataset.resizing = 'true';
+        } else {
+          delete separator.dataset.resizing;
+        }
+      }
+    }, []);
+
+    const commitSidebarWidth = useCallback(
+      (nextWidth: number) => {
+        // End any in-flight drag first so its deferred persist (stopResizing) cannot
+        // overwrite the value we are about to commit.
+        resizeCleanupRef.current?.();
+        const clamped = Math.min(
+          MAX_SIDEBAR_WIDTH,
+          Math.max(MIN_SIDEBAR_WIDTH, Math.round(nextWidth)),
+        );
+        applySidebarWidthToDom(clamped);
+        setSidebarWidth(clamped);
+        persistSidebarWidth(clamped);
+      },
+      [applySidebarWidthToDom, persistSidebarWidth],
+    );
+
+    const handleSidebarResizeStart = useCallback(
+      (event: React.PointerEvent<HTMLDivElement>) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        resizeCleanupRef.current?.();
+        const startX = event.clientX;
+        // In RTL the sidebar sits on the right, so dragging left must widen it.
+        const directionSign = getComputedStyle(event.currentTarget).direction === 'rtl' ? -1 : 1;
+        const startWidth = sidebarWidthRef.current;
+        let latestWidth = startWidth;
+        let rafId: number | null = null;
+        let cleanedUp = false;
+        setResizingVisualState(true);
+
+        const flushWidth = () => {
+          rafId = null;
+          applySidebarWidthToDom(latestWidth);
+        };
+
+        const handlePointerMove = (moveEvent: PointerEvent) => {
+          const next = Math.min(
+            MAX_SIDEBAR_WIDTH,
+            Math.max(
+              MIN_SIDEBAR_WIDTH,
+              Math.round(startWidth + directionSign * (moveEvent.clientX - startX)),
+            ),
+          );
+          if (next === latestWidth) return;
+          latestWidth = next;
+          if (rafId === null) {
+            rafId = window.requestAnimationFrame(flushWidth);
+          }
+        };
+
+        const stopResizing = () => {
+          if (cleanedUp) return;
+          cleanedUp = true;
+          if (rafId !== null) {
+            window.cancelAnimationFrame(rafId);
+            rafId = null;
+          }
+          applySidebarWidthToDom(latestWidth);
+          setResizingVisualState(false);
+          window.removeEventListener('pointermove', handlePointerMove);
+          window.removeEventListener('pointerup', stopResizing);
+          window.removeEventListener('pointercancel', stopResizing);
+          resizeCleanupRef.current = null;
+          setSidebarWidth(latestWidth);
+          persistSidebarWidth(latestWidth);
+        };
+
+        window.addEventListener('pointermove', handlePointerMove);
+        window.addEventListener('pointerup', stopResizing);
+        window.addEventListener('pointercancel', stopResizing);
+        resizeCleanupRef.current = stopResizing;
+      },
+      [applySidebarWidthToDom, persistSidebarWidth, setResizingVisualState],
+    );
+
+    const handleSidebarResizeReset = useCallback(() => {
+      commitSidebarWidth(DEFAULT_SIDEBAR_WIDTH);
+    }, [commitSidebarWidth]);
+
+    const handleSidebarResizeKeyDown = useCallback(
+      (event: React.KeyboardEvent<HTMLDivElement>) => {
+        // Arrow keys follow the visual side: in RTL the sidebar is on the right.
+        const step =
+          (event.shiftKey ? 32 : 16) *
+          (getComputedStyle(event.currentTarget).direction === 'rtl' ? -1 : 1);
+        switch (event.key) {
+          case 'ArrowLeft':
+            event.preventDefault();
+            commitSidebarWidth(sidebarWidthRef.current - step);
+            break;
+          case 'ArrowRight':
+            event.preventDefault();
+            commitSidebarWidth(sidebarWidthRef.current + step);
+            break;
+          case 'Home':
+            event.preventDefault();
+            commitSidebarWidth(MIN_SIDEBAR_WIDTH);
+            break;
+          case 'End':
+            event.preventDefault();
+            commitSidebarWidth(MAX_SIDEBAR_WIDTH);
+            break;
+          case 'Enter':
+          case '0':
+            event.preventDefault();
+            commitSidebarWidth(DEFAULT_SIDEBAR_WIDTH);
+            break;
+          default:
+            break;
+        }
+      },
+      [commitSidebarWidth],
+    );
+
+    // 相似仓库视图激活时，列表数据源切换为相似结果，且忽略分类过滤
+    const listRepositories = similarView?.active
+      ? similarView.similarResults
+      : isActive
+        ? searchResults
+        : repositories;
+    const currentCategoryTitle =
+      selectedCategory === 'all'
+        ? t('categorySidebar.all-repositories')
+        : (currentCategory?.name ?? t('categorySidebar.all-repositories'));
+
+    const isFirstRunEmptyCanvas = repositories.length === 0 && !isActive && !similarView?.active;
+
+    if (isFirstRunEmptyCanvas) {
+      return (
+        <div className="flex min-h-[calc(100vh-4rem)] w-full items-center justify-center px-4 py-8 sm:px-6">
+          <div className="w-full max-w-xl">
+            <RepositoryList
+              repositories={listRepositories}
+              selectedCategory="all"
+              isPreSorted={false}
+              showAISummary={showAISummary}
+              onShowAISummaryChange={setShowAISummary}
+              onMobileAnalysisActionsChange={setMobileAnalysisActions}
+            />
+          </div>
+        </div>
+      );
+    }
+
+    return (
       <div
-        ref={separatorRef}
-        role="separator"
-        tabIndex={0}
-        aria-orientation="vertical"
-        aria-label={t('appShell.sidebar-resizer')}
-        aria-valuenow={sidebarWidth}
-        aria-valuemin={MIN_SIDEBAR_WIDTH}
-        aria-valuemax={MAX_SIDEBAR_WIDTH}
-        onPointerDown={handleSidebarResizeStart}
-        onDoubleClick={handleSidebarResizeReset}
-        onKeyDown={handleSidebarResizeKeyDown}
-        className="group hidden w-2 shrink-0 cursor-col-resize items-stretch justify-center self-stretch rounded-sm select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:flex"
+        ref={workspaceRef}
+        className="route-workspace lg:[&_.linear-sidebar]:border-e-0 data-[resizing=true]:select-none"
+        style={{ '--app-sidebar-width': `${sidebarWidth}px` } as React.CSSProperties}
       >
-        <div
-          className="w-px bg-border transition-[width,background-color] duration-micro ease-out-subtle group-hover:w-[2px] group-hover:bg-accent-solid/70 group-focus-visible:w-[2px] group-focus-visible:bg-accent-solid/70 group-data-[resizing=true]:w-[2px] group-data-[resizing=true]:bg-accent-solid/70"
+        <CategorySidebar
+          repositories={repositories}
+          selectedCategory={selectedCategory}
+          onCategorySelect={onCategorySelect}
+          mobileOpen={mobileDrawerOpen}
+          onMobileOpenChange={setMobileDrawerOpen}
         />
-      </div>
-      <div className={`workspace-content app-workspace-content flex flex-col p-0! lg:py-2! lg:pr-2.5! lg:pl-0! ${isMobile ? 'gap-0!' : ''}`}>
-        {isMobile ? (
-          <>
-            <div className="sticky top-[44px] z-30 border-b border-subtle bg-navigator/95 px-3 pt-1.5 pb-2 backdrop-blur-sm">
-              <div className="mb-1.5 flex items-center justify-between gap-2">
-                <h1 className="m-0 flex min-w-0 items-baseline gap-1.5 truncate text-[15px] font-semibold leading-5 tracking-[-0.011em] text-foreground">
-                  <span className="truncate">{currentCategoryTitle}</span>
-                  <span className="shrink-0 text-label-sm font-normal text-tertiary" aria-hidden="true">·</span>
-                  <span className="shrink-0 text-label-sm font-normal text-tertiary tabular-nums">
-                    {currentCategoryRepositories.length}
-                  </span>
-                </h1>
+        <div
+          ref={separatorRef}
+          role="separator"
+          tabIndex={0}
+          aria-orientation="vertical"
+          aria-label={t('appShell.sidebar-resizer')}
+          aria-valuenow={sidebarWidth}
+          aria-valuemin={MIN_SIDEBAR_WIDTH}
+          aria-valuemax={MAX_SIDEBAR_WIDTH}
+          onPointerDown={handleSidebarResizeStart}
+          onDoubleClick={handleSidebarResizeReset}
+          onKeyDown={handleSidebarResizeKeyDown}
+          className="group hidden w-2 shrink-0 cursor-col-resize items-stretch justify-center self-stretch rounded-sm select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:flex"
+        >
+          <div className="w-px bg-border transition-[width,background-color] duration-micro ease-out-subtle group-hover:w-[2px] group-hover:bg-accent-solid/70 group-focus-visible:w-[2px] group-focus-visible:bg-accent-solid/70 group-data-[resizing=true]:w-[2px] group-data-[resizing=true]:bg-accent-solid/70" />
+        </div>
+        <div
+          className={`workspace-content app-workspace-content flex flex-col p-0! lg:py-2! lg:pr-2.5! lg:pl-0! ${isMobile ? 'gap-0!' : ''}`}
+        >
+          {isMobile ? (
+            <>
+              <div className="sticky top-[44px] z-30 border-b border-subtle bg-navigator/95 px-3 pt-1.5 pb-2 backdrop-blur-sm">
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <h1 className="m-0 flex min-w-0 items-baseline gap-1.5 truncate text-[15px] font-semibold leading-5 tracking-[-0.011em] text-foreground">
+                    <span className="truncate">{currentCategoryTitle}</span>
+                    <span
+                      className="shrink-0 text-label-sm font-normal text-tertiary"
+                      aria-hidden="true"
+                    >
+                      ·
+                    </span>
+                    <span className="shrink-0 text-label-sm font-normal text-tertiary tabular-nums">
+                      {currentCategoryRepositories.length}
+                    </span>
+                  </h1>
+                </div>
+                <SearchBar
+                  onOpenMobileDrawer={() => setMobileDrawerOpen(true)}
+                  isMobileDrawerOpen={mobileDrawerOpen}
+                  activeCategoryLabel={currentCategoryTitle}
+                  hasActiveCategoryFilter={selectedCategory !== 'all'}
+                  showAISummary={showAISummary}
+                  onShowAISummaryChange={setShowAISummary}
+                  mobileAnalysisActions={mobileAnalysisActions}
+                />
               </div>
+              <div className="min-w-0 flex-1 px-3 pt-2.5 pb-4">
+                <RepositoryList
+                  repositories={listRepositories}
+                  selectedCategory={similarView?.active ? 'all' : selectedCategory}
+                  isPreSorted={isActive && !similarView?.active && searchResults !== repositories}
+                  showAISummary={showAISummary}
+                  onShowAISummaryChange={setShowAISummary}
+                  onMobileAnalysisActionsChange={setMobileAnalysisActions}
+                />
+              </div>
+            </>
+          ) : (
+            <div className="min-w-0 flex-1 space-y-4 px-4 py-4 sm:px-5">
+              <WorkspacePageHeader
+                eyebrow={t('categorySidebar.workspace-label')}
+                section={t('header.menu-repositories')}
+                title={currentCategoryTitle}
+                meta={
+                  <div className="flex items-center gap-2 text-label-sm text-tertiary tabular-nums">
+                    <span>
+                      {t('categorySidebar.repository-count', {
+                        count: currentCategoryRepositories.length,
+                      })}
+                    </span>
+                    {analyzedRepositoryCount > 0 && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>
+                          {t('searchResultStats.ai-analyzed-count', {
+                            count: analyzedRepositoryCount,
+                          })}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                }
+                actions={<RepositoriesHeaderActions analysisActions={mobileAnalysisActions} />}
+              />
               <SearchBar
-                onOpenMobileDrawer={() => setMobileDrawerOpen(true)}
-                isMobileDrawerOpen={mobileDrawerOpen}
-                activeCategoryLabel={currentCategoryTitle}
-                hasActiveCategoryFilter={selectedCategory !== 'all'}
                 showAISummary={showAISummary}
                 onShowAISummaryChange={setShowAISummary}
                 mobileAnalysisActions={mobileAnalysisActions}
               />
-            </div>
-            <div className="min-w-0 flex-1 px-3 pt-2.5 pb-4">
               <RepositoryList
                 repositories={listRepositories}
                 selectedCategory={similarView?.active ? 'all' : selectedCategory}
@@ -423,45 +514,12 @@ const RepositoriesView = React.memo(({
                 onMobileAnalysisActionsChange={setMobileAnalysisActions}
               />
             </div>
-          </>
-        ) : (
-          <div className="min-w-0 flex-1 space-y-4 px-4 py-4 sm:px-5">
-            <WorkspacePageHeader
-              eyebrow={t('categorySidebar.workspace-label')}
-              section={t('header.menu-repositories')}
-              title={currentCategoryTitle}
-              meta={(
-                <div className="flex items-center gap-2 text-label-sm text-tertiary tabular-nums">
-                  <span>{t('categorySidebar.repository-count', { count: currentCategoryRepositories.length })}</span>
-                  {analyzedRepositoryCount > 0 && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span>{t('searchResultStats.ai-analyzed-count', { count: analyzedRepositoryCount })}</span>
-                    </>
-                  )}
-                </div>
-              )}
-              actions={<RepositoriesHeaderActions analysisActions={mobileAnalysisActions} />}
-            />
-            <SearchBar
-              showAISummary={showAISummary}
-              onShowAISummaryChange={setShowAISummary}
-              mobileAnalysisActions={mobileAnalysisActions}
-            />
-            <RepositoryList
-              repositories={listRepositories}
-              selectedCategory={similarView?.active ? 'all' : selectedCategory}
-              isPreSorted={isActive && !similarView?.active && searchResults !== repositories}
-              showAISummary={showAISummary}
-              onShowAISummaryChange={setShowAISummary}
-              onMobileAnalysisActionsChange={setMobileAnalysisActions}
-            />
-          </div>
-        )}
+          )}
+        </div>
       </div>
-    </div>
-  );
-});
+    );
+  },
+);
 RepositoriesView.displayName = 'RepositoriesView';
 
 const ReleasesView = React.memo(() => (
@@ -538,21 +596,26 @@ function App() {
   // Restore persisted encrypted X auth cookies on desktop startup after hydration completes (#356)
   useEffect(() => {
     if (!hasHydrated || !isElectron()) return;
-    loadEncryptedXAuthViaDesktop().then((auth) => {
-      if (auth) {
-        const current = useAppStore.getState().xTweetAuth;
-        if (!current || current.authToken !== auth.authToken || current.ct0 !== auth.ct0) {
-          logger.info('xAuth', 'Restoring encrypted X auth from disk');
-          useAppStore.getState().setXTweetAuth(auth);
+    loadEncryptedXAuthViaDesktop()
+      .then((auth) => {
+        if (auth) {
+          const current = useAppStore.getState().xTweetAuth;
+          if (!current || current.authToken !== auth.authToken || current.ct0 !== auth.ct0) {
+            logger.info('xAuth', 'Restoring encrypted X auth from disk');
+            useAppStore.getState().setXTweetAuth(auth);
+          } else {
+            logger.debug(
+              'xAuth',
+              'Encrypted X auth already matches in-memory state; skipping restore',
+            );
+          }
         } else {
-          logger.debug('xAuth', 'Encrypted X auth already matches in-memory state; skipping restore');
+          logger.debug('xAuth', 'No encrypted X auth found on disk');
         }
-      } else {
-        logger.debug('xAuth', 'No encrypted X auth found on disk');
-      }
-    }).catch((err: unknown) => {
-      logger.errorFromError('xAuth', 'Failed to load encrypted X auth from disk', err);
-    });
+      })
+      .catch((err: unknown) => {
+        logger.errorFromError('xAuth', 'Failed to load encrypted X auth from disk', err);
+      });
   }, [hasHydrated]);
 
   useEffect(() => {
@@ -695,43 +758,49 @@ function App() {
     }
   }, [currentView, language]);
 
-  const handleCategorySelect = useCallback((category: string) => {
-    // 相似仓库视图下点击分类 = 离开相似视图并切换到该分类，避免交互歧义
-    if (useAppStore.getState().similarView?.active) {
-      useAppStore.getState().exitSimilarView();
-    }
-    setSelectedCategory(category);
-  }, [setSelectedCategory]);
+  const handleCategorySelect = useCallback(
+    (category: string) => {
+      // 相似仓库视图下点击分类 = 离开相似视图并切换到该分类，避免交互歧义
+      if (useAppStore.getState().similarView?.active) {
+        useAppStore.getState().exitSimilarView();
+      }
+      setSelectedCategory(category);
+    },
+    [setSelectedCategory],
+  );
 
-  const renderView = useCallback((view: AppView) => {
-    switch (view) {
-      case 'repositories':
-        return (
-          <ErrorBoundary scope="view" resetKey={`${view}:${selectedCategory}`}>
-            <RepositoriesView
-              selectedCategory={selectedCategory}
-              onCategorySelect={handleCategorySelect}
-            />
-          </ErrorBoundary>
-        );
-      case 'gists':
-        return <GistsView />;
-      case 'releases':
-        return <ReleasesView />;
-      case 'forks':
-        return <ForksView />;
-      case 'subscription':
-        return (
-          <ErrorBoundary scope="view" resetKey={view}>
-            <DiscoverySubscriptionView />
-          </ErrorBoundary>
-        );
-      case 'settings':
-        return <SettingsView />;
-      default:
-        return null;
-    }
-  }, [selectedCategory, handleCategorySelect]);
+  const renderView = useCallback(
+    (view: AppView) => {
+      switch (view) {
+        case 'repositories':
+          return (
+            <ErrorBoundary scope="view" resetKey={`${view}:${selectedCategory}`}>
+              <RepositoriesView
+                selectedCategory={selectedCategory}
+                onCategorySelect={handleCategorySelect}
+              />
+            </ErrorBoundary>
+          );
+        case 'gists':
+          return <GistsView />;
+        case 'releases':
+          return <ReleasesView />;
+        case 'forks':
+          return <ForksView />;
+        case 'subscription':
+          return (
+            <ErrorBoundary scope="view" resetKey={view}>
+              <DiscoverySubscriptionView />
+            </ErrorBoundary>
+          );
+        case 'settings':
+          return <SettingsView />;
+        default:
+          return null;
+      }
+    },
+    [selectedCategory, handleCategorySelect],
+  );
 
   // Show loading state while store is hydrating to ensure correct theme is applied
   if (!hasHydrated) {
@@ -771,9 +840,7 @@ function App() {
               className={isActive ? 'motion-safe:animate-fade-in' : 'hidden'}
             >
               <KeepAliveViewActiveContext value={isActive}>
-                <Suspense fallback={<ViewLoadingFallback />}>
-                  {renderView(view)}
-                </Suspense>
+                <Suspense fallback={<ViewLoadingFallback />}>{renderView(view)}</Suspense>
               </KeepAliveViewActiveContext>
             </div>
           );

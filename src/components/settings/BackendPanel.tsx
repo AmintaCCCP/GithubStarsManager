@@ -5,8 +5,20 @@ import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import React from 'react';
-import { Server, Plug, RefreshCw, Upload, Download, CircleCheckBig, CircleAlert, Route } from 'lucide-react';
-import { useBackendSettingsActions, type BackendSettingsField } from '../../features/settings/hooks/useBackendSettingsActions';
+import {
+  Server,
+  Plug,
+  RefreshCw,
+  Upload,
+  Download,
+  CircleCheckBig,
+  CircleAlert,
+  Route,
+} from 'lucide-react';
+import {
+  useBackendSettingsActions,
+  type BackendSettingsField,
+} from '../../features/settings/hooks/useBackendSettingsActions';
 import { useFormValidation } from '../../hooks/useFormValidation';
 import { useAppStore } from '../../store/useAppStore';
 import type { RouteMode } from '../../types';
@@ -107,10 +119,20 @@ export const BackendPanel: React.FC<BackendPanelProps> = ({ t }) => {
           <SettingsRow
             icon={<Server />}
             title={t('backendPanel.backend-server')}
-            description={health ? `${t('backendPanel.connection-ok')} · ${t('backendPanel.version')}: ${health.version}` : t('backendPanel.the-backend-url-is-shared-with-the-login-screen')}
+            description={
+              health
+                ? `${t('backendPanel.connection-ok')} · ${t('backendPanel.version')}: ${health.version}`
+                : t('backendPanel.the-backend-url-is-shared-with-the-login-screen')
+            }
           >
             <Badge
-              variant={status === 'connected' ? 'success' : status === 'checking' ? 'secondary' : 'destructive'}
+              variant={
+                status === 'connected'
+                  ? 'success'
+                  : status === 'checking'
+                    ? 'secondary'
+                    : 'destructive'
+              }
               className="gap-1.5 px-2 py-0.5 text-label-sm"
             >
               {getStatusIcon()}
@@ -139,7 +161,10 @@ export const BackendPanel: React.FC<BackendPanelProps> = ({ t }) => {
               )}
             </FormField>
             <div>
-              <label htmlFor="backend-api-secret" className="mb-1.5 block text-label font-medium text-foreground">
+              <label
+                htmlFor="backend-api-secret"
+                className="mb-1.5 block text-label font-medium text-foreground"
+              >
                 {t('backendPanel.api-secret')}
               </label>
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -191,13 +216,19 @@ export const BackendPanel: React.FC<BackendPanelProps> = ({ t }) => {
                     routeMode === option.value && 'bg-fill-selected/50',
                   )}
                 >
-                  <RadioGroupItem value={option.value} id={`route-mode-${option.value}`} className="mt-0.5" />
+                  <RadioGroupItem
+                    value={option.value}
+                    id={`route-mode-${option.value}`}
+                    className="mt-0.5"
+                  />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 text-label font-medium text-foreground">
                       <Route className="size-3.5 text-tertiary" aria-hidden="true" />
                       <span>{option.label}</span>
                     </div>
-                    <div className="mt-px text-label-sm leading-[18px] text-secondary">{option.hint}</div>
+                    <div className="mt-px text-label-sm leading-[18px] text-secondary">
+                      {option.hint}
+                    </div>
                   </div>
                 </label>
               </React.Fragment>
@@ -230,8 +261,14 @@ export const BackendPanel: React.FC<BackendPanelProps> = ({ t }) => {
                 onClick={handleSyncToBackend}
                 disabled={isSyncingToBackend}
               >
-                {isSyncingToBackend ? <RefreshCw className="size-4 animate-spin" /> : <Upload className="size-4" />}
-                <span>{isSyncingToBackend ? t('backendPanel.syncing') : t('backendPanel.start-sync')}</span>
+                {isSyncingToBackend ? (
+                  <RefreshCw className="size-4 animate-spin" />
+                ) : (
+                  <Upload className="size-4" />
+                )}
+                <span>
+                  {isSyncingToBackend ? t('backendPanel.syncing') : t('backendPanel.start-sync')}
+                </span>
               </Button>
             </SettingsRow>
             <SettingsDivider />
@@ -247,8 +284,14 @@ export const BackendPanel: React.FC<BackendPanelProps> = ({ t }) => {
                 onClick={handleSyncFromBackend}
                 disabled={isSyncingFromBackend}
               >
-                {isSyncingFromBackend ? <RefreshCw className="size-4 animate-spin" /> : <Download className="size-4" />}
-                <span>{isSyncingFromBackend ? t('backendPanel.syncing') : t('backendPanel.start-sync')}</span>
+                {isSyncingFromBackend ? (
+                  <RefreshCw className="size-4 animate-spin" />
+                ) : (
+                  <Download className="size-4" />
+                )}
+                <span>
+                  {isSyncingFromBackend ? t('backendPanel.syncing') : t('backendPanel.start-sync')}
+                </span>
               </Button>
             </SettingsRow>
           </SettingsCard>

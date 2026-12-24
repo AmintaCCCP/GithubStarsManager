@@ -36,9 +36,7 @@ export const GitHubStatusBanner: React.FC = () => {
     ? Math.max(0, Math.ceil((rateLimitWait.resetAt - now) / 1000))
     : 0;
   const countdown = formatCountdown(remainingSeconds);
-  const sourceLabel = rateLimitWait
-    ? t(`githubStatus.source-${rateLimitWait.source}`)
-    : '';
+  const sourceLabel = rateLimitWait ? t(`githubStatus.source-${rateLimitWait.source}`) : '';
 
   return (
     <>
@@ -83,9 +81,7 @@ export const GitHubStatusBanner: React.FC = () => {
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
             <span className="flex min-w-0 items-center gap-2">
               <TriangleAlert className="size-4 shrink-0 text-warning" aria-hidden="true" />
-              <span className="truncate">
-                {t('githubStatus.token-expired-banner')}
-              </span>
+              <span className="truncate">{t('githubStatus.token-expired-banner')}</span>
             </span>
             <Button
               type="button"

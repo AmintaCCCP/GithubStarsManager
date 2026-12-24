@@ -2,11 +2,7 @@ import type { Express, Request, Response, NextFunction } from 'express';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
 import { createMcpServer } from './server.js';
-import {
-  getMcpTokenPlain,
-  isMcpEnabled,
-  timingSafeEqualString,
-} from './settings.js';
+import { getMcpTokenPlain, isMcpEnabled, timingSafeEqualString } from './settings.js';
 import {
   acquireProfileDb,
   isValidProfileId,
@@ -189,7 +185,10 @@ export function mountMcpRoutes(app: Express): void {
   app.get('/mcp', mcpProfileContextMiddleware, mcpAuthMiddleware, (_req, res) => {
     res.status(405).json({
       jsonrpc: '2.0',
-      error: { code: -32000, message: 'Method not allowed. Use POST for Streamable HTTP or GET /mcp/sse for legacy SSE.' },
+      error: {
+        code: -32000,
+        message: 'Method not allowed. Use POST for Streamable HTTP or GET /mcp/sse for legacy SSE.',
+      },
       id: null,
     });
   });
@@ -230,6 +229,6 @@ export function mountMcpRoutes(app: Express): void {
 
   logger.info(
     'mcp.mount',
-    'MCP routes registered at /mcp (Streamable HTTP) and /mcp/sse (legacy); gated by settings'
+    'MCP routes registered at /mcp (Streamable HTTP) and /mcp/sse (legacy); gated by settings',
   );
 }

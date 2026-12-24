@@ -234,8 +234,9 @@ describe('autoSync per-slice revisions, visibility pause, and dirty-slice pushes
     // Revisions must be snapshotted before slice fetches so a concurrent write
     // cannot be marked as already-seen with stale slice data.
     expect(backend.fetchSyncRevisions).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(backend.fetchSyncRevisions).mock.invocationCallOrder[0])
-      .toBeLessThan(vi.mocked(backend.fetchRepositories).mock.invocationCallOrder[0]);
+    expect(vi.mocked(backend.fetchSyncRevisions).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(backend.fetchRepositories).mock.invocationCallOrder[0],
+    );
     expect(backend.fetchRepositories).toHaveBeenCalledTimes(1);
     expect(backend.fetchReleases).toHaveBeenCalledTimes(1);
     expect(backend.fetchAIConfigs).toHaveBeenCalledTimes(1);

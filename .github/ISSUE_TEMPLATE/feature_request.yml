@@ -1,7 +1,7 @@
 name: New Feature
 description: 提出新的功能建议或改进想法
-title: "[Feature] "
-labels: ["enhancement"]
+title: '[Feature] '
+labels: ['enhancement']
 body:
   - type: markdown
     attributes:
@@ -37,6 +37,6 @@ body:
     attributes:
       label: 附加说明
       description: 可以补充参考链接、截图、替代方案、相关 Issue，或任何有助于理解该功能建议的信息。
-      placeholder: "例如：相关产品的截图、类似实现的链接、补充说明等。"
+      placeholder: '例如：相关产品的截图、类似实现的链接、补充说明等。'
     validations:
       required: false

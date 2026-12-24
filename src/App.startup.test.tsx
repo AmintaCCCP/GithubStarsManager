@@ -97,7 +97,9 @@ vi.mock('./components/SearchBar', () => ({
   SearchBar: () => null,
   RepositoriesHeaderActions: () => null,
 }));
-vi.mock('./components/RepositoryList', () => ({ RepositoryList: () => <div data-testid="repositories-view" /> }));
+vi.mock('./components/RepositoryList', () => ({
+  RepositoryList: () => <div data-testid="repositories-view" />,
+}));
 vi.mock('./components/CategorySidebar', () => ({ CategorySidebar: () => null }));
 vi.mock('./components/ReleaseTimeline', () => {
   mocks.loadedViews.add('releases');
@@ -121,7 +123,9 @@ vi.mock('./components/GistView', () => {
   return { GistView: () => <div data-testid="gists-view" /> };
 });
 vi.mock('./components/BackToTop', () => ({ BackToTop: () => null }));
-vi.mock('./components/ErrorBoundary', () => ({ ErrorBoundary: ({ children }: { children: unknown }) => children }));
+vi.mock('./components/ErrorBoundary', () => ({
+  ErrorBoundary: ({ children }: { children: unknown }) => children,
+}));
 vi.mock('./components/UpdateNotificationBanner', () => ({ UpdateNotificationBanner: () => null }));
 vi.mock('./components/ListsPushIndicator', () => ({ ListsPushIndicator: () => null }));
 
@@ -140,7 +144,11 @@ describe('App backend initialization', () => {
     mocks.backend.syncSettings.mockImplementation(
       (_settings: Record<string, unknown>, signal: AbortSignal) =>
         new Promise((_resolve, reject) => {
-          signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+          signal.addEventListener(
+            'abort',
+            () => reject(new DOMException('Aborted', 'AbortError')),
+            { once: true },
+          );
         }),
     );
   });

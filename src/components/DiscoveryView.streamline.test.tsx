@@ -79,13 +79,20 @@ vi.mock('./ReadmeModal', () => ({ ReadmeModal: () => null }));
 vi.mock('./ScrollToBottom', () => ({ ScrollToBottom: () => null }));
 vi.mock('./XTweetSettingsModal', () => ({ XTweetSettingsModal: () => null }));
 vi.mock('./TelegramSettingsModal', () => ({ TelegramSettingsModal: () => null }));
-vi.mock('./CodeSearchView', () => ({ CodeSearchView: () => <div data-testid="code-search-view" /> }));
+vi.mock('./CodeSearchView', () => ({
+  CodeSearchView: () => <div data-testid="code-search-view" />,
+}));
 vi.mock('../hooks/useDialog', () => ({
   useDialog: () => ({ toast: vi.fn(), toastUndo: vi.fn(), confirm: vi.fn() }),
   useOptionalDialog: () => ({ toast: vi.fn(), toastUndo: vi.fn(), confirm: vi.fn() }),
 }));
 
-const makeRepo = (id: number, fullName: string, language: string, description: string): DiscoveryRepo => ({
+const makeRepo = (
+  id: number,
+  fullName: string,
+  language: string,
+  description: string,
+): DiscoveryRepo => ({
   id,
   name: fullName.split('/')[1],
   full_name: fullName,
@@ -106,11 +113,39 @@ const makeRepo = (id: number, fullName: string, language: string, description: s
 });
 
 const fourDefaultChannels: DiscoveryChannel[] = [
-  { id: 'trending', name: '趋势', nameEn: 'Trending', icon: 'trending', description: '', enabled: true },
-  { id: 'hot-release', name: '热门发布', nameEn: 'Hot Release', icon: 'rocket', description: '', enabled: true },
+  {
+    id: 'trending',
+    name: '趋势',
+    nameEn: 'Trending',
+    icon: 'trending',
+    description: '',
+    enabled: true,
+  },
+  {
+    id: 'hot-release',
+    name: '热门发布',
+    nameEn: 'Hot Release',
+    icon: 'rocket',
+    description: '',
+    enabled: true,
+  },
   { id: 'topic', name: '主题探索', nameEn: 'Topic', icon: 'tag', description: '', enabled: true },
-  { id: 'search', name: '仓库搜索', nameEn: 'Repo Search', icon: 'search', description: '', enabled: true },
-  { id: 'code-search', name: '代码搜索', nameEn: 'Code Search', icon: 'search', description: '', enabled: false },
+  {
+    id: 'search',
+    name: '仓库搜索',
+    nameEn: 'Repo Search',
+    icon: 'search',
+    description: '',
+    enabled: true,
+  },
+  {
+    id: 'code-search',
+    name: '代码搜索',
+    nameEn: 'Code Search',
+    icon: 'search',
+    description: '',
+    enabled: false,
+  },
 ];
 
 const sampleRepos = [
@@ -126,7 +161,10 @@ const createActionsState = (overrides: Record<string, unknown> = {}) => ({
   discoveryRepos: {
     trending: sampleRepos,
   } as Record<DiscoveryChannelId, DiscoveryRepo[]>,
-  discoveryLastRefresh: { trending: new Date().toISOString() } as Record<DiscoveryChannelId, string | null>,
+  discoveryLastRefresh: { trending: new Date().toISOString() } as Record<
+    DiscoveryChannelId,
+    string | null
+  >,
   discoveryIsLoading: { trending: false } as Record<DiscoveryChannelId, boolean>,
   discoveryIsLoadingMore: { trending: false } as Record<DiscoveryChannelId, boolean>,
   discoveryError: { trending: null } as Record<DiscoveryChannelId, string | null>,
@@ -238,21 +276,27 @@ describe('DiscoveryView streamlined UX', () => {
 
     // Non-matching keyword shows empty filter state with Clear filters button
     await user.type(filterInput, 'zzz');
-    expect(screen.getByText('No loaded repositories match the current filters')).toBeInTheDocument();
+    expect(
+      screen.getByText('No loaded repositories match the current filters'),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(screen.getByText('vercel/ai')).toBeInTheDocument();
   });
 
   it('does not render repository filters when code-search is active', () => {
-    renderView(createActionsState({
-      selectedDiscoveryChannel: 'code-search',
-      discoveryChannels: fourDefaultChannels.map((ch) =>
-        ch.id === 'code-search' ? { ...ch, enabled: true } : ch,
-      ),
-    }));
+    renderView(
+      createActionsState({
+        selectedDiscoveryChannel: 'code-search',
+        discoveryChannels: fourDefaultChannels.map((ch) =>
+          ch.id === 'code-search' ? { ...ch, enabled: true } : ch,
+        ),
+      }),
+    );
 
     expect(screen.getByTestId('code-search-view')).toBeInTheDocument();
-    expect(screen.queryByRole('textbox', { name: 'Filter loaded repositories' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('textbox', { name: 'Filter loaded repositories' }),
+    ).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Hide starred' })).not.toBeInTheDocument();
   });
 
@@ -296,11 +340,13 @@ describe('DiscoveryView streamlined UX', () => {
 
   it('renders inline Pause/Resume and confirmed Stop controls during Discovery batch AI analysis', async () => {
     const user = userEvent.setup();
-    const { rerender } = renderView(createActionsState({
-      isAnalyzing: true,
-      isAnalysisPaused: false,
-      analysisProgress: { current: 2, total: 10 },
-    }));
+    const { rerender } = renderView(
+      createActionsState({
+        isAnalyzing: true,
+        isAnalysisPaused: false,
+        analysisProgress: { current: 2, total: 10 },
+      }),
+    );
 
     await user.click(screen.getByRole('button', { name: 'Pause analysis' }));
     expect(mocks.handleTogglePauseAnalysis).toHaveBeenCalledTimes(1);

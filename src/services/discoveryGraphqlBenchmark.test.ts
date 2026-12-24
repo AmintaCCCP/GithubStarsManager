@@ -16,12 +16,15 @@ const isRssFeedUrl = (url: string): boolean => {
 };
 
 const makeRssXml = (count: number): string => {
-  const items = Array.from({ length: count }, (_, i) => `
+  const items = Array.from(
+    { length: count },
+    (_, i) => `
   <item>
     <title>org${i}/repo-${i}</title>
     <link>https://github.com/org${i}/repo-${i}</link>
     <description>&lt;p&gt;⭐ ${i + 10} | 🍴 ${i + 1}&lt;/p&gt;</description>
-  </item>`).join('');
+  </item>`,
+  ).join('');
   return `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel>${items}</channel></rss>`;
 };
 
@@ -84,25 +87,28 @@ describe('Discovery GraphQL batching before-and-after benchmark', () => {
     const rssXml = makeRssXml(20);
     const graphqlData = makeGraphqlBatchData(20);
 
-    vi.stubGlobal('fetch', vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
-      if (isRssFeedUrl(url)) {
-        rssFetchCount++;
-        return { ok: true, status: 200, text: async () => rssXml };
-      }
-      if (url.endsWith('/graphql') && init?.method === 'POST') {
-        graphqlCount++;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
+        if (isRssFeedUrl(url)) {
+          rssFetchCount++;
+          return { ok: true, status: 200, text: async () => rssXml };
+        }
+        if (url.endsWith('/graphql') && init?.method === 'POST') {
+          graphqlCount++;
+          await delay(SIMULATED_RTT_MS);
+          return {
+            ok: true,
+            status: 200,
+            headers: { get: () => null },
+            json: async () => ({ data: graphqlData }),
+          };
+        }
+        restCount++;
         await delay(SIMULATED_RTT_MS);
-        return {
-          ok: true,
-          status: 200,
-          headers: { get: () => null },
-          json: async () => ({ data: graphqlData }),
-        };
-      }
-      restCount++;
-      await delay(SIMULATED_RTT_MS);
-      return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({}) };
-    }));
+        return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({}) };
+      }),
+    );
 
     const service = new GitHubApiService('test-token');
     const afterStart = Date.now();
@@ -152,30 +158,37 @@ describe('Discovery GraphQL batching before-and-after benchmark', () => {
     let restCount = 0;
     const graphqlData = makeGraphqlBatchData(30);
 
-    vi.stubGlobal('fetch', vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
-      if (url === 'https://example.com/feed.json') {
-        feedFetchCount++;
-        return new Response(JSON.stringify({ repositories: repoNames }), { status: 200 });
-      }
-      if (url.endsWith('/graphql') && init?.method === 'POST') {
-        graphqlCount++;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
+        if (url === 'https://example.com/feed.json') {
+          feedFetchCount++;
+          return new Response(JSON.stringify({ repositories: repoNames }), { status: 200 });
+        }
+        if (url.endsWith('/graphql') && init?.method === 'POST') {
+          graphqlCount++;
+          await delay(SIMULATED_RTT_MS);
+          return {
+            ok: true,
+            status: 200,
+            headers: { get: () => null },
+            json: async () => ({ data: graphqlData }),
+          };
+        }
+        restCount++;
         await delay(SIMULATED_RTT_MS);
-        return {
-          ok: true,
-          status: 200,
-          headers: { get: () => null },
-          json: async () => ({ data: graphqlData }),
-        };
-      }
-      restCount++;
-      await delay(SIMULATED_RTT_MS);
-      return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({}) };
-    }));
+        return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({}) };
+      }),
+    );
 
     const api = new GitHubApiService('test-token');
     const afterStart = Date.now();
     let afterDurationMs = -1;
-    const afterPromise = loadExternalDiscoveryFeed('https://example.com/feed.json', 'external:bench', api).then((res) => {
+    const afterPromise = loadExternalDiscoveryFeed(
+      'https://example.com/feed.json',
+      'external:bench',
+      api,
+    ).then((res) => {
       afterDurationMs = Date.now() - afterStart;
       return res;
     });

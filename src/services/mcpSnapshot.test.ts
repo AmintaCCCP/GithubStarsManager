@@ -63,7 +63,8 @@ const release = {
       name: 'alpha-linux-x64.tar.gz',
       size: 2048000,
       download_count: 42,
-      browser_download_url: 'https://github.com/acme/alpha/releases/download/v1.0.0/alpha-linux-x64.tar.gz',
+      browser_download_url:
+        'https://github.com/acme/alpha/releases/download/v1.0.0/alpha-linux-x64.tar.gz',
       content_type: 'application/gzip',
       created_at: '2026-02-01T00:00:00.000Z',
       updated_at: '2026-02-01T00:00:00.000Z',
@@ -104,7 +105,7 @@ describe('buildMcpDataSnapshot', () => {
         embeddingConfigs: [embedding],
         activeEmbeddingConfig: 'embedding-1',
       },
-      '2026-09-05T00:00:00.000Z'
+      '2026-09-05T00:00:00.000Z',
     );
 
     expect(snapshot.repositories).toEqual([
@@ -216,7 +217,7 @@ describe('buildMcpDataSnapshot', () => {
         embeddingConfigs: [embedding],
         activeEmbeddingConfig: 'embedding-1',
       },
-      '2026-09-05T00:00:00.000Z'
+      '2026-09-05T00:00:00.000Z',
     );
 
     const projected = snapshot.repositories[0];
@@ -243,18 +244,22 @@ describe('buildMcpDataSnapshot', () => {
         repositories: [{ ...repository, last_edited: '2026-09-06T00:00:00.000Z' }],
         releases: [{ ...release, is_read: true, updated_asset_ids: [] }],
       },
-      '2026-09-05T00:05:00.000Z'
+      '2026-09-05T00:05:00.000Z',
     );
     const afterRealChange = buildMcpDataSnapshot(
       {
         ...baseState,
         repositories: [{ ...repository, stargazers_count: 121 }],
       },
-      '2026-09-05T00:05:00.000Z'
+      '2026-09-05T00:05:00.000Z',
     );
 
-    expect(computeMcpSnapshotFingerprint(first)).toBe(computeMcpSnapshotFingerprint(afterReadToggle));
-    expect(computeMcpSnapshotFingerprint(first)).not.toBe(computeMcpSnapshotFingerprint(afterRealChange));
+    expect(computeMcpSnapshotFingerprint(first)).toBe(
+      computeMcpSnapshotFingerprint(afterReadToggle),
+    );
+    expect(computeMcpSnapshotFingerprint(first)).not.toBe(
+      computeMcpSnapshotFingerprint(afterRealChange),
+    );
 
     const rawBytes = JSON.stringify({
       repositories: baseState.repositories,

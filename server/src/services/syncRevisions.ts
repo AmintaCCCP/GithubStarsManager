@@ -25,9 +25,10 @@ export function getSyncRevisions(db: Database.Database): SyncRevisions {
     vectorSearch: 0,
     settings: 0,
   };
-  const rows = db
-    .prepare('SELECT slice, revision FROM sync_revisions')
-    .all() as Array<{ slice: string; revision: number }>;
+  const rows = db.prepare('SELECT slice, revision FROM sync_revisions').all() as Array<{
+    slice: string;
+    revision: number;
+  }>;
 
   for (const row of rows) {
     if (row.slice in revisions && typeof row.revision === 'number') {
@@ -39,9 +40,8 @@ export function getSyncRevisions(db: Database.Database): SyncRevisions {
 
 export function getSliceRevision(db: Database.Database, slice: SyncSlice): number | null {
   try {
-    const row = db
-      .prepare('SELECT revision FROM sync_revisions WHERE slice = ?')
-      .get(slice) as { revision?: unknown } | undefined;
+    const row = db.prepare('SELECT revision FROM sync_revisions WHERE slice = ?').get(slice) as
+      { revision?: unknown } | undefined;
     if (row && typeof row.revision === 'number') {
       return row.revision;
     }
@@ -90,7 +90,10 @@ function splitEtagList(header: string): string[] {
   return candidates.map((candidate) => candidate.trim()).filter(Boolean);
 }
 
-export function matchesIfNoneMatch(ifNoneMatchHeader: string | string[] | undefined, etag: string): boolean {
+export function matchesIfNoneMatch(
+  ifNoneMatchHeader: string | string[] | undefined,
+  etag: string,
+): boolean {
   if (!ifNoneMatchHeader) return false;
   const raw = Array.isArray(ifNoneMatchHeader) ? ifNoneMatchHeader.join(',') : ifNoneMatchHeader;
   if (!raw.trim()) return false;

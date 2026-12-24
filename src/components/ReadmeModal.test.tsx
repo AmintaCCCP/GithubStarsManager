@@ -25,7 +25,12 @@ vi.mock('../services/githubApi', () => ({
   GitHubApiService: vi.fn(),
 }));
 
-let mockStoreState: { language: 'zh' | 'en'; githubToken: string | null; routeMode: RouteMode; setReadmeModalOpen: () => void } = {
+let mockStoreState: {
+  language: 'zh' | 'en';
+  githubToken: string | null;
+  routeMode: RouteMode;
+  setReadmeModalOpen: () => void;
+} = {
   language: 'zh',
   githubToken: null,
   routeMode: 'auto',
@@ -49,7 +54,10 @@ const setMockStore = (githubToken: string | null = null) => {
     routeMode: 'auto' as RouteMode,
     setReadmeModalOpen: vi.fn(),
   };
-  (useAppStore as unknown as ReturnType<typeof vi.fn>).mockImplementation((selector?: (state: unknown) => unknown) => selector ? selector(mockStoreState) : mockStoreState);
+  (useAppStore as unknown as ReturnType<typeof vi.fn>).mockImplementation(
+    (selector?: (state: unknown) => unknown) =>
+      selector ? selector(mockStoreState) : mockStoreState,
+  );
 };
 
 const mockedGitHubApiService = GitHubApiService as unknown as ReturnType<typeof vi.fn>;
@@ -85,9 +93,15 @@ describe('ReadmeModal multilingual README switching', () => {
       { path: 'README.md', type: 'blob' },
       { path: 'README_zh.md', type: 'blob' },
     ]);
-    mockedGitHubApiService.mockImplementation(function () { return mockGitHubApi; });
-    (backend.getRepositoryReadme as ReturnType<typeof vi.fn>).mockResolvedValue('Default README content');
-    (backend.getRepositoryReadmeByPath as ReturnType<typeof vi.fn>).mockResolvedValue('中文 README 内容');
+    mockedGitHubApiService.mockImplementation(function () {
+      return mockGitHubApi;
+    });
+    (backend.getRepositoryReadme as ReturnType<typeof vi.fn>).mockResolvedValue(
+      'Default README content',
+    );
+    (backend.getRepositoryReadmeByPath as ReturnType<typeof vi.fn>).mockResolvedValue(
+      '中文 README 内容',
+    );
     (backend.listRepositoryReadmeCandidates as ReturnType<typeof vi.fn>).mockResolvedValue([
       { path: 'README.md', type: 'blob' },
       { path: 'README_zh.md', type: 'blob' },
@@ -103,7 +117,11 @@ describe('ReadmeModal multilingual README switching', () => {
     expect(dialog).toHaveClass('app-dialog-fullscreen');
     expect(dialog).not.toHaveClass('-translate-x-1/2');
     expect(dialog).not.toHaveClass('-translate-y-1/2');
-    expect(backend.getRepositoryReadme).toHaveBeenCalledWith('owner', 'demo', expect.any(AbortSignal));
+    expect(backend.getRepositoryReadme).toHaveBeenCalledWith(
+      'owner',
+      'demo',
+      expect.any(AbortSignal),
+    );
 
     const user = userEvent.setup();
     const selector = await screen.findByRole('combobox', { name: '切换 README 语言' });
@@ -125,7 +143,12 @@ describe('ReadmeModal multilingual README switching', () => {
     await user.click(await screen.findByRole('option', { name: '中文 · README_zh.md' }));
 
     await waitFor(() => {
-      expect(backend.getRepositoryReadmeByPath).toHaveBeenCalledWith('owner', 'demo', 'README_zh.md', expect.any(AbortSignal));
+      expect(backend.getRepositoryReadmeByPath).toHaveBeenCalledWith(
+        'owner',
+        'demo',
+        'README_zh.md',
+        expect.any(AbortSignal),
+      );
     });
     expect(await screen.findByText('中文 README 内容')).toBeInTheDocument();
   });
@@ -147,11 +170,15 @@ describe('ReadmeModal multilingual README switching', () => {
   it('shows backend README errors instead of treating them as missing README', async () => {
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     try {
-      (backend.getRepositoryReadme as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('GitHub token not configured'));
+      (backend.getRepositoryReadme as ReturnType<typeof vi.fn>).mockRejectedValue(
+        new Error('GitHub token not configured'),
+      );
 
       render(<ReadmeModal isOpen onClose={vi.fn()} repository={mockRepository} />);
 
-      expect(await screen.findByText('加载 README 失败，请检查网络连接或稍后重试')).toBeInTheDocument();
+      expect(
+        await screen.findByText('加载 README 失败，请检查网络连接或稍后重试'),
+      ).toBeInTheDocument();
       expect(screen.queryByText('GitHub token not configured')).not.toBeInTheDocument();
       expect(mockGitHubApi.getRepositoryReadme).not.toHaveBeenCalled();
       expect(screen.queryByText('该仓库没有 README 文件')).not.toBeInTheDocument();
@@ -164,14 +191,20 @@ describe('ReadmeModal multilingual README switching', () => {
     const consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     try {
       setMockStore('github-token');
-      (backend.getRepositoryReadme as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('GitHub token not configured'));
+      (backend.getRepositoryReadme as ReturnType<typeof vi.fn>).mockRejectedValue(
+        new Error('GitHub token not configured'),
+      );
       mockGitHubApi.getRepositoryReadme.mockResolvedValue('Direct README content');
 
       render(<ReadmeModal isOpen onClose={vi.fn()} repository={mockRepository} />);
 
       expect(await screen.findByText('Direct README content')).toBeInTheDocument();
       expect(mockedGitHubApiService).toHaveBeenCalledWith('github-token');
-      expect(mockGitHubApi.getRepositoryReadme).toHaveBeenCalledWith('owner', 'demo', expect.any(AbortSignal));
+      expect(mockGitHubApi.getRepositoryReadme).toHaveBeenCalledWith(
+        'owner',
+        'demo',
+        expect.any(AbortSignal),
+      );
     } finally {
       consoleWarnSpy.mockRestore();
     }
@@ -191,7 +224,9 @@ describe('ReadmeModal multilingual README switching', () => {
     const consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     try {
       setMockStore('github-token');
-      (backend.getRepositoryReadmeByPath as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('GitHub token not configured'));
+      (backend.getRepositoryReadmeByPath as ReturnType<typeof vi.fn>).mockRejectedValue(
+        new Error('GitHub token not configured'),
+      );
       mockGitHubApi.getRepositoryReadmeByPath.mockResolvedValue('Direct 中文 README 内容');
 
       render(<ReadmeModal isOpen onClose={vi.fn()} repository={mockRepository} />);
@@ -203,7 +238,12 @@ describe('ReadmeModal multilingual README switching', () => {
       await user.click(await screen.findByRole('option', { name: '中文 · README_zh.md' }));
 
       expect(await screen.findByText('Direct 中文 README 内容')).toBeInTheDocument();
-      expect(mockGitHubApi.getRepositoryReadmeByPath).toHaveBeenCalledWith('owner', 'demo', 'README_zh.md', expect.any(AbortSignal));
+      expect(mockGitHubApi.getRepositoryReadmeByPath).toHaveBeenCalledWith(
+        'owner',
+        'demo',
+        'README_zh.md',
+        expect.any(AbortSignal),
+      );
     } finally {
       consoleWarnSpy.mockRestore();
     }
@@ -213,7 +253,9 @@ describe('ReadmeModal multilingual README switching', () => {
     const consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     try {
       setMockStore('github-token');
-      (backend.listRepositoryReadmeCandidates as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('GitHub token not configured'));
+      (backend.listRepositoryReadmeCandidates as ReturnType<typeof vi.fn>).mockRejectedValue(
+        new Error('GitHub token not configured'),
+      );
       mockGitHubApi.listRepositoryReadmeCandidates.mockResolvedValue([
         { path: 'README.md', type: 'blob' },
         { path: 'README_zh.md', type: 'blob' },
@@ -226,8 +268,15 @@ describe('ReadmeModal multilingual README switching', () => {
       const selector = await screen.findByRole('combobox', { name: '切换 README 语言' });
       expect(selector).toBeInTheDocument();
       await user.click(selector);
-      expect(await screen.findByRole('option', { name: '中文 · README_zh.md' })).toBeInTheDocument();
-      expect(mockGitHubApi.listRepositoryReadmeCandidates).toHaveBeenCalledWith('owner', 'demo', undefined, expect.any(AbortSignal));
+      expect(
+        await screen.findByRole('option', { name: '中文 · README_zh.md' }),
+      ).toBeInTheDocument();
+      expect(mockGitHubApi.listRepositoryReadmeCandidates).toHaveBeenCalledWith(
+        'owner',
+        'demo',
+        undefined,
+        expect.any(AbortSignal),
+      );
     } finally {
       consoleWarnSpy.mockRestore();
     }
@@ -247,7 +296,9 @@ describe('ReadmeModal multilingual README switching', () => {
     vi.stubGlobal('matchMedia', matchMedia);
 
     try {
-      (backend.getRepositoryReadme as ReturnType<typeof vi.fn>).mockResolvedValue('# Demo heading\n\nBody');
+      (backend.getRepositoryReadme as ReturnType<typeof vi.fn>).mockResolvedValue(
+        '# Demo heading\n\nBody',
+      );
 
       render(<ReadmeModal isOpen onClose={vi.fn()} repository={mockRepository} />);
 
@@ -307,7 +358,9 @@ describe('ReadmeModal multilingual README switching', () => {
     const onAsk = vi.fn();
     const onUnstar = vi.fn();
 
-    const { rerender } = render(<ReadmeModal isOpen onClose={vi.fn()} repository={mockRepository} />);
+    const { rerender } = render(
+      <ReadmeModal isOpen onClose={vi.fn()} repository={mockRepository} />,
+    );
     await screen.findByText('Default README content');
     expect(screen.queryByRole('button', { name: '编辑' })).not.toBeInTheDocument();
 

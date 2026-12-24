@@ -12,17 +12,17 @@
 
 当前体系是**三个互不相通的日志孤岛 + 手写的局部抓包**，覆盖面天然残缺：
 
-| 组成 | 位置 | 现状 | 缺陷 |
-|---|---|---|---|
-| 渲染进程 Logger | `src/services/logger.ts` | 内存环形缓冲 2000 条，写时脱敏，经 DOM CustomEvent（`gsm:diagnostic-log-added`）推给 UI；全仓 22 个文件引用（含测试） | **无持久化**，刷新/崩溃即丢 |
-| 后端 Logger | `server/src/services/logger.ts` | 同款内存环形缓冲 + `/api/logs` | 仅内存；桌面用户多数不启用后端 |
-| 插件日志 | `electron/plugins/pluginLogger.js` | 每插件一个 JSONL 文件，1MB 轮转，已落盘 | 不在诊断面板、不在导出包里，等于没建 |
-| 主进程 | `electron/main.js` | 只有裸 `console.log` | **零日志**：无文件落盘、无进程级异常捕获、无崩溃事件 |
-| 全局错误捕获 | — | 无 `window.onerror` / `unhandledrejection` / `process.on('uncaughtException')` | 逃逸出 try/catch 的错误只能靠 DevTools 看 |
-| 调试抓包 | `githubApi.ts`、`backendAdapter.ts`、`aiService.ts`、`webdavService.ts` 共 4 处 | 每处手写 `if (logger.isDebugMode()) {...}` 克隆响应记录 | **纯手工埋点且自身有盲区**：githubApi 内 4 处直连 fetch（`getGistFileRaw` 787/802、RSS 1644/1851）绕过 `makeRequest` 的调试块；webdavService 仅 upload/download 两处有极简记录，`davFetch`/`testConnection`/`listFiles` 等操作零记录 |
-| 漏抓的调用方 | — | — | 渲染侧 10+ 个服务文件直接裸 `fetch()`（vectorSearch、translate、telegram、xTweet、update、rpcDownload、grepApp、weeklyIssues、externalDiscoveryFeed、useNetworkActions 等）；主进程三栈（undici fetch / `net.fetch` / `node:https`）全部漏抓 |
-| 环境信息 | `DiagnosticLogsPanel.tsx:393-405` 导出 env 块 | 仅 10 个浏览器字段 | 无 OS/架构、无 Electron/Node/Chrome 版本、无插件清单、无代理状态、无会话标识 |
-| 导出 | `DiagnosticLogsPanel.tsx:377-419` | 浏览器 Blob 下载，只含前端环形缓冲 + 后端内存日志 | 不含主进程、不含插件、不含网络记录；且刷新后数据已丢 |
+| 组成            | 位置                                                                            | 现状                                                                                                                  | 缺陷                                                                                                                                                                                                                                         |
+| --------------- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 渲染进程 Logger | `src/services/logger.ts`                                                        | 内存环形缓冲 2000 条，写时脱敏，经 DOM CustomEvent（`gsm:diagnostic-log-added`）推给 UI；全仓 22 个文件引用（含测试） | **无持久化**，刷新/崩溃即丢                                                                                                                                                                                                                  |
+| 后端 Logger     | `server/src/services/logger.ts`                                                 | 同款内存环形缓冲 + `/api/logs`                                                                                        | 仅内存；桌面用户多数不启用后端                                                                                                                                                                                                               |
+| 插件日志        | `electron/plugins/pluginLogger.js`                                              | 每插件一个 JSONL 文件，1MB 轮转，已落盘                                                                               | 不在诊断面板、不在导出包里，等于没建                                                                                                                                                                                                         |
+| 主进程          | `electron/main.js`                                                              | 只有裸 `console.log`                                                                                                  | **零日志**：无文件落盘、无进程级异常捕获、无崩溃事件                                                                                                                                                                                         |
+| 全局错误捕获    | —                                                                               | 无 `window.onerror` / `unhandledrejection` / `process.on('uncaughtException')`                                        | 逃逸出 try/catch 的错误只能靠 DevTools 看                                                                                                                                                                                                    |
+| 调试抓包        | `githubApi.ts`、`backendAdapter.ts`、`aiService.ts`、`webdavService.ts` 共 4 处 | 每处手写 `if (logger.isDebugMode()) {...}` 克隆响应记录                                                               | **纯手工埋点且自身有盲区**：githubApi 内 4 处直连 fetch（`getGistFileRaw` 787/802、RSS 1644/1851）绕过 `makeRequest` 的调试块；webdavService 仅 upload/download 两处有极简记录，`davFetch`/`testConnection`/`listFiles` 等操作零记录         |
+| 漏抓的调用方    | —                                                                               | —                                                                                                                     | 渲染侧 10+ 个服务文件直接裸 `fetch()`（vectorSearch、translate、telegram、xTweet、update、rpcDownload、grepApp、weeklyIssues、externalDiscoveryFeed、useNetworkActions 等）；主进程三栈（undici fetch / `net.fetch` / `node:https`）全部漏抓 |
+| 环境信息        | `DiagnosticLogsPanel.tsx:393-405` 导出 env 块                                   | 仅 10 个浏览器字段                                                                                                    | 无 OS/架构、无 Electron/Node/Chrome 版本、无插件清单、无代理状态、无会话标识                                                                                                                                                                 |
+| 导出            | `DiagnosticLogsPanel.tsx:377-419`                                               | 浏览器 Blob 下载，只含前端环形缓冲 + 后端内存日志                                                                     | 不含主进程、不含插件、不含网络记录；且刷新后数据已丢                                                                                                                                                                                         |
 
 结论：问题的根源不是"埋点太少"，而是**没有日志内核**（主进程无落盘、无全局兜底）和**抓包靠手埋**（新代码天然漏抓）。方案围绕这两点重建。
 
@@ -113,14 +113,14 @@ const undiciFetchTapped = diagTap.wrapFetch(undiciFetch, { source: 'main:undici'
 const builtinFetchTapped = diagTap.wrapFetch(fetch.bind(globalThis), { source: 'main:node-fetch' });
 ```
 
-| 网络栈 | 捕获手段 | 改动量（已逐一核实） |
-|---|---|---|
-| undici 直接调用（`main.js:439` telegram、`:507` webdav，共 2 处） | 调用点改名引用 `undiciFetchTapped` | 2 处机械替换 |
-| 三元选择点（`:378`、`:584`、`:654`，形如 `dispatcher ? undiciFetch : fetch`） | 改为 `dispatcher ? undiciFetchTapped : builtinFetchTapped` —— **内置 fetch 回退路径同样入网**，此路径原方案漏了 | 3 处 |
-| Chromium 栈（`net.fetch` 全部 ~8 个调用/传递点，含插件市场/注册表/资源下载） | **`session.webRequest` 观察者**（`onBeforeRequest/onCompleted/onErrorOccurred`）：零调用点改动，自动覆盖现在与未来所有 `net.fetch` | 1 段新代码 |
-| undici 错误细节 | `diagTap.wrapFetch` 内复用 `electron/mainFetch.js` 现成的 `summarizeFetchError` 展开错误链 | — |
-| `node:https`（`electron/plugins/webSearch.js`，已核实 `agent: false` + 自定义 `publicLookup`，**既不经 undici 也不经 Chromium session，观察者与包装均无法覆盖**） | 该文件内完成回调处手动补记——唯一可行路径 | 1 处 |
-| 插件注入的 `fetchImpl`（`main.js:1166`） | 包一层 `diagTap.wrapFetch` | 1 处 |
+| 网络栈                                                                                                                                                            | 捕获手段                                                                                                                           | 改动量（已逐一核实） |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| undici 直接调用（`main.js:439` telegram、`:507` webdav，共 2 处）                                                                                                 | 调用点改名引用 `undiciFetchTapped`                                                                                                 | 2 处机械替换         |
+| 三元选择点（`:378`、`:584`、`:654`，形如 `dispatcher ? undiciFetch : fetch`）                                                                                     | 改为 `dispatcher ? undiciFetchTapped : builtinFetchTapped` —— **内置 fetch 回退路径同样入网**，此路径原方案漏了                    | 3 处                 |
+| Chromium 栈（`net.fetch` 全部 ~8 个调用/传递点，含插件市场/注册表/资源下载）                                                                                      | **`session.webRequest` 观察者**（`onBeforeRequest/onCompleted/onErrorOccurred`）：零调用点改动，自动覆盖现在与未来所有 `net.fetch` | 1 段新代码           |
+| undici 错误细节                                                                                                                                                   | `diagTap.wrapFetch` 内复用 `electron/mainFetch.js` 现成的 `summarizeFetchError` 展开错误链                                         | —                    |
+| `node:https`（`electron/plugins/webSearch.js`，已核实 `agent: false` + 自定义 `publicLookup`，**既不经 undici 也不经 Chromium session，观察者与包装均无法覆盖**） | 该文件内完成回调处手动补记——唯一可行路径                                                                                           | 1 处                 |
+| 插件注入的 `fetchImpl`（`main.js:1166`）                                                                                                                          | 包一层 `diagTap.wrapFetch`                                                                                                         | 1 处                 |
 
 `electron/netTap.js`（新增）：`wrapFetch(fetchImpl, { source })` 纯装饰——参数原样透传、异常原样抛出，仅记录 URL（脱敏）/方法/状态/耗时/错误链；普通模式只记失败，调试模式记全量含小体积响应预览。
 
@@ -172,19 +172,19 @@ const builtinFetchTapped = diagTap.wrapFetch(fetch.bind(globalThis), { source: '
 
 ## 五、风险与对策
 
-| 风险 | 对策 |
-|---|---|
-| fetch patch 破坏流式响应（AI SSE） | **以响应 Content-Type 判定** `text/event-stream` 跳过克隆；流式专项手测 |
-| fetch patch 消费业务 ReadableStream | 只 `clone()` 后异步读克隆分支，绝不触碰原响应流 |
-| `clone()` 内存放大（发布资源下载） | 体积/类型双守卫 + **每分钟 60 次体捕获频率预算**；>256KB 只记元数据 |
-| 逐条 IPC 风暴 | 批量节流（2s/32条）+ 每次 ≤200 条 + 渲染侧每秒计数超阈值自动降级为仅 error |
-| 崩溃/刷新丢尾部日志 | `pagehide`/`beforeunload` 触发单向 `send` 冲刷；bridge 安装时回填启动期缓冲 |
-| 磁盘写满 / 清理失败 | 轮转 + 预算（调试模式放宽至 20MB/日）+ 启动清理 try/catch 不阻塞启动；写失败静默降级 |
-| 日志刷屏（重试风暴/断网轮询） | 防洪聚合（repeatCount）；**渲染侧聚合、主进程对 frontend 条目不二次聚合**，语义不混叠 |
-| 网络台账内存膨胀 | 独立环形存储 1000 条 FIFO |
-| 敏感信息入日志 | 写时双脱敏 + 导出时再脱敏；体捕获仅调试模式；**四份脱敏实现用共享测试向量锁定一致** |
-| 与 outboundFetchGate 门禁冲突 | 已亲读断言：解构行字节级不动、新标识符不含裸 `fetch(`；实施前再 grep 复核点位 |
-| 日志代码自身抛错拖垮业务 | 全捕获层 try/catch + 静默降级 |
+| 风险                                | 对策                                                                                  |
+| ----------------------------------- | ------------------------------------------------------------------------------------- |
+| fetch patch 破坏流式响应（AI SSE）  | **以响应 Content-Type 判定** `text/event-stream` 跳过克隆；流式专项手测               |
+| fetch patch 消费业务 ReadableStream | 只 `clone()` 后异步读克隆分支，绝不触碰原响应流                                       |
+| `clone()` 内存放大（发布资源下载）  | 体积/类型双守卫 + **每分钟 60 次体捕获频率预算**；>256KB 只记元数据                   |
+| 逐条 IPC 风暴                       | 批量节流（2s/32条）+ 每次 ≤200 条 + 渲染侧每秒计数超阈值自动降级为仅 error            |
+| 崩溃/刷新丢尾部日志                 | `pagehide`/`beforeunload` 触发单向 `send` 冲刷；bridge 安装时回填启动期缓冲           |
+| 磁盘写满 / 清理失败                 | 轮转 + 预算（调试模式放宽至 20MB/日）+ 启动清理 try/catch 不阻塞启动；写失败静默降级  |
+| 日志刷屏（重试风暴/断网轮询）       | 防洪聚合（repeatCount）；**渲染侧聚合、主进程对 frontend 条目不二次聚合**，语义不混叠 |
+| 网络台账内存膨胀                    | 独立环形存储 1000 条 FIFO                                                             |
+| 敏感信息入日志                      | 写时双脱敏 + 导出时再脱敏；体捕获仅调试模式；**四份脱敏实现用共享测试向量锁定一致**   |
+| 与 outboundFetchGate 门禁冲突       | 已亲读断言：解构行字节级不动、新标识符不含裸 `fetch(`；实施前再 grep 复核点位         |
+| 日志代码自身抛错拖垮业务            | 全捕获层 try/catch + 静默降级                                                         |
 
 ## 六、明确不做（本期范围外）
 

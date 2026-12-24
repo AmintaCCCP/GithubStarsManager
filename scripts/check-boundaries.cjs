@@ -173,7 +173,8 @@ for (const full of files) {
   if (relPath.startsWith('src/components/')) checkComponentFile(full, relPath);
   // Feature-local view components are View tier too (ADR 0001): same service ban.
   else if (/^src\/features\/[^/]+\/components\//.test(relPath)) checkComponentFile(full, relPath);
-  else if (/^src\/features\/[^/]+\/application\//.test(relPath)) checkApplicationFile(full, relPath);
+  else if (/^src\/features\/[^/]+\/application\//.test(relPath))
+    checkApplicationFile(full, relPath);
   else if (/^src\/features\/[^/]+\/[^/]+$/.test(relPath)) checkFeatureRootFile(relPath);
 }
 

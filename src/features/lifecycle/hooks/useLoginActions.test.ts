@@ -97,20 +97,24 @@ describe('useLoginActions', () => {
   });
 
   it('propagates transient GitHub errors instead of flagging the stored token', async () => {
-    mocks.getCurrentUser.mockRejectedValueOnce(new Error('GitHub API error: 503 Service Unavailable'));
+    mocks.getCurrentUser.mockRejectedValueOnce(
+      new Error('GitHub API error: 503 Service Unavailable'),
+    );
     const { result } = renderHook(() => useLoginActions());
 
     await expect(result.current.restoreBackendSession('https://backend.example')).rejects.toThrow(
-      'GitHub API error: 503 Service Unavailable'
+      'GitHub API error: 503 Service Unavailable',
     );
   });
 
   it('does not treat a backend proxy credential failure as an invalid stored token', async () => {
-    mocks.getCurrentUser.mockRejectedValueOnce(new Error('Backend API key was rejected. Please check your backend settings'));
+    mocks.getCurrentUser.mockRejectedValueOnce(
+      new Error('Backend API key was rejected. Please check your backend settings'),
+    );
     const { result } = renderHook(() => useLoginActions());
 
     await expect(result.current.restoreBackendSession('https://backend.example')).rejects.toThrow(
-      'Backend API key was rejected'
+      'Backend API key was rejected',
     );
   });
 

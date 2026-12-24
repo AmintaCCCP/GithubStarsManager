@@ -2,11 +2,7 @@ import type { Category, ReleaseSourceSettings, Repository, SearchFilters } from 
 import { isRepoCustomized } from './repoUtils';
 import { normalizeLicense } from './licenseFilter';
 import { buildActiveReleaseSourceIndex, isRepositoryTrackedInIndex } from './releaseSources';
-import {
-  hasDeclaredLicense,
-  hasRecentActivity,
-  isArchivedRepository,
-} from './repositoryHealth';
+import { hasDeclaredLicense, hasRecentActivity, isArchivedRepository } from './repositoryHealth';
 
 /** Partial filters used by MCP and UI search (all fields optional except when provided). */
 export type RepoSearchFilterInput = Partial<SearchFilters> & {
@@ -95,7 +91,7 @@ function getSortValue(repo: Repository, sortBy: SearchFilters['sortBy']): number
 export function sortRepositories<T extends Repository>(
   repos: T[],
   sortBy: SearchFilters['sortBy'] = 'stars',
-  sortOrder: SearchFilters['sortOrder'] = 'desc'
+  sortOrder: SearchFilters['sortOrder'] = 'desc',
 ): T[] {
   if (repos.length <= 1) return [...repos];
   const direction = sortOrder === 'desc' ? -1 : 1;
@@ -126,7 +122,7 @@ export interface ApplyFiltersOptions {
 export function applyRepoFilters<T extends Repository>(
   repos: T[],
   searchFilters: Partial<SearchFilters>,
-  options: ApplyFiltersOptions = {}
+  options: ApplyFiltersOptions = {},
 ): T[] {
   let filtered: T[] = repos;
   const releaseSubscriptions = options.releaseSubscriptions
@@ -139,26 +135,25 @@ export function applyRepoFilters<T extends Repository>(
   const languages = searchFilters.languages ?? [];
   if (languages.length > 0) {
     const languageSet = new Set(languages);
-    filtered = filtered.filter(
-      (repo) => Boolean(repo.language && languageSet.has(repo.language))
-    );
+    filtered = filtered.filter((repo) => Boolean(repo.language && languageSet.has(repo.language)));
   }
 
   const tags = searchFilters.tags ?? [];
   if (tags.length > 0) {
     const tagSet = new Set(tags);
-    filtered = filtered.filter((repo) =>
-      (repo.ai_tags?.some((tag) => tagSet.has(tag)) ?? false) ||
-      (repo.topics?.some((tag) => tagSet.has(tag)) ?? false) ||
-      (repo.custom_tags?.some((tag) => tagSet.has(tag)) ?? false)
+    filtered = filtered.filter(
+      (repo) =>
+        (repo.ai_tags?.some((tag) => tagSet.has(tag)) ?? false) ||
+        (repo.topics?.some((tag) => tagSet.has(tag)) ?? false) ||
+        (repo.custom_tags?.some((tag) => tagSet.has(tag)) ?? false),
     );
   }
 
   const platforms = searchFilters.platforms ?? [];
   if (platforms.length > 0) {
     const platformSet = new Set(platforms);
-    filtered = filtered.filter((repo) =>
-      repo.ai_platforms?.some((platform) => platformSet.has(platform)) ?? false
+    filtered = filtered.filter(
+      (repo) => repo.ai_platforms?.some((platform) => platformSet.has(platform)) ?? false,
     );
   }
 
@@ -166,16 +161,12 @@ export function applyRepoFilters<T extends Repository>(
   if (licenses.length > 0) {
     const licenseSet = new Set(licenses);
     // 归一化后比对：SPDX id 精确匹配，无 license（含 NOASSERTION/Other/null）落入 NO_LICENSE_SENTINEL
-    filtered = filtered.filter((repo) =>
-      licenseSet.has(normalizeLicense(repo.license))
-    );
+    filtered = filtered.filter((repo) => licenseSet.has(normalizeLicense(repo.license)));
   }
 
   if (searchFilters.isAnalyzed !== undefined && searchFilters.analysisFailed === undefined) {
     filtered = filtered.filter((repo) =>
-      searchFilters.isAnalyzed
-        ? !!repo.analyzed_at && !repo.analysis_failed
-        : !repo.analyzed_at
+      searchFilters.isAnalyzed ? !!repo.analyzed_at && !repo.analysis_failed : !repo.analyzed_at,
     );
   }
 
@@ -193,7 +184,7 @@ export function applyRepoFilters<T extends Repository>(
       filtered = filtered.filter((repo) =>
         searchFilters.isSubscribed
           ? releaseSubscriptions.has(repo.id)
-          : !releaseSubscriptions.has(repo.id)
+          : !releaseSubscriptions.has(repo.id),
       );
     }
   }
@@ -366,9 +357,7 @@ export function hasActiveQueryOrFilters(filters?: Partial<SearchFilters> | null)
  */
 export function hasActiveSearchFilters(filters: SearchFilters): boolean {
   return (
-    hasActiveQueryOrFilters(filters) ||
-    filters.sortBy !== 'stars' ||
-    filters.sortOrder !== 'desc'
+    hasActiveQueryOrFilters(filters) || filters.sortBy !== 'stars' || filters.sortOrder !== 'desc'
   );
 }
 
@@ -376,7 +365,7 @@ export function hasActiveSearchFilters(filters: SearchFilters): boolean {
 export function searchRepositories<T extends Repository>(
   repos: T[],
   input: RepoSearchFilterInput,
-  options: ApplyFiltersOptions = {}
+  options: ApplyFiltersOptions = {},
 ): { items: T[]; total: number } {
   let result = repos;
 
@@ -406,14 +395,12 @@ export function searchRepositories<T extends Repository>(
 /** Compact projection for agent context economy. */
 export function projectRepoForAgent(
   repo: Repository,
-  opts: { summaryMaxChars?: number } = {}
+  opts: { summaryMaxChars?: number } = {},
 ): Record<string, unknown> {
   const max = opts.summaryMaxChars ?? 400;
   const summary = repo.ai_summary || repo.custom_description || repo.description || null;
   const truncated =
-    typeof summary === 'string' && summary.length > max
-      ? `${summary.slice(0, max)}…`
-      : summary;
+    typeof summary === 'string' && summary.length > max ? `${summary.slice(0, max)}…` : summary;
 
   return {
     id: repo.id,

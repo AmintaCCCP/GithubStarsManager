@@ -41,7 +41,8 @@ function extractCauseChain(error, seen = new Set()) {
  */
 function summarizeFetchError(error) {
   const chain = extractCauseChain(error);
-  const name = (error && typeof error === 'object' && typeof error.name === 'string') ? error.name : '';
+  const name =
+    error && typeof error === 'object' && typeof error.name === 'string' ? error.name : '';
   const timedOut =
     name === 'TimeoutError' ||
     name === 'AbortError' ||
@@ -183,9 +184,10 @@ async function followRedirectsManually(fetchImpl, url, options, { maxRedirects =
       }
     }
     // 303 一律转 GET；301/302 对 POST 转 GET（fetch 规范），其余方法原样保留
-    const becomeGet = response.status === 303
-      ? method !== 'GET' && method !== 'HEAD'
-      : (response.status === 301 || response.status === 302) && method === 'POST';
+    const becomeGet =
+      response.status === 303
+        ? method !== 'GET' && method !== 'HEAD'
+        : (response.status === 301 || response.status === 302) && method === 'POST';
     if (becomeGet) {
       method = 'GET';
       body = undefined;
@@ -205,14 +207,15 @@ async function followRedirectsManually(fetchImpl, url, options, { maxRedirects =
  * 供 webdav-request 等处理器的 catch 透传给渲染进程做错误码映射。
  */
 function toFailureResult(error) {
-  const summary = error && Array.isArray(error.failures)
-    ? {
-        message: error.message,
-        timedOut: !!error.timedOut,
-        causeCode: error.causeCode,
-        causeMessage: error.causeMessage,
-      }
-    : summarizeFetchError(error);
+  const summary =
+    error && Array.isArray(error.failures)
+      ? {
+          message: error.message,
+          timedOut: !!error.timedOut,
+          causeCode: error.causeCode,
+          causeMessage: error.causeMessage,
+        }
+      : summarizeFetchError(error);
   return {
     success: false,
     timedOut: summary.timedOut,

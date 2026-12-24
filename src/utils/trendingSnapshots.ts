@@ -20,10 +20,11 @@ const toTimestamp = (value: string): number | null => {
   const day = Number(match[3]);
   const calendarDate = new Date(Date.UTC(year, month - 1, day));
   if (
-    calendarDate.getUTCFullYear() !== year
-    || calendarDate.getUTCMonth() !== month - 1
-    || calendarDate.getUTCDate() !== day
-  ) return null;
+    calendarDate.getUTCFullYear() !== year ||
+    calendarDate.getUTCMonth() !== month - 1 ||
+    calendarDate.getUTCDate() !== day
+  )
+    return null;
   const parsed = Date.parse(value);
   return Number.isFinite(parsed) ? parsed : null;
 };
@@ -42,25 +43,28 @@ const dayNumber = (iso: string): number => {
   return Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / DAY_MS);
 };
 
-const bucketKey = (period: TrendingTimeRange, platform: string): string => `${period}\u0000${platform}`;
+const bucketKey = (period: TrendingTimeRange, platform: string): string =>
+  `${period}\u0000${platform}`;
 
-const isPeriod = (value: unknown): value is TrendingTimeRange => (
-  typeof value === 'string' && (PERIODS as string[]).includes(value)
-);
+const isPeriod = (value: unknown): value is TrendingTimeRange =>
+  typeof value === 'string' && (PERIODS as string[]).includes(value);
 
 /** 规范化单条entry；名字为空或名次非正数就丢弃。 */
 const normalizeEntry = (value: unknown): TrendingSnapshotEntry | null => {
   if (!value || typeof value !== 'object') return null;
   const record = value as Record<string, unknown>;
-  const fullName = typeof record.repositoryFullName === 'string' ? record.repositoryFullName.trim() : '';
+  const fullName =
+    typeof record.repositoryFullName === 'string' ? record.repositoryFullName.trim() : '';
   if (!fullName) return null;
-  const rank = typeof record.rank === 'number' && Number.isFinite(record.rank) && record.rank >= 1
-    ? Math.floor(record.rank)
-    : null;
+  const rank =
+    typeof record.rank === 'number' && Number.isFinite(record.rank) && record.rank >= 1
+      ? Math.floor(record.rank)
+      : null;
   if (rank === null) return null;
-  const stars = typeof record.stars === 'number' && Number.isFinite(record.stars) && record.stars >= 0
-    ? Math.floor(record.stars)
-    : 0;
+  const stars =
+    typeof record.stars === 'number' && Number.isFinite(record.stars) && record.stars >= 0
+      ? Math.floor(record.stars)
+      : 0;
   return { repositoryFullName: fullName, rank, stars };
 };
 
@@ -69,8 +73,10 @@ export const normalizeTrendingSnapshot = (value: unknown): TrendingSnapshot | nu
   if (!value || typeof value !== 'object') return null;
   const record = value as Record<string, unknown>;
   if (!isPeriod(record.period)) return null;
-  const platform = typeof record.platform === 'string' && record.platform.trim() ? record.platform.trim() : 'All';
-  const capturedTimestamp = typeof record.capturedAt === 'string' ? toTimestamp(record.capturedAt) : null;
+  const platform =
+    typeof record.platform === 'string' && record.platform.trim() ? record.platform.trim() : 'All';
+  const capturedTimestamp =
+    typeof record.capturedAt === 'string' ? toTimestamp(record.capturedAt) : null;
   if (capturedTimestamp === null) return null;
   const capturedAt = new Date(capturedTimestamp).toISOString();
   if (!Array.isArray(record.entries)) return null;
@@ -101,8 +107,10 @@ export const normalizeTrendingSnapshots = (value: unknown): TrendingSnapshot[] =
   const pruned = pruneTrendingSnapshots(snapshots);
   // 内容等价时保留原数组引用：分片持久化按引用判脏，规整化若总是重建数组，
   // 每次启动都会把 trendingSnapshots 分片误判为已变更而全量重写。
-  if (pruned.length === value.length
-    && pruned.every((snapshot, index) => trendingSnapshotContentEqual(snapshot, value[index]))) {
+  if (
+    pruned.length === value.length &&
+    pruned.every((snapshot, index) => trendingSnapshotContentEqual(snapshot, value[index]))
+  ) {
     return value as TrendingSnapshot[];
   }
   return pruned;
@@ -121,9 +129,11 @@ const trendingSnapshotContentEqual = (normalized: TrendingSnapshot, raw: unknown
     const rawEntry = rawEntries[index];
     if (!rawEntry || typeof rawEntry !== 'object') return false;
     const candidate = rawEntry as Record<string, unknown>;
-    return candidate.repositoryFullName === entry.repositoryFullName
-      && candidate.rank === entry.rank
-      && candidate.stars === entry.stars;
+    return (
+      candidate.repositoryFullName === entry.repositoryFullName &&
+      candidate.rank === entry.rank &&
+      candidate.stars === entry.stars
+    );
   });
 };
 
@@ -174,11 +184,10 @@ export const recordTrendingSnapshot = (
   const normalized = normalizeTrendingSnapshot(next);
   if (!normalized) return pruneTrendingSnapshots(snapshots, now);
 
-  const sameBucketAndDay = (snapshot: TrendingSnapshot) => (
-    snapshot.period === normalized.period
-    && snapshot.platform === normalized.platform
-    && dayKey(snapshot.capturedAt) === dayKey(normalized.capturedAt)
-  );
+  const sameBucketAndDay = (snapshot: TrendingSnapshot) =>
+    snapshot.period === normalized.period &&
+    snapshot.platform === normalized.platform &&
+    dayKey(snapshot.capturedAt) === dayKey(normalized.capturedAt);
 
   const rest = snapshots.filter((snapshot) => !sameBucketAndDay(snapshot));
   return pruneTrendingSnapshots([...rest, normalized], now);
@@ -217,9 +226,8 @@ export const buildTrendingHistory = (
 
   const latest = bucket[bucket.length - 1];
   const latestDay = dayKey(latest.capturedAt);
-  const previousDaySnapshot = [...bucket]
-    .reverse()
-    .find((snapshot) => dayKey(snapshot.capturedAt) < latestDay) ?? null;
+  const previousDaySnapshot =
+    [...bucket].reverse().find((snapshot) => dayKey(snapshot.capturedAt) < latestDay) ?? null;
 
   const byRepository = new Map<string, TrendingHistoryRow>();
 
@@ -254,7 +262,8 @@ export const buildTrendingHistory = (
   const presenceDays = new Map<string, Set<number>>();
 
   for (const snapshot of bucket) {
-    if (dayNumber(snapshot.capturedAt) < latestDayNumber - (TRENDING_STREAK_WINDOW_DAYS - 1)) continue;
+    if (dayNumber(snapshot.capturedAt) < latestDayNumber - (TRENDING_STREAK_WINDOW_DAYS - 1))
+      continue;
     for (const entry of snapshot.entries) {
       const days = presenceDays.get(entry.repositoryFullName) ?? new Set<number>();
       days.add(dayNumber(snapshot.capturedAt));
@@ -267,28 +276,37 @@ export const buildTrendingHistory = (
     row.rank = entry.rank;
     const days = presenceDays.get(entry.repositoryFullName) ?? new Set<number>();
     let streakDays = 0;
-    for (let day = dayNumber(latest.capturedAt); streakDays < TRENDING_STREAK_WINDOW_DAYS; day -= 1) {
+    for (
+      let day = dayNumber(latest.capturedAt);
+      streakDays < TRENDING_STREAK_WINDOW_DAYS;
+      day -= 1
+    ) {
       if (!days.has(day)) break;
       streakDays += 1;
     }
     row.streakDays = Math.max(streakDays, 1);
 
-    const previousEntry = previousDaySnapshot?.entries
-      .find((candidate) => candidate.repositoryFullName === entry.repositoryFullName) ?? null;
+    const previousEntry =
+      previousDaySnapshot?.entries.find(
+        (candidate) => candidate.repositoryFullName === entry.repositoryFullName,
+      ) ?? null;
     row.previousRank = previousEntry?.rank ?? null;
     row.rankChange = previousEntry ? previousEntry.rank - entry.rank : null;
 
     const earliest = bucket
       .filter((snapshot) => toTimestamp(snapshot.capturedAt) !== null)
-      .map((snapshot) => snapshot.entries.find((candidate) => candidate.repositoryFullName === entry.repositoryFullName))
+      .map((snapshot) =>
+        snapshot.entries.find(
+          (candidate) => candidate.repositoryFullName === entry.repositoryFullName,
+        ),
+      )
       .find((candidate): candidate is TrendingSnapshotEntry => Boolean(candidate));
     // 只用我们自己记录到的 star 数做差，不假装是 GitHub 的"本周期新增"
-    row.starsGained = earliest && entry.stars >= earliest.stars ? entry.stars - earliest.stars : null;
+    row.starsGained =
+      earliest && entry.stars >= earliest.stars ? entry.stars - earliest.stars : null;
   }
 
-  return [...byRepository.values()]
-    .filter((row) => row.rank > 0)
-    .sort((a, b) => a.rank - b.rank);
+  return [...byRepository.values()].filter((row) => row.rank > 0).sort((a, b) => a.rank - b.rank);
 };
 
 /** 榜单里最值得展示的变化：新上榜、上升最多、下降最多。 */
@@ -315,7 +333,10 @@ export const pickTrendingHighlights = (
     }));
 
   const risers: TrendingHighlight[] = rows
-    .filter((row): row is TrendingHistoryRow & { rankChange: number } => typeof row.rankChange === 'number' && row.rankChange > 0)
+    .filter(
+      (row): row is TrendingHistoryRow & { rankChange: number } =>
+        typeof row.rankChange === 'number' && row.rankChange > 0,
+    )
     .sort((a, b) => b.rankChange - a.rankChange)
     .slice(0, limit)
     .map((row) => ({
@@ -326,7 +347,10 @@ export const pickTrendingHighlights = (
     }));
 
   const fallers: TrendingHighlight[] = rows
-    .filter((row): row is TrendingHistoryRow & { rankChange: number } => typeof row.rankChange === 'number' && row.rankChange < 0)
+    .filter(
+      (row): row is TrendingHistoryRow & { rankChange: number } =>
+        typeof row.rankChange === 'number' && row.rankChange < 0,
+    )
     .sort((a, b) => a.rankChange - b.rankChange)
     .slice(0, limit)
     .map((row) => ({

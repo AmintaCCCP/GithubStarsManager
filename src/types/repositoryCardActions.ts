@@ -1,16 +1,8 @@
 export type BuiltinRepositoryCardActionId =
-  | 'analyze'
-  | 'ask'
-  | 'subscribe'
-  | 'edit'
-  | 'releases'
-  | 'docs'
-  | 'github';
+  'analyze' | 'ask' | 'subscribe' | 'edit' | 'releases' | 'docs' | 'github';
 
 export type RepositoryCardActionId =
-  | BuiltinRepositoryCardActionId
-  | `plugin:${string}`
-  | (string & {});
+  BuiltinRepositoryCardActionId | `plugin:${string}` | (string & {});
 
 export interface RepositoryCardActionPreference {
   id: RepositoryCardActionId;
@@ -28,11 +20,8 @@ export const REPOSITORY_CARD_ACTION_IDS: readonly BuiltinRepositoryCardActionId[
   'github',
 ];
 
-const DEFAULT_VISIBLE_REPOSITORY_CARD_ACTION_IDS: ReadonlySet<BuiltinRepositoryCardActionId> = new Set([
-  'analyze',
-  'ask',
-  'github',
-]);
+const DEFAULT_VISIBLE_REPOSITORY_CARD_ACTION_IDS: ReadonlySet<BuiltinRepositoryCardActionId> =
+  new Set(['analyze', 'ask', 'github']);
 
 export const DEFAULT_REPOSITORY_CARD_ACTIONS: RepositoryCardActionPreference[] =
   REPOSITORY_CARD_ACTION_IDS.map((id) => ({

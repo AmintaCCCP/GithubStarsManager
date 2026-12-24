@@ -32,10 +32,17 @@ function getSnapshotNeeds(): SnapshotNeeds {
   for (const plugin of pluginRegistry.getSnapshot().plugins) {
     if (!plugin.enabled || plugin.status !== 'active') continue;
     const permissions = pluginPermissions(plugin);
-    if (!repositories && (permissions.includes('repositories:read') || permissions.includes('privateRepositories:read'))) {
+    if (
+      !repositories &&
+      (permissions.includes('repositories:read') ||
+        permissions.includes('privateRepositories:read'))
+    ) {
       repositories = true;
     }
-    if (!releases && (permissions.includes('releases:read') || permissions.includes('downloads:create'))) {
+    if (
+      !releases &&
+      (permissions.includes('releases:read') || permissions.includes('downloads:create'))
+    ) {
       releases = true;
     }
     if (repositories && releases) break;
@@ -50,14 +57,16 @@ function enqueuePush(needs: SnapshotNeeds): void {
     releases: needs.releases ? state.releases : [],
   };
   hasPushedSnapshot = needs.repositories || needs.releases;
-  chain = chain.then(async () => {
-    const result = await pluginClient.pushSnapshot(payload);
-    if (!result.success) throw new Error(result.error.message);
-  }).catch((error) => {
-    logger.warn('plugins.snapshot', 'Failed to update the plugin Host data snapshot', {
-      error: error instanceof Error ? error.message : String(error),
+  chain = chain
+    .then(async () => {
+      const result = await pluginClient.pushSnapshot(payload);
+      if (!result.success) throw new Error(result.error.message);
+    })
+    .catch((error) => {
+      logger.warn('plugins.snapshot', 'Failed to update the plugin Host data snapshot', {
+        error: error instanceof Error ? error.message : String(error),
+      });
     });
-  });
 }
 
 function cancelPending(): void {
@@ -99,8 +108,8 @@ function handleRegistryChange(): void {
   }
 
   if (
-    prevNeeds.repositories !== nextNeeds.repositories
-    || prevNeeds.releases !== nextNeeds.releases
+    prevNeeds.repositories !== nextNeeds.repositories ||
+    prevNeeds.releases !== nextNeeds.releases
   ) {
     cancelPending();
     enqueuePush(nextNeeds);

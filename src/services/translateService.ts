@@ -52,7 +52,7 @@ const fetchWithTimeout = async <T>(
   init: RequestInit,
   signal: AbortSignal | undefined,
   timeoutMs: number,
-  consume: (response: Response) => Promise<T>
+  consume: (response: Response) => Promise<T>,
 ): Promise<T> => {
   const controller = createCombinedAbortController(signal, timeoutMs);
   try {
@@ -71,7 +71,9 @@ const fetchWithTimeout = async <T>(
  * 保留 .NET 风格占位符），翻译后再还原。任一占位符在译文中丢失时回退整条
  * 原文，避免向渲染层输出损坏的代码标签。
  */
-const protectInlineCode = (text: string): { payload: string; restore: (translated: string) => string } => {
+const protectInlineCode = (
+  text: string,
+): { payload: string; restore: (translated: string) => string } => {
   const codes: string[] = [];
   const payload = text.replace(CODE_TAG_PATTERN, (match) => {
     codes.push(match);
@@ -100,13 +102,13 @@ const protectInlineCode = (text: string): { payload: string; restore: (translate
  */
 const protectBatch = (
   texts: string[],
-  textType?: 'html' | 'plain'
+  textType?: 'html' | 'plain',
 ): { payload: string[]; restore: (translated: string[]) => string[] } => {
   if (textType !== 'html') {
     return { payload: texts, restore: (translated) => translated };
   }
   const items = texts.map((text) =>
-    /\{\d+\}/.test(text) ? { payload: text, restore: (t: string) => t } : protectInlineCode(text)
+    /\{\d+\}/.test(text) ? { payload: text, restore: (t: string) => t } : protectInlineCode(text),
   );
   return {
     payload: items.map((item) => item.payload),
@@ -149,7 +151,7 @@ const withTranslateRetry = async <T>(
   operation: () => Promise<T>,
   signal?: AbortSignal,
   maxRetries = 3,
-  baseDelay = 1000
+  baseDelay = 1000,
 ): Promise<T> => {
   let lastError: Error | null = null;
 
@@ -208,7 +210,7 @@ const translateWithMicrosoft = async (
   to: string,
   from: string | undefined,
   signal: AbortSignal | undefined,
-  textType?: 'html' | 'plain'
+  textType?: 'html' | 'plain',
 ): Promise<string[]> => {
   const { payload, restore } = protectBatch(texts, textType);
   const url = `${MS_TRANSLATE_URL}?${new URLSearchParams({
@@ -231,7 +233,7 @@ const translateWithMicrosoft = async (
         throw new Error(`Translation failed: ${response.status}`);
       }
       return (await response.json()) as MsTranslateItem[];
-    }
+    },
   );
 
   if (!Array.isArray(data) || data.length !== payload.length) {
@@ -250,7 +252,7 @@ const translateWithGoogle = async (
   to: string,
   from: string | undefined,
   signal: AbortSignal | undefined,
-  textType?: 'html' | 'plain'
+  textType?: 'html' | 'plain',
 ): Promise<string[]> => {
   const { payload, restore } = protectBatch(texts, textType);
   const url = `${GOOGLE_TRANSLATE_URL}?${new URLSearchParams({
@@ -278,7 +280,7 @@ const translateWithGoogle = async (
           throw new Error(`Translation failed: ${response.status}`);
         }
         return await response.json();
-      }
+      },
     );
 
     if (!Array.isArray(data) || data.length !== batch.length) {
@@ -314,7 +316,7 @@ const translateWithAI = async (
   texts: string[],
   to: string,
   from: string | undefined,
-  signal: AbortSignal | undefined
+  signal: AbortSignal | undefined,
 ): Promise<string[]> => {
   const { aiConfigs, activeAIConfig, language } = useAppStore.getState();
   const config = aiConfigs.find((item) => item.id === activeAIConfig);
@@ -322,7 +324,7 @@ const translateWithAI = async (
     throw new Error(
       language === 'zh'
         ? 'AI 翻译引擎未就绪：请先在「设置 - AI 服务配置」中添加并激活 AI 配置'
-        : 'AI translation engine is not ready: please add and activate an AI configuration in Settings → AI Service Configuration first'
+        : 'AI translation engine is not ready: please add and activate an AI configuration in Settings → AI Service Configuration first',
     );
   }
 
@@ -355,7 +357,7 @@ const dispatchTranslation = async (
   to: string,
   from: string | undefined,
   signal: AbortSignal | undefined,
-  textType?: 'html' | 'plain'
+  textType?: 'html' | 'plain',
 ): Promise<string[]> => {
   const engine = getTranslationEngine();
   switch (engine) {
@@ -374,13 +376,17 @@ const translateBatchInternal = async (
   to: string,
   from?: string,
   signal?: AbortSignal,
-  textType?: 'html' | 'plain'
+  textType?: 'html' | 'plain',
 ): Promise<TranslateResult[]> => {
   const maxRetries = getTranslationEngine() === 'ai' ? 2 : 3;
-  return withTranslateRetry(async () => {
-    const translated = await dispatchTranslation(texts, to, from, signal, textType);
-    return translated.map((text) => ({ translatedText: text, detectedLanguage: '' }));
-  }, signal, maxRetries);
+  return withTranslateRetry(
+    async () => {
+      const translated = await dispatchTranslation(texts, to, from, signal, textType);
+      return translated.map((text) => ({ translatedText: text, detectedLanguage: '' }));
+    },
+    signal,
+    maxRetries,
+  );
 };
 
 /** 翻译单条文本（空文本原样返回，不发起请求）。 */
@@ -438,7 +444,7 @@ export const translateBatch = async (
   to: string,
   from?: string,
   signal?: AbortSignal,
-  textType?: 'html' | 'plain'
+  textType?: 'html' | 'plain',
 ): Promise<TranslateResult[]> => {
   if (texts.length === 0) return [];
 
@@ -464,7 +470,13 @@ export const translateBatch = async (
       // Always flush accumulated batch before handling an oversized item.
       if (text.length > maxChars) {
         if (currentBatch.length > 0) {
-          const batchResults = await translateBatchInternal(currentBatch, to, from, signal, textType);
+          const batchResults = await translateBatchInternal(
+            currentBatch,
+            to,
+            from,
+            signal,
+            textType,
+          );
           results.push(...batchResults);
           currentBatch = [];
           currentLength = 0;

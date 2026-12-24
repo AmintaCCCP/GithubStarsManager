@@ -17,9 +17,9 @@ import {
 const localesDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'locales');
 
 const loadLabelStrings = (language: string): Record<string, unknown> => {
-  const content = JSON.parse(
-    readFileSync(path.join(localesDir, language, 'app.json'), 'utf8'),
-  ) as { vectorSearchSettings?: Record<string, unknown> };
+  const content = JSON.parse(readFileSync(path.join(localesDir, language, 'app.json'), 'utf8')) as {
+    vectorSearchSettings?: Record<string, unknown>;
+  };
   return content.vectorSearchSettings ?? {};
 };
 

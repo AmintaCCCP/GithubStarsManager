@@ -22,7 +22,12 @@ import {
   type XTimelineTransport,
   type XGraphQLTransport,
 } from './xTweetService';
-import { xTweetStorage, type XStoredRepo, type XStoredTweet, type XTweetSyncMeta } from './xTweetStorage';
+import {
+  xTweetStorage,
+  type XStoredRepo,
+  type XStoredTweet,
+  type XTweetSyncMeta,
+} from './xTweetStorage';
 import type { XTweetAuth, XTweetFollow } from '../types';
 
 /**
@@ -99,10 +104,18 @@ vi.mock('./xTweetStorage', () => ({
     saveSyncMeta: async (meta: XTweetSyncMeta) => {
       storage.metaRef.current = JSON.parse(JSON.stringify(meta));
     },
-    saveSyncBatch: async (payload: { tweets: XStoredTweet[]; repos: XStoredRepo[]; meta: XTweetSyncMeta }) => {
+    saveSyncBatch: async (payload: {
+      tweets: XStoredTweet[];
+      repos: XStoredRepo[];
+      meta: XTweetSyncMeta;
+    }) => {
       // 原子语义在真实现由单事务保证；替身以"先抛错后应用"模拟失败回滚
-      if (storage.failSyncBatchOnRepoNow()
-        && payload.repos.some((repo) => repo.fullName.toLowerCase() === storage.failSyncBatchOnRepoNow())) {
+      if (
+        storage.failSyncBatchOnRepoNow() &&
+        payload.repos.some(
+          (repo) => repo.fullName.toLowerCase() === storage.failSyncBatchOnRepoNow(),
+        )
+      ) {
         throw new Error('sync batch tx failed');
       }
       for (const tweet of payload.tweets) storage.tweetsStore.set(tweet.tweetId, tweet);
@@ -113,47 +126,54 @@ vi.mock('./xTweetStorage', () => ({
   },
 }));
 
-const makeDetail = (fullName: string): GitHubRepoDetailRead => ({
-  id: fullName.length,
-  name: fullName.split('/')[1],
-  full_name: fullName,
-  description: `desc of ${fullName}`,
-  html_url: `https://github.com/${fullName}`,
-  stargazers_count: 100,
-  forks_count: 10,
-  forks: 10,
-  language: 'TypeScript',
-  created_at: '2024-01-01T00:00:00Z',
-  updated_at: '2026-01-01T00:00:00Z',
-  pushed_at: '2026-01-01T00:00:00Z',
-  owner: { login: fullName.split('/')[0], avatar_url: `https://github.com/${fullName.split('/')[0]}.png` },
-  topics: [],
-} as unknown as GitHubRepoDetailRead);
+const makeDetail = (fullName: string): GitHubRepoDetailRead =>
+  ({
+    id: fullName.length,
+    name: fullName.split('/')[1],
+    full_name: fullName,
+    description: `desc of ${fullName}`,
+    html_url: `https://github.com/${fullName}`,
+    stargazers_count: 100,
+    forks_count: 10,
+    forks: 10,
+    language: 'TypeScript',
+    created_at: '2024-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+    pushed_at: '2026-01-01T00:00:00Z',
+    owner: {
+      login: fullName.split('/')[0],
+      avatar_url: `https://github.com/${fullName.split('/')[0]}.png`,
+    },
+    topics: [],
+  }) as unknown as GitHubRepoDetailRead;
 
 const makeApi = (
   details: Map<string, GitHubRepoDetailRead | null>,
   graphqlError: Error | null = null,
-): GitHubApiService => ({
-  graphqlFetchRepositories: vi.fn(async (fullNames: string[]) => {
-    if (graphqlError) throw graphqlError;
-    const result = new Map<string, GitHubRepoDetailRead | null>();
-    // 与真实 GraphQL 语义一致：不存在的仓库不产生键（而非显式 null），
-    // 这样 REST 回退分支（restTargets）才可能被覆盖
-    for (const fullName of fullNames) {
-      const key = fullName.toLowerCase();
-      if (details.has(key)) result.set(key, details.get(key) ?? null);
-    }
-    return result;
-  }),
-  getRepositoryDetails: vi.fn(async (owner: string, name: string) => {
-    const detail = details.get(`${owner}/${name}`.toLowerCase());
-    if (!detail) throw new Error(`404: ${owner}/${name}`);
-    return detail;
-  }),
-} as unknown as GitHubApiService);
+): GitHubApiService =>
+  ({
+    graphqlFetchRepositories: vi.fn(async (fullNames: string[]) => {
+      if (graphqlError) throw graphqlError;
+      const result = new Map<string, GitHubRepoDetailRead | null>();
+      // 与真实 GraphQL 语义一致：不存在的仓库不产生键（而非显式 null），
+      // 这样 REST 回退分支（restTargets）才可能被覆盖
+      for (const fullName of fullNames) {
+        const key = fullName.toLowerCase();
+        if (details.has(key)) result.set(key, details.get(key) ?? null);
+      }
+      return result;
+    }),
+    getRepositoryDetails: vi.fn(async (owner: string, name: string) => {
+      const detail = details.get(`${owner}/${name}`.toLowerCase());
+      if (!detail) throw new Error(`404: ${owner}/${name}`);
+      return detail;
+    }),
+  }) as unknown as GitHubApiService;
 
 /** 传输替身：按 handle 返回预设 HTML（或抛错），记录每次调用 */
-const stubTransport = (pages: Record<string, string | Error>): { transport: XTimelineTransport; calls: string[] } => {
+const stubTransport = (
+  pages: Record<string, string | Error>,
+): { transport: XTimelineTransport; calls: string[] } => {
   const calls: string[] = [];
   const transport: XTimelineTransport = async (handle) => {
     calls.push(handle);
@@ -203,13 +223,15 @@ describe('parseXTimelineHtml（真实 x.com 未登录主页 fixture）', () => {
     const parsed = tweets();
     // fixture 的 5 个顶层 TimelineTimelineEntry；2097971881596916185 是嵌套
     // 引用推文（其他作者），不得归属给 geekbb
-    expect(new Set(parsed.map((t) => t.tweetId))).toEqual(new Set([
-      '2098678373753225483',
-      '2098629676495159496',
-      '2098604072572162341',
-      '2098581405253189796',
-      '2098310980103200951',
-    ]));
+    expect(new Set(parsed.map((t) => t.tweetId))).toEqual(
+      new Set([
+        '2098678373753225483',
+        '2098629676495159496',
+        '2098604072572162341',
+        '2098581405253189796',
+        '2098310980103200951',
+      ]),
+    );
     expect(parsed.some((t) => t.tweetId === '2097971881596916185')).toBe(false);
     expect(parsed.every((t) => t.handle === 'geekbb')).toBe(true);
     expect(parsed.every((t) => t.htmlUrl.startsWith('https://x.com/geekbb/status/'))).toBe(true);
@@ -265,11 +287,39 @@ describe('reposNeedingDetail', () => {
   it('新触达必补全；新鲜快照跳过；过期快照与到期不可用仓库重试', () => {
     const now = Date.now();
     const repos = new Map<string, XStoredRepo>();
-    repos.set('a/new', { fullName: 'a/new', detail: null, lastFetchedAt: '', sourceTweetId: '1', tweetCreatedAt: '' });
-    repos.set('a/fresh', { fullName: 'a/fresh', detail: makeDetail('a/fresh'), lastFetchedAt: new Date(now - 10 * 86400_000).toISOString(), sourceTweetId: '1', tweetCreatedAt: '' });
-    repos.set('a/stale', { fullName: 'a/stale', detail: makeDetail('a/stale'), lastFetchedAt: new Date(now - 40 * 86400_000).toISOString(), sourceTweetId: '1', tweetCreatedAt: '' });
-    repos.set('a/dead', { fullName: 'a/dead', detail: null, lastFetchedAt: new Date(now - 8 * 86400_000).toISOString(), sourceTweetId: '1', tweetCreatedAt: '' });
-    const targets = reposNeedingDetail(repos, new Set(['a/new', 'a/fresh', 'a/stale', 'a/dead']), now);
+    repos.set('a/new', {
+      fullName: 'a/new',
+      detail: null,
+      lastFetchedAt: '',
+      sourceTweetId: '1',
+      tweetCreatedAt: '',
+    });
+    repos.set('a/fresh', {
+      fullName: 'a/fresh',
+      detail: makeDetail('a/fresh'),
+      lastFetchedAt: new Date(now - 10 * 86400_000).toISOString(),
+      sourceTweetId: '1',
+      tweetCreatedAt: '',
+    });
+    repos.set('a/stale', {
+      fullName: 'a/stale',
+      detail: makeDetail('a/stale'),
+      lastFetchedAt: new Date(now - 40 * 86400_000).toISOString(),
+      sourceTweetId: '1',
+      tweetCreatedAt: '',
+    });
+    repos.set('a/dead', {
+      fullName: 'a/dead',
+      detail: null,
+      lastFetchedAt: new Date(now - 8 * 86400_000).toISOString(),
+      sourceTweetId: '1',
+      tweetCreatedAt: '',
+    });
+    const targets = reposNeedingDetail(
+      repos,
+      new Set(['a/new', 'a/fresh', 'a/stale', 'a/dead']),
+      now,
+    );
     expect(targets.map((repo) => repo.fullName)).toEqual(['a/new', 'a/stale', 'a/dead']);
   });
 });
@@ -287,7 +337,11 @@ describe('buildXTweetDiscoveryRepos', () => {
       createdAt: new Date(Date.now() - daysAgo * 86400_000).toISOString(),
       repoFullNames: [repo],
     });
-    ingestFeedTweets([make('1', 'alice', 1, 'a/one'), make('2', 'alice', 3, 'a/two')], tweets, repos);
+    ingestFeedTweets(
+      [make('1', 'alice', 1, 'a/one'), make('2', 'alice', 3, 'a/two')],
+      tweets,
+      repos,
+    );
     ingestFeedTweets([make('3', 'bob', 2, 'b/three')], tweets, repos);
     ingestFeedTweets([make('4', 'carol', 0, 'c/four')], tweets, repos);
     repos.set('a/two', { ...repos.get('a/two')!, detail: null });
@@ -305,18 +359,26 @@ describe('buildXTweetDiscoveryRepos', () => {
 
 describe('syncXTweetChannel', () => {
   it('首页逐博主真实抓取：解析推文、补全仓库详情、返回前缀切片', async () => {
-    const { transport, calls } = stubTransport({ geekbb: REAL_TIMELINE_HTML, ghost: '<html></html>' });
-    const api = makeApi(new Map([
-      ['obsidianmd/knap', makeDetail('obsidianmd/knap')],
-      ['zhihui-hu/one-ip', makeDetail('zhihui-hu/one-ip')],
-      ['sumimakito/mac-duo', makeDetail('sumimakito/mac-duo')],
-    ]));
+    const { transport, calls } = stubTransport({
+      geekbb: REAL_TIMELINE_HTML,
+      ghost: '<html></html>',
+    });
+    const api = makeApi(
+      new Map([
+        ['obsidianmd/knap', makeDetail('obsidianmd/knap')],
+        ['zhihui-hu/one-ip', makeDetail('zhihui-hu/one-ip')],
+        ['sumimakito/mac-duo', makeDetail('sumimakito/mac-duo')],
+      ]),
+    );
 
     const result = await syncXTweetChannel(api, 1, follows.slice(0, 1), undefined, transport);
     expect(calls).toEqual(['geekbb']);
     // fixture 中 geekbb 的三条推文各含一个 GitHub 仓库链接 → 3 张卡片
-    expect(result.repos.map((repo) => repo.full_name).sort())
-      .toEqual(['obsidianmd/knap', 'sumimakito/mac-duo', 'zhihui-hu/one-ip']);
+    expect(result.repos.map((repo) => repo.full_name).sort()).toEqual([
+      'obsidianmd/knap',
+      'sumimakito/mac-duo',
+      'zhihui-hu/one-ip',
+    ]);
     expect(result.hasMore).toBe(false);
     expect(storage.metaRef.current.lastSyncedAt).not.toBeNull();
   });
@@ -341,7 +403,10 @@ describe('syncXTweetChannel', () => {
 
     // 清掉首轮同步写入的 60 秒水位，让全失败轮真正触网
     storage.metaRef.current.lastSyncedAt = null;
-    const allFail = stubTransport({ geekbb: new Error('x.com responded 503'), ghost: new Error('offline') });
+    const allFail = stubTransport({
+      geekbb: new Error('x.com responded 503'),
+      ghost: new Error('offline'),
+    });
     await expect(
       syncXTweetChannel(makeApi(new Map()), 1, follows, undefined, allFail.transport),
     ).rejects.toThrow('x.com responded 503');
@@ -351,9 +416,11 @@ describe('syncXTweetChannel', () => {
     const { transport, calls } = stubTransport({});
     const api = makeApi(new Map());
     const result = await syncXTweetChannel(
-      api, 1,
+      api,
+      1,
       [{ handle: 'not a handle!', addedAt: '2026-09-12T00:00:00.000Z' }],
-      undefined, transport,
+      undefined,
+      transport,
     );
     expect(calls).toEqual([]);
     expect(result.repos).toEqual([]);
@@ -381,7 +448,10 @@ describe('syncXTweetChannel', () => {
     const { transport } = stubTransport({ geekbb: REAL_TIMELINE_HTML + ' ' + extra });
     const details = new Map<string, GitHubRepoDetailRead | null>([
       ['obsidianmd/knap', makeDetail('obsidianmd/knap')],
-      ...Array.from({ length: 25 }, (_, i) => [`alice/repo${i}`, makeDetail(`alice/repo${i}`)] as const),
+      ...Array.from(
+        { length: 25 },
+        (_, i) => [`alice/repo${i}`, makeDetail(`alice/repo${i}`)] as const,
+      ),
     ]);
     const api = makeApi(new Map(details));
 
@@ -424,13 +494,15 @@ describe('syncXTweetChannel', () => {
       empty: '<html></html>',
       carol: carolHtml,
     });
-    const api = makeApi(new Map([
-      ['a/one', makeDetail('a/one')],
-      ['a/two', makeDetail('a/two')],
-      ['b/one', makeDetail('b/one')],
-      ['b/two', makeDetail('b/two')],
-      ['c/one', makeDetail('c/one')],
-    ]));
+    const api = makeApi(
+      new Map([
+        ['a/one', makeDetail('a/one')],
+        ['a/two', makeDetail('a/two')],
+        ['b/one', makeDetail('b/one')],
+        ['b/two', makeDetail('b/two')],
+        ['c/one', makeDetail('c/one')],
+      ]),
+    );
 
     const batches: Array<{
       tweetCount: number;
@@ -454,7 +526,11 @@ describe('syncXTweetChannel', () => {
     try {
       const result = await syncXTweetChannel(api, 1, multiFollows, undefined, transport);
       expect(result.repos.map((repo) => repo.full_name).sort()).toEqual([
-        'a/one', 'a/two', 'b/one', 'b/two', 'c/one',
+        'a/one',
+        'a/two',
+        'b/one',
+        'b/two',
+        'c/one',
       ]);
 
       // 4 个博主逐批落盘 + 1 次补全详情后的最终提交
@@ -462,14 +538,20 @@ describe('syncXTweetChannel', () => {
 
       // 逐博主批次只写各自 pendingRepoKeys（空博主写 0 条）
       expect(batches[0].repos.map((r) => r.fullName).sort()).toEqual(['a/one', 'a/two']);
-      expect(batches[0].repos.find((r) => r.fullName === 'a/two')?.sourceTweetId).toBe('9100000000000000002');
+      expect(batches[0].repos.find((r) => r.fullName === 'a/two')?.sourceTweetId).toBe(
+        '9100000000000000002',
+      );
       expect(batches[1].repos.map((r) => r.fullName).sort()).toEqual(['b/one', 'b/two']);
       expect(batches[2].repos).toEqual([]);
       expect(batches[3].repos.map((r) => r.fullName).sort()).toEqual(['a/two', 'c/one']);
-      expect(batches[3].repos.find((r) => r.fullName === 'a/two')?.sourceTweetId).toBe('9200000000000000006');
+      expect(batches[3].repos.find((r) => r.fullName === 'a/two')?.sourceTweetId).toBe(
+        '9200000000000000006',
+      );
 
       // 循环内总写入数等于线性 H * r（3 个非空博主 × 2 仓库 = 6）
-      const loopRepoWrites = batches.slice(0, 4).reduce((sum, batch) => sum + batch.repos.length, 0);
+      const loopRepoWrites = batches
+        .slice(0, 4)
+        .reduce((sum, batch) => sum + batch.repos.length, 0);
       expect(loopRepoWrites).toBe(6);
 
       // 共享仓库原贴指针已更新为较晚推文
@@ -482,7 +564,11 @@ describe('syncXTweetChannel', () => {
       expect(finalBatch.tweetCount).toBe(0);
       expect(finalBatch.lastSyncedAt).not.toBeNull();
       expect(finalBatch.repos.map((r) => r.fullName).sort()).toEqual([
-        'a/one', 'a/two', 'b/one', 'b/two', 'c/one',
+        'a/one',
+        'a/two',
+        'b/one',
+        'b/two',
+        'c/one',
       ]);
       expect(finalBatch.repos.every((r) => r.hasDetail)).toBe(true);
     } finally {
@@ -495,7 +581,9 @@ describe('落盘失败传播', () => {
   it('第一个博主落盘成功、第二个博主写失败时中止整轮：不持久化缺原贴的仓库，也不推进水位', async () => {
     const ghostHtml = [
       'client:urt:server:TimelineTimelineEntry:tweet-8888888888888888888:content',
-      'client:VHdlZXQ6' + Buffer.from('Tweet:8888888888888888888').toString('base64').slice(8) + ':details',
+      'client:VHdlZXQ6' +
+        Buffer.from('Tweet:8888888888888888888').toString('base64').slice(8) +
+        ':details',
       'full_text:"repo https://github.com/ghost/repo"',
       'expanded_url:"https://github.com/ghost/repo"',
     ].join(' ');
@@ -504,9 +592,9 @@ describe('落盘失败传播', () => {
     // 第二批（含 ghost/repo 的落盘）写失败
     storage.setFailSyncBatchOnRepo('ghost/repo');
 
-    await expect(
-      syncXTweetChannel(api, 1, follows, undefined, transport),
-    ).rejects.toThrow('sync batch tx failed');
+    await expect(syncXTweetChannel(api, 1, follows, undefined, transport)).rejects.toThrow(
+      'sync batch tx failed',
+    );
 
     // 首批（geekbb）已原子持久化且原贴齐全；ghost 的脏合并未混入
     expect(storage.reposStore.has('ghost/repo')).toBe(false);
@@ -556,23 +644,42 @@ describe('probeXTweetSource', () => {
 const AUTH: XTweetAuth = { authToken: '4e61test', ct0: 'a3ddtest' };
 const authFollows: XTweetFollow[] = [{ handle: 'geekbb', addedAt: '2026-09-13T00:00:00.000Z' }];
 
-const makeUserByScreenNameBody = (restId: string): string => JSON.stringify({
-  data: { user: { result: { __typename: 'User', rest_id: restId } } },
-});
+const makeUserByScreenNameBody = (restId: string): string =>
+  JSON.stringify({
+    data: { user: { result: { __typename: 'User', rest_id: restId } } },
+  });
 
 const makeUserTweetsBody = (
   entries: Array<Record<string, unknown>>,
   cursor: string | null,
-): string => JSON.stringify({
-  data: {
-    user: {
-      result: {
-        __typename: 'User',
-        timeline: { timeline: { instructions: [{ type: 'TimelineAddEntries', entries: cursor ? [...entries, { entryId: 'cursor-bottom-1', content: { entryType: 'TimelineTimelineCursor', value: cursor } }] : entries }] } },
+): string =>
+  JSON.stringify({
+    data: {
+      user: {
+        result: {
+          __typename: 'User',
+          timeline: {
+            timeline: {
+              instructions: [
+                {
+                  type: 'TimelineAddEntries',
+                  entries: cursor
+                    ? [
+                        ...entries,
+                        {
+                          entryId: 'cursor-bottom-1',
+                          content: { entryType: 'TimelineTimelineCursor', value: cursor },
+                        },
+                      ]
+                    : entries,
+                },
+              ],
+            },
+          },
+        },
       },
     },
-  },
-});
+  });
 
 const tweetEntry = (
   id: number,
@@ -585,7 +692,11 @@ const tweetEntry = (
     entryType: 'TimelineTimelineItem',
     itemContent: {
       tweet_results: {
-        result: { __typename: 'Tweet', rest_id: String(id), legacy: { full_text: fullText, created_at: createdAt, entities: { urls } } },
+        result: {
+          __typename: 'Tweet',
+          rest_id: String(id),
+          legacy: { full_text: fullText, created_at: createdAt, entities: { urls } },
+        },
       },
     },
   },
@@ -637,7 +748,9 @@ describe('buildUserTweetsUrl / buildUserByScreenNameUrl', () => {
     expect(decodeURIComponent(p1)).not.toContain('"cursor"');
     const p2 = buildUserTweetsUrl('123', 'CUR', 'QID');
     expect(decodeURIComponent(p2)).toContain('"cursor":"CUR"');
-    expect(decodeURIComponent(buildUserByScreenNameUrl('geekbb', 'QID2'))).toContain('"screen_name":"geekbb"');
+    expect(decodeURIComponent(buildUserByScreenNameUrl('geekbb', 'QID2'))).toContain(
+      '"screen_name":"geekbb"',
+    );
   });
 });
 
@@ -658,9 +771,13 @@ describe('parseXUserTweetsJson（真实 UserTweets fixture）', () => {
   });
 
   it('鉴权失效（code 32）抛可读错误；账号不可用抛错', () => {
-    const authInvalid = JSON.stringify({ errors: [{ code: 32, message: 'Could not authenticate you' }] });
+    const authInvalid = JSON.stringify({
+      errors: [{ code: 32, message: 'Could not authenticate you' }],
+    });
     expect(() => parseXUserTweetsJson(authInvalid, 'geekbb')).toThrow('鉴权已失效');
-    const unavailable = JSON.stringify({ data: { user: { result: { __typename: 'UserUnavailable' } } } });
+    const unavailable = JSON.stringify({
+      data: { user: { result: { __typename: 'UserUnavailable' } } },
+    });
     expect(() => parseXUserTweetsJson(unavailable, 'geekbb')).toThrow('无法获取');
   });
 
@@ -672,13 +789,51 @@ describe('parseXUserTweetsJson（真实 UserTweets fixture）', () => {
             __typename: 'User',
             timeline: {
               timeline: {
-                instructions: [{
-                  type: 'TimelineAddEntries',
-                  entries: [
-                    { entryId: 'tweet-1', content: { entryType: 'TimelineTimelineItem', itemContent: { tweet_results: { result: { __typename: 'TweetTombstone' } } } } },
-                    { entryId: 'tweet-2', content: { entryType: 'TimelineTimelineItem', itemContent: { tweet_results: { result: { __typename: 'TweetWithVisibilityResults', tweet: { rest_id: '2', legacy: { full_text: 'wrapped https://github.com/a/b', created_at: 'Sun Sep 13 00:00:00 +0000 2026', entities: { urls: [{ url: 'https://t.co/x', expanded_url: 'https://github.com/a/b', indices: [8, 22] }] } } } } } } } },
-                  ],
-                }],
+                instructions: [
+                  {
+                    type: 'TimelineAddEntries',
+                    entries: [
+                      {
+                        entryId: 'tweet-1',
+                        content: {
+                          entryType: 'TimelineTimelineItem',
+                          itemContent: {
+                            tweet_results: { result: { __typename: 'TweetTombstone' } },
+                          },
+                        },
+                      },
+                      {
+                        entryId: 'tweet-2',
+                        content: {
+                          entryType: 'TimelineTimelineItem',
+                          itemContent: {
+                            tweet_results: {
+                              result: {
+                                __typename: 'TweetWithVisibilityResults',
+                                tweet: {
+                                  rest_id: '2',
+                                  legacy: {
+                                    full_text: 'wrapped https://github.com/a/b',
+                                    created_at: 'Sun Sep 13 00:00:00 +0000 2026',
+                                    entities: {
+                                      urls: [
+                                        {
+                                          url: 'https://t.co/x',
+                                          expanded_url: 'https://github.com/a/b',
+                                          indices: [8, 22],
+                                        },
+                                      ],
+                                    },
+                                  },
+                                },
+                              },
+                            },
+                          },
+                        },
+                      },
+                    ],
+                  },
+                ],
               },
             },
           },
@@ -696,8 +851,14 @@ describe('parseXUserTweetsJson（真实 UserTweets fixture）', () => {
 describe('extractXGraphQLQueryIds', () => {
   it('从登录态首页引用的 main bundle 提取 UserTweets/UserByScreenName queryId', async () => {
     const { graphQL } = stubGraphQL([
-      { match: /^https:\/\/x\.com\/home$/, body: '<html><script src="https://abs.twimg.com/responsive-web/client-web/main.abc123def.js"></script></html>' },
-      { match: /main\.abc123def\.js$/, body: 'queryId:"QIDTWEETS",operationName:"UserTweets" ... queryId:"QIDUSER",operationName:"UserByScreenName"' },
+      {
+        match: /^https:\/\/x\.com\/home$/,
+        body: '<html><script src="https://abs.twimg.com/responsive-web/client-web/main.abc123def.js"></script></html>',
+      },
+      {
+        match: /main\.abc123def\.js$/,
+        body: 'queryId:"QIDTWEETS",operationName:"UserTweets" ... queryId:"QIDUSER",operationName:"UserByScreenName"',
+      },
     ]);
     const ids = await extractXGraphQLQueryIds(AUTH, graphQL);
     expect(ids).toEqual({ UserTweets: 'QIDTWEETS', UserByScreenName: 'QIDUSER' });
@@ -744,15 +905,18 @@ describe('defaultXGraphQLTransport（边缘 403 自动降级 guest）', () => {
           : { success: false, error: 'x.com guest token activate failed (429)' };
       }),
     });
-    await expect(defaultXGraphQLTransport(USER_TWEETS_URL, AUTH))
-      .rejects.toThrow('x.com guest token activate failed (429)');
+    await expect(defaultXGraphQLTransport(USER_TWEETS_URL, AUTH)).rejects.toThrow(
+      'x.com guest token activate failed (429)',
+    );
     expect(calls).toEqual([AUTH, null]);
   });
 
   it('401（鉴权失效）不降级 guest，直接上抛原始错误', async () => {
     const xFetchGraphQL = vi.fn(async () => ({ success: false, error: 'x.com responded 401' }));
     setElectronAPI({ xFetchGraphQL });
-    await expect(defaultXGraphQLTransport(USER_TWEETS_URL, AUTH)).rejects.toThrow('x.com responded 401');
+    await expect(defaultXGraphQLTransport(USER_TWEETS_URL, AUTH)).rejects.toThrow(
+      'x.com responded 401',
+    );
     expect(xFetchGraphQL).toHaveBeenCalledTimes(1);
   });
 });
@@ -761,8 +925,11 @@ describe('syncXTweetChannel（鉴权路径）', () => {
   const getFixtureCursor = (): string => {
     const d = JSON.parse(REAL_USER_TWEETS_JSON);
     const instructions = d.data.user.result.timeline.timeline.instructions;
-    const entries = instructions.find((i: { type?: string }) => i.type === 'TimelineAddEntries').entries;
-    return entries.find((e: { entryId?: string }) => e.entryId?.startsWith('cursor-bottom')).content.value;
+    const entries = instructions.find(
+      (i: { type?: string }) => i.type === 'TimelineAddEntries',
+    ).entries;
+    return entries.find((e: { entryId?: string }) => e.entryId?.startsWith('cursor-bottom')).content
+      .value;
   };
 
   it('首页逐博主真实抓取：解析用户 ID、初始化游标、补全仓库详情、返回前缀切片', async () => {
@@ -771,8 +938,18 @@ describe('syncXTweetChannel（鉴权路径）', () => {
       { match: /UserByScreenName/, body: makeUserByScreenNameBody('168139512') },
       { match: /UserTweets/, body: REAL_USER_TWEETS_JSON },
     ]);
-    const details = new Map<string, GitHubRepoDetailRead | null>([['obsidianmd/knap', makeDetail('obsidianmd/knap')]]);
-    const result = await syncXTweetChannel(makeApi(details), 1, authFollows, undefined, undefined, AUTH, graphQL);
+    const details = new Map<string, GitHubRepoDetailRead | null>([
+      ['obsidianmd/knap', makeDetail('obsidianmd/knap')],
+    ]);
+    const result = await syncXTweetChannel(
+      makeApi(details),
+      1,
+      authFollows,
+      undefined,
+      undefined,
+      AUTH,
+      graphQL,
+    );
 
     expect(calls.some((url) => url.includes('/UserByScreenName'))).toBe(true);
     expect(calls.some((url) => url.includes('/UserTweets'))).toBe(true);
@@ -788,11 +965,14 @@ describe('syncXTweetChannel（鉴权路径）', () => {
   it('加载更多按落盘游标拉下一页（一次点击翻一页），不受 60 秒水位拦截', async () => {
     const fixtureCursor = getFixtureCursor();
     const p2Cursor = 'CURSOR_PAGE_3';
-    const p2Body = makeUserTweetsBody([
-      tweetEntry(1, 'older https://github.com/eee/fff', 'Sun Sep 06 00:00:00 +0000 2026', [
-        { url: 'https://t.co/fff', expanded_url: 'https://github.com/eee/fff', indices: [6, 20] },
-      ]),
-    ], p2Cursor);
+    const p2Body = makeUserTweetsBody(
+      [
+        tweetEntry(1, 'older https://github.com/eee/fff', 'Sun Sep 06 00:00:00 +0000 2026', [
+          { url: 'https://t.co/fff', expanded_url: 'https://github.com/eee/fff', indices: [6, 20] },
+        ]),
+      ],
+      p2Cursor,
+    );
     const { graphQL, calls } = stubGraphQL([
       { match: /UserByScreenName/, body: makeUserByScreenNameBody('168139512') },
       { match: /UserTweets/, body: p2Body },
@@ -803,10 +983,18 @@ describe('syncXTweetChannel（鉴权路径）', () => {
     ]);
     const api = makeApi(details);
     // 预置 page 1 状态（游标来自 fixture 最新页），水位刚推进
-    await syncXTweetChannel(makeApi(details), 1, authFollows, undefined, undefined, AUTH, stubGraphQL([
-      { match: /UserByScreenName/, body: makeUserByScreenNameBody('168139512') },
-      { match: /UserTweets/, body: REAL_USER_TWEETS_JSON },
-    ]).graphQL);
+    await syncXTweetChannel(
+      makeApi(details),
+      1,
+      authFollows,
+      undefined,
+      undefined,
+      AUTH,
+      stubGraphQL([
+        { match: /UserByScreenName/, body: makeUserByScreenNameBody('168139512') },
+        { match: /UserTweets/, body: REAL_USER_TWEETS_JSON },
+      ]).graphQL,
+    );
     // 刚同步过（60 秒水位内）仍必须翻页
     const page2 = await syncXTweetChannel(api, 2, authFollows, undefined, undefined, AUTH, graphQL);
 
@@ -823,15 +1011,32 @@ describe('syncXTweetChannel（鉴权路径）', () => {
     const p2Cursor = 'CURSOR_PAGE_3';
     const { graphQL } = stubGraphQL([
       { match: /UserByScreenName/, body: makeUserByScreenNameBody('168139512') },
-      { match: /UserTweets/, body: makeUserTweetsBody([tweetEntry(1, 'older', 'Sun Sep 06 00:00:00 +0000 2026')], p2Cursor) },
+      {
+        match: /UserTweets/,
+        body: makeUserTweetsBody(
+          [tweetEntry(1, 'older', 'Sun Sep 06 00:00:00 +0000 2026')],
+          p2Cursor,
+        ),
+      },
     ]);
     const api = makeApi(new Map([['obsidianmd/knap', makeDetail('obsidianmd/knap')]]));
-    await syncXTweetChannel(api, 1, authFollows, undefined, undefined, AUTH, stubGraphQL([
-      { match: /UserByScreenName/, body: makeUserByScreenNameBody('168139512') },
-      { match: /UserTweets/, body: REAL_USER_TWEETS_JSON },
-    ]).graphQL);
+    await syncXTweetChannel(
+      api,
+      1,
+      authFollows,
+      undefined,
+      undefined,
+      AUTH,
+      stubGraphQL([
+        { match: /UserByScreenName/, body: makeUserByScreenNameBody('168139512') },
+        { match: /UserTweets/, body: REAL_USER_TWEETS_JSON },
+      ]).graphQL,
+    );
     await syncXTweetChannel(api, 2, authFollows, undefined, undefined, AUTH, graphQL);
-    expect((await xTweetStorage.getSyncMeta()).pages['geekbb']).toEqual({ cursor: p2Cursor, exhausted: false });
+    expect((await xTweetStorage.getSyncMeta()).pages['geekbb']).toEqual({
+      cursor: p2Cursor,
+      exhausted: false,
+    });
 
     // 让水位失效强制 page 1 重新触网（用新的替身便于断言最新页调用）
     const meta = await xTweetStorage.getSyncMeta();
@@ -844,18 +1049,34 @@ describe('syncXTweetChannel（鉴权路径）', () => {
     await syncXTweetChannel(api, 1, authFollows, undefined, undefined, AUTH, refreshGraphQL);
     const tweetsCall = calls.find((url) => url.includes('/UserTweets'))!;
     expect(decodeURIComponent(tweetsCall)).not.toContain('"cursor"');
-    expect((await xTweetStorage.getSyncMeta()).pages['geekbb']).toEqual({ cursor: p2Cursor, exhausted: false });
+    expect((await xTweetStorage.getSyncMeta()).pages['geekbb']).toEqual({
+      cursor: p2Cursor,
+      exhausted: false,
+    });
   });
 
   it('时间线取尽后：纯切片不触网，缓存耗尽即 hasMore=false', async () => {
     const { graphQL, calls } = stubGraphQL([
       { match: /UserByScreenName/, body: makeUserByScreenNameBody('168139512') },
-      { match: /UserTweets/, body: makeUserTweetsBody([tweetEntry(1, 'end https://github.com/gg/hh', 'Sun Sep 06 00:00:00 +0000 2026', [{ url: 'https://t.co/h', expanded_url: 'https://github.com/gg/hh', indices: [4, 18] }])], null) },
+      {
+        match: /UserTweets/,
+        body: makeUserTweetsBody(
+          [
+            tweetEntry(1, 'end https://github.com/gg/hh', 'Sun Sep 06 00:00:00 +0000 2026', [
+              { url: 'https://t.co/h', expanded_url: 'https://github.com/gg/hh', indices: [4, 18] },
+            ]),
+          ],
+          null,
+        ),
+      },
     ]);
     const api = makeApi(new Map([['gg/hh', makeDetail('gg/hh')]]));
     await syncXTweetChannel(api, 1, authFollows, undefined, undefined, AUTH, graphQL);
     const page2 = await syncXTweetChannel(api, 2, authFollows, undefined, undefined, AUTH, graphQL);
-    expect((await xTweetStorage.getSyncMeta()).pages['geekbb']).toEqual({ cursor: null, exhausted: true });
+    expect((await xTweetStorage.getSyncMeta()).pages['geekbb']).toEqual({
+      cursor: null,
+      exhausted: true,
+    });
 
     const callsBefore = calls.length;
     const page3 = await syncXTweetChannel(api, 3, authFollows, undefined, undefined, AUTH, graphQL);
@@ -867,31 +1088,60 @@ describe('syncXTweetChannel（鉴权路径）', () => {
   it('鉴权失效（HTTP 401 / GraphQL code 32）向上传播可读错误', async () => {
     const { graphQL } = stubGraphQL([
       { match: /UserByScreenName/, body: makeUserByScreenNameBody('168139512') },
-      { match: /UserTweets/, body: JSON.stringify({ errors: [{ code: 32, message: 'Could not authenticate you' }] }) },
+      {
+        match: /UserTweets/,
+        body: JSON.stringify({ errors: [{ code: 32, message: 'Could not authenticate you' }] }),
+      },
     ]);
-    await expect(syncXTweetChannel(makeApi(new Map()), 1, authFollows, undefined, undefined, AUTH, graphQL))
-      .rejects.toThrow('鉴权已失效');
+    await expect(
+      syncXTweetChannel(makeApi(new Map()), 1, authFollows, undefined, undefined, AUTH, graphQL),
+    ).rejects.toThrow('鉴权已失效');
 
     const { graphQL: httpGraphQL } = stubGraphQL([
       { match: /UserByScreenName/, body: makeUserByScreenNameBody('168139512') },
       { match: /UserTweets/, body: new Error('x.com responded 401') },
     ]);
-    await expect(syncXTweetChannel(makeApi(new Map()), 1, authFollows, undefined, undefined, AUTH, httpGraphQL))
-      .rejects.toThrow('鉴权已失效');
+    await expect(
+      syncXTweetChannel(
+        makeApi(new Map()),
+        1,
+        authFollows,
+        undefined,
+        undefined,
+        AUTH,
+        httpGraphQL,
+      ),
+    ).rejects.toThrow('鉴权已失效');
   });
 
   it('缓存的 queryId 过期（404）时自动从 bundle 重提取并重试', async () => {
     const { graphQL: fullGraphQL, calls: fullCalls } = stubGraphQL([
       { match: /UserByScreenName/, body: makeUserByScreenNameBody('168139512') },
-      { match: /^https:\/\/x\.com\/home$/, body: '<html><script src="https://abs.twimg.com/responsive-web/client-web/main.deadbeef.js"></script></html>' },
-      { match: /main\.deadbeef\.js$/, body: 'queryId:"FRESHQID",operationName:"UserTweets" queryId:"FRESHUSER",operationName:"UserByScreenName"' },
+      {
+        match: /^https:\/\/x\.com\/home$/,
+        body: '<html><script src="https://abs.twimg.com/responsive-web/client-web/main.deadbeef.js"></script></html>',
+      },
+      {
+        match: /main\.deadbeef\.js$/,
+        body: 'queryId:"FRESHQID",operationName:"UserTweets" queryId:"FRESHUSER",operationName:"UserByScreenName"',
+      },
       { match: /STALEQID/, body: new Error('x.com responded 404') },
       { match: /FRESHQID/, body: REAL_USER_TWEETS_JSON },
     ]);
     // 预置过期缓存 queryId，让第一次 UserTweets 命中 404
     storage.metaRef.current.queryIds = { UserTweets: 'STALEQID', UserByScreenName: 'FRESHUSER' };
-    const details = new Map<string, GitHubRepoDetailRead | null>([['obsidianmd/knap', makeDetail('obsidianmd/knap')]]);
-    const result = await syncXTweetChannel(makeApi(details), 1, authFollows, undefined, undefined, AUTH, fullGraphQL);
+    const details = new Map<string, GitHubRepoDetailRead | null>([
+      ['obsidianmd/knap', makeDetail('obsidianmd/knap')],
+    ]);
+    const result = await syncXTweetChannel(
+      makeApi(details),
+      1,
+      authFollows,
+      undefined,
+      undefined,
+      AUTH,
+      fullGraphQL,
+    );
     expect(result.repos.length).toBeGreaterThan(0);
     expect((await xTweetStorage.getSyncMeta()).queryIds.UserTweets).toBe('FRESHQID');
     // home + main bundle + 两次 UserTweets（过期 + 重试）
@@ -902,14 +1152,30 @@ describe('syncXTweetChannel（鉴权路径）', () => {
   it('UserByScreenName queryId 过期（404）时自动从 bundle 重提取并重试', async () => {
     const { graphQL, calls } = stubGraphQL([
       { match: /STALEUSER/, body: new Error('x.com responded 404') },
-      { match: /^https:\/\/x\.com\/home$/, body: '<html><script src="https://abs.twimg.com/responsive-web/client-web/main.deadbeef.js"></script></html>' },
-      { match: /main\.deadbeef\.js$/, body: 'queryId:"FRESHQID",operationName:"UserTweets" queryId:"FRESHUSER",operationName:"UserByScreenName"' },
+      {
+        match: /^https:\/\/x\.com\/home$/,
+        body: '<html><script src="https://abs.twimg.com/responsive-web/client-web/main.deadbeef.js"></script></html>',
+      },
+      {
+        match: /main\.deadbeef\.js$/,
+        body: 'queryId:"FRESHQID",operationName:"UserTweets" queryId:"FRESHUSER",operationName:"UserByScreenName"',
+      },
       { match: /FRESHUSER/, body: makeUserByScreenNameBody('168139512') },
       { match: /UserTweets/, body: REAL_USER_TWEETS_JSON },
     ]);
     storage.metaRef.current.queryIds = { UserTweets: 'FRESHQID', UserByScreenName: 'STALEUSER' };
-    const details = new Map<string, GitHubRepoDetailRead | null>([['obsidianmd/knap', makeDetail('obsidianmd/knap')]]);
-    const result = await syncXTweetChannel(makeApi(details), 1, authFollows, undefined, undefined, AUTH, graphQL);
+    const details = new Map<string, GitHubRepoDetailRead | null>([
+      ['obsidianmd/knap', makeDetail('obsidianmd/knap')],
+    ]);
+    const result = await syncXTweetChannel(
+      makeApi(details),
+      1,
+      authFollows,
+      undefined,
+      undefined,
+      AUTH,
+      graphQL,
+    );
     expect(result.repos.length).toBeGreaterThan(0);
     expect((await xTweetStorage.getSyncMeta()).queryIds.UserByScreenName).toBe('FRESHUSER');
     expect(calls.filter((url) => url.includes('/UserByScreenName')).length).toBe(2);
@@ -919,34 +1185,60 @@ describe('syncXTweetChannel（鉴权路径）', () => {
   it('加载更多时游标未前进入上抛，不落盘停滞游标', async () => {
     const fixtureCursor = getFixtureCursor();
     const api = makeApi(new Map([['obsidianmd/knap', makeDetail('obsidianmd/knap')]]));
-    await syncXTweetChannel(api, 1, authFollows, undefined, undefined, AUTH, stubGraphQL([
-      { match: /UserByScreenName/, body: makeUserByScreenNameBody('168139512') },
-      { match: /UserTweets/, body: REAL_USER_TWEETS_JSON },
-    ]).graphQL);
+    await syncXTweetChannel(
+      api,
+      1,
+      authFollows,
+      undefined,
+      undefined,
+      AUTH,
+      stubGraphQL([
+        { match: /UserByScreenName/, body: makeUserByScreenNameBody('168139512') },
+        { match: /UserTweets/, body: REAL_USER_TWEETS_JSON },
+      ]).graphQL,
+    );
     const { graphQL } = stubGraphQL([
       { match: /UserByScreenName/, body: makeUserByScreenNameBody('168139512') },
       { match: /UserTweets/, body: REAL_USER_TWEETS_JSON },
     ]);
-    await expect(syncXTweetChannel(api, 2, authFollows, undefined, undefined, AUTH, graphQL))
-      .rejects.toThrow('分页游标未前进');
-    expect((await xTweetStorage.getSyncMeta()).pages['geekbb']).toEqual({ cursor: fixtureCursor, exhausted: false });
+    await expect(
+      syncXTweetChannel(api, 2, authFollows, undefined, undefined, AUTH, graphQL),
+    ).rejects.toThrow('分页游标未前进');
+    expect((await xTweetStorage.getSyncMeta()).pages['geekbb']).toEqual({
+      cursor: fixtureCursor,
+      exhausted: false,
+    });
   });
 
   it('相同 handle 使用不同 Cookie 身份时隔离缓存：第二身份不显示第一身份的缓存记录', async () => {
     const AUTH1: XTweetAuth = { authToken: 'token_user1', ct0: 'ct0_user1' };
     const AUTH2: XTweetAuth = { authToken: 'token_user2', ct0: 'ct0_user2' };
 
-    const tweets1 = makeUserTweetsBody([
-      tweetEntry(1001, 'check this https://t.co/user1', 'Sun Sep 13 01:00:00 +0000 2026', [
-        { url: 'https://t.co/user1', expanded_url: 'https://github.com/user1/repo1', indices: [11, 34] },
-      ]),
-    ], null);
+    const tweets1 = makeUserTweetsBody(
+      [
+        tweetEntry(1001, 'check this https://t.co/user1', 'Sun Sep 13 01:00:00 +0000 2026', [
+          {
+            url: 'https://t.co/user1',
+            expanded_url: 'https://github.com/user1/repo1',
+            indices: [11, 34],
+          },
+        ]),
+      ],
+      null,
+    );
 
-    const tweets2 = makeUserTweetsBody([
-      tweetEntry(2001, 'check this https://t.co/user2', 'Sun Sep 13 02:00:00 +0000 2026', [
-        { url: 'https://t.co/user2', expanded_url: 'https://github.com/user2/repo2', indices: [11, 34] },
-      ]),
-    ], null);
+    const tweets2 = makeUserTweetsBody(
+      [
+        tweetEntry(2001, 'check this https://t.co/user2', 'Sun Sep 13 02:00:00 +0000 2026', [
+          {
+            url: 'https://t.co/user2',
+            expanded_url: 'https://github.com/user2/repo2',
+            indices: [11, 34],
+          },
+        ]),
+      ],
+      null,
+    );
 
     const api1 = makeApi(new Map([['user1/repo1', makeDetail('user1/repo1')]]));
     const { graphQL: graphQL1 } = stubGraphQL([
@@ -954,7 +1246,15 @@ describe('syncXTweetChannel（鉴权路径）', () => {
       { match: /UserTweets/, body: tweets1 },
     ]);
 
-    const result1 = await syncXTweetChannel(api1, 1, authFollows, undefined, undefined, AUTH1, graphQL1);
+    const result1 = await syncXTweetChannel(
+      api1,
+      1,
+      authFollows,
+      undefined,
+      undefined,
+      AUTH1,
+      graphQL1,
+    );
     expect(result1.repos.some((r) => r.full_name === 'user1/repo1')).toBe(true);
 
     const api2 = makeApi(new Map([['user2/repo2', makeDetail('user2/repo2')]]));
@@ -963,7 +1263,15 @@ describe('syncXTweetChannel（鉴权路径）', () => {
       { match: /UserTweets/, body: tweets2 },
     ]);
 
-    const result2 = await syncXTweetChannel(api2, 1, authFollows, undefined, undefined, AUTH2, graphQL2);
+    const result2 = await syncXTweetChannel(
+      api2,
+      1,
+      authFollows,
+      undefined,
+      undefined,
+      AUTH2,
+      graphQL2,
+    );
     expect(result2.repos.some((r) => r.full_name === 'user2/repo2')).toBe(true);
     expect(result2.repos.some((r) => r.full_name === 'user1/repo1')).toBe(false);
 
@@ -977,19 +1285,30 @@ describe('syncXTweetChannel（鉴权路径）', () => {
     const AUTH2: XTweetAuth = { authToken: 'token_user2', ct0: 'ct0_user2' };
 
     const api1 = makeApi(new Map([['obsidianmd/knap', makeDetail('obsidianmd/knap')]]));
-    await syncXTweetChannel(api1, 1, authFollows, undefined, undefined, AUTH1, stubGraphQL([
-      { match: /UserByScreenName/, body: makeUserByScreenNameBody('168139512') },
-      { match: /UserTweets/, body: REAL_USER_TWEETS_JSON },
-    ]).graphQL);
+    await syncXTweetChannel(
+      api1,
+      1,
+      authFollows,
+      undefined,
+      undefined,
+      AUTH1,
+      stubGraphQL([
+        { match: /UserByScreenName/, body: makeUserByScreenNameBody('168139512') },
+        { match: /UserTweets/, body: REAL_USER_TWEETS_JSON },
+      ]).graphQL,
+    );
 
-    const clearAllSpy = vi.spyOn(xTweetStorage, 'clearAll').mockRejectedValueOnce(new Error('clearAll failure'));
+    const clearAllSpy = vi
+      .spyOn(xTweetStorage, 'clearAll')
+      .mockRejectedValueOnce(new Error('clearAll failure'));
     const { graphQL: graphQL2, calls: calls2 } = stubGraphQL([
       { match: /UserByScreenName/, body: makeUserByScreenNameBody('168139512') },
       { match: /UserTweets/, body: REAL_USER_TWEETS_JSON },
     ]);
 
-    await expect(syncXTweetChannel(api1, 1, authFollows, undefined, undefined, AUTH2, graphQL2))
-      .rejects.toThrow('clearAll failure');
+    await expect(
+      syncXTweetChannel(api1, 1, authFollows, undefined, undefined, AUTH2, graphQL2),
+    ).rejects.toThrow('clearAll failure');
     expect(calls2.length).toBe(0);
     clearAllSpy.mockRestore();
   });

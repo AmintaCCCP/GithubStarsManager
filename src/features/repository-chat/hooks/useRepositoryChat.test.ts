@@ -46,7 +46,11 @@ vi.mock('../../../services/aiService', () => ({
   },
 }));
 
-import { classifyRepositoryChatError, repositoryChatErrorMessage, useRepositoryChat } from './useRepositoryChat';
+import {
+  classifyRepositoryChatError,
+  repositoryChatErrorMessage,
+  useRepositoryChat,
+} from './useRepositoryChat';
 import { GITHUB_TOKEN_INVALID_ERROR } from '../../../services/githubApi';
 
 const repository: Repository = {
@@ -103,7 +107,7 @@ describe('repositoryChatErrorMessage', () => {
   it('turns transient upstream failures into a safe, actionable Chinese retry message', () => {
     const message = repositoryChatErrorMessage(
       new Error('AI API error: 500 - {"error":{"message":"upstream error: do_request_failed"}}'),
-      'zh'
+      'zh',
     );
 
     expect(message).toContain('AI 服务暂时不可用');
@@ -113,7 +117,10 @@ describe('repositoryChatErrorMessage', () => {
   });
 
   it('keeps non-transient failures actionable without exposing provider details', () => {
-    const message = repositoryChatErrorMessage(new Error('provider-specific validation payload'), 'en');
+    const message = repositoryChatErrorMessage(
+      new Error('provider-specific validation payload'),
+      'en',
+    );
 
     expect(message).toBe('Answer generation failed. Check the AI configuration and retry.');
     expect(message).not.toContain('provider-specific');
@@ -128,15 +135,23 @@ describe('repositoryChatErrorMessage', () => {
     expect(classifyRepositoryChatError(github401)).toBe('github_auth');
     expect(classifyRepositoryChatError(ai401)).toBe('ai_config');
 
-    expect(repositoryChatErrorMessage(githubExpired, 'en')).toContain('GitHub token has expired or is invalid');
+    expect(repositoryChatErrorMessage(githubExpired, 'en')).toContain(
+      'GitHub token has expired or is invalid',
+    );
     expect(repositoryChatErrorMessage(github401, 'zh')).toContain('GitHub Token 已过期或无效');
-    expect(repositoryChatErrorMessage(ai401, 'en')).toBe('Answer generation failed. Check the AI configuration and retry.');
+    expect(repositoryChatErrorMessage(ai401, 'en')).toBe(
+      'Answer generation failed. Check the AI configuration and retry.',
+    );
   });
 
   it('distinguishes GitHub API rate-limit errors from AI provider rate-limit errors', () => {
     const githubRateLimit = new Error('GitHub API rate limit exceeded. Resets at 12:00:00');
-    const githubSecondaryLimit = new Error('GitHub API error: 403 You have exceeded a secondary rate limit');
-    const aiRateLimit = Object.assign(new Error('AI API error: 429 Too Many Requests'), { status: 429 });
+    const githubSecondaryLimit = new Error(
+      'GitHub API error: 403 You have exceeded a secondary rate limit',
+    );
+    const aiRateLimit = Object.assign(new Error('AI API error: 429 Too Many Requests'), {
+      status: 429,
+    });
 
     expect(classifyRepositoryChatError(githubRateLimit)).toBe('github_rate_limit');
     expect(classifyRepositoryChatError(githubSecondaryLimit)).toBe('github_rate_limit');
@@ -144,7 +159,9 @@ describe('repositoryChatErrorMessage', () => {
 
     expect(repositoryChatErrorMessage(githubRateLimit, 'en')).toContain('GitHub API rate limit');
     expect(repositoryChatErrorMessage(githubRateLimit, 'zh')).toContain('GitHub API 速率限制');
-    expect(repositoryChatErrorMessage(aiRateLimit, 'en')).toContain('AI service is temporarily unavailable');
+    expect(repositoryChatErrorMessage(aiRateLimit, 'en')).toContain(
+      'AI service is temporarily unavailable',
+    );
   });
 });
 
@@ -169,17 +186,51 @@ describe('useRepositoryChat persistence failures', () => {
     mocks.saveMessage.mockResolvedValue(undefined);
     mocks.saveToolEvent.mockResolvedValue(undefined);
     mocks.saveEvidence.mockResolvedValue(undefined);
-    mocks.runRepositoryChatTurn.mockImplementation(async (input: { onToolEvent?: (event: Record<string, unknown>) => void }) => {
-      input.onToolEvent?.({ toolName: 'read_repo_file', status: 'running', paramSummary: 'README.md', stage: 'retrieval', round: 1 });
-      input.onToolEvent?.({ toolName: 'read_repo_file', status: 'success', paramSummary: 'README.md', stage: 'retrieval', round: 1, resultSize: 1 });
-      input.onToolEvent?.({ toolName: 'read_repo_file', status: 'running', paramSummary: 'docs/usage.md', stage: 'retrieval', round: 2 });
-      input.onToolEvent?.({ toolName: 'read_repo_file', status: 'success', paramSummary: 'docs/usage.md', stage: 'retrieval', round: 2, resultSize: 1 });
-      return { content: 'Verified answer. `/README.md - 1`', evidences: [] };
-    });
+    mocks.runRepositoryChatTurn.mockImplementation(
+      async (input: { onToolEvent?: (event: Record<string, unknown>) => void }) => {
+        input.onToolEvent?.({
+          toolName: 'read_repo_file',
+          status: 'running',
+          paramSummary: 'README.md',
+          stage: 'retrieval',
+          round: 1,
+        });
+        input.onToolEvent?.({
+          toolName: 'read_repo_file',
+          status: 'success',
+          paramSummary: 'README.md',
+          stage: 'retrieval',
+          round: 1,
+          resultSize: 1,
+        });
+        input.onToolEvent?.({
+          toolName: 'read_repo_file',
+          status: 'running',
+          paramSummary: 'docs/usage.md',
+          stage: 'retrieval',
+          round: 2,
+        });
+        input.onToolEvent?.({
+          toolName: 'read_repo_file',
+          status: 'success',
+          paramSummary: 'docs/usage.md',
+          stage: 'retrieval',
+          round: 2,
+          resultSize: 1,
+        });
+        return { content: 'Verified answer. `/README.md - 1`', evidences: [] };
+      },
+    );
     const onSessionChange = vi.fn().mockResolvedValue(undefined);
     const { result } = renderHook(() => {
       const [messages, setMessages] = useState<RepositoryChatMessage[]>([]);
-      const chat = useRepositoryChat({ repository, session, messages, onMessagesChange: setMessages, onSessionChange });
+      const chat = useRepositoryChat({
+        repository,
+        session,
+        messages,
+        onMessagesChange: setMessages,
+        onSessionChange,
+      });
       return { chat, messages };
     });
 
@@ -193,8 +244,12 @@ describe('useRepositoryChat persistence failures', () => {
     expect(assistantMessage.role).toBe('assistant');
     expect(userMessage.createdAt < assistantMessage.createdAt).toBe(true);
     await waitFor(() => expect(mocks.saveToolEvent).toHaveBeenCalledTimes(4));
-    const savedEvents = mocks.saveToolEvent.mock.calls.map((call: unknown[]) => call[0] as { id: string; round?: number; status: string });
-    expect(savedEvents.filter((event) => event.status === 'success').map((event) => event.round)).toEqual([1, 2]);
+    const savedEvents = mocks.saveToolEvent.mock.calls.map(
+      (call: unknown[]) => call[0] as { id: string; round?: number; status: string },
+    );
+    expect(
+      savedEvents.filter((event) => event.status === 'success').map((event) => event.round),
+    ).toEqual([1, 2]);
     expect(new Set(savedEvents.map((event) => event.id)).size).toBe(2);
   });
 
@@ -212,30 +267,53 @@ describe('useRepositoryChat persistence failures', () => {
       retrievedAt: '2026-08-26T00:00:00.000Z',
     };
     const previousMessages: RepositoryChatMessage[] = [
-      { id: 'user-1', sessionId: session.id, role: 'user', content: 'How do I install this?', status: 'complete', evidenceIds: [], createdAt: '2026-08-26T00:00:01.000Z' },
-      { id: 'assistant-1', sessionId: session.id, role: 'assistant', content: 'Run the installer. `/README.md - 1-2`', status: 'complete', evidenceIds: [evidence.id], createdAt: '2026-08-26T00:00:02.000Z' },
+      {
+        id: 'user-1',
+        sessionId: session.id,
+        role: 'user',
+        content: 'How do I install this?',
+        status: 'complete',
+        evidenceIds: [],
+        createdAt: '2026-08-26T00:00:01.000Z',
+      },
+      {
+        id: 'assistant-1',
+        sessionId: session.id,
+        role: 'assistant',
+        content: 'Run the installer. `/README.md - 1-2`',
+        status: 'complete',
+        evidenceIds: [evidence.id],
+        createdAt: '2026-08-26T00:00:02.000Z',
+      },
     ];
     mocks.listEvidence.mockResolvedValue([evidence]);
     mocks.saveMessage.mockResolvedValue(undefined);
     mocks.saveToolEvent.mockResolvedValue(undefined);
     mocks.saveEvidence.mockResolvedValue(undefined);
-    mocks.runRepositoryChatTurn.mockResolvedValue({ content: 'Same answer. `/README.md - 1-2`', evidences: [] });
-    const { result } = renderHook(() => useRepositoryChat({
-      repository,
-      session,
-      messages: previousMessages,
-      onMessagesChange: vi.fn(),
-      onSessionChange: vi.fn().mockResolvedValue(undefined),
-    }));
+    mocks.runRepositoryChatTurn.mockResolvedValue({
+      content: 'Same answer. `/README.md - 1-2`',
+      evidences: [],
+    });
+    const { result } = renderHook(() =>
+      useRepositoryChat({
+        repository,
+        session,
+        messages: previousMessages,
+        onMessagesChange: vi.fn(),
+        onSessionChange: vi.fn().mockResolvedValue(undefined),
+      }),
+    );
 
     await act(async () => {
       await result.current.send('Can you repeat that?', previousMessages);
     });
 
     expect(mocks.listEvidence).toHaveBeenCalledWith([evidence.id]);
-    expect(mocks.runRepositoryChatTurn).toHaveBeenCalledWith(expect.objectContaining({
-      priorEvidence: [evidence],
-    }));
+    expect(mocks.runRepositoryChatTurn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        priorEvidence: [evidence],
+      }),
+    );
   });
 
   it('keeps completed activity visible while the next turn is running', async () => {
@@ -252,10 +330,18 @@ describe('useRepositoryChat persistence failures', () => {
     mocks.saveMessage.mockResolvedValue(undefined);
     mocks.saveToolEvent.mockResolvedValue(undefined);
     mocks.saveEvidence.mockResolvedValue(undefined);
-    mocks.runRepositoryChatTurn.mockImplementation(async (input: { onToolEvent?: (event: Record<string, unknown>) => void }) => {
-      input.onToolEvent?.({ toolName: 'read_repo_file', status: 'success', paramSummary: 'docs/usage.md', stage: 'retrieval', round: 1 });
-      return { content: 'Verified answer.', evidences: [] };
-    });
+    mocks.runRepositoryChatTurn.mockImplementation(
+      async (input: { onToolEvent?: (event: Record<string, unknown>) => void }) => {
+        input.onToolEvent?.({
+          toolName: 'read_repo_file',
+          status: 'success',
+          paramSummary: 'docs/usage.md',
+          stage: 'retrieval',
+          round: 1,
+        });
+        return { content: 'Verified answer.', evidences: [] };
+      },
+    );
     const { result } = renderHook(() => {
       const [messages, setMessages] = useState<RepositoryChatMessage[]>([]);
       return useRepositoryChat({
@@ -274,7 +360,10 @@ describe('useRepositoryChat persistence failures', () => {
 
     await waitFor(() => expect(result.current.toolEvents).toHaveLength(2));
     expect(result.current.toolEvents[0]?.id).toBe('previous-event');
-    expect(result.current.toolEvents[1]).toMatchObject({ paramSummary: 'docs/usage.md', status: 'success' });
+    expect(result.current.toolEvents[1]).toMatchObject({
+      paramSummary: 'docs/usage.md',
+      status: 'success',
+    });
   });
 
   it('makes newly retrieved evidence available while the answer is still streaming', async () => {
@@ -294,14 +383,17 @@ describe('useRepositoryChat persistence failures', () => {
       retrievedAt: '2026-08-26T00:00:00.000Z',
     };
     let resolveTurn!: (value: { content: string; evidences: never[] }) => void;
-    mocks.runRepositoryChatTurn.mockImplementation((input: {
-      onEvidence?: (items: typeof evidence[]) => void;
-      onAnswerChunk?: (text: string) => void;
-    }) => new Promise((resolve) => {
-      resolveTurn = resolve;
-      input.onEvidence?.([evidence]);
-      input.onAnswerChunk?.('Answer `/README.md - 1-2`');
-    }));
+    mocks.runRepositoryChatTurn.mockImplementation(
+      (input: {
+        onEvidence?: (items: (typeof evidence)[]) => void;
+        onAnswerChunk?: (text: string) => void;
+      }) =>
+        new Promise((resolve) => {
+          resolveTurn = resolve;
+          input.onEvidence?.([evidence]);
+          input.onAnswerChunk?.('Answer `/README.md - 1-2`');
+        }),
+    );
     const { result } = renderHook(() => {
       const [messages, setMessages] = useState<RepositoryChatMessage[]>([]);
       return {
@@ -324,10 +416,12 @@ describe('useRepositoryChat persistence failures', () => {
 
     await waitFor(() => expect(mocks.runRepositoryChatTurn).toHaveBeenCalled());
     await waitFor(() => expect(result.current.chat.evidenceById['evidence-live']).toBeDefined());
-    await waitFor(() => expect(result.current.messages.at(-1)).toMatchObject({
-      status: 'streaming',
-      evidenceIds: ['evidence-live'],
-    }));
+    await waitFor(() =>
+      expect(result.current.messages.at(-1)).toMatchObject({
+        status: 'streaming',
+        evidenceIds: ['evidence-live'],
+      }),
+    );
 
     await act(async () => {
       resolveTurn({ content: 'Answer `/README.md - 1-2`', evidences: [] });
@@ -362,13 +456,15 @@ describe('useRepositoryChat persistence failures', () => {
       evidences: [evidence],
     });
     const onMessagesChange = vi.fn();
-    const { result } = renderHook(() => useRepositoryChat({
-      repository,
-      session,
-      messages: emptyMessages,
-      onMessagesChange,
-      onSessionChange: vi.fn().mockResolvedValue(undefined),
-    }));
+    const { result } = renderHook(() =>
+      useRepositoryChat({
+        repository,
+        session,
+        messages: emptyMessages,
+        onMessagesChange,
+        onSessionChange: vi.fn().mockResolvedValue(undefined),
+      }),
+    );
 
     await act(async () => {
       await result.current.send('How do I use this project?');
@@ -376,10 +472,12 @@ describe('useRepositoryChat persistence failures', () => {
 
     expect(result.current.error).toBeNull();
     expect(mocks.saveEvidence).toHaveBeenCalledWith(evidence);
-    expect(mocks.saveMessage).toHaveBeenCalledWith(expect.objectContaining({
-      role: 'assistant',
-      evidenceIds: [],
-    }));
+    expect(mocks.saveMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        role: 'assistant',
+        evidenceIds: [],
+      }),
+    );
     expect(onMessagesChange).toHaveBeenLastCalledWith([
       expect.objectContaining({ role: 'user' }),
       expect.objectContaining({
@@ -405,8 +503,24 @@ describe('useRepositoryChat persistence failures', () => {
       retrievedAt: '2026-08-26T00:00:00.000Z',
     };
     const previousMessages: RepositoryChatMessage[] = [
-      { id: 'user-1', sessionId: session.id, role: 'user', content: 'How do I install this?', status: 'complete', evidenceIds: [], createdAt: '2026-08-26T00:00:01.000Z' },
-      { id: 'assistant-1', sessionId: session.id, role: 'assistant', content: 'Run the installer.', status: 'complete', evidenceIds: [priorEvidence.id], createdAt: '2026-08-26T00:00:02.000Z' },
+      {
+        id: 'user-1',
+        sessionId: session.id,
+        role: 'user',
+        content: 'How do I install this?',
+        status: 'complete',
+        evidenceIds: [],
+        createdAt: '2026-08-26T00:00:01.000Z',
+      },
+      {
+        id: 'assistant-1',
+        sessionId: session.id,
+        role: 'assistant',
+        content: 'Run the installer.',
+        status: 'complete',
+        evidenceIds: [priorEvidence.id],
+        createdAt: '2026-08-26T00:00:02.000Z',
+      },
     ];
     mocks.listEvidence.mockResolvedValue([priorEvidence]);
     mocks.saveMessage.mockResolvedValue(undefined);
@@ -415,43 +529,67 @@ describe('useRepositoryChat persistence failures', () => {
       content: 'Same answer. `/README.md - 1-2`',
       evidences: [priorEvidence],
     });
-    const { result } = renderHook(() => useRepositoryChat({
-      repository,
-      session,
-      messages: previousMessages,
-      onMessagesChange: vi.fn(),
-      onSessionChange: vi.fn().mockResolvedValue(undefined),
-    }));
+    const { result } = renderHook(() =>
+      useRepositoryChat({
+        repository,
+        session,
+        messages: previousMessages,
+        onMessagesChange: vi.fn(),
+        onSessionChange: vi.fn().mockResolvedValue(undefined),
+      }),
+    );
 
     await act(async () => {
       await result.current.send('Can you repeat that?', previousMessages);
     });
 
-    expect(mocks.saveMessage).toHaveBeenCalledWith(expect.objectContaining({
-      role: 'assistant',
-      evidenceIds: [priorEvidence.id],
-    }));
+    expect(mocks.saveMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        role: 'assistant',
+        evidenceIds: [priorEvidence.id],
+      }),
+    );
   });
 
   it('blocks a second send while prior evidence is still loading', async () => {
     let resolveEvidence!: (value: never[]) => void;
-    mocks.listEvidence.mockReturnValue(new Promise((resolve) => {
-      resolveEvidence = resolve;
-    }));
+    mocks.listEvidence.mockReturnValue(
+      new Promise((resolve) => {
+        resolveEvidence = resolve;
+      }),
+    );
     mocks.saveMessage.mockResolvedValue(undefined);
     mocks.saveEvidence.mockResolvedValue(undefined);
     mocks.runRepositoryChatTurn.mockResolvedValue({ content: 'Verified answer.', evidences: [] });
     const previousMessages: RepositoryChatMessage[] = [
-      { id: 'user-1', sessionId: session.id, role: 'user', content: 'How do I install this?', status: 'complete', evidenceIds: [], createdAt: '2026-08-26T00:00:01.000Z' },
-      { id: 'assistant-1', sessionId: session.id, role: 'assistant', content: 'Run the installer.', status: 'complete', evidenceIds: ['evidence-prior'], createdAt: '2026-08-26T00:00:02.000Z' },
+      {
+        id: 'user-1',
+        sessionId: session.id,
+        role: 'user',
+        content: 'How do I install this?',
+        status: 'complete',
+        evidenceIds: [],
+        createdAt: '2026-08-26T00:00:01.000Z',
+      },
+      {
+        id: 'assistant-1',
+        sessionId: session.id,
+        role: 'assistant',
+        content: 'Run the installer.',
+        status: 'complete',
+        evidenceIds: ['evidence-prior'],
+        createdAt: '2026-08-26T00:00:02.000Z',
+      },
     ];
-    const { result } = renderHook(() => useRepositoryChat({
-      repository,
-      session,
-      messages: emptyMessages,
-      onMessagesChange: vi.fn(),
-      onSessionChange: vi.fn().mockResolvedValue(undefined),
-    }));
+    const { result } = renderHook(() =>
+      useRepositoryChat({
+        repository,
+        session,
+        messages: emptyMessages,
+        onMessagesChange: vi.fn(),
+        onSessionChange: vi.fn().mockResolvedValue(undefined),
+      }),
+    );
 
     let firstSend!: Promise<void>;
     let secondSend!: Promise<void>;
@@ -468,7 +606,9 @@ describe('useRepositoryChat persistence failures', () => {
     });
 
     expect(mocks.runRepositoryChatTurn).toHaveBeenCalledTimes(1);
-    expect(mocks.runRepositoryChatTurn).toHaveBeenCalledWith(expect.objectContaining({ question: 'First question' }));
+    expect(mocks.runRepositoryChatTurn).toHaveBeenCalledWith(
+      expect.objectContaining({ question: 'First question' }),
+    );
   });
 
   it('does not overwrite a rename made while the answer is streaming', async () => {
@@ -476,9 +616,11 @@ describe('useRepositoryChat persistence failures', () => {
     mocks.saveToolEvent.mockResolvedValue(undefined);
     mocks.saveEvidence.mockResolvedValue(undefined);
     let resolveTurn!: (value: { content: string; evidences: never[] }) => void;
-    mocks.runRepositoryChatTurn.mockReturnValue(new Promise((resolve) => {
-      resolveTurn = resolve;
-    }));
+    mocks.runRepositoryChatTurn.mockReturnValue(
+      new Promise((resolve) => {
+        resolveTurn = resolve;
+      }),
+    );
     const onSessionChange = vi.fn().mockResolvedValue(undefined);
     const { result, rerender } = renderHook(
       ({ currentSession }: { currentSession: RepositoryChatSession }) => {
@@ -520,22 +662,27 @@ describe('useRepositoryChat persistence failures', () => {
     mocks.saveEvidence.mockResolvedValue(undefined);
     let resolveTurn!: (value: { content: string; evidences: never[] }) => void;
     let resolveTitle!: (title: string) => void;
-    mocks.runRepositoryChatTurn.mockReturnValue(new Promise((resolve) => {
-      resolveTurn = resolve;
-    }));
-    mocks.generateChatText.mockReturnValue(new Promise((resolve) => {
-      resolveTitle = resolve;
-    }));
+    mocks.runRepositoryChatTurn.mockReturnValue(
+      new Promise((resolve) => {
+        resolveTurn = resolve;
+      }),
+    );
+    mocks.generateChatText.mockReturnValue(
+      new Promise((resolve) => {
+        resolveTitle = resolve;
+      }),
+    );
     const onSessionChange = vi.fn().mockResolvedValue(undefined);
     const onMessagesChange = vi.fn();
     const { result, rerender } = renderHook(
-      ({ currentSession }: { currentSession: RepositoryChatSession }) => useRepositoryChat({
-        repository,
-        session: currentSession,
-        messages: emptyMessages,
-        onMessagesChange,
-        onSessionChange,
-      }),
+      ({ currentSession }: { currentSession: RepositoryChatSession }) =>
+        useRepositoryChat({
+          repository,
+          session: currentSession,
+          messages: emptyMessages,
+          onMessagesChange,
+          onSessionChange,
+        }),
       { initialProps: { currentSession: defaultTitleSession } },
     );
 
@@ -568,14 +715,16 @@ describe('useRepositoryChat persistence failures', () => {
       await Promise.resolve();
     });
 
-    await waitFor(() => expect(onSessionChange).toHaveBeenCalledWith(
-      expect.objectContaining({
-        title: 'Generated title',
-        modelConfigId: 'latest-config',
-        modelLabelAtTime: 'Latest model',
-      }),
-      { titleIfCurrent: 'How do I use this?' },
-    ));
+    await waitFor(() =>
+      expect(onSessionChange).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'Generated title',
+          modelConfigId: 'latest-config',
+          modelLabelAtTime: 'Latest model',
+        }),
+        { titleIfCurrent: 'How do I use this?' },
+      ),
+    );
   });
 
   it('does not overwrite a rename made after fallback title persistence starts', async () => {
@@ -584,19 +733,22 @@ describe('useRepositoryChat persistence failures', () => {
     mocks.saveEvidence.mockResolvedValue(undefined);
     mocks.runRepositoryChatTurn.mockResolvedValue({ content: 'Verified answer.', evidences: [] });
     let resolveTitle!: (title: string) => void;
-    mocks.generateChatText.mockReturnValue(new Promise((resolve) => {
-      resolveTitle = resolve;
-    }));
+    mocks.generateChatText.mockReturnValue(
+      new Promise((resolve) => {
+        resolveTitle = resolve;
+      }),
+    );
     const onSessionChange = vi.fn().mockResolvedValue(undefined);
     const onMessagesChange = vi.fn();
     const { result, rerender } = renderHook(
-      ({ currentSession }: { currentSession: RepositoryChatSession }) => useRepositoryChat({
-        repository,
-        session: currentSession,
-        messages: emptyMessages,
-        onMessagesChange,
-        onSessionChange,
-      }),
+      ({ currentSession }: { currentSession: RepositoryChatSession }) =>
+        useRepositoryChat({
+          repository,
+          session: currentSession,
+          messages: emptyMessages,
+          onMessagesChange,
+          onSessionChange,
+        }),
       { initialProps: { currentSession: defaultTitleSession } },
     );
 
@@ -624,19 +776,24 @@ describe('useRepositoryChat persistence failures', () => {
     mocks.generateChatText.mockResolvedValue('Stale generated title');
     mocks.runRepositoryChatTurn.mockResolvedValue({ content: 'Verified answer.', evidences: [] });
     let resolvePersistence!: () => void;
-    const onSessionChange = vi.fn()
-      .mockImplementationOnce(() => new Promise<void>((resolve) => {
-        resolvePersistence = resolve;
-      }))
+    const onSessionChange = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            resolvePersistence = resolve;
+          }),
+      )
       .mockResolvedValue(undefined);
     const { result, rerender } = renderHook(
-      ({ currentSession }: { currentSession: RepositoryChatSession }) => useRepositoryChat({
-        repository,
-        session: currentSession,
-        messages: emptyMessages,
-        onMessagesChange: vi.fn(),
-        onSessionChange,
-      }),
+      ({ currentSession }: { currentSession: RepositoryChatSession }) =>
+        useRepositoryChat({
+          repository,
+          session: currentSession,
+          messages: emptyMessages,
+          onMessagesChange: vi.fn(),
+          onSessionChange,
+        }),
       { initialProps: { currentSession: defaultTitleSession } },
     );
 
@@ -669,14 +826,16 @@ describe('useRepositoryChat persistence failures', () => {
   });
 
   it('loads persisted feedback and saves new ratings within the account scope', async () => {
-    mocks.listFeedback.mockResolvedValue([{
-      id: 'message-1',
-      messageId: 'message-1',
-      sessionId: session.id,
-      accountId: '42',
-      rating: 'down',
-      createdAt: '2026-08-26T00:00:00.000Z',
-    }]);
+    mocks.listFeedback.mockResolvedValue([
+      {
+        id: 'message-1',
+        messageId: 'message-1',
+        sessionId: session.id,
+        accountId: '42',
+        rating: 'down',
+        createdAt: '2026-08-26T00:00:00.000Z',
+      },
+    ]);
     const { result } = renderHook(() => {
       const [messages] = useState<RepositoryChatMessage[]>([]);
       return useRepositoryChat({
@@ -702,16 +861,20 @@ describe('useRepositoryChat persistence failures', () => {
 
   it('preserves a newly submitted rating while an earlier feedback snapshot is still loading', async () => {
     let resolveFeedback!: (items: never[]) => void;
-    mocks.listFeedback.mockReturnValue(new Promise((resolve) => {
-      resolveFeedback = resolve;
-    }));
-    const { result } = renderHook(() => useRepositoryChat({
-      repository,
-      session,
-      messages: emptyMessages,
-      onMessagesChange: vi.fn(),
-      onSessionChange: vi.fn().mockResolvedValue(undefined),
-    }));
+    mocks.listFeedback.mockReturnValue(
+      new Promise((resolve) => {
+        resolveFeedback = resolve;
+      }),
+    );
+    const { result } = renderHook(() =>
+      useRepositoryChat({
+        repository,
+        session,
+        messages: emptyMessages,
+        onMessagesChange: vi.fn(),
+        onSessionChange: vi.fn().mockResolvedValue(undefined),
+      }),
+    );
 
     await act(async () => {
       await result.current.submitFeedback('message-1', 'up');
@@ -729,17 +892,22 @@ describe('useRepositoryChat persistence failures', () => {
   it('keeps a newer successful rating when an earlier feedback write fails', async () => {
     let rejectFirst!: (error: Error) => void;
     mocks.saveFeedback
-      .mockImplementationOnce(() => new Promise((_, reject) => {
-        rejectFirst = reject;
-      }))
+      .mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            rejectFirst = reject;
+          }),
+      )
       .mockResolvedValueOnce(undefined);
-    const { result } = renderHook(() => useRepositoryChat({
-      repository,
-      session,
-      messages: emptyMessages,
-      onMessagesChange: vi.fn(),
-      onSessionChange: vi.fn().mockResolvedValue(undefined),
-    }));
+    const { result } = renderHook(() =>
+      useRepositoryChat({
+        repository,
+        session,
+        messages: emptyMessages,
+        onMessagesChange: vi.fn(),
+        onSessionChange: vi.fn().mockResolvedValue(undefined),
+      }),
+    );
     await waitFor(() => expect(mocks.listFeedback).toHaveBeenCalled());
 
     let first!: Promise<void>;
@@ -767,13 +935,15 @@ describe('useRepositoryChat persistence failures', () => {
     mocks.saveFeedback
       .mockResolvedValueOnce(undefined)
       .mockRejectedValueOnce(new Error('feedback unavailable'));
-    const { result } = renderHook(() => useRepositoryChat({
-      repository,
-      session,
-      messages: emptyMessages,
-      onMessagesChange: vi.fn(),
-      onSessionChange: vi.fn().mockResolvedValue(undefined),
-    }));
+    const { result } = renderHook(() =>
+      useRepositoryChat({
+        repository,
+        session,
+        messages: emptyMessages,
+        onMessagesChange: vi.fn(),
+        onSessionChange: vi.fn().mockResolvedValue(undefined),
+      }),
+    );
     await waitFor(() => expect(mocks.listFeedback).toHaveBeenCalled());
 
     await act(async () => {
@@ -782,27 +952,33 @@ describe('useRepositoryChat persistence failures', () => {
     });
 
     expect(result.current.feedbackById['message-1']).toBe('up');
-    expect(result.current.error).toBe('Answer generation failed. Check the AI configuration and retry.');
+    expect(result.current.error).toBe(
+      'Answer generation failed. Check the AI configuration and retry.',
+    );
   });
 
   it('always scopes reads to the active account, not a stale session marker', async () => {
     const staleSession = { ...session, accountId: 'other-account', accountLogin: 'other-user' };
-    renderHook(() => useRepositoryChat({
-      repository,
-      session: staleSession,
-      messages: emptyMessages,
-      onMessagesChange: vi.fn(),
-      onSessionChange: vi.fn().mockResolvedValue(undefined),
-    }));
-
-    await waitFor(() => expect(mocks.listToolEvents).toHaveBeenCalledWith(
-      staleSession.id,
-      { accountId: '42', accountLogin: 'test-user' },
-    ));
-    expect(mocks.listFeedback).toHaveBeenCalledWith(
-      staleSession.id,
-      { accountId: '42', accountLogin: 'test-user' },
+    renderHook(() =>
+      useRepositoryChat({
+        repository,
+        session: staleSession,
+        messages: emptyMessages,
+        onMessagesChange: vi.fn(),
+        onSessionChange: vi.fn().mockResolvedValue(undefined),
+      }),
     );
+
+    await waitFor(() =>
+      expect(mocks.listToolEvents).toHaveBeenCalledWith(staleSession.id, {
+        accountId: '42',
+        accountLogin: 'test-user',
+      }),
+    );
+    expect(mocks.listFeedback).toHaveBeenCalledWith(staleSession.id, {
+      accountId: '42',
+      accountLogin: 'test-user',
+    });
   });
 
   it('settles the transcript and sending state when initial message persistence fails', async () => {
@@ -825,11 +1001,19 @@ describe('useRepositoryChat persistence failures', () => {
     });
 
     await waitFor(() => expect(result.current.chat.isSending).toBe(false));
-    expect(result.current.messages).toEqual(expect.arrayContaining([
-      expect.objectContaining({ role: 'user', status: 'complete' }),
-      expect.objectContaining({ role: 'assistant', status: 'error', content: 'Answer generation failed. Please retry.' }),
-    ]));
-    expect(result.current.chat.error).toBe('Answer generation failed. Check the AI configuration and retry.');
+    expect(result.current.messages).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ role: 'user', status: 'complete' }),
+        expect.objectContaining({
+          role: 'assistant',
+          status: 'error',
+          content: 'Answer generation failed. Please retry.',
+        }),
+      ]),
+    );
+    expect(result.current.chat.error).toBe(
+      'Answer generation failed. Check the AI configuration and retry.',
+    );
     expect(mocks.runRepositoryChatTurn).not.toHaveBeenCalled();
     expect(mocks.saveMessage).toHaveBeenCalledTimes(3);
   });
@@ -856,19 +1040,23 @@ describe('useRepositoryChat persistence failures', () => {
         createdAt: '2026-08-26T00:00:02.000Z',
       },
     ];
-    const { result } = renderHook(() => useRepositoryChat({
-      repository,
-      session,
-      messages,
-      onMessagesChange: vi.fn(),
-      onSessionChange: vi.fn().mockResolvedValue(undefined),
-    }));
+    const { result } = renderHook(() =>
+      useRepositoryChat({
+        repository,
+        session,
+        messages,
+        onMessagesChange: vi.fn(),
+        onSessionChange: vi.fn().mockResolvedValue(undefined),
+      }),
+    );
 
     await act(async () => {
       await result.current.retry();
     });
 
-    expect(result.current.error).toBe('Answer generation failed. Check the AI configuration and retry.');
+    expect(result.current.error).toBe(
+      'Answer generation failed. Check the AI configuration and retry.',
+    );
     expect(mocks.runRepositoryChatTurn).not.toHaveBeenCalled();
   });
 
@@ -876,25 +1064,27 @@ describe('useRepositoryChat persistence failures', () => {
     mocks.saveMessage.mockResolvedValue(undefined);
     mocks.saveEvidence.mockResolvedValue(undefined);
     let capturedSignal: AbortSignal | undefined;
-    mocks.runRepositoryChatTurn.mockImplementation((input: {
-      signal?: AbortSignal;
-      onAnswerChunk?: (text: string) => void;
-    }) => new Promise((_resolve, reject) => {
-      capturedSignal = input.signal;
-      input.onAnswerChunk?.('## Partial Markdown\n\n```ts\nconst x = 1;');
-      input.signal?.addEventListener('abort', () => {
-        reject(new DOMException('Aborted', 'AbortError'));
-      });
-    }));
+    mocks.runRepositoryChatTurn.mockImplementation(
+      (input: { signal?: AbortSignal; onAnswerChunk?: (text: string) => void }) =>
+        new Promise((_resolve, reject) => {
+          capturedSignal = input.signal;
+          input.onAnswerChunk?.('## Partial Markdown\n\n```ts\nconst x = 1;');
+          input.signal?.addEventListener('abort', () => {
+            reject(new DOMException('Aborted', 'AbortError'));
+          });
+        }),
+    );
 
     const onMessagesChange = vi.fn();
-    const { result, unmount } = renderHook(() => useRepositoryChat({
-      repository,
-      session,
-      messages: emptyMessages,
-      onMessagesChange,
-      onSessionChange: vi.fn().mockResolvedValue(undefined),
-    }));
+    const { result, unmount } = renderHook(() =>
+      useRepositoryChat({
+        repository,
+        session,
+        messages: emptyMessages,
+        onMessagesChange,
+        onSessionChange: vi.fn().mockResolvedValue(undefined),
+      }),
+    );
 
     let sending!: Promise<void>;
     await act(async () => {
@@ -910,11 +1100,13 @@ describe('useRepositoryChat persistence failures', () => {
     await sending;
 
     expect(onMessagesChange).toHaveBeenCalledTimes(callCountBeforeUnmount);
-    expect(mocks.saveMessage).toHaveBeenLastCalledWith(expect.objectContaining({
-      role: 'assistant',
-      status: 'aborted',
-      content: '## Partial Markdown\n\n```ts\nconst x = 1;',
-    }));
+    expect(mocks.saveMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        role: 'assistant',
+        status: 'aborted',
+        content: '## Partial Markdown\n\n```ts\nconst x = 1;',
+      }),
+    );
   });
 
   it('sets errorKind to github_auth when a turn fails with GITHUB_TOKEN_INVALID_ERROR', async () => {
@@ -922,13 +1114,15 @@ describe('useRepositoryChat persistence failures', () => {
     mocks.saveEvidence.mockResolvedValue(undefined);
     mocks.runRepositoryChatTurn.mockRejectedValue(new Error(GITHUB_TOKEN_INVALID_ERROR));
 
-    const { result } = renderHook(() => useRepositoryChat({
-      repository,
-      session,
-      messages: emptyMessages,
-      onMessagesChange: vi.fn(),
-      onSessionChange: vi.fn().mockResolvedValue(undefined),
-    }));
+    const { result } = renderHook(() =>
+      useRepositoryChat({
+        repository,
+        session,
+        messages: emptyMessages,
+        onMessagesChange: vi.fn(),
+        onSessionChange: vi.fn().mockResolvedValue(undefined),
+      }),
+    );
 
     await act(async () => {
       await result.current.send('Explain the architecture');
@@ -944,13 +1138,14 @@ describe('useRepositoryChat persistence failures', () => {
     mocks.runRepositoryChatTurn.mockRejectedValue(new Error(GITHUB_TOKEN_INVALID_ERROR));
 
     const { result, rerender } = renderHook(
-      ({ currentSession }: { currentSession: RepositoryChatSession }) => useRepositoryChat({
-        repository,
-        session: currentSession,
-        messages: emptyMessages,
-        onMessagesChange: vi.fn(),
-        onSessionChange: vi.fn().mockResolvedValue(undefined),
-      }),
+      ({ currentSession }: { currentSession: RepositoryChatSession }) =>
+        useRepositoryChat({
+          repository,
+          session: currentSession,
+          messages: emptyMessages,
+          onMessagesChange: vi.fn(),
+          onSessionChange: vi.fn().mockResolvedValue(undefined),
+        }),
       { initialProps: { currentSession: session } },
     );
 
@@ -969,9 +1164,11 @@ describe('useRepositoryChat persistence failures', () => {
 
   it('does not update messages or start a new turn if unmounted while retry delete is pending', async () => {
     let resolveDelete!: () => void;
-    mocks.permanentlyDeleteMessages.mockReturnValue(new Promise<void>((resolve) => {
-      resolveDelete = resolve;
-    }));
+    mocks.permanentlyDeleteMessages.mockReturnValue(
+      new Promise<void>((resolve) => {
+        resolveDelete = resolve;
+      }),
+    );
     const onMessagesChange = vi.fn();
     const messages: RepositoryChatMessage[] = [
       {
@@ -993,20 +1190,25 @@ describe('useRepositoryChat persistence failures', () => {
         createdAt: '2026-08-26T00:00:02.000Z',
       },
     ];
-    const { result, unmount } = renderHook(() => useRepositoryChat({
-      repository,
-      session,
-      messages,
-      onMessagesChange,
-      onSessionChange: vi.fn().mockResolvedValue(undefined),
-    }));
+    const { result, unmount } = renderHook(() =>
+      useRepositoryChat({
+        repository,
+        session,
+        messages,
+        onMessagesChange,
+        onSessionChange: vi.fn().mockResolvedValue(undefined),
+      }),
+    );
 
     let retrying!: Promise<void>;
     await act(async () => {
       retrying = result.current.retry();
       await Promise.resolve();
     });
-    expect(mocks.permanentlyDeleteMessages).toHaveBeenCalledWith(['failed-user', 'failed-assistant']);
+    expect(mocks.permanentlyDeleteMessages).toHaveBeenCalledWith([
+      'failed-user',
+      'failed-assistant',
+    ]);
 
     unmount();
     resolveDelete();
@@ -1018,9 +1220,11 @@ describe('useRepositoryChat persistence failures', () => {
 
   it('returns false and skips send if unmounted while editAndResend delete is pending', async () => {
     let resolveDelete!: () => void;
-    mocks.deleteMessagesAfter.mockReturnValue(new Promise<void>((resolve) => {
-      resolveDelete = resolve;
-    }));
+    mocks.deleteMessagesAfter.mockReturnValue(
+      new Promise<void>((resolve) => {
+        resolveDelete = resolve;
+      }),
+    );
     const onMessagesChange = vi.fn();
     const messages: RepositoryChatMessage[] = [
       {
@@ -1042,13 +1246,15 @@ describe('useRepositoryChat persistence failures', () => {
         createdAt: '2026-08-26T00:00:02.000Z',
       },
     ];
-    const { result, unmount } = renderHook(() => useRepositoryChat({
-      repository,
-      session,
-      messages,
-      onMessagesChange,
-      onSessionChange: vi.fn().mockResolvedValue(undefined),
-    }));
+    const { result, unmount } = renderHook(() =>
+      useRepositoryChat({
+        repository,
+        session,
+        messages,
+        onMessagesChange,
+        onSessionChange: vi.fn().mockResolvedValue(undefined),
+      }),
+    );
 
     let editing!: Promise<boolean>;
     await act(async () => {

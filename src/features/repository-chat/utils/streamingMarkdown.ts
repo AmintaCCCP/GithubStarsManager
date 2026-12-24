@@ -42,7 +42,11 @@ export const remendStreamingMarkdown = (
   const lines = content.split('\n').map((line) => {
     if (fence) {
       const close = FENCE_RE.exec(line)?.[1];
-      if (close?.[0] === fence.char && close.length >= fence.length && new RegExp(`^\\s{0,3}\\${fence.char}{${fence.length},}\\s*$`).test(line)) {
+      if (
+        close?.[0] === fence.char &&
+        close.length >= fence.length &&
+        new RegExp(`^\\s{0,3}\\${fence.char}{${fence.length},}\\s*$`).test(line)
+      ) {
         fence = null;
       }
       return line;

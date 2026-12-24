@@ -5,14 +5,40 @@
 
 // Sensitive field names that trigger masking
 const SENSITIVE_FIELD_NAMES = new Set([
-  'apiKey', 'api_key', 'api_key_encrypted', 'password', 'password_encrypted',
-  'secret', 'token', 'githubToken', 'accessToken', 'authorization',
-  'x-api-key', 'credentials', 'passwd', 'pwd', 'backendApiSecret',
-  'mcp_token', 'mcpToken', 'authToken', 'auth_token', 'ct0',
+  'apiKey',
+  'api_key',
+  'api_key_encrypted',
+  'password',
+  'password_encrypted',
+  'secret',
+  'token',
+  'githubToken',
+  'accessToken',
+  'authorization',
+  'x-api-key',
+  'credentials',
+  'passwd',
+  'pwd',
+  'backendApiSecret',
+  'mcp_token',
+  'mcpToken',
+  'authToken',
+  'auth_token',
+  'ct0',
 ]);
 
 // URL query param keys to redact
-const SENSITIVE_URL_PARAMS = ['key', 'api_key', 'apikey', 'token', 'access_token', 'secret', 'client_secret', 'password', 'auth'];
+const SENSITIVE_URL_PARAMS = [
+  'key',
+  'api_key',
+  'apikey',
+  'token',
+  'access_token',
+  'secret',
+  'client_secret',
+  'password',
+  'auth',
+];
 
 // Patterns for token/key detection
 const GITHUB_TOKEN_RE = /^ghp_[a-zA-Z0-9]{36}$/;
@@ -151,7 +177,10 @@ function sanitizeString(value: string): string {
   return value;
 }
 
-function sanitizeObject(obj: Record<string, unknown>, seen: WeakSet<object>): Record<string, unknown> {
+function sanitizeObject(
+  obj: Record<string, unknown>,
+  seen: WeakSet<object>,
+): Record<string, unknown> {
   const result: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(obj)) {
     const lowerKey = key.toLowerCase();
@@ -173,7 +202,11 @@ function sanitizeObject(obj: Record<string, unknown>, seen: WeakSet<object>): Re
     }
 
     // Header objects: mask Authorization values
-    if (typeof value === 'object' && value !== null && (lowerKey === 'headers' || lowerKey === 'header')) {
+    if (
+      typeof value === 'object' &&
+      value !== null &&
+      (lowerKey === 'headers' || lowerKey === 'header')
+    ) {
       result[key] = sanitizeHeaders(value as Record<string, unknown>, seen);
       continue;
     }
@@ -184,7 +217,10 @@ function sanitizeObject(obj: Record<string, unknown>, seen: WeakSet<object>): Re
   return result;
 }
 
-function sanitizeHeaders(headers: Record<string, unknown>, seen: WeakSet<object>): Record<string, unknown> {
+function sanitizeHeaders(
+  headers: Record<string, unknown>,
+  seen: WeakSet<object>,
+): Record<string, unknown> {
   const result: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(headers)) {
     const lowerKey = key.toLowerCase();
@@ -232,8 +268,8 @@ const MAX_NAME_LENGTH = 120;
  * strings and can carry embedded credentials just like messages.
  */
 export function sanitizeError(err: unknown): { message: string; stack?: string; name?: string } {
-  const isErrorLike = err instanceof Error
-    || (typeof DOMException !== 'undefined' && err instanceof DOMException);
+  const isErrorLike =
+    err instanceof Error || (typeof DOMException !== 'undefined' && err instanceof DOMException);
   if (!isErrorLike) {
     return { message: redactInline(sanitizeString(String(err))) };
   }

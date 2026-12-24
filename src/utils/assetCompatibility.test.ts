@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { DeviceTarget, InstallablePlatform } from '../types/installableAsset';
-import { evaluateCurrentSystem, type AssetLinkInput, type RepositoryHints } from './assetCompatibility';
+import {
+  evaluateCurrentSystem,
+  type AssetLinkInput,
+  type RepositoryHints,
+} from './assetCompatibility';
 import { RELEASE_ASSET_CORPUS } from './__fixtures__/releaseAssetCorpus';
 
 const device = (
@@ -36,31 +40,59 @@ const orderedNames = (
   hints?: RepositoryHints,
 ): string[] => {
   const links = linksFrom(key);
-  return evaluateCurrentSystem(links, target, hints).orderedIndexes.map((index) => links[index].name);
+  return evaluateCurrentSystem(links, target, hints).orderedIndexes.map(
+    (index) => links[index].name,
+  );
 };
 
 describe('evaluateCurrentSystem — real release corpus', () => {
   it.each([
     ['macos arm64', device('macos', 'arm64'), ['alist-darwin-arm64.tar.gz']],
     ['macOS x64', device('macos', 'x64'), ['alist-darwin-amd64.tar.gz']],
-    ['macOS unknown arch', device('macos'), ['alist-darwin-arm64.tar.gz', 'alist-darwin-amd64.tar.gz']],
-    ['Windows x64', device('windows', 'x64'), ['alist-windows-amd64.zip', 'alist-windows-amd64-upx.zip']],
+    [
+      'macOS unknown arch',
+      device('macos'),
+      ['alist-darwin-arm64.tar.gz', 'alist-darwin-amd64.tar.gz'],
+    ],
+    [
+      'Windows x64',
+      device('windows', 'x64'),
+      ['alist-windows-amd64.zip', 'alist-windows-amd64-upx.zip'],
+    ],
     ['Windows arm64', device('windows', 'arm64'), ['alist-windows-arm64.zip']],
-    ['Linux x64', device('linux', 'x64'), ['alist-linux-amd64.tar.gz', 'alist-linux-musl-amd64.tar.gz']],
-    ['Linux arm64', device('linux', 'arm64'), ['alist-linux-arm64.tar.gz', 'alist-linux-musl-arm64.tar.gz']],
-    ['Android unknown ABI', device('android'), [
-      'alist-android-arm64.tar.gz', 'alist-android-arm.tar.gz',
-      'alist-android-amd64.tar.gz', 'alist-android-386.tar.gz',
-    ]],
+    [
+      'Linux x64',
+      device('linux', 'x64'),
+      ['alist-linux-amd64.tar.gz', 'alist-linux-musl-amd64.tar.gz'],
+    ],
+    [
+      'Linux arm64',
+      device('linux', 'arm64'),
+      ['alist-linux-arm64.tar.gz', 'alist-linux-musl-arm64.tar.gz'],
+    ],
+    [
+      'Android unknown ABI',
+      device('android'),
+      [
+        'alist-android-arm64.tar.gz',
+        'alist-android-arm.tar.gz',
+        'alist-android-amd64.tar.gz',
+        'alist-android-386.tar.gz',
+      ],
+    ],
   ])('alist: %s', (_label, target, expected) => {
     expect(orderedNames('alist', target)).toEqual(expected);
   });
 
   it('neovim parses win64 and excludes zsync metadata', () => {
-    expect(orderedNames('neovim', device('windows', 'x64')))
-      .toEqual(['nvim-win64.msi', 'nvim-win64.zip']);
-    expect(orderedNames('neovim', device('linux', 'x64')))
-      .toEqual(['nvim-linux-x86_64.appimage', 'nvim-linux-x86_64.tar.gz']);
+    expect(orderedNames('neovim', device('windows', 'x64'))).toEqual([
+      'nvim-win64.msi',
+      'nvim-win64.zip',
+    ]);
+    expect(orderedNames('neovim', device('linux', 'x64'))).toEqual([
+      'nvim-linux-x86_64.appimage',
+      'nvim-linux-x86_64.tar.gz',
+    ]);
   });
 
   it('ripgrep prefers msvc and deb while excluding unsupported architectures', () => {
@@ -81,26 +113,40 @@ describe('evaluateCurrentSystem — real release corpus', () => {
   it('jq recognises extensionless binaries and excludes source archives', () => {
     expect(orderedNames('jq', device('macos', 'arm64'))).toEqual(['jq-macos-arm64']);
     expect(orderedNames('jq', device('linux', 'x64'))).toEqual(['jq-linux-amd64', 'jq-linux64']);
-    expect(orderedNames('jq', device('windows', 'x64')))
-      .toEqual(['jq-windows-amd64.exe', 'jq-win64.exe']);
+    expect(orderedNames('jq', device('windows', 'x64'))).toEqual([
+      'jq-windows-amd64.exe',
+      'jq-win64.exe',
+    ]);
   });
 
   it('yt-dlp suppresses unlabelled release-wide and source artifacts', () => {
-    expect(orderedNames('ytDlp', device('macos', 'arm64'))).toEqual(['yt-dlp_macos', 'yt-dlp_macos.zip']);
-    expect(orderedNames('ytDlp', device('windows', 'x64'))).toEqual(['yt-dlp.exe', 'yt-dlp_win.zip']);
+    expect(orderedNames('ytDlp', device('macos', 'arm64'))).toEqual([
+      'yt-dlp_macos',
+      'yt-dlp_macos.zip',
+    ]);
+    expect(orderedNames('ytDlp', device('windows', 'x64'))).toEqual([
+      'yt-dlp.exe',
+      'yt-dlp_win.zip',
+    ]);
     expect(orderedNames('ytDlp', device('linux', 'x64'))).toEqual([
-      'yt-dlp_linux', 'yt-dlp_linux.zip', 'yt-dlp_musllinux', 'yt-dlp_musllinux.zip',
+      'yt-dlp_linux',
+      'yt-dlp_linux.zip',
+      'yt-dlp_musllinux',
+      'yt-dlp_musllinux.zip',
     ]);
     expect(orderedNames('ytDlp', device('linux', 'arm64'))).toEqual([
-      'yt-dlp_linux_aarch64', 'yt-dlp_linux_aarch64.zip',
-      'yt-dlp_musllinux_aarch64', 'yt-dlp_musllinux_aarch64.zip',
+      'yt-dlp_linux_aarch64',
+      'yt-dlp_linux_aarch64.zip',
+      'yt-dlp_musllinux_aarch64',
+      'yt-dlp_musllinux_aarch64.zip',
     ]);
   });
 
   it('obsidian uses sibling-platform and sibling-architecture evidence', () => {
     expect(orderedNames('obsidian', device('macos', 'arm64'))).toEqual(['Obsidian-1.14.5.dmg']);
     expect(orderedNames('obsidian', device('linux', 'x64'))).toEqual([
-      'Obsidian-1.14.5.AppImage', 'obsidian_1.14.5_amd64.deb',
+      'Obsidian-1.14.5.AppImage',
+      'obsidian_1.14.5_amd64.deb',
     ]);
     expect(orderedNames('obsidian', device('linux', 'arm64'))).toEqual([
       'Obsidian-1.14.5-arm64.AppImage',
@@ -125,7 +171,8 @@ describe('evaluateCurrentSystem — real release corpus', () => {
 
   it('localsend parses arm-64 and x86-64 without confusing them', () => {
     expect(orderedNames('localsend', device('macos', 'arm64'))).toEqual([
-      'LocalSend-1.18.2.dmg', 'LocalSend-CLI-1.18.2-macos-arm-64.tar.gz',
+      'LocalSend-1.18.2.dmg',
+      'LocalSend-CLI-1.18.2-macos-arm-64.tar.gz',
     ]);
     expect(orderedNames('localsend', device('windows', 'x64'))).toEqual([
       'LocalSend-1.18.2-windows-x86-64.exe',
@@ -160,11 +207,7 @@ describe('evaluateCurrentSystem — real release corpus', () => {
 });
 
 describe('evaluateCurrentSystem — synthetic edge cases', () => {
-  const evaluate = (
-    names: string[],
-    target: DeviceTarget,
-    hints?: RepositoryHints,
-  ) => {
+  const evaluate = (names: string[], target: DeviceTarget, hints?: RepositoryHints) => {
     const links = linksFromNames(names);
     return evaluateCurrentSystem(links, target, hints);
   };
@@ -178,22 +221,44 @@ describe('evaluateCurrentSystem — synthetic edge cases', () => {
 
   it('does not use a weak Swift language signal as a platform verdict', () => {
     const hints = { repository: { topics: [], description: null, language: 'Swift' } };
-    expect(evaluate(['MyTool.zip'], device('windows', 'x64'), hints).badges.get(0)).toBe('unverified');
+    expect(evaluate(['MyTool.zip'], device('windows', 'x64'), hints).badges.get(0)).toBe(
+      'unverified',
+    );
   });
 
   it('excludes screenshots even when their names mention macOS', () => {
-    const evaluation = evaluate([
-      'MyApp-1.0.dmg', 'screenshot-macos.png', 'demo.gif', 'preview.webp', 'MyApp-1.0-mac-preview.mp4',
-    ], device('macos', 'arm64'));
+    const evaluation = evaluate(
+      [
+        'MyApp-1.0.dmg',
+        'screenshot-macos.png',
+        'demo.gif',
+        'preview.webp',
+        'MyApp-1.0-mac-preview.mp4',
+      ],
+      device('macos', 'arm64'),
+    );
     expect(evaluation.orderedIndexes.map((index) => index)).toEqual([0]);
   });
 
   it('handles Electron metadata, universal Mac fallbacks and missing architectures', () => {
-    expect(evaluate([
-      'App-1.0.0-arm64.dmg', 'App-1.0.0.dmg', 'App-1.0.0-arm64-mac.zip', 'App-1.0.0-mac.zip',
-      'App Setup 1.0.0.exe', 'App-1.0.0.AppImage', 'latest.yml', 'latest-mac.yml', 'latest-linux.yml',
-      'App Setup 1.0.0.exe.blockmap', 'App-1.0.0-mac.zip.blockmap',
-    ], device('macos', 'arm64')).orderedIndexes.map((index) => index)).toEqual([0, 2]);
+    expect(
+      evaluate(
+        [
+          'App-1.0.0-arm64.dmg',
+          'App-1.0.0.dmg',
+          'App-1.0.0-arm64-mac.zip',
+          'App-1.0.0-mac.zip',
+          'App Setup 1.0.0.exe',
+          'App-1.0.0.AppImage',
+          'latest.yml',
+          'latest-mac.yml',
+          'latest-linux.yml',
+          'App Setup 1.0.0.exe.blockmap',
+          'App-1.0.0-mac.zip.blockmap',
+        ],
+        device('macos', 'arm64'),
+      ).orderedIndexes.map((index) => index),
+    ).toEqual([0, 2]);
 
     const x64Only = evaluate(
       ['App-1.0-macos-x64.dmg', 'App-1.0-windows-x64.exe'],
@@ -204,10 +269,12 @@ describe('evaluateCurrentSystem — synthetic edge cases', () => {
   });
 
   it('does not mistake version 1.386.0 for x86', () => {
-    expect(evaluate(
-      ['tool-1.386.0-linux-amd64.tar.gz', 'tool-1.386.0-darwin-arm64.tar.gz'],
-      device('linux', 'x64'),
-    ).orderedIndexes).toEqual([0]);
+    expect(
+      evaluate(
+        ['tool-1.386.0-linux-amd64.tar.gz', 'tool-1.386.0-darwin-arm64.tar.gz'],
+        device('linux', 'x64'),
+      ).orderedIndexes,
+    ).toEqual([0]);
   });
 
   it('lets Android win over Linux inside a Rust triple', () => {
@@ -216,22 +283,28 @@ describe('evaluateCurrentSystem — synthetic edge cases', () => {
       device('android', 'arm64'),
     );
     expect(android.orderedIndexes).toEqual([0]);
-    expect(evaluate(
-      ['tool-aarch64-linux-android.tar.gz', 'tool-x86_64-unknown-linux-gnu.tar.gz'],
-      device('linux', 'x64'),
-    ).orderedIndexes).toEqual([1]);
+    expect(
+      evaluate(
+        ['tool-aarch64-linux-android.tar.gz', 'tool-x86_64-unknown-linux-gnu.tar.gz'],
+        device('linux', 'x64'),
+      ).orderedIndexes,
+    ).toEqual([1]);
   });
 
   it('keeps Linux builds of Android-named products visible on Linux', () => {
-    expect(evaluate(['android-studio-2024.1-linux.tar.gz'], device('linux', 'x64')).orderedIndexes)
-      .toEqual([0]);
-    expect(evaluate(['android-studio-2024.1-linux.deb'], device('linux', 'x64')).orderedIndexes)
-      .toEqual([0]);
-    expect(evaluate(['android-studio-2024.1-linux.deb'], device('android', 'arm64')).matchesRelease)
-      .toBe(false);
+    expect(
+      evaluate(['android-studio-2024.1-linux.tar.gz'], device('linux', 'x64')).orderedIndexes,
+    ).toEqual([0]);
+    expect(
+      evaluate(['android-studio-2024.1-linux.deb'], device('linux', 'x64')).orderedIndexes,
+    ).toEqual([0]);
+    expect(
+      evaluate(['android-studio-2024.1-linux.deb'], device('android', 'arm64')).matchesRelease,
+    ).toBe(false);
     // A name that keeps going after the android token is not a triple either.
-    expect(evaluate(['tool-linux-android-sdk.tar.gz'], device('linux', 'x64')).orderedIndexes)
-      .toEqual([0]);
+    expect(
+      evaluate(['tool-linux-android-sdk.tar.gz'], device('linux', 'x64')).orderedIndexes,
+    ).toEqual([0]);
   });
 
   it('keeps a pure-Java jar as unverified but excludes source jars', () => {
@@ -275,10 +348,7 @@ describe('evaluateCurrentSystem — synthetic edge cases', () => {
       architecture: 'x64',
     });
 
-    const siblingPlatform = evaluate(
-      ['Tool-M1.zip', 'Tool.dmg'],
-      device('macos', 'arm64'),
-    );
+    const siblingPlatform = evaluate(['Tool-M1.zip', 'Tool.dmg'], device('macos', 'arm64'));
     expect(siblingPlatform.verdicts.get(0)).toMatchObject({
       kind: 'compatible',
       platform: 'macos',
@@ -287,27 +357,29 @@ describe('evaluateCurrentSystem — synthetic edge cases', () => {
   });
 
   it('keeps the emulated badge when a native sibling hides it from the default list', () => {
-    const evaluation = evaluate(
-      ['App-arm64.dmg', 'App-x64.dmg'],
-      device('macos', 'arm64'),
-    );
+    const evaluation = evaluate(['App-arm64.dmg', 'App-x64.dmg'], device('macos', 'arm64'));
     expect(evaluation.orderedIndexes).toEqual([0]);
     expect(evaluation.badges.get(1)).toBe('emulated');
   });
 
   it('handles win32/win64 sibling architecture inference', () => {
-    expect(evaluate(['app-win32.zip', 'app-win64.zip'], device('windows', 'x64')).orderedIndexes)
-      .toEqual([1]);
-    expect(evaluate(
-      ['app-win32-x64.zip', 'app-win32-arm64.zip', 'app-darwin-arm64.zip'],
-      device('windows', 'x64'),
-    ).orderedIndexes).toEqual([0]);
+    expect(
+      evaluate(['app-win32.zip', 'app-win64.zip'], device('windows', 'x64')).orderedIndexes,
+    ).toEqual([1]);
+    expect(
+      evaluate(
+        ['app-win32-x64.zip', 'app-win32-arm64.zip', 'app-darwin-arm64.zip'],
+        device('windows', 'x64'),
+      ).orderedIndexes,
+    ).toEqual([0]);
   });
 
   it('keeps unlabelled .apk visible on Linux without disturbing Android', () => {
     expect(evaluate(['tool-1.0.apk'], device('linux', 'x64')).orderedIndexes).toEqual([0]);
-    expect(evaluate(['tool-1.0.apk'], device('android', 'arm64')).verdicts.get(0))
-      .toMatchObject({ kind: 'compatible', platform: 'android' });
+    expect(evaluate(['tool-1.0.apk'], device('android', 'arm64')).verdicts.get(0)).toMatchObject({
+      kind: 'compatible',
+      platform: 'android',
+    });
     expect(evaluate(['tool-1.0.apk'], device('windows', 'x64')).matchesRelease).toBe(false);
 
     // A Linux sibling must not turn the ambiguous .apk into a Linux asset.
@@ -318,12 +390,15 @@ describe('evaluateCurrentSystem — synthetic edge cases', () => {
   });
 
   it('does not treat 64bit as x64 when a different architecture is declared', () => {
-    expect(evaluate(['tool-linux-arm64-64bit.tar.gz'], device('linux', 'x64')).matchesRelease)
-      .toBe(false);
-    expect(evaluate(['tool-linux-arm64-64bit.tar.gz'], device('linux', 'arm64')).orderedIndexes)
-      .toEqual([0]);
-    expect(evaluate(['tool-linux-64bit.tar.gz'], device('linux', 'x64')).orderedIndexes)
-      .toEqual([0]);
+    expect(evaluate(['tool-linux-arm64-64bit.tar.gz'], device('linux', 'x64')).matchesRelease).toBe(
+      false,
+    );
+    expect(
+      evaluate(['tool-linux-arm64-64bit.tar.gz'], device('linux', 'arm64')).orderedIndexes,
+    ).toEqual([0]);
+    expect(evaluate(['tool-linux-64bit.tar.gz'], device('linux', 'x64')).orderedIndexes).toEqual([
+      0,
+    ]);
   });
 
   it('still filters architectures when only the architecture is known', () => {
@@ -333,14 +408,16 @@ describe('evaluateCurrentSystem — synthetic edge cases', () => {
       architectureSource: 'ua-ch',
       architectureSettled: true,
     };
-    expect(evaluate(['app-x64.dmg', 'app-arm64.dmg'], architectureOnly).orderedIndexes)
-      .toEqual([0]);
+    expect(evaluate(['app-x64.dmg', 'app-arm64.dmg'], architectureOnly).orderedIndexes).toEqual([
+      0,
+    ]);
   });
 
   it('only infers sibling architecture within the same product', () => {
     // `Tool-x64.zip` must not decide the architecture of an unrelated `Other.zip`.
-    expect(evaluate(['Tool-x64.zip', 'Other.zip'], device('windows', 'x64')).orderedIndexes)
-      .toEqual([0, 1]);
+    expect(
+      evaluate(['Tool-x64.zip', 'Other.zip'], device('windows', 'x64')).orderedIndexes,
+    ).toEqual([0, 1]);
   });
 
   it('uses the URL basename for body links', () => {
@@ -351,7 +428,10 @@ describe('evaluateCurrentSystem — synthetic edge cases', () => {
     };
     const evaluation = evaluateCurrentSystem([link], device('macos', 'arm64'));
     expect(evaluation.orderedIndexes).toEqual([0]);
-    expect(evaluation.verdicts.get(0)).toMatchObject({ kind: 'compatible', architecture: 'universal' });
+    expect(evaluation.verdicts.get(0)).toMatchObject({
+      kind: 'compatible',
+      architecture: 'universal',
+    });
   });
 
   it('does not let an unlabelled zip leak into a multi-platform release', () => {
@@ -363,10 +443,7 @@ describe('evaluateCurrentSystem — synthetic edge cases', () => {
   });
 
   it('handles bitmask multi-platform and multi-architecture detection accurately', () => {
-    const multiPlatformZip = evaluate(
-      ['project-windows-linux-x64.zip'],
-      device('windows', 'x64'),
-    );
+    const multiPlatformZip = evaluate(['project-windows-linux-x64.zip'], device('windows', 'x64'));
     expect(multiPlatformZip.verdicts.get(0)).toMatchObject({
       kind: 'unknown',
       detail: 'filename declares multiple platforms (windows, linux)',
@@ -417,13 +494,34 @@ describe('evaluateCurrentSystem — synthetic edge cases', () => {
 
   it('parses compound and simple extensions accurately', () => {
     const macCompound = evaluate(
-      ['MyApp-arm64.app.tar.gz', 'MyApp-arm64.app.zip', 'MyApp-macos-arm64.zip', 'MyApp-macos-arm64.gz'],
+      [
+        'MyApp-arm64.app.tar.gz',
+        'MyApp-arm64.app.zip',
+        'MyApp-macos-arm64.zip',
+        'MyApp-macos-arm64.gz',
+      ],
       device('macos', 'arm64'),
     );
-    expect(macCompound.verdicts.get(0)).toMatchObject({ kind: 'compatible', packageType: 'app-archive', platform: 'macos' });
-    expect(macCompound.verdicts.get(1)).toMatchObject({ kind: 'compatible', packageType: 'app-archive', platform: 'macos' });
-    expect(macCompound.verdicts.get(2)).toMatchObject({ kind: 'compatible', packageType: 'zip', platform: 'macos' });
-    expect(macCompound.verdicts.get(3)).toMatchObject({ kind: 'compatible', packageType: 'compressed-binary', platform: 'macos' });
+    expect(macCompound.verdicts.get(0)).toMatchObject({
+      kind: 'compatible',
+      packageType: 'app-archive',
+      platform: 'macos',
+    });
+    expect(macCompound.verdicts.get(1)).toMatchObject({
+      kind: 'compatible',
+      packageType: 'app-archive',
+      platform: 'macos',
+    });
+    expect(macCompound.verdicts.get(2)).toMatchObject({
+      kind: 'compatible',
+      packageType: 'zip',
+      platform: 'macos',
+    });
+    expect(macCompound.verdicts.get(3)).toMatchObject({
+      kind: 'compatible',
+      packageType: 'compressed-binary',
+      platform: 'macos',
+    });
 
     const linuxCompound = evaluate(
       [
@@ -439,15 +537,51 @@ describe('evaluateCurrentSystem — synthetic edge cases', () => {
       ],
       device('linux', 'x64'),
     );
-    expect(linuxCompound.verdicts.get(0)).toMatchObject({ kind: 'compatible', packageType: 'pacman', platform: 'linux' });
-    expect(linuxCompound.verdicts.get(1)).toMatchObject({ kind: 'compatible', packageType: 'pacman', platform: 'linux' });
-    expect(linuxCompound.verdicts.get(2)).toMatchObject({ kind: 'compatible', packageType: 'tar', platform: 'linux' });
-    expect(linuxCompound.verdicts.get(3)).toMatchObject({ kind: 'compatible', packageType: 'tar', platform: 'linux' });
-    expect(linuxCompound.verdicts.get(4)).toMatchObject({ kind: 'compatible', packageType: 'tar', platform: 'linux' });
-    expect(linuxCompound.verdicts.get(5)).toMatchObject({ kind: 'compatible', packageType: 'tar', platform: 'linux' });
-    expect(linuxCompound.verdicts.get(6)).toMatchObject({ kind: 'compatible', packageType: 'compressed-binary', platform: 'linux' });
-    expect(linuxCompound.verdicts.get(7)).toMatchObject({ kind: 'compatible', packageType: 'compressed-binary', platform: 'linux' });
-    expect(linuxCompound.verdicts.get(8)).toMatchObject({ kind: 'compatible', packageType: 'compressed-binary', platform: 'linux' });
+    expect(linuxCompound.verdicts.get(0)).toMatchObject({
+      kind: 'compatible',
+      packageType: 'pacman',
+      platform: 'linux',
+    });
+    expect(linuxCompound.verdicts.get(1)).toMatchObject({
+      kind: 'compatible',
+      packageType: 'pacman',
+      platform: 'linux',
+    });
+    expect(linuxCompound.verdicts.get(2)).toMatchObject({
+      kind: 'compatible',
+      packageType: 'tar',
+      platform: 'linux',
+    });
+    expect(linuxCompound.verdicts.get(3)).toMatchObject({
+      kind: 'compatible',
+      packageType: 'tar',
+      platform: 'linux',
+    });
+    expect(linuxCompound.verdicts.get(4)).toMatchObject({
+      kind: 'compatible',
+      packageType: 'tar',
+      platform: 'linux',
+    });
+    expect(linuxCompound.verdicts.get(5)).toMatchObject({
+      kind: 'compatible',
+      packageType: 'tar',
+      platform: 'linux',
+    });
+    expect(linuxCompound.verdicts.get(6)).toMatchObject({
+      kind: 'compatible',
+      packageType: 'compressed-binary',
+      platform: 'linux',
+    });
+    expect(linuxCompound.verdicts.get(7)).toMatchObject({
+      kind: 'compatible',
+      packageType: 'compressed-binary',
+      platform: 'linux',
+    });
+    expect(linuxCompound.verdicts.get(8)).toMatchObject({
+      kind: 'compatible',
+      packageType: 'compressed-binary',
+      platform: 'linux',
+    });
   });
 
   it('preserves accuracy and isolated variants across bounded cache rollovers', () => {

@@ -86,15 +86,17 @@ describe('ForkTimeline 100-fork refresh benchmark', () => {
 
     const setStateSpy = vi.fn((updater: unknown) => {
       if (typeof updater === 'function') {
-        Object.assign(storeState, (updater as (state: typeof storeState) => Partial<typeof storeState>)(storeState));
+        Object.assign(
+          storeState,
+          (updater as (state: typeof storeState) => Partial<typeof storeState>)(storeState),
+        );
       } else if (updater && typeof updater === 'object') {
         Object.assign(storeState, updater);
       }
     });
 
-    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) => (
-      selector ? selector(storeState) : storeState
-    )) as unknown as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
     Object.assign(mockUseAppStore, {
       getState: vi.fn(() => storeState),
       setState: setStateSpy,
@@ -107,16 +109,24 @@ describe('ForkTimeline 100-fork refresh benchmark', () => {
     let compareCalls = 0;
 
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
-      const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
+      const url = new URL(
+        typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
+      );
       const pathname = url.pathname;
 
       if (pathname === '/user/orgs') {
-        return new Response(JSON.stringify([]), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        return new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
       }
       if (pathname === '/user/repos') {
         const page = Number(url.searchParams.get('page') || '1');
         const body = page === 1 ? forksPayload : [];
-        return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        return new Response(JSON.stringify(body), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
       }
 
       inFlight += 1;
@@ -124,7 +134,7 @@ describe('ForkTimeline 100-fork refresh benchmark', () => {
       restCallCount += 1;
       try {
         // Small async delay to simulate network latency and expose concurrency spikes
-        await new Promise(resolve => setTimeout(resolve, 2));
+        await new Promise((resolve) => setTimeout(resolve, 2));
         if (pathname.includes('/compare/')) {
           compareCalls += 1;
           return new Response(JSON.stringify({ behind_by: compareCalls % 2 }), {
@@ -134,16 +144,19 @@ describe('ForkTimeline 100-fork refresh benchmark', () => {
         }
         repoDetailCalls += 1;
         const repoName = pathname.split('/').pop() || 'fork';
-        return new Response(JSON.stringify({
-          parent: {
-            owner: { login: 'upstream' },
-            full_name: `upstream/${repoName}`,
-            html_url: `https://github.com/upstream/${repoName}`,
+        return new Response(
+          JSON.stringify({
+            parent: {
+              owner: { login: 'upstream' },
+              full_name: `upstream/${repoName}`,
+              html_url: `https://github.com/upstream/${repoName}`,
+            },
+          }),
+          {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
           },
-        }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        });
+        );
       } finally {
         inFlight -= 1;
       }
@@ -158,9 +171,12 @@ describe('ForkTimeline 100-fork refresh benchmark', () => {
     // First refresh (cold cache: no parent metadata yet)
     const firstStart = performance.now();
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-    await waitFor(() => {
-      expect(toastMock).toHaveBeenCalledTimes(1);
-    }, { timeout: 15_000 });
+    await waitFor(
+      () => {
+        expect(toastMock).toHaveBeenCalledTimes(1);
+      },
+      { timeout: 15_000 },
+    );
     const firstDurationMs = Math.round((performance.now() - firstStart) * 100) / 100;
     const firstMetrics = {
       peakInFlight,
@@ -183,9 +199,12 @@ describe('ForkTimeline 100-fork refresh benchmark', () => {
     // Repeat refresh (warm cache: parent metadata should be preserved)
     const repeatStart = performance.now();
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-    await waitFor(() => {
-      expect(toastMock).toHaveBeenCalledTimes(2);
-    }, { timeout: 15_000 });
+    await waitFor(
+      () => {
+        expect(toastMock).toHaveBeenCalledTimes(2);
+      },
+      { timeout: 15_000 },
+    );
     const repeatDurationMs = Math.round((performance.now() - repeatStart) * 100) / 100;
     const repeatMetrics = {
       peakInFlight,
@@ -196,7 +215,10 @@ describe('ForkTimeline 100-fork refresh benchmark', () => {
       durationMs: repeatDurationMs,
     };
 
-    console.info('[BENCHMARK_100_FORKS]', JSON.stringify({ first: firstMetrics, repeat: repeatMetrics }));
+    console.info(
+      '[BENCHMARK_100_FORKS]',
+      JSON.stringify({ first: firstMetrics, repeat: repeatMetrics }),
+    );
     expect(storeState.forks).toHaveLength(forkCount);
     expect(firstMetrics.peakInFlight).toBeLessThanOrEqual(5);
     expect(firstMetrics.restCallCount).toBe(forkCount * 2);

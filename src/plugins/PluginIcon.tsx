@@ -9,7 +9,9 @@ export interface PluginIconProps extends React.ComponentPropsWithoutRef<'svg'> {
 }
 
 export const PluginIcon: React.FC<PluginIconProps> = ({ pluginId, icon, className, ...props }) => {
-  const customIcon = useAppStore((state) => (pluginId ? state.pluginCustomIcons?.[pluginId] : undefined));
+  const customIcon = useAppStore((state) =>
+    pluginId ? state.pluginCustomIcons?.[pluginId] : undefined,
+  );
   const effectiveIconKey = customIcon || icon || 'plug';
   const IconComponent = getPluginIcon(effectiveIconKey);
 

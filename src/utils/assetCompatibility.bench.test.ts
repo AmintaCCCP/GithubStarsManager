@@ -14,11 +14,12 @@ describe('asset compatibility benchmark', () => {
     for (let release = 0; release < 1000; release++) {
       const links: AssetLinkInput[] = Array.from({ length: 30 }, (_, index) => ({
         index,
-        name: index % 3 === 0
-          ? `App-${release}-${index}-arm64.dmg`
-          : index % 3 === 1
-            ? `App-${release}-${index}-x64.exe`
-            : `App-${release}-${index}-x86_64.AppImage`,
+        name:
+          index % 3 === 0
+            ? `App-${release}-${index}-arm64.dmg`
+            : index % 3 === 1
+              ? `App-${release}-${index}-x64.exe`
+              : `App-${release}-${index}-x86_64.AppImage`,
         url: `https://example.com/App-${release}-${index}`,
         assetId: release * 100 + index + 1,
       }));

@@ -37,7 +37,9 @@ const EXCLUSION_LABELS: Record<NonInstallableReason, string> = {
 };
 
 function packageTypeOf(verdict: AssetVerdict): InstallablePackageType {
-  return verdict.kind === 'compatible' ? verdict.packageType as InstallablePackageType : 'raw-binary';
+  return verdict.kind === 'compatible'
+    ? (verdict.packageType as InstallablePackageType)
+    : 'raw-binary';
 }
 
 function legacyPackageType(verdict: AssetVerdict, fileName: string): InstallablePackageType {
@@ -94,7 +96,8 @@ export function detectInstallableAssets(
         platform: verdict.platform,
         architecture: verdict.architecture,
         packageType: legacyPackageType(verdict, asset.name),
-        confidence: verdict.emulated && verdict.confidence === 'high' ? 'medium' : verdict.confidence,
+        confidence:
+          verdict.emulated && verdict.confidence === 'high' ? 'medium' : verdict.confidence,
         reason: verdict.detail,
       });
       continue;
@@ -134,8 +137,10 @@ export function detectInstallableAssets(
   matches.sort((left, right) => {
     const leftIndex = links.findIndex((link) => link.assetId === left.assetId);
     const rightIndex = links.findIndex((link) => link.assetId === right.assetId);
-    return (order.get(leftIndex) ?? Number.MAX_SAFE_INTEGER)
-      - (order.get(rightIndex) ?? Number.MAX_SAFE_INTEGER);
+    return (
+      (order.get(leftIndex) ?? Number.MAX_SAFE_INTEGER) -
+      (order.get(rightIndex) ?? Number.MAX_SAFE_INTEGER)
+    );
   });
   return { matches, excluded };
 }

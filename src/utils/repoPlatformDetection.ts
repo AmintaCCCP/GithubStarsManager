@@ -36,18 +36,44 @@ const WEIGHT_PER_RELEASE = 10;
 export const PLATFORM_DISPLAY_THRESHOLD = 4;
 
 /** 展示顺序：与 platformMeta 的品牌图标一一对应，未知键排在最后。 */
-const PLATFORM_DISPLAY_ORDER = ['macos', 'windows', 'linux', 'ios', 'android', 'docker', 'web', 'cli'];
+const PLATFORM_DISPLAY_ORDER = [
+  'macos',
+  'windows',
+  'linux',
+  'ios',
+  'android',
+  'docker',
+  'web',
+  'cli',
+];
 
 const TOPIC_PLATFORM: Record<string, string[]> = {
-  macos: ['macos'], mac: ['macos'], apple: ['macos'], swift: ['macos', 'ios'], swiftui: ['macos', 'ios'],
-  ios: ['ios'], ipados: ['ios'], iphone: ['ios'],
-  watchos: ['ios'], tvos: ['ios'],
+  macos: ['macos'],
+  mac: ['macos'],
+  apple: ['macos'],
+  swift: ['macos', 'ios'],
+  swiftui: ['macos', 'ios'],
+  ios: ['ios'],
+  ipados: ['ios'],
+  iphone: ['ios'],
+  watchos: ['ios'],
+  tvos: ['ios'],
   android: ['android'],
-  windows: ['windows'], uwp: ['windows'], winui: ['windows'], dotnet: ['windows'],
-  linux: ['linux'], unix: ['linux'],
-  docker: ['docker'], container: ['docker'], containers: ['docker'], kubernetes: ['docker'],
-  web: ['web'], webapp: ['web'],
-  cli: ['cli'], terminal: ['cli'], tui: ['cli'],
+  windows: ['windows'],
+  uwp: ['windows'],
+  winui: ['windows'],
+  dotnet: ['windows'],
+  linux: ['linux'],
+  unix: ['linux'],
+  docker: ['docker'],
+  container: ['docker'],
+  containers: ['docker'],
+  kubernetes: ['docker'],
+  web: ['web'],
+  webapp: ['web'],
+  cli: ['cli'],
+  terminal: ['cli'],
+  tui: ['cli'],
   crossplatform: ['macos', 'windows', 'linux'],
 };
 
@@ -75,7 +101,7 @@ export function inferPlatformsFromReleases(
   releases: Array<Pick<Release, 'assets' | 'published_at'>>,
 ): PlatformSignal[] {
   const sorted = [...releases]
-    .filter(release => !Number.isNaN(new Date(release.published_at).getTime()))
+    .filter((release) => !Number.isNaN(new Date(release.published_at).getTime()))
     .sort((a, b) => new Date(b.published_at).getTime() - new Date(a.published_at).getTime())
     .slice(0, MAX_RELEASES);
 
@@ -89,8 +115,11 @@ export function inferPlatformsFromReleases(
     addSignals(weights, [...platforms], WEIGHT_PER_RELEASE);
   }
 
-  return [...weights.entries()]
-    .map(([platform, weight]): PlatformSignal => ({ platform, weight, source: 'release-assets' }));
+  return [...weights.entries()].map(([platform, weight]): PlatformSignal => ({
+    platform,
+    weight,
+    source: 'release-assets',
+  }));
 }
 
 /**
@@ -108,8 +137,13 @@ export function inferPlatformsFromRepositoryMetadata(
     const platforms = TOPIC_PLATFORM[topic.toLowerCase().replace(/[^a-z0-9]/g, '')];
     if (platforms) addSignals(topicWeights, platforms, 4);
   }
-  signals.push(...[...topicWeights.entries()]
-    .map(([platform, weight]): PlatformSignal => ({ platform, weight, source: 'topics' })));
+  signals.push(
+    ...[...topicWeights.entries()].map(([platform, weight]): PlatformSignal => ({
+      platform,
+      weight,
+      source: 'topics',
+    })),
+  );
 
   const description = (repository.description ?? '').toLowerCase();
   if (description) {
@@ -121,8 +155,13 @@ export function inferPlatformsFromRepositoryMetadata(
         break; // 描述命中一次即可，多次重复不叠加
       }
     }
-    signals.push(...[...descriptionWeights.entries()]
-      .map(([platform, weight]): PlatformSignal => ({ platform, weight, source: 'description' })));
+    signals.push(
+      ...[...descriptionWeights.entries()].map(([platform, weight]): PlatformSignal => ({
+        platform,
+        weight,
+        source: 'description',
+      })),
+    );
   }
 
   const language = repository.language?.toLowerCase();

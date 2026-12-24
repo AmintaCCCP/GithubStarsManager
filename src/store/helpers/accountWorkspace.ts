@@ -60,13 +60,12 @@ export interface AccountWorkspaceSource {
   syncMode: SyncMode;
 }
 
-const numberSetToArray = (value: Set<number> | unknown): number[] => (
+const numberSetToArray = (value: Set<number> | unknown): number[] =>
   value instanceof Set
     ? Array.from(value)
     : Array.isArray(value)
       ? value.filter((item): item is number => typeof item === 'number')
-      : []
-);
+      : [];
 
 export const shouldPreserveExisting = <T>(
   incoming: T[] | undefined,
@@ -74,7 +73,9 @@ export const shouldPreserveExisting = <T>(
   allowEmpty = false,
 ): boolean => incoming !== undefined && incoming.length === 0 && existing.length > 0 && !allowEmpty;
 
-export const accountIdKey = (user: Pick<GitHubUser, 'id'> | number | null | undefined): string | null => {
+export const accountIdKey = (
+  user: Pick<GitHubUser, 'id'> | number | null | undefined,
+): string | null => {
   const id = typeof user === 'number' ? user : user?.id;
   return typeof id === 'number' && Number.isFinite(id) ? String(id) : null;
 };
@@ -96,55 +97,67 @@ export const normalizeAccountWorkspaces = (value: unknown): Record<string, Accou
   const empty = emptyAccountWorkspace();
   return Object.fromEntries(
     Object.entries(value as Record<string, unknown>).flatMap(([key, workspace]) => {
-      if (!key || !workspace || typeof workspace !== 'object' || Array.isArray(workspace)) return [];
+      if (!key || !workspace || typeof workspace !== 'object' || Array.isArray(workspace))
+        return [];
       const record = workspace as Record<string, unknown>;
-      return [[key, {
-        ...empty,
-        repositories: Array.isArray(record.repositories) ? record.repositories : [],
-        lastSync: typeof record.lastSync === 'string' ? record.lastSync : null,
-        gists: Array.isArray(record.gists) ? record.gists : [],
-        starredGists: Array.isArray(record.starredGists) ? record.starredGists : [],
-        selectedGistCategory: record.selectedGistCategory === 'starred' || record.selectedGistCategory === 'mine'
-          ? record.selectedGistCategory
-          : 'all',
-        releases: Array.isArray(record.releases) ? record.releases : [],
-        releaseSubscriptions: filterPreservingRef(
-          record.releaseSubscriptions,
-          (item): item is number => typeof item === 'number',
-        ),
-        releaseSourceSettings: normalizeReleaseSourceSettings(record.releaseSourceSettings),
-        readReleases: filterPreservingRef(
-          record.readReleases,
-          (item): item is number => typeof item === 'number',
-        ),
-        forks: Array.isArray(record.forks) ? record.forks : [],
-        readForks: filterPreservingRef(
-          record.readForks,
-          (item): item is number => typeof item === 'number',
-        ),
-        customCategories: Array.isArray(record.customCategories) ? record.customCategories : [],
-        hiddenDefaultCategoryIds: filterPreservingRef(
-          record.hiddenDefaultCategoryIds,
-          (item): item is string => typeof item === 'string',
-        ),
-        categoryOrder: filterPreservingRef(
-          record.categoryOrder,
-          (item): item is string => typeof item === 'string',
-        ),
-        defaultCategoryOverrides: record.defaultCategoryOverrides && typeof record.defaultCategoryOverrides === 'object'
-          && !Array.isArray(record.defaultCategoryOverrides)
-          ? record.defaultCategoryOverrides as AccountWorkspace['defaultCategoryOverrides']
-          : {},
-        categoryListIdMap: record.categoryListIdMap && typeof record.categoryListIdMap === 'object'
-          && !Array.isArray(record.categoryListIdMap)
-          ? Object.fromEntries(
-              Object.entries(record.categoryListIdMap).filter(
-                ([mapKey, mapValue]) => typeof mapKey === 'string' && typeof mapValue === 'string',
-              ),
-            )
-          : {},
-        syncMode: record.syncMode === 'stars-and-lists' ? 'stars-and-lists' : 'stars',
-      }]];
+      return [
+        [
+          key,
+          {
+            ...empty,
+            repositories: Array.isArray(record.repositories) ? record.repositories : [],
+            lastSync: typeof record.lastSync === 'string' ? record.lastSync : null,
+            gists: Array.isArray(record.gists) ? record.gists : [],
+            starredGists: Array.isArray(record.starredGists) ? record.starredGists : [],
+            selectedGistCategory:
+              record.selectedGistCategory === 'starred' || record.selectedGistCategory === 'mine'
+                ? record.selectedGistCategory
+                : 'all',
+            releases: Array.isArray(record.releases) ? record.releases : [],
+            releaseSubscriptions: filterPreservingRef(
+              record.releaseSubscriptions,
+              (item): item is number => typeof item === 'number',
+            ),
+            releaseSourceSettings: normalizeReleaseSourceSettings(record.releaseSourceSettings),
+            readReleases: filterPreservingRef(
+              record.readReleases,
+              (item): item is number => typeof item === 'number',
+            ),
+            forks: Array.isArray(record.forks) ? record.forks : [],
+            readForks: filterPreservingRef(
+              record.readForks,
+              (item): item is number => typeof item === 'number',
+            ),
+            customCategories: Array.isArray(record.customCategories) ? record.customCategories : [],
+            hiddenDefaultCategoryIds: filterPreservingRef(
+              record.hiddenDefaultCategoryIds,
+              (item): item is string => typeof item === 'string',
+            ),
+            categoryOrder: filterPreservingRef(
+              record.categoryOrder,
+              (item): item is string => typeof item === 'string',
+            ),
+            defaultCategoryOverrides:
+              record.defaultCategoryOverrides &&
+              typeof record.defaultCategoryOverrides === 'object' &&
+              !Array.isArray(record.defaultCategoryOverrides)
+                ? (record.defaultCategoryOverrides as AccountWorkspace['defaultCategoryOverrides'])
+                : {},
+            categoryListIdMap:
+              record.categoryListIdMap &&
+              typeof record.categoryListIdMap === 'object' &&
+              !Array.isArray(record.categoryListIdMap)
+                ? Object.fromEntries(
+                    Object.entries(record.categoryListIdMap).filter(
+                      ([mapKey, mapValue]) =>
+                        typeof mapKey === 'string' && typeof mapValue === 'string',
+                    ),
+                  )
+                : {},
+            syncMode: record.syncMode === 'stars-and-lists' ? 'stars-and-lists' : 'stars',
+          },
+        ],
+      ];
     }),
   );
 };
@@ -189,7 +202,9 @@ export const captureAccountWorkspace = (state: AccountWorkspaceSource): AccountW
   syncMode: state.syncMode,
 });
 
-export const applyAccountWorkspace = (workspace: AccountWorkspace | undefined): AccountWorkspaceRuntime => {
+export const applyAccountWorkspace = (
+  workspace: AccountWorkspace | undefined,
+): AccountWorkspaceRuntime => {
   const snapshot = workspace ?? emptyAccountWorkspace();
   return {
     repositories: snapshot.repositories,
@@ -227,16 +242,16 @@ export type WorkspaceDataCandidate = Partial<AccountWorkspaceSource | AccountWor
 export const workspaceHasData = (workspace: WorkspaceDataCandidate | null | undefined): boolean => {
   if (!workspace) return false;
   return (
-    (workspace.repositories?.length ?? 0) > 0
-    || (workspace.gists?.length ?? 0) > 0
-    || (workspace.starredGists?.length ?? 0) > 0
-    || (workspace.releases?.length ?? 0) > 0
-    || (workspace.forks?.length ?? 0) > 0
-    || (workspace.customCategories?.length ?? 0) > 0
-    || (workspace.categoryOrder?.length ?? 0) > 0
-    || (workspace.hiddenDefaultCategoryIds?.length ?? 0) > 0
-    || Object.keys(workspace.defaultCategoryOverrides ?? {}).length > 0
-    || Object.keys(workspace.categoryListIdMap ?? {}).length > 0
+    (workspace.repositories?.length ?? 0) > 0 ||
+    (workspace.gists?.length ?? 0) > 0 ||
+    (workspace.starredGists?.length ?? 0) > 0 ||
+    (workspace.releases?.length ?? 0) > 0 ||
+    (workspace.forks?.length ?? 0) > 0 ||
+    (workspace.customCategories?.length ?? 0) > 0 ||
+    (workspace.categoryOrder?.length ?? 0) > 0 ||
+    (workspace.hiddenDefaultCategoryIds?.length ?? 0) > 0 ||
+    Object.keys(workspace.defaultCategoryOverrides ?? {}).length > 0 ||
+    Object.keys(workspace.categoryListIdMap ?? {}).length > 0
   );
 };
 
@@ -244,7 +259,10 @@ export const switchAccountWorkspace = (
   current: AccountWorkspaceSource & { accountWorkspaces: Record<string, AccountWorkspace> },
   previousAccountId: string | null,
   nextAccountId: string,
-): { accountWorkspaces: Record<string, AccountWorkspace>; workspace: AccountWorkspaceRuntime | null } => {
+): {
+  accountWorkspaces: Record<string, AccountWorkspace>;
+  workspace: AccountWorkspaceRuntime | null;
+} => {
   const accountWorkspaces = { ...current.accountWorkspaces };
   if (previousAccountId && previousAccountId !== nextAccountId) {
     accountWorkspaces[previousAccountId] = captureAccountWorkspace(current);
@@ -262,4 +280,3 @@ export const switchAccountWorkspace = (
     workspace: applyAccountWorkspace(accountWorkspaces[nextAccountId]),
   };
 };
-

@@ -14,7 +14,7 @@ settings controllers dissolved into `src/features/settings/hooks/*` action hooks
 Store was modularized behind one persistence shell, and typed selectors plus a `useBackendLifecycle`
 effect replaced ad-hoc whole-store subscriptions.
 
-The migration is done, but nothing currently *enforces* it. A new component could tomorrow reach
+The migration is done, but nothing currently _enforces_ it. A new component could tomorrow reach
 straight back into `services/githubApi` and the linter would say nothing. This ADR records the
 boundaries the migration established so they survive contributor turnover, and feeds the ESLint
 rules and `scripts/check-boundaries.cjs` added in PR 9.
@@ -46,20 +46,20 @@ through the Store, not direct imports.
 
 ### Allowed dependency direction
 
-| From → To        | View | Hook | Application | Service | Store |
-|------------------|:----:|:----:|:----------:|:-------:|:-----:|
-| **View**         |  ✓   |  ✓   |    ✗       |   ✗¹    |  ✓   |
-| **Hook**         |  ✗   |  ✓²  |    ✓       |   ✓     |  ✓   |
-| **Application**  |  ✗   |  ✗   |    ✗       |   ✗     |  ✗³  |
-| **Service**      |  ✗   |  ✗   |    ✗       |   ✓⁴    |  ✓⁵  |
-| **Store**        |  ✗   |  ✗   |    ✗       |   ✗     |  ✓   |
+| From → To       | View | Hook | Application | Service | Store |
+| --------------- | :--: | :--: | :---------: | :-----: | :---: |
+| **View**        |  ✓   |  ✓   |      ✗      |   ✗¹    |   ✓   |
+| **Hook**        |  ✗   |  ✓²  |      ✓      |    ✓    |   ✓   |
+| **Application** |  ✗   |  ✗   |      ✗      |    ✗    |  ✗³   |
+| **Service**     |  ✗   |  ✗   |      ✗      |   ✓⁴    |  ✓⁵   |
+| **Store**       |  ✗   |  ✗   |      ✗      |    ✗    |   ✓   |
 
-¹ Views must not import business services directly. The one carve-out is *infrastructure* that is
+¹ Views must not import business services directly. The one carve-out is _infrastructure_ that is
 not business orchestration — `logger`, `isElectron`/`electronProxy`, `indexedDbStorage` — which
 remain importable from anywhere because they are tools, not controllers. `updateService` /
-`translateService` are business services and are *not* infrastructure.
+`translateService` are business services and are _not_ infrastructure.
 
-² A hook may call another hook in its *own* feature, or a shared hook in `src/hooks/**`. Hooks
+² A hook may call another hook in its _own_ feature, or a shared hook in `src/hooks/**`. Hooks
 must not reach into another feature's `hooks/**` directory directly; cross-feature reads go
 through Store selectors.
 
@@ -106,7 +106,7 @@ it. Add a narrow single-value selector, or a small hook next to the page's actio
 
 ### Why one persisted Store is retained
 
-The Store is split into *slices* for readability, but there is exactly **one** `create<AppStoreState>()(persist(...))`
+The Store is split into _slices_ for readability, but there is exactly **one** `create<AppStoreState>()(persist(...))`
 shell in `src/store/useAppStore.ts`, one `appPersistenceOptions`, one `partialize` / `migrate` /
 `merge`. Splitting persistence into per-slice stores would fragment the `migrate` chain that
 upgrades `github-stars-manager` snapshots across versions, and would break the atomic hydration
@@ -137,11 +137,11 @@ the same PR.
 These three facts are load-bearing and must not drift; they are the "data does not get lost"
 guarantee for the v2 backend/electron split.
 
-| # | Contract | Where | Why |
-|---|----------|-------|-----|
-| 1 | `discoveryRepos` is **never persisted** | `partialize` omits it (the comment in `src/store/persistence/options.ts` next to the discovery block + the omitted key) | It is an extremely large JSON object. Re-fetching on load is cheaper than rehydrating megabytes from IndexedDB. Migrate must never add it to `partialize`. |
-| 2 | `backendApiSecret` is stored in **three** places, by design | (a) `sessionStorage` key `github-stars-manager-backend-secret` via `readSessionBackendSecret`/`writeSessionBackendSecret`; (b) `localStorage` auth mirror `github-stars-manager-auth` via `writeAuthMirror`; (c) persisted in the IndexedDB snapshot via `partialize` | The session copy is the live source the UI reads first; the localStorage mirror survives a tab close to restore auth on reopen; the IndexedDB copy is the durable fallback when browsers block the other two. `migrate` v9→v10 initializes it to `null` for old snapshots. Do not collapse this into one location — each covers a failure mode the others don't. |
-| 3 | Proxy and RPC download are **asymmetric** | `electronProxy` calls go through `window.electronAPI` (IPC to main process) for proxy set/test (`setProxy` and `testProxy`); `rpcDownloadService` calls go through HTTP `fetch` to either `http://host:port/jsonrpc` (direct) or `${backendBase}/settings/rpc-download/test` (backend-proxied) | The proxy is an Electron-only capability with no backend equivalent; RPC download works in both SPA and Electron via HTTP. They are not interchangeable. Do not route proxy calls through `fetch` or RPC calls through IPC to "unify" them — that removes a capability. |
+| #   | Contract                                                    | Where                                                                                                                                                                                                                                                                                          | Why                                                                                                                                                                                                                                                                                                                                                              |
+| --- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `discoveryRepos` is **never persisted**                     | `partialize` omits it (the comment in `src/store/persistence/options.ts` next to the discovery block + the omitted key)                                                                                                                                                                        | It is an extremely large JSON object. Re-fetching on load is cheaper than rehydrating megabytes from IndexedDB. Migrate must never add it to `partialize`.                                                                                                                                                                                                       |
+| 2   | `backendApiSecret` is stored in **three** places, by design | (a) `sessionStorage` key `github-stars-manager-backend-secret` via `readSessionBackendSecret`/`writeSessionBackendSecret`; (b) `localStorage` auth mirror `github-stars-manager-auth` via `writeAuthMirror`; (c) persisted in the IndexedDB snapshot via `partialize`                          | The session copy is the live source the UI reads first; the localStorage mirror survives a tab close to restore auth on reopen; the IndexedDB copy is the durable fallback when browsers block the other two. `migrate` v9→v10 initializes it to `null` for old snapshots. Do not collapse this into one location — each covers a failure mode the others don't. |
+| 3   | Proxy and RPC download are **asymmetric**                   | `electronProxy` calls go through `window.electronAPI` (IPC to main process) for proxy set/test (`setProxy` and `testProxy`); `rpcDownloadService` calls go through HTTP `fetch` to either `http://host:port/jsonrpc` (direct) or `${backendBase}/settings/rpc-download/test` (backend-proxied) | The proxy is an Electron-only capability with no backend equivalent; RPC download works in both SPA and Electron via HTTP. They are not interchangeable. Do not route proxy calls through `fetch` or RPC calls through IPC to "unify" them — that removes a capability.                                                                                          |
 
 ### Infrastructure vs business service — the import carve-out
 

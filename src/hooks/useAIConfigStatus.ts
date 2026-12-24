@@ -17,8 +17,5 @@ export function useAIConfigStatus(): AIConfigStatus {
     })),
   );
 
-  return useMemo(
-    () => getAIConfigStatus(aiConfigs, activeAIConfig),
-    [aiConfigs, activeAIConfig],
-  );
+  return useMemo(() => getAIConfigStatus(aiConfigs, activeAIConfig), [aiConfigs, activeAIConfig]);
 }

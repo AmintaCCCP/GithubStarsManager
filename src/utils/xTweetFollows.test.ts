@@ -51,7 +51,10 @@ describe('normalizeXTweetFollows', () => {
 
 describe('normalizeXTweetAuth', () => {
   it('两端去空白后成对保存；任一为空即整体视为未配置', () => {
-    expect(normalizeXTweetAuth({ authToken: '  abc  ', ct0: ' def ' })).toEqual({ authToken: 'abc', ct0: 'def' });
+    expect(normalizeXTweetAuth({ authToken: '  abc  ', ct0: ' def ' })).toEqual({
+      authToken: 'abc',
+      ct0: 'def',
+    });
     expect(normalizeXTweetAuth({ authToken: 'abc', ct0: '' })).toBeNull();
     expect(normalizeXTweetAuth({ authToken: '', ct0: 'def' })).toBeNull();
     expect(normalizeXTweetAuth(null)).toBeNull();

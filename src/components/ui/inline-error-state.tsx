@@ -52,9 +52,7 @@ export const InlineErrorState: React.FC<InlineErrorStateProps> = ({
                 {title}
               </AlertTitle>
             )}
-            <AlertDescription className="text-label text-destructive">
-              {message}
-            </AlertDescription>
+            <AlertDescription className="text-label text-destructive">{message}</AlertDescription>
           </div>
         </div>
         {onRetry && (

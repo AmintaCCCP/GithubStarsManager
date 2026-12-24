@@ -21,7 +21,12 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('../../store/useAppStore', () => ({ useAppStore: mocks.useAppStore }));
 vi.mock('../../services/electronProxy', () => ({
-  DEFAULT_DESKTOP_PREFS: { autoLaunch: false, closeToTray: true, minimizeToTray: true, language: 'zh' },
+  DEFAULT_DESKTOP_PREFS: {
+    autoLaunch: false,
+    closeToTray: true,
+    minimizeToTray: true,
+    language: 'zh',
+  },
   desktopBridge: {
     isSupported: mocks.isSupported,
     getPrefs: mocks.getPrefs,
@@ -50,16 +55,20 @@ const t = makeT('zh', 'app');
 
 beforeEach(() => {
   vi.clearAllMocks();
-    Object.assign(mocks.state, { language: 'zh', setLanguage: vi.fn(), user: null });
+  Object.assign(mocks.state, { language: 'zh', setLanguage: vi.fn(), user: null });
 });
 
 describe('AppearancePanel language settings', () => {
   it('renders the language grid inside Appearance (not General)', () => {
     const { container } = render(<AppearancePanel t={t} />);
-    expect(screen.getByRole('radiogroup', { name: t('generalPanel.language-settings') })).toBeTruthy();
+    expect(
+      screen.getByRole('radiogroup', { name: t('generalPanel.language-settings') }),
+    ).toBeTruthy();
     const languageGrid = container.querySelector('[aria-labelledby="language-settings-title"]');
     expect(languageGrid?.className ?? '').toContain('w-full');
-    expect(languageGrid?.className ?? '').toContain('grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]');
+    expect(languageGrid?.className ?? '').toContain(
+      'grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]',
+    );
     expect(languageGrid?.className ?? '').not.toContain('max-w-lg');
   });
 
@@ -84,13 +93,19 @@ describe('GeneralPanel update check settings', () => {
 
   it('reflects the persisted automatic update check preference', () => {
     render(<GeneralPanel t={t} />);
-    expect(screen.getByLabelText(t('generalPanel.auto-update-check'))).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByLabelText(t('generalPanel.auto-update-check'))).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
   });
 
   it('renders the switch off when the automatic check was disabled', () => {
     Object.assign(mocks.state, { autoUpdateCheckEnabled: false });
     render(<GeneralPanel t={t} />);
-    expect(screen.getByLabelText(t('generalPanel.auto-update-check'))).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByLabelText(t('generalPanel.auto-update-check'))).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
   });
 
   it('persists the off toggle through the store action', async () => {
@@ -111,7 +126,11 @@ describe('GeneralPanel desktop section', () => {
 
   it('shows auto-launch and tray toggles in the Electron client', async () => {
     mocks.isSupported.mockReturnValue(true);
-    mocks.getPrefs.mockResolvedValue({ autoLaunch: false, closeToTray: true, minimizeToTray: true });
+    mocks.getPrefs.mockResolvedValue({
+      autoLaunch: false,
+      closeToTray: true,
+      minimizeToTray: true,
+    });
     render(<GeneralPanel t={t} />);
     expect(await screen.findByText('桌面选项')).toBeTruthy();
     expect(screen.getByLabelText('开机自动启动')).toBeTruthy();

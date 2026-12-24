@@ -4,10 +4,7 @@ Discovery can show repositories from a user-configured website. The site must ex
 
 ```json
 {
-  "repositories": [
-    "https://github.com/owner/first-repo",
-    "owner/second-repo"
-  ]
+  "repositories": ["https://github.com/owner/first-repo", "owner/second-repo"]
 }
 ```
 

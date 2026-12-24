@@ -23,7 +23,7 @@ const rootPackage = createRequire(import.meta.url)('../../../package.json') as {
 
 function captureRegistrations(vectorAvailable = true) {
   mocks.getVectorAvailability.mockReturnValue(
-    vectorAvailable ? { available: true } : { available: false, reason: 'disabled' }
+    vectorAvailable ? { available: true } : { available: false, reason: 'disabled' },
   );
   const registrations: Array<{
     name: string;
@@ -31,7 +31,11 @@ function captureRegistrations(vectorAvailable = true) {
     handler: (args: Record<string, unknown>) => Promise<unknown>;
   }> = [];
   const server = {
-    registerTool(name: string, config: { inputSchema?: Record<string, unknown> }, handler: (args: Record<string, unknown>) => Promise<unknown>) {
+    registerTool(
+      name: string,
+      config: { inputSchema?: Record<string, unknown> },
+      handler: (args: Record<string, unknown>) => Promise<unknown>,
+    ) {
       registrations.push({ name, config, handler });
     },
   };
@@ -93,8 +97,12 @@ describe('MCP tool registration', () => {
       'limit',
       'offset',
     ]);
-    expect(Object.keys(tools.get('gsm_get_repos')?.config.inputSchema ?? {})).toEqual(['idsOrFullNames']);
-    expect(Object.keys(tools.get('gsm_get_repo_evidence')?.config.inputSchema ?? {})).toEqual(['idOrFullName']);
+    expect(Object.keys(tools.get('gsm_get_repos')?.config.inputSchema ?? {})).toEqual([
+      'idsOrFullNames',
+    ]);
+    expect(Object.keys(tools.get('gsm_get_repo_evidence')?.config.inputSchema ?? {})).toEqual([
+      'idOrFullName',
+    ]);
     expect(Object.keys(tools.get('gsm_find_similar_repos')?.config.inputSchema ?? {})).toEqual([
       'idOrFullName',
       'topK',
@@ -132,8 +140,8 @@ describe('MCP tool registration', () => {
     expect(getReposSchema.idsOrFullNames.safeParse(['acme/alpha']).success).toBe(true);
     expect(
       getReposSchema.idsOrFullNames.safeParse(
-        Array.from({ length: 51 }, (_, index) => `acme/repo-${index}`)
-      ).success
+        Array.from({ length: 51 }, (_, index) => `acme/repo-${index}`),
+      ).success,
     ).toBe(false);
     expect(getReposSchema.idsOrFullNames.safeParse(['']).success).toBe(false);
   });
@@ -143,7 +151,7 @@ describe('MCP tool registration', () => {
     const status = captureRegistrations(false).find((tool) => tool.name === 'gsm_status');
     const result = await status!.handler({});
     const payload = JSON.parse(
-      (result as { content: Array<{ text: string }> }).content[0].text
+      (result as { content: Array<{ text: string }> }).content[0].text,
     ) as {
       version: string;
       toolsNote: string;
@@ -154,7 +162,7 @@ describe('MCP tool registration', () => {
     expect(MCP_SERVER_VERSION).toBe(rootPackage.version);
     expect(payload.version).toBe(rootPackage.version);
     expect(payload.toolsNote).toBe(
-      'gsm_find_similar_repos and gsm_vector_search are not listed until vector search is configured and enabled'
+      'gsm_find_similar_repos and gsm_vector_search are not listed until vector search is configured and enabled',
     );
     expect(payload.availableTools).toEqual([
       'gsm_status',
@@ -173,7 +181,7 @@ describe('MCP tool registration', () => {
     const status = captureRegistrations(true).find((tool) => tool.name === 'gsm_status');
     const result = await status!.handler({});
     const payload = JSON.parse(
-      (result as { content: Array<{ text: string }> }).content[0].text
+      (result as { content: Array<{ text: string }> }).content[0].text,
     ) as { availableTools: string[]; conditionalTools: string[]; toolsNote: string };
 
     expect(payload.availableTools).toEqual(captureRegistrations(true).map((tool) => tool.name));
@@ -186,7 +194,7 @@ describe('MCP tool registration', () => {
     const status = captureRegistrations(true).find((tool) => tool.name === 'gsm_status');
     const result = await status!.handler({});
     const payload = JSON.parse(
-      (result as { content: Array<{ text: string }> }).content[0].text
+      (result as { content: Array<{ text: string }> }).content[0].text,
     ) as { repositoryCount: number };
 
     expect(payload.repositoryCount).toBe(4231);
@@ -215,7 +223,10 @@ describe('MCP tool registration', () => {
 
     expect(mocks.getRepositories).toHaveBeenCalledWith(['acme/alpha']);
     expect(mocks.getRepoEvidence).toHaveBeenCalledWith('acme/alpha');
-    expect(mocks.findSimilarRepositories).toHaveBeenCalledWith('acme/alpha', { topK: 3, threshold: 0.5 });
+    expect(mocks.findSimilarRepositories).toHaveBeenCalledWith('acme/alpha', {
+      topK: 3,
+      threshold: 0.5,
+    });
     expect(mocks.vectorSearch).toHaveBeenCalledWith('retrieval', {
       topK: undefined,
       threshold: undefined,

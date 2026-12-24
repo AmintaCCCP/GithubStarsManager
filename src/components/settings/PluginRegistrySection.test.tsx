@@ -21,26 +21,40 @@ vi.mock('../../services/pluginMarketplaceService', () => ({
 const t = makeT('zh', 'app');
 
 const marketplaceState = (overrides: Partial<MarketplaceState> = {}): MarketplaceState => ({
-  sources: [{ id: 'src-1', url: 'https://github.com/owner/repo/tree/main/plugins', addedAt: '2026-10-01T00:00:00.000Z' }],
-  entries: [{
-    source: { id: 'src-1', url: 'https://github.com/owner/repo/tree/main/plugins', addedAt: '2026-10-01T00:00:00.000Z' },
-    status: 'ok',
-    plugins: [{
-      directoryName: 'fixture',
-      manifest: {
-        manifestVersion: 1,
-        id: 'com.example.fixture',
-        name: 'Fixture',
-        version: '1.0.0',
-        apiVersion: '1',
-        permissions: ['storage'],
-        contributes: {},
+  sources: [
+    {
+      id: 'src-1',
+      url: 'https://github.com/owner/repo/tree/main/plugins',
+      addedAt: '2026-10-01T00:00:00.000Z',
+    },
+  ],
+  entries: [
+    {
+      source: {
+        id: 'src-1',
+        url: 'https://github.com/owner/repo/tree/main/plugins',
+        addedAt: '2026-10-01T00:00:00.000Z',
       },
-    }],
-    warnings: [],
-    error: null,
-    fetchedAt: '2026-10-01T00:00:00.000Z',
-  }],
+      status: 'ok',
+      plugins: [
+        {
+          directoryName: 'fixture',
+          manifest: {
+            manifestVersion: 1,
+            id: 'com.example.fixture',
+            name: 'Fixture',
+            version: '1.0.0',
+            apiVersion: '1',
+            permissions: ['storage'],
+            contributes: {},
+          },
+        },
+      ],
+      warnings: [],
+      error: null,
+      fetchedAt: '2026-10-01T00:00:00.000Z',
+    },
+  ],
   ...overrides,
 });
 
@@ -52,7 +66,9 @@ describe('PluginRegistrySection（入口卡片）', () => {
 
   it('renders nothing when the marketplace bridge is unavailable', () => {
     mocks.isAvailable.mockReturnValue(false);
-    const { container } = render(<PluginRegistrySection t={t} onOpenMarketplace={mocks.onOpenMarketplace} />);
+    const { container } = render(
+      <PluginRegistrySection t={t} onOpenMarketplace={mocks.onOpenMarketplace} />,
+    );
     expect(container).toBeEmptyDOMElement();
     expect(mocks.getState).not.toHaveBeenCalled();
   });
@@ -62,7 +78,9 @@ describe('PluginRegistrySection（入口卡片）', () => {
     const user = userEvent.setup();
     render(<PluginRegistrySection t={t} onOpenMarketplace={mocks.onOpenMarketplace} />);
 
-    await vi.waitFor(() => expect(screen.getByTestId('plugin-registry-stats')).toHaveTextContent('1 个插件源'));
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('plugin-registry-stats')).toHaveTextContent('1 个插件源'),
+    );
     expect(screen.getByTestId('plugin-registry-stats')).toHaveTextContent('1 个可用插件');
 
     await user.click(screen.getByTestId('plugin-registry-open'));

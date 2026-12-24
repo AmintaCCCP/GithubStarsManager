@@ -184,7 +184,9 @@ describe('SettingsPanel dirty-state guards', () => {
     const alertDialog = await screen.findByRole('alertdialog');
     expect(within(alertDialog).getByText(/Unsaved changes in Vector Search/i)).toBeInTheDocument();
     expect(within(alertDialog).getByRole('button', { name: 'Keep editing' })).toBeInTheDocument();
-    expect(within(alertDialog).getByRole('button', { name: 'Discard changes' })).toBeInTheDocument();
+    expect(
+      within(alertDialog).getByRole('button', { name: 'Discard changes' }),
+    ).toBeInTheDocument();
     expect(within(alertDialog).getByRole('button', { name: 'Save and leave' })).toBeInTheDocument();
 
     await user.click(within(alertDialog).getByRole('button', { name: 'Keep editing' }));
@@ -256,7 +258,9 @@ describe('SettingsPanel dirty-state guards', () => {
     const backButtons = screen.getAllByRole('button', { name: /Back to/i });
     await user.click(backButtons[backButtons.length - 1]);
     const alertDialog = await screen.findByRole('alertdialog');
-    expect(within(alertDialog).queryByRole('button', { name: 'Save and leave' })).not.toBeInTheDocument();
+    expect(
+      within(alertDialog).queryByRole('button', { name: 'Save and leave' }),
+    ).not.toBeInTheDocument();
 
     await user.click(within(alertDialog).getByRole('button', { name: 'Discard changes' }));
     await waitFor(() => {

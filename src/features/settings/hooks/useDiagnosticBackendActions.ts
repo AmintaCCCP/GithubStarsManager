@@ -32,20 +32,23 @@ export const useDiagnosticBackendActions = ({
   const [backendLogCount, setBackendLogCount] = useState(0);
   const backendAvailable = backend.isAvailable;
 
-  const fetchLogs = useCallback(async (level?: LogLevel): Promise<BackendLogsResponse | null> => {
-    if (!backendAvailable) return null;
-    try {
-      const query = level ? `?limit=2000&level=${level}` : '?limit=2000';
-      const response = await fetch(`/api/logs${query}`, { headers: getHeaders() });
-      if (!response.ok) return null;
-      const raw = await response.json();
-      const logs = Array.isArray(raw) ? raw as LogEntry[] : [];
-      const header = response.headers.get('X-Log-Count');
-      return { logs, total: header ? parseInt(header, 10) || 0 : logs.length };
-    } catch {
-      return null;
-    }
-  }, [backendAvailable]);
+  const fetchLogs = useCallback(
+    async (level?: LogLevel): Promise<BackendLogsResponse | null> => {
+      if (!backendAvailable) return null;
+      try {
+        const query = level ? `?limit=2000&level=${level}` : '?limit=2000';
+        const response = await fetch(`/api/logs${query}`, { headers: getHeaders() });
+        if (!response.ok) return null;
+        const raw = await response.json();
+        const logs = Array.isArray(raw) ? (raw as LogEntry[]) : [];
+        const header = response.headers.get('X-Log-Count');
+        return { logs, total: header ? parseInt(header, 10) || 0 : logs.length };
+      } catch {
+        return null;
+      }
+    },
+    [backendAvailable],
+  );
 
   useEffect(() => {
     if (!backendAvailable) return;
@@ -53,7 +56,7 @@ export const useDiagnosticBackendActions = ({
       try {
         const response = await fetch('/api/logs/debug', { headers: getHeaders() });
         if (!response.ok) return;
-        const data = await response.json() as { debugMode?: boolean };
+        const data = (await response.json()) as { debugMode?: boolean };
         setBackendDebug(Boolean(data.debugMode));
         sessionStorage.setItem('gsm:backend-debug', String(Boolean(data.debugMode)));
       } catch {
@@ -80,7 +83,9 @@ export const useDiagnosticBackendActions = ({
     }
     if (!backendAvailable || !enabled) return;
     void refresh();
-    const interval = setInterval(() => { void refresh(); }, 10_000);
+    const interval = setInterval(() => {
+      void refresh();
+    }, 10_000);
     return () => clearInterval(interval);
   }, [backendAvailable, enabled, refresh, selectedScope]);
 
@@ -93,7 +98,7 @@ export const useDiagnosticBackendActions = ({
         body: JSON.stringify({ enabled: next }),
       });
       if (!response.ok) return;
-      const data = await response.json() as { debugMode?: boolean };
+      const data = (await response.json()) as { debugMode?: boolean };
       setBackendDebug(Boolean(data.debugMode));
       sessionStorage.setItem('gsm:backend-debug', String(Boolean(data.debugMode)));
     } catch {

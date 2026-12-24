@@ -8,9 +8,19 @@ const mocks = vi.hoisted(() => {
   const state: Record<string, unknown> = {};
   return {
     state,
-    useAppStore: (selector?: (s: Record<string, unknown>) => unknown) => (selector ? selector(state) : state),
+    useAppStore: (selector?: (s: Record<string, unknown>) => unknown) =>
+      selector ? selector(state) : state,
     pushCategoriesToLists: vi.fn(),
-    getAllCategories: vi.fn(() => [] as Array<{ id: string; name: string; icon: string; keywords: string[]; isCustom?: boolean }>),
+    getAllCategories: vi.fn(
+      () =>
+        [] as Array<{
+          id: string;
+          name: string;
+          icon: string;
+          keywords: string[];
+          isCustom?: boolean;
+        }>,
+    ),
   };
 });
 

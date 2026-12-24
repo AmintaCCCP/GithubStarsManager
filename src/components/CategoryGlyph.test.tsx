@@ -4,17 +4,13 @@ import { CategoryGlyph } from './CategoryGlyph';
 
 describe('CategoryGlyph', () => {
   it('prefers a saved icon over the built-in category fallback', () => {
-    const { container } = render(
-      <CategoryGlyph icon="lucide:rocket" categoryId="all" />,
-    );
+    const { container } = render(<CategoryGlyph icon="lucide:rocket" categoryId="all" />);
 
     expect(container.querySelector('svg.lucide-rocket')).not.toBeNull();
   });
 
   it('renders an arbitrary custom emoji instead of replacing it', () => {
-    const { getByText } = render(
-      <CategoryGlyph icon="💡" name="Skills" categoryId="ai" />,
-    );
+    const { getByText } = render(<CategoryGlyph icon="💡" name="Skills" categoryId="ai" />);
 
     expect(getByText('💡')).toHaveClass('app-category-glyph-text');
   });

@@ -40,8 +40,14 @@ describe('classifyError', () => {
     [new Error('HTTP 403 Forbidden: bad credentials'), 'auth'],
     [Object.assign(new Error('Too Many Requests'), { status: 429 }), 'rate_limit'],
     [Object.assign(new Error('API rate limit exceeded'), { status: 403 }), 'rate_limit'],
-    [Object.assign(new Error('You have exceeded a secondary rate limit'), { status: 403 }), 'rate_limit'],
-    [Object.assign(new Error('Abuse detection mechanism triggered'), { status: 403 }), 'rate_limit'],
+    [
+      Object.assign(new Error('You have exceeded a secondary rate limit'), { status: 403 }),
+      'rate_limit',
+    ],
+    [
+      Object.assign(new Error('Abuse detection mechanism triggered'), { status: 403 }),
+      'rate_limit',
+    ],
     [Object.assign(new Error('Forbidden'), { status: 403, code: 'RATE_LIMITED' }), 'rate_limit'],
     [Object.assign(new Error('Forbidden'), { status: 403 }), 'auth'],
     [new Error('API rate limit exceeded'), 'rate_limit'],
@@ -116,25 +122,48 @@ describe('toUserFacingError', () => {
   it('uses contextual fallback for unclassified errors while keeping specific category messages', () => {
     const fallback = 'Custom contextual fallback';
     expect(toUserFacingError(new Error('weird unknown error'), 'en', { fallback })).toBe(fallback);
-    expect(toUserFacingError(new Error('Request timed out'), 'en', { fallback })).not.toBe(fallback);
+    expect(toUserFacingError(new Error('Request timed out'), 'en', { fallback })).not.toBe(
+      fallback,
+    );
   });
 
   it('prefers contextual fallback over domain: plugin for unknown errors, and falls back to plugin category when no fallback is provided', () => {
     const fallback = 'Marketplace refresh failed';
     const unknownError = new Error('Opaque failure without keywords');
-    const pluginCategoryMessage = toUserFacingError({ code: 'MANIFEST_INVALID', message: 'bad manifest' }, 'en');
+    const pluginCategoryMessage = toUserFacingError(
+      { code: 'MANIFEST_INVALID', message: 'bad manifest' },
+      'en',
+    );
 
     expect(toUserFacingError(unknownError, 'en', { domain: 'plugin', fallback })).toBe(fallback);
     expect(toUserFacingError(unknownError, 'en', { domain: 'plugin' })).toBe(pluginCategoryMessage);
-    expect(toUserFacingError(new Error('Failed to fetch'), 'en', { domain: 'plugin', fallback })).not.toBe(fallback);
-    expect(toUserFacingError(new Error('Failed to fetch'), 'en', { domain: 'plugin' })).not.toBe(pluginCategoryMessage);
+    expect(
+      toUserFacingError(new Error('Failed to fetch'), 'en', { domain: 'plugin', fallback }),
+    ).not.toBe(fallback);
+    expect(toUserFacingError(new Error('Failed to fetch'), 'en', { domain: 'plugin' })).not.toBe(
+      pluginCategoryMessage,
+    );
   });
 
   it('classifies GitHub token-invalid and rate-limit errors while keeping backend proxy auth codes separate', () => {
     expect(isGitHubTokenInvalidError(new Error('GitHub token expired or invalid'))).toBe(true);
-    expect(isGitHubTokenInvalidError({ status: 401, message: 'GitHub API error: 401 Bad credentials' })).toBe(true);
-    expect(isGitHubTokenInvalidError({ code: 'UNAUTHORIZED', status: 401, message: 'Backend Unauthorized' })).toBe(false);
-    expect(isGitHubTokenInvalidError({ code: 'AUTH_NOT_CONFIGURED', status: 401, message: 'Auth not configured' })).toBe(false);
+    expect(
+      isGitHubTokenInvalidError({ status: 401, message: 'GitHub API error: 401 Bad credentials' }),
+    ).toBe(true);
+    expect(
+      isGitHubTokenInvalidError({
+        code: 'UNAUTHORIZED',
+        status: 401,
+        message: 'Backend Unauthorized',
+      }),
+    ).toBe(false);
+    expect(
+      isGitHubTokenInvalidError({
+        code: 'AUTH_NOT_CONFIGURED',
+        status: 401,
+        message: 'Auth not configured',
+      }),
+    ).toBe(false);
 
     expect(isGitHubRateLimitError(new Error('GitHub API rate limit exceeded.'))).toBe(true);
     expect(isGitHubRateLimitError({ status: 429, message: 'Too many requests' })).toBe(true);
@@ -146,7 +175,9 @@ describe('toUserFacingError', () => {
     expect(classifyGitHubError(abortErr)).toBe('abort');
     expect(classifyGitHubError(new Error('GitHub token expired or invalid'))).toBe('token_invalid');
     expect(classifyGitHubError(new Error('GitHub API rate limit exceeded.'))).toBe('rate_limit');
-    expect(classifyGitHubError(new Error('Resource not accessible by personal access token'))).toBe('permission');
+    expect(classifyGitHubError(new Error('Resource not accessible by personal access token'))).toBe(
+      'permission',
+    );
     expect(classifyGitHubError(new Error('Something else'))).toBe('other');
   });
 });

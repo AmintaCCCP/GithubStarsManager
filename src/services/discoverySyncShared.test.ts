@@ -24,22 +24,26 @@ import {
   type DiscoveryStoredRepoBase,
 } from './discoverySyncShared';
 
-const makeDetail = (fullName: string, stars = 100): GitHubRepoDetailRead => ({
-  id: fullName.length,
-  name: fullName.split('/')[1],
-  full_name: fullName,
-  description: `desc of ${fullName}`,
-  html_url: `https://github.com/${fullName}`,
-  stargazers_count: stars,
-  forks_count: 10,
-  forks: 10,
-  language: 'TypeScript',
-  created_at: '2024-01-01T00:00:00Z',
-  updated_at: '2026-01-01T00:00:00Z',
-  pushed_at: '2026-01-01T00:00:00Z',
-  owner: { login: fullName.split('/')[0], avatar_url: `https://github.com/${fullName.split('/')[0]}.png` },
-  topics: [],
-} as unknown as GitHubRepoDetailRead);
+const makeDetail = (fullName: string, stars = 100): GitHubRepoDetailRead =>
+  ({
+    id: fullName.length,
+    name: fullName.split('/')[1],
+    full_name: fullName,
+    description: `desc of ${fullName}`,
+    html_url: `https://github.com/${fullName}`,
+    stargazers_count: stars,
+    forks_count: 10,
+    forks: 10,
+    language: 'TypeScript',
+    created_at: '2024-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+    pushed_at: '2026-01-01T00:00:00Z',
+    owner: {
+      login: fullName.split('/')[0],
+      avatar_url: `https://github.com/${fullName.split('/')[0]}.png`,
+    },
+    topics: [],
+  }) as unknown as GitHubRepoDetailRead;
 
 const makeRepo = (
   fullName: string,
@@ -68,7 +72,9 @@ describe('discoverySyncShared', () => {
       expect(isAbortError(new Error('network failed'))).toBe(false);
       expect(isAbortError('Aborted')).toBe(false);
 
-      expect(isRateLimitError(new Error('GitHub API rate limit exceeded. Try again later.'))).toBe(true);
+      expect(isRateLimitError(new Error('GitHub API rate limit exceeded. Try again later.'))).toBe(
+        true,
+      );
       expect(isRateLimitError(new Error('rate limit'))).toBe(false);
 
       expect(isTokenInvalidError(new Error('GitHub token expired or invalid'))).toBe(true);
@@ -96,10 +102,34 @@ describe('discoverySyncShared', () => {
       const now = Date.parse('2026-06-01T00:00:00Z');
       const repos = new Map<string, DiscoveryStoredRepoBase>([
         ['a/new', makeRepo('a/new', null, '')],
-        ['a/fresh', makeRepo('a/fresh', makeDetail('a/fresh'), new Date(now - REPO_DETAIL_TTL_MS + 1000).toISOString())],
-        ['a/stale', makeRepo('a/stale', makeDetail('a/stale'), new Date(now - REPO_DETAIL_TTL_MS - 1000).toISOString())],
-        ['a/dead-recent', makeRepo('a/dead-recent', null, new Date(now - UNAVAILABLE_RETRY_MS + 1000).toISOString())],
-        ['a/dead-retry', makeRepo('a/dead-retry', null, new Date(now - UNAVAILABLE_RETRY_MS - 1000).toISOString())],
+        [
+          'a/fresh',
+          makeRepo(
+            'a/fresh',
+            makeDetail('a/fresh'),
+            new Date(now - REPO_DETAIL_TTL_MS + 1000).toISOString(),
+          ),
+        ],
+        [
+          'a/stale',
+          makeRepo(
+            'a/stale',
+            makeDetail('a/stale'),
+            new Date(now - REPO_DETAIL_TTL_MS - 1000).toISOString(),
+          ),
+        ],
+        [
+          'a/dead-recent',
+          makeRepo(
+            'a/dead-recent',
+            null,
+            new Date(now - UNAVAILABLE_RETRY_MS + 1000).toISOString(),
+          ),
+        ],
+        [
+          'a/dead-retry',
+          makeRepo('a/dead-retry', null, new Date(now - UNAVAILABLE_RETRY_MS - 1000).toISOString()),
+        ],
       ]);
 
       const targets = reposNeedingDetail(
@@ -117,7 +147,9 @@ describe('discoverySyncShared', () => {
       const existing = makeDetail('foo/gone', 50);
       const repo = makeRepo('foo/gone', existing, '2025-01-01T00:00:00Z');
       const api = {
-        graphqlFetchRepositories: vi.fn(async () => new Map<string, GitHubRepoDetailRead | null>([['foo/gone', null]])),
+        graphqlFetchRepositories: vi.fn(
+          async () => new Map<string, GitHubRepoDetailRead | null>([['foo/gone', null]]),
+        ),
         getRepositoryDetails: vi.fn(),
       } as unknown as GitHubApiService;
       const statuses: Array<WeeklySyncStatus | null> = [];
@@ -140,13 +172,15 @@ describe('discoverySyncShared', () => {
       const changedRepoKeys = new Set<string>();
 
       const api = {
-        graphqlFetchRepositories: vi.fn(async (_fullNames: string[], opts?: { onBatchDone?: (n: number) => void }) => {
-          opts?.onBatchDone?.(1);
-          return new Map<string, GitHubRepoDetailRead | null>([
-            ['foo/kept', null],
-            ['bar/fresh', freshDetail],
-          ]);
-        }),
+        graphqlFetchRepositories: vi.fn(
+          async (_fullNames: string[], opts?: { onBatchDone?: (n: number) => void }) => {
+            opts?.onBatchDone?.(1);
+            return new Map<string, GitHubRepoDetailRead | null>([
+              ['foo/kept', null],
+              ['bar/fresh', freshDetail],
+            ]);
+          },
+        ),
         getRepositoryDetails: vi.fn(),
       } as unknown as GitHubApiService;
 
@@ -254,31 +288,38 @@ describe('discoverySyncShared', () => {
       const statuses3: Array<WeeklySyncStatus | null> = [];
 
       let releaseFirst!: () => void;
-      const firstGate = new Promise<void>((resolve) => { releaseFirst = resolve; });
+      const firstGate = new Promise<void>((resolve) => {
+        releaseFirst = resolve;
+      });
 
-      const run1 = runner.run(async (signal) => {
-        events.push('run1:start');
-        await firstGate;
-        events.push(`run1:end:aborted=${signal.aborted}`);
-      }, (s) => statuses1.push(s));
+      const run1 = runner.run(
+        async (signal) => {
+          events.push('run1:start');
+          await firstGate;
+          events.push(`run1:end:aborted=${signal.aborted}`);
+        },
+        (s) => statuses1.push(s),
+      );
 
       // Both run2 and run3 arrive while run1 is still settling.
-      const run2 = runner.run(async () => {
-        events.push('run2:start');
-      }, (s) => statuses2.push(s));
+      const run2 = runner.run(
+        async () => {
+          events.push('run2:start');
+        },
+        (s) => statuses2.push(s),
+      );
 
-      const run3 = runner.run(async (signal) => {
-        events.push(`run3:start:aborted=${signal.aborted}`);
-      }, (s) => statuses3.push(s));
+      const run3 = runner.run(
+        async (signal) => {
+          events.push(`run3:start:aborted=${signal.aborted}`);
+        },
+        (s) => statuses3.push(s),
+      );
 
       releaseFirst();
       await Promise.all([run1, run2, run3]);
 
-      expect(events).toEqual([
-        'run1:start',
-        'run1:end:aborted=true',
-        'run3:start:aborted=false',
-      ]);
+      expect(events).toEqual(['run1:start', 'run1:end:aborted=true', 'run3:start:aborted=false']);
       expect(statuses1).toEqual([]);
       expect(statuses2).toEqual([]);
       expect(statuses3).toEqual([null]);
@@ -288,11 +329,15 @@ describe('discoverySyncShared', () => {
       const runner = createExclusiveSyncRunner();
       let finished = false;
       let release!: () => void;
-      const gate = new Promise<void>((resolve) => { release = resolve; });
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
       let sawAbort = false;
 
       const runPromise = runner.run(async (signal) => {
-        signal.addEventListener('abort', () => { sawAbort = true; });
+        signal.addEventListener('abort', () => {
+          sawAbort = true;
+        });
         await gate;
         finished = true;
       });
@@ -309,7 +354,9 @@ describe('discoverySyncShared', () => {
       const runnerA = createExclusiveSyncRunner();
       const runnerB = createExclusiveSyncRunner();
       let releaseA!: () => void;
-      const gateA = new Promise<void>((resolve) => { releaseA = resolve; });
+      const gateA = new Promise<void>((resolve) => {
+        releaseA = resolve;
+      });
       let bCompletedWhileARunning = false;
 
       const runA = runnerA.run(async () => {
@@ -331,8 +378,20 @@ describe('discoverySyncShared', () => {
       const now = Date.parse('2026-06-01T12:00:00Z');
       expect(isTimestampWithinWindow(null, RECENT_SYNC_SKIP_MS, now)).toBe(false);
       expect(isTimestampWithinWindow('not-a-date', RECENT_SYNC_SKIP_MS, now)).toBe(false);
-      expect(isTimestampWithinWindow(new Date(now - RECENT_SYNC_SKIP_MS + 1).toISOString(), RECENT_SYNC_SKIP_MS, now)).toBe(true);
-      expect(isTimestampWithinWindow(new Date(now - RECENT_SYNC_SKIP_MS).toISOString(), RECENT_SYNC_SKIP_MS, now)).toBe(false);
+      expect(
+        isTimestampWithinWindow(
+          new Date(now - RECENT_SYNC_SKIP_MS + 1).toISOString(),
+          RECENT_SYNC_SKIP_MS,
+          now,
+        ),
+      ).toBe(true);
+      expect(
+        isTimestampWithinWindow(
+          new Date(now - RECENT_SYNC_SKIP_MS).toISOString(),
+          RECENT_SYNC_SKIP_MS,
+          now,
+        ),
+      ).toBe(false);
     });
 
     it('evaluates signature-checked recency and normalizes follow signatures', () => {
@@ -341,9 +400,30 @@ describe('discoverySyncShared', () => {
       expect(sig).toBe('alpha,beta,gamma');
 
       const recentTs = new Date(now - 5_000).toISOString();
-      expect(isRecentlySynced({ lastSyncedAt: recentTs, followsSignature: sig }, sig, RECENT_SYNC_SKIP_MS, now)).toBe(true);
-      expect(isRecentlySynced({ lastSyncedAt: recentTs, followsSignature: 'alpha' }, sig, RECENT_SYNC_SKIP_MS, now)).toBe(false);
-      expect(isRecentlySynced({ lastSyncedAt: null, followsSignature: sig }, sig, RECENT_SYNC_SKIP_MS, now)).toBe(false);
+      expect(
+        isRecentlySynced(
+          { lastSyncedAt: recentTs, followsSignature: sig },
+          sig,
+          RECENT_SYNC_SKIP_MS,
+          now,
+        ),
+      ).toBe(true);
+      expect(
+        isRecentlySynced(
+          { lastSyncedAt: recentTs, followsSignature: 'alpha' },
+          sig,
+          RECENT_SYNC_SKIP_MS,
+          now,
+        ),
+      ).toBe(false);
+      expect(
+        isRecentlySynced(
+          { lastSyncedAt: null, followsSignature: sig },
+          sig,
+          RECENT_SYNC_SKIP_MS,
+          now,
+        ),
+      ).toBe(false);
     });
   });
 });

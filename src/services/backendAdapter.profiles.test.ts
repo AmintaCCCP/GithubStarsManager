@@ -47,10 +47,10 @@ describe('BackendAdapter multi-account profilesSupported guard', () => {
         });
       }
       if (url.endsWith('/profiles') && (!init?.method || init.method === 'GET')) {
-        return new Response(
-          JSON.stringify({ profiles: [{ id: 'p_999', login: 'bob' }] }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } },
-        );
+        return new Response(JSON.stringify({ profiles: [{ id: 'p_999', login: 'bob' }] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
       }
       if (url.endsWith('/profiles/p_888') && init?.method === 'DELETE') {
         return new Response(JSON.stringify({ deleted: true }), {

@@ -1,4 +1,3 @@
-
 import { TranslateFn } from '../../i18n/useT';
 import { formatDate, formatNumber, parseValidDate } from '../../i18n/format';
 import { Input } from '../ui/input';
@@ -56,27 +55,44 @@ interface VectorSearchSettingsProps {
 
 export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t }) => {
   const {
-    language, embeddingConfigs, activeEmbeddingConfig, vectorSearchConfig, vectorSearchStatus,
-    vectorIndexingState, addEmbeddingConfig, updateEmbeddingConfig,
-    setActiveEmbeddingConfig, setVectorSearchConfig,
-  } = useAppStore(useShallow((state) => ({
-    language: state.language,
-    embeddingConfigs: state.embeddingConfigs,
-    activeEmbeddingConfig: state.activeEmbeddingConfig,
-    vectorSearchConfig: state.vectorSearchConfig,
-    vectorSearchStatus: state.vectorSearchStatus,
-    vectorIndexingState: state.vectorIndexingState,
-    addEmbeddingConfig: state.addEmbeddingConfig,
-    updateEmbeddingConfig: state.updateEmbeddingConfig,
-    setActiveEmbeddingConfig: state.setActiveEmbeddingConfig,
-    setVectorSearchConfig: state.setVectorSearchConfig,
-  })));
+    language,
+    embeddingConfigs,
+    activeEmbeddingConfig,
+    vectorSearchConfig,
+    vectorSearchStatus,
+    vectorIndexingState,
+    addEmbeddingConfig,
+    updateEmbeddingConfig,
+    setActiveEmbeddingConfig,
+    setVectorSearchConfig,
+  } = useAppStore(
+    useShallow((state) => ({
+      language: state.language,
+      embeddingConfigs: state.embeddingConfigs,
+      activeEmbeddingConfig: state.activeEmbeddingConfig,
+      vectorSearchConfig: state.vectorSearchConfig,
+      vectorSearchStatus: state.vectorSearchStatus,
+      vectorIndexingState: state.vectorIndexingState,
+      addEmbeddingConfig: state.addEmbeddingConfig,
+      updateEmbeddingConfig: state.updateEmbeddingConfig,
+      setActiveEmbeddingConfig: state.setActiveEmbeddingConfig,
+      setVectorSearchConfig: state.setVectorSearchConfig,
+    })),
+  );
   const { toast } = useDialog();
   const validation = useFormValidation<'workerUrl'>();
   const {
-    testingEmbedding, embeddingTestResult, testingWorker, workerTestResult,
-    incrementalTargetCount, testEmbedding, resetEmbeddingTest, testWorker, rebuildIndex,
-    incrementalIndex, abortIndexing,
+    testingEmbedding,
+    embeddingTestResult,
+    testingWorker,
+    workerTestResult,
+    incrementalTargetCount,
+    testEmbedding,
+    resetEmbeddingTest,
+    testWorker,
+    rebuildIndex,
+    incrementalIndex,
+    abortIndexing,
   } = useVectorSearchActions();
 
   const activeConfig = embeddingConfigs.find((config) => config.id === activeEmbeddingConfig);
@@ -110,11 +126,15 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
   const [showAuthToken, setShowAuthToken] = useState(false);
   const [formIndexMode, setFormIndexMode] = useState<'description' | 'readme'>(savedIndexMode);
   const [formReadmeMaxChars, setFormReadmeMaxChars] = useState(savedReadmeMaxChars);
-  const [formReadmeMaxCharsInput, setFormReadmeMaxCharsInput] = useState(String(savedReadmeMaxChars));
+  const [formReadmeMaxCharsInput, setFormReadmeMaxCharsInput] = useState(
+    String(savedReadmeMaxChars),
+  );
   const [formBatchSize, setFormBatchSize] = useState(savedBatchSize);
   const [formBatchSizeInput, setFormBatchSizeInput] = useState(String(savedBatchSize));
   const [formEmbedConcurrency, setFormEmbedConcurrency] = useState(savedEmbedConcurrency);
-  const [formEmbedConcurrencyInput, setFormEmbedConcurrencyInput] = useState(String(savedEmbedConcurrency));
+  const [formEmbedConcurrencyInput, setFormEmbedConcurrencyInput] = useState(
+    String(savedEmbedConcurrency),
+  );
   const [formSearchThreshold, setFormSearchThreshold] = useState(savedSearchThreshold);
   const [formSearchTopK, setFormSearchTopK] = useState(savedSearchTopK);
   const [formSearchTopKInput, setFormSearchTopKInput] = useState(String(savedSearchTopK));
@@ -123,8 +143,12 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
   const [settingsSaved, setSettingsSaved] = useState(false);
   const [detectingDimensions, setDetectingDimensions] = useState(false);
   const [detectError, setDetectError] = useState<string | null>(null);
-  const [detectedInfo, setDetectedInfo] = useState<{ dimensions: number; model: string } | null>(null);
-  const [lastEmbeddingProbeSource, setLastEmbeddingProbeSource] = useState<'test' | 'detect' | null>(null);
+  const [detectedInfo, setDetectedInfo] = useState<{ dimensions: number; model: string } | null>(
+    null,
+  );
+  const [lastEmbeddingProbeSource, setLastEmbeddingProbeSource] = useState<
+    'test' | 'detect' | null
+  >(null);
   const [showDeployGuide, setShowDeployGuide] = useState(false);
   const saveTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const isMountedRef = React.useRef(true);
@@ -212,28 +236,27 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
     return clamped;
   };
 
-  const isDirty = (
-    formApiType !== savedApiType
-    || formBaseUrl !== savedBaseUrl
-    || formApiKey !== savedApiKey
-    || formModel !== savedModel
-    || formDimensions !== savedDimensions
-    || formDimensionsInput !== String(savedDimensions)
-    || formWorkerUrl !== savedWorkerUrl
-    || formAuthToken !== savedAuthToken
-    || formIndexMode !== savedIndexMode
-    || formReadmeMaxChars !== savedReadmeMaxChars
-    || formReadmeMaxCharsInput !== String(savedReadmeMaxChars)
-    || formBatchSize !== savedBatchSize
-    || formBatchSizeInput !== String(savedBatchSize)
-    || formEmbedConcurrency !== savedEmbedConcurrency
-    || formEmbedConcurrencyInput !== String(savedEmbedConcurrency)
-    || formSearchThreshold !== savedSearchThreshold
-    || formSearchTopK !== savedSearchTopK
-    || formSearchTopKInput !== String(savedSearchTopK)
-    || formEnableHyDE !== savedEnableHyDE
-    || formEnableReranking !== savedEnableReranking
-  );
+  const isDirty =
+    formApiType !== savedApiType ||
+    formBaseUrl !== savedBaseUrl ||
+    formApiKey !== savedApiKey ||
+    formModel !== savedModel ||
+    formDimensions !== savedDimensions ||
+    formDimensionsInput !== String(savedDimensions) ||
+    formWorkerUrl !== savedWorkerUrl ||
+    formAuthToken !== savedAuthToken ||
+    formIndexMode !== savedIndexMode ||
+    formReadmeMaxChars !== savedReadmeMaxChars ||
+    formReadmeMaxCharsInput !== String(savedReadmeMaxChars) ||
+    formBatchSize !== savedBatchSize ||
+    formBatchSizeInput !== String(savedBatchSize) ||
+    formEmbedConcurrency !== savedEmbedConcurrency ||
+    formEmbedConcurrencyInput !== String(savedEmbedConcurrency) ||
+    formSearchThreshold !== savedSearchThreshold ||
+    formSearchTopK !== savedSearchTopK ||
+    formSearchTopKInput !== String(savedSearchTopK) ||
+    formEnableHyDE !== savedEnableHyDE ||
+    formEnableReranking !== savedEnableReranking;
 
   const handleSaveAll = (): boolean => {
     if (formWorkerUrl.trim()) {
@@ -348,7 +371,19 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
     onDiscard: handleDiscardChanges,
   });
 
-  const draft = () => ({ apiType: formApiType, baseUrl: formBaseUrl, apiKey: formApiKey, model: formModel, dimensions: formDimensions, workerUrl: formWorkerUrl, authToken: formAuthToken, indexMode: formIndexMode, readmeMaxChars: formReadmeMaxChars, batchSize: formBatchSize, embedConcurrency: formEmbedConcurrency });
+  const draft = () => ({
+    apiType: formApiType,
+    baseUrl: formBaseUrl,
+    apiKey: formApiKey,
+    model: formModel,
+    dimensions: formDimensions,
+    workerUrl: formWorkerUrl,
+    authToken: formAuthToken,
+    indexMode: formIndexMode,
+    readmeMaxChars: formReadmeMaxChars,
+    batchSize: formBatchSize,
+    embedConcurrency: formEmbedConcurrency,
+  });
   const handleTestEmbedding = () => {
     probeEpochRef.current += 1;
     setDetectingDimensions(false);
@@ -358,11 +393,11 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
     return testEmbedding(draft());
   };
   const canAutoDetect = Boolean(
-    !detectingDimensions
-    && !testingEmbedding
-    && formBaseUrl.trim()
-    && formModel.trim()
-    && (formApiType === 'ollama' || formApiKey.trim()),
+    !detectingDimensions &&
+    !testingEmbedding &&
+    formBaseUrl.trim() &&
+    formModel.trim() &&
+    (formApiType === 'ollama' || formApiKey.trim()),
   );
   const handleAutoDetect = async () => {
     if (!canAutoDetect) return;
@@ -400,35 +435,54 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
   const handleIncrementalIndex = () => incrementalIndex(draft());
   const handleAbortIndexing = () => abortIndexing();
   const { isIndexing, phase, phaseDone, phaseTotal, result: indexResult } = vectorIndexingState;
-  const draftWorkerConflict = formWorkerUrl.trim() ? findConflictingVectorProfile(formWorkerUrl) : null;
-  const savedWorkerConflict = savedWorkerUrl.trim() ? findConflictingVectorProfile(savedWorkerUrl) : null;
+  const draftWorkerConflict = formWorkerUrl.trim()
+    ? findConflictingVectorProfile(formWorkerUrl)
+    : null;
+  const savedWorkerConflict = savedWorkerUrl.trim()
+    ? findConflictingVectorProfile(savedWorkerUrl)
+    : null;
   const workerConflict = draftWorkerConflict || savedWorkerConflict;
   const isSavedConfigComplete = Boolean(
-    activeConfig
-    && activeConfig.baseUrl.trim()
-    && activeConfig.model.trim()
-    && (activeConfig.apiType === 'ollama' || activeConfig.apiKey.trim())
-    && savedWorkerUrl.trim()
-    && savedAuthToken.trim()
-    && !savedWorkerConflict,
+    activeConfig &&
+    activeConfig.baseUrl.trim() &&
+    activeConfig.model.trim() &&
+    (activeConfig.apiType === 'ollama' || activeConfig.apiKey.trim()) &&
+    savedWorkerUrl.trim() &&
+    savedAuthToken.trim() &&
+    !savedWorkerConflict,
   );
   const canIndex = isSavedConfigComplete && !isDirty && !draftWorkerConflict;
   const indexingPrerequisites: Array<{ key: string; label: string; isConflict?: boolean }> = [];
   if (!canIndex) {
     if (!formBaseUrl.trim()) {
-      indexingPrerequisites.push({ key: 'api-url', label: t('vectorSearchSettings.prereq-missing-api-url') });
+      indexingPrerequisites.push({
+        key: 'api-url',
+        label: t('vectorSearchSettings.prereq-missing-api-url'),
+      });
     }
     if (!formModel.trim()) {
-      indexingPrerequisites.push({ key: 'model-name', label: t('vectorSearchSettings.prereq-missing-model-name') });
+      indexingPrerequisites.push({
+        key: 'model-name',
+        label: t('vectorSearchSettings.prereq-missing-model-name'),
+      });
     }
     if (formApiType !== 'ollama' && !formApiKey.trim()) {
-      indexingPrerequisites.push({ key: 'api-key', label: t('vectorSearchSettings.prereq-missing-api-key') });
+      indexingPrerequisites.push({
+        key: 'api-key',
+        label: t('vectorSearchSettings.prereq-missing-api-key'),
+      });
     }
     if (!formWorkerUrl.trim()) {
-      indexingPrerequisites.push({ key: 'worker-url', label: t('vectorSearchSettings.prereq-missing-worker-url') });
+      indexingPrerequisites.push({
+        key: 'worker-url',
+        label: t('vectorSearchSettings.prereq-missing-worker-url'),
+      });
     }
     if (!formAuthToken.trim()) {
-      indexingPrerequisites.push({ key: 'auth-token', label: t('vectorSearchSettings.prereq-missing-auth-token') });
+      indexingPrerequisites.push({
+        key: 'auth-token',
+        label: t('vectorSearchSettings.prereq-missing-auth-token'),
+      });
     }
     if (workerConflict) {
       indexingPrerequisites.push({
@@ -440,7 +494,10 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
       });
     }
     if (isDirty) {
-      indexingPrerequisites.push({ key: 'unsaved', label: t('vectorSearchSettings.prereq-unsaved-changes') });
+      indexingPrerequisites.push({
+        key: 'unsaved',
+        label: t('vectorSearchSettings.prereq-unsaved-changes'),
+      });
     }
   }
 
@@ -475,7 +532,11 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
               onClick={handleRebuildIndex}
               disabled={isIndexing || !canIndex}
             >
-              {isIndexing ? <LoaderCircle className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
+              {isIndexing ? (
+                <LoaderCircle className="size-4 animate-spin" />
+              ) : (
+                <RefreshCw className="size-4" />
+              )}
               <span>{t('vectorSearchSettings.rebuild-vector-index')}</span>
             </Button>
             <Button
@@ -485,19 +546,20 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
               onClick={handleIncrementalIndex}
               disabled={isIndexing || !canIndex || incrementalTargetCount === 0}
             >
-              {isIndexing ? <LoaderCircle className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
+              {isIndexing ? (
+                <LoaderCircle className="size-4 animate-spin" />
+              ) : (
+                <RefreshCw className="size-4" />
+              )}
               <span>{t('vectorSearchSettings.incremental-index')}</span>
               {incrementalTargetCount > 0 && (
-                <Badge variant="secondary" className="ml-0.5 tabular-nums">{incrementalTargetCount}</Badge>
+                <Badge variant="secondary" className="ml-0.5 tabular-nums">
+                  {incrementalTargetCount}
+                </Badge>
               )}
             </Button>
             {isIndexing && (
-              <Button
-                type="button"
-                variant="danger-solid"
-                size="md"
-                onClick={handleAbortIndexing}
-              >
+              <Button type="button" variant="danger-solid" size="md" onClick={handleAbortIndexing}>
                 <Square className="size-4" />
                 <span>{t('vectorSearchSettings.abort')}</span>
               </Button>
@@ -512,13 +574,22 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
                   <p className="text-label font-medium text-foreground">
                     {t('vectorSearchSettings.complete-setup-to-enable-indexing')}
                   </p>
-                  <ul className="mt-2 space-y-1.5" aria-label={t('vectorSearchSettings.complete-setup-to-enable-indexing')}>
+                  <ul
+                    className="mt-2 space-y-1.5"
+                    aria-label={t('vectorSearchSettings.complete-setup-to-enable-indexing')}
+                  >
                     {indexingPrerequisites.map((item) => (
                       <li key={item.key} className="flex items-center gap-2 text-label-sm">
                         {item.isConflict ? (
-                          <CircleX className="size-3.5 shrink-0 text-destructive" aria-hidden="true" />
+                          <CircleX
+                            className="size-3.5 shrink-0 text-destructive"
+                            aria-hidden="true"
+                          />
                         ) : (
-                          <span className="flex size-3.5 shrink-0 items-center justify-center" aria-hidden="true">
+                          <span
+                            className="flex size-3.5 shrink-0 items-center justify-center"
+                            aria-hidden="true"
+                          >
                             <span
                               className={`size-1.5 rounded-full ${
                                 item.key === 'unsaved' ? 'bg-warning' : 'bg-current text-tertiary'
@@ -564,9 +635,16 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
         </SettingsCard>
 
         {indexResult && (
-          <Alert variant={indexResult.errors > 0 && indexResult.indexed === 0 ? 'destructive' : 'default'}>
+          <Alert
+            variant={
+              indexResult.errors > 0 && indexResult.indexed === 0 ? 'destructive' : 'default'
+            }
+          >
             <AlertDescription>
-              {t('vectorSearchSettings.indexing-complete')}: {indexResult.indexed} {t('vectorSearchSettings.indexed')}, {indexResult.skipped} {t('vectorSearchSettings.skipped')}, {indexResult.errors} {t('vectorSearchSettings.errors')}
+              {t('vectorSearchSettings.indexing-complete')}: {indexResult.indexed}{' '}
+              {t('vectorSearchSettings.indexed')}, {indexResult.skipped}{' '}
+              {t('vectorSearchSettings.skipped')}, {indexResult.errors}{' '}
+              {t('vectorSearchSettings.errors')}
               {indexResult.error && <div className="mt-1 text-label-sm">{indexResult.error}</div>}
             </AlertDescription>
           </Alert>
@@ -576,10 +654,17 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
       <SettingsSection title={t('vectorSearchSettings.embedding-model-configuration')}>
         <SettingsCard className="space-y-4 p-3.5">
           <div>
-            <h4 id="embedding-model-source-label" className="mb-2 block text-label font-medium text-foreground">
+            <h4
+              id="embedding-model-source-label"
+              className="mb-2 block text-label font-medium text-foreground"
+            >
               {t('vectorSearchSettings.model-source')}
             </h4>
-            <div role="group" aria-labelledby="embedding-model-source-label" className="flex flex-wrap gap-1.5">
+            <div
+              role="group"
+              aria-labelledby="embedding-model-source-label"
+              className="flex flex-wrap gap-1.5"
+            >
               {EMBEDDING_API_TYPES.map((apiType) => {
                 const isSelected = formApiType === apiType;
                 return (
@@ -605,7 +690,10 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
           </div>
 
           <div>
-            <label htmlFor="embedding-api-url" className="mb-1.5 block text-label font-medium text-foreground">
+            <label
+              htmlFor="embedding-api-url"
+              className="mb-1.5 block text-label font-medium text-foreground"
+            >
               {t('vectorSearchSettings.api-url')}
             </label>
             <Input
@@ -633,7 +721,10 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
           </div>
 
           <div>
-            <label htmlFor="embedding-api-key" className="mb-1.5 block text-label font-medium text-foreground">
+            <label
+              htmlFor="embedding-api-key"
+              className="mb-1.5 block text-label font-medium text-foreground"
+            >
               {t('vectorSearchSettings.api-key')}
             </label>
             <div className="relative">
@@ -645,14 +736,20 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
                   setFormApiKey(e.target.value);
                   invalidateEmbeddingProbe();
                 }}
-                placeholder={formApiType === 'ollama' ? t('vectorSearchSettings.optional') : 'sk-xxx'}
+                placeholder={
+                  formApiType === 'ollama' ? t('vectorSearchSettings.optional') : 'sk-xxx'
+                }
                 className="pr-9"
               />
               <Button
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                aria-label={showApiKey ? t('vectorSearchSettings.hide-api-key') : t('vectorSearchSettings.show-api-key')}
+                aria-label={
+                  showApiKey
+                    ? t('vectorSearchSettings.hide-api-key')
+                    : t('vectorSearchSettings.show-api-key')
+                }
                 onClick={() => setShowApiKey(!showApiKey)}
                 className="absolute right-1 top-1/2 -translate-y-1/2 text-secondary"
               >
@@ -667,7 +764,10 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
           </div>
 
           <div>
-            <label htmlFor="embedding-model" className="mb-1.5 block text-label font-medium text-foreground">
+            <label
+              htmlFor="embedding-model"
+              className="mb-1.5 block text-label font-medium text-foreground"
+            >
               {t('vectorSearchSettings.model-name')}
             </label>
             <Input
@@ -691,7 +791,10 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
           </div>
 
           <div>
-            <label htmlFor="embedding-dimensions" className="mb-1.5 block text-label font-medium text-foreground">
+            <label
+              htmlFor="embedding-dimensions"
+              className="mb-1.5 block text-label font-medium text-foreground"
+            >
               {t('vectorSearchSettings.vector-dimensions')}
             </label>
             <div className="flex gap-2">
@@ -705,7 +808,10 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
                   invalidateEmbeddingProbe();
                 }}
                 onDraftCommit={(parsed) => {
-                  const dimensions = parsed !== null && parsed > 0 ? parsed : DEFAULT_EMBEDDING_DIMENSIONS[formApiType];
+                  const dimensions =
+                    parsed !== null && parsed > 0
+                      ? parsed
+                      : DEFAULT_EMBEDDING_DIMENSIONS[formApiType];
                   setFormDimensions(dimensions);
                   setFormDimensionsInput(String(dimensions));
                 }}
@@ -750,7 +856,9 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
               variant="primary"
               size="md"
               onClick={handleTestEmbedding}
-              disabled={testingEmbedding || detectingDimensions || !formBaseUrl.trim() || !formModel.trim()}
+              disabled={
+                testingEmbedding || detectingDimensions || !formBaseUrl.trim() || !formModel.trim()
+              }
             >
               {testingEmbedding && lastEmbeddingProbeSource === 'test' ? (
                 <LoaderCircle className="size-4 animate-spin" />
@@ -763,11 +871,19 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
 
           {lastEmbeddingProbeSource === 'test' && embeddingTestResult && (
             <Alert variant={embeddingTestResult.success ? 'default' : 'destructive'}>
-              {embeddingTestResult.success ? <CircleCheckBig className="size-4" aria-hidden="true" /> : <CircleX className="size-4" aria-hidden="true" />}
+              {embeddingTestResult.success ? (
+                <CircleCheckBig className="size-4" aria-hidden="true" />
+              ) : (
+                <CircleX className="size-4" aria-hidden="true" />
+              )}
               <AlertDescription>
                 {embeddingTestResult.success
-                  ? t('vectorSearchSettings.connection-successful-dimensions', { dimensions: embeddingTestResult.dimensions })
-                  : t('vectorSearchSettings.connection-failed-detail', { error: embeddingTestResult.error })}
+                  ? t('vectorSearchSettings.connection-successful-dimensions', {
+                      dimensions: embeddingTestResult.dimensions,
+                    })
+                  : t('vectorSearchSettings.connection-failed-detail', {
+                      error: embeddingTestResult.error,
+                    })}
               </AlertDescription>
             </Alert>
           )}
@@ -797,7 +913,10 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
           </FormField>
 
           <div>
-            <label htmlFor="vectorize-auth-token" className="mb-1.5 block text-label font-medium text-foreground">
+            <label
+              htmlFor="vectorize-auth-token"
+              className="mb-1.5 block text-label font-medium text-foreground"
+            >
               {t('vectorSearchSettings.auth-token')}
             </label>
             <div className="relative">
@@ -813,7 +932,11 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                aria-label={showAuthToken ? t('vectorSearchSettings.hide-auth-token') : t('vectorSearchSettings.show-auth-token')}
+                aria-label={
+                  showAuthToken
+                    ? t('vectorSearchSettings.hide-auth-token')
+                    : t('vectorSearchSettings.show-auth-token')
+                }
                 onClick={() => setShowAuthToken(!showAuthToken)}
                 className="absolute right-1 top-1/2 -translate-y-1/2 text-secondary"
               >
@@ -830,18 +953,31 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
               onClick={handleTestWorker}
               disabled={testingWorker || !formWorkerUrl}
             >
-              {testingWorker ? <LoaderCircle className="size-4 animate-spin" /> : <Zap className="size-4" />}
+              {testingWorker ? (
+                <LoaderCircle className="size-4 animate-spin" />
+              ) : (
+                <Zap className="size-4" />
+              )}
               <span>{t('vectorSearchSettings.test-worker-connection')}</span>
             </Button>
           </div>
 
           {workerTestResult && (
             <Alert variant={workerTestResult.success ? 'default' : 'destructive'}>
-              {workerTestResult.success ? <CircleCheckBig className="size-4" aria-hidden="true" /> : <CircleX className="size-4" aria-hidden="true" />}
+              {workerTestResult.success ? (
+                <CircleCheckBig className="size-4" aria-hidden="true" />
+              ) : (
+                <CircleX className="size-4" aria-hidden="true" />
+              )}
               <AlertDescription>
                 {workerTestResult.success
-                  ? t('vectorSearchSettings.connection-successful-vectors', { vectorCount: workerTestResult.vectorCount, dimensions: workerTestResult.dimensions })
-                  : t('vectorSearchSettings.connection-failed-detail', { error: workerTestResult.error })}
+                  ? t('vectorSearchSettings.connection-successful-vectors', {
+                      vectorCount: workerTestResult.vectorCount,
+                      dimensions: workerTestResult.dimensions,
+                    })
+                  : t('vectorSearchSettings.connection-failed-detail', {
+                      error: workerTestResult.error,
+                    })}
               </AlertDescription>
             </Alert>
           )}
@@ -851,12 +987,18 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
       <SettingsSection title={t('vectorSearchSettings.status')}>
         <SettingsCard>
           <SettingsRow
-            icon={vectorSearchStatus?.connected
-              ? <CircleCheckBig className="text-status-green" />
-              : <CircleX className="text-tertiary" />}
-            title={vectorSearchStatus?.connected
-              ? t('vectorSearchSettings.worker-connected')
-              : t('vectorSearchSettings.worker-not-connected')}
+            icon={
+              vectorSearchStatus?.connected ? (
+                <CircleCheckBig className="text-status-green" />
+              ) : (
+                <CircleX className="text-tertiary" />
+              )
+            }
+            title={
+              vectorSearchStatus?.connected
+                ? t('vectorSearchSettings.worker-connected')
+                : t('vectorSearchSettings.worker-not-connected')
+            }
           />
           {activeConfig && (
             <>
@@ -872,10 +1014,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
           {vectorSearchStatus?.vectorCount !== undefined && (
             <>
               <SettingsDivider />
-              <SettingsRow
-                icon={<Database />}
-                title={t('vectorSearchSettings.indexed-vectors')}
-              >
+              <SettingsRow icon={<Database />} title={t('vectorSearchSettings.indexed-vectors')}>
                 <span className="text-label font-medium text-foreground tabular-nums">
                   {formatNumber(vectorSearchStatus.vectorCount, language)}
                 </span>
@@ -898,12 +1037,12 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
           {vectorLastSyncDate && (
             <>
               <SettingsDivider />
-              <SettingsRow
-                icon={<Clock />}
-                title={t('vectorSearchSettings.last-sync')}
-              >
+              <SettingsRow icon={<Clock />} title={t('vectorSearchSettings.last-sync')}>
                 <span className="text-label-sm text-secondary tabular-nums">
-                  {formatDate(vectorLastSyncDate, language, { dateStyle: 'medium', timeStyle: 'short' })}
+                  {formatDate(vectorLastSyncDate, language, {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                  })}
                 </span>
               </SettingsRow>
             </>
@@ -914,10 +1053,17 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
       <SettingsSection title={t('vectorSearchSettings.index-content')}>
         <SettingsCard className="space-y-4 p-3.5">
           <div className="space-y-2">
-            <h4 id="embedding-index-content-label" className="block text-label font-medium text-foreground">
+            <h4
+              id="embedding-index-content-label"
+              className="block text-label font-medium text-foreground"
+            >
               {t('vectorSearchSettings.index-content')}
             </h4>
-            <div role="group" aria-labelledby="embedding-index-content-label" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div
+              role="group"
+              aria-labelledby="embedding-index-content-label"
+              className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+            >
               <button
                 type="button"
                 onClick={() => setFormIndexMode('description')}
@@ -957,7 +1103,10 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
 
           {formIndexMode === 'readme' && (
             <div className="space-y-1.5">
-              <label htmlFor="readme-max-characters" className="block text-label font-medium text-foreground">
+              <label
+                htmlFor="readme-max-characters"
+                className="block text-label font-medium text-foreground"
+              >
                 {t('vectorSearchSettings.readme-max-characters')}
               </label>
               <NumberInput
@@ -1055,7 +1204,10 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <label htmlFor="embedding-batch-size" className="block text-label font-medium text-foreground">
+                <label
+                  htmlFor="embedding-batch-size"
+                  className="block text-label font-medium text-foreground"
+                >
                   {t('vectorSearchSettings.embedding-batch-size')}
                 </label>
                 <NumberInput
@@ -1076,7 +1228,10 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
                 </p>
               </div>
               <div className="space-y-1.5">
-                <label htmlFor="embedding-concurrency" className="block text-label font-medium text-foreground">
+                <label
+                  htmlFor="embedding-concurrency"
+                  className="block text-label font-medium text-foreground"
+                >
                   {t('vectorSearchSettings.embedding-concurrency')}
                 </label>
                 <NumberInput
@@ -1165,13 +1320,19 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
               aria-controls="vector-deploy-guide"
               aria-label={t('vectorSearchSettings.toggle-deploy-guide')}
             >
-              {showDeployGuide
-                ? <ChevronDown className="size-4 text-secondary" />
-                : <ChevronRight className="size-4 text-secondary" />}
+              {showDeployGuide ? (
+                <ChevronDown className="size-4 text-secondary" />
+              ) : (
+                <ChevronRight className="size-4 text-secondary" />
+              )}
             </Button>
           </div>
 
-          <div id="vector-deploy-guide" hidden={!showDeployGuide} className="space-y-4 border-t border-subtle px-3.5 py-3.5 text-label-sm text-secondary">
+          <div
+            id="vector-deploy-guide"
+            hidden={!showDeployGuide}
+            className="space-y-4 border-t border-subtle px-3.5 py-3.5 text-label-sm text-secondary"
+          >
             <Tabs defaultValue="one-click" className="w-full">
               <TabsList className="mb-3 grid w-full grid-cols-2">
                 <TabsTrigger value="one-click">
@@ -1212,7 +1373,9 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
                     npm run deploy:vector {/* i18n-allow-literal */}
                   </div>
                   <div className="space-y-1 border-t border-subtle pt-2.5 text-label-sm text-secondary">
-                    <p className="font-medium text-foreground">{t('vectorSearchSettings.one-click-platforms-tip')}</p>
+                    <p className="font-medium text-foreground">
+                      {t('vectorSearchSettings.one-click-platforms-tip')}
+                    </p>
                     <p>• {t('vectorSearchSettings.platform-mac-linux')}</p>
                     <p>• {t('vectorSearchSettings.platform-windows')}</p>
                   </div>
@@ -1226,23 +1389,36 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
                   </p>
                   <ol className="list-inside list-decimal space-y-1.5">
                     <li>
-                      <code className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-mono-ui text-foreground">npm install -g wrangler</code>
-                      {t('vectorSearchSettings.then')}
-                      <code className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-mono-ui text-foreground">wrangler login</code>
-                    </li>
-                    <li>
                       <code className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-mono-ui text-foreground">
-                        {`npx wrangler vectorize create github-stars --dimensions=${formDimensions} --metric=cosine`} {/* i18n-allow-literal */}
+                        npm install -g wrangler
+                      </code>
+                      {t('vectorSearchSettings.then')}
+                      <code className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-mono-ui text-foreground">
+                        wrangler login
                       </code>
                     </li>
                     <li>
-                      <code className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-mono-ui text-foreground">cd cloudflare-worker && npm install</code>
+                      <code className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-mono-ui text-foreground">
+                        {`npx wrangler vectorize create github-stars --dimensions=${formDimensions} --metric=cosine`}{' '}
+                        {/* i18n-allow-literal */}
+                      </code>
                     </li>
                     <li>
-                      <code className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-mono-ui text-foreground">wrangler secret put AUTH_TOKEN</code> {/* i18n-allow-literal */}
+                      <code className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-mono-ui text-foreground">
+                        cd cloudflare-worker && npm install
+                      </code>
                     </li>
                     <li>
-                      <code className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-mono-ui text-foreground">npm run deploy</code> {/* i18n-allow-literal */}
+                      <code className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-mono-ui text-foreground">
+                        wrangler secret put AUTH_TOKEN
+                      </code>{' '}
+                      {/* i18n-allow-literal */}
+                    </li>
+                    <li>
+                      <code className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-mono-ui text-foreground">
+                        npm run deploy
+                      </code>{' '}
+                      {/* i18n-allow-literal */}
                     </li>
                   </ol>
                 </div>
@@ -1253,12 +1429,19 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
                   </p>
                   <ol className="list-inside list-decimal space-y-1.5">
                     <li>
-                      <code className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-mono-ui text-foreground">cd cloudflare-worker</code>
+                      <code className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-mono-ui text-foreground">
+                        cd cloudflare-worker
+                      </code>
                     </li>
                     <li>
-                      <code className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-mono-ui text-foreground">npm run deploy</code> {/* i18n-allow-literal */}
+                      <code className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-mono-ui text-foreground">
+                        npm run deploy
+                      </code>{' '}
+                      {/* i18n-allow-literal */}
                       {t('vectorSearchSettings.if-dependencies-changed-run')}
-                      <code className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-mono-ui text-foreground">npm install</code>
+                      <code className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-mono-ui text-foreground">
+                        npm install
+                      </code>
                       {t('vectorSearchSettings.text')}
                     </li>
                   </ol>
@@ -1314,9 +1497,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
               </span>
             </>
           ) : (
-            <span className="text-secondary">
-              {t('vectorSearchSettings.all-changes-saved')}
-            </span>
+            <span className="text-secondary">{t('vectorSearchSettings.all-changes-saved')}</span>
           )}
         </div>
         <div className="flex items-center gap-2">

@@ -56,7 +56,11 @@ describe('useAutoUpdateCheck', () => {
   };
 
   it('sets the update notification when a new version is available', async () => {
-    mocks.checkForUpdates.mockResolvedValue({ hasUpdate: true, currentVersion: '1.0.0', latestVersion });
+    mocks.checkForUpdates.mockResolvedValue({
+      hasUpdate: true,
+      currentVersion: '1.0.0',
+      latestVersion,
+    });
 
     await runCheck();
 
@@ -81,7 +85,11 @@ describe('useAutoUpdateCheck', () => {
 
   it('stays silent when the latest version was dismissed with "don\'t remind again"', async () => {
     mocks.storeState.updatePromptDismissedVersion = '1.2.0';
-    mocks.checkForUpdates.mockResolvedValue({ hasUpdate: true, currentVersion: '1.0.0', latestVersion });
+    mocks.checkForUpdates.mockResolvedValue({
+      hasUpdate: true,
+      currentVersion: '1.0.0',
+      latestVersion,
+    });
 
     await runCheck();
 
@@ -91,7 +99,11 @@ describe('useAutoUpdateCheck', () => {
 
   it('prompts again once a newer version supersedes the dismissed one', async () => {
     mocks.storeState.updatePromptDismissedVersion = '1.1.0';
-    mocks.checkForUpdates.mockResolvedValue({ hasUpdate: true, currentVersion: '1.0.0', latestVersion });
+    mocks.checkForUpdates.mockResolvedValue({
+      hasUpdate: true,
+      currentVersion: '1.0.0',
+      latestVersion,
+    });
 
     await runCheck();
 
@@ -122,7 +134,11 @@ describe('useAutoUpdateCheck', () => {
   });
 
   it('respects a dismissed version recorded after mount but before the check fires', async () => {
-    mocks.checkForUpdates.mockResolvedValue({ hasUpdate: true, currentVersion: '1.0.0', latestVersion });
+    mocks.checkForUpdates.mockResolvedValue({
+      hasUpdate: true,
+      currentVersion: '1.0.0',
+      latestVersion,
+    });
     renderHook(() => useAutoUpdateCheck());
     mocks.storeState.updatePromptDismissedVersion = '1.2.0';
     await act(async () => {
@@ -145,7 +161,10 @@ describe('useAutoUpdateCheck', () => {
     // 请求在途：模拟启动检查已发出但尚未返回
     let resolveCheck: (value: { hasUpdate: boolean; currentVersion: string }) => void = () => {};
     mocks.checkForUpdates.mockImplementation(
-      () => new Promise((resolve) => { resolveCheck = resolve; }),
+      () =>
+        new Promise((resolve) => {
+          resolveCheck = resolve;
+        }),
     );
     renderHook(() => useAutoUpdateCheck());
     await act(async () => {
@@ -166,7 +185,10 @@ describe('useAutoUpdateCheck', () => {
   it('re-reads the enabled flag after the in-flight request resolves', async () => {
     let resolveCheck: (value: { hasUpdate: boolean; currentVersion: string }) => void = () => {};
     mocks.checkForUpdates.mockImplementation(
-      () => new Promise((resolve) => { resolveCheck = resolve; }),
+      () =>
+        new Promise((resolve) => {
+          resolveCheck = resolve;
+        }),
     );
     renderHook(() => useAutoUpdateCheck());
     await act(async () => {

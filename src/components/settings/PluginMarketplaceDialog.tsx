@@ -1,11 +1,31 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { TriangleAlert, LoaderCircle, Package, RefreshCw, Search, Settings2, Store, Trash2 } from 'lucide-react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import {
+  TriangleAlert,
+  LoaderCircle,
+  Package,
+  RefreshCw,
+  Search,
+  Settings2,
+  Store,
+  Trash2,
+} from 'lucide-react';
 import { TranslateFn } from '../../i18n/useT';
 import { useDialog } from '../../hooks/useDialog';
 import { pluginRegistry } from '../../plugins/pluginRegistry';
 import { pluginMarketplaceService } from '../../services/pluginMarketplaceService';
 import { pluginRegistryService, type PluginRegistry } from '../../services/pluginRegistryService';
-import { SUPPORTED_API_VERSIONS, comparePluginVersions, findPluginRemoval } from '../../utils/pluginRegistryStatus';
+import {
+  SUPPORTED_API_VERSIONS,
+  comparePluginVersions,
+  findPluginRemoval,
+} from '../../utils/pluginRegistryStatus';
 import { useUserFacingError } from '../../utils/userFacingError';
 import type {
   MarketplacePluginEntry,
@@ -33,21 +53,19 @@ interface PluginMarketplaceDialogProps {
  * 插件市场弹窗：遍历所有插件源并列出插件，支持在线安装、更新、启用/停用、卸载；
  * "管理插件源"打开二级弹窗。官方注册表的撤销/拉黑状态在这里叠加显示。
  */
-export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = ({ isOpen, onClose, t }) => {
+export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = ({
+  isOpen,
+  onClose,
+  t,
+}) => {
   const { toast } = useDialog();
   const resolveError = useUserFacingError();
-  const {
-    busyPluginId,
-    uninstallTarget,
-    setUninstallTarget,
-    enable,
-    disable,
-    confirmUninstall,
-  } = usePluginLifecycleActions(t);
+  const { busyPluginId, uninstallTarget, setUninstallTarget, enable, disable, confirmUninstall } =
+    usePluginLifecycleActions(t);
   const snapshot = useSyncExternalStore(
     pluginRegistry.subscribe,
     pluginRegistry.getSnapshot,
-    pluginRegistry.getSnapshot
+    pluginRegistry.getSnapshot,
   );
 
   const [state, setState] = useState<MarketplaceState | null>(null);
@@ -60,28 +78,43 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
   /** 并发刷新计数：归零才清除 loading/initializing。 */
   const pendingRefreshCount = useRef(0);
 
-  const refresh = useCallback(async (sourceId?: string) => {
-    // 多个源并发刷新：按未完成计数管理加载态，先完成的源不能提前关掉 loading。
-    pendingRefreshCount.current += 1;
-    setLoading(true);
-    try {
-      const result = await pluginMarketplaceService.refresh(sourceId ? { sourceId } : undefined);
-      if (result.success) setState(result.state);
-      else {
-        console.error('Marketplace refresh failed:', result.error);
-        toast(resolveError(result.error, { domain: 'plugin', fallback: t('pluginSettingsPanel.marketplace-refresh-failed') }), 'error');
+  const refresh = useCallback(
+    async (sourceId?: string) => {
+      // 多个源并发刷新：按未完成计数管理加载态，先完成的源不能提前关掉 loading。
+      pendingRefreshCount.current += 1;
+      setLoading(true);
+      try {
+        const result = await pluginMarketplaceService.refresh(sourceId ? { sourceId } : undefined);
+        if (result.success) setState(result.state);
+        else {
+          console.error('Marketplace refresh failed:', result.error);
+          toast(
+            resolveError(result.error, {
+              domain: 'plugin',
+              fallback: t('pluginSettingsPanel.marketplace-refresh-failed'),
+            }),
+            'error',
+          );
+        }
+      } catch (error) {
+        console.error('Marketplace refresh failed:', error);
+        toast(
+          resolveError(error, {
+            domain: 'plugin',
+            fallback: t('pluginSettingsPanel.marketplace-refresh-failed'),
+          }),
+          'error',
+        );
+      } finally {
+        pendingRefreshCount.current = Math.max(0, pendingRefreshCount.current - 1);
+        if (pendingRefreshCount.current === 0) {
+          setLoading(false);
+          setInitializing(false);
+        }
       }
-    } catch (error) {
-      console.error('Marketplace refresh failed:', error);
-      toast(resolveError(error, { domain: 'plugin', fallback: t('pluginSettingsPanel.marketplace-refresh-failed') }), 'error');
-    } finally {
-      pendingRefreshCount.current = Math.max(0, pendingRefreshCount.current - 1);
-      if (pendingRefreshCount.current === 0) {
-        setLoading(false);
-        setInitializing(false);
-      }
-    }
-  }, [resolveError, t, toast]);
+    },
+    [resolveError, t, toast],
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -89,22 +122,28 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
     setSearch('');
     setSourcesOpen(false);
     setInitializing(true);
-    pluginMarketplaceService.getState().then((initial) => {
-      if (disposed) return;
-      setState(initial);
-      // 只补拉还没有目录缓存的源，避免每次打开都把全部源重新遍历一遍
-      // （GitHub API 匿名配额很有限）。已有缓存则直接展示，用户可手动刷新。
-      for (const entry of initial.entries) {
-        if (entry.status === 'pending') void refresh(entry.source.id);
-      }
-      if (!initial.entries.some((entry) => entry.status === 'pending')) setInitializing(false);
-    }).catch(() => {
-      if (!disposed) setInitializing(false);
-    });
+    pluginMarketplaceService
+      .getState()
+      .then((initial) => {
+        if (disposed) return;
+        setState(initial);
+        // 只补拉还没有目录缓存的源，避免每次打开都把全部源重新遍历一遍
+        // （GitHub API 匿名配额很有限）。已有缓存则直接展示，用户可手动刷新。
+        for (const entry of initial.entries) {
+          if (entry.status === 'pending') void refresh(entry.source.id);
+        }
+        if (!initial.entries.some((entry) => entry.status === 'pending')) setInitializing(false);
+      })
+      .catch(() => {
+        if (!disposed) setInitializing(false);
+      });
     // 官方注册表撤销/拉黑对照：静默加载，失败不阻塞市场。
-    pluginRegistryService.load().then((result) => {
-      if (!disposed && result.success) setOfficialRegistry(result.registry);
-    }).catch(() => undefined);
+    pluginRegistryService
+      .load()
+      .then((result) => {
+        if (!disposed && result.success) setOfficialRegistry(result.registry);
+      })
+      .catch(() => undefined);
     return () => {
       disposed = true;
     };
@@ -137,21 +176,31 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
    */
   const orphanRevoked = useMemo(() => {
     if (!officialRegistry) return [];
-    const inMarketplace = new Set(groups.flatMap((entry) => entry.plugins.map((plugin) => plugin.manifest.id)));
+    const inMarketplace = new Set(
+      groups.flatMap((entry) => entry.plugins.map((plugin) => plugin.manifest.id)),
+    );
     return snapshot.plugins
       .filter((installed) => !inMarketplace.has(installed.manifest.id))
       .map((installed) => ({
         installed,
-        removal: findPluginRemoval(officialRegistry.removed, installed.manifest.id, installed.manifest.version),
+        removal: findPluginRemoval(
+          officialRegistry.removed,
+          installed.manifest.id,
+          installed.manifest.version,
+        ),
       }))
       .filter((item) => item.removal?.action === 'revoke');
   }, [groups, snapshot.plugins, officialRegistry]);
 
   const query = search.trim().toLowerCase();
-  const filterPlugin = useCallback((plugin: MarketplacePluginEntry) => !query
-    || plugin.manifest.name.toLowerCase().includes(query)
-    || plugin.manifest.id.toLowerCase().includes(query)
-    || (plugin.manifest.description ?? '').toLowerCase().includes(query), [query]);
+  const filterPlugin = useCallback(
+    (plugin: MarketplacePluginEntry) =>
+      !query ||
+      plugin.manifest.name.toLowerCase().includes(query) ||
+      plugin.manifest.id.toLowerCase().includes(query) ||
+      (plugin.manifest.description ?? '').toLowerCase().includes(query),
+    [query],
+  );
 
   const install = async (sourceId: string, plugin: MarketplacePluginEntry, replace: boolean) => {
     const key = `${sourceId}:${plugin.directoryName}`;
@@ -169,22 +218,42 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
         // 某些失败路径（如更新后激活失败）会修改本地插件状态，列表也要跟上。
         console.error('Install plugin failed:', result.error);
         await pluginRegistry.refresh();
-        toast(resolveError(result.error, { domain: 'plugin', fallback: t('pluginSettingsPanel.plugin-installation-failed') }), 'error');
+        toast(
+          resolveError(result.error, {
+            domain: 'plugin',
+            fallback: t('pluginSettingsPanel.plugin-installation-failed'),
+          }),
+          'error',
+        );
         return;
       }
       await pluginRegistry.refresh();
       // 主进程明确说"替换后仍处于启用"时才展示保持启用的提示；
       // 其他情况（含停用插件更新、权限变化）提示检查权限后再启用。
       if (replace && result.keptEnabled === true) {
-        toast(t('pluginSettingsPanel.marketplace-update-success-still-enabled-v1', { v1: plugin.manifest.name }), 'success');
+        toast(
+          t('pluginSettingsPanel.marketplace-update-success-still-enabled-v1', {
+            v1: plugin.manifest.name,
+          }),
+          'success',
+        );
       } else {
-        toast(replace
-          ? t('pluginSettingsPanel.marketplace-update-success-v1', { v1: plugin.manifest.name })
-          : t('pluginSettingsPanel.marketplace-install-success-v1', { v1: plugin.manifest.name }), 'success');
+        toast(
+          replace
+            ? t('pluginSettingsPanel.marketplace-update-success-v1', { v1: plugin.manifest.name })
+            : t('pluginSettingsPanel.marketplace-install-success-v1', { v1: plugin.manifest.name }),
+          'success',
+        );
       }
     } catch (error) {
       console.error('Install plugin failed:', error);
-      toast(resolveError(error, { domain: 'plugin', fallback: t('pluginSettingsPanel.plugin-installation-failed') }), 'error');
+      toast(
+        resolveError(error, {
+          domain: 'plugin',
+          fallback: t('pluginSettingsPanel.plugin-installation-failed'),
+        }),
+        'error',
+      );
     } finally {
       setBusyInstallKey(null);
     }
@@ -202,12 +271,16 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
     const removal = officialRegistry
       ? findPluginRemoval(officialRegistry.removed, manifest.id, manifest.version)
       : null;
-    const updateAvailable = !!installed
-      && comparePluginVersions(manifest.version, installed.manifest.version) > 0;
+    const updateAvailable =
+      !!installed && comparePluginVersions(manifest.version, installed.manifest.version) > 0;
     // block/revoke 针对的是"这个具体版本"：目标版本命中记录时禁止安装与更新；
     // 已安装版本被 revoke 时额外提示立即停用（block 不强制停用已装版本）。
     const installedRemoval = installed
-      ? findPluginRemoval(officialRegistry?.removed ?? [], installed.manifest.id, installed.manifest.version)
+      ? findPluginRemoval(
+          officialRegistry?.removed ?? [],
+          installed.manifest.id,
+          installed.manifest.version,
+        )
       : null;
     const installBlocked = removal !== null;
 
@@ -215,15 +288,23 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
     const extraPermissionCount = manifest.permissions.length - visiblePermissions.length;
 
     return (
-      <li key={key} className="flex items-start justify-between gap-4 px-3.5 py-3" data-testid={`marketplace-plugin-${manifest.id}`}>
+      <li
+        key={key}
+        className="flex items-start justify-between gap-4 px-3.5 py-3"
+        data-testid={`marketplace-plugin-${manifest.id}`}
+      >
         <div className="flex min-w-0 gap-3">
           <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-sunken text-tertiary shadow-elev-0">
             <Package className="size-4" />
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="truncate text-label font-medium text-foreground">{manifest.name}</span>
-              <span className="shrink-0 text-label-sm text-tertiary tabular-nums">v{manifest.version}</span>
+              <span className="truncate text-label font-medium text-foreground">
+                {manifest.name}
+              </span>
+              <span className="shrink-0 text-label-sm text-tertiary tabular-nums">
+                v{manifest.version}
+              </span>
               {updateAvailable && (
                 <Badge variant="outline" className="border-warning/30 bg-warning-tint text-warning">
                   {t('pluginSettingsPanel.update-available-v1', { v1: manifest.version })}
@@ -238,15 +319,22 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
               )}
             </div>
             {manifest.description && (
-              <p className="mt-0.5 line-clamp-2 text-label-sm leading-[18px] text-secondary">{manifest.description}</p>
+              <p className="mt-0.5 line-clamp-2 text-label-sm leading-[18px] text-secondary">
+                {manifest.description}
+              </p>
             )}
             {!apiSupported && (
               <p className="mt-1 flex items-center gap-1 text-label-sm text-destructive">
                 <TriangleAlert className="size-3.5" />
-                <span>{t('pluginSettingsPanel.marketplace-unsupported-api-v1', { v1: manifest.apiVersion })}</span>
+                <span>
+                  {t('pluginSettingsPanel.marketplace-unsupported-api-v1', {
+                    v1: manifest.apiVersion,
+                  })}
+                </span>
               </p>
             )}
-            {(removal?.reason || (installedRemoval?.action === 'revoke' ? installedRemoval.reason : null)) && (
+            {(removal?.reason ||
+              (installedRemoval?.action === 'revoke' ? installedRemoval.reason : null)) && (
               <p className="mt-1 text-label-sm text-destructive">
                 {removal?.reason ?? installedRemoval?.reason}
               </p>
@@ -254,11 +342,18 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
             {manifest.permissions.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {visiblePermissions.map((permission) => (
-                  <span key={permission} className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-caption text-secondary">{permission}</span>
+                  <span
+                    key={permission}
+                    className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-caption text-secondary"
+                  >
+                    {permission}
+                  </span>
                 ))}
                 {extraPermissionCount > 0 && (
                   <span className="rounded-xs bg-fill-hover px-1.5 py-0.5 text-caption text-tertiary">
-                    {t('pluginSettingsPanel.marketplace-permissions-more-v1', { v1: extraPermissionCount })}
+                    {t('pluginSettingsPanel.marketplace-permissions-more-v1', {
+                      v1: extraPermissionCount,
+                    })}
                   </span>
                 )}
               </div>
@@ -273,7 +368,9 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
                 checked={installed.enabled}
                 disabled={busyLifecycle}
                 aria-label={t('pluginSettingsPanel.enable-v1', { v1: manifest.name })}
-                onCheckedChange={(checked) => void (checked ? enable(installed) : disable(manifest.id))}
+                onCheckedChange={(checked) =>
+                  void (checked ? enable(installed) : disable(manifest.id))
+                }
               />
               {installedRemoval?.action === 'revoke' && installed.enabled && (
                 <Button
@@ -330,7 +427,11 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
     const sourceLabel = entry.source.name ?? entry.source.url;
     const visiblePlugins = entry.plugins.filter(filterPlugin);
     return (
-      <section key={entry.source.id} className="overflow-hidden rounded-lg bg-raised shadow-elev-1" data-testid={`marketplace-source-${entry.source.id}`}>
+      <section
+        key={entry.source.id}
+        className="overflow-hidden rounded-lg bg-raised shadow-elev-1"
+        data-testid={`marketplace-source-${entry.source.id}`}
+      >
         <header className="flex items-center justify-between gap-2 border-b border-subtle px-3.5 py-2">
           <div className="flex min-w-0 items-center gap-2">
             <Store className="size-4 shrink-0 text-tertiary" />
@@ -353,9 +454,16 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
         {entry.status === 'error' && entry.error && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-subtle bg-destructive-tint px-3.5 py-2 text-label-sm text-destructive">
             <span className="min-w-0 break-all">
-              {t('pluginSettingsPanel.marketplace-source-error')}{resolveError(entry.error, { domain: 'plugin' })}
+              {t('pluginSettingsPanel.marketplace-source-error')}
+              {resolveError(entry.error, { domain: 'plugin' })}
             </span>
-            <Button type="button" variant="outline" size="sm" disabled={loading} onClick={() => void refresh(entry.source.id)}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={loading}
+              onClick={() => void refresh(entry.source.id)}
+            >
               {t('pluginSettingsPanel.marketplace-retry')}
             </Button>
           </div>
@@ -367,7 +475,12 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
             </summary>
             <ul className="mt-1 space-y-1">
               {entry.warnings.map((warning, index) => (
-                <li key={`${entry.source.id}-warning-${index}`} className="break-all text-label-sm text-secondary">{warning}</li>
+                <li
+                  key={`${entry.source.id}-warning-${index}`}
+                  className="break-all text-label-sm text-secondary"
+                >
+                  {warning}
+                </li>
               ))}
             </ul>
           </details>
@@ -404,7 +517,9 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
         fullscreen
         scrollable
       >
-        <p className="text-label text-secondary">{t('pluginSettingsPanel.marketplace-description')}</p>
+        <p className="text-label text-secondary">
+          {t('pluginSettingsPanel.marketplace-description')}
+        </p>
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <div className="relative min-w-[200px] flex-1">
@@ -448,22 +563,37 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
           ) : !hasSources ? (
             <SettingsCard className="flex flex-col items-center justify-center gap-2 px-6 py-10 text-center">
               <Store className="size-10 text-tertiary stroke-[1.5]" aria-hidden="true" />
-              <p className="text-label font-medium text-foreground">{t('pluginSettingsPanel.marketplace-empty')}</p>
-              <p className="max-w-sm text-label-sm text-secondary">{t('pluginSettingsPanel.marketplace-empty-hint')}</p>
-              <Button type="button" variant="primary" size="sm" className="mt-2" onClick={() => setSourcesOpen(true)}>
+              <p className="text-label font-medium text-foreground">
+                {t('pluginSettingsPanel.marketplace-empty')}
+              </p>
+              <p className="max-w-sm text-label-sm text-secondary">
+                {t('pluginSettingsPanel.marketplace-empty-hint')}
+              </p>
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                className="mt-2"
+                onClick={() => setSourcesOpen(true)}
+              >
                 {t('pluginSettingsPanel.sources-add')}
               </Button>
             </SettingsCard>
           ) : !anyVisible ? (
             <SettingsCard className="px-6 py-10 text-center text-label-sm text-secondary">
-              {query ? t('pluginSettingsPanel.marketplace-no-search-results') : t('pluginSettingsPanel.marketplace-empty')}
+              {query
+                ? t('pluginSettingsPanel.marketplace-no-search-results')
+                : t('pluginSettingsPanel.marketplace-empty')}
             </SettingsCard>
           ) : (
             groups.map(renderGroup)
           )}
 
           {orphanRevoked.length > 0 && (
-            <section className="overflow-hidden rounded-lg bg-raised shadow-elev-1 ring-1 ring-destructive/30" data-testid="marketplace-revoked-section">
+            <section
+              className="overflow-hidden rounded-lg bg-raised shadow-elev-1 ring-1 ring-destructive/30"
+              data-testid="marketplace-revoked-section"
+            >
               <h4 className="border-b border-destructive/20 bg-destructive-tint px-3.5 py-2 text-label font-semibold text-destructive">
                 {t('pluginSettingsPanel.marketplace-orphaned-revoked-title')}
               </h4>
@@ -471,16 +601,23 @@ export const PluginMarketplaceDialog: React.FC<PluginMarketplaceDialogProps> = (
                 {orphanRevoked.map(({ installed, removal }, index) => (
                   <React.Fragment key={installed.manifest.id}>
                     {index > 0 && <SettingsDivider />}
-                    <div className="flex items-start justify-between gap-3 px-3.5 py-3" data-testid={`marketplace-revoked-${installed.manifest.id}`}>
+                    <div
+                      className="flex items-start justify-between gap-3 px-3.5 py-3"
+                      data-testid={`marketplace-revoked-${installed.manifest.id}`}
+                    >
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="truncate text-label font-medium text-foreground">{installed.manifest.name}</span>
-                          <span className="shrink-0 text-label-sm text-tertiary tabular-nums">v{installed.manifest.version}</span>
-                          <Badge variant="destructive">
-                            {t('pluginSettingsPanel.revoked')}
-                          </Badge>
+                          <span className="truncate text-label font-medium text-foreground">
+                            {installed.manifest.name}
+                          </span>
+                          <span className="shrink-0 text-label-sm text-tertiary tabular-nums">
+                            v{installed.manifest.version}
+                          </span>
+                          <Badge variant="destructive">{t('pluginSettingsPanel.revoked')}</Badge>
                         </div>
-                        {removal?.reason && <p className="mt-1 text-label-sm text-destructive">{removal.reason}</p>}
+                        {removal?.reason && (
+                          <p className="mt-1 text-label-sm text-destructive">{removal.reason}</p>
+                        )}
                       </div>
                       {installed.enabled && (
                         <Button

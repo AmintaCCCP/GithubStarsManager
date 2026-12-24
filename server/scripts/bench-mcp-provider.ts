@@ -30,9 +30,30 @@ import {
 } from '../src/mcp/repoSearch.js';
 
 const LANGUAGES = ['TypeScript', 'Rust', 'Python', 'Go', 'C++', 'Java', 'Swift', 'Zig', null];
-const CATEGORIES = ['infra', 'ai', 'frontend', 'cli', 'database', 'devtools', 'security', 'mobile', null];
+const CATEGORIES = [
+  'infra',
+  'ai',
+  'frontend',
+  'cli',
+  'database',
+  'devtools',
+  'security',
+  'mobile',
+  null,
+];
 const LICENSES = ['MIT', 'Apache-2.0', 'BSD-3-Clause', 'GPL-3.0', 'NOASSERTION', '', null];
-const TAG_POOL = ['vector', 'sqlite', 'mcp', 'cli', 'web', 'runtime', 'perf', 'sync', 'llm', 'agent'];
+const TAG_POOL = [
+  'vector',
+  'sqlite',
+  'mcp',
+  'cli',
+  'web',
+  'runtime',
+  'perf',
+  'sync',
+  'llm',
+  'agent',
+];
 
 function percentile(sorted: number[], p: number): number {
   if (sorted.length === 0) return 0;
@@ -72,7 +93,7 @@ function seedDatabase(rowCount: number): Database.Database {
       @topics, @ai_summary, @ai_tags, @ai_platforms, @analyzed_at, @analysis_failed,
       @custom_description, @custom_tags, @custom_category, @category_locked,
       @subscribed_to_releases, @license
-    )`
+    )`,
   );
 
   const insertRelease = db.prepare(
@@ -80,7 +101,7 @@ function seedDatabase(rowCount: number): Database.Database {
       id, tag_name, name, published_at, html_url, repo_id, repo_full_name, repo_name, prerelease, draft
     ) VALUES (
       @id, @tag_name, @name, @published_at, @html_url, @repo_id, @repo_full_name, @repo_name, @prerelease, @draft
-    )`
+    )`,
   );
 
   const now = Date.now();
@@ -109,9 +130,15 @@ function seedDatabase(rowCount: number): Database.Database {
         starred_at: '2026-02-12T00:00:00.000Z',
         owner_login: 'acme',
         owner_avatar_url: 'https://avatars.githubusercontent.com/u/1?v=4',
-        topics: JSON.stringify([TAG_POOL[i % TAG_POOL.length], TAG_POOL[(i + 3) % TAG_POOL.length]]),
+        topics: JSON.stringify([
+          TAG_POOL[i % TAG_POOL.length],
+          TAG_POOL[(i + 3) % TAG_POOL.length],
+        ]),
         ai_summary: `AI summary for repo-${i}: fast SQLite and MCP tooling for starred repositories.`,
-        ai_tags: JSON.stringify([TAG_POOL[i % TAG_POOL.length], TAG_POOL[(i + 1) % TAG_POOL.length]]),
+        ai_tags: JSON.stringify([
+          TAG_POOL[i % TAG_POOL.length],
+          TAG_POOL[(i + 1) % TAG_POOL.length],
+        ]),
         ai_platforms: JSON.stringify(['macos', 'linux']),
         analyzed_at: analyzed ? '2026-02-15T00:00:00.000Z' : null,
         analysis_failed: failed,
@@ -164,7 +191,15 @@ function baselineStats() {
       tagCounts[tag] = (tagCounts[tag] || 0) + 1;
     }
   }
-  return { totalRepositories: repos.length, analyzed, failed, subscribed, byLanguage, byLicense, tagCounts };
+  return {
+    totalRepositories: repos.length,
+    analyzed,
+    failed,
+    subscribed,
+    byLanguage,
+    byLicense,
+    tagCounts,
+  };
 }
 
 function baselineSearchRepos(filters: McpSearchFilters) {
@@ -186,10 +221,12 @@ function fmt(ms: number): string {
 function runSuite(rowCount: number) {
   const db = seedDatabase(rowCount);
   const iterations = rowCount >= 10_000 ? 15 : 25;
-  const matchedIds = Array.from({ length: 50 }, (_, idx) => String(((idx + 1) * 19) % rowCount + 1));
+  const matchedIds = Array.from({ length: 50 }, (_, idx) =>
+    String((((idx + 1) * 19) % rowCount) + 1),
+  );
   const batchInputs = [
-    ...Array.from({ length: 25 }, (_, idx) => String(((idx + 1) * 17) % rowCount + 1)),
-    ...Array.from({ length: 25 }, (_, idx) => `ACME/repo-${((idx + 1) * 23) % rowCount + 1}`),
+    ...Array.from({ length: 25 }, (_, idx) => String((((idx + 1) * 17) % rowCount) + 1)),
+    ...Array.from({ length: 25 }, (_, idx) => `ACME/repo-${(((idx + 1) * 23) % rowCount) + 1}`),
   ];
   const unfilteredSearchFilters: McpSearchFilters = {
     limit: 20,
@@ -228,9 +265,14 @@ function runSuite(rowCount: number) {
   try {
     if (rowCount === 5_000) {
       const planNames = db
-        .prepare('EXPLAIN QUERY PLAN SELECT * FROM repositories WHERE full_name COLLATE NOCASE IN (?, ?)')
+        .prepare(
+          'EXPLAIN QUERY PLAN SELECT * FROM repositories WHERE full_name COLLATE NOCASE IN (?, ?)',
+        )
         .all('acme/repo-1', 'acme/repo-2') as Array<{ detail: string }>;
-      console.log('EXPLAIN QUERY PLAN (full_name COLLATE NOCASE IN):', planNames.map((p) => p.detail).join(' | '));
+      console.log(
+        'EXPLAIN QUERY PLAN (full_name COLLATE NOCASE IN):',
+        planNames.map((p) => p.detail).join(' | '),
+      );
     }
 
     runWithDbInstance(db, () => {
@@ -268,14 +310,21 @@ function runSuite(rowCount: number) {
         },
         {
           op: 'getRepositories() 50 mixed',
-          baseline: measure(() => buildBatchLookupResult(batchInputs, (input) => getRepository(input)), iterations),
+          baseline: measure(
+            () => buildBatchLookupResult(batchInputs, (input) => getRepository(input)),
+            iterations,
+          ),
           postFix: measure(() => getRepositories(batchInputs), iterations),
         },
         {
           op: 'getRepoEvidence()',
           baseline: measure(() => {
             const repo = getRepository('acme/repo-1')!;
-            return buildRepoEvidence(repo, getLatestRelease(repo.id), getRepositoryReleases(repo.id));
+            return buildRepoEvidence(
+              repo,
+              getLatestRelease(repo.id),
+              getRepositoryReleases(repo.id),
+            );
           }, iterations),
           postFix: measure(() => getRepoEvidence('acme/repo-1'), iterations),
         },
@@ -306,19 +355,24 @@ function runSuite(rowCount: number) {
         },
         {
           op: `searchRepos() query+lic+hlth (${combinedCheck.total})`,
-          baseline: measure(() => baselineSearchRepos(combinedQueryLicenseHealthFilters), iterations),
+          baseline: measure(
+            () => baselineSearchRepos(combinedQueryLicenseHealthFilters),
+            iterations,
+          ),
           postFix: measure(() => searchRepos(combinedQueryLicenseHealthFilters), iterations),
         },
       ];
 
-      console.log(`\n=== Dataset: ${rowCount.toLocaleString()} repositories (${iterations} iterations) ===`);
+      console.log(
+        `\n=== Dataset: ${rowCount.toLocaleString()} repositories (${iterations} iterations) ===`,
+      );
       console.log(
         'Operation'.padEnd(36),
         'Base p50'.padStart(11),
         'Base p95'.padStart(11),
         'Fix p50'.padStart(11),
         'Fix p95'.padStart(11),
-        'Speedup (p50)'.padStart(15)
+        'Speedup (p50)'.padStart(15),
       );
       for (const row of rows) {
         const speedup = row.baseline.p50 / Math.max(row.postFix.p50, 0.0001);
@@ -328,7 +382,7 @@ function runSuite(rowCount: number) {
           fmt(row.baseline.p95).padStart(11),
           fmt(row.postFix.p50).padStart(11),
           fmt(row.postFix.p95).padStart(11),
-          `${speedup.toFixed(1)}x`.padStart(15)
+          `${speedup.toFixed(1)}x`.padStart(15),
         );
       }
     });

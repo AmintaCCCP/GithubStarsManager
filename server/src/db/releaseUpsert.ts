@@ -18,7 +18,9 @@ export function buildReleaseUpsertSql(isReadConflictValue: ReleaseIsReadConflict
     'releases.published_at IS NOT excluded.published_at',
     'releases.prerelease IS NOT excluded.prerelease',
     'releases.draft IS NOT excluded.draft',
-    ...(isReadConflictValue === 'excluded.is_read' ? ['releases.is_read IS NOT excluded.is_read'] : []),
+    ...(isReadConflictValue === 'excluded.is_read'
+      ? ['releases.is_read IS NOT excluded.is_read']
+      : []),
     'releases.assets IS NOT excluded.assets',
     'releases.repo_id IS NOT excluded.repo_id',
     'releases.repo_full_name IS NOT excluded.repo_full_name',
@@ -57,7 +59,7 @@ export function buildReleaseUpsertSql(isReadConflictValue: ReleaseIsReadConflict
 export function upsertReleases(
   db: Database.Database,
   releases: ReadonlyArray<Record<string, unknown>>,
-  options: UpsertReleasesOptions
+  options: UpsertReleasesOptions,
 ): number {
   if (releases.length === 0) {
     return 0;
@@ -68,7 +70,8 @@ export function upsertReleases(
 
   let count = 0;
   for (const release of releases) {
-    const repository = release.repository as { id?: number; full_name?: string; name?: string } | undefined;
+    const repository = release.repository as
+      { id?: number; full_name?: string; name?: string } | undefined;
     // 合并 UPSERT：仅更新数据列，保留库中已有的 is_read 已读状态，避免整行替换把已读清空。
     // 仅当请求显式携带 is_read 布尔值（如导入/同步完整快照）时才覆盖已读状态。
     const hasExplicitIsRead = typeof release.is_read === 'boolean';
@@ -109,7 +112,7 @@ export function upsertReleases(
       repoFullName,
       repoName,
       release.zipball_url ?? null,
-      release.tarball_url ?? null
+      release.tarball_url ?? null,
     );
     count++;
   }

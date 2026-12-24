@@ -95,7 +95,9 @@ describe('Unified modal unsaved-change guards, pinned footers, and closeDisabled
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
 
     // Dirty auth_token guards Done and Escape
-    fireEvent.change(screen.getByPlaceholderText('auth_token'), { target: { value: 'draft-token' } });
+    fireEvent.change(screen.getByPlaceholderText('auth_token'), {
+      target: { value: 'draft-token' },
+    });
     await user.click(screen.getByRole('button', { name: 'Done' }));
     expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -142,8 +144,12 @@ describe('Unified modal unsaved-change guards, pinned footers, and closeDisabled
     await user.click(screen.getByRole('button', { name: /Add WebDAV/i }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText(/Configuration Name/i), { target: { value: 'Nutstore' } });
-    const footerCancel = screen.getByTestId('modal-footer').querySelector('button') as HTMLButtonElement;
+    fireEvent.change(screen.getByLabelText(/Configuration Name/i), {
+      target: { value: 'Nutstore' },
+    });
+    const footerCancel = screen
+      .getByTestId('modal-footer')
+      .querySelector('button') as HTMLButtonElement;
     await user.click(footerCancel);
     expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
 
@@ -222,7 +228,9 @@ describe('Unified modal unsaved-change guards, pinned footers, and closeDisabled
     expect(screen.getByTestId('modal-scroll-area')).toBeInTheDocument();
     expect(screen.getByTestId('modal-footer')).toBeInTheDocument();
 
-    const footerClose = screen.getByTestId('modal-footer').querySelector('button') as HTMLButtonElement;
+    const footerClose = screen
+      .getByTestId('modal-footer')
+      .querySelector('button') as HTMLButtonElement;
     await user.click(footerClose);
     expect(onClose).toHaveBeenCalledTimes(1);
 
@@ -238,7 +246,12 @@ describe('Unified modal unsaved-change guards, pinned footers, and closeDisabled
     const user = userEvent.setup();
     const onClose = vi.fn();
     const deferred: { resolve: (() => void) | null } = { resolve: null };
-    const onRestore = vi.fn(() => new Promise<void>((resolve) => { deferred.resolve = resolve; }));
+    const onRestore = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          deferred.resolve = resolve;
+        }),
+    );
 
     render(
       <DialogProvider>
@@ -272,7 +285,12 @@ describe('Unified modal unsaved-change guards, pinned footers, and closeDisabled
     const user = userEvent.setup();
     const onOpenChange = vi.fn();
     const deferred: { resolve: (() => void) | null } = { resolve: null };
-    const onSubmit = vi.fn(() => new Promise<void>((resolve) => { deferred.resolve = resolve; }));
+    const onSubmit = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          deferred.resolve = resolve;
+        }),
+    );
 
     render(
       <DialogProvider>
@@ -285,7 +303,9 @@ describe('Unified modal unsaved-change guards, pinned footers, and closeDisabled
     expect(onOpenChange).toHaveBeenCalledWith(false);
 
     // Dirty PAT input prompts before closing
-    fireEvent.change(screen.getByLabelText(/Personal Access Token/i), { target: { value: 'test-token-value' } });
+    fireEvent.change(screen.getByLabelText(/Personal Access Token/i), {
+      target: { value: 'test-token-value' },
+    });
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Keep editing' }));
@@ -308,7 +328,12 @@ describe('Unified modal unsaved-change guards, pinned footers, and closeDisabled
     const user = userEvent.setup();
     const onClose = vi.fn();
     const deferred: { resolve: ((value: boolean) => void) | null } = { resolve: null };
-    const onConfirm = vi.fn(() => new Promise<boolean>((resolve) => { deferred.resolve = resolve; }));
+    const onConfirm = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          deferred.resolve = resolve;
+        }),
+    );
 
     render(
       <DialogProvider>

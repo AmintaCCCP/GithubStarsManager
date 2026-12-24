@@ -44,7 +44,13 @@ const VIEW_SCENES = [
   { name: 'gists', currentView: 'gists', themeMode: 'light' },
   { name: 'releases', currentView: 'releases', themeMode: 'light' },
   { name: 'forks', currentView: 'forks', themeMode: 'light' },
-  { name: 'discovery', currentView: 'subscription', themeMode: 'light', selectedDiscoveryChannel: 'trending', settleMs: 4000 },
+  {
+    name: 'discovery',
+    currentView: 'subscription',
+    themeMode: 'light',
+    selectedDiscoveryChannel: 'trending',
+    settleMs: 4000,
+  },
   // Login page: rendered instead of the app shell when logged out. Not part
   // of ALL_SCENES — global chrome never reaches it.
   { name: 'login', loginScreen: true, themeMode: 'light' },
@@ -152,13 +158,21 @@ const VARIANT_ACTIONS = {
     // A card without releases renders an empty sheet, and cards render in
     // list order (sorted by stars), not fixture order — click the release
     // button inside the first fixture card that actually has releases.
-    steps: [{ clickLocaleKey: 'repositories:repositoryCard.view-releases', withinRepoCard: { withReleases: true } }],
+    steps: [
+      {
+        clickLocaleKey: 'repositories:repositoryCard.view-releases',
+        withinRepoCard: { withReleases: true },
+      },
+    ],
     readySelector: '[role="dialog"]',
     fullPage: false,
   },
   'repositories-release-sheet-notes': {
     steps: [
-      { clickLocaleKey: 'repositories:repositoryCard.view-releases', withinRepoCard: { withReleases: true } },
+      {
+        clickLocaleKey: 'repositories:repositoryCard.view-releases',
+        withinRepoCard: { withReleases: true },
+      },
       { clickReleaseAccordion: 0 },
       { clickLocaleKey: 'releases:repositoryReleaseSheet.notes', role: 'tab' },
     ],
@@ -285,7 +299,9 @@ function resolveFixtureRepo(baseState, selector) {
     if (!repo?.full_name) throw new Error(`fixture repository #${selector} missing`);
     return repo;
   }
-  const withReleases = new Set((baseState.releases ?? []).map((r) => r.repository?.full_name).filter(Boolean));
+  const withReleases = new Set(
+    (baseState.releases ?? []).map((r) => r.repository?.full_name).filter(Boolean),
+  );
   repo = (baseState.repositories ?? []).find((r) => withReleases.has(r.full_name));
   if (!repo?.full_name) throw new Error('fixture has no repository with releases');
   return repo;
@@ -301,7 +317,8 @@ function resolveFixtureRepo(baseState, selector) {
 async function runVariantStep(page, step, baseState, localeResolver) {
   if (step.clickLocaleKey) {
     const text = await localeResolver.resolveLocaleText(step.clickLocaleKey);
-    if (!text) throw new Error(`locale text for ${step.clickLocaleKey} not found in the built bundle`);
+    if (!text)
+      throw new Error(`locale text for ${step.clickLocaleKey} not found in the built bundle`);
     let scope = page;
     if (step.withinRepoCard) {
       // Cards render in list order (sorted by stars etc.), not fixture order —
@@ -309,26 +326,41 @@ async function runVariantStep(page, step, baseState, localeResolver) {
       // requested fixture repository. The card itself is role=button; scoping
       // keeps per-card action buttons out of unrelated cards' matches.
       const repo = resolveFixtureRepo(baseState, step.withinRepoCard);
-      scope = page.getByRole('button', { name: new RegExp(`^${escapeRegExp(repo.full_name)}`) }).first();
+      scope = page
+        .getByRole('button', { name: new RegExp(`^${escapeRegExp(repo.full_name)}`) })
+        .first();
     }
     // Per-card/per-row triggers repeat: the first match is the demo's first
     // card/plugin, which the fixture guarantees to exist.
-    await scope.getByRole(step.role ?? 'button', { name: text }).first().click({ timeout: 10_000 });
+    await scope
+      .getByRole(step.role ?? 'button', { name: text })
+      .first()
+      .click({ timeout: 10_000 });
   } else if (step.clickSelector) {
     await page.locator(step.clickSelector).first().click({ timeout: 10_000 });
   } else if (typeof step.clickReleaseAccordion === 'number') {
     // The release sheet lists releases as accordion items; the per-release
     // assets/notes/summary tabs render only inside the expanded item.
     const repo = resolveFixtureRepo(baseState, { withReleases: true });
-    const releases = (baseState.releases ?? []).filter((r) => r.repository?.full_name === repo.full_name);
+    const releases = (baseState.releases ?? []).filter(
+      (r) => r.repository?.full_name === repo.full_name,
+    );
     const tag = releases[step.clickReleaseAccordion]?.tag_name;
-    if (!tag) throw new Error(`fixture release #${step.clickReleaseAccordion} missing for ${repo.full_name}`);
-    await page.getByRole('button', { name: new RegExp(`^${escapeRegExp(tag)}`) }).first().click({ timeout: 10_000 });
+    if (!tag)
+      throw new Error(
+        `fixture release #${step.clickReleaseAccordion} missing for ${repo.full_name}`,
+      );
+    await page
+      .getByRole('button', { name: new RegExp(`^${escapeRegExp(tag)}`) })
+      .first()
+      .click({ timeout: 10_000 });
   } else if (step.clickRepoCard !== undefined) {
     const repo = resolveFixtureRepo(baseState, step.clickRepoCard);
     // The card's accessible name is "<full_name> - <description>"; anchor on
     // the full name instead of trusting the description suffix.
-    const card = page.getByRole('button', { name: new RegExp(`^${escapeRegExp(repo.full_name)}`) }).first();
+    const card = page
+      .getByRole('button', { name: new RegExp(`^${escapeRegExp(repo.full_name)}`) })
+      .first();
     await card.click({ timeout: 10_000 });
   } else {
     throw new Error('step has no supported click target');
@@ -362,7 +394,8 @@ async function shootVariant(page, variantSpec, baseState, localeResolver, outDir
     let readySelector = action.readySelector ?? null;
     if (action.readyLocaleKey) {
       const title = await localeResolver.resolveLocaleText(action.readyLocaleKey);
-      if (!title) throw new Error(`locale text for ${action.readyLocaleKey} not found in the built bundle`);
+      if (!title)
+        throw new Error(`locale text for ${action.readyLocaleKey} not found in the built bundle`);
       // Escape backslashes AND quotes: escaping only quotes lets a title
       // backslash escape the escape character and break the selector string.
       readySelector = `[role="dialog"]:has-text("${title.replace(/[\\"]/g, '\\$&')}")`;
@@ -405,7 +438,10 @@ const SAFE_MANIFEST_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
  * @returns {string} Sanitized segment.
  */
 const nameSegment = (value, fallback) => {
-  const clean = value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const clean = value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
   return clean || fallback;
 };
 
@@ -427,9 +463,13 @@ async function resolvePluginScenes(url, slugs) {
       console.warn(`  ⚠ plugin:${slug} skipped: unsafe plugin directory name`);
       continue;
     }
-    const manifest = await fetchJson(new URL(`/plugins/${encodeURIComponent(slug)}/manifest.json`, url).href);
+    const manifest = await fetchJson(
+      new URL(`/plugins/${encodeURIComponent(slug)}/manifest.json`, url).href,
+    );
     if (!manifest || typeof manifest !== 'object') {
-      console.warn(`  ⚠ plugin:${slug} skipped: manifest not available at /plugins/${slug}/manifest.json`);
+      console.warn(
+        `  ⚠ plugin:${slug} skipped: manifest not available at /plugins/${slug}/manifest.json`,
+      );
       continue;
     }
     const pages = Array.isArray(manifest.contributes?.pages) ? manifest.contributes.pages : [];
@@ -484,13 +524,15 @@ function buildGitHubApiMock(baseState) {
   const trendingRss = () => {
     const items = baseState.repositories
       .filter((repo) => !repo.fork)
-      .map((repo) => [
-        '<item>',
-        `<title>${repo.full_name}</title>`,
-        `<link>${repo.html_url}</link>`,
-        `<description><![CDATA[ ⭐ ${repo.stargazers_count.toLocaleString('en-US')} | 🍴 ${repo.forks_count.toLocaleString('en-US')} ]]></description>`,
-        '</item>',
-      ].join('\n'))
+      .map((repo) =>
+        [
+          '<item>',
+          `<title>${repo.full_name}</title>`,
+          `<link>${repo.html_url}</link>`,
+          `<description><![CDATA[ ⭐ ${repo.stargazers_count.toLocaleString('en-US')} | 🍴 ${repo.forks_count.toLocaleString('en-US')} ]]></description>`,
+          '</item>',
+        ].join('\n'),
+      )
       .join('\n');
     return `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>GitHub Trending demo</title>${items}</channel></rss>`;
   };
@@ -498,7 +540,11 @@ function buildGitHubApiMock(baseState) {
   return function handleGitHubApi(route) {
     const requestUrl = route.request().url();
     if (requestUrl.startsWith('https://mshibanami.github.io/GitHubTrendingRSS/')) {
-      return route.fulfill({ status: 200, contentType: 'application/rss+xml', body: trendingRss() });
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/rss+xml',
+        body: trendingRss(),
+      });
     }
     const { pathname } = new URL(requestUrl);
     if (pathname === '/search/repositories') {
@@ -520,7 +566,8 @@ function buildGitHubApiMock(baseState) {
     }
     if (pathname === '/user') return json(route, baseState.user);
     if (pathname === '/user/orgs') return json(route, []);
-    if (pathname === '/gists' || pathname === '/gists/starred') return json(route, baseState.gists ?? []);
+    if (pathname === '/gists' || pathname === '/gists/starred')
+      return json(route, baseState.gists ?? []);
     return json(route, { message: 'Not Found' }, 404);
   };
 }
@@ -537,14 +584,16 @@ function parseArgs(argv) {
     if (flag === '--url') args.url = argv[++i];
     else if (flag === '--out') args.out = argv[++i];
     else if (flag === '--only') {
-      args.only = (argv[++i] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+      args.only = (argv[++i] ?? '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
       if (args.only.length === 0) {
         console.error('--only requires at least one scene');
         process.exitCode = 2;
         return null;
       }
-    }
-    else {
+    } else {
       console.error(`Unknown argument: ${flag}`);
       process.exitCode = 2;
       return null;
@@ -586,7 +635,9 @@ function splitOnlySpecs(only) {
       continue;
     }
     if (!known.has(spec)) {
-      console.error(`Unknown scene: ${spec}. Known: ${[...known].join(', ')}; plugin specs: plugin:<slug>; variant specs: ${[...variantSpecs].join(', ')}; "all" for every static scene`);
+      console.error(
+        `Unknown scene: ${spec}. Known: ${[...known].join(', ')}; plugin specs: plugin:<slug>; variant specs: ${[...variantSpecs].join(', ')}; "all" for every static scene`,
+      );
       process.exitCode = 2;
       return null;
     }
@@ -712,7 +763,7 @@ function installPluginHostResponder({ repositories, releasesByRepositoryId, stor
   // plausible fixed data instead.
   const baseWeek = Math.floor(Date.UTC(2026, 0, 5) / 1000);
   const commitActivity = Array.from({ length: 52 }, (_, i) => {
-    const days = Array.from({ length: 7 }, (_, d) => ((i * 13 + d * 7) % 9));
+    const days = Array.from({ length: 7 }, (_, d) => (i * 13 + d * 7) % 9);
     return { days, total: days.reduce((sum, n) => sum + n, 0), week: baseWeek + i * 604800 };
   });
   // Tuple format the page charts: [week epoch, additions, deletions].
@@ -723,8 +774,22 @@ function installPluginHostResponder({ repositories, releasesByRepositoryId, stor
   ]);
   const ownerLogin = (repositories[0]?.full_name ?? 'o/r').split('/')[0];
   const contributors = [
-    { login: ownerLogin, id: 1, contributions: 412, avatar_url: userAvatar, html_url: `https://github.com/${ownerLogin}`, type: 'User' },
-    { login: 'demo-contributor', id: 2, contributions: 87, avatar_url: userAvatar, html_url: 'https://github.com/demo-contributor', type: 'User' },
+    {
+      login: ownerLogin,
+      id: 1,
+      contributions: 412,
+      avatar_url: userAvatar,
+      html_url: `https://github.com/${ownerLogin}`,
+      type: 'User',
+    },
+    {
+      login: 'demo-contributor',
+      id: 2,
+      contributions: 87,
+      avatar_url: userAvatar,
+      html_url: 'https://github.com/demo-contributor',
+      type: 'User',
+    },
   ];
   const languages = { TypeScript: 64200, JavaScript: 21400, CSS: 8100, Shell: 1250 };
   const communityProfile = {
@@ -736,7 +801,10 @@ function installPluginHostResponder({ repositories, releasesByRepositoryId, stor
     const path = String(args?.path ?? '/');
     const httpError = (status) => ({
       success: false,
-      error: { code: 'PLUGIN_NETWORK_HTTP_ERROR', message: `GitHub API returned ${status} for ${path}` },
+      error: {
+        code: 'PLUGIN_NETWORK_HTTP_ERROR',
+        message: `GitHub API returned ${status} for ${path}`,
+      },
     });
     const repoMatch = path.match(/^\/repos\/([^/]+)\/([^/]+)(\/.*)?$/);
     if (repoMatch) {
@@ -750,17 +818,26 @@ function installPluginHostResponder({ repositories, releasesByRepositoryId, stor
       }
       if (rest === '/releases') {
         const repo = reposByFullName.get(fullName);
-        return { success: true, value: { status: 200, body: repo ? (releasesByRepositoryId[repo.id] ?? []) : [], acct } };
+        return {
+          success: true,
+          value: { status: 200, body: repo ? (releasesByRepositoryId[repo.id] ?? []) : [], acct },
+        };
       }
       if (rest === '/pulls' || rest.startsWith('/pulls?')) {
         return { success: true, value: { status: 200, body: [], acct } };
       }
-      if (rest === '/stats/commit_activity') return { success: true, value: { status: 200, body: commitActivity, acct } };
-      if (rest === '/stats/code_frequency') return { success: true, value: { status: 200, body: codeFrequency, acct } };
-      if (rest === '/contributors') return { success: true, value: { status: 200, body: contributors, acct } };
-      if (rest === '/languages') return { success: true, value: { status: 200, body: languages, acct } };
-      if (rest === '/community/profile') return { success: true, value: { status: 200, body: communityProfile, acct } };
-      if (rest === '/security-advisories') return { success: true, value: { status: 200, body: [], acct } };
+      if (rest === '/stats/commit_activity')
+        return { success: true, value: { status: 200, body: commitActivity, acct } };
+      if (rest === '/stats/code_frequency')
+        return { success: true, value: { status: 200, body: codeFrequency, acct } };
+      if (rest === '/contributors')
+        return { success: true, value: { status: 200, body: contributors, acct } };
+      if (rest === '/languages')
+        return { success: true, value: { status: 200, body: languages, acct } };
+      if (rest === '/community/profile')
+        return { success: true, value: { status: 200, body: communityProfile, acct } };
+      if (rest === '/security-advisories')
+        return { success: true, value: { status: 200, body: [], acct } };
       // Anything else: GitHub answers 202 while computing; the pages render
       // that as a computing state instead of hanging or erroring.
       return { success: true, value: { status: 202, body: null, acct } };
@@ -771,7 +848,11 @@ function installPluginHostResponder({ repositories, releasesByRepositoryId, stor
         success: true,
         value: {
           status: 200,
-          body: { login: userMatch[1], html_url: `https://github.com/${userMatch[1]}`, avatar_url: userAvatar },
+          body: {
+            login: userMatch[1],
+            html_url: `https://github.com/${userMatch[1]}`,
+            avatar_url: userAvatar,
+          },
           acct,
         },
       };
@@ -797,18 +878,22 @@ function installPluginHostResponder({ repositories, releasesByRepositoryId, stor
       window.__pluginHostLastNewRequestAt = Date.now();
     }
     const reply = (payload) => {
-      window.parent.postMessage({
-        type: 'plugin-page:response',
-        pluginId: data.pluginId,
-        pageId: data.pageId,
-        requestId: data.requestId,
-        token: data.token,
-        ...payload,
-      }, '*');
+      window.parent.postMessage(
+        {
+          type: 'plugin-page:response',
+          pluginId: data.pluginId,
+          pageId: data.pageId,
+          requestId: data.requestId,
+          token: data.token,
+          ...payload,
+        },
+        '*',
+      );
     };
     const { method, args } = data;
     try {
-      if (method === 'storage.get') return reply({ success: true, value: storage.get(String(args?.key)) ?? null });
+      if (method === 'storage.get')
+        return reply({ success: true, value: storage.get(String(args?.key)) ?? null });
       if (method === 'storage.set') {
         storage.set(String(args?.key), args?.value);
         return reply({ success: true, value: { ok: true } });
@@ -830,11 +915,20 @@ function installPluginHostResponder({ repositories, releasesByRepositoryId, stor
         return reply({ success: true, value: found });
       }
       if (method === 'ai.generate' || method === 'web.search') {
-        return reply({ success: false, error: { code: 'AI_UNAVAILABLE', message: 'preview stub has no AI provider' } });
+        return reply({
+          success: false,
+          error: { code: 'AI_UNAVAILABLE', message: 'preview stub has no AI provider' },
+        });
       }
-      return reply({ success: false, error: { code: 'UNSUPPORTED_METHOD', message: `preview stub does not implement ${method}` } });
+      return reply({
+        success: false,
+        error: { code: 'UNSUPPORTED_METHOD', message: `preview stub does not implement ${method}` },
+      });
     } catch (error) {
-      return reply({ success: false, error: { code: 'STUB_ERROR', message: String(error?.message ?? error) } });
+      return reply({
+        success: false,
+        error: { code: 'STUB_ERROR', message: String(error?.message ?? error) },
+      });
     }
   });
 }
@@ -849,28 +943,42 @@ function installPluginHostResponder({ repositories, releasesByRepositoryId, stor
 async function waitForSettingsTab(page, scene) {
   const expectedPanelId = `settings-tabpanel-${scene.settingsSection ?? scene.settingsTab}`;
   const expectedSubTab = scene.settingsSubTab ?? null;
-  const matched = await page.waitForFunction(({ wantPanelId, wantSubTab }) => {
-    const panel = document.querySelector('[data-settings-sections]');
-    if ((panel?.getAttribute('id') ?? '') !== wantPanelId) return false;
-    if (wantSubTab) {
-      const subTab = document.querySelector(`#settings-subtab-${wantSubTab}[aria-selected="true"]`);
-      if (!subTab) return false;
-    }
-    return true;
-  }, { wantPanelId: expectedPanelId, wantSubTab: expectedSubTab }, { timeout: 15_000, polling: 100 })
+  const matched = await page
+    .waitForFunction(
+      ({ wantPanelId, wantSubTab }) => {
+        const panel = document.querySelector('[data-settings-sections]');
+        if ((panel?.getAttribute('id') ?? '') !== wantPanelId) return false;
+        if (wantSubTab) {
+          const subTab = document.querySelector(
+            `#settings-subtab-${wantSubTab}[aria-selected="true"]`,
+          );
+          if (!subTab) return false;
+        }
+        return true;
+      },
+      { wantPanelId: expectedPanelId, wantSubTab: expectedSubTab },
+      { timeout: 15_000, polling: 100 },
+    )
     .then(() => true)
     .catch(() => false);
   if (!matched) {
-    const diag = await page.evaluate((wantSubTab) => ({
-      panelId: document.querySelector('[data-settings-sections]')?.getAttribute('id') ?? 'none',
-      subTabSelected: wantSubTab
-        ? document.querySelector(`#settings-subtab-${wantSubTab}`)?.getAttribute('aria-selected') ?? 'missing'
-        : null,
-    }), expectedSubTab);
+    const diag = await page.evaluate(
+      (wantSubTab) => ({
+        panelId: document.querySelector('[data-settings-sections]')?.getAttribute('id') ?? 'none',
+        subTabSelected: wantSubTab
+          ? (document
+              .querySelector(`#settings-subtab-${wantSubTab}`)
+              ?.getAttribute('aria-selected') ?? 'missing')
+          : null,
+      }),
+      expectedSubTab,
+    );
     const subTabMsg = expectedSubTab
       ? ` and sub-tab "#settings-subtab-${expectedSubTab}[aria-selected=\\"true\\"]" (saw aria-selected="${diag.subTabSelected}")`
       : '';
-    throw new Error(`${scene.name}: expected active settings tab "${expectedPanelId}" (saw "${diag.panelId}")${subTabMsg}`);
+    throw new Error(
+      `${scene.name}: expected active settings tab "${expectedPanelId}" (saw "${diag.panelId}")${subTabMsg}`,
+    );
   }
 }
 
@@ -905,7 +1013,9 @@ async function shootScene(browser, baseState, scene, url, outDir, localeResolver
       });
       const response = await page.goto(targetUrl, { waitUntil: 'load', timeout: 30_000 });
       if (!response || !response.ok()) {
-        console.warn(`  ⚠ ${scene.name} skipped: plugin asset not available at ${scene.pluginUrl} (${response?.status() ?? 'no response'})`);
+        console.warn(
+          `  ⚠ ${scene.name} skipped: plugin asset not available at ${scene.pluginUrl} (${response?.status() ?? 'no response'})`,
+        );
         // Array contract: an empty record list skips the scene while main's
         // per-record loop keeps processing the remaining scenes.
         return [];
@@ -934,29 +1044,50 @@ async function shootScene(browser, baseState, scene, url, outDir, localeResolver
             schema: 1,
             fields: [
               { id: 'f-upstream', type: 'text', name: '上游跟踪', value: '每周一同步上游 release' },
-              { id: 'f-eval', type: 'note', name: '评估备注', value: '演示数据：推理速度优秀， license 已确认。', format: 'markdown' },
-              { id: 'f-doc', type: 'link', name: '文档', value: 'https://github.com/ollama/ollama#readme' },
+              {
+                id: 'f-eval',
+                type: 'note',
+                name: '评估备注',
+                value: '演示数据：推理速度优秀， license 已确认。',
+                format: 'markdown',
+              },
+              {
+                id: 'f-doc',
+                type: 'link',
+                name: '文档',
+                value: 'https://github.com/ollama/ollama#readme',
+              },
             ],
           },
         },
       });
-      await page.evaluate(({ pluginId, pageId, repo }) => {
-        window.postMessage({
-          type: 'plugin-page:init',
-          pluginId,
-          pageId,
-          token: 'preview-token',
-          context: {
-            repository: repo,
-            language: 'zh',
-            theme: 'light',
-          },
-        }, '*');
-      }, { pluginId: scene.pluginId, pageId: scene.pageId, repo: demoRepo });
+      await page.evaluate(
+        ({ pluginId, pageId, repo }) => {
+          window.postMessage(
+            {
+              type: 'plugin-page:init',
+              pluginId,
+              pageId,
+              token: 'preview-token',
+              context: {
+                repository: repo,
+                language: 'zh',
+                theme: 'light',
+              },
+            },
+            '*',
+          );
+        },
+        { pluginId: scene.pluginId, pageId: scene.pageId, repo: demoRepo },
+      );
       if (scene.readySelector) {
         await page.waitForSelector(scene.readySelector, { timeout: 15_000 });
       } else {
-        await page.waitForFunction(() => !!document.body && document.body.innerText.trim().length > 0, null, { timeout: 15_000 });
+        await page.waitForFunction(
+          () => !!document.body && document.body.innerText.trim().length > 0,
+          null,
+          { timeout: 15_000 },
+        );
       }
       // Explicit readiness beyond the shell: a static title would pass the
       // checks above while bridge data is still loading. Wait until no NEW
@@ -965,43 +1096,59 @@ async function shootScene(browser, baseState, scene, url, outDir, localeResolver
       // repeats identical background requests settles. A page that keeps
       // producing new signatures fails the scene instead of publishing an
       // unfinished screenshot.
-      await page.waitForFunction(() => {
-        const last = window.__pluginHostLastNewRequestAt || 0;
-        return last > 0 && Date.now() - last >= 1500;
-      }, null, { timeout: 45_000, polling: 250 });
-      await page.waitForFunction(() => document.fonts.status === 'loaded', null, { timeout: 10_000 }).catch(() => {});
+      await page.waitForFunction(
+        () => {
+          const last = window.__pluginHostLastNewRequestAt || 0;
+          return last > 0 && Date.now() - last >= 1500;
+        },
+        null,
+        { timeout: 45_000, polling: 250 },
+      );
+      await page
+        .waitForFunction(() => document.fonts.status === 'loaded', null, { timeout: 10_000 })
+        .catch(() => {});
       await page.waitForTimeout(scene.settleMs ?? 600);
       await page.screenshot({ path: shotPath, fullPage: true });
       console.log(`  ✓ ${scene.name} -> ${shotPath}`);
       // Plugin pages are standalone documents; no interaction variants exist
       // for them.
-      return [{
-        scene: scene.name,
-        path: shotPath,
-        ...(scene.pluginSlug ? { pluginSlug: scene.pluginSlug, pageId: scene.pageId } : {}),
-      }];
+      return [
+        {
+          scene: scene.name,
+          path: shotPath,
+          ...(scene.pluginSlug ? { pluginSlug: scene.pluginSlug, pageId: scene.pageId } : {}),
+        },
+      ];
     }
 
     await page.addInitScript(installElectronStub, scene.plugins ?? []);
     await gotoForSeeding(page, url);
-    const seedState = { ...baseState, ...scene, currentView: scene.currentView, themeMode: scene.themeMode };
+    const seedState = {
+      ...baseState,
+      ...scene,
+      currentView: scene.currentView,
+      themeMode: scene.themeMode,
+    };
     if (scene.loginScreen) {
       // Log out: the app then renders the LoginScreen instead of the shell.
       seedState.isAuthenticated = false;
       seedState.githubToken = '';
       seedState.user = null;
     }
-    const seeded = await page.evaluate(
-      seedPersistedState,
-      { state: seedState, version: PERSIST_VERSION },
-    );
+    const seeded = await page.evaluate(seedPersistedState, {
+      state: seedState,
+      version: PERSIST_VERSION,
+    });
     if (!seeded.indexedDB) {
       console.warn(`  (${scene.name}) IndexedDB unavailable; seeded via localStorage fallback`);
     }
     // Navigate to the scene's Settings tab before the app boots: the panel
     // reads this one-shot key on mount. No-op for non-settings scenes.
     if (scene.settingsTab) {
-      await page.evaluate((tab) => sessionStorage.setItem('gsm:pending-settings-tab', tab), scene.settingsTab);
+      await page.evaluate(
+        (tab) => sessionStorage.setItem('gsm:pending-settings-tab', tab),
+        scene.settingsTab,
+      );
     }
     // Seed is durable now; release the phase-1 blocking routes.
     await page.unroute('**/*');
@@ -1013,8 +1160,10 @@ async function shootScene(browser, baseState, scene, url, outDir, localeResolver
     await page.route('**/*', (route) => {
       const requestUrl = route.request().url();
       if (requestUrl.startsWith(origin)) return route.continue();
-      if (requestUrl.startsWith('https://api.github.com/')
-        || requestUrl.startsWith('https://mshibanami.github.io/')) {
+      if (
+        requestUrl.startsWith('https://api.github.com/') ||
+        requestUrl.startsWith('https://mshibanami.github.io/')
+      ) {
         return handleGitHubApi(route);
       }
       return route.abort();
@@ -1027,7 +1176,9 @@ async function shootScene(browser, baseState, scene, url, outDir, localeResolver
       // once the real form has hydrated; a Suspense "Loading..." frame would
       // satisfy a text-based check.
       await page.waitForSelector('#root input', { timeout: 60_000 });
-      await page.waitForFunction(() => document.fonts.status === 'loaded', null, { timeout: 15_000 }).catch(() => {});
+      await page
+        .waitForFunction(() => document.fonts.status === 'loaded', null, { timeout: 15_000 })
+        .catch(() => {});
       await page.waitForTimeout(scene.settleMs ?? 800);
       const baseResults = [];
       if (scene.captureBase !== false) {
@@ -1043,10 +1194,18 @@ async function shootScene(browser, baseState, scene, url, outDir, localeResolver
     // may remain. A timeout fails the run instead of shipping a loading shot.
     await page.waitForSelector('.ui-shell', { timeout: 60_000 });
     await page.waitForSelector('main.app-main', { timeout: 30_000 });
-    await page.waitForFunction(() => {
-      const main = document.querySelector('main.app-main');
-      return !!main && (main.innerText ?? '').trim().length > 0 && !main.querySelector('[role="status"]');
-    }, null, { timeout: 45_000, polling: 250 });
+    await page.waitForFunction(
+      () => {
+        const main = document.querySelector('main.app-main');
+        return (
+          !!main &&
+          (main.innerText ?? '').trim().length > 0 &&
+          !main.querySelector('[role="status"]')
+        );
+      },
+      null,
+      { timeout: 45_000, polling: 250 },
+    );
     // The requested settings tab must actually be active (sessionStorage
     // navigation worked); the panel applies it right after mount, so poll
     // briefly — and fail loudly rather than shoot the General tab.
@@ -1079,19 +1238,32 @@ async function shootScene(browser, baseState, scene, url, outDir, localeResolver
  */
 async function resetPageForVariant(page, scene) {
   if (scene.settingsTab) {
-    await page.evaluate((tab) => sessionStorage.setItem('gsm:pending-settings-tab', tab), scene.settingsTab);
+    await page.evaluate(
+      (tab) => sessionStorage.setItem('gsm:pending-settings-tab', tab),
+      scene.settingsTab,
+    );
   }
   await page.reload({ waitUntil: 'load', timeout: 60_000 });
   if (scene.loginScreen) {
     await page.waitForSelector('#root input', { timeout: 60_000 });
-    await page.waitForFunction(() => document.fonts.status === 'loaded', null, { timeout: 15_000 }).catch(() => {});
+    await page
+      .waitForFunction(() => document.fonts.status === 'loaded', null, { timeout: 15_000 })
+      .catch(() => {});
   } else {
     await page.waitForSelector('.ui-shell', { timeout: 60_000 });
     await page.waitForSelector('main.app-main', { timeout: 30_000 });
-    await page.waitForFunction(() => {
-      const main = document.querySelector('main.app-main');
-      return !!main && (main.innerText ?? '').trim().length > 0 && !main.querySelector('[role="status"]');
-    }, null, { timeout: 45_000, polling: 250 });
+    await page.waitForFunction(
+      () => {
+        const main = document.querySelector('main.app-main');
+        return (
+          !!main &&
+          (main.innerText ?? '').trim().length > 0 &&
+          !main.querySelector('[role="status"]')
+        );
+      },
+      null,
+      { timeout: 45_000, polling: 250 },
+    );
     if (scene.settingsTab) {
       await waitForSettingsTab(page, scene);
     }
@@ -1124,7 +1296,9 @@ async function finishScene(page, scene, results, baseState, localeResolver, outD
         // A failed reset (reload/ready timeout) must not abort the run: skip
         // this variant, keep earlier screenshots, and let the next variant
         // attempt its own reset.
-        console.warn(`  ⚠ ${variant.spec} skipped: variant reset failed: ${error.message.split('\n')[0]}`);
+        console.warn(
+          `  ⚠ ${variant.spec} skipped: variant reset failed: ${error.message.split('\n')[0]}`,
+        );
         continue;
       }
     }
@@ -1158,9 +1332,10 @@ async function main() {
         const variant = SCENE_VARIANTS.find((v) => v.spec === spec);
         if (variant) selected.add(variant.baseScene);
       }
-      staticScenes = SCENES
-        .filter((s) => selected.has(s.name))
-        .map((s) => ({ ...s, captureBase: explicitBase.has(s.name) }));
+      staticScenes = SCENES.filter((s) => selected.has(s.name)).map((s) => ({
+        ...s,
+        captureBase: explicitBase.has(s.name),
+      }));
     }
     // Variants only run when explicitly requested: `all` and global-chrome
     // expansion shoot the default renders; detect attaches variants per
@@ -1174,18 +1349,25 @@ async function main() {
     }
   }
 
-  const baseState = JSON.parse(await readFile(path.join(SCRIPT_DIR, 'fixtures', 'demo-state.json'), 'utf8'));
+  const baseState = JSON.parse(
+    await readFile(path.join(SCRIPT_DIR, 'fixtures', 'demo-state.json'), 'utf8'),
+  );
 
   // Resolve plugin specs against the built bundle before any browser work.
-  const pluginScenes = pluginSlugs.length > 0 ? await resolvePluginScenes(args.url, pluginSlugs) : [];
+  const pluginScenes =
+    pluginSlugs.length > 0 ? await resolvePluginScenes(args.url, pluginSlugs) : [];
   // Electron-only settings tabs need a populated registry: build the stub's
   // plugin list from every manifest the bundle ships.
   if (staticScenes.some((s) => s.electronStub)) {
     const bundled = await listBundledPlugins(args.url);
-    const manifests = await Promise.all(bundled.map(async (slug) => ({
-      slug,
-      manifest: await fetchJson(new URL(`/plugins/${encodeURIComponent(slug)}/manifest.json`, args.url).href),
-    })));
+    const manifests = await Promise.all(
+      bundled.map(async (slug) => ({
+        slug,
+        manifest: await fetchJson(
+          new URL(`/plugins/${encodeURIComponent(slug)}/manifest.json`, args.url).href,
+        ),
+      })),
+    );
     const stubPlugins = manifests
       .filter((entry) => entry.manifest && typeof entry.manifest === 'object')
       .map((entry) => ({
@@ -1193,13 +1375,17 @@ async function main() {
         manifest: entry.manifest,
         enabled: true,
         status: 'active',
-        grantedPermissions: Array.isArray(entry.manifest.permissions) ? entry.manifest.permissions : [],
+        grantedPermissions: Array.isArray(entry.manifest.permissions)
+          ? entry.manifest.permissions
+          : [],
       }));
     for (const scene of staticScenes) {
       if (scene.electronStub) scene.plugins = stubPlugins;
     }
     if (stubPlugins.length === 0) {
-      console.warn('  ⚠ no plugin manifests served under /plugins; electron-only settings scenes will show an empty registry');
+      console.warn(
+        '  ⚠ no plugin manifests served under /plugins; electron-only settings scenes will show an empty registry',
+      );
     }
   }
 
@@ -1231,7 +1417,14 @@ async function main() {
   const results = [];
   try {
     for (const scene of [...staticScenes, ...pluginScenes]) {
-      for (const result of await shootScene(browser, baseState, scene, args.url, args.out, localeResolver)) {
+      for (const result of await shootScene(
+        browser,
+        baseState,
+        scene,
+        args.url,
+        args.out,
+        localeResolver,
+      )) {
         if (result) results.push(result);
       }
     }

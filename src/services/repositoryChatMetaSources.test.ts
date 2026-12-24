@@ -81,12 +81,10 @@ describe('hydrateIssueHitComments', () => {
     expect(startedIssues).toEqual([101, 102, 103]);
     expect(github.getRepositoryIssueComments).toHaveBeenCalledTimes(3);
     for (const issueNumber of [101, 102, 103]) {
-      expect(github.getRepositoryIssueComments).toHaveBeenCalledWith(
-        'owner',
-        'repo',
-        issueNumber,
-        { perPage: 6, signal: controller.signal },
-      );
+      expect(github.getRepositoryIssueComments).toHaveBeenCalledWith('owner', 'repo', issueNumber, {
+        perPage: 6,
+        signal: controller.signal,
+      });
     }
 
     deferreds.get(101)!.resolve([makeComment('alice', 'Fix for 101')]);
@@ -109,7 +107,9 @@ describe('hydrateIssueHitComments', () => {
       [30, createDeferred<IssueComment[]>()],
     ]);
     const github: IssueCommentsReader = {
-      getRepositoryIssueComments: vi.fn((_owner, _repo, issueNumber) => deferreds.get(issueNumber)!.promise),
+      getRepositoryIssueComments: vi.fn(
+        (_owner, _repo, issueNumber) => deferreds.get(issueNumber)!.promise,
+      ),
     };
     const controller = new AbortController();
     const hits = [makeHit(10, 3), makeHit(20, 4), makeHit(30, 1)];
@@ -138,18 +138,30 @@ describe('hydrateIssueHitComments', () => {
     };
     const controller = new AbortController();
     const hits = [
-      makeHit(1, 2),  // index 0, comments > 0 -> eligible
-      makeHit(2, 0),  // index 1, comments === 0 -> skipped
-      makeHit(3, 4),  // index 2, comments > 0 -> eligible
-      makeHit(4, 9),  // index 3, index >= 3 -> skipped
-      makeHit(5, 1),  // index 4, index >= 3 -> skipped
+      makeHit(1, 2), // index 0, comments > 0 -> eligible
+      makeHit(2, 0), // index 1, comments === 0 -> skipped
+      makeHit(3, 4), // index 2, comments > 0 -> eligible
+      makeHit(4, 9), // index 3, index >= 3 -> skipped
+      makeHit(5, 1), // index 4, index >= 3 -> skipped
     ];
 
-    const hydrated = await hydrateIssueHitComments(github, 'owner', 'repo', hits, controller.signal);
+    const hydrated = await hydrateIssueHitComments(
+      github,
+      'owner',
+      'repo',
+      hits,
+      controller.signal,
+    );
 
     expect(github.getRepositoryIssueComments).toHaveBeenCalledTimes(2);
-    expect(github.getRepositoryIssueComments).toHaveBeenNthCalledWith(1, 'owner', 'repo', 1, { perPage: 6, signal: controller.signal });
-    expect(github.getRepositoryIssueComments).toHaveBeenNthCalledWith(2, 'owner', 'repo', 3, { perPage: 6, signal: controller.signal });
+    expect(github.getRepositoryIssueComments).toHaveBeenNthCalledWith(1, 'owner', 'repo', 1, {
+      perPage: 6,
+      signal: controller.signal,
+    });
+    expect(github.getRepositoryIssueComments).toHaveBeenNthCalledWith(2, 'owner', 'repo', 3, {
+      perPage: 6,
+      signal: controller.signal,
+    });
     expect(hydrated.map((item) => item.number)).toEqual([1, 2, 3, 4, 5]);
     expect(hydrated[0].commentThreads).toEqual([makeComment('dev', 'Comment on #1')]);
     expect(hydrated[1].commentThreads).toEqual([]);
@@ -170,7 +182,13 @@ describe('hydrateIssueHitComments', () => {
     const controller = new AbortController();
     const hits = [makeHit(201, 2), makeHit(202, 3), makeHit(203, 1)];
 
-    const hydrated = await hydrateIssueHitComments(github, 'owner', 'repo', hits, controller.signal);
+    const hydrated = await hydrateIssueHitComments(
+      github,
+      'owner',
+      'repo',
+      hits,
+      controller.signal,
+    );
 
     expect(hydrated.map((item) => item.number)).toEqual([201, 202, 203]);
     expect(hydrated[0].commentThreads).toEqual([makeComment('maintainer', 'Workaround for #201')]);
@@ -182,11 +200,18 @@ describe('hydrateIssueHitComments', () => {
     const controller = new AbortController();
     const abortError = new DOMException('Repository tool call timed out.', 'TimeoutError');
     const github: IssueCommentsReader = {
-      getRepositoryIssueComments: vi.fn((_owner, _repo, _issueNumber, options) => new Promise<IssueComment[]>((_resolve, reject) => {
-        options?.signal?.addEventListener('abort', () => {
-          reject(options.signal?.reason ?? abortError);
-        }, { once: true });
-      })),
+      getRepositoryIssueComments: vi.fn(
+        (_owner, _repo, _issueNumber, options) =>
+          new Promise<IssueComment[]>((_resolve, reject) => {
+            options?.signal?.addEventListener(
+              'abort',
+              () => {
+                reject(options.signal?.reason ?? abortError);
+              },
+              { once: true },
+            );
+          }),
+      ),
     };
     const hits = [makeHit(301, 2), makeHit(302, 3), makeHit(303, 4)];
 
@@ -229,7 +254,10 @@ describe('hydrateIssueHitComments', () => {
     for (const [index, hit] of hits.entries()) {
       let comments: IssueComment[] = [];
       if (index < 3 && hit.comments > 0) {
-        comments = await github.getRepositoryIssueComments('owner', 'repo', hit.number, { perPage: 6, signal: controller.signal });
+        comments = await github.getRepositoryIssueComments('owner', 'repo', hit.number, {
+          perPage: 6,
+          signal: controller.signal,
+        });
       }
       sequentialResult.push({ ...hit, commentThreads: comments });
     }
@@ -237,7 +265,13 @@ describe('hydrateIssueHitComments', () => {
 
     // Optimized: shared parallel helper
     const parallelStart = performance.now();
-    const parallelResult = await hydrateIssueHitComments(github, 'owner', 'repo', hits, controller.signal);
+    const parallelResult = await hydrateIssueHitComments(
+      github,
+      'owner',
+      'repo',
+      hits,
+      controller.signal,
+    );
     const parallelElapsedMs = performance.now() - parallelStart;
 
     expect(parallelResult).toEqual(sequentialResult);

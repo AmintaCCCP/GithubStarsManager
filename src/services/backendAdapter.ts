@@ -4,18 +4,19 @@ import { logger } from './logger';
 import { getProfileHeader, isDefaultProfile } from './profileStorage';
 import { setBackendAvailability, setBackendProbed } from './scrapeSupport';
 
-import { Repository, Release, AIConfig, WebDAVConfig, EmbeddingConfig, VectorSearchConfig } from '../types';
+import {
+  Repository,
+  Release,
+  AIConfig,
+  WebDAVConfig,
+  EmbeddingConfig,
+  VectorSearchConfig,
+} from '../types';
 import { useAppStore } from '../store/useAppStore';
 import { isReadmeCandidateItem, type GitHubReadmeCandidateItem } from '../utils/readmeVariants';
 
 export type SyncSlice =
-  | 'repos'
-  | 'releases'
-  | 'ai'
-  | 'webdav'
-  | 'embedding'
-  | 'vectorSearch'
-  | 'settings';
+  'repos' | 'releases' | 'ai' | 'webdav' | 'embedding' | 'vectorSearch' | 'settings';
 
 export type SyncRevisions = Record<SyncSlice, number>;
 
@@ -42,10 +43,7 @@ const JSON_ARRAY_SETTING_KEYS = new Set([
   'customCategories',
   'assetFilters',
 ]);
-const JSON_OBJECT_SETTING_KEYS = new Set([
-  'releaseSourceSettings',
-  'defaultCategoryOverrides',
-]);
+const JSON_OBJECT_SETTING_KEYS = new Set(['releaseSourceSettings', 'defaultCategoryOverrides']);
 
 /**
  * Parse a SQLite TEXT setting back into an object or array.
@@ -56,7 +54,12 @@ const parseJsonSetting = (value: unknown, expect: 'object' | 'array'): unknown =
   try {
     const parsed = JSON.parse(value);
     if (expect === 'array' && Array.isArray(parsed)) return parsed;
-    if (expect === 'object' && parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
+    if (
+      expect === 'object' &&
+      parsed !== null &&
+      typeof parsed === 'object' &&
+      !Array.isArray(parsed)
+    ) {
       return parsed;
     }
   } catch {
@@ -157,7 +160,9 @@ class BackendAdapter {
       }
     }
     try {
-      const configuredUrl = preferredUrl ? normalizeBackendUrl(preferredUrl) : readStoredBackendUrl();
+      const configuredUrl = preferredUrl
+        ? normalizeBackendUrl(preferredUrl)
+        : readStoredBackendUrl();
       const shouldAutoDetect = options?.allowAutoDetect === true || isBackendAutoDetectEnabled();
       // Same-origin probing only makes sense when the UI itself is served over
       // HTTP(S) (nginx fullstack image / vite dev server) AND auto-detection is
@@ -206,7 +211,11 @@ class BackendAdapter {
                 this._profilesSupported = false;
                 this._profilesUnsupportedWarning = true;
                 this.commitBackendUrl(null);
-                logger.warn('backendAdapter', 'Backend does not support multi-account profiles; staying local-only for non-default profile', { url: baseUrl });
+                logger.warn(
+                  'backendAdapter',
+                  'Backend does not support multi-account profiles; staying local-only for non-default profile',
+                  { url: baseUrl },
+                );
                 return;
               }
               this._authRequired = data.authRequired !== false;
@@ -216,7 +225,10 @@ class BackendAdapter {
               // decision (rememberActiveUrl) after its own auth checks, so a
               // candidate that later fails authentication is never remembered.
               this.commitBackendUrl(baseUrl);
-              logger.info('backendAdapter', 'Backend connected', { url: baseUrl, profilesSupported: supportsProfiles });
+              logger.info('backendAdapter', 'Backend connected', {
+                url: baseUrl,
+                profilesSupported: supportsProfiles,
+              });
               return;
             }
           }
@@ -292,7 +304,11 @@ class BackendAdapter {
   private getAuthHeaders(): Record<string, string> {
     return getBackendAuthHeaders();
   }
-  private async fetchWithTimeout(url: string, options?: RequestInit, timeoutMs = 30000): Promise<Response> {
+  private async fetchWithTimeout(
+    url: string,
+    options?: RequestInit,
+    timeoutMs = 30000,
+  ): Promise<Response> {
     const startTime = Date.now();
     const method = (options?.method || 'GET').toUpperCase();
     const path = url.replace(/^https?:\/\/[^/]+/, '');
@@ -316,7 +332,9 @@ class BackendAdapter {
       if (options?.headers) {
         if (options.headers instanceof Headers) {
           requestHeaders = {};
-          options.headers.forEach((v, k) => { requestHeaders![k] = k.toLowerCase() === 'authorization' ? '***' : v; });
+          options.headers.forEach((v, k) => {
+            requestHeaders![k] = k.toLowerCase() === 'authorization' ? '***' : v;
+          });
         } else if (Array.isArray(options.headers)) {
           requestHeaders = {};
           for (const [k, v] of options.headers) {
@@ -333,11 +351,15 @@ class BackendAdapter {
         try {
           const parsed = JSON.parse(options.body);
           // Mask any apiKey/password fields recursively
-          requestBody = JSON.stringify(parsed, (key, val) => {
-            if (/api[_-]?key|password|secret|token|authorization|mcp/i.test(key)) return '***';
-            if (typeof val === 'string' && val.startsWith('gsm_mcp_')) return '***';
-            return val;
-          }, 2);
+          requestBody = JSON.stringify(
+            parsed,
+            (key, val) => {
+              if (/api[_-]?key|password|secret|token|authorization|mcp/i.test(key)) return '***';
+              if (typeof val === 'string' && val.startsWith('gsm_mcp_')) return '***';
+              return val;
+            },
+            2,
+          );
         } catch {
           requestBody = options.body.slice(0, 2000);
         }
@@ -345,11 +367,17 @@ class BackendAdapter {
     }
 
     try {
-      const response = await fetch(url, { ...options, signal: controller.signal, redirect: 'error' });
+      const response = await fetch(url, {
+        ...options,
+        signal: controller.signal,
+        redirect: 'error',
+      });
       if (logger.isDebugMode()) {
         // Capture response headers
         const responseHeaders: Record<string, string> = {};
-        response.headers.forEach((v, k) => { responseHeaders[k] = v; });
+        response.headers.forEach((v, k) => {
+          responseHeaders[k] = v;
+        });
         // Capture response body preview (clone to avoid consuming)
         let responseBody: string | undefined;
         try {
@@ -359,30 +387,49 @@ class BackendAdapter {
             const preview = text.length > 4000 ? text.slice(0, 4000) + '...[truncated]' : text;
             // Redact secrets inside JSON (e.g. /mcp/status returns { token: "gsm_mcp_…" })
             try {
-              const parsed = JSON.parse(preview.endsWith('...[truncated]') ? text.slice(0, 4000) : preview);
-              responseBody = JSON.stringify(parsed, (key, val) => {
-                if (/api[_-]?key|password|secret|token|authorization|mcp/i.test(key)) return '***';
-                if (typeof val === 'string' && val.startsWith('gsm_mcp_')) return '***';
-                return val;
-              }, 2);
+              const parsed = JSON.parse(
+                preview.endsWith('...[truncated]') ? text.slice(0, 4000) : preview,
+              );
+              responseBody = JSON.stringify(
+                parsed,
+                (key, val) => {
+                  if (/api[_-]?key|password|secret|token|authorization|mcp/i.test(key))
+                    return '***';
+                  if (typeof val === 'string' && val.startsWith('gsm_mcp_')) return '***';
+                  return val;
+                },
+                2,
+              );
               if (text.length > 4000) responseBody += '\n...[truncated]';
             } catch {
               // Non-JSON: strip gsm_mcp_ tokens if present
               responseBody = preview.replace(/gsm_mcp_[A-Za-z0-9_-]+/g, 'gsm_mcp_***');
             }
           }
-        } catch { /* body not readable */ }
+        } catch {
+          /* body not readable */
+        }
         logger.debug('backendAdapter', 'Backend request', {
-          method, path, status: response.status, durationMs: Date.now() - startTime,
-          requestHeaders, requestBody, responseHeaders, responseBody,
+          method,
+          path,
+          status: response.status,
+          durationMs: Date.now() - startTime,
+          requestHeaders,
+          requestBody,
+          responseHeaders,
+          responseBody,
         });
       }
       return response;
     } catch (err) {
       if (logger.isDebugMode()) {
         logger.debug('backendAdapter', 'Backend request', {
-          method, path, error: 'timeout/network error', durationMs: Date.now() - startTime,
-          requestHeaders, requestBody,
+          method,
+          path,
+          error: 'timeout/network error',
+          durationMs: Date.now() - startTime,
+          requestHeaders,
+          requestBody,
         });
       }
       throw err;
@@ -395,7 +442,12 @@ class BackendAdapter {
    * Retry wrapper with exponential backoff for transient network errors.
    * Covers browser fetch (Chrome/Firefox/Safari) and Node.js undici fetch.
    */
-  private async fetchWithRetry(url: string, options?: RequestInit, timeoutMs = 30000, maxRetries = 3): Promise<Response> {
+  private async fetchWithRetry(
+    url: string,
+    options?: RequestInit,
+    timeoutMs = 30000,
+    maxRetries = 3,
+  ): Promise<Response> {
     const retryStartTime = Date.now();
     const method = (options?.method || 'GET').toUpperCase();
     const path = url.replace(/^https?:\/\/[^/]+/, '');
@@ -421,8 +473,15 @@ class BackendAdapter {
         if (!isRetryable || attempt === maxRetries) throw lastError;
         // Exponential backoff: 1s, 2s, 4s
         const delay = Math.min(1000 * Math.pow(2, attempt), 4000);
-        logger.warn('backendAdapter', 'Sync request failed, retrying', { attempt: attempt + 1, maxRetries: maxRetries + 1, delayMs: delay, durationMs: Date.now() - retryStartTime, method, path });
-        await new Promise(resolve => setTimeout(resolve, delay));
+        logger.warn('backendAdapter', 'Sync request failed, retrying', {
+          attempt: attempt + 1,
+          maxRetries: maxRetries + 1,
+          delayMs: delay,
+          durationMs: Date.now() - retryStartTime,
+          method,
+          path,
+        });
+        await new Promise((resolve) => setTimeout(resolve, delay));
       }
     }
     throw lastError!;
@@ -436,13 +495,19 @@ class BackendAdapter {
       // Extract nested error details (e.g., DeepSeek returns { error: { message, type, code } })
       if (data.error) {
         const err = data.error;
-        detail = typeof err === 'string' ? err : (err.message || JSON.stringify(err));
+        detail = typeof err === 'string' ? err : err.message || JSON.stringify(err);
       } else if (data.message) {
         detail = data.message;
       }
-    } catch { /* body not JSON */ }
+    } catch {
+      /* body not JSON */
+    }
     const translated = translateBackendError(code, `${fallbackPrefix}: ${res.status}`);
-    const error = new Error(detail ? `${translated} - ${detail}` : translated) as Error & { statusCode?: number; code?: string; retryAfterMs?: number };
+    const error = new Error(detail ? `${translated} - ${detail}` : translated) as Error & {
+      statusCode?: number;
+      code?: string;
+      retryAfterMs?: number;
+    };
     error.statusCode = res.status;
     if (code) error.code = code;
     // 后端透传上游 Retry-After 头后，这里解析成毫秒供限流器使用（retry-after-ms 为毫秒，retry-after 为秒）
@@ -479,7 +544,7 @@ class BackendAdapter {
     const res = await this.fetchWithTimeout(`${this._backendUrl}/proxy/github/user`, {
       method: 'POST',
       headers: this.getAuthHeaders(),
-      body: JSON.stringify({ method: 'GET' })
+      body: JSON.stringify({ method: 'GET' }),
     });
     if (!res.ok) await this.throwTranslatedError(res, 'Backend proxy error');
     return res.json() as Promise<Record<string, unknown>>;
@@ -488,7 +553,7 @@ class BackendAdapter {
   private decodeContentResponse(data: GitHubContentResponse): string {
     if (data.encoding === 'base64' && data.content) {
       const binaryStr = atob(data.content.replace(/\s/g, ''));
-      const bytes = Uint8Array.from(binaryStr, c => c.charCodeAt(0));
+      const bytes = Uint8Array.from(binaryStr, (c) => c.charCodeAt(0));
       return new TextDecoder('utf-8').decode(bytes);
     }
     return data.content || '';
@@ -501,44 +566,58 @@ class BackendAdapter {
   async getRepositoryReadme(owner: string, repo: string, signal?: AbortSignal): Promise<string> {
     if (!this._backendUrl) throw new Error('Backend not available');
 
-    const res = await this.fetchWithTimeout(`${this._backendUrl}/proxy/github/repos/${owner}/${repo}/readme`, {
-      method: 'POST',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify({ method: 'GET' }),
-      signal,
-    });
-    if (res.status === 404) return '';
-    if (!res.ok) await this.throwTranslatedError(res, 'Backend proxy error');
-    const data = await res.json() as GitHubContentResponse;
-    return this.decodeContentResponse(data);
-  }
-
-  async listRepositoryReadmeCandidates(owner: string, repo: string, defaultBranch?: string, signal?: AbortSignal): Promise<GitHubReadmeCandidateItem[]> {
-    if (!this._backendUrl) throw new Error('Backend not available');
-
-    const fetchRootContents = async (): Promise<GitHubReadmeCandidateItem[]> => {
-      const res = await this.fetchWithTimeout(`${this._backendUrl}/proxy/github/repos/${owner}/${repo}/contents`, {
+    const res = await this.fetchWithTimeout(
+      `${this._backendUrl}/proxy/github/repos/${owner}/${repo}/readme`,
+      {
         method: 'POST',
         headers: this.getAuthHeaders(),
         body: JSON.stringify({ method: 'GET' }),
         signal,
-      });
+      },
+    );
+    if (res.status === 404) return '';
+    if (!res.ok) await this.throwTranslatedError(res, 'Backend proxy error');
+    const data = (await res.json()) as GitHubContentResponse;
+    return this.decodeContentResponse(data);
+  }
+
+  async listRepositoryReadmeCandidates(
+    owner: string,
+    repo: string,
+    defaultBranch?: string,
+    signal?: AbortSignal,
+  ): Promise<GitHubReadmeCandidateItem[]> {
+    if (!this._backendUrl) throw new Error('Backend not available');
+
+    const fetchRootContents = async (): Promise<GitHubReadmeCandidateItem[]> => {
+      const res = await this.fetchWithTimeout(
+        `${this._backendUrl}/proxy/github/repos/${owner}/${repo}/contents`,
+        {
+          method: 'POST',
+          headers: this.getAuthHeaders(),
+          body: JSON.stringify({ method: 'GET' }),
+          signal,
+        },
+      );
       if (!res.ok) return [];
-      const data = await res.json() as GitHubReadmeCandidateItem[];
+      const data = (await res.json()) as GitHubReadmeCandidateItem[];
       return data.filter(isReadmeCandidateItem);
     };
 
     let branch = defaultBranch;
     if (!branch) {
       try {
-        const repoRes = await this.fetchWithTimeout(`${this._backendUrl}/proxy/github/repos/${owner}/${repo}`, {
-          method: 'POST',
-          headers: this.getAuthHeaders(),
-          body: JSON.stringify({ method: 'GET' }),
-          signal,
-        });
+        const repoRes = await this.fetchWithTimeout(
+          `${this._backendUrl}/proxy/github/repos/${owner}/${repo}`,
+          {
+            method: 'POST',
+            headers: this.getAuthHeaders(),
+            body: JSON.stringify({ method: 'GET' }),
+            signal,
+          },
+        );
         if (repoRes.ok) {
-          const repoDetails = await repoRes.json() as { default_branch?: string };
+          const repoDetails = (await repoRes.json()) as { default_branch?: string };
           branch = repoDetails.default_branch;
         }
       } catch {
@@ -555,14 +634,17 @@ class BackendAdapter {
     }
 
     try {
-      const res = await this.fetchWithTimeout(`${this._backendUrl}/proxy/github/repos/${owner}/${repo}/git/trees/${encodeURIComponent(branch)}?recursive=1`, {
-        method: 'POST',
-        headers: this.getAuthHeaders(),
-        body: JSON.stringify({ method: 'GET' }),
-        signal,
-      });
+      const res = await this.fetchWithTimeout(
+        `${this._backendUrl}/proxy/github/repos/${owner}/${repo}/git/trees/${encodeURIComponent(branch)}?recursive=1`,
+        {
+          method: 'POST',
+          headers: this.getAuthHeaders(),
+          body: JSON.stringify({ method: 'GET' }),
+          signal,
+        },
+      );
       if (!res.ok) return await fetchRootContents();
-      const data = await res.json() as GitHubTreeResponse;
+      const data = (await res.json()) as GitHubTreeResponse;
       const candidates = (data.tree || []).filter(isReadmeCandidateItem);
       if (data.truncated) {
         logger.warn('backendAdapter', 'README candidate tree was truncated', { owner, repo });
@@ -578,18 +660,26 @@ class BackendAdapter {
     }
   }
 
-  async getRepositoryReadmeByPath(owner: string, repo: string, path: string, signal?: AbortSignal): Promise<string> {
+  async getRepositoryReadmeByPath(
+    owner: string,
+    repo: string,
+    path: string,
+    signal?: AbortSignal,
+  ): Promise<string> {
     if (!this._backendUrl) throw new Error('Backend not available');
 
-    const res = await this.fetchWithTimeout(`${this._backendUrl}/proxy/github/repos/${owner}/${repo}/contents/${this.encodeContentPath(path)}`, {
-      method: 'POST',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify({ method: 'GET' }),
-      signal,
-    });
+    const res = await this.fetchWithTimeout(
+      `${this._backendUrl}/proxy/github/repos/${owner}/${repo}/contents/${this.encodeContentPath(path)}`,
+      {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify({ method: 'GET' }),
+        signal,
+      },
+    );
     if (res.status === 404) return '';
     if (!res.ok) await this.throwTranslatedError(res, 'Backend proxy error');
-    const data = await res.json() as GitHubContentResponse;
+    const data = (await res.json()) as GitHubContentResponse;
     return this.decodeContentResponse(data);
   }
 
@@ -602,15 +692,18 @@ class BackendAdapter {
   ): Promise<Record<string, unknown>[]> {
     if (!this._backendUrl) throw new Error('Backend not available');
 
-    const res = await this.fetchWithTimeout(`${this._backendUrl}/proxy/github/repos/${owner}/${repo}/releases?page=${page}&per_page=${perPage}`, {
-      method: 'POST',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify({ method: 'GET' }),
-      signal,
-    });
+    const res = await this.fetchWithTimeout(
+      `${this._backendUrl}/proxy/github/repos/${owner}/${repo}/releases?page=${page}&per_page=${perPage}`,
+      {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify({ method: 'GET' }),
+        signal,
+      },
+    );
     if (!res.ok) await this.throwTranslatedError(res, 'Backend proxy error');
 
-    const data = await res.json() as unknown;
+    const data = (await res.json()) as unknown;
     if (!Array.isArray(data)) {
       throw new Error('Backend proxy returned an invalid releases response');
     }
@@ -640,40 +733,69 @@ class BackendAdapter {
     const res = await this.fetchWithTimeout(`${this._backendUrl}/proxy/github/rate_limit`, {
       method: 'POST',
       headers: this.getAuthHeaders(),
-      body: JSON.stringify({ method: 'GET' })
+      body: JSON.stringify({ method: 'GET' }),
     });
     if (!res.ok) await this.throwTranslatedError(res, 'Backend proxy error');
-    const data = await res.json() as { rate: { remaining: number; reset: number } };
+    const data = (await res.json()) as { rate: { remaining: number; reset: number } };
     return { remaining: data.rate.remaining, reset: data.rate.reset };
   }
 
   // === AI Proxy ===
 
-  async proxyAIRequestWithConfig(aiConfig: { apiType?: string; baseUrl: string; apiKey: string; model: string; reasoningEffort?: string }, body: object, signal?: AbortSignal): Promise<unknown> {
+  async proxyAIRequestWithConfig(
+    aiConfig: {
+      apiType?: string;
+      baseUrl: string;
+      apiKey: string;
+      model: string;
+      reasoningEffort?: string;
+    },
+    body: object,
+    signal?: AbortSignal,
+  ): Promise<unknown> {
     if (!this._backendUrl) throw new Error('Backend not available');
 
-    const res = await this.fetchWithTimeout(`${this._backendUrl}/proxy/ai`, {
-      method: 'POST',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify({ config: aiConfig, body }),
-      signal,
-    }, 120000);
+    const res = await this.fetchWithTimeout(
+      `${this._backendUrl}/proxy/ai`,
+      {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify({ config: aiConfig, body }),
+        signal,
+      },
+      120000,
+    );
     if (!res.ok) await this.throwTranslatedError(res, 'AI proxy error');
     return res.json();
   }
 
-  async proxyAIRequestWithFallback(configId: string, aiConfig: { apiType?: string; baseUrl: string; apiKey: string; model: string; reasoningEffort?: string }, body: object, signal?: AbortSignal): Promise<unknown> {
+  async proxyAIRequestWithFallback(
+    configId: string,
+    aiConfig: {
+      apiType?: string;
+      baseUrl: string;
+      apiKey: string;
+      model: string;
+      reasoningEffort?: string;
+    },
+    body: object,
+    signal?: AbortSignal,
+  ): Promise<unknown> {
     if (!this._backendUrl) throw new Error('Backend not available');
 
     // Try configId lookup first to avoid sending API key inline
     if (configId) {
       try {
-        const res = await this.fetchWithTimeout(`${this._backendUrl}/proxy/ai`, {
-          method: 'POST',
-          headers: this.getAuthHeaders(),
-          body: JSON.stringify({ configId, body }),
-          signal,
-        }, 120000);
+        const res = await this.fetchWithTimeout(
+          `${this._backendUrl}/proxy/ai`,
+          {
+            method: 'POST',
+            headers: this.getAuthHeaders(),
+            body: JSON.stringify({ configId, body }),
+            signal,
+          },
+          120000,
+        );
         if (res.ok) return res.json();
         // Fall through to inline config on 404 (config not synced yet)
         if (res.status !== 404) await this.throwTranslatedError(res, 'AI proxy error');
@@ -702,24 +824,34 @@ class BackendAdapter {
   ): Promise<Response> {
     if (!this._backendUrl) throw new Error('Backend not available');
 
-    return this.fetchWithTimeout(`${this._backendUrl}/proxy/webdav`, {
-      method: 'POST',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify({
-        configId, method, path, body, headers,
-        // WebDAV 大文件上传可达 300s；不放宽的话代理会先于调用方超时。
-        ...(timeoutMs ? { timeoutMs } : {}),
-        // 配置尚未同步到后端时（例如"测试连接"发生在保存之前），由前端直接带上凭据
-        ...(inlineConfig ? {
-          inlineUrl: inlineConfig.url,
-          inlineUsername: inlineConfig.username,
-          inlinePassword: inlineConfig.password,
-        } : {}),
-      }),
-      ...(signal ? { signal } : {}),
-      // 调用方自带的 AbortController 负责业务级超时；这里只兜底一个硬上限，
-      // 避免 signal 缺失时请求无限挂起。
-    }, timeoutMs ?? 300000);
+    return this.fetchWithTimeout(
+      `${this._backendUrl}/proxy/webdav`,
+      {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify({
+          configId,
+          method,
+          path,
+          body,
+          headers,
+          // WebDAV 大文件上传可达 300s；不放宽的话代理会先于调用方超时。
+          ...(timeoutMs ? { timeoutMs } : {}),
+          // 配置尚未同步到后端时（例如"测试连接"发生在保存之前），由前端直接带上凭据
+          ...(inlineConfig
+            ? {
+                inlineUrl: inlineConfig.url,
+                inlineUsername: inlineConfig.username,
+                inlinePassword: inlineConfig.password,
+              }
+            : {}),
+        }),
+        ...(signal ? { signal } : {}),
+        // 调用方自带的 AbortController 负责业务级超时；这里只兜底一个硬上限，
+        // 避免 signal 缺失时请求无限挂起。
+      },
+      timeoutMs ?? 300000,
+    );
   }
 
   // === Data Sync ===
@@ -732,12 +864,16 @@ class BackendAdapter {
       headers['If-None-Match'] = ifNoneMatch;
     }
 
-    const res = await this.fetchWithTimeout(`${this._backendUrl}/sync/revisions`, {
-      headers,
-      // The manifest is tiny and drives conditional requests explicitly; bypass
-      // the browser HTTP cache so 200/304 status codes reach this code directly.
-      cache: 'no-store',
-    }, 15000);
+    const res = await this.fetchWithTimeout(
+      `${this._backendUrl}/sync/revisions`,
+      {
+        headers,
+        // The manifest is tiny and drives conditional requests explicitly; bypass
+        // the browser HTTP cache so 200/304 status codes reach this code directly.
+        cache: 'no-store',
+      },
+      15000,
+    );
 
     if (res.status === 404) {
       return { status: 'unsupported' };
@@ -748,7 +884,7 @@ class BackendAdapter {
     }
     if (!res.ok) await this.throwTranslatedError(res, 'Fetch sync revisions error');
 
-    const data = await res.json() as Partial<SyncRevisions> | null;
+    const data = (await res.json()) as Partial<SyncRevisions> | null;
     if (!data || typeof data !== 'object') {
       throw new Error('Invalid sync revisions response');
     }
@@ -767,26 +903,36 @@ class BackendAdapter {
 
   async syncRepositories(
     repos: Repository[],
-    options: { isFullSync?: boolean } = {}
+    options: { isFullSync?: boolean } = {},
   ): Promise<void> {
     if (!this._backendUrl) return;
     const isFullSync = options.isFullSync ?? true;
 
-    const res = await this.fetchWithRetry(`${this._backendUrl}/repositories`, {
-      method: 'PUT',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify({ repositories: repos, isFullSync })
-    }, 120000, 3);
+    const res = await this.fetchWithRetry(
+      `${this._backendUrl}/repositories`,
+      {
+        method: 'PUT',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify({ repositories: repos, isFullSync }),
+      },
+      120000,
+      3,
+    );
     if (!res.ok) await this.throwTranslatedError(res, 'Sync repositories error');
   }
 
   async deleteRepository(id: number): Promise<void> {
     if (!this._backendUrl) return;
 
-    const res = await this.fetchWithRetry(`${this._backendUrl}/repositories/${encodeURIComponent(String(id))}`, {
-      method: 'DELETE',
-      headers: this.getAuthHeaders(),
-    }, 30000, 3);
+    const res = await this.fetchWithRetry(
+      `${this._backendUrl}/repositories/${encodeURIComponent(String(id))}`,
+      {
+        method: 'DELETE',
+        headers: this.getAuthHeaders(),
+      },
+      30000,
+      3,
+    );
     if (res.status === 404) return;
     if (!res.ok) await this.throwTranslatedError(res, 'Delete repository error');
   }
@@ -794,11 +940,16 @@ class BackendAdapter {
   async deleteRepositories(ids: number[]): Promise<{ status: 'ok' } | { status: 'unsupported' }> {
     if (!this._backendUrl || ids.length === 0) return { status: 'ok' };
 
-    const res = await this.fetchWithRetry(`${this._backendUrl}/repositories/batch-delete`, {
-      method: 'POST',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify({ ids }),
-    }, 30000, 3);
+    const res = await this.fetchWithRetry(
+      `${this._backendUrl}/repositories/batch-delete`,
+      {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify({ ids }),
+      },
+      30000,
+      3,
+    );
     if (res.status === 404) return { status: 'unsupported' };
     if (!res.ok) await this.throwTranslatedError(res, 'Batch delete repositories error');
     return { status: 'ok' };
@@ -807,9 +958,14 @@ class BackendAdapter {
   async fetchRepositories(): Promise<{ repositories: Repository[]; total: number }> {
     if (!this._backendUrl) throw new Error('Backend not available');
 
-    const res = await this.fetchWithRetry(`${this._backendUrl}/repositories?limit=10000`, {
-      headers: this.getAuthHeaders()
-    }, 120000, 3);
+    const res = await this.fetchWithRetry(
+      `${this._backendUrl}/repositories?limit=10000`,
+      {
+        headers: this.getAuthHeaders(),
+      },
+      120000,
+      3,
+    );
     if (!res.ok) await this.throwTranslatedError(res, 'Fetch error');
     return res.json() as Promise<{ repositories: Repository[]; total: number }>;
   }
@@ -817,22 +973,32 @@ class BackendAdapter {
   async syncReleases(releases: Release[]): Promise<void> {
     if (!this._backendUrl) return;
 
-    const res = await this.fetchWithRetry(`${this._backendUrl}/releases`, {
-      method: 'PUT',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify({ releases })
-    }, 120000, 3);
+    const res = await this.fetchWithRetry(
+      `${this._backendUrl}/releases`,
+      {
+        method: 'PUT',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify({ releases }),
+      },
+      120000,
+      3,
+    );
     if (!res.ok) await this.throwTranslatedError(res, 'Sync releases error');
   }
 
   async updateReleaseReadStatus(id: number, isRead: boolean): Promise<boolean> {
     if (!this._backendUrl) return true;
 
-    const res = await this.fetchWithRetry(`${this._backendUrl}/releases/${encodeURIComponent(String(id))}`, {
-      method: 'PATCH',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify({ is_read: isRead }),
-    }, 30000, 3);
+    const res = await this.fetchWithRetry(
+      `${this._backendUrl}/releases/${encodeURIComponent(String(id))}`,
+      {
+        method: 'PATCH',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify({ is_read: isRead }),
+      },
+      30000,
+      3,
+    );
     if (res.status === 404) return false;
     if (!res.ok) await this.throwTranslatedError(res, 'Update release read status error');
     return true;
@@ -843,14 +1009,19 @@ class BackendAdapter {
   ): Promise<{ status: 'ok'; missingIds: number[] } | { status: 'unsupported' }> {
     if (!this._backendUrl || updates.length === 0) return { status: 'ok', missingIds: [] };
 
-    const res = await this.fetchWithRetry(`${this._backendUrl}/releases/batch-read`, {
-      method: 'POST',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify({ updates }),
-    }, 30000, 3);
+    const res = await this.fetchWithRetry(
+      `${this._backendUrl}/releases/batch-read`,
+      {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify({ updates }),
+      },
+      30000,
+      3,
+    );
     if (res.status === 404) return { status: 'unsupported' };
     if (!res.ok) await this.throwTranslatedError(res, 'Batch update release read status error');
-    const data = await res.json() as { missingIds?: unknown } | null;
+    const data = (await res.json()) as { missingIds?: unknown } | null;
     const missingIds = Array.isArray(data?.missingIds)
       ? data.missingIds.filter((id): id is number => typeof id === 'number')
       : [];
@@ -871,9 +1042,14 @@ class BackendAdapter {
   async fetchReleases(): Promise<{ releases: Release[]; total: number }> {
     if (!this._backendUrl) throw new Error('Backend not available');
 
-    const res = await this.fetchWithRetry(`${this._backendUrl}/releases?limit=10000`, {
-      headers: this.getAuthHeaders()
-    }, 120000, 3);
+    const res = await this.fetchWithRetry(
+      `${this._backendUrl}/releases?limit=10000`,
+      {
+        headers: this.getAuthHeaders(),
+      },
+      120000,
+      3,
+    );
     if (!res.ok) await this.throwTranslatedError(res, 'Fetch error');
     return res.json() as Promise<{ releases: Release[]; total: number }>;
   }
@@ -888,20 +1064,31 @@ class BackendAdapter {
 
     beforeSync?.(configs);
 
-    const res = await this.fetchWithRetry(`${this._backendUrl}/configs/${endpointSegment}/bulk`, {
-      method: 'PUT',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify({ configs })
-    }, 30000, 3);
+    const res = await this.fetchWithRetry(
+      `${this._backendUrl}/configs/${endpointSegment}/bulk`,
+      {
+        method: 'PUT',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify({ configs }),
+      },
+      30000,
+      3,
+    );
     if (!res.ok) await this.throwTranslatedError(res, `Sync ${label} configs error`);
 
     // Parse response and throw on partial failure so callers don't clear pending changes
     const partialFailurePrefix = `Sync ${label} configs partial failure`;
     try {
-      const data = await res.json() as { synced?: number; skipped?: number; errors?: Array<{ id: string; name: string; reason: string }> };
+      const data = (await res.json()) as {
+        synced?: number;
+        skipped?: number;
+        errors?: Array<{ id: string; name: string; reason: string }>;
+      };
       if (data.skipped && data.skipped > 0) {
-        const reasons = data.errors?.map(e => `${e.name}: ${e.reason}`).join('; ') ?? '';
-        throw new Error(`${partialFailurePrefix}: ${data.skipped} skipped${reasons ? ` (${reasons})` : ''}`);
+        const reasons = data.errors?.map((e) => `${e.name}: ${e.reason}`).join('; ') ?? '';
+        throw new Error(
+          `${partialFailurePrefix}: ${data.skipped} skipped${reasons ? ` (${reasons})` : ''}`,
+        );
       }
     } catch (err) {
       // Re-throw our own errors; ignore JSON parse errors from empty responses
@@ -915,9 +1102,12 @@ class BackendAdapter {
   ): Promise<T[]> {
     if (!this._backendUrl) throw new Error('Backend not available');
 
-    const res = await this.fetchWithTimeout(`${this._backendUrl}/configs/${endpointSegment}?decrypt=true`, {
-      headers: this.getAuthHeaders()
-    });
+    const res = await this.fetchWithTimeout(
+      `${this._backendUrl}/configs/${endpointSegment}?decrypt=true`,
+      {
+        headers: this.getAuthHeaders(),
+      },
+    );
     if (!res.ok) await this.throwTranslatedError(res, `Fetch ${label} configs error`);
     return res.json() as Promise<T[]>;
   }
@@ -927,7 +1117,10 @@ class BackendAdapter {
       // Pre-sync validation: warn about configs that will likely be skipped
       for (const c of items) {
         if (!c.apiKey) {
-          logger.warn('backendAdapter', 'AI config has empty apiKey, will be skipped', { name: c.name, id: c.id });
+          logger.warn('backendAdapter', 'AI config has empty apiKey, will be skipped', {
+            name: c.name,
+            id: c.id,
+          });
         }
       }
     });
@@ -942,7 +1135,10 @@ class BackendAdapter {
       // Pre-sync validation: warn about configs that will likely be skipped
       for (const c of items) {
         if (!c.password) {
-          logger.warn('backendAdapter', 'WebDAV config has empty password, will be skipped', { name: c.name, id: c.id });
+          logger.warn('backendAdapter', 'WebDAV config has empty password, will be skipped', {
+            name: c.name,
+            id: c.id,
+          });
         }
       }
     });
@@ -967,24 +1163,31 @@ class BackendAdapter {
   async syncVectorSearchConfig(config: VectorSearchConfig): Promise<void> {
     if (!this._backendUrl) return;
 
-    const res = await this.fetchWithRetry(`${this._backendUrl}/configs/vector-search`, {
-      method: 'PUT',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify(config)
-    }, 30000, 3);
+    const res = await this.fetchWithRetry(
+      `${this._backendUrl}/configs/vector-search`,
+      {
+        method: 'PUT',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify(config),
+      },
+      30000,
+      3,
+    );
     if (!res.ok) await this.throwTranslatedError(res, 'Sync vector search config error');
   }
 
   async fetchVectorSearchConfig(): Promise<VectorSearchConfig> {
     if (!this._backendUrl) throw new Error('Backend not available');
 
-    const res = await this.fetchWithTimeout(`${this._backendUrl}/configs/vector-search?decrypt=true`, {
-      headers: this.getAuthHeaders()
-    });
+    const res = await this.fetchWithTimeout(
+      `${this._backendUrl}/configs/vector-search?decrypt=true`,
+      {
+        headers: this.getAuthHeaders(),
+      },
+    );
     if (!res.ok) await this.throwTranslatedError(res, 'Fetch vector search config error');
     return res.json() as Promise<VectorSearchConfig>;
   }
-
 
   // === Settings (active selections) ===
 
@@ -1013,7 +1216,7 @@ class BackendAdapter {
     if (!this._backendUrl) throw new Error('Backend not available');
 
     const res = await this.fetchWithTimeout(`${this._backendUrl}/settings`, {
-      headers: this.getAuthHeaders()
+      headers: this.getAuthHeaders(),
     });
     if (!res.ok) await this.throwTranslatedError(res, 'Fetch settings error');
     const settings = await res.json();
@@ -1028,7 +1231,7 @@ class BackendAdapter {
 
     const res = await this.fetchWithTimeout(`${this._backendUrl}/sync/export`, {
       method: 'POST',
-      headers: this.getAuthHeaders()
+      headers: this.getAuthHeaders(),
     });
     if (!res.ok) await this.throwTranslatedError(res, 'Export error');
     return res.json() as Promise<Record<string, unknown>>;
@@ -1040,7 +1243,7 @@ class BackendAdapter {
     const res = await this.fetchWithTimeout(`${this._backendUrl}/sync/import`, {
       method: 'POST',
       headers: this.getAuthHeaders(),
-      body: JSON.stringify(data)
+      body: JSON.stringify(data),
     });
     if (!res.ok) await this.throwTranslatedError(res, 'Import error');
     return res.json() as Promise<Record<string, unknown>>;
@@ -1053,7 +1256,8 @@ class BackendAdapter {
 
     try {
       const res = await this.fetchWithTimeout(`${this._backendUrl}/health`, undefined, 5000);
-      if (res.ok) return res.json() as Promise<{ status: string; version: string; timestamp: string }>;
+      if (res.ok)
+        return res.json() as Promise<{ status: string; version: string; timestamp: string }>;
       return null;
     } catch {
       return null;
@@ -1064,9 +1268,13 @@ class BackendAdapter {
     if (!this._backendUrl) return false;
 
     try {
-      const res = await this.fetchWithTimeout(`${this._backendUrl}/settings`, {
-        headers: this.getAuthHeaders(),
-      }, 5000);
+      const res = await this.fetchWithTimeout(
+        `${this._backendUrl}/settings`,
+        {
+          headers: this.getAuthHeaders(),
+        },
+        5000,
+      );
       return res.ok;
     } catch {
       return false;
@@ -1083,10 +1291,14 @@ class BackendAdapter {
     if (!this._backendUrl) return null;
 
     try {
-      const res = await this.fetchWithTimeout(`${this._backendUrl}/sync/auth`, {
-        method: 'POST',
-        headers: this.getAuthHeaders(),
-      }, 8000);
+      const res = await this.fetchWithTimeout(
+        `${this._backendUrl}/sync/auth`,
+        {
+          method: 'POST',
+          headers: this.getAuthHeaders(),
+        },
+        8000,
+      );
       if (!res.ok) return null;
       return res.json() as Promise<{ github_token: string | null }>;
     } catch {
@@ -1099,11 +1311,14 @@ class BackendAdapter {
   async searchRepositories(queryParams: Record<string, string>): Promise<{ items: Repository[] }> {
     if (!this._backendUrl) throw new Error('Backend not available');
 
-    const res = await this.fetchWithTimeout(`${this._backendUrl}/proxy/github/search/repositories`, {
-      method: 'POST',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify({ query_params: queryParams })
-    });
+    const res = await this.fetchWithTimeout(
+      `${this._backendUrl}/proxy/github/search/repositories`,
+      {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify({ query_params: queryParams }),
+      },
+    );
     if (!res.ok) await this.throwTranslatedError(res, 'Search repositories proxy error');
     return res.json() as Promise<{ items: Repository[] }>;
   }
@@ -1125,10 +1340,7 @@ class BackendAdapter {
     return res.json();
   }
 
-  async updateMcpConfig(body: {
-    enabled?: boolean;
-    resetToken?: boolean;
-  }): Promise<{
+  async updateMcpConfig(body: { enabled?: boolean; resetToken?: boolean }): Promise<{
     enabled: boolean;
     token: string;
     endpoints: { streamableHttp: string; sse: string; messages: string };
@@ -1145,7 +1357,9 @@ class BackendAdapter {
 
   // === Multi-account profile management ===
 
-  async listServerProfiles(timeoutMs = 10000): Promise<Array<{ id: string; login?: string; avatarUrl?: string; name?: string }>> {
+  async listServerProfiles(
+    timeoutMs = 10000,
+  ): Promise<Array<{ id: string; login?: string; avatarUrl?: string; name?: string }>> {
     if (!this._backendUrl || !this._profilesSupported) return [];
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -1169,7 +1383,9 @@ class BackendAdapter {
       ]);
       if (!res.ok) return [];
       const data = await Promise.race([
-        res.json() as Promise<{ profiles?: Array<{ id: string; login?: string; avatarUrl?: string; name?: string }> }>,
+        res.json() as Promise<{
+          profiles?: Array<{ id: string; login?: string; avatarUrl?: string; name?: string }>;
+        }>,
         deadline,
       ]);
       return Array.isArray(data?.profiles) ? data.profiles : [];
@@ -1180,10 +1396,13 @@ class BackendAdapter {
 
   async deleteServerProfile(id: string): Promise<boolean> {
     if (!this._backendUrl || !this._profilesSupported) return false;
-    const res = await this.fetchWithTimeout(`${this._backendUrl}/profiles/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-      headers: this.getAuthHeaders(),
-    });
+    const res = await this.fetchWithTimeout(
+      `${this._backendUrl}/profiles/${encodeURIComponent(id)}`,
+      {
+        method: 'DELETE',
+        headers: this.getAuthHeaders(),
+      },
+    );
     // 404 means the server profile is already gone (e.g. a retry after a local
     // cleanup failure), so treat it as success instead of blocking removal.
     return res.ok || res.status === 404;

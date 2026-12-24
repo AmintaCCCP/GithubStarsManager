@@ -15,22 +15,33 @@ import type {
 export interface MarketplaceElectronAPI {
   getState: () => Promise<MarketplaceState>;
   addSource: (input: { url: string; name?: string }) => Promise<MarketplaceMutationResult>;
-  updateSource: (input: { id: string; url?: string; name?: string }) => Promise<MarketplaceMutationResult>;
+  updateSource: (input: {
+    id: string;
+    url?: string;
+    name?: string;
+  }) => Promise<MarketplaceMutationResult>;
   removeSource: (input: { id: string }) => Promise<MarketplaceMutationResult>;
   refresh: (options?: { sourceId?: string }) => Promise<MarketplaceMutationResult>;
-  install: (request: MarketplaceInstallRequest) => Promise<
-    { success: true; pluginId: string; permissionsChanged?: boolean; keptEnabled?: boolean } | { success: false; error: PluginError }
+  install: (
+    request: MarketplaceInstallRequest,
+  ) => Promise<
+    | { success: true; pluginId: string; permissionsChanged?: boolean; keptEnabled?: boolean }
+    | { success: false; error: PluginError }
   >;
 }
 
 const unavailableError = () => ({
   success: false as const,
-  error: { code: 'MARKETPLACE_UNAVAILABLE', message: 'The plugin marketplace is only available in the desktop app' },
+  error: {
+    code: 'MARKETPLACE_UNAVAILABLE',
+    message: 'The plugin marketplace is only available in the desktop app',
+  },
 });
 
-const getApi = (): MarketplaceElectronAPI | undefined => (
-  typeof window === 'undefined' ? undefined : window.electronAPI?.plugins?.marketplace as MarketplaceElectronAPI | undefined
-);
+const getApi = (): MarketplaceElectronAPI | undefined =>
+  typeof window === 'undefined'
+    ? undefined
+    : (window.electronAPI?.plugins?.marketplace as MarketplaceElectronAPI | undefined);
 
 export const pluginMarketplaceService = {
   isAvailable(): boolean {
@@ -49,7 +60,11 @@ export const pluginMarketplaceService = {
     return api.addSource(input);
   },
 
-  async updateSource(input: { id: string; url?: string; name?: string }): Promise<MarketplaceMutationResult> {
+  async updateSource(input: {
+    id: string;
+    url?: string;
+    name?: string;
+  }): Promise<MarketplaceMutationResult> {
     const api = getApi();
     if (!api) return unavailableError();
     return api.updateSource(input);

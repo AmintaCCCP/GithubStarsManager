@@ -11,7 +11,7 @@
 const PLUGIN_ID = 'com.githubstarsmanager.repo-info-card';
 const PAGE_ID = 'info-card';
 
-const AI_SYSTEM_LIMIT = 2000;  // bridge hard limit for ai.generate system prompt
+const AI_SYSTEM_LIMIT = 2000; // bridge hard limit for ai.generate system prompt
 // bridge hard limit for ai.generate user prompt — 放宽到 160k 是为了让 README
 // 全文原样进入提示词；与 pluginPageBridge 的 user 上限必须保持一致。
 // 160k 字符在两道尺寸闸门（渲染端 1 MiB、主进程 1 MiB 字节预算）内都是安全的。
@@ -28,16 +28,30 @@ function request(method, args) {
   const requestId = String(++nextRequestId);
   return new Promise((resolve, reject) => {
     pending.set(requestId, { resolve, reject });
-    window.parent.postMessage({
-      type: 'plugin-page:request', pluginId: PLUGIN_ID, pageId: PAGE_ID,
-      requestId, token, method, args, origin: window.location.origin,
-    }, '*');
+    window.parent.postMessage(
+      {
+        type: 'plugin-page:request',
+        pluginId: PLUGIN_ID,
+        pageId: PAGE_ID,
+        requestId,
+        token,
+        method,
+        args,
+        origin: window.location.origin,
+      },
+      '*',
+    );
   });
 }
 
 window.addEventListener('message', (event) => {
-  if (event.source !== window.parent || !event.data ||
-    event.data.pluginId !== PLUGIN_ID || event.data.pageId !== PAGE_ID) return;
+  if (
+    event.source !== window.parent ||
+    !event.data ||
+    event.data.pluginId !== PLUGIN_ID ||
+    event.data.pageId !== PAGE_ID
+  )
+    return;
   if (event.data.type === 'plugin-page:init' && typeof event.data.token === 'string') {
     token = event.data.token;
     handleInit(event.data.context || {});
@@ -57,23 +71,40 @@ const STR = {
   zh: {
     bridgeNotReady: '宿主桥尚未就绪',
     bridgeFailed: '宿主请求失败',
-    style: '风格', canvas: '画幅', cardLanguage: '卡片语言', followUi: '跟随界面',
-    styleTe: 'TE 纸面', styleInk: '暗色仪器', stylePrint: '极简黑白',
-    custom: '自定义', width: '宽', height: '高', customHint: '长宽范围 400 – 3000 px',
+    style: '风格',
+    canvas: '画幅',
+    cardLanguage: '卡片语言',
+    followUi: '跟随界面',
+    styleTe: 'TE 纸面',
+    styleInk: '暗色仪器',
+    stylePrint: '极简黑白',
+    custom: '自定义',
+    width: '宽',
+    height: '高',
+    customHint: '长宽范围 400 – 3000 px',
     notes: '附加说明',
-    notesPlaceholder: '选填：对信息卡的附加要求，例如「重点介绍插件系统」「标题更收敛」。重新生成后生效。',
-    generate: '生成信息卡', regenerate: '重新生成',
-    copyCode: '复制 HTML 代码', copyImage: '复制截图', saveImage: '保存截图',
+    notesPlaceholder:
+      '选填：对信息卡的附加要求，例如「重点介绍插件系统」「标题更收敛」。重新生成后生效。',
+    generate: '生成信息卡',
+    regenerate: '重新生成',
+    copyCode: '复制 HTML 代码',
+    copyImage: '复制截图',
+    saveImage: '保存截图',
     previewEmpty: '在左侧完成配置并生成后，画布会出现在这里。',
     panHint: '按住拖拽可移动画布',
-    tabPreview: '预览', tabCode: '代码', previewTabs: '预览模式切换',
+    tabPreview: '预览',
+    tabCode: '代码',
+    previewTabs: '预览模式切换',
     codeApplied: '已应用代码修改，预览已更新。',
     codeInvalid: '代码缺少 id="card" 根元素，无法渲染。',
     loadedWithReadme: '已加载仓库信息（含 README）。',
     loadedWithoutReadme: '已加载仓库信息（未取得 README，仅使用元信息）。',
-    noRepository: '尚未选择仓库。请从仓库卡片的「插件操作」菜单打开本页面，或在下方搜索选择一个仓库。',
-    pickerHint: '此入口没有携带仓库上下文（例如从「设置 → 插件 → 打开页面」进入）。搜索并选择一个已加载的仓库：',
-    searching: '搜索中…', searchDone: '找到 {n} 个仓库，点击选择。',
+    noRepository:
+      '尚未选择仓库。请从仓库卡片的「插件操作」菜单打开本页面，或在下方搜索选择一个仓库。',
+    pickerHint:
+      '此入口没有携带仓库上下文（例如从「设置 → 插件 → 打开页面」进入）。搜索并选择一个已加载的仓库：',
+    searching: '搜索中…',
+    searchDone: '找到 {n} 个仓库，点击选择。',
     generating: '正在请求用户配置的 AI 生成卡片（需要在弹窗中确认）…',
     generatingShort: '生成中…',
     canvasChanged: '画幅已改变，当前卡片仍是旧画幅。重新生成后才能导出截图。',
@@ -84,37 +115,61 @@ const STR = {
     aiFailed: '生成失败：{message}',
     noCard: 'AI 输出缺少 id="card" 根元素，请重试。',
     exportFailed: '导出失败：{message}',
-    zoomOut: '缩小', zoomIn: '放大', zoomFit: '适应窗口', zoomActual: '实际大小',
+    zoomOut: '缩小',
+    zoomIn: '放大',
+    zoomFit: '适应窗口',
+    zoomActual: '实际大小',
     zoomGroup: '预览缩放',
     previewMeta: '{canvas} · {w}×{h} · 导出 @2x',
-    generatedWithReadme: '已生成（基于 README）。可预览、缩放、拖拽画布、复制代码或导出截图（@2x）。',
-    generatedMetadataOnly: '已生成（未取得 README，仅使用元信息）。可预览、缩放、拖拽画布、复制代码或导出截图（@2x）。',
-    generatedReadmeTruncated: '已生成，但 README 超出提示词上限、已截断。可预览、缩放、拖拽画布、复制代码或导出截图（@2x）。',
+    generatedWithReadme:
+      '已生成（基于 README）。可预览、缩放、拖拽画布、复制代码或导出截图（@2x）。',
+    generatedMetadataOnly:
+      '已生成（未取得 README，仅使用元信息）。可预览、缩放、拖拽画布、复制代码或导出截图（@2x）。',
+    generatedReadmeTruncated:
+      '已生成，但 README 超出提示词上限、已截断。可预览、缩放、拖拽画布、复制代码或导出截图（@2x）。',
     readmeReady: 'README 已就绪，重新生成即可把 README 内容纳入卡片。',
   },
   en: {
     bridgeNotReady: 'Host bridge is not ready',
     bridgeFailed: 'Host request failed',
-    style: 'Style', canvas: 'Canvas', cardLanguage: 'Card language', followUi: 'Follow UI',
-    styleTe: 'TE Paper', styleInk: 'Dark Instrument', stylePrint: 'Minimal Print',
-    custom: 'Custom', width: 'Width', height: 'Height', customHint: 'Between 400 and 3000 px',
+    style: 'Style',
+    canvas: 'Canvas',
+    cardLanguage: 'Card language',
+    followUi: 'Follow UI',
+    styleTe: 'TE Paper',
+    styleInk: 'Dark Instrument',
+    stylePrint: 'Minimal Print',
+    custom: 'Custom',
+    width: 'Width',
+    height: 'Height',
+    customHint: 'Between 400 and 3000 px',
     notes: 'Additional notes',
-    notesPlaceholder: 'Optional requests for the card, e.g. "highlight the plugin system", "keep the title understated". Applied on regenerate.',
-    generate: 'Generate card', regenerate: 'Regenerate',
-    copyCode: 'Copy HTML code', copyImage: 'Copy screenshot', saveImage: 'Save screenshot',
+    notesPlaceholder:
+      'Optional requests for the card, e.g. "highlight the plugin system", "keep the title understated". Applied on regenerate.',
+    generate: 'Generate card',
+    regenerate: 'Regenerate',
+    copyCode: 'Copy HTML code',
+    copyImage: 'Copy screenshot',
+    saveImage: 'Save screenshot',
     previewEmpty: 'Configure the options on the left and generate — the canvas shows up here.',
     panHint: 'Drag to pan the canvas',
-    tabPreview: 'Preview', tabCode: 'Code', previewTabs: 'Preview mode',
+    tabPreview: 'Preview',
+    tabCode: 'Code',
+    previewTabs: 'Preview mode',
     codeApplied: 'Code changes applied to the preview.',
     codeInvalid: 'The code is missing the id="card" root element and cannot be rendered.',
     loadedWithReadme: 'Repository loaded (README included).',
     loadedWithoutReadme: 'Repository loaded (no README; metadata only).',
-    noRepository: 'No repository selected. Open this page from a repository card plugin menu, or search below.',
-    pickerHint: 'This entry carries no repository context (e.g. opened from Settings → Plugins). Pick a loaded repository:',
-    searching: 'Searching…', searchDone: '{n} repositories found; click to select.',
+    noRepository:
+      'No repository selected. Open this page from a repository card plugin menu, or search below.',
+    pickerHint:
+      'This entry carries no repository context (e.g. opened from Settings → Plugins). Pick a loaded repository:',
+    searching: 'Searching…',
+    searchDone: '{n} repositories found; click to select.',
     generating: 'Asking the configured AI to compose the card (confirmation required)…',
     generatingShort: 'Generating…',
-    canvasChanged: 'Canvas changed; the current card still uses the previous one. Regenerate before exporting a screenshot.',
+    canvasChanged:
+      'Canvas changed; the current card still uses the previous one. Regenerate before exporting a screenshot.',
     copyOk: 'HTML code copied to the clipboard.',
     imageOk: 'Screenshot copied to the clipboard.',
     savedOk: 'Screenshot saved: {name}',
@@ -122,12 +177,18 @@ const STR = {
     aiFailed: 'Generation failed: {message}',
     noCard: 'AI output is missing the id="card" root element. Try again.',
     exportFailed: 'Export failed: {message}',
-    zoomOut: 'Zoom out', zoomIn: 'Zoom in', zoomFit: 'Fit to view', zoomActual: 'Actual size',
+    zoomOut: 'Zoom out',
+    zoomIn: 'Zoom in',
+    zoomFit: 'Fit to view',
+    zoomActual: 'Actual size',
     zoomGroup: 'Preview zoom',
     previewMeta: '{canvas} · {w}×{h} · exports @2x',
-    generatedWithReadme: 'Generated from the README. Preview, zoom, drag to pan, copy the code, or export a @2x screenshot.',
-    generatedMetadataOnly: 'Generated without a README (metadata only). Preview, zoom, drag to pan, copy the code, or export a @2x screenshot.',
-    generatedReadmeTruncated: 'Generated, but the README exceeded the prompt limit and was truncated. Preview, zoom, drag to pan, copy the code, or export a @2x screenshot.',
+    generatedWithReadme:
+      'Generated from the README. Preview, zoom, drag to pan, copy the code, or export a @2x screenshot.',
+    generatedMetadataOnly:
+      'Generated without a README (metadata only). Preview, zoom, drag to pan, copy the code, or export a @2x screenshot.',
+    generatedReadmeTruncated:
+      'Generated, but the README exceeded the prompt limit and was truncated. Preview, zoom, drag to pan, copy the code, or export a @2x screenshot.',
     readmeReady: 'The README is now available; regenerate to fold it into the card.',
   },
 };
@@ -165,8 +226,11 @@ function applyChromeStrings() {
     if (str[key]) el.setAttribute('aria-label', str[key]);
   });
   // 生成进行中按钮固定显示 loading 文案，避免语言/片段状态刷新覆盖它。
-  generateButton.textContent = state.busy ? str.generatingShort
-    : (state.fragment ? str.regenerate : str.generate);
+  generateButton.textContent = state.busy
+    ? str.generatingShort
+    : state.fragment
+      ? str.regenerate
+      : str.generate;
   copyCodeButton.textContent = str.copyCode;
   copyImageButton.textContent = str.copyImage;
   saveImageButton.textContent = str.saveImage;
@@ -198,44 +262,134 @@ const CANVAS_MAX = 3000;
 // 模板——否则模型面对全英文模板与英文 README 时会忽略语言指令，整卡输出英文。
 const CARD_LANGUAGES = [
   {
-    code: 'zh', nativeName: '中文', englishName: 'Simplified Chinese',
-    labels: { stars: '星标', forks: '复刻', language: '语言', license: '许可证', key: '条目', footer: '仓库信息卡' },
+    code: 'zh',
+    nativeName: '中文',
+    englishName: 'Simplified Chinese',
+    labels: {
+      stars: '星标',
+      forks: '复刻',
+      language: '语言',
+      license: '许可证',
+      key: '条目',
+      footer: '仓库信息卡',
+    },
   },
   {
-    code: 'en', nativeName: 'English', englishName: 'English',
-    labels: { stars: 'STARS', forks: 'FORKS', language: 'LANGUAGE', license: 'LICENSE', key: 'KEY', footer: 'REPO INFO CARD' },
+    code: 'en',
+    nativeName: 'English',
+    englishName: 'English',
+    labels: {
+      stars: 'STARS',
+      forks: 'FORKS',
+      language: 'LANGUAGE',
+      license: 'LICENSE',
+      key: 'KEY',
+      footer: 'REPO INFO CARD',
+    },
   },
   {
-    code: 'ja', nativeName: '日本語', englishName: 'Japanese',
-    labels: { stars: 'スター', forks: 'フォーク', language: '言語', license: 'ライセンス', key: '項目', footer: 'リポジトリ情報カード' },
+    code: 'ja',
+    nativeName: '日本語',
+    englishName: 'Japanese',
+    labels: {
+      stars: 'スター',
+      forks: 'フォーク',
+      language: '言語',
+      license: 'ライセンス',
+      key: '項目',
+      footer: 'リポジトリ情報カード',
+    },
   },
   {
-    code: 'es', nativeName: 'Español', englishName: 'Spanish',
-    labels: { stars: 'ESTRELLAS', forks: 'FORKS', language: 'IDIOMA', license: 'LICENCIA', key: 'DATO', footer: 'FICHA DEL REPOSITORIO' },
+    code: 'es',
+    nativeName: 'Español',
+    englishName: 'Spanish',
+    labels: {
+      stars: 'ESTRELLAS',
+      forks: 'FORKS',
+      language: 'IDIOMA',
+      license: 'LICENCIA',
+      key: 'DATO',
+      footer: 'FICHA DEL REPOSITORIO',
+    },
   },
   {
-    code: 'pt-BR', nativeName: 'Português (Brasil)', englishName: 'Brazilian Portuguese',
-    labels: { stars: 'ESTRELAS', forks: 'FORKS', language: 'LINGUAGEM', license: 'LICENÇA', key: 'ITEM', footer: 'CARTÃO DO REPOSITÓRIO' },
+    code: 'pt-BR',
+    nativeName: 'Português (Brasil)',
+    englishName: 'Brazilian Portuguese',
+    labels: {
+      stars: 'ESTRELAS',
+      forks: 'FORKS',
+      language: 'LINGUAGEM',
+      license: 'LICENÇA',
+      key: 'ITEM',
+      footer: 'CARTÃO DO REPOSITÓRIO',
+    },
   },
   {
-    code: 'ru', nativeName: 'Русский', englishName: 'Russian',
-    labels: { stars: 'ЗВЁЗДЫ', forks: 'ФОРКИ', language: 'ЯЗЫК', license: 'ЛИЦЕНЗИЯ', key: 'ПУНКТ', footer: 'КАРТОЧКА РЕПОЗИТОРИЯ' },
+    code: 'ru',
+    nativeName: 'Русский',
+    englishName: 'Russian',
+    labels: {
+      stars: 'ЗВЁЗДЫ',
+      forks: 'ФОРКИ',
+      language: 'ЯЗЫК',
+      license: 'ЛИЦЕНЗИЯ',
+      key: 'ПУНКТ',
+      footer: 'КАРТОЧКА РЕПОЗИТОРИЯ',
+    },
   },
   {
-    code: 'zh-TW', nativeName: '繁體中文', englishName: 'Traditional Chinese',
-    labels: { stars: '星標', forks: '複刻', language: '語言', license: '授權', key: '項目', footer: '儲存庫資訊卡' },
+    code: 'zh-TW',
+    nativeName: '繁體中文',
+    englishName: 'Traditional Chinese',
+    labels: {
+      stars: '星標',
+      forks: '複刻',
+      language: '語言',
+      license: '授權',
+      key: '項目',
+      footer: '儲存庫資訊卡',
+    },
   },
   {
-    code: 'fr', nativeName: 'Français', englishName: 'French',
-    labels: { stars: 'ÉTOILES', forks: 'FORKS', language: 'LANGAGE', license: 'LICENCE', key: 'DONNÉE', footer: 'FICHE DU DÉPÔT' },
+    code: 'fr',
+    nativeName: 'Français',
+    englishName: 'French',
+    labels: {
+      stars: 'ÉTOILES',
+      forks: 'FORKS',
+      language: 'LANGAGE',
+      license: 'LICENCE',
+      key: 'DONNÉE',
+      footer: 'FICHE DU DÉPÔT',
+    },
   },
   {
-    code: 'de', nativeName: 'Deutsch', englishName: 'German',
-    labels: { stars: 'STERNE', forks: 'FORKS', language: 'SPRACHE', license: 'LIZENZ', key: 'EINTRAG', footer: 'REPO-INFOKARTE' },
+    code: 'de',
+    nativeName: 'Deutsch',
+    englishName: 'German',
+    labels: {
+      stars: 'STERNE',
+      forks: 'FORKS',
+      language: 'SPRACHE',
+      license: 'LIZENZ',
+      key: 'EINTRAG',
+      footer: 'REPO-INFOKARTE',
+    },
   },
   {
-    code: 'ko', nativeName: '한국어', englishName: 'Korean',
-    labels: { stars: '스타', forks: '포크', language: '언어', license: '라이선스', key: '항목', footer: '저장소 정보 카드' },
+    code: 'ko',
+    nativeName: '한국어',
+    englishName: 'Korean',
+    labels: {
+      stars: '스타',
+      forks: '포크',
+      language: '언어',
+      license: '라이선스',
+      key: '항목',
+      footer: '저장소 정보 카드',
+    },
   },
 ];
 
@@ -388,7 +542,11 @@ function cardLanguageLabel(option = state.languageOption) {
 function cardLanguageLabels(option = state.languageOption) {
   const code = option === 'auto' ? state.language : option;
   const match = CARD_LANGUAGES.find((item) => item.code === code);
-  return match?.labels ?? CARD_LANGUAGES.find((item) => item.code === 'en')?.labels ?? CARD_LANGUAGES[0].labels;
+  return (
+    match?.labels ??
+    CARD_LANGUAGES.find((item) => item.code === 'en')?.labels ??
+    CARD_LANGUAGES[0].labels
+  );
 }
 
 /**
@@ -442,7 +600,9 @@ OUTPUT
 STRUCTURE
 ${localizedStructure(layout, cardLanguageLabels(languageOption))}`;
   if (system.length > AI_SYSTEM_LIMIT) {
-    throw new Error(`System prompt exceeds the bridge limit (${system.length} > ${AI_SYSTEM_LIMIT})`);
+    throw new Error(
+      `System prompt exceeds the bridge limit (${system.length} > ${AI_SYSTEM_LIMIT})`,
+    );
   }
   return system;
 }
@@ -522,11 +682,29 @@ function buildUserPrompt(repository, readme, notes, languageOption = state.langu
 
 /* ── sanitizing the model output ─────────────────────────────────── */
 
-const BLOCKED_TAGS = ['script', 'style', 'iframe', 'object', 'embed', 'link', 'meta', 'base',
-  'form', 'svg', 'img', 'picture', 'source', 'video', 'audio', 'canvas', 'template'];
+const BLOCKED_TAGS = [
+  'script',
+  'style',
+  'iframe',
+  'object',
+  'embed',
+  'link',
+  'meta',
+  'base',
+  'form',
+  'svg',
+  'img',
+  'picture',
+  'source',
+  'video',
+  'audio',
+  'canvas',
+  'template',
+];
 
 function sanitizeFragment(raw, canvas) {
-  let html = String(raw).trim()
+  let html = String(raw)
+    .trim()
     .replace(/^```[a-z]*\s*/i, '')
     .replace(/```\s*$/, '');
   const bodyMatch = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
@@ -545,7 +723,10 @@ function sanitizeFragment(raw, canvas) {
         // DOMParser 会把 &#x0A; 解码成换行，浏览器执行 URL 前又会去掉这些空白，
         // 所以 `java&#x0A;script:` 能绕过直接的 startsWith('javascript:') 检查。
         // 复制出去的单文件 HTML 不受预览 iframe CSP 保护，必须在这里拦截。
-        const normalizedUrl = attr.value.replace(/[\t\n\r]/g, '').trim().toLowerCase();
+        const normalizedUrl = attr.value
+          .replace(/[\t\n\r]/g, '')
+          .trim()
+          .toLowerCase();
         if (/^(?:javascript|data|vbscript):/i.test(normalizedUrl)) el.removeAttribute(attr.name);
       }
     }
@@ -564,9 +745,16 @@ function escapeXmlText(text) {
 }
 
 function escapeHtmlText(text) {
-  return String(text).replace(/[&<>"]/g, (char) => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;',
-  }[char]));
+  return String(text).replace(
+    /[&<>"]/g,
+    (char) =>
+      ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+      })[char],
+  );
 }
 
 /* ── code editor syntax highlighting (self-contained; the page CSP has no
@@ -576,13 +764,18 @@ function highlightAttrs(raw) {
   let out = '';
   // 末尾的 `[\s\S]` 兜底：match(/g) 会静默跳过无法匹配的字符，导致透明
   // textarea 里的文字在高亮层消失（如属性里手打的孤立 `=`）。
-  for (const token of raw.match(/\s+|[^\s=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?|[\s\S]/g) || []) {
+  for (const token of raw.match(/\s+|[^\s=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?|[\s\S]/g) ||
+    []) {
     const attr = token.match(/^([^\s=]+)(\s*=\s*("[^"]*"|'[^']*'|[^\s"'>]+))?$/);
-    if (!attr) { out += escapeHtmlText(token); continue; }
+    if (!attr) {
+      out += escapeHtmlText(token);
+      continue;
+    }
     out += `<span class="tok-attr">${escapeHtmlText(attr[1])}</span>`;
     if (attr[2]) {
       const eq = attr[2].match(/^(\s*=\s*)([\s\S]*)$/);
-      out += `<span class="tok-punc">${escapeHtmlText(eq[1])}</span>` +
+      out +=
+        `<span class="tok-punc">${escapeHtmlText(eq[1])}</span>` +
         `<span class="tok-str">${escapeHtmlText(eq[2])}</span>`;
     }
   }
@@ -593,10 +786,12 @@ function highlightTag(raw) {
   const match = raw.match(/^(<\/?)([a-zA-Z][\w:.-]*)([\s\S]*?)(\/?>?)$/);
   if (!match) return escapeHtmlText(raw);
   const [, open, name, attrs, close] = match;
-  return `<span class="tok-punc">${escapeHtmlText(open)}</span>` +
+  return (
+    `<span class="tok-punc">${escapeHtmlText(open)}</span>` +
     `<span class="tok-tag">${escapeHtmlText(name)}</span>` +
     highlightAttrs(attrs) +
-    `<span class="tok-punc">${escapeHtmlText(close)}</span>`;
+    `<span class="tok-punc">${escapeHtmlText(close)}</span>`
+  );
 }
 
 // 输出只含转义文本与插件自己的 span，注入安全：先分词、后逐段转义。
@@ -637,7 +832,8 @@ async function exportPngBase64() {
   const doc = new DOMParser().parseFromString(state.fragment, 'text/html');
   const card = doc.getElementById('card');
   const inner = new XMLSerializer().serializeToString(card);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">` +
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">` +
     `<style>${escapeXmlText(state.css)}</style>` +
     `<foreignObject x="0" y="0" width="${w}" height="${h}">${inner}</foreignObject></svg>`;
   const image = new Image();
@@ -665,7 +861,10 @@ function canvasMetrics(canvas) {
 }
 
 function selectedCanvas() {
-  return { id: state.canvasId, ...canvasMetrics({ id: state.canvasId, w: state.customWidth, h: state.customHeight }) };
+  return {
+    id: state.canvasId,
+    ...canvasMetrics({ id: state.canvasId, w: state.customWidth, h: state.customHeight }),
+  };
 }
 
 function canvasLabel(canvasId) {
@@ -694,8 +893,8 @@ function canvasMatchesSnapshot(snapshot) {
 
 /* ── app state + UI wiring ───────────────────────────────────────── */
 
-const ZOOM_MIN = 0.2;   // 相对「适应窗口」的最小倍率
-const ZOOM_MAX = 6;     // 相对「适应窗口」的最大倍率
+const ZOOM_MIN = 0.2; // 相对「适应窗口」的最小倍率
+const ZOOM_MAX = 6; // 相对「适应窗口」的最大倍率
 const ZOOM_STEP = 1.25;
 
 const state = {
@@ -710,14 +909,14 @@ const state = {
   languageOption: 'auto',
   notes: '',
   fragment: null,
-  fragmentCanvas: null,       // 生成时的画幅快照 { id, w, h }；切画幅后旧卡片仍按它渲染
-  fragmentLanguage: null,     // 生成时的卡片语言快照；导出文档的 <html lang> 跟随它
+  fragmentCanvas: null, // 生成时的画幅快照 { id, w, h }；切画幅后旧卡片仍按它渲染
+  fragmentLanguage: null, // 生成时的卡片语言快照；导出文档的 <html lang> 跟随它
   css: null,
   docHtml: null,
-  zoom: 1,        // 相对自适应比例的倍率；1 表示「适应窗口」
-  fitScale: 1,    // 最近一次自适应算出的缩放比例
+  zoom: 1, // 相对自适应比例的倍率；1 表示「适应窗口」
+  fitScale: 1, // 最近一次自适应算出的缩放比例
   usedReadme: false,
-  busy: false,    // AI 请求进行中：按钮 loading + 状态栏呼吸动画
+  busy: false, // AI 请求进行中：按钮 loading + 状态栏呼吸动画
 };
 
 const $ = (id) => document.getElementById(id);
@@ -751,7 +950,9 @@ const notesInput = $('opt-notes');
  *
  * @param {string} message 状态文本
  */
-function setStatus(message) { statusEl.textContent = message; }
+function setStatus(message) {
+  statusEl.textContent = message;
+}
 
 /**
  * 设置或恢复生成流程中的忙碌状态。
@@ -768,8 +969,11 @@ function setBusy(busy) {
   generateButton.setAttribute('aria-busy', String(busy));
   statusEl.classList.toggle('is-busy', busy);
   statusEl.setAttribute('aria-busy', String(busy));
-  generateButton.textContent = busy ? str.generatingShort
-    : (state.fragment ? str.regenerate : str.generate);
+  generateButton.textContent = busy
+    ? str.generatingShort
+    : state.fragment
+      ? str.regenerate
+      : str.generate;
 
   if (busy) {
     copyCodeButton.disabled = true;
@@ -790,8 +994,9 @@ function setBusy(busy) {
  */
 function applyChromeTheme(theme) {
   // 弹窗入口随 init context 带宿主主题；面板入口没有 theme 时退回系统偏好。
-  const dark = theme === 'dark'
-    || (theme !== 'light' && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+  const dark =
+    theme === 'dark' ||
+    (theme !== 'light' && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.chrome = dark ? 'dark' : 'light';
 }
 
@@ -821,7 +1026,11 @@ function handleInit(context) {
     // 卡片可能在 README 到位之前就已生成，此时提示可以重新生成以纳入 README。
     // 另外语言可能在这里变化，画幅读数与缩放按钮的朗读文本要跟着刷新。
     const { w, h } = canvasMetrics(state.fragmentCanvas);
-    previewMeta.textContent = fmt(str.previewMeta, { canvas: canvasLabel(state.fragmentCanvas.id), w, h });
+    previewMeta.textContent = fmt(str.previewMeta, {
+      canvas: canvasLabel(state.fragmentCanvas.id),
+      w,
+      h,
+    });
     updateZoomLabel();
     if (!state.busy && state.readme && !state.usedReadme) setStatus(str.readmeReady);
     return;
@@ -845,7 +1054,8 @@ function handleInit(context) {
 /* ── card-option tabs (same interaction language as the host's
       appearance settings: card grid + primary ring + check badge) ──── */
 
-const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+const CHECK_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 
 const STYLE_OPTIONS = [
   { id: 'te', strKey: 'styleTe' },
@@ -908,9 +1118,10 @@ function cardGridKeydown(event) {
     nextIndex = buttons.length - 1;
   } else {
     const forward = event.key === 'ArrowRight' || event.key === 'ArrowDown';
-    nextIndex = currentIndex === -1
-      ? 0
-      : (currentIndex + (forward ? 1 : -1) + buttons.length) % buttons.length;
+    nextIndex =
+      currentIndex === -1
+        ? 0
+        : (currentIndex + (forward ? 1 : -1) + buttons.length) % buttons.length;
   }
   event.preventDefault();
   buttons[nextIndex]?.focus();
@@ -955,13 +1166,15 @@ let customSubLabel = null;
 function renderStyleCards() {
   styleGrid.replaceChildren();
   for (const option of STYLE_OPTIONS) {
-    styleGrid.append(buildOptionButton({
-      id: option.id,
-      selected: state.styleId === option.id,
-      label: str[option.strKey],
-      swatch: buildStyleSwatch(option.id),
-      onSelect: selectStyle,
-    }));
+    styleGrid.append(
+      buildOptionButton({
+        id: option.id,
+        selected: state.styleId === option.id,
+        label: str[option.strKey],
+        swatch: buildStyleSwatch(option.id),
+        onSelect: selectStyle,
+      }),
+    );
   }
 }
 
@@ -969,14 +1182,16 @@ function renderCanvasCards() {
   canvasGrid.replaceChildren();
   customSubLabel = null;
   for (const preset of CANVAS_PRESETS) {
-    canvasGrid.append(buildOptionButton({
-      id: preset.id,
-      selected: state.canvasId === preset.id,
-      label: preset.label,
-      sub: `${preset.w}×${preset.h}`,
-      swatch: buildCanvasSwatch(preset.w, preset.h, false),
-      onSelect: selectCanvas,
-    }));
+    canvasGrid.append(
+      buildOptionButton({
+        id: preset.id,
+        selected: state.canvasId === preset.id,
+        label: preset.label,
+        sub: `${preset.w}×${preset.h}`,
+        swatch: buildCanvasSwatch(preset.w, preset.h, false),
+        onSelect: selectCanvas,
+      }),
+    );
   }
   const customButton = buildOptionButton({
     id: CUSTOM_CANVAS_ID,
@@ -993,19 +1208,23 @@ function renderCanvasCards() {
 
 function renderLanguageCards() {
   langGrid.replaceChildren();
-  langGrid.append(buildOptionButton({
-    id: 'auto',
-    selected: state.languageOption === 'auto',
-    label: str.followUi,
-    onSelect: selectLanguage,
-  }));
-  for (const language of CARD_LANGUAGES) {
-    langGrid.append(buildOptionButton({
-      id: language.code,
-      selected: state.languageOption === language.code,
-      label: language.nativeName,
+  langGrid.append(
+    buildOptionButton({
+      id: 'auto',
+      selected: state.languageOption === 'auto',
+      label: str.followUi,
       onSelect: selectLanguage,
-    }));
+    }),
+  );
+  for (const language of CARD_LANGUAGES) {
+    langGrid.append(
+      buildOptionButton({
+        id: language.code,
+        selected: state.languageOption === language.code,
+        label: language.nativeName,
+        onSelect: selectLanguage,
+      }),
+    );
   }
 }
 
@@ -1023,9 +1242,12 @@ function selectStyle(id) {
     // Style only changes the plugin-owned CSS: re-skin without a new AI call.
     // CSS 按「生成时」的画幅快照构建，避免与旧卡片的 data-canvas 脱节。
     state.css = cssFor(state.styleId, state.fragmentCanvas);
-    state.docHtml = assembleDocument(state.css, state.fragment,
+    state.docHtml = assembleDocument(
+      state.css,
+      state.fragment,
       `${state.repository?.full_name || 'repository'} · info card`,
-      paletteBackground(state.styleId));
+      paletteBackground(state.styleId),
+    );
     if (previewMode === 'preview') renderPreview();
   }
 }
@@ -1080,7 +1302,9 @@ function applyCardStyles(root, css) {
       root.adoptedStyleSheets = [cardSheet];
       for (const stale of root.querySelectorAll('style[data-card-css]')) stale.remove();
       return;
-    } catch { /* 不可用则退回 <style>（放行内联样式的环境下仍可用） */ }
+    } catch {
+      /* 不可用则退回 <style>（放行内联样式的环境下仍可用） */
+    }
   }
   let style = root.querySelector('style[data-card-css]');
   if (!style) {
@@ -1105,8 +1329,9 @@ function setZoom(value) {
 
 function updatePanState() {
   // 内容溢出时才允许拖拽平移；光标与提示随之切换。
-  const pannable = previewScroll.scrollWidth > previewScroll.clientWidth + 1
-    || previewScroll.scrollHeight > previewScroll.clientHeight + 1;
+  const pannable =
+    previewScroll.scrollWidth > previewScroll.clientWidth + 1 ||
+    previewScroll.scrollHeight > previewScroll.clientHeight + 1;
   previewScroll.classList.toggle('is-pannable', pannable);
   if (pannable) previewScroll.setAttribute('title', str.panHint);
   else previewScroll.removeAttribute('title');
@@ -1123,7 +1348,11 @@ function renderPreview() {
   const availableWidth = Math.max(240, previewScroll.clientWidth - 28);
   const availableHeight = Math.max(240, previewScroll.clientHeight - 28);
   state.fitScale = Math.min(availableWidth / w, availableHeight / h, 1);
-  previewMeta.textContent = fmt(str.previewMeta, { canvas: canvasLabel(state.fragmentCanvas.id), w, h });
+  previewMeta.textContent = fmt(str.previewMeta, {
+    canvas: canvasLabel(state.fragmentCanvas.id),
+    w,
+    h,
+  });
   updateZoomLabel();
   const root = previewHost.shadowRoot || previewHost.attachShadow({ mode: 'open' });
   // 只写卡片标记；样式走 adoptedStyleSheets，不会被 CSP 拦掉。
@@ -1177,7 +1406,7 @@ previewScroll.addEventListener('pointercancel', endPan);
 
 /* ── preview / code tabs ─────────────────────────────────────────── */
 
-let previewMode = 'preview';  // 'preview' | 'code'
+let previewMode = 'preview'; // 'preview' | 'code'
 
 function refreshCodeHighlight() {
   // 末尾补一个换行，保证高亮层与 textarea 的滚动高度一致。
@@ -1197,7 +1426,7 @@ function syncPreviewMode() {
   tabCode.setAttribute('aria-selected', String(!isPreview));
   previewScroll.hidden = !isPreview;
   codeWrap.hidden = isPreview;
-  zoomGroup.hidden = !isPreview;   // 缩放只对渲染画布有意义
+  zoomGroup.hidden = !isPreview; // 缩放只对渲染画布有意义
   if (!isPreview) syncCodeEditor();
 }
 
@@ -1215,9 +1444,12 @@ function applyCodeEdits() {
   if (next === state.fragment) return false;
   state.fragment = next;
   state.css = cssFor(state.styleId, state.fragmentCanvas);
-  state.docHtml = assembleDocument(state.css, state.fragment,
+  state.docHtml = assembleDocument(
+    state.css,
+    state.fragment,
     `${state.repository?.full_name || 'repository'} · info card`,
-    paletteBackground(state.styleId));
+    paletteBackground(state.styleId),
+  );
   syncCodeEditor();
   return true;
 }
@@ -1230,13 +1462,13 @@ function selectPreviewTab(mode) {
       changed = applyCodeEdits();
     } catch (error) {
       setStatus(error instanceof Error ? error.message : str.codeInvalid);
-      return;  // 代码无效：留在代码页并提示
+      return; // 代码无效：留在代码页并提示
     }
     if (changed) setStatus(str.codeApplied);
   }
   previewMode = mode;
   syncPreviewMode();
-  if (mode === 'preview') renderPreview();  // 量尺寸前必须已取消隐藏
+  if (mode === 'preview') renderPreview(); // 量尺寸前必须已取消隐藏
 }
 
 tabPreview.addEventListener('click', () => selectPreviewTab('preview'));
@@ -1256,7 +1488,10 @@ codeEditor.addEventListener('scroll', () => {
  * @returns {Promise<void>}
  */
 async function generate() {
-  if (!state.repository) { setStatus(str.noRepository); return; }
+  if (!state.repository) {
+    setStatus(str.noRepository);
+    return;
+  }
   if (state.busy) return;
   setBusy(true);
   try {
@@ -1265,8 +1500,11 @@ async function generate() {
     const targetLanguageOption = state.languageOption;
     const targetLanguage = resolvedCardLanguage(targetLanguageOption);
     const system = buildSystemPrompt(canvas, targetLanguageOption);
-    const { prompt: user, readmeIncluded, truncatedReadme } =
-      buildUserPrompt(state.repository, state.readme, state.notes, targetLanguageOption);
+    const {
+      prompt: user,
+      readmeIncluded,
+      truncatedReadme,
+    } = buildUserPrompt(state.repository, state.readme, state.notes, targetLanguageOption);
     const text = await request('ai.generate', { system, user, maxTokens: 4000 });
     const fragment = sanitizeFragment(text, canvas);
     state.usedReadme = readmeIncluded;
@@ -1274,24 +1512,36 @@ async function generate() {
     state.fragmentLanguage = targetLanguage;
     state.fragment = fragment;
     state.css = cssFor(state.styleId, canvas);
-    state.docHtml = assembleDocument(state.css, state.fragment,
+    state.docHtml = assembleDocument(
+      state.css,
+      state.fragment,
       `${state.repository.full_name} · info card`,
-      paletteBackground(state.styleId));
+      paletteBackground(state.styleId),
+    );
     previewWrap.hidden = false;
     previewEmpty.hidden = true;
     if (previewMode === 'code') {
       // 代码页激活时不能量隐藏容器的尺寸；切回预览页会重新计算自适应比例。
       syncCodeEditor();
       const { w, h } = canvasMetrics(state.fragmentCanvas);
-      previewMeta.textContent = fmt(str.previewMeta, { canvas: canvasLabel(state.fragmentCanvas.id), w, h });
+      previewMeta.textContent = fmt(str.previewMeta, {
+        canvas: canvasLabel(state.fragmentCanvas.id),
+        w,
+        h,
+      });
     } else {
       renderPreview();
     }
     copyCodeButton.disabled = false;
     copyImageButton.disabled = false;
     saveImageButton.disabled = false;
-    setStatus(truncatedReadme ? str.generatedReadmeTruncated
-      : readmeIncluded ? str.generatedWithReadme : str.generatedMetadataOnly);
+    setStatus(
+      truncatedReadme
+        ? str.generatedReadmeTruncated
+        : readmeIncluded
+          ? str.generatedWithReadme
+          : str.generatedMetadataOnly,
+    );
   } catch (error) {
     const message = error instanceof Error ? error.message : str.bridgeFailed;
     setStatus(fmt(message.includes('id="card"') ? str.noCard : str.aiFailed, { message }));
@@ -1328,7 +1578,9 @@ async function copyImage() {
     await request('clipboard.writeImage', { dataBase64 });
     setStatus(str.imageOk);
   } catch (error) {
-    setStatus(fmt(str.exportFailed, { message: error instanceof Error ? error.message : str.bridgeFailed }));
+    setStatus(
+      fmt(str.exportFailed, { message: error instanceof Error ? error.message : str.bridgeFailed }),
+    );
   }
 }
 
@@ -1343,9 +1595,8 @@ async function saveImage() {
     setStatus('…');
     const { dataBase64 } = await exportPngBase64();
     const snapshot = state.fragmentCanvas || selectedCanvas();
-    const canvasSuffix = snapshot.id === CUSTOM_CANVAS_ID
-      ? `${snapshot.id}-${snapshot.w}x${snapshot.h}`
-      : snapshot.id;
+    const canvasSuffix =
+      snapshot.id === CUSTOM_CANVAS_ID ? `${snapshot.id}-${snapshot.w}x${snapshot.h}` : snapshot.id;
     const safeName = String(state.repository?.name || 'repository').replace(/[^\w.-]+/g, '-');
     const result = await request('downloads.saveFile', {
       fileName: `${safeName}-info-card-${canvasSuffix}.png`,
@@ -1353,7 +1604,9 @@ async function saveImage() {
     });
     setStatus(result?.canceled ? str.canceled : fmt(str.savedOk, { name: result?.fileName || '' }));
   } catch (error) {
-    setStatus(fmt(str.exportFailed, { message: error instanceof Error ? error.message : str.bridgeFailed }));
+    setStatus(
+      fmt(str.exportFailed, { message: error instanceof Error ? error.message : str.bridgeFailed }),
+    );
   }
 }
 
@@ -1363,7 +1616,8 @@ async function searchRepositories() {
   try {
     setStatus(str.searching);
     const results = await request('repositories.search', {
-      query: $('picker-query').value.trim() || 'a', limit: 10,
+      query: $('picker-query').value.trim() || 'a',
+      limit: 10,
     });
     const list = $('picker-results');
     list.replaceChildren();
@@ -1387,7 +1641,10 @@ async function searchRepositories() {
 async function selectPickedRepository(repositoryId) {
   try {
     const repository = await request('repositories.get', { repositoryId });
-    if (!repository) { setStatus(str.noRepository); return; }
+    if (!repository) {
+      setStatus(str.noRepository);
+      return;
+    }
     state.repository = repository;
     state.readme = null;
     $('repo-name').textContent = repository.full_name;
@@ -1406,9 +1663,15 @@ $('picker-search').addEventListener('click', () => void searchRepositories());
 $('picker-query').addEventListener('keydown', (event) => {
   if (event.key === 'Enter') void searchRepositories();
 });
-customWInput.addEventListener('change', () => handleCustomDimensionInput(customWInput, 'customWidth'));
-customHInput.addEventListener('change', () => handleCustomDimensionInput(customHInput, 'customHeight'));
-notesInput.addEventListener('input', () => { state.notes = notesInput.value; });
+customWInput.addEventListener('change', () =>
+  handleCustomDimensionInput(customWInput, 'customWidth'),
+);
+customHInput.addEventListener('change', () =>
+  handleCustomDimensionInput(customHInput, 'customHeight'),
+);
+notesInput.addEventListener('input', () => {
+  state.notes = notesInput.value;
+});
 styleGrid.addEventListener('keydown', cardGridKeydown);
 canvasGrid.addEventListener('keydown', cardGridKeydown);
 langGrid.addEventListener('keydown', cardGridKeydown);
@@ -1422,11 +1685,15 @@ $('zoom-out').addEventListener('click', () => setZoom(state.zoom / ZOOM_STEP));
 $('zoom-fit').addEventListener('click', () => setZoom(1));
 $('zoom-level').addEventListener('click', () => setZoom(1));
 $('zoom-actual').addEventListener('click', () => setZoom(1 / (state.fitScale || 1)));
-previewScroll.addEventListener('wheel', (event) => {
-  if (!state.fragment || !(event.ctrlKey || event.metaKey)) return;
-  event.preventDefault();
-  setZoom(state.zoom * (event.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP));
-}, { passive: false });
+previewScroll.addEventListener(
+  'wheel',
+  (event) => {
+    if (!state.fragment || !(event.ctrlKey || event.metaKey)) return;
+    event.preventDefault();
+    setZoom(state.zoom * (event.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP));
+  },
+  { passive: false },
+);
 
 /* Initial paint: card tabs + system-preferred chrome until init arrives. */
 applyChromeTheme(null);

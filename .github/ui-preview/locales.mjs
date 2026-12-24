@@ -19,7 +19,8 @@
 export const LOCALE_TIERS = ['core', 'deferred'];
 export const DEFAULT_LOCALE = 'zh';
 
-const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+const isPlainObject = (value) =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /**
  * Fetch a JSON object from the preview server.
@@ -75,7 +76,8 @@ export function createLocaleResolver(baseUrl, options = {}) {
         const loadedTiers = [];
         const results = await Promise.all(
           LOCALE_TIERS.map(async (tier) => {
-            const url = new URL(`/locales/${encodeURIComponent(locale)}/${tier}.json`, baseUrl).href;
+            const url = new URL(`/locales/${encodeURIComponent(locale)}/${tier}.json`, baseUrl)
+              .href;
             const res = await fetchJsonObject(url, fetchImpl);
             return { tier, res };
           }),
@@ -106,7 +108,10 @@ export function createLocaleResolver(baseUrl, options = {}) {
     if (namespaces.has(ns)) return namespaces.get(ns);
 
     if (!fallbackCache.has(ns)) {
-      const url = new URL(`/locales/${encodeURIComponent(locale)}/${encodeURIComponent(ns)}.json`, baseUrl).href;
+      const url = new URL(
+        `/locales/${encodeURIComponent(locale)}/${encodeURIComponent(ns)}.json`,
+        baseUrl,
+      ).href;
       fallbackCache.set(
         ns,
         fetchJsonObject(url, fetchImpl).then((res) => (res.ok ? res.data : null)),
@@ -159,8 +164,8 @@ export function createLocaleResolver(baseUrl, options = {}) {
         return { loadedTiers, namespaces: ['app'] };
       }
       throw new Error(
-        `Locale preflight failed: no ${locale} locale bundles are reachable at ${baseUrl} `
-        + `(checked /locales/${locale}/{${LOCALE_TIERS.join(',')}}.json and /locales/${locale}/app.json)`,
+        `Locale preflight failed: no ${locale} locale bundles are reachable at ${baseUrl} ` +
+          `(checked /locales/${locale}/{${LOCALE_TIERS.join(',')}}.json and /locales/${locale}/app.json)`,
       );
     }
 
@@ -170,12 +175,13 @@ export function createLocaleResolver(baseUrl, options = {}) {
       if (!data) missing.push(ns);
     }
     if (missing.length > 0) {
-      const tierSummary = loadedTiers.length > 0
-        ? `loaded tiers: [${loadedTiers.join(', ')}]`
-        : 'no tiered bundles served';
+      const tierSummary =
+        loadedTiers.length > 0
+          ? `loaded tiers: [${loadedTiers.join(', ')}]`
+          : 'no tiered bundles served';
       throw new Error(
-        `Locale preflight failed: missing ${locale} locale namespace(s) [${missing.join(', ')}] at ${baseUrl} `
-        + `(${tierSummary}; checked /locales/${locale}/{${LOCALE_TIERS.join(',')}}.json and /locales/${locale}/<ns>.json)`,
+        `Locale preflight failed: missing ${locale} locale namespace(s) [${missing.join(', ')}] at ${baseUrl} ` +
+          `(${tierSummary}; checked /locales/${locale}/{${LOCALE_TIERS.join(',')}}.json and /locales/${locale}/<ns>.json)`,
       );
     }
 

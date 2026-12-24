@@ -7,7 +7,8 @@ const mocks = vi.hoisted(() => {
   return {
     state,
     toast: vi.fn(),
-    useAppStore: (selector?: (s: Record<string, unknown>) => unknown) => (selector ? selector(state) : state),
+    useAppStore: (selector?: (s: Record<string, unknown>) => unknown) =>
+      selector ? selector(state) : state,
   };
 });
 
@@ -23,7 +24,13 @@ vi.mock('../i18n/useT', () => ({
   useT: () => (key: string) => key,
 }));
 
-type PushState = { isRunning: boolean; error: string | null; message?: string; total: number; done: number };
+type PushState = {
+  isRunning: boolean;
+  error: string | null;
+  message?: string;
+  total: number;
+  done: number;
+};
 
 const setPush = (patch: Partial<PushState>) => {
   mocks.state.listsPush = { isRunning: false, error: null, total: 0, done: 0, ...patch };

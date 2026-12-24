@@ -20,7 +20,13 @@ export const useTrendingSnapshotCapture = (
   const capturedRefreshRef = useRef(lastRefresh);
 
   useEffect(() => {
-    if (!isTrendingChannel || !lastRefresh || lastRefresh === capturedRefreshRef.current || repos.length === 0) return;
+    if (
+      !isTrendingChannel ||
+      !lastRefresh ||
+      lastRefresh === capturedRefreshRef.current ||
+      repos.length === 0
+    )
+      return;
     capturedRefreshRef.current = lastRefresh;
     recordTrendingSnapshot({
       period,
@@ -30,7 +36,10 @@ export const useTrendingSnapshotCapture = (
         repositoryFullName: repo.full_name,
         // 接口给的 rank 可能缺失，用当前顺序兜底
         rank: typeof repo.rank === 'number' && repo.rank >= 1 ? repo.rank : index + 1,
-        stars: typeof repo.stargazers_count === 'number' && repo.stargazers_count >= 0 ? repo.stargazers_count : 0,
+        stars:
+          typeof repo.stargazers_count === 'number' && repo.stargazers_count >= 0
+            ? repo.stargazers_count
+            : 0,
       })),
     });
   }, [repos, isTrendingChannel, period, platform, lastRefresh, recordTrendingSnapshot]);

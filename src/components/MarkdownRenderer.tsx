@@ -1,13 +1,18 @@
-
-
-
-
 import { useT } from '../i18n/useT';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
 import { Dialog } from './ui/dialog';
 import { DocumentSkeleton } from './ui/skeleton';
-import React, { memo, useState, useCallback, useContext, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
+import React, {
+  memo,
+  useState,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useMemo,
+} from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { useKeepAliveViewActive } from '../hooks/useKeepAliveViewActive';
 import ReactMarkdown, { type Components, type ExtraProps } from 'react-markdown';
@@ -18,7 +23,17 @@ import rehypeRaw from 'rehype-raw';
 import rehypeSanitize from 'rehype-sanitize';
 import remarkAlert from 'remark-github-blockquote-alert';
 import remarkGemoji from 'remark-gemoji';
-import { Copy, Check, Download, ExternalLink, Image as ImageIcon, RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react';
+import {
+  Copy,
+  Check,
+  Download,
+  ExternalLink,
+  Image as ImageIcon,
+  RotateCcw,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
 import { highlightCode, highlightCodeSync, normalizeHighlightLanguage } from '../lib/highlightCore';
 import MermaidBlock from './MermaidBlock';
 import { githubMarkdownSchema } from '../utils/sanitizeSchema';
@@ -58,8 +73,8 @@ export const MATH_PATTERN =
   /\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$(?!\s)(?:\\.|[^$\\\n])*?[^\s$\\\n]\$/;
 
 interface MathPlugins {
-  remark: typeof import('remark-math')['default'];
-  rehype: typeof import('rehype-katex')['default'];
+  remark: (typeof import('remark-math'))['default'];
+  rehype: (typeof import('rehype-katex'))['default'];
 }
 
 // react-markdown 会把 AST 节点作为 `node` prop 传给自定义组件，
@@ -77,9 +92,11 @@ const CodeBlock: React.FC<{
 }> = ({ children, language }) => {
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState<string | null>(null);
-  const { language: uiLanguage } = useAppStore(useShallow((state) => ({
-    language: state.language,
-  })));
+  const { language: uiLanguage } = useAppStore(
+    useShallow((state) => ({
+      language: state.language,
+    })),
+  );
 
   const normalizedLanguage = useMemo(() => normalizeHighlightLanguage(language), [language]);
 
@@ -237,12 +254,12 @@ const isSafeExternalLinkUrl = (rawUrl: string): boolean => {
 };
 
 /** Anchor that externalizes non-anchor links and keeps in-page TOC jumps smooth. */
-const MarkdownLink: React.FC<{ href?: string; children?: React.ReactNode; baseUrl?: string; headingIds?: Map<string, string> }> = ({
-  href,
-  children,
-  baseUrl,
-  headingIds
-}) => {
+const MarkdownLink: React.FC<{
+  href?: string;
+  children?: React.ReactNode;
+  baseUrl?: string;
+  headingIds?: Map<string, string>;
+}> = ({ href, children, baseUrl, headingIds }) => {
   if (!href) return <>{children}</>;
 
   const resolveHref = (link: string): string | null => {
@@ -334,8 +351,8 @@ const MarkdownLink: React.FC<{ href?: string; children?: React.ReactNode; baseUr
   return (
     <a
       href={resolvedHref}
-      target={isHashLink || isSpecialLink ? undefined : "_blank"}
-      rel={isHashLink || isSpecialLink ? undefined : "noopener noreferrer"}
+      target={isHashLink || isSpecialLink ? undefined : '_blank'}
+      rel={isHashLink || isSpecialLink ? undefined : 'noopener noreferrer'}
       onClick={handleAnchorClick}
     >
       {children}
@@ -390,8 +407,8 @@ const parseSrcSet = (srcSet: string): Array<{ url: string; descriptor: string }>
   while (position < srcSet.length) {
     // Splitting loop: skip the whitespace/commas separating candidates.
     while (
-      position < srcSet.length
-      && (SRC_SET_SPACE.test(srcSet[position]) || srcSet[position] === ',')
+      position < srcSet.length &&
+      (SRC_SET_SPACE.test(srcSet[position]) || srcSet[position] === ',')
     ) {
       position += 1;
     }
@@ -489,9 +506,9 @@ const truncateUrl = (url: string, maxLength: number = 50): string => {
 const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> = ({
   src,
   alt,
-  baseUrl
+  baseUrl,
 }) => {
-    const t = useT('app');
+  const t = useT('app');
   const [hasError, setHasError] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isZoomed, setIsZoomed] = useState(false);
@@ -559,113 +576,128 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
     const handleWheel = (e: WheelEvent) => {
       e.preventDefault();
       const delta = e.deltaY > 0 ? -0.15 : 0.15;
-      setZoomScale(prev => Math.min(5, Math.max(0.5, prev + delta)));
+      setZoomScale((prev) => Math.min(5, Math.max(0.5, prev + delta)));
     };
 
     lightboxContentEl.addEventListener('wheel', handleWheel, { passive: false });
     return () => lightboxContentEl.removeEventListener('wheel', handleWheel);
   }, [lightboxContentEl]);
 
-  const handleImageClick = useCallback((e: React.MouseEvent) => {
-    if (isInsideLink && parentLinkHref) {
-      if (e.ctrlKey || e.metaKey) {
-        if (isSafeExternalLinkUrl(parentLinkHref)) {
-          window.open(parentLinkHref, '_blank', 'noopener,noreferrer');
+  const handleImageClick = useCallback(
+    (e: React.MouseEvent) => {
+      if (isInsideLink && parentLinkHref) {
+        if (e.ctrlKey || e.metaKey) {
+          if (isSafeExternalLinkUrl(parentLinkHref)) {
+            window.open(parentLinkHref, '_blank', 'noopener,noreferrer');
+          }
+          return;
         }
-        return;
       }
-    }
-    e.preventDefault();
-    e.stopPropagation();
-    setIsZoomed(true);
-  }, [isInsideLink, parentLinkHref]);
+      e.preventDefault();
+      e.stopPropagation();
+      setIsZoomed(true);
+    },
+    [isInsideLink, parentLinkHref],
+  );
 
-  const handleDownload = useCallback(async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    e.preventDefault();
-    if (isDownloading) return;
+  const handleDownload = useCallback(
+    async (e: React.MouseEvent) => {
+      e.stopPropagation();
+      e.preventDefault();
+      if (isDownloading) return;
 
-    setIsDownloading(true);
-    let objectUrl: string | null = null;
-    try {
-      // Download what is actually on screen: a `<picture>` may have selected a
-      // `<source>` while `imageUrl` is only the fallback.
-      const response = await fetch(selectedImageUrl);
-      const blob = await response.blob();
-      objectUrl = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = objectUrl;
-      const extension = imageExtensionForMimeType(blob.type);
-      const fileName = alt
-        ? `${alt.replace(/[/\\?%*:|"<>]/g, '_')}.${extension}`
-        : `image-${Date.now()}.${extension}`;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-    } catch {
+      setIsDownloading(true);
+      let objectUrl: string | null = null;
       try {
+        // Download what is actually on screen: a `<picture>` may have selected a
+        // `<source>` while `imageUrl` is only the fallback.
+        const response = await fetch(selectedImageUrl);
+        const blob = await response.blob();
+        objectUrl = URL.createObjectURL(blob);
         const a = document.createElement('a');
-        a.href = selectedImageUrl;
-        a.download = alt ? alt.replace(/[/\\?%*:|"<>]/g, '_') : 'image';
-        a.target = '_blank';
-        a.rel = 'noopener noreferrer';
+        a.href = objectUrl;
+        const extension = imageExtensionForMimeType(blob.type);
+        const fileName = alt
+          ? `${alt.replace(/[/\\?%*:|"<>]/g, '_')}.${extension}`
+          : `image-${Date.now()}.${extension}`;
+        a.download = fileName;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
       } catch {
-        // fallback failed
+        try {
+          const a = document.createElement('a');
+          a.href = selectedImageUrl;
+          a.download = alt ? alt.replace(/[/\\?%*:|"<>]/g, '_') : 'image';
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+        } catch {
+          // fallback failed
+        }
+      } finally {
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+        setIsDownloading(false);
       }
-    } finally {
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-      setIsDownloading(false);
-    }
-  }, [selectedImageUrl, alt, isDownloading]);
+    },
+    [selectedImageUrl, alt, isDownloading],
+  );
 
-  const handleTouchStart = useCallback((e: React.TouchEvent) => {
-    if (zoomScale > 1 && e.touches.length === 1) {
-      didDragRef.current = false;
-      setIsDragging(true);
-      const touch = e.touches[0];
-      dragStartRef.current = {
-        x: touch.clientX,
-        y: touch.clientY,
-        posX: zoomPos.x,
-        posY: zoomPos.y
-      };
-    }
-  }, [zoomScale, zoomPos]);
-
-  const handleTouchMove = useCallback((e: React.TouchEvent) => {
-    if (isDragging && zoomScale > 1 && e.touches.length === 1) {
-      const touch = e.touches[0];
-      const dx = touch.clientX - dragStartRef.current.x;
-      const dy = touch.clientY - dragStartRef.current.y;
-      if (Math.abs(dx) > 2 || Math.abs(dy) > 2) {
-        didDragRef.current = true;
+  const handleTouchStart = useCallback(
+    (e: React.TouchEvent) => {
+      if (zoomScale > 1 && e.touches.length === 1) {
+        didDragRef.current = false;
+        setIsDragging(true);
+        const touch = e.touches[0];
+        dragStartRef.current = {
+          x: touch.clientX,
+          y: touch.clientY,
+          posX: zoomPos.x,
+          posY: zoomPos.y,
+        };
       }
-      setZoomPos({
-        x: dragStartRef.current.posX + dx,
-        y: dragStartRef.current.posY + dy
-      });
-    }
-  }, [isDragging, zoomScale]);
+    },
+    [zoomScale, zoomPos],
+  );
+
+  const handleTouchMove = useCallback(
+    (e: React.TouchEvent) => {
+      if (isDragging && zoomScale > 1 && e.touches.length === 1) {
+        const touch = e.touches[0];
+        const dx = touch.clientX - dragStartRef.current.x;
+        const dy = touch.clientY - dragStartRef.current.y;
+        if (Math.abs(dx) > 2 || Math.abs(dy) > 2) {
+          didDragRef.current = true;
+        }
+        setZoomPos({
+          x: dragStartRef.current.posX + dx,
+          y: dragStartRef.current.posY + dy,
+        });
+      }
+    },
+    [isDragging, zoomScale],
+  );
 
   const handleTouchEnd = useCallback(() => {
     setTimeout(() => setIsDragging(false), 50);
   }, []);
 
-  const handleImageLoad = useCallback((e: React.SyntheticEvent<HTMLImageElement>) => {
-    // Fires again whenever the browser re-picks another `<source>` (e.g. the
-    // OS theme flips), so the saved selection tracks the visible resource.
-    setSelectedImageUrl(e.currentTarget.currentSrc || imageUrl);
-    setIsLoading(false);
-    const w = (e.target as HTMLImageElement).naturalWidth;
-    const h = (e.target as HTMLImageElement).naturalHeight;
-    setNaturalWidth(w);
-    setNaturalHeight(h);
-    setImageSizeKnown(true);
-  }, [imageUrl]);
+  const handleImageLoad = useCallback(
+    (e: React.SyntheticEvent<HTMLImageElement>) => {
+      // Fires again whenever the browser re-picks another `<source>` (e.g. the
+      // OS theme flips), so the saved selection tracks the visible resource.
+      setSelectedImageUrl(e.currentTarget.currentSrc || imageUrl);
+      setIsLoading(false);
+      const w = (e.target as HTMLImageElement).naturalWidth;
+      const h = (e.target as HTMLImageElement).naturalHeight;
+      setNaturalWidth(w);
+      setNaturalHeight(h);
+      setImageSizeKnown(true);
+    },
+    [imageUrl],
+  );
 
   const handleImageError = useCallback(() => {
     setHasError(true);
@@ -720,13 +752,27 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
   if (hasError) {
     return (
       <span className="my-2 px-3 py-2 bg-muted dark:bg-muted/40 rounded border border-border dark:border-border flex items-center gap-2 text-xs">
-        <svg className="w-4 h-4 text-muted-foreground dark:text-muted-foreground shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+        <svg
+          className="w-4 h-4 text-muted-foreground dark:text-muted-foreground shrink-0"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+          />
         </svg>
         <span className="text-muted-foreground dark:text-muted-foreground">
           {t('markdownRenderer.image-failed')}
         </span>
-        {alt && <span className="text-muted-foreground dark:text-muted-foreground/70 truncate max-w-[120px]">{alt}</span>}
+        {alt && (
+          <span className="text-muted-foreground dark:text-muted-foreground/70 truncate max-w-[120px]">
+            {alt}
+          </span>
+        )}
         <Button
           variant="ghost"
           onClick={handleRetry}
@@ -749,9 +795,10 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
             {renderMedia(
               `
                 h-auto rounded
-                ${isInsideLink
-                  ? 'hover:opacity-80'
-                  : 'hover:opacity-80 transition-opacity duration-200 cursor-pointer'
+                ${
+                  isInsideLink
+                    ? 'hover:opacity-80'
+                    : 'hover:opacity-80 transition-opacity duration-200 cursor-pointer'
                 }
                 ${isLoading ? 'opacity-0 absolute' : 'opacity-100'}
                 min-h-[16px]
@@ -759,8 +806,8 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
               {
                 maxWidth: `${naturalWidth}px`,
                 width: `${naturalWidth}px`,
-                objectFit: 'contain'
-              }
+                objectFit: 'contain',
+              },
             )}
           </span>
         </span>
@@ -768,45 +815,62 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
         <span className="my-4 flex flex-col items-center group/img">
           {isLoading && (
             <span className="w-full max-w-md h-16 bg-muted dark:bg-card rounded-lg flex items-center justify-center animate-pulse gap-2">
-              <svg className="w-5 h-5 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              <svg
+                className="w-5 h-5 text-muted-foreground"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={1.5}
+                  d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+                />
               </svg>
-              <span className="text-xs text-muted-foreground dark:text-muted-foreground/70">{t('markdownRenderer.loading')}</span>
+              <span className="text-xs text-muted-foreground dark:text-muted-foreground/70">
+                {t('markdownRenderer.loading')}
+              </span>
             </span>
           )}
 
-          <span className={`relative inline-block rounded-xl overflow-hidden shadow-sm hover:shadow-lg transition-shadow duration-300 ${isLoading ? 'hidden' : ''}`}>
+          <span
+            className={`relative inline-block rounded-xl overflow-hidden shadow-sm hover:shadow-lg transition-shadow duration-300 ${isLoading ? 'hidden' : ''}`}
+          >
             {renderMedia(
               `
                 h-auto rounded-xl
-                ${isInsideLink
-                  ? 'hover:brightness-95 transition-[filter] duration-200'
-                  : 'hover:brightness-95 transition-[filter] duration-200 cursor-pointer'
+                ${
+                  isInsideLink
+                    ? 'hover:brightness-95 transition-[filter] duration-200'
+                    : 'hover:brightness-95 transition-[filter] duration-200 cursor-pointer'
                 }
               `,
               {
                 maxHeight: '65vh',
                 maxWidth: '100%',
                 width: 'auto',
-                objectFit: 'contain'
-              }
+                objectFit: 'contain',
+              },
             )}
             <span className="absolute inset-0 rounded-xl ring-1 ring-inset ring-foreground/5 dark:ring-foreground/10 pointer-events-none" />
           </span>
 
           {!isLoading && !hasError && (
-            <span data-translate="false" className="text-center mt-2 text-xs text-muted-foreground dark:text-muted-foreground opacity-0 group-hover/img:opacity-100 transition-opacity duration-200 flex items-center gap-3">
+            <span
+              data-translate="false"
+              className="text-center mt-2 text-xs text-muted-foreground dark:text-muted-foreground opacity-0 group-hover/img:opacity-100 transition-opacity duration-200 flex items-center gap-3"
+            >
               <span>
                 {isInsideLink
-                  ? (t('markdownRenderer.click-to-zoom-ctrl-click-to-open-link'))
-                  : (t('markdownRenderer.click-to-zoom'))
-                }
+                  ? t('markdownRenderer.click-to-zoom-ctrl-click-to-open-link')
+                  : t('markdownRenderer.click-to-zoom')}
               </span>
+              {naturalWidth > 0 && <span className="text-muted-foreground">|</span>}
               {naturalWidth > 0 && (
-                <span className="text-muted-foreground">|</span>
-              )}
-              {naturalWidth > 0 && (
-                <span>{naturalWidth} × {naturalHeight}</span>
+                <span>
+                  {naturalWidth} × {naturalHeight}
+                </span>
               )}
             </span>
           )}
@@ -824,7 +888,12 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
               }}
             >
               <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"
+                />
               </svg>
               <span className="truncate max-w-[200px]" title={parentLinkHref}>
                 {truncateUrl(parentLinkHref)}
@@ -880,7 +949,10 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
               className="absolute top-0 left-0 right-0 z-10 flex items-center justify-between gap-2 px-4 py-3 bg-linear-to-b from-overlay/90 via-overlay/70 to-transparent backdrop-blur-md"
             >
               <div className="flex items-center gap-2 min-w-0 flex-1">
-                <ImageIcon className="w-4 h-4 text-overlay-foreground/70 shrink-0" aria-hidden="true" />
+                <ImageIcon
+                  className="w-4 h-4 text-overlay-foreground/70 shrink-0"
+                  aria-hidden="true"
+                />
                 <div className="flex items-baseline gap-2 min-w-0 flex-1">
                   {alt ? (
                     <DialogPrimitive.Title className="text-sm font-medium text-overlay-foreground truncate min-w-0">
@@ -927,7 +999,7 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
                     x: e.clientX,
                     y: e.clientY,
                     posX: zoomPos.x,
-                    posY: zoomPos.y
+                    posY: zoomPos.y,
                   };
                 }
               }}
@@ -940,7 +1012,7 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
                   }
                   setZoomPos({
                     x: dragStartRef.current.posX + dx,
-                    y: dragStartRef.current.posY + dy
+                    y: dragStartRef.current.posY + dy,
                   });
                 }
               }}
@@ -960,7 +1032,7 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
                 className="max-w-[90vw] max-h-[calc(100vh-10rem)] object-contain rounded-lg shadow-2xl transition-transform duration-100"
                 style={{
                   transform: `scale(${zoomScale}) translate(${zoomPos.x / zoomScale}px, ${zoomPos.y / zoomScale}px)`,
-                  cursor: zoomScale > 1 ? (isDragging ? 'grabbing' : 'grab') : 'default'
+                  cursor: zoomScale > 1 ? (isDragging ? 'grabbing' : 'grab') : 'default',
                 }}
                 onClick={(e) => e.stopPropagation()}
                 draggable={false}
@@ -1005,7 +1077,10 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
                   title={t('markdownRenderer.download-image')}
                   aria-label={t('markdownRenderer.download-image')}
                 >
-                  <Download className={`w-4 h-4 ${isDownloading ? 'animate-bounce' : ''}`} aria-hidden="true" />
+                  <Download
+                    className={`w-4 h-4 ${isDownloading ? 'animate-bounce' : ''}`}
+                    aria-hidden="true"
+                  />
                 </Button>
                 <Button
                   type="button"
@@ -1013,7 +1088,7 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
                   size="icon"
                   onClick={(e) => {
                     e.stopPropagation();
-                    setZoomScale(prev => Math.min(5, prev + 0.5));
+                    setZoomScale((prev) => Math.min(5, prev + 0.5));
                   }}
                   className="h-10 w-10 p-0 shrink-0 rounded-full text-overlay-foreground/80 hover:bg-overlay-foreground/15 hover:text-overlay-foreground transition-colors"
                   title={t('markdownRenderer.zoom-in')}
@@ -1030,7 +1105,7 @@ const MarkdownImage: React.FC<{ src?: string; alt?: string; baseUrl?: string }> 
                   size="icon"
                   onClick={(e) => {
                     e.stopPropagation();
-                    setZoomScale(prev => Math.max(0.5, prev - 0.5));
+                    setZoomScale((prev) => Math.max(0.5, prev - 0.5));
                   }}
                   className="h-10 w-10 p-0 shrink-0 rounded-full text-overlay-foreground/80 hover:bg-overlay-foreground/15 hover:text-overlay-foreground transition-colors"
                   title={t('markdownRenderer.zoom-out')}
@@ -1080,220 +1155,227 @@ const extractTextFromChildren = (children: React.ReactNode): string => {
   return inner(children).replace(/\s+/g, ' ').trim();
 };
 
-const MarkdownRenderer: React.FC<MarkdownRendererProps> = memo(({
-  content,
-  className = '',
-  shouldRender = true,
-  enableHtml = false,
-  baseUrl,
-  headingIds,
-  fontSize = 'medium',
-  breaks = false,
-  renderInlineCode
-}) => {
-  const headingCounterRef = useRef(headingIds?.size ?? 0);
-  const headingTextCountMapRef = useRef(new Map<string, number>());
+const MarkdownRenderer: React.FC<MarkdownRendererProps> = memo(
+  ({
+    content,
+    className = '',
+    shouldRender = true,
+    enableHtml = false,
+    baseUrl,
+    headingIds,
+    fontSize = 'medium',
+    breaks = false,
+    renderInlineCode,
+  }) => {
+    const headingCounterRef = useRef(headingIds?.size ?? 0);
+    const headingTextCountMapRef = useRef(new Map<string, number>());
 
-  useEffect(() => {
-    headingCounterRef.current = headingIds?.size ?? 0;
-    headingTextCountMapRef.current = new Map<string, number>();
-  }, [content, headingIds]);
+    useEffect(() => {
+      headingCounterRef.current = headingIds?.size ?? 0;
+      headingTextCountMapRef.current = new Map<string, number>();
+    }, [content, headingIds]);
 
-  // Math (KaTeX) support is loaded lazily: render pass 1 without math plugins,
-  // then re-render with them once the dynamic imports resolve. react-markdown
-  // rebuilds its processor every render, so swapping plugin arrays via state is
-  // safe. Arrays are memoized to keep references stable across re-renders.
-  const [mathPlugins, setMathPlugins] = useState<MathPlugins | null>(null);
+    // Math (KaTeX) support is loaded lazily: render pass 1 without math plugins,
+    // then re-render with them once the dynamic imports resolve. react-markdown
+    // rebuilds its processor every render, so swapping plugin arrays via state is
+    // safe. Arrays are memoized to keep references stable across re-renders.
+    const [mathPlugins, setMathPlugins] = useState<MathPlugins | null>(null);
 
-  useEffect(() => {
-    if (!MATH_PATTERN.test(content)) return;
-    let cancelled = false;
-    Promise.all([
-      import('remark-math'),
-      import('rehype-katex'),
-      import('./lazyKatexCss'),
-    ])
-      .then(([remarkMath, rehypeKatex]) => {
-        if (!cancelled) {
-          setMathPlugins({ remark: remarkMath.default, rehype: rehypeKatex.default });
+    useEffect(() => {
+      if (!MATH_PATTERN.test(content)) return;
+      let cancelled = false;
+      Promise.all([import('remark-math'), import('rehype-katex'), import('./lazyKatexCss')])
+        .then(([remarkMath, rehypeKatex]) => {
+          if (!cancelled) {
+            setMathPlugins({ remark: remarkMath.default, rehype: rehypeKatex.default });
+          }
+        })
+        .catch((error) => console.warn('Failed to load math support:', error));
+      return () => {
+        cancelled = true;
+      };
+    }, [content]);
+
+    const remarkPlugins = useMemo(
+      () => [
+        ...BASE_REMARK_PLUGINS,
+        ...(breaks ? [remarkBreaks] : []),
+        ...(mathPlugins ? [mathPlugins.remark] : []),
+      ],
+      [breaks, mathPlugins],
+    );
+
+    const rehypePlugins = useMemo<PluggableList>(() => {
+      if (!enableHtml) {
+        return mathPlugins ? [mathPlugins.rehype] : REHYPE_PLUGINS_NO_HTML;
+      }
+      return [
+        rehypeRaw,
+        [rehypeSanitize, githubMarkdownSchema],
+        ...(mathPlugins ? [mathPlugins.rehype] : []),
+      ];
+    }, [enableHtml, mathPlugins]);
+
+    const fontSizePx = fontSize === 'small' ? '14px' : fontSize === 'large' ? '18px' : '16px';
+
+    const getHeadingId = useCallback(
+      (children: React.ReactNode): string | undefined => {
+        if (headingIds && headingIds.size > 0) {
+          const text = extractTextFromChildren(children);
+          const count = headingTextCountMapRef.current.get(text) || 0;
+          const mapKey = count === 0 ? text : `${text}__${count}`;
+          headingTextCountMapRef.current.set(text, count + 1);
+          const id = headingIds.get(mapKey);
+          if (id) return id;
         }
-      })
-      .catch((error) => console.warn('Failed to load math support:', error));
-    return () => {
-      cancelled = true;
-    };
-  }, [content]);
-
-  const remarkPlugins = useMemo(
-    () => [
-      ...BASE_REMARK_PLUGINS,
-      ...(breaks ? [remarkBreaks] : []),
-      ...(mathPlugins ? [mathPlugins.remark] : []),
-    ],
-    [breaks, mathPlugins]
-  );
-
-  const rehypePlugins = useMemo<PluggableList>(() => {
-    if (!enableHtml) {
-      return mathPlugins ? [mathPlugins.rehype] : REHYPE_PLUGINS_NO_HTML;
-    }
-    return [
-      rehypeRaw,
-      [rehypeSanitize, githubMarkdownSchema],
-      ...(mathPlugins ? [mathPlugins.rehype] : []),
-    ];
-  }, [enableHtml, mathPlugins]);
-
-  const fontSizePx = fontSize === 'small' ? '14px' : fontSize === 'large' ? '18px' : '16px';
-
-  const getHeadingId = useCallback((children: React.ReactNode): string | undefined => {
-    if (headingIds && headingIds.size > 0) {
-      const text = extractTextFromChildren(children);
-      const count = headingTextCountMapRef.current.get(text) || 0;
-      const mapKey = count === 0 ? text : `${text}__${count}`;
-      headingTextCountMapRef.current.set(text, count + 1);
-      const id = headingIds.get(mapKey);
-      if (id) return id;
-    }
-    return `heading-extra-${headingCounterRef.current++}`;
-  }, [headingIds]);
-
-  // Element cosmetics come from .markdown-body (github-markdown-css); the
-  // overrides below only carry behaviour (heading-id handshake, code blocks,
-  // images, links, read-only checkboxes).
-  const markdownComponents: Components = useMemo(() => {
-    // `<picture>` sources bypass the `img` override, so resolve their `srcset`
-    // here — otherwise theme-aware README images 404 against the app origin.
-    const PictureSource: React.FC<React.ComponentPropsWithoutRef<'source'> & ExtraProps> = ({
-      srcSet,
-      ...props
-    }) => <source {...stripAstNode(props)} srcSet={resolveSrcSet(srcSet, baseUrl)} />;
-    const isPictureSource = (node: React.ReactNode): boolean =>
-      React.isValidElement(node) && node.type === PictureSource;
-
-    return {
-      a: (props) => <MarkdownLink {...props} baseUrl={baseUrl} headingIds={headingIds} />,
-      img: (props) => <MarkdownImage {...props} baseUrl={baseUrl} />,
-      source: PictureSource,
-      picture: ({ children, ...props }) => {
-        const nodes = React.Children.toArray(children);
-        const sources = nodes.filter(isPictureSource);
-        const rest = nodes.filter((node) => !isPictureSource(node));
-        // No `<img>` to host the sources: keep the author's markup untouched.
-        if (rest.length === 0) {
-          return <picture {...stripAstNode(props)}>{children}</picture>;
-        }
-        // `MarkdownImage` rebuilds the `<picture>` around its `<img>` (see
-        // PictureSourcesContext) so every image-tool wrapper stays outside of
-        // it — browsers ignore `<source>` unless `<img>` is a direct child.
-        return (
-          <PictureSourcesContext value={sources}>
-            {rest}
-          </PictureSourcesContext>
-        );
+        return `heading-extra-${headingCounterRef.current++}`;
       },
-      h1: ({ children }) => <h1 id={getHeadingId(children)}>{children}</h1>,
-      h2: ({ children }) => <h2 id={getHeadingId(children)}>{children}</h2>,
-      h3: ({ children }) => <h3 id={getHeadingId(children)}>{children}</h3>,
-      h4: ({ children }) => <h4 id={getHeadingId(children)}>{children}</h4>,
-      h5: ({ children }) => <h5 id={getHeadingId(children)}>{children}</h5>,
-      h6: ({ children }) => <h6 id={getHeadingId(children)}>{children}</h6>,
-      p: (outerProps) => {
-        const { className, children, ...domProps } = stripAstNode(outerProps);
-        const childArray = React.Children.toArray(children);
-        const hasImagesOnly = childArray.every(
-          child => {
+      [headingIds],
+    );
+
+    // Element cosmetics come from .markdown-body (github-markdown-css); the
+    // overrides below only carry behaviour (heading-id handshake, code blocks,
+    // images, links, read-only checkboxes).
+    const markdownComponents: Components = useMemo(() => {
+      // `<picture>` sources bypass the `img` override, so resolve their `srcset`
+      // here — otherwise theme-aware README images 404 against the app origin.
+      const PictureSource: React.FC<React.ComponentPropsWithoutRef<'source'> & ExtraProps> = ({
+        srcSet,
+        ...props
+      }) => <source {...stripAstNode(props)} srcSet={resolveSrcSet(srcSet, baseUrl)} />;
+      const isPictureSource = (node: React.ReactNode): boolean =>
+        React.isValidElement(node) && node.type === PictureSource;
+
+      return {
+        a: (props) => <MarkdownLink {...props} baseUrl={baseUrl} headingIds={headingIds} />,
+        img: (props) => <MarkdownImage {...props} baseUrl={baseUrl} />,
+        source: PictureSource,
+        picture: ({ children, ...props }) => {
+          const nodes = React.Children.toArray(children);
+          const sources = nodes.filter(isPictureSource);
+          const rest = nodes.filter((node) => !isPictureSource(node));
+          // No `<img>` to host the sources: keep the author's markup untouched.
+          if (rest.length === 0) {
+            return <picture {...stripAstNode(props)}>{children}</picture>;
+          }
+          // `MarkdownImage` rebuilds the `<picture>` around its `<img>` (see
+          // PictureSourcesContext) so every image-tool wrapper stays outside of
+          // it — browsers ignore `<source>` unless `<img>` is a direct child.
+          return <PictureSourcesContext value={sources}>{rest}</PictureSourcesContext>;
+        },
+        h1: ({ children }) => <h1 id={getHeadingId(children)}>{children}</h1>,
+        h2: ({ children }) => <h2 id={getHeadingId(children)}>{children}</h2>,
+        h3: ({ children }) => <h3 id={getHeadingId(children)}>{children}</h3>,
+        h4: ({ children }) => <h4 id={getHeadingId(children)}>{children}</h4>,
+        h5: ({ children }) => <h5 id={getHeadingId(children)}>{children}</h5>,
+        h6: ({ children }) => <h6 id={getHeadingId(children)}>{children}</h6>,
+        p: (outerProps) => {
+          const { className, children, ...domProps } = stripAstNode(outerProps);
+          const childArray = React.Children.toArray(children);
+          const hasImagesOnly = childArray.every((child) => {
             if (React.isValidElement(child)) {
               if (child.type === MarkdownImage) return true;
               if (child.type === 'img') return true;
             }
             if (typeof child === 'string' && child.trim() === '') return true;
             return false;
+          });
+
+          return (
+            <p
+              {...domProps}
+              className={
+                hasImagesOnly ? 'flex flex-wrap items-center justify-center gap-3' : className
+              }
+            >
+              {children}
+            </p>
+          );
+        },
+        code: ({ className, children, ...props }) => {
+          // 检查 props 中是否有 'data-code-block' 标记（由 pre 组件添加）
+          const isCodeBlock = 'data-code-block' in props || !!className;
+          const isInline = !isCodeBlock;
+          const match = /language-(\w+)/.exec(className || '');
+          const language = match ? match[1] : '';
+
+          if (isInline) {
+            const codeText =
+              typeof children === 'string' ? children : extractTextFromChildren(children);
+            const rendered = renderInlineCode?.(codeText);
+            // 仅 null/undefined 回退默认 <code>，保留回调返回的合法 ReactNode（含 0、''、false）。
+            if (rendered !== null && rendered !== undefined) return rendered;
+            return <code {...stripAstNode(props)}>{children}</code>;
           }
-        );
 
-        return (
-          <p
-            {...domProps}
-            className={hasImagesOnly ? 'flex flex-wrap items-center justify-center gap-3' : className}
-          >
-            {children}
-          </p>
-        );
-      },
-      code: ({ className, children, ...props }) => {
-        // 检查 props 中是否有 'data-code-block' 标记（由 pre 组件添加）
-        const isCodeBlock = 'data-code-block' in props || !!className;
-        const isInline = !isCodeBlock;
-        const match = /language-(\w+)/.exec(className || '');
-        const language = match ? match[1] : '';
+          const codeText = typeof children === 'string' ? children : String(children);
+          if (/^mermaid$/i.test(language)) {
+            return <MermaidBlock code={codeText.replace(/\n$/, '')} />;
+          }
+          return <CodeBlock language={language}>{children}</CodeBlock>;
+        },
+        pre: ({ children }) => {
+          // 给 code 子元素添加标记，表明它是代码块而不是行内代码。
+          // react-markdown v10 传给 pre 的是覆写后的 code 组件元素（type 是组件
+          // 函数而非 'code' 字符串），因此用 hast node 的 tagName 识别 code 子元素。
+          const nodes = React.Children.toArray(children);
+          const onlyChild = nodes.length === 1 ? nodes[0] : null;
+          const isCodeChild =
+            React.isValidElement(onlyChild) &&
+            (onlyChild.type === 'code' ||
+              (onlyChild.props as { node?: { tagName?: string } }).node?.tagName === 'code');
+          if (onlyChild && isCodeChild) {
+            type CodeBlockMarkerProps = React.ComponentPropsWithoutRef<'code'> & {
+              'data-code-block'?: boolean;
+            };
+            return (
+              <>
+                {React.cloneElement(onlyChild as React.ReactElement<CodeBlockMarkerProps>, {
+                  'data-code-block': true,
+                })}
+              </>
+            );
+          }
+          // 对于非 code 子元素（如 ASCII 字符画），保留 pre 标签
+          return <pre>{children}</pre>;
+        },
+        table: (outerProps) => {
+          // 宽表格（模型常输出多列对比表）在窄容器内横向滚动，而不是撑破布局或被截断。
+          const domProps = stripAstNode(outerProps);
+          return (
+            <div className="markdown-table-scroll">
+              <table {...domProps} />
+            </div>
+          );
+        },
+        input: (props) => {
+          if (props.type === 'checkbox') {
+            return <input {...stripAstNode(props)} readOnly />;
+          }
+          return <Input {...props} />;
+        },
+      };
+    }, [baseUrl, headingIds, getHeadingId, renderInlineCode]);
 
-        if (isInline) {
-          const codeText = typeof children === 'string' ? children : extractTextFromChildren(children);
-          const rendered = renderInlineCode?.(codeText);
-          // 仅 null/undefined 回退默认 <code>，保留回调返回的合法 ReactNode（含 0、''、false）。
-          if (rendered !== null && rendered !== undefined) return rendered;
-          return <code {...stripAstNode(props)}>{children}</code>;
-        }
+    const t = useT('app');
 
-        const codeText = typeof children === 'string' ? children : String(children);
-        if (/^mermaid$/i.test(language)) {
-          return <MermaidBlock code={codeText.replace(/\n$/, '')} />;
-        }
-        return <CodeBlock language={language}>{children}</CodeBlock>;
-      },
-      pre: ({ children }) => {
-        // 给 code 子元素添加标记，表明它是代码块而不是行内代码。
-        // react-markdown v10 传给 pre 的是覆写后的 code 组件元素（type 是组件
-        // 函数而非 'code' 字符串），因此用 hast node 的 tagName 识别 code 子元素。
-        const nodes = React.Children.toArray(children);
-        const onlyChild = nodes.length === 1 ? nodes[0] : null;
-        const isCodeChild = React.isValidElement(onlyChild)
-          && (onlyChild.type === 'code'
-            || (onlyChild.props as { node?: { tagName?: string } }).node?.tagName === 'code');
-        if (onlyChild && isCodeChild) {
-          type CodeBlockMarkerProps = React.ComponentPropsWithoutRef<'code'> & { 'data-code-block'?: boolean };
-          return <>{React.cloneElement(onlyChild as React.ReactElement<CodeBlockMarkerProps>, { 'data-code-block': true })}</>;
-        }
-        // 对于非 code 子元素（如 ASCII 字符画），保留 pre 标签
-        return <pre>{children}</pre>;
-      },
-      table: (outerProps) => {
-        // 宽表格（模型常输出多列对比表）在窄容器内横向滚动，而不是撑破布局或被截断。
-        const domProps = stripAstNode(outerProps);
-        return (
-          <div className="markdown-table-scroll">
-            <table {...domProps} />
-          </div>
-        );
-      },
-      input: (props) => {
-        if (props.type === 'checkbox') {
-          return <input {...stripAstNode(props)} readOnly />;
-        }
-        return <Input {...props} />;
-      },
-    };
-  }, [baseUrl, headingIds, getHeadingId, renderInlineCode]);
+    if (!shouldRender) {
+      return <DocumentSkeleton label={t('appShell.loading')} compact />;
+    }
 
-  const t = useT('app');
-
-  if (!shouldRender) {
-    return <DocumentSkeleton label={t('appShell.loading')} compact />;
-  }
-
-  return (
-    <div className={`markdown-body max-w-none ${className}`} style={{ fontSize: fontSizePx }}>
-      <ReactMarkdown
-        remarkPlugins={remarkPlugins}
-        rehypePlugins={rehypePlugins}
-        components={markdownComponents}
-      >
-        {content}
-      </ReactMarkdown>
-    </div>
-  );
-});
+    return (
+      <div className={`markdown-body max-w-none ${className}`} style={{ fontSize: fontSizePx }}>
+        <ReactMarkdown
+          remarkPlugins={remarkPlugins}
+          rehypePlugins={rehypePlugins}
+          components={markdownComponents}
+        >
+          {content}
+        </ReactMarkdown>
+      </div>
+    );
+  },
+);
 
 MarkdownRenderer.displayName = 'MarkdownRenderer';
 

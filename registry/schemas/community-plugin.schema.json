@@ -8,7 +8,18 @@
   "items": {
     "type": "object",
     "additionalProperties": false,
-    "required": ["id", "version", "apiVersion", "source", "releaseUrl", "sha256", "permissions", "networkTargets", "dataUsage", "review"],
+    "required": [
+      "id",
+      "version",
+      "apiVersion",
+      "source",
+      "releaseUrl",
+      "sha256",
+      "permissions",
+      "networkTargets",
+      "dataUsage",
+      "review"
+    ],
     "properties": {
       "id": {
         "type": "string",

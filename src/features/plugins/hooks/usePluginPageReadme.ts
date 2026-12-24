@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { createGitHubApiService } from '../../../services/githubApiFactory';
@@ -25,9 +24,14 @@ export function usePluginPageReadme(repository: Repository | null): PluginPageRe
     setReadme(null);
     try {
       const api = createGitHubApiService(githubToken ?? '');
-      void api.getRepositoryReadme(repository.owner.login, repository.name, controller.signal)
-        .then((content) => { if (!disposed) setReadme(content); })
-        .catch(() => { if (!disposed) setReadme(null); });
+      void api
+        .getRepositoryReadme(repository.owner.login, repository.name, controller.signal)
+        .then((content) => {
+          if (!disposed) setReadme(content);
+        })
+        .catch(() => {
+          if (!disposed) setReadme(null);
+        });
     } catch {
       if (!disposed) setReadme(null);
     }

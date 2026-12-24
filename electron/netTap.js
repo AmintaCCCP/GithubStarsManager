@@ -20,7 +20,8 @@ const redact = require('./redact');
 
 const MAX_PREVIEW_BYTES = 4 * 1024;
 const MAX_BODY_PREVIEW_BYTES = 256 * 1024;
-const BINARY_CONTENT_RE = /^(image\/|audio\/|video\/|font\/|application\/(octet-stream|zip|gzip|x-tar|pdf|wasm))/i;
+const BINARY_CONTENT_RE =
+  /^(image\/|audio\/|video\/|font\/|application\/(octet-stream|zip|gzip|x-tar|pdf|wasm))/i;
 const STREAMING_CONTENT_TYPE = 'text/event-stream';
 /** Body-capture rate budget: at most 60 body reads per minute across taps. */
 const BODY_CAPTURE_BUDGET_PER_MINUTE = 60;
@@ -70,7 +71,11 @@ function classifyNetFailure(summary) {
 function isAbortException(error) {
   if (!error || typeof error !== 'object') return false;
   if (error.name === 'AbortError') return true;
-  return typeof DOMException !== 'undefined' && error instanceof DOMException && error.name === 'TimeoutError';
+  return (
+    typeof DOMException !== 'undefined' &&
+    error instanceof DOMException &&
+    error.name === 'TimeoutError'
+  );
 }
 
 function resetBodyBudgetForTest() {
@@ -92,9 +97,12 @@ function headerMapToPlain(headers) {
   const result = {};
   try {
     if (headers && typeof headers.forEach === 'function') {
-      headers.forEach((value, key) => { result[key] = value; });
+      headers.forEach((value, key) => {
+        result[key] = value;
+      });
     } else if (headers && typeof headers === 'object') {
-      for (const [key, value] of Object.entries(headers)) result[key] = Array.isArray(value) ? value.join(', ') : String(value);
+      for (const [key, value] of Object.entries(headers))
+        result[key] = Array.isArray(value) ? value.join(', ') : String(value);
     }
   } catch {
     return {};
@@ -124,13 +132,19 @@ function buildBodyPreview(text, maxPreviewLength) {
       if (parsed && typeof parsed === 'object') {
         const sanitized = JSON.stringify(redact.sanitizeForLog(parsed));
         if (typeof sanitized !== 'string') return undefined;
-        return sanitized.slice(0, maxPreviewLength) + (sanitized.length > maxPreviewLength ? '…[truncated]' : '');
+        return (
+          sanitized.slice(0, maxPreviewLength) +
+          (sanitized.length > maxPreviewLength ? '…[truncated]' : '')
+        );
       }
     } catch {
       return undefined;
     }
   }
-  return redact.sanitizeForLog(text.slice(0, maxPreviewLength)) + (text.length > maxPreviewLength ? '…[truncated]' : '');
+  return (
+    redact.sanitizeForLog(text.slice(0, maxPreviewLength)) +
+    (text.length > maxPreviewLength ? '…[truncated]' : '')
+  );
 }
 
 /**
@@ -181,7 +195,11 @@ async function readCloneHead(clone, maxBytes) {
       bytes += value.byteLength;
       text += decoder.decode(value, { stream: true });
       if (bytes > maxBytes) {
-        try { await reader.cancel(); } catch { /* already closed */ }
+        try {
+          await reader.cancel();
+        } catch {
+          /* already closed */
+        }
         return undefined;
       }
     }
@@ -225,9 +243,7 @@ function wrapFetch(fetchImpl, { source, record, isDebugMode } = {}) {
     const startedAt = Date.now();
     const rawUrl = safeUrl(input);
     const method = String(
-      init?.method
-      || (input && typeof input === 'object' && input.method)
-      || 'GET',
+      init?.method || (input && typeof input === 'object' && input.method) || 'GET',
     ).toUpperCase();
     try {
       const response = await fetchImpl(input, init);
@@ -259,7 +275,9 @@ function wrapFetch(fetchImpl, { source, record, isDebugMode } = {}) {
             message: `${method} ${redact.redactUrl(rawUrl)} → ${response.status}`,
             data,
           });
-        } catch { /* recording must not break the request path */ }
+        } catch {
+          /* recording must not break the request path */
+        }
       }
       return response;
     } catch (error) {
@@ -281,7 +299,9 @@ function wrapFetch(fetchImpl, { source, record, isDebugMode } = {}) {
             detail: summary.message,
           },
         });
-      } catch { /* recording must not replace the original error */ }
+      } catch {
+        /* recording must not replace the original error */
+      }
       throw error;
     }
   };

@@ -10,7 +10,17 @@ const LOCALES_SOURCE_DIR = path.resolve(ROOT_DIR, 'src/locales');
 
 const LOCALE_TIER_NAMESPACES = {
   core: ['common', 'app', 'login', 'repositories', 'errors'],
-  deferred: ['gists', 'releases', 'discovery', 'chat', 'plugins', 'settings', 'search', 'ai', 'services'],
+  deferred: [
+    'gists',
+    'releases',
+    'discovery',
+    'chat',
+    'plugins',
+    'settings',
+    'search',
+    'ai',
+    'services',
+  ],
 } as const;
 
 type LocaleTier = keyof typeof LOCALE_TIER_NAMESPACES;
@@ -23,7 +33,11 @@ function listSourceLanguages(localesDir: string): string[] {
     .sort();
 }
 
-function buildMergedLocaleBundleJson(localesDir: string, language: string, tier: LocaleTier): string {
+function buildMergedLocaleBundleJson(
+  localesDir: string,
+  language: string,
+  tier: LocaleTier,
+): string {
   const merged: Record<string, unknown> = {};
   for (const namespace of LOCALE_TIER_NAMESPACES[tier]) {
     const filePath = path.join(localesDir, language, `${namespace}.json`);
@@ -97,7 +111,14 @@ export default defineConfig({
     staticLocaleBundlesPlugin(),
     react(),
     legacy({
-      targets: ['defaults', 'not IE 11', 'Chrome >= 60', 'Firefox >= 60', 'Safari >= 12', 'Edge >= 79'],
+      targets: [
+        'defaults',
+        'not IE 11',
+        'Chrome >= 60',
+        'Firefox >= 60',
+        'Safari >= 12',
+        'Edge >= 79',
+      ],
       modernPolyfills: true,
     }),
   ],

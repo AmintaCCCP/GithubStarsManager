@@ -1,4 +1,3 @@
-
 import { useT } from '../../../i18n/useT';
 import { useCallback, useEffect, useState } from 'react';
 import { createGitHubApiService } from '../../../services/githubApiFactory';
@@ -12,8 +11,8 @@ import { toUserFacingError } from '../../../utils/userFacingError';
  * 业务服务调用收敛在 feature hook 层，视图组件不得直接依赖 services。
  */
 export const useWeeklyIssueBody = (issueNumber: number, enabled: boolean) => {
-  const githubToken = useAppStore(state => state.githubToken);
-  const language = useAppStore(state => state.language);
+  const githubToken = useAppStore((state) => state.githubToken);
+  const language = useAppStore((state) => state.language);
   const t = useT('discovery');
   const [issueData, setIssueData] = useState<WeeklyStoredIssue | null>(null);
   const [loading, setLoading] = useState(false);

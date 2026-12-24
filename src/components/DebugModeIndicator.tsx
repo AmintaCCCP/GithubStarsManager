@@ -10,9 +10,13 @@ import { Button } from './ui/button';
  * Click to disable all debug modes and navigate to diagnostic logs.
  */
 export const DebugModeIndicator: React.FC = () => {
-  const [frontendDebug, setFrontendDebug] = useState(() => sessionStorage.getItem('gsm:frontend-debug') === 'true');
-  const [backendDebug, setBackendDebug] = useState(() => sessionStorage.getItem('gsm:backend-debug') === 'true');
-  const setCurrentView = useAppStore(s => s.setCurrentView);
+  const [frontendDebug, setFrontendDebug] = useState(
+    () => sessionStorage.getItem('gsm:frontend-debug') === 'true',
+  );
+  const [backendDebug, setBackendDebug] = useState(
+    () => sessionStorage.getItem('gsm:backend-debug') === 'true',
+  );
+  const setCurrentView = useAppStore((s) => s.setCurrentView);
   const { disableBackendDebug } = useDebugActions();
 
   // Sync with sessionStorage changes (e.g. from DiagnosticLogsPanel)
@@ -48,7 +52,9 @@ export const DebugModeIndicator: React.FC = () => {
     sessionStorage.setItem('gsm:pending-settings-tab', 'logs');
     setCurrentView('settings');
     // Also dispatch event as a backup for same-instance navigation
-    window.dispatchEvent(new CustomEvent('gsm:navigate-to-settings-tab', { detail: { tab: 'logs' } }));
+    window.dispatchEvent(
+      new CustomEvent('gsm:navigate-to-settings-tab', { detail: { tab: 'logs' } }),
+    );
   }, [setCurrentView, disableBackendDebug]);
 
   if (!frontendDebug && !backendDebug) return null;

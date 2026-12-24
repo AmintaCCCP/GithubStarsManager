@@ -128,7 +128,9 @@ describe('useBackupActions', () => {
 
     expect(restored).toBe(false);
     expect(mocks.confirm).toHaveBeenCalledTimes(1);
-    expect(mocks.confirm.mock.calls[0][1]).toContain('github-stars-backup-2026-12-20T08-15-04Z.json');
+    expect(mocks.confirm.mock.calls[0][1]).toContain(
+      'github-stars-backup-2026-12-20T08-15-04Z.json',
+    );
     expect(mocks.downloadFile).not.toHaveBeenCalled();
     expect(useAppStore.getState().repositories).toHaveLength(1);
   });
@@ -162,7 +164,9 @@ describe('useBackupActions', () => {
     });
 
     expect(restored).toBe(true);
-    expect(mocks.downloadFile).toHaveBeenCalledWith('github-stars-backup-2026-12-20T08-15-04Z.json');
+    expect(mocks.downloadFile).toHaveBeenCalledWith(
+      'github-stars-backup-2026-12-20T08-15-04Z.json',
+    );
     expect(useAppStore.getState().repositories).toHaveLength(2);
     expect(useAppStore.getState().releases).toHaveLength(1);
     expect(useAppStore.getState().customCategories).toHaveLength(1);
@@ -172,9 +176,10 @@ describe('useBackupActions', () => {
   it('aborts restore safely if active WebDAV config switches while confirmation dialog is open', async () => {
     let resolveConfirm!: (value: boolean) => void;
     mocks.confirm.mockImplementation(
-      () => new Promise<boolean>((resolve) => {
-        resolveConfirm = resolve;
-      }),
+      () =>
+        new Promise<boolean>((resolve) => {
+          resolveConfirm = resolve;
+        }),
     );
 
     const { result } = renderHook(() => useBackupActions());
@@ -211,15 +216,17 @@ describe('useBackupActions', () => {
   it('guards against double-invocation of restoreSnapshot and backup while in flight', async () => {
     let resolveConfirm!: (value: boolean) => void;
     mocks.confirm.mockImplementation(
-      () => new Promise<boolean>((resolve) => {
-        resolveConfirm = resolve;
-      }),
+      () =>
+        new Promise<boolean>((resolve) => {
+          resolveConfirm = resolve;
+        }),
     );
     let resolveUpload!: (value: boolean) => void;
     mocks.uploadFile.mockImplementation(
-      () => new Promise<boolean>((resolve) => {
-        resolveUpload = resolve;
-      }),
+      () =>
+        new Promise<boolean>((resolve) => {
+          resolveUpload = resolve;
+        }),
     );
 
     const { result } = renderHook(() => useBackupActions());
@@ -255,15 +262,17 @@ describe('useBackupActions', () => {
     mocks.uploadFile.mockResolvedValue(true);
     const stringifySpy = vi.spyOn(JSON, 'stringify');
     useAppStore.setState({
-      aiConfigs: [{
-        id: 'ai-1',
-        name: 'OpenAI',
-        apiType: 'openai',
-        baseUrl: 'https://api.openai.com/v1',
-        apiKey: 'sk-live-secret',
-        model: 'gpt-4o-mini',
-        isActive: true,
-      }],
+      aiConfigs: [
+        {
+          id: 'ai-1',
+          name: 'OpenAI',
+          apiType: 'openai',
+          baseUrl: 'https://api.openai.com/v1',
+          apiKey: 'sk-live-secret',
+          model: 'gpt-4o-mini',
+          isActive: true,
+        },
+      ],
       webdavConfigs: [activeWebDAV],
       activeWebDAVConfig: 'dav-1',
       proxyConfig: {
@@ -297,7 +306,9 @@ describe('useBackupActions', () => {
 
       // Secret redaction rules remain intact
       expect((uploadedPayload.aiConfigs as Array<{ apiKey: string }>)[0].apiKey).toBe('***');
-      expect((uploadedPayload.webdavConfigs as Array<{ password: string }>)[0].password).toBe('***');
+      expect((uploadedPayload.webdavConfigs as Array<{ password: string }>)[0].password).toBe(
+        '***',
+      );
       expect((uploadedPayload.proxyConfig as { password: string }).password).toBe('***');
       expect((uploadedPayload.rpcDownloadConfig as { secret: string }).secret).toBe('***');
       expect(uploadedPayload.backendApiSecret).toBe('***');

@@ -26,38 +26,52 @@ export interface AnalyzeRepositoryOptions {
   signal?: AbortSignal;
 }
 
-export const analyzeRepository = async (options: AnalyzeRepositoryOptions): Promise<AIAnalysisResult> => {
+export const analyzeRepository = async (
+  options: AnalyzeRepositoryOptions,
+): Promise<AIAnalysisResult> => {
   const { repository, githubToken, aiConfig, language, categories, onProgress, signal } = options;
 
   onProgress?.('Initializing...');
-  
+
   const githubApi = createGitHubApiService(githubToken);
   const aiService = new AIService(aiConfig, language);
 
   const [owner, name] = repository.full_name.split('/');
-  
+
   onProgress?.('Fetching README...');
   let readmeContent = '';
   try {
-    readmeContent = (shouldBypassBackend() || !backend.isAvailable)
-      ? await githubApi.getRepositoryReadme(owner, name, signal)
-      : await backend.getRepositoryReadme(owner, name, signal);
+    readmeContent =
+      shouldBypassBackend() || !backend.isAvailable
+        ? await githubApi.getRepositoryReadme(owner, name, signal)
+        : await backend.getRepositoryReadme(owner, name, signal);
   } catch (error) {
     if (signal?.aborted || (error as { name?: string })?.name === 'AbortError') {
       throw error;
     }
-    console.warn(`Failed to fetch README for ${repository.full_name}, continuing with metadata only:`, error);
+    console.warn(
+      `Failed to fetch README for ${repository.full_name}, continuing with metadata only:`,
+      error,
+    );
   }
 
-  const categoryNames = categories
-    .filter(cat => cat.id !== 'all')
-    .map(cat => cat.name);
+  const categoryNames = categories.filter((cat) => cat.id !== 'all').map((cat) => cat.name);
 
   onProgress?.('Analyzing with AI...');
   const categoryHints = buildCategoryHints(categories);
-  const analysis = await aiService.analyzeRepository(repository, readmeContent, categoryNames, categoryHints, signal);
+  const analysis = await aiService.analyzeRepository(
+    repository,
+    readmeContent,
+    categoryNames,
+    categoryHints,
+    signal,
+  );
 
-  const resolvedCategory = resolveCategoryAssignment({ ...repository, ai_summary: analysis.summary } as Repository, analysis.tags, categories);
+  const resolvedCategory = resolveCategoryAssignment(
+    { ...repository, ai_summary: analysis.summary } as Repository,
+    analysis.tags,
+    categories,
+  );
 
   const wasCategoryLocked = !!(repository as Repository).category_locked;
 

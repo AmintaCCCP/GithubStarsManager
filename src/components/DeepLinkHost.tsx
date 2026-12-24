@@ -5,7 +5,7 @@ import { LazyOverlayFallback } from './ui/lazy-overlay-fallback';
 import { useDesktopDeepLink } from '../features/repositories/hooks/useDesktopDeepLink';
 
 const LazyBatchStarImportDialog = React.lazy(() =>
-  import('./BatchStarImportDialog').then((module) => ({ default: module.BatchStarImportDialog }))
+  import('./BatchStarImportDialog').then((module) => ({ default: module.BatchStarImportDialog })),
 );
 
 interface DeepLinkHostProps {

@@ -91,7 +91,9 @@ describe('themePresets injector', () => {
     expect(cn('text-label bg-accent-solid text-on-accent', 'h-control-sm text-label-sm')).toBe(
       'bg-accent-solid text-on-accent h-control-sm text-label-sm',
     );
-    expect(cn('h-control px-2.5', 'h-auto min-h-row-sidebar')).toBe('px-2.5 h-auto min-h-row-sidebar');
+    expect(cn('h-control px-2.5', 'h-auto min-h-row-sidebar')).toBe(
+      'px-2.5 h-auto min-h-row-sidebar',
+    );
     expect(cn('size-control', 'size-9')).toBe('size-9');
     expect(cn('h-control', 'h-9')).toBe('h-9');
   });

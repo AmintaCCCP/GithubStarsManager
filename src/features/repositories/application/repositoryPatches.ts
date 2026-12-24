@@ -92,19 +92,18 @@ export const restoreRepositoryFields = (
     }
   }
 
-  const hasChanges = updatedRepository.custom_description !== repository.custom_description
-    || updatedRepository.custom_tags !== repository.custom_tags
-    || updatedRepository.custom_category !== repository.custom_category
-    || updatedRepository.category_locked !== repository.category_locked
-    || updatedRepository.ai_summary !== repository.ai_summary
-    || updatedRepository.ai_tags !== repository.ai_tags
-    || updatedRepository.ai_platforms !== repository.ai_platforms
-    || updatedRepository.analyzed_at !== repository.analyzed_at
-    || updatedRepository.analysis_failed !== repository.analysis_failed;
+  const hasChanges =
+    updatedRepository.custom_description !== repository.custom_description ||
+    updatedRepository.custom_tags !== repository.custom_tags ||
+    updatedRepository.custom_category !== repository.custom_category ||
+    updatedRepository.category_locked !== repository.category_locked ||
+    updatedRepository.ai_summary !== repository.ai_summary ||
+    updatedRepository.ai_tags !== repository.ai_tags ||
+    updatedRepository.ai_platforms !== repository.ai_platforms ||
+    updatedRepository.analyzed_at !== repository.analyzed_at ||
+    updatedRepository.analysis_failed !== repository.analysis_failed;
 
-  return hasChanges
-    ? { ...updatedRepository, last_edited: editedAt }
-    : undefined;
+  return hasChanges ? { ...updatedRepository, last_edited: editedAt } : undefined;
 };
 
 export const applyCategoryAssignment = (
@@ -133,10 +132,7 @@ export const lockRepositoryCategory = (
   };
 };
 
-export const unlockRepositoryCategory = (
-  repository: Repository,
-  editedAt: string,
-): Repository => ({
+export const unlockRepositoryCategory = (repository: Repository, editedAt: string): Repository => ({
   ...repository,
   category_locked: false,
   last_edited: editedAt,

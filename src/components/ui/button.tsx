@@ -5,8 +5,7 @@ import { cn } from '../../lib/utils';
 import { buttonVariants } from './button-variants';
 
 export interface ButtonProps
-  extends React.ComponentProps<'button'>,
-    VariantProps<typeof buttonVariants> {
+  extends React.ComponentProps<'button'>, VariantProps<typeof buttonVariants> {
   asChild?: boolean;
 }
 

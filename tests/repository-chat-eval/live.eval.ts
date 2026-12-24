@@ -19,13 +19,21 @@ import { runEvalCase, toMarkdownReport, type EvalResult } from './harness';
  */
 
 const enabled = process.env.REPO_CHAT_EVAL_LIVE === '1';
-const filter = (process.env.EVAL_CASES ?? '').split(',').map((value) => value.trim()).filter(Boolean);
-const cases = filter.length > 0 ? EVAL_CASES.filter((evalCase) => filter.includes(evalCase.id)) : EVAL_CASES;
+const filter = (process.env.EVAL_CASES ?? '')
+  .split(',')
+  .map((value) => value.trim())
+  .filter(Boolean);
+const cases =
+  filter.length > 0 ? EVAL_CASES.filter((evalCase) => filter.includes(evalCase.id)) : EVAL_CASES;
 if (enabled && filter.length > 0 && cases.length === 0) {
   throw new Error(`EVAL_CASES 没有匹配任何用例：${filter.join(', ')}`);
 }
-const reportPath = process.env.EVAL_REPORT_PATH
-  ?? resolve(process.cwd(), `tests/repository-chat-eval/reports/live-${new Date().toISOString().replace(/[:.]/g, '-')}.md`);
+const reportPath =
+  process.env.EVAL_REPORT_PATH ??
+  resolve(
+    process.cwd(),
+    `tests/repository-chat-eval/reports/live-${new Date().toISOString().replace(/[:.]/g, '-')}.md`,
+  );
 
 const aiConfig: AIConfig = {
   id: 'eval-live',
@@ -44,17 +52,24 @@ beforeAll(() => {
   if (!enabled) return;
   // setup.ts 用 vi.fn() 替换了 window.fetch；真实评测恢复 Node 的 fetch。
   vi.stubGlobal('fetch', undiciFetch);
-  Object.defineProperty(window, 'fetch', { configurable: true, writable: true, value: undiciFetch });
+  Object.defineProperty(window, 'fetch', {
+    configurable: true,
+    writable: true,
+    value: undiciFetch,
+  });
 });
 
 afterAll(() => {
   if (!enabled || results.length === 0) return;
   mkdirSync(dirname(reportPath), { recursive: true });
-  writeFileSync(reportPath, toMarkdownReport(results, {
-    model: aiConfig.model,
-    baseUrl: aiConfig.baseUrl,
-    generatedAt: new Date().toISOString(),
-  }));
+  writeFileSync(
+    reportPath,
+    toMarkdownReport(results, {
+      model: aiConfig.model,
+      baseUrl: aiConfig.baseUrl,
+      generatedAt: new Date().toISOString(),
+    }),
+  );
   console.log(`[repository-chat-eval] report: ${reportPath}`);
 });
 
@@ -68,38 +83,53 @@ describe.skipIf(!enabled)('repository chat live eval', () => {
   });
 
   for (const evalCase of cases) {
-    it(evalCase.id, async () => {
-      let result: EvalResult;
-      try {
-        result = await runEvalCase(evalCase, { githubToken, aiConfig });
-      } catch (error) {
-        // 执行异常也要进报告：否则该用例从 Markdown 里消失，看起来像全过。
-        result = {
-          caseId: evalCase.id,
-          repo: evalCase.repo,
-          sha: '',
-          content: '',
-          evidences: [],
-          metrics: null,
-          toolEvents: [],
-          failures: [`error: ${error instanceof Error ? error.message : String(error)}`],
-          answers: [],
-        };
-      }
-      results.push(result);
-      if (process.env.EVAL_DEBUG) {
-        console.log(JSON.stringify({
-          caseId: result.caseId,
-          metrics: result.metrics,
-          evidences: result.evidences.map((evidence) => ({
-            path: evidence.path, lines: [evidence.lineStart, evidence.lineEnd], chars: evidence.excerpt.length,
-          })),
-          events: result.toolEvents.map((event) => `${event.status} ${event.toolName} r${event.round ?? '-'} ${event.paramSummary}${event.detail ? ` :: ${event.detail.slice(0, 160)}` : ''}`),
-          answer: result.content,
-          followUpAnswers: result.answers.slice(1),
-        }, null, 2));
-      }
-      expect(result.failures).toEqual([]);
-    }, 300_000);
+    it(
+      evalCase.id,
+      async () => {
+        let result: EvalResult;
+        try {
+          result = await runEvalCase(evalCase, { githubToken, aiConfig });
+        } catch (error) {
+          // 执行异常也要进报告：否则该用例从 Markdown 里消失，看起来像全过。
+          result = {
+            caseId: evalCase.id,
+            repo: evalCase.repo,
+            sha: '',
+            content: '',
+            evidences: [],
+            metrics: null,
+            toolEvents: [],
+            failures: [`error: ${error instanceof Error ? error.message : String(error)}`],
+            answers: [],
+          };
+        }
+        results.push(result);
+        if (process.env.EVAL_DEBUG) {
+          console.log(
+            JSON.stringify(
+              {
+                caseId: result.caseId,
+                metrics: result.metrics,
+                evidences: result.evidences.map((evidence) => ({
+                  path: evidence.path,
+                  lines: [evidence.lineStart, evidence.lineEnd],
+                  chars: evidence.excerpt.length,
+                })),
+                events: result.toolEvents.map(
+                  (event) =>
+                    `${event.status} ${event.toolName} r${event.round ?? '-'} ${event.paramSummary}${event.detail ? ` :: ${event.detail.slice(0, 160)}` : ''}`,
+                ),
+                answer: result.content,
+                followUpAnswers: result.answers.slice(1),
+              },
+              null,
+              2,
+            ),
+          );
+        }
+        expect(result.failures).toEqual([]);
+      },
+      300_000,
+    );
   }
 });

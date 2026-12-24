@@ -50,19 +50,33 @@ function makeElement(id) {
         return on;
       },
     },
-    setAttribute(name, value) { attributes.set(name, String(value)); },
-    getAttribute(name) { return attributes.get(name) ?? null; },
-    removeAttribute(name) { attributes.delete(name); },
+    setAttribute(name, value) {
+      attributes.set(name, String(value));
+    },
+    getAttribute(name) {
+      return attributes.get(name) ?? null;
+    },
+    removeAttribute(name) {
+      attributes.delete(name);
+    },
     append() {},
     replaceChildren() {},
-    querySelector() { return null; },
-    querySelectorAll() { return []; },
+    querySelector() {
+      return null;
+    },
+    querySelectorAll() {
+      return [];
+    },
     addEventListener() {},
     removeEventListener() {},
     setPointerCapture() {},
-    hasPointerCapture() { return false; },
+    hasPointerCapture() {
+      return false;
+    },
     releasePointerCapture() {},
-    attachShadow() { return makeElement(`${id}-shadow`); },
+    attachShadow() {
+      return makeElement(`${id}-shadow`);
+    },
   };
 }
 
@@ -105,12 +119,11 @@ function loadPlugin() {
     clearTimeout,
   };
   // 追加的这行把脚本作用域里的常量与函数挂到沙箱全局，供断言取用。
-  const expose = '\n;let __mockRequest = null; const __origReq = request; request = (method, args) => __mockRequest ? __mockRequest(method, args) : __origReq(method, args); globalThis.__plugin = { state, STR, CARD_LANGUAGES, STRUCTURES, layoutForCanvas, buildSystemPrompt, buildUserPrompt, setBusy, setStatus, handleInit, canvasMatchesSnapshot, sanitizeFragment, generate, setRequestMock: (fn) => { __mockRequest = fn; }, AI_SYSTEM_LIMIT, AI_USER_LIMIT };\n';
-  vm.runInNewContext(
-    fs.readFileSync(PLUGIN_SCRIPT, 'utf8') + expose,
-    sandbox,
-    { filename: PLUGIN_SCRIPT }
-  );
+  const expose =
+    '\n;let __mockRequest = null; const __origReq = request; request = (method, args) => __mockRequest ? __mockRequest(method, args) : __origReq(method, args); globalThis.__plugin = { state, STR, CARD_LANGUAGES, STRUCTURES, layoutForCanvas, buildSystemPrompt, buildUserPrompt, setBusy, setStatus, handleInit, canvasMatchesSnapshot, sanitizeFragment, generate, setRequestMock: (fn) => { __mockRequest = fn; }, AI_SYSTEM_LIMIT, AI_USER_LIMIT };\n';
+  vm.runInNewContext(fs.readFileSync(PLUGIN_SCRIPT, 'utf8') + expose, sandbox, {
+    filename: PLUGIN_SCRIPT,
+  });
   return { plugin: sandbox.__plugin, byId };
 }
 
@@ -151,7 +164,11 @@ test('repo info card: every language fits the system-prompt bridge limit with lo
   assert.equal(plugin.CARD_LANGUAGES.length, 10);
   for (const language of plugin.CARD_LANGUAGES) {
     for (const field of Object.values(LABEL_PLACEHOLDERS)) {
-      assert.equal(typeof language.labels?.[field], 'string', `${language.code}.${field} must be a string`);
+      assert.equal(
+        typeof language.labels?.[field],
+        'string',
+        `${language.code}.${field} must be a string`,
+      );
       assert.ok(language.labels[field].length > 0, `${language.code}.${field} must not be empty`);
     }
     for (const canvas of CANVASES) {
@@ -159,17 +176,23 @@ test('repo info card: every language fits the system-prompt bridge limit with lo
       plugin.state.language = language.code;
       const system = plugin.buildSystemPrompt(canvas, 'auto');
       const where = `${language.code}/${canvas.id}`;
-      assert.ok(system.length <= plugin.AI_SYSTEM_LIMIT,
-        `${where}: system prompt ${system.length} exceeds ${plugin.AI_SYSTEM_LIMIT}`);
+      assert.ok(
+        system.length <= plugin.AI_SYSTEM_LIMIT,
+        `${where}: system prompt ${system.length} exceeds ${plugin.AI_SYSTEM_LIMIT}`,
+      );
       assert.ok(!system.includes('{K_'), `${where}: left an unlocalized {K_*} placeholder`);
-      assert.ok(system.includes(`Language: ${language.englishName}`),
-        `${where}: missing the language directive for ${language.englishName}`);
+      assert.ok(
+        system.includes(`Language: ${language.englishName}`),
+        `${where}: missing the language directive for ${language.englishName}`,
+      );
       // 只断言该版式模板实际用到的标签，且必须换成对应语言的文案。
       const template = plugin.STRUCTURES[plugin.layoutForCanvas(canvas.id, canvas.w, canvas.h)];
       for (const [placeholder, field] of Object.entries(LABEL_PLACEHOLDERS)) {
         if (!template.includes(`{${placeholder}}`)) continue;
-        assert.ok(system.includes(language.labels[field]),
-          `${where}: ${placeholder} not localized to ${language.code}`);
+        assert.ok(
+          system.includes(language.labels[field]),
+          `${where}: ${placeholder} not localized to ${language.code}`,
+        );
       }
     }
   }
@@ -182,9 +205,16 @@ test('repo info card: an explicit language option overrides the UI language in b
   assert.ok(system.includes('Language: Japanese'));
   assert.ok(system.includes('スター'));
 
-  const { prompt, readmeIncluded, truncatedReadme } = plugin.buildUserPrompt(repository(), 'readme body', '', 'ja');
-  assert.ok(prompt.includes('Write EVERY visible string in Japanese'),
-    'user prompt must restate the target language');
+  const { prompt, readmeIncluded, truncatedReadme } = plugin.buildUserPrompt(
+    repository(),
+    'readme body',
+    '',
+    'ja',
+  );
+  assert.ok(
+    prompt.includes('Write EVERY visible string in Japanese'),
+    'user prompt must restate the target language',
+  );
   assert.ok(prompt.includes('readme body'));
   assert.equal(readmeIncluded, true);
   assert.equal(truncatedReadme, false);
@@ -204,7 +234,12 @@ test('repo info card: prompt builders default to state.languageOption when omitt
 test('repo info card: an oversized README is truncated instead of being silently dropped', () => {
   const { plugin } = loadPlugin();
   const huge = 'x'.repeat(plugin.AI_USER_LIMIT + 1000);
-  const { prompt, readmeIncluded, truncatedReadme } = plugin.buildUserPrompt(repository(), huge, '', 'zh');
+  const { prompt, readmeIncluded, truncatedReadme } = plugin.buildUserPrompt(
+    repository(),
+    huge,
+    '',
+    'zh',
+  );
   assert.equal(truncatedReadme, true);
   assert.equal(readmeIncluded, true);
   assert.ok(prompt.length <= plugin.AI_USER_LIMIT);
@@ -248,8 +283,11 @@ test('repo info card: async init while busy does not overwrite the generating st
   // 宿主异步补发带 README 的 init
   plugin.handleInit({ repository: repository(), readme: '# Project README', language: 'zh' });
   assert.equal(plugin.state.readme, '# Project README');
-  assert.equal(status.textContent, plugin.STR.zh.generating,
-    'status line must remain on generating while busy (first generation)');
+  assert.equal(
+    status.textContent,
+    plugin.STR.zh.generating,
+    'status line must remain on generating while busy (first generation)',
+  );
 
   plugin.setBusy(false);
 
@@ -262,15 +300,21 @@ test('repo info card: async init while busy does not overwrite the generating st
 
   plugin.handleInit({ repository: repository(), readme: '# New README', language: 'zh' });
   assert.equal(plugin.state.readme, '# New README');
-  assert.equal(status.textContent, plugin.STR.zh.generating,
-    'status line must remain on generating while regenerating existing card');
+  assert.equal(
+    status.textContent,
+    plugin.STR.zh.generating,
+    'status line must remain on generating while regenerating existing card',
+  );
 
   plugin.setBusy(false);
 
   // 非 busy 状态下已有卡片收到新 README 时，应正常提示 readmeReady
   plugin.handleInit({ repository: repository(), readme: '# Updated README', language: 'zh' });
-  assert.equal(status.textContent, plugin.STR.zh.readmeReady,
-    'status line should prompt readmeReady when not busy');
+  assert.equal(
+    status.textContent,
+    plugin.STR.zh.readmeReady,
+    'status line should prompt readmeReady when not busy',
+  );
 });
 
 test('repo info card: busy state disables export buttons and restores them on finish', () => {
@@ -305,15 +349,31 @@ test('repo info card: busy state disables export buttons and restores them on fi
   plugin.setBusy(true);
   plugin.setBusy(false);
   assert.equal(copyCode.disabled, false);
-  assert.equal(copyImage.disabled, true, 'screenshot button must stay disabled when custom width differs');
-  assert.equal(saveImage.disabled, true, 'save image button must stay disabled when custom width differs');
+  assert.equal(
+    copyImage.disabled,
+    true,
+    'screenshot button must stay disabled when custom width differs',
+  );
+  assert.equal(
+    saveImage.disabled,
+    true,
+    'save image button must stay disabled when custom width differs',
+  );
 
   // 自定义画幅尺寸调回一致时，截图按钮恢复可用
   plugin.state.customWidth = 800;
   plugin.setBusy(true);
   plugin.setBusy(false);
-  assert.equal(copyImage.disabled, false, 'screenshot button should be enabled when custom dimensions match');
-  assert.equal(saveImage.disabled, false, 'save image button should be enabled when custom dimensions match');
+  assert.equal(
+    copyImage.disabled,
+    false,
+    'screenshot button should be enabled when custom dimensions match',
+  );
+  assert.equal(
+    saveImage.disabled,
+    false,
+    'save image button should be enabled when custom dimensions match',
+  );
 });
 
 test('repo info card: sanitization failure preserves existing fragment and snapshot state', async () => {

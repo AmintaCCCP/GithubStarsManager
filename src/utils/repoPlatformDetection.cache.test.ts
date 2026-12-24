@@ -64,12 +64,10 @@ describe('release platform index cache', () => {
     expect(
       resolveRepositoryPlatformsFromIndex(repo, getCachedReleasePlatformIndex(before)),
     ).toEqual(['macos']);
-    expect(
-      resolveRepositoryPlatformsFromIndex(repo, getCachedReleasePlatformIndex(after)),
-    ).toEqual(['windows']);
-    expect(getCachedReleasePlatformIndex(after)).not.toBe(
-      getCachedReleasePlatformIndex(before),
+    expect(resolveRepositoryPlatformsFromIndex(repo, getCachedReleasePlatformIndex(after))).toEqual(
+      ['windows'],
     );
+    expect(getCachedReleasePlatformIndex(after)).not.toBe(getCachedReleasePlatformIndex(before));
   });
 
   it('does not write into the shared empty index', () => {

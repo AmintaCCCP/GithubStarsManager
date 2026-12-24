@@ -30,7 +30,9 @@ const mocks = vi.hoisted(() => {
 
   return {
     storeState,
-    useAppStore: vi.fn((selector?: (state: typeof storeState) => unknown) => (selector ? selector(storeState) : storeState)),
+    useAppStore: vi.fn((selector?: (state: typeof storeState) => unknown) =>
+      selector ? selector(storeState) : storeState,
+    ),
     backend: {
       init: vi.fn(),
       checkHealth: vi.fn(),

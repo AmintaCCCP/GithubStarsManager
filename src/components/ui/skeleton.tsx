@@ -212,10 +212,7 @@ export const CodeSearchSkeletonList: React.FC<{
       <span>{label}</span>
     </div>
     {['w-48', 'w-56', 'w-44'].map((repoWidth, index) => (
-      <div
-        key={index}
-        className="rounded-lg bg-paper p-3.5 shadow-elev-0 space-y-2.5"
-      >
+      <div key={index} className="rounded-lg bg-paper p-3.5 shadow-elev-0 space-y-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <Skeleton className="size-4 shrink-0 rounded-xs" />
           <Skeleton className={cn('h-4', repoWidth)} />
@@ -242,11 +239,7 @@ export const DocumentSkeleton: React.FC<{
   className?: string;
 }> = ({ label, compact = false, className }) => (
   <div
-    className={cn(
-      'w-full space-y-4',
-      compact ? 'py-2' : 'mx-auto max-w-3xl py-4',
-      className,
-    )}
+    className={cn('w-full space-y-4', compact ? 'py-2' : 'mx-auto max-w-3xl py-4', className)}
     role="status"
     aria-live="polite"
   >
@@ -276,10 +269,38 @@ export const DocumentSkeleton: React.FC<{
 );
 
 const TIMELINE_SKELETON_ROWS = [
-  { titleWidth: 'w-44', badgeWidth: 'w-14', line1Width: 'w-full', line2Width: 'w-4/5', pill1Width: 'w-24', pill2Width: 'w-20' },
-  { titleWidth: 'w-52', badgeWidth: 'w-16', line1Width: 'w-11/12', line2Width: 'w-3/4', pill1Width: 'w-28', pill2Width: 'w-20' },
-  { titleWidth: 'w-40', badgeWidth: 'w-12', line1Width: 'w-5/6', line2Width: 'w-2/3', pill1Width: 'w-24', pill2Width: 'w-24' },
-  { titleWidth: 'w-48', badgeWidth: 'w-14', line1Width: 'w-full', line2Width: 'w-3/5', pill1Width: 'w-20', pill2Width: 'w-24' },
+  {
+    titleWidth: 'w-44',
+    badgeWidth: 'w-14',
+    line1Width: 'w-full',
+    line2Width: 'w-4/5',
+    pill1Width: 'w-24',
+    pill2Width: 'w-20',
+  },
+  {
+    titleWidth: 'w-52',
+    badgeWidth: 'w-16',
+    line1Width: 'w-11/12',
+    line2Width: 'w-3/4',
+    pill1Width: 'w-28',
+    pill2Width: 'w-20',
+  },
+  {
+    titleWidth: 'w-40',
+    badgeWidth: 'w-12',
+    line1Width: 'w-5/6',
+    line2Width: 'w-2/3',
+    pill1Width: 'w-24',
+    pill2Width: 'w-24',
+  },
+  {
+    titleWidth: 'w-48',
+    badgeWidth: 'w-14',
+    line1Width: 'w-full',
+    line2Width: 'w-3/5',
+    pill1Width: 'w-20',
+    pill2Width: 'w-24',
+  },
 ] as const;
 
 export const TimelineCardSkeletonList: React.FC<{
@@ -289,7 +310,10 @@ export const TimelineCardSkeletonList: React.FC<{
   className?: string;
 }> = ({ label, count, compact = false, className }) => {
   const rowCount = count ?? (compact ? 3 : 4);
-  const rows = Array.from({ length: rowCount }, (_, index) => TIMELINE_SKELETON_ROWS[index % TIMELINE_SKELETON_ROWS.length]);
+  const rows = Array.from(
+    { length: rowCount },
+    (_, index) => TIMELINE_SKELETON_ROWS[index % TIMELINE_SKELETON_ROWS.length],
+  );
 
   return (
     <div
@@ -405,7 +429,10 @@ export const PluginListSkeleton: React.FC<{
   count?: number;
   className?: string;
 }> = ({ label, count = 3, className }) => {
-  const rows = Array.from({ length: count }, (_, index) => PLUGIN_SKELETON_ROWS[index % PLUGIN_SKELETON_ROWS.length]);
+  const rows = Array.from(
+    { length: count },
+    (_, index) => PLUGIN_SKELETON_ROWS[index % PLUGIN_SKELETON_ROWS.length],
+  );
 
   return (
     <div

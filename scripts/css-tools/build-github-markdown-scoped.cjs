@@ -49,7 +49,10 @@ function prefixSelectors(css, prefix) {
   let out = '';
   let i = 0;
   while (i < css.length) {
-    if (/\s/.test(css[i])) { out += css[i++]; continue; }
+    if (/\s/.test(css[i])) {
+      out += css[i++];
+      continue;
+    }
     if (css.startsWith('/*', i)) {
       const end = css.indexOf('*/', i + 2);
       const stop = end < 0 ? css.length : end + 2;
@@ -61,12 +64,19 @@ function prefixSelectors(css, prefix) {
     let j = i;
     while (j < css.length && css[j] !== '{' && css[j] !== ';') j++;
     const prelude = css.slice(i, j);
-    if (css[j] === ';') { out += prelude + ';'; i = j + 1; continue; }
+    if (css[j] === ';') {
+      out += prelude + ';';
+      i = j + 1;
+      continue;
+    }
     let depth = 0;
     let k = j;
     for (; k < css.length; k++) {
       if (css[k] === '{') depth++;
-      else if (css[k] === '}') { depth--; if (depth === 0) break; }
+      else if (css[k] === '}') {
+        depth--;
+        if (depth === 0) break;
+      }
     }
     if (k >= css.length) throw new Error('Unbalanced braces in input CSS');
     const body = css.slice(j + 1, k);

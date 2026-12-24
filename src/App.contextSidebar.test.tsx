@@ -72,7 +72,14 @@ const mocks = vi.hoisted(() => {
     githubToken: 'test-token',
     language: 'zh',
     discoveryChannels: [
-      { id: 'trending', name: '趋势', nameEn: 'Trending', icon: 'trending', description: '', enabled: true },
+      {
+        id: 'trending',
+        name: '趋势',
+        nameEn: 'Trending',
+        icon: 'trending',
+        description: '',
+        enabled: true,
+      },
     ],
     discoveryRepos: {},
     discoveryLastRefresh: {},
@@ -182,7 +189,9 @@ vi.mock('./components/SearchBar', () => ({
   SearchBar: () => null,
   RepositoriesHeaderActions: () => null,
 }));
-vi.mock('./components/RepositoryList', () => ({ RepositoryList: () => <div data-testid="repositories-view" /> }));
+vi.mock('./components/RepositoryList', () => ({
+  RepositoryList: () => <div data-testid="repositories-view" />,
+}));
 vi.mock('./components/CategoryEditModal', () => ({
   CategoryEditModal: ({ isOpen }: { isOpen: boolean }) =>
     isOpen ? <div data-testid="category-edit-modal" /> : null,
@@ -260,7 +269,13 @@ vi.mock('./features/forks/hooks/useForkTimelineActions', () => ({
     syncModalBranches: [],
     isFetchingBranches: false,
     isBatchSyncOpen: false,
-    batchSyncState: { isRunning: false, isCancelled: false, items: [], completedCount: 0, totalCount: 0 },
+    batchSyncState: {
+      isRunning: false,
+      isCancelled: false,
+      items: [],
+      completedCount: 0,
+      totalCount: 0,
+    },
     handleRefresh: vi.fn(),
     retryForkSyncCheck: vi.fn(),
     handleForkOwnerChange: vi.fn(),
@@ -293,7 +308,9 @@ vi.mock('./components/settings/GeneralPanel', () => ({
 vi.mock('./components/GistCard', () => ({ GistCard: () => null }));
 vi.mock('./components/GistDetailModal', () => ({ GistDetailModal: () => null }));
 vi.mock('./components/GistEditorModal', () => ({ GistEditorModal: () => null }));
-vi.mock('./features/gists/hooks/useGistActions', () => ({ useGistActions: () => mocks.gistActions }));
+vi.mock('./features/gists/hooks/useGistActions', () => ({
+  useGistActions: () => mocks.gistActions,
+}));
 
 vi.mock('./hooks/useWebScrapeSupport', () => ({
   useWebScrapeSupport: () => ({ supported: true, settled: true }),
@@ -305,8 +322,11 @@ vi.mock('./features/discovery/hooks/useDiscoveryActions', async () => {
   const { makeT } = await import('./i18n/useT');
   const t = makeT('zh', 'discovery');
   return {
-    buildDiscoverySearchKey: (query: string, mode: string, options: { owner?: string | null } = {}) =>
-      JSON.stringify([options.owner ?? '', query.trim(), mode]),
+    buildDiscoverySearchKey: (
+      query: string,
+      mode: string,
+      options: { owner?: string | null } = {},
+    ) => JSON.stringify([options.owner ?? '', query.trim(), mode]),
     getLastSettledSearchKey: () => null,
     useDiscoveryActions: () => ({ ...mocks.discoveryActions, t }),
   };
@@ -323,7 +343,9 @@ vi.mock('./components/TelegramSettingsModal', () => ({ TelegramSettingsModal: ()
 
 vi.mock('./components/DebugModeIndicator', () => ({ DebugModeIndicator: () => null }));
 vi.mock('./components/BackToTop', () => ({ BackToTop: () => null }));
-vi.mock('./components/ErrorBoundary', () => ({ ErrorBoundary: ({ children }: { children: unknown }) => children }));
+vi.mock('./components/ErrorBoundary', () => ({
+  ErrorBoundary: ({ children }: { children: unknown }) => children,
+}));
 vi.mock('./components/UpdateNotificationBanner', () => ({ UpdateNotificationBanner: () => null }));
 vi.mock('./components/ListsPushIndicator', () => ({ ListsPushIndicator: () => null }));
 
@@ -332,10 +354,7 @@ import { TooltipProvider } from './components/ui/tooltip';
 
 const renderApp = () => render(<App />, { wrapper: TooltipProvider });
 
-const switchView = async (
-  rerender: (ui: React.ReactElement) => void,
-  view: string,
-) => {
+const switchView = async (rerender: (ui: React.ReactElement) => void, view: string) => {
   mocks.storeState.currentView = view;
   await act(async () => {
     rerender(<App />);
@@ -346,10 +365,16 @@ const switchView = async (
 };
 
 const getActiveSidebars = () =>
-  Array.from(document.querySelectorAll<HTMLElement>('[data-keep-alive-view][data-active="true"] [data-context-sidebar]'));
+  Array.from(
+    document.querySelectorAll<HTMLElement>(
+      '[data-keep-alive-view][data-active="true"] [data-context-sidebar]',
+    ),
+  );
 
 const expectNoForeignControls = () => {
-  const activePane = document.querySelector<HTMLElement>('[data-keep-alive-view][data-active="true"]');
+  const activePane = document.querySelector<HTMLElement>(
+    '[data-keep-alive-view][data-active="true"]',
+  );
   expect(activePane).not.toBeNull();
   const scoped = within(activePane as HTMLElement);
   expect(scoped.queryByLabelText('仓库分类')).not.toBeInTheDocument();
@@ -460,10 +485,16 @@ describe('App route-aware context sidebars', () => {
     expect(within(sidebar).getByRole('button', { name: /^全部复刻/ })).toBeInTheDocument();
     expect(within(sidebar).queryByText('上游仓库')).not.toBeInTheDocument();
     expect(sidebar.querySelector('[role="combobox"]')).toBeNull();
-    expect(screen.getAllByRole('combobox', { name: '拥有者:' })[0].closest('[data-context-sidebar]')).toBeNull();
-    const activePane = document.querySelector<HTMLElement>('[data-keep-alive-view="forks"][data-active="true"]');
+    expect(
+      screen.getAllByRole('combobox', { name: '拥有者:' })[0].closest('[data-context-sidebar]'),
+    ).toBeNull();
+    const activePane = document.querySelector<HTMLElement>(
+      '[data-keep-alive-view="forks"][data-active="true"]',
+    );
     expect(within(activePane as HTMLElement).queryByLabelText('仓库分类')).not.toBeInTheDocument();
-    expect(within(activePane as HTMLElement).queryByRole('button', { name: '添加分类' })).not.toBeInTheDocument();
+    expect(
+      within(activePane as HTMLElement).queryByRole('button', { name: '添加分类' }),
+    ).not.toBeInTheDocument();
   });
 
   it('settings 路由：唯一 settings 侧栏，含设置标签且不串台仓库分类', async () => {
@@ -475,9 +506,13 @@ describe('App route-aware context sidebars', () => {
     expect(sidebar.getAttribute('data-context-sidebar')).toBe('settings');
     expect(getActiveSidebars()).toHaveLength(1);
     expect(within(sidebar).getByRole('tablist', { name: '设置标签页' })).toBeInTheDocument();
-    const activePane = document.querySelector<HTMLElement>('[data-keep-alive-view="settings"][data-active="true"]');
+    const activePane = document.querySelector<HTMLElement>(
+      '[data-keep-alive-view="settings"][data-active="true"]',
+    );
     expect(within(activePane as HTMLElement).queryByLabelText('仓库分类')).not.toBeInTheDocument();
-    expect(within(activePane as HTMLElement).queryByRole('button', { name: '添加分类' })).not.toBeInTheDocument();
+    expect(
+      within(activePane as HTMLElement).queryByRole('button', { name: '添加分类' }),
+    ).not.toBeInTheDocument();
   });
 
   it('连续切换路由时已访问视图保持挂载但非激活视图隐藏且 inert，仅暴露唯一激活侧栏', async () => {
@@ -490,7 +525,9 @@ describe('App route-aware context sidebars', () => {
       expect(getActiveSidebars()).toHaveLength(1);
       expect(getActiveSidebars()[0]?.getAttribute('data-context-sidebar')).toBe('gists');
     });
-    const inactiveReposPane = document.querySelector<HTMLElement>('[data-keep-alive-view="repositories"]');
+    const inactiveReposPane = document.querySelector<HTMLElement>(
+      '[data-keep-alive-view="repositories"]',
+    );
     expect(inactiveReposPane?.getAttribute('data-active')).toBe('false');
     expect(inactiveReposPane?.getAttribute('aria-hidden')).toBe('true');
     expect(inactiveReposPane?.hasAttribute('hidden')).toBe(true);

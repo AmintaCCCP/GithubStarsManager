@@ -21,17 +21,18 @@ const BackgroundAIAnalysisCard: React.FC<{
   const originLabel = t(`header.menu-${job.originView}`);
   const title = t('aiAnalysisOverlay.title', { view: originLabel });
   const returnLabel = t('aiAnalysisOverlay.return-to-view', { view: originLabel });
-  const percent = job.progress.total > 0
-    ? Math.min(100, Math.round((job.progress.current / job.progress.total) * 100))
-    : 0;
+  const percent =
+    job.progress.total > 0
+      ? Math.min(100, Math.round((job.progress.current / job.progress.total) * 100))
+      : 0;
 
   const statusText = job.isPaused
-    ? (job.currentItemLabel
+    ? job.currentItemLabel
       ? t('aiAnalysisOverlay.paused-at-repo', { repo: job.currentItemLabel })
-      : t('aiAnalysisOverlay.paused'))
-    : (job.currentItemLabel
+      : t('aiAnalysisOverlay.paused')
+    : job.currentItemLabel
       ? t('aiAnalysisOverlay.analyzing-repo', { repo: job.currentItemLabel })
-      : t('aiAnalysisOverlay.analyzing'));
+      : t('aiAnalysisOverlay.analyzing');
 
   const handleTogglePause = () => {
     if (job.isPaused) {
@@ -55,9 +56,7 @@ const BackgroundAIAnalysisCard: React.FC<{
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1.5">
           <Sparkles className="size-4 shrink-0 text-accent-solid" aria-hidden="true" />
-          <h3 className="truncate text-label font-semibold text-foreground">
-            {title}
-          </h3>
+          <h3 className="truncate text-label font-semibold text-foreground">{title}</h3>
         </div>
         <span className="shrink-0 font-mono text-label-sm text-tertiary tabular-nums">
           {job.progress.total > 0 ? `${job.progress.current} / ${job.progress.total}` : '…'}
@@ -71,9 +70,7 @@ const BackgroundAIAnalysisCard: React.FC<{
         />
       </div>
 
-      <p className="mt-2 truncate text-label-sm text-secondary">
-        {statusText}
-      </p>
+      <p className="mt-2 truncate text-label-sm text-secondary">{statusText}</p>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-subtle pt-2.5">
         <div className="flex shrink-0 items-center gap-1.5">
@@ -125,14 +122,17 @@ const BackgroundAIAnalysisCard: React.FC<{
  * running while the user navigates to another top-level view.
  */
 export const BackgroundAIAnalysisIndicator: React.FC = () => {
-  const { currentView, setCurrentView } = useAppStore(useShallow((state) => ({
-    currentView: state.currentView,
-    setCurrentView: state.setCurrentView,
-  })));
+  const { currentView, setCurrentView } = useAppStore(
+    useShallow((state) => ({
+      currentView: state.currentView,
+      setCurrentView: state.setCurrentView,
+    })),
+  );
   const jobs = useAIAnalysisJobs();
 
   const backgroundJobs = [jobs.repositories, jobs.discovery, jobs.gists].filter(
-    (job): job is AIAnalysisJobSnapshot => Boolean(job?.isRunning && currentView !== job.originView),
+    (job): job is AIAnalysisJobSnapshot =>
+      Boolean(job?.isRunning && currentView !== job.originView),
   );
 
   if (backgroundJobs.length === 0) return null;

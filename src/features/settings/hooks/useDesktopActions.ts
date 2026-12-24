@@ -1,4 +1,3 @@
-
 import { useT } from '../../../i18n/useT';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -58,7 +57,13 @@ export const useDesktopActions = (): DesktopActions => {
   }, [supported, t]);
 
   const runToggle = useCallback(
-    async (patch: Partial<DesktopPrefs>, apply: (enabled: boolean) => Promise<{ success: boolean; prefs?: DesktopPrefs; error?: string }>, enabled: boolean) => {
+    async (
+      patch: Partial<DesktopPrefs>,
+      apply: (
+        enabled: boolean,
+      ) => Promise<{ success: boolean; prefs?: DesktopPrefs; error?: string }>,
+      enabled: boolean,
+    ) => {
       // Serialize IPC writes: a second toggle while one is in flight is dropped,
       // otherwise optimistic states can interleave and the wrong value wins.
       if (savingRef.current) return;
@@ -87,19 +92,31 @@ export const useDesktopActions = (): DesktopActions => {
   );
 
   const toggleAutoLaunch = useCallback(
-    (enabled: boolean) => runToggle({ autoLaunch: enabled }, (v) => desktopBridge.setAutoLaunch(v), enabled),
+    (enabled: boolean) =>
+      runToggle({ autoLaunch: enabled }, (v) => desktopBridge.setAutoLaunch(v), enabled),
     [runToggle],
   );
 
   const toggleCloseToTray = useCallback(
-    (enabled: boolean) => runToggle({ closeToTray: enabled }, (v) => desktopBridge.setCloseToTray(v), enabled),
+    (enabled: boolean) =>
+      runToggle({ closeToTray: enabled }, (v) => desktopBridge.setCloseToTray(v), enabled),
     [runToggle],
   );
 
   const toggleMinimizeToTray = useCallback(
-    (enabled: boolean) => runToggle({ minimizeToTray: enabled }, (v) => desktopBridge.setMinimizeToTray(v), enabled),
+    (enabled: boolean) =>
+      runToggle({ minimizeToTray: enabled }, (v) => desktopBridge.setMinimizeToTray(v), enabled),
     [runToggle],
   );
 
-  return { supported, prefs, loading, saving, error, toggleAutoLaunch, toggleCloseToTray, toggleMinimizeToTray };
+  return {
+    supported,
+    prefs,
+    loading,
+    saving,
+    error,
+    toggleAutoLaunch,
+    toggleCloseToTray,
+    toggleMinimizeToTray,
+  };
 };

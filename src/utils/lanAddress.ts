@@ -127,12 +127,7 @@ export function isLocalOrLanHost(input: string): boolean {
     // Unique Local Address (ULA) fc00::/7
     if (h.startsWith('fc') || h.startsWith('fd')) return true;
     // Link-local fe80::/10
-    if (
-      h.startsWith('fe8') ||
-      h.startsWith('fe9') ||
-      h.startsWith('fea') ||
-      h.startsWith('feb')
-    ) {
+    if (h.startsWith('fe8') || h.startsWith('fe9') || h.startsWith('fea') || h.startsWith('feb')) {
       return true;
     }
   }

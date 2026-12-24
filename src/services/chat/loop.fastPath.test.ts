@@ -17,11 +17,15 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../aiService', () => ({
   AIService: class {
-    generateChatTextDetailed = async (...args: Parameters<typeof mocks.generateChatText>) => ({ text: await mocks.generateChatText(...args), finishReason: 'stop' });
+    generateChatTextDetailed = async (...args: Parameters<typeof mocks.generateChatText>) => ({
+      text: await mocks.generateChatText(...args),
+      finishReason: 'stop',
+    });
     generateChatTextStream = mocks.generateChatTextStream;
     generateWithTools = vi.fn();
   },
-  isAIStreamUnsupportedError: (error: unknown): boolean => error instanceof Error && error.name === 'AIStreamUnsupportedError',
+  isAIStreamUnsupportedError: (error: unknown): boolean =>
+    error instanceof Error && error.name === 'AIStreamUnsupportedError',
 }));
 
 vi.mock('../githubApiFactory', () => ({
@@ -36,7 +40,12 @@ vi.mock('../githubApiFactory', () => ({
 }));
 
 import { runToolLoopRepositoryChatTurn } from '../agentToolLoop';
-import { reusablePriorEvidence, runEvidenceDrivenRepositoryChatTurn, synthesizeVerifiedAnswer, type RepositoryChatTurnInput } from './loop';
+import {
+  reusablePriorEvidence,
+  runEvidenceDrivenRepositoryChatTurn,
+  synthesizeVerifiedAnswer,
+  type RepositoryChatTurnInput,
+} from './loop';
 
 const repository: Repository = {
   id: 1,
@@ -75,7 +84,10 @@ const aiConfig: AIConfig = {
   isActive: true,
 };
 
-const turnInput = (question: string, overrides: Partial<RepositoryChatTurnInput> = {}): RepositoryChatTurnInput => ({
+const turnInput = (
+  question: string,
+  overrides: Partial<RepositoryChatTurnInput> = {},
+): RepositoryChatTurnInput => ({
   repository,
   session,
   messages: [],
@@ -84,7 +96,14 @@ const turnInput = (question: string, overrides: Partial<RepositoryChatTurnInput>
   aiConfig,
   language: 'en' as const,
   maxToolsPerTurn: 12,
-  agentBudget: { maxTurns: 6, maxToolCalls: 12, maxReadFiles: 8, maxCodeReads: 3, maxNoProgressRounds: 2, maxDurationMs: 90_000 },
+  agentBudget: {
+    maxTurns: 6,
+    maxToolCalls: 12,
+    maxReadFiles: 8,
+    maxCodeReads: 3,
+    maxNoProgressRounds: 2,
+    maxDurationMs: 90_000,
+  },
   ...overrides,
 });
 
@@ -101,16 +120,18 @@ const README_WITH_INSTALL = [
 const INSTALL_SECTION_REFERENCE = '/README.md - 3-5';
 
 const CITED_ANSWER = `Run \`npx example install\` to set up the CLI. \`${INSTALL_SECTION_REFERENCE}\``;
-const RELEASES = [{
-  id: 1,
-  tag_name: 'v2.0.0',
-  name: 'Second release',
-  body: 'Adds a desktop build.',
-  published_at: '2026-08-20T00:00:00.000Z',
-  html_url: 'https://github.com/owner/example/releases/tag/v2.0.0',
-  prerelease: false,
-  assets: [],
-}];
+const RELEASES = [
+  {
+    id: 1,
+    tag_name: 'v2.0.0',
+    name: 'Second release',
+    body: 'Adds a desktop build.',
+    published_at: '2026-08-20T00:00:00.000Z',
+    html_url: 'https://github.com/owner/example/releases/tag/v2.0.0',
+    prerelease: false,
+    assets: [],
+  },
+];
 const installEvidence: ToolEvidence = {
   id: 'evidence-install',
   source: 'github',
@@ -130,14 +151,18 @@ const configureTreeAndFiles = (contents: Record<string, string>) => {
     truncated: false,
     entries: Object.keys(contents).map((path) => ({ path, type: 'blob' })),
   });
-  mocks.getRepositoryFile.mockImplementation(async (_owner: string, _repo: string, path: string) => ({
-    path,
-    ref: session.sourceRefSha,
-    sha: `file-${path}`,
-    size: contents[path]?.length ?? 0,
-    content: contents[path],
-  }));
-  mocks.getRepositoryMarkdownEvidenceFile.mockImplementation((...args: unknown[]) => mocks.getRepositoryFile(...args));
+  mocks.getRepositoryFile.mockImplementation(
+    async (_owner: string, _repo: string, path: string) => ({
+      path,
+      ref: session.sourceRefSha,
+      sha: `file-${path}`,
+      size: contents[path]?.length ?? 0,
+      content: contents[path],
+    }),
+  );
+  mocks.getRepositoryMarkdownEvidenceFile.mockImplementation((...args: unknown[]) =>
+    mocks.getRepositoryFile(...args),
+  );
 };
 
 describe('reusablePriorEvidence (§5.1)', () => {
@@ -164,14 +189,23 @@ describe('reusablePriorEvidence (§5.1)', () => {
       repoFullName: 'owner/other',
     };
 
-    expect(reusablePriorEvidence(turnInput('Can you repeat that?', {
-      priorEvidence: [installEvidence, releaseEvidence, webEvidence, otherRepositoryEvidence],
-    }))).toEqual([installEvidence]);
+    expect(
+      reusablePriorEvidence(
+        turnInput('Can you repeat that?', {
+          priorEvidence: [installEvidence, releaseEvidence, webEvidence, otherRepositoryEvidence],
+        }),
+      ),
+    ).toEqual([installEvidence]);
   });
 });
 
 /** 按系统提示词路由模型响应：理解 / 规划 / 校验 / 回答各走各的 fixture。 */
-const respondByPrompt = (handlers: { understanding?: string; plan?: string; gate?: string; answer?: () => string }) => {
+const respondByPrompt = (handlers: {
+  understanding?: string;
+  plan?: string;
+  gate?: string;
+  answer?: () => string;
+}) => {
   let answerCalls = 0;
   mocks.generateChatText.mockImplementation(async (options: { system?: string }) => {
     const system = options.system ?? '';
@@ -184,7 +218,17 @@ const respondByPrompt = (handlers: { understanding?: string; plan?: string; gate
   return () => answerCalls;
 };
 
-const turnMetricsEvent = (events: ChatToolEventInput[]): { fastPath: boolean; endReason: string; llmCalls: number; toolCalls: number; rounds: number; totalMs: number; ttftMs?: number } | null => {
+const turnMetricsEvent = (
+  events: ChatToolEventInput[],
+): {
+  fastPath: boolean;
+  endReason: string;
+  llmCalls: number;
+  toolCalls: number;
+  rounds: number;
+  totalMs: number;
+  ttftMs?: number;
+} | null => {
   const detail = events.filter((event) => event.toolName === 'turn_metrics').at(-1)?.detail;
   return detail ? JSON.parse(detail) : null;
 };
@@ -199,37 +243,51 @@ describe('runEvidenceDrivenRepositoryChatTurn fast path (§1.1)', () => {
     respondByPrompt({ answer: () => CITED_ANSWER });
     const events: ChatToolEventInput[] = [];
 
-    const result = await runEvidenceDrivenRepositoryChatTurn(turnInput('How do I install this project?', {
-      onToolEvent: (event) => events.push(event),
-    }));
+    const result = await runEvidenceDrivenRepositoryChatTurn(
+      turnInput('How do I install this project?', {
+        onToolEvent: (event) => events.push(event),
+      }),
+    );
 
     // 回答前 LLM 调用 1 次：understanding / plan / gate 全部跳过。
     expect(mocks.generateChatText).toHaveBeenCalledTimes(1);
     expect(mocks.generateChatText.mock.calls[0]?.[0]?.system).toContain('Repository Copilot');
-    expect(mocks.generateChatText.mock.calls[0]?.[0]?.system).toContain('Install with the skills CLI');
+    expect(mocks.generateChatText.mock.calls[0]?.[0]?.system).toContain(
+      'Install with the skills CLI',
+    );
     expect(result.evidences).toHaveLength(1);
     expect(result.evidences[0]).toMatchObject({ path: 'README.md', lineStart: 3, lineEnd: 5 });
     expect(result.content).toContain('npx example install');
 
     const metrics = turnMetricsEvent(events);
-    expect(metrics).toMatchObject({ fastPath: true, endReason: 'fast_path', llmCalls: 1, toolCalls: 2, rounds: 0 });
+    expect(metrics).toMatchObject({
+      fastPath: true,
+      endReason: 'fast_path',
+      llmCalls: 1,
+      toolCalls: 2,
+      rounds: 0,
+    });
   });
 
   it('records ttft and streams the fast-path answer when streaming is enabled', async () => {
     configureTreeAndFiles({ 'README.md': README_WITH_INSTALL });
     respondByPrompt({});
-    mocks.generateChatTextStream.mockImplementation(async (options: { onChunk?: (delta: string) => void }) => {
-      options.onChunk?.('Run ');
-      options.onChunk?.(`\`npx example install\` \`${INSTALL_SECTION_REFERENCE}\``);
-      return `Run \`npx example install\` \`${INSTALL_SECTION_REFERENCE}\``;
-    });
+    mocks.generateChatTextStream.mockImplementation(
+      async (options: { onChunk?: (delta: string) => void }) => {
+        options.onChunk?.('Run ');
+        options.onChunk?.(`\`npx example install\` \`${INSTALL_SECTION_REFERENCE}\``);
+        return `Run \`npx example install\` \`${INSTALL_SECTION_REFERENCE}\``;
+      },
+    );
     const events: ChatToolEventInput[] = [];
 
-    await runEvidenceDrivenRepositoryChatTurn(turnInput('How do I install this project?', {
-      streaming: true,
-      onAnswerChunk: vi.fn(),
-      onToolEvent: (event) => events.push(event),
-    }));
+    await runEvidenceDrivenRepositoryChatTurn(
+      turnInput('How do I install this project?', {
+        streaming: true,
+        onAnswerChunk: vi.fn(),
+        onToolEvent: (event) => events.push(event),
+      }),
+    );
 
     expect(mocks.generateChatText).not.toHaveBeenCalled();
     expect(mocks.generateChatTextStream).toHaveBeenCalledTimes(1);
@@ -239,7 +297,10 @@ describe('runEvidenceDrivenRepositoryChatTurn fast path (§1.1)', () => {
   });
 
   it('falls back to the full loop when the fast path only reports “not found”', async () => {
-    configureTreeAndFiles({ 'README.md': README_WITH_INSTALL, 'docs/other.md': 'plain usage notes without headings' });
+    configureTreeAndFiles({
+      'README.md': README_WITH_INSTALL,
+      'docs/other.md': 'plain usage notes without headings',
+    });
     let answerCalls = 0;
     respondByPrompt({
       answer: () => {
@@ -249,19 +310,26 @@ describe('runEvidenceDrivenRepositoryChatTurn fast path (§1.1)', () => {
     });
     const events: ChatToolEventInput[] = [];
 
-    const result = await runEvidenceDrivenRepositoryChatTurn(turnInput('How do I install this project?', {
-      onToolEvent: (event) => events.push(event),
-    }));
+    const result = await runEvidenceDrivenRepositoryChatTurn(
+      turnInput('How do I install this project?', {
+        onToolEvent: (event) => events.push(event),
+      }),
+    );
 
     expect(result.content).toContain('npx example install');
-    expect(mocks.generateChatText.mock.calls.some((call) => (
-      String((call[0] as { system?: string })?.system).includes('Query Understanding')
-    ))).toBe(true);
+    expect(
+      mocks.generateChatText.mock.calls.some((call) =>
+        String((call[0] as { system?: string })?.system).includes('Query Understanding'),
+      ),
+    ).toBe(true);
     expect(turnMetricsEvent(events)).toMatchObject({ fastPath: false });
   });
 
   it('falls back to the full loop when the “not found” note has no blockquote prefix', async () => {
-    configureTreeAndFiles({ 'README.md': README_WITH_INSTALL, 'docs/other.md': 'plain usage notes without headings' });
+    configureTreeAndFiles({
+      'README.md': README_WITH_INSTALL,
+      'docs/other.md': 'plain usage notes without headings',
+    });
     let answerCalls = 0;
     respondByPrompt({
       answer: () => {
@@ -271,23 +339,30 @@ describe('runEvidenceDrivenRepositoryChatTurn fast path (§1.1)', () => {
     });
     const events: ChatToolEventInput[] = [];
 
-    const result = await runEvidenceDrivenRepositoryChatTurn(turnInput('How do I install this project?', {
-      onToolEvent: (event) => events.push(event),
-    }));
+    const result = await runEvidenceDrivenRepositoryChatTurn(
+      turnInput('How do I install this project?', {
+        onToolEvent: (event) => events.push(event),
+      }),
+    );
 
     expect(result.content).toContain('npx example install');
     expect(turnMetricsEvent(events)).toMatchObject({ fastPath: false });
   });
 
   it('runs the full loop when the setting is disabled', async () => {
-    configureTreeAndFiles({ 'README.md': README_WITH_INSTALL, 'docs/other.md': 'plain usage notes without headings' });
+    configureTreeAndFiles({
+      'README.md': README_WITH_INSTALL,
+      'docs/other.md': 'plain usage notes without headings',
+    });
     const answerCalls = respondByPrompt({});
     const events: ChatToolEventInput[] = [];
 
-    await runEvidenceDrivenRepositoryChatTurn(turnInput('How do I install this project?', {
-      fastPath: false,
-      onToolEvent: (event) => events.push(event),
-    }));
+    await runEvidenceDrivenRepositoryChatTurn(
+      turnInput('How do I install this project?', {
+        fastPath: false,
+        onToolEvent: (event) => events.push(event),
+      }),
+    );
 
     // understanding 被调用（第一个 LLM 调用不是回答）。
     expect(mocks.generateChatText.mock.calls[0]?.[0]?.system).toContain('Query Understanding');
@@ -303,47 +378,98 @@ describe('runEvidenceDrivenRepositoryChatTurn fast path (§1.1)', () => {
     respondByPrompt({
       plan: JSON.stringify({
         rationale: 'Read the install section.',
-        targets: [{ path: 'README.md', sections: ['Install'], purpose: 'installation steps', scope: 'documentation' }],
+        targets: [
+          {
+            path: 'README.md',
+            sections: ['Install'],
+            purpose: 'installation steps',
+            scope: 'documentation',
+          },
+        ],
       }),
       gate: '{}',
       answer: () => CITED_ANSWER,
     });
     const events: ChatToolEventInput[] = [];
 
-    const result = await runEvidenceDrivenRepositoryChatTurn(turnInput('How do I install this project?', {
-      fastPath: false,
-      agentBudget: { maxTurns: 1, maxToolCalls: 12, maxReadFiles: 8, maxCodeReads: 3, maxNoProgressRounds: 2, maxDurationMs: 90_000 },
-      onToolEvent: (event) => events.push(event),
-    }));
+    const result = await runEvidenceDrivenRepositoryChatTurn(
+      turnInput('How do I install this project?', {
+        fastPath: false,
+        agentBudget: {
+          maxTurns: 1,
+          maxToolCalls: 12,
+          maxReadFiles: 8,
+          maxCodeReads: 3,
+          maxNoProgressRounds: 2,
+          maxDurationMs: 90_000,
+        },
+        onToolEvent: (event) => events.push(event),
+      }),
+    );
 
     expect(result.content).toContain('npx example install');
     expect(result.content).not.toContain('insufficient');
-    expect(mocks.generateChatText.mock.calls.at(-1)?.[0]?.user).toContain('Unmet answer requirements');
-    expect(turnMetricsEvent(events)).toMatchObject({ fastPath: false, endReason: 'turn_budget', rounds: 1 });
+    expect(mocks.generateChatText.mock.calls.at(-1)?.[0]?.user).toContain(
+      'Unmet answer requirements',
+    );
+    expect(turnMetricsEvent(events)).toMatchObject({
+      fastPath: false,
+      endReason: 'turn_budget',
+      rounds: 1,
+    });
   });
 
   it('runs the full loop for deep and unlimited depths', async () => {
-    configureTreeAndFiles({ 'README.md': README_WITH_INSTALL, 'docs/other.md': 'plain usage notes without headings' });
+    configureTreeAndFiles({
+      'README.md': README_WITH_INSTALL,
+      'docs/other.md': 'plain usage notes without headings',
+    });
     respondByPrompt({});
 
-    await runEvidenceDrivenRepositoryChatTurn(turnInput('How do I install this project?', { taskDepth: 'deep' }));
-    await runEvidenceDrivenRepositoryChatTurn(turnInput('How do I install this project?', { taskDepth: 'unlimited' }));
+    await runEvidenceDrivenRepositoryChatTurn(
+      turnInput('How do I install this project?', { taskDepth: 'deep' }),
+    );
+    await runEvidenceDrivenRepositoryChatTurn(
+      turnInput('How do I install this project?', { taskDepth: 'unlimited' }),
+    );
 
     // 两次运行各自都以 understanding 开头（快速路径未启用）。
-    const understandingCalls = mocks.generateChatText.mock.calls
-      .filter((call) => String((call[0] as { system?: string })?.system).includes('Query Understanding'));
+    const understandingCalls = mocks.generateChatText.mock.calls.filter((call) =>
+      String((call[0] as { system?: string })?.system).includes('Query Understanding'),
+    );
     expect(understandingCalls).toHaveLength(2);
   });
 
   it('runs the full loop for follow-up questions that already have an assistant answer', async () => {
-    configureTreeAndFiles({ 'README.md': README_WITH_INSTALL, 'docs/other.md': 'plain usage notes without headings' });
+    configureTreeAndFiles({
+      'README.md': README_WITH_INSTALL,
+      'docs/other.md': 'plain usage notes without headings',
+    });
     respondByPrompt({});
     const messages = [
-      { id: 'm1', sessionId: session.id, role: 'user' as const, content: 'What is this project?', status: 'complete' as const, evidenceIds: [], createdAt: '2026-08-26T00:00:01.000Z' },
-      { id: 'm2', sessionId: session.id, role: 'assistant' as const, content: 'A demo project. `/README.md - 1-1`', status: 'complete' as const, evidenceIds: [], createdAt: '2026-08-26T00:00:02.000Z' },
+      {
+        id: 'm1',
+        sessionId: session.id,
+        role: 'user' as const,
+        content: 'What is this project?',
+        status: 'complete' as const,
+        evidenceIds: [],
+        createdAt: '2026-08-26T00:00:01.000Z',
+      },
+      {
+        id: 'm2',
+        sessionId: session.id,
+        role: 'assistant' as const,
+        content: 'A demo project. `/README.md - 1-1`',
+        status: 'complete' as const,
+        evidenceIds: [],
+        createdAt: '2026-08-26T00:00:02.000Z',
+      },
     ];
 
-    await runEvidenceDrivenRepositoryChatTurn(turnInput('How do I install this project?', { messages: [...messages, messages[0]] }));
+    await runEvidenceDrivenRepositoryChatTurn(
+      turnInput('How do I install this project?', { messages: [...messages, messages[0]] }),
+    );
 
     expect(mocks.generateChatText.mock.calls[0]?.[0]?.system).toContain('Query Understanding');
   });
@@ -360,31 +486,66 @@ describe('runEvidenceDrivenRepositoryChatTurn fast path (§1.1)', () => {
       }),
       plan: JSON.stringify({
         rationale: 'Read the install section.',
-        targets: [{ path: 'README.md', sections: ['Install'], purpose: 'Windows installation steps', scope: 'documentation' }],
+        targets: [
+          {
+            path: 'README.md',
+            sections: ['Install'],
+            purpose: 'Windows installation steps',
+            scope: 'documentation',
+          },
+        ],
       }),
       gate: JSON.stringify({
         sufficient: true,
         confidence: 0.95,
         reason: 'The install section answers the question.',
-        requirements: [{
-          requirement_id: 'explicit-1',
-          requirement: 'Windows installation steps',
-          status: 'verified',
-          evidence: [INSTALL_SECTION_REFERENCE],
-        }],
+        requirements: [
+          {
+            requirement_id: 'explicit-1',
+            requirement: 'Windows installation steps',
+            status: 'verified',
+            evidence: [INSTALL_SECTION_REFERENCE],
+          },
+        ],
         next_action: 'answer',
       }),
       answer: () => CITED_ANSWER,
     });
     const messages = [
-      { id: 'm1', sessionId: session.id, role: 'user' as const, content: 'How do I install this project?', status: 'complete' as const, evidenceIds: [], createdAt: '2026-08-26T00:00:01.000Z' },
-      { id: 'm2', sessionId: session.id, role: 'assistant' as const, content: `Run the installer. \`${INSTALL_SECTION_REFERENCE}\``, status: 'complete' as const, evidenceIds: [], createdAt: '2026-08-26T00:00:02.000Z' },
-      { id: 'm3', sessionId: session.id, role: 'user' as const, content: 'What about Windows?', status: 'complete' as const, evidenceIds: [], createdAt: '2026-08-26T00:00:03.000Z' },
+      {
+        id: 'm1',
+        sessionId: session.id,
+        role: 'user' as const,
+        content: 'How do I install this project?',
+        status: 'complete' as const,
+        evidenceIds: [],
+        createdAt: '2026-08-26T00:00:01.000Z',
+      },
+      {
+        id: 'm2',
+        sessionId: session.id,
+        role: 'assistant' as const,
+        content: `Run the installer. \`${INSTALL_SECTION_REFERENCE}\``,
+        status: 'complete' as const,
+        evidenceIds: [],
+        createdAt: '2026-08-26T00:00:02.000Z',
+      },
+      {
+        id: 'm3',
+        sessionId: session.id,
+        role: 'user' as const,
+        content: 'What about Windows?',
+        status: 'complete' as const,
+        evidenceIds: [],
+        createdAt: '2026-08-26T00:00:03.000Z',
+      },
     ];
 
     await runEvidenceDrivenRepositoryChatTurn(turnInput('What about Windows?', { messages }));
 
-    const planCall = mocks.generateChatText.mock.calls.find((call) => String(call[0]?.system).includes('retrieval planner'));
+    const planCall = mocks.generateChatText.mock.calls.find((call) =>
+      String(call[0]?.system).includes('retrieval planner'),
+    );
     expect(planCall?.[0]?.user).toContain('Question: How do I install this project on Windows?');
   });
 
@@ -403,28 +564,56 @@ describe('runEvidenceDrivenRepositoryChatTurn fast path (§1.1)', () => {
         sufficient: true,
         confidence: 0.95,
         reason: 'Prior evidence already covers the follow-up.',
-        requirements: [{
-          requirement_id: 'explicit-1',
-          requirement: 'installation steps',
-          status: 'verified',
-          evidence: [INSTALL_SECTION_REFERENCE],
-        }],
+        requirements: [
+          {
+            requirement_id: 'explicit-1',
+            requirement: 'installation steps',
+            status: 'verified',
+            evidence: [INSTALL_SECTION_REFERENCE],
+          },
+        ],
         next_action: 'answer',
       }),
       answer: () => CITED_ANSWER,
     });
     const messages = [
-      { id: 'm1', sessionId: session.id, role: 'user' as const, content: 'How do I install this project?', status: 'complete' as const, evidenceIds: [installEvidence.id], createdAt: '2026-08-26T00:00:01.000Z' },
-      { id: 'm2', sessionId: session.id, role: 'assistant' as const, content: `Run the installer. \`${INSTALL_SECTION_REFERENCE}\``, status: 'complete' as const, evidenceIds: [installEvidence.id], createdAt: '2026-08-26T00:00:02.000Z' },
-      { id: 'm3', sessionId: session.id, role: 'user' as const, content: 'Can you repeat that?', status: 'complete' as const, evidenceIds: [], createdAt: '2026-08-26T00:00:03.000Z' },
+      {
+        id: 'm1',
+        sessionId: session.id,
+        role: 'user' as const,
+        content: 'How do I install this project?',
+        status: 'complete' as const,
+        evidenceIds: [installEvidence.id],
+        createdAt: '2026-08-26T00:00:01.000Z',
+      },
+      {
+        id: 'm2',
+        sessionId: session.id,
+        role: 'assistant' as const,
+        content: `Run the installer. \`${INSTALL_SECTION_REFERENCE}\``,
+        status: 'complete' as const,
+        evidenceIds: [installEvidence.id],
+        createdAt: '2026-08-26T00:00:02.000Z',
+      },
+      {
+        id: 'm3',
+        sessionId: session.id,
+        role: 'user' as const,
+        content: 'Can you repeat that?',
+        status: 'complete' as const,
+        evidenceIds: [],
+        createdAt: '2026-08-26T00:00:03.000Z',
+      },
     ];
     const events: ChatToolEventInput[] = [];
 
-    const result = await runEvidenceDrivenRepositoryChatTurn(turnInput('Can you repeat that?', {
-      messages,
-      priorEvidence: [installEvidence],
-      onToolEvent: (event) => events.push(event),
-    }));
+    const result = await runEvidenceDrivenRepositoryChatTurn(
+      turnInput('Can you repeat that?', {
+        messages,
+        priorEvidence: [installEvidence],
+        onToolEvent: (event) => events.push(event),
+      }),
+    );
 
     expect(mocks.generateChatText).toHaveBeenCalledTimes(3);
     expect(mocks.getRepositoryTree).not.toHaveBeenCalled();
@@ -447,26 +636,54 @@ describe('runEvidenceDrivenRepositoryChatTurn fast path (§1.1)', () => {
         sufficient: false,
         confidence: 0.9,
         reason: 'The installation evidence does not cover configuration.',
-        requirements: [{
-          requirement_id: 'explicit-1',
-          requirement: 'configuration steps',
-          status: 'missing',
-          evidence: [],
-        }],
+        requirements: [
+          {
+            requirement_id: 'explicit-1',
+            requirement: 'configuration steps',
+            status: 'missing',
+            evidence: [],
+          },
+        ],
         next_action: 'stop',
       }),
       answer: () => CITED_ANSWER,
     });
     const messages = [
-      { id: 'm1', sessionId: session.id, role: 'user' as const, content: 'How do I install this project?', status: 'complete' as const, evidenceIds: [installEvidence.id], createdAt: '2026-08-26T00:00:01.000Z' },
-      { id: 'm2', sessionId: session.id, role: 'assistant' as const, content: CITED_ANSWER, status: 'complete' as const, evidenceIds: [installEvidence.id], createdAt: '2026-08-26T00:00:02.000Z' },
-      { id: 'm3', sessionId: session.id, role: 'user' as const, content: 'What about configuration?', status: 'complete' as const, evidenceIds: [], createdAt: '2026-08-26T00:00:03.000Z' },
+      {
+        id: 'm1',
+        sessionId: session.id,
+        role: 'user' as const,
+        content: 'How do I install this project?',
+        status: 'complete' as const,
+        evidenceIds: [installEvidence.id],
+        createdAt: '2026-08-26T00:00:01.000Z',
+      },
+      {
+        id: 'm2',
+        sessionId: session.id,
+        role: 'assistant' as const,
+        content: CITED_ANSWER,
+        status: 'complete' as const,
+        evidenceIds: [installEvidence.id],
+        createdAt: '2026-08-26T00:00:02.000Z',
+      },
+      {
+        id: 'm3',
+        sessionId: session.id,
+        role: 'user' as const,
+        content: 'What about configuration?',
+        status: 'complete' as const,
+        evidenceIds: [],
+        createdAt: '2026-08-26T00:00:03.000Z',
+      },
     ];
 
-    const result = await runEvidenceDrivenRepositoryChatTurn(turnInput('What about configuration?', {
-      messages,
-      priorEvidence: [installEvidence],
-    }));
+    const result = await runEvidenceDrivenRepositoryChatTurn(
+      turnInput('What about configuration?', {
+        messages,
+        priorEvidence: [installEvidence],
+      }),
+    );
 
     expect(result.content).not.toContain('npx example install');
   });
@@ -486,45 +703,80 @@ describe('runEvidenceDrivenRepositoryChatTurn fast path (§1.1)', () => {
         sufficient: true,
         confidence: 0.95,
         reason: 'The release evidence covers the question.',
-        requirements: [{
-          requirement_id: 'explicit-1',
-          requirement: 'latest release',
-          status: 'verified',
-          evidence: ['/release-v2.0.0.md - 1-4'],
-        }],
+        requirements: [
+          {
+            requirement_id: 'explicit-1',
+            requirement: 'latest release',
+            status: 'verified',
+            evidence: ['/release-v2.0.0.md - 1-4'],
+          },
+        ],
         next_action: 'answer',
       }),
       answer: () => 'The latest release adds a desktop build. `/release-v2.0.0.md - 1-4`',
     });
     const messages = [
-      { id: 'm1', sessionId: session.id, role: 'user' as const, content: 'What changed before?', status: 'complete' as const, evidenceIds: [installEvidence.id], createdAt: '2026-08-26T00:00:01.000Z' },
-      { id: 'm2', sessionId: session.id, role: 'assistant' as const, content: CITED_ANSWER, status: 'complete' as const, evidenceIds: [installEvidence.id], createdAt: '2026-08-26T00:00:02.000Z' },
-      { id: 'm3', sessionId: session.id, role: 'user' as const, content: 'What is the latest release?', status: 'complete' as const, evidenceIds: [], createdAt: '2026-08-26T00:00:03.000Z' },
+      {
+        id: 'm1',
+        sessionId: session.id,
+        role: 'user' as const,
+        content: 'What changed before?',
+        status: 'complete' as const,
+        evidenceIds: [installEvidence.id],
+        createdAt: '2026-08-26T00:00:01.000Z',
+      },
+      {
+        id: 'm2',
+        sessionId: session.id,
+        role: 'assistant' as const,
+        content: CITED_ANSWER,
+        status: 'complete' as const,
+        evidenceIds: [installEvidence.id],
+        createdAt: '2026-08-26T00:00:02.000Z',
+      },
+      {
+        id: 'm3',
+        sessionId: session.id,
+        role: 'user' as const,
+        content: 'What is the latest release?',
+        status: 'complete' as const,
+        evidenceIds: [],
+        createdAt: '2026-08-26T00:00:03.000Z',
+      },
     ];
 
-    const result = await runEvidenceDrivenRepositoryChatTurn(turnInput('What is the latest release?', {
-      messages,
-      priorEvidence: [installEvidence],
-    }));
+    const result = await runEvidenceDrivenRepositoryChatTurn(
+      turnInput('What is the latest release?', {
+        messages,
+        priorEvidence: [installEvidence],
+      }),
+    );
 
     expect(mocks.getRepositoryReleases).toHaveBeenCalledTimes(1);
     expect(result.content).toContain('/release-v2.0.0.md - 1-4');
   });
 
   it('falls back to the full loop when the README has no matching section', async () => {
-    configureTreeAndFiles({ 'README.md': '# Example Project\n\n## Changelog\n\n1.0.0', 'docs/other.md': 'plain usage notes without headings' });
+    configureTreeAndFiles({
+      'README.md': '# Example Project\n\n## Changelog\n\n1.0.0',
+      'docs/other.md': 'plain usage notes without headings',
+    });
     respondByPrompt({});
     const events: ChatToolEventInput[] = [];
 
-    await runEvidenceDrivenRepositoryChatTurn(turnInput('How do I install this project?', {
-      onToolEvent: (event) => events.push(event),
-    }));
+    await runEvidenceDrivenRepositoryChatTurn(
+      turnInput('How do I install this project?', {
+        onToolEvent: (event) => events.push(event),
+      }),
+    );
 
     expect(mocks.generateChatText.mock.calls[0]?.[0]?.system).toContain('Query Understanding');
     const metrics = turnMetricsEvent(events);
     expect(metrics).toMatchObject({ fastPath: false });
     // README 只读取一次：快速路径的读取被完整循环的缓存复用。
-    const readmeReads = mocks.getRepositoryFile.mock.calls.filter((call: unknown[]) => call[2] === 'README.md');
+    const readmeReads = mocks.getRepositoryFile.mock.calls.filter(
+      (call: unknown[]) => call[2] === 'README.md',
+    );
     expect(readmeReads).toHaveLength(1);
   });
 
@@ -532,13 +784,18 @@ describe('runEvidenceDrivenRepositoryChatTurn fast path (§1.1)', () => {
     configureTreeAndFiles({ 'README.md': README_WITH_INSTALL });
     // 快速路径的回答与引用修复都不可核验时，才回落完整循环。
     respondByPrompt({
-      answer: () => (mocks.generateChatText.mock.calls.length <= 2 ? 'I cannot verify any of this.' : CITED_ANSWER),
+      answer: () =>
+        mocks.generateChatText.mock.calls.length <= 2
+          ? 'I cannot verify any of this.'
+          : CITED_ANSWER,
     });
     const events: ChatToolEventInput[] = [];
 
-    const result = await runEvidenceDrivenRepositoryChatTurn(turnInput('How do I install this project?', {
-      onToolEvent: (event) => events.push(event),
-    }));
+    const result = await runEvidenceDrivenRepositoryChatTurn(
+      turnInput('How do I install this project?', {
+        onToolEvent: (event) => events.push(event),
+      }),
+    );
 
     // 第 1、2 次调用是快速路径回答与修复（未被引用校验通过），随后回落完整循环。
     expect(mocks.generateChatText.mock.calls[0]?.[0]?.system).toContain('Repository Copilot');
@@ -556,7 +813,10 @@ describe('runEvidenceDrivenRepositoryChatTurn fast path (§1.1)', () => {
   });
 
   it('clears an unverified streamed fast-path draft before falling back', async () => {
-    configureTreeAndFiles({ 'README.md': README_WITH_INSTALL, 'docs/other.md': 'plain usage notes without headings' });
+    configureTreeAndFiles({
+      'README.md': README_WITH_INSTALL,
+      'docs/other.md': 'plain usage notes without headings',
+    });
     respondByPrompt({ answer: () => 'I cannot verify any of this.' });
     mocks.generateChatTextStream
       .mockImplementationOnce(async (options: { onChunk?: (delta: string) => void }) => {
@@ -569,17 +829,19 @@ describe('runEvidenceDrivenRepositoryChatTurn fast path (§1.1)', () => {
       });
     const onAnswerChunk = vi.fn();
 
-    const result = await runEvidenceDrivenRepositoryChatTurn(turnInput('How do I install this project?', {
-      streaming: true,
-      onAnswerChunk,
-    }));
+    const result = await runEvidenceDrivenRepositoryChatTurn(
+      turnInput('How do I install this project?', {
+        streaming: true,
+        onAnswerChunk,
+      }),
+    );
 
     const streamed = onAnswerChunk.mock.calls.map((call) => String(call[0]));
     const clearedAt = streamed.indexOf('');
     expect(clearedAt).toBeGreaterThan(0);
     expect(streamed.slice(0, clearedAt)).toContain('Unverified fast-path draft.');
-    const understandingCallIndex = mocks.generateChatText.mock.calls.findIndex(
-      ([options]) => String((options as { system?: string })?.system).includes('Query Understanding'),
+    const understandingCallIndex = mocks.generateChatText.mock.calls.findIndex(([options]) =>
+      String((options as { system?: string })?.system).includes('Query Understanding'),
     );
     expect(understandingCallIndex).toBeGreaterThanOrEqual(0);
     expect(onAnswerChunk.mock.invocationCallOrder[clearedAt]).toBeLessThan(
@@ -601,52 +863,83 @@ describe('runEvidenceDrivenRepositoryChatTurn fast path (§1.1)', () => {
     ].join('\n');
     configureTreeAndFiles({ 'README.md': readme });
     respondByPrompt({
-      answer: () => 'Install with `npx example install` `/README.md - 3-5` and deploy with docker `/README.md - 6-7`',
+      answer: () =>
+        'Install with `npx example install` `/README.md - 3-5` and deploy with docker `/README.md - 6-7`',
     });
     const events: ChatToolEventInput[] = [];
 
-    const result = await runEvidenceDrivenRepositoryChatTurn(turnInput('How do I install and deploy this project?', {
-      onToolEvent: (event) => events.push(event),
-    }));
+    const result = await runEvidenceDrivenRepositoryChatTurn(
+      turnInput('How do I install and deploy this project?', {
+        onToolEvent: (event) => events.push(event),
+      }),
+    );
 
     // 问题同时命中安装与部署意图：两类章节都进入证据，仍是单次回答调用。
     expect(mocks.generateChatText).toHaveBeenCalledTimes(1);
     expect(result.evidences.map((evidence) => evidence.lineStart)).toEqual([3, 6]);
     expect(result.content).toContain('npx example install');
     expect(result.content).toContain('/README.md - 6-7');
-    expect(turnMetricsEvent(events)).toMatchObject({ fastPath: true, endReason: 'fast_path', llmCalls: 1 });
+    expect(turnMetricsEvent(events)).toMatchObject({
+      fastPath: true,
+      endReason: 'fast_path',
+      llmCalls: 1,
+    });
   });
 
   it('keeps the read budget available for the fallback loop when maxReadFiles is 1', async () => {
-    configureTreeAndFiles({ 'README.md': '# Example Project\n\n## Changelog\n\n1.0.0', 'docs/deploy.md': 'plain deployment notes without headings' });
+    configureTreeAndFiles({
+      'README.md': '# Example Project\n\n## Changelog\n\n1.0.0',
+      'docs/deploy.md': 'plain deployment notes without headings',
+    });
     respondByPrompt({});
     const events: ChatToolEventInput[] = [];
 
-    await runEvidenceDrivenRepositoryChatTurn(turnInput('How do I install this project?', {
-      agentBudget: { maxTurns: 4, maxToolCalls: 12, maxReadFiles: 1, maxCodeReads: 0, maxNoProgressRounds: 2, maxDurationMs: 90_000 },
-      onToolEvent: (event) => events.push(event),
-    }));
+    await runEvidenceDrivenRepositoryChatTurn(
+      turnInput('How do I install this project?', {
+        agentBudget: {
+          maxTurns: 4,
+          maxToolCalls: 12,
+          maxReadFiles: 1,
+          maxCodeReads: 0,
+          maxNoProgressRounds: 2,
+          maxDurationMs: 90_000,
+        },
+        onToolEvent: (event) => events.push(event),
+      }),
+    );
 
     // 快速路径的 README 预读不占用读取预算：回落循环仍能读取部署文档。
-    const deployReads = mocks.getRepositoryFile.mock.calls.filter((call: unknown[]) => call[2] === 'docs/deploy.md');
+    const deployReads = mocks.getRepositoryFile.mock.calls.filter(
+      (call: unknown[]) => call[2] === 'docs/deploy.md',
+    );
     expect(deployReads).toHaveLength(1);
     expect(turnMetricsEvent(events)).toMatchObject({ fastPath: false });
   });
 
   it('answers through the fast path in the native tool loop without model tool calls', async () => {
-    configureTreeAndFiles({ 'README.md': README_WITH_INSTALL, 'docs/other.md': 'plain usage notes without headings' });
+    configureTreeAndFiles({
+      'README.md': README_WITH_INSTALL,
+      'docs/other.md': 'plain usage notes without headings',
+    });
     respondByPrompt({ answer: () => CITED_ANSWER });
     const events: ChatToolEventInput[] = [];
 
-    const result = await runToolLoopRepositoryChatTurn(turnInput('How do I install this project?', {
-      onToolEvent: (event) => events.push(event),
-    }));
+    const result = await runToolLoopRepositoryChatTurn(
+      turnInput('How do I install this project?', {
+        onToolEvent: (event) => events.push(event),
+      }),
+    );
 
     expect(mocks.generateWithTools).not.toHaveBeenCalled();
     expect(mocks.generateChatText).toHaveBeenCalledTimes(1);
     expect(result.evidences).toHaveLength(1);
     expect(result.evidences[0]).toMatchObject({ path: 'README.md', lineStart: 3, lineEnd: 5 });
-    expect(turnMetricsEvent(events)).toMatchObject({ fastPath: true, endReason: 'fast_path', llmCalls: 1, rounds: 0 });
+    expect(turnMetricsEvent(events)).toMatchObject({
+      fastPath: true,
+      endReason: 'fast_path',
+      llmCalls: 1,
+      rounds: 0,
+    });
   });
 
   it('records an aborted turn_metrics event when the user stops the turn', async () => {
@@ -656,10 +949,14 @@ describe('runEvidenceDrivenRepositoryChatTurn fast path (§1.1)', () => {
     const controller = new AbortController();
     controller.abort();
 
-    await expect(runEvidenceDrivenRepositoryChatTurn(turnInput('How do I install this project?', {
-      signal: controller.signal,
-      onToolEvent: (event) => events.push(event),
-    }))).rejects.toThrow();
+    await expect(
+      runEvidenceDrivenRepositoryChatTurn(
+        turnInput('How do I install this project?', {
+          signal: controller.signal,
+          onToolEvent: (event) => events.push(event),
+        }),
+      ),
+    ).rejects.toThrow();
 
     expect(turnMetricsEvent(events)).toMatchObject({ fastPath: false, endReason: 'aborted' });
   });
@@ -667,7 +964,9 @@ describe('runEvidenceDrivenRepositoryChatTurn fast path (§1.1)', () => {
 
 describe('synthesizeVerifiedAnswer answer intent', () => {
   it('uses creative formatting when the question asks for an article even if retrieval intent is general', async () => {
-    const callModelWithRetry = vi.fn().mockResolvedValue(`An article about the project. \`${INSTALL_SECTION_REFERENCE}\``);
+    const callModelWithRetry = vi
+      .fn()
+      .mockResolvedValue(`An article about the project. \`${INSTALL_SECTION_REFERENCE}\``);
 
     await synthesizeVerifiedAnswer(
       {} as never,
@@ -684,9 +983,11 @@ describe('synthesizeVerifiedAnswer answer intent', () => {
   });
 
   it('keeps a 70%-covered answer and drops the unverified tail', async () => {
-    const answer = Array.from({ length: 10 }, (_, index) => (
-      `Version ${index + 1} is documented.${index < 7 ? ` \`${INSTALL_SECTION_REFERENCE}\`` : ''}`
-    )).join('\n\n');
+    const answer = Array.from(
+      { length: 10 },
+      (_, index) =>
+        `Version ${index + 1} is documented.${index < 7 ? ` \`${INSTALL_SECTION_REFERENCE}\`` : ''}`,
+    ).join('\n\n');
     const callModelWithRetry = vi.fn().mockResolvedValue(answer);
 
     const content = await synthesizeVerifiedAnswer(
@@ -706,9 +1007,11 @@ describe('synthesizeVerifiedAnswer answer intent', () => {
   });
 
   it('drops the unverified tail from a 70%-covered creative answer', async () => {
-    const answer = Array.from({ length: 10 }, (_, index) => (
-      `Version ${index + 1} is documented.${index < 7 ? ` \`${INSTALL_SECTION_REFERENCE}\`` : ''}`
-    )).join('\n\n');
+    const answer = Array.from(
+      { length: 10 },
+      (_, index) =>
+        `Version ${index + 1} is documented.${index < 7 ? ` \`${INSTALL_SECTION_REFERENCE}\`` : ''}`,
+    ).join('\n\n');
     const callModelWithRetry = vi.fn().mockResolvedValue(answer);
 
     const content = await synthesizeVerifiedAnswer(
@@ -728,7 +1031,8 @@ describe('synthesizeVerifiedAnswer answer intent', () => {
   it('repairs a demoted answer by adding the missing exact references', async () => {
     const demoted = `Version 1 is documented. \`${INSTALL_SECTION_REFERENCE}\`\n\nVersion 2 is documented.`;
     const repaired = `Version 1 is documented. \`${INSTALL_SECTION_REFERENCE}\`\n\nVersion 2 is documented. \`${INSTALL_SECTION_REFERENCE}\``;
-    const callModelWithRetry = vi.fn()
+    const callModelWithRetry = vi
+      .fn()
       .mockResolvedValueOnce(demoted)
       .mockResolvedValueOnce(JSON.stringify({ answer: repaired }));
 

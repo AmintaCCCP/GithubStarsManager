@@ -129,15 +129,28 @@ describe('profileStorage', () => {
         themePresetDark: 'linear',
         themeTokens: { radius: '8px' },
         language: 'en',
-        proxyConfig: { enabled: true, type: 'http', host: '127.0.0.1', port: 7890, username: 'alice', password: 'proxy-secret-password' },
+        proxyConfig: {
+          enabled: true,
+          type: 'http',
+          host: '127.0.0.1',
+          port: 7890,
+          username: 'alice',
+          password: 'proxy-secret-password',
+        },
         rpcDownloadConfig: { enabled: false, host: '', port: 6800, secret: 'aria2-rpc-secret' },
         repositoryCardFields: { stars: true },
         repositoryCardActions: { edit: true },
 
         // Forbidden / account-specific
-        webdavConfigs: [{ id: 'w1', url: 'https://dav.example.com', password: 'secret', path: '/stars' }],
+        webdavConfigs: [
+          { id: 'w1', url: 'https://dav.example.com', password: 'secret', path: '/stars' },
+        ],
         activeWebDAVConfig: 'w1',
-        vectorSearchConfig: { enabled: true, workerUrl: 'https://vec.example.com', authToken: 'tok' },
+        vectorSearchConfig: {
+          enabled: true,
+          workerUrl: 'https://vec.example.com',
+          authToken: 'tok',
+        },
         vectorSearchStatus: { vectorCount: 100 },
         mcpConfig: { enabled: true, token: 'mcp-secret' },
         githubToken: 'test-token-default-secret',
@@ -154,7 +167,12 @@ describe('profileStorage', () => {
 
       const copied = pickCopyableSettings(source);
       expect(Object.keys(copied).sort()).toEqual([...COPYABLE_SETTINGS_KEYS].sort());
-      expect(copied.proxyConfig).toEqual({ enabled: true, type: 'http', host: '127.0.0.1', port: 7890 });
+      expect(copied.proxyConfig).toEqual({
+        enabled: true,
+        type: 'http',
+        host: '127.0.0.1',
+        port: 7890,
+      });
       expect(copied.proxyConfig).not.toHaveProperty('username');
       expect(copied.proxyConfig).not.toHaveProperty('password');
       expect(copied.rpcDownloadConfig).toEqual({ enabled: false, host: '', port: 6800 });
@@ -238,9 +256,8 @@ describe('profileStorage', () => {
     });
 
     it('re-reads the registry inside the cross-tab lock before writing', async () => {
-      const requestLock = vi.fn(
-        (_name: string, callback: () => void | Promise<void>) =>
-          Promise.resolve(callback()),
+      const requestLock = vi.fn((_name: string, callback: () => void | Promise<void>) =>
+        Promise.resolve(callback()),
       );
       Object.defineProperty(navigator, 'locks', {
         configurable: true,
@@ -325,11 +342,15 @@ describe('profileStorage', () => {
       expect(storedRaw).toContain('https://vec.alice.workers.dev');
 
       // Same profile does not conflict with itself
-      expect(findConflictingWebdavProfile('https://dav.example.com/root', '/gsm', 'default')).toBeNull();
+      expect(
+        findConflictingWebdavProfile('https://dav.example.com/root', '/gsm', 'default'),
+      ).toBeNull();
       expect(findConflictingVectorProfile('https://vec.alice.workers.dev', 'default')).toBeNull();
 
       // Another profile conflicts on identical normalized target
-      expect(findConflictingWebdavProfile('HTTPS://DAV.EXAMPLE.COM/root/', '/gsm/', 'p_222')).toEqual({
+      expect(
+        findConflictingWebdavProfile('HTTPS://DAV.EXAMPLE.COM/root/', '/gsm/', 'p_222'),
+      ).toEqual({
         id: 'default',
         login: 'alice',
       });
@@ -339,7 +360,9 @@ describe('profileStorage', () => {
       });
 
       // Separate subdirectory or separate worker URL has no conflict
-      expect(findConflictingWebdavProfile('https://dav.example.com/root', '/gsm/account_bob/', 'p_222')).toBeNull();
+      expect(
+        findConflictingWebdavProfile('https://dav.example.com/root', '/gsm/account_bob/', 'p_222'),
+      ).toBeNull();
       expect(findConflictingVectorProfile('https://vec.bob.workers.dev', 'p_222')).toBeNull();
     });
   });
@@ -400,12 +423,16 @@ describe('profileStorage', () => {
       // Global & registry keys untouched
       expect(readProfiles()).toHaveLength(2);
       expect(localStorage.getItem(ACTIVE_PROFILE_KEY)).toBe('default');
-      expect(localStorage.getItem('github-stars-manager-backend-url')).toBe('https://backend.example.com/api');
+      expect(localStorage.getItem('github-stars-manager-backend-url')).toBe(
+        'https://backend.example.com/api',
+      );
 
       // Second profile keys completely intact
       expect(localStorage.getItem('github-stars-manager__p_222#meta')).toBe('{"format":1}');
       expect(localStorage.getItem('github-stars-manager__p_222#shard:core')).toBe('{"state":{}}');
-      expect(localStorage.getItem('github-stars-manager-auth__p_222')).toBe('{"user":{"login":"bob"}}');
+      expect(localStorage.getItem('github-stars-manager-auth__p_222')).toBe(
+        '{"user":{"login":"bob"}}',
+      );
       expect(localStorage.getItem('github-stars-search-history__p_222')).toBe('["vue"]');
       expect(sessionStorage.getItem('github-stars-manager-backend-secret__p_222')).toBe('sec-bob');
     });

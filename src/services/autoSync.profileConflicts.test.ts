@@ -82,12 +82,36 @@ describe('syncFromBackend profile conflict isolation', () => {
   it('drops a pulled WebDAV config that targets another profile', async () => {
     useAppStore.setState({
       webdavConfigs: [
-        { id: 'w_local', name: 'local', url: 'https://dav.example.com', path: '/mine', username: '', password: LOCAL_WEBDAV_PASSWORD, isActive: false },
+        {
+          id: 'w_local',
+          name: 'local',
+          url: 'https://dav.example.com',
+          path: '/mine',
+          username: '',
+          password: LOCAL_WEBDAV_PASSWORD,
+          isActive: false,
+        },
       ],
     });
     vi.mocked(backend.fetchWebDAVConfigs).mockResolvedValue([
-      { id: 'w_remote', name: 'remote', url: 'https://dav.example.com', path: '/root/gsm', username: '', password: REMOTE_WEBDAV_PASSWORD, isActive: false },
-      { id: 'w_ok', name: 'ok', url: 'https://dav.example.com', path: '/own', username: '', password: '', isActive: false },
+      {
+        id: 'w_remote',
+        name: 'remote',
+        url: 'https://dav.example.com',
+        path: '/root/gsm',
+        username: '',
+        password: REMOTE_WEBDAV_PASSWORD,
+        isActive: false,
+      },
+      {
+        id: 'w_ok',
+        name: 'ok',
+        url: 'https://dav.example.com',
+        path: '/own',
+        username: '',
+        password: '',
+        isActive: false,
+      },
     ]);
 
     await syncFromBackend();
@@ -99,11 +123,27 @@ describe('syncFromBackend profile conflict isolation', () => {
   it('keeps the local config for the same id instead of the conflicting pulled one', async () => {
     useAppStore.setState({
       webdavConfigs: [
-        { id: 'w_remote', name: 'local', url: 'https://dav.example.com', path: '/mine', username: '', password: LOCAL_WEBDAV_PASSWORD, isActive: false },
+        {
+          id: 'w_remote',
+          name: 'local',
+          url: 'https://dav.example.com',
+          path: '/mine',
+          username: '',
+          password: LOCAL_WEBDAV_PASSWORD,
+          isActive: false,
+        },
       ],
     });
     vi.mocked(backend.fetchWebDAVConfigs).mockResolvedValue([
-      { id: 'w_remote', name: 'remote', url: 'https://dav.example.com', path: '/root/gsm', username: '', password: REMOTE_WEBDAV_PASSWORD, isActive: false },
+      {
+        id: 'w_remote',
+        name: 'remote',
+        url: 'https://dav.example.com',
+        path: '/root/gsm',
+        username: '',
+        password: REMOTE_WEBDAV_PASSWORD,
+        isActive: false,
+      },
     ]);
 
     await syncFromBackend();
@@ -116,7 +156,15 @@ describe('syncFromBackend profile conflict isolation', () => {
   it('clears an active WebDAV selection that points at a dropped config', async () => {
     useAppStore.setState({ webdavConfigs: [] });
     vi.mocked(backend.fetchWebDAVConfigs).mockResolvedValue([
-      { id: 'w_remote', name: 'remote', url: 'https://dav.example.com', path: '/root/gsm', username: '', password: REMOTE_WEBDAV_PASSWORD, isActive: false },
+      {
+        id: 'w_remote',
+        name: 'remote',
+        url: 'https://dav.example.com',
+        path: '/root/gsm',
+        username: '',
+        password: REMOTE_WEBDAV_PASSWORD,
+        isActive: false,
+      },
     ]);
     vi.mocked(backend.fetchSettings).mockResolvedValue({ activeWebDAVConfig: 'w_remote' });
 
@@ -132,7 +180,14 @@ describe('syncFromBackend profile conflict isolation', () => {
     vi.mocked(backend.fetchEmbeddingConfigs).mockRejectedValue(new Error('embedding read failed'));
     useAppStore.setState({
       aiConfigs: [
-        { id: 'ai_local', name: 'local', baseUrl: 'https://api.example.com', apiKey: LOCAL_TOKEN, model: 'm', isActive: true },
+        {
+          id: 'ai_local',
+          name: 'local',
+          baseUrl: 'https://api.example.com',
+          apiKey: LOCAL_TOKEN,
+          model: 'm',
+          isActive: true,
+        },
       ],
     });
 
@@ -185,7 +240,10 @@ describe('syncFromBackend profile conflict isolation', () => {
     expect(config.authToken).toBe(localToken);
     await vi.waitFor(() => {
       expect(backend.syncVectorSearchConfig).toHaveBeenCalledWith(
-        expect.objectContaining({ workerUrl: 'https://vec.new.workers.dev', authToken: localToken }),
+        expect.objectContaining({
+          workerUrl: 'https://vec.new.workers.dev',
+          authToken: localToken,
+        }),
       );
     });
   });

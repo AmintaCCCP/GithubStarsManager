@@ -15,9 +15,7 @@ import {
 
 // Minimal mock: only the `.embed` method is used by embedWithFallback.
 // Signature mirrors EmbeddingClient.embed; helpers only pass the args they use.
-const makeClient = (
-  embedImpl: (texts: string[]) => Promise<number[][]>,
-) => {
+const makeClient = (embedImpl: (texts: string[]) => Promise<number[][]>) => {
   const embed = vi.fn(embedImpl);
   return { embed } as Parameters<typeof embedWithFallback>[1] & { embed: typeof embed };
 };
@@ -47,27 +45,32 @@ const makeRepository = (id: number, overrides: Partial<Repository> = {}): Reposi
   ...overrides,
 });
 
-const makeIndexClient = () => ({
-  embed: vi.fn(async (texts: string[]) => texts.map((_, i) => vec(i))),
-}) as unknown as Parameters<typeof indexAllRepos>[1];
+const makeIndexClient = () =>
+  ({
+    embed: vi.fn(async (texts: string[]) => texts.map((_, i) => vec(i))),
+  }) as unknown as Parameters<typeof indexAllRepos>[1];
 
-const makeVectorService = () => ({
-  upsert: vi.fn(async (vectors: Array<{ id: string }>) => ({ upserted: vectors.length })),
-}) as unknown as Parameters<typeof indexAllRepos>[2];
+const makeVectorService = () =>
+  ({
+    upsert: vi.fn(async (vectors: Array<{ id: string }>) => ({ upserted: vectors.length })),
+  }) as unknown as Parameters<typeof indexAllRepos>[2];
 
 // 硅基流动真实的长度超限 payload（code 20015）
 const LENGTH_ERROR = () =>
-  new Error('Embedding API error 400: {"code":20015,"message":"The parameter is invalid.","data":null}');
+  new Error(
+    'Embedding API error 400: {"code":20015,"message":"The parameter is invalid.","data":null}',
+  );
 
 describe('needsReindex', () => {
   // 共享：未索引 / 内容更新 / license 变化 / 格式升级——权威谓词，UI 与 indexAllRepos 共用。
-  const indexed = (overrides: Partial<Repository> = {}): Repository => makeRepository(1, {
-    vector_indexed_at: '2026-01-10T00:00:00.000Z',
-    vector_indexed_license: 'MIT',
-    license: 'MIT',
-    analyzed_at: '2026-01-04T00:00:00.000Z',
-    ...overrides,
-  });
+  const indexed = (overrides: Partial<Repository> = {}): Repository =>
+    makeRepository(1, {
+      vector_indexed_at: '2026-01-10T00:00:00.000Z',
+      vector_indexed_license: 'MIT',
+      license: 'MIT',
+      analyzed_at: '2026-01-04T00:00:00.000Z',
+      ...overrides,
+    });
 
   it('needs reindex when a repo was never indexed', () => {
     expect(needsReindex({ ...indexed(), vector_indexed_at: undefined }, false)).toBe(true);
@@ -91,14 +94,12 @@ describe('needsReindex', () => {
 
   it('treats null vs NOASSERTION sentinel as equal (no reindex)', () => {
     // Both normalize to NO_LICENSE_SENTINEL, so null fingerprint ↔ no-assertion license is a match.
-    expect(needsReindex(
-      indexed({ vector_indexed_license: null, license: null }),
+    expect(needsReindex(indexed({ vector_indexed_license: null, license: null }), false)).toBe(
       false,
-    )).toBe(false);
-    expect(needsReindex(
-      indexed({ vector_indexed_license: null, license: 'NOASSERTION' }),
-      false,
-    )).toBe(false);
+    );
+    expect(
+      needsReindex(indexed({ vector_indexed_license: null, license: 'NOASSERTION' }), false),
+    ).toBe(false);
   });
 });
 
@@ -158,15 +159,22 @@ describe('sanitizeEmbeddingText', () => {
   });
 
   it('leaves normal text unchanged', () => {
-    expect(sanitizeEmbeddingText('Repository: owner/repo\nREADME:\nhello'))
-      .toBe('Repository: owner/repo\nREADME:\nhello');
+    expect(sanitizeEmbeddingText('Repository: owner/repo\nREADME:\nhello')).toBe(
+      'Repository: owner/repo\nREADME:\nhello',
+    );
   });
 });
 
 describe('looksLikeSplitRetryError', () => {
   it('matches invalid_json bodies (EN + ZH gateway messages)', () => {
-    expect(looksLikeSplitRetryError(new Error('Embedding API error 400: {"code":"invalid_json"}'))).toBe(true);
-    expect(looksLikeSplitRetryError(new Error('Embedding API error 400: {"message":"请求体不是有效的 JSON"}'))).toBe(true);
+    expect(
+      looksLikeSplitRetryError(new Error('Embedding API error 400: {"code":"invalid_json"}')),
+    ).toBe(true);
+    expect(
+      looksLikeSplitRetryError(
+        new Error('Embedding API error 400: {"message":"请求体不是有效的 JSON"}'),
+      ),
+    ).toBe(true);
   });
 
   it('does not match unrelated 400s', () => {
@@ -213,9 +221,21 @@ const incrementalFilteringRepos = () => [
 describe('indexAllRepos incremental filtering', () => {
   // formatVersion / expected：当前版本只索引新增/更新；旧版本或缺省（#234 回归路径）触发全量重建
   it.each([
-    { formatVersion: EMBEDDING_FORMAT_VERSION, expected: [2, 3], expectation: 'current format version skips indexed unchanged repos' },
-    { formatVersion: EMBEDDING_FORMAT_VERSION - 1, expected: [1, 2, 3], expectation: 'old format version reindexes all indexable repos' },
-    { formatVersion: undefined, expected: [1, 2, 3], expectation: 'missing format version is treated as legacy and reindexes all indexable repos' },
+    {
+      formatVersion: EMBEDDING_FORMAT_VERSION,
+      expected: [2, 3],
+      expectation: 'current format version skips indexed unchanged repos',
+    },
+    {
+      formatVersion: EMBEDDING_FORMAT_VERSION - 1,
+      expected: [1, 2, 3],
+      expectation: 'old format version reindexes all indexable repos',
+    },
+    {
+      formatVersion: undefined,
+      expected: [1, 2, 3],
+      expectation: 'missing format version is treated as legacy and reindexes all indexable repos',
+    },
   ])('$expectation', async ({ formatVersion, expected }) => {
     const client = makeIndexClient();
     const vectorService = makeVectorService();
@@ -340,7 +360,9 @@ describe('indexAllRepos duplicate id handling', () => {
     });
 
     expect(vectorService.upsert).toHaveBeenCalledTimes(1);
-    const uploaded = (vectorService.upsert as ReturnType<typeof vi.fn>).mock.calls[0][0] as Array<{ metadata: { description: string } }>;
+    const uploaded = (vectorService.upsert as ReturnType<typeof vi.fn>).mock.calls[0][0] as Array<{
+      metadata: { description: string };
+    }>;
     expect(uploaded).toHaveLength(1);
     expect(uploaded[0].metadata.description).toBe('first');
     const embeddedText = embed.mock.calls.flatMap(([texts]) => texts).join('\n');
@@ -395,7 +417,12 @@ describe('embedWithFallback', () => {
       }
       return [vec(t.length)];
     });
-    const result = await embedWithFallback(['short', 'x'.repeat(500), 'ok'], client, undefined, 6000);
+    const result = await embedWithFallback(
+      ['short', 'x'.repeat(500), 'ok'],
+      client,
+      undefined,
+      6000,
+    );
     // First item succeeds, second oversized fails (null), third succeeds
     expect(result[0]).not.toBeNull();
     expect(result[1]).toBeNull();
@@ -432,9 +459,9 @@ describe('embedWithFallback', () => {
     const call1 = client.embed.mock.calls[1][0] as string[];
     const call2 = client.embed.mock.calls[2][0] as string[];
     const call3 = client.embed.mock.calls[3][0] as string[];
-    expect(call1[0].length).toBe(8000);  // original
-    expect(call2[0].length).toBe(4000);  // firstLimit = min(6000, 8000/2) = 4000
-    expect(call3[0].length).toBe(2000);  // secondLimit = max(256, 4000/2) = 2000
+    expect(call1[0].length).toBe(8000); // original
+    expect(call2[0].length).toBe(4000); // firstLimit = min(6000, 8000/2) = 4000
+    expect(call3[0].length).toBe(2000); // secondLimit = max(256, 4000/2) = 2000
   });
 
   it('rethrows non-length errors', async () => {
@@ -448,7 +475,9 @@ describe('embedWithFallback', () => {
     const controller = new AbortController();
     controller.abort();
     const client = makeClient(async () => [vec(1)]);
-    await expect(embedWithFallback(['a'], client, controller.signal, 6000)).rejects.toThrow('Aborted');
+    await expect(embedWithFallback(['a'], client, controller.signal, 6000)).rejects.toThrow(
+      'Aborted',
+    );
   });
 
   it('rethrows rate-limit errors instead of splitting or swallowing them', async () => {
@@ -488,7 +517,8 @@ describe('EmbeddingClient 429 backoff', () => {
 
   it('waits for Retry-After and retries the request', async () => {
     vi.useFakeTimers();
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce({
         ok: false,
         status: 429,
@@ -540,7 +570,9 @@ describe('indexAllRepos rate-limit circuit breaker', () => {
 
 describe('indexAllRepos streaming per-batch README fetches', () => {
   it('embeds and upserts batch 1 immediately after batch 1 READMEs finish, before fetching batch 2 (regression guard against whole-collection pre-fetch)', async () => {
-    const repos = Array.from({ length: 6 }, (_, i) => makeRepository(i + 1, { vector_indexed_at: undefined }));
+    const repos = Array.from({ length: 6 }, (_, i) =>
+      makeRepository(i + 1, { vector_indexed_at: undefined }),
+    );
     const events: string[] = [];
 
     const readmeBatchFetcher = vi.fn(async (fullNames: string[]) => {
@@ -590,7 +622,9 @@ describe('indexAllRepos streaming per-batch README fetches', () => {
   });
 
   it('falls back to readmeFetcher when readmeBatchFetcher fails and produces identical buildEmbeddingText inputs', async () => {
-    const repos = Array.from({ length: 3 }, (_, i) => makeRepository(i + 1, { vector_indexed_at: undefined }));
+    const repos = Array.from({ length: 3 }, (_, i) =>
+      makeRepository(i + 1, { vector_indexed_at: undefined }),
+    );
     const readmeByFullName = new Map(repos.map((r) => [r.full_name, `# Doc for ${r.full_name}`]));
 
     const batchEmbed = vi.fn(async (texts: string[]) => texts.map((_, i) => vec(i)));
@@ -606,7 +640,9 @@ describe('indexAllRepos streaming per-batch README fetches', () => {
     );
 
     const fallbackEmbed = vi.fn(async (texts: string[]) => texts.map((_, i) => vec(i)));
-    const readmeFetcher = vi.fn(async (owner: string, repo: string) => readmeByFullName.get(`${owner}/${repo}`) ?? '');
+    const readmeFetcher = vi.fn(
+      async (owner: string, repo: string) => readmeByFullName.get(`${owner}/${repo}`) ?? '',
+    );
     await indexAllRepos(
       repos,
       { embed: fallbackEmbed } as unknown as Parameters<typeof indexAllRepos>[1],
@@ -626,7 +662,9 @@ describe('indexAllRepos streaming per-batch README fetches', () => {
   });
 
   it('stops further README fetches and embedding batches immediately on abort while preserving onRepoIndexed stamps for completed batches', async () => {
-    const repos = Array.from({ length: 6 }, (_, i) => makeRepository(i + 1, { vector_indexed_at: undefined }));
+    const repos = Array.from({ length: 6 }, (_, i) =>
+      makeRepository(i + 1, { vector_indexed_at: undefined }),
+    );
     const controller = new AbortController();
     const indexedIds: number[] = [];
 
@@ -663,13 +701,17 @@ describe('indexAllRepos streaming per-batch README fetches', () => {
   });
 
   it('serializes README fetches and prevents phase regression back to readme when embedConcurrency > 1', async () => {
-    const repos = Array.from({ length: 4 }, (_, i) => makeRepository(i + 1, { vector_indexed_at: undefined }));
+    const repos = Array.from({ length: 4 }, (_, i) =>
+      makeRepository(i + 1, { vector_indexed_at: undefined }),
+    );
     let activeReadmeFetches = 0;
     let maxConcurrentReadmeFetches = 0;
     let activeEmbeds = 0;
     let maxConcurrentEmbeds = 0;
     let resolveBatch2Readme!: () => void;
-    const batch2ReadmeGate = new Promise<void>((resolve) => { resolveBatch2Readme = resolve; });
+    const batch2ReadmeGate = new Promise<void>((resolve) => {
+      resolveBatch2Readme = resolve;
+    });
 
     const readmeBatchFetcher = vi.fn(async (fullNames: string[]) => {
       activeReadmeFetches += 1;

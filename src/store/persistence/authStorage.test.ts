@@ -1,8 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  readSessionBackendSecret,
-  writeSessionBackendSecret,
-} from './authStorage';
+import { readSessionBackendSecret, writeSessionBackendSecret } from './authStorage';
 
 const BACKEND_SECRET_SESSION_KEY = 'github-stars-manager-backend-secret';
 

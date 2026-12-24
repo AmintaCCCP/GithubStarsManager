@@ -26,9 +26,8 @@ const NO_STORE_HEADERS = { 'Cache-Control': 'no-store, no-cache, must-revalidate
 router.post('/api/sync/auth', (_req, res) => {
   try {
     const db = getDb();
-    const tokenRow = db
-      .prepare('SELECT value FROM settings WHERE key = ?')
-      .get('github_token') as { value: string } | undefined;
+    const tokenRow = db.prepare('SELECT value FROM settings WHERE key = ?').get('github_token') as
+      { value: string } | undefined;
 
     if (!tokenRow?.value) {
       res.set(NO_STORE_HEADERS).json({ github_token: null });

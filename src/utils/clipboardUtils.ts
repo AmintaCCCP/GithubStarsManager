@@ -2,10 +2,6 @@ import { makeT } from '../i18n/useT';
 import { getCurrentAppLanguage } from '../i18n';
 import type { AppLanguage } from '../i18n/languages';
 
-
-
-
-
 /**
  * 剪贴板工具函数
  * 提供兼容性检查和降级方案
@@ -36,7 +32,7 @@ export const checkClipboardSupport = (): ClipboardSupport => {
  */
 export const getClipboardErrorMessage = (
   operation: 'read' | 'write',
-  language: AppLanguage = getCurrentAppLanguage()
+  language: AppLanguage = getCurrentAppLanguage(),
 ): string => {
   const t = makeT(language, 'app');
   const support = checkClipboardSupport();
@@ -60,7 +56,9 @@ export const getClipboardErrorMessage = (
  * 安全的剪贴板写入函数
  * 带有兼容性检查和降级方案
  */
-export const safeWriteText = async (text: string): Promise<{ success: boolean; error?: string }> => {
+export const safeWriteText = async (
+  text: string,
+): Promise<{ success: boolean; error?: string }> => {
   const support = checkClipboardSupport();
 
   if (!support.writeText) {
@@ -101,4 +99,3 @@ export const safeWriteText = async (text: string): Promise<{ success: boolean; e
     };
   }
 };
-

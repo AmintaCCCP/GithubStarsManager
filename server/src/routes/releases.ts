@@ -91,7 +91,10 @@ router.put('/api/releases', (req, res) => {
 
     for (const release of releases) {
       if (!release.id || typeof release.id !== 'number' || release.id <= 0) {
-        res.status(400).json({ error: 'Each release must have a valid positive integer id', code: 'RELEASE_ID_REQUIRED' });
+        res.status(400).json({
+          error: 'Each release must have a valid positive integer id',
+          code: 'RELEASE_ID_REQUIRED',
+        });
         return;
       }
     }
@@ -100,7 +103,7 @@ router.put('/api/releases', (req, res) => {
       upsertReleases(db, releases, {
         allowStringifiedAssets: false,
         repoFieldPrecedence: 'nestedFirst',
-      })
+      }),
     );
 
     const count = upsert();
@@ -124,9 +127,14 @@ router.patch('/api/releases/:id', (req, res) => {
     }
 
     const nextIsRead = is_read ? 1 : 0;
-    db.prepare('UPDATE releases SET is_read = ? WHERE id = ? AND is_read IS NOT ?').run(nextIsRead, id, nextIsRead);
+    db.prepare('UPDATE releases SET is_read = ? WHERE id = ? AND is_read IS NOT ?').run(
+      nextIsRead,
+      id,
+      nextIsRead,
+    );
 
-    const row = db.prepare('SELECT * FROM releases WHERE id = ?').get(id) as Record<string, unknown> | undefined;
+    const row = db.prepare('SELECT * FROM releases WHERE id = ?').get(id) as
+      Record<string, unknown> | undefined;
     if (!row) {
       res.status(404).json({ error: 'Release not found', code: 'RELEASE_NOT_FOUND' });
       return;
@@ -150,16 +158,25 @@ router.post('/api/releases/batch-read', (req, res) => {
     const normalizedUpdates = new Map<number, boolean>();
     for (const item of updates) {
       if (!item || typeof item !== 'object' || Array.isArray(item)) {
-        res.status(400).json({ error: 'Each update must be an object with id and is_read', code: 'INVALID_RELEASE_UPDATE' });
+        res.status(400).json({
+          error: 'Each update must be an object with id and is_read',
+          code: 'INVALID_RELEASE_UPDATE',
+        });
         return;
       }
       const { id, is_read } = item as { id?: unknown; is_read?: unknown };
       if (typeof id !== 'number' || !Number.isInteger(id) || !Number.isSafeInteger(id) || id <= 0) {
-        res.status(400).json({ error: 'Each update must have a valid positive integer id', code: 'INVALID_RELEASE_ID' });
+        res.status(400).json({
+          error: 'Each update must have a valid positive integer id',
+          code: 'INVALID_RELEASE_ID',
+        });
         return;
       }
       if (typeof is_read !== 'boolean') {
-        res.status(400).json({ error: 'Each update must have a boolean is_read field', code: 'INVALID_IS_READ' });
+        res.status(400).json({
+          error: 'Each update must have a boolean is_read field',
+          code: 'INVALID_IS_READ',
+        });
         return;
       }
       normalizedUpdates.set(id, is_read);
@@ -171,7 +188,9 @@ router.post('/api/releases/batch-read', (req, res) => {
     }
 
     const db = getDb();
-    const updateStmt = db.prepare('UPDATE releases SET is_read = ? WHERE id = ? AND is_read IS NOT ?');
+    const updateStmt = db.prepare(
+      'UPDATE releases SET is_read = ? WHERE id = ? AND is_read IS NOT ?',
+    );
     const existsStmt = db.prepare('SELECT 1 FROM releases WHERE id = ?');
 
     const applyBatch = db.transaction(() => {
@@ -193,7 +212,9 @@ router.post('/api/releases/batch-read', (req, res) => {
     res.json(result);
   } catch (err) {
     console.error('POST /api/releases/batch-read error:', err);
-    res.status(500).json({ error: 'Failed to batch update releases', code: 'BATCH_UPDATE_RELEASES_FAILED' });
+    res
+      .status(500)
+      .json({ error: 'Failed to batch update releases', code: 'BATCH_UPDATE_RELEASES_FAILED' });
   }
 });
 

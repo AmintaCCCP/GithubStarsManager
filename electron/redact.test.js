@@ -8,7 +8,10 @@ const path = require('node:path');
 const redact = require('./redact');
 
 const VECTORS = JSON.parse(
-  fs.readFileSync(path.join(__dirname, '..', 'tests', 'fixtures', 'sanitization-vectors.json'), 'utf8'),
+  fs.readFileSync(
+    path.join(__dirname, '..', 'tests', 'fixtures', 'sanitization-vectors.json'),
+    'utf8',
+  ),
 );
 
 describe('redact shared sanitization vectors', () => {
@@ -35,7 +38,11 @@ describe('redact shared sanitization vectors', () => {
 describe('redact main-process extras', () => {
   it('dropped header values never enter the journal', () => {
     const out = redact.sanitizeForLog({
-      headers: { Cookie: 'auth_token=super-secret; ct0=also-secret', 'Set-Cookie': 'sid=xyz', Accept: 'application/json' },
+      headers: {
+        Cookie: 'auth_token=super-secret; ct0=also-secret',
+        'Set-Cookie': 'sid=xyz',
+        Accept: 'application/json',
+      },
     });
     assert.equal(out.headers.Cookie, '***');
     assert.equal(out.headers['Set-Cookie'], '***');

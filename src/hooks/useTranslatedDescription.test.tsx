@@ -23,7 +23,8 @@ interface StoreState {
 let storeState: StoreState;
 const mockUseAppStore = vi.mocked(mocks.useAppStore);
 mockUseAppStore.mockImplementation((selector?: (state: StoreState) => unknown) =>
-  selector ? selector(storeState) : storeState);
+  selector ? selector(storeState) : storeState,
+);
 
 const setStore = (patch?: Partial<StoreState>) => {
   storeState = { autoTranslateRepoDescription: false, language: 'zh', ...patch };
@@ -71,7 +72,10 @@ describe('useTranslatedDescription', () => {
 
   it('translates a description that differs from the interface language', async () => {
     setStore({ autoTranslateRepoDescription: true });
-    mocks.translateText.mockResolvedValue({ translatedText: '一个快速的构建工具', detectedLanguage: 'en' });
+    mocks.translateText.mockResolvedValue({
+      translatedText: '一个快速的构建工具',
+      detectedLanguage: 'en',
+    });
 
     const { result } = renderHook(() => useTranslatedDescription('A fast build tool'));
     // 翻译完成前先显示原文（undefined = 回退原文）。
@@ -106,7 +110,10 @@ describe('useTranslatedDescription', () => {
 
   it('reuses the cached translation for repeated texts without new requests', async () => {
     setStore({ autoTranslateRepoDescription: true });
-    mocks.translateText.mockResolvedValue({ translatedText: '一个快速的构建工具', detectedLanguage: 'en' });
+    mocks.translateText.mockResolvedValue({
+      translatedText: '一个快速的构建工具',
+      detectedLanguage: 'en',
+    });
 
     const first = renderHook(() => useTranslatedDescription('A cached build tool'));
     await flushTranslation();
@@ -119,7 +126,10 @@ describe('useTranslatedDescription', () => {
 
   it('falls back to the original text immediately after the toggle is switched off', async () => {
     setStore({ autoTranslateRepoDescription: true });
-    mocks.translateText.mockResolvedValue({ translatedText: '一个快速的构建工具', detectedLanguage: 'en' });
+    mocks.translateText.mockResolvedValue({
+      translatedText: '一个快速的构建工具',
+      detectedLanguage: 'en',
+    });
 
     const { result, rerender } = renderHook(({ text }) => useTranslatedDescription(text), {
       initialProps: { text: 'A toggled build tool' },
@@ -152,7 +162,7 @@ describe('useTranslatedDescription', () => {
     expect(mocks.translateText).toHaveBeenCalledTimes(2);
   });
 
-  it('does not flash the previous text\'s translation during the re-render commit', async () => {
+  it("does not flash the previous text's translation during the re-render commit", async () => {
     setStore({ autoTranslateRepoDescription: true });
     mocks.translateText.mockImplementation(async ({ text }: { text: string }) => ({
       translatedText: `译文:${text}`,
@@ -162,11 +172,14 @@ describe('useTranslatedDescription', () => {
     // 渲染期探针：记录每次 render 返回的值（act 冲刷 effect 前的那次渲染
     // 也在其中），从而能观测到「旧译文短暂显示给新 key」的缺陷。
     const seen: Array<string | undefined> = [];
-    const { result, rerender } = renderHook(({ text }) => {
-      const value = useTranslatedDescription(text);
-      seen.push(value);
-      return value;
-    }, { initialProps: { text: 'First repository description' } });
+    const { result, rerender } = renderHook(
+      ({ text }) => {
+        const value = useTranslatedDescription(text);
+        seen.push(value);
+        return value;
+      },
+      { initialProps: { text: 'First repository description' } },
+    );
     await flushTranslation();
     expect(result.current).toBe('译文:First repository description');
 
@@ -180,11 +193,16 @@ describe('useTranslatedDescription', () => {
 
   it('deduplicates concurrent mounts of the same text into a single request', async () => {
     setStore({ autoTranslateRepoDescription: true });
-    let resolveTranslation: (r: { translatedText: string; detectedLanguage: string }) => void = () => {};
+    let resolveTranslation: (r: {
+      translatedText: string;
+      detectedLanguage: string;
+    }) => void = () => {};
     mocks.translateText.mockImplementation(
-      () => new Promise((resolve) => {
-        resolveTranslation = resolve;
-      }));
+      () =>
+        new Promise((resolve) => {
+          resolveTranslation = resolve;
+        }),
+    );
 
     const first = renderHook(() => useTranslatedDescription('Duplicated description text'));
     const second = renderHook(() => useTranslatedDescription('Duplicated description text'));
@@ -201,14 +219,19 @@ describe('useTranslatedDescription', () => {
   it('keeps translating new texts after a full queue wave (no concurrency-slot leak)', async () => {
     setStore({ autoTranslateRepoDescription: true });
     const resolvers: Array<() => void> = [];
-    mocks.translateText.mockImplementation((options: { text: string }) =>
-      new Promise<{ translatedText: string; detectedLanguage: string }>((resolve) => {
-        resolvers.push(() => resolve({ translatedText: `译文:${options.text}`, detectedLanguage: 'en' }));
-      }));
+    mocks.translateText.mockImplementation(
+      (options: { text: string }) =>
+        new Promise<{ translatedText: string; detectedLanguage: string }>((resolve) => {
+          resolvers.push(() =>
+            resolve({ translatedText: `译文:${options.text}`, detectedLanguage: 'en' }),
+          );
+        }),
+    );
 
     const total = MAX_CONCURRENT_TRANSLATIONS * 2;
     const hooks = Array.from({ length: total }, (_, i) =>
-      renderHook(() => useTranslatedDescription(`Batch description number ${i}`)));
+      renderHook(() => useTranslatedDescription(`Batch description number ${i}`)),
+    );
 
     await drain();
     expect(mocks.translateText).toHaveBeenCalledTimes(MAX_CONCURRENT_TRANSLATIONS);

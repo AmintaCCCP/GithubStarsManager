@@ -1,18 +1,42 @@
 import { i18n } from '../i18n';
-import { useT } from "../i18n/useT";
+import { useT } from '../i18n/useT';
 import type { AppLanguage } from '../i18n/languages';
 import { Button } from './ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import React, { useEffect, useState, useCallback, useRef, useMemo } from 'react';
-import { X, LoaderCircle, CircleAlert, FileText, ExternalLink, List, Type, ArrowUp, Languages, Eye, Star, Bot, PenLine, PackageOpen, MessageSquareText } from 'lucide-react';
-import BilingualMarkdownRenderer, { DisplayMode, BilingualMarkdownRendererHandle, TranslationStatus } from './BilingualMarkdownRenderer';
+import {
+  X,
+  LoaderCircle,
+  CircleAlert,
+  FileText,
+  ExternalLink,
+  List,
+  Type,
+  ArrowUp,
+  Languages,
+  Eye,
+  Star,
+  Bot,
+  PenLine,
+  PackageOpen,
+  MessageSquareText,
+} from 'lucide-react';
+import BilingualMarkdownRenderer, {
+  DisplayMode,
+  BilingualMarkdownRendererHandle,
+  TranslationStatus,
+} from './BilingualMarkdownRenderer';
 import { stripMarkdownFormatting } from '../utils/markdownUtils';
 import { Repository } from '../types';
 import { useAppStore } from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { useReadmeFetch, pickReadmeCandidate } from '../hooks/useReadmeFetch';
 import { useKeepAliveViewActive } from '../hooks/useKeepAliveViewActive';
-import { buildReadmeVariants, DEFAULT_README_VARIANT, type ReadmeVariant } from '../utils/readmeVariants';
+import {
+  buildReadmeVariants,
+  DEFAULT_README_VARIANT,
+  type ReadmeVariant,
+} from '../utils/readmeVariants';
 import { isAbortError } from '../utils/abortUtils';
 import { toUserFacingError } from '../utils/userFacingError';
 import type { AIConfigStatus } from '../utils/configGuards';
@@ -77,10 +101,12 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
   workspaceActions,
 }) => {
   const repoT = useT('repositories');
-  const { language, setReadmeModalOpen } = useAppStore(useShallow((state) => ({
-    language: state.language,
-    setReadmeModalOpen: state.setReadmeModalOpen,
-  })));
+  const { language, setReadmeModalOpen } = useAppStore(
+    useShallow((state) => ({
+      language: state.language,
+      setReadmeModalOpen: state.setReadmeModalOpen,
+    })),
+  );
   const isViewActive = useKeepAliveViewActive();
   const [readmeContent, setReadmeContent] = useState<string>('');
   const [loading, setLoading] = useState(false);
@@ -96,7 +122,9 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
   const [errorExpanded, setErrorExpanded] = useState(false);
   const [tocWidth, setTocWidth] = useState(224);
   const [translatedHeadingMap, setTranslatedHeadingMap] = useState<Map<string, string>>(new Map());
-  const [readmeVariants, setReadmeVariants] = useState<ReadmeVariant[]>(() => [getDefaultReadmeVariant(language)]);
+  const [readmeVariants, setReadmeVariants] = useState<ReadmeVariant[]>(() => [
+    getDefaultReadmeVariant(language),
+  ]);
   const [selectedReadmeKey, setSelectedReadmeKey] = useState('default');
   const [variantsLoading, setVariantsLoading] = useState(false);
   const [readmeCache, setReadmeCache] = useState<Record<string, string>>({});
@@ -138,37 +166,42 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
     }
   }, [fontSizeIndex]);
 
-  const extractToc = useCallback((content: string): { items: TocItem[], idMap: Map<string, string> } => {
-    const items: TocItem[] = [];
-    const idMap = new Map<string, string>();
+  const extractToc = useCallback(
+    (content: string): { items: TocItem[]; idMap: Map<string, string> } => {
+      const items: TocItem[] = [];
+      const idMap = new Map<string, string>();
 
-    const codeBlockRegex = /```[\s\S]*?```|~~~[\s\S]*?~~~/g;
-    const cleanedContent = content.replace(codeBlockRegex, '');
-    const regex = new RegExp(`^(#{1,${TOC_MAX_LEVEL}})\\s+(.+)$`, 'gm');
-    let match;
-    let idCounter = 0;
-    const textCountMap = new Map<string, number>();
+      const codeBlockRegex = /```[\s\S]*?```|~~~[\s\S]*?~~~/g;
+      const cleanedContent = content.replace(codeBlockRegex, '');
+      const regex = new RegExp(`^(#{1,${TOC_MAX_LEVEL}})\\s+(.+)$`, 'gm');
+      let match;
+      let idCounter = 0;
+      const textCountMap = new Map<string, number>();
 
-    while ((match = regex.exec(cleanedContent)) !== null) {
-      const level = match[1].length;
-      const rawText = match[2].trim();
-      const displayText = stripMarkdownFormatting(rawText);
-      const id = `heading-${idCounter++}`;
-      const count = textCountMap.get(displayText) || 0;
-      const mapKey = count === 0 ? displayText : `${displayText}__${count}`;
-      textCountMap.set(displayText, count + 1);
-      items.push({ id, text: displayText, level });
-      idMap.set(mapKey, id);
-    }
+      while ((match = regex.exec(cleanedContent)) !== null) {
+        const level = match[1].length;
+        const rawText = match[2].trim();
+        const displayText = stripMarkdownFormatting(rawText);
+        const id = `heading-${idCounter++}`;
+        const count = textCountMap.get(displayText) || 0;
+        const mapKey = count === 0 ? displayText : `${displayText}__${count}`;
+        textCountMap.set(displayText, count + 1);
+        items.push({ id, text: displayText, level });
+        idMap.set(mapKey, id);
+      }
 
-    return { items, idMap };
-  }, []);
+      return { items, idMap };
+    },
+    [],
+  );
 
   const scrollToHeading = useCallback((id: string, fallbackText?: string) => {
     if (!contentRef.current) return;
     const container = contentRef.current;
 
-    const translationWrapper = container.querySelector(`[data-bi-heading-id="${CSS.escape(id)}"]`) as HTMLElement | null;
+    const translationWrapper = container.querySelector(
+      `[data-bi-heading-id="${CSS.escape(id)}"]`,
+    ) as HTMLElement | null;
     if (translationWrapper && translationWrapper.offsetParent !== null) {
       const elementRect = translationWrapper.getBoundingClientRect();
       const containerRect = container.getBoundingClientRect();
@@ -213,7 +246,7 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
       try {
         container.scrollTo({
           top: scrollTop,
-          behavior: 'smooth'
+          behavior: 'smooth',
         });
       } catch {
         container.scrollTop = scrollTop;
@@ -232,7 +265,8 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
       if (!contentRef.current) return;
       const container = contentRef.current;
       const { scrollTop, scrollHeight, clientHeight } = container;
-      const progress = scrollHeight <= clientHeight ? 0 : (scrollTop / (scrollHeight - clientHeight)) * 100;
+      const progress =
+        scrollHeight <= clientHeight ? 0 : (scrollTop / (scrollHeight - clientHeight)) * 100;
       setScrollProgress(Math.min(100, Math.max(0, progress)));
       setShowBackToTop(scrollTop > 300);
     };
@@ -246,15 +280,18 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
     }
   }, []);
 
-  useEffect(() => () => {
-    if (scrollRafRef.current === null) return;
-    if (scrollFrameUsesRafRef.current) {
-      window.cancelAnimationFrame(scrollRafRef.current);
-    } else {
-      window.clearTimeout(scrollRafRef.current);
-    }
-    scrollRafRef.current = null;
-  }, []);
+  useEffect(
+    () => () => {
+      if (scrollRafRef.current === null) return;
+      if (scrollFrameUsesRafRef.current) {
+        window.cancelAnimationFrame(scrollRafRef.current);
+      } else {
+        window.clearTimeout(scrollRafRef.current);
+      }
+      scrollRafRef.current = null;
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!contentRef.current || !tocItems.length || !readmeContent) return;
@@ -269,10 +306,10 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
 
       observer = new IntersectionObserver(
         (entries) => {
-          const visibleEntries = entries.filter(e => e.isIntersecting);
+          const visibleEntries = entries.filter((e) => e.isIntersecting);
           if (visibleEntries.length > 0) {
             const topEntry = visibleEntries.reduce((a, b) =>
-              a.boundingClientRect.top < b.boundingClientRect.top ? a : b
+              a.boundingClientRect.top < b.boundingClientRect.top ? a : b,
             );
             const target = topEntry.target as HTMLElement;
             setActiveHeadingId(target.dataset.biHeadingId ?? target.id);
@@ -282,11 +319,13 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
           root: container,
           rootMargin: '-10% 0px -80% 0px',
           threshold: 0,
-        }
+        },
       );
 
       tocItems.forEach((item) => {
-        let el = container.querySelector(`[data-bi-heading-id="${CSS.escape(item.id)}"]`) as HTMLElement | null;
+        let el = container.querySelector(
+          `[data-bi-heading-id="${CSS.escape(item.id)}"]`,
+        ) as HTMLElement | null;
         if (!el) {
           el = container.querySelector(`#${CSS.escape(item.id)}`);
         }
@@ -344,14 +383,17 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
     setFontSizeIndex((prev) => (prev + 1) % FONT_SIZES.length);
   }, []);
 
-  const handleResizeMouseDown = useCallback((e: React.MouseEvent) => {
-    e.preventDefault();
-    isResizingRef.current = true;
-    startXRef.current = e.clientX;
-    startWidthRef.current = tocWidth;
-    document.body.style.cursor = 'col-resize';
-    document.body.style.userSelect = 'none';
-  }, [tocWidth]);
+  const handleResizeMouseDown = useCallback(
+    (e: React.MouseEvent) => {
+      e.preventDefault();
+      isResizingRef.current = true;
+      startXRef.current = e.clientX;
+      startWidthRef.current = tocWidth;
+      document.body.style.cursor = 'col-resize';
+      document.body.style.userSelect = 'none';
+    },
+    [tocWidth],
+  );
 
   const t = useT('app');
 
@@ -367,7 +409,7 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
 
   const handleHeadingsTranslated = useCallback((headings: { id: string; text: string }[]) => {
     const map = new Map<string, string>();
-    headings.forEach(h => map.set(h.id, h.text));
+    headings.forEach((h) => map.set(h.id, h.text));
     setTranslatedHeadingMap(map);
   }, []);
 
@@ -390,39 +432,44 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
     scrollToTop();
   }, [resetTranslationState, scrollToTop]);
 
-  const fetchReadmeContent = useCallback(async (variant: ReadmeVariant) => {
-    if (!repository) return;
+  const fetchReadmeContent = useCallback(
+    async (variant: ReadmeVariant) => {
+      if (!repository) return;
 
-    setLoading(true);
-    setError(null);
+      setLoading(true);
+      setError(null);
 
-    try {
-      const content = await fetchReadmeContentFromAvailableSource(variant);
+      try {
+        const content = await fetchReadmeContentFromAvailableSource(variant);
 
-      setReadmeCache(prev => ({ ...prev, [variant.key]: content }));
+        setReadmeCache((prev) => ({ ...prev, [variant.key]: content }));
 
-      if (content.trim()) {
-        setReadmeContent(content);
-        setError(null);
-      } else {
+        if (content.trim()) {
+          setReadmeContent(content);
+          setError(null);
+        } else {
+          setReadmeContent('');
+          setError(
+            variant.isDefault
+              ? t('readmeModal.this-repository-has-no-readme-file')
+              : t('readmeModal.this-readme-file-is-empty'),
+          );
+        }
+        setLoading(false);
+      } catch (err) {
+        // 被 hook abort（被新请求取代 / cancel）时静默返回，不动 loading 态
+        if (isAbortError(err)) return;
+        console.error('Failed to fetch README:', err);
         setReadmeContent('');
-        setError(variant.isDefault
-          ? (t('readmeModal.this-repository-has-no-readme-file'))
-          : (t('readmeModal.this-readme-file-is-empty')));
+        const fallbackMessage = variant.isDefault
+          ? t('readmeModal.failed-to-load-readme-please-check-your-network')
+          : t('readmeModal.failed-to-load-selected-readme-please-try-again');
+        setError(toUserFacingError(err, language, { fallback: fallbackMessage }));
+        setLoading(false);
       }
-      setLoading(false);
-    } catch (err) {
-      // 被 hook abort（被新请求取代 / cancel）时静默返回，不动 loading 态
-      if (isAbortError(err)) return;
-      console.error('Failed to fetch README:', err);
-      setReadmeContent('');
-      const fallbackMessage = variant.isDefault
-        ? (t('readmeModal.failed-to-load-readme-please-check-your-network'))
-        : (t('readmeModal.failed-to-load-selected-readme-please-try-again'));
-      setError(toUserFacingError(err, language, { fallback: fallbackMessage }));
-      setLoading(false);
-    }
-  }, [repository, fetchReadmeContentFromAvailableSource, language, t]);
+    },
+    [repository, fetchReadmeContentFromAvailableSource, language, t],
+  );
 
   const fetchReadmeVariants = useCallback(async () => {
     if (!repository) return;
@@ -444,31 +491,38 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
   }, [repository, fetchReadmeCandidatesFromAvailableSource, language, defaultReadmeVariant]);
 
   const fetchReadme = useCallback(async () => {
-    await fetchReadmeContent(pickReadmeCandidate(readmeVariants, selectedReadmeKey, defaultReadmeVariant));
+    await fetchReadmeContent(
+      pickReadmeCandidate(readmeVariants, selectedReadmeKey, defaultReadmeVariant),
+    );
   }, [readmeVariants, selectedReadmeKey, defaultReadmeVariant, fetchReadmeContent]);
 
-  const handleReadmeVariantChange = useCallback((nextKey: string) => {
-    if (nextKey === selectedReadmeKey) return;
+  const handleReadmeVariantChange = useCallback(
+    (nextKey: string) => {
+      if (nextKey === selectedReadmeKey) return;
 
-    const nextVariant = readmeVariants.find(variant => variant.key === nextKey);
-    if (!nextVariant) return;
+      const nextVariant = readmeVariants.find((variant) => variant.key === nextKey);
+      if (!nextVariant) return;
 
-    setSelectedReadmeKey(nextKey);
-    resetReadmeViewState();
+      setSelectedReadmeKey(nextKey);
+      resetReadmeViewState();
 
-    const cachedContent = readmeCache[nextKey];
-    if (cachedContent !== undefined) {
-      setReadmeContent(cachedContent);
-      setError(cachedContent.trim()
-        ? null
-        : nextVariant.isDefault
-          ? (t('readmeModal.this-repository-has-no-readme-file'))
-          : (t('readmeModal.this-readme-file-is-empty')));
-      return;
-    }
+      const cachedContent = readmeCache[nextKey];
+      if (cachedContent !== undefined) {
+        setReadmeContent(cachedContent);
+        setError(
+          cachedContent.trim()
+            ? null
+            : nextVariant.isDefault
+              ? t('readmeModal.this-repository-has-no-readme-file')
+              : t('readmeModal.this-readme-file-is-empty'),
+        );
+        return;
+      }
 
-    void fetchReadmeContent(nextVariant);
-  }, [selectedReadmeKey, readmeVariants, readmeCache, resetReadmeViewState, fetchReadmeContent, t]);
+      void fetchReadmeContent(nextVariant);
+    },
+    [selectedReadmeKey, readmeVariants, readmeCache, resetReadmeViewState, fetchReadmeContent, t],
+  );
 
   useEffect(() => {
     if (isOpen && repository) {
@@ -530,13 +584,20 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
 
   const tocIndentClass = (level: number): string => {
     switch (level) {
-      case 1: return '';
-      case 2: return 'pl-3';
-      case 3: return 'pl-6';
-      case 4: return 'pl-9';
-      case 5: return 'pl-12';
-      case 6: return 'pl-16';
-      default: return '';
+      case 1:
+        return '';
+      case 2:
+        return 'pl-3';
+      case 3:
+        return 'pl-6';
+      case 4:
+        return 'pl-9';
+      case 5:
+        return 'pl-12';
+      case 6:
+        return 'pl-16';
+      default:
+        return '';
     }
   };
 
@@ -549,7 +610,11 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
   const isTranslating = translateStatus === 'translating';
   const isTranslated = translateStatus === 'translated';
   const isTranslateError = translateStatus === 'error';
-  const currentReadmeVariant = pickReadmeCandidate(readmeVariants, selectedReadmeKey, defaultReadmeVariant);
+  const currentReadmeVariant = pickReadmeCandidate(
+    readmeVariants,
+    selectedReadmeKey,
+    defaultReadmeVariant,
+  );
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
@@ -586,7 +651,10 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
                 <DialogTitle className="truncate text-label-lg font-semibold text-foreground">
                   {repository.full_name}
                 </DialogTitle>
-                <p className="max-w-[260px] truncate text-label-sm text-tertiary" title={currentReadmeVariant.path || 'README'}>
+                <p
+                  className="max-w-[260px] truncate text-label-sm text-tertiary"
+                  title={currentReadmeVariant.path || 'README'}
+                >
                   {currentReadmeVariant.isDefault ? 'README' : currentReadmeVariant.path}
                 </p>
               </div>
@@ -597,8 +665,8 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
                   className="flex flex-wrap items-center gap-1"
                   data-testid="readme-workspace-actions"
                 >
-                  {workspaceActions.onUnstar && (
-                    workspaceActions.isArchived ? (
+                  {workspaceActions.onUnstar &&
+                    (workspaceActions.isArchived ? (
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <span className="inline-flex shrink-0">
@@ -611,7 +679,9 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
                               className="h-control gap-1.5 rounded-md px-2 text-label-sm text-secondary"
                             >
                               <Star className="size-3.5 fill-current" aria-hidden="true" />
-                              <span className="hidden md:inline">{repoT('readmeModal.starred')}</span>
+                              <span className="hidden md:inline">
+                                {repoT('readmeModal.starred')}
+                              </span>
                             </Button>
                           </span>
                         </TooltipTrigger>
@@ -629,14 +699,17 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
                         title={repoT('readmeModal.unstar')}
                         className="h-control gap-1.5 rounded-md px-2 text-label-sm text-secondary hover:text-destructive"
                       >
-                        <Star className={`size-3.5 ${workspaceActions.isStarred !== false ? 'fill-current text-status-amber' : ''} ${workspaceActions.isUnstarring ? 'animate-pulse' : ''}`} aria-hidden="true" />
+                        <Star
+                          className={`size-3.5 ${workspaceActions.isStarred !== false ? 'fill-current text-status-amber' : ''} ${workspaceActions.isUnstarring ? 'animate-pulse' : ''}`}
+                          aria-hidden="true"
+                        />
                         <span className="hidden md:inline">{repoT('readmeModal.starred')}</span>
                       </Button>
-                    )
-                  )}
+                    ))}
 
-                  {workspaceActions.onAnalyze && (
-                    workspaceActions.aiConfigStatus && !workspaceActions.aiConfigStatus.isConfigured ? (
+                  {workspaceActions.onAnalyze &&
+                    (workspaceActions.aiConfigStatus &&
+                    !workspaceActions.aiConfigStatus.isConfigured ? (
                       <AISetupPopover reason={workspaceActions.aiConfigStatus.reason} align="end">
                         <Button
                           type="button"
@@ -645,7 +718,9 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
                           className="h-control gap-1.5 rounded-md px-2 text-label-sm text-secondary hover:text-foreground"
                         >
                           <Bot className="size-3.5" aria-hidden="true" />
-                          <span className="hidden md:inline">{repoT('readmeModal.ai-analyze')}</span>
+                          <span className="hidden md:inline">
+                            {repoT('readmeModal.ai-analyze')}
+                          </span>
                           <AISetupIndicatorDot />
                         </Button>
                       </AISetupPopover>
@@ -665,8 +740,7 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
                         )}
                         <span className="hidden md:inline">{repoT('readmeModal.ai-analyze')}</span>
                       </Button>
-                    )
-                  )}
+                    ))}
 
                   {workspaceActions.onEdit && (
                     <Button
@@ -711,13 +785,30 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
                 </div>
               )}
               {readmeVariants.length > 1 && (
-                <Select value={selectedReadmeKey} onValueChange={handleReadmeVariantChange} disabled={loading || variantsLoading}>
-                  <SelectTrigger className="h-control w-auto min-w-[7rem] max-w-[220px] rounded-md px-2 text-label" title={t('readmeModal.switch-readme-language')} aria-label={t('readmeModal.switch-readme-language')}><SelectValue /></SelectTrigger>
-                  <SelectContent>{readmeVariants.map((variant) => <SelectItem key={variant.key} value={variant.key}>{variant.label}</SelectItem>)}</SelectContent>
+                <Select
+                  value={selectedReadmeKey}
+                  onValueChange={handleReadmeVariantChange}
+                  disabled={loading || variantsLoading}
+                >
+                  <SelectTrigger
+                    className="h-control w-auto min-w-[7rem] max-w-[220px] rounded-md px-2 text-label"
+                    title={t('readmeModal.switch-readme-language')}
+                    aria-label={t('readmeModal.switch-readme-language')}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {readmeVariants.map((variant) => (
+                      <SelectItem key={variant.key} value={variant.key}>
+                        {variant.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
                 </Select>
               )}
-              {readmeContent && !loading && (
-                isTranslated ? (
+              {readmeContent &&
+                !loading &&
+                (isTranslated ? (
                   <>
                     <Button
                       type="button"
@@ -730,11 +821,23 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
                       <Languages className="size-3.5" />
                       <span className="hidden sm:inline">{t('readmeModal.translated')}</span>
                     </Button>
-                    {([
-                      { mode: 'original' as DisplayMode, icon: FileText, label: t('readmeModal.original') },
-                      { mode: 'translated' as DisplayMode, icon: Languages, label: t('readmeModal.translated-2') },
-                      { mode: 'bilingual' as DisplayMode, icon: Eye, label: t('readmeModal.bilingual') },
-                    ]).map(({ mode, icon: Icon, label }) => (
+                    {[
+                      {
+                        mode: 'original' as DisplayMode,
+                        icon: FileText,
+                        label: t('readmeModal.original'),
+                      },
+                      {
+                        mode: 'translated' as DisplayMode,
+                        icon: Languages,
+                        label: t('readmeModal.translated-2'),
+                      },
+                      {
+                        mode: 'bilingual' as DisplayMode,
+                        icon: Eye,
+                        label: t('readmeModal.bilingual'),
+                      },
+                    ].map(({ mode, icon: Icon, label }) => (
                       <Button
                         key={mode}
                         type="button"
@@ -791,20 +894,21 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
                       <>
                         <LoaderCircle className="size-3.5 animate-spin" />
                         <span className="hidden sm:inline tabular-nums">
-                          {translateProgress.total > 0 
-                            ? `${translateProgress.current}/${translateProgress.total}` 
+                          {translateProgress.total > 0
+                            ? `${translateProgress.current}/${translateProgress.total}`
                             : t('readmeModal.translating')}
                         </span>
                       </>
                     ) : (
                       <>
                         <Languages className="size-3.5" />
-                        <span className="hidden sm:inline">{t('readmeModal.translate-to-target')}</span>
+                        <span className="hidden sm:inline">
+                          {t('readmeModal.translate-to-target')}
+                        </span>
                       </>
                     )}
                   </Button>
-                )
-              )}
+                ))}
               {translateError && (
                 <div
                   className={`cursor-pointer rounded-md bg-destructive-tint px-2.5 py-1 text-label-sm text-destructive ${errorExpanded ? 'max-w-[400px] whitespace-normal break-all' : 'max-w-[200px] truncate'}`}
@@ -915,45 +1019,38 @@ export const ReadmeModal: React.FC<ReadmeModalProps> = ({
               className={`app-readme-content relative min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-auto p-6 ${currentFontSize} select-text readme-scrollbar`}
               onScroll={handleScroll}
             >
-            {loading ? (
-              <DocumentSkeleton label={t('readmeModal.loading-readme')} />
-            ) : error ? (
-              <div className="flex flex-col items-center justify-center py-12 text-center">
-                <CircleAlert className="mb-3 size-10 stroke-[1.5] text-tertiary" />
-                <p className="mb-4 max-w-sm text-label text-secondary">
-                  {error}
-                </p>
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="md"
-                  onClick={fetchReadme}
-                >
-                  {t('readmeModal.retry')}
-                </Button>
-              </div>
-            ) : readmeContent ? (
-              <BilingualMarkdownRenderer
-                ref={bilingualRef}
-                markdown={readmeContent}
-                baseUrl={repository?.html_url}
-                headingIds={headingIdMap}
-                fontSize={getFontSizeType()}
-                language={language}
-                displayMode={displayMode}
-                onDisplayModeChange={setDisplayMode}
-                onStatusChange={setTranslateStatus}
-                onProgress={(current, total) => setTranslateProgress({ current, total })}
-                onHeadingsTranslated={handleHeadingsTranslated}
-              />
-            ) : (
-              <div className="flex flex-col items-center justify-center py-12 text-center">
-                <FileText className="mb-3 size-10 stroke-[1.5] text-tertiary" />
-                <p className="text-label text-secondary">
-                  {t('readmeModal.this-repository-has-no-readme-file')}
-                </p>
-              </div>
-            )}
+              {loading ? (
+                <DocumentSkeleton label={t('readmeModal.loading-readme')} />
+              ) : error ? (
+                <div className="flex flex-col items-center justify-center py-12 text-center">
+                  <CircleAlert className="mb-3 size-10 stroke-[1.5] text-tertiary" />
+                  <p className="mb-4 max-w-sm text-label text-secondary">{error}</p>
+                  <Button type="button" variant="primary" size="md" onClick={fetchReadme}>
+                    {t('readmeModal.retry')}
+                  </Button>
+                </div>
+              ) : readmeContent ? (
+                <BilingualMarkdownRenderer
+                  ref={bilingualRef}
+                  markdown={readmeContent}
+                  baseUrl={repository?.html_url}
+                  headingIds={headingIdMap}
+                  fontSize={getFontSizeType()}
+                  language={language}
+                  displayMode={displayMode}
+                  onDisplayModeChange={setDisplayMode}
+                  onStatusChange={setTranslateStatus}
+                  onProgress={(current, total) => setTranslateProgress({ current, total })}
+                  onHeadingsTranslated={handleHeadingsTranslated}
+                />
+              ) : (
+                <div className="flex flex-col items-center justify-center py-12 text-center">
+                  <FileText className="mb-3 size-10 stroke-[1.5] text-tertiary" />
+                  <p className="text-label text-secondary">
+                    {t('readmeModal.this-repository-has-no-readme-file')}
+                  </p>
+                </div>
+              )}
             </div>
 
             {showBackToTop && (

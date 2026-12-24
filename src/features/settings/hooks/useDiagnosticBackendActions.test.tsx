@@ -28,15 +28,19 @@ describe('useDiagnosticBackendActions', () => {
     fetchMock.mockResolvedValueOnce({
       ok: true,
       json: async () => [entry],
-      headers: { get: (name: string) => name === 'X-Log-Count' ? '1' : null },
+      headers: { get: (name: string) => (name === 'X-Log-Count' ? '1' : null) },
     } as unknown as Response);
 
-    await act(async () => { await result.current.refresh(); });
+    await act(async () => {
+      await result.current.refresh();
+    });
     expect(result.current.backendEntries).toEqual([entry]);
     expect(result.current.backendLogCount).toBe(1);
 
     fetchMock.mockResolvedValueOnce({ ok: false } as Response);
-    await act(async () => { await result.current.refresh(); });
+    await act(async () => {
+      await result.current.refresh();
+    });
 
     expect(result.current.backendEntries).toEqual([entry]);
     expect(result.current.backendLogCount).toBe(1);
@@ -67,10 +71,12 @@ describe('useDiagnosticBackendActions', () => {
         return { ok: false } as Response;
       });
 
-      const countLogPolls = () => fetchMock.mock.calls.filter(([url]) => String(url).startsWith('/api/logs?')).length;
+      const countLogPolls = () =>
+        fetchMock.mock.calls.filter(([url]) => String(url).startsWith('/api/logs?')).length;
 
       const { result, rerender } = renderHook(
-        ({ enabled }: { enabled: boolean }) => useDiagnosticBackendActions({ selectedScope: 'all', enabled }),
+        ({ enabled }: { enabled: boolean }) =>
+          useDiagnosticBackendActions({ selectedScope: 'all', enabled }),
         { initialProps: { enabled: true } },
       );
 

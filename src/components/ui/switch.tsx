@@ -2,7 +2,11 @@ import * as React from 'react';
 import * as SwitchPrimitive from '@radix-ui/react-switch';
 import { cn } from '../../lib/utils';
 
-const Switch = ({ className, ref, ...props }: React.ComponentProps<typeof SwitchPrimitive.Root>) => (
+const Switch = ({
+  className,
+  ref,
+  ...props
+}: React.ComponentProps<typeof SwitchPrimitive.Root>) => (
   <SwitchPrimitive.Root
     ref={ref}
     className={cn(

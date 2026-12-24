@@ -3,7 +3,10 @@ import * as SliderPrimitive from '@radix-ui/react-slider';
 import { cn } from '../../lib/utils';
 
 type SliderRootProps = React.ComponentProps<typeof SliderPrimitive.Root>;
-type SliderProps = Omit<SliderRootProps, 'value' | 'defaultValue' | 'onValueChange' | 'onValueCommit'> & {
+type SliderProps = Omit<
+  SliderRootProps,
+  'value' | 'defaultValue' | 'onValueChange' | 'onValueCommit'
+> & {
   value?: number;
   defaultValue?: number;
   onValueChange?: (value: number) => void;

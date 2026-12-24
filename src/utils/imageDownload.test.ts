@@ -27,7 +27,12 @@ describe('imageExtensionForMimeType', () => {
   });
 
   it('never returns characters that are invalid in a file name', () => {
-    for (const mime of ['image/svg+xml', 'image/png;charset=utf-8', 'image/x-weird+yaml', 'nonsense']) {
+    for (const mime of [
+      'image/svg+xml',
+      'image/png;charset=utf-8',
+      'image/x-weird+yaml',
+      'nonsense',
+    ]) {
       expect(imageExtensionForMimeType(mime)).toMatch(/^[a-z0-9]+$/);
     }
   });

@@ -4,7 +4,15 @@ import type { AppLanguage } from '../i18n/languages';
 import { Button } from './ui/button';
 import { InlineErrorState } from './ui/inline-error-state';
 import { isAbortError, toUserFacingError } from '../utils/userFacingError';
-import { memo, useState, useRef, useCallback, useEffect, useImperativeHandle, type Ref } from 'react';
+import {
+  memo,
+  useState,
+  useRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  type Ref,
+} from 'react';
 import MarkdownRenderer from './MarkdownRenderer';
 import {
   scanDomForTranslation,
@@ -14,8 +22,15 @@ import {
   wrapTextNodesWithAttr,
   unwrapSpans,
 } from '../utils/domTextScanner';
-import { useTranslationActions, type TranslateResult } from '../features/settings/hooks/useTranslationActions';
-import { detectLanguage, getTranslateDirection, cleanTranslatedText } from '../utils/markdownSplitter';
+import {
+  useTranslationActions,
+  type TranslateResult,
+} from '../features/settings/hooks/useTranslationActions';
+import {
+  detectLanguage,
+  getTranslateDirection,
+  cleanTranslatedText,
+} from '../utils/markdownSplitter';
 import { FileText, Languages, Eye, LoaderCircle } from 'lucide-react';
 
 export type DisplayMode = 'original' | 'translated' | 'bilingual';
@@ -101,14 +116,17 @@ const BilingualMarkdownRenderer = ({
   const displayMode = isControlled ? controlledDisplayMode : internalDisplayMode;
   const modeClass = `bimd-mode-${displayMode}`;
 
-  const updateStatus = useCallback((newStatus: TranslationStatus) => {
-    statusRef.current = newStatus;
-    setStatus(newStatus);
-    onStatusChange?.(newStatus);
-  }, [onStatusChange]);
+  const updateStatus = useCallback(
+    (newStatus: TranslationStatus) => {
+      statusRef.current = newStatus;
+      setStatus(newStatus);
+      onStatusChange?.(newStatus);
+    },
+    [onStatusChange],
+  );
 
   const removeTranslations = useCallback(() => {
-    translationElementsRef.current.forEach(el => {
+    translationElementsRef.current.forEach((el) => {
       if (el.parentNode) el.parentNode.removeChild(el);
     });
     translationElementsRef.current.clear();
@@ -116,7 +134,7 @@ const BilingualMarkdownRenderer = ({
     unwrapSpans(originalSpansRef.current);
     originalSpansRef.current = [];
 
-    segmentsRef.current.forEach(seg => {
+    segmentsRef.current.forEach((seg) => {
       if (!seg.hasVisualContent) {
         seg.element.removeAttribute(ATTR_ORIGINAL);
       }
@@ -144,13 +162,17 @@ const BilingualMarkdownRenderer = ({
       return;
     }
 
-    const segmentTexts = segments.map(s => s.text).filter(Boolean);
+    const segmentTexts = segments.map((s) => s.text).filter(Boolean);
     const sampleText = segmentTexts.slice(0, 20).join(' ');
     const detected = detectLanguage(sampleText);
     const targetLang = language;
 
     if (detected === targetLang) {
-      setError(t('bilingualMarkdownRenderer.content-already-in-language', { language: languageDefinition(targetLang).nativeName }));
+      setError(
+        t('bilingualMarkdownRenderer.content-already-in-language', {
+          language: languageDefinition(targetLang).nativeName,
+        }),
+      );
       updateStatus('error');
       return;
     }
@@ -174,7 +196,6 @@ const BilingualMarkdownRenderer = ({
     const signal = abortRef.current.signal;
 
     try {
-
       const batchSize = 10;
       let completedCount = 0;
       const translatedTexts: string[] = new Array(segments.length).fill('');
@@ -212,12 +233,20 @@ const BilingualMarkdownRenderer = ({
 
         const processResults = (indices: number[], results: TranslateResult[]) => {
           indices.forEach((segIndex, resultIndex) => {
-            translatedTexts[segIndex] = cleanTranslatedText(results[resultIndex]?.translatedText || '');
+            translatedTexts[segIndex] = cleanTranslatedText(
+              results[resultIndex]?.translatedText || '',
+            );
           });
         };
 
         if (htmlTexts.length > 0) {
-          const htmlResults = await translateBatch(htmlTexts, direction.to, direction.from, signal, 'html');
+          const htmlResults = await translateBatch(
+            htmlTexts,
+            direction.to,
+            direction.from,
+            signal,
+            'html',
+          );
           processResults(htmlIndices, htmlResults);
           completedCount += htmlIndices.length;
           setProgress({ current: completedCount, total: segments.length });
@@ -225,7 +254,13 @@ const BilingualMarkdownRenderer = ({
         }
 
         if (plainTexts.length > 0) {
-          const plainResults = await translateBatch(plainTexts, direction.to, direction.from, signal, 'plain');
+          const plainResults = await translateBatch(
+            plainTexts,
+            direction.to,
+            direction.from,
+            signal,
+            'plain',
+          );
           processResults(plainIndices, plainResults);
           completedCount += plainIndices.length;
           setProgress({ current: completedCount, total: segments.length });
@@ -250,7 +285,9 @@ const BilingualMarkdownRenderer = ({
           let match: RegExpExecArray | null;
           while ((match = codeRegex.exec(translatedTexts[i])) !== null) {
             if (match.index > lastIndex) {
-              wrapper.appendChild(document.createTextNode(translatedTexts[i].slice(lastIndex, match.index)));
+              wrapper.appendChild(
+                document.createTextNode(translatedTexts[i].slice(lastIndex, match.index)),
+              );
             }
             const codeEl = document.createElement('code');
             codeEl.textContent = decodeHtmlEntities(match[1]);
@@ -297,7 +334,11 @@ const BilingualMarkdownRenderer = ({
         return;
       }
       console.error('Failed to translate markdown:', err);
-      setError(toUserFacingError(err, language, { fallback: t('bilingualMarkdownRenderer.translation-failed') }));
+      setError(
+        toUserFacingError(err, language, {
+          fallback: t('bilingualMarkdownRenderer.translation-failed'),
+        }),
+      );
       updateStatus('error');
     }
   }, [language, scan, updateStatus, removeTranslations, translateBatch, t]);
@@ -312,11 +353,15 @@ const BilingualMarkdownRenderer = ({
     setProgress({ current: 0, total: 0 });
   }, [removeTranslations, updateStatus]);
 
-  useImperativeHandle(ref, () => ({
-    translate,
-    revert,
-    getStatus: () => statusRef.current,
-  }), [translate, revert]);
+  useImperativeHandle(
+    ref,
+    () => ({
+      translate,
+      revert,
+      getStatus: () => statusRef.current,
+    }),
+    [translate, revert],
+  );
 
   useEffect(() => {
     revert();

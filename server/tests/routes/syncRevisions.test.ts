@@ -92,7 +92,9 @@ describeIfDb('Per-slice sync_revisions, weak ETags, and 304 Not Modified', () =>
       .set('Access-Control-Request-Headers', 'Authorization, If-None-Match, X-GSM-Profile')
       .expect(204);
 
-    expect(String(res.headers['access-control-allow-headers'] ?? '').toLowerCase()).toContain('if-none-match');
+    expect(String(res.headers['access-control-allow-headers'] ?? '').toLowerCase()).toContain(
+      'if-none-match',
+    );
 
     const getRes = await request(app)
       .get('/api/sync/revisions')
@@ -100,7 +102,9 @@ describeIfDb('Per-slice sync_revisions, weak ETags, and 304 Not Modified', () =>
       .set('Authorization', AUTH_HEADER)
       .expect(200);
 
-    expect(String(getRes.headers['access-control-expose-headers'] ?? '').toLowerCase()).toContain('etag');
+    expect(String(getRes.headers['access-control-expose-headers'] ?? '').toLowerCase()).toContain(
+      'etag',
+    );
     expect(getRes.headers.etag).toMatch(/^W\/"revisions:/);
   });
 
@@ -167,7 +171,17 @@ describeIfDb('Per-slice sync_revisions, weak ETags, and 304 Not Modified', () =>
       .put('/api/configs/ai/bulk')
       .set('Authorization', AUTH_HEADER)
       .send({
-        configs: [{ id: 'ai-1', name: 'OpenAI', apiType: 'openai', baseUrl: 'https://api.openai.com/v1', apiKey: 'sk-test-1234', model: 'gpt-4o', isActive: true }],
+        configs: [
+          {
+            id: 'ai-1',
+            name: 'OpenAI',
+            apiType: 'openai',
+            baseUrl: 'https://api.openai.com/v1',
+            apiKey: 'sk-test-1234',
+            model: 'gpt-4o',
+            isActive: true,
+          },
+        ],
       })
       .expect(200);
     const afterAi = await getRevs();
@@ -179,7 +193,17 @@ describeIfDb('Per-slice sync_revisions, weak ETags, and 304 Not Modified', () =>
       .put('/api/configs/webdav/bulk')
       .set('Authorization', AUTH_HEADER)
       .send({
-        configs: [{ id: 'wd-1', name: 'DAV', url: 'https://dav.example.com', username: 'u', password: 'secret-password', path: '/gsm', isActive: true }],
+        configs: [
+          {
+            id: 'wd-1',
+            name: 'DAV',
+            url: 'https://dav.example.com',
+            username: 'u',
+            password: 'secret-password',
+            path: '/gsm',
+            isActive: true,
+          },
+        ],
       })
       .expect(200);
     const afterWebdav = await getRevs();
@@ -191,7 +215,18 @@ describeIfDb('Per-slice sync_revisions, weak ETags, and 304 Not Modified', () =>
       .put('/api/configs/embedding/bulk')
       .set('Authorization', AUTH_HEADER)
       .send({
-        configs: [{ id: 'emb-1', name: 'Local', apiType: 'ollama', baseUrl: 'http://localhost:11434', apiKey: '', model: 'nomic', dimensions: 768, isActive: true }],
+        configs: [
+          {
+            id: 'emb-1',
+            name: 'Local',
+            apiType: 'ollama',
+            baseUrl: 'http://localhost:11434',
+            apiKey: '',
+            model: 'nomic',
+            dimensions: 768,
+            isActive: true,
+          },
+        ],
       })
       .expect(200);
     const afterEmbedding = await getRevs();
@@ -202,7 +237,12 @@ describeIfDb('Per-slice sync_revisions, weak ETags, and 304 Not Modified', () =>
     await request(app)
       .put('/api/configs/vector-search')
       .set('Authorization', AUTH_HEADER)
-      .send({ enabled: true, workerUrl: 'https://vec.example.com', authToken: 'tok', embeddingConfigId: 'emb-1' })
+      .send({
+        enabled: true,
+        workerUrl: 'https://vec.example.com',
+        authToken: 'tok',
+        embeddingConfigId: 'emb-1',
+      })
       .expect(200);
     const afterVector = await getRevs();
     expect(afterVector.vectorSearch).toBeGreaterThan(afterEmbedding.vectorSearch);
@@ -232,10 +272,7 @@ describeIfDb('Per-slice sync_revisions, weak ETags, and 304 Not Modified', () =>
 
     const etags = new Map<string, string>();
     for (const url of endpoints) {
-      const res = await request(app)
-        .get(url)
-        .set('Authorization', AUTH_HEADER)
-        .expect(200);
+      const res = await request(app).get(url).set('Authorization', AUTH_HEADER).expect(200);
       expect(res.headers.etag).toMatch(/^W\/"/);
       expect(res.headers['cache-control']).toBe('no-cache');
       etags.set(url, res.headers.etag);
@@ -268,10 +305,7 @@ describeIfDb('Per-slice sync_revisions, weak ETags, and 304 Not Modified', () =>
     ];
 
     for (const basePath of configEndpoints) {
-      const masked = await request(app)
-        .get(basePath)
-        .set('Authorization', AUTH_HEADER)
-        .expect(200);
+      const masked = await request(app).get(basePath).set('Authorization', AUTH_HEADER).expect(200);
       expect(masked.headers.etag).toMatch(/^W\/"/);
 
       const decrypted = await request(app)

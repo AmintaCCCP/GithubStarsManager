@@ -51,12 +51,13 @@ vi.mock('../../../services/aiService', () => ({
   AIService: class {
     searchRepositoriesWithSelection = mocks.searchRepositoriesWithSelection;
   },
-  isAbortError: (error: unknown) => Boolean(
-    error
-    && typeof error === 'object'
-    && 'name' in error
-    && (error as { name?: unknown }).name === 'AbortError',
-  ),
+  isAbortError: (error: unknown) =>
+    Boolean(
+      error &&
+      typeof error === 'object' &&
+      'name' in error &&
+      (error as { name?: unknown }).name === 'AbortError',
+    ),
 }));
 
 vi.mock('../../../services/githubApi', async (importOriginal) => {
@@ -86,7 +87,9 @@ vi.mock('../../../services/vectorSearchPipeline', () => ({
   runVectorSearchPipeline: mocks.runVectorSearchPipeline,
 }));
 
-const baseRepo = (overrides: Partial<Repository> & { id: number; full_name: string }): Repository => ({
+const baseRepo = (
+  overrides: Partial<Repository> & { id: number; full_name: string },
+): Repository => ({
   name: overrides.full_name.split('/')[1] ?? 'repo',
   description: '',
   html_url: `https://github.com/${overrides.full_name}`,
@@ -104,13 +107,15 @@ const baseRepo = (overrides: Partial<Repository> & { id: number; full_name: stri
 
 const createStoreState = () => ({
   repositories: [] as Repository[],
-  aiConfigs: [{
-    id: 'ai-config',
-    name: 'Test AI',
-    baseUrl: 'https://example.com/v1',
-    apiKey: 'ai-key',
-    model: 'ai-model',
-  }],
+  aiConfigs: [
+    {
+      id: 'ai-config',
+      name: 'Test AI',
+      baseUrl: 'https://example.com/v1',
+      apiKey: 'ai-key',
+      model: 'ai-model',
+    },
+  ],
   activeAIConfig: 'ai-config',
   language: 'zh' as const,
   setSearchFilters: vi.fn(),
@@ -134,14 +139,16 @@ const createStoreState = () => ({
     indexMode: 'description' as const,
     readmeMaxChars: 6000,
   } as VectorSearchConfig,
-  embeddingConfigs: [{
-    id: 'emb',
-    name: 'Test embedding',
-    apiType: 'openai-compatible' as const,
-    baseUrl: 'https://example.com/v1',
-    apiKey: 'emb-key',
-    model: 'emb-model',
-  }],
+  embeddingConfigs: [
+    {
+      id: 'emb',
+      name: 'Test embedding',
+      apiType: 'openai-compatible' as const,
+      baseUrl: 'https://example.com/v1',
+      apiKey: 'emb-key',
+      model: 'emb-model',
+    },
+  ],
 });
 
 let storeState = createStoreState();
@@ -156,7 +163,8 @@ const setupStoreMocks = () => {
   storeState = createStoreState();
   mocks.runVectorSearchPipeline.mockResolvedValue(null);
   mockUseAppStore.mockImplementation((selector?: (state: typeof storeState) => unknown) =>
-    selector ? selector(storeState) : storeState);
+    selector ? selector(storeState) : storeState,
+  );
   (mockUseAppStore as unknown as { getState: () => typeof storeState }).getState = () => storeState;
 };
 
@@ -183,24 +191,34 @@ describe('useSearchActions.aiSearch (vector pipeline)', () => {
   it('passes repositories, config and the outer signal to the pipeline, then preserves relevance order', async () => {
     mocks.runVectorSearchPipeline.mockResolvedValue({
       repositories: [storeState.repositories[0], storeState.repositories[1]],
-      scoreMap: new Map([['1', 1], ['2', 0.5]]),
+      scoreMap: new Map([
+        ['1', 1],
+        ['2', 0.5],
+      ]),
       diagnostics: {},
     });
     const starSort = (repos: Repository[]) =>
       [...repos].sort((a, b) => b.stargazers_count - a.stargazers_count);
 
     const { result } = renderHook(() => useSearchActions());
-    await act(async () => { await result.current.aiSearch('foo', starSort); });
+    await act(async () => {
+      await result.current.aiSearch('foo', starSort);
+    });
 
-    expect(mocks.runVectorSearchPipeline).toHaveBeenCalledWith(expect.objectContaining({
-      query: 'foo',
-      repositories: storeState.repositories,
-      vectorConfig: storeState.vectorSearchConfig,
-      signal: expect.any(AbortSignal),
-    }));
+    expect(mocks.runVectorSearchPipeline).toHaveBeenCalledWith(
+      expect.objectContaining({
+        query: 'foo',
+        repositories: storeState.repositories,
+        vectorConfig: storeState.vectorSearchConfig,
+        signal: expect.any(AbortSignal),
+      }),
+    );
     expect(result.current.vectorScoreMapRef.current).toEqual({
       query: 'foo',
-      scores: new Map([['1', 1], ['2', 0.5]]),
+      scores: new Map([
+        ['1', 1],
+        ['2', 0.5],
+      ]),
     });
     expect(storeState.setSearchResults).toHaveBeenCalledWith([
       storeState.repositories[0],
@@ -217,7 +235,9 @@ describe('useSearchActions.aiSearch (vector pipeline)', () => {
     });
 
     const { result } = renderHook(() => useSearchActions());
-    await act(async () => { await result.current.aiSearch('foo', identity); });
+    await act(async () => {
+      await result.current.aiSearch('foo', identity);
+    });
 
     expect(storeState.setSearchResults).toHaveBeenCalledWith([]);
     expect(mocks.searchRepositoriesWithSelection).not.toHaveBeenCalled();
@@ -229,7 +249,9 @@ describe('useSearchActions.aiSearch (vector pipeline)', () => {
     mocks.searchRepositoriesWithSelection.mockResolvedValue([storeState.repositories[1]]);
 
     const { result } = renderHook(() => useSearchActions());
-    await act(async () => { await result.current.aiSearch('foo', identity); });
+    await act(async () => {
+      await result.current.aiSearch('foo', identity);
+    });
 
     expect(mocks.searchRepositoriesWithSelection).toHaveBeenCalledTimes(1);
     expect(storeState.setSearchResults).toHaveBeenCalledWith([storeState.repositories[1]]);
@@ -238,7 +260,9 @@ describe('useSearchActions.aiSearch (vector pipeline)', () => {
   it('does not fall back or write results when the pipeline is aborted', async () => {
     mocks.runVectorSearchPipeline.mockRejectedValue(new DOMException('cancel', 'AbortError'));
     const { result } = renderHook(() => useSearchActions());
-    await act(async () => { await result.current.aiSearch('foo', identity); });
+    await act(async () => {
+      await result.current.aiSearch('foo', identity);
+    });
 
     expect(mocks.searchRepositoriesWithSelection).not.toHaveBeenCalled();
     expect(storeState.setSearchResults).not.toHaveBeenCalled();
@@ -251,7 +275,9 @@ describe('useSearchActions.aiSearch (vector pipeline)', () => {
       signals.push(options.signal);
       if (signals.length === 1) {
         return new Promise((_resolve, reject) => {
-          options.signal.addEventListener('abort', () => reject(new DOMException('cancel', 'AbortError')));
+          options.signal.addEventListener('abort', () =>
+            reject(new DOMException('cancel', 'AbortError')),
+          );
         });
       }
       return Promise.resolve({
@@ -264,8 +290,12 @@ describe('useSearchActions.aiSearch (vector pipeline)', () => {
     const { result } = renderHook(() => useSearchActions());
     let first!: Promise<void>;
     let second!: Promise<void>;
-    act(() => { first = result.current.aiSearch('first', identity); });
-    await act(async () => { second = result.current.aiSearch('second', identity); });
+    act(() => {
+      first = result.current.aiSearch('first', identity);
+    });
+    await act(async () => {
+      second = result.current.aiSearch('second', identity);
+    });
     await act(async () => {
       await second;
       await first;
@@ -278,7 +308,9 @@ describe('useSearchActions.aiSearch (vector pipeline)', () => {
 
   it('returns early for a blank query without touching search state', async () => {
     const { result } = renderHook(() => useSearchActions());
-    await act(async () => { await result.current.aiSearch('   ', identity); });
+    await act(async () => {
+      await result.current.aiSearch('   ', identity);
+    });
     expect(mocks.runVectorSearchPipeline).not.toHaveBeenCalled();
     expect(storeState.setSearchResults).not.toHaveBeenCalled();
     expect(storeState.setSearchFilters).not.toHaveBeenCalled();
@@ -304,10 +336,14 @@ describe('useSearchActions.aiSearch (vector pipeline)', () => {
     });
 
     const { result } = renderHook(() => useSearchActions());
-    await act(async () => { await result.current.aiSearch('foo', identity); });
+    await act(async () => {
+      await result.current.aiSearch('foo', identity);
+    });
     expect(result.current.searchOutcome).toEqual({ status: 'vector', reason: null });
 
-    act(() => { result.current.clearSearchOutcome(); });
+    act(() => {
+      result.current.clearSearchOutcome();
+    });
     expect(result.current.searchOutcome).toBeNull();
   });
 
@@ -330,7 +366,9 @@ describe('useSearchActions.aiSearch (vector pipeline)', () => {
     mocks.searchRepositoriesWithSelection.mockResolvedValue([storeState.repositories[0]]);
 
     const { result } = renderHook(() => useSearchActions());
-    await act(async () => { await result.current.aiSearch('foo', identity); });
+    await act(async () => {
+      await result.current.aiSearch('foo', identity);
+    });
 
     expect(mocks.searchRepositoriesWithSelection).toHaveBeenCalledTimes(1);
     expect(result.current.searchOutcome).toEqual({
@@ -346,7 +384,9 @@ describe('useSearchActions.aiSearch (vector pipeline)', () => {
       mocks.searchRepositoriesWithSelection.mockResolvedValue([storeState.repositories[0]]);
 
       const { result } = renderHook(() => useSearchActions());
-      await act(async () => { await result.current.aiSearch('foo', identity); });
+      await act(async () => {
+        await result.current.aiSearch('foo', identity);
+      });
 
       expect(result.current.searchOutcome).toEqual({
         status: 'fallback',
@@ -386,7 +426,9 @@ describe('useSearchActions.aiSearch (vector pipeline)', () => {
   it('does not set fallback/error outcome or show error toast when aborted', async () => {
     mocks.runVectorSearchPipeline.mockRejectedValue(new DOMException('cancel', 'AbortError'));
     const { result } = renderHook(() => useSearchActions());
-    await act(async () => { await result.current.aiSearch('foo', identity); });
+    await act(async () => {
+      await result.current.aiSearch('foo', identity);
+    });
 
     expect(result.current.searchOutcome).toBeNull();
     expect(mocks.toast).not.toHaveBeenCalled();
@@ -419,7 +461,9 @@ describe('useSearchActions.keywordSearch', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
     const { result } = renderHook(() => useSearchActions());
-    await act(async () => { await result.current.aiSearch('foo', identity); });
+    await act(async () => {
+      await result.current.aiSearch('foo', identity);
+    });
     warnSpy.mockRestore();
 
     expect(mocks.searchRepositoriesWithSelection).toHaveBeenCalledTimes(1);
@@ -449,7 +493,9 @@ describe('useSearchActions.keywordSearch', () => {
     mocks.searchRepositoriesWithSelection.mockResolvedValue([]);
 
     const { result } = renderHook(() => useSearchActions());
-    await act(async () => { await result.current.aiSearch('完全不相关的东西', identity); });
+    await act(async () => {
+      await result.current.aiSearch('完全不相关的东西', identity);
+    });
 
     expect(storeState.setSearchResults).toHaveBeenCalledWith([]);
     expect(storeState.setSearchFilters).toHaveBeenCalledWith({ query: '完全不相关的东西' });
@@ -483,7 +529,9 @@ describe('useSearchActions.keywordSearch', () => {
       [...repos].sort((a, b) => (b.stargazers_count || 0) - (a.stargazers_count || 0));
 
     const { result } = renderHook(() => useSearchActions());
-    await act(async () => { await result.current.aiSearch('foo', starSort); });
+    await act(async () => {
+      await result.current.aiSearch('foo', starSort);
+    });
 
     expect(storeState.setSearchResults).toHaveBeenCalledWith([
       storeState.repositories[1],
@@ -519,7 +567,9 @@ describe('useSearchActions.keywordSearch', () => {
     );
 
     const { result } = renderHook(() => useSearchActions());
-    await act(async () => { await result.current.aiSearch('foo', identity); });
+    await act(async () => {
+      await result.current.aiSearch('foo', identity);
+    });
 
     expect(mocks.toast).toHaveBeenCalledWith('AI 搜索未能完成，已改用关键词匹配结果。', 'warning');
     expect(storeState.setSearchResults).toHaveBeenCalledWith([storeState.repositories[0]]);
@@ -550,7 +600,9 @@ describe('useSearchActions.keywordSearch', () => {
     );
 
     const { result } = renderHook(() => useSearchActions());
-    await act(async () => { await result.current.aiSearch('foo', identity); });
+    await act(async () => {
+      await result.current.aiSearch('foo', identity);
+    });
 
     expect(mocks.toast).not.toHaveBeenCalled();
     expect(storeState.setSearchResults).not.toHaveBeenCalled();
@@ -597,13 +649,19 @@ describe('useSearchActions.keywordSearch', () => {
 
     const { result } = renderHook(() => useSearchActions());
     let first!: Promise<void>;
-    await act(async () => { first = result.current.aiSearch('first', identity); });
+    await act(async () => {
+      first = result.current.aiSearch('first', identity);
+    });
     // 第二次搜索（不 await：模拟仍在途）启动时中止第一次
-    await act(async () => { result.current.aiSearch('second', identity); });
+    await act(async () => {
+      result.current.aiSearch('second', identity);
+    });
     // 第二次搜索的启动即中止第一次的在途 controller
     expect(signals[0]?.aborted).toBe(true);
     expect(signals[1]?.aborted).toBe(false);
-    await act(async () => { await first; });
+    await act(async () => {
+      await first;
+    });
 
     // 被取代的搜索不得写入结果，也不复位第二次搜索的 isSearching
     expect(storeState.setSearchResults).not.toHaveBeenCalled();
@@ -617,7 +675,9 @@ describe('useSearchActions.keywordSearch', () => {
       baseRepo({ id: 2, full_name: 'owner/bar-repo' }),
     ];
     const { result } = renderHook(() => useSearchActions());
-    await act(async () => { await result.current.keywordSearch('foo', identity); });
+    await act(async () => {
+      await result.current.keywordSearch('foo', identity);
+    });
 
     expect(mocks.searchRepositoriesWithSelection).not.toHaveBeenCalled();
     expect(storeState.setSearchResults).toHaveBeenCalledWith([storeState.repositories[0]]);
@@ -634,13 +694,19 @@ describe('useSearchActions.syncStars', () => {
     mocks.getAllStarredRepositories.mockResolvedValue([
       baseRepo({ id: 1, full_name: 'owner/repo-one' }),
     ]);
-    mocks.getUserLists.mockResolvedValue([{ id: 'l1', name: 'MyList', isPrivate: false, items: ['owner/repo-one'] }]);
+    mocks.getUserLists.mockResolvedValue([
+      { id: 'l1', name: 'MyList', isPrivate: false, items: ['owner/repo-one'] },
+    ]);
     storeState.repositories = [baseRepo({ id: 1, full_name: 'owner/repo-one' })];
     // 预置与 list 同名的本地分类，使本用例不触发新建分类分支
-    storeState.customCategories = [{ id: 'custom-1', name: 'MyList', icon: 'x', isCustom: true, keywords: [] }];
+    storeState.customCategories = [
+      { id: 'custom-1', name: 'MyList', icon: 'x', isCustom: true, keywords: [] },
+    ];
 
     const { result } = renderHook(() => useSearchActions());
-    await act(async () => { await result.current.syncStars('stars-and-lists'); });
+    await act(async () => {
+      await result.current.syncStars('stars-and-lists');
+    });
 
     expect(storeState.setRepositories).toHaveBeenCalledTimes(1);
     const written = storeState.setRepositories.mock.calls[0][0] as Repository[];
@@ -666,12 +732,18 @@ describe('useSearchActions.syncStars', () => {
   });
 
   it('creates missing categories for cloud lists', async () => {
-    mocks.getAllStarredRepositories.mockResolvedValue([baseRepo({ id: 1, full_name: 'owner/repo-one' })]);
-    mocks.getUserLists.mockResolvedValue([{ id: 'l1', name: 'BrandNewList', isPrivate: false, items: ['owner/repo-one'] }]);
+    mocks.getAllStarredRepositories.mockResolvedValue([
+      baseRepo({ id: 1, full_name: 'owner/repo-one' }),
+    ]);
+    mocks.getUserLists.mockResolvedValue([
+      { id: 'l1', name: 'BrandNewList', isPrivate: false, items: ['owner/repo-one'] },
+    ]);
     storeState.repositories = [baseRepo({ id: 1, full_name: 'owner/repo-one' })];
 
     const { result } = renderHook(() => useSearchActions());
-    await act(async () => { await result.current.syncStars('stars-and-lists'); });
+    await act(async () => {
+      await result.current.syncStars('stars-and-lists');
+    });
 
     expect(storeState.addCustomCategory).toHaveBeenCalledTimes(1);
     const created = storeState.addCustomCategory.mock.calls[0][0];
@@ -685,12 +757,16 @@ describe('useSearchActions.syncStars', () => {
   });
 
   it('keeps the starred sync result when the list sync fails', async () => {
-    mocks.getAllStarredRepositories.mockResolvedValue([baseRepo({ id: 1, full_name: 'owner/repo-one' })]);
+    mocks.getAllStarredRepositories.mockResolvedValue([
+      baseRepo({ id: 1, full_name: 'owner/repo-one' }),
+    ]);
     mocks.getUserLists.mockRejectedValue(new Error('lists unavailable'));
     storeState.repositories = [baseRepo({ id: 1, full_name: 'owner/repo-one' })];
 
     const { result } = renderHook(() => useSearchActions());
-    await act(async () => { await result.current.syncStars('stars-and-lists'); });
+    await act(async () => {
+      await result.current.syncStars('stars-and-lists');
+    });
 
     expect(mocks.toast).toHaveBeenCalledWith(
       'List 同步失败，星标仓库已同步。请稍后重试，或检查 GitHub Token 权限（需 user scope）。',
@@ -710,14 +786,22 @@ describe('useSearchActions.syncStars', () => {
   });
 
   it('syncs lists when auto mode follows the stars-and-lists config', async () => {
-    mocks.getAllStarredRepositories.mockResolvedValue([baseRepo({ id: 1, full_name: 'owner/repo-one' })]);
-    mocks.getUserLists.mockResolvedValue([{ id: 'l1', name: 'MyList', isPrivate: false, items: ['owner/repo-one'] }]);
+    mocks.getAllStarredRepositories.mockResolvedValue([
+      baseRepo({ id: 1, full_name: 'owner/repo-one' }),
+    ]);
+    mocks.getUserLists.mockResolvedValue([
+      { id: 'l1', name: 'MyList', isPrivate: false, items: ['owner/repo-one'] },
+    ]);
     storeState.repositories = [baseRepo({ id: 1, full_name: 'owner/repo-one' })];
     storeState.syncMode = 'stars-and-lists';
-    storeState.customCategories = [{ id: 'custom-1', name: 'MyList', icon: 'x', isCustom: true, keywords: [] }];
+    storeState.customCategories = [
+      { id: 'custom-1', name: 'MyList', icon: 'x', isCustom: true, keywords: [] },
+    ];
 
     const { result } = renderHook(() => useSearchActions());
-    await act(async () => { await result.current.syncStars(); }); // mode 'auto'
+    await act(async () => {
+      await result.current.syncStars();
+    }); // mode 'auto'
 
     expect(mocks.getUserLists).toHaveBeenCalledTimes(1);
     const written = storeState.setRepositories.mock.calls[0][0] as Repository[];
@@ -725,11 +809,15 @@ describe('useSearchActions.syncStars', () => {
   });
 
   it('keeps the starred result and toasts the list failure when the user login is missing', async () => {
-    mocks.getAllStarredRepositories.mockResolvedValue([baseRepo({ id: 1, full_name: 'owner/repo-one' })]);
+    mocks.getAllStarredRepositories.mockResolvedValue([
+      baseRepo({ id: 1, full_name: 'owner/repo-one' }),
+    ]);
     storeState.user = null;
 
     const { result } = renderHook(() => useSearchActions());
-    await act(async () => { await result.current.syncStars('stars-and-lists'); });
+    await act(async () => {
+      await result.current.syncStars('stars-and-lists');
+    });
 
     expect(mocks.getUserLists).not.toHaveBeenCalled();
     expect(mocks.toast).toHaveBeenCalledWith(
@@ -749,12 +837,18 @@ describe('useSearchActions.syncStars', () => {
   });
 
   it('toasts the created-categories summary when no list item matches a local repo', async () => {
-    mocks.getAllStarredRepositories.mockResolvedValue([baseRepo({ id: 1, full_name: 'owner/repo-one' })]);
-    mocks.getUserLists.mockResolvedValue([{ id: 'l1', name: 'BrandNewList', isPrivate: false, items: [] }]);
+    mocks.getAllStarredRepositories.mockResolvedValue([
+      baseRepo({ id: 1, full_name: 'owner/repo-one' }),
+    ]);
+    mocks.getUserLists.mockResolvedValue([
+      { id: 'l1', name: 'BrandNewList', isPrivate: false, items: [] },
+    ]);
     storeState.repositories = [baseRepo({ id: 1, full_name: 'owner/repo-one' })];
 
     const { result } = renderHook(() => useSearchActions());
-    await act(async () => { await result.current.syncStars('stars-and-lists'); });
+    await act(async () => {
+      await result.current.syncStars('stars-and-lists');
+    });
 
     expect(storeState.addCustomCategory).toHaveBeenCalledTimes(1);
     expect(mocks.toast).toHaveBeenCalledWith('已同步 1 个 list（新建 1 个分类）。', 'info');
@@ -768,7 +862,9 @@ describe('useSearchActions.syncStars', () => {
     ]);
 
     const { result } = renderHook(() => useSearchActions());
-    await act(async () => { await result.current.syncStars('stars-only'); });
+    await act(async () => {
+      await result.current.syncStars('stars-only');
+    });
 
     expect(mocks.toast).toHaveBeenCalledWith('同步完成！发现 1 个新仓库。', 'success');
   });
@@ -783,7 +879,9 @@ describe('useSearchActions.syncStars', () => {
     sessionStorage.removeItem(PENDING_SETTINGS_TAB_KEY);
     try {
       const { result } = renderHook(() => useSearchActions());
-      await act(async () => { await result.current.syncStars(); });
+      await act(async () => {
+        await result.current.syncStars();
+      });
 
       expect(mocks.toast).toHaveBeenCalledWith(
         'GitHub token 已过期或无效，请重新登录。',
@@ -813,7 +911,9 @@ describe('useSearchActions.syncStars', () => {
   it('exits silently without an error toast when syncStars is aborted', async () => {
     mocks.getAllStarredRepositories.mockRejectedValue(new DOMException('Aborted', 'AbortError'));
     const { result } = renderHook(() => useSearchActions());
-    await act(async () => { await result.current.syncStars(); });
+    await act(async () => {
+      await result.current.syncStars();
+    });
 
     expect(mocks.toast).not.toHaveBeenCalled();
     expect(storeState.setSyncingStars).toHaveBeenLastCalledWith(false);
@@ -822,7 +922,9 @@ describe('useSearchActions.syncStars', () => {
   it('toasts the token-missing message before doing anything', async () => {
     storeState.githubToken = null;
     const { result } = renderHook(() => useSearchActions());
-    await act(async () => { await result.current.syncStars(); });
+    await act(async () => {
+      await result.current.syncStars();
+    });
     expect(mocks.toast).toHaveBeenCalledWith('GitHub token 未找到，请重新登录。', 'error');
     expect(mocks.getAllStarredRepositories).not.toHaveBeenCalled();
     expect(storeState.setSyncingStars).not.toHaveBeenCalled();
@@ -832,16 +934,34 @@ describe('useSearchActions.syncStars', () => {
 describe('useSearchActions pure helpers', () => {
   it('mergeStarredRepositories overwrites syncable fields and backfills license null', () => {
     const storeRepos = [
-      baseRepo({ id: 1, full_name: 'owner/one', description: 'old', license: 'MIT', custom_tags: ['keep'] }),
+      baseRepo({
+        id: 1,
+        full_name: 'owner/one',
+        description: 'old',
+        license: 'MIT',
+        custom_tags: ['keep'],
+      }),
       baseRepo({ id: 2, full_name: 'owner/two' }),
     ];
     const newRepos = [
-      baseRepo({ id: 1, full_name: 'owner/one', description: 'new', stargazers_count: 99, license: undefined }),
+      baseRepo({
+        id: 1,
+        full_name: 'owner/one',
+        description: 'new',
+        stargazers_count: 99,
+        license: undefined,
+      }),
       baseRepo({ id: 3, full_name: 'owner/three' }),
     ];
     const merged = mergeStarredRepositories(newRepos, storeRepos);
     expect(merged).toHaveLength(2);
-    expect(merged[0]).toMatchObject({ id: 1, description: 'new', stargazers_count: 99, custom_tags: ['keep'], license: null });
+    expect(merged[0]).toMatchObject({
+      id: 1,
+      description: 'new',
+      stargazers_count: 99,
+      custom_tags: ['keep'],
+      license: null,
+    });
     expect(merged[1]).toMatchObject({ id: 3 });
   });
 
@@ -861,7 +981,11 @@ describe('useSearchActions pure helpers', () => {
       }),
     ];
     const newRepos = [
-      baseRepo({ id: 987_654_321, full_name: 'owner/batch-starred', description: '来自 GitHub 的新描述' }),
+      baseRepo({
+        id: 987_654_321,
+        full_name: 'owner/batch-starred',
+        description: '来自 GitHub 的新描述',
+      }),
     ];
 
     const merged = mergeStarredRepositories(newRepos, storeRepos);
@@ -957,7 +1081,7 @@ describe('useSearchActions pure helpers', () => {
     const merged = mergeStarredRepositories(newRepos, storeRepos);
 
     expect(merged).toHaveLength(2);
-    const matched = merged.filter(repo => repo.ai_summary === 'AI 摘要');
+    const matched = merged.filter((repo) => repo.ai_summary === 'AI 摘要');
     expect(matched).toHaveLength(1);
     expect(countNewStarredRepositories(newRepos, storeRepos)).toBe(1);
   });
@@ -1001,7 +1125,7 @@ describe('useSearchActions pure helpers', () => {
     const merged = mergeStarredRepositories(newRepos, storeRepos);
 
     // id 必须唯一，不能出现两条 id:1
-    expect(merged.map(repo => repo.id)).toEqual([1, 2]);
+    expect(merged.map((repo) => repo.id)).toEqual([1, 2]);
     // 改名的仓库沿用本地 AI 数据（id 匹配）
     expect(merged[0]).toMatchObject({
       full_name: 'owner/new',
@@ -1027,7 +1151,7 @@ describe('useSearchActions pure helpers', () => {
     const reversed = mergeStarredRepositories([reuse, renamed], storeRepos);
 
     // 无论输入顺序如何，按 id 对齐后的结果必须一致
-    const byId = (list: Repository[]) => new Map(list.map(r => [r.id, r]));
+    const byId = (list: Repository[]) => new Map(list.map((r) => [r.id, r]));
     const f = byId(forward);
     const r = byId(reversed);
 
@@ -1062,20 +1186,42 @@ describe('useSearchActions pure helpers', () => {
   it('applyListsToRepositories tags, locks by category and respects pre-existing locks', () => {
     const categoryByLowerName = new Map([['web apps', 'Web Apps']]);
     const repositories = [
-      baseRepo({ id: 1, full_name: 'owner/locked-early', category_locked: true, custom_category: 'Web Apps' }),
+      baseRepo({
+        id: 1,
+        full_name: 'owner/locked-early',
+        category_locked: true,
+        custom_category: 'Web Apps',
+      }),
       baseRepo({ id: 2, full_name: 'owner/normal' }),
     ];
     const lists = [
-      { id: 'l1', name: 'Web Apps', isPrivate: false, items: ['owner/locked-early', 'owner/normal'] },
+      {
+        id: 'l1',
+        name: 'Web Apps',
+        isPrivate: false,
+        items: ['owner/locked-early', 'owner/normal'],
+      },
       { id: 'l2', name: 'Second List', isPrivate: false, items: ['owner/normal'] },
     ];
-    const { repositories: mapped, appliedTagsCount } = applyListsToRepositories(repositories, lists, categoryByLowerName);
+    const { repositories: mapped, appliedTagsCount } = applyListsToRepositories(
+      repositories,
+      lists,
+      categoryByLowerName,
+    );
 
     // 预存在锁定：仅追加标签，不改分类/锁定
-    expect(mapped[0]).toMatchObject({ custom_tags: ['Web Apps'], custom_category: 'Web Apps', category_locked: true });
+    expect(mapped[0]).toMatchObject({
+      custom_tags: ['Web Apps'],
+      custom_category: 'Web Apps',
+      category_locked: true,
+    });
     expect(mapped[0].last_edited).toBeUndefined();
     // 正常仓库：第一个 list 命中分类 → 设分类并加锁；第二个 list 时仓库已被锁定 → 仅追加标签
-    expect(mapped[1]).toMatchObject({ custom_tags: ['Web Apps', 'Second List'], custom_category: 'Web Apps', category_locked: true });
+    expect(mapped[1]).toMatchObject({
+      custom_tags: ['Web Apps', 'Second List'],
+      custom_category: 'Web Apps',
+      category_locked: true,
+    });
     expect(mapped[1].last_edited).toEqual(expect.any(String));
     expect(appliedTagsCount).toEqual({ 'Web Apps': 2, 'Second List': 1 });
   });

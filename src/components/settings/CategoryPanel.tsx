@@ -37,14 +37,14 @@ interface CategoryPanelProps {
 }
 
 export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
-  const customCategories = useAppStore(state => state.customCategories);
-  const hiddenDefaultCategoryIds = useAppStore(state => state.hiddenDefaultCategoryIds);
-  const defaultCategoryOverrides = useAppStore(state => state.defaultCategoryOverrides);
-  const categoryOrder = useAppStore(state => state.categoryOrder);
-  const categoryMatchMode = useAppStore(state => state.categoryMatchMode);
-  const language = useAppStore(state => state.language);
-  const setCategoryOrder = useAppStore(state => state.setCategoryOrder);
-  const setCategoryMatchMode = useAppStore(state => state.setCategoryMatchMode);
+  const customCategories = useAppStore((state) => state.customCategories);
+  const hiddenDefaultCategoryIds = useAppStore((state) => state.hiddenDefaultCategoryIds);
+  const defaultCategoryOverrides = useAppStore((state) => state.defaultCategoryOverrides);
+  const categoryOrder = useAppStore((state) => state.categoryOrder);
+  const categoryMatchMode = useAppStore((state) => state.categoryMatchMode);
+  const language = useAppStore((state) => state.language);
+  const setCategoryOrder = useAppStore((state) => state.setCategoryOrder);
+  const setCategoryMatchMode = useAppStore((state) => state.setCategoryMatchMode);
 
   const { confirm } = useDialog();
   const {
@@ -64,8 +64,8 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
   const dragItemIndex = useRef<number | null>(null);
 
   const allDefaultCategories = getAllCategories([], language, [], defaultCategoryOverrides);
-  const hiddenDefaultCategories = allDefaultCategories.filter(category =>
-    hiddenDefaultCategoryIds.includes(category.id)
+  const hiddenDefaultCategories = allDefaultCategories.filter((category) =>
+    hiddenDefaultCategoryIds.includes(category.id),
   );
 
   const isDefaultCategoryModified = (categoryId: string): boolean => {
@@ -73,9 +73,20 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
   };
 
   const allVisibleCategories = useMemo(() => {
-    const categories = getAllCategories(customCategories, language, hiddenDefaultCategoryIds, defaultCategoryOverrides);
+    const categories = getAllCategories(
+      customCategories,
+      language,
+      hiddenDefaultCategoryIds,
+      defaultCategoryOverrides,
+    );
     return sortCategoriesByOrder(categories, categoryOrder);
-  }, [customCategories, language, hiddenDefaultCategoryIds, defaultCategoryOverrides, categoryOrder]);
+  }, [
+    customCategories,
+    language,
+    hiddenDefaultCategoryIds,
+    defaultCategoryOverrides,
+    categoryOrder,
+  ]);
 
   const handleOpenAddModal = () => {
     setIsCreatingCategory(true);
@@ -99,28 +110,28 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
     const newIndex = direction === 'up' ? index - 1 : index + 1;
     if (newIndex < 0 || newIndex >= allVisibleCategories.length) return;
 
-    const visibleIds = allVisibleCategories.map(c => c.id);
+    const visibleIds = allVisibleCategories.map((c) => c.id);
     const [movedId] = visibleIds.splice(index, 1);
     visibleIds.splice(newIndex, 0, movedId);
-    const hiddenIds = categoryOrder.filter(id => !visibleIds.includes(id));
+    const hiddenIds = categoryOrder.filter((id) => !visibleIds.includes(id));
     setCategoryOrder([...visibleIds, ...hiddenIds]);
   };
 
   const handleMoveToTop = (index: number) => {
     if (index === 0) return;
-    const visibleIds = allVisibleCategories.map(c => c.id);
+    const visibleIds = allVisibleCategories.map((c) => c.id);
     const [movedId] = visibleIds.splice(index, 1);
     visibleIds.unshift(movedId);
-    const hiddenIds = categoryOrder.filter(id => !visibleIds.includes(id));
+    const hiddenIds = categoryOrder.filter((id) => !visibleIds.includes(id));
     setCategoryOrder([...visibleIds, ...hiddenIds]);
   };
 
   const handleMoveToBottom = (index: number) => {
     if (index === allVisibleCategories.length - 1) return;
-    const visibleIds = allVisibleCategories.map(c => c.id);
+    const visibleIds = allVisibleCategories.map((c) => c.id);
     const [movedId] = visibleIds.splice(index, 1);
     visibleIds.push(movedId);
-    const hiddenIds = categoryOrder.filter(id => !visibleIds.includes(id));
+    const hiddenIds = categoryOrder.filter((id) => !visibleIds.includes(id));
     setCategoryOrder([...visibleIds, ...hiddenIds]);
   };
 
@@ -128,7 +139,7 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
     const confirmed = await confirm(
       t('categoryPanel.reset-category-order'),
       t('categoryPanel.this-will-restore-the-default-order'),
-      { type: 'warning' }
+      { type: 'warning' },
     );
     if (confirmed) {
       setCategoryOrder([]);
@@ -164,28 +175,31 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
     setDragOverId(null);
   }, []);
 
-  const handleDrop = useCallback((e: React.DragEvent, dropIndex: number) => {
-    e.preventDefault();
-    setDragOverId(null);
+  const handleDrop = useCallback(
+    (e: React.DragEvent, dropIndex: number) => {
+      e.preventDefault();
+      setDragOverId(null);
 
-    if (dragItemIndex.current === null || dragItemIndex.current === dropIndex) return;
+      if (dragItemIndex.current === null || dragItemIndex.current === dropIndex) return;
 
-    const state = useAppStore.getState();
-    const currentCategories = getAllCategories(
-      state.customCategories,
-      state.language,
-      state.hiddenDefaultCategoryIds,
-      state.defaultCategoryOverrides,
-    );
-    const currentVisible = sortCategoriesByOrder(currentCategories, state.categoryOrder);
-    const visibleIds = currentVisible.map(c => c.id);
-    const [movedId] = visibleIds.splice(dragItemIndex.current, 1);
-    visibleIds.splice(dropIndex, 0, movedId);
-    const hiddenIds = state.categoryOrder.filter(id => !visibleIds.includes(id));
-    setCategoryOrder([...visibleIds, ...hiddenIds]);
-    dragItemIndex.current = null;
-    setDraggingId(null);
-  }, [setCategoryOrder]);
+      const state = useAppStore.getState();
+      const currentCategories = getAllCategories(
+        state.customCategories,
+        state.language,
+        state.hiddenDefaultCategoryIds,
+        state.defaultCategoryOverrides,
+      );
+      const currentVisible = sortCategoriesByOrder(currentCategories, state.categoryOrder);
+      const visibleIds = currentVisible.map((c) => c.id);
+      const [movedId] = visibleIds.splice(dragItemIndex.current, 1);
+      visibleIds.splice(dropIndex, 0, movedId);
+      const hiddenIds = state.categoryOrder.filter((id) => !visibleIds.includes(id));
+      setCategoryOrder([...visibleIds, ...hiddenIds]);
+      dragItemIndex.current = null;
+      setDraggingId(null);
+    },
+    [setCategoryOrder],
+  );
 
   return (
     <SettingsPageStack>
@@ -208,9 +222,17 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
                 categoryMatchMode === 'effective' && 'bg-fill-selected/50',
               )}
             >
-              <RadioGroupItem value="effective" id="category-match-effective" aria-labelledby="category-match-effective-label" className="mt-0.5" />
+              <RadioGroupItem
+                value="effective"
+                id="category-match-effective"
+                aria-labelledby="category-match-effective-label"
+                className="mt-0.5"
+              />
               <div className="min-w-0 flex-1">
-                <span id="category-match-effective-label" className="block text-label font-medium text-foreground">
+                <span
+                  id="category-match-effective-label"
+                  className="block text-label font-medium text-foreground"
+                >
                   {t('categoryPanel.match-by-tags-shown-on-cards-recommended')}
                 </span>
                 <span className="mt-px block text-label-sm leading-[18px] text-secondary">
@@ -226,9 +248,17 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
                 categoryMatchMode === 'legacy' && 'bg-fill-selected/50',
               )}
             >
-              <RadioGroupItem value="legacy" id="category-match-legacy" aria-labelledby="category-match-legacy-label" className="mt-0.5" />
+              <RadioGroupItem
+                value="legacy"
+                id="category-match-legacy"
+                aria-labelledby="category-match-legacy-label"
+                className="mt-0.5"
+              />
               <div className="min-w-0 flex-1">
-                <span id="category-match-legacy-label" className="block text-label font-medium text-foreground">
+                <span
+                  id="category-match-legacy-label"
+                  className="block text-label font-medium text-foreground"
+                >
                   {t('categoryPanel.match-by-ai-generated-tags-only-legacy')}
                 </span>
                 <span className="mt-px block text-label-sm leading-[18px] text-secondary">
@@ -241,13 +271,13 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
       </SettingsSection>
 
       <SettingsSection
-        title={(
+        title={
           <span className="inline-flex items-center gap-1.5">
             <span>{t('categoryPanel.category-order')}</span>
             <span className="tabular-nums text-tertiary">({allVisibleCategories.length})</span>
           </span>
-        )}
-        actions={(
+        }
+        actions={
           <div className="flex items-center gap-2">
             <Button
               type="button"
@@ -277,7 +307,7 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
               <span>{t('categoryPanel.add-category')}</span>
             </Button>
           </div>
-        )}
+        }
       >
         {isReordering && (
           <SettingsNotice tone="neutral" icon={<GripVertical />}>
@@ -313,9 +343,7 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
                   >
                     <div className="flex min-h-8 items-center justify-between gap-3">
                       <div className="flex min-w-0 items-center gap-2.5">
-                        {isReordering && (
-                          <GripVertical className="size-4 shrink-0 text-tertiary" />
-                        )}
+                        {isReordering && <GripVertical className="size-4 shrink-0 text-tertiary" />}
                         <CategoryGlyph
                           icon={category.icon}
                           name={category.name}
@@ -397,7 +425,9 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
                               type="button"
                               variant="ghost"
                               size="icon-sm"
-                              onClick={() => { void deleteCustomCategoryWithConfirm(category); }}
+                              onClick={() => {
+                                void deleteCustomCategoryWithConfirm(category);
+                              }}
                               aria-label={t('categoryPanel.delete')}
                               title={t('categoryPanel.delete')}
                               className="text-destructive hover:bg-destructive-tint hover:text-destructive"
@@ -409,7 +439,9 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
                               type="button"
                               variant="ghost"
                               size="icon-sm"
-                              onClick={() => { void hideDefaultCategoryWithConfirm(category); }}
+                              onClick={() => {
+                                void hideDefaultCategoryWithConfirm(category);
+                              }}
                               aria-label={t('categoryPanel.hide')}
                               title={t('categoryPanel.hide')}
                             >
@@ -429,12 +461,12 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
 
       {hiddenDefaultCategories.length > 0 && (
         <SettingsSection
-          title={(
+          title={
             <span className="inline-flex items-center gap-1.5">
               <span>{t('categoryPanel.hidden-default-categories')}</span>
               <span className="tabular-nums text-tertiary">({hiddenDefaultCategories.length})</span>
             </span>
-          )}
+          }
         >
           <SettingsCard className="p-3.5">
             <div className="flex flex-wrap gap-2">
@@ -444,7 +476,9 @@ export const CategoryPanel: React.FC<CategoryPanelProps> = ({ t }) => {
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => { void showDefaultCategoryWithSync(category.id); }}
+                  onClick={() => {
+                    void showDefaultCategoryWithSync(category.id);
+                  }}
                   className="gap-1.5"
                 >
                   <CategoryGlyph

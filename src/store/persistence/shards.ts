@@ -1,4 +1,3 @@
-
 /**
  * 分片持久化布局（开发守则 §7 性能守则）。
  *
@@ -233,8 +232,12 @@ const accountWorkspacesUnchanged = (prev: unknown, next: unknown): boolean => {
     const prevWorkspace = prevRecord[accountId];
     const nextWorkspace = nextRecord[accountId];
     if (Object.is(prevWorkspace, nextWorkspace)) continue;
-    if (!prevWorkspace || !nextWorkspace
-      || typeof prevWorkspace !== 'object' || typeof nextWorkspace !== 'object') {
+    if (
+      !prevWorkspace ||
+      !nextWorkspace ||
+      typeof prevWorkspace !== 'object' ||
+      typeof nextWorkspace !== 'object'
+    ) {
       return false;
     }
     const a = prevWorkspace as Record<string, unknown>;

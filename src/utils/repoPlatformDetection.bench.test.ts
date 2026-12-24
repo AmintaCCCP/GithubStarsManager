@@ -22,7 +22,10 @@ const makeRepo = (id: number): Repository => ({
   topics: [],
 });
 
-const makeRelease = (id: number, repoId: number): Pick<Release, 'repository' | 'assets' | 'published_at'> => ({
+const makeRelease = (
+  id: number,
+  repoId: number,
+): Pick<Release, 'repository' | 'assets' | 'published_at'> => ({
   repository: { id: repoId, full_name: `owner/repo-${repoId}`, name: `repo-${repoId}` },
   published_at: new Date(Date.UTC(2026, 0, 1 + (id % 28))).toISOString(),
   assets: [

@@ -26,10 +26,13 @@ export function useDeviceTarget(): DeviceTarget {
     };
   }, []);
 
-  return useMemo(() => ({
-    platform,
-    architecture: resolution.architecture,
-    architectureSource: resolution.source,
-    architectureSettled,
-  }), [platform, resolution, architectureSettled]);
+  return useMemo(
+    () => ({
+      platform,
+      architecture: resolution.architecture,
+      architectureSource: resolution.source,
+      architectureSettled,
+    }),
+    [platform, resolution, architectureSettled],
+  );
 }

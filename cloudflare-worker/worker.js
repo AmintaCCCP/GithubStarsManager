@@ -132,9 +132,7 @@ export default {
             topK: 100,
             returnMetadata: 'none',
           });
-          const staleIds = result.matches
-            .filter((m) => !keepSet.has(m.id))
-            .map((m) => m.id);
+          const staleIds = result.matches.filter((m) => !keepSet.has(m.id)).map((m) => m.id);
           if (staleIds.length === 0) break;
           await env.VECTORIZE.deleteByIds(staleIds);
           totalDeleted += staleIds.length;

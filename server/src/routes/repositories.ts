@@ -86,7 +86,8 @@ router.get('/api/repositories', (req, res) => {
 
     if (search) {
       const escaped = search.replace(/[%_\\]/g, '\\$&');
-      sql += " WHERE name LIKE ? ESCAPE '\\' OR full_name LIKE ? ESCAPE '\\' OR description LIKE ? ESCAPE '\\' OR ai_summary LIKE ? ESCAPE '\\' OR ai_tags LIKE ? ESCAPE '\\'";
+      sql +=
+        " WHERE name LIKE ? ESCAPE '\\' OR full_name LIKE ? ESCAPE '\\' OR description LIKE ? ESCAPE '\\' OR ai_summary LIKE ? ESCAPE '\\' OR ai_tags LIKE ? ESCAPE '\\'";
       const searchPattern = `%${escaped}%`;
       params.push(searchPattern, searchPattern, searchPattern, searchPattern, searchPattern);
     }
@@ -106,7 +107,9 @@ router.get('/api/repositories', (req, res) => {
     res.json({ repositories, total: countRow.total, page, limit });
   } catch (err) {
     console.error('GET /api/repositories error:', err);
-    res.status(500).json({ error: 'Failed to fetch repositories', code: 'FETCH_REPOSITORIES_FAILED' });
+    res
+      .status(500)
+      .json({ error: 'Failed to fetch repositories', code: 'FETCH_REPOSITORIES_FAILED' });
   }
 });
 
@@ -116,41 +119,71 @@ router.put('/api/repositories', (req, res) => {
     const db = getDb();
     const { repositories } = req.body as { repositories: Record<string, unknown>[] };
     if (!Array.isArray(repositories)) {
-      res.status(400).json({ error: 'repositories array required', code: 'REPOSITORIES_ARRAY_REQUIRED' });
+      res
+        .status(400)
+        .json({ error: 'repositories array required', code: 'REPOSITORIES_ARRAY_REQUIRED' });
       return;
     }
 
     // 验证每个仓库的ID
     for (const repo of repositories) {
       if (!repo.id || typeof repo.id !== 'number' || repo.id <= 0) {
-        res.status(400).json({ error: 'Each repository must have a valid positive integer id', code: 'INVALID_REPOSITORY_ID' });
+        res.status(400).json({
+          error: 'Each repository must have a valid positive integer id',
+          code: 'INVALID_REPOSITORY_ID',
+        });
         return;
       }
       if (!repo.full_name || typeof repo.full_name !== 'string') {
-        res.status(400).json({ error: 'Each repository must have a valid full_name', code: 'INVALID_REPOSITORY_FULL_NAME' });
+        res.status(400).json({
+          error: 'Each repository must have a valid full_name',
+          code: 'INVALID_REPOSITORY_FULL_NAME',
+        });
         return;
       }
       if (!repo.name || typeof repo.name !== 'string') {
-        res.status(400).json({ error: 'Each repository must have a valid name', code: 'INVALID_REPOSITORY_NAME' });
+        res.status(400).json({
+          error: 'Each repository must have a valid name',
+          code: 'INVALID_REPOSITORY_NAME',
+        });
         return;
       }
       const owner = repo.owner as Record<string, unknown> | undefined;
       if (!owner || typeof owner.login !== 'string' || typeof owner.avatar_url !== 'string') {
-        res.status(400).json({ error: 'Each repository must have a valid owner with login and avatar_url', code: 'INVALID_REPOSITORY_OWNER' });
+        res.status(400).json({
+          error: 'Each repository must have a valid owner with login and avatar_url',
+          code: 'INVALID_REPOSITORY_OWNER',
+        });
         return;
       }
       if (!repo.html_url || typeof repo.html_url !== 'string') {
-        res.status(400).json({ error: 'Each repository must have a valid html_url', code: 'INVALID_REPOSITORY_HTML_URL' });
+        res.status(400).json({
+          error: 'Each repository must have a valid html_url',
+          code: 'INVALID_REPOSITORY_HTML_URL',
+        });
         return;
       }
       if (typeof repo.stargazers_count !== 'number' || repo.stargazers_count < 0) {
-        res.status(400).json({ error: 'Each repository must have a valid non-negative stargazers_count', code: 'INVALID_STARGAZERS_COUNT' });
+        res.status(400).json({
+          error: 'Each repository must have a valid non-negative stargazers_count',
+          code: 'INVALID_STARGAZERS_COUNT',
+        });
         return;
       }
       // 校验 vector_indexed_at：允许 null/undefined 或合法 ISO 8601 字符串
-      if (repo.vector_indexed_at !== null && repo.vector_indexed_at !== undefined && repo.vector_indexed_at !== '') {
-        if (typeof repo.vector_indexed_at !== 'string' || isNaN(Date.parse(repo.vector_indexed_at))) {
-          res.status(400).json({ error: 'vector_indexed_at must be an ISO 8601 string or null', code: 'INVALID_VECTOR_INDEXED_AT' });
+      if (
+        repo.vector_indexed_at !== null &&
+        repo.vector_indexed_at !== undefined &&
+        repo.vector_indexed_at !== ''
+      ) {
+        if (
+          typeof repo.vector_indexed_at !== 'string' ||
+          isNaN(Date.parse(repo.vector_indexed_at))
+        ) {
+          res.status(400).json({
+            error: 'vector_indexed_at must be an ISO 8601 string or null',
+            code: 'INVALID_VECTOR_INDEXED_AT',
+          });
           return;
         }
       }
@@ -258,12 +291,14 @@ router.put('/api/repositories', (req, res) => {
         // avoid recompiling variable-length SQL statements.
         db.exec('CREATE TEMP TABLE IF NOT EXISTS _gsm_sync_kept_repo_ids (id INTEGER PRIMARY KEY)');
         const clearKeptIds = db.prepare('DELETE FROM temp._gsm_sync_kept_repo_ids');
-        const insertKeptId = db.prepare('INSERT OR IGNORE INTO temp._gsm_sync_kept_repo_ids (id) VALUES (?)');
+        const insertKeptId = db.prepare(
+          'INSERT OR IGNORE INTO temp._gsm_sync_kept_repo_ids (id) VALUES (?)',
+        );
         const deleteReleasesNotKept = db.prepare(
-          'DELETE FROM releases WHERE NOT EXISTS (SELECT 1 FROM temp._gsm_sync_kept_repo_ids k WHERE k.id = releases.repo_id)'
+          'DELETE FROM releases WHERE NOT EXISTS (SELECT 1 FROM temp._gsm_sync_kept_repo_ids k WHERE k.id = releases.repo_id)',
         );
         const deleteRepositoriesNotKept = db.prepare(
-          'DELETE FROM repositories WHERE NOT EXISTS (SELECT 1 FROM temp._gsm_sync_kept_repo_ids k WHERE k.id = repositories.id)'
+          'DELETE FROM repositories WHERE NOT EXISTS (SELECT 1 FROM temp._gsm_sync_kept_repo_ids k WHERE k.id = repositories.id)',
         );
 
         clearKeptIds.run();
@@ -281,28 +316,41 @@ router.put('/api/repositories', (req, res) => {
         // 仅当 payload 显式提供 license 字段时才覆盖已存储值；省略（旧客户端/旧备份）则保留。
         const licenseProvided = Object.hasOwn(repo, 'license') ? 1 : 0;
         stmt.run(
-          repo.id, repo.name, repo.full_name, repo.description ?? null,
-          repo.html_url, repo.stargazers_count ?? 0, repo.language ?? null,
-          repo.created_at ?? null, repo.updated_at ?? null, repo.pushed_at ?? null,
+          repo.id,
+          repo.name,
+          repo.full_name,
+          repo.description ?? null,
+          repo.html_url,
+          repo.stargazers_count ?? 0,
+          repo.language ?? null,
+          repo.created_at ?? null,
+          repo.updated_at ?? null,
+          repo.pushed_at ?? null,
           repo.starred_at ?? null,
-          owner?.login ?? '', owner?.avatar_url ?? null,
+          owner?.login ?? '',
+          owner?.avatar_url ?? null,
           JSON.stringify(Array.isArray(repo.topics) ? repo.topics : []),
           repo.ai_summary ?? null,
           JSON.stringify(Array.isArray(repo.ai_tags) ? repo.ai_tags : []),
           JSON.stringify(Array.isArray(repo.ai_platforms) ? repo.ai_platforms : []),
-          repo.analyzed_at ?? null, (repo.analysis_failed === true || repo.analysis_failed === 1) ? 1 : 0,
+          repo.analyzed_at ?? null,
+          repo.analysis_failed === true || repo.analysis_failed === 1 ? 1 : 0,
           repo.custom_description ?? null,
           JSON.stringify(Array.isArray(repo.custom_tags) ? repo.custom_tags : []),
-          repo.custom_category ?? null, (repo.category_locked === true || repo.category_locked === 1) ? 1 : 0, repo.last_edited ?? null,
-          (repo.subscribed_to_releases === true || repo.subscribed_to_releases === 1) ? 1 : 0,
+          repo.custom_category ?? null,
+          repo.category_locked === true || repo.category_locked === 1 ? 1 : 0,
+          repo.last_edited ?? null,
+          repo.subscribed_to_releases === true || repo.subscribed_to_releases === 1 ? 1 : 0,
           repo.vector_indexed_at ?? null,
           toLicenseSpdxId(repo.license),
           // 备份中 vector_indexed_license 已是规范化的 SPDX id 字符串或 null；
           // 非 string 一律清空，避免奇怪类型破坏增量谓词的字符串比较。
-          typeof repo.vector_indexed_license === 'string' ? repo.vector_indexed_license || null : null,
+          typeof repo.vector_indexed_license === 'string'
+            ? repo.vector_indexed_license || null
+            : null,
           toDisplayPref(repo.description_display, DESCRIPTION_DISPLAY_VALUES),
           toDisplayPref(repo.tags_display, TAGS_DISPLAY_VALUES),
-          { licenseProvided }
+          { licenseProvided },
         );
         count++;
       }
@@ -313,7 +361,9 @@ router.put('/api/repositories', (req, res) => {
     res.json({ upserted: count });
   } catch (err) {
     console.error('PUT /api/repositories error:', err);
-    res.status(500).json({ error: 'Failed to upsert repositories', code: 'UPSERT_REPOSITORIES_FAILED' });
+    res
+      .status(500)
+      .json({ error: 'Failed to upsert repositories', code: 'UPSERT_REPOSITORIES_FAILED' });
   }
 });
 
@@ -329,21 +379,20 @@ router.patch('/api/repositories/:id', (req, res) => {
       ai_tags: (v) => JSON.stringify(Array.isArray(v) ? v : []),
       ai_platforms: (v) => JSON.stringify(Array.isArray(v) ? v : []),
       analyzed_at: (v) => v,
-      analysis_failed: (v) => (v === true || v === 1) ? 1 : 0,
+      analysis_failed: (v) => (v === true || v === 1 ? 1 : 0),
       custom_description: (v) => v,
       custom_tags: (v) => JSON.stringify(Array.isArray(v) ? v : []),
       custom_category: (v) => v,
-      category_locked: (v) => (v === true || v === 1) ? 1 : 0,
+      category_locked: (v) => (v === true || v === 1 ? 1 : 0),
       description_display: (v) => toDisplayPref(v, DESCRIPTION_DISPLAY_VALUES),
       tags_display: (v) => toDisplayPref(v, TAGS_DISPLAY_VALUES),
       last_edited: (v) => v,
-      subscribed_to_releases: (v) => (v === true || v === 1) ? 1 : 0,
+      subscribed_to_releases: (v) => (v === true || v === 1 ? 1 : 0),
       // 规范化：null/undefined/空字符串 → null；仅接受字符串（ISO 时间戳）
-      vector_indexed_at: (v) =>
-        (v === null || v === undefined || v === '') ? null : v,
+      vector_indexed_at: (v) => (v === null || v === undefined || v === '' ? null : v),
       // vector_indexed_license：规范化为 SPDX id 字符串或 null；非字符串一律清空。
       vector_indexed_license: (v) =>
-        (v === null || v === undefined || v === '' || typeof v !== 'string') ? null : v,
+        v === null || v === undefined || v === '' || typeof v !== 'string' ? null : v,
       description: (v) => v,
       name: (v) => v,
     };
@@ -351,7 +400,12 @@ router.patch('/api/repositories/:id', (req, res) => {
     // 校验 vector_indexed_at 类型：只允许 null 或 ISO 8601 字符串，拒绝数字/布尔/对象/非日期字符串
     if ('vector_indexed_at' in updates) {
       const v = updates.vector_indexed_at;
-      if (v !== null && v !== undefined && v !== '' && (typeof v !== 'string' || isNaN(Date.parse(v)))) {
+      if (
+        v !== null &&
+        v !== undefined &&
+        v !== '' &&
+        (typeof v !== 'string' || isNaN(Date.parse(v)))
+      ) {
         res.status(400).json({
           error: 'vector_indexed_at must be an ISO string or null',
           code: 'INVALID_VECTOR_INDEXED_AT',
@@ -378,7 +432,8 @@ router.patch('/api/repositories/:id', (req, res) => {
     values.push(id);
     db.prepare(`UPDATE repositories SET ${setClauses.join(', ')} WHERE id = ?`).run(...values);
 
-    const row = db.prepare('SELECT * FROM repositories WHERE id = ?').get(id) as Record<string, unknown> | undefined;
+    const row = db.prepare('SELECT * FROM repositories WHERE id = ?').get(id) as
+      Record<string, unknown> | undefined;
     if (!row) {
       res.status(404).json({ error: 'Repository not found', code: 'REPOSITORY_NOT_FOUND' });
       return;
@@ -386,7 +441,9 @@ router.patch('/api/repositories/:id', (req, res) => {
     res.json(transformRepo(row));
   } catch (err) {
     console.error('PATCH /api/repositories error:', err);
-    res.status(500).json({ error: 'Failed to update repository', code: 'UPDATE_REPOSITORY_FAILED' });
+    res
+      .status(500)
+      .json({ error: 'Failed to update repository', code: 'UPDATE_REPOSITORY_FAILED' });
   }
 });
 
@@ -402,7 +459,10 @@ router.post('/api/repositories/batch-delete', (req, res) => {
     const uniqueIds = new Set<number>();
     for (const id of ids) {
       if (typeof id !== 'number' || !Number.isInteger(id) || !Number.isSafeInteger(id) || id <= 0) {
-        res.status(400).json({ error: 'Each id must be a valid positive integer', code: 'INVALID_REPOSITORY_ID' });
+        res.status(400).json({
+          error: 'Each id must be a valid positive integer',
+          code: 'INVALID_REPOSITORY_ID',
+        });
         return;
       }
       uniqueIds.add(id);
@@ -433,7 +493,10 @@ router.post('/api/repositories/batch-delete', (req, res) => {
     res.json(result);
   } catch (err) {
     console.error('POST /api/repositories/batch-delete error:', err);
-    res.status(500).json({ error: 'Failed to batch delete repositories', code: 'BATCH_DELETE_REPOSITORIES_FAILED' });
+    res.status(500).json({
+      error: 'Failed to batch delete repositories',
+      code: 'BATCH_DELETE_REPOSITORIES_FAILED',
+    });
   }
 });
 
@@ -442,13 +505,17 @@ router.delete('/api/repositories/:id', (req, res) => {
   try {
     const idStr = req.params.id;
     if (!/^\d+$/.test(idStr)) {
-      res.status(400).json({ error: 'Valid repository id required', code: 'INVALID_REPOSITORY_ID' });
+      res
+        .status(400)
+        .json({ error: 'Valid repository id required', code: 'INVALID_REPOSITORY_ID' });
       return;
     }
     const id = parseInt(idStr, 10);
 
     if (isNaN(id) || id <= 0) {
-      res.status(400).json({ error: 'Valid repository id required', code: 'INVALID_REPOSITORY_ID' });
+      res
+        .status(400)
+        .json({ error: 'Valid repository id required', code: 'INVALID_REPOSITORY_ID' });
       return;
     }
 
@@ -459,10 +526,10 @@ router.delete('/api/repositories/:id', (req, res) => {
     const deleteAll = db.transaction(() => {
       const releaseResult = deleteReleases.run(id);
       const repoResult = deleteRepo.run(id);
-      
+
       return {
         releasesDeleted: releaseResult.changes,
-        repoDeleted: repoResult.changes
+        repoDeleted: repoResult.changes,
       };
     });
 
@@ -473,14 +540,16 @@ router.delete('/api/repositories/:id', (req, res) => {
       return;
     }
 
-    res.json({ 
-      deleted: true, 
+    res.json({
+      deleted: true,
       id,
-      releasesDeleted: result.releasesDeleted
+      releasesDeleted: result.releasesDeleted,
     });
   } catch (err) {
     console.error('DELETE /api/repositories/:id error:', err);
-    res.status(500).json({ error: 'Failed to delete repository', code: 'DELETE_REPOSITORY_FAILED' });
+    res
+      .status(500)
+      .json({ error: 'Failed to delete repository', code: 'DELETE_REPOSITORY_FAILED' });
   }
 });
 

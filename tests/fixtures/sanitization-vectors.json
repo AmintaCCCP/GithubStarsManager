@@ -127,18 +127,8 @@
     },
     {
       "name": "mixed array sanitized item-wise",
-      "input": [
-        "ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        "safe",
-        42,
-        null
-      ],
-      "expected": [
-        "***aaaa",
-        "safe",
-        42,
-        null
-      ]
+      "input": ["ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "safe", 42, null],
+      "expected": ["***aaaa", "safe", 42, null]
     },
     {
       "name": "innocuous object passes through",

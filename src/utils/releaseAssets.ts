@@ -30,7 +30,7 @@ export function assetsFingerprint(assets: ReleaseAsset[] | undefined): string {
  */
 export function hasAssetsChanged(
   current: ReleaseAsset[] | undefined,
-  incoming: ReleaseAsset[] | undefined
+  incoming: ReleaseAsset[] | undefined,
 ): boolean {
   return assetsFingerprint(current) !== assetsFingerprint(incoming);
 }
@@ -44,13 +44,13 @@ export function changedAssetIds(
   current: ReleaseAsset[] | undefined,
   incoming: ReleaseAsset[] | undefined,
 ): number[] {
-  const currentById = new Map((current || []).map(asset => [asset.id, asset]));
+  const currentById = new Map((current || []).map((asset) => [asset.id, asset]));
   return (incoming || [])
-    .filter(asset => {
+    .filter((asset) => {
       const previous = currentById.get(asset.id);
       return !previous || assetFingerprint(previous) !== assetFingerprint(asset);
     })
-    .map(asset => asset.id);
+    .map((asset) => asset.id);
 }
 
 /**
@@ -66,9 +66,9 @@ export function changedAssetIds(
  */
 export function findReleasesWithChangedAssets(
   latestReleases: Release[] | undefined,
-  currentReleases: Release[]
+  currentReleases: Release[],
 ): Release[] {
-  const byId = new Map(currentReleases.map(r => [r.id, r]));
+  const byId = new Map(currentReleases.map((r) => [r.id, r]));
   return (latestReleases || []).flatMap((latest) => {
     const local = byId.get(latest.id);
     if (!local) return [];
@@ -84,10 +84,12 @@ export function findReleasesWithChangedAssets(
       localDisplayName !== latestDisplayName || local.tag_name !== latest.tag_name;
     if (!assetsChanged && !bodyChanged && !metaChanged) return [];
 
-    return [{
-      ...latest,
-      updated_asset_ids: changedAssetIds(local.assets, latest.assets),
-    }];
+    return [
+      {
+        ...latest,
+        updated_asset_ids: changedAssetIds(local.assets, latest.assets),
+      },
+    ];
   });
 }
 
@@ -96,7 +98,9 @@ export function findReleasesWithChangedAssets(
  * 使用 Date.parse 避免为每条 Release 与资产重复分配 Date 对象；
  * 若 published_at 无法解析，保持 NaN（与 Invalid Date 语义一致）。
  */
-export function effectiveReleaseTimestamp(release: Pick<Release, 'published_at' | 'assets'>): number {
+export function effectiveReleaseTimestamp(
+  release: Pick<Release, 'published_at' | 'assets'>,
+): number {
   let latest = Date.parse(release.published_at);
   if (Array.isArray(release.assets)) {
     for (const asset of release.assets) {
@@ -153,7 +157,7 @@ export function latestEffectiveRelease<T extends Pick<Release, 'published_at' | 
  * 创建之后上传的，该条件对大多数 Release 恒为真，会造成大面积误报。
  */
 export function shouldShowAssetsUpdatedIndicator(
-  release: Pick<Release, 'updated_asset_ids'>
+  release: Pick<Release, 'updated_asset_ids'>,
 ): boolean {
   return (release.updated_asset_ids?.length ?? 0) > 0;
 }
@@ -190,36 +194,76 @@ export type AssetPlatform = 'macos' | 'windows' | 'linux' | 'android' | 'ios' | 
 /** OS 语义词表：token → 平台。 */
 export const OS_TOKEN_PLATFORM: Record<string, AssetPlatform> = {
   // macOS（含历史写法 osx 与内核名 darwin）
-  macos: 'macos', mac: 'macos', osx: 'macos', darwin: 'macos', apple: 'macos',
-  macosx: 'macos', osx64: 'macos', darwin64: 'macos',
+  macos: 'macos',
+  mac: 'macos',
+  osx: 'macos',
+  darwin: 'macos',
+  apple: 'macos',
+  macosx: 'macos',
+  osx64: 'macos',
+  darwin64: 'macos',
   // Windows（win32/win64 常见于 C++ 生态，mingw 是其工具链）
-  windows: 'windows', win: 'windows', win32: 'windows', win64: 'windows', mingw: 'windows',
+  windows: 'windows',
+  win: 'windows',
+  win32: 'windows',
+  win64: 'windows',
+  mingw: 'windows',
   msvc: 'windows',
   // Linux（发行版与 libc 变体：alpine/musl 只出现在 Linux 生态）
-  linux: 'linux', ubuntu: 'linux', debian: 'linux', fedora: 'linux', redhat: 'linux',
-  archlinux: 'linux', arch: 'linux', manjaro: 'linux', alpine: 'linux', musl: 'linux',
-  raspberrypi: 'linux', raspbian: 'linux', nixos: 'linux', linux64: 'linux', linux32: 'linux',
-  musllinux: 'linux', manylinux: 'linux', anylinux: 'linux',
+  linux: 'linux',
+  ubuntu: 'linux',
+  debian: 'linux',
+  fedora: 'linux',
+  redhat: 'linux',
+  archlinux: 'linux',
+  arch: 'linux',
+  manjaro: 'linux',
+  alpine: 'linux',
+  musl: 'linux',
+  raspberrypi: 'linux',
+  raspbian: 'linux',
+  nixos: 'linux',
+  linux64: 'linux',
+  linux32: 'linux',
+  musllinux: 'linux',
+  manylinux: 'linux',
+  anylinux: 'linux',
   // 移动端
   android: 'android',
-  ios: 'ios', ipados: 'ios', iphone: 'ios',
+  ios: 'ios',
+  ipados: 'ios',
+  iphone: 'ios',
   // 容器镜像（docker save 导出的 tar 等）
   docker: 'docker',
 };
 
 /** 决定性扩展名 → 平台；使用时按后缀长度降序逐个 endsWith。 */
-const PLATFORM_EXTENSIONS: ReadonlyArray<readonly [suffix: string, platform: AssetPlatform]> = ([
-  ['.app.tar.gz', 'macos'], ['.app.zip', 'macos'],
-  ['.dmg', 'macos'], ['.pkg', 'macos'],
-  ['.exe', 'windows'], ['.msi', 'windows'], ['.msix', 'windows'],
-  ['.appx', 'windows'], ['.appxbundle', 'windows'],
-  ['.appinstaller', 'windows'], ['.msibundle', 'windows'],
-  ['.appimage', 'linux'], ['.flatpak', 'linux'], ['.snap', 'linux'],
-  ['.deb', 'linux'], ['.rpm', 'linux'],
-  ['.pkg.tar.zst', 'linux'], ['.pkg.tar.xz', 'linux'],
-  ['.apk', 'android'], ['.aab', 'android'], ['.apks', 'android'],
-  ['.ipa', 'ios'],
-] as Array<[string, AssetPlatform]>).sort((a, b) => b[0].length - a[0].length);
+const PLATFORM_EXTENSIONS: ReadonlyArray<readonly [suffix: string, platform: AssetPlatform]> = (
+  [
+    ['.app.tar.gz', 'macos'],
+    ['.app.zip', 'macos'],
+    ['.dmg', 'macos'],
+    ['.pkg', 'macos'],
+    ['.exe', 'windows'],
+    ['.msi', 'windows'],
+    ['.msix', 'windows'],
+    ['.appx', 'windows'],
+    ['.appxbundle', 'windows'],
+    ['.appinstaller', 'windows'],
+    ['.msibundle', 'windows'],
+    ['.appimage', 'linux'],
+    ['.flatpak', 'linux'],
+    ['.snap', 'linux'],
+    ['.deb', 'linux'],
+    ['.rpm', 'linux'],
+    ['.pkg.tar.zst', 'linux'],
+    ['.pkg.tar.xz', 'linux'],
+    ['.apk', 'android'],
+    ['.aab', 'android'],
+    ['.apks', 'android'],
+    ['.ipa', 'ios'],
+  ] as Array<[string, AssetPlatform]>
+).sort((a, b) => b[0].length - a[0].length);
 
 /** content_type 中的平台语义片段 → 平台。 */
 const CONTENT_TYPE_PLATFORM: ReadonlyArray<readonly [pattern: RegExp, platform: AssetPlatform]> = [
@@ -231,7 +275,10 @@ const CONTENT_TYPE_PLATFORM: ReadonlyArray<readonly [pattern: RegExp, platform: 
 
 /** 把文件名切成小写语义 token；分隔符为字母数字以外的任意字符。 */
 function tokenize(name: string): string[] {
-  return name.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  return name
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
 }
 
 /**

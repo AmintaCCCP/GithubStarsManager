@@ -81,7 +81,7 @@ const renderSidebar = (
       onCategorySelect={options?.onCategorySelect ?? vi.fn()}
       mobileOpen={options?.mobileOpen}
       onMobileOpenChange={options?.onMobileOpenChange}
-    />
+    />,
   );
   return utils;
 };
@@ -100,9 +100,8 @@ beforeEach(() => {
   useRepositoryDragStore.getState().endDrag();
   storeState.isSidebarCollapsed = false;
   storeState.customCategories = [];
-  mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) => (
-    selector ? selector(storeState) : storeState
-  )) as typeof useAppStore);
+  mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) =>
+    selector ? selector(storeState) : storeState) as typeof useAppStore);
 });
 
 afterEach(() => {
@@ -192,23 +191,32 @@ describe('CategorySidebar quick access', () => {
     renderSidebar();
 
     fireEvent.click(screen.getByRole('button', { name: /已订阅 Release/ }));
-    expect(storeState.setSearchFilters).toHaveBeenCalledWith(expect.objectContaining({
-      isSubscribed: true,
-      isAnalyzed: undefined,
-    }));
+    expect(storeState.setSearchFilters).toHaveBeenCalledWith(
+      expect.objectContaining({
+        isSubscribed: true,
+        isAnalyzed: undefined,
+      }),
+    );
 
     fireEvent.click(screen.getByRole('button', { name: /待整理/ }));
-    expect(storeState.setSearchFilters).toHaveBeenCalledWith(expect.objectContaining({
-      isSubscribed: undefined,
-      isAnalyzed: false,
-    }));
+    expect(storeState.setSearchFilters).toHaveBeenCalledWith(
+      expect.objectContaining({
+        isSubscribed: undefined,
+        isAnalyzed: false,
+      }),
+    );
   });
 
   it('counts needs-review rows with the same predicate as the filter', () => {
     stubViewport(1440);
     const repositories = [
       { id: 1, full_name: 'owner/pending', analyzed_at: null, analysis_failed: false },
-      { id: 2, full_name: 'owner/failed', analyzed_at: '2026-10-28T00:00:00.000Z', analysis_failed: true },
+      {
+        id: 2,
+        full_name: 'owner/failed',
+        analyzed_at: '2026-10-28T00:00:00.000Z',
+        analysis_failed: true,
+      },
     ] as Repository[];
 
     renderSidebar(repositories);

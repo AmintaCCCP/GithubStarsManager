@@ -128,10 +128,24 @@ describe('forkSyncClassification', () => {
     expect(getForkSidebarBucket(createDetachedForkResult())).toBe('detached');
     expect(getForkSidebarBucket(createFailedForkResult('HTTP 403'))).toBe('failed');
     expect(getForkSidebarBucket(undefined)).toBe('unchecked');
-    expect(getForkSidebarBucket(classifyCompareResponse({ status: 'diverged', behind_by: 2, ahead_by: 1 }))).toBe('diverged');
-    expect(getForkSidebarBucket(classifyCompareResponse({ status: 'behind', behind_by: 2, ahead_by: 0 }))).toBe('update');
-    expect(getForkSidebarBucket(classifyCompareResponse({ status: 'identical', behind_by: 0, ahead_by: 0 }))).toBe('current');
-    expect(getForkSidebarBucket(classifyCompareResponse({ status: 'ahead', behind_by: 0, ahead_by: 2 }))).toBe('current');
+    expect(
+      getForkSidebarBucket(
+        classifyCompareResponse({ status: 'diverged', behind_by: 2, ahead_by: 1 }),
+      ),
+    ).toBe('diverged');
+    expect(
+      getForkSidebarBucket(
+        classifyCompareResponse({ status: 'behind', behind_by: 2, ahead_by: 0 }),
+      ),
+    ).toBe('update');
+    expect(
+      getForkSidebarBucket(
+        classifyCompareResponse({ status: 'identical', behind_by: 0, ahead_by: 0 }),
+      ),
+    ).toBe('current');
+    expect(
+      getForkSidebarBucket(classifyCompareResponse({ status: 'ahead', behind_by: 0, ahead_by: 2 })),
+    ).toBe('current');
   });
 
   it('filters safe batch sync candidates strictly and preselects only clean forks', () => {
@@ -144,7 +158,10 @@ describe('forkSyncClassification', () => {
     const failedFork = makeFork(7);
 
     const forkSyncMap = {
-      1: classifyCompareResponse({ status: 'behind', behind_by: 3, ahead_by: 0 }, { parentFullName: 'upstream/repo-1' }),
+      1: classifyCompareResponse(
+        { status: 'behind', behind_by: 3, ahead_by: 0 },
+        { parentFullName: 'upstream/repo-1' },
+      ),
       2: classifyCompareResponse(
         {
           status: 'behind',
@@ -157,15 +174,32 @@ describe('forkSyncClassification', () => {
         },
         { parentFullName: 'upstream/repo-2' },
       ),
-      3: classifyCompareResponse({ status: 'behind', behind_by: 1, ahead_by: 0 }, { parentFullName: 'upstream/repo-3' }),
-      4: classifyCompareResponse({ status: 'diverged', behind_by: 2, ahead_by: 1 }, { parentFullName: 'upstream/repo-4' }),
-      5: classifyCompareResponse({ status: 'behind', behind_by: 2, ahead_by: 0 }, { parentFullName: 'upstream/repo-5' }),
+      3: classifyCompareResponse(
+        { status: 'behind', behind_by: 1, ahead_by: 0 },
+        { parentFullName: 'upstream/repo-3' },
+      ),
+      4: classifyCompareResponse(
+        { status: 'diverged', behind_by: 2, ahead_by: 1 },
+        { parentFullName: 'upstream/repo-4' },
+      ),
+      5: classifyCompareResponse(
+        { status: 'behind', behind_by: 2, ahead_by: 0 },
+        { parentFullName: 'upstream/repo-5' },
+      ),
       6: createDetachedForkResult(),
       7: createFailedForkResult('rate limited'),
     };
 
     const partition = partitionForksForSafeBatchSync(
-      [cleanFork, riskyDeletionFork, activeWfFork, divergedFork, archivedFork, detachedFork, failedFork],
+      [
+        cleanFork,
+        riskyDeletionFork,
+        activeWfFork,
+        divergedFork,
+        archivedFork,
+        detachedFork,
+        failedFork,
+      ],
       forkSyncMap,
       { 3: [activeWorkflow] },
     );

@@ -10,13 +10,18 @@ vi.mock('./cache', () => ({
   readRepositoryFileWithCache: (...args: unknown[]) => mockReadRepositoryFileWithCache(...args),
 }));
 
-const makeInvokeTool = (): EvidenceToolbox['invokeTool'] => vi.fn(async (_name, _params, _summary, _stage, _round, _detail, action) => {
-  try {
-    return { ok: true as const, value: await action(new AbortController().signal) };
-  } catch (error) {
-    return { ok: false as const, errorCode: 'tool_error' as const, message: (error as Error).message };
-  }
-});
+const makeInvokeTool = (): EvidenceToolbox['invokeTool'] =>
+  vi.fn(async (_name, _params, _summary, _stage, _round, _detail, action) => {
+    try {
+      return { ok: true as const, value: await action(new AbortController().signal) };
+    } catch (error) {
+      return {
+        ok: false as const,
+        errorCode: 'tool_error' as const,
+        message: (error as Error).message,
+      };
+    }
+  });
 
 describe('createDocumentLoader', () => {
   beforeEach(() => {
@@ -25,7 +30,9 @@ describe('createDocumentLoader', () => {
 
   it('loads and caches Markdown documents with headings and linked docs, and deduplicates concurrent loads', async () => {
     let releaseRead!: () => void;
-    const readGate = new Promise<void>((resolve) => { releaseRead = resolve; });
+    const readGate = new Promise<void>((resolve) => {
+      releaseRead = resolve;
+    });
     mockReadRepositoryFileWithCache.mockImplementation(async () => {
       await readGate;
       return {

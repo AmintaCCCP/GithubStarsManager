@@ -62,8 +62,7 @@ export interface PluginListResult {
 }
 
 export type PluginOperationResult =
-  | { success: true; dataRemoved?: boolean }
-  | { success: false; error: PluginError };
+  { success: true; dataRemoved?: boolean } | { success: false; error: PluginError };
 
 /** 插件市场的一个自助插件源：GitHub 仓库目录。 */
 export interface PluginSource {
@@ -94,8 +93,7 @@ export interface MarketplaceState {
 }
 
 export type MarketplaceMutationResult =
-  | { success: true; state: MarketplaceState }
-  | { success: false; error: PluginError };
+  { success: true; state: MarketplaceState } | { success: false; error: PluginError };
 
 export interface MarketplaceInstallRequest {
   sourceId: string;
@@ -113,8 +111,7 @@ export type PluginActionResult =
   | { type: 'notice'; level: 'info' | 'warning' | 'error'; message: string };
 
 export type RunPluginActionResult =
-  | { success: true; result: PluginActionResult }
-  | { success: false; error: PluginError };
+  { success: true; result: PluginActionResult } | { success: false; error: PluginError };
 
 export interface RunPluginActionRequest {
   pluginId: string;
@@ -124,7 +121,10 @@ export interface RunPluginActionRequest {
 
 export interface ElectronPluginAPI {
   list: () => Promise<PluginListResult>;
-  installFromDirectory: () => Promise<({ success: true; pluginId: string } | { success: false; canceled?: boolean; error?: PluginError })>;
+  installFromDirectory: () => Promise<
+    | { success: true; pluginId: string }
+    | { success: false; canceled?: boolean; error?: PluginError }
+  >;
   enable: (pluginId: string, grantedPermissions: string[]) => Promise<PluginOperationResult>;
   disable: (pluginId: string) => Promise<PluginOperationResult>;
   uninstall: (pluginId: string, removePluginData?: boolean) => Promise<PluginOperationResult>;
@@ -133,25 +133,47 @@ export interface ElectronPluginAPI {
     pluginId: string;
     processorId: string;
     repositories: Repository[];
-  }) => Promise<{ success: true; result: { repositories: Array<{ id: number; summary?: string; tags?: string[]; category?: string }> } } | { success: false; error: PluginError }>;
-  pushSnapshot: (snapshot: { repositories: Repository[]; releases: Release[] }) => Promise<PluginOperationResult & { counts?: { repositories: number; releases: number } }>;
+  }) => Promise<
+    | {
+        success: true;
+        result: {
+          repositories: Array<{ id: number; summary?: string; tags?: string[]; category?: string }>;
+        };
+      }
+    | { success: false; error: PluginError }
+  >;
+  pushSnapshot: (snapshot: {
+    repositories: Repository[];
+    releases: Release[];
+  }) => Promise<PluginOperationResult & { counts?: { repositories: number; releases: number } }>;
   runReleaseProcessor: (request: {
     pluginId: string;
     processorId: string;
     repository?: Repository;
     release: Release;
-  }) => Promise<{ success: true; result: PluginReleaseRecommendation } | { success: false; error: PluginError }>;
+  }) => Promise<
+    { success: true; result: PluginReleaseRecommendation } | { success: false; error: PluginError }
+  >;
   downloadReleaseAsset: (request: {
     pluginId: string;
     releaseId: number;
     assetId: number;
-  }) => Promise<({ success: true; fileName: string; bytes: number } | { success: false; canceled?: boolean; error?: PluginError })>;
+  }) => Promise<
+    | { success: true; fileName: string; bytes: number }
+    | { success: false; canceled?: boolean; error?: PluginError }
+  >;
   runExporter: (request: {
     pluginId: string;
     exporterId: string;
     repositories: Repository[];
-  }) => Promise<{ success: true; result: { content: string; fileName: string; mimeType: string } } | { success: false; error: PluginError }>;
-  getPage: (pluginId: string, pageId: string) => Promise<{ success: true; url: string } | { success: false; error: PluginError }>;
+  }) => Promise<
+    | { success: true; result: { content: string; fileName: string; mimeType: string } }
+    | { success: false; error: PluginError }
+  >;
+  getPage: (
+    pluginId: string,
+    pageId: string,
+  ) => Promise<{ success: true; url: string } | { success: false; error: PluginError }>;
   requestPageCapability: (request: {
     pluginId: string;
     pageId: string;
@@ -160,16 +182,29 @@ export interface ElectronPluginAPI {
   }) => Promise<{ success: true; value: unknown } | { success: false; error: PluginError }>;
   getSearchEndpoint: () => Promise<{ endpoint: string | null }>;
   configureWebSearch: (endpoint: string | null) => Promise<PluginOperationResult>;
-  searchWeb: (request: { pluginId: string; pageId: string; args: { query: string; limit?: number } }) =>
-    Promise<{ success: true; value: Array<{ title: string; url: string; snippet: string }> } | { success: false; error: PluginError }>;
+  searchWeb: (request: {
+    pluginId: string;
+    pageId: string;
+    args: { query: string; limit?: number };
+  }) => Promise<
+    | { success: true; value: Array<{ title: string; url: string; snippet: string }> }
+    | { success: false; error: PluginError }
+  >;
   marketplace: {
     getState: () => Promise<MarketplaceState>;
     addSource: (input: { url: string; name?: string }) => Promise<MarketplaceMutationResult>;
-    updateSource: (input: { id: string; url?: string; name?: string }) => Promise<MarketplaceMutationResult>;
+    updateSource: (input: {
+      id: string;
+      url?: string;
+      name?: string;
+    }) => Promise<MarketplaceMutationResult>;
     removeSource: (input: { id: string }) => Promise<MarketplaceMutationResult>;
     refresh: (options?: { sourceId?: string }) => Promise<MarketplaceMutationResult>;
-    install: (request: MarketplaceInstallRequest) => Promise<
-      { success: true; pluginId: string; permissionsChanged?: boolean; keptEnabled?: boolean } | { success: false; error: PluginError }
+    install: (
+      request: MarketplaceInstallRequest,
+    ) => Promise<
+      | { success: true; pluginId: string; permissionsChanged?: boolean; keptEnabled?: boolean }
+      | { success: false; error: PluginError }
     >;
   };
 }

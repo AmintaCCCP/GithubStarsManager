@@ -63,7 +63,10 @@ function createPluginRuntime({
     readyPromise = new Promise((resolve, reject) => {
       const startupTimeout = setTimeout(() => {
         if (worker !== runtimeWorker) return;
-        const error = protocolError('PLUGIN_RUNTIME_TIMEOUT', 'Plugin runtime did not start in time');
+        const error = protocolError(
+          'PLUGIN_RUNTIME_TIMEOUT',
+          'Plugin runtime did not start in time',
+        );
         reject(error);
         terminate(error);
       }, timeoutMs);
@@ -77,21 +80,27 @@ function createPluginRuntime({
             .then(() => capabilityHandler(message.request))
             .then(
               (result) => {
-                if (worker === requestWorker) requestWorker?.postMessage({
-                  type: 'host-response', requestId: message.requestId, success: true, result,
-                });
+                if (worker === requestWorker)
+                  requestWorker?.postMessage({
+                    type: 'host-response',
+                    requestId: message.requestId,
+                    success: true,
+                    result,
+                  });
               },
               (cause) => {
-                if (worker === requestWorker) requestWorker?.postMessage({
-                  type: 'host-response',
-                  requestId: message.requestId,
-                  success: false,
-                  error: {
-                    code: typeof cause?.code === 'string' ? cause.code : 'PLUGIN_CAPABILITY_FAILED',
-                    message: cause instanceof Error ? cause.message : 'Host capability failed',
-                  },
-                });
-              }
+                if (worker === requestWorker)
+                  requestWorker?.postMessage({
+                    type: 'host-response',
+                    requestId: message.requestId,
+                    success: false,
+                    error: {
+                      code:
+                        typeof cause?.code === 'string' ? cause.code : 'PLUGIN_CAPABILITY_FAILED',
+                      message: cause instanceof Error ? cause.message : 'Host capability failed',
+                    },
+                  });
+              },
             );
           return;
         }
@@ -102,7 +111,10 @@ function createPluginRuntime({
         }
         if (message?.type === 'startup-error') {
           clearStartupTimer(startupTimeout);
-          const error = protocolError(message.error?.code || 'PLUGIN_RUNTIME_ERROR', message.error?.message || 'Plugin failed to load');
+          const error = protocolError(
+            message.error?.code || 'PLUGIN_RUNTIME_ERROR',
+            message.error?.message || 'Plugin failed to load',
+          );
           reject(error);
           terminate(error);
           return;
@@ -115,20 +127,31 @@ function createPluginRuntime({
         if (message.success) {
           request.resolve(message.result);
         } else {
-          request.reject(protocolError(message.error?.code || 'PLUGIN_RUNTIME_ERROR', message.error?.message || 'Plugin call failed'));
+          request.reject(
+            protocolError(
+              message.error?.code || 'PLUGIN_RUNTIME_ERROR',
+              message.error?.message || 'Plugin call failed',
+            ),
+          );
         }
       });
       runtimeWorker.on('error', (cause) => {
         clearStartupTimer(startupTimeout);
         if (worker !== runtimeWorker) return;
-        const error = protocolError('PLUGIN_RUNTIME_ERROR', cause.message || 'Plugin worker failed');
+        const error = protocolError(
+          'PLUGIN_RUNTIME_ERROR',
+          cause.message || 'Plugin worker failed',
+        );
         reject(error);
         terminate(error);
       });
       runtimeWorker.on('exit', (code) => {
         clearStartupTimer(startupTimeout);
         if (worker !== runtimeWorker) return;
-        const error = protocolError('PLUGIN_RUNTIME_EXITED', `Plugin worker exited with code ${code}`);
+        const error = protocolError(
+          'PLUGIN_RUNTIME_EXITED',
+          `Plugin worker exited with code ${code}`,
+        );
         reject(error);
         terminate(error);
       });
@@ -143,7 +166,10 @@ function createPluginRuntime({
     nextRequestId += 1;
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
-        const error = protocolError('PLUGIN_RUNTIME_TIMEOUT', `Plugin method '${method}' timed out`);
+        const error = protocolError(
+          'PLUGIN_RUNTIME_TIMEOUT',
+          `Plugin method '${method}' timed out`,
+        );
         pending.delete(requestId);
         reject(error);
         terminate(error);
@@ -162,13 +188,16 @@ function createPluginRuntime({
     },
     async runProcessor(payload) {
       const result = await invoke('runProcessor', payload);
-      return validatePluginProcessorResult(result, payload.repositories.map((repository) => repository.id));
+      return validatePluginProcessorResult(
+        result,
+        payload.repositories.map((repository) => repository.id),
+      );
     },
     async runReleaseProcessor(payload) {
       const result = await invoke('runReleaseProcessor', payload);
       return validatePluginReleaseProcessorResult(
         result,
-        payload.release.assets.map((asset) => asset.id)
+        payload.release.assets.map((asset) => asset.id),
       );
     },
     async runExporter(payload) {

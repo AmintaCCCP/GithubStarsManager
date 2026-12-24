@@ -82,7 +82,11 @@ describe('logger', () => {
 
     it('serializes a DOMException with independent name and message fields', () => {
       // DOMException 在部分运行时不继承 Error，序列化仍须保留 name
-      logger.warn('net', 'request aborted', new DOMException('signal is aborted without reason', 'AbortError'));
+      logger.warn(
+        'net',
+        'request aborted',
+        new DOMException('signal is aborted without reason', 'AbortError'),
+      );
       const data = lastEntry().data as { name?: string; message?: string };
       expect(data.name).toBe('AbortError');
       expect(data.message).toBe('signal is aborted without reason');
@@ -99,9 +103,17 @@ describe('logger', () => {
     });
 
     it('preserves own enumerable diagnostic fields (e.g. code) on Errors', () => {
-      const error = Object.assign(new Error('failed'), { code: 'ETIMEDOUT', token: 'value-token-123456' });
+      const error = Object.assign(new Error('failed'), {
+        code: 'ETIMEDOUT',
+        token: 'value-token-123456',
+      });
       logger.warn('githubApi', 'API request network error', error);
-      const data = lastEntry().data as { code?: string; token?: string; name?: string; message?: string };
+      const data = lastEntry().data as {
+        code?: string;
+        token?: string;
+        name?: string;
+        message?: string;
+      };
       expect(data.code).toBe('ETIMEDOUT');
       // 附加字段仍走字段名脱敏
       expect(data.token).toBe('***3456');
@@ -115,7 +127,10 @@ describe('logger', () => {
     });
 
     it('keeps the existing field-name masking for non-Error data', () => {
-      logger.info('app', 'sensitive', { token: 'value-token-123456', nested: { apiKey: 'key-abcdef123456' } });
+      logger.info('app', 'sensitive', {
+        token: 'value-token-123456',
+        nested: { apiKey: 'key-abcdef123456' },
+      });
       const data = lastEntry().data as { token?: string; nested?: { apiKey?: string } };
       expect(data.token).toBe('***3456');
       expect(data.nested?.apiKey).toBe('***3456');
@@ -127,7 +142,9 @@ describe('logger', () => {
     });
 
     it('records an Error whose message itself looks like a URL with secrets redacted', () => {
-      const error = new Error('request to https://api.example.com/v1/data?token=supersecret99 failed');
+      const error = new Error(
+        'request to https://api.example.com/v1/data?token=supersecret99 failed',
+      );
       logger.warn('net', 'request failed', error);
       const data = lastEntry().data as { message?: string };
       expect(data.message).toContain('token=***');

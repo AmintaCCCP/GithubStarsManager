@@ -1,7 +1,7 @@
 name: Bug Report
 description: 报告 GithubStarsManager 中可复现的 Bug
-title: "[Bug] "
-labels: ["BUG"]
+title: '[Bug] '
+labels: ['BUG']
 body:
   - type: markdown
     attributes:
@@ -14,10 +14,10 @@ body:
       label: 平台
       description: 你在哪个平台遇到了这个问题？
       options:
-        - "Desktop: MacOS"
-        - "Desktop: Windows"
-        - "Desktop: Linux"
-        - "Web"
+        - 'Desktop: MacOS'
+        - 'Desktop: Windows'
+        - 'Desktop: Linux'
+        - 'Web'
     validations:
       required: true
 
@@ -27,11 +27,11 @@ body:
       label: 后端
       description: 你遇到问题时使用的后端模式是什么？
       options:
-        - "未使用后端 / 纯前端 localStorage"
-        - "本地后端 / npm run dev:server"
-        - "Docker / GHCR 后端"
-        - "远程后端"
-        - "不确定"
+        - '未使用后端 / 纯前端 localStorage'
+        - '本地后端 / npm run dev:server'
+        - 'Docker / GHCR 后端'
+        - '远程后端'
+        - '不确定'
     validations:
       required: true
 
@@ -61,7 +61,7 @@ body:
     attributes:
       label: 附加信息
       description: 补充任何可能帮助定位问题的信息，例如配置方式、相关 Issue、最近变更、浏览器版本、系统架构等。
-      placeholder: "例如：使用 Docker 后端，浏览器为 Chrome 版本 xxx，最近更新到 v0.6.2 后出现。"
+      placeholder: '例如：使用 Docker 后端，浏览器为 Chrome 版本 xxx，最近更新到 v0.6.2 后出现。'
     validations:
       required: false
 
@@ -70,7 +70,7 @@ body:
     attributes:
       label: 日志
       description: 粘贴相关日志，或将日志文件拖拽上传到这里。请先删除 GitHub Token、AI API Key、WebDAV 凭据、API Secret、Encryption Key、代理密码等敏感信息。
-      placeholder: "粘贴日志，或拖拽 .log / .txt / .zip 等文件到这里。"
+      placeholder: '粘贴日志，或拖拽 .log / .txt / .zip 等文件到这里。'
     validations:
       required: false
 
@@ -79,7 +79,7 @@ body:
     attributes:
       label: 截图
       description: 将截图拖拽上传到这里，或粘贴图片链接。
-      placeholder: "拖拽截图到这里，或粘贴图片链接。"
+      placeholder: '拖拽截图到这里，或粘贴图片链接。'
     validations:
       required: false
 
@@ -88,6 +88,6 @@ body:
     attributes:
       label: 视频
       description: 将录屏拖拽上传到这里，或粘贴视频链接。
-      placeholder: "拖拽录屏到这里，或粘贴视频链接。"
+      placeholder: '拖拽录屏到这里，或粘贴视频链接。'
     validations:
       required: false

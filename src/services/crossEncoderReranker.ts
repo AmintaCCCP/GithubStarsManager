@@ -21,7 +21,9 @@ export function deriveRepoKind(repo: Repository): string {
     ...(repo.topics || []),
     ...(repo.ai_tags || []),
     ...(repo.custom_tags || []),
-  ].join(' ').toLowerCase();
+  ]
+    .join(' ')
+    .toLowerCase();
 
   if (/\bawesome[\s-]?list\b|awesome-list|清单/.test(text)) return 'awesome-list';
   if (/\bmcp\b/.test(text)) return 'mcp';
@@ -44,7 +46,7 @@ export function buildCrossEncoderDocument(repo: Repository): string {
     ...(repo.custom_tags || []),
     ...(repo.ai_platforms || []),
   ];
-  const uniqueTags = [...new Set(tags.map(tag => tag.trim()).filter(Boolean))];
+  const uniqueTags = [...new Set(tags.map((tag) => tag.trim()).filter(Boolean))];
   const description = repo.description || '';
   const summary = repo.ai_summary || '';
   const customDescription = repo.custom_description || '';
@@ -67,9 +69,11 @@ export class CrossEncoderReranker {
   constructor(private config: EmbeddingConfig) {}
 
   isAvailable(): boolean {
-    return this.config.apiType === 'siliconflow'
-      && this.config.baseUrl.trim().length > 0
-      && this.config.apiKey.trim().length > 0;
+    return (
+      this.config.apiType === 'siliconflow' &&
+      this.config.baseUrl.trim().length > 0 &&
+      this.config.apiKey.trim().length > 0
+    );
   }
 
   async rerank(
@@ -91,18 +95,20 @@ export class CrossEncoderReranker {
         body: JSON.stringify({
           model: RERANK_MODEL,
           query,
-          documents: documents.map(document => document.text),
+          documents: documents.map((document) => document.text),
           top_n: 50,
           return_documents: false,
         }),
         signal,
       });
       if (!response.ok) {
-        logger.warn('vector-search', 'Cross-encoder request returned a non-OK status', { status: response.status });
+        logger.warn('vector-search', 'Cross-encoder request returned a non-OK status', {
+          status: response.status,
+        });
         return null;
       }
 
-      const data = await response.json() as { results?: unknown };
+      const data = (await response.json()) as { results?: unknown };
       if (!Array.isArray(data.results) || data.results.length === 0) {
         logger.warn('vector-search', 'Cross-encoder response has no usable results');
         return null;
@@ -114,8 +120,15 @@ export class CrossEncoderReranker {
           logger.warn('vector-search', 'Cross-encoder response has a malformed entry');
           return null;
         }
-        const { index, relevance_score: score } = result as { index?: unknown; relevance_score?: unknown };
-        if (!Number.isInteger(index) || (index as number) < 0 || (index as number) >= documents.length) {
+        const { index, relevance_score: score } = result as {
+          index?: unknown;
+          relevance_score?: unknown;
+        };
+        if (
+          !Number.isInteger(index) ||
+          (index as number) < 0 ||
+          (index as number) >= documents.length
+        ) {
           logger.warn('vector-search', 'Cross-encoder response has an out-of-range index');
           return null;
         }
@@ -136,7 +149,9 @@ export class CrossEncoderReranker {
         }));
       // Rank only the returned candidates; the pipeline appends the rest in
       // fusion order and needs the returned count to flag a partial rerank.
-      returned.forEach((result, index) => { result.rank = index + 1; });
+      returned.forEach((result, index) => {
+        result.rank = index + 1;
+      });
       return returned;
     } catch (error) {
       if (isAbortError(error)) throw error;

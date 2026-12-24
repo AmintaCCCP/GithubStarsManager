@@ -26,7 +26,8 @@ vi.mock('../features/discovery/hooks/useDiscoveryRepoActions', () => ({
 const mockedUseWeeklyIssueBody = vi.fn();
 
 vi.mock('../features/discovery/hooks/useWeeklyIssueBody', () => ({
-  useWeeklyIssueBody: (issueNumber: number, enabled: boolean) => mockedUseWeeklyIssueBody()(issueNumber, enabled),
+  useWeeklyIssueBody: (issueNumber: number, enabled: boolean) =>
+    mockedUseWeeklyIssueBody()(issueNumber, enabled),
 }));
 
 vi.mock('./ReadmeModal', () => ({
@@ -63,7 +64,8 @@ const makeWeeklyRepo = (): DiscoveryRepo => ({
 describe('SubscriptionRepoCard weekly channel', () => {
   beforeEach(() => {
     mockedUseAppStore.mockImplementation((selector: (s: unknown) => unknown) =>
-      selector({ language: 'zh', githubToken: 'token' }));
+      selector({ language: 'zh', githubToken: 'token' }),
+    );
     mockedUseWeeklyIssueBody.mockReturnValue(() => ({
       issueData: { body: '项目地址：**https://github.com/foo/bar**' },
       loading: false,
@@ -72,7 +74,13 @@ describe('SubscriptionRepoCard weekly channel', () => {
   });
 
   it('renders weekly badges and the view-original-post button', () => {
-    render(<DialogProvider><TooltipProvider><SubscriptionRepoCard repo={makeWeeklyRepo()} /></TooltipProvider></DialogProvider>);
+    render(
+      <DialogProvider>
+        <TooltipProvider>
+          <SubscriptionRepoCard repo={makeWeeklyRepo()} />
+        </TooltipProvider>
+      </DialogProvider>,
+    );
     expect(screen.getByRole('button', { name: '查看原贴' })).toBeInTheDocument();
     expect(screen.getByText('周刊收录')).toBeInTheDocument();
     expect(screen.getByText('第 300 期')).toBeInTheDocument();
@@ -81,13 +89,25 @@ describe('SubscriptionRepoCard weekly channel', () => {
   it('does not render weekly badges without a weekly issue', () => {
     const repo = makeWeeklyRepo();
     delete repo.weeklyIssue;
-    render(<DialogProvider><TooltipProvider><SubscriptionRepoCard repo={repo} /></TooltipProvider></DialogProvider>);
+    render(
+      <DialogProvider>
+        <TooltipProvider>
+          <SubscriptionRepoCard repo={repo} />
+        </TooltipProvider>
+      </DialogProvider>,
+    );
     expect(screen.queryByRole('button', { name: '查看原贴' })).not.toBeInTheDocument();
     expect(screen.queryByText('周刊收录')).not.toBeInTheDocument();
   });
 
   it('opens the original-post modal with the cached issue body', () => {
-    render(<DialogProvider><TooltipProvider><SubscriptionRepoCard repo={makeWeeklyRepo()} /></TooltipProvider></DialogProvider>);
+    render(
+      <DialogProvider>
+        <TooltipProvider>
+          <SubscriptionRepoCard repo={makeWeeklyRepo()} />
+        </TooltipProvider>
+      </DialogProvider>,
+    );
     fireEvent.click(screen.getByRole('button', { name: '查看原贴' }));
     expect(screen.getByText('【开源自荐】bar')).toBeInTheDocument();
     expect(screen.getByText('在 GitHub 打开')).toBeInTheDocument();

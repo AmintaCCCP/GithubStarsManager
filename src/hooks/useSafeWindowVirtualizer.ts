@@ -76,14 +76,16 @@ export function useSafeWindowVirtualizer<
       const itemKey = hasValidIndex ? instance.options.getItemKey(index) : undefined;
       const existingCachedSize =
         itemKey !== undefined
-          ? cachedSizesRef.current.get(itemKey) ?? instance.measurementsCache[index]?.size
+          ? (cachedSizesRef.current.get(itemKey) ?? instance.measurementsCache[index]?.size)
           : undefined;
 
       if (!isViewActiveRef.current) {
         if (existingCachedSize !== undefined && existingCachedSize > 0) {
           return existingCachedSize;
         }
-        return hasValidIndex ? instance.options.estimateSize(index) : instance.options.estimateSize(0);
+        return hasValidIndex
+          ? instance.options.estimateSize(index)
+          : instance.options.estimateSize(0);
       }
 
       const measured = defaultMeasureElement(element, entry, instance);
@@ -98,7 +100,9 @@ export function useSafeWindowVirtualizer<
         return existingCachedSize;
       }
 
-      return hasValidIndex ? instance.options.estimateSize(index) : instance.options.estimateSize(0);
+      return hasValidIndex
+        ? instance.options.estimateSize(index)
+        : instance.options.estimateSize(0);
     },
     [],
   );

@@ -36,11 +36,7 @@ const ShortcutHarness: React.FC<HarnessProps> = ({
   });
 
   const primaryInput = (
-    <input
-      ref={inputRef}
-      aria-label="Primary search"
-      defaultValue={initialValue}
-    />
+    <input ref={inputRef} aria-label="Primary search" defaultValue={initialValue} />
   );
 
   return (
@@ -277,7 +273,12 @@ describe('useSearchShortcuts', () => {
       const outsideButton = screen.getByRole('button', { name: 'Outside button' });
 
       fireEvent.keyDown(outsideButton, { key: 'k', ctrlKey: true, isComposing: true });
-      fireEvent.keyDown(outsideButton, { key: 'f', ctrlKey: true, shiftKey: true, isComposing: true });
+      fireEvent.keyDown(outsideButton, {
+        key: 'f',
+        ctrlKey: true,
+        shiftKey: true,
+        isComposing: true,
+      });
       fireEvent.keyDown(outsideButton, { key: '/', isComposing: true });
       fireEvent.keyDown(primaryInput, { key: 'Escape', isComposing: true });
 
@@ -301,11 +302,20 @@ describe('useSearchShortcuts', () => {
       );
 
       const primaryInput = screen.getByLabelText('Primary search');
-      const escapeEvent = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      const escapeEvent = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      });
       escapeEvent.preventDefault();
       primaryInput.dispatchEvent(escapeEvent);
 
-      const ctrlKEvent = new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true });
+      const ctrlKEvent = new KeyboardEvent('keydown', {
+        key: 'k',
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
       ctrlKEvent.preventDefault();
       document.dispatchEvent(ctrlKEvent);
 
@@ -341,12 +351,7 @@ describe('useSearchShortcuts', () => {
       const onFocusSearch = vi.fn();
       const onClearSearch = vi.fn();
 
-      render(
-        <ShortcutHarness
-          onFocusSearch={onFocusSearch}
-          onClearSearch={onClearSearch}
-        />,
-      );
+      render(<ShortcutHarness onFocusSearch={onFocusSearch} onClearSearch={onClearSearch} />);
 
       fireEvent.keyDown(screen.getByLabelText('Other input'), { key: '/' });
       fireEvent.keyDown(screen.getByLabelText('Other textarea'), { key: '/' });

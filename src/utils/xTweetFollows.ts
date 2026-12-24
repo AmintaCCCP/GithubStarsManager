@@ -23,7 +23,9 @@ export const normalizeXTweetHandleInput = (input: string): string | null => {
   if (!raw) return null;
 
   let candidate = raw;
-  const urlMatch = raw.match(/^https?:\/\/(?:www\.)?(?:x|twitter)\.com\/([A-Za-z0-9_]{1,15})(?:[/?#].*)?$/i);
+  const urlMatch = raw.match(
+    /^https?:\/\/(?:www\.)?(?:x|twitter)\.com\/([A-Za-z0-9_]{1,15})(?:[/?#].*)?$/i,
+  );
   if (urlMatch) {
     candidate = urlMatch[1];
   } else {
@@ -34,7 +36,8 @@ export const normalizeXTweetHandleInput = (input: string): string | null => {
 };
 
 /** 排序键：按 handle 去重时保留最早添加的记录（按实际时间比较，兼容 +08:00 等偏移） */
-const byAddedAtAsc = (a: XTweetFollow, b: XTweetFollow) => Date.parse(a.addedAt) - Date.parse(b.addedAt);
+const byAddedAtAsc = (a: XTweetFollow, b: XTweetFollow) =>
+  Date.parse(a.addedAt) - Date.parse(b.addedAt);
 
 /** 修复持久化/外部输入的关注列表：去重（handle 大小写不敏感）、剔除非法项。 */
 export const normalizeXTweetFollows = (value: unknown): XTweetFollow[] => {
@@ -42,14 +45,16 @@ export const normalizeXTweetFollows = (value: unknown): XTweetFollow[] => {
 
   const byKey = new Map<string, XTweetFollow>();
   for (const item of value) {
-    const handle = typeof (item as { handle?: unknown })?.handle === 'string'
-      ? normalizeXTweetHandleInput((item as { handle: string }).handle)
-      : null;
+    const handle =
+      typeof (item as { handle?: unknown })?.handle === 'string'
+        ? normalizeXTweetHandleInput((item as { handle: string }).handle)
+        : null;
     if (!handle) continue;
-    const addedAt = typeof (item as { addedAt?: unknown })?.addedAt === 'string'
-      && Number.isFinite(Date.parse((item as { addedAt: string }).addedAt))
-      ? (item as { addedAt: string }).addedAt
-      : '1970-01-01T00:00:00.000Z';
+    const addedAt =
+      typeof (item as { addedAt?: unknown })?.addedAt === 'string' &&
+      Number.isFinite(Date.parse((item as { addedAt: string }).addedAt))
+        ? (item as { addedAt: string }).addedAt
+        : '1970-01-01T00:00:00.000Z';
     const key = handle.toLowerCase();
     const existing = byKey.get(key);
     if (!existing || byAddedAtAsc({ handle, addedAt }, existing) < 0) {
@@ -68,7 +73,10 @@ export const normalizeXTweetAuth = (value: unknown): XTweetAuth | null => {
   if (!value || typeof value !== 'object') return null;
   const cleanField = (val: unknown): string => {
     if (typeof val !== 'string') return '';
-    return val.trim().replace(/^["']|["']$/g, '').trim();
+    return val
+      .trim()
+      .replace(/^["']|["']$/g, '')
+      .trim();
   };
   const authToken = cleanField((value as { authToken?: unknown }).authToken);
   const ct0 = cleanField((value as { ct0?: unknown }).ct0);

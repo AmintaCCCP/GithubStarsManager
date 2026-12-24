@@ -47,7 +47,9 @@ test('Fix Damaged App script responds to --help', (t) => {
 test('Fix Damaged App script rejects non-application directories', (t) => {
   const tmpDir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'non-app-test-'));
   try {
-    const result = spawnSync('bash', [SCRIPT_PATH, '--non-interactive', tmpDir], { encoding: 'utf8' });
+    const result = spawnSync('bash', [SCRIPT_PATH, '--non-interactive', tmpDir], {
+      encoding: 'utf8',
+    });
     if (result.error && result.error.code === 'ENOENT') {
       t.skip('bash not found in environment');
       return;
@@ -85,7 +87,10 @@ test('afterPack hook signs and strictly verifies macOS app bundle', async (t) =>
   const macOsDir = path.join(appDir, 'Contents', 'MacOS');
   fs.mkdirSync(macOsDir, { recursive: true });
   fs.writeFileSync(path.join(macOsDir, 'TestProduct'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
-  fs.writeFileSync(path.join(appDir, 'Contents', 'Info.plist'), '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>TestProduct</string></dict></plist>');
+  fs.writeFileSync(
+    path.join(appDir, 'Contents', 'Info.plist'),
+    '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>TestProduct</string></dict></plist>',
+  );
 
   try {
     await afterPack({
@@ -99,7 +104,9 @@ test('afterPack hook signs and strictly verifies macOS app bundle', async (t) =>
     });
 
     // Verify strict codesign
-    const verify = spawnSync('codesign', ['--verify', '--deep', '--strict', appDir], { encoding: 'utf8' });
+    const verify = spawnSync('codesign', ['--verify', '--deep', '--strict', appDir], {
+      encoding: 'utf8',
+    });
     assert.equal(verify.status, 0, `codesign --verify --deep --strict failed: ${verify.stderr}`);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -122,11 +129,19 @@ test('Open Gatekeeper Friendly removes quarantine attribute on macOS', (t) => {
   fs.writeFileSync(dummyBin, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
 
   const infoPlist = path.join(mockAppDir, 'Contents', 'Info.plist');
-  fs.writeFileSync(infoPlist, '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict></dict></plist>');
+  fs.writeFileSync(
+    infoPlist,
+    '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict></dict></plist>',
+  );
 
   try {
     // Set quarantine attribute on both bundle root and nested binary
-    const setXattr = spawnSync('xattr', ['-w', 'com.apple.quarantine', '0081;test;Chrome;', mockAppDir]);
+    const setXattr = spawnSync('xattr', [
+      '-w',
+      'com.apple.quarantine',
+      '0081;test;Chrome;',
+      mockAppDir,
+    ]);
     if (setXattr.status !== 0) {
       t.skip('xattr not supported on current filesystem');
       return;
@@ -134,10 +149,18 @@ test('Open Gatekeeper Friendly removes quarantine attribute on macOS', (t) => {
     spawnSync('xattr', ['-w', 'com.apple.quarantine', '0081;test;Chrome;', dummyBin]);
 
     // Verify attribute was set
-    const verifyBefore = spawnSync('xattr', ['-p', 'com.apple.quarantine', mockAppDir], { encoding: 'utf8' });
+    const verifyBefore = spawnSync('xattr', ['-p', 'com.apple.quarantine', mockAppDir], {
+      encoding: 'utf8',
+    });
     assert.equal(verifyBefore.status, 0, 'quarantine attribute should be set initially');
-    const verifyNestedBefore = spawnSync('xattr', ['-p', 'com.apple.quarantine', dummyBin], { encoding: 'utf8' });
-    assert.equal(verifyNestedBefore.status, 0, 'nested quarantine attribute should be set initially');
+    const verifyNestedBefore = spawnSync('xattr', ['-p', 'com.apple.quarantine', dummyBin], {
+      encoding: 'utf8',
+    });
+    assert.equal(
+      verifyNestedBefore.status,
+      0,
+      'nested quarantine attribute should be set initially',
+    );
 
     // Run the fix script in non-interactive mode
     const runScript = spawnSync('bash', [SCRIPT_PATH, '--non-interactive', mockAppDir], {
@@ -147,10 +170,18 @@ test('Open Gatekeeper Friendly removes quarantine attribute on macOS', (t) => {
     assert.equal(runScript.status, 0, `script failed: ${runScript.stderr || runScript.stdout}`);
 
     // Verify quarantine attribute is removed from both bundle root and nested binary
-    const verifyAfter = spawnSync('xattr', ['-p', 'com.apple.quarantine', mockAppDir], { encoding: 'utf8' });
+    const verifyAfter = spawnSync('xattr', ['-p', 'com.apple.quarantine', mockAppDir], {
+      encoding: 'utf8',
+    });
     assert.notEqual(verifyAfter.status, 0, 'quarantine attribute should no longer exist on root');
-    const verifyNestedAfter = spawnSync('xattr', ['-p', 'com.apple.quarantine', dummyBin], { encoding: 'utf8' });
-    assert.notEqual(verifyNestedAfter.status, 0, 'nested quarantine attribute should no longer exist');
+    const verifyNestedAfter = spawnSync('xattr', ['-p', 'com.apple.quarantine', dummyBin], {
+      encoding: 'utf8',
+    });
+    assert.notEqual(
+      verifyNestedAfter.status,
+      0,
+      'nested quarantine attribute should no longer exist',
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

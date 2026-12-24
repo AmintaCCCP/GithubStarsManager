@@ -19,10 +19,18 @@ function createMockFs(initialJson = null) {
   let readCalls = 0;
   let writeCalls = 0;
   return {
-    get existsCalls() { return existsCalls; },
-    get readCalls() { return readCalls; },
-    get writeCalls() { return writeCalls; },
-    get stored() { return stored; },
+    get existsCalls() {
+      return existsCalls;
+    },
+    get readCalls() {
+      return readCalls;
+    },
+    get writeCalls() {
+      return writeCalls;
+    },
+    get stored() {
+      return stored;
+    },
     existsSync() {
       existsCalls += 1;
       return stored !== null;
@@ -68,7 +76,10 @@ describe('buildProxyUrl & redactProxyUrl', () => {
   it('returns null for disabled or incomplete proxy configs', () => {
     assert.equal(buildProxyUrl(null), null);
     assert.equal(buildProxyUrl(undefined), null);
-    assert.equal(buildProxyUrl({ enabled: false, type: 'http', host: '127.0.0.1', port: 7890 }), null);
+    assert.equal(
+      buildProxyUrl({ enabled: false, type: 'http', host: '127.0.0.1', port: 7890 }),
+      null,
+    );
     assert.equal(buildProxyUrl({ enabled: true, type: 'http', host: '', port: 7890 }), null);
     assert.equal(buildProxyUrl({ enabled: true, type: 'http', host: '127.0.0.1', port: 0 }), null);
   });
@@ -114,20 +125,17 @@ describe('buildProxyUrl & redactProxyUrl', () => {
       redactProxyUrl('socks5://onlyuser@127.0.0.1:1080'),
       'socks5://***:***@127.0.0.1:1080',
     );
-    assert.equal(
-      redactProxyUrl('http://127.0.0.1:8080'),
-      'http://127.0.0.1:8080',
-    );
+    assert.equal(redactProxyUrl('http://127.0.0.1:8080'), 'http://127.0.0.1:8080');
   });
 });
 
 describe('resolveProxyTarget', () => {
   it('prefers configured proxy over environment variables and checks env keys in order', () => {
     const configured = { enabled: true, type: 'http', host: '127.0.0.1', port: 7890 };
-    assert.deepEqual(
-      resolveProxyTarget(configured, { HTTPS_PROXY: 'http://env:9000' }),
-      { url: 'http://127.0.0.1:7890', source: 'configured' },
-    );
+    assert.deepEqual(resolveProxyTarget(configured, { HTTPS_PROXY: 'http://env:9000' }), {
+      url: 'http://127.0.0.1:7890',
+      source: 'configured',
+    });
 
     const disabled = { ...DEFAULT_PROXY_CONFIG };
     assert.deepEqual(
@@ -153,22 +161,24 @@ describe('resolveProxyTarget', () => {
       }),
       { url: 'http://upper-all:3', source: 'environment' },
     );
-    assert.deepEqual(
-      resolveProxyTarget(disabled, { all_proxy: 'http://lower-all:4' }),
-      { url: 'http://lower-all:4', source: 'environment' },
-    );
+    assert.deepEqual(resolveProxyTarget(disabled, { all_proxy: 'http://lower-all:4' }), {
+      url: 'http://lower-all:4',
+      source: 'environment',
+    });
     assert.equal(resolveProxyTarget(disabled, {}), null);
   });
 });
 
 describe('createProxyDispatcher', () => {
   it('caches proxy-config.json in memory and performs zero sync disk reads on repeated calls', () => {
-    const mockFs = createMockFs(JSON.stringify({
-      enabled: true,
-      type: 'http',
-      host: '127.0.0.1',
-      port: 7890,
-    }));
+    const mockFs = createMockFs(
+      JSON.stringify({
+        enabled: true,
+        type: 'http',
+        host: '127.0.0.1',
+        port: 7890,
+      }),
+    );
     const { FakeProxyAgent, instances } = createFakeProxyAgentClass();
     const dispatcher = createProxyDispatcher({
       configPath: '/tmp/proxy-config.json',
@@ -229,12 +239,14 @@ describe('createProxyDispatcher', () => {
   });
 
   it('reuses the exact same ProxyAgent instance when proxy settings are unchanged', () => {
-    const mockFs = createMockFs(JSON.stringify({
-      enabled: true,
-      type: 'http',
-      host: '127.0.0.1',
-      port: 8888,
-    }));
+    const mockFs = createMockFs(
+      JSON.stringify({
+        enabled: true,
+        type: 'http',
+        host: '127.0.0.1',
+        port: 8888,
+      }),
+    );
     const { FakeProxyAgent, instances } = createFakeProxyAgentClass();
     const dispatcher = createProxyDispatcher({
       configPath: '/tmp/proxy-config.json',
@@ -256,12 +268,14 @@ describe('createProxyDispatcher', () => {
   });
 
   it('updates cached config and closes superseded ProxyAgent when saveProxyConfig is called', () => {
-    const mockFs = createMockFs(JSON.stringify({
-      enabled: true,
-      type: 'http',
-      host: '127.0.0.1',
-      port: 7890,
-    }));
+    const mockFs = createMockFs(
+      JSON.stringify({
+        enabled: true,
+        type: 'http',
+        host: '127.0.0.1',
+        port: 7890,
+      }),
+    );
     const { FakeProxyAgent, instances } = createFakeProxyAgentClass();
     const dispatcher = createProxyDispatcher({
       configPath: '/tmp/proxy-config.json',
@@ -330,14 +344,16 @@ describe('createProxyDispatcher', () => {
   });
 
   it('preserves exact error wrapping messages and cause without leaking credentials', () => {
-    const mockFs = createMockFs(JSON.stringify({
-      enabled: true,
-      type: 'http',
-      host: 'bad host',
-      port: 7890,
-      username: 'alice',
-      password: 'sample-value',
-    }));
+    const mockFs = createMockFs(
+      JSON.stringify({
+        enabled: true,
+        type: 'http',
+        host: 'bad host',
+        port: 7890,
+        username: 'alice',
+        password: 'sample-value',
+      }),
+    );
     const rootCause = new Error('Invalid URL: http://alice:sample-value@bad host:7890');
     const { FakeProxyAgent } = createFakeProxyAgentClass({
       shouldThrow: () => rootCause,
@@ -374,7 +390,10 @@ describe('createProxyDispatcher', () => {
     assert.throws(
       () => envDispatcher.getFetchDispatcher(),
       (err) => {
-        assert.equal(err.message, 'Failed to initialize environment proxy agent: Invalid environment proxy URL');
+        assert.equal(
+          err.message,
+          'Failed to initialize environment proxy agent: Invalid environment proxy URL',
+        );
         assert.strictEqual(err.cause, envCause);
         return true;
       },
@@ -382,12 +401,14 @@ describe('createProxyDispatcher', () => {
   });
 
   it('closes active ProxyAgent on shutdown and never throws on close failures', () => {
-    const mockFs = createMockFs(JSON.stringify({
-      enabled: true,
-      type: 'http',
-      host: '127.0.0.1',
-      port: 7890,
-    }));
+    const mockFs = createMockFs(
+      JSON.stringify({
+        enabled: true,
+        type: 'http',
+        host: '127.0.0.1',
+        port: 7890,
+      }),
+    );
     const { FakeProxyAgent, instances } = createFakeProxyAgentClass({
       onClose: () => Promise.reject(new Error('socket drain failed')),
     });
@@ -415,7 +436,9 @@ describe('createProxyDispatcher', () => {
       configPath: '/tmp/proxy-config.json',
       fs: createMockFs(mockFs.stored),
       ProxyAgent: createFakeProxyAgentClass({
-        onClose: () => { throw new Error('sync close failure'); },
+        onClose: () => {
+          throw new Error('sync close failure');
+        },
       }).FakeProxyAgent,
       env: {},
     });

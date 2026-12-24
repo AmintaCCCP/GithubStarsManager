@@ -6,11 +6,19 @@ import {
 } from './diagnosticsBridge';
 import { logger, type LogEntry } from './logger';
 
-interface AppendPayload { debugMode: boolean; entries: LogEntry[] }
+interface AppendPayload {
+  debugMode: boolean;
+  entries: LogEntry[];
+}
 
-const appendMock = vi.fn(async (payload: AppendPayload) => ({ success: true, accepted: payload.entries.length }));
+const appendMock = vi.fn(async (payload: AppendPayload) => ({
+  success: true,
+  accepted: payload.entries.length,
+}));
 const flushPayloads: AppendPayload[] = [];
-const flushSendMock = vi.fn((payload: AppendPayload) => { flushPayloads.push(payload); });
+const flushSendMock = vi.fn((payload: AppendPayload) => {
+  flushPayloads.push(payload);
+});
 
 function makeEntry(overrides: Partial<LogEntry> = {}): LogEntry {
   return {

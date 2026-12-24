@@ -78,7 +78,11 @@ test('executes zero synchronous fs calls and coalesces rapid bursts into a singl
   assert.equal(appendCalls.length, 1);
   assert.equal(appendCalls[0].options?.mode, 0o600);
 
-  const lines = fs.readFileSync(logPath, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+  const lines = fs
+    .readFileSync(logPath, 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line));
   assert.equal(lines.length, 50);
   assert.equal(lines[0].message, 'burst-0');
   assert.equal(lines[49].message, 'burst-49');
@@ -105,13 +109,17 @@ test('rotates asynchronously at MAX_LOG_BYTES without dropping queued entries', 
   assert.equal(fs.existsSync(rotatedPath), true);
   assert.equal(fs.existsSync(logPath), true);
   const rotatedContent = fs.readFileSync(rotatedPath, 'utf8');
-  const activeLines = fs.readFileSync(logPath, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+  const activeLines = fs
+    .readFileSync(logPath, 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line));
 
   assert.equal(rotatedContent.includes('before-rotation-fits'), true);
   assert.equal(Buffer.byteLength(rotatedContent, 'utf8') <= MAX_LOG_BYTES, true);
   assert.deepEqual(
     activeLines.map((entry) => entry.level),
-    ['warning', 'error']
+    ['warning', 'error'],
   );
   assert.equal(activeLines[0].message.startsWith('triggers-rotation-payload-'), true);
   assert.equal(activeLines[1].message, 'after-rotation-entry');
@@ -129,16 +137,22 @@ test('flush resolves cleanly when idle and flushSync drains queued entries racin
 
   let releaseMkdir;
   let mkdirCalled;
-  const mkdirStarted = new Promise((resolve) => { mkdirCalled = resolve; });
+  const mkdirStarted = new Promise((resolve) => {
+    mkdirCalled = resolve;
+  });
   const originalMkdir = fs.promises.mkdir;
   fs.promises.mkdir = async function (target) {
     if (target === nestedRoot) {
       mkdirCalled();
-      await new Promise((resolve) => { releaseMkdir = resolve; });
+      await new Promise((resolve) => {
+        releaseMkdir = resolve;
+      });
     }
     return originalMkdir.apply(this, arguments);
   };
-  t.after(() => { fs.promises.mkdir = originalMkdir; });
+  t.after(() => {
+    fs.promises.mkdir = originalMkdir;
+  });
 
   const logger = createPluginLogger({ logsRoot: nestedRoot, pluginId: 'com.example.sync' });
   logger.log('info', 'sync-drained-1');
@@ -146,12 +160,23 @@ test('flush resolves cleanly when idle and flushSync drains queued entries racin
   await mkdirStarted;
 
   logger.flushSync();
-  const afterSync = fs.readFileSync(logPath, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
-  assert.deepEqual(afterSync.map((entry) => entry.message), ['sync-drained-1', 'sync-drained-2']);
+  const afterSync = fs
+    .readFileSync(logPath, 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line));
+  assert.deepEqual(
+    afterSync.map((entry) => entry.message),
+    ['sync-drained-1', 'sync-drained-2'],
+  );
 
   releaseMkdir();
   await logger.flush();
-  const afterFlush = fs.readFileSync(logPath, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+  const afterFlush = fs
+    .readFileSync(logPath, 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line));
   assert.equal(afterFlush.length, 2);
 });
 
@@ -167,7 +192,9 @@ test('never throws or rejects flush when disk operations fail', async (t) => {
     }
     return originalAppendFile.apply(this, arguments);
   };
-  t.after(() => { fs.promises.appendFile = originalAppendFile; });
+  t.after(() => {
+    fs.promises.appendFile = originalAppendFile;
+  });
 
   const logger = createPluginLogger({ logsRoot: root, pluginId: 'com.example.diskfail' });
   assert.doesNotThrow(() => logger.log('error', 'cannot write'));

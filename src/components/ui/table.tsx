@@ -19,29 +19,36 @@ const TableBody = ({ className, ref, ...props }: React.ComponentProps<'tbody'>) 
 TableBody.displayName = 'TableBody';
 
 const TableRow = ({ className, ref, ...props }: React.ComponentProps<'tr'>) => (
-  <tr ref={ref} className={cn('border-b border-subtle transition-[background-color] duration-micro ease-out-subtle hover:duration-instant hover:bg-fill-hover', className)} {...props} />
+  <tr
+    ref={ref}
+    className={cn(
+      'border-b border-subtle transition-[background-color] duration-micro ease-out-subtle hover:duration-instant hover:bg-fill-hover',
+      className,
+    )}
+    {...props}
+  />
 );
 TableRow.displayName = 'TableRow';
 
 const TableHead = ({ className, ref, ...props }: React.ComponentProps<'th'>) => (
   <th
     ref={ref}
-    className={cn('h-9 px-2 text-left align-middle text-label-sm font-medium text-tertiary [&:has([role=checkbox])]:pr-0', className)}
+    className={cn(
+      'h-9 px-2 text-left align-middle text-label-sm font-medium text-tertiary [&:has([role=checkbox])]:pr-0',
+      className,
+    )}
     {...props}
   />
 );
 TableHead.displayName = 'TableHead';
 
 const TableCell = ({ className, ref, ...props }: React.ComponentProps<'td'>) => (
-  <td ref={ref} className={cn('p-2 align-middle [&:has([role=checkbox])]:pr-0', className)} {...props} />
+  <td
+    ref={ref}
+    className={cn('p-2 align-middle [&:has([role=checkbox])]:pr-0', className)}
+    {...props}
+  />
 );
 TableCell.displayName = 'TableCell';
 
-export {
-  Table,
-  TableHeader,
-  TableBody,
-  TableHead,
-  TableRow,
-  TableCell,
-};
+export { Table, TableHeader, TableBody, TableHead, TableRow, TableCell };

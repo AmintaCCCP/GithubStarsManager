@@ -61,22 +61,32 @@ function isTimeoutAbort(error: unknown, parentSignal: AbortSignal | undefined): 
 
 /** 判断错误是否为请求中止（AbortError 或手动抛出的 Aborted）。 */
 export function isGitHubAbortError(error: unknown): boolean {
-  if (typeof DOMException !== 'undefined' && error instanceof DOMException && error.name === 'AbortError') {
+  if (
+    typeof DOMException !== 'undefined' &&
+    error instanceof DOMException &&
+    error.name === 'AbortError'
+  ) {
     return true;
   }
   if (error instanceof Error) {
     return error.name === 'AbortError' || error.message === 'Aborted';
   }
-  return typeof error === 'object' && error !== null && (error as { name?: unknown }).name === 'AbortError';
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { name?: unknown }).name === 'AbortError'
+  );
 }
 
 /** 判断错误是否为 GitHub 配额限流（429 或主/次级限流提示）。 */
 export function isGitHubRateLimitError(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
   if ((error as { status?: unknown }).status === 429) return true;
-  return /rate limit exceeded/i.test(error.message)
-    || /GitHub API error:\s*429\b/.test(error.message)
-    || /too many requests/i.test(error.message);
+  return (
+    /rate limit exceeded/i.test(error.message) ||
+    /GitHub API error:\s*429\b/.test(error.message) ||
+    /too many requests/i.test(error.message)
+  );
 }
 
 /** 退避等待，可被父信号中止。 */
@@ -285,9 +295,11 @@ function decodeRssHtmlToText(html: string): string {
   if (!html) return '';
   try {
     const doc = new DOMParser().parseFromString(html, 'text/html');
-    doc.querySelectorAll(
-      'img, source, iframe, frame, video, audio, embed, object, link, script, style',
-    ).forEach((el) => el.remove());
+    doc
+      .querySelectorAll(
+        'img, source, iframe, frame, video, audio, embed, object, link, script, style',
+      )
+      .forEach((el) => el.remove());
     return doc.body.textContent || '';
   } catch {
     return '';
@@ -297,10 +309,17 @@ function decodeRssHtmlToText(html: string): string {
 /** 把 REST issue 条目归一化为 GitHubIssueListRead（labels 对象数组展开为 name）。 */
 function mapRestIssueListItem(item: Record<string, unknown>): GitHubIssueListRead {
   const labels = Array.isArray(item.labels)
-    ? item.labels.map((label) => {
-        if (label && typeof label === 'object' && typeof (label as { name?: unknown }).name === 'string') return (label as { name: string }).name;
-        return '';
-      }).filter(Boolean)
+    ? item.labels
+        .map((label) => {
+          if (
+            label &&
+            typeof label === 'object' &&
+            typeof (label as { name?: unknown }).name === 'string'
+          )
+            return (label as { name: string }).name;
+          return '';
+        })
+        .filter(Boolean)
     : [];
   return {
     number: typeof item.number === 'number' ? item.number : 0,
@@ -331,7 +350,9 @@ function mapRestRepoDetail(data: Record<string, unknown>): GitHubRepoDetailRead 
     created_at: typeof data.created_at === 'string' ? data.created_at : '',
     updated_at: typeof data.updated_at === 'string' ? data.updated_at : '',
     pushed_at: typeof data.pushed_at === 'string' ? data.pushed_at : '',
-    topics: Array.isArray(data.topics) ? data.topics.filter((t): t is string => typeof t === 'string') : [],
+    topics: Array.isArray(data.topics)
+      ? data.topics.filter((t): t is string => typeof t === 'string')
+      : [],
     owner: {
       login: typeof owner.login === 'string' ? owner.login : '',
       avatar_url: typeof owner.avatar_url === 'string' ? owner.avatar_url : '',
@@ -352,7 +373,9 @@ function mapGraphqlRepoDetail(node: Record<string, unknown>): GitHubRepoDetailRe
   const primaryLanguage = node.primaryLanguage as { name?: unknown } | null | undefined;
   const licenseInfo = node.licenseInfo as { spdxId?: unknown } | null | undefined;
   const topics: string[] = [];
-  const topicNodes = (node.repositoryTopics as { nodes?: Array<{ topic?: { name?: unknown } }> } | null | undefined)?.nodes;
+  const topicNodes = (
+    node.repositoryTopics as { nodes?: Array<{ topic?: { name?: unknown } }> } | null | undefined
+  )?.nodes;
   if (Array.isArray(topicNodes)) {
     for (const topicNode of topicNodes) {
       const name = topicNode?.topic?.name;
@@ -368,7 +391,8 @@ function mapGraphqlRepoDetail(node: Record<string, unknown>): GitHubRepoDetailRe
     stargazers_count: typeof node.stargazerCount === 'number' ? node.stargazerCount : 0,
     forks_count: typeof node.forkCount === 'number' ? node.forkCount : 0,
     forks: typeof node.forkCount === 'number' ? node.forkCount : 0,
-    language: primaryLanguage && typeof primaryLanguage.name === 'string' ? primaryLanguage.name : null,
+    language:
+      primaryLanguage && typeof primaryLanguage.name === 'string' ? primaryLanguage.name : null,
     created_at: typeof node.createdAt === 'string' ? node.createdAt : '',
     updated_at: typeof node.updatedAt === 'string' ? node.updatedAt : '',
     pushed_at: typeof node.pushedAt === 'string' ? node.pushedAt : '',
@@ -435,13 +459,19 @@ export class GitHubArchivedRepositoryError extends Error {
 }
 
 /** Type guard for GitHubArchivedRepositoryError (handles cross-realm instances by name). */
-export function isGitHubArchivedRepositoryError(error: unknown): error is GitHubArchivedRepositoryError {
-  return error instanceof GitHubArchivedRepositoryError || (error instanceof Error && error.name === 'GitHubArchivedRepositoryError');
+export function isGitHubArchivedRepositoryError(
+  error: unknown,
+): error is GitHubArchivedRepositoryError {
+  return (
+    error instanceof GitHubArchivedRepositoryError ||
+    (error instanceof Error && error.name === 'GitHubArchivedRepositoryError')
+  );
 }
 // Sentinel for 401s produced by the backend proxy's own auth middleware (its
 // body carries code: 'UNAUTHORIZED'). Kept distinct from the GitHub sentinel
 // so callers can tell a stale backend API key from a dead GitHub token.
-export const BACKEND_PROXY_UNAUTHORIZED_ERROR = 'Backend API key was rejected. Please check your backend settings';
+export const BACKEND_PROXY_UNAUTHORIZED_ERROR =
+  'Backend API key was rejected. Please check your backend settings';
 const REPOSITORY_CHAT_MAX_FILE_BYTES = 96 * 1024;
 // Larger Markdown files are common repository documentation. This bounded exception is
 // deliberately narrower than the normal chat-file reader: only non-sensitive Markdown
@@ -450,23 +480,66 @@ const REPOSITORY_CHAT_MAX_FILE_BYTES = 96 * 1024;
 const REPOSITORY_CHAT_MAX_MARKDOWN_EVIDENCE_BYTES = 512 * 1024;
 const REPOSITORY_CHAT_MARKDOWN_EXTENSIONS = new Set(['.md', '.mdx', '.markdown', '.txt']);
 const REPOSITORY_CHAT_ALLOWED_EXTENSIONS = new Set([
-  '.md', '.mdx', '.markdown', '.txt', '.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.json', '.yaml', '.yml', '.toml',
-  '.py', '.go', '.rs', '.java', '.kt', '.rb', '.php', '.cs', '.c', '.h', '.cpp', '.hpp', '.vue', '.svelte',
-  '.html', '.css', '.scss', '.sql', '.graphql', '.gql', '.sh', '.bash', '.zsh', '.xml', '.ini', '.properties',
+  '.md',
+  '.mdx',
+  '.markdown',
+  '.txt',
+  '.ts',
+  '.tsx',
+  '.js',
+  '.jsx',
+  '.mjs',
+  '.cjs',
+  '.json',
+  '.yaml',
+  '.yml',
+  '.toml',
+  '.py',
+  '.go',
+  '.rs',
+  '.java',
+  '.kt',
+  '.rb',
+  '.php',
+  '.cs',
+  '.c',
+  '.h',
+  '.cpp',
+  '.hpp',
+  '.vue',
+  '.svelte',
+  '.html',
+  '.css',
+  '.scss',
+  '.sql',
+  '.graphql',
+  '.gql',
+  '.sh',
+  '.bash',
+  '.zsh',
+  '.xml',
+  '.ini',
+  '.properties',
 ]);
-const REPOSITORY_CHAT_SENSITIVE_PATH = /(^|\/)(?:\.env(?:\.[^/]*)?|[^/]*(?:secret|credential|private[_-]?key|id_rsa)[^/]*|[^/]*\.(?:pem|p12|pfx|key))(?:$|\/)/i;
-const REPOSITORY_CHAT_LOCK_FILE = /(?:^|\/)(?:package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|composer\.lock|cargo\.lock|poetry\.lock)$/i;
+const REPOSITORY_CHAT_SENSITIVE_PATH =
+  /(^|\/)(?:\.env(?:\.[^/]*)?|[^/]*(?:secret|credential|private[_-]?key|id_rsa)[^/]*|[^/]*\.(?:pem|p12|pfx|key))(?:$|\/)/i;
+const REPOSITORY_CHAT_LOCK_FILE =
+  /(?:^|\/)(?:package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|composer\.lock|cargo\.lock|poetry\.lock)$/i;
 const REPOSITORY_CHAT_MINIFIED_FILE = /\.min\.(?:js|css)$/i;
 
 const isRepositoryChatSensitivePath = (path: string): boolean => {
   const pathSegments = path.split('/');
   const fileName = pathSegments[pathSegments.length - 1] || path;
   const fileNameSegments = fileName.split('.');
-  const extension = fileName.includes('.') ? `.${fileNameSegments[fileNameSegments.length - 1]}`.toLowerCase() : '';
-  return REPOSITORY_CHAT_SENSITIVE_PATH.test(path)
-    || REPOSITORY_CHAT_LOCK_FILE.test(path)
-    || REPOSITORY_CHAT_MINIFIED_FILE.test(path)
-    || !REPOSITORY_CHAT_ALLOWED_EXTENSIONS.has(extension);
+  const extension = fileName.includes('.')
+    ? `.${fileNameSegments[fileNameSegments.length - 1]}`.toLowerCase()
+    : '';
+  return (
+    REPOSITORY_CHAT_SENSITIVE_PATH.test(path) ||
+    REPOSITORY_CHAT_LOCK_FILE.test(path) ||
+    REPOSITORY_CHAT_MINIFIED_FILE.test(path) ||
+    !REPOSITORY_CHAT_ALLOWED_EXTENSIONS.has(extension)
+  );
 };
 
 interface GitHubSearchRepoResponse {
@@ -572,7 +645,8 @@ function mapGraphqlReleaseNode(raw: unknown): GraphQLReleaseNodeSnapshot | null 
   const node = raw as Record<string, unknown>;
   if (typeof node.tagName !== 'string') return null;
 
-  const assetsConn = node.releaseAssets as { totalCount?: unknown; nodes?: unknown } | null | undefined;
+  const assetsConn = node.releaseAssets as
+    { totalCount?: unknown; nodes?: unknown } | null | undefined;
   const rawAssetNodes = Array.isArray(assetsConn?.nodes) ? assetsConn.nodes : [];
   const assets: GraphQLReleaseAssetSnapshot[] = [];
   for (const item of rawAssetNodes) {
@@ -602,7 +676,9 @@ function mapGraphqlReleaseNode(raw: unknown): GraphQLReleaseNodeSnapshot | null 
   };
 }
 
-function mapGraphqlReleaseSnapshot(node: Record<string, unknown>): GraphQLRepositoryReleaseSnapshot {
+function mapGraphqlReleaseSnapshot(
+  node: Record<string, unknown>,
+): GraphQLRepositoryReleaseSnapshot {
   const releasesConn = node.releases as { nodes?: unknown } | null | undefined;
   const rawNodes = Array.isArray(releasesConn?.nodes) ? releasesConn.nodes : [];
   const releases = rawNodes
@@ -657,7 +733,8 @@ function getQualifyingGraphqlReleases(
   remoteLatest: GraphQLReleaseNodeSnapshot | null;
 } {
   const publishedReleases = snapshot.releases.filter(
-    (release) => !release.isDraft && typeof release.publishedAt === 'string' && release.publishedAt.length > 0,
+    (release) =>
+      !release.isDraft && typeof release.publishedAt === 'string' && release.publishedAt.length > 0,
   );
   const latestStable =
     snapshot.latestRelease &&
@@ -683,11 +760,22 @@ function hasMissingQualifyingGraphqlRelease(
   localReleaseIds: ReadonlySet<number> | undefined,
 ): boolean {
   if (!localReleaseIds) return false;
-  const { qualifyingReleases, latestStable } = getQualifyingGraphqlReleases(snapshot, includePreRelease);
-  if (qualifyingReleases.some((release) => release.databaseId !== null && !localReleaseIds.has(release.databaseId))) {
+  const { qualifyingReleases, latestStable } = getQualifyingGraphqlReleases(
+    snapshot,
+    includePreRelease,
+  );
+  if (
+    qualifyingReleases.some(
+      (release) => release.databaseId !== null && !localReleaseIds.has(release.databaseId),
+    )
+  ) {
     return true;
   }
-  if (latestStable && latestStable.databaseId !== null && !localReleaseIds.has(latestStable.databaseId)) {
+  if (
+    latestStable &&
+    latestStable.databaseId !== null &&
+    !localReleaseIds.has(latestStable.databaseId)
+  ) {
     return true;
   }
   return false;
@@ -707,10 +795,8 @@ function shouldHydrateRepositoryReleases(
   // Unresolved repository (GraphQL skipped, failed, or returned null): hydrate via REST.
   if (!snapshot) return true;
 
-  const { publishedReleases, qualifyingReleases, latestStable, remoteLatest } = getQualifyingGraphqlReleases(
-    snapshot,
-    options.includePreRelease,
-  );
+  const { publishedReleases, qualifyingReleases, latestStable, remoteLatest } =
+    getQualifyingGraphqlReleases(snapshot, options.includePreRelease);
 
   // Newly subscribed repository: skip REST when GraphQL shows zero published releases.
   if (!repo.has_fetched_releases) {
@@ -733,11 +819,9 @@ function shouldHydrateRepositoryReleases(
   }
 
   const sinceMs = sinceTime.getTime();
-  const hasNewQualifyingRelease = qualifyingReleases.some((release) => (
-    Date.parse(release.publishedAt!) > sinceMs
-  )) || (
-    latestStable !== null && Date.parse(latestStable.publishedAt!) > sinceMs
-  );
+  const hasNewQualifyingRelease =
+    qualifyingReleases.some((release) => Date.parse(release.publishedAt!) > sinceMs) ||
+    (latestStable !== null && Date.parse(latestStable.publishedAt!) > sinceMs);
 
   if (hasNewQualifyingRelease) return true;
 
@@ -750,7 +834,9 @@ function shouldHydrateRepositoryReleases(
 
   // Self-healing / includePreRelease backfill: GraphQL top-10 contains a qualifying release
   // not yet present locally (e.g. pre-existing prereleases skipped before enabling includePreRelease).
-  if (hasMissingQualifyingGraphqlRelease(snapshot, options.includePreRelease, options.localReleaseIds)) {
+  if (
+    hasMissingQualifyingGraphqlRelease(snapshot, options.includePreRelease, options.localReleaseIds)
+  ) {
     return true;
   }
 
@@ -762,7 +848,9 @@ function shouldHydrateRepositoryReleases(
     publishedReleases.length > 0 &&
     publishedReleases.every((release) => release.isPrerelease)
   ) {
-    const oldestPublishedMs = Date.parse(publishedReleases[publishedReleases.length - 1].publishedAt!);
+    const oldestPublishedMs = Date.parse(
+      publishedReleases[publishedReleases.length - 1].publishedAt!,
+    );
     if (!Number.isNaN(oldestPublishedMs) && oldestPublishedMs > sinceMs) {
       return true;
     }
@@ -795,7 +883,6 @@ export interface MultipleReleasesResult {
   latestReleases?: Release[];
   failedRepos: { repoId: number; full_name: string; error: string }[];
 }
-
 
 /** GitHub 搜索的裸布尔操作符：不可信关键词中一律丢弃，防止改变查询语义。 */
 const SEARCH_BOOLEAN_OPERATORS = new Set(['or', 'and', 'not']);
@@ -837,7 +924,11 @@ export class GitHubApiService {
 
   /** 是否已进入 makeRequest 的低配额预检区间：此时补全类请求会阻塞到 X-RateLimit-Reset（最长 1 小时）。 */
   isRateLimitLow(): boolean {
-    return this.rateLimitRemaining !== null && this.rateLimitRemaining < 100 && this.rateLimitReset !== null;
+    return (
+      this.rateLimitRemaining !== null &&
+      this.rateLimitRemaining < 100 &&
+      this.rateLimitReset !== null
+    );
   }
 
   private getBackendHeaders(): Record<string, string> {
@@ -877,7 +968,11 @@ export class GitHubApiService {
     }
   }
 
-  private async makeRequest<T>(endpoint: string, options: RequestInit & { operationTag?: string } = {}, signal?: AbortSignal): Promise<T> {
+  private async makeRequest<T>(
+    endpoint: string,
+    options: RequestInit & { operationTag?: string } = {},
+    signal?: AbortSignal,
+  ): Promise<T> {
     if (signal?.aborted) {
       throw new Error('Aborted');
     }
@@ -892,10 +987,18 @@ export class GitHubApiService {
     }
 
     // Check rate limit before making request
-    if (!isSearchEndpoint && this.rateLimitRemaining !== null && this.rateLimitRemaining < 100 && this.rateLimitReset !== null) {
-      const waitMs = (this.rateLimitReset * 1000) - Date.now();
+    if (
+      !isSearchEndpoint &&
+      this.rateLimitRemaining !== null &&
+      this.rateLimitRemaining < 100 &&
+      this.rateLimitReset !== null
+    ) {
+      const waitMs = this.rateLimitReset * 1000 - Date.now();
       if (waitMs > 0) {
-        logger.warn('githubApi', 'Rate limit low, waiting for reset', { remaining: this.rateLimitRemaining, resetTime: this.rateLimitReset });
+        logger.warn('githubApi', 'Rate limit low, waiting for reset', {
+          remaining: this.rateLimitRemaining,
+          resetTime: this.rateLimitReset,
+        });
         const waitAbortController = new AbortController();
         const waitId = githubStatusStore.beginRateLimitWait({
           remaining: this.rateLimitRemaining,
@@ -951,7 +1054,8 @@ export class GitHubApiService {
           const requestHeaders = fetchOptions.headers as Record<string, string> | undefined;
           // 转发必要头（如 starred repos 需要 star+json，POST/PATCH 需要 JSON Content-Type）
           const acceptHeader = requestHeaders?.Accept || requestHeaders?.accept;
-          const contentTypeHeader = requestHeaders?.['Content-Type'] || requestHeaders?.['content-type'];
+          const contentTypeHeader =
+            requestHeaders?.['Content-Type'] || requestHeaders?.['content-type'];
           const proxyHeaders: Record<string, string> = {};
           if (acceptHeader) proxyHeaders.Accept = acceptHeader;
           if (contentTypeHeader) proxyHeaders['Content-Type'] = contentTypeHeader;
@@ -969,8 +1073,8 @@ export class GitHubApiService {
             ...fetchOptions,
             signal: timeoutController.signal,
             headers: {
-              'Authorization': `Bearer ${this.token}`,
-              'Accept': 'application/vnd.github.v3+json',
+              Authorization: `Bearer ${this.token}`,
+              Accept: 'application/vnd.github.v3+json',
               'X-GitHub-Api-Version': '2022-11-28',
               ...fetchOptions.headers,
             },
@@ -983,7 +1087,12 @@ export class GitHubApiService {
         // 非幂等请求超时可能已在服务端生效，重试会造成重复副作用
         // （如重复创建 gist / 重复触发 workflow），直接抛出。
         if (timedOut && !isSafeMethod) {
-          logger.error('githubApi', 'API request timed out, not retrying non-idempotent method', { method, endpoint, durationMs, attempt: attempt + 1 });
+          logger.error('githubApi', 'API request timed out, not retrying non-idempotent method', {
+            method,
+            endpoint,
+            durationMs,
+            attempt: attempt + 1,
+          });
           throw fetchError;
         }
         // 网络错误（连接断开、DNS 超时、socket hang-up 等）视为可重试的瞬时故障，
@@ -992,10 +1101,24 @@ export class GitHubApiService {
           throw new Error('Aborted');
         }
         if (attempt === maxRetries) {
-          logger.error('githubApi', 'API request network error', { method, endpoint, durationMs, attempt: attempt + 1, maxRetries: maxRetries + 1, error: fetchError instanceof Error ? fetchError.message : String(fetchError) });
+          logger.error('githubApi', 'API request network error', {
+            method,
+            endpoint,
+            durationMs,
+            attempt: attempt + 1,
+            maxRetries: maxRetries + 1,
+            error: fetchError instanceof Error ? fetchError.message : String(fetchError),
+          });
           throw fetchError;
         }
-        logger.warn('githubApi', 'API request network error, retrying', { method, endpoint, attempt: attempt + 1, maxRetries: maxRetries + 1, durationMs, error: fetchError instanceof Error ? fetchError.message : String(fetchError) });
+        logger.warn('githubApi', 'API request network error, retrying', {
+          method,
+          endpoint,
+          attempt: attempt + 1,
+          maxRetries: maxRetries + 1,
+          durationMs,
+          error: fetchError instanceof Error ? fetchError.message : String(fetchError),
+        });
         const delayMs = Math.min(1000 * Math.pow(2, attempt), 4000);
         await delayWithAbort(delayMs, signal);
         continue;
@@ -1013,7 +1136,7 @@ export class GitHubApiService {
 
       if (response.ok) {
         try {
-          data = response.status === 204 ? null : await response.json() as T;
+          data = response.status === 204 ? null : ((await response.json()) as T);
           break;
         } catch (bodyError) {
           const timedOut = isTimeoutAbort(bodyError, signal);
@@ -1021,7 +1144,12 @@ export class GitHubApiService {
           if (!timedOut || !isSafeMethod || attempt === maxRetries || signal?.aborted) {
             throw timedOut ? new Error(TIMEOUT_ERROR_MESSAGE) : bodyError;
           }
-          logger.warn('githubApi', 'API response body timed out, retrying', { method, endpoint, attempt: attempt + 1, maxRetries: maxRetries + 1 });
+          logger.warn('githubApi', 'API response body timed out, retrying', {
+            method,
+            endpoint,
+            attempt: attempt + 1,
+            maxRetries: maxRetries + 1,
+          });
           await delayWithAbort(Math.min(1000 * Math.pow(2, attempt), 4000), signal);
           continue;
         }
@@ -1029,7 +1157,12 @@ export class GitHubApiService {
 
       const durationMs = Date.now() - startTime;
       if (response.status === 401) {
-        logger.warn('githubApi', 'API request failed: unauthorized', { method, endpoint, status: response.status, durationMs });
+        logger.warn('githubApi', 'API request failed: unauthorized', {
+          method,
+          endpoint,
+          status: response.status,
+          durationMs,
+        });
         if (viaProxy) {
           // The proxy forwards upstream GitHub bodies verbatim, while the
           // backend's own auth middleware marks its 401s with a code:
@@ -1039,7 +1172,7 @@ export class GitHubApiService {
           // anything else is a dead GitHub token forwarded from upstream.
           let body: { code?: string } | null = null;
           try {
-            body = await response.json() as { code?: string } | null;
+            body = (await response.json()) as { code?: string } | null;
           } catch (bodyError) {
             // 响应体读取超时不能吞成 "token 无效"，如实抛超时错误。
             if (isTimeoutAbort(bodyError, signal)) throw new Error(TIMEOUT_ERROR_MESSAGE);
@@ -1064,21 +1197,37 @@ export class GitHubApiService {
         // Search has its own quota bucket: read the reset from the current
         // response, since this.rateLimitReset only tracks the core bucket.
         const resetEpoch = isSearchEndpoint ? parseInt(reset ?? '', 10) : this.rateLimitReset;
-        const resetDate = resetEpoch
-          ? new Date(resetEpoch * 1000).toLocaleString()
-          : 'unknown';
-        this.log403Failure('API request failed: rate limit exceeded', { method, endpoint, status: response.status, durationMs });
+        const resetDate = resetEpoch ? new Date(resetEpoch * 1000).toLocaleString() : 'unknown';
+        this.log403Failure('API request failed: rate limit exceeded', {
+          method,
+          endpoint,
+          status: response.status,
+          durationMs,
+        });
         throw new Error(`GitHub API rate limit exceeded. Resets at ${resetDate}`);
       }
       let body403: { message?: string } | null = null;
       if (response.status === 403) {
-        body403 = await response.clone().json().catch(() => null) as { message?: string } | null;
+        body403 = (await response
+          .clone()
+          .json()
+          .catch(() => null)) as { message?: string } | null;
         if (body403?.message === 'Resource not accessible by personal access token') {
-          this.log403Failure('API request failed: token permission', { method, endpoint, status: response.status, durationMs });
+          this.log403Failure('API request failed: token permission', {
+            method,
+            endpoint,
+            status: response.status,
+            durationMs,
+          });
           throw new GitHubTokenPermissionError();
         }
         if (typeof body403?.message === 'string' && /\barchived\b/i.test(body403.message)) {
-          this.log403Failure(body403.message, { method, endpoint, status: response.status, durationMs });
+          this.log403Failure(body403.message, {
+            method,
+            endpoint,
+            status: response.status,
+            durationMs,
+          });
           throw new GitHubArchivedRepositoryError(body403.message);
         }
       }
@@ -1089,9 +1238,10 @@ export class GitHubApiService {
         const failureMeta = { method, endpoint, status: response.status, durationMs };
         if (response.status === 403) {
           // 与 log403Failure 的键约定一致：失败原因取响应体 message，不同成因各自 warn 一次。
-          const failureMessage = typeof body403?.message === 'string' && body403.message
-            ? body403.message
-            : 'API request failed';
+          const failureMessage =
+            typeof body403?.message === 'string' && body403.message
+              ? body403.message
+              : 'API request failed';
           this.log403Failure(failureMessage, failureMeta);
         } else {
           logger.warn('githubApi', 'API request failed', failureMeta);
@@ -1101,11 +1251,23 @@ export class GitHubApiService {
 
       // 重试前若请求已被取消，则不再等待，直接以当前失败状态抛出。
       if (signal?.aborted) {
-        logger.warn('githubApi', 'API request aborted before retry', { method, endpoint, status: response.status });
+        logger.warn('githubApi', 'API request aborted before retry', {
+          method,
+          endpoint,
+          status: response.status,
+        });
         throw new Error('Aborted');
       }
       const delayMs = Math.min(1000 * Math.pow(2, attempt), 4000);
-      logger.warn('githubApi', 'API request failed, retrying', { method, endpoint, status: response.status, attempt: attempt + 1, maxRetries: maxRetries + 1, delayMs, durationMs });
+      logger.warn('githubApi', 'API request failed, retrying', {
+        method,
+        endpoint,
+        status: response.status,
+        attempt: attempt + 1,
+        maxRetries: maxRetries + 1,
+        delayMs,
+        durationMs,
+      });
       await delayWithAbort(delayMs, signal);
     }
 
@@ -1115,14 +1277,16 @@ export class GitHubApiService {
     if (logger.isDebugMode()) {
       // Capture request headers (mask auth)
       const requestHeaders: Record<string, string> = {
-        'Authorization': 'Bearer ***',
-        'Accept': 'application/vnd.github.v3+json',
+        Authorization: 'Bearer ***',
+        Accept: 'application/vnd.github.v3+json',
         'X-GitHub-Api-Version': '2022-11-28',
-        ...(options.headers as Record<string, string> || {}),
+        ...((options.headers as Record<string, string>) || {}),
       };
       // Capture response headers
       const responseHeaders: Record<string, string> = {};
-      finalResponse.headers.forEach((v, k) => { responseHeaders[k] = v; });
+      finalResponse.headers.forEach((v, k) => {
+        responseHeaders[k] = v;
+      });
       // Capture response body preview (clone to avoid consuming)
       let responseBody: string | undefined;
       try {
@@ -1131,11 +1295,18 @@ export class GitHubApiService {
         if (text.length > 0) {
           responseBody = text.length > 4000 ? text.slice(0, 4000) + '...[truncated]' : text;
         }
-      } catch { /* body not readable */ }
+      } catch {
+        /* body not readable */
+      }
       logger.debug('githubApi', 'API request', {
-        method, endpoint, status: finalResponse.status, durationMs: Date.now() - startTime,
+        method,
+        endpoint,
+        status: finalResponse.status,
+        durationMs: Date.now() - startTime,
         rateLimitRemaining: finalResponse.headers.get('x-ratelimit-remaining'),
-        requestHeaders, responseHeaders, responseBody,
+        requestHeaders,
+        responseHeaders,
+        responseBody,
         ...(operationTag ? { operationTag } : {}),
       });
     }
@@ -1149,7 +1320,7 @@ export class GitHubApiService {
             ...item.repo,
             // 归一化 GitHub 的 license 值（对象/字符串/null）为 SPDX id 字符串或 null
             license: toLicenseSpdxId(item.repo.license),
-            starred_at: item.starred_at
+            starred_at: item.starred_at,
           };
         }
         return {
@@ -1166,13 +1337,17 @@ export class GitHubApiService {
     return this.makeRequest<GitHubUser>('/user', {}, signal);
   }
 
-  async getStarredRepositories(page = 1, perPage = 100, signal?: AbortSignal): Promise<Repository[]> {
+  async getStarredRepositories(
+    page = 1,
+    perPage = 100,
+    signal?: AbortSignal,
+  ): Promise<Repository[]> {
     const repos = await this.makeRequest<Repository[]>(
       `/user/starred?page=${page}&per_page=${perPage}&sort=updated`,
       {
         headers: {
-          'Accept': 'application/vnd.github.star+json'
-        }
+          Accept: 'application/vnd.github.star+json',
+        },
       },
       signal,
     );
@@ -1206,9 +1381,7 @@ export class GitHubApiService {
     // 若远端 updated_at 或文件 raw_url 已变化，则使缓存的 content 失效，避免返回过期内容。
     // starred 仅信任显式传入或接口新值，不再回退到缓存，避免取消收藏后状态陈旧。
     const gistUpdatedChanged = Boolean(
-      existing?.updated_at
-      && incoming.updated_at
-      && existing.updated_at !== incoming.updated_at,
+      existing?.updated_at && incoming.updated_at && existing.updated_at !== incoming.updated_at,
     );
     const mergedFiles: Record<string, GistFile> = { ...incoming.files };
     if (existing?.files && !gistUpdatedChanged) {
@@ -1216,15 +1389,15 @@ export class GitHubApiService {
         const existingFile = existing.files[filename];
         if (existingFile) {
           const rawUrlChanged = Boolean(
-            existingFile.raw_url
-            && file.raw_url
-            && existingFile.raw_url !== file.raw_url,
+            existingFile.raw_url && file.raw_url && existingFile.raw_url !== file.raw_url,
           );
           if (rawUrlChanged) continue;
           // 优先保留已加载过的完整内容：
           // - incoming.content 不存在（列表 API 不返回 content）
           // - incoming 标记为截断，而 existing 已有完整内容
-          const incomingIncomplete = file.content === undefined || (file.truncated && existingFile.content !== undefined && !existingFile.truncated);
+          const incomingIncomplete =
+            file.content === undefined ||
+            (file.truncated && existingFile.content !== undefined && !existingFile.truncated);
           if (incomingIncomplete && existingFile.content !== undefined) {
             mergedFiles[filename] = { ...file, content: existingFile.content, truncated: false };
           }
@@ -1252,7 +1425,7 @@ export class GitHubApiService {
     let allGists: Gist[] = [];
     let page = 1;
     const perPage = 100;
-    const existingById = new Map(existingGists.map(gist => [gist.id, gist]));
+    const existingById = new Map(existingGists.map((gist) => [gist.id, gist]));
 
     while (true) {
       if (signal?.aborted) throw createAbortError();
@@ -1261,7 +1434,7 @@ export class GitHubApiService {
 
       allGists = [
         ...allGists,
-        ...gists.map(gist => this.mergeGistMetadata(existingById.get(gist.id), gist)),
+        ...gists.map((gist) => this.mergeGistMetadata(existingById.get(gist.id), gist)),
       ];
 
       if (gists.length < perPage) break;
@@ -1280,7 +1453,7 @@ export class GitHubApiService {
     let allGists: Gist[] = [];
     let page = 1;
     const perPage = 100;
-    const existingById = new Map(existingGists.map(gist => [gist.id, gist]));
+    const existingById = new Map(existingGists.map((gist) => [gist.id, gist]));
 
     while (true) {
       if (signal?.aborted) throw createAbortError();
@@ -1289,7 +1462,7 @@ export class GitHubApiService {
 
       allGists = [
         ...allGists,
-        ...gists.map(gist => this.mergeGistMetadata(existingById.get(gist.id), gist, true)),
+        ...gists.map((gist) => this.mergeGistMetadata(existingById.get(gist.id), gist, true)),
       ];
 
       if (gists.length < perPage) break;
@@ -1320,13 +1493,17 @@ export class GitHubApiService {
       // 降级：用 existing 的元数据，从 raw_url 逐个拉取文件内容
       const files = { ...existing.files };
       const entries = Object.entries(files);
-      await Promise.all(entries.map(async ([filename, file]) => {
-        if (file.content || !file.raw_url) return;
-        try {
-          const content = await this.getGistFileRaw(file.raw_url, signal);
-          files[filename] = { ...file, content, truncated: false };
-        } catch { /* 单文件失败不影响其他文件 */ }
-      }));
+      await Promise.all(
+        entries.map(async ([filename, file]) => {
+          if (file.content || !file.raw_url) return;
+          try {
+            const content = await this.getGistFileRaw(file.raw_url, signal);
+            files[filename] = { ...file, content, truncated: false };
+          } catch {
+            /* 单文件失败不影响其他文件 */
+          }
+        }),
+      );
       return { ...existing, files };
     }
   }
@@ -1349,7 +1526,12 @@ export class GitHubApiService {
       if (!response.ok) {
         // 尝试从 JSON 错误体提取消息
         let detail = response.statusText;
-        try { const data = await response.json(); detail = (data as { error?: string }).error || detail; } catch { /* ignore */ }
+        try {
+          const data = await response.json();
+          detail = (data as { error?: string }).error || detail;
+        } catch {
+          /* ignore */
+        }
         throw new Error(`GitHub raw proxy error: ${response.status} ${detail}`);
       }
       return response.text();
@@ -1358,8 +1540,8 @@ export class GitHubApiService {
     const response = await fetch(rawUrl, {
       signal,
       headers: {
-        'Authorization': `Bearer ${this.token}`,
-        'Accept': 'application/vnd.github.v3+json',
+        Authorization: `Bearer ${this.token}`,
+        Accept: 'application/vnd.github.v3+json',
         'X-GitHub-Api-Version': '2022-11-28',
       },
     });
@@ -1389,7 +1571,9 @@ export class GitHubApiService {
   }
 
   async updateGist(gistId: string, input: GistUpdateInput, existing?: Gist): Promise<Gist> {
-    const files = (input.files || []).reduce<Record<string, { content?: string; filename?: string } | null>>((acc, file) => {
+    const files = (input.files || []).reduce<
+      Record<string, { content?: string; filename?: string } | null>
+    >((acc, file) => {
       if (file.locked || file.unchanged) {
         return acc;
       }
@@ -1401,14 +1585,17 @@ export class GitHubApiService {
       }
 
       const isRenamed = Boolean(file.previousFilename && file.previousFilename !== file.filename);
-      const existingFile = file.previousFilename ? existing?.files?.[file.previousFilename] : undefined;
+      const existingFile = file.previousFilename
+        ? existing?.files?.[file.previousFilename]
+        : undefined;
 
       if (existingFile) {
         // Never overwrite a truncated file that was not hydrated in full.
         if (existingFile.truncated && existingFile.content === undefined) {
           return acc;
         }
-        const hasKnownOriginalContent = existingFile.content !== undefined && !existingFile.truncated;
+        const hasKnownOriginalContent =
+          existingFile.content !== undefined && !existingFile.truncated;
         const isContentUnchanged = hasKnownOriginalContent && file.content === existingFile.content;
         if (!isRenamed && isContentUnchanged) {
           return acc;
@@ -1466,7 +1653,9 @@ export class GitHubApiService {
     // GitHub 对 watched repos 同样返回原始 license 对象，这里统一归一化为 SPDX id / null，
     // 与 /user/starred 路径保持一致，避免下游 normalizeLicense 拿到对象时崩溃。
     // 空响应体（204）会被 makeRequest 归一化为 null，这里按空列表处理，避免 .map 抛错拖垮同步。
-    const repos = await this.makeRequest<Repository[] | null>(`/user/subscriptions?page=${page}&per_page=${perPage}`);
+    const repos = await this.makeRequest<Repository[] | null>(
+      `/user/subscriptions?page=${page}&per_page=${perPage}`,
+    );
     return (repos ?? []).map((repo) => ({ ...repo, license: toLicenseSpdxId(repo.license) }));
   }
 
@@ -1484,7 +1673,7 @@ export class GitHubApiService {
       if (repos.length < perPage) break;
       page++;
 
-      await new Promise(resolve => setTimeout(resolve, 100));
+      await new Promise((resolve) => setTimeout(resolve, 100));
     }
 
     return allRepos;
@@ -1507,7 +1696,11 @@ export class GitHubApiService {
     return path.split('/').map(encodeURIComponent).join('/');
   }
 
-  async getRepositoryMeta(owner: string, repo: string, signal?: AbortSignal): Promise<RepositoryMetaRead> {
+  async getRepositoryMeta(
+    owner: string,
+    repo: string,
+    signal?: AbortSignal,
+  ): Promise<RepositoryMetaRead> {
     const response = await this.makeRequest<{ default_branch?: unknown }>(
       `/repos/${owner}/${repo}`,
       { operationTag: 'repository-chat:meta' },
@@ -1519,7 +1712,12 @@ export class GitHubApiService {
     return { defaultBranch: response.default_branch };
   }
 
-  async getRepositoryHeadSha(owner: string, repo: string, branch: string, signal?: AbortSignal): Promise<string> {
+  async getRepositoryHeadSha(
+    owner: string,
+    repo: string,
+    branch: string,
+    signal?: AbortSignal,
+  ): Promise<string> {
     const response = await this.makeRequest<{ sha?: unknown }>(
       `/repos/${owner}/${repo}/commits/${encodeURIComponent(branch)}`,
       { operationTag: 'repository-chat:head-sha' },
@@ -1531,7 +1729,12 @@ export class GitHubApiService {
     return response.sha;
   }
 
-  async getRepositoryTree(owner: string, repo: string, ref: string, signal?: AbortSignal): Promise<RepositoryTreeRead> {
+  async getRepositoryTree(
+    owner: string,
+    repo: string,
+    ref: string,
+    signal?: AbortSignal,
+  ): Promise<RepositoryTreeRead> {
     const response = await this.makeRequest<GitHubTreeResponse>(
       `/repos/${owner}/${repo}/git/trees/${encodeURIComponent(ref)}?recursive=1`,
       { operationTag: 'repository-chat:tree' },
@@ -1541,11 +1744,19 @@ export class GitHubApiService {
       ref,
       sha: response.sha,
       truncated: response.truncated === true,
-      entries: Array.isArray(response.tree) ? response.tree.filter((entry) => typeof entry.path === 'string') : [],
+      entries: Array.isArray(response.tree)
+        ? response.tree.filter((entry) => typeof entry.path === 'string')
+        : [],
     };
   }
 
-  async getRepositoryFile(owner: string, repo: string, path: string, ref: string, signal?: AbortSignal): Promise<RepositoryFileRead> {
+  async getRepositoryFile(
+    owner: string,
+    repo: string,
+    path: string,
+    ref: string,
+    signal?: AbortSignal,
+  ): Promise<RepositoryFileRead> {
     const normalizedPath = path.replace(/^\/+/, '');
     if (!normalizedPath || normalizedPath.includes('..') || normalizedPath.includes('\\')) {
       throw new Error('Invalid repository file path');
@@ -1580,7 +1791,13 @@ export class GitHubApiService {
     };
   }
 
-  async getRepositoryMarkdownEvidenceFile(owner: string, repo: string, path: string, ref: string, signal?: AbortSignal): Promise<RepositoryFileRead> {
+  async getRepositoryMarkdownEvidenceFile(
+    owner: string,
+    repo: string,
+    path: string,
+    ref: string,
+    signal?: AbortSignal,
+  ): Promise<RepositoryFileRead> {
     const normalizedPath = path.replace(/^\/+/, '');
     if (!normalizedPath || normalizedPath.includes('..') || normalizedPath.includes('\\')) {
       throw new Error('Invalid repository file path');
@@ -1602,14 +1819,21 @@ export class GitHubApiService {
     if (response.type && response.type !== 'file') {
       throw new Error('The requested repository path is not a text file');
     }
-    if (typeof response.size === 'number' && response.size > REPOSITORY_CHAT_MAX_MARKDOWN_EVIDENCE_BYTES) {
-      throw new Error('The requested Markdown file exceeds the 512 KB repository chat evidence limit');
+    if (
+      typeof response.size === 'number' &&
+      response.size > REPOSITORY_CHAT_MAX_MARKDOWN_EVIDENCE_BYTES
+    ) {
+      throw new Error(
+        'The requested Markdown file exceeds the 512 KB repository chat evidence limit',
+      );
     }
 
     const content = this.decodeContentResponse(response);
     const contentSize = new TextEncoder().encode(content).byteLength;
     if (contentSize > REPOSITORY_CHAT_MAX_MARKDOWN_EVIDENCE_BYTES) {
-      throw new Error('The requested Markdown file exceeds the 512 KB repository chat evidence limit');
+      throw new Error(
+        'The requested Markdown file exceeds the 512 KB repository chat evidence limit',
+      );
     }
     return {
       path: response.path || normalizedPath,
@@ -1628,7 +1852,7 @@ export class GitHubApiService {
       const response = await this.makeRequest<GitHubContentResponse>(
         `/repos/${owner}/${repo}/readme`,
         undefined,
-        signal
+        signal,
       );
 
       return this.decodeContentResponse(response);
@@ -1641,12 +1865,17 @@ export class GitHubApiService {
     }
   }
 
-  async listRepositoryReadmeCandidates(owner: string, repo: string, defaultBranch?: string, signal?: AbortSignal): Promise<GitHubReadmeCandidateItem[]> {
+  async listRepositoryReadmeCandidates(
+    owner: string,
+    repo: string,
+    defaultBranch?: string,
+    signal?: AbortSignal,
+  ): Promise<GitHubReadmeCandidateItem[]> {
     const fetchRootContents = async (): Promise<GitHubReadmeCandidateItem[]> => {
       const rootItems = await this.makeRequest<GitHubReadmeCandidateItem[]>(
         `/repos/${owner}/${repo}/contents`,
         undefined,
-        signal
+        signal,
       );
       return rootItems.filter(isReadmeCandidateItem);
     };
@@ -1657,7 +1886,7 @@ export class GitHubApiService {
         const repoDetails = await this.makeRequest<{ default_branch?: string }>(
           `/repos/${owner}/${repo}`,
           undefined,
-          signal
+          signal,
         );
         branch = repoDetails.default_branch;
       } catch (error) {
@@ -1678,7 +1907,7 @@ export class GitHubApiService {
       const tree = await this.makeRequest<GitHubTreeResponse>(
         `/repos/${owner}/${repo}/git/trees/${encodeURIComponent(branch)}?recursive=1`,
         undefined,
-        signal
+        signal,
       );
       const candidates = (tree.tree || []).filter(isReadmeCandidateItem);
       if (tree.truncated) {
@@ -1687,22 +1916,35 @@ export class GitHubApiService {
       }
       return candidates;
     } catch (error) {
-      logger.warn('githubApi', `Failed to list README candidates from tree for ${owner}/${repo}`, error);
+      logger.warn(
+        'githubApi',
+        `Failed to list README candidates from tree for ${owner}/${repo}`,
+        error,
+      );
       try {
         return await fetchRootContents();
       } catch (contentsError) {
-        logger.warn('githubApi', `Failed to list README candidates from root contents for ${owner}/${repo}`, contentsError);
+        logger.warn(
+          'githubApi',
+          `Failed to list README candidates from root contents for ${owner}/${repo}`,
+          contentsError,
+        );
         return [];
       }
     }
   }
 
-  async getRepositoryReadmeByPath(owner: string, repo: string, path: string, signal?: AbortSignal): Promise<string> {
+  async getRepositoryReadmeByPath(
+    owner: string,
+    repo: string,
+    path: string,
+    signal?: AbortSignal,
+  ): Promise<string> {
     try {
       const response = await this.makeRequest<GitHubContentResponse>(
         `/repos/${owner}/${repo}/contents/${this.encodeContentPath(path)}`,
         undefined,
-        signal
+        signal,
       );
 
       return this.decodeContentResponse(response);
@@ -1720,7 +1962,9 @@ export class GitHubApiService {
     signal?: AbortSignal,
   ): Promise<{ releases: Release[]; hasMore: boolean }> {
     try {
-      const rawReleases = await this.makeRequest<Array<Release & { draft?: boolean; published_at: string | null }>>(
+      const rawReleases = await this.makeRequest<
+        Array<Release & { draft?: boolean; published_at: string | null }>
+      >(
         `/repos/${owner}/${repo}/releases?page=${page}&per_page=${perPage}`,
         { operationTag: 'release' },
         signal,
@@ -1729,7 +1973,7 @@ export class GitHubApiService {
       return {
         releases: rawReleases
           .filter((release) => release.draft !== true && typeof release.published_at === 'string')
-          .map(release => ({
+          .map((release) => ({
             id: release.id,
             tag_name: release.tag_name,
             name: release.name || release.tag_name,
@@ -1783,7 +2027,13 @@ export class GitHubApiService {
         break;
       }
 
-      const { releases, hasMore } = await this.getRepositoryReleasesPage(owner, repo, page, 30, options.signal);
+      const { releases, hasMore } = await this.getRepositoryReleasesPage(
+        owner,
+        repo,
+        page,
+        30,
+        options.signal,
+      );
 
       allReleases.push(...releases);
 
@@ -1820,7 +2070,8 @@ export class GitHubApiService {
     const sanitizedKeywords = keywords
       .flatMap((keyword) => keyword.split(/\s+/))
       .filter((token) => {
-        if (!token || token.includes(':') || token.includes('(') || token.includes(')')) return false;
+        if (!token || token.includes(':') || token.includes('(') || token.includes(')'))
+          return false;
         if (/^[-+]/.test(token)) return false;
         return !SEARCH_BOOLEAN_OPERATORS.has(token.toLowerCase());
       });
@@ -1831,32 +2082,41 @@ export class GitHubApiService {
       .filter(Boolean)
       .join(' ');
     const endpoint = `/search/issues?q=${encodeURIComponent(query)}&per_page=${perPage}`;
-    const response = await this.makeRequest<{ total_count?: number; items?: Array<Record<string, unknown>> }>(
-      endpoint,
-      { operationTag: 'issue-search' },
-      options.signal,
-    );
+    const response = await this.makeRequest<{
+      total_count?: number;
+      items?: Array<Record<string, unknown>>;
+    }>(endpoint, { operationTag: 'issue-search' }, options.signal);
     const items = Array.isArray(response.items) ? response.items : [];
-    return items.map((item) => {
-      const state: 'open' | 'closed' = item.state === 'closed' ? 'closed' : 'open';
-      const labels = Array.isArray(item.labels)
-        ? item.labels.map((label) => {
-            if (label && typeof label === 'object' && typeof (label as { name?: unknown }).name === 'string') return (label as { name: string }).name;
-            return '';
-          }).filter(Boolean).slice(0, 6)
-        : [];
-      return {
-        number: typeof item.number === 'number' ? item.number : 0,
-        title: typeof item.title === 'string' ? item.title : '',
-        state,
-        html_url: typeof item.html_url === 'string' ? item.html_url : '',
-        // 搜索结果正文在这里截断，保证响应体积可控；摘要层还有更细的上限。
-        body: typeof item.body === 'string' ? item.body.slice(0, 8_000) : '',
-        comments: typeof item.comments === 'number' ? item.comments : 0,
-        updated_at: typeof item.updated_at === 'string' ? item.updated_at : '',
-        labels,
-      };
-    }).filter((issue) => issue.number > 0);
+    return items
+      .map((item) => {
+        const state: 'open' | 'closed' = item.state === 'closed' ? 'closed' : 'open';
+        const labels = Array.isArray(item.labels)
+          ? item.labels
+              .map((label) => {
+                if (
+                  label &&
+                  typeof label === 'object' &&
+                  typeof (label as { name?: unknown }).name === 'string'
+                )
+                  return (label as { name: string }).name;
+                return '';
+              })
+              .filter(Boolean)
+              .slice(0, 6)
+          : [];
+        return {
+          number: typeof item.number === 'number' ? item.number : 0,
+          title: typeof item.title === 'string' ? item.title : '',
+          state,
+          html_url: typeof item.html_url === 'string' ? item.html_url : '',
+          // 搜索结果正文在这里截断，保证响应体积可控；摘要层还有更细的上限。
+          body: typeof item.body === 'string' ? item.body.slice(0, 8_000) : '',
+          comments: typeof item.comments === 'number' ? item.comments : 0,
+          updated_at: typeof item.updated_at === 'string' ? item.updated_at : '',
+          labels,
+        };
+      })
+      .filter((issue) => issue.number > 0);
   }
 
   /** 抓取单条 Issue 的评论（时间正序），供疑难排查场景补充解决方案。 */
@@ -1873,7 +2133,9 @@ export class GitHubApiService {
       options.signal,
     );
     return (Array.isArray(response) ? response : []).map((comment) => ({
-      user: (comment.user as { login?: unknown } | undefined)?.login ? String((comment.user as { login: unknown }).login) : 'unknown',
+      user: (comment.user as { login?: unknown } | undefined)?.login
+        ? String((comment.user as { login: unknown }).login)
+        : 'unknown',
       createdAt: typeof comment.created_at === 'string' ? comment.created_at : '',
       body: typeof comment.body === 'string' ? comment.body.slice(0, 4_000) : '',
     }));
@@ -1909,11 +2171,18 @@ export class GitHubApiService {
       { operationTag: 'issue-list' },
       options.signal,
     );
-    return (Array.isArray(response) ? response : []).map(mapRestIssueListItem).filter((issue) => issue.number > 0);
+    return (Array.isArray(response) ? response : [])
+      .map(mapRestIssueListItem)
+      .filter((issue) => issue.number > 0);
   }
 
   /** 抓取单条 issue 完整正文（周刊"查看原贴"缓存缺失时的兜底路径）。 */
-  async getRepositoryIssue(owner: string, repo: string, issueNumber: number, signal?: AbortSignal): Promise<GitHubIssueListRead> {
+  async getRepositoryIssue(
+    owner: string,
+    repo: string,
+    issueNumber: number,
+    signal?: AbortSignal,
+  ): Promise<GitHubIssueListRead> {
     const item = await this.makeRequest<Record<string, unknown>>(
       `/repos/${owner}/${repo}/issues/${issueNumber}`,
       { operationTag: 'issue-list' },
@@ -1923,7 +2192,11 @@ export class GitHubApiService {
   }
 
   /** 抓取仓库详情（周刊频道 REST 逐仓补全路径）。 */
-  async getRepositoryDetails(owner: string, repo: string, signal?: AbortSignal): Promise<GitHubRepoDetailRead> {
+  async getRepositoryDetails(
+    owner: string,
+    repo: string,
+    signal?: AbortSignal,
+  ): Promise<GitHubRepoDetailRead> {
     const data = await this.makeRequest<Record<string, unknown>>(
       `/repos/${owner}/${repo}`,
       { operationTag: 'repo-detail' },
@@ -1939,7 +2212,11 @@ export class GitHubApiService {
    */
   async graphqlFetchRepositories(
     fullNames: string[],
-    options: { signal?: AbortSignal; batchSize?: number; onBatchDone?: (doneBatches: number, totalBatches: number) => void } = {},
+    options: {
+      signal?: AbortSignal;
+      batchSize?: number;
+      onBatchDone?: (doneBatches: number, totalBatches: number) => void;
+    } = {},
   ): Promise<Map<string, GitHubRepoDetailRead | null>> {
     const result = new Map<string, GitHubRepoDetailRead | null>();
     const validFullNames = fullNames.filter((fullName) => GRAPHQL_FULL_NAME_PATTERN.test(fullName));
@@ -1961,7 +2238,10 @@ export class GitHubApiService {
       // 注意：GitHub schema 已移除 openIssues 字段（实测报 undefinedField），改用语义等价的
       // issues(states: OPEN) { totalCount }，mapGraphqlRepoDetail 消费端同步改为读 node.issues
       const query = `query WeeklyRepoBatch {\n${aliases.join('\n')}\n}\nfragment WeeklyRepoDetailFragment on Repository {\n  databaseId\n  name\n  nameWithOwner\n  description\n  url\n  stargazerCount\n  forkCount\n  primaryLanguage { name }\n  createdAt\n  updatedAt\n  pushedAt\n  repositoryTopics(first: 20) { nodes { topic { name } } }\n  owner { login avatarUrl }\n  licenseInfo { spdxId }\n  isArchived\n  isDisabled\n  isFork\n  isTemplate\n  issues(states: OPEN) { totalCount }\n  defaultBranchRef { name }\n}`;
-      const response = await this.makeRequest<{ data?: Record<string, unknown> | null; errors?: Array<{ message?: string }> }>(
+      const response = await this.makeRequest<{
+        data?: Record<string, unknown> | null;
+        errors?: Array<{ message?: string }>;
+      }>(
         '/graphql',
         {
           method: 'POST',
@@ -1972,12 +2252,22 @@ export class GitHubApiService {
         options.signal,
       );
       if (!response.data || typeof response.data !== 'object') {
-        const message = response.errors?.map((e) => e.message ?? '').filter(Boolean).join('; ');
-        throw new Error(message ? `GraphQL batch failed: ${message}` : 'GraphQL batch failed: empty data');
+        const message = response.errors
+          ?.map((e) => e.message ?? '')
+          .filter(Boolean)
+          .join('; ');
+        throw new Error(
+          message ? `GraphQL batch failed: ${message}` : 'GraphQL batch failed: empty data',
+        );
       }
       batch.forEach((fullName, idx) => {
         const node = response.data![`a${idx}`];
-        result.set(fullName.toLowerCase(), node && typeof node === 'object' ? mapGraphqlRepoDetail(node as Record<string, unknown>) : null);
+        result.set(
+          fullName.toLowerCase(),
+          node && typeof node === 'object'
+            ? mapGraphqlRepoDetail(node as Record<string, unknown>)
+            : null,
+        );
       });
       options.onBatchDone?.(batchIndex + 1, batches.length);
       if (batchIndex < batches.length - 1) {
@@ -2032,7 +2322,13 @@ export class GitHubApiService {
         chunks.push(validFullNames.slice(i, i + chunkSize));
       }
 
-      const standardBlobFields = ['readmeMd', 'readmeLowerMd', 'readmeUpperMd', 'readmeRst', 'readmePlain'] as const;
+      const standardBlobFields = [
+        'readmeMd',
+        'readmeLowerMd',
+        'readmeUpperMd',
+        'readmeRst',
+        'readmePlain',
+      ] as const;
       const readmeEntryPattern = /^readme(?:[._-].*)?$/i;
 
       for (let chunkIndex = 0; chunkIndex < chunks.length; chunkIndex++) {
@@ -2062,14 +2358,26 @@ export class GitHubApiService {
           );
 
           if (!response.data || typeof response.data !== 'object') {
-            const message = response.errors?.map((e) => e.message ?? '').filter(Boolean).join('; ');
-            throw new Error(message ? `GraphQL README batch failed: ${message}` : 'GraphQL README batch failed: empty data');
+            const message = response.errors
+              ?.map((e) => e.message ?? '')
+              .filter(Boolean)
+              .join('; ');
+            throw new Error(
+              message
+                ? `GraphQL README batch failed: ${message}`
+                : 'GraphQL README batch failed: empty data',
+            );
           }
 
           const failedAliases = new Set<string>();
           if (Array.isArray(response.errors)) {
             for (const err of response.errors) {
-              if (err && err.type !== 'NOT_FOUND' && Array.isArray(err.path) && typeof err.path[0] === 'string') {
+              if (
+                err &&
+                err.type !== 'NOT_FOUND' &&
+                Array.isArray(err.path) &&
+                typeof err.path[0] === 'string'
+              ) {
                 failedAliases.add(err.path[0]);
               }
             }
@@ -2094,10 +2402,17 @@ export class GitHubApiService {
                 return;
               }
             }
-            const rootTree = repoNode.rootTree as { entries?: Array<{ name?: unknown; type?: unknown }> | null } | null | undefined;
-            const hasNonStandardReadme = Array.isArray(rootTree?.entries) && rootTree.entries.some(
-              (entry) => entry && entry.type !== 'tree' && typeof entry.name === 'string' && readmeEntryPattern.test(entry.name),
-            );
+            const rootTree = repoNode.rootTree as
+              { entries?: Array<{ name?: unknown; type?: unknown }> | null } | null | undefined;
+            const hasNonStandardReadme =
+              Array.isArray(rootTree?.entries) &&
+              rootTree.entries.some(
+                (entry) =>
+                  entry &&
+                  entry.type !== 'tree' &&
+                  typeof entry.name === 'string' &&
+                  readmeEntryPattern.test(entry.name),
+              );
             if (hasNonStandardReadme || failedAliases.has(alias)) {
               queueRestFallback(fullName);
             } else {
@@ -2203,7 +2518,10 @@ export class GitHubApiService {
         return `a${idx}: repository(owner: "${escapeGraphQlString(owner)}", name: "${escapeGraphQlString(name)}") { ...ReleaseSnapshotRepoFragment }`;
       });
       const query = `query ReleaseSnapshotBatch {\n${aliases.join('\n')}\n}\nfragment ReleaseSnapshotFields on Release {\n  databaseId\n  tagName\n  name\n  description\n  publishedAt\n  updatedAt\n  isDraft\n  isPrerelease\n  releaseAssets(first: 50) {\n    totalCount\n    nodes {\n      name\n      size\n      updatedAt\n    }\n  }\n}\nfragment ReleaseSnapshotRepoFragment on Repository {\n  latestRelease {\n    ...ReleaseSnapshotFields\n  }\n  releases(first: 10, orderBy: { field: CREATED_AT, direction: DESC }) {\n    nodes {\n      ...ReleaseSnapshotFields\n    }\n  }\n}`;
-      const response = await this.makeRequest<{ data?: Record<string, unknown> | null; errors?: Array<{ message?: string }> }>(
+      const response = await this.makeRequest<{
+        data?: Record<string, unknown> | null;
+        errors?: Array<{ message?: string }>;
+      }>(
         '/graphql',
         {
           method: 'POST',
@@ -2214,14 +2532,23 @@ export class GitHubApiService {
         options.signal,
       );
       if (!response.data || typeof response.data !== 'object') {
-        const message = response.errors?.map((e) => e.message ?? '').filter(Boolean).join('; ');
-        throw new Error(message ? `GraphQL release batch failed: ${message}` : 'GraphQL release batch failed: empty data');
+        const message = response.errors
+          ?.map((e) => e.message ?? '')
+          .filter(Boolean)
+          .join('; ');
+        throw new Error(
+          message
+            ? `GraphQL release batch failed: ${message}`
+            : 'GraphQL release batch failed: empty data',
+        );
       }
       batch.forEach((fullName, idx) => {
         const node = response.data![`a${idx}`];
         result.set(
           fullName.toLowerCase(),
-          node && typeof node === 'object' ? mapGraphqlReleaseSnapshot(node as Record<string, unknown>) : null,
+          node && typeof node === 'object'
+            ? mapGraphqlReleaseSnapshot(node as Record<string, unknown>)
+            : null,
         );
       });
       options.onBatchDone?.(batchIndex + 1, batches.length);
@@ -2237,7 +2564,7 @@ export class GitHubApiService {
 
   async getMultipleRepositoryReleases(
     repositories: Repository[],
-    options: ReleaseFetchOptions = {}
+    options: ReleaseFetchOptions = {},
   ): Promise<MultipleReleasesResult> {
     const startTime = Date.now();
     // 用单调时钟，避免系统时钟回拨导致批次预算失效；startTime 仅用于日志。
@@ -2293,175 +2620,194 @@ export class GitHubApiService {
     let index = 0;
     let fatalError: unknown = null;
 
-    const workers = Array.from({ length: Math.min(concurrency, reposToHydrate.length) }, async () => {
-      while (true) {
-        if (fatalError || signal?.aborted) break;
-        const currentIndex = index++;
-        if (currentIndex >= reposToHydrate.length) break;
+    const workers = Array.from(
+      { length: Math.min(concurrency, reposToHydrate.length) },
+      async () => {
+        while (true) {
+          if (fatalError || signal?.aborted) break;
+          const currentIndex = index++;
+          if (currentIndex >= reposToHydrate.length) break;
 
-        const repo = reposToHydrate[currentIndex];
-        if (performance.now() >= batchDeadline) {
-          failedRepos.push({
-            repoId: repo.id,
-            full_name: repo.full_name,
-            error: `刷新批次超过 ${REFRESH_BATCH_BUDGET_MS / 60_000} 分钟上限，已跳过以保留已完成结果`,
-          });
-          continue;
-        }
-        const [owner, name] = repo.full_name.split('/');
-        const repoKey = repo.full_name.toLowerCase();
-        const localLatest = localLatestReleasesByRepo?.get(repoKey);
-        const localReleaseIds = localReleaseIdsByRepo?.get(repoKey);
-        const graphqlSnapshot = graphqlSnapshots?.get(repoKey) ?? null;
-
-        let needsBackfill = false;
-        if (repo.has_fetched_releases) {
-          if (graphqlSnapshot) {
-            const { remoteLatest } = getQualifyingGraphqlReleases(graphqlSnapshot, includePreRelease);
-            if (localLatestKnown && !localLatest && remoteLatest !== null) {
-              needsBackfill = true;
-            } else if (hasMissingQualifyingGraphqlRelease(graphqlSnapshot, includePreRelease, localReleaseIds)) {
-              needsBackfill = true;
-            }
-          } else if (localLatestKnown && !localLatest && includePreRelease) {
-            needsBackfill = true;
-          }
-        }
-
-        try {
-          let releases: Release[];
-
-          if (!repo.has_fetched_releases || needsBackfill) {
-            // New subscription or self-healing backfill: bounded page-1 fetch (up to 30 releases)
-            releases = await this.fetchAllReleasesForRepo(owner, name, {
-              maxPages: DEFAULT_INITIAL_RELEASE_SYNC_MAX_PAGES,
-              batchDeadline,
-              signal,
+          const repo = reposToHydrate[currentIndex];
+          if (performance.now() >= batchDeadline) {
+            failedRepos.push({
+              repoId: repo.id,
+              full_name: repo.full_name,
+              error: `刷新批次超过 ${REFRESH_BATCH_BUDGET_MS / 60_000} 分钟上限，已跳过以保留已完成结果`,
             });
-            if (needsBackfill && refreshExistingAssets && releases.length > 0) {
-              const latest = includePreRelease
-                ? releases[0]
-                : releases.find(r => !r.prerelease);
-              if (latest) {
-                latest.repository.id = repo.id;
-                latestReleases.push(latest);
+            continue;
+          }
+          const [owner, name] = repo.full_name.split('/');
+          const repoKey = repo.full_name.toLowerCase();
+          const localLatest = localLatestReleasesByRepo?.get(repoKey);
+          const localReleaseIds = localReleaseIdsByRepo?.get(repoKey);
+          const graphqlSnapshot = graphqlSnapshots?.get(repoKey) ?? null;
+
+          let needsBackfill = false;
+          if (repo.has_fetched_releases) {
+            if (graphqlSnapshot) {
+              const { remoteLatest } = getQualifyingGraphqlReleases(
+                graphqlSnapshot,
+                includePreRelease,
+              );
+              if (localLatestKnown && !localLatest && remoteLatest !== null) {
+                needsBackfill = true;
+              } else if (
+                hasMissingQualifyingGraphqlRelease(
+                  graphqlSnapshot,
+                  includePreRelease,
+                  localReleaseIds,
+                )
+              ) {
+                needsBackfill = true;
               }
+            } else if (localLatestKnown && !localLatest && includePreRelease) {
+              needsBackfill = true;
             }
-          } else {
-            // Already synced: incremental sync with pagination until we cross the watermark
-            const sinceTime = repo.last_release_fetch_time
-              ? new Date(repo.last_release_fetch_time)
-              : null;
+          }
 
-            let page = 1;
-            releases = [];
-            // 资产刷新：收集“每仓最新一条、且符合预发布过滤的 Release”。
-            // 当 includePreRelease=false 且前几页全是预发布时，需继续翻页找最新正式版，
-            // 但受 MAX_PRERELEASE_SCAN_PAGES 与 batchDeadline 约束。
-            let collectedLatest = false;
-            let hitBudgetDuringPagination = false;
-            while (true) {
-              if (performance.now() >= batchDeadline) {
-                hitBudgetDuringPagination = true;
-                break;
-              }
-              const { releases: batch, hasMore } = await this.getRepositoryReleasesPage(owner, name, page, 10, signal);
+          try {
+            let releases: Release[];
 
-              if (batch.length === 0 && !hasMore) break;
-
-              if (refreshExistingAssets && !collectedLatest && batch.length > 0) {
+            if (!repo.has_fetched_releases || needsBackfill) {
+              // New subscription or self-healing backfill: bounded page-1 fetch (up to 30 releases)
+              releases = await this.fetchAllReleasesForRepo(owner, name, {
+                maxPages: DEFAULT_INITIAL_RELEASE_SYNC_MAX_PAGES,
+                batchDeadline,
+                signal,
+              });
+              if (needsBackfill && refreshExistingAssets && releases.length > 0) {
                 const latest = includePreRelease
-                  ? batch[0]
-                  : batch.find(r => !r.prerelease);
+                  ? releases[0]
+                  : releases.find((r) => !r.prerelease);
                 if (latest) {
                   latest.repository.id = repo.id;
                   latestReleases.push(latest);
-                  collectedLatest = true;
                 }
               }
+            } else {
+              // Already synced: incremental sync with pagination until we cross the watermark
+              const sinceTime = repo.last_release_fetch_time
+                ? new Date(repo.last_release_fetch_time)
+                : null;
 
-              const fresh = sinceTime
-                ? batch.filter(r => {
-                    if (new Date(r.published_at) > sinceTime) return true;
-                    // REST fallback self-healing: when local state is known and a qualifying
-                    // release is missing locally (e.g. 0 local releases or pre-existing prerelease
-                    // after enabling includePreRelease), include it instead of dropping by watermark.
-                    if (!includePreRelease && r.prerelease) return false;
-                    if (localLatestKnown && !localLatest) return true;
-                    if (localReleaseIds && !localReleaseIds.has(r.id)) return true;
-                    return false;
-                  })
-                : batch;
+              let page = 1;
+              releases = [];
+              // 资产刷新：收集“每仓最新一条、且符合预发布过滤的 Release”。
+              // 当 includePreRelease=false 且前几页全是预发布时，需继续翻页找最新正式版，
+              // 但受 MAX_PRERELEASE_SCAN_PAGES 与 batchDeadline 约束。
+              let collectedLatest = false;
+              let hitBudgetDuringPagination = false;
+              while (true) {
+                if (performance.now() >= batchDeadline) {
+                  hitBudgetDuringPagination = true;
+                  break;
+                }
+                const { releases: batch, hasMore } = await this.getRepositoryReleasesPage(
+                  owner,
+                  name,
+                  page,
+                  10,
+                  signal,
+                );
 
-              releases.push(...fresh);
+                if (batch.length === 0 && !hasMore) break;
 
-              const crossedWatermark = Boolean(
-                sinceTime && batch.some(r => new Date(r.published_at) <= sinceTime)
-              );
+                if (refreshExistingAssets && !collectedLatest && batch.length > 0) {
+                  const latest = includePreRelease ? batch[0] : batch.find((r) => !r.prerelease);
+                  if (latest) {
+                    latest.repository.id = repo.id;
+                    latestReleases.push(latest);
+                    collectedLatest = true;
+                  }
+                }
 
-              // 未收集到符合过滤条件的最新 Release 时，即使已触达水印也继续翻页，
-              // 直到找到候选、耗尽分页或达到 MAX_PRERELEASE_SCAN_PAGES 上限。
-              const needMoreForLatest =
-                refreshExistingAssets && !collectedLatest && hasMore && page < MAX_PRERELEASE_SCAN_PAGES;
-              if (needMoreForLatest) {
+                const fresh = sinceTime
+                  ? batch.filter((r) => {
+                      if (new Date(r.published_at) > sinceTime) return true;
+                      // REST fallback self-healing: when local state is known and a qualifying
+                      // release is missing locally (e.g. 0 local releases or pre-existing prerelease
+                      // after enabling includePreRelease), include it instead of dropping by watermark.
+                      if (!includePreRelease && r.prerelease) return false;
+                      if (localLatestKnown && !localLatest) return true;
+                      if (localReleaseIds && !localReleaseIds.has(r.id)) return true;
+                      return false;
+                    })
+                  : batch;
+
+                releases.push(...fresh);
+
+                const crossedWatermark = Boolean(
+                  sinceTime && batch.some((r) => new Date(r.published_at) <= sinceTime),
+                );
+
+                // 未收集到符合过滤条件的最新 Release 时，即使已触达水印也继续翻页，
+                // 直到找到候选、耗尽分页或达到 MAX_PRERELEASE_SCAN_PAGES 上限。
+                const needMoreForLatest =
+                  refreshExistingAssets &&
+                  !collectedLatest &&
+                  hasMore &&
+                  page < MAX_PRERELEASE_SCAN_PAGES;
+                if (needMoreForLatest) {
+                  page++;
+                  continue;
+                }
+
+                // Stop if we hit the watermark or ran out of data
+                if (!hasMore || crossedWatermark) {
+                  break;
+                }
+
                 page++;
+              }
+
+              if (hitBudgetDuringPagination) {
+                failedRepos.push({
+                  repoId: repo.id,
+                  full_name: repo.full_name,
+                  error: `刷新批次超过 ${REFRESH_BATCH_BUDGET_MS / 60_000} 分钟上限，已跳过以保留已完成结果`,
+                });
                 continue;
               }
-
-              // Stop if we hit the watermark or ran out of data
-              if (!hasMore || crossedWatermark) {
-                break;
-              }
-
-              page++;
             }
 
-            if (hitBudgetDuringPagination) {
-              failedRepos.push({
-                repoId: repo.id,
-                full_name: repo.full_name,
-                error: `刷新批次超过 ${REFRESH_BATCH_BUDGET_MS / 60_000} 分钟上限，已跳过以保留已完成结果`,
-              });
-              continue;
+            // Add repository info to releases
+            releases.forEach((release) => {
+              release.repository.id = repo.id;
+            });
+
+            // Filter by pre-release setting
+            if (!includePreRelease) {
+              releases = releases.filter((r) => !r.prerelease);
             }
+
+            allReleases.push(...releases);
+          } catch (error) {
+            if (isGitHubAbortError(error) || signal?.aborted) {
+              fatalError = error;
+              break;
+            }
+            if (error instanceof Error && error.message === GITHUB_TOKEN_INVALID_ERROR) {
+              fatalError = error;
+              break;
+            }
+            failedRepos.push({
+              repoId: repo.id,
+              full_name: repo.full_name,
+              error: error instanceof Error ? error.message : String(error),
+            });
           }
 
-          // Add repository info to releases
-          releases.forEach(release => {
-            release.repository.id = repo.id;
-          });
-
-          // Filter by pre-release setting
-          if (!includePreRelease) {
-            releases = releases.filter(r => !r.prerelease);
-          }
-
-          allReleases.push(...releases);
-        } catch (error) {
-          if (isGitHubAbortError(error) || signal?.aborted) {
-            fatalError = error;
+          // Rate limiting protection between repos
+          try {
+            await delayWithAbort(150, signal);
+          } catch (delayError) {
+            fatalError = delayError;
             break;
           }
-          if (error instanceof Error && error.message === GITHUB_TOKEN_INVALID_ERROR) {
-            fatalError = error;
-            break;
-          }
-          failedRepos.push({
-            repoId: repo.id,
-            full_name: repo.full_name,
-            error: error instanceof Error ? error.message : String(error)
-          });
         }
-
-        // Rate limiting protection between repos
-        try {
-          await delayWithAbort(150, signal);
-        } catch (delayError) {
-          fatalError = delayError;
-          break;
-        }
-      }
-    });
+      },
+    );
 
     await Promise.all(workers);
 
@@ -2473,8 +2819,8 @@ export class GitHubApiService {
     }
 
     // Sort by published date (newest first)
-    const sortedReleases = allReleases.sort((a, b) =>
-      new Date(b.published_at).getTime() - new Date(a.published_at).getTime()
+    const sortedReleases = allReleases.sort(
+      (a, b) => new Date(b.published_at).getTime() - new Date(a.published_at).getTime(),
     );
 
     logger.info('githubApi', 'Update releases completed', {
@@ -2488,7 +2834,7 @@ export class GitHubApiService {
     if (refreshExistingAssets) {
       const latest = includePreRelease
         ? latestReleases
-        : latestReleases.filter(r => !r.prerelease);
+        : latestReleases.filter((r) => !r.prerelease);
       return { releases: sortedReleases, latestReleases: latest, failedRepos };
     }
     return { releases: sortedReleases, failedRepos };
@@ -2520,7 +2866,11 @@ export class GitHubApiService {
         }
         let repoDetail: { archived?: boolean } | null = null;
         try {
-          repoDetail = await this.makeRequest<{ archived?: boolean }>(`/repos/${owner}/${repo}`, {}, signal);
+          repoDetail = await this.makeRequest<{ archived?: boolean }>(
+            `/repos/${owner}/${repo}`,
+            {},
+            signal,
+          );
         } catch (probeError) {
           if (isAbortError(probeError, signal)) {
             throw probeError;
@@ -2583,34 +2933,34 @@ export class GitHubApiService {
   private buildLanguageQuery(language: ProgrammingLanguage): string {
     if (language === 'All') return '';
     const languageMap: Record<ProgrammingLanguage, string> = {
-      'All': '',
-      'Kotlin': 'Kotlin',
-      'Java': 'Java',
-      'JavaScript': 'JavaScript',
-      'TypeScript': 'TypeScript',
-      'Python': 'Python',
-      'Swift': 'Swift',
-      'Rust': 'Rust',
-      'Go': 'Go',
-      'CSharp': 'C#',
-      'CPlusPlus': 'C++',
-      'C': 'C',
-      'Dart': 'Dart',
-      'Ruby': 'Ruby',
-      'PHP': 'PHP',
+      All: '',
+      Kotlin: 'Kotlin',
+      Java: 'Java',
+      JavaScript: 'JavaScript',
+      TypeScript: 'TypeScript',
+      Python: 'Python',
+      Swift: 'Swift',
+      Rust: 'Rust',
+      Go: 'Go',
+      CSharp: 'C#',
+      CPlusPlus: 'C++',
+      C: 'C',
+      Dart: 'Dart',
+      Ruby: 'Ruby',
+      PHP: 'PHP',
     };
     return `language:${languageMap[language]}`;
   }
 
   private buildSortParams(sortBy: SortBy, sortOrder: SortOrder): { sort: string; order: string } {
     const sortMap: Record<SortBy, string> = {
-      'BestMatch': 'best-match',
-      'MostStars': 'stars',
-      'MostForks': 'forks',
+      BestMatch: 'best-match',
+      MostStars: 'stars',
+      MostForks: 'forks',
     };
     const orderMap: Record<SortOrder, string> = {
-      'Descending': 'desc',
-      'Ascending': 'asc',
+      Descending: 'desc',
+      Ascending: 'asc',
     };
     return {
       sort: sortMap[sortBy],
@@ -2637,7 +2987,16 @@ export class GitHubApiService {
       repo: DiscoveryRepo,
       detail: Pick<
         GitHubRepoDetailRead,
-        'id' | 'stargazers_count' | 'forks_count' | 'forks' | 'language' | 'topics' | 'created_at' | 'updated_at' | 'pushed_at' | 'description'
+        | 'id'
+        | 'stargazers_count'
+        | 'forks_count'
+        | 'forks'
+        | 'language'
+        | 'topics'
+        | 'created_at'
+        | 'updated_at'
+        | 'pushed_at'
+        | 'description'
       >,
     ) => {
       repo.id = detail.id;
@@ -2657,7 +3016,7 @@ export class GitHubApiService {
 
     try {
       const response = await fetch(rssUrl, {
-        headers: { 'Accept': 'application/rss+xml, application/xml, text/xml' },
+        headers: { Accept: 'application/rss+xml, application/xml, text/xml' },
         ...(signal ? { signal } : {}),
       });
       if (!response.ok) {
@@ -2723,14 +3082,16 @@ export class GitHubApiService {
       }
 
       // Supplement missing fields via GitHub GraphQL batch (falling back to bounded REST)
-      const reposNeedUpdate = repos.filter(r => r.id === 0 || r.stargazers_count === 0 || r.forks_count === 0 || !r.language);
+      const reposNeedUpdate = repos.filter(
+        (r) => r.id === 0 || r.stargazers_count === 0 || r.forks_count === 0 || !r.language,
+      );
       let skippedRestForRateLimit = false;
       if (reposNeedUpdate.length > 0) {
         let needsRestFallback = !this.canUseGraphQL();
         if (!needsRestFallback) {
           try {
             const details = await this.graphqlFetchRepositories(
-              reposNeedUpdate.map(r => r.full_name),
+              reposNeedUpdate.map((r) => r.full_name),
               { signal },
             );
             for (const r of reposNeedUpdate) {
@@ -2743,7 +3104,11 @@ export class GitHubApiService {
             if (signal?.aborted || isGitHubAbortError(error) || isGitHubRateLimitError(error)) {
               throw error;
             }
-            logger.warn('githubApi', 'GraphQL trending batch enrichment failed, falling back to REST', error);
+            logger.warn(
+              'githubApi',
+              'GraphQL trending batch enrichment failed, falling back to REST',
+              error,
+            );
             needsRestFallback = true;
           }
         }
@@ -2784,11 +3149,19 @@ export class GitHubApiService {
                   }>(`/repos/${owner}/${repo}`, { operationTag: 'trending' }, signal);
                   applyTrendingDetail(r, data);
                 } catch (error) {
-                  if (signal?.aborted || isGitHubAbortError(error) || isGitHubRateLimitError(error)) {
+                  if (
+                    signal?.aborted ||
+                    isGitHubAbortError(error) ||
+                    isGitHubRateLimitError(error)
+                  ) {
                     stopped = true;
                     throw error;
                   }
-                  logger.warn('githubApi', `Failed to fetch repo details for ${r.full_name}`, error);
+                  logger.warn(
+                    'githubApi',
+                    `Failed to fetch repo details for ${r.full_name}`,
+                    error,
+                  );
                 }
               }
             });
@@ -2798,21 +3171,25 @@ export class GitHubApiService {
       }
 
       // Assign rank based on position
-      repos.forEach((r, idx) => { r.rank = startIndex + idx + 1; });
+      repos.forEach((r, idx) => {
+        r.rank = startIndex + idx + 1;
+      });
 
-      const hydratedCount = repos.filter(r => r.metadataHydrated === true).length;
-      const hydrationStatus = repos.length === 0 || hydratedCount === repos.length
-        ? 'full' as const
-        : hydratedCount === 0
-          ? 'degraded' as const
-          : 'partial' as const;
-      const hydrationReason = hydrationStatus === 'full'
-        ? undefined
-        : skippedRestForRateLimit
-          ? 'rate-limit' as const
-          : hydrationStatus === 'degraded'
-            ? 'api-error' as const
-            : 'partial-error' as const;
+      const hydratedCount = repos.filter((r) => r.metadataHydrated === true).length;
+      const hydrationStatus =
+        repos.length === 0 || hydratedCount === repos.length
+          ? ('full' as const)
+          : hydratedCount === 0
+            ? ('degraded' as const)
+            : ('partial' as const);
+      const hydrationReason =
+        hydrationStatus === 'full'
+          ? undefined
+          : skippedRestForRateLimit
+            ? ('rate-limit' as const)
+            : hydrationStatus === 'degraded'
+              ? ('api-error' as const)
+              : ('partial-error' as const);
 
       logger.info('githubApi', 'Refresh trending completed', {
         repoCount: repos.length,
@@ -2850,7 +3227,8 @@ export class GitHubApiService {
     languageQuery?: string;
     signal?: AbortSignal;
   }): Promise<PaginatedDiscoveryRepositories> {
-    const { baseQuery, platform, channel, page, perPage, sort, order, languageQuery, signal } = params;
+    const { baseQuery, platform, channel, page, perPage, sort, order, languageQuery, signal } =
+      params;
     const platformQuery = this.buildPlatformQuery(platform);
 
     let query = baseQuery;
@@ -2866,9 +3244,10 @@ export class GitHubApiService {
       url += `&sort=${sort}&order=${order}`;
     }
 
-    const data = signal !== undefined
-      ? await this.makeRequest<GitHubSearchRepoResponse>(url, {}, signal)
-      : await this.makeRequest<GitHubSearchRepoResponse>(url);
+    const data =
+      signal !== undefined
+        ? await this.makeRequest<GitHubSearchRepoResponse>(url, {}, signal)
+        : await this.makeRequest<GitHubSearchRepoResponse>(url);
 
     const repos = (data.items || []).map((repo, index) => ({
       ...repo,
@@ -2888,9 +3267,11 @@ export class GitHubApiService {
   async getHotReleaseRepositories(
     platform: DiscoveryPlatform,
     page: number = 1,
-    perPage: number = 20
+    perPage: number = 20,
   ): Promise<PaginatedDiscoveryRepositories> {
-    const fourteenDaysAgo = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+    const fourteenDaysAgo = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .split('T')[0];
 
     return this.searchDiscoveryRepositories({
       baseQuery: `stars:>10 archived:false pushed:>=${fourteenDaysAgo}`,
@@ -2906,9 +3287,11 @@ export class GitHubApiService {
   async getMostPopular(
     platform: DiscoveryPlatform,
     page: number = 1,
-    perPage: number = 20
+    perPage: number = 20,
   ): Promise<PaginatedDiscoveryRepositories> {
-    const sixMonthsAgo = new Date(Date.now() - 6 * 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+    const sixMonthsAgo = new Date(Date.now() - 6 * 30 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .split('T')[0];
     const oneYearAgo = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
 
     return this.searchDiscoveryRepositories({
@@ -2926,7 +3309,7 @@ export class GitHubApiService {
     searchKeywords: string,
     platform: DiscoveryPlatform,
     page: number = 1,
-    perPage: number = 20
+    perPage: number = 20,
   ): Promise<PaginatedDiscoveryRepositories> {
     return this.searchDiscoveryRepositories({
       baseQuery: `${searchKeywords} in:name,description,topics stars:>10 archived:false`,
@@ -2943,17 +3326,17 @@ export class GitHubApiService {
     topic: TopicCategory,
     platform: DiscoveryPlatform,
     page: number = 1,
-    perPage: number = 20
+    perPage: number = 20,
   ): Promise<PaginatedDiscoveryRepositories> {
     const topicKeywords: Record<TopicCategory, string> = {
-      'ai': 'artificial-intelligence machine-learning ai',
-      'ml': 'machine-learning deep-learning neural-network',
-      'database': 'database sql nosql mongodb postgresql mysql',
-      'web': 'web frontend backend react vue angular',
-      'mobile': 'mobile android ios flutter react-native',
-      'devtools': 'devtools ide editor tools',
-      'security': 'security cybersecurity encryption',
-      'game': 'game game-engine unity unreal',
+      ai: 'artificial-intelligence machine-learning ai',
+      ml: 'machine-learning deep-learning neural-network',
+      database: 'database sql nosql mongodb postgresql mysql',
+      web: 'web frontend backend react vue angular',
+      mobile: 'mobile android ios flutter react-native',
+      devtools: 'devtools ide editor tools',
+      security: 'security cybersecurity encryption',
+      game: 'game game-engine unity unreal',
     };
 
     return this.searchByTopic(topicKeywords[topic], platform, page, perPage);
@@ -2963,7 +3346,11 @@ export class GitHubApiService {
    * 单次原始仓库搜索：q 由调用方完整构造（可携带 in: 限定符），
    * 复用 makeRequest 的鉴权、超时与限流语义。
    */
-  async searchRepositoriesRaw(query: string, perPage = 25, signal?: AbortSignal): Promise<Repository[]> {
+  async searchRepositoriesRaw(
+    query: string,
+    perPage = 25,
+    signal?: AbortSignal,
+  ): Promise<Repository[]> {
     const data = await this.makeRequest<GitHubSearchRepoResponse>(
       `/search/repositories?q=${encodeURIComponent(query)}&per_page=${perPage}`,
       { operationTag: 'repo-search-recall' },
@@ -2998,8 +3385,6 @@ export class GitHubApiService {
     });
   }
 
-
-
   async getUserOrganizations(): Promise<GitHubOrganization[]> {
     try {
       return await this.getPaginatedFromEndpoint<GitHubOrganization>('/user/orgs', 'fork');
@@ -3009,7 +3394,11 @@ export class GitHubApiService {
     }
   }
 
-  private async getPaginatedFromEndpoint<T>(endpoint: string, operationTag: string, signal?: AbortSignal): Promise<T[]> {
+  private async getPaginatedFromEndpoint<T>(
+    endpoint: string,
+    operationTag: string,
+    signal?: AbortSignal,
+  ): Promise<T[]> {
     let allItems: T[] = [];
     let page = 1;
     const perPage = 100;
@@ -3048,7 +3437,10 @@ export class GitHubApiService {
 
   async getOrganizationForks(orgLogin: string, signal?: AbortSignal): Promise<ForkRepo[]> {
     try {
-      return await this.getForksFromEndpoint(`/orgs/${encodeURIComponent(orgLogin)}/repos?type=forks&sort=updated`, signal);
+      return await this.getForksFromEndpoint(
+        `/orgs/${encodeURIComponent(orgLogin)}/repos?type=forks&sort=updated`,
+        signal,
+      );
     } catch (error) {
       logger.warn('githubApi', 'Failed to fetch organization forks', { orgLogin, error });
       throw error;
@@ -3174,8 +3566,10 @@ export class GitHubApiService {
 
   async getBranches(owner: string, repo: string): Promise<string[]> {
     try {
-      const branches = await this.makeRequest<{ name: string }[]>(`/repos/${owner}/${repo}/branches?per_page=100`);
-      return branches.map(b => b.name);
+      const branches = await this.makeRequest<{ name: string }[]>(
+        `/repos/${owner}/${repo}/branches?per_page=100`,
+      );
+      return branches.map((b) => b.name);
     } catch (error) {
       logger.warn('githubApi', `Failed to fetch branches for ${owner}/${repo}`, error);
       return [];
@@ -3187,7 +3581,7 @@ export class GitHubApiService {
       // GET /repos/{owner}/{repo}/actions/workflows lists workflow files (definitions), not runs
       const data = await this.makeRequest<{ workflows: WorkflowDefinition[] }>(
         `/repos/${owner}/${repo}/actions/workflows?per_page=100`,
-        { operationTag: 'workflow' }
+        { operationTag: 'workflow' },
       );
       return data.workflows || [];
     } catch (error) {
@@ -3196,7 +3590,12 @@ export class GitHubApiService {
     }
   }
 
-  async triggerWorkflowRun(owner: string, repo: string, workflowPath: string, branch: string): Promise<void> {
+  async triggerWorkflowRun(
+    owner: string,
+    repo: string,
+    workflowPath: string,
+    branch: string,
+  ): Promise<void> {
     // workflowPath is the file path (e.g. ".github/workflows/ci.yml") — URL-encode it
     const encodedPath = encodeURIComponent(workflowPath);
     await this.makeRequest<void>(
@@ -3205,7 +3604,7 @@ export class GitHubApiService {
         method: 'POST',
         body: JSON.stringify({ ref: branch }),
         operationTag: 'workflow',
-      }
+      },
     );
   }
 }

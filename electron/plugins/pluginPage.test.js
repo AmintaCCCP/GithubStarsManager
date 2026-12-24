@@ -10,19 +10,39 @@ test('serves only declared page resources within the page directory', async (t) 
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-plugin-page-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   fs.mkdirSync(path.join(root, 'ui'));
-  fs.writeFileSync(path.join(root, 'ui', 'index.html'), '<!doctype html><script src="index.js"></script>');
+  fs.writeFileSync(
+    path.join(root, 'ui', 'index.html'),
+    '<!doctype html><script src="index.js"></script>',
+  );
   fs.writeFileSync(path.join(root, 'ui', 'index.js'), 'document.body.textContent = "safe";');
   fs.writeFileSync(path.join(root, 'worker.js'), 'private worker source');
   const manifest = {
-    id: 'com.example.page', main: 'worker.js',
+    id: 'com.example.page',
+    main: 'worker.js',
     contributes: { pages: [{ id: 'dashboard', title: 'Dashboard', entry: 'ui/index.html' }] },
   };
   const url = pageUrl(manifest.id, 'dashboard');
   assert.equal((await readPageResource(url, root, manifest)).mimeType, 'text/html; charset=utf-8');
-  assert.match((await readPageResource(url.replace('index.html', 'index.js'), root, manifest)).body.toString(), /safe/);
-  assert.equal(await readPageResource('plugin-page://com.example.page/dashboard/%2e%2e/worker.js', root, manifest), null);
-  assert.equal(await readPageResource('plugin-page://com.example.page/dashboard/worker.js', root, manifest), null);
-  assert.equal(await readPageResource('plugin-page://com.other.page/dashboard/index.html', root, manifest), null);
+  assert.match(
+    (await readPageResource(url.replace('index.html', 'index.js'), root, manifest)).body.toString(),
+    /safe/,
+  );
+  assert.equal(
+    await readPageResource(
+      'plugin-page://com.example.page/dashboard/%2e%2e/worker.js',
+      root,
+      manifest,
+    ),
+    null,
+  );
+  assert.equal(
+    await readPageResource('plugin-page://com.example.page/dashboard/worker.js', root, manifest),
+    null,
+  );
+  assert.equal(
+    await readPageResource('plugin-page://com.other.page/dashboard/index.html', root, manifest),
+    null,
+  );
   assert.equal(await readPageResource(`${url}?q=1`, root, manifest), null);
   assert.equal(await readPageResource(`${url}#section`, root, manifest), null);
   assert.match(pageCsp(manifest.id), /connect-src 'none'/);
@@ -93,7 +113,9 @@ test('uses async fs.promises with zero sync fs calls and skips redundant pageRoo
 
   const url = pageUrl(manifest.id, 'dashboard');
   const html = await readPageResource(url, root, manifest, { realPageRoot });
-  const js = await readPageResource(url.replace('index.html', 'app.js'), root, manifest, { realPageRoot });
+  const js = await readPageResource(url.replace('index.html', 'app.js'), root, manifest, {
+    realPageRoot,
+  });
   assert.equal(html.mimeType, 'text/html; charset=utf-8');
   assert.match(js.body.toString(), /ok/);
   assert.deepEqual(syncCalls, []);

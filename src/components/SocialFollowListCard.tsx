@@ -104,9 +104,7 @@ export const SocialFollowListCard: React.FC<SocialFollowListCardProps> = ({
         <Users className="mt-0.5 size-4 shrink-0 text-tertiary" />
         <div className="flex-1">
           <h4 className="text-label font-semibold text-foreground">{labels.title}</h4>
-          <p className="mt-0.5 text-label-sm text-secondary">
-            {labels.description}
-          </p>
+          <p className="mt-0.5 text-label-sm text-secondary">{labels.description}</p>
         </div>
         <Button
           type="button"
@@ -123,9 +121,7 @@ export const SocialFollowListCard: React.FC<SocialFollowListCardProps> = ({
       {message && (
         <p
           className={`mb-3 rounded-md px-3 py-2 text-label-sm break-all ${
-            probeOk
-              ? 'bg-success-tint text-status-green'
-              : 'bg-destructive-tint text-destructive'
+            probeOk ? 'bg-success-tint text-status-green' : 'bg-destructive-tint text-destructive'
           }`}
           role="status"
         >

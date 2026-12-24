@@ -11,9 +11,8 @@ const deviceResolution = vi.hoisted(() => ({
 }));
 
 vi.mock('../hooks/useDeviceTarget', async () => {
-  const { detectDevicePlatformSync } = await vi.importActual<typeof import('../utils/deviceTarget')>(
-    '../utils/deviceTarget',
-  );
+  const { detectDevicePlatformSync } =
+    await vi.importActual<typeof import('../utils/deviceTarget')>('../utils/deviceTarget');
   return {
     useDeviceTarget: () => ({
       platform: detectDevicePlatformSync(),
@@ -61,7 +60,10 @@ function stubDevicePlatform(platform: string): void {
 function stubUnknownDevice(): void {
   Object.defineProperty(navigator, 'userAgentData', { value: undefined, configurable: true });
   Object.defineProperty(navigator, 'platform', { value: 'Unknown', configurable: true });
-  Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (Unknown)', configurable: true });
+  Object.defineProperty(navigator, 'userAgent', {
+    value: 'Mozilla/5.0 (Unknown)',
+    configurable: true,
+  });
 }
 
 beforeEach(() => {
@@ -199,10 +201,7 @@ describe('InstallableAssetRecommendation', () => {
     const user = userEvent.setup();
     render(
       <InstallableAssetRecommendation
-        release={makeRelease([
-          asset(1, 'App-x64-setup.exe'),
-          asset(2, 'App-win64-portable.7z'),
-        ])}
+        release={makeRelease([asset(1, 'App-x64-setup.exe'), asset(2, 'App-win64-portable.7z')])}
         onDownload={onDownload}
       />,
     );
@@ -231,19 +230,14 @@ describe('InstallableAssetRecommendation', () => {
     );
 
     // 探测是异步的：结算后按钮才恢复可用
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: /下载此版本/ })).toBeEnabled(),
-    );
+    await waitFor(() => expect(screen.getByRole('button', { name: /下载此版本/ })).toBeEnabled());
     await user.click(screen.getByRole('button', { name: /下载此版本/ }));
     expect(onDownload).toHaveBeenCalledWith(expect.objectContaining({ assetId: 7 }));
   });
 
   it('下载发送中或已发送时禁用对应候选按钮', async () => {
     stubDevicePlatform('Windows');
-    const release = makeRelease([
-      asset(1, 'App-x64-setup.exe'),
-      asset(2, 'App-win64-portable.7z'),
-    ]);
+    const release = makeRelease([asset(1, 'App-x64-setup.exe'), asset(2, 'App-win64-portable.7z')]);
     const firstUrl = release.assets[0].browser_download_url;
     const secondUrl = release.assets[1].browser_download_url;
 
@@ -258,9 +252,7 @@ describe('InstallableAssetRecommendation', () => {
       />,
     );
 
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: /下载此版本/ })).toBeDisabled(),
-    );
+    await waitFor(() => expect(screen.getByRole('button', { name: /下载此版本/ })).toBeDisabled());
     expect(screen.getByRole('button', { name: '下载' })).toBeDisabled();
   });
 });

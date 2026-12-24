@@ -10,8 +10,10 @@ const PRESETS = [
   { hex: '#ef4444', label: 'Red' },
 ] as const;
 
-interface ControlledColorPickerProps
-  extends Omit<ColorPickerProps, 'value' | 'onChange' | 'onReset' | 'fallbackColor' | 'ariaLabel'> {
+interface ControlledColorPickerProps extends Omit<
+  ColorPickerProps,
+  'value' | 'onChange' | 'onReset' | 'fallbackColor' | 'ariaLabel'
+> {
   initialValue?: string | null;
   fallbackColor?: string;
   ariaLabel?: string;
@@ -328,7 +330,9 @@ describe('ColorPicker', () => {
 
     const { unmount } = render(<ControlledColorPicker onChangeSpy={onChangeSpy} />);
     await user.click(screen.getByRole('button', { name: 'Accent color' }));
-    expect(screen.queryByRole('button', { name: 'Pick color from screen' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Pick color from screen' }),
+    ).not.toBeInTheDocument();
     unmount();
 
     const openMock = vi.fn().mockResolvedValue({ sRGBHex: '#AABBCC' });

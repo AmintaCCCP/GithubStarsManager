@@ -1,6 +1,15 @@
 import { TranslateFn } from '../../i18n/useT';
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
-import { TriangleAlert, FolderPlus, LoaderCircle, Palette, Plug, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react';
+import {
+  TriangleAlert,
+  FolderPlus,
+  LoaderCircle,
+  Palette,
+  Plug,
+  RefreshCw,
+  ShieldAlert,
+  Trash2,
+} from 'lucide-react';
 import { useDialog } from '../../hooks/useDialog';
 import { pluginClient } from '../../plugins/pluginClient';
 import { pluginRegistry } from '../../plugins/pluginRegistry';
@@ -36,16 +45,12 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
     pluginRegistry.getSnapshot,
   );
   const { toast } = useDialog();
-  const {
-    busyPluginId,
-    uninstallTarget,
-    setUninstallTarget,
-    enable,
-    disable,
-    confirmUninstall,
-  } = usePluginLifecycleActions(t);
+  const { busyPluginId, uninstallTarget, setUninstallTarget, enable, disable, confirmUninstall } =
+    usePluginLifecycleActions(t);
   const [loading, setLoading] = useState(true);
-  const [selectedPage, setSelectedPage] = useState<{ pluginId: string; pageId: string } | null>(null);
+  const [selectedPage, setSelectedPage] = useState<{ pluginId: string; pageId: string } | null>(
+    null,
+  );
   const [iconPickerTarget, setIconPickerTarget] = useState<InstalledPlugin | null>(null);
   const [marketplaceOpen, setMarketplaceOpen] = useState(false);
   const [marketplaceReloadSignal, setMarketplaceReloadSignal] = useState(0);
@@ -56,7 +61,10 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
     try {
       await pluginRegistry.refresh();
     } catch (error) {
-      toast(error instanceof Error ? error.message : t('pluginSettingsPanel.failed-to-load-plugins'), 'error');
+      toast(
+        error instanceof Error ? error.message : t('pluginSettingsPanel.failed-to-load-plugins'),
+        'error',
+      );
     } finally {
       setLoading(false);
     }
@@ -64,9 +72,12 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
 
   useEffect(() => {
     void refresh();
-    void pluginClient.getSearchEndpoint().then((result) => setSearchEndpoint(result.endpoint ?? '')).catch(() => {
-      toast(t('pluginSettingsPanel.failed-to-load-search-service-settings'), 'error');
-    });
+    void pluginClient
+      .getSearchEndpoint()
+      .then((result) => setSearchEndpoint(result.endpoint ?? ''))
+      .catch(() => {
+        toast(t('pluginSettingsPanel.failed-to-load-search-service-settings'), 'error');
+      });
     // The registry is the source of truth; refresh only when this panel mounts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -74,12 +85,17 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
   const saveSearchEndpoint = async () => {
     try {
       const result = await pluginClient.configureWebSearch(searchEndpoint.trim() || null);
-      toast(result.success
-        ? t('pluginSettingsPanel.search-service-settings-saved')
-        : result.error.message, result.success ? 'success' : 'error');
+      toast(
+        result.success
+          ? t('pluginSettingsPanel.search-service-settings-saved')
+          : result.error.message,
+        result.success ? 'success' : 'error',
+      );
     } catch (error) {
       toast(
-        error instanceof Error ? error.message : t('pluginSettingsPanel.failed-to-save-search-service-settings'),
+        error instanceof Error
+          ? error.message
+          : t('pluginSettingsPanel.failed-to-save-search-service-settings'),
         'error',
       );
     }
@@ -90,12 +106,20 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
     try {
       const result = await pluginRegistry.installFromDirectory();
       if (!result.success && !result.canceled) {
-        toast(result.error?.message || t('pluginSettingsPanel.plugin-installation-failed'), 'error');
+        toast(
+          result.error?.message || t('pluginSettingsPanel.plugin-installation-failed'),
+          'error',
+        );
       } else if (result.success) {
         toast(t('pluginSettingsPanel.plugin-installed-review-permissions-before-enabl'), 'success');
       }
     } catch (error) {
-      toast(error instanceof Error ? error.message : t('pluginSettingsPanel.plugin-installation-failed'), 'error');
+      toast(
+        error instanceof Error
+          ? error.message
+          : t('pluginSettingsPanel.plugin-installation-failed'),
+        'error',
+      );
     } finally {
       setLoading(false);
     }
@@ -109,9 +133,13 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
     );
   }
 
-  const pagePlugin = snapshot.plugins.find((plugin) => plugin.manifest.id === selectedPage?.pluginId);
+  const pagePlugin = snapshot.plugins.find(
+    (plugin) => plugin.manifest.id === selectedPage?.pluginId,
+  );
 
-  const page = pagePlugin?.manifest.contributes.pages?.find((item) => item.id === selectedPage?.pageId);
+  const page = pagePlugin?.manifest.contributes.pages?.find(
+    (item) => item.id === selectedPage?.pageId,
+  );
   if (selectedPage && pagePlugin && page) {
     return (
       <PluginPageViewer
@@ -131,7 +159,10 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
       <SettingsSection title={t('pluginSettingsPanel.plugin-web-search-service-searxng')}>
         <SettingsCard className="space-y-3 p-3.5">
           <div>
-            <label htmlFor="plugin-search-endpoint" className="block text-label font-medium text-foreground">
+            <label
+              htmlFor="plugin-search-endpoint"
+              className="block text-label font-medium text-foreground"
+            >
               {t('pluginSettingsPanel.plugin-web-search-service-searxng')}
             </label>
             <p className="mt-px text-label-sm text-secondary">
@@ -147,7 +178,12 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
               placeholder="https://search.example.com"
               className="min-w-[240px] flex-1"
             />
-            <Button type="button" variant="outline" size="lg" onClick={() => void saveSearchEndpoint()}>
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              onClick={() => void saveSearchEndpoint()}
+            >
               {t('pluginSettingsPanel.save-search-service')}
             </Button>
           </div>
@@ -163,18 +199,30 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
       <SettingsSection
         title={t('pluginSettingsPanel.local-plugins')}
         description={t('pluginSettingsPanel.plugins-load-from-the-app-data-plugins-folder-an')}
-        actions={(
+        actions={
           <div className="flex items-center gap-2">
-            <Button type="button" variant="primary" size="sm" onClick={() => void install()} disabled={loading}>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={() => void install()}
+              disabled={loading}
+            >
               <FolderPlus className="size-3.5" />
               <span>{t('pluginSettingsPanel.install-local-plugin')}</span>
             </Button>
-            <Button type="button" variant="outline" size="sm" onClick={() => void refresh()} disabled={loading}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void refresh()}
+              disabled={loading}
+            >
               <RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} />
               <span>{t('pluginSettingsPanel.refresh')}</span>
             </Button>
           </div>
-        )}
+        }
       >
         <SettingsNotice tone="warning" icon={<ShieldAlert />}>
           {t('pluginSettingsPanel.local-plugins-with-worker-js-are-trusted-code-pa')}
@@ -185,9 +233,7 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
         ) : snapshot.plugins.length === 0 ? (
           <SettingsCard className="flex flex-col items-center justify-center gap-2 px-6 py-10 text-center">
             <Plug className="size-9 text-tertiary stroke-[1.5]" aria-hidden="true" />
-            <p className="text-label text-secondary">
-              {t('pluginSettingsPanel.no-plugins-found')}
-            </p>
+            <p className="text-label text-secondary">{t('pluginSettingsPanel.no-plugins-found')}</p>
           </SettingsCard>
         ) : (
           <SettingsCard>
@@ -200,9 +246,16 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
                     <div className="flex items-start justify-between gap-4">
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <PluginIcon pluginId={plugin.manifest.id} className="size-4 shrink-0 text-tertiary" />
-                          <h4 className="text-label font-medium text-foreground">{plugin.manifest.name}</h4>
-                          <span className="text-label-sm text-tertiary tabular-nums">v{plugin.manifest.version}</span>
+                          <PluginIcon
+                            pluginId={plugin.manifest.id}
+                            className="size-4 shrink-0 text-tertiary"
+                          />
+                          <h4 className="text-label font-medium text-foreground">
+                            {plugin.manifest.name}
+                          </h4>
+                          <span className="text-label-sm text-tertiary tabular-nums">
+                            v{plugin.manifest.version}
+                          </span>
                           <Badge
                             variant={
                               plugin.status === 'active'
@@ -231,9 +284,13 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
                             <span>{t('pluginSettingsPanel.customize-icon')}</span>
                           </Button>
                         </div>
-                        <p className="mt-1 break-all font-mono text-caption text-tertiary">{plugin.manifest.id}</p>
+                        <p className="mt-1 break-all font-mono text-caption text-tertiary">
+                          {plugin.manifest.id}
+                        </p>
                         {plugin.manifest.description && (
-                          <p className="mt-1.5 text-label-sm leading-[18px] text-secondary">{plugin.manifest.description}</p>
+                          <p className="mt-1.5 text-label-sm leading-[18px] text-secondary">
+                            {plugin.manifest.description}
+                          </p>
                         )}
                         {plugin.manifest.permissions.length > 0 && (
                           <div className="mt-2.5 flex flex-wrap gap-1.5">
@@ -247,21 +304,30 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
                             ))}
                           </div>
                         )}
-                        {plugin.status === 'active' && plugin.manifest.contributes.pages && plugin.manifest.contributes.pages.length > 0 && (
-                          <div className="mt-2.5 flex flex-wrap gap-2">
-                            {plugin.manifest.contributes.pages.map((pageContribution) => (
-                              <Button
-                                key={pageContribution.id}
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => setSelectedPage({ pluginId: plugin.manifest.id, pageId: pageContribution.id })}
-                              >
-                                {t('pluginSettingsPanel.open-page-named', { name: pageContribution.title })}
-                              </Button>
-                            ))}
-                          </div>
-                        )}
+                        {plugin.status === 'active' &&
+                          plugin.manifest.contributes.pages &&
+                          plugin.manifest.contributes.pages.length > 0 && (
+                            <div className="mt-2.5 flex flex-wrap gap-2">
+                              {plugin.manifest.contributes.pages.map((pageContribution) => (
+                                <Button
+                                  key={pageContribution.id}
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() =>
+                                    setSelectedPage({
+                                      pluginId: plugin.manifest.id,
+                                      pageId: pageContribution.id,
+                                    })
+                                  }
+                                >
+                                  {t('pluginSettingsPanel.open-page-named', {
+                                    name: pageContribution.title,
+                                  })}
+                                </Button>
+                              ))}
+                            </div>
+                          )}
                         {plugin.lastError && (
                           <p className="mt-2.5 flex items-start gap-2 text-label-sm text-destructive">
                             <TriangleAlert className="mt-0.5 size-4 shrink-0" />
@@ -274,8 +340,12 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
                         <Switch
                           checked={plugin.enabled}
                           disabled={busy}
-                          aria-label={t('pluginSettingsPanel.enable-v1', { v1: plugin.manifest.name })}
-                          onCheckedChange={(checked) => void (checked ? enable(plugin) : disable(plugin.manifest.id))}
+                          aria-label={t('pluginSettingsPanel.enable-v1', {
+                            v1: plugin.manifest.name,
+                          })}
+                          onCheckedChange={(checked) =>
+                            void (checked ? enable(plugin) : disable(plugin.manifest.id))
+                          }
                         />
                         <Button
                           type="button"
@@ -283,7 +353,9 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
                           size="icon"
                           disabled={busy}
                           onClick={() => setUninstallTarget(plugin)}
-                          aria-label={t('pluginSettingsPanel.uninstall-v1', { v1: plugin.manifest.name })}
+                          aria-label={t('pluginSettingsPanel.uninstall-v1', {
+                            v1: plugin.manifest.name,
+                          })}
                           className="text-destructive hover:bg-destructive-tint hover:text-destructive"
                         >
                           <Trash2 className="size-4" />
@@ -299,14 +371,20 @@ export const PluginSettingsPanel: React.FC<PluginSettingsPanelProps> = ({ t }) =
       </SettingsSection>
 
       {snapshot.invalidPlugins.length > 0 && (
-        <SettingsSection title={<span className="text-destructive">{t('pluginSettingsPanel.invalid-plugins')}</span>}>
+        <SettingsSection
+          title={
+            <span className="text-destructive">{t('pluginSettingsPanel.invalid-plugins')}</span>
+          }
+        >
           <SettingsCard className="ring-1 ring-destructive/25">
             {snapshot.invalidPlugins.map((plugin, index) => (
               <React.Fragment key={`${plugin.directoryName}:${plugin.code}`}>
                 {index > 0 && <SettingsDivider />}
                 <div className="bg-destructive-tint/50 px-3.5 py-2.5 text-label-sm">
                   <p className="font-medium text-foreground">{plugin.directoryName}</p>
-                  <p className="mt-0.5 text-destructive">{plugin.message} ({plugin.code})</p>
+                  <p className="mt-0.5 text-destructive">
+                    {plugin.message} ({plugin.code})
+                  </p>
                 </div>
               </React.Fragment>
             ))}

@@ -70,9 +70,8 @@ export function loadAllRepositories(): McpRepository[] {
 
 export function getRepositoryCount(): number {
   const db = getDb();
-  const row = db
-    .prepare('SELECT COUNT(*) AS count FROM repositories')
-    .get() as { count?: unknown } | undefined;
+  const row = db.prepare('SELECT COUNT(*) AS count FROM repositories').get() as
+    { count?: unknown } | undefined;
   return Number(row?.count ?? 0);
 }
 
@@ -108,9 +107,8 @@ export function getRepository(idOrFullName: string | number): McpRepository | nu
   const db = getDb();
   let row: Record<string, unknown> | undefined;
   if (typeof idOrFullName === 'number' || /^\d+$/.test(String(idOrFullName))) {
-    row = db
-      .prepare('SELECT * FROM repositories WHERE id = ?')
-      .get(Number(idOrFullName)) as Record<string, unknown> | undefined;
+    row = db.prepare('SELECT * FROM repositories WHERE id = ?').get(Number(idOrFullName)) as
+      Record<string, unknown> | undefined;
   } else {
     row = db
       .prepare('SELECT * FROM repositories WHERE full_name = ? COLLATE NOCASE')
@@ -208,7 +206,7 @@ export function getLatestRelease(repoId: number): McpReleaseEvidence | null {
        FROM releases
        WHERE repo_id = ?
        ORDER BY published_at DESC, id DESC
-       LIMIT 1`
+       LIMIT 1`,
     )
     .get(repoId) as Record<string, unknown> | undefined;
   return row ? mapReleaseEvidenceRow(row) : null;
@@ -228,7 +226,7 @@ export function getRepoEvidence(idOrFullName: string | number) {
        FROM releases
        WHERE repo_id = ?
        ORDER BY published_at DESC, id DESC
-       LIMIT ?`
+       LIMIT ?`,
     )
     .all(repo.id, MAX_RELEASES_PER_REPO_EVIDENCE) as Array<Record<string, unknown>>;
 
@@ -253,7 +251,7 @@ export function getRepositoryReleases(repoId: number): HealthReleaseInput[] {
        FROM releases
        WHERE repo_id = ?
        ORDER BY published_at DESC, id DESC
-       LIMIT ?`
+       LIMIT ?`,
     )
     .all(repoId, MAX_RELEASES_PER_REPO_EVIDENCE) as Array<Record<string, unknown>>;
 
@@ -287,7 +285,8 @@ const TRIMMED_LICENSE_SQL =
   "TRIM(COALESCE(license, ''), CHAR(9, 10, 11, 12, 13, 32, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8232, 8233, 8239, 8287, 12288, 65279))";
 const NORMALIZED_LICENSE_SQL = `CASE WHEN LOWER(${TRIMMED_LICENSE_SQL}) IN ('', 'noassertion', 'other', 'none', 'no-license') THEN '${NO_LICENSE_SENTINEL}' ELSE ${TRIMMED_LICENSE_SQL} END`;
 
-const RECENT_ACTIVITY_EPOCH_SQL = "COALESCE(unixepoch(pushed_at, 'subsec'), unixepoch(updated_at, 'subsec'))";
+const RECENT_ACTIVITY_EPOCH_SQL =
+  "COALESCE(unixepoch(pushed_at, 'subsec'), unixepoch(updated_at, 'subsec'))";
 
 const SEARCHABLE_TEXT_COLUMNS = [
   'name',
@@ -299,12 +298,7 @@ const SEARCHABLE_TEXT_COLUMNS = [
   'custom_category',
 ] as const;
 
-const SEARCHABLE_JSON_ARRAY_COLUMNS = [
-  'topics',
-  'ai_tags',
-  'ai_platforms',
-  'custom_tags',
-] as const;
+const SEARCHABLE_JSON_ARRAY_COLUMNS = ['topics', 'ai_tags', 'ai_platforms', 'custom_tags'] as const;
 
 /**
  * SQLite's LOWER() only folds ASCII letters (A-Z). A token is SQL-safe iff it
@@ -333,8 +327,7 @@ function parseQueryTokens(query?: string): {
   }
   const rawTokens = trimmed.split(/\s+/).filter(Boolean);
   const lowerTokens = trimmed.toLowerCase().split(/\s+/).filter(Boolean);
-  const allSqlSafe =
-    rawTokens.every(isSqlSafeQueryToken) && lowerTokens.every(isSqlSafeQueryToken);
+  const allSqlSafe = rawTokens.every(isSqlSafeQueryToken) && lowerTokens.every(isSqlSafeQueryToken);
   return { rawTokens, lowerTokens, allSqlSafe };
 }
 
@@ -393,14 +386,18 @@ function buildSearchReposWhereClause(filters: McpSearchFilters): {
   // Keep exact mutual-exclusion semantics with matchesRepoFilters() in repoSearch.ts.
   if (filters.isAnalyzed !== undefined && filters.analysisFailed === undefined) {
     if (filters.isAnalyzed) {
-      clauses.push("(analyzed_at IS NOT NULL AND analyzed_at != '' AND COALESCE(analysis_failed, 0) = 0)");
+      clauses.push(
+        "(analyzed_at IS NOT NULL AND analyzed_at != '' AND COALESCE(analysis_failed, 0) = 0)",
+      );
     } else {
       clauses.push("(analyzed_at IS NULL OR analyzed_at = '')");
     }
   }
   if (filters.analysisFailed !== undefined && filters.isAnalyzed === undefined) {
     if (filters.analysisFailed) {
-      clauses.push("(analyzed_at IS NOT NULL AND analyzed_at != '' AND COALESCE(analysis_failed, 0) != 0)");
+      clauses.push(
+        "(analyzed_at IS NOT NULL AND analyzed_at != '' AND COALESCE(analysis_failed, 0) != 0)",
+      );
     } else {
       clauses.push("(analyzed_at IS NULL OR analyzed_at = '' OR COALESCE(analysis_failed, 0) = 0)");
     }
@@ -409,14 +406,14 @@ function buildSearchReposWhereClause(filters: McpSearchFilters): {
     clauses.push(
       filters.isSubscribed
         ? 'COALESCE(subscribed_to_releases, 0) != 0'
-        : 'COALESCE(subscribed_to_releases, 0) = 0'
+        : 'COALESCE(subscribed_to_releases, 0) = 0',
     );
   }
   if (filters.isCategoryLocked !== undefined) {
     clauses.push(
       filters.isCategoryLocked
         ? 'COALESCE(category_locked, 0) != 0'
-        : 'COALESCE(category_locked, 0) = 0'
+        : 'COALESCE(category_locked, 0) = 0',
     );
   }
   // Repository Health predicates (mirroring matchesRepoFilters & repoHealth.ts).
@@ -439,7 +436,7 @@ function buildSearchReposWhereClause(filters: McpSearchFilters): {
     clauses.push(
       filters.healthHasLicense
         ? `(${NORMALIZED_LICENSE_SQL}) != ?`
-        : `(${NORMALIZED_LICENSE_SQL}) = ?`
+        : `(${NORMALIZED_LICENSE_SQL}) = ?`,
     );
     params.push(NO_LICENSE_SENTINEL);
   }
@@ -472,7 +469,7 @@ function buildSearchReposWhereClause(filters: McpSearchFilters): {
       }
       const lowerValueExpr = sqlLowerForToken('CAST(value AS TEXT)', token);
       tokenClauses.push(
-        `((${prefilterClauses.join(' OR ')}) AND CASE WHEN json_valid(${col}) THEN (json_type(${col}) = 'array' AND EXISTS (SELECT 1 FROM json_each(${col}) WHERE INSTR(${lowerValueExpr}, ?) > 0)) ELSE 0 END)`
+        `((${prefilterClauses.join(' OR ')}) AND CASE WHEN json_valid(${col}) THEN (json_type(${col}) = 'array' AND EXISTS (SELECT 1 FROM json_each(${col}) WHERE INSTR(${lowerValueExpr}, ?) > 0)) ELSE 0 END)`,
       );
       params.push(token, token);
     }
@@ -503,7 +500,8 @@ function buildSearchReposOrderByClause(filters: McpSearchFilters): string {
       primaryExpr = 'stargazers_count';
       break;
     case 'updated':
-      primaryExpr = "COALESCE(NULLIF(pushed_at, ''), NULLIF(updated_at, ''), '1970-01-01T00:00:00.000Z')";
+      primaryExpr =
+        "COALESCE(NULLIF(pushed_at, ''), NULLIF(updated_at, ''), '1970-01-01T00:00:00.000Z')";
       break;
     case 'name':
       primaryExpr = "LOWER(COALESCE(name, ''))";
@@ -515,7 +513,8 @@ function buildSearchReposOrderByClause(filters: McpSearchFilters): string {
       primaryExpr = "COALESCE(NULLIF(created_at, ''), '1970-01-01T00:00:00.000Z')";
       break;
     default:
-      primaryExpr = "COALESCE(NULLIF(pushed_at, ''), NULLIF(updated_at, ''), '1970-01-01T00:00:00.000Z')";
+      primaryExpr =
+        "COALESCE(NULLIF(pushed_at, ''), NULLIF(updated_at, ''), '1970-01-01T00:00:00.000Z')";
       break;
   }
 
@@ -571,7 +570,7 @@ export function getStats() {
   const rows = db
     .prepare(
       `SELECT language, license, analyzed_at, analysis_failed, subscribed_to_releases, ai_tags, custom_tags
-       FROM repositories`
+       FROM repositories`,
     )
     .all() as Record<string, unknown>[];
   const byLanguage: Record<string, number> = {};
@@ -626,9 +625,8 @@ export interface VectorAvailability {
 
 export function getVectorAvailability(): VectorAvailability {
   const db = getDb();
-  const row = db
-    .prepare('SELECT * FROM vector_search_configs WHERE id = ?')
-    .get('default') as Record<string, unknown> | undefined;
+  const row = db.prepare('SELECT * FROM vector_search_configs WHERE id = ?').get('default') as
+    Record<string, unknown> | undefined;
 
   if (!row || !row.enabled) {
     return { available: false, reason: 'vector_search_disabled' };
@@ -641,9 +639,8 @@ export function getVectorAvailability(): VectorAvailability {
   if (!embeddingId) {
     return { available: false, reason: 'embedding_config_missing' };
   }
-  const emb = db
-    .prepare('SELECT * FROM embedding_configs WHERE id = ?')
-    .get(embeddingId) as Record<string, unknown> | undefined;
+  const emb = db.prepare('SELECT * FROM embedding_configs WHERE id = ?').get(embeddingId) as
+    Record<string, unknown> | undefined;
   if (!emb) {
     return { available: false, reason: 'embedding_config_not_found' };
   }
@@ -663,7 +660,7 @@ const FETCH_TIMEOUT_MS = 15_000;
 async function fetchWithTimeout(
   url: string,
   init: RequestInit,
-  timeoutMs = FETCH_TIMEOUT_MS
+  timeoutMs = FETCH_TIMEOUT_MS,
 ): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -693,10 +690,7 @@ function redactSecretSnippet(text: string, secret: string, maxLength: number): s
  * - openai-compatible: baseUrl is the full embeddings endpoint
  * - ollama: `${baseUrl}/api/embed` with { model, input }
  */
-async function embedQuery(
-  texts: string[],
-  emb: Record<string, unknown>
-): Promise<number[]> {
+async function embedQuery(texts: string[], emb: Record<string, unknown>): Promise<number[]> {
   const apiType = String(emb.api_type || 'openai');
   const model = String(emb.model || '');
   let apiKey = '';
@@ -784,29 +778,32 @@ async function embedQuery(
   return list[0].embedding;
 }
 
-export interface VectorSearchOptions
-  extends Pick<
-    McpSearchFilters,
-    | 'languages'
-    | 'tags'
-    | 'platforms'
-    | 'licenses'
-    | 'category'
-    | 'minStars'
-    | 'maxStars'
-    | 'isAnalyzed'
-    | 'isSubscribed'
-  > {
+export interface VectorSearchOptions extends Pick<
+  McpSearchFilters,
+  | 'languages'
+  | 'tags'
+  | 'platforms'
+  | 'licenses'
+  | 'category'
+  | 'minStars'
+  | 'maxStars'
+  | 'isAnalyzed'
+  | 'isSubscribed'
+> {
   topK?: number;
   threshold?: number;
 }
 
 export async function vectorSearch(
   query: string,
-  opts: VectorSearchOptions = {}
+  opts: VectorSearchOptions = {},
 ): Promise<
   | { available: false; reason: string }
-  | { available: true; matches: Array<Record<string, unknown>>; filtering?: Record<string, unknown> }
+  | {
+      available: true;
+      matches: Array<Record<string, unknown>>;
+      filtering?: Record<string, unknown>;
+    }
 > {
   const availability = getVectorAvailability();
   if (!availability.available) {
@@ -935,7 +932,7 @@ export async function vectorSearch(
 
 export async function findSimilarRepositories(
   idOrFullName: string | number,
-  opts: { topK?: number; threshold?: number } = {}
+  opts: { topK?: number; threshold?: number } = {},
 ): Promise<
   | { error: 'not_found'; idOrFullName: string }
   | { available: false; reason: string }
@@ -960,7 +957,9 @@ export async function findSimilarRepositories(
   for (const match of result.matches) {
     const matchId = String(match.id ?? '');
     if (!matchId || matchId === String(source.id)) continue;
-    const score = Number.isFinite(Number(match.score)) ? Number(match.score) : Number.NEGATIVE_INFINITY;
+    const score = Number.isFinite(Number(match.score))
+      ? Number(match.score)
+      : Number.NEGATIVE_INFINITY;
     const current = bestById.get(matchId);
     if (!current || score > current.score) bestById.set(matchId, { score, match });
   }
@@ -969,7 +968,7 @@ export async function findSimilarRepositories(
     .sort(
       (left, right) =>
         right.score - left.score ||
-        String(left.match.full_name || '').localeCompare(String(right.match.full_name || ''))
+        String(left.match.full_name || '').localeCompare(String(right.match.full_name || '')),
     )
     .slice(0, topK)
     .map(({ match }) => match);

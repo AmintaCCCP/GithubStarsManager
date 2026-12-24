@@ -29,20 +29,31 @@ const manifest = (overrides = {}) => ({
 
 const SHA = 'a'.repeat(40);
 
-const jsonHeaders = (body) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+const jsonHeaders = (body) =>
+  new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { 'content-type': 'application/json' },
+  });
 
 /** refs 名 → 提交 SHA 的解析端点（所有遍历/下载都会先解析到不可变 SHA）。 */
-const commitRoute = (ref = 'main') => [`api.github.com/repos/owner/repo/commits/${ref}`, () => jsonHeaders({ sha: SHA })];
+const commitRoute = (ref = 'main') => [
+  `api.github.com/repos/owner/repo/commits/${ref}`,
+  () => jsonHeaders({ sha: SHA }),
+];
 
 /** contents API 的目录响应：dirs 是目录名数组。返回工厂，避免 Response 被二次消费。 */
-const contentsResponse = (dirs) => () => jsonHeaders(dirs.map((name) => ({ name, path: name, type: 'dir' })));
+const contentsResponse = (dirs) => () =>
+  jsonHeaders(dirs.map((name) => ({ name, path: name, type: 'dir' })));
 
 /** git trees API 响应：files 是 [path, size] 数组。 */
-const treeResponse = (files, { truncated = false } = {}) => () => jsonHeaders({
-  sha: 'treesha',
-  truncated,
-  tree: files.map(([p, size]) => ({ path: p, type: 'blob', size, mode: '100644' })),
-});
+const treeResponse =
+  (files, { truncated = false } = {}) =>
+  () =>
+    jsonHeaders({
+      sha: 'treesha',
+      truncated,
+      tree: files.map(([p, size]) => ({ path: p, type: 'blob', size, mode: '100644' })),
+    });
 
 const rawResponse = (body) => () => new Response(body, { status: 200 });
 
@@ -52,9 +63,9 @@ function makeFetch(routes, { onRequest } = {}) {
   const fetchImpl = async (url, options) => {
     calls.push({ url, options });
     if (onRequest) onRequest(url, options);
-    const match = routes.find(([pattern]) => (
-      typeof pattern === 'string' ? url.includes(pattern) : pattern.test(url)
-    ));
+    const match = routes.find(([pattern]) =>
+      typeof pattern === 'string' ? url.includes(pattern) : pattern.test(url),
+    );
     if (!match) return new Response('not found', { status: 404 });
     const value = match[1];
     if (value instanceof Error) throw value;
@@ -68,13 +79,16 @@ const validManifestJson = (overrides = {}) => JSON.stringify(manifest(overrides)
 
 describe('parseSourceUrl', () => {
   it('parses tree URLs with ref and directory path', () => {
-    assert.deepEqual(parseSourceUrl('https://github.com/AmintaCCCP/GithubStarsManager/tree/main/examples/plugins'), {
-      owner: 'AmintaCCCP',
-      repo: 'GithubStarsManager',
-      ref: 'main',
-      dirPath: 'examples/plugins',
-      defaultName: 'AmintaCCCP/GithubStarsManager/examples/plugins',
-    });
+    assert.deepEqual(
+      parseSourceUrl('https://github.com/AmintaCCCP/GithubStarsManager/tree/main/examples/plugins'),
+      {
+        owner: 'AmintaCCCP',
+        repo: 'GithubStarsManager',
+        ref: 'main',
+        dirPath: 'examples/plugins',
+        defaultName: 'AmintaCCCP/GithubStarsManager/examples/plugins',
+      },
+    );
   });
 
   it('accepts the bare repository root and derives the default name', () => {
@@ -156,7 +170,10 @@ describe('plugin marketplace', () => {
   });
 
   function makeManager() {
-    return createPluginManager({ pluginsRoot, statePath: path.join(tmpRoot, 'plugins-state.json') });
+    return createPluginManager({
+      pluginsRoot,
+      statePath: path.join(tmpRoot, 'plugins-state.json'),
+    });
   }
 
   /** 绝大多数用例不关心种子行为：关闭默认源种子，让 entries[0] 就是新加的源。 */
@@ -206,13 +223,27 @@ describe('plugin marketplace', () => {
   it('adds a source, lists its plugins by probing manifests, and skips non-plugin directories', async () => {
     const { fetchImpl, calls } = makeFetch([
       commitRoute(),
-      ['api.github.com/repos/owner/repo/contents/plugins', contentsResponse(['good', 'bad-json', 'no-manifest', '.hidden'])],
-      [`raw.githubusercontent.com/owner/repo/${SHA}/plugins/good/manifest.json`, rawResponse(validManifestJson())],
-      [`raw.githubusercontent.com/owner/repo/${SHA}/plugins/bad-json/manifest.json`, rawResponse('{not json')],
-      [`raw.githubusercontent.com/owner/repo/${SHA}/plugins/no-manifest/manifest.json`, new Response('nope', { status: 404 })],
+      [
+        'api.github.com/repos/owner/repo/contents/plugins',
+        contentsResponse(['good', 'bad-json', 'no-manifest', '.hidden']),
+      ],
+      [
+        `raw.githubusercontent.com/owner/repo/${SHA}/plugins/good/manifest.json`,
+        rawResponse(validManifestJson()),
+      ],
+      [
+        `raw.githubusercontent.com/owner/repo/${SHA}/plugins/bad-json/manifest.json`,
+        rawResponse('{not json'),
+      ],
+      [
+        `raw.githubusercontent.com/owner/repo/${SHA}/plugins/no-manifest/manifest.json`,
+        new Response('nope', { status: 404 }),
+      ],
     ]);
     const marketplace = makeMarketplace(fetchImpl);
-    const result = await marketplace.addSource({ url: 'https://github.com/owner/repo/tree/main/plugins' });
+    const result = await marketplace.addSource({
+      url: 'https://github.com/owner/repo/tree/main/plugins',
+    });
     assert.equal(result.success, true);
     const [entry] = result.state.entries;
     assert.equal(entry.status, 'ok');
@@ -233,7 +264,9 @@ describe('plugin marketplace', () => {
       ['api.github.com/repos/owner/repo/contents/plugins', new Response('nope', { status: 404 })],
     ]);
     const marketplace = makeMarketplace(fetchImpl);
-    const result = await marketplace.addSource({ url: 'https://github.com/owner/repo/tree/main/plugins' });
+    const result = await marketplace.addSource({
+      url: 'https://github.com/owner/repo/tree/main/plugins',
+    });
     assert.equal(result.success, true);
     assert.equal(result.state.entries[0].status, 'error');
     assert.equal(result.state.entries[0].error.code, 'SOURCE_PATH_NOT_FOUND');
@@ -245,8 +278,14 @@ describe('plugin marketplace', () => {
       // 顺序敏感：repo-info 与 commits 都是 /repos/owner/repo 的前缀，用正则精确匹配。
       [/\/repos\/owner\/repo\/commits\/develop$/, () => jsonHeaders({ sha: branchSha })],
       [/\/repos\/owner\/repo$/, () => jsonHeaders({ default_branch: 'develop' })],
-      [`api.github.com/repos/owner/repo/contents/plugins?ref=${branchSha}`, contentsResponse(['good'])],
-      [`raw.githubusercontent.com/owner/repo/${branchSha}/plugins/good/manifest.json`, rawResponse(validManifestJson())],
+      [
+        `api.github.com/repos/owner/repo/contents/plugins?ref=${branchSha}`,
+        contentsResponse(['good']),
+      ],
+      [
+        `raw.githubusercontent.com/owner/repo/${branchSha}/plugins/good/manifest.json`,
+        rawResponse(validManifestJson()),
+      ],
     ]);
     const marketplace = makeMarketplace(fetchImpl);
     const result = await marketplace.addSource({ url: 'https://github.com/owner/repo/plugins' });
@@ -263,11 +302,15 @@ describe('plugin marketplace', () => {
     const { fetchImpl } = makeFetch([['contents', contentsResponse([])]]);
     const marketplace = makeMarketplace(fetchImpl);
     await marketplace.addSource({ url: 'https://github.com/owner/repo/tree/main/plugins' });
-    const duplicate = await marketplace.addSource({ url: 'https://github.com/Owner/repo/tree/main/plugins' });
+    const duplicate = await marketplace.addSource({
+      url: 'https://github.com/Owner/repo/tree/main/plugins',
+    });
     assert.equal(duplicate.success, false);
     assert.equal(duplicate.error.code, 'SOURCE_ALREADY_EXISTS');
 
-    const differentPath = await marketplace.addSource({ url: 'https://github.com/owner/repo/tree/main/other' });
+    const differentPath = await marketplace.addSource({
+      url: 'https://github.com/owner/repo/tree/main/other',
+    });
     assert.equal(differentPath.success, true);
   });
 
@@ -278,14 +321,19 @@ describe('plugin marketplace', () => {
       ['contents/other', contentsResponse([])],
     ]);
     const marketplace = makeMarketplace(fetchImpl);
-    const added = await marketplace.addSource({ url: 'https://github.com/owner/repo/tree/main/plugins' });
+    const added = await marketplace.addSource({
+      url: 'https://github.com/owner/repo/tree/main/plugins',
+    });
     const sourceId = added.state.sources[0].id;
 
     const renamed = await marketplace.updateSource({ id: sourceId, name: 'My plugins' });
     assert.equal(renamed.success, true);
     assert.equal(renamed.state.sources[0].name, 'My plugins');
 
-    const moved = await marketplace.updateSource({ id: sourceId, url: 'https://github.com/owner/repo/tree/main/other' });
+    const moved = await marketplace.updateSource({
+      id: sourceId,
+      url: 'https://github.com/owner/repo/tree/main/other',
+    });
     assert.equal(moved.success, true);
     assert.equal(moved.state.sources[0].url, 'https://github.com/owner/repo/tree/main/other');
 
@@ -302,36 +350,60 @@ describe('plugin marketplace', () => {
     const manifestJson = validManifestJson({ main: 'worker.js' });
     const { fetchImpl, calls } = makeFetch([
       commitRoute(),
-      ['git/trees', treeResponse([
-        ['plugins/fixture/manifest.json', manifestJson.length],
-        ['plugins/fixture/worker.js', 32],
-        ['plugins/other/manifest.json', 10],
-        ['README.md', 5],
-      ])],
-      [`raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/manifest.json`, rawResponse(manifestJson)],
-      [`raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/worker.js`, rawResponse('console.log("hi");\n')],
+      [
+        'git/trees',
+        treeResponse([
+          ['plugins/fixture/manifest.json', manifestJson.length],
+          ['plugins/fixture/worker.js', 32],
+          ['plugins/other/manifest.json', 10],
+          ['README.md', 5],
+        ]),
+      ],
+      [
+        `raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/manifest.json`,
+        rawResponse(manifestJson),
+      ],
+      [
+        `raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/worker.js`,
+        rawResponse('console.log("hi");\n'),
+      ],
     ]);
     const pluginManager = makeManager();
     const marketplace = makeMarketplace(fetchImpl, { pluginManager });
-    const added = await marketplace.addSource({ url: 'https://github.com/owner/repo/tree/main/plugins' });
+    const added = await marketplace.addSource({
+      url: 'https://github.com/owner/repo/tree/main/plugins',
+    });
     const sourceId = added.state.sources[0].id;
 
-    const result = await marketplace.install({ sourceId, directoryName: 'fixture',
+    const result = await marketplace.install({
+      sourceId,
+      directoryName: 'fixture',
       expectedPluginId: 'com.example.marketplace-fixture',
       expectedVersion: '1.0.0',
     });
     assert.equal(result.success, true);
     // 安装的所有下载请求都钉在解析出的提交 SHA 上（分支推进不会混入不一致文件）。
-    const rawCalls = calls.filter((call) => call.url.includes('raw.githubusercontent.com/owner/repo'));
+    const rawCalls = calls.filter((call) =>
+      call.url.includes('raw.githubusercontent.com/owner/repo'),
+    );
     assert.ok(rawCalls.length >= 2);
     assert.ok(rawCalls.every((call) => call.url.includes(`/${SHA}/`)));
-    assert.ok(calls.some((call) => call.url.includes(`git/trees/${SHA}`) || call.url.includes(`git/trees/${SHA.split('').join('')}`)));
+    assert.ok(
+      calls.some(
+        (call) =>
+          call.url.includes(`git/trees/${SHA}`) ||
+          call.url.includes(`git/trees/${SHA.split('').join('')}`),
+      ),
+    );
     assert.equal(result.pluginId, 'com.example.marketplace-fixture');
 
     // 落位目录以 manifest id 命名，内容完整；staging 已清理。
     assert.deepEqual(fs.readdirSync(pluginsRoot), ['com.example.marketplace-fixture']);
     assert.equal(
-      fs.readFileSync(path.join(pluginsRoot, 'com.example.marketplace-fixture', 'worker.js'), 'utf8'),
+      fs.readFileSync(
+        path.join(pluginsRoot, 'com.example.marketplace-fixture', 'worker.js'),
+        'utf8',
+      ),
       'console.log("hi");\n',
     );
     assert.deepEqual(fs.readdirSync(stagingRoot), []);
@@ -342,21 +414,40 @@ describe('plugin marketplace', () => {
     // Response 实例是一次性的：两次安装用工厂函数生成新响应。
     const { fetchImpl } = makeFetch([
       commitRoute(),
-      ['git/trees', treeResponse([['plugins/fixture/manifest.json', manifestJson.length], ['plugins/fixture/worker.js', 32]])],
-      [`raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/manifest.json`, rawResponse(manifestJson)],
-      [`raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/worker.js`, rawResponse('console.log("hi");\n')],
+      [
+        'git/trees',
+        treeResponse([
+          ['plugins/fixture/manifest.json', manifestJson.length],
+          ['plugins/fixture/worker.js', 32],
+        ]),
+      ],
+      [
+        `raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/manifest.json`,
+        rawResponse(manifestJson),
+      ],
+      [
+        `raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/worker.js`,
+        rawResponse('console.log("hi");\n'),
+      ],
     ]);
     const pluginManager = makeManager();
     const marketplace = makeMarketplace(fetchImpl, { pluginManager });
-    const added = await marketplace.addSource({ url: 'https://github.com/owner/repo/tree/main/plugins' });
+    const added = await marketplace.addSource({
+      url: 'https://github.com/owner/repo/tree/main/plugins',
+    });
     const sourceId = added.state.sources[0].id;
-    const first = await marketplace.install({ sourceId, directoryName: 'fixture',
+    const first = await marketplace.install({
+      sourceId,
+      directoryName: 'fixture',
       expectedPluginId: 'com.example.marketplace-fixture',
       expectedVersion: '1.0.0',
     });
     assert.equal(first.success, true, JSON.stringify(first));
 
-    const second = await marketplace.install({ sourceId, directoryName: 'fixture', replace: true,
+    const second = await marketplace.install({
+      sourceId,
+      directoryName: 'fixture',
+      replace: true,
       expectedPluginId: 'com.example.marketplace-fixture',
       expectedVersion: '1.0.0',
     });
@@ -367,21 +458,36 @@ describe('plugin marketplace', () => {
     const manifestJson = validManifestJson({ main: 'worker.js' });
     const { fetchImpl } = makeFetch([
       commitRoute(),
-      ['git/trees', treeResponse([['plugins/fixture/manifest.json', manifestJson.length], ['plugins/fixture/worker.js', 32]])],
-      [`raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/manifest.json`, rawResponse(manifestJson)],
+      [
+        'git/trees',
+        treeResponse([
+          ['plugins/fixture/manifest.json', manifestJson.length],
+          ['plugins/fixture/worker.js', 32],
+        ]),
+      ],
+      [
+        `raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/manifest.json`,
+        rawResponse(manifestJson),
+      ],
       [`raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/worker.js`, rawResponse('x\n')],
     ]);
     const pluginManager = makeManager();
     const marketplace = makeMarketplace(fetchImpl, { pluginManager });
-    const added = await marketplace.addSource({ url: 'https://github.com/owner/repo/tree/main/plugins' });
+    const added = await marketplace.addSource({
+      url: 'https://github.com/owner/repo/tree/main/plugins',
+    });
     const sourceId = added.state.sources[0].id;
-    const first = await marketplace.install({ sourceId, directoryName: 'fixture',
+    const first = await marketplace.install({
+      sourceId,
+      directoryName: 'fixture',
       expectedPluginId: 'com.example.marketplace-fixture',
       expectedVersion: '1.0.0',
     });
     assert.equal(first.success, true, JSON.stringify(first));
 
-    const second = await marketplace.install({ sourceId, directoryName: 'fixture',
+    const second = await marketplace.install({
+      sourceId,
+      directoryName: 'fixture',
       expectedPluginId: 'com.example.marketplace-fixture',
       expectedVersion: '1.0.0',
     });
@@ -393,24 +499,49 @@ describe('plugin marketplace', () => {
     const manifestJson = validManifestJson({ main: 'worker.js' });
     const { fetchImpl } = makeFetch([
       commitRoute(),
-      ['git/trees', treeResponse([['plugins/fixture/manifest.json', manifestJson.length], ['plugins/fixture/worker.js', 32]])],
-      [`raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/manifest.json`, rawResponse(manifestJson)],
+      [
+        'git/trees',
+        treeResponse([
+          ['plugins/fixture/manifest.json', manifestJson.length],
+          ['plugins/fixture/worker.js', 32],
+        ]),
+      ],
+      [
+        `raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/manifest.json`,
+        rawResponse(manifestJson),
+      ],
       [`raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/worker.js`, rawResponse('x\n')],
       // 官方注册表：插件列表为空；移除表里冻结了 1.0.0 的撤销记录。
-      ['AmintaCCCP/GithubStarsManager/main/registry/community-plugins.json', () => new Response('[]', { status: 200 })],
-      ['AmintaCCCP/GithubStarsManager/main/registry/removed-plugins.json', () => new Response(JSON.stringify([{
-        id: 'com.example.marketplace-fixture',
-        versions: ['1.0.0'],
-        reason: 'leaked repository list',
-        date: '2026-10-01',
-        action: 'revoke',
-      }]), { status: 200 })],
+      [
+        'AmintaCCCP/GithubStarsManager/main/registry/community-plugins.json',
+        () => new Response('[]', { status: 200 }),
+      ],
+      [
+        'AmintaCCCP/GithubStarsManager/main/registry/removed-plugins.json',
+        () =>
+          new Response(
+            JSON.stringify([
+              {
+                id: 'com.example.marketplace-fixture',
+                versions: ['1.0.0'],
+                reason: 'leaked repository list',
+                date: '2026-10-01',
+                action: 'revoke',
+              },
+            ]),
+            { status: 200 },
+          ),
+      ],
     ]);
     const marketplace = makeMarketplace(fetchImpl);
-    const added = await marketplace.addSource({ url: 'https://github.com/owner/repo/tree/main/plugins' });
+    const added = await marketplace.addSource({
+      url: 'https://github.com/owner/repo/tree/main/plugins',
+    });
     const sourceId = added.state.sources[0].id;
 
-    const result = await marketplace.install({ sourceId, directoryName: 'fixture',
+    const result = await marketplace.install({
+      sourceId,
+      directoryName: 'fixture',
       expectedPluginId: 'com.example.marketplace-fixture',
       expectedVersion: '1.0.0',
     });
@@ -423,12 +554,23 @@ describe('plugin marketplace', () => {
     const manifestJson = validManifestJson({ main: 'worker.js' });
     const { fetchImpl } = makeFetch([
       commitRoute(),
-      ['git/trees', treeResponse([['plugins/fixture/manifest.json', manifestJson.length], ['plugins/fixture/worker.js', 32]])],
-      [`raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/manifest.json`, rawResponse(manifestJson)],
+      [
+        'git/trees',
+        treeResponse([
+          ['plugins/fixture/manifest.json', manifestJson.length],
+          ['plugins/fixture/worker.js', 32],
+        ]),
+      ],
+      [
+        `raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/manifest.json`,
+        rawResponse(manifestJson),
+      ],
       [`raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/worker.js`, rawResponse('x\n')],
     ]);
     const marketplace = makeMarketplace(fetchImpl);
-    const added = await marketplace.addSource({ url: 'https://github.com/owner/repo/tree/main/plugins' });
+    const added = await marketplace.addSource({
+      url: 'https://github.com/owner/repo/tree/main/plugins',
+    });
     const sourceId = added.state.sources[0].id;
 
     const result = await marketplace.install({
@@ -451,14 +593,24 @@ describe('plugin marketplace', () => {
     const { fetchImpl } = makeFetch([
       commitRoute(),
       ['git/trees', () => jsonHeaders({ sha: 't', truncated: false, tree: treeFiles })],
-      [`raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/manifest.json`, rawResponse(manifestJson)],
-      [`raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/worker.js`, rawResponse('v1\n')],
+      [
+        `raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/manifest.json`,
+        rawResponse(manifestJson),
+      ],
+      [
+        `raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/worker.js`,
+        rawResponse('v1\n'),
+      ],
     ]);
     const pluginManager = makeManager();
     const marketplace = makeMarketplace(fetchImpl, { pluginManager });
-    const added = await marketplace.addSource({ url: 'https://github.com/owner/repo/tree/main/plugins' });
+    const added = await marketplace.addSource({
+      url: 'https://github.com/owner/repo/tree/main/plugins',
+    });
     const sourceId = added.state.sources[0].id;
-    const first = await marketplace.install({ sourceId, directoryName: 'fixture',
+    const first = await marketplace.install({
+      sourceId,
+      directoryName: 'fixture',
       expectedPluginId: 'com.example.marketplace-fixture',
       expectedVersion: '1.0.0',
     });
@@ -466,17 +618,30 @@ describe('plugin marketplace', () => {
 
     // 更新时的文件清单缺了 manifest 声明的入口：installFromDirectory 校验失败
     // → 回滚：旧目录原样回来，状态仍是"未启用"。
-    treeFiles = [{ path: 'plugins/fixture/manifest.json', type: 'blob', size: manifestJson.length }];
-    const second = await marketplace.install({ sourceId, directoryName: 'fixture', replace: true,
+    treeFiles = [
+      { path: 'plugins/fixture/manifest.json', type: 'blob', size: manifestJson.length },
+    ];
+    const second = await marketplace.install({
+      sourceId,
+      directoryName: 'fixture',
+      replace: true,
       expectedPluginId: 'com.example.marketplace-fixture',
       expectedVersion: '1.0.0',
     });
     assert.equal(second.success, false);
     assert.equal(second.error.code, 'PLUGIN_ENTRY_NOT_FOUND');
     assert.deepEqual(fs.readdirSync(pluginsRoot), ['com.example.marketplace-fixture']);
-    assert.equal(fs.readFileSync(path.join(pluginsRoot, 'com.example.marketplace-fixture', 'worker.js'), 'utf8'), 'v1\n');
+    assert.equal(
+      fs.readFileSync(
+        path.join(pluginsRoot, 'com.example.marketplace-fixture', 'worker.js'),
+        'utf8',
+      ),
+      'v1\n',
+    );
     const listed = await pluginManager.list();
-    const rollbackPlugin = listed.plugins.find((plugin) => plugin.manifest.id === 'com.example.marketplace-fixture');
+    const rollbackPlugin = listed.plugins.find(
+      (plugin) => plugin.manifest.id === 'com.example.marketplace-fixture',
+    );
     assert.equal(rollbackPlugin.enabled, false);
   });
 
@@ -484,16 +649,26 @@ describe('plugin marketplace', () => {
     const manifestJson = validManifestJson({ main: 'worker.js' });
     const { fetchImpl } = makeFetch([
       commitRoute(),
-      ['git/trees', treeResponse([
-        ['plugins/fixture/manifest.json', manifestJson.length],
-        ['plugins/fixture/../escape.js', 10],
-      ])],
-      [`raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/manifest.json`, rawResponse(manifestJson)],
+      [
+        'git/trees',
+        treeResponse([
+          ['plugins/fixture/manifest.json', manifestJson.length],
+          ['plugins/fixture/../escape.js', 10],
+        ]),
+      ],
+      [
+        `raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/manifest.json`,
+        rawResponse(manifestJson),
+      ],
     ]);
     const marketplace = makeMarketplace(fetchImpl);
-    const added = await marketplace.addSource({ url: 'https://github.com/owner/repo/tree/main/plugins' });
+    const added = await marketplace.addSource({
+      url: 'https://github.com/owner/repo/tree/main/plugins',
+    });
     const sourceId = added.state.sources[0].id;
-    const result = await marketplace.install({ sourceId, directoryName: 'fixture',
+    const result = await marketplace.install({
+      sourceId,
+      directoryName: 'fixture',
       expectedPluginId: 'com.example.marketplace-fixture',
       expectedVersion: '1.0.0',
     });
@@ -514,11 +689,18 @@ describe('plugin marketplace', () => {
     const { fetchImpl } = makeFetch([
       commitRoute(),
       ['git/trees', treeResponse(files)],
-      [`raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/manifest.json`, rawResponse(manifestJson)],
+      [
+        `raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/manifest.json`,
+        rawResponse(manifestJson),
+      ],
     ]);
     const marketplace = makeMarketplace(fetchImpl);
-    const added = await marketplace.addSource({ url: 'https://github.com/owner/repo/tree/main/plugins' });
-    const result = await marketplace.install({ sourceId: added.state.sources[0].id, directoryName: 'fixture',
+    const added = await marketplace.addSource({
+      url: 'https://github.com/owner/repo/tree/main/plugins',
+    });
+    const result = await marketplace.install({
+      sourceId: added.state.sources[0].id,
+      directoryName: 'fixture',
       expectedPluginId: 'com.example.marketplace-fixture',
       expectedVersion: '1.0.0',
     });
@@ -532,8 +714,12 @@ describe('plugin marketplace', () => {
       ['git/trees', treeResponse([['plugins/fixture/manifest.json', 10]], { truncated: true })],
     ]);
     const marketplace = makeMarketplace(fetchImpl);
-    const added = await marketplace.addSource({ url: 'https://github.com/owner/repo/tree/main/plugins' });
-    const result = await marketplace.install({ sourceId: added.state.sources[0].id, directoryName: 'fixture',
+    const added = await marketplace.addSource({
+      url: 'https://github.com/owner/repo/tree/main/plugins',
+    });
+    const result = await marketplace.install({
+      sourceId: added.state.sources[0].id,
+      directoryName: 'fixture',
       expectedPluginId: 'com.example.marketplace-fixture',
       expectedVersion: '1.0.0',
     });
@@ -545,17 +731,27 @@ describe('plugin marketplace', () => {
     const manifestJson = validManifestJson({ main: 'worker.js' });
     const { fetchImpl } = makeFetch([
       commitRoute(),
-      ['git/trees', new Response(JSON.stringify({
-        truncated: false,
-        tree: [
-          { path: 'plugins/fixture/manifest.json', type: 'blob', size: manifestJson.length },
-          { path: 'plugins/fixture/vendor', type: 'commit', size: 0 },
-        ],
-      }), { status: 200 })],
+      [
+        'git/trees',
+        new Response(
+          JSON.stringify({
+            truncated: false,
+            tree: [
+              { path: 'plugins/fixture/manifest.json', type: 'blob', size: manifestJson.length },
+              { path: 'plugins/fixture/vendor', type: 'commit', size: 0 },
+            ],
+          }),
+          { status: 200 },
+        ),
+      ],
     ]);
     const marketplace = makeMarketplace(fetchImpl);
-    const added = await marketplace.addSource({ url: 'https://github.com/owner/repo/tree/main/plugins' });
-    const result = await marketplace.install({ sourceId: added.state.sources[0].id, directoryName: 'fixture',
+    const added = await marketplace.addSource({
+      url: 'https://github.com/owner/repo/tree/main/plugins',
+    });
+    const result = await marketplace.install({
+      sourceId: added.state.sources[0].id,
+      directoryName: 'fixture',
       expectedPluginId: 'com.example.marketplace-fixture',
       expectedVersion: '1.0.0',
     });
@@ -567,13 +763,26 @@ describe('plugin marketplace', () => {
     const manifestJson = validManifestJson({ main: 'worker.js' });
     const { fetchImpl } = makeFetch([
       commitRoute(),
-      ['git/trees', treeResponse([['plugins/fixture/manifest.json', manifestJson.length], ['plugins/fixture/worker.js', 32]])],
-      [`raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/manifest.json`, rawResponse(manifestJson)],
+      [
+        'git/trees',
+        treeResponse([
+          ['plugins/fixture/manifest.json', manifestJson.length],
+          ['plugins/fixture/worker.js', 32],
+        ]),
+      ],
+      [
+        `raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/manifest.json`,
+        rawResponse(manifestJson),
+      ],
       // worker.js 下载 404 → 安装失败
     ]);
     const marketplace = makeMarketplace(fetchImpl);
-    const added = await marketplace.addSource({ url: 'https://github.com/owner/repo/tree/main/plugins' });
-    const result = await marketplace.install({ sourceId: added.state.sources[0].id, directoryName: 'fixture',
+    const added = await marketplace.addSource({
+      url: 'https://github.com/owner/repo/tree/main/plugins',
+    });
+    const result = await marketplace.install({
+      sourceId: added.state.sources[0].id,
+      directoryName: 'fixture',
       expectedPluginId: 'com.example.marketplace-fixture',
       expectedVersion: '1.0.0',
     });
@@ -585,11 +794,15 @@ describe('plugin marketplace', () => {
   it('aborts an install when the source disappeared mid-flight', async () => {
     const { fetchImpl } = makeFetch([['contents/plugins', contentsResponse(['fixture'])]]);
     const marketplace = makeMarketplace(fetchImpl);
-    const added = await marketplace.addSource({ url: 'https://github.com/owner/repo/tree/main/plugins' });
+    const added = await marketplace.addSource({
+      url: 'https://github.com/owner/repo/tree/main/plugins',
+    });
     const sourceId = added.state.sources[0].id;
     await marketplace.removeSource({ id: sourceId });
 
-    const result = await marketplace.install({ sourceId, directoryName: 'fixture',
+    const result = await marketplace.install({
+      sourceId,
+      directoryName: 'fixture',
       expectedPluginId: 'com.example.marketplace-fixture',
       expectedVersion: '1.0.0',
     });
@@ -601,12 +814,18 @@ describe('plugin marketplace', () => {
     const { fetchImpl } = makeFetch([
       commitRoute(),
       // 永不结算，但监听 abort 信号（与真实 net.fetch 行为一致），超时后立即拒绝。
-      ['api.github.com/repos/owner/repo/contents/plugins', (_url, { signal } = {}) => new Promise((_resolve, reject) => {
-        signal?.addEventListener('abort', () => reject(new Error('aborted')));
-      })],
+      [
+        'api.github.com/repos/owner/repo/contents/plugins',
+        (_url, { signal } = {}) =>
+          new Promise((_resolve, reject) => {
+            signal?.addEventListener('abort', () => reject(new Error('aborted')));
+          }),
+      ],
     ]);
     const marketplace = makeMarketplace(fetchImpl, { requestTimeoutMs: 50 });
-    const added = await marketplace.addSource({ url: 'https://github.com/owner/repo/tree/main/plugins' });
+    const added = await marketplace.addSource({
+      url: 'https://github.com/owner/repo/tree/main/plugins',
+    });
     assert.equal(added.state.entries[0].status, 'error');
     assert.equal(added.state.entries[0].error.code, 'SOURCE_LIST_TIMEOUT');
 
@@ -616,10 +835,18 @@ describe('plugin marketplace', () => {
   });
 
   it('requires the displayed plugin identity in the install request', async () => {
-    const { fetchImpl } = makeFetch([commitRoute(), ['contents/plugins', contentsResponse(['fixture'])]]);
+    const { fetchImpl } = makeFetch([
+      commitRoute(),
+      ['contents/plugins', contentsResponse(['fixture'])],
+    ]);
     const marketplace = makeMarketplace(fetchImpl);
-    const added = await marketplace.addSource({ url: 'https://github.com/owner/repo/tree/main/plugins' });
-    const result = await marketplace.install({ sourceId: added.state.sources[0].id, directoryName: 'fixture' });
+    const added = await marketplace.addSource({
+      url: 'https://github.com/owner/repo/tree/main/plugins',
+    });
+    const result = await marketplace.install({
+      sourceId: added.state.sources[0].id,
+      directoryName: 'fixture',
+    });
     assert.equal(result.success, false);
     assert.equal(result.error.code, 'MARKETPLACE_IDENTITY_REQUIRED');
   });
@@ -629,15 +856,20 @@ describe('plugin marketplace', () => {
     // makeFetch 在调用处理器前就记录请求，处理器里自己计数，别用 calls 反推。
     let commitCallCount = 0;
     const { fetchImpl, calls } = makeFetch([
-      ['api.github.com/repos/owner/repo/commits/main', () => {
-        const sha = shas[Math.min(commitCallCount, shas.length - 1)];
-        commitCallCount += 1;
-        return jsonHeaders({ sha });
-      }],
+      [
+        'api.github.com/repos/owner/repo/commits/main',
+        () => {
+          const sha = shas[Math.min(commitCallCount, shas.length - 1)];
+          commitCallCount += 1;
+          return jsonHeaders({ sha });
+        },
+      ],
       ['contents/plugins', contentsResponse([])],
     ]);
     const marketplace = makeMarketplace(fetchImpl);
-    const added = await marketplace.addSource({ url: 'https://github.com/owner/repo/tree/main/plugins' });
+    const added = await marketplace.addSource({
+      url: 'https://github.com/owner/repo/tree/main/plugins',
+    });
     assert.equal(added.success, true);
     await marketplace.refresh({ sourceId: added.state.sources[0].id });
 
@@ -652,12 +884,13 @@ describe('plugin marketplace', () => {
     fs.mkdirSync(stateFilePath, { recursive: true });
     const { fetchImpl } = makeFetch([]);
     assert.throws(
-      () => createPluginMarketplace({
-        statePath: stateFilePath,
-        stagingRoot,
-        fetchImpl,
-        pluginManager: makeManager(),
-      }),
+      () =>
+        createPluginMarketplace({
+          statePath: stateFilePath,
+          stagingRoot,
+          fetchImpl,
+          pluginManager: makeManager(),
+        }),
       /EISDIR/,
     );
   });
@@ -671,8 +904,14 @@ describe('plugin marketplace', () => {
     const { fetchImpl } = makeFetch([
       commitRoute(),
       ['git/trees', () => jsonHeaders({ sha: 't', truncated: false, tree: treeFiles })],
-      [`raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/manifest.json`, rawResponse(manifestJson)],
-      [`raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/worker.js`, rawResponse('v1\n')],
+      [
+        `raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/manifest.json`,
+        rawResponse(manifestJson),
+      ],
+      [
+        `raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/worker.js`,
+        rawResponse('v1\n'),
+      ],
     ]);
     const pluginManager = createPluginManager({
       pluginsRoot,
@@ -690,9 +929,13 @@ describe('plugin marketplace', () => {
       seedDefaultSource: false,
       pluginManager,
     });
-    const added = await marketplace.addSource({ url: 'https://github.com/owner/repo/tree/main/plugins' });
+    const added = await marketplace.addSource({
+      url: 'https://github.com/owner/repo/tree/main/plugins',
+    });
     const sourceId = added.state.sources[0].id;
-    const first = await marketplace.install({ sourceId, directoryName: 'fixture',
+    const first = await marketplace.install({
+      sourceId,
+      directoryName: 'fixture',
       expectedPluginId: 'com.example.marketplace-fixture',
       expectedVersion: '1.0.0',
     });
@@ -701,14 +944,21 @@ describe('plugin marketplace', () => {
     assert.equal(enabled.success, true, JSON.stringify(enabled));
 
     // 更新包缺入口 → 回滚后：状态与 Worker 都必须恢复为启用态。
-    treeFiles = [{ path: 'plugins/fixture/manifest.json', type: 'blob', size: manifestJson.length }];
-    const second = await marketplace.install({ sourceId, directoryName: 'fixture', replace: true,
+    treeFiles = [
+      { path: 'plugins/fixture/manifest.json', type: 'blob', size: manifestJson.length },
+    ];
+    const second = await marketplace.install({
+      sourceId,
+      directoryName: 'fixture',
+      replace: true,
       expectedPluginId: 'com.example.marketplace-fixture',
       expectedVersion: '1.0.0',
     });
     assert.equal(second.success, false);
     const listed = await pluginManager.list();
-    const rolledBack = listed.plugins.find((plugin) => plugin.manifest.id === 'com.example.marketplace-fixture');
+    const rolledBack = listed.plugins.find(
+      (plugin) => plugin.manifest.id === 'com.example.marketplace-fixture',
+    );
     assert.equal(rolledBack.enabled, true, '回滚后应保持启用状态');
     assert.equal(rolledBack.status, 'active', 'status 必须回到 active，不能报 error');
   });
@@ -717,12 +967,26 @@ describe('plugin marketplace', () => {
     const manifestJson = validManifestJson({ main: 'worker.js' });
     const { fetchImpl } = makeFetch([
       commitRoute(),
-      ['git/trees', () => jsonHeaders({ sha: 't', truncated: false, tree: [
-        { path: 'plugins/fixture/manifest.json', type: 'blob', size: manifestJson.length },
-        { path: 'plugins/fixture/worker.js', type: 'blob', size: 4 },
-      ] })],
-      [`raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/manifest.json`, rawResponse(manifestJson)],
-      [`raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/worker.js`, rawResponse('v1\n')],
+      [
+        'git/trees',
+        () =>
+          jsonHeaders({
+            sha: 't',
+            truncated: false,
+            tree: [
+              { path: 'plugins/fixture/manifest.json', type: 'blob', size: manifestJson.length },
+              { path: 'plugins/fixture/worker.js', type: 'blob', size: 4 },
+            ],
+          }),
+      ],
+      [
+        `raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/manifest.json`,
+        rawResponse(manifestJson),
+      ],
+      [
+        `raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/worker.js`,
+        rawResponse('v1\n'),
+      ],
     ]);
     const pluginManager = createPluginManager({
       pluginsRoot,
@@ -740,9 +1004,13 @@ describe('plugin marketplace', () => {
       seedDefaultSource: false,
       pluginManager,
     });
-    const added = await marketplace.addSource({ url: 'https://github.com/owner/repo/tree/main/plugins' });
+    const added = await marketplace.addSource({
+      url: 'https://github.com/owner/repo/tree/main/plugins',
+    });
     const sourceId = added.state.sources[0].id;
-    const first = await marketplace.install({ sourceId, directoryName: 'fixture',
+    const first = await marketplace.install({
+      sourceId,
+      directoryName: 'fixture',
       expectedPluginId: 'com.example.marketplace-fixture',
       expectedVersion: '1.0.0',
     });
@@ -755,7 +1023,10 @@ describe('plugin marketplace', () => {
     fs.chmodSync(pluginsRoot, 0o000);
     let second;
     try {
-      second = await marketplace.install({ sourceId, directoryName: 'fixture', replace: true,
+      second = await marketplace.install({
+        sourceId,
+        directoryName: 'fixture',
+        replace: true,
         expectedPluginId: 'com.example.marketplace-fixture',
         expectedVersion: '1.0.0',
       });
@@ -765,7 +1036,9 @@ describe('plugin marketplace', () => {
 
     assert.equal(second.success, false, '同步异常必须被外层 catch 兜住');
     const listed = await pluginManager.list();
-    const restored = listed.plugins.find((plugin) => plugin.manifest.id === 'com.example.marketplace-fixture');
+    const restored = listed.plugins.find(
+      (plugin) => plugin.manifest.id === 'com.example.marketplace-fixture',
+    );
     assert.equal(restored.enabled, true, '旧版本目录必须被恢复为启用状态');
     assert.equal(restored.status, 'active', '激活恢复后状态必须是 active');
   });
@@ -774,9 +1047,21 @@ describe('plugin marketplace', () => {
     const manifestJson = validManifestJson({ main: 'worker.js' });
     const { fetchImpl } = makeFetch([
       commitRoute(),
-      ['git/trees', treeResponse([['plugins/fixture/manifest.json', manifestJson.length], ['plugins/fixture/worker.js', 4]])],
-      [`raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/manifest.json`, rawResponse(manifestJson)],
-      [`raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/worker.js`, rawResponse('v1\n')],
+      [
+        'git/trees',
+        treeResponse([
+          ['plugins/fixture/manifest.json', manifestJson.length],
+          ['plugins/fixture/worker.js', 4],
+        ]),
+      ],
+      [
+        `raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/manifest.json`,
+        rawResponse(manifestJson),
+      ],
+      [
+        `raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/worker.js`,
+        rawResponse('v1\n'),
+      ],
     ]);
     const pluginManager = createPluginManager({
       pluginsRoot,
@@ -794,9 +1079,13 @@ describe('plugin marketplace', () => {
       seedDefaultSource: false,
       pluginManager,
     });
-    const added = await marketplace.addSource({ url: 'https://github.com/owner/repo/tree/main/plugins' });
+    const added = await marketplace.addSource({
+      url: 'https://github.com/owner/repo/tree/main/plugins',
+    });
     const sourceId = added.state.sources[0].id;
-    const first = await marketplace.install({ sourceId, directoryName: 'fixture',
+    const first = await marketplace.install({
+      sourceId,
+      directoryName: 'fixture',
       expectedPluginId: 'com.example.marketplace-fixture',
       expectedVersion: '1.0.0',
     });
@@ -805,7 +1094,10 @@ describe('plugin marketplace', () => {
     assert.equal(enabled.success, true, JSON.stringify(enabled));
     await pluginManager.disable('com.example.marketplace-fixture');
 
-    const second = await marketplace.install({ sourceId, directoryName: 'fixture', replace: true,
+    const second = await marketplace.install({
+      sourceId,
+      directoryName: 'fixture',
+      replace: true,
       expectedPluginId: 'com.example.marketplace-fixture',
       expectedVersion: '1.0.0',
     });
@@ -813,7 +1105,9 @@ describe('plugin marketplace', () => {
     assert.equal(second.keptEnabled, false, '停用的插件更新后仍处于停用');
     assert.equal(second.permissionsChanged, false);
     const listed = await pluginManager.list();
-    const updated = listed.plugins.find((plugin) => plugin.manifest.id === 'com.example.marketplace-fixture');
+    const updated = listed.plugins.find(
+      (plugin) => plugin.manifest.id === 'com.example.marketplace-fixture',
+    );
     assert.equal(updated.enabled, false);
     assert.deepEqual(updated.grantedPermissions, ['storage'], '权限没变时旧授权应保留');
   });
@@ -822,9 +1116,21 @@ describe('plugin marketplace', () => {
     const manifestJson = validManifestJson({ main: 'worker.js' });
     const { fetchImpl } = makeFetch([
       commitRoute(),
-      ['git/trees', treeResponse([['plugins/fixture/manifest.json', manifestJson.length], ['plugins/fixture/worker.js', 32]])],
-      [`raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/manifest.json`, rawResponse(manifestJson)],
-      [`raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/worker.js`, rawResponse('v2\n')],
+      [
+        'git/trees',
+        treeResponse([
+          ['plugins/fixture/manifest.json', manifestJson.length],
+          ['plugins/fixture/worker.js', 32],
+        ]),
+      ],
+      [
+        `raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/manifest.json`,
+        rawResponse(manifestJson),
+      ],
+      [
+        `raw.githubusercontent.com/owner/repo/${SHA}/plugins/fixture/worker.js`,
+        rawResponse('v2\n'),
+      ],
     ]);
     let activationShouldFail = false;
     const pluginManager = createPluginManager({
@@ -832,7 +1138,8 @@ describe('plugin marketplace', () => {
       statePath: path.join(tmpRoot, 'plugins-state.json'),
       runtimeFactory: () => ({
         activate: async () => {
-          if (activationShouldFail) throw Object.assign(new Error('spawn failed'), { code: 'WORKER_SPAWN_FAILED' });
+          if (activationShouldFail)
+            throw Object.assign(new Error('spawn failed'), { code: 'WORKER_SPAWN_FAILED' });
         },
         deactivate: async () => {},
         terminate: () => {},
@@ -845,9 +1152,13 @@ describe('plugin marketplace', () => {
       seedDefaultSource: false,
       pluginManager,
     });
-    const added = await marketplace.addSource({ url: 'https://github.com/owner/repo/tree/main/plugins' });
+    const added = await marketplace.addSource({
+      url: 'https://github.com/owner/repo/tree/main/plugins',
+    });
     const sourceId = added.state.sources[0].id;
-    const first = await marketplace.install({ sourceId, directoryName: 'fixture',
+    const first = await marketplace.install({
+      sourceId,
+      directoryName: 'fixture',
       expectedPluginId: 'com.example.marketplace-fixture',
       expectedVersion: '1.0.0',
     });
@@ -856,7 +1167,10 @@ describe('plugin marketplace', () => {
     assert.equal(enabled.success, true, JSON.stringify(enabled));
 
     activationShouldFail = true;
-    const second = await marketplace.install({ sourceId, directoryName: 'fixture', replace: true,
+    const second = await marketplace.install({
+      sourceId,
+      directoryName: 'fixture',
+      replace: true,
       expectedPluginId: 'com.example.marketplace-fixture',
       expectedVersion: '1.0.0',
     });
@@ -864,7 +1178,9 @@ describe('plugin marketplace', () => {
     assert.equal(second.error.code, 'WORKER_SPAWN_FAILED');
     // 新版本文件已就位但激活失败：插件保持停用，错误状态由 recordError 记录。
     const listed = await pluginManager.list();
-    const replaced = listed.plugins.find((plugin) => plugin.manifest.id === 'com.example.marketplace-fixture');
+    const replaced = listed.plugins.find(
+      (plugin) => plugin.manifest.id === 'com.example.marketplace-fixture',
+    );
     assert.equal(replaced.enabled, false);
     assert.ok(replaced.lastError);
   });

@@ -41,12 +41,8 @@ export const CONSOLIDATED_SETTINGS_SECTIONS = [
 
 export type ConsolidatedSettingsSectionId = (typeof CONSOLIDATED_SETTINGS_SECTIONS)[number];
 
-export const ADVANCED_SETTINGS_SECTIONS: ReadonlySet<ConsolidatedSettingsSectionId> = new Set<ConsolidatedSettingsSectionId>([
-  'webdav',
-  'network',
-  'diagnostics',
-  'extensions',
-]);
+export const ADVANCED_SETTINGS_SECTIONS: ReadonlySet<ConsolidatedSettingsSectionId> =
+  new Set<ConsolidatedSettingsSectionId>(['webdav', 'network', 'diagnostics', 'extensions']);
 
 export type SettingsSubTabId =
   | 'starSync'
@@ -128,9 +124,8 @@ export interface WebHashRoute {
   settingsTab?: SettingsTabId;
 }
 
-export const isValidSettingsTab = (value: string | null | undefined): value is SettingsTabId => (
-  typeof value === 'string' && VALID_SETTINGS_TAB_SET.has(value)
-);
+export const isValidSettingsTab = (value: string | null | undefined): value is SettingsTabId =>
+  typeof value === 'string' && VALID_SETTINGS_TAB_SET.has(value);
 
 /**
  * 解析形如 `#/releases`、`#/repos?category=ai`、`#/settings?tab=ai` 的 Hash 路由。

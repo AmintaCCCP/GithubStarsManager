@@ -38,7 +38,8 @@ const RESPONSE_BODY_PREVIEW_LENGTH = 16 * 1024;
 const MAX_INLINE_BODY_BYTES = 256 * 1024;
 const BODY_CAPTURE_BUDGET_PER_MINUTE = 60;
 const STREAMING_CONTENT_TYPE = 'text/event-stream';
-const BINARY_CONTENT_RE = /^(image\/|audio\/|video\/|font\/|application\/(octet-stream|zip|gzip|x-tar|pdf|wasm))/i;
+const BINARY_CONTENT_RE =
+  /^(image\/|audio\/|video\/|font\/|application\/(octet-stream|zip|gzip|x-tar|pdf|wasm))/i;
 /** Reading a clone branch longer than this is treated as a stuck stream. */
 const PREVIEW_READ_TIMEOUT_MS = 4000;
 
@@ -47,7 +48,8 @@ export const BODY_CAPTURE_BUDGET = BODY_CAPTURE_BUDGET_PER_MINUTE;
 const bodyBudget = { windowStart: 0, used: 0 };
 
 let installed = false;
-let originalFetch: ((input: RequestInfo | URL, init?: RequestInit) => Promise<Response>) | null = null;
+let originalFetch: ((input: RequestInfo | URL, init?: RequestInit) => Promise<Response>) | null =
+  null;
 const ledger: LogEntry[] = [];
 let entrySink: ((entry: LogEntry) => void) | null = null;
 let ledgerIdSeq = 0;
@@ -88,7 +90,9 @@ function toHeaderMap(headers: HeadersInit | undefined): Record<string, string> {
   try {
     if (!headers) return result;
     if (typeof Headers !== 'undefined' && headers instanceof Headers) {
-      headers.forEach((value, key) => { result[key] = value; });
+      headers.forEach((value, key) => {
+        result[key] = value;
+      });
     } else if (Array.isArray(headers)) {
       for (const pair of headers as string[][]) {
         const [key, value] = pair;
@@ -99,7 +103,9 @@ function toHeaderMap(headers: HeadersInit | undefined): Record<string, string> {
         result[key] = String(value);
       }
     }
-  } catch { /* header map is best-effort */ }
+  } catch {
+    /* header map is best-effort */
+  }
   return result;
 }
 
@@ -118,7 +124,10 @@ function sanitizeHeaders(headers: Record<string, string>): Record<string, string
     }
     masked[key] = value;
   }
-  return (sanitizeForLog({ headers: masked }) as Record<string, unknown>).headers as Record<string, string>;
+  return (sanitizeForLog({ headers: masked }) as Record<string, unknown>).headers as Record<
+    string,
+    string
+  >;
 }
 
 /**
@@ -136,13 +145,19 @@ function buildBodyPreview(text: string, maxPreviewLength: number): string | unde
       if (parsed && typeof parsed === 'object') {
         const sanitized = JSON.stringify(sanitizeForLog(parsed));
         if (typeof sanitized !== 'string') return undefined;
-        return sanitized.slice(0, maxPreviewLength) + (sanitized.length > maxPreviewLength ? '…[truncated]' : '');
+        return (
+          sanitized.slice(0, maxPreviewLength) +
+          (sanitized.length > maxPreviewLength ? '…[truncated]' : '')
+        );
       }
     } catch {
       return undefined;
     }
   }
-  return sanitizeForLog(text.slice(0, maxPreviewLength)) + (text.length > maxPreviewLength ? '…[truncated]' : '');
+  return (
+    sanitizeForLog(text.slice(0, maxPreviewLength)) +
+    (text.length > maxPreviewLength ? '…[truncated]' : '')
+  );
 }
 
 /**
@@ -166,7 +181,9 @@ function contentTypeOf(headers: Record<string, string>): string {
 function isResponseStreamable(contentType: string, headers: Record<string, string>): boolean {
   if (contentType.includes(STREAMING_CONTENT_TYPE)) return false;
   if (BINARY_CONTENT_RE.test(contentType)) return false;
-  const lengthHeader = Object.entries(headers).find(([key]) => key.toLowerCase() === 'content-length');
+  const lengthHeader = Object.entries(headers).find(
+    ([key]) => key.toLowerCase() === 'content-length',
+  );
   const declared = Number(lengthHeader?.[1]);
   if (Number.isFinite(declared) && declared > MAX_INLINE_BODY_BYTES) return false;
   return true;
@@ -177,7 +194,10 @@ function isResponseStreamable(contentType: string, headers: Record<string, strin
  * then cancel the branch. Never reads the full body: chunked/NDJSON streams
  * larger than maxBytes are abandoned after the cap (or when stuck).
  */
-async function readCloneHead(clone: Response, maxBytes: number): Promise<{ text: string; truncated: boolean } | undefined> {
+async function readCloneHead(
+  clone: Response,
+  maxBytes: number,
+): Promise<{ text: string; truncated: boolean } | undefined> {
   const reader = clone.body?.getReader?.();
   if (!reader) return undefined;
   const decoder = new TextDecoder();
@@ -185,7 +205,9 @@ async function readCloneHead(clone: Response, maxBytes: number): Promise<{ text:
   let bytes = 0;
   let truncated = false;
   let settle: () => void = () => {};
-  const finished = new Promise<void>((resolve) => { settle = resolve; });
+  const finished = new Promise<void>((resolve) => {
+    settle = resolve;
+  });
   const readAll = (async () => {
     try {
       for (;;) {
@@ -205,7 +227,9 @@ async function readCloneHead(clone: Response, maxBytes: number): Promise<{ text:
     }
   })();
   let readAllSettled = false;
-  void readAll.then(() => { readAllSettled = true; });
+  void readAll.then(() => {
+    readAllSettled = true;
+  });
   const timeout = setTimeout(() => {
     if (!readAllSettled) truncated = true;
     settle();
@@ -214,12 +238,18 @@ async function readCloneHead(clone: Response, maxBytes: number): Promise<{ text:
     await finished;
   } finally {
     clearTimeout(timeout);
-    try { await reader.cancel(); } catch { /* already closed/cancelled */ }
+    try {
+      await reader.cancel();
+    } catch {
+      /* already closed/cancelled */
+    }
   }
   return { text, truncated };
 }
 
-async function readResponsePreview(response: Response): Promise<{ preview: string; contentType: string } | undefined> {
+async function readResponsePreview(
+  response: Response,
+): Promise<{ preview: string; contentType: string } | undefined> {
   const headers = toHeaderMap(response.headers);
   const contentType = contentTypeOf(headers);
   if (!contentType) return undefined;
@@ -249,8 +279,12 @@ function errorNameOf(error: unknown): string | undefined {
 }
 
 function isAbortOrTimeoutError(error: unknown): boolean {
-  return isAbortError(error)
-    || (typeof DOMException !== 'undefined' && error instanceof DOMException && errorNameOf(error) === 'TimeoutError');
+  return (
+    isAbortError(error) ||
+    (typeof DOMException !== 'undefined' &&
+      error instanceof DOMException &&
+      errorNameOf(error) === 'TimeoutError')
+  );
 }
 
 function recordEntry(level: LogLevel, message: string, data: Record<string, unknown>): void {
@@ -266,18 +300,32 @@ function recordEntry(level: LogLevel, message: string, data: Record<string, unkn
   ledger.push(entry);
   if (ledger.length > MAX_NETWORK_ENTRIES) ledger.shift();
   // Recording must never break the request path.
-  try { entrySink?.(entry); } catch { /* sink failures are ignored */ }
+  try {
+    entrySink?.(entry);
+  } catch {
+    /* sink failures are ignored */
+  }
 }
 
 function dispatchCompletion(
   response: Response,
-  meta: { url: string; method: string; startedAt: number; requestHeaders?: Record<string, string>; requestBody?: string },
+  meta: {
+    url: string;
+    method: string;
+    startedAt: number;
+    requestHeaders?: Record<string, string>;
+    requestBody?: string;
+  },
   debug: boolean,
 ): void {
   const failed = response.status >= 400;
   if (!debug && !failed) return;
   const record = (data: Record<string, unknown>): void => {
-    recordEntry(failed ? 'warn' : 'debug', `${meta.method} ${sanitizeForLog(meta.url)} → ${response.status}`, data);
+    recordEntry(
+      failed ? 'warn' : 'debug',
+      `${meta.method} ${sanitizeForLog(meta.url)} → ${response.status}`,
+      data,
+    );
   };
   const base: Record<string, unknown> = {
     url: sanitizeForLog(meta.url),
@@ -303,7 +351,9 @@ function dispatchCompletion(
     .then((preview) => {
       record({
         ...base,
-        ...(preview ? { responseBody: preview.preview, responseContentType: preview.contentType } : {}),
+        ...(preview
+          ? { responseBody: preview.preview, responseContentType: preview.contentType }
+          : {}),
       });
     })
     .catch(() => record(base));
@@ -336,9 +386,15 @@ export function installFetchCapture(options?: { isDebugMode?: () => boolean }): 
   const tapped = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const startedAt = Date.now();
     const url = toUrlString(input);
-    const method = String(init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
+    const method = String(
+      init?.method ?? (input instanceof Request ? input.method : 'GET'),
+    ).toUpperCase();
     const debug = (() => {
-      try { return !!debugModeProbe(); } catch { return false; }
+      try {
+        return !!debugModeProbe();
+      } catch {
+        return false;
+      }
     })();
     const meta = {
       url,
@@ -346,7 +402,9 @@ export function installFetchCapture(options?: { isDebugMode?: () => boolean }): 
       startedAt,
       ...(debug
         ? {
-            requestHeaders: sanitizeHeaders(toHeaderMap(init?.headers ?? (input instanceof Request ? input.headers : undefined))),
+            requestHeaders: sanitizeHeaders(
+              toHeaderMap(init?.headers ?? (input instanceof Request ? input.headers : undefined)),
+            ),
             requestBody: requestPreview(init?.body),
           }
         : {}),
@@ -363,13 +421,17 @@ export function installFetchCapture(options?: { isDebugMode?: () => boolean }): 
       const sanitizedErrorName = errorName
         ? redactInline(sanitizeForLog(errorName) as string).slice(0, 120)
         : undefined;
-      recordEntry(aborted ? 'info' : 'error', `${method} ${sanitizeForLog(url)} ${aborted ? 'aborted' : 'failed'}`, {
-        url: sanitizeForLog(url),
-        method,
-        durationMs: Date.now() - startedAt,
-        ...(sanitizedErrorName ? { errorName: sanitizedErrorName } : {}),
-        detail: error instanceof Error ? sanitizeForLog(error.message) : String(error),
-      });
+      recordEntry(
+        aborted ? 'info' : 'error',
+        `${method} ${sanitizeForLog(url)} ${aborted ? 'aborted' : 'failed'}`,
+        {
+          url: sanitizeForLog(url),
+          method,
+          durationMs: Date.now() - startedAt,
+          ...(sanitizedErrorName ? { errorName: sanitizedErrorName } : {}),
+          detail: error instanceof Error ? sanitizeForLog(error.message) : String(error),
+        },
+      );
       throw error;
     }
   };

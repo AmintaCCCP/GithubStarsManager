@@ -411,8 +411,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
     }
   };
 
-  const supportsEyeDropper =
-    typeof window !== 'undefined' && 'EyeDropper' in window;
+  const supportsEyeDropper = typeof window !== 'undefined' && 'EyeDropper' in window;
 
   React.useEffect(() => {
     if (disabled) {
@@ -423,10 +422,13 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
     }
   }, [disabled]);
 
-  React.useEffect(() => () => {
-    eyeDropperAbortRef.current?.abort();
-    eyeDropperAbortRef.current = null;
-  }, []);
+  React.useEffect(
+    () => () => {
+      eyeDropperAbortRef.current?.abort();
+      eyeDropperAbortRef.current = null;
+    },
+    [],
+  );
 
   const handleEyeDropperClick = async () => {
     if (disabled || !supportsEyeDropper) return;

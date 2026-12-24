@@ -88,14 +88,18 @@ describe('ScrollToBottom', () => {
         <ScrollToBottom scrollContainerRef={ref} />
       </KeepAliveViewActiveContext.Provider>,
     );
-    expect(screen.getByRole('button', { name: /scroll to bottom|滚动到底部/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /scroll to bottom|滚动到底部/i }),
+    ).toBeInTheDocument();
 
     rerender(
       <KeepAliveViewActiveContext.Provider value={false}>
         <ScrollToBottom scrollContainerRef={ref} />
       </KeepAliveViewActiveContext.Provider>,
     );
-    expect(screen.queryByRole('button', { name: /scroll to bottom|滚动到底部/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /scroll to bottom|滚动到底部/i }),
+    ).not.toBeInTheDocument();
     expect(removeSpy).toHaveBeenCalledWith('scroll', expect.any(Function));
   });
 });

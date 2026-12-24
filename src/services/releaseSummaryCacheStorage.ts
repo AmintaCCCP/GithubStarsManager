@@ -149,7 +149,8 @@ export const releaseSummaryCacheStorage = {
     }
 
     const isBodyMatch = entry.bodyHash === bodyHash;
-    const isExpired = retentionDays > 0 && Date.now() - entry.updatedAt > retentionDays * MS_PER_DAY;
+    const isExpired =
+      retentionDays > 0 && Date.now() - entry.updatedAt > retentionDays * MS_PER_DAY;
     if (!isBodyMatch || isExpired) {
       memoryCache.delete(key);
       if (canUseIndexedDB()) {

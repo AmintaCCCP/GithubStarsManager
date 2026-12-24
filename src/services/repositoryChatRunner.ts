@@ -20,7 +20,9 @@ const isEndpointRejectionError = (error: unknown): boolean => {
   return status === 400 || status === 404 || status === 422;
 };
 
-export const runRepositoryChatTurn = async (input: RepositoryChatTurnInput): Promise<RepositoryChatTurnResult> => {
+export const runRepositoryChatTurn = async (
+  input: RepositoryChatTurnInput,
+): Promise<RepositoryChatTurnResult> => {
   // 受控工具循环（实验性）：仅在设置开启、AI 配置协议族支持且用户显式勾选
   // “支持工具调用”时启用；端点不支持工具调用时本轮自动落回编排式循环。
   if (input.enableAgentToolLoop && supportsChatToolCalls(input.aiConfig)) {

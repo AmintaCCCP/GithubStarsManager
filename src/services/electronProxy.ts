@@ -1,9 +1,4 @@
-import type {
-  ProxyConfig,
-  Category,
-  EmbeddingConfig,
-  McpServiceConfig,
-} from '../types';
+import type { ProxyConfig, Category, EmbeddingConfig, McpServiceConfig } from '../types';
 import type { ElectronPluginAPI } from '../plugins/types';
 import type { LogEntry } from './logger';
 import { ACTIVE_PROFILE_ID } from './profileStorage';
@@ -49,7 +44,9 @@ export interface DiagnosticsExportResult {
 }
 
 export interface DiagnosticsElectronAPI {
-  append: (payload: DiagnosticsIpcPayload) => Promise<{ success: boolean; accepted?: number; error?: string }>;
+  append: (
+    payload: DiagnosticsIpcPayload,
+  ) => Promise<{ success: boolean; accepted?: number; error?: string }>;
   /** One-way send (ipcRenderer.send) used on pagehide/beforeunload. */
   flush: (payload: DiagnosticsIpcPayload) => void;
   read: (options?: DiagnosticsReadOptions) => Promise<DiagnosticsReadResult>;
@@ -215,9 +212,15 @@ interface ElectronAPI {
    * X 推文频道鉴权路径：主进程代发 x.com GraphQL / 静态资源 GET 请求
    * （带用户的 auth_token/ct0 Cookie 与 Bearer，绕开渲染进程 CORS）
    */
-  xFetchGraphQL?: (url: string, auth: { authToken: string; ct0: string } | null) => Promise<{ success: boolean; body?: string; error?: string }>;
+  xFetchGraphQL?: (
+    url: string,
+    auth: { authToken: string; ct0: string } | null,
+  ) => Promise<{ success: boolean; body?: string; error?: string }>;
   /** Telegram 频道：主进程代抓 t.me/s/<name> 公开预览 HTML（可选 before 游标翻历史页） */
-  telegramFetchChannel?: (channel: string, before?: string) => Promise<{ success: boolean; html?: string; error?: string }>;
+  telegramFetchChannel?: (
+    channel: string,
+    before?: string,
+  ) => Promise<{ success: boolean; html?: string; error?: string }>;
   /**
    * WebDAV：主进程代发 DAV 请求（渲染进程 webSecurity 开启且 file:// 源同样受 CORS 约束，
    * 桌面版又不带后端，只能由主进程代发）。响应体以文本原样返回，供上层还原 Response。
@@ -242,7 +245,10 @@ interface ElectronAPI {
     timedOut?: boolean;
   }>;
   xAuth?: {
-    save: (auth: { authToken: string; ct0: string }, profileId?: string) => Promise<{ success: boolean; error?: string }>;
+    save: (
+      auth: { authToken: string; ct0: string },
+      profileId?: string,
+    ) => Promise<{ success: boolean; error?: string }>;
     get: (profileId?: string) => Promise<{ authToken: string; ct0: string } | null>;
     clear: (profileId?: string) => Promise<{ success: boolean; error?: string }>;
   };
@@ -293,8 +299,10 @@ export const fetchXTimelineViaDesktop = async (handle: string): Promise<string |
 };
 
 const X_HOME_URL = 'https://x.com/home';
-const X_MAIN_JS_PATTERN = /^https:\/\/abs\.twimg\.com\/responsive-web\/client-web\/main\.[a-zA-Z0-9_-]+\.js$/;
-const X_GRAPHQL_API_PATTERN = /^https:\/\/x\.com\/i\/api\/graphql\/[A-Za-z0-9_-]+\/(UserTweets|UserByScreenName)(\?.*)?$/;
+const X_MAIN_JS_PATTERN =
+  /^https:\/\/abs\.twimg\.com\/responsive-web\/client-web\/main\.[a-zA-Z0-9_-]+\.js$/;
+const X_GRAPHQL_API_PATTERN =
+  /^https:\/\/x\.com\/i\/api\/graphql\/[A-Za-z0-9_-]+\/(UserTweets|UserByScreenName)(\?.*)?$/;
 
 export const isAllowedXGraphQLUrl = (url: string): boolean =>
   url === X_HOME_URL || X_MAIN_JS_PATTERN.test(url) || X_GRAPHQL_API_PATTERN.test(url);
@@ -356,9 +364,11 @@ export const clearEncryptedXAuthViaDesktop = async (
   }
 };
 
-
 /** Telegram 频道：经主进程抓取 t.me/s 公开预览 HTML。非桌面环境返回 null。 */
-export const fetchTelegramChannelViaDesktop = async (channel: string, before?: string): Promise<string | null> => {
+export const fetchTelegramChannelViaDesktop = async (
+  channel: string,
+  before?: string,
+): Promise<string | null> => {
   if (!window.electronAPI?.telegramFetchChannel) return null;
   const result = await window.electronAPI.telegramFetchChannel(channel, before);
   if (!result.success || typeof result.html !== 'string') {
@@ -422,7 +432,10 @@ export const desktopBridge = {
     }
   },
 
-  async readLocaleBundle(language: string, tier: LocaleBundleTier): Promise<LocaleBundleReadResult> {
+  async readLocaleBundle(
+    language: string,
+    tier: LocaleBundleTier,
+  ): Promise<LocaleBundleReadResult> {
     if (!window.electronAPI?.desktop?.readLocaleBundle) {
       return { success: false, error: 'Not running in Electron' };
     }

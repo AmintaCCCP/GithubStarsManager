@@ -4,7 +4,12 @@ import { useT } from '../../../i18n/useT';
 import type { AppLanguage } from '../../../i18n/languages';
 import type { RepositoryChatTaskDepth } from '../../../types/repositoryChat';
 import { Button } from '../../../components/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../../components/ui/dropdown-menu';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../../../components/ui/dropdown-menu';
 
 const DEPTHS: Array<{ value: RepositoryChatTaskDepth; key: string }> = [
   { value: 'quick', key: 'depth-quick' },
@@ -52,14 +57,25 @@ export const Composer: React.FC<{
     textarea.style.height = `${Math.min(192, Math.max(48, textarea.scrollHeight))}px`;
   }, [value]);
 
-  const depth = DEPTHS.find((item) => item.value === taskDepth)
-    ?? (taskDepth === 'unlimited' ? { value: taskDepth, key: 'depth-unlimited' } : DEPTHS[1]!);
+  const depth =
+    DEPTHS.find((item) => item.value === taskDepth) ??
+    (taskDepth === 'unlimited' ? { value: taskDepth, key: 'depth-unlimited' } : DEPTHS[1]!);
   return (
-    <div data-slot="composer" className="sticky bottom-0 mx-auto w-full max-w-3xl bg-linear-to-t from-card via-card pb-3 pt-4">
+    <div
+      data-slot="composer"
+      className="sticky bottom-0 mx-auto w-full max-w-3xl bg-linear-to-t from-card via-card pb-3 pt-4"
+    >
       {editing ? (
         <div className="mb-2 flex items-center justify-between rounded-xl bg-muted/60 px-3 py-1.5 text-xs text-muted-foreground">
           <span>{t('repositoryChatSheet.editing-question')}</span>
-          <Button type="button" variant="ghost" size="icon" className="h-6 w-6" onClick={onCancelEdit} aria-label={t('repositoryChatSheet.cancel-edit')}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-6 w-6"
+            onClick={onCancelEdit}
+            aria-label={t('repositoryChatSheet.cancel-edit')}
+          >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </Button>
         </div>
@@ -68,7 +84,9 @@ export const Composer: React.FC<{
         data-slot="composer-shell"
         className="rounded-[24px] border border-border bg-background/90 p-2 shadow-[0_8px_30px_rgb(0_0_0/0.08)] backdrop-blur transition-[border-color,box-shadow] focus-within:border-foreground/20 focus-within:ring-2 focus-within:ring-foreground/10"
       >
-        <label className="sr-only" htmlFor="repository-chat-draft">{t('repositoryChatSheet.question')}</label>
+        <label className="sr-only" htmlFor="repository-chat-draft">
+          {t('repositoryChatSheet.question')}
+        </label>
         <textarea
           ref={textareaRef}
           id="repository-chat-draft"
@@ -94,18 +112,18 @@ export const Composer: React.FC<{
             }
             // Safari can dispatch compositionend before the Enter keydown that
             // confirms an IME candidate. Suppress that immediate Enter too.
-            const justEndedComposition = compositionEndedAtRef.current > 0
-              && Date.now() - compositionEndedAtRef.current < 50;
+            const justEndedComposition =
+              compositionEndedAtRef.current > 0 && Date.now() - compositionEndedAtRef.current < 50;
             if (event.key === 'Enter' && !event.shiftKey) {
               event.preventDefault();
               if (
-                !event.nativeEvent.isComposing
-                && !isComposingRef.current
-                && event.keyCode !== 229
-                && !justEndedComposition
-                && canChat
-                && value.trim()
-                && !isSending
+                !event.nativeEvent.isComposing &&
+                !isComposingRef.current &&
+                event.keyCode !== 229 &&
+                !justEndedComposition &&
+                canChat &&
+                value.trim() &&
+                !isSending
               ) {
                 onSend();
               }
@@ -119,7 +137,13 @@ export const Composer: React.FC<{
         <div className="flex items-center gap-2 px-1 pb-0.5">
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
-              <Button type="button" variant="ghost" size="sm" className="h-8 rounded-full px-2.5 text-xs text-muted-foreground" disabled={isSending}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-8 rounded-full px-2.5 text-xs text-muted-foreground"
+                disabled={isSending}
+              >
                 <Gauge className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
                 {t(`repositoryChatSheet.${depth.key}`)}
                 <ChevronDown className="ml-1 h-3 w-3" aria-hidden="true" />
@@ -127,12 +151,20 @@ export const Composer: React.FC<{
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" side="top" className="w-64">
               {DEPTHS.map((option) => (
-                <DropdownMenuItem key={option.value} className="flex-col items-start gap-0.5 py-2" onSelect={() => onDepthChange(option.value)}>
+                <DropdownMenuItem
+                  key={option.value}
+                  className="flex-col items-start gap-0.5 py-2"
+                  onSelect={() => onDepthChange(option.value)}
+                >
                   <span className="flex w-full items-center justify-between text-sm font-medium">
                     {t(`repositoryChatSheet.${option.key}`)}
-                    {taskDepth === option.value ? <span className="text-xs text-primary">✓</span> : null}
+                    {taskDepth === option.value ? (
+                      <span className="text-xs text-primary">✓</span>
+                    ) : null}
                   </span>
-                  <span className="text-xs text-muted-foreground">{t(`repositoryChatSheet.${option.key}-desc`)}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {t(`repositoryChatSheet.${option.key}-desc`)}
+                  </span>
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>
@@ -143,11 +175,25 @@ export const Composer: React.FC<{
               : t('repositoryChatSheet.snapshot-on-send', { language })}
           </span>
           {isSending ? (
-            <Button type="button" size="icon" className="h-8 w-8 rounded-full" variant="secondary" onClick={onStop} aria-label={t('repositoryChatSheet.stop-generating')}>
+            <Button
+              type="button"
+              size="icon"
+              className="h-8 w-8 rounded-full"
+              variant="secondary"
+              onClick={onStop}
+              aria-label={t('repositoryChatSheet.stop-generating')}
+            >
               <Square className="h-3 w-3 fill-current" aria-hidden="true" />
             </Button>
           ) : (
-            <Button type="button" size="icon" className="h-8 w-8 rounded-full" onClick={onSend} disabled={!canChat || !value.trim()} aria-label={t('repositoryChatSheet.send-question')}>
+            <Button
+              type="button"
+              size="icon"
+              className="h-8 w-8 rounded-full"
+              onClick={onSend}
+              disabled={!canChat || !value.trim()}
+              aria-label={t('repositoryChatSheet.send-question')}
+            >
               <ArrowUp className="h-4 w-4" aria-hidden="true" />
             </Button>
           )}

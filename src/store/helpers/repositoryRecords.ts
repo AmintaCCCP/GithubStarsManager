@@ -1,4 +1,3 @@
-
 import type { Gist, Repository } from '../../types';
 
 export const areRepositoryRecordsEqual = (a: Repository, b: Repository): boolean => {
@@ -20,7 +19,7 @@ export const areRepositoryRecordsEqual = (a: Repository, b: Repository): boolean
 
 export const replaceRepositoryInList = (
   repositories: Repository[],
-  repo: Repository
+  repo: Repository,
 ): { repositories: Repository[]; changed: boolean; found: boolean } => {
   const index = repositories.findIndex((item) => item.id === repo.id);
   if (index === -1) {
@@ -43,7 +42,7 @@ export const areGistRecordsEqual = (a: Gist, b: Gist): boolean => {
 
 export const replaceGistInList = (
   gists: Gist[],
-  gist: Gist
+  gist: Gist,
 ): { gists: Gist[]; changed: boolean; found: boolean } => {
   const index = gists.findIndex((item) => item.id === gist.id);
   if (index === -1) {

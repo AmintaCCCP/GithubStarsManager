@@ -29,9 +29,18 @@ describe('cloudflare-worker deployment entrypoints and scripts verification', ()
   });
 
   it('root directory does not contain deployment shell/bat/ps1 scripts', () => {
-    assert.ok(!fs.existsSync(path.resolve(ROOT_DIR, 'deploy-vector.sh')), 'root must not contain deploy-vector.sh');
-    assert.ok(!fs.existsSync(path.resolve(ROOT_DIR, 'deploy-vector.bat')), 'root must not contain deploy-vector.bat');
-    assert.ok(!fs.existsSync(path.resolve(ROOT_DIR, 'deploy-vector.ps1')), 'root must not contain deploy-vector.ps1');
+    assert.ok(
+      !fs.existsSync(path.resolve(ROOT_DIR, 'deploy-vector.sh')),
+      'root must not contain deploy-vector.sh',
+    );
+    assert.ok(
+      !fs.existsSync(path.resolve(ROOT_DIR, 'deploy-vector.bat')),
+      'root must not contain deploy-vector.bat',
+    );
+    assert.ok(
+      !fs.existsSync(path.resolve(ROOT_DIR, 'deploy-vector.ps1')),
+      'root must not contain deploy-vector.ps1',
+    );
   });
 
   it('cloudflare-worker/deploy.sh exists and is executable', () => {
@@ -39,7 +48,10 @@ describe('cloudflare-worker deployment entrypoints and scripts verification', ()
     assert.ok(fs.existsSync(file), 'cloudflare-worker/deploy.sh must exist');
     const stats = fs.statSync(file);
     if (process.platform !== 'win32') {
-      assert.ok((stats.mode & 0o111) !== 0, 'cloudflare-worker/deploy.sh must have executable permission');
+      assert.ok(
+        (stats.mode & 0o111) !== 0,
+        'cloudflare-worker/deploy.sh must have executable permission',
+      );
     }
   });
 
@@ -72,8 +84,14 @@ describe('cloudflare-worker deployment entrypoints and scripts verification', ()
 
   it('.gitignore ignores cloudflare-worker/.deploy-config.json and temp files', () => {
     const gitignore = fs.readFileSync(path.resolve(ROOT_DIR, '.gitignore'), 'utf-8');
-    assert.ok(gitignore.includes('cloudflare-worker/.deploy-config.json'), 'must ignore .deploy-config.json');
-    assert.ok(gitignore.includes('cloudflare-worker/.deploy-config.json.*.tmp'), 'must ignore temp config files');
+    assert.ok(
+      gitignore.includes('cloudflare-worker/.deploy-config.json'),
+      'must ignore .deploy-config.json',
+    );
+    assert.ok(
+      gitignore.includes('cloudflare-worker/.deploy-config.json.*.tmp'),
+      'must ignore temp config files',
+    );
   });
 
   it('cloudflare-worker/deploy.mjs handles --status error gracefully with i18n when not configured', () => {
@@ -87,7 +105,9 @@ describe('cloudflare-worker deployment entrypoints and scripts verification', ()
       env: isolatedEnv,
     });
     assert.ok(res.status !== 0);
-    assert.ok(res.stderr.includes('No local config found') || res.stdout.includes('No local config found'));
+    assert.ok(
+      res.stderr.includes('No local config found') || res.stdout.includes('No local config found'),
+    );
 
     const resZh = spawnSync('node', [file, '--status', '--lang=zh'], {
       encoding: 'utf-8',

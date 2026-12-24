@@ -29,17 +29,11 @@ describe('DiscoveryChannelMenu (Unified Manage Sources)', () => {
 
   it('keeps the last visible channel enabled', async () => {
     const user = userEvent.setup();
-    const channels = defaultDiscoveryChannels.map(channel => ({
+    const channels = defaultDiscoveryChannels.map((channel) => ({
       ...channel,
       enabled: channel.id === 'trending',
     }));
-    render(
-      <DiscoveryChannelMenu
-        channels={channels}
-        language="zh"
-        onToggleChannel={vi.fn()}
-      />,
-    );
+    render(<DiscoveryChannelMenu channels={channels} language="zh" onToggleChannel={vi.fn()} />);
 
     await user.click(screen.getByRole('button', { name: '管理来源' }));
     expect(screen.getByRole('checkbox', { name: '趋势' })).toBeDisabled();
@@ -49,36 +43,68 @@ describe('DiscoveryChannelMenu (Unified Manage Sources)', () => {
     const storeMock = vi.mocked(useAppStore);
     const originalImplementation = storeMock.getMockImplementation();
     const addChannel = vi.fn().mockReturnValue('external:example');
-    storeMock.mockImplementation((selector) => selector({
-      language: 'zh',
-      discoveryChannels: defaultDiscoveryChannels,
-      addExternalDiscoveryChannel: addChannel,
-      removeExternalDiscoveryChannel: vi.fn(),
-    } as never));
-    vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => {
-      if (url.endsWith('.xml')) {
-        return Promise.resolve(new Response(
-          '<rss><channel><item><link>https://github.com/owner/rss-repo</link></item></channel></rss>',
-          { status: 200 },
-        ));
-      }
-      return Promise.resolve(new Response(JSON.stringify({
-        repositories: ['https://github.com/owner/repo'],
-      }), { status: 200 }));
-    }));
+    storeMock.mockImplementation((selector) =>
+      selector({
+        language: 'zh',
+        discoveryChannels: defaultDiscoveryChannels,
+        addExternalDiscoveryChannel: addChannel,
+        removeExternalDiscoveryChannel: vi.fn(),
+      } as never),
+    );
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string) => {
+        if (url.endsWith('.xml')) {
+          return Promise.resolve(
+            new Response(
+              '<rss><channel><item><link>https://github.com/owner/rss-repo</link></item></channel></rss>',
+              { status: 200 },
+            ),
+          );
+        }
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              repositories: ['https://github.com/owner/repo'],
+            }),
+            { status: 200 },
+          ),
+        );
+      }),
+    );
     const user = userEvent.setup();
     try {
-      render(<DiscoveryChannelMenu channels={defaultDiscoveryChannels} language="zh" onToggleChannel={vi.fn()} />);
+      render(
+        <DiscoveryChannelMenu
+          channels={defaultDiscoveryChannels}
+          language="zh"
+          onToggleChannel={vi.fn()}
+        />,
+      );
       await user.click(screen.getByRole('button', { name: '管理来源' }));
       await user.type(screen.getByRole('textbox', { name: '频道名称' }), '我的来源');
-      await user.type(screen.getByRole('textbox', { name: 'HTTPS 地址' }), 'https://example.com/feed.json');
+      await user.type(
+        screen.getByRole('textbox', { name: 'HTTPS 地址' }),
+        'https://example.com/feed.json',
+      );
       await user.click(screen.getByRole('button', { name: '添加频道' }));
-      await waitFor(() => expect(addChannel).toHaveBeenCalledWith('我的来源', 'https://example.com/feed.json', 'json'));
+      await waitFor(() =>
+        expect(addChannel).toHaveBeenCalledWith(
+          '我的来源',
+          'https://example.com/feed.json',
+          'json',
+        ),
+      );
 
       await user.type(screen.getByRole('textbox', { name: '频道名称' }), 'RSS 订阅');
-      await user.type(screen.getByRole('textbox', { name: 'HTTPS 地址' }), 'https://example.com/feed.xml');
+      await user.type(
+        screen.getByRole('textbox', { name: 'HTTPS 地址' }),
+        'https://example.com/feed.xml',
+      );
       await user.click(screen.getByRole('button', { name: '添加频道' }));
-      await waitFor(() => expect(addChannel).toHaveBeenCalledWith('RSS 订阅', 'https://example.com/feed.xml', 'rss'));
+      await waitFor(() =>
+        expect(addChannel).toHaveBeenCalledWith('RSS 订阅', 'https://example.com/feed.xml', 'rss'),
+      );
     } finally {
       storeMock.mockImplementation(originalImplementation!);
     }

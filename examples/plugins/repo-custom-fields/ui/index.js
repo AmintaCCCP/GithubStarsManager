@@ -28,7 +28,8 @@
       saved: '已保存',
       loadingFields: '正在读取字段…',
       retry: '重试读取',
-      pickerHint: '此入口没有携带仓库上下文（例如从「设置 → 插件 → 打开页面」进入）。搜索并选择一个已加载的仓库：',
+      pickerHint:
+        '此入口没有携带仓库上下文（例如从「设置 → 插件 → 打开页面」进入）。搜索并选择一个已加载的仓库：',
       search: '搜索',
       searching: '搜索中…',
       searchDone: '找到 {n} 个仓库，点击选择。',
@@ -39,7 +40,9 @@
       viewEmpty: '这个仓库还没有自定义字段。点击右上角的编辑图标，添加文本、说明或链接。',
       editEmpty: '还没有字段。用下方按钮添加第一项：',
       editLimit: '最多 {n} 个字段，已达上限。',
-      typeText: '文本', typeNote: '说明', typeLink: '链接',
+      typeText: '文本',
+      typeNote: '说明',
+      typeLink: '链接',
       editTitle: '编辑字段',
       saveTitle: '保存',
       cancelTitle: '放弃修改（Esc）',
@@ -56,8 +59,11 @@
       errorLinkInvalid: '链接需为 http(s) 地址',
       errorValueTooLong: '内容过长（上限 {n} 字符）',
       errorDocTooLarge: '字段总量超过 {n} KiB 的本地存储上限，请精简内容',
-      addText: '单行文本', addNote: '多行文本', addLink: '链接',
-      moveUp: '上移（Alt+↑）', moveDown: '下移（Alt+↓）',
+      addText: '单行文本',
+      addNote: '多行文本',
+      addLink: '链接',
+      moveUp: '上移（Alt+↑）',
+      moveDown: '下移（Alt+↓）',
       openLinkTitle: '在浏览器中打开',
       copyTitle: '复制内容',
       copied: '已复制',
@@ -71,7 +77,8 @@
       saved: 'Saved',
       loadingFields: 'Loading fields…',
       retry: 'Retry',
-      pickerHint: 'This entry carries no repository context (for example opened from Settings → Plugins → Open page). Search and pick a loaded repository:',
+      pickerHint:
+        'This entry carries no repository context (for example opened from Settings → Plugins → Open page). Search and pick a loaded repository:',
       search: 'Search',
       searching: 'Searching…',
       searchDone: '{n} repositories found. Click to pick one.',
@@ -79,10 +86,13 @@
       searchFailed: 'Search failed: {message}',
       subtitleFields: '{n} fields · stored locally',
       subtitleEmpty: 'No custom fields yet · stored locally',
-      viewEmpty: 'This repository has no custom fields yet. Click the edit icon in the top right to add text, notes or links.',
+      viewEmpty:
+        'This repository has no custom fields yet. Click the edit icon in the top right to add text, notes or links.',
       editEmpty: 'No fields yet. Use the buttons below to add the first one:',
       editLimit: 'At most {n} fields; the limit is reached.',
-      typeText: 'Text', typeNote: 'Note', typeLink: 'Link',
+      typeText: 'Text',
+      typeNote: 'Note',
+      typeLink: 'Link',
       editTitle: 'Edit fields',
       saveTitle: 'Save',
       cancelTitle: 'Discard changes (Esc)',
@@ -99,8 +109,11 @@
       errorLinkInvalid: 'Link must be an http(s) URL',
       errorValueTooLong: 'Content is too long (max {n} characters)',
       errorDocTooLarge: 'Fields exceed the {n} KiB local storage budget; trim the content',
-      addText: 'Single-line text', addNote: 'Multi-line text', addLink: 'Link',
-      moveUp: 'Move up (Alt+↑)', moveDown: 'Move down (Alt+↓)',
+      addText: 'Single-line text',
+      addNote: 'Multi-line text',
+      addLink: 'Link',
+      moveUp: 'Move up (Alt+↑)',
+      moveDown: 'Move down (Alt+↓)',
       openLinkTitle: 'Open in browser',
       copyTitle: 'Copy content',
       copied: 'Copied',
@@ -108,9 +121,10 @@
     },
   };
 
-  const fmt = (template, params) => String(template).replace(/\{(\w+)\}/g, (m, key) => (
-    Object.prototype.hasOwnProperty.call(params || {}, key) ? String(params[key]) : m
-  ));
+  const fmt = (template, params) =>
+    String(template).replace(/\{(\w+)\}/g, (m, key) =>
+      Object.prototype.hasOwnProperty.call(params || {}, key) ? String(params[key]) : m,
+    );
 
   /* ── 桥 ───────────────────────────────────────────────────────────── */
 
@@ -127,10 +141,19 @@
     const requestId = String(++nextRequestId);
     return new Promise((resolve, reject) => {
       pending.set(requestId, { resolve, reject });
-      window.parent.postMessage({
-        type: 'plugin-page:request', pluginId: PLUGIN_ID, pageId: PAGE_ID,
-        requestId, token, method, args, origin: window.location.origin,
-      }, '*');
+      window.parent.postMessage(
+        {
+          type: 'plugin-page:request',
+          pluginId: PLUGIN_ID,
+          pageId: PAGE_ID,
+          requestId,
+          token,
+          method,
+          args,
+          origin: window.location.origin,
+        },
+        '*',
+      );
     });
   }
 
@@ -153,7 +176,9 @@
     saving: false,
   };
 
-  function str() { return state.language === 'zh' ? STR.zh : STR.en; }
+  function str() {
+    return state.language === 'zh' ? STR.zh : STR.en;
+  }
 
   /** 更新底部状态栏文案与错误态。
    * @param {string} message 可空，空串表示清空
@@ -169,14 +194,19 @@
   const ICONS = {
     edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>',
     save: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
-    cancel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+    cancel:
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>',
     drag: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>',
-    remove: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>',
+    remove:
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>',
     plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
-    external: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>',
-    retry: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>',
+    external:
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>',
+    retry:
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>',
     copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
-    copied: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
+    copied:
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
   };
 
   /* ── 初始化 ───────────────────────────────────────────────────────── */
@@ -185,7 +215,11 @@
    *  仅中文（zh*）与英文两套文案，其余语言回落到英文。
    * @param {unknown} language */
   function applyLanguage(language) {
-    state.language = String(language || 'en').toLowerCase().startsWith('zh') ? 'zh' : 'en';
+    state.language = String(language || 'en')
+      .toLowerCase()
+      .startsWith('zh')
+      ? 'zh'
+      : 'en';
     document.documentElement.lang = state.language === 'zh' ? 'zh' : 'en';
   }
 
@@ -198,13 +232,18 @@
     applyAddButtonLabels();
     document.body.dataset.theme = context.theme === 'light' ? 'light' : 'dark';
     const repository = context.repository;
-    const nextRepository = repository && typeof repository.full_name === 'string' && Number.isSafeInteger(repository.id)
-      ? repository
-      : null;
+    const nextRepository =
+      repository && typeof repository.full_name === 'string' && Number.isSafeInteger(repository.id)
+        ? repository
+        : null;
     // 宿主会在 README 异步到位后用同一 token 补发 init：编辑途中收到的同仓库
     // re-init 不重置页面，避免丢弃用户正在编辑的草稿。
-    if (state.mode === 'edit' && nextRepository && state.repository &&
-      nextRepository.id === state.repository.id) {
+    if (
+      state.mode === 'edit' &&
+      nextRepository &&
+      state.repository &&
+      nextRepository.id === state.repository.id
+    ) {
       return;
     }
     // 换仓库时立即清掉上一仓库的字段文档，避免旧数据在读取完成前闪现。
@@ -257,9 +296,8 @@
   /** 渲染副标题：字段数量提示。 */
   function renderSubtitle() {
     const count = state.doc.fields.length;
-    $('repo-subtitle').textContent = count > 0
-      ? fmt(str().subtitleFields, { n: count })
-      : str().subtitleEmpty;
+    $('repo-subtitle').textContent =
+      count > 0 ? fmt(str().subtitleFields, { n: count }) : str().subtitleEmpty;
   }
 
   /** 读取当前仓库的字段文档。失败时置 failed 并保留错误提示，
@@ -307,9 +345,11 @@
     $('btn-save').disabled = state.saving;
     $('btn-cancel').disabled = state.saving;
     if (state.mode === 'edit') {
-      $('edit').querySelectorAll('input, textarea, button').forEach((node) => {
-        node.disabled = state.saving;
-      });
+      $('edit')
+        .querySelectorAll('input, textarea, button')
+        .forEach((node) => {
+          node.disabled = state.saving;
+        });
     }
   }
 
@@ -347,9 +387,14 @@
       label.className = 'label';
       const badge = document.createElement('span');
       badge.className = 'type-badge';
-      badge.textContent = field.type === 'note'
-        ? (field.format === 'code' ? str().formatCode : str().formatMarkdown)
-        : field.type === 'link' ? str().typeLink : str().typeText;
+      badge.textContent =
+        field.type === 'note'
+          ? field.format === 'code'
+            ? str().formatCode
+            : str().formatMarkdown
+          : field.type === 'link'
+            ? str().typeLink
+            : str().typeText;
       if (field.name && field.type !== 'link') {
         const name = document.createElement('span');
         name.textContent = field.name;
@@ -378,9 +423,10 @@
         }
       } else if (field.type === 'note') {
         value.classList.add('md-body');
-        value.innerHTML = field.format === 'code'
-          ? `<pre class="md-code"><code>${M.highlightCode(field.value)}</code></pre>`
-          : M.renderMarkdown(field.value);
+        value.innerHTML =
+          field.format === 'code'
+            ? `<pre class="md-code"><code>${M.highlightCode(field.value)}</code></pre>`
+            : M.renderMarkdown(field.value);
       } else {
         value.textContent = field.value;
       }
@@ -395,7 +441,12 @@
    * @param {'text'|'note'|'link'} type
    * @returns {object} */
   function newDraft(type) {
-    const draft = { id: `f_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`, type, name: '', value: '' };
+    const draft = {
+      id: `f_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
+      type,
+      name: '',
+      value: '',
+    };
     if (type === 'note') draft.format = 'markdown';
     return draft;
   }
@@ -420,7 +471,9 @@
     $('edit-limit').hidden = state.drafts.length < M.MAX_FIELDS;
     $('edit-limit').textContent = fmt(str().editLimit, { n: M.MAX_FIELDS });
     const addButtons = document.querySelectorAll('.add-btn');
-    addButtons.forEach((button) => { button.disabled = state.drafts.length >= M.MAX_FIELDS; });
+    addButtons.forEach((button) => {
+      button.disabled = state.drafts.length >= M.MAX_FIELDS;
+    });
     // 空列表时也要显示添加按钮：空态提示指向它。
     $('add-row').hidden = false;
 
@@ -464,10 +517,13 @@
       nameInput.type = 'text';
       nameInput.className = 'name-input';
       nameInput.maxLength = M.MAX_NAME_CHARS;
-      nameInput.placeholder = draft.type === 'link' ? str().namePlaceholderLink : str().namePlaceholder;
+      nameInput.placeholder =
+        draft.type === 'link' ? str().namePlaceholderLink : str().namePlaceholder;
       nameInput.value = draft.name;
       nameInput.dataset.role = 'name';
-      nameInput.addEventListener('input', () => { draft.name = nameInput.value; });
+      nameInput.addEventListener('input', () => {
+        draft.name = nameInput.value;
+      });
       headRow.append(nameInput);
       if (draft.type === 'note') headRow.append(buildFormatSwitch(draft));
       body.append(headRow);
@@ -509,7 +565,10 @@
     button.type = 'button';
     button.className = 'copy-btn';
     button.title = str().copyTitle;
-    button.setAttribute('aria-label', `${str().copyTitle} · ${field.name || field.value.slice(0, 40)}`);
+    button.setAttribute(
+      'aria-label',
+      `${str().copyTitle} · ${field.name || field.value.slice(0, 40)}`,
+    );
     button.innerHTML = ICONS.copy;
     button.addEventListener('click', async (event) => {
       event.stopPropagation();
@@ -523,7 +582,10 @@
           button.classList.remove('copied');
         }, 1200);
       } catch (error) {
-        setStatus(fmt(str().copyFailed, { message: error.message || error.code || 'unknown' }), true);
+        setStatus(
+          fmt(str().copyFailed, { message: error.message || error.code || 'unknown' }),
+          true,
+        );
       }
     });
     return button;
@@ -533,7 +595,10 @@
     const wrap = document.createElement('div');
     wrap.className = 'format-switch';
     wrap.setAttribute('role', 'group');
-    [['markdown', str().formatMarkdown], ['code', str().formatCode]].forEach(([value, label]) => {
+    [
+      ['markdown', str().formatMarkdown],
+      ['code', str().formatCode],
+    ].forEach(([value, label]) => {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = label;
@@ -551,17 +616,22 @@
    * @param {object} draft 当前行草稿
    * @returns {HTMLInputElement|HTMLTextAreaElement} */
   function buildValueEditor(draft) {
-    const editor = draft.type === 'note'
-      ? document.createElement('textarea')
-      : document.createElement('input');
+    const editor =
+      draft.type === 'note' ? document.createElement('textarea') : document.createElement('input');
     if (draft.type !== 'note') editor.type = draft.type === 'link' ? 'url' : 'text';
     editor.className = 'value-input';
     editor.maxLength = M.MAX_VALUE_CHARS;
-    editor.placeholder = draft.type === 'link' ? str().valuePlaceholderLink
-      : draft.type === 'note' ? str().valuePlaceholderNote : str().valuePlaceholderText;
+    editor.placeholder =
+      draft.type === 'link'
+        ? str().valuePlaceholderLink
+        : draft.type === 'note'
+          ? str().valuePlaceholderNote
+          : str().valuePlaceholderText;
     editor.value = draft.value;
     editor.dataset.role = 'value';
-    editor.addEventListener('input', () => { draft.value = editor.value; });
+    editor.addEventListener('input', () => {
+      draft.value = editor.value;
+    });
     return editor;
   }
 
@@ -593,9 +663,15 @@
     const handle = row.querySelector('.drag-handle');
     if (!handle || handle.hasAttribute('disabled')) return;
     dragBound.add(row);
-    handle.addEventListener('pointerdown', () => { row.draggable = true; });
-    handle.addEventListener('pointerup', () => { row.draggable = false; });
-    handle.addEventListener('pointerleave', () => { row.draggable = false; });
+    handle.addEventListener('pointerdown', () => {
+      row.draggable = true;
+    });
+    handle.addEventListener('pointerup', () => {
+      row.draggable = false;
+    });
+    handle.addEventListener('pointerleave', () => {
+      row.draggable = false;
+    });
     row.addEventListener('dragstart', (event) => {
       dragIndex = index;
       row.classList.add('dragging');
@@ -608,7 +684,9 @@
       row.draggable = false;
       // drop 成功后列表已重渲染，源行可能已被摘除：按存在与否清理残留样式。
       if (row.parentElement) {
-        row.parentElement.querySelectorAll('.drop-target').forEach((node) => node.classList.remove('drop-target'));
+        row.parentElement
+          .querySelectorAll('.drop-target')
+          .forEach((node) => node.classList.remove('drop-target'));
       }
     });
     row.addEventListener('dragover', (event) => {
@@ -625,7 +703,7 @@
       const from = dragIndex;
       const bounds = row.getBoundingClientRect();
       const after = event.clientY > bounds.top + bounds.height / 2;
-      const to = from < index ? (after ? index : index - 1) : (after ? index + 1 : index);
+      const to = from < index ? (after ? index : index - 1) : after ? index + 1 : index;
       dragIndex = -1;
       moveRow(from, to);
     });
@@ -663,10 +741,12 @@
    * @param {Array<{index:number, kind:string}>} problems */
   function markProblems(problems) {
     // 连续保存校验失败时先清掉上一轮的错误标记，避免消息重复或残留在别的行上。
-    $('edit-list').querySelectorAll('.edit-row.invalid').forEach((row) => {
-      row.classList.remove('invalid');
-      row.querySelectorAll('.row-error').forEach((node) => node.remove());
-    });
+    $('edit-list')
+      .querySelectorAll('.edit-row.invalid')
+      .forEach((row) => {
+        row.classList.remove('invalid');
+        row.querySelectorAll('.row-error').forEach((node) => node.remove());
+      });
     problems.forEach((problem) => {
       if (problem.index < 0) {
         // 文档总量超限没有对应行：放进状态栏。
@@ -678,9 +758,12 @@
       row.classList.add('invalid');
       const note = document.createElement('p');
       note.className = 'row-error';
-      note.textContent = problem.kind === 'name' ? str().errorNameRequired
-        : problem.kind === 'value' && state.drafts[problem.index]?.type === 'link' ? str().errorLinkInvalid
-          : fmt(str().errorValueTooLong, { n: M.MAX_VALUE_CHARS });
+      note.textContent =
+        problem.kind === 'name'
+          ? str().errorNameRequired
+          : problem.kind === 'value' && state.drafts[problem.index]?.type === 'link'
+            ? str().errorLinkInvalid
+            : fmt(str().errorValueTooLong, { n: M.MAX_VALUE_CHARS });
       row.append(note);
     });
   }
@@ -694,16 +777,24 @@
     try {
       await request('shell.openExternal', { url });
     } catch (error) {
-      setStatus(fmt(str().bridgeFailed, { message: error.message || error.code || 'unknown' }), true);
+      setStatus(
+        fmt(str().bridgeFailed, { message: error.message || error.code || 'unknown' }),
+        true,
+      );
     }
   }
 
   document.addEventListener('click', (event) => {
-    const target = event.target instanceof Element ? event.target.closest('.md-link, .link-value') : null;
+    const target =
+      event.target instanceof Element ? event.target.closest('.md-link, .link-value') : null;
     if (target && typeof target.dataset.url === 'string') void openExternal(target.dataset.url);
   });
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && event.target instanceof Element && event.target.matches('.md-link, .link-value')) {
+    if (
+      event.key === 'Enter' &&
+      event.target instanceof Element &&
+      event.target.matches('.md-link, .link-value')
+    ) {
       const url = event.target.dataset.url;
       if (typeof url === 'string') void openExternal(url);
       return;
@@ -719,7 +810,11 @@
     const query = $('picker-query').value.trim();
     const results = $('picker-results');
     const seq = ++state.searchSeq;
-    if (!query) { results.textContent = ''; setStatus(''); return; }
+    if (!query) {
+      results.textContent = '';
+      setStatus('');
+      return;
+    }
     $('picker-search').textContent = str().searching;
     try {
       const found = await request('repositories.search', { query, limit: 20 });
@@ -755,7 +850,10 @@
       }
     } catch (error) {
       if (seq !== state.searchSeq) return;
-      setStatus(fmt(str().searchFailed, { message: error.message || error.code || 'unknown' }), true);
+      setStatus(
+        fmt(str().searchFailed, { message: error.message || error.code || 'unknown' }),
+        true,
+      );
     } finally {
       if (seq === state.searchSeq) $('picker-search').textContent = str().search;
     }
@@ -798,8 +896,13 @@
   }
 
   window.addEventListener('message', (event) => {
-    if (event.source !== window.parent || !event.data ||
-      event.data.pluginId !== PLUGIN_ID || event.data.pageId !== PAGE_ID) return;
+    if (
+      event.source !== window.parent ||
+      !event.data ||
+      event.data.pluginId !== PLUGIN_ID ||
+      event.data.pageId !== PAGE_ID
+    )
+      return;
     if (event.data.type === 'plugin-page:init' && typeof event.data.token === 'string') {
       token = event.data.token;
       applyAddButtonLabels();
@@ -811,7 +914,12 @@
     if (!handler) return;
     pending.delete(event.data.requestId);
     if (event.data.success) handler.resolve(event.data.value);
-    else handler.reject(Object.assign(new Error(event.data.error?.message || str().bridgeFailed), { code: event.data.error?.code }));
+    else
+      handler.reject(
+        Object.assign(new Error(event.data.error?.message || str().bridgeFailed), {
+          code: event.data.error?.code,
+        }),
+      );
   });
 
   bindEvents();

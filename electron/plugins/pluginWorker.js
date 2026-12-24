@@ -25,20 +25,28 @@ function callHost(capability, operation, args) {
   try {
     requestBytes = Buffer.byteLength(JSON.stringify({ capability, operation, args }), 'utf8');
   } catch {
-    return Promise.reject(Object.assign(new Error('Host capability arguments must be JSON serializable'), {
-      code: 'PLUGIN_CAPABILITY_REQUEST_INVALID',
-    }));
+    return Promise.reject(
+      Object.assign(new Error('Host capability arguments must be JSON serializable'), {
+        code: 'PLUGIN_CAPABILITY_REQUEST_INVALID',
+      }),
+    );
   }
   if (requestBytes > 128 * 1024) {
-    return Promise.reject(Object.assign(new Error('Host capability request exceeds the size limit'), {
-      code: 'PLUGIN_CAPABILITY_REQUEST_TOO_LARGE',
-    }));
+    return Promise.reject(
+      Object.assign(new Error('Host capability request exceeds the size limit'), {
+        code: 'PLUGIN_CAPABILITY_REQUEST_TOO_LARGE',
+      }),
+    );
   }
   const requestId = nextHostRequestId;
   nextHostRequestId += 1;
   return new Promise((resolve, reject) => {
     pendingHostRequests.set(requestId, { resolve, reject });
-    parentPort.postMessage({ type: 'host-request', requestId, request: { capability, operation, args } });
+    parentPort.postMessage({
+      type: 'host-request',
+      requestId,
+      request: { capability, operation, args },
+    });
   });
 }
 
@@ -60,17 +68,23 @@ function createContext() {
       delete: (key) => callHost('storage', 'delete', { key }),
     });
   }
-  const canReadRepositories = workerData.permissions.includes('repositories:read')
-    || workerData.permissions.includes('privateRepositories:read');
+  const canReadRepositories =
+    workerData.permissions.includes('repositories:read') ||
+    workerData.permissions.includes('privateRepositories:read');
   if (canReadRepositories || workerData.permissions.includes('releases:read')) {
     context.github = Object.freeze({
-      ...(canReadRepositories ? {
-        searchRepositories: (query, options = {}) => callHost('github', 'searchRepositories', { query, limit: options.limit ?? 20 }),
-        getRepository: (repositoryId) => callHost('github', 'getRepository', { repositoryId }),
-      } : {}),
-      ...(workerData.permissions.includes('releases:read') ? {
-        getRelease: (releaseId) => callHost('github', 'getRelease', { releaseId }),
-      } : {}),
+      ...(canReadRepositories
+        ? {
+            searchRepositories: (query, options = {}) =>
+              callHost('github', 'searchRepositories', { query, limit: options.limit ?? 20 }),
+            getRepository: (repositoryId) => callHost('github', 'getRepository', { repositoryId }),
+          }
+        : {}),
+      ...(workerData.permissions.includes('releases:read')
+        ? {
+            getRelease: (releaseId) => callHost('github', 'getRelease', { releaseId }),
+          }
+        : {}),
     });
   }
   return Object.freeze(context);
@@ -81,9 +95,8 @@ async function handleRequest(message) {
   try {
     let result;
     if (method === 'activate') {
-      result = typeof plugin.activate === 'function'
-        ? await plugin.activate(createContext())
-        : undefined;
+      result =
+        typeof plugin.activate === 'function' ? await plugin.activate(createContext()) : undefined;
     } else if (method === 'deactivate') {
       result = typeof plugin.deactivate === 'function' ? await plugin.deactivate() : undefined;
     } else if (method === 'runAction') {
@@ -121,7 +134,12 @@ async function handleRequest(message) {
     }
     parentPort.postMessage({ type: 'response', requestId, success: true, result });
   } catch (error) {
-    parentPort.postMessage({ type: 'response', requestId, success: false, error: serializeError(error) });
+    parentPort.postMessage({
+      type: 'response',
+      requestId,
+      success: false,
+      error: serializeError(error),
+    });
   }
 }
 
@@ -143,4 +161,6 @@ parentPort.on('message', (message) => {
 
 void loadPlugin()
   .then(() => parentPort.postMessage({ type: 'ready' }))
-  .catch((error) => parentPort.postMessage({ type: 'startup-error', error: serializeError(error) }));
+  .catch((error) =>
+    parentPort.postMessage({ type: 'startup-error', error: serializeError(error) }),
+  );

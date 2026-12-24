@@ -19,7 +19,9 @@ export function usePluginAccountTag(): string | null {
     void resolvePluginAccountTag(githubToken ?? null).then((value) => {
       if (!disposed) setTag(value);
     });
-    return () => { disposed = true; };
+    return () => {
+      disposed = true;
+    };
   }, [githubToken]);
 
   return tag;

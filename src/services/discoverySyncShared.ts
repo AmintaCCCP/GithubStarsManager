@@ -47,7 +47,10 @@ export interface EnrichReposOptions extends EnrichReposViaRestOptions {
 }
 
 export interface ExclusiveSyncRunner {
-  run: (body: (signal: AbortSignal) => Promise<void>, onStatus?: DiscoverySyncStatusCallback) => Promise<void>;
+  run: (
+    body: (signal: AbortSignal) => Promise<void>,
+    onStatus?: DiscoverySyncStatusCallback,
+  ) => Promise<void>;
   abort: () => Promise<void>;
 }
 
@@ -71,7 +74,8 @@ export const markPersistenceError = (error: unknown): unknown => {
 };
 
 export const isPersistenceError = (error: unknown): boolean =>
-  error instanceof Error && (error as Error & { isPersistenceError?: boolean }).isPersistenceError === true;
+  error instanceof Error &&
+  (error as Error & { isPersistenceError?: boolean }).isPersistenceError === true;
 
 /** 分页游标未前进：不能当普通抓取失败跳过，否则 hasMore 会永远为 true。 */
 export const markStalledCursorError = (error: unknown): unknown => {
@@ -82,7 +86,8 @@ export const markStalledCursorError = (error: unknown): unknown => {
 };
 
 export const isStalledCursorError = (error: unknown): boolean =>
-  error instanceof Error && (error as Error & { isStalledCursorError?: boolean }).isStalledCursorError === true;
+  error instanceof Error &&
+  (error as Error & { isStalledCursorError?: boolean }).isStalledCursorError === true;
 
 /** 需要补全/维护详情的仓库：新触达（从未拉过）、过期快照、到期重试的不可用仓库。 */
 export function reposNeedingDetail<T extends DiscoveryStoredRepoBase>(
@@ -211,7 +216,9 @@ export function createExclusiveSyncRunner(): ExclusiveSyncRunner {
     const prev = syncInFlight;
     const prevController = syncAbortController;
     let resolveSlot: () => void = () => {};
-    const slot = new Promise<void>((resolve) => { resolveSlot = resolve; });
+    const slot = new Promise<void>((resolve) => {
+      resolveSlot = resolve;
+    });
     // 先登记：后续请求等待的是本轮 slot，不会与本轮同时进入 body
     syncAbortController = controller;
     syncInFlight = slot;
@@ -246,9 +253,9 @@ export const isTimestampWithinWindow = (
   windowMs: number = RECENT_SYNC_SKIP_MS,
   nowMs: number = Date.now(),
 ): boolean =>
-  lastSyncedAt !== null
-  && Number.isFinite(Date.parse(lastSyncedAt))
-  && nowMs - Date.parse(lastSyncedAt) < windowMs;
+  lastSyncedAt !== null &&
+  Number.isFinite(Date.parse(lastSyncedAt)) &&
+  nowMs - Date.parse(lastSyncedAt) < windowMs;
 
 /**
  * 60 秒水位需同时满足：时间在窗口内 + 关注列表签名一致。
@@ -260,8 +267,8 @@ export const isRecentlySynced = (
   windowMs: number = RECENT_SYNC_SKIP_MS,
   nowMs: number = Date.now(),
 ): boolean =>
-  meta.followsSignature === signature
-  && isTimestampWithinWindow(meta.lastSyncedAt, windowMs, nowMs);
+  meta.followsSignature === signature &&
+  isTimestampWithinWindow(meta.lastSyncedAt, windowMs, nowMs);
 
 /** 关注列表签名：规范化名称排序拼接（大小写不敏感去重后的集合身份）。 */
 export const followsSignatureOf = (items: string[]): string =>

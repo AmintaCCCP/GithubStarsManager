@@ -30,7 +30,9 @@ export const flushPendingIdbWrites = async (): Promise<void> => {
   for (let round = 0; round < 4; round++) {
     if (pendingIdbWrites.size === 0) return;
     const results = await Promise.allSettled(Array.from(pendingIdbWrites));
-    const failed = results.find((result): result is PromiseRejectedResult => result.status === 'rejected');
+    const failed = results.find(
+      (result): result is PromiseRejectedResult => result.status === 'rejected',
+    );
     if (failed) throw failed.reason;
     if (pendingIdbWrites.size === 0) return;
   }
@@ -71,7 +73,11 @@ const deleteIndexedDbByName = (dbName: string, blockedTimeoutMs = 3000): Promise
       request.onblocked = () => {
         if (!blockedTimer) {
           blockedTimer = setTimeout(() => {
-            finishReject(new Error(`INDEXEDDB_DELETE_BLOCKED: "${dbName}" is blocked by another open connection`));
+            finishReject(
+              new Error(
+                `INDEXEDDB_DELETE_BLOCKED: "${dbName}" is blocked by another open connection`,
+              ),
+            );
           }, blockedTimeoutMs);
         }
       };
@@ -93,7 +99,8 @@ export const deleteProfileIndexedDbs = async (profileId: string): Promise<void> 
   ]);
 };
 
-const canUseIndexedDB = () => typeof window !== 'undefined' && typeof window.indexedDB !== 'undefined';
+const canUseIndexedDB = () =>
+  typeof window !== 'undefined' && typeof window.indexedDB !== 'undefined';
 
 const withTimeout = async <T>(promise: Promise<T>, timeoutMs = 2000): Promise<T> => {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -136,19 +143,23 @@ const safeLocalStorageRemove = (key: string): void => {
 };
 
 /** 仅对「打开数据库」设超时；事务本身由 oncomplete/onabort/onerror 保证收敛。 */
-const openDb = (): Promise<IDBDatabase> => withTimeout(new Promise<IDBDatabase>((resolve, reject) => {
-  const request = window.indexedDB.open(DB_NAME, DB_VERSION);
+const openDb = (): Promise<IDBDatabase> =>
+  withTimeout(
+    new Promise<IDBDatabase>((resolve, reject) => {
+      const request = window.indexedDB.open(DB_NAME, DB_VERSION);
 
-  request.onupgradeneeded = () => {
-    const db = request.result;
-    if (!db.objectStoreNames.contains(STORE_NAME)) {
-      db.createObjectStore(STORE_NAME);
-    }
-  };
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains(STORE_NAME)) {
+          db.createObjectStore(STORE_NAME);
+        }
+      };
 
-  request.onsuccess = () => resolve(request.result);
-  request.onerror = () => reject(request.error);
-}), 2000);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    }),
+    2000,
+  );
 
 const idbGet = async (key: string): Promise<string | null> => {
   const db = await openDb();
@@ -171,26 +182,29 @@ const idbGet = async (key: string): Promise<string | null> => {
   });
 };
 
-const idbSet = (key: string, value: string): Promise<void> => trackIdbWrite((async () => {
-  const db = await openDb();
-  return new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readwrite');
-    tx.objectStore(STORE_NAME).put(value, key);
+const idbSet = (key: string, value: string): Promise<void> =>
+  trackIdbWrite(
+    (async () => {
+      const db = await openDb();
+      return new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).put(value, key);
 
-    tx.oncomplete = () => {
-      db.close();
-      resolve();
-    };
-    tx.onabort = () => {
-      db.close();
-      reject(tx.error ?? new Error('[storage] IndexedDB write transaction aborted'));
-    };
-    tx.onerror = () => {
-      db.close();
-      reject(tx.error);
-    };
-  });
-})());
+        tx.oncomplete = () => {
+          db.close();
+          resolve();
+        };
+        tx.onabort = () => {
+          db.close();
+          reject(tx.error ?? new Error('[storage] IndexedDB write transaction aborted'));
+        };
+        tx.onerror = () => {
+          db.close();
+          reject(tx.error);
+        };
+      });
+    })(),
+  );
 
 const idbDelete = async (key: string): Promise<void> => {
   const db = await openDb();
@@ -214,29 +228,32 @@ const idbDelete = async (key: string): Promise<void> => {
 };
 
 /** 单事务批量写入：所有键要么一起提交，要么一起回滚（分片持久化的原子提交点）。 */
-const idbSetMany = (entries: ReadonlyArray<readonly [string, string]>): Promise<void> => trackIdbWrite((async () => {
-  const db = await openDb();
-  return new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readwrite');
-    const store = tx.objectStore(STORE_NAME);
-    for (const [key, value] of entries) {
-      store.put(value, key);
-    }
+const idbSetMany = (entries: ReadonlyArray<readonly [string, string]>): Promise<void> =>
+  trackIdbWrite(
+    (async () => {
+      const db = await openDb();
+      return new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        const store = tx.objectStore(STORE_NAME);
+        for (const [key, value] of entries) {
+          store.put(value, key);
+        }
 
-    tx.oncomplete = () => {
-      db.close();
-      resolve();
-    };
-    tx.onabort = () => {
-      db.close();
-      reject(tx.error ?? new Error('[storage] IndexedDB batch transaction aborted'));
-    };
-    tx.onerror = () => {
-      db.close();
-      reject(tx.error);
-    };
-  });
-})());
+        tx.oncomplete = () => {
+          db.close();
+          resolve();
+        };
+        tx.onabort = () => {
+          db.close();
+          reject(tx.error ?? new Error('[storage] IndexedDB batch transaction aborted'));
+        };
+        tx.onerror = () => {
+          db.close();
+          reject(tx.error);
+        };
+      });
+    })(),
+  );
 
 /** 单连接 + 单 readonly 事务批量读取，避免水合阶段并发打开多个连接。 */
 const idbGetMany = async (keys: ReadonlyArray<string>): Promise<Array<string | null>> => {
@@ -387,9 +404,10 @@ export const writeEntriesToFallbackStorage = async (
     const unrestorable: string[] = [];
     for (let i = written.length - 1; i >= 0; i--) {
       const [key, previous] = written[i];
-      const restored = previous === null
-        ? (safeLocalStorageRemove(key), true)
-        : safeLocalStorageSet(key, previous);
+      const restored =
+        previous === null
+          ? (safeLocalStorageRemove(key), true)
+          : safeLocalStorageSet(key, previous);
       if (!restored) {
         unrestorable.push(key);
       }
@@ -408,7 +426,11 @@ export const writeEntriesToFallbackStorage = async (
       try {
         await idbDelete(key);
       } catch (error) {
-        console.warn('[storage] failed to invalidate stale IndexedDB key after fallback:', key, error);
+        console.warn(
+          '[storage] failed to invalidate stale IndexedDB key after fallback:',
+          key,
+          error,
+        );
       }
     }
   }

@@ -113,9 +113,7 @@
         { "id": "2012", "score": 0.87 },
         { "id": "2010", "score": 0.7 }
       ],
-      "profileMatches": [
-        { "id": "2010", "score": 0.92 }
-      ],
+      "profileMatches": [{ "id": "2010", "score": 0.92 }],
       "llmResponse": "{\"grades\":[{\"id\":2010,\"grade\":2},{\"id\":2011,\"grade\":0},{\"id\":2012,\"grade\":0}]}",
       "expectedTopIds": ["2010"]
     },
@@ -171,9 +169,7 @@
         { "id": "2022", "score": 0.85 },
         { "id": "2020", "score": 0.74 }
       ],
-      "profileMatches": [
-        { "id": "2020", "score": 0.91 }
-      ],
+      "profileMatches": [{ "id": "2020", "score": 0.91 }],
       "llmResponse": "{\"grades\":[{\"id\":2020,\"grade\":2},{\"id\":2021,\"grade\":0},{\"id\":2022,\"grade\":0}]}",
       "expectedTopIds": ["2020"]
     },
@@ -231,9 +227,7 @@
         { "id": "2032", "score": 0.84 },
         { "id": "2030", "score": 0.77 }
       ],
-      "profileMatches": [
-        { "id": "2030", "score": 0.93 }
-      ],
+      "profileMatches": [{ "id": "2030", "score": 0.93 }],
       "llmResponse": "{\"grades\":[{\"id\":2030,\"grade\":2},{\"id\":2031,\"grade\":1},{\"id\":2032,\"grade\":1}]}",
       "expectedTopIds": ["2030", "2031", "2032"]
     },

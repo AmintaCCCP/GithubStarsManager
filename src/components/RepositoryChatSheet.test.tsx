@@ -5,15 +5,22 @@ import { KeepAliveViewActiveContext } from '../hooks/useKeepAliveViewActive';
 import { NAVIGATE_SETTINGS_TAB_EVENT, PENDING_SETTINGS_TAB_KEY } from '../hooks/useWebHashRouting';
 import { DialogProvider } from '../hooks/useDialog';
 import { useAppStore } from '../store/useAppStore';
-import { useRepositoryChat, type RepositoryChatErrorKind } from '../features/repository-chat/hooks/useRepositoryChat';
+import {
+  useRepositoryChat,
+  type RepositoryChatErrorKind,
+} from '../features/repository-chat/hooks/useRepositoryChat';
 import { useRepositoryChatSessions } from '../features/repository-chat/hooks/useRepositoryChatSessions';
 import { noVerifiedSummaryResponse } from '../services/repositoryChatService';
 import type { Repository } from '../types';
 import type { RepositoryChatMessage, RepositoryChatSession } from '../types/repositoryChat';
 
 vi.mock('../store/useAppStore', () => ({ useAppStore: vi.fn() }));
-vi.mock('../features/repository-chat/hooks/useRepositoryChat', () => ({ useRepositoryChat: vi.fn() }));
-vi.mock('../features/repository-chat/hooks/useRepositoryChatSessions', () => ({ useRepositoryChatSessions: vi.fn() }));
+vi.mock('../features/repository-chat/hooks/useRepositoryChat', () => ({
+  useRepositoryChat: vi.fn(),
+}));
+vi.mock('../features/repository-chat/hooks/useRepositoryChatSessions', () => ({
+  useRepositoryChatSessions: vi.fn(),
+}));
 
 const repository = {
   id: 1,
@@ -99,11 +106,12 @@ const mockHooks = () => {
   });
 };
 
-const renderSheet = () => render(
-  <DialogProvider>
-    <RepositoryChatSheet isOpen onClose={vi.fn()} repository={repository} />
-  </DialogProvider>,
-);
+const renderSheet = () =>
+  render(
+    <DialogProvider>
+      <RepositoryChatSheet isOpen onClose={vi.fn()} repository={repository} />
+    </DialogProvider>,
+  );
 
 let currentView: 'repositories' | 'settings' = 'repositories';
 
@@ -121,21 +129,24 @@ describe('RepositoryChatSheet', () => {
     stop.mockReset();
     loadEvidence.mockReset();
     setCurrentViewMock.mockReset();
-    vi.mocked(useAppStore).mockImplementation(((selector: (state: {
-      language: 'zh';
-      currentView: 'repositories' | 'settings';
-      setCurrentView: () => void;
-      setSettingsReturnView: () => void;
-      repositoryChatSettings: { layout: 'sheet'; taskDepth: 'default' };
-      setRepositoryChatSettings: () => void;
-    }) => unknown) => selector({
-      language: 'zh',
-      currentView,
-      setCurrentView: setCurrentViewMock,
-      setSettingsReturnView: vi.fn(),
-      repositoryChatSettings: { layout: 'sheet', taskDepth: 'default' },
-      setRepositoryChatSettings: vi.fn(),
-    })) as typeof useAppStore);
+    vi.mocked(useAppStore).mockImplementation(((
+      selector: (state: {
+        language: 'zh';
+        currentView: 'repositories' | 'settings';
+        setCurrentView: () => void;
+        setSettingsReturnView: () => void;
+        repositoryChatSettings: { layout: 'sheet'; taskDepth: 'default' };
+        setRepositoryChatSettings: () => void;
+      }) => unknown,
+    ) =>
+      selector({
+        language: 'zh',
+        currentView,
+        setCurrentView: setCurrentViewMock,
+        setSettingsReturnView: vi.fn(),
+        repositoryChatSettings: { layout: 'sheet', taskDepth: 'default' },
+        setRepositoryChatSettings: vi.fn(),
+      })) as typeof useAppStore);
   });
 
   it('clears an edited question when switching sessions', async () => {
@@ -244,10 +255,12 @@ describe('RepositoryChatSheet', () => {
   });
 
   it('keeps copy when a valid answer mentions the fallback wording', () => {
-    messages = [{
-      ...answerMessage,
-      content: `The fallback wording is: ${noVerifiedSummaryResponse('zh')}`,
-    }];
+    messages = [
+      {
+        ...answerMessage,
+        content: `The fallback wording is: ${noVerifiedSummaryResponse('zh')}`,
+      },
+    ];
     mockHooks();
     renderSheet();
 
@@ -294,7 +307,12 @@ describe('RepositoryChatSheet', () => {
   it('allows copying non-empty aborted replies and hides copy for empty aborted replies', async () => {
     messages = [
       userMessage,
-      { ...answerMessage, id: 'aborted-partial', status: 'aborted', content: 'Partial answer content' },
+      {
+        ...answerMessage,
+        id: 'aborted-partial',
+        status: 'aborted',
+        content: 'Partial answer content',
+      },
     ];
     loadEvidence.mockResolvedValue({});
     const writeText = vi.fn().mockResolvedValue(undefined);

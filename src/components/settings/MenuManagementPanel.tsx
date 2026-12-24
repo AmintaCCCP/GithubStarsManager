@@ -31,10 +31,13 @@ interface MenuManagementPanelProps {
   t: TranslateFn;
 }
 
-const MENU_META: Record<HeaderMenuId, {
-  icon: React.ComponentType<{ className?: string }>;
-  canHide: boolean;
-}> = {
+const MENU_META: Record<
+  HeaderMenuId,
+  {
+    icon: React.ComponentType<{ className?: string }>;
+    canHide: boolean;
+  }
+> = {
   repositories: { icon: FolderGit2, canHide: false },
   gists: { icon: FileCode2, canHide: true },
   releases: { icon: Calendar, canHide: true },
@@ -44,10 +47,12 @@ const MENU_META: Record<HeaderMenuId, {
 };
 
 export const MenuManagementPanel: React.FC<MenuManagementPanelProps> = ({ t }) => {
-  const { headerMenuConfig, setHeaderMenuConfig } = useAppStore(useShallow((state) => ({
-    headerMenuConfig: state.headerMenuConfig,
-    setHeaderMenuConfig: state.setHeaderMenuConfig,
-  })));
+  const { headerMenuConfig, setHeaderMenuConfig } = useAppStore(
+    useShallow((state) => ({
+      headerMenuConfig: state.headerMenuConfig,
+      setHeaderMenuConfig: state.setHeaderMenuConfig,
+    })),
+  );
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const dragNodeRef = useRef<HTMLDivElement | null>(null);
@@ -57,23 +62,29 @@ export const MenuManagementPanel: React.FC<MenuManagementPanelProps> = ({ t }) =
     [headerMenuConfig],
   );
 
-  const handleToggle = useCallback((id: HeaderMenuId) => {
-    const meta = MENU_META[id];
-    if (!meta.canHide) return;
-    const newConfig = headerMenuConfig.map((item) =>
-      item.id === id ? { ...item, visible: !item.visible } : item,
-    );
-    setHeaderMenuConfig(newConfig);
-  }, [headerMenuConfig, setHeaderMenuConfig]);
+  const handleToggle = useCallback(
+    (id: HeaderMenuId) => {
+      const meta = MENU_META[id];
+      if (!meta.canHide) return;
+      const newConfig = headerMenuConfig.map((item) =>
+        item.id === id ? { ...item, visible: !item.visible } : item,
+      );
+      setHeaderMenuConfig(newConfig);
+    },
+    [headerMenuConfig, setHeaderMenuConfig],
+  );
 
-  const reorder = useCallback((fromIndex: number, toIndex: number) => {
-    if (fromIndex === toIndex) return;
-    const reordered = [...sortedConfig];
-    const [moved] = reordered.splice(fromIndex, 1);
-    reordered.splice(toIndex, 0, moved);
-    const newConfig = reordered.map((item, idx) => ({ ...item, order: idx }));
-    setHeaderMenuConfig(newConfig);
-  }, [sortedConfig, setHeaderMenuConfig]);
+  const reorder = useCallback(
+    (fromIndex: number, toIndex: number) => {
+      if (fromIndex === toIndex) return;
+      const reordered = [...sortedConfig];
+      const [moved] = reordered.splice(fromIndex, 1);
+      reordered.splice(toIndex, 0, moved);
+      const newConfig = reordered.map((item, idx) => ({ ...item, order: idx }));
+      setHeaderMenuConfig(newConfig);
+    },
+    [sortedConfig, setHeaderMenuConfig],
+  );
 
   const handleMoveUp = (index: number) => {
     if (index > 0) reorder(index, index - 1);
@@ -96,15 +107,18 @@ export const MenuManagementPanel: React.FC<MenuManagementPanelProps> = ({ t }) =
     setDragOverIndex(index);
   }, []);
 
-  const handleDrop = useCallback((e: React.DragEvent, toIndex: number) => {
-    e.preventDefault();
-    if (dragIndex !== null && dragIndex !== toIndex) {
-      reorder(dragIndex, toIndex);
-    }
-    setDragIndex(null);
-    setDragOverIndex(null);
-    dragNodeRef.current = null;
-  }, [dragIndex, reorder]);
+  const handleDrop = useCallback(
+    (e: React.DragEvent, toIndex: number) => {
+      e.preventDefault();
+      if (dragIndex !== null && dragIndex !== toIndex) {
+        reorder(dragIndex, toIndex);
+      }
+      setDragIndex(null);
+      setDragOverIndex(null);
+      dragNodeRef.current = null;
+    },
+    [dragIndex, reorder],
+  );
 
   const handleDragEnd = useCallback(() => {
     setDragIndex(null);
@@ -185,7 +199,11 @@ export const MenuManagementPanel: React.FC<MenuManagementPanelProps> = ({ t }) =
                     checked={item.visible}
                     onCheckedChange={() => handleToggle(item.id)}
                     disabled={!meta.canHide}
-                    title={!meta.canHide ? t('menuManagementPanel.this-menu-cannot-be-hidden') : undefined}
+                    title={
+                      !meta.canHide
+                        ? t('menuManagementPanel.this-menu-cannot-be-hidden')
+                        : undefined
+                    }
                     aria-label={t('menuManagementPanel.toggle-v1-visibility', { v1: menuLabel })}
                   />
                 </div>

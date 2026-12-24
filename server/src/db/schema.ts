@@ -1,6 +1,11 @@
 import type Database from 'better-sqlite3';
 
-export function addColumnIfMissing(db: Database.Database, table: string, column: string, definition: string): void {
+export function addColumnIfMissing(
+  db: Database.Database,
+  table: string,
+  column: string,
+  definition: string,
+): void {
   const columns = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
   if (!columns.some((col) => col.name === column)) {
     db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
@@ -157,7 +162,12 @@ export function initializeSchema(db: Database.Database): void {
   addColumnIfMissing(db, 'asset_filters', 'platform', 'TEXT');
   addColumnIfMissing(db, 'asset_filters', 'sort_order', 'INTEGER DEFAULT 0');
   addColumnIfMissing(db, 'vector_search_configs', 'index_mode', "TEXT NOT NULL DEFAULT 'readme'");
-  addColumnIfMissing(db, 'vector_search_configs', 'readme_max_chars', 'INTEGER NOT NULL DEFAULT 6000');
+  addColumnIfMissing(
+    db,
+    'vector_search_configs',
+    'readme_max_chars',
+    'INTEGER NOT NULL DEFAULT 6000',
+  );
   addColumnIfMissing(db, 'vector_search_configs', 'search_threshold', 'REAL DEFAULT 0.35');
   addColumnIfMissing(db, 'vector_search_configs', 'search_top_k', 'INTEGER DEFAULT 30');
   addColumnIfMissing(db, 'vector_search_configs', 'enable_hyde', 'INTEGER DEFAULT 1');
@@ -211,7 +221,9 @@ export function ensureSyncRevisionsSchema(db: Database.Database): void {
     );
   `);
 
-  const seedStmt = db.prepare('INSERT OR IGNORE INTO sync_revisions (slice, revision) VALUES (?, 0)');
+  const seedStmt = db.prepare(
+    'INSERT OR IGNORE INTO sync_revisions (slice, revision) VALUES (?, 0)',
+  );
   for (const { slice, table } of SYNC_REVISION_TABLE_MAPPINGS) {
     seedStmt.run(slice);
     for (const op of ['INSERT', 'UPDATE', 'DELETE'] as const) {

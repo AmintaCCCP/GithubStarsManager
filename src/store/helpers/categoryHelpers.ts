@@ -1,12 +1,15 @@
-
 import type { AppLanguage } from '../../i18n/languages';
 import type { Category } from '../../types';
-import { builtinCategoryNameVariants, categoryExtraKeywords, categoryName } from '../../constants/categoryI18n';
+import {
+  builtinCategoryNameVariants,
+  categoryExtraKeywords,
+  categoryName,
+} from '../../constants/categoryI18n';
 import { defaultCategories } from '../schema';
 
 export const sortCategoriesByOrder = (
   categories: Category[],
-  categoryOrder: string[]
+  categoryOrder: string[],
 ): Category[] => {
   if (!categoryOrder || categoryOrder.length === 0) {
     return categories;
@@ -36,11 +39,11 @@ export const getAllCategories = (
   customCategories: Category[],
   language: AppLanguage = 'zh',
   hiddenDefaultCategoryIds: string[] = [],
-  defaultCategoryOverrides: Record<string, Partial<Category>> = {}
+  defaultCategoryOverrides: Record<string, Partial<Category>> = {},
 ): Category[] => {
   const translatedDefaults = defaultCategories
-    .filter(cat => !hiddenDefaultCategoryIds.includes(cat.id))
-    .map(cat => {
+    .filter((cat) => !hiddenDefaultCategoryIds.includes(cat.id))
+    .map((cat) => {
       const override = defaultCategoryOverrides[cat.id];
       const baseName = language === 'zh' ? cat.name : categoryName(cat.id, language);
       const baseKeywords = [...(cat.keywords ?? []), ...categoryExtraKeywords(cat.id, language)];
@@ -48,7 +51,13 @@ export const getAllCategories = (
         ...cat,
         name: baseName,
         keywords: baseKeywords,
-        ...(override ? { name: override.name ?? baseName, icon: override.icon ?? cat.icon, keywords: override.keywords ?? baseKeywords } : {})
+        ...(override
+          ? {
+              name: override.name ?? baseName,
+              icon: override.icon ?? cat.icon,
+              keywords: override.keywords ?? baseKeywords,
+            }
+          : {}),
       };
     });
 

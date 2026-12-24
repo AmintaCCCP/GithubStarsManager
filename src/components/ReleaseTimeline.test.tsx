@@ -8,7 +8,13 @@ import { KeepAliveViewActiveContext } from '../hooks/useKeepAliveViewActive';
 import { useAppStore } from '../store/useAppStore';
 import { forceSyncToBackend } from '../services/autoSync';
 import { defaultReleaseSourceSettings } from '../types';
-import type { AssetFilter, CustomReleaseRepository, Release, ReleaseSourceId, Repository } from '../types';
+import type {
+  AssetFilter,
+  CustomReleaseRepository,
+  Release,
+  ReleaseSourceId,
+  Repository,
+} from '../types';
 import {
   CUSTOM_RELEASE_SOURCE_ID,
   STARRED_RELEASE_SOURCE_ID,
@@ -18,18 +24,20 @@ import {
 } from '../utils/releaseSources';
 import * as assetCompatibility from '../utils/assetCompatibility';
 
-const { markAllReleasesOnBackend, releaseCardRenderCounts, analyzeReleaseSummary } = vi.hoisted(() => ({
-  markAllReleasesOnBackend: vi.fn(),
-  analyzeReleaseSummary: vi.fn(),
-  releaseCardRenderCounts: {
-    byReleaseId: new Map<number, number>(),
-    allDownloadLinksByReleaseId: new Map<number, unknown[] | undefined>(),
-    reset() {
-      this.byReleaseId.clear();
-      this.allDownloadLinksByReleaseId.clear();
+const { markAllReleasesOnBackend, releaseCardRenderCounts, analyzeReleaseSummary } = vi.hoisted(
+  () => ({
+    markAllReleasesOnBackend: vi.fn(),
+    analyzeReleaseSummary: vi.fn(),
+    releaseCardRenderCounts: {
+      byReleaseId: new Map<number, number>(),
+      allDownloadLinksByReleaseId: new Map<number, unknown[] | undefined>(),
+      reset() {
+        this.byReleaseId.clear();
+        this.allDownloadLinksByReleaseId.clear();
+      },
     },
-  },
-}));
+  }),
+);
 
 vi.mock('../services/aiService', () => ({
   AIService: class {
@@ -224,27 +232,30 @@ const wireStoreMocks = () => {
     selector ? selector(storeState) : storeState) as unknown as typeof useAppStore);
   Object.assign(mockUseAppStore, {
     getState: vi.fn(() => storeState),
-    setState: vi.fn((
-      update: Partial<typeof storeState> | ((state: typeof storeState) => Partial<typeof storeState>),
-    ) => {
-      const next = typeof update === 'function' ? update(storeState) : update;
-      Object.assign(storeState, next);
-    }),
+    setState: vi.fn(
+      (
+        update:
+          Partial<typeof storeState> | ((state: typeof storeState) => Partial<typeof storeState>),
+      ) => {
+        const next = typeof update === 'function' ? update(storeState) : update;
+        Object.assign(storeState, next);
+      },
+    ),
   });
 
   // 复刻真实 store 的 markReleaseAsRead 行为：标记已读并清空
   // updated_asset_ids 时会生成新的 releases 数组（引用变化）。
   markAllReleasesOnBackend.mockResolvedValue(undefined);
   storeState.markAllReleasesAsRead = vi.fn(() => {
-    storeState.readReleases = new Set(storeState.releases.map(release => release.id));
+    storeState.readReleases = new Set(storeState.releases.map((release) => release.id));
   });
   storeState.markReleaseAsRead = vi.fn((releaseId: number) => {
     storeState.readReleases = new Set(storeState.readReleases);
     storeState.readReleases.add(releaseId);
-    storeState.releases = storeState.releases.map(r =>
+    storeState.releases = storeState.releases.map((r) =>
       r.id === releaseId && (r.updated_asset_ids?.length ?? 0) > 0
         ? { ...r, updated_asset_ids: [] }
-        : r
+        : r,
     );
   }) as unknown as typeof storeState.markReleaseAsRead;
 };
@@ -376,7 +387,9 @@ describe('ReleaseTimeline asset filter matching', () => {
     activateFilter();
 
     render(<ReleaseTimeline />);
-    expect(await screen.findByText('当前过滤器没有匹配到任何资产，请尝试其他过滤条件')).toBeInTheDocument();
+    expect(
+      await screen.findByText('当前过滤器没有匹配到任何资产，请尝试其他过滤条件'),
+    ).toBeInTheDocument();
     expect(queryMainByText('owner/gamma')).not.toBeInTheDocument();
   });
 
@@ -453,7 +466,12 @@ describe('ReleaseTimeline asset filter matching', () => {
     storeState.releaseSubscriptions = new Set([beta.id]);
     storeState.releases = [makeRepoRelease(201, beta, ['beta-1.0.zip', 'beta-1.0.exe'])];
     // includeRepos 绕过关键词判断：该仓库的 Release 不受资产级裁剪
-    activateFilter({ id: 'f1', name: 'Portable', keywords: ['portable'], includeRepos: ['owner/beta'] });
+    activateFilter({
+      id: 'f1',
+      name: 'Portable',
+      keywords: ['portable'],
+      includeRepos: ['owner/beta'],
+    });
 
     render(<ReleaseTimeline />);
     const assetToggles = await screen.findAllByRole('button', { name: '显示下载资产' });
@@ -461,7 +479,9 @@ describe('ReleaseTimeline asset filter matching', () => {
 
     expect(await screen.findByText('beta-1.0.zip')).toBeInTheDocument();
     expect(screen.getByText('beta-1.0.exe')).toBeInTheDocument();
-    expect(within(getMainContent()).queryByRole('button', { name: /显示全部/ })).not.toBeInTheDocument();
+    expect(
+      within(getMainContent()).queryByRole('button', { name: /显示全部/ }),
+    ).not.toBeInTheDocument();
   });
 
   it('ignores the auto-generated source archives when matching include keywords', async () => {
@@ -513,7 +533,15 @@ describe('ReleaseTimeline per-filter repository exclusions', () => {
     storeState.releaseSubscriptions = new Set([alpha.id]);
     storeState.releases = [makeRepoRelease(101, alpha, ['app.zip'])];
     activate(
-      [{ id: 'f1', name: 'Zip', keywords: ['zip'], includeRepos: ['owner/alpha'], alwaysExcludeRepos: ['owner/alpha'] }],
+      [
+        {
+          id: 'f1',
+          name: 'Zip',
+          keywords: ['zip'],
+          includeRepos: ['owner/alpha'],
+          alwaysExcludeRepos: ['owner/alpha'],
+        },
+      ],
       ['f1'],
     );
 
@@ -528,7 +556,15 @@ describe('ReleaseTimeline per-filter repository exclusions', () => {
     // 资产名同时命中包含词与排除词，但仓库被始终包含 → 绕过关键词判断
     storeState.releases = [makeRepoRelease(201, beta, ['beta-app.zip'])];
     activate(
-      [{ id: 'f1', name: 'App', keywords: ['app'], excludeKeywords: ['beta'], includeRepos: ['owner/beta'] }],
+      [
+        {
+          id: 'f1',
+          name: 'App',
+          keywords: ['app'],
+          excludeKeywords: ['beta'],
+          includeRepos: ['owner/beta'],
+        },
+      ],
       ['f1'],
     );
 
@@ -557,7 +593,10 @@ describe('ReleaseTimeline per-filter repository exclusions', () => {
       makeRepoRelease(201, beta, ['beta-1.0.zip']),
       makeRepoRelease(301, gamma, ['gamma-1.0.zip']),
     ];
-    activate([{ id: 'f1', name: 'No gamma', keywords: [], alwaysExcludeRepos: ['owner/gamma'] }], ['f1']);
+    activate(
+      [{ id: 'f1', name: 'No gamma', keywords: [], alwaysExcludeRepos: ['owner/gamma'] }],
+      ['f1'],
+    );
 
     render(<ReleaseTimeline />);
     await expectVisible('owner/beta');
@@ -638,7 +677,15 @@ describe('ReleaseTimeline per-filter repository exclusions', () => {
       makeRepoRelease(201, beta, ['beta-1.0.zip']),
     ];
     activate(
-      [{ id: 'f1', name: 'Case', keywords: [], includeRepos: ['OWNER/BETA'], alwaysExcludeRepos: ['OWNER/ALPHA'] }],
+      [
+        {
+          id: 'f1',
+          name: 'Case',
+          keywords: [],
+          includeRepos: ['OWNER/BETA'],
+          alwaysExcludeRepos: ['OWNER/ALPHA'],
+        },
+      ],
       ['f1'],
     );
 
@@ -657,7 +704,15 @@ describe('ReleaseTimeline per-filter repository exclusions', () => {
       makeRepoRelease(401, delta, ['delta-1.0.zip']),
     ];
     activate(
-      [{ id: 'f1', name: 'Beta minus alpha', keywords: [], includeRepos: ['owner/beta'], alwaysExcludeRepos: ['owner/alpha'] }],
+      [
+        {
+          id: 'f1',
+          name: 'Beta minus alpha',
+          keywords: [],
+          includeRepos: ['owner/beta'],
+          alwaysExcludeRepos: ['owner/alpha'],
+        },
+      ],
       ['f1'],
     );
 
@@ -682,10 +737,19 @@ describe('ReleaseTimeline context sidebar migration', () => {
     expect(sidebars).toHaveLength(1);
 
     const sidebar = sidebars[0];
-    expect(within(sidebar as HTMLElement).getByRole('button', { name: /^全部 Release/ })).toHaveAttribute('aria-pressed', 'false');
-    expect(within(sidebar as HTMLElement).getByRole('button', { name: /^未读/ })).toHaveAttribute('aria-pressed', 'true');
-    expect(within(sidebar as HTMLElement).getByRole('button', { name: '显示全部版本' })).toHaveAttribute('aria-pressed', 'true');
-    expect(within(sidebar as HTMLElement).getByRole('button', { name: /^仅显示最新版本/ })).toHaveAttribute('aria-pressed', 'false');
+    expect(
+      within(sidebar as HTMLElement).getByRole('button', { name: /^全部 Release/ }),
+    ).toHaveAttribute('aria-pressed', 'false');
+    expect(within(sidebar as HTMLElement).getByRole('button', { name: /^未读/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(
+      within(sidebar as HTMLElement).getByRole('button', { name: '显示全部版本' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      within(sidebar as HTMLElement).getByRole('button', { name: /^仅显示最新版本/ }),
+    ).toHaveAttribute('aria-pressed', 'false');
     expect(sidebar.querySelector('[role="switch"][aria-label="包含 Pre-release"]')).toBeNull();
     expect(sidebar.querySelectorAll('button[title="Release 来源设置"]')).toHaveLength(1);
 
@@ -693,10 +757,16 @@ describe('ReleaseTimeline context sidebar migration', () => {
     expect(mainContent).not.toBeNull();
     expect(mainContent?.querySelector('input[placeholder="搜索Release…"]')).not.toBeNull();
     expect(mainContent?.querySelector('[aria-label="视图模式"]')).not.toBeNull();
-    expect(within(mainContent as HTMLElement).getByRole('switch', { name: '包含 Pre-release' })).toBeInTheDocument();
+    expect(
+      within(mainContent as HTMLElement).getByRole('switch', { name: '包含 Pre-release' }),
+    ).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: '全部已读' })).toHaveLength(1);
-    expect(within(sidebar as HTMLElement).getByRole('button', { name: '新建过滤器' })).toBeInTheDocument();
-    expect(within(mainContent as HTMLElement).queryByRole('button', { name: '新建过滤器' })).not.toBeInTheDocument();
+    expect(
+      within(sidebar as HTMLElement).getByRole('button', { name: '新建过滤器' }),
+    ).toBeInTheDocument();
+    expect(
+      within(mainContent as HTMLElement).queryByRole('button', { name: '新建过滤器' }),
+    ).not.toBeInTheDocument();
     expect(within(mainContent as HTMLElement).queryAllByText('来源设置')).toHaveLength(0);
     expect(screen.queryAllByText('仓库分类')).toHaveLength(0);
   });
@@ -723,7 +793,10 @@ describe('ReleaseTimeline context sidebar migration', () => {
     expect(collapseButton).toHaveAttribute('aria-expanded', 'true');
     await user.click(collapseButton);
 
-    expect(within(sidebar).getByRole('button', { name: '展开来源' })).toHaveAttribute('aria-expanded', 'false');
+    expect(within(sidebar).getByRole('button', { name: '展开来源' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
     expect(sidebar.querySelector('#release-source-list')).toBeNull();
 
     await user.click(within(sidebar).getByRole('button', { name: '展开来源' }));
@@ -772,8 +845,12 @@ describe('ReleaseTimeline context sidebar migration', () => {
     const sidebar = document.querySelector('[data-context-sidebar="releases"]');
     expect(sidebar).not.toBeNull();
 
-    const displayButton = within(sidebar as HTMLElement).getByRole('button', { name: /^全部 Release/ });
-    const versionButton = within(sidebar as HTMLElement).getByRole('button', { name: '显示全部版本' });
+    const displayButton = within(sidebar as HTMLElement).getByRole('button', {
+      name: /^全部 Release/,
+    });
+    const versionButton = within(sidebar as HTMLElement).getByRole('button', {
+      name: '显示全部版本',
+    });
     const mainContent = document.querySelector('.workspace-content') as HTMLElement;
     const preReleaseSwitch = within(mainContent).getByRole('switch', { name: '包含 Pre-release' });
     const sourceButton = sidebar?.querySelector('button[title="Release 来源设置"]') as HTMLElement;
@@ -795,8 +872,12 @@ describe('ReleaseTimeline context sidebar migration', () => {
     const sidebar = document.querySelector('[data-context-sidebar="releases"]');
     expect(sidebar).not.toBeNull();
 
-    const displayButton = within(sidebar as HTMLElement).getByRole('button', { name: /^全部 Release/ });
-    const versionButton = within(sidebar as HTMLElement).getByRole('button', { name: '显示全部版本' });
+    const displayButton = within(sidebar as HTMLElement).getByRole('button', {
+      name: /^全部 Release/,
+    });
+    const versionButton = within(sidebar as HTMLElement).getByRole('button', {
+      name: '显示全部版本',
+    });
     const mainContent = document.querySelector('.workspace-content') as HTMLElement;
     const preReleaseSwitch = within(mainContent).getByRole('switch', { name: '包含 Pre-release' });
     const sourceButton = sidebar?.querySelector('button[title="Release 来源设置"]') as HTMLElement;
@@ -865,7 +946,10 @@ describe('ReleaseTimeline current-system built-in filter', () => {
 
     render(<ReleaseTimeline />);
     const sidebar = document.querySelector('[data-context-sidebar="releases"]') as HTMLElement;
-    expect(within(sidebar).getByRole('button', { name: /当前系统/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(sidebar).getByRole('button', { name: /当前系统/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
 
     await user.click(await screen.findByRole('button', { name: '显示下载资产' }));
     expect(await screen.findByText('App-arm64.dmg')).toBeInTheDocument();
@@ -886,9 +970,7 @@ describe('ReleaseTimeline current-system built-in filter', () => {
     deviceState.current = macDevice;
     activateCurrentSystem();
     storeState.releaseSelectedFilters = ['builtin-current-system', 'preset-windows'];
-    storeState.releases = [
-      makeRepoRelease(703, alpha, ['App-arm64.dmg', 'App-setup.exe']),
-    ];
+    storeState.releases = [makeRepoRelease(703, alpha, ['App-arm64.dmg', 'App-setup.exe'])];
 
     render(<ReleaseTimeline />);
     await expectMainText('owner/alpha');
@@ -916,7 +998,9 @@ describe('ReleaseTimeline current-system built-in filter', () => {
     storeState.releases = [makeRepoRelease(705, alpha, ['App-setup.exe'])];
 
     render(<ReleaseTimeline />);
-    expect(await screen.findByText('没有找到适用于 macOS · Apple Silicon 的资产')).toBeInTheDocument();
+    expect(
+      await screen.findByText('没有找到适用于 macOS · Apple Silicon 的资产'),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '关闭「当前系统」过滤器' }));
     expect(storeState.toggleReleaseSelectedFilter).toHaveBeenCalledWith('builtin-current-system');
   });
@@ -928,8 +1012,9 @@ describe('ReleaseTimeline current-system built-in filter', () => {
     storeState.releaseSearchQuery = 'no-such-release';
 
     render(<ReleaseTimeline />);
-    expect(await screen.findByText('当前过滤器没有匹配到任何资产，请尝试其他过滤条件'))
-      .toBeInTheDocument();
+    expect(
+      await screen.findByText('当前过滤器没有匹配到任何资产，请尝试其他过滤条件'),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/没有找到适用于/)).not.toBeInTheDocument();
   });
 
@@ -943,9 +1028,7 @@ describe('ReleaseTimeline current-system built-in filter', () => {
       storeState.releaseShowMode = 'all';
       storeState.releaseViewMode = 'timeline';
       storeState.releaseLatestMode = 'all';
-      storeState.releases = [
-        makeRepoRelease(707, alpha, ['App-arm64.dmg', 'App-setup.exe']),
-      ];
+      storeState.releases = [makeRepoRelease(707, alpha, ['App-arm64.dmg', 'App-setup.exe'])];
 
       const { rerender } = render(<ReleaseTimeline />);
       await expectMainText('owner/alpha');
@@ -980,51 +1063,63 @@ describe('ReleaseTimeline sidebar release source UX', () => {
     vi.mocked(forceSyncToBackend).mockResolvedValue(undefined);
 
     storeState.updateRepository = vi.fn((updated: Repository) => {
-      storeState.repositories = storeState.repositories.map(repo =>
+      storeState.repositories = storeState.repositories.map((repo) =>
         repo.id === updated.id ? updated : repo,
       );
     });
     storeState.batchUnsubscribeReleases = vi.fn((repoIds: number[]) => {
       const next = new Set(storeState.releaseSubscriptions);
-      repoIds.forEach(id => next.delete(id));
+      repoIds.forEach((id) => next.delete(id));
       storeState.releaseSubscriptions = next;
     });
-    storeState.updateReleaseSourceRepository = vi.fn((sourceId: ReleaseSourceId, fullName: string, updates: Partial<CustomReleaseRepository>) => {
-      const listKey = sourceId === WATCH_CUSTOM_RELEASE_SOURCE_ID ? 'watchCustomReleaseRepos' : 'customReleaseRepos';
-      const targetKey = normalizeRepoKey(fullName);
-      storeState.releaseSourceSettings = {
-        ...storeState.releaseSourceSettings,
-        [listKey]: storeState.releaseSourceSettings[listKey].map(repo =>
-          normalizeRepoKey(repo.full_name) === targetKey ? { ...repo, ...updates } : repo,
-        ),
-      };
-    });
-    storeState.removeReleaseSourceRepository = vi.fn((sourceId: ReleaseSourceId, fullName: string) => {
-      const listKey = sourceId === WATCH_CUSTOM_RELEASE_SOURCE_ID ? 'watchCustomReleaseRepos' : 'customReleaseRepos';
-      const targetKey = normalizeRepoKey(fullName);
-      storeState.releaseSourceSettings = {
-        ...storeState.releaseSourceSettings,
-        [listKey]: storeState.releaseSourceSettings[listKey].filter(repo =>
-          normalizeRepoKey(repo.full_name) !== targetKey,
-        ),
-      };
-    });
+    storeState.updateReleaseSourceRepository = vi.fn(
+      (sourceId: ReleaseSourceId, fullName: string, updates: Partial<CustomReleaseRepository>) => {
+        const listKey =
+          sourceId === WATCH_CUSTOM_RELEASE_SOURCE_ID
+            ? 'watchCustomReleaseRepos'
+            : 'customReleaseRepos';
+        const targetKey = normalizeRepoKey(fullName);
+        storeState.releaseSourceSettings = {
+          ...storeState.releaseSourceSettings,
+          [listKey]: storeState.releaseSourceSettings[listKey].map((repo) =>
+            normalizeRepoKey(repo.full_name) === targetKey ? { ...repo, ...updates } : repo,
+          ),
+        };
+      },
+    );
+    storeState.removeReleaseSourceRepository = vi.fn(
+      (sourceId: ReleaseSourceId, fullName: string) => {
+        const listKey =
+          sourceId === WATCH_CUSTOM_RELEASE_SOURCE_ID
+            ? 'watchCustomReleaseRepos'
+            : 'customReleaseRepos';
+        const targetKey = normalizeRepoKey(fullName);
+        storeState.releaseSourceSettings = {
+          ...storeState.releaseSourceSettings,
+          [listKey]: storeState.releaseSourceSettings[listKey].filter(
+            (repo) => normalizeRepoKey(repo.full_name) !== targetKey,
+          ),
+        };
+      },
+    );
     storeState.removeReleasesByRepoFullName = vi.fn((fullName: string) => {
       const targetKey = normalizeRepoKey(fullName);
       const removedRepoIds = new Set(
         storeState.releases
-          .filter(release => normalizeRepoKey(release.repository.full_name) === targetKey)
-          .map(release => release.repository.id),
+          .filter((release) => normalizeRepoKey(release.repository.full_name) === targetKey)
+          .map((release) => release.repository.id),
       );
       storeState.releases = storeState.releases.filter(
-        release => normalizeRepoKey(release.repository.full_name) !== targetKey,
+        (release) => normalizeRepoKey(release.repository.full_name) !== targetKey,
       );
-      const remainingReleaseIds = new Set(storeState.releases.map(release => release.id));
+      const remainingReleaseIds = new Set(storeState.releases.map((release) => release.id));
       storeState.readReleases = new Set(
-        Array.from(storeState.readReleases).filter(releaseId => remainingReleaseIds.has(releaseId)),
+        Array.from(storeState.readReleases).filter((releaseId) =>
+          remainingReleaseIds.has(releaseId),
+        ),
       );
       const nextExpanded = new Set(storeState.releaseExpandedRepositories);
-      removedRepoIds.forEach(id => nextExpanded.delete(id));
+      removedRepoIds.forEach((id) => nextExpanded.delete(id));
       storeState.releaseExpandedRepositories = nextExpanded;
     });
   };
@@ -1037,16 +1132,26 @@ describe('ReleaseTimeline sidebar release source UX', () => {
 
   it('renders Bell, Eye, and Link2 subscription source icons instead of PackageOpen and enriches titles', () => {
     const starredRepo = makeRepo(7, 'starred-app', 'owner/starred-app');
-    const watchRepo = createCustomReleaseRepository('owner/watch-app', WATCH_CUSTOM_RELEASE_SOURCE_ID)!;
+    const watchRepo = createCustomReleaseRepository(
+      'owner/watch-app',
+      WATCH_CUSTOM_RELEASE_SOURCE_ID,
+    )!;
     const customRepo = createCustomReleaseRepository('owner/custom-app', CUSTOM_RELEASE_SOURCE_ID)!;
     const multiRepo = makeRepo(8, 'multi-app', 'owner/multi-app');
-    const multiWatch = createCustomReleaseRepository('owner/multi-app', WATCH_CUSTOM_RELEASE_SOURCE_ID)!;
+    const multiWatch = createCustomReleaseRepository(
+      'owner/multi-app',
+      WATCH_CUSTOM_RELEASE_SOURCE_ID,
+    )!;
     const multiCustom = createCustomReleaseRepository('owner/multi-app', CUSTOM_RELEASE_SOURCE_ID)!;
 
     storeState.repositories = [starredRepo, multiRepo];
     storeState.releaseSubscriptions = new Set([starredRepo.id, multiRepo.id]);
     storeState.releaseSourceSettings = {
-      enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, WATCH_CUSTOM_RELEASE_SOURCE_ID, CUSTOM_RELEASE_SOURCE_ID],
+      enabledSourceIds: [
+        STARRED_RELEASE_SOURCE_ID,
+        WATCH_CUSTOM_RELEASE_SOURCE_ID,
+        CUSTOM_RELEASE_SOURCE_ID,
+      ],
       watchCustomReleaseRepos: [watchRepo, multiWatch],
       customReleaseRepos: [customRepo, multiCustom],
     };
@@ -1065,19 +1170,27 @@ describe('ReleaseTimeline sidebar release source UX', () => {
       expect(row.querySelector('button button')).toBeNull();
     });
 
-    const starredButton = sourceList.querySelector('button[title^="owner/starred-app"]') as HTMLButtonElement;
+    const starredButton = sourceList.querySelector(
+      'button[title^="owner/starred-app"]',
+    ) as HTMLButtonElement;
     expect(starredButton).toHaveAttribute('title', expect.stringContaining('星标订阅'));
     expect(starredButton.querySelector('svg.lucide-bell')).not.toBeNull();
 
-    const watchButton = sourceList.querySelector('button[title^="owner/watch-app"]') as HTMLButtonElement;
+    const watchButton = sourceList.querySelector(
+      'button[title^="owner/watch-app"]',
+    ) as HTMLButtonElement;
     expect(watchButton).toHaveAttribute('title', expect.stringContaining('Watch 仓库'));
     expect(watchButton.querySelector('svg.lucide-eye')).not.toBeNull();
 
-    const customButton = sourceList.querySelector('button[title^="owner/custom-app"]') as HTMLButtonElement;
+    const customButton = sourceList.querySelector(
+      'button[title^="owner/custom-app"]',
+    ) as HTMLButtonElement;
     expect(customButton).toHaveAttribute('title', expect.stringContaining('自定义订阅'));
     expect(customButton.querySelector('svg[class*="lucide-link"]')).not.toBeNull();
 
-    const multiButton = sourceList.querySelector('button[title^="owner/multi-app"]') as HTMLButtonElement;
+    const multiButton = sourceList.querySelector(
+      'button[title^="owner/multi-app"]',
+    ) as HTMLButtonElement;
     expect(multiButton).toHaveAttribute('title', expect.stringContaining('星标订阅'));
     expect(multiButton).toHaveAttribute('title', expect.stringContaining('Watch 仓库'));
     expect(multiButton).toHaveAttribute('title', expect.stringContaining('自定义订阅'));
@@ -1088,12 +1201,19 @@ describe('ReleaseTimeline sidebar release source UX', () => {
 
   it('opens the unsubscribe modal from the delete button even when the repository has 0 releases', async () => {
     const user = userEvent.setup();
-    const customRepo = createCustomReleaseRepository('owner/zero-release-repo', CUSTOM_RELEASE_SOURCE_ID)!;
+    const customRepo = createCustomReleaseRepository(
+      'owner/zero-release-repo',
+      CUSTOM_RELEASE_SOURCE_ID,
+    )!;
     storeState.repositories = [];
     storeState.releaseSubscriptions = new Set();
     storeState.releases = [];
     storeState.releaseSourceSettings = {
-      enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, WATCH_CUSTOM_RELEASE_SOURCE_ID, CUSTOM_RELEASE_SOURCE_ID],
+      enabledSourceIds: [
+        STARRED_RELEASE_SOURCE_ID,
+        WATCH_CUSTOM_RELEASE_SOURCE_ID,
+        CUSTOM_RELEASE_SOURCE_ID,
+      ],
       watchCustomReleaseRepos: [],
       customReleaseRepos: [customRepo],
     };
@@ -1125,10 +1245,12 @@ describe('ReleaseTimeline sidebar release source UX', () => {
     await user.click(within(dialog).getByRole('button', { name: '确认取消订阅' }));
 
     await waitFor(() => {
-      expect(storeState.updateRepository).toHaveBeenCalledWith(expect.objectContaining({
-        id: starredRepo.id,
-        subscribed_to_releases: false,
-      }));
+      expect(storeState.updateRepository).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: starredRepo.id,
+          subscribed_to_releases: false,
+        }),
+      );
       expect(storeState.batchUnsubscribeReleases).toHaveBeenCalledWith([starredRepo.id]);
       expect(storeState.removeReleasesByRepoFullName).toHaveBeenCalledWith('owner/alpha');
       expect(forceSyncToBackend).toHaveBeenCalledTimes(1);
@@ -1140,18 +1262,31 @@ describe('ReleaseTimeline sidebar release source UX', () => {
 
   it('hides a Watch repository via release_hidden: true instead of deleting it', async () => {
     const user = userEvent.setup();
-    const watchRepo = createCustomReleaseRepository('owner/watched-repo', WATCH_CUSTOM_RELEASE_SOURCE_ID)!;
+    const watchRepo = createCustomReleaseRepository(
+      'owner/watched-repo',
+      WATCH_CUSTOM_RELEASE_SOURCE_ID,
+    )!;
     storeState.repositories = [];
     storeState.releaseSubscriptions = new Set();
-    storeState.releases = [makeRepoRelease(201, {
-      ...repository,
-      id: watchRepo.id,
-      name: watchRepo.name,
-      full_name: watchRepo.full_name,
-    }, ['watched.zip'])];
+    storeState.releases = [
+      makeRepoRelease(
+        201,
+        {
+          ...repository,
+          id: watchRepo.id,
+          name: watchRepo.name,
+          full_name: watchRepo.full_name,
+        },
+        ['watched.zip'],
+      ),
+    ];
     storeState.releaseShowMode = 'all';
     storeState.releaseSourceSettings = {
-      enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, WATCH_CUSTOM_RELEASE_SOURCE_ID, CUSTOM_RELEASE_SOURCE_ID],
+      enabledSourceIds: [
+        STARRED_RELEASE_SOURCE_ID,
+        WATCH_CUSTOM_RELEASE_SOURCE_ID,
+        CUSTOM_RELEASE_SOURCE_ID,
+      ],
       watchCustomReleaseRepos: [watchRepo],
       customReleaseRepos: [],
     };
@@ -1179,12 +1314,19 @@ describe('ReleaseTimeline sidebar release source UX', () => {
 
   it('removes a Custom repository via removeReleaseSourceRepository on confirm', async () => {
     const user = userEvent.setup();
-    const customRepo = createCustomReleaseRepository('owner/custom-repo', CUSTOM_RELEASE_SOURCE_ID)!;
+    const customRepo = createCustomReleaseRepository(
+      'owner/custom-repo',
+      CUSTOM_RELEASE_SOURCE_ID,
+    )!;
     storeState.repositories = [];
     storeState.releaseSubscriptions = new Set();
     storeState.releases = [];
     storeState.releaseSourceSettings = {
-      enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, WATCH_CUSTOM_RELEASE_SOURCE_ID, CUSTOM_RELEASE_SOURCE_ID],
+      enabledSourceIds: [
+        STARRED_RELEASE_SOURCE_ID,
+        WATCH_CUSTOM_RELEASE_SOURCE_ID,
+        CUSTOM_RELEASE_SOURCE_ID,
+      ],
       watchCustomReleaseRepos: [],
       customReleaseRepos: [customRepo],
     };
@@ -1207,13 +1349,20 @@ describe('ReleaseTimeline sidebar release source UX', () => {
   it('supports unsubscribing all or a subset of sources for multi-source repositories', async () => {
     const user = userEvent.setup();
     const starredRepo = makeRepo(7, 'shared-repo', 'owner/shared-repo');
-    const customRepo = createCustomReleaseRepository('owner/shared-repo', CUSTOM_RELEASE_SOURCE_ID)!;
+    const customRepo = createCustomReleaseRepository(
+      'owner/shared-repo',
+      CUSTOM_RELEASE_SOURCE_ID,
+    )!;
     storeState.repositories = [starredRepo];
     storeState.releaseSubscriptions = new Set([starredRepo.id]);
     storeState.releases = [makeRepoRelease(301, starredRepo, ['shared.zip'])];
     storeState.releaseShowMode = 'all';
     storeState.releaseSourceSettings = {
-      enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, WATCH_CUSTOM_RELEASE_SOURCE_ID, CUSTOM_RELEASE_SOURCE_ID],
+      enabledSourceIds: [
+        STARRED_RELEASE_SOURCE_ID,
+        WATCH_CUSTOM_RELEASE_SOURCE_ID,
+        CUSTOM_RELEASE_SOURCE_ID,
+      ],
       watchCustomReleaseRepos: [],
       customReleaseRepos: [customRepo],
     };
@@ -1266,7 +1415,11 @@ describe('ReleaseTimeline sidebar release source UX', () => {
     storeState.releaseSubscriptions = new Set();
     storeState.releases = [];
     storeState.releaseSourceSettings = {
-      enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, WATCH_CUSTOM_RELEASE_SOURCE_ID, CUSTOM_RELEASE_SOURCE_ID],
+      enabledSourceIds: [
+        STARRED_RELEASE_SOURCE_ID,
+        WATCH_CUSTOM_RELEASE_SOURCE_ID,
+        CUSTOM_RELEASE_SOURCE_ID,
+      ],
       watchCustomReleaseRepos: [],
       customReleaseRepos: [customRepo],
     };
@@ -1292,10 +1445,16 @@ describe('ReleaseTimeline sidebar release source UX', () => {
     alpha.subscribed_to_releases = true;
     const beta = makeRepo(8, 'beta', 'owner/beta');
     const gamma = makeRepo(9, 'gamma', 'owner/gamma');
-    const alphaWatch = createCustomReleaseRepository('owner/alpha', WATCH_CUSTOM_RELEASE_SOURCE_ID)!;
+    const alphaWatch = createCustomReleaseRepository(
+      'owner/alpha',
+      WATCH_CUSTOM_RELEASE_SOURCE_ID,
+    )!;
     const alphaCustom = createCustomReleaseRepository('owner/alpha', CUSTOM_RELEASE_SOURCE_ID)!;
     const otherCustom = createCustomReleaseRepository('owner/other', CUSTOM_RELEASE_SOURCE_ID)!;
-    const concurrentCustom = createCustomReleaseRepository('owner/gamma', CUSTOM_RELEASE_SOURCE_ID)!;
+    const concurrentCustom = createCustomReleaseRepository(
+      'owner/gamma',
+      CUSTOM_RELEASE_SOURCE_ID,
+    )!;
     const alphaRelease = makeRepoRelease(101, alpha, ['alpha.zip']);
     const gammaRelease = makeRepoRelease(999, gamma, ['gamma.zip']);
 
@@ -1306,16 +1465,21 @@ describe('ReleaseTimeline sidebar release source UX', () => {
     storeState.releaseExpandedRepositories = new Set([alpha.id]);
     storeState.releaseShowMode = 'all';
     storeState.releaseSourceSettings = {
-      enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, WATCH_CUSTOM_RELEASE_SOURCE_ID, CUSTOM_RELEASE_SOURCE_ID],
+      enabledSourceIds: [
+        STARRED_RELEASE_SOURCE_ID,
+        WATCH_CUSTOM_RELEASE_SOURCE_ID,
+        CUSTOM_RELEASE_SOURCE_ID,
+      ],
       watchCustomReleaseRepos: [alphaWatch],
       customReleaseRepos: [otherCustom, alphaCustom],
     };
 
     let rejectSync!: (err: Error) => void;
     vi.mocked(forceSyncToBackend).mockImplementationOnce(
-      () => new Promise<void>((_resolve, reject) => {
-        rejectSync = reject;
-      }),
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectSync = reject;
+        }),
     );
 
     render(<ReleaseTimeline />);
@@ -1334,7 +1498,10 @@ describe('ReleaseTimeline sidebar release source UX', () => {
     storeState.releaseSubscriptions = new Set([...storeState.releaseSubscriptions, beta.id]);
     storeState.releaseSourceSettings = {
       ...storeState.releaseSourceSettings,
-      customReleaseRepos: [...storeState.releaseSourceSettings.customReleaseRepos, concurrentCustom],
+      customReleaseRepos: [
+        ...storeState.releaseSourceSettings.customReleaseRepos,
+        concurrentCustom,
+      ],
     };
 
     rejectSync(new Error('network error'));
@@ -1344,15 +1511,21 @@ describe('ReleaseTimeline sidebar release source UX', () => {
     });
 
     // Target repo state is restored
-    expect(storeState.repositories.find(r => r.id === alpha.id)?.subscribed_to_releases).toBe(true);
+    expect(storeState.repositories.find((r) => r.id === alpha.id)?.subscribed_to_releases).toBe(
+      true,
+    );
     expect(storeState.releaseSubscriptions.has(alpha.id)).toBe(true);
-    expect(storeState.releaseSourceSettings.watchCustomReleaseRepos.find(r => r.full_name === 'owner/alpha')?.release_hidden).toBeUndefined();
-    expect(storeState.releaseSourceSettings.customReleaseRepos.map(r => r.full_name)).toEqual([
+    expect(
+      storeState.releaseSourceSettings.watchCustomReleaseRepos.find(
+        (r) => r.full_name === 'owner/alpha',
+      )?.release_hidden,
+    ).toBeUndefined();
+    expect(storeState.releaseSourceSettings.customReleaseRepos.map((r) => r.full_name)).toEqual([
       'owner/other',
       'owner/alpha',
       'owner/gamma',
     ]);
-    expect(storeState.releases.map(r => r.id)).toEqual([gammaRelease.id, alphaRelease.id]);
+    expect(storeState.releases.map((r) => r.id)).toEqual([gammaRelease.id, alphaRelease.id]);
     expect(storeState.readReleases.has(alphaRelease.id)).toBe(true);
     expect(storeState.releaseExpandedRepositories.has(alpha.id)).toBe(true);
 
@@ -1367,8 +1540,14 @@ describe('ReleaseTimeline sidebar release source UX', () => {
     alpha.subscribed_to_releases = true;
     const beta = makeRepo(8, 'beta', 'owner/beta');
     const gamma = makeRepo(9, 'gamma', 'owner/gamma');
-    const alphaWatch = createCustomReleaseRepository('owner/alpha', WATCH_CUSTOM_RELEASE_SOURCE_ID)!;
-    const concurrentCustom = createCustomReleaseRepository('owner/delta', CUSTOM_RELEASE_SOURCE_ID)!;
+    const alphaWatch = createCustomReleaseRepository(
+      'owner/alpha',
+      WATCH_CUSTOM_RELEASE_SOURCE_ID,
+    )!;
+    const concurrentCustom = createCustomReleaseRepository(
+      'owner/delta',
+      CUSTOM_RELEASE_SOURCE_ID,
+    )!;
     const alphaRelease = makeRepoRelease(101, alpha, ['alpha.zip']);
     const gammaRelease = makeRepoRelease(888, gamma, ['gamma.zip']);
 
@@ -1379,7 +1558,11 @@ describe('ReleaseTimeline sidebar release source UX', () => {
     storeState.releaseExpandedRepositories = new Set([alpha.id]);
     storeState.releaseShowMode = 'all';
     storeState.releaseSourceSettings = {
-      enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, WATCH_CUSTOM_RELEASE_SOURCE_ID, CUSTOM_RELEASE_SOURCE_ID],
+      enabledSourceIds: [
+        STARRED_RELEASE_SOURCE_ID,
+        WATCH_CUSTOM_RELEASE_SOURCE_ID,
+        CUSTOM_RELEASE_SOURCE_ID,
+      ],
       watchCustomReleaseRepos: [alphaWatch],
       customReleaseRepos: [],
     };
@@ -1387,9 +1570,10 @@ describe('ReleaseTimeline sidebar release source UX', () => {
 
     let rejectSync!: (err: Error) => void;
     vi.mocked(forceSyncToBackend).mockImplementationOnce(
-      () => new Promise<void>((_resolve, reject) => {
-        rejectSync = reject;
-      }),
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectSync = reject;
+        }),
     );
 
     render(<ReleaseTimeline />);
@@ -1416,17 +1600,23 @@ describe('ReleaseTimeline sidebar release source UX', () => {
     });
 
     // Target repo state is restored
-    expect(storeState.repositories.find(r => r.id === alpha.id)?.subscribed_to_releases).toBe(true);
+    expect(storeState.repositories.find((r) => r.id === alpha.id)?.subscribed_to_releases).toBe(
+      true,
+    );
     expect(storeState.releaseSubscriptions.has(alpha.id)).toBe(true);
-    expect(storeState.releaseSourceSettings.watchCustomReleaseRepos.map(r => r.full_name)).toEqual(['owner/alpha']);
-    expect(storeState.releases.map(r => r.id)).toEqual([gammaRelease.id, alphaRelease.id]);
+    expect(
+      storeState.releaseSourceSettings.watchCustomReleaseRepos.map((r) => r.full_name),
+    ).toEqual(['owner/alpha']);
+    expect(storeState.releases.map((r) => r.id)).toEqual([gammaRelease.id, alphaRelease.id]);
     expect(storeState.readReleases.has(alphaRelease.id)).toBe(true);
     expect(storeState.releaseExpandedRepositories.has(alpha.id)).toBe(true);
 
     // Concurrent updates are preserved
     expect(storeState.releaseSubscriptions.has(beta.id)).toBe(true);
     expect(storeState.readReleases.has(gammaRelease.id)).toBe(true);
-    expect(storeState.releaseSourceSettings.customReleaseRepos.map(r => r.full_name)).toEqual(['owner/delta']);
+    expect(storeState.releaseSourceSettings.customReleaseRepos.map((r) => r.full_name)).toEqual([
+      'owner/delta',
+    ]);
   });
 
   it('keeps the unsubscribe modal mounted with isSubmitting intact when unsubscribing the last repository empties releases', async () => {
@@ -1439,9 +1629,10 @@ describe('ReleaseTimeline sidebar release source UX', () => {
 
     let resolveSync!: () => void;
     vi.mocked(forceSyncToBackend).mockImplementationOnce(
-      () => new Promise<void>((resolve) => {
-        resolveSync = resolve;
-      }),
+      () =>
+        new Promise<void>((resolve) => {
+          resolveSync = resolve;
+        }),
     );
 
     const { rerender } = render(<ReleaseTimeline />);
@@ -1531,7 +1722,9 @@ describe('ReleaseTimeline sidebar release source UX', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
-    const remainingSourceButton = document.querySelector('#release-source-list .app-side-item') as HTMLElement;
+    const remainingSourceButton = document.querySelector(
+      '#release-source-list .app-side-item',
+    ) as HTMLElement;
     expect(remainingSourceButton).not.toBeNull();
     await waitFor(() => {
       expect(remainingSourceButton).toHaveFocus();
@@ -1596,7 +1789,9 @@ describe('ReleaseTimeline sidebar release source UX', () => {
 
     // Escape closes and clears query
     await user.keyboard('{Escape}');
-    expect(within(sourcesSection).queryByRole('textbox', { name: '搜索仓库名…' })).not.toBeInTheDocument();
+    expect(
+      within(sourcesSection).queryByRole('textbox', { name: '搜索仓库名…' }),
+    ).not.toBeInTheDocument();
     expect(searchToggle).toHaveAttribute('aria-pressed', 'false');
     expect(within(sourceList).getByText('owner/Alpha-Tool')).toBeInTheDocument();
     expect(within(sourceList).getByText('other/Beta-App')).toBeInTheDocument();
@@ -1625,7 +1820,9 @@ describe('ReleaseTimeline sidebar release source UX', () => {
 
     const mainContent = getMainContent();
     const goToReposButton = within(mainContent).getByRole('button', { name: '前往仓库页面' });
-    const configureSourcesButton = within(mainContent).getByRole('button', { name: '配置 Release 来源' });
+    const configureSourcesButton = within(mainContent).getByRole('button', {
+      name: '配置 Release 来源',
+    });
 
     await user.click(goToReposButton);
     expect(storeState.setCurrentView).toHaveBeenCalledWith('repositories');
@@ -1715,9 +1912,9 @@ describe('ReleaseTimeline collapsed-group unmounting and memoized ReleaseCard st
   it('mounts 0 ReleaseCard elements for collapsed repository groups and mounts only expanded groups', () => {
     const items = [1, 2, 3, 4, 5].map(makeRepoAndRelease);
     storeState = createStoreState({
-      repositories: items.map(item => item.repo),
-      releases: items.map(item => item.rel),
-      releaseSubscriptions: new Set(items.map(item => item.repo.id)),
+      repositories: items.map((item) => item.repo),
+      releases: items.map((item) => item.rel),
+      releaseSubscriptions: new Set(items.map((item) => item.repo.id)),
       releaseViewMode: 'list',
       releaseShowMode: 'all',
       releaseExpandedRepositories: new Set<number>(),
@@ -1731,7 +1928,9 @@ describe('ReleaseTimeline collapsed-group unmounting and memoized ReleaseCard st
 
     // Header ARIA attributes and controls containers remain intact
     for (const { repo } of items) {
-      const headerButton = container.querySelector(`button[aria-controls="release-group-${repo.id}"]`);
+      const headerButton = container.querySelector(
+        `button[aria-controls="release-group-${repo.id}"]`,
+      );
       expect(headerButton).not.toBeNull();
       expect(headerButton).toHaveAttribute('aria-expanded', 'false');
       expect(container.querySelector(`#release-group-${repo.id}`)).not.toBeNull();
@@ -1759,10 +1958,10 @@ describe('ReleaseTimeline collapsed-group unmounting and memoized ReleaseCard st
   it('re-renders only the interacted ReleaseCard when toggling assets or notes in timeline view', () => {
     const items = [1, 2, 3, 4, 5].map(makeRepoAndRelease);
     storeState = createStoreState({
-      repositories: items.map(item => item.repo),
-      releases: items.map(item => item.rel),
-      releaseSubscriptions: new Set(items.map(item => item.repo.id)),
-      readReleases: new Set(items.map(item => item.rel.id)),
+      repositories: items.map((item) => item.repo),
+      releases: items.map((item) => item.rel),
+      releaseSubscriptions: new Set(items.map((item) => item.repo.id)),
+      readReleases: new Set(items.map((item) => item.rel.id)),
       releaseViewMode: 'timeline',
       releaseShowMode: 'all',
       releaseExpandedRepositories: new Set<number>(),
@@ -1795,10 +1994,10 @@ describe('ReleaseTimeline collapsed-group unmounting and memoized ReleaseCard st
   it('re-renders only the interacted ReleaseCard across multiple expanded repository groups', () => {
     const items = [1, 2, 3, 4].map(makeRepoAndRelease);
     storeState = createStoreState({
-      repositories: items.map(item => item.repo),
-      releases: items.map(item => item.rel),
-      releaseSubscriptions: new Set(items.map(item => item.repo.id)),
-      readReleases: new Set(items.map(item => item.rel.id)),
+      repositories: items.map((item) => item.repo),
+      releases: items.map((item) => item.rel),
+      releaseSubscriptions: new Set(items.map((item) => item.repo.id)),
+      readReleases: new Set(items.map((item) => item.rel.id)),
       releaseViewMode: 'list',
       releaseShowMode: 'all',
       releaseExpandedRepositories: new Set([items[0].repo.id, items[1].repo.id]),
@@ -1828,13 +2027,15 @@ describe('ReleaseTimeline collapsed-group unmounting and memoized ReleaseCard st
       releaseViewMode: 'list',
       releaseShowMode: 'all',
       releaseExpandedRepositories: new Set([repo.id]),
-      aiConfigs: [{
-        id: 'ai-config',
-        name: 'Test AI',
-        baseUrl: 'https://example.com/v1',
-        apiKey: 'ai-key',
-        model: 'ai-model',
-      }],
+      aiConfigs: [
+        {
+          id: 'ai-config',
+          name: 'Test AI',
+          baseUrl: 'https://example.com/v1',
+          apiKey: 'ai-key',
+          model: 'ai-model',
+        },
+      ],
       activeAIConfig: 'ai-config',
       aiCacheSettings: {
         releaseSummary: { enabled: false, retentionDays: 30 },
@@ -1844,7 +2045,10 @@ describe('ReleaseTimeline collapsed-group unmounting and memoized ReleaseCard st
 
     let resolveSummary!: (value: string) => void;
     analyzeReleaseSummary.mockImplementationOnce(
-      () => new Promise<string>(resolve => { resolveSummary = resolve; }),
+      () =>
+        new Promise<string>((resolve) => {
+          resolveSummary = resolve;
+        }),
     );
 
     const { container, rerender } = render(<ReleaseTimeline />);
@@ -1994,7 +2198,9 @@ describe('ReleaseTimeline performance regressions (WeakMap cache & keep-alive ga
     }
   });
 
-  const createRealZustandTestStore = (initialOverrides: Partial<ReturnType<typeof baseStoreState>> = {}) => {
+  const createRealZustandTestStore = (
+    initialOverrides: Partial<ReturnType<typeof baseStoreState>> = {},
+  ) => {
     const useTestStore = create<ReturnType<typeof baseStoreState>>()((set) => ({
       ...createStoreState(initialOverrides),
       updateRepository: vi.fn((updatedRepo: Repository) =>
@@ -2011,8 +2217,9 @@ describe('ReleaseTimeline performance regressions (WeakMap cache & keep-alive ga
       ),
     }));
 
-    mockUseAppStore.mockImplementation(((selector?: (s: ReturnType<typeof baseStoreState>) => unknown) =>
-      selector ? useTestStore(selector) : useTestStore()) as unknown as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((
+      selector?: (s: ReturnType<typeof baseStoreState>) => unknown,
+    ) => (selector ? useTestStore(selector) : useTestStore())) as unknown as typeof useAppStore);
     Object.assign(mockUseAppStore, {
       getState: () => useTestStore.getState(),
       setState: useTestStore.setState,
@@ -2022,7 +2229,12 @@ describe('ReleaseTimeline performance regressions (WeakMap cache & keep-alive ga
   };
 
   it('triggers 0 profiler commits and 0ms actualDuration across 50 unsubscribed updateRepository calls when hidden', () => {
-    const subscribedRepo: Repository = { ...repository, id: 1, name: 'sub-1', full_name: 'owner/sub-1' };
+    const subscribedRepo: Repository = {
+      ...repository,
+      id: 1,
+      name: 'sub-1',
+      full_name: 'owner/sub-1',
+    };
     const unsubscribedRepos: Repository[] = Array.from({ length: 50 }, (_, index) => ({
       ...repository,
       id: 100 + index,
@@ -2032,7 +2244,11 @@ describe('ReleaseTimeline performance regressions (WeakMap cache & keep-alive ga
     const release: Release = {
       ...createRelease(),
       id: 201,
-      repository: { id: subscribedRepo.id, name: subscribedRepo.name, full_name: subscribedRepo.full_name },
+      repository: {
+        id: subscribedRepo.id,
+        name: subscribedRepo.name,
+        full_name: subscribedRepo.full_name,
+      },
     };
 
     const useTestStore = createRealZustandTestStore({
@@ -2100,7 +2316,11 @@ describe('ReleaseTimeline performance regressions (WeakMap cache & keep-alive ga
     const release: Release = {
       ...createRelease(),
       id: 301,
-      repository: { id: subscribedRepo.id, name: subscribedRepo.name, full_name: subscribedRepo.full_name },
+      repository: {
+        id: subscribedRepo.id,
+        name: subscribedRepo.name,
+        full_name: subscribedRepo.full_name,
+      },
     };
 
     const useTestStore = createRealZustandTestStore({
@@ -2171,19 +2391,32 @@ describe('ReleaseTimeline performance regressions (WeakMap cache & keep-alive ga
   });
 
   it('preserves local UI state across hide/show transitions and reflects updates made while hidden', () => {
-    const subscribedRepo: Repository = { ...repository, id: 1, name: 'sub-1', full_name: 'owner/sub-1' };
+    const subscribedRepo: Repository = {
+      ...repository,
+      id: 1,
+      name: 'sub-1',
+      full_name: 'owner/sub-1',
+    };
     const release1: Release = {
       ...createRelease(),
       id: 401,
       tag_name: 'v1.0.0',
-      repository: { id: subscribedRepo.id, name: subscribedRepo.name, full_name: subscribedRepo.full_name },
+      repository: {
+        id: subscribedRepo.id,
+        name: subscribedRepo.name,
+        full_name: subscribedRepo.full_name,
+      },
     };
     const release2: Release = {
       ...createRelease(),
       id: 402,
       tag_name: 'v2.0.0',
       published_at: '2026-09-01T00:00:00.000Z',
-      repository: { id: subscribedRepo.id, name: subscribedRepo.name, full_name: subscribedRepo.full_name },
+      repository: {
+        id: subscribedRepo.id,
+        name: subscribedRepo.name,
+        full_name: subscribedRepo.full_name,
+      },
     };
 
     const useTestStore = createRealZustandTestStore({

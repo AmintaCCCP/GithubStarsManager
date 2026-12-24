@@ -38,7 +38,9 @@ vi.mock('../features/repositories/hooks/useRepositoryReleaseSheet', () => ({
 
 vi.mock('./MarkdownRenderer', () => ({
   default: ({ content, fontSize }: { content: string; fontSize?: string }) => (
-    <div data-testid="markdown" data-font-size={fontSize}>{content}</div>
+    <div data-testid="markdown" data-font-size={fontSize}>
+      {content}
+    </div>
   ),
 }));
 
@@ -82,13 +84,8 @@ const createRelease = (id: number, assetCount = 0): Release => ({
   repository: { id: repository.id, name: repository.name, full_name: repository.full_name },
 });
 
-const renderSheet = () => render(
-  <RepositoryReleaseSheet
-    isOpen
-    onClose={vi.fn()}
-    repository={repository}
-  />
-);
+const renderSheet = () =>
+  render(<RepositoryReleaseSheet isOpen onClose={vi.fn()} repository={repository} />);
 
 // 侧栏现在还会渲染 Repository Health 事实面板，面板里的「最新稳定版本」同样是 tag 名，
 // 因此针对 Release 条目的查询必须限定在 Release 列表容器内，避免与事实面板串台。
@@ -97,7 +94,9 @@ const releaseList = () => within(screen.getByTestId('release-list'));
 describe('RepositoryReleaseSheet', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    hookMocks.state.releases = Array.from({ length: 11 }, (_, index) => createRelease(index + 1, index === 0 ? 7 : 0));
+    hookMocks.state.releases = Array.from({ length: 11 }, (_, index) =>
+      createRelease(index + 1, index === 0 ? 7 : 0),
+    );
     hookMocks.state.isLoading = false;
     hookMocks.state.error = null;
     hookMocks.state.summaries = {};
@@ -124,9 +123,11 @@ describe('RepositoryReleaseSheet', () => {
     const zipRow = screen.getByText('Source code (v1.zip)').closest('tr');
     expect(zipRow).not.toBeNull();
     await user.click(within(zipRow!).getByRole('button', { name: '下载' }));
-    expect(hookMocks.downloadAsset).toHaveBeenCalledWith(expect.objectContaining({
-      authenticatedUrl: 'https://api.github.com/repos/owner/example-repository/zipball/v1',
-    }));
+    expect(hookMocks.downloadAsset).toHaveBeenCalledWith(
+      expect.objectContaining({
+        authenticatedUrl: 'https://api.github.com/repos/owner/example-repository/zipball/v1',
+      }),
+    );
     expect(screen.queryByText('Source code (v1.tar.gz)')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'v1 资产分页 next page' }));
@@ -147,15 +148,53 @@ describe('RepositoryReleaseSheet', () => {
 
   it('shows the same platform badges as the Release page for asset icons', async () => {
     const user = userEvent.setup();
-    hookMocks.state.releases = [{
-      ...createRelease(1, 0),
-      assets: [
-        { id: 901, name: 'MyApp-1.0.dmg', size: 1024, download_count: 0, browser_download_url: 'https://example.com/MyApp-1.0.dmg', content_type: 'application/x-apple-diskimage', created_at: '2026-01-01T00:00:00.000Z', updated_at: '2026-01-01T00:00:00.000Z' },
-        { id: 902, name: 'MyApp-1.0-setup.exe', size: 2048, download_count: 0, browser_download_url: 'https://example.com/MyApp-1.0-setup.exe', content_type: 'application/x-msdownload', created_at: '2026-01-01T00:00:00.000Z', updated_at: '2026-01-01T00:00:00.000Z' },
-        { id: 903, name: 'myapp-1.0-linux-amd64.tar.gz', size: 4096, download_count: 0, browser_download_url: 'https://example.com/myapp-1.0-linux-amd64.tar.gz', content_type: 'application/gzip', created_at: '2026-01-01T00:00:00.000Z', updated_at: '2026-01-01T00:00:00.000Z' },
-        { id: 904, name: 'myapp-1.0.zip', size: 8192, download_count: 0, browser_download_url: 'https://example.com/myapp-1.0.zip', content_type: 'application/zip', created_at: '2026-01-01T00:00:00.000Z', updated_at: '2026-01-01T00:00:00.000Z' },
-      ],
-    }];
+    hookMocks.state.releases = [
+      {
+        ...createRelease(1, 0),
+        assets: [
+          {
+            id: 901,
+            name: 'MyApp-1.0.dmg',
+            size: 1024,
+            download_count: 0,
+            browser_download_url: 'https://example.com/MyApp-1.0.dmg',
+            content_type: 'application/x-apple-diskimage',
+            created_at: '2026-01-01T00:00:00.000Z',
+            updated_at: '2026-01-01T00:00:00.000Z',
+          },
+          {
+            id: 902,
+            name: 'MyApp-1.0-setup.exe',
+            size: 2048,
+            download_count: 0,
+            browser_download_url: 'https://example.com/MyApp-1.0-setup.exe',
+            content_type: 'application/x-msdownload',
+            created_at: '2026-01-01T00:00:00.000Z',
+            updated_at: '2026-01-01T00:00:00.000Z',
+          },
+          {
+            id: 903,
+            name: 'myapp-1.0-linux-amd64.tar.gz',
+            size: 4096,
+            download_count: 0,
+            browser_download_url: 'https://example.com/myapp-1.0-linux-amd64.tar.gz',
+            content_type: 'application/gzip',
+            created_at: '2026-01-01T00:00:00.000Z',
+            updated_at: '2026-01-01T00:00:00.000Z',
+          },
+          {
+            id: 904,
+            name: 'myapp-1.0.zip',
+            size: 8192,
+            download_count: 0,
+            browser_download_url: 'https://example.com/myapp-1.0.zip',
+            content_type: 'application/zip',
+            created_at: '2026-01-01T00:00:00.000Z',
+            updated_at: '2026-01-01T00:00:00.000Z',
+          },
+        ],
+      },
+    ];
     renderSheet();
 
     await user.click(releaseList().getByText('v1').closest('button')!);
@@ -183,10 +222,12 @@ describe('RepositoryReleaseSheet', () => {
     await user.click(releaseList().getByText('v1').closest('button')!);
     await user.click(screen.getAllByRole('button', { name: '下载' })[0]);
 
-    expect(hookMocks.downloadAsset).toHaveBeenCalledWith(expect.objectContaining({
-      name: 'asset-1-1.zip',
-      url: 'https://example.com/asset-1-1.zip',
-    }));
+    expect(hookMocks.downloadAsset).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'asset-1-1.zip',
+        url: 'https://example.com/asset-1-1.zip',
+      }),
+    );
   });
 
   it('shows cached badge with tooltip and triggers force regeneration from summary tab', async () => {
@@ -210,10 +251,9 @@ describe('RepositoryReleaseSheet', () => {
     expect(screen.getByTestId('markdown')).toHaveTextContent('# 缓存总结');
 
     await user.click(screen.getByRole('button', { name: '重新总结' }));
-    expect(hookMocks.generateSummary).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 1 }),
-      { force: true },
-    );
+    expect(hookMocks.generateSummary).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), {
+      force: true,
+    });
   });
 
   it('hides cached badge for freshly generated summaries while keeping regenerate button', async () => {

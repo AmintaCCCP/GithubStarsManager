@@ -13,7 +13,11 @@ const parsedCss = postcss.parse(indexCssSource, { from: indexCssPath });
 function isInsideComponentsLayer(node: ChildNode): boolean {
   let current: Node | undefined = node.parent;
   while (current) {
-    if (current.type === 'atrule' && (current as AtRule).name === 'layer' && (current as AtRule).params.trim() === 'components') {
+    if (
+      current.type === 'atrule' &&
+      (current as AtRule).name === 'layer' &&
+      (current as AtRule).params.trim() === 'components'
+    ) {
       return true;
     }
     current = current.parent;
@@ -24,7 +28,11 @@ function isInsideComponentsLayer(node: ChildNode): boolean {
 function isInsideMobileOnlyMedia(node: ChildNode): boolean {
   let current: Node | undefined = node.parent;
   while (current) {
-    if (current.type === 'atrule' && (current as AtRule).name === 'media' && (current as AtRule).params.includes('max-width: 639px')) {
+    if (
+      current.type === 'atrule' &&
+      (current as AtRule).name === 'media' &&
+      (current as AtRule).params.includes('max-width: 639px')
+    ) {
       return true;
     }
     current = current.parent;
@@ -75,7 +83,9 @@ describe('index.css Tailwind v4 @layer components cascade', () => {
   });
 
   it('wraps .app-workspace-meta-pill and workspace header rules in @layer components while keeping .app-list-row-tag styling', () => {
-    const workspaceRules = findRulesMatching(/\.app-workspace-(?:page-header|breadcrumb|title|description|meta|page-actions|header-note)/);
+    const workspaceRules = findRulesMatching(
+      /\.app-workspace-(?:page-header|breadcrumb|title|description|meta|page-actions|header-note)/,
+    );
     expect(workspaceRules.length).toBeGreaterThan(0);
 
     for (const rule of workspaceRules) {

@@ -28,7 +28,9 @@ function normalizeLicense(value) {
 }
 
 function performBasicTextSearch(repos, query) {
-  const normalizedQuery = String(query || '').toLowerCase().trim();
+  const normalizedQuery = String(query || '')
+    .toLowerCase()
+    .trim();
   if (!normalizedQuery) return repos;
   const words = normalizedQuery.split(/\s+/).filter(Boolean);
   return repos.filter((repo) => {
@@ -73,23 +75,37 @@ function matchesRepoFilters(repo, filters = {}) {
       : !repo.analyzed_at;
     if (!matches) return false;
   }
-  if (filters.isSubscribed !== undefined && filters.isSubscribed !== !!repo.subscribed_to_releases) {
+  if (
+    filters.isSubscribed !== undefined &&
+    filters.isSubscribed !== !!repo.subscribed_to_releases
+  ) {
     return false;
   }
-  if (filters.isCategoryLocked !== undefined && filters.isCategoryLocked !== !!repo.category_locked) {
+  if (
+    filters.isCategoryLocked !== undefined &&
+    filters.isCategoryLocked !== !!repo.category_locked
+  ) {
     return false;
   }
   if (filters.analysisFailed !== undefined && filters.isAnalyzed === undefined) {
     const failed = !!(repo.analyzed_at && repo.analysis_failed);
     if (filters.analysisFailed !== failed) return false;
   }
-  if (filters.minStars !== undefined && (repo.stargazers_count || 0) < filters.minStars) return false;
-  if (filters.maxStars !== undefined && (repo.stargazers_count || 0) > filters.maxStars) return false;
+  if (filters.minStars !== undefined && (repo.stargazers_count || 0) < filters.minStars)
+    return false;
+  if (filters.maxStars !== undefined && (repo.stargazers_count || 0) > filters.maxStars)
+    return false;
   // Repository Health 事实过滤：与 src/utils/repoSearch.ts 同一套语义，保证 UI 与 MCP 结果一致。
-  if (filters.healthArchived !== undefined && isArchivedRepository(repo) !== filters.healthArchived) {
+  if (
+    filters.healthArchived !== undefined &&
+    isArchivedRepository(repo) !== filters.healthArchived
+  ) {
     return false;
   }
-  if (filters.healthRecentActivity !== undefined && hasRecentActivity(repo) !== filters.healthRecentActivity) {
+  if (
+    filters.healthRecentActivity !== undefined &&
+    hasRecentActivity(repo) !== filters.healthRecentActivity
+  ) {
     return false;
   }
   if (filters.healthHasLicense !== undefined) {
@@ -186,7 +202,9 @@ function buildRepositoryEmbeddingText(repo) {
   if (description && !aiSummary.includes(description)) parts.push(`Description: ${description}`);
   if (customDescription) parts.push(`About: ${customDescription}`);
   if (aiSummary) parts.push(`Summary: ${aiSummary}`);
-  const topics = [...new Set([...(repo.topics || []), ...(repo.ai_tags || []), ...(repo.custom_tags || [])])];
+  const topics = [
+    ...new Set([...(repo.topics || []), ...(repo.ai_tags || []), ...(repo.custom_tags || [])]),
+  ];
   if (topics.length) parts.push(`Topics: ${topics.join(', ')}`);
   if (repo.language) parts.push(`Language: ${repo.language}`);
   const license = normalizeLicense(repo.license);
@@ -197,23 +215,27 @@ function buildRepositoryEmbeddingText(repo) {
 function hasActiveVectorFilters(filters = {}) {
   return Boolean(
     filters.languages?.length ||
-      filters.tags?.length ||
-      filters.platforms?.length ||
-      filters.licenses?.length ||
-      (filters.category && filters.category !== 'all') ||
-      filters.minStars !== undefined ||
-      filters.maxStars !== undefined ||
-      filters.isAnalyzed !== undefined ||
-      filters.isSubscribed !== undefined
+    filters.tags?.length ||
+    filters.platforms?.length ||
+    filters.licenses?.length ||
+    (filters.category && filters.category !== 'all') ||
+    filters.minStars !== undefined ||
+    filters.maxStars !== undefined ||
+    filters.isAnalyzed !== undefined ||
+    filters.isSubscribed !== undefined,
   );
 }
 
 function filterVectorCandidates(candidates, filters, topK) {
-  const ordered = candidates.slice().sort(
-    (left, right) =>
-      right.score - left.score ||
-      String(left.repository.full_name || '').localeCompare(String(right.repository.full_name || ''))
-  );
+  const ordered = candidates
+    .slice()
+    .sort(
+      (left, right) =>
+        right.score - left.score ||
+        String(left.repository.full_name || '').localeCompare(
+          String(right.repository.full_name || ''),
+        ),
+    );
   const filtered = ordered.filter((candidate) => matchesRepoFilters(candidate.repository, filters));
   return {
     matches: filtered.slice(0, Math.max(1, topK)),
@@ -315,7 +337,9 @@ function getLatestCachedRelease(releases, repoId) {
 
   for (const release of releases) {
     if (Number(release?.repository?.id ?? release?.repo_id) !== targetRepoId) continue;
-    const parsed = release.published_at ? Date.parse(release.published_at) : Number.NEGATIVE_INFINITY;
+    const parsed = release.published_at
+      ? Date.parse(release.published_at)
+      : Number.NEGATIVE_INFINITY;
     const candidateDate = Number.isFinite(parsed) ? parsed : Number.NEGATIVE_INFINITY;
     const candidateId = Number(release.id || 0);
 

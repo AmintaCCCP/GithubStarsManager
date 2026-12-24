@@ -86,17 +86,25 @@ async function assertResolvedHostsSafe(rawUrl: string, allowPrivate: boolean): P
   // 归一化覆盖 ::ffff:169.254.169.254 等 IPv4 映射型写法
   const violating = addresses.find(({ address }) => {
     const normalized = normalizeHostname(address);
-    return ALWAYS_BLOCKED_RESOLVED_IPS.has(normalized) || (!allowPrivate && isPrivateOrLoopback(normalized));
+    return (
+      ALWAYS_BLOCKED_RESOLVED_IPS.has(normalized) ||
+      (!allowPrivate && isPrivateOrLoopback(normalized))
+    );
   });
   if (violating) {
     const normalized = normalizeHostname(violating.address);
     const kind = ALWAYS_BLOCKED_RESOLVED_IPS.has(normalized) ? 'protected' : 'private';
-    throw new Error(`Blocked proxy request: hostname '${hostname}' resolves to ${kind} address '${normalized}'`);
+    throw new Error(
+      `Blocked proxy request: hostname '${hostname}' resolves to ${kind} address '${normalized}'`,
+    );
   }
 }
 
 /** 过滤出策略允许的解析结果：IMDS/未指定地址任何档位拒绝，严格档额外拒绝私网/回环段。 */
-function filterAllowedAddresses(allowPrivate: boolean, addresses: LookupAddress[]): LookupAddress[] {
+function filterAllowedAddresses(
+  allowPrivate: boolean,
+  addresses: LookupAddress[],
+): LookupAddress[] {
   return addresses.filter(({ address }) => {
     const normalized = normalizeHostname(address);
     if (ALWAYS_BLOCKED_RESOLVED_IPS.has(normalized)) return false;
@@ -105,7 +113,11 @@ function filterAllowedAddresses(allowPrivate: boolean, addresses: LookupAddress[
   });
 }
 
-type SafeLookupCallback = (err: Error | null, address?: string | LookupAddress[], family?: number) => void;
+type SafeLookupCallback = (
+  err: Error | null,
+  address?: string | LookupAddress[],
+  family?: number,
+) => void;
 type SafeLookup = (hostname: string, options: LookupOptions, callback: SafeLookupCallback) => void;
 
 /** 连接级固定：自定义 lookup 在解析时即执行策略校验，Node 直接连接校验通过的
@@ -117,7 +129,11 @@ export function createSafeLookup(allowPrivate: boolean): SafeLookup {
       .then((all) => {
         const valid = filterAllowedAddresses(allowPrivate, all);
         if (!valid.length) {
-          callback(new Error(`Blocked proxy request: hostname '${hostname}' has no allowed resolved address`));
+          callback(
+            new Error(
+              `Blocked proxy request: hostname '${hostname}' has no allowed resolved address`,
+            ),
+          );
           return;
         }
         if (options.all) {
@@ -127,7 +143,9 @@ export function createSafeLookup(allowPrivate: boolean): SafeLookup {
         if (options.family === 4 || options.family === 6) {
           const match = valid.find((a) => a.family === options.family);
           if (!match) {
-            const err = new Error(`No IPv${options.family} record for '${hostname}' passed policy`) as NodeJS.ErrnoException;
+            const err = new Error(
+              `No IPv${options.family} record for '${hostname}' passed policy`,
+            ) as NodeJS.ErrnoException;
             err.code = 'ENOTFOUND';
             callback(err);
             return;
@@ -163,7 +181,10 @@ function getDirectAgents(allowPrivate: boolean): { httpAgent: HttpAgent; httpsAg
     };
     cached = {
       httpAgent: new HttpAgent({ ...sharedPoolOptions, lookup: safeLookup } as HttpAgentOptions),
-      httpsAgent: new HttpsAgent({ ...sharedPoolOptions, lookup: safeLookup } as unknown as HttpsAgentOptions),
+      httpsAgent: new HttpsAgent({
+        ...sharedPoolOptions,
+        lookup: safeLookup,
+      } as unknown as HttpsAgentOptions),
     };
     directAgentCache.set(allowPrivate, cached);
   }
@@ -187,7 +208,10 @@ const socksAgentCache: SocksAgentCacheEntry[] = [];
 
 function normalizeSocksKey(proxyConfig: ProxyConfig): NormalizedSocksKey {
   return {
-    host: proxyConfig.host.trim().toLowerCase().replace(/^\[(.+)\]$/, '$1'),
+    host: proxyConfig.host
+      .trim()
+      .toLowerCase()
+      .replace(/^\[(.+)\]$/, '$1'),
     port: Number(proxyConfig.port),
     username: proxyConfig.username ?? '',
     password: proxyConfig.password ?? '',
@@ -200,7 +224,7 @@ function getCachedSocksAgent(key: NormalizedSocksKey): SocksProxyAgent | undefin
       entry.host === key.host &&
       entry.port === key.port &&
       entry.username === key.username &&
-      entry.password === key.password
+      entry.password === key.password,
   );
   if (index === -1) return undefined;
   const [entry] = socksAgentCache.splice(index, 1);
@@ -280,7 +304,10 @@ export interface ValidateUrlOptions {
  *  使 SSRF 过滤看到真实的目标地址。 */
 function normalizeHostname(hostname: string): string {
   // Strip trailing dot first to prevent SSRF bypasses (e.g. "localhost." or "127.0.0.1.")
-  const h = hostname.replace(/\.$/, '').replace(/^\[(.+)\]$/, '$1').toLowerCase();
+  const h = hostname
+    .replace(/\.$/, '')
+    .replace(/^\[(.+)\]$/, '$1')
+    .toLowerCase();
   // Handle hybrid IPv4-mapped IPv6 written with dotted decimals (::ffff:169.254.169.254)
   if (h.startsWith('::ffff:') && h.includes('.')) {
     return h.slice(7);
@@ -301,9 +328,12 @@ function normalizeHostname(hostname: string): string {
 function isPrivateOrLocalIpv6(h: string): boolean {
   if (!h.includes(':')) return false;
   return (
-    h.startsWith('fc') || h.startsWith('fd') ||
-    h.startsWith('fe8') || h.startsWith('fe9') ||
-    h.startsWith('fea') || h.startsWith('feb') ||
+    h.startsWith('fc') ||
+    h.startsWith('fd') ||
+    h.startsWith('fe8') ||
+    h.startsWith('fe9') ||
+    h.startsWith('fea') ||
+    h.startsWith('feb') ||
     h.startsWith('ff')
   );
 }
@@ -324,7 +354,7 @@ export function isPrivateOrLoopback(hostname: string): boolean {
   const h = normalizeHostname(hostname);
   if (BLOCKED_HOSTS.has(h)) return true;
   if (isLocalOrLanHostname(h)) return true;
-  if (PRIVATE_IP_PATTERNS.some(p => p.test(h))) return true;
+  if (PRIVATE_IP_PATTERNS.some((p) => p.test(h))) return true;
   if (isPrivateOrLocalIpv6(h)) return true;
   return false;
 }
@@ -358,7 +388,7 @@ export function validateUrl(rawUrl: string, opts: ValidateUrlOptions = {}): void
   if (isLocalOrLanHostname(hostname)) {
     throw new Error(`Blocked proxy request: LAN hostname '${hostname}' is not allowed`);
   }
-  if (PRIVATE_IP_PATTERNS.some(p => p.test(hostname))) {
+  if (PRIVATE_IP_PATTERNS.some((p) => p.test(hostname))) {
     throw new Error(`Blocked proxy request: private IP '${hostname}' is not allowed`);
   }
   if (isPrivateOrLocalIpv6(hostname)) {
@@ -367,7 +397,15 @@ export function validateUrl(rawUrl: string, opts: ValidateUrlOptions = {}): void
 }
 
 export async function proxyRequest(options: ProxyRequestOptions): Promise<ProxyResponse> {
-  const { url, method, headers = {}, body, timeout = 30000, proxyConfig, preserveRawResponse = false } = options;
+  const {
+    url,
+    method,
+    headers = {},
+    body,
+    timeout = 30000,
+    proxyConfig,
+    preserveRawResponse = false,
+  } = options;
 
   try {
     validateUrl(url, { allowPrivate: options.allowPrivate });
@@ -442,7 +480,7 @@ export async function proxyRequest(options: ProxyRequestOptions): Promise<ProxyR
       if (currentBody && currentMethod !== 'GET' && currentMethod !== 'HEAD') {
         axiosConfig.data = currentBody;
         const hasContentType = Object.keys(currentHeaders).some(
-          k => k.toLowerCase() === 'content-type'
+          (k) => k.toLowerCase() === 'content-type',
         );
         if (!hasContentType && typeof currentBody === 'object') {
           axiosConfig.headers = { ...axiosConfig.headers, 'Content-Type': 'application/json' };
@@ -463,14 +501,19 @@ export async function proxyRequest(options: ProxyRequestOptions): Promise<ProxyR
           // 防止 Authorization/Cookie/API Key 泄露到其他主机或明文通道
           if (new URL(nextUrl).origin !== new URL(currentUrl).origin) {
             currentHeaders = Object.fromEntries(
-              Object.entries(currentHeaders).filter(([k]) => !CREDENTIAL_HEADERS.has(k.toLowerCase())),
+              Object.entries(currentHeaders).filter(
+                ([k]) => !CREDENTIAL_HEADERS.has(k.toLowerCase()),
+              ),
             );
           }
           // 与 follow-redirects 既有语义保持一致：303 固定转 GET；
           // 301/302 对 POST 转 GET；307/308 及其余方法（WebDAV PROPFIND 等）
           // 保留原方法与请求体
-          if (response.status === 303
-            || ((response.status === 301 || response.status === 302) && currentMethod.toUpperCase() === 'POST')) {
+          if (
+            response.status === 303 ||
+            ((response.status === 301 || response.status === 302) &&
+              currentMethod.toUpperCase() === 'POST')
+          ) {
             currentMethod = 'GET';
             currentBody = undefined;
           }
@@ -484,7 +527,10 @@ export async function proxyRequest(options: ProxyRequestOptions): Promise<ProxyR
         }
       }
 
-      logger.info('proxy.response', `${currentMethod} ${redactUrl(currentUrl)} -> ${response.status}`);
+      logger.info(
+        'proxy.response',
+        `${currentMethod} ${redactUrl(currentUrl)} -> ${response.status}`,
+      );
 
       const responseHeaders: Record<string, string> = {};
       if (response.headers) {
@@ -516,24 +562,52 @@ export async function proxyRequest(options: ProxyRequestOptions): Promise<ProxyR
   } catch (error) {
     if (axios.isAxiosError(error)) {
       if (error.code === 'ECONNABORTED' || error.message.includes('timeout')) {
-        return { status: 504, headers: {}, data: { error: 'Gateway Timeout', code: 'GATEWAY_TIMEOUT' } };
+        return {
+          status: 504,
+          headers: {},
+          data: { error: 'Gateway Timeout', code: 'GATEWAY_TIMEOUT' },
+        };
       }
       if (error.code === 'ECONNREFUSED') {
-        return { status: 502, headers: {}, data: { error: 'Proxy connection refused', code: 'PROXY_CONNECTION_REFUSED', details: error.message } };
+        return {
+          status: 502,
+          headers: {},
+          data: {
+            error: 'Proxy connection refused',
+            code: 'PROXY_CONNECTION_REFUSED',
+            details: error.message,
+          },
+        };
       }
       if (error.code === 'ETIMEDOUT') {
-        return { status: 504, headers: {}, data: { error: 'Proxy connection timeout', code: 'PROXY_TIMEOUT', details: error.message } };
+        return {
+          status: 504,
+          headers: {},
+          data: {
+            error: 'Proxy connection timeout',
+            code: 'PROXY_TIMEOUT',
+            details: error.message,
+          },
+        };
       }
       if (error.response) {
         // 请求已发出，服务器返回了错误状态码
         return {
           status: error.response.status,
           headers: {},
-          data: error.response.data || { error: 'Upstream error' }
+          data: error.response.data || { error: 'Upstream error' },
         };
       }
     }
     logger.errorFromError('proxy.error', 'Proxy request failed', error);
-    return { status: 502, headers: {}, data: { error: 'Bad Gateway', code: 'BAD_GATEWAY', details: error instanceof Error ? error.message : 'Unknown error' } };
+    return {
+      status: 502,
+      headers: {},
+      data: {
+        error: 'Bad Gateway',
+        code: 'BAD_GATEWAY',
+        details: error instanceof Error ? error.message : 'Unknown error',
+      },
+    };
   }
 }

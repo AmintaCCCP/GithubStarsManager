@@ -75,15 +75,15 @@ const createStoreState = () => ({
 
 let storeState = createStoreState();
 const mockUseAppStore = vi.mocked(useAppStore);
-const renderActions = () => renderHook(() => useBulkRepositoryActions({ allCategories: categories }));
+const renderActions = () =>
+  renderHook(() => useBulkRepositoryActions({ allCategories: categories }));
 
 describe('useBulkRepositoryActions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     storeState = createStoreState();
-    mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) => (
-      selector ? selector(storeState) : storeState
-    )) as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) =>
+      selector ? selector(storeState) : storeState) as typeof useAppStore);
     mocks.confirm.mockResolvedValue(true);
     mocks.forceSyncToBackend.mockResolvedValue(undefined);
     mocks.unstarRepository.mockResolvedValue(undefined);
@@ -106,7 +106,9 @@ describe('useBulkRepositoryActions', () => {
   it('deletes only remote-successful repositories, reports partial batch unstar failure, and syncs once', async () => {
     const first = repository(1);
     const second = repository(2);
-    mocks.unstarRepository.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('network unavailable'));
+    mocks.unstarRepository
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('network unavailable'));
     const { result } = renderActions();
 
     await act(async () => {
@@ -158,13 +160,23 @@ describe('useBulkRepositoryActions', () => {
       expect.any(Object),
     );
     expect(mocks.unstarRepository).toHaveBeenCalledTimes(2);
-    expect(mocks.unstarRepository).toHaveBeenCalledWith('owner', 'repository-1', expect.any(AbortSignal));
-    expect(mocks.unstarRepository).toHaveBeenCalledWith('owner', 'repository-2', expect.any(AbortSignal));
+    expect(mocks.unstarRepository).toHaveBeenCalledWith(
+      'owner',
+      'repository-1',
+      expect.any(AbortSignal),
+    );
+    expect(mocks.unstarRepository).toHaveBeenCalledWith(
+      'owner',
+      'repository-2',
+      expect.any(AbortSignal),
+    );
     expect(storeState.deleteRepositories).toHaveBeenCalledTimes(1);
     expect(storeState.deleteRepositories).toHaveBeenCalledWith([active.id, unknownState.id]);
     expect(mocks.forceSyncToBackend).toHaveBeenCalledTimes(1);
     expect(mocks.toast).toHaveBeenCalledWith(
-      expect.stringContaining('已跳过 1 个已归档仓库（GitHub 限制了对其的 Star/Unstar 操作）：\nowner/repository-3'),
+      expect.stringContaining(
+        '已跳过 1 个已归档仓库（GitHub 限制了对其的 Star/Unstar 操作）：\nowner/repository-3',
+      ),
       'warning',
     );
   });
@@ -180,7 +192,9 @@ describe('useBulkRepositoryActions', () => {
       await result.current.unstar([active, archivedOne]);
     });
     expect(mocks.toast).toHaveBeenLastCalledWith(
-      expect.stringContaining('Skipped 1 archived repository (GitHub restricts Star/Unstar operations):\nowner/repository-2'),
+      expect.stringContaining(
+        'Skipped 1 archived repository (GitHub restricts Star/Unstar operations):\nowner/repository-2',
+      ),
       'warning',
     );
 
@@ -188,7 +202,9 @@ describe('useBulkRepositoryActions', () => {
       await result.current.unstar([active, archivedOne, archivedTwo]);
     });
     expect(mocks.toast).toHaveBeenLastCalledWith(
-      expect.stringContaining('Skipped 2 archived repositories (GitHub restricts Star/Unstar operations):\nowner/repository-2\nowner/repository-3'),
+      expect.stringContaining(
+        'Skipped 2 archived repositories (GitHub restricts Star/Unstar operations):\nowner/repository-2\nowner/repository-3',
+      ),
       'warning',
     );
   });
@@ -369,16 +385,21 @@ describe('useBulkRepositoryActions', () => {
     const resolvers: Array<() => void> = [];
     const signals: Array<AbortSignal | undefined> = [];
     mocks.unstarRepository.mockImplementation(
-      (_owner: string, _name: string, signal?: AbortSignal) => new Promise<void>((resolve, reject) => {
-        signals.push(signal);
-        if (resolvers.length === 0) {
-          resolvers.push(resolve);
-          return;
-        }
-        signal?.addEventListener('abort', () => {
-          reject(new DOMException('Aborted', 'AbortError'));
-        }, { once: true });
-      }),
+      (_owner: string, _name: string, signal?: AbortSignal) =>
+        new Promise<void>((resolve, reject) => {
+          signals.push(signal);
+          if (resolvers.length === 0) {
+            resolvers.push(resolve);
+            return;
+          }
+          signal?.addEventListener(
+            'abort',
+            () => {
+              reject(new DOMException('Aborted', 'AbortError'));
+            },
+            { once: true },
+          );
+        }),
     );
 
     const { result } = renderActions();
@@ -395,12 +416,16 @@ describe('useBulkRepositoryActions', () => {
     expect(mocks.useForegroundTaskGuard).toHaveBeenLastCalledWith(true);
     // Bounded concurrency = 3: first 3 start in parallel, remaining 2 are queued
     expect(mocks.unstarRepository).toHaveBeenCalledTimes(3);
-    expect(mocks.unstarRepository).toHaveBeenCalledWith('owner', 'repository-1', expect.any(AbortSignal));
+    expect(mocks.unstarRepository).toHaveBeenCalledWith(
+      'owner',
+      'repository-1',
+      expect.any(AbortSignal),
+    );
 
     act(() => {
       result.current.requestStopUnstar();
     });
-    expect(signals.every(signal => signal?.aborted)).toBe(true);
+    expect(signals.every((signal) => signal?.aborted)).toBe(true);
 
     let completed!: boolean;
     await act(async () => {
@@ -429,16 +454,21 @@ describe('useBulkRepositoryActions', () => {
     let rejectFirst!: (err: Error) => void;
     let callCount = 0;
     mocks.unstarRepository.mockImplementation(
-      (_owner: string, _name: string, signal?: AbortSignal) => new Promise<void>((_resolve, reject) => {
-        callCount += 1;
-        if (callCount === 1) {
-          rejectFirst = reject;
-          return;
-        }
-        signal?.addEventListener('abort', () => {
-          reject(new DOMException('Aborted', 'AbortError'));
-        }, { once: true });
-      }),
+      (_owner: string, _name: string, signal?: AbortSignal) =>
+        new Promise<void>((_resolve, reject) => {
+          callCount += 1;
+          if (callCount === 1) {
+            rejectFirst = reject;
+            return;
+          }
+          signal?.addEventListener(
+            'abort',
+            () => {
+              reject(new DOMException('Aborted', 'AbortError'));
+            },
+            { once: true },
+          );
+        }),
     );
 
     const { result } = renderActions();
@@ -512,22 +542,28 @@ describe('useBulkRepositoryActions', () => {
     const repos = Array.from({ length: 6 }, (_, i) => repository(i + 1));
     const signals: Array<AbortSignal | undefined> = [];
 
-    mocks.unstarRepository.mockImplementation(async (_owner: string, name: string, signal?: AbortSignal) => {
-      signals.push(signal);
-      if (name === 'repository-1') return;
-      if (name === 'repository-2') {
-        const abortErr = new Error('Aborted');
-        abortErr.name = 'AbortError';
-        throw abortErr;
-      }
-      await new Promise<void>((_resolve, reject) => {
-        signal?.addEventListener('abort', () => {
+    mocks.unstarRepository.mockImplementation(
+      async (_owner: string, name: string, signal?: AbortSignal) => {
+        signals.push(signal);
+        if (name === 'repository-1') return;
+        if (name === 'repository-2') {
           const abortErr = new Error('Aborted');
           abortErr.name = 'AbortError';
-          reject(abortErr);
-        }, { once: true });
-      });
-    });
+          throw abortErr;
+        }
+        await new Promise<void>((_resolve, reject) => {
+          signal?.addEventListener(
+            'abort',
+            () => {
+              const abortErr = new Error('Aborted');
+              abortErr.name = 'AbortError';
+              reject(abortErr);
+            },
+            { once: true },
+          );
+        });
+      },
+    );
 
     const { result } = renderActions();
     let completed = false;
@@ -537,7 +573,7 @@ describe('useBulkRepositoryActions', () => {
 
     expect(completed).toBe(true);
     expect(mocks.unstarRepository).toHaveBeenCalledTimes(3);
-    expect(signals.every(signal => signal?.aborted)).toBe(true);
+    expect(signals.every((signal) => signal?.aborted)).toBe(true);
     expect(storeState.deleteRepositories).toHaveBeenCalledTimes(1);
     expect(storeState.deleteRepositories).toHaveBeenCalledWith([1]);
     expect(mocks.forceSyncToBackend).toHaveBeenCalledTimes(1);

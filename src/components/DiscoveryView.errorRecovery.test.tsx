@@ -63,13 +63,19 @@ describe('DiscoveryView inline error recovery', () => {
       language: 'en',
       discoveryChannels: weeklyChannels,
       discoveryRepos: { weekly: [] } as unknown as Record<DiscoveryChannelId, DiscoveryRepo[]>,
-      discoveryLastRefresh: { weekly: null } as unknown as Record<DiscoveryChannelId, string | null>,
+      discoveryLastRefresh: { weekly: null } as unknown as Record<
+        DiscoveryChannelId,
+        string | null
+      >,
       discoveryIsLoading: { weekly: false } as unknown as Record<DiscoveryChannelId, boolean>,
       discoveryIsLoadingMore: { weekly: false } as unknown as Record<DiscoveryChannelId, boolean>,
       discoveryError: {
         weekly: 'The request timed out. Please try again later.',
       } as unknown as Record<DiscoveryChannelId, string | null>,
-      discoveryLoadMoreError: { weekly: null } as unknown as Record<DiscoveryChannelId, string | null>,
+      discoveryLoadMoreError: { weekly: null } as unknown as Record<
+        DiscoveryChannelId,
+        string | null
+      >,
       discoveryHydrationState: {},
       selectedDiscoveryChannel: 'weekly' as DiscoveryChannelId,
       setSelectedDiscoveryChannel: vi.fn(),

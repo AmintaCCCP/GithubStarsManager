@@ -110,15 +110,18 @@ export default {
 
       // POST /query — 向量相似度查询
       if (request.method === 'POST' && url.pathname === '/query') {
-        const { vector, topK = QUERY_DEFAULT_TOPK, threshold = 0.35 } = (await request.json()) as QueryRequest;
+        const {
+          vector,
+          topK = QUERY_DEFAULT_TOPK,
+          threshold = 0.35,
+        } = (await request.json()) as QueryRequest;
         if (!Array.isArray(vector) || vector.length === 0) {
           return jsonResponse({ success: false, error: 'vector array required' }, 400);
         }
         // returnMetadata:'all' caps topK at 50 (Vectorize V2 limits); clamp so
         // an oversized/negative/NaN topK degrades gracefully instead of erroring.
-        const requestedTopK = typeof topK === 'number' && Number.isFinite(topK)
-          ? Math.floor(topK)
-          : QUERY_DEFAULT_TOPK;
+        const requestedTopK =
+          typeof topK === 'number' && Number.isFinite(topK) ? Math.floor(topK) : QUERY_DEFAULT_TOPK;
         const clampedTopK = Math.min(Math.max(requestedTopK, 1), QUERY_TOPK_LIMIT);
         const matches = await env.VECTORIZE.query(vector, {
           topK: clampedTopK,
@@ -161,9 +164,7 @@ export default {
             topK: 100,
             returnMetadata: 'none',
           });
-          const staleIds = result.matches
-            .filter((m) => !keepSet.has(m.id))
-            .map((m) => m.id);
+          const staleIds = result.matches.filter((m) => !keepSet.has(m.id)).map((m) => m.id);
           if (staleIds.length === 0) break;
           await env.VECTORIZE.deleteByIds(staleIds);
           totalDeleted += staleIds.length;

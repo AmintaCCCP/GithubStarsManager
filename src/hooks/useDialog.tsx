@@ -1,9 +1,14 @@
-
-
-
-
 import { useT } from '../i18n/useT';
-import React, { useState, useCallback, createContext, useContext, ReactNode, useMemo, useRef, useEffect } from 'react';
+import React, {
+  useState,
+  useCallback,
+  createContext,
+  useContext,
+  ReactNode,
+  useMemo,
+  useRef,
+  useEffect,
+} from 'react';
 import { Toast, type ToastOptions, type ToastType } from '../components/ui/Toast';
 import { enqueueToast, TOAST_DURATIONS, type ToastItem } from '../components/ui/toast-queue';
 import * as ToastPrimitive from '@radix-ui/react-toast';
@@ -38,14 +43,18 @@ interface DialogContextValue {
     onUndo: () => void | Promise<void>,
     options?: number | ToastUndoOptions,
   ) => void;
-  confirm: (title: string, message: string, options?: {
-    confirmText?: string;
-    cancelText?: string;
-    extraActionText?: string;
-    onExtraAction?: () => void;
-    type?: 'danger' | 'warning' | 'info';
-    signal?: AbortSignal;
-  }) => Promise<boolean>;
+  confirm: (
+    title: string,
+    message: string,
+    options?: {
+      confirmText?: string;
+      cancelText?: string;
+      extraActionText?: string;
+      onExtraAction?: () => void;
+      type?: 'danger' | 'warning' | 'info';
+      signal?: AbortSignal;
+    },
+  ) => Promise<boolean>;
 }
 
 const DialogContext = createContext<DialogContextValue | null>(null);
@@ -96,14 +105,17 @@ export const DialogProvider: React.FC<DialogProviderProps> = ({ children }) => {
     }
   }, [toasts]);
 
-  useEffect(() => () => {
-    toastDismissCallbacksRef.current.clear();
-    pendingCleanupRef.current?.();
-    pendingCleanupRef.current = null;
-    pendingExtraActionRef.current = null;
-    pendingResolveRef.current?.(false);
-    pendingResolveRef.current = null;
-  }, []);
+  useEffect(
+    () => () => {
+      toastDismissCallbacksRef.current.clear();
+      pendingCleanupRef.current?.();
+      pendingCleanupRef.current = null;
+      pendingExtraActionRef.current = null;
+      pendingResolveRef.current?.(false);
+      pendingResolveRef.current = null;
+    },
+    [],
+  );
 
   const toast = useCallback((message: string, type: ToastType = 'info', options?: ToastOptions) => {
     const id = nextToastIdRef.current++;
@@ -121,103 +133,104 @@ export const DialogProvider: React.FC<DialogProviderProps> = ({ children }) => {
     setToasts((prev) => enqueueToast(prev, nextToast));
   }, []);
 
-  const toastUndo = useCallback((
-    message: string,
-    onUndo: () => void | Promise<void>,
-    options?: number | ToastUndoOptions,
-  ) => {
-    const resolvedOptions: ToastUndoOptions = typeof options === 'number'
-      ? { duration: options }
-      : (options ?? {});
-    let undone = false;
-    let dismissed = false;
-    toast(message, resolvedOptions.type ?? 'success', {
-      duration: resolvedOptions.duration ?? DEFAULT_UNDO_TOAST_DURATION_MS,
-      action: {
-        label: resolvedOptions.undoLabel ?? t('useDialog.undo'),
-        onClick: () => {
-          if (undone) return;
-          undone = true;
-          try {
-            void Promise.resolve(onUndo()).catch((error) => {
+  const toastUndo = useCallback(
+    (message: string, onUndo: () => void | Promise<void>, options?: number | ToastUndoOptions) => {
+      const resolvedOptions: ToastUndoOptions =
+        typeof options === 'number' ? { duration: options } : (options ?? {});
+      let undone = false;
+      let dismissed = false;
+      toast(message, resolvedOptions.type ?? 'success', {
+        duration: resolvedOptions.duration ?? DEFAULT_UNDO_TOAST_DURATION_MS,
+        action: {
+          label: resolvedOptions.undoLabel ?? t('useDialog.undo'),
+          onClick: () => {
+            if (undone) return;
+            undone = true;
+            try {
+              void Promise.resolve(onUndo()).catch((error) => {
+                console.warn('[useDialog] toastUndo rollback failed', error);
+              });
+            } catch (error) {
               console.warn('[useDialog] toastUndo rollback failed', error);
+            }
+          },
+        },
+        onDismiss: () => {
+          if (undone || dismissed) return;
+          dismissed = true;
+          if (!resolvedOptions.onDismiss) return;
+          try {
+            void Promise.resolve(resolvedOptions.onDismiss()).catch((error) => {
+              console.warn('[useDialog] toastUndo onDismiss failed', error);
             });
           } catch (error) {
-            console.warn('[useDialog] toastUndo rollback failed', error);
+            console.warn('[useDialog] toastUndo onDismiss failed', error);
           }
         },
-      },
-      onDismiss: () => {
-        if (undone || dismissed) return;
-        dismissed = true;
-        if (!resolvedOptions.onDismiss) return;
-        try {
-          void Promise.resolve(resolvedOptions.onDismiss()).catch((error) => {
-            console.warn('[useDialog] toastUndo onDismiss failed', error);
-          });
-        } catch (error) {
-          console.warn('[useDialog] toastUndo onDismiss failed', error);
-        }
-      },
-    });
-  }, [t, toast]);
+      });
+    },
+    [t, toast],
+  );
 
   const closeToast = useCallback((id: number) => {
     setToasts((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
-  const confirm = useCallback((
-    title: string,
-    message: string,
-    options?: {
-      confirmText?: string;
-      cancelText?: string;
-      extraActionText?: string;
-      onExtraAction?: () => void;
-      type?: 'danger' | 'warning' | 'info';
-      signal?: AbortSignal;
-    }
-  ): Promise<boolean> => {
-    if (options?.signal?.aborted) {
-      return Promise.resolve(false);
-    }
-
-    // Cancel any pending confirm so its awaiter does not hang.
-    pendingCleanupRef.current?.();
-    pendingCleanupRef.current = null;
-    pendingExtraActionRef.current = null;
-    pendingResolveRef.current?.(false);
-    pendingResolveRef.current = null;
-
-    return new Promise((resolve) => {
-      pendingResolveRef.current = resolve;
-      pendingExtraActionRef.current = options?.onExtraAction ?? null;
-      const signal = options?.signal;
-      if (signal) {
-        const handleAbort = () => {
-          if (pendingResolveRef.current !== resolve) return;
-          pendingCleanupRef.current = null;
-          pendingExtraActionRef.current = null;
-          pendingResolveRef.current = null;
-          resolve(false);
-          setConfirmState((prev) => ({ ...prev, isOpen: false }));
-        };
-        signal.addEventListener('abort', handleAbort, { once: true });
-        pendingCleanupRef.current = () => {
-          signal.removeEventListener('abort', handleAbort);
-        };
+  const confirm = useCallback(
+    (
+      title: string,
+      message: string,
+      options?: {
+        confirmText?: string;
+        cancelText?: string;
+        extraActionText?: string;
+        onExtraAction?: () => void;
+        type?: 'danger' | 'warning' | 'info';
+        signal?: AbortSignal;
+      },
+    ): Promise<boolean> => {
+      if (options?.signal?.aborted) {
+        return Promise.resolve(false);
       }
-      setConfirmState({
-        isOpen: true,
-        title,
-        message,
-        confirmText: options?.confirmText,
-        cancelText: options?.cancelText,
-        extraActionText: options?.extraActionText,
-        type: options?.type || 'warning',
+
+      // Cancel any pending confirm so its awaiter does not hang.
+      pendingCleanupRef.current?.();
+      pendingCleanupRef.current = null;
+      pendingExtraActionRef.current = null;
+      pendingResolveRef.current?.(false);
+      pendingResolveRef.current = null;
+
+      return new Promise((resolve) => {
+        pendingResolveRef.current = resolve;
+        pendingExtraActionRef.current = options?.onExtraAction ?? null;
+        const signal = options?.signal;
+        if (signal) {
+          const handleAbort = () => {
+            if (pendingResolveRef.current !== resolve) return;
+            pendingCleanupRef.current = null;
+            pendingExtraActionRef.current = null;
+            pendingResolveRef.current = null;
+            resolve(false);
+            setConfirmState((prev) => ({ ...prev, isOpen: false }));
+          };
+          signal.addEventListener('abort', handleAbort, { once: true });
+          pendingCleanupRef.current = () => {
+            signal.removeEventListener('abort', handleAbort);
+          };
+        }
+        setConfirmState({
+          isOpen: true,
+          title,
+          message,
+          confirmText: options?.confirmText,
+          cancelText: options?.cancelText,
+          extraActionText: options?.extraActionText,
+          type: options?.type || 'warning',
+        });
       });
-    });
-  }, []);
+    },
+    [],
+  );
 
   const handleConfirm = useCallback(() => {
     pendingCleanupRef.current?.();
@@ -248,11 +261,14 @@ export const DialogProvider: React.FC<DialogProviderProps> = ({ children }) => {
     setConfirmState((prev) => ({ ...prev, isOpen: false }));
   }, []);
 
-  const value = useMemo<DialogContextValue>(() => ({
-    toast,
-    toastUndo,
-    confirm,
-  }), [toast, toastUndo, confirm]);
+  const value = useMemo<DialogContextValue>(
+    () => ({
+      toast,
+      toastUndo,
+      confirm,
+    }),
+    [toast, toastUndo, confirm],
+  );
 
   const orderedToasts = useMemo(() => [...toasts].reverse(), [toasts]);
 
@@ -276,8 +292,8 @@ export const DialogProvider: React.FC<DialogProviderProps> = ({ children }) => {
           isOpen={confirmState.isOpen}
           title={confirmState.title}
           message={confirmState.message}
-          confirmText={confirmState.confirmText ?? (t('useDialog.confirm'))}
-          cancelText={confirmState.cancelText ?? (t('useDialog.cancel'))}
+          confirmText={confirmState.confirmText ?? t('useDialog.confirm')}
+          cancelText={confirmState.cancelText ?? t('useDialog.cancel')}
           extraActionText={confirmState.extraActionText}
           type={confirmState.type}
           onConfirm={handleConfirm}

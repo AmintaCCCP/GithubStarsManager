@@ -69,7 +69,10 @@ export type TelegramChannelTransport = (channel: string, before?: string) => Pro
  * 主进程 IPC（跟随应用代理），失败时回退 fullstack 服务端路由；两者都不可用
  * 时抛错（纯浏览器模式不支持）。
  */
-export const defaultTelegramChannelTransport: TelegramChannelTransport = async (channel, before) => {
+export const defaultTelegramChannelTransport: TelegramChannelTransport = async (
+  channel,
+  before,
+) => {
   let desktopError: unknown = null;
   if (typeof window !== 'undefined' && window.electronAPI?.telegramFetchChannel) {
     try {
@@ -82,10 +85,13 @@ export const defaultTelegramChannelTransport: TelegramChannelTransport = async (
   const backendUrl = backend.backendUrl;
   if (backendUrl) {
     const suffix = before ? `?before=${encodeURIComponent(before)}` : '';
-    const response = await fetch(`${backendUrl}/telegram/channel/${encodeURIComponent(channel)}${suffix}`, {
-      headers: getBackendAuthHeaders(),
-      signal: AbortSignal.timeout(30_000),
-    });
+    const response = await fetch(
+      `${backendUrl}/telegram/channel/${encodeURIComponent(channel)}${suffix}`,
+      {
+        headers: getBackendAuthHeaders(),
+        signal: AbortSignal.timeout(30_000),
+      },
+    );
     if (!response.ok) {
       throw new Error(`服务端抓取 t.me 失败 (${response.status})`);
     }
@@ -114,9 +120,9 @@ export function parseTelegramChannelHtml(
   const prevBefore = prevHref?.match(/[?&]before=(\d+)/)?.[1] ?? null;
 
   const displayName =
-    doc.querySelector('.tgme_widget_message_owner_name span')?.textContent?.trim()
-    || doc.querySelector('meta[property="og:title"]')?.getAttribute('content')?.trim()
-    || channel;
+    doc.querySelector('.tgme_widget_message_owner_name span')?.textContent?.trim() ||
+    doc.querySelector('meta[property="og:title"]')?.getAttribute('content')?.trim() ||
+    channel;
 
   const messages: TelegramStoredMessage[] = [];
   const blocks = doc.querySelectorAll('.tgme_widget_message[data-post]');
@@ -128,9 +134,10 @@ export function parseTelegramChannelHtml(
     const messageId = post;
     const timeEl = block.querySelector('time[datetime]');
     const datetime = timeEl?.getAttribute('datetime') ?? '';
-    const createdAt = datetime && Number.isFinite(Date.parse(datetime))
-      ? new Date(datetime).toISOString()
-      : new Date(0).toISOString();
+    const createdAt =
+      datetime && Number.isFinite(Date.parse(datetime))
+        ? new Date(datetime).toISOString()
+        : new Date(0).toISOString();
 
     const textEl = block.querySelector('.tgme_widget_message_text');
     let content = '';
@@ -139,19 +146,23 @@ export function parseTelegramChannelHtml(
       for (const anchor of textEl.querySelectorAll('a[href]')) {
         const href = anchor.getAttribute('href');
         if (href && /^[?/]/.test(href) && !href.startsWith('//')) {
-          anchor.setAttribute('href', href.startsWith('/')
-            ? `https://t.me${href}`
-            : `https://t.me/${channel}${href}`);
+          anchor.setAttribute(
+            'href',
+            href.startsWith('/') ? `https://t.me${href}` : `https://t.me/${channel}${href}`,
+          );
         }
       }
       content = textEl.innerHTML.trim();
     }
     // 链接预览卡（无正文的纯分享消息也可能命中仓库链接）
-    const previewHrefs = [...block.querySelectorAll('.tgme_widget_message_link_preview a[href], a.tgme_widget_message_link_preview[href]')]
-      .map((anchor) => anchor.getAttribute('href') ?? '');
-    const repoFullNames = [...new Set(
-      [content, ...previewHrefs].flatMap((part) => extractRepoFullNames(part)),
-    )].map((fullName) => fullName.toLowerCase());
+    const previewHrefs = [
+      ...block.querySelectorAll(
+        '.tgme_widget_message_link_preview a[href], a.tgme_widget_message_link_preview[href]',
+      ),
+    ].map((anchor) => anchor.getAttribute('href') ?? '');
+    const repoFullNames = [
+      ...new Set([content, ...previewHrefs].flatMap((part) => extractRepoFullNames(part))),
+    ].map((fullName) => fullName.toLowerCase());
 
     messages.push({
       messageId,
@@ -202,7 +213,10 @@ export function ingestFeedMessages(
           if (repo && repo.sourceMessageId === message.messageId) {
             let latestOtherMsg: TelegramStoredMessage | null = null;
             for (const otherMsg of messages.values()) {
-              if (otherMsg.messageId !== message.messageId && otherMsg.repoFullNames.includes(oldKey)) {
+              if (
+                otherMsg.messageId !== message.messageId &&
+                otherMsg.repoFullNames.includes(oldKey)
+              ) {
                 if (!latestOtherMsg || otherMsg.createdAt > latestOtherMsg.createdAt) {
                   latestOtherMsg = otherMsg;
                 }
@@ -232,7 +246,10 @@ export function ingestFeedMessages(
           sourceMessageId: message.messageId,
           messageCreatedAt: message.createdAt,
         });
-      } else if (message.createdAt >= repo.messageCreatedAt || repo.sourceMessageId === message.messageId) {
+      } else if (
+        message.createdAt >= repo.messageCreatedAt ||
+        repo.sourceMessageId === message.messageId
+      ) {
         repo.sourceMessageId = message.messageId;
         repo.messageCreatedAt = message.createdAt;
       }
@@ -270,7 +287,9 @@ export function buildTelegramDiscoveryRepos(
     });
   }
   list.sort((a, b) => (b.telegram?.createdAt ?? '').localeCompare(a.telegram?.createdAt ?? ''));
-  list.forEach((repo, index) => { repo.rank = index + 1; });
+  list.forEach((repo, index) => {
+    repo.rank = index + 1;
+  });
   return list;
 }
 
@@ -317,7 +336,9 @@ async function fetchAndIngestChannelPage(
   } else {
     // 请求游标与下一页游标相同且非空：上游未前进，落盘会让 hasMore 永远为 true
     if (before && parsed.nextCursor === before) {
-      throw markStalledCursorError(new Error(`Telegram 分页游标未前进（@${channel} before=${before}）`));
+      throw markStalledCursorError(
+        new Error(`Telegram 分页游标未前进（@${channel} before=${before}）`),
+      );
     }
     meta.pages[key] = { cursor: parsed.nextCursor, exhausted: parsed.exhausted };
   }
@@ -356,9 +377,11 @@ export async function syncTelegramChannel(
   onStatus: StatusCallback,
   transport: TelegramChannelTransport = defaultTelegramChannelTransport,
 ): Promise<PaginatedDiscoveryRepositories> {
-  const channels = [...new Set(
-    follows.map((follow) => follow.channel).filter((channel) => isValidTelegramChannel(channel)),
-  )];
+  const channels = [
+    ...new Set(
+      follows.map((follow) => follow.channel).filter((channel) => isValidTelegramChannel(channel)),
+    ),
+  ];
   if (channels.length === 0) {
     return { repos: [], hasMore: false, nextPageIndex: page + 1, totalCount: 0 };
   }
@@ -368,7 +391,10 @@ export async function syncTelegramChannel(
   const meta0 = await telegramStorage.getSyncMeta();
   const recent = isRecentlySynced(meta0, signature);
   // 预读快照：不触网时直接复用为结算数据，避免同一次调用里重复全量遍历
-  let snapshot: { messages: Map<string, TelegramStoredMessage>; repos: Map<string, TelegramStoredRepo> } | null = null;
+  let snapshot: {
+    messages: Map<string, TelegramStoredMessage>;
+    repos: Map<string, TelegramStoredRepo>;
+  } | null = null;
   let needsSync = page <= 1 && !recent;
   if (!needsSync) {
     const [messages, repos] = await Promise.all([
@@ -401,11 +427,18 @@ export async function syncTelegramChannel(
         const before = page <= 1 ? null : (meta.pages[channel.toLowerCase()]?.cursor ?? null);
         try {
           const pendingKeys = await fetchAndIngestChannelPage(
-            channel, before, meta, messages, repos, transport, signal,
+            channel,
+            before,
+            meta,
+            messages,
+            repos,
+            transport,
+            signal,
           );
           for (const key of pendingKeys) touchedRepoKeys.add(key);
         } catch (error) {
-          if (isAbortError(error) || isPersistenceError(error) || isStalledCursorError(error)) throw error;
+          if (isAbortError(error) || isPersistenceError(error) || isStalledCursorError(error))
+            throw error;
           // 抓取/解析失败只跳过该频道（频道不可达/网络抖动不拖垮整轮）
           logger.warn('telegram', `Channel page fetch failed for @${channel}`, error);
           firstError = firstError ?? error;
@@ -422,9 +455,10 @@ export async function syncTelegramChannel(
       }
 
       const enrichTargets = reposNeedingDetail(repos, touchedRepoKeys, Date.now());
-      const touchedRepos = () => [...touchedRepoKeys]
-        .map((key) => repos.get(key))
-        .filter((repo): repo is TelegramStoredRepo => Boolean(repo));
+      const touchedRepos = () =>
+        [...touchedRepoKeys]
+          .map((key) => repos.get(key))
+          .filter((repo): repo is TelegramStoredRepo => Boolean(repo));
       try {
         await enrichRepos(api, enrichTargets, onStatus, {
           loggerCategory: 'telegram',

@@ -31,12 +31,15 @@ export const githubMarkdownSchema = {
       ['className', /^markdown-alert(-[a-z]+)?$/],
       'dir',
     ],
-    p: [
-      ...(defaultSchema.attributes?.p ?? []),
-      ['className', /^markdown-alert-title$/],
-      'dir',
+    p: [...(defaultSchema.attributes?.p ?? []), ['className', /^markdown-alert-title$/], 'dir'],
+    svg: [
+      ...(defaultSchema.attributes?.svg ?? []),
+      'className',
+      'viewBox',
+      'width',
+      'height',
+      'ariaHidden',
     ],
-    svg: [...(defaultSchema.attributes?.svg ?? []), 'className', 'viewBox', 'width', 'height', 'ariaHidden'],
     path: [...(defaultSchema.attributes?.path ?? []), 'd'],
     // `<picture>` sources: the default schema only allows `srcSet`, which drops
     // the MIME hint from README HTML. Without `type` the browser cannot skip a

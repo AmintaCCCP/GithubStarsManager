@@ -1,6 +1,14 @@
 import { useCallback } from 'react';
-import { UpdateCheckError, UpdateService, isUpdateCheckError } from '../../../services/updateService';
-import type { UpdateCheckErrorCode, UpdateCheckResult, VersionInfo } from '../../../services/updateService';
+import {
+  UpdateCheckError,
+  UpdateService,
+  isUpdateCheckError,
+} from '../../../services/updateService';
+import type {
+  UpdateCheckErrorCode,
+  UpdateCheckResult,
+  VersionInfo,
+} from '../../../services/updateService';
 
 export { UpdateCheckError, isUpdateCheckError };
 export type { UpdateCheckErrorCode, UpdateCheckResult, VersionInfo };

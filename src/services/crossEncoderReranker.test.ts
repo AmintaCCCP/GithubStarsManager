@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EmbeddingConfig, Repository } from '../types';
-import { buildCrossEncoderDocument, CrossEncoderReranker, deriveRepoKind } from './crossEncoderReranker';
+import {
+  buildCrossEncoderDocument,
+  CrossEncoderReranker,
+  deriveRepoKind,
+} from './crossEncoderReranker';
 
 const config = (overrides: Partial<EmbeddingConfig> = {}): EmbeddingConfig => ({
   id: 'emb',
@@ -45,19 +49,27 @@ describe('CrossEncoderReranker', () => {
     'https://api.siliconflow.cn/ ',
     'https://api.siliconflow.cn/v1',
   ])('posts to /v1/rerank with the ordinary model for base URL %s', async (baseUrl) => {
-    (window.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(new Response(JSON.stringify({
-      results: [
-        { index: 1, relevance_score: 0.3 },
-        { index: 0, relevance_score: 0.9 },
-      ],
-    }), { status: 200 }));
+    (window.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          results: [
+            { index: 1, relevance_score: 0.3 },
+            { index: 0, relevance_score: 0.9 },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
     const reranker = new CrossEncoderReranker(config({ baseUrl }));
     const result = await reranker.rerank('readme skill', [
       { id: '1', text: 'first' },
       { id: '2', text: 'second' },
     ]);
 
-    const [url, init] = (window.fetch as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit];
+    const [url, init] = (window.fetch as ReturnType<typeof vi.fn>).mock.calls[0] as [
+      string,
+      RequestInit,
+    ];
     const body = JSON.parse(String(init.body)) as Record<string, unknown>;
     expect(url).toBe('https://api.siliconflow.cn/v1/rerank');
     expect(init.method).toBe('POST');
@@ -67,16 +79,21 @@ describe('CrossEncoderReranker', () => {
     expect(body.documents).toEqual(['first', 'second']);
     expect(body.top_n).toBe(50);
     expect(body.return_documents).toBe(false);
-    expect(result?.map(item => item.id)).toEqual(['1', '2']);
+    expect(result?.map((item) => item.id)).toEqual(['1', '2']);
   });
 
   it('keeps the highest score for duplicate indexes and returns only scored candidates', async () => {
-    (window.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(new Response(JSON.stringify({
-      results: [
-        { index: 0, relevance_score: 0.2 },
-        { index: 0, relevance_score: 0.8 },
-      ],
-    }), { status: 200 }));
+    (window.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          results: [
+            { index: 0, relevance_score: 0.2 },
+            { index: 0, relevance_score: 0.8 },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
     const result = await new CrossEncoderReranker(config()).rerank('query', [
       { id: '1', text: 'first' },
       { id: '2', text: 'second' },
@@ -94,40 +111,64 @@ describe('CrossEncoderReranker', () => {
     (window.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(
       new Response(JSON.stringify(body), { status: 200 }),
     );
-    await expect(new CrossEncoderReranker(config()).rerank('query', [
-      { id: '1', text: 'first' },
-    ])).resolves.toBeNull();
+    await expect(
+      new CrossEncoderReranker(config()).rerank('query', [{ id: '1', text: 'first' }]),
+    ).resolves.toBeNull();
   });
 
   it.each([429, 500])('returns null on HTTP %s', async (status) => {
     (window.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(new Response('nope', { status }));
-    await expect(new CrossEncoderReranker(config()).rerank('query', [
-      { id: '1', text: 'first' },
-    ])).resolves.toBeNull();
+    await expect(
+      new CrossEncoderReranker(config()).rerank('query', [{ id: '1', text: 'first' }]),
+    ).resolves.toBeNull();
   });
 
   it('rethrows an outer abort', async () => {
     const controller = new AbortController();
     controller.abort();
-    await expect(new CrossEncoderReranker(config()).rerank('query', [
-      { id: '1', text: 'first' },
-    ], controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(
+      new CrossEncoderReranker(config()).rerank(
+        'query',
+        [{ id: '1', text: 'first' }],
+        controller.signal,
+      ),
+    ).rejects.toMatchObject({ name: 'AbortError' });
   });
 
   it('does not call the network for non-SiliconFlow or incomplete configs', async () => {
     const document = [{ id: '1', text: 'first' }];
-    await expect(new CrossEncoderReranker(config({ apiType: 'openai' })).rerank('q', document)).resolves.toBeNull();
-    await expect(new CrossEncoderReranker(config({ apiKey: '' })).rerank('q', document)).resolves.toBeNull();
+    await expect(
+      new CrossEncoderReranker(config({ apiType: 'openai' })).rerank('q', document),
+    ).resolves.toBeNull();
+    await expect(
+      new CrossEncoderReranker(config({ apiKey: '' })).rerank('q', document),
+    ).resolves.toBeNull();
     expect(window.fetch).not.toHaveBeenCalled();
   });
 
   it('derives library only from compound Chinese terms, not 仓库/数据库', () => {
-    const neutral = { ...makeRepo(), name: 'toolkit', full_name: 'acme/toolkit', ai_tags: [], topics: [] };
-    expect(deriveRepoKind({ ...neutral, ai_summary: '这是一个GitHub仓库管理工具', description: '' })).not.toBe('library');
-    expect(deriveRepoKind({ ...neutral, ai_summary: '一个常用的函数库', description: '' })).toBe('library');
-    expect(deriveRepoKind({ ...neutral, description: 'A database toolkit', ai_summary: '' })).not.toBe('library');
-    expect(deriveRepoKind({ ...neutral, ai_summary: '这是一个分类库整理项目', description: '' })).not.toBe('library');
-    expect(deriveRepoKind({ ...neutral, ai_summary: '一个类库集合', description: '' })).toBe('library');
+    const neutral = {
+      ...makeRepo(),
+      name: 'toolkit',
+      full_name: 'acme/toolkit',
+      ai_tags: [],
+      topics: [],
+    };
+    expect(
+      deriveRepoKind({ ...neutral, ai_summary: '这是一个GitHub仓库管理工具', description: '' }),
+    ).not.toBe('library');
+    expect(deriveRepoKind({ ...neutral, ai_summary: '一个常用的函数库', description: '' })).toBe(
+      'library',
+    );
+    expect(
+      deriveRepoKind({ ...neutral, description: 'A database toolkit', ai_summary: '' }),
+    ).not.toBe('library');
+    expect(
+      deriveRepoKind({ ...neutral, ai_summary: '这是一个分类库整理项目', description: '' }),
+    ).not.toBe('library');
+    expect(deriveRepoKind({ ...neutral, ai_summary: '一个类库集合', description: '' })).toBe(
+      'library',
+    );
   });
 
   it('builds bounded documents from local metadata without stars or README', () => {

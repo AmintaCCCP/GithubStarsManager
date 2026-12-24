@@ -86,7 +86,8 @@ describe('useForegroundTaskGuard', () => {
   it('re-acquires Screen Wake Lock on visibilitychange back to visible while still active', async () => {
     const firstSentinel = createMockSentinel();
     const secondSentinel = createMockSentinel();
-    const request = vi.fn()
+    const request = vi
+      .fn()
       .mockResolvedValueOnce(firstSentinel)
       .mockResolvedValueOnce(secondSentinel);
     Object.defineProperty(navigator, 'wakeLock', {
@@ -119,9 +120,12 @@ describe('useForegroundTaskGuard', () => {
   it('releases sentinel immediately if unmounted while wakeLock.request is still pending', async () => {
     let resolveRequest!: (value: MockWakeLockSentinel) => void;
     const sentinel = createMockSentinel();
-    const request = vi.fn(() => new Promise<MockWakeLockSentinel>((resolve) => {
-      resolveRequest = resolve;
-    }));
+    const request = vi.fn(
+      () =>
+        new Promise<MockWakeLockSentinel>((resolve) => {
+          resolveRequest = resolve;
+        }),
+    );
     Object.defineProperty(navigator, 'wakeLock', {
       configurable: true,
       value: { request },
@@ -154,7 +158,8 @@ describe('useForegroundTaskGuard', () => {
 
     const failingSentinel = createMockSentinel();
     failingSentinel.release.mockRejectedValue(new Error('release failed'));
-    const rejectingRequest = vi.fn()
+    const rejectingRequest = vi
+      .fn()
       .mockRejectedValueOnce(new Error('NotAllowedError'))
       .mockResolvedValueOnce(failingSentinel);
     Object.defineProperty(navigator, 'wakeLock', {

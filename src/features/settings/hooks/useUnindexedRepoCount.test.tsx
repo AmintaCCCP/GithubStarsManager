@@ -20,15 +20,16 @@ vi.mock('../../../services/vectorSearchService', () => ({
   needsReindex: mocks.needsReindex,
 }));
 
-const makeRepo = (overrides: Partial<Repository> & { id: number }): Repository => ({
-  name: `repo-${overrides.id}`,
-  full_name: `owner/repo-${overrides.id}`,
-  owner: { login: 'owner' },
-  analyzed_at: '2026-08-25T00:00:00.000Z',
-  analysis_failed: false,
-  license: null,
-  ...overrides,
-} as Repository);
+const makeRepo = (overrides: Partial<Repository> & { id: number }): Repository =>
+  ({
+    name: `repo-${overrides.id}`,
+    full_name: `owner/repo-${overrides.id}`,
+    owner: { login: 'owner' },
+    analyzed_at: '2026-08-25T00:00:00.000Z',
+    analysis_failed: false,
+    license: null,
+    ...overrides,
+  }) as Repository;
 
 let storeState = {
   repositories: [] as Repository[],
@@ -44,9 +45,8 @@ describe('useUnindexedRepoCount / useVectorIndexCounts', () => {
       repositories: [],
       vectorSearchConfig: { embeddingFormatVersion: 3, enabled: true },
     };
-    mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) => (
-      selector ? selector(storeState) : storeState
-    )) as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) =>
+      selector ? selector(storeState) : storeState) as typeof useAppStore);
     mocks.needsReindex.mockReturnValue(false);
   });
 
@@ -71,7 +71,9 @@ describe('useUnindexedRepoCount / useVectorIndexCounts', () => {
       makeRepo({ id: 3, analysis_failed: true }),
       makeRepo({ id: 4 }),
     ];
-    mocks.needsReindex.mockImplementation((repo: Repository) => repo.id === 1 && Boolean(repo.last_edited));
+    mocks.needsReindex.mockImplementation(
+      (repo: Repository) => repo.id === 1 && Boolean(repo.last_edited),
+    );
 
     const { result } = renderHook(() => useVectorIndexCounts());
     expect(result.current.unindexedRepoCount).toBe(1);

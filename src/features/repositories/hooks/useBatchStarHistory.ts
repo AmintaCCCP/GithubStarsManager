@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAppStore } from '../../../store/useAppStore';
-import { normalizeBatchStarHistory, readBatchStarHistory, writeBatchStarHistory, type BatchStarHistoryEntry } from '../../../services/batchStarHistoryStorage';
+import {
+  normalizeBatchStarHistory,
+  readBatchStarHistory,
+  writeBatchStarHistory,
+  type BatchStarHistoryEntry,
+} from '../../../services/batchStarHistoryStorage';
 
 /** Keeps at most ten local inputs per GitHub account, newest generation first. */
 export function useBatchStarHistory() {
-  const accountId = useAppStore(state => state.user?.id);
+  const accountId = useAppStore((state) => state.user?.id);
   const accountRef = useRef(accountId);
   const [history, setHistory] = useState<BatchStarHistoryEntry[]>([]);
   const [historyError, setHistoryError] = useState(false);
@@ -25,7 +30,9 @@ export function useBatchStarHistory() {
     const writingAccountId = accountRef.current;
     if (writingAccountId == null) return false;
     try {
-      const next = normalizeBatchStarHistory(update(readBatchStarHistory(String(writingAccountId))));
+      const next = normalizeBatchStarHistory(
+        update(readBatchStarHistory(String(writingAccountId))),
+      );
       writeBatchStarHistory(String(writingAccountId), next);
       if (accountRef.current === writingAccountId) {
         setHistory(next);
@@ -40,15 +47,17 @@ export function useBatchStarHistory() {
 
   const record = (text: string, previousText?: string) => {
     if (!text.trim()) return false;
-    return save(entries => [
+    return save((entries) => [
       { text, generatedAt: Date.now() },
-      ...entries.filter(entry => entry.text !== text && entry.text !== previousText),
+      ...entries.filter((entry) => entry.text !== text && entry.text !== previousText),
     ]);
   };
 
   const edit = (previousText: string, text: string) => {
     if (!text.trim()) return false;
-    return save(entries => entries.map(entry => entry.text === previousText ? { ...entry, text } : entry));
+    return save((entries) =>
+      entries.map((entry) => (entry.text === previousText ? { ...entry, text } : entry)),
+    );
   };
 
   return { history, historyError, record, edit };

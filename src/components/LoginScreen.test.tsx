@@ -64,7 +64,7 @@ const enterBackendMode = async () => {
   render(
     <TooltipProvider>
       <LoginScreen />
-    </TooltipProvider>
+    </TooltipProvider>,
   );
   fireEvent.click(screen.getByRole('button', { name: /已有后端数据/ }));
   return {
@@ -80,9 +80,16 @@ describe('LoginScreen token guidance', () => {
   });
 
   it('keeps permission details collapsed by default, shows direct Classic token link, and allows selecting initial sync scope', () => {
-    render(<TooltipProvider><LoginScreen /></TooltipProvider>);
+    render(
+      <TooltipProvider>
+        <LoginScreen />
+      </TooltipProvider>,
+    );
     const directLink = screen.getByRole('link', { name: '在GitHub上创建token →' });
-    expect(directLink).toHaveAttribute('href', 'https://github.com/settings/tokens/new?description=GithubStarsManager&scopes=public_repo,gist,user');
+    expect(directLink).toHaveAttribute(
+      'href',
+      'https://github.com/settings/tokens/new?description=GithubStarsManager&scopes=public_repo,gist,user',
+    );
 
     const disclosureBtn = screen.getByRole('button', { name: 'Token 权限与细粒度令牌说明' });
     expect(disclosureBtn).toHaveAttribute('aria-expanded', 'false');
@@ -98,7 +105,10 @@ describe('LoginScreen token guidance', () => {
 
     fireEvent.click(disclosureBtn);
     expect(disclosureBtn).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('tab', { name: '经典 Token' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: '经典 Token' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
     expect(screen.getByText('public_repo')).toBeVisible();
 
     fireEvent.click(screen.getByRole('tab', { name: '细粒度 Token' }));
@@ -106,7 +116,11 @@ describe('LoginScreen token guidance', () => {
   });
 
   it('shows compact limitation warning on fine-grained tab with expandable details and switch to classic', () => {
-    render(<TooltipProvider><LoginScreen /></TooltipProvider>);
+    render(
+      <TooltipProvider>
+        <LoginScreen />
+      </TooltipProvider>,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Token 权限与细粒度令牌说明' }));
     fireEvent.click(screen.getByRole('tab', { name: '细粒度 Token' }));
     expect(screen.getByText('细粒度 Token 会限制 Star 操作与 Star 列表同步。')).toBeVisible();
@@ -122,12 +136,19 @@ describe('LoginScreen token guidance', () => {
     const switchBtn = screen.getByRole('button', { name: /切换到经典 Token/ });
     fireEvent.click(switchBtn);
 
-    expect(screen.getByRole('tab', { name: '经典 Token' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: '经典 Token' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
     expect(screen.getByText('public_repo')).toBeVisible();
   });
 
   it('supports WAI-ARIA ArrowLeft and ArrowRight keyboard navigation on token tabs', () => {
-    render(<TooltipProvider><LoginScreen /></TooltipProvider>);
+    render(
+      <TooltipProvider>
+        <LoginScreen />
+      </TooltipProvider>,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Token 权限与细粒度令牌说明' }));
     const classicTab = screen.getByRole('tab', { name: '经典 Token' });
     const fineGrainedTab = screen.getByRole('tab', { name: '细粒度 Token' });
@@ -143,15 +164,28 @@ describe('LoginScreen token guidance', () => {
   });
 
   it('adapts GitHub token creation link inside expanded permissions panel to the active mode', () => {
-    render(<TooltipProvider><LoginScreen /></TooltipProvider>);
+    render(
+      <TooltipProvider>
+        <LoginScreen />
+      </TooltipProvider>,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Token 权限与细粒度令牌说明' }));
     const links = screen.getAllByRole('link', { name: '在GitHub上创建token →' });
     expect(links).toHaveLength(2);
-    expect(links[0]).toHaveAttribute('href', 'https://github.com/settings/tokens/new?description=GithubStarsManager&scopes=public_repo,gist,user');
-    expect(links[1]).toHaveAttribute('href', 'https://github.com/settings/tokens/new?description=GithubStarsManager&scopes=public_repo,gist,user');
+    expect(links[0]).toHaveAttribute(
+      'href',
+      'https://github.com/settings/tokens/new?description=GithubStarsManager&scopes=public_repo,gist,user',
+    );
+    expect(links[1]).toHaveAttribute(
+      'href',
+      'https://github.com/settings/tokens/new?description=GithubStarsManager&scopes=public_repo,gist,user',
+    );
 
     fireEvent.click(screen.getByRole('tab', { name: '细粒度 Token' }));
-    expect(links[1]).toHaveAttribute('href', 'https://github.com/settings/personal-access-tokens/new');
+    expect(links[1]).toHaveAttribute(
+      'href',
+      'https://github.com/settings/personal-access-tokens/new',
+    );
   });
 });
 
@@ -173,7 +207,11 @@ describe('LoginScreen GitHub token sync and credential controls', () => {
       }),
     );
 
-    render(<TooltipProvider><LoginScreen /></TooltipProvider>);
+    render(
+      <TooltipProvider>
+        <LoginScreen />
+      </TooltipProvider>,
+    );
     const tokenInput = screen.getByLabelText('GitHub 个人访问令牌');
     fireEvent.change(tokenInput, { target: { value: 'ghp_valid_token' } });
     fireEvent.click(screen.getByRole('button', { name: '连接到GitHub' }));
@@ -183,7 +221,9 @@ describe('LoginScreen GitHub token sync and credential controls', () => {
     expect(mocks.store.setUser).not.toHaveBeenCalled();
 
     resolveSync({ ok: true });
-    await waitFor(() => expect(mocks.store.setUser).toHaveBeenCalledWith({ id: 42, login: 'octocat' }));
+    await waitFor(() =>
+      expect(mocks.store.setUser).toHaveBeenCalledWith({ id: 42, login: 'octocat' }),
+    );
     expect(mocks.store.setGitHubToken).toHaveBeenCalledWith('ghp_valid_token');
   });
 
@@ -192,18 +232,26 @@ describe('LoginScreen GitHub token sync and credential controls', () => {
       .mockResolvedValueOnce({ ok: false })
       .mockResolvedValueOnce({ ok: true });
 
-    render(<TooltipProvider><LoginScreen /></TooltipProvider>);
+    render(
+      <TooltipProvider>
+        <LoginScreen />
+      </TooltipProvider>,
+    );
     const tokenInput = screen.getByLabelText('GitHub 个人访问令牌');
     fireEvent.change(tokenInput, { target: { value: 'ghp_valid_token' } });
     fireEvent.click(screen.getByRole('button', { name: '连接到GitHub' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('已登录，但 GitHub Token 未能保存到后端');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '已登录，但 GitHub Token 未能保存到后端',
+    );
     expect(mocks.store.setGitHubToken).not.toHaveBeenCalled();
     expect(mocks.store.setUser).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: '重试同步' }));
 
-    await waitFor(() => expect(mocks.store.setUser).toHaveBeenCalledWith({ id: 42, login: 'octocat' }));
+    await waitFor(() =>
+      expect(mocks.store.setUser).toHaveBeenCalledWith({ id: 42, login: 'octocat' }),
+    );
     expect(mocks.syncTokenToBackend).toHaveBeenCalledTimes(2);
     expect(mocks.store.setGitHubToken).toHaveBeenCalledWith('ghp_valid_token');
   });
@@ -211,12 +259,18 @@ describe('LoginScreen GitHub token sync and credential controls', () => {
   it('allows Continue locally after backend token sync failure', async () => {
     mocks.syncTokenToBackend.mockResolvedValueOnce({ ok: false });
 
-    render(<TooltipProvider><LoginScreen /></TooltipProvider>);
+    render(
+      <TooltipProvider>
+        <LoginScreen />
+      </TooltipProvider>,
+    );
     const tokenInput = screen.getByLabelText('GitHub 个人访问令牌');
     fireEvent.change(tokenInput, { target: { value: 'ghp_valid_token' } });
     fireEvent.click(screen.getByRole('button', { name: '连接到GitHub' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('已登录，但 GitHub Token 未能保存到后端');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '已登录，但 GitHub Token 未能保存到后端',
+    );
     fireEvent.click(screen.getByRole('button', { name: '仅本地继续' }));
 
     expect(mocks.store.setGitHubToken).toHaveBeenCalledWith('ghp_valid_token');
@@ -224,7 +278,11 @@ describe('LoginScreen GitHub token sync and credential controls', () => {
   });
 
   it('toggles credential visibility and resets to masked on mode switch and submit', async () => {
-    render(<TooltipProvider><LoginScreen /></TooltipProvider>);
+    render(
+      <TooltipProvider>
+        <LoginScreen />
+      </TooltipProvider>,
+    );
     const tokenInput = screen.getByLabelText('GitHub 个人访问令牌');
     const toggleBtn = screen.getByRole('button', { name: '显示凭据' });
 
@@ -241,7 +299,10 @@ describe('LoginScreen GitHub token sync and credential controls', () => {
     const apiKeyInput = await screen.findByLabelText('API 密钥');
     expect(apiKeyInput).toHaveAttribute('type', 'password');
     expect(apiKeyInput).toHaveAttribute('placeholder', '输入您的后端 API 密钥');
-    expect(screen.getByRole('button', { name: '显示凭据' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: '显示凭据' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
 
     // Submitting resets visibility to masked
     fireEvent.click(screen.getByRole('button', { name: /使用 GitHub Token 登录/ }));
@@ -273,9 +334,19 @@ describe('LoginScreen 后端登录', () => {
     fireEvent.change(urlInput, { target: { value: 'https://existing.example.com' } });
     fireEvent.change(apiKeyInput, { target: { value: 'existing-key' } });
 
-    const ctrlVEvent = new KeyboardEvent('keydown', { key: 'v', ctrlKey: true, bubbles: true, cancelable: true });
+    const ctrlVEvent = new KeyboardEvent('keydown', {
+      key: 'v',
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
     urlInput.dispatchEvent(ctrlVEvent);
-    const metaVEvent = new KeyboardEvent('keydown', { key: 'v', metaKey: true, bubbles: true, cancelable: true });
+    const metaVEvent = new KeyboardEvent('keydown', {
+      key: 'v',
+      metaKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
     apiKeyInput.dispatchEvent(metaVEvent);
 
     expect(ctrlVEvent.defaultPrevented).toBe(false);
@@ -303,8 +374,13 @@ describe('LoginScreen 后端登录', () => {
     fireEvent.change(apiKeyInput, { target: { value: 'secret' } });
     fireEvent.click(screen.getByRole('button', { name: '连接并恢复数据' }));
 
-    expect(await screen.findByText('后端保存的 GitHub Token 无法使用，请重新配置')).toBeInTheDocument();
-    expect(screen.getByLabelText('GitHub 个人访问令牌')).toHaveAttribute('id', 'backend-github-token');
+    expect(
+      await screen.findByText('后端保存的 GitHub Token 无法使用，请重新配置'),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('GitHub 个人访问令牌')).toHaveAttribute(
+      'id',
+      'backend-github-token',
+    );
   });
 
   it('连接已有后端成功后先拉后端数据再登录', async () => {
@@ -319,7 +395,9 @@ describe('LoginScreen 后端登录', () => {
     fireEvent.change(apiKeyInput, { target: { value: 'secret' } });
     fireEvent.click(screen.getByRole('button', { name: '连接并恢复数据' }));
 
-    await waitFor(() => expect(mocks.store.setUser).toHaveBeenCalledWith({ id: 1, login: 'octocat' }));
+    await waitFor(() =>
+      expect(mocks.store.setUser).toHaveBeenCalledWith({ id: 1, login: 'octocat' }),
+    );
     expect(mocks.syncBackendData).toHaveBeenCalledOnce();
     expect(mocks.store.setGitHubToken).toHaveBeenCalledWith('ghp_restored');
     expect(mocks.syncBackendData.mock.invocationCallOrder[0]).toBeLessThan(
@@ -391,7 +469,9 @@ describe('LoginScreen 后端登录', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '使用后端数据' }));
 
-    await waitFor(() => expect(mocks.store.setUser).toHaveBeenCalledWith({ id: 1, login: 'octocat' }));
+    await waitFor(() =>
+      expect(mocks.store.setUser).toHaveBeenCalledWith({ id: 1, login: 'octocat' }),
+    );
     expect(mocks.syncBackendData).toHaveBeenCalledOnce();
     expect(mocks.store.setGitHubToken).toHaveBeenCalledWith('ghp_restored');
   });
@@ -412,7 +492,10 @@ describe('LoginScreen 后端 URL 预填', () => {
   });
 
   it('Web 部署时预填同源地址', async () => {
-    vi.stubGlobal('location', { protocol: 'https:', origin: 'https://app.example.com' } as unknown as Location);
+    vi.stubGlobal('location', {
+      protocol: 'https:',
+      origin: 'https://app.example.com',
+    } as unknown as Location);
 
     const { urlInput } = await enterBackendMode();
 
@@ -439,7 +522,11 @@ describe('LoginScreen token sync retry & unmount safety', () => {
       .mockResolvedValueOnce({ ok: false })
       .mockRejectedValueOnce(new Error('network timeout'));
 
-    render(<TooltipProvider><LoginScreen /></TooltipProvider>);
+    render(
+      <TooltipProvider>
+        <LoginScreen />
+      </TooltipProvider>,
+    );
     fireEvent.change(screen.getByLabelText('GitHub 个人访问令牌'), {
       target: { value: 'ghp_test_token' },
     });
@@ -459,10 +546,17 @@ describe('LoginScreen token sync retry & unmount safety', () => {
     let resolveSync!: (value: { ok: boolean }) => void;
     mocks.authenticateWithGitHub.mockResolvedValue({ id: 1, login: 'octocat' });
     mocks.syncTokenToBackend.mockImplementation(
-      () => new Promise<{ ok: boolean }>((resolve) => { resolveSync = resolve; })
+      () =>
+        new Promise<{ ok: boolean }>((resolve) => {
+          resolveSync = resolve;
+        }),
     );
 
-    const { unmount } = render(<TooltipProvider><LoginScreen /></TooltipProvider>);
+    const { unmount } = render(
+      <TooltipProvider>
+        <LoginScreen />
+      </TooltipProvider>,
+    );
     fireEvent.change(screen.getByLabelText('GitHub 个人访问令牌'), {
       target: { value: 'ghp_test_token' },
     });

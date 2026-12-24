@@ -23,9 +23,9 @@ const mocks = vi.hoisted(() => ({
   runSimilarRepositoryPipeline: vi.fn(),
   aiServiceConstructor: vi.fn(),
   crossEncoderConstructor: vi.fn(),
-  isAbortError: vi.fn((error: unknown) => (
-    Boolean(error && typeof error === 'object' && 'name' in error && error.name === 'AbortError')
-  )),
+  isAbortError: vi.fn((error: unknown) =>
+    Boolean(error && typeof error === 'object' && 'name' in error && error.name === 'AbortError'),
+  ),
   forceSyncToBackend: vi.fn(),
   unstarRepository: vi.fn(),
   getRepositoryReadme: vi.fn(),
@@ -125,26 +125,30 @@ const createStoreState = () => ({
     readmeMaxChars: 6000,
   },
   vectorSearchStatus: { connected: true, vectorCount: 1, dimensions: 1536 },
-  embeddingConfigs: [{
-    id: 'embedding-config',
-    name: 'Test embedding',
-    apiType: 'openai-compatible' as const,
-    baseUrl: 'https://example.com/v1',
-    apiKey: 'embedding-key',
-    model: 'embedding-model',
-    dimensions: 1536,
-    isActive: true,
-  }],
+  embeddingConfigs: [
+    {
+      id: 'embedding-config',
+      name: 'Test embedding',
+      apiType: 'openai-compatible' as const,
+      baseUrl: 'https://example.com/v1',
+      apiKey: 'embedding-key',
+      model: 'embedding-model',
+      dimensions: 1536,
+      isActive: true,
+    },
+  ],
   activeEmbeddingConfig: 'embedding-config',
   repositories: [repository],
   enterSimilarView: vi.fn(),
-  aiConfigs: [{
-    id: 'ai-config',
-    name: 'Test AI',
-    baseUrl: 'https://example.com/v1',
-    apiKey: 'ai-key',
-    model: 'ai-model',
-  }],
+  aiConfigs: [
+    {
+      id: 'ai-config',
+      name: 'Test AI',
+      baseUrl: 'https://example.com/v1',
+      apiKey: 'ai-key',
+      model: 'ai-model',
+    },
+  ],
   toggleReleaseSubscription: vi.fn(),
 });
 
@@ -152,27 +156,28 @@ let storeState = createStoreState();
 const mockUseAppStore = vi.mocked(useAppStore);
 const allCategories: [] = [];
 
-const renderActions = (targetRepository = repository) => renderHook(() => (
-  useRepositoryCardActions({ repository: targetRepository, allCategories })
-));
+const renderActions = (targetRepository = repository) =>
+  renderHook(() => useRepositoryCardActions({ repository: targetRepository, allCategories }));
 
 describe('useRepositoryCardActions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     storeState = createStoreState();
-    mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) => (
-      selector ? selector(storeState) : storeState
-    )) as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) =>
+      selector ? selector(storeState) : storeState) as typeof useAppStore);
     Object.assign(mockUseAppStore, {
       getState: () => storeState,
     });
     mocks.confirm.mockResolvedValue(true);
     mocks.forceSyncToBackend.mockResolvedValue(undefined);
     mocks.unstarRepository.mockResolvedValue(undefined);
-    vi.stubGlobal('requestAnimationFrame', vi.fn((callback: FrameRequestCallback) => {
-      callback(performance.now());
-      return 1;
-    }));
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      vi.fn((callback: FrameRequestCallback) => {
+        callback(performance.now());
+        return 1;
+      }),
+    );
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
 
@@ -255,12 +260,14 @@ describe('useRepositoryCardActions', () => {
       await result.current.analyze();
     });
 
-    expect(storeState.updateRepository).toHaveBeenCalledWith(expect.objectContaining({
-      id: repository.id,
-      analyzed_at: '2026-08-25T00:00:00.000Z',
-      analysis_failed: true,
-      analysis_error: 'model unavailable',
-    }));
+    expect(storeState.updateRepository).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: repository.id,
+        analyzed_at: '2026-08-25T00:00:00.000Z',
+        analysis_failed: true,
+        analysis_error: 'model unavailable',
+      }),
+    );
     expect(mocks.toast).toHaveBeenCalledWith('AI分析失败，请检查AI配置和网络连接。', 'error');
     expect(mocks.forceSyncToBackend).not.toHaveBeenCalled();
   });
@@ -280,12 +287,14 @@ describe('useRepositoryCardActions', () => {
       await result.current.analyze();
     });
 
-    expect(storeState.updateRepository).toHaveBeenCalledWith(expect.objectContaining({
-      id: repository.id,
-      ai_summary: 'AI summary',
-      ai_tags: ['ai-tag'],
-      analysis_failed: false,
-    }));
+    expect(storeState.updateRepository).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: repository.id,
+        ai_summary: 'AI summary',
+        ai_tags: ['ai-tag'],
+        analysis_failed: false,
+      }),
+    );
     expect(mocks.forceSyncToBackend).not.toHaveBeenCalled();
   });
 
@@ -300,15 +309,17 @@ describe('useRepositoryCardActions', () => {
       await result.current.findSimilar();
     });
 
-    expect(mocks.runSimilarRepositoryPipeline).toHaveBeenCalledWith(expect.objectContaining({
-      source: repository,
-      repositories: storeState.repositories,
-      vectorConfig: storeState.vectorSearchConfig,
-      aiService: expect.anything(),
-      crossEncoder: expect.anything(),
-      readmeFetcher: expect.any(Function),
-      signal: expect.any(AbortSignal),
-    }));
+    expect(mocks.runSimilarRepositoryPipeline).toHaveBeenCalledWith(
+      expect.objectContaining({
+        source: repository,
+        repositories: storeState.repositories,
+        vectorConfig: storeState.vectorSearchConfig,
+        aiService: expect.anything(),
+        crossEncoder: expect.anything(),
+        readmeFetcher: expect.any(Function),
+        signal: expect.any(AbortSignal),
+      }),
+    );
     expect(storeState.enterSimilarView).toHaveBeenCalledWith([], repository);
     expect(mocks.forceSyncToBackend).not.toHaveBeenCalled();
     expect(mocks.toast).toHaveBeenCalledWith('未找到相似的仓库。', 'info');
@@ -332,10 +343,12 @@ describe('useRepositoryCardActions', () => {
       await result.current.findSimilar();
     });
 
-    expect(mocks.runSimilarRepositoryPipeline).toHaveBeenCalledWith(expect.objectContaining({
-      source: repository,
-      repositories: updatedRepositories,
-    }));
+    expect(mocks.runSimilarRepositoryPipeline).toHaveBeenCalledWith(
+      expect.objectContaining({
+        source: repository,
+        repositories: updatedRepositories,
+      }),
+    );
   });
 
   it('aborts a superseded similar search without entering the view', async () => {
@@ -431,8 +444,14 @@ describe('useRepositoryCardActions', () => {
 
   it('treats external watch/custom sources as tracked and shows a soft toast when removing starred subscription while external sources remain active', () => {
     storeState.releaseSourceSettings = {
-      enabledSourceIds: [STARRED_RELEASE_SOURCE_ID, WATCH_CUSTOM_RELEASE_SOURCE_ID, CUSTOM_RELEASE_SOURCE_ID],
-      watchCustomReleaseRepos: [createCustomReleaseRepository('owner/example-repository', WATCH_CUSTOM_RELEASE_SOURCE_ID)!],
+      enabledSourceIds: [
+        STARRED_RELEASE_SOURCE_ID,
+        WATCH_CUSTOM_RELEASE_SOURCE_ID,
+        CUSTOM_RELEASE_SOURCE_ID,
+      ],
+      watchCustomReleaseRepos: [
+        createCustomReleaseRepository('owner/example-repository', WATCH_CUSTOM_RELEASE_SOURCE_ID)!,
+      ],
       customReleaseRepos: [],
     };
     const { result, rerender } = renderActions();
@@ -450,16 +469,16 @@ describe('useRepositoryCardActions', () => {
     storeState.releaseSubscriptions = new Set([repository.id]);
     rerender();
     expect(result.current.isStarredSubscribed).toBe(true);
-    expect(result.current.activeReleaseSources).toEqual([STARRED_RELEASE_SOURCE_ID, WATCH_CUSTOM_RELEASE_SOURCE_ID]);
+    expect(result.current.activeReleaseSources).toEqual([
+      STARRED_RELEASE_SOURCE_ID,
+      WATCH_CUSTOM_RELEASE_SOURCE_ID,
+    ]);
 
     act(() => {
       result.current.toggleReleaseSubscription();
     });
     expect(storeState.toggleReleaseSubscription).toHaveBeenLastCalledWith(repository.id);
-    expect(mocks.toast).toHaveBeenCalledWith(
-      expect.stringContaining('Watch 仓库'),
-      'info',
-    );
+    expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('Watch 仓库'), 'info');
   });
 
   it('treats starred subscription as inactive and shows an info toast without mutating store when starred release source is disabled', () => {

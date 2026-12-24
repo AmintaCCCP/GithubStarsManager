@@ -67,11 +67,13 @@ describe('useBackendSettingsActions 后端地址配置', () => {
     vi.clearAllMocks();
     storeState.backendApiSecret = null;
     mocks.backendInit.mockResolvedValue(undefined);
-    mocks.backendCheckHealth.mockResolvedValue({ version: '1.0.0', timestamp: '2026-09-05T00:00:00Z' });
+    mocks.backendCheckHealth.mockResolvedValue({
+      version: '1.0.0',
+      timestamp: '2026-09-05T00:00:00Z',
+    });
     mocks.backendVerifyAuth.mockResolvedValue(true);
-    mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) => (
-      selector ? selector(storeState) : storeState
-    )) as never);
+    mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) =>
+      selector ? selector(storeState) : storeState) as never);
   });
 
   const render = () => renderHook(() => useBackendSettingsActions());

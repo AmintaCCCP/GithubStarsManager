@@ -1,6 +1,10 @@
 import { IDBFactory, IDBIndex } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { RepositoryChatFeedback, RepositoryChatMessage, RepositoryChatSession } from '../types/repositoryChat';
+import type {
+  RepositoryChatFeedback,
+  RepositoryChatMessage,
+  RepositoryChatSession,
+} from '../types/repositoryChat';
 
 const scope = { accountId: 'account-a', accountLogin: 'alice' };
 const DB_NAME = 'gsm-repository-chat-db';
@@ -26,18 +30,19 @@ const createMessage = (id: string, sessionId: string): RepositoryChatMessage => 
   createdAt: new Date().toISOString(),
 });
 
-const countStore = (storeName: 'messages' | 'feedback'): Promise<number> => new Promise((resolve, reject) => {
-  const request = window.indexedDB.open(DB_NAME);
-  request.onerror = () => reject(request.error);
-  request.onsuccess = () => {
-    const db = request.result;
-    const transaction = db.transaction(storeName, 'readonly');
-    const countRequest = transaction.objectStore(storeName).count();
-    countRequest.onsuccess = () => resolve(countRequest.result);
-    countRequest.onerror = () => reject(countRequest.error);
-    transaction.oncomplete = () => db.close();
-  };
-});
+const countStore = (storeName: 'messages' | 'feedback'): Promise<number> =>
+  new Promise((resolve, reject) => {
+    const request = window.indexedDB.open(DB_NAME);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const transaction = db.transaction(storeName, 'readonly');
+      const countRequest = transaction.objectStore(storeName).count();
+      countRequest.onsuccess = () => resolve(countRequest.result);
+      countRequest.onerror = () => reject(countRequest.error);
+      transaction.oncomplete = () => db.close();
+    };
+  });
 
 describe('repositoryChatStorage IndexedDB invariants', () => {
   let storage: typeof import('./repositoryChatStorage').repositoryChatStorage;
@@ -69,10 +74,13 @@ describe('repositoryChatStorage IndexedDB invariants', () => {
     await storage.saveSession(session);
     const originalCount = IDBIndex.prototype.count;
     const countTransactions: IDBTransaction[] = [];
-    const countSpy = vi.spyOn(IDBIndex.prototype, 'count').mockImplementation(function (this: IDBIndex) {
+    const countSpy = vi.spyOn(IDBIndex.prototype, 'count').mockImplementation(function (
+      this: IDBIndex,
+    ) {
       if (this.name === 'sessionId') {
         countTransactions.push(this.objectStore.transaction);
-        this.objectStore.transaction.objectStore('messages')
+        this.objectStore.transaction
+          .objectStore('messages')
           .put(createMessage('interleaved-message', session.id));
       }
       return originalCount.call(this);
@@ -89,8 +97,9 @@ describe('repositoryChatStorage IndexedDB invariants', () => {
   });
 
   it('rejects a message write after its session was deleted', async () => {
-    await expect(storage.saveMessage(createMessage('orphan-message', 'missing-session')))
-      .rejects.toThrow('Repository chat session not found: missing-session');
+    await expect(
+      storage.saveMessage(createMessage('orphan-message', 'missing-session')),
+    ).rejects.toThrow('Repository chat session not found: missing-session');
     await expect(countStore('messages')).resolves.toBe(0);
   });
 
@@ -117,7 +126,9 @@ describe('repositoryChatStorage IndexedDB invariants', () => {
     await storage.saveSession(session);
     await storage.saveMessage(createMessage('restored-message', session.id));
     await storage.softDeleteSession(session.id, scope);
-    await expect(storage.restoreSession(session.id, scope)).resolves.toMatchObject({ id: session.id });
+    await expect(storage.restoreSession(session.id, scope)).resolves.toMatchObject({
+      id: session.id,
+    });
 
     await storage.permanentlyDeleteSession(session.id, scope, { onlyIfDeleted: true });
 

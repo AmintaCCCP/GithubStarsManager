@@ -25,7 +25,9 @@ function compareChunks(left, right) {
 
 function readChunks() {
   if (!fs.existsSync(DIST_ASSETS_DIR)) {
-    console.error(`Bundle report failed: ${DIST_ASSETS_DIR} does not exist. Run the production build first.`);
+    console.error(
+      `Bundle report failed: ${DIST_ASSETS_DIR} does not exist. Run the production build first.`,
+    );
     process.exit(1);
   }
 

@@ -1,14 +1,20 @@
-
-
-
-
 import { useT } from '../i18n/useT';
 import type { AppLanguage } from '../i18n/languages';
 import { Button } from './ui/button';
 import { Textarea } from './ui/textarea';
 import { FieldError, FormField } from './ui/form-field';
 import React, { useEffect, useId, useState } from 'react';
-import { Bell, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import {
+  Bell,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  EyeOff,
+  Plus,
+  RefreshCw,
+  Trash2,
+} from 'lucide-react';
 import type { CustomReleaseRepository, ReleaseSourceId } from '../types';
 import { useAppStore } from '../store/useAppStore';
 import { Modal } from './Modal';
@@ -48,7 +54,11 @@ interface PaginatedRepoListProps {
 
 const PAGE_SIZE = 8;
 
-const PaginatedRepoList: React.FC<PaginatedRepoListProps> = ({ repos, emptyText, renderActions }) => {
+const PaginatedRepoList: React.FC<PaginatedRepoListProps> = ({
+  repos,
+  emptyText,
+  renderActions,
+}) => {
   const [isExpanded, setIsExpanded] = useState(true);
   const [page, setPage] = useState(1);
   const repositoryListId = useId();
@@ -66,13 +76,17 @@ const PaginatedRepoList: React.FC<PaginatedRepoListProps> = ({ repos, emptyText,
       <Button
         type="button"
         variant="ghost"
-        onClick={() => setIsExpanded(prev => !prev)}
+        onClick={() => setIsExpanded((prev) => !prev)}
         aria-expanded={isExpanded}
         aria-controls={repositoryListId}
         className="flex h-control w-full items-center justify-between rounded-md bg-sunken px-2.5 text-left text-label-sm font-medium text-secondary hover:bg-fill-hover hover:text-foreground"
       >
-        <span className="tabular-nums">{t('releaseSourceSettingsModal.repositories-v1', { v1: repos.length })}</span>
-        <ChevronDown className={`size-4 text-tertiary transition-transform duration-fast ${isExpanded ? 'rotate-180' : ''}`} />
+        <span className="tabular-nums">
+          {t('releaseSourceSettingsModal.repositories-v1', { v1: repos.length })}
+        </span>
+        <ChevronDown
+          className={`size-4 text-tertiary transition-transform duration-fast ${isExpanded ? 'rotate-180' : ''}`}
+        />
       </Button>
 
       {isExpanded && (
@@ -83,16 +97,22 @@ const PaginatedRepoList: React.FC<PaginatedRepoListProps> = ({ repos, emptyText,
             </p>
           ) : (
             <div className="overflow-hidden rounded-md border border-subtle bg-sunken divide-y divide-subtle">
-              {visibleRepos.map(repo => (
+              {visibleRepos.map((repo) => (
                 <div
                   key={normalizeRepoKey(repo.full_name)}
                   className={`flex min-h-[52px] items-center justify-between gap-3 px-3 py-2.5 transition-[background-color] duration-micro ease-out-subtle hover:bg-fill-hover hover:duration-instant ${repo.release_hidden ? 'opacity-60' : ''}`}
                 >
                   <div className="min-w-0 flex-1 space-y-0.5">
-                    <div className="truncate text-label font-medium text-foreground">{repo.full_name}</div>
-                    <div className="truncate text-label-sm text-tertiary font-mono">{repo.html_url}</div>
+                    <div className="truncate text-label font-medium text-foreground">
+                      {repo.full_name}
+                    </div>
+                    <div className="truncate text-label-sm text-tertiary font-mono">
+                      {repo.html_url}
+                    </div>
                   </div>
-                  {renderActions && <div className="flex shrink-0 items-center gap-1">{renderActions(repo)}</div>}
+                  {renderActions && (
+                    <div className="flex shrink-0 items-center gap-1">{renderActions(repo)}</div>
+                  )}
                 </div>
               ))}
             </div>
@@ -100,7 +120,12 @@ const PaginatedRepoList: React.FC<PaginatedRepoListProps> = ({ repos, emptyText,
 
           {repos.length > PAGE_SIZE && (
             <div className="flex items-center justify-between pt-1 text-label-sm text-tertiary tabular-nums">
-              <span>{t('releaseSourceSettingsModal.page-currentpage-totalpages', { currentPage: currentPage, totalPages: totalPages })}</span>
+              <span>
+                {t('releaseSourceSettingsModal.page-currentpage-totalpages', {
+                  currentPage: currentPage,
+                  totalPages: totalPages,
+                })}
+              </span>
               <div className="flex items-center gap-1">
                 <Button
                   type="button"
@@ -140,9 +165,9 @@ const RepoListEditor: React.FC<RepoListEditorProps> = ({
   language,
   onDirtyChange,
 }) => {
-  const addReleaseSourceRepository = useAppStore(state => state.addReleaseSourceRepository);
-  const setReleaseSourceRepositories = useAppStore(state => state.setReleaseSourceRepositories);
-  const removeReleaseSourceRepository = useAppStore(state => state.removeReleaseSourceRepository);
+  const addReleaseSourceRepository = useAppStore((state) => state.addReleaseSourceRepository);
+  const setReleaseSourceRepositories = useAppStore((state) => state.setReleaseSourceRepositories);
+  const removeReleaseSourceRepository = useAppStore((state) => state.removeReleaseSourceRepository);
   const { toast, toastUndo } = useDialog();
   const [input, setInput] = useState('');
   const validation = useFormValidation<'repos'>();
@@ -151,9 +176,12 @@ const RepoListEditor: React.FC<RepoListEditorProps> = ({
     onDirtyChange?.(input.trim().length > 0);
   }, [input, onDirtyChange]);
 
-  useEffect(() => () => {
-    onDirtyChange?.(false);
-  }, [onDirtyChange]);
+  useEffect(
+    () => () => {
+      onDirtyChange?.(false);
+    },
+    [onDirtyChange],
+  );
 
   const t = useT('releases');
 
@@ -161,18 +189,24 @@ const RepoListEditor: React.FC<RepoListEditorProps> = ({
     const result = parseCustomReleaseRepositoriesInput(
       input,
       sourceId,
-      repos.map(repo => repo.full_name)
+      repos.map((repo) => repo.full_name),
     );
 
     if (result.totalTokens === 0) {
-      validation.setFieldError('repos', t('releaseSourceSettingsModal.enter-a-valid-github-repository-for-example-owne'));
+      validation.setFieldError(
+        'repos',
+        t('releaseSourceSettingsModal.enter-a-valid-github-repository-for-example-owne'),
+      );
       return;
     }
 
     const isSingle = result.totalTokens === 1;
     if (result.added.length === 0) {
       if (isSingle && result.invalid.length === 1) {
-        validation.setFieldError('repos', t('releaseSourceSettingsModal.enter-a-valid-github-repository-for-example-owne'));
+        validation.setFieldError(
+          'repos',
+          t('releaseSourceSettingsModal.enter-a-valid-github-repository-for-example-owne'),
+        );
         return;
       }
       if (isSingle && result.duplicates.length === 1) {
@@ -183,7 +217,12 @@ const RepoListEditor: React.FC<RepoListEditorProps> = ({
       if (result.invalid.length === 0) {
         validation.clearError('repos');
         setInput('');
-        toast(t('releaseSourceSettingsModal.batch-all-duplicates', { skipped: result.duplicates.length }), 'info');
+        toast(
+          t('releaseSourceSettingsModal.batch-all-duplicates', {
+            skipped: result.duplicates.length,
+          }),
+          'info',
+        );
         return;
       }
       setInput(result.invalid.join('\n'));
@@ -213,7 +252,10 @@ const RepoListEditor: React.FC<RepoListEditorProps> = ({
     }
 
     if (result.duplicates.length === 0 && result.invalid.length === 0) {
-      toast(t('releaseSourceSettingsModal.batch-added-summary', { added: result.added.length }), 'success');
+      toast(
+        t('releaseSourceSettingsModal.batch-added-summary', { added: result.added.length }),
+        'success',
+      );
       return;
     }
 
@@ -223,18 +265,15 @@ const RepoListEditor: React.FC<RepoListEditorProps> = ({
         skipped: result.duplicates.length,
         invalid: result.invalid.length,
       }),
-      result.invalid.length > 0 ? 'info' : 'success'
+      result.invalid.length > 0 ? 'info' : 'success',
     );
   };
 
   const handleRemove = (repo: CustomReleaseRepository) => {
     removeReleaseSourceRepository(sourceId, repo.full_name);
-    toastUndo(
-      t('releaseSourceSettingsModal.repository-removed', { repo: repo.full_name }),
-      () => {
-        addReleaseSourceRepository(sourceId, repo);
-      },
-    );
+    toastUndo(t('releaseSourceSettingsModal.repository-removed', { repo: repo.full_name }), () => {
+      addReleaseSourceRepository(sourceId, repo);
+    });
   };
 
   return (
@@ -315,9 +354,12 @@ interface WatchCustomReleaseSyncPanelProps {
   language: AppLanguage;
 }
 
-const WatchCustomReleaseSyncPanel: React.FC<WatchCustomReleaseSyncPanelProps> = ({ repos, language }) => {
-  const githubToken = useAppStore(state => state.githubToken);
-  const updateReleaseSourceRepository = useAppStore(state => state.updateReleaseSourceRepository);
+const WatchCustomReleaseSyncPanel: React.FC<WatchCustomReleaseSyncPanelProps> = ({
+  repos,
+  language,
+}) => {
+  const githubToken = useAppStore((state) => state.githubToken);
+  const updateReleaseSourceRepository = useAppStore((state) => state.updateReleaseSourceRepository);
   const { syncWatchedSources, isSyncingWatchedSources } = useWatchedSourcesSync();
   const isSyncing = isSyncingWatchedSources;
 
@@ -331,7 +373,9 @@ const WatchCustomReleaseSyncPanel: React.FC<WatchCustomReleaseSyncPanelProps> = 
     <div className="rounded-lg bg-raised p-4 shadow-elev-1">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h4 className="text-label font-semibold text-foreground">{t('releaseSourceSettingsModal.watch-repository-sync')}</h4>
+          <h4 className="text-label font-semibold text-foreground">
+            {t('releaseSourceSettingsModal.watch-repository-sync')}
+          </h4>
           <p className="mt-0.5 text-label-sm text-secondary">
             {t('releaseSourceSettingsModal.sync-pulls-repositories-watched-by-the-current-g')}
           </p>
@@ -347,7 +391,9 @@ const WatchCustomReleaseSyncPanel: React.FC<WatchCustomReleaseSyncPanelProps> = 
           className="shrink-0 whitespace-nowrap"
         >
           <RefreshCw className={`size-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
-          {isSyncing ? t('releaseSourceSettingsModal.syncing') : t('releaseSourceSettingsModal.sync')}
+          {isSyncing
+            ? t('releaseSourceSettingsModal.syncing')
+            : t('releaseSourceSettingsModal.sync')}
         </Button>
       </div>
 
@@ -362,11 +408,23 @@ const WatchCustomReleaseSyncPanel: React.FC<WatchCustomReleaseSyncPanelProps> = 
               type="button"
               variant="ghost"
               size="icon-sm"
-              onClick={() => updateReleaseSourceRepository(WATCH_CUSTOM_RELEASE_SOURCE_ID, repo.full_name, { release_hidden: !hidden })}
+              onClick={() =>
+                updateReleaseSourceRepository(WATCH_CUSTOM_RELEASE_SOURCE_ID, repo.full_name, {
+                  release_hidden: !hidden,
+                })
+              }
               aria-pressed={hidden}
               className="text-tertiary hover:text-foreground"
-              title={hidden ? t('releaseSourceSettingsModal.show-and-check-releases') : t('releaseSourceSettingsModal.hide-and-skip-release-checks')}
-              aria-label={hidden ? t('releaseSourceSettingsModal.show-and-check-releases') : t('releaseSourceSettingsModal.hide-and-skip-release-checks')}
+              title={
+                hidden
+                  ? t('releaseSourceSettingsModal.show-and-check-releases')
+                  : t('releaseSourceSettingsModal.hide-and-skip-release-checks')
+              }
+              aria-label={
+                hidden
+                  ? t('releaseSourceSettingsModal.show-and-check-releases')
+                  : t('releaseSourceSettingsModal.hide-and-skip-release-checks')
+              }
             >
               {hidden ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
             </Button>
@@ -377,11 +435,14 @@ const WatchCustomReleaseSyncPanel: React.FC<WatchCustomReleaseSyncPanelProps> = 
   );
 };
 
-export const ReleaseSourceSettingsModal: React.FC<ReleaseSourceSettingsModalProps> = ({ isOpen, onClose }) => {
-  const language = useAppStore(state => state.language);
-  const releaseSourceSettings = useAppStore(state => state.releaseSourceSettings);
-  const releaseSubscriptions = useAppStore(state => state.releaseSubscriptions);
-  const toggleReleaseSource = useAppStore(state => state.toggleReleaseSource);
+export const ReleaseSourceSettingsModal: React.FC<ReleaseSourceSettingsModalProps> = ({
+  isOpen,
+  onClose,
+}) => {
+  const language = useAppStore((state) => state.language);
+  const releaseSourceSettings = useAppStore((state) => state.releaseSourceSettings);
+  const releaseSubscriptions = useAppStore((state) => state.releaseSubscriptions);
+  const toggleReleaseSource = useAppStore((state) => state.toggleReleaseSource);
   const [sourceToggleError, setSourceToggleError] = useState<string | null>(null);
   const sourceToggleErrorId = useId();
 
@@ -395,7 +456,12 @@ export const ReleaseSourceSettingsModal: React.FC<ReleaseSourceSettingsModalProp
     }
   }, [isOpen]);
 
-  const sourceRows: Array<{ id: ReleaseSourceId; title: string; description: string; count: number }> = [
+  const sourceRows: Array<{
+    id: ReleaseSourceId;
+    title: string;
+    description: string;
+    count: number;
+  }> = [
     {
       id: STARRED_RELEASE_SOURCE_ID,
       title: t('releaseSourceSettingsModal.starred-bell-subscriptions'),
@@ -418,7 +484,9 @@ export const ReleaseSourceSettingsModal: React.FC<ReleaseSourceSettingsModalProp
 
   const handleToggle = (sourceId: ReleaseSourceId) => {
     if (enabledSources.has(sourceId) && enabledSources.size === 1) {
-      setSourceToggleError(t('releaseSourceSettingsModal.keep-at-least-one-release-source-enabled'));
+      setSourceToggleError(
+        t('releaseSourceSettingsModal.keep-at-least-one-release-source-enabled'),
+      );
       return;
     }
     if (sourceToggleError) {
@@ -440,11 +508,7 @@ export const ReleaseSourceSettingsModal: React.FC<ReleaseSourceSettingsModalProp
       scrollable
       footer={({ requestClose }) => (
         <div className="flex justify-end">
-          <Button
-            type="button"
-            variant="primary"
-            onClick={requestClose}
-          >
+          <Button type="button" variant="primary" onClick={requestClose}>
             {t('releaseSourceSettingsModal.done')}
           </Button>
         </div>
@@ -461,48 +525,56 @@ export const ReleaseSourceSettingsModal: React.FC<ReleaseSourceSettingsModalProp
             aria-describedby={sourceToggleError ? sourceToggleErrorId : undefined}
             className="overflow-hidden rounded-lg border border-subtle bg-raised shadow-elev-1 divide-y divide-subtle"
           >
-          {sourceRows.map(source => {
-            const checked = enabledSources.has(source.id);
-            return (
-              <button
-                key={source.id}
-                type="button"
-                onClick={() => handleToggle(source.id)}
-                aria-pressed={checked}
-                className={`app-release-source-row motion-press flex h-auto min-h-[60px] w-full items-center! justify-between gap-3 rounded-none px-3.5 py-3 text-left font-normal transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset ${
-                  checked
-                    ? 'bg-fill-selected hover:bg-fill-selected'
-                    : 'bg-transparent hover:bg-fill-hover'
-                }`}
-              >
-                <span className="app-release-source-main flex min-w-0 flex-1 items-start gap-3">
-                  <span className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-md ${checked ? 'bg-accent-solid text-on-accent' : 'bg-fill-hover text-tertiary'}`}>
-                    <Bell className="size-4" />
-                  </span>
-                  <span className="min-w-0 flex-1 space-y-0.5 whitespace-normal">
-                    <span className="block text-label font-medium text-foreground">{source.title}</span>
-                    <span className="block text-label-sm leading-snug text-secondary">{source.description}</span>
-                  </span>
-                </span>
-                <span className="app-release-source-control flex shrink-0 items-center gap-3">
-                  <span className="rounded-xs bg-fill-hover px-1.5 py-0.5 text-label-sm text-secondary tabular-nums">
-                    {source.count}
-                  </span>
-                  <span
-                    className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors duration-fast ${
-                      checked ? 'bg-accent-solid' : 'border border-control bg-transparent'
-                    }`}
-                  >
+            {sourceRows.map((source) => {
+              const checked = enabledSources.has(source.id);
+              return (
+                <button
+                  key={source.id}
+                  type="button"
+                  onClick={() => handleToggle(source.id)}
+                  aria-pressed={checked}
+                  className={`app-release-source-row motion-press flex h-auto min-h-[60px] w-full items-center! justify-between gap-3 rounded-none px-3.5 py-3 text-left font-normal transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset ${
+                    checked
+                      ? 'bg-fill-selected hover:bg-fill-selected'
+                      : 'bg-transparent hover:bg-fill-hover'
+                  }`}
+                >
+                  <span className="app-release-source-main flex min-w-0 flex-1 items-start gap-3">
                     <span
-                      className={`inline-block size-3.5 transform rounded-full transition-transform duration-fast ${
-                        checked ? 'translate-x-[18px] bg-on-accent' : 'translate-x-[2px] bg-(--border-control)'
-                      }`}
-                    />
+                      className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-md ${checked ? 'bg-accent-solid text-on-accent' : 'bg-fill-hover text-tertiary'}`}
+                    >
+                      <Bell className="size-4" />
+                    </span>
+                    <span className="min-w-0 flex-1 space-y-0.5 whitespace-normal">
+                      <span className="block text-label font-medium text-foreground">
+                        {source.title}
+                      </span>
+                      <span className="block text-label-sm leading-snug text-secondary">
+                        {source.description}
+                      </span>
+                    </span>
                   </span>
-                </span>
-              </button>
-            );
-          })}
+                  <span className="app-release-source-control flex shrink-0 items-center gap-3">
+                    <span className="rounded-xs bg-fill-hover px-1.5 py-0.5 text-label-sm text-secondary tabular-nums">
+                      {source.count}
+                    </span>
+                    <span
+                      className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors duration-fast ${
+                        checked ? 'bg-accent-solid' : 'border border-control bg-transparent'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block size-3.5 transform rounded-full transition-transform duration-fast ${
+                          checked
+                            ? 'translate-x-[18px] bg-on-accent'
+                            : 'translate-x-[2px] bg-(--border-control)'
+                        }`}
+                      />
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
           </div>
           <FieldError id={sourceToggleErrorId} message={sourceToggleError} />
         </div>
@@ -519,7 +591,9 @@ export const ReleaseSourceSettingsModal: React.FC<ReleaseSourceSettingsModalProp
             sourceId={CUSTOM_RELEASE_SOURCE_ID}
             repos={releaseSourceSettings.customReleaseRepos}
             title={t('releaseSourceSettingsModal.custom-repositories')}
-            description={t('releaseSourceSettingsModal.when-custom-source-is-enabled-refresh-checks-rep')}
+            description={t(
+              'releaseSourceSettingsModal.when-custom-source-is-enabled-refresh-checks-rep',
+            )}
             placeholder={t('releaseSourceSettingsModal.batch-input-placeholder')}
             language={language}
             onDirtyChange={setHasUnsavedCustomInput}

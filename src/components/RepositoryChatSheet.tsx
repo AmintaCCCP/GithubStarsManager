@@ -3,7 +3,11 @@ import { MessageSquareText, Settings2 } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useT } from '../i18n/useT';
 import type { Repository } from '../types';
-import type { RepositoryChatMessage, RepositoryChatSession, ToolEvidence } from '../types/repositoryChat';
+import type {
+  RepositoryChatMessage,
+  RepositoryChatSession,
+  ToolEvidence,
+} from '../types/repositoryChat';
 import { useAppStore } from '../store/useAppStore';
 import { useDialog } from '../hooks/useDialog';
 import { NAVIGATE_SETTINGS_TAB_EVENT, PENDING_SETTINGS_TAB_KEY } from '../hooks/useWebHashRouting';
@@ -14,7 +18,10 @@ import { useTurnStatusAnnouncement } from '../features/repository-chat/hooks/use
 import { ChatHeader } from '../features/repository-chat/components/ChatHeader';
 import { Composer } from '../features/repository-chat/components/Composer';
 import { EmptyState, MessageList } from '../features/repository-chat/components/MessageList';
-import { formatAnswerForCopy, stripCitationsForCopy } from '../features/repository-chat/utils/citationUtils';
+import {
+  formatAnswerForCopy,
+  stripCitationsForCopy,
+} from '../features/repository-chat/utils/citationUtils';
 import { RepositoryChatHistoryPanel } from './RepositoryChatHistoryPanel';
 import { Button } from './ui/button';
 import { InlineErrorState } from './ui/inline-error-state';
@@ -40,12 +47,15 @@ const markdownForSession = (
   sourcesHeading: string,
 ): string => {
   const header = `# ${repository.full_name}\n\n- Source: \`${session.sourceRefSha}\`\n- Exported: ${new Date().toISOString()}\n`;
-  const body = messages.map((message) => {
-    if (message.role === 'user') return `## User\n\n${message.content}`;
-    if (message.role !== 'assistant') return '';
-    const evidences = message.evidenceIds.map((id) => evidenceById[id]).filter(Boolean);
-    return `## Assistant\n\n${formatAnswerForCopy(message.content, evidences, sourcesHeading)}`;
-  }).filter(Boolean).join('\n\n');
+  const body = messages
+    .map((message) => {
+      if (message.role === 'user') return `## User\n\n${message.content}`;
+      if (message.role !== 'assistant') return '';
+      const evidences = message.evidenceIds.map((id) => evidenceById[id]).filter(Boolean);
+      return `## Assistant\n\n${formatAnswerForCopy(message.content, evidences, sourcesHeading)}`;
+    })
+    .filter(Boolean)
+    .join('\n\n');
   return `${header}\n${body}\n`;
 };
 
@@ -73,14 +83,16 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
     setSettingsReturnView,
     repositoryChatSettings,
     setRepositoryChatSettings,
-  } = useAppStore(useShallow((state) => ({
-    language: state.language,
-    currentView: state.currentView,
-    setCurrentView: state.setCurrentView,
-    setSettingsReturnView: state.setSettingsReturnView,
-    repositoryChatSettings: state.repositoryChatSettings,
-    setRepositoryChatSettings: state.setRepositoryChatSettings,
-  })));
+  } = useAppStore(
+    useShallow((state) => ({
+      language: state.language,
+      currentView: state.currentView,
+      setCurrentView: state.setCurrentView,
+      setSettingsReturnView: state.setSettingsReturnView,
+      repositoryChatSettings: state.repositoryChatSettings,
+      setRepositoryChatSettings: state.setRepositoryChatSettings,
+    })),
+  );
   const isRepositoriesViewActive = currentView === undefined || currentView === 'repositories';
   const effectiveOpen = isOpen && isRepositoriesViewActive;
   const t = useT('chat');
@@ -136,7 +148,10 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
 
   const fullscreen = repositoryChatSettings.layout === 'fullscreen';
   const lastMessage = messages[messages.length - 1];
-  const statusAnnouncement = useTurnStatusAnnouncement(lastMessage?.role === 'assistant' ? lastMessage.status : '', language);
+  const statusAnnouncement = useTurnStatusAnnouncement(
+    lastMessage?.role === 'assistant' ? lastMessage.status : '',
+    language,
+  );
 
   useEffect(() => {
     if (!isOpen) {
@@ -194,7 +209,13 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
     if (nextSessionId) setDraft('');
   }, [activeSession?.id]);
   useEffect(() => {
-    if (!isOpen || !initialSessionId || initialSessionAppliedRef.current === initialSessionId || isLoading) return;
+    if (
+      !isOpen ||
+      !initialSessionId ||
+      initialSessionAppliedRef.current === initialSessionId ||
+      isLoading
+    )
+      return;
     if (!sessions.some((session) => session.id === initialSessionId)) return;
     if (activeSession?.id === initialSessionId && !error) {
       initialSessionAppliedRef.current = initialSessionId;
@@ -206,33 +227,36 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
     });
   }, [activeSession?.id, error, initialSessionId, isOpen, isLoading, selectSession, sessions]);
 
-  const submit = useCallback(async (question: string) => {
-    const normalized = question.trim();
-    if (!normalized || !canChat || isSending) return;
-    setIsPinnedToBottom(true);
-    if (editingMessageId) {
-      shouldAnchorToUserRef.current = true;
-      if (await editAndResend(editingMessageId, normalized)) {
-        setEditingMessageId(null);
-        setDraft('');
+  const submit = useCallback(
+    async (question: string) => {
+      const normalized = question.trim();
+      if (!normalized || !canChat || isSending) return;
+      setIsPinnedToBottom(true);
+      if (editingMessageId) {
+        shouldAnchorToUserRef.current = true;
+        if (await editAndResend(editingMessageId, normalized)) {
+          setEditingMessageId(null);
+          setDraft('');
+        }
+        return;
       }
-      return;
-    }
-    if (!activeSession) {
-      const created = await createSession();
-      if (!created) {
-        shouldAnchorToUserRef.current = false;
+      if (!activeSession) {
+        const created = await createSession();
+        if (!created) {
+          shouldAnchorToUserRef.current = false;
+          return;
+        }
+        shouldAnchorToUserRef.current = true;
+        setDraft('');
+        await send(normalized, [], false, created);
         return;
       }
       shouldAnchorToUserRef.current = true;
       setDraft('');
-      await send(normalized, [], false, created);
-      return;
-    }
-    shouldAnchorToUserRef.current = true;
-    setDraft('');
-    await send(normalized);
-  }, [activeSession, canChat, createSession, editAndResend, editingMessageId, isSending, send]);
+      await send(normalized);
+    },
+    [activeSession, canChat, createSession, editAndResend, editingMessageId, isSending, send],
+  );
 
   const startNewConversation = useCallback(() => {
     if (isSending || isLoading) return;
@@ -242,54 +266,74 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
     setShowHistory(false);
   }, [isLoading, isSending, startDraft]);
 
-  const handleDelete = useCallback(async (sessionId = activeSession?.id) => {
-    if (!sessionId || isSending) return;
-    const deleted = sessions.find((session) => session.id === sessionId) ?? null;
-    const succeeded = await deleteSession(sessionId);
-    if (!succeeded) return;
-    if (deleted) {
-      toastUndo(
-        t('repositoryChatSheet.conversation-deleted'),
-        () => {
-          void restoreSession(deleted);
-        },
-        {
-          undoLabel: t('repositoryChatSheet.undo'),
-          onDismiss: () => {
-            void finalizeDeletedSession(sessionId);
+  const handleDelete = useCallback(
+    async (sessionId = activeSession?.id) => {
+      if (!sessionId || isSending) return;
+      const deleted = sessions.find((session) => session.id === sessionId) ?? null;
+      const succeeded = await deleteSession(sessionId);
+      if (!succeeded) return;
+      if (deleted) {
+        toastUndo(
+          t('repositoryChatSheet.conversation-deleted'),
+          () => {
+            void restoreSession(deleted);
           },
-        },
-      );
-    } else {
-      void finalizeDeletedSession(sessionId);
-    }
-  }, [activeSession?.id, deleteSession, finalizeDeletedSession, isSending, restoreSession, sessions, t, toastUndo]);
+          {
+            undoLabel: t('repositoryChatSheet.undo'),
+            onDismiss: () => {
+              void finalizeDeletedSession(sessionId);
+            },
+          },
+        );
+      } else {
+        void finalizeDeletedSession(sessionId);
+      }
+    },
+    [
+      activeSession?.id,
+      deleteSession,
+      finalizeDeletedSession,
+      isSending,
+      restoreSession,
+      sessions,
+      t,
+      toastUndo,
+    ],
+  );
 
-  const navigateToSettingsTab = useCallback((tab: 'ai' | 'general') => {
-    try {
-      sessionStorage.setItem(PENDING_SETTINGS_TAB_KEY, tab);
-    } catch {
-      // Ignore storage restrictions and still attempt view + event navigation.
-    }
-    setSettingsReturnView?.('repositories');
-    setCurrentView('settings');
-    window.dispatchEvent(new CustomEvent(NAVIGATE_SETTINGS_TAB_EVENT, { detail: { tab } }));
-  }, [setCurrentView, setSettingsReturnView]);
+  const navigateToSettingsTab = useCallback(
+    (tab: 'ai' | 'general') => {
+      try {
+        sessionStorage.setItem(PENDING_SETTINGS_TAB_KEY, tab);
+      } catch {
+        // Ignore storage restrictions and still attempt view + event navigation.
+      }
+      setSettingsReturnView?.('repositories');
+      setCurrentView('settings');
+      window.dispatchEvent(new CustomEvent(NAVIGATE_SETTINGS_TAB_EVENT, { detail: { tab } }));
+    },
+    [setCurrentView, setSettingsReturnView],
+  );
 
   const navigateToAiSettings = () => navigateToSettingsTab('ai');
   const navigateToGeneralSettings = () => navigateToSettingsTab('general');
 
   const handleCopyAnswer = async (message: RepositoryChatMessage) => {
     const loadedEvidence = await loadEvidence(message.evidenceIds).catch(() => null);
-    const evidences = loadedEvidence ? message.evidenceIds.map((id) => loadedEvidence[id]).filter(Boolean) : [];
-    const content = message.role === 'user'
-      ? message.content
-      : loadedEvidence
-        ? formatAnswerForCopy(message.content, evidences, t('repositoryChatSheet.sources'))
-        : stripCitationsForCopy(message.content);
+    const evidences = loadedEvidence
+      ? message.evidenceIds.map((id) => loadedEvidence[id]).filter(Boolean)
+      : [];
+    const content =
+      message.role === 'user'
+        ? message.content
+        : loadedEvidence
+          ? formatAnswerForCopy(message.content, evidences, t('repositoryChatSheet.sources'))
+          : stripCitationsForCopy(message.content);
     const result = await safeWriteText(content);
     toast(
-      result.success ? t('repositoryChatSheet.answer-copied') : (result.error || t('repositoryChatSheet.copy-failed')),
+      result.success
+        ? t('repositoryChatSheet.answer-copied')
+        : result.error || t('repositoryChatSheet.copy-failed'),
       result.success ? 'success' : 'error',
     );
   };
@@ -312,7 +356,13 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
       const exportEvidence = await loadEvidence(evidenceIds);
       downloadMarkdown(
         `${repository.full_name.replace('/', '-')}-${activeSession.id}.md`,
-        markdownForSession(repository, activeSession, messages, exportEvidence, t('repositoryChatSheet.sources')),
+        markdownForSession(
+          repository,
+          activeSession,
+          messages,
+          exportEvidence,
+          t('repositoryChatSheet.sources'),
+        ),
       );
     } catch {
       toast(t('repositoryChatSheet.export-failed'), 'error');
@@ -335,19 +385,28 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [effectiveOpen, startNewConversation]);
 
-  const isCopyable = useMemo(() => (message: RepositoryChatMessage): boolean => (
-    message.role === 'assistant'
-    && message.status !== 'streaming'
-    && message.status !== 'error'
-    && message.content.trim().length > 0
-    && message.content.trim() !== t('repositoryChatService.no-verified-summary')
-    && !(message.status === 'aborted' && message.content.trim() === t('useRepositoryChat.generation-stopped'))
-  ), [t]);
+  const isCopyable = useMemo(
+    () =>
+      (message: RepositoryChatMessage): boolean =>
+        message.role === 'assistant' &&
+        message.status !== 'streaming' &&
+        message.status !== 'error' &&
+        message.content.trim().length > 0 &&
+        message.content.trim() !== t('repositoryChatService.no-verified-summary') &&
+        !(
+          message.status === 'aborted' &&
+          message.content.trim() === t('useRepositoryChat.generation-stopped')
+        ),
+    [t],
+  );
 
   return (
-    <Sheet open={effectiveOpen} onOpenChange={(open) => {
-      if (!open && isRepositoriesViewActive) onClose();
-    }}>
+    <Sheet
+      open={effectiveOpen}
+      onOpenChange={(open) => {
+        if (!open && isRepositoriesViewActive) onClose();
+      }}
+    >
       <SheetContent
         side="right"
         className={`gap-0 p-0 ${fullscreen ? 'inset-0 left-0 right-0 w-screen max-w-none sm:max-w-none' : 'w-[min(100vw-1rem,56rem)] sm:max-w-none'}`}
@@ -370,7 +429,9 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
         }}
       >
         <SheetTitle className="sr-only">{repository.full_name}</SheetTitle>
-        <SheetDescription className="sr-only">{t('repositoryChatSheet.ask-this-repository')}</SheetDescription>
+        <SheetDescription className="sr-only">
+          {t('repositoryChatSheet.ask-this-repository')}
+        </SheetDescription>
         <div className="shrink-0 border-b border-subtle px-3 pr-12 [&_header]:border-b-0">
           <ChatHeader
             repository={repository}
@@ -382,7 +443,9 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
             onBack={onBack}
             onNew={startNewConversation}
             onToggleHistory={() => setShowHistory((previous) => !previous)}
-            onToggleFullscreen={() => setRepositoryChatSettings({ layout: fullscreen ? 'sheet' : 'fullscreen' })}
+            onToggleFullscreen={() =>
+              setRepositoryChatSettings({ layout: fullscreen ? 'sheet' : 'fullscreen' })
+            }
             onOpenGithub={() => window.open(repository.html_url, '_blank', 'noopener,noreferrer')}
             onExport={() => void exportCurrent()}
             onSettings={navigateToAiSettings}
@@ -393,7 +456,12 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
         <div className="relative flex min-h-0 flex-1 flex-row overflow-hidden">
           {showHistory ? (
             <>
-              <button type="button" className="absolute inset-0 z-10 bg-scrim md:hidden" onClick={() => setShowHistory(false)} aria-label={t('repositoryChatSheet.close-history')} />
+              <button
+                type="button"
+                className="absolute inset-0 z-10 bg-scrim md:hidden"
+                onClick={() => setShowHistory(false)}
+                aria-label={t('repositoryChatSheet.close-history')}
+              />
               <aside className="absolute inset-y-0 left-0 z-20 h-full w-64 shrink-0 border-r border-subtle bg-navigator p-3 shadow-elev-2 md:static md:z-auto md:shadow-none">
                 <RepositoryChatHistoryPanel
                   sessions={sessions}
@@ -412,7 +480,11 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
           ) : null}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             <div className="relative min-h-0 flex-1">
-              <div ref={messageRegionRef} onScroll={handleRegionScroll} className="h-full overflow-y-auto px-4 sm:px-6">
+              <div
+                ref={messageRegionRef}
+                onScroll={handleRegionScroll}
+                className="h-full overflow-y-auto px-4 sm:px-6"
+              >
                 {error ? (
                   <InlineErrorState
                     variant="panel"
@@ -424,19 +496,33 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
                     }}
                   />
                 ) : isLoading ? (
-                  <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 pt-8" role="status" aria-label={t('repositoryChatSheet.restoring-conversation')}>
+                  <div
+                    className="mx-auto flex w-full max-w-3xl flex-col gap-3 pt-8"
+                    role="status"
+                    aria-label={t('repositoryChatSheet.restoring-conversation')}
+                  >
                     <Skeleton className="ml-auto h-11 w-2/3 rounded-lg" />
                     <Skeleton className="h-24 w-full rounded-lg" />
                     <Skeleton className="h-16 w-4/5 rounded-lg" />
                   </div>
                 ) : !canChat ? (
                   <div className="mx-auto mt-20 flex max-w-md flex-col items-center gap-3 rounded-lg bg-sunken px-6 py-8 text-center">
-                    <MessageSquareText className="size-10 stroke-[1.5] text-tertiary" aria-hidden="true" />
+                    <MessageSquareText
+                      className="size-10 stroke-[1.5] text-tertiary"
+                      aria-hidden="true"
+                    />
                     <div className="space-y-1">
-                      <p className="text-label-lg font-medium text-foreground">{t('repositoryChatSheet.repository-chat-is-not-ready')}</p>
+                      <p className="text-label-lg font-medium text-foreground">
+                        {t('repositoryChatSheet.repository-chat-is-not-ready')}
+                      </p>
                       <p className="text-label-sm text-secondary">{unavailableReason}</p>
                     </div>
-                    <Button type="button" variant="primary" size="md" onClick={navigateToAiSettings}>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="md"
+                      onClick={navigateToAiSettings}
+                    >
                       <Settings2 className="mr-1.5 size-3.5" aria-hidden="true" />
                       {t('repositoryChatSheet.configure-ai-service')}
                     </Button>
@@ -452,7 +538,11 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
                     feedbackById={feedbackById}
                     language={language}
                     isSending={isSending}
-                    canRegenerate={Boolean(lastMessage && lastMessage.role === 'assistant' && lastMessage === messages[messages.length - 1])}
+                    canRegenerate={Boolean(
+                      lastMessage &&
+                      lastMessage.role === 'assistant' &&
+                      lastMessage === messages[messages.length - 1],
+                    )}
                     errorMessage={chatError}
                     errorKind={chatErrorKind ?? null}
                     onUpdateGitHubToken={navigateToGeneralSettings}
@@ -482,7 +572,9 @@ const RepositoryChatSheet: React.FC<RepositoryChatSheetProps> = ({
             </div>
 
             <div className="shrink-0 px-4 sm:px-6">
-              <p role="status" className="sr-only">{statusAnnouncement}</p>
+              <p role="status" className="sr-only">
+                {statusAnnouncement}
+              </p>
               <Composer
                 value={draft}
                 onChange={setDraft}

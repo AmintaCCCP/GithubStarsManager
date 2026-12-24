@@ -25,7 +25,13 @@ export interface RemoteListSummary {
  * targetName 始终为当前语言下的分类名（写入 GitHub 的最终名称）。
  */
 export type ListsPushPlanEntry =
-  | { kind: 'persisted'; categoryId: string; listId: string; remoteName: string; targetName: string }
+  | {
+      kind: 'persisted';
+      categoryId: string;
+      listId: string;
+      remoteName: string;
+      targetName: string;
+    }
   | { kind: 'matched'; categoryId: string; listId: string; remoteName: string; targetName: string }
   | { kind: 'create'; categoryId: string; name: string };
 
@@ -37,26 +43,38 @@ export function buildListsPushPlan(
   categories: Category[],
   currentLists: RemoteListSummary[],
   categoryListIdMap: Record<string, string>,
-  defaultCategoryOverrides: Record<string, Partial<Category>>
+  defaultCategoryOverrides: Record<string, Partial<Category>>,
 ): ListsPushPlanEntry[] {
   const plan: ListsPushPlanEntry[] = [];
   for (const cat of categories) {
     const persistedId = categoryListIdMap[cat.id];
-    const existing = persistedId ? currentLists.find(l => l.id === persistedId) : undefined;
+    const existing = persistedId ? currentLists.find((l) => l.id === persistedId) : undefined;
     if (persistedId && existing) {
-      plan.push({ kind: 'persisted', categoryId: cat.id, listId: persistedId, remoteName: existing.name, targetName: cat.name });
+      plan.push({
+        kind: 'persisted',
+        categoryId: cat.id,
+        listId: persistedId,
+        remoteName: existing.name,
+        targetName: cat.name,
+      });
       continue;
     }
     // 规范名：默认分类用其稳定中文名（除非被用户覆盖），自定义分类用其自身名称
-    const defaultCat = defaultCategories.find(d => d.id === cat.id);
+    const defaultCat = defaultCategories.find((d) => d.id === cat.id);
     const canonicalName = defaultCat ? defaultCat.name : cat.name;
     const overrideName = defaultCategoryOverrides[cat.id]?.name;
     const nameVariants = getCategoryNameVariants(canonicalName, overrideName);
-    const matchedList = currentLists.find(l =>
-      nameVariants.some(v => v.toLowerCase() === l.name.toLowerCase())
+    const matchedList = currentLists.find((l) =>
+      nameVariants.some((v) => v.toLowerCase() === l.name.toLowerCase()),
     );
     if (matchedList) {
-      plan.push({ kind: 'matched', categoryId: cat.id, listId: matchedList.id, remoteName: matchedList.name, targetName: cat.name });
+      plan.push({
+        kind: 'matched',
+        categoryId: cat.id,
+        listId: matchedList.id,
+        remoteName: matchedList.name,
+        targetName: cat.name,
+      });
       continue;
     }
     plan.push({ kind: 'create', categoryId: cat.id, name: cat.name });
@@ -84,7 +102,10 @@ export const listNameLength = (name: string): number => name.length;
  * 新建必然写入；改名仅在与远端名称不同时写入，名称一致的复用项不检查。
  * 未触发返回 null。
  */
-export function validateListsPushPlan(plan: ListsPushPlanEntry[], remoteListCount: number): ListsPushPlanIssue | null {
+export function validateListsPushPlan(
+  plan: ListsPushPlanEntry[],
+  remoteListCount: number,
+): ListsPushPlanIssue | null {
   const tooLongByName = new Map<string, number>();
   for (const entry of plan) {
     if (entry.kind !== 'create' && entry.remoteName === entry.targetName) continue;
@@ -95,11 +116,10 @@ export function validateListsPushPlan(plan: ListsPushPlanEntry[], remoteListCoun
     }
   }
 
-  const needed = plan.filter(entry => entry.kind === 'create').length;
+  const needed = plan.filter((entry) => entry.kind === 'create').length;
   const available = Math.max(0, GITHUB_LISTS_MAX_COUNT - remoteListCount);
-  const countExceeded = needed > available
-    ? { existing: remoteListCount, needed, available }
-    : null;
+  const countExceeded =
+    needed > available ? { existing: remoteListCount, needed, available } : null;
 
   if (tooLongByName.size === 0 && !countExceeded) return null;
   return {

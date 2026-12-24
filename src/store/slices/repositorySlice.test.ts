@@ -11,7 +11,14 @@ vi.mock('../../services/logger', () => ({
 }));
 
 interface HarnessState {
-  listsPush: { isRunning: boolean; total: number; done: number; currentLabel: string | null; message: string | null; error: string | null };
+  listsPush: {
+    isRunning: boolean;
+    total: number;
+    done: number;
+    currentLabel: string | null;
+    message: string | null;
+    error: string | null;
+  };
   categoryListIdMap: Record<string, string>;
   [key: string]: unknown;
 }
@@ -58,20 +65,30 @@ function makeSliceHarness(options: {
   hiddenDefaultCategoryIds?: string[];
 }) {
   const state: HarnessState = {
-    listsPush: { isRunning: false, total: 0, done: 0, currentLabel: null, message: null, error: null },
+    listsPush: {
+      isRunning: false,
+      total: 0,
+      done: 0,
+      currentLabel: null,
+      message: null,
+      error: null,
+    },
     githubToken: 'token',
     user: { login: 'octocat' },
     repositories: options.repositories ?? [makeRepo()],
     customCategories: options.customCategories ?? [],
     language: 'en',
-    hiddenDefaultCategoryIds: options.hiddenDefaultCategoryIds ?? defaultCategories.filter(c => c.id !== 'devtools').map(c => c.id),
+    hiddenDefaultCategoryIds:
+      options.hiddenDefaultCategoryIds ??
+      defaultCategories.filter((c) => c.id !== 'devtools').map((c) => c.id),
     defaultCategoryOverrides: {},
     categoryListIdMap: options.categoryListIdMap ?? {},
   };
   const set = (partial: unknown) => {
-    const next = typeof partial === 'function'
-      ? (partial as (s: HarnessState) => Partial<HarnessState>)(state)
-      : partial;
+    const next =
+      typeof partial === 'function'
+        ? (partial as (s: HarnessState) => Partial<HarnessState>)(state)
+        : partial;
     Object.assign(state, next);
   };
   const get = () => state;
@@ -147,7 +164,7 @@ describe('pushCategoriesToLists 语言切换自动重命名', () => {
     expect(logger.warn).toHaveBeenCalledWith(
       'githubLists',
       'Some lists failed to rename, will retry next push',
-      { failures: ['开发工具 -> Development Tools'] }
+      { failures: ['开发工具 -> Development Tools'] },
     );
     warnSpy.mockRestore();
   });
@@ -178,9 +195,10 @@ describe('similar repository view sorting', () => {
       similarView: null,
     };
     const set = (partial: unknown) => {
-      const next = typeof partial === 'function'
-        ? (partial as (current: Record<string, unknown>) => Record<string, unknown>)(state)
-        : partial as Record<string, unknown>;
+      const next =
+        typeof partial === 'function'
+          ? (partial as (current: Record<string, unknown>) => Record<string, unknown>)(state)
+          : (partial as Record<string, unknown>);
       Object.assign(state, next);
     };
     const slice = createRepositorySlice(set as never, (() => state) as never);
@@ -293,9 +311,21 @@ describe('pushCategoriesToLists 隐藏分类不参与回写', () => {
 });
 
 describe('pushCategoriesToLists 仅推送选中分类', () => {
-  const alpha: Category = { id: 'custom-alpha', name: 'Alpha', icon: '📁', keywords: ['alpha'], isCustom: true };
+  const alpha: Category = {
+    id: 'custom-alpha',
+    name: 'Alpha',
+    icon: '📁',
+    keywords: ['alpha'],
+    isCustom: true,
+  };
 
-  const thingRepo = (topics: string[]) => makeRepo({ name: 'thing', full_name: 'owner/thing', html_url: 'https://github.com/owner/thing', topics });
+  const thingRepo = (topics: string[]) =>
+    makeRepo({
+      name: 'thing',
+      full_name: 'owner/thing',
+      html_url: 'https://github.com/owner/thing',
+      topics,
+    });
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -379,11 +409,13 @@ describe('pushCategoriesToLists 预 diff 与受控并发写入', () => {
 
   it('成员关系无变更时跳过 resolveRepositoryNodeIds 与 updateUserListsForItem，但持久化 categoryListIdMap 并报告 0 更新', async () => {
     const repos = Array.from({ length: 5 }, (_, i) =>
-      makeRepo({ id: i + 1, name: `cli-${i}`, full_name: `owner/cli-${i}` })
+      makeRepo({ id: i + 1, name: `cli-${i}`, full_name: `owner/cli-${i}` }),
     );
     const { push, api, state } = makeSliceHarness({
       // 通过名称匹配既有 list，验证即使无成员变更也会持久化新写入的 categoryListIdMap
-      currentLists: [{ id: 'L_dev', name: 'Development Tools', items: repos.map(r => r.full_name) }],
+      currentLists: [
+        { id: 'L_dev', name: 'Development Tools', items: repos.map((r) => r.full_name) },
+      ],
       repositories: repos,
     });
 
@@ -399,9 +431,9 @@ describe('pushCategoriesToLists 预 diff 与受控并发写入', () => {
 
   it('2500 个命中仓库中仅 1 个变更时，只解析该 1 个仓库的 node id 并执行 1 次写入', async () => {
     const repos = Array.from({ length: 2500 }, (_, i) =>
-      makeRepo({ id: i + 1, name: `cli-${i}`, full_name: `owner/cli-${i}` })
+      makeRepo({ id: i + 1, name: `cli-${i}`, full_name: `owner/cli-${i}` }),
     );
-    const unchangedItems = repos.slice(0, 2499).map(r => r.full_name);
+    const unchangedItems = repos.slice(0, 2499).map((r) => r.full_name);
     const { push, api, state } = makeSliceHarness({
       currentLists: [{ id: 'L_dev', name: 'Development Tools', items: unchangedItems }],
       categoryListIdMap: { devtools: 'L_dev' },
@@ -412,7 +444,9 @@ describe('pushCategoriesToLists 预 diff 与受控并发写入', () => {
     await push();
 
     expect(api.resolveRepositoryNodeIds).toHaveBeenCalledTimes(1);
-    expect(api.resolveRepositoryNodeIds).toHaveBeenCalledWith([{ owner: 'owner', name: 'cli-2499' }]);
+    expect(api.resolveRepositoryNodeIds).toHaveBeenCalledWith([
+      { owner: 'owner', name: 'cli-2499' },
+    ]);
     expect(api.updateUserListsForItem).toHaveBeenCalledTimes(1);
     expect(api.updateUserListsForItem).toHaveBeenCalledWith('node_2499', ['L_dev']);
     expect(state.listsPush.isRunning).toBe(false);
@@ -423,30 +457,40 @@ describe('pushCategoriesToLists 预 diff 与受控并发写入', () => {
 
   it('并发执行 updateUserListsForItem 时峰值并发 > 1 且 <= 3，进度单调递增并跳过缺失 nodeId 的仓库', async () => {
     const repos = Array.from({ length: 10 }, (_, i) =>
-      makeRepo({ id: i + 1, name: `cli-${i}`, full_name: `owner/cli-${i}` })
+      makeRepo({ id: i + 1, name: `cli-${i}`, full_name: `owner/cli-${i}` }),
     );
     // 省略 cli-9 的 nodeId，验证 skipped 不计入 updatedCount 但计入 done
     const nodeIdMap = new Map(
-      repos.slice(0, 9).map((r, i) => [r.full_name.toLowerCase(), `node_${i}`])
+      repos.slice(0, 9).map((r, i) => [r.full_name.toLowerCase(), `node_${i}`]),
     );
 
     const state: HarnessState = {
-      listsPush: { isRunning: false, total: 0, done: 0, currentLabel: null, message: null, error: null },
+      listsPush: {
+        isRunning: false,
+        total: 0,
+        done: 0,
+        currentLabel: null,
+        message: null,
+        error: null,
+      },
       githubToken: 'token',
       user: { login: 'octocat' },
       repositories: repos,
       customCategories: [],
       language: 'en',
-      hiddenDefaultCategoryIds: defaultCategories.filter(c => c.id !== 'devtools').map(c => c.id),
+      hiddenDefaultCategoryIds: defaultCategories
+        .filter((c) => c.id !== 'devtools')
+        .map((c) => c.id),
       defaultCategoryOverrides: {},
       categoryListIdMap: { devtools: 'L_dev' },
     };
 
     const doneSnapshots: number[] = [];
     const set = (partial: unknown) => {
-      const next = typeof partial === 'function'
-        ? (partial as (s: HarnessState) => Partial<HarnessState>)(state)
-        : partial as Partial<HarnessState>;
+      const next =
+        typeof partial === 'function'
+          ? (partial as (s: HarnessState) => Partial<HarnessState>)(state)
+          : (partial as Partial<HarnessState>);
       Object.assign(state, next);
       if (next.listsPush && next.listsPush.isRunning && next.listsPush.total > 0) {
         doneSnapshots.push(next.listsPush.done);
@@ -457,7 +501,9 @@ describe('pushCategoriesToLists 预 diff 与受控并发写入', () => {
     let inFlight = 0;
     let peakInFlight = 0;
     const api: MockListsApi = {
-      getUserLists: vi.fn().mockResolvedValue([{ id: 'L_dev', name: 'Development Tools', items: [] }]),
+      getUserLists: vi
+        .fn()
+        .mockResolvedValue([{ id: 'L_dev', name: 'Development Tools', items: [] }]),
       createUserList: vi.fn().mockResolvedValue('L_new'),
       updateUserList: vi.fn().mockResolvedValue(undefined),
       resolveRepositoryNodeIds: vi.fn().mockResolvedValue(nodeIdMap),
@@ -490,7 +536,7 @@ describe('pushCategoriesToLists 预 diff 与受控并发写入', () => {
   it('并发写入任一任务失败时传播错误、重置 isRunning 为 false，且在途任务完成不会覆盖错误状态', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const repos = Array.from({ length: 6 }, (_, i) =>
-      makeRepo({ id: i + 1, name: `cli-${i}`, full_name: `owner/cli-${i}` })
+      makeRepo({ id: i + 1, name: `cli-${i}`, full_name: `owner/cli-${i}` }),
     );
     const nodeIdMap = new Map(repos.map((r, i) => [r.full_name.toLowerCase(), `node_${i}`]));
     const { push, api, state } = makeSliceHarness({
@@ -549,9 +595,10 @@ describe('batched repository slice mutations', () => {
       similarView,
     };
     const set = (partial: unknown) => {
-      const next = typeof partial === 'function'
-        ? (partial as (current: Record<string, unknown>) => Record<string, unknown>)(state)
-        : partial as Record<string, unknown>;
+      const next =
+        typeof partial === 'function'
+          ? (partial as (current: Record<string, unknown>) => Record<string, unknown>)(state)
+          : (partial as Record<string, unknown>);
       if (next !== state) {
         Object.assign(state, next);
       }
@@ -592,9 +639,10 @@ describe('batched repository slice mutations', () => {
 
     let transitions = 0;
     const set = (partial: unknown) => {
-      const next = typeof partial === 'function'
-        ? (partial as (current: Record<string, unknown>) => Record<string, unknown>)(state)
-        : partial as Record<string, unknown>;
+      const next =
+        typeof partial === 'function'
+          ? (partial as (current: Record<string, unknown>) => Record<string, unknown>)(state)
+          : (partial as Record<string, unknown>);
       if (next !== state) {
         transitions++;
         Object.assign(state, next);
@@ -607,10 +655,12 @@ describe('batched repository slice mutations', () => {
 
     slice.deleteRepositories([1, 2]);
     expect(transitions).toBe(1);
-    expect((state.repositories as Repository[]).map(r => r.id)).toEqual([3]);
-    expect((state.searchResults as Repository[]).map(r => r.id)).toEqual([3]);
-    expect(((state.similarView as { similarResults: Repository[] }).similarResults).map(r => r.id)).toEqual([3]);
-    expect((state.releases as Array<{ id: number }>).map(r => r.id)).toEqual([103]);
+    expect((state.repositories as Repository[]).map((r) => r.id)).toEqual([3]);
+    expect((state.searchResults as Repository[]).map((r) => r.id)).toEqual([3]);
+    expect(
+      (state.similarView as { similarResults: Repository[] }).similarResults.map((r) => r.id),
+    ).toEqual([3]);
+    expect((state.releases as Array<{ id: number }>).map((r) => r.id)).toEqual([103]);
     expect(Array.from(state.releaseSubscriptions as Set<number>)).toEqual([3]);
     expect(Array.from(state.readReleases as Set<number>)).toEqual([103]);
   });
@@ -650,9 +700,10 @@ describe('batched repository slice mutations', () => {
 
     let transitions = 0;
     const set = (partial: unknown) => {
-      const next = typeof partial === 'function'
-        ? (partial as (current: Record<string, unknown>) => Record<string, unknown>)(state)
-        : partial as Record<string, unknown>;
+      const next =
+        typeof partial === 'function'
+          ? (partial as (current: Record<string, unknown>) => Record<string, unknown>)(state)
+          : (partial as Record<string, unknown>);
       if (next !== state) {
         transitions++;
         Object.assign(state, next);
@@ -751,9 +802,10 @@ describe('batched repository slice mutations', () => {
       searchFilters: { ...initialSearchFilters, query: 'one' },
     };
     const set = (partial: unknown) => {
-      const next = typeof partial === 'function'
-        ? (partial as (current: Record<string, unknown>) => Record<string, unknown>)(state)
-        : partial as Record<string, unknown>;
+      const next =
+        typeof partial === 'function'
+          ? (partial as (current: Record<string, unknown>) => Record<string, unknown>)(state)
+          : (partial as Record<string, unknown>);
       if (next !== state) {
         Object.assign(state, next);
       }
@@ -765,7 +817,7 @@ describe('batched repository slice mutations', () => {
       makeRepo({ id: 3, name: 'three', full_name: 'owner/three' }),
     ]);
 
-    expect((state.repositories as Repository[]).map(r => r.id)).toEqual([1, 2, 3]);
+    expect((state.repositories as Repository[]).map((r) => r.id)).toEqual([1, 2, 3]);
     expect(state.searchResults).toBe(filteredResults);
   });
 });

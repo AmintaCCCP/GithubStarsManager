@@ -30,7 +30,9 @@ function createFakeFs({ failAppend = false, failAsyncAppend = false, omitOpen = 
     if (!files.has(p)) throw new Error(`ENOENT: ${p}`);
     return { size: Buffer.byteLength(files.get(p), 'utf8') };
   };
-  const rmSync = (p) => { files.delete(p); };
+  const rmSync = (p) => {
+    files.delete(p);
+  };
   const readFileSync = (p) => {
     if (!files.has(p)) throw new Error(`ENOENT: ${p}`);
     return files.get(p);
@@ -42,10 +44,18 @@ function createFakeFs({ failAppend = false, failAsyncAppend = false, omitOpen = 
   };
 
   const promises = {
-    async mkdir() { /* tree is implicit */ },
-    async readdir(dir) { return readdirSync(dir); },
-    async stat(p) { return statSync(p); },
-    async rm(p) { rmSync(p); },
+    async mkdir() {
+      /* tree is implicit */
+    },
+    async readdir(dir) {
+      return readdirSync(dir);
+    },
+    async stat(p) {
+      return statSync(p);
+    },
+    async rm(p) {
+      rmSync(p);
+    },
     async readFile(p) {
       counters.readFileCalls += 1;
       return readFileSync(p);
@@ -108,7 +118,10 @@ function createLogger({ clockMs = 1_700_000_000_000, ...options } = {}) {
     logsDir: '/tmp/user-data/logs/diagnostics',
     fsImpl,
     now: () => new Date(state.nowMs),
-    newId: (() => { let n = 0; return () => `id-${++n}`; })(),
+    newId: (() => {
+      let n = 0;
+      return () => `id-${++n}`;
+    })(),
     sessionId: 'session-fixed',
     ...options,
   });
@@ -123,13 +136,21 @@ const dayFile = (ms) => {
 
 async function readLines(fsImpl, filePath) {
   const content = fsImpl.files.get(filePath) || '';
-  return content.split('\n').filter(Boolean).map((line) => JSON.parse(line));
+  return content
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
 }
 
 describe('diagLogger record/flush', () => {
   it('writes sanitized JSONL entries with sessionId to the daily file', async () => {
     const { logger, fsImpl } = createLogger();
-    logger.record({ level: 'warn', module: 'electron.test', message: 'hello', data: { token: 'abcdefghijklmnopqrst' } });
+    logger.record({
+      level: 'warn',
+      module: 'electron.test',
+      message: 'hello',
+      data: { token: 'abcdefghijklmnopqrst' },
+    });
     await logger.flush();
     const lines = await readLines(fsImpl, dayFile(1_700_000_000_000));
     assert.equal(lines.length, 1);
@@ -189,8 +210,13 @@ describe('diagLogger ingestRenderer', () => {
   it('stores frontend entries without second-stage aggregation', async () => {
     const { logger, fsImpl } = createLogger();
     const entry = () => ({
-      id: 'x', timestamp: new Date(1_700_000_000_000).toISOString(), level: 'warn',
-      module: 'ui', message: 'same', source: 'frontend', repeatCount: 3,
+      id: 'x',
+      timestamp: new Date(1_700_000_000_000).toISOString(),
+      level: 'warn',
+      module: 'ui',
+      message: 'same',
+      source: 'frontend',
+      repeatCount: 3,
     });
     const result = logger.ingestRenderer([entry(), entry()]);
     assert.equal(result.success, true);
@@ -204,8 +230,12 @@ describe('diagLogger ingestRenderer', () => {
   it('caps batch size and re-sanitizes entries at write time', async () => {
     const { logger, fsImpl } = createLogger();
     const batch = Array.from({ length: MAX_INGEST_BATCH + 50 }, (_, i) => ({
-      id: `e${i}`, timestamp: new Date().toISOString(), level: 'error', module: 'ui',
-      message: `ghp_${'b'.repeat(36)}`, source: 'frontend',
+      id: `e${i}`,
+      timestamp: new Date().toISOString(),
+      level: 'error',
+      module: 'ui',
+      message: `ghp_${'b'.repeat(36)}`,
+      source: 'frontend',
     }));
     const result = logger.ingestRenderer(batch);
     assert.equal(result.success, true);
@@ -244,7 +274,16 @@ describe('diagLogger readTail', () => {
   it('filters by source', async () => {
     const { logger } = createLogger();
     logger.record({ level: 'warn', module: 'a', message: 'main entry' });
-    logger.ingestRenderer([{ id: '1', timestamp: new Date().toISOString(), level: 'warn', module: 'ui', message: 'fe entry', source: 'frontend' }]);
+    logger.ingestRenderer([
+      {
+        id: '1',
+        timestamp: new Date().toISOString(),
+        level: 'warn',
+        module: 'ui',
+        message: 'fe entry',
+        source: 'frontend',
+      },
+    ]);
     await logger.flush();
     const mainOnly = await logger.readTail({ sources: ['main'] });
     assert.equal(mainOnly.length, 1);
@@ -256,11 +295,18 @@ describe('diagLogger budgets', () => {
   it('stops writing past the daily byte budget, records a marker, and serves overflow from memory', async () => {
     const { logger } = createLogger({ maxFileBytes: 400 });
     for (let i = 0; i < 10; i++) {
-      logger.record({ level: 'error', module: 'm', message: `error number ${i} with some length to it` });
+      logger.record({
+        level: 'error',
+        module: 'm',
+        message: `error number ${i} with some length to it`,
+      });
     }
     await logger.flush();
     const tail = await logger.readTail({});
-    assert.ok(tail.some((e) => e.message.includes('budget reached')), 'marker entry present');
+    assert.ok(
+      tail.some((e) => e.message.includes('budget reached')),
+      'marker entry present',
+    );
     assert.ok(logger.stats().saturated);
     // Entries beyond saturation still readable from the memory ring
     assert.ok(logger.stats().memoryRing > 0);
@@ -291,13 +337,24 @@ describe('diagLogger budgets', () => {
       const d = new Date(todayMs - offsetDays * 86_400_000);
       return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
     };
-    fsImpl.files.set(path.join(dir, `diagnostics-${dayFor(1)}.jsonl`), '{"timestamp":"x"}\n'.repeat(3));
+    fsImpl.files.set(
+      path.join(dir, `diagnostics-${dayFor(1)}.jsonl`),
+      '{"timestamp":"x"}\n'.repeat(3),
+    );
     fsImpl.files.set(path.join(dir, `diagnostics-${dayFor(5)}.jsonl`), '{"timestamp":"old"}\n');
     logger.record({ level: 'error', module: 'm', message: 'boot' });
     await logger.flush();
-    assert.equal(fsImpl.files.has(path.join(dir, `diagnostics-${dayFor(5)}.jsonl`)), false, 'expired file removed');
+    assert.equal(
+      fsImpl.files.has(path.join(dir, `diagnostics-${dayFor(5)}.jsonl`)),
+      false,
+      'expired file removed',
+    );
     // Total budget (10 bytes) forces removal of the other day files too
-    assert.equal(fsImpl.files.has(path.join(dir, `diagnostics-${dayFor(1)}.jsonl`)), false, 'over-budget file removed');
+    assert.equal(
+      fsImpl.files.has(path.join(dir, `diagnostics-${dayFor(1)}.jsonl`)),
+      false,
+      'over-budget file removed',
+    );
   });
 });
 
@@ -317,8 +374,16 @@ describe('diagLogger async batching and flushSync', () => {
     logger.record({ level: 'error', module: 'main', message: 'same-tick-err-2' });
     await logger.flush();
 
-    assert.equal(fsImpl.counters.syncAppendCalls, 0, 'no sync appends during normal async operation');
-    assert.equal(fsImpl.counters.appendCalls, 1, 'all 52 entries coalesced into a single appendFile');
+    assert.equal(
+      fsImpl.counters.syncAppendCalls,
+      0,
+      'no sync appends during normal async operation',
+    );
+    assert.equal(
+      fsImpl.counters.appendCalls,
+      1,
+      'all 52 entries coalesced into a single appendFile',
+    );
     const lines = await readLines(fsImpl, dayFile(1_700_000_000_000));
     assert.equal(lines.length, 52);
     assert.equal(lines[0].message, 'renderer-0');
@@ -329,19 +394,25 @@ describe('diagLogger async batching and flushSync', () => {
     const { logger, fsImpl } = createLogger();
     logger.record({ level: 'info', module: 'm', message: 'held-in-aggregation' });
     logger.record({ level: 'error', module: 'm', message: 'queued-error' });
-    logger.ingestRenderer([{
-      id: 'fe-1',
-      timestamp: new Date(1_700_000_000_000).toISOString(),
-      level: 'warn',
-      module: 'ui',
-      message: 'queued-frontend',
-      source: 'frontend',
-    }]);
+    logger.ingestRenderer([
+      {
+        id: 'fe-1',
+        timestamp: new Date(1_700_000_000_000).toISOString(),
+        level: 'warn',
+        module: 'ui',
+        message: 'queued-frontend',
+        source: 'frontend',
+      },
+    ]);
 
     // Synchronous drain without awaiting flush()
     logger.flushSync();
 
-    assert.equal(fsImpl.counters.syncAppendCalls, 1, 'queued and aggregated entries flushed in one appendFileSync');
+    assert.equal(
+      fsImpl.counters.syncAppendCalls,
+      1,
+      'queued and aggregated entries flushed in one appendFileSync',
+    );
     const lines = await readLines(fsImpl, dayFile(1_700_000_000_000));
     const messages = lines.map((l) => l.message);
     assert.deepEqual(messages.sort(), ['held-in-aggregation', 'queued-error', 'queued-frontend']);
@@ -350,8 +421,22 @@ describe('diagLogger async batching and flushSync', () => {
   it('degrades to memoryRing on async appendFile failure without rejecting flush or losing entries', async () => {
     const { logger, fsImpl, state } = createLogger({ fsOverrides: { failAsyncAppend: true } });
     logger.ingestRenderer([
-      { id: '1', timestamp: new Date(1_700_000_000_000).toISOString(), level: 'info', module: 'ui', message: 'first-failed', source: 'frontend' },
-      { id: '2', timestamp: new Date(1_700_000_000_001).toISOString(), level: 'info', module: 'ui', message: 'second-failed', source: 'frontend' },
+      {
+        id: '1',
+        timestamp: new Date(1_700_000_000_000).toISOString(),
+        level: 'info',
+        module: 'ui',
+        message: 'first-failed',
+        source: 'frontend',
+      },
+      {
+        id: '2',
+        timestamp: new Date(1_700_000_000_001).toISOString(),
+        level: 'info',
+        module: 'ui',
+        message: 'second-failed',
+        source: 'frontend',
+      },
     ]);
     await assert.doesNotReject(() => logger.flush());
     assert.equal(logger.stats().degraded, true);
@@ -362,13 +447,23 @@ describe('diagLogger async batching and flushSync', () => {
     logger.record({ level: 'error', module: 'm', message: 'after-degraded' });
     await assert.doesNotReject(() => logger.flush());
     const tail = await logger.readTail({});
-    assert.deepEqual(tail.map((e) => e.message), ['first-failed', 'second-failed', 'after-degraded']);
+    assert.deepEqual(
+      tail.map((e) => e.message),
+      ['first-failed', 'second-failed', 'after-degraded'],
+    );
   });
 
   it('readTail awaits pending queued writes before reading disk', async () => {
     const { logger } = createLogger();
     logger.ingestRenderer([
-      { id: '1', timestamp: new Date(1_700_000_000_000).toISOString(), level: 'info', module: 'ui', message: 'auto-drained', source: 'frontend' },
+      {
+        id: '1',
+        timestamp: new Date(1_700_000_000_000).toISOString(),
+        level: 'info',
+        module: 'ui',
+        message: 'auto-drained',
+        source: 'frontend',
+      },
     ]);
     // Do not call logger.flush() explicitly; readTail must wait for the queued write.
     const tail = await logger.readTail({});
@@ -383,7 +478,9 @@ describe('diagLogger async batching and flushSync', () => {
       const origMkdir = fsImpl.promises.mkdir.bind(fsImpl.promises);
       fsImpl.promises.mkdir = async (p, opts) => {
         resolve();
-        await new Promise((r) => { resolveMkdir = r; });
+        await new Promise((r) => {
+          resolveMkdir = r;
+        });
         return origMkdir(p, opts);
       };
     });
@@ -403,9 +500,16 @@ describe('diagLogger async batching and flushSync', () => {
 
     resolveMkdir();
     await logger.flush();
-    assert.equal(logger.stats().currentFileSize, sizeAfterSync, 'async init must not clobber sync-initialized file size');
+    assert.equal(
+      logger.stats().currentFileSize,
+      sizeAfterSync,
+      'async init must not clobber sync-initialized file size',
+    );
     const lines = await readLines(fsImpl, fp);
-    assert.deepEqual(lines.map((l) => l.message), ['during-slow-mkdir']);
+    assert.deepEqual(
+      lines.map((l) => l.message),
+      ['during-slow-mkdir'],
+    );
   });
 
   it('flushSync drains unsubmitted entries when racing with slow promises.readdir during day rotation', async () => {
@@ -421,7 +525,9 @@ describe('diagLogger async batching and flushSync', () => {
       const origReaddir = fsImpl.promises.readdir.bind(fsImpl.promises);
       fsImpl.promises.readdir = async (dir) => {
         resolve();
-        await new Promise((r) => { resolveReaddir = r; });
+        await new Promise((r) => {
+          resolveReaddir = r;
+        });
         return origReaddir(dir);
       };
     });
@@ -466,7 +572,10 @@ describe('diagLogger reverse-chunk readTail', () => {
     await logger.flush();
 
     const tail = await logger.readTail({});
-    assert.deepEqual(tail.map((e) => e.message), messages);
+    assert.deepEqual(
+      tail.map((e) => e.message),
+      messages,
+    );
     for (const entry of tail) {
       assert.equal(entry.message.includes('\uFFFD'), false, 'no UTF-8 replacement characters');
     }
@@ -478,15 +587,17 @@ describe('diagLogger reverse-chunk readTail', () => {
     const fp = dayFile(todayMs);
     const rows = [];
     for (let i = 0; i < 60; i++) {
-      rows.push(JSON.stringify({
-        id: `e-${i}`,
-        timestamp: new Date(todayMs + i * 1000).toISOString(),
-        level: 'info',
-        source: 'main',
-        module: 'm',
-        message: `entry-${i}-` + 'x'.repeat(40),
-        sessionId: 'session-fixed',
-      }));
+      rows.push(
+        JSON.stringify({
+          id: `e-${i}`,
+          timestamp: new Date(todayMs + i * 1000).toISOString(),
+          level: 'info',
+          source: 'main',
+          module: 'm',
+          message: `entry-${i}-` + 'x'.repeat(40),
+          sessionId: 'session-fixed',
+        }),
+      );
     }
     // Insert a torn middle line and a torn trailing line without newline
     rows.splice(58, 0, '{"id":"corrupt-mid","timestamp":');
@@ -494,8 +605,14 @@ describe('diagLogger reverse-chunk readTail', () => {
     fsImpl.files.set(fp, rows.join('\n'));
 
     const tail = await logger.readTail({ limit: 3 });
-    assert.deepEqual(tail.map((e) => e.id), ['e-57', 'e-58', 'e-59']);
-    assert.ok(fsImpl.counters.readCalls <= 4, `expected bounded reverse reads, got ${fsImpl.counters.readCalls}`);
+    assert.deepEqual(
+      tail.map((e) => e.id),
+      ['e-57', 'e-58', 'e-59'],
+    );
+    assert.ok(
+      fsImpl.counters.readCalls <= 4,
+      `expected bounded reverse reads, got ${fsImpl.counters.readCalls}`,
+    );
   });
 
   it('falls back to fsImpl.promises.readFile when promises.open is absent', async () => {
@@ -505,7 +622,10 @@ describe('diagLogger reverse-chunk readTail', () => {
     await logger.flush();
 
     const tail = await logger.readTail({ limit: 2 });
-    assert.deepEqual(tail.map((e) => e.message), ['fallback-one', 'fallback-two']);
+    assert.deepEqual(
+      tail.map((e) => e.message),
+      ['fallback-one', 'fallback-two'],
+    );
     assert.ok(fsImpl.counters.readFileCalls >= 1, 'used promises.readFile fallback');
   });
 
@@ -515,15 +635,33 @@ describe('diagLogger reverse-chunk readTail', () => {
     fsImpl.files.set('/tmp/single.log', '{"ok":true}');
 
     const emptyLines = [];
-    await readLinesReverse('/tmp/empty.log', (l) => { emptyLines.push(l); }, { fsImpl, chunkSize: 8 });
+    await readLinesReverse(
+      '/tmp/empty.log',
+      (l) => {
+        emptyLines.push(l);
+      },
+      { fsImpl, chunkSize: 8 },
+    );
     assert.deepEqual(emptyLines, []);
 
     const singleLines = [];
-    await readLinesReverse('/tmp/single.log', (l) => { singleLines.push(l); }, { fsImpl, chunkSize: 4 });
+    await readLinesReverse(
+      '/tmp/single.log',
+      (l) => {
+        singleLines.push(l);
+      },
+      { fsImpl, chunkSize: 4 },
+    );
     assert.deepEqual(singleLines, ['{"ok":true}']);
 
     const fractionalLines = [];
-    await readLinesReverse('/tmp/single.log', (l) => { fractionalLines.push(l); }, { fsImpl, chunkSize: 0.5 });
+    await readLinesReverse(
+      '/tmp/single.log',
+      (l) => {
+        fractionalLines.push(l);
+      },
+      { fsImpl, chunkSize: 0.5 },
+    );
     assert.deepEqual(fractionalLines, ['{"ok":true}']);
   });
 });

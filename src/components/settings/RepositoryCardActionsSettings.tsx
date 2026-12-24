@@ -181,11 +181,11 @@ export const RepositoryCardActionsSettings: React.FC<RepositoryCardActionsSettin
     <SettingsSection
       title={title}
       description={hint}
-      actions={(
+      actions={
         <Button type="button" variant="outline" size="sm" onClick={handleReset}>
           {resetLabel}
         </Button>
-      )}
+      }
     >
       <SettingsCard>
         {displayedActions.map((item, index) => {
@@ -215,9 +215,7 @@ export const RepositoryCardActionsSettings: React.FC<RepositoryCardActionsSettin
             const builtinId = item.id as BuiltinRepositoryCardActionId;
             label = t(ACTION_LABEL_KEYS[builtinId]);
             const IconComp = BUILTIN_ICONS[builtinId];
-            iconNode = IconComp ? (
-              <IconComp className="size-4 shrink-0 text-tertiary" />
-            ) : null;
+            iconNode = IconComp ? <IconComp className="size-4 shrink-0 text-tertiary" /> : null;
           }
 
           const isDragging = dragActionId === item.id;

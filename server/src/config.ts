@@ -41,12 +41,16 @@ export function normalizeEncryptionKey(key: string): string {
 
   // Hex string but wrong length — derive via SHA-256 for deterministic 32-byte result
   if (/^[0-9a-fA-F]+$/.test(trimmed)) {
-    console.warn(`[config] ENCRYPTION_KEY is ${trimmed.length} hex chars (expected 64). Deriving 32-byte key via SHA-256. Previously encrypted data may need re-encryption.`);
+    console.warn(
+      `[config] ENCRYPTION_KEY is ${trimmed.length} hex chars (expected 64). Deriving 32-byte key via SHA-256. Previously encrypted data may need re-encryption.`,
+    );
     return crypto.createHash('sha256').update(trimmed, 'utf8').digest('hex');
   }
 
   // Non-hex input (base64, plain text, etc.) — derive via SHA-256
-  console.warn('[config] ENCRYPTION_KEY is not a valid hex string. Deriving 32-byte key via SHA-256.');
+  console.warn(
+    '[config] ENCRYPTION_KEY is not a valid hex string. Deriving 32-byte key via SHA-256.',
+  );
   return crypto.createHash('sha256').update(trimmed, 'utf8').digest('hex');
 }
 
@@ -132,10 +136,14 @@ export function resolveApiSecret(dataDir: string): ResolvedApiSecret {
     try {
       const existing = fs.readFileSync(secretFilePath, 'utf-8').trim();
       if (existing) return { secret: existing, source: 'generated' };
-      console.error('[config] data/.api-secret exists but is empty. Using a temporary in-memory secret for this run; delete the empty file (or set API_SECRET) and restart to persist a new one.');
+      console.error(
+        '[config] data/.api-secret exists but is empty. Using a temporary in-memory secret for this run; delete the empty file (or set API_SECRET) and restart to persist a new one.',
+      );
       return { secret: crypto.randomBytes(32).toString('hex'), source: 'generated' };
     } catch (error) {
-      console.error(`[config] Failed to read existing data/.api-secret: ${(error as Error).message}. Using a temporary in-memory secret for this run; fix the file permissions or set API_SECRET to make it persistent.`);
+      console.error(
+        `[config] Failed to read existing data/.api-secret: ${(error as Error).message}. Using a temporary in-memory secret for this run; fix the file permissions or set API_SECRET to make it persistent.`,
+      );
       return { secret: crypto.randomBytes(32).toString('hex'), source: 'generated' };
     }
   }
@@ -146,7 +154,10 @@ export function resolveApiSecret(dataDir: string): ResolvedApiSecret {
   // file, and the published inode is always fully written — a concurrent start
   // can therefore never observe a partial .api-secret and silently fall back to
   // a mismatched ephemeral secret until restart.
-  const tmpPath = path.join(dataDir, `.api-secret.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`);
+  const tmpPath = path.join(
+    dataDir,
+    `.api-secret.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`,
+  );
   try {
     fs.writeFileSync(tmpPath, generated, { mode: 0o600, flag: 'wx' });
     try {
@@ -159,16 +170,24 @@ export function resolveApiSecret(dataDir: string): ResolvedApiSecret {
       throw publishError; // unreadable/empty winner file → ephemeral below
     }
   } catch (error) {
-    console.error(`[config] Failed to persist data/.api-secret: ${(error as Error).message}. Using a temporary in-memory secret for this run (it changes on every restart); set the API_SECRET environment variable, or make the data directory writable, to avoid this.`);
+    console.error(
+      `[config] Failed to persist data/.api-secret: ${(error as Error).message}. Using a temporary in-memory secret for this run (it changes on every restart); set the API_SECRET environment variable, or make the data directory writable, to avoid this.`,
+    );
     return { secret: crypto.randomBytes(32).toString('hex'), source: 'generated' };
   } finally {
-    try { fs.unlinkSync(tmpPath); } catch { /* best-effort cleanup; nothing to remove */ }
+    try {
+      fs.unlinkSync(tmpPath);
+    } catch {
+      /* best-effort cleanup; nothing to remove */
+    }
   }
 
   // The secret VALUE is never printed to logs; the banner only points at the
   // file so operators retrieve it through the data volume.
   console.warn('──────────────────────────────────────────────────────────────────');
-  console.warn('🔒 API_SECRET was not set — a secure random secret has been generated (security hardening).');
+  console.warn(
+    '🔒 API_SECRET was not set — a secure random secret has been generated (security hardening).',
+  );
   console.warn(`   Saved to: ${secretFilePath}`);
   console.warn('   All /api requests now require this secret as a Bearer token.');
   console.warn(`   Retrieve it: cat ${secretFilePath}`);

@@ -50,7 +50,11 @@ function getMaskedSecretResult(params: {
       status: 'ok',
     };
   } catch {
-    logger.warn('configs.decrypt', 'Failed to decrypt stored secret', { kind, configId, configName });
+    logger.warn('configs.decrypt', 'Failed to decrypt stored secret', {
+      kind,
+      configId,
+      configName,
+    });
     return { decryptedValue: '', status: 'decrypt_failed' };
   }
 }
@@ -69,27 +73,47 @@ function maskApiKey(key: string | null | undefined): string {
  */
 function registerEncryptedConfigRoutes(opts: {
   router: ReturnType<typeof Router>;
-  basePath: string;           // e.g. '/api/configs/ai'
-  table: string;              // e.g. 'ai_configs'
-  secretColumn: string;       // e.g. 'api_key_encrypted'
-  label: string;              // e.g. 'AI config' (for error messages)
-  logPrefix: string;          // e.g. 'configs.ai'
-  insertSql: string;          // full INSERT statement with ? placeholders
-  updateSql: string;          // full UPDATE statement with ? placeholders (last ? is id)
+  basePath: string; // e.g. '/api/configs/ai'
+  table: string; // e.g. 'ai_configs'
+  secretColumn: string; // e.g. 'api_key_encrypted'
+  label: string; // e.g. 'AI config' (for error messages)
+  logPrefix: string; // e.g. 'configs.ai'
+  insertSql: string; // full INSERT statement with ? placeholders
+  updateSql: string; // full UPDATE statement with ? placeholders (last ? is id)
   /** Extract ordered bind params from a config body item for INSERT */
   insertParams: (c: Record<string, unknown>, encryptedKey: string) => unknown[];
   /** Extract ordered bind params from a req.body for UPDATE (last element must be id) */
   updateParams: (body: Record<string, unknown>, id: string, encryptedKey: string) => unknown[];
   /** Shape the response object for a single config */
-  shapeResponse: (c: Record<string, unknown>, id: string | number, maskedKey: string) => Record<string, unknown>;
+  shapeResponse: (
+    c: Record<string, unknown>,
+    id: string | number,
+    maskedKey: string,
+  ) => Record<string, unknown>;
   /** If false, configs without a secret are allowed (e.g. Ollama). Default true. */
   requiresSecret?: boolean;
 }): void {
-  const { router, basePath, table, secretColumn, label, logPrefix, insertSql, updateSql, insertParams, updateParams, shapeResponse, requiresSecret = true } = opts;
+  const {
+    router,
+    basePath,
+    table,
+    secretColumn,
+    label,
+    logPrefix,
+    insertSql,
+    updateSql,
+    insertParams,
+    updateParams,
+    shapeResponse,
+    requiresSecret = true,
+  } = opts;
 
   // PUT /bulk — replace all configs (for sync)
   router.put(`${basePath}/bulk`, (req, res) => {
-    const syncResult = { inserted: 0, skipped: [] as Array<{ id: string; name: string; reason: string }> };
+    const syncResult = {
+      inserted: 0,
+      skipped: [] as Array<{ id: string; name: string; reason: string }>,
+    };
 
     try {
       const db = getDb();
@@ -102,7 +126,10 @@ function registerEncryptedConfigRoutes(opts: {
 
       const bulkSync = db.transaction(() => {
         const existingKeys = new Map<string, string>();
-        const existingRows = db.prepare(`SELECT id, ${secretColumn} FROM ${table}`).all() as Array<{ id: string; [key: string]: string }>;
+        const existingRows = db.prepare(`SELECT id, ${secretColumn} FROM ${table}`).all() as Array<{
+          id: string;
+          [key: string]: string;
+        }>;
         for (const row of existingRows) {
           if (row[secretColumn]) existingKeys.set(String(row.id), row[secretColumn]);
         }
@@ -117,10 +144,19 @@ function registerEncryptedConfigRoutes(opts: {
             try {
               encryptedKey = encrypt(String(rawKey), config.encryptionKey);
             } catch (encErr) {
-              logger.errorFromError(`${logPrefix}.encrypt`, `Failed to encrypt secret for ${label}`, encErr, { configId: c.id, configName: c.name });
+              logger.errorFromError(
+                `${logPrefix}.encrypt`,
+                `Failed to encrypt secret for ${label}`,
+                encErr,
+                { configId: c.id, configName: c.name },
+              );
               encryptedKey = existingKeys.get(String(c.id)) ?? '';
               if (!encryptedKey) {
-                syncResult.skipped.push({ id: String(c.id), name: String(c.name ?? ''), reason: 'encrypt_failed' });
+                syncResult.skipped.push({
+                  id: String(c.id),
+                  name: String(c.name ?? ''),
+                  reason: 'encrypt_failed',
+                });
                 continue;
               }
             }
@@ -136,9 +172,10 @@ function registerEncryptedConfigRoutes(opts: {
             syncResult.skipped.push({
               id: String(c.id),
               name: String(c.name ?? ''),
-              reason: (typeof rawKey === 'string' && rawKey.startsWith('***'))
-                ? 'Secret is masked and no existing key found'
-                : 'Secret is empty',
+              reason:
+                typeof rawKey === 'string' && rawKey.startsWith('***')
+                  ? 'Secret is masked and no existing key found'
+                  : 'Secret is empty',
             });
             continue;
           }
@@ -167,7 +204,10 @@ function registerEncryptedConfigRoutes(opts: {
           errors: syncResult.skipped,
         });
       } else {
-        res.status(500).json({ error: `Failed to sync ${label} configs`, code: `SYNC_${logPrefix.toUpperCase().replace(/\./g, '_')}_FAILED` });
+        res.status(500).json({
+          error: `Failed to sync ${label} configs`,
+          code: `SYNC_${logPrefix.toUpperCase().replace(/\./g, '_')}_FAILED`,
+        });
       }
     }
   });
@@ -188,26 +228,37 @@ function registerEncryptedConfigRoutes(opts: {
         encryptedKey = '';
       } else {
         // Omitted or masked = reuse existing
-        const existing = db.prepare(`SELECT ${secretColumn} FROM ${table} WHERE id = ?`).get(id) as Record<string, unknown> | undefined;
+        const existing = db.prepare(`SELECT ${secretColumn} FROM ${table} WHERE id = ?`).get(id) as
+          Record<string, unknown> | undefined;
         encryptedKey = (existing?.[secretColumn] as string) ?? null;
       }
 
       const result = db.prepare(updateSql).run(...updateParams(body, id, encryptedKey ?? ''));
 
       if (result.changes === 0) {
-        res.status(404).json({ error: `${label} not found`, code: `${logPrefix.toUpperCase().replace(/\./g, '_')}_NOT_FOUND` });
+        res.status(404).json({
+          error: `${label} not found`,
+          code: `${logPrefix.toUpperCase().replace(/\./g, '_')}_NOT_FOUND`,
+        });
         return;
       }
 
       let maskedKey = '';
       if (encryptedKey) {
-        try { maskedKey = maskApiKey(decrypt(encryptedKey, config.encryptionKey)); } catch { maskedKey = '****'; }
+        try {
+          maskedKey = maskApiKey(decrypt(encryptedKey, config.encryptionKey));
+        } catch {
+          maskedKey = '****';
+        }
       }
 
       res.json(shapeResponse(body, id, maskedKey));
     } catch (err) {
       logger.errorFromError(`${logPrefix}.update`, `PUT ${basePath}/:id error`, err);
-      res.status(500).json({ error: `Failed to update ${label}`, code: `UPDATE_${logPrefix.toUpperCase().replace(/\./g, '_')}_FAILED` });
+      res.status(500).json({
+        error: `Failed to update ${label}`,
+        code: `UPDATE_${logPrefix.toUpperCase().replace(/\./g, '_')}_FAILED`,
+      });
     }
   });
 
@@ -218,13 +269,19 @@ function registerEncryptedConfigRoutes(opts: {
       const id = req.params.id;
       const result = db.prepare(`DELETE FROM ${table} WHERE id = ?`).run(id);
       if (result.changes === 0) {
-        res.status(404).json({ error: `${label} not found`, code: `${logPrefix.toUpperCase().replace(/\./g, '_')}_NOT_FOUND` });
+        res.status(404).json({
+          error: `${label} not found`,
+          code: `${logPrefix.toUpperCase().replace(/\./g, '_')}_NOT_FOUND`,
+        });
         return;
       }
       res.json({ deleted: true });
     } catch (err) {
       logger.errorFromError(`${logPrefix}.delete`, `DELETE ${basePath}/:id error`, err);
-      res.status(500).json({ error: `Failed to delete ${label}`, code: `DELETE_${logPrefix.toUpperCase().replace(/\./g, '_')}_FAILED` });
+      res.status(500).json({
+        error: `Failed to delete ${label}`,
+        code: `DELETE_${logPrefix.toUpperCase().replace(/\./g, '_')}_FAILED`,
+      });
     }
   });
 }
@@ -237,7 +294,10 @@ router.get('/api/configs/ai', (req, res) => {
     if (!shouldDecrypt && checkSliceNotModified(req, res, db, 'ai', 'd=0')) {
       return;
     }
-    const rows = db.prepare('SELECT * FROM ai_configs ORDER BY id ASC').all() as Record<string, unknown>[];
+    const rows = db.prepare('SELECT * FROM ai_configs ORDER BY id ASC').all() as Record<
+      string,
+      unknown
+    >[];
     const configs = rows.map((row) => {
       const { decryptedValue, status } = getMaskedSecretResult({
         encryptedValue: row.api_key_encrypted,
@@ -277,18 +337,52 @@ router.get('/api/configs/ai', (req, res) => {
 router.post('/api/configs/ai', (req, res) => {
   try {
     const db = getDb();
-    const { name, apiType, model, baseUrl, apiKey, isActive, customPrompt, useCustomPrompt, concurrency, reasoningEffort, mimoPlan } = req.body as Record<string, unknown>;
+    const {
+      name,
+      apiType,
+      model,
+      baseUrl,
+      apiKey,
+      isActive,
+      customPrompt,
+      useCustomPrompt,
+      concurrency,
+      reasoningEffort,
+      mimoPlan,
+    } = req.body as Record<string, unknown>;
 
-    const encryptedKey = apiKey && typeof apiKey === 'string' ? encrypt(apiKey, config.encryptionKey) : null;
+    const encryptedKey =
+      apiKey && typeof apiKey === 'string' ? encrypt(apiKey, config.encryptionKey) : null;
 
-    const result = db.prepare(
-      'INSERT INTO ai_configs (name, api_type, model, base_url, api_key_encrypted, is_active, custom_prompt, use_custom_prompt, concurrency, reasoning_effort, mimo_plan) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-    ).run(
-      name ?? '', apiType ?? 'openai', model ?? '', baseUrl ?? null,
-      encryptedKey, isActive ? 1 : 0, customPrompt ?? null, useCustomPrompt ? 1 : 0, concurrency ?? 1, reasoningEffort ?? null, mimoPlan ?? null
-    );
+    const result = db
+      .prepare(
+        'INSERT INTO ai_configs (name, api_type, model, base_url, api_key_encrypted, is_active, custom_prompt, use_custom_prompt, concurrency, reasoning_effort, mimo_plan) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      )
+      .run(
+        name ?? '',
+        apiType ?? 'openai',
+        model ?? '',
+        baseUrl ?? null,
+        encryptedKey,
+        isActive ? 1 : 0,
+        customPrompt ?? null,
+        useCustomPrompt ? 1 : 0,
+        concurrency ?? 1,
+        reasoningEffort ?? null,
+        mimoPlan ?? null,
+      );
 
-    res.status(201).json({ id: result.lastInsertRowid, name, apiType, model, baseUrl, apiKey: maskApiKey(apiKey as string), isActive: !!isActive, reasoningEffort: reasoningEffort ?? null, mimoPlan: mimoPlan ?? null });
+    res.status(201).json({
+      id: result.lastInsertRowid,
+      name,
+      apiType,
+      model,
+      baseUrl,
+      apiKey: maskApiKey(apiKey as string),
+      isActive: !!isActive,
+      reasoningEffort: reasoningEffort ?? null,
+      mimoPlan: mimoPlan ?? null,
+    });
   } catch (err) {
     logger.errorFromError('configs.createAI', 'POST /api/configs/ai error', err);
     res.status(500).json({ error: 'Failed to create AI config', code: 'CREATE_AI_CONFIG_FAILED' });
@@ -306,19 +400,43 @@ registerEncryptedConfigRoutes({
   insertSql: `INSERT INTO ai_configs (id, name, api_type, base_url, api_key_encrypted, model, is_active, custom_prompt, use_custom_prompt, concurrency, reasoning_effort, mimo_plan) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   updateSql: `UPDATE ai_configs SET name = ?, api_type = ?, model = ?, base_url = ?, api_key_encrypted = ?, is_active = ?, custom_prompt = ?, use_custom_prompt = ?, concurrency = ?, reasoning_effort = ?, mimo_plan = ? WHERE id = ?`,
   insertParams: (c, ek) => [
-    c.id, c.name ?? '', c.apiType ?? 'openai', c.baseUrl ?? '',
-    ek, c.model ?? '', c.isActive ? 1 : 0,
-    c.customPrompt ?? null, c.useCustomPrompt ? 1 : 0, c.concurrency ?? 1, c.reasoningEffort ?? null, c.mimoPlan ?? null,
+    c.id,
+    c.name ?? '',
+    c.apiType ?? 'openai',
+    c.baseUrl ?? '',
+    ek,
+    c.model ?? '',
+    c.isActive ? 1 : 0,
+    c.customPrompt ?? null,
+    c.useCustomPrompt ? 1 : 0,
+    c.concurrency ?? 1,
+    c.reasoningEffort ?? null,
+    c.mimoPlan ?? null,
   ],
   updateParams: (b, id, ek) => [
-    b.name ?? '', b.apiType ?? 'openai', b.model ?? '', b.baseUrl ?? null,
-    ek, b.isActive ? 1 : 0, b.customPrompt ?? null, b.useCustomPrompt ? 1 : 0,
-    b.concurrency ?? 1, b.reasoningEffort ?? null, b.mimoPlan ?? null, id,
+    b.name ?? '',
+    b.apiType ?? 'openai',
+    b.model ?? '',
+    b.baseUrl ?? null,
+    ek,
+    b.isActive ? 1 : 0,
+    b.customPrompt ?? null,
+    b.useCustomPrompt ? 1 : 0,
+    b.concurrency ?? 1,
+    b.reasoningEffort ?? null,
+    b.mimoPlan ?? null,
+    id,
   ],
   shapeResponse: (c, id, maskedKey) => ({
-    id, name: c.name, apiType: c.apiType, model: c.model, baseUrl: c.baseUrl,
-    apiKey: maskedKey, isActive: !!c.isActive,
-    reasoningEffort: c.reasoningEffort ?? null, mimoPlan: c.mimoPlan ?? null,
+    id,
+    name: c.name,
+    apiType: c.apiType,
+    model: c.model,
+    baseUrl: c.baseUrl,
+    apiKey: maskedKey,
+    isActive: !!c.isActive,
+    reasoningEffort: c.reasoningEffort ?? null,
+    mimoPlan: c.mimoPlan ?? null,
   }),
 });
 
@@ -338,7 +456,10 @@ router.get('/api/configs/webdav', (req, res) => {
     if (!shouldDecrypt && checkSliceNotModified(req, res, db, 'webdav', 'd=0')) {
       return;
     }
-    const rows = db.prepare('SELECT * FROM webdav_configs ORDER BY id ASC').all() as Record<string, unknown>[];
+    const rows = db.prepare('SELECT * FROM webdav_configs ORDER BY id ASC').all() as Record<
+      string,
+      unknown
+    >[];
     const configs = rows.map((row) => {
       const { decryptedValue, status } = getMaskedSecretResult({
         encryptedValue: row.password_encrypted,
@@ -366,7 +487,9 @@ router.get('/api/configs/webdav', (req, res) => {
     res.json(configs);
   } catch (err) {
     logger.errorFromError('configs.getWebDAV', 'GET /api/configs/webdav error', err);
-    res.status(500).json({ error: 'Failed to fetch WebDAV configs', code: 'FETCH_WEBDAV_CONFIGS_FAILED' });
+    res
+      .status(500)
+      .json({ error: 'Failed to fetch WebDAV configs', code: 'FETCH_WEBDAV_CONFIGS_FAILED' });
   }
 });
 
@@ -374,21 +497,43 @@ router.get('/api/configs/webdav', (req, res) => {
 router.post('/api/configs/webdav', (req, res) => {
   try {
     const db = getDb();
-    const { name, url, username, password, path, isActive, customUserAgent } = req.body as Record<string, unknown>;
+    const { name, url, username, password, path, isActive, customUserAgent } = req.body as Record<
+      string,
+      unknown
+    >;
 
-    const encryptedPwd = password && typeof password === 'string' ? encrypt(password, config.encryptionKey) : null;
+    const encryptedPwd =
+      password && typeof password === 'string' ? encrypt(password, config.encryptionKey) : null;
 
-    const result = db.prepare(
-      'INSERT INTO webdav_configs (name, url, username, password_encrypted, path, is_active, custom_user_agent) VALUES (?, ?, ?, ?, ?, ?, ?)'
-    ).run(
-      name ?? '', url ?? '', username ?? '', encryptedPwd,
-      path ?? '/', isActive ? 1 : 0, sanitizeUserAgent(customUserAgent)
-    );
+    const result = db
+      .prepare(
+        'INSERT INTO webdav_configs (name, url, username, password_encrypted, path, is_active, custom_user_agent) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      )
+      .run(
+        name ?? '',
+        url ?? '',
+        username ?? '',
+        encryptedPwd,
+        path ?? '/',
+        isActive ? 1 : 0,
+        sanitizeUserAgent(customUserAgent),
+      );
 
-    res.status(201).json({ id: result.lastInsertRowid, name, url, username, password: maskPassword(password as string), path, isActive: !!isActive, customUserAgent: sanitizeUserAgent(customUserAgent) });
+    res.status(201).json({
+      id: result.lastInsertRowid,
+      name,
+      url,
+      username,
+      password: maskPassword(password as string),
+      path,
+      isActive: !!isActive,
+      customUserAgent: sanitizeUserAgent(customUserAgent),
+    });
   } catch (err) {
     logger.errorFromError('configs.createWebDAV', 'POST /api/configs/webdav error', err);
-    res.status(500).json({ error: 'Failed to create WebDAV config', code: 'CREATE_WEBDAV_CONFIG_FAILED' });
+    res
+      .status(500)
+      .json({ error: 'Failed to create WebDAV config', code: 'CREATE_WEBDAV_CONFIG_FAILED' });
   }
 });
 
@@ -396,7 +541,10 @@ router.post('/api/configs/webdav', (req, res) => {
 // MUST be registered before :id route to avoid matching 'bulk' as an id
 router.put('/api/configs/webdav/bulk', (req, res) => {
   // Shared between transaction, response, and error handler
-  const syncResult = { inserted: 0, skipped: [] as Array<{ id: string; name: string; reason: string }> };
+  const syncResult = {
+    inserted: 0,
+    skipped: [] as Array<{ id: string; name: string; reason: string }>,
+  };
 
   try {
     const db = getDb();
@@ -419,7 +567,9 @@ router.put('/api/configs/webdav/bulk', (req, res) => {
     const bulkSync = db.transaction(() => {
       // Read existing passwords BEFORE delete
       const existingPwds = new Map<string, string>();
-      const existingRows = db.prepare('SELECT id, password_encrypted FROM webdav_configs').all() as Array<{ id: string; password_encrypted: string }>;
+      const existingRows = db
+        .prepare('SELECT id, password_encrypted FROM webdav_configs')
+        .all() as Array<{ id: string; password_encrypted: string }>;
       for (const row of existingRows) {
         if (row.password_encrypted) existingPwds.set(String(row.id), row.password_encrypted);
       }
@@ -437,7 +587,12 @@ router.put('/api/configs/webdav/bulk', (req, res) => {
           try {
             encryptedPwd = encrypt(String(c.password), config.encryptionKey);
           } catch (encErr) {
-            logger.errorFromError('configs.encryptWebDAVPwd', 'Failed to encrypt WebDAV password for config', encErr, { configId: c.id, configName: c.name });
+            logger.errorFromError(
+              'configs.encryptWebDAVPwd',
+              'Failed to encrypt WebDAV password for config',
+              encErr,
+              { configId: c.id, configName: c.name },
+            );
             encryptedPwd = existingPwds.get(String(c.id)) ?? '';
             if (!encryptedPwd) {
               syncResult.skipped.push({ id: c.id, name: c.name ?? '', reason: 'encrypt_failed' });
@@ -460,14 +615,22 @@ router.put('/api/configs/webdav/bulk', (req, res) => {
         }
 
         stmt.run(
-          c.id, c.name ?? '', c.url ?? '', c.username ?? '',
-          encryptedPwd, c.path ?? '/', c.isActive ? 1 : 0, sanitizeUserAgent(c.customUserAgent)
+          c.id,
+          c.name ?? '',
+          c.url ?? '',
+          c.username ?? '',
+          encryptedPwd,
+          c.path ?? '/',
+          c.isActive ? 1 : 0,
+          sanitizeUserAgent(c.customUserAgent),
         );
         syncResult.inserted++;
       }
 
       if (syncResult.skipped.length > 0) {
-        logger.warn('configs.bulkWebDAV', 'Skipped WebDAV configs with missing passwords', { skippedCount: syncResult.skipped.length });
+        logger.warn('configs.bulkWebDAV', 'Skipped WebDAV configs with missing passwords', {
+          skippedCount: syncResult.skipped.length,
+        });
       }
 
       // Safety guard: prevent committing an empty database when all configs were skipped
@@ -477,7 +640,11 @@ router.put('/api/configs/webdav/bulk', (req, res) => {
     });
 
     bulkSync();
-    res.json({ synced: syncResult.inserted, skipped: syncResult.skipped.length, errors: syncResult.skipped });
+    res.json({
+      synced: syncResult.inserted,
+      skipped: syncResult.skipped.length,
+      errors: syncResult.skipped,
+    });
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : String(err);
     logger.errorFromError('configs.bulkWebDAV', 'PUT /api/configs/webdav/bulk error', err);
@@ -490,7 +657,9 @@ router.put('/api/configs/webdav/bulk', (req, res) => {
         errors: syncResult.skipped,
       });
     } else {
-      res.status(500).json({ error: 'Failed to sync WebDAV configs', code: 'SYNC_WEBDAV_CONFIGS_FAILED' });
+      res
+        .status(500)
+        .json({ error: 'Failed to sync WebDAV configs', code: 'SYNC_WEBDAV_CONFIGS_FAILED' });
     }
   }
 });
@@ -500,19 +669,35 @@ router.put('/api/configs/webdav/:id', (req, res) => {
   try {
     const db = getDb();
     const id = req.params.id;
-    const { name, url, username, password, path, isActive, customUserAgent } = req.body as Record<string, unknown>;
+    const { name, url, username, password, path, isActive, customUserAgent } = req.body as Record<
+      string,
+      unknown
+    >;
 
     let encryptedPwd: string | null = null;
     if (password && typeof password === 'string' && !password.startsWith('***')) {
       encryptedPwd = encrypt(password, config.encryptionKey);
     } else {
-      const existing = db.prepare('SELECT password_encrypted FROM webdav_configs WHERE id = ?').get(id) as Record<string, unknown> | undefined;
+      const existing = db
+        .prepare('SELECT password_encrypted FROM webdav_configs WHERE id = ?')
+        .get(id) as Record<string, unknown> | undefined;
       encryptedPwd = (existing?.password_encrypted as string) ?? null;
     }
 
-    const result = db.prepare(
-      'UPDATE webdav_configs SET name = ?, url = ?, username = ?, password_encrypted = ?, path = ?, is_active = ?, custom_user_agent = ? WHERE id = ?'
-    ).run(name ?? '', url ?? '', username ?? '', encryptedPwd, path ?? '/', isActive ? 1 : 0, sanitizeUserAgent(customUserAgent), id);
+    const result = db
+      .prepare(
+        'UPDATE webdav_configs SET name = ?, url = ?, username = ?, password_encrypted = ?, path = ?, is_active = ?, custom_user_agent = ? WHERE id = ?',
+      )
+      .run(
+        name ?? '',
+        url ?? '',
+        username ?? '',
+        encryptedPwd,
+        path ?? '/',
+        isActive ? 1 : 0,
+        sanitizeUserAgent(customUserAgent),
+        id,
+      );
 
     if (result.changes === 0) {
       res.status(404).json({ error: 'WebDAV config not found', code: 'WEBDAV_CONFIG_NOT_FOUND' });
@@ -520,13 +705,28 @@ router.put('/api/configs/webdav/:id', (req, res) => {
     }
     let maskedPwd = '';
     if (encryptedPwd) {
-      try { maskedPwd = maskPassword(decrypt(encryptedPwd, config.encryptionKey)); } catch { maskedPwd = '****'; }
+      try {
+        maskedPwd = maskPassword(decrypt(encryptedPwd, config.encryptionKey));
+      } catch {
+        maskedPwd = '****';
+      }
     }
 
-    res.json({ id, name, url, username, password: maskedPwd, path, isActive: !!isActive, customUserAgent: sanitizeUserAgent(customUserAgent) });
+    res.json({
+      id,
+      name,
+      url,
+      username,
+      password: maskedPwd,
+      path,
+      isActive: !!isActive,
+      customUserAgent: sanitizeUserAgent(customUserAgent),
+    });
   } catch (err) {
     logger.errorFromError('configs.updateWebDAV', 'PUT /api/configs/webdav error', err);
-    res.status(500).json({ error: 'Failed to update WebDAV config', code: 'UPDATE_WEBDAV_CONFIG_FAILED' });
+    res
+      .status(500)
+      .json({ error: 'Failed to update WebDAV config', code: 'UPDATE_WEBDAV_CONFIG_FAILED' });
   }
 });
 
@@ -543,7 +743,9 @@ router.delete('/api/configs/webdav/:id', (req, res) => {
     res.json({ deleted: true });
   } catch (err) {
     logger.errorFromError('configs.deleteWebDAV', 'DELETE /api/configs/webdav error', err);
-    res.status(500).json({ error: 'Failed to delete WebDAV config', code: 'DELETE_WEBDAV_CONFIG_FAILED' });
+    res
+      .status(500)
+      .json({ error: 'Failed to delete WebDAV config', code: 'DELETE_WEBDAV_CONFIG_FAILED' });
   }
 });
 
@@ -633,7 +835,10 @@ router.get('/api/configs/embedding', (req, res) => {
     if (!shouldDecrypt && checkSliceNotModified(req, res, db, 'embedding', 'd=0')) {
       return;
     }
-    const rows = db.prepare('SELECT * FROM embedding_configs ORDER BY id ASC').all() as Record<string, unknown>[];
+    const rows = db.prepare('SELECT * FROM embedding_configs ORDER BY id ASC').all() as Record<
+      string,
+      unknown
+    >[];
     const configs = rows.map((row) => {
       const { decryptedValue, status } = getMaskedSecretResult({
         encryptedValue: row.api_key_encrypted,
@@ -661,7 +866,9 @@ router.get('/api/configs/embedding', (req, res) => {
     res.json(configs);
   } catch (err) {
     logger.errorFromError('configs.getEmbedding', 'GET /api/configs/embedding error', err);
-    res.status(500).json({ error: 'Failed to fetch embedding configs', code: 'FETCH_EMBEDDING_CONFIGS_FAILED' });
+    res
+      .status(500)
+      .json({ error: 'Failed to fetch embedding configs', code: 'FETCH_EMBEDDING_CONFIGS_FAILED' });
   }
 });
 
@@ -669,14 +876,27 @@ router.get('/api/configs/embedding', (req, res) => {
 router.post('/api/configs/embedding', (req, res) => {
   try {
     const db = getDb();
-    const { name, apiType, baseUrl, apiKey, model, dimensions, isActive } = req.body as Record<string, unknown>;
+    const { name, apiType, baseUrl, apiKey, model, dimensions, isActive } = req.body as Record<
+      string,
+      unknown
+    >;
 
     const id = typeof req.body.id === 'string' && req.body.id ? req.body.id : randomUUID();
-    const encryptedKey = apiKey && typeof apiKey === 'string' ? encrypt(apiKey, config.encryptionKey) : '';
+    const encryptedKey =
+      apiKey && typeof apiKey === 'string' ? encrypt(apiKey, config.encryptionKey) : '';
 
     db.prepare(
-      'INSERT INTO embedding_configs (id, name, api_type, base_url, api_key_encrypted, model, dimensions, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-    ).run(id, name ?? '', apiType ?? 'openai', baseUrl ?? '', encryptedKey, model ?? '', dimensions ?? 1536, isActive ? 1 : 0);
+      'INSERT INTO embedding_configs (id, name, api_type, base_url, api_key_encrypted, model, dimensions, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    ).run(
+      id,
+      name ?? '',
+      apiType ?? 'openai',
+      baseUrl ?? '',
+      encryptedKey,
+      model ?? '',
+      dimensions ?? 1536,
+      isActive ? 1 : 0,
+    );
 
     res.status(201).json({
       id,
@@ -690,7 +910,9 @@ router.post('/api/configs/embedding', (req, res) => {
     });
   } catch (err) {
     logger.errorFromError('configs.createEmbedding', 'POST /api/configs/embedding error', err);
-    res.status(500).json({ error: 'Failed to create embedding config', code: 'CREATE_EMBEDDING_CONFIG_FAILED' });
+    res
+      .status(500)
+      .json({ error: 'Failed to create embedding config', code: 'CREATE_EMBEDDING_CONFIG_FAILED' });
   }
 });
 
@@ -705,16 +927,34 @@ registerEncryptedConfigRoutes({
   insertSql: `INSERT INTO embedding_configs (id, name, api_type, base_url, api_key_encrypted, model, dimensions, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
   updateSql: `UPDATE embedding_configs SET name = ?, api_type = ?, base_url = ?, api_key_encrypted = ?, model = ?, dimensions = ?, is_active = ?, updated_at = datetime('now') WHERE id = ?`,
   insertParams: (c, ek) => [
-    c.id, c.name ?? '', c.apiType ?? 'openai', c.baseUrl ?? '',
-    ek, c.model ?? '', c.dimensions ?? 1536, c.isActive ? 1 : 0,
+    c.id,
+    c.name ?? '',
+    c.apiType ?? 'openai',
+    c.baseUrl ?? '',
+    ek,
+    c.model ?? '',
+    c.dimensions ?? 1536,
+    c.isActive ? 1 : 0,
   ],
   updateParams: (b, id, ek) => [
-    b.name ?? '', b.apiType ?? 'openai', b.baseUrl ?? '',
-    ek, b.model ?? '', b.dimensions ?? 1536, b.isActive ? 1 : 0, id,
+    b.name ?? '',
+    b.apiType ?? 'openai',
+    b.baseUrl ?? '',
+    ek,
+    b.model ?? '',
+    b.dimensions ?? 1536,
+    b.isActive ? 1 : 0,
+    id,
   ],
   shapeResponse: (c, id, maskedKey) => ({
-    id, name: c.name, apiType: c.apiType, baseUrl: c.baseUrl,
-    apiKey: maskedKey, model: c.model, dimensions: c.dimensions ?? 1536, isActive: !!c.isActive,
+    id,
+    name: c.name,
+    apiType: c.apiType,
+    baseUrl: c.baseUrl,
+    apiKey: maskedKey,
+    model: c.model,
+    dimensions: c.dimensions ?? 1536,
+    isActive: !!c.isActive,
   }),
   requiresSecret: false, // Ollama 等本地模型不需要 API Key
 });
@@ -729,10 +969,22 @@ router.get('/api/configs/vector-search', (req, res) => {
     if (!shouldDecrypt && checkSliceNotModified(req, res, db, 'vectorSearch', 'd=0')) {
       return;
     }
-    const row = db.prepare('SELECT * FROM vector_search_configs WHERE id = ?').get('default') as Record<string, unknown> | undefined;
+    const row = db.prepare('SELECT * FROM vector_search_configs WHERE id = ?').get('default') as
+      Record<string, unknown> | undefined;
 
     if (!row) {
-      const emptyConfig = { enabled: false, workerUrl: '', authToken: '', embeddingConfigId: '', indexMode: 'readme', readmeMaxChars: 6000, searchThreshold: 0.35, searchTopK: 30, enableHyDE: true, enableReranking: true };
+      const emptyConfig = {
+        enabled: false,
+        workerUrl: '',
+        authToken: '',
+        embeddingConfigId: '',
+        indexMode: 'readme',
+        readmeMaxChars: 6000,
+        searchThreshold: 0.35,
+        searchTopK: 30,
+        enableHyDE: true,
+        enableReranking: true,
+      };
       if (shouldDecrypt) {
         sendNoStoreJson(res, emptyConfig);
       } else {
@@ -755,7 +1007,11 @@ router.get('/api/configs/vector-search', (req, res) => {
 
     let status = undefined;
     if (row.status_json && typeof row.status_json === 'string') {
-      try { status = JSON.parse(row.status_json); } catch { /* ignore */ }
+      try {
+        status = JSON.parse(row.status_json);
+      } catch {
+        /* ignore */
+      }
     }
 
     const payload = {
@@ -770,7 +1026,8 @@ router.get('/api/configs/vector-search', (req, res) => {
       searchTopK: typeof row.search_top_k === 'number' ? row.search_top_k : 30,
       enableHyDE: row.enable_hyde === 1,
       enableReranking: row.enable_reranking === 1,
-      embeddingFormatVersion: typeof row.embedding_format_version === 'number' ? row.embedding_format_version : undefined,
+      embeddingFormatVersion:
+        typeof row.embedding_format_version === 'number' ? row.embedding_format_version : undefined,
       status,
       lastSyncAt: row.last_sync_at ?? null,
     };
@@ -782,7 +1039,10 @@ router.get('/api/configs/vector-search', (req, res) => {
     res.json(payload);
   } catch (err) {
     logger.errorFromError('configs.getVectorSearch', 'GET /api/configs/vector-search error', err);
-    res.status(500).json({ error: 'Failed to fetch vector search config', code: 'FETCH_VECTOR_SEARCH_CONFIG_FAILED' });
+    res.status(500).json({
+      error: 'Failed to fetch vector search config',
+      code: 'FETCH_VECTOR_SEARCH_CONFIG_FAILED',
+    });
   }
 });
 
@@ -790,8 +1050,18 @@ router.get('/api/configs/vector-search', (req, res) => {
 router.put('/api/configs/vector-search', (req, res) => {
   try {
     const db = getDb();
-    const { enabled, workerUrl, authToken, embeddingConfigId, indexMode, readmeMaxChars, status, lastSyncAt } = req.body as Record<string, unknown>;
-    const { searchThreshold, searchTopK, enableHyDE, enableReranking, embeddingFormatVersion } = req.body as Record<string, unknown>;
+    const {
+      enabled,
+      workerUrl,
+      authToken,
+      embeddingConfigId,
+      indexMode,
+      readmeMaxChars,
+      status,
+      lastSyncAt,
+    } = req.body as Record<string, unknown>;
+    const { searchThreshold, searchTopK, enableHyDE, enableReranking, embeddingFormatVersion } =
+      req.body as Record<string, unknown>;
 
     let encryptedToken = '';
     const hasAuthToken = Object.hasOwn(req.body, 'authToken');
@@ -802,34 +1072,72 @@ router.put('/api/configs/vector-search', (req, res) => {
       encryptedToken = encrypt(authToken, config.encryptionKey);
     } else {
       // Omitted or masked = reuse existing
-      const existing = db.prepare('SELECT auth_token_encrypted FROM vector_search_configs WHERE id = ?').get('default') as Record<string, unknown> | undefined;
+      const existing = db
+        .prepare('SELECT auth_token_encrypted FROM vector_search_configs WHERE id = ?')
+        .get('default') as Record<string, unknown> | undefined;
       encryptedToken = (existing?.auth_token_encrypted as string) ?? '';
     }
 
     const statusJson = status ? JSON.stringify(status) : null;
     const mode = indexMode === 'description' ? 'description' : 'readme';
-    const maxChars = typeof readmeMaxChars === 'number' && readmeMaxChars > 0 ? readmeMaxChars : 6000;
-    const threshold = typeof searchThreshold === 'number' && Number.isFinite(searchThreshold) && searchThreshold >= 0 && searchThreshold <= 1
-      ? searchThreshold
-      : 0.35;
-    const topK = typeof searchTopK === 'number' && Number.isInteger(searchTopK) && searchTopK >= 5 && searchTopK <= 50
-      ? searchTopK
-      : 30;
+    const maxChars =
+      typeof readmeMaxChars === 'number' && readmeMaxChars > 0 ? readmeMaxChars : 6000;
+    const threshold =
+      typeof searchThreshold === 'number' &&
+      Number.isFinite(searchThreshold) &&
+      searchThreshold >= 0 &&
+      searchThreshold <= 1
+        ? searchThreshold
+        : 0.35;
+    const topK =
+      typeof searchTopK === 'number' &&
+      Number.isInteger(searchTopK) &&
+      searchTopK >= 5 &&
+      searchTopK <= 50
+        ? searchTopK
+        : 30;
     const hyde = enableHyDE === true ? 1 : 0;
     const reranking = enableReranking === true ? 1 : 0;
-    const formatVersion = typeof embeddingFormatVersion === 'number' && Number.isInteger(embeddingFormatVersion) && embeddingFormatVersion >= 1
-      ? embeddingFormatVersion
-      : null;
+    const formatVersion =
+      typeof embeddingFormatVersion === 'number' &&
+      Number.isInteger(embeddingFormatVersion) &&
+      embeddingFormatVersion >= 1
+        ? embeddingFormatVersion
+        : null;
 
-    db.prepare(`
+    db.prepare(
+      `
       INSERT OR REPLACE INTO vector_search_configs (id, enabled, worker_url, auth_token_encrypted, embedding_config_id, index_mode, readme_max_chars, search_threshold, search_top_k, enable_hyde, enable_reranking, embedding_format_version, status_json, last_sync_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
-    `).run('default', enabled ? 1 : 0, workerUrl ?? '', encryptedToken, embeddingConfigId ?? '', mode, maxChars, threshold, topK, hyde, reranking, formatVersion, statusJson, lastSyncAt ?? null);
+    `,
+    ).run(
+      'default',
+      enabled ? 1 : 0,
+      workerUrl ?? '',
+      encryptedToken,
+      embeddingConfigId ?? '',
+      mode,
+      maxChars,
+      threshold,
+      topK,
+      hyde,
+      reranking,
+      formatVersion,
+      statusJson,
+      lastSyncAt ?? null,
+    );
 
     res.json({ updated: true });
   } catch (err) {
-    logger.errorFromError('configs.updateVectorSearch', 'PUT /api/configs/vector-search error', err);
-    res.status(500).json({ error: 'Failed to update vector search config', code: 'UPDATE_VECTOR_SEARCH_CONFIG_FAILED' });
+    logger.errorFromError(
+      'configs.updateVectorSearch',
+      'PUT /api/configs/vector-search error',
+      err,
+    );
+    res.status(500).json({
+      error: 'Failed to update vector search config',
+      code: 'UPDATE_VECTOR_SEARCH_CONFIG_FAILED',
+    });
   }
 });
 

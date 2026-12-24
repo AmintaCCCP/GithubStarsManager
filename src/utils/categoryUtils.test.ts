@@ -1,6 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Category, Repository } from '../types';
-import { getAICategory, getDefaultCategory, getEffectiveTags, matchesCategory, countRepositoriesByCategory, resolveCategoryAssignment, buildCategoryHints, containsCategoryKeyword } from './categoryUtils';
+import {
+  getAICategory,
+  getDefaultCategory,
+  getEffectiveTags,
+  matchesCategory,
+  countRepositoriesByCategory,
+  resolveCategoryAssignment,
+  buildCategoryHints,
+  containsCategoryKeyword,
+} from './categoryUtils';
 import * as categoryI18n from '../constants/categoryI18n';
 import { categoryExtraKeywords } from '../constants/categoryI18n';
 
@@ -138,7 +147,7 @@ describe('matchesCategory', () => {
     'keeps legacy behavior for AI tags in %s mode when no custom tags',
     (mode) => {
       expect(matchesCategory(baseRepository, aiCategory, mode)).toBe(true);
-    }
+    },
   );
 
   it('does not treat whitespace-only AI tags as a match in legacy mode', () => {
@@ -333,7 +342,13 @@ describe('resolveCategoryAssignment metadata fallback for custom categories', ()
       custom_category: undefined,
     };
     // AI 返回通用标签，仅通过 topics 中的 skill/skills 命中自定义分类
-    expect(resolveCategoryAssignment(repository, ['AI/机器学习', '开发工具', '效率工具'], [customSkills, aiCategory])).toBe('skills');
+    expect(
+      resolveCategoryAssignment(
+        repository,
+        ['AI/机器学习', '开发工具', '效率工具'],
+        [customSkills, aiCategory],
+      ),
+    ).toBe('skills');
   });
 
   it('assigns skills category for pm-skills repo (topics match keywords)', () => {
@@ -346,7 +361,9 @@ describe('resolveCategoryAssignment metadata fallback for custom categories', ()
       topics: ['agent-skills', 'agentic-skills', 'claude-code-plugins', 'product-management'],
       custom_category: undefined,
     };
-    expect(resolveCategoryAssignment(repository, ['开发工具'], [customSkills, aiCategory])).toBe('skills');
+    expect(resolveCategoryAssignment(repository, ['开发工具'], [customSkills, aiCategory])).toBe(
+      'skills',
+    );
   });
 
   it('assigns custom category via description even without topics', () => {
@@ -373,7 +390,13 @@ describe('resolveCategoryAssignment metadata fallback for custom categories', ()
       custom_category: 'Web应用',
       category_locked: true,
     };
-    expect(resolveCategoryAssignment(repository, ['AI/机器学习'], [customSkills, aiCategory, webCategory])).toBe('Web应用');
+    expect(
+      resolveCategoryAssignment(
+        repository,
+        ['AI/机器学习'],
+        [customSkills, aiCategory, webCategory],
+      ),
+    ).toBe('Web应用');
   });
 
   it('recomputes an unlocked custom_category via metadata fallback', () => {
@@ -388,7 +411,13 @@ describe('resolveCategoryAssignment metadata fallback for custom categories', ()
       category_locked: false,
     };
     // 未锁定的旧值视为 AI 写入，重新按元数据兜底计算
-    expect(resolveCategoryAssignment(repository, ['AI/机器学习'], [customSkills, aiCategory, webCategory])).toBe('skills');
+    expect(
+      resolveCategoryAssignment(
+        repository,
+        ['AI/机器学习'],
+        [customSkills, aiCategory, webCategory],
+      ),
+    ).toBe('skills');
   });
 
   it('preserves explicitly cleared custom_category despite metadata fallback', () => {
@@ -414,7 +443,9 @@ describe('resolveCategoryAssignment metadata fallback for custom categories', ()
       topics: ['web'],
       custom_category: undefined,
     };
-    expect(resolveCategoryAssignment(repository, ['Web应用'], [customSkills, aiCategory, webCategory])).toBe(undefined);
+    expect(
+      resolveCategoryAssignment(repository, ['Web应用'], [customSkills, aiCategory, webCategory]),
+    ).toBe(undefined);
   });
 });
 
@@ -446,7 +477,13 @@ describe('resolveCategoryAssignment with real repositories and other custom cate
       topics: ['alignment', 'data-analysis', 'data-science', 'flexible', 'pandas', 'python'],
       custom_category: undefined,
     };
-    expect(resolveCategoryAssignment(pandas, ['AI/机器学习'], [customDataAnalysis, customCli, aiCategory])).toBe('数据分析');
+    expect(
+      resolveCategoryAssignment(
+        pandas,
+        ['AI/机器学习'],
+        [customDataAnalysis, customCli, aiCategory],
+      ),
+    ).toBe('数据分析');
   });
 
   it('classifies cli/cli to custom 命令行工具 via topics', () => {
@@ -460,7 +497,13 @@ describe('resolveCategoryAssignment with real repositories and other custom cate
       topics: ['cli', 'git', 'github-api-v4', 'golang'],
       custom_category: undefined,
     };
-    expect(resolveCategoryAssignment(repository, ['开发工具'], [customCli, customDataAnalysis, aiCategory])).toBe('命令行工具');
+    expect(
+      resolveCategoryAssignment(
+        repository,
+        ['开发工具'],
+        [customCli, customDataAnalysis, aiCategory],
+      ),
+    ).toBe('命令行工具');
   });
 });
 
@@ -515,7 +558,13 @@ describe('resolveCategoryAssignment whitespace-keyword regression', () => {
       custom_category: undefined,
     };
     // 关键词全部为空白时应回退到分类名匹配，仓库名不含该分类名 → 不命中
-    expect(resolveCategoryAssignment(repository, ['Web应用'], [whitespaceCategory, aiCategory, webCategory])).toBe(undefined);
+    expect(
+      resolveCategoryAssignment(
+        repository,
+        ['Web应用'],
+        [whitespaceCategory, aiCategory, webCategory],
+      ),
+    ).toBe(undefined);
   });
 
   it('matches by name via fallback when keywords are whitespace-only and name is present in repo text', () => {
@@ -528,7 +577,13 @@ describe('resolveCategoryAssignment whitespace-keyword regression', () => {
       topics: [],
       custom_category: undefined,
     };
-    expect(resolveCategoryAssignment(repository, ['Web应用'], [whitespaceCategory, aiCategory, webCategory])).toBe('空关键词');
+    expect(
+      resolveCategoryAssignment(
+        repository,
+        ['Web应用'],
+        [whitespaceCategory, aiCategory, webCategory],
+      ),
+    ).toBe('空关键词');
   });
 
   it('matches via a genuine non-whitespace keyword among whitespace keywords', () => {
@@ -573,7 +628,9 @@ describe('resolveCategoryAssignment summary-only metadata match', () => {
       custom_category: undefined,
     };
     // name/description/topics 均不含 skills，仅 ai_summary 命中
-    expect(resolveCategoryAssignment(repository, ['开发工具'], [customSkills, aiCategory])).toBe('skills');
+    expect(resolveCategoryAssignment(repository, ['开发工具'], [customSkills, aiCategory])).toBe(
+      'skills',
+    );
   });
 
   it('does not assign via ai_summary when the summary contains no matching keyword', () => {
@@ -587,32 +644,42 @@ describe('resolveCategoryAssignment summary-only metadata match', () => {
       ai_summary: 'A minimal HTTP server written in Go',
       custom_category: undefined,
     };
-    expect(resolveCategoryAssignment(repository, ['开发工具'], [customSkills, aiCategory])).toBe(undefined);
+    expect(resolveCategoryAssignment(repository, ['开发工具'], [customSkills, aiCategory])).toBe(
+      undefined,
+    );
   });
 });
 
 describe('category keyword direction', () => {
   const gameCategory: Category = {
-    id: 'game', name: '游戏', icon: '🎮',
+    id: 'game',
+    name: '游戏',
+    icon: '🎮',
     keywords: ['游戏', 'game', 'gaming', 'unity', 'unreal', 'godot'],
   };
 
-  it.each(['legacy', 'effective'] as const)('does not classify Go tags as Godot in %s mode', (mode) => {
-    const repository = { ...baseRepository, ai_tags: ['Go'] };
-    expect(matchesCategory(repository, gameCategory, mode)).toBe(false);
-    expect(getAICategory(repository, [gameCategory])).toBe('');
-  });
+  it.each(['legacy', 'effective'] as const)(
+    'does not classify Go tags as Godot in %s mode',
+    (mode) => {
+      const repository = { ...baseRepository, ai_tags: ['Go'] };
+      expect(matchesCategory(repository, gameCategory, mode)).toBe(false);
+      expect(getAICategory(repository, [gameCategory])).toBe('');
+    },
+  );
 
   it('does not classify Go topics as Godot', () => {
     const repository = { ...baseRepository, ai_tags: [], topics: ['go', 'docker'] };
     expect(matchesCategory(repository, gameCategory, 'effective')).toBe(false);
   });
 
-  it.each(['godot', 'godot-engine', 'gaming', '游戏开发'])('keeps matching relevant tag %s', (tag) => {
-    const repository = { ...baseRepository, ai_tags: [tag] };
-    expect(matchesCategory(repository, gameCategory, 'effective')).toBe(true);
-    expect(getAICategory(repository, [gameCategory])).toBe('游戏');
-  });
+  it.each(['godot', 'godot-engine', 'gaming', '游戏开发'])(
+    'keeps matching relevant tag %s',
+    (tag) => {
+      const repository = { ...baseRepository, ai_tags: [tag] };
+      expect(matchesCategory(repository, gameCategory, 'effective')).toBe(true);
+      expect(getAICategory(repository, [gameCategory])).toBe('游戏');
+    },
+  );
 
   it('does not assign a custom Godot category to Go tags', () => {
     const category = { ...gameCategory, isCustom: true };
@@ -620,28 +687,41 @@ describe('category keyword direction', () => {
   });
 
   it('preserves a locked manual game category', () => {
-    const repository = { ...baseRepository, ai_tags: ['Go'], custom_category: '游戏', category_locked: true };
+    const repository = {
+      ...baseRepository,
+      ai_tags: ['Go'],
+      custom_category: '游戏',
+      category_locked: true,
+    };
     expect(matchesCategory(repository, gameCategory, 'effective')).toBe(true);
   });
 });
 
 describe('Arabic keyword word-end guard', () => {
   const educationCategory: Category = {
-    id: 'education', name: 'التعليم', icon: '📚',
+    id: 'education',
+    name: 'التعليم',
+    icon: '📚',
     keywords: ['education', 'learning', ...categoryExtraKeywords('education', 'ar')],
   };
 
-  it.each(['legacy', 'effective'] as const)('does not classify installation instructions as Education in %s mode', (mode) => {
-    const repository = { ...baseRepository, ai_tags: ['تعليمات التثبيت'] };
-    expect(matchesCategory(repository, educationCategory, mode)).toBe(false);
-    expect(getAICategory(repository, [educationCategory])).toBe('');
-  });
+  it.each(['legacy', 'effective'] as const)(
+    'does not classify installation instructions as Education in %s mode',
+    (mode) => {
+      const repository = { ...baseRepository, ai_tags: ['تعليمات التثبيت'] };
+      expect(matchesCategory(repository, educationCategory, mode)).toBe(false);
+      expect(getAICategory(repository, [educationCategory])).toBe('');
+    },
+  );
 
-  it.each(['تعليم', 'التعليم', 'منصة تعليمية', 'محتوى تعليمي'])('keeps matching the Arabic tag %s', (tag) => {
-    const repository = { ...baseRepository, ai_tags: [tag] };
-    expect(matchesCategory(repository, educationCategory, 'effective')).toBe(true);
-    expect(getAICategory(repository, [educationCategory])).toBe('التعليم');
-  });
+  it.each(['تعليم', 'التعليم', 'منصة تعليمية', 'محتوى تعليمي'])(
+    'keeps matching the Arabic tag %s',
+    (tag) => {
+      const repository = { ...baseRepository, ai_tags: [tag] };
+      expect(matchesCategory(repository, educationCategory, 'effective')).toBe(true);
+      expect(getAICategory(repository, [educationCategory])).toBe('التعليم');
+    },
+  );
 
   it('containsCategoryKeyword unit cases', () => {
     expect(containsCategoryKeyword('e-learning-platform', 'learning')).toBe(true);
@@ -653,7 +733,11 @@ describe('Arabic keyword word-end guard', () => {
 
   it('keeps plain substring matching for user-configured Arabic keywords', () => {
     const customCategory: Category = {
-      id: 'custom-apps', name: 'My Apps', icon: '📦', isCustom: true, keywords: ['تطبيق'],
+      id: 'custom-apps',
+      name: 'My Apps',
+      icon: '📦',
+      isCustom: true,
+      keywords: ['تطبيق'],
     };
     const repository = { ...baseRepository, ai_tags: ['تطبيقات'] };
     expect(getAICategory(repository, [customCategory])).toBe('My Apps');
@@ -663,7 +747,7 @@ describe('Arabic keyword word-end guard', () => {
   it('keeps the Design plural and adjective forms matching', () => {
     const keywords = categoryExtraKeywords('design', 'ar');
     for (const tag of ['تصميمات واجهات المستخدم', 'أداة تصميمية', 'تصميم']) {
-      expect(keywords.some(keyword => containsCategoryKeyword(tag, keyword))).toBe(true);
+      expect(keywords.some((keyword) => containsCategoryKeyword(tag, keyword))).toBe(true);
     }
   });
 });
@@ -817,7 +901,7 @@ describe('countRepositoriesByCategory parity with matchesCategory', () => {
       if (category.id === 'all') continue;
       expected.set(
         category.id,
-        repositories.filter(repo => matchesCategory(repo, category, mode)).length
+        repositories.filter((repo) => matchesCategory(repo, category, mode)).length,
       );
     }
     return expected;
@@ -831,7 +915,7 @@ describe('countRepositoriesByCategory parity with matchesCategory', () => {
 
       expect(Array.from(actual.entries())).toEqual(Array.from(expected.entries()));
       expect(actual.get('all')).toBe(repositories.length);
-    }
+    },
   );
 
   it('respects Arabic word-end guards in countRepositoriesByCategory', () => {
@@ -841,7 +925,11 @@ describe('countRepositoriesByCategory parity with matchesCategory', () => {
       { ...baseRepository, id: 103, ai_tags: ['تعليم'] },
       { ...baseRepository, id: 104, ai_tags: ['تعليمَ'] },
     ];
-    const counts = countRepositoriesByCategory(arabicRepos, [allCategory, educationCategory], 'effective');
+    const counts = countRepositoriesByCategory(
+      arabicRepos,
+      [allCategory, educationCategory],
+      'effective',
+    );
     expect(counts.get('education')).toBe(2);
   });
 
@@ -865,7 +953,7 @@ describe('countRepositoriesByCategory parity with matchesCategory', () => {
       for (const category of categories) {
         expect(counts.get(category.id)).toBe(0);
       }
-    }
+    },
   );
 
   it('ignores blank keywords, trims padded keywords, and handles all-only categories in getAICategory/getDefaultCategory', () => {
@@ -896,7 +984,9 @@ describe('countRepositoriesByCategory parity with matchesCategory', () => {
       ai_tags: [],
     };
     expect(getDefaultCategory(fallbackRepo, [allCategory])).toBe('');
-    expect(getDefaultCategory(fallbackRepo, [allCategory, blankOnlyCategory, paddedCategory])).toBe('Padded');
+    expect(getDefaultCategory(fallbackRepo, [allCategory, blankOnlyCategory, paddedCategory])).toBe(
+      'Padded',
+    );
   });
 
   it('preserves Arabic word-end guard in getDefaultCategory and matchesCategory fallback text', () => {
@@ -942,7 +1032,8 @@ describe('countRepositoriesByCategory parity with matchesCategory', () => {
     const dupCategories = [allCategory, duplicateKeywordCategory];
     const actual = countRepositoriesByCategory(repositories, dupCategories, 'effective');
     expect(actual.get('dup-web')).toBe(
-      repositories.filter(repo => matchesCategory(repo, duplicateKeywordCategory, 'effective')).length
+      repositories.filter((repo) => matchesCategory(repo, duplicateKeywordCategory, 'effective'))
+        .length,
     );
   });
 

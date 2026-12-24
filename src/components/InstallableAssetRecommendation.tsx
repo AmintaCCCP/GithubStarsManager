@@ -1,4 +1,4 @@
-import { useT } from "../i18n/useT";
+import { useT } from '../i18n/useT';
 import React, { useMemo } from 'react';
 import { Download, Info, ShieldQuestionMark } from 'lucide-react';
 import type { Release } from '../types';
@@ -46,11 +46,7 @@ export const InstallableAssetRecommendation: React.FC<InstallableAssetRecommenda
 }) => {
   const t = useT('app');
 
-  const {
-    platform,
-    architecture,
-    architectureSettled,
-  } = useDeviceTarget();
+  const { platform, architecture, architectureSettled } = useDeviceTarget();
 
   // 架构拿不到时不传 architecture —— 跳过架构过滤，并列展示候选而不是猜一个。
   const detection = useMemo(
@@ -76,7 +72,7 @@ export const InstallableAssetRecommendation: React.FC<InstallableAssetRecommenda
   const [best, ...alternatives] = detection.matches;
   const bestLink = linksByAssetId.get(best.assetId);
   const bestDownloadState = bestLink
-    ? downloadStates[computeRpcDownloadKey(bestLink)] ?? 'idle'
+    ? (downloadStates[computeRpcDownloadKey(bestLink)] ?? 'idle')
     : 'idle';
   const PlatformIcon = getPlatformIcon(best.platform);
   // 平台未知时不要声称「适配当前设备」：此时候选是并列的全部平台，不是设备匹配结果。
@@ -118,7 +114,10 @@ export const InstallableAssetRecommendation: React.FC<InstallableAssetRecommenda
             : t('installableAssetRecommendation.installable-candidates')}
         </h3>
         <span className="text-label-sm text-tertiary tabular-nums">{deviceSummary}</span>
-        <Badge variant="secondary" className="h-5 rounded-xs border-0 px-1.5 text-caption font-medium">
+        <Badge
+          variant="secondary"
+          className="h-5 rounded-xs border-0 px-1.5 text-caption font-medium"
+        >
           {t(`installableAssetRecommendation.confidence-${best.confidence}`)}
         </Badge>
       </div>
@@ -127,7 +126,9 @@ export const InstallableAssetRecommendation: React.FC<InstallableAssetRecommenda
         <div className="flex min-w-0 items-center gap-2">
           <PlatformIcon className="size-4 shrink-0 text-secondary" aria-hidden="true" />
           <div className="min-w-0">
-            <p className="truncate text-label font-medium text-foreground" title={best.fileName}>{best.fileName}</p>
+            <p className="truncate text-label font-medium text-foreground" title={best.fileName}>
+              {best.fileName}
+            </p>
             <p className="truncate text-label-sm text-secondary tabular-nums">
               {describe(best)} · {formatFileSize(best.size)}
             </p>
@@ -154,11 +155,17 @@ export const InstallableAssetRecommendation: React.FC<InstallableAssetRecommenda
             {alternatives.map((match) => {
               const link = linksByAssetId.get(match.assetId);
               const downloadState = link
-                ? downloadStates[computeRpcDownloadKey(link)] ?? 'idle'
+                ? (downloadStates[computeRpcDownloadKey(link)] ?? 'idle')
                 : 'idle';
               return (
-                <li key={match.assetId} className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="min-w-0 truncate text-label-sm text-foreground" title={match.fileName}>
+                <li
+                  key={match.assetId}
+                  className="flex flex-wrap items-center justify-between gap-2"
+                >
+                  <span
+                    className="min-w-0 truncate text-label-sm text-foreground"
+                    title={match.fileName}
+                  >
                     {match.fileName}
                     <span className="ml-1.5 text-tertiary tabular-nums">
                       {describe(match)} · {formatFileSize(match.size)}
@@ -191,7 +198,9 @@ export const InstallableAssetRecommendation: React.FC<InstallableAssetRecommenda
         <p className="mt-1 flex items-start gap-1.5 text-label-sm text-tertiary tabular-nums">
           <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
           <span>
-            {t('installableAssetRecommendation.excluded-v1-asset-s-that-do-not-apply-to-this-de', { v1: detection.excluded.length })}
+            {t('installableAssetRecommendation.excluded-v1-asset-s-that-do-not-apply-to-this-de', {
+              v1: detection.excluded.length,
+            })}
           </span>
         </p>
       )}

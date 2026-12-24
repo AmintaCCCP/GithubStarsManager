@@ -18,13 +18,12 @@ const sameStringArray = (left: readonly string[], right: readonly string[]): boo
 const sameReleaseTimelineRepository = (
   left: ReleaseTimelineRepository,
   right: ReleaseTimelineRepository,
-): boolean => (
-  left.id === right.id
-  && left.full_name === right.full_name
-  && left.description === right.description
-  && left.language === right.language
-  && sameStringArray(left.topics, right.topics)
-);
+): boolean =>
+  left.id === right.id &&
+  left.full_name === right.full_name &&
+  left.description === right.description &&
+  left.language === right.language &&
+  sameStringArray(left.topics, right.topics);
 
 let cachedRepositoriesInput: Repository[] | null = null;
 let cachedReleaseSubscriptionsInput: Set<number> | null = null;
@@ -39,8 +38,8 @@ export const selectSubscribedReleaseRepositories = (
 ): ReleaseTimelineRepository[] => {
   const { repositories, releaseSubscriptions } = state;
   if (
-    repositories === cachedRepositoriesInput
-    && releaseSubscriptions === cachedReleaseSubscriptionsInput
+    repositories === cachedRepositoriesInput &&
+    releaseSubscriptions === cachedReleaseSubscriptionsInput
   ) {
     return cachedSubscribedRepositories;
   }
@@ -57,8 +56,11 @@ export const selectSubscribedReleaseRepositories = (
     });
   }
 
-  const unchanged = next.length === cachedSubscribedRepositories.length
-    && next.every((item, index) => sameReleaseTimelineRepository(item, cachedSubscribedRepositories[index]));
+  const unchanged =
+    next.length === cachedSubscribedRepositories.length &&
+    next.every((item, index) =>
+      sameReleaseTimelineRepository(item, cachedSubscribedRepositories[index]),
+    );
 
   cachedRepositoriesInput = repositories;
   cachedReleaseSubscriptionsInput = releaseSubscriptions;

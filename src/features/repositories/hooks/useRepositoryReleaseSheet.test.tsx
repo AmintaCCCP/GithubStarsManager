@@ -19,7 +19,13 @@ const mocks = vi.hoisted(() => ({
     githubToken: 'token' as string | null,
     rpcDownloadConfig: { enabled: false, host: '', port: 6800, secret: '' },
     backendApiSecret: null as string | null,
-    aiConfigs: [] as Array<{ id: string; name: string; baseUrl: string; apiKey: string; model: string }>,
+    aiConfigs: [] as Array<{
+      id: string;
+      name: string;
+      baseUrl: string;
+      apiKey: string;
+      model: string;
+    }>,
     activeAIConfig: null as string | null,
     routeMode: 'auto' as RouteMode,
   },
@@ -95,12 +101,20 @@ describe('useRepositoryReleaseSheet', () => {
       await result.current.loadReleases();
     });
 
-    expect(mocks.backend.getRepositoryReleases).toHaveBeenCalledWith('owner', 'repo', 1, 100, expect.any(AbortSignal));
+    expect(mocks.backend.getRepositoryReleases).toHaveBeenCalledWith(
+      'owner',
+      'repo',
+      1,
+      100,
+      expect.any(AbortSignal),
+    );
     expect(mocks.githubGetRepositoryReleasesPage).not.toHaveBeenCalled();
-    expect(result.current.releases).toEqual([expect.objectContaining({
-      id: rawRelease.id,
-      repository: { id: repository.id, name: repository.name, full_name: repository.full_name },
-    })]);
+    expect(result.current.releases).toEqual([
+      expect.objectContaining({
+        id: rawRelease.id,
+        repository: { id: repository.id, name: repository.name, full_name: repository.full_name },
+      }),
+    ]);
   });
 
   it('filters backend draft releases with null publication times before mapping', async () => {
@@ -131,7 +145,13 @@ describe('useRepositoryReleaseSheet', () => {
       await result.current.loadReleases();
     });
 
-    expect(mocks.githubGetRepositoryReleasesPage).toHaveBeenCalledWith('owner', 'repo', 1, 100, expect.any(AbortSignal));
+    expect(mocks.githubGetRepositoryReleasesPage).toHaveBeenCalledWith(
+      'owner',
+      'repo',
+      1,
+      100,
+      expect.any(AbortSignal),
+    );
     expect(result.current.error).toBeNull();
     expect(result.current.releases[0]?.repository.id).toBe(repository.id);
   });
@@ -145,7 +165,9 @@ describe('useRepositoryReleaseSheet', () => {
     const createObjectUrl = vi.fn(() => 'blob:release-asset');
     Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectUrl });
     Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: vi.fn() });
-    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
     const { result } = renderHook(() => useRepositoryReleaseSheet(repository));
 
     await act(async () => {
@@ -160,12 +182,15 @@ describe('useRepositoryReleaseSheet', () => {
       });
     });
 
-    expect(fetchMock).toHaveBeenCalledWith('https://api.github.com/repos/owner/repo/releases/assets/1', {
-      headers: {
-        Accept: 'application/octet-stream',
-        Authorization: 'Bearer token',
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.github.com/repos/owner/repo/releases/assets/1',
+      {
+        headers: {
+          Accept: 'application/octet-stream',
+          Authorization: 'Bearer token',
+        },
       },
-    });
+    );
     expect(createObjectUrl).toHaveBeenCalledWith(blob);
     expect(clickSpy).toHaveBeenCalledOnce();
   });
@@ -175,9 +200,14 @@ describe('useRepositoryReleaseSheet', () => {
     mocks.backend.isAvailable = true;
     const blob = new Blob(['backend release asset']);
     mocks.backend.downloadGitHubResource.mockResolvedValue(blob);
-    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: vi.fn(() => 'blob:backend-release') });
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      value: vi.fn(() => 'blob:backend-release'),
+    });
     Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: vi.fn() });
-    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
     const { result } = renderHook(() => useRepositoryReleaseSheet(repository));
 
     await act(async () => {
@@ -192,7 +222,9 @@ describe('useRepositoryReleaseSheet', () => {
       });
     });
 
-    expect(mocks.backend.downloadGitHubResource).toHaveBeenCalledWith('/repos/owner/repo/releases/assets/2');
+    expect(mocks.backend.downloadGitHubResource).toHaveBeenCalledWith(
+      '/repos/owner/repo/releases/assets/2',
+    );
     expect(clickSpy).toHaveBeenCalledOnce();
   });
 
@@ -210,7 +242,13 @@ describe('useRepositoryReleaseSheet', () => {
     });
 
     expect(mocks.backend.getRepositoryReleases).not.toHaveBeenCalled();
-    expect(mocks.githubGetRepositoryReleasesPage).toHaveBeenCalledWith('owner', 'repo', 1, 100, expect.any(AbortSignal));
+    expect(mocks.githubGetRepositoryReleasesPage).toHaveBeenCalledWith(
+      'owner',
+      'repo',
+      1,
+      100,
+      expect.any(AbortSignal),
+    );
     expect(result.current.error).toBeNull();
   });
 
@@ -234,28 +272,42 @@ describe('useRepositoryReleaseSheet', () => {
     });
 
     expect(mocks.backend.downloadGitHubResource).not.toHaveBeenCalled();
-    expect(openSpy).toHaveBeenCalledWith('https://github.com/owner/repo/releases/download/v1/browser-fallback.zip', '_blank', 'noopener,noreferrer');
+    expect(openSpy).toHaveBeenCalledWith(
+      'https://github.com/owner/repo/releases/download/v1/browser-fallback.zip',
+      '_blank',
+      'noopener,noreferrer',
+    );
     openSpy.mockRestore();
   });
 
   it('keeps an in-flight AI summary alive when artifact states update (cancel effect keyed on stable fn)', async () => {
     mocks.store.rpcDownloadConfig = { enabled: true, host: '', port: 6800, secret: '' };
-    mocks.store.aiConfigs = [{ id: 'ai-config', name: 'Test AI', baseUrl: 'https://example.com/v1', apiKey: 'k', model: 'm' }];
+    mocks.store.aiConfigs = [
+      {
+        id: 'ai-config',
+        name: 'Test AI',
+        baseUrl: 'https://example.com/v1',
+        apiKey: 'k',
+        model: 'm',
+      },
+    ];
     mocks.store.activeAIConfig = 'ai-config';
     // abort 感知 mock：真实 fetch 在 signal 中止时会以 AbortError 拒绝
     let resolveSummary!: (value: string) => void;
-    mocks.analyzeReleaseSummary.mockImplementation((_b: string, _m: unknown, signal: AbortSignal) =>
-      new Promise<string>((resolve, reject) => {
-        resolveSummary = (value: string) => {
-          if (signal.aborted) {
-            const abortError = new Error('Aborted');
-            abortError.name = 'AbortError';
-            reject(abortError);
-          } else {
-            resolve(value);
-          }
-        };
-      }));
+    mocks.analyzeReleaseSummary.mockImplementation(
+      (_b: string, _m: unknown, signal: AbortSignal) =>
+        new Promise<string>((resolve, reject) => {
+          resolveSummary = (value: string) => {
+            if (signal.aborted) {
+              const abortError = new Error('Aborted');
+              abortError.name = 'AbortError';
+              reject(abortError);
+            } else {
+              resolve(value);
+            }
+          };
+        }),
+    );
     mocks.sendToRpcDownload.mockResolvedValue({ success: true });
     const { result } = renderHook(() => useRepositoryReleaseSheet(repository));
 
@@ -287,7 +339,9 @@ describe('useRepositoryReleaseSheet', () => {
       });
     });
     resolveSummary('# Summary');
-    await act(async () => { await pending; });
+    await act(async () => {
+      await pending;
+    });
 
     expect(result.current.summaries[sheetRelease.id]).toMatchObject({
       status: 'done',

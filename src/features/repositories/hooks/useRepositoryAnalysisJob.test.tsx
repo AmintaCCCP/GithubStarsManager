@@ -71,13 +71,15 @@ const repository = (id: number, overrides: Partial<Repository> = {}): Repository
 
 const createStoreState = () => ({
   githubToken: 'github-token',
-  aiConfigs: [{
-    id: 'ai-config',
-    baseUrl: 'https://ai.example.com/v1',
-    apiKey: 'ai-key',
-    model: 'test-model',
-    concurrency: 1,
-  }],
+  aiConfigs: [
+    {
+      id: 'ai-config',
+      baseUrl: 'https://ai.example.com/v1',
+      apiKey: 'ai-key',
+      model: 'test-model',
+      concurrency: 1,
+    },
+  ],
   activeAIConfig: 'ai-config',
   language: 'zh' as const,
   updateRepository: vi.fn(),
@@ -99,9 +101,8 @@ describe('useRepositoryAnalysisJob', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     storeState = createStoreState();
-    mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) => (
-      selector ? selector(storeState) : storeState
-    )) as typeof useAppStore);
+    mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) =>
+      selector ? selector(storeState) : storeState) as typeof useAppStore);
     mocks.confirm.mockResolvedValue(true);
     mocks.forceSyncToBackend.mockResolvedValue(undefined);
   });
@@ -122,15 +123,35 @@ describe('useRepositoryAnalysisJob', () => {
 
     const invalidConfigs = [
       {
-        config: { id: 'ai-config', baseUrl: 'https://ai.example.com/v1', apiKey: '', model: 'test-model', concurrency: 1, apiKeyStatus: 'empty' as const },
+        config: {
+          id: 'ai-config',
+          baseUrl: 'https://ai.example.com/v1',
+          apiKey: '',
+          model: 'test-model',
+          concurrency: 1,
+          apiKeyStatus: 'empty' as const,
+        },
         expectedMessage: 'AI服务的API密钥无法解密或为空，请在设置中重新输入并保存该配置。',
       },
       {
-        config: { id: 'ai-config', baseUrl: 'https://ai.example.com/v1', apiKey: '', model: 'test-model', concurrency: 1, apiKeyStatus: 'decrypt_failed' as const },
+        config: {
+          id: 'ai-config',
+          baseUrl: 'https://ai.example.com/v1',
+          apiKey: '',
+          model: 'test-model',
+          concurrency: 1,
+          apiKeyStatus: 'decrypt_failed' as const,
+        },
         expectedMessage: 'AI服务的API密钥无法解密或为空，请在设置中重新输入并保存该配置。',
       },
       {
-        config: { id: 'ai-config', baseUrl: '', apiKey: 'ai-key', model: 'test-model', concurrency: 1 },
+        config: {
+          id: 'ai-config',
+          baseUrl: '',
+          apiKey: 'ai-key',
+          model: 'test-model',
+          concurrency: 1,
+        },
         expectedMessage: 'AI服务配置不完整，请检查API端点、密钥和模型名称。',
       },
     ];
@@ -164,7 +185,13 @@ describe('useRepositoryAnalysisJob', () => {
       const onProgress = args[5] as (current: number, total: number, concurrency: number) => void;
       const onResult = args[6] as (result: Record<string, unknown>) => void;
       onProgress(1, 1, 1);
-      onResult({ success: true, repo: target, summary: 'AI summary', tags: ['ai'], platforms: ['web'] });
+      onResult({
+        success: true,
+        repo: target,
+        summary: 'AI summary',
+        tags: ['ai'],
+        platforms: ['web'],
+      });
     });
     const { result } = renderJob();
 
@@ -172,20 +199,26 @@ describe('useRepositoryAnalysisJob', () => {
       await result.current.run(runOptions([target]));
     });
 
-    expect(storeState.updateRepository).toHaveBeenCalledWith(expect.objectContaining({
-      id: target.id,
-      ai_summary: 'AI summary',
-      ai_tags: ['ai'],
-      custom_description: 'Keep me',
-      analysis_failed: false,
-    }));
+    expect(storeState.updateRepository).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: target.id,
+        ai_summary: 'AI summary',
+        ai_tags: ['ai'],
+        custom_description: 'Keep me',
+        analysis_failed: false,
+      }),
+    );
     expect(mocks.forceSyncToBackend).toHaveBeenCalledTimes(1);
     expect(mocks.confirm).toHaveBeenCalledWith(
       expect.any(String),
       expect.stringContaining('前台运行'),
       { type: 'warning' },
     );
-    expect(result.current).toMatchObject({ isRunning: false, isPaused: false, progress: { current: 0, total: 0 } });
+    expect(result.current).toMatchObject({
+      isRunning: false,
+      isPaused: false,
+      progress: { current: 0, total: 0 },
+    });
   });
 
   it('skips forceSyncToBackend when syncOnComplete is false and no repositories completed', async () => {
@@ -215,16 +248,26 @@ describe('useRepositoryAnalysisJob', () => {
     });
 
     expect(storeState.updateRepository).toHaveBeenCalledTimes(2);
-    expect(storeState.updateRepository).toHaveBeenCalledWith(expect.objectContaining({ id: failed.id, analysis_failed: true, analysis_error: 'model unavailable', custom_tags: ['user-tag'] }));
+    expect(storeState.updateRepository).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: failed.id,
+        analysis_failed: true,
+        analysis_error: 'model unavailable',
+        custom_tags: ['user-tag'],
+      }),
+    );
     expect(mocks.forceSyncToBackend).toHaveBeenCalledTimes(1);
   });
 
   it('pauses and resumes the active optimizer without starting a second job', async () => {
     const target = repository(1);
     let finishPipeline: (() => void) | undefined;
-    mocks.analyzeRepositoriesPipelined.mockImplementation(() => new Promise<void>((resolve) => {
-      finishPipeline = resolve;
-    }));
+    mocks.analyzeRepositoriesPipelined.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finishPipeline = resolve;
+        }),
+    );
     const { result } = renderJob();
     let runningJob!: Promise<boolean>;
 
@@ -253,7 +296,13 @@ describe('useRepositoryAnalysisJob', () => {
     let finishPipeline: (() => void) | undefined;
     mocks.analyzeRepositoriesPipelined.mockImplementation((...args: unknown[]) => {
       const onResult = args[6] as (result: Record<string, unknown>) => void;
-      onResult({ success: true, repo: target, summary: 'Completed before stop', tags: [], platforms: [] });
+      onResult({
+        success: true,
+        repo: target,
+        summary: 'Completed before stop',
+        tags: [],
+        platforms: [],
+      });
       return new Promise<void>((resolve) => {
         finishPipeline = resolve;
       });
@@ -274,7 +323,13 @@ describe('useRepositoryAnalysisJob', () => {
 
     expect(mocks.abort).toHaveBeenCalledTimes(1);
     expect(mocks.forceSyncToBackend).toHaveBeenCalledTimes(1);
-    expect(storeState.updateRepository).toHaveBeenCalledWith(expect.objectContaining({ id: target.id, ai_summary: 'Completed before stop', custom_description: 'User value' }));
+    expect(storeState.updateRepository).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: target.id,
+        ai_summary: 'Completed before stop',
+        custom_description: 'User value',
+      }),
+    );
     expect(result.current).toMatchObject({ isRunning: false, isPaused: false });
   });
 
@@ -299,7 +354,13 @@ describe('useRepositoryAnalysisJob', () => {
       let finishPipeline: (() => void) | undefined;
       mocks.analyzeRepositoriesPipelined.mockImplementation((...args: unknown[]) => {
         const onResult = args[6] as (result: Record<string, unknown>) => void;
-        onResult({ success: true, repo: target, summary: 'Done before pause', tags: [], platforms: [] });
+        onResult({
+          success: true,
+          repo: target,
+          summary: 'Done before pause',
+          tags: [],
+          platforms: [],
+        });
         return new Promise<void>((resolve) => {
           finishPipeline = resolve;
         });
@@ -345,9 +406,12 @@ describe('useRepositoryAnalysisJob', () => {
   it('does not abort or change task state when stop confirmation is cancelled', async () => {
     const target = repository(1);
     let finishPipeline: (() => void) | undefined;
-    mocks.analyzeRepositoriesPipelined.mockImplementation(() => new Promise<void>((resolve) => {
-      finishPipeline = resolve;
-    }));
+    mocks.analyzeRepositoriesPipelined.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finishPipeline = resolve;
+        }),
+    );
     const { result } = renderJob();
     let runningJob!: Promise<boolean>;
 
@@ -378,29 +442,40 @@ describe('useRepositoryAnalysisJob', () => {
     });
 
     expect(mocks.toast).toHaveBeenCalledWith('AI分析失败，请检查AI配置和网络连接。', 'error');
-    expect(result.current).toMatchObject({ isRunning: false, isPaused: false, progress: { current: 0, total: 0 } });
+    expect(result.current).toMatchObject({
+      isRunning: false,
+      isPaused: false,
+      progress: { current: 0, total: 0 },
+    });
   });
 
   it('re-enables result writes after StrictMode rehearses the lifecycle cleanup', async () => {
     const target = repository(1);
     mocks.analyzeRepositoriesPipelined.mockImplementation(async (...args: unknown[]) => {
       const onResult = args[6] as (result: Record<string, unknown>) => void;
-      onResult({ success: true, repo: target, summary: 'StrictMode result', tags: [], platforms: [] });
+      onResult({
+        success: true,
+        repo: target,
+        summary: 'StrictMode result',
+        tags: [],
+        platforms: [],
+      });
     });
 
-    const { result } = renderHook(
-      () => useRepositoryAnalysisJob({ allCategories: [] }),
-      { wrapper: ({ children }: { children: ReactNode }) => <StrictMode>{children}</StrictMode> },
-    );
+    const { result } = renderHook(() => useRepositoryAnalysisJob({ allCategories: [] }), {
+      wrapper: ({ children }: { children: ReactNode }) => <StrictMode>{children}</StrictMode>,
+    });
 
     await act(async () => {
       await result.current.run(runOptions([target]));
     });
 
-    expect(storeState.updateRepository).toHaveBeenCalledWith(expect.objectContaining({
-      id: target.id,
-      ai_summary: 'StrictMode result',
-    }));
+    expect(storeState.updateRepository).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: target.id,
+        ai_summary: 'StrictMode result',
+      }),
+    );
   });
 
   it('keeps an active job running across hook unmount and aborts cleanly on account-switch/logout reset', async () => {
@@ -420,17 +495,31 @@ describe('useRepositoryAnalysisJob', () => {
 
     // Switching away / unmounting the view hook must NOT abort the app-scoped job
     expect(mocks.abort).not.toHaveBeenCalled();
-    onResult?.({ success: true, repo: target, summary: 'background result', tags: [], platforms: [] });
-    expect(storeState.updateRepository).toHaveBeenCalledWith(expect.objectContaining({
-      id: target.id,
-      ai_summary: 'background result',
-    }));
+    onResult?.({
+      success: true,
+      repo: target,
+      summary: 'background result',
+      tags: [],
+      platforms: [],
+    });
+    expect(storeState.updateRepository).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: target.id,
+        ai_summary: 'background result',
+      }),
+    );
 
     // Logout or account switch aborts the active app-scoped job and blocks further writes
     storeState.updateRepository.mockClear();
     aiAnalysisJobController.abortAllJobs();
     expect(mocks.abort).toHaveBeenCalledTimes(1);
-    onResult?.({ success: true, repo: target, summary: 'post-abort result', tags: [], platforms: [] });
+    onResult?.({
+      success: true,
+      repo: target,
+      summary: 'post-abort result',
+      tags: [],
+      platforms: [],
+    });
     expect(storeState.updateRepository).not.toHaveBeenCalled();
   });
 });

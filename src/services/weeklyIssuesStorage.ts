@@ -55,9 +55,12 @@ const DEFAULT_META: WeeklySyncMeta = {
 
 const normalizeMeta = (meta: WeeklySyncMeta | null | undefined): WeeklySyncMeta => ({
   lastSyncedAt: meta?.lastSyncedAt ?? null,
-  deepNextPage: typeof meta?.deepNextPage === 'number' && Number.isFinite(meta.deepNextPage) && meta.deepNextPage >= 1
-    ? Math.floor(meta.deepNextPage)
-    : 1,
+  deepNextPage:
+    typeof meta?.deepNextPage === 'number' &&
+    Number.isFinite(meta.deepNextPage) &&
+    meta.deepNextPage >= 1
+      ? Math.floor(meta.deepNextPage)
+      : 1,
   historyComplete: meta?.historyComplete === true,
 });
 

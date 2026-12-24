@@ -60,11 +60,12 @@ describe('CategoryPanel modal editing & unified mutations', () => {
     });
   });
 
-  const renderPanel = () => render(
-    <DialogProvider>
-      <CategoryPanel t={t} />
-    </DialogProvider>,
-  );
+  const renderPanel = () =>
+    render(
+      <DialogProvider>
+        <CategoryPanel t={t} />
+      </DialogProvider>,
+    );
 
   it('opens CategoryEditModal on Add Category and Edit without exposing raw lucide: token inputs', () => {
     renderPanel();

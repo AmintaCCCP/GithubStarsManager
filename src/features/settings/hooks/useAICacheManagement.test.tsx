@@ -76,9 +76,9 @@ describe('useAICacheManagement', () => {
       },
       setAICacheSettings: mocks.setAICacheSettings,
     };
-    vi.mocked(useAppStore).mockImplementation(((selector?: (state: typeof storeState) => unknown) => (
-      selector ? selector(storeState) : storeState
-    )) as typeof useAppStore);
+    vi.mocked(useAppStore).mockImplementation(((
+      selector?: (state: typeof storeState) => unknown,
+    ) => (selector ? selector(storeState) : storeState)) as typeof useAppStore);
     mocks.releaseCount.mockResolvedValue(4);
     mocks.discoveryCount.mockResolvedValue(7);
     mocks.releasePurgeExpired.mockResolvedValue(1);
@@ -155,7 +155,9 @@ describe('useAICacheManagement', () => {
     await act(async () => {
       await result.current.setDiscoveryAnalysisPolicy({ retentionDays: 90 });
     });
-    expect(mocks.setAICacheSettings).toHaveBeenCalledWith({ discoveryAnalysis: { retentionDays: 90 } });
+    expect(mocks.setAICacheSettings).toHaveBeenCalledWith({
+      discoveryAnalysis: { retentionDays: 90 },
+    });
     expect(mocks.discoveryPurgeExpired).toHaveBeenCalledWith(90);
     await waitFor(() => {
       expect(result.current.discoveryAnalysisCount).toBe(5);
@@ -164,9 +166,12 @@ describe('useAICacheManagement', () => {
 
   it('tracks clearing state and refreshes count for both caches, resetting flags on failure', async () => {
     let resolveReleaseClear!: () => void;
-    mocks.releaseClearAll.mockImplementationOnce(() => new Promise<void>((resolve) => {
-      resolveReleaseClear = resolve;
-    }));
+    mocks.releaseClearAll.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveReleaseClear = resolve;
+        }),
+    );
 
     const { result } = renderHook(() => useAICacheManagement());
     await waitFor(() => {
@@ -188,9 +193,11 @@ describe('useAICacheManagement', () => {
     expect(result.current.releaseSummaryCount).toBe(0);
 
     mocks.discoveryClearAll.mockRejectedValueOnce(new Error('disk error'));
-    await expect(act(async () => {
-      await result.current.clearDiscoveryAnalysisCache();
-    })).rejects.toThrow('disk error');
+    await expect(
+      act(async () => {
+        await result.current.clearDiscoveryAnalysisCache();
+      }),
+    ).rejects.toThrow('disk error');
     expect(result.current.isClearingDiscoveryAnalysis).toBe(false);
   });
 });

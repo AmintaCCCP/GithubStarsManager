@@ -1,4 +1,3 @@
-
 import type { GitHubUser } from '../../types';
 import { scopedKey } from '../../services/profileStorage';
 
@@ -20,7 +19,8 @@ export const readAuthMirror = (): AuthMirror | null => {
     return {
       user: parsed.user ?? null,
       githubToken: typeof parsed.githubToken === 'string' ? parsed.githubToken : null,
-      backendApiSecret: typeof parsed.backendApiSecret === 'string' ? parsed.backendApiSecret : null,
+      backendApiSecret:
+        typeof parsed.backendApiSecret === 'string' ? parsed.backendApiSecret : null,
     };
   } catch {
     return null;

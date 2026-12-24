@@ -17,12 +17,12 @@ export interface WebScrapeSupport {
  */
 export const useWebScrapeSupport = (): WebScrapeSupport => {
   const supported = useSyncExternalStore(
-    listener => backend.subscribeAvailability(listener),
+    (listener) => backend.subscribeAvailability(listener),
     () => supportsWebScraping(),
     () => false,
   );
   const settled = useSyncExternalStore(
-    listener => backend.subscribeAvailability(listener),
+    (listener) => backend.subscribeAvailability(listener),
     () => isScrapeSupportSettled(),
     () => false,
   );

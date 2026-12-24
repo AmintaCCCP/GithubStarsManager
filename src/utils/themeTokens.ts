@@ -47,8 +47,14 @@ export interface ThemeColorPreset {
 
 /** 可选的强调色（与主题预设的色相拉开，深浅两种模式都能看清）。 */
 export const ACCENT_PRESETS = [
-  '#2563eb', '#7c3aed', '#db2777', '#dc2626',
-  '#ea580c', '#ca8a04', '#16a34a', '#0891b2',
+  '#2563eb',
+  '#7c3aed',
+  '#db2777',
+  '#dc2626',
+  '#ea580c',
+  '#ca8a04',
+  '#16a34a',
+  '#0891b2',
 ] as const;
 
 export const ACCENT_PRESET_NAME_KEYS: Record<(typeof ACCENT_PRESETS)[number], string> = {
@@ -108,15 +114,39 @@ export const BORDER_PRESETS: readonly ThemeColorPreset[] = [
 
 export const FONT_SCALE_OPTIONS = [0.9, 1, 1.1, 1.25] as const;
 
-export const FONT_FAMILY_OPTIONS: readonly ThemeFontFamily[] = ['default', 'system', 'serif', 'mono'] as const;
+export const FONT_FAMILY_OPTIONS: readonly ThemeFontFamily[] = [
+  'default',
+  'system',
+  'serif',
+  'mono',
+] as const;
 
-export const RADIUS_OPTIONS: readonly ThemeRadius[] = ['default', 'none', 'small', 'medium', 'large'] as const;
+export const RADIUS_OPTIONS: readonly ThemeRadius[] = [
+  'default',
+  'none',
+  'small',
+  'medium',
+  'large',
+] as const;
 
-export const DENSITY_OPTIONS: readonly ThemeDensity[] = ['default', 'compact', 'comfortable'] as const;
+export const DENSITY_OPTIONS: readonly ThemeDensity[] = [
+  'default',
+  'compact',
+  'comfortable',
+] as const;
 
-export const BORDER_CONTRAST_OPTIONS: readonly ThemeBorderContrast[] = ['default', 'subtle', 'strong'] as const;
+export const BORDER_CONTRAST_OPTIONS: readonly ThemeBorderContrast[] = [
+  'default',
+  'subtle',
+  'strong',
+] as const;
 
-export const SHADOW_STRENGTH_OPTIONS: readonly ThemeShadowStrength[] = ['default', 'none', 'subtle', 'strong'] as const;
+export const SHADOW_STRENGTH_OPTIONS: readonly ThemeShadowStrength[] = [
+  'default',
+  'none',
+  'subtle',
+  'strong',
+] as const;
 
 /** 与 Tailwind 的 `--radius` 派生链一致：只覆盖根变量，--ui-radius-* 会跟着变。 */
 const RADIUS_VALUES: Record<Exclude<ThemeRadius, 'default'>, string> = {
@@ -127,7 +157,8 @@ const RADIUS_VALUES: Record<Exclude<ThemeRadius, 'default'>, string> = {
 };
 
 const FONT_FAMILY_VALUES: Record<Exclude<ThemeFontFamily, 'default'>, string> = {
-  system: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, "Helvetica Neue", Arial, sans-serif',
+  system:
+    'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, "Helvetica Neue", Arial, sans-serif',
   serif: 'ui-serif, "New York", "Source Serif 4", "Iowan Old Style", Charter, Georgia, serif',
   mono: '"JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace',
 };
@@ -190,13 +221,18 @@ const SHADOW_VALUES_LIGHT: Record<
   },
   subtle: {
     elev1: '0 0 0 1px var(--border-default), 0 1px 2px rgb(0 0 0 / 0.025)',
-    elev2: '0 0 0 1px var(--border-default), 0 2px 6px -2px rgb(0 0 0 / 0.045), 0 10px 22px -8px rgb(0 0 0 / 0.07)',
-    elev3: '0 0 0 1px var(--border-default), 0 4px 12px -4px rgb(0 0 0 / 0.06), 0 20px 40px -10px rgb(0 0 0 / 0.11)',
+    elev2:
+      '0 0 0 1px var(--border-default), 0 2px 6px -2px rgb(0 0 0 / 0.045), 0 10px 22px -8px rgb(0 0 0 / 0.07)',
+    elev3:
+      '0 0 0 1px var(--border-default), 0 4px 12px -4px rgb(0 0 0 / 0.06), 0 20px 40px -10px rgb(0 0 0 / 0.11)',
   },
   strong: {
-    elev1: '0 0 0 1px var(--border-default), 0 2px 4px rgb(0 0 0 / 0.08), 0 4px 12px -2px rgb(0 0 0 / 0.12)',
-    elev2: '0 0 0 1px var(--border-default), 0 2px 4px rgb(0 0 0 / 0.06), 0 8px 16px -4px rgb(0 0 0 / 0.14), 0 22px 44px -8px rgb(0 0 0 / 0.24)',
-    elev3: '0 0 0 1px var(--border-default), 0 4px 8px rgb(0 0 0 / 0.08), 0 16px 32px -6px rgb(0 0 0 / 0.2), 0 40px 80px -12px rgb(0 0 0 / 0.34)',
+    elev1:
+      '0 0 0 1px var(--border-default), 0 2px 4px rgb(0 0 0 / 0.08), 0 4px 12px -2px rgb(0 0 0 / 0.12)',
+    elev2:
+      '0 0 0 1px var(--border-default), 0 2px 4px rgb(0 0 0 / 0.06), 0 8px 16px -4px rgb(0 0 0 / 0.14), 0 22px 44px -8px rgb(0 0 0 / 0.24)',
+    elev3:
+      '0 0 0 1px var(--border-default), 0 4px 8px rgb(0 0 0 / 0.08), 0 16px 32px -6px rgb(0 0 0 / 0.2), 0 40px 80px -12px rgb(0 0 0 / 0.34)',
   },
 };
 
@@ -207,39 +243,42 @@ const SHADOW_VALUES_DARK: Record<
   none: SHADOW_VALUES_LIGHT.none,
   subtle: {
     elev1: '0 0 0 1px var(--border-default), 0 1px 2px rgb(0 0 0 / 0.14)',
-    elev2: '0 0 0 1px var(--border-alpha-strong), 0 2px 6px rgb(0 0 0 / 0.16), 0 8px 20px -6px rgb(0 0 0 / 0.24)',
-    elev3: '0 0 0 1px var(--border-alpha-strong), 0 4px 12px rgb(0 0 0 / 0.2), 0 20px 44px -10px rgb(0 0 0 / 0.34)',
+    elev2:
+      '0 0 0 1px var(--border-alpha-strong), 0 2px 6px rgb(0 0 0 / 0.16), 0 8px 20px -6px rgb(0 0 0 / 0.24)',
+    elev3:
+      '0 0 0 1px var(--border-alpha-strong), 0 4px 12px rgb(0 0 0 / 0.2), 0 20px 44px -10px rgb(0 0 0 / 0.34)',
   },
   strong: {
     elev1: '0 0 0 1px var(--border-default), 0 2px 6px rgb(0 0 0 / 0.45)',
-    elev2: '0 0 0 1px var(--border-alpha-strong), inset 0 1px 0 color-mix(in srgb, hsl(var(--foreground)) 7%, transparent), 0 4px 12px rgb(0 0 0 / 0.45), 0 18px 42px -6px rgb(0 0 0 / 0.72)',
-    elev3: '0 0 0 1px var(--border-alpha-strong), inset 0 1px 0 color-mix(in srgb, hsl(var(--foreground)) 8%, transparent), 0 8px 20px rgb(0 0 0 / 0.52), 0 36px 84px -12px rgb(0 0 0 / 0.85)',
+    elev2:
+      '0 0 0 1px var(--border-alpha-strong), inset 0 1px 0 color-mix(in srgb, hsl(var(--foreground)) 7%, transparent), 0 4px 12px rgb(0 0 0 / 0.45), 0 18px 42px -6px rgb(0 0 0 / 0.72)',
+    elev3:
+      '0 0 0 1px var(--border-alpha-strong), inset 0 1px 0 color-mix(in srgb, hsl(var(--foreground)) 8%, transparent), 0 8px 20px rgb(0 0 0 / 0.52), 0 36px 84px -12px rgb(0 0 0 / 0.85)',
   },
 };
 
 const HEX_RE = /^#([0-9a-f]{6})$/i;
 const HSL_TRIPLET_RE = /^(-?\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)%\s+(\d+(?:\.\d+)?)%$/;
 
-const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
+const clamp = (value: number, min: number, max: number): number =>
+  Math.min(max, Math.max(min, value));
 
-const normalizeHexColor = (value: unknown): string | null => (
-  typeof value === 'string' && HEX_RE.test(value.trim())
-    ? value.trim().toLowerCase()
-    : null
-);
+const normalizeHexColor = (value: unknown): string | null =>
+  typeof value === 'string' && HEX_RE.test(value.trim()) ? value.trim().toLowerCase() : null;
 
-const normalizeEnum = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T => (
-  allowed.includes(value as T) ? (value as T) : fallback
-);
+const normalizeEnum = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
+  allowed.includes(value as T) ? (value as T) : fallback;
 
 /** 把偏好收敛到合法范围；任何脏值（旧快照、手改的 localStorage）都回落到默认。 */
 export const normalizeThemeTokens = (value: unknown): ThemeTokens => {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return { ...DEFAULT_THEME_TOKENS };
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    return { ...DEFAULT_THEME_TOKENS };
   const record = value as Record<string, unknown>;
 
-  const rawScale = typeof record.fontScale === 'number' && Number.isFinite(record.fontScale)
-    ? record.fontScale
-    : DEFAULT_THEME_TOKENS.fontScale;
+  const rawScale =
+    typeof record.fontScale === 'number' && Number.isFinite(record.fontScale)
+      ? record.fontScale
+      : DEFAULT_THEME_TOKENS.fontScale;
 
   return {
     accentColor: normalizeHexColor(record.accentColor),
@@ -247,13 +286,25 @@ export const normalizeThemeTokens = (value: unknown): ThemeTokens => {
     surfaceColor: normalizeHexColor(record.surfaceColor),
     textColor: normalizeHexColor(record.textColor),
     borderColor: normalizeHexColor(record.borderColor),
-    fontFamily: normalizeEnum(record.fontFamily, FONT_FAMILY_OPTIONS, DEFAULT_THEME_TOKENS.fontFamily),
+    fontFamily: normalizeEnum(
+      record.fontFamily,
+      FONT_FAMILY_OPTIONS,
+      DEFAULT_THEME_TOKENS.fontFamily,
+    ),
     // 允许一点余量，但挡住 0.5/3 这种会被误设的极端值
     fontScale: clamp(rawScale, 0.75, 1.5),
     radius: normalizeEnum(record.radius, RADIUS_OPTIONS, DEFAULT_THEME_TOKENS.radius),
     density: normalizeEnum(record.density, DENSITY_OPTIONS, DEFAULT_THEME_TOKENS.density),
-    borderContrast: normalizeEnum(record.borderContrast, BORDER_CONTRAST_OPTIONS, DEFAULT_THEME_TOKENS.borderContrast),
-    shadowStrength: normalizeEnum(record.shadowStrength, SHADOW_STRENGTH_OPTIONS, DEFAULT_THEME_TOKENS.shadowStrength),
+    borderContrast: normalizeEnum(
+      record.borderContrast,
+      BORDER_CONTRAST_OPTIONS,
+      DEFAULT_THEME_TOKENS.borderContrast,
+    ),
+    shadowStrength: normalizeEnum(
+      record.shadowStrength,
+      SHADOW_STRENGTH_OPTIONS,
+      DEFAULT_THEME_TOKENS.shadowStrength,
+    ),
     animation: record.animation === 'reduced' ? 'reduced' : 'normal',
   };
 };
@@ -286,14 +337,20 @@ export const hexToHslTriplet = (hex: string): string | null => {
 
 const hslToRgb = (hue: number, saturation: number, lightness: number): [number, number, number] => {
   const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation;
-  const segment = ((hue % 360) + 360) % 360 / 60;
+  const segment = (((hue % 360) + 360) % 360) / 60;
   const x = chroma * (1 - Math.abs((segment % 2) - 1));
-  const [r1, g1, b1] = segment < 1 ? [chroma, x, 0]
-    : segment < 2 ? [x, chroma, 0]
-      : segment < 3 ? [0, chroma, x]
-        : segment < 4 ? [0, x, chroma]
-          : segment < 5 ? [x, 0, chroma]
-            : [chroma, 0, x];
+  const [r1, g1, b1] =
+    segment < 1
+      ? [chroma, x, 0]
+      : segment < 2
+        ? [x, chroma, 0]
+        : segment < 3
+          ? [0, chroma, x]
+          : segment < 4
+            ? [0, x, chroma]
+            : segment < 5
+              ? [x, 0, chroma]
+              : [chroma, 0, x];
   const offset = lightness - chroma / 2;
   return [r1 + offset, g1 + offset, b1 + offset];
 };
@@ -301,14 +358,24 @@ const hslToRgb = (hue: number, saturation: number, lightness: number): [number, 
 const parseHslTriplet = (triplet: string): [number, number, number] | null => {
   const match = HSL_TRIPLET_RE.exec(triplet.trim());
   if (!match) return null;
-  return hslToRgb(Number(match[1]), clamp(Number(match[2]) / 100, 0, 1), clamp(Number(match[3]) / 100, 0, 1));
+  return hslToRgb(
+    Number(match[1]),
+    clamp(Number(match[2]) / 100, 0, 1),
+    clamp(Number(match[3]) / 100, 0, 1),
+  );
 };
 
 /** Convert a preset HSL triplet to the six-digit value required by `<input type="color">`. */
 export const hslTripletToHex = (triplet: string): string | null => {
   const rgb = parseHslTriplet(triplet);
   if (!rgb) return null;
-  return `#${rgb.map((channel) => Math.round(clamp(channel, 0, 1) * 255).toString(16).padStart(2, '0')).join('')}`;
+  return `#${rgb
+    .map((channel) =>
+      Math.round(clamp(channel, 0, 1) * 255)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
 };
 
 const parseHex = (hex: string): [number, number, number] | null => {
@@ -319,7 +386,8 @@ const parseHex = (hex: string): [number, number, number] | null => {
 };
 
 const relativeLuminance = ([r, g, b]: [number, number, number]): number => {
-  const toLinear = (channel: number) => (channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+  const toLinear = (channel: number) =>
+    channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
   return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
 };
 
@@ -335,9 +403,7 @@ export const pickPrimaryForeground = (hex: string): string => {
   if (!accent) return '0 0% 100%';
   const black: [number, number, number] = [0, 0, 0];
   const white: [number, number, number] = [1, 1, 1];
-  return contrastRatio(accent, black) >= contrastRatio(accent, white)
-    ? '0 0% 0%'
-    : '0 0% 100%';
+  return contrastRatio(accent, black) >= contrastRatio(accent, white) ? '0 0% 0%' : '0 0% 100%';
 };
 
 const feasibleLightnessIntervals = (
@@ -427,7 +493,10 @@ const pickClosestVerifiedLightness = (
     for (const tier of tiers) {
       for (const candidate of tier) {
         if (candidate < 0 || candidate > 100 || !meetsAllSurfaces(candidate)) continue;
-        if (intervalBest === null || Math.abs(candidate - targetLightness) < Math.abs(intervalBest - targetLightness)) {
+        if (
+          intervalBest === null ||
+          Math.abs(candidate - targetLightness) < Math.abs(intervalBest - targetLightness)
+        ) {
           intervalBest = candidate;
         }
       }
@@ -435,8 +504,8 @@ const pickClosestVerifiedLightness = (
     }
 
     if (
-      intervalBest !== null
-      && (best === null || Math.abs(intervalBest - targetLightness) < Math.abs(best - targetLightness))
+      intervalBest !== null &&
+      (best === null || Math.abs(intervalBest - targetLightness) < Math.abs(best - targetLightness))
     ) {
       best = intervalBest;
     }
@@ -464,7 +533,13 @@ const resolveAccentEmphasis = (
   const saturation = Number(match[2]);
   const lightness = Number(match[3]);
 
-  const candidate = pickClosestVerifiedLightness(hue, saturation, lightness, surfaces, targetContrast);
+  const candidate = pickClosestVerifiedLightness(
+    hue,
+    saturation,
+    lightness,
+    surfaces,
+    targetContrast,
+  );
   if (candidate !== null) return `${hue} ${saturation}% ${candidate}%`;
 
   if (surfaces.length > 1) {
@@ -543,7 +618,8 @@ const resolveBorderTokens = (
       return {
         '--border-subtle': 'color-mix(in srgb, hsl(var(--border)) 85%, transparent)',
         '--border-default': 'color-mix(in srgb, hsl(var(--border)) 85%, hsl(var(--foreground)))',
-        '--border-alpha-strong': 'color-mix(in srgb, hsl(var(--border)) 70%, hsl(var(--foreground)))',
+        '--border-alpha-strong':
+          'color-mix(in srgb, hsl(var(--border)) 70%, hsl(var(--foreground)))',
       };
     }
     return {
@@ -581,8 +657,12 @@ export const themeTokenStyle = (
   const normalized = normalizeThemeTokens(tokens);
   const variables: Record<string, string | null> = {};
 
-  const backgroundTriplet = normalized.backgroundColor ? hexToHslTriplet(normalized.backgroundColor) : null;
-  const surfaceTripletCustom = normalized.surfaceColor ? hexToHslTriplet(normalized.surfaceColor) : null;
+  const backgroundTriplet = normalized.backgroundColor
+    ? hexToHslTriplet(normalized.backgroundColor)
+    : null;
+  const surfaceTripletCustom = normalized.surfaceColor
+    ? hexToHslTriplet(normalized.surfaceColor)
+    : null;
   const effectiveBackgroundSurface = backgroundTriplet ?? surfaceTriplet;
   const effectiveCardSurface = surfaceTripletCustom ?? cardSurfaceTriplet ?? surfaceTriplet;
 
@@ -592,17 +672,26 @@ export const themeTokenStyle = (
 
   const triplet = normalized.accentColor ? hexToHslTriplet(normalized.accentColor) : null;
   const emphasis = normalized.accentColor
-    ? pickAccentEmphasisForSurfaces(normalized.accentColor, effectiveCardSurface, effectiveBackgroundSurface, 4.5)
+    ? pickAccentEmphasisForSurfaces(
+        normalized.accentColor,
+        effectiveCardSurface,
+        effectiveBackgroundSurface,
+        4.5,
+      )
     : null;
   const ring = normalized.accentColor
-    ? pickAccentEmphasisForSurfaces(normalized.accentColor, effectiveCardSurface, effectiveBackgroundSurface, 3)
+    ? pickAccentEmphasisForSurfaces(
+        normalized.accentColor,
+        effectiveCardSurface,
+        effectiveBackgroundSurface,
+        3,
+      )
     : null;
   variables['--primary'] = triplet;
   variables['--primary-emphasis'] = emphasis;
   variables['--ring'] = ring;
-  variables['--primary-foreground'] = normalized.accentColor && triplet
-    ? pickPrimaryForeground(normalized.accentColor)
-    : null;
+  variables['--primary-foreground'] =
+    normalized.accentColor && triplet ? pickPrimaryForeground(normalized.accentColor) : null;
 
   const textTriplet = normalized.textColor ? hexToHslTriplet(normalized.textColor) : null;
   variables['--foreground'] = textTriplet;
@@ -629,7 +718,9 @@ export const themeTokenStyle = (
     variables['--app-shadow-elevated'] = null;
     variables['--app-shadow-dialog'] = null;
   } else {
-    const shadowSet = (isDarkSurface ? SHADOW_VALUES_DARK : SHADOW_VALUES_LIGHT)[normalized.shadowStrength];
+    const shadowSet = (isDarkSurface ? SHADOW_VALUES_DARK : SHADOW_VALUES_LIGHT)[
+      normalized.shadowStrength
+    ];
     variables['--elev-1'] = shadowSet.elev1;
     variables['--elev-2'] = shadowSet.elev2;
     variables['--elev-3'] = shadowSet.elev3;
@@ -638,11 +729,13 @@ export const themeTokenStyle = (
     variables['--app-shadow-dialog'] = 'var(--elev-3)';
   }
 
-  variables['--font-sans'] = normalized.fontFamily === 'default' ? null : FONT_FAMILY_VALUES[normalized.fontFamily];
+  variables['--font-sans'] =
+    normalized.fontFamily === 'default' ? null : FONT_FAMILY_VALUES[normalized.fontFamily];
   variables['--radius'] = normalized.radius === 'default' ? null : RADIUS_VALUES[normalized.radius];
 
   for (const token of DENSITY_TOKENS) {
-    variables[token] = normalized.density === 'default' ? null : DENSITY_VALUES[normalized.density][token];
+    variables[token] =
+      normalized.density === 'default' ? null : DENSITY_VALUES[normalized.density][token];
   }
 
   return {
@@ -664,12 +757,18 @@ export const applyThemeTokens = (tokens: ThemeTokens, root?: HTMLElement): void 
     target.style.removeProperty('--popover');
   }
   const computedStyles = typeof getComputedStyle === 'function' ? getComputedStyle(target) : null;
-  const computedBackground = computedStyles ? computedStyles.getPropertyValue('--background').trim() : '';
+  const computedBackground = computedStyles
+    ? computedStyles.getPropertyValue('--background').trim()
+    : '';
   const computedCard = computedStyles ? computedStyles.getPropertyValue('--card').trim() : '';
   const isDark = target.classList.contains('dark');
   const bgFallback = isDark ? '220 10.7% 5.5%' : '210 10% 95.3%';
   const cardFallback = isDark ? '220 10.7% 8%' : '210 33.3% 99.2%';
-  const style = themeTokenStyle(normalized, computedBackground || bgFallback, computedCard || cardFallback);
+  const style = themeTokenStyle(
+    normalized,
+    computedBackground || bgFallback,
+    computedCard || cardFallback,
+  );
 
   for (const [name, value] of Object.entries(style.variables)) {
     if (value === null) target.style.removeProperty(name);

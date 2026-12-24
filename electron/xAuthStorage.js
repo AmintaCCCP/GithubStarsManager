@@ -35,15 +35,25 @@ function saveEncryptedXAuth({ fs, pathModule, userDataPath, safeStorage }, auth,
   if (!auth || typeof auth.authToken !== 'string' || typeof auth.ct0 !== 'string') {
     try {
       if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
     return { success: true };
   }
-  const authToken = auth.authToken.trim().replace(/^["']|["']$/g, '').trim();
-  const ct0 = auth.ct0.trim().replace(/^["']|["']$/g, '').trim();
+  const authToken = auth.authToken
+    .trim()
+    .replace(/^["']|["']$/g, '')
+    .trim();
+  const ct0 = auth.ct0
+    .trim()
+    .replace(/^["']|["']$/g, '')
+    .trim();
   if (!authToken && !ct0) {
     try {
       if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
     return { success: true };
   }
   if (
@@ -56,7 +66,11 @@ function saveEncryptedXAuth({ fs, pathModule, userDataPath, safeStorage }, auth,
   }
   const payload = JSON.stringify({ authToken, ct0 });
 
-  if (!safeStorage || typeof safeStorage.isEncryptionAvailable !== 'function' || !safeStorage.isEncryptionAvailable()) {
+  if (
+    !safeStorage ||
+    typeof safeStorage.isEncryptionAvailable !== 'function' ||
+    !safeStorage.isEncryptionAvailable()
+  ) {
     return {
       success: false,
       error: 'SafeStorage encryption is unavailable on this system; credentials not saved to disk.',
@@ -80,7 +94,11 @@ function loadEncryptedXAuth({ fs, pathModule, userDataPath, safeStorage }, profi
   try {
     const filePath = getXAuthPath(userDataPath, pathModule, profileId);
     if (!fs.existsSync(filePath)) return null;
-    if (!safeStorage || typeof safeStorage.isEncryptionAvailable !== 'function' || !safeStorage.isEncryptionAvailable()) {
+    if (
+      !safeStorage ||
+      typeof safeStorage.isEncryptionAvailable !== 'function' ||
+      !safeStorage.isEncryptionAvailable()
+    ) {
       return null;
     }
     const buf = fs.readFileSync(filePath);
@@ -88,7 +106,13 @@ function loadEncryptedXAuth({ fs, pathModule, userDataPath, safeStorage }, profi
 
     const payloadStr = safeStorage.decryptString(buf);
     const data = JSON.parse(payloadStr);
-    if (data && typeof data.authToken === 'string' && typeof data.ct0 === 'string' && data.authToken && data.ct0) {
+    if (
+      data &&
+      typeof data.authToken === 'string' &&
+      typeof data.ct0 === 'string' &&
+      data.authToken &&
+      data.ct0
+    ) {
       return { authToken: data.authToken, ct0: data.ct0 };
     }
     return null;

@@ -64,11 +64,13 @@ describe('normalizeLicense', () => {
     // number. normalizeLicense must reduce these without calling .toLowerCase() on a
     // non-string and crashing the client render ("e.toLowerCase is not a function").
     // GitHub object → resolve SPDX id (spdx_id preferred over key):
-    expect(normalizeLicense({ spdx_id: 'MIT', key: 'MIT', name: 'MIT License', url: 'u' } as unknown))
-      .toBe('MIT');
+    expect(
+      normalizeLicense({ spdx_id: 'MIT', key: 'MIT', name: 'MIT License', url: 'u' } as unknown),
+    ).toBe('MIT');
     // GitHub "Other" object (no SPDX): key 'Other' → sentinel.
-    expect(normalizeLicense({ key: 'Other', spdx_id: 'NOASSERTION', name: 'Other' } as unknown))
-      .toBe(NO_LICENSE_SENTINEL);
+    expect(
+      normalizeLicense({ key: 'Other', spdx_id: 'NOASSERTION', name: 'Other' } as unknown),
+    ).toBe(NO_LICENSE_SENTINEL);
     // Object missing both string fields → sentinel.
     expect(normalizeLicense({ name: 'Custom' } as unknown)).toBe(NO_LICENSE_SENTINEL);
     // Non-string truthy values (number/boolean) → sentinel, no crash.
@@ -83,8 +85,9 @@ describe('normalizeLicense', () => {
     // the no-license sentinel, discarding a valid key. Trim-first + `||` must select the
     // first non-empty field (spdx_id preferred, else key).
     expect(normalizeLicense({ spdx_id: '', key: 'MIT' } as unknown)).toBe('MIT');
-    expect(normalizeLicense({ spdx_id: '   ', key: 'apache-2.0', name: 'Apache' } as unknown))
-      .toBe('apache-2.0');
+    expect(normalizeLicense({ spdx_id: '   ', key: 'apache-2.0', name: 'Apache' } as unknown)).toBe(
+      'apache-2.0',
+    );
     // Both blank → sentinel.
     expect(normalizeLicense({ spdx_id: '', key: '  ' } as unknown)).toBe(NO_LICENSE_SENTINEL);
     // key 'Other' still collapses to sentinel once spdx_id is absent/blank.

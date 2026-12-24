@@ -11,8 +11,9 @@ const readViewportMetrics = (): ViewportMetrics => {
   if (typeof window === 'undefined' || typeof document === 'undefined') {
     return { rootFontSize: DEFAULT_ROOT_FONT_SIZE, viewportWidth: 1200 };
   }
-  const rootFontSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
-    || DEFAULT_ROOT_FONT_SIZE;
+  const rootFontSize =
+    Number.parseFloat(getComputedStyle(document.documentElement).fontSize) ||
+    DEFAULT_ROOT_FONT_SIZE;
   const viewportWidth = window.innerWidth || 0;
   return { rootFontSize, viewportWidth };
 };
@@ -41,7 +42,10 @@ const attachGlobalListeners = () => {
   currentMetrics = readViewportMetrics();
   if (typeof MutationObserver !== 'undefined') {
     fontObserver = new MutationObserver(refreshAndNotify);
-    fontObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
+    fontObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['style'],
+    });
   }
   window.addEventListener('resize', refreshAndNotify);
 };

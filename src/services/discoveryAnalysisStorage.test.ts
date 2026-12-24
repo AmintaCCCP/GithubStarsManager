@@ -94,7 +94,9 @@ describe('discoveryAnalysisStorage', () => {
     });
 
     // No-op purge does not emit
-    await expect(discoveryAnalysisStorage.purgeExpired(30, Date.parse('2025-12-02T00:00:00.000Z'))).resolves.toBe(0);
+    await expect(
+      discoveryAnalysisStorage.purgeExpired(30, Date.parse('2025-12-02T00:00:00.000Z')),
+    ).resolves.toBe(0);
 
     await discoveryAnalysisStorage.purgeExpired(30, now);
     await discoveryAnalysisStorage.deleteAnalysis(101);
@@ -163,9 +165,18 @@ describe('discoveryAnalysisStorage', () => {
       req.onsuccess = () => {
         const db = req.result;
         const tx = db.transaction('analysis', 'readwrite');
-        tx.objectStore('analysis').put(JSON.stringify({ ai_summary: 'Legacy zero', analyzed_at: '2026-03-01T00:00:00.000Z' }), 0);
-        tx.oncomplete = () => { db.close(); resolve(); };
-        tx.onerror = () => { db.close(); reject(tx.error); };
+        tx.objectStore('analysis').put(
+          JSON.stringify({ ai_summary: 'Legacy zero', analyzed_at: '2026-03-01T00:00:00.000Z' }),
+          0,
+        );
+        tx.oncomplete = () => {
+          db.close();
+          resolve();
+        };
+        tx.onerror = () => {
+          db.close();
+          reject(tx.error);
+        };
       };
       req.onerror = () => reject(req.error);
     });
@@ -244,7 +255,9 @@ describe('discoveryAnalysisStorage', () => {
     try {
       const clearEnv = setupHangingTransaction();
       const clearPromise = discoveryAnalysisStorage.clearAll();
-      const clearAssertion = expect(clearPromise).rejects.toThrow('DiscoveryAnalysisStorage timeout');
+      const clearAssertion = expect(clearPromise).rejects.toThrow(
+        'DiscoveryAnalysisStorage timeout',
+      );
       await vi.advanceTimersByTimeAsync(3000);
       await clearAssertion;
       expect(clearEnv.abortSpy).toHaveBeenCalledTimes(1);
@@ -272,7 +285,10 @@ describe('discoveryAnalysisStorage', () => {
       expect(countEnv.closeSpy).toHaveBeenCalledTimes(1);
 
       const purgeEnv = setupHangingTransaction();
-      const purgePromise = discoveryAnalysisStorage.purgeExpired(30, Date.parse('2026-03-01T00:00:00.000Z'));
+      const purgePromise = discoveryAnalysisStorage.purgeExpired(
+        30,
+        Date.parse('2026-03-01T00:00:00.000Z'),
+      );
       await vi.advanceTimersByTimeAsync(3000);
       await expect(purgePromise).resolves.toBe(0);
       expect(purgeEnv.abortSpy).toHaveBeenCalledTimes(1);

@@ -98,7 +98,9 @@ describe('BackupPanel', () => {
     fireEvent.click(configureButton);
     expect(mocks.navigateToSettingsTab).toHaveBeenCalledWith('webdav');
 
-    const includeKeysSwitches = screen.getAllByRole('switch', { name: 'Include keys in backup/export' });
+    const includeKeysSwitches = screen.getAllByRole('switch', {
+      name: 'Include keys in backup/export',
+    });
     expect(includeKeysSwitches).toHaveLength(1);
     expect(includeKeysSwitches[0]).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Start Backup' })).toBeDisabled();
@@ -173,9 +175,10 @@ describe('BackupPanel', () => {
   it('discards stale listSnapshots results when activeConfig changes while loading', async () => {
     let resolveList!: (value: BackupSnapshot[] | null) => void;
     mocks.listSnapshots.mockImplementation(
-      () => new Promise<BackupSnapshot[] | null>((resolve) => {
-        resolveList = resolve;
-      }),
+      () =>
+        new Promise<BackupSnapshot[] | null>((resolve) => {
+          resolveList = resolve;
+        }),
     );
 
     const user = userEvent.setup();

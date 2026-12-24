@@ -40,8 +40,9 @@ const ISSUE_COMMENTS_PER_PAGE = 6;
  */
 const createId = (prefix: string): string => createSecureId(prefix);
 
-// eslint-disable-next-line no-control-regex -- 控制字符清理与 aiService.sanitizeForPrompt 同规则
-const sanitize = (value: string): string => value.replace(/\r\n?/g, '\n').replace(/[\0-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '');
+const sanitize = (value: string): string =>
+  // eslint-disable-next-line no-control-regex -- 控制字符清理与 aiService.sanitizeForPrompt 同规则
+  value.replace(/\r\n?/g, '\n').replace(/[\0-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '');
 
 const truncate = (value: string, maxChars: number): string => {
   const text = sanitize(value);
@@ -74,7 +75,12 @@ const contentHash = (content: string): string => {
   return (hash >>> 0).toString(16).padStart(8, '0');
 };
 
-const makeMetaEvidence = (repository: Repository, virtualPath: string, url: string, digest: string): ToolEvidence => ({
+const makeMetaEvidence = (
+  repository: Repository,
+  virtualPath: string,
+  url: string,
+  digest: string,
+): ToolEvidence => ({
   id: createId('evidence'),
   source: 'github',
   repoFullName: repository.full_name,
@@ -91,7 +97,12 @@ const virtualReleasePath = (tag: string): string => `release-${tag.replace(/[^\w
 const virtualIssuePath = (number: number): string => `issue-${number}.md`;
 
 /** 单条 Release 的可引用摘要：发布信息、release notes 与带平台标签的资产清单。 */
-export const buildReleaseDigest = (release: Pick<Release, 'tag_name' | 'name' | 'body' | 'published_at' | 'html_url' | 'prerelease' | 'assets'>): string => {
+export const buildReleaseDigest = (
+  release: Pick<
+    Release,
+    'tag_name' | 'name' | 'body' | 'published_at' | 'html_url' | 'prerelease' | 'assets'
+  >,
+): string => {
   const lines = [
     `# Release ${release.tag_name}${release.name && release.name !== release.tag_name ? ` — ${release.name}` : ''}`,
     `Published: ${formatDate(release.published_at)} | Prerelease: ${release.prerelease ? 'yes' : 'no'}`,
@@ -107,9 +118,12 @@ export const buildReleaseDigest = (release: Pick<Release, 'tag_name' | 'name' | 
     lines.push(`## Assets (${assets.length})`, '');
     for (const asset of assets.slice(0, MAX_ASSET_LINES)) {
       const platform = detectAssetPlatform(asset.name, asset.content_type);
-      lines.push(`- ${asset.name} (${formatBytes(asset.size)})${platform ? ` [platform: ${platform}]` : ''} — ${asset.download_count} downloads`);
+      lines.push(
+        `- ${asset.name} (${formatBytes(asset.size)})${platform ? ` [platform: ${platform}]` : ''} — ${asset.download_count} downloads`,
+      );
     }
-    if (assets.length > MAX_ASSET_LINES) lines.push(`- …and ${assets.length - MAX_ASSET_LINES} more assets`);
+    if (assets.length > MAX_ASSET_LINES)
+      lines.push(`- …and ${assets.length - MAX_ASSET_LINES} more assets`);
   } else {
     lines.push('## Assets', '', '(no build assets attached)');
   }
@@ -148,21 +162,34 @@ export const buildIssueDigest = (issue: IssueSearchHit, comments: IssueComment[]
   if (comments.length > 0) {
     lines.push('', '## Comments');
     for (const comment of comments.slice(0, MAX_ISSUE_COMMENT_LINES)) {
-      lines.push('', `- ${comment.user} (${formatDate(comment.createdAt)}): ${truncate(comment.body, MAX_ISSUE_COMMENT_CHARS)}`);
+      lines.push(
+        '',
+        `- ${comment.user} (${formatDate(comment.createdAt)}): ${truncate(comment.body, MAX_ISSUE_COMMENT_CHARS)}`,
+      );
     }
   }
   return lines.join('\n');
 };
 
 /** 一批 Release 摘要证据；按规范化后的虚拟路径去重，避免不同 tag 归一化后冲突。 */
-export const buildReleasesEvidence = (repository: Repository, releases: Array<Pick<Release, 'tag_name' | 'name' | 'body' | 'published_at' | 'html_url' | 'prerelease' | 'assets'>>): ToolEvidence[] => {
+export const buildReleasesEvidence = (
+  repository: Repository,
+  releases: Array<
+    Pick<
+      Release,
+      'tag_name' | 'name' | 'body' | 'published_at' | 'html_url' | 'prerelease' | 'assets'
+    >
+  >,
+): ToolEvidence[] => {
   const seenPaths = new Set<string>();
   return releases.slice(0, MAX_RELEASES).flatMap((release) => {
     const tag = release.tag_name || `unknown-${seenPaths.size + 1}`;
     const virtualPath = virtualReleasePath(tag);
     if (seenPaths.has(virtualPath)) return [];
     seenPaths.add(virtualPath);
-    return [makeMetaEvidence(repository, virtualPath, release.html_url, buildReleaseDigest(release))];
+    return [
+      makeMetaEvidence(repository, virtualPath, release.html_url, buildReleaseDigest(release)),
+    ];
   });
 };
 
@@ -179,9 +206,8 @@ export interface IssueCommentsReader {
   ): Promise<IssueComment[]>;
 }
 
-const createAbortError = (signal: AbortSignal): unknown => (
-  signal.reason ?? new DOMException('The operation was aborted.', 'AbortError')
-);
+const createAbortError = (signal: AbortSignal): unknown =>
+  signal.reason ?? new DOMException('The operation was aborted.', 'AbortError');
 
 /**
  * 并发为前 3 条有评论的 Issue 命中补充评论摘录，并严格保持原始 hits 顺序。
@@ -202,33 +228,39 @@ export const hydrateIssueHitComments = async (
     .map((hit, index) => ({ hit, index }))
     .filter(({ hit, index }) => index < MAX_COMMENT_HYDRATION_HITS && hit.comments > 0);
 
-  const settled = eligible.length > 0
-    ? await Promise.allSettled(
-        eligible.map(async ({ hit }) => await github.getRepositoryIssueComments(owner, repo, hit.number, {
-          perPage: ISSUE_COMMENTS_PER_PAGE,
-          signal,
-        })),
-      )
-    : [];
+  const settled =
+    eligible.length > 0
+      ? await Promise.allSettled(
+          eligible.map(
+            async ({ hit }) =>
+              await github.getRepositoryIssueComments(owner, repo, hit.number, {
+                perPage: ISSUE_COMMENTS_PER_PAGE,
+                signal,
+              }),
+          ),
+        )
+      : [];
 
   if (signal.aborted) {
     const abortRejection = settled.find(
       (result): result is PromiseRejectedResult =>
-        result.status === 'rejected'
-        && (result.reason === signal.reason
-          || (result.reason instanceof Error && (result.reason.name === 'AbortError' || result.reason.name === 'TimeoutError'))),
+        result.status === 'rejected' &&
+        (result.reason === signal.reason ||
+          (result.reason instanceof Error &&
+            (result.reason.name === 'AbortError' || result.reason.name === 'TimeoutError'))),
     );
-    const anyRejection = settled.find((result): result is PromiseRejectedResult => result.status === 'rejected');
-    throw abortRejection?.reason ?? signal.reason ?? anyRejection?.reason ?? createAbortError(signal);
+    const anyRejection = settled.find(
+      (result): result is PromiseRejectedResult => result.status === 'rejected',
+    );
+    throw (
+      abortRejection?.reason ?? signal.reason ?? anyRejection?.reason ?? createAbortError(signal)
+    );
   }
 
   const commentsByIndex = new Map<number, IssueComment[]>();
   for (let i = 0; i < eligible.length; i += 1) {
     const result = settled[i];
-    commentsByIndex.set(
-      eligible[i].index,
-      result?.status === 'fulfilled' ? result.value : [],
-    );
+    commentsByIndex.set(eligible[i].index, result?.status === 'fulfilled' ? result.value : []);
   }
 
   return hits.map((hit, index) => ({
@@ -238,31 +270,48 @@ export const hydrateIssueHitComments = async (
 };
 
 /** 一批 Issue 摘要证据（评论已由调用方按需抓取）。 */
-export const buildIssuesEvidence = (repository: Repository, issues: IssueHitWithComments[]): ToolEvidence[] => issues
-  .slice(0, MAX_ISSUE_RESULTS)
-  .map((issue) => makeMetaEvidence(repository, virtualIssuePath(issue.number), issue.html_url, buildIssueDigest(issue, issue.commentThreads ?? [])));
+export const buildIssuesEvidence = (
+  repository: Repository,
+  issues: IssueHitWithComments[],
+): ToolEvidence[] =>
+  issues
+    .slice(0, MAX_ISSUE_RESULTS)
+    .map((issue) =>
+      makeMetaEvidence(
+        repository,
+        virtualIssuePath(issue.number),
+        issue.html_url,
+        buildIssueDigest(issue, issue.commentThreads ?? []),
+      ),
+    );
 
 /** 仓库没有任何 Release 时的事实性证据（让"没发过版"成为可引用结论）。 */
-export const buildNoReleasesEvidence = (repository: Repository, checkedAt: Date): ToolEvidence => makeMetaEvidence(
-  repository,
-  'releases-empty.md',
-  `https://github.com/${repository.full_name}/releases`,
-  [
-    `# Releases`,
-    `The GitHub API returned no published releases for ${repository.full_name} (checked at ${checkedAt.toISOString()}).`,
-  ].join('\n'),
-);
+export const buildNoReleasesEvidence = (repository: Repository, checkedAt: Date): ToolEvidence =>
+  makeMetaEvidence(
+    repository,
+    'releases-empty.md',
+    `https://github.com/${repository.full_name}/releases`,
+    [
+      `# Releases`,
+      `The GitHub API returned no published releases for ${repository.full_name} (checked at ${checkedAt.toISOString()}).`,
+    ].join('\n'),
+  );
 
 /** Issue 搜索无命中时的事实性证据。 */
-export const buildNoIssuesEvidence = (repository: Repository, keywords: string[], checkedAt: Date): ToolEvidence => makeMetaEvidence(
-  repository,
-  'issues-search-empty.md',
-  `https://github.com/${repository.full_name}/issues`,
-  [
-    '# Issue search',
-    `No repository issues matched the search keywords: ${keywords.join(', ') || '(none)'} (checked at ${checkedAt.toISOString()}).`,
-  ].join('\n'),
-);
+export const buildNoIssuesEvidence = (
+  repository: Repository,
+  keywords: string[],
+  checkedAt: Date,
+): ToolEvidence =>
+  makeMetaEvidence(
+    repository,
+    'issues-search-empty.md',
+    `https://github.com/${repository.full_name}/issues`,
+    [
+      '# Issue search',
+      `No repository issues matched the search keywords: ${keywords.join(', ') || '(none)'} (checked at ${checkedAt.toISOString()}).`,
+    ].join('\n'),
+  );
 
 /**
  * 确定性 meta 意图识别（安全网）：识别"最近更新 / 构建包 / 疑难排查"三类
@@ -272,12 +321,28 @@ export const buildNoIssuesEvidence = (repository: Repository, keywords: string[]
 export const detectMetaIntent = (question: string): MetaInfoKind[] => {
   const normalized = question.toLowerCase();
   const kinds: MetaInfoKind[] = [];
-  if (/(?:最近|最新|更新了|更新日志|变更|新版本|版本历史|what'?s new|changelog|recent(?:ly)?\s+(?:update|release|change)|latest\s+(?:release|update|version)|release\s+notes?)/i.test(normalized)) kinds.push('releases');
-  if (/(?:构建包|安装包|安装文件|安装介质|哪些平台|什么平台|平台.*(?:构建|包|下载)|下载.*(?:包|文件)|binar|artifact|installer|build\s*packages?|prebuilt|download\s+(?:page|link|asset)|which\s+platforms?)/i.test(normalized)) kinds.push('releases');
-  if (/(?:报错|出错|错误|异常|崩溃|闪退|无法|失败|遇到.{0,8}问题|疑难|已知问题|bug|crash|broken|error|fail(?:ed|ure)?|not\s+work|issue\s+with|troubleshoot|doesn'?t\s+work)/i.test(normalized)) kinds.push('issues');
+  if (
+    /(?:最近|最新|更新了|更新日志|变更|新版本|版本历史|what'?s new|changelog|recent(?:ly)?\s+(?:update|release|change)|latest\s+(?:release|update|version)|release\s+notes?)/i.test(
+      normalized,
+    )
+  )
+    kinds.push('releases');
+  if (
+    /(?:构建包|安装包|安装文件|安装介质|哪些平台|什么平台|平台.*(?:构建|包|下载)|下载.*(?:包|文件)|binar|artifact|installer|build\s*packages?|prebuilt|download\s+(?:page|link|asset)|which\s+platforms?)/i.test(
+      normalized,
+    )
+  )
+    kinds.push('releases');
+  if (
+    /(?:报错|出错|错误|异常|崩溃|闪退|无法|失败|遇到.{0,8}问题|疑难|已知问题|bug|crash|broken|error|fail(?:ed|ure)?|not\s+work|issue\s+with|troubleshoot|doesn'?t\s+work)/i.test(
+      normalized,
+    )
+  )
+    kinds.push('issues');
   // 两个 releases 正则可能同时命中：去重，避免重复占用 meta 目标名额。
   return Array.from(new Set(kinds));
 };
 
 /** meta 意图 → 虚拟目标路径。 */
-export const metaTargetForKind = (kind: MetaInfoKind): string => (kind === 'releases' ? META_RELEASES_TARGET : META_ISSUES_TARGET);
+export const metaTargetForKind = (kind: MetaInfoKind): string =>
+  kind === 'releases' ? META_RELEASES_TARGET : META_ISSUES_TARGET;

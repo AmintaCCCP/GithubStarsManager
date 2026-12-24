@@ -48,12 +48,12 @@ function emitChange(): void {
   const nextWait = selectActiveRateLimitWait();
   const prevWait = snapshot.rateLimitWait;
   const waitChanged =
-    (prevWait === null) !== (nextWait === null)
-    || (prevWait !== null && nextWait !== null && (
-      prevWait.remaining !== nextWait.remaining
-      || prevWait.resetAt !== nextWait.resetAt
-      || prevWait.source !== nextWait.source
-    ));
+    (prevWait === null) !== (nextWait === null) ||
+    (prevWait !== null &&
+      nextWait !== null &&
+      (prevWait.remaining !== nextWait.remaining ||
+        prevWait.resetAt !== nextWait.resetAt ||
+        prevWait.source !== nextWait.source));
   const tokenChanged = snapshot.tokenExpired !== tokenExpired;
   if (!waitChanged && !tokenChanged) return;
 

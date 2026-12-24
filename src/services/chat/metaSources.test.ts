@@ -22,16 +22,22 @@ const repository: Repository = {
   topics: [],
 };
 
-const makeInvokeTool = (
-  forcedError?: { errorCode: 'budget_exhausted' | 'duplicate_action' | 'tool_error'; message: string },
-): EvidenceToolbox['invokeTool'] => vi.fn(async (_name, _params, _summary, _stage, _round, _detail, action) => {
-  if (forcedError) return { ok: false as const, ...forcedError };
-  try {
-    return { ok: true as const, value: await action(new AbortController().signal) };
-  } catch (error) {
-    return { ok: false as const, errorCode: 'tool_error' as const, message: (error as Error).message };
-  }
-});
+const makeInvokeTool = (forcedError?: {
+  errorCode: 'budget_exhausted' | 'duplicate_action' | 'tool_error';
+  message: string;
+}): EvidenceToolbox['invokeTool'] =>
+  vi.fn(async (_name, _params, _summary, _stage, _round, _detail, action) => {
+    if (forcedError) return { ok: false as const, ...forcedError };
+    try {
+      return { ok: true as const, value: await action(new AbortController().signal) };
+    } catch (error) {
+      return {
+        ok: false as const,
+        errorCode: 'tool_error' as const,
+        message: (error as Error).message,
+      };
+    }
+  });
 
 describe('metaSources helpers', () => {
   beforeEach(() => {
@@ -39,7 +45,8 @@ describe('metaSources helpers', () => {
   });
 
   it('fetches releases, handles empty releases, enforces duplicate/cap guards, and rolls back on tool_error', async () => {
-    const getRepositoryReleases = vi.fn()
+    const getRepositoryReleases = vi
+      .fn()
       .mockRejectedValueOnce(new Error('network blip'))
       .mockResolvedValueOnce([]);
     const github = { getRepositoryReleases } as unknown as GitHubApiService;
@@ -56,7 +63,12 @@ describe('metaSources helpers', () => {
 
     // First attempt fails with tool_error -> metaFetched rolled back.
     const failed = await fetchMetaReleases(context, 1);
-    expect(failed).toEqual({ ok: false, reason: 'tool_failed', errorCode: 'tool_error', message: 'network blip' });
+    expect(failed).toEqual({
+      ok: false,
+      reason: 'tool_failed',
+      errorCode: 'tool_error',
+      message: 'network blip',
+    });
     expect(metaFetched.has(META_RELEASES_TARGET)).toBe(false);
 
     // Retry succeeds with empty releases -> returns synthetic no-releases evidence and marks metaFetched.
@@ -74,22 +86,31 @@ describe('metaSources helpers', () => {
 
   it('does not roll back metaFetched on budget_exhausted', async () => {
     const metaFetched = new Set<string>();
-    const result = await fetchMetaReleases({
-      github: {} as GitHubApiService,
-      repository,
-      owner: 'owner',
-      repo: 'demo',
-      language: 'en',
-      metaFetched,
-      invokeTool: makeInvokeTool({ errorCode: 'budget_exhausted', message: 'budget reached' }),
-    }, 1);
+    const result = await fetchMetaReleases(
+      {
+        github: {} as GitHubApiService,
+        repository,
+        owner: 'owner',
+        repo: 'demo',
+        language: 'en',
+        metaFetched,
+        invokeTool: makeInvokeTool({ errorCode: 'budget_exhausted', message: 'budget reached' }),
+      },
+      1,
+    );
 
-    expect(result).toEqual({ ok: false, reason: 'tool_failed', errorCode: 'budget_exhausted', message: 'budget reached' });
+    expect(result).toEqual({
+      ok: false,
+      reason: 'tool_failed',
+      errorCode: 'budget_exhausted',
+      message: 'budget reached',
+    });
     expect(metaFetched.has(META_RELEASES_TARGET)).toBe(true);
   });
 
   it('searches issues with fallback question, hydrates comments, and rolls back on tool_error', async () => {
-    const searchRepositoryIssues = vi.fn()
+    const searchRepositoryIssues = vi
+      .fn()
       .mockRejectedValueOnce(new Error('rate limited'))
       .mockResolvedValueOnce([
         {
@@ -105,9 +126,16 @@ describe('metaSources helpers', () => {
         },
       ]);
     const getRepositoryIssueComments = vi.fn().mockResolvedValue([
-      { author: 'alice', body: 'Fixed by updating config.', created_at: '2026-01-02T00:00:00.000Z' },
+      {
+        author: 'alice',
+        body: 'Fixed by updating config.',
+        created_at: '2026-01-02T00:00:00.000Z',
+      },
     ]);
-    const github = { searchRepositoryIssues, getRepositoryIssueComments } as unknown as GitHubApiService;
+    const github = {
+      searchRepositoryIssues,
+      getRepositoryIssueComments,
+    } as unknown as GitHubApiService;
     const metaFetched = new Set<string>();
     const context = {
       github,
@@ -120,7 +148,12 @@ describe('metaSources helpers', () => {
     };
 
     const failed = await fetchMetaIssues(context, [], 'Why does it crash on startup?', 1);
-    expect(failed).toEqual({ ok: false, reason: 'tool_failed', errorCode: 'tool_error', message: 'rate limited' });
+    expect(failed).toEqual({
+      ok: false,
+      reason: 'tool_failed',
+      errorCode: 'tool_error',
+      message: 'rate limited',
+    });
     expect(metaFetched.has(META_ISSUES_TARGET)).toBe(false);
 
     const ok = await fetchMetaIssues(context, [], 'Why does it crash on startup?', 2);
@@ -130,7 +163,12 @@ describe('metaSources helpers', () => {
       expect(ok.evidences[0].path).toBe('issue-42.md');
       expect(ok.evidences[0].excerpt).toContain('Fixed by updating config.');
     }
-    expect(searchRepositoryIssues).toHaveBeenLastCalledWith('owner', 'demo', ['Why does it crash on startup?'], expect.any(Object));
+    expect(searchRepositoryIssues).toHaveBeenLastCalledWith(
+      'owner',
+      'demo',
+      ['Why does it crash on startup?'],
+      expect.any(Object),
+    );
     expect(getRepositoryIssueComments).toHaveBeenCalledTimes(1);
     expect(metaFetched.has(META_ISSUES_TARGET)).toBe(true);
   });

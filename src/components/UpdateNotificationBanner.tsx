@@ -1,5 +1,5 @@
 import { getIntlLocale } from '../i18n/format';
-import { useT } from "../i18n/useT";
+import { useT } from '../i18n/useT';
 import { Calendar, Download, Package, X } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -8,11 +8,13 @@ import { Button } from './ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 
 export const UpdateNotificationBanner: React.FC = () => {
-  const { updateNotification, dismissUpdateNotification, language } = useAppStore(useShallow((state) => ({
-    updateNotification: state.updateNotification,
-    dismissUpdateNotification: state.dismissUpdateNotification,
-    language: state.language,
-  })));
+  const { updateNotification, dismissUpdateNotification, language } = useAppStore(
+    useShallow((state) => ({
+      updateNotification: state.updateNotification,
+      dismissUpdateNotification: state.dismissUpdateNotification,
+      language: state.language,
+    })),
+  );
   const t = useT('app');
   const { openDownloadUrl } = useUpdateActions();
 

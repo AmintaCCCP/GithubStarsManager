@@ -51,16 +51,12 @@ describe('MarkdownRenderer', () => {
     });
 
     it('should render headings with correct hierarchy', () => {
-      const { container } = render(
-        <MarkdownRenderer content="# Heading 1" />
-      );
+      const { container } = render(<MarkdownRenderer content="# Heading 1" />);
       expect(container.querySelector('h1')).toHaveTextContent('Heading 1');
     });
 
     it('should render h4-h6 headings', () => {
-      const { container } = render(
-        <MarkdownRenderer content="#### Heading 4" />
-      );
+      const { container } = render(<MarkdownRenderer content="#### Heading 4" />);
       expect(container.querySelector('h4')).toHaveTextContent('Heading 4');
     });
 
@@ -83,16 +79,14 @@ describe('MarkdownRenderer', () => {
 
     it('should render code blocks with language', () => {
       const { container } = render(
-        <MarkdownRenderer content={'```javascript\nconsole.log("hello");\n```'} />
+        <MarkdownRenderer content={'```javascript\nconsole.log("hello");\n```'} />,
       );
       expect(container.querySelector('.language-javascript')).toBeInTheDocument();
     });
 
     it('should trim leading and trailing blank lines from code blocks', () => {
       // 模型输出的围栏块常带首尾空行；不裁剪时代码块内部会出现大段空白。
-      const { container } = render(
-        <MarkdownRenderer content={'```\n\nconst a = 1;\n\n\n```'} />
-      );
+      const { container } = render(<MarkdownRenderer content={'```\n\nconst a = 1;\n\n\n```'} />);
       const code = container.querySelector('pre code');
       expect(code).not.toBeNull();
       expect(code!.textContent).toBe('const a = 1;');
@@ -100,24 +94,20 @@ describe('MarkdownRenderer', () => {
 
     it('should keep interior blank lines inside code blocks', () => {
       const { container } = render(
-        <MarkdownRenderer content={'```\nconst a = 1;\n\nconst b = 2;\n```'} />
+        <MarkdownRenderer content={'```\nconst a = 1;\n\nconst b = 2;\n```'} />,
       );
       const code = container.querySelector('pre code');
       expect(code!.textContent).toBe('const a = 1;\n\nconst b = 2;');
     });
 
     it('should render unordered lists', () => {
-      const { container } = render(
-        <MarkdownRenderer content="- Item 1" />
-      );
+      const { container } = render(<MarkdownRenderer content="- Item 1" />);
       expect(container.querySelector('ul')).toBeInTheDocument();
       expect(container.querySelector('li')).toBeInTheDocument();
     });
 
     it('should render ordered lists', () => {
-      const { container } = render(
-        <MarkdownRenderer content="1. Item 1" />
-      );
+      const { container } = render(<MarkdownRenderer content="1. Item 1" />);
       expect(container.querySelector('ol')).toBeInTheDocument();
       expect(container.querySelector('li')).toBeInTheDocument();
     });
@@ -146,7 +136,7 @@ describe('MarkdownRenderer', () => {
   describe('Links', () => {
     it('should render external links with target _blank', () => {
       const { container } = render(
-        <MarkdownRenderer content="[External Link](https://example.com)" />
+        <MarkdownRenderer content="[External Link](https://example.com)" />,
       );
       const link = container.querySelector('a');
       expect(link).toHaveAttribute('href', 'https://example.com');
@@ -155,9 +145,7 @@ describe('MarkdownRenderer', () => {
     });
 
     it('should render mailto links without target _blank', () => {
-      const { container } = render(
-        <MarkdownRenderer content="[Email](mailto:test@example.com)" />
-      );
+      const { container } = render(<MarkdownRenderer content="[Email](mailto:test@example.com)" />);
       const link = container.querySelector('a');
       expect(link).toHaveAttribute('href', 'mailto:test@example.com');
       expect(link).not.toHaveAttribute('target', '_blank');
@@ -166,12 +154,9 @@ describe('MarkdownRenderer', () => {
     it('should handle anchor links with headingIds', () => {
       const headingIds = new Map<string, string>();
       headingIds.set('section-1', 'heading-0');
-      
+
       const { container } = render(
-        <MarkdownRenderer 
-          content="[Jump to Section](#section-1)" 
-          headingIds={headingIds}
-        />
+        <MarkdownRenderer content="[Jump to Section](#section-1)" headingIds={headingIds} />,
       );
       const link = container.querySelector('a');
       expect(link).toHaveAttribute('href', '#section-1');
@@ -183,7 +168,7 @@ describe('MarkdownRenderer', () => {
         <MarkdownRenderer
           content="[Relative Link](./docs/guide.md)"
           baseUrl="https://github.com/user/repo"
-        />
+        />,
       );
       const link = container.querySelector('a');
       expect(link?.getAttribute('href')).toContain('github.com');
@@ -194,11 +179,11 @@ describe('MarkdownRenderer', () => {
         <MarkdownRenderer
           content="[Contributing](/docs/CONTRIBUTING.md)"
           baseUrl="https://github.com/user/repo"
-        />
+        />,
       );
       const link = container.querySelector('a');
       expect(link?.getAttribute('href')).toBe(
-        'https://github.com/user/repo/blob/HEAD/docs/CONTRIBUTING.md'
+        'https://github.com/user/repo/blob/HEAD/docs/CONTRIBUTING.md',
       );
     });
 
@@ -207,7 +192,7 @@ describe('MarkdownRenderer', () => {
         <MarkdownRenderer
           content="[CDN Link](//cdn.example.com/docs/guide.md)"
           baseUrl="https://github.com/user/repo"
-        />
+        />,
       );
       const link = container.querySelector('a');
       expect(link?.getAttribute('href')).toBe('https://cdn.example.com/docs/guide.md');
@@ -217,7 +202,7 @@ describe('MarkdownRenderer', () => {
       const headingIds = new Map<string, string>([['100%-coverage', 'heading-0']]);
 
       const { container } = render(
-        <MarkdownRenderer content="[Coverage](#100%-coverage)" headingIds={headingIds} />
+        <MarkdownRenderer content="[Coverage](#100%-coverage)" headingIds={headingIds} />,
       );
       const link = container.querySelector('a');
       // The markdown pipeline %-encodes the literal `%`; what reaches the
@@ -235,9 +220,7 @@ describe('MarkdownRenderer', () => {
         'http://192.168.1.10:5244/dav',
       ];
       for (const url of urls) {
-        const { container } = render(
-          <MarkdownRenderer content={`[Local Service](${url})`} />
-        );
+        const { container } = render(<MarkdownRenderer content={`[Local Service](${url})`} />);
         const link = container.querySelector('a');
         expect(link).toHaveAttribute('href', url);
         expect(link).toHaveAttribute('target', '_blank');
@@ -247,7 +230,7 @@ describe('MarkdownRenderer', () => {
 
     it('should allow tel: links without target _blank', () => {
       const { container } = render(
-        <MarkdownRenderer content='<a href="tel:+1234567890">Call</a>' enableHtml />
+        <MarkdownRenderer content='<a href="tel:+1234567890">Call</a>' enableHtml />,
       );
       // rehype-sanitize strips tel: in raw HTML mode; markdown links still allow tel:
       expect(container.textContent).toContain('Call');
@@ -270,7 +253,7 @@ describe('MarkdownRenderer', () => {
         mdRender.unmount();
 
         const htmlRender = render(
-          <MarkdownRenderer content={`<a href="${blocked}">BadHtml</a>`} enableHtml />
+          <MarkdownRenderer content={`<a href="${blocked}">BadHtml</a>`} enableHtml />,
         );
         const anchor = htmlRender.container.querySelector('a');
         expect(anchor?.getAttribute('href') ?? null).toBeNull();
@@ -288,7 +271,7 @@ describe('MarkdownRenderer', () => {
         <MarkdownRenderer
           content="[Secret](./local-file.txt)"
           baseUrl="file:///app/dist/index.html"
-        />
+        />,
       );
       expect(fileBase.container.querySelector('a')).toBeNull();
       expect(fileBase.container.textContent).toContain('Secret');
@@ -300,23 +283,20 @@ describe('MarkdownRenderer', () => {
         <MarkdownRenderer
           content="[Guide](./docs/guide.md)"
           baseUrl="https://docs.example.com/v1/intro.html"
-        />
+        />,
       );
       expect(httpsBase.container.querySelector('a')).toHaveAttribute(
         'href',
-        'https://docs.example.com/v1/docs/guide.md'
+        'https://docs.example.com/v1/docs/guide.md',
       );
       httpsBase.unmount();
 
       const localBase = render(
-        <MarkdownRenderer
-          content="[API](./api/v1)"
-          baseUrl="http://localhost:8080/app/"
-        />
+        <MarkdownRenderer content="[API](./api/v1)" baseUrl="http://localhost:8080/app/" />,
       );
       expect(localBase.container.querySelector('a')).toHaveAttribute(
         'href',
-        'http://localhost:8080/app/api/v1'
+        'http://localhost:8080/app/api/v1',
       );
       localBase.unmount();
     });
@@ -325,20 +305,20 @@ describe('MarkdownRenderer', () => {
       const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
       try {
         const localLinked = render(
-          <MarkdownRenderer content="[![Local](https://example.com/a.png)](http://localhost:3000/demo)" />
+          <MarkdownRenderer content="[![Local](https://example.com/a.png)](http://localhost:3000/demo)" />,
         );
         const localImg = localLinked.container.querySelector('img') as HTMLImageElement;
         fireEvent.click(localImg, { ctrlKey: true });
         expect(openSpy).toHaveBeenCalledWith(
           'http://localhost:3000/demo',
           '_blank',
-          'noopener,noreferrer'
+          'noopener,noreferrer',
         );
         localLinked.unmount();
 
         openSpy.mockClear();
         const hashLinked = render(
-          <MarkdownRenderer content="[![Anchor](https://example.com/b.png)](#section-1)" />
+          <MarkdownRenderer content="[![Anchor](https://example.com/b.png)](#section-1)" />,
         );
         const hashImg = hashLinked.container.querySelector('img') as HTMLImageElement;
         fireEvent.click(hashImg, { ctrlKey: true });
@@ -353,7 +333,7 @@ describe('MarkdownRenderer', () => {
   describe('Images', () => {
     it('should render images', () => {
       const { container } = render(
-        <MarkdownRenderer content="![Alt text](https://example.com/image.png)" />
+        <MarkdownRenderer content="![Alt text](https://example.com/image.png)" />,
       );
       const img = container.querySelector('img');
       expect(img).toHaveAttribute('src', 'https://example.com/image.png');
@@ -365,7 +345,7 @@ describe('MarkdownRenderer', () => {
         <MarkdownRenderer
           content="![Image](./images/logo.png)"
           baseUrl="https://github.com/user/repo"
-        />
+        />,
       );
       const img = container.querySelector('img');
       expect(img?.getAttribute('src')).toContain('github.com');
@@ -379,11 +359,11 @@ describe('MarkdownRenderer', () => {
         <MarkdownRenderer
           content="![Image](docs/images/hero.svg)"
           baseUrl="https://github.com/user/repo/issues/123"
-        />
+        />,
       );
       const img = container.querySelector('img');
       expect(img?.getAttribute('src')).toBe(
-        'https://github.com/user/repo/raw/HEAD/docs/images/hero.svg'
+        'https://github.com/user/repo/raw/HEAD/docs/images/hero.svg',
       );
     });
 
@@ -392,11 +372,11 @@ describe('MarkdownRenderer', () => {
         <MarkdownRenderer
           content="![Image](/docs/images/hero-dark.svg)"
           baseUrl="https://github.com/user/repo"
-        />
+        />,
       );
       const img = container.querySelector('img');
       expect(img?.getAttribute('src')).toBe(
-        'https://github.com/user/repo/raw/HEAD/docs/images/hero-dark.svg'
+        'https://github.com/user/repo/raw/HEAD/docs/images/hero-dark.svg',
       );
     });
 
@@ -408,7 +388,7 @@ describe('MarkdownRenderer', () => {
         <MarkdownRenderer
           content="![Image](docs/images/hero.svg)"
           baseUrl="https://x.com/someone/status/123"
-        />
+        />,
       );
       const img = container.querySelector('img');
       expect(img?.getAttribute('src')).toBe('docs/images/hero.svg');
@@ -420,18 +400,22 @@ describe('MarkdownRenderer', () => {
           enableHtml
           baseUrl="https://github.com/user/repo"
           content={
-            '<picture>'
-            + '<source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/hero-dark.svg 1x, docs/images/readme/hero-dark@2x.svg 2x">'
-            + '<img src="docs/images/readme/hero.svg" alt="hero">'
-            + '</picture>'
+            '<picture>' +
+            '<source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/hero-dark.svg 1x, docs/images/readme/hero-dark@2x.svg 2x">' +
+            '<img src="docs/images/readme/hero.svg" alt="hero">' +
+            '</picture>'
           }
-        />
+        />,
       );
 
       const source = container.querySelector('source');
       const srcSet = source?.getAttribute('srcset') ?? '';
-      expect(srcSet).toContain('https://github.com/user/repo/raw/HEAD/docs/images/readme/hero-dark.svg 1x');
-      expect(srcSet).toContain('https://github.com/user/repo/raw/HEAD/docs/images/readme/hero-dark@2x.svg 2x');
+      expect(srcSet).toContain(
+        'https://github.com/user/repo/raw/HEAD/docs/images/readme/hero-dark.svg 1x',
+      );
+      expect(srcSet).toContain(
+        'https://github.com/user/repo/raw/HEAD/docs/images/readme/hero-dark@2x.svg 2x',
+      );
       // The dark-mode candidate must not stay relative — Electron serves the UI
       // from file://, so a relative srcset 404s as file:///.../dist/<asset>.
       expect(srcSet).not.toContain('srcset="docs/');
@@ -442,7 +426,7 @@ describe('MarkdownRenderer', () => {
         <MarkdownRenderer
           content="![CDN](//cdn.example.com/images/logo.png)"
           baseUrl="https://github.com/user/repo"
-        />
+        />,
       );
       const img = container.querySelector('img');
       expect(img?.getAttribute('src')).toBe('https://cdn.example.com/images/logo.png');
@@ -454,12 +438,12 @@ describe('MarkdownRenderer', () => {
           enableHtml
           baseUrl="https://github.com/user/repo"
           content={
-            '<picture>'
-            + '<source srcset="javascript:alert(1) 1x, docs/images/hero.svg 1x">'
-            + '<img src="docs/images/hero.svg" alt="hero">'
-            + '</picture>'
+            '<picture>' +
+            '<source srcset="javascript:alert(1) 1x, docs/images/hero.svg 1x">' +
+            '<img src="docs/images/hero.svg" alt="hero">' +
+            '</picture>'
           }
-        />
+        />,
       );
 
       const srcSet = container.querySelector('source')?.getAttribute('srcset') ?? '';
@@ -473,12 +457,12 @@ describe('MarkdownRenderer', () => {
           enableHtml
           baseUrl="https://github.com/user/repo"
           content={
-            '<picture>'
-            + '<source type="image/avif" srcset="docs/images/hero.avif">'
-            + '<img src="docs/images/hero.png" alt="hero">'
-            + '</picture>'
+            '<picture>' +
+            '<source type="image/avif" srcset="docs/images/hero.avif">' +
+            '<img src="docs/images/hero.png" alt="hero">' +
+            '</picture>'
           }
-        />
+        />,
       );
 
       expect(container.querySelector('source')).toHaveAttribute('type', 'image/avif');
@@ -490,12 +474,12 @@ describe('MarkdownRenderer', () => {
           enableHtml
           baseUrl="https://github.com/user/repo"
           content={
-            '<picture>'
-            + '<source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.svg">'
-            + '<img src="docs/images/hero.svg" alt="hero">'
-            + '</picture>'
+            '<picture>' +
+            '<source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.svg">' +
+            '<img src="docs/images/hero.svg" alt="hero">' +
+            '</picture>'
           }
-        />
+        />,
       );
 
       // Browsers only read <source> when <img> is its direct child, so no
@@ -515,19 +499,19 @@ describe('MarkdownRenderer', () => {
           enableHtml
           baseUrl="https://github.com/user/repo"
           content={
-            '<picture>'
-            + '<source srcset="https://cdn.example.com/w_800,q_auto/hero.jpg 1x, docs/images/hero@2x.jpg 2x">'
-            + '<img src="docs/images/hero.jpg" alt="hero">'
-            + '</picture>'
+            '<picture>' +
+            '<source srcset="https://cdn.example.com/w_800,q_auto/hero.jpg 1x, docs/images/hero@2x.jpg 2x">' +
+            '<img src="docs/images/hero.jpg" alt="hero">' +
+            '</picture>'
           }
-        />
+        />,
       );
 
       const srcSet = container.querySelector('source')?.getAttribute('srcset') ?? '';
       // The CDN URL keeps its own commas; only the relative candidate is rewritten.
       expect(srcSet).toBe(
-        'https://cdn.example.com/w_800,q_auto/hero.jpg 1x, '
-        + 'https://github.com/user/repo/raw/HEAD/docs/images/hero@2x.jpg 2x'
+        'https://cdn.example.com/w_800,q_auto/hero.jpg 1x, ' +
+          'https://github.com/user/repo/raw/HEAD/docs/images/hero@2x.jpg 2x',
       );
     });
 
@@ -536,12 +520,12 @@ describe('MarkdownRenderer', () => {
         <MarkdownRenderer
           enableHtml
           content={
-            '<picture>'
-            + '<source srcset="//cdn.example.com/hero.webp 1x, data:image/png;base64,AAAA 1x, docs/images/hero.png 2x">'
-            + '<img src="hero.png" alt="hero">'
-            + '</picture>'
+            '<picture>' +
+            '<source srcset="//cdn.example.com/hero.webp 1x, data:image/png;base64,AAAA 1x, docs/images/hero.png 2x">' +
+            '<img src="hero.png" alt="hero">' +
+            '</picture>'
           }
-        />
+        />,
       );
 
       const srcSet = container.querySelector('source')?.getAttribute('srcset') ?? '';
@@ -557,12 +541,12 @@ describe('MarkdownRenderer', () => {
           enableHtml
           baseUrl="https://github.com/user/repo"
           content={
-            '<picture>'
-            + `<source srcset="${selectedSrc}">`
-            + '<img src="docs/images/hero.svg" alt="hero">'
-            + '</picture>'
+            '<picture>' +
+            `<source srcset="${selectedSrc}">` +
+            '<img src="docs/images/hero.svg" alt="hero">' +
+            '</picture>'
           }
-        />
+        />,
       );
 
       const img = container.querySelector('img') as HTMLImageElement;
@@ -586,7 +570,9 @@ describe('MarkdownRenderer', () => {
         .spyOn(HTMLAnchorElement.prototype, 'click')
         .mockImplementation(() => undefined);
       try {
-        const downloadButton = overlay?.querySelector('button[title="下载图片"]') as HTMLButtonElement;
+        const downloadButton = overlay?.querySelector(
+          'button[title="下载图片"]',
+        ) as HTMLButtonElement;
         expect(downloadButton).toBeInTheDocument();
 
         fireEvent.click(downloadButton);
@@ -603,12 +589,12 @@ describe('MarkdownRenderer', () => {
           enableHtml
           baseUrl="https://github.com/user/repo"
           content={
-            '<picture>'
-            + '<source srcset="https://cdn.example.com/hero-dark.svg">'
-            + '<img src="docs/images/hero.svg" alt="hero">'
-            + '</picture>'
+            '<picture>' +
+            '<source srcset="https://cdn.example.com/hero-dark.svg">' +
+            '<img src="docs/images/hero.svg" alt="hero">' +
+            '</picture>'
           }
-        />
+        />,
       );
 
       // jsdom reports an empty currentSrc, so the load keeps the fallback URL.
@@ -621,7 +607,7 @@ describe('MarkdownRenderer', () => {
       expect(overlay).toHaveClass('z-lightbox');
       expect(overlay?.querySelector('img')).toHaveAttribute(
         'src',
-        'https://github.com/user/repo/raw/HEAD/docs/images/hero.svg'
+        'https://github.com/user/repo/raw/HEAD/docs/images/hero.svg',
       );
     });
   });
@@ -787,14 +773,18 @@ describe('MarkdownRenderer', () => {
       expect(document.querySelector('[data-slot="lightbox-content"]')).not.toBeInTheDocument();
 
       fireEvent.click(triggerImg);
-      const reopenedContent = document.querySelector('[data-slot="lightbox-content"]') as HTMLElement;
+      const reopenedContent = document.querySelector(
+        '[data-slot="lightbox-content"]',
+      ) as HTMLElement;
       const reopenedImg = reopenedContent.querySelector('img') as HTMLImageElement;
       expect(reopenedContent).toHaveTextContent('100%');
       expect(reopenedImg.style.transform).toMatch(/scale\(1\) translate\(0px(?:, 0px)?\)/);
     });
 
     it('provides an accessible fallback dialog title when alt text is empty', () => {
-      const { container } = render(<MarkdownRenderer content="![](https://example.com/no-alt.png)" />);
+      const { container } = render(
+        <MarkdownRenderer content="![](https://example.com/no-alt.png)" />,
+      );
       const triggerImg = container.querySelector('img') as HTMLImageElement;
       fireEvent.click(triggerImg);
 
@@ -806,7 +796,7 @@ describe('MarkdownRenderer', () => {
       const { rerender } = render(
         <KeepAliveViewActiveContext.Provider value={true}>
           <MarkdownRenderer content="![Keep-alive diagram](https://example.com/keep-alive.png)" />
-        </KeepAliveViewActiveContext.Provider>
+        </KeepAliveViewActiveContext.Provider>,
       );
 
       const triggerImg = screen.getByAltText('Keep-alive diagram');
@@ -819,7 +809,7 @@ describe('MarkdownRenderer', () => {
       rerender(
         <KeepAliveViewActiveContext.Provider value={false}>
           <MarkdownRenderer content="![Keep-alive diagram](https://example.com/keep-alive.png)" />
-        </KeepAliveViewActiveContext.Provider>
+        </KeepAliveViewActiveContext.Provider>,
       );
 
       expect(document.querySelector('[data-slot="lightbox-overlay"]')).not.toBeInTheDocument();
@@ -829,7 +819,7 @@ describe('MarkdownRenderer', () => {
       rerender(
         <KeepAliveViewActiveContext.Provider value={true}>
           <MarkdownRenderer content="![Keep-alive diagram](https://example.com/keep-alive.png)" />
-        </KeepAliveViewActiveContext.Provider>
+        </KeepAliveViewActiveContext.Provider>,
       );
 
       expect(document.querySelector('[data-slot="lightbox-overlay"]')).toBeInTheDocument();
@@ -841,7 +831,7 @@ describe('MarkdownRenderer', () => {
       const { rerender } = render(
         <KeepAliveViewActiveContext.Provider value={true}>
           <MarkdownRenderer content="![Focus diagram](https://example.com/focus.png)" />
-        </KeepAliveViewActiveContext.Provider>
+        </KeepAliveViewActiveContext.Provider>,
       );
 
       const triggerImg = screen.getByAltText('Focus diagram');
@@ -852,7 +842,7 @@ describe('MarkdownRenderer', () => {
       rerender(
         <KeepAliveViewActiveContext.Provider value={false}>
           <MarkdownRenderer content="![Focus diagram](https://example.com/focus.png)" />
-        </KeepAliveViewActiveContext.Provider>
+        </KeepAliveViewActiveContext.Provider>,
       );
 
       expect(document.querySelector('[data-slot="lightbox-content"]')).not.toBeInTheDocument();
@@ -863,7 +853,7 @@ describe('MarkdownRenderer', () => {
       rerender(
         <KeepAliveViewActiveContext.Provider value={true}>
           <MarkdownRenderer content="![Focus diagram](https://example.com/focus.png)" />
-        </KeepAliveViewActiveContext.Provider>
+        </KeepAliveViewActiveContext.Provider>,
       );
 
       expect(document.querySelector('[data-slot="lightbox-content"]')).toBeInTheDocument();
@@ -879,7 +869,7 @@ describe('MarkdownRenderer', () => {
       const { rerender } = render(
         <KeepAliveViewActiveContext.Provider value={true}>
           <MarkdownRenderer content="![Draggable diagram](https://example.com/drag.png)" />
-        </KeepAliveViewActiveContext.Provider>
+        </KeepAliveViewActiveContext.Provider>,
       );
 
       const triggerImg = screen.getByAltText('Draggable diagram');
@@ -898,14 +888,14 @@ describe('MarkdownRenderer', () => {
       rerender(
         <KeepAliveViewActiveContext.Provider value={false}>
           <MarkdownRenderer content="![Draggable diagram](https://example.com/drag.png)" />
-        </KeepAliveViewActiveContext.Provider>
+        </KeepAliveViewActiveContext.Provider>,
       );
       expect(document.querySelector('[data-slot="lightbox-content"]')).not.toBeInTheDocument();
 
       rerender(
         <KeepAliveViewActiveContext.Provider value={true}>
           <MarkdownRenderer content="![Draggable diagram](https://example.com/drag.png)" />
-        </KeepAliveViewActiveContext.Provider>
+        </KeepAliveViewActiveContext.Provider>,
       );
 
       const reopenedStage = document.querySelector('[data-slot="lightbox-stage"]') as HTMLElement;
@@ -933,14 +923,14 @@ describe('MarkdownRenderer', () => {
       // react-markdown v10 下 pre 收到的子元素 type 是覆写后的 code 组件；
       // 握手失效时外层裸 <pre> 会包住 CodeBlock 自己的 <pre>（双份背景/内边距）。
       const { container } = render(
-        <MarkdownRenderer content={'```javascript\nconst a = 1;\n```'} />
+        <MarkdownRenderer content={'```javascript\nconst a = 1;\n```'} />,
       );
       expect(container.querySelector('pre pre')).toBeNull();
     });
 
     it('should route language-less fenced blocks through CodeBlock (copy button + trim)', () => {
       const { container } = render(
-        <MarkdownRenderer content={'```\n\nplain fenced text\n\n```'} />
+        <MarkdownRenderer content={'```\n\nplain fenced text\n\n```'} />,
       );
       expect(container.querySelector('pre pre')).toBeNull();
       expect(container.querySelector('button[aria-label="复制代码"]')).toBeInTheDocument();
@@ -954,15 +944,13 @@ describe('MarkdownRenderer', () => {
     });
 
     it('should normalize language aliases', () => {
-      const { container } = render(
-        <MarkdownRenderer content={'```sh\necho "hello"\n```'} />
-      );
+      const { container } = render(<MarkdownRenderer content={'```sh\necho "hello"\n```'} />);
       expect(container.querySelector('.language-bash')).toBeInTheDocument();
     });
 
     it('should render mermaid fences as diagrams', async () => {
       const { container } = render(
-        <MarkdownRenderer content={'```mermaid\nflowchart TD\nA-->B\n```'} />
+        <MarkdownRenderer content={'```mermaid\nflowchart TD\nA-->B\n```'} />,
       );
       await waitFor(() => {
         expect(container.querySelector('.mermaid')).toBeInTheDocument();
@@ -973,9 +961,7 @@ describe('MarkdownRenderer', () => {
 
   describe('GitHub Flavored Markdown', () => {
     it('should render task lists', () => {
-      const { container } = render(
-        <MarkdownRenderer content="- [x] Task 1" />
-      );
+      const { container } = render(<MarkdownRenderer content="- [x] Task 1" />);
       const checkboxes = container.querySelectorAll('input[type="checkbox"]');
       expect(checkboxes).toHaveLength(1);
       expect(checkboxes[0]).toHaveAttribute('checked');
@@ -999,10 +985,10 @@ describe('MarkdownRenderer', () => {
     it('should not re-render when content is the same', () => {
       const { rerender } = render(<MarkdownRenderer content="Test content" />);
       const initialElement = screen.getByText('Test content');
-      
+
       rerender(<MarkdownRenderer content="Test content" />);
       const afterElement = screen.getByText('Test content');
-      
+
       expect(initialElement).toBe(afterElement);
     });
 
@@ -1023,10 +1009,7 @@ describe('MarkdownRenderer', () => {
   describe('enableHtml prop', () => {
     it('should render HTML when enableHtml is true', () => {
       const { container } = render(
-        <MarkdownRenderer 
-          content='<strong>HTML content</strong>' 
-          enableHtml={true} 
-        />
+        <MarkdownRenderer content="<strong>HTML content</strong>" enableHtml={true} />,
       );
       expect(container.querySelector('strong')).toBeInTheDocument();
     });
@@ -1038,19 +1021,14 @@ describe('MarkdownRenderer', () => {
       headingIds.set('Test Heading', 'custom-id-123');
 
       const { container } = render(
-        <MarkdownRenderer
-          content="# Test Heading"
-          headingIds={headingIds}
-        />
+        <MarkdownRenderer content="# Test Heading" headingIds={headingIds} />,
       );
       const h1 = container.querySelector('h1');
       expect(h1).toHaveAttribute('id', 'custom-id-123');
     });
 
     it('should generate unique IDs for headings not in map', () => {
-      const { container } = render(
-        <MarkdownRenderer content="# New Heading" />
-      );
+      const { container } = render(<MarkdownRenderer content="# New Heading" />);
       const h1 = container.querySelector('h1');
       expect(h1?.getAttribute('id')).toMatch(/^heading-extra-\d+$/);
     });
@@ -1061,10 +1039,7 @@ describe('MarkdownRenderer', () => {
       headingIds.set('Setup__1', 'heading-1');
 
       const { container } = render(
-        <MarkdownRenderer
-          content={'# Setup\n\n# Setup'}
-          headingIds={headingIds}
-        />
+        <MarkdownRenderer content={'# Setup\n\n# Setup'} headingIds={headingIds} />,
       );
       const [first, second] = Array.from(container.querySelectorAll('h1'));
       expect(first).toHaveAttribute('id', 'heading-0');
@@ -1084,9 +1059,7 @@ describe('MarkdownRenderer', () => {
     });
 
     it('should keep alerts intact when HTML sanitization is enabled', () => {
-      const { container } = render(
-        <MarkdownRenderer content={alertContent} enableHtml={true} />
-      );
+      const { container } = render(<MarkdownRenderer content={alertContent} enableHtml={true} />);
       const alert = container.querySelector('.markdown-alert.markdown-alert-note');
       expect(alert).toBeInTheDocument();
       expect(alert?.querySelector('svg.octicon path')).toHaveAttribute('d');
@@ -1153,9 +1126,12 @@ describe('MarkdownRenderer', () => {
 
     it('should lazily load KaTeX and render display math', async () => {
       const { container } = render(<MarkdownRenderer content="$$E=mc^2$$" />);
-      await waitFor(() => {
-        expect(container.querySelector('.katex')).toBeInTheDocument();
-      }, { timeout: 5000 });
+      await waitFor(
+        () => {
+          expect(container.querySelector('.katex')).toBeInTheDocument();
+        },
+        { timeout: 5000 },
+      );
     }, 10000);
   });
 });

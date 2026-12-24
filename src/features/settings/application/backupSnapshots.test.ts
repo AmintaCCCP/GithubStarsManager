@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  buildBackupSnapshots,
-  formatBackupFilename,
-  isBackupFilename,
-} from './backupSnapshots';
+import { buildBackupSnapshots, formatBackupFilename, isBackupFilename } from './backupSnapshots';
 
 describe('backupSnapshots', () => {
   it('formats ASCII-safe UTC ISO timestamped filenames without colons', () => {
@@ -110,7 +106,9 @@ describe('backupSnapshots', () => {
       '..',
     ];
     for (const filename of unsafe) {
-      expect(isBackupFilename(filename), `expected unsafe: ${JSON.stringify(filename)}`).toBe(false);
+      expect(isBackupFilename(filename), `expected unsafe: ${JSON.stringify(filename)}`).toBe(
+        false,
+      );
     }
 
     const snapshots = buildBackupSnapshots([
@@ -152,7 +150,11 @@ describe('backupSnapshots', () => {
         size: 1024,
       },
       { filename: 'github-stars-backup-custom.json', lastModified: null, size: 512 },
-      { filename: 'github-stars-backup-custom.json', lastModified: '2026-12-19T00:00:00.000Z', size: null },
+      {
+        filename: 'github-stars-backup-custom.json',
+        lastModified: '2026-12-19T00:00:00.000Z',
+        size: null,
+      },
     ]);
 
     expect(snapshots).toHaveLength(2);

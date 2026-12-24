@@ -1,11 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { repositoryChatStorage } from './repositoryChatStorage';
-import type { RepositoryChatFeedback, RepositoryChatMessage, RepositoryChatSession, RepositoryChatToolEvent, ToolEvidence } from '../types/repositoryChat';
+import type {
+  RepositoryChatFeedback,
+  RepositoryChatMessage,
+  RepositoryChatSession,
+  RepositoryChatToolEvent,
+  ToolEvidence,
+} from '../types/repositoryChat';
 
 const scopeA = { accountId: 'account-a', accountLogin: 'alice' };
 const scopeB = { accountId: 'account-b', accountLogin: 'bob' };
 
-const createSession = (id: string, repoId: number, updatedAt: string, accountId = scopeA.accountId): RepositoryChatSession => ({
+const createSession = (
+  id: string,
+  repoId: number,
+  updatedAt: string,
+  accountId = scopeA.accountId,
+): RepositoryChatSession => ({
   id,
   repoId,
   accountId,
@@ -16,7 +27,11 @@ const createSession = (id: string, repoId: number, updatedAt: string, accountId 
   updatedAt,
 });
 
-const createMessage = (id: string, sessionId: string, evidenceIds: string[] = []): RepositoryChatMessage => ({
+const createMessage = (
+  id: string,
+  sessionId: string,
+  evidenceIds: string[] = [],
+): RepositoryChatMessage => ({
   id,
   sessionId,
   role: 'assistant',
@@ -96,7 +111,9 @@ describe('repositoryChatStorage local fallback', () => {
 
   it('filters, orders, and soft-deletes sessions strictly within the selected repository', async () => {
     await repositoryChatStorage.saveSession(createSession('older', 1, '2026-08-24T00:00:00.000Z'));
-    await repositoryChatStorage.saveSession(createSession('other-repository', 2, '2026-08-26T00:00:00.000Z'));
+    await repositoryChatStorage.saveSession(
+      createSession('other-repository', 2, '2026-08-26T00:00:00.000Z'),
+    );
     await repositoryChatStorage.saveSession(createSession('newer', 1, '2026-08-25T00:00:00.000Z'));
 
     await expect(repositoryChatStorage.listSessionsByRepository(1, scopeA)).resolves.toMatchObject([
@@ -114,13 +131,17 @@ describe('repositoryChatStorage local fallback', () => {
   });
 
   it('purges expired sessions for the active repository while retaining current sessions', async () => {
-    await repositoryChatStorage.saveSession(createSession('expired', 1, '2026-01-01T00:00:00.000Z'));
+    await repositoryChatStorage.saveSession(
+      createSession('expired', 1, '2026-01-01T00:00:00.000Z'),
+    );
     await repositoryChatStorage.saveSession(createSession('current', 1, new Date().toISOString()));
 
     await repositoryChatStorage.purgeExpiredSessions(1, 1, scopeA);
 
     await expect(repositoryChatStorage.getSession('expired', scopeA)).resolves.toBeNull();
-    await expect(repositoryChatStorage.getSession('current', scopeA)).resolves.toMatchObject({ id: 'current' });
+    await expect(repositoryChatStorage.getSession('current', scopeA)).resolves.toMatchObject({
+      id: 'current',
+    });
   });
 
   it('physically deletes all messages, tool events, and evidence connected to the deleted session', async () => {
@@ -128,7 +149,9 @@ describe('repositoryChatStorage local fallback', () => {
     const messageEvidence = createEvidence('message-evidence');
     const toolEvidence = createEvidence('tool-evidence');
     await repositoryChatStorage.saveSession(session);
-    await repositoryChatStorage.saveMessage(createMessage('message-1', session.id, [messageEvidence.id]));
+    await repositoryChatStorage.saveMessage(
+      createMessage('message-1', session.id, [messageEvidence.id]),
+    );
     await repositoryChatStorage.saveToolEvent(createToolEvent(session.id, toolEvidence.id));
     await repositoryChatStorage.saveEvidence(messageEvidence);
     await repositoryChatStorage.saveEvidence(toolEvidence);
@@ -138,7 +161,9 @@ describe('repositoryChatStorage local fallback', () => {
     await expect(repositoryChatStorage.getSession(session.id, scopeA)).resolves.toBeNull();
     await expect(repositoryChatStorage.listMessages(session.id, scopeA)).resolves.toEqual([]);
     await expect(repositoryChatStorage.listToolEvents(session.id, scopeA)).resolves.toEqual([]);
-    await expect(repositoryChatStorage.listEvidence([messageEvidence.id, toolEvidence.id])).resolves.toEqual([]);
+    await expect(
+      repositoryChatStorage.listEvidence([messageEvidence.id, toolEvidence.id]),
+    ).resolves.toEqual([]);
   });
 
   it('only purges a session when the empty-session cleanup confirms it has no messages', async () => {
@@ -148,12 +173,15 @@ describe('repositoryChatStorage local fallback', () => {
 
     await repositoryChatStorage.permanentlyDeleteSession(session.id, scopeA, { onlyIfEmpty: true });
 
-    await expect(repositoryChatStorage.getSession(session.id, scopeA)).resolves.toMatchObject({ id: session.id });
+    await expect(repositoryChatStorage.getSession(session.id, scopeA)).resolves.toMatchObject({
+      id: session.id,
+    });
   });
 
   it('rejects writes to a session that no longer exists', async () => {
-    await expect(repositoryChatStorage.saveMessage(createMessage('orphan', 'missing-session')))
-      .rejects.toThrow('Repository chat session not found: missing-session');
+    await expect(
+      repositoryChatStorage.saveMessage(createMessage('orphan', 'missing-session')),
+    ).rejects.toThrow('Repository chat session not found: missing-session');
   });
 
   it('renames from the latest persisted session instead of a stale full snapshot', async () => {
@@ -180,13 +208,17 @@ describe('repositoryChatStorage local fallback', () => {
     await repositoryChatStorage.renameSession(session.id, 'Renamed by user', scopeA);
     const renamed = await repositoryChatStorage.getSession(session.id, scopeA);
 
-    const updated = await repositoryChatStorage.updateSessionMetadata({
-      ...session,
-      title: 'Old title',
-      modelConfigId: 'model-2',
-      modelLabelAtTime: 'Model 2',
-      updatedAt: new Date(Date.now() - 1000).toISOString(),
-    }, scopeA, { titleIfCurrent: 'Old title' });
+    const updated = await repositoryChatStorage.updateSessionMetadata(
+      {
+        ...session,
+        title: 'Old title',
+        modelConfigId: 'model-2',
+        modelLabelAtTime: 'Model 2',
+        updatedAt: new Date(Date.now() - 1000).toISOString(),
+      },
+      scopeA,
+      { titleIfCurrent: 'Old title' },
+    );
 
     expect(updated).toMatchObject({
       title: 'Renamed by user',
@@ -197,9 +229,15 @@ describe('repositoryChatStorage local fallback', () => {
   });
 
   it('lists recent sessions across repositories in recency order with a limit', async () => {
-    await repositoryChatStorage.saveSession(createSession('repo1-older', 1, '2026-08-24T00:00:00.000Z'));
-    await repositoryChatStorage.saveSession(createSession('repo2-newer', 2, '2026-08-26T00:00:00.000Z'));
-    await repositoryChatStorage.saveSession(createSession('repo1-middle', 1, '2026-08-25T00:00:00.000Z'));
+    await repositoryChatStorage.saveSession(
+      createSession('repo1-older', 1, '2026-08-24T00:00:00.000Z'),
+    );
+    await repositoryChatStorage.saveSession(
+      createSession('repo2-newer', 2, '2026-08-26T00:00:00.000Z'),
+    );
+    await repositoryChatStorage.saveSession(
+      createSession('repo1-middle', 1, '2026-08-25T00:00:00.000Z'),
+    );
 
     await expect(repositoryChatStorage.listRecentSessions(scopeA, 2)).resolves.toMatchObject([
       { id: 'repo2-newer', repoId: 2 },
@@ -219,17 +257,27 @@ describe('repositoryChatStorage local fallback', () => {
   });
 
   it('partitions lists, reads, messages, and deletes by account id', async () => {
-    await repositoryChatStorage.saveSession(createSession('alice-session', 1, '2026-08-26T00:00:00.000Z'));
-    await repositoryChatStorage.saveSession(createSession('bob-session', 1, '2026-08-27T00:00:00.000Z', scopeB.accountId));
+    await repositoryChatStorage.saveSession(
+      createSession('alice-session', 1, '2026-08-26T00:00:00.000Z'),
+    );
+    await repositoryChatStorage.saveSession(
+      createSession('bob-session', 1, '2026-08-27T00:00:00.000Z', scopeB.accountId),
+    );
     await repositoryChatStorage.saveMessage(createMessage('bob-message', 'bob-session'));
 
-    await expect(repositoryChatStorage.listRecentSessions(scopeA)).resolves.toMatchObject([{ id: 'alice-session' }]);
-    await expect(repositoryChatStorage.listSessionsByRepository(1, scopeA)).resolves.toMatchObject([{ id: 'alice-session' }]);
+    await expect(repositoryChatStorage.listRecentSessions(scopeA)).resolves.toMatchObject([
+      { id: 'alice-session' },
+    ]);
+    await expect(repositoryChatStorage.listSessionsByRepository(1, scopeA)).resolves.toMatchObject([
+      { id: 'alice-session' },
+    ]);
     await expect(repositoryChatStorage.getSession('bob-session', scopeA)).resolves.toBeNull();
     await expect(repositoryChatStorage.listMessages('bob-session', scopeA)).resolves.toEqual([]);
 
     await repositoryChatStorage.permanentlyDeleteSession('bob-session', scopeA);
-    await expect(repositoryChatStorage.getSession('bob-session', scopeB)).resolves.toMatchObject({ id: 'bob-session' });
+    await expect(repositoryChatStorage.getSession('bob-session', scopeB)).resolves.toMatchObject({
+      id: 'bob-session',
+    });
   });
 
   it('claims a legacy login-tagged session for the active account but hides untagged rows', async () => {
@@ -255,15 +303,28 @@ describe('repositoryChatStorage local fallback', () => {
   });
 
   it('partitions feedback by session and account', async () => {
-    await repositoryChatStorage.saveSession(createSession('alice-session', 1, '2026-08-26T00:00:00.000Z'));
-    await repositoryChatStorage.saveSession(createSession('bob-session', 1, '2026-08-27T00:00:00.000Z', scopeB.accountId));
+    await repositoryChatStorage.saveSession(
+      createSession('alice-session', 1, '2026-08-26T00:00:00.000Z'),
+    );
+    await repositoryChatStorage.saveSession(
+      createSession('bob-session', 1, '2026-08-27T00:00:00.000Z', scopeB.accountId),
+    );
 
-    await repositoryChatStorage.saveFeedback(createFeedback('alice-session', 'alice-message'), scopeA);
-    await repositoryChatStorage.saveFeedback(createFeedback('bob-session', 'bob-message', scopeB.accountId, 'down'), scopeB);
-    await expect(repositoryChatStorage.saveFeedback(createFeedback('bob-session', 'forged-message'), scopeA))
-      .rejects.toThrow('Repository chat feedback session is inaccessible');
+    await repositoryChatStorage.saveFeedback(
+      createFeedback('alice-session', 'alice-message'),
+      scopeA,
+    );
+    await repositoryChatStorage.saveFeedback(
+      createFeedback('bob-session', 'bob-message', scopeB.accountId, 'down'),
+      scopeB,
+    );
+    await expect(
+      repositoryChatStorage.saveFeedback(createFeedback('bob-session', 'forged-message'), scopeA),
+    ).rejects.toThrow('Repository chat feedback session is inaccessible');
 
-    await expect(repositoryChatStorage.listFeedback('alice-session', scopeA)).resolves.toMatchObject([
+    await expect(
+      repositoryChatStorage.listFeedback('alice-session', scopeA),
+    ).resolves.toMatchObject([
       { messageId: 'alice-message', accountId: scopeA.accountId, rating: 'up' },
     ]);
     await expect(repositoryChatStorage.listFeedback('bob-session', scopeB)).resolves.toMatchObject([
@@ -302,18 +363,25 @@ describe('repositoryChatStorage local fallback', () => {
   it('rejects fallback writes when localStorage persistence is unavailable', async () => {
     // 直接把 window.localStorage 换成抛错桩：不同平台的 jsdom 对 Storage 原型/
     // 实例方法的实现有差异，逐方法 spy 在 CI（Linux）上不可靠。
-    const storageError = () => { throw new DOMException('storage is unavailable'); };
+    const storageError = () => {
+      throw new DOMException('storage is unavailable');
+    };
     const throwingStorage = {
       getItem: storageError,
       setItem: storageError,
       removeItem: storageError,
       clear: storageError,
       key: storageError,
-      get length() { throw new DOMException('storage is unavailable'); },
+      get length() {
+        throw new DOMException('storage is unavailable');
+      },
     };
     Object.defineProperty(window, 'localStorage', { configurable: true, value: throwingStorage });
 
-    await expect(repositoryChatStorage.saveSession(createSession('cannot-persist', 1, '2026-08-26T00:00:00.000Z')))
-      .rejects.toThrow('unable to persist fallback snapshot');
+    await expect(
+      repositoryChatStorage.saveSession(
+        createSession('cannot-persist', 1, '2026-08-26T00:00:00.000Z'),
+      ),
+    ).rejects.toThrow('unable to persist fallback snapshot');
   });
 });

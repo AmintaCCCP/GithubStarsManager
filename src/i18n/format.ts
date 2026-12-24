@@ -68,7 +68,8 @@ export function getDateFnsLocale(language: AppLanguage): Locale {
 }
 
 /** Intl 用的 BCP 47 tag。 */
-export const getIntlLocale = (language: AppLanguage): string => languageDefinition(language).intlLocale;
+export const getIntlLocale = (language: AppLanguage): string =>
+  languageDefinition(language).intlLocale;
 
 /** 按当前语言格式化数字（替代无 locale 的裸 toLocaleString）。 */
 export const formatNumber = (value: number, language: AppLanguage): string =>

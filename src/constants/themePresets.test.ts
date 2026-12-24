@@ -40,18 +40,25 @@ const PALETTE_KEYS = [
 
 /** HSL triplet ("H S% L%") to sRGB channels in [0, 255]. */
 function tripletToRgb(triplet: string): [number, number, number] {
-  const [h, s, l] = triplet.split(/\s+/).map((part) => Number.parseFloat(part) / (part.includes('%') ? 100 : 360));
+  const [h, s, l] = triplet
+    .split(/\s+/)
+    .map((part) => Number.parseFloat(part) / (part.includes('%') ? 100 : 360));
   const c = (1 - Math.abs(2 * l - 1)) * s;
   const hue = h * 360;
   const x = c * (1 - Math.abs(((hue / 60) % 2) - 1));
   const m = l - c / 2;
   const rgb: [number, number, number] =
-    hue < 60 ? [c, x, 0]
-    : hue < 120 ? [x, c, 0]
-    : hue < 180 ? [0, c, x]
-    : hue < 240 ? [0, x, c]
-    : hue < 300 ? [x, 0, c]
-    : [c, 0, x];
+    hue < 60
+      ? [c, x, 0]
+      : hue < 120
+        ? [x, c, 0]
+        : hue < 180
+          ? [0, c, x]
+          : hue < 240
+            ? [0, x, c]
+            : hue < 300
+              ? [x, 0, c]
+              : [c, 0, x];
   return rgb.map((channel) => (channel + m) * 255) as [number, number, number];
 }
 
@@ -65,7 +72,9 @@ function relativeLuminance(rgb: [number, number, number]): number {
 }
 
 function contrast(a: string, b: string): number {
-  const [l1, l2] = [relativeLuminance(tripletToRgb(a)), relativeLuminance(tripletToRgb(b))].sort((x, y) => y - x);
+  const [l1, l2] = [relativeLuminance(tripletToRgb(a)), relativeLuminance(tripletToRgb(b))].sort(
+    (x, y) => y - x,
+  );
   return (l1 + 0.05) / (l2 + 0.05);
 }
 
@@ -228,9 +237,19 @@ describe('themePresets registry', () => {
     const css = buildThemePresetCss();
     for (const preset of THEME_PRESETS) {
       if (preset.id === DEFAULT_THEME_PRESET_ID) continue;
-      const subtleMatch = css.match(new RegExp(`\\[data-theme='${preset.id}'\\][\\s\\S]*?--shadow-opacity: ([0-9.]+);`));
-      const elevatedMatch = css.match(new RegExp(`\\[data-theme='${preset.id}'\\][\\s\\S]*?--app-shadow-elevated: 0 12px 32px hsl\\(var\\(--shadow-color\\) / ([0-9.]+)\\)`));
-      const dialogMatch = css.match(new RegExp(`\\[data-theme='${preset.id}'\\][\\s\\S]*?--app-shadow-dialog: 0 20px 48px hsl\\(var\\(--shadow-color\\) / ([0-9.]+)\\)`));
+      const subtleMatch = css.match(
+        new RegExp(`\\[data-theme='${preset.id}'\\][\\s\\S]*?--shadow-opacity: ([0-9.]+);`),
+      );
+      const elevatedMatch = css.match(
+        new RegExp(
+          `\\[data-theme='${preset.id}'\\][\\s\\S]*?--app-shadow-elevated: 0 12px 32px hsl\\(var\\(--shadow-color\\) / ([0-9.]+)\\)`,
+        ),
+      );
+      const dialogMatch = css.match(
+        new RegExp(
+          `\\[data-theme='${preset.id}'\\][\\s\\S]*?--app-shadow-dialog: 0 20px 48px hsl\\(var\\(--shadow-color\\) / ([0-9.]+)\\)`,
+        ),
+      );
       expect(subtleMatch, `subtle opacity for ${preset.id}`).not.toBeNull();
       expect(elevatedMatch, `elevated opacity for ${preset.id}`).not.toBeNull();
       expect(dialogMatch, `dialog opacity for ${preset.id}`).not.toBeNull();

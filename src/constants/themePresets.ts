@@ -158,7 +158,9 @@ export const THEME_PRESETS: ThemePreset[] = (() => {
     if (id === DEFAULT_THEME_PRESET_ID) continue;
     const generated = byId.get(id);
     if (!generated) {
-      throw new Error(`themePresets: generated preset "${id}" is missing — rerun npm run gen:themes`);
+      throw new Error(
+        `themePresets: generated preset "${id}" is missing — rerun npm run gen:themes`,
+      );
     }
     ordered.push({
       id,
@@ -219,7 +221,10 @@ export function isThemePresetId(value: unknown): value is ThemePresetId {
  */
 export function resolveKnownThemePresetId(value: unknown): ThemePresetId | null {
   if (isThemePresetId(value)) return value;
-  if (typeof value === 'string' && Object.prototype.hasOwnProperty.call(LEGACY_THEME_PRESET_ALIASES, value)) {
+  if (
+    typeof value === 'string' &&
+    Object.prototype.hasOwnProperty.call(LEGACY_THEME_PRESET_ALIASES, value)
+  ) {
     return LEGACY_THEME_PRESET_ALIASES[value];
   }
   return null;

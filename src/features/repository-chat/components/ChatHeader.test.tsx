@@ -24,23 +24,31 @@ const session: RepositoryChatSession = {
   updatedAt: '2026-11-01T00:00:00.000Z',
 };
 
-const renderHeader = (overrides: { isSending?: boolean; isLoading?: boolean; onNew?: () => void; onDelete?: () => void } = {}) => render(
-  <ChatHeader
-    repository={repository}
-    session={session}
-    fullscreen={false}
-    historyOpen={false}
-    isSending={overrides.isSending}
-    isLoading={overrides.isLoading}
-    onNew={overrides.onNew ?? vi.fn()}
-    onToggleHistory={vi.fn()}
-    onToggleFullscreen={vi.fn()}
-    onOpenGithub={vi.fn()}
-    onExport={vi.fn()}
-    onSettings={vi.fn()}
-    onDelete={overrides.onDelete ?? vi.fn()}
-  />,
-);
+const renderHeader = (
+  overrides: {
+    isSending?: boolean;
+    isLoading?: boolean;
+    onNew?: () => void;
+    onDelete?: () => void;
+  } = {},
+) =>
+  render(
+    <ChatHeader
+      repository={repository}
+      session={session}
+      fullscreen={false}
+      historyOpen={false}
+      isSending={overrides.isSending}
+      isLoading={overrides.isLoading}
+      onNew={overrides.onNew ?? vi.fn()}
+      onToggleHistory={vi.fn()}
+      onToggleFullscreen={vi.fn()}
+      onOpenGithub={vi.fn()}
+      onExport={vi.fn()}
+      onSettings={vi.fn()}
+      onDelete={overrides.onDelete ?? vi.fn()}
+    />,
+  );
 
 describe('ChatHeader', () => {
   it('disables New chat with a stop-first tooltip while a turn is sending', () => {

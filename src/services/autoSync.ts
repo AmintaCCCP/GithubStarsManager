@@ -1,6 +1,9 @@
 import { backend, type SyncRevisions, type SyncSlice } from './backendAdapter';
 import { useAppStore } from '../store/useAppStore';
-import { CLIENT_ONLY_REPOSITORY_FIELDS, mergeRepositoriesPreservingLocalMetadata } from '../utils/repositoryMerge';
+import {
+  CLIENT_ONLY_REPOSITORY_FIELDS,
+  mergeRepositoriesPreservingLocalMetadata,
+} from '../utils/repositoryMerge';
 import { normalizeAssetFilters } from '../utils/assetFilters';
 import { createGitHubApiService } from './githubApiFactory';
 import { logger } from './logger';
@@ -297,7 +300,12 @@ const _keyCacheSorted: Array<string[] | null> = [null, null, null, null];
 // Same raw keys can be hashed with or without the ignored-key projection
 // (top-level repositories vs. a nested object that happens to share its key
 // list), so the cache entry is only valid for the same ignoredKeys reference.
-const _keyCacheIgnoredKeys: Array<ReadonlySet<string> | undefined | null> = [null, null, null, null];
+const _keyCacheIgnoredKeys: Array<ReadonlySet<string> | undefined | null> = [
+  null,
+  null,
+  null,
+  null,
+];
 let _keyCacheCursor = 0;
 
 function mixHashInt(v: number): void {
@@ -475,7 +483,11 @@ function streamHash(data: unknown, ignoredKeys?: ReadonlySet<string>): string {
   } finally {
     _keyCacheRaw[0] = _keyCacheRaw[1] = _keyCacheRaw[2] = _keyCacheRaw[3] = null;
     _keyCacheSorted[0] = _keyCacheSorted[1] = _keyCacheSorted[2] = _keyCacheSorted[3] = null;
-    _keyCacheIgnoredKeys[0] = _keyCacheIgnoredKeys[1] = _keyCacheIgnoredKeys[2] = _keyCacheIgnoredKeys[3] = null;
+    _keyCacheIgnoredKeys[0] =
+      _keyCacheIgnoredKeys[1] =
+      _keyCacheIgnoredKeys[2] =
+      _keyCacheIgnoredKeys[3] =
+        null;
   }
 
   // Final avalanche (Murmur3 fmix32) + cross-lane mixing
@@ -605,7 +617,7 @@ export function vectorSearchFingerprint(config: unknown): string {
 export function shouldPreserveLocalVectorSearch(
   backendConfig: unknown,
   localConfig: unknown,
-  isFirstSync: boolean
+  isFirstSync: boolean,
 ): boolean {
   if (!isFirstSync) return false;
   const b = (backendConfig ?? {}) as Record<string, unknown>;
@@ -623,7 +635,10 @@ export function shouldPreserveLocalVectorSearch(
  * the stored fingerprint (with the local token) would never match the backend's
  * empty token, and the poll→push loop would run forever.
  */
-export function shouldQueueVectorSearchRepairPush(backendConfig: unknown, localConfig: unknown): boolean {
+export function shouldQueueVectorSearchRepairPush(
+  backendConfig: unknown,
+  localConfig: unknown,
+): boolean {
   const b = (backendConfig ?? {}) as Record<string, unknown>;
   const l = (localConfig ?? {}) as Record<string, unknown>;
   const backendTokenUnusable = b.authTokenStatus === 'decrypt_failed' || !b.authToken;
@@ -632,7 +647,9 @@ export function shouldQueueVectorSearchRepairPush(backendConfig: unknown, localC
 
 function setRepositorySyncVisualState(isSyncing: boolean): void {
   if (typeof window === 'undefined') return;
-  window.dispatchEvent(new CustomEvent('gsm:repository-sync-visual-state', { detail: { isSyncing } }));
+  window.dispatchEvent(
+    new CustomEvent('gsm:repository-sync-visual-state', { detail: { isSyncing } }),
+  );
 }
 
 let _isRestoringAuth = false;
@@ -679,7 +696,9 @@ export async function tryRestoreAuthFromBackend(): Promise<boolean> {
     logger.info('sync.restoreAuth', 'Restored session from backend', { login: user.login });
     return true;
   } catch (err) {
-    logger.warn('sync.restoreAuth', 'Failed to restore session from backend', { error: err instanceof Error ? err.message : String(err) });
+    logger.warn('sync.restoreAuth', 'Failed to restore session from backend', {
+      error: err instanceof Error ? err.message : String(err),
+    });
     return false;
   } finally {
     _isRestoringAuth = false;
@@ -735,12 +754,13 @@ export async function syncLocalGitHubTokenToBackend(
  */
 export async function syncFromBackend(options: { force?: boolean } = {}): Promise<void> {
   if (!backend.isAvailable) return;
-  if (!options.force && (
-    _isSyncingFromBackendActive ||
-    _isPushingToBackend ||
-    hasPendingLocalChanges() ||
-    _debounceTimer
-  )) {
+  if (
+    !options.force &&
+    (_isSyncingFromBackendActive ||
+      _isPushingToBackend ||
+      hasPendingLocalChanges() ||
+      _debounceTimer)
+  ) {
     return;
   }
   if (options.force) {
@@ -761,501 +781,616 @@ export async function syncFromBackend(options: { force?: boolean } = {}): Promis
   _isSyncingFromBackendActive = true;
 
   const doSync = async () => {
-  const startTime = Date.now();
-  try {
-    let fetchedRevisions: SyncRevisions | null = null;
-    let fetchedRevisionsEtag: string | null = null;
-    let needsFetch: Record<SyncSlice, boolean> = {
-      repos: true,
-      releases: true,
-      ai: true,
-      webdav: true,
-      embedding: true,
-      vectorSearch: true,
-      settings: true,
-    };
+    const startTime = Date.now();
+    try {
+      let fetchedRevisions: SyncRevisions | null = null;
+      let fetchedRevisionsEtag: string | null = null;
+      let needsFetch: Record<SyncSlice, boolean> = {
+        repos: true,
+        releases: true,
+        ai: true,
+        webdav: true,
+        embedding: true,
+        vectorSearch: true,
+        settings: true,
+      };
 
-    const canUseRevisions = !_revisionsUnsupported && typeof backend.fetchSyncRevisions === 'function';
+      const canUseRevisions =
+        !_revisionsUnsupported && typeof backend.fetchSyncRevisions === 'function';
 
-    if (!options.force && canUseRevisions) {
-      let revResult: Awaited<ReturnType<typeof backend.fetchSyncRevisions>> | null = null;
-      try {
-        revResult = await backend.fetchSyncRevisions(_lastRevisionsEtag ?? undefined);
-      } catch (revErr) {
-        if (revErr instanceof Error && revErr.message === 'Backend not available') {
-          revResult = null;
-        } else {
-          throw revErr;
-        }
-      }
-      if (revResult?.status === 'not_modified') {
-        return;
-      }
-      if (revResult?.status === 'unsupported') {
-        _revisionsUnsupported = true;
-      } else if (revResult?.status === 'ok') {
-        fetchedRevisions = revResult.revisions;
-        fetchedRevisionsEtag = revResult.etag;
-        needsFetch = {
-          repos: _lastRevision.repos === null || _lastRevision.repos !== fetchedRevisions.repos,
-          releases: _lastRevision.releases === null || _lastRevision.releases !== fetchedRevisions.releases,
-          ai: _lastRevision.ai === null || _lastRevision.ai !== fetchedRevisions.ai,
-          webdav: _lastRevision.webdav === null || _lastRevision.webdav !== fetchedRevisions.webdav,
-          embedding: _lastRevision.embedding === null || _lastRevision.embedding !== fetchedRevisions.embedding,
-          vectorSearch: _lastRevision.vectorSearch === null || _lastRevision.vectorSearch !== fetchedRevisions.vectorSearch,
-          settings: _lastRevision.settings === null || _lastRevision.settings !== fetchedRevisions.settings,
-        };
-
-        if (!Object.values(needsFetch).some(Boolean)) {
-          if (fetchedRevisionsEtag) {
-            _lastRevisionsEtag = fetchedRevisionsEtag;
+      if (!options.force && canUseRevisions) {
+        let revResult: Awaited<ReturnType<typeof backend.fetchSyncRevisions>> | null = null;
+        try {
+          revResult = await backend.fetchSyncRevisions(_lastRevisionsEtag ?? undefined);
+        } catch (revErr) {
+          if (revErr instanceof Error && revErr.message === 'Backend not available') {
+            revResult = null;
+          } else {
+            throw revErr;
           }
+        }
+        if (revResult?.status === 'not_modified') {
           return;
         }
-      }
-    }
-
-    // If local edits arrived while checking revisions, let the push path run first.
-    if (!options.force && hasPendingLocalChanges()) {
-      return;
-    }
-
-    // Forced pulls must snapshot revisions BEFORE fetching slices. Fetching the
-    // manifest in parallel with slices allows a write that lands between a
-    // slice response and the manifest query to mark stale slice data as current,
-    // so that write would never be pulled. A snapshot taken first can only be
-    // older than the slice data; the next poll then detects the newer revision.
-    if (options.force && canUseRevisions) {
-      try {
-        const revResult = await backend.fetchSyncRevisions();
-        if (revResult.status === 'unsupported') {
+        if (revResult?.status === 'unsupported') {
           _revisionsUnsupported = true;
-        } else if (revResult.status === 'ok') {
+        } else if (revResult?.status === 'ok') {
           fetchedRevisions = revResult.revisions;
           fetchedRevisionsEtag = revResult.etag;
+          needsFetch = {
+            repos: _lastRevision.repos === null || _lastRevision.repos !== fetchedRevisions.repos,
+            releases:
+              _lastRevision.releases === null ||
+              _lastRevision.releases !== fetchedRevisions.releases,
+            ai: _lastRevision.ai === null || _lastRevision.ai !== fetchedRevisions.ai,
+            webdav:
+              _lastRevision.webdav === null || _lastRevision.webdav !== fetchedRevisions.webdav,
+            embedding:
+              _lastRevision.embedding === null ||
+              _lastRevision.embedding !== fetchedRevisions.embedding,
+            vectorSearch:
+              _lastRevision.vectorSearch === null ||
+              _lastRevision.vectorSearch !== fetchedRevisions.vectorSearch,
+            settings:
+              _lastRevision.settings === null ||
+              _lastRevision.settings !== fetchedRevisions.settings,
+          };
+
+          if (!Object.values(needsFetch).some(Boolean)) {
+            if (fetchedRevisionsEtag) {
+              _lastRevisionsEtag = fetchedRevisionsEtag;
+            }
+            return;
+          }
         }
-      } catch {
-        // Keep the forced pull working if the manifest endpoint fails; cached
-        // revisions stay unset and the next poll retries the manifest.
       }
-    }
 
-    const repositoriesBeforeFetch = useAppStore.getState().repositories;
-    const [
-      reposResult,
-      releasesResult,
-      aiResult,
-      webdavResult,
-      embeddingResult,
-      vectorSearchResult,
-      settingsResult,
-    ] = await Promise.allSettled([
-      needsFetch.repos ? backend.fetchRepositories() : Promise.resolve(null),
-      needsFetch.releases ? backend.fetchReleases() : Promise.resolve(null),
-      needsFetch.ai ? backend.fetchAIConfigs() : Promise.resolve(null),
-      needsFetch.webdav ? backend.fetchWebDAVConfigs() : Promise.resolve(null),
-      needsFetch.embedding ? backend.fetchEmbeddingConfigs() : Promise.resolve(null),
-      needsFetch.vectorSearch ? backend.fetchVectorSearchConfig() : Promise.resolve(null),
-      needsFetch.settings ? backend.fetchSettings() : Promise.resolve(null),
-    ]);
-
-    const commitSliceRevision = (slice: SyncSlice) => {
-      if (fetchedRevisions) {
-        _lastRevision[slice] = fetchedRevisions[slice];
+      // If local edits arrived while checking revisions, let the push path run first.
+      if (!options.force && hasPendingLocalChanges()) {
+        return;
       }
-    };
 
-    const finalizeRevisionsEtag = () => {
-      if (!fetchedRevisions) return;
-      if (
-        fetchedRevisionsEtag &&
-        ALL_SYNC_SLICES.every((slice) => _lastRevision[slice] === fetchedRevisions![slice])
-      ) {
-        _lastRevisionsEtag = fetchedRevisionsEtag;
-      } else {
-        _lastRevisionsEtag = null;
-      }
-    };
-
-    // Local edits made during the fetch must be pushed before applying the
-    // stale snapshot. The fetched repositories still matter: the queued full
-    // push would otherwise delete remotely arrived repositories missing from
-    // its request, so merge those into the store first. A fetched repository
-    // counts as arrived only when it was absent before the pull started —
-    // otherwise it was deleted locally during the fetch and must stay
-    // deleted — and is still absent from the store now.
-    if (hasPendingLocalChanges()) {
-      if (!needsFetch.repos) {
-        _hasPendingPush = true;
-      } else if (reposResult.status === 'fulfilled' && reposResult.value !== null) {
-        const repositoriesNow = useAppStore.getState().repositories;
-        const knownBeforeFetch = new Set(repositoriesBeforeFetch.map(repo => repo.id));
-        const knownNow = new Set(repositoriesNow.map(repo => repo.id));
-        const arrivedRemotely = reposResult.value.repositories.filter(repo =>
-          !knownBeforeFetch.has(repo.id) && !knownNow.has(repo.id)
-        );
-        if (arrivedRemotely.length > 0) {
-          useAppStore.getState().setRepositories([...repositoriesNow, ...arrivedRemotely]);
+      // Forced pulls must snapshot revisions BEFORE fetching slices. Fetching the
+      // manifest in parallel with slices allows a write that lands between a
+      // slice response and the manifest query to mark stale slice data as current,
+      // so that write would never be pulled. A snapshot taken first can only be
+      // older than the slice data; the next poll then detects the newer revision.
+      if (options.force && canUseRevisions) {
+        try {
+          const revResult = await backend.fetchSyncRevisions();
+          if (revResult.status === 'unsupported') {
+            _revisionsUnsupported = true;
+          } else if (revResult.status === 'ok') {
+            fetchedRevisions = revResult.revisions;
+            fetchedRevisionsEtag = revResult.etag;
+          }
+        } catch {
+          // Keep the forced pull working if the manifest endpoint fails; cached
+          // revisions stay unset and the next poll retries the manifest.
         }
-        // A completed fetch — an empty list included — proves the store is
-        // complete against the server, so its queued push is safe to drain.
-        _hasPendingPush = true;
       }
-      // A failed repositories fetch leaves the remote state unknown: the pull
-      // must not trigger a push of an unverified list, which would delete
-      // remotely arrived repositories. Pending local edits still sync through
-      // their own change-driven push once the backend is reachable.
-      return;
-    }
 
-    const changed = {
-      repos: false, releases: false, ai: false, webdav: false,
-      embedding: false, vectorSearch: false, settings: false,
-    };
+      const repositoriesBeforeFetch = useAppStore.getState().repositories;
+      const [
+        reposResult,
+        releasesResult,
+        aiResult,
+        webdavResult,
+        embeddingResult,
+        vectorSearchResult,
+        settingsResult,
+      ] = await Promise.allSettled([
+        needsFetch.repos ? backend.fetchRepositories() : Promise.resolve(null),
+        needsFetch.releases ? backend.fetchReleases() : Promise.resolve(null),
+        needsFetch.ai ? backend.fetchAIConfigs() : Promise.resolve(null),
+        needsFetch.webdav ? backend.fetchWebDAVConfigs() : Promise.resolve(null),
+        needsFetch.embedding ? backend.fetchEmbeddingConfigs() : Promise.resolve(null),
+        needsFetch.vectorSearch ? backend.fetchVectorSearchConfig() : Promise.resolve(null),
+        needsFetch.settings ? backend.fetchSettings() : Promise.resolve(null),
+      ]);
 
-    // Compute hashes only for fetched slices — skip hashing unchanged slices
-    const hashes: Record<string, string> = {};
-    if (needsFetch.repos && reposResult.status === 'fulfilled' && reposResult.value !== null) {
-      const hash = repositoryPayloadHash(reposResult.value.repositories);
-      if (options.force || hash !== _lastHash.repos) {
-        hashes.repos = hash;
-        changed.repos = true;
-      } else {
-        commitSliceRevision('repos');
-      }
-    }
-
-    if (needsFetch.releases && releasesResult.status === 'fulfilled' && releasesResult.value !== null) {
-      const hash = quickHash(releasesResult.value.releases);
-      if (options.force || hash !== _lastHash.releases) {
-        hashes.releases = hash;
-        changed.releases = true;
-      } else {
-        commitSliceRevision('releases');
-      }
-    }
-
-    if (needsFetch.ai && aiResult.status === 'fulfilled' && aiResult.value !== null) {
-      const hash = quickHash(aiResult.value);
-      if (options.force || hash !== _lastHash.ai) {
-        hashes.ai = hash;
-        changed.ai = true;
-      } else {
-        commitSliceRevision('ai');
-      }
-    }
-
-    if (needsFetch.webdav && webdavResult.status === 'fulfilled' && webdavResult.value !== null) {
-      const hash = quickHash(webdavResult.value);
-      if (options.force || hash !== _lastHash.webdav) {
-        hashes.webdav = hash;
-        changed.webdav = true;
-      } else {
-        commitSliceRevision('webdav');
-      }
-    }
-
-    if (needsFetch.embedding && embeddingResult.status === 'fulfilled' && embeddingResult.value !== null) {
-      const hash = quickHash(embeddingResult.value);
-      if (options.force || hash !== _lastHash.embedding) {
-        hashes.embedding = hash;
-        changed.embedding = true;
-      } else {
-        commitSliceRevision('embedding');
-      }
-    }
-
-    if (needsFetch.vectorSearch && vectorSearchResult.status === 'fulfilled' && vectorSearchResult.value !== null) {
-      const hash = vectorSearchFingerprint(vectorSearchResult.value);
-      if (options.force || hash !== _lastHash.vectorSearch) {
-        changed.vectorSearch = true;
-      } else {
-        commitSliceRevision('vectorSearch');
-      }
-    }
-
-    if (needsFetch.settings && settingsResult.status === 'fulfilled' && settingsResult.value !== null) {
-      const hash = quickHash(settingsResult.value);
-      if (options.force || hash !== _lastHash.settings) {
-        hashes.settings = hash;
-        changed.settings = true;
-      } else {
-        commitSliceRevision('settings');
-      }
-    }
-
-    // Only update store if backend data actually changed
-    if (!Object.values(changed).some(Boolean)) {
-      finalizeRevisionsEtag();
-      _isSyncingFromBackendActive = false;
-      return;
-    }
-
-    _isSyncingFromBackend = true;
-    if (changed.repos || changed.releases) {
-      setRepositorySyncVisualState(true);
-    }
-    const state = useAppStore.getState();
-
-    const reposHealthy = !needsFetch.repos || (reposResult.status === 'fulfilled' && reposResult.value !== null);
-
-    // Update store then commit hash & revision — only commit if setter succeeds
-    if (changed.repos && reposResult.status === 'fulfilled' && reposResult.value !== null) {
-      const backendRepos = reposResult.value.repositories;
-      const localRepos = state.repositories;
-      // Empty backend payloads never wipe local analysis during background
-      // polling. A forced login restore must apply the backend copy, including
-      // an empty list, because the user explicitly asked to restore from it.
-      if (!options.force && backendRepos.length === 0 && localRepos.length > 0) {
-        markAllSlicesDirty();
-        _hasPendingPush = true;
-      } else {
-        const merged = options.force
-          ? backendRepos
-          : mergeRepositoriesPreservingLocalMetadata(backendRepos, localRepos);
-        state.setRepositories(merged, options.force ? { allowEmpty: true } : undefined);
-        const reconciledSubscriptions = reconcileReleaseSubscriptionsFromRepositories(
-          merged,
-          useAppStore.getState().releaseSubscriptions,
-          { force: Boolean(options.force), previousRepositories: localRepos },
-        );
-        if (reconciledSubscriptions) {
-          useAppStore.setState({ releaseSubscriptions: reconciledSubscriptions });
+      const commitSliceRevision = (slice: SyncSlice) => {
+        if (fetchedRevisions) {
+          _lastRevision[slice] = fetchedRevisions[slice];
         }
-        // Commit the RAW backend hash, not the merged one. The merge preserves
-        // local-only metadata (e.g. vector_indexed_at) the backend never stores,
-        // so hashing `merged` here made the next poll's backend hash differ
-        // forever — re-applying setRepositories every poll cycle.
-        _lastHash.repos = hashes.repos;
-        commitSliceRevision('repos');
-      }
-    }
-    if (changed.releases && releasesResult.status === 'fulfilled' && releasesResult.value !== null) {
-      const backendReleases = releasesResult.value.releases;
-      if (!options.force && backendReleases.length === 0 && state.releases.length > 0) {
-        if (reposHealthy) {
-          markAllSlicesDirty();
+      };
+
+      const finalizeRevisionsEtag = () => {
+        if (!fetchedRevisions) return;
+        if (
+          fetchedRevisionsEtag &&
+          ALL_SYNC_SLICES.every((slice) => _lastRevision[slice] === fetchedRevisions![slice])
+        ) {
+          _lastRevisionsEtag = fetchedRevisionsEtag;
+        } else {
+          _lastRevisionsEtag = null;
+        }
+      };
+
+      // Local edits made during the fetch must be pushed before applying the
+      // stale snapshot. The fetched repositories still matter: the queued full
+      // push would otherwise delete remotely arrived repositories missing from
+      // its request, so merge those into the store first. A fetched repository
+      // counts as arrived only when it was absent before the pull started —
+      // otherwise it was deleted locally during the fetch and must stay
+      // deleted — and is still absent from the store now.
+      if (hasPendingLocalChanges()) {
+        if (!needsFetch.repos) {
+          _hasPendingPush = true;
+        } else if (reposResult.status === 'fulfilled' && reposResult.value !== null) {
+          const repositoriesNow = useAppStore.getState().repositories;
+          const knownBeforeFetch = new Set(repositoriesBeforeFetch.map((repo) => repo.id));
+          const knownNow = new Set(repositoriesNow.map((repo) => repo.id));
+          const arrivedRemotely = reposResult.value.repositories.filter(
+            (repo) => !knownBeforeFetch.has(repo.id) && !knownNow.has(repo.id),
+          );
+          if (arrivedRemotely.length > 0) {
+            useAppStore.getState().setRepositories([...repositoriesNow, ...arrivedRemotely]);
+          }
+          // A completed fetch — an empty list included — proves the store is
+          // complete against the server, so its queued push is safe to drain.
           _hasPendingPush = true;
         }
-      } else {
-        state.setReleases(backendReleases, options.force ? { allowEmpty: true } : undefined);
-        _lastHash.releases = hashes.releases;
-        commitSliceRevision('releases');
+        // A failed repositories fetch leaves the remote state unknown: the pull
+        // must not trigger a push of an unverified list, which would delete
+        // remotely arrived repositories. Pending local edits still sync through
+        // their own change-driven push once the backend is reachable.
+        return;
       }
-    }
-    if (changed.ai && aiResult.status === 'fulfilled' && aiResult.value !== null) {
-      // Filter out configs with decrypt_failed status — preserve local apiKey values
-      // to prevent backend decryption failures from overwriting valid local data.
-      const backendConfigs = aiResult.value;
-      const localConfigs = state.aiConfigs;
-      if (!options.force && _lastHash.ai === '' && backendConfigs.length === 0 && localConfigs.length > 0) {
-        logger.info('sync.pullFromBackend', 'Preserving local AI configs on empty backend bootstrap', {
-          localCount: localConfigs.length,
-        });
-        // Push only this slice: a full push would also send slices whose reads
-        // failed in this cycle (e.g. an empty embedding list), deleting them remotely.
-        if (reposHealthy) {
-          repairConfigSlice('ai');
-        }
-      } else {
-        const mergedConfigs = backendConfigs.map(bc => {
-          if (bc.apiKeyStatus === 'decrypt_failed' || !bc.apiKey) {
-            const local = localConfigs.find(lc => lc.id === bc.id);
-            if (local && local.apiKey) {
-              logger.warn('sync.decryptFailed', `Backend decrypt_failed for AI config "${bc.name}", preserving local apiKey`);
-              return { ...bc, apiKey: local.apiKey, apiKeyStatus: 'ok' as const };
-            }
-          }
-          return bc;
-        });
-        state.setAIConfigs(mergedConfigs);
-        // Store raw backend hash so change detection compares against the same payload.
-        // Using mergedConfigs would cause a mismatch and re-trigger on every poll.
-        _lastHash.ai = hashes.ai;
-        commitSliceRevision('ai');
-      }
-    }
-    if (changed.webdav && webdavResult.status === 'fulfilled' && webdavResult.value !== null) {
-      // Filter out configs with decrypt_failed status — preserve local password values
-      // to prevent backend decryption failures from overwriting valid local data.
-      const backendConfigs = webdavResult.value;
-      const localConfigs = state.webdavConfigs;
-      const mergedConfigs = backendConfigs.map(bc => {
-        if (bc.passwordStatus === 'decrypt_failed' || !bc.password) {
-          const local = localConfigs.find(lc => lc.id === bc.id);
-          if (local && local.password) {
-            logger.warn('sync.decryptFailed', `Backend decrypt_failed for WebDAV config "${bc.name}", preserving local password`);
-            return { ...bc, password: local.password, passwordStatus: 'ok' as const };
-          }
-        }
-        return bc;
-      });
-      // Never persist a target another profile already uses: keep this profile's
-      // own config for the same id, otherwise drop the conflicting item entirely.
-      const acceptedConfigs: typeof mergedConfigs = [];
-      for (const cfg of mergedConfigs) {
-        const conflict = findConflictingWebdavProfile(cfg.url, cfg.path);
-        if (conflict) {
-          const conflictingProfile = conflict.login || conflict.id;
-          logger.warn('sync.profileConflict', `Pulled WebDAV config "${cfg.name}" conflicts with profile ${conflictingProfile}`);
-          notifyProfileConflict({ kind: 'webdav', conflictingProfile });
-          const local = localConfigs.find(lc => lc.id === cfg.id);
-          if (local) acceptedConfigs.push(local);
-          continue;
-        }
-        acceptedConfigs.push(cfg);
-      }
-      state.setWebDAVConfigs(acceptedConfigs);
-      // Store raw backend hash for consistent change detection
-      _lastHash.webdav = hashes.webdav;
-      commitSliceRevision('webdav');
-    }
-    if (changed.embedding && embeddingResult.status === 'fulfilled' && embeddingResult.value !== null) {
-      const backendConfigs = embeddingResult.value;
-      const localConfigs = state.embeddingConfigs;
-      if (!options.force && _lastHash.embedding === '' && backendConfigs.length === 0 && localConfigs.length > 0) {
-        logger.info('sync.pullFromBackend', 'Preserving local embedding configs on empty backend bootstrap', {
-          localCount: localConfigs.length,
-        });
-        // Push only this slice: a full push would also send slices whose reads
-        // failed in this cycle (e.g. an empty AI list), deleting them remotely.
-        if (reposHealthy) {
-          repairConfigSlice('embedding');
-        }
-      } else {
-        const mergedConfigs = backendConfigs.map(bc => {
-          if (bc.apiKeyStatus === 'decrypt_failed' || !bc.apiKey) {
-            const local = localConfigs.find(lc => lc.id === bc.id);
-            if (local && local.apiKey) {
-              logger.warn('sync.decryptFailed', `Backend decrypt_failed for embedding config "${bc.name}", preserving local apiKey`);
-              return { ...bc, apiKey: local.apiKey, apiKeyStatus: 'ok' as const };
-            }
-          }
-          return bc;
-        });
-        state.setEmbeddingConfigs(mergedConfigs);
-        _lastHash.embedding = hashes.embedding;
-        commitSliceRevision('embedding');
-      }
-    }
-    if (changed.vectorSearch && vectorSearchResult.status === 'fulfilled' && vectorSearchResult.value !== null) {
-      const backendConfig = vectorSearchResult.value;
-      const localConfig = state.vectorSearchConfig;
-      // Bootstrap guard (mirrors repositories): a fresh/empty backend must not
-      // wipe a locally-configured vector search — keep local and push it up.
-      if (shouldPreserveLocalVectorSearch(backendConfig, localConfig, _lastHash.vectorSearch === '')) {
-        if (reposHealthy) {
-          repairConfigSlice('vectorSearch');
-        }
-      } else {
-        let needsRepairPush = false;
-        // Preserve local authToken if backend returned empty or decrypt_failed,
-        // and repair the backend with it. Without the push the preserved token
-        // stays local-only and the poll loop keeps re-detecting the fingerprint
-        // mismatch.
-        if (shouldQueueVectorSearchRepairPush(backendConfig, localConfig)) {
-          logger.warn('sync.decryptFailed', 'Backend decrypt_failed for vector search authToken, preserving local value');
-          backendConfig.authToken = localConfig.authToken;
-          needsRepairPush = true;
-        }
-        const vectorConflict = backendConfig.workerUrl
-          ? findConflictingVectorProfile(backendConfig.workerUrl)
-          : null;
-        if (vectorConflict) {
-          const conflictingProfile = vectorConflict.login || vectorConflict.id;
-          logger.warn('sync.profileConflict', `Pulled Vector Search Worker URL conflicts with profile ${conflictingProfile}`);
-          notifyProfileConflict({ kind: 'vector', conflictingProfile });
-          // Keep the local config: applying a Worker URL another profile owns would
-          // route this profile's searches and index writes into a shared index.
-          needsRepairPush = true;
+
+      const changed = {
+        repos: false,
+        releases: false,
+        ai: false,
+        webdav: false,
+        embedding: false,
+        vectorSearch: false,
+        settings: false,
+      };
+
+      // Compute hashes only for fetched slices — skip hashing unchanged slices
+      const hashes: Record<string, string> = {};
+      if (needsFetch.repos && reposResult.status === 'fulfilled' && reposResult.value !== null) {
+        const hash = repositoryPayloadHash(reposResult.value.repositories);
+        if (options.force || hash !== _lastHash.repos) {
+          hashes.repos = hash;
+          changed.repos = true;
         } else {
-          state.setVectorSearchConfig(backendConfig);
-          // Fingerprint the effective store config (after merge/normalization) so it
-          // matches the push fingerprint in syncToBackend(); hashing the raw backend
-          // payload instead would leave the two sides forever unequal.
-          _lastHash.vectorSearch = vectorSearchFingerprint(useAppStore.getState().vectorSearchConfig);
+          commitSliceRevision('repos');
+        }
+      }
+
+      if (
+        needsFetch.releases &&
+        releasesResult.status === 'fulfilled' &&
+        releasesResult.value !== null
+      ) {
+        const hash = quickHash(releasesResult.value.releases);
+        if (options.force || hash !== _lastHash.releases) {
+          hashes.releases = hash;
+          changed.releases = true;
+        } else {
+          commitSliceRevision('releases');
+        }
+      }
+
+      if (needsFetch.ai && aiResult.status === 'fulfilled' && aiResult.value !== null) {
+        const hash = quickHash(aiResult.value);
+        if (options.force || hash !== _lastHash.ai) {
+          hashes.ai = hash;
+          changed.ai = true;
+        } else {
+          commitSliceRevision('ai');
+        }
+      }
+
+      if (needsFetch.webdav && webdavResult.status === 'fulfilled' && webdavResult.value !== null) {
+        const hash = quickHash(webdavResult.value);
+        if (options.force || hash !== _lastHash.webdav) {
+          hashes.webdav = hash;
+          changed.webdav = true;
+        } else {
+          commitSliceRevision('webdav');
+        }
+      }
+
+      if (
+        needsFetch.embedding &&
+        embeddingResult.status === 'fulfilled' &&
+        embeddingResult.value !== null
+      ) {
+        const hash = quickHash(embeddingResult.value);
+        if (options.force || hash !== _lastHash.embedding) {
+          hashes.embedding = hash;
+          changed.embedding = true;
+        } else {
+          commitSliceRevision('embedding');
+        }
+      }
+
+      if (
+        needsFetch.vectorSearch &&
+        vectorSearchResult.status === 'fulfilled' &&
+        vectorSearchResult.value !== null
+      ) {
+        const hash = vectorSearchFingerprint(vectorSearchResult.value);
+        if (options.force || hash !== _lastHash.vectorSearch) {
+          changed.vectorSearch = true;
+        } else {
           commitSliceRevision('vectorSearch');
         }
-        // Repair only after the merged config is in the store, so we push what the
-        // profile actually accepted (e.g. backend workerUrl + preserved token).
-        if (needsRepairPush && reposHealthy) {
-          repairConfigSlice('vectorSearch');
+      }
+
+      if (
+        needsFetch.settings &&
+        settingsResult.status === 'fulfilled' &&
+        settingsResult.value !== null
+      ) {
+        const hash = quickHash(settingsResult.value);
+        if (options.force || hash !== _lastHash.settings) {
+          hashes.settings = hash;
+          changed.settings = true;
+        } else {
+          commitSliceRevision('settings');
         }
       }
-    }
-    // Sync active selections from settings
-    if (changed.settings && settingsResult.status === 'fulfilled' && settingsResult.value !== null) {
-      const settings = settingsResult.value;
-      if (typeof settings.activeAIConfig === 'string' || settings.activeAIConfig === null) {
-        state.setActiveAIConfig(settings.activeAIConfig as string | null);
+
+      // Only update store if backend data actually changed
+      if (!Object.values(changed).some(Boolean)) {
+        finalizeRevisionsEtag();
+        _isSyncingFromBackendActive = false;
+        return;
       }
-      if (typeof settings.activeWebDAVConfig === 'string' || settings.activeWebDAVConfig === null) {
-        const nextActive = settings.activeWebDAVConfig as string | null;
-        // Validate against the configs actually kept in the store: a settings pull
-        // that arrives later than the WebDAV list must not resurrect an id that a
-        // previous pull filtered out as conflicting.
-        const knownWebdavIds = new Set(useAppStore.getState().webdavConfigs.map((cfg) => cfg.id));
-        state.setActiveWebDAVConfig(nextActive && !knownWebdavIds.has(nextActive) ? null : nextActive);
+
+      _isSyncingFromBackend = true;
+      if (changed.repos || changed.releases) {
+        setRepositorySyncVisualState(true);
       }
-      if (typeof settings.activeEmbeddingConfig === 'string' || settings.activeEmbeddingConfig === null) {
-        state.setActiveEmbeddingConfig(settings.activeEmbeddingConfig as string | null);
-      }
-      if (Array.isArray(settings.hiddenDefaultCategoryIds)) {
-        const nextHiddenIds = settings.hiddenDefaultCategoryIds.filter((id): id is string => typeof id === 'string');
-        const currentHiddenIds = state.hiddenDefaultCategoryIds || [];
-        for (const id of currentHiddenIds) {
-          if (!nextHiddenIds.includes(id)) {
-            state.showDefaultCategory(id);
+      const state = useAppStore.getState();
+
+      const reposHealthy =
+        !needsFetch.repos || (reposResult.status === 'fulfilled' && reposResult.value !== null);
+
+      // Update store then commit hash & revision — only commit if setter succeeds
+      if (changed.repos && reposResult.status === 'fulfilled' && reposResult.value !== null) {
+        const backendRepos = reposResult.value.repositories;
+        const localRepos = state.repositories;
+        // Empty backend payloads never wipe local analysis during background
+        // polling. A forced login restore must apply the backend copy, including
+        // an empty list, because the user explicitly asked to restore from it.
+        if (!options.force && backendRepos.length === 0 && localRepos.length > 0) {
+          markAllSlicesDirty();
+          _hasPendingPush = true;
+        } else {
+          const merged = options.force
+            ? backendRepos
+            : mergeRepositoriesPreservingLocalMetadata(backendRepos, localRepos);
+          state.setRepositories(merged, options.force ? { allowEmpty: true } : undefined);
+          const reconciledSubscriptions = reconcileReleaseSubscriptionsFromRepositories(
+            merged,
+            useAppStore.getState().releaseSubscriptions,
+            { force: Boolean(options.force), previousRepositories: localRepos },
+          );
+          if (reconciledSubscriptions) {
+            useAppStore.setState({ releaseSubscriptions: reconciledSubscriptions });
           }
+          // Commit the RAW backend hash, not the merged one. The merge preserves
+          // local-only metadata (e.g. vector_indexed_at) the backend never stores,
+          // so hashing `merged` here made the next poll's backend hash differ
+          // forever — re-applying setRepositories every poll cycle.
+          _lastHash.repos = hashes.repos;
+          commitSliceRevision('repos');
         }
-        for (const id of nextHiddenIds) {
-          if (!currentHiddenIds.includes(id)) {
-            state.hideDefaultCategory(id);
-          }
-        }
-      }
-      if (Array.isArray(settings.categoryOrder)) {
-        useAppStore.setState({ categoryOrder: settings.categoryOrder.filter((id: unknown): id is string => typeof id === 'string') });
-      }
-      if (Array.isArray(settings.customCategories)) {
-        useAppStore.setState({ customCategories: settings.customCategories });
-      }
-      if (Array.isArray(settings.assetFilters)) {
-        useAppStore.setState({ assetFilters: normalizeAssetFilters(settings.assetFilters) });
       }
       if (
-        settings.defaultCategoryOverrides !== null
-        && typeof settings.defaultCategoryOverrides === 'object'
-        && !Array.isArray(settings.defaultCategoryOverrides)
+        changed.releases &&
+        releasesResult.status === 'fulfilled' &&
+        releasesResult.value !== null
       ) {
-        useAppStore.setState({
-          defaultCategoryOverrides: settings.defaultCategoryOverrides as typeof state.defaultCategoryOverrides,
+        const backendReleases = releasesResult.value.releases;
+        if (!options.force && backendReleases.length === 0 && state.releases.length > 0) {
+          if (reposHealthy) {
+            markAllSlicesDirty();
+            _hasPendingPush = true;
+          }
+        } else {
+          state.setReleases(backendReleases, options.force ? { allowEmpty: true } : undefined);
+          _lastHash.releases = hashes.releases;
+          commitSliceRevision('releases');
+        }
+      }
+      if (changed.ai && aiResult.status === 'fulfilled' && aiResult.value !== null) {
+        // Filter out configs with decrypt_failed status — preserve local apiKey values
+        // to prevent backend decryption failures from overwriting valid local data.
+        const backendConfigs = aiResult.value;
+        const localConfigs = state.aiConfigs;
+        if (
+          !options.force &&
+          _lastHash.ai === '' &&
+          backendConfigs.length === 0 &&
+          localConfigs.length > 0
+        ) {
+          logger.info(
+            'sync.pullFromBackend',
+            'Preserving local AI configs on empty backend bootstrap',
+            {
+              localCount: localConfigs.length,
+            },
+          );
+          // Push only this slice: a full push would also send slices whose reads
+          // failed in this cycle (e.g. an empty embedding list), deleting them remotely.
+          if (reposHealthy) {
+            repairConfigSlice('ai');
+          }
+        } else {
+          const mergedConfigs = backendConfigs.map((bc) => {
+            if (bc.apiKeyStatus === 'decrypt_failed' || !bc.apiKey) {
+              const local = localConfigs.find((lc) => lc.id === bc.id);
+              if (local && local.apiKey) {
+                logger.warn(
+                  'sync.decryptFailed',
+                  `Backend decrypt_failed for AI config "${bc.name}", preserving local apiKey`,
+                );
+                return { ...bc, apiKey: local.apiKey, apiKeyStatus: 'ok' as const };
+              }
+            }
+            return bc;
+          });
+          state.setAIConfigs(mergedConfigs);
+          // Store raw backend hash so change detection compares against the same payload.
+          // Using mergedConfigs would cause a mismatch and re-trigger on every poll.
+          _lastHash.ai = hashes.ai;
+          commitSliceRevision('ai');
+        }
+      }
+      if (changed.webdav && webdavResult.status === 'fulfilled' && webdavResult.value !== null) {
+        // Filter out configs with decrypt_failed status — preserve local password values
+        // to prevent backend decryption failures from overwriting valid local data.
+        const backendConfigs = webdavResult.value;
+        const localConfigs = state.webdavConfigs;
+        const mergedConfigs = backendConfigs.map((bc) => {
+          if (bc.passwordStatus === 'decrypt_failed' || !bc.password) {
+            const local = localConfigs.find((lc) => lc.id === bc.id);
+            if (local && local.password) {
+              logger.warn(
+                'sync.decryptFailed',
+                `Backend decrypt_failed for WebDAV config "${bc.name}", preserving local password`,
+              );
+              return { ...bc, password: local.password, passwordStatus: 'ok' as const };
+            }
+          }
+          return bc;
         });
+        // Never persist a target another profile already uses: keep this profile's
+        // own config for the same id, otherwise drop the conflicting item entirely.
+        const acceptedConfigs: typeof mergedConfigs = [];
+        for (const cfg of mergedConfigs) {
+          const conflict = findConflictingWebdavProfile(cfg.url, cfg.path);
+          if (conflict) {
+            const conflictingProfile = conflict.login || conflict.id;
+            logger.warn(
+              'sync.profileConflict',
+              `Pulled WebDAV config "${cfg.name}" conflicts with profile ${conflictingProfile}`,
+            );
+            notifyProfileConflict({ kind: 'webdav', conflictingProfile });
+            const local = localConfigs.find((lc) => lc.id === cfg.id);
+            if (local) acceptedConfigs.push(local);
+            continue;
+          }
+          acceptedConfigs.push(cfg);
+        }
+        state.setWebDAVConfigs(acceptedConfigs);
+        // Store raw backend hash for consistent change detection
+        _lastHash.webdav = hashes.webdav;
+        commitSliceRevision('webdav');
       }
-      if (settings.releaseSourceSettings && typeof settings.releaseSourceSettings === 'object') {
-        state.setReleaseSourceSettings(settings.releaseSourceSettings as typeof state.releaseSourceSettings);
+      if (
+        changed.embedding &&
+        embeddingResult.status === 'fulfilled' &&
+        embeddingResult.value !== null
+      ) {
+        const backendConfigs = embeddingResult.value;
+        const localConfigs = state.embeddingConfigs;
+        if (
+          !options.force &&
+          _lastHash.embedding === '' &&
+          backendConfigs.length === 0 &&
+          localConfigs.length > 0
+        ) {
+          logger.info(
+            'sync.pullFromBackend',
+            'Preserving local embedding configs on empty backend bootstrap',
+            {
+              localCount: localConfigs.length,
+            },
+          );
+          // Push only this slice: a full push would also send slices whose reads
+          // failed in this cycle (e.g. an empty AI list), deleting them remotely.
+          if (reposHealthy) {
+            repairConfigSlice('embedding');
+          }
+        } else {
+          const mergedConfigs = backendConfigs.map((bc) => {
+            if (bc.apiKeyStatus === 'decrypt_failed' || !bc.apiKey) {
+              const local = localConfigs.find((lc) => lc.id === bc.id);
+              if (local && local.apiKey) {
+                logger.warn(
+                  'sync.decryptFailed',
+                  `Backend decrypt_failed for embedding config "${bc.name}", preserving local apiKey`,
+                );
+                return { ...bc, apiKey: local.apiKey, apiKeyStatus: 'ok' as const };
+              }
+            }
+            return bc;
+          });
+          state.setEmbeddingConfigs(mergedConfigs);
+          _lastHash.embedding = hashes.embedding;
+          commitSliceRevision('embedding');
+        }
       }
-      if (typeof settings.collapsedSidebarCategoryCount === 'number' && settings.collapsedSidebarCategoryCount >= 1) {
-        useAppStore.setState({ collapsedSidebarCategoryCount: settings.collapsedSidebarCategoryCount });
+      if (
+        changed.vectorSearch &&
+        vectorSearchResult.status === 'fulfilled' &&
+        vectorSearchResult.value !== null
+      ) {
+        const backendConfig = vectorSearchResult.value;
+        const localConfig = state.vectorSearchConfig;
+        // Bootstrap guard (mirrors repositories): a fresh/empty backend must not
+        // wipe a locally-configured vector search — keep local and push it up.
+        if (
+          shouldPreserveLocalVectorSearch(backendConfig, localConfig, _lastHash.vectorSearch === '')
+        ) {
+          if (reposHealthy) {
+            repairConfigSlice('vectorSearch');
+          }
+        } else {
+          let needsRepairPush = false;
+          // Preserve local authToken if backend returned empty or decrypt_failed,
+          // and repair the backend with it. Without the push the preserved token
+          // stays local-only and the poll loop keeps re-detecting the fingerprint
+          // mismatch.
+          if (shouldQueueVectorSearchRepairPush(backendConfig, localConfig)) {
+            logger.warn(
+              'sync.decryptFailed',
+              'Backend decrypt_failed for vector search authToken, preserving local value',
+            );
+            backendConfig.authToken = localConfig.authToken;
+            needsRepairPush = true;
+          }
+          const vectorConflict = backendConfig.workerUrl
+            ? findConflictingVectorProfile(backendConfig.workerUrl)
+            : null;
+          if (vectorConflict) {
+            const conflictingProfile = vectorConflict.login || vectorConflict.id;
+            logger.warn(
+              'sync.profileConflict',
+              `Pulled Vector Search Worker URL conflicts with profile ${conflictingProfile}`,
+            );
+            notifyProfileConflict({ kind: 'vector', conflictingProfile });
+            // Keep the local config: applying a Worker URL another profile owns would
+            // route this profile's searches and index writes into a shared index.
+            needsRepairPush = true;
+          } else {
+            state.setVectorSearchConfig(backendConfig);
+            // Fingerprint the effective store config (after merge/normalization) so it
+            // matches the push fingerprint in syncToBackend(); hashing the raw backend
+            // payload instead would leave the two sides forever unequal.
+            _lastHash.vectorSearch = vectorSearchFingerprint(
+              useAppStore.getState().vectorSearchConfig,
+            );
+            commitSliceRevision('vectorSearch');
+          }
+          // Repair only after the merged config is in the store, so we push what the
+          // profile actually accepted (e.g. backend workerUrl + preserved token).
+          if (needsRepairPush && reposHealthy) {
+            repairConfigSlice('vectorSearch');
+          }
+        }
       }
-      _lastHash.settings = hashes.settings;
-      commitSliceRevision('settings');
-    }
+      // Sync active selections from settings
+      if (
+        changed.settings &&
+        settingsResult.status === 'fulfilled' &&
+        settingsResult.value !== null
+      ) {
+        const settings = settingsResult.value;
+        if (typeof settings.activeAIConfig === 'string' || settings.activeAIConfig === null) {
+          state.setActiveAIConfig(settings.activeAIConfig as string | null);
+        }
+        if (
+          typeof settings.activeWebDAVConfig === 'string' ||
+          settings.activeWebDAVConfig === null
+        ) {
+          const nextActive = settings.activeWebDAVConfig as string | null;
+          // Validate against the configs actually kept in the store: a settings pull
+          // that arrives later than the WebDAV list must not resurrect an id that a
+          // previous pull filtered out as conflicting.
+          const knownWebdavIds = new Set(useAppStore.getState().webdavConfigs.map((cfg) => cfg.id));
+          state.setActiveWebDAVConfig(
+            nextActive && !knownWebdavIds.has(nextActive) ? null : nextActive,
+          );
+        }
+        if (
+          typeof settings.activeEmbeddingConfig === 'string' ||
+          settings.activeEmbeddingConfig === null
+        ) {
+          state.setActiveEmbeddingConfig(settings.activeEmbeddingConfig as string | null);
+        }
+        if (Array.isArray(settings.hiddenDefaultCategoryIds)) {
+          const nextHiddenIds = settings.hiddenDefaultCategoryIds.filter(
+            (id): id is string => typeof id === 'string',
+          );
+          const currentHiddenIds = state.hiddenDefaultCategoryIds || [];
+          for (const id of currentHiddenIds) {
+            if (!nextHiddenIds.includes(id)) {
+              state.showDefaultCategory(id);
+            }
+          }
+          for (const id of nextHiddenIds) {
+            if (!currentHiddenIds.includes(id)) {
+              state.hideDefaultCategory(id);
+            }
+          }
+        }
+        if (Array.isArray(settings.categoryOrder)) {
+          useAppStore.setState({
+            categoryOrder: settings.categoryOrder.filter(
+              (id: unknown): id is string => typeof id === 'string',
+            ),
+          });
+        }
+        if (Array.isArray(settings.customCategories)) {
+          useAppStore.setState({ customCategories: settings.customCategories });
+        }
+        if (Array.isArray(settings.assetFilters)) {
+          useAppStore.setState({ assetFilters: normalizeAssetFilters(settings.assetFilters) });
+        }
+        if (
+          settings.defaultCategoryOverrides !== null &&
+          typeof settings.defaultCategoryOverrides === 'object' &&
+          !Array.isArray(settings.defaultCategoryOverrides)
+        ) {
+          useAppStore.setState({
+            defaultCategoryOverrides:
+              settings.defaultCategoryOverrides as typeof state.defaultCategoryOverrides,
+          });
+        }
+        if (settings.releaseSourceSettings && typeof settings.releaseSourceSettings === 'object') {
+          state.setReleaseSourceSettings(
+            settings.releaseSourceSettings as typeof state.releaseSourceSettings,
+          );
+        }
+        if (
+          typeof settings.collapsedSidebarCategoryCount === 'number' &&
+          settings.collapsedSidebarCategoryCount >= 1
+        ) {
+          useAppStore.setState({
+            collapsedSidebarCategoryCount: settings.collapsedSidebarCategoryCount,
+          });
+        }
+        _lastHash.settings = hashes.settings;
+        commitSliceRevision('settings');
+      }
 
-    finalizeRevisionsEtag();
-    logger.info('sync.pullFromBackend', 'Synced from backend (data changed)', { ...changed, durationMs: Date.now() - startTime });
-  } catch (err) {
-    logger.errorFromError('sync.pullFromBackend', 'Failed to sync from backend', err, { durationMs: Date.now() - startTime });
-  } finally {
-    setRepositorySyncVisualState(false);
-    _isSyncingFromBackend = false;
-    _isSyncingFromBackendActive = false;
-    // Drain pending push that was queued during pull
-    if (_hasPendingPush) {
-      _hasPendingPush = false;
-      void syncToBackend();
+      finalizeRevisionsEtag();
+      logger.info('sync.pullFromBackend', 'Synced from backend (data changed)', {
+        ...changed,
+        durationMs: Date.now() - startTime,
+      });
+    } catch (err) {
+      logger.errorFromError('sync.pullFromBackend', 'Failed to sync from backend', err, {
+        durationMs: Date.now() - startTime,
+      });
+    } finally {
+      setRepositorySyncVisualState(false);
+      _isSyncingFromBackend = false;
+      _isSyncingFromBackendActive = false;
+      // Drain pending push that was queued during pull
+      if (_hasPendingPush) {
+        _hasPendingPush = false;
+        void syncToBackend();
+      }
     }
-  }
   }; // end doSync
 
   const currentPromise = doSync();
@@ -1448,7 +1583,10 @@ async function pushToBackend(): Promise<boolean> {
           const pushReleaseDelta = async (): Promise<void> => {
             const fallbackToUpsert: Release[] = [];
             let batchHandled = false;
-            if (dirtyReadReleases.length > 1 && typeof backend.updateReleasesReadStatus === 'function') {
+            if (
+              dirtyReadReleases.length > 1 &&
+              typeof backend.updateReleasesReadStatus === 'function'
+            ) {
               const batchResult = await backend.updateReleasesReadStatus(
                 dirtyReadReleases.map((release) => ({
                   id: release.id,
@@ -1469,15 +1607,19 @@ async function pushToBackend(): Promise<boolean> {
             }
             if (!batchHandled) {
               for (const release of dirtyReadReleases) {
-                const updated = await backend.updateReleaseReadStatus(release.id, Boolean(release.is_read));
+                const updated = await backend.updateReleaseReadStatus(
+                  release.id,
+                  Boolean(release.is_read),
+                );
                 if (!updated) {
                   fallbackToUpsert.push(release);
                 }
               }
             }
-            const toUpsert = fallbackToUpsert.length > 0
-              ? [...dirtyMetadataReleases, ...fallbackToUpsert]
-              : dirtyMetadataReleases;
+            const toUpsert =
+              fallbackToUpsert.length > 0
+                ? [...dirtyMetadataReleases, ...fallbackToUpsert]
+                : dirtyMetadataReleases;
             if (toUpsert.length > 0) {
               await backend.syncReleases(toUpsert);
             }
@@ -1495,10 +1637,16 @@ async function pushToBackend(): Promise<boolean> {
       tasks.push({ slice: 'webdav', promise: backend.syncWebDAVConfigs(state.webdavConfigs) });
     }
     if (slicesToPush.has('embedding')) {
-      tasks.push({ slice: 'embedding', promise: backend.syncEmbeddingConfigs(state.embeddingConfigs) });
+      tasks.push({
+        slice: 'embedding',
+        promise: backend.syncEmbeddingConfigs(state.embeddingConfigs),
+      });
     }
     if (slicesToPush.has('vectorSearch')) {
-      tasks.push({ slice: 'vectorSearch', promise: backend.syncVectorSearchConfig(state.vectorSearchConfig) });
+      tasks.push({
+        slice: 'vectorSearch',
+        promise: backend.syncVectorSearchConfig(state.vectorSearchConfig),
+      });
     }
     if (slicesToPush.has('settings')) {
       const profileMeta = buildProfileMeta(state.user);
@@ -1542,7 +1690,11 @@ async function pushToBackend(): Promise<boolean> {
       // projection and doesn't re-apply setRepositories after a push.
       if (slice === 'repos') {
         _lastHash.repos = repositoryPayloadHash(alignedRepositories);
-        if (!slicesToPush.has('releases') && snapshotDeletedRepoIds.size > 0 && !_dirtySlices.has('releases')) {
+        if (
+          !slicesToPush.has('releases') &&
+          snapshotDeletedRepoIds.size > 0 &&
+          !_dirtySlices.has('releases')
+        ) {
           _lastHash.releases = quickHash(state.releases);
         }
       } else if (slice === 'releases') {
@@ -1572,14 +1724,23 @@ async function pushToBackend(): Promise<boolean> {
     }
 
     if (failureCount > 0) {
-      logger.warn('sync.pushToBackend', `Synced to backend with ${failureCount} error(s)`, { failureCount, slices: [...slicesToPush], durationMs: Date.now() - pushStartTime });
+      logger.warn('sync.pushToBackend', `Synced to backend with ${failureCount} error(s)`, {
+        failureCount,
+        slices: [...slicesToPush],
+        durationMs: Date.now() - pushStartTime,
+      });
     } else {
-      logger.info('sync.pushToBackend', 'Synced to backend', { slices: [...slicesToPush], durationMs: Date.now() - pushStartTime });
+      logger.info('sync.pushToBackend', 'Synced to backend', {
+        slices: [...slicesToPush],
+        durationMs: Date.now() - pushStartTime,
+      });
     }
 
     return failureCount === 0;
   } catch (err) {
-    logger.errorFromError('sync.pushToBackend', 'Failed to sync to backend', err, { durationMs: Date.now() - pushStartTime });
+    logger.errorFromError('sync.pushToBackend', 'Failed to sync to backend', err, {
+      durationMs: Date.now() - pushStartTime,
+    });
     for (const slice of slicesToPush) {
       if (slice === 'repos') {
         requeueReposSnapshot();
@@ -1604,10 +1765,12 @@ async function pushToBackend(): Promise<boolean> {
  * `reportFailures` to reject instead, so a caller can surface an explicit
  * synchronization warning (e.g. the batch star import dialog).
  */
-export async function forceSyncToBackend(options: { reportFailures?: boolean } = {}): Promise<void> {
+export async function forceSyncToBackend(
+  options: { reportFailures?: boolean } = {},
+): Promise<void> {
   clearPushTimers();
   markAllSlicesDirty();
-  if (!await syncToBackend() && options.reportFailures) {
+  if (!(await syncToBackend()) && options.reportFailures) {
     throw new Error('Failed to sync to backend');
   }
 }
@@ -1904,9 +2067,8 @@ export async function flushAutoSyncBeforeSwitch(timeoutMs = 3000): Promise<void>
     // If only an in-flight push is pending, wait for that snapshot instead of
     // requesting another push: with no dirty slices left, pushToBackend would
     // fall back to uploading all 7 slices on a profile switch.
-    const flushPromise = inFlightPush && pendingSlices.size === 0 && !debouncePending
-      ? inFlightPush
-      : syncToBackend();
+    const flushPromise =
+      inFlightPush && pendingSlices.size === 0 && !debouncePending ? inFlightPush : syncToBackend();
     await Promise.race([
       flushPromise,
       new Promise<void>((resolve) => {

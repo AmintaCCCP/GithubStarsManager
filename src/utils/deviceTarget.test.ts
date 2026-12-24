@@ -126,7 +126,11 @@ describe('detectDevicePlatformSync', () => {
 
   it('treats Darwin as macOS rather than Windows', () => {
     // `darwin` 里含有 `win`：判定顺序若把 Windows 放在前面，Safari 会被当成 Windows
-    stubNavigator({ userAgentData: undefined, platform: 'Darwin', userAgent: 'Mozilla/5.0 (Darwin)' });
+    stubNavigator({
+      userAgentData: undefined,
+      platform: 'Darwin',
+      userAgent: 'Mozilla/5.0 (Darwin)',
+    });
     expect(detectDevicePlatformSync()).toBe('macos');
   });
 });
@@ -136,7 +140,9 @@ describe('resolveDeviceArchitectureDetails', () => {
     const getHighEntropyValues = vi.fn().mockResolvedValue({ architecture: 'x86', bitness: '64' });
     stubNavigator({ userAgentData: { platform: 'Windows', getHighEntropyValues } });
 
-    await expect(resolveDeviceArchitectureDetails()).resolves.toMatchObject({ architecture: 'x64' });
+    await expect(resolveDeviceArchitectureDetails()).resolves.toMatchObject({
+      architecture: 'x64',
+    });
     expect(getHighEntropyValues).toHaveBeenCalledWith(['architecture', 'bitness']);
   });
 
@@ -146,7 +152,9 @@ describe('resolveDeviceArchitectureDetails', () => {
         getHighEntropyValues: vi.fn().mockResolvedValue({ architecture: 'arm', bitness: '64' }),
       },
     });
-    await expect(resolveDeviceArchitectureDetails()).resolves.toMatchObject({ architecture: 'arm64' });
+    await expect(resolveDeviceArchitectureDetails()).resolves.toMatchObject({
+      architecture: 'arm64',
+    });
 
     resetDeviceTargetCacheForTests();
     stubNavigator({
@@ -154,7 +162,9 @@ describe('resolveDeviceArchitectureDetails', () => {
         getHighEntropyValues: vi.fn().mockResolvedValue({ architecture: 'x86', bitness: '32' }),
       },
     });
-    await expect(resolveDeviceArchitectureDetails()).resolves.toMatchObject({ architecture: 'x86' });
+    await expect(resolveDeviceArchitectureDetails()).resolves.toMatchObject({
+      architecture: 'x86',
+    });
   });
 
   it('caches the result so the hint API is queried once', async () => {
@@ -240,8 +250,12 @@ describe('resolveDeviceArchitectureDetails', () => {
         getHighEntropyValues,
       },
     });
-    await expect(resolveDeviceArchitectureDetails()).resolves.toMatchObject({ architecture: 'arm' });
-    await expect(resolveDeviceArchitectureDetails()).resolves.toMatchObject({ architecture: 'arm' });
+    await expect(resolveDeviceArchitectureDetails()).resolves.toMatchObject({
+      architecture: 'arm',
+    });
+    await expect(resolveDeviceArchitectureDetails()).resolves.toMatchObject({
+      architecture: 'arm',
+    });
     expect(getHighEntropyValues).toHaveBeenCalledTimes(1);
   });
 
@@ -251,7 +265,9 @@ describe('resolveDeviceArchitectureDetails', () => {
       platform: 'Linux aarch64',
       userAgent: 'Mozilla/5.0 (X11; Linux aarch64)',
     });
-    await expect(resolveDeviceArchitectureDetails()).resolves.toMatchObject({ architecture: 'arm64' });
+    await expect(resolveDeviceArchitectureDetails()).resolves.toMatchObject({
+      architecture: 'arm64',
+    });
 
     resetDeviceTargetCacheForTests();
     stubNavigator({
@@ -259,7 +275,9 @@ describe('resolveDeviceArchitectureDetails', () => {
       platform: 'Linux armv8l',
       userAgent: 'Mozilla/5.0 (Android 14; Mobile; rv:142.0) Gecko/142.0 Firefox/142.0',
     });
-    await expect(resolveDeviceArchitectureDetails()).resolves.toMatchObject({ architecture: 'arm' });
+    await expect(resolveDeviceArchitectureDetails()).resolves.toMatchObject({
+      architecture: 'arm',
+    });
   });
 
   it('never trusts the Intel token in a macOS user agent', async () => {

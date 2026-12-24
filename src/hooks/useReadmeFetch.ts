@@ -1,4 +1,3 @@
-
 import { useT } from '../i18n/useT';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useShallow } from 'zustand/react/shallow';
@@ -21,15 +20,19 @@ export interface UseReadmeFetchOptions {
 
 export interface ReadmeFetchActions {
   fetchReadmeContent: (variant: ReadmeVariant) => Promise<string>;
-  fetchReadmeCandidates: (defaultBranch: string | undefined) => Promise<GitHubReadmeCandidateItem[]>;
+  fetchReadmeCandidates: (
+    defaultBranch: string | undefined,
+  ) => Promise<GitHubReadmeCandidateItem[]>;
   /** abort 两路 controller 并置 null；View 关闭 modal 时调，hook unmount 亦自动。 */
   cancel: () => void;
 }
 
 export const useReadmeFetch = ({ owner, name }: UseReadmeFetchOptions): ReadmeFetchActions => {
-  const { githubToken } = useAppStore(useShallow((state) => ({
-    githubToken: state.githubToken,
-  })));
+  const { githubToken } = useAppStore(
+    useShallow((state) => ({
+      githubToken: state.githubToken,
+    })),
+  );
 
   const contentAbortRef = useRef<AbortController | null>(null);
   const t = useT('app');
@@ -48,91 +51,112 @@ export const useReadmeFetch = ({ owner, name }: UseReadmeFetchOptions): ReadmeFe
 
   useEffect(() => cancel, [cancel]);
 
-  const fetchReadmeContent = useCallback(async (variant: ReadmeVariant): Promise<string> => {
-    if (contentAbortRef.current) {
-      contentAbortRef.current.abort();
-    }
-    const controller = new AbortController();
-    contentAbortRef.current = controller;
-    const signal = controller.signal;
-
-    const fetchFromGitHubApi = async (): Promise<string> => {
-      if (!githubToken) {
-        throw new Error(t('useReadmeFetch.not-logged-in-and-backend-unavailable-cannot-loa'));
+  const fetchReadmeContent = useCallback(
+    async (variant: ReadmeVariant): Promise<string> => {
+      if (contentAbortRef.current) {
+        contentAbortRef.current.abort();
       }
-      const githubApi = createGitHubApiService(githubToken, { direct: true });
-      return variant.isDefault || !variant.path
-        ? githubApi.getRepositoryReadme(owner, name, signal)
-        : githubApi.getRepositoryReadmeByPath(owner, name, variant.path, signal);
-    };
+      const controller = new AbortController();
+      contentAbortRef.current = controller;
+      const signal = controller.signal;
 
-    if (shouldBypassBackend() || !backend.isAvailable) {
-      const directContent = await fetchFromGitHubApi();
-      if (signal.aborted) throw abortOperation();
-      return directContent;
-    }
+      const fetchFromGitHubApi = async (): Promise<string> => {
+        if (!githubToken) {
+          throw new Error(t('useReadmeFetch.not-logged-in-and-backend-unavailable-cannot-loa'));
+        }
+        const githubApi = createGitHubApiService(githubToken, { direct: true });
+        return variant.isDefault || !variant.path
+          ? githubApi.getRepositoryReadme(owner, name, signal)
+          : githubApi.getRepositoryReadmeByPath(owner, name, variant.path, signal);
+      };
 
-    try {
-      const content = variant.isDefault || !variant.path
-        ? await backend.getRepositoryReadme(owner, name, signal)
-        : await backend.getRepositoryReadmeByPath(owner, name, variant.path, signal);
-      if (signal.aborted) throw abortOperation();
-      return content;
-    } catch (backendError) {
-      if (signal.aborted) throw abortOperation();
-      if (isAbortError(backendError, signal) || !githubToken) {
-        throw backendError;
+      if (shouldBypassBackend() || !backend.isAvailable) {
+        const directContent = await fetchFromGitHubApi();
+        if (signal.aborted) throw abortOperation();
+        return directContent;
       }
 
-      console.warn('Falling back to direct GitHub README fetch after backend failure:', backendError);
-      const content = await fetchFromGitHubApi();
-      if (signal.aborted) throw abortOperation();
-      return content;
-    }
-  }, [owner, name, githubToken, t]);
+      try {
+        const content =
+          variant.isDefault || !variant.path
+            ? await backend.getRepositoryReadme(owner, name, signal)
+            : await backend.getRepositoryReadmeByPath(owner, name, variant.path, signal);
+        if (signal.aborted) throw abortOperation();
+        return content;
+      } catch (backendError) {
+        if (signal.aborted) throw abortOperation();
+        if (isAbortError(backendError, signal) || !githubToken) {
+          throw backendError;
+        }
 
-  const fetchReadmeCandidates = useCallback(async (defaultBranch: string | undefined): Promise<GitHubReadmeCandidateItem[]> => {
-    if (candidatesAbortRef.current) {
-      candidatesAbortRef.current.abort();
-    }
-    const controller = new AbortController();
-    candidatesAbortRef.current = controller;
-    const signal = controller.signal;
+        console.warn(
+          'Falling back to direct GitHub README fetch after backend failure:',
+          backendError,
+        );
+        const content = await fetchFromGitHubApi();
+        if (signal.aborted) throw abortOperation();
+        return content;
+      }
+    },
+    [owner, name, githubToken, t],
+  );
 
-    const fetchFromGitHubApi = async (): Promise<GitHubReadmeCandidateItem[]> => {
-      if (!githubToken) return [];
-      const githubApi = createGitHubApiService(githubToken, { direct: true });
-      return githubApi.listRepositoryReadmeCandidates(owner, name, defaultBranch, signal);
-    };
+  const fetchReadmeCandidates = useCallback(
+    async (defaultBranch: string | undefined): Promise<GitHubReadmeCandidateItem[]> => {
+      if (candidatesAbortRef.current) {
+        candidatesAbortRef.current.abort();
+      }
+      const controller = new AbortController();
+      candidatesAbortRef.current = controller;
+      const signal = controller.signal;
 
-    if (shouldBypassBackend() || !backend.isAvailable) {
-      const directCandidates = await fetchFromGitHubApi();
-      if (signal.aborted) throw abortOperation();
-      return directCandidates;
-    }
+      const fetchFromGitHubApi = async (): Promise<GitHubReadmeCandidateItem[]> => {
+        if (!githubToken) return [];
+        const githubApi = createGitHubApiService(githubToken, { direct: true });
+        return githubApi.listRepositoryReadmeCandidates(owner, name, defaultBranch, signal);
+      };
 
-    try {
-      const candidates = await backend.listRepositoryReadmeCandidates(owner, name, defaultBranch, signal);
-      if (signal.aborted) throw abortOperation();
-      return candidates;
-    } catch (backendError) {
-      if (signal.aborted) throw abortOperation();
-      if (isAbortError(backendError, signal) || !githubToken) {
-        throw backendError;
+      if (shouldBypassBackend() || !backend.isAvailable) {
+        const directCandidates = await fetchFromGitHubApi();
+        if (signal.aborted) throw abortOperation();
+        return directCandidates;
       }
 
-      console.warn('Falling back to direct GitHub README variant detection after backend failure:', backendError);
-      const candidates = await fetchFromGitHubApi();
-      if (signal.aborted) throw abortOperation();
-      return candidates;
-    }
-  }, [owner, name, githubToken]);
+      try {
+        const candidates = await backend.listRepositoryReadmeCandidates(
+          owner,
+          name,
+          defaultBranch,
+          signal,
+        );
+        if (signal.aborted) throw abortOperation();
+        return candidates;
+      } catch (backendError) {
+        if (signal.aborted) throw abortOperation();
+        if (isAbortError(backendError, signal) || !githubToken) {
+          throw backendError;
+        }
 
-  return useMemo(() => ({
-    fetchReadmeContent,
-    fetchReadmeCandidates,
-    cancel,
-  }), [fetchReadmeContent, fetchReadmeCandidates, cancel]);
+        console.warn(
+          'Falling back to direct GitHub README variant detection after backend failure:',
+          backendError,
+        );
+        const candidates = await fetchFromGitHubApi();
+        if (signal.aborted) throw abortOperation();
+        return candidates;
+      }
+    },
+    [owner, name, githubToken],
+  );
+
+  return useMemo(
+    () => ({
+      fetchReadmeContent,
+      fetchReadmeCandidates,
+      cancel,
+    }),
+    [fetchReadmeContent, fetchReadmeCandidates, cancel],
+  );
 };
 
 // 原 ReadmeModal 变体选择的 find(...)||default 提纯。
@@ -140,4 +164,4 @@ export const pickReadmeCandidate = (
   variants: ReadmeVariant[],
   selectedKey: string | undefined,
   defaultVariant: ReadmeVariant,
-): ReadmeVariant => variants.find(variant => variant.key === selectedKey) || defaultVariant;
+): ReadmeVariant => variants.find((variant) => variant.key === selectedKey) || defaultVariant;

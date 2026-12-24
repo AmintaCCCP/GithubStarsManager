@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GitHubListsApiService, mapPool } from './githubListsApi';
 
-function makeJsonResponse(status: number, body: unknown, statusText = '', headers: Record<string, string> = {}): Response {
+function makeJsonResponse(
+  status: number,
+  body: unknown,
+  statusText = '',
+  headers: Record<string, string> = {},
+): Response {
   return {
     ok: status >= 200 && status < 300,
     status,
@@ -38,7 +43,10 @@ const UPDATE_LIST_DATA = {
 const VIEWER_LISTS_DATA = {
   data: {
     viewer: {
-      lists: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [{ id: 'L_99', name: 't' }] },
+      lists: {
+        pageInfo: { hasNextPage: false, endCursor: null },
+        nodes: [{ id: 'L_99', name: 't' }],
+      },
     },
   },
 };
@@ -55,7 +63,10 @@ function makeService(backendUrl: string | null = null): GitHubListsApiService {
 describe('GitHubListsApiService 后端代理回退直连', () => {
   beforeEach(() => {
     // 退避等待直接完成，避免测试被 1→2→4s 背压拖慢
-    vi.spyOn(GitHubListsApiService.prototype as unknown as { sleep: () => Promise<void> }, 'sleep').mockResolvedValue(undefined);
+    vi.spyOn(
+      GitHubListsApiService.prototype as unknown as { sleep: () => Promise<void> },
+      'sleep',
+    ).mockResolvedValue(undefined);
   });
 
   afterEach(() => {
@@ -66,7 +77,17 @@ describe('GitHubListsApiService 后端代理回退直连', () => {
   it('查询（getUserLists）代理 502 后回退直连并成功', async () => {
     const api = makeService(BACKEND_URL);
     vi.mocked(window.fetch)
-      .mockResolvedValueOnce(makeJsonResponse(502, { error: 'Bad Gateway', code: 'BAD_GATEWAY', details: 'getaddrinfo ENOTFOUND api.github.com' }, 'Bad Gateway'))
+      .mockResolvedValueOnce(
+        makeJsonResponse(
+          502,
+          {
+            error: 'Bad Gateway',
+            code: 'BAD_GATEWAY',
+            details: 'getaddrinfo ENOTFOUND api.github.com',
+          },
+          'Bad Gateway',
+        ),
+      )
       .mockResolvedValueOnce(makeJsonResponse(200, EMPTY_LISTS_DATA));
 
     const lists = await api.getUserLists('cgy141514');
@@ -81,7 +102,12 @@ describe('GitHubListsApiService 后端代理回退直连', () => {
   it('代理 400 GITHUB_TOKEN_NOT_CONFIGURED 后回退直连并成功（无需退避，mutation 确定未执行）', async () => {
     const api = makeService(BACKEND_URL);
     vi.mocked(window.fetch)
-      .mockResolvedValueOnce(makeJsonResponse(400, { error: 'GitHub token not configured', code: 'GITHUB_TOKEN_NOT_CONFIGURED' }))
+      .mockResolvedValueOnce(
+        makeJsonResponse(400, {
+          error: 'GitHub token not configured',
+          code: 'GITHUB_TOKEN_NOT_CONFIGURED',
+        }),
+      )
       .mockResolvedValueOnce(makeJsonResponse(200, SUCCESS_DATA));
 
     const id = await api.createUserList('t');
@@ -108,7 +134,9 @@ describe('GitHubListsApiService 后端代理回退直连', () => {
   it('回退后同实例后续查询请求直接直连，不再撞击代理', async () => {
     const api = makeService(BACKEND_URL);
     vi.mocked(window.fetch)
-      .mockResolvedValueOnce(makeJsonResponse(502, { error: 'Bad Gateway', code: 'BAD_GATEWAY' }, 'Bad Gateway'))
+      .mockResolvedValueOnce(
+        makeJsonResponse(502, { error: 'Bad Gateway', code: 'BAD_GATEWAY' }, 'Bad Gateway'),
+      )
       .mockResolvedValue(makeJsonResponse(200, EMPTY_LISTS_DATA));
 
     await api.getUserLists('first');
@@ -124,7 +152,7 @@ describe('GitHubListsApiService 后端代理回退直连', () => {
   it('代理返回 401 时抛权限错误，不触发回退直连', async () => {
     const api = makeService(BACKEND_URL);
     vi.mocked(window.fetch).mockResolvedValueOnce(
-      makeJsonResponse(401, { data: null, errors: [{ message: '401 Unauthorized' }] })
+      makeJsonResponse(401, { data: null, errors: [{ message: '401 Unauthorized' }] }),
     );
 
     await expect(api.createUserList('t')).rejects.toThrow(/缺少操作星标列表/);
@@ -134,7 +162,18 @@ describe('GitHubListsApiService 后端代理回退直连', () => {
   it('5xx 错误文本含鉴权关键词时仍按瞬时错误走代理重试，而非误判权限不足', async () => {
     const api = makeService(BACKEND_URL);
     vi.mocked(window.fetch)
-      .mockResolvedValueOnce(makeJsonResponse(502, { data: null, errors: [{ message: 'Something went wrong while processing a permission-authorized request' }] }, 'Bad Gateway'))
+      .mockResolvedValueOnce(
+        makeJsonResponse(
+          502,
+          {
+            data: null,
+            errors: [
+              { message: 'Something went wrong while processing a permission-authorized request' },
+            ],
+          },
+          'Bad Gateway',
+        ),
+      )
       .mockResolvedValueOnce(makeJsonResponse(200, EMPTY_LISTS_DATA));
 
     const lists = await api.getUserLists('cgy141514');
@@ -150,7 +189,13 @@ describe('GitHubListsApiService 后端代理回退直连', () => {
   it('代理透传上游 GitHub 5xx（无 code/details）时不切直连，走代理重试', async () => {
     const api = makeService(BACKEND_URL);
     vi.mocked(window.fetch)
-      .mockResolvedValueOnce(makeJsonResponse(502, { data: null, errors: [{ message: 'Something went wrong' }] }, 'Bad Gateway'))
+      .mockResolvedValueOnce(
+        makeJsonResponse(
+          502,
+          { data: null, errors: [{ message: 'Something went wrong' }] },
+          'Bad Gateway',
+        ),
+      )
       .mockResolvedValueOnce(makeJsonResponse(200, EMPTY_LISTS_DATA));
 
     const lists = await api.getUserLists('cgy141514');
@@ -165,7 +210,11 @@ describe('GitHubListsApiService 后端代理回退直连', () => {
   it('代理透传 GitHub 限流（403 x-ratelimit-remaining=0）时不切直连，走代理重试', async () => {
     const api = makeService(BACKEND_URL);
     vi.mocked(window.fetch)
-      .mockResolvedValueOnce(makeJsonResponse(403, { data: null, errors: [{ message: 'rate limit' }] }, 'Forbidden', { 'x-ratelimit-remaining': '0' }))
+      .mockResolvedValueOnce(
+        makeJsonResponse(403, { data: null, errors: [{ message: 'rate limit' }] }, 'Forbidden', {
+          'x-ratelimit-remaining': '0',
+        }),
+      )
       .mockResolvedValueOnce(makeJsonResponse(200, EMPTY_LISTS_DATA));
 
     const lists = await api.getUserLists('cgy141514');
@@ -180,18 +229,37 @@ describe('GitHubListsApiService 后端代理回退直连', () => {
   it('mutation（createUserList）代理 502 未知结果时抛错，不自动重放直连', async () => {
     const api = makeService(BACKEND_URL);
     vi.mocked(window.fetch)
-      .mockResolvedValueOnce(makeJsonResponse(502, { error: 'Bad Gateway', code: 'BAD_GATEWAY', details: 'getaddrinfo ENOTFOUND api.github.com' }, 'Bad Gateway'))
+      .mockResolvedValueOnce(
+        makeJsonResponse(
+          502,
+          {
+            error: 'Bad Gateway',
+            code: 'BAD_GATEWAY',
+            details: 'getaddrinfo ENOTFOUND api.github.com',
+          },
+          'Bad Gateway',
+        ),
+      )
       // 核对查询（viewer）失败时保留原始错误
-      .mockResolvedValue(makeJsonResponse(502, { data: null, errors: [{ message: 'Something went wrong' }] }, 'Bad Gateway'));
+      .mockResolvedValue(
+        makeJsonResponse(
+          502,
+          { data: null, errors: [{ message: 'Something went wrong' }] },
+          'Bad Gateway',
+        ),
+      );
 
     await expect(api.createUserList('t')).rejects.toThrow(/后端代理：BAD_GATEWAY/);
     expect(String(vi.mocked(window.fetch).mock.calls[0][0])).toBe(PROXY_URL);
     // 检测直连路径是否重放了 createUserList mutation（读 body 而非 String(c[1])）
     expect(
-      vi.mocked(window.fetch).mock.calls.some(
-        c => String(c[0]) === DIRECT_URL &&
-          String((c[1] as RequestInit)?.body ?? '').includes('createUserList')
-      )
+      vi
+        .mocked(window.fetch)
+        .mock.calls.some(
+          (c) =>
+            String(c[0]) === DIRECT_URL &&
+            String((c[1] as RequestInit)?.body ?? '').includes('createUserList'),
+        ),
     ).toBe(false);
   });
 
@@ -217,7 +285,9 @@ describe('GitHubListsApiService 后端代理回退直连', () => {
   it('mutation（updateUserListsForItem）整集替换语义幂等，代理 502 后回退直连并成功', async () => {
     const api = makeService(BACKEND_URL);
     vi.mocked(window.fetch)
-      .mockResolvedValueOnce(makeJsonResponse(502, { error: 'Bad Gateway', code: 'BAD_GATEWAY' }, 'Bad Gateway'))
+      .mockResolvedValueOnce(
+        makeJsonResponse(502, { error: 'Bad Gateway', code: 'BAD_GATEWAY' }, 'Bad Gateway'),
+      )
       .mockResolvedValueOnce(makeJsonResponse(200, UPDATE_ITEM_DATA));
 
     await api.updateUserListsForItem('node_1', ['L_1', 'L_2']);
@@ -252,7 +322,11 @@ describe('GitHubListsApiService 后端代理回退直连', () => {
 
       await api.updateUserList('L_1', 'Development Tools', null);
 
-      expect(lastVariables()).toEqual({ listId: 'L_1', name: 'Development Tools', description: null });
+      expect(lastVariables()).toEqual({
+        listId: 'L_1',
+        name: 'Development Tools',
+        description: null,
+      });
     });
 
     it('显式传描述字符串时原样发送', async () => {
@@ -261,12 +335,18 @@ describe('GitHubListsApiService 后端代理回退直连', () => {
 
       await api.updateUserList('L_1', 'Development Tools', 'curated tools');
 
-      expect(lastVariables()).toEqual({ listId: 'L_1', name: 'Development Tools', description: 'curated tools' });
+      expect(lastVariables()).toEqual({
+        listId: 'L_1',
+        name: 'Development Tools',
+        description: 'curated tools',
+      });
     });
 
     it('未知结果（内部超时）时抛错，不自动重放、不回退直连', async () => {
       const api = makeService(BACKEND_URL);
-      vi.mocked(window.fetch).mockRejectedValueOnce(new DOMException('The operation was aborted.', 'AbortError'));
+      vi.mocked(window.fetch).mockRejectedValueOnce(
+        new DOMException('The operation was aborted.', 'AbortError'),
+      );
 
       await expect(api.updateUserList('L_1', 'Development Tools')).rejects.toThrow(/请求超时/);
       const calls = vi.mocked(window.fetch).mock.calls;
@@ -315,7 +395,9 @@ describe('GitHubListsApiService 后端代理回退直连', () => {
       return Promise.reject(new DOMException('The operation was aborted.', 'AbortError'));
     });
 
-    await expect(api.getUserLists('cgy141514', controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(api.getUserLists('cgy141514', controller.signal)).rejects.toMatchObject({
+      name: 'AbortError',
+    });
     expect(vi.mocked(window.fetch).mock.calls).toHaveLength(1);
   });
 
@@ -332,8 +414,16 @@ describe('GitHubListsApiService 后端代理回退直连', () => {
   it('代理与直连都持续 5xx 时，查询重试耗尽后抛出', async () => {
     const api = makeService(BACKEND_URL);
     vi.mocked(window.fetch)
-      .mockResolvedValueOnce(makeJsonResponse(502, { error: 'Bad Gateway', code: 'BAD_GATEWAY' }, 'Bad Gateway'))
-      .mockResolvedValue(makeJsonResponse(502, { data: null, errors: [{ message: 'Something went wrong' }] }, 'Bad Gateway'));
+      .mockResolvedValueOnce(
+        makeJsonResponse(502, { error: 'Bad Gateway', code: 'BAD_GATEWAY' }, 'Bad Gateway'),
+      )
+      .mockResolvedValue(
+        makeJsonResponse(
+          502,
+          { data: null, errors: [{ message: 'Something went wrong' }] },
+          'Bad Gateway',
+        ),
+      );
 
     await expect(api.getUserLists('cgy141514')).rejects.toThrow(/Something went wrong/);
   });
@@ -341,26 +431,76 @@ describe('GitHubListsApiService 后端代理回退直连', () => {
   it('透传后端代理错误 code/details 到错误信息', async () => {
     const api = makeService(BACKEND_URL);
     vi.mocked(window.fetch)
-      .mockResolvedValueOnce(makeJsonResponse(502, { error: 'Bad Gateway', code: 'BAD_GATEWAY', details: 'getaddrinfo ENOTFOUND api.github.com' }, 'Bad Gateway'))
-      .mockResolvedValue(makeJsonResponse(502, { error: 'Bad Gateway', code: 'BAD_GATEWAY', details: 'getaddrinfo ENOTFOUND api.github.com' }, 'Bad Gateway'));
+      .mockResolvedValueOnce(
+        makeJsonResponse(
+          502,
+          {
+            error: 'Bad Gateway',
+            code: 'BAD_GATEWAY',
+            details: 'getaddrinfo ENOTFOUND api.github.com',
+          },
+          'Bad Gateway',
+        ),
+      )
+      .mockResolvedValue(
+        makeJsonResponse(
+          502,
+          {
+            error: 'Bad Gateway',
+            code: 'BAD_GATEWAY',
+            details: 'getaddrinfo ENOTFOUND api.github.com',
+          },
+          'Bad Gateway',
+        ),
+      );
 
-    await expect(api.createUserList('t')).rejects.toThrow(/后端代理：BAD_GATEWAY：getaddrinfo ENOTFOUND/);
+    await expect(api.createUserList('t')).rejects.toThrow(
+      /后端代理：BAD_GATEWAY：getaddrinfo ENOTFOUND/,
+    );
   });
 
   it('5xx 的 errors 分支也透传 code/details 诊断', async () => {
     const api = makeService(BACKEND_URL);
     vi.mocked(window.fetch)
-      .mockResolvedValueOnce(makeJsonResponse(502, { data: null, errors: [{ message: 'Something went wrong' }], code: 'BAD_GATEWAY', details: 'getaddrinfo ENOTFOUND' }, 'Bad Gateway'))
-      .mockResolvedValue(makeJsonResponse(502, { data: null, errors: [{ message: 'Something went wrong' }], code: 'BAD_GATEWAY', details: 'getaddrinfo ENOTFOUND' }, 'Bad Gateway'));
+      .mockResolvedValueOnce(
+        makeJsonResponse(
+          502,
+          {
+            data: null,
+            errors: [{ message: 'Something went wrong' }],
+            code: 'BAD_GATEWAY',
+            details: 'getaddrinfo ENOTFOUND',
+          },
+          'Bad Gateway',
+        ),
+      )
+      .mockResolvedValue(
+        makeJsonResponse(
+          502,
+          {
+            data: null,
+            errors: [{ message: 'Something went wrong' }],
+            code: 'BAD_GATEWAY',
+            details: 'getaddrinfo ENOTFOUND',
+          },
+          'Bad Gateway',
+        ),
+      );
 
-    await expect(api.createUserList('t')).rejects.toThrow(/Something went wrong.*后端代理：BAD_GATEWAY：getaddrinfo ENOTFOUND/);
+    await expect(api.createUserList('t')).rejects.toThrow(
+      /Something went wrong.*后端代理：BAD_GATEWAY：getaddrinfo ENOTFOUND/,
+    );
   });
 
   it('5xx 仅有 details 无 code 时也透传诊断', async () => {
     const api = makeService(BACKEND_URL);
     vi.mocked(window.fetch)
-      .mockResolvedValueOnce(makeJsonResponse(502, { error: 'Bad Gateway', details: 'ECONNREFUSED' }, 'Bad Gateway'))
-      .mockResolvedValue(makeJsonResponse(502, { error: 'Bad Gateway', details: 'ECONNREFUSED' }, 'Bad Gateway'));
+      .mockResolvedValueOnce(
+        makeJsonResponse(502, { error: 'Bad Gateway', details: 'ECONNREFUSED' }, 'Bad Gateway'),
+      )
+      .mockResolvedValue(
+        makeJsonResponse(502, { error: 'Bad Gateway', details: 'ECONNREFUSED' }, 'Bad Gateway'),
+      );
 
     await expect(api.createUserList('t')).rejects.toThrow(/后端代理：ECONNREFUSED/);
   });
@@ -376,7 +516,10 @@ describe('GitHubListsApiService.resolveRepositoryNodeIds', () => {
     return Array.from({ length: count }, (_, i) => ({ owner: 'OctoOrg', name: `Repo-${i}` }));
   }
 
-  function buildResolveResponse(variables: Record<string, string>, nullAliases: Set<string> = new Set()) {
+  function buildResolveResponse(
+    variables: Record<string, string>,
+    nullAliases: Set<string> = new Set(),
+  ) {
     const data: Record<string, { id: string; nameWithOwner: string } | null> = {};
     for (const varName of Object.keys(variables)) {
       if (varName.endsWith('Owner')) {
@@ -404,7 +547,9 @@ describe('GitHubListsApiService.resolveRepositoryNodeIds', () => {
       peakInFlight = Math.max(peakInFlight, inFlight);
       try {
         await new Promise((resolve) => setTimeout(resolve, 15));
-        const { variables } = JSON.parse(String((init as RequestInit)?.body ?? '{}')) as { variables: Record<string, string> };
+        const { variables } = JSON.parse(String((init as RequestInit)?.body ?? '{}')) as {
+          variables: Record<string, string>;
+        };
         return makeJsonResponse(200, { data: buildResolveResponse(variables) });
       } finally {
         inFlight--;
@@ -432,7 +577,9 @@ describe('GitHubListsApiService.resolveRepositoryNodeIds', () => {
       peakInFlight = Math.max(peakInFlight, inFlight);
       try {
         await new Promise((resolve) => setTimeout(resolve, 15));
-        const { variables } = JSON.parse(String((init as RequestInit)?.body ?? '{}')) as { variables: Record<string, string> };
+        const { variables } = JSON.parse(String((init as RequestInit)?.body ?? '{}')) as {
+          variables: Record<string, string>;
+        };
         return makeJsonResponse(200, { data: buildResolveResponse(variables) });
       } finally {
         inFlight--;
@@ -451,7 +598,9 @@ describe('GitHubListsApiService.resolveRepositoryNodeIds', () => {
     const pairs = makePairs(75); // 2 批：50 + 25
 
     vi.mocked(window.fetch).mockImplementation(async (_input, init) => {
-      const { variables } = JSON.parse(String((init as RequestInit)?.body ?? '{}')) as { variables: Record<string, string> };
+      const { variables } = JSON.parse(String((init as RequestInit)?.body ?? '{}')) as {
+        variables: Record<string, string>;
+      };
       const data = buildResolveResponse(variables, new Set(['r0']));
       return makeJsonResponse(200, {
         data,
@@ -474,7 +623,9 @@ describe('GitHubListsApiService.resolveRepositoryNodeIds', () => {
     const preAborted = new AbortController();
     preAborted.abort();
 
-    await expect(api.resolveRepositoryNodeIds(makePairs(10), preAborted.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(
+      api.resolveRepositoryNodeIds(makePairs(10), preAborted.signal),
+    ).rejects.toMatchObject({ name: 'AbortError' });
     expect(vi.mocked(window.fetch)).not.toHaveBeenCalled();
 
     const midController = new AbortController();
@@ -483,7 +634,9 @@ describe('GitHubListsApiService.resolveRepositoryNodeIds', () => {
       return Promise.reject(new DOMException('The operation was aborted.', 'AbortError'));
     });
 
-    await expect(api.resolveRepositoryNodeIds(makePairs(200), midController.signal, { concurrency: 1 })).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(
+      api.resolveRepositoryNodeIds(makePairs(200), midController.signal, { concurrency: 1 }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
     expect(vi.mocked(window.fetch)).toHaveBeenCalledTimes(1);
   });
 
@@ -512,7 +665,7 @@ describe('GitHubListsApiService.resolveRepositoryNodeIds', () => {
     });
 
     await expect(
-      api.resolveRepositoryNodeIds(makePairs(100), undefined, { concurrency: 2 })
+      api.resolveRepositoryNodeIds(makePairs(100), undefined, { concurrency: 2 }),
     ).rejects.toThrow(/缺少操作星标列表/);
 
     expect(calls).toBe(2);
@@ -520,21 +673,29 @@ describe('GitHubListsApiService.resolveRepositoryNodeIds', () => {
   });
 
   it('concurrency 为非整数或 NaN 时不会超出上限或启动 0 个 worker', async () => {
-    const results = await mapPool([1, 2, 3, 4, 5, 6], async (item) => {
-      await new Promise((resolve) => setTimeout(resolve, 5));
-      return item * 2;
-    }, 2.9);
+    const results = await mapPool(
+      [1, 2, 3, 4, 5, 6],
+      async (item) => {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return item * 2;
+      },
+      2.9,
+    );
     expect(results).toEqual([2, 4, 6, 8, 10, 12]);
 
     let inFlight = 0;
     let peakInFlight = 0;
-    const nanResults = await mapPool([1, 2, 3], async (item) => {
-      inFlight++;
-      peakInFlight = Math.max(peakInFlight, inFlight);
-      await new Promise((resolve) => setTimeout(resolve, 5));
-      inFlight--;
-      return item;
-    }, Number.NaN);
+    const nanResults = await mapPool(
+      [1, 2, 3],
+      async (item) => {
+        inFlight++;
+        peakInFlight = Math.max(peakInFlight, inFlight);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        inFlight--;
+        return item;
+      },
+      Number.NaN,
+    );
     expect(nanResults).toEqual([1, 2, 3]);
     expect(peakInFlight).toBe(1);
   });
@@ -545,18 +706,29 @@ describe('GitHubListsApiService.resolveRepositoryNodeIds', () => {
     const siblingDeferred = new Promise<void>((resolve) => {
       releaseSibling = resolve;
     });
-    const pool = mapPool([0, 1, 2], async (item) => {
-      started.push(item);
-      if (item === 0) {
-        await new Promise((resolve) => setTimeout(resolve, 5));
-        throw new Error('first failure');
-      }
-      if (item === 1) await siblingDeferred;
-      return item;
-    }, 2);
+    const pool = mapPool(
+      [0, 1, 2],
+      async (item) => {
+        started.push(item);
+        if (item === 0) {
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          throw new Error('first failure');
+        }
+        if (item === 1) await siblingDeferred;
+        return item;
+      },
+      2,
+    );
 
     let settled = false;
-    pool.then(() => { settled = true; }, () => { settled = true; });
+    pool.then(
+      () => {
+        settled = true;
+      },
+      () => {
+        settled = true;
+      },
+    );
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(started).toEqual([0, 1]);
     expect(settled).toBe(false);

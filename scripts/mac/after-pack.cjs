@@ -34,23 +34,38 @@ module.exports = async function afterPack(context) {
   // Check if app bundle already satisfies strict code signature verification
   try {
     execFileSync('codesign', ['--verify', '--deep', '--strict', appPath], { stdio: 'pipe' });
-    console.log(`[afterPack] App bundle already satisfies strict code signature verification: ${path.basename(appPath)}`);
+    console.log(
+      `[afterPack] App bundle already satisfies strict code signature verification: ${path.basename(appPath)}`,
+    );
     return;
   } catch {
     // App lacks complete signature seal, proceed with ad-hoc signing
   }
 
-  console.log(`[afterPack] Applying complete ad-hoc code signature seal to ${path.basename(appPath)}...`);
+  console.log(
+    `[afterPack] Applying complete ad-hoc code signature seal to ${path.basename(appPath)}...`,
+  );
   try {
     execFileSync(
       'codesign',
-      ['--force', '--deep', '--preserve-metadata=entitlements,requirements,flags,runtime', '--sign', '-', appPath],
-      { stdio: 'inherit' }
+      [
+        '--force',
+        '--deep',
+        '--preserve-metadata=entitlements,requirements,flags,runtime',
+        '--sign',
+        '-',
+        appPath,
+      ],
+      { stdio: 'inherit' },
     );
     execFileSync('codesign', ['--verify', '--deep', '--strict', appPath], { stdio: 'pipe' });
-    console.log(`[afterPack] ✓ Verified complete ad-hoc code signature seal on ${path.basename(appPath)}`);
+    console.log(
+      `[afterPack] ✓ Verified complete ad-hoc code signature seal on ${path.basename(appPath)}`,
+    );
   } catch (err) {
-    console.error(`[afterPack] ❌ Failed to apply or verify ad-hoc code signature on ${appPath}: ${err.message}`);
+    console.error(
+      `[afterPack] ❌ Failed to apply or verify ad-hoc code signature on ${appPath}: ${err.message}`,
+    );
     throw err;
   }
 };

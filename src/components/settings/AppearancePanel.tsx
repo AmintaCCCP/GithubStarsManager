@@ -14,10 +14,12 @@ interface AppearancePanelProps {
 }
 
 export const AppearancePanel: React.FC<AppearancePanelProps> = ({ t }) => {
-  const { language, setLanguage } = useAppStore(useShallow((state) => ({
-    language: state.language,
-    setLanguage: state.setLanguage,
-  })));
+  const { language, setLanguage } = useAppStore(
+    useShallow((state) => ({
+      language: state.language,
+      setLanguage: state.setLanguage,
+    })),
+  );
 
   return (
     <SettingsPageStack>

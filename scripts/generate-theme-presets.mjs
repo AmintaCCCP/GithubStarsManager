@@ -65,7 +65,11 @@ function parseColorToOklab(input) {
   const s = String(input).trim().toLowerCase();
   if (s.startsWith('#')) {
     let h = s.slice(1);
-    if (h.length === 3 || h.length === 4) h = h.split('').map((c) => c + c).join('');
+    if (h.length === 3 || h.length === 4)
+      h = h
+        .split('')
+        .map((c) => c + c)
+        .join('');
     const r = parseInt(h.slice(0, 2), 16) / 255;
     const g = parseInt(h.slice(2, 4), 16) / 255;
     const b = parseInt(h.slice(4, 6), 16) / 255;
@@ -91,9 +95,14 @@ function srgbToHslTriplet(r, g, b) {
     const d = max - min;
     s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
     switch (max) {
-      case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break;
-      case g: h = ((b - r) / d + 2) / 6; break;
-      default: h = ((r - g) / d + 4) / 6;
+      case r:
+        h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+        break;
+      case g:
+        h = ((b - r) / d + 2) / 6;
+        break;
+      default:
+        h = ((r - g) / d + 4) / 6;
     }
   }
   const triplet = { h: h * 360, s: s * 100, l: l * 100 };
@@ -148,8 +157,10 @@ function relativeLuminance(rgb) {
 }
 
 function contrastTriplets(a, b) {
-  const [l1, l2] = [relativeLuminance(hslTripletToRgb(a)), relativeLuminance(hslTripletToRgb(b))]
-    .sort((x, y) => y - x);
+  const [l1, l2] = [
+    relativeLuminance(hslTripletToRgb(a)),
+    relativeLuminance(hslTripletToRgb(b)),
+  ].sort((x, y) => y - x);
   return (l1 + 0.05) / (l2 + 0.05);
 }
 
@@ -170,7 +181,10 @@ function ensureTextOnFill(fg, fill, req) {
     moved = true;
     if (contrastTriplets(fg, cand) >= req) return { fg, fill: cand };
   }
-  for (const flipped of [{ ...fg, s: 0, l: 98 }, { ...fg, s: 0, l: 6 }]) {
+  for (const flipped of [
+    { ...fg, s: 0, l: 98 },
+    { ...fg, s: 0, l: 6 },
+  ]) {
     if (contrastTriplets(flipped, fill) >= req) {
       return { fg: flipped, fill };
     }
@@ -228,9 +242,7 @@ function deriveSelection(t) {
   const surfaces = textSurfaces(t);
   const isLight = relativeLuminance(hslTripletToRgb(t.background)) > 0.35;
   const hueSource = selectionHueSource(t);
-  const saturation = hueSource.s < 8
-    ? 0
-    : Math.min(62, Math.max(isLight ? 42 : 36, hueSource.s));
+  const saturation = hueSource.s < 8 ? 0 : Math.min(62, Math.max(isLight ? 42 : 36, hueSource.s));
   const [bandLow, bandHigh] = isLight ? [55, 68] : [26, 40];
   const base = {
     h: hueSource.h,
@@ -238,8 +250,8 @@ function deriveSelection(t) {
     l: Math.min(bandHigh, Math.max(bandLow, hueSource.l)),
   };
   const passes = (candidate) =>
-    minSurfaceContrast(candidate, surfaces) >= 1.55
-    && contrastTriplets(t.foreground, candidate) >= 4.6;
+    minSurfaceContrast(candidate, surfaces) >= 1.55 &&
+    contrastTriplets(t.foreground, candidate) >= 4.6;
 
   let selection = base;
   if (!passes(base)) {
@@ -252,8 +264,8 @@ function deriveSelection(t) {
           selection = candidate;
           break search;
         }
-        const score = minSurfaceContrast(candidate, surfaces)
-          + contrastTriplets(t.foreground, candidate);
+        const score =
+          minSurfaceContrast(candidate, surfaces) + contrastTriplets(t.foreground, candidate);
         if (score > bestScore) {
           bestScore = score;
           best = candidate;
@@ -278,9 +290,9 @@ function deriveSearchHighlight(t, selection) {
     l: round(selection.l + (edge - selection.l) / 2, 1),
   };
   const passes = (candidate) =>
-    contrastTriplets(candidate, t.card) >= 1.3
-    && contrastTriplets(candidate, t.background) >= 1.3
-    && contrastTriplets(t.foreground, candidate) >= 4.6;
+    contrastTriplets(candidate, t.card) >= 1.3 &&
+    contrastTriplets(candidate, t.background) >= 1.3 &&
+    contrastTriplets(t.foreground, candidate) >= 4.6;
 
   if (passes(base)) return base;
   for (let d = 0.5; d <= 40; d += 0.5) {
@@ -331,7 +343,7 @@ function buildModePalette(spec, isLight) {
     borderLab = mixOklab(fgLab, canvasLab, 0.14);
   }
 
-  const mutedFgLab = mixOklab(fgLab, cardLab, isLight ? 0.60 : 0.62);
+  const mutedFgLab = mixOklab(fgLab, cardLab, isLight ? 0.6 : 0.62);
   const whiteTriplet = oklabToTriplet(whiteLab);
   const darkInkTriplet = oklabToTriplet(mixOklab(blackLab, fgLab, 0.85));
 
@@ -341,9 +353,10 @@ function buildModePalette(spec, isLight) {
   // Pick readable foreground on solid primary/destructive buttons
   const primaryContrastWhite = contrastTriplets(whiteTriplet, primaryFill);
   const primaryContrastDark = contrastTriplets(darkInkTriplet, primaryFill);
-  const primaryFgInit = primaryContrastWhite >= 4.5 || primaryContrastWhite >= primaryContrastDark
-    ? whiteTriplet
-    : darkInkTriplet;
+  const primaryFgInit =
+    primaryContrastWhite >= 4.5 || primaryContrastWhite >= primaryContrastDark
+      ? whiteTriplet
+      : darkInkTriplet;
 
   const t = {
     background: oklabToTriplet(canvasLab),
@@ -399,11 +412,7 @@ function buildModePalette(spec, isLight) {
     [t.background, t.card, t.popover, t.muted],
     4.6,
   );
-  t.ring = ensureTextOnSurfaces(
-    t.ring,
-    [t.background, t.card, t.muted],
-    3.05,
-  );
+  t.ring = ensureTextOnSurfaces(t.ring, [t.background, t.card, t.muted], 3.05);
 
   const borderStrong = deriveBorderStrong(t.border, isLight);
   const sel = deriveSelection(t);
@@ -739,4 +748,6 @@ export const GENERATED_THEME_PRESETS: GeneratedThemePreset[] = ${JSON.stringify(
 
 const outFile = join(root, 'src/constants/themePresets.generated.ts');
 writeFileSync(outFile, body);
-console.log(`Wrote ${outFile} with ${presets.length} presets: ${presets.map((p) => p.id).join(', ')}`);
+console.log(
+  `Wrote ${outFile} with ${presets.length} presets: ${presets.map((p) => p.id).join(', ')}`,
+);

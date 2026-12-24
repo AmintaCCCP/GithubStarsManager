@@ -428,9 +428,7 @@
                 "description": "exact Markdown headings to read"
               }
             },
-            "required": [
-              "path"
-            ]
+            "required": ["path"]
           }
         },
         {
@@ -444,9 +442,7 @@
                 "description": "exact path from the code candidates"
               }
             },
-            "required": [
-              "path"
-            ]
+            "required": ["path"]
           }
         },
         {
@@ -471,9 +467,7 @@
                 "description": "2-6 English search keywords"
               }
             },
-            "required": [
-              "keywords"
-            ]
+            "required": ["keywords"]
           }
         },
         {
@@ -516,9 +510,7 @@
                 "description": "exact Markdown headings to read"
               }
             },
-            "required": [
-              "path"
-            ]
+            "required": ["path"]
           }
         },
         {
@@ -532,9 +524,7 @@
                 "description": "exact path from the code candidates"
               }
             },
-            "required": [
-              "path"
-            ]
+            "required": ["path"]
           }
         },
         {
@@ -559,9 +549,7 @@
                 "description": "2-6 English search keywords"
               }
             },
-            "required": [
-              "keywords"
-            ]
+            "required": ["keywords"]
           }
         },
         {

@@ -16,7 +16,8 @@ export async function resolvePluginAccountTag(token: string | null): Promise<str
   if (token) {
     try {
       const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
-      tag = Array.from(new Uint8Array(digest)).slice(0, 8)
+      tag = Array.from(new Uint8Array(digest))
+        .slice(0, 8)
         .map((byte) => byte.toString(16).padStart(2, '0'))
         .join('');
     } catch {

@@ -63,7 +63,7 @@ describe('useWebHashRouting', () => {
         isAuthenticated: true,
         currentView: 'releases',
         selectedCategory: 'all',
-      })
+      }),
     );
 
     expect(mocks.storeState.setCurrentView).toHaveBeenCalledWith('repositories');
@@ -86,7 +86,7 @@ describe('useWebHashRouting', () => {
         isAuthenticated: true,
         currentView: 'repositories',
         selectedCategory: 'all',
-      })
+      }),
     );
 
     expect(mocks.storeState.setCurrentView).toHaveBeenCalledWith('settings');
@@ -109,7 +109,7 @@ describe('useWebHashRouting', () => {
         isAuthenticated: true,
         currentView: 'repositories',
         selectedCategory: 'all',
-      })
+      }),
     );
 
     expect(window.location.hash).toBe('#/settings?tab=diagnostics');
@@ -129,7 +129,7 @@ describe('useWebHashRouting', () => {
         }),
       {
         initialProps: { currentView: 'repositories' as AppView, selectedCategory: 'all' },
-      }
+      },
     );
 
     expect(window.location.hash).toBe('#/repos');
@@ -162,7 +162,7 @@ describe('useWebHashRouting', () => {
         isAuthenticated: true,
         currentView: 'releases',
         selectedCategory: 'all',
-      })
+      }),
     );
 
     syncSettingsTabHash('ai');
@@ -177,7 +177,7 @@ describe('useWebHashRouting', () => {
         isAuthenticated: true,
         currentView: 'repositories',
         selectedCategory: 'all',
-      })
+      }),
     );
 
     sessionStorage.setItem(PENDING_SETTINGS_TAB_KEY, 'ai');
@@ -201,7 +201,7 @@ describe('useWebHashRouting', () => {
         isAuthenticated: true,
         currentView: 'repositories',
         selectedCategory: 'ai-tools',
-      })
+      }),
     );
 
     expect(mocks.storeState.exitSimilarView).toHaveBeenCalledTimes(1);

@@ -9,9 +9,11 @@
   "main": "worker.js",
   "permissions": ["releases:read", "downloads:create"],
   "contributes": {
-    "releaseProcessors": [{
-      "id": "recommend-platform-asset",
-      "title": "Recommend for this device"
-    }]
+    "releaseProcessors": [
+      {
+        "id": "recommend-platform-asset",
+        "title": "Recommend for this device"
+      }
+    ]
   }
 }

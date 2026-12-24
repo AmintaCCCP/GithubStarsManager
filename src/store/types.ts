@@ -95,7 +95,10 @@ export interface AppActions {
   setActiveAIConfig: (id: string | null) => void;
   setAIConfigs: (configs: AIConfig[]) => void;
   setRepositoryChatSettings: (settings: Partial<RepositoryChatSettings>) => void;
-  setAICacheSettings: (patch: { releaseSummary?: Partial<AICachePolicy>; discoveryAnalysis?: Partial<AICachePolicy> }) => void;
+  setAICacheSettings: (patch: {
+    releaseSummary?: Partial<AICachePolicy>;
+    discoveryAnalysis?: Partial<AICachePolicy>;
+  }) => void;
 
   // WebDAV actions
   addWebDAVConfig: (config: WebDAVConfig) => void;
@@ -144,12 +147,23 @@ export interface AppActions {
   markAllReleasesAsRead: () => void;
   setReleaseSourceSettings: (settings: ReleaseSourceSettings) => void;
   toggleReleaseSource: (sourceId: ReleaseSourceId) => void;
-  setReleaseSourceRepositories: (sourceId: ReleaseSourceId, repos: CustomReleaseRepository[]) => void;
+  setReleaseSourceRepositories: (
+    sourceId: ReleaseSourceId,
+    repos: CustomReleaseRepository[],
+  ) => void;
   addReleaseSourceRepository: (sourceId: ReleaseSourceId, repo: CustomReleaseRepository) => void;
   removeReleaseSourceRepository: (sourceId: ReleaseSourceId, fullName: string) => void;
-  updateReleaseSourceRepository: (sourceId: ReleaseSourceId, fullName: string, updates: Partial<CustomReleaseRepository>) => void;
+  updateReleaseSourceRepository: (
+    sourceId: ReleaseSourceId,
+    fullName: string,
+    updates: Partial<CustomReleaseRepository>,
+  ) => void;
   updateReleaseSourceRepositories: (
-    updates: Array<{ sourceId: ReleaseSourceId; fullName: string; updates: Partial<CustomReleaseRepository> }>,
+    updates: Array<{
+      sourceId: ReleaseSourceId;
+      fullName: string;
+      updates: Partial<CustomReleaseRepository>;
+    }>,
   ) => void;
 
   // Fork actions
@@ -178,8 +192,12 @@ export interface AppActions {
   setSystemTheme: (systemTheme: 'light' | 'dark') => void;
   setThemePresetLight: (preset: ThemePresetId) => void;
   setThemePresetDark: (preset: ThemePresetId) => void;
-  setCurrentView: (view: 'repositories' | 'gists' | 'releases' | 'forks' | 'settings' | 'subscription') => void;
-  setSettingsReturnView: (view: 'repositories' | 'gists' | 'releases' | 'forks' | 'settings' | 'subscription' | null) => void;
+  setCurrentView: (
+    view: 'repositories' | 'gists' | 'releases' | 'forks' | 'settings' | 'subscription',
+  ) => void;
+  setSettingsReturnView: (
+    view: 'repositories' | 'gists' | 'releases' | 'forks' | 'settings' | 'subscription' | null,
+  ) => void;
   setSelectedCategory: (category: string) => void;
   setLanguage: (language: AppLanguage) => void;
   setTranslationEngine: (engine: TranslationEngine) => void;
@@ -236,12 +254,23 @@ export interface AppActions {
   setDiscoveryLoadingMore: (channel: DiscoveryChannelId, loading: boolean) => void;
   setDiscoveryError: (channel: DiscoveryChannelId, error: string | null) => void;
   setDiscoveryLoadMoreError: (channel: DiscoveryChannelId, error: string | null) => void;
-  setDiscoveryHydrationState: (channel: DiscoveryChannelId, state: DiscoveryHydrationState | null) => void;
-  setDiscoveryRepos: (channel: DiscoveryChannelId, repos: DiscoveryRepo[], append?: boolean) => void;
+  setDiscoveryHydrationState: (
+    channel: DiscoveryChannelId,
+    state: DiscoveryHydrationState | null,
+  ) => void;
+  setDiscoveryRepos: (
+    channel: DiscoveryChannelId,
+    repos: DiscoveryRepo[],
+    append?: boolean,
+  ) => void;
   setDiscoveryLastRefresh: (channel: DiscoveryChannelId, timestamp: string) => void;
   updateDiscoveryRepo: (repo: DiscoveryRepo) => void;
   toggleDiscoveryChannel: (channelId: DiscoveryChannelId) => void;
-  addExternalDiscoveryChannel: (name: string, sourceUrl: string, kind?: ExternalFeedKind) => DiscoveryChannelId | null;
+  addExternalDiscoveryChannel: (
+    name: string,
+    sourceUrl: string,
+    kind?: ExternalFeedKind,
+  ) => DiscoveryChannelId | null;
   removeExternalDiscoveryChannel: (channelId: DiscoveryChannelId) => void;
   restoreExternalDiscoveryChannel: (channel: DiscoveryChannel, index?: number) => void;
   setDiscoveryPlatform: (platform: DiscoveryPlatform) => void;

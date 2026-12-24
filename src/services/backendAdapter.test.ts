@@ -31,7 +31,9 @@ describe('backendAdapter 429 Retry-After 解析', () => {
 
   it('解析 retry-after-ms（毫秒，优先于 retry-after）', async () => {
     adapter._backendUrl = 'http://localhost:3000/api';
-    vi.mocked(window.fetch).mockResolvedValue(make429Response({ 'retry-after-ms': '60000', 'retry-after': '5' }));
+    vi.mocked(window.fetch).mockResolvedValue(
+      make429Response({ 'retry-after-ms': '60000', 'retry-after': '5' }),
+    );
 
     await expect(backend.checkRateLimit()).rejects.toMatchObject({
       statusCode: 429,
@@ -52,9 +54,14 @@ describe('backendAdapter 429 Retry-After 解析', () => {
   it('解析 HTTP-date 型 retry-after', async () => {
     adapter._backendUrl = 'http://localhost:3000/api';
     const future = new Date(Date.now() + 2 * 60 * 60 * 1000);
-    vi.mocked(window.fetch).mockResolvedValue(make429Response({ 'retry-after': future.toUTCString() }));
+    vi.mocked(window.fetch).mockResolvedValue(
+      make429Response({ 'retry-after': future.toUTCString() }),
+    );
 
-    const err = (await backend.checkRateLimit().catch((e: Error) => e)) as Error & { statusCode?: number; retryAfterMs?: number };
+    const err = (await backend.checkRateLimit().catch((e: Error) => e)) as Error & {
+      statusCode?: number;
+      retryAfterMs?: number;
+    };
     expect(err.statusCode).toBe(429);
     expect(typeof err.retryAfterMs).toBe('number');
     expect(err.retryAfterMs!).toBeGreaterThan(0);
@@ -65,7 +72,10 @@ describe('backendAdapter 429 Retry-After 解析', () => {
     adapter._backendUrl = 'http://localhost:3000/api';
     vi.mocked(window.fetch).mockResolvedValue(make429Response({ 'retry-after': 'bogus-value' }));
 
-    const err = (await backend.checkRateLimit().catch((e: Error) => e)) as Error & { statusCode?: number; retryAfterMs?: number };
+    const err = (await backend.checkRateLimit().catch((e: Error) => e)) as Error & {
+      statusCode?: number;
+      retryAfterMs?: number;
+    };
     expect(err.statusCode).toBe(429);
     expect(err.retryAfterMs).toBeUndefined();
   });
@@ -98,15 +108,18 @@ describe('backendAdapter settings hydration', () => {
 
   it('parses JSON-serialized object and array settings from SQLite TEXT values', async () => {
     adapter._backendUrl = 'http://localhost:3000/api';
-    vi.mocked(window.fetch).mockResolvedValue(makeJsonResponse({
-      customCategories: '[{"id":"custom-1","name":"Custom","icon":"folder","keywords":["custom"]}]',
-      hiddenDefaultCategoryIds: '["hidden-default"]',
-      categoryOrder: '["custom-1","hidden-default"]',
-      assetFilters: '[{"id":"zip","name":"Archives","keywords":["zip"]}]',
-      releaseSourceSettings: '{"source":"github"}',
-      defaultCategoryOverrides: '{"web":{"name":"Web Apps","keywords":["web"]}}',
-      collapsedSidebarCategoryCount: '34',
-    }));
+    vi.mocked(window.fetch).mockResolvedValue(
+      makeJsonResponse({
+        customCategories:
+          '[{"id":"custom-1","name":"Custom","icon":"folder","keywords":["custom"]}]',
+        hiddenDefaultCategoryIds: '["hidden-default"]',
+        categoryOrder: '["custom-1","hidden-default"]',
+        assetFilters: '[{"id":"zip","name":"Archives","keywords":["zip"]}]',
+        releaseSourceSettings: '{"source":"github"}',
+        defaultCategoryOverrides: '{"web":{"name":"Web Apps","keywords":["web"]}}',
+        collapsedSidebarCategoryCount: '34',
+      }),
+    );
 
     await expect(backend.fetchSettings()).resolves.toEqual({
       customCategories: [{ id: 'custom-1', name: 'Custom', icon: 'folder', keywords: ['custom'] }],
@@ -123,11 +136,13 @@ describe('backendAdapter settings hydration', () => {
     adapter._backendUrl = 'http://localhost:3000/api';
     const customCategories = [{ id: 'custom-1' }];
     const defaultCategoryOverrides = { web: { name: 'Web' } };
-    vi.mocked(window.fetch).mockResolvedValue(makeJsonResponse({
-      customCategories,
-      defaultCategoryOverrides,
-      collapsedSidebarCategoryCount: 20,
-    }));
+    vi.mocked(window.fetch).mockResolvedValue(
+      makeJsonResponse({
+        customCategories,
+        defaultCategoryOverrides,
+        collapsedSidebarCategoryCount: 20,
+      }),
+    );
 
     const settings = await backend.fetchSettings();
     expect(settings.customCategories).toBe(customCategories);
@@ -147,12 +162,15 @@ describe('backendAdapter settings hydration', () => {
     await expect(backend.fetchSettings()).resolves.toEqual(response);
   });
 
-  it.each([null, [], 'settings', 1])('rejects invalid top-level settings payloads: %j', async payload => {
-    adapter._backendUrl = 'http://localhost:3000/api';
-    vi.mocked(window.fetch).mockResolvedValue(makeJsonResponse(payload));
+  it.each([null, [], 'settings', 1])(
+    'rejects invalid top-level settings payloads: %j',
+    async (payload) => {
+      adapter._backendUrl = 'http://localhost:3000/api';
+      vi.mocked(window.fetch).mockResolvedValue(makeJsonResponse(payload));
 
-    await expect(backend.fetchSettings()).rejects.toThrow('invalid settings response');
-  });
+      await expect(backend.fetchSettings()).rejects.toThrow('invalid settings response');
+    },
+  );
 });
 
 describe('backendAdapter 后端 URL 安全策略', () => {
@@ -189,7 +207,7 @@ describe('backendAdapter 后端 URL 安全策略', () => {
 
     expect(window.fetch).toHaveBeenCalledWith(
       'https://backend.example.com/api/health',
-      expect.objectContaining({ redirect: 'error' })
+      expect.objectContaining({ redirect: 'error' }),
     );
     expect(backend.isAvailable).toBe(true);
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
@@ -206,7 +224,7 @@ describe('backendAdapter 后端 URL 安全策略', () => {
 
     expect(window.fetch).toHaveBeenCalledWith(
       'https://backend.example.com/api/settings',
-      expect.objectContaining({ redirect: 'error' })
+      expect.objectContaining({ redirect: 'error' }),
     );
   });
 
@@ -215,7 +233,10 @@ describe('backendAdapter 后端 URL 安全策略', () => {
 
     await backend.init('http://localhost:3000');
 
-    expect(window.fetch).toHaveBeenCalledWith('http://localhost:3000/api/health', expect.anything());
+    expect(window.fetch).toHaveBeenCalledWith(
+      'http://localhost:3000/api/health',
+      expect.anything(),
+    );
     expect(backend.isAvailable).toBe(true);
 
     vi.mocked(window.fetch).mockClear();
@@ -224,7 +245,10 @@ describe('backendAdapter 后端 URL 安全策略', () => {
 
     await backend.init('http://127.0.0.2:8080');
 
-    expect(window.fetch).toHaveBeenCalledWith('http://127.0.0.2:8080/api/health', expect.anything());
+    expect(window.fetch).toHaveBeenCalledWith(
+      'http://127.0.0.2:8080/api/health',
+      expect.anything(),
+    );
     expect(backend.isAvailable).toBe(true);
   });
 });
@@ -244,7 +268,11 @@ describe('backendAdapter 探测源协议与自动探测开关', () => {
   };
 
   afterEach(() => {
-    Object.defineProperty(window, 'location', { configurable: true, writable: true, value: originalLocation });
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      writable: true,
+      value: originalLocation,
+    });
     vi.unstubAllEnvs();
     vi.mocked(window.fetch).mockReset();
     adapter._backendUrl = null;
@@ -288,7 +316,7 @@ describe('backendAdapter 探测源协议与自动探测开关', () => {
 
     expect(window.fetch).toHaveBeenCalledWith(
       'https://saved.example.com/api/health',
-      expect.objectContaining({ redirect: 'error' })
+      expect.objectContaining({ redirect: 'error' }),
     );
     expect(backend.isAvailable).toBe(true);
   });
@@ -302,7 +330,7 @@ describe('backendAdapter 探测源协议与自动探测开关', () => {
 
     expect(window.fetch).toHaveBeenCalledWith(
       'https://app.example.com/api/health',
-      expect.objectContaining({ redirect: 'error' })
+      expect.objectContaining({ redirect: 'error' }),
     );
     expect(backend.isAvailable).toBe(true);
   });
@@ -315,7 +343,7 @@ describe('backendAdapter 探测源协议与自动探测开关', () => {
 
     expect(window.fetch).toHaveBeenCalledWith(
       'https://app.example.com/api/health',
-      expect.objectContaining({ redirect: 'error' })
+      expect.objectContaining({ redirect: 'error' }),
     );
     expect(backend.isAvailable).toBe(true);
   });
@@ -331,12 +359,23 @@ describe('backendAdapter fetchSyncRevisions', () => {
 
   it('returns revisions and ETag on 200 OK', async () => {
     adapter._backendUrl = 'http://localhost:3000/api';
-    const payload = { repos: 2, releases: 1, ai: 0, webdav: 0, embedding: 0, vectorSearch: 0, settings: 3 };
+    const payload = {
+      repos: 2,
+      releases: 1,
+      ai: 0,
+      webdav: 0,
+      embedding: 0,
+      vectorSearch: 0,
+      settings: 3,
+    };
     vi.mocked(window.fetch).mockResolvedValue({
       ok: true,
       status: 200,
       json: async () => payload,
-      headers: { get: (k: string) => (k.toLowerCase() === 'etag' ? 'W/"revisions:2-1-0-0-0-0-3"' : null), forEach: () => {} },
+      headers: {
+        get: (k: string) => (k.toLowerCase() === 'etag' ? 'W/"revisions:2-1-0-0-0-0-3"' : null),
+        forEach: () => {},
+      },
       clone: () => ({ text: async () => JSON.stringify(payload) }),
     } as unknown as Response);
 
@@ -353,7 +392,10 @@ describe('backendAdapter fetchSyncRevisions', () => {
     vi.mocked(window.fetch).mockResolvedValue({
       ok: false,
       status: 304,
-      headers: { get: (k: string) => (k.toLowerCase() === 'etag' ? etag : null), forEach: () => {} },
+      headers: {
+        get: (k: string) => (k.toLowerCase() === 'etag' ? etag : null),
+        forEach: () => {},
+      },
       clone: () => ({ text: async () => '' }),
     } as unknown as Response);
 
@@ -393,24 +435,26 @@ describe('backendAdapter encrypted config bulk sync & fetch', () => {
     adapter._backendUrl = null;
   });
 
-  const makeEmptyBodyResponse = (): Response => ({
-    ok: true,
-    status: 204,
-    json: async () => {
-      throw new SyntaxError('Unexpected end of JSON input');
-    },
-    headers: { forEach: () => {} },
-    clone: () => ({ text: async () => '' }),
-  } as unknown as Response);
+  const makeEmptyBodyResponse = (): Response =>
+    ({
+      ok: true,
+      status: 204,
+      json: async () => {
+        throw new SyntaxError('Unexpected end of JSON input');
+      },
+      headers: { forEach: () => {} },
+      clone: () => ({ text: async () => '' }),
+    }) as unknown as Response;
 
-  const makeErrorResponse = (status: number, statusText: string, message: string): Response => ({
-    ok: false,
-    status,
-    statusText,
-    json: async () => ({ error: message }),
-    headers: { get: () => null, forEach: () => {} },
-    clone: () => ({ text: async () => JSON.stringify({ error: message }) }),
-  } as unknown as Response);
+  const makeErrorResponse = (status: number, statusText: string, message: string): Response =>
+    ({
+      ok: false,
+      status,
+      statusText,
+      json: async () => ({ error: message }),
+      headers: { get: () => null, forEach: () => {} },
+      clone: () => ({ text: async () => JSON.stringify({ error: message }) }),
+    }) as unknown as Response;
 
   const aiConfigs = [
     { id: 'ai-1', name: 'OpenAI', apiKey: '' } as AIConfig,
@@ -458,39 +502,42 @@ describe('backendAdapter encrypted config bulk sync & fetch', () => {
       fetch: () => backend.fetchEmbeddingConfigs(),
       expectedWarning: null,
     },
-  ])('$name: syncs bulk payload, logs pre-sync warnings, and fetches decrypted configs', async ({
-    endpoint,
-    configs,
-    sync,
-    fetch,
-    expectedWarning,
-  }) => {
-    adapter._backendUrl = 'http://localhost:3000/api';
-    const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => {});
-    vi.mocked(window.fetch).mockResolvedValueOnce(makeJsonResponse({ synced: configs.length, skipped: 0 }));
+  ])(
+    '$name: syncs bulk payload, logs pre-sync warnings, and fetches decrypted configs',
+    async ({ endpoint, configs, sync, fetch, expectedWarning }) => {
+      adapter._backendUrl = 'http://localhost:3000/api';
+      const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+      vi.mocked(window.fetch).mockResolvedValueOnce(
+        makeJsonResponse({ synced: configs.length, skipped: 0 }),
+      );
 
-    await sync();
+      await sync();
 
-    expect(window.fetch).toHaveBeenCalledWith(
-      `http://localhost:3000/api/configs/${endpoint}/bulk`,
-      expect.objectContaining({
-        method: 'PUT',
-        body: JSON.stringify({ configs }),
-      }),
-    );
-    if (expectedWarning) {
-      expect(warnSpy).toHaveBeenCalledWith('backendAdapter', expectedWarning.message, expectedWarning.meta);
-    } else {
-      expect(warnSpy).not.toHaveBeenCalled();
-    }
+      expect(window.fetch).toHaveBeenCalledWith(
+        `http://localhost:3000/api/configs/${endpoint}/bulk`,
+        expect.objectContaining({
+          method: 'PUT',
+          body: JSON.stringify({ configs }),
+        }),
+      );
+      if (expectedWarning) {
+        expect(warnSpy).toHaveBeenCalledWith(
+          'backendAdapter',
+          expectedWarning.message,
+          expectedWarning.meta,
+        );
+      } else {
+        expect(warnSpy).not.toHaveBeenCalled();
+      }
 
-    vi.mocked(window.fetch).mockResolvedValueOnce(makeJsonResponse(configs));
-    await expect(fetch()).resolves.toEqual(configs);
-    expect(window.fetch).toHaveBeenLastCalledWith(
-      `http://localhost:3000/api/configs/${endpoint}?decrypt=true`,
-      expect.objectContaining({ headers: expect.any(Object) }),
-    );
-  });
+      vi.mocked(window.fetch).mockResolvedValueOnce(makeJsonResponse(configs));
+      await expect(fetch()).resolves.toEqual(configs);
+      expect(window.fetch).toHaveBeenLastCalledWith(
+        `http://localhost:3000/api/configs/${endpoint}?decrypt=true`,
+        expect.objectContaining({ headers: expect.any(Object) }),
+      );
+    },
+  );
 
   it.each([
     {
@@ -508,29 +555,36 @@ describe('backendAdapter encrypted config bulk sync & fetch', () => {
       sync: () => backend.syncEmbeddingConfigs(embeddingConfigs),
       fetch: () => backend.fetchEmbeddingConfigs(),
     },
-  ])('$label: throws partial failure with exact casing, tolerates empty body, and translates HTTP errors', async ({
-    label,
-    sync,
-    fetch,
-  }) => {
-    adapter._backendUrl = 'http://localhost:3000/api';
+  ])(
+    '$label: throws partial failure with exact casing, tolerates empty body, and translates HTTP errors',
+    async ({ label, sync, fetch }) => {
+      adapter._backendUrl = 'http://localhost:3000/api';
 
-    vi.mocked(window.fetch).mockResolvedValueOnce(makeJsonResponse({
-      synced: 1,
-      skipped: 1,
-      errors: [{ id: '1', name: 'Broken', reason: 'missing secret' }],
-    }));
-    await expect(sync()).rejects.toThrow(`Sync ${label} configs partial failure: 1 skipped (Broken: missing secret)`);
+      vi.mocked(window.fetch).mockResolvedValueOnce(
+        makeJsonResponse({
+          synced: 1,
+          skipped: 1,
+          errors: [{ id: '1', name: 'Broken', reason: 'missing secret' }],
+        }),
+      );
+      await expect(sync()).rejects.toThrow(
+        `Sync ${label} configs partial failure: 1 skipped (Broken: missing secret)`,
+      );
 
-    vi.mocked(window.fetch).mockResolvedValueOnce(makeEmptyBodyResponse());
-    await expect(sync()).resolves.toBeUndefined();
+      vi.mocked(window.fetch).mockResolvedValueOnce(makeEmptyBodyResponse());
+      await expect(sync()).resolves.toBeUndefined();
 
-    vi.mocked(window.fetch).mockResolvedValueOnce(makeErrorResponse(400, 'Bad Request', 'invalid payload'));
-    await expect(sync()).rejects.toThrow(`Sync ${label} configs error: 400 - invalid payload`);
+      vi.mocked(window.fetch).mockResolvedValueOnce(
+        makeErrorResponse(400, 'Bad Request', 'invalid payload'),
+      );
+      await expect(sync()).rejects.toThrow(`Sync ${label} configs error: 400 - invalid payload`);
 
-    vi.mocked(window.fetch).mockResolvedValueOnce(makeErrorResponse(500, 'Internal Server Error', 'boom'));
-    await expect(fetch()).rejects.toThrow(`Fetch ${label} configs error: 500 - boom`);
-  });
+      vi.mocked(window.fetch).mockResolvedValueOnce(
+        makeErrorResponse(500, 'Internal Server Error', 'boom'),
+      );
+      await expect(fetch()).rejects.toThrow(`Fetch ${label} configs error: 500 - boom`);
+    },
+  );
 
   it('no-ops bulk sync and throws on decrypted fetch when backend URL is unavailable', async () => {
     adapter._backendUrl = null;

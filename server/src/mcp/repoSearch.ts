@@ -141,10 +141,16 @@ export function matchesRepoFilters(repo: McpRepository, filters: McpSearchFilter
       : !repo.analyzed_at;
     if (!matches) return false;
   }
-  if (filters.isSubscribed !== undefined && filters.isSubscribed !== !!repo.subscribed_to_releases) {
+  if (
+    filters.isSubscribed !== undefined &&
+    filters.isSubscribed !== !!repo.subscribed_to_releases
+  ) {
     return false;
   }
-  if (filters.isCategoryLocked !== undefined && filters.isCategoryLocked !== !!repo.category_locked) {
+  if (
+    filters.isCategoryLocked !== undefined &&
+    filters.isCategoryLocked !== !!repo.category_locked
+  ) {
     return false;
   }
   if (filters.analysisFailed !== undefined && filters.isAnalyzed === undefined) {
@@ -158,7 +164,10 @@ export function matchesRepoFilters(repo: McpRepository, filters: McpSearchFilter
     return false;
   }
   // Repository Health 事实过滤：与 Electron MCP / 前端同一套语义（见 repoHealth.ts）。
-  if (filters.healthArchived !== undefined && isArchivedRepository(repo) !== filters.healthArchived) {
+  if (
+    filters.healthArchived !== undefined &&
+    isArchivedRepository(repo) !== filters.healthArchived
+  ) {
     return false;
   }
   if (
@@ -196,7 +205,7 @@ function getSortValue(repo: McpRepository, sortBy: McpSearchFilters['sortBy']): 
 
 export function applyRepoFilters<T extends McpRepository>(
   repos: T[],
-  filters: McpSearchFilters
+  filters: McpSearchFilters,
 ): T[] {
   const filtered = repos.filter((repo) => matchesRepoFilters(repo, filters));
   if (filtered.length <= 1) return filtered;
@@ -220,7 +229,7 @@ export function applyRepoFilters<T extends McpRepository>(
 
 export function searchRepositories<T extends McpRepository>(
   repos: T[],
-  filters: McpSearchFilters
+  filters: McpSearchFilters,
 ): { items: T[]; total: number } {
   let result = repos;
   if (filters.query?.trim()) {
@@ -235,7 +244,7 @@ export function searchRepositories<T extends McpRepository>(
 
 export function projectRepoForAgent(
   repo: McpRepository,
-  opts: { summaryMaxChars?: number } = {}
+  opts: { summaryMaxChars?: number } = {},
 ): Record<string, unknown> {
   const max = opts.summaryMaxChars ?? 400;
   const summary = repo.ai_summary || repo.custom_description || repo.description || null;

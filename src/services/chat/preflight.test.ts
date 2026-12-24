@@ -5,7 +5,11 @@ import type { AIService } from '../aiService';
 import type { GitHubApiService } from '../githubApi';
 import { META_TARGETS } from '../repositoryChatMetaSources';
 import { runPreflightAndLoadTree } from './preflight';
-import type { EvidenceCoverageResult, EvidenceToolbox, RepositoryChatTurnInput } from './turnLifecycle';
+import type {
+  EvidenceCoverageResult,
+  EvidenceToolbox,
+  RepositoryChatTurnInput,
+} from './turnLifecycle';
 
 const mockReadRepositoryTreeWithCache = vi.fn();
 
@@ -73,7 +77,15 @@ const approvedCoverage: EvidenceCoverageResult = {
     nextAction: 'answer',
     recommendedTargets: [],
   },
-  requirements: [{ requirementId: 'explicit-1', kind: 'explicit', requirement: 'question', status: 'verified', evidence: ['/README.md - 1-5'] }],
+  requirements: [
+    {
+      requirementId: 'explicit-1',
+      kind: 'explicit',
+      requirement: 'question',
+      status: 'verified',
+      evidence: ['/README.md - 1-5'],
+    },
+  ],
   missing: [],
 };
 
@@ -91,15 +103,36 @@ const makeInput = (question = 'How does it work?'): RepositoryChatTurnInput => (
 const makeCtx = () => {
   const emit = vi.fn();
   const emitTurnMetrics = vi.fn();
-  const invokeTool = vi.fn(async (_name, _params, _summary, _stage, _round, _detail, action: (signal: AbortSignal) => Promise<unknown>) => {
-    try {
-      return { ok: true as const, value: await action(new AbortController().signal) };
-    } catch (error) {
-      return { ok: false as const, errorCode: 'tool_error' as const, message: (error as Error).message };
-    }
-  });
+  const invokeTool = vi.fn(
+    async (
+      _name,
+      _params,
+      _summary,
+      _stage,
+      _round,
+      _detail,
+      action: (signal: AbortSignal) => Promise<unknown>,
+    ) => {
+      try {
+        return { ok: true as const, value: await action(new AbortController().signal) };
+      } catch (error) {
+        return {
+          ok: false as const,
+          errorCode: 'tool_error' as const,
+          message: (error as Error).message,
+        };
+      }
+    },
+  );
   const ctx = {
-    budget: { maxTurns: 4, maxToolCalls: 12, maxReadFiles: 8, maxCodeReads: 3, maxNoProgressRounds: 2, maxDurationMs: 90_000 },
+    budget: {
+      maxTurns: 4,
+      maxToolCalls: 12,
+      maxReadFiles: 8,
+      maxCodeReads: 3,
+      maxNoProgressRounds: 2,
+      maxDurationMs: 90_000,
+    },
     toolErrors: [],
     emit,
     hasTime: () => true,
@@ -155,12 +188,18 @@ describe('runPreflightAndLoadTree', () => {
     expect(evaluateCoverage).not.toHaveBeenCalled();
     expect(result).toEqual({
       kind: 'tree_loaded',
-      tree: { ref: session.sourceRefSha, truncated: true, entries: [{ path: 'README.md', type: 'blob' }] },
+      tree: {
+        ref: session.sourceRefSha,
+        truncated: true,
+        entries: [{ path: 'README.md', type: 'blob' }],
+      },
     });
-    expect(emit).toHaveBeenCalledWith(expect.objectContaining({
-      toolName: 'read_repo_tree',
-      paramSummary: 'Read pinned-SHA file tree (truncated by GitHub)',
-    }));
+    expect(emit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        toolName: 'read_repo_tree',
+        paramSummary: 'Read pinned-SHA file tree (truncated by GitHub)',
+      }),
+    );
   });
 
   it('synthesizes an early answer on approved prior-evidence coverage and calls onCoverage before emit', async () => {
@@ -194,7 +233,11 @@ describe('runPreflightAndLoadTree', () => {
 
     expect(callOrder).toEqual(['onCoverage', 'emit']);
     expect(synthesizeAnswer).toHaveBeenCalledTimes(1);
-    expect(emitTurnMetrics).toHaveBeenCalledWith({ fastPath: false, endReason: 'prior_evidence', rounds: 0 });
+    expect(emitTurnMetrics).toHaveBeenCalledWith({
+      fastPath: false,
+      endReason: 'prior_evidence',
+      rounds: 0,
+    });
     expect(result).toEqual({
       kind: 'early_return',
       result: { content: 'Verified early answer `/README.md - 1-5`', evidences: [sampleEvidence] },
@@ -255,11 +298,16 @@ describe('runPreflightAndLoadTree', () => {
       evaluateCoverage: vi.fn(),
       isCoverageApproved: () => false,
       synthesizeAnswer: vi.fn(),
-      insufficientResponse: (_lang, reason, hadToolError) => `insufficient:${reason}:${hadToolError}`,
+      insufficientResponse: (_lang, reason, hadToolError) =>
+        `insufficient:${reason}:${hadToolError}`,
       formatCoverageEvent: () => ({ paramSummary: 'check', detail: 'ok' }),
     });
 
-    expect(emitTurnMetrics).toHaveBeenCalledWith({ fastPath: false, endReason: 'tree_read_failed', rounds: 0 });
+    expect(emitTurnMetrics).toHaveBeenCalledWith({
+      fastPath: false,
+      endReason: 'tree_read_failed',
+      rounds: 0,
+    });
     expect(result).toEqual({
       kind: 'early_return',
       result: { content: 'insufficient:tree unavailable:true', evidences: [] },

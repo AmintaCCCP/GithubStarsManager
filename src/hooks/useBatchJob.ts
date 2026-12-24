@@ -66,70 +66,76 @@ export const useBatchJob = (): BatchJobController => {
     abortControllerRef.current?.abort();
   }, []);
 
-  const run = useCallback(async <T,>(
-    total: number,
-    executor: (context: BatchJobContext) => Promise<T>,
-  ): Promise<BatchJobRunResult<T>> => {
-    if (isRunningRef.current) {
-      return { completed: false, stopped: false };
-    }
-
-    const controller = new AbortController();
-    abortControllerRef.current = controller;
-    isRunningRef.current = true;
-    stopRequestedRef.current = false;
-
-    const normalizedTotal = Math.max(0, total);
-    progressRef.current = { current: 0, total: normalizedTotal };
-    if (mountedRef.current) {
-      setIsRunning(true);
-      setProgressState({ current: 0, total: normalizedTotal });
-    }
-
-    const updateProgress = (current: number, nextTotal?: number) => {
-      if (abortControllerRef.current !== controller) return;
-      const resolvedTotal = Math.max(0, nextTotal ?? progressRef.current.total);
-      const clampedCurrent = Math.max(0, Math.min(current, resolvedTotal));
-      progressRef.current = { current: clampedCurrent, total: resolvedTotal };
-      if (mountedRef.current) {
-        setProgressState(progressRef.current);
+  const run = useCallback(
+    async <T>(
+      total: number,
+      executor: (context: BatchJobContext) => Promise<T>,
+    ): Promise<BatchJobRunResult<T>> => {
+      if (isRunningRef.current) {
+        return { completed: false, stopped: false };
       }
-    };
 
-    const context: BatchJobContext = {
-      signal: controller.signal,
-      isStopRequested: () => stopRequestedRef.current || controller.signal.aborted,
-      setProgress: updateProgress,
-      incrementProgress: (delta = 1) => {
-        updateProgress(progressRef.current.current + delta);
-      },
-    };
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+      isRunningRef.current = true;
+      stopRequestedRef.current = false;
 
-    try {
-      const value = await executor(context);
-      return {
-        completed: true,
-        stopped: stopRequestedRef.current || controller.signal.aborted,
-        value,
-      };
-    } finally {
-      if (abortControllerRef.current === controller) {
-        abortControllerRef.current = null;
-        isRunningRef.current = false;
-        stopRequestedRef.current = false;
-        progressRef.current = EMPTY_PROGRESS;
+      const normalizedTotal = Math.max(0, total);
+      progressRef.current = { current: 0, total: normalizedTotal };
+      if (mountedRef.current) {
+        setIsRunning(true);
+        setProgressState({ current: 0, total: normalizedTotal });
+      }
+
+      const updateProgress = (current: number, nextTotal?: number) => {
+        if (abortControllerRef.current !== controller) return;
+        const resolvedTotal = Math.max(0, nextTotal ?? progressRef.current.total);
+        const clampedCurrent = Math.max(0, Math.min(current, resolvedTotal));
+        progressRef.current = { current: clampedCurrent, total: resolvedTotal };
         if (mountedRef.current) {
-          setIsRunning(false);
-          setProgressState(EMPTY_PROGRESS);
+          setProgressState(progressRef.current);
+        }
+      };
+
+      const context: BatchJobContext = {
+        signal: controller.signal,
+        isStopRequested: () => stopRequestedRef.current || controller.signal.aborted,
+        setProgress: updateProgress,
+        incrementProgress: (delta = 1) => {
+          updateProgress(progressRef.current.current + delta);
+        },
+      };
+
+      try {
+        const value = await executor(context);
+        return {
+          completed: true,
+          stopped: stopRequestedRef.current || controller.signal.aborted,
+          value,
+        };
+      } finally {
+        if (abortControllerRef.current === controller) {
+          abortControllerRef.current = null;
+          isRunningRef.current = false;
+          stopRequestedRef.current = false;
+          progressRef.current = EMPTY_PROGRESS;
+          if (mountedRef.current) {
+            setIsRunning(false);
+            setProgressState(EMPTY_PROGRESS);
+          }
         }
       }
-    }
-  }, []);
+    },
+    [],
+  );
 
-  return useMemo(() => ({
-    isRunning,
-    progress,
-    requestStop,
-    run,
-  }), [isRunning, progress, requestStop, run]);
+  return useMemo(
+    () => ({
+      isRunning,
+      progress,
+      requestStop,
+      run,
+    }),
+    [isRunning, progress, requestStop, run],
+  );
 };

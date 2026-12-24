@@ -54,11 +54,43 @@ export const WEEKLY_TITLE_KEYWORD = '开源';
 export const WEEKLY_COLLECTED_LABEL = 'weekly';
 /** GitHub 站点级路径（github.com/<这些>/... 不是仓库链接） */
 const NON_REPO_OWNER_PATHS = new Set([
-  'features', 'topics', 'collections', 'sponsors', 'marketplace', 'settings', 'orgs',
-  'enterprises', 'account', 'notifications', 'explore', 'trending', 'about', 'pricing',
-  'security', 'contact', 'site', 'resources', 'events', 'customer-stories', 'readme',
-  'user-attachments', 'github-assets', 'apps', 'codespaces', 'copilot', 'login', 'signup',
-  'new', 'import', 'organizations', 'users', 'blog', 'docs', 'support', 'status', 'team',
+  'features',
+  'topics',
+  'collections',
+  'sponsors',
+  'marketplace',
+  'settings',
+  'orgs',
+  'enterprises',
+  'account',
+  'notifications',
+  'explore',
+  'trending',
+  'about',
+  'pricing',
+  'security',
+  'contact',
+  'site',
+  'resources',
+  'events',
+  'customer-stories',
+  'readme',
+  'user-attachments',
+  'github-assets',
+  'apps',
+  'codespaces',
+  'copilot',
+  'login',
+  'signup',
+  'new',
+  'import',
+  'organizations',
+  'users',
+  'blog',
+  'docs',
+  'support',
+  'status',
+  'team',
 ]);
 const ISSUE_PAGE_SIZE = 100;
 const CARD_PAGE_SIZE = 50;
@@ -128,7 +160,8 @@ export function processWeeklyIssue(
   marks: IssueChangeMarks,
 ): boolean {
   const existing = issues.get(issue.number);
-  if (existing && existing.updatedAt === issue.updated_at) return Boolean(existing.repoFullNames.length);
+  if (existing && existing.updatedAt === issue.updated_at)
+    return Boolean(existing.repoFullNames.length);
   if (issue.isPullRequest || !issue.title.includes(WEEKLY_TITLE_KEYWORD)) return false;
   const fullNames = extractRepoFullNames(issue.body);
   if (fullNames.length === 0) return false;
@@ -268,7 +301,9 @@ async function flushWalkPage(
   page: number,
   opts: { advanceCursor: boolean; markComplete: boolean },
 ): Promise<void> {
-  const newIssues = [...ctx.dirtyIssueNumbers].map((number) => ctx.issues.get(number)!).filter(Boolean);
+  const newIssues = [...ctx.dirtyIssueNumbers]
+    .map((number) => ctx.issues.get(number)!)
+    .filter(Boolean);
   const newRepos = [...ctx.dirtyRepoKeys].map((key) => ctx.repos.get(key)!).filter(Boolean);
   const nextMeta: WeeklySyncMeta = { ...ctx.meta };
   let metaChanged = false;
@@ -346,7 +381,9 @@ export function buildWeeklyDiscoveryRepos(
     const weeklyIssue: WeeklyIssueRef = {
       number: repo.sourceIssueNumber,
       title: issue?.title ?? '',
-      html_url: issue?.htmlUrl || `https://github.com/${WEEKLY_REPO_OWNER}/${WEEKLY_REPO_NAME}/issues/${repo.sourceIssueNumber}`,
+      html_url:
+        issue?.htmlUrl ||
+        `https://github.com/${WEEKLY_REPO_OWNER}/${WEEKLY_REPO_NAME}/issues/${repo.sourceIssueNumber}`,
       labels: repo.issueLabels,
       createdAt: repo.issueCreatedAt,
     };
@@ -358,8 +395,12 @@ export function buildWeeklyDiscoveryRepos(
       weeklyIssue,
     });
   }
-  list.sort((a, b) => (b.weeklyIssue?.createdAt ?? '').localeCompare(a.weeklyIssue?.createdAt ?? ''));
-  list.forEach((repo, index) => { repo.rank = index + 1; });
+  list.sort((a, b) =>
+    (b.weeklyIssue?.createdAt ?? '').localeCompare(a.weeklyIssue?.createdAt ?? ''),
+  );
+  list.forEach((repo, index) => {
+    repo.rank = index + 1;
+  });
   return list;
 }
 
@@ -385,8 +426,8 @@ const countProspectiveCards = (
 ): number => {
   let count = 0;
   for (const repo of repos.values()) {
-    const willDisplay = repo.detail
-      || (!repo.lastFetchedAt && enrichKeys.has(repo.fullName.toLowerCase()));
+    const willDisplay =
+      repo.detail || (!repo.lastFetchedAt && enrichKeys.has(repo.fullName.toLowerCase()));
     if (!willDisplay) continue;
     if (onlyCollected && !hasCollectedLabel(repo.issueLabels)) continue;
     count++;
@@ -432,9 +473,10 @@ export async function syncWeeklyChannel(
   const meta0 = await weeklyIssuesStorage.getSyncMeta();
   const needsRefreshWalk = page <= 1 && !isTimestampWithinWindow(meta0.lastSyncedAt);
   // 刷新路径会在互斥体内重读仓库并自行评估深度遍历条件，这里跳过冗余的全量读取
-  const needsDeepWalk = !needsRefreshWalk
-    && !meta0.historyComplete
-    && countCards(await weeklyIssuesStorage.getAllRepos(), onlyCollected) < page * CARD_PAGE_SIZE;
+  const needsDeepWalk =
+    !needsRefreshWalk &&
+    !meta0.historyComplete &&
+    countCards(await weeklyIssuesStorage.getAllRepos(), onlyCollected) < page * CARD_PAGE_SIZE;
 
   let finalIssues: Map<number, WeeklyStoredIssue> | null = null;
   let finalRepos: Map<string, WeeklyStoredRepo> | null = null;
@@ -465,21 +507,32 @@ export async function syncWeeklyChannel(
         const lastSyncedMs = meta.lastSyncedAt === null ? NaN : Date.parse(meta.lastSyncedAt);
         const firstRun = !Number.isFinite(lastSyncedMs);
         onStatus?.({ phase: 'syncing', current: 0, total: 0 });
-        const walk = await walkIssuePages(ctx, firstRun
-          ? { startPage: 1, maxPages: 1, advanceCursor: true, completeFromPage: 1 }
-          : {
-              since: new Date(lastSyncedMs - LABEL_GRACE_MS).toISOString(),
-              startPage: 1,
-              maxPages: REFRESH_WALK_MAX_PAGES,
-              advanceCursor: false,
-            });
+        const walk = await walkIssuePages(
+          ctx,
+          firstRun
+            ? { startPage: 1, maxPages: 1, advanceCursor: true, completeFromPage: 1 }
+            : {
+                since: new Date(lastSyncedMs - LABEL_GRACE_MS).toISOString(),
+                startPage: 1,
+                maxPages: REFRESH_WALK_MAX_PAGES,
+                advanceCursor: false,
+              },
+        );
         logger.info('weeklyIssues', 'Refresh walk finished', {
-          pages: walk.pagesFetched, scanned: walk.scanned, matched: walk.matched, firstRun, hitEnd: walk.hitEnd,
+          pages: walk.pagesFetched,
+          scanned: walk.scanned,
+          matched: walk.matched,
+          firstRun,
+          hitEnd: walk.hitEnd,
         });
-        await enrichAndPersist(ctx, [
-          ...pendingReposFromKeys(repos, ctx.changedRepoKeys),
-          ...refreshMaintenanceRepos(repos, ctx.changedRepoKeys, Date.now()),
-        ], signal);
+        await enrichAndPersist(
+          ctx,
+          [
+            ...pendingReposFromKeys(repos, ctx.changedRepoKeys),
+            ...refreshMaintenanceRepos(repos, ctx.changedRepoKeys, Date.now()),
+          ],
+          signal,
+        );
         ctx.meta.lastSyncedAt = new Date().toISOString();
         await weeklyIssuesStorage.saveSyncMeta(ctx.meta);
       }
@@ -492,11 +545,16 @@ export async function syncWeeklyChannel(
           startPage: Math.max(1, ctx.meta.deepNextPage - 1),
           maxPages: DEEP_WALK_MAX_PAGES,
           advanceCursor: true,
-          stopWhen: () => countProspectiveCards(repos, onlyCollected, ctx.changedRepoKeys) >= page * CARD_PAGE_SIZE,
+          stopWhen: () =>
+            countProspectiveCards(repos, onlyCollected, ctx.changedRepoKeys) >=
+            page * CARD_PAGE_SIZE,
           completeFromPage,
         });
         logger.info('weeklyIssues', 'Deep walk finished', {
-          pages: walk.pagesFetched, scanned: walk.scanned, matched: walk.matched, hitEnd: walk.hitEnd,
+          pages: walk.pagesFetched,
+          scanned: walk.scanned,
+          matched: walk.matched,
+          hitEnd: walk.hitEnd,
         });
         await enrichAndPersist(ctx, pendingReposFromKeys(repos, ctx.changedRepoKeys), signal);
       }
@@ -506,8 +564,8 @@ export async function syncWeeklyChannel(
     }, onStatus);
   }
 
-  const issues = finalIssues ?? await weeklyIssuesStorage.getAllIssues();
-  const repos = finalRepos ?? await weeklyIssuesStorage.getAllRepos();
+  const issues = finalIssues ?? (await weeklyIssuesStorage.getAllIssues());
+  const repos = finalRepos ?? (await weeklyIssuesStorage.getAllRepos());
   const historyComplete = (await weeklyIssuesStorage.getSyncMeta()).historyComplete;
   const accumulated = buildWeeklyDiscoveryRepos(repos, issues, onlyCollected);
   const start = (page - 1) * CARD_PAGE_SIZE;

@@ -27,15 +27,21 @@ describe('stripMarkdownFormatting', () => {
   });
 
   it('should handle multiple formatting in one line', () => {
-    expect(stripMarkdownFormatting('**bold** and *italic* and `code`')).toBe('bold and italic and code');
+    expect(stripMarkdownFormatting('**bold** and *italic* and `code`')).toBe(
+      'bold and italic and code',
+    );
   });
 
   it('should handle nested formatting', () => {
-    expect(stripMarkdownFormatting('**bold with *italic* inside**')).toBe('bold with italic inside');
+    expect(stripMarkdownFormatting('**bold with *italic* inside**')).toBe(
+      'bold with italic inside',
+    );
   });
 
   it('should collapse multiple spaces', () => {
-    expect(stripMarkdownFormatting('text   with   multiple   spaces')).toBe('text with multiple spaces');
+    expect(stripMarkdownFormatting('text   with   multiple   spaces')).toBe(
+      'text with multiple spaces',
+    );
   });
 
   it('should trim whitespace', () => {
