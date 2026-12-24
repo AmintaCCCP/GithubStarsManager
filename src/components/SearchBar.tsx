@@ -1593,15 +1593,25 @@ export const SearchBar: React.FC<SearchBarProps> = ({
               </TooltipContent>
             </Tooltip>
             <DropdownMenuContent align="end" className="max-h-[70dvh] w-60 overflow-y-auto">
-              <DropdownMenuItem
-                disabled={isSearching || !searchQuery.trim()}
-                onSelect={() => {
-                  void handleAISearch();
-                }}
-              >
-                <Bot className="size-4" aria-hidden="true" />
-                <span>{isSearching ? t('searchBar.ai-searching') : t('searchBar.ai-search')}</span>
-              </DropdownMenuItem>
+              {canUseAiSearch ? (
+                <DropdownMenuItem
+                  disabled={isSearching || !searchQuery.trim()}
+                  onSelect={() => {
+                    void handleAISearch();
+                  }}
+                >
+                  <Bot className="size-4" aria-hidden="true" />
+                  <span>
+                    {isSearching ? t('searchBar.ai-searching') : t('searchBar.ai-search')}
+                  </span>
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem onSelect={handleNavigateToAISettings}>
+                  <Bot className="size-4" aria-hidden="true" />
+                  <span>{t('searchBar.ai-search')}</span>
+                  <AISetupIndicatorDot className="ms-auto" />
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem onSelect={() => setShowFilters((prev) => !prev)}>
                 <SlidersHorizontal className="size-4" aria-hidden="true" />
                 <span className="flex-1">{t('searchBar.filters')}</span>

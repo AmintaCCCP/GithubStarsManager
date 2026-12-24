@@ -2143,6 +2143,35 @@ describe('SearchBar', () => {
     }
   });
 
+  it('routes mobile AI Search to AI settings with a setup indicator when AI is unconfigured', async () => {
+    const originalWidth = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+    const setCurrentView = vi.fn();
+    currentState = createStoreState();
+    (currentState as Record<string, unknown>).setCurrentView = setCurrentView;
+    mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+      selector ? selector(currentState) : currentState) as unknown as typeof useAppStore);
+    sessionStorage.clear();
+
+    try {
+      render(<SearchBar />);
+      const moreButton = screen.getByRole('button', { name: '更多操作' });
+      fireEvent.pointerDown(moreButton);
+      fireEvent.click(moreButton);
+
+      const aiSearchItem = await screen.findByRole('menuitem', { name: /AI搜索/ });
+      expect(aiSearchItem.querySelector('[data-testid="ai-setup-indicator"]')).not.toBeNull();
+      expect(aiSearchItem).not.toHaveAttribute('aria-disabled', 'true');
+      fireEvent.click(aiSearchItem);
+
+      expect(sessionStorage.getItem('gsm:pending-settings-tab')).toBe('ai');
+      expect(setCurrentView).toHaveBeenCalledWith('settings');
+      expect(runVectorSearchPipeline).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
+    }
+  });
+
   it('opens AISetupPopover without activating AI search banner when AI and vector search are unconfigured', async () => {
     const originalWidth = window.innerWidth;
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 });
