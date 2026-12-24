@@ -3,6 +3,7 @@ import { resolvePromptTemplateLang } from '../../i18n/aiLanguage';
 import { i18n } from '../../i18n';
 import { Textarea } from '../ui/textarea';
 import { Input } from '../ui/input';
+import { PasswordInput } from '../ui/password-input';
 import { FormField } from '../ui/form-field';
 import { Button } from '../ui/button';
 import { Checkbox } from '../ui/checkbox';
@@ -745,10 +746,9 @@ Repository information:
             error={validation.errors.apiKey}
           >
             {(fieldProps) => (
-              <Input
+              <PasswordInput
                 {...fieldProps}
                 ref={validation.registerField('apiKey')}
-                type="password"
                 value={form.apiKey}
                 onChange={(e) => {
                   validation.clearError('apiKey');

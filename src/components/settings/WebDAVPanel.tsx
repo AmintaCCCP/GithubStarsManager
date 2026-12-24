@@ -1,5 +1,6 @@
 import { TranslateFn } from '../../i18n/useT';
 import { Input } from '../ui/input';
+import { PasswordInput } from '../ui/password-input';
 import { FormField } from '../ui/form-field';
 import { Button } from '../ui/button';
 import React, { useState } from 'react';
@@ -291,10 +292,9 @@ export const WebDAVPanel: React.FC<WebDAVPanelProps> = ({ t }) => {
             error={validation.errors.password}
           >
             {(fieldProps) => (
-              <Input
+              <PasswordInput
                 {...fieldProps}
                 ref={validation.registerField('password')}
-                type="password"
                 value={form.password}
                 onChange={(e) => {
                   validation.clearError('password');

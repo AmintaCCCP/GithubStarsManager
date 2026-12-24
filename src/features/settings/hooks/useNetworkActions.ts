@@ -11,6 +11,9 @@ import { testRpcDownload } from '../../../services/rpcDownloadService';
 type ConnectionResult = { success: boolean; error?: string };
 type RpcConnectionResult = ConnectionResult & { version?: string };
 
+export type NetworkFormField = 'proxyHost' | 'proxyPort' | 'rpcHost' | 'rpcPort';
+export type NetworkFieldErrors = Partial<Record<NetworkFormField, string>>;
+
 export interface NetworkActions {
   canUseProxy: boolean;
   form: ProxyConfig;
@@ -32,6 +35,8 @@ export interface NetworkActions {
   setRpcForm: (config: RpcDownloadConfig) => void;
   clearStoredSecret: () => void;
   resetDrafts: () => void;
+  validateProxy: () => NetworkFieldErrors;
+  validateRpc: () => NetworkFieldErrors;
   saveProxy: () => Promise<boolean>;
   testProxy: () => Promise<void>;
   toggleProxy: (enabled: boolean) => Promise<void>;
@@ -143,9 +148,42 @@ export const useNetworkActions = (): NetworkActions => {
   );
 
   const isFormValid =
-    !form.enabled || Boolean(form.host.trim() && form.port >= 1 && form.port <= 65535);
+    !form.enabled ||
+    Boolean(
+      form.host.trim() && Number.isInteger(form.port) && form.port >= 1 && form.port <= 65535,
+    );
   const isRpcFormValid =
-    !rpcForm.enabled || Boolean(rpcForm.host.trim() && rpcForm.port >= 1 && rpcForm.port <= 65535);
+    !rpcForm.enabled ||
+    Boolean(
+      rpcForm.host.trim() &&
+      Number.isInteger(rpcForm.port) &&
+      rpcForm.port >= 1 &&
+      rpcForm.port <= 65535,
+    );
+
+  const validateProxy = useCallback((): NetworkFieldErrors => {
+    if (!form.enabled) return {};
+    const errors: NetworkFieldErrors = {};
+    if (!form.host.trim()) {
+      errors.proxyHost = t('useNetworkActions.host-is-required');
+    }
+    if (!Number.isInteger(form.port) || form.port < 1 || form.port > 65535) {
+      errors.proxyPort = t('useNetworkActions.port-must-be-between-1-and-65535');
+    }
+    return errors;
+  }, [form.enabled, form.host, form.port, t]);
+
+  const validateRpc = useCallback((): NetworkFieldErrors => {
+    if (!rpcForm.enabled) return {};
+    const errors: NetworkFieldErrors = {};
+    if (!rpcForm.host.trim()) {
+      errors.rpcHost = t('useNetworkActions.host-is-required');
+    }
+    if (!Number.isInteger(rpcForm.port) || rpcForm.port < 1 || rpcForm.port > 65535) {
+      errors.rpcPort = t('useNetworkActions.port-must-be-between-1-and-65535');
+    }
+    return errors;
+  }, [rpcForm.enabled, rpcForm.host, rpcForm.port, t]);
 
   const saveProxy = useCallback(async (): Promise<boolean> => {
     if (!isFormValid) return false;
@@ -338,6 +376,8 @@ export const useNetworkActions = (): NetworkActions => {
     setRpcForm,
     clearStoredSecret: () => setHasStoredSecret(false),
     resetDrafts,
+    validateProxy,
+    validateRpc,
     saveProxy,
     testProxy,
     toggleProxy,

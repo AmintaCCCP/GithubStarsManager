@@ -5,7 +5,6 @@
   },
   "useBackendSettingsActions": {
     "invalid-backend-url-remote-backends-must-use-htt": "Endereço de back-end inválido: o back-end remoto requer HTTPS, apenas localhost pode usar HTTP",
-    "backend-connection-failed-please-check-the-serve": "A conexão de back-end falhou. Verifique se o status do servidor ou o segredo da API estão corretos.",
     "backend-connection-successful": "Conexão de back-end bem-sucedida!",
     "backend-not-available": "O back-end não está disponível",
     "partial-sync-failure-v1-failed-v2-succeeded": "Falha na sincronização parcial: {{v1}} falhou, {{v2}} foi bem-sucedida",
@@ -15,7 +14,10 @@
     "syncing-from-backend-will-overwrite-local-data-c": "A sincronização do back-end substituirá os dados locais. Quer continuar?",
     "synced-from-backend-repos-v1-releases-v2-ai-conf": "Sincronizado do back-end: Warehouse {{v1}}, Release {{v2}}, Configuração de IA {{v3}}, Configuração WebDAV {{v4}}",
     "webdav-sync-conflict-warning": "A configuração WebDAV sincronizada conflita com a conta {{account}}. Use um subdiretório separado.",
-    "sync-and-overwrite": "Sincronizar e sobrescrever"
+    "sync-and-overwrite": "Sincronizar e sobrescrever",
+    "backend-unreachable": "Não foi possível alcançar o servidor backend. Verifique a URL e o status do servidor; sua configuração anterior foi mantida.",
+    "api-secret-missing": "O servidor backend exige um segredo de API. Informe API_SECRET ou a chave em data/.api-secret; seu segredo anterior foi mantido.",
+    "api-secret-invalid": "Falha na verificação do segredo de API. Verifique API_SECRET ou data/.api-secret no servidor; seu segredo anterior foi mantido."
   },
   "useBackupActions": {
     "please-configure-and-activate-webdav-service-fir": "Configure e ative o serviço WebDAV primeiro.",
@@ -57,7 +59,9 @@
     "reset-token": "Redefinir token"
   },
   "useNetworkActions": {
-    "save-failed": "Falha ao salvar"
+    "save-failed": "Falha ao salvar",
+    "host-is-required": "O host é obrigatório",
+    "port-must-be-between-1-and-65535": "A porta deve estar entre 1 e 65535"
   },
   "useStarSyncActions": {
     "not-connected-to-github-yet": "Não conectado ao GitHub, conecte-se primeiro",

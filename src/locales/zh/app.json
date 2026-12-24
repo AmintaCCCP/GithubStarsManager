@@ -736,7 +736,6 @@
     "tip-pick-browser-direct-when-the-server-e-g-a-ma": "提示：服务器（如境内 VPS）访问不了 GitHub 时选「浏览器直连」。aria2 的下载流量由 aria2 进程所在机器发出，与本设置无关。浏览器直连下载有鉴权的大体积资产会占用标签页内存。",
     "backend-url": "后端地址",
     "api-secret": "API 密钥",
-    "enter-backend-api-secret-optional": "输入后端访问密钥（可选）",
     "test-connection": "测试连接",
     "the-backend-url-is-shared-with-the-login-screen": "与登录页面共用同一后端地址。修改后点击“测试连接”即可保存；留空则自动检测。",
     "sync-to-backend": "同步到后端",
@@ -752,7 +751,9 @@
     "webdav-configurations": "WebDAV 配置",
     "category-visibility-settings": "分类显示设置",
     "technical-details": "技术细节",
-    "api-secret-env-note": "如果后端服务器配置了环境变量 API_SECRET，请在上方的 API 密钥栏中填写相同的值；未配置时留空即可。"
+    "api-secret-env-note": "服务端默认开启访问密钥校验：若已配置环境变量 API_SECRET 请填写对应值，未设置时可从服务端 data/.api-secret 读取自动生成的密钥。仅在显式开启 ALLOW_INSECURE_NO_AUTH 的开发模式下允许无密钥连接。",
+    "enter-backend-api-secret": "输入服务端 API_SECRET 或 data/.api-secret 中的密钥",
+    "api-secret-helper": "服务端默认开启访问密钥校验，未设置 API_SECRET 时可在服务端 data/.api-secret 中查看自动生成的密钥。"
   },
   "backupPanel": {
     "backup-restore": "备份与恢复",
@@ -1314,7 +1315,8 @@
     "default-icon": "默认图标",
     "search-icons": "搜索图标…",
     "reset-icon": "恢复默认图标",
-    "no-icons-found": "未找到匹配的图标"
+    "no-icons-found": "未找到匹配的图标",
+    "search-endpoint-invalid": "请输入有效的 HTTP 或 HTTPS 搜索服务地址"
   },
   "pushCategoriesModal": {
     "push-selected-categories": "推送所选分类",
@@ -1701,5 +1703,9 @@
     "resume": "继续",
     "stop": "停止",
     "return-to-view": "返回{{view}}"
+  },
+  "passwordInput": {
+    "show": "显示",
+    "hide": "隐藏"
   }
 }

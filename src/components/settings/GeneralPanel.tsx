@@ -20,7 +20,7 @@ import { PROJECT_REPO_URL } from '../../constants/project';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
 import { FormField } from '../ui/form-field';
-import { Input } from '../ui/input';
+import { PasswordInput } from '../ui/password-input';
 import { Switch } from '../ui/switch';
 import { useDesktopActions } from '../../features/settings/hooks/useDesktopActions';
 import {
@@ -37,6 +37,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from './SettingsPrimitives';
+import { useSettingsDirtyGuard } from './SettingsDirtyContext';
 
 interface GeneralPanelProps {
   t: TranslateFn;
@@ -55,13 +56,23 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({ t }) => {
   const tokenValidation = useFormValidation<GitHubTokenField>();
   const [guideOpen, setGuideOpen] = useState(false);
 
-  const handleUpdateToken = async () => {
+  const handleUpdateToken = async (): Promise<boolean> => {
     tokenValidation.clearAllErrors();
     const result = await githubToken.updateToken();
     if (result && !result.ok && result.fieldErrors) {
       tokenValidation.setFieldErrors(result.fieldErrors, { fieldOrder: ['token'] });
     }
+    return Boolean(result?.ok);
   };
+
+  useSettingsDirtyGuard({
+    isDirty: githubToken.tokenInput.trim().length > 0,
+    onSave: handleUpdateToken,
+    onDiscard: () => {
+      githubToken.setTokenInput('');
+      tokenValidation.clearAllErrors();
+    },
+  });
 
   return (
     <SettingsPageStack>
@@ -135,10 +146,9 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({ t }) => {
             >
               {(fieldProps) => (
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                  <Input
+                  <PasswordInput
                     {...fieldProps}
                     ref={tokenValidation.registerField('token')}
-                    type="password"
                     autoComplete="off"
                     placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
                     value={githubToken.tokenInput}
@@ -147,7 +157,7 @@ export const GeneralPanel: React.FC<GeneralPanelProps> = ({ t }) => {
                       githubToken.setTokenInput(event.target.value);
                     }}
                     disabled={githubToken.isSaving}
-                    className="flex-1"
+                    containerClassName="flex-1"
                   />
                   <Button
                     type="button"

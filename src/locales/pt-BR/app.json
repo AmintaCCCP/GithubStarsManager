@@ -736,7 +736,6 @@
     "tip-pick-browser-direct-when-the-server-e-g-a-ma": "Dica: Selecione \"Conexão direta do navegador\" quando o servidor (como VPS doméstico) não puder acessar o GitHub. O tráfego de download do aria2 é enviado pela máquina onde o processo aria2 está localizado e não tem nada a ver com esta configuração. O download direto de grandes ativos autenticados do navegador ocupará a memória da página da guia.",
     "backend-url": "Endereço de back-end",
     "api-secret": "Chave de API",
-    "enter-backend-api-secret-optional": "Digite o segredo do servidor (opcional)",
     "test-connection": "conexão de teste",
     "the-backend-url-is-shared-with-the-login-screen": "Compartilhada com a tela de login. Edite a URL e clique em Testar conexão para salvá-la, ou deixe em branco para detecção automática.",
     "sync-to-backend": "Sincronizar com back-end",
@@ -752,7 +751,9 @@
     "webdav-configurations": "Configuração WebDAV",
     "category-visibility-settings": "Configurações de exibição de categoria",
     "technical-details": "Detalhes técnicos",
-    "api-secret-env-note": "Se o servidor backend definir a variável de ambiente API_SECRET, informe o mesmo valor no campo Segredo de API acima. Caso contrário, deixe em branco."
+    "api-secret-env-note": "O servidor exige autenticação por segredo de API por padrão: informe a variável de ambiente API_SECRET ou leia a chave gerada automaticamente em data/.api-secret no servidor. Conexões sem chave só são permitidas no modo de desenvolvimento com ALLOW_INSECURE_NO_AUTH ativado explicitamente.",
+    "enter-backend-api-secret": "Digite o API_SECRET do servidor ou a chave de data/.api-secret",
+    "api-secret-helper": "O servidor exige autenticação por segredo de API por padrão. Se API_SECRET não estiver definido, leia a chave gerada automaticamente em data/.api-secret no servidor."
   },
   "backupPanel": {
     "backup-restore": "Backup e recuperação",
@@ -1314,7 +1315,8 @@
     "default-icon": "Ícone padrão",
     "search-icons": "Buscar ícones…",
     "reset-icon": "Restaurar ícone padrão",
-    "no-icons-found": "Nenhum ícone correspondente encontrado"
+    "no-icons-found": "Nenhum ícone correspondente encontrado",
+    "search-endpoint-invalid": "Digite uma URL HTTP ou HTTPS válida para o serviço de busca"
   },
   "pushCategoriesModal": {
     "push-selected-categories": "Enviar categorias selecionadas",
@@ -1701,5 +1703,9 @@
     "resume": "Retomar",
     "stop": "Parar",
     "return-to-view": "Voltar para {{view}}"
+  },
+  "passwordInput": {
+    "show": "Mostrar",
+    "hide": "Ocultar"
   }
 }

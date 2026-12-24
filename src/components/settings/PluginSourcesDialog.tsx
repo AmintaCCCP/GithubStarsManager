@@ -2,9 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { LoaderCircle, Pencil, Plus, Trash2 } from 'lucide-react';
 import { TranslateFn } from '../../i18n/useT';
 import { useDialog } from '../../hooks/useDialog';
+import { useFormValidation } from '../../hooks/useFormValidation';
 import { pluginMarketplaceService } from '../../services/pluginMarketplaceService';
 import type { MarketplaceSourceEntry, MarketplaceState } from '../../plugins/types';
 import { Button } from '../ui/button';
+import { FormField } from '../ui/form-field';
 import { Input } from '../ui/input';
 import { Modal } from '../Modal';
 import { SettingsCard, SettingsDivider } from './SettingsPrimitives';
@@ -41,34 +43,45 @@ export const PluginSourcesDialog: React.FC<PluginSourcesDialogProps> = ({
   const { confirm, toast } = useDialog();
   const [editing, setEditing] = useState<EditingSource | null>(null);
   const [busy, setBusy] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
+  const validation = useFormValidation<'url'>();
+  const { clearAllErrors } = validation;
 
   useEffect(() => {
     if (!isOpen) {
       setEditing(null);
-      setFormError(null);
+      clearAllErrors();
     }
-  }, [isOpen]);
+  }, [clearAllErrors, isOpen]);
+
+  const hasUnsavedChanges = (() => {
+    if (!editing) return false;
+    if (editing.id === null) {
+      return editing.url.trim().length > 0 || editing.name.trim().length > 0;
+    }
+    const original = entries.find((entry) => entry.source.id === editing.id);
+    if (!original) return editing.url.trim().length > 0 || editing.name.trim().length > 0;
+    return editing.url !== original.source.url || editing.name !== (original.source.name ?? '');
+  })();
 
   const startAdd = () => {
-    setFormError(null);
+    clearAllErrors();
     setEditing({ id: null, url: '', name: '' });
   };
 
   const startEdit = (entry: MarketplaceSourceEntry) => {
-    setFormError(null);
+    clearAllErrors();
     setEditing({ id: entry.source.id, url: entry.source.url, name: entry.source.name ?? '' });
   };
 
   const submit = async () => {
     if (!editing) return;
     const url = editing.url.trim();
-    if (!GITHUB_URL_PATTERN.test(url)) {
-      setFormError(t('pluginSettingsPanel.sources-url-invalid'));
+    if (!url || !GITHUB_URL_PATTERN.test(url)) {
+      validation.setFieldError('url', t('pluginSettingsPanel.sources-url-invalid'));
       return;
     }
     setBusy(true);
-    setFormError(null);
+    clearAllErrors();
     try {
       const name = editing.name.trim();
       const result = editing.id
@@ -82,14 +95,15 @@ export const PluginSourcesDialog: React.FC<PluginSourcesDialogProps> = ({
             ...(name ? { name } : {}),
           });
       if (!result.success) {
-        setFormError(result.error.message);
+        validation.setFieldError('url', result.error.message);
         return;
       }
       onChanged(result.state);
       setEditing(null);
       toast(t('pluginSettingsPanel.sources-saved'), 'success');
     } catch (error) {
-      setFormError(
+      validation.setFieldError(
+        'url',
         error instanceof Error
           ? error.message
           : t('pluginSettingsPanel.marketplace-install-failed'),
@@ -135,6 +149,7 @@ export const PluginSourcesDialog: React.FC<PluginSourcesDialogProps> = ({
       title={t('pluginSettingsPanel.sources-title')}
       maxWidth="max-w-2xl"
       scrollable
+      hasUnsavedChanges={hasUnsavedChanges}
     >
       <p className="text-label text-secondary">{t('pluginSettingsPanel.sources-description')}</p>
 
@@ -159,6 +174,7 @@ export const PluginSourcesDialog: React.FC<PluginSourcesDialogProps> = ({
           <form
             className="space-y-3"
             data-testid="plugin-sources-form"
+            noValidate
             onSubmit={(event) => {
               event.preventDefault();
               void submit();
@@ -179,37 +195,37 @@ export const PluginSourcesDialog: React.FC<PluginSourcesDialogProps> = ({
                 maxLength={200}
               />
             </div>
-            <div>
-              <label
-                htmlFor="plugin-source-url"
-                className="mb-1.5 block text-label font-medium text-foreground"
-              >
-                {t('pluginSettingsPanel.sources-url')}
-              </label>
-              <Input
-                id="plugin-source-url"
-                value={editing.url}
-                onChange={(event) => setEditing({ ...editing, url: event.target.value })}
-                placeholder={t('pluginSettingsPanel.sources-url-placeholder')}
-                className="font-mono text-mono-ui"
-                maxLength={2048}
-                required
-              />
-              <p className="mt-1.5 text-label-sm text-secondary">
-                {t('pluginSettingsPanel.sources-url-hint')}
-              </p>
-            </div>
-            {formError && (
-              <p className="text-label-sm text-destructive" data-testid="plugin-sources-form-error">
-                {formError}
-              </p>
-            )}
+            <FormField
+              id="plugin-source-url"
+              label={t('pluginSettingsPanel.sources-url')}
+              required
+              hint={t('pluginSettingsPanel.sources-url-hint')}
+              error={validation.errors.url}
+            >
+              {(fieldProps) => (
+                <Input
+                  {...fieldProps}
+                  ref={validation.registerField('url')}
+                  value={editing.url}
+                  onChange={(event) => {
+                    validation.clearError('url');
+                    setEditing({ ...editing, url: event.target.value });
+                  }}
+                  placeholder={t('pluginSettingsPanel.sources-url-placeholder')}
+                  className="font-mono text-mono-ui"
+                  maxLength={2048}
+                />
+              )}
+            </FormField>
             <div className="flex justify-end gap-2">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => setEditing(null)}
+                onClick={() => {
+                  clearAllErrors();
+                  setEditing(null);
+                }}
                 disabled={busy}
               >
                 {t('pluginSettingsPanel.cancel')}

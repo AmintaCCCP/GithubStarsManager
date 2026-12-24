@@ -15,7 +15,7 @@ import {
 
 type BackendStatus = 'connected' | 'disconnected' | 'checking';
 
-export type BackendSettingsField = 'url';
+export type BackendSettingsField = 'url' | 'secret';
 export type BackendSettingsFieldErrors = Partial<Record<BackendSettingsField, string>>;
 export type BackendTestResult =
   { ok: true } | { ok: false; fieldErrors?: BackendSettingsFieldErrors };
@@ -122,21 +122,37 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
       };
     }
     const previousUrl = backend.backendUrl;
-    state.setBackendApiSecret(secretInput || null);
+    const previousApiSecret = state.backendApiSecret;
+    const previousStatus = status;
+    const previousHealth = health;
+    const trimmedSecret = secretInput.trim();
+
     // With an address entered, probe exactly that URL; empty opts in to
     // auto-detect (remembered URL, else same-origin/localhost) on manual test.
     const connected = await checkConnection(false, trimmedUrl || undefined, !trimmedUrl);
     if (!connected) {
       await backend.init(previousUrl ?? undefined);
-      toast(
-        t('useBackendSettingsActions.backend-connection-failed-please-check-the-serve'),
-        'error',
-      );
-      return { ok: false };
+      setStatus(previousStatus);
+      setHealth(previousHealth);
+      const message = t('useBackendSettingsActions.backend-unreachable');
+      toast(message, 'error');
+      return { ok: false, fieldErrors: { url: message } };
     }
+
+    state.setBackendApiSecret(trimmedSecret || null);
     try {
-      const authOk = secretInput ? await backend.verifyAuth() : true;
-      if (!authOk) throw new Error('Authentication failed');
+      const authOk = await backend.verifyAuth();
+      if (!authOk) {
+        state.setBackendApiSecret(previousApiSecret);
+        await backend.init(previousUrl ?? undefined);
+        setStatus(previousStatus);
+        setHealth(previousHealth);
+        const message = trimmedSecret
+          ? t('useBackendSettingsActions.api-secret-invalid')
+          : t('useBackendSettingsActions.api-secret-missing');
+        toast(message, 'error');
+        return { ok: false, fieldErrors: { secret: message } };
+      }
       // Health and auth both passed — remember the address (shared with the
       // login screen prefill).
       backend.rememberActiveUrl();
@@ -146,17 +162,20 @@ export const useBackendSettingsActions = (): BackendSettingsActions => {
       void tryRestoreAuthFromBackend();
       void syncLocalGitHubTokenToBackend();
       return { ok: true };
-    } catch {
+    } catch (error) {
+      state.setBackendApiSecret(previousApiSecret);
       await backend.init(previousUrl ?? undefined);
-      setStatus('disconnected');
-      setHealth(null);
-      toast(
-        t('useBackendSettingsActions.backend-connection-failed-please-check-the-serve'),
-        'error',
-      );
-      return { ok: false };
+      setStatus(previousStatus);
+      setHealth(previousHealth);
+      const code = (error as { code?: string } | null)?.code;
+      const message =
+        code === 'AUTH_NOT_CONFIGURED' || (!trimmedSecret && code !== 'UNAUTHORIZED')
+          ? t('useBackendSettingsActions.api-secret-missing')
+          : t('useBackendSettingsActions.api-secret-invalid');
+      toast(message, 'error');
+      return { ok: false, fieldErrors: { secret: message } };
     }
-  }, [checkConnection, secretInput, state, t, toast, urlInput]);
+  }, [checkConnection, health, secretInput, state, status, t, toast, urlInput]);
 
   const syncToBackend = useCallback(async () => {
     if (!backend.isAvailable) {

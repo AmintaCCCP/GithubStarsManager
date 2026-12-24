@@ -736,7 +736,6 @@
     "tip-pick-browser-direct-when-the-server-e-g-a-ma": "提示：伺服器（如境內 VPS）存取不了 GitHub 時選「瀏覽器直連」。 aria2 的下載流量由 aria2 進程所在機器發出，與本設定無關。瀏覽器直連下載有鑑權的大體積資產會佔用標籤頁記憶體。",
     "backend-url": "後端地址",
     "api-secret": "API 金鑰",
-    "enter-backend-api-secret-optional": "輸入後端存取金鑰（選填）",
     "test-connection": "測試連接",
     "the-backend-url-is-shared-with-the-login-screen": "與登入畫面共用相同的後端網址。修改後點擊「測試連線」即可儲存；留空則自動偵測。",
     "sync-to-backend": "同步到後端",
@@ -752,7 +751,9 @@
     "webdav-configurations": "WebDAV 配置",
     "category-visibility-settings": "分類顯示設定",
     "technical-details": "技術細節與說明",
-    "api-secret-env-note": "若後端伺服器已設定環境變數 API_SECRET，請於上方的 API 金鑰欄位填入相同數值；未設定則留空即可。"
+    "api-secret-env-note": "伺服器預設啟用存取金鑰驗證：若已設定環境變數 API_SECRET 請填寫對應值，未設定時可從伺服器 data/.api-secret 讀取自動產生的金鑰。僅在明確啟用 ALLOW_INSECURE_NO_AUTH 的開發模式下允許無金鑰連線。",
+    "enter-backend-api-secret": "輸入伺服器 API_SECRET 或 data/.api-secret 中的金鑰",
+    "api-secret-helper": "伺服器預設啟用存取金鑰驗證，未設定 API_SECRET 時可在伺服器 data/.api-secret 中檢視自動產生的金鑰。"
   },
   "backupPanel": {
     "backup-restore": "備份與復原",
@@ -1314,7 +1315,8 @@
     "default-icon": "預設圖示",
     "search-icons": "搜尋圖示…",
     "reset-icon": "恢復預設圖示",
-    "no-icons-found": "找不到相符的圖示"
+    "no-icons-found": "找不到相符的圖示",
+    "search-endpoint-invalid": "請輸入有效的 HTTP 或 HTTPS 搜尋服務網址"
   },
   "pushCategoriesModal": {
     "push-selected-categories": "推送所選分類",
@@ -1701,5 +1703,9 @@
     "resume": "繼續",
     "stop": "中止",
     "return-to-view": "回到{{view}}"
+  },
+  "passwordInput": {
+    "show": "顯示",
+    "hide": "隱藏"
   }
 }

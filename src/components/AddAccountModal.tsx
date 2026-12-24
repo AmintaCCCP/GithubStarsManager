@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Eye, EyeOff, LoaderCircle } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
 import { useT } from '../i18n/useT';
 import { DUPLICATE_ACCOUNT_ERROR } from '../hooks/useAccountProfiles';
 import { Button } from './ui/button';
 import { Checkbox } from './ui/checkbox';
-import { Input } from './ui/input';
+import { PasswordInput } from './ui/password-input';
 import { Modal } from './Modal';
 
 interface AddAccountModalProps {
@@ -93,34 +93,21 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
             <label htmlFor="add-account-pat" className="text-label font-medium text-foreground">
               {t('accountSwitcher.github-pat-label')}
             </label>
-            <div className="relative">
-              <Input
-                id="add-account-pat"
-                type={showToken ? 'text' : 'password'}
-                value={token}
-                onChange={(e) => {
-                  setToken(e.target.value);
-                  if (error) setError(null);
-                }}
-                placeholder={t('accountSwitcher.github-pat-placeholder')}
-                autoComplete="off"
-                disabled={submitting}
-                className="pr-9"
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="absolute right-1 top-1/2 -translate-y-1/2 text-tertiary hover:text-foreground"
-                onClick={() => setShowToken((prev) => !prev)}
-                aria-label={
-                  showToken ? t('accountSwitcher.hide-token') : t('accountSwitcher.show-token')
-                }
-                disabled={submitting}
-              >
-                {showToken ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-              </Button>
-            </div>
+            <PasswordInput
+              id="add-account-pat"
+              visible={showToken}
+              onVisibleChange={setShowToken}
+              showLabel={t('accountSwitcher.show-token')}
+              hideLabel={t('accountSwitcher.hide-token')}
+              value={token}
+              onChange={(e) => {
+                setToken(e.target.value);
+                if (error) setError(null);
+              }}
+              placeholder={t('accountSwitcher.github-pat-placeholder')}
+              autoComplete="off"
+              disabled={submitting}
+            />
           </div>
 
           <div className="flex items-start gap-2.5 rounded-md bg-sunken px-3 py-2.5 shadow-elev-0">

@@ -5,7 +5,6 @@
   },
   "useBackendSettingsActions": {
     "invalid-backend-url-remote-backends-must-use-htt": "Неверный адрес бэкэнда: удаленному бэкэнду требуется HTTPS, только локальный хост может использовать HTTP.",
-    "backend-connection-failed-please-check-the-serve": "Не удалось подключиться к серверной части. Проверьте правильность статуса сервера или секрета API.",
     "backend-connection-successful": "Серверное соединение выполнено успешно!",
     "backend-not-available": "Серверная часть недоступна",
     "partial-sync-failure-v1-failed-v2-succeeded": "Частичная синхронизация не удалась: {{v1}} не удалось, {{v2}} удалось.",
@@ -15,7 +14,10 @@
     "syncing-from-backend-will-overwrite-local-data-c": "Синхронизация с серверной части перезапишет локальные данные. Продолжить?",
     "synced-from-backend-repos-v1-releases-v2-ai-conf": "Синхронизировано с серверной части: хранилище {{v1}}, выпуск {{v2}}, конфигурация AI {{v3}}, конфигурация WebDAV {{v4}}",
     "webdav-sync-conflict-warning": "Синхронизированная конфигурация WebDAV конфликтует с аккаунтом {{account}}. Используйте отдельный подкаталог.",
-    "sync-and-overwrite": "Синхронизировать и перезаписать"
+    "sync-and-overwrite": "Синхронизировать и перезаписать",
+    "backend-unreachable": "Не удалось подключиться к серверу. Проверьте URL и состояние сервера; прежние настройки подключения сохранены.",
+    "api-secret-missing": "Сервер требует API-секрет. Введите API_SECRET или ключ из data/.api-secret на сервере; прежний секрет сохранён.",
+    "api-secret-invalid": "Ошибка проверки API-секрета. Проверьте API_SECRET или data/.api-secret на сервере; прежний секрет сохранён."
   },
   "useBackupActions": {
     "please-configure-and-activate-webdav-service-fir": "Сначала настройте и активируйте службу WebDAV.",
@@ -57,7 +59,9 @@
     "reset-token": "Сбросить токен"
   },
   "useNetworkActions": {
-    "save-failed": "Сохранить не удалось"
+    "save-failed": "Сохранить не удалось",
+    "host-is-required": "Укажите адрес хоста",
+    "port-must-be-between-1-and-65535": "Порт должен быть от 1 до 65535"
   },
   "useStarSyncActions": {
     "not-connected-to-github-yet": "Вы не вошли в GitHub, сначала подключитесь",
