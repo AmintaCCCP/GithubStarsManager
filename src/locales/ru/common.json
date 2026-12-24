@@ -67,7 +67,6 @@
     "phase-embedding": "Генерация эмбеддингов",
     "phase-uploading": "Загрузка векторов",
     "phase-preparing": "Подготовка индекса",
-    "status-with-percent": "{{phase}} · {{percent}}%",
     "abort": "Прервать",
     "return-to-vector-search": "Вернуться к векторному поиску"
   }

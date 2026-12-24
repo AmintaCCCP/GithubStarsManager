@@ -67,8 +67,7 @@
     "phase-embedding": "正在生成向量",
     "phase-uploading": "正在上传向量",
     "phase-preparing": "正在准备索引",
-    "status-with-percent": "{{phase}} · {{percent}}%",
-    "abort": "中止",
+    "abort": "停止",
     "return-to-vector-search": "返回向量搜索"
   }
 }

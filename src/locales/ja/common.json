@@ -67,7 +67,6 @@
     "phase-embedding": "埋め込みを生成中",
     "phase-uploading": "ベクトルをアップロード中",
     "phase-preparing": "索引を準備中",
-    "status-with-percent": "{{phase}} · {{percent}}%",
     "abort": "中止",
     "return-to-vector-search": "ベクトル検索に戻る"
   }

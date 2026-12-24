@@ -67,7 +67,6 @@
     "phase-embedding": "جارٍ إنشاء التضمينات",
     "phase-uploading": "جارٍ رفع المتجهات",
     "phase-preparing": "جارٍ تحضير الفهرس",
-    "status-with-percent": "{{phase}} · {{percent}}%",
     "abort": "إيقاف",
     "return-to-vector-search": "العودة إلى البحث بالمتجهات"
   }

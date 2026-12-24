@@ -67,7 +67,6 @@
     "phase-embedding": "Gerando embeddings",
     "phase-uploading": "Enviando vetores",
     "phase-preparing": "Preparando índice",
-    "status-with-percent": "{{phase}} · {{percent}}%",
     "abort": "Interromper",
     "return-to-vector-search": "Voltar à busca vetorial"
   }

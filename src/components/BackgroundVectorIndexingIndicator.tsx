@@ -42,10 +42,7 @@ export const BackgroundVectorIndexingIndicator: React.FC = () => {
           ? t('vectorIndexingOverlay.phase-uploading')
           : t('vectorIndexingOverlay.phase-preparing');
 
-  const statusText =
-    phaseTotal > 0
-      ? t('vectorIndexingOverlay.status-with-percent', { phase: phaseLabel, percent })
-      : phaseLabel;
+  const statusText = phaseTotal > 0 ? `${phaseLabel} · ${percent}%` : phaseLabel;
 
   const handleAbort = () => {
     vectorIndexingJobController.abortIndexing();

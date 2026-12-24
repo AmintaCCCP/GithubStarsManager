@@ -67,7 +67,6 @@
     "phase-embedding": "Generando embeddings",
     "phase-uploading": "Subiendo vectores",
     "phase-preparing": "Preparando índice",
-    "status-with-percent": "{{phase}} · {{percent}}%",
     "abort": "Detener",
     "return-to-vector-search": "Volver a búsqueda vectorial"
   }

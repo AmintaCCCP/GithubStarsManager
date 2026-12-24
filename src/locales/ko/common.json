@@ -67,7 +67,6 @@
     "phase-embedding": "임베딩 생성 중",
     "phase-uploading": "벡터 업로드 중",
     "phase-preparing": "인덱스 준비 중",
-    "status-with-percent": "{{phase}} · {{percent}}%",
     "abort": "중단",
     "return-to-vector-search": "벡터 검색으로 돌아가기"
   }
