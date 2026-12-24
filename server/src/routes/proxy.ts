@@ -1057,9 +1057,13 @@ async function fetchWithTimeout(
   const signal = fetchInit.signal
     ? AbortSignal.any([fetchInit.signal, timeoutSignal])
     : timeoutSignal;
-  // codeql[js/request-forgery] 目标是用户配置的自有 aria2 RPC（典型为内网 NAS），按业务必须支持 http 内网地址；host/port 已做 URL 结构字符校验。
-  const response = await fetch(url, { ...fetchInit, signal });
-  return response;
+  // 目标是用户配置的自有 aria2 RPC（典型为内网 NAS），按业务必须支持 http 内网地址；
+  // host/port 已做 URL 结构字符校验。AbortSignal.timeout()/any() 随请求结束自动释放，无需清理定时器。
+  try {
+    return await fetch(url, { ...fetchInit, signal }); // codeql[js/request-forgery]
+  } finally {
+    // 无定时器需要清理；try 块保留以维持与其它 request-forgery 抑制点一致的语句结构。
+  }
 }
 
 // POST /api/settings/rpc-download/test
