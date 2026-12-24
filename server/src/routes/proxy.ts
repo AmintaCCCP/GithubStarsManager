@@ -1047,22 +1047,19 @@ router.put('/api/settings/rpc-download', (req, res) => {
   }
 });
 
-// Helper: fetch with native AbortSignal.timeout()
+// Helper: fetch with timeout using AbortController (compatible with older Node)
 async function fetchWithTimeout(
   url: string,
   init: RequestInit & { timeoutMs?: number } = {},
 ): Promise<Response> {
   const { timeoutMs = 5000, ...fetchInit } = init;
-  const timeoutSignal = AbortSignal.timeout(timeoutMs);
-  const signal = fetchInit.signal
-    ? AbortSignal.any([fetchInit.signal, timeoutSignal])
-    : timeoutSignal;
-  // 目标是用户配置的自有 aria2 RPC（典型为内网 NAS），按业务必须支持 http 内网地址；
-  // host/port 已做 URL 结构字符校验。AbortSignal.timeout()/any() 随请求结束自动释放，无需清理定时器。
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(url, { ...fetchInit, signal }); // codeql[js/request-forgery]
+    // codeql[js/request-forgery] 目标是用户配置的自有 aria2 RPC（典型为内网 NAS），按业务必须支持 http 内网地址；host/port 已做 URL 结构字符校验。
+    return await fetch(url, { ...fetchInit, signal: controller.signal });
   } finally {
-    // 无定时器需要清理；try 块保留以维持与其它 request-forgery 抑制点一致的语句结构。
+    clearTimeout(timer);
   }
 }
 
@@ -1128,10 +1125,9 @@ router.post('/api/settings/rpc-download/test', async (req, res) => {
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Connection failed';
-    const isTimeout =
-      err instanceof Error && (err.name === 'AbortError' || err.name === 'TimeoutError');
+    const isAbort = err instanceof Error && err.name === 'AbortError';
     const isConnRefused = message.includes('ECONNREFUSED') || message.includes('fetch failed');
-    const errorMsg = isTimeout
+    const errorMsg = isAbort
       ? `Connection timeout (${host}:${port})`
       : isConnRefused
         ? 'RPC service not running'
@@ -1203,10 +1199,9 @@ router.post('/api/download/rpc', async (req, res) => {
     res.json({ success: true, gid: data.result });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Connection failed';
-    const isTimeout =
-      err instanceof Error && (err.name === 'AbortError' || err.name === 'TimeoutError');
+    const isAbort = err instanceof Error && err.name === 'AbortError';
     const isConnRefused = message.includes('ECONNREFUSED') || message.includes('fetch failed');
-    const errorMsg = isTimeout
+    const errorMsg = isAbort
       ? `Connection timeout (${rpcConfig?.host}:${rpcConfig?.port})`
       : isConnRefused
         ? 'RPC service not running'
