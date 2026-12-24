@@ -91,7 +91,9 @@ export const containsCategoryKeyword = (text: string, keyword: string): boolean 
 };
 
 /**
- * Precompile category keywords (trimmed, non-empty, lowercased) and built-in name variants once.
+ * Precompile category keywords (trimmed, non-empty, lowercased) and built-in name
+ * variants once. Name variants stay lazy so unlocked single-repository matches do
+ * not pay for the built-in lookup.
  */
 const prepareCategory = (category: Category): PreparedCategory => {
   const rawKeywords = category.keywords || [];
@@ -109,13 +111,21 @@ const prepareCategory = (category: Category): PreparedCategory => {
     });
   }
 
+  const name = category.name;
+  const isCustom = !!category.isCustom;
+  let builtinVariants: Set<string> | null | undefined;
   return {
     id: category.id,
-    name: category.name,
-    nameLower: category.name.toLowerCase(),
-    isCustom: !!category.isCustom,
+    name,
+    nameLower: name.toLowerCase(),
+    isCustom,
     keywords,
-    builtinVariants: category.isCustom ? null : new Set(builtinCategoryNameVariants(category.name)),
+    get builtinVariants(): Set<string> | null {
+      if (builtinVariants === undefined) {
+        builtinVariants = isCustom ? null : new Set(builtinCategoryNameVariants(name));
+      }
+      return builtinVariants;
+    },
   };
 };
 
@@ -296,51 +306,73 @@ const tagMatchesPreparedCategory = (
   return false;
 };
 
-export const matchesCategory = (
+const matchesPreparedCategory = (
   repo: Repository,
-  category: Category,
-  mode: CategoryMatchMode = 'legacy',
+  prepared: PreparedCategory,
+  isEffectiveMode: boolean,
 ): boolean => {
-  if (category.id === 'all') return true;
-
   // 仅锁定的手动分类（或显式清空）参与精确匹配；
   // 未锁定的 custom_category 是 AI 分析写入的结果，应按标签重新匹配
   if (repo.custom_category === '') {
     return false;
   }
   if (repo.category_locked && repo.custom_category != null) {
-    if (repo.custom_category === category.name) return true;
+    if (repo.custom_category === prepared.name) return true;
     // 内置分类跨语言：custom_category 可能是锁定当时语言的历史显示名
-    if (!category.isCustom) {
-      return builtinCategoryNameVariants(category.name).includes(repo.custom_category);
-    }
-    return false;
+    return prepared.builtinVariants !== null && prepared.builtinVariants.has(repo.custom_category);
   }
 
-  const tags = mode === 'effective' ? getEffectiveTags(repo) : normalizeTags(repo.ai_tags);
+  const tags = isEffectiveMode ? getEffectiveTags(repo) : normalizeTags(repo.ai_tags);
   if (tags.length > 0) {
-    const lowerTags = tags.map((tag) => tag.toLowerCase());
-    if (anyLowerTagMatchesRawKeywords(lowerTags, category.keywords)) {
-      return true;
-    }
-    if (mode === 'effective' && category.isCustom) {
-      const nameLower = category.name.toLowerCase();
-      for (let i = 0; i < lowerTags.length; i += 1) {
-        const tagLower = lowerTags[i];
-        if (
-          nameLower === tagLower ||
-          nameLower.includes(tagLower) ||
-          tagLower.includes(nameLower)
-        ) {
-          return true;
-        }
+    const matchCategoryName = isEffectiveMode && prepared.isCustom;
+    for (let i = 0; i < tags.length; i += 1) {
+      if (tagMatchesPreparedCategory(tags[i].toLowerCase(), prepared, matchCategoryName)) {
+        return true;
       }
     }
     return false;
   }
 
   const repoText = buildRepoFallbackText(repo);
-  return matchesRawKeywords(repoText, category.keywords);
+  return matchesPreparedKeywords(repoText, prepared.keywords);
+};
+
+/**
+ * Single-repository category match, backed by the same precompiled matcher as
+ * filterRepositoriesByCategory so the two paths cannot drift apart.
+ */
+export const matchesCategory = (
+  repo: Repository,
+  category: Category,
+  mode: CategoryMatchMode = 'legacy',
+): boolean => {
+  if (category.id === 'all') return true;
+  return matchesPreparedCategory(repo, prepareCategory(category), mode === 'effective');
+};
+
+/**
+ * Single-pass category filter equivalent to repositories.filter(r => matchesCategory(r, category, mode)),
+ * precompiling category keywords (and lazily built-in name variants) once per call.
+ * The 'all' category returns the input array as-is, so callers must treat it as read-only.
+ */
+export const filterRepositoriesByCategory = (
+  repositories: Repository[],
+  category: Category,
+  mode: CategoryMatchMode = 'legacy',
+): Repository[] => {
+  if (category.id === 'all') return repositories;
+  if (repositories.length === 0) return [];
+
+  const prepared = prepareCategory(category);
+  const isEffectiveMode = mode === 'effective';
+  const matched: Repository[] = [];
+  for (let i = 0; i < repositories.length; i += 1) {
+    const repo = repositories[i];
+    if (matchesPreparedCategory(repo, prepared, isEffectiveMode)) {
+      matched.push(repo);
+    }
+  }
+  return matched;
 };
 
 /**

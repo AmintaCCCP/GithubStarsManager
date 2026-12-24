@@ -18,10 +18,7 @@ import {
 } from '../../../hooks/useWebHashRouting';
 import { EmbeddingClient, VectorSearchService } from '../../../services/vectorSearchService';
 import { CrossEncoderReranker } from '../../../services/crossEncoderReranker';
-import {
-  runVectorSearchPipeline,
-  type VectorSearchDegradationReason,
-} from '../../../services/vectorSearchPipeline';
+import type { VectorSearchDegradationReason } from '../../../services/vectorSearchPipeline';
 import {
   createGitHubApiService,
   createGitHubListsApiService,
@@ -32,6 +29,9 @@ import type { GitHubList } from '../../../services/githubListsApi';
 import { isReservedCategoryName } from '../../../utils/categoryUtils';
 import { performBasicTextSearch } from '../../../utils/repoSearch';
 import { assignIdentityMatches } from '../../../utils/repositoryIdentity';
+
+let cachedVectorSearchPipeline: typeof import('../../../services/vectorSearchPipeline') | null =
+  null;
 
 /**
  * 星标同步的分配结果：与 `newRepos` 一一对齐（`undefined` = 新增）。
@@ -471,6 +471,12 @@ export const useSearchActions = (): SearchActions => {
               activeEmbConfig.apiType === 'siliconflow'
                 ? new CrossEncoderReranker(activeEmbConfig)
                 : null;
+            const { runVectorSearchPipeline } =
+              cachedVectorSearchPipeline ??
+              (cachedVectorSearchPipeline = await import('../../../services/vectorSearchPipeline'));
+            if (controller.signal.aborted || aiSearchAbortRef.current !== controller) {
+              throw new DOMException('Search superseded', 'AbortError');
+            }
             const result = await runVectorSearchPipeline({
               query,
               repositories,

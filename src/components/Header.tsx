@@ -1,6 +1,6 @@
 import { useT } from '../i18n/useT';
 import { useUserFacingError } from '../utils/userFacingError';
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { Suspense, useState, useMemo, useEffect } from 'react';
 import {
   Settings,
   Calendar,
@@ -39,8 +39,11 @@ import { useDialog } from '../hooks/useDialog';
 import { useAccountProfiles } from '../hooks/useAccountProfiles';
 import type { ProfileEntry } from '../services/profileStorage';
 import { isElectron } from '../services/electronProxy';
-import { AddAccountModal } from './AddAccountModal';
 import { HeaderMenuId, AppState } from '../types';
+
+const LazyAddAccountModal = React.lazy(() =>
+  import('./AddAccountModal').then((module) => ({ default: module.AddAccountModal })),
+);
 
 const MENU_META: Record<
   HeaderMenuId,
@@ -454,11 +457,15 @@ export const Header: React.FC = () => {
           </div>
         </div>
       </div>
-      <AddAccountModal
-        open={addAccountOpen}
-        onOpenChange={setAddAccountOpen}
-        onSubmit={addAccount}
-      />
+      {addAccountOpen && (
+        <Suspense fallback={null}>
+          <LazyAddAccountModal
+            open={addAccountOpen}
+            onOpenChange={setAddAccountOpen}
+            onSubmit={addAccount}
+          />
+        </Suspense>
+      )}
     </header>
   );
 };

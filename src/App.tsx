@@ -8,7 +8,6 @@ import React, {
   useState,
   useRef,
 } from 'react';
-import { LoginScreen } from './components/LoginScreen';
 import { Header } from './components/Header';
 import { SearchBar, RepositoriesHeaderActions } from './components/SearchBar';
 import { RepositoryList, type MobileRepositoryAnalysisActions } from './components/RepositoryList';
@@ -49,7 +48,11 @@ import { hasActiveSearchFilters } from './utils/repoSearch';
 import { isElectron, loadEncryptedXAuthViaDesktop } from './services/electronProxy';
 import { useT } from './i18n/useT';
 import { AppShellSkeleton, ViewContentSkeleton } from './components/ui/skeleton';
-import { matchesCategory } from './utils/categoryUtils';
+import { filterRepositoriesByCategory } from './utils/categoryUtils';
+
+const LazyLoginScreen = React.lazy(() =>
+  import('./components/LoginScreen').then((module) => ({ default: module.LoginScreen })),
+);
 
 const loadDeferredLocaleForActiveLanguage = () => {
   const activeLanguage = useAppStore.getState().language;
@@ -172,9 +175,7 @@ const RepositoriesView = React.memo(
       if (selectedCategory === 'all') return repositories;
       const category = allCategories.find((item) => item.id === selectedCategory);
       return category
-        ? repositories.filter((repository) =>
-            matchesCategory(repository, category, categoryMatchMode),
-          )
+        ? filterRepositoriesByCategory(repositories, category, categoryMatchMode)
         : [];
     }, [repositories, selectedCategory, allCategories, categoryMatchMode]);
     const analyzedRepositoryCount = useMemo(
@@ -376,11 +377,12 @@ const RepositoriesView = React.memo(
     );
 
     // 相似仓库视图激活时，列表数据源切换为相似结果，且忽略分类过滤
+    const isNormalCategoryBrowsing = !isActive && !similarView?.active;
     const listRepositories = similarView?.active
       ? similarView.similarResults
       : isActive
         ? searchResults
-        : repositories;
+        : currentCategoryRepositories;
     const currentCategoryTitle =
       selectedCategory === 'all'
         ? t('categorySidebar.all-repositories')
@@ -468,6 +470,7 @@ const RepositoriesView = React.memo(
                 <RepositoryList
                   repositories={listRepositories}
                   selectedCategory={similarView?.active ? 'all' : selectedCategory}
+                  isCategoryFiltered={isNormalCategoryBrowsing}
                   isPreSorted={isActive && !similarView?.active && searchResults !== repositories}
                   showAISummary={showAISummary}
                   onShowAISummaryChange={setShowAISummary}
@@ -510,6 +513,7 @@ const RepositoriesView = React.memo(
               <RepositoryList
                 repositories={listRepositories}
                 selectedCategory={similarView?.active ? 'all' : selectedCategory}
+                isCategoryFiltered={isNormalCategoryBrowsing}
                 isPreSorted={isActive && !similarView?.active && searchResults !== repositories}
                 showAISummary={showAISummary}
                 onShowAISummaryChange={setShowAISummary}
@@ -814,7 +818,9 @@ function App() {
     return (
       <>
         <ProfileStatusBanners />
-        <LoginScreen />
+        <Suspense fallback={<AppShellSkeleton label={t('appShell.loading')} />}>
+          <LazyLoginScreen />
+        </Suspense>
         <DeepLinkHost hasHydrated={hasHydrated} />
       </>
     );

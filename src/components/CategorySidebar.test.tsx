@@ -169,18 +169,21 @@ describe('CategorySidebar add-category placement (three layouts)', () => {
     expect(screen.queryByRole('button', { name: '展开侧栏' })).toBeNull();
   });
 
-  it('点击添加分类进入原 handleAddCategory 路径', () => {
+  it('点击添加分类进入原 handleAddCategory 路径', async () => {
     stubViewport(1440);
 
     renderSidebar();
 
+    expect(modalSpy.props).toBeNull();
+    expect(screen.queryByTestId('category-edit-modal')).toBeNull();
+
     fireEvent.click(screen.getByRole('button', { name: '添加分类' }));
 
+    expect(await screen.findByTestId('category-edit-modal')).toBeTruthy();
     expect(modalSpy.props).not.toBeNull();
     expect(modalSpy.props?.isOpen).toBe(true);
     expect(modalSpy.props?.isCreating).toBe(true);
     expect(modalSpy.props?.category).toBeNull();
-    expect(screen.getByTestId('category-edit-modal')).toBeTruthy();
   });
 });
 

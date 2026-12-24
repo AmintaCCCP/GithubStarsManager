@@ -8,7 +8,6 @@ import { useDialog } from '../../../hooks/useDialog';
 import { useAIConfigStatus } from '../../../hooks/useAIConfigStatus';
 import { AIService, isAbortError } from '../../../services/aiService';
 import { CrossEncoderReranker } from '../../../services/crossEncoderReranker';
-import { runSimilarRepositoryPipeline } from '../../../services/similarRepositoryPipeline';
 import { EmbeddingClient, VectorSearchService } from '../../../services/vectorSearchService';
 import { analyzeRepository, createFailedAnalysisResult } from '../../../services/aiAnalysisHelper';
 import { forceSyncToBackend } from '../../../services/autoSync';
@@ -25,6 +24,9 @@ import {
   STARRED_RELEASE_SOURCE_ID,
 } from '../../../utils/releaseSources';
 import { applyAnalysisFailure, applyAnalysisSuccess } from '../application/repositoryPatches';
+
+let cachedSimilarRepositoryPipeline:
+  typeof import('../../../services/similarRepositoryPipeline') | null = null;
 
 interface UseRepositoryCardActionsOptions {
   repository: Repository;
@@ -366,6 +368,13 @@ export const useRepositoryCardActions = ({
         aiConfig.model
           ? new AIService(aiConfig, language)
           : null;
+      const { runSimilarRepositoryPipeline } =
+        cachedSimilarRepositoryPipeline ??
+        (cachedSimilarRepositoryPipeline =
+          await import('../../../services/similarRepositoryPipeline'));
+      if (controller.signal.aborted || similarityAbortRef.current !== controller) {
+        throw new DOMException('Similar search superseded', 'AbortError');
+      }
       const result = await runSimilarRepositoryPipeline({
         source: repository,
         repositories: useAppStore.getState().repositories,

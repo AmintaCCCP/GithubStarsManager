@@ -505,3 +505,48 @@ describe('useRepositoryCardActions', () => {
     );
   });
 });
+
+describe('useRepositoryCardActions cold lazy pipeline import', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    storeState = createStoreState();
+    mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) =>
+      selector ? selector(storeState) : storeState) as typeof useAppStore);
+    Object.assign(mockUseAppStore, { getState: () => storeState });
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      vi.fn((callback: FrameRequestCallback) => {
+        callback(performance.now());
+        return 1;
+      }),
+    );
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('drops a similar search aborted while the cold lazy pipeline module import is still pending', async () => {
+    // A fresh module instance has an empty lazy-import cache, so the first search
+    // must yield to the dynamic import before the pipeline can run.
+    vi.resetModules();
+    const fresh = await import('./useRepositoryCardActions');
+    const { result, unmount } = renderHook(() =>
+      fresh.useRepositoryCardActions({ repository, allCategories }),
+    );
+    let promise!: Promise<void>;
+    act(() => {
+      promise = result.current.findSimilar();
+      unmount();
+    });
+    await act(async () => {
+      await promise;
+    });
+
+    expect(mocks.runSimilarRepositoryPipeline).not.toHaveBeenCalled();
+    expect(storeState.enterSimilarView).not.toHaveBeenCalled();
+    expect(mocks.toast).not.toHaveBeenCalledWith(expect.any(String), 'error');
+  });
+});
