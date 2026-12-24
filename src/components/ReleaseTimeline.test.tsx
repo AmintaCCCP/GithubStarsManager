@@ -24,20 +24,24 @@ import {
 } from '../utils/releaseSources';
 import * as assetCompatibility from '../utils/assetCompatibility';
 
-const { markAllReleasesOnBackend, releaseCardRenderCounts, analyzeReleaseSummary } = vi.hoisted(
-  () => ({
-    markAllReleasesOnBackend: vi.fn(),
-    analyzeReleaseSummary: vi.fn(),
-    releaseCardRenderCounts: {
-      byReleaseId: new Map<number, number>(),
-      allDownloadLinksByReleaseId: new Map<number, unknown[] | undefined>(),
-      reset() {
-        this.byReleaseId.clear();
-        this.allDownloadLinksByReleaseId.clear();
-      },
+const {
+  markAllReleasesOnBackend,
+  updateReleasesReadStatusOnBackend,
+  releaseCardRenderCounts,
+  analyzeReleaseSummary,
+} = vi.hoisted(() => ({
+  markAllReleasesOnBackend: vi.fn(),
+  updateReleasesReadStatusOnBackend: vi.fn(),
+  analyzeReleaseSummary: vi.fn(),
+  releaseCardRenderCounts: {
+    byReleaseId: new Map<number, number>(),
+    allDownloadLinksByReleaseId: new Map<number, unknown[] | undefined>(),
+    reset() {
+      this.byReleaseId.clear();
+      this.allDownloadLinksByReleaseId.clear();
     },
-  }),
-);
+  },
+}));
 
 vi.mock('../services/aiService', () => ({
   AIService: class {
@@ -80,7 +84,10 @@ vi.mock('../services/githubApi', () => ({
 }));
 
 vi.mock('../services/backendAdapter', () => ({
-  backend: { markAllReleasesAsRead: markAllReleasesOnBackend },
+  backend: {
+    markAllReleasesAsRead: markAllReleasesOnBackend,
+    updateReleasesReadStatus: updateReleasesReadStatusOnBackend,
+  },
 }));
 
 vi.mock('../services/autoSync', () => ({
@@ -246,6 +253,7 @@ const wireStoreMocks = () => {
   // 复刻真实 store 的 markReleaseAsRead 行为：标记已读并清空
   // updated_asset_ids 时会生成新的 releases 数组（引用变化）。
   markAllReleasesOnBackend.mockResolvedValue(undefined);
+  updateReleasesReadStatusOnBackend.mockResolvedValue({ status: 'ok', missingIds: [] });
   storeState.markAllReleasesAsRead = vi.fn(() => {
     storeState.readReleases = new Set(storeState.releases.map((release) => release.id));
   });
@@ -287,10 +295,11 @@ describe('ReleaseTimeline unread snapshot', () => {
     markAllReleasesOnBackend.mockRejectedValueOnce(new Error('backend offline'));
 
     render(<ReleaseTimeline />);
-    await user.click(screen.getByRole('button', { name: '全部已读' }));
+    await user.click(screen.getByRole('button', { name: '全部已读 (1)' }));
 
     await waitFor(() => {
       expect(storeState.readReleases).toEqual(new Set([999]));
+      expect(storeState.releases[0].updated_asset_ids).toEqual([501]);
       expect(toastMock).toHaveBeenCalledWith('标记全部已读失败', 'error');
     });
   });
@@ -760,7 +769,7 @@ describe('ReleaseTimeline context sidebar migration', () => {
     expect(
       within(mainContent as HTMLElement).getByRole('switch', { name: '包含 Pre-release' }),
     ).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: '全部已读' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: '全部已读 (1)' })).toHaveLength(1);
     expect(
       within(sidebar as HTMLElement).getByRole('button', { name: '新建过滤器' }),
     ).toBeInTheDocument();
@@ -2474,5 +2483,99 @@ describe('ReleaseTimeline performance regressions (WeakMap cache & keep-alive ga
 
     expect(screen.getByText('v2.0.0')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '展开来源' })).toBeInTheDocument();
+  });
+});
+
+describe('ReleaseTimeline filter-aware batch mark-read and empty-state recovery', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    deviceState.current = {
+      platform: null,
+      architecture: undefined,
+      architectureSource: 'none',
+      architectureSettled: true,
+    };
+    const repoA: Repository = {
+      ...repository,
+      id: 7,
+      name: 'alpha',
+      full_name: 'owner/alpha',
+    };
+    const repoB: Repository = {
+      ...repository,
+      id: 8,
+      name: 'beta',
+      full_name: 'owner/beta',
+    };
+    const relA: Release = {
+      ...createRelease(),
+      id: 101,
+      tag_name: 'v1.0.0',
+      repository: { id: 7, full_name: 'owner/alpha', name: 'alpha' },
+      is_read: false,
+      updated_asset_ids: [501],
+    };
+    const relB: Release = {
+      ...createRelease(),
+      id: 102,
+      tag_name: 'v2.0.0',
+      repository: { id: 8, full_name: 'owner/beta', name: 'beta' },
+      is_read: false,
+      updated_asset_ids: [502],
+    };
+    wireStoreMocks();
+    Object.assign(storeState, {
+      repositories: [repoA, repoB],
+      releaseSubscriptions: new Set([7, 8]),
+      releases: [relA, relB],
+      readReleases: new Set<number>(),
+      releaseShowMode: 'all',
+      releaseLatestMode: 'all',
+      releaseSearchQuery: '',
+    });
+  });
+
+  it('shows split button when filtered by searchQuery and marks only filtered releases', async () => {
+    const user = userEvent.setup();
+    storeState.releaseSearchQuery = 'alpha';
+    render(<ReleaseTimeline />);
+
+    const primaryBtn = screen.getByRole('button', { name: '标当前筛选已读 (1)' });
+    expect(primaryBtn).toBeEnabled();
+    await user.click(primaryBtn);
+
+    await waitFor(() => {
+      expect(updateReleasesReadStatusOnBackend).toHaveBeenCalledWith([{ id: 101, is_read: true }]);
+    });
+    expect(markAllReleasesOnBackend).not.toHaveBeenCalled();
+    expect(storeState.readReleases).toEqual(new Set([101]));
+    expect(storeState.releases.find((r) => r.id === 102)?.updated_asset_ids).toEqual([502]);
+  });
+
+  it('offers Mark all as read (N) inside the split dropdown menu when filtered', async () => {
+    const user = userEvent.setup();
+    storeState.releaseSearchQuery = 'alpha';
+    render(<ReleaseTimeline />);
+
+    await user.click(screen.getByRole('button', { name: '更多批量已读选项' }));
+    const markAllItem = await screen.findByRole('menuitem', { name: /全部标为已读 \(2\)/ });
+    await user.click(markAllItem);
+
+    await waitFor(() => {
+      expect(markAllReleasesOnBackend).toHaveBeenCalledTimes(1);
+    });
+    expect(storeState.readReleases).toEqual(new Set([101, 102]));
+  });
+
+  it('renders a one-click Clear Search button in empty state when searchQuery matches nothing', async () => {
+    const user = userEvent.setup();
+    storeState.releaseSearchQuery = 'nonexistent-query';
+    render(<ReleaseTimeline />);
+
+    expect(screen.getByText('无符合条件的结果')).toBeInTheDocument();
+    const clearButtons = screen.getAllByRole('button', { name: '清除搜索' });
+    // Click the empty-state Clear Search button (last one, inside empty state)
+    await user.click(clearButtons[clearButtons.length - 1]);
+    expect(storeState.setReleaseSearchQuery).toHaveBeenCalledWith('');
   });
 });

@@ -27,7 +27,9 @@
     "risk-active-workflows": "سير عمل نشط",
     "risk-archived": "مؤرشف",
     "compare-changes": "المقارنة على GitHub",
-    "retry-check": "إعادة الفحص"
+    "retry-check": "إعادة الفحص",
+    "workflows-load-failed": "تعذّر تحميل عمليات سير العمل",
+    "retry-workflows": "إعادة المحاولة"
   },
   "forkTimeline": {
     "personal-account": "حساب شخصي",
@@ -248,7 +250,13 @@
     "unsubscribe-source": "إلغاء الاشتراك في {{repo}}",
     "search-sources": "بحث في المصادر…",
     "search-source-repositories": "بحث في المستودعات…",
-    "no-matching-source-repositories": "لا توجد مستودعات مطابقة في المصادر"
+    "no-matching-source-repositories": "لا توجد مستودعات مطابقة في المصادر",
+    "mark-all-read-count": "تحديد الكل كمقروء ({{count}})",
+    "mark-filtered-read": "تحديد المصفّاة كمقروءة ({{count}})",
+    "mark-all-read-menu-item": "تحديد الكل كمقروء ({{count}})",
+    "mark-read-scope-menu": "خيارات إضافية للتحديد كمقروء",
+    "mark-filtered-read-hint": "يؤثر فقط على النتائج المصفّاة الحالية",
+    "mark-all-read-hint": "يمسح جميع المستودعات المشترَك بها"
   },
   "repositoryReleaseSheet": {
     "this-release-has-no-downloadable-assets": "لا يحتوي هذا الإصدار على أصول قابلة للتنزيل.",
@@ -320,7 +328,15 @@
     "v1-is-not-in-any-release-source-confirming-will": "«{{v1}}» غير موجود في أي مصدر إصدارات. التأكيد سيزيل الإصدارات المخزَّنة محليًا فقط.",
     "v1-comes-from-multiple-release-sources-v2-confir": "«{{v1}}» يأتي من مصادر إصدارات متعددة: {{v2}}. التأكيد سيُلغي اشتراكه من جميع هذه المصادر.",
     "releases-updated_one": "، الإصدارات المحدّثة: {{count}}",
-    "releases-updated_other": "، الإصدارات المحدّثة: {{count}}"
+    "releases-updated_other": "، الإصدارات المحدّثة: {{count}}",
+    "filtered-marked-as-read_one": "تم تحديد إصدار واحد ({{count}}) مصفّى كمقروء",
+    "filtered-marked-as-read_other": "تم تحديد {{count}} إصدارات مصفّاة كمقروءة",
+    "all-marked-as-read-count_one": "تم تحديد إصدار واحد ({{count}}) غير مقروء كمقروء",
+    "all-marked-as-read-count_other": "تم تحديد جميع الإصدارات غير المقروءة ({{count}}) كمقروءة",
+    "undo": "تراجع",
+    "undo-mark-read-success": "تم التراجع عن التحديد الجماعي كمقروء",
+    "undo-mark-read-failed": "فشل التراجع عن التحديد الجماعي كمقروء",
+    "failed-to-mark-filtered-as-read": "فشل تحديد الإصدارات المصفّاة كمقروءة"
   },
   "useWatchedSourcesSync": {
     "synced-v1-watch-repositories": "تمت مزامنة المستودعات المراقَبة: {{v1}}.",

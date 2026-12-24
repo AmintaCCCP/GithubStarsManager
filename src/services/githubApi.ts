@@ -3586,7 +3586,7 @@ export class GitHubApiService {
       return data.workflows || [];
     } catch (error) {
       logger.warn('githubApi', `Failed to fetch workflows for ${owner}/${repo}`, error);
-      return [];
+      throw error;
     }
   }
 

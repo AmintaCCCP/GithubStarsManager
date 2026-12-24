@@ -234,3 +234,46 @@ describe('GitHubApiService.checkForkSyncNeeded', () => {
     await expect(promise).rejects.toThrow();
   });
 });
+
+describe('GitHubApiService.getRepositoryWorkflows', () => {
+  const fetchMock = vi.fn();
+
+  beforeEach(() => {
+    fetchMock.mockReset();
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('returns an empty array when GitHub responds with an empty workflows list', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ total_count: 0, workflows: [] }));
+
+    const api = new GitHubApiService('test-token');
+    const result = await api.getRepositoryWorkflows('alice', 'demo');
+
+    expect(result).toEqual([]);
+  });
+
+  it('rethrows HTTP 403/429 and network errors instead of silently returning an empty array', async () => {
+    const api = new GitHubApiService('test-token');
+
+    fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'API rate limit exceeded' }, 429));
+    await expect(api.getRepositoryWorkflows('alice', 'demo')).rejects.toThrow();
+
+    fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'Forbidden' }, 403));
+    await expect(api.getRepositoryWorkflows('alice', 'demo')).rejects.toThrow();
+
+    vi.useFakeTimers();
+    try {
+      fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+      const promise = api.getRepositoryWorkflows('alice', 'demo');
+      const assertion = expect(promise).rejects.toThrow('Failed to fetch');
+      await vi.runAllTimersAsync();
+      await assertion;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

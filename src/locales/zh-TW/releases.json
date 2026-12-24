@@ -27,7 +27,9 @@
     "risk-active-workflows": "啟用中的工作流程",
     "risk-archived": "已封存",
     "compare-changes": "在 GitHub 檢視差異",
-    "retry-check": "重新檢查"
+    "retry-check": "重新檢查",
+    "workflows-load-failed": "工作流程載入失敗",
+    "retry-workflows": "重試"
   },
   "forkTimeline": {
     "personal-account": "個人帳號",
@@ -248,7 +250,13 @@
     "unsubscribe-source": "取消訂閱 {{repo}}",
     "search-sources": "搜尋來源倉庫",
     "search-source-repositories": "搜尋倉庫名稱…",
-    "no-matching-source-repositories": "沒有符合的來源倉庫"
+    "no-matching-source-repositories": "沒有符合的來源倉庫",
+    "mark-all-read-count": "全部標為已讀 ({{count}})",
+    "mark-filtered-read": "標記目前篩選已讀 ({{count}})",
+    "mark-all-read-menu-item": "全部標記為已讀 ({{count}})",
+    "mark-read-scope-menu": "更多批次已讀選項",
+    "mark-filtered-read-hint": "僅套用於目前篩選結果",
+    "mark-all-read-hint": "清空所有訂閱儲存庫"
   },
   "repositoryReleaseSheet": {
     "this-release-has-no-downloadable-assets": "該 Release 沒有可下載的資產。",
@@ -320,7 +328,15 @@
     "v1-is-not-in-any-release-source-confirming-will": "\"{{v1}}\" 目前不在任何 Release 來源中。確認後僅移除本機已快取的 Release 記錄。",
     "v1-comes-from-multiple-release-sources-v2-confir": "\"{{v1}}\" 同時來自多個 Release 來源：{{v2}}。確認後將從這些來源中一併取消訂閱。",
     "releases-updated_one": "，{{count}} 個Release有更新",
-    "releases-updated_other": "，{{count}} 個Release有更新"
+    "releases-updated_other": "，{{count}} 個Release有更新",
+    "filtered-marked-as-read_one": "已將目前篩選的 {{count}} 筆 Release 標記為已讀",
+    "filtered-marked-as-read_other": "已將目前篩選的 {{count}} 筆 Release 標記為已讀",
+    "all-marked-as-read-count_one": "已將全部 {{count}} 筆未讀 Release 標記為已讀",
+    "all-marked-as-read-count_other": "已將全部 {{count}} 筆未讀 Release 標記為已讀",
+    "undo": "復原",
+    "undo-mark-read-success": "已復原批次已讀",
+    "undo-mark-read-failed": "復原批次已讀失敗",
+    "failed-to-mark-filtered-as-read": "標記目前篩選已讀失敗"
   },
   "useWatchedSourcesSync": {
     "synced-v1-watch-repositories": "已同步 {{v1}} 個 Watch 倉庫。",
