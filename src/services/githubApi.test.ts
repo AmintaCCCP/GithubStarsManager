@@ -2522,4 +2522,76 @@ describe('GitHubApiService gist safety, status store, and AbortSignal threading'
       name: 'AbortError',
     });
   });
+
+  it('reports paginated progress via onProgress and stops when AbortSignal aborts between pages', async () => {
+    const makePage = (offset: number, count: number) =>
+      Array.from({ length: count }, (_, idx) => ({
+        starred_at: '2026-01-01T00:00:00Z',
+        repo: {
+          id: offset + idx + 1,
+          name: `repo-${offset + idx + 1}`,
+          full_name: `owner/repo-${offset + idx + 1}`,
+          description: null,
+          html_url: `https://github.com/owner/repo-${offset + idx + 1}`,
+          stargazers_count: 10,
+          forks_count: 1,
+          forks: 1,
+          language: 'TypeScript',
+          created_at: '2025-01-01T00:00:00Z',
+          updated_at: '2026-01-01T00:00:00Z',
+          pushed_at: '2026-01-01T00:00:00Z',
+          owner: { login: 'owner', avatar_url: '' },
+          topics: [],
+        },
+      }));
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(makePage(0, 100)), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(makePage(100, 25)), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const service = new GitHubApiService('ghp_test');
+    const progressEvents: Array<{ page: number; fetchedCount: number }> = [];
+    const repos = await service.getAllStarredRepositories(undefined, (progress) => {
+      progressEvents.push(progress);
+    });
+
+    expect(repos).toHaveLength(125);
+    expect(progressEvents).toEqual([
+      { page: 1, fetchedCount: 100 },
+      { page: 2, fetchedCount: 125 },
+    ]);
+
+    // Mid-pagination abort stops before fetching page 2
+    const abortController = new AbortController();
+    const fetchMockAbort = vi.fn().mockResolvedValueOnce(
+      new Response(JSON.stringify(makePage(0, 100)), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMockAbort);
+
+    const abortedProgress: Array<{ page: number; fetchedCount: number }> = [];
+    await expect(
+      service.getAllStarredRepositories(abortController.signal, (progress) => {
+        abortedProgress.push(progress);
+        abortController.abort();
+      }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+
+    expect(abortedProgress).toEqual([{ page: 1, fetchedCount: 100 }]);
+    expect(fetchMockAbort).toHaveBeenCalledTimes(1);
+  });
 });

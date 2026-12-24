@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GistView } from './GistView';
@@ -421,5 +421,63 @@ describe('GistView loading skeletons and sync guards', () => {
     expect(
       sidebarHead?.querySelector('button[aria-label="Gist access requires the gist scope"]'),
     ).not.toBeNull();
+  });
+
+  it('debounces gist text search by 300ms, respects IME composition, and submits immediately on Enter', () => {
+    vi.useFakeTimers();
+    try {
+      render(<GistView />);
+      const input = screen.getByRole('textbox') as HTMLInputElement;
+
+      // IME composition pauses debounced filtering
+      fireEvent.compositionStart(input);
+      fireEvent.change(input, { target: { value: 'zhongwen' } });
+      act(() => {
+        vi.advanceTimersByTime(400);
+      });
+      expect(storeState.setGistSearchFilters).not.toHaveBeenCalled();
+
+      // Ending composition arms 300ms debounce
+      fireEvent.compositionEnd(input);
+      act(() => {
+        vi.advanceTimersByTime(299);
+      });
+      expect(storeState.setGistSearchFilters).not.toHaveBeenCalled();
+
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(storeState.setGistSearchFilters).toHaveBeenCalledWith({ query: 'zhongwen' });
+
+      storeState.setGistSearchFilters.mockClear();
+
+      // Pressing Enter submits immediately without waiting 300ms
+      fireEvent.change(input, { target: { value: 'docker' } });
+      fireEvent.keyDown(input, { key: 'Enter' });
+      expect(storeState.setGistSearchFilters).toHaveBeenCalledWith({ query: 'docker' });
+
+      storeState.setGistSearchFilters.mockClear();
+
+      // Clearing input resets query immediately
+      fireEvent.change(input, { target: { value: '' } });
+      expect(storeState.setGistSearchFilters).toHaveBeenCalledWith({ query: '' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('wraps unconfigured Gist AI Search with AISetupPopover and indicator dot even on empty query', async () => {
+    const user = userEvent.setup();
+    storeState.aiConfigs = [];
+    storeState.activeAIConfig = null;
+
+    render(<GistView />);
+
+    const aiSearchButton = screen.getByRole('button', { name: 'AI search' });
+    expect(aiSearchButton).not.toBeDisabled();
+    expect(aiSearchButton.querySelector('[data-testid="ai-setup-indicator"]')).not.toBeNull();
+
+    await user.click(aiSearchButton);
+    expect(await screen.findByText('AI provider not configured')).toBeInTheDocument();
   });
 });

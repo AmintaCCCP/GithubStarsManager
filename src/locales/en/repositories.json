@@ -360,7 +360,10 @@
     "ai-search-active": "Showing AI smart search results",
     "ai-search-tooltip": "Use AI smart search to match by meaning and intent (Shift+Enter)",
     "ai-display-short": "AI",
-    "original-display-short": "Original"
+    "original-display-short": "Original",
+    "syncing": "Syncing…",
+    "syncing-page-progress": "Syncing · Page {{page}} ({{fetched}})",
+    "syncing-lists": "Syncing lists…"
   },
   "readmeModal": {
     "workspace-actions": "Repository actions",

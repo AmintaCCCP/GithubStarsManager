@@ -360,7 +360,10 @@
     "ai-search-active": "AI スマート検索結果を表示中",
     "ai-search-tooltip": "意味や意図で一致する AI スマート検索を実行（Shift+Enter）",
     "ai-display-short": "AI",
-    "original-display-short": "原文"
+    "original-display-short": "原文",
+    "syncing": "同期中…",
+    "syncing-page-progress": "同期中 · {{page}} ページ目（{{fetched}} 件）",
+    "syncing-lists": "リストを同期中…"
   },
   "readmeModal": {
     "workspace-actions": "リポジトリ操作",

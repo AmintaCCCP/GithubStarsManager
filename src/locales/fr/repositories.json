@@ -360,7 +360,10 @@
     "ai-search-active": "Résultats de la recherche intelligente IA",
     "ai-search-tooltip": "Utiliser la recherche intelligente IA par sens et intention (Maj+Entrée)",
     "ai-display-short": "IA",
-    "original-display-short": "Original"
+    "original-display-short": "Original",
+    "syncing": "Synchronisation…",
+    "syncing-page-progress": "Synchro · Page {{page}} ({{fetched}})",
+    "syncing-lists": "Synchro des listes…"
   },
   "readmeModal": {
     "workspace-actions": "Actions du dépôt",

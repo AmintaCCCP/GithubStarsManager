@@ -97,7 +97,8 @@
     "analyzed-count": "{{count}} 个已分析",
     "sync-gists": "同步 Gist",
     "create-new-gist": "新建 Gist",
-    "clear-all-filters": "清除全部筛选"
+    "clear-all-filters": "清除全部筛选",
+    "ai-search-active": "已应用 AI 搜索"
   },
   "useGistActions": {
     "github-token-not-found-please-login-again": "GitHub token 未找到，请重新登录。",
