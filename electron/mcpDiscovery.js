@@ -261,7 +261,7 @@ function buildBatchLookupResult(inputs, resolve) {
   };
 }
 
-function buildRepoEvidence(repo, latestRelease, releases) {
+function buildRepoEvidence(repo, latestRelease, releases, options = {}) {
   const analysisStatus = repo.analyzed_at
     ? repo.analysis_failed
       ? 'failed'
@@ -270,10 +270,19 @@ function buildRepoEvidence(repo, latestRelease, releases) {
   // Repository Health 客观事实：与 UI / 插件同源（见 repoHealth.js）。
   // 传 releases 时补全 Release 相关事实；不传时这些字段为 null（未知）而不是 0。
   // 每仓只取最新 500 条，与后端 getRepositoryReleases 上限一致，避免 limitations 撒谎。
+  const prefilteredSorted = options?.prefilteredSorted === true;
   const cappedReleases = Array.isArray(releases)
-    ? releasesForRepository(releases, repo.id).slice(0, MAX_RELEASES_PER_REPO_EVIDENCE)
+    ? (prefilteredSorted ? releases : releasesForRepository(releases, repo.id)).slice(
+        0,
+        MAX_RELEASES_PER_REPO_EVIDENCE,
+      )
     : releases;
-  const health = deriveRepositoryHealthFacts(repo, cappedReleases);
+  const health = deriveRepositoryHealthFacts(
+    repo,
+    cappedReleases,
+    undefined,
+    Array.isArray(cappedReleases) ? { prefilteredSorted: true } : undefined,
+  );
   // archived 只在记录中确实存在该布尔值时才断言，否则保持 null 并声明限制。
   const hasArchivedFlag = typeof repo.archived === 'boolean';
   return {
@@ -328,6 +337,19 @@ function buildRepoEvidence(repo, latestRelease, releases) {
   };
 }
 
+function formatLatestCachedRelease(release) {
+  if (!release) return null;
+  return {
+    id: release.id,
+    tag_name: release.tag_name ?? null,
+    name: release.name ?? null,
+    html_url: release.html_url ?? null,
+    published_at: release.published_at ?? null,
+    prerelease: !!release.prerelease,
+    draft: !!release.draft,
+  };
+}
+
 function getLatestCachedRelease(releases, repoId) {
   if (!Array.isArray(releases) || releases.length === 0) return null;
   const targetRepoId = Number(repoId);
@@ -354,16 +376,7 @@ function getLatestCachedRelease(releases, repoId) {
     }
   }
 
-  if (!best) return null;
-  return {
-    id: best.id,
-    tag_name: best.tag_name ?? null,
-    name: best.name ?? null,
-    html_url: best.html_url ?? null,
-    published_at: best.published_at ?? null,
-    prerelease: !!best.prerelease,
-    draft: !!best.draft,
-  };
+  return formatLatestCachedRelease(best);
 }
 
 function buildStats(repos) {
@@ -402,6 +415,7 @@ function buildStats(repos) {
 }
 
 module.exports = {
+  MAX_RELEASES_PER_REPO_EVIDENCE,
   NO_LICENSE_SENTINEL,
   normalizeLicense,
   performBasicTextSearch,
@@ -414,6 +428,7 @@ module.exports = {
   filterVectorCandidates,
   buildBatchLookupResult,
   buildRepoEvidence,
+  formatLatestCachedRelease,
   getLatestCachedRelease,
   buildStats,
 };

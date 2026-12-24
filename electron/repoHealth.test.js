@@ -164,3 +164,40 @@ test('Electron filter predicates match the renderer semantics', () => {
   assert.equal(hasRecentActivity({ pushed_at: '', updated_at: '' }, NOW), false);
   assert.equal(typeof NO_RECENT_ACTIVITY_DAYS, 'number');
 });
+
+test('Electron deriveRepositoryHealthFacts prefilteredSorted matches default mode without re-parsing releases', () => {
+  const target = repo({ id: 1 });
+  const rawReleases = [
+    release(1, 'v1.0.0', '2025-01-01T00:00:00.000Z'),
+    release(2, 'v1.2.0', '2026-01-01T00:00:00.000Z'),
+    release(3, 'v2.0.0-beta.1', '2026-06-01T00:00:00.000Z', { prerelease: true }),
+    release(4, 'v-broken', 'not-a-date'),
+    { ...release(5, 'v9.0.0', '2026-08-01T00:00:00.000Z'), repo_id: 99 },
+  ];
+  const expected = deriveRepositoryHealthFacts(target, rawReleases, NOW);
+  const prefiltered = releasesForRepository(rawReleases, target.id);
+
+  const originalParse = Date.parse;
+  let parseCalls = 0;
+  Date.parse = (...args) => {
+    parseCalls += 1;
+    return originalParse(...args);
+  };
+
+  try {
+    const actual = deriveRepositoryHealthFacts(target, prefiltered, NOW, {
+      prefilteredSorted: true,
+    });
+    assert.deepEqual(actual, expected);
+    // Only repo.created_at and repo.pushed_at should be parsed; releases must not be re-parsed.
+    assert.equal(parseCalls, 2);
+  } finally {
+    Date.parse = originalParse;
+  }
+
+  // Missing releases stays unknown (null) even if prefilteredSorted option is passed.
+  assert.deepEqual(
+    deriveRepositoryHealthFacts(target, undefined, NOW, { prefilteredSorted: true }),
+    deriveRepositoryHealthFacts(target, undefined, NOW),
+  );
+});

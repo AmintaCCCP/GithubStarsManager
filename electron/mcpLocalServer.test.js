@@ -977,3 +977,199 @@ test('Electron MCP redacts custom baseUrl query params and upstream secrets in e
     await new Promise((resolve) => embeddingUpstream.server.close(resolve));
   }
 });
+
+test('Electron MCP WeakMap index handles batch lookup, case-insensitivity, precedence, and snapshot replacement', async () => {
+  const mcpPortProbe = await listen((_request, response) => response.end());
+  await new Promise((resolve) => mcpPortProbe.server.close(resolve));
+
+  const firstDup = repo({ id: 10, full_name: 'Acme/Alpha', name: 'Alpha', stargazers_count: 111 });
+  const secondDup = repo({ id: 11, full_name: 'acme/alpha', name: 'alpha', stargazers_count: 222 });
+  const idMatch = repo({ id: 42, full_name: 'acme/forty-two', name: 'forty-two' });
+  const nameCollidingWithId = repo({ id: 43, full_name: '42', name: '42' });
+
+  const state = {
+    config: { enabled: true, host: '127.0.0.1', port: mcpPortProbe.port, token: 'local-token' },
+    snapshot: {
+      repositories: [firstDup, secondDup, nameCollidingWithId, idMatch],
+      customCategories: [],
+      releases: [],
+      vectorSearchConfig: { enabled: false },
+    },
+  };
+  const local = createMcpLocalServer(() => state);
+
+  try {
+    const started = await local.start();
+    const batch = await postJson(
+      started.url,
+      {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: {
+          name: 'gsm_get_repos',
+          arguments: {
+            idsOrFullNames: ['ACME/ALPHA', '42', 'missing/repo', '11'],
+          },
+        },
+      },
+      'local-token',
+    );
+    const batchData = JSON.parse(batch.body.result.content[0].text);
+    assert.equal(batchData.requested, 4);
+    assert.equal(batchData.foundCount, 3);
+    assert.deepEqual(batchData.notFound, ['missing/repo']);
+    assert.deepEqual(
+      batchData.items.map((item) => item.input),
+      ['ACME/ALPHA', '42', 'missing/repo', '11'],
+    );
+    // Duplicate full_name preserves first-match semantics (id 10, not 11)
+    assert.equal(batchData.items[0].repository.id, 10);
+    // Exact id match takes precedence over full_name matching the id string
+    assert.equal(batchData.items[1].repository.id, 42);
+    assert.equal(batchData.items[2].status, 'not_found');
+    assert.equal(batchData.items[3].repository.id, 11);
+
+    // Replace snapshot object (as mcp:pushSnapshot does) -> no stale index hits
+    state.snapshot = {
+      repositories: [repo({ id: 99, full_name: 'acme/new-repo', name: 'new-repo' })],
+      customCategories: [],
+      releases: [],
+      vectorSearchConfig: { enabled: false },
+    };
+
+    const afterReplace = await postJson(
+      started.url,
+      {
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/call',
+        params: {
+          name: 'gsm_get_repos',
+          arguments: {
+            idsOrFullNames: ['acme/alpha', 'acme/new-repo'],
+          },
+        },
+      },
+      'local-token',
+    );
+    const afterData = JSON.parse(afterReplace.body.result.content[0].text);
+    assert.equal(afterData.items[0].status, 'not_found');
+    assert.equal(afterData.items[1].status, 'found');
+    assert.equal(afterData.items[1].repository.id, 99);
+  } finally {
+    await local.stop();
+  }
+});
+
+test('Electron MCP gsm_get_repo_evidence indexes mixed/500+ releases once per snapshot and preserves undated fallback', async () => {
+  const mcpPortProbe = await listen((_request, response) => response.end());
+  await new Promise((resolve) => mcpPortProbe.server.close(resolve));
+
+  const mainRepo = repo({
+    id: 1,
+    full_name: 'acme/many-releases',
+    name: 'many-releases',
+    created_at: '2020-01-01T00:00:00.000Z',
+    pushed_at: '2026-06-01T00:00:00.000Z',
+    has_fetched_releases: true,
+  });
+  const undatedRepo = repo({
+    id: 2,
+    full_name: 'acme/undated-only',
+    name: 'undated-only',
+    created_at: '2024-01-01T00:00:00.000Z',
+    pushed_at: '2026-06-01T00:00:00.000Z',
+    has_fetched_releases: true,
+  });
+
+  // 510 valid releases + 2 invalid-date releases for repo 1, plus 2 undated releases for repo 2
+  const releases = Array.from({ length: 510 }, (_, index) => ({
+    id: index + 1,
+    repo_id: 1,
+    tag_name: index === 509 ? 'v2.0.0-rc1' : `v1.${index}.0`,
+    name: `Release ${index + 1}`,
+    html_url: `https://github.com/acme/many-releases/releases/tag/v1.${index}.0`,
+    published_at: new Date(Date.UTC(2025, 0, 1) + index * 86400000).toISOString(),
+    prerelease: index === 509,
+    draft: false,
+  }));
+  releases.push(
+    { id: 9001, repo_id: 1, tag_name: 'v-invalid', published_at: 'not-a-date', prerelease: false },
+    { id: 9002, repo_id: 1, tag_name: 'v-null', published_at: null, prerelease: false },
+    { id: 7001, repo_id: 2, tag_name: 'draft-a', published_at: null, prerelease: false },
+    { id: 7005, repo_id: 2, tag_name: 'draft-b', published_at: 'not-a-date', prerelease: false },
+  );
+
+  const state = {
+    config: { enabled: true, host: '127.0.0.1', port: mcpPortProbe.port, token: 'local-token' },
+    snapshot: {
+      repositories: [mainRepo, undatedRepo],
+      customCategories: [],
+      releases,
+      vectorSearchConfig: { enabled: false },
+    },
+  };
+  const local = createMcpLocalServer(() => state);
+
+  try {
+    const started = await local.start();
+
+    const first = await postJson(
+      started.url,
+      {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: {
+          name: 'gsm_get_repo_evidence',
+          arguments: { idOrFullName: 'acme/many-releases' },
+        },
+      },
+      'local-token',
+    );
+    const firstData = JSON.parse(first.body.result.content[0].text);
+    assert.equal(firstData.evidence.latest_release.id, 510);
+    assert.equal(firstData.evidence.latest_release.tag_name, 'v2.0.0-rc1');
+    assert.equal(firstData.evidence.health.release_count, 500);
+    assert.equal(firstData.evidence.health.latest_prerelease_version, 'v2.0.0-rc1');
+    assert.equal(firstData.evidence.health.latest_stable_version, 'v1.508.0');
+    assert.equal(typeof firstData.evidence.health.releases_per_year, 'number');
+    assert.ok(firstData.evidence.health.releases_per_year > 0);
+
+    // Second call on the same snapshot must reuse the cached release index (no Date.parse on releases)
+    const originalParse = Date.parse;
+    let parseCalls = 0;
+    Date.parse = (...args) => {
+      parseCalls += 1;
+      return originalParse(...args);
+    };
+    try {
+      const undated = await postJson(
+        started.url,
+        {
+          jsonrpc: '2.0',
+          id: 2,
+          method: 'tools/call',
+          params: {
+            name: 'gsm_get_repo_evidence',
+            arguments: { idOrFullName: 'acme/undated-only' },
+          },
+        },
+        'local-token',
+      );
+      const undatedData = JSON.parse(undated.body.result.content[0].text);
+      // Undated releases still surface in latest_release (highest numeric id), while health filters them out
+      assert.equal(undatedData.evidence.latest_release.id, 7005);
+      assert.equal(undatedData.evidence.latest_release.tag_name, 'draft-b');
+      assert.equal(undatedData.evidence.health.release_count, 0);
+      assert.equal(undatedData.evidence.health.latest_release_at, null);
+      // Only repo.created_at and repo.pushed_at should be parsed
+      assert.equal(parseCalls, 2);
+    } finally {
+      Date.parse = originalParse;
+    }
+  } finally {
+    await local.stop();
+  }
+});
