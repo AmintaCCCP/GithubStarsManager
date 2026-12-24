@@ -148,10 +148,6 @@ export function BatchStarImportDialog({
   const busy = locked || isTranslating;
   const hasSelectable = rows.some((row) => row.status === 'ready');
   const hasDescription = rows.some((row) => Boolean(row.detail?.description));
-  const hasUnsavedChanges =
-    rows.length > 0
-      ? rows.some((row) => row.status !== 'starred' && row.status !== 'already-starred')
-      : text.trim().length > 0;
 
   const errorLabels: Record<string, string> = {
     'sign-in': t('batchStar.sign-in'),
@@ -168,11 +164,10 @@ export function BatchStarImportDialog({
           if (!locked) onClose();
         }}
         closeDisabled={locked}
-        hasUnsavedChanges={hasUnsavedChanges}
         title={t('batchStar.title')}
         maxWidth="max-w-3xl"
         scrollable
-        footer={({ requestClose }) => (
+        footer={
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="text-label-sm text-tertiary tabular-nums">
               {starredCount > 0
@@ -180,7 +175,7 @@ export function BatchStarImportDialog({
                 : t('batchStar.selected', { count: selectedCount })}
             </span>
             <div className="flex gap-2">
-              <Button variant="outline" size="md" disabled={locked} onClick={requestClose}>
+              <Button variant="outline" size="md" disabled={locked} onClick={onClose}>
                 {t('batchStar.close')}
               </Button>
               <Button
@@ -195,7 +190,7 @@ export function BatchStarImportDialog({
               </Button>
             </div>
           </div>
-        )}
+        }
       >
         <p className="mb-2.5 text-label text-secondary">{t('batchStar.hint')}</p>
         <Textarea
