@@ -152,6 +152,7 @@ describe('ExternalDiscoveryFeedsModal', () => {
 
     const toggleButton = screen.getByRole('button', { name: 'View JSON format example' });
     expect(toggleButton).toHaveAttribute('aria-expanded', 'false');
+    expect(toggleButton).not.toHaveAttribute('aria-controls');
     expect(screen.queryByRole('button', { name: 'Copy' })).not.toBeInTheDocument();
 
     // Only "Add feed" uses primary variant; footer "Close" uses secondary variant
@@ -167,6 +168,9 @@ describe('ExternalDiscoveryFeedsModal', () => {
     fireEvent.click(toggleButton);
     expect(toggleButton).toHaveAttribute('aria-expanded', 'true');
     expect(toggleButton).toHaveTextContent('Hide JSON format example');
+    const exampleId = toggleButton.getAttribute('aria-controls');
+    expect(exampleId).toBeTruthy();
+    expect(document.getElementById(exampleId as string)).toBeInTheDocument();
     const copyButton = screen.getByRole('button', { name: 'Copy' });
     expect(copyButton).toBeInTheDocument();
 
@@ -178,6 +182,7 @@ describe('ExternalDiscoveryFeedsModal', () => {
     // Collapse via second click
     fireEvent.click(toggleButton);
     expect(toggleButton).toHaveAttribute('aria-expanded', 'false');
+    expect(toggleButton).not.toHaveAttribute('aria-controls');
     expect(screen.queryByRole('button', { name: 'Copy' })).not.toBeInTheDocument();
 
     // Expand again, then close and reopen -> resets to collapsed

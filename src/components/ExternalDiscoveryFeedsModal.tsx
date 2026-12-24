@@ -294,7 +294,7 @@ export function ExternalDiscoveryFeedsModal({
                 <button
                   type="button"
                   aria-expanded={showJsonExample}
-                  aria-controls={jsonExampleId}
+                  aria-controls={showJsonExample ? jsonExampleId : undefined}
                   onClick={() => setShowJsonExample((prev) => !prev)}
                   className="flex w-full cursor-pointer items-center gap-2 rounded-md border border-subtle bg-sunken/60 px-3 py-2 text-left text-label-sm font-medium text-secondary transition-colors hover:bg-fill-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                 >
