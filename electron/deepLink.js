@@ -3,7 +3,6 @@
 const path = require('node:path');
 
 const DEEP_LINK_SCHEME = 'github-stars-manager';
-const MAX_DEEP_LINK_URL_LENGTH = 2048;
 const MAX_ADD_REPO_PARAM_LENGTH = 2048;
 const MAX_BATCH_STAR_CONTENT_LENGTH = 10 * 1024 * 1024;
 // Percent-encoding UTF-8 CJK text can expand each character up to 9 ASCII chars.
@@ -593,7 +592,6 @@ function createDeepLinkCoordinator({
 
 module.exports = {
   DEEP_LINK_SCHEME,
-  MAX_DEEP_LINK_URL_LENGTH,
   MAX_ADD_REPO_PARAM_LENGTH,
   MAX_BATCH_STAR_CONTENT_LENGTH,
   MAX_RAW_URL_LENGTH,

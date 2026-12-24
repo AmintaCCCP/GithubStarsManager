@@ -451,6 +451,38 @@ function createWindow() {
   });
 
   // 提供稳定的菜单与编辑快捷键（生产环境）
+  const sharedMenus = [
+    {
+      label: 'Edit',
+      submenu: [
+        { role: 'undo' },
+        { role: 'redo' },
+        { type: 'separator' },
+        { role: 'cut' },
+        { role: 'copy' },
+        { role: 'paste' },
+        { role: 'selectAll' },
+      ],
+    },
+    {
+      label: 'View',
+      submenu: [
+        { role: 'reload' },
+        { role: 'forceReload' },
+        { type: 'separator' },
+        { role: 'toggleDevTools' },
+        { type: 'separator' },
+        { role: 'resetZoom' },
+        { role: 'zoomIn' },
+        { role: 'zoomOut' },
+        { role: 'togglefullscreen' },
+      ],
+    },
+    {
+      label: 'Window',
+      submenu: [{ role: 'minimize' }, { role: 'close' }],
+    },
+  ];
   const menuTemplate =
     process.platform === 'darwin'
       ? [
@@ -468,69 +500,9 @@ function createWindow() {
               { role: 'quit' },
             ],
           },
-          {
-            label: 'Edit',
-            submenu: [
-              { role: 'undo' },
-              { role: 'redo' },
-              { type: 'separator' },
-              { role: 'cut' },
-              { role: 'copy' },
-              { role: 'paste' },
-              { role: 'selectAll' },
-            ],
-          },
-          {
-            label: 'View',
-            submenu: [
-              { role: 'reload' },
-              { role: 'forceReload' },
-              { type: 'separator' },
-              { role: 'toggleDevTools' },
-              { type: 'separator' },
-              { role: 'resetZoom' },
-              { role: 'zoomIn' },
-              { role: 'zoomOut' },
-              { role: 'togglefullscreen' },
-            ],
-          },
-          {
-            label: 'Window',
-            submenu: [{ role: 'minimize' }, { role: 'close' }],
-          },
+          ...sharedMenus,
         ]
-      : [
-          {
-            label: 'Edit',
-            submenu: [
-              { role: 'undo' },
-              { role: 'redo' },
-              { type: 'separator' },
-              { role: 'cut' },
-              { role: 'copy' },
-              { role: 'paste' },
-              { role: 'selectAll' },
-            ],
-          },
-          {
-            label: 'View',
-            submenu: [
-              { role: 'reload' },
-              { role: 'forceReload' },
-              { type: 'separator' },
-              { role: 'toggleDevTools' },
-              { type: 'separator' },
-              { role: 'resetZoom' },
-              { role: 'zoomIn' },
-              { role: 'zoomOut' },
-              { role: 'togglefullscreen' },
-            ],
-          },
-          {
-            label: 'Window',
-            submenu: [{ role: 'minimize' }, { role: 'close' }],
-          },
-        ];
+      : sharedMenus;
   Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate));
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {

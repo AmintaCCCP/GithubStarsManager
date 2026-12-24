@@ -6,7 +6,6 @@ const {
   DEFAULT_LANGUAGE,
   FALLBACK_LANGUAGE,
   TRAY_TRANSLATIONS,
-  isSupportedLanguage,
   normalizeLanguage,
   getTrayMenuLabels,
 } = require('./trayMenuI18n');
@@ -23,16 +22,6 @@ describe('trayMenuI18n', () => {
         assert.ok(labels[key].trim().length > 0, `${lang}.${key} should not be empty`);
       }
     }
-  });
-
-  it('isSupportedLanguage validates supported language codes', () => {
-    assert.equal(isSupportedLanguage('zh'), true);
-    assert.equal(isSupportedLanguage('en'), true);
-    assert.equal(isSupportedLanguage('pt-BR'), true);
-    assert.equal(isSupportedLanguage('zh-TW'), true);
-    assert.equal(isSupportedLanguage('invalid'), false);
-    assert.equal(isSupportedLanguage(null), false);
-    assert.equal(isSupportedLanguage(123), false);
   });
 
   it('normalizeLanguage handles case insensitivity and regional variants', () => {

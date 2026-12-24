@@ -173,13 +173,9 @@ function getMcpToolAvailability(vectorAvailable) {
 const FETCH_TIMEOUT_MS = 15_000;
 
 async function fetchWithTimeout(url, init, timeoutMs = FETCH_TIMEOUT_MS) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(url, { ...init, signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
-  }
+  const timeoutSignal = AbortSignal.timeout(timeoutMs);
+  const signal = init?.signal ? AbortSignal.any([init.signal, timeoutSignal]) : timeoutSignal;
+  return await fetch(url, { ...init, signal });
 }
 
 /**

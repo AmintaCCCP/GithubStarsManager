@@ -8,6 +8,7 @@ const { MAX_MANIFEST_BYTES, validateManifest } = require('./manifestSchema');
 const { createMarketplaceStateStore, normalizeState } = require('./pluginMarketplaceState');
 const { loadPluginRegistry } = require('./pluginRegistryFeed');
 const { sanitizeText } = require('./pluginLogger');
+const { readBodyBytesCapped } = require('./readBodyCap');
 
 /**
  * 插件市场（自助插件源）。
@@ -162,47 +163,6 @@ function mapLimit(items, limit, mapper) {
   });
 }
 
-/** 读响应体，流式累计字节数，超过上限立即中止。 */
-async function readBodyCap(response, controller, maxBytes) {
-  const contentLength = Number(response.headers?.get?.('content-length'));
-  if (Number.isFinite(contentLength) && contentLength > maxBytes) {
-    controller.abort();
-    return {
-      ok: false,
-      error: { code: 'TOO_LARGE', message: 'Response exceeds the accepted size' },
-    };
-  }
-  if (response.body?.getReader) {
-    const reader = response.body.getReader();
-    const chunks = [];
-    let totalBytes = 0;
-    try {
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        const chunk = Buffer.from(value);
-        totalBytes += chunk.byteLength;
-        if (totalBytes > maxBytes) {
-          controller.abort();
-          await reader.cancel().catch(() => undefined);
-          return {
-            ok: false,
-            error: { code: 'TOO_LARGE', message: 'Response exceeds the accepted size' },
-          };
-        }
-        chunks.push(chunk);
-      }
-    } finally {
-      reader.releaseLock?.();
-    }
-    return { ok: true, bytes: Buffer.concat(chunks, totalBytes) };
-  }
-  const buffer = Buffer.from(await response.arrayBuffer());
-  return buffer.byteLength > maxBytes
-    ? { ok: false, error: { code: 'TOO_LARGE', message: 'Response exceeds the accepted size' } }
-    : { ok: true, bytes: buffer };
-}
-
 /**
  * 统一的取数通道：超时、HTTP 状态检查、限流识别、字节上限。
  * 返回 { ok: true, bytes } 或 { ok: false, error: { code, message, status? } }，
@@ -244,7 +204,9 @@ async function fetchCapped(fetchImpl, url, { headers = {}, maxBytes, requestTime
         },
       };
     }
-    const body = await readBodyCap(response, controller, maxBytes);
+    const body = await readBodyBytesCapped(response, controller, maxBytes, {
+      tooLargeError: { code: 'TOO_LARGE', message: 'Response exceeds the accepted size' },
+    });
     if (!body.ok && timedOut) {
       return { ok: false, error: { code: 'TIMEOUT', message: 'Request timed out' } };
     }

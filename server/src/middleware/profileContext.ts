@@ -7,6 +7,39 @@ import {
 } from '../db/connection.js';
 
 /**
+ * Acquires the SQLite database for a validated profile ID, registers an idempotent
+ * single-release handler on both `finish` and `close`, and runs `next()` inside
+ * AsyncLocalStorage bound to that DB instance.
+ */
+export function bindProfileDbToRequest(profileId: string, res: Response, next: NextFunction): void {
+  let profileDb;
+  try {
+    profileDb = acquireProfileDb(profileId);
+  } catch (err) {
+    next(err);
+    return;
+  }
+
+  let released = false;
+  const release = () => {
+    if (released) return;
+    released = true;
+    releaseProfileDb(profileId);
+  };
+  res.once('finish', release);
+  res.once('close', release);
+
+  try {
+    runWithDbInstance(profileDb, () => {
+      next();
+    });
+  } catch (err) {
+    release();
+    next(err);
+  }
+}
+
+/**
  * Routes `/api/*` requests to an isolated SQLite profile database when the
  * optional `X-GSM-Profile` header is provided.
  *
@@ -41,29 +74,5 @@ export function profileContextMiddleware(req: Request, res: Response, next: Next
     return;
   }
 
-  let profileDb;
-  try {
-    profileDb = acquireProfileDb(rawHeader);
-  } catch (err) {
-    next(err);
-    return;
-  }
-
-  let released = false;
-  const release = () => {
-    if (released) return;
-    released = true;
-    releaseProfileDb(rawHeader);
-  };
-  res.once('finish', release);
-  res.once('close', release);
-
-  try {
-    runWithDbInstance(profileDb, () => {
-      next();
-    });
-  } catch (err) {
-    release();
-    next(err);
-  }
+  bindProfileDbToRequest(rawHeader, res, next);
 }

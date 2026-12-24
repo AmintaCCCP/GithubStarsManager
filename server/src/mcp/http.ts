@@ -3,13 +3,8 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
 import { createMcpServer } from './server.js';
 import { getMcpTokenPlain, isMcpEnabled, timingSafeEqualString } from './settings.js';
-import {
-  acquireProfileDb,
-  isValidProfileId,
-  profileDbExists,
-  releaseProfileDb,
-  runWithDbInstance,
-} from '../db/connection.js';
+import { isValidProfileId, profileDbExists } from '../db/connection.js';
+import { bindProfileDbToRequest } from '../middleware/profileContext.js';
 import { logger } from '../services/logger.js';
 
 interface SseSessionEntry {
@@ -49,31 +44,7 @@ export function mcpProfileContextMiddleware(req: Request, res: Response, next: N
     return;
   }
 
-  let profileDb;
-  try {
-    profileDb = acquireProfileDb(profileId);
-  } catch (err) {
-    next(err);
-    return;
-  }
-
-  let released = false;
-  const release = () => {
-    if (released) return;
-    released = true;
-    releaseProfileDb(profileId);
-  };
-  res.once('finish', release);
-  res.once('close', release);
-
-  try {
-    runWithDbInstance(profileDb, () => {
-      next();
-    });
-  } catch (err) {
-    release();
-    next(err);
-  }
+  bindProfileDbToRequest(profileId, res, next);
 }
 
 function extractBearer(req: Request): string | null {
