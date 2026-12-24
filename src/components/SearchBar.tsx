@@ -55,6 +55,7 @@ import {
   hasActiveSearchFilters,
   performBasicTextSearch as basicTextSearch,
   SEARCH_FILTERS_RESET_EVENT,
+  type FacetBucket,
 } from '../utils/repoSearch';
 import { SearchFacetGroup } from './SearchFacetGroup';
 import { buildActiveReleaseSourceIndex, isRepositoryTrackedInIndex } from '../utils/releaseSources';
@@ -95,6 +96,23 @@ const EMPTY_STATUS_STATS = Object.freeze({
   locked: 0, // 分类已锁定
   notLocked: 0, // 分类未锁定
 });
+
+const EMPTY_FACET_ITEMS: readonly FacetBucket[] = Object.freeze([]);
+const EMPTY_STRING_ARRAY: readonly string[] = Object.freeze([]);
+
+function loadSearchHistory(): string[] {
+  try {
+    const savedHistory = localStorage.getItem(scopedKey('github-stars-search-history'));
+    if (!savedHistory) {
+      return [];
+    }
+    const history = JSON.parse(savedHistory);
+    return Array.isArray(history) ? history.slice(0, 10) : [];
+  } catch (error) {
+    console.warn('Failed to load search history:', error);
+    return [];
+  }
+}
 
 interface SortByDropdownProps {
   value: SortBy;
@@ -674,7 +692,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
 
     return stats;
   }, [showFilters, repositories, releaseSubscriptions, releaseSourceSettings, allCategories]);
-  const [searchHistory, setSearchHistory] = useState<string[]>([]);
+  const [searchHistory, setSearchHistory] = useState<string[]>(loadSearchHistory);
   const [showSearchHistory, setShowSearchHistory] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -687,45 +705,62 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     'bg-fill-hover text-secondary hover:bg-fill-pressed hover:text-foreground';
   const filterTagBaseClass = filterChipBaseClass;
 
-  const availableLanguages = useMemo(() => buildLanguageFacets(repositories), [repositories]);
-  const availableTags = useMemo(() => buildTagFacets(repositories), [repositories]);
+  const shouldComputeFacets = (showFilters || showSuggestions) && repositories.length > 0;
+  const availableLanguages = useMemo(
+    () => (shouldComputeFacets ? buildLanguageFacets(repositories) : EMPTY_FACET_ITEMS),
+    [shouldComputeFacets, repositories],
+  );
+  const availableTags = useMemo(
+    () => (shouldComputeFacets ? buildTagFacets(repositories) : EMPTY_FACET_ITEMS),
+    [shouldComputeFacets, repositories],
+  );
   const availablePlatforms = useMemo(
-    () => [...new Set(repositories.flatMap((r) => r.ai_platforms || []))] as string[],
-    [repositories],
+    () =>
+      shouldComputeFacets
+        ? ([...new Set(repositories.flatMap((r) => r.ai_platforms || []))] as string[])
+        : EMPTY_STRING_ARRAY,
+    [shouldComputeFacets, repositories],
   );
   // 开源许可：归一化为 SPDX id 或 NO_LICENSE_SENTINEL，排序并把「无」项放最后
   const availableLicenses = useMemo(
     () =>
-      [...new Set(repositories.map((r) => normalizeLicense(r.license)))].sort((a, b) => {
-        if (a === NO_LICENSE_SENTINEL) return 1;
-        if (b === NO_LICENSE_SENTINEL) return -1;
-        return a.localeCompare(b);
-      }),
-    [repositories],
+      showFilters && repositories.length > 0
+        ? [...new Set(repositories.map((r) => normalizeLicense(r.license)))].sort((a, b) => {
+            if (a === NO_LICENSE_SENTINEL) return 1;
+            if (b === NO_LICENSE_SENTINEL) return -1;
+            return a.localeCompare(b);
+          })
+        : EMPTY_STRING_ARRAY,
+    [showFilters, repositories],
   );
 
   // Generate search suggestions from top frequency-sorted facets
   const searchSuggestions = useMemo(() => {
+    if (!showSuggestions) {
+      return EMPTY_STRING_ARRAY;
+    }
     const suggestions = [
       ...availableLanguages.slice(0, 5).map((item) => item.value),
       ...availableTags.slice(0, 10).map((item) => item.value),
       ...availablePlatforms.slice(0, 5),
     ].filter(Boolean);
     return [...new Set(suggestions)];
-  }, [availableLanguages, availableTags, availablePlatforms]);
+  }, [showSuggestions, availableLanguages, availableTags, availablePlatforms]);
 
-  useEffect(() => {
-    // Load search history from localStorage
-    const savedHistory = localStorage.getItem(scopedKey('github-stars-search-history'));
-    if (savedHistory) {
-      try {
-        const history = JSON.parse(savedHistory);
-        setSearchHistory(Array.isArray(history) ? history.slice(0, 10) : []);
-      } catch (error) {
-        console.warn('Failed to load search history:', error);
-      }
+  const filteredSuggestions = useMemo(() => {
+    if (!showSuggestions || searchQuery.length < 2) {
+      return EMPTY_STRING_ARRAY;
     }
-  }, [repositories]);
+    const lowerQuery = searchQuery.toLowerCase();
+    return searchSuggestions
+      .filter((suggestion) => {
+        const lowerSuggestion = suggestion.toLowerCase();
+        return lowerSuggestion.includes(lowerQuery) && lowerSuggestion !== lowerQuery;
+      })
+      .slice(0, 5);
+  }, [showSuggestions, searchQuery, searchSuggestions]);
+
+  const isSuggestionsVisible = showSuggestions && filteredSuggestions.length > 0;
 
   const realTimeDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hasRealTimeResultsRef = useRef(false);
@@ -1114,20 +1149,8 @@ export const SearchBar: React.FC<SearchBarProps> = ({
       setShowSuggestions(false);
     } else if (value && value.length >= 2) {
       // Show suggestions when user types 2+ characters
-      const filteredSuggestions = searchSuggestions
-        .filter(
-          (suggestion) =>
-            suggestion.toLowerCase().includes(value.toLowerCase()) &&
-            suggestion.toLowerCase() !== value.toLowerCase(),
-        )
-        .slice(0, 5);
-
-      if (filteredSuggestions.length > 0) {
-        setShowSuggestions(true);
-        setShowSearchHistory(false);
-      } else {
-        setShowSuggestions(false);
-      }
+      setShowSuggestions(true);
+      setShowSearchHistory(false);
     } else {
       setShowSearchHistory(false);
       setShowSuggestions(false);
@@ -1171,7 +1194,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    const dropdownOpen = showSearchHistory || showSuggestions;
+    const dropdownOpen = showSearchHistory || isSuggestionsVisible;
 
     // Escape first dismisses the open dropdown without firing the global
     // "clear search" shortcut; a second Escape (dropdown closed) clears the query.
@@ -1387,7 +1410,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     </div>
   );
 
-  const searchSuggestionsDropdown = showSuggestions && (
+  const searchSuggestionsDropdown = isSuggestionsVisible && (
     <div
       id="search-suggestions-dropdown"
       ref={searchDropdownRef}
@@ -1399,29 +1422,22 @@ export const SearchBar: React.FC<SearchBarProps> = ({
         </span>
       </div>
       <div className="pt-1">
-        {searchSuggestions
-          .filter(
-            (suggestion) =>
-              suggestion.toLowerCase().includes(searchQuery.toLowerCase()) &&
-              suggestion.toLowerCase() !== searchQuery.toLowerCase(),
-          )
-          .slice(0, 5)
-          .map((suggestion, index) => (
-            <Button
-              type="button"
-              variant="ghost"
-              key={index}
-              data-search-option
-              onClick={() => handleSuggestionClick(suggestion)}
-              onKeyDown={(e) => handleSearchOptionKeyDown(e, index)}
-              className="flex min-h-row-menu w-full items-center justify-start gap-2 rounded-md px-2 py-1 text-left text-label font-normal text-foreground hover:bg-fill-hover"
-            >
-              <span className="flex size-3.5 items-center justify-center">
-                <span className="size-1.5 rounded-full bg-border-strong" />
-              </span>
-              <span className="truncate">{suggestion}</span>
-            </Button>
-          ))}
+        {filteredSuggestions.map((suggestion, index) => (
+          <Button
+            type="button"
+            variant="ghost"
+            key={index}
+            data-search-option
+            onClick={() => handleSuggestionClick(suggestion)}
+            onKeyDown={(e) => handleSearchOptionKeyDown(e, index)}
+            className="flex min-h-row-menu w-full items-center justify-start gap-2 rounded-md px-2 py-1 text-left text-label font-normal text-foreground hover:bg-fill-hover"
+          >
+            <span className="flex size-3.5 items-center justify-center">
+              <span className="size-1.5 rounded-full bg-border-strong" />
+            </span>
+            <span className="truncate">{suggestion}</span>
+          </Button>
+        ))}
       </div>
     </div>
   );
@@ -1475,11 +1491,11 @@ export const SearchBar: React.FC<SearchBarProps> = ({
             ref={searchInputRef}
             type="text"
             aria-label={t('searchBar.search-repositories')}
-            aria-expanded={showSearchHistory || showSuggestions}
+            aria-expanded={showSearchHistory || isSuggestionsVisible}
             aria-controls={
               showSearchHistory
                 ? 'search-history-dropdown'
-                : showSuggestions
+                : isSuggestionsVisible
                   ? 'search-suggestions-dropdown'
                   : undefined
             }
@@ -1783,11 +1799,11 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                 ref={searchInputRef}
                 type="text"
                 aria-label={t('searchBar.search-repositories')}
-                aria-expanded={showSearchHistory || showSuggestions}
+                aria-expanded={showSearchHistory || isSuggestionsVisible}
                 aria-controls={
                   showSearchHistory
                     ? 'search-history-dropdown'
-                    : showSuggestions
+                    : isSuggestionsVisible
                       ? 'search-suggestions-dropdown'
                       : undefined
                 }
