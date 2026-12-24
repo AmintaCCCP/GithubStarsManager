@@ -24,7 +24,7 @@ updates:
     open-pull-requests-limit: 3
 
   - package-ecosystem: "npm"
-    directory: "/.github/ui-preview"
+    directory: "/scripts/ui-preview"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 3
@@ -50,6 +50,10 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    ignore:
+      - dependency-name: "node"
+        update-types:
+          - "version-update:semver-major"
 
   - package-ecosystem: "docker"
     directory: "/server"
@@ -61,3 +65,7 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    ignore:
+      - dependency-name: "node"
+        update-types:
+          - "version-update:semver-major"

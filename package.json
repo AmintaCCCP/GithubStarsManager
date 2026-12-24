@@ -16,6 +16,7 @@
     "check:i18n": "node scripts/check-i18n.cjs",
     "check:plugin-registry": "node scripts/check-plugin-registry.cjs",
     "check:pr-release-files": "node scripts/check-pr-release-files.cjs",
+    "audit:deps": "npm audit --audit-level=high",
     "lint": "eslint . --max-warnings=0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -31,7 +32,7 @@
     "test:update-version": "node --test scripts/update-version.test.cjs",
     "test:deploy-vector": "node --test scripts/deploy-vector.test.mjs",
     "test:ci-gates": "node --test scripts/check-pr-release-files.test.cjs scripts/check-release-version.test.cjs scripts/check-i18n.test.cjs scripts/check-plugin-registry.test.cjs scripts/fullstack-compose-env.test.cjs scripts/ci-scope.test.cjs scripts/select-macos-runner.test.cjs scripts/open-gatekeeper-friendly.test.cjs scripts/check-docker-config.test.cjs",
-    "test:ui-preview": "npm --prefix .github/ui-preview test",
+    "test:ui-preview": "npm --prefix scripts/ui-preview test",
     "test:coverage": "vitest run --coverage",
     "eval:live": "cross-env REPO_CHAT_EVAL_LIVE=1 vitest run --config vitest.eval.config.ts",
     "build:desktop": "node scripts/build-desktop.js",
@@ -139,7 +140,8 @@
     },
     "katex": "$katex",
     "minimatch": "^11.0.8",
-    "tar": "^7.5.24",
+    "parse5": "^8.1.1",
+    "tar": "^8.2.0",
     "postcss-selector-parser": "^7.2.1"
   },
   "lint-staged": {

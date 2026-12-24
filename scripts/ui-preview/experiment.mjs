@@ -15,7 +15,7 @@ import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** Run from the repo root: node .github/ui-preview/experiment.mjs [--only <filter>] */
+/** Run from the repo root: node scripts/ui-preview/experiment.mjs [--only <filter>] */
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(SCRIPT_DIR, '..', '..');
 const UIP = SCRIPT_DIR;

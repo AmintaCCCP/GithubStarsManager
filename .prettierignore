@@ -11,7 +11,7 @@ node_modules/
 package-lock.json
 server/package-lock.json
 cloudflare-worker/package-lock.json
-.github/ui-preview/package-lock.json
+scripts/ui-preview/package-lock.json
 
 # Windows CRLF scripts (see .gitattributes)
 *.bat

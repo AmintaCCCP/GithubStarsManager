@@ -16,5 +16,6 @@ LandingPage
 cloudflare-worker
 assets
 templates
+scripts/ui-preview
 *.md
 .DS_Store
