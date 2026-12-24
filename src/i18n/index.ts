@@ -61,6 +61,8 @@ export const LOCALE_TIER_NAMESPACES: Record<LocaleTier, readonly I18nNamespace[]
   deferred: DEFERRED_I18N_NAMESPACES,
 };
 
+const DEFERRED_NAMESPACE_SET = new Set<I18nNamespace>(DEFERRED_I18N_NAMESPACES);
+
 const loadedTiers = new Set<string>();
 const inFlightTierLoads = new Map<string, Promise<void>>();
 let deferredTierNeeded = false;
@@ -82,6 +84,20 @@ function hasTierInI18next(language: AppLanguage, tier: LocaleTier): boolean {
   return LOCALE_TIER_NAMESPACES[tier].every((namespace) =>
     i18next.hasResourceBundle(language, namespace),
   );
+}
+
+/** 检查指定命名空间是否属于延迟加载（deferred）档位。 */
+export function isDeferredNamespace(namespace?: I18nNamespace): boolean {
+  return Boolean(namespace && DEFERRED_NAMESPACE_SET.has(namespace));
+}
+
+/** 检查指定语言的某档位语言包是否已装载就绪。 */
+export function hasLanguageTierLoaded(language: AppLanguage, tier: LocaleTier): boolean {
+  if (!isAppLanguage(language)) {
+    return false;
+  }
+  const key = tierCacheKey(language, tier);
+  return loadedTiers.has(key) || hasTierInI18next(language, tier);
 }
 
 async function fetchLocaleBundle(
@@ -153,6 +169,16 @@ export async function ensureLanguageTierLoaded(
 
   inFlightTierLoads.set(key, loadPromise);
   return loadPromise;
+}
+
+/** 装载指定语言的延迟（deferred）档位语言包（复用 ensureLanguageTierLoaded 的幂等与去重能力）。 */
+export async function ensureDeferredTierLoaded(
+  language: AppLanguage | null | undefined,
+): Promise<void> {
+  if (!language || !isAppLanguage(language)) {
+    return;
+  }
+  await ensureLanguageTierLoaded(language, 'deferred');
 }
 
 /** 装载某语言的全部命名空间资源与对应 date-fns locale（幂等，兼容旧调用方）。 */

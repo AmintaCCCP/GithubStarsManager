@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useReducer } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useAppStore } from '../store/useAppStore';
-import { i18n } from './index';
+import {
+  ensureLanguageTierLoaded,
+  hasLanguageTierLoaded,
+  i18n,
+  isDeferredNamespace,
+} from './index';
 import type { I18nNamespace } from './index';
 
 export type TranslateFn = (key: string, params?: Record<string, unknown>) => string;
@@ -25,6 +30,13 @@ export function useT(namespace?: I18nNamespace): TranslateFn {
       i18n.store.off('added', handler);
     };
   }, []);
+  useEffect(() => {
+    if (!isDeferredNamespace(namespace)) return;
+    if (hasLanguageTierLoaded(language, 'deferred')) return;
+    void ensureLanguageTierLoaded(language, 'deferred').catch(() => {
+      // Retain fallback language if deferred locale fetch fails.
+    });
+  }, [language, namespace]);
   return useMemo(
     () => (key: string, params?: Record<string, unknown>) =>
       i18n.getFixedT(language, namespace ?? 'common')(key, params ?? {}) as string,
